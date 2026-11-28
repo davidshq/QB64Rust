@@ -1,7 +1,7 @@
 # Roadmap
 
 The milestones still open and the significant work remaining. Add newly discovered work; mark items complete as
-they land, and move a milestone to `ROADMAP-COMPLETED.md` when it is declared done (M0 to M7 are there). The
+they land, and move a milestone to `archived\ROADMAP-COMPLETED.md` when it is declared done (M0 to M7 are there). The
 remaining items are broad areas, not a fixed order or an exhaustive list of changes. Keep them current as the gaps
 become clearer.
 
@@ -31,10 +31,10 @@ something still stands. Each step is an OpenSpec change of its own.
 
 | Step | What | Ends with |
 |---|---|---|
-| W0, `wasm-console` | The Emscripten SDK as a toolchain, libqb built for `wasm32` by edits, `--target wasm` in the driver for `$CONSOLE:ONLY` programs, the test runner's `--platform wasm` under Node | The share of the console verification programs that pass, and a list of where the rest differ |
-| W0.5 | `_OFFSET` and `_MEM` at 4 bytes on this target, in `sema` and `codegen-cpp`; libqb's cross-thread flags as `std::atomic` | The programs W0 rejects for `_OFFSET` or `_MEM` build and are judged |
-| W1 | A window in the browser: the GLFW port, the browser's main loop, a WebGL 2 presentation path, Web Audio, the virtual file system with storage, the list of words the target does not have | Civil War Strategy and the `screen/` corpus running in Chromium, judged by the screen state |
-| W2 | The folder a user uploads, `qb64rust serve`, the SDK download for users, "Run in browser" in the extension, a reference chapter | A user can build a game and put it on a host |
+| W0, `wasm-console` (done, archived 2026-11-20) | The Emscripten SDK as a toolchain, libqb built for `wasm32` by edits, `--target wasm` in the driver for `$CONSOLE:ONLY` programs, the test runner's `--platform wasm` under Node | The share of the console verification programs that pass, and a list of where the rest differ |
+| W0.5, `wasm-pointer-width` (done, archived 2026-11-21) | `_OFFSET` and `_MEM` at 4 bytes on this target, in `sema` and `codegen-cpp`; libqb's cross-thread flags as `std::atomic` | The programs W0 rejects for `_OFFSET` or `_MEM` build and are judged |
+| W1, `wasm-window` (done, archived 2026-11-21) | A window in the browser: the GLFW port, the browser's main loop, a WebGL 2 presentation path, Web Audio, the virtual file system with storage, the list of words the target does not have | Civil War Strategy and the `screen/` corpus running in Chromium, judged by the screen state |
+| W2, `wasm-publish` (done, archived 2026-11-28; the user's uploads to hosts still to do) | The folder a user uploads, `qb64rust serve`, the SDK download for users, "Run in browser" in the extension, a reference chapter | A user can build a game and put it on a host |
 | P1 (not decided) | Phones through the browser: touch as a mouse, a key bar, the keyboard for `INPUT`, a web app manifest | Civil War Strategy playable on a phone from a link |
 
 Open, to decide after W1: a one-thread build for hosts that cannot send the two headers threads need

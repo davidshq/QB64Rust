@@ -197,6 +197,16 @@ part of this capability yet.
 - **WHEN** an upstream `glut` test is compiled and run on Windows
 - **THEN** it prints what its `.output` file holds, the window built-in after its `SYSTEM` never running
 
+### Requirement: The window under a display scale
+On Windows a program's window SHALL have the screen's size in pixels at any display scale, and `_DESKTOPWIDTH` and
+`_DESKTOPHEIGHT` SHALL give the display's size in pixels. The old compiler makes the window smaller by the scale and
+the desktop larger (`DIVERGENCES-QB64PE.md` D-079).
+
+#### Scenario: A screen of 640 by 400 at 125%
+- **WHEN** a program runs `SCREEN _NEWIMAGE(640, 400, 32)` on a Windows display scaled to 125%
+- **THEN** the inside of its window is 640 by 400 pixels, and `_DESKTOPWIDTH` and `_DESKTOPHEIGHT` equal Windows'
+  `GetSystemMetrics` for the primary display (`tests\sandbox\window_display_scale`)
+
 ### Requirement: $EXEICON
 A line `$EXEICON:'name'` SHALL give the program's executable the icon in the file `name`, and SHALL be, where it
 stands, the statement `_ICON` with no argument, as in the old compiler. The name stands between the first two

@@ -126,13 +126,14 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 
 - **Wrong:** on Windows with a display scale other than 100%, `_SCREENCLICK x, y` clicks at the scale times its
   place on the desktop (at 125%, a click at `_SCREENX + 100` landed 67 pixels further right), and one near the
-  desktop's far side misses the program's window. `x, y` are in GLFW's pixels, as `_SCREENX` and `_DESKTOPWIDTH`
-  give them, while the rectangle the place is scaled by is read on the program's thread, where the scale shrinks it.
+  desktop's far side misses the program's window. `x, y` are in the units of `_SCREENX` and `_DESKTOPWIDTH`,
+  which `glut-emu.cpp` multiplies by the scale, while the rectangle the place is scaled by is the display's pixels.
   Measured in this repo in Windows Sandbox at 125% (`tools\sandbox\README.md`).
 - **Where:** `internal/c/libqb.cpp`, `sub__screenclick`: `GetWindowRect(GetDesktopWindow(), &rect)` as the size
   for `SendInput`'s 0..65535.
 - **Fix:** scale by `func__desktopwidth()` and `func__desktopheight()` (GLFW's video mode), keeping the rectangle
-  where they are 0 (a `$CONSOLE:ONLY` program).
+  where they are 0 (a `$CONSOLE:ONLY` program). The cause is the multiplication, which QB64pe's `acf8ade9c`
+  removed after the reference commit; that may fix this too (not measured, `DIVERGENCES-QB64PE.md` D-079).
 - **Here:** `DIVERGENCES-QB64PE.md` D-056; the edit `tools/libqb/edits/d056-screenclick-display-scale.edit`.
 - **Sent:** not yet.
 

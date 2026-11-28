@@ -22,6 +22,7 @@ that depends on them is printed as a test (within 1 pixel), not as a value. `<na
 | `screenmove_readback` | `_SCREENMOVE 100, 120` read back by `_SCREENX`, `_SCREENY`; `_SCREENMOVE _MIDDLE`: centered across within 1 pixel and down within 40 pixels above (the work area leaves out the taskbar) |
 | `screenprint_inkey` | `_SCREENPRINT "abc" + CHR$(13)` read back by `INKEY$`: the four codes. It clicks its own window first: only a session's first window gets the keys (design.md, "Context") |
 | `window_allowfullscreen` | Alt+Enter, pressed with Windows' `keybd_event` after the program clicks its own window, read back by the functions `_FULLSCREEN` and `_SMOOTH`: with no `_ALLOWFULLSCREEN`, `_STRETCH` and then `_STRETCH` with `_SMOOTH`; after `_ALLOWFULLSCREEN _SQUAREPIXELS`, `_SQUAREPIXELS`; after `_ALLOWFULLSCREEN _OFF`, no change |
+| `window_display_scale` | a 640 × 400 screen's window has an inside of 640 × 400 pixels (Windows' `GetClientRect`), and `_DESKTOPWIDTH`, `_DESKTOPHEIGHT` are the primary display's pixels (Windows' `GetSystemMetrics`). It shows `DIVERGENCES-QB64PE.md` D-079 only under a display scale other than 100% (`run.py --scale 125`): there QB64pe's build prints 0 twice |
 | `window_fullscreen` | `_FULLSCREEN _SQUAREPIXELS`, `_FULLSCREEN _STRETCH, _SMOOTH` and `_FULLSCREEN _OFF`, read back by the functions `_FULLSCREEN` and `_SMOOTH`; `_SCALEDWIDTH` and `_SCALEDHEIGHT` in a window, and `_DESKTOPREFRESHRATE` above 0 |
 | `window_hide_icon` | `_SCREENICON`, `_SCREENHIDE` and `_SCREENSHOW` read back by Windows' `IsIconic` and `IsWindowVisible`, and by the functions `_SCREENICON` and `_SCREENEXISTS`. `_SCREENSHOW` does not restore a minimized window. Each line is written as it is measured |
 | `window_icon` | `_ICON` read back by the sizes of the window's big and small icons (Windows' `WM_GETICON`, `GetIconInfo`, `GetObjectA`): none at the start; one image sets both; two set the big and the small; no argument gives 32 × 32 and 16 × 16 |
@@ -49,3 +50,6 @@ compilers (`openspec\changes\archive\2026-11-03-windows-vm\design.md`, "Context"
 recording matches `verification\v49_d_clipboard.out.txt` line for line, plus the 4 of the `STRING * 4` case. The
 family of eight passed in the VM that day. The six `window_*` programs were added on 2026-11-12, for the
 language reference, and recorded in the test VM with the same `qb64pe.exe`.
+`window_display_scale` was added on 2026-11-28. Its recording is not QB64pe's yet: it is the output of QB64Rust's
+build on the host at 125%, where QB64pe's build printed 0 twice. It passed in Windows Sandbox at 125% the same
+day. At 100% both should print it; that is not run yet.

@@ -522,10 +522,16 @@ class GLUTEmu {
 
                     // Get the current window content scale and set a callback to track changes
                     glfwGetWindowContentScale(window, &windowScaleX, &windowScaleY);
+#ifdef QB64_WINDOWS
+                    // On Windows GLFW's screen coordinates are pixels already.
+                    windowScaleX = windowScaleY = 1.0f;
+#endif
                     glfwSetWindowContentScaleCallback(window, [](GLFWwindow *win, float xScale, float yScale) {
                         auto *instance = reinterpret_cast<GLUTEmu *>(glfwGetWindowUserPointer(win));
+#ifndef QB64_WINDOWS
                         instance->windowScaleX = xScale;
                         instance->windowScaleY = yScale;
+#endif
                         instance->monitor = instance->WindowGetCurrentMonitorInfo();
 
                         libqb_log_trace("Window content scale changed to (%fx%f)", xScale, yScale);
@@ -1905,6 +1911,10 @@ class GLUTEmu {
             const auto *mode = glfwGetVideoMode(best);
             if (mode != nullptr) {
                 glfwGetMonitorContentScale(best, &monitorScaleX, &monitorScaleY);
+#ifdef QB64_WINDOWS
+                // On Windows GLFW's video mode and positions are in pixels already.
+                monitorScaleX = monitorScaleY = 1.0f;
+#endif
                 screenMode = {static_cast<int>(std::round(mode->width * monitorScaleX)), static_cast<int>(std::round(mode->height * monitorScaleY)),
                               mode->refreshRate};
             }

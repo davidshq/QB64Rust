@@ -14,7 +14,7 @@ about it. **Nothing outside "Waiting on the user" asks the user anything.** Wher
 | A decision | `DECISIONS.md`; a decided difference from QB64pe: `DIVERGENCES-QB64PE.md` |
 | What the compiler supports | the merged specs under `openspec\specs\` (an index by area: `crates\README.md`, "What the compiler supports"); how a change built it: its `design.md` |
 | How to build and test it | `crates\README.md`; per test set: `tests\*\README.md` |
-| Milestones, done and not done | `ROADMAP.md` (open), `ROADMAP-COMPLETED.md` (done) |
+| Milestones, done and not done | `ROADMAP.md` (open), `archived\ROADMAP-COMPLETED.md` (done) |
 | History up to 2026-10-09 (what this file held before) | `study\archive\progress-record.md` (closed) |
 
 ## Where we are

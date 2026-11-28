@@ -70,7 +70,7 @@ the tests are run.
 
 | File | What it holds |
 |---|---|
-| [ROADMAP.md](docs/ROADMAP.md), [ROADMAP-COMPLETED.md](docs/ROADMAP-COMPLETED.md) | The project's purpose; milestones still open and done |
+| [ROADMAP.md](docs/ROADMAP.md), [ROADMAP-COMPLETED.md](docs/archived/ROADMAP-COMPLETED.md) | The project's purpose; milestones still open and done |
 | [STATUS.md](docs/STATUS.md) | Where the project is now and what comes next |
 | [DECISIONS.md](docs/DECISIONS.md) | Every project decision, dated |
 | [GLOSSARY.md](docs/GLOSSARY.md) | Plain-language definitions of the compiler terms used here |

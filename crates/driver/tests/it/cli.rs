@@ -7022,6 +7022,17 @@ fn wasm_web_folder() {
     );
     let data = std::fs::read(web.join("game.data")).unwrap();
     assert!(data.windows(6).any(|w| w == b"hello\n"));
+    // The folder is uploaded as it is, so no file of it names the folder it was built in.
+    let here = d.to_string_lossy().replace('\\', "/");
+    for name in names(&web) {
+        let bytes = std::fs::read(web.join(&name)).unwrap();
+        for form in [here.clone(), here.replace('/', "\\")] {
+            assert!(
+                !bytes.windows(form.len()).any(|w| w == form.as_bytes()),
+                "{name} names the build's folder {form}"
+            );
+        }
+    }
     // A file of the user's stays; the data file goes with the copy list.
     std::fs::write(web.join("favicon.ico"), "mine").unwrap();
     std::fs::remove_file(d.join("qb64rust.toml")).unwrap();

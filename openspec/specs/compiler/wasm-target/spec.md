@@ -311,7 +311,8 @@ browser F5, F11, F12, every key that types a character, and every key held with 
 The web folder SHALL hold what a host needs and nothing else of the build: `index.html`, `<name>.js`,
 `<name>.wasm`, `<name>.data` when the project has a `copy` list, `_headers` and `qb64rust-sw.js`. The build
 SHALL replace each of these and remove a `<name>.data` that it no longer writes. It SHALL leave any other file
-of the folder alone. A `$CONSOLE:ONLY` build SHALL write no web folder.
+of the folder alone. A `$CONSOLE:ONLY` build SHALL write no web folder. No file the build writes there SHALL
+name the folder the program was built in.
 
 #### Scenario: Beside a desktop build
 - **WHEN** a project with a `copy` list is built for the desktop and then for wasm
@@ -324,6 +325,10 @@ of the folder alone. A `$CONSOLE:ONLY` build SHALL write no web folder.
 #### Scenario: A file of the user's
 - **WHEN** the user put `favicon.ico` into `build/web` and the game is built again
 - **THEN** `favicon.ico` is still there
+
+#### Scenario: No build path
+- **WHEN** a window program is built for wasm without `-o`
+- **THEN** no file of `build/web` contains the path of the project's folder, with `/` or with `\`
 
 ### Requirement: The headers file
 The web folder's `_headers` SHALL ask a host that reads such a file for `Cross-Origin-Opener-Policy:

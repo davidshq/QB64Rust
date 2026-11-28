@@ -1,11 +1,11 @@
 # _SCREENCLICK clicks where it is asked at any display scale (DIVERGENCES-QB64PE.md D-056, UPSTREAM.md "_SCREENCLICK
 # misses under a display scale"; CLAUDE.md working rule 8). QB64pe's sub__screenclick scales the place to
-# SendInput's 0..65535 by the desktop window's rectangle, read on the program's thread, where under a display scale
-# other than 100% it is scaled down (1518 x 814 at 125%), while the place is in GLFW's pixels, as _SCREENX and
-# _DESKTOPWIDTH give it (1898 x 1018): at 125% the click landed at 1.25 times its place on the desktop (measured in
-# Windows Sandbox, 2026-10-30, tools/sandbox/README.md). Here the place is scaled by _DESKTOPWIDTH and
-# _DESKTOPHEIGHT, GLFW's video mode, and by the rectangle only where those are 0 (a $CONSOLE:ONLY program). At 100%
-# both are the same and nothing changes.
+# SendInput's 0..65535 by the desktop window's rectangle, the display's pixels (1518 x 814 at 125%), while the
+# place is in the units of _SCREENX and _DESKTOPWIDTH, which QB64pe multiplies by the scale (1898 x 1018, D-079):
+# at 125% the click landed at 1.25 times its place on the desktop (measured in Windows Sandbox, 2026-10-30,
+# tools/sandbox/README.md). Here the place is scaled by _DESKTOPWIDTH and _DESKTOPHEIGHT, and by the rectangle
+# only where those are 0 (a $CONSOLE:ONLY program). At 100% both are the same and nothing changes. Since the
+# D-079 edits they are the same at any scale on Windows too, so this edit changes nothing there (2026-11-28).
 file: internal/c/libqb.cpp
 builtins: _SCREENCLICK
 --- old

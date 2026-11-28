@@ -1562,6 +1562,12 @@ fn build_with_make(
         // A growing heap stops at 2 GB unless this raises it to wasm32's 4 GB (the SDK's `src/settings.js`), so a
         // string of 2,147,483,647 bytes could not be made (`verification\v21_c_fixed_len_2147483647`).
         mk.push_str("CXXLIBS += -sMAXIMUM_MEMORY=4GB\n");
+        // A web folder is uploaded as it is, so it must not name the folder it was built in (`DECISIONS.md`
+        // 2026-11-28). The program's `qbx.cpp` is compiled there, and its `__FILE__` went into the `.wasm`.
+        mk.push_str(&format!(
+            "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -ffile-prefix-map={}=.\n",
+            slash(build)
+        ));
     }
     std::fs::write(&program_mk, mk).map_err(|e| format!("writing {}: {e}", program_mk.display()))?;
     cmd.args(["-f", "Makefile", "-f"]).arg(slash(&program_mk)).arg("exe");
@@ -1574,6 +1580,25 @@ fn build_with_make(
         }
         // The wasm target's `.wasm` file goes beside the `.js` with its name ([`WASM_PRE_JS`] finds it so).
         if platform == Platform::Wasm {
+            // Emscripten names each `--pre-js` file, as it was given, in a comment of the `.js`
+            // (`getIncludeFile` in the SDK's `src/jsifier.mjs`): the bare name keeps the build folder out.
+            let pre_js = slash(&build.join("wasm-pre.js"));
+            let from = pre_js.as_bytes();
+            let js = std::fs::read(&linked).map_err(|e| format!("reading {}: {e}", linked.display()))?;
+            if js.windows(from.len()).any(|w| w == from) {
+                let mut out = Vec::with_capacity(js.len());
+                let mut i = 0;
+                while i < js.len() {
+                    if js[i..].starts_with(from) {
+                        out.extend_from_slice(b"wasm-pre.js");
+                        i += from.len();
+                    } else {
+                        out.push(js[i]);
+                        i += 1;
+                    }
+                }
+                std::fs::write(&linked, out).map_err(|e| format!("writing {}: {e}", linked.display()))?;
+            }
             let to = exe.with_extension("wasm");
             std::fs::rename(linked.with_extension("wasm"), &to)
                 .map_err(|e| format!("moving the .wasm file to {}: {e}", to.display()))?;

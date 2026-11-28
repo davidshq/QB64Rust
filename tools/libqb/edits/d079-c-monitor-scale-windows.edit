@@ -1,0 +1,13 @@
+# The desktop's size and the window's place are GLFW's own on Windows, not multiplied by the display's scale
+# (DIVERGENCES-QB64PE.md D-079; the reason is in d079-a-window-scale-windows.edit).
+file: internal/c/libqb/src/glut-emu.cpp
+builtins: _DESKTOPWIDTH _DESKTOPHEIGHT _SCREENX _SCREENY _SCREENMOVE
+--- old
+                glfwGetMonitorContentScale(best, &monitorScaleX, &monitorScaleY);
+--- new
+                glfwGetMonitorContentScale(best, &monitorScaleX, &monitorScaleY);
+#ifdef QB64_WINDOWS
+                // On Windows GLFW's video mode and positions are in pixels already.
+                monitorScaleX = monitorScaleY = 1.0f;
+#endif
+--- end
