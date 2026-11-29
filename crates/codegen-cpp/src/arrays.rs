@@ -1,7 +1,7 @@
 //! Arrays that a statement allocates, clears or releases when it runs (design D7 of `m2-defxxx-common-arrays`).
 //!
-//! The descriptor is libqb's (`study\02` §3.4; made in [`crate::decl`]). The allocation follows the old compiler's
-//! sequence (`allocarray`, `qb64pe.bas` 15193–15531), whose order of checks and errors is measured (`study\00` §5):
+//! The descriptor is libqb's (`studies\02` §3.4; made in [`crate::decl`]). The allocation follows the old compiler's
+//! sequence (`allocarray`, `qb64pe.bas` 15193–15531), whose order of checks and errors is measured (`studies\00` §5):
 //! the new bounds are built in a descriptor of their own, the new block is made, the old one is released after
 //! it, and the array's descriptor is written last. One difference: a `REDIM` takes the old block after the bounds,
 //! not before them (`DIVERGENCES-QB64PE.md` D-018). The working variables are locals of the statement's block,
@@ -230,7 +230,7 @@ impl Emitter<'_> {
             out.push(format!("ptrszint alloc_old_block={n}[0];"));
             out.push(format!("ptrszint alloc_old_set={n}[2]&1;"));
         }
-        // A dimension with fewer than no element: nothing is allocated (`study\39` row 3, D-040).
+        // A dimension with fewer than no element: nothing is allocated (`studies\39` row 3, D-040).
         out.push("int32 alloc_none=0;".into());
         let empty_error = self.p.settings.fixes.is_on(Fix::DimEmptyError);
         if empty_error && n != DYN_DESC {

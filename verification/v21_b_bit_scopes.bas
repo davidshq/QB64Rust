@@ -1,6 +1,6 @@
 $CONSOLE:ONLY
 ' Verification (m2-numeric-types, D1, task 1.2): _BIT variables in each storage class (STATIC, local, DIM
-' SHARED) and a _BIT array (bit-packed, study\02 section 1.7).
+' SHARED) and a _BIT array (bit-packed, studies\02 section 1.7).
 ON ERROR GOTO h
 DIM SHARED sh AS _BIT * 4
 sh = 9

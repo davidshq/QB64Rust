@@ -92,7 +92,7 @@
 //!   order could otherwise change the result fixes it.
 //! - **Integer overflow wraps** in two's complement (`DIVERGENCES-QB64PE.md` D-001, D-002).
 
-// A new type or operator must be handled everywhere, not fall into a `_ =>` arm (study\archive\21).
+// A new type or operator must be handled everywhere, not fall into a `_ =>` arm (studies\archive\21).
 #![warn(clippy::wildcard_enum_match_arm)]
 
 mod dump;
@@ -110,7 +110,7 @@ use qb64rust_base::{FileId, Span};
 pub use qb64rust_sema::{
     BIT_VALUE_UNREACHABLE, PLACE_ONLY_UNREACHABLE, numeric_types, numeric_value_types, place_only_types,
 };
-/// Types, operators and conversion kinds are `sema`'s (`study\archive\20` §3.4): integers by width, floats by width
+/// Types, operators and conversion kinds are `sema`'s (`studies\archive\20` §3.4): integers by width, floats by width
 /// (`F80` is extended precision), strings, user types. They name no C type, so the IR stays ABI-neutral.
 pub use qb64rust_sema::{BinOp, ConvKind as Conv, Member, MemberId, Ty, TypeId, UnOp, UserType};
 
@@ -478,7 +478,7 @@ pub enum Op {
     /// array is one part, all its elements together (measured, `v24_x310`).
     CopyWhole { from: Place, to: Place },
     /// Give an array bounds and elements, zero or empty (design D4 of `m2-defxxx-common-arrays`): one lower and
-    /// one upper bound per dimension, each an `I64`. In this order (measured, `study\00` §5):
+    /// one upper bound per dimension, each an `I64`. In this order (measured, `studies\00` §5):
     ///
     /// 1. a static array raises error 10, and nothing else happens: the bounds are not evaluated;
     /// 2. with [`AllocMode::Dim`], an array that is allocated raises error 10 unless an error is pending, and
@@ -524,7 +524,7 @@ pub enum Op {
     /// [`Op::Release`] when it is dynamic.
     EraseParam { array: VarId },
     /// Copy every element of the array `from` into the array `to` (`to() = from()`; design D3 of
-    /// `m3-whole-array-assign`; measured, `study\00` §5, the `v36` paragraph). Both have one element type and
+    /// `m3-whole-array-assign`; measured, `studies\00` §5, the `v36` paragraph). Both have one element type and
     /// number of dimensions; each is an array variable or a member array. In this order:
     ///
     /// 1. `to`'s place is found, then `from`'s, each once (an [`ArrayRef::Member`] with indexes on the way: an
@@ -544,7 +544,7 @@ pub enum Op {
     /// The target keeps its bounds. Always may raise.
     CopyArray { from: ArrayRef, to: ArrayRef },
     /// Copy elements of the array `from` into the array `to` (`_ARRAYCOPY`; design D4 of `m3-arraycopy`; measured,
-    /// `study\00` §5, the `v41` paragraph). Both have one element type: a number type, `_OFFSET`, `STRING * n` or
+    /// `studies\00` §5, the `v41` paragraph). Both have one element type: a number type, `_OFFSET`, `STRING * n` or
     /// `STRING`; each is an array variable or a member array. `ranges` is the source's lower and upper bound per
     /// dimension, none for the whole array; `starts` the destination's first indexes, one per dimension, none for
     /// the whole array; each an `I64`. In this order:
@@ -581,7 +581,7 @@ pub enum Op {
         newline: bool,
         allocs: Vec<(usize, Allocation)>,
     },
-    /// Formatted output (design D1 of `m3-console-files`; measured, `study\00` §5, the `v30` paragraph), in this
+    /// Formatted output (design D1 of `m3-console-files`; measured, `studies\00` §5, the `v30` paragraph), in this
     /// order:
     ///
     /// 1. to a file: the number is evaluated; an error pending after it ends the statement;
@@ -608,7 +608,7 @@ pub enum Op {
         allocs: Vec<(usize, Allocation)>,
     },
     /// Name parts of the record buffer of the random file with this number (an `I32`) by strings, in order from
-    /// the buffer's first byte (design D3 of `m3-console-files`; measured, `study\00` §5): each part a place of
+    /// the buffer's first byte (design D3 of `m3-console-files`; measured, `studies\00` §5): each part a place of
     /// type `Str` and a width (an `I32`). The file number is evaluated first; then, part by part, the indexes of
     /// the place before the width, and the part is made a field. **Not guarded:** a raising value does not stop
     /// the operation; the runtime makes no part a field while an error is pending, and a part that goes beyond

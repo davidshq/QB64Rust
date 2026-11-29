@@ -18,7 +18,7 @@ files of the copy (`--check` checks them):
 - `tests/compile_tests/winresource/qb64pe.ico`
 
 Licence: MIT, QB64pe's `licenses/license_qb64.txt`, copied as `LICENSE-QB64pe.txt` (decision of 2026-10-04 in
-`DECISIONS.md`; `study/archive/22` §4).
+`DECISIONS.md`; `studies/archive/22` §4).
 
 Made by `tools/upstream/copy_upstream_tests.py`; rerun it after updating the clone (with `--commit-ok`). Do not
 edit the copied files by hand.

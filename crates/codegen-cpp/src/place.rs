@@ -49,7 +49,7 @@ impl Emitter<'_> {
     }
 
     /// The position of a whole array's first element, 0, as a C expression that raises error 9 first while the array
-    /// has no storage (`study\39` row 7, `DIVERGENCES-QB64PE.md` D-042): the old compiler takes the 8 bytes of libqb's
+    /// has no storage (`studies\39` row 7, `DIVERGENCES-QB64PE.md` D-042): the old compiler takes the 8 bytes of libqb's
     /// `nothingvalue`, which every array without storage shares, so a `READ` or `LINE INPUT #` into it changes
     /// what every later `PRINT` shows (`verification\v54_d_whole_erased`, `v62_c1`–`c5`). The statement then stores
     /// nothing, as after an index outside the bounds. Below `$CHECKING:OFF`, 0 as the old compiler writes it.
@@ -280,7 +280,7 @@ impl Emitter<'_> {
     }
 
     /// A place passed by reference: a pointer to it, or a string's own `qbs*`; found in argument order, as the old
-    /// compiler passes them (`study\02` §4.1).
+    /// compiler passes them (`studies\02` §4.1).
     pub(crate) fn place_ref(&mut self, place: &Place) -> String {
         // A place of a user type: its bytes (a variable's pointer is their address).
         if let Ty::User(_) = self.p.place_ty(place) {

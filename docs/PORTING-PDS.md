@@ -247,7 +247,7 @@ keys file plays the PDS build and both QB64 builds.
 - The single `GOSUB` stack (section 3) differs from QB 4.5 and PDS 7.1 (`DIVERGENCES-QB45.md` Q-018). Both were
   measured on 2026-11-05 with `verification\qb45\q45_gosub_left_in_sub`. QB 4.5 ran through `tools\qb45\qb45.py`,
   and PDS 7.1 through `qb45.py --compiler pds71`. PDS 7.1 was also run by hand in QBX and built without `/D`.
-  All of these runs return to the main module. QB64Rust keeps the single stack as QB64pe has it (`study\00` §6,
+  All of these runs return to the main module. QB64Rust keeps the single stack as QB64pe has it (`studies\00` §6,
   "Kept"). `verification\v17_d_gosub_left_in_sub` holds QB64Rust to QB64pe's error 3 there.
 
 - `DRAW` at scale 6 and `CIRCLE` with an aspect and angles give other pixels than QB 4.5 and PDS 7.1

@@ -1,6 +1,6 @@
 $CONSOLE:ONLY
 ' PRINT item forms: ';', trailing ';', auto-semicolon next to string literals, empty PRINT, mixed types.
-' No ',' items: a comma zone hangs a $CONSOLE program whose output is redirected (study\10 section 2.2).
+' No ',' items: a comma zone hangs a $CONSOLE program whose output is redirected (studies\10 section 2.2).
 x = 7
 y% = -2
 s$ = "str"

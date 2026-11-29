@@ -1,7 +1,7 @@
 ' TEST: cpp
 $CONSOLE:ONLY
 ' SWAP, the MID$ statement, RANDOMIZE, RND and TIMER as C++ (m2-builtin-statements tasks 5.3, 5.4, design D5; the
-' old compiler's lines are in study\00 section 5): swap_8, swap_16, swap_32, swap_64 by the width (signedness and
+' old compiler's lines are in studies\00 section 5): swap_8, swap_16, swap_32, swap_64 by the width (signedness and
 ' float or not do not count), swap_longdouble for _FLOAT, swap_string for strings of any kind, swap_block for a
 ' TYPE with the second place first and its size; an element's index checked inside the argument; sub_mid(target,
 ' start,length,value,passed) with 0,…,0 for a length left out; sub_randomize(seed,1), (seed,3) with USING, (NULL,0) bare;

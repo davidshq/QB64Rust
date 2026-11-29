@@ -687,7 +687,7 @@ impl<'a> Checker<'a> {
     }
 }
 
-/// The type a `FOR` loop counts in, for a variable of type `ty` (`study\02` §6.5, measured in task 1.1).
+/// The type a `FOR` loop counts in, for a variable of type `ty` (`studies\02` §6.5, measured in task 1.1).
 fn for_temp(ty: Ty) -> Ty {
     match ty {
         // Measured (`v21_d_for`, C++): signed or not, 8 bits count in INTEGER, 16 in LONG, 32 and 64 and `_OFFSET` in

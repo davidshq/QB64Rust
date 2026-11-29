@@ -710,10 +710,10 @@ settled, each with where.
 
 **Settled**
 
-- **Array-descriptor slots.** Archived `study\02` §3.4 maps every slot: `[1]` unused, `[2]` flags, `[3]` the
+- **Array-descriptor slots.** Archived `studies\02` §3.4 maps every slot: `[1]` unused, `[2]` flags, `[3]` the
   dimension count (read for member arrays only), `[4k+2]` the multiplier, and the `_MEM` lock at `[4*dims+4]`.
   `crates\codegen-cpp\src\decl.rs` (`dim_slot`, `lock_slot`) emits that layout.
-- **INPUT redo.** QB64pe never asks again; there is no "Redo from start" (`study\00`, `v22_e_redo`). Asking
+- **INPUT redo.** QB64pe never asks again; there is no "Redo from start" (`studies\00`, `v22_e_redo`). Asking
   again as QB 4.5 does is a `SOMEDAY.md` row.
 - **The 8x14 font.** It has no table of its own: `printchr` draws rows 1-14 of the 8x16 glyph
   (`cp = &charset8x16[character][1][0]`, `libqb.cpp:10308-10309`).

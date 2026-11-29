@@ -8,7 +8,7 @@ use qb64rust_base::to_u32;
 use qb64rust_ir::{Body, LabelId, Op, Proc, ProcId, ProcKind, Storage, Ty, Var, numeric_types};
 use std::fmt::Write as _;
 
-/// The prologue of a procedure, after its signature line (`study\02` §8, verbatim from the old compiler).
+/// The prologue of a procedure, after its signature line (`studies\02` §8, verbatim from the old compiler).
 const PROLOGUE: &[&str] = &[
     "qbs *tqbs;",
     "ptrszint tmp_long;",
@@ -117,7 +117,7 @@ impl<'a> Emitter<'a> {
 
     /// After `RUN` with a target, the console selected again as the output of a `$CONSOLE:ONLY` program, as its start
     /// selects it (`Op::SelectConsole`; the old compiler's `RUN` goes on in screen 0 of a window that does not exist,
-    /// so every later line is lost: `verification\v62_g2`, `g3`; `study\39` row 14, D-046). Nothing for another
+    /// so every later line is lost: `verification\v62_g2`, `g3`; `studies\39` row 14, D-046). Nothing for another
     /// program.
     pub(crate) fn console_again(&self) -> String {
         if self.p.settings.console && !self.p.settings.window {
@@ -233,7 +233,7 @@ impl<'a> Emitter<'a> {
         header.push(format!("#include \"data{k}.txt\""));
         header.extend(PROLOGUE_AFTER_DATA.iter().map(|s| s.to_string()));
         // While a `RUN` unwinds, a procedure called after it in the same expression (`f(1) + g(2)`, `f` running `RUN`)
-        // leaves before its first statement (`study\39` row 14, D-046).
+        // leaves before its first statement (`studies\39` row 14, D-046).
         if self.unwind {
             header.push("if(qbr_unwinding)goto exit_subfunc;".to_string());
         }
@@ -363,7 +363,7 @@ impl<'a> Emitter<'a> {
             }
             let args = self.evnt_args(file, s.line, s.include_line);
             let mut lines: Vec<String> = count;
-            // With the fix `checking-on-service` (`study\39` row 19), the first checked statement after unchecked
+            // With the fix `checking-on-service` (`studies\39` row 19), the first checked statement after unchecked
             // ones services an error they left pending before its own code, as a checked label does: `RESUME NEXT`
             // and `RESUME` both go on with it. Without the fix the error is serviced at its end, so `RESUME NEXT`
             // skips it (`verification\v50_c_checking`). An event that came due meanwhile, with no error, waits for the
@@ -380,7 +380,7 @@ impl<'a> Emitter<'a> {
             }
             lines.push("do{".to_string());
             lines.extend(body);
-            // With the fix `resume-after-block` (`study\39` row 1), a block header's test whose condition raised: after
+            // With the fix `resume-after-block` (`studies\39` row 1), a block header's test whose condition raised: after
             // `RESUME NEXT` (no retry) the program goes on at the end of the block.
             let event = match s.next {
                 Some(end) => format!(

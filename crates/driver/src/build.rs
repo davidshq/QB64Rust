@@ -605,7 +605,7 @@ pub const CACHE_ENV: &str = "QB64RUST_BUILD_CACHE";
 /// of the extra link flags that names a file of the clone, and of each library file and header), and the size and
 /// modification time of every file under the copy's `internal/c` that no build writes (libqb's sources and headers,
 /// [`written_by_builds`]) and of the clone's toolchain executables. A changed source or header of the copy gives a
-/// new key; a libqb object rebuilt from them does not (`study\archive\34` §2.2): an object is made from the sources
+/// new key; a libqb object rebuilt from them does not (`studies\archive\34` §2.2): an object is made from the sources
 /// and the make flags, both in the key. Nothing a `qb64pe.exe` compile writes in the clone is read (design D4 of
 /// `libqb-copy`: it never builds the copy's objects, so its compiler settings are not in the key either). The
 /// toolchain's executables are those of its `bin` ([`toolchain_stamps`]).
@@ -2068,7 +2068,7 @@ mod tests {
     }
 
     /// The key follows libqb's sources and headers in the copy, and not what a build writes there: a libqb object or
-    /// archive (`study\archive\34` §2.2), nor the `qbx.o` and `qbx<N>.cpp` a `qb64pe.exe` compile would write.
+    /// archive (`studies\archive\34` §2.2), nor the `qbx.o` and `qbx<N>.cpp` a `qb64pe.exe` compile would write.
     /// Rewritten with another length, so the stamp changes whatever the clock's resolution.
     #[test]
     fn build_key_leaves_out_what_builds_write() {

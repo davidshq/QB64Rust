@@ -1,4 +1,4 @@
-' QB 4.5 (row 14 of the crash-class rulings, study\39): RUN from a SUB, 300 times in a row
+' QB 4.5 (row 14 of the crash-class rulings, studies\39): RUN from a SUB, 300 times in a row
 ' (QB64pe calls the main module again inside the SUB, so its stack grows with each run:
 ' verification\v57_r06), then RUN to a line number of the main module from a SUB (v57_r05).
 DECLARE SUB s ()

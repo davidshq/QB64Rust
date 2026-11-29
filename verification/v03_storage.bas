@@ -1,6 +1,6 @@
 $CONSOLE:ONLY
 ' Verification: fixed-length string initial content, REDIM _PRESERVE order.
-' Claims: study\02 sections 3.2 and 3.4.
+' Claims: studies\02 sections 3.2 and 3.4.
 
 PRINT "== fixed-length string initial bytes =="
 DIM f AS STRING * 4

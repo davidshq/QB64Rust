@@ -1,5 +1,5 @@
 //! The grammar of a `specialformat` template (design D6 of `m2-parser-breadth`; the old compiler reads statements
-//! by these templates, `seperateargs`, `study\02` §4.3): `?` is an argument, `{A|B C}` a choice of word sequences
+//! by these templates, `seperateargs`, `studies\02` §4.3): `?` is an argument, `{A|B C}` a choice of word sequences
 //! (an item may be a punctuation character: `{#|LPrint}`, `{Len =}`), `[…]` optional, any other character literal
 //! punctuation. Used by `build.rs` (every template must parse, or the build fails) and by the parser.
 

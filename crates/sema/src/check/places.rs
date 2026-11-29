@@ -1,6 +1,6 @@
 //! User types, arrays and places (design D3–D5 of `m2-arrays-and-types`): `TYPE` blocks (pass 1), `DIM` of static
 //! arrays and their bounds, array elements, members and dotted names, `LBOUND`/`UBOUND`. Every rule is measured
-//! (`verification\v18_*`, `study\00` §5); what was not measured is "not supported yet".
+//! (`verification\v18_*`, `studies\00` §5); what was not measured is "not supported yet".
 
 use super::decl::{AsPlace, Declarer, name_end};
 use super::expr::{Use, is_builtin_function};
@@ -689,7 +689,7 @@ impl Checker<'_> {
     /// clause or the default type of the name; `typed` says it was written with `AS` (on the name, or before a
     /// list of names), which types the plain name of an array declared here.
     ///
-    /// **What an array is, is settled by the first declaration of it in the file** (measured, `study\00` §5): a
+    /// **What an array is, is settled by the first declaration of it in the file** (measured, `studies\00` §5): a
     /// static array when that is a `DIM` of the main module with bounds that are all constant by their spelling
     /// ([`Self::dim_bounds`]) and `$DYNAMIC` is not in effect; a dynamic one otherwise. A static array's `DIM` is
     /// no statement. Every other declaration, the first one of a dynamic array and any later one, is an
@@ -809,7 +809,7 @@ impl Checker<'_> {
         let mut beside_shared = by == Declarer::Static && self.static_array_free(existing, name_tok, &shown, listed)?;
         // Beside a shared static array, `STATIC a(n)` declares an array of the procedure's own, as QuickBASIC 4.5 does
         // (`verification\qb45\q45_static_local`), where the old compiler ends the program at the start with
-        // "Duplicate definition" (`DIVERGENCES-QB64PE.md` D-041, `study\39` row 4, always); beside a dynamic one only
+        // "Duplicate definition" (`DIVERGENCES-QB64PE.md` D-041, `studies\39` row 4, always); beside a dynamic one only
         // with the fix `static-local-dynamic`. Every later use of the name in the procedure finds that array.
         if beside_shared
             && let Some(id) = existing

@@ -1,6 +1,6 @@
 //! The I/O statements with nodes of their own (design D3 of `m2-builtin-statements`): `PRINT` to the console and to
 //! a file, `WRITE`, `INPUT` and `LINE INPUT`, `CLOSE`. What each accepts and rejects is measured
-//! (`verification\v22_b_*`, `v22_x21`–`x60`; `study\00` §5).
+//! (`verification\v22_b_*`, `v22_x21`–`x60`; `studies\00` §5).
 
 use super::expr::Use;
 use super::{Checker, NoJoin, Placing, R};
@@ -135,7 +135,7 @@ impl Checker<'_> {
     }
 
     /// The `USING` clause of a `PRINT` or `LPRINT` and the values after it: the format, the values, and whether
-    /// the line ends (design D1 of `m3-console-files`). Measured (`verification\v30_x01`–`x19`; `study\00` §5):
+    /// the line ends (design D1 of `m3-console-files`). Measured (`verification\v30_x01`–`x19`; `studies\00` §5):
     /// the format is a string and is followed by `;` (a `,` is "Expected PRINT USING formatstring ; ..."); at
     /// least one value follows; the values stand between `;` or `,`, which mean the same, and none may be left
     /// out; a second `USING` is an error. `first`: nothing of the statement is evaluated before the format;

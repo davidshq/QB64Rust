@@ -5,7 +5,7 @@
 /// One fix. Its name never changes once released (`DECISIONS.md` 2026-10-27).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Fix {
-    /// `study\39` row 1.
+    /// `studies\39` row 1.
     ResumeAfterBlock,
     /// Row 3.
     DimEmptyError,

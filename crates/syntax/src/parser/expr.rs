@@ -1,4 +1,4 @@
-//! Expressions: Pratt parsing with the old compiler's 16 precedence levels (`study\02` §1.3). All binary
+//! Expressions: Pratt parsing with the old compiler's 16 precedence levels (`studies\02` §1.3). All binary
 //! operators are left-associative; unary minus (level 15) binds looser than `^` (16), so `-2 ^ 2` is `-(2 ^ 2)`
 //! and `2 ^ -3 * 4` is `(2 ^ (-3)) * 4`; `NOT` (9) takes everything from comparisons up, so `NOT a = b` is
 //! `NOT (a = b)`.
@@ -124,7 +124,7 @@ const POWER_RHS: u8 = POWER + 1;
 fn expr_bp_inner(p: &mut Parser, min: u8) -> Option<u32> {
     let cp = p.builder.checkpoint();
     let mut height = if let Some(level) = prefix_level(p) {
-        // The old compiler's power-negation rule (`study\02` §1.2, step D; measured,
+        // The old compiler's power-negation rule (`studies\02` §1.2, step D; measured,
         // `verification\v24_j_power_unary`): a minus right of `^` takes what follows up to the next operator that
         // is not `^`, a negation or `NOT`. Inside it a `NOT` reaches no further either, so `2 ^ -NOT x + 3` is
         // `(2 ^ (-(NOT x))) + 3`, though `-NOT x + 3` alone is `-(NOT (x + 3))` and `2 ^ NOT x + 3` is

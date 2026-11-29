@@ -1,7 +1,7 @@
 ' TEST: check-fail
 $CONSOLE:ONLY
 ' Preprocessor errors (m2-parser-breadth design D8, task 7.1), each one rejected by the old compiler
-' (verification\v16_m6_*, study\00 §5); the messages are new. One error per mistake.
+' (verification\v16_m6_*, studies\00 §5); the messages are new. One error per mistake.
 ' A block header inside an active $IF, closed outside it:
 $IF WIN THEN
 IF x THEN

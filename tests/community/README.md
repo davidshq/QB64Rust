@@ -1,8 +1,8 @@
 # Community programs
 
 Programs that people wrote and published for QB64pe, checked with QB64Rust's front end. The set is 68 GitHub
-repositories: 66 chosen in `study\44` (the QB64-PE Museum, the Libraries Pack, DRAW, InForm-PE, the Lance Haffner
-games, HamCalc64 and others), and QB64_GJ_LIB and Steve McNeill's Toolbox, added from `study\50` on 2026-11-16.
+repositories: 66 chosen in `studies\44` (the QB64-PE Museum, the Libraries Pack, DRAW, InForm-PE, the Lance Haffner
+games, HamCalc64 and others), and QB64_GJ_LIB and Steve McNeill's Toolbox, added from `studies\50` on 2026-11-16.
 The spec is `openspec\specs\testing\community-programs`.
 
 **No file of any of these repositories is kept here.** This folder holds only names and commits:
@@ -71,7 +71,7 @@ that passed took 63 s. 27 files with non-ASCII names (DRAW's `PLANS` documents, 
 are not copied to the VM, because Windows `tar.exe` crashes on them.
 
 Most failures are modules that only their main program includes, or programs that QB64pe rejects too. The failures
-that look like compiler gaps are rows of `SOMEDAY.md` with the source `community`. The survey of `study\44` counted
+that look like compiler gaps are rows of `SOMEDAY.md` with the source `community`. The survey of `studies\44` counted
 458 passes in the Museum; this run has 468 of 519. DRAW has 104 of 200 programs (the survey checked 72 of them).
 
 | Repository | Programs | Pass |

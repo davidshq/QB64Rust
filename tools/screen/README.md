@@ -113,7 +113,7 @@ step waits until libqb has drawn a frame of the displayed page at its own size: 
 frame last drawn, and before the first one after `SCREEN` it gives -1 (libqb's screen size is still 0) or maps by
 the mode before. A window that never shows (`$SCREENHIDE`) ends the wait after 30 s (`QB64_SCREEN_PROMPT_MS`)
 with exit code 124 and the last line `stopped <keys> line <n>: the window never showed the screen`. What a
-program sees (measured, `study\00` §5):
+program sees (measured, `studies\00` §5):
 
 - A `mouse` step is two events, the move and libqb's copy of it with the movement 0; a `press` or `release` is
   one; a `wheel` step two, the turn and then 0. So `mouse 40 30`, `press 1`, `release 1` is four events at 40, 30.

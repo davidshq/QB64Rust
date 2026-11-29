@@ -1,5 +1,5 @@
 $CONSOLE:ONLY
-' Verification (m2-numeric-types, D1, task 1.2): passing by reference across signedness (study\02 section 1.7:
+' Verification (m2-numeric-types, D1, task 1.2): passing by reference across signedness (studies\02 section 1.7:
 ' the same storage with a pointer cast), and _BIT variables passed to integer parameters.
 ON ERROR GOTO h
 DIM sb AS _BYTE, ub AS _UNSIGNED _BYTE, si AS INTEGER, ui AS _UNSIGNED INTEGER

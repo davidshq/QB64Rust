@@ -1,4 +1,4 @@
-"""The language reference's tool (tools/reference/README.md; OpenSpec change language-reference; study/49).
+"""The language reference's tool (tools/reference/README.md; OpenSpec change language-reference; studies/49).
 
     python tools/reference/reference.py inventory              # write docs/reference/inventory.json
     python tools/reference/reference.py evidence <WORD>        # what the repository knows about one word
@@ -7,7 +7,7 @@
     python tools/reference/reference.py --check [--compiler <qb64rust>]  # fail when anything is out of date
     python tools/reference/reference.py overlap [--wiki <folder>]        # compare the pages with the wiki cache
 
-The pages are written from the repository's own sources, never from memory (study/49 §2). This tool lists the
+The pages are written from the repository's own sources, never from memory (studies/49 §2). This tool lists the
 words, gathers a word's sources, fills the parts of a page that come from data, and checks the rest.
 """
 
@@ -109,7 +109,7 @@ def rel(path: Path) -> str:
 
 def page_name(word: str) -> str:
     """The page file of a word, without `.md`: lower case, a leading `$` as `meta-`, a trailing `$` as `-str`, a
-    blank as `-` (study/49 §4)."""
+    blank as `-` (studies/49 §4)."""
     w = word.lower()
     if w.startswith("$"):
         w = "meta-" + w[1:]
@@ -270,7 +270,7 @@ def source_requirements() -> frozenset[tuple[str, str]]:
 
 
 def inventory() -> dict[str, Word]:
-    """Every word that needs a page or is covered on one (study/49 §5 item 1)."""
+    """Every word that needs a page or is covered on one (studies/49 §5 item 1)."""
     table = load_words_toml()
     skip = {w.upper() for w in table.get("skip", {})}
     words: dict[str, Word] = {}
@@ -426,7 +426,7 @@ def family_lines() -> dict[str, str]:
 
 
 def evidence(word: str, limit: int = 40) -> str:
-    """Everything the repository knows about one word, as text for the writer of its page (study/49 §5 item 2)."""
+    """Everything the repository knows about one word, as text for the writer of its page (studies/49 §5 item 2)."""
     word = word.upper()
     words = inventory()
     out = []
@@ -1273,7 +1273,7 @@ def refresh_chapter(text: str) -> str:
 
 
 def check_chapter(path: Path, requirements, rows) -> list[str]:
-    """A chapter (study/49 §4): named after a language spec, with a title and a summary, and every paragraph and
+    """A chapter (studies/49 §4): named after a language spec, with a title and a summary, and every paragraph and
     list item under its headings naming its source, as on a page."""
     name = rel(path.relative_to(REPO))
     text = path.read_text(encoding="utf-8")

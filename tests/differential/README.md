@@ -101,5 +101,5 @@ refuses).
 2026-10-09 (design D7, task group 4: a suffixed literal held as C++ types its digits, believed the suffix's type) all
 48 of it, which also fixed the 14 lines of its `fold` add, subtract and multiply programs where `-2147483648&` must be
 held in 64 bits. Since 2026-10-09 (task group 5: the typing rules, conversions and C++ of the new types, corrected
-against these programs, `study\00` §5) it names all 59 programs; the 40 `fold` programs also pass with folding off
+against these programs, `studies\00` §5) it names all 59 programs; the 40 `fold` programs also pass with folding off
 (`QB64RUST_NO_FOLD=1`). `old6` went with task 10.1 (above).

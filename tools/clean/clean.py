@@ -20,7 +20,7 @@ What it does, in order:
    OpenSpec change testing-reset). target/pass-cache-2/ and target/check/ stay.
 7. target/qb64pe-copies/: reported, not touched (a qb64pe run uses all eight at --jobs 8).
 
-Why: study\\41 §1; the user, 2026-10-31: "You used up tons of disk space".
+Why: studies\\41 §1; the user, 2026-10-31: "You used up tons of disk space".
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-' QB 4.5 (row 4 of the crash-class rulings, study\39): QB64pe's form STATIC a(5) AS LONG.
+' QB 4.5 (row 4 of the crash-class rulings, studies\39): QB64pe's form STATIC a(5) AS LONG.
 ' In QB 4.5 the number in STATIC a(n) counts dimensions, so a(1) is "Wrong number of dimensions".
 DECLARE SUB s ()
 DIM SHARED a(3) AS LONG

@@ -100,7 +100,7 @@ Known failures (`tools\legacy_tests\known_failures.txt`, reported KFAIL):
 
 | Program | Cause |
 |---|---|
-| 80, 126, 187, 251 | `PRINT` with a comma pads to the next zone by asking the console for the cursor column. The runner gives each program a console (for `END`) but sends stdout to a file, so the column never moves and the program prints spaces until the 60 s timeout. Old-runtime bug (`study\00` §5), still in the new runtime: `DIVERGENCES-QB64PE.md` D-011 is decided but not built. |
+| 80, 126, 187, 251 | `PRINT` with a comma pads to the next zone by asking the console for the cursor column. The runner gives each program a console (for `END`) but sends stdout to a file, so the column never moves and the program prints spaces until the 60 s timeout. Old-runtime bug (`studies\00` §5), still in the new runtime: `DIVERGENCES-QB64PE.md` D-011 is decided but not built. |
 | `228_err_erl_values`, `s11_on_error`, `s17_operators`, `s136_errorline` | Error 11, division by zero, is trappable here, and `_ERRORMESSAGE$(11)` is its text (`s136`) (`DIVERGENCES-QB64PE.md` D-052, OpenSpec change `libqb-fixes`); each recording ends at the old compiler's critical message, where the new program's handler receives the error. The recordings stay the old compiler's output. |
 
 `147_on_error_resume_0` was a known failure until 2026-10-26 and is a `.norun` now: `RESUME 0` re-runs the line
@@ -164,7 +164,7 @@ Programs that fail there:
 
 Measured 2026-10-03 (`s17` 2026-10-06, the other `s13`–`s19` give the same output in both builds); every
 `runtime_comparison` program gives the same output in both builds. That group has no
-`_INTEGER64` program and no LONG overflow, which is why `v12` was added (`study\16` §8). Both differences come from
+`_INTEGER64` program and no LONG overflow, which is why `v12` was added (`studies\16` §8). Both differences come from
 signed overflow being undefined in the generated C++ (no `-fwrapv`); the new compiler wraps for both LONG and
 `_INTEGER64` (`DECISIONS.md`, 2026-10-03), so it must match the default-build files.
 
@@ -199,7 +199,7 @@ console is the destination reaches standard output, so the `.output` of `s63_con
 goes to the hidden window, is empty. Such a program starts with `$SCREENHIDE`, so no window shows during a run,
 and ends with `SYSTEM`. It must not use `PRINT` with a comma at all: with the console as destination under a
 redirected output, the old compiler's program prints blanks without end (measured, `verification\v26_a`,
-`study\00` §5).
+`studies\00` §5).
 
 **Screen programs.** A program of `screen\` is listed as `screen/<name>`; the tier 2 slice run then builds it
 with the state file, runs it (with its keys) and passes it only if the state it leaves equals its `.screen`
@@ -211,7 +211,7 @@ All 66 are listed: `g03_capitol` joined with `m3-sound` (its five `PLAY` lines a
 because the program was cut with the game's sound option off), `c12_prompts` and `g12_game` with
 `m3-scripted-game`.
 
-`slice.list` names the 440 programs the new compiler must pass (tier 2, `study\archive\19`), also with
+`slice.list` names the 440 programs the new compiler must pass (tier 2, `studies\archive\19`), also with
 `QB64RUST_NO_FOLD=1`. Joined with `m3-arraycopy` (each left the recorded output on its first run):
 `s131_arraycopy` (`verification\v41_a`, `v41_b`, `v41_c`, `v41_f`, `v41_g`, `v41_h`, without `_FLOAT` arrays) and
 `s132_arraycopy_members` (`v41_d`, `v41_e`, `v41_k`); the two divergences of the change, `DIVERGENCES-QB64PE.md` D-004

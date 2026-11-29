@@ -348,7 +348,7 @@ fn values(out: &str) -> Vec<String> {
 
 /// A breakpoint by `.bas` line resolves in `QBMAIN` and stops there, once per pass of the loop it is in; the main
 /// module's variables read through their C names (spec `compiler/cli`, "Debug build", scenario "Line information";
-/// the probe of `study\36` §2).
+/// the probe of `studies\36` §2).
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn debug_stops_at_a_line() {
@@ -2321,7 +2321,7 @@ fn screen_state_prompt_that_never_comes() {
         "SCREEN 13\nLINE (0, 0)-(9, 9), 4, BF\nDO: k$ = INKEY$: LOOP WHILE k$ = \"\"\nSYSTEM\n",
     );
     let keys = "# nothing is announced\nprompt\ntext x\n";
-    // Long enough that the box is drawn on a loaded machine (500 ms failed once, `study\archive\30` §8).
+    // Long enough that the box is drawn on a loaded machine (500 ms failed once, `studies\archive\30` §8).
     let run = run_screen_state(&d, &exe, Some(keys), Some("5000"));
     assert_eq!(run.status.code(), Some(124));
     let text = std::fs::read(d.join("state.txt")).unwrap();
@@ -5819,7 +5819,7 @@ fn library_errors_before_the_cpp() {
     );
 }
 
-/// `support::try_run` past its deadline (`study\archive\31` item 1): the child is ended in time with the process it
+/// `support::try_run` past its deadline (`studies\archive\31` item 1): the child is ended in time with the process it
 /// started, and what it printed is kept. The child, `cmd`, starts a second `cmd` that writes a tick to a file every
 /// second; once the tree is killed, the file stops growing.
 #[cfg(windows)]
@@ -6493,7 +6493,7 @@ fn layout_setting_in_a_build() {
     assert!(stdout(&ran).starts_with("x= .25"), "{}", stdout(&ran));
 }
 
-// The always-on fixes of `study\39` (OpenSpec change `fixes-switch`, design D5), each with the rows of
+// The always-on fixes of `studies\39` (OpenSpec change `fixes-switch`, design D5), each with the rows of
 // `DIVERGENCES-QB64PE.md` its program takes.
 
 /// The handler that every program below sets: it prints `ERR` and resumes next.

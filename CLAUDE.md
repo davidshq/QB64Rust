@@ -6,6 +6,7 @@ private memory may hold a copy of rules, but never the only copy.
 **The project's documents are in `docs\`**, all but `README.md` and this file. 
 
 A document named without a folder (`STATUS.md`, `DECISIONS.md`, `SOMEDAY.md`, …), here or anywhere in the repo, is the one in `docs\`.
+In the same way, `studies\` (as in `studies\00` or `studies\archive\31`) is `docs\studies\`.
 
 **Start each session by reading `docs\STATUS.md`** (current phase and next steps). **Read `docs\DECISIONS.md` before
 changing direction, design or scope.**
@@ -33,13 +34,13 @@ changing direction, design or scope.**
   - Permission for one task does not carry over to the next. If a subagent is ever allowed, tell it not to spawn helpers of its own.
 2. **Where things live.**
    - **This repo (`QB64Rust`) is the project.** Paths in this file are relative to it. The parent folder (`..`)
-     has symlinks `CLAUDE.md`, `SOMEDAY.md` (to `docs\SOMEDAY.md`) and `study` pointing here, so sessions started
+     has symlinks `CLAUDE.md`, `SOMEDAY.md` (to `docs\SOMEDAY.md`) and `studies` (to `docs\studies`) pointing here, so sessions started
      in the parent see the same files; edit the real files here, not copies.
    - **`<qb64contain>` is `..\..\qb64contain`**, beside the parent folder, not the parent itself.
    - **QB 4.5 is in `..\qb45\install`**, in the parent folder beside `pds71`. `tools\qb45\qb45.py` finds it
      there by default (`tools\qb45\README.md`).
    - **`..\QB64pe\` is a read-only reference clone.** Do not modify it. Study notes and design documents go in
-     `study\`.
+     `docs\studies\`.
    - **`..\QB64pe-latest\` is a second clone, of upstream's `main`** (`QB64-Phoenix-Edition/QB64pe`, cloned
      2026-11-02 at `8070eebd2`). It shows what upstream has fixed since the reference. It is not the parity
      target: tools and recordings use `..\QB64pe\` at `16f629784e`. Pull it to update it; change nothing else.
@@ -52,11 +53,11 @@ changing direction, design or scope.**
      7.0.0 was installed there with `emsdk install` and `emsdk activate`. Builds find it through `QB64RUST_EMSDK_ROOT` or `--emsdk-root`.
      Change its release only in a change of its own.
    - **Never save anything to memory only.** Any rule, decision or fact worth keeping goes into this repo (this
-     file, `DECISIONS.md`, or `study\`). Memory may hold a pointer or copy in addition.
+     file, `DECISIONS.md`, or `studies\`). Memory may hold a pointer or copy in addition.
    - **A game port's records go in the game's repo, not here** (user, 2026-11-06). The games are
      `..\world-war-2`, `..\civil-war-battleset`, `..\civil-war-strategy` and `..\wars-of-napoleon`. A port's
      plan or study, its decisions, its status, its to-do items and its someday ideas go in the game's `docs\`
-     or `TODO.md`. They do not go in this repo's `study\`, `DECISIONS.md`, `STATUS.md` or `SOMEDAY.md`. What
+     or `TODO.md`. They do not go in this repo's `studies\`, `DECISIONS.md`, `STATUS.md` or `SOMEDAY.md`. What
      a port finds about the compiler still comes here: a bug, a corpus or verification program, a
      `DIVERGENCES-QB45.md` or `DIVERGENCES-QB64PE.md` row, a lesson for `PORTING-PDS.md`. Civil War Strategy
      as this repo's own test target (`tests\programs\civil-war-strategy`, `screen\g01`–`g12`) stays here.
@@ -75,7 +76,7 @@ changing direction, design or scope.**
      checked against `qb64pe.exe`. QB64Fresh's `runtime_comparison` BASIC programs are taken as test inputs.
    - **QBJS (`..\qbjs`, MIT): a fork we change and contribute back.** Changes are made in the fork, in QBJS's
      own style, and offered upstream. No QBJS code is copied into this repo. Whether a QBJS target may fetch or
-     ship QBJS is not decided (`study\51`); `study\52` §4 question 2 asks the same about libraries.
+     ship QBJS is not decided (`studies\51`); `studies\52` §4 question 2 asks the same about libraries.
 4. **The panel, and how effort is counted.**
    - **"The panel"** means a review by these roles: a pragmatic engineer, a QB64 engineer, a compiler/languages
      engineer, a Rust engineer, a test engineer, and any other role Claude thinks fits the topic (name the extra
@@ -95,7 +96,7 @@ changing direction, design or scope.**
      never the size of the last run by habit. Before a run of more than a few minutes, say how long it
      will take and why that size.
 5. **Text with backslashes goes through the Edit/Write tools or a script file, never through the shell.** That
-   covers Windows paths (`study\archive\19`), C or Python escapes (`\\`, `\n`) and anything else containing `\`. Do not
+   covers Windows paths (`studies\archive\19`), C or Python escapes (`\\`, `\n`) and anything else containing `\`. Do not
    pass it in a heredoc, inline `python -c`/`python - <<EOF`, `sed` or `printf` in the Bash tool, which collapses
    `\\` to `\`. Python then reads `\1`, `\v` or `\r` as control characters. If a shell edit with backslashes
    happened anyway, scan the touched files for bytes 0x00–0x1F (other than tab, LF and the CR of CRLF) before
@@ -140,16 +141,16 @@ changing direction, design or scope.**
    through the firewall (user: "that seems stupid").
 
 7. **Documents: what is read when, and when the paperwork is done.**
-   - **`study\archive\` is read only when needed**: when a live document points there for a fact or a reason the
+   - **`studies\archive\` is read only when needed**: when a live document points there for a fact or a reason the
      task in hand needs, or when the user asks. It is not read to get oriented, and its files are never edited
-     (paths inside them may be out of date). A study keeps its number when it is archived: a `study\NN` that is
-     not in `study\` is in `study\archive\`. A study is archived once its recommendations are all
+     (paths inside them may be out of date). A study keeps its number when it is archived: a `studies\NN` that is
+     not in `studies\` is in `studies\archive\`. A study is archived once its recommendations are all
      decided and built, so that what came of it lives in `DECISIONS.md` or this file; a study of the
      old system stays active while a milestone still needs it, and a review stays active while the user has not
-     answered it. *Why:* by 2026-10-18 `study\` held 32 documents, two thirds of them reviews whose outcomes were
+     answered it. *Why:* by 2026-10-18 `studies\` held 32 documents, two thirds of them reviews whose outcomes were
      already recorded elsewhere (user, 2026-10-18).
    - **What is completed moves to the archive when it is completed** (user, 2026-11-13). This holds for every
-     document in this repo and in the game repos. The archive is `study\archive\` for a study here, and
+     document in this repo and in the game repos. The archive is `studies\archive\` for a study here, and
      `docs\archived\` elsewhere (a game's repo, or this repo's `docs\`).
      - **A game's repo has one archive file, `docs\archived\devnotes-completed.md`** (user, 2026-11-27). No
        new file is made in the archive. A finished document, or the finished part of one, becomes a section
@@ -163,7 +164,7 @@ changing direction, design or scope.**
        items" holds the done ones. Each names the other at its top.
      - Only what is still valuable is kept: what was wrong, why, and what was done, with its commit or its
        record row. Text that only repeats another record is cut.
-     - A numbered study still moves whole to `study\archive\`, with `git mv`.
+     - A numbered study still moves whole to `studies\archive\`, with `git mv`.
      - What stays out is what is still open or still in use: a step not done, a question not answered, a rule
        that new work still follows, a reference that describes the code as it is now.
      - What moves: a step or phase that is done, an answered question, a finished review's findings and its
@@ -173,19 +174,19 @@ changing direction, design or scope.**
 
      *Why:* only what is relevant should be out and about, and everything else in the archive (user,
      2026-11-13). One file, because a file per finished document multiplied the files (user, 2026-11-27).
-   - **The paperwork around a change goes at the merge cadence, not per change** (`study\35` §3 item 3, user,
+   - **The paperwork around a change goes at the merge cadence, not per change** (`studies\35` §3 item 3, user,
      2026-10-18). The end of a change asks the user nothing about the behaviours it kept QB64pe's way: each is a row
      in `SOMEDAY.md`'s "QB64pe behaviours to review" and stays silent until the user asks for them. Reviews, and
      the edits of `STATUS.md` beyond its "Next" and known bugs, come once per merge into
-     `main`. `study\00` §5 takes no new facts: a fact measured from now on lives in its family's recorded output,
+     `main`. `studies\00` §5 takes no new facts: a fact measured from now on lives in its family's recorded output,
      with the family's line in `verification\README.md` saying what it shows; a change's `design.md` names the
-     programs it rests on. *Why:* every change ended with rulings to ask for, and `study\00` §5 had grown to about
-     3,000 lines that no session reads whole (`study\35` §2).
+     programs it rests on. *Why:* every change ended with rulings to ask for, and `studies\00` §5 had grown to about
+     3,000 lines that no session reads whole (`studies\35` §2).
    - **Upstream's new commits are reviewed at each merge into `main`** (user, 2026-11-12). Pull
      `..\QB64pe-latest` and read every commit since the one `STATUS.md` names as last reviewed. Give each commit
      one result: already the same here, wanted (a `SOMEDAY.md` row that names the commit), or not relevant.
      Then update the commit named in `STATUS.md`.
-8. **Where QB64pe's own result depends on the machine, do not build to match it bit for bit** (`study\35` §3
+8. **Where QB64pe's own result depends on the machine, do not build to match it bit for bit** (`studies\35` §3
     item 4, user, 2026-10-18). When the old compiler's value comes from the CPU or the libraries `qb64pe.exe` was
     built with (x87 instructions, the C runtime's math), take a well-defined value (correctly rounded, as D-026)
     with a `DIVERGENCES-QB64PE.md` row, and say so in the design in a paragraph, not a module. The fidelity already built
@@ -309,7 +310,7 @@ changing direction, design or scope.**
 The decision log is **`docs\DECISIONS.md`** (one dated row per decision, oldest first; moved out of this file on
 2026-10-07). When the user decides something, add a row there and put the details in the document it names; a minor
 row (document arrangement, a change archived, a one-time exception) goes to `DECISIONS-SMALL.md` instead.
-The first expert panel's recommendations R1–R13: `study\00` §2 (the panel itself archived in `study\archive\07-expert-panel.md`). Open questions: `STATUS.md`.
+The first expert panel's recommendations R1–R13: `studies\00` §2 (the panel itself archived in `studies\archive\07-expert-panel.md`). Open questions: `STATUS.md`.
 
 ## Layout
 

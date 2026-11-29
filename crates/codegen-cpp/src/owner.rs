@@ -1,7 +1,7 @@
 //! Owner values: values of a user type that owns dynamic member arrays (design D4, D6 and D9 of `m3-typefields`).
 //!
 //! A dynamic member array is a pointer in the value to a descriptor of the shape libqb's dynamic arrays have
-//! (`study\02` §3.4), allocated with `malloc` for its number of dimensions, which slot 3 holds, with a `_MEM` lock
+//! (`studies\02` §3.4), allocated with `malloc` for its number of dimensions, which slot 3 holds, with a `_MEM` lock
 //! of its own in the slot after the dimensions. A null pointer (a member of an element of a static array that
 //! `ERASE` released) reads as "not allocated". Everything that works on a dynamic array's descriptor works on one:
 //! `REDIM` ([`Emitter::allocate_with`]), the bounds, an array argument.

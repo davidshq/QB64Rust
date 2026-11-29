@@ -140,7 +140,7 @@ impl Emitter<'_> {
             // `m4-statements-metacommands`): from a procedure a label is reached through a new run of the main
             // module and an entry of `runline.txt`, which `QBMAIN` includes at its start.
             Op::Run(RunTarget::File(f)) => out.push(format!("sub_run({});", self.value(f))),
-            // In a procedure (`study\39` row 14, `DIVERGENCES-QB64PE.md` D-046), where the old compiler calls `QBMAIN`
+            // In a procedure (`studies\39` row 14, `DIVERGENCES-QB64PE.md` D-046), where the old compiler calls `QBMAIN`
             // again inside the procedure, so the stack grows with each `RUN` and the procedures' strings stay
             // (`verification\v62_g1`: "Out of stack space" after about 2,400 runs from a SUB): the target is kept,
             // every active procedure is left through its exit, and the main module runs the `RUN` (`procs.rs`
@@ -187,7 +187,7 @@ impl Emitter<'_> {
                 out.push(format!("sub_paletteusing({bytes},{bits});"));
             }
             // In a procedure, `RESUME` and `RESUME NEXT` leave it through its exit, as `EXIT SUB` does, so that its
-            // strings are freed and the locks of its locals released (`study\39` row 13, `DIVERGENCES-QB64PE.md`
+            // strings are freed and the locks of its locals released (`studies\39` row 13, `DIVERGENCES-QB64PE.md`
             // D-045); the old compiler's bare `return;` skips that (`verification\v62_f5`). In the main module,
             // `return` leaves the handler's `evnt` call as the old compiler's does.
             Op::Resume(r) => {
@@ -567,7 +567,7 @@ impl Emitter<'_> {
         }
     }
 
-    /// A store, by the rule of its place (the IR's error rule; `study\02` §2.3 for the old compiler's forms).
+    /// A store, by the rule of its place (the IR's error rule; `studies\02` §2.3 for the old compiler's forms).
     /// `value` writes the C++ of the value to store; it is called once, where the rule evaluates the value (after
     /// an element's indexes; through a member with an index on the way, a number before the indexes and a string
     /// after them). `string`: the value is a string.

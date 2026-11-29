@@ -1,10 +1,10 @@
 # Verification programs
 
 Small programs that measure what the old compiler (`qb64pe.exe` at the reference clone's commit) does, each
-recorded with its output. The facts the families up to `v45` establish are written in `study\archive\00-synthesis-completed.md` §5, which takes no
+recorded with its output. The facts the families up to `v45` establish are written in `studies\archive\00-synthesis-completed.md` §5, which takes no
 new facts since 2026-10-18 (`CLAUDE.md` working rule 7): a later family's facts are its recorded output, and its
 line here says what it shows. This file
-is the catalogue of the families, moved here from `CLAUDE.md`'s layout table on 2026-10-16 (`study\archive\30` §2).
+is the catalogue of the families, moved here from `CLAUDE.md`'s layout table on 2026-10-16 (`studies\archive\30` §2).
 A new family, or new numbers in one, gets a line here, not in `CLAUDE.md`.
 
 The new compiler is compared against these recordings by the same runner (`--suite verification` with
@@ -55,7 +55,7 @@ what was seen:
 - `v49_b`, `v52_c`, `v58_s02`: Node's file system on a Windows host. `v58_e01`–`e04`, `e19`: a deep recursion
   ends in Node's `RangeError`, not error 256 (not explained yet).
 
-Small programs behind `study\09`, `study\10` and later measurements:
+Small programs behind `studies\09`, `studies\10` and later measurements:
 
 - `v13*`: type suffixes on DIMmed names
 - `v14*`, `v15*`: procedures, scopes, reserved names, errors
@@ -397,7 +397,7 @@ Small programs behind `study\09`, `study\10` and later measurements:
   compiler's reserved table and some built-ins, written by `v61_members.py` (refused, "Name already in use", the
   names with `HASHFLAG_TYPE`, `_OPERATOR`, `_CUSTOMSYNTAX` or `_XELEMENTNAME`; `AS`, `DATA`, `ELSE`, `REM` and `END`
   with other messages; a single leading underscore "Invalid name"; every other name taken)
-- `v62*`: the fixes, QB64pe's side of each always-on fix of `study\39`, measured as task 1.2 of `fixes-switch` (its
+- `v62*`: the fixes, QB64pe's side of each always-on fix of `studies\39`, measured as task 1.2 of `fixes-switch` (its
   `design.md`, D5): `a1`, `a2` `DIM` and `REDIM` with a count below zero under a handler ("Out of memory", which the
   handler does not receive; row 3); `b1` `STATIC a(5)` in a SUB beside a shared static array ("Duplicate
   definition" at the start; row 4); `c1`–`c5` an erased whole array used whole (row 7): `PRINT` gives 0, but `READ`
@@ -424,7 +424,7 @@ Small programs behind `study\09`, `study\10` and later measurements:
   out-of-range value is -2147483648; `_UNSIGNED LONG` through a 64-bit one; `_UNSIGNED _INTEGER64` as
   `a | (b AND (a < 0))` of the 64-bit conversions `a` of the value and `b` of the value less 2^63; row 16), `h2` the
   same values as constants (the C++ cast is undefined, and g++ folded each to another value)
-- `v63*`: the libqb fixes, QB64pe's side of each always-on fix of `study\39` that lives in libqb, measured as task
+- `v63*`: the libqb fixes, QB64pe's side of each always-on fix of `studies\39` that lives in libqb, measured as task
   1.2 of `libqb-fixes` (its `design.md`, D8): `a1`–`a5` console reads at the end of a redirected input (row 2):
   `LINE INPUT` and `INPUT` from the null device wait for ever (`a1`, `a5`), as does `LINE INPUT` on a last line with
   no newline (`a2`, its `.stdin` holds `abc`); `INPUT$` with no file number waits for ever even with data on its
@@ -561,7 +561,7 @@ Small programs behind `study\09`, `study\10` and later measurements:
   error is reported, and two index checks give error 9 either way (`d`, `l`). `m` holds places no other program
   reaches: `MID$`, `INSTR`, `_RGB32`, an element with two FUNCTION indexes, `CHR$ + CHR$` and `SWAP`. None has a
   Linux recording: QB64Rust gives the Windows order on Linux too (`DIVERGENCES-QB64PE.md` D-060).
-- `v70*`: forms that community programs use, found by the GitHub survey (2026-11-09, `study\44` §2). QB64pe
+- `v70*`: forms that community programs use, found by the GitHub survey (2026-11-09, `studies\44` §2). QB64pe
   accepts a SUB and a FUNCTION of one name, in either order and with a `DECLARE` for each: the name as a statement
   runs the SUB, as a value the FUNCTION (`a1`–`a5`). A `_` at a line end is a continuation also against the word
   before it: `or_`, `_ANDALSO_`, `a_` and `a_b_` (`b1`–`b4`). A `STRING * n` member takes `$` (`v.s$`) but not
@@ -616,7 +616,7 @@ Small programs behind `study\09`, `study\10` and later measurements:
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see
-them), each behind a row of the crash-class rulings (`study\39`): `q45_static_local`,
+them), each behind a row of the crash-class rulings (`studies\39`): `q45_static_local`,
 `q45_static_dims` `STATIC` in a SUB beside a shared array of that name (row 4); `q45_whole_array_value` a whole
 array `a()` as a value (row 6); `q45_whole_array_erased` `READ a()` and `SWAP a(), b()`, and an element of an
 erased array (row 7); `q45_div_zero` `\`, `MOD`, `ERROR 11` and a float `/` by zero under `ON ERROR` (row 12,

@@ -2,7 +2,7 @@
 """Fetch the QB64pe wiki as raw wikitext through its MediaWiki API.
 
 Why: the wiki (https://qb64phoenix.com/qb64wiki/) is the primary documentation source for QB64pe
-(study\\13-reference-docs.md). This script stores every page's raw wikitext with its page id, revision id and
+(studies\\13-reference-docs.md). This script stores every page's raw wikitext with its page id, revision id and
 timestamp so the text can be converted later (hover help, documentation) and refreshed incrementally.
 
 Licence: the wiki states no licence (`meta=siteinfo&siprop=rightsinfo` is empty). The fetched text is a local

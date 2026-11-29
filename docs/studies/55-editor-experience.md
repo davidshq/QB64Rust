@@ -9,7 +9,7 @@ It is a review, so it stays active until the user has answered §7 (`CLAUDE.md` 
 decided and nothing is built. The recommendations are the panel's, which Claude role-played; none is the user's
 ruling.
 
-**The mockups are in `study\55-mockups\index.html`.** Open the file in a browser. It has five screens, each a
+**The mockups are in `studies\55-mockups\index.html`.** Open the file in a browser. It has five screens, each a
 drawing of a VS Code window with numbered notes. They are drawings in HTML and CSS, not the extension.
 
 **Sources.** The extension as it is: `vscode\package.json`, `vscode\README.md`, `vscode\src\`. The open editor
@@ -153,7 +153,7 @@ get around this.
 
 Two ways forward:
 
-- **A one-thread web build.** It is already an open question for other reasons (question 5 of `study\51` §10).
+- **A one-thread web build.** It is already an open question for other reasons (question 5 of `studies\51` §10).
   It would run in any webview.
 - **A measurement.** Open a webview in the current VS Code and read `crossOriginIsolated`. About an hour, once
   the OpenSpec change `wasm-publish` is built.
@@ -194,7 +194,7 @@ set aside on 2026-11-26 as the commit `409312f7` on the branch `editor-side-pane
 5. **The home page (mockup 4): later, or never?** The panel: not now. Ask again after a beginner has tried the
    walkthrough.
 6. **Running beside the code (mockup 5): measure it after `wasm-publish`?** The panel: yes, an hour's
-   measurement, then decide with question 5 of `study\51`.
+   measurement, then decide with question 5 of `studies\51`.
 7. **A simpler VS Code?** Should the project offer a profile that hides what a BASIC beginner does not need? The
    panel: later, after checking what a profile can carry.
 8. **Who tries it?** The panel's test engineer asks for one person new to it, watched for ten minutes, before

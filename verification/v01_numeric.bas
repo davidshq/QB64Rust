@@ -1,6 +1,6 @@
 $CONSOLE:ONLY
 ' Verification: division, overflow, literals, rounding, power, float comparison.
-' Claims from study\02 sections 1.2-1.5 and section 7.
+' Claims from studies\02 sections 1.2-1.5 and section 7.
 
 PRINT "== int/int division =="
 PRINT 1 / 3

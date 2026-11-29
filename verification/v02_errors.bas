@@ -1,6 +1,6 @@
 $CONSOLE:ONLY
 ' Verification: which division-by-zero cases ON ERROR can trap.
-' Claims: study\03 section 2.10, study\02 lines 827 and 929, study\08.
+' Claims: studies\03 section 2.10, studies\02 lines 827 and 929, studies\08.
 ON ERROR GOTO handler
 
 PRINT "== float / zero =="

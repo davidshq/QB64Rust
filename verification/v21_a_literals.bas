@@ -1,7 +1,7 @@
 $CONSOLE:ONLY
 ' Verification (m2-numeric-types, D1, task 1.1): literals with the suffixes of the new numeric types, in and
 ' out of range; with a unary minus; in an addition (the type the old compiler gives the literal); and HEX$ of
-' a negative literal (its width shows the believed type, study\00 section 5, v20_e_radix).
+' a negative literal (its width shows the believed type, studies\00 section 5, v20_e_radix).
 ON ERROR GOTO h
 PRINT "%%:"; 127%%; 128%%; 200%%; 255%%; 256%%; -128%%; -129%%
 PRINT "~%%:"; 255~%%; 256~%%; 300~%%; -1~%%; -255~%%

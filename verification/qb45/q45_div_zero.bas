@@ -1,4 +1,4 @@
-' QB 4.5 (row 12 of the crash-class rulings, study\39; DIVERGENCES-QB45.md Q-003): division by
+' QB 4.5 (row 12 of the crash-class rulings, studies\39; DIVERGENCES-QB45.md Q-003): division by
 ' zero with an ON ERROR handler: integer \ and MOD, ERROR 11, and a float / for comparison.
 ON ERROR GOTO h
 DIM i AS INTEGER, z AS INTEGER, x AS SINGLE

@@ -347,7 +347,7 @@ fn answers_from_the_program_of_an_include_file() {
     c.shutdown();
 }
 
-/// `STATIC a(5)` in a SUB beside a shared static array of the name and type is the SUB's own array (`study\39` row 4,
+/// `STATIC a(5)` in a SUB beside a shared static array of the name and type is the SUB's own array (`studies\39` row 4,
 /// `DIVERGENCES-QB64PE.md` D-041), and hover follows that one answer: the SUB's uses name its array, the main
 /// module's the shared one.
 #[test]

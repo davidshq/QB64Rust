@@ -23,7 +23,7 @@ remove it. When a statement raises a trappable error and a handler is active and
 the statement SHALL be skipped and the handler SHALL run, with `ERR` giving the error number. Without a handler,
 the error SHALL be reported by the runtime as with the old compiler. Errors the runtime treats as fatal (for
 example out of stack space, error 256) SHALL NOT be trappable. Error 11, division by zero, SHALL be trappable,
-raised by `\`, `MOD` or `ERROR 11` (`study\39` row 12; a `DIVERGENCES-QB64PE.md` row). A label whose name starts
+raised by `\`, `MOD` or `ERROR 11` (`studies\39` row 12; a `DIVERGENCES-QB64PE.md` row). A label whose name starts
 with two `_` (`__h`) SHALL be a handler as any other, also named from a SUB (measured, `verification\v70_f1`; the
 Libraries Pack's `a740g/Catch`); one with a single leading `_` is "Invalid name" (`v50_x28`).
 
@@ -337,7 +337,7 @@ stand at the first `$ERRORLOCATION` line in file order whose setting differs fro
 ### Requirement: RESUME leaves a SUB through its exit
 A `RESUME`, `RESUME 0` or `RESUME NEXT` that leaves a SUB (requirement "RESUME inside a procedure") SHALL leave it
 as `EXIT SUB` does, whatever the fixes: the SUB's strings SHALL be released and the `_MEM` blocks of its locals
-SHALL no longer be valid (`study\39` row 13; a `DIVERGENCES-QB64PE.md` row).
+SHALL no longer be valid (`studies\39` row 13; a `DIVERGENCES-QB64PE.md` row).
 
 #### Scenario: A block of a local after RESUME
 - **WHEN** a SUB takes `m = _MEM(x)` of a local `x`, raises error 5, and a main-module handler's call of the SUB

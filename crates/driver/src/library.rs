@@ -1,6 +1,6 @@
 //! `DECLARE LIBRARY`: the files a block names and the linkage of its declarations (design D2 of
 //! `m3-declare-library`; `qb64pe.bas` 4447–5318 and 13776–13933 for Windows; measured, `verification\v37_*`,
-//! `study\00` §5; for Linux design D4 of `m7-linux`, `qb64pe.bas` 4639–5204). `sema` reads no file; this runs after
+//! `studies\00` §5; for Linux design D4 of `m7-linux`, `qb64pe.bas` 4639–5204). `sema` reads no file; this runs after
 //! it and before the C++, and gives `codegen-cpp` a [`Resolved`]. Its errors are diagnostics of the program, at the
 //! block's line.
 

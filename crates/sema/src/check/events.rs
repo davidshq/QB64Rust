@@ -1,4 +1,4 @@
-//! Event trapping (design D2 of `m3-events`; measured, `verification\v42_*`, `study\00` §5): `ON TIMER`, `ON KEY`
+//! Event trapping (design D2 of `m3-events`; measured, `verification\v42_*`, `studies\00` §5): `ON TIMER`, `ON KEY`
 //! and `ON STRIG` (design D4 of `m4-devices-continue-paths`, `v47_x04`–`x13`, `x21`, `x27`, `x30`, `x31`) with a
 //! label of the main module or a SUB as the handler, and the forms of `KEY` outside its template. The switches
 //! (`TIMER ON`, `KEY(1) OFF`, `STRIG(0) ON`) and `_FREETIMER` are plain built-ins of the table (`builtins.rs`).

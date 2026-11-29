@@ -2,7 +2,7 @@
 //! evaluated in the parser in file order, as the old compiler's prepass does (`qb64pe.bas` 1836–1892 and
 //! 2031–2069; the condition is `EvalPreIF`, 28352–28536; `$LET` is `SetPreLET`, 28337; versions are compared by
 //! `CompareVersions`, 28778). The target is Windows, 64-bit, version 4.7.0. Measured with `qb64pe.exe`
-//! (`verification\v16_m6_*`, `study\00` §5): the predefined names, `$LET WIN = 0` not overriding `WIN`, `NOT` and
+//! (`verification\v16_m6_*`, `studies\00` §5): the predefined names, `$LET WIN = 0` not overriding `WIN`, `NOT` and
 //! two-word values being errors, `(A = 1)` and `DEFINED(A)` being silently false.
 //!
 //! The evaluator is a port, quirks included: it splits the condition at blanks, compares text (upper case), and

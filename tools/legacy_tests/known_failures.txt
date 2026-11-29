@@ -7,7 +7,7 @@ compile_tests:const/math_funcs  D-031: _COTH is the hyperbolic cotangent (record
 compile_tests:noprompt/noprompt-continue-fatal  D-052: division by zero trapped, so Continue goes on (recording: critical error)
 # Golden corpus (tests\corpus\README.md). On Windows each program runs with a console whose stdout goes to a file;
 # PRINT with a comma pads to the next zone by asking that console for the cursor column, which never moves, so
-# the program prints spaces until the timeout (old-runtime bug, study\00 section 5).
+# the program prints spaces until the timeout (old-runtime bug, studies\00 section 5).
 corpus:runtime_comparison/80_print_semicolon  PRINT with a comma never ends when stdout is redirected (Windows console)
 corpus:runtime_comparison/126_print_comma  PRINT with a comma never ends when stdout is redirected (Windows console)
 corpus:runtime_comparison/187_print_comma_zones  PRINT with a comma never ends when stdout is redirected (Windows console)

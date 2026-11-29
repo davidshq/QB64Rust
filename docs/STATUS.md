@@ -1,7 +1,7 @@
 # Status and next steps
 
 Updated 2026-11-28, on branch `after-pr-29` (cut to its own rule by finding 2 of the ninth review,
-`study\archive\30` §2).
+`studies\archive\30` §2).
 
 **This file holds the current state only**: where we are, what waits on the user, what comes next, the numbers of
 the last full runs, known bugs. It holds no history. When a step is done, replace its line; do not add a paragraph
@@ -10,24 +10,24 @@ about it. **Nothing outside "Waiting on the user" asks the user anything.** Wher
 | Kind of information | Home |
 |---|---|
 | What a change did, task by task, and what was found on the way | the change's `tasks.md` and `design.md` under `openspec\changes\` (archived ones in `archive\`), and `git log` |
-| A measured fact about the old compiler | the family's recorded output and its line in `verification\README.md`; the families up to `v45` also in `study\00` §5 (closed to new facts, `CLAUDE.md` working rule 7) |
+| A measured fact about the old compiler | the family's recorded output and its line in `verification\README.md`; the families up to `v45` also in `studies\00` §5 (closed to new facts, `CLAUDE.md` working rule 7) |
 | A decision | `DECISIONS.md`; a decided difference from QB64pe: `DIVERGENCES-QB64PE.md` |
 | What the compiler supports | the merged specs under `openspec\specs\` (an index by area: `crates\README.md`, "What the compiler supports"); how a change built it: its `design.md` |
 | How to build and test it | `crates\README.md`; per test set: `tests\*\README.md` |
 | Milestones | `archived\ROADMAP-COMPLETED.md` (none is open; M8, macOS, is postponed in `SOMEDAY.md`; `ROADMAP.md` was deleted on 2026-11-28) |
-| History up to 2026-10-09 (what this file held before) | `study\archive\progress-record.md` (closed) |
+| History up to 2026-10-09 (what this file held before) | `studies\archive\progress-record.md` (closed) |
 
 ## Where we are
 
 M0 to M5 are complete (`ROADMAP-COMPLETED.md`; M3 declared done at the merge of pull request 9, user, 2026-10-18,
-tenth review `study\35` §3 item 1; M4 at the merge of branch `m4-sub-gl`, user, 2026-10-24, `DECISIONS.md`, what
+tenth review `studies\35` §3 item 1; M4 at the merge of branch `m4-sub-gl`, user, 2026-10-24, `DECISIONS.md`, what
 its list left open moved to `SOMEDAY.md`; M5, the debugger, at the merge of pull request 17, user, 2026-10-26;
 M5b, the formatter and the language-server features, at the merge of pull request 18, 2026-10-26). M6, rewritten
 as "the runtime without QB64pe" (`DECISIONS.md` 2026-10-28), is done, its check on a machine with no
 QB64pe postponed to `SOMEDAY.md` (`DECISIONS.md` 2026-10-28): `m6-toolchain`, `m6-compiler-download`,
 `fixes-switch` and `libqb-fixes` are archived. Twenty-two M3 steps are built and archived (`ROADMAP-COMPLETED.md`,
 M3), the last `m3-constant-evaluation` (`4f647a9`); `test-parallel-runs` and `test-while-building` (the test
-cadence of `study\archive\32` and `study\archive\34`, not M3 steps, `4a8d06e` and `5d3730f`) are archived too.
+cadence of `studies\archive\32` and `studies\archive\34`, not M3 steps, `4a8d06e` and `5d3730f`) are archived too.
 Every program of the corpus that the old compiler accepts compiles, and every one that can be compared passes;
 Civil War Strategy compiles with no diagnostic, builds, and played for two turns from a keys file shows the same
 23 screens as the old compiler's build; its scripts are whole games now, held to line coverage
@@ -41,7 +41,7 @@ changes (`m5-debug-build-symbols`, `m5-dap-proxy`, `m5-debug-launch`) and `m5b-f
 (`fa6de03`, 2026-10-28) merged branch `more-stuff`: `qbasic-testcases`, `m6-toolchain`, `m6-compiler-download`,
 `fixes-switch`, `libqb-fixes`, the QB 4.5 oracle (`tools\qb45`) and the purpose, on `libqb-fixes`' closing runs
 and the full corpus, without the rest of the full set (`DECISIONS-SMALL.md` 2026-10-28). Pull request 21
-(`012ed21`, 2026-10-29) merged branch `docs-and-cuts`, the answers to `study\38`'s last questions (`DECISIONS.md`
+(`012ed21`, 2026-10-29) merged branch `docs-and-cuts`, the answers to `studies\38`'s last questions (`DECISIONS.md`
 2026-10-28); pull request 22 (`bfd2aba`, 2026-11-01) merged branch `misc-updates`: `m7-linux`,
 `basic-unit-tests`, `desktop-sandbox` and `testing-reset`. Pull request 23 (`d6d341e`, 2026-11-02) merged
 branch `linux-sync-per-tree`. It holds four changes, all archived: `linux-sync-per-tree`, `check-rejudge`,
@@ -78,17 +78,17 @@ put again at the next merge into `main`. Not on this list: `SOMEDAY.md`'s "QB64p
 questionable behaviours each change kept QB64pe's way, which stay silent until the user asks for them (`CLAUDE.md`
 working rule 7).
 
-1. **The review of the next big wins** (`study\47`, 2026-11-09), section 8. "First outside users" is not a
+1. **The review of the next big wins** (`studies\47`, 2026-11-09), section 8. "First outside users" is not a
    milestone (`DECISIONS.md` 2026-11-26). Language extensions
    are allowed behind a switch (`DECISIONS.md` 2026-11-11), and its shape is decided: one per feature, with
    groups, declared per file with a default in `qb64rust.toml`, plain keywords (`DECISIONS.md` 2026-11-18). Which extension comes first is still
-   open (`study\48` §5 recommends an order).
-2. **QB64 library collections and libraries per project** (`study\50`, 2026-11-15), section 7: whether
+   open (`studies\48` §5 recommends an order).
+2. **QB64 library collections and libraries per project** (`studies\50`, 2026-11-15), section 7: whether
    dependencies per project in `qb64rust.toml` are the next change for libraries, and the syntax for naming a
    library.
-3. **A standard library** (`study\52`, 2026-11-16, split out of `study\50`), section 4: whether to have one and in
+3. **A standard library** (`studies\52`, 2026-11-16, split out of `studies\50`), section 4: whether to have one and in
    which form, and whether others' code may be shipped or fetched.
-4. **Libraries of other languages** (`study\53`, 2026-11-17), section 8: whether a built program may need a
+4. **Libraries of other languages** (`studies\53`, 2026-11-17), section 8: whether a built program may need a
    Python folder beside it, whether to build the Python probe (a library over Python's C API), whether stronger
    C interop comes first, and whether a foreign-object type joins the extension order.
 5. **`.vscode/settings.json` from `qb64rust init`** (OpenSpec change `project-init`, design D7, 2026-11-27): in an
@@ -134,7 +134,7 @@ The game ports' open questions are kept in the games' own repos (`CLAUDE.md` wor
 0. **The editor's side panel is set aside** (`DECISIONS.md` 2026-11-26): the OpenSpec change `editor-side-panel`
    is the commit `409312f7` on the branch `editor-side-panel`, not merged. The user was not happy with the
    direction. Brought into this branch: the hover's first sentence of a word's reference page, the quick start's
-   fixed "Fix an error" step, and the list of messages for 20 beginner's mistakes (`study\55` §9).
+   fixed "Fix an error" step, and the list of messages for 20 beginner's mistakes (`studies\55` §9).
 1. **M9, the web target, is closed** (`archived\ROADMAP-COMPLETED.md`, `DECISIONS.md` 2026-11-19 and 2026-11-28). Its first step, the OpenSpec change
    `wasm-console`, is built and archived (2026-11-20, specs merged): `--target wasm` builds a
    `$CONSOLE:ONLY` program for Node, and 3,664 of the 3,766 verification programs it runs pass (97.3%, 0 failing,

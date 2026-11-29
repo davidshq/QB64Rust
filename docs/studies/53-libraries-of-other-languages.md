@@ -16,7 +16,7 @@ languages' libraries, which is what this study looks at.
 was not checked.
 
 - **QB64Rust**: `docs\reference\entries\declare-library.md`, `docs\reference\chapters\external-libraries.md`,
-  `study\48` §4, `study\50`, `study\51`, `study\52`.
+  `studies\48` §4, `studies\50`, `studies\51`, `studies\52`.
 - **Python**: [Embedding Python in Another Application](https://docs.python.org/3/extending/embedding.html),
   [C API Stability](https://docs.python.org/3/c-api/stable.html),
   [Buffer Protocol](https://docs.python.org/3/c-api/buffer.html),
@@ -55,7 +55,7 @@ A `DECLARE LIBRARY` block calls C and C++ functions from a header, a static libr
 | It can pass | It cannot pass |
 |---|---|
 | Numbers, by value or by address | An array: an array parameter is a compile error |
-| A `STRING`, as a pointer to its bytes | A procedure for C to call back: BASIC has no procedures as values (`study\48` §4.2) |
+| A `STRING`, as a pointer to its bytes | A procedure for C to call back: BASIC has no procedures as values (`studies\48` §4.2) |
 | A `TYPE`, as a pointer to the value | A value with a lifetime: nothing runs when a handle goes out of scope |
 | A `char*` result, copied into a new string | |
 
@@ -102,7 +102,7 @@ Every one of these needs the same five things from QB64Rust:
 
 ### 3.3 The host itself, and one later route
 
-- **JavaScript on the web target.** A program built with Emscripten (`study\51`, route A) runs inside a
+- **JavaScript on the web target.** A program built with Emscripten (`studies\51`, route A) runs inside a
   JavaScript engine. C++ calls JavaScript with `EM_JS`, `EM_ASM` or `emscripten_run_script()`. Nothing is
   embedded and nothing is shipped.
 - **WebAssembly components.** The Component Model is "a broad-reaching architecture for building interoperable
@@ -149,7 +149,7 @@ PyRelease df: PyRelease pd
   installed by the application installer alongside the embedded distribution".
 - **The settings.** A `[python]` table in `qb64rust.toml` names the Python version and the pinned packages. The
   compiler fetches them, as it fetches its C++ toolchain, and copies them beside the built program. This is the
-  dependencies per project of `study\50` §6, for a second kind of dependency.
+  dependencies per project of `studies\50` §6, for a second kind of dependency.
 - **The cost.** A built program is an executable plus a Python folder. It is no longer one file. The folder's
   size with pandas and NumPy was not measured.
 - **Linux.** The embeddable package is a Windows download. What to ship on Linux was not read.
@@ -163,8 +163,8 @@ these. Each bridge in the table above leans on its own language's dynamic featur
   variable dies. This is new: no BASIC value has a lifetime today.
 - **Dot calls resolved at run time**, on that type only: `df.describe()`.
 - **Named arguments**: `pd.read_csv("sales.csv", sep := ";")` or a form like it.
-- **Conversions** to and from numbers, strings, arrays, and the lists and maps of `study\48` §4.2.
-- **`TRY`/`CATCH`** (`study\48` §4.2), so that a Python exception can be handled where it happens.
+- **Conversions** to and from numbers, strings, arrays, and the lists and maps of `studies\48` §4.2.
+- **`TRY`/`CATCH`** (`studies\48` §4.2), so that a Python exception can be handled where it happens.
 
 A sketch of the same program, with no syntax decided:
 
@@ -175,7 +175,7 @@ df = pd.read_csv("sales.csv")
 PRINT df.describe()
 ```
 
-Three of these five items are already on `study\48`'s list for their own sake. So stage 3 comes after methods,
+Three of these five items are already on `studies\48`'s list for their own sake. So stage 3 comes after methods,
 lists and maps, and `TRY`/`CATCH`, not before them.
 
 ### Costs that stay
@@ -219,7 +219,7 @@ so what weighs is the cost that stays, the risk, and the user's time.
    (`..\language-history\chapters\08-scripting-languages.md`). Four other languages have built this bridge, so
    the design is known. Stage 1 is the cheap probe.
 3. **JavaScript, on the web target only.** There it costs almost nothing, since the program already runs inside
-   a JavaScript engine. It belongs to `study\51`. On the desktop it is worth little: QuickJS brings the language
+   a JavaScript engine. It belongs to `studies\51`. On the desktop it is worth little: QuickJS brings the language
    but not Node's packages, and embedding Node itself is an interface that breaks at each major release.
 4. **Rust and Go.** Nothing to build. A library with C exports already works. A `qb64rust.toml` build step that
    runs `cargo` or `go build` first would be a convenience, with a staying cost of two more toolchains to find.
@@ -266,7 +266,7 @@ of §2 and for stages 2 and 3.
 2. **The probe:** should stage 1 be built now, as a library in this repository?
 3. **C interop first:** are arrays, callbacks and a header-reading tool for `DECLARE LIBRARY` wanted, ahead of
    stage 3?
-4. **Stage 3:** does a foreign-object type join the extension order of `study\48` §5, after methods, lists and
+4. **Stage 3:** does a foreign-object type join the extension order of `studies\48` §5, after methods, lists and
    maps, and `TRY`/`CATCH`?
 
 ## 9. Not checked

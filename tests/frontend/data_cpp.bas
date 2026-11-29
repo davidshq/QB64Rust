@@ -1,7 +1,7 @@
 ' TEST: cpp
 $CONSOLE:ONLY
 ' DATA, READ and RESTORE as C++ (m2-builtin-statements task 4.4, design D5 and D6; the old compiler's lines are in
-' study\00 section 5): the data in global.txt as inline_data[], each item's bytes and a comma, a quoted item in its
+' studies\00 section 5): the data in global.txt as inline_data[], each item's bytes and a comma, a quoted item in its
 ' quotes, with data_size and one data_at_LABEL_<NAME> byte offset per label a RESTORE names; READ: per target
 ' func_read_float(data,&data_offset,data_size,<type code>) stored by the rule of its place, func_read_int64 and
 ' func_read_uint64 for the 64-bit integers, sub_read_string for a string, with no pending-error test between the

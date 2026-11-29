@@ -47,7 +47,7 @@ pub(crate) fn declare(v: &Var, n: &str) -> String {
 
 /// The descriptor slot of dimension `k` (0 for the first) of an array of `n` dimensions: libqb keeps the
 /// dimensions in reverse order, four slots each from slot 4 (lower bound, count, multiplier, unused;
-/// `study\02` §3.4).
+/// `studies\02` §3.4).
 pub(crate) fn dim_slot(n: usize, k: usize) -> usize {
     4 * (n - 1 - k) + 4
 }
@@ -58,7 +58,7 @@ pub(crate) fn lock_slot(n: usize) -> usize {
 }
 
 /// The renewal of the lock of the array whose descriptor is `n`, of `dims` dimensions: every `_MEM` block of it is no
-/// longer valid. `REDIM` writes it, and the release of a dynamic array by `ERASE`, `CLEAR` and `RUN` (`study\39` row 8).
+/// longer valid. `REDIM` writes it, and the release of a dynamic array by `ERASE`, `CLEAR` and `RUN` (`studies\39` row 8).
 pub(crate) fn renew_lock(n: &str, dims: usize) -> String {
     format!(
         "((mem_lock*)((ptrszint*){n})[{}])->id=(++mem_lock_id);",
@@ -227,7 +227,7 @@ impl Emitter<'_> {
     }
 
     /// The offset of each member of a user type, in declaration order, and the type's size. A type is packed, its
-    /// members' sizes added up (a `STRING` member is the pointer to its descriptor, `study\02` §2.3; a member
+    /// members' sizes added up (a `STRING` member is the pointer to its descriptor, `studies\02` §2.3; a member
     /// array is all its elements, one after the other, design D8 of `m2-defxxx-common-arrays`). A type that owns
     /// dynamic member arrays has the old compiler's aligned layout (design D3 of `m3-typefields`,
     /// `BuildUDTDynLayoutM` of `utilities\type.bas`; measured, `verification\v35_x52`): a dynamic member array
@@ -383,7 +383,7 @@ impl Emitter<'_> {
     }
 
     /// The allocation of a variable, zero or empty; it runs once per lifetime of the pointer. A static array gets
-    /// its descriptor and its zeroed elements (empty strings) as the old compiler builds them (`study\02` §3.4).
+    /// its descriptor and its zeroed elements (empty strings) as the old compiler builds them (`studies\02` §3.4).
     pub(crate) fn alloc(&self, v: &Var, n: &str) -> String {
         if v.is_array() {
             return self.alloc_array(v, n);
@@ -411,7 +411,7 @@ impl Emitter<'_> {
     }
 
     /// The descriptor of an array, made once per lifetime of its pointer. A static array gets its bounds and its
-    /// elements here; a dynamic one is left in the state libqb reads as "not allocated" (`study\02` §3.4: the flag
+    /// elements here; a dynamic one is left in the state libqb reads as "not allocated" (`studies\02` §3.4: the flag
     /// for "defined" clear, lower bound 2147483647 and no element in every dimension, the data pointer at eight
     /// zero bytes or at the empty string), so every access raises error 9 until an `Allocate` runs.
     fn alloc_array(&self, v: &Var, n: &str) -> String {
@@ -451,7 +451,7 @@ impl Emitter<'_> {
             )
             .unwrap();
         } else if v.conventional {
-            // In conventional memory, as the old compiler allocates it (`qb64pe.bas` 15135; measured, `study\00`
+            // In conventional memory, as the old compiler allocates it (`qb64pe.bas` 15135; measured, `studies\00`
             // §5): from the static end of the block, rounded up to 16 bytes so that a segment names its start;
             // error 257 when the block is used up or the array is larger than a segment.
             let bytes = self.array_bytes(v.ty, &count);
@@ -483,7 +483,7 @@ impl Emitter<'_> {
     }
 
     /// The size in bytes of `count` (a C expression) elements of a type that is no `STRING`. `_BIT * n` elements
-    /// are packed, n bits each, in `count * n / 8 + 1` bytes (measured, `study\00` §5: the old compiler's
+    /// are packed, n bits each, in `count * n / 8 + 1` bytes (measured, `studies\00` §5: the old compiler's
     /// expression, which `getbits` and `setbits` rely on).
     pub(crate) fn array_bytes(&self, t: Ty, count: &str) -> String {
         match t {

@@ -11,7 +11,7 @@ What FreeBASIC, the other BASICs and the modern languages offer comes from Claud
 search or from reading their sources (FreeBASIC's clone is reference only, `CLAUDE.md` working rule 3). Study
 `43` is the earlier answer on modern languages' tools; its lints are built since (`DECISIONS.md` 2026-11-06).
 
-**Written the same day, by another session:** `study\44` (QB64 projects on GitHub, whose findings became the
+**Written the same day, by another session:** `studies\44` (QB64 projects on GitHub, whose findings became the
 OpenSpec change `community-programs` and nine fixes measured by `verification\v70`). Where this review and
 study 44 overlap, study 44 has the measured figures and the detail. This one adds the comparison with QB64pe and
 FreeBASIC, and the order of the wins.

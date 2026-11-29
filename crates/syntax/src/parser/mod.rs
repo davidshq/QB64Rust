@@ -148,7 +148,7 @@ pub(crate) struct Parser<'a, 'h> {
     pending_next: Option<(u32, Span)>,
     /// Token index just after the last line number: a label may stand there (`10 lab: PRINT`).
     after_line_number: usize,
-    /// Inside a `CONST` value, where the old compiler's evaluator also knows the operator `ROOT` (`study\02` §7).
+    /// Inside a `CONST` value, where the old compiler's evaluator also knows the operator `ROOT` (`studies\02` §7).
     in_const: bool,
     /// Expression nodes open around the one being parsed (`expr.rs`, [`Self::within_expr_depth`]). While an
     /// expression is built, its own place counts too: a node built there at height `h` reaches depth

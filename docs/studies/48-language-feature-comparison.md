@@ -2,11 +2,11 @@
 
 Written 2026-11-11, at the user's request for a table of the features of leading languages beside QB64Rust's.
 Sections 1 to 3 are a reference table. Sections 4 and 5 weigh adding each missing feature. Nothing here is
-decided. The gaps it shows are discussed in `study\47` section 6,
-and whether language extensions are allowed behind a switch is question 2 of `study\47` section 8.
+decided. The gaps it shows are discussed in `studies\47` section 6,
+and whether language extensions are allowed behind a switch is question 2 of `studies\47` section 8.
 
 **Sources.** The QB64Rust column comes from `STATUS.md`, the spec index in `crates\README.md` ("What the
-compiler supports") and `study\47`. The other columns come from Claude's general knowledge, not from a search
+compiler supports") and `studies\47`. The other columns come from Claude's general knowledge, not from a search
 or from reading the languages' documents. Check a cell before relying on it. Section 7, added 2026-11-16,
 was checked against the sources it names, and so was the C/C++ cell of the "Metaprogramming" row.
 
@@ -74,7 +74,7 @@ fields by name, from the example in section 7.
 ### 4.1 Costs every language feature shares
 
 - **It breaks QB64pe compatibility.** A program that uses the feature no longer builds with QB64pe. So each
-  one needs the switch that question 2 of `study\47` section 8 asks about.
+  one needs the switch that question 2 of `studies\47` section 8 asks about.
 - **A new keyword can break old programs.** A program with a variable named `TRY` or `LIST` stops compiling.
   QB64pe's answer is the underscore prefix (`_TRY`), which is safe but ugly.
 - **Every tool must learn it.** The parser, checker, emitter, formatter, language server, debugger, lints and
@@ -150,7 +150,7 @@ and the user's time to decide and review.
 - **A newcomer from Python or JavaScript**, added because these features are aimed at them: lists, maps and
   interpolation are missed in the first hour; the rest much later.
 
-**Recommendation:** answer question 2 of `study\47` section 8 first (answered the same day: extensions go
+**Recommendation:** answer question 2 of `studies\47` section 8 first (answered the same day: extensions go
 behind a switch, `DECISIONS.md` 2026-11-11). Then build in this order: enums, default and `BYVAL` parameters, interpolation, lists and maps, methods, procedure references,
 `TRY`/`CATCH`.
 

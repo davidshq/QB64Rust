@@ -629,7 +629,7 @@ impl<'a> Checker<'a> {
     pub(super) fn run(&mut self, s: ast::RunStmt) -> R<()> {
         let node = s.node();
         // With the fix `run-in-procedure`, any `RUN` inside a SUB or FUNCTION is an error, as in QuickBASIC 4.5
-        // (`verification\qb45\q45_run_from_sub`; `study\39` row 14).
+        // (`verification\qb45\q45_run_from_sub`; `studies\39` row 14).
         if self.cur.is_some() && self.settings.fixes.is_on(Fix::RunInProcedure) {
             let msg = "`RUN` cannot stand in a SUB or FUNCTION (the fix `run-in-procedure`): set a flag there and run \
                        `RUN` from the main module";

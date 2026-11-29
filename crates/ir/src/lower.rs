@@ -280,7 +280,7 @@ impl<'a> Lowerer<'a> {
     }
 
     /// [`Self::emit`] of a block header's test whose block ends at `end`: with the fix `resume-after-block`, `RESUME
-    /// NEXT` after an error in its condition goes on there ([`Stmt::next`]; `study\39` row 1).
+    /// NEXT` after an error in its condition goes on there ([`Stmt::next`]; `studies\39` row 1).
     fn emit_header(&mut self, span: Span, line: u32, ops: Vec<Op>, end: LabelId) {
         self.emit(span, line, ops);
         if self.p.settings.fixes.is_on(Fix::ResumeAfterBlock)
@@ -703,7 +703,7 @@ impl<'a> Lowerer<'a> {
         self.place(exit);
     }
 
-    /// `FOR v = a TO b STEP s` … `NEXT`, as the old compiler emits it (`study\02` §6.5), with four temporaries:
+    /// `FOR v = a TO b STEP s` … `NEXT`, as the old compiler emits it (`studies\02` §6.5), with four temporaries:
     /// the count `t`, the limit `f`, the step `st` and the step's sign `neg`, taken once at the header.
     ///
     /// ```text

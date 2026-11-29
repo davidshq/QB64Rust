@@ -83,7 +83,7 @@ describe("language support", () => {
         assert.deepStrictEqual(fs.readFileSync(uri.fsPath), original);
     });
 
-    // The check described in study/09 uses verification/cp437_all_bytes.bin (bytes 0-255 in order).
+    // The check described in studies/09 uses verification/cp437_all_bytes.bin (bytes 0-255 in order).
     const verification = path.resolve(__dirname, "../../../../../verification");
     const allBytes = path.join(verification, "cp437_all_bytes.bin");
 

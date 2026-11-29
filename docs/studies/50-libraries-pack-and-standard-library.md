@@ -9,7 +9,7 @@ Written 2026-11-15, in answer to the user's questions:
   official Libraries Pack and a740g's Toolbox64.
 
 It is a review, so it stays active until the user has answered §7 (`CLAUDE.md` working rule 7). Nothing here is
-decided. The standard library (§4, §5 and questions 1–2) moved to `study\52` on 2026-11-16.
+decided. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16.
 
 **Sources.**
 - **The four collections**, read through the GitHub API on 2026-11-15:
@@ -22,7 +22,7 @@ decided. The standard library (§4, §5 and questions 1–2) moved to `study\52`
 - **The old compiler**: its library lookup in `..\QB64pe\source\qb64pe.bas` (lines 4488–5204), and `qb64pe.exe`
   at `16f629784e` run with `-z` on the programs §3 names, one at a time on the host.
 - **Other languages**: what Python, Go, Rust and JavaScript do comes from Claude's general knowledge, as in
-  `study\48`.
+  `studies\48`.
 
 ## 1. The Libraries Pack
 
@@ -127,7 +127,7 @@ None of the three uses `$USELIBRARY`. Each is a folder of include files that a p
 - **How it is used**: clone it and include `_GJ_LIB.BI` at the top and `_GJ_LIB.BM` at the bottom for everything,
   or one library's `.BI` and `.BM`. `$IF` guards keep each library usable alone. Names start with `GJ_` or the
   library's name, "to not clobber anything", as its README says.
-- **What is in it**, in the areas of `study\52` §2: `ARR` (arrays of every type), `DICT` (a dictionary of `.key` and `.val`
+- **What is in it**, in the areas of `studies\52` §2: `ARR` (arrays of every type), `DICT` (a dictionary of `.key` and `.val`
   pairs in an array), `STRINGS` ("batteries" for finding, parsing and arrays), `DUMP` (a debug print of a value, in
   the manner of PHP's `print_r`), `CONSOLE`, `SYS`, `VECT2D`. The rest is mostly for graphics programs and
   editors: ANSI text, Aseprite and Photoshop files, color pickers, file and message dialogs, text input, a flexbox
@@ -173,11 +173,11 @@ None of the three uses `$USELIBRARY`. Each is a folder of include files that a p
 
 ## 4. The libraries, and which fill a gap
 
-Moved to `study\52` §2 on 2026-11-16, with the standard library it leads to.
+Moved to `studies\52` §2 on 2026-11-16, with the standard library it leads to.
 
 ## 5. Three ways to provide a standard library
 
-Moved to `study\52` §3 on 2026-11-16.
+Moved to `studies\52` §3 on 2026-11-16.
 
 ## 6. A better way to use libraries than `$USELIBRARY`
 
@@ -225,7 +225,7 @@ And three conventions stand in for what the language lacks:
 - **`$USELIBRARY` and `$INCLUDE` keep working exactly as now.** A program QB64pe 4.7.0 accepts behaves the same
   (`DECISIONS.md` 2026-11-11).
 - **Libraries per project, declared and pinned.** For instance a `[dependencies]` table in `qb64rust.toml`, as
-  `study\48` §4.5 and `study\43` (Tools item 5) suggest:
+  `studies\48` §4.5 and `studies\43` (Tools item 5) suggest:
 
   ```toml
   [dependencies]
@@ -249,7 +249,7 @@ And three conventions stand in for what the language lacks:
   a jump, which goes after the main module. Library authors would no longer split files by the pack's rules.
 - **Optional, later: private names.** For instance a `PRIVATE` SUB or variable that the program cannot see, which
   is what Toolbox64's `__` prefix means by convention. Full namespaces would remove prefixes altogether, but
-  `study\48` §4.3 names them the riskiest item, since name resolution holds most of QB64pe's measured behaviors.
+  `studies\48` §4.3 names them the riskiest item, since name resolution holds most of QB64pe's measured behaviors.
 - **Optional: unused SUBs left out of the build.** The lint `unused-procedure` already finds them. Leaving them out
   of the C++ would make Steve McNeill's `$LET` tags unnecessary and shorten builds of large libraries such as
   QB64_GJ_LIB.
@@ -266,12 +266,12 @@ And three conventions stand in for what the language lacks:
    a new mechanism, across the driver, the settings and the extension).
 2. **The editor's part**: completion, hover and an "add library" command.
 3. **One file per library**, behind the extensions switch, and unused SUBs left out.
-4. **Private names**, after the namespaces question of `study\48` is answered.
+4. **Private names**, after the namespaces question of `studies\48` is answered.
 
 ## 7. Questions for the user
 
-1. **The standard library:** moved to `study\52` §4, question 1 (2026-11-16).
-2. **Others' code:** moved to `study\52` §4, question 2 (2026-11-16).
+1. **The standard library:** moved to `studies\52` §4, question 1 (2026-11-16).
+2. **Others' code:** moved to `studies\52` §4, question 2 (2026-11-16).
 3. **Libraries:** build §6.4 step 1 (dependencies per project, pinned, of both kinds) as the next OpenSpec change in
    this area?
 4. **The syntax:** keep `$USELIBRARY` and `$INCLUDE` as the ways to name a library, or add a new statement under
@@ -289,7 +289,7 @@ And three conventions stand in for what the language lacks:
 - **QB64 engineer:** support both kinds of dependency, so that every library people already wrote works unchanged.
   Our own BASIC library should compile with QB64pe too.
 - **Compiler/languages engineer:** lists and maps belong in the language, where the checker knows their element
-  types (`study\48`). The `DECLARE FUNCTION … AS LONG` divergence of §3.2 needs a verification program before it is
+  types (`studies\48`). The `DECLARE FUNCTION … AS LONG` divergence of §3.2 needs a verification program before it is
   changed, since QB64pe may skip such lines rather than check them.
 - **Rust engineer:** the fetch, the cache and the lock file reuse what `toolchain install` and
   `tools\community\community.py` already do. Toolbox64's `HashTable` shows the shape of built-in maps: a thin layer
@@ -304,4 +304,4 @@ And three conventions stand in for what the language lacks:
   submodules, is a surprise; `npm install` and `pip install` taught them otherwise.
 
 **Recommendation:** answer §7. Then propose §6.4 step 1 as an OpenSpec change. The standard library's
-recommendation is in `study\52` §5.
+recommendation is in `studies\52` §5.

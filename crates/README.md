@@ -34,7 +34,7 @@ reads the parser's trees only, so the live parse cannot report anything `sema` d
 `m2-language-server`); a check runs the rest of the front end through the function the driver hands the server
 (`qb64rust_lsp::Check`, design D2 of `extension-diagnostics`), so `lsp` still does not depend on `sema`.
 
-Source is bytes throughout (`study\archive\15` §1): files are never converted to `str`; positions are byte offsets;
+Source is bytes throughout (`studies\archive\15` §1): files are never converted to `str`; positions are byte offsets;
 columns in diagnostics are byte columns. A real error whose wording by the old compiler is known from recorded
 output is followed by `note: QB64pe: <its wording>` (`base\src\old_wording.rs`, the table written by
 `tools\diagnostics\old_wording.py`; `m3-old-wording-notes`). A program built here writes the rows of
@@ -43,7 +43,7 @@ output is followed by `note: QB64pe: <its wording>` (`base\src\old_wording.rs`, 
 ## Lints
 
 `cargo clippy --workspace --all-targets -- -D warnings` must be clean (CI runs it). Beyond the defaults
-(`study\archive\21`):
+(`studies\archive\21`):
 
 - `sema`, `ir`, `codegen-cpp`: no `_ =>` arm on an enum (`wildcard_enum_match_arm`). List the variants; where a
   default is right, say why in `#[expect(clippy::wildcard_enum_match_arm, reason = "...")]`. The lint sees only
@@ -215,11 +215,11 @@ cd ~/qb64rust && cargo build --release           # ~/qb64rust-full from the work
 ## What the compiler supports
 
 What a program may use, and how it behaves, is in the merged specs under `openspec\specs\` (one home per
-behaviour, `study\archive\31` item 2). How and where a change built it is in that change's `design.md` and `tasks.md`
+behaviour, `studies\archive\31` item 2). How and where a change built it is in that change's `design.md` and `tasks.md`
 (`openspec\changes\archive\`); what it left "not supported yet" on purpose is in `SOMEDAY.md` ("Deferred
 QB64pe features"); what the corpus and upstream programs still need is the demand report (`--report unsupported`, above). The
 catalogue this section held until 2026-10-16, with the code each feature lives in, is
-[`study\archive\support-record.md`](../study/archive/support-record.md) (closed: a new change adds nothing to it or here).
+[`studies\archive\support-record.md`](../docs/studies/archive/support-record.md) (closed: a new change adds nothing to it or here).
 
 | Area | Spec (`openspec\specs\…\spec.md`) |
 |---|---|
@@ -277,7 +277,7 @@ panics on purpose, for the CLI test only.
 
 ## Tests
 
-| Tier (`study\archive\19`) | Command | What |
+| Tier (`studies\archive\19`) | Command | What |
 |---|---|---|
 | 1 | `cargo test` | Unit tests; lexer and parser snapshots; symbol-table snapshots; `tests\frontend\` by mode line (included files under `tests\frontend\inc\`); every input set through the front end with its included files (`inputs.rs`: corpus, `tests\upstream`, snippets, `tests\differential`, the real programs of `tests\programs`, and from the clone `qbasic_testcases` and the old compiler's sources, `qb64pe.bas` through all its includes; no panic, exact round trip of every tree, the copy equals the clone, the three lists of `tests\upstream\README.md`); the programs of `tests\corpus\slice.list` without diagnostics; every program with an `.err` file rejected; reserved names of variables and procedures against the measured lists (`names.rs`); the seeded mutation test (`mutate.rs`); the command line; the differential programs equal to what the generator writes, each with its recording (`difftest\tests\fresh.rs`) |
 | 1 | `cargo test -p qb64rust-format`, `cargo test -p qb64rust-driver --test it format_oracle::` | The formatter: `apply_layout_indent$`'s steps (unit), each layout rule with `qb64pe -y`'s output for its input (`format\tests\rules.rs`); every recording of the format oracle (`tests\format\README.md`) formatted in process, equal to the recording, the same typed tree, and the same again when formatted twice (`format_oracle.rs`, about 1 s; `QB64RUST_FORMAT_DIFFS=<file>` writes every line that differs); it prints the statement forms no recording reaches |
@@ -386,7 +386,7 @@ The policy (decided 2026-10-07):
   the language server, their DAP equivalents for the debugger, `insta` for snapshots, `tempfile` for scratch
   folders that are deleted when a test fails.
 - No crate that takes source as `str` (`rowan`, `logos`, `ariadne`, `codespan-reporting`): source is bytes
-  (`study\archive\15` §1). No crate that replaces a pipeline stage or the analysis model (`salsa`; `DECISIONS.md`,
+  (`studies\archive\15` §1). No crate that replaces a pipeline stage or the analysis model (`salsa`; `DECISIONS.md`,
   2026-10-04).
 - Performance crates (`memchr`, `rustc-hash`, `indexmap`, `rayon`) only after a measurement shows the need.
 - A numeric crate where exact or high-precision arithmetic cannot reasonably be written here, guarded so that a
@@ -395,5 +395,5 @@ The policy (decided 2026-10-07):
 - Not needed at this size: `clap` (the flags copy `qb64pe`'s `-x`, `-z`, `-f:name=value`, about 80 lines by hand),
   `thiserror`/`anyhow` (driver errors are messages), per-file test runners (`libtest-mimic`: the harnesses already
   name each failing file and share one run over all inputs).
-- `cargo-deny` comes with the first dependency that is not build- or dev-only (`study\archive\21` item 7; added with the
+- `cargo-deny` comes with the first dependency that is not build- or dev-only (`studies\archive\21` item 7; added with the
   language server, 2026-10-08); it also enforces working rule 3 of `CLAUDE.md` (no GPL code by way of a crate).

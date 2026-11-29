@@ -1,5 +1,5 @@
 $CONSOLE:ONLY
-' Verification: accidental behaviours from study\02 section 9.2.
+' Verification: accidental behaviours from studies\02 section 9.2.
 ON ERROR GOTO handler
 
 PRINT "== _BIT * 33 scalars (8-byte C type, 4 bytes reserved) =="

@@ -1,5 +1,5 @@
 $CONSOLE:ONLY
-' Signs the old compiler drops before it reads an expression (study\00 section 5, "Signs the old compiler drops"):
+' Signs the old compiler drops before it reads an expression (studies\00 section 5, "Signs the old compiler drops"):
 ' a + right after a + or a - goes; then two - right after an operator go, so no negation happens there and two
 ' strings can be joined across them; - -x at the start of an expression stays two negations. In a CONST every
 ' run of + and - is one sign, - when its number of - is odd.

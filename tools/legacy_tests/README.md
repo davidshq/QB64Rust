@@ -385,7 +385,7 @@ overwrites a full one. Since 2026-10-16 the summary holds a `run` record (format
 corpus, compile and verification suites (relative to the repo), `QB64RUST_NO_FOLD`, `--cpp-opt`, `--record`, `--jobs`, whether a
 build or pass cache was used, the SHA-256 of the compiler and of this runner, and when the run started and ended.
 
-**A pass list judged from a full run** (`--check-list <list>`, corpus, compile and verification suites, `study\archive\31` item 3): runs
+**A pass list judged from a full run** (`--check-list <list>`, corpus, compile and verification suites, `studies\archive\31` item 3): runs
 nothing, and judges every program of the list from the suite's last full summary, `results-<suite>.json`. Each
 listed program must have `PASS` there, run (not kept by `--pass-cache`); a known failure fails it (a pass list needs
 a pass), as do a missing result and any file of the program (the `.bas`, every `<name>.*` beside it, its
@@ -415,7 +415,7 @@ platform, of a recording, and those where a program's files changed after the ru
 program the run skipped is no longer skipped. `--check-list` and `counts.py` read a re-judged file as the run it came
 from. About 0.6 s for the compile suite (2026-11-02). `check` plans it by itself (`tools\check\README.md`).
 
-**The count blocks of the test READMEs** (`counts.py`, `study\archive\31` item 2): `python tools\legacy_tests\counts.py`
+**The count blocks of the test READMEs** (`counts.py`, `studies\archive\31` item 2): `python tools\legacy_tests\counts.py`
 rewrites the text between `<!-- counts:NAME -->` and `<!-- /counts:NAME -->` in `tests\corpus\README.md`,
 `tests\upstream\README.md`, `tests\differential\README.md` and `tests\verification\README.md`, and nothing outside
 them; `--check` compares and
@@ -499,7 +499,7 @@ Notes:
     and the CLI tests find the main checkout from the worktree's `.git` file (`main_checkout`). Not covered:
     two separate clones of this repo that use one reference clone; the lock file is under each one's own
     `target\` (the reference clone is read-only and gets no lock file). Use a worktree, not a second clone.
-- <a id="the-compiler-a-run-tests"></a>**The compiler a run tests** (`compiler_copy.py`, `study\archive\34` §3 item 2).
+- <a id="the-compiler-a-run-tests"></a>**The compiler a run tests** (`compiler_copy.py`, `studies\archive\34` §3 item 2).
   A run of `qb64rust` (and `callsite.py`) copies the executable it is given, at its start, to
   `target\test-bin\<first 16 hex digits of its SHA-256>\qb64rust.exe` and compiles every program with that
   copy, so `cargo build --release` during the run replaces nothing the run reads: build, run tier 1 or a
@@ -508,7 +508,7 @@ Notes:
   names the compiler as given, with the same `compiler_sha256`. The copy behaves as the original: the driver finds the reference clone and the copy of libqb from
   the folder it was built in, a path fixed at build time. A copy not used for a day is removed at the next
   run's start (about 10 MB each).
-- <a id="merge-runs-in-a-worktree"></a>**The runs at a merge into `main` in a worktree** (`study\archive\34` §3 item 3,
+- <a id="merge-runs-in-a-worktree"></a>**The runs at a merge into `main` in a worktree** (`studies\archive\34` §3 item 3,
   optional). The full set at a merge (`CLAUDE.md` working rule 6, about an hour) may run in a second checkout
   of the merge commit, so that the next change goes on in this one:
 
@@ -563,4 +563,4 @@ Notes:
   `.output` comparison treats CRLF as LF (bare CR still counts); each compile and run has a timeout, and on a
   timeout the whole process tree is killed (`taskkill /T`); known failures do not fail the run.
 - Not re-implemented: `add_prefix_test.sh` (one converter test), `dist_tests.sh` and `run_c_tests.sh`
-  (`study\05` §5.4–5.6).
+  (`studies\05` §5.4–5.6).

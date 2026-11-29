@@ -11,7 +11,7 @@ What this rests on:
 
 - QBJS's README and two wiki pages, read 2026-11-15, not run.
 - This repo's `libqb\` copy and `crates\`, read.
-- `study\03` (the runtime) and `SOMEDAY.md`.
+- `studies\03` (the runtime) and `SOMEDAY.md`.
 - Civil War Strategy's repo at `69e0cec` plus the user's uncommitted edits, read 2026-11-15.
 - Web searches on browsers, tools and hosting. Each fact from them carries its source where it is used. The
   same links are in section 11.
@@ -49,9 +49,9 @@ rule 17). Those that no source confirmed are marked "unchecked", each with the r
 ([README](https://github.com/boxgaming/qbjs): MIT, about 85 stars, 615 commits, no tagged release). Its
 compiler is `tools\qb2js.bas`, a BASIC program that writes JavaScript. It is written in QBJS's own dialect
 (`Import`, `As Object`, `AndAlso`), so QBJS compiles it (`node qbc tools/qb2js.bas qb2js.js`) and QB64pe cannot.
-`boxgaming/gx` holds a copy that `study\archive\44` describes as written in QB64.
+`boxgaming/gx` holds a copy that `studies\archive\44` describes as written in QB64.
 A JavaScript runtime and the GX game engine come with it. QB64pe's IDE has a "QBJS Web Build" dialog that runs
-it (`study\archive\04` §2.1). Programs can be written and run in its online IDE, but they do not need it. QB64pe's
+it (`studies\archive\04` §2.1). Programs can be written and run in its online IDE, but they do not need it. QB64pe's
 `internal\support\converter\qbjs-build.bas` compiles ahead of time with Node (`node qbc.js prog.bas
 program.js`, its `CompileSource`). It writes a folder of static files, `<source folder>_web`, holding
 `index.html`, `program.js`, QBJS's runtime and the program's data files. It can be put on any host and needs no
@@ -97,14 +97,14 @@ in the way, found by reading the code:
 | Item | Where | What it means for the web or a phone |
 |---|---|---|
 | libqb refuses unknown systems | `libqb-common.h`: `#error "Unknown system; refusing to build"` unless Windows, Apple or `__linux__` | Emscripten defines `__EMSCRIPTEN__`, `__wasm__` and `__wasm32__` ([CPython's Emscripten notes](https://chromium.googlesource.com/external/github.com/python/cpython/+show/1e4ed932109c4f8ee4f43bc3e6fdb7710a3606bd/Platforms/emscripten/README.md)). Whether it also defines `__linux__` is unchecked: no source says either way, and `emcc -dM -E` settles it (CPython's notes give that command). Either way libqb needs a `QB64_EMSCRIPTEN` branch, as a libqb edit, so that it does not take Linux's paths (X11, ALSA) |
-| Thread handshakes rely on x86 memory order | `study\03` §1.5: `lock_display`, `autodisplay`, `display_frame[].state`, `exit_ok`, `qbevent` are plain `int32` polled across threads | ARM phones, and WebAssembly threads, can break them. `SOMEDAY.md`'s row "Redesign the runtime ABI" names this as a reason to bring the redesign back. The narrow fix is to make these flags `std::atomic`, as libqb edits, without the rest of that redesign |
+| Thread handshakes rely on x86 memory order | `studies\03` §1.5: `lock_display`, `autodisplay`, `display_frame[].state`, `exit_ok`, `qbevent` are plain `int32` polled across threads | ARM phones, and WebAssembly threads, can break them. `SOMEDAY.md`'s row "Redesign the runtime ABI" names this as a reason to bring the redesign back. The narrow fix is to make these flags `std::atomic`, as libqb edits, without the rest of that redesign |
 | Fixed-function OpenGL in the presentation path | `libqb.cpp` 24226–25715: `glMatrixMode`, `glEnableClientState`, `glVertexPointer`, `glDrawArrays`, about 34 call sites, and GLU's `gluBuild2DMipmaps` | WebGL 2 and OpenGL ES have no fixed-function pipeline. The path draws textured triangles from client arrays, so it can be rewritten as a small shader path. One rewrite serves the web and phones |
-| `SUB _GL` | User code calls OpenGL 1.x directly (`study\03` §3.7) | Emscripten can emulate some of OpenGL 1.x, but its [OpenGL support page](https://emscripten.org/docs/porting/multimedia_and_graphics/OpenGL-support.html) says that emulation "is by no means complete". So report `SUB _GL` as not available on these targets |
+| `SUB _GL` | User code calls OpenGL 1.x directly (`studies\03` §3.7) | Emscripten can emulate some of OpenGL 1.x, but its [OpenGL support page](https://emscripten.org/docs/porting/multimedia_and_graphics/OpenGL-support.html) says that emulation "is by no means complete". So report `SUB _GL` as not available on these targets |
 | GLFW | `glut-emu.cpp` wraps GLFW 3.5.1 | Emscripten has a fuller GLFW port than its built-in one, `--use-port=contrib.glfw3` ([Contrib ports](https://emscripten.org/docs/compiling/Contrib-Ports.html)), so the web can keep GLFW. Its [README](https://github.com/pongasoft/emscripten-glfw) (Apache 2.0, release 3.5.1.20261109) says it implements GLFW 3.5.1, the version libqb uses, and lists keyboard, joystick and gamepad, fullscreen and threads. Touch came in 3.4.0.20250209 ("Added support for touch (mobile)"); the README does not say whether a touch becomes a mouse click. GLFW has no Android or iOS port: the [GLFM](https://awesome.ecosyste.ms/projects/github.com%2Fbrackeen%2Fglfm) README says to use GLFW on the desktop and GLFM on phones. A native phone build needs another layer, such as SDL3 ([SDL3 README-emscripten](https://wiki.libsdl.org/SDL3/README-emscripten) shows the same API on the web) or GLFM |
 | The main loop blocks | `GLUTEmu::MainLoop`: `while (!glfwWindowShouldClose) glfwPollEvents()` on the first thread | A browser's main thread must return to the browser each frame. On the web this loop becomes `emscripten_set_main_loop`. One function changes |
 | Every target is 64-bit | `sema`: `_OFFSET` is `int64` (`crates\sema\src\lib.rs` line 96, "the targets are 64-bit"); `ptrszint` in `codegen-cpp` | `wasm32` has 32-bit pointers. Either use 64-bit WebAssembly memory, or make the pointer width a property of the target in `sema`. See §5.3 |
 | `_FLOAT` is x87 80-bit | `rounding.h` uses x87 assembly unless `QB64_NOT_X86`; `long double` is 16 bytes | On `wasm32`, `long double` is IEEE quad precision: 16 bytes, 113 bits of mantissa, and a maintainer says this "can't be changed at this point" ([emscripten-discuss, "The long double"](https://groups.google.com/g/emscripten-discuss/c/GLGQ8AaeLZk/m/W36jCz8gDAAJ)). The same size as x87's 80-bit value stored in 16 bytes, but a different result, done in software. `CLAUDE.md` working rule 8 (user, 2026-10-18) covers this: a well-defined value and a `DIVERGENCES-QB64PE.md` row |
-| Number formatting depends on the C library | `qbs_str.cpp` post-processes `sprintf("% .6E")` (`study\03` §9.1) | Emscripten uses musl's `printf` ([musl list, 2019](https://openwall.com/lists/musl/2019/09/13/6)), changed to print floats at `double` precision only ([musl list, 2024](https://openwall.com/lists/musl/2024/06/13/12)). That does not hurt `STR$` of a `_FLOAT`: libqb already converts it to `double` first (`qbs_str(long double)`, `libqb\src\qbs_str.cpp` lines 252–255, "not fully implemented"). Any difference from MinGW's output shows in the Node runs of §5.6 |
+| Number formatting depends on the C library | `qbs_str.cpp` post-processes `sprintf("% .6E")` (`studies\03` §9.1) | Emscripten uses musl's `printf` ([musl list, 2019](https://openwall.com/lists/musl/2019/09/13/6)), changed to print floats at `double` precision only ([musl list, 2024](https://openwall.com/lists/musl/2024/06/13/12)). That does not hurt `STR$` of a `_FLOAT`: libqb already converts it to `double` first (`qbs_str(long double)`, `libqb\src\qbs_str.cpp` lines 252–255, "not fully implemented"). Any difference from MinGW's output shows in the Node runs of §5.6 |
 | Errors | No `setjmp` and no C++ exceptions in `qbx.cpp`, `libqb.cpp` or `libqb\src` (one textual match only) | The error model is return-based, so it compiles to WebAssembly unchanged |
 | Features with no browser equivalent | `SHELL`, `RUN "file"`, `CHAIN`, TCP (`_OPENHOST`, `_OPENCLIENT`), `COM`, printing, `_SCREENIMAGE`, clipboard images, `DECLARE LIBRARY` of a `.dll` or `.so` | libqb already has stub modules for some (`qb_http-stub.cpp`, `stub_audio.cpp`, `stub_font.cpp`, `window-console.cpp`). See §5.5 |
 
@@ -175,24 +175,24 @@ It is not worth having here:
 ### 5.1 Threads, or one thread
 
 libqb already runs the BASIC program on its own thread (`QBMAIN`), with the window and OpenGL on the first
-thread, and a timer thread and a housekeeping thread (`MAIN_LOOP`) beside them (`study\03` §1.1). That maps
+thread, and a timer thread and a housekeeping thread (`MAIN_LOOP`) beside them (`studies\03` §1.1). That maps
 onto the browser well:
 
 - The page's main thread runs GLFW's callbacks and drawing through `emscripten_set_main_loop`.
 - `QBMAIN`, the timer thread and `MAIN_LOOP` are Web Workers (Emscripten's threads). A worker may block and
   spin. So `INKEY$` loops, `SLEEP`, `INPUT` and the spin handshakes keep working as they do natively, without
   freezing the page.
-- libqb starts its threads in `main()` and expects them to run at once (`study\03` §1.2). Emscripten's
+- libqb starts its threads in `main()` and expects them to run at once (`studies\03` §1.2). Emscripten's
   [threads page](https://emscripten.org/docs/porting/pthreads.html) says that creating a new Web Worker
   "requires returning the main event loop", and that a pool (`PTHREAD_POOL_SIZE`) "creates the Web Workers
   before main is called". So the build sets a pool large enough for `QBMAIN`, the timer, `MAIN_LOOP`,
   miniaudio's thread and libcurl's, if HTTP is ever mapped: about 4 to 6.
 - The same page says that blocking on the browser's main thread is "a busy-wait … which can make the browser
-  tab unresponsive". In libqb, the main thread waits for `QBMAIN` only to run `SUB _GL` (`study\03` §1.5), and
+  tab unresponsive". In libqb, the main thread waits for `QBMAIN` only to run `SUB _GL` (`studies\03` §1.5), and
   `SUB _GL` is not available on the web (§5.5). Every other wait is on a worker.
 - The page also lists what threads cannot do: no POSIX signals and no `fork()`. libqb installs `SIGFPE` and
-  `SIGSEGV` handlers in `QBMAIN` (`study\03` §1.2). The division handler is only a backstop, because
-  `qb_safe_idiv` raises the error itself (`study\03` §9.2 item 11). On the web the handlers are left out.
+  `SIGSEGV` handlers in `QBMAIN` (`studies\03` §1.2). The division handler is only a backstop, because
+  `qb_safe_idiv` raises the error itself (`studies\03` §9.2 item 11). On the web the handlers are left out.
 
 The cost is hosting: threads need two HTTP headers (§6.2).
 
@@ -213,17 +213,17 @@ waits. Keep JSPI as a later option for hosts that cannot send the headers, once 
 #### What a one-thread build would cost
 
 Added 2026-11-19, when the user asked "how much work is it to have a one-thread fallback?". It is an estimate
-from reading `study\03` §1, not a measurement. Nothing is decided.
+from reading `studies\03` §1, not a measurement. Nothing is decided.
 
 On one thread, the BASIC program, the timer and the housekeeping loop (`MAIN_LOOP`) share the page's main
 thread. The program is suspended wherever it waits, and the browser runs the rest meanwhile. What has to
 change in libqb, as edits behind a build flag:
 
 - **Every wait becomes a suspension.** `_LIMIT`, `_DELAY` and `SLEEP` already call `evnt(0)` about every 9 ms
-  while they wait (`study\03` §1.6), so they share one place. `INKEY$`, `_KEYHIT`, `INPUT` and `_DISPLAY` need
+  while they wait (`studies\03` §1.6), so they share one place. `INKEY$`, `_KEYHIT`, `INPUT` and `_DISPLAY` need
   one each.
 - **The spin handshakes become plain calls.** `lock_display`, `lock_mainloop`, `autodisplay` and
-  `ontimerthread_lock` have one thread set a flag and spin until another answers (`study\03` §1.5). On one
+  `ontimerthread_lock` have one thread set a flag and spin until another answers (`studies\03` §1.5). On one
   thread nobody answers, so each of them would hang. Each is replaced by doing the other side's work directly.
 - **The timer thread and `MAIN_LOOP` become callbacks.** `ON TIMER` is checked at each suspension. `display()`,
   `snd_update()` and the BIOS tick run from the browser's frame callback.
@@ -231,7 +231,7 @@ change in libqb, as edits behind a build flag:
   statements. On one thread nothing sets it, so the test would have to read a clock or a counter instead, and
   suspend about every 10 ms. That slows every program a little. How much is not measured.
 - **`END` and shutdown.** `end()` parks the program's thread forever, and `MAIN_LOOP` waits for `exit_ok`
-  (`study\03` §1.7). Both are rewritten.
+  (`studies\03` §1.7). Both are rewritten.
 - **Sound.** Whether miniaudio's Web Audio backend plays without threads was not checked.
 
 That is about 15 to 25 places in `libqb.cpp`, `qbx.cpp` and `libqb\src`. In Claude's time it is two to four
@@ -279,7 +279,7 @@ The panel, with the web platform and mobile engineers of §9:
 - Rewrite the presentation path (`libqb.cpp` 24226–25715) to WebGL 2 / OpenGL ES 3 with one textured-triangle
   shader. Put it behind a switch, so the desktop build keeps its fixed-function path until the new one has
   passed the screen tests there too. The software drawing (`LINE`, `CIRCLE`, `PAINT`, `_PUTIMAGE` to software
-  images, text) is unchanged, because it draws into memory (`study\03` §3.3).
+  images, text) is unchanged, because it draws into memory (`studies\03` §3.3).
 - Hardware images (`_LOADIMAGE(…, 33)`, `_PUTIMAGE` to `_DISPLAY` layers) go through the same path, so they
   come with the rewrite.
 - `SUB _GL`, `_GLRENDER` and the `_gl*` routines: a compile-time error on the web target ("not available on the
@@ -435,7 +435,7 @@ needs a server that sends the headers.
   of an install. The official Docker image, which holds the SDK and a Linux base, is 770 to 810 MB compressed
   ([Docker Hub](https://hub.docker.com/r/emscripten/emsdk/tags)). That is only a rough guide.
 - The size of a build and its startup time were not measured. libqb is large, so dropping unused parts by the
-  `DEPENDENCY_*` flags (`study\03` §8.3) matters more here than on the desktop.
+  `DEPENDENCY_*` flags (`studies\03` §8.3) matters more here than on the desktop.
 
 ## 7. Phones and tablets
 
@@ -461,7 +461,7 @@ These hold for every way above. They are the real work of "mobile":
   ([MDN: VirtualKeyboard API](https://developer.mozilla.org/en-US/docs/Web/API/VirtualKeyboard_API)). So the page needs a key bar of
   its own: buttons drawn by the page that send keys to the program.
 - **Touch as a mouse.** A tap is a click of button 1. A long press could be button 2.
-- **Screen size.** A 640×480 screen drawn on a phone. libqb's letterboxing and `$RESIZE:STRETCH` (`study\03`
+- **Screen size.** A 640×480 screen drawn on a phone. libqb's letterboxing and `$RESIZE:STRETCH` (`studies\03`
   §3.8) already scale it to the canvas. Landscape fits a 4:3 screen best.
 - **The app's life cycle.** Browsers freeze pages in the background, and timers do not run while a page is
   frozen. They may also discard a page, and the page is not told when that happens
@@ -501,7 +501,7 @@ Read from the game's repo (2026-11-15).
 |---|---|---|
 | Runs in the browser | The web target, W0 to W2 of §8 | This repo |
 | Its files | `graphics\` and `scenarios\` packed into `game.data`. Saves, settings and the Hall of Fame kept in browser storage, so that they survive a reload | This repo (packing and storage) |
-| `DEF SEG` and `BLOAD` | They work, because libqb emulates DOS memory (`study\03` §2.2) | Nothing |
+| `DEF SEG` and `BLOAD` | They work, because libqb emulates DOS memory (`studies\03` §2.2) | Nothing |
 | Its keys without a keyboard | A key bar on the page: Up, Down, Enter, Esc, PgUp, PgDn, F3, F4, F7. Its keys and labels set per game in `qb64rust.toml`, for example `F7 = "End turn"` | This repo (the key bar); the game's repo (its list of keys) |
 | Picking a menu row | Best: the game reads taps as clicks with `_MOUSEINPUT` and picks the row tapped. That is the game's own "Mouse menus" item in its `TODO.md`. Without it, the player taps Up and Down on the key bar and then Enter, which works but is slow | The game's repo |
 | Typing the commander's name | The page opens the phone's keyboard while the program waits in `INPUT`, and closes it after | This repo (libqb's `INPUT` tells the page it is waiting) |
@@ -569,7 +569,7 @@ web milestone, with P1 after it. Leave P2 and P3 in `SOMEDAY.md`.
 
 1. **Is a web target by option A (Emscripten, the same libqb) the approach?** The panel recommends it, over
    Cheerp, an emulator, a Rust runtime, our own JavaScript or QBJS (§4).
-2. **Start W0 now, or after the open questions of `study\47` and `study\50`?** W0 changes nothing that those
+2. **Start W0 now, or after the open questions of `studies\47` and `studies\50`?** W0 changes nothing that those
    studies decide.
 3. **Is it acceptable that `_OFFSET` is 4 bytes on the web target (`wasm32`)?** The alternative, memory64,
    rules out Safari, iPhones and iPads.
