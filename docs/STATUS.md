@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-11-27, on branch `after-pr-29` (cut to its own rule by finding 2 of the ninth review,
+Updated 2026-11-28, on branch `after-pr-29` (cut to its own rule by finding 2 of the ninth review,
 `study\archive\30` §2).
 
 **This file holds the current state only**: where we are, what waits on the user, what comes next, the numbers of
@@ -14,7 +14,7 @@ about it. **Nothing outside "Waiting on the user" asks the user anything.** Wher
 | A decision | `DECISIONS.md`; a decided difference from QB64pe: `DIVERGENCES-QB64PE.md` |
 | What the compiler supports | the merged specs under `openspec\specs\` (an index by area: `crates\README.md`, "What the compiler supports"); how a change built it: its `design.md` |
 | How to build and test it | `crates\README.md`; per test set: `tests\*\README.md` |
-| Milestones, done and not done | `ROADMAP.md` (open), `archived\ROADMAP-COMPLETED.md` (done) |
+| Milestones | `archived\ROADMAP-COMPLETED.md` (none is open; M8, macOS, is postponed in `SOMEDAY.md`; `ROADMAP.md` was deleted on 2026-11-28) |
 | History up to 2026-10-09 (what this file held before) | `study\archive\progress-record.md` (closed) |
 
 ## Where we are
@@ -23,7 +23,7 @@ M0 to M5 are complete (`ROADMAP-COMPLETED.md`; M3 declared done at the merge of 
 tenth review `study\35` §3 item 1; M4 at the merge of branch `m4-sub-gl`, user, 2026-10-24, `DECISIONS.md`, what
 its list left open moved to `SOMEDAY.md`; M5, the debugger, at the merge of pull request 17, user, 2026-10-26;
 M5b, the formatter and the language-server features, at the merge of pull request 18, 2026-10-26). M6, rewritten
-as "the runtime without QB64pe" (`ROADMAP.md`, `DECISIONS.md` 2026-10-28), is done, its check on a machine with no
+as "the runtime without QB64pe" (`DECISIONS.md` 2026-10-28), is done, its check on a machine with no
 QB64pe postponed to `SOMEDAY.md` (`DECISIONS.md` 2026-10-28): `m6-toolchain`, `m6-compiler-download`,
 `fixes-switch` and `libqb-fixes` are archived. Twenty-two M3 steps are built and archived (`ROADMAP-COMPLETED.md`,
 M3), the last `m3-constant-evaluation` (`4f647a9`); `test-parallel-runs` and `test-while-building` (the test
@@ -66,7 +66,10 @@ formatted and built as their program, and `just merge` passing at `02d38879`. Pu
 `after-pr-28` holds nine commits since: the archived changes `call-trace` and `utf8-source`, the change
 `wasm-publish` (W2, built, not archived), a library SUB and FUNCTION of one name, 18 forms QB64pe rejects now
 reported as errors, the lint `pds-function`, and the hover's first sentence of a reference page. Pull request 33
-(`c93c492f`) merged them; branch `after-pr-29` follows it.
+(`c93c492f`) merged them; branch `after-pr-29` follows it. It holds two commits (`d16ee31f` and `bdf721e0`,
+2026-11-28): the change `project-init` (built, not archived), six editor rows of `SOMEDAY.md`, key presses and
+sound on a wasm page, the lints `never-set` and `single-fraction`, web folders that no longer name the folder
+they were built in, and on Windows a window of the screen's size in pixels at any display scale (D-079).
 
 ## Waiting on the user
 
@@ -83,19 +86,17 @@ working rule 7).
 2. **QB64 library collections and libraries per project** (`study\50`, 2026-11-15), section 7: whether
    dependencies per project in `qb64rust.toml` are the next change for libraries, and the syntax for naming a
    library.
-3. **Web and mobile targets** (`study\51`, 2026-11-15), section 10. Answered on 2026-11-19 (`DECISIONS.md`):
-   Emscripten with the same libqb, the SDK download, a 4-byte `_OFFSET`. Answered on 2026-11-20: phones through the web
-   build in the browser first (question 4). Still open, to decide after W1: where built games must run
-   (question 5), which decides whether a one-thread build is needed (`study\51` §5.1). The OpenSpec change `wasm-console` is built and
-   archived, and so is `wasm-pointer-width` ("Next" item 1).
-4. **A standard library** (`study\52`, 2026-11-16, split out of `study\50`), section 4: whether to have one and in
+3. **A standard library** (`study\52`, 2026-11-16, split out of `study\50`), section 4: whether to have one and in
    which form, and whether others' code may be shipped or fetched.
-5. **Libraries of other languages** (`study\53`, 2026-11-17), section 8: whether a built program may need a
+4. **Libraries of other languages** (`study\53`, 2026-11-17), section 8: whether a built program may need a
    Python folder beside it, whether to build the Python probe (a library over Python's C API), whether stronger
    C interop comes first, and whether a foreign-object type joins the extension order.
-6. **`.vscode/settings.json` from `qb64rust init`** (OpenSpec change `project-init`, design D7, 2026-11-27): in an
+5. **`.vscode/settings.json` from `qb64rust init`** (OpenSpec change `project-init`, design D7, 2026-11-27): in an
    empty folder `init` writes it, so that VS Code saves the new project's files as UTF-8. Leaving it out gives a
    terminal user no `.vscode` folder, but a project opened in VS Code later would be saved in code page 437.
+6. **"QB64: Set Up Project" in a VS Code window** (OpenSpec change `project-init`, task 4.5, 2026-11-27): follow
+   the steps of `vscode\README.md` on a folder with one program. The integration suite runs the command, but
+   Claude cannot drive VS Code's pick lists by hand.
 
 The game ports' open questions are kept in the games' own repos (`CLAUDE.md` working rule 2).
 
@@ -125,15 +126,16 @@ The game ports' open questions are kept in the games' own repos (`CLAUDE.md` wor
    synced. Converting each game's files is a step in that game's repo.
 0. **The OpenSpec change `project-init`** (`DECISIONS.md` 2026-11-27): a build without a settings file writes the
    program beside its source, a program always runs in its own folder, `qb64rust init` writes a folder's
-   `qb64rust.toml` from up to three questions, and "QB64: Set Up Project" asks them in VS Code. All tasks are built
-   on `after-pr-29`; the extension's suites "set up a project", "build with qb64rust" and the debug suite pass on
-   the host. To archive once committed, which creates the specs `compiler/project-init` and
+   `qb64rust.toml` from up to three questions, and "QB64: Set Up Project" asks them in VS Code. It is built and
+   committed (`d16ee31f`); the extension's suites "set up a project", "build with qb64rust" and the debug suite
+   pass on the host. One task is open, 4.5: nobody has followed the README's steps in a VS Code window
+   ("Waiting on the user" item 6). Not archived yet; archiving creates the specs `compiler/project-init` and
    `editor/project-setup`.
 0. **The editor's side panel is set aside** (`DECISIONS.md` 2026-11-26): the OpenSpec change `editor-side-panel`
    is the commit `409312f7` on the branch `editor-side-panel`, not merged. The user was not happy with the
    direction. Brought into this branch: the hover's first sentence of a word's reference page, the quick start's
    fixed "Fix an error" step, and the list of messages for 20 beginner's mistakes (`study\55` §9).
-1. **M9, the web target** (`ROADMAP.md`, `DECISIONS.md` 2026-11-19). Its first step, the OpenSpec change
+1. **M9, the web target, is closed** (`archived\ROADMAP-COMPLETED.md`, `DECISIONS.md` 2026-11-19 and 2026-11-28). Its first step, the OpenSpec change
    `wasm-console`, is built and archived (2026-11-20, specs merged): `--target wasm` builds a
    `$CONSOLE:ONLY` program for Node, and 3,664 of the 3,766 verification programs it runs pass (97.3%, 0 failing,
    2026-11-20). Its second step, W0.5, the OpenSpec change `wasm-pointer-width`, is built (2026-11-20) and archived
@@ -151,12 +153,14 @@ The game ports' open questions are kept in the games' own repos (`CLAUDE.md` wor
    change `wasm-publish`, is built (2026-11-25) and archived (2026-11-28, its specs synced): a window program built without `-o` goes into a
    web folder `build\web` that is uploaded whole (`index.html`, `_headers`, a service worker for hosts that send no
    headers), `qb64rust serve` serves it on `127.0.0.1`, `qb64rust toolchain install --target wasm` downloads
-   the SDK on Windows (815 MB), and the extension has "QB64: Run in Browser". Waiting on the user: the command in
-   VS Code, which no test ran, and an upload to each host that matters, in Chrome, Firefox and Safari.
+   the SDK on Windows (815 MB), and the extension has "QB64: Run in Browser", which the integration suite
+   "run in browser" runs in VS Code since 2026-11-28.
    On 2026-11-28 a page took real key presses for the first time (`DECISIONS.md` 2026-11-28): no key had
    reached a page's program before. A page now starts its sound at a key and keeps F3, F7 and the arrows
-   from the browser. Waiting on the user: whether a real Chrome window, Firefox and Safari give F3 and F7 to
-   the page.
+   from the browser, in headless Chrome and headless Firefox, also from GitHub Pages
+   (`https://davidshq.github.io/qb64rust-web-check/`). Not tried: the other hosts, Safari, and key presses in a
+   browser's own window (`SOMEDAY.md`, "A web folder on Netlify, Cloudflare Pages and itch.io, and in Safari").
+   Phones through the browser and the one-thread build are `SOMEDAY.md` rows too.
    Other candidates for later are in `SOMEDAY.md`:
    deferred QB64pe features, a strict QuickBASIC 4.5 mode, popular PDS 7.1 features, and the VS Code features
    still missing.
@@ -243,6 +247,19 @@ and the merge being forced.
   the same way. Its cases also run in the sandbox family as `tests\sandbox\clipboard_text`.
   `slice/s150_builtins_more` no longer uses the clipboard.
 
+- `BEEP` stops a page of the wasm target: `RuntimeError: null function` in the page, and the program never ends.
+  `SCREEN 12: PRINT "before": BEEP: PRINT "after": SYSTEM` shows it (2026-11-28). libqb's `sub_beep`
+  (`libqb\internal\c\parts\gui\gui.cpp`) calls `tinyfd_beep`; that this is the cause is not checked. Found by
+  Civil War Strategy's script `bad-files`, which beeps for a missing picture
+  (`python tests\play.py check --compiler wasm bad-files` in the game's repo).
+- In a page of the wasm target the text cursor is `off` in a screen state where the native build's is `on`: at an
+  `INPUT` on a text screen (`SCREEN 0`), Civil War Strategy's Hall of Fame question for a name. Seven of the
+  game's 44 scripts differ from their recordings in that one word, the same in a second run (2026-11-28;
+  `python tests\play.py check --compiler wasm rebel`, checkpoint 17). The cause is not looked into: the page may
+  not show `INPUT`'s cursor, or may turn it on later than the state is taken.
+- `tools\wasm\browser.mjs` once took more than ten minutes to end after it wrote the state file, with no Chrome
+  left running (2026-11-28, Civil War Strategy's `pass-rebel-1861`, one of 44 runs at four jobs; the exit code
+  was 0). It ended at once in a run before. Not reproduced.
 - `STATIC a(5, 5)` in a SUB beside a shared array `a` of one dimension compiles; QB64pe rejects it ("Cannot change
   the number of elements an array has!", `verification\v66_c22`, on `known.list`).
 - `$COLOR:0` and then `SUB Red`: the error "name already in use" is reported at the constant in the auto-included

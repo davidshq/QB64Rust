@@ -28,7 +28,7 @@ rules:
     - >-
       Record a decision in DECISIONS.md in the task where it happens. A new measured fact is the family's
       recorded output and its line in verification\README.md (study\00 section 5 takes no new facts, CLAUDE.md
-      working rule 7). STATUS.md's "Next" is updated in the closing task; ROADMAP.md and the rest of STATUS.md
+      working rule 7). STATUS.md's "Next" is updated in the closing task; the rest of STATUS.md
       at the merge into main, not per change. The counts of tests\*\README.md are written by tools\legacy_tests\counts.py at the merge into main,
       never by hand, and no "progress" paragraph is added to tests\upstream\README.md.
     - >-

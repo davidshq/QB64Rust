@@ -7033,6 +7033,21 @@ fn wasm_web_folder() {
             );
         }
     }
+    // Nor does the script name the folder of an earlier build, which the SDK's cache of generated script keeps.
+    let js = std::fs::read(web.join("game.js")).unwrap();
+    for line in js.split(|&b| b == b'\n') {
+        let comment = [&b"// include: "[..], &b"// end include: "[..]]
+            .into_iter()
+            .find(|p| line.starts_with(p));
+        if let Some(prefix) = comment {
+            let named = &line[prefix.len()..];
+            assert!(
+                !named.iter().any(|&b| b == b'/' || b == b'\\'),
+                "game.js names a folder: {}",
+                line.escape_ascii()
+            );
+        }
+    }
     // A file of the user's stays; the data file goes with the copy list.
     std::fs::write(web.join("favicon.ico"), "mine").unwrap();
     std::fs::remove_file(d.join("qb64rust.toml")).unwrap();

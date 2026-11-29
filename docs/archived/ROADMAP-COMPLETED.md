@@ -1,7 +1,17 @@
 # Roadmap: completed milestones
 
 The milestones that are done, moved out of `ROADMAP.md` on 2026-10-27 as they were when each was declared done.
-What is left, and the project's purpose, are in `ROADMAP.md`.
+`ROADMAP.md` was deleted on 2026-11-28, when its last milestone, M9, moved here (`DECISIONS.md` 2026-11-28). What
+comes next is in `STATUS.md` and `SOMEDAY.md`.
+
+## Purpose
+
+Moved from `ROADMAP.md` as it stood on 2026-11-28.
+
+**A QB64 for anyone**: a QB64 programmer installs one thing, on Windows or
+Linux, and has an editor, a compiler and a debugger for the QB64pe 4.7.0 dialect, with no QB64pe
+installed. The project is done when that is true on both platforms. macOS was the third platform, milestone M8.
+It was postponed to `SOMEDAY.md` on 2026-11-07 (`DECISIONS.md`). `UPSTREAM.md` stays as the record of QB64pe's bugs found here; offering them to QB64pe blocks nothing (user, 2026-10-27).
 
 ## M0. Baseline: done
 
@@ -357,3 +367,21 @@ out of scope. Done when its CI jobs have run (below).
   (`codegen-cpp\src\order.rs`; `DIVERGENCES-QB64PE.md` D-060, with `SWAP`'s D-054 as its first case). The Linux
   sidecars that only recorded the other order are cut (`s86_field_lset`, `v30_g_iif_min_max`). The nine others
   are deleted. `verification\v69_*` shows it on both platforms.
+
+## M9. The web target: closed
+
+Closed on 2026-11-28, when the user moved what was left of it to `SOMEDAY.md` (`DECISIONS.md` 2026-11-28). Its
+four steps are built. Not built: phones through the browser (step P1) and a one-thread build. Not tried: a
+host other than GitHub Pages, and Safari. Each of the three is a row of `SOMEDAY.md`, "Other ideas raised during
+the study", group `wasm`.
+
+Programs built for the browser from the same C++ and the same libqb, compiled with Emscripten to `wasm32`
+(user, `DECISIONS.md` 2026-11-19). The number M8 stays with macOS, which is postponed. The study behind it is
+`study\51`: §5 has the design, §8 the steps in detail. Each step was an OpenSpec change of its own.
+
+| Step | What | Ended with |
+|---|---|---|
+| W0, `wasm-console` (archived 2026-11-20) | The Emscripten SDK as a toolchain, libqb built for `wasm32` by edits, `--target wasm` in the driver for `$CONSOLE:ONLY` programs, the test runner's `--platform wasm` under Node | The share of the console verification programs that pass, and a list of where the rest differ |
+| W0.5, `wasm-pointer-width` (archived 2026-11-21) | `_OFFSET` and `_MEM` at 4 bytes on this target, in `sema` and `codegen-cpp`; libqb's cross-thread flags as `std::atomic` | The programs W0 rejects for `_OFFSET` or `_MEM` build and are judged |
+| W1, `wasm-window` (archived 2026-11-21) | A window in the browser: the GLFW port, the browser's main loop, a WebGL 2 presentation path, Web Audio, the virtual file system with storage, the list of words the target does not have | Civil War Strategy and the `screen/` corpus running in Chromium, judged by the screen state |
+| W2, `wasm-publish` (archived 2026-11-28) | The folder a user uploads, `qb64rust serve`, the SDK download for users, "Run in browser" in the extension, a reference chapter | A user can build a game and put it on a host |

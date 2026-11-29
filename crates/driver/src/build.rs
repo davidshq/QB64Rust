@@ -844,6 +844,36 @@ fn objects_stamp(toolchain: &Found) -> String {
     text
 }
 
+/// The linked `.js` of a wasm build with the folder cut from each file its include comments name, or `None` when
+/// no comment names a folder. Emscripten names each `--pre-js` file, as it was given, in the comments
+/// `// include: <file>` and `// end include: <file>` (`getIncludeFile` in the SDK's `src/jsifier.mjs`). The folder
+/// is not always this build's: the SDK keeps generated script in its cache (`compile_javascript_cached` in its
+/// `tools/emscripten.py`), so the comment may name the folder of the build that filled the cache.
+pub fn bare_include_names(js: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(js.len());
+    let mut changed = false;
+    for line in js.split_inclusive(|&b| b == b'\n') {
+        let prefix = [&b"// include: "[..], &b"// end include: "[..]]
+            .into_iter()
+            .find(|p| line.starts_with(p));
+        let folder_end = prefix.and_then(|p| {
+            line[p.len()..]
+                .iter()
+                .rposition(|&b| b == b'/' || b == b'\\')
+                .map(|i| p.len() + i)
+        });
+        match (prefix, folder_end) {
+            (Some(p), Some(end)) => {
+                out.extend_from_slice(p);
+                out.extend_from_slice(&line[end + 1..]);
+                changed = true;
+            }
+            _ => out.extend_from_slice(line),
+        }
+    }
+    changed.then_some(out)
+}
+
 /// The `--pre-js` file of a wasm build (design D4 of `wasm-console`; measured, its "Measured"): the program's current
 /// folder is the folder of its `.js` file, and the `.wasm` file is the one beside the `.js` with its name, so the two
 /// may be moved and renamed together. Only Node's main thread changes the folder: Node refuses `process.chdir` in a
@@ -1580,23 +1610,8 @@ fn build_with_make(
         }
         // The wasm target's `.wasm` file goes beside the `.js` with its name ([`WASM_PRE_JS`] finds it so).
         if platform == Platform::Wasm {
-            // Emscripten names each `--pre-js` file, as it was given, in a comment of the `.js`
-            // (`getIncludeFile` in the SDK's `src/jsifier.mjs`): the bare name keeps the build folder out.
-            let pre_js = slash(&build.join("wasm-pre.js"));
-            let from = pre_js.as_bytes();
             let js = std::fs::read(&linked).map_err(|e| format!("reading {}: {e}", linked.display()))?;
-            if js.windows(from.len()).any(|w| w == from) {
-                let mut out = Vec::with_capacity(js.len());
-                let mut i = 0;
-                while i < js.len() {
-                    if js[i..].starts_with(from) {
-                        out.extend_from_slice(b"wasm-pre.js");
-                        i += from.len();
-                    } else {
-                        out.push(js[i]);
-                        i += 1;
-                    }
-                }
+            if let Some(out) = bare_include_names(&js) {
                 std::fs::write(&linked, out).map_err(|e| format!("writing {}: {e}", linked.display()))?;
             }
             let to = exe.with_extension("wasm");
@@ -1691,6 +1706,19 @@ impl std::fmt::Display for BuildError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn include_comments_lose_their_folder() {
+        let js = b"// include: shell.js\n// include: C:/other/build/wasm-pre.js\nvar a = \"// include: x/y\";\n\
+// end include: C:\\other\\build\\wasm-pre.js\r\n// end include: shell.js\n";
+        let out = bare_include_names(js).unwrap();
+        assert_eq!(
+            out,
+            b"// include: shell.js\n// include: wasm-pre.js\nvar a = \"// include: x/y\";\n\
+// end include: wasm-pre.js\r\n// end include: shell.js\n"
+        );
+        assert_eq!(bare_include_names(b"// include: shell.js\nvar a = 1;\n"), None);
+    }
 
     #[test]
     fn build_folder_names_are_safe_for_make() {

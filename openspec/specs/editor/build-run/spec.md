@@ -116,9 +116,9 @@ to the source and the source folder. `qb64rust.buildAndRun` SHALL build and, onl
 - **THEN** the program starts in a terminal named "QB64" after the build finishes
 
 #### Scenario: Run in the source folder
-- **WHEN** `game.bas` has no settings file, `build/game.exe` exists, and the user runs Run on `game.bas`
-- **THEN** `build/game.exe` starts with `game.bas`'s folder as its working folder, so it finds the data files
-  beside `game.bas`
+- **WHEN** `game.bas` has no settings file, `game.exe` exists beside it, and the user runs Run on `game.bas`
+- **THEN** `game.exe` starts with `game.bas`'s folder as its working folder, so it finds the data files beside
+  `game.bas`
 
 #### Scenario: Run in the output folder
 - **WHEN** the settings file has `copy = ["GAME.CFG"]`, `build/game.exe` exists, and the user runs Run on
@@ -127,8 +127,8 @@ to the source and the source folder. `qb64rust.buildAndRun` SHALL build and, onl
   `build`
 
 #### Scenario: Run after a build with QB64pe
-- **WHEN** `build/game.exe` exists from a build with `qb64rust`, the user then accepts "Build with QB64pe", and
-  runs Run on `game.bas`
+- **WHEN** the settings file has `copy = ["GAME.CFG"]`, `build/game.exe` exists from a build with `qb64rust`, the
+  user then accepts "Build with QB64pe", and runs Run on `game.bas`
 - **THEN** the newer `game.exe` next to the source starts, in the source folder
 
 #### Scenario: Run without executable

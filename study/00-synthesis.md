@@ -38,7 +38,7 @@ From the expert panel (`07`), whose recommendations R1–R13 the decisions above
 - **Toolchain (R13):** pin and checksum the Windows C++ toolchain (QB64pe's setup downloads the latest llvm-mingw
   with no checksum; build problems in `baselines\README.md`).
 
-Milestones, what each needs to be done and where it stands: `ROADMAP.md` and `ROADMAP-COMPLETED.md`.
+Milestones, what each needed to be done: `docs\archived\ROADMAP-COMPLETED.md`.
 
 ## 3. The old system in one page
 

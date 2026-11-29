@@ -108,8 +108,8 @@ allows service workers; a private window of Firefox does not. When the page stil
 place of "Loading..." and names the two headers.
 <!-- src: read: crates\driver\src\build.rs; crates\driver\tests\it\cli.rs -->
 
-What each kind of host needs. Only headless Chrome was tried, with `qb64rust serve` and the test launcher. No
-upload to any of these hosts was made, and neither Firefox nor Safari was tried.
+What each kind of host needs. Headless Chrome and headless Firefox were tried, with `qb64rust serve`, the test
+launcher and one upload to GitHub Pages. No upload to the other hosts was made, and Safari was not tried.
 <!-- src: read: crates\driver\tests\it\cli.rs; tools\wasm\browser.mjs -->
 
 | Host | What to do |

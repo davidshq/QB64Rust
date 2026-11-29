@@ -312,7 +312,7 @@ The web folder SHALL hold what a host needs and nothing else of the build: `inde
 `<name>.wasm`, `<name>.data` when the project has a `copy` list, `_headers` and `qb64rust-sw.js`. The build
 SHALL replace each of these and remove a `<name>.data` that it no longer writes. It SHALL leave any other file
 of the folder alone. A `$CONSOLE:ONLY` build SHALL write no web folder. No file the build writes there SHALL
-name the folder the program was built in.
+name the folder the program was built in, or the folder of an earlier build.
 
 #### Scenario: Beside a desktop build
 - **WHEN** a project with a `copy` list is built for the desktop and then for wasm
@@ -329,6 +329,10 @@ name the folder the program was built in.
 #### Scenario: No build path
 - **WHEN** a window program is built for wasm without `-o`
 - **THEN** no file of `build/web` contains the path of the project's folder, with `/` or with `\`
+
+#### Scenario: A script from the SDK's cache
+- **WHEN** the Emscripten SDK gives the build a script it generated for an earlier build in another folder
+- **THEN** each `// include:` and `// end include:` comment of `<name>.js` names a file without its folder
 
 ### Requirement: The headers file
 The web folder's `_headers` SHALL ask a host that reads such a file for `Cross-Origin-Opener-Policy:

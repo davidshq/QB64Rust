@@ -31,7 +31,8 @@ Integration options (environment variables): `QB64RUST_TEST_QB64PE` (path to `qb
 not exist, so CI cannot silently skip the compiler tests), `QB64RUST_TEST_QB64RUST` (path to `qb64rust.exe`, same
 rule; without it `qb64rust.path` is set to a file that does not exist, so a `qb64rust` on `PATH` is not used and
 the run is the extension without the server), `QB64RUST_TEST_VSCODE_VERSION` (default `stable`),
-`QB64RUST_TEST_GREP` (run only tests whose name matches). The test workspace sets `qb64rust.buildWith` to `qb64pe`,
+`QB64RUST_TEST_GREP` (run only tests whose name matches), `QB64RUST_TEST_EMSDK` (an Emscripten SDK folder;
+without it `runInBrowser.test.ts` is skipped). The test workspace sets `qb64rust.buildWith` to `qb64pe`,
 so the build tests of QB64pe test it; `buildQb64rust.test.ts` sets `auto` and needs both variables' programs (QB64pe
 gives the toolchain). With `bundle\` staged it also checks the copy of libqb prepared in the test profile's global
 storage; the first such build there builds libqb's objects. Without `bundle\` the binary uses the repo's `libqb\`.

@@ -144,7 +144,7 @@ changing direction, design or scope.**
      task in hand needs, or when the user asks. It is not read to get oriented, and its files are never edited
      (paths inside them may be out of date). A study keeps its number when it is archived: a `study\NN` that is
      not in `study\` is in `study\archive\`. A study is archived once its recommendations are all
-     decided and built, so that what came of it lives in `DECISIONS.md`, this file or `ROADMAP.md`; a study of the
+     decided and built, so that what came of it lives in `DECISIONS.md` or this file; a study of the
      old system stays active while a milestone still needs it, and a review stays active while the user has not
      answered it. *Why:* by 2026-10-18 `study\` held 32 documents, two thirds of them reviews whose outcomes were
      already recorded elsewhere (user, 2026-10-18).
@@ -176,7 +176,7 @@ changing direction, design or scope.**
    - **The paperwork around a change goes at the merge cadence, not per change** (`study\35` §3 item 3, user,
      2026-10-18). The end of a change asks the user nothing about the behaviours it kept QB64pe's way: each is a row
      in `SOMEDAY.md`'s "QB64pe behaviours to review" and stays silent until the user asks for them. Reviews, and
-     the edits of `ROADMAP.md` and of `STATUS.md` beyond its "Next" and known bugs, come once per merge into
+     the edits of `STATUS.md` beyond its "Next" and known bugs, come once per merge into
      `main`. `study\00` §5 takes no new facts: a fact measured from now on lives in its family's recorded output,
      with the family's line in `verification\README.md` saying what it shows; a change's `design.md` names the
      programs it rests on. *Why:* every change ended with rulings to ask for, and `study\00` §5 had grown to about
