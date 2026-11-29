@@ -16211,7 +16211,10 @@ int32_t func_pos(int32_t ignore) {
 
 int32 sleep_break = 0;
 
+extern std::atomic<uint64_t> qb64rust_input_reads;
+
 void sub_sleep(int32 seconds, int32 passed) {
+    qb64rust_input_reads++;
     if (is_error_pending())
         return;
 

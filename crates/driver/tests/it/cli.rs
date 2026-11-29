@@ -7168,6 +7168,59 @@ fn wasm_page_keys_and_sound() {
     }
 }
 
+/// Spec `compiler/wasm-target`, "BEEP on this target": `BEEP` waits half a second and the program goes on, under
+/// Node and in a page. It stopped both before: tinyfd's beep looks for a sound tool with `popen`, which Emscripten
+/// does not have (2026-11-28). Each program's exit status says whether the wait was at least 0.4 seconds. Needs the
+/// Emscripten SDK, as [`wasm_builds_and_runs`], and Chrome for the page.
+#[test]
+#[ignore = "builds with the Emscripten SDK (QB64RUST_EMSDK_ROOT) and the C++ toolchain"]
+fn wasm_beep() {
+    let sdk = match qb64rust_driver::toolchain::find_emsdk(None) {
+        Ok(sdk) => sdk,
+        Err(why) => {
+            eprintln!("skipped: no Emscripten SDK ({why})");
+            return;
+        }
+    };
+    let d = scratch("wasm-beep");
+    let body = "t# = TIMER(.001)\nPRINT \"before\"\nBEEP\nPRINT \"after\"\nIF TIMER(.001) - t# >= .4 THEN SYSTEM 5\nSYSTEM 6\n";
+    std::fs::write(d.join("console.bas"), format!("$CONSOLE:ONLY\n{body}")).unwrap();
+    std::fs::write(d.join("page.bas"), format!("SCREEN 12\n{body}")).unwrap();
+    std::fs::create_dir_all(d.join("out")).unwrap();
+    for name in ["console", "page"] {
+        let o = qb64rust_build(
+            &d,
+            &[
+                "-q",
+                "-x",
+                "--target",
+                "wasm",
+                &format!("{name}.bas"),
+                "-o",
+                &format!("out/{name}.js"),
+            ],
+        );
+        assert!(o.status.success(), "{name}: {}", stdout(&o));
+    }
+    let mut cmd = Command::new(&sdk.node);
+    cmd.current_dir(d.join("out")).arg("console.js");
+    let o = run(&mut cmd, None, PROGRAM_LIMIT, "node");
+    assert_eq!(o.status.code(), Some(5), "{}{}", stdout(&o), stderr(&o));
+    assert_eq!(stdout(&o).replace("\r\n", "\n"), "before\nafter\n");
+    let launcher = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/wasm/browser.mjs");
+    let browser = |args: &[&str]| {
+        let mut cmd = Command::new(&sdk.node);
+        cmd.current_dir(d.join("out")).arg(&launcher).args(args);
+        run(&mut cmd, None, PROGRAM_LIMIT, "browser.mjs")
+    };
+    if browser(&["--find-chrome"]).status.code() != Some(0) {
+        eprintln!("the page is not run: no Chrome found");
+        return;
+    }
+    let o = browser(&["page.html", "--for", "60"]);
+    assert_eq!(o.status.code(), Some(5), "{}", stderr(&o));
+}
+
 /// Spec `compiler/wasm-target`, "A pointer is 4 bytes on this target", "Arithmetic on an _OFFSET on this target",
 /// "Layouts with pointers on this target" and "Reading and writing an _OFFSET on this target": their scenarios in
 /// one program, built for wasm and run under Node. Needs the Emscripten SDK, as [`wasm_builds_and_runs`].

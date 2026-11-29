@@ -347,7 +347,10 @@ double func__mousey() {
     return y;
 }
 
+extern std::atomic<uint64_t> qb64rust_input_reads;
+
 int32_t func__mouseinput() {
+    qb64rust_input_reads++;
     mouse_event evt;
     if (mouse_event_queue.Pop(evt)) {
         current_gui_state = evt;

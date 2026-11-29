@@ -175,3 +175,10 @@ before are run (design D5).
 |---|---|
 | `w01_window_builtins` | `_TITLE`, `_TITLE$` (not printed: the old compiler's build read back five bytes that differ from run to run), `_MOUSEHIDE`, `_MOUSESHOW`, `_MOUSECURSOR`, `_WINDOWSIZELIMIT`, `_DESKTOPWIDTH`, `_DESKTOPHEIGHT`, `_SCREENX`, `_SCREENY`, `_WINDOWHANDLE`, `_WINDOWHASFOCUS`, and the functions `_SCREENICON` and `_FULLSCREEN`; a value of the machine printed as a property or not at all |
 | `w02_depthbuffer` | `_DEPTHBUFFER ON`, `_CLEAR` and `OFF` on a hardware image made with `_COPYIMAGE(…, 33)` |
+
+Written on 2026-11-29 and recorded the same way, when the keys file's `prompt` began to wait for the program's
+next read of a key after its announcement (`tools\screen\README.md`).
+
+| Program | Covers |
+|---|---|
+| `c18_input_cursor` | A state at the prompt of an `INPUT` in `SCREEN 0`, a copy of Civil War Strategy's Hall of Fame question: the text cursor is on, after the question's "? ". Taken at the announcement alone, the page of the wasm target showed it off |

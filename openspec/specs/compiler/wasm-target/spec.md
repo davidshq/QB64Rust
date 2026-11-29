@@ -298,6 +298,15 @@ the sound waits.
   the player then presses Escape and then F3
 - **THEN** the sound still waits after Escape, and runs after F3
 
+### Requirement: BEEP on this target
+`BEEP` SHALL sound as QB64pe's does on the desktop: a 900 Hz tone for half a second, and the program SHALL wait
+that half second. In a page the tone SHALL play through the browser's Web Audio; a page whose sound the browser
+does not let start yet SHALL play nothing and still wait. Under Node, which has no sound, `BEEP` SHALL only wait.
+
+#### Scenario: A line before and after
+- **WHEN** a program prints a line, runs `BEEP` and prints another, in a page or under Node
+- **THEN** both lines are printed, the second half a second after the first, and the program ends normally
+
 ### Requirement: Keys the browser would act on
 The page SHALL keep from the browser F1 to F4, F6 to F10, the four arrows, PgUp, PgDn, Home and End, when no Ctrl,
 Alt or Meta is held: the program gets them and the browser does not act on them. The page SHALL leave to the

@@ -11,9 +11,9 @@ not say whether that behaviour is right (that is the divergence register's job).
 |---|---|
 | `runtime_comparison\` | 261 programs from QB64Fresh (`SOURCE.md`), unchanged copies |
 | `verification\` | `v11_wrap_o2` and `v12_wrap_int64` from `verification\` (LONG and `_INTEGER64` overflow, `SOURCE.md`) |
-| `slice\` | 133 programs written for the new compiler (numeric rules, PRINT forms, CP437 bytes, procedures, error handling, control flow, operators, constants, arrays and `TYPE`, built-ins, the numeric types, fixed-length strings, built-in statements, files, data, console input, default types, dynamic arrays, arrays used without `DIM`, arrays in procedures, array parameters, `COMMON`, `STRING` members, whole `TYPE` values and parameters of a user type, member arrays, a console and a window, `_DEST` and `_ECHO`, the window built-ins, the auto-included constants, the precompiler flags, the screen functions in a console program, labels with the name of a SUB, `TAB` and `SPC`, conventional memory, sound, `$EXEICON`, the choice and the shifts, `EXIT SELECT`, `PRINT USING`, binary and random files, locks, `FIELD`, `CHAIN`, memory blocks (`_MEM`), one program per runtime error 300 to 313, `MKI$` … `_CV`, `$ASSERTS` and `_ASSERT`, `$DEBUG`, the checksum, compression and base64 functions, the exit code of `SYSTEM n` and `END n`, `REDIM _RETAIN`, `_DYNAMIC` member arrays, whole-array assignment, what types with `_DYNAMIC` members copy after an error, `DECLARE LIBRARY` with a header in `<name>.files`; `SOURCE.md`) |
-| `screen\` | 66 programs with a window, checked by the state of the screen they leave: 24 written for the method (text cells, every screen mode, pages, keys, `END`, a runtime error, and `c12_prompts`: states taken while a program runs, `m3-scripted-game`), 18 for the screen statements form by form (`d01`–`d16`, `m3-window-output`; `d17` `TAB` and `SPC`, `d18` graphics `GET` and `PUT`, `m3-get-put-bload`), 12 for images, fonts and the mouse (`i01`–`i08`, `f01`, `f02`, `u01`, `u02`, `m3-images-fonts-mouse`), 11 programs cut from Civil War Strategy, three of them with the pictures they load in a `.files` folder, and `g12_game`, the whole game played from its keys file with 23 states compared (`SOURCE.md`, `tools\screen\README.md`, `tests\programs\README.md`). All 66 are on `slice.list` ("Screen programs" below) |
-| `slice.list` | The 437 programs the new compiler must pass: all 133 of `slice\`, 236 of `runtime_comparison`, `verification\` `v11`, `v12` and all 66 of `screen\` (see below) |
+| `slice\` | 170 programs written for the new compiler (numeric rules, PRINT forms, CP437 bytes, procedures, error handling, control flow, operators, constants, arrays and `TYPE`, built-ins, the numeric types, fixed-length strings, built-in statements, files, data, console input, default types, dynamic arrays, arrays used without `DIM`, arrays in procedures, array parameters, `COMMON`, `STRING` members, whole `TYPE` values and parameters of a user type, member arrays, a console and a window, `_DEST` and `_ECHO`, the window built-ins, the auto-included constants, the precompiler flags, the screen functions in a console program, labels with the name of a SUB, `TAB` and `SPC`, conventional memory, sound, `$EXEICON`, the choice and the shifts, `EXIT SELECT`, `PRINT USING`, binary and random files, locks, `FIELD`, `CHAIN`, memory blocks (`_MEM`), one program per runtime error 300 to 313, `MKI$` … `_CV`, `$ASSERTS` and `_ASSERT`, `$DEBUG`, the checksum, compression and base64 functions, the exit code of `SYSTEM n` and `END n`, `REDIM _RETAIN`, `_DYNAMIC` member arrays, whole-array assignment, what types with `_DYNAMIC` members copy after an error, `DECLARE LIBRARY` with a header in `<name>.files`; `SOURCE.md`) |
+| `screen\` | 84 programs with a window, checked by the state of the screen they leave: 27 written for the method (text cells, every screen mode, pages, keys, `END`, a runtime error, and `c12_prompts`: states taken while a program runs, `m3-scripted-game`; `c13` and `c14` the keys file's rules and digests, `c18` a state at an `INPUT`), 20 for the screen statements form by form (`d01`–`d16`, `m3-window-output`; `d17` `TAB` and `SPC`, `d18` graphics `GET` and `PUT`, `m3-get-put-bload`; `d19`, `d20`), 12 for images, fonts and the mouse (`i01`–`i08`, `f01`, `f02`, `u01`, `u02`, `m3-images-fonts-mouse`), 6 for the keyboard (`k01`–`k06`), 7 for built-ins of a window (`c15`–`c17`, `p01`, `p02`, `w01`, `w02`), 11 programs cut from Civil War Strategy, three of them with the pictures they load in a `.files` folder, and `g12_game`, the whole game played from its keys file with 23 states compared, and from 9 more scripts (`SOURCE.md`, `tools\screen\README.md`, `tests\programs\README.md`). All 84 are on `slice.list`, and the 9 scripts ("Screen programs" below) |
+| `slice.list` | The 499 programs and scripts the new compiler must pass: 168 of the 170 of `slice\` (not `s11_on_error` and `s17_operators`, below), 236 of `runtime_comparison`, `verification\` `v11`, `v12`, all 84 of `screen\` and the 9 scripts of `g12_game` (see below) |
 
 Each `<name>.bas` has exactly one of:
 
@@ -38,7 +38,7 @@ or `LINE INPUT` (without it the program gets no input). **A program with a `.std
 A program with an `.output` may also have `<name>.screen`: the state of the screen it must leave at exit, for a
 program with a window (text cells or pixels, palette, cursor, pages; format in `tools\screen\README.md`), and with
 it `<name>.keys`: the keys it is given. A keys file with `state` steps makes the program write states while it
-runs, and `.screen` then holds them all, the one at exit last (`c12_prompts`, `g12_game`). All 66 are in
+runs, and `.screen` then holds them all, the one at exit last (`c12_prompts`, `g12_game`). All 84 are in
 `screen\`; their `.output` is empty.
 
 A program that runs may have a folder `<name>.files`: the data files it reads (the pictures a game loads with
@@ -207,11 +207,11 @@ with the state file, runs it (with its keys) and passes it only if the state it 
 `$SCREENHIDE`, several at a time with `--jobs`; a key typed just then can reach it. They are the slice programs
 of the screen statements and functions: tier 1's coverage rule is met by a listed screen program.
 
-All 66 are listed: `g03_capitol` joined with `m3-sound` (its five `PLAY` lines are compiled and not reached,
+All 84 are listed: `g03_capitol` joined with `m3-sound` (its five `PLAY` lines are compiled and not reached,
 because the program was cut with the game's sound option off), `c12_prompts` and `g12_game` with
 `m3-scripted-game`.
 
-`slice.list` names the 440 programs the new compiler must pass (tier 2, `studies\archive\19`), also with
+`slice.list` names the 499 programs and scripts the new compiler must pass (tier 2, `studies\archive\19`), also with
 `QB64RUST_NO_FOLD=1`. Joined with `m3-arraycopy` (each left the recorded output on its first run):
 `s131_arraycopy` (`verification\v41_a`, `v41_b`, `v41_c`, `v41_f`, `v41_g`, `v41_h`, without `_FLOAT` arrays) and
 `s132_arraycopy_members` (`v41_d`, `v41_e`, `v41_k`); the two divergences of the change, `DIVERGENCES-QB64PE.md` D-004

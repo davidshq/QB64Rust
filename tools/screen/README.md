@@ -22,7 +22,9 @@ qb64rust -x prog.bas -o prog.exe -f:ExtraLinkerFlags=<repo>/tools/screen/screen_
 ```
 
 Both compilers pass the value to the link (`CXXLIBS_EXTRA` of the `Makefile`), where the C++ compiler compiles it
-with the headers of the libqb it is linked with. Neither libqb nor the reference clone is changed. The path must
+with the headers of the libqb it is linked with. The reference clone is not changed. QB64Rust's libqb counts the
+program's reads of its input for it (`qb64rust_input_reads`, "Prompts" below); with QB64pe's libqb, which does not,
+the file does without the count. The path must
 hold no blank. A build takes about 0.9 s longer.
 
 A program built this way behaves as before unless one of two environment variables is set:
@@ -143,7 +145,13 @@ DEF SEG = 0: POKE 1264, (PEEK(1264) + 1) AND 255: DEF SEG
 ```
 
 The k-th `prompt` of the keys file waits for the k-th announcement; the program then has drawn everything it draws
-before that read, so a `state` right after a `prompt` is the screen the player sees. Put a `prompt` before **every**
+before that read, so a `state` right after a `prompt` is the screen the player sees. With QB64Rust's libqb the
+`prompt` then also waits for the program's next read of its input: `INKEY$` (which `INPUT`, `LINE INPUT` and
+`INPUT$` call for each key), `_KEYHIT`, `_KEYDOWN`, `_MOUSEINPUT` or `SLEEP` (the edits
+`tools\libqb\edits\screen-input-reads-*.edit`). So what the read itself shows is in the state too: `INPUT` turns
+the text cursor on before its first read. Without this wait a page of the wasm target took the state before that
+(`tests\corpus\screen\c18_input_cursor`). A read of another kind is waited for at most 1 s; the state is then
+taken as before. Put a `prompt` before **every**
 key of such a program: a menu that announces before each read announces again after every arrow key. A `prompt`
 that waits more than 30 s ends the program with exit code 124; one that finds the program has announced more
 waits than that (a key was given without a `prompt`) ends it with exit code 125. Either way the state then is

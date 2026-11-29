@@ -247,16 +247,6 @@ and the merge being forced.
   the same way. Its cases also run in the sandbox family as `tests\sandbox\clipboard_text`.
   `slice/s150_builtins_more` no longer uses the clipboard.
 
-- `BEEP` stops a page of the wasm target: `RuntimeError: null function` in the page, and the program never ends.
-  `SCREEN 12: PRINT "before": BEEP: PRINT "after": SYSTEM` shows it (2026-11-28). libqb's `sub_beep`
-  (`libqb\internal\c\parts\gui\gui.cpp`) calls `tinyfd_beep`; that this is the cause is not checked. Found by
-  Civil War Strategy's script `bad-files`, which beeps for a missing picture
-  (`python tests\play.py check --compiler wasm bad-files` in the game's repo).
-- In a page of the wasm target the text cursor is `off` in a screen state where the native build's is `on`: at an
-  `INPUT` on a text screen (`SCREEN 0`), Civil War Strategy's Hall of Fame question for a name. Seven of the
-  game's 44 scripts differ from their recordings in that one word, the same in a second run (2026-11-28;
-  `python tests\play.py check --compiler wasm rebel`, checkpoint 17). The cause is not looked into: the page may
-  not show `INPUT`'s cursor, or may turn it on later than the state is taken.
 - `tools\wasm\browser.mjs` once took more than ten minutes to end after it wrote the state file, with no Chrome
   left running (2026-11-28, Civil War Strategy's `pass-rebel-1861`, one of 44 runs at four jobs; the exit code
   was 0). It ended at once in a run before. Not reproduced.

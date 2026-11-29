@@ -58,6 +58,11 @@ A browser starts sound only after the player acts on the page: a click, a touch,
 game played with keys alone gets its sound at its first such key.
 <!-- src: compiler/wasm-target "Parts of libqb the target does not build yet"; compiler/wasm-target "Sound in a page"; read: libqb\internal\c\parts\audio\miniaudio\miniaudio.h; crates\driver\src\build.rs -->
 
+`BEEP` plays a 900 Hz tone for half a second, as QB64pe's does on the desktop, and the program waits that half
+second. Before the browser lets the page's sound start, it plays nothing and still waits. Under Node, `BEEP` only
+waits.
+<!-- src: compiler/wasm-target "BEEP on this target"; read: tools\libqb\edits\wasm-beep-b-sub-beep.edit -->
+
 The keys the player presses over the page reach the program, as on the desktop. F1 to F4, F6 to F10, the arrows,
 PgUp, PgDn, Home and End go to the program only: the page stops the browser acting on them.
 F5, F11 and F12, and any key held with Ctrl, Alt or Meta, are left to the browser, so the player can still
