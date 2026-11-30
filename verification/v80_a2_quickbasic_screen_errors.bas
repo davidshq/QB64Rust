@@ -1,0 +1,22 @@
+$CONSOLE
+$SCREENHIDE
+' Verification (studies\56): COLOR and WIDTH where QuickBASIC 4.5 raises error 5 (DIVERGENCES-QB45.md
+' Q-065, Q-066; measured in verification\qb45\q45_screen_color_width). Each runs on the hidden screen; the
+' output goes to the console. QB64pe raises no error. A later QB 4.5 group of the extensions switch would
+' raise it (SOMEDAY.md, "Strict QuickBASIC 4.5 mode").
+ON ERROR GOTO h
+SCREEN 2: _DEST _CONSOLE: PRINT "SCREEN 2, COLOR 1: ";: _DEST 0: COLOR 1: _DEST _CONSOLE: PRINT "ok"
+SCREEN 11: _DEST _CONSOLE: PRINT "SCREEN 11, COLOR 1: ";: _DEST 0: COLOR 1: _DEST _CONSOLE: PRINT "ok"
+SCREEN 12: _DEST _CONSOLE: PRINT "SCREEN 12, COLOR 1: ";: _DEST 0: COLOR 1: _DEST _CONSOLE: PRINT "ok"
+_DEST _CONSOLE: PRINT "SCREEN 12, COLOR 1, 2: ";: _DEST 0: COLOR 1, 2: _DEST _CONSOLE: PRINT "ok"
+SCREEN 13: _DEST _CONSOLE: PRINT "SCREEN 13, COLOR 1, 2: ";: _DEST 0: COLOR 1, 2: _DEST _CONSOLE: PRINT "ok"
+SCREEN 1: _DEST _CONSOLE: PRINT "SCREEN 1, COLOR 1, 0: ";: _DEST 0: COLOR 1, 0: _DEST _CONSOLE: PRINT "ok"
+SCREEN 0: _DEST _CONSOLE: PRINT "SCREEN 0, WIDTH 60: ";: _DEST 0: WIDTH 60: _DEST _CONSOLE: PRINT "ok"
+_DEST _CONSOLE: PRINT "SCREEN 0, WIDTH 40: ";: _DEST 0: WIDTH 40: _DEST _CONSOLE: PRINT "ok"
+_DEST _CONSOLE: PRINT "SCREEN 0, WIDTH 80, 50: ";: _DEST 0: WIDTH 80, 50: _DEST _CONSOLE: PRINT "ok"
+_DEST _CONSOLE: PRINT "done"
+SYSTEM
+h:
+_DEST _CONSOLE
+PRINT "[error"; ERR; "]";
+RESUME NEXT

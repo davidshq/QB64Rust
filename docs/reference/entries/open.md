@@ -42,6 +42,12 @@ A file opened `FOR INPUT` that does not exist raises error 53.
   and `COMn:` as devices.
   <!-- src: verification\v77_a1_device_names -->
 
+## Differences
+
+From QuickBASIC 4.5: `OPEN … FOR OUTPUT` of a file already open for output under another number raises error 55
+there. QB64Rust opens it, as QB64pe (`DIVERGENCES-QB45.md` Q-054).
+<!-- src: Q-054; verification\qb45\q45_file_open_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

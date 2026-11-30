@@ -111,7 +111,11 @@ impl Emitter<'_> {
                 out.push("qbs_cleanup(qbs_tmp_base, 0);".into());
             }
             Op::Raise(v) => {
-                out.push(format!("error({});", self.value(v)));
+                let n = self.value(v);
+                match self.quickbasic_call("error") {
+                    "error" => out.push(format!("error({n});")),
+                    checker => out.push(format!("error({checker}({n}));")),
+                }
                 if v.uses_strings(self.p) {
                     out.push("qbs_cleanup(qbs_tmp_base,0);".into());
                 }

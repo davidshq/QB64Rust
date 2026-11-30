@@ -725,9 +725,6 @@ impl Checker<'_> {
             // Measured: "Name already in use" (`v18_g_array_and_function`).
             return Err(self.in_use(name_tok));
         }
-        if self.visible_const(&name).is_some() {
-            return Err(self.unsupported(name_tok.span, format!("an array with a constant's name: `{shown}`")));
-        }
         self.reserved(name_tok, &name, suffix)?;
         if let Ty::Bit { width, .. } = ty
             && width > 63
@@ -2470,6 +2467,13 @@ impl Checker<'_> {
             (None, ast::Expr::NameRef(n)) => {
                 let t = self.need(n.name(), span)?;
                 let (name, suffix) = self.split_name(t)?;
+                if self.visible_const(&name).is_some() {
+                    // Measured: "Syntax error" for `UBOUND(k)` beside `CONST k` and `DIM k(…)`
+                    // (`verification\v79_c2`): the name alone is the constant.
+                    let shown = show_bytes(self.text(t.span));
+                    let msg = format!("`{word}` of `{shown}`: the name alone is the constant, not the array");
+                    return Err(self.error(t.span, msg));
+                }
                 self.bound_array(t, &name, suffix, n.node(), span)?
             }
             // `LBOUND(p . q)`: the plain dotted array `P.Q` (design D2 of `m4-devices-continue-paths`).

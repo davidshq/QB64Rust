@@ -1,0 +1,15 @@
+1. SCREEN 2: COLOR 1[error 5 ]
+ no error
+2. SCREEN 11: COLOR 1[error 5 ]
+ no error
+3. SCREEN 12: COLOR 1, 2[error 5 ]
+ no error
+4. SCREEN 13: COLOR 1, 2[error 5 ]
+ no error
+5. WIDTH 60[error 5 ]
+ no error
+6. WIDTH 40 no error
+7. WIDTH 100[error 5 ]
+ no error
+8. SCREEN 1: COLOR 1, 0 no error
+end

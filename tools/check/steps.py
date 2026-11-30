@@ -534,6 +534,20 @@ STEPS: tuple[Step, ...] = (
         vm=True,
         outputs=("target/community/results.json",),
     ),
+    # The same over some repositories only, run as `check community/<name>[,<name>...]` (check.py,
+    # `community_repos`), which adds one `--only` per name: what a change can touch, when a run of all of them would
+    # be far larger (CLAUDE.md working rule 4, a run's size). Its record and results are its own, so a pass never
+    # stands for `community`, and the whole run's results.json is left as it was.
+    Step(
+        "community-partial",
+        NAMED,
+        ("python", "tools/community/community.py", "check", "--results", "target/community/results-partial.json"),
+        BUILT + ("tests/community/**", "tools/community/**"),
+        needs=("build",),
+        external=("community",),
+        vm=True,
+        outputs=("target/community/results-partial.json",),
+    ),
     # The copy gets the files git reports changed since the last sync; under --force (the merge) every file,
     # compared by content (design D2).
     Step(

@@ -40,6 +40,10 @@ From QB64pe: built with `-O2`, its 32-bit arithmetic need not wrap where it leav
 wraps, with or without `-O2` (`DIVERGENCES-QB64PE.md` D-001).
 <!-- src: D-001 -->
 
+From QuickBASIC 4.5: a float beyond the INTEGER range stored into one, as `i% = d#` with 40000, raises no error
+there and stores -32768. QB64Rust, as QB64pe, stores the wrapped value -25536 (`DIVERGENCES-QB45.md` Q-043).
+<!-- src: Q-043; verification\qb45\q45_float_beyond_integer -->
+
 ## Availability
 
 <!-- begin generated: availability -->

@@ -438,6 +438,11 @@ fn declare_sub_as_read() {
         format("declare sub   s (x)\nsub s(x)\nend sub\n"),
         "declare sub   s (x)\nSub s (x)\nEnd Sub\n"
     );
+    // The same with a FUNCTION's type after `AS`, which only such a `DECLARE` takes (`verification\v79_a1`).
+    assert_eq!(
+        format("declare function f& (x as long)   as long\nfunction f& (x as long)\nend function\n"),
+        "declare function f& (x as long)   as long\nFunction f& (x As Long)\nEnd Function\n"
+    );
 }
 
 /// `OPTION BASE` writes the number element alone (`qb64pe.bas` 11514).

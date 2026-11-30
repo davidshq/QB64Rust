@@ -250,6 +250,8 @@ name = "qb64guitools"
 url = "https://github.com/RhoSigma-QB64/QB64GuiTools"
 commit = "7142b24cf378c785e6344f4d6e5173993a55b884"
 license = "MIT"
+# Its README says to move the QB64GuiTools folder into the QB64 installation folder.
+include_root = "qb64guitools"
 
 [[repo]]
 name = "qb64-samples"
@@ -397,6 +399,8 @@ name = "qb64library"
 url = "https://github.com/RhoSigma-QB64/QB64Library"
 commit = "be9cfd765f83e7f20f4c07550bba4b5fec8cc16e"
 license = "NOASSERTION"
+# Its README says to move the QB64Library folder into the QB64 installation folder.
+include_root = "qb64library"
 
 [[repo]]
 name = "software-3d-perspective-correct-textured-triangles"

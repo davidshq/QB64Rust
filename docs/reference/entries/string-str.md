@@ -44,6 +44,12 @@ From QuickBASIC 4.5: `STRING$(n, "")` raises error 5 there, also when `n` is 0. 
 (`DIVERGENCES-QB45.md` Q-007).
 <!-- src: Q-007 -->
 
+From QuickBASIC 4.5: a negative count raises error 5 there; QB64Rust gives `""`, as QB64pe (Q-048).
+<!-- src: Q-048; verification\qb45\q45_illegal_calls -->
+
+With the fix `quickbasic-argument-errors` on ([Fixes](../chapters/fixes.md)), a negative count raises error 5.
+<!-- src: language/builtin-functions "Fix quickbasic-argument-errors" -->
+
 ## Availability
 
 <!-- begin generated: availability -->

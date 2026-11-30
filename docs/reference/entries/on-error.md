@@ -55,6 +55,10 @@ From QB64pe: an integer division by zero is a critical error there, which no han
 A program that ends because of an error exits with code 1; QB64pe's exits with 0 (`DIVERGENCES-QB64PE.md` D-012).
 <!-- src: D-012; language/error-handling "The exit code of a program ended by an error" -->
 
+From QuickBASIC 4.5: `ON ERROR GOTO 0` inside a running handler stops the program there, with the trapped error's
+message. In QB64Rust, as in QB64pe, the handler goes on (`DIVERGENCES-QB45.md` Q-055).
+<!-- src: Q-055; verification\qb45\q45_on_error_0_in_handler -->
+
 ## Availability
 
 <!-- begin generated: availability -->

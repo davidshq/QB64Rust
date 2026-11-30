@@ -19,6 +19,13 @@ yet" and is now a compile error. The programs named pass and are on `tests\verif
 | P2 | mark-to-error | `x() = 1`, the whole array of a name that is no array as a place; a SUB written with a type suffix (`s$ 1` beside a `SUB s`); a function of the auto-included files as a place (`_ENCODEURL$(1) = "a"`) | "`x() =`: a store needs an element of the array, with its index"; "`s$` is no statement: the name of a SUB is written without a type suffix"; "`_ENCODEURL$(...) =`: `_ENCODEURL$` is a function of the language, which cannot be stored to". `READ x()` and `CALL s$(1)` stay marked: not measured | `verification\v66_c17`, `c19`, `c20` |
 | P2 | mark-to-error | A statement named with one leading underscore that the table does not hold | "`_NOSUCHSTATEMENT` is no statement and no SUB" (QB64pe: "Syntax error"). After `CALL` it stays marked: not measured | `verification\v66_c24` |
 
+Built 2026-11-29, from the community check.
+
+| Priority | Group | Form | What was built | Source |
+|---|---|---|---|---|
+|  | community | `DECLARE FUNCTION name (x AS LONG) AS LONG`: the type of a FUNCTION given by `AS` after the parameter list, in QB64_GJ_LIB's `IMGADJ.BI` line 83 | A `DECLARE` outside a library takes it and ignores it, as QB64pe skips the line. It stays an error on a `FUNCTION` line and inside `DECLARE LIBRARY` (`DECISIONS.md` 2026-11-29) | `verification\v79_a1`, `v79_a2` |
+|  | community | An array with the name of a constant (`CONST aKButton = 1` and `DIM aKButton(…)`), as the `aKFrameWork` dialog library does | The array is declared: the name alone is the constant, and with parentheses the array. `UBOUND` or `LBOUND` of the name is an error, as QB64pe's "Syntax error" (`DECISIONS.md` 2026-11-29) | `verification\v79_c1`, `v79_c2` |
+
 ## Popular BASIC PDS 7.1 features
 
 | Priority | Group | Feature | What was built | Source |
@@ -50,6 +57,13 @@ in `tests\verification\diverged\`.
 |  | window, upstream | `_ICON` from the program's thread queued the change and returned at once, so an image freed right after it was read once gone. Measured when built: "Invalid handle" at the next line, and no icon right after `_ICON` | `_ICON` waits until the window's thread has set the icon, while the main loop runs: D-082, edits `d082-*.edit`, `v76_b1_icon_freed`, `v76_b2_icon_screenhide` | QB64pe `9fdb51be7` |
 |  | upstream | `TIMER(accuracy)` was never finer than 1 ms | An accuracy finer than .001 reads microseconds; `TIMER` and `TIMER(.001)` are unchanged: D-083, edit `d083-timer-microseconds.edit`, `v76_c1_timer_microseconds` | QB64pe `c0dfe26ef` (pull request 798) |
 |  | sound, upstream | `_SNDCLOSE` left the `_MEM` of `_MEMSOUND` valid and freed its lock later on the main loop's thread, which can make unrelated `_MEM` blocks invalid (QB64pe issue 811) | `_SNDCLOSE` frees the lock itself, on the program's thread: D-084, edit `d084-sndclose-mem-lock.edit`, `v76_d1_sndclose_memsound` | QB64pe `996668229` (pull request 812) |
+
+Built 2026-11-29 (user: "do 1", `studies\56` §5) as the fix `quickbasic-argument-errors`, off by default. With it
+on, each raises error 5 as QuickBASIC 4.5 does; off, each is QB64pe's behavior still.
+
+| Priority | Group | Behaviour (as it was, as QB64pe) | What was built | Source |
+|---|---|---|---|---|
+| P3 | arg-range | No error for `z ^ m` with 0 and -1, `INSTR(0, …)`, `MID$` with a start of 0 or a negative length, the `MID$` statement with a start of 0 or past the end, `SPACE$` and `STRING$` of a negative count; `ERROR e` with `e` = 256 ended the program as "Out of stack space" | Error 5 for each, and for `ERROR` above 255 (Q-044 to Q-048, Q-050). `PRINT USING` over 24 digits stays open in `SOMEDAY.md` | `verification\v80_a1_quickbasic_argument_errors`; `verification\qb45\q45_illegal_calls` |
 
 ## Other ideas raised during the study
 

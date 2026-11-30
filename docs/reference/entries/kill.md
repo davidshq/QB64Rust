@@ -18,6 +18,12 @@ KILL name$
 - A missing file raises run-time error 53.
   <!-- src: language/file-io "File-system statements" -->
 
+## Differences
+
+From QuickBASIC 4.5: `KILL` of a file that is open raises error 55, "File already open", there. QB64Rust raises
+error 75 on Windows, as QB64pe (`DIVERGENCES-QB45.md` Q-053).
+<!-- src: Q-053; verification\qb45\q45_file_open_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

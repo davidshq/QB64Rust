@@ -45,6 +45,7 @@ mod order;
 mod owner;
 mod place;
 mod procs;
+mod quickbasic_args;
 mod stmt;
 mod trace;
 mod value;

@@ -26,6 +26,12 @@ Any other port does nothing, a port out of range included: `OUT 70000, 1` raises
 - `OUT` with one argument, with three or with a string, and `OUT` as a function, are compile errors.
   <!-- src: verification\v58_x15_out_one_arg; verification\v58_x16_out_three_args; verification\v58_x17_out_string; verification\v58_x98_out_fn -->
 
+## Differences
+
+From QuickBASIC 4.5: a port beyond 65,535 raises error 6 there. QB64Rust raises nothing, as QB64pe
+(`DIVERGENCES-QB45.md` Q-051).
+<!-- src: Q-051; verification\qb45\q45_illegal_calls -->
+
 ## Availability
 
 <!-- begin generated: availability -->

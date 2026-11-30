@@ -32,6 +32,10 @@ From QuickBASIC 4.5: an assignment with `=` to a field string makes it an ordina
 buffer. In QB64Rust, as in QB64pe, it stays a field (`DIVERGENCES-QB45.md` Q-014).
 <!-- src: Q-014 -->
 
+From QuickBASIC 4.5: closing the file sets its field strings to `""` there. In QB64Rust, as in QB64pe, they keep
+their last values (`DIVERGENCES-QB45.md` Q-052).
+<!-- src: Q-052; verification\qb45\q45_file_open_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

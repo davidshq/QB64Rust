@@ -49,6 +49,11 @@ type a constant: it takes the type of its value.
 A label and a `CONST` may stand on one line: `lbl1: CONST k = 4`.
 <!-- src: language/constants "CONST after a label" -->
 
+An array may have a constant's name. The name alone is the constant, and the name with parentheses is the array:
+with `CONST k = 2` and `DIM k(k)`, `k(2)` is an element and `k` is 2. `ERASE k` and a whole array passed as `k()`
+mean the array.
+<!-- src: language/constants "CONST visibility"; verification\v79_c1_array_const_name -->
+
 ## Errors
 
 These are compile errors:
@@ -57,8 +62,12 @@ These are compile errors:
   <!-- src: language/constants "CONST values" -->
 - A use of the name above its `CONST` line: "name already in use: `k` (a `CONST` of this name follows on line 3)".
   <!-- src: language/constants "CONST visibility" -->
-- A `DIM` of a constant's name, or a second `CONST` of it with another value: "name already in use: `k`".
+- A `DIM` of a constant's name as a scalar, or a second `CONST` of it with another value: "name already in use:
+  `k`".
   <!-- src: language/constants "CONST visibility" -->
+- `LBOUND` or `UBOUND` of an array that has a constant's name: "`UBOUND` of `k`: the name alone is the constant,
+  not the array".
+  <!-- src: language/constants "CONST visibility"; verification\v79_c2_array_const_name_ubound -->
 - A variable in the expression: "`x` is a variable, not a constant".
   <!-- src: language/constants "CONST values"; language/constants "Malformed CONST expressions" -->
 - A division by zero, as in `CONST c = 1 / 0`: "division by zero".
@@ -106,6 +115,11 @@ From QuickBASIC 4.5: any `^` in a `CONST` is a syntax error there (`DIVERGENCES-
 Doubled signs in a `CONST`, as `CONST c = 2 * - -3`, are a compile error there too. QB64Rust, as QB64pe, gives 6
 (`DIVERGENCES-QB45.md` Q-033).
 <!-- src: Q-033 -->
+
+From QuickBASIC 4.5: a `CONST` without a suffix takes the simplest type that holds its value, so `CONST c = 1.1` is
+a SINGLE and `x# = c` stores `1.100000023841858`. In QB64Rust, as in QB64pe, it is a DOUBLE (`DIVERGENCES-QB45.md`
+Q-041).
+<!-- src: Q-041; verification\qb45\q45_literal_single -->
 
 ## Availability
 

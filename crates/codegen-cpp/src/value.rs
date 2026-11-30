@@ -278,7 +278,7 @@ impl Emitter<'_> {
                     BinOp::OrElse => format!("(-({a}||{b}))"),
                     BinOp::IDiv => format!("qb_safe_idiv({a},{b})"),
                     BinOp::Mod => format!("qb_safe_mod({a},{b})"),
-                    BinOp::Pow => format!("pow2({a},{b})"),
+                    BinOp::Pow => format!("{}({a},{b})", self.quickbasic_call("pow2")),
                 }
             }
             ExprKind::Unary { op, operand } => {

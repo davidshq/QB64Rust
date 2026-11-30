@@ -25,6 +25,14 @@ From QB64pe: `ERROR 11` is a critical error there, which no handler catches. QB6
 (`DIVERGENCES-QB64PE.md` D-052).
 <!-- src: D-052 -->
 
+From QuickBASIC 4.5: `ERROR` with a number above 255 raises error 5 there, which a handler traps. In QB64Rust, as in
+QB64pe, 256 ends the program with "Out of stack space" (`DIVERGENCES-QB45.md` Q-050).
+<!-- src: Q-050; verification\qb45\q45_illegal_calls -->
+
+With the fix `quickbasic-argument-errors` on ([Fixes](../chapters/fixes.md)), a number above 255 raises error 5 in
+its place.
+<!-- src: language/builtin-functions "Fix quickbasic-argument-errors" -->
+
 ## Availability
 
 <!-- begin generated: availability -->

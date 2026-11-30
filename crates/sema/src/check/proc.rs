@@ -240,10 +240,13 @@ impl Checker<'_> {
             // for one (`verification\v21_x20`–`x24`).
             // A library procedure's parameter is no BASIC variable: a built-in's name is accepted there (QB64pe's
             // `declare_library_header` tests, `BYVAL val AS LONG`).
-            if self.prog.proc(id).external.is_none() {
+            // Nor is a procedure's name in use there: raylib-64's `SetTextureWrap (…, BYVAL wrap AS LONG)` beside
+            // raymath's `FUNCTION Wrap!` (measured, `verification\v79_b1`).
+            let external = self.prog.proc(id).external.is_some();
+            if !external {
                 self.reserved(name_tok, &name, suffix)?;
             }
-            if self.procs_by_name.contains_key(&name) || scope.vars.contains_key(&(name.clone(), ty)) {
+            if (!external && self.procs_by_name.contains_key(&name)) || scope.vars.contains_key(&(name.clone(), ty)) {
                 return Err(self.in_use(name_tok));
             }
             let v = self.new_var(name.clone(), ty, Storage::Param(id));

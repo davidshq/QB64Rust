@@ -1,0 +1,4 @@
+a.bi in v78_inc
+b.bi in v78_inc\sub
+c.bi in v78_inc
+exit=0

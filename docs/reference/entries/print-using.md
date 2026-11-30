@@ -45,6 +45,12 @@ An exponent field `^^^^` writes `E` for a SINGLE, `D` for a DOUBLE and `F` for a
 - No value after the format, a number as the format, or two values with nothing between them, is a compile error.
   <!-- src: language/print-using "The form of PRINT USING" -->
 
+## Differences
+
+From QuickBASIC 4.5: a number field of more than 24 digit positions raises error 5 there. QB64Rust prints the
+number, as QB64pe (`DIVERGENCES-QB45.md` Q-049).
+<!-- src: Q-049; verification\qb45\q45_illegal_calls -->
+
 ## Availability
 
 <!-- begin generated: availability -->

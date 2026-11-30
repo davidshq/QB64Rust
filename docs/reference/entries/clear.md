@@ -26,6 +26,12 @@ Its arguments, QuickBASIC's memory sizes, are evaluated and ignored. `CALL CLEAR
   compile error.
   <!-- src: language/builtin-statements "The forms of CLEAR"; verification\v49_x30_clear_in_sub; verification\v49_x32_clear_parens -->
 
+## Differences
+
+From QuickBASIC 4.5: `CLEAR` in a SUB compiles and runs there. QB64Rust rejects it, as QB64pe (`DIVERGENCES-QB45.md`
+Q-062).
+<!-- src: Q-062; verification\qb45\q45_compile_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

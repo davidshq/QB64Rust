@@ -1,0 +1,5 @@
+
+Expected )
+Caused by (or after):
+LINE 6:FUNCTION CLONEIT ( X AS LONG ) AS LONG
+exit=1

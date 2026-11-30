@@ -991,6 +991,34 @@ class CommunityStep(unittest.TestCase):
                 vm.stop()
             self.assertEqual("-Community" in seen[0], community, seen[0])
 
+    def test_the_partial_step_runs_only_when_named_and_keeps_its_own_results(self):
+        whole, part = steps.BY_NAME["community"], steps.BY_NAME["community-partial"]
+        self.assertEqual(part.layer, steps.NAMED)
+        self.assertTrue(part.vm)
+        # The same inputs, so it reads what the whole step reads; its own results file, so results.json stays.
+        self.assertEqual((part.inputs, part.needs, part.external), (whole.inputs, whole.needs, whole.external))
+        self.assertEqual(part.outputs, ("target/community/results-partial.json",))
+        self.assertEqual(part.command[part.command.index("--results") + 1], part.outputs[0])
+
+    def test_a_community_target_names_repositories_of_the_manifest(self):
+        self.assertIsNone(check.community_repos(REPO, "community"))
+        self.assertIsNone(check.community_repos(REPO, "crates/sema"))
+        self.assertEqual(check.community_repos(REPO, "community/draw"), ["draw"])
+        self.assertEqual(check.community_repos(REPO, "community\\gx, draw,gx/"), ["gx", "draw"])
+        # A trailing slash is stripped, so `community/` is the whole step, as before.
+        self.assertIsNone(check.community_repos(REPO, "community/"))
+        self.assertIn("name the repositories", check.community_repos(REPO, "community/,"))
+        why = check.community_repos(REPO, "community/draw,nothere")
+        self.assertIsInstance(why, str)
+        self.assertIn("nothere", why)
+        self.assertNotIn("draw", why)
+
+    def test_the_partial_command_takes_one_only_per_repository(self):
+        step = steps.BY_NAME["community-partial"]
+        p = check.Planned(step, check.Inputs("f", {}), "asked", extra=("--only", "draw", "--only", "gx"))
+        cmd, _ = check.command_of(p, REPO, False, True)
+        self.assertEqual(cmd, [*step.command, "--only", "draw", "--only", "gx"])
+
     def test_the_environment_names_another_place(self):
         check.external.cache_clear()
         with tempfile.TemporaryDirectory() as d:
@@ -1009,7 +1037,7 @@ class WasmSteps(unittest.TestCase):
     """The wasm steps (OpenSpec change wasm-console, design D8; spec testing/check-workflow)."""
 
     def test_the_slice_in_full_and_the_family_only_when_named(self):
-        self.assertEqual(NAMED_STEPS, {"wasm-verification", "wasm-rerun"})
+        self.assertEqual(NAMED_STEPS, {"wasm-verification", "wasm-rerun", "community-partial"})
         self.assertEqual(steps.BY_NAME["wasm-slice"].layer, FULL)
         self.assertFalse(steps.BY_NAME["wasm-slice"].vm)
         family = steps.BY_NAME["wasm-verification"]
@@ -1102,8 +1130,9 @@ class VmSteps(unittest.TestCase):
             {s.name for s in vm},
             {
                 "slice", "upstream", "verification", "callsite", "cli", "qbasic", "addprefix", "format",
-                "format-corpus", "differential", "reference-examples", "nofold", "coverage", "community", "corpus-whole",
-                "upstream-whole", "verification-whole", "wasm-verification", "wasm-rerun",
+                "format-corpus", "differential", "reference-examples", "nofold", "coverage", "community",
+                "community-partial", "corpus-whole", "upstream-whole", "verification-whole", "wasm-verification",
+                "wasm-rerun",
             },
         )
         for s in vm:
@@ -1513,6 +1542,87 @@ class Targets(unittest.TestCase):
         self.assertEqual(check.step_of_target("tests\\upstream\\"), "upstream")
         self.assertEqual(check.step_of_target("clippy"), "clippy")
         self.assertIsNone(check.step_of_target("crates/sema"))
+
+
+@contextlib.contextmanager
+def running(exe: Path):
+    """`exe`, a copy of the compiler, running as `qb64rust lsp`, which waits for its input: Windows then holds the
+    file as for any running program (it renames it, but neither writes nor deletes it)."""
+    child = subprocess.Popen([str(exe), "lsp"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
+    try:
+        deadline = time.time() + 10
+        while not check.in_use(exe) and time.time() < deadline and child.poll() is None:
+            time.sleep(0.05)
+        yield child
+    finally:
+        child.kill()
+        child.wait()
+        child.stdin.close()
+
+
+RELEASE = REPO / steps.EXE
+
+
+def released(exe: Path, seconds: float = 10) -> bool:
+    """Whether `exe` is free within `seconds`: a new executable is held for a moment after it is written, by the
+    virus scan it seems (the copy failed the test at once in 2 runs of 8, 2026-11-29)."""
+    deadline = time.time() + seconds
+    while check.in_use(exe):
+        if time.time() > deadline:
+            return False
+        time.sleep(0.05)
+    return True
+
+
+@unittest.skipUnless(os.name == "nt", "only Windows keeps a running executable from being replaced")
+@unittest.skipUnless(RELEASE.is_file(), "needs the release build, run as a program that holds its file")
+class RunningBuilds(unittest.TestCase):
+    """An executable of target/debug or target/release held by a running program is moved aside before cargo runs."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        debug = self.root / "target" / "debug"
+        debug.mkdir(parents=True)
+        self.exe = debug / "qb64rust.exe"
+        shutil.copyfile(RELEASE, self.exe)
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    def test_a_free_executable_stays(self):
+        self.assertEqual(check.free_running_builds(self.root), [])
+        self.assertTrue(self.exe.is_file())
+
+    def test_a_running_executable_is_moved_aside_and_a_new_one_can_be_written(self):
+        with running(self.exe):
+            self.assertTrue(check.in_use(self.exe))
+            moved = check.free_running_builds(self.root)
+            self.assertEqual(len(moved), 1)
+            self.assertTrue(moved[0].startswith("target/debug/qb64rust.exe.in-use-"), moved)
+            # A copy that nothing holds stands in its place, the same bytes and time, for a command that builds
+            # nothing (`cargo clippy`) and for the programs started from the path next.
+            self.assertTrue(released(self.exe))
+            self.assertEqual(self.exe.read_bytes(), RELEASE.read_bytes())
+            self.assertEqual(self.exe.stat().st_mtime_ns, (self.root / moved[0]).stat().st_mtime_ns)
+            self.exe.write_bytes(b"new build")
+            # Still running: the next run leaves it.
+            check.free_running_builds(self.root)
+            self.assertTrue((self.root / moved[0]).exists())
+        # Its program ended: the next run deletes it.
+        check.free_running_builds(self.root)
+        self.assertFalse((self.root / moved[0]).exists())
+        self.assertEqual(self.exe.read_bytes(), b"new build")
+
+    def test_only_a_cargo_command_frees_and_the_log_names_the_file(self):
+        log = io.BytesIO()
+        with running(self.exe):
+            check.free_running_builds_for(["python", "x.py"], self.root, log)
+            self.assertTrue(check.in_use(self.exe))
+            self.assertEqual(log.getvalue(), b"")
+            check.free_running_builds_for(["cargo", "test"], self.root, log)
+            self.assertTrue(released(self.exe))
+        self.assertIn(b"moved it aside to target/debug/qb64rust.exe.in-use-", log.getvalue())
 
 
 if __name__ == "__main__":

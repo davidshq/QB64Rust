@@ -57,6 +57,16 @@ These are compile errors:
 `MID$` raises no run-time error.
 <!-- src: language/builtin-functions "String results"; verification\v20_c_string_edges -->
 
+## Differences
+
+From QuickBASIC 4.5: the function with a start of 0 or a negative length, and the statement with a start of 0 or
+past the end, raise error 5 there. QB64Rust raises nothing, as QB64pe (`DIVERGENCES-QB45.md` Q-046, Q-047).
+<!-- src: Q-046; Q-047; verification\qb45\q45_illegal_calls -->
+
+With the fix `quickbasic-argument-errors` on ([Fixes](../chapters/fixes.md)), these raise error 5, as in QuickBASIC
+4.5: the function gives `""` and the statement changes nothing.
+<!-- src: language/builtin-functions "Fix quickbasic-argument-errors" -->
+
 ## Availability
 
 <!-- begin generated: availability -->

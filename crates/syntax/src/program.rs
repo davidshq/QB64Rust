@@ -193,16 +193,43 @@ pub fn include_name(written: &[u8]) -> PathBuf {
 }
 
 /// Where a loader looks for the file an include statement names (`written`), in order, as pairs of the path on
-/// disk and the name the file is shown by: an absolute name as written; a relative one in the including file's
-/// folder (`from`: on disk, and as shown; `None` for a document that is no file), then under the compiler root
-/// `root` ([`include_name`]). On Linux every `\` of the name is a `/` ([`qb64rust_base::host_path`]).
+/// disk and the name the file is shown by ([`include_name`]). First the including file's folder (`from`: on disk,
+/// and as shown; `None` for a document that is no file), with the name added to it as text, as the old compiler
+/// does (`qb64pe.bas` line 3133): a name that starts with a slash, `/sub/b.bi`, stays inside that folder
+/// (`verification\v78_a1`). A name with a drive (`C:\x.bi`) gets no such place. Then an absolute name as written,
+/// or a relative one under the compiler root `root`. On Linux every `\` of the name is a `/`
+/// ([`qb64rust_base::host_path`]).
 pub fn include_candidates(written: &[u8], from: Option<(&Path, &Path)>, root: &Path) -> Vec<(PathBuf, PathBuf)> {
     let rel = qb64rust_base::host_path(&include_name(written).to_string_lossy());
-    if rel.is_absolute() {
-        return vec![(rel.clone(), rel)];
+    let has_drive = matches!(rel.components().next(), Some(std::path::Component::Prefix(_)));
+    let beside = from
+        .filter(|_| !has_drive)
+        .map(|(real, shown)| (added_to(real, &rel), added_to(shown, &rel)));
+    let after = if rel.is_absolute() {
+        (rel.clone(), rel)
+    } else {
+        (root.join(&rel), root.join(&rel))
+    };
+    beside.into_iter().chain([after]).collect()
+}
+
+/// `rel` added as text to the folder `dir`, with a separator between them unless `dir` ends with one or with a
+/// drive's colon. A folder that is empty is the working directory.
+fn added_to(dir: &Path, rel: &Path) -> PathBuf {
+    let starts_with_separator = rel.as_os_str().to_string_lossy().starts_with(['/', '\\']);
+    if dir.as_os_str().is_empty() && !starts_with_separator {
+        return rel.to_path_buf();
     }
-    let beside = from.map(|(real, shown)| (real.join(&rel), shown.join(&rel)));
-    beside.into_iter().chain([(root.join(&rel), root.join(&rel))]).collect()
+    let mut path = if dir.as_os_str().is_empty() {
+        std::ffi::OsString::from(".")
+    } else {
+        dir.as_os_str().to_os_string()
+    };
+    if !starts_with_separator && !path.to_string_lossy().ends_with(['/', '\\', ':']) {
+        path.push(std::path::MAIN_SEPARATOR_STR);
+    }
+    path.push(rel.as_os_str());
+    PathBuf::from(path)
 }
 
 /// A loader that finds no file, for tests of single files.
@@ -502,14 +529,59 @@ mod tests {
         assert_eq!(found, [(root.join(rel), root.join(rel))]);
     }
 
+    /// A name with a drive is only itself. On Linux an absolute name is first added to the including file's
+    /// folder as text, as the old compiler does, then taken as written.
     #[test]
-    fn an_absolute_include_is_the_one_candidate() {
+    fn an_absolute_include_is_taken_as_written() {
         let abs = std::env::temp_dir().join("lib.bi");
         let found = include_candidates(
             abs.to_string_lossy().as_bytes(),
             Some((Path::new("a"), Path::new("b"))),
             Path::new("r"),
         );
-        assert_eq!(found, [(abs.clone(), abs)]);
+        if cfg!(windows) {
+            assert_eq!(found, [(abs.clone(), abs)]);
+        } else {
+            let (a, b) = (format!("a{}", abs.display()), format!("b{}", abs.display()));
+            assert_eq!(found, [(PathBuf::from(a), PathBuf::from(b)), (abs.clone(), abs)]);
+        }
+    }
+
+    /// A leading slash or backslash keeps the name inside the including file's folder (`verification\v78_a1`):
+    /// the name is added to the folder as text, not joined as a path, which would start again at the root.
+    #[test]
+    fn a_leading_slash_stays_in_the_including_folder() {
+        let (real, shown, root) = (Path::new("disk/inc"), Path::new("inc"), Path::new("root"));
+        for written in ["/sub/b.bi", "\\sub\\b.bi"] {
+            let found = include_candidates(written.as_bytes(), Some((real, shown)), root);
+            let rel = qb64rust_base::host_path(written).display().to_string();
+            assert_eq!(
+                found[0],
+                (
+                    PathBuf::from(format!("disk/inc{rel}")),
+                    PathBuf::from(format!("inc{rel}"))
+                )
+            );
+            assert_eq!(found.len(), 2, "{found:?}");
+        }
+        // A folder that already ends with a separator gets none added.
+        let found = include_candidates(b"b.bi", Some((Path::new("disk/"), Path::new("x/"))), root);
+        assert_eq!(found[0], (PathBuf::from("disk/b.bi"), PathBuf::from("x/b.bi")));
+        // A main file named without a folder is in the working directory: `./` before a leading slash.
+        let found = include_candidates(b"/b.bi", Some((Path::new(""), Path::new(""))), root);
+        assert_eq!(found[0], (PathBuf::from("./b.bi"), PathBuf::from("./b.bi")));
+        let found = include_candidates(b"b.bi", Some((Path::new(""), Path::new(""))), root);
+        assert_eq!(found[0], (PathBuf::from("b.bi"), PathBuf::from("b.bi")));
+    }
+
+    /// A name with a drive is never added to the including file's folder.
+    #[cfg(windows)]
+    #[test]
+    fn a_name_with_a_drive_is_not_added_to_the_folder() {
+        let found = include_candidates(b"C:x.bi", Some((Path::new("a"), Path::new("b"))), Path::new("r"));
+        assert_eq!(
+            found,
+            [(PathBuf::from("r").join("C:x.bi"), PathBuf::from("r").join("C:x.bi"))]
+        );
     }
 }

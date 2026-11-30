@@ -294,6 +294,30 @@ fn header_errors() {
     ));
 }
 
+/// A `DECLARE` outside a library takes a FUNCTION's type after `AS`, which the old compiler skips with the line
+/// (`verification\v79_a1`); inside `DECLARE LIBRARY` it is still an error.
+#[test]
+fn declare_function_as_type() {
+    let ok = parse_one(b"DECLARE FUNCTION f (x AS LONG) AS LONG\nDECLARE FUNCTION g AS _UNSIGNED _INTEGER64\n");
+    assert!(
+        ok.main().diagnostics.list().is_empty(),
+        "{:?}",
+        ok.main().diagnostics.list()
+    );
+    let bad = parse_one(b"DECLARE LIBRARY\nFUNCTION h (BYVAL x AS LONG) AS LONG\nEND DECLARE\n");
+    let errors: Vec<_> = bad
+        .main()
+        .diagnostics
+        .list()
+        .iter()
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(
+        errors,
+        ["a FUNCTION's type is given by a suffix on its name, not by `AS`"]
+    );
+}
+
 #[test]
 fn labels() {
     // A label on its own line, before a statement; after a `:` a name and a colon are a call (`b.c`, measured

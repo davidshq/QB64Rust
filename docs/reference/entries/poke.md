@@ -31,6 +31,12 @@ emulated conventional memory, in QB64pe's order and sizes, so that `PEEK` and `P
   - `POKE 1`: "`POKE` takes 2 arguments".
   <!-- src: language/conventional-memory "DEF SEG, PEEK and POKE"; verification\v28_x43_poke_one_argument -->
 
+## Differences
+
+From QuickBASIC 4.5: `POKE` of a constant beyond a byte, as 300, is the compile error "Math overflow" there; from a
+variable it stores the low byte, as here (`DIVERGENCES-QB45.md` Q-060).
+<!-- src: Q-060; verification\qb45\q45_compile_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

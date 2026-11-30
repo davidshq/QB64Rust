@@ -114,7 +114,7 @@ impl Emitter<'_> {
                 } else {
                     self.value(c)
                 };
-                format!("func_string({n},{code})")
+                format!("{}({n},{code})", self.quickbasic_call("func_string"))
             }
             // `std::min<T>(a,b)`, `std::max<T>(a,b)`, `func_clamp<T>(value,low,high)`: the arguments as they are,
             // T the C++ type of what the result is believed (`qb64pe.bas` 20771–20850).
@@ -310,7 +310,8 @@ impl Emitter<'_> {
                     | StmtArg::Word(_) => ("0".to_string(), 0),
                 };
                 let v = self.value(v);
-                out.push(format!("sub_mid({target},{start},{length},{v},{passed});"));
+                let call = self.quickbasic_call("sub_mid");
+                out.push(format!("{call}({target},{start},{length},{v},{passed});"));
                 out.extend(Some(guarded(&records)).filter(|g| !g.is_empty()));
             }
             // Inline, as the old compiler writes it (`qb64pe.bas` 8410–8436): the place, the position and the
@@ -402,7 +403,7 @@ impl Emitter<'_> {
         if plan.mask {
             c_args.push(mask.to_string());
         }
-        format!("{}({});", b.callname, c_args.join(","))
+        format!("{}({});", self.quickbasic_call(b.callname), c_args.join(","))
     }
 
     /// The bytes of an array from an element to its end (the whole array: from its first element), for graphics
@@ -661,7 +662,7 @@ impl Emitter<'_> {
             }
             "qbr_coth"
         } else {
-            b.callname
+            self.quickbasic_call(b.callname)
         };
         format!("{callname}({})", parts.join(","))
     }

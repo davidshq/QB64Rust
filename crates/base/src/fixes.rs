@@ -21,10 +21,12 @@ pub enum Fix {
     CheckingOnService,
     /// Row 17.
     BitNumberCheck,
+    /// `studies/56` section 5, question 1: the error 5 QuickBASIC 4.5 raises for some arguments.
+    QuickBasicArgumentErrors,
 }
 
 /// Every fix, in the order `qb64rust --list-fixes` prints them, with its name and a line on what it changes.
-pub const FIXES: [(Fix, &str, &str); 8] = [
+pub const FIXES: [(Fix, &str, &str); 9] = [
     (
         Fix::ResumeAfterBlock,
         "resume-after-block",
@@ -65,6 +67,11 @@ pub const FIXES: [(Fix, &str, &str); 8] = [
         "bit-number-check",
         "a bit number outside 0 to 63 in _READBIT, _SETBIT, _RESETBIT and _TOGGLEBIT is error 5",
     ),
+    (
+        Fix::QuickBasicArgumentErrors,
+        "quickbasic-argument-errors",
+        "arguments QuickBASIC 4.5 rejects raise error 5: 0 ^ a negative power, INSTR, MID$, SPACE$, STRING$ and ERROR above 255",
+    ),
 ];
 
 impl Fix {
@@ -98,6 +105,7 @@ impl Fix {
             Fix::RunInProcedure => 5,
             Fix::CheckingOnService => 6,
             Fix::BitNumberCheck => 7,
+            Fix::QuickBasicArgumentErrors => 8,
         }
     }
 
@@ -158,6 +166,8 @@ mod tests {
         // Appended, so the earlier fixes keep their bits.
         assert_eq!(Fix::BitNumberCheck.bit(), 1 << 7);
         assert_eq!(FIXES[7].1, "bit-number-check");
+        assert_eq!(Fix::QuickBasicArgumentErrors.bit(), 1 << 8);
+        assert_eq!(FIXES[8].1, "quickbasic-argument-errors");
         assert!(Fix::names().starts_with("resume-after-block, dim-empty-error"));
     }
 

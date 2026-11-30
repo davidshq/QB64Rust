@@ -8,7 +8,7 @@ through `just` (the `justfile` at the top of the repository) or as `python tools
 | `just quick` | the quick layer: `fmt`, `build` (release), `clippy`, `clippy-linux` (the same lints for the Linux target, checked from Windows with no linking), `nextest` (the workspace's Rust tests), `lists` (`inputs.rs`: the lists and recordings), `doc`, `tools` (the Python tools' tests, `tool_tests.py`, all but `tools\check`'s), `tools-check` (`tools\check`'s own tests, about 80 s, run when `tools\check` or a folder its tests read changes), `libqb-copy` (the copy against its edits), `reference` (the language reference's pages against their sources, `tools\reference\README.md`), `v37-libs` (the libraries of the `v37` verification programs, `verification\v37_lib\build_libs.py`, git-ignored; `verification` needs it, so a fresh worktree builds them), `slice` (the slice list); and the upstream and verification lists narrowed to the programs a change reaches, when it reaches only programs |
 | `just full` | every step: the quick layer and the upstream and verification lists, the call-site check, the CLI tests that build (`--ignored`), the C++ of the formatter's rewrites, qbasic, addprefix, the format runs, the differential list, the language reference's examples, the slice without folding, the coverage check, the Linux family in WSL, the sandbox family last |
 | `just merge` | the merge into `main`, in a worktree of the merge commit: every step again without the pass cache (but what passed in an earlier merge with the same fingerprint, below), but the slice, upstream and verification lists and the Linux slice, which its whole suites stand for; and its own steps (`steps.py`, layer `merge`, from the old `close.py`'s merge set): the known lists and the old wording table regenerated first (`update-lists`, `wording`, a plan of their own, so that the rest is planned on the files they wrote), then the wording check, the three whole suites with `--coverage` (`target\coverage\merge\*.txt`, the records narrowing reads), the pass lists held to their results (`--check-list`), the built-ins' list (`builtins`), the two demand reports, the count blocks (`counts.py --strict`; these three and the `--check-list` runs run after a whole suite with a failure too, `after_failure`, since they read its results, not its verdict) and the Linux whole suites, after a `linux-sync --checksum` (the exact copy; a step's `forced` form, used by `--force` too) at the tree's first merge, and the usual sync from git's list once an earlier merge's sync passed (`check-rejudge` design D6). Files it rewrites are for the user to stage |
-| `just check <target>` | a step by name, after the steps it needs unless they stand (`build` before a list); a crate folder (`crates/sema`: that crate's tests); a suite folder or list (`verification`, `tests/corpus/slice.list`); one program by name (`v66_a01_varptr_dynamic_owner`, a corpus or upstream program's name), after the steps its suite's step needs (`build`; for a verification program `v37-libs` too) unless they stand |
+| `just check <target>` | a step by name, after the steps it needs unless they stand (`build` before a list); a crate folder (`crates/sema`: that crate's tests); a suite folder or list (`verification`, `tests/corpus/slice.list`); one program by name (`v66_a01_varptr_dynamic_owner`, a corpus or upstream program's name), after the steps its suite's step needs (`build`; for a verification program `v37-libs` too) unless they stand; some community repositories (`community/draw,gx`, the step `community-partial`) |
 | `just status` | each step: standing, to run, or failed, with its last run and log |
 | `just history [days]` | per day (the last 14 with runs by default): the runs, the steps run and standing, the failures and the wall time; then the steps that took the most time. Every `check` run, one with nothing to run too, adds a line to `target\check\history.jsonl` |
 | `just force [quick\|full]` | the layer again, what stands too, without the pass cache |
@@ -60,7 +60,7 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `nofold`, `coverage`, `community`, `wasm-verification`, `wasm-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
 `tools`, `tools-check`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 
@@ -100,6 +100,12 @@ restore per run, however many VM steps.
   also copies them to the VM (`suites.ps1 -Community`), again only when `heads.txt` changed. It fails when a
   program on `tests\community\pass.list` fails, and it is a large run (`CLAUDE.md` working rule 6), so it goes to
   the VM.
+- `community-partial` is the same check over some repositories only, run as `check community/<name>[,<name>...]
+  --where vm`: one `--only` per name, each a repository of `tests\community\repos.toml`. It runs only when named.
+  Its results go to `target\community\results-partial.json`, so the whole run's `results.json` stays, and its
+  record is its own, so a pass never stands for `community`. To add its new passes to the pass list, run
+  `community.py check --from-results target\community\results-partial.json --only <name> --update-list` on the
+  host.
 - `cli` builds the CLI tests' binary on the host (`cargo test --no-run`), and the binary runs in the VM with
   `--ignored`, in `crates\driver`.
 - `verification` and `verification-whole` build the `v37` libraries in the VM first, since git ignores them.
@@ -132,8 +138,10 @@ The run goes on: the two are the same release.
 **A program still running from a build folder.** On Windows cargo cannot replace an `.exe` that a running program
 holds, such as a `qb64rust serve` left in the background, and the build fails with "failed to remove file … Access
 is denied". So before each cargo command on the host, `check` renames each such `.exe` of `target\debug` and
-`target\release` to `<name>.in-use-<n>`, which Windows allows, and says so in the step's log. The program goes on
-running. The next run deletes the renamed files whose program has ended. A bare `cargo test` does none of this
+`target\release` to `<name>.in-use-<n>`, which Windows allows, and says so in the step's log. Then it copies the
+file back to its own name, with its time, so that a command that builds nothing (`cargo fmt`, `cargo clippy`) does
+not leave the path empty for the programs started from it next. Cargo can replace the copy. The program goes on
+running from the renamed file. The next run deletes the renamed files whose program has ended. A bare `cargo test` does none of this
 (`CLAUDE.md` working rule 6, "A program left running comes from a build folder of its own").
 
 ## What stands

@@ -815,6 +815,49 @@ fn include_root() {
     );
 }
 
+/// A `DECLARE LIBRARY` name that the QB64pe folder does not hold is looked for from `--include-root` too, as
+/// QB64GuiTools' `"QB64GuiTools\dev_framework\GuiAppFrame"` is (`DECISIONS.md` 2026-11-29). The QB64pe folder
+/// comes first: with the header in both, the C++ includes the QB64pe folder's.
+#[test]
+fn library_from_the_include_root_after_the_qb64pe_folder() {
+    let d = scratch("library-include-root");
+    for dir in ["q/internal/c", "q/both", "r/lib", "r/both", "p"] {
+        std::fs::create_dir_all(d.join(dir)).unwrap();
+    }
+    std::fs::write(d.join("q/internal/c/qbx.cpp"), "").unwrap();
+    for h in ["r/lib/x.h", "q/both/y.h", "r/both/y.h"] {
+        std::fs::write(d.join(h), "static int x_one(void) { return 1; }\n").unwrap();
+    }
+    let prog = |file: &str, name: &str| {
+        let p = d.join("p").join(file);
+        std::fs::write(
+            &p,
+            format!("DECLARE LIBRARY \"{name}\"\n    FUNCTION x_one& ()\nEND DECLARE\nPRINT x_one\n"),
+        )
+        .unwrap();
+        p.to_str().unwrap().to_string()
+    };
+    let (lib, both) = (prog("lib.bas", "lib/x"), prog("both.bas", "both/y"));
+    let args = |p: &str, root: bool| {
+        let mut a = vec!["--dump", "cpp", "--qb64pe-root", "q"];
+        if root {
+            a.extend(["--include-root", "r"]);
+        }
+        a.push(p);
+        a.into_iter().map(str::to_string).collect::<Vec<_>>()
+    };
+    let call = |a: Vec<String>| qb64rust(&d, &a.iter().map(String::as_str).collect::<Vec<_>>());
+    let o = call(args(&lib, true));
+    assert!(o.status.success(), "{}", stdout(&o));
+    let o = call(args(&lib, false));
+    assert_eq!(o.status.code(), Some(1), "{}", stdout(&o));
+    assert!(stdout(&o).contains("LIBRARY not found"), "{}", stdout(&o));
+    let o = call(args(&both, true));
+    assert!(o.status.success(), "{}", stdout(&o));
+    let cpp = stdout(&o).replace('\\', "/");
+    assert!(cpp.contains("q/both/y.h") && !cpp.contains("r/both/y.h"), "{cpp}");
+}
+
 #[test]
 fn unknown_statement() {
     let d = scratch("unknown");
@@ -1158,9 +1201,10 @@ fn fixes_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 8, "{out}");
+    assert_eq!(lines.len(), 9, "{out}");
     assert!(lines[0].starts_with("resume-after-block "), "{out}");
     assert!(lines[7].starts_with("bit-number-check "), "{out}");
+    assert!(lines[8].starts_with("quickbasic-argument-errors "), "{out}");
     assert!(lines.iter().all(|l| l.split_once("  ").is_some()), "{out}");
     let o = qb64rust(&d, &["--list-fixes", "p.bas"]);
     assert_eq!(o.status.code(), Some(1));
@@ -1291,7 +1335,8 @@ fn fixes_errors() {
     );
     let all = dumped_settings(&d, &["--no-settings", "--fixes", "on"]);
     assert!(
-        all.contains("fixes resume-after-block ") && all.ends_with(" checking-on-service bit-number-check"),
+        all.contains("fixes resume-after-block ")
+            && all.ends_with(" checking-on-service bit-number-check quickbasic-argument-errors"),
         "{all}"
     );
     std::fs::write(d.join("qb64rust.toml"), "[fixes\n").unwrap();

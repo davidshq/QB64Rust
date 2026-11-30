@@ -74,6 +74,10 @@ From QB64pe: the reference QB64pe fails its own C++ build for a `_BIT` parameter
 QB64pe does (`DIVERGENCES-QB64PE.md` D-057).
 <!-- src: D-057 -->
 
+From QuickBASIC 4.5: a `STRING * n` parameter is "Fixed-length string illegal" there. QB64Rust accepts it, as QB64pe
+(`DIVERGENCES-QB45.md` Q-058).
+<!-- src: Q-058; verification\qb45\q45_compile_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

@@ -629,6 +629,27 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   found", and makes no file. libqb's `gfs_open` passes the name to `CreateFileA`, and an error it does not map
   becomes 53. `_FILEEXISTS("LPT1")` is true there, as Windows reserves the name. The recording machine had no
   parallel port, and nothing is written to `LPT1:`.
+- `v78*`: an `$INCLUDE` name that starts with a slash, as the QBPool programs of the community check write them
+  (2026-11-29). `a1`: `v78_inc\a.bi` includes `/sub/b.bi`, which is `v78_inc\sub\b.bi`, and `b.bi` includes
+  `\..\c.bi`, which is `v78_inc\c.bi`. QB64pe adds the including file's folder to the name as text, so the slash
+  does not start at the root of the drive. `a2`: such a name for a file that is not there stays "not found", at
+  line 2 of `v78_inc\d.bi`. The same holds at the main file's level, with the main file named with a folder or
+  without one (measured with `qb64pe -z`, not recorded).
+- `v79*`: three forms that stopped community programs (2026-11-29). `a`: a FUNCTION's type after `AS`, as
+  QB64_GJ_LIB's `IMGADJ.BI` writes it. `a1`: a `DECLARE
+  FUNCTION` outside a library takes it, and QB64pe skips the line, so the type is not checked: `Half` is declared
+  `AS _UNSIGNED _INTEGER64` and prints 3.5, as its `FUNCTION` line makes it SINGLE. `a2`: on a `FUNCTION` line
+  itself it is "Expected )". `b1`: a `DECLARE LIBRARY` parameter may have a procedure's name, as raylib-64's
+  `BYVAL wrap AS LONG` beside raymath's `FUNCTION Wrap!`; `v79_b_lib.h` is its header. `b2`: a parameter of the
+  program's own SUB may not, "Name already in use". `c1`: an array may have a constant's name, as aKFrameWork's
+  `aKLabel`; the name alone is the constant and with parentheses the array. `c2`: `UBOUND(k)` of such an array is
+  "Syntax error".
+- `v80*`: the fix `quickbasic-argument-errors` (2026-11-29, `studies\56`). `a1`: the arguments QuickBASIC 4.5
+  rejects with error 5, in variables under a handler: QB64pe raises nothing (`0 ^ -1` is infinity, `INSTR(0, …)`
+  searches from 1, `MID$` and `SPACE$` give what they can), and `ERROR 256` ends the program as "Out of stack
+  space". Its fixes-on output is in `tests\verification\fixed\`. `a2`: `COLOR` in `SCREEN 2`, `11`, `12` and
+  `13` and `WIDTH 60` in `SCREEN 0`, on a hidden screen: QB64pe raises nothing, where QB 4.5 raises error 5
+  (for a later QB 4.5 group of the extensions switch).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

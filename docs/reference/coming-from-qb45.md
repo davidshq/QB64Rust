@@ -21,11 +21,11 @@ See also [Coming from QB64pe](coming-from-qb64pe.md) for QB64Rust's own changes.
 | Records and files | Record-to-record `LSET` is unsupported. Assignment to a `FIELD` string does not permanently detach it. Embedded quotes can change how `INPUT #` splits fields. |
 | Error recovery | A failed numeric `READ` sets its target to 0. Some other failed assignments also change their targets. |
 | Music | `PLAY` accepts a wider tempo and octave range, but background-music events (`ON PLAY`, `PLAY ON/OFF/STOP`) are unsupported. |
-| Other syntax | `ON n GOTO/GOSUB` with `n > 255` continues instead of raising error 5. Unary `+` before a variable and some doubled signs are rejected. |
+| Other syntax | `ON n GOTO/GOSUB` with `n > 255` continues instead of raising error 5. Unary `+` before a variable and some doubled signs are rejected. Named `COMMON` blocks (`COMMON SHARED /name/ x`) are rejected: use `DIM SHARED`. |
 
 If you are coming from BASIC PDS 7.1, also check `AND`/`OR` conditions: both sides are evaluated here,
 which can consume extra random numbers or keypresses. PDS-only forms such as `CURDIR$`, `DIR$`, `CHDRIVE`,
-`ON LOCAL ERROR` and named `COMMON` blocks need replacements.
+and `ON LOCAL ERROR` need replacements.
 See [Porting a BASIC PDS 7.1 program](../PORTING-PDS.md) for those edits.
 
 For features still missing, see [what is not supported yet](appendix-unsupported.md).

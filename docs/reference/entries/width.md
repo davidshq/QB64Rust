@@ -35,6 +35,10 @@ From QuickBASIC 4.5: whether `WIDTH , 60` in `SCREEN 12` keeps a color set by `P
 Q-035).
 <!-- src: Q-035 -->
 
+From QuickBASIC 4.5: in `SCREEN 0`, columns other than 40 or 80 raise error 5 there. QB64Rust gives the screen that
+many columns, as QB64pe (`DIVERGENCES-QB45.md` Q-066).
+<!-- src: Q-066; verification\qb45\q45_screen_color_width -->
+
 ## Availability
 
 <!-- begin generated: availability -->
