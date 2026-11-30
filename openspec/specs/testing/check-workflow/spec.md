@@ -130,6 +130,22 @@ in the run's line of `history.jsonl`.
 - **WHEN** a step fails and then passes on the next run
 - **THEN** the failed run's log is still in `target/check/logs/failed/`, and the run's history line names it
 
+### Requirement: A running build does not block cargo
+On Windows, before each cargo command on the host, `check` SHALL rename each `.exe` of `target/debug` and
+`target/release` that a running program holds to `<name>.in-use-<n>` beside it, name it in the step's log, and
+copy it back to its own name with its time, so that cargo can replace the copy and a command that builds nothing
+leaves the path as it was. It SHALL delete the files renamed before whose program has ended.
+
+#### Scenario: A server left running from target/debug
+- **WHEN** `target/debug/qb64rust.exe` runs as a server and `check` runs a cargo step
+- **THEN** the file is renamed and the step's log says so, a copy that nothing holds takes its place, cargo can
+  write a new `qb64rust.exe`, and the server goes on running; once it has ended, the next cargo step deletes the
+  renamed file
+
+#### Scenario: A step that builds nothing
+- **WHEN** the same server runs and `check` runs `cargo clippy`
+- **THEN** `target/debug/qb64rust.exe` is still there afterwards, the same bytes and time as before
+
 ### Requirement: The cost of a check is held by tests
 The tests of `check` SHALL assert the set of steps it plans for standard changes: a change of documents alone plans
 no step; a change of a suite's list or recordings plans that suite's new or changed programs only; a change under

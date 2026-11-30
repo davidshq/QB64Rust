@@ -1,0 +1,5 @@
+
+Name already in use (wrap)
+Caused by (or after):SUB SETIT ( WRAP AS LONG )
+LINE 10:SUB SetIt (wrap AS LONG)
+exit=1

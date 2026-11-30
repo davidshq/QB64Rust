@@ -1,4 +1,4 @@
-' QB 4.5 (row 7 of the crash-class rulings, study\39): the whole-array forms QB64pe takes for
+' QB 4.5 (row 7 of the crash-class rulings, studies\39): the whole-array forms QB64pe takes for
 ' an erased array (verification\v54_d_whole_erased): READ a(), SWAP a(), b(), INPUT #1, a(); and an element
 ' of an erased array for comparison.
 ON ERROR GOTO h

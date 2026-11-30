@@ -154,7 +154,8 @@ pub fn compile_exe(
     );
     o.lints.drop_from(&mut fe.diagnostics);
     // The files of the program's `DECLARE LIBRARY` blocks, looked for from the QB64pe folder, else the include root,
-    // as the old compiler's folder (design D5 of `m6-toolchain`), for a build, `-z` and the `cpp` and `debug-info`
+    // as the old compiler's folder (design D5 of `m6-toolchain`); a name the QB64pe folder does not find is looked
+    // for from the include root too (`DECISIONS.md` 2026-11-29). For a build, `-z` and the `cpp` and `debug-info`
     // dumps; the other dumps need none, nor does a block with no name. Only a block without a header needs the
     // toolchain (its `nm`).
     let resolved = if matches!(o.dump.as_deref(), None | Some("cpp" | "debug-info"))
@@ -165,7 +166,11 @@ pub fn compile_exe(
             let nm = toolchain::find(platform, o.toolchain_root.as_deref(), o.root.as_deref())
                 .map(|t| t.tool(toolchain::Tool::Nm));
             library::Places::new(root.as_deref().unwrap_or(include_root), input, nm)
-                .map(|places| library::Places { platform, ..places })
+                .map(|places| library::Places {
+                    platform,
+                    also: Some(include_root.clone()),
+                    ..places
+                })
                 .map_err(|e| e.to_string())
         });
         let places = places.inspect_err(|_| {

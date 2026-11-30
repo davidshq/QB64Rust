@@ -1,0 +1,13 @@
+KYBD: OUTPUT: error 53 
+KYBD: INPUT: error 53 
+KYBD: BINARY: error 53 
+CONS: OUTPUT: error 53 
+CONS: INPUT: error 53 
+CONS: BINARY: error 53 
+LPT1: OUTPUT: error 53 
+LPT1: INPUT: error 53 
+LPT1: BINARY: error 53 
+KYBD _FILEEXISTS: 0  with the colon: 0 
+CONS _FILEEXISTS: 0  with the colon: 0 
+LPT1 _FILEEXISTS:-1  with the colon:-1 
+exit=0

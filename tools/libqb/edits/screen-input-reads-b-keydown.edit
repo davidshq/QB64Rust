@@ -1,0 +1,11 @@
+# The count of input reads for the screen-state check (screen-input-reads-a-keyboard). This file: _KEYDOWN.
+file: internal/c/libqb/src/keyboard.cpp
+builtins: _KEYDOWN
+--- old
+int32_t func__keydown(int32_t x) {
+    if (x <= 0) {
+--- new
+int32_t func__keydown(int32_t x) {
+    qb64rust_input_reads++;
+    if (x <= 0) {
+--- end

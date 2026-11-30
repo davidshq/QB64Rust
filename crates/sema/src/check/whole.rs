@@ -1,5 +1,5 @@
 //! Whole-array assignment, `to() = from()` (design D1 and D2 of `m3-whole-array-assign`; measured,
-//! `verification\v36_*`, `study\00` §5): the form, the arrays of both sides, the old compiler's compile-time
+//! `verification\v36_*`, `studies\00` §5): the form, the arrays of both sides, the old compiler's compile-time
 //! checks (`EmitAssignWhole`, `qb64pe.bas` 16675) and its guard of an assignment with a whole array on one side
 //! only (`CheckAsgRHS`, 16809). What runs is the IR's `Op::CopyArray`.
 

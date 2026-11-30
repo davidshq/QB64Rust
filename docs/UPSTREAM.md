@@ -126,13 +126,14 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 
 - **Wrong:** on Windows with a display scale other than 100%, `_SCREENCLICK x, y` clicks at the scale times its
   place on the desktop (at 125%, a click at `_SCREENX + 100` landed 67 pixels further right), and one near the
-  desktop's far side misses the program's window. `x, y` are in GLFW's pixels, as `_SCREENX` and `_DESKTOPWIDTH`
-  give them, while the rectangle the place is scaled by is read on the program's thread, where the scale shrinks it.
+  desktop's far side misses the program's window. `x, y` are in the units of `_SCREENX` and `_DESKTOPWIDTH`,
+  which `glut-emu.cpp` multiplies by the scale, while the rectangle the place is scaled by is the display's pixels.
   Measured in this repo in Windows Sandbox at 125% (`tools\sandbox\README.md`).
 - **Where:** `internal/c/libqb.cpp`, `sub__screenclick`: `GetWindowRect(GetDesktopWindow(), &rect)` as the size
   for `SendInput`'s 0..65535.
 - **Fix:** scale by `func__desktopwidth()` and `func__desktopheight()` (GLFW's video mode), keeping the rectangle
-  where they are 0 (a `$CONSOLE:ONLY` program).
+  where they are 0 (a `$CONSOLE:ONLY` program). The cause is the multiplication, which QB64pe's `acf8ade9c`
+  removed after the reference commit; that may fix this too (not measured, `DIVERGENCES-QB64PE.md` D-079).
 - **Here:** `DIVERGENCES-QB64PE.md` D-056; the edit `tools/libqb/edits/d056-screenclick-display-scale.edit`.
 - **Sent:** not yet.
 
@@ -181,6 +182,21 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Fix:** adopt the type of a `TYPE` array too: `IF LEN(RTRIM$(id.mayhave)) OR (id.arraytype AND ISUDT) THEN`.
   `id2fulltypename$` already gives a `TYPE`'s name. Not tried in QB64pe's source.
 - **Here:** `DIVERGENCES-QB64PE.md` D-068. QB64Rust takes the existing array's type for every type.
+- **Sent:** not yet.
+
+## `PRINT` with a comma never ends when a console program's output is redirected
+
+- **Wrong:** on Windows, a `$CONSOLE:ONLY` program with `PRINT "a", "b"` run as `program > out.txt` writes spaces
+  for ever. Each comma also opens a `CONOUT$` handle for every space it writes and never closes it. Seen in this
+  repo with `tests\corpus\runtime_comparison\126_print_comma.bas`, which has no recording for that reason.
+  QB64pe's `main` at `35f943174` has the same code.
+- **Where:** `internal/c/libqb.cpp`, `tab()` (lines 10461–10473 at the reference commit) pads until
+  `func_pos(0) % 10` is 0. `func_pos` (line 16175) reads the cursor of a new `CONOUT$` handle, which does not move
+  when the output goes to a file or a pipe.
+- **Fix:** ask the cursor through the handle of `stdout`, and when that is no console count the columns
+  `qbs_print` has written since the last line end.
+- **Here:** `DIVERGENCES-QB64PE.md` D-011; the edits `tools/libqb/edits/d011-a-console-comma-column.edit`,
+  `d011-b-console-comma-zones.edit` and `d011-c-console-comma-count.edit`.
 - **Sent:** not yet.
 
 ## Other candidates

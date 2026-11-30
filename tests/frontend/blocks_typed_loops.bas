@@ -1,7 +1,7 @@
 ' TEST: typed
 $CONSOLE:ONLY
 ' FOR, DO and WHILE as typed blocks (m2-control-flow-slice task 5.2, design D3): the type a FOR loop counts in for
-' each variable type (study\02 6.5, measured in task 1.1), start/limit/step converted to it; NEXT j, i closing
+' each variable type (studies\02 6.5, measured in task 1.1), start/limit/step converted to it; NEXT j, i closing
 ' two loops; NEXT with the variable's suffix; DO in its five forms; WHILE; EXIT FOR/DO/WHILE
 DIM l AS LONG
 FOR i% = 1 TO 2.6: NEXT

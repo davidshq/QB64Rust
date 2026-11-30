@@ -4,11 +4,11 @@
 //!
 //! Each expression has two types. `ty` is the type its value is computed and held in (what the generated code
 //! actually does); `qb` is the type the old compiler believes it has, which decides how a `PRINT` formats it.
-//! They differ in three measured cases (`study\02` §1.4): an integer operation is computed in 32 bits unless an
+//! They differ in three measured cases (`studies\02` §1.4): an integer operation is computed in 32 bits unless an
 //! operand is `_INTEGER64` but believed `_INTEGER64`; a SINGLE literal is held as a DOUBLE; and a float operation
 //! with a SINGLE literal operand is computed in DOUBLE but believed SINGLE.
 
-// A new type or operator must be handled everywhere, not fall into a `_ =>` arm (study\archive\21).
+// A new type or operator must be handled everywhere, not fall into a `_ =>` arm (studies\archive\21).
 #![warn(clippy::wildcard_enum_match_arm)]
 
 pub mod builtins;
@@ -200,7 +200,7 @@ impl Ty {
         }
     }
 
-    /// The type the old compiler stores a value of this type in (`study\02` §3.2): `_BIT * n` in a 32-bit integer up to
+    /// The type the old compiler stores a value of this type in (`studies\02` §3.2): `_BIT * n` in a 32-bit integer up to
     /// 32 bits, a 64-bit one above, of its signedness; every other type in itself (`_OFFSET` is `ptrszint`).
     pub fn storage(self) -> Ty {
         match self {
@@ -215,7 +215,7 @@ impl Ty {
     }
 
     /// The type an expression of a place of this type has: a `_BIT * n` value is held in its [`Ty::storage`]
-    /// (`study\02` §1.7: the read is a plain dereference), a `STRING * n` value is a `STRING` of its n bytes (design
+    /// (`studies\02` §1.7: the read is a plain dereference), a `STRING * n` value is a `STRING` of its n bytes (design
     /// D3: the old compiler reads it through a fixed `qbs` descriptor), every other type is itself. It is believed
     /// the place's type ([`Ty::believed_value`]): the old compiler's markup sees a `_BIT * n` value's width and
     /// signedness (measured, the differential `ops` programs: `UBIT7 + UINT64` is believed `_UNSIGNED _INTEGER64`),
@@ -344,7 +344,7 @@ pub fn conversion(from: Ty, to: Ty) -> ConvKind {
 }
 
 /// The size of a value of a numeric or user type in memory: what `LEN` of a place gives and what the layout of a
-/// `TYPE` is made of. A `_FLOAT` takes 32 bytes as in the old compiler (`study\02` §1.7); a user type is its members'
+/// `TYPE` is made of. A `_FLOAT` takes 32 bytes as in the old compiler (`studies\02` §1.7); a user type is its members'
 /// sizes added up, in order, without padding (measured, `verification\v18_h_type_members`, `v20_g_len`), a member
 /// array as all its elements (`v24_h_member_arrays`: 22 for a LONG, four LONGs and an INTEGER). A `_BIT * n` takes
 /// its [`Ty::storage`] (`LEN` of one is an error, the checker's; it is never a member). An `_OFFSET` takes
@@ -591,7 +591,7 @@ pub enum Storage {
 }
 
 /// What a variable is: a scalar or one of the two kinds of array (design D3 of `m2-defxxx-common-arrays`). Which
-/// kind an array is, is settled by the first declaration of it in the file (measured, `study\00` §5).
+/// kind an array is, is settled by the first declaration of it in the file (measured, `studies\00` §5).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Shape {
     Scalar,
@@ -1547,7 +1547,7 @@ pub enum StmtKind {
         newline: bool,
     },
     /// `PRINT [#n,] [before] USING format; values` and `LPRINT … USING …` (design D1 of `m3-console-files`;
-    /// measured, `verification\v30_a`–`v30_c`, `v30_x01`–`x19`; `study\00` §5). `before` is printed first, as a
+    /// measured, `verification\v30_a`–`v30_c`, `v30_x01`–`x19`; `studies\00` §5). `before` is printed first, as a
     /// `PRINT` with no line end prints it. Then the format is evaluated, once, and each value in turn is
     /// formatted by the format's next field into the statement's text; a format with values left starts again.
     /// The text is printed at the end, with a line end if `newline` (the statement's last element is no `;` or
@@ -1653,7 +1653,7 @@ pub enum StmtKind {
         end_line: u32,
     },
     /// `FOR var = start TO end [STEP step]` … `NEXT`. `start`, `end` and `step` are converted to `temp`, the type
-    /// the loop counts in (wider than `var`'s, `study\02` §6.5, measured); each pass stores the count into `var`.
+    /// the loop counts in (wider than `var`'s, `studies\02` §6.5, measured); each pass stores the count into `var`.
     For {
         /// A variable, or a member of a `TYPE` variable through members only (no index: design D8 of
         /// `m4-memory-records`).

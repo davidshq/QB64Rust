@@ -2,7 +2,7 @@ $Console:Only
 ' Slice (m3-get-put-bload, task 3.1): TAB and SPC as items of PRINT and PRINT #, and as the functions they are
 ' (verification\v28_a_tab_spc). On the console POS(0) is always 1, so TAB(n) is n - 1 blanks wherever the line
 ' stands; in a file the column is the file's. No comma follows an item of a console PRINT: with redirected output
-' that never ends in the old compiler's program (study\00 §5). Then _RGB32, _RGBA32, DATE$ and TIME$ by what
+' that never ends in the old compiler's program (studies\00 §5). Then _RGB32, _RGBA32, DATE$ and TIME$ by what
 ' does not change from run to run, and _FULLSCREEN as code that is compiled and not reached.
 Dim i As Integer, s As Single, t As String, k As String, u As _Unsigned Long, q As _Integer64
 Print "a"; Tab(5); "b"; Tab(10); "c"

@@ -1,0 +1,13 @@
+0^-1:[error 5 ]-1 
+2^-1: .5 
+INSTR(0):[error 5 ]INSTR(3, empty): 3 
+MID$(0): [[error 5 ]MID$(1, -1): [[error 5 ]MID$(1, 0): []
+MID$(2): [bc]
+MID$ stmt 0: [error 5 ][abc]
+MID$ stmt 4: [error 5 ][abc]
+MID$ stmt 3: [abx]
+SPACE$(-1):[error 5 ]STRING$(-1):[error 5 ]STRING$(-1, s$):[error 5 ]STRING$(2, 256): 2 
+ERROR 255: [error 255 ]
+ERROR 256: [error 5 ]
+done
+exit=0

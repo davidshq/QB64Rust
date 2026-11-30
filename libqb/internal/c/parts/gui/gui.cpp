@@ -14,6 +14,9 @@
 
 #include "graphics.h"
 #include "gui.h"
+#ifdef QB64_EMSCRIPTEN
+#    include "datetime.h"
+#endif
 #include "qbs.h"
 #include "tinyfiledialogs.h"
 #ifdef QB64_EMSCRIPTEN
@@ -378,7 +381,30 @@ qbs *func__guiSaveFileDialog(qbs *qbsTitle, qbs *qbsDefaultPathAndFile, qbs *qbs
 
 /// @brief Generates a 'beep' using OS APIs. This does not pull in the audio library.
 void sub_beep() {
+#ifdef QB64_EMSCRIPTEN
+    MAIN_THREAD_ASYNC_EM_ASM({
+        if (typeof window === 'undefined')
+            return;
+        var Context = window.AudioContext || window.webkitAudioContext;
+        if (!Context)
+            return;
+        var context = globalThis.qb64rustBeepContext || (globalThis.qb64rustBeepContext = new Context());
+        if (context.state === 'suspended')
+            context.resume();
+        var tone = context.createOscillator();
+        var volume = context.createGain();
+        tone.type = 'sine';
+        tone.frequency.value = 900;
+        volume.gain.value = 0.25;
+        tone.connect(volume);
+        volume.connect(context.destination);
+        tone.start();
+        tone.stop(context.currentTime + 0.5);
+    });
+    Sleep(500);
+#else
     tinyfd_beep();
+#endif
 }
 
 /// @brief This is used internally by libqb to show warning and failure messages

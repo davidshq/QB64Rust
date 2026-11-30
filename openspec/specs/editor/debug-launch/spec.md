@@ -93,7 +93,7 @@ program's main file: spec `editor/build-run`, "Included file"), `cwd` the folder
 
 #### Scenario: The working folder without a copy list
 - **WHEN** `game.bas` has no settings file and a configuration for it has no `cwd`
-- **THEN** `build/game.exe` is debugged with `game.bas`'s folder as its working folder
+- **THEN** the program beside `game.bas` is debugged with `game.bas`'s folder as its working folder
 
 #### Scenario: The working folder with a copy list
 - **WHEN** the settings file has `copy = ["GAME.CFG"]` and a configuration for `game.bas` has no `cwd`

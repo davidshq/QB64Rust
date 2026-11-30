@@ -605,7 +605,7 @@ pub const CACHE_ENV: &str = "QB64RUST_BUILD_CACHE";
 /// of the extra link flags that names a file of the clone, and of each library file and header), and the size and
 /// modification time of every file under the copy's `internal/c` that no build writes (libqb's sources and headers,
 /// [`written_by_builds`]) and of the clone's toolchain executables. A changed source or header of the copy gives a
-/// new key; a libqb object rebuilt from them does not (`study\archive\34` §2.2): an object is made from the sources
+/// new key; a libqb object rebuilt from them does not (`studies\archive\34` §2.2): an object is made from the sources
 /// and the make flags, both in the key. Nothing a `qb64pe.exe` compile writes in the clone is read (design D4 of
 /// `libqb-copy`: it never builds the copy's objects, so its compiler settings are not in the key either). The
 /// toolchain's executables are those of its `bin` ([`toolchain_stamps`]).
@@ -844,6 +844,36 @@ fn objects_stamp(toolchain: &Found) -> String {
     text
 }
 
+/// The linked `.js` of a wasm build with the folder cut from each file its include comments name, or `None` when
+/// no comment names a folder. Emscripten names each `--pre-js` file, as it was given, in the comments
+/// `// include: <file>` and `// end include: <file>` (`getIncludeFile` in the SDK's `src/jsifier.mjs`). The folder
+/// is not always this build's: the SDK keeps generated script in its cache (`compile_javascript_cached` in its
+/// `tools/emscripten.py`), so the comment may name the folder of the build that filled the cache.
+pub fn bare_include_names(js: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(js.len());
+    let mut changed = false;
+    for line in js.split_inclusive(|&b| b == b'\n') {
+        let prefix = [&b"// include: "[..], &b"// end include: "[..]]
+            .into_iter()
+            .find(|p| line.starts_with(p));
+        let folder_end = prefix.and_then(|p| {
+            line[p.len()..]
+                .iter()
+                .rposition(|&b| b == b'/' || b == b'\\')
+                .map(|i| p.len() + i)
+        });
+        match (prefix, folder_end) {
+            (Some(p), Some(end)) => {
+                out.extend_from_slice(p);
+                out.extend_from_slice(&line[end + 1..]);
+                changed = true;
+            }
+            _ => out.extend_from_slice(line),
+        }
+    }
+    changed.then_some(out)
+}
+
 /// The `--pre-js` file of a wasm build (design D4 of `wasm-console`; measured, its "Measured"): the program's current
 /// folder is the folder of its `.js` file, and the `.wasm` file is the one beside the `.js` with its name, so the two
 /// may be moved and renamed together. Only Node's main thread changes the folder: Node refuses `process.chdir` in a
@@ -890,6 +920,28 @@ Module.setStatus = Module.setStatus || ((text) => {
 Module.monitorRunDependencies = Module.monitorRunDependencies || ((left) => Module.setStatus(left ? "Loading..." : ""));
 Module.canvas.addEventListener("click", () => Module.canvas.focus());
 window.addEventListener("load", () => Module.canvas.focus());
+
+// A browser starts sound only after the player acts on the page. miniaudio resumes its audio at a click or a touch.
+// A key press counts too, so a game played with keys alone gets its sound at its first key. miniaudio's own
+// listeners stay, and each key tries again while the audio waits: Escape does not count as acting on the page.
+document.addEventListener("keydown", () => {
+    const audio = window.miniaudio;
+    if (!audio || !audio.devices) return;
+    for (const device of audio.devices) {
+        if (device && device.webaudio && device.webaudio.state === "suspended" && device.state === audio.device_state.started) {
+            device.webaudio.resume().catch(() => {});
+        }
+    }
+}, true);
+
+// Keys a browser may act on as well as the program (find, caret browsing, help, scrolling) go to the program only.
+// A key that types a character is left alone, since the program reads it from the key press that blocking would
+// stop. So are F5, F11 and F12, and a key with Ctrl, Alt or Meta, which the player needs for the browser.
+const qb64rustProgramKeys = new Set(["F1", "F2", "F3", "F4", "F6", "F7", "F8", "F9", "F10", "ArrowUp", "ArrowDown",
+    "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End"]);
+window.addEventListener("keydown", (event) => {
+    if (qb64rustProgramKeys.has(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) event.preventDefault();
+});
 
 // The program's folder, before the program starts: what it kept in the browser's storage (IndexedDB) on an
 // earlier visit, then the files the page ships ({data}). A file it kept stays, unless the page now ships another
@@ -1097,10 +1149,10 @@ pub fn wasm_page(script: &str, web: bool) -> String {
 }
 
 /// What a wasm build's libqb objects are built with: the Emscripten release, which [`crate::toolchain::find_emsdk`]
-/// holds to one (design D3 of `wasm-console`).
+/// holds to one (design D3 of `wasm-console`), and WebAssembly's exceptions and `setjmp` (`libqb\Makefile`).
 fn wasm_objects_stamp() -> String {
     format!(
-        "qb64rust libqb objects 2 for wasm: Emscripten {}, C++ exceptions\n",
+        "qb64rust libqb objects 3 for wasm: Emscripten {}, C++ exceptions, wasm setjmp\n",
         crate::toolchain::EMSDK_RELEASE
     )
 }
@@ -1540,6 +1592,12 @@ fn build_with_make(
         // A growing heap stops at 2 GB unless this raises it to wasm32's 4 GB (the SDK's `src/settings.js`), so a
         // string of 2,147,483,647 bytes could not be made (`verification\v21_c_fixed_len_2147483647`).
         mk.push_str("CXXLIBS += -sMAXIMUM_MEMORY=4GB\n");
+        // A web folder is uploaded as it is, so it must not name the folder it was built in (`DECISIONS.md`
+        // 2026-11-28). The program's `qbx.cpp` is compiled there, and its `__FILE__` went into the `.wasm`.
+        mk.push_str(&format!(
+            "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -ffile-prefix-map={}=.\n",
+            slash(build)
+        ));
     }
     std::fs::write(&program_mk, mk).map_err(|e| format!("writing {}: {e}", program_mk.display()))?;
     cmd.args(["-f", "Makefile", "-f"]).arg(slash(&program_mk)).arg("exe");
@@ -1552,6 +1610,10 @@ fn build_with_make(
         }
         // The wasm target's `.wasm` file goes beside the `.js` with its name ([`WASM_PRE_JS`] finds it so).
         if platform == Platform::Wasm {
+            let js = std::fs::read(&linked).map_err(|e| format!("reading {}: {e}", linked.display()))?;
+            if let Some(out) = bare_include_names(&js) {
+                std::fs::write(&linked, out).map_err(|e| format!("writing {}: {e}", linked.display()))?;
+            }
             let to = exe.with_extension("wasm");
             std::fs::rename(linked.with_extension("wasm"), &to)
                 .map_err(|e| format!("moving the .wasm file to {}: {e}", to.display()))?;
@@ -1644,6 +1706,19 @@ impl std::fmt::Display for BuildError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn include_comments_lose_their_folder() {
+        let js = b"// include: shell.js\n// include: C:/other/build/wasm-pre.js\nvar a = \"// include: x/y\";\n\
+// end include: C:\\other\\build\\wasm-pre.js\r\n// end include: shell.js\n";
+        let out = bare_include_names(js).unwrap();
+        assert_eq!(
+            out,
+            b"// include: shell.js\n// include: wasm-pre.js\nvar a = \"// include: x/y\";\n\
+// end include: wasm-pre.js\r\n// end include: shell.js\n"
+        );
+        assert_eq!(bare_include_names(b"// include: shell.js\nvar a = 1;\n"), None);
+    }
 
     #[test]
     fn build_folder_names_are_safe_for_make() {
@@ -1993,7 +2068,7 @@ mod tests {
     }
 
     /// The key follows libqb's sources and headers in the copy, and not what a build writes there: a libqb object or
-    /// archive (`study\archive\34` §2.2), nor the `qbx.o` and `qbx<N>.cpp` a `qb64pe.exe` compile would write.
+    /// archive (`studies\archive\34` §2.2), nor the `qbx.o` and `qbx<N>.cpp` a `qb64pe.exe` compile would write.
     /// Rewritten with another length, so the stamp changes whatever the clock's resolution.
     #[test]
     fn build_key_leaves_out_what_builds_write() {

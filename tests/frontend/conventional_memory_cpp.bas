@@ -1,6 +1,6 @@
 ' TEST: cpp
 $CONSOLE:ONLY
-' An array in conventional memory, as the old compiler writes it (m3-get-put-bload design D3 to D5; study\00 §5):
+' An array in conventional memory, as the old compiler writes it (m3-get-put-bload design D3 to D5; studies\00 §5):
 ' a static one (a) takes its elements from cmem_static_pointer, rounded up to 16 bytes, with flags 1+2+4; a
 ' dynamic one (dy) starts with flag 4, and every allocation and release of a dynamic array of numbers tests that
 ' flag, since the array may be a parameter. b is not named in VARPTR or VARSEG and is allocated as before.

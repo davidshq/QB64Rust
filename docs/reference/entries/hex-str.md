@@ -39,6 +39,12 @@ QB64pe gives it.
 - A string as the argument is a compile error: "`HEX$` needs a number".
   <!-- src: language/builtin-functions "Names and arity" -->
 
+## Differences
+
+From QuickBASIC 4.5: `HEX$` of a float beyond the LONG range, as 3E+09, gives `80000000` there. QB64Rust gives its
+64-bit digits, `B2D05E00`, as QB64pe does (`DIVERGENCES-QB45.md` Q-043).
+<!-- src: Q-043; verification\qb45\q45_float_beyond_integer -->
+
 ## Availability
 
 <!-- begin generated: availability -->

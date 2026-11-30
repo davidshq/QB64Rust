@@ -1,5 +1,5 @@
 //! File output and input (design D5 of `m2-builtin-statements`): `PRINT #`, `WRITE` and `INPUT`/`LINE INPUT` as the
-//! old compiler writes them (read with `qb64pe -z`, `study\00` §5): the file number stored in `tmp_fileno`, one
+//! old compiler writes them (read with `qb64pe -z`, `studies\00` §5): the file number stored in `tmp_fileno`, one
 //! libqb call per item or target chosen by its type, and the IR's pending-error check after the number and after
 //! each item or target (`goto skipN`). Also `READ`, `RESTORE` and the program's data (design D6).
 
@@ -96,7 +96,7 @@ impl Emitter<'_> {
     /// `PRINT items` to the screen, or `LPRINT items` (`printer`): each item set into the statement's string,
     /// fitted to the line and printed; the IR's raise rule for a print (a raising item skips the rest). `LPRINT`
     /// is the same code with the printer's two entries, between `tab_LPRINT=1;` and `tab_LPRINT=0;` (measured,
-    /// `verification\v30_x13`; `study\00` §5).
+    /// `verification\v30_x13`; `studies\00` §5).
     pub(crate) fn print(&mut self, printer: bool, items: &[PrintItem], newline: bool, out: &mut Vec<String>) {
         let skip = self.skip_label();
         let (print, _) = screen_entries(printer);
@@ -144,7 +144,7 @@ impl Emitter<'_> {
     }
 
     /// `PRINT [#n,] [before] USING format; values` and `LPRINT … USING …`, as the old compiler writes it
-    /// (`qb64pe.bas` 27285–27400 and 27713–27851; read with `qb64pe -z`, `study\00` §5): the statement's string
+    /// (`qb64pe.bas` 27285–27400 and 27713–27851; read with `qb64pe -z`, `studies\00` §5): the statement's string
     /// and its place in the format, the format copied once into a string of the statement's own, one call per
     /// value chosen by its type, each followed by the jump to the statement's second label when an error is
     /// pending; at that label what was built is printed, with no line end after an error, which stays. The
@@ -267,7 +267,7 @@ impl Emitter<'_> {
         }
     }
 
-    /// `FIELD`, as the old compiler writes it (`qb64pe.bas` 7340–7432; read with `qb64pe -z`, `study\00` §5):
+    /// `FIELD`, as the old compiler writes it (`qb64pe.bas` 7340–7432; read with `qb64pe -z`, `studies\00` §5):
     /// one call for the file, then one per part with the string itself and its width, nothing between them.
     /// libqb keeps the record buffer, the file's field strings and each string's link to its field.
     pub(crate) fn field(&mut self, file: &Expr, parts: &[(Place, Expr)], out: &mut Vec<String>) {
@@ -571,7 +571,7 @@ mod tests {
     use super::input_type_code;
     use qb64rust_ir::{ArrayRef, MemberId, Place, Ty, VarId};
 
-    /// The codes the old compiler wrote for each target type (`qb64pe -z`, 2026-10-10; `study\00` §5).
+    /// The codes the old compiler wrote for each target type (`qb64pe -z`, 2026-10-10; `studies\00` §5).
     #[test]
     fn type_codes_as_the_old_compiler_writes_them() {
         let var = Place::Var(VarId(0));

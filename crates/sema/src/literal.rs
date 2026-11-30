@@ -1,5 +1,5 @@
 //! Numeric literal typing (spec `language/numeric-semantics`), following the old compiler's `lineformat$` and
-//! `fixoperationorder$` step H (`study\02` §1.2–1.3), and the type suffixes of names and literals.
+//! `fixoperationorder$` step H (`studies\02` §1.2–1.3), and the type suffixes of names and literals.
 //!
 //! A literal with an integer suffix has two types (design D7 of `m2-numeric-types`, measured
 //! `verification\v21_a_literals`, `v21_f_literal_uses`, `v21_f_radix`): the old compiler emits it as its digits (`ll`
@@ -237,7 +237,7 @@ pub fn number(text: &[u8], negative: bool) -> Result<NumLit, LitError> {
                 if magnitude <= 32768 {
                     Ty::I16
                 } else if magnitude < 2147483648 {
-                    // -2147483648 itself falls through to _INTEGER64 in the old compiler (`study\02` §1.3 H).
+                    // -2147483648 itself falls through to _INTEGER64 in the old compiler (`studies\02` §1.3 H).
                     Ty::I32
                 } else {
                     Ty::I64

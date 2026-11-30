@@ -1,6 +1,6 @@
 //! `PRINT` / `?` and `LPRINT`: `[#file,] [items] [USING format; values]`, items and values separated by `;` or
 //! `,`. Next to a string literal the separator may be left out; it then means `;` (the old compiler's
-//! auto-semicolon, `study\10` §2.2). The file number (`FileNumber`, with its `,`) and the `USING` clause
+//! auto-semicolon, `studies\10` §2.2). The file number (`FileNumber`, with its `,`) and the `USING` clause
 //! (`UsingClause`: the word, the format and its `;`) are nodes of their own, so the items before the clause and
 //! the values after it are the statement's other children.
 

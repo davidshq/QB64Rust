@@ -1,6 +1,6 @@
 //! `DECLARE LIBRARY`: the files a block names and the linkage of its declarations (design D2 of
 //! `m3-declare-library`; `qb64pe.bas` 4447–5318 and 13776–13933 for Windows; measured, `verification\v37_*`,
-//! `study\00` §5; for Linux design D4 of `m7-linux`, `qb64pe.bas` 4639–5204). `sema` reads no file; this runs after
+//! `studies\00` §5; for Linux design D4 of `m7-linux`, `qb64pe.bas` 4639–5204). `sema` reads no file; this runs after
 //! it and before the C++, and gives `codegen-cpp` a [`Resolved`]. Its errors are diagnostics of the program, at the
 //! block's line.
 
@@ -17,6 +17,10 @@ pub struct Places {
     /// The old compiler's folder, which a written path is taken from: the QB64pe folder, else the include root
     /// (design D5 of `m6-toolchain`).
     pub root: PathBuf,
+    /// The include root, when `root` is the QB64pe folder: a name that `root` does not find is looked for again
+    /// with it as the old compiler's folder, as its includes are (`DECISIONS.md` 2026-11-29; QB64GuiTools'
+    /// `DECLARE LIBRARY "QB64GuiTools\dev_framework\GuiAppFrame"`).
+    pub also: Option<PathBuf>,
     /// The folder of the main source file: what `./` names, and a DLL is also looked for there.
     pub source_dir: PathBuf,
     /// `%SYSTEMROOT%\System32`, where a DLL is also looked for.
@@ -34,6 +38,7 @@ impl Places {
     pub fn new(root: &Path, main_path: &Path, nm: Result<PathBuf, String>) -> std::io::Result<Places> {
         Ok(Places {
             root: root.to_path_buf(),
+            also: None,
             source_dir: folder_of(main_path)?,
             system32: std::env::var_os("SYSTEMROOT").map(|r| PathBuf::from(r).join("System32")),
             nm,
@@ -128,7 +133,25 @@ fn first_file(candidates: impl IntoIterator<Item = PathBuf>) -> Option<PathBuf> 
 ///
 /// A name that is only a folder finds nothing and is no error, as for the old compiler. On Linux, and for the wasm
 /// target, which takes only a header of it (design D1 of `wasm-console`), [`find_linux`].
+///
+/// When the lookup fails and [`Places::also`] names another folder, it is done again with that folder as `root`.
 pub fn find(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) -> Result<Found, &'static str> {
+    let first = find_from(kind, written, file_dir, places);
+    match &places.also {
+        Some(also) if first.is_err() && *also != places.root => {
+            let again = Places {
+                root: also.clone(),
+                also: None,
+                ..places.clone()
+            };
+            find_from(kind, written, file_dir, &again).or(first)
+        }
+        _ => first,
+    }
+}
+
+/// [`find`] with `places.root` as the only old compiler's folder.
+fn find_from(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) -> Result<Found, &'static str> {
     if matches!(places.platform, Platform::Linux | Platform::Wasm) {
         return find_linux(kind, written, file_dir, places);
     }
@@ -893,6 +916,7 @@ mod tests {
             Layout {
                 places: Places {
                     root: base.join("root"),
+                    also: None,
                     source_dir: base.join("src"),
                     system32: Some(base.join("sys")),
                     nm: Err("no nm in these tests".to_string()),
@@ -926,6 +950,23 @@ mod tests {
             file: Some(p),
             ..Found::default()
         }
+    }
+
+    /// A name the QB64pe folder does not find is looked for from the include root, which comes second
+    /// (`DECISIONS.md` 2026-11-29).
+    #[test]
+    fn the_include_root_is_looked_in_after_the_qb64pe_folder() {
+        let mut l = Layout::new(&["root/both/b.h", "inc/both/b.h", "inc/only/o.h"]);
+        let header = |p: &str| Found {
+            header: Some(l.path(p)),
+            ..Found::default()
+        };
+        let (only, both) = (header("inc/only/o.h"), header("root/both/b.h"));
+        assert_eq!(l.find(LibraryKind::Plain, "only/o"), Err("LIBRARY not found"));
+        l.places.also = Some(l.path("inc"));
+        assert_eq!(l.find(LibraryKind::Plain, "only/o"), Ok(only));
+        assert_eq!(l.find(LibraryKind::Plain, "both/b"), Ok(both));
+        assert_eq!(l.find(LibraryKind::Plain, "none/n"), Err("LIBRARY not found"));
     }
 
     /// Each step of the order, for the forms that are not `DYNAMIC`.

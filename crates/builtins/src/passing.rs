@@ -1,5 +1,5 @@
 //! How the old compiler passes the parts of a `specialformat` template to the libqb entry (`qb64pe.bas`
-//! `seperateargs`, the pass rules; `study\00` §5, "Statement calls"): which arguments and choices become C
+//! `seperateargs`, the pass rules; `studies\00` §5, "Statement calls"): which arguments and choices become C
 //! arguments, and which bit of the trailing `passed` mask says that an optional part was written.
 //!
 //! The rule, as read there:

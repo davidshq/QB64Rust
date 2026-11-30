@@ -1,6 +1,6 @@
 //! Built-in functions: the call of a built-in in an expression, written as the old compiler writes it for the
 //! function's rule (design D5 of `m2-core-builtins`; the entries and their choice by argument type are read from
-//! `qb64pe.bas` `evaluatefunc` and the C++ it writes, `study\00` §5).
+//! `qb64pe.bas` `evaluatefunc` and the C++ it writes, `studies\00` §5).
 
 use crate::Emitter;
 use crate::decl::dim_count;
@@ -114,7 +114,7 @@ impl Emitter<'_> {
                 } else {
                     self.value(c)
                 };
-                format!("func_string({n},{code})")
+                format!("{}({n},{code})", self.quickbasic_call("func_string"))
             }
             // `std::min<T>(a,b)`, `std::max<T>(a,b)`, `func_clamp<T>(value,low,high)`: the arguments as they are,
             // T the C++ type of what the result is believed (`qb64pe.bas` 20771–20850).
@@ -270,7 +270,7 @@ impl Emitter<'_> {
                 let (y, more) = self.trace_held(second, held, y, "SWAP");
                 records.extend(more);
                 out.push(format!("{name}({x},{y}{tail});"));
-                // A whole array with no storage on either side: error 9 and no exchange (`study\39` row 7, D-042),
+                // A whole array with no storage on either side: error 9 and no exchange (`studies\39` row 7, D-042),
                 // where the old compiler exchanges with libqb's `nothingvalue` (`verification\v62_c3`).
                 let missing: Vec<String> = [a, b]
                     .into_iter()
@@ -310,7 +310,8 @@ impl Emitter<'_> {
                     | StmtArg::Word(_) => ("0".to_string(), 0),
                 };
                 let v = self.value(v);
-                out.push(format!("sub_mid({target},{start},{length},{v},{passed});"));
+                let call = self.quickbasic_call("sub_mid");
+                out.push(format!("{call}({target},{start},{length},{v},{passed});"));
                 out.extend(Some(guarded(&records)).filter(|g| !g.is_empty()));
             }
             // Inline, as the old compiler writes it (`qb64pe.bas` 8410–8436): the place, the position and the
@@ -402,11 +403,11 @@ impl Emitter<'_> {
         if plan.mask {
             c_args.push(mask.to_string());
         }
-        format!("{}({});", b.callname, c_args.join(","))
+        format!("{}({});", self.quickbasic_call(b.callname), c_args.join(","))
     }
 
     /// The bytes of an array from an element to its end (the whole array: from its first element), for graphics
-    /// `GET` and `PUT`, as the old compiler writes them (measured, `study\00` §5): libqb's `byte_element` of the
+    /// `GET` and `PUT`, as the old compiler writes them (measured, `studies\00` §5): libqb's `byte_element` of the
     /// element's address, the bytes left (none while the array is not allocated) and a temporary of its own,
     /// declared with the variables of the body. The position is written twice, as the old compiler writes it. An
     /// index that calls a procedure is first held in a temporary, so that it is evaluated once, as in QB 4.5 and
@@ -477,7 +478,7 @@ impl Emitter<'_> {
     }
 
     /// `GET` and `PUT` on a file, as the old compiler writes them (`qb64pe.bas` 11580–11955; read with `qb64pe
-    /// -z`, `study\00` §5): the file number, the position or `NULL`, what the variable is, and the mask, 1 when
+    /// -z`, `studies\00` §5): the file number, the position or `NULL`, what the variable is, and the mask, 1 when
     /// the position is given. With no variable the call is `field_get` or `field_put` (the file's record
     /// buffer); a variable-length string goes to `sub_get2` as the string itself and to `sub_put2` as its
     /// characters and their number; anything else to `sub_get` or `sub_put` as its address and its size.
@@ -526,7 +527,7 @@ impl Emitter<'_> {
                     guarded(&records)
                 )
             }
-            // A whole array with no storage: error 9 and nothing read or written (`study\39` row 7, D-042), where the
+            // A whole array with no storage: error 9 and nothing read or written (`studies\39` row 7, D-042), where the
             // old compiler reads or writes no byte and raises nothing (`verification\v62_c4`). Below `$CHECKING:OFF`
             // the call alone, as the old compiler writes it (as `SWAP` and `whole_index`).
             StmtArg::Block { array, index } if index.is_empty() => {
@@ -588,7 +589,7 @@ impl Emitter<'_> {
     }
 
     /// A call by the table's `callname`. A built-in with optional slots gets `NULL` for each absent argument, as the
-    /// old compiler writes it, and, last, the `passed` mask: bit n set when the n-th optional slot is present (`study\02` §4.3). An argument
+    /// old compiler writes it, and, last, the `passed` mask: bit n set when the n-th optional slot is present (`studies\02` §4.3). An argument
     /// of an any-numeric slot is cast to its C type, so libqb's overload for it is chosen (`func_abs((int16)(…))`:
     /// an INTEGER literal is otherwise a C `int`).
     fn table_call(&mut self, id: BuiltinId, args: &[Option<&Expr>], slots: &[Slot]) -> String {
@@ -661,7 +662,7 @@ impl Emitter<'_> {
             }
             "qbr_coth"
         } else {
-            b.callname
+            self.quickbasic_call(b.callname)
         };
         format!("{callname}({})", parts.join(","))
     }

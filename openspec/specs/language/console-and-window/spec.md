@@ -153,7 +153,7 @@ _CONSOLE` SHALL NOT be needed for it.
 A program with `$CONSOLE` SHALL end and report errors as the old compiler's program does: `SYSTEM` leaves at once;
 `END`, and running off the last line, print the old compiler's "Press any key to continue" on the console and
 wait for a key when the program's standard input is a console; when it is not (a file, a pipe, the null device)
-they print the line and end at once (`study\39` row 2; a `DIVERGENCES-QB64PE.md` row); a trapped error is serviced
+they print the line and end at once (`studies\39` row 2; a `DIVERGENCES-QB64PE.md` row); a trapped error is serviced
 as under `$CONSOLE:ONLY`; an untrapped error prints the old compiler's message, and the program exits with code 1
 where the old compiler's exits 0 (`DIVERGENCES-QB64PE.md` D-012).
 
@@ -196,6 +196,16 @@ part of this capability yet.
 #### Scenario: Compiled and never run
 - **WHEN** an upstream `glut` test is compiled and run on Windows
 - **THEN** it prints what its `.output` file holds, the window built-in after its `SYSTEM` never running
+
+### Requirement: The window under a display scale
+On Windows a program's window SHALL have the screen's size in pixels at any display scale, and `_DESKTOPWIDTH` and
+`_DESKTOPHEIGHT` SHALL give the display's size in pixels. The old compiler makes the window smaller by the scale and
+the desktop larger (`DIVERGENCES-QB64PE.md` D-079).
+
+#### Scenario: A screen of 640 by 400 at 125%
+- **WHEN** a program runs `SCREEN _NEWIMAGE(640, 400, 32)` on a Windows display scaled to 125%
+- **THEN** the inside of its window is 640 by 400 pixels, and `_DESKTOPWIDTH` and `_DESKTOPHEIGHT` equal Windows'
+  `GetSystemMetrics` for the primary display (`tests\sandbox\window_display_scale`)
 
 ### Requirement: $EXEICON
 A line `$EXEICON:'name'` SHALL give the program's executable the icon in the file `name`, and SHALL be, where it
@@ -444,6 +454,35 @@ they SHALL give what the old compiler's program gives.
 - **WHEN** a program with a window runs `_ACCEPTFILEDROP: PRINT _ACCEPTFILEDROP; _TOTALDROPPEDFILES: _FINISHDROP`
 - **THEN** it prints what the old compiler's program prints
 
+### Requirement: Window strings are copies
+`_TITLE$` and `_DROPPEDFILE$` SHALL give strings of their own, copied from libqb's text. The old compiler's
+`_TITLE$` points at a string that is gone once it returns, and its `_DROPPEDFILE$` of the last dropped file at a
+list it then clears (`DIVERGENCES-QB64PE.md` D-080, D-081).
+
+#### Scenario: The title read back
+- **WHEN** a program with a window runs `_TITLE "Probe title"` and then `t$ = _TITLE$`
+- **THEN** `t$` is "Probe title", where the old compiler's program gives 11 bytes that are not the title
+  (`verification\v76_a1_title_readback`)
+
+#### Scenario: The last dropped file
+- **WHEN** a user drops a file on a program's window and the program reads `f$ = _DROPPEDFILE$` for the last one
+- **THEN** `f$` holds the file's name after libqb has cleared its list (read from the source, not measured)
+
+### Requirement: _ICON waits for the window
+`_ICON` from the program's thread SHALL return once the window's thread has set the icons, while the main loop
+runs. Before it runs, under `$SCREENHIDE`, `_ICON` SHALL queue the change and return, as the old compiler does
+every time (`DIVERGENCES-QB64PE.md` D-082).
+
+#### Scenario: The image freed at once
+- **WHEN** a program with a window runs `_ICON img` and then `_FREEIMAGE img`
+- **THEN** the window has its big and small icons as soon as `_ICON` returns, and no error follows, where the old
+  compiler's program has no icon yet and raises "Invalid handle" at the next line
+  (`verification\v76_b1_icon_freed`)
+
+#### Scenario: No window shown yet
+- **WHEN** a `$SCREENHIDE` program runs `_ICON` and `_ICON img` before it shows a window
+- **THEN** each returns and the program goes on, as with the old compiler (`verification\v76_b2_icon_screenhide`)
+
 ### Requirement: The function _SCREENHIDE
 `_SCREENHIDE` as a value SHALL be compiled with the runtime call the old compiler writes for it
 (`func__screenhide`), and SHALL give what that call gives: -1 when the window is hidden, 0 when it is not and in a
@@ -521,7 +560,7 @@ its runtime calls, and the forms it rejects SHALL be its errors (measured, `veri
 ### Requirement: Console input at the end of the input
 In a console program, `INPUT`, `LINE INPUT` and `INPUT$(n)` with no file number SHALL raise error 62 (Input past
 end of file), trappable, when standard input has ended and nothing of the line was read, and SHALL never wait for
-input that cannot come; a last line without a newline SHALL be read as a line (`study\39` row 2; a
+input that cannot come; a last line without a newline SHALL be read as a line (`studies\39` row 2; a
 `DIVERGENCES-QB64PE.md` row).
 
 #### Scenario: INPUT after the last line

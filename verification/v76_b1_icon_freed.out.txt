@@ -1,0 +1,5 @@
+big icon set when _ICON returns: 0 
+
+Runtime error: Line: 22 (in main module)
+Invalid handle
+small icon set when _ICON returns:exit=0

@@ -4,7 +4,7 @@ Commit: `16f629784e` (2026-09-30) of QB64pe (`github.com/QB64-Phoenix-Edition/QB
 (`DECISIONS.md` 2026-10-09).
 
 `libqb/` holds QB64pe's `Makefile`, `internal/c/` (without the toolchain `internal/c/c_compiler`, which no git
-tracks; the build takes it from the clone), `licenses/` and `COPYING.txt`: 1232 files, 26889355 bytes,
+tracks; the build takes it from the clone), `licenses/` and `COPYING.txt`: 1232 files, 26893433 bytes,
 each the commit's file byte for byte under its relative path, but for the edits below. The new compiler builds
 against it with `make -C libqb` (design of the OpenSpec change `libqb-copy`); the libqb objects it builds here are
 git-ignored.
@@ -31,6 +31,9 @@ row, `UPSTREAM.md` the fix as offered to QB64pe):
 - `tools/libqb/edits/call-trace-a-error-hook-header.edit`: `internal/c/libqb/include/error_handle.h`
 - `tools/libqb/edits/call-trace-b-critical-message.edit`: `internal/c/libqb/src/error_handle.cpp`
 - `tools/libqb/edits/call-trace-c-fix-error.edit`: `internal/c/libqb/src/error_handle.cpp`
+- `tools/libqb/edits/d011-a-console-comma-column.edit`: `internal/c/libqb.cpp`
+- `tools/libqb/edits/d011-b-console-comma-zones.edit`: `internal/c/libqb.cpp`
+- `tools/libqb/edits/d011-c-console-comma-count.edit`: `internal/c/libqb.cpp`
 - `tools/libqb/edits/d012-error-exit-code-no.edit`: `internal/c/libqb/src/error_handle.cpp`
 - `tools/libqb/edits/d012-error-exit-code.edit`: `internal/c/libqb/src/error_handle.cpp`
 - `tools/libqb/edits/d031-coth.edit`: `internal/c/libqb/include/extended_math.h`
@@ -54,6 +57,23 @@ row, `UPSTREAM.md` the fix as offered to QB64pe):
 - `tools/libqb/edits/d067-readfile-too-long.edit`: `internal/c/libqb.cpp`
 - `tools/libqb/edits/d067-string-add-too-long.edit`: `internal/c/libqb/src/qbs.cpp`
 - `tools/libqb/edits/d067-string-new-negative.edit`: `internal/c/libqb/src/qbs.cpp`
+- `tools/libqb/edits/d079-a-window-scale-windows.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d079-b-window-scale-callback.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d079-c-monitor-scale-windows.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d080-a-title-cstring.edit`: `internal/c/libqb/src/window-gui.cpp`
+- `tools/libqb/edits/d080-b-title-copy.edit`: `internal/c/libqb/src/window-gui.cpp`
+- `tools/libqb/edits/d081-droppedfile-copy.edit`: `internal/c/libqb/src/window-gui.cpp`
+- `tools/libqb/edits/d082-a-icon-message-waits.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d082-b-icon-wait.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d083-timer-microseconds.edit`: `internal/c/libqb/src/datetime.cpp`
+- `tools/libqb/edits/d084-sndclose-mem-lock.edit`: `internal/c/parts/audio/audio.cpp`
+- `tools/libqb/edits/screen-input-reads-a-keyboard.edit`: `internal/c/libqb/src/keyboard.cpp`
+- `tools/libqb/edits/screen-input-reads-b-keydown.edit`: `internal/c/libqb/src/keyboard.cpp`
+- `tools/libqb/edits/screen-input-reads-c-inkey.edit`: `internal/c/libqb/src/keyboard.cpp`
+- `tools/libqb/edits/screen-input-reads-d-mouse.edit`: `internal/c/libqb/src/mouse.cpp`
+- `tools/libqb/edits/screen-input-reads-e-sleep.edit`: `internal/c/libqb.cpp`
+- `tools/libqb/edits/wasm-beep-a-include.edit`: `internal/c/parts/gui/gui.cpp`
+- `tools/libqb/edits/wasm-beep-b-sub-beep.edit`: `internal/c/parts/gui/gui.cpp`
 - `tools/libqb/edits/wasm-console-lock-keys.edit`: `internal/c/libqb/src/window-console.cpp`
 - `tools/libqb/edits/wasm-filesystem-cstdlib.edit`: `internal/c/libqb/src/filesystem.cpp`
 - `tools/libqb/edits/wasm-libqb-common.edit`: `internal/c/libqb/include/libqb-common.h`
@@ -82,6 +102,7 @@ row, `UPSTREAM.md` the fix as offered to QB64pe):
 - `tools/libqb/edits/wasm-window-r-glut-cursor-mode.edit`: `internal/c/libqb/src/glut-emu.cpp`
 - `tools/libqb/edits/wasm-window-s-audio-vsti.edit`: `internal/c/parts/audio/extras/build.mk`
 - `tools/libqb/edits/wasm-window-t-audio-main-thread.edit`: `internal/c/parts/audio/miniaudio/miniaudio.c`
+- `tools/libqb/edits/wasm-window-u-glut-focus.edit`: `internal/c/libqb/src/glut-emu.cpp`
 
 Licence: MIT for QB64pe (`COPYING.txt`, `licenses/license_qb64.txt`); the parts under `internal/c/parts` keep
 their own licences, listed in `licenses/`.

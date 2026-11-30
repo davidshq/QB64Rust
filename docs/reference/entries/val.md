@@ -52,6 +52,12 @@ These are compile errors:
 - A `_BIT` type as the second argument.
   <!-- src: language/builtin-functions "Supported built-in functions" -->
 
+## Differences
+
+From QuickBASIC 4.5: `VAL("&HFFFF")` is -1 there, as the literal `&HFFFF` is. QB64Rust gives 65535, as QB64pe does
+(`DIVERGENCES-QB45.md` Q-042).
+<!-- src: Q-042; verification\qb45\q45_literal_single -->
+
 ## Availability
 
 <!-- begin generated: availability -->

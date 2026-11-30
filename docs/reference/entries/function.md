@@ -54,6 +54,10 @@ From QB64pe: two calls of a `$n` FUNCTION in one expression share their result t
 gives `cd   cd   `. QB64Rust gives `ab   cd   ` (`DIVERGENCES-QB64PE.md` D-014).
 <!-- src: D-014 -->
 
+From QuickBASIC 4.5: any name starting with `FN` is a call of a `DEF FN` there, so a variable `fnx` is an error. In
+QB64Rust, as in QB64pe, it is an ordinary variable (`DIVERGENCES-QB45.md` Q-057).
+<!-- src: Q-057; verification\qb45\q45_compile_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

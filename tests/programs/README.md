@@ -2,7 +2,7 @@
 
 Whole programs written by people for their own use, kept as targets between the golden corpus (small console
 programs) and the old compiler's own source (`qb64pe.bas`, the M4 exit criterion). Decided 2026-10-09
-(`DECISIONS.md`, `study\archive\28` §4).
+(`DECISIONS.md`, `studies\archive\28` §4).
 
 | Folder | Program | Why it is here |
 |---|---|---|
@@ -11,7 +11,7 @@ programs) and the old compiler's own source (`qb64pe.bas`, the M4 exit criterion
 ## How they are used
 
 A real program waits for keys, seeds from the clock and plays sound, so it is not a recorded-output test as it
-stands. Four stages (`study\archive\28` §4; the fourth `cws-whole-game`):
+stands. Four stages (`studies\archive\28` §4; the fourth `cws-whole-game`):
 
 1. **Tier 1** (`cargo test`, `crates\driver\tests\it\inputs.rs`): the front end reads every `.bas` here without a
    panic and prints its tree back byte for byte (set `programs/`), and since `m3-sound` with **no diagnostic at
@@ -19,7 +19,7 @@ stands. Four stages (`study\archive\28` §4; the fourth `cws-whole-game`):
    (`real_programs_have_no_diagnostics`).
 2. **Done for the build:** "compiles, and the C++ builds" (`civil_war_strategy_builds` in
    `crates\driver\tests\it\cli.rs`, `#[ignore]`d: it needs the clone), and small non-interactive programs cut from
-   the game, one per kind of drawing, each ending by itself and checked by the screen-state dump (`study\archive\28`
+   the game, one per kind of drawing, each ending by itself and checked by the screen-state dump (`studies\archive\28`
    §3.1). The cut programs are new files with their own recordings; the copies here stay untouched.
 3. **Done:** a scripted game with a fixed seed (`m3-scripted-game`): `tests\corpus\screen\g12_game` is a copy
    of the game with a few listed edits, written by `tools\screen\cut_game.py` (a fixed seed, no `_FULLSCREEN`,
@@ -133,7 +133,7 @@ byte, mark the folder `-text` in `.gitattributes`, check that `qb64pe.exe` build
   and `VARPTR`, `_FULLSCREEN`, `DATE$`, and its lines that are a SUB's name and a colon.
 - `topbar:` in its main module is a **call** of `SUB topbar` (no jump names the word); `ships:` and `cannon:` in
   `SUB navy` are **labels** (`GOTO ships`, `GOTO cannon`) beside `CALL ships` and `CALL cannon`. That is the old
-  compiler's rule (`study\00` §5).
+  compiler's rule (`studies\00` §5).
 - `mtn`, `graphic` and `graft`, the arrays its pictures are loaded into, lie in conventional memory; `mtn` is
   listed in `COMMON` and so a dynamic array to the old compiler.
 - Eleven programs are cut from it now (`tests\corpus\screen\g01`–`g11`, `tools\screen\cut_game.py`); ten pass
@@ -177,5 +177,5 @@ byte, mark the folder `-text` in `.gitattributes`, check that `qb64pe.exe` build
   computer's moves, a battle each turn, the month's events), Files, Quit, Yes. 23 states, 2.5 MB, recorded from
   two equal runs of `qb64pe.exe`'s build; a run takes 1.1–1.9 s.
 - What the script does not reach, and why the game as it stands cannot be scripted: the change's `tasks.md`
-  (task 4.1) and `study\00` §5 ("Civil War Strategy played from a keys file"); a longer script is in
+  (task 4.1) and `studies\00` §5 ("Civil War Strategy played from a keys file"); a longer script is in
   `SOMEDAY.md`.

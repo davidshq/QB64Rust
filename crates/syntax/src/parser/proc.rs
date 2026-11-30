@@ -113,6 +113,11 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
     } else if p.at_word("STATIC") {
         // Measured: "STATIC cannot be used in a library declaration" (`verification\v37_x12`).
         p.error("`STATIC` cannot stand after a declaration in `DECLARE LIBRARY`");
+    } else if p.at_word("AS") && declare && !library {
+        // Measured: the old compiler skips a `DECLARE` outside a library, so `DECLARE FUNCTION f (x AS LONG) AS
+        // LONG` builds, and its type is not checked against the FUNCTION's (`verification\v79_a1`). QB64_GJ_LIB's
+        // `IMGADJ.BI` declares its FUNCTIONs this way.
+        as_clause(p);
     } else if p.at_word("AS") {
         p.error("a FUNCTION's type is given by a suffix on its name, not by `AS`");
     }

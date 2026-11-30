@@ -231,7 +231,7 @@ impl Emitter<'_> {
             }
             ExprKind::Convert { how, from } => {
                 let x = self.value(from);
-                // `_CAST` from a float to an integer type: what x86-64 gives a variable (`study\39` row 16,
+                // `_CAST` from a float to an integer type: what x86-64 gives a variable (`studies\39` row 16,
                 // `DIVERGENCES-QB64PE.md` D-047), where the old compiler's C++ cast is undefined out of range and g++
                 // folds a constant to another value (`verification\v62_h2`, `v49_x18`).
                 let cast = match v.ty {
@@ -255,7 +255,7 @@ impl Emitter<'_> {
             }
             ExprKind::Binary { op, lhs, rhs } => {
                 let (a, b) = (self.value(lhs), self.value(rhs));
-                // As the old compiler writes them (`study\02` §1.4); comparisons turn C's 1 into -1. `/` is followed
+                // As the old compiler writes them (`studies\02` §1.4); comparisons turn C's 1 into -1. `/` is followed
                 // by a space: `*a/*b` would open a comment.
                 match op {
                     BinOp::Add => format!("({a}+{b})"),
@@ -278,7 +278,7 @@ impl Emitter<'_> {
                     BinOp::OrElse => format!("(-({a}||{b}))"),
                     BinOp::IDiv => format!("qb_safe_idiv({a},{b})"),
                     BinOp::Mod => format!("qb_safe_mod({a},{b})"),
-                    BinOp::Pow => format!("pow2({a},{b})"),
+                    BinOp::Pow => format!("{}({a},{b})", self.quickbasic_call("pow2")),
                 }
             }
             ExprKind::Unary { op, operand } => {

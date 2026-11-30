@@ -1,6 +1,6 @@
 ' TEST: ir
 $CONSOLE:ONLY
-' FOR lowered (m2-control-flow-slice task 6.2, design D8, study\02 6.5): one header statement stores the count,
+' FOR lowered (m2-control-flow-slice task 6.2, design D8, studies\02 6.5): one header statement stores the count,
 ' limit, step and the step's sign (AssignAll) and jumps to the entry; the body follows, then the step added to the
 ' variable's current value, then the entry stores the count into the variable, leaves when past the limit and
 ' jumps back to the body. Temporaries are wider than the variable (INTEGER counts in LONG, SINGLE in DOUBLE), the

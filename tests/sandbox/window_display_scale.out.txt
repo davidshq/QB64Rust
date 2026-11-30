@@ -1,0 +1,2 @@
+the window's inside is 640 by 400 pixels:-1 
+the desktop's size is the display's in pixels:-1 

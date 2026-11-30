@@ -40,6 +40,16 @@ The start may be left out with an empty place, `INSTR(, a$, b$)`, as QB64pe allo
 - A wrong number of arguments, or a number where a string is needed, is a compile error.
   <!-- src: language/builtin-functions "Names and arity"; verification\v20_x15_instr_arity -->
 
+## Differences
+
+From QuickBASIC 4.5: a start of 0 raises error 5 there. QB64Rust searches from the first byte, as QB64pe does
+(`DIVERGENCES-QB45.md` Q-045).
+<!-- src: Q-045; verification\qb45\q45_illegal_calls -->
+
+With the fix `quickbasic-argument-errors` on ([Fixes](../chapters/fixes.md)), a start below 1 raises error 5, and
+`INSTR` gives 0.
+<!-- src: language/builtin-functions "Fix quickbasic-argument-errors" -->
+
 ## Availability
 
 <!-- begin generated: availability -->

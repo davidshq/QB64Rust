@@ -1,5 +1,5 @@
 $CONSOLE:ONLY
-' v10: PRINT / PRINT USING / WRITE / PRINT # / WRITE # / INPUT # emission (study\10 section 2)
+' v10: PRINT / PRINT USING / WRITE / PRINT # / WRITE # / INPUT # emission (studies\10 section 2)
 ' Lines are bracketed with [ ] so leading and trailing spaces are visible.
 ON ERROR GOTO eh
 
@@ -12,7 +12,7 @@ PRINT "3. USING in the middle of PRINT:"
 PRINT "["; USING "##.#"; 3.14159; : PRINT "]"
 PRINT "["; x; USING "###"; 42; : PRINT "]"
 ' 4. (removed) PRINT with a comma on a redirected $CONSOLE never terminates: tab() loops on POS, which reads the
-'    console window cursor, not stdout. See study\10 section 2.
+'    console window cursor, not stdout. See studies\10 section 2.
 PRINT "5. WRITE to screen:"
 WRITE 1, -2.5, "q" + CHR$(34) + "x", "s"
 PRINT "6. PRINT USING after an earlier PRINT, in a SUB (tqbs reuse):"

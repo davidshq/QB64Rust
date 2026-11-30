@@ -37,9 +37,16 @@ RSS_LIMIT_MB = 2048
 # qb64rust_base::STACK_SIZE, which the compiler gives its own thread (design D4).
 STACK_BYTES = 64 * 1024 * 1024
 TMIN_SECONDS = 5 * 60
+# A run stopped by a timeout that does not come back when its input runs alone starts again, at most this often,
+# while at least RESTART_MIN_SECONDS of its time are left (see `false_timeouts`).
+MAX_RESTARTS = 3
+RESTART_MIN_SECONDS = 60
 # Repository-relative paths, the same in the Windows tree and in its Linux copy.
 DICT = "fuzz/target/keywords.dict"
 SEEDS = "fuzz/target/seeds"
+FALSE_TIMEOUTS = "fuzz/target/false-timeouts"
+# The line written to a target's log between the parts of a run that started again.
+RESTART_MARK = "fuzz.py: started again after a false timeout"
 
 
 def nightly(root: Path = ROOT) -> str:
@@ -102,6 +109,51 @@ def tmin_command(channel: str, target: str, artifact: str, sanitizer: str) -> li
         f"-timeout={TIMEOUT_S}",
         f"-rss_limit_mb={RSS_LIMIT_MB}",
     ]
+
+
+def replay_command(channel: str, target: str, artifact: str, sanitizer: str) -> list[str]:
+    """`cargo fuzz run` of one input alone, with the run's limits: libFuzzer runs a file given as an argument once
+    and exits non-zero if it fails again."""
+    return [
+        "cargo",
+        f"+{channel}",
+        "fuzz",
+        "run",
+        "--sanitizer",
+        sanitizer,
+        target,
+        artifact,
+        "--",
+        f"-timeout={TIMEOUT_S}",
+        f"-rss_limit_mb={RSS_LIMIT_MB}",
+    ]
+
+
+def false_timeouts(found: list[Path], passes_alone) -> list[Path]:
+    """The inputs of `found` that libFuzzer wrote as timeouts (`timeout-*`) and that `passes_alone` runs without a
+    failure. In WSL the clock can step back during a run, and libFuzzer's watchdog then sees a unit "working for -1
+    seconds" and stops the run on an input that takes no time (2026-11-30, study 57, step 5). A timeout that
+    comes back when its input runs alone is a finding; one that does not is the clock."""
+    return [p for p in found if p.name.startswith("timeout-") and passes_alone(p)]
+
+
+def restart_after(found: list[Path], false: list[Path], restarts: int, seconds_left: float) -> bool:
+    """Whether a run that stopped on `found` starts again: every input it wrote is a false timeout, it has not
+    started again MAX_RESTARTS times, and at least RESTART_MIN_SECONDS of its time are left."""
+    return (
+        bool(found)
+        and len(false) == len(found)
+        and restarts < MAX_RESTARTS
+        and seconds_left >= RESTART_MIN_SECONDS
+    )
+
+
+def set_aside(root: Path, paths: list[Path]) -> None:
+    """Moves false timeouts to FALSE_TIMEOUTS, out of the artifacts, where they could be read as findings."""
+    dest = root / FALSE_TIMEOUTS
+    dest.mkdir(parents=True, exist_ok=True)
+    for p in paths:
+        shutil.move(str(p), str(dest / p.name))
 
 
 def cmin_command(channel: str, target: str, sanitizer: str) -> list[str]:
@@ -277,24 +329,76 @@ def fuzz_one(
     sanitizer: str,
     copy_to: Path | None,
 ) -> bool:
-    """Runs one target; True when it found nothing."""
+    """Runs one target; True when it found nothing. A run stopped by false timeouts only starts again for the time
+    left (`restart_after`); the corpus it grew is kept, so it goes on where it stopped."""
     (root / "fuzz" / "corpus" / target).mkdir(parents=True, exist_ok=True)
     log_path = root / "fuzz" / "target" / f"{target}.log"
     print(
         f"fuzz {target}: {seconds / 60:g} min, {jobs} job(s), log in {log_path.relative_to(root).as_posix()}",
         flush=True,
     )
-    start = time.time()
-    with open(log_path, "w", encoding="utf-8", errors="replace") as log:
-        r = run(
-            run_command(channel, target, seconds, jobs, sanitizer),
-            cwd=root,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
-    elapsed = time.time() - start
-    text = log_path.read_text(encoding="utf-8", errors="replace")
-    found = new_artifacts(root, target, start)
+
+    def passes_alone(artifact: Path) -> bool:
+        with open(
+            root / "fuzz" / "target" / f"{target}-replay.log",
+            "w",
+            encoding="utf-8",
+            errors="replace",
+        ) as log:
+            rel = artifact.relative_to(root).as_posix()
+            return (
+                run_bounded(
+                    replay_command(channel, target, rel, sanitizer),
+                    TIMEOUT_S * 6,
+                    cwd=root,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                )
+                == 0
+            )
+
+    elapsed = 0.0
+    inputs: int | None = 0
+    restarts = 0
+    while True:
+        # The time a run took is read from the monotonic clock: the wall clock is the one that may step back.
+        start = time.time()
+        began = time.monotonic()
+        with open(log_path, "a" if restarts else "w", encoding="utf-8", errors="replace") as log:
+            r = run(
+                run_command(channel, target, max(1, round(seconds - elapsed)), jobs, sanitizer),
+                cwd=root,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        elapsed += time.monotonic() - began
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+        tried = inputs_tried(text if not restarts else text.rsplit(RESTART_MARK, 1)[-1])
+        inputs = None if inputs is None or tried is None else inputs + tried
+        found = new_artifacts(root, target, start)
+        if r.returncode == 0 or not found:
+            break
+        false = false_timeouts(found, passes_alone)
+        for p in false:
+            print(
+                f"fuzz {target}: {p.relative_to(root).as_posix()} timed out in the run but not alone "
+                f"(the clock?); moved to {FALSE_TIMEOUTS}",
+                flush=True,
+            )
+        set_aside(root, false)
+        if restart_after(found, false, restarts, seconds - elapsed):
+            restarts += 1
+            print(
+                f"fuzz {target}: started again for {(seconds - elapsed) / 60:.1f} min", flush=True
+            )
+            with open(log_path, "a", encoding="utf-8", errors="replace") as log:
+                log.write(f"\n{RESTART_MARK}\n")
+            continue
+        found = [p for p in found if p not in false]
+        if not found:
+            # Only false timeouts, and no time or restart left to go on: nothing was found.
+            r = subprocess.CompletedProcess(r.args, 0)
+        break
     if r.returncode != 0 and not found:
         sys.stdout.write("\n".join(text.splitlines()[-30:]) + "\n")
         print(
@@ -328,7 +432,7 @@ def fuzz_one(
                     dest = copy_to / p.relative_to(root)
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copyfile(p, dest)
-    print(summary_line(target, elapsed, inputs_tried(text), found_paths), flush=True)
+    print(summary_line(target, elapsed, inputs, found_paths), flush=True)
     return not found_paths
 
 

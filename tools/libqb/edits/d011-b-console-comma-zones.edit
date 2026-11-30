@@ -1,0 +1,24 @@
+# The zones of a comma in PRINT to the Windows console use the column of d011-a (DIVERGENCES-QB64PE.md D-011).
+file: internal/c/libqb.cpp
+builtins: PRINT
+--- old
+        if (func_pos(0) > write_page->width - 10) {
+            printf("\n");
+            return;
+        } else {
+            do {
+                printf(" ");
+            } while (func_pos(0) % 10 != 0);
+        }
+--- new
+        if (qb64rust_console_pos() > write_page->width - 10) {
+            printf("\n");
+            qb64rust_console_column = 0;
+            return;
+        } else {
+            do {
+                printf(" ");
+                qb64rust_console_column++;
+            } while (qb64rust_console_pos() % 10 != 0);
+        }
+--- end

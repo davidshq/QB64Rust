@@ -521,6 +521,8 @@ screen/c15_resize
 # m4-qb64pe-builtins: _CONTROLCHR, _DEFAULTCOLOR and _BACKGROUNDCOLOR (tests/corpus/screen/SOURCE.md)
 screen/c16_controlchr
 screen/c17_default_colours
+# A state at the prompt of an INPUT: the keys file's prompt waits for the program's read (tests/corpus/screen/SOURCE.md)
+screen/c18_input_cursor
 # m4-statements-metacommands: PALETTE USING from a LONG and an INTEGER array (tests/corpus/screen/SOURCE.md)
 screen/p01_palette_using
 screen/p02_palette_using_integer

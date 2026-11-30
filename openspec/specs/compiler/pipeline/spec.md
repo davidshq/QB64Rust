@@ -360,9 +360,11 @@ branch SHALL be kept in the tree but not parsed or checked; an active `$ERROR` S
 
 ### Requirement: Included files
 A comment `'$INCLUDE:'file'` (or `REM $INCLUDE:'file'`) SHALL include the file after the line it is on;
-`$INCLUDE:'file'` without a comment SHALL be an error, as in the old compiler. An absolute path SHALL be used as
-written; a relative one SHALL be looked up in the including file's folder, then relative to the compiler root (see
-the CLI spec), never relative to the working directory. `$INCLUDEONCE` in a file SHALL make later inclusions of that file empty. Names that open one file on disk SHALL be
+`$INCLUDE:'file'` without a comment SHALL be an error, as in the old compiler. A name SHALL first be looked up in
+the including file's folder, added to that folder as text, so that a name that starts with a slash or backslash
+stays inside it; a name with a drive SHALL skip this place. Then an absolute path SHALL be used as written, and a
+relative one SHALL be looked up relative to the compiler root (see the CLI spec), never relative to the working
+directory. `$INCLUDEONCE` in a file SHALL make later inclusions of that file empty. Names that open one file on disk SHALL be
 that one file, also on Windows a name that differs only in case (D-065). A missing file, an empty name,
 or an inclusion deeper than 100 levels SHALL be an error at the include; a file that includes itself SHALL NOT be
 an error by itself. Diagnostics in an included file SHALL name that file and its line and column.
@@ -374,6 +376,11 @@ as in the old compiler.
 - **WHEN** the main file includes `sub/a.bi`, `sub/a.bi` includes `b.bi`, and `b.bi` exists only next to the
   main file (and not under the compiler root)
 - **THEN** the compile fails with "file not found" at the include in `sub/a.bi`
+
+#### Scenario: A name with a leading slash
+- **WHEN** the main file includes `inc/a.bi`, `inc/a.bi` includes `'$INCLUDE:'/sub/b.bi'`, and `b.bi` includes
+  `'$INCLUDE:'\..\c.bi'`
+- **THEN** `inc/sub/b.bi` and `inc/c.bi` are included, as in the old compiler (`verification\v78_a1`)
 
 #### Scenario: Include relative to the compiler root
 - **WHEN** a program includes `'$INCLUDE:'extra/x.bi'`, which exists only under the directory given with

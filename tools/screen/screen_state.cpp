@@ -10,12 +10,14 @@
 //                             (default 30000)
 //
 // It reads libqb's own variables and calls keyboard_keydown and the Mouse_Queue... functions, so it is compiled
-// against the headers of the libqb it is linked with; libqb itself is not changed.
+// against the headers of the libqb it is linked with. QB64Rust's libqb adds one variable for it,
+// qb64rust_input_reads; QB64pe's libqb does not have it, and this file then does without it.
 
 #include "cmem.h"
 #include "graphics.h"
 #include "keyboard.h"
 #include "mouse.h"
+#include <atomic>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
@@ -33,6 +35,11 @@ extern int32_t pages; // libqb.cpp: the number of entries of `page`
 // libqb.cpp: the last pixel of the screen in the window, set with each frame drawn; and the size of each font.
 extern int32_t environment_2d__screen_x2, environment_2d__screen_y2;
 extern int32_t *fontwidth, *fontheight;
+
+// The program's reads of its input so far: INKEY$ (and INPUT's wait for each key), _KEYHIT, _KEYDOWN, _MOUSEINPUT
+// and SLEEP. QB64Rust's libqb defines it from 1 (tools/libqb/edits/screen-input-reads-a-keyboard.edit). This weak
+// definition of 0 stands when the libqb is QB64pe's, which does not count.
+__attribute__((weak)) std::atomic<uint64_t> qb64rust_input_reads{0};
 
 namespace {
 
@@ -496,12 +503,37 @@ const int announced_at = 0x4F0, place_at = 0x4F1, letter_at = 0x4F2;
     quick_exit(code);
 }
 
+// How long a `prompt` waits for the program's read after its announcement. A wait the count does not cover (such
+// as `INP(&H60)`) costs this much and is then taken as begun, as before the count.
+const uint32_t read_limit_ms = 1000;
+
+// After the announcement, the program's next read of its input: then the read the program announced has begun.
+// INPUT turns its text cursor on as it begins, before its first read of a key; a state taken at the announcement
+// alone came before that in a page (found 2026-11-28 by Civil War Strategy's Hall of Fame question). `before` is
+// the count read before the last look that did not yet see the announcement, so a read between the announcement
+// and this thread's look at it is not missed.
+void wait_for_read(uint64_t before) {
+    if (before == 0)
+        return; // QB64pe's libqb: no count
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(read_limit_ms);
+    while (qb64rust_input_reads.load() == before && std::chrono::steady_clock::now() < until)
+        sleep_ms(1);
+}
+
 void prompt(const char *keys, uint32_t line, uint8_t expected, uint32_t limit_ms) {
     const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(limit_ms);
+    bool first = true;
+    uint64_t before = 0;
     for (;;) {
+        const uint64_t reads = qb64rust_input_reads.load();
         const uint8_t ahead = (uint8_t)(cmem[announced_at] - expected);
-        if (ahead == 0)
+        if (ahead == 0) {
+            // At the first look the announcement may be older than `reads`: then the next read is waited for.
+            wait_for_read(first ? reads : before);
             return;
+        }
+        first = false;
+        before = reads;
         if (ahead < 128)
             stop(125, keys, line, "the program announced more waits than the keys file has prompts");
         if (std::chrono::steady_clock::now() > until)

@@ -1,0 +1,20 @@
+0^-1: 0 
+2^-1: .5 
+INSTR(0): 2 
+INSTR(3, empty): 3 
+MID$(0): [abc]
+MID$(1, -1): []
+MID$(1, 0): []
+MID$(2): [bc]
+MID$ stmt 0: [abc]
+MID$ stmt 4: [abc]
+MID$ stmt 3: [abx]
+SPACE$(-1): 0 
+STRING$(-1): 0 
+STRING$(-1, s$): 0 
+STRING$(2, 256): 2 
+ERROR 255: [error 255 ]
+
+Runtime error: Out of stack space
+Enable $ErrorLocation:ON for source location details.
+ERROR 256: exit=0

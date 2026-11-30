@@ -1,4 +1,4 @@
-//! Tier 1 (`study\archive\19`): every corpus program parses without a panic and its tree prints back to the exact
+//! Tier 1 (`studies\archive\19`): every corpus program parses without a panic and its tree prints back to the exact
 //! bytes.
 
 use qb64rust_base::SourceMap;

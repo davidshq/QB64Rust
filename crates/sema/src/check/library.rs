@@ -1,4 +1,4 @@
-//! `DECLARE LIBRARY` blocks (design D1 of `m3-declare-library`; measured, `verification\v37_*`, `study\00` §5): pass
+//! `DECLARE LIBRARY` blocks (design D1 of `m3-declare-library`; measured, `verification\v37_*`, `studies\00` §5): pass
 //! 1 enters each block as a [`Library`] and each declaration in it as a [`Proc`] with an [`External`] part, where
 //! the block stands in the file: in the main module, a SUB, an included file. Calls of them go through the checks of
 //! every call (`proc.rs`); what differs is decided here.

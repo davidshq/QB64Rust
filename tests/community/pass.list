@@ -1,3 +1,4 @@
+akframework/aKFrameWork_Global.bas
 alien-alley/AlienAlley.bas
 all/9CODE386.BAS
 all/MIRA.BAS
@@ -154,6 +155,7 @@ draw/includes/QB64_GJ_LIB/GLSL/GLSL-TEST.BAS
 draw/includes/QB64_GJ_LIB/INPUT/LIGHTBAR.BAS
 draw/includes/QB64_GJ_LIB/INPUT/LIGHTBAR32.BAS
 draw/includes/QB64_GJ_LIB/LAYOUT/LAYOUT-TEST.BAS
+draw/includes/QB64_GJ_LIB/PIPEPRINT/PIPEPRINT.BAS
 draw/includes/QB64_GJ_LIB/PRESSURE_DEVICE/PRESSURE_DEVICE-EXAMPLE.BAS
 draw/includes/QB64_GJ_LIB/PRESSURE_DEVICE/PRESSURE_DEVICE-TEST.BAS
 draw/includes/QB64_GJ_LIB/PSD/PSD.BAS
@@ -162,6 +164,7 @@ draw/includes/QB64_GJ_LIB/STEAM/STEAM-TEST.BAS
 draw/includes/QB64_GJ_LIB/STRINGS/STRINGS.BAS
 draw/includes/QB64_GJ_LIB/SYS/SYS.BAS
 draw/includes/QB64_GJ_LIB/VECT2D/VECT2D.BAS
+draw/includes/QB64_GJ_LIB/_OPTION_TEST.bas
 final-quest-2/GLOBEDIT.BAS
 final-quest-2/LEVEL.BAS
 fzxngn/fzxDemo/GLINI.bas
@@ -707,6 +710,7 @@ inform-pe/examples/EncryptDecrypt/EncryptDecrypt.bas
 inform-pe/examples/Fahrenheit-Celsius/Fahrenheit-Celsius.bas
 inform-pe/examples/Fireworks2/Fireworks.bas
 inform-pe/examples/GIFPlaySample/GIFPlaySample.bas
+inform-pe/examples/GX-Map-Maker/MapMaker.bas
 inform-pe/examples/GravitationSimulation/GravitationSimulation.bas
 inform-pe/examples/InFormPaint/InFormPaint.bas
 inform-pe/examples/InsideOutsideTriangle/Inside-Outside Triangle.bas
@@ -793,6 +797,7 @@ mplayer64/inform-pe/examples/EncryptDecrypt/EncryptDecrypt.bas
 mplayer64/inform-pe/examples/Fahrenheit-Celsius/Fahrenheit-Celsius.bas
 mplayer64/inform-pe/examples/Fireworks2/Fireworks.bas
 mplayer64/inform-pe/examples/GIFPlaySample/GIFPlaySample.bas
+mplayer64/inform-pe/examples/GX-Map-Maker/MapMaker.bas
 mplayer64/inform-pe/examples/GravitationSimulation/GravitationSimulation.bas
 mplayer64/inform-pe/examples/InFormPaint/InFormPaint.bas
 mplayer64/inform-pe/examples/InsideOutsideTriangle/Inside-Outside Triangle.bas
@@ -1025,6 +1030,13 @@ qb64-pe-museum/AshishKingdom/Demos/lightandmaterial.bas
 qb64-pe-museum/AshishKingdom/GUI-Menu-Bar/GUIMenubar_Global.bas
 qb64-pe-museum/AshishKingdom/GUI-Menu-Bar/Menu_Testing_1.bas
 qb64-pe-museum/AshishKingdom/Hunter-Revenge/main.bas
+qb64-pe-museum/AshishKingdom/aKFrameWork/demo/demo_animation.bas
+qb64-pe-museum/AshishKingdom/aKFrameWork/demo/demo_colorpicker.bas
+qb64-pe-museum/AshishKingdom/aKFrameWork/demo/demo_form.bas
+qb64-pe-museum/AshishKingdom/aKFrameWork/demo/demo_progressbar.bas
+qb64-pe-museum/AshishKingdom/aKFrameWork/demo/demo_tooltip.bas
+qb64-pe-museum/AshishKingdom/aKFrameWork/include/aKFrameWork_Global.bas
+qb64-pe-museum/AshishKingdom/aKFrameWork/include/aKFrameWork_Method.bas
 qb64-pe-museum/AshishKingdom/p5js.bas/Samples/2D Rendering/arc.bas
 qb64-pe-museum/AshishKingdom/p5js.bas/Samples/2D Rendering/bezier.bas
 qb64-pe-museum/AshishKingdom/p5js.bas/Samples/2D Rendering/circles and mouse.bas
@@ -1271,6 +1283,7 @@ qb64-pe-museum/PeterSwinkels/Midi-Player/include/adlib.bas
 qb64-pe-museum/Petr/3DMEaP/3DM.bas
 qb64-pe-museum/Petr/Demos/Next MAPTRIANGLE 3D demo.bas
 qb64-pe-museum/Petr/Petr3D/Petr3D.bas
+qb64-pe-museum/RETROQB45/QDigger/ARCTIC.BAS
 qb64-pe-museum/RETROQB45/QDigger/MKLEV.BAS
 qb64-pe-museum/RETROQB45/QDigger/QDIGGER.BAS
 qb64-pe-museum/RETROQB45/QDigger/QDIGGERE.BAS
@@ -1410,6 +1423,7 @@ qb64-pe-museum/a740g/Condense/condense.bas
 qb64-pe-museum/a740g/Demos/Ball.bas
 qb64-pe-museum/a740g/Demos/DoomFire.bas
 qb64-pe-museum/a740g/Demos/FlyingToasters.bas
+qb64-pe-museum/a740g/Demos/NeonLights.bas
 qb64-pe-museum/a740g/Demos/PaletteRotation.bas
 qb64-pe-museum/a740g/Demos/Plasma.bas
 qb64-pe-museum/a740g/Demos/Snow.bas
@@ -1433,14 +1447,37 @@ qb64-pe-museum/jtmunn/QBASCII/QBASCII.BAS
 qb64-pe-museum/kc8rwr/Schemat/schemat.bas
 qb64-pe-museum/magicaros/FakeCPU/MYCPU.bas
 qb64-pe-museum/magicaros/FakeCPU/weirdtest.bas
+qb64-pe-museum/mechatronic3000/QBPool/Pool/poolMethods.bas
+qb64-pe-museum/mechatronic3000/QBPool/Pool/poolSceneBuild.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/body/bodyCreate.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/body/bodyInit.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/body/bodyTools.bas
 qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/body/misc.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/body/shape.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/fxzNGNHeader.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/inputDevices/inputDevices.bas
 qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/math/impulseMath.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/math/matrix2d.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/math/misc.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/math/vector.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/network/network.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/objectManager/objectManager.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/physics/collision.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/physics/collisionQuery.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/physics/impulse.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/physics/joint.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/rendering/camera.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/rendering/rendering.bas
 qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/rendering/textureLoad.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/typesAndConstants/fzxNGNArrays.bas
 qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/typesAndConstants/fzxNGNConst.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/typesAndConstants/fzxNGNShared.bas
 qb64-pe-museum/mechatronic3000/QBPool/fzxNGN/typesAndConstants/fzxNGNTypes.bas
 qb64-pe-museum/mechatronic3000/QBPool/fzxNGN_QBPOOL.bas
+qb64-pe-museum/mechatronic3000/QBPool/fzxNGN_QBPOOL_NET.bas
 qb64-pe-museum/mechatronic3000/Untitled-Rougelike/RougeLike_1_4.bas
 qb64-pe-museum/mennonite/Demos/sinecube.bas
+qb64-pe-museum/mkilgore/ftp_client/FTP_V96-main.bas
 qb64-pe-museum/mkilgore/gui_library/gui_example.bas
 qb64-pe-museum/morwic/QBasic-Nventory/NVENTORY.BAS
 qb64-pe-museum/musicman3569/ASCIIMAN/ASCIIMAN.BAS
@@ -1876,12 +1913,34 @@ qb64-samples/consolidated/QB64-SpriteLib/mario.bas
 qb64-samples/consolidated/QB64-SpriteLib/mario2.bas
 qb64-samples/consolidated/QBCrypt/QBCRYPT.BAS
 qb64-samples/consolidated/QBMenu/QBMENU.BAS
+qb64-samples/consolidated/QBPool/Pool/poolMethods.bas
+qb64-samples/consolidated/QBPool/Pool/poolSceneBuild.bas
+qb64-samples/consolidated/QBPool/fzxNGN/body/bodyCreate.bas
+qb64-samples/consolidated/QBPool/fzxNGN/body/bodyInit.bas
+qb64-samples/consolidated/QBPool/fzxNGN/body/bodyTools.bas
 qb64-samples/consolidated/QBPool/fzxNGN/body/misc.bas
+qb64-samples/consolidated/QBPool/fzxNGN/body/shape.bas
+qb64-samples/consolidated/QBPool/fzxNGN/fxzNGNHeader.bas
+qb64-samples/consolidated/QBPool/fzxNGN/inputDevices/inputDevices.bas
 qb64-samples/consolidated/QBPool/fzxNGN/math/impulseMath.bas
+qb64-samples/consolidated/QBPool/fzxNGN/math/matrix2d.bas
+qb64-samples/consolidated/QBPool/fzxNGN/math/misc.bas
+qb64-samples/consolidated/QBPool/fzxNGN/math/vector.bas
+qb64-samples/consolidated/QBPool/fzxNGN/network/network.bas
+qb64-samples/consolidated/QBPool/fzxNGN/objectManager/objectManager.bas
+qb64-samples/consolidated/QBPool/fzxNGN/physics/collision.bas
+qb64-samples/consolidated/QBPool/fzxNGN/physics/collisionQuery.bas
+qb64-samples/consolidated/QBPool/fzxNGN/physics/impulse.bas
+qb64-samples/consolidated/QBPool/fzxNGN/physics/joint.bas
+qb64-samples/consolidated/QBPool/fzxNGN/rendering/camera.bas
+qb64-samples/consolidated/QBPool/fzxNGN/rendering/rendering.bas
 qb64-samples/consolidated/QBPool/fzxNGN/rendering/textureLoad.bas
+qb64-samples/consolidated/QBPool/fzxNGN/typesAndConstants/fzxNGNArrays.bas
 qb64-samples/consolidated/QBPool/fzxNGN/typesAndConstants/fzxNGNConst.bas
+qb64-samples/consolidated/QBPool/fzxNGN/typesAndConstants/fzxNGNShared.bas
 qb64-samples/consolidated/QBPool/fzxNGN/typesAndConstants/fzxNGNTypes.bas
 qb64-samples/consolidated/QBPool/fzxNGN_QBPOOL.bas
+qb64-samples/consolidated/QBPool/fzxNGN_QBPOOL_NET.bas
 qb64-samples/consolidated/QBRnd/QBRND.BAS
 qb64-samples/consolidated/QBZerk/QBzerk.bas
 qb64-samples/consolidated/QBasic-Beautifier/qbb.bas
@@ -1889,6 +1948,7 @@ qb64-samples/consolidated/QBasic-Nventory/NVENTORY.BAS
 qb64-samples/consolidated/QBlocks/QBLOCKS.BAS
 qb64-samples/consolidated/QBricks/QBRICKS.BAS
 qb64-samples/consolidated/QCards/QCARDS.BAS
+qb64-samples/consolidated/QDigger/ARCTIC.BAS
 qb64-samples/consolidated/QDigger/MKLEV.BAS
 qb64-samples/consolidated/QDigger/QDIGGER.BAS
 qb64-samples/consolidated/QDigger/QDIGGERE.BAS
@@ -2030,6 +2090,13 @@ qb64-samples/consolidated/Xplode Text/Xplode Text.bas
 qb64-samples/consolidated/Ya Tetris 2/Ya Tetris 2.bas
 qb64-samples/consolidated/Ya Tetris/Ya Tetris.bas
 qb64-samples/consolidated/Zodiac/zodiac4.bas
+qb64-samples/consolidated/aKFrameWork/demo/demo_animation.bas
+qb64-samples/consolidated/aKFrameWork/demo/demo_colorpicker.bas
+qb64-samples/consolidated/aKFrameWork/demo/demo_form.bas
+qb64-samples/consolidated/aKFrameWork/demo/demo_progressbar.bas
+qb64-samples/consolidated/aKFrameWork/demo/demo_tooltip.bas
+qb64-samples/consolidated/aKFrameWork/include/aKFrameWork_Global.bas
+qb64-samples/consolidated/aKFrameWork/include/aKFrameWork_Method.bas
 qb64-samples/consolidated/bigflame/bigflame.bas
 qb64-samples/consolidated/nfl/nfl.bas
 qb64-samples/consolidated/nobreak/nobreak.bas
@@ -2178,6 +2245,7 @@ qb64-samples/consolidated/test.bas
 qb64-samples/consolidated/tetris1/tetris1.bas
 qb64-samples/consolidated/tetris2/tetris2.bas
 qb64-sqlite/sqlite_helpers.bas
+qb64-sqlite/test.bas
 qb64/LuckBasicQB64-cleanup2.bas
 qb64_gj_lib/ADV_COLOR_PICKER/ACP-PROBE.BAS
 qb64_gj_lib/ADV_COLOR_PICKER/ACP-TEST.BAS
@@ -2210,6 +2278,7 @@ qb64_gj_lib/GLSL/GLSL-TEST.BAS
 qb64_gj_lib/INPUT/LIGHTBAR.BAS
 qb64_gj_lib/INPUT/LIGHTBAR32.BAS
 qb64_gj_lib/LAYOUT/LAYOUT-TEST.BAS
+qb64_gj_lib/PIPEPRINT/PIPEPRINT.BAS
 qb64_gj_lib/PRESSURE_DEVICE/PRESSURE_DEVICE-EXAMPLE.BAS
 qb64_gj_lib/PRESSURE_DEVICE/PRESSURE_DEVICE-TEST.BAS
 qb64_gj_lib/PSD/PSD.BAS
@@ -2219,6 +2288,7 @@ qb64_gj_lib/STRINGS/STRINGS.BAS
 qb64_gj_lib/SWATCH/SWATCH-TEST.BAS
 qb64_gj_lib/SYS/SYS.BAS
 qb64_gj_lib/VECT2D/VECT2D.BAS
+qb64_gj_lib/_OPTION_TEST.bas
 qb64_opengl_demos/360_Degree_Image.bas
 qb64_opengl_demos/3D Boxes.bas
 qb64_opengl_demos/3D Particles.bas
@@ -2254,9 +2324,43 @@ qb64_opengl_demos/Spot_Lights.bas
 qb64_opengl_demos/The_Joyful_Programmer's_Site_Top_Animation_By_Ashish_In _QB64.bas
 qb64_opengl_demos/menger_sponge.bas
 qb64_opengl_demos/text_rendering.bas
+qb64guitools/QB64GuiTools/dev_storage/FSRemapTests.bas
 qb64guitools/QB64GuiTools/dev_storage/FindVersions.bas
+qb64guitools/QB64GuiTools/dev_storage/SymbolTests.bas
+qb64guitools/QB64GuiTools/src_CuttingCalc/CuttingCalc.bas
+qb64guitools/QB64GuiTools/src_GTPrefsEditor/GTPrefsEditor.bas
+qb64guitools/QB64GuiTools/src_GuiApp/GuiApp.bas
+qb64guitools/QB64GuiTools/src_GuiAppDemo/GuiAppDemo.bas
+qb64guitools/QB64GuiTools/src_INetRadio/INetRadio.bas
+qb64guitools/QB64GuiTools/src_LogicTrainer/LogicTrainer.bas
+qb64guitools/QB64GuiTools/src_LogicTrainerBig/LogicTrainerBig.bas
+qb64guitools/QB64GuiTools/src_MakeCARR/MakeCARR.bas
+qb64guitools/QB64GuiTools/src_MakeDATA/MakeDATA.bas
+qb64guitools/QB64GuiTools/src_MultiWinDemo/MultiWinDemo.bas
+qb64guitools/QB64GuiTools/src_TabToolbarDemo/TabToolbarDemo.bas
+qb64library/QB64Library/B64-Coding/example/Base64-HowTo.bas
+qb64library/QB64Library/DES56-Crypt/example/DES56-HowTo.bas
+qb64library/QB64Library/DRF-Polygons/example/3dFuncPlot.bas
+qb64library/QB64Library/DRF-Polygons/example/FractalMountains.bas
+qb64library/QB64Library/DRF-Polygons/example/Polygons-HowTo.bas
 qb64library/QB64Library/FindVersions.bas
 qb64library/QB64Library/IMG-Support/example/AsciiArtDemo.bas
+qb64library/QB64Library/IMG-Support/example/Circles.bas
+qb64library/QB64Library/IMG-Support/example/ColorSpin.bas
+qb64library/QB64Library/IMG-Support/example/ImgProcDemo.bas
+qb64library/QB64Library/IMG-Support/example/RotatePolygon.bas
+qb64library/QB64Library/LZW-Compress/example/CRC32-HowTo.bas
+qb64library/QB64Library/LZW-Compress/example/LZW-HowTo.bas
+qb64library/QB64Library/MD5-Hash/example/MD5-HowTo.bas
+qb64library/QB64Library/QB-Debug/example/Debug-HowTo.bas
+qb64library/QB64Library/QB-StdLibs/example/StdLibs-HowTo.bas
+qb64library/QB64Library/QB-StdLibs/example/StdLibs-Test.bas
+qb64library/QB64Library/RS-Includes/example/Phonebook.bas
+qb64library/QB64Library/SB-Storage/example/BinaryData.bas
+qb64library/QB64Library/SB-Storage/example/FuncParse.bas
+qb64library/QB64Library/SB-Storage/example/ShowSeek.bas
+qb64library/QB64Library/SB-Storage/example/SimplyText.bas
+qb64library/QB64Library/SHA2-Hash/example/SHA2-HowTo.bas
 qb64wrappers/SigilEx.bas
 qb64wrappers/SigilEx2.bas
 qb_wild/WILD.BAS
@@ -2649,6 +2753,7 @@ raster-master/Examples/qbasic/old demos/Ex2/SCREEN2.BAS
 raster-master/Examples/qbasic/original dos demos/DEMO1.BAS
 raster-master/Examples/qbasic/original dos demos/DEMO2.BAS
 raster-master/Examples/turbo and power basic/TBDEMO2.BAS
+raylib-64/example_2d_camera_platformer.bas
 raylib-64/example_3d_camera_first_person.bas
 raylib-64/example_background_scrolling.bas
 raylib-64/example_basic_window.bas
@@ -2663,6 +2768,7 @@ raylib-64/example_models_loading_gltf.bas
 raylib-64/example_module_playing.bas
 raylib-64/example_particles_blending.bas
 raylib-64/example_physics.bas
+raylib-64/example_random_sequence.bas
 raylib-64/example_shaders_postprocessing.bas
 raylib-64/include/raylib.bas
 resources/Libraries/SMcNeill/Toolbox/Samples/BorderWidth.bas
@@ -2990,17 +3096,40 @@ resources/Samples/QB64-SpriteLib/collision.bas
 resources/Samples/QB64-SpriteLib/mario.bas
 resources/Samples/QB64-SpriteLib/mario2.bas
 resources/Samples/QBLOCKS/QBLOCKS.BAS
+resources/Samples/QBPool/Pool/poolMethods.bas
+resources/Samples/QBPool/Pool/poolSceneBuild.bas
+resources/Samples/QBPool/fzxNGN/body/bodyCreate.bas
+resources/Samples/QBPool/fzxNGN/body/bodyInit.bas
+resources/Samples/QBPool/fzxNGN/body/bodyTools.bas
 resources/Samples/QBPool/fzxNGN/body/misc.bas
+resources/Samples/QBPool/fzxNGN/body/shape.bas
+resources/Samples/QBPool/fzxNGN/fxzNGNHeader.bas
+resources/Samples/QBPool/fzxNGN/inputDevices/inputDevices.bas
 resources/Samples/QBPool/fzxNGN/math/impulseMath.bas
+resources/Samples/QBPool/fzxNGN/math/matrix2d.bas
+resources/Samples/QBPool/fzxNGN/math/misc.bas
+resources/Samples/QBPool/fzxNGN/math/vector.bas
+resources/Samples/QBPool/fzxNGN/network/network.bas
+resources/Samples/QBPool/fzxNGN/objectManager/objectManager.bas
+resources/Samples/QBPool/fzxNGN/physics/collision.bas
+resources/Samples/QBPool/fzxNGN/physics/collisionQuery.bas
+resources/Samples/QBPool/fzxNGN/physics/impulse.bas
+resources/Samples/QBPool/fzxNGN/physics/joint.bas
+resources/Samples/QBPool/fzxNGN/rendering/camera.bas
+resources/Samples/QBPool/fzxNGN/rendering/rendering.bas
 resources/Samples/QBPool/fzxNGN/rendering/textureLoad.bas
+resources/Samples/QBPool/fzxNGN/typesAndConstants/fzxNGNArrays.bas
 resources/Samples/QBPool/fzxNGN/typesAndConstants/fzxNGNConst.bas
+resources/Samples/QBPool/fzxNGN/typesAndConstants/fzxNGNShared.bas
 resources/Samples/QBPool/fzxNGN/typesAndConstants/fzxNGNTypes.bas
 resources/Samples/QBPool/fzxNGN_QBPOOL.bas
+resources/Samples/QBPool/fzxNGN_QBPOOL_NET.bas
 resources/Samples/QBRICKS/QBRICKS.BAS
 resources/Samples/QBZerk/QBzerk.bas
 resources/Samples/QBasic-Beautifier/qbb.bas
 resources/Samples/QBasic-Nventory/NVENTORY.BAS
 resources/Samples/QCARDS/QCARDS.BAS
+resources/Samples/QDigger/ARCTIC.BAS
 resources/Samples/QDigger/MKLEV.BAS
 resources/Samples/QDigger/QDIGGER.BAS
 resources/Samples/QDigger/QDIGGERE.BAS
@@ -3025,6 +3154,13 @@ resources/Samples/TankDrum/tankdrum.bas
 resources/Samples/TicTacToeRing/tictactoering.bas
 resources/Samples/Untitled-Rougelike/RougeLike_1_4.bas
 resources/Samples/XE-Hex-Editor/xe.bas
+resources/Samples/aKFrameWork/demo/demo_animation.bas
+resources/Samples/aKFrameWork/demo/demo_colorpicker.bas
+resources/Samples/aKFrameWork/demo/demo_form.bas
+resources/Samples/aKFrameWork/demo/demo_progressbar.bas
+resources/Samples/aKFrameWork/demo/demo_tooltip.bas
+resources/Samples/aKFrameWork/include/aKFrameWork_Global.bas
+resources/Samples/aKFrameWork/include/aKFrameWork_Method.bas
 resources/Samples/qXed/bubblesort.bas
 resources/Samples/qXed/list.bas
 resources/Samples/qXed/qXed.BAS

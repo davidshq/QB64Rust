@@ -1,0 +1,9 @@
+1. after CLOSE []
+2. KILL open[error 55 ]
+ no error
+3. NAME open[error 55 ]
+ no error
+4. OPEN again[error 55 ]
+ no error
+5. OPEN again INPUT no error
+end

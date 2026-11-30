@@ -26,6 +26,12 @@ A literal with 8 to 16 significant digits, or one outside SINGLE's range with at
 A DOUBLE compared with a SINGLE is compared at SINGLE's precision.
 <!-- src: language/numeric-semantics "Comparisons"; verification\v17_g_ops -->
 
+## Differences
+
+From QuickBASIC 4.5: an unsuffixed decimal literal of up to 7 digits is a SINGLE there, so `x# = 1.1` stores
+`1.100000023841858`. QB64Rust stores `1.1`, as QB64pe does (`DIVERGENCES-QB45.md` Q-040).
+<!-- src: Q-040; verification\qb45\q45_literal_single -->
+
 ## Availability
 
 <!-- begin generated: availability -->

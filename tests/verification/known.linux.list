@@ -33,3 +33,4 @@ v58_f14_display_window	varies: _DESKTOPREFRESHRATE is 0 on Xvfb's virtual screen
 v70_i3_includeonce_name_case	windows: includes v70_inc/ONCE_CASE.BM, which Linux's case-sensitive file names make a missing file, not once_case.bm (D-065 is about Windows; not measured on Linux)
 v72_m_line_start	windows: CLS in a console program runs `cls`, which writes a form feed to a pipe; libqb writes ESC[2J and then ESC[1;1H elsewhere (libqb.cpp, qbg_sub_cls), as we do on Linux (not measured with QB64pe's Linux build)
 v72_m_line_start_r	windows: CLS in a console program runs `cls`, which writes a form feed to a pipe; libqb writes ESC[2J and then ESC[1;1H elsewhere (libqb.cpp, qbg_sub_cls), as we do on Linux (not measured with QB64pe's Linux build)
+v76_b1_icon_freed	windows: reads the window's icons with user32's SendMessageA (WM_GETICON); Linux has no user32 (not measured with QB64pe's Linux build)

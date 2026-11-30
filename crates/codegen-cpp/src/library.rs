@@ -1,4 +1,4 @@
-//! `DECLARE LIBRARY` (design D3 of `m3-declare-library`; measured, `verification\v37_*`, `study\00` §5): the headers
+//! `DECLARE LIBRARY` (design D3 of `m3-declare-library`; measured, `verification\v37_*`, `studies\00` §5): the headers
 //! and prototypes in `regsf.txt`, the pointers of `DYNAMIC` and `CUSTOMTYPE` functions set in `maindata.txt`, and the
 //! calls. Which files a block names is the driver's to find ([`Resolved`]); the emitter reads no file.
 
@@ -406,7 +406,7 @@ impl Emitter<'_> {
                 let ty = self.p.var(param).ty;
                 match a {
                     // A `STRING * n` member or element: a copy of its n bytes with a NUL after them, copied back
-                    // when the statement's expression ends (`study\39` row 10, `DIVERGENCES-QB64PE.md` D-044); the
+                    // when the statement's expression ends (`studies\39` row 10, `DIVERGENCES-QB64PE.md` D-044); the
                     // old compiler passes the place's own bytes, after which C reads on into the next member or
                     // element (`verification\v37_x66`, `v62_e1`, `e2`). The place is taken once. A variable of its
                     // own keeps its own bytes.

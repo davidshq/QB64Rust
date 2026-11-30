@@ -259,7 +259,7 @@ def rename(tokens: list[str]) -> list[str]:
     return out
 
 
-# Rule 9: the code of an always-on fix of `study\39` that the old compiler does not write (OpenSpec change
+# Rule 9: the code of an always-on fix of `studies\39` that the old compiler does not write (OpenSpec change
 # fixes-switch): a whole array's guard on a file's GET and PUT and its index test (row 7, D-042) read as what they
 # guard, the console selected again after RUN (row 14, D-046) dropped, and the _CAST helpers (row 16, D-047) read as
 # the value they convert.

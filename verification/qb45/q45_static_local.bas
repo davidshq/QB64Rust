@@ -1,4 +1,4 @@
-' QB 4.5 (row 4 of the crash-class rulings, study\39): STATIC in a SUB beside a shared
+' QB 4.5 (row 4 of the crash-class rulings, studies\39): STATIC in a SUB beside a shared
 ' main-module array of the same name and type, in QB 4.5's own form (STATIC a(), then DIM once).
 ' Whether the SUB's array is its own, kept between calls, and the shared one untouched.
 DECLARE SUB s ()

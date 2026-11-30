@@ -1,4 +1,4 @@
-//! `_ARRAYCOPY source TO destination` (design D1–D3 of `m3-arraycopy`; measured, `verification\v41_*`, `study\00`
+//! `_ARRAYCOPY source TO destination` (design D1–D3 of `m3-arraycopy`; measured, `verification\v41_*`, `studies\00`
 //! §5): the form, the arrays of both sides and the old compiler's compile-time checks in its order
 //! (`source\utilities\arrcpy.bm`). What runs is the IR's `Op::ArrayCopy`.
 

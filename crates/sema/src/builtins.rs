@@ -4,8 +4,8 @@
 //!
 //! The built-in table (`qb64rust_builtins`, generated from the old compiler's registrations) gives each function's
 //! slots, optional mask and plain return type. The old compiler special-cases about a third of the functions in
-//! `evaluatefunc` (`study\02` §5.5); each kind of special-casing is one [`Rule`]. The table is never edited: where it
-//! is wrong, a rule overrides it, citing the measurement (`verification\v20_*`, `study\00` §5).
+//! `evaluatefunc` (`studies\02` §5.5); each kind of special-casing is one [`Rule`]. The table is never edited: where it
+//! is wrong, a rule overrides it, citing the measurement (`verification\v20_*`, `studies\00` §5).
 //!
 //! Each call has a held type (the C++ type of the libqb call for the arguments' held types, so arithmetic on it is
 //! computed as in the old compiler) and a believed type (the old compiler's, which `PRINT`, `HEX$` and later
@@ -1185,7 +1185,7 @@ pub fn cpp_arithmetic(t: Ty) -> &'static str {
 
 /// The held type of a plain function whose libqb entry returns another C++ type than the table's return type says
 /// (the type the old compiler believes): `func_lof`, `func_loc` and `func_seek` return `int64` and are believed
-/// LONG, so arithmetic on them is computed in 64 bits (libqb's prototypes; `study\00` §5, "File functions").
+/// LONG, so arithmetic on them is computed in 64 bits (libqb's prototypes; `studies\00` §5, "File functions").
 fn held_override(callname: &str) -> Option<Ty> {
     match callname {
         "func_lof" | "func_loc" | "func_seek" => Some(Ty::I64),

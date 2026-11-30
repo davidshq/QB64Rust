@@ -1,5 +1,5 @@
 $CONSOLE:ONLY
-' v09: DIM / REDIM / STATIC / COMMON / ERASE statement semantics (study\10 section 1)
+' v09: DIM / REDIM / STATIC / COMMON / ERASE statement semantics (studies\10 section 1)
 ' Every runtime error is trapped, so no message box appears.
 COMMON SHARED cs()
 ON ERROR GOTO eh

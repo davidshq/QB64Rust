@@ -16,6 +16,12 @@ After `NAME "a.tmp" AS "b.tmp"`, the file is found as `b.tmp` and no longer as `
 It raises QB64pe's errors, as for a file that does not exist.
 <!-- src: language/file-io "File-system statements" -->
 
+## Differences
+
+From QuickBASIC 4.5: `NAME` of a file that is open raises error 55, "File already open", there. QB64Rust raises
+error 75 on Windows, as QB64pe (`DIVERGENCES-QB45.md` Q-053).
+<!-- src: Q-053; verification\qb45\q45_file_open_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

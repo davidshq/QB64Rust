@@ -25,7 +25,7 @@
 //! `static` in `maindata.txt` for the main module, per call in `dataK.txt`; none is declared inside a statement,
 //! so no `goto` crosses an initialisation.
 
-// A new type or operator must be handled everywhere, not fall into a `_ =>` arm (study\archive\21).
+// A new type or operator must be handled everywhere, not fall into a `_ =>` arm (studies\archive\21).
 #![warn(clippy::wildcard_enum_match_arm)]
 
 // The emitter by concern (design D6 of `m2-core-builtins`): each module adds the `Emitter` methods of its part.
@@ -45,6 +45,7 @@ mod order;
 mod owner;
 mod place;
 mod procs;
+mod quickbasic_args;
 mod stmt;
 mod trace;
 mod value;
@@ -445,7 +446,7 @@ struct Emitter<'a> {
     runs: u32,
     run_lines: String,
     /// A procedure of the program holds a `RUN` that starts the program again (not `RUN file$`): the active procedures
-    /// are left first, and the main module runs it (`study\39` row 14, `DIVERGENCES-QB64PE.md` D-046; `stmt.rs`
+    /// are left first, and the main module runs it (`studies\39` row 14, `DIVERGENCES-QB64PE.md` D-046; `stmt.rs`
     /// `Op::Run`). Only then is the code of that unwind written.
     unwind: bool,
     /// Handler labels; handler number N is entry N - 1.

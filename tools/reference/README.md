@@ -1,7 +1,7 @@
 # The language reference's tool
 
 `reference.py` lists the words the language reference needs, gathers what the repository knows about each one,
-fills the parts of a page that come from data, and checks the rest. The plan is `study\49`; the OpenSpec change
+fills the parts of a page that come from data, and checks the rest. The plan is `studies\49`; the OpenSpec change
 is `language-reference`, whose `tasks.md` holds the batches.
 
 The pages are in `docs\reference\entries\`, one per word. The examples are in `tests\reference\examples\`, one
@@ -40,7 +40,7 @@ must not be copied (`DECISIONS.md` 2026-10-02).
 | `done` | The batches whose pages must all exist. `--check` fails on a missing page of a batch named here |
 | `pilot` | Pages required whatever `done` says |
 | `compounds` | Two words that are one statement (`LINE INPUT`). The first word alone does not match them |
-| `batches` | The name of each batch of `study\49` §7 |
+| `batches` | The name of each batch of `studies\49` §7 |
 | `spec_batch` | The batch of each spec. A word goes to the batch of the spec that names it most |
 | `prefix` | The batch of every word that starts so (`_SND`, `_MOUSE`) |
 | `area` | The batch of one word, where neither a prefix nor the specs give it rightly |

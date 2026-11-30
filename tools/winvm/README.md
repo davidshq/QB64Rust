@@ -241,7 +241,8 @@ This removes the cache disk too, so the first run after it copies the clone in a
 ## A game port's run
 
 `game.ps1` runs one command of a game's repo in the suites VM, for a run too large for the host (`CLAUDE.md`,
-working rule 6). The game must be beside this repo. From this repo's folder, in PowerShell:
+working rule 6). The game must be beside this repo. From this repo's folder, in PowerShell (the example's
+`tests/web` is on the game's branch `qbjs-web` only, since 2026-11-28):
 
 ```
 .\tools\winvm\game.ps1 -Game ..\civil-war-strategy -With qbjs -Include tests/web/node_modules `

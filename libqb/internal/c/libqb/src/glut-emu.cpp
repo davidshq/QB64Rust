@@ -110,8 +110,8 @@ class GLUTEmu {
         int32_t largeImageHandle;
         int32_t smallImageHandle;
 
-        MessageWindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle)
-            : Message(false), largeImageHandle(largeImageHandle), smallImageHandle(smallImageHandle) {}
+        MessageWindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle, bool wait = true)
+            : Message(wait), largeImageHandle(largeImageHandle), smallImageHandle(smallImageHandle) {}
 
         void Execute() override {
             GLUTEmu::Instance().WindowSetIcon(largeImageHandle, smallImageHandle);
@@ -522,10 +522,16 @@ class GLUTEmu {
 
                     // Get the current window content scale and set a callback to track changes
                     glfwGetWindowContentScale(window, &windowScaleX, &windowScaleY);
+#ifdef QB64_WINDOWS
+                    // On Windows GLFW's screen coordinates are pixels already.
+                    windowScaleX = windowScaleY = 1.0f;
+#endif
                     glfwSetWindowContentScaleCallback(window, [](GLFWwindow *win, float xScale, float yScale) {
                         auto *instance = reinterpret_cast<GLUTEmu *>(glfwGetWindowUserPointer(win));
+#ifndef QB64_WINDOWS
                         instance->windowScaleX = xScale;
                         instance->windowScaleY = yScale;
+#endif
                         instance->monitor = instance->WindowGetCurrentMonitorInfo();
 
                         libqb_log_trace("Window content scale changed to (%fx%f)", xScale, yScale);
@@ -936,7 +942,11 @@ class GLUTEmu {
     }
 
     [[nodiscard]] bool WindowIsFocused() const {
+#ifdef QB64_EMSCRIPTEN
+        return true;
+#else
         return isWindowFocused;
+#endif
     }
 
     void WindowSetFloating(bool floating) {
@@ -1901,6 +1911,10 @@ class GLUTEmu {
             const auto *mode = glfwGetVideoMode(best);
             if (mode != nullptr) {
                 glfwGetMonitorContentScale(best, &monitorScaleX, &monitorScaleY);
+#ifdef QB64_WINDOWS
+                // On Windows GLFW's video mode and positions are in pixels already.
+                monitorScaleX = monitorScaleY = 1.0f;
+#endif
                 screenMode = {static_cast<int>(std::round(mode->width * monitorScaleX)), static_cast<int>(std::round(mode->height * monitorScaleY)),
                               mode->refreshRate};
             }
@@ -2363,8 +2377,13 @@ std::string GLUTEmu_WindowGetTitle() {
 void GLUTEmu_WindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle) {
     if (GLUTEmu::Instance().MessageIsMainThread()) {
         GLUTEmu::Instance().WindowSetIcon(largeImageHandle, smallImageHandle);
+    } else if (GLUTEmu::Instance().MainLoopIsRunning()) {
+        GLUTEmu::MessageWindowSetIcon msg(largeImageHandle, smallImageHandle);
+        GLUTEmu::Instance().MessageQueue(&msg);
+        msg.WaitForResponse();
     } else {
-        GLUTEmu::Instance().MessageQueue(new GLUTEmu::MessageWindowSetIcon(largeImageHandle, smallImageHandle));
+        // No main loop yet ($SCREENHIDE): nothing would answer, so queue the change for when the window is shown
+        GLUTEmu::Instance().MessageQueue(new GLUTEmu::MessageWindowSetIcon(largeImageHandle, smallImageHandle, false));
     }
 }
 

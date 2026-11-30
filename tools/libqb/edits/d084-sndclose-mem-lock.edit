@@ -1,0 +1,30 @@
+# _SNDCLOSE frees the mem lock of _MEMSOUND at once, on the program's thread (DIVERGENCES-QB64PE.md D-084). QB64pe
+# only marks the sound for auto-kill, and AudioEngine::Update frees the lock later, on the main loop's thread. The
+# pool of mem locks is not thread-safe, so that free can race new_mem_lock and free_mem_lock on the program's thread
+# and make unrelated _MEM blocks invalid (QB64pe issue 811). Read from the source, not measured. So a _MEM of the
+# sound is invalid as soon as _SNDCLOSE returns, even if the sound plays on. Update then finds no lock to free. The
+# fix is QB64pe's commit 996668229 (pull request 812). QB64pe holds soundHandlesMutex around it, which came with
+# its commit 50c371e13 and is not in this copy. Here memLockOffset is cleared, then the lock is freed, then
+# autoKill is set: Update reads memLockOffset only for a handle marked autoKill, so it never sees a freed lock.
+file: internal/c/parts/audio/audio.cpp
+builtins: _SNDCLOSE _MEMSOUND
+--- old
+            // Simply set the autokill flag to true and let the sound loop handle disposing the sound
+            soundHandles[handle]->autoKill = true;
+        }
+    }
+--- new
+            // Invalidate any memsound stuff now, on the program thread. The mem lock pool is not thread-safe, so the lock must not be freed later by
+            // Update() on the main loop thread. Also, a _MEM must not stay valid while its buffer is about to be freed on another thread
+            if (soundHandles[handle]->memLockOffset) {
+                auto memLock = (mem_lock *)soundHandles[handle]->memLockOffset;
+                soundHandles[handle]->memLockId = INVALID_MEM_LOCK;
+                soundHandles[handle]->memLockOffset = nullptr;
+                free_mem_lock(memLock);
+            }
+
+            // Simply set the autokill flag to true and let the sound loop handle disposing the sound
+            soundHandles[handle]->autoKill = true;
+        }
+    }
+--- end

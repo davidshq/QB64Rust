@@ -12,7 +12,7 @@ The new compiler, `qb64rust`. One crate per pipeline stage, so the layering is e
 | `ir` | `qb64rust-ir` | The ABI-neutral IR (no libqb names, no C types: procedures, storage classes, places and their store rules, handlers and `RESUME` as statement-level rules; values, places and arguments are `sema`'s typed tree) and its lowering from the typed tree; `validate` checks its structure |
 | `codegen-cpp` | `qb64rust-codegen-cpp` | IR to the fragments `qbx.cpp` includes (`global.txt`, `main0.txt`, ...): `lib.rs` the entry points and the fragment set, one module per concern adding the emitter's methods (`names.rs`: C types, identifiers, labels, literals, `#line`; `coverage.rs`: the counters of `--coverage`; `trace.rs` and `trace_rt.h`: the record calls of `--trace-values` and their run-time part; `debug.rs`: the debug symbol file of `--debug`; `decl.rs`: sizes, declarations, allocation, temporaries; `procs.rs`: procedures, bodies, labels, `retK.txt`; `stmt.rs`: operations and stores; `place.rs`: places; `value.rs`: values and procedure arguments; `builtins.rs`: built-in calls; `owner.rs`: values that own dynamic member arrays; `order.rs`: the order of the parts of one expression or call, the same on every platform, OpenSpec change `eval-order-left-to-right`) |
 | `format` | `qb64rust-format` | The layout of a parsed and checked program, `qb64rust -y` (OpenSpec change `m5b-formatter`; spec `compiler/format`): the line pass with the indent level, labels, `:` and comments (`walk.rs`), the statements by family (`stmt\`: control flow, declarations, I/O, metacommands, SUB calls and built-in statements by their templates), expressions (`expr.rs`, `fixoperationorder$`'s layout and its sign rules), the spelling of keywords (`words.rs`, written by `tools\format\layout_words.py`), built-ins and names as the symbol table's definitions spell them (`fmt.rs`), and the last step, a port of `apply_layout_indent$` (`apply.rs`); the layout settings are `base`'s (`layout.rs`) |
-| `lsp` | `qb64rust-lsp` | The language server (`qb64rust lsp`, OpenSpec change `m2-language-server`): the message loop with debounce, a parse worker and cancellation (`server.rs`), one program's parse with included files from open documents first (`analysis.rs`), the encoding boundary (`encoding.rs`: tables generated from `iconv-lite` by `tools\encodings\gen_tables.js`, UTF-16 columns), `file:` URIs (`uri.rs`), the check (`qb64rust/check`: the whole front end, a function the driver passes to `serve`), formatting of a document or a range (the driver's formatter, passed beside the check as `Hooks`; settings from `initializationOptions.format` and `workspace/didChangeConfiguration`), and the features from the trees alone: diagnostics, document symbols (`symbols.rs`), folding ranges (`folding.rs`), go to definition for procedures and labels (`definition.rs`) |
+| `lsp` | `qb64rust-lsp` | The language server (`qb64rust lsp`, OpenSpec change `m2-language-server`): the message loop with debounce, a parse worker and cancellation (`server.rs`), one program's parse with included files from open documents first (`analysis.rs`), the encoding boundary (`encoding.rs`: tables generated from `iconv-lite` by `tools\encodings\gen_tables.js`, UTF-16 columns), `file:` URIs (`uri.rs`), the check (`qb64rust/check`: the whole front end, a function the driver passes to `serve`), formatting of a document or a range (the driver's formatter, passed beside the check as `Hooks`; settings from `initializationOptions.format` and `workspace/didChangeConfiguration`), and the features from the trees alone: diagnostics, document symbols (`symbols.rs`), folding ranges (`folding.rs`), go to definition for procedures and labels (`definition.rs`), include links (`links.rs`), and signature help from the text before the cursor (`signature.rs`) |
 | `dap` | `qb64rust-dap` | The debug adapter (`qb64rust dap`, OpenSpec change `m5-dap-proxy`): a proxy in front of the toolchain's `lldb-dap` that reads the debug symbol file and speaks BASIC; the framing (`wire.rs`), the loop with its `seq` maps and blocking internal requests (`proxy.rs`), the symbol file (`symbols.rs`), `launch` and stop on entry (`launch.rs`), its own breakpoints and the error stop (`breakpoints.rs`, texts in `errors.rs`), BASIC frames and the one thread (`stack.rs`), stepping by BASIC line (`step.rs`), variables read from memory (`vars.rs`, shown by `format.rs`), evaluate, set value, data breakpoints and set next line (`eval.rs`) |
 | `driver` | `qb64rust-driver` | The `qb64rust` binary: command line, pipeline, the file loader for included files (`FileLoader`), build through the copy of libqb's `Makefile` (`libqb\`) with the C++ toolchain `toolchain.rs` finds, and `qb64rust toolchain install` that installs it; `qb64rust lsp` starts the language server, passing it `check_for_server` (the front end after the parse, `check_program`, the CLI's own); `qb64rust dap` the debug adapter, with the toolchain's `lldb-dap` |
 | `difftest` | `qb64rust-difftest` | Not part of the compiler: the generator of the differential programs in `tests\differential` (binary `qb64rust-difftest`, `gen [--check]`; design D2 of `m2-numeric-types`, `tests\differential\README.md`): the numeric type list with each type's `AS` name, literal suffix and value slots (extremes, -1, 0, 1, two seeded random values from a fixed-seed xorshift), the operators and the exclusions; `for_sema` maps every `sema::Ty` exhaustively, so a new numeric type fails its build until the generator covers it |
@@ -34,7 +34,7 @@ reads the parser's trees only, so the live parse cannot report anything `sema` d
 `m2-language-server`); a check runs the rest of the front end through the function the driver hands the server
 (`qb64rust_lsp::Check`, design D2 of `extension-diagnostics`), so `lsp` still does not depend on `sema`.
 
-Source is bytes throughout (`study\archive\15` §1): files are never converted to `str`; positions are byte offsets;
+Source is bytes throughout (`studies\archive\15` §1): files are never converted to `str`; positions are byte offsets;
 columns in diagnostics are byte columns. A real error whose wording by the old compiler is known from recorded
 output is followed by `note: QB64pe: <its wording>` (`base\src\old_wording.rs`, the table written by
 `tools\diagnostics\old_wording.py`; `m3-old-wording-notes`). A program built here writes the rows of
@@ -43,7 +43,7 @@ output is followed by `note: QB64pe: <its wording>` (`base\src\old_wording.rs`, 
 ## Lints
 
 `cargo clippy --workspace --all-targets -- -D warnings` must be clean (CI runs it). Beyond the defaults
-(`study\archive\21`):
+(`studies\archive\21`):
 
 - `sema`, `ir`, `codegen-cpp`: no `_ =>` arm on an enum (`wildcard_enum_match_arm`). List the variants; where a
   default is right, say why in `#[expect(clippy::wildcard_enum_match_arm, reason = "...")]`. The lint sees only
@@ -215,11 +215,11 @@ cd ~/qb64rust && cargo build --release           # ~/qb64rust-full from the work
 ## What the compiler supports
 
 What a program may use, and how it behaves, is in the merged specs under `openspec\specs\` (one home per
-behaviour, `study\archive\31` item 2). How and where a change built it is in that change's `design.md` and `tasks.md`
+behaviour, `studies\archive\31` item 2). How and where a change built it is in that change's `design.md` and `tasks.md`
 (`openspec\changes\archive\`); what it left "not supported yet" on purpose is in `SOMEDAY.md` ("Deferred
 QB64pe features"); what the corpus and upstream programs still need is the demand report (`--report unsupported`, above). The
 catalogue this section held until 2026-10-16, with the code each feature lives in, is
-[`study\archive\support-record.md`](../study/archive/support-record.md) (closed: a new change adds nothing to it or here).
+[`studies\archive\support-record.md`](../docs/studies/archive/support-record.md) (closed: a new change adds nothing to it or here).
 
 | Area | Spec (`openspec\specs\…\spec.md`) |
 |---|---|
@@ -277,7 +277,7 @@ panics on purpose, for the CLI test only.
 
 ## Tests
 
-| Tier (`study\archive\19`) | Command | What |
+| Tier (`studies\archive\19`) | Command | What |
 |---|---|---|
 | 1 | `cargo test` | Unit tests; lexer and parser snapshots; symbol-table snapshots; `tests\frontend\` by mode line (included files under `tests\frontend\inc\`); every input set through the front end with its included files (`inputs.rs`: corpus, `tests\upstream`, snippets, `tests\differential`, the real programs of `tests\programs`, and from the clone `qbasic_testcases` and the old compiler's sources, `qb64pe.bas` through all its includes; no panic, exact round trip of every tree, the copy equals the clone, the three lists of `tests\upstream\README.md`); the programs of `tests\corpus\slice.list` without diagnostics; every program with an `.err` file rejected; reserved names of variables and procedures against the measured lists (`names.rs`); the seeded mutation test (`mutate.rs`); the command line; the differential programs equal to what the generator writes, each with its recording (`difftest\tests\fresh.rs`) |
 | 1 | `cargo test -p qb64rust-format`, `cargo test -p qb64rust-driver --test it format_oracle::` | The formatter: `apply_layout_indent$`'s steps (unit), each layout rule with `qb64pe -y`'s output for its input (`format\tests\rules.rs`); every recording of the format oracle (`tests\format\README.md`) formatted in process, equal to the recording, the same typed tree, and the same again when formatted twice (`format_oracle.rs`, about 1 s; `QB64RUST_FORMAT_DIFFS=<file>` writes every line that differs); it prints the statement forms no recording reaches |
@@ -386,7 +386,7 @@ The policy (decided 2026-10-07):
   the language server, their DAP equivalents for the debugger, `insta` for snapshots, `tempfile` for scratch
   folders that are deleted when a test fails.
 - No crate that takes source as `str` (`rowan`, `logos`, `ariadne`, `codespan-reporting`): source is bytes
-  (`study\archive\15` §1). No crate that replaces a pipeline stage or the analysis model (`salsa`; `DECISIONS.md`,
+  (`studies\archive\15` §1). No crate that replaces a pipeline stage or the analysis model (`salsa`; `DECISIONS.md`,
   2026-10-04).
 - Performance crates (`memchr`, `rustc-hash`, `indexmap`, `rayon`) only after a measurement shows the need.
 - A numeric crate where exact or high-precision arithmetic cannot reasonably be written here, guarded so that a
@@ -395,5 +395,5 @@ The policy (decided 2026-10-07):
 - Not needed at this size: `clap` (the flags copy `qb64pe`'s `-x`, `-z`, `-f:name=value`, about 80 lines by hand),
   `thiserror`/`anyhow` (driver errors are messages), per-file test runners (`libtest-mimic`: the harnesses already
   name each failing file and share one run over all inputs).
-- `cargo-deny` comes with the first dependency that is not build- or dev-only (`study\archive\21` item 7; added with the
+- `cargo-deny` comes with the first dependency that is not build- or dev-only (`studies\archive\21` item 7; added with the
   language server, 2026-10-08); it also enforces working rule 3 of `CLAUDE.md` (no GPL code by way of a crate).

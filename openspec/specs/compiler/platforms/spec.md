@@ -50,6 +50,12 @@ one expression, call or statement are evaluated, the Linux build SHALL follow th
 - **WHEN** a `$CONSOLE:ONLY` program prints `1, 2` on Linux
 - **THEN** the items are separated as QB64pe's Linux build separates them (D-011), not in 10-column zones
 
+#### Scenario: Comma zones on Windows when the output is a file
+- **WHEN** a `$CONSOLE:ONLY` program with `PRINT "a", "b", "c"` runs on Windows with its output sent to a file
+  or a pipe
+- **THEN** it writes `a        b         c`, the 10-column zones of the console, and ends; QB64pe's program
+  writes spaces without end (D-011, CLI test `print_comma_ends_when_the_output_is_no_console`)
+
 #### Scenario: The platform's name
 - **WHEN** a program prints `_OS$` on Linux x64
 - **THEN** it prints `[LINUX][64BIT]`

@@ -12,7 +12,7 @@ runner's `--record`.
 | `s03_float_to_int.bas` | Float to integer stores: half to even, SINGLE narrowing for INTEGER targets only, truncation to the target width; float to float stores |
 | `s04_division.bas` | `/` on integers (computed in `_FLOAT`, printed with 16 digits) and on SINGLE/DOUBLE operands |
 | `s05_instr.bas` | `INSTR` with and without the optional start; a start of 0 as the last statement (does it raise?) |
-| `s06_print_items.bas` | PRINT items: `;`, trailing `;`, auto-semicolon next to string literals, empty `PRINT`, mixed types, unary minus. No `,` items (they hang under a redirected `$CONSOLE`, `study\10` §2.2) |
+| `s06_print_items.bas` | PRINT items: `;`, trailing `;`, auto-semicolon next to string literals, empty `PRINT`, mixed types, unary minus. No `,` items (they hang under a redirected `$CONSOLE`, `studies\10` §2.2) |
 | `s07_cp437_bytes.bas` | Bytes 0x80–0xFF in string literals and comments, CRLF line ends (kept by `.gitattributes`) |
 
 `s08`–`s12` were written by the OpenSpec change `m2-procedures-and-errors` (2026-10-04) to pin
@@ -81,7 +81,7 @@ compiler (no `STRING$(n, "")`, no DOUBLE `ON n` beyond LONG).
 
 `s30`–`s34` were written by the OpenSpec change `m2-numeric-types` (2026-10-09, tasks 5.3, 5.4, 6.1, 7.2 and 8.5) to
 pin the new numeric types' declarations, literals and stores (`openspec/specs/language/numeric-semantics` as
-changed), the operator rules the differential programs corrected (`study/00` §5), fixed-length strings
+changed), the operator rules the differential programs corrected (`studies/00` §5), fixed-length strings
 (`language/fixed-length-strings`), and the new types in arrays, members, procedures, `FOR`, `SELECT CASE`, `CONST`
 and built-ins (the deltas of `arrays-and-types`, `procedures`, `control-flow`, `constants`, `builtin-functions`);
 recorded the same way. Each `_BIT * n` wider than 32 bits is declared first or
@@ -121,7 +121,7 @@ like `s41`, `s43` and `s44`, ends with `SYSTEM`. No `PRINT` comma on the console
 (2026-10-11, tasks 2.2, 3.2 and 3.3) to pin the default types (`language/default-types`), `OPTION BASE` and the
 type before the names (`language/arrays-and-types`) and a parser rule found on the way; recorded the same way. Each scenario of the spec that prints something
 is a numbered line of one of them. None ends a line with an underscore after a letter list: that joins the next
-line (measured, `study\00` §5).
+line (measured, `studies\00` §5).
 
 | Program | Covers |
 |---|---|

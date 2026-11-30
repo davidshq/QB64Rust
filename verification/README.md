@@ -1,10 +1,10 @@
 # Verification programs
 
 Small programs that measure what the old compiler (`qb64pe.exe` at the reference clone's commit) does, each
-recorded with its output. The facts the families up to `v45` establish are written in `study\archive\00-synthesis-completed.md` §5, which takes no
+recorded with its output. The facts the families up to `v45` establish are written in `studies\archive\00-synthesis-completed.md` §5, which takes no
 new facts since 2026-10-18 (`CLAUDE.md` working rule 7): a later family's facts are its recorded output, and its
 line here says what it shows. This file
-is the catalogue of the families, moved here from `CLAUDE.md`'s layout table on 2026-10-16 (`study\archive\30` §2).
+is the catalogue of the families, moved here from `CLAUDE.md`'s layout table on 2026-10-16 (`studies\archive\30` §2).
 A new family, or new numbers in one, gets a line here, not in `CLAUDE.md`.
 
 The new compiler is compared against these recordings by the same runner (`--suite verification` with
@@ -42,6 +42,8 @@ Linux recordings, and what each shows of Linux:
 - `v33_c03`, `c09`, `c10`: an exit code is its low 8 bits.
 - `v57_r*`: `RUN` of a program that is not there goes to the shell, which prints "not found", instead of error 53.
 - `v37`, `v58_e28`, `v63`: the library and console programs of their own lines above.
+- `v77_a1`: `KYBD:`, `CONS:` and `LPT1:` are ordinary files, colon included. Each opens in every mode and reads
+  back what was written, and the program removes them.
 
 **The wasm target** (OpenSpec change `wasm-console`). Nothing is recorded for it: a program built with
 `--target wasm` and run under Node is judged by the Linux recordings above. What its first whole-family run
@@ -55,7 +57,7 @@ what was seen:
 - `v49_b`, `v52_c`, `v58_s02`: Node's file system on a Windows host. `v58_e01`–`e04`, `e19`: a deep recursion
   ends in Node's `RangeError`, not error 256 (not explained yet).
 
-Small programs behind `study\09`, `study\10` and later measurements:
+Small programs behind `studies\09`, `studies\10` and later measurements:
 
 - `v13*`: type suffixes on DIMmed names
 - `v14*`, `v15*`: procedures, scopes, reserved names, errors
@@ -397,7 +399,7 @@ Small programs behind `study\09`, `study\10` and later measurements:
   compiler's reserved table and some built-ins, written by `v61_members.py` (refused, "Name already in use", the
   names with `HASHFLAG_TYPE`, `_OPERATOR`, `_CUSTOMSYNTAX` or `_XELEMENTNAME`; `AS`, `DATA`, `ELSE`, `REM` and `END`
   with other messages; a single leading underscore "Invalid name"; every other name taken)
-- `v62*`: the fixes, QB64pe's side of each always-on fix of `study\39`, measured as task 1.2 of `fixes-switch` (its
+- `v62*`: the fixes, QB64pe's side of each always-on fix of `studies\39`, measured as task 1.2 of `fixes-switch` (its
   `design.md`, D5): `a1`, `a2` `DIM` and `REDIM` with a count below zero under a handler ("Out of memory", which the
   handler does not receive; row 3); `b1` `STATIC a(5)` in a SUB beside a shared static array ("Duplicate
   definition" at the start; row 4); `c1`–`c5` an erased whole array used whole (row 7): `PRINT` gives 0, but `READ`
@@ -424,7 +426,7 @@ Small programs behind `study\09`, `study\10` and later measurements:
   out-of-range value is -2147483648; `_UNSIGNED LONG` through a 64-bit one; `_UNSIGNED _INTEGER64` as
   `a | (b AND (a < 0))` of the 64-bit conversions `a` of the value and `b` of the value less 2^63; row 16), `h2` the
   same values as constants (the C++ cast is undefined, and g++ folded each to another value)
-- `v63*`: the libqb fixes, QB64pe's side of each always-on fix of `study\39` that lives in libqb, measured as task
+- `v63*`: the libqb fixes, QB64pe's side of each always-on fix of `studies\39` that lives in libqb, measured as task
   1.2 of `libqb-fixes` (its `design.md`, D8): `a1`–`a5` console reads at the end of a redirected input (row 2):
   `LINE INPUT` and `INPUT` from the null device wait for ever (`a1`, `a5`), as does `LINE INPUT` on a last line with
   no newline (`a2`, its `.stdin` holds `abc`); `INPUT$` with no file number waits for ever even with data on its
@@ -561,7 +563,7 @@ Small programs behind `study\09`, `study\10` and later measurements:
   error is reported, and two index checks give error 9 either way (`d`, `l`). `m` holds places no other program
   reaches: `MID$`, `INSTR`, `_RGB32`, an element with two FUNCTION indexes, `CHR$ + CHR$` and `SWAP`. None has a
   Linux recording: QB64Rust gives the Windows order on Linux too (`DIVERGENCES-QB64PE.md` D-060).
-- `v70*`: forms that community programs use, found by the GitHub survey (2026-11-09, `study\44` §2). QB64pe
+- `v70*`: forms that community programs use, found by the GitHub survey (2026-11-09, `studies\44` §2). QB64pe
   accepts a SUB and a FUNCTION of one name, in either order and with a `DECLARE` for each: the name as a statement
   runs the SUB, as a value the FUNCTION (`a1`–`a5`). A `_` at a line end is a continuation also against the word
   before it: `or_`, `_ANDALSO_`, `a_` and `a_b_` (`b1`–`b4`). A `STRING * n` member takes `$` (`v.s$`) but not
@@ -613,10 +615,45 @@ Small programs behind `study\09`, `study\10` and later measurements:
   `b1`: recorded for the lint `pds-function`. The bare names of the BASIC PDS 7.1 functions `CURDIR$`, `DIR$`,
   `STACK` and `SAVEPOINT` build with no message, as variables that print `""` or 0. PDS 7.1 reads them as its
   functions (`qb45\q45_pds_bare_functions`).
+- `v76*`: QB64pe's fixes after the reference, taken as libqb edits (2026-11-29, `DIVERGENCES-QB64PE.md`
+  D-080 to D-084). Each is judged by our output in `tests\verification\diverged\`. `a1`: `_TITLE$` after
+  `_TITLE "Probe title"` has 11 bytes that are not the title. `b1`: right after `_ICON` of an image that is
+  then freed, the window has no icon (Windows' `WM_GETICON`), and "Invalid handle" is raised at the next line.
+  `b2`: `_ICON` in a `$SCREENHIDE` program returns, with no argument and with an image; judged by QB64pe's
+  recording, as our first form of D-082 hung there.
+  `c1`: `TIMER(.000001)` is a whole number of milliseconds in each of 50 reads; `TIMER(.001)` too, and
+  `TIMER(0)` and `TIMER(-1)` are error 5. `d1`: the block of `_MEMSOUND` still exists right after `_SNDCLOSE`,
+  and is gone .2 s later.
+- `v77*`: the open question of `studies\03` §10 (2026-11-29). `a1`: QuickBASIC's device names `KYBD:`, `CONS:` and
+  `LPT1:` opened `FOR OUTPUT`, `FOR INPUT` and `FOR BINARY`. On Windows every `OPEN` raises error 53, "File not
+  found", and makes no file. libqb's `gfs_open` passes the name to `CreateFileA`, and an error it does not map
+  becomes 53. `_FILEEXISTS("LPT1")` is true there, as Windows reserves the name. The recording machine had no
+  parallel port, and nothing is written to `LPT1:`.
+- `v78*`: an `$INCLUDE` name that starts with a slash, as the QBPool programs of the community check write them
+  (2026-11-29). `a1`: `v78_inc\a.bi` includes `/sub/b.bi`, which is `v78_inc\sub\b.bi`, and `b.bi` includes
+  `\..\c.bi`, which is `v78_inc\c.bi`. QB64pe adds the including file's folder to the name as text, so the slash
+  does not start at the root of the drive. `a2`: such a name for a file that is not there stays "not found", at
+  line 2 of `v78_inc\d.bi`. The same holds at the main file's level, with the main file named with a folder or
+  without one (measured with `qb64pe -z`, not recorded).
+- `v79*`: three forms that stopped community programs (2026-11-29). `a`: a FUNCTION's type after `AS`, as
+  QB64_GJ_LIB's `IMGADJ.BI` writes it. `a1`: a `DECLARE
+  FUNCTION` outside a library takes it, and QB64pe skips the line, so the type is not checked: `Half` is declared
+  `AS _UNSIGNED _INTEGER64` and prints 3.5, as its `FUNCTION` line makes it SINGLE. `a2`: on a `FUNCTION` line
+  itself it is "Expected )". `b1`: a `DECLARE LIBRARY` parameter may have a procedure's name, as raylib-64's
+  `BYVAL wrap AS LONG` beside raymath's `FUNCTION Wrap!`; `v79_b_lib.h` is its header. `b2`: a parameter of the
+  program's own SUB may not, "Name already in use". `c1`: an array may have a constant's name, as aKFrameWork's
+  `aKLabel`; the name alone is the constant and with parentheses the array. `c2`: `UBOUND(k)` of such an array is
+  "Syntax error".
+- `v80*`: the fix `quickbasic-argument-errors` (2026-11-29, `studies\56`). `a1`: the arguments QuickBASIC 4.5
+  rejects with error 5, in variables under a handler: QB64pe raises nothing (`0 ^ -1` is infinity, `INSTR(0, …)`
+  searches from 1, `MID$` and `SPACE$` give what they can), and `ERROR 256` ends the program as "Out of stack
+  space". Its fixes-on output is in `tests\verification\fixed\`. `a2`: `COLOR` in `SCREEN 2`, `11`, `12` and
+  `13` and `WIDTH 60` in `SCREEN 0`, on a hidden screen: QB64pe raises nothing, where QB 4.5 raises error 5
+  (for a later QB 4.5 group of the extensions switch).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see
-them), each behind a row of the crash-class rulings (`study\39`): `q45_static_local`,
+them), each behind a row of the crash-class rulings (`studies\39`): `q45_static_local`,
 `q45_static_dims` `STATIC` in a SUB beside a shared array of that name (row 4); `q45_whole_array_value` a whole
 array `a()` as a value (row 6); `q45_whole_array_erased` `READ a()` and `SWAP a(), b()`, and an element of an
 erased array (row 7); `q45_div_zero` `\`, `MOD`, `ERROR 11` and a float `/` by zero under `ON ERROR` (row 12,

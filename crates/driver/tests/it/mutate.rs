@@ -1,7 +1,7 @@
 //! Seeded mutation test (spec `testing/compiler-tests`, design D6 of `m2-upstream-tests`): byte-level edits of
 //! the corpus programs go through lexer, parser and `sema` without a panic and round-trip exactly. A mutant that
 //! `sema` accepts also goes through lowering and C++ generation (up to [`qb64rust_driver::PROBE_EMIT_MAX_LEN`]) for a debug build with
-//! coverage counters, without a panic (`study\38` §3). The checks are `qb64rust_driver::probe`'s (`Probe::Compile`),
+//! coverage counters, without a panic (`studies\38` §3). The checks are `qb64rust_driver::probe`'s (`Probe::Compile`),
 //! the same as the fuzz target `compile`'s (OpenSpec change `fuzz-front-end`, design D3). Line-level edits (a line deleted, copied, swapped, or taken from
 //! another corpus program) make mutants that are more often valid programs, so that more of them get that far.
 //!

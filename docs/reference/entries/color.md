@@ -22,6 +22,12 @@ Either color may be left out. The colors are compiled in every form QB64pe accep
   - `COLOR t`: "argument 1 of `COLOR` needs a number".
   <!-- src: language/screen-output "Text-screen statements"; verification\v27_x10_color_string -->
 
+## Differences
+
+From QuickBASIC 4.5: `COLOR` in `SCREEN 2` and `SCREEN 11`, and a background in `SCREEN 12` and `SCREEN 13`, raise
+error 5 there. QB64Rust raises nothing, as QB64pe (`DIVERGENCES-QB45.md` Q-065).
+<!-- src: Q-065; verification\qb45\q45_screen_color_width -->
+
 ## Availability
 
 <!-- begin generated: availability -->

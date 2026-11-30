@@ -1,4 +1,4 @@
-' QB 4.5 (row 13 of the crash-class rulings, study\39): RESUME, RESUME NEXT and RESUME label
+' QB 4.5 (row 13 of the crash-class rulings, studies\39): RESUME, RESUME NEXT and RESUME label
 ' written in a SUB that the main module's handler calls (QB64pe: verification\v57_x01-x04).
 DECLARE SUB r ()
 DECLARE SUB rn ()

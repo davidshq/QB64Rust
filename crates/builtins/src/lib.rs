@@ -1,4 +1,4 @@
-//! The built-in table, generated at build time from `tools/builtins/builtins.json` (`study\10` §3).
+//! The built-in table, generated at build time from `tools/builtins/builtins.json` (`studies\10` §3).
 //!
 //! Only data lives here. Which built-ins the compiler supports, and how each is typed and lowered, is decided by
 //! `sema` and `ir`; in the first slice that is `INSTR` alone.

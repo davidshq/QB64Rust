@@ -244,6 +244,12 @@ compiler allows.
 - **WHEN** `t! = TIMER: c$ = COMMAND$: PRINT t! >= 0; LEN(c$)` runs with no command-line arguments
 - **THEN** it prints `-1  0 `
 
+#### Scenario: TIMER finer than a millisecond
+- **WHEN** a program stores `TIMER(.000001)` in a DOUBLE 50 times, 1 ms apart
+- **THEN** some of the values are not whole milliseconds, where the old compiler's are all whole milliseconds;
+  `TIMER(.001)` stays whole milliseconds, and `TIMER(0)` raises error 5 (`DIVERGENCES-QB64PE.md` D-083,
+  `verification\v76_c1_timer_microseconds`)
+
 #### Scenario: A variable of the same name
 - **WHEN** a program uses a name such as `FREEFILE` or `TIMER` as a variable
 - **THEN** the compiler does what the old compiler does with it, as measured (a compile error where the name is
@@ -598,7 +604,7 @@ the evaluator SHALL keep its own values of the angle conversions (measured, `ver
 old compiler gives for `n`'s type, and SHALL give its values, also for a bit beyond `n`'s width and a negative bit
 (measured, `verification\v58`), as `_READBIT` does. A bit number outside 0 to 63 SHALL be taken modulo 64 (its low
 six bits), whether it is a constant or a variable, as the old compiler's program does for a variable
-(`study\39` rows 17, 18; a `DIVERGENCES-QB64PE.md` row for constants).
+(`studies\39` rows 17, 18; a `DIVERGENCES-QB64PE.md` row for constants).
 
 #### Scenario: Values
 - **WHEN** a program prints `_SETBIT(5, 1); _RESETBIT(5, 0); _TOGGLEBIT(5, 2)`
@@ -657,7 +663,7 @@ errors past the end of the file, for a negative count, a file not open or not re
 ### Requirement: _CAST from a float out of range
 `_CAST` of a float to an integer type SHALL give what the same conversion of a variable gives on x86-64, for a
 constant as for a variable and with or without constant folding, including a value outside the type's range, NaN
-and infinity (`verification\v49_a_cast`; `study\39` row 16; a `DIVERGENCES-QB64PE.md` row; the old compiler's C++
+and infinity (`verification\v49_a_cast`; `studies\39` row 16; a `DIVERGENCES-QB64PE.md` row; the old compiler's C++
 cast of a constant is undefined and differs from build to build).
 
 #### Scenario: A constant out of range
@@ -685,3 +691,20 @@ With the fix `bit-number-check` on, a bit number outside 0 to 63 in `_READBIT`, 
 #### Scenario: Off
 - **WHEN** the same programs run with the fix off
 - **THEN** no error is raised and they print the values of requirement "Bit functions"
+
+### Requirement: Fix quickbasic-argument-errors
+With the fix `quickbasic-argument-errors` on, these SHALL raise error 5, trappable, as QuickBASIC 4.5 does
+(`DIVERGENCES-QB45.md` Q-044 to Q-048, Q-050): `x ^ y` with `x` 0 and `y` below 0; `INSTR` with a start below
+1; `MID$` with a start below 1 or a length below 0; the `MID$` statement with a start below 1 or past the end of
+its target; `SPACE$` and `STRING$` with a count below 0; and `ERROR n` with `n` above 255, which raises error 5 in
+place of error `n`. A function SHALL then give 0 or `""`, and a statement SHALL change nothing. With the fix off,
+each SHALL behave as QB64pe: no error, and `ERROR 256` ends the program.
+
+#### Scenario: The arguments
+- **WHEN** `verification\v80_a1_quickbasic_argument_errors` runs with the fix on
+- **THEN** each of the cases above prints `[error 5 ]` from its handler, `ERROR 255` still raises 255, and
+  `STRING$(2, 256)` and a `MID$` length of 0 raise nothing (`tests\verification\fixed\`)
+
+#### Scenario: Off
+- **WHEN** the same program runs with the fix off
+- **THEN** it prints its `qb64pe.exe` recording

@@ -151,7 +151,7 @@ impl Checker<'_> {
                 kind: ExprKind::Int(value),
             }),
             Ok(NumLit::Float { text, ty }) => {
-                // SINGLE literals are C `double` constants in the old compiler (`study\02` §1.4).
+                // SINGLE literals are C `double` constants in the old compiler (`studies\02` §1.4).
                 let held = if ty == Ty::F32 { Ty::F64 } else { ty };
                 Ok(Expr {
                     span,
@@ -406,7 +406,7 @@ impl Checker<'_> {
             }
         };
         // With the fix `whole-array-value`, a whole array `a()` is no value, as in QuickBASIC 4.5
-        // (`verification\qb45\q45_whole_array_value`; `study\39` row 6). The variable of a statement (`READ a()`) and
+        // (`verification\qb45\q45_whole_array_value`; `studies\39` row 6). The variable of a statement (`READ a()`) and
         // `LEN(a())` are taken elsewhere.
         if self.settings.fixes.is_on(Fix::WholeArrayValue) && node.arg_list().is_none_or(|l| l.args().is_empty()) {
             let shown = show_bytes(self.text(name_tok.span));
@@ -431,7 +431,7 @@ impl Checker<'_> {
         }
         let to = to.held_value();
         if e.ty.is_float() && to.is_int() {
-            // Targets of 16 bits or fewer round the SINGLE value ("**32 rounding fix", `study\02` §1.5); every wider
+            // Targets of 16 bits or fewer round the SINGLE value ("**32 rounding fix", `studies\02` §1.5); every wider
             // one, and every `_BIT * n`, `qbr` from `_FLOAT` (measured, `v21_b_float_stores`, `v21_b_bit_stores`).
             let e = if to.int_bits().is_some_and(|b| b <= 16) {
                 let single = self.convert_exact(e, Ty::F32);

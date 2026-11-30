@@ -29,7 +29,8 @@ debugger.
 ## Status
 
 - **Windows x64 and Linux x64 are released, as the VS Code extension and a compiler download** (from 0.3.0). macOS is postponed (a row in [SOMEDAY.md](docs/SOMEDAY.md)).
-- The compiler accepts the QB64pe 4.7.0 dialect. Its output is checked against the old compiler's on thousands of
+- The compiler accepts the QB64pe 4.7.0 dialect, apart from a few rare forms that give the error "not supported
+  yet" (the "Known limits" of each release in [CHANGELOG.md](CHANGELOG.md)). Its output is checked against the old compiler's on thousands of
   programs: the test corpus, QB64pe's own tests and the measured behavior of each feature. Real programs such as
   Civil War Strategy, about 5,000 lines, compile and run the same as with QB64pe.
 - Where this compiler deliberately differs from QB64pe, the difference is listed in
@@ -70,7 +71,7 @@ the tests are run.
 
 | File | What it holds |
 |---|---|
-| [ROADMAP.md](docs/ROADMAP.md), [ROADMAP-COMPLETED.md](docs/ROADMAP-COMPLETED.md) | The project's purpose; milestones still open and done |
+| [ROADMAP-COMPLETED.md](docs/archived/ROADMAP-COMPLETED.md) | The project's purpose and its milestones: all closed but M8, macOS, which is postponed |
 | [STATUS.md](docs/STATUS.md) | Where the project is now and what comes next |
 | [DECISIONS.md](docs/DECISIONS.md) | Every project decision, dated |
 | [GLOSSARY.md](docs/GLOSSARY.md) | Plain-language definitions of the compiler terms used here |

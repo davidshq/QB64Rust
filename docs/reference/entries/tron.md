@@ -16,6 +16,12 @@ TROFF
 in QB64pe".
 <!-- src: language/builtin-functions "The old compiler's stubs"; verification\v57_s01_tron -->
 
+## Differences
+
+From QuickBASIC 4.5: `TRON` and `TROFF` compile there, and trace only in a program built with `/D`. QB64Rust rejects
+them, as QB64pe (`DIVERGENCES-QB45.md` Q-061).
+<!-- src: Q-061; verification\qb45\q45_compile_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

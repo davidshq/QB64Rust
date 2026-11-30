@@ -1,0 +1,20 @@
+# A count of the program's reads of its input, for the screen-state check (tools/screen/README.md, "A wait the
+# program announces"). The check's `prompt` waits for a program's announcement that it waits for a key, and then for
+# its next read of the keyboard or the mouse: only then has the read begun. INPUT turns the text cursor on as it
+# begins, after it copies the screen; a state taken at the announcement alone could come before that, and in a
+# page it always did (found 2026-11-28 by Civil War Strategy's Hall of Fame question). The count starts at 1: the
+# check defines it weakly as 0, which it then reads as "this libqb does not count", as with QB64pe's own libqb.
+# It counts nothing that a program sees.
+# This file: the count, and its read _KEYHIT.
+file: internal/c/libqb/src/keyboard.cpp
+builtins: _KEYHIT
+--- old
+int32_t func__keyhit() {
+    int64_t x = 0;
+--- new
+std::atomic<uint64_t> qb64rust_input_reads{1};
+
+int32_t func__keyhit() {
+    qb64rust_input_reads++;
+    int64_t x = 0;
+--- end

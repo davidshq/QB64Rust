@@ -31,7 +31,8 @@ Integration options (environment variables): `QB64RUST_TEST_QB64PE` (path to `qb
 not exist, so CI cannot silently skip the compiler tests), `QB64RUST_TEST_QB64RUST` (path to `qb64rust.exe`, same
 rule; without it `qb64rust.path` is set to a file that does not exist, so a `qb64rust` on `PATH` is not used and
 the run is the extension without the server), `QB64RUST_TEST_VSCODE_VERSION` (default `stable`),
-`QB64RUST_TEST_GREP` (run only tests whose name matches). The test workspace sets `qb64rust.buildWith` to `qb64pe`,
+`QB64RUST_TEST_GREP` (run only tests whose name matches), `QB64RUST_TEST_EMSDK` (an Emscripten SDK folder;
+without it `runInBrowser.test.ts` is skipped). The test workspace sets `qb64rust.buildWith` to `qb64pe`,
 so the build tests of QB64pe test it; `buildQb64rust.test.ts` sets `auto` and needs both variables' programs (QB64pe
 gives the toolchain). With `bundle\` staged it also checks the copy of libqb prepared in the test profile's global
 storage; the first such build there builds libqb's objects. Without `bundle\` the binary uses the repo's `libqb\`.
@@ -85,7 +86,7 @@ on VS Code 1.99 (Node 20.18, `ERR_REQUIRE_ESM`) and works on 1.100 (Node 20.19.0
 `^1.100.0` (decision 2026-10-03, `DECISIONS.md`). 1.100 also gives `TextDocument.encoding`, which `config.ts` uses.
 Mocha is what VS Code's own test tooling (`@vscode/test-cli`) and most large extensions use; Jest and Vitest run
 tests in their own workers where the `vscode` module does not exist, so they only suit unit tests with a fake
-`vscode` (survey in `study\archive\17-vscode-extension-testing.md`).
+`vscode` (survey in `studies\archive\17-vscode-extension-testing.md`).
 
 ## Compiler output fixtures
 
@@ -151,5 +152,5 @@ Measured 2026-10-19 (0.2.0): 8.2 MB, 1,512 files; uncompressed the bundle is the
 1,233 files) and the notice (244 KB). Without the bundle the package was under 1 MB.
 
 **Release.** Push a tag `vscode-v<version>` equal to `package.json`'s version (and a matching section in
-`CHANGELOG.md`): `.github\workflows\release-vsix.yml` builds, packages, checks and attaches the `.vsix` to a GitHub
+`CHANGELOG.md` here and in the compiler's `CHANGELOG.md` at the repository's root): `.github\workflows\release-vsix.yml` builds, packages, checks and attaches the `.vsix` to a GitHub
 release of the tag.

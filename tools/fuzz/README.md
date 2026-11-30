@@ -37,8 +37,12 @@ It then:
 3. copies the seeds into `fuzz\target\seeds\`: the corpus programs of at most 16 KB and the regression inputs;
 4. runs `cargo fuzz run` for the minutes given, with the stack the compiler gives itself (64 MB). More than one
    job runs in libFuzzer's fork mode, which stops at the first failure;
-5. on a failure, runs `cargo fuzz tmin` on the input, for 5 minutes at most;
-6. prints one line per target, for example `fuzz parse: 10.1 min, 190554 inputs, no failure`.
+5. on a timeout, runs the input once more by itself. If it passes alone, the timeout was the clock, not the input:
+   in WSL the clock can step back, and libFuzzer then sees a unit "working on the last Unit for -1 seconds"
+   (2026-11-30, twice in one day). The input is moved to `fuzz\target\false-timeouts\`, and the run starts again
+   for the time left, at most 3 times and only while a minute or more is left;
+6. on a failure, runs `cargo fuzz tmin` on the input, for 5 minutes at most;
+7. prints one line per target, for example `fuzz parse: 10.1 min, 190554 inputs, no failure`.
 
 The exit status is 0 when nothing failed, 1 when a target found a failing input, and 2 when the run could not be
 made. A run ends at the first failure, `all` too. The log of each run is `fuzz\target\<target>.log` in the Linux

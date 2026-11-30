@@ -1,0 +1,11 @@
+SCREEN 2, COLOR 1: [error 5 ]ok
+SCREEN 11, COLOR 1: [error 5 ]ok
+SCREEN 12, COLOR 1: ok
+SCREEN 12, COLOR 1, 2: [error 5 ]ok
+SCREEN 13, COLOR 1, 2: [error 5 ]ok
+SCREEN 1, COLOR 1, 0: ok
+SCREEN 0, WIDTH 60: [error 5 ]ok
+SCREEN 0, WIDTH 40: ok
+SCREEN 0, WIDTH 80, 50: ok
+done
+exit=0

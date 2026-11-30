@@ -482,6 +482,8 @@ class Planned:
     usual: bool = False
     # HOST or VM (design D9).
     where: str = HOST
+    # Arguments added to the step's command: the `--only` of each repository of `check community/<names>`.
+    extra: tuple[str, ...] = ()
 
 
 @dataclass
@@ -725,6 +727,8 @@ def command_of(p: Planned, root: Path, force: bool, nextest: bool) -> tuple[list
         lst.write_text("".join(f"{e}\n" for e in p.only), encoding="utf-8")
         args[args.index("--list") + 1] = lst.relative_to(root).as_posix()
         note = (note + "; " if note else "") + f"{len(p.only)} program(s) of {step.program_list}"
+    if p.extra:
+        args += p.extra
     return args, note
 
 
@@ -847,6 +851,7 @@ class SuitesVM:
 def cli_binary(root: Path, out) -> str | None:
     """The CLI tests' binary, built on the host (`cargo test --no-run`, its output to the step's log): its path
     relative to the tree, from cargo's messages, or None when it was not built."""
+    free_running_builds_for(CLI_BUILD, root, out)
     r = subprocess.run(CLI_BUILD, cwd=root, stdout=subprocess.PIPE, stderr=out)
     found = None
     for line in r.stdout.decode("utf-8", "replace").splitlines():
@@ -995,6 +1000,72 @@ def keep_failed_log(root: Path, step: str, log: Path) -> str | None:
         return None
 
 
+# The folders cargo writes its executables to. A program left running from one of them (a `qb64rust serve` a
+# session started in the background) holds its .exe, and on Windows cargo cannot replace it: the build fails with
+# "failed to remove file … Access is denied" (2026-11-29, `nextest` and `lists`).
+BUILD_FOLDERS = ("target/debug", "target/release")
+IN_USE = ".in-use-"
+
+
+def in_use(exe: Path) -> bool:
+    """Whether a program runs from `exe`: Windows refuses to open a running executable for writing."""
+    try:
+        with exe.open("r+b"):
+            return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def free_running_builds(root: Path) -> list[str]:
+    """Moves each executable of BUILD_FOLDERS that a running program holds to `<name>.in-use-<n>` beside it, and copies
+    it back to its own name, so that cargo can replace the copy; Windows renames a running executable but does not
+    delete it, and the program goes on from the renamed file. The copy keeps the file's bytes and time, so a command
+    that builds nothing (`cargo fmt`, `cargo clippy`) leaves the path as it was, for the programs started from it next.
+    The files moved aside earlier are deleted first, those whose program has ended. Returns the paths moved, relative
+    to the root. Nothing is done elsewhere than on Windows, which deletes a running executable."""
+    if os.name != "nt":
+        return []
+    moved = []
+    for rel in BUILD_FOLDERS:
+        folder = root / rel
+        if not folder.is_dir():
+            continue
+        for old in folder.glob(f"*.exe{IN_USE}*"):
+            try:
+                old.unlink()
+            except OSError:
+                pass  # its program still runs
+        for exe in folder.glob("*.exe"):
+            if not in_use(exe):
+                continue
+            aside = exe.with_name(f"{exe.name}{IN_USE}{time.time_ns()}")
+            try:
+                exe.rename(aside)
+            except OSError:
+                continue  # cargo then reports the file, as before
+            try:
+                shutil.copy2(aside, exe)
+            except OSError:
+                pass  # the path stays empty until cargo writes it
+            moved.append(aside.relative_to(root).as_posix())
+    return moved
+
+
+def free_running_builds_for(cmd, root: Path, out) -> None:
+    """free_running_builds before a cargo command, each file moved named in the log `out` (bytes) or printed."""
+    if not (isinstance(cmd, (list, tuple)) and cmd and cmd[0] == "cargo"):
+        return
+    for aside in free_running_builds(root):
+        line = f"check: a running program holds its executable; moved it aside to {aside}, a copy in its place\n"
+        if out is None:
+            print(line, end="", flush=True)
+        else:
+            out.write(line.encode())
+            out.flush()
+
+
 def emsdk_env(step: Step, root: Path) -> dict[str, str]:
     """QB64RUST_EMSDK_ROOT for a step that needs the SDK: the same path on the host and in the VM (emsdk_root)."""
     return {EMSDK_ENV: str(emsdk_root(root))} if "emsdk" in step.external else {}
@@ -1031,6 +1102,7 @@ def run_step(p: Planned, root: Path, force: bool, nextest: bool, vm: SuitesVM | 
                     rc, note = 1, "Git's bash not found"
                 else:
                     argv = [shell, "-c", cmd] if isinstance(cmd, str) else cmd
+                    free_running_builds_for(cmd, root, out)
                     rc = subprocess.run(argv, cwd=root, stdout=out, stderr=subprocess.STDOUT, env=env).returncode
     record = {
         "fingerprint": p.inputs.fingerprint,
@@ -1106,7 +1178,7 @@ def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
         SuitesVM(
             root,
             plan.vm_refusal,
-            any(p.step.name == "community" for p in in_vm),
+            any("community" in p.step.external for p in in_vm),
             any("emsdk" in p.step.external for p in in_vm),
         )
         if in_vm
@@ -1534,6 +1606,26 @@ def program_needs(cmd: list[str]) -> list[str]:
     return list(own.needs) if own else ["build"]
 
 
+COMMUNITY_PARTIAL = "community-partial"
+
+
+def community_repos(root: Path, target: str) -> list[str] | str | None:
+    """The repositories of a target `community/<name>[,<name>...]`, in its order; the reason it is not a good one;
+    or None when the target is of another form. Each name must be a repository of tests/community/repos.toml."""
+    t = target.replace("\\", "/").rstrip("/")
+    if not t.startswith("community/"):
+        return None
+    names = [n.strip() for n in t.removeprefix("community/").split(",") if n.strip()]
+    if not names:
+        return "name the repositories: community/<name>[,<name>...]"
+    manifest = (root / "tests" / "community" / "repos.toml").read_text(encoding="utf-8")
+    known = set(re.findall(r'^name\s*=\s*"([^"]+)"', manifest, re.MULTILINE))
+    unknown = [n for n in names if n not in known]
+    if unknown:
+        return f"no repository named {', '.join(unknown)} in tests/community/repos.toml"
+    return list(dict.fromkeys(names))
+
+
 def step_of_target(target: str) -> str | None:
     t = target.replace("\\", "/").rstrip("/")
     if t in BY_NAME:
@@ -1646,7 +1738,11 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
             print_plan(writers)
         plan = make_plan(root, a.what, a.force, where=where)
     else:
-        name = step_of_target(a.what)
+        repos = community_repos(root, a.what)
+        if isinstance(repos, str):
+            print(repos)
+            return 2
+        name = COMMUNITY_PARTIAL if repos else step_of_target(a.what)
         if name is None:
             got = target_command(root, a.what, a.force)
             if isinstance(got, str):
@@ -1663,6 +1759,7 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
                     return 1
             print("$ " + " ".join(cmd), flush=True)
             started = time.time()
+            free_running_builds_for(cmd, root, None)
             rc = subprocess.run(cmd, cwd=root).returncode
             took = time.time() - started
             log_history(root, a.what, {a.what: ["pass" if rc == 0 else "fail", round(took, 1)]}, None, took)
@@ -1671,6 +1768,10 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
         # it needs run first unless they stand.
         where, refusal = choose_place(root, a.what, a.where, BY_NAME[name].vm)
         plan = make_plan(root, FULL, a.force, with_needs([name]), asked=(name,), where=where)
+        for p in plan.run:
+            if repos and p.step.name == COMMUNITY_PARTIAL:
+                p.extra = tuple(x for n in repos for x in ("--only", n))
+                p.reason += f": {', '.join(repos)}"
     plan.vm_refusal = refusal
     print_plan(plan)
     if a.plan:

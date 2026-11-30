@@ -44,6 +44,10 @@ From QB64pe: `COMMON SHARED g() AS DOUBLE` followed by `DIM g(3)` compiles there
 default type. QB64Rust rejects the `DIM`, as QuickBASIC 4.5 and BASIC PDS 7.1 do (`DIVERGENCES-QB64PE.md` D-063).
 <!-- src: D-063 -->
 
+From QuickBASIC 4.5: named blocks, `COMMON SHARED /name/ x`, are accepted there. QB64Rust rejects them, as QB64pe
+(`DIVERGENCES-QB45.md` Q-063).
+<!-- src: Q-063; verification\qb45\q45_compile_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

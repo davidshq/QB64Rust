@@ -1,7 +1,33 @@
 # Changelog
 
+What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
+what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
+
 ## Unreleased
 
+From the compiler's changelog, the editor shows these too: the wasm target, UTF-8 source files, the call stack of
+a runtime error, three new lint warnings, and `exclude`, `[format]` and `[lints]` in `qb64rust.toml`.
+
+- **Run in Browser (experimental).** "QB64: Run in Browser" builds a window program for a web page and serves it on
+  this machine. It needs the Emscripten SDK, 815 MB, which the first run asks to download (README, "Features").
+- **Two rewrites in the formatter**, both off by default. `qb64rust.format.oneStatementPerLine` puts each
+  statement of a line packed with colons on a line of its own, and `qb64rust.format.blockIf` writes a single-line
+  `IF` as a block. Each is also a code action on a line.
+- **Set Up Project.** The new command "QB64: Set Up Project" asks where the program goes and which data files it
+  reads, and has `qb64rust init` write the folder's `qb64rust.toml`. The file lists every other setting as a
+  commented line (README, "Features").
+- **Signature help, include links and snippets.** Typing a call's arguments shows the built-in's form or the SUB's
+  header, with the argument under the cursor marked. Ctrl+click on an `$INCLUDE`'s file name opens the file. Nine
+  snippets write the blocks (`SUB`, `FUNCTION`, `SELECT CASE`, `TYPE`, `FOR`, `DO`, `IF`) (README, "Language
+  features").
+- **Tabs.** New indents in QB64 files are spaces, unless VS Code finds the file already indented with tabs. A file
+  shown with tabs is told of once, with a button that turns them into spaces as the QB64pe IDE does;
+  `qb64rust.tabsNotice` turns the notice off.
+- **Build and run settings.** `qb64rust.build.optimize`, `qb64rust.build.licenseFile` and
+  `qb64rust.build.extraLinkerFlags` are passed to either compiler; `qb64rust.build.outputFolder` puts the program
+  next to the source; `qb64rust.run.terminal` runs it in a window of its own; `qb64rust.run.logLevel` and the
+  other `qb64rust.run.log*` settings turn on the runtime's log, as the QB64pe IDE's logging options do (README,
+  "Settings").
 - **A hover that says what a word does.** A hover on a built-in now gives, after its arguments, the first sentence
   of its page in the language reference: `_CLAMP` "holds a value between two bounds". A keyword such as `FOR` or
   `CASE`, which had no hover, now gives that sentence alone (README, "Language features").
@@ -20,65 +46,23 @@
   `turn.bm` alone, and every SUB it called from another file was an error in Problems.
 - **The debugger's stack names a SUB of a CRLF file without `\x0D`.** The Call Stack showed `SUB greet\x0D` for a
   source with Windows line endings.
-- **Formatting a program with an error.** Only a syntax error stops Format Document and `qb64rust -y`; a SUB that
-  is not defined or a type error no longer does. `qb64pe -y` writes nothing for such a program
-  (`DIVERGENCES-QB64PE.md` D-064).
+- **Formatting a program with an error.** Only a syntax error stops Format Document; a SUB that is not defined or
+  a type error no longer does.
 
 ## 0.3.0
 
-- **Linux x64.** The extension, the compiler and the debugger run on Linux (glibc): a `.vsix` for `linux-x64` and a
-  `qb64rust-linux-x64-<version>.tar.gz` download. Programs build with the system's `g++` and the packages libqb
-  needs; when they are missing, the first build says which and offers to copy the install command for your
+From the compiler's changelog, the editor shows these too: the fixes of QB64pe's behaviors that `qb64rust.toml`
+turns on, the same results on Linux as on Windows, and the crashes and hangs of QB64pe's that are fixed.
+
+- **Linux x64.** The extension and the debugger run on Linux (glibc): a `.vsix` for `linux-x64`. When the packages
+  a build needs are missing, the first build says which and offers to copy the install command for your
   distribution. The debugger needs `lldb-dap` 20 or later (on Ubuntu, `sudo apt-get install lldb-20`).
-  `DECLARE LIBRARY` finds `.so` files and `DECLARE DYNAMIC LIBRARY` loads them; `$IF LINUX` is true there.
-- **The same results on Linux as on Windows.** QB64pe leaves the order of a call's arguments and an operator's
-  operands to the C++ compiler, so a program whose parts change and read the same state printed other results on
-  Linux. Such parts now run left to right, as on Windows, on every platform. `SWAP` with FUNCTION calls in its
-  indexes is one case of this (`DIVERGENCES-QB64PE.md` D-054, D-060).
-- **The compiler starts on a clean Windows.** `qb64rust.exe` no longer needs Microsoft's Visual C++ runtime
-  (`VCRUNTIME140.dll`), which 0.2.0 needed and a fresh Windows 11 does not have.
-- **Lint warnings.** In the editor and with `qb64rust -w`: a name used only once, a SUB, FUNCTION or label never
-  used, a local variable that hides a `SHARED` one, and code that cannot be reached. Warnings never stop or change
-  a build.
+- **Lint warnings.** In the editor: a name used only once, a SUB, FUNCTION or label never used, a local variable
+  that hides a `SHARED` one, and code that cannot be reached.
 - **Unit tests of BASIC code in the Test Explorer.** The `SUB Test…` of each `*_test.bas` file are listed, run one,
-  a file or all at a time through the new `qb64rust test`, and their results shown at the SUB (a failed `_ASSERT` at
-  its line), with assertions such as `AssertEqualInt` and `AssertEqualStr`. Each test runs in a process of its own
-  and passes only when its SUB returned. Tests are for console-only code (README, "Tests").
-- **A program that ends on a runtime error exits with code 1.** An error no handler takes (with
-  `QB64PE_NOPROMPT=y`, or "no" at "Continue?") or a critical error such as a failed `_ASSERT` now gives exit code 1,
-  so scripts and CI can see the failure; QB64pe's program exits 0 (`DIVERGENCES-QB64PE.md` D-012). A program that
-  goes on after the error is unchanged.
-- **New command-line options.** `qb64rust test --coverage` records line coverage of a test run.
-  `qb64rust toolchain install --from-zip <file>` installs the C++ toolchain from a zip already downloaded, with the
-  same SHA-256 check. `qb64rust --trace-values` builds a program that records each value stored in a variable.
-  QB64pe's switches `-c`, `-e`, `-s` and `-p` are accepted (`-p` removes the libqb objects that builds wrote;
-  `DIVERGENCES-QB64PE.md` D-058).
-- **Forms QB64pe accepts, now accepted too:** `_BIT` and `_BIT * n` parameters of a SUB or FUNCTION (QB64pe 4.7.0
-  fails its own C++ build for them; D-057), and a bare `RETURN` before `ELSE` in a one-line `IF`
-  (`IF a = 0 THEN RETURN ELSE CALL s`).
-- **Errors QB64pe gives, now given too:** a name of more than 40 characters, and `ON LOCAL ERROR GOTO` (BASIC PDS
-  7.1). The second error says to use `ON ERROR GOTO` with the handler in the main module.
-- **Fixes of QB64pe's behaviours, behind a switch.** A `qb64rust.toml` beside a program (or in a folder above it)
-  turns named fixes on: `[fixes]` with `all = true`, and `<name> = false` to leave one off. Eight fixes so far:
-  `RESUME NEXT` after an error in a block's condition goes on after the block, a `DIM` with no element is error 5,
-  `STATIC` beside a shared dynamic array is the SUB's own, and four that make QB64pe's odd forms compile errors (a
-  whole array `a()` as a value, `RESUME` or `RUN` in a SUB or FUNCTION) or service an error under `$CHECKING:OFF`
-  in time, and one that makes a bit number outside 0 to 63 in `_SETBIT` and its kin error 5.
-  `qb64rust --list-fixes` lists them; `--fixes on|off` and `--fix <name>=on|off` set them for one build.
-  A program with no `qb64rust.toml` builds as before. The language server reads the same file and checks the open
-  programs again when it changes.
+  a file or all at a time, and their results shown at the SUB (a failed `_ASSERT` at its line) (README, "Tests").
 - **QB64: New Project** writes `main.bas` and a `qb64rust.toml` with every fix on into a folder you choose, and
   opens `main.bas`. It writes nothing into a folder that already holds either file.
-- **Crashes and memory errors QB64pe has, fixed for every program**: a `DIM` with fewer than no elements, `STATIC`
-  beside a shared array, a whole array used after `ERASE`, a `_MEM` block of an erased array, a `STRING * n`
-  member passed to a C library, `RESUME` and `RUN` inside a SUB, and `_CAST` of a constant out of range
-  (`DIVERGENCES-QB64PE.md`, D-040 to D-047).
-- **Hangs and crashes in QB64pe's runtime, fixed for every program**: console `INPUT`, `LINE INPUT` and `INPUT$`
-  at the end of a redirected input raise error 62 instead of waiting for ever, and `END` no longer waits for a key
-  that cannot come; `BLOAD` and `BSAVE` past the block of conventional memory raise error 5; freeing a `_MEMNEW(0)`
-  block no longer frees memory twice; `_STATUSCODE` of a handle never opened is error 52; a division by zero is
-  trappable with `ON ERROR`, as in QuickBASIC; bit numbers of 64 or more give the same value as a constant and as a
-  variable (`DIVERGENCES-QB64PE.md`, D-048 to D-053).
 - **QB64pe is no longer needed to build or debug.** The first build or debug session without a C++ toolchain asks
   to download one: llvm-mingw 23.1.2 from github.com/mstorsjo/llvm-mingw (190 MB, about 460 MB on disk, checked
   against its SHA-256), the toolchain QB64pe ships byte for byte. Nothing is downloaded unless you choose
@@ -100,11 +84,6 @@
   compiler's whole front end; Go to Definition now covers variables, constants, types and members too. A rename
   keeps each use's type suffix and is checked against the renamed program before it is made. Code in a `$IF`
   branch that is not compiled is not reached.
-- **The compiler as a download of its own.** The release page also has `qb64rust-win-x64-<version>.zip`: the
-  same `qb64rust.exe` and copy of libqb as in the extension, for a command line, a build script or another
-  editor. Unpack it into a folder you can write to, run `qb64rust toolchain install`, and read its `MANUAL.md`. The
-  compiler finds the `libqb` folder beside it. `qb64rust --version` prints its version, which is the extension's,
-  and `qb64rust --help` prints its options.
 
 ## 0.2.0
 

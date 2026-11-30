@@ -54,9 +54,21 @@ error's "Continue?", are the page's dialogs. `_FULLSCREEN` asks for the browser'
 press or a click, the browser grants it at the next one.
 <!-- src: compiler/wasm-target "The page's script"; compiler/wasm-target "libqb's messages in a page"; compiler/wasm-target "Full screen in a page" -->
 
-A browser starts sound only after the page is clicked or touched. Keys the browser keeps for itself, such as
-Ctrl+W and F5, never reach the program.
-<!-- src: compiler/wasm-target "Parts of libqb the target does not build yet"; read: libqb\internal\c\parts\audio\miniaudio\miniaudio.h -->
+A browser starts sound only after the player acts on the page: a click, a touch, or a key other than Escape. A
+game played with keys alone gets its sound at its first such key.
+<!-- src: compiler/wasm-target "Parts of libqb the target does not build yet"; compiler/wasm-target "Sound in a page"; read: libqb\internal\c\parts\audio\miniaudio\miniaudio.h; crates\driver\src\build.rs -->
+
+`BEEP` plays a 900 Hz tone for half a second, as QB64pe's does on the desktop, and the program waits that half
+second. Before the browser lets the page's sound start, it plays nothing and still waits. Under Node, `BEEP` only
+waits.
+<!-- src: compiler/wasm-target "BEEP on this target"; read: tools\libqb\edits\wasm-beep-b-sub-beep.edit -->
+
+The keys the player presses over the page reach the program, as on the desktop. F1 to F4, F6 to F10, the arrows,
+PgUp, PgDn, Home and End go to the program only: the page stops the browser acting on them.
+F5, F11 and F12, and any key held with Ctrl, Alt or Meta, are left to the browser, so the player can still
+reload, leave the tab and close it. A key the browser keeps for itself, such as Ctrl+W, never reaches the
+program. `_WINDOWHASFOCUS` is always true in a page.
+<!-- src: compiler/wasm-target "Keys pressed over a page"; compiler/wasm-target "Keys the browser would act on"; read: crates\driver\src\build.rs; tools\libqb\edits\wasm-window-u-glut-focus.edit -->
 
 A page has only the files it ships: those that `[build]` `copy` of the settings file `qb64rust.toml` copies into
 the output folder, as `copy = ["CWS.CFG", "graphics"]` (a folder with all its files). A build without `-o` packs
@@ -101,8 +113,8 @@ allows service workers; a private window of Firefox does not. When the page stil
 place of "Loading..." and names the two headers.
 <!-- src: read: crates\driver\src\build.rs; crates\driver\tests\it\cli.rs -->
 
-What each kind of host needs. Only headless Chrome was tried, with `qb64rust serve` and the test launcher. No
-upload to any of these hosts was made, and neither Firefox nor Safari was tried.
+What each kind of host needs. Headless Chrome and headless Firefox were tried, with `qb64rust serve`, the test
+launcher and one upload to GitHub Pages. No upload to the other hosts was made, and Safari was not tried.
 <!-- src: read: crates\driver\tests\it\cli.rs; tools\wasm\browser.mjs -->
 
 | Host | What to do |
@@ -111,7 +123,7 @@ upload to any of these hosts was made, and neither Firefox nor Safari was tried.
 | GitHub Pages | Upload the folder. The host sends neither header, so the page uses its service worker and reloads once at a player's first visit |
 | itch.io | Compress the folder's files into a zip with `index.html` at its top, upload it as an HTML game, and turn on "SharedArrayBuffer support" in the game's embed options. itch.io shows the game inside its own page, where the service worker cannot help. Safari and iPhones are not expected to run it there |
 | A server of your own | Send the two headers for the folder, and `application/wasm` for `.wasm` files. Serve it over HTTPS |
-<!-- src: read: study\51-web-and-mobile-targets.md; crates\driver\src\build.rs -->
+<!-- src: read: docs\studies\51-web-and-mobile-targets.md; docs\studies\archive\51-web-and-mobile-targets-completed.md; crates\driver\src\build.rs -->
 
 ## What the target does not have
 

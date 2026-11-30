@@ -1,7 +1,7 @@
 $CONSOLE:ONLY
 ' Verification (m2-numeric-types, D1, task 1.2): stores into _BIT variables: the mask (unsigned), the sign
 ' extension (signed), floats rounded into each width (16 bits and below from SINGLE, 17 to 31 from DOUBLE,
-' 32 and above from _FLOAT: study\02 section 1.5), wide integers, and _BIT values in arithmetic. No two
+' 32 and above from _FLOAT: studies\02 section 1.5), wide integers, and _BIT values in arithmetic. No two
 ' _BIT * n above 32 are alive in one line (they overlap, D-009).
 ON ERROR GOTO h
 DIM b1 AS _BIT, u1 AS _UNSIGNED _BIT, b3 AS _BIT * 3, u3 AS _UNSIGNED _BIT * 3

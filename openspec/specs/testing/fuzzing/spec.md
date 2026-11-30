@@ -56,6 +56,11 @@ Inputs SHALL be at most 16 KB.
 - **WHEN** an input of 16 KB or less takes more than 10 seconds in a target
 - **THEN** the run stops and writes the input to a file
 
+#### Scenario: A timeout that does not come back
+- **WHEN** a run stops on a timeout, and its input passes when it runs again by itself
+- **THEN** the input is not a finding: it is moved out of the artifacts to `fuzz/target/false-timeouts/`, and
+  the run starts again for the time left, at most 3 times and only while a minute or more is left
+
 ### Requirement: One set of properties
 The fuzz targets, the seeded mutation test and the regression test SHALL check their inputs with the same
 code, so that an input one of them fails is failed by the others.

@@ -34,6 +34,10 @@ A `BYVAL` argument is converted as in an assignment. Without `BYVAL`, a variable
 type passes its address, so C may change it; anything else passes a copy.
 <!-- src: language/external-libraries "Arguments of a library call"; tests\corpus\slice\s121_library_numbers -->
 
+A parameter's name is only a label: it may be the name of a procedure, such as `BYVAL wrap AS LONG` in a program
+that also declares `FUNCTION Wrap!`. A parameter of the program's own SUB or FUNCTION may not.
+<!-- src: language/external-libraries "Library declarations"; verification\v79_b1_library_param_proc_name; verification\v79_b2_param_library_proc_name -->
+
 A `BYVAL` argument written `0`, `(0)`, `0&` or as a `CONST` of 0 is C's `NULL`.
 <!-- src: language/external-libraries "Arguments of a library call"; tests\corpus\slice\s121_library_numbers -->
 
@@ -53,6 +57,11 @@ source's folder, then for a header.
 
 A header is also looked for in the folder of the file that holds the block, such as a `$USELIBRARY` file.
 <!-- src: language/external-libraries "Finding a library"; verification\v58_u27_header_beside -->
+
+The compiler's folder is the QB64pe folder. A name that is not found there is looked for again with the include
+root (`--include-root`) as the compiler's folder, so `DECLARE LIBRARY "QB64Library\B64-Coding\base64"` finds a
+library kept under the include root, as its includes are.
+<!-- src: compiler/cli "Locating the reference runtime"; crates\driver\tests\it\cli.rs -->
 
 A header is included at each block that names it, and then no prototype is written for the block's declarations.
 <!-- src: language/external-libraries "Headers and libraries in the C++" -->

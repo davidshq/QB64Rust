@@ -1,0 +1,84 @@
+# 47. Review: the next big wins (completed parts)
+
+The finished parts of `studies\47-next-wins-review.md`, moved here on 2026-11-29 under their own headings. The
+active study keeps the gaps that are still open and question 2 of §8, whose order is not decided.
+
+What moved:
+
+- The note on study `44`, written the same day. Study `44` is archived; its outcome is the change
+  `community-programs` and `verification\v70`.
+- §2, the recommended order of the wins, and §7, the panel's view. Question 1 of §8 asked whether "first outside
+  users" was the next milestone in that order. It was removed from the study on 2026-11-28 (commit `d16ee31f`)
+  with no answer recorded. The items of the order that are not built are `SOMEDAY.md` rows (groups `release`,
+  `real-programs`, `f1-help`, `ls-navigation`).
+- Two gaps of §3 that are closed. QB64pe's new commits are now reviewed at each merge into `main` (`CLAUDE.md`
+  working rule 7), and D-080 to D-084 take some of them. The hover now shows the first sentence of a word's
+  reference page.
+- The web target of §5. It is built (W0 to W2, M9 closed on 2026-11-28; `studies\51`).
+- Question 3 of §8, answered on 2026-11-12.
+
+**Written the same day, by another session:** `studies\44` (QB64 projects on GitHub, whose findings became the
+OpenSpec change `community-programs` and nine fixes measured by `verification\v70`). Where this review and
+study 44 overlap, study 44 has the measured figures and the detail. This one adds the comparison with QB64pe and
+FreeBASIC, and the order of the wins.
+
+## 2. The next big wins, in the recommended order
+
+1. **Reach: make it findable and installable.** The purpose is "a QB64 for anyone", and today no one else can
+   find or install it without help. The `release` group of `SOMEDAY.md`: the check on a machine with no QB64pe
+   (P2), the Marketplace and Open VSX listing (P3), one install with no prerequisites (P3), the user page
+   "Differences from QB64pe" (P3), and the F1 link to the wiki (`f1-help`, P2).
+2. **Real programs, and what the ports found.** The suites prove "the same as QB64pe"; only Civil War Strategy
+   proves "programs people wrote work". Two changes decided on 2026-11-09 cover most of this: `community-programs`
+   (a front-end check of pinned community clones) and `showcase` (about 30 programs written here, each a recorded
+   corpus program). The `real-programs` rows of `SOMEDAY.md` (recordings of `tests\qbasic_testcases`, more
+   programs with a license) remain beside them. The ports already named the fixes that matter:
+   `CALL INTERRUPT` (the World War 2 port's `MOUSE.BAS`), a clear message for a QuickBASIC 4.5 binary file
+   (`qb45-binary`, P2), a warning for a bare `CURDIR$` (P2) and for a `GOSUB` routine that leaves its SUB early
+   (`gosub-stack`, P2).
+3. **Editor features whose data already exists.** `$INCLUDE` links and workspace symbols (`ls-navigation`, P2),
+   signature help, semantic tokens, snippets, layout as you type, comments above a SUB shown in hover, quick
+   fixes attached to diagnostics.
+4. **Fuzz the parser and the checker.** The language server reads half-typed code all day, and only the corpus
+   reaches the checker. "No panic, exact round trip" is the lexer and parser's property (`SOMEDAY.md`, P4).
+5. **Measure a precompiled header for libqb's headers.** A check takes 0.05 s and a build 2 s or more, nearly all
+   of it the C++ compiler on libqb's headers (`SOMEDAY.md`, P4).
+
+## 3. Gaps against QB64pe
+
+- **Help.** No help text at all: hover shows a signature. The wiki's license is not asked about
+  (`STATUS.md`, "Queued for later milestones").
+- **Following upstream.** `..\QB64pe-latest` is 38 commits past the reference `16f629784e`: sub-millisecond
+  `TIMER` (pull request 798), window content scaling, mouse fixes, the s-buffer handle fix. Only the audio lock
+  (D-062) and `_BIT` parameters were taken. There is no routine for reading upstream's new commits.
+
+## 5. Gaps against other modern BASICs
+
+- **A web target.** QBJS runs QB64-style programs in the browser, which is how hobby games get shared and
+  shown now. We produce a desktop executable only.
+
+## 7. The panel's view
+
+- **Pragmatic engineer:** reach first. A compiler nobody else can install has one user. The release group is
+  mostly checks and metadata, minutes of Claude's time each, and the user's time to publish.
+- **QB64 engineer:** then the items the ports found. Language extensions split the community unless they sit
+  behind a switch that a new project turns on and a port leaves off.
+- **Compiler engineer:** decide the extension policy once. After that the PDS 7.1 features are small changes
+  through the parser, `sema`, the IR and the emitter, one OpenSpec change each.
+- **Rust engineer:** fuzzing is cheap now, with the lossless tree's round-trip property, and finds panics before
+  users do.
+- **Test engineer:** more recorded real programs are the weakest evidence today; the suites all say the same
+  thing about the same programs.
+- **A new user**, added because reach is the subject: install friction and no help text matter more than any
+  feature on these lists.
+
+**Recommendation:** the next milestone is "first outside users": the `release` group, then the `real-programs`
+group with the port-found fixes (`CALL INTERRUPT`, `qb45-binary`, the two warnings), then the P2 and P3 editor
+rows. In parallel, one decision from the user: whether language extensions are allowed behind a switch, with the
+PDS 7.1 table as the first case.
+
+## 8. What the user decides
+
+1. Is "first outside users" the next milestone, in the order above? (Removed 2026-11-28, no answer recorded.)
+3. Should upstream's commits since `16f629784e` be reviewed as a routine, for example at each merge into `main`?
+   **Answered:** yes, at each merge into `main` (user, `DECISIONS.md` 2026-11-12).

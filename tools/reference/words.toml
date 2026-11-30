@@ -1,11 +1,11 @@
-# The hand-kept part of the language reference's inventory (tools/reference/README.md, study/49 §7).
+# The hand-kept part of the language reference's inventory (tools/reference/README.md, studies/49 §7).
 # reference.py reads the words themselves from the built-in table, the parser's reserved words, the formatter's
 # spellings and the VS Code grammar; this file says only what those sources cannot.
 
 # The batches whose pages must all exist. Every page of a batch named here is required by --check.
 done = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
 
-# The pilot pages (study/49 §5), required whatever `done` says.
+# The pilot pages (studies/49 §5), required whatever `done` says.
 pilot = ["left-str", "line", "select-case", "meta-include", "_memcopy", "fre"]
 
 # A word found by no batch's spec goes to this batch ("the rest").

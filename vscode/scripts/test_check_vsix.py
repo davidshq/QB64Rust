@@ -101,8 +101,10 @@ class CheckTag(unittest.TestCase):
 
 class ReleaseNotes(unittest.TestCase):
     def test_notes_end_with_the_assets_paragraph(self):
-        notes = cv.release_notes("New things.\n")
-        self.assertTrue(notes.startswith("New things.\n\n"))
+        notes = cv.release_notes("New things.\n", "New commands.\n")
+        self.assertTrue(
+            notes.startswith("## The compiler\n\nNew things.\n\n## The VS Code extension\n\nNew commands.\n\n")
+        )
         self.assertTrue(notes.endswith(cv.ASSETS_PARAGRAPH))
         self.assertIn("MANUAL.md", cv.ASSETS_PARAGRAPH)
 
@@ -117,11 +119,13 @@ class ChangelogSection(unittest.TestCase):
     def test_no_section(self):
         self.assertIsNone(cv.changelog_section(self.TEXT, "0.3.0"))
 
-    def test_the_real_changelog_has_the_package_version(self):
+    def test_the_real_changelogs_have_the_package_version(self):
         version = cv.json.loads(cv.PACKAGE_JSON.read_text(encoding="utf-8"))["version"]
-        self.assertIsNotNone(
-            cv.changelog_section(cv.CHANGELOG.read_text(encoding="utf-8"), version)
-        )
+        for changelog in (cv.COMPILER_CHANGELOG, cv.CHANGELOG):
+            with self.subTest(changelog=changelog.name):
+                self.assertIsNotNone(
+                    cv.changelog_section(changelog.read_text(encoding="utf-8"), version)
+                )
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@
 #include "graphics.h"
 #include "main-thread.h"
 #include "window.h"
+#include <cstring>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -330,8 +331,15 @@ void sub__title(qbs *title) {
 }
 
 qbs *func__title() {
-    auto svTitle = GLUTEmu_WindowGetTitle();
-    return qbs_new_txt_len(svTitle.data(), svTitle.length());
+    auto title = GLUTEmu_WindowGetTitle();
+
+    // qbs_new_txt_len() only points at the text, and title is gone once we return, so copy it
+    auto tqbs = qbs_new(title.length(), 1);
+    if (!title.empty()) {
+        memcpy(tqbs->chr, title.data(), title.length());
+    }
+
+    return tqbs;
 }
 
 void GLUT_DROPFILES_FUNC(int count, const char *paths[]) {
@@ -401,7 +409,10 @@ qbs *func__droppedfile(int32_t fileIndex, int32_t passed) {
         return qbs_new_txt("");
     }
 
-    const auto result = qbs_new_txt(droppedFiles[static_cast<std::size_t>(droppedFileIndex)].c_str());
+    size_t index = static_cast<std::size_t>(droppedFileIndex);
+    int32_t length = static_cast<int32_t>(droppedFiles[index].length());
+    auto result = qbs_new(length, 1);
+    std::memcpy(result->chr, droppedFiles[index].data(), length);
 
     if (!passed && droppedFileIndex == static_cast<int32_t>(droppedFiles.size()) - 1) {
         sub__finishdrop();

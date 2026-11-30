@@ -1,6 +1,6 @@
 ' TEST: cpp
 $CONSOLE:ONLY
-' Files as C++ (m2-builtin-statements tasks 3.3-3.6, design D5; the old compiler's lines are in study\00 section 5):
+' Files as C++ (m2-builtin-statements tasks 3.3-3.6, design D5; the old compiler's lines are in studies\00 section 5):
 ' sub_open(name,mode,access,lock,number,length,passed) with NULL for a word left out, sub_open_gwbasic, sub_close per
 ' number or sub_close(NULL,0), sub_seek; PRINT #: tmp_fileno, one sub_file_print(tmp_fileno,text,extraspace,tab,
 ' newline) per item with the pending-error test after each; WRITE: the item text built with qbs_ltrim and quotes;

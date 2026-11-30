@@ -105,3 +105,23 @@ default. Its result SHALL rest on the release build, the tool, the manifest, the
 - **WHEN** the step passed and neither the compiler, the tool, the manifest, the pass list nor a clone's commit has
   changed
 - **THEN** the step stands and is not run again
+
+### Requirement: A check of some repositories
+`check community/<name>[,<name>...]` SHALL run the front-end check on the named repositories only, as the step
+`community-partial`, which runs only when named, with `--where vm` in the suites VM. A name that is not in the
+manifest SHALL be refused before anything runs. The run SHALL write its results to
+`target\community\results-partial.json` and leave `target\community\results.json` as it was, and its pass SHALL
+never stand for the step `community`. The pass list SHALL be judged for the named repositories only.
+
+#### Scenario: Three repositories in the VM
+- **WHEN** `check community/qb64-pe-museum,resources,qb64-samples --where vm` runs
+- **THEN** only the programs of those three repositories are checked, in the suites VM, and `results.json` is
+  unchanged
+
+#### Scenario: A name not in the manifest
+- **WHEN** `check community/draw,nothere` is run
+- **THEN** it prints that no repository is named `nothere`, runs nothing and exits with 2
+
+#### Scenario: The whole step after a partial pass
+- **WHEN** `check community/draw` passed and the compiler changed since `community` last ran
+- **THEN** `community` is still to run

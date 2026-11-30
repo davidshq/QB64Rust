@@ -19,6 +19,13 @@ yet" and is now a compile error. The programs named pass and are on `tests\verif
 | P2 | mark-to-error | `x() = 1`, the whole array of a name that is no array as a place; a SUB written with a type suffix (`s$ 1` beside a `SUB s`); a function of the auto-included files as a place (`_ENCODEURL$(1) = "a"`) | "`x() =`: a store needs an element of the array, with its index"; "`s$` is no statement: the name of a SUB is written without a type suffix"; "`_ENCODEURL$(...) =`: `_ENCODEURL$` is a function of the language, which cannot be stored to". `READ x()` and `CALL s$(1)` stay marked: not measured | `verification\v66_c17`, `c19`, `c20` |
 | P2 | mark-to-error | A statement named with one leading underscore that the table does not hold | "`_NOSUCHSTATEMENT` is no statement and no SUB" (QB64pe: "Syntax error"). After `CALL` it stays marked: not measured | `verification\v66_c24` |
 
+Built 2026-11-29, from the community check.
+
+| Priority | Group | Form | What was built | Source |
+|---|---|---|---|---|
+|  | community | `DECLARE FUNCTION name (x AS LONG) AS LONG`: the type of a FUNCTION given by `AS` after the parameter list, in QB64_GJ_LIB's `IMGADJ.BI` line 83 | A `DECLARE` outside a library takes it and ignores it, as QB64pe skips the line. It stays an error on a `FUNCTION` line and inside `DECLARE LIBRARY` (`DECISIONS.md` 2026-11-29) | `verification\v79_a1`, `v79_a2` |
+|  | community | An array with the name of a constant (`CONST aKButton = 1` and `DIM aKButton(…)`), as the `aKFrameWork` dialog library does | The array is declared: the name alone is the constant, and with parentheses the array. `UBOUND` or `LBOUND` of the name is an error, as QB64pe's "Syntax error" (`DECISIONS.md` 2026-11-29) | `verification\v79_c1`, `v79_c2` |
+
 ## Popular BASIC PDS 7.1 features
 
 | Priority | Group | Feature | What was built | Source |
@@ -30,9 +37,37 @@ yet" and is now a compile error. The programs named pass and are on `tests\verif
 | Priority | Group | Feature | What was built | Source |
 |---|---|---|---|---|
 | P3 | f1-help | Contextual F1 help: help text of our own, the hover's part | The hover on a built-in gives, after its arguments, the first sentence of its page of the project's own language reference; a keyword with a page gives that sentence alone (2026-11-26, `DECISIONS.md`). The sentences are a table that `tools\reference\reference.py render` writes from the pages, `crates\lsp\src\help_table.rs`. The rest of the row, help by F1 and text checked against the recordings, stays in `SOMEDAY.md` | `study\archive\06` "Help system"; the panel, 2026-10-29 and 2026-11-08 |
+| P2 | ls-navigation | `$INCLUDE` file opened by a click | `textDocument/documentLink`: the file name of each `$INCLUDE` the parse loaded links to the file (2026-11-26, `crates\lsp\src\links.rs`) | `study\archive\06` "Language server" |
+| P3 |  | Signature help for built-ins and user procedures | `textDocument/signatureHelp` from the text before the cursor: a built-in's hover form, or a user procedure's header from the last parse, the argument under the cursor marked (2026-11-26, `crates\lsp\src\signature.rs`). A built-in whose form is more than a list (`LINE`, `CIRCLE`) is shown with no argument marked | The same |
+| P3 | extension-settings | Tabs on load | `editor.insertSpaces` on for the language, and no file changed when it opens. A file shown with tabs is told of once per session, with "Turn Tabs into Spaces" (also the command `qb64rust.convertTabs`), unless `qb64rust.tabsNotice` is off (user, 2026-11-26). Tabs inside a string or a `DATA` statement stay, where the QB64pe IDE turns them too (2026-11-26, `vscode\src\tabs.ts`) | `study\archive\06` "Items to decide" |
+| P2 | extension-settings | A setting for the license file | `qb64rust.build.licenseFile` passes `-f:GenerateLicenseFile=true` to either compiler (2026-11-26) | `study\archive\06`; `study\archive\04-ide-debugger-f-g.md` G.3 "Run" |
+| P3 | extension-settings | Output to the source folder or a default folder; optimization, extra linker flags, logging, terminal choice | `qb64rust.build.outputFolder` (`project` or `source`), `qb64rust.build.optimize`, `qb64rust.build.extraLinkerFlags`, `qb64rust.run.terminal` (`integrated` or `external`), and `qb64rust.run.logLevel` with `logScopes`, `logHandlers` and `logFile`, which Run sets as the four `QB64PE_LOG_*` variables (2026-11-26). Extra C++ flags stay in `SOMEDAY.md`: the CLI has no option for them | `study\archive\06` |
+| P3 |  | Snippets for the blocks (`SUB`, `FUNCTION`, `SELECT CASE`, `TYPE`, `FOR`, `DO`, `IF`) | Nine snippets of our own, `vscode\snippets\qb64rust.code-snippets` (2026-11-26) | `DECISIONS.md` 2026-10-02 |
+
+## QB64pe behaviours to review
+
+Built 2026-11-29 (user: "implement the fixes"). Each is QB64pe's own fix after the reference, taken as a libqb edit
+of `tools\libqb\edits\`, with its `DIVERGENCES-QB64PE.md` row and a `verification\v76` program judged by our output
+in `tests\verification\diverged\`.
+
+| Priority | Group | Behaviour (as it was, as QB64pe) | What was built | Source |
+|---|---|---|---|---|
+| P2 | window | `_TITLE$` in a program with a window gave a string of the title's length whose bytes were not the title and changed from run to run (11 bytes after `_TITLE "Probe title"`) | The title is copied into a new string: D-080, edits `d080-*.edit`, `v76_a1_title_readback` | QB64pe `55a71ac61` (pull request 815); `tests\sandbox\README.md`, "Not read back" |
+|  | window, upstream | `_DROPPEDFILE$` of the last dropped file pointed at the name in a list it then cleared | The name is copied into a new string: D-081, edit `d081-droppedfile-copy.edit`. Not measured: a test cannot drop a file | QB64pe `108086a78` (pull request 786) |
+|  | window, upstream | `_ICON` from the program's thread queued the change and returned at once, so an image freed right after it was read once gone. Measured when built: "Invalid handle" at the next line, and no icon right after `_ICON` | `_ICON` waits until the window's thread has set the icon, while the main loop runs: D-082, edits `d082-*.edit`, `v76_b1_icon_freed`, `v76_b2_icon_screenhide` | QB64pe `9fdb51be7` |
+|  | upstream | `TIMER(accuracy)` was never finer than 1 ms | An accuracy finer than .001 reads microseconds; `TIMER` and `TIMER(.001)` are unchanged: D-083, edit `d083-timer-microseconds.edit`, `v76_c1_timer_microseconds` | QB64pe `c0dfe26ef` (pull request 798) |
+|  | sound, upstream | `_SNDCLOSE` left the `_MEM` of `_MEMSOUND` valid and freed its lock later on the main loop's thread, which can make unrelated `_MEM` blocks invalid (QB64pe issue 811) | `_SNDCLOSE` frees the lock itself, on the program's thread: D-084, edit `d084-sndclose-mem-lock.edit`, `v76_d1_sndclose_memsound` | QB64pe `996668229` (pull request 812) |
+
+Built 2026-11-29 (user: "do 1", `studies\56` §5) as the fix `quickbasic-argument-errors`, off by default. With it
+on, each raises error 5 as QuickBASIC 4.5 does; off, each is QB64pe's behavior still.
+
+| Priority | Group | Behaviour (as it was, as QB64pe) | What was built | Source |
+|---|---|---|---|---|
+| P3 | arg-range | No error for `z ^ m` with 0 and -1, `INSTR(0, …)`, `MID$` with a start of 0 or a negative length, the `MID$` statement with a start of 0 or past the end, `SPACE$` and `STRING$` of a negative count; `ERROR e` with `e` = 256 ended the program as "Out of stack space" | Error 5 for each, and for `ERROR` above 255 (Q-044 to Q-048, Q-050). `PRINT USING` over 24 digits stays open in `SOMEDAY.md` | `verification\v80_a1_quickbasic_argument_errors`; `verification\qb45\q45_illegal_calls` |
 
 ## Other ideas raised during the study
 
 | Priority | Group | Idea | What was built | Source |
 |---|---|---|---|---|
 |  |  | **A number as the variable of `FOR`**: `FOR 5 = 1 TO 2: NEXT` gave "internal error: incomplete syntax tree" beside the parser's error | Only "expected a variable after `FOR`" now: a `FOR` header that stops early keeps the rest of the statement inside it, so `sema` skips it (2026-11-26). QB64pe: "Unsupported variable used in FOR statement" (`v75_a2`, measured for this) | `verification\v75_a2`; batch 4 of the language reference (2026-11-11) |
+| P3 | lints | **A warning when a fraction in a SINGLE variable stands where a literal fraction was.** `r% = .3 * 95` gives 28, since a fraction written out is a DOUBLE, but `s! = .3: r% = s! * 95` gives 29. Over Civil War Strategy's fractions and the integers 0 to 3000, 112 products rounded differently, with both compilers (measured 2026-11-16), so every fractional tuning knob became a DOUBLE | The lint `single-fraction` (2026-11-28, `DECISIONS.md`): a SINGLE set to a fraction that a SINGLE cannot hold exactly, named as a factor of a product that a store rounds to an integer. In every file. Not looked into: a product inside a function's argument, such as `CINT(s! * 95)`, and a SINGLE that an assignment computes or a `FOR` counts. The refactoring warning the row also offered was not built | User, 2026-11-16 (the panel's review of Civil War Strategy's tuning knobs); Civil War Strategy's `docs\qb64-friction.md`, section 7 |

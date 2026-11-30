@@ -1,0 +1,23 @@
+compile:
+ 0068   0006    OPTION BASE 0
+                ^ Syntax error
+ 0081   0006    fnx = 5
+                ^ Statement unrecognizable
+ 0086   0006    PRINT #1, "1. fnx"; fnx
+                                    ^ Function not defined
+ 00AA   0006    POKE VARPTR(i%), 300
+                                    ^ Math overflow
+ 0200   000C    SUB s1 (t AS STRING * 4)
+                                      ^ Fixed-length string illegal
+                                      ^ Formal parameter specification illegal
+ 0200   000C    END SUB
+                    ^ END SUB/FUNCTION without SUB/FUNCTION
+ 020D   000C    SUB s2 (a AS LONG)
+                             ^ Parameter type mismatch
+    0 Warning Error(s)
+    8 Severe  Error(s)
+1. fnx2. POKE 300 0 
+3. POKE k 44 
+4. ERDEV 0 []
+5. CLEAR in SUB no error
+end

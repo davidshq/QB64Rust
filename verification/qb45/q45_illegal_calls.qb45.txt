@@ -1,0 +1,22 @@
+1. 0^-1[error 5 ]
+2. INSTR(0)[error 5 ]
+3. INSTR(3, empty) 3 
+4. MID$(0)[error 5 ]
+5. MID$(1, -1)[error 5 ]
+6. MID$(1, 0)[]
+7. MID$ stmt 0[error 5 ]
+[abc]
+8. MID$ stmt 5[error 5 ]
+[abc]
+9. SPACE$(-1)[error 5 ]
+10. STRING$(-1)[error 5 ]
+11. STRING$(2, 256) 2 
+12. SPC(-1)[]
+13. USING 25#[error 5 ]
+14. USING 24#                       1
+15. ERROR 256[error 5 ]
+ no error
+16. OUT 70000[error 6 ]
+ no error
+17. OUT 128, 256 no error
+end

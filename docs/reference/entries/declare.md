@@ -7,7 +7,7 @@ QB64Rust they are accepted and change nothing. `DECLARE LIBRARY`, for C function
 
 ```text
 DECLARE SUB name [(parameter [, parameter]...)]
-DECLARE FUNCTION name[suffix] [(parameter [, parameter]...)]
+DECLARE FUNCTION name[suffix] [(parameter [, parameter]...)] [AS type]
 
 parameter:  name [AS type]  |  name AS ANY
 ```
@@ -27,6 +27,17 @@ does not exist, is not an error.
 
 An `AS type` after a stray comma, `idx, AS LONG`, is taken as the clause of the parameter before it.
 <!-- src: language/procedures "DECLARE lines"; verification\v70_e1_declare_stray_comma -->
+
+`AS type` after a `DECLARE FUNCTION`'s parameters is accepted and ignored, like the rest of the line:
+`DECLARE FUNCTION Half (x AS LONG) AS _UNSIGNED _INTEGER64` declares nothing, and `Half` keeps the type its
+`FUNCTION` line gives it. On the `FUNCTION` line itself, the type is given only by a suffix on the name.
+<!-- src: language/procedures "DECLARE lines"; verification\v79_a1_declare_function_as; verification\v79_a2_function_as_type -->
+
+## Differences
+
+From QuickBASIC 4.5: a `DECLARE` whose parameters disagree with the SUB or FUNCTION is "Parameter type mismatch"
+there. QB64Rust accepts it, as QB64pe (`DIVERGENCES-QB45.md` Q-059).
+<!-- src: Q-059; verification\qb45\q45_compile_rules -->
 
 ## Availability
 

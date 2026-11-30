@@ -4,7 +4,7 @@ $CONSOLE:ONLY
 ' again when values are left, a format with no field, an empty format, the separators , and ; between values and
 ' at the end, the cursor after the statement, a format that is a variable or an expression, values that are
 ' expressions and function calls, TAB and SPC among the values, USING after other items of a PRINT (not after a
-' comma: PRINT with a comma never ends when the old compiler's console is redirected, study/00 section 5).
+' comma: PRINT with a comma never ends when the old compiler's console is redirected, studies/00 section 5).
 ON ERROR GOTO h
 DIM f AS STRING, x AS STRING * 5, n AS LONG
 PRINT "string fields"

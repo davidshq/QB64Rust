@@ -12,9 +12,15 @@ error.
 from its line to the end of its body: the main module's constants SHALL also be visible in procedures that come
 later in the file; a procedure's constants only in that procedure, where they MAY reuse the name of a main constant
 or variable. A use of a main constant's name before its `CONST` line, in the main module or in an earlier
-procedure, with or without a type suffix, SHALL be a compile error, and so SHALL a `DIM` of a constant's name and a second `CONST` of the name
+procedure, with or without a type suffix, SHALL be a compile error, and so SHALL a `DIM` of a constant's name as a scalar and a second `CONST` of the name
 with another value. A constant used with a numeric suffix SHALL be the constant; a numeric constant used with `$`
-SHALL be a compile error.
+SHALL be a compile error. An array MAY have a constant's name, declared before or after the `CONST`: the name
+alone SHALL be the constant and the name with parentheses the array, and `LBOUND` or `UBOUND` of the name SHALL be
+a compile error (measured, `verification\v79_c1`, `v79_c2`; aKFrameWork's `aKLabel`).
+
+#### Scenario: An array with a constant's name
+- **WHEN** a program has `CONST k = 2`, `DIM k(k) AS LONG` and `k(2) = 8`, and prints `k(2); k`
+- **THEN** it prints ` 8  2 `
 
 #### Scenario: Constant used in a later SUB
 - **WHEN** the main module has `CONST limit = 3` and a SUB defined after it prints `limit`

@@ -28,6 +28,11 @@ root folder. It is never looked for relative to the folder the compiler runs in,
 when the `$INCLUDE` stands in another included file.
 <!-- src: compiler/pipeline "Included files"; verification\v16_m7_order; verification\v16_m7_main_folder -->
 
+The name is added to the folder of the file that holds the `$INCLUDE` as text. So a name that starts with a slash
+or a backslash, such as `'$INCLUDE: '/../lib/types.bi'`, is still looked for in that folder, not at the root of
+the drive.
+<!-- src: compiler/pipeline "Included files"; verification\v78_a1_include_slash; verification\v78_a2_include_slash_missing -->
+
 A file may be included more than once. Each time, its text is compiled again. A file that holds `$INCLUDEONCE` is
 included only the first time.
 <!-- src: compiler/pipeline "Included files"; verification\v16_m7_twice -->

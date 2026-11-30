@@ -62,6 +62,10 @@ From QuickBASIC 4.5: under `OPTION BASE 1`, `DIM x(0)` is the error "Lower bound
 QB64Rust gives the array the one element 0, as QB64pe does (`DIVERGENCES-QB45.md` Q-016).
 <!-- src: Q-016 -->
 
+From QuickBASIC 4.5: a second `OPTION BASE` in a module is "Syntax error" there. QB64Rust accepts it, as QB64pe
+(`DIVERGENCES-QB45.md` Q-056).
+<!-- src: Q-056; verification\qb45\q45_compile_rules -->
+
 ## Availability
 
 <!-- begin generated: availability -->

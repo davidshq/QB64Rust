@@ -1,7 +1,7 @@
 ' TEST: cpp
 $CONSOLE:ONLY
 ' Console INPUT and LINE INPUT as C++ (m2-builtin-statements task 6.4, design D5; qb64pe.bas 11123-11236 and the
-' lines in study\00 section 5): qbs_print of the prompt and of "? "; per target qbs_input_variabletypes[k] (the old
+' lines in studies\00 section 5): qbs_print of the prompt and of "? "; per target qbs_input_variabletypes[k] (the old
 ' compiler's type value without its reference bits: 32 for a LONG variable, ISSTRING for a string, ISSTRING+512 for
 ' a LINE INPUT target) and qbs_input_variableoffsets[k] (the address, or the qbs of a string); qbs_input(count,1),
 ' with 0 for a ; before the prompt; if (stop_program) end(); one , after the last target is taken;

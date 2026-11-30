@@ -22,7 +22,8 @@ The pages of this area: [RESUME](../entries/resume.md), [$CHECKING](../entries/m
 | `run-in-procedure` | `RUN` in a SUB or FUNCTION is a compile error, as in QuickBASIC 4.5 |
 | `checking-on-service` | An error raised below `$CHECKING:OFF` is handled before the first checked statement after it |
 | `bit-number-check` | A bit number outside 0 to 63 in `_READBIT`, `_SETBIT`, `_RESETBIT` and `_TOGGLEBIT` raises error 5 |
-<!-- src: compiler/fixes "Named fixes"; language/error-handling "Fix resume-after-block"; language/arrays-and-types "Dynamic arrays"; language/arrays-and-types "Arrays in procedures"; language/arrays-and-types "A whole array as a value"; language/error-handling "Fix resume-in-procedure"; language/control-flow "Fix run-in-procedure"; language/run-time-checks "Fix checking-on-service"; language/builtin-functions "Fix bit-number-check" -->
+| `quickbasic-argument-errors` | Arguments QuickBASIC 4.5 rejects raise error 5: `0 ^ -1`, `INSTR` and `MID$` with a start of 0, `SPACE$` and `STRING$` of a negative count, and `ERROR` above 255 |
+<!-- src: compiler/fixes "Named fixes"; language/error-handling "Fix resume-after-block"; language/arrays-and-types "Dynamic arrays"; language/arrays-and-types "Arrays in procedures"; language/arrays-and-types "A whole array as a value"; language/error-handling "Fix resume-in-procedure"; language/control-flow "Fix run-in-procedure"; language/run-time-checks "Fix checking-on-service"; language/builtin-functions "Fix bit-number-check"; language/builtin-functions "Fix quickbasic-argument-errors" -->
 
 A fix that is off changes nothing: the program compiles and runs as with no fix named at all.
 <!-- src: compiler/fixes "Named fixes"; compiler/fixes "Default off" -->

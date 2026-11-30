@@ -55,7 +55,7 @@ pub fn is_ident_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'
 }
 
-/// Type suffixes, longest first (`study\02` §1.2).
+/// Type suffixes, longest first (`studies\02` §1.2).
 const SUFFIXES: &[&[u8]] = &[
     b"~%%", b"~&&", b"~%&", b"~`", b"%%", b"%&", b"~%", b"~&", b"&&", b"##", b"%", b"&", b"!", b"#", b"$", b"`",
 ];

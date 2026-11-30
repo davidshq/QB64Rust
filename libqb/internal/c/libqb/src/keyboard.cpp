@@ -1272,7 +1272,10 @@ static constexpr inline bool keyboard_is_onkey_extended_key(uint32_t key) {
     }
 }
 
+std::atomic<uint64_t> qb64rust_input_reads{1};
+
 int32_t func__keyhit() {
+    qb64rust_input_reads++;
     int64_t x = 0;
     if (keyhit_buffer.Pop(x)) {
         return static_cast<int32_t>(x);
@@ -1281,6 +1284,7 @@ int32_t func__keyhit() {
 }
 
 int32_t func__keydown(int32_t x) {
+    qb64rust_input_reads++;
     if (x <= 0) {
         error(5);
         return 0;
@@ -1293,6 +1297,7 @@ int32_t func__keydown(int32_t x) {
 }
 
 qbs *qbs_inkey() {
+    qb64rust_input_reads++;
     if (is_error_pending())
         return qbs_new(0, 1);
 

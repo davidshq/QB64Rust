@@ -1,7 +1,7 @@
 # Hooks: the rules Claude Code enforces
 
 `.claude\settings.json` runs `guard_tool.py` before a tool call. It exists because rule text was not followed
-(`study\41` §1: staging against human rule 1, deleting instead of `git mv`). It refuses with exit code 2 and its
+(`studies\41` §1: staging against human rule 1, deleting instead of `git mv`). It refuses with exit code 2 and its
 reason goes to Claude, never to the user. It enforces human rules and the layout of `target\`; nothing here
 refuses a test run or holds a session (the close gate and the Stop hook went with the OpenSpec change
 `testing-reset`: `tools\check\` runs tests and gates nothing).

@@ -20,6 +20,10 @@ After the close, the functions give 0 for the handle at once.
 libqb frees the handle later, in its sound loop, so the number of the next handle opened is not known in advance.
 <!-- src: tests\corpus\slice\s127_sound_handles -->
 
+A `_MEM` block that `_MEMSOUND` gave for the sound no longer exists once `_SNDCLOSE` returns: `_MEMEXISTS` of it
+is 0. In QB64pe's build it still exists until the sound loop frees the handle (`DIVERGENCES-QB64PE.md` D-084).
+<!-- src: verification\v76_d1_sndclose_memsound -->
+
 A handle that is not open, 0 and negative numbers included, does nothing, with no error.
 <!-- src: language/sound "A handle that is not open"; tests\corpus\slice\s127_sound_handles -->
 

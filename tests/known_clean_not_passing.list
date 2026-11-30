@@ -1,11 +1,11 @@
 # Programs the old compiler accepts that the new compiler compiles without an error but that are on neither pass
 # list (tests\corpus\slice.list, tests\upstream\pass.list), each with the reason (spec testing/compiler-tests,
-# "Clean programs are listed"; study\archive\26 section 3). Shrink-only and kept by hand: tier 1 fails for a clean
+# "Clean programs are listed"; studies\archive\26 section 3). Shrink-only and kept by hand: tier 1 fails for a clean
 # program on no list, and for an entry here that no longer compiles cleanly or that a pass list names.
-corpus/runtime_comparison/126_print_comma.bas  # PRINT with a comma never ends when stdout is redirected (Windows console; KFAIL)
-corpus/runtime_comparison/187_print_comma_zones.bas  # PRINT with a comma never ends when stdout is redirected (Windows console; KFAIL)
-corpus/runtime_comparison/251_print_chain.bas  # PRINT with a comma never ends when stdout is redirected (Windows console; KFAIL)
-corpus/runtime_comparison/80_print_semicolon.bas  # PRINT with a comma never ends when stdout is redirected (Windows console; KFAIL)
+corpus/runtime_comparison/126_print_comma.bas  # no recording: QB64pe's PRINT with a comma never ends when stdout is redirected; here it ends (DIVERGENCES-QB64PE.md D-011; KFAIL)
+corpus/runtime_comparison/187_print_comma_zones.bas  # no recording: QB64pe's PRINT with a comma never ends when stdout is redirected; here it ends (DIVERGENCES-QB64PE.md D-011; KFAIL)
+corpus/runtime_comparison/251_print_chain.bas  # no recording: QB64pe's PRINT with a comma never ends when stdout is redirected; here it ends (DIVERGENCES-QB64PE.md D-011; KFAIL)
+corpus/runtime_comparison/80_print_semicolon.bas  # no recording: QB64pe's PRINT with a comma never ends when stdout is redirected; here it ends (DIVERGENCES-QB64PE.md D-011; KFAIL)
 corpus/runtime_comparison/228_err_erl_values.bas  # its recording ends at a division by zero; here error 11 is trapped (DIVERGENCES-QB64PE.md D-052, libqb-fixes; KFAIL)
 corpus/slice/s11_on_error.bas  # its recording ends at a division by zero; here error 11 is trapped (DIVERGENCES-QB64PE.md D-052, libqb-fixes; KFAIL)
 corpus/slice/s17_operators.bas  # its recording ends at a division by zero; here error 11 is trapped (DIVERGENCES-QB64PE.md D-052, libqb-fixes; KFAIL)

@@ -3,7 +3,7 @@
 //!
 //! Every rule works on an operand's two types (the `sema` crate doc): the held type decides what C++ computes in
 //! ([`held`]: C's usual arithmetic conversions on the C types the old compiler emits), the believed type decides
-//! what the old compiler believes the result is (its "markup", `study\02` §1.4, [`int_believed`]).
+//! what the old compiler believes the result is (its "markup", `studies\02` §1.4, [`int_believed`]).
 
 use crate::{BIT_VALUE_UNREACHABLE, BinOp, PLACE_ONLY_UNREACHABLE, Ty, UnOp};
 
@@ -54,7 +54,7 @@ fn is_offset(t: Ty) -> bool {
     matches!(t, Ty::Off | Ty::UOff)
 }
 
-/// The typing rules of every operator, from the operands' (held, believed) types (`study\02` §1.4, design D4); for
+/// The typing rules of every operator, from the operands' (held, believed) types (`studies\02` §1.4, design D4); for
 /// a unary operator `r` is `None`. The only place in `sema` that matches on [`Ty`] to type an operator.
 pub(super) fn op_typing(op: Op, l: (Ty, Ty), r: Option<(Ty, Ty)>) -> Result<Typed, TypeError> {
     let ((lt, lq), r) = (l, r);
@@ -92,7 +92,7 @@ pub(super) fn op_typing(op: Op, l: (Ty, Ty), r: Option<(Ty, Ty)>) -> Result<Type
     };
     Ok(Typed::Num(match bin {
         BinOp::Add | BinOp::Sub | BinOp::Mul => plain(c_common, false, c_common, float_qb.unwrap_or(int_qb)),
-        // Integer / integer: the right operand is made `_FLOAT` (`study\02` §1.4).
+        // Integer / integer: the right operand is made `_FLOAT` (`studies\02` §1.4).
         BinOp::Div => match float_qb {
             None => plain(Ty::F80, false, Ty::F80, Ty::F80),
             Some(qb) => plain(c_common, false, c_common, qb),
@@ -118,7 +118,7 @@ pub(super) fn op_typing(op: Op, l: (Ty, Ty), r: Option<(Ty, Ty)>) -> Result<Type
 }
 
 /// The type the left operand of `op`, held in `lt`, is converted to: `typing.operands`, except for `EQV` and `IMP`,
-/// which the old compiler writes `~a^b` and `~a|b` (`study\02` §1.4): `~` complements the left operand in its own
+/// which the old compiler writes `~a^b` and `~a|b` (`studies\02` §1.4): `~` complements the left operand in its own
 /// promoted width, and C's conversions to the common type come after (measured, the differential `ops` programs:
 /// `ULONG EQV INT64` zero-extends the complemented 32 bits).
 pub(super) fn left_operand(op: BinOp, typing: &Typing, lt: Ty) -> Ty {
@@ -301,7 +301,7 @@ fn wider_float(a: Ty, b: Ty) -> Ty {
 /// The type the old compiler gives `_MIN(a, b)`, `_MAX(a, b)` and the two value parts of `_IIF` for arguments
 /// believed `a` and `b` (design D6 of `m3-console-files`); `_CLAMP(a, b, c)` is `widest(widest(a, b), c)`. It is
 /// not the rule of the operators ([`held`], [`int_believed`]). Measured for every pair of types, and for literals,
-/// operator results, elements and members (`verification\v30_result_types.txt`; `study\00` §5):
+/// operator results, elements and members (`verification\v30_result_types.txt`; `studies\00` §5):
 ///
 /// - a float wins over any integer, and of two floats the wider;
 /// - of two unsigned integers the one of more bits, the second when they have as many;
