@@ -47,7 +47,7 @@ release notes.
 | 5 | **Fuzz the front end** with the targets of `just fuzz`. | A compiler panic on bad input | Host; the length is named before the run |
 | 6 | **Fix the blockers** of steps 2 to 5, each with its usual records. | | By finding |
 | 7 | **Merge into `main`**: `just merge` in the suites VM, and the review of QB64pe's commits since `35f943174`. | A regression on Windows or Linux | Suites VM |
-| 8 | **Build a release candidate.** The version becomes 0.4.0 in `Cargo.toml` and `vscode\package.json`, the changelog gets its section, and `release-vsix.yml` is started by hand. Started so, it publishes nothing and keeps the four files. | A packaging fault | CI |
+| 8 | **Build a release candidate.** The version is already 0.4.0: it is asked about and set when the merge of step 7 starts (`CLAUDE.md` working rule 7). Then `release-vsix.yml` is started by hand. Started so, it publishes nothing and keeps the four files. | A packaging fault | CI |
 | 9 | **Check the four files.** Each is scanned for private paths and checked by `tools\licenses\check.py`. The five games are built with the candidate's `qb64rust` and played by their `tests\play.py`. | Private data, a missing notice, a regression in a real program | Host |
 | 10 | **The clean-machine check.** On a Windows VM and a Linux VM with no QB64pe and no toolchain: install the `.vsix` and the compiler download, fetch the toolchain, then build, run and debug a program. Also an upgrade from 0.3.0, with a project that has a `build` folder. | An install fault that no suite sees | VMs; the user for the VS Code part |
 | 11 | **Tag.** The user pushes `vscode-v0.4.0`. Then the release's four assets are checked, and `..\qb64rust-website` is built at the tag. | | CI |

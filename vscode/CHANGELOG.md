@@ -3,7 +3,7 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.4.0
 
 From the compiler's changelog, the editor shows these too: the wasm target, UTF-8 source files, the call stack of
 a runtime error, three new lint warnings, and `exclude`, `[format]` and `[lints]` in `qb64rust.toml`.

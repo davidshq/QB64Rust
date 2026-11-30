@@ -281,7 +281,7 @@ folder, and `copy` needs an output folder other than `"."`. A build with `-o` co
 the call stack in a runtime error's message ([The call stack of a runtime error](#the-call-stack-of-a-runtime-error)).
 `call_trace = false` turns it off in a debug build too.
 
-`[build]` is read from the first release after 0.3.0. An older compiler ignores the table and builds next to the
+`[build]` is read from 0.4.0 on. An older compiler ignores the table and builds next to the
 program.
 
 A mistake in the file, such as an unknown key or a value of the wrong kind, stops a build and `-y` with a message

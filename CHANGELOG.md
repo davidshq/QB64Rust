@@ -4,7 +4,7 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
-## Unreleased
+## 0.4.0
 
 - **The wasm target (experimental).** `qb64rust -x --target wasm game.bas` builds a window program for a web page,
   and `qb64rust serve game.bas --open` serves it on this machine. The folder `build\web` is what a web host needs.

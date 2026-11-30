@@ -196,6 +196,16 @@ changing direction, design or scope.**
      Then update the commit named in `STATUS.md`. Add the wanted commits to the table of `UPSTREAM-REVIEW.md`,
      and move the finished review to `docs\archived\UPSTREAM-REVIEW-completed.md`. When a wanted commit is
      taken, remove its row from that table (user, 2026-11-29).
+   - **The version is asked about and set when a merge into `main` starts, before the merge itself** (user,
+     2026-11-30). When the merge process begins, before `just merge`, Claude asks the user which version the
+     merge brings. Then, without being asked again, Claude sets the version in `Cargo.toml`,
+     `vscode\package.json` and `vscode\package-lock.json`, and
+     refreshes `Cargo.lock` and `fuzz\Cargo.lock`. The "Unreleased" section of `CHANGELOG.md` and of
+     `vscode\CHANGELOG.md` gets the version's heading. Then Claude says so, and the user stages. *Why:* on
+     2026-11-30 the user decided on 0.4.0 and the merge into `main` was done, and `package.json` still said
+     0.3.0, because the plan put the change at a later step and Claude waited (user: "you should be auto doing
+     this", then "you need to ask about the version, it should occur when we are starting the merge process
+     (before merge begins)").
 8. **Where QB64pe's own result depends on the machine, do not build to match it bit for bit** (`studies\35` §3
     item 4, user, 2026-10-18). When the old compiler's value comes from the CPU or the libraries `qb64pe.exe` was
     built with (x87 instructions, the C runtime's math), take a well-defined value (correctly rounded, as D-026)
