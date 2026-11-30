@@ -4,6 +4,11 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## 2026-11-30: none after `35f943174`
+
+Read for the merge of branch `after-pr-29`. `..\QB64pe-latest` was fetched that day, and QB64pe's `main` has no
+commit after `35f943174`.
+
 ## 2026-11-26: none after `35f943174`
 
 Read for the merge of branch `after-pr-28`. `..\QB64pe-latest` was fetched that day, and QB64pe's `main` has no
