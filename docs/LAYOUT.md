@@ -10,6 +10,7 @@ them (`tests\*\README.md`, `STATUS.md`'s numbers), and catalogues in their folde
 | Path | Content |
 |---|---|
 | `README.md` | The repository's front page, for a visitor: what the project is, the platforms, the two downloads, where the documents are |
+| `CHANGELOG.md` | What changed in the compiler in each release: the language, the runtime, the command line, `qb64rust.toml`. The extension's own changes are in `vscode\CHANGELOG.md`. A release's notes are the version's section of both (`vscode\scripts\check_vsix.py`) |
 | `docs\` | The project's documents, all but `README.md` and `CLAUDE.md`, which stay at the top (user, 2026-10-30); a document named without a folder is the one here, and `studies\` is `docs\studies\` |
 | `docs\STATUS.md` | The current state only: where we are, what is waiting on the user, next steps, numbers of the last full runs, known bugs. No history: a finished step changes a line, it does not add a paragraph (its first table says where everything else lives) |
 | `docs\DECISIONS.md` | Decision log: every project decision on direction, design and scope, dated, with the document that holds its details |
@@ -56,7 +57,7 @@ them (`tests\*\README.md`, `STATUS.md`'s numbers), and catalogues in their folde
 | `tests\fuzz\regressions\` | The inputs a fuzz run once failed on, byte for byte, named `<target>-<what it broke>.bas`; `crates\driver\tests\it\fuzz_regressions.rs` runs each through all three targets in `cargo test` (`README.md`) |
 | `.cargo\config.toml` | Cargo's settings for the workspace: the C runtime linked statically on Windows (`+crt-static`), so `qb64rust.exe` needs no `VCRUNTIME140.dll` (`DECISIONS.md` 2026-11-07) |
 | `.config\nextest.toml` | `cargo nextest`'s settings for the workspace's tests: slow and timed-out tests, one retry with a flaky test a failure, the JUnit report in `target\nextest\` (spec `testing/compiler-tests`) |
-| `vscode\` | M1 VS Code extension (`qb64rust`): sources, tests, fixtures, `README.md`, `DEVELOPMENT.md` |
+| `vscode\` | M1 VS Code extension (`qb64rust`): sources, tests, fixtures, `README.md`, `DEVELOPMENT.md`, and `CHANGELOG.md` for the extension's own changes |
 | `vscode\snippets\` | The extension's block snippets (`SUB`, `FUNCTION`, `SELECT CASE`, `TYPE`, `FOR`, `DO`, `IF`), our own; spec `editor/language-support`, "Block snippets"; `crates\driver\tests\it\snippets.rs` compiles each one |
 | `vscode\src\tabs.ts` | The notice for a file shown with tabs and the command "QB64: Turn Tabs into Spaces"; the turning itself, free of VS Code, is `vscode\src\tabsPlan.ts`; spec `editor/language-support`, "Spaces and tabs" |
 | `vscode\src\setUpProject.ts` | The command "QB64: Set Up Project": asks the questions of `qb64rust init` as pick lists and has the compiler write the folder's `qb64rust.toml`; the questions, free of VS Code, are `vscode\src\setUpPlan.ts`; spec `editor/project-setup` (OpenSpec change `project-init`) |

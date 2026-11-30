@@ -5,8 +5,9 @@ licence, the crates' notice and the extension's licence, and carries no TypeScri
 no toolchain.
 
 With --tag, it first checks that a release tag `vscode-v<version>` names the version of vscode/package.json, that
-the workspace version of Cargo.toml is the same, and that CHANGELOG.md has a section `## <version>` (written to
---notes-out with a paragraph on the four assets, the release's notes); with --tag alone
+the workspace version of Cargo.toml is the same, and that the compiler's CHANGELOG.md at the repository's root and
+the extension's vscode/CHANGELOG.md each have a section `## <version>` (both written to --notes-out with a
+paragraph on the four assets, the release's notes); with --tag alone
 (no .vsix) it checks only that, so the release workflow fails before it packages.
 
 Exits with status 1, naming each problem, when a check fails.
@@ -25,6 +26,7 @@ import zipfile
 
 PACKAGE_JSON = pathlib.Path(__file__).resolve().parents[1] / "package.json"
 CHANGELOG = PACKAGE_JSON.parent / "CHANGELOG.md"
+COMPILER_CHANGELOG = PACKAGE_JSON.parents[1] / "CHANGELOG.md"
 TARGET = "win32-x64"
 # The binary each target's package carries.
 BINARIES = {
@@ -83,9 +85,12 @@ def cargo_version(text):
     return tomllib.loads(text)["workspace"]["package"]["version"]
 
 
-def release_notes(section):
-    """The release's notes: the changelog section, then what the four assets are (design D8 of m6-compiler-download, D10 of m7-linux)."""
-    return section + "\n" + ASSETS_PARAGRAPH
+def release_notes(compiler, extension):
+    """The release's notes: the version's section of the compiler's changelog, then of the extension's, then what
+    the four assets are (design D8 of m6-compiler-download, D10 of m7-linux)."""
+    return (
+        "## The compiler\n\n" + compiler + "\n## The VS Code extension\n\n" + extension + "\n" + ASSETS_PARAGRAPH
+    )
 
 
 def check_vsix(names, manifest):
@@ -120,11 +125,14 @@ def main(argv=None):
     if args.tag is not None:
         version = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))["version"]
         problems += check_tag(args.tag, version, cargo_version(CARGO_TOML.read_text(encoding="utf-8")))
-        notes = changelog_section(CHANGELOG.read_text(encoding="utf-8"), version)
-        if notes is None:
+        compiler = changelog_section(COMPILER_CHANGELOG.read_text(encoding="utf-8"), version)
+        extension = changelog_section(CHANGELOG.read_text(encoding="utf-8"), version)
+        if compiler is None:
             problems.append(f"CHANGELOG.md has no section `## {version}`")
-        elif args.notes_out is not None:
-            args.notes_out.write_text(release_notes(notes), encoding="utf-8")
+        if extension is None:
+            problems.append(f"vscode/CHANGELOG.md has no section `## {version}`")
+        if compiler is not None and extension is not None and args.notes_out is not None:
+            args.notes_out.write_text(release_notes(compiler, extension), encoding="utf-8")
     if args.vsix is not None:
         with zipfile.ZipFile(args.vsix) as z:
             names = set(z.namelist())

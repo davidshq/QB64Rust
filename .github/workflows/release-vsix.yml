@@ -4,15 +4,15 @@
 # version of Cargo.toml, builds qb64rust (release) on Windows and on Linux, packages each platform's .vsix with it and
 # the copy of libqb, and from the same staged bundle that platform's download, qb64rust-win-x64-<version>.zip and
 # qb64rust-linux-x64-<version>.tar.gz (vscode\scripts\package_download.py); holds each to its spec, and only when all
-# four pass attaches them to one GitHub release of the tag, with the version's section of vscode\CHANGELOG.md as
-# notes. The integration tests are not repeated: the tagged commit has had its run of vscode-extension.yml. The user
+# four pass attaches them to one GitHub release of the tag, with the version's section of CHANGELOG.md (the
+# compiler's) and then of vscode\CHANGELOG.md (the extension's) as notes. The integration tests are not repeated: the tagged commit has had its run of vscode-extension.yml. The user
 # pushes the tag.
 #
 # Started by hand ("Run workflow", no tag), it packages and checks the four files and keeps them as the run's
 # artifacts; nothing is published.
 #
 # To release: raise the version in vscode\package.json and in Cargo.toml ([workspace.package]; cargo then updates
-# Cargo.lock) together, give vscode\CHANGELOG.md its section, commit, then push the tag vscode-v<version>.
+# Cargo.lock) together, give CHANGELOG.md and vscode\CHANGELOG.md each their section, commit, then push the tag vscode-v<version>.
 name: Release VS Code extension
 
 on:

@@ -69,6 +69,10 @@ that platform's `.vsix` and compiler download (spec `compiler/download`), check 
 requirement, and attach all four to a GitHub release of that tag. A tag whose version differs from either SHALL
 fail the release without publishing anything, as SHALL a failed check or build of any package.
 
+The release's notes SHALL be the version's section of the compiler's `CHANGELOG.md`, at the repository's root,
+followed by the version's section of the extension's `vscode\CHANGELOG.md`. A version without a section in either
+file SHALL fail the release without publishing anything.
+
 #### Scenario: Matching tag
 - **WHEN** the tag `vscode-v0.2.0` is pushed, and `package.json` and `Cargo.toml` both say `0.2.0`
 - **THEN** a release `vscode-v0.2.0` exists with `qb64rust-win32-x64-0.2.0.vsix` and
@@ -77,6 +81,11 @@ fail the release without publishing anything, as SHALL a failed check or build o
 #### Scenario: Mismatched tag
 - **WHEN** the tag `vscode-v0.2.1` is pushed and `package.json` says `0.2.0`
 - **THEN** the workflow fails before packaging and no release is created
+
+#### Scenario: A changelog lacks the version
+- **WHEN** the tag `vscode-v0.4.0` is pushed, `vscode\CHANGELOG.md` has a section `## 0.4.0` and the root
+  `CHANGELOG.md` has none
+- **THEN** the workflow fails before building, naming the file, and no release is created
 
 #### Scenario: The compiler's version differs
 - **WHEN** the tag `vscode-v0.3.0` is pushed, `package.json` says `0.3.0` and `Cargo.toml` says `0.2.0`

@@ -152,5 +152,5 @@ Measured 2026-10-19 (0.2.0): 8.2 MB, 1,512 files; uncompressed the bundle is the
 1,233 files) and the notice (244 KB). Without the bundle the package was under 1 MB.
 
 **Release.** Push a tag `vscode-v<version>` equal to `package.json`'s version (and a matching section in
-`CHANGELOG.md`): `.github\workflows\release-vsix.yml` builds, packages, checks and attaches the `.vsix` to a GitHub
+`CHANGELOG.md` here and in the compiler's `CHANGELOG.md` at the repository's root): `.github\workflows\release-vsix.yml` builds, packages, checks and attaches the `.vsix` to a GitHub
 release of the tag.
