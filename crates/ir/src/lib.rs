@@ -112,7 +112,7 @@ pub use qb64rust_sema::{
 };
 /// Types, operators and conversion kinds are `sema`'s (`studies\archive\20` §3.4): integers by width, floats by width
 /// (`F80` is extended precision), strings, user types. They name no C type, so the IR stays ABI-neutral.
-pub use qb64rust_sema::{BinOp, ConvKind as Conv, Member, MemberId, Ty, TypeId, UnOp, UserType};
+pub use qb64rust_sema::{BinOp, ConvKind as Conv, EnumId, EnumOp, Member, MemberId, Ty, TypeId, UnOp, UserType};
 
 /// An item of the program's data: its text, and whether it was written in quotes (the runtime reads a quoted
 /// item's text as it is, and takes an unquoted one as a number where a number is read).
@@ -303,6 +303,8 @@ impl Facts for Expr {
             // An element given is checked against the bounds.
             ExprKind::Block { index, .. } => !index.is_empty(),
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => from.may_raise(),
+            // A conversion and `ENUMNAME$` raise error 5 for a value that is no member.
+            ExprKind::EnumLookup { .. } => true,
             ExprKind::Binary { op, lhs, rhs } => op_may_raise(*op) || lhs.may_raise() || rhs.may_raise(),
             ExprKind::Choice { condition, then, else_ } => {
                 condition.may_raise() || then.may_raise() || else_.may_raise()
@@ -327,7 +329,9 @@ impl Facts for Expr {
                 ExprKind::Block { index, .. } => index.iter().any(|i| i.uses_strings(p)),
                 ExprKind::Address { of, .. } => of.indexes().iter().any(|i| i.uses_strings(p)),
                 ExprKind::ArrayBytes(_) => false,
-                ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => from.uses_strings(p),
+                ExprKind::Convert { from, .. }
+                | ExprKind::Unary { operand: from, .. }
+                | ExprKind::EnumLookup { arg: from, .. } => from.uses_strings(p),
                 ExprKind::Binary { lhs, rhs, .. }
                 | ExprKind::Concat(lhs, rhs)
                 | ExprKind::StrCompare { lhs, rhs, .. } => lhs.uses_strings(p) || rhs.uses_strings(p),
@@ -881,7 +885,10 @@ impl Op {
             Op::Assign { place, value } => match value.ty {
                 // The bytes of a whole value: a block a built-in gives, or a user type read by `_MEMGET`.
                 Ty::User(_) => vec![Store::Bulk(Target::Place(place))],
-                numeric_types!() | Ty::Str | Ty::FixedStr(_) => vec![Store::ByName(Target::Place(place))],
+                // An enum never reaches the IR (the lowering makes it `LONG`); its arm stands beside `LONG`'s.
+                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
+                    vec![Store::ByName(Target::Place(place))]
+                }
             },
             Op::AssignAll(stores) => stores.iter().map(|(v, _)| Store::ByName(Target::Var(*v))).collect(),
             Op::Lset { target, .. } => vec![Store::ByName(Target::Place(target))],
@@ -1033,6 +1040,9 @@ pub struct Program {
     pub main: Body,
     /// The user types; a type's layout is the emitter's.
     pub types: Vec<UserType>,
+    /// The enums, for the tables of [`ExprKind::EnumLookup`] (design D8 of `extensions-switch-enum`). A value of
+    /// one is a `LONG` here.
+    pub enums: Vec<qb64rust_sema::Enum>,
     /// The program's data: the items of every `DATA` statement, in the order [`Op::Read`] takes them. How they are
     /// stored in the executable is the emitter's.
     pub data: Vec<DataItem>,

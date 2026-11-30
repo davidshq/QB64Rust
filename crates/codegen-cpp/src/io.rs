@@ -50,9 +50,17 @@ pub(crate) fn input_type_code(ty: Ty, place: &Place, pointer_bytes: u32) -> u32 
         Ty::F32 => (32, FLOAT),
         Ty::F64 => (64, FLOAT),
         Ty::F80 => (256, FLOAT),
-        Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => {
-            (ty.stored_bits(pointer_bytes).expect("an integer type"), 0)
-        }
+        Ty::I8
+        | Ty::U8
+        | Ty::I16
+        | Ty::U16
+        | Ty::I32
+        | Ty::Enum(_)
+        | Ty::U32
+        | Ty::I64
+        | Ty::U64
+        | Ty::Off
+        | Ty::UOff => (ty.stored_bits(pointer_bytes).expect("an integer type"), 0),
         Ty::Str | Ty::FixedStr(_) | Ty::User(_) => unreachable!("a numeric target, not {ty:?}"),
     };
     let unsigned = if ty.is_unsigned() { UNSIGNED } else { 0 };
@@ -221,6 +229,7 @@ impl Emitter<'_> {
                         | Ty::I16
                         | Ty::U16
                         | Ty::I32
+                        | Ty::Enum(_)
                         | Ty::U32
                         | Ty::Off
                         | Ty::UOff
@@ -489,7 +498,7 @@ impl Emitter<'_> {
                     "((int64)func_read_float({ARGS},{}))",
                     input_type_code(ty, place, self.p.pointer_bytes())
                 ),
-                Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
+                Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
                     format!(
                         "func_read_float({ARGS},{})",
                         input_type_code(ty, place, self.p.pointer_bytes())
@@ -555,7 +564,7 @@ impl Emitter<'_> {
                 "((int64)func_file_input_float(tmp_fileno,{}))",
                 input_type_code(ty, place, self.p.pointer_bytes())
             ),
-            Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
+            Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
                 format!(
                     "func_file_input_float(tmp_fileno,{})",
                     input_type_code(ty, place, self.p.pointer_bytes())

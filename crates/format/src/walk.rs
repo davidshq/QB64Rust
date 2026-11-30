@@ -246,6 +246,7 @@ fn is_container(k: SyntaxKind) -> bool {
             | CaseClause
             | ProcDef
             | TypeBlock
+            | EnumBlock
             | DeclareLibraryBlock
             | DefFnBlock
     )

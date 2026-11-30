@@ -472,6 +472,9 @@ pub struct Settings {
     /// The program's fixes (spec `compiler/fixes`): in the build's key, also where no fragment differs (design D4 of
     /// `fixes-switch`).
     pub fixes: qb64rust_base::fixes::Fixes,
+    /// The `[extensions]` default of the program's settings file (spec `compiler/extensions`, "Extensions and the
+    /// build cache"). A file's own `$EXTENSIONS` lines are in its bytes, which the key already holds.
+    pub extensions: qb64rust_base::extensions::Extensions,
     /// A window program of the wasm target: the files its page ships ([`wasm_data`]), each with its path from the
     /// program's folder (OpenSpec change `wasm-window`, design D11). Written after the link, so not in the key.
     pub wasm_files: Vec<(String, PathBuf)>,
@@ -645,6 +648,11 @@ fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
         h.write(b"\0");
     }
     h.write(&settings.fixes.bits().to_le_bytes());
+    // Only when some is on, so that the key of a program with none is as before.
+    if settings.extensions != qb64rust_base::extensions::Extensions::OFF {
+        h.write(b"extensions\0");
+        h.write(&settings.extensions.bits().to_le_bytes());
+    }
     // The program's make flags are in no fragment: `console=1` is the same text with and without a window.
     for flag in &settings.flags {
         h.write(flag.as_bytes());
@@ -1775,6 +1783,29 @@ mod tests {
         assert_ne!(off, key(Fixes::ALL));
         assert_ne!(off, key(Fixes::OFF.with(Fix::CheckingOnService, true)));
         assert_ne!(key(Fixes::ALL), key(Fixes::ALL.with(Fix::ResumeAfterBlock, false)));
+    }
+
+    /// The `[extensions]` default is in the key (spec `compiler/extensions`, "Extensions and the build cache").
+    #[test]
+    fn build_key_follows_the_extensions() {
+        use qb64rust_base::extensions::{Extensions, Feature, Spelling};
+        let d = tempfile::tempdir().unwrap();
+        let roots = two_roots(d.path());
+        let key = |extensions| {
+            let settings = Settings {
+                extensions,
+                ..Settings::default()
+            };
+            build_key(&roots, d.path(), &settings)
+        };
+        let off = key(Extensions::OFF);
+        let plain = key(Extensions::OFF.with(Feature::Enum, Some(Spelling::Plain)));
+        assert_eq!(off, key(Extensions::OFF));
+        assert_ne!(off, plain);
+        assert_ne!(
+            plain,
+            key(Extensions::OFF.with(Feature::Enum, Some(Spelling::Underscore)))
+        );
     }
 
     /// `--libqb-root` counts only with `internal\c\qbx.cpp`, and the error names the option and the variable (spec

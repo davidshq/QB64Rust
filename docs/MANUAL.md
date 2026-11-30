@@ -149,13 +149,14 @@ few words on what it does. Remove the `# ` to set one. `init` never changes a `q
 
 `--yes` asks nothing and takes every default, and so does a run whose input or output is not a terminal. An option
 gives an answer without its question: `--main <file.bas>`, `--output <folder>` (`.` for beside the source),
-`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower`, `--fixes on|off` and
-`--vscode on|off`.
+`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower`, `--fixes on|off`,
+`--extensions on|off` and `--vscode on|off`.
 `qb64rust init game --yes --output build --copy GAME.CFG` sets up the folder `game` with no questions.
 
 In a folder with no `.bas` file, `init` starts a new project, as the editor's "QB64: New Project" does: it writes
-`main.bas`, `.vscode/settings.json` and a settings file that turns the fixes on and saves the source as UTF-8. In
-a folder with a program, the fixes stay off and the encoding is not set, so the program builds as before.
+`main.bas`, `.vscode/settings.json` and a settings file that turns the fixes and QB64Rust's language extensions on
+and saves the source as UTF-8. In a folder with a program, the fixes and the extensions stay off and the encoding
+is not set, so the program builds as before. `--extensions off` leaves the extensions off in a new project too.
 `.vscode/settings.json` makes VS Code save the files as UTF-8. If you answer no, or give `--vscode off`, it is not
 written. If you open the project in VS Code later, it reads and saves the files as code page 437: a character
 outside ASCII shows garbled, and one you type is saved as a code page 437 byte in a file declared UTF-8.
@@ -166,7 +167,18 @@ stays out of the repository. It does not change `.gitignore` itself.
 ## The settings file
 
 A file named `qb64rust.toml` in the program's folder, or in a folder above it, holds settings for the program.
-Only the nearest one is read. Five tables are read; any other is ignored:
+Only the nearest one is read. Six tables are read; any other is ignored:
+
+- `[extensions]` turns on language extensions that QB64pe does not have, such as `ENUM`, for every source file
+  in the settings file's folder and below it. A file's own `$EXTENSIONS` line goes over the table for each
+  extension it names. `qb64rust --list-extensions` lists them, and the language reference's chapter
+  "Language extensions" says how they work:
+
+```toml
+[extensions]
+qb64rust = true   # every extension of QB64Rust's own
+enum = false      # but not ENUM; "underscore" turns it on with the words _ENUM, _ENUMNAME$ and _ENUMVALID
+```
 
 - `[fixes]` turns on fixes of behaviors kept from QB64pe. `qb64rust --list-fixes` lists them.
 - `[format]` sets the layout of `-y` and of Format Document in VS Code:

@@ -561,7 +561,9 @@ impl<'p, 'd> Wasm<'p, 'd> {
             }
             ExprKind::Address { of, .. } => self.place(of),
             ExprKind::Block { index, .. } => self.exprs(index),
-            ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.expr(from),
+            ExprKind::Convert { from, .. }
+            | ExprKind::Unary { operand: from, .. }
+            | ExprKind::EnumLookup { arg: from, .. } => self.expr(from),
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 self.expr(lhs);
                 self.expr(rhs);

@@ -13,6 +13,7 @@ mod builtins;
 mod constants;
 mod decl;
 mod embed;
+mod enums;
 mod events;
 mod expr;
 mod flow;
@@ -151,6 +152,14 @@ fn check_once(
         pp_drop: None,
         pp_ghosts: HashSet::new(),
         types_by_name: HashMap::new(),
+        enum_blocks: Vec::new(),
+        enums_by_name: HashMap::new(),
+        enum_defs: HashMap::new(),
+        array_enums: HashMap::new(),
+        enum_plain_args: Vec::new(),
+        param_passes: Vec::new(),
+        param_resizes: HashMap::new(),
+        block_seq: HashMap::new(),
         type_blocks: Vec::new(),
         type_defs: HashSet::new(),
         dim_shared_array_plain: HashMap::new(),
@@ -232,6 +241,8 @@ fn check_once(
     let mut at_block = BlockSettings::default();
     let mut cur = walk::Cursor::new(program, &skips, top.iter().copied());
     c.collect_block_settings(&mut cur, &skips, &mut at_block);
+    let enum_blocks = std::mem::take(&mut c.enum_blocks);
+    c.declare_enums(&enum_blocks, &skips);
     let type_blocks = std::mem::take(&mut c.type_blocks);
     c.declare_types(&type_blocks, &skips);
     // The default types follow the file (design D2): the table as it stands at each procedure's header.
@@ -335,6 +346,8 @@ fn check_once(
         }
     }
     c.solve_dims();
+    c.check_enum_array_resizes();
+    c.prog.array_enums = c.array_enums.clone();
     c.conventional_args();
     c.run_copy_checks();
     // The program has a console by its precompiler flag too: the old compiler reads the flag, which stays set
@@ -708,6 +721,26 @@ struct Checker<'a> {
     pp_ghosts: HashSet<String>,
     /// The user types by name.
     types_by_name: HashMap<String, TypeId>,
+    /// Every `ENUM` block of the program in file order, wherever it stands, as pass 1 lists them.
+    enum_blocks: Vec<ast::EnumBlock<'a>>,
+    /// The enums by name, in capitals (design D7 of `extensions-switch-enum`).
+    enums_by_name: HashMap<String, crate::EnumId>,
+    /// The `ENUM` blocks of pass 1 (by key) that define an enum.
+    enum_defs: HashMap<(TreeId, u32), crate::EnumId>,
+    /// The enum of each dimension of an array declared by one, or of an array parameter that names them (design D7
+    /// of `extensions-switch-enum`): `None` for a dimension of numbers. Nothing after `sema` reads it.
+    array_enums: HashMap<VarId, Vec<Option<crate::EnumId>>>,
+    /// Each array declared by an enum passed to a plain array parameter: the argument and the parameter
+    /// ([`Self::check_enum_array_resizes`]).
+    enum_plain_args: Vec<(Span, VarId)>,
+    /// Each plain array parameter passed on to another procedure's plain array parameter: from, to.
+    param_passes: Vec<(VarId, VarId)>,
+    /// The first `REDIM` or `ERASE` of each plain array parameter.
+    param_resizes: HashMap<VarId, Span>,
+    /// Each `TYPE` and `ENUM` block's place among them in file order, for the error at the second of two of one
+    /// name.
+    block_seq: HashMap<(TreeId, u32), usize>,
+
     /// Every `TYPE` block of the program in file order, wherever it stands, as pass 1 lists them.
     type_blocks: Vec<ast::TypeBlock<'a>>,
     /// The `TYPE` blocks of pass 1 (by key) that define a type.
@@ -1392,7 +1425,13 @@ impl<'a> Checker<'a> {
             }
             return;
         }
+        if let Some(b) = ast::EnumBlock::cast(node) {
+            self.block_seq.insert(node.key(), self.block_seq.len());
+            self.enum_blocks.push(b);
+            return;
+        }
         if let Some(b) = ast::TypeBlock::cast(node) {
+            self.block_seq.insert(node.key(), self.block_seq.len());
             self.consts_above
                 .insert(node.key(), (self.const_names.len(), at.in_proc));
             self.type_blocks.push(b);
@@ -1859,9 +1898,9 @@ impl Checker<'_> {
                 .error_location
                 .push((tok.span, line == b"$ERRORLOCATION:ON"));
             Ok(())
-        } else if line.starts_with(b"$USELIBRARY") {
-            // Read by the parser, which includes the library's files (design D7 of `m4-builtins-remaining`); an
-            // error in the line is a parse error.
+        } else if line.starts_with(b"$USELIBRARY") || qb64rust_syntax::extensions::is_extensions_line(&line) {
+            // Read by the parser, which includes the library's files (design D7 of `m4-builtins-remaining`) or sets
+            // the file's extensions (design D3 of `extensions-switch-enum`); an error in the line is a parse error.
             Ok(())
         } else if line == b"$NOPREFIX" {
             // The old compiler's own error (`qb64pe.bas` 2020–2026; measured, `verification\v43_x32`).
@@ -2150,10 +2189,10 @@ impl Checker<'_> {
                                 Place::Var(v)
                             }
                             None => {
-                                let value = self.expr(value_node)?;
+                                let value = self.expr_or_enum(value_node)?;
                                 let var = self.target(t)?;
                                 let ty = self.prog.var(var).ty;
-                                let value = self.store(value, ty)?;
+                                let value = self.assigned(value, ty, t.span)?;
                                 let place = Place::Var(var);
                                 self.push(node, StmtKind::Assign { place, value });
                                 return Ok(());
@@ -2213,10 +2252,34 @@ impl Checker<'_> {
             self.push(node, StmtKind::CopyWhole { from, to: place });
             return Ok(());
         }
-        let value = self.expr(value_node)?;
-        let value = self.store(value, ty)?;
+        let value = self.expr_or_enum(value_node)?;
+        let value = self.assigned(value, ty, target_node.node().span())?;
         self.push(node, StmtKind::Assign { place, value });
         Ok(())
+    }
+
+    /// The value stored into a place of type `ty` written at `target` ([`Self::store`]), where an enum's value is
+    /// taken only into a place of its own enum (spec `language/enums`, "A value of another type is refused").
+    fn assigned(&mut self, value: crate::Expr, ty: Ty, target: Span) -> R<crate::Expr> {
+        match (ty, value.qb) {
+            (Ty::Enum(id), _) => {
+                let value = self.enum_value(value, id)?;
+                self.store(value, Ty::I32)
+            }
+            (_, Ty::Enum(e)) => {
+                let (target, shown) = (show_bytes(self.text(target)), show_bytes(self.text(value.span)));
+                let store = if ty.is_string() { "ENUMNAME$" } else { "CLNG" };
+                let (name, ty) = (self.prog.enum_of(e).name.clone(), self.prog.type_name(ty));
+                Err(self.error(
+                    value.span,
+                    format!(
+                        "`{target}` is a `{ty}`, and `{shown}` is of the enum `{name}`: declare `DIM {target} AS \
+                         {name}`, or store `{store}({shown})`"
+                    ),
+                ))
+            }
+            _ => self.store(value, ty),
+        }
     }
 
     /// Whether a variable holds a whole user-type value.

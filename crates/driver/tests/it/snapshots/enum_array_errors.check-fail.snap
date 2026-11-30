@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+enum_array_errors.bas:14:6: error: this dimension is declared by the enum `Side`, so its index is a value of `Side`, not the number `1`; `Side(1)` gives the member of that value
+enum_array_errors.bas:15:6: error: `Victory.Month` is of the enum `Victory`, and this dimension is declared by the enum `Side`
+enum_array_errors.bas:16:7: error: `Side.Union` is a value of the enum `Side`, which is no number and no string here; `CLNG(Side.Union)` gives its number and `ENUMNAME$(Side.Union)` its name
+enum_array_errors.bas:19:17: error: this dimension is declared by the enum `Side`, so its index is a value of `Side`, not the number `1`; `Side(1)` gives the member of that value
+enum_array_errors.bas:22:9: error: dimension 1 of `r` is declared by the enum `Side`, so a declaration of the array names it there again
+enum_array_errors.bas:23:9: error: dimension 1 of `r` is declared by the enum `Side`, not by `Victory`

@@ -1,0 +1,17 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+enum_names_errors.bas:6:5: error: a member's name has no type suffix: `Red%`
+enum_names_errors.bas:11:5: error: `Red` is a member of `Again` already
+enum_names_errors.bas:13:6: error: an enum cannot be named `Color`: `COLOR` is a built-in
+enum_names_errors.bas:16:6: error: an enum cannot be named `Print`: `PRINT` is a reserved word
+enum_names_errors.bas:22:6: error: `Hue` is the name of a `TYPE` already
+enum_names_errors.bas:28:6: error: `Side` is the name of the enum of line 25 already
+enum_names_errors.bas:34:6: error: `Fruit` is the name of the enum of line 31 already
+enum_names_errors.bas:42:1: error: `fruit` has the name of the enum `Fruit` (line 31); an enum's name names nothing else, so rename the enum or this name
+enum_names_errors.bas:43:1: error: `fruit$` has the name of the enum `Fruit` (line 31); an enum's name names nothing else, so rename the enum or this name
+enum_names_errors.bas:44:7: error: `Phase` has the name of the enum `Phase` (line 37); an enum's name names nothing else, so rename the enum or this name
+enum_names_errors.bas:45:5: error: `fruit.peel` has the name of the enum `Fruit` (line 31); an enum's name names nothing else, so rename the enum or this name
+enum_names_errors.bas:47:5: error: `p` is a `SINGLE`, and `Phase.Next` is of the enum `Phase`: declare `DIM p AS Phase`, or store `CLNG(Phase.Next)`
+enum_names_errors.bas:48:5: error: `Phase.Later` is no member of the enum `Phase`; its members are Start, Next, Stop

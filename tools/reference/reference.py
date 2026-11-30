@@ -45,7 +45,8 @@ SPECS = Path("openspec/specs")
 # The specs a page may cite besides `language/*`: the others are about tools and tests, not the language.
 # `compiler/wasm-target` (OpenSpec change wasm-console): the chapter on the wasm target, which says what a program
 # may use there.
-LANGUAGE_SPECS = ("compiler/pipeline", "compiler/fixes", "compiler/lints", "compiler/wasm-target")
+# `compiler/extensions` (OpenSpec change extensions-switch-enum): the switch that turns the language extensions on.
+LANGUAGE_SPECS = ("compiler/pipeline", "compiler/fixes", "compiler/lints", "compiler/wasm-target", "compiler/extensions")
 CALLSITE = Path("tests/callsite")
 DIVERGENCES = (Path("docs/DIVERGENCES-QB64PE.md"), Path("docs/DIVERGENCES-QB45.md"))
 SOMEDAY = Path("docs/SOMEDAY.md")
@@ -592,6 +593,11 @@ def example_block(ex_id: str) -> str:
     if output.is_file():
         text = output.read_bytes().decode("cp437").replace("\r\n", "\n").rstrip("\n")
         out += "\nOutput:\n\n```text\n" + text + "\n```\n"
+    elif bas.with_suffix(".norun").is_file():
+        # An example that is built and not run, such as one of a language extension, which QB64pe rejects: its
+        # `.norun` file says why.
+        why = bas.with_suffix(".norun").read_text(encoding="utf-8").strip()
+        out += f"\nNot run: {why}\n"
     else:
         out += "\nNot recorded yet.\n"
     return out

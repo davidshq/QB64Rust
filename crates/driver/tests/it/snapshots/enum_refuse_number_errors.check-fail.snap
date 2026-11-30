@@ -1,0 +1,14 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+enum_refuse_number_errors.bas:11:5: error: `3` is a number, where a value of the enum `Hue` is expected; `Hue(3)` gives the member of that value
+enum_refuse_number_errors.bas:12:5: error: `n` is a number, where a value of the enum `Hue` is expected; `Hue(n)` gives the member of that value
+enum_refuse_number_errors.bas:13:5: error: `"Red"` is a string, where a value of the enum `Hue` is expected; `Hue("Red")` gives the member of that name
+enum_refuse_number_errors.bas:15:7: error: `1` is a number, where a value of the enum `Hue` is expected; `Hue(1)` gives the member of that value
+enum_refuse_number_errors.bas:16:7: error: `n` is a number, where a value of the enum `Hue` is expected; `Hue(n)` gives the member of that value
+enum_refuse_number_errors.bas:18:8: error: `1` is a number, where a value of the enum `Hue` is expected; `Hue(1)` gives the member of that value
+enum_refuse_number_errors.bas:19:4: error: `0` is a number, where a value of the enum `Hue` is expected; `Hue(0)` gives the member of that value
+enum_refuse_number_errors.bas:21:1: error: `SWAP` needs two variables of the same type
+enum_refuse_number_errors.bas:23:7: error: a variable of the enum `Hue` cannot be a target of `INPUT`: read a `LONG` and convert it with `Hue(n)`
+enum_refuse_number_errors.bas:24:6: error: a variable of the enum `Hue` cannot be a target of `READ`: read a `LONG` and convert it with `Hue(n)`

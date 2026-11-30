@@ -206,7 +206,9 @@ impl<'a> Checker<'a> {
                 return Ok(());
             }
         }
-        self.enter_label(node, t, name, None, body)?;
+        self.enter_label(node, t, name.clone(), None, body)?;
+        // A label of an enum's name, or of a word of the extension (spec `language/enums`).
+        self.enum_name_taken(t, &name)?;
         if reserved {
             return Err(self.error(t.span, format!("names starting with `_` are reserved: `{shown}`")));
         }

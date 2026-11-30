@@ -80,6 +80,10 @@ pub enum Ty {
     FixedStr(u32),
     /// A `TYPE` of the program ([`Program::types`]), design D3 of `m2-arrays-and-types`.
     User(TypeId),
+    /// An `ENUM` of the program ([`Program::enums`]), design D7 of `extensions-switch-enum`: a checked type whose
+    /// value is stored as a `LONG`. It is neither a number nor a string to the checker, and the IR never holds
+    /// it: the lowering makes it [`Ty::I32`].
+    Enum(EnumId),
 }
 
 impl Ty {
@@ -106,7 +110,7 @@ impl Ty {
             Ty::I32 | Ty::U32 => Some(32),
             Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => Some(64),
             Ty::Bit { width, .. } => Some(if width <= 32 { 32 } else { 64 }),
-            Ty::F32 | Ty::F64 | Ty::F80 | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => None,
+            Ty::F32 | Ty::F64 | Ty::F80 | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => None,
         }
     }
 
@@ -131,7 +135,8 @@ impl Ty {
             | Ty::F80
             | Ty::Str
             | Ty::FixedStr(_)
-            | Ty::User(_) => self.int_bits(),
+            | Ty::User(_)
+            | Ty::Enum(_) => self.int_bits(),
         }
     }
 
@@ -155,7 +160,8 @@ impl Ty {
             | Ty::F80
             | Ty::Str
             | Ty::FixedStr(_)
-            | Ty::User(_) => false,
+            | Ty::User(_)
+            | Ty::Enum(_) => false,
         }
     }
 
@@ -178,7 +184,8 @@ impl Ty {
             | Ty::Bit { .. }
             | Ty::Str
             | Ty::FixedStr(_)
-            | Ty::User(_) => None,
+            | Ty::User(_)
+            | Ty::Enum(_) => None,
         }
     }
 
@@ -210,6 +217,9 @@ impl Ty {
                 (false, true) => Ty::I64,
                 (false, false) => Ty::U64,
             },
+            // An enum's value is held as a `LONG`; its expression is believed of the enum (design D7 of
+            // `extensions-switch-enum`, as built).
+            Ty::Enum(_) => Ty::I32,
             crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self,
         }
     }
@@ -223,7 +233,7 @@ impl Ty {
     pub fn held_value(self) -> Ty {
         match self {
             Ty::FixedStr(_) => Ty::Str,
-            crate::numeric_types!() | Ty::Str | Ty::User(_) => self.storage(),
+            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) => self.storage(),
         }
     }
 
@@ -232,7 +242,7 @@ impl Ty {
     pub fn believed_value(self) -> Ty {
         match self {
             Ty::FixedStr(_) => Ty::Str,
-            crate::numeric_types!() | Ty::Str | Ty::User(_) => self,
+            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) => self,
         }
     }
 
@@ -247,7 +257,7 @@ impl Ty {
     pub fn printed(self) -> Ty {
         match self {
             Ty::Bit { .. } => Ty::I64,
-            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self,
+            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => self,
         }
     }
 
@@ -272,6 +282,7 @@ impl Ty {
             Ty::F80 => "_FLOAT",
             Ty::Str | Ty::FixedStr(_) => "STRING",
             Ty::User(_) => "TYPE",
+            Ty::Enum(_) => "ENUM",
         }
     }
 }
@@ -353,7 +364,7 @@ pub fn size_of(types: &[UserType], pointer_bytes: u32, t: Ty) -> u32 {
     match t {
         Ty::I8 | Ty::U8 => 1,
         Ty::I16 | Ty::U16 => 2,
-        Ty::I32 | Ty::U32 | Ty::F32 => 4,
+        Ty::I32 | Ty::U32 | Ty::F32 | Ty::Enum(_) => 4,
         Ty::I64 | Ty::U64 | Ty::F64 => 8,
         Ty::Off | Ty::UOff => pointer_bytes,
         Ty::F80 => 32,
@@ -378,7 +389,7 @@ pub fn holds_strings(types: &[UserType], t: Ty) -> bool {
             .members
             .iter()
             .any(|m| m.ty == Ty::Str || holds_strings(types, m.ty)),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => false,
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
     }
 }
 
@@ -391,12 +402,80 @@ pub fn owns_desc(types: &[UserType], t: Ty) -> bool {
             .members
             .iter()
             .any(|m| m.dynamic || owns_desc(types, m.ty)),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => false,
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TypeId(pub u32);
+
+/// What an [`ExprKind::EnumLookup`] asks of an enum's members (spec `language/enums`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum EnumOp {
+    /// `Hue(n)` of an `_INTEGER64` (any signed integer widened to it): the member of that value, else error 5.
+    FromNumber,
+    /// `Hue(n)` of an `_UNSIGNED _INTEGER64` (any unsigned integer widened to it).
+    FromUnsigned,
+    /// `ENUMVALID(Hue, n)` of an `_INTEGER64`: -1 or 0, no error.
+    Valid,
+    /// `ENUMVALID(Hue, n)` of an `_UNSIGNED _INTEGER64`.
+    ValidUnsigned,
+    /// `ENUMNAME$(c)` of a `LONG`: the member's name, else error 5.
+    Name,
+    /// `Hue(name$)`: the member whose name equals the string, letter case ignored, else error 5.
+    FromName,
+    /// `PRINT c`: the member's name, or `Hue(99)` for a value that is no member; no error.
+    Text,
+    /// The member at a place in the block, from 1 (`FOR EACH`).
+    Ordinal,
+}
+
+/// An enum of the program, its index in [`Program::enums`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EnumId(pub u32);
+
+/// An `ENUM` block (spec `language/enums`; design D7 of `extensions-switch-enum`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Enum {
+    /// The name as its block spells it.
+    pub name: String,
+    /// The members in the block's order.
+    pub members: Vec<EnumMember>,
+    /// The block's name in its header.
+    pub span: Span,
+}
+
+/// One member of an enum.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EnumMember {
+    /// The name as its block spells it.
+    pub name: String,
+    pub value: i32,
+    /// The name on its line in the block.
+    pub span: Span,
+}
+
+impl Enum {
+    /// The member of a name, letter case ignored.
+    pub fn member(&self, name: &str) -> Option<(u32, &EnumMember)> {
+        self.members
+            .iter()
+            .enumerate()
+            .find(|(_, m)| m.name.eq_ignore_ascii_case(name))
+            .map(|(i, m)| (qb64rust_base::to_u32(i), m))
+    }
+
+    /// The member of a value.
+    pub fn of_value(&self, value: i64) -> Option<&EnumMember> {
+        self.members.iter().find(|m| i64::from(m.value) == value)
+    }
+
+    /// The smallest and the largest member's value.
+    pub fn bounds(&self) -> (i32, i32) {
+        let values = self.members.iter().map(|m| m.value);
+        (values.clone().min().unwrap_or(0), values.max().unwrap_or(0))
+    }
+}
 
 /// The name of the predefined user type `_MEM` (design D1 of `m3-mem`), which no `TYPE` block may take.
 pub const MEM_TYPE: &str = "_MEM";
@@ -1110,7 +1189,9 @@ impl Expr {
             ExprKind::Bound { dim, .. } => dim.as_deref().is_some_and(Expr::calls_procedure),
             ExprKind::Block { index, .. } => index.iter().any(Expr::calls_procedure),
             ExprKind::Address { of, .. } => in_place(of),
-            ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => from.calls_procedure(),
+            ExprKind::Convert { from, .. }
+            | ExprKind::Unary { operand: from, .. }
+            | ExprKind::EnumLookup { arg: from, .. } => from.calls_procedure(),
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 lhs.calls_procedure() || rhs.calls_procedure()
             }
@@ -1208,6 +1289,14 @@ pub enum ExprKind {
         operand: Box<Expr>,
     },
     Concat(Box<Expr>, Box<Expr>),
+    /// A lookup in the members of the enum `id` (design D8 of `extensions-switch-enum`): the code generator writes
+    /// the enum's table of values and names and calls a helper of `enum_rt.h` over it. Where `op` raises error 5 it
+    /// gives the member of value 0, or an empty string, as `ASC("")` and `CHR$(-1)` do.
+    EnumLookup {
+        id: EnumId,
+        op: EnumOp,
+        arg: Box<Expr>,
+    },
     /// A comparison (`op` is one of the six) of two strings, byte by byte: -1 or 0, typed LONG.
     StrCompare {
         op: BinOp,
@@ -1828,6 +1917,14 @@ pub struct Program {
     pub consts: Vec<Const>,
     /// The user types, in source order.
     pub types: Vec<UserType>,
+    /// The enums, in source order (design D7 of `extensions-switch-enum`).
+    pub enums: Vec<Enum>,
+    /// Each `SELECT CASE` block over a value of an enum: its span and the enum, for the editor's completion (design
+    /// D9 of `extensions-switch-enum`).
+    pub enum_selects: Vec<(Span, EnumId)>,
+    /// The enum of each dimension of an array declared by one, or of an array parameter that names them; `None` for
+    /// a dimension of numbers. Only the editor reads it.
+    pub array_enums: std::collections::HashMap<VarId, Vec<Option<EnumId>>>,
     /// The `DECLARE LIBRARY` blocks, in the order pass 1 meets them (file order).
     pub libraries: Vec<Library>,
     /// Where each variable and procedure is defined and used (design D12).
@@ -2103,6 +2200,7 @@ impl Program {
     pub fn type_name(&self, t: Ty) -> String {
         match t {
             Ty::User(id) => self.user_type(id).name.clone(),
+            Ty::Enum(id) => self.enum_of(id).name.clone(),
             Ty::Bit { width: 1, .. } => t.qb_name().to_string(),
             Ty::Bit { width, .. } => format!("{} * {width}", t.qb_name()),
             Ty::FixedStr(n) => format!("STRING * {n}"),
@@ -2112,6 +2210,10 @@ impl Program {
 
     pub fn proc(&self, id: ProcId) -> &Proc {
         &self.procs[id.0 as usize]
+    }
+
+    pub fn enum_of(&self, id: EnumId) -> &Enum {
+        &self.enums[id.0 as usize]
     }
 
     pub fn label(&self, id: LabelId) -> &Label {

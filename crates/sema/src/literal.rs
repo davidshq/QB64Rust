@@ -335,6 +335,8 @@ pub fn constant_literal(v: i64, qb: Ty) -> NumLit {
         | Ty::Str
         | Ty::FixedStr(_)
         | Ty::User(_) => qb,
+        // A member's value is written as a `LONG`'s.
+        Ty::Enum(_) => Ty::I32,
     };
     let digits = if qb.is_unsigned() && v < 0 {
         i128::from(v.cast_unsigned())

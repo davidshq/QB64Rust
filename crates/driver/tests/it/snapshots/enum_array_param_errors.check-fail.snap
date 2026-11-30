@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+enum_array_param_errors.bas:16:7: error: dimension 1 of `scores()` is indexed by numbers (`LONG`), and the parameter's by the enum `Side`
+enum_array_param_errors.bas:18:9: error: dimension 1 of `losses()` is indexed by the enum `Side`, and the parameter's by numbers (`LONG`)
+enum_array_param_errors.bas:20:6: error: `cash()` is declared by an enum, and the parameter it is passed to is resized at line 43 of enum_array_param_errors.bas, which would lose its enum; declare the parameter by the enum, as `a(Side)`
+enum_array_param_errors.bas:21:7: error: `cash()` is declared by an enum, and the parameter it is passed to is resized at line 43 of enum_array_param_errors.bas, which would lose its enum; declare the parameter by the enum, as `a(Side)`
+enum_array_param_errors.bas:27:13: error: this dimension is declared by the enum `Side`, so its index is a value of `Side`, not the number `1`; `Side(1)` gives the member of that value
+enum_array_param_errors.bas:32:13: error: this dimension is declared by the enum `Side`, so its index is a value of `Side`, not the number `1`; `Side(1)` gives the member of that value
+enum_array_param_errors.bas:33:25: error: `Side.Union` is a value of the enum `Side`, which is no number and no string here; `CLNG(Side.Union)` gives its number and `ENUMNAME$(Side.Union)` its name
+enum_array_param_errors.bas:39:11: error: a parameter that names no enum is written `n()`: it takes an array of any dimensions

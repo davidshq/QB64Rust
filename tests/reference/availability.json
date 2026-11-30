@@ -1467,6 +1467,24 @@
   "unsupported": [],
   "rejected": []
  },
+ "enum": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "enumname-str": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "enumvalid": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
  "environ": {
   "programs": 12,
   "ok": 12,
@@ -1828,6 +1846,12 @@
   "rejected": []
  },
  "meta-exeicon": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "meta-extensions": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],

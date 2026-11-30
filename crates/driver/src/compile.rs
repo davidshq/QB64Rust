@@ -51,6 +51,9 @@ pub struct CompileOptions {
     pub settings: Vec<String>,
     /// The program's fixes.
     pub fixes: Fixes,
+    /// The `[extensions]` default of the program's settings file: in the build's key (design D11 of
+    /// `extensions-switch-enum`). The loader gives it to the files.
+    pub extensions: qb64rust_base::extensions::Extensions,
     /// The lints that are on (spec `compiler/lints`); the warnings of the others are dropped.
     pub lints: Lints,
     /// `--target wasm`; `None` for the host (spec `compiler/cli`, "The target option").
@@ -221,6 +224,7 @@ pub fn compile_exe(
     let mut settings = build_settings(&o.settings).inspect_err(|_| remove_old())?;
     settings.debug = o.debug;
     settings.fixes = o.fixes;
+    settings.extensions = o.extensions;
     for lib in &resolved.libraries {
         settings.libraries.extend(lib.files.iter().cloned());
         settings.link_options.extend(lib.link_options.iter().cloned());

@@ -30,6 +30,10 @@ A value that rounds into the LONG range is converted, so `CLNG(2147483647.4#)` i
 `CLNG(-2147483648.5#)` is -2147483648.
 <!-- src: verification\v20_f_math_edges -->
 
+With the language extension `ENUM`, `CLNG` of a value of an enum gives the member's number: `CLNG(Hue.Blue)`
+([`ENUM`](enum.md)).
+<!-- src: language/enums "From an enum value to a number"; verification\v81_e1_enum_values_names -->
+
 ## Errors
 
 - A value that rounds outside the LONG range, such as `CLNG(2147483647.5#)`, raises run-time error 6, "Overflow".

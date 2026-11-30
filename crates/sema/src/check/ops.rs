@@ -266,6 +266,7 @@ pub(super) fn promote(t: Ty) -> Ty {
         Ty::I32 | Ty::U32 | Ty::I64 | Ty::U64 | Ty::F32 | Ty::F64 | Ty::F80 | Ty::Str => t,
         Ty::Bit { .. } => unreachable!("{BIT_VALUE_UNREACHABLE}"),
         Ty::User(_) => unreachable!("a whole `TYPE` value is never an operand"),
+        Ty::Enum(_) => unreachable!("an enum value is a `LONG` before it is an operand (`Checker::binary`)"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
 }
@@ -435,7 +436,7 @@ pub(super) fn wrap(v: i64, ty: Ty) -> i64 {
         Ty::U8 => i64::from(v as u8),
         Ty::I16 => i64::from(v as i16),
         Ty::U16 => i64::from(v as u16),
-        Ty::I32 => i64::from(v as i32),
+        Ty::I32 | Ty::Enum(_) => i64::from(v as i32),
         Ty::U32 => i64::from(v as u32),
         Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => v,
         Ty::Bit { .. } => wrap(v, ty.storage()),
@@ -783,7 +784,7 @@ mod tests {
             Ty::F32 => "float",
             Ty::F64 => "double",
             Ty::F80 => "long double",
-            other @ (Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_)) => {
+            other @ (Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_)) => {
                 panic!("{other:?} is not printed")
             }
         }

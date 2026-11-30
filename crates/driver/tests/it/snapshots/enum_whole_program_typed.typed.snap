@@ -1,0 +1,22 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+line 5: Assign C:E:Hue
+  Int 0 : I32
+line 6: Assign L:E:Light
+  Int 1 : I32
+line 7: If (END IF line 7)
+  If line 7
+    Binary Eq : I32
+      Var C : I32
+      Int 0 : I32
+    line 7: Print newline
+      Str
+        Str "red" : Str
+line 8: Assign RED:F32
+  Convert Nearest : F32
+    Int 3 : I16
+line 8: Print newline
+  Num
+    Var RED : F32

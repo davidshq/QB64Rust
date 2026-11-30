@@ -88,7 +88,7 @@ fn walks_over_every_program() {
             &none,
             &root,
             Encoding::DEFAULT,
-            qb64rust_lsp::no_project_encoding,
+            qb64rust_lsp::no_project_defaults,
         );
         let lines = a.map.file(a.parsed.main().file).line_count();
 

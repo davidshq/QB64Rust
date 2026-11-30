@@ -21,8 +21,8 @@ use std::process::ExitCode;
 
 /// The usage of `qb64rust init` (spec `compiler/project-init`, "Init subcommand").
 pub const INIT_USAGE: &str = "usage: qb64rust init [<folder>] [--yes] [--main <file.bas>] [--output <folder>] \
-[--copy <file or folder>]... [--no-copy] [--keyword-case camel|upper|lower] [--fixes on|off] [--vscode on|off] \
-[--plan]    (writes \
+[--copy <file or folder>]... [--no-copy] [--keyword-case camel|upper|lower] [--fixes on|off] \
+[--extensions on|off] [--vscode on|off] [--plan]    (writes \
 the folder's qb64rust.toml; in a terminal it asks where the program goes and which data files it needs, and --yes \
 takes the defaults; --plan prints what it would ask, as JSON)";
 
@@ -143,6 +143,7 @@ impl Plan {
             "git": self.git,
             "main": self.programs.first(),
             "fixes": self.new_project(),
+            "extensions": self.new_project(),
         })
         .to_string()
     }
@@ -166,6 +167,9 @@ pub struct Given {
     pub copy: Option<Vec<String>>,
     pub keyword_case: Option<String>,
     pub fixes: Option<bool>,
+    /// `--extensions on|off`: whether the file turns on the group `QB64RUST` of the language extensions (spec
+    /// `compiler/project-init`, "Extensions of a new project").
+    pub extensions: Option<bool>,
     /// `--vscode on|off`: whether a new project gets `.vscode/settings.json`.
     pub vscode: Option<bool>,
 }
@@ -183,6 +187,8 @@ pub struct Choice {
     pub copy: Vec<String>,
     pub keyword_case: &'static str,
     pub fixes: bool,
+    /// `[extensions]` `qb64rust = true`: on for a new project, unless `--extensions off`.
+    pub extensions: bool,
     /// A new project: `main.bas` is written, and `encoding = "utf-8"` is set.
     pub new_project: bool,
     /// `.vscode/settings.json` is written: a new project, unless `--vscode off` or the question said no.
@@ -221,6 +227,13 @@ impl Given {
                         "on" => true,
                         "off" => false,
                         other => return Err(format!("--fixes is on or off, not `{other}`")),
+                    });
+                }
+                "--extensions" => {
+                    g.extensions = Some(match value("on or off")?.as_str() {
+                        "on" => true,
+                        "off" => false,
+                        other => return Err(format!("--extensions is on or off, not `{other}`")),
                     });
                 }
                 "--vscode" => {
@@ -319,6 +332,7 @@ impl Given {
             copy,
             keyword_case,
             fixes: self.fixes.unwrap_or(plan.new_project()),
+            extensions: self.extensions.unwrap_or(plan.new_project()),
             new_project: plan.new_project(),
             vscode: plan.new_project() && self.vscode.unwrap_or(true),
         })
@@ -555,6 +569,12 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
         c.fixes,
         "fixes QB64pe's odd behaviors; `qb64rust --list-fixes` names each",
     )];
+    let extensions: Vec<Line> = vec![(
+        "qb64rust = true".into(),
+        c.extensions,
+        "QB64Rust's language extensions, such as ENUM; a file that uses one is no QB64pe program. \
+         `qb64rust --list-extensions` names each",
+    )];
     let mut text = String::from(
         "# The settings of this folder's program, written by `qb64rust init`. A line that starts with `# ` is a\n\
          # setting at its default: remove the `# ` to set it, and the one before its table's name too. The manual's\n\
@@ -566,6 +586,7 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
         ("format", format),
         ("lints", lints),
         ("fixes", fixes),
+        ("extensions", extensions),
     ] {
         let set = lines.iter().any(|(_, on, _)| *on);
         text.push('\n');
@@ -879,6 +900,10 @@ mod tests {
             "--fixes is on or off, not `yes`"
         );
         assert_eq!(
+            args(&["--extensions", "yes"]).unwrap_err(),
+            "--extensions is on or off, not `yes`"
+        );
+        assert_eq!(
             args(&["--copy", "a", "--no-copy"]).unwrap_err(),
             "--copy and --no-copy cannot go together"
         );
@@ -944,6 +969,7 @@ mod tests {
                                 copy: copy.clone(),
                                 keyword_case,
                                 fixes,
+                                extensions: fixes,
                                 new_project,
                                 vscode: new_project,
                             });
@@ -1022,6 +1048,7 @@ mod tests {
             ("format", settings::FORMAT_KEYS),
             ("lints", &["all"][..]),
             ("fixes", &["all"][..]),
+            ("extensions", &["qb64rust"][..]),
         ] {
             let mut want: Vec<String> = keys.iter().map(|k| (*k).to_string()).collect();
             let mut got = keys_of(table);
@@ -1050,9 +1077,24 @@ mod tests {
             .collect();
         assert_eq!(
             plain,
-            ["[project]", "encoding = \"utf-8\"", "[fixes]", "all = true"],
+            [
+                "[project]",
+                "encoding = \"utf-8\"",
+                "[fixes]",
+                "all = true",
+                "[extensions]",
+                "qb64rust = true"
+            ],
             "{text}"
         );
+        // Spec "Extensions of a new project": "Turned off for a new project" leaves the line a comment.
+        let off = Given {
+            extensions: Some(false),
+            ..Given::default()
+        };
+        let text = render(&plan, &choose(&plan, off).unwrap());
+        assert!(text.contains("\n# [extensions]\n# qb64rust = true  # "), "{text}");
+        assert!(text.contains("`qb64rust --list-extensions`"), "{text}");
     }
 
     fn asked(plan: &Plan, given: Given, input: &str) -> (Given, String) {

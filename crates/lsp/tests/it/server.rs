@@ -67,9 +67,9 @@ fn stand_in_excluded(_: &Path) -> bool {
     false
 }
 
-/// The settings file's encoding in these tests (the real one is the driver's `settings::project_encoding`): a line
-/// `encoding = "utf-8"` of the nearest `qb64rust.toml` at or above the main file's folder.
-fn stand_in_project_encoding(main: &Path) -> Option<(std::path::PathBuf, qb64rust_base::SourceEncoding)> {
+/// The settings file's defaults in these tests (the real one is the driver's `settings::project_defaults`): a line
+/// `encoding = "utf-8"` and a line `enum = true` of the nearest `qb64rust.toml` at or above the main file's folder.
+fn stand_in_project_encoding(main: &Path) -> Option<qb64rust_lsp::Defaults> {
     let settings = main
         .ancestors()
         .skip(1)
@@ -80,12 +80,13 @@ fn stand_in_project_encoding(main: &Path) -> Option<(std::path::PathBuf, qb64rus
         reason = "a settings file is TOML, which is UTF-8 by its specification; not BASIC source"
     )]
     let text = std::fs::read_to_string(&settings).ok()?;
-    text.lines().any(|l| l.trim() == "encoding = \"utf-8\"").then(|| {
-        (
-            settings.parent().unwrap().to_path_buf(),
-            qb64rust_base::SourceEncoding::Utf8,
-        )
-    })
+    let has = |line: &str| text.lines().any(|l| l.trim() == line);
+    let encoding = has("encoding = \"utf-8\"").then_some(qb64rust_base::SourceEncoding::Utf8);
+    let extensions = qb64rust_base::extensions::Extensions::OFF.with(
+        qb64rust_base::extensions::Feature::Enum,
+        has("enum = true").then_some(qb64rust_base::extensions::Spelling::Plain),
+    );
+    Some((settings.parent().unwrap().to_path_buf(), encoding, extensions))
 }
 
 /// The settings file's main program in these tests (the real one is the driver's `fixes::main_of`): a line
@@ -217,7 +218,7 @@ impl Client {
             main_of: stand_in_main_of,
             excluded: stand_in_excluded,
             rewritable: stand_in_rewritable,
-            project_encoding: stand_in_project_encoding,
+            project_defaults: stand_in_project_encoding,
         };
         let server = std::thread::Builder::new()
             .stack_size(qb64rust_base::STACK_SIZE)

@@ -33,8 +33,22 @@ pub fn validate(p: &Program) -> Result<(), Vec<String>> {
             }
         }
     }
+    // An enum is a `LONG` after the lowering (design D7 of `extensions-switch-enum`).
+    for var in &p.vars {
+        if let Ty::Enum(_) = var.ty {
+            v.problem(format!("{}: an enum's type in the IR", var.name));
+        }
+    }
+    for t in &p.types {
+        for m in t.members.iter().filter(|m| matches!(m.ty, Ty::Enum(_))) {
+            v.problem(format!("{}.{}: an enum's type in the IR", t.name, m.name));
+        }
+    }
     for (i, proc) in p.procs.iter().enumerate() {
         let id = ProcId(qb64rust_base::to_u32(i));
+        if let crate::ProcKind::Function(Ty::Enum(_)) = proc.kind {
+            v.problem(format!("{}: an enum's type in the IR", proc.name));
+        }
         for (k, param) in proc.params.iter().enumerate() {
             if v.var_exists(*param, &format!("{}: parameter {}", proc.name, k + 1))
                 && p.var(*param).storage != Storage::Param(id)
@@ -148,7 +162,7 @@ fn place_ty_checked(p: &Program, place: &Place) -> Option<Ty> {
 fn member_checked<'p>(p: &'p Program, base: &Place, member: MemberId) -> Option<&'p Member> {
     match place_ty_checked(p, base)? {
         Ty::User(t) => p.types.get(t.0 as usize)?.members.get(member.0 as usize),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => None,
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => None,
     }
 }
 
@@ -324,6 +338,7 @@ impl Validator<'_> {
                         | ExprKind::Convert { .. }
                         | ExprKind::Binary { .. }
                         | ExprKind::Unary { .. }
+                        | ExprKind::EnumLookup { .. }
                         | ExprKind::Concat(..)
                         | ExprKind::StrCompare { .. }
                         | ExprKind::Choice { .. }
@@ -1304,6 +1319,12 @@ impl Validator<'_> {
                 self.problem(format!("{at}: the bytes of {name} as a value"));
             }
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.value(from, owner, at),
+            ExprKind::EnumLookup { id, arg, .. } => {
+                if self.p.enums.get(id.0 as usize).is_none() {
+                    self.problem(format!("{at}: a lookup in an enum the program does not have"));
+                }
+                self.value(arg, owner, at);
+            }
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 self.value(lhs, owner, at);
                 self.value(rhs, owner, at);
@@ -1559,6 +1580,7 @@ mod tests {
                 ])],
             },
             types: Vec::new(),
+            enums: Vec::new(),
             data: Vec::new(),
             start_allocations: Vec::new(),
             libraries: Vec::new(),

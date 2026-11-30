@@ -282,7 +282,7 @@ impl<'a> Emitter<'a> {
             footer.push(match self.p.var(r).ty {
                 Ty::FixedStr(_) => "return tqbs;".to_string(),
                 Ty::Str => format!("qbs_maketmp({n});return {n};"),
-                numeric_types!() | Ty::User(_) => format!("return *{n};"),
+                numeric_types!() | Ty::Enum(_) | Ty::User(_) => format!("return *{n};"),
             });
         }
         footer.push("}".to_string());

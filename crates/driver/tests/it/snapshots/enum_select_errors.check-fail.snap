@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+enum_select_errors.bas:15:13: error: this `SELECT CASE` over the enum `Hue` has no `CASE ELSE` and no `CASE` for `Hue.Blue`, `Hue.Violet`
+enum_select_errors.bas:19:13: error: this `SELECT CASE` over the enum `Hue` has a `CASE` that is no constant, so it needs `CASE ELSE`
+enum_select_errors.bas:22:13: error: this `SELECT CASE` over the enum `Hue` has no `CASE ELSE` and no `CASE` for `Hue.Violet`
+enum_select_errors.bas:27:10: error: `Fruit.Apple` is of the enum `Fruit`, where a value of the enum `Hue` is expected
+enum_select_errors.bas:31:10: error: `1` is a number, where a value of the enum `Hue` is expected; `Hue(1)` gives the member of that value

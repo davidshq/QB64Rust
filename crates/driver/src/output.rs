@@ -114,6 +114,7 @@ mod tests {
                 .collect(),
             call_trace: None,
             encoding: None,
+            extensions: qb64rust_base::extensions::Extensions::OFF,
         }
     }
 

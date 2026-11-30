@@ -48,9 +48,14 @@ impl Checker<'_> {
             }
             self.reserved(name_tok, &name, suffix)?;
             consteval::take_fallback();
-            let value = self.const_value(value_node)?;
-            let value = self.problem(consteval::reread(value, true), value_node.node().span())?;
-            let (ty, value) = self.problem(consteval::settle(value, suffix), name_tok.span)?;
+            let (ty, value) = match self.enum_const(value_node, suffix)? {
+                Some(member) => member,
+                None => {
+                    let value = self.const_value(value_node)?;
+                    let value = self.problem(consteval::reread(value, true), value_node.node().span())?;
+                    self.problem(consteval::settle(value, suffix), name_tok.span)?
+                }
+            };
             let fell_back = consteval::take_fallback();
             if fell_back {
                 // `DIVERGENCES-QB64PE.md` D-026: the old compiler's value depends on the CPU and the system's library.
@@ -186,6 +191,20 @@ impl Checker<'_> {
     /// 40000` prints -25536, `c% + 0` is 40000.
     pub(super) fn const_use(&mut self, id: ConstId, t: Tok, suffix: Option<Ty>, span: Span) -> R<Expr> {
         let c = self.prog.constant(id).clone();
+        if let (Ty::Enum(e), Value::Int(v)) = (c.ty, &c.value) {
+            // A constant of an enum is a value of it (spec `language/enums`, "A constant").
+            if suffix.is_some() {
+                let shown = show_bytes(self.text(t.span));
+                return Err(self.error(t.span, format!("a constant of an enum has no type suffix: `{shown}`")));
+            }
+            self.stmt.names.push((SymbolKind::Const(id), t.span));
+            return Ok(Expr {
+                span,
+                ty: Ty::I32,
+                qb: Ty::Enum(e),
+                kind: ExprKind::Int(*v),
+            });
+        }
         if c.ty == Ty::Str && suffix.is_some_and(|s| s != Ty::Str) {
             let shown = show_bytes(self.text(t.span));
             return Err(self.unsupported(t.span, format!("a string constant with a number suffix: `{shown}`")));
@@ -220,6 +239,30 @@ impl Checker<'_> {
         let (ty, value) = self.problem(consteval::convert(c.ty, c.value, to), t.span)?;
         self.stmt.names.push((SymbolKind::Const(id), t.span));
         Ok(literal_expr(span, ty, value))
+    }
+
+    /// The type and value of a `CONST` whose value is an enum's member, `CONST Default = Hue.Green` (spec
+    /// `language/enums`, "What may be done with an enum value"); `None` for any other value.
+    fn enum_const(&mut self, node: ast::Expr, suffix: Option<Ty>) -> R<Option<(Ty, Value)>> {
+        let mut inner = node;
+        while let ast::Expr::Paren(p) = inner {
+            inner = self.need(p.inner(), node.node().span())?;
+        }
+        let ast::Expr::NameRef(n) = inner else {
+            return Ok(None);
+        };
+        let t = self.need(n.name(), inner.node().span())?;
+        let Some(member) = self.enum_member_use(t) else {
+            return Ok(None);
+        };
+        let e = member?;
+        if suffix.is_some() {
+            return Err(self.error(node.node().span(), "a constant of an enum has no type suffix"));
+        }
+        let ExprKind::Int(v) = e.kind else {
+            unreachable!("a member is an integer literal");
+        };
+        Ok(Some((e.qb, Value::Int(v))))
     }
 
     fn problem<T>(&mut self, r: Result<T, Problem>, span: Span) -> R<T> {

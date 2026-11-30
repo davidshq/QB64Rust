@@ -254,6 +254,15 @@ pub enum SyntaxKind {
     FieldMarker,
     /// `(range, ...)` of an array declaration; a range is `expr [TO expr]`.
     ArrayBounds,
+    /// `ENUM` block, in a file with the extension `ENUM` on (spec `language/enums`): an `EnumHeader`,
+    /// `EnumMember`s and a `BlockEnd`.
+    EnumBlock,
+    /// `ENUM name` (or `_ENUM name` with the underscore spelling)
+    EnumHeader,
+    /// `name [= expr]`, one member of an `ENUM` block.
+    EnumMember,
+    /// `FOR EACH var IN name`, the header of a `ForBlock` over an enum's members, in place of its `ForHeader`.
+    ForEachHeader,
     /// `DECLARE [CUSTOMTYPE|DYNAMIC|STATIC] LIBRARY` block: a `DeclareLibraryHeader`, `ProcHeader`s (with `ALIAS`
     /// and `BYVAL`) and a `BlockEnd`.
     DeclareLibraryBlock,

@@ -170,6 +170,18 @@
    "area": "Window, clipboard, system, date and time"
   },
   {
+   "word": "$EXTENSIONS",
+   "kinds": [
+    "metacommand"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "meta-extensions",
+   "batch": 1,
+   "area": "Lines, names, comments, labels, $INCLUDE, the preprocessor"
+  },
+  {
    "word": "$FORMAT",
    "kinds": [
     "metacommand"
@@ -1145,6 +1157,42 @@
    "page": "if",
    "batch": 4,
    "area": "Control flow"
+  },
+  {
+   "word": "ENUM",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "enum",
+   "batch": 6,
+   "area": "Arrays and TYPE"
+  },
+  {
+   "word": "ENUMNAME$",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "enumname-str",
+   "batch": 6,
+   "area": "Arrays and TYPE"
+  },
+  {
+   "word": "ENUMVALID",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "enumvalid",
+   "batch": 6,
+   "area": "Arrays and TYPE"
   },
   {
    "word": "ENVIRON",
@@ -6790,6 +6838,9 @@
   "COM",
   "DECLARE LIBRARY",
   "DEF SEG",
+  "ENUM",
+  "ENUMNAME$",
+  "ENUMVALID",
   "LINE INPUT",
   "ON ERROR",
   "PEN",

@@ -15,6 +15,9 @@ pub struct Tree {
     pub diagnostics: Diagnostics,
     /// The file's `'$ENCODING` line, if it has one (OpenSpec change `utf8-source`; [`crate::encoding`]).
     pub encoding: Option<crate::encoding::EncodingLine>,
+    /// The language extensions on in the file: its project's default, then its own `$EXTENSIONS` lines (OpenSpec
+    /// change `extensions-switch-enum`, design D3).
+    pub extensions: qb64rust_base::extensions::Extensions,
 }
 
 impl Tree {
@@ -175,6 +178,12 @@ pub trait Loader {
     /// knows no settings file gives none.
     fn main_encoding(&self, _main: FileId) -> Option<qb64rust_base::SourceEncoding> {
         None
+    }
+
+    /// The language extensions a settings file turns on for the main file `main` (OpenSpec change
+    /// `extensions-switch-enum`, design D2), set as [`Loader::main_encoding`] is. None by default.
+    fn main_extensions(&self, _main: FileId) -> qb64rust_base::extensions::Extensions {
+        qb64rust_base::extensions::Extensions::OFF
     }
 }
 
@@ -463,6 +472,10 @@ pub fn parse_settled_explicit(
 ) -> ParsedProgram {
     if let Some(encoding) = loader.main_encoding(main) {
         map.set_project_encoding(main, Some(encoding));
+    }
+    let extensions = loader.main_extensions(main);
+    if extensions != qb64rust_base::extensions::Extensions::OFF {
+        map.set_project_extensions(main, extensions);
     }
     let mut auto = None;
     let mut color_file = None;

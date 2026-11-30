@@ -152,7 +152,7 @@ pub fn analyze(
     open: &HashMap<String, OpenFile>,
     root: &Path,
     default: Encoding,
-    project: crate::ProjectEncoding,
+    project: crate::ProjectDefaults,
 ) -> Analysis {
     let mut map = SourceMap::new();
     let path = to_path(&main.uri);
@@ -160,12 +160,12 @@ pub fn analyze(
         .as_ref()
         .map_or_else(|| main.uri.as_str().to_string(), |p| p.to_string_lossy().into_owned());
     let id = map.add(name, main.bytes.to_vec());
-    // The settings file's encoding, for the files in its folder and below it, as the compiler gives it (design D2
-    // of `utf8-source`).
+    // The settings file's encoding and extensions, for the files in its folder and below it, as the compiler gives
+    // them (design D2 of `utf8-source` and of `extensions-switch-enum`).
     let project = path
         .as_deref()
         .and_then(project)
-        .and_then(|(folder, e)| Some((std::fs::canonicalize(folder).ok()?, e)));
+        .and_then(|(folder, e, x)| Some((std::fs::canonicalize(folder).ok()?, e, x)));
     let mut loader = DocLoader {
         open,
         root,
@@ -203,8 +203,8 @@ struct DocLoader<'a> {
     dirs: Vec<Option<PathBuf>>,
     /// Key -> file, for files loaded already (the main file is not among them, as in the driver's loader).
     seen: HashMap<String, FileId>,
-    /// The settings file's canonical folder and the encoding it gives ([`DocLoader::set_encoding`]).
-    project: Option<(PathBuf, qb64rust_base::SourceEncoding)>,
+    /// The settings file's canonical folder and the encoding and extensions it gives ([`DocLoader::set_encoding`]).
+    project: Option<crate::Defaults>,
 }
 
 impl DocLoader<'_> {
@@ -238,14 +238,16 @@ impl DocLoader<'_> {
 }
 
 impl DocLoader<'_> {
-    /// Gives the file `id` at `path` the settings file's encoding when it is in that file's folder or below it.
+    /// Gives the file `id` at `path` the settings file's encoding and extensions when it is in that file's folder or
+    /// below it.
     fn set_encoding(&self, map: &mut SourceMap, id: FileId, path: Option<&Path>) {
-        let Some((folder, encoding)) = &self.project else {
+        let Some((folder, encoding, extensions)) = &self.project else {
             return;
         };
         let dir = path.and_then(Path::parent).and_then(|d| std::fs::canonicalize(d).ok());
         if dir.is_some_and(|d| d.starts_with(folder)) {
-            map.set_project_encoding(id, Some(*encoding));
+            map.set_project_encoding(id, *encoding);
+            map.set_project_extensions(id, *extensions);
         }
     }
 }

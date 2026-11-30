@@ -159,7 +159,7 @@ fn pds_function(map: &SourceMap, span: Span) -> Option<&'static str> {
 fn never_set_value(ty: Ty) -> Option<&'static str> {
     match ty {
         Ty::Str => Some("\"\""),
-        Ty::FixedStr(_) | Ty::User(_) => None,
+        Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => None,
         Ty::I8
         | Ty::U8
         | Ty::I16
@@ -538,7 +538,9 @@ fn expr_tree<'p>(e: &'p Expr, f: &mut impl FnMut(&'p Expr)) {
         ExprKind::Load(p) | ExprKind::Address { of: p, .. } => p.indexes().into_iter().for_each(each),
         ExprKind::Bound { array, dim, .. } => array.indexes().into_iter().chain(dim.as_deref()).for_each(each),
         ExprKind::Block { index, .. } => index.iter().for_each(each),
-        ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => each(from),
+        ExprKind::Convert { from, .. }
+        | ExprKind::Unary { operand: from, .. }
+        | ExprKind::EnumLookup { arg: from, .. } => each(from),
         ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
             each(lhs);
             each(rhs);
@@ -835,7 +837,7 @@ fn type_suffix(ty: Ty) -> String {
         Ty::F80 => "##".into(),
         Ty::Str => "$".into(),
         Ty::FixedStr(n) => format!("${n}"),
-        Ty::User(_) => String::new(),
+        Ty::User(_) | Ty::Enum(_) => String::new(),
     }
 }
 

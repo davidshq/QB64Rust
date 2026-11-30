@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-11-29, on branch `after-pr-29`.
+Updated 2026-11-30, on branch `after-pr-30`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -9,7 +9,10 @@ commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 Pull request 33 (`c93c492f`) is the last merge into `main`. Branch `after-pr-29` follows it with the change
 `project-init` (built, not archived), the lints `never-set` and `single-fraction`, key presses and sound on a wasm
-page, and a window of the screen's size at any display scale on Windows (D-079). No milestone is open.
+page, and a window of the screen's size at any display scale on Windows (D-079). Branch `after-pr-30`, started
+from the same commit, holds the change `extensions-switch-enum` (built and archived): the first language
+extension, `ENUM` as a checked type, behind the `$EXTENSIONS` line and the `[extensions]` table. No milestone is
+open.
 
 ## Waiting on the user
 

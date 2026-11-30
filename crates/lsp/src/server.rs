@@ -394,7 +394,7 @@ fn start_worker(events: mpsc::Sender<Event>, hooks: Hooks) -> mpsc::Sender<Job> 
                             folders: &l.folders,
                             root: &job.root,
                             default: job.default,
-                            project: hooks.project_encoding,
+                            project: hooks.project_defaults,
                         });
                         (owner, named)
                     }))
@@ -409,7 +409,7 @@ fn start_worker(events: mpsc::Sender<Event>, hooks: Hooks) -> mpsc::Sender<Job> 
                     }
                     continue;
                 }
-                let project = hooks.project_encoding;
+                let project = hooks.project_defaults;
                 let parse = || analyze(&job.key, &job.main, &job.open, &job.root, job.default, project);
                 if let Some(request) = &job.format {
                     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -2424,7 +2424,7 @@ mod tests {
             main_of: no_main,
             excluded: no_file_excluded,
             rewritable: no_rewrites,
-            project_encoding: crate::no_project_encoding,
+            project_defaults: crate::no_project_defaults,
         };
         let jobs = start_worker(events, hooks);
         let mut s = Server::new(server_side, jobs, PathBuf::new(), Encoding::DEFAULT);
@@ -2480,7 +2480,7 @@ mod tests {
             main_of: main_is_game,
             excluded: no_file_excluded,
             rewritable: no_rewrites,
-            project_encoding: crate::no_project_encoding,
+            project_defaults: crate::no_project_defaults,
         };
         let jobs = start_worker(events, hooks);
         let mut s = Server::new(server_side, jobs, PathBuf::new(), Encoding::DEFAULT);
@@ -2528,7 +2528,7 @@ mod tests {
             main_of: no_main,
             excluded: no_file_excluded,
             rewritable: no_rewrites,
-            project_encoding: crate::no_project_encoding,
+            project_defaults: crate::no_project_defaults,
         };
         let jobs = start_worker(events, hooks);
         let mut s = Server::new(server_side, jobs, PathBuf::new(), Encoding::DEFAULT);
@@ -2642,7 +2642,7 @@ mod tests {
             &job.open,
             &job.root,
             job.default,
-            crate::no_project_encoding,
+            crate::no_project_defaults,
         );
         s.parsed(job.key, job.seq, Ok(a));
         let _ = client.receiver.try_iter().count();

@@ -75,6 +75,7 @@ impl Emitter<'_> {
                     | Ty::I16
                     | Ty::U16
                     | Ty::I32
+                    | Ty::Enum(_)
                     | Ty::U32
                     | Ty::Off
                     | Ty::UOff
@@ -245,6 +246,7 @@ impl Emitter<'_> {
                     | Ty::I16
                     | Ty::U16
                     | Ty::I32
+                    | Ty::Enum(_)
                     | Ty::U32
                     | Ty::I64
                     | Ty::U64
@@ -264,7 +266,7 @@ impl Emitter<'_> {
                 let (held, first, second) = match ty {
                     Ty::Str | Ty::FixedStr(_) => (Held::Qbs, a, b),
                     Ty::User(_) => (Held::Bytes, b, a),
-                    numeric_value_types!() | Ty::Bit { .. } => (Held::Ptr, a, b),
+                    numeric_value_types!() | Ty::Enum(_) | Ty::Bit { .. } => (Held::Ptr, a, b),
                 };
                 let (x, mut records) = self.trace_held(first, held, x, "SWAP");
                 let (y, more) = self.trace_held(second, held, y, "SWAP");
@@ -457,7 +459,7 @@ impl Emitter<'_> {
                 "byte_element((uint64)(((char*){n}[0])+((({flat})*{size}+0))),\
                  ({size}*({n}[2]&1)*{counts})-((({flat})*{size}+0)),{t})"
             ),
-            numeric_value_types!() => format!(
+            numeric_value_types!() | Ty::Enum(_) => format!(
                 "byte_element((uint64)(&({})),(({size}*({n}[2]&1)*{counts})-({size}*({flat}))),{t})",
                 self.element_at(array, flat)
             ),
@@ -683,7 +685,7 @@ fn bytes_letters(t: Ty) -> &'static str {
         Ty::U8 => "ub",
         Ty::I16 => "i",
         Ty::U16 => "ui",
-        Ty::I32 => "l",
+        Ty::I32 | Ty::Enum(_) => "l",
         Ty::U32 => "ul",
         Ty::I64 => "i64",
         Ty::U64 => "ui64",

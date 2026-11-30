@@ -124,6 +124,10 @@ node_wrapper!(
     FieldName,
     FieldMarker,
     ArrayBounds,
+    EnumBlock,
+    EnumHeader,
+    EnumMember,
+    ForEachHeader,
     DeclareLibraryBlock,
     DeclareLibraryHeader,
     DefFnBlock,
@@ -698,6 +702,12 @@ impl<'a> ProcHeader<'a> {
         tokens.next()
     }
 
+    /// `AS type` after a FUNCTION's parameters: in a file with the extension `ENUM` on, an enum's name (design D5 of
+    /// `extensions-switch-enum`), and in a `DECLARE FUNCTION` outside a library, which QB64pe skips.
+    pub fn result_as(self) -> Option<AsClause<'a>> {
+        child(self.0, AsClause::cast)
+    }
+
     /// The `STATIC` word after the header (`SUB s (x) STATIC`: every local is static).
     pub fn static_word(self) -> Option<Tok> {
         let last = self.0.child_tokens().filter(|t| t.kind != Newline).last()?;
@@ -1158,8 +1168,16 @@ impl<'a> ForBlock<'a> {
         child(self.0, ForHeader::cast)
     }
 
+    /// The header of a `FOR EACH` loop (spec `language/enums`), which stands in place of [`Self::header`].
+    pub fn each_header(self) -> Option<ForEachHeader<'a>> {
+        child(self.0, ForEachHeader::cast)
+    }
+
     pub fn body(self) -> impl Iterator<Item = Node<'a>> + 'a {
-        body_of(self.0, &[SyntaxKind::ForHeader, SyntaxKind::NextStmt])
+        body_of(
+            self.0,
+            &[SyntaxKind::ForHeader, SyntaxKind::ForEachHeader, SyntaxKind::NextStmt],
+        )
     }
 
     /// The `NEXT` that closes this loop: its own, or, when an inner `NEXT j, i` closed it, that one (an inner
@@ -1382,6 +1400,53 @@ impl TypeHeader<'_> {
     /// The type's name.
     pub fn name(self) -> Option<Tok> {
         words(self.0).nth(1)
+    }
+}
+
+impl<'a> EnumBlock<'a> {
+    pub fn header(self) -> Option<EnumHeader<'a>> {
+        child(self.0, EnumHeader::cast)
+    }
+
+    pub fn members(self) -> impl Iterator<Item = EnumMember<'a>> + 'a {
+        self.0.child_nodes().filter_map(EnumMember::cast)
+    }
+
+    /// The `END ENUM`; `None` when it is missing.
+    pub fn end(self) -> Option<BlockEnd<'a>> {
+        child(self.0, BlockEnd::cast)
+    }
+}
+
+impl EnumHeader<'_> {
+    /// The enum's name.
+    pub fn name(self) -> Option<Tok> {
+        words(self.0).nth(1)
+    }
+}
+
+impl<'a> EnumMember<'a> {
+    /// The member's name.
+    pub fn name(self) -> Option<Tok> {
+        words(self.0).next()
+    }
+
+    /// The expression after `=`; `None` without `=`.
+    pub fn value(self) -> Option<Expr<'a>> {
+        let eq = self.0.child_tokens().find(|t| t.kind == Eq)?;
+        expr_after(self.0, eq.span.end)
+    }
+}
+
+impl<'a> ForEachHeader<'a> {
+    /// The loop variable, after `EACH`.
+    pub fn var(self) -> Option<NameRef<'a>> {
+        self.0.child_nodes().filter_map(NameRef::cast).next()
+    }
+
+    /// The enum's name, after `IN`.
+    pub fn enum_name(self) -> Option<NameRef<'a>> {
+        self.0.child_nodes().filter_map(NameRef::cast).nth(1)
     }
 }
 

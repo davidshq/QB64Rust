@@ -55,6 +55,8 @@ compounds = ["LINE INPUT", "VIEW PRINT", "PRINT USING", "ON ERROR", "DEF SEG", "
 "language/control-flow" = 4
 "language/procedures" = 5
 "language/arrays-and-types" = 6
+"language/enums" = 6
+"compiler/extensions" = 1
 "language/unstable-features" = 6
 "language/fixed-length-strings" = 7
 "language/builtin-functions" = 8
@@ -478,6 +480,12 @@ TYPEFIELDS = "meta-unstable"
 _GL = "keyword"
 "$ERROR" = "metacommand"
 "$ENCODING" = "metacommand"
+# The extensions switch and the extension ENUM (OpenSpec change extensions-switch-enum): words only a file with the
+# extension on has.
+"$EXTENSIONS" = "metacommand"
+ENUM = "keyword"
+"ENUMNAME$" = "function"
+ENUMVALID = "function"
 
 # Words that get no page: word = why.
 [skip]

@@ -1,0 +1,5 @@
+before
+
+Runtime error: Line: 12 (in main module)
+Illegal function call
+exit=1

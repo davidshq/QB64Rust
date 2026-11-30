@@ -81,13 +81,21 @@ pub type MainOf = fn(&Path) -> Option<PathBuf>;
 /// diagnostics, no formatting edits and no code actions, and a rename that would change it is refused.
 pub type Excluded = fn(&Path) -> bool;
 
-/// The folder of the settings file nearest a main file on disk and the encoding its `[project]` `encoding` gives
-/// the files in it and below it (OpenSpec change `utf8-source`, design D2; `qb64rust_driver::settings::
-/// project_encoding`). `None` when no settings file names one.
-pub type ProjectEncoding = fn(&Path) -> Option<(PathBuf, qb64rust_base::SourceEncoding)>;
+/// What a settings file gives the files in its folder and below it: the folder, the encoding of its `[project]`
+/// `encoding` (OpenSpec change `utf8-source`, design D2) and the extensions of its `[extensions]` (OpenSpec change
+/// `extensions-switch-enum`, design D2).
+pub type Defaults = (
+    PathBuf,
+    Option<qb64rust_base::SourceEncoding>,
+    qb64rust_base::extensions::Extensions,
+);
 
-/// [`ProjectEncoding`]'s stand-in for a server without a settings file.
-pub fn no_project_encoding(_: &Path) -> Option<(PathBuf, qb64rust_base::SourceEncoding)> {
+/// The [`Defaults`] of the settings file nearest a main file on disk (`qb64rust_driver::settings::
+/// project_defaults`). `None` when there is no usable settings file.
+pub type ProjectDefaults = fn(&Path) -> Option<Defaults>;
+
+/// [`ProjectDefaults`]'s stand-in for a server without a settings file.
+pub fn no_project_defaults(_: &Path) -> Option<Defaults> {
     None
 }
 
@@ -101,7 +109,7 @@ pub struct Hooks {
     pub main_of: MainOf,
     pub excluded: Excluded,
     pub rewritable: Rewritables,
-    pub project_encoding: ProjectEncoding,
+    pub project_defaults: ProjectDefaults,
 }
 
 /// Runs the server over stdin and stdout until `exit`. Call it on a thread with [`qb64rust_base::STACK_SIZE`] of

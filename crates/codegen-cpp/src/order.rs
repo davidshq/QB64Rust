@@ -329,6 +329,8 @@ impl Ctx<'_> {
                 all(&mut index.iter()).join(found).join(Class::READS)
             }
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.expr(from),
+            // A lookup that fails raises error 5, as a built-in does.
+            ExprKind::EnumLookup { arg, .. } => self.expr(arg).join(Class::RAISES),
             ExprKind::Binary { op, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
@@ -522,6 +524,7 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
         | ExprKind::Block { .. }
         | ExprKind::Convert { .. }
         | ExprKind::Unary { .. }
+        | ExprKind::EnumLookup { .. }
         | ExprKind::MemOf { .. }
         | ExprKind::AddressOf(_)
         | ExprKind::ArrayBytes(_) => {}

@@ -74,7 +74,7 @@ pub fn reach(v: &Var) -> Reach {
     match v.ty {
         Ty::Str | Ty::FixedStr(_) => Reach::String,
         Ty::User(_) => Reach::Bytes,
-        numeric_value_types!() | Ty::Bit { .. } => Reach::Pointer,
+        numeric_value_types!() | Ty::Enum(_) | Ty::Bit { .. } => Reach::Pointer,
     }
 }
 
@@ -155,7 +155,7 @@ pub(crate) fn type_name(p: &Program, t: Ty) -> String {
         Ty::Bit { width: 1, .. } => t.qb_name().to_string(),
         Ty::Bit { width, .. } => format!("{} * {width}", t.qb_name()),
         Ty::FixedStr(n) => format!("STRING * {n}"),
-        numeric_value_types!() | Ty::Str => t.qb_name().to_string(),
+        numeric_value_types!() | Ty::Enum(_) | Ty::Str => t.qb_name().to_string(),
     }
 }
 
@@ -296,6 +296,11 @@ impl Emitter<'_> {
         let mut var_index = vec![None; p.vars.len()];
         let mut variables = Vec::new();
         for (i, v) in p.vars.iter().enumerate() {
+            // A variable the checker made, such as the counter of a `FOR EACH` loop (`0EACH<n>`): no program's name
+            // starts with a digit, and the debugger shows none of them.
+            if v.name.starts_with(|c: char| c.is_ascii_digit()) {
+                continue;
+            }
             let (storage, procedure) = match v.storage {
                 Storage::Global => ("main", None),
                 Storage::Static(q) => ("static", Some(q)),

@@ -371,11 +371,16 @@ impl Parser<'_, '_> {
             if self.current().is_none() {
                 return Stop::Eof;
             }
+            let start = self.next_significant;
             self.line_number();
             if self.at_proc_start() {
                 return Stop::ProcHeader;
             }
             self.line_prefix();
+            // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line.
+            if self.next_significant != start {
+                self.took_statement = true;
+            }
             if let Some(c) = self.closer_here() {
                 match self.closer_target(c) {
                     Target::Top if self.top_outside() => {
@@ -890,6 +895,42 @@ pub(crate) fn for_block(p: &mut Parser) {
     p.finish_node();
 }
 
+/// `FOR EACH var IN name`, the body and its `NEXT`, as a `ForBlock` whose header is a `ForEachHeader` (design D5 of
+/// `extensions-switch-enum`). Its `NEXT` closes it as it closes a `FOR`; `sema` checks the names. At `FOR`, with
+/// `EACH`, a name and `IN` after it.
+pub(crate) fn for_each_block(p: &mut Parser) {
+    p.start_node(ForBlock);
+    let span = p.current_span();
+    p.start_node(ForEachHeader);
+    p.bump(); // FOR
+    p.bump(); // EACH
+    name_ref(p);
+    p.bump(); // IN
+    if p.at(Ident) {
+        name_ref(p);
+    } else {
+        p.syntax_error("expected an enum's name after `IN`");
+        p.rest_into_error_node();
+    }
+    p.finish_node();
+    p.header_end();
+    p.push_block(Block::For, span);
+    match p.body() {
+        Stop::Closer(Closer::Next) => {
+            let (count, next) = next_stmt(p);
+            p.chain_next(count - 1, next);
+        }
+        Stop::InnerNext => {
+            if let Some((left, next)) = p.pending_next.take() {
+                p.chain_next(left - 1, next);
+            }
+        }
+        stop => p.unclosed(stop),
+    }
+    p.pop_block();
+    p.finish_node();
+}
+
 /// `var = start TO end [STEP step]`, after `FOR`. The variable may have indexes (`FOR r.m(i) = …`), which `sema`
 /// reads: the old compiler takes an element of a member array there (design D8 of `m4-memory-records`).
 fn for_header_rest(p: &mut Parser) {
@@ -1145,6 +1186,58 @@ pub(crate) fn type_block(p: &mut Parser) {
             break;
         }
         type_field(p);
+        p.header_end();
+    }
+    p.finish_node();
+}
+
+// ---- ENUM ----
+
+/// `ENUM name`, members, `END ENUM`, in a file with the extension `ENUM` on (design D5 of `extensions-switch-enum`;
+/// spec `language/enums`, "The ENUM block"). Spelled `_ENUM` and `END _ENUM` with the underscore spelling. A member
+/// is a name alone, or a name, `=` and a value; blank lines, comments, metacommands and colons may stand between
+/// them, as in a `TYPE` block. After a statement, or at the end of the file, the block ends with an error.
+pub(crate) fn enum_block(p: &mut Parser) {
+    let word = p.enum_word().unwrap_or("ENUM");
+    p.start_node(EnumBlock);
+    let span = p.current_span();
+    p.start_node(EnumHeader);
+    p.allow_feature_word = true;
+    p.bump(); // ENUM
+    p.bump(); // the name, which `word_statement` saw
+    p.finish_node();
+    p.header_end();
+    loop {
+        p.stmt_error = false;
+        if p.current().is_none() {
+            p.block_error(span, format!("`{word}` without `END {word}`"));
+            break;
+        }
+        if p.skip_blank_or_meta() {
+            continue;
+        }
+        if p.at_word("END") && p.nth_is_word(1, word) {
+            p.allow_feature_word = true;
+            p.block_end();
+            break;
+        }
+        if p.at_word("DATA") {
+            p.error("`DATA` cannot name a member: it starts a `DATA` line wherever it stands first");
+            p.carry_error = true;
+            break;
+        }
+        if !(p.at(Ident) && (p.ends_at(1) || p.nth(1) == Some(Eq))) {
+            p.error(format!("expected a member (`name` or `name = value`) or `END {word}`"));
+            p.carry_error = true;
+            break;
+        }
+        p.start_node(EnumMember);
+        p.bump(); // the name
+        if p.at(Eq) {
+            p.bump();
+            expr(p);
+        }
+        p.finish_node();
         p.header_end();
     }
     p.finish_node();

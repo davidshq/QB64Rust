@@ -1,0 +1,5 @@
+
+Expected FOR name = start TO end
+Caused by (or after):FOR EACH C IN HUE
+LINE 5:FOR EACH c IN Hue
+exit=1

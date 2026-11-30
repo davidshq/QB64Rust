@@ -22,6 +22,10 @@ pub enum EntryKind {
     Label,
     Type,
     Member,
+    /// An enum (design D9 of `extensions-switch-enum`).
+    Enum,
+    /// A member of an enum; its `user_type` is the enum's entry.
+    EnumMember,
 }
 
 /// One symbol of the program: its definition and uses, as the front end resolved them.
@@ -84,6 +88,11 @@ pub struct SymbolIndex {
     pub entries: Vec<Entry>,
     pub bodies: Vec<Body>,
     pub error: Option<FirstError>,
+    /// Each `SELECT CASE` block over a value of an enum, with the enum's entry: in a `CASE` there its members come
+    /// first in completion (design D9 of `extensions-switch-enum`).
+    pub enum_selects: Vec<(Span, usize)>,
+    /// Each array whose first dimension an enum declares: the array's entry and the enum's.
+    pub enum_arrays: Vec<(usize, usize)>,
     /// Every definition and use, sorted by (file, start), with its entry.
     by_pos: Vec<(Span, usize)>,
 }
@@ -101,6 +110,8 @@ impl SymbolIndex {
             entries,
             bodies,
             error,
+            enum_selects: Vec::new(),
+            enum_arrays: Vec::new(),
             by_pos,
         }
     }
@@ -188,7 +199,9 @@ impl SymbolIndex {
     pub fn visible_in(&self, id: usize, body: Option<usize>) -> bool {
         let e = &self.entries[id];
         let global = match e.kind {
-            EntryKind::Procedure | EntryKind::Type | EntryKind::Member => true,
+            EntryKind::Procedure | EntryKind::Type | EntryKind::Member | EntryKind::Enum | EntryKind::EnumMember => {
+                true
+            }
             EntryKind::Constant => e.scope.is_none(),
             EntryKind::Variable | EntryKind::Label => false,
         };

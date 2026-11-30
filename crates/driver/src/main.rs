@@ -19,6 +19,8 @@
 //!
 //! `qb64rust --list-fixes`: the fixes, one per line (spec `compiler/fixes`, `fixes.rs`).
 //!
+//! `qb64rust --list-extensions`: the language extensions and their groups (spec `compiler/extensions`).
+//!
 //! `qb64rust -y [-q] [-m] [-w] [-f:<layout setting>=<value>]... <file.bas> -o <out.bas> [--include-root <dir>]
 //! [--program <main.bas>]`: the file laid out as `qb64pe -y` lays it out, alone or as a file of the program
 //! `--program` names (spec `compiler/format`).
@@ -59,6 +61,7 @@ const USAGE: &str = "usage: qb64rust [-x|-c] [-q] [-m] [-w] [-e] [-p] [-z|--prin
        qb64rust --print-paths <file.bas> [--target host|wasm] [--no-settings]    (the program's path and the folder \
 it runs in, as JSON)\n\
        qb64rust --list-fixes    (the fixes --fix and qb64rust.toml name)\n\
+       qb64rust --list-extensions    (the language extensions $EXTENSIONS and qb64rust.toml name)\n\
        qb64rust --report unsupported|warnings <file or folder>... [--include-root <dir>]\n\
        qb64rust lsp    (the language server, over stdin and stdout)\n\
        qb64rust dap [--toolchain-root <dir>] [--qb64pe-root <dir>]    (the debug adapter, over stdin and stdout)\n\
@@ -78,6 +81,32 @@ qb64rust.toml from a few questions; qb64rust init --help lists the options)\n\
        qb64rust serve [<folder>|<file.bas>] [--port <n>] [--open] [--no-headers]    (serves a web folder of a \
 --target wasm build on 127.0.0.1, as a web host must serve it)\n\
        qb64rust --version | --help";
+
+/// The text of `--list-extensions`: one line per feature, with its underscore spelling when it adds words, then one
+/// line per group with its features (spec `compiler/extensions`, "Listing the extensions").
+fn extensions_list() -> String {
+    use qb64rust_base::extensions::{FEATURES, GROUPS};
+    let width = FEATURES
+        .iter()
+        .map(|f| f.1.len())
+        .chain(GROUPS.iter().map(|g| g.1.len()))
+        .max()
+        .unwrap_or(0);
+    let mut out = String::new();
+    for (_, name, adds_words, description) in FEATURES {
+        let spelled = if adds_words {
+            format!(" (or _{name}, its words with an underscore)")
+        } else {
+            String::new()
+        };
+        out += &format!("{name:width$}  {description}{spelled}\n");
+    }
+    for (_, name, features) in GROUPS {
+        let names: Vec<&str> = features.iter().map(|f| f.name()).collect();
+        out += &format!("{name:width$}  group: {}\n", names.join(", "));
+    }
+    out
+}
 
 /// The usage of `qb64rust serve` (spec `compiler/cli`, "Serve subcommand").
 const SERVE_USAGE: &str = "usage: qb64rust serve [<folder>|<file.bas>] [--port <n>] [--open] [--no-headers]    (serves \
@@ -462,6 +491,15 @@ fn main() -> ExitCode {
         for (_, name, description) in FIXES {
             println!("{name:width$}  {description}");
         }
+        return ExitCode::SUCCESS;
+    }
+    // `--list-extensions`: the only argument (spec `compiler/extensions`, "Listing the extensions").
+    if args.first().is_some_and(|a| a == "--list-extensions") {
+        if args.len() > 1 {
+            eprintln!("qb64rust: `--list-extensions` takes no other argument\n{USAGE}");
+            return ExitCode::FAILURE;
+        }
+        print!("{}", extensions_list());
         return ExitCode::SUCCESS;
     }
     // `--old-wording-words`, `--old-wording-keys`: the only argument, for the old-wording table's script.
@@ -1121,7 +1159,13 @@ fn format(o: &Options, input: &Path, name: &str, bytes: Vec<u8>) -> Result<ExitC
         o.explicit,
         &name,
         bytes,
-        |file| Box::new(FileLoader::new(&include_root, file, main).with_encoding(&build.root, build.encoding)),
+        |file| {
+            Box::new(FileLoader::new(&include_root, file, main).with_project(
+                &build.root,
+                build.encoding,
+                build.extensions,
+            ))
+        },
         Some((main, &include_root)),
         fixes,
     );
@@ -1292,6 +1336,7 @@ fn run() -> Result<ExitCode, String> {
         explicit: o.explicit,
         settings: o.settings.clone(),
         fixes,
+        extensions: build.extensions,
         lints,
         target: o.target,
         emsdk_root: o.emsdk_root.clone(),
@@ -1308,7 +1353,13 @@ fn run() -> Result<ExitCode, String> {
         &input,
         &name,
         bytes,
-        |file| Box::new(FileLoader::new(&include_root, file, &input).with_encoding(&build.root, build.encoding)),
+        |file| {
+            Box::new(FileLoader::new(&include_root, file, &input).with_project(
+                &build.root,
+                build.encoding,
+                build.extensions,
+            ))
+        },
         &options,
         &mut |text| print!("{text}"),
     )?;

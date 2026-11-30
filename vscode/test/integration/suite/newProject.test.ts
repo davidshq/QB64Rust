@@ -32,6 +32,7 @@ describe("new project", () => {
         const toml = fs.readFileSync(path.join(folder, "qb64rust.toml"), "utf8");
         assert.match(toml, /^\[fixes\]\nall = true$/m);
         assert.match(toml, /^\[project\]\nencoding = "utf-8"$/m);
+        assert.match(toml, /^\[extensions\]\nqb64rust = true$/m);
         const settings = JSON.parse(fs.readFileSync(path.join(folder, ".vscode", "settings.json"), "utf8"));
         assert.deepStrictEqual(settings, { "[qb64rust]": { "files.encoding": "utf8" } });
         const open = vscode.window.activeTextEditor?.document;
@@ -65,6 +66,18 @@ describe("new project", () => {
         // The string holds the one code page 437 byte of `─`, which the program's screen draws as `─`.
         const out = execFileSync(server, ["--dump", "ir", "main.bas"], { cwd: folder, encoding: "utf8" });
         assert.ok(out.includes('Str Const "\\xC4"'), out);
+    });
+
+    it("an ENUM block in the new main.bas builds with no $EXTENSIONS line", async function () {
+        const folder = freshFolder("new-project-enum");
+        await newProject(folder);
+        if (!server) {
+            this.skip();
+        }
+        fs.writeFileSync(path.join(folder, "main.bas"), "ENUM Hue\r\n    Red\r\nEND ENUM\r\nDIM c AS Hue\r\n");
+        // The check is the compiler's front end: `--dump ir` stops before a build, and fails on an error.
+        const out = execFileSync(server, ["--dump", "ir", "main.bas"], { cwd: folder, encoding: "utf8" });
+        assert.ok(out.length > 0, out);
     });
 
     it("writes nothing into a folder that holds main.bas, and names it", async () => {

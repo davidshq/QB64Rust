@@ -165,6 +165,7 @@ impl Checker<'_> {
             return Err(self.error(t.span, msg));
         }
         self.long_dotted_name(t, name)?;
+        self.enum_name_taken(t, name)?;
         // `validname` (`qb64pe.bas` 28271–28274) refuses a single leading `_` only: `__name$` is a parameter of
         // `qb64pe.bas` itself.
         if name.starts_with('_') && !name.starts_with("__") {
@@ -261,6 +262,7 @@ impl Checker<'_> {
             return self.reserved(t, name, suffix);
         }
         self.long_dotted_name(t, name)?;
+        self.enum_name_taken(t, name)?;
         let kind = if function { Kind::Function } else { Kind::Sub };
         let clash = |b: &qb64rust_builtins::Builtin| b.musthave != Some("$") || suffix == Some(Ty::Str);
         if find_any(name.as_bytes()).filter(|b| b.kind == kind).any(clash) {
@@ -298,6 +300,7 @@ impl Checker<'_> {
         // the user types up first (`dim2` 17860, `typname2typ` `type.bas` 559), so `TYPE StringList` is a type.
         if rest.first().is_some_and(|w| w.len() > 6 && w.starts_with("STRING"))
             && self.user_type_of(&text).is_none()
+            && self.enum_named(&text).is_none()
             && !self.types_failed.contains(&text)
         {
             return Err(self.no_type(span, &words, place, NoType::Glued));
@@ -330,6 +333,15 @@ impl Checker<'_> {
                 // Measured: "Type cannot be _UNSIGNED" (`v21_x07_unsigned_single`).
                 None => Err(self.error(span, format!("`{text}` cannot be `_UNSIGNED`"))),
             };
+        }
+        if let Some(id) = self.enum_named(&text) {
+            // An enum (spec `language/enums`, "The enum is a type").
+            if unsigned {
+                let name = self.prog.enum_of(id).name.clone();
+                return Err(self.error(span, format!("the enum `{name}` cannot be `_UNSIGNED`")));
+            }
+            self.enum_type_reference(a);
+            return Ok(Ty::Enum(id));
         }
         if let Some(t) = self.user_type_of(&text) {
             if unsigned {
@@ -1111,6 +1123,7 @@ impl Checker<'_> {
                 return Err(self.error(t.span, format!("`{shown}` is no declared array (`ERASE`)")));
             };
             self.stmt.names.push((SymbolKind::Var(array), t.span));
+            self.note_param_resize(array, stmt.node().span());
             let var = self.prog.var(array);
             let kind = match var.shape {
                 // An array parameter is cleared or released by what is passed (measured,

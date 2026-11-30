@@ -1,0 +1,8 @@
+a LONG read back: 10 
+read with GET: Hue(99)!
+ 0 
+no CASE ran
+a LONG 1 read as an enum: Green
+written by PRINT #: Hue(-3)!
+error 5 
+exit=0

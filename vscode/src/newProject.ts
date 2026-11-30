@@ -10,13 +10,15 @@ import * as vscode from "vscode";
 export const MAIN_BAS = 'PRINT "Hello, world!"\r\n';
 
 /**
- * The settings file the command writes: every fix on (spec compiler/fixes), and the project's files UTF-8 (spec
- * compiler/source-encoding; OpenSpec change utf8-source).
+ * The settings file the command writes: every fix on (spec compiler/fixes), the project's files UTF-8 (spec
+ * compiler/source-encoding; OpenSpec change utf8-source), and QB64Rust's language extensions on (spec
+ * compiler/extensions; OpenSpec change extensions-switch-enum).
  */
 export const SETTINGS_TOML =
     "# qb64rust settings for this program (fixes: qb64rust --list-fixes).\n[fixes]\nall = true\n\n" +
     "# The source files are saved as UTF-8; their strings hold code page 437 characters.\n[project]\n" +
-    'encoding = "utf-8"\n';
+    'encoding = "utf-8"\n\n' +
+    "# QB64Rust's language extensions, such as ENUM (qb64rust --list-extensions).\n[extensions]\nqb64rust = true\n";
 
 /** The workspace setting that makes VS Code save the folder's QB64 files as UTF-8, over the extension's cp437. */
 export const WORKSPACE_SETTINGS = '{\n    "[qb64rust]": {\n        "files.encoding": "utf8"\n    }\n}\n';

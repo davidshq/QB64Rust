@@ -34,8 +34,8 @@ Linux recordings, and what each shows of Linux:
   QB64pe's build too, so they are `varies` on `known.linux.list`.
 - `v26_x05`, `v26_x16`, `v33_a09`: `_DEST _CONSOLE` without `$CONSOLE` is "Invalid handle", and an error in a
   window program prints its message on the console.
-- `v27_x58`: `CLS` on the console writes ANSI codes. `v55_x56`, `v58_e23`: the console's output is flushed in
-  another order.
+- `v27_x58`: `CLS` on the console writes ANSI codes. `v55_x56`, `v58_e23`, `v80_a1`: the console's output is
+  flushed in another order.
 - `v29_e16`: `$EXEICON` with a file that is not an icon compiles, as Linux writes no icon.
 - `v31_d`: `_LOADFONT` finds no Windows font. `v53_c`: `_DIR$` names no Windows folder. `v49_c`: `_OS$` is
   `[LINUX]`.
@@ -650,6 +650,24 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   space". Its fixes-on output is in `tests\verification\fixed\`. `a2`: `COLOR` in `SCREEN 2`, `11`, `12` and
   `13` and `WIDTH 60` in `SCREEN 0`, on a hidden screen: QB64pe raises nothing, where QB 4.5 raises error 5
   (for a later QB 4.5 group of the extensions switch).
+- `v81*`: the extensions switch and `ENUM` (2026-11-30, OpenSpec change `extensions-switch-enum`). `a`: the
+  forms of the change, which QB64pe rejects. `a1`: `$EXTENSIONS:ENUM` on line 1 is "Syntax error" at that line,
+  with nothing of the extension below it; QB64Rust reads the line and runs the program (`D-085`). `a2`: an
+  `ENUM` block is "Syntax error" at its `ENUM` line. `a3`: `FOR EACH c IN Hue` is "Expected FOR name = start
+  TO end". `a4`: a `TYPE` block on one line, its parts separated by colons, compiles. `b`: the error model
+  the enum conversions are held to, built-ins that raise error 5 under a handler. `b1`: `ASC("")` under
+  `RESUME NEXT` gives 0, and the statement runs to its end, the rest of its line too. `b2`: `CHR$(-1)` the same,
+  with an empty string. `b3`: under `RESUME`, after the handler fixes the cause, the statement runs again.
+  `b4`: an argument with a side effect is evaluated once, and a user FUNCTION called while the error is
+  pending does not run its body. QB64pe rejects the programs below at their `$EXTENSIONS` line (`e1` already at
+  its `TYPE` member of an enum, `c2` in its include), so each is judged by its reviewed output in
+  `tests\verification\diverged\` (`D-085`). `c1`: arrays declared by an enum, with a negative value and a gap,
+  `REDIM`, `_ARRAYCOPY` and the four kinds of array parameter. `c2`: an enum of `v81_inc\colors.bi` used from a
+  file with no `$EXTENSIONS` line. `d1`–`d4`: `b1`–`b4` with `Hue(n)` and `ENUMNAME$` in place of `ASC("")` and
+  `CHR$(-1)`; each gives its twin's recorded output. `e1`: values, names, `PRINT`, the conversions, `ENUMVALID`,
+  a FUNCTION of an enum, `CONST`, `SWAP` and `LEN` of a record. `e2`: `FOR EACH`, closed and left each way. `e3`:
+  conversions that fail under `RESUME NEXT`. `e4`: one with no handler, error 5 at its line. `e5`: an enum's
+  bytes in a file, a value that is no member, and a `SELECT CASE` that names every member.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

@@ -16,6 +16,7 @@ pub mod settings;
 pub mod toolchain;
 pub mod unit_tests;
 
+use qb64rust_base::extensions::Extensions;
 use qb64rust_base::fixes::Fixes;
 use qb64rust_base::{Diagnostics, FileId, SourceEncoding, SourceMap};
 use qb64rust_sema::Program;
@@ -93,8 +94,9 @@ pub struct FileLoader {
     dirs: HashMap<FileId, PathBuf>,
     /// Canonical path -> file, for files loaded already.
     seen: HashMap<PathBuf, FileId>,
-    /// The settings file's canonical folder and its `[project]` `encoding` ([`FileLoader::with_encoding`]).
-    project: Option<(PathBuf, SourceEncoding)>,
+    /// The settings file's canonical folder, its `[project]` `encoding` and its `[extensions]`
+    /// ([`FileLoader::with_project`]).
+    project: Option<qb64rust_lsp::Defaults>,
 }
 
 impl FileLoader {
@@ -109,28 +111,42 @@ impl FileLoader {
         }
     }
 
-    /// The loader for a program whose settings file in the folder `folder` gives `encoding`: each file in that
-    /// folder or below it gets it as its [`SourceFile::project_encoding`] (OpenSpec change `utf8-source`, design
-    /// D2). A file elsewhere, such as a library's under the compiler root, gets none.
+    /// The loader for a program whose settings file in the folder `folder` gives `encoding` and `extensions`: each
+    /// file in that folder or below it gets them as its [`SourceFile::project_encoding`] (OpenSpec change
+    /// `utf8-source`, design D2) and [`SourceFile::project_extensions`] (OpenSpec change `extensions-switch-enum`,
+    /// design D2). A file elsewhere, such as a library's under the compiler root, gets neither.
     ///
     /// [`SourceFile::project_encoding`]: qb64rust_base::SourceFile::project_encoding
+    /// [`SourceFile::project_extensions`]: qb64rust_base::SourceFile::project_extensions
     #[must_use]
-    pub fn with_encoding(mut self, folder: &Path, encoding: Option<SourceEncoding>) -> FileLoader {
-        self.project = encoding.and_then(|e| Some((std::fs::canonicalize(folder).ok()?, e)));
+    pub fn with_project(
+        mut self,
+        folder: &Path,
+        encoding: Option<SourceEncoding>,
+        extensions: Extensions,
+    ) -> FileLoader {
+        self.project = (encoding.is_some() || extensions != Extensions::OFF)
+            .then(|| Some((std::fs::canonicalize(folder).ok()?, encoding, extensions)))
+            .flatten();
         self
     }
 
-    /// The project's encoding for a file in the folder `dir`.
-    fn encoding_in(&self, dir: &Path) -> Option<SourceEncoding> {
-        let (folder, encoding) = self.project.as_ref()?;
+    /// The project's encoding and extensions for a file in the folder `dir`.
+    fn defaults_in(&self, dir: &Path) -> (Option<SourceEncoding>, Extensions) {
+        let none = (None, Extensions::OFF);
+        let Some((folder, encoding, extensions)) = self.project.as_ref() else {
+            return none;
+        };
         // A main file named without a folder (`p.bas`) is in the working directory.
         let dir = if dir.as_os_str().is_empty() {
             Path::new(".")
         } else {
             dir
         };
-        let dir = std::fs::canonicalize(dir).ok()?;
-        dir.starts_with(folder).then_some(*encoding)
+        match std::fs::canonicalize(dir) {
+            Ok(dir) if dir.starts_with(folder) => (*encoding, *extensions),
+            _ => none,
+        }
     }
 }
 
@@ -169,7 +185,13 @@ impl Loader for FileLoader {
     }
 
     fn main_encoding(&self, main: FileId) -> Option<SourceEncoding> {
-        self.encoding_in(self.dirs.get(&main)?)
+        self.defaults_in(self.dirs.get(&main)?).0
+    }
+
+    fn main_extensions(&self, main: FileId) -> Extensions {
+        self.dirs
+            .get(&main)
+            .map_or(Extensions::OFF, |dir| self.defaults_in(dir).1)
     }
 }
 
@@ -189,7 +211,9 @@ impl FileLoader {
         }
         let id = map.add(shown.to_string_lossy().into_owned(), bytes);
         let dir = real.parent().map_or_else(PathBuf::new, Path::to_path_buf);
-        map.set_project_encoding(id, self.encoding_in(&dir));
+        let (encoding, extensions) = self.defaults_in(&dir);
+        map.set_project_encoding(id, encoding);
+        map.set_project_extensions(id, extensions);
         self.seen.insert(canonical, id);
         self.dirs.insert(id, dir);
         Ok(id)
@@ -405,7 +429,7 @@ pub fn server_hooks() -> qb64rust_lsp::Hooks {
         main_of: settings::main_of,
         excluded: settings::excluded,
         rewritable: qb64rust_format::rewritable,
-        project_encoding: settings::project_encoding,
+        project_defaults: settings::project_defaults,
     }
 }
 

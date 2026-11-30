@@ -90,6 +90,7 @@ fn proto_ty(t: Ty) -> &'static str {
         | Ty::I16
         | Ty::U16
         | Ty::I32
+        | Ty::Enum(_)
         | Ty::U32
         | Ty::I64
         | Ty::U64

@@ -281,6 +281,69 @@ fn fixes_build_is_cached_apart() {
     assert!(build("off"), "the first build's entry is kept");
 }
 
+/// A build with `enum = true` added to `[extensions]` is not the cached build before it (spec
+/// `compiler/extensions`, "Built again with a feature turned on"), though this program's C++ is the same.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn extensions_build_is_cached_apart() {
+    let d = scratch("extensions-cache");
+    std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
+    let cache = d.join("cache");
+    let build = || {
+        let mut cmd = compiler();
+        cmd.current_dir(&d)
+            .env("QB64RUST_BUILD_CACHE", &cache)
+            .args(["-x", "p.bas", "-o", "p.exe"]);
+        let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o).contains("the same build is in")
+    };
+    std::fs::write(d.join("qb64rust.toml"), "[extensions]\nenum = false\n").unwrap();
+    assert!(!build(), "the first build");
+    std::fs::write(d.join("qb64rust.toml"), "[extensions]\nenum = true\n").unwrap();
+    assert!(!build(), "a build with ENUM on after one with it off builds");
+    assert!(build(), "a second build with it on is a hit");
+}
+
+/// Spec `compiler/project-init`, "Extensions of a new project": in an empty folder the file turns the group on, so
+/// an `ENUM` block in `main.bas` compiles with no `$EXTENSIONS` line; a folder with a program gets nothing turned
+/// on, and its `enum = 3` still compiles; `--extensions off` leaves the line a comment; a bad value writes nothing.
+#[test]
+fn init_extensions() {
+    let d = scratch("init-extensions");
+    let o = qb64rust(&d, &["init", "fresh", "--yes"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let toml = text(&std::fs::read(d.join("fresh/qb64rust.toml")).unwrap());
+    assert!(toml.contains("\n[extensions]\nqb64rust = true  # "), "{toml}");
+    std::fs::write(
+        d.join("fresh/main.bas"),
+        "ENUM Hue\r\n    Red\r\nEND ENUM\r\nDIM c AS Hue\r\n",
+    )
+    .unwrap();
+    let o = qb64rust(&d.join("fresh"), &["--dump", "ir", "main.bas"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    std::fs::create_dir_all(d.join("old")).unwrap();
+    std::fs::write(d.join("old/game.bas"), "enum = 3: PRINT enum\r\n").unwrap();
+    let o = qb64rust(&d, &["init", "old", "--yes"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let toml = text(&std::fs::read(d.join("old/qb64rust.toml")).unwrap());
+    assert!(toml.contains("\n# [extensions]\n# qb64rust = true"), "{toml}");
+    let o = qb64rust(&d.join("old"), &["--dump", "ir", "game.bas"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let o = qb64rust(&d, &["init", "plain", "--yes", "--extensions", "off"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let toml = text(&std::fs::read(d.join("plain/qb64rust.toml")).unwrap());
+    assert!(toml.contains("\n# [extensions]\n# qb64rust = true"), "{toml}");
+    let o = qb64rust(&d, &["init", "bad", "--yes", "--extensions", "yes"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stdout(&o).contains("--extensions is on or off, not `yes`"),
+        "{}",
+        stdout(&o)
+    );
+    assert!(!d.join("bad").exists());
+}
+
 /// Builds `program` as `<name>.bas` in `d` with `--debug`, by absolute paths (the `#line` directives then name the
 /// file by its full path, as the proxy will launch it); gives the executable.
 fn debug_build(d: &Path, name: &str, program: &str) -> PathBuf {
@@ -409,6 +472,54 @@ fn debug_next_steps_by_line() {
     );
     // Once as the loop is entered, not once per pass: the jump back lands after the breakpoint's address.
     assert_eq!(stops(&out), ["QBMAIN steps.bas:5:1"], "{out}");
+}
+
+/// An enum program in the other builds (task 3.7 of `extensions-switch-enum`, design D12): with `--coverage`, with
+/// the value trace, with the call trace and in a debug build stepped by `lldb`. A line with a lookup (`Hue(n)`,
+/// `PRINT c`, a `FOR EACH`) is one statement and one stop, as a line with a built-in call is, and the variable of
+/// an enum is traced as a `LONG`.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn enum_program_other_builds() {
+    let d = scratch("enum-builds");
+    let program = "$EXTENSIONS:ENUM\n$CONSOLE:ONLY\nENUM Hue\n    Red\n    Green\nEND ENUM\nDIM c AS Hue, n AS LONG\n\
+                   n = 1\nc = Hue(n)\nPRINT c\nFOR EACH c IN Hue: PRINT ENUMNAME$(c);: NEXT\nPRINT\nSYSTEM\n";
+    std::fs::write(d.join("p.bas"), program).unwrap();
+    let exe = d.join("p.exe");
+    let want = "Green\nRedGreen\n";
+    let counts = d.join("c.txt");
+    let build = |args: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(args);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{args:?}: {}", stdout(&o));
+    };
+    build(&["--coverage"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64RUST_COVERAGE", &counts),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let record = text(&std::fs::read(&counts).unwrap()).replace("\r\n", "\n");
+    for line in ["0\t8\t1\t1\t", "0\t9\t1\t1\t", "0\t10\t1\t1\t"] {
+        assert!(record.lines().any(|l| l == line), "{line:?} in {record}");
+    }
+    build(&["--trace-values"]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, want);
+    assert!(!trace_entry(&record, "C", "LONG", "-").is_empty(), "{record}");
+    build(&["--call-trace"]);
+    let r = run(unattended(&exe).current_dir(&d), None, PROGRAM_LIMIT, "program");
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let exe = debug_build(&d, "enums", program);
+    let mut commands = vec!["breakpoint set -f enums.bas -l 8", "run"];
+    commands.extend(["next"; 4]);
+    let out = support::lldb(&exe, &commands);
+    let lines: Vec<String> = (8..=12).map(|l| format!("QBMAIN enums.bas:{l}:1")).collect();
+    assert_eq!(stops(&out), lines, "{out}");
 }
 
 /// `next` over a `CALL` goes to the next line; `step` enters the SUB at its header line (the prologue's `#line`) and
@@ -1210,6 +1321,27 @@ fn fixes_list() {
     assert_eq!(o.status.code(), Some(1));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(err.contains("usage: qb64rust"), "{err}");
+}
+
+/// `--list-extensions` prints one line per feature, naming its underscore spelling, then one per group (spec
+/// `compiler/extensions`, "The list"); with another argument it is a usage error.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
+fn extensions_list() {
+    let d = scratch("extensions-list");
+    let o = qb64rust(&d, &["--list-extensions"]);
+    assert_eq!(o.status.code(), Some(0));
+    let out = stdout(&o);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
+    assert!(lines[1].starts_with("QB64RUST ") && lines[1].ends_with("ENUM"), "{out}");
+    let o = qb64rust(&d, &["--list-extensions", "p.bas"]);
+    assert_eq!(o.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("usage: qb64rust"), "{err}");
+    let o = qb64rust(&d, &["--help"]);
+    assert!(stdout(&o).contains("--list-extensions"));
 }
 
 /// `--old-wording-keys` gives the old-wording table's script each message's key and forms, and
@@ -6210,6 +6342,35 @@ fn formatted(d: &Path, args: &[&str]) -> Result<String, String> {
         assert!(!d.join("out.bas").exists(), "no output file: {}", stdout(&o));
         Err(stdout(&o))
     }
+}
+
+/// The layout of an `ENUM` block and of `FOR EACH` (spec `compiler/format`, "Layout of an ENUM block": "A block with
+/// the defaults", "A loop over the members", "The feature is off"; "Enum names spelled as declared"), in CamelCase
+/// and in capitals; and the formatted file compiles to the same C++ as the file before.
+#[test]
+fn format_enum_block() {
+    let d = scratch("format-enum");
+    let program = "$EXTENSIONS:ENUM\r\nenum hue\r\nred\r\nblue=10\r\nend enum\r\ndim c as HUE\r\n\
+                   for each c in HUE\r\nprint enumname$(c)\r\nnext\r\nc = HUE.RED\r\n";
+    std::fs::write(d.join("prog.bas"), program).unwrap();
+    let want = "$EXTENSIONS:ENUM\r\nEnum hue\r\n    red\r\n    blue = 10\r\nEnd Enum\r\nDim c As hue\r\n\
+                For Each c In hue\r\n    Print EnumName$(c)\r\nNext\r\nc = hue.red\r\n";
+    assert_eq!(formatted(&d, &[]).unwrap(), want);
+    let upper = formatted(&d, &["-f:keywordcapitals=1"]).unwrap();
+    assert!(
+        upper.contains("ENUM hue\r\n") && upper.contains("FOR EACH c IN hue\r\n"),
+        "{upper}"
+    );
+    // The formatted file compiles to the same C++.
+    let cpp = |file: &str| {
+        let o = qb64rust(&d, &["--dump", "cpp", file]);
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o)
+    };
+    // The `#line` directives name the file.
+    assert_eq!(cpp("prog.bas"), cpp("out.bas").replace("\"out.bas\"", "\"prog.bas\""));
+    std::fs::write(d.join("prog.bas"), "enum = 3\r\nprint enum\r\n").unwrap();
+    assert_eq!(formatted(&d, &[]).unwrap(), "enum = 3\r\nPrint enum\r\n");
 }
 
 /// The `[format]` table of `qb64rust.toml` (spec `compiler/format`, "Format table of the settings file": "Capitals

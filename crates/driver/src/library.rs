@@ -953,10 +953,22 @@ mod tests {
     }
 
     /// A name the QB64pe folder does not find is looked for from the include root, which comes second
-    /// (`DECISIONS.md` 2026-11-29).
+    /// (`DECISIONS.md` 2026-11-29). Windows's lookup joins the written folder with its `\`, so it runs on Windows only,
+    /// as the other tests of that lookup; [`the_include_root_is_looked_in_after_the_qb64pe_folder_on_linux`] runs
+    /// Linux's everywhere.
     #[test]
+    #[cfg(windows)]
     fn the_include_root_is_looked_in_after_the_qb64pe_folder() {
-        let mut l = Layout::new(&["root/both/b.h", "inc/both/b.h", "inc/only/o.h"]);
+        include_root_after_the_qb64pe_folder(Layout::new(&["root/both/b.h", "inc/both/b.h", "inc/only/o.h"]));
+    }
+
+    /// The same order in Linux's lookup.
+    #[test]
+    fn the_include_root_is_looked_in_after_the_qb64pe_folder_on_linux() {
+        include_root_after_the_qb64pe_folder(Layout::linux(&["root/both/b.h", "inc/both/b.h", "inc/only/o.h"]));
+    }
+
+    fn include_root_after_the_qb64pe_folder(mut l: Layout) {
         let header = |p: &str| Found {
             header: Some(l.path(p)),
             ..Found::default()

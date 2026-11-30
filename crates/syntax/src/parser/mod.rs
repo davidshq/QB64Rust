@@ -89,6 +89,9 @@ pub(crate) fn parse_tree_with(
         pp_ifs: Vec::new(),
         redim_items: false,
         array_copy: false,
+        extensions: inc.map.project_extensions(file),
+        took_statement: false,
+        allow_feature_word: false,
         inc,
         tree: id,
         included,
@@ -107,6 +110,7 @@ pub(crate) fn parse_tree_with(
         green: p.builder.finish(),
         diagnostics: p.diags,
         encoding,
+        extensions: p.extensions,
     };
     (tree, p.pp, open)
 }
@@ -164,6 +168,15 @@ pub(crate) struct Parser<'a, 'h> {
     /// The statement being parsed is an `_ARRAYCOPY`, where `TO` is part of the statement: a `TO` the parser does
     /// not expect is a plain syntax error there, which the old compiler reports too (design D2 of `m3-arraycopy`).
     array_copy: bool,
+    /// The language extensions on in this file: the project's default, then the file's `$EXTENSIONS` lines
+    /// (design D3 of `extensions-switch-enum`).
+    extensions: qb64rust_base::extensions::Extensions,
+    /// The file has had a statement: a `$EXTENSIONS` line may no longer stand. Blank lines, comments and
+    /// metacommand lines do not count.
+    took_statement: bool,
+    /// The next `ENUM` word bumped is the form's own (a block's opener or closer), not a reserved name
+    /// ([`Self::check_feature_word`]).
+    allow_feature_word: bool,
     /// Loads and parses included files (`meta.rs`).
     inc: &'a mut Includer<'h>,
     /// This file's tree.
@@ -207,6 +220,21 @@ impl<'a> Parser<'a, '_> {
         self.at(Ident) && self.nth_text(0).eq_ignore_ascii_case(word.as_bytes())
     }
 
+    /// The word `ENUM` as this file spells it (`ENUM` or `_ENUM`); `None` where the extension is off (design D4
+    /// of `extensions-switch-enum`).
+    fn enum_word(&self) -> Option<&'static str> {
+        use qb64rust_base::extensions::{Feature, Spelling};
+        match self.extensions.spelling(Feature::Enum)? {
+            Spelling::Plain => Some("ENUM"),
+            Spelling::Underscore => Some("_ENUM"),
+        }
+    }
+
+    /// The current token is the word `ENUM` in this file's spelling, with the extension on.
+    fn at_enum_word(&self) -> bool {
+        self.enum_word().is_some_and(|w| self.at_word(w))
+    }
+
     fn current_span(&self) -> Span {
         match self.nth_index(0) {
             Some(i) => Span::new(self.file, self.offsets[i], self.offsets[i + 1]),
@@ -242,11 +270,58 @@ impl<'a> Parser<'a, '_> {
         self.eat_trivia();
         if self.pos < self.tokens.len() {
             let t = self.tokens[self.pos];
+            if t.kind == Ident && self.enum_word().is_some() {
+                self.check_feature_word();
+            }
             self.builder.token(t.kind, t.len);
             self.last_kind = Some(t.kind);
             self.pos += 1;
             self.next_significant += 1;
         }
+    }
+
+    /// In a file with the extension `ENUM` on, the current token, a name, must not be one of its words in the
+    /// file's spelling: `ENUM`, `ENUMNAME` or `ENUMVALID`, with any suffix, as a whole name or as a part between
+    /// dots (design D4 of `extensions-switch-enum`; spec `language/enums`, "The words of the feature are reserved
+    /// where it is on"). The form itself may hold them: the block's opener and closer
+    /// ([`Self::allow_feature_word`]), and `ENUMNAME$(` and `ENUMVALID(` as calls.
+    fn check_feature_word(&mut self) {
+        let Some(word) = self.enum_word() else {
+            return;
+        };
+        let under = word.starts_with('_');
+        let words = if under {
+            ["_ENUM", "_ENUMNAME", "_ENUMVALID"]
+        } else {
+            ["ENUM", "ENUMNAME", "ENUMVALID"]
+        };
+        let text = self.nth_text(0);
+        let reserved = text.split(|&b| b == b'.').find_map(|part| {
+            let name = part.strip_suffix(b"$").unwrap_or(part);
+            let name: &[u8] = match name.iter().rposition(|b| !b"%&!#~`".contains(b)) {
+                Some(end) => &name[..=end],
+                None => name,
+            };
+            words.iter().copied().find(|w| w.as_bytes().eq_ignore_ascii_case(name))
+        });
+        let Some(found) = reserved else {
+            return;
+        };
+        let whole = !text.contains(&b'.');
+        let call = whole && found != word && self.nth(1) == Some(LParen);
+        if call || (whole && found == word && std::mem::take(&mut self.allow_feature_word)) {
+            return;
+        }
+        let shown = qb64rust_base::show_bytes(text);
+        let message = if under {
+            format!("`{shown}` is a reserved word in this file, since `$EXTENSIONS:_ENUM` turns `ENUM` on")
+        } else {
+            format!(
+                "`{shown}` is a reserved word in this file, since the extension `ENUM` is on; to keep the name, \
+                 write `$EXTENSIONS:_ENUM`"
+            )
+        };
+        self.error(message);
     }
 
     fn start_node(&mut self, kind: SyntaxKind) {
@@ -426,7 +501,10 @@ impl<'a> Parser<'a, '_> {
             match self.body() {
                 // A procedure ended by a nested header leaves that header's error in place, so the header reports
                 // no second one. One inside a block opened outside this file is `sema`'s error.
-                blocks::Stop::ProcHeader => self.carry_error = proc::proc_def(self),
+                blocks::Stop::ProcHeader => {
+                    self.took_statement = true;
+                    self.carry_error = proc::proc_def(self);
+                }
                 blocks::Stop::Eof => break,
                 // Cannot happen: with no block of this file open, every closer is a stray one or one of a block
                 // opened outside it (both handled by `body`). If it did, take a token so that the loop always ends.
@@ -468,7 +546,17 @@ impl<'a> Parser<'a, '_> {
 
     /// One statement and the line end or `:` after it. A multi-line block takes care of its own end.
     fn statement_and_separator(&mut self) {
+        let start = self.next_significant;
         self.line_prefix();
+        // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line.
+        if self.next_significant != start
+            || !matches!(
+                self.current(),
+                None | Some(Newline) | Some(Colon) | Some(Metacommand) | Some(MetaComment)
+            )
+        {
+            self.took_statement = true;
+        }
         if self.statement() {
             return;
         }
@@ -524,7 +612,8 @@ impl<'a> Parser<'a, '_> {
         }
         let opens_block = ["IF", "FOR", "DO", "WHILE", "SELECT", "TYPE", "DEF", "DECLARE"]
             .iter()
-            .any(|w| self.at_word(w));
+            .any(|w| self.at_word(w))
+            || self.at_enum_word();
         if opens_block && self.blocks.len() >= blocks::MAX_DEPTH {
             // Each open block is a few frames of recursion; this keeps a pathological file from overflowing the
             // stack.
@@ -534,6 +623,18 @@ impl<'a> Parser<'a, '_> {
         }
         if self.at_word("IF") {
             return blocks::if_stmt(self);
+        } else if self.at_enum_word() && self.nth(1) == Some(Ident) {
+            blocks::enum_block(self);
+            return true;
+        } else if self.at_word("FOR")
+            && self.enum_word().is_some()
+            && self.nth_is_word(1, "EACH")
+            && self.nth(2) == Some(Ident)
+            && self.nth_is_word(3, "IN")
+        {
+            // `FOR EACH c IN Hue` (design D5 of `extensions-switch-enum`). `FOR each = 1 TO 3` is still a `FOR`.
+            blocks::for_each_block(self);
+            return true;
         } else if self.at_word("FOR") {
             blocks::for_block(self);
             return true;

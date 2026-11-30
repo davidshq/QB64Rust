@@ -1,0 +1,5 @@
+
+Syntax error
+Caused by (or after):ENUM HUE
+LINE 4:ENUM Hue
+exit=1

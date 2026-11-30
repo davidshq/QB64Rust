@@ -99,11 +99,13 @@ Filled in as the steps are done. A finding names its step, its program or file, 
   - `README.md` says "The compiler accepts the QB64pe 4.7.0 dialect". These programs show that it does not
     accept all of it. The release notes need a "Known limits" list, or the sentence a qualifier. **Both done on
     2026-11-30** (user: "both"): the sentence in `README.md`, and "Known limits of this release" in
-    `vscode\CHANGELOG.md`.
+    `CHANGELOG.md`.
 
 ### Step 3, what is new since 0.3.0 (2026-11-30): the changelog has gaps
 
-`vscode\CHANGELOG.md`'s "Unreleased" section is the release's notes (`vscode\scripts\check_vsix.py`). It has 11
+`vscode\CHANGELOG.md`'s "Unreleased" section is the release's notes (`vscode\scripts\check_vsix.py`). Later on
+2026-11-30 the compiler's entries of every version moved to a new `CHANGELOG.md` at the root, and the notes became
+both files' sections (`DECISIONS-SMALL.md`). It has 11
 entries. It does not name these changes, which a user can see:
 
 - the wasm target: "QB64: Run in Browser", web folders, `qb64rust serve`, the Emscripten SDK's install;
@@ -155,6 +157,50 @@ records may be older than a pass there. Step 7 must show each one passing, or ex
   run also found 129 passes that the list does not have. A run of `qb64-pe-museum` alone on 2026-11-30 passed:
   519 programs, 0 regressions, 32 passes that the list does not have.
 - `sandbox`, 2026-11-03: `notifypopup_err` ended at the per-program limit.
+
+### Step 7, `just merge` at `a3f127a9` (2026-11-30): one stale file
+
+The run started at 14:05 in the worktree `..\QB64Rust-full`.
+
+- `verification-whole`, 55 minutes: 4,457 pass, 56 known, 1 failing. The failure is
+  `v80_a2_quickbasic_screen_errors [fixes on]`. Commit `38d4e185` gave it the file
+  `tests\verification\fixed\v80_a2_quickbasic_screen_errors.out.txt`, which expects error 5 for `COLOR 1` in
+  `SCREEN 2` and for `WIDTH 60` with the fixes on. On 2026-11-29 the user ruled that QB 4.5's `COLOR` and `WIDTH`
+  limits are not a fix but a `SOMEDAY.md` row (`DECISIONS.md`). So with every fix on the program prints QB64pe's
+  recording, as it should. **Fixed:** the file now holds that recording, and both halves pass. A file equal to the
+  recording still holds that no fix changes these statements.
+- Three programs timed out at 60 s when run 8 at a time, one after another, and passed alone in 3 to 8 s:
+  `v26_x07_screenshow_after_hide`, `v59_f1_viewport_handled` and `v73_c_string_members`. The runner counts them as
+  passes. It asks to "find out why" for `v26_x07` and `v73_c`, which are not on `STATUS.md`'s list of flaky tests.
+  Not a blocker; to watch at the next whole run.
+- `verification-list` failed on the same `v80_a2`: it holds `pass.list` to the whole suite's results.
+- `linux-tier1`: the unit test `the_include_root_is_looked_in_after_the_qb64pe_folder` of `library.rs`, added by
+  `38d4e185`, failed on Linux. The code is right; the test was not. It builds Windows's lookup, which joins the
+  written folder with `\`, and on Linux that is no separator. The file's other tests of Windows's lookup are
+  `#[cfg(windows)]`. **Fixed:** the test is `#[cfg(windows)]` too, and a new test runs the same order through
+  Linux's lookup, on every host. Both pass on Windows; on Linux, in a clean copy of `a3f127a9` with only this file
+  changed, the file's 8 tests pass.
+- `linux-verification`, 20 minutes: 4,424 pass, 67 known, 21 skipped, 2 failing. One is `v80_a2 [fixes on]`
+  again. The other is `v80_a1_quickbasic_argument_errors`, new in `38d4e185`, which had only Windows's recording.
+  At `ERROR 256` the program prints `ERROR 256: ` and then the runtime's "Out of stack space" message. On Windows
+  the message comes first, on Linux the text, because the two streams are flushed in another order, as for
+  `v55_x56` and `v58_e23`. **Fixed:** `v80_a1_quickbasic_argument_errors.linux.out.txt`, recorded with QB64pe's
+  Linux build (`~/qb64pe-lnx`, from `tools\linux\build_qb64pe.sh`), which gives our Linux output. Still to do with
+  it: name `v80_a1` in the bullet of `verification\README.md`'s "Linux recordings" that lists `v55_x56` and
+  `v58_e23`.
+- The same run notes that `tests\verification\lines.list`'s row for `v16_m6_one_header` is no longer needed on
+  Linux. It is a note, not a failure.
+- `linux-upstream`, 10 minutes: 401 pass, 0 failing, 3 known, and still a failed step. `image/curico_test` timed out
+  at 129 s when run beside others and passed alone in 12.3 s. A program that passes only alone fails the run unless
+  it is timing-sensitive (`run_legacy_tests.py`, `timing_sensitive`). So the two load timeouts of
+  `verification-whole` failed that step as well, beside `v80_a2`. Part of the load was this study's own: a build in
+  WSL and a recording with QB64pe's Linux build ran beside `linux-verification` and the start of `linux-upstream`.
+  The run also notes that `audio_sound_test/sound_test` passed while it is listed as varying.
+- `cli` in the suites VM, 13 minutes: 155 pass, 2 failing. In `debug_step_into_an_included_function` and
+  `dap_step_in_on_lines_without_a_call`, `lldb-server` lost the connection ("exited with status = -1 … lost
+  connection"), the flaky test on `STATUS.md`'s list. Both passed alone on the host, in 4 s each.
+- The run ended at about 17:20: 35 steps passed, 6 failed, 1 stood. `community` and `sandbox`, which had failed in the
+  main checkout, pass. Next: `just merge` again at the commit with the three fixes.
 
 ### Step 4, the documents' claims (2026-11-30): one claim too wide
 

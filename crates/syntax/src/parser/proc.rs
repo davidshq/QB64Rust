@@ -118,6 +118,10 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         // LONG` builds, and its type is not checked against the FUNCTION's (`verification\v79_a1`). QB64_GJ_LIB's
         // `IMGADJ.BI` declares its FUNCTIONs this way.
         as_clause(p);
+    } else if p.at_word("AS") && !library && p.enum_word().is_some() {
+        // `FUNCTION Mix (a AS Hue) AS Hue`, with the extension `ENUM` on (design D5 of `extensions-switch-enum`):
+        // `sema` takes an enum there and refuses any other type.
+        as_clause(p);
     } else if p.at_word("AS") {
         p.error("a FUNCTION's type is given by a suffix on its name, not by `AS`");
     }
