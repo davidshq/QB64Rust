@@ -162,7 +162,9 @@ without building, with status 0 if there were no errors and 1 otherwise. `debug-
 The QB64pe folder, relative to which `DECLARE LIBRARY` looks for files and the extra link flags name files, SHALL
 be taken from `--qb64pe-root`, else from the environment variable `QB64RUST_QB64PE_ROOT`, else from `..\QB64pe`
 next to the repository the binary was built from; when none of these exists, the include root takes its place,
-and the build goes on. The C++ toolchain is found as spec `compiler/toolchain` says. The copy of libqb SHALL be
+and the build goes on. A `DECLARE LIBRARY` name that the QB64pe folder does not find SHALL be looked for again
+with the include root in its place, as QB64GuiTools' and QB64Library's names are written. The C++ toolchain is
+found as spec `compiler/toolchain` says. The copy of libqb SHALL be
 taken from `--libqb-root`, else from the environment variable `QB64RUST_LIBQB_ROOT`, else from `libqb` in the
 folder of the `qb64rust` executable, else from `libqb` in the repository the binary was built from; it is needed
 only to build an executable. If the copy is needed and not found, the compiler SHALL fail with a message naming
@@ -178,6 +180,12 @@ compiler SHALL fail with a message naming that folder and `--libqb-root`.
 - **WHEN** no QB64pe folder exists, and a program at `p\prog.bas` compiled with `--include-root r` declares
   `DECLARE LIBRARY "lib/x"` with `r\lib\x.h` present
 - **THEN** the header is found under the include root, as it would be under QB64pe's folder
+
+#### Scenario: A library under the include root beside a clone
+- **WHEN** a QB64pe folder `q` is found, and a program compiled with `--include-root r` declares
+  `DECLARE LIBRARY "lib/x"` with only `r\lib\x.h` present, and `DECLARE LIBRARY "both/y"` with `q\both\y.h` and
+  `r\both\y.h` present
+- **THEN** `lib/x` is found under `r`, and `both/y` under `q`
 
 #### Scenario: No copy of libqb found
 - **WHEN** a program is compiled to an executable, a toolchain is found, and no copy of libqb exists at any of

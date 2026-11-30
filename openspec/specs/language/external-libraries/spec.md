@@ -24,7 +24,16 @@ or a `$IF` branch. Its procedures SHALL be visible to the whole program, also be
 ### Requirement: Library declarations
 A declaration SHALL name its C function by `ALIAS` (a string or a name; a string may hold C++ names with `<>`,
 `::` and the other characters the old compiler allows) or else by its name as written, in that letter case. A
-FUNCTION without a suffix SHALL have the default type, and a parameter without a type the default type.
+FUNCTION without a suffix SHALL have the default type, and a parameter without a type the default type. A
+parameter MAY have the name of a procedure, of a library or of the program, as raylib-64's `BYVAL wrap AS LONG`
+beside raymath's `FUNCTION Wrap!` (measured, `verification\v79_b1`); a parameter of the program's own SUB or
+FUNCTION SHALL not (`v79_b2`).
+
+#### Scenario: A parameter named like a procedure
+- **WHEN** a block declares `FUNCTION Wrap! (BYVAL value AS SINGLE)`, another declares
+  `SUB SetWrap (BYVAL wrap AS LONG)`, and the program defines `FUNCTION Twice`
+- **THEN** a third declaration `FUNCTION GetWrap& (BYVAL twice AS LONG)` is accepted, and `SetWrap 7` then
+  `PRINT GetWrap&(0)` prints ` 7 `
 
 #### Scenario: C++ names through ALIAS
 - **WHEN** a block with a header declares `FUNCTION maxl& ALIAS "h_max<int32_t>" (BYVAL a AS LONG, BYVAL b AS

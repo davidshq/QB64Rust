@@ -184,6 +184,21 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-068. QB64Rust takes the existing array's type for every type.
 - **Sent:** not yet.
 
+## `PRINT` with a comma never ends when a console program's output is redirected
+
+- **Wrong:** on Windows, a `$CONSOLE:ONLY` program with `PRINT "a", "b"` run as `program > out.txt` writes spaces
+  for ever. Each comma also opens a `CONOUT$` handle for every space it writes and never closes it. Seen in this
+  repo with `tests\corpus\runtime_comparison\126_print_comma.bas`, which has no recording for that reason.
+  QB64pe's `main` at `35f943174` has the same code.
+- **Where:** `internal/c/libqb.cpp`, `tab()` (lines 10461–10473 at the reference commit) pads until
+  `func_pos(0) % 10` is 0. `func_pos` (line 16175) reads the cursor of a new `CONOUT$` handle, which does not move
+  when the output goes to a file or a pipe.
+- **Fix:** ask the cursor through the handle of `stdout`, and when that is no console count the columns
+  `qbs_print` has written since the last line end.
+- **Here:** `DIVERGENCES-QB64PE.md` D-011; the edits `tools/libqb/edits/d011-a-console-comma-column.edit`,
+  `d011-b-console-comma-zones.edit` and `d011-c-console-comma-count.edit`.
+- **Sent:** not yet.
+
 ## Other candidates
 
 Bugs this project fixes in the `CONST` evaluator (built by `const-rulings`), which QB64pe might also want (not

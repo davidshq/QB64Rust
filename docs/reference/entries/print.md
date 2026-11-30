@@ -43,8 +43,9 @@ On the console, a `,` moves to 10-column zones on Windows, and on Linux it print
 and in a window the zones are 14 columns, as in QuickBASIC 4.5 (`DIVERGENCES-QB45.md` Q-006).
 <!-- src: D-011; Q-006 -->
 
-From QB64pe: with the console's output redirected, its `PRINT` with a `,` can hang. QB64Rust counts the console's
-column itself (`DIVERGENCES-QB64PE.md` D-011).
+From QB64pe: on Windows, with the console's output sent to a file or a pipe, its `PRINT` with a `,` writes spaces
+for ever. QB64Rust then counts the columns the program has written, so the program prints the same 10-column zones
+and ends (`DIVERGENCES-QB64PE.md` D-011).
 <!-- src: D-011 -->
 
 ## Availability

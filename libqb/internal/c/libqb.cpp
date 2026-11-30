@@ -10448,6 +10448,19 @@ void lprint_makefit(qbs *text) {
     // makefit(text);
 }
 
+#ifdef QB64_WINDOWS
+// D-011: the columns the program has written to the console's output since its last line end.
+int32 qb64rust_console_column = 0;
+
+// D-011: the console's column, from 1: the cursor's when the program's output is a console, else the count.
+static int32 qb64rust_console_pos() {
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    if (GetConsoleScreenBufferInfo((HANDLE)_get_osfhandle(_fileno(stdout)), &info))
+        return info.dwCursorPosition.X + 1;
+    return qb64rust_console_column + 1;
+}
+#endif
+
 void tab() {
     static int32 x, x2, w;
 
@@ -10460,13 +10473,15 @@ void tab() {
 
 #ifdef QB64_WINDOWS // if Windows console
     if (write_page->console) {
-        if (func_pos(0) > write_page->width - 10) {
+        if (qb64rust_console_pos() > write_page->width - 10) {
             printf("\n");
+            qb64rust_console_column = 0;
             return;
         } else {
             do {
                 printf(" ");
-            } while (func_pos(0) % 10 != 0);
+                qb64rust_console_column++;
+            } while (qb64rust_console_pos() % 10 != 0);
         }
         return;
     }
@@ -10584,6 +10599,16 @@ void qbs_print(qbs *str, int32_t finish_on_new_line) {
     static uint32 character;
 
     if (write_page->console) {
+#ifdef QB64_WINDOWS
+        for (i = 0; i < str->len; i++) {
+            if (str->chr[i] == 10 || str->chr[i] == 13)
+                qb64rust_console_column = 0;
+            else
+                qb64rust_console_column++;
+        }
+        if (finish_on_new_line)
+            qb64rust_console_column = 0;
+#endif
         if (str->len)
             std::cout.write((char *)str->chr, str->len);
 

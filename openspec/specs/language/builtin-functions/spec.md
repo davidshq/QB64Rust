@@ -691,3 +691,20 @@ With the fix `bit-number-check` on, a bit number outside 0 to 63 in `_READBIT`, 
 #### Scenario: Off
 - **WHEN** the same programs run with the fix off
 - **THEN** no error is raised and they print the values of requirement "Bit functions"
+
+### Requirement: Fix quickbasic-argument-errors
+With the fix `quickbasic-argument-errors` on, these SHALL raise error 5, trappable, as QuickBASIC 4.5 does
+(`DIVERGENCES-QB45.md` Q-044 to Q-048, Q-050): `x ^ y` with `x` 0 and `y` below 0; `INSTR` with a start below
+1; `MID$` with a start below 1 or a length below 0; the `MID$` statement with a start below 1 or past the end of
+its target; `SPACE$` and `STRING$` with a count below 0; and `ERROR n` with `n` above 255, which raises error 5 in
+place of error `n`. A function SHALL then give 0 or `""`, and a statement SHALL change nothing. With the fix off,
+each SHALL behave as QB64pe: no error, and `ERROR 256` ends the program.
+
+#### Scenario: The arguments
+- **WHEN** `verification\v80_a1_quickbasic_argument_errors` runs with the fix on
+- **THEN** each of the cases above prints `[error 5 ]` from its handler, `ERROR 255` still raises 255, and
+  `STRING$(2, 256)` and a `MID$` length of 0 raise nothing (`tests\verification\fixed\`)
+
+#### Scenario: Off
+- **WHEN** the same program runs with the fix off
+- **THEN** it prints its `qb64pe.exe` recording

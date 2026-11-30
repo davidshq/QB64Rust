@@ -176,6 +176,61 @@ class Files(unittest.TestCase):
         self.assertEqual(fuzz.smallest(self.root, "parse", crash, since), small)
 
 
+class FalseTimeouts(unittest.TestCase):
+    """A timeout that does not come back when its input runs alone (the WSL clock, 2026-11-30)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.folder = self.root / "fuzz" / "artifacts" / "server"
+        self.folder.mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_replay_runs_the_input_alone_with_the_limits(self):
+        cmd = fuzz.replay_command("nightly", "server", "fuzz/artifacts/server/timeout-a", "none")
+        self.assertEqual(
+            cmd[:8],
+            [
+                "cargo",
+                "+nightly",
+                "fuzz",
+                "run",
+                "--sanitizer",
+                "none",
+                "server",
+                "fuzz/artifacts/server/timeout-a",
+            ],
+        )
+        self.assertIn("-timeout=10", cmd)
+        self.assertIn("-rss_limit_mb=2048", cmd)
+        self.assertFalse(any(f.startswith(("-max_total_time", "-fork")) for f in cmd))
+
+    def test_only_timeouts_that_pass_alone_are_false(self):
+        slow = self.folder / "timeout-slow"
+        clock = self.folder / "timeout-clock"
+        crash = self.folder / "crash-a"
+        false = fuzz.false_timeouts([slow, clock, crash], lambda p: p != slow)
+        self.assertEqual(false, [clock])
+
+    def test_restart_only_when_every_input_is_false_and_time_is_left(self):
+        a, b = self.folder / "timeout-a", self.folder / "crash-b"
+        self.assertTrue(fuzz.restart_after([a], [a], 0, 600))
+        self.assertFalse(fuzz.restart_after([a, b], [a], 0, 600))
+        self.assertFalse(fuzz.restart_after([a], [a], fuzz.MAX_RESTARTS, 600))
+        self.assertFalse(fuzz.restart_after([a], [a], 0, fuzz.RESTART_MIN_SECONDS - 1))
+        self.assertFalse(fuzz.restart_after([], [], 0, 600))
+
+    def test_false_timeouts_leave_the_artifacts(self):
+        p = self.folder / "timeout-a"
+        p.write_bytes(b"x")
+        fuzz.set_aside(self.root, [p])
+        self.assertFalse(p.exists())
+        self.assertTrue((self.root / fuzz.FALSE_TIMEOUTS / "timeout-a").is_file())
+        self.assertEqual(fuzz.new_artifacts(self.root, "server", 0), [])
+
+
 class Arguments(unittest.TestCase):
     def test_target_and_minutes_are_needed(self):
         with self.assertRaises(SystemExit):

@@ -6563,6 +6563,25 @@ fn dim_below_zero_raises_error_5() {
     assert_eq!(out, "error 5 \nerror 9 \nerror 5 \nerror 9 \nend\n");
 }
 
+/// A comma in `PRINT` to the console ends when the program's output is a pipe, as here, or a file, and pads to the
+/// console's zones of 10 columns, with a new line past column 70 (D-011). QB64pe's program writes spaces for ever
+/// there, so no recording can hold this.
+#[test]
+#[cfg(windows)]
+#[ignore = "needs the QB64pe reference clone"]
+fn print_comma_ends_when_the_output_is_no_console() {
+    let d = scratch("print-comma-pipe");
+    let program = "$CONSOLE:ONLY\nPRINT \"a\", \"b\", \"c\"\nPRINT 1, 2, 3\nPRINT \"short\", \"longer string\", \"x\"\n\
+                   PRINT 1, 2, 3, 4, 5, 6, 7, 8, 9\nPRINT \"1234567890\", \"b\"\nPRINT \"x\";\nPRINT , \"y\"\nSYSTEM\n";
+    let out = build_and_run(&d, program);
+    assert_eq!(
+        out,
+        "a        b         c\n 1        2         3 \nshort    longer string       x\n \
+         1        2         3         4         5         6         7         8 \n 9 \n\
+         1234567890         b\nx        y\n"
+    );
+}
+
 /// A whole array with no storage used whole raises error 9 and reads and writes nothing (D-042, spec
 /// `language/arrays-and-types`, "An erased array"): no later `PRINT` shows the text a `READ` would have stored, and a
 /// `SWAP` with an allocated array leaves it as it was.

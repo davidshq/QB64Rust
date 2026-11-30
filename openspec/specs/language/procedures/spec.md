@@ -186,7 +186,15 @@ variables SHALL NOT be visible in a procedure otherwise.
 by the old compiler: a `DECLARE` that disagrees with the definition, or names a procedure that does not exist, is
 not an error; calls are checked against the definition. In a `DECLARE SUB` or `FUNCTION` line outside a library, an
 `AS type` after a stray comma (`idx, AS LONG`) SHALL be taken as the clause of the parameter before it (measured,
-`verification\v70_e1`; the Libraries Pack's `QB64pe-Json`).
+`verification\v70_e1`; the Libraries Pack's `QB64pe-Json`). Such a line SHALL also take an `AS type` after the
+parameters, the FUNCTION's type, and SHALL not check it against the definition (measured, `verification\v79_a1`;
+QB64_GJ_LIB's `IMGADJ.BI`). On a `SUB` or `FUNCTION` line, and inside `DECLARE LIBRARY`, it SHALL stay an error
+(`v79_a2`).
+
+#### Scenario: A FUNCTION's type after AS in a DECLARE
+- **WHEN** a program has `DECLARE FUNCTION Half (x AS LONG) AS _UNSIGNED _INTEGER64` and defines
+  `FUNCTION Half (x AS LONG)` as `Half = x / 2`
+- **THEN** it compiles, and `PRINT Half(7)` prints `3.5`
 
 #### Scenario: DECLARE before use
 - **WHEN** a program starts with `DECLARE SUB show (v AS LONG)` and defines `SUB show (v AS LONG)` at the end

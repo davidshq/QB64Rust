@@ -2,6 +2,62 @@
 
 ## Unreleased
 
+- **Run in Browser (experimental).** "QB64: Run in Browser" builds a window program for a web page and serves it on
+  this machine; from a command prompt, `qb64rust -x --target wasm game.bas` and then `qb64rust serve game.bas
+  --open`. The folder `build\web` is what a web host needs. It needs the Emscripten SDK, 815 MB, which the first run
+  asks to download and `qb64rust toolchain install --target wasm` fetches. What a page has and does not have, such
+  as `SHELL`, is in the reference's chapter "The wasm target" (README, "Features"; MANUAL, "A game in a
+  browser").
+- **The call stack of a runtime error.** A program built with `--call-trace`, with `call_trace = true` in
+  `qb64rust.toml` or for the debugger lists, under the error's line, the SUBs and FUNCTIONs that were running and
+  the line of each call (MANUAL, "The call stack of a runtime error").
+- **UTF-8 source files.** A file that says it is UTF-8, by a line `'$ENCODING:UTF8` or by `encoding = "utf-8"` in
+  `qb64rust.toml`, has each character of its strings stored as its code page 437 byte: `LEN("─")` is 1 and the
+  screen shows `─`. `qb64rust convert --to utf8|cp437` rewrites files. A file that declares nothing is read as
+  before, and the warning `undeclared-utf8` names one that looks like UTF-8 (MANUAL, "UTF-8 source files").
+- **More lint warnings.** `never-set`: a variable of a SUB that is read and never set. `single-fraction`: a SINGLE
+  set to a fraction such as `.3` and used in a product stored in an integer. `pds-function`: `CURDIR$`, `DIR$`,
+  `STACK` or `SAVEPOINT` with no argument, which are BASIC PDS 7.1's functions and plain variables in QB64
+  (MANUAL, "Warnings about likely mistakes").
+- **`exclude` in `qb64rust.toml`.** `exclude` in `[project]` names files and folders the editor leaves alone: no
+  errors, no warnings, no formatting (MANUAL, "The settings file").
+- **Two rewrites in the formatter**, both off by default. `qb64rust.format.oneStatementPerLine` puts each
+  statement of a line packed with colons on a line of its own, and `qb64rust.format.blockIf` writes a single-line
+  `IF` as a block. Each is also a code action on a line.
+- **A syntax error at `AndAlso` or `OrElse` asks "did you mean `_ANDALSO`?"**, as for any word that is QB64's with
+  an underscore.
+- **Eighteen forms that QB64pe rejects are plain errors now.** They were "not supported yet" here. Among them:
+  `VARPTR` of a `TYPE` member and `_OFFSET` of a whole `STRING` array.
+- **Libraries.** A `DECLARE LIBRARY` header beside a `$USELIBRARY` file is found from any working folder. A
+  library SUB and FUNCTION of one name are accepted, as in QB64pe. A `DECLARE FUNCTION` may give its type after
+  `AS`, a library's parameter may have a procedure's name, and an array may have a constant's name.
+- **Strings past 2 GB.** A program whose strings pass 4 GB together no longer crashes. A concatenation longer than
+  2,147,483,647 bytes and `_READFILE$` of a file of 2 GB or more are runtime errors (`DIVERGENCES-QB64PE.md` D-066,
+  D-067).
+- **Five fixes QB64pe made after 4.7.0.** `_TITLE$` and `_DROPPEDFILE$` no longer read freed memory, `_ICON` does
+  not hang with `$SCREENHIDE`, `TIMER` with an accuracy finer than .001 reads microseconds, and `_SNDCLOSE` frees
+  a `_MEMSOUND` block safely (D-080 to D-084).
+- **A window of the screen's size at any display scale on Windows.** At 125% a 1280 x 960 screen got a window of
+  1024 x 768 pixels (D-079).
+- **The fix `quickbasic-argument-errors`.** With it on, the arguments QuickBASIC 4.5 rejects raise error 5: `0 ^
+  -1`, `INSTR` and `MID$` with a start below 1, `SPACE$` and `STRING$` of a negative count. Off by default.
+- **A language reference.** `docs/reference` has a page for every statement, function, keyword and metacommand,
+  with examples that are recorded test programs.
+- **`PRINT` with a comma ends when a console program's output goes to a file.** On Windows, `program > out.txt`
+  with `PRINT "a", "b"` in a `$CONSOLE:ONLY` program wrote spaces for ever, as QB64pe's program does. It now
+  writes the console's 10-column zones and ends (`DIVERGENCES-QB64PE.md` D-011).
+- **Known limits of this release.**
+  - A few forms that QB64pe accepts give the error "not supported yet", which names the form: `CALL INTERRUPT` and
+    `CALL INTERRUPTX`; `VARPTR`, `VARSEG` and `VARPTR$` of a whole array of strings or of a `TYPE`; `_OFFSET`,
+    `_MEMGET`, `_MEMPUT` and `_MEMFILL` of a variable-length string element or of a `_DYNAMIC` member array; a
+    `STATIC` variable in a SUB beside a `DIM SHARED` one of the same name; a `TYPE` named like a keyword; a string
+    element in parentheses as an argument, `f((a$(1)))`.
+  - A few programs that QB64pe compiles stop at "name already in use", among them programs that include InForm-PE's
+    `InFormPropertyGrid.bm`.
+  - Run in Browser is experimental: a page has no `SHELL` and no window of the system, and a very deep recursion
+    ends the page's program without error 256. The reference's chapter "The wasm target" lists the rest.
+  - On Linux with no sound device, a program that plays sound can crash, as QB64pe's does.
+  - There is no macOS release.
 - **Set Up Project.** The new command "QB64: Set Up Project" asks where the program goes and which data files it
   reads, and has `qb64rust init` write the folder's `qb64rust.toml`. The file lists every other setting as a
   commented line (README, "Features").
