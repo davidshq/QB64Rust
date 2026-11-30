@@ -6,6 +6,15 @@ are released together under one version number.
 
 ## Unreleased
 
+- **Language extensions, and the first one: `ENUM`, a checked type.** A file turns an extension on with a line
+  `$EXTENSIONS:ENUM`, and a project with `[extensions]` in `qb64rust.toml`. An `ENUM` block names its members,
+  written `Hue.Red`. Giving an enum a plain number or another enum's value is a compile error, and so is a
+  `SELECT CASE` that misses a member and has no `CASE ELSE`. `ENUMNAME$`, `ENUMVALID` and `FOR EACH c IN Hue`
+  work on them. QB64pe cannot build a file that uses an extension (reference, chapters "Language extensions" and
+  "Enums").
+
+## 0.4.0
+
 - **The wasm target (experimental).** `qb64rust -x --target wasm game.bas` builds a window program for a web page,
   and `qb64rust serve game.bas --open` serves it on this machine. The folder `build\web` is what a web host needs.
   It needs the Emscripten SDK, 815 MB, which `qb64rust toolchain install --target wasm` fetches. What a page has

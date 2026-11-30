@@ -5,12 +5,15 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
 
 ## Unreleased
 
-From the compiler's changelog, the editor shows these too: the wasm target, UTF-8 source files, the call stack of
-a runtime error, three new lint warnings, and `exclude`, `[format]` and `[lints]` in `qb64rust.toml`.
-
 - **Enums, the first language extension.** In a file that turns the extension on with `$EXTENSIONS:ENUM` (or a
   project with `[extensions]` in `qb64rust.toml`), `ENUM` blocks get colors, the outline, folding, hover,
   rename and completion of their members after the enum's name and a dot. A new project has the extensions on.
+
+## 0.4.0
+
+From the compiler's changelog, the editor shows these too: the wasm target, UTF-8 source files, the call stack of
+a runtime error, three new lint warnings, and `exclude`, `[format]` and `[lints]` in `qb64rust.toml`.
+
 - **Run in Browser (experimental).** "QB64: Run in Browser" builds a window program for a web page and serves it on
   this machine. It needs the Emscripten SDK, 815 MB, which the first run asks to download (README, "Features").
 - **Two rewrites in the formatter**, both off by default. `qb64rust.format.oneStatementPerLine` puts each
