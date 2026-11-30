@@ -131,12 +131,13 @@ A program that uses `$INCLUDE` libraries meant to sit beside `qb64pe.exe` finds 
 
 A program needs no settings file: without one it builds beside its source and runs there. `qb64rust init` writes
 a `qb64rust.toml` for a folder when you want more, so that you do not have to remember the settings' names. It
-asks up to three questions, each with a default that Enter takes:
+asks up to four questions, each with a default that Enter takes:
 
 - which file is the program, when the folder has more than one `.bas` file;
 - where the program goes: beside the source, or into a folder `build`;
 - with `build`, which files the program reads. They are copied into `build` before each build. All of them is the
-  default.
+  default;
+- in a new project, whether you will edit it in VS Code. Yes is the default.
 
 ```
 cd game
@@ -148,12 +149,16 @@ few words on what it does. Remove the `# ` to set one. `init` never changes a `q
 
 `--yes` asks nothing and takes every default, and so does a run whose input or output is not a terminal. An option
 gives an answer without its question: `--main <file.bas>`, `--output <folder>` (`.` for beside the source),
-`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower` and `--fixes on|off`.
+`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower`, `--fixes on|off` and
+`--vscode on|off`.
 `qb64rust init game --yes --output build --copy GAME.CFG` sets up the folder `game` with no questions.
 
 In a folder with no `.bas` file, `init` starts a new project, as the editor's "QB64: New Project" does: it writes
 `main.bas`, `.vscode/settings.json` and a settings file that turns the fixes on and saves the source as UTF-8. In
 a folder with a program, the fixes stay off and the encoding is not set, so the program builds as before.
+`.vscode/settings.json` makes VS Code save the files as UTF-8. If you answer no, or give `--vscode off`, it is not
+written. If you open the project in VS Code later, it reads and saves the files as code page 437: a character
+outside ASCII shows garbled, and one you type is saved as a code page 437 byte in a file declared UTF-8.
 
 In a git repository, `init` prints the line to add to `.gitignore`, such as `/build/`, so that what a build writes
 stays out of the repository. It does not change `.gitignore` itself.

@@ -1,0 +1,15 @@
+# _ICON from the program's thread waits until the window's thread has set the icon (DIVERGENCES-QB64PE.md D-082).
+# QB64pe queues the change and returns at once, so an image freed right after _ICON is read once it is gone
+# ("Invalid handle" at a later line, verification\v76_b1_icon_freed). This edit makes the message one that can be
+# waited for; the next edit waits for it. QB64pe's commit 9fdb51be7 makes it always one to wait for. Here a flag
+# keeps the old kind, which the window's thread frees itself, for the queue without a wait under $SCREENHIDE.
+# _TITLE$ already waits for its message the same way.
+file: internal/c/libqb/src/glut-emu.cpp
+builtins: _ICON
+--- old
+        MessageWindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle)
+            : Message(false), largeImageHandle(largeImageHandle), smallImageHandle(smallImageHandle) {}
+--- new
+        MessageWindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle, bool wait = true)
+            : Message(wait), largeImageHandle(largeImageHandle), smallImageHandle(smallImageHandle) {}
+--- end

@@ -2,7 +2,7 @@
 
 The one-page entry point to this folder. It summarises every study, the decisions, the plan, what was
 measured, and what is still open. Details live in the numbered documents; each section points to them. 
-Sections or parts moved out of this file (§5 and §13 whole) are in `archive\00-synthesis-completed.md`, under the same headings.
+Sections or parts moved out of this file (§5, §7 and §13 whole) are in `archive\00-synthesis-completed.md`, under the same headings.
 Closed documents live in `archive\` and are read only when needed (`CLAUDE.md` working rule 7): 
 - the reviews of other repositories (`11`–`14`, conclusions in §11 here) and, 
 - the reviews and plans whose outcomes are decided and built (`07`, `08`, `15`, `17`–`40`, `42`–`44`), and
@@ -163,7 +163,7 @@ row in `DIVERGENCES-QB64PE.md`; a kept behaviour that differs from QuickBASIC 4.
   integer and `VAL(s$, <integer type>)` not narrowed; a DOUBLE `ON n` narrowed to SINGLE before rounding (beyond
   LONG it raises 5); `_ROUND` and `VAL(…, _INTEGER64)` beyond the `_INTEGER64` range give its smallest value with no
   error.
-- Not implemented yet, decided now: fixed-length strings start as NUL bytes (Q-005); `REDIM _PRESERVE` of several
+- Decided before they were built, and built since: fixed-length strings start as NUL bytes (Q-005); `REDIM _PRESERVE` of several
   dimensions keeps each element's flat (column-major) position; `INPUT` prompts are string literals only (an
   expression prompt as an extension is in `SOMEDAY.md`).
 - **Console comma zones exactly as QB64pe** (Q-006): a comma pads to a multiple of 10 columns on the Windows console
@@ -179,18 +179,9 @@ decisions, later ones from the changes that found them; the list that stood here
 inner `FOR` is open (the old one fails in C++), `CONST … \ 0` and `MOD 0` (the old compiler crashes) and
 `CONST (-8) ^ (1 / 3)` (an internal compiler error).
 
-Found by the `m2-numeric-types` measurements and decided the same day (`DECISIONS.md`): out-of-range suffixed
-literals and `CONST`s, bit-suffixed literals and constants, `STRING * n` parameters and `f$n` FUNCTIONs behave as in
-QB64pe (first "not supported yet", then brought in by the user's "do what QB64pe does" rule; listed for review in
-`SOMEDAY.md`); a `_BIT` parameter, a literal beyond 64 bits and a `STRING * n` whose n becomes 0 or negative in 32
-bits are compile errors, as QB64pe fails to build them, and a signed radix literal wider than its type is one as in
-QB64pe ("Overflow"); `STRING * n` wraps n to 32 bits,
-a `_BIT` value reads as `_INTEGER64` and a FUNCTION named with a bare `` ` `` cannot be called, as in QB64pe.
-Improvements in `SOMEDAY.md`.
-
-Which test pins each choice is the "Pinned by" column of its register row. After `m2-numeric-types` (2026-10-09) every
-row is pinned by a slice program, a snapshot or a CLI test except D-010 to D-012 and Q-006 (they wait for the runtime
-copy, M3), D-013 (it waits for its two built-ins) and Q-007 (measured on the old compiler only).
+The behaviors found by the `m2-numeric-types` measurements, and the state of their tests on 2026-10-09, moved to
+`studies\archive\00-synthesis-completed.md` on 2026-11-29. Which test pins each choice is the "Pinned by" column
+of its register row.
 
 The full catalogue of about 45 accidental behaviours: `01` §11.3, `02` §9.2, `04` G.4; only the ones above have been
 run. A newly measured oddity follows the same rule, without asking the user: a crash, hang, memory corruption or
@@ -199,16 +190,8 @@ questionable, listed in `SOMEDAY.md` "QB64pe behaviours to review" (user, 2026-1
 
 ## 7. What can be dropped (implementation, not behaviour)
 
-- Whole-program restarts and `RCStateVar` → a real symbol table and a semantic pass before code generation.
-- String-of-elements representation, the scratch `id` + `findanotherid` protocol, the 64 MB hash table.
-- Hidden parameters passed through globals (`dimshared`, `dimstatic`, `reginternalsubfunc`, …).
-- Duplicated logic: two include managers; TYPE/CONST/SUB-header parsing in both passes; argument passing written
-  twice; two interpreters for the optional-argument format.
-- Text-fragment stitching through `qbx.cpp`, buffer handles swapped under the emitters, `retN.txt` pasted at every
-  RETURN (but M3 must still produce what `qbx.cpp` includes).
-- "Did the exe appear?" as the only build result.
-- Fixed limits (100 parameters, 1000 control levels, 4095 UDTs, …).
-- All IDE coupling: the `ide(0)` coroutine, shared globals, the vWATCH wire protocol (known defects; `06`).
+Moved whole to `studies\archive\00-synthesis-completed.md` on 2026-11-29. It listed the parts of the old compiler
+not to carry into the new one, and the new compiler is built without them.
 
 ## 8. Runtime (libqb)
 
@@ -228,8 +211,8 @@ re-enter).
 - 86 names are also handled by hand in `qb64pe.bas` (type-generic math, variadic `_MIN`/`_MAX`/`_CLAMP`/`_IIF`,
   `_MEM*`, `VARPTR`, `LBOUND`/`UBOUND`, statements with their own parsers such as PRINT, INPUT, OPEN, GET/PUT,
   LINE): these need code, not just a table row.
-- **Gap:** names defined in the auto-included BASIC files (`_TRUE`, `_FALSE`, color constants) are not in the
-  table yet (`10` §3.4).
+- The constants of the auto-included BASIC files (`_TRUE`, `_FALSE`, color constants) are in the table under
+  `auto_include`.
 - **Used by `sema`** since `m2-core-builtins` (2026-10-08): the supported built-ins are rows `(name, Rule)` in
   `crates\sema\src\builtins.rs`; the table gives slots, optional masks, required suffixes and plain return types,
   and a rule overrides it where the old compiler special-cases a function. **Facts of the table found wrong by
@@ -272,15 +255,15 @@ Kept in one place, `STATUS.md`.
 
 | Doc | Content |
 |---|---|
-| `03` | Runtime library: error model, strings, screen modes, graphics, files, input |
-| `47` | The next big wins, and the gaps against QB64pe, FreeBASIC, other modern BASICs and modern languages (2026-11-09): reach first, then real programs and what the ports found, then editor rows, fuzzing and build time; the panel's view and three questions. Open until the user answers them |
-| `48` | Language features of Python, C/C++, Rust, Go and JavaScript beside QB64Rust's (2026-11-11): a language table, a tooling table and what stands out; then each missing feature with the case for and against adding it, and the panel's view. Nothing decided; the other languages' cells are from general knowledge |
-| `50` | QB64 library collections (2026-11-15): the Libraries Pack, Toolbox64, QB64_GJ_LIB and Steve McNeill's Toolbox; the bugs they found (a header beside a `$USELIBRARY` file, fixed by `v58_u27`; a SUB and FUNCTION of one name in a library block, open); and a better way to use libraries than `$USELIBRARY` (dependencies per project, pinned). The standard library moved to `52`. Open until the user answers its questions 3 and 4 (question 5 answered 2026-11-16: two more corpus repositories) |
-| `51` | Web and mobile targets (2026-11-15): QBJS compared (a subset, parameters by value); the ways to the web (Emscripten, its JavaScript output, Cheerp, plain `clang`, emulators, a Rust runtime, our own JavaScript), recommending the same C++ and libqb built with Emscripten; what blocks it (libqb's platform check, thread flags relying on x86 memory order, fixed-function OpenGL, 64-bit `_OFFSET`); what hosting a WebAssembly build needs; the 4158 console verification programs under Node as the first test; phones through the web build first, with Civil War Strategy worked through. Open until the user answers its five questions |
+| `03` | Runtime library: error model, strings, screen modes, graphics, files, input. §10's settled items are in `archive\03-runtime-library-completed.md` |
+| `47` | The next big wins, and the gaps against QB64pe, FreeBASIC, other modern BASICs and modern languages (2026-11-09): reach first, then real programs and what the ports found, then editor rows, fuzzing and build time; the panel's view and three questions. Open until the user answers question 2's order. Its finished parts are in `archive\47-next-wins-review-completed.md` |
+| `48` | Language features of Python, C/C++, Rust, Go and JavaScript beside QB64Rust's (2026-11-11): a language table, a tooling table and what stands out; then each missing feature with the case for and against adding it, and the panel's view. Nothing decided; the other languages' cells are from general knowledge. Its web-target parts are in `archive\48-language-feature-comparison-completed.md` |
+| `50` | QB64 library collections (2026-11-15): the Libraries Pack, Toolbox64, QB64_GJ_LIB and Steve McNeill's Toolbox; the bugs they found (a header beside a `$USELIBRARY` file, fixed by `v58_u27`; a SUB and FUNCTION of one name in a library block, fixed 2026-11-22); and a better way to use libraries than `$USELIBRARY` (dependencies per project, pinned). The standard library moved to `52`. Open until the user answers its questions 3 and 4 (question 5 answered 2026-11-16: two more corpus repositories). Its finished parts are in `archive\50-libraries-pack-and-standard-library-completed.md` |
+| `51` | Web and mobile targets (2026-11-15): QBJS compared (a subset, parameters by value); the ways to the web (Emscripten, its JavaScript output, Cheerp, plain `clang`, emulators, a Rust runtime, our own JavaScript), recommending the same C++ and libqb built with Emscripten; what blocks it (libqb's platform check, thread flags relying on x86 memory order, fixed-function OpenGL, 64-bit `_OFFSET`); what hosting a WebAssembly build needs; the 4158 console verification programs under Node as the first test; phones through the web build first, with Civil War Strategy worked through. The web target (W0 to W2) is built and M9 closed on 2026-11-28; the phone steps are not built (`SOMEDAY.md`, group `wasm`). Open until the user answers question 5, where built games must run. Its built parts are in `archive\51-web-and-mobile-targets-completed.md` |
 | `52` | A standard library for QB64Rust (2026-11-16, split out of `50`): what QB64 programs need and the language lacks, with where the four library collections provide it today (process capture, lists and maps, JSON, dates, formatting, string helpers, arguments, paths, whole-file reads, sorting, SHA-256, INI files); three ways to provide it (built-in words, our own BASIC library, others' libraries). Open until the user answers its two questions |
 | `53` | Libraries of other languages (2026-11-17): what `DECLARE LIBRARY` can and cannot pass; three kinds of foreign library (C's calling convention: C, C++, Rust, Go; a runtime to embed: Python, Lua, JavaScript, .NET, Java; JavaScript as the web target's host); Python in three stages (a library over its C API, Python per project, a foreign-object type); a ranking that puts stronger C interop first and Python second. Nothing built. Open until the user answers its four questions |
-| `54` | Review of our QBJS fork (2026-11-19): five bugs in `game/cws` (files left open at `END` are not kept by `persistFiles`, one view port for all images, `OPEN … AS #n + 1`, `PUT … PSET` not clipped, a latent Node and browser difference); the uncommitted sound fix; two upstream bugs (`OPEN … LEN =` does not compile, `NOT a > b`); upstream's 17 open issues ranked; upstream's 9 new commits, which conflict with `game/cws`. Nothing changed. Open until the user answers its four questions. Moved to `..\basic-renaissance\54-qbjs-fork-review.md` on 2026-11-19 (user; `DECISIONS-SMALL.md`) |
-| `55` | Making the editor feel like BASIC (2026-11-25): what is hard in the extension today (nothing visible, no help, no examples, F5 debugs); five mockups in `55-mockups\index.html` (a QB64 side panel, help beside the code, a walkthrough, a home page, the program running beside the code); the panel recommends the first three as one change, in the one extension. Nothing built. Open until the user answers its eight questions |
+| `54` | Review of our QBJS fork (2026-11-19). Moved to `..\basic-renaissance\54-qbjs-fork-review.md` on 2026-11-19 (user; `DECISIONS-SMALL.md`) |
+| `55` | Making the editor feel like BASIC (2026-11-25): what is hard in the extension today (nothing visible, no help, no examples, F5 debugs); five mockups in `55-mockups\index.html` (a QB64 side panel, help beside the code, a walkthrough, a home page, the program running beside the code); the panel recommends the first three as one change, in the one extension. Questions 1 to 4 answered 2026-11-25; the side panel was then set aside on a branch (2026-11-26), and three pieces of it were built. Open until the user answers questions 5 to 8. Questions 1 to 4 are in `archive\55-editor-experience-completed.md` |
 | `archive\` | Closed documents, read only when needed (`CLAUDE.md` working rule 7); what each holds: `archive\README.md`. Since 2026-10-28 also the old compiler's front end (`01`), code generation (`02`), the rest of the IDE and debugger (`04`), its build (`05`), and the reviews and studies `35`–`40`; since 2026-10-29 the closed study gaps (`10`: DIM family, PRINT/INPUT/WRITE, built-in table), FreeBASIC (`16`) and VS Code parity (`06`: the IDE's features mapped to LSP, DAP, tasks and settings; what is left is in `SOMEDAY.md`); since 2026-11-09 the first expert panel (`07`, its R1–R13 summed up in §2), the claims checked in M0 (`09`), the extension's testing and practices (`17`, `18`), the prior art of `value-trace` (`42`), the modern languages' tools (`43`, its open items now in `47` §6) and the QB64 projects on GitHub (`44`); since 2026-11-10 the process-reset proposal (`41`, its P5–P7 postponed) |
 
 Decisions taken on the basis of these documents are logged in `DECISIONS.md`.

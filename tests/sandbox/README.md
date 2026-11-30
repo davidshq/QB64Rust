@@ -31,7 +31,8 @@ that depends on them is printed as a test (within 1 pixel), not as a value. `<na
 
 **Not read back:** `_TITLE$`. In QB64pe's build and in QB64Rust's, run in the test VM on 2026-11-12, `_TITLE$`
 after `_TITLE "Probe title"` had the title's length, 11, but bytes that are not the title, other ones on each run.
-So `window_title_handle` reads the title from Windows instead.
+So `window_title_handle` reads the title from Windows instead. Since 2026-11-29 QB64Rust's `_TITLE$` gives the
+title (`DIVERGENCES-QB64PE.md` D-080, `verification\v76_a1_title_readback`).
 
 **A program that may need its second run:** `window_hide_icon`. Its output was the same in every run of both
 compilers' builds on 2026-11-12. But in about one run in three the program did not end within the limit, after it

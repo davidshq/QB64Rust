@@ -23,6 +23,12 @@ no icon of its own: Windows shows its default.
 This runs only in the sandbox family, in the test VM, which reads the icons' sizes from Windows.
 <!-- src: tests\sandbox\window_icon -->
 
+`_ICON` returns once the window has its new icons, so the image may be freed right after it. QB64pe's build only
+queues the change: right after `_ICON` the window has no icon yet, and an image freed at once raises "Invalid
+handle" at a later line (`DIVERGENCES-QB64PE.md` D-082). In a `$SCREENHIDE` program before a window is shown,
+`_ICON` queues the change and returns, in both builds.
+<!-- src: verification\v76_b1_icon_freed; verification\v76_b2_icon_screenhide -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error: three arguments or a string. For example:

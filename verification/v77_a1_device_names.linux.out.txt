@@ -1,0 +1,26 @@
+KYBD: OUTPUT: error 0 
+KYBD: PRINT #: error 0 
+KYBD: INPUT: error 0 
+KYBD: EOF: 0  LOF: 9 
+KYBD: read: written error 0 
+KYBD: BINARY: error 0 
+KYBD: LOF: 9 
+CONS: OUTPUT: error 0 
+CONS: PRINT #: error 0 
+CONS: INPUT: error 0 
+CONS: EOF: 0  LOF: 9 
+CONS: read: written error 0 
+CONS: BINARY: error 0 
+CONS: LOF: 9 
+LPT1: OUTPUT: error 0 
+LPT1: INPUT: error 0 
+LPT1: EOF:-1  LOF: 0 
+LPT1: BINARY: error 0 
+LPT1: LOF: 0 
+KYBD _FILEEXISTS: 0  with the colon:-1 
+file: KYBD: KILL: error 0 
+CONS _FILEEXISTS: 0  with the colon:-1 
+file: CONS: KILL: error 0 
+LPT1 _FILEEXISTS: 0  with the colon:-1 
+file: LPT1: KILL: error 0 
+exit=0

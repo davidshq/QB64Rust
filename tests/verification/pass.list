@@ -4433,3 +4433,9 @@ v74_f2_twin_utf8
 v75_a1_redim_fixed_member_no_type
 v75_a2_for_number_variable
 v75_b1_pds_bare_functions
+v76_a1_title_readback
+v76_b1_icon_freed
+v76_b2_icon_screenhide
+v76_c1_timer_microseconds
+v76_d1_sndclose_memsound
+v77_a1_device_names

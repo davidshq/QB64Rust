@@ -4,7 +4,7 @@ Commit: `16f629784e` (2026-09-30) of QB64pe (`github.com/QB64-Phoenix-Edition/QB
 (`DECISIONS.md` 2026-10-09).
 
 `libqb/` holds QB64pe's `Makefile`, `internal/c/` (without the toolchain `internal/c/c_compiler`, which no git
-tracks; the build takes it from the clone), `licenses/` and `COPYING.txt`: 1232 files, 26890921 bytes,
+tracks; the build takes it from the clone), `licenses/` and `COPYING.txt`: 1232 files, 26892477 bytes,
 each the commit's file byte for byte under its relative path, but for the edits below. The new compiler builds
 against it with `make -C libqb` (design of the OpenSpec change `libqb-copy`); the libqb objects it builds here are
 git-ignored.
@@ -57,6 +57,13 @@ row, `UPSTREAM.md` the fix as offered to QB64pe):
 - `tools/libqb/edits/d079-a-window-scale-windows.edit`: `internal/c/libqb/src/glut-emu.cpp`
 - `tools/libqb/edits/d079-b-window-scale-callback.edit`: `internal/c/libqb/src/glut-emu.cpp`
 - `tools/libqb/edits/d079-c-monitor-scale-windows.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d080-a-title-cstring.edit`: `internal/c/libqb/src/window-gui.cpp`
+- `tools/libqb/edits/d080-b-title-copy.edit`: `internal/c/libqb/src/window-gui.cpp`
+- `tools/libqb/edits/d081-droppedfile-copy.edit`: `internal/c/libqb/src/window-gui.cpp`
+- `tools/libqb/edits/d082-a-icon-message-waits.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d082-b-icon-wait.edit`: `internal/c/libqb/src/glut-emu.cpp`
+- `tools/libqb/edits/d083-timer-microseconds.edit`: `internal/c/libqb/src/datetime.cpp`
+- `tools/libqb/edits/d084-sndclose-mem-lock.edit`: `internal/c/parts/audio/audio.cpp`
 - `tools/libqb/edits/screen-input-reads-a-keyboard.edit`: `internal/c/libqb/src/keyboard.cpp`
 - `tools/libqb/edits/screen-input-reads-b-keydown.edit`: `internal/c/libqb/src/keyboard.cpp`
 - `tools/libqb/edits/screen-input-reads-c-inkey.edit`: `internal/c/libqb/src/keyboard.cpp`

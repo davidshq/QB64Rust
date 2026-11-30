@@ -1750,6 +1750,11 @@ fn init_subcommand() {
     for file in ["main.bas", ".vscode/settings.json", "qb64rust.toml"] {
         assert!(d.join("fresh").join(file).is_file(), "{file}");
     }
+    // `--vscode off`: a new project with no `.vscode` folder.
+    let o = qb64rust(&d, &["init", "plain", "--yes", "--vscode", "off"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    assert!(d.join("plain/main.bas").is_file() && d.join("plain/qb64rust.toml").is_file());
+    assert!(!d.join("plain/.vscode").exists());
 
     // A bad value writes nothing.
     let o = qb64rust(&d, &["init", "bad", "--yes", "--keyword-case", "title"]);

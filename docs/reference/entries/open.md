@@ -37,6 +37,10 @@ A file opened `FOR INPUT` that does not exist raises error 53.
   number already open, 54 for a mode letter that is no mode, as `OPEN "Q", #1, name$`, and 70 for a folder opened
   as a file.
   <!-- src: language/file-io "OPEN and CLOSE"; tests\reference\examples\open_2 -->
+- QuickBASIC's device names `KYBD:`, `CONS:` and `LPT1:` are not devices. On Windows `OPEN` of each raises error
+  53 in every mode. On Linux each is an ordinary file of that name, colon included. The runtime takes only `SCRN:`
+  and `COMn:` as devices.
+  <!-- src: verification\v77_a1_device_names -->
 
 ## Availability
 

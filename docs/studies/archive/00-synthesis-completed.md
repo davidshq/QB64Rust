@@ -5,7 +5,8 @@ they held, and their figures had gone out of date: §1 (now `DECISIONS.md`), the
 `ROADMAP.md`), §10 (now `crates\README.md`, the `tests\*\README.md` files and `CLAUDE.md` working rule 9) and
 the first row of §13's table (closed by the M3 changes). Read only when needed (`CLAUDE.md` working rule 10). On 2026-11-09 §5 moved here whole (closed to new facts since
 2026-10-18, its facts also in the changes' designs and the families' recorded output), with the last three
-rows of §13's table, all closed.
+rows of §13's table, all closed. On 2026-11-29 §7 moved here whole, with two finished paragraphs of §6 and
+the closed "Gap" bullet of §9.
 
 ## 1. Decisions
 
@@ -3072,6 +3073,49 @@ of the `_BIT` scalar allocated before it (D-009; the victim measured by `verific
 `CONOUT$` handle leak (D-011); runtime errors exiting 0 (D-012); `_LogMinLevel` and `_ScreenExists` registered
 without a return type (D-013); two calls of a FUNCTION `f$n` in one expression reading memory the FUNCTION had
 released (2026-10-09, D-014).
+
+## 6. Bug-compatibility choices (the `m2-numeric-types` and "Pinned by" paragraphs)
+
+Moved here on 2026-11-29. The first paragraph's behaviors are rows in `DECISIONS.md` (2026-10-09) and in
+`SOMEDAY.md` "QB64pe behaviours to review". The second gave the state on 2026-10-09; each register row's
+"Pinned by" column now holds it, and D-010 to D-012 have been pinned since.
+
+Found by the `m2-numeric-types` measurements and decided the same day (`DECISIONS.md`): out-of-range suffixed
+literals and `CONST`s, bit-suffixed literals and constants, `STRING * n` parameters and `f$n` FUNCTIONs behave as in
+QB64pe (first "not supported yet", then brought in by the user's "do what QB64pe does" rule; listed for review in
+`SOMEDAY.md`); a `_BIT` parameter, a literal beyond 64 bits and a `STRING * n` whose n becomes 0 or negative in 32
+bits are compile errors, as QB64pe fails to build them, and a signed radix literal wider than its type is one as in
+QB64pe ("Overflow"); `STRING * n` wraps n to 32 bits,
+a `_BIT` value reads as `_INTEGER64` and a FUNCTION named with a bare `` ` `` cannot be called, as in QB64pe.
+Improvements in `SOMEDAY.md`.
+
+Which test pins each choice is the "Pinned by" column of its register row. After `m2-numeric-types` (2026-10-09) every
+row is pinned by a slice program, a snapshot or a CLI test except D-010 to D-012 and Q-006 (they wait for the runtime
+copy, M3), D-013 (it waits for its two built-ins) and Q-007 (measured on the old compiler only).
+
+## 7. What can be dropped (implementation, not behaviour)
+
+Moved here whole on 2026-11-29. It listed the parts of the old compiler not to carry into the new one; the new
+compiler is built without them.
+
+- Whole-program restarts and `RCStateVar` → a real symbol table and a semantic pass before code generation.
+- String-of-elements representation, the scratch `id` + `findanotherid` protocol, the 64 MB hash table.
+- Hidden parameters passed through globals (`dimshared`, `dimstatic`, `reginternalsubfunc`, …).
+- Duplicated logic: two include managers; TYPE/CONST/SUB-header parsing in both passes; argument passing written
+  twice; two interpreters for the optional-argument format.
+- Text-fragment stitching through `qbx.cpp`, buffer handles swapped under the emitters, `retN.txt` pasted at every
+  RETURN (but M3 must still produce what `qbx.cpp` includes).
+- "Did the exe appear?" as the only build result.
+- Fixed limits (100 parameters, 1000 control levels, 4095 UDTs, …).
+- All IDE coupling: the `ide(0)` coroutine, shared globals, the vWATCH wire protocol (known defects; `06`).
+
+## 9. Built-in table (the "Gap" bullet)
+
+Moved here on 2026-11-29: the gap is closed. The table holds the auto-included constants under `auto_include`,
+and `reference\appendix-constants.md` is rendered from them.
+
+- **Gap:** names defined in the auto-included BASIC files (`_TRUE`, `_FALSE`, color constants) are not in the
+  table yet (`10` §3.4).
 
 ## 10. Testing position
 

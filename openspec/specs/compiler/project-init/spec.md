@@ -37,9 +37,9 @@ now the only one read for this folder.
 
 ### Requirement: Questions
 When its input and output are both a terminal and `--yes` is not given, `init` SHALL ask about the main file, the
-output folder and the data files, each only when no option gave it and it applies to the folder. An empty line or
-the end of the input SHALL take the default, and an answer that is not a choice SHALL be asked again. The keyword
-case and the fixes SHALL be options only. With `--yes`, or without a terminal, it SHALL ask nothing.
+output folder, the data files and, for a new project, VS Code, each only when no option gave it and it applies to
+the folder. An empty line or the end of the input SHALL take the default, and an answer that is not a choice SHALL
+be asked again. The keyword case and the fixes SHALL be options only. With `--yes`, or without a terminal, it SHALL ask nothing.
 
 #### Scenario: Every default
 - **WHEN** the user presses Enter at each question
@@ -57,8 +57,9 @@ case and the fixes SHALL be options only. With `--yes`, or without a terminal, i
 The answers SHALL be: the main file (`--main <file>`, default the first `.bas` file by name); the output folder
 (`--output <folder>`, `.` for the source's folder, the default; the question offers it and `build`); the data
 files (`--copy <path>`, repeatable, and `--no-copy`); the keyword case (`--keyword-case camel|upper|lower`); the
-fixes (`--fixes on|off`). A value that is not allowed SHALL be an error with status 1, and nothing SHALL be
-written.
+fixes (`--fixes on|off`); for a new project, whether it gets `.vscode/settings.json` (`--vscode on|off`, default
+on). A value that is not allowed SHALL be an error with status 1, and nothing SHALL be written. `--vscode on` in a
+folder with a `.bas` file SHALL be an error too.
 
 #### Scenario: Several programs
 - **WHEN** the folder holds `game.bas` and `editor.bas`, and the user answers `game.bas`
@@ -115,9 +116,10 @@ the folder with its `.license.txt`, `.debug.json` and `.qb64rust`. With an outpu
 ### Requirement: A program that exists and a new project
 In a folder with a `.bas` file the fixes SHALL default to off and no encoding SHALL be set, so that the program
 behaves as before. In a folder with none, `init` SHALL start a new project: it SHALL also write `main.bas` (one
-`PRINT` line, UTF-8) and `.vscode/settings.json` (which sets `files.encoding` to `utf8` for the `qb64rust`
-language), the fixes SHALL default to on, and the file SHALL have `encoding = "utf-8"` under `[project]`. If
-either of those two files exists, nothing SHALL be written.
+`PRINT` line, UTF-8) and, unless `--vscode off` is given or the question is answered no,
+`.vscode/settings.json` (which sets `files.encoding` to `utf8` for the `qb64rust` language). The fixes SHALL
+default to on, and the file SHALL have `encoding = "utf-8"` under `[project]`. If either of those two files would
+be written and exists, nothing SHALL be written.
 
 #### Scenario: An existing program
 - **WHEN** `qb64rust init --yes` runs in a folder with `game.bas`
@@ -127,6 +129,14 @@ either of those two files exists, nothing SHALL be written.
 - **WHEN** `qb64rust init --yes` runs in an empty folder
 - **THEN** the folder holds `main.bas`, `.vscode/settings.json` and a `qb64rust.toml` with `all = true` under
   `[fixes]` and `encoding = "utf-8"` under `[project]`, the same settings "QB64: New Project" writes
+
+#### Scenario: A new project for another editor
+- **WHEN** `qb64rust init --yes --vscode off` runs in an empty folder
+- **THEN** the folder holds `main.bas` and `qb64rust.toml`, and no `.vscode` folder
+
+#### Scenario: VS Code for a program that exists
+- **WHEN** `qb64rust init --yes --vscode on` runs in a folder with `game.bas`
+- **THEN** the exit status is 1, the message says `--vscode on` is only for a new project, and no file is written
 
 #### Scenario: The fixes turned on for an existing program
 - **WHEN** `qb64rust init --yes --fixes on` runs in a folder with `game.bas`

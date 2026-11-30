@@ -123,7 +123,7 @@ launcher and one upload to GitHub Pages. No upload to the other hosts was made, 
 | GitHub Pages | Upload the folder. The host sends neither header, so the page uses its service worker and reloads once at a player's first visit |
 | itch.io | Compress the folder's files into a zip with `index.html` at its top, upload it as an HTML game, and turn on "SharedArrayBuffer support" in the game's embed options. itch.io shows the game inside its own page, where the service worker cannot help. Safari and iPhones are not expected to run it there |
 | A server of your own | Send the two headers for the folder, and `application/wasm` for `.wasm` files. Serve it over HTTPS |
-<!-- src: read: docs\studies\51-web-and-mobile-targets.md; crates\driver\src\build.rs -->
+<!-- src: read: docs\studies\51-web-and-mobile-targets.md; docs\studies\archive\51-web-and-mobile-targets-completed.md; crates\driver\src\build.rs -->
 
 ## What the target does not have
 

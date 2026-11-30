@@ -454,6 +454,35 @@ they SHALL give what the old compiler's program gives.
 - **WHEN** a program with a window runs `_ACCEPTFILEDROP: PRINT _ACCEPTFILEDROP; _TOTALDROPPEDFILES: _FINISHDROP`
 - **THEN** it prints what the old compiler's program prints
 
+### Requirement: Window strings are copies
+`_TITLE$` and `_DROPPEDFILE$` SHALL give strings of their own, copied from libqb's text. The old compiler's
+`_TITLE$` points at a string that is gone once it returns, and its `_DROPPEDFILE$` of the last dropped file at a
+list it then clears (`DIVERGENCES-QB64PE.md` D-080, D-081).
+
+#### Scenario: The title read back
+- **WHEN** a program with a window runs `_TITLE "Probe title"` and then `t$ = _TITLE$`
+- **THEN** `t$` is "Probe title", where the old compiler's program gives 11 bytes that are not the title
+  (`verification\v76_a1_title_readback`)
+
+#### Scenario: The last dropped file
+- **WHEN** a user drops a file on a program's window and the program reads `f$ = _DROPPEDFILE$` for the last one
+- **THEN** `f$` holds the file's name after libqb has cleared its list (read from the source, not measured)
+
+### Requirement: _ICON waits for the window
+`_ICON` from the program's thread SHALL return once the window's thread has set the icons, while the main loop
+runs. Before it runs, under `$SCREENHIDE`, `_ICON` SHALL queue the change and return, as the old compiler does
+every time (`DIVERGENCES-QB64PE.md` D-082).
+
+#### Scenario: The image freed at once
+- **WHEN** a program with a window runs `_ICON img` and then `_FREEIMAGE img`
+- **THEN** the window has its big and small icons as soon as `_ICON` returns, and no error follows, where the old
+  compiler's program has no icon yet and raises "Invalid handle" at the next line
+  (`verification\v76_b1_icon_freed`)
+
+#### Scenario: No window shown yet
+- **WHEN** a `$SCREENHIDE` program runs `_ICON` and `_ICON img` before it shows a window
+- **THEN** each returns and the program goes on, as with the old compiler (`verification\v76_b2_icon_screenhide`)
+
 ### Requirement: The function _SCREENHIDE
 `_SCREENHIDE` as a value SHALL be compiled with the runtime call the old compiler writes for it
 (`func__screenhide`), and SHALL give what that call gives: -1 when the window is hidden, 0 when it is not and in a

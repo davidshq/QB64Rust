@@ -4,6 +4,8 @@ Written 2026-11-11, at the user's request for a table of the features of leading
 Sections 1 to 3 are a reference table. Sections 4 and 5 weigh adding each missing feature. Nothing here is
 decided. The gaps it shows are discussed in `studies\47` section 6,
 and whether language extensions are allowed behind a switch is question 2 of `studies\47` section 8.
+The parts about the web target, which is built, moved to `archive\48-language-feature-comparison-completed.md`
+on 2026-11-29.
 
 **Sources.** The QB64Rust column comes from `STATUS.md`, the spec index in `crates\README.md` ("What the
 compiler supports") and `studies\47`. The other columns come from Claude's general knowledge, not from a search
@@ -52,7 +54,7 @@ differs from QB64pe's in the tooling table.
 | Coverage | coverage.py | gcov, llvm-cov | llvm-cov | Built in | c8, Istanbul | Built in (`--coverage`) |
 | Lints | Ruff, Pylint | clang-tidy | Clippy | `go vet` | ESLint | Five lints |
 | Platforms | Nearly all | Nearly all | Many | Many | Browser and server | Windows x64, Linux x64 |
-| Web target | Pyodide | Emscripten | WebAssembly | WebAssembly | Native | None |
+| Web target | Pyodide | Emscripten | WebAssembly | WebAssembly | Native | WebAssembly, through Emscripten (`--target wasm`) |
 
 ## 3. What stands out
 
@@ -61,7 +63,7 @@ differs from QB64pe's in the tooling table.
   reject, so a program that used one would no longer build with QB64pe.
 - **Where QB64Rust is ahead:** graphics, sound and input are part of the language. The formatter, language
   server, debugger, tests, coverage and lints ship with the compiler, as they do with Go and Rust.
-- **Tooling gaps:** no package manager, no web target, and no ARM or macOS build.
+- **Tooling gaps:** no package manager, and no ARM or macOS build.
 
 ## 4. The missing features, one by one
 
@@ -108,9 +110,8 @@ and the user's time to decide and review.
   - Against: strings are bytes everywhere: `LEN`, `MID$`, `ASC`, fixed-length strings, record files. Changing
     the string type breaks old programs.
   - Small form: keep byte strings and add UTF-8 helper functions and a UTF-8 source file option.
-- **Web, ARM and macOS targets.**
-  - For: a web build is how hobby games get shared today.
-  - Against: all three wait on the runtime redesign row in `SOMEDAY.md`, because the runtime ABI relies on
+- **ARM and macOS targets.**
+  - Against: both wait on the runtime redesign row in `SOMEDAY.md`, because the runtime ABI relies on
     x86 memory order. macOS is already postponed (`DECISIONS.md` 2026-11-07).
 
 ### 4.4 Not worth adding

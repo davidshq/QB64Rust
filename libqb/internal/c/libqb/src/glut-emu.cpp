@@ -110,8 +110,8 @@ class GLUTEmu {
         int32_t largeImageHandle;
         int32_t smallImageHandle;
 
-        MessageWindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle)
-            : Message(false), largeImageHandle(largeImageHandle), smallImageHandle(smallImageHandle) {}
+        MessageWindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle, bool wait = true)
+            : Message(wait), largeImageHandle(largeImageHandle), smallImageHandle(smallImageHandle) {}
 
         void Execute() override {
             GLUTEmu::Instance().WindowSetIcon(largeImageHandle, smallImageHandle);
@@ -2377,8 +2377,13 @@ std::string GLUTEmu_WindowGetTitle() {
 void GLUTEmu_WindowSetIcon(int32_t largeImageHandle, int32_t smallImageHandle) {
     if (GLUTEmu::Instance().MessageIsMainThread()) {
         GLUTEmu::Instance().WindowSetIcon(largeImageHandle, smallImageHandle);
+    } else if (GLUTEmu::Instance().MainLoopIsRunning()) {
+        GLUTEmu::MessageWindowSetIcon msg(largeImageHandle, smallImageHandle);
+        GLUTEmu::Instance().MessageQueue(&msg);
+        msg.WaitForResponse();
     } else {
-        GLUTEmu::Instance().MessageQueue(new GLUTEmu::MessageWindowSetIcon(largeImageHandle, smallImageHandle));
+        // No main loop yet ($SCREENHIDE): nothing would answer, so queue the change for when the window is shown
+        GLUTEmu::Instance().MessageQueue(new GLUTEmu::MessageWindowSetIcon(largeImageHandle, smallImageHandle, false));
     }
 }
 

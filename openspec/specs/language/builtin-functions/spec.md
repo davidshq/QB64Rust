@@ -244,6 +244,12 @@ compiler allows.
 - **WHEN** `t! = TIMER: c$ = COMMAND$: PRINT t! >= 0; LEN(c$)` runs with no command-line arguments
 - **THEN** it prints `-1  0 `
 
+#### Scenario: TIMER finer than a millisecond
+- **WHEN** a program stores `TIMER(.000001)` in a DOUBLE 50 times, 1 ms apart
+- **THEN** some of the values are not whole milliseconds, where the old compiler's are all whole milliseconds;
+  `TIMER(.001)` stays whole milliseconds, and `TIMER(0)` raises error 5 (`DIVERGENCES-QB64PE.md` D-083,
+  `verification\v76_c1_timer_microseconds`)
+
 #### Scenario: A variable of the same name
 - **WHEN** a program uses a name such as `FREEFILE` or `TIMER` as a variable
 - **THEN** the compiler does what the old compiler does with it, as measured (a compile error where the name is

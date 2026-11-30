@@ -21,10 +21,10 @@ The title is any string expression, a fixed-length string included; `CALL _TITLE
 text from the window.
 <!-- src: language/console-and-window "Window built-ins are compiled"; tests\sandbox\window_title_handle; tests\corpus\screen\w01_window_builtins -->
 
-In a program with a window, `_TITLE$` cannot be trusted: after `_TITLE "Probe title"` it gave a string of the
-title's length, 11, whose bytes were not the title and changed from run to run. QB64pe's build does the same, as
-both use libqb's call.
-<!-- src: tests\sandbox\README.md -->
+In a program with a window, `_TITLE$` gives the title: after `_TITLE "Probe title"` it is "Probe title", and after
+`_TITLE ""` it is "". QB64pe's build gives a string of the title's length whose bytes are not the title and change
+from run to run (`DIVERGENCES-QB64PE.md` D-080).
+<!-- src: verification\v76_a1_title_readback; tests\sandbox\README.md -->
 
 ## Errors
 

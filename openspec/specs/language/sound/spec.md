@@ -346,6 +346,15 @@ samples, as the old compiler's program does.
   `_SNDNEW(-1024, 1, 16)`, each closed after
 - **THEN** each is 0, and `_MEMSOUND` of it a block of size 0, as with the old compiler
 
+### Requirement: _SNDCLOSE ends the sound's memory block
+`_SNDCLOSE` SHALL free the lock of a `_MEMSOUND` block of the sound on the program's thread, before it returns.
+The old compiler frees it later on the main loop's thread, where it can race the program's own `_MEM` locks
+(`DIVERGENCES-QB64PE.md` D-084).
+
+#### Scenario: The block after the close
+- **WHEN** a program runs `n = _SNDNEW(800, 1, 16, 8000): m = _MEMSOUND(n): _SNDCLOSE n: PRINT _MEMEXISTS(m)`
+- **THEN** it prints ` 0 `, where the old compiler's program prints `-1` (`verification\v76_d1_sndclose_memsound`)
+
 ### Requirement: Raw sound
 `_SNDOPENRAW` SHALL give a handle to a stream of samples; `_SNDRAW` and `_SNDRAWBATCH` SHALL queue samples on it,
 or on the default stream when no handle is given, and `_SNDRAWLEN` SHALL give the seconds still queued, as the old

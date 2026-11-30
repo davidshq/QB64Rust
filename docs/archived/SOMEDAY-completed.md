@@ -37,6 +37,20 @@ yet" and is now a compile error. The programs named pass and are on `tests\verif
 | P3 | extension-settings | Output to the source folder or a default folder; optimization, extra linker flags, logging, terminal choice | `qb64rust.build.outputFolder` (`project` or `source`), `qb64rust.build.optimize`, `qb64rust.build.extraLinkerFlags`, `qb64rust.run.terminal` (`integrated` or `external`), and `qb64rust.run.logLevel` with `logScopes`, `logHandlers` and `logFile`, which Run sets as the four `QB64PE_LOG_*` variables (2026-11-26). Extra C++ flags stay in `SOMEDAY.md`: the CLI has no option for them | `study\archive\06` |
 | P3 |  | Snippets for the blocks (`SUB`, `FUNCTION`, `SELECT CASE`, `TYPE`, `FOR`, `DO`, `IF`) | Nine snippets of our own, `vscode\snippets\qb64rust.code-snippets` (2026-11-26) | `DECISIONS.md` 2026-10-02 |
 
+## QB64pe behaviours to review
+
+Built 2026-11-29 (user: "implement the fixes"). Each is QB64pe's own fix after the reference, taken as a libqb edit
+of `tools\libqb\edits\`, with its `DIVERGENCES-QB64PE.md` row and a `verification\v76` program judged by our output
+in `tests\verification\diverged\`.
+
+| Priority | Group | Behaviour (as it was, as QB64pe) | What was built | Source |
+|---|---|---|---|---|
+| P2 | window | `_TITLE$` in a program with a window gave a string of the title's length whose bytes were not the title and changed from run to run (11 bytes after `_TITLE "Probe title"`) | The title is copied into a new string: D-080, edits `d080-*.edit`, `v76_a1_title_readback` | QB64pe `55a71ac61` (pull request 815); `tests\sandbox\README.md`, "Not read back" |
+|  | window, upstream | `_DROPPEDFILE$` of the last dropped file pointed at the name in a list it then cleared | The name is copied into a new string: D-081, edit `d081-droppedfile-copy.edit`. Not measured: a test cannot drop a file | QB64pe `108086a78` (pull request 786) |
+|  | window, upstream | `_ICON` from the program's thread queued the change and returned at once, so an image freed right after it was read once gone. Measured when built: "Invalid handle" at the next line, and no icon right after `_ICON` | `_ICON` waits until the window's thread has set the icon, while the main loop runs: D-082, edits `d082-*.edit`, `v76_b1_icon_freed`, `v76_b2_icon_screenhide` | QB64pe `9fdb51be7` |
+|  | upstream | `TIMER(accuracy)` was never finer than 1 ms | An accuracy finer than .001 reads microseconds; `TIMER` and `TIMER(.001)` are unchanged: D-083, edit `d083-timer-microseconds.edit`, `v76_c1_timer_microseconds` | QB64pe `c0dfe26ef` (pull request 798) |
+|  | sound, upstream | `_SNDCLOSE` left the `_MEM` of `_MEMSOUND` valid and freed its lock later on the main loop's thread, which can make unrelated `_MEM` blocks invalid (QB64pe issue 811) | `_SNDCLOSE` frees the lock itself, on the program's thread: D-084, edit `d084-sndclose-mem-lock.edit`, `v76_d1_sndclose_memsound` | QB64pe `996668229` (pull request 812) |
+
 ## Other ideas raised during the study
 
 | Priority | Group | Idea | What was built | Source |

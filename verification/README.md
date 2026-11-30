@@ -42,6 +42,8 @@ Linux recordings, and what each shows of Linux:
 - `v33_c03`, `c09`, `c10`: an exit code is its low 8 bits.
 - `v57_r*`: `RUN` of a program that is not there goes to the shell, which prints "not found", instead of error 53.
 - `v37`, `v58_e28`, `v63`: the library and console programs of their own lines above.
+- `v77_a1`: `KYBD:`, `CONS:` and `LPT1:` are ordinary files, colon included. Each opens in every mode and reads
+  back what was written, and the program removes them.
 
 **The wasm target** (OpenSpec change `wasm-console`). Nothing is recorded for it: a program built with
 `--target wasm` and run under Node is judged by the Linux recordings above. What its first whole-family run
@@ -613,6 +615,20 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   `b1`: recorded for the lint `pds-function`. The bare names of the BASIC PDS 7.1 functions `CURDIR$`, `DIR$`,
   `STACK` and `SAVEPOINT` build with no message, as variables that print `""` or 0. PDS 7.1 reads them as its
   functions (`qb45\q45_pds_bare_functions`).
+- `v76*`: QB64pe's fixes after the reference, taken as libqb edits (2026-11-29, `DIVERGENCES-QB64PE.md`
+  D-080 to D-084). Each is judged by our output in `tests\verification\diverged\`. `a1`: `_TITLE$` after
+  `_TITLE "Probe title"` has 11 bytes that are not the title. `b1`: right after `_ICON` of an image that is
+  then freed, the window has no icon (Windows' `WM_GETICON`), and "Invalid handle" is raised at the next line.
+  `b2`: `_ICON` in a `$SCREENHIDE` program returns, with no argument and with an image; judged by QB64pe's
+  recording, as our first form of D-082 hung there.
+  `c1`: `TIMER(.000001)` is a whole number of milliseconds in each of 50 reads; `TIMER(.001)` too, and
+  `TIMER(0)` and `TIMER(-1)` are error 5. `d1`: the block of `_MEMSOUND` still exists right after `_SNDCLOSE`,
+  and is gone .2 s later.
+- `v77*`: the open question of `studies\03` §10 (2026-11-29). `a1`: QuickBASIC's device names `KYBD:`, `CONS:` and
+  `LPT1:` opened `FOR OUTPUT`, `FOR INPUT` and `FOR BINARY`. On Windows every `OPEN` raises error 53, "File not
+  found", and makes no file. libqb's `gfs_open` passes the name to `CreateFileA`, and an error it does not map
+  becomes 53. `_FILEEXISTS("LPT1")` is true there, as Windows reserves the name. The recording machine had no
+  parallel port, and nothing is written to `LPT1:`.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

@@ -2961,6 +2961,15 @@ class AudioEngine {
                 soundHandles[handle]->rawStream->stop = true;  // signal miniaudio thread that we are going to end playback
             }
 
+            // Invalidate any memsound stuff now, on the program thread. The mem lock pool is not thread-safe, so the lock must not be freed later by
+            // Update() on the main loop thread. Also, a _MEM must not stay valid while its buffer is about to be freed on another thread
+            if (soundHandles[handle]->memLockOffset) {
+                auto memLock = (mem_lock *)soundHandles[handle]->memLockOffset;
+                soundHandles[handle]->memLockId = INVALID_MEM_LOCK;
+                soundHandles[handle]->memLockOffset = nullptr;
+                free_mem_lock(memLock);
+            }
+
             // Simply set the autokill flag to true and let the sound loop handle disposing the sound
             soundHandles[handle]->autoKill = true;
         }

@@ -152,6 +152,8 @@ v66_a21_play_x_varptrs	target: `PLAY` (-z --target wasm)
 v66_g06_left_out_sndnew	target: `_SNDNEW` (-z --target wasm)
 v68_g1_debug_chain	target: `$DEBUG` (-z --target wasm)
 v68_g2_debug_run	target: `$DEBUG` (-z --target wasm)
+v76_b1_icon_freed	target: `DECLARE DYNAMIC LIBRARY` (-z --target wasm)
+v76_d1_sndclose_memsound	target: `_SNDNEW` (-z --target wasm)
 # By hand (task 6.4), from the first whole-family run in the suites VM (2026-11-20); kept when the lines above
 # are written again.
 # target: words a page has no form of, in a window program (OpenSpec change wasm-window, design D8), found by

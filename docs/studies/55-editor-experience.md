@@ -5,9 +5,9 @@ extension or to add another extension. Part of BASIC is how easy and intuitive i
 100% easy and intuitive. I feel like maybe we need a side panel or a main panel or something? I'd like a panel of
 experts to consider what we might need and what it might look like. I'd like some mockups as well."
 
-It is a review, so it stays active until the user has answered §7 (`CLAUDE.md` working rule 7). Nothing here is
-decided and nothing is built. The recommendations are the panel's, which Claude role-played; none is the user's
-ruling.
+It is a review, so it stays active until the user has answered §7 (`CLAUDE.md` working rule 7). Questions 1 to 4
+are answered; 5 to 8 are open (§7). The recommendations are the panel's, which Claude role-played; none is the user's
+ruling. The answered questions moved to `archive\55-editor-experience-completed.md` on 2026-11-29.
 
 **The mockups are in `studies\55-mockups\index.html`.** Open the file in a browser. It has five screens, each a
 drawing of a VS Code window with numbered notes. They are drawings in HTML and CSS, not the extension.
@@ -177,20 +177,10 @@ VS Code extension (`DECISIONS.md`).
 
 ## 7. For the user to decide
 
-**Answered on 2026-11-25** (`DECISIONS.md`): question 1, one extension; question 2, yes; question 4, F5 keeps
-debugging. Question 3: a save dialog each time, as VS Code asks for any new file, and no folder of our own.
-Help gets no key, so F1 in mockup 2 is not built. The plan is the OpenSpec change `editor-side-panel`,
-set aside on 2026-11-26 as the commit `409312f7` on the branch `editor-side-panel` (`DECISIONS.md` 2026-11-26).
+Questions 1 to 4 were answered on 2026-11-25 (`DECISIONS.md`); they are in the archived part. The plan they led
+to, the OpenSpec change `editor-side-panel`, was set aside on 2026-11-26 as the commit `409312f7` on the branch
+`editor-side-panel` (`DECISIONS.md` 2026-11-26).
 
-1. **One extension or two?** The panel: one (§6).
-2. **Is the first step mockups 1, 2 and 3, as one OpenSpec change?** The panel: yes (§4).
-3. **Where does "New program" put its file?** A beginner should be asked nothing, but a build needs a file on
-   disk. The panel: a folder `QB64 Programs` in the user's documents, opened as the workspace, with a setting to
-   change it. The other ways: ask for a folder each time, as "New Project" does now, or keep the text unsaved
-   and ask at the first run.
-4. **What does F5 do?** Today it debugs. The teacher and the QB64 engineer: F5 runs, as in QBasic and the QB64pe
-   IDE. The VS Code extension engineer: VS Code's users expect F5 to debug and Ctrl+F5 to run. The panel: F5 runs
-   for QB64 files, Debug keeps its button, and a setting gives VS Code's way back.
 5. **The home page (mockup 4): later, or never?** The panel: not now. Ask again after a beginner has tried the
    walkthrough.
 6. **Running beside the code (mockup 5): measure it after `wasm-publish`?** The panel: yes, an hour's
@@ -208,7 +198,6 @@ set aside on 2026-11-26 as the commit `409312f7` on the branch `editor-side-pane
 - The exact manifest form of a webview view. The search's extract of the contribution-points page did not
   include it.
 - The size the reference pages and examples add to the extension package.
-- How plainly the compiler's messages read for a beginner's common mistakes. (Listed since, §9.)
 - The UX guideline pages were dated about five years old by the search. They may have changed.
 
 ## 9. The compiler's messages for twenty beginner's mistakes

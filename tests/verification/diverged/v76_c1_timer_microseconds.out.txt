@@ -1,0 +1,8 @@
+TIMER(.000001) finer than 1 ms:-1 
+TIMER(.001) not whole ms: 0 
+TIMER in a day:-1 
+error 5 
+after TIMER(0): 0 
+error 5 
+after TIMER(-1): 0 
+exit=0

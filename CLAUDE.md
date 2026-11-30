@@ -136,6 +136,14 @@ changing direction, design or scope.**
      *Why:* on 2026-11-06 Civil War Battleset's `make_scripts.py` and `play.py record` ran for about two and a
      half hours on the host. Nearly every battle ends in `SHELL "copy maxskors temp.$$$"`, and each one flashed a
      terminal window at the user while they worked (user: "they seem to [open terminal windows]").
+   - **A program left running comes from a build folder of its own** (user, 2026-11-29). A session that
+     leaves `qb64rust serve`, `qb64rust lsp` or any other build of this repo running in the background builds
+     it with `CARGO_TARGET_DIR=target/claude-<name>`, or runs a copy, never from `target\debug` or
+     `target\release`. Windows does not let cargo replace a running `.exe`, so the build of every other
+     session and of `check` fails ("failed to remove file … Access is denied"). `check` moves such a file
+     aside before cargo runs (`free_running_builds` in `tools\check\check.py`), but a bare `cargo test` does not.
+     *Why:* on 2026-11-29 a session's `target\debug\qb64rust.exe serve cws.bas --open` stayed running, and
+     `nextest` and `lists` failed in two runs of `just quick`.
    *Why:* on 2026-11-05 a session ran the whole corpus and two verification families on the host with
    `--trace-values`, eight jobs at once, while the user was working; network programs ask the user to allow them
    through the firewall (user: "that seems stupid").
@@ -185,7 +193,9 @@ changing direction, design or scope.**
    - **Upstream's new commits are reviewed at each merge into `main`** (user, 2026-11-12). Pull
      `..\QB64pe-latest` and read every commit since the one `STATUS.md` names as last reviewed. Give each commit
      one result: already the same here, wanted (a `SOMEDAY.md` row that names the commit), or not relevant.
-     Then update the commit named in `STATUS.md`.
+     Then update the commit named in `STATUS.md`. Add the wanted commits to the table of `UPSTREAM-REVIEW.md`,
+     and move the finished review to `docs\archived\UPSTREAM-REVIEW-completed.md`. When a wanted commit is
+     taken, remove its row from that table (user, 2026-11-29).
 8. **Where QB64pe's own result depends on the machine, do not build to match it bit for bit** (`studies\35` §3
     item 4, user, 2026-10-18). When the old compiler's value comes from the CPU or the libraries `qb64pe.exe` was
     built with (x87 instructions, the C runtime's math), take a well-defined value (correctly rounded, as D-026)

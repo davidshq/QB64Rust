@@ -21,7 +21,10 @@ ON TIMER([n,] seconds) subname [argument]
 
 ## Result
 
-The function: a SINGLE, from 0 to below 86400. `TIMER(.001)` rounds to thousandths of a second.
+The function: a SINGLE, from 0 to below 86400. `TIMER(.001)` rounds to thousandths of a second. An accuracy finer
+than .001 reads the clock in microseconds: stored in a DOUBLE, `TIMER(.000001)` is not a whole number of
+milliseconds. QB64pe's build starts from whole milliseconds for every accuracy (`DIVERGENCES-QB64PE.md` D-083).
+<!-- src: verification\v76_c1_timer_microseconds -->
 
 ## Behavior
 
@@ -60,6 +63,8 @@ still running. A timer event ends a `SLEEP`.
   - `PRINT TIMER("a") >= 0`: "`TIMER` needs a number".
   - `PRINT TIMER() >= 0`: "`TIMER` with empty parentheses".
   <!-- src: language/events "Rejected handler forms"; verification\v22_x124_timer_two_arguments; verification\v22_x125_timer_string; verification\v22_x126_timer_empty_parens -->
+- The function with an accuracy of 0 or less, `TIMER(0)` or `TIMER(-1)`, raises error 5 and gives 0.
+  <!-- src: verification\v76_c1_timer_microseconds -->
 - A missing `)` before `GOSUB` is a compile error with the note "Expected )".
   <!-- src: language/events "An event handler without its closing parenthesis" -->
 - `TIMER(1, 2)`, `TIMER("a")`, `TIMER()`, `TIMER = 1` and `TIMER` as a variable's name are compile errors.

@@ -2,7 +2,8 @@
 //! spec `compiler/project-init`). In a terminal it asks where the program goes and which data files it reads, and
 //! which file is the program when there are several; `--yes`, or an input or output that is not a terminal, takes
 //! the defaults. An option for each answer gives it without a question. In a folder with no `.bas` file it starts a
-//! new project, with the files "QB64: New Project" writes (design D7).
+//! new project, with the files "QB64: New Project" writes (design D7); `--vscode off`, or "no" to its question, leaves
+//! out `.vscode/settings.json` (`DECISIONS.md` 2026-11-29).
 //!
 //! The parts (design D3): [`Plan::read`] looks at the folder, [`Given`] holds the options, [`ask`] asks over any
 //! reader and writer so that the tests drive it with strings, [`Choice`] is the answers with their defaults,
@@ -20,7 +21,8 @@ use std::process::ExitCode;
 
 /// The usage of `qb64rust init` (spec `compiler/project-init`, "Init subcommand").
 pub const INIT_USAGE: &str = "usage: qb64rust init [<folder>] [--yes] [--main <file.bas>] [--output <folder>] \
-[--copy <file or folder>]... [--no-copy] [--keyword-case camel|upper|lower] [--fixes on|off] [--plan]    (writes \
+[--copy <file or folder>]... [--no-copy] [--keyword-case camel|upper|lower] [--fixes on|off] [--vscode on|off] \
+[--plan]    (writes \
 the folder's qb64rust.toml; in a terminal it asks where the program goes and which data files it needs, and --yes \
 takes the defaults; --plan prints what it would ask, as JSON)";
 
@@ -164,6 +166,8 @@ pub struct Given {
     pub copy: Option<Vec<String>>,
     pub keyword_case: Option<String>,
     pub fixes: Option<bool>,
+    /// `--vscode on|off`: whether a new project gets `.vscode/settings.json`.
+    pub vscode: Option<bool>,
 }
 
 /// The keyword cases `--keyword-case` takes, the default first.
@@ -179,8 +183,10 @@ pub struct Choice {
     pub copy: Vec<String>,
     pub keyword_case: &'static str,
     pub fixes: bool,
-    /// A new project: `main.bas` and `.vscode/settings.json` are written, and `encoding = "utf-8"` is set.
+    /// A new project: `main.bas` is written, and `encoding = "utf-8"` is set.
     pub new_project: bool,
+    /// `.vscode/settings.json` is written: a new project, unless `--vscode off` or the question said no.
+    pub vscode: bool,
 }
 
 impl Given {
@@ -215,6 +221,13 @@ impl Given {
                         "on" => true,
                         "off" => false,
                         other => return Err(format!("--fixes is on or off, not `{other}`")),
+                    });
+                }
+                "--vscode" => {
+                    g.vscode = Some(match value("on or off")?.as_str() {
+                        "on" => true,
+                        "off" => false,
+                        other => return Err(format!("--vscode is on or off, not `{other}`")),
                     });
                 }
                 _ if arg.starts_with('-') => return Err(format!("init does not know the option `{arg}`")),
@@ -292,6 +305,14 @@ impl Given {
                 .find(|k| *k == c)
                 .ok_or_else(|| format!("--keyword-case is camel, upper or lower, not `{c}`"))?,
         };
+        // The file makes VS Code save as UTF-8, which only a new project's `encoding` says its files are.
+        if self.vscode == Some(true) && !plan.new_project() {
+            return Err(
+                "--vscode on is only for a new project, a folder with no .bas file: it makes VS Code save the \
+                 files as UTF-8"
+                    .to_string(),
+            );
+        }
         Ok(Choice {
             main,
             output,
@@ -299,6 +320,7 @@ impl Given {
             keyword_case,
             fixes: self.fixes.unwrap_or(plan.new_project()),
             new_project: plan.new_project(),
+            vscode: plan.new_project() && self.vscode.unwrap_or(true),
         })
     }
 }
@@ -337,6 +359,14 @@ pub fn ask(plan: &Plan, given: &mut Given, input: &mut dyn BufRead, out: &mut dy
             )?;
             given.copy = Some(choose_some(&offered, input, out)?);
         }
+    }
+    if given.vscode.is_none() && plan.new_project() {
+        writeln!(out, "Will you edit the program in VS Code?")?;
+        let choices = [
+            "yes: write .vscode/settings.json, so that VS Code saves the files as UTF-8".to_string(),
+            "no: no .vscode folder".to_string(),
+        ];
+        given.vscode = Some(choose_one(&choices, input, out)? == 0);
     }
     Ok(())
 }
@@ -549,9 +579,9 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
     text
 }
 
-/// Writes the files of `c` into the folder of `plan`: `qb64rust.toml`, and for a new project `main.bas` and
-/// `.vscode/settings.json` first. Each file is created new, so that one made meanwhile is never overwritten; when
-/// one fails, what this call wrote is removed. The paths written, or an error that names the file.
+/// Writes the files of `c` into the folder of `plan`: `qb64rust.toml`, and for a new project `main.bas` and (unless
+/// `c.vscode` is off) `.vscode/settings.json` first. Each file is created new, so that one made meanwhile is never
+/// overwritten; when one fails, what this call wrote is removed. The paths written, or an error that names the file.
 ///
 /// The settings file is first read with every check a build makes, so that `init` never writes one that a build
 /// refuses: a `--copy ../shared`, or a `--copy maps` with `--output maps`, is the reader's message and nothing is
@@ -565,6 +595,8 @@ pub fn write(plan: &Plan, c: &Choice) -> Result<Vec<PathBuf>, String> {
     let mut files: Vec<(PathBuf, String)> = Vec::new();
     if c.new_project {
         files.push((folder.join("main.bas"), MAIN_BAS.to_string()));
+    }
+    if c.vscode {
         files.push((
             folder.join(".vscode").join("settings.json"),
             WORKSPACE_SETTINGS.to_string(),
@@ -869,7 +901,25 @@ mod tests {
         );
         let empty = folder(&[]);
         let c = choose(&Plan::read(empty.path(), None), Given::default()).unwrap();
-        assert!(c.fixes && c.new_project);
+        assert!(c.fixes && c.new_project && c.vscode);
+        // `--vscode`: off leaves the file out of a new project; on is refused for a program that exists.
+        assert_eq!(
+            args(&["--vscode", "no"]).unwrap_err(),
+            "--vscode is on or off, not `no`"
+        );
+        let (g, ..) = args(&["--vscode", "off"]).unwrap();
+        assert_eq!(g.vscode, Some(false));
+        let c = choose(&Plan::read(empty.path(), None), g.clone()).unwrap();
+        assert!(c.new_project && !c.vscode);
+        assert!(!choose(&Plan::read(one.path(), None), g).unwrap().vscode);
+        assert_eq!(
+            bad(Given {
+                vscode: Some(true),
+                ..Given::default()
+            }),
+            "--vscode on is only for a new project, a folder with no .bas file: it makes VS Code save the files as \
+             UTF-8"
+        );
     }
 
     /// Every combination of answers, for a folder with a program and for a new one.
@@ -895,6 +945,7 @@ mod tests {
                                 keyword_case,
                                 fixes,
                                 new_project,
+                                vscode: new_project,
                             });
                         }
                     }
@@ -1069,6 +1120,21 @@ mod tests {
         let one = folder(&["game.bas"]);
         let (_, out) = asked(&Plan::read(one.path(), None), Given::default(), "2\n");
         assert_eq!(out.matches('?').count(), 1, "{out}");
+        assert!(!out.contains("VS Code"), "a program that exists: {out}");
+        // A new project: where the program goes, then VS Code. Enter is yes; 2 is no; the option asks nothing.
+        let empty = folder(&[]);
+        let plan = Plan::read(empty.path(), None);
+        let (g, out) = asked(&plan, Given::default(), "\n\n");
+        assert!(out.contains("Will you edit the program in VS Code?"), "{out}");
+        assert_eq!(choose(&plan, g).unwrap(), choose(&plan, Given::default()).unwrap());
+        let (g, _) = asked(&plan, Given::default(), "\n2\n");
+        assert!(!choose(&plan, g).unwrap().vscode);
+        let given = Given {
+            vscode: Some(false),
+            ..Given::default()
+        };
+        let (_, out) = asked(&plan, given, "\n");
+        assert!(!out.contains("VS Code"), "{out}");
     }
 
     /// Spec "Init never overwrites", "A program that exists and a new project" and the ignore lines: the files of a
@@ -1108,6 +1174,19 @@ mod tests {
         std::fs::write(d.path().join(".vscode"), "a file\n").unwrap();
         assert!(write(&plan, &c).is_err());
         assert!(!d.path().join("main.bas").exists() && !d.path().join(SETTINGS_FILE).exists());
+
+        // `--vscode off`: `main.bas` and the settings file, and no `.vscode` folder.
+        let d = folder(&[]);
+        let plan = Plan::read(d.path(), None);
+        let off = Choice {
+            vscode: false,
+            ..c.clone()
+        };
+        assert_eq!(
+            write(&plan, &off).unwrap(),
+            [d.path().join("main.bas"), d.path().join(SETTINGS_FILE)]
+        );
+        assert!(!d.path().join(".vscode").exists());
 
         // A program that exists: only the settings file, and the lines of the output folder or of the program.
         let d = folder(&["game.bas", "GAME.CFG"]);

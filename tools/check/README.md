@@ -129,6 +129,13 @@ round. `just status` says "in the VM" for such a pass.
 clone's toolchain, `qb64rust`'s fallback, the report has one line saying so, with `qb64rust toolchain install`.
 The run goes on: the two are the same release.
 
+**A program still running from a build folder.** On Windows cargo cannot replace an `.exe` that a running program
+holds, such as a `qb64rust serve` left in the background, and the build fails with "failed to remove file … Access
+is denied". So before each cargo command on the host, `check` renames each such `.exe` of `target\debug` and
+`target\release` to `<name>.in-use-<n>`, which Windows allows, and says so in the step's log. The program goes on
+running. The next run deletes the renamed files whose program has ended. A bare `cargo test` does none of this
+(`CLAUDE.md` working rule 6, "A program left running comes from a build folder of its own").
+
 ## What stands
 
 Each step records its result in `target\check\<step>.json` with a fingerprint: SHA-256 over its command and over
