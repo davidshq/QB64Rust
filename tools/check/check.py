@@ -1786,8 +1786,22 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
         bad = execute(root, writers, True, "merge: the writers") if writers.run else 0
         plan = make_plan(root, MERGE, a.force, where=where)
         plan.vm_refusal = refusal
-        return execute(root, plan, True, a.what) or bad
-    return execute(root, plan, a.force, a.what)
+        return tidy(root, execute(root, plan, True, a.what) or bad)
+    return tidy(root, execute(root, plan, a.force, a.what))
+
+
+def tidy(root: Path, rc: int) -> int:
+    """After a run that ran steps, the clean-up of target/ that tools/clean/clean.py does at most once a day (user,
+    2026-12-01: run by hand, it never ran). It keeps what lets a run skip what stands (clean.py's PROTECTED). Only
+    in the tree this file is in, so that the tests' made-up trees are left alone; a failed clean-up changes nothing
+    in the run's result."""
+    if root.resolve() != ROOT:
+        return rc
+    try:
+        subprocess.run([sys.executable, str(root / "tools" / "clean" / "clean.py"), "--auto"], cwd=root, check=False)
+    except OSError as e:
+        print(f"clean-up of target/ not run: {e}")
+    return rc
 
 
 def choose_place(root: Path, what: str, asked: str | None, has_vm_steps: bool = True) -> tuple[str, str | None]:

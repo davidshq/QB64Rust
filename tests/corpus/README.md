@@ -55,19 +55,19 @@ Written by `python tools\legacy_tests\counts.py` (`tools\legacy_tests\README.md`
 and `slice.list` hold, and what the last full run of the release build gave.
 
 <!-- counts:corpus-membership -->
-`slice.list` names **498** tests (a program, or a script of a screen program: `<name>.<script>.keys`). By folder:
+`slice.list` names **499** tests (a program, or a script of a screen program: `<name>.<script>.keys`). By folder:
 
 | Folder | Programs | `.output` | `.err` | `.norun` | `.screen` | In `slice.list` |
 |---|---|---|---|---|---|---|
 | `runtime_comparison` | 261 | 235 | 20 | 2 | 0 | 236 |
-| `screen` | 83 | 83 | 0 | 0 | 83 | 92 |
+| `screen` | 84 | 84 | 0 | 0 | 84 | 93 |
 | `slice` | 170 | 170 | 0 | 0 | 0 | 168 |
 | `verification` | 2 | 2 | 0 | 0 | 0 | 2 |
 <!-- /counts:corpus-membership -->
 
 <!-- counts:corpus-results -->
-Last full run: 2026-11-21, compiler build `28d4348528ff`, folding on, `--jobs 8`, 50 min. Of 525 programs: **518 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 7 known failures (`target\legacy-tests\results-corpus.json`).
-`slice.list` judged in it (`--check-list`): **498 of 498** pass.
+Last full run: 2026-11-30, compiler build `49ee45b18b27`, folding on, `--jobs 8`, 10 min. Of 526 programs: **519 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 7 known failures (`target\legacy-tests\results-corpus.json`).
+`slice.list` judged in it (`--check-list`): **499 of 499** pass.
 <!-- /counts:corpus-results -->
 
 Kept by hand (recorded 2026-10-03; `slice` as each change added its programs):

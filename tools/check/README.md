@@ -26,6 +26,10 @@ the command that started it, and a second `check` that would run steps refuses w
 ended is taken over. Nothing in the project refuses a command or holds a session because a run has not
 happened.
 
+At the end of a run that ran steps, `check` runs `tools\clean\clean.py --auto`, which cleans up `target\` at most
+once a day (`target\check\clean.stamp`) and prints one line. It never removes what lets a run skip what stands:
+`target\check\`, the pass cache and the coverage records are in its `PROTECTED` list.
+
 **A run in a worktree.** `full` and `merge` run in a worktree of a commit, made beside the checkout
 (`git worktree add ../qb64rust-full HEAD`), where `..\QB64pe` and `..\qb45` are the same folders
 (`CLAUDE.md`, "Where things live"); elsewhere `check` refuses. For the next commit, `git checkout <commit>` in that

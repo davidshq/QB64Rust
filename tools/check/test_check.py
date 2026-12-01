@@ -1625,6 +1625,26 @@ class RunningBuilds(unittest.TestCase):
         self.assertIn(b"moved it aside to target/debug/qb64rust.exe.in-use-", log.getvalue())
 
 
+class Tidy(unittest.TestCase):
+    """The daily clean-up after a run (tools/clean/clean.py --auto)."""
+
+    def test_leaves_other_trees_alone_and_keeps_the_result(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(check.subprocess, "run") as run:
+            self.assertEqual(check.tidy(Path(tmp), 1), 1)
+            run.assert_not_called()
+
+    def test_runs_clean_in_its_own_tree(self):
+        with mock.patch.object(check.subprocess, "run") as run:
+            self.assertEqual(check.tidy(check.ROOT, 0), 0)
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[1:], [str(check.ROOT / "tools" / "clean" / "clean.py"), "--auto"])
+
+    def test_a_failed_clean_up_keeps_the_result(self):
+        with mock.patch.object(check.subprocess, "run", side_effect=OSError("no python")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check.tidy(check.ROOT, 3), 3)
+
+
 if __name__ == "__main__":
     os.environ.pop("QB64RUST_TOOLCHAIN_ROOT", None)
     unittest.main()

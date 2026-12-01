@@ -172,7 +172,7 @@ Speed (corpus and compile suites; the C++ build is most of each program's time):
     Makefile, the options and every file of the clone's internal/c that no build writes, by size
     and time); the program is still compiled by qb64rust, run and compared. For local runs (e.g.
     target/build-cache, about 2.4 MB per program); CI builds every program. At the run's end the
-    entries used longest ago are removed down to --build-cache-limit GB (default 20)
+    entries used longest ago are removed down to --build-cache-limit GB (default 10)
   * a run of qb64rust compiles with a copy of it, made at its start under target/test-bin/<hash>
     (compiler_copy.py), so that a build during the run changes nothing the run reads; the line
     "[compiler] <path> sha256 <hash> started <time>" names it, and the results file names the
@@ -3103,7 +3103,8 @@ def file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-BUILD_CACHE_LIMIT_GB = 20.0
+# tools/clean/clean.py prunes to the same limit (user, 2026-12-01: 10 GB).
+BUILD_CACHE_LIMIT_GB = 10.0
 # A `.part` file older than this is left by a build that was stopped (crates/driver/src/build.rs).
 STALE_PART_SECONDS = 86_400
 

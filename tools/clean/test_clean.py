@@ -91,6 +91,85 @@ class Clean(unittest.TestCase):
         _, lines = clean.run(self.target / "none", dry=False)
         self.assertEqual(lines, ["no target/ folder"])
 
+    def test_protected_folders_stay_however_old(self):
+        # Each holds what lets a run skip what stands, or what cannot be made again cheaply (user,
+        # 2026-12-01: "we aren't deleting things that will then make us need to rerun all the tests").
+        must_stay = {
+            "check", "pass-cache-2", "coverage", "qb64pe-copies", "qb64pe-clone", "qb64pe-root",
+            "qb64pe-build", "community", "release", "debug", "legacy-tests",
+        }
+        self.assertLessEqual(must_stay, clean.PROTECTED)
+        for name in sorted(clean.PROTECTED) + ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]:
+            touch(self.target / name / "deep" / "file", mtime=OLD)
+            os.utime(self.target / name / "deep", (OLD, OLD))
+            os.utime(self.target / name, (OLD, OLD))
+        clean.run(self.target, dry=False, now=time.time() + 365 * 86400)
+        for name in sorted(clean.PROTECTED) + ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]:
+            self.assertTrue((self.target / name).is_dir(), name)
+        for name in sorted(clean.PROTECTED - {"build-cache", "build-cache-nofold", "scratch", "test-bin"}):
+            self.assertTrue((self.target / name / "deep" / "file").is_file(), name)
+
+    def test_session_and_other_folders_go_when_old(self):
+        touch(self.target / "claude-old" / "debug" / "a.rlib", mtime=time.time() - 3 * 86400)
+        touch(self.target / "claude-new" / "debug" / "a.rlib")
+        touch(self.target / "probe-x" / "a.exe", mtime=OLD)
+        touch(self.target / "probe-new" / "a.exe")
+        touch(self.target / "m7-cpp-after" / "a.cpp", mtime=OLD)
+        _, lines = clean.run(self.target, dry=False)
+        self.assertFalse((self.target / "claude-old").exists())
+        self.assertTrue((self.target / "claude-new").is_dir())
+        self.assertFalse((self.target / "probe-x").exists())
+        self.assertFalse((self.target / "m7-cpp-after").exists())
+        self.assertTrue((self.target / "probe-new").is_dir())
+        self.assertFalse(any(d.name.endswith(".removing") for d in self.target.iterdir()))
+        self.assertTrue(any(l.startswith("session build folders") for l in lines))
+
+    @unittest.skipUnless(os.name == "nt", "only Windows tells a running executable")
+    def test_a_folder_with_a_running_program_stays(self):
+        # On 2026-12-01 a first version renamed and emptied such a folder: Windows lets the folder be renamed.
+        import shutil
+        import subprocess
+
+        exe = self.target / "claude-server" / "debug" / "py.exe"
+        exe.parent.mkdir(parents=True)
+        shutil.copy2(sys.executable, exe)
+        for f in (exe, exe.parent, exe.parent.parent):
+            os.utime(f, (OLD, OLD))
+        proc = subprocess.Popen([str(exe), "-c", "import time; time.sleep(60)"])
+        try:
+            time.sleep(0.5)
+            _, lines = clean.run(self.target, dry=False)
+            self.assertTrue(exe.is_file())
+            self.assertTrue(any("1 kept with a program running" in l for l in lines))
+        finally:
+            proc.kill()
+            proc.wait()
+        clean.run(self.target, dry=False)
+        self.assertFalse((self.target / "claude-server").exists())
+
+    def test_dry_run_keeps_session_and_other_folders(self):
+        touch(self.target / "claude-old" / "a", mtime=OLD)
+        touch(self.target / "probe-x" / "a", mtime=OLD)
+        clean.run(self.target, dry=True)
+        self.assertTrue((self.target / "claude-old" / "a").is_file())
+        self.assertTrue((self.target / "probe-x" / "a").is_file())
+
+    def test_auto_runs_once_a_day(self):
+        now = time.time()
+        self.assertIsNotNone(clean.auto(self.target, now))
+        self.assertFalse((self.target / "t1.log").exists())
+        touch(self.target / "t2.log")
+        self.assertIsNone(clean.auto(self.target, now + 3600))
+        self.assertTrue((self.target / "t2.log").is_file())
+        self.assertIsNotNone(clean.auto(self.target, now + clean.AUTO_SECONDS + 1))
+        self.assertFalse((self.target / "t2.log").exists())
+
+    def test_cache_limit_is_the_runners(self):
+        import run_legacy_tests
+
+        self.assertEqual(clean.cache_limit_gb(), run_legacy_tests.BUILD_CACHE_LIMIT_GB)
+        self.assertEqual(run_legacy_tests.BUILD_CACHE_LIMIT_GB, 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()

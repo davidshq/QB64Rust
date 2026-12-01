@@ -40,8 +40,20 @@ Part of the project rules. `CLAUDE.md` imports this file; the number is its work
      `target\release`. Windows does not let cargo replace a running `.exe`, so the build of every other
      session and of `check` fails ("failed to remove file … Access is denied"). `check` moves such a file
      aside before cargo runs (`free_running_builds` in `tools\check\check.py`), but a bare `cargo test` does not.
+     `tools\clean\clean.py` removes a `target\claude-*` folder two days after it was last written, unless a
+     program in it is still running (user, 2026-12-01).
      *Why:* on 2026-11-29 a session's `target\debug\qb64rust.exe serve cws.bas --open` stayed running, and
      `nextest` and `lists` failed in two runs of `just quick`.
-   *Why:* on 2026-11-05 a session ran the whole corpus and two verification families on the host with
-   `--trace-values`, eight jobs at once, while the user was working; network programs ask the user to allow them
-   through the firewall (user: "that seems stupid").
+   - **Downloads inside a Hyper-V VM or WSL on this machine can arrive corrupted: do not troubleshoot the
+     network** (user, 2026-12-01). The host's own downloads work.
+     - **A Hyper-V VM on the Default Switch always fails**, with `SEC_E_DECRYPT_FAILURE` from curl and from
+       `Invoke-WebRequest`: 12 tries on 2026-11-05 (`DECISIONS.md`) and 5 more on 2026-11-30, with the
+       adapter's offloads off too. Never download in one. The host downloads, and the file is copied in:
+       `Copy-Item -ToSession`, and `qb64rust toolchain install --from-zip` for the toolchain
+       (`tools\winvm\README.md`).
+     - **A clean Windows that must download uses Windows Sandbox**, whose network works: the toolchain came
+       down in 19 seconds there on 2026-12-01.
+     - **WSL fails at times**, with `BADSIG` or "Hash Sum mismatch" from `apt-get`: on 2026-10-28 and on
+       2026-11-30, while `apt-get` worked in the same distro on 2026-12-01. When it fails, stop and say so.
+       Try once more later, or run the check on GitHub. Do not change WSL's network settings.
+     - A download that failed for this reason is reported as not tested, never as a fault of the program.
