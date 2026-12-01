@@ -12,6 +12,9 @@ are released together under one version number.
   `SELECT CASE` that misses a member and has no `CASE ELSE`. `ENUMNAME$`, `ENUMVALID` and `FOR EACH c IN Hue`
   work on them. QB64pe cannot build a file that uses an extension (reference, chapters "Language extensions" and
   "Enums").
+- **The lint warning `sets-clock`.** `DATE$ =` and `TIME$ =`, which set the computer's clock in QuickBASIC 4.5,
+  do nothing in QB64, and QB64pe says nothing. The warning now points at each one (MANUAL, "Warnings about likely
+  mistakes").
 
 ## 0.4.0
 

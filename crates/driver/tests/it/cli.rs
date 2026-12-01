@@ -5649,6 +5649,7 @@ fn report_warnings_counts_by_code() {
          0      0  pds-function\n       \
          0      0  never-set\n       \
          0      0  single-fraction\n       \
+         0      0  sets-clock\n       \
          0      0  unused-variable\n       \
          0      0  empty-select\n       \
          0      0  duplicate-const\n       \

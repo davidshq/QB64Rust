@@ -29,6 +29,11 @@ The time is the machine's, so a program checks its form: 8 characters with `:` a
 `TIME$ = text$` compiles, and changes nothing: libqb's `sub_time` leaves the system's time as it was.
 <!-- src: language/builtin-statements "DATE$ and TIME$ as statements"; verification\v58_s03_date_time; tests\corpus\slice\s159_builtins_last; tests\reference\examples\time-str_1 -->
 
+QB 4.5 set the computer's time with it. Each `TIME$ =` gets the lint warning `sets-clock`
+([Lints](../chapters/lints.md)). A program that set `TIME$ = "00:00:00"` to time something keeps
+`start! = TIMER` and subtracts instead.
+<!-- src: compiler/lints "A statement that sets the clock"; tests\frontend\lints_sets_clock_warnings -->
+
 ## Errors
 
 - A value that is not a string is a compile error.

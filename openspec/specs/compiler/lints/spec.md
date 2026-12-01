@@ -24,7 +24,7 @@ the error summary, and never changing the exit status or the executable. A lint 
 A warning of `used-once`, `unused-procedure`, `unused-label`, `hides-shared` or `unreachable` SHALL be given
 only when the place it points to is in the file being compiled, not in a file that file includes with
 `$INCLUDE`. The place of each lint is named in its own requirement. QB64pe's warnings SHALL be given wherever
-QB64pe gives them, included files too. `undeclared-utf8`, `pds-function`, `never-set` and `single-fraction`
+QB64pe gives them, included files too. `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction` and `sets-clock`
 SHALL be given for any file of the program.
 
 #### Scenario: A toolbox include
@@ -37,7 +37,7 @@ SHALL be given for any file of the program.
 
 ### Requirement: Codes
 Each lint warning SHALL carry a code: `used-once`, `unused-procedure`, `unused-label`, `hides-shared`,
-`unreachable`, `undeclared-utf8`, `pds-function`, `never-set` or `single-fraction` for ours, and `unused-variable`, `empty-select`, `duplicate-const` or
+`unreachable`, `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction` or `sets-clock` for ours, and `unused-variable`, `empty-select`, `duplicate-const` or
 `debug-incompatible` for QB64pe's. No other warning SHALL carry a code.
 
 #### Scenario: The code of a lint
@@ -248,6 +248,22 @@ this warning SHALL NOT get `used-once`.
 #### Scenario: Another name
 - **WHEN** a program prints `curdir`, with no `$`
 - **THEN** it gets no `pds-function` warning
+
+### Requirement: A statement that sets the clock
+In QB 4.5, `DATE$ = text$` set the computer's date and `TIME$ = text$` its time. QB64pe builds both to do
+nothing, with no message: libqb's `sub_date` and `sub_time` are stubs. Each such statement SHALL get the warning
+``` `DATE$ =` does not change the date: a QB64 program cannot set the computer's clock, so `DATE$` still gives
+today's date ```, or ``` `TIME$ =` does not change the time: a QB64 program cannot set the computer's clock, so
+`TIME$` and `TIMER` still give the computer's time. To time something, keep `TIMER` in a variable and subtract
+```, at the statement, in any letter case. Reading `DATE$` or `TIME$` SHALL get no warning.
+
+#### Scenario: A stopwatch from QB 4.5
+- **WHEN** a program has `TIME$ = "00:00:00"` and later prints `TIME$`
+- **THEN** the assignment gets the `TIME$ =` warning and the `PRINT` gets none
+
+#### Scenario: In a SUB of an included file
+- **WHEN** a SUB in an included `.bm` file has `DATE$ = "01-01-1990"`
+- **THEN** that statement gets the `DATE$ =` warning
 
 ### Requirement: A local variable that is never set
 A scalar variable of a SUB or FUNCTION, made by `DIM`, `STATIC` or its first use, that is read but that no

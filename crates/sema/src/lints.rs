@@ -34,6 +34,8 @@ pub const PDS_FUNCTION: &str = "pds-function";
 pub const NEVER_SET: &str = "never-set";
 /// A SINGLE variable set to a fraction that a SINGLE cannot hold exactly, in a product stored into an integer.
 pub const SINGLE_FRACTION: &str = "single-fraction";
+/// `DATE$ =` or `TIME$ =`, which QB 4.5 used to set the computer's clock and which QB64 builds to do nothing.
+pub const SETS_CLOCK: &str = "sets-clock";
 
 /// QB64pe's "Unused variable" (design D11).
 pub const UNUSED_VARIABLE: &str = "unused-variable";
@@ -55,6 +57,7 @@ pub const CODES: &[&str] = &[
     PDS_FUNCTION,
     NEVER_SET,
     SINGLE_FRACTION,
+    SETS_CLOCK,
     UNUSED_VARIABLE,
     EMPTY_SELECT,
     DUPLICATE_CONST,
@@ -90,6 +93,7 @@ pub(crate) fn run(prog: &Program, parsed: &ParsedProgram, map: &SourceMap, main:
     // included files.
     let mut likely_bugs = never_set(prog, map, &inactive, &pds_vars, &set);
     likely_bugs.extend(single_fractions(prog, map));
+    likely_bugs.extend(sets_clock(prog));
     for (span, code, msg) in likely_bugs {
         diags.push(Diagnostic::lint(span, code, msg));
     }
@@ -286,6 +290,35 @@ fn pds_functions(prog: &Program, map: &SourceMap, set: &HashSet<VarId>) -> (Vec<
     }
     out.sort_by_key(|(at, _, _)| (at.file, at.start));
     (out, reported)
+}
+
+/// `sets-clock` (spec `compiler/lints`, "A statement that sets the clock"): each `DATE$ =` and `TIME$ =`. In QB
+/// 4.5 they set the computer's clock; QB64pe builds them to do nothing (libqb's `sub_date` and `sub_time` are
+/// stubs, `verification\v58_s03_date_time`), and so does QB64Rust. Given in any file, as `pds-function` is: a port's
+/// code may be all in included files.
+fn sets_clock(prog: &Program) -> Vec<Lint> {
+    let mut out = Vec::new();
+    each_list(prog, &mut |list| {
+        for s in list {
+            let StmtKind::Builtin { id, .. } = &s.kind else {
+                continue;
+            };
+            let msg = match id.get().callname {
+                "sub_date" => {
+                    "`DATE$ =` does nothing in QB64: it does not change the computer's clock, so `DATE$` still gives \
+                     today's date"
+                }
+                "sub_time" => {
+                    "`TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER` \
+                     still give the computer's time. To time something, keep `TIMER` in a variable and subtract"
+                }
+                _ => continue,
+            };
+            out.push((s.span, SETS_CLOCK, msg.to_string()));
+        }
+    });
+    out.sort_by_key(|(at, _, _)| (at.file, at.start));
+    out
 }
 
 /// `never-set` (spec `compiler/lints`, "A local variable that is never set"): a scalar `DIM`, `STATIC` or implicit

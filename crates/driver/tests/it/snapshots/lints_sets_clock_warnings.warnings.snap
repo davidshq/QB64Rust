@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+lints_sets_clock_warnings.bas:9:1: warning: `DATE$ =` does nothing in QB64: it does not change the computer's clock, so `DATE$` still gives today's date
+lints_sets_clock_warnings.bas:10:1: warning: `TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER` still give the computer's time. To time something, keep `TIMER` in a variable and subtract
+lints_sets_clock_warnings.bas:11:1: warning: `TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER` still give the computer's time. To time something, keep `TIMER` in a variable and subtract
+lints_sets_clock_warnings.bas:12:17: warning: `TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER` still give the computer's time. To time something, keep `TIMER` in a variable and subtract
+lints_sets_clock_warnings.bas:18:5: warning: `DATE$ =` does nothing in QB64: it does not change the computer's clock, so `DATE$` still gives today's date
+inc/sets_clock.bi:2:1: warning: `TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER` still give the computer's time. To time something, keep `TIMER` in a variable and subtract

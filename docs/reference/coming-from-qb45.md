@@ -20,6 +20,7 @@ See also [Coming from QB64pe](coming-from-qb64pe.md) for QB64Rust's own changes.
 | Strings | Negative lengths in `LEFT$` and `RIGHT$` give an empty string. The string size limit is much larger; an over-limit concatenation clears its target after raising error 5. |
 | Records and files | Record-to-record `LSET` is unsupported. Assignment to a `FIELD` string does not permanently detach it. Embedded quotes can change how `INPUT #` splits fields. |
 | Error recovery | A failed numeric `READ` sets its target to 0. Some other failed assignments also change their targets. |
+| Clock | `DATE$ =` and `TIME$ =` compile but do not change the computer's clock, so `DATE$`, `TIME$` and `TIMER` still give its date and time. The lint `sets-clock` points at each one. To time something, keep `TIMER` in a variable and subtract. |
 | Music | `PLAY` accepts a wider tempo and octave range, but background-music events (`ON PLAY`, `PLAY ON/OFF/STOP`) are unsupported. |
 | Other syntax | `ON n GOTO/GOSUB` with `n > 255` continues instead of raising error 5. Unary `+` before a variable and some doubled signs are rejected. Named `COMMON` blocks (`COMMON SHARED /name/ x`) are rejected: use `DIM SHARED`. |
 
