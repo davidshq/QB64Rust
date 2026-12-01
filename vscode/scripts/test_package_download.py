@@ -159,10 +159,15 @@ class LinuxPackagesInTheManual(unittest.TestCase):
 
 
 def usage_text():
-    """The usage text of `qb64rust --help`, read from the driver's main.rs."""
-    source = (pz.REPO / "crates" / "driver" / "src" / "main.rs").read_text(encoding="utf-8")
-    m = re.search(r'const USAGE: &str = "(.*?)";', source, re.DOTALL)
-    return m.group(1)
+    """The usage texts of `qb64rust --help` and of its subcommands' `--help` (`init`, `serve`, `toolchain`,
+    `convert`), read from the driver's `*_USAGE` constants. An option the manual names for `qb64rust init` is in
+    `INIT_USAGE` only."""
+    src = pz.REPO / "crates" / "driver" / "src"
+    texts = []
+    for name in ("main.rs", "init.rs"):
+        source = (src / name).read_text(encoding="utf-8")
+        texts += re.findall(r'const \w*USAGE: &str = "(.*?)";', source, re.DOTALL)
+    return "\n".join(texts)
 
 
 def manual_names(manual):
@@ -190,7 +195,10 @@ class Manual(unittest.TestCase):
         self.assertIn("qb64rust toolchain path", names)
         for name in sorted(names):
             if name.startswith("qb64rust "):
-                self.assertIn(name, usage)
+                # `qb64rust init game`: the third word is the folder of `qb64rust init [<folder>]`.
+                sub = name.rsplit(" ", 1)[0]
+                if f"{sub} [<" not in usage:
+                    self.assertIn(name, usage)
             else:
                 self.assertRegex(usage, rf"(?<![\w-]){re.escape(name)}(?![\w-])", name)
 
