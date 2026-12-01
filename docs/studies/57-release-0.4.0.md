@@ -48,7 +48,7 @@ release notes.
 | 6 | **Fix the blockers** of steps 2 to 5, each with its usual records. | | By finding |
 | 7 | **Merge into `main`**: `just merge` in the suites VM, and the review of QB64pe's commits since `35f943174`. | A regression on Windows or Linux | Suites VM |
 | 8 | **Build a release candidate.** The version is already 0.4.0: it is asked about and set when the merge of step 7 starts (`CLAUDE.md` working rule 7). Then `release-vsix.yml` is started by hand. Started so, it publishes nothing and keeps the four files. | A packaging fault | CI |
-| 9 | **Check the four files.** Each is scanned for private paths and checked by `tools\licenses\check.py`. The five games are built with the candidate's `qb64rust` and played by their `tests\play.py`. | Private data, a missing notice, a regression in a real program | Host |
+| 9 | **Check the four files.** Each is scanned for private paths and checked by `tools\licenses\check.py`. The games are built with the candidate's `qb64rust` and played by their `tests\play.py`, except Civil War Strategy, which uses `ENUM` since its commit `5915138` (user, 2026-11-30); the original game is `tests\programs\civil-war-strategy`, which the suites run. | Private data, a missing notice, a regression in a real program | Host |
 | 10 | **The clean-machine check.** On a Windows VM and a Linux VM with no QB64pe and no toolchain: install the `.vsix` and the compiler download, fetch the toolchain, then build, run and debug a program. Also an upgrade from 0.3.0, with a project that has a `build` folder. | An install fault that no suite sees | VMs; the user for the VS Code part |
 | 11 | **Tag.** The user pushes `vscode-v0.4.0`. Then the release's four assets are checked, and `..\qb64rust-website` is built at the tag. | | CI |
 
@@ -161,6 +161,20 @@ records may be older than a pass there. Step 7 must show each one passing, or ex
 The features `README.md` lists each have a suite. The claim about the dialect is the finding above.
 `vscode\README.md` and `QUICKSTART.md` were not traced sentence by sentence; step 10 walks through
 `QUICKSTART.md` on a clean machine.
+
+### Step 8, the release candidate (2026-11-30): two stale tests, both blockers
+
+`release-vsix.yml` on `main` at `feb7de2d` failed on Windows and Linux, and so did `vscode-extension.yml`,
+which had not run since 2026-11-13. Neither failure is in the compiler or the extension:
+
+- `test_manual_names_only_usage_options` (`vscode\scripts\test_package_download.py`) checked the options that
+  `MANUAL.md` names against `qb64rust --help` only. The options of `qb64rust init` that commit `d16ee31f`
+  added to the manual, such as `--keyword-case`, are in `qb64rust init --help`. The test now reads every
+  `*_USAGE` text, and takes `qb64rust init game` as `init` with a folder.
+- `newProject.test.ts` expected the fix list of a new project to end with `bit-number-check`. Since the ninth
+  fix, `quickbasic-argument-errors` (2026-11-29), it ends with that one.
+
+No `check` step runs either test, so `just merge` could not find them.
 
 ## 5. The panel's view
 
