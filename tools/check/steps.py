@@ -306,8 +306,8 @@ STEPS: tuple[Step, ...] = (
         BUILT
         + (
             "docs/reference/**",
-            "docs/DIVERGENCES-QB64PE.md",
-            "docs/DIVERGENCES-QB45.md",
+            "docs/divergences/DIVERGENCES-QB64PE.md",
+            "docs/divergences/DIVERGENCES-QB45.md",
             # A family's line, which a page's source `v22` names (reference.py, VERIFICATION_README).
             "verification/README.md",
             "tests/reference/**",

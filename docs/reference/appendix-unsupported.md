@@ -3,7 +3,7 @@
 <!-- Written by tools/reference/reference.py render; do not edit. -->
 
 The forms QB64pe accepts that QB64Rust still rejects with "not supported yet", and the forms it builds
-that no test runs, from `docs/SOMEDAY.md` ("Deferred QB64pe features", where each row says why it
+that no test runs, from `docs/todo/SOMEDAY.md` ("Deferred QB64pe features", where each row says why it
 waits). 33 rows.
 
 | Group | Form |

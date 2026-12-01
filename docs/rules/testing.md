@@ -1,0 +1,47 @@
+# Rules: testing
+
+Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number.
+
+6. **Testing.** Run `cargo test -p <crate>` on what you touched while working. Run `just quick` in the background
+   before handing over files to stage, and say what ran, what stood and why. `just full` runs in a worktree of the
+   commit, started by the user; `just merge` there before a merge into `main`. Read a run's output from its log; never start a run again to read it.
+   - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
+     whole verification family, or more than about 20 programs, by `check` or by calling
+     `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so
+     that `suites.ps1` takes it to `qb64rust-suites`. A step named alone without `--where vm` runs on the host.
+     If the run cannot be done there (an option `check` does not pass, such as `--trace-values`), ask the user
+     first. On the host stay `cargo test -p`, `just quick` and a few programs named one by one.
+     One exception: runs in a browser of the wasm target (`tools\wasm\browser.mjs`) may be large on the host,
+     since the VM has no Chrome and the launcher opens no window and no port (user, 2026-11-21).
+   - **Never run a program on the host that can make Windows ask the user something.** This covers network
+     programs: one that opens a port makes Windows Defender Firewall ask for permission, and every new build is a
+     new executable, so it asks again. These are the programs whose `.external` sidecar starts with `network:`
+     (for example `s141_tcp_loopback` and `v63_d1_statuscode_closed`). The runner skips them on a Windows host
+     and runs them in the suites VM (`QB64RUST_ALLOW_NETWORK=1`, set by `check`). Claude never sets that
+     variable on the host; the user may, for example to record network programs with `qb64pe`. A new program
+     that calls `_OPENHOST` or `_OPENCLIENT` needs the sidecar; `inputs::network_programs_are_marked` checks it.
+     One exception: a program that listens on `127.0.0.1` only, such as `qb64rust serve` and its test
+     `serve_answers_on_the_loopback_address`, may run on the host: Windows asked nothing when one did (user's
+     answer, 2026-11-25; `DECISIONS.md`).
+   - **A game port's own `tests\play.py` is not such a run** (user, 2026-11-06; D7 of Civil War Battleset's `docs\port-study.md`). The scripts of
+     World War 2 and Civil War Battleset run on the host, on a desktop of their own that the user never sees,
+     with `--jobs 4`. They open no window and run no network program.
+   - **The hidden desktop does not hide `SHELL`.** A program that runs `SHELL` starts a `cmd.exe`, and its
+     console window shows on the user's desktop. So a game port's scripts may run on the host only when no
+     `SHELL` can run under them (a hook in the port's `SCRIPT.BM`, or `SHELL _HIDE`). Before a long run, check
+     it with one script on the host that reaches a `SHELL`. The same check goes for any other program run on
+     the host that may start a child process.
+     *Why:* on 2026-11-06 Civil War Battleset's `make_scripts.py` and `play.py record` ran for about two and a
+     half hours on the host. Nearly every battle ends in `SHELL "copy maxskors temp.$$$"`, and each one flashed a
+     terminal window at the user while they worked (user: "they seem to [open terminal windows]").
+   - **A program left running comes from a build folder of its own** (user, 2026-11-29). A session that
+     leaves `qb64rust serve`, `qb64rust lsp` or any other build of this repo running in the background builds
+     it with `CARGO_TARGET_DIR=target/claude-<name>`, or runs a copy, never from `target\debug` or
+     `target\release`. Windows does not let cargo replace a running `.exe`, so the build of every other
+     session and of `check` fails ("failed to remove file … Access is denied"). `check` moves such a file
+     aside before cargo runs (`free_running_builds` in `tools\check\check.py`), but a bare `cargo test` does not.
+     *Why:* on 2026-11-29 a session's `target\debug\qb64rust.exe serve cws.bas --open` stayed running, and
+     `nextest` and `lists` failed in two runs of `just quick`.
+   *Why:* on 2026-11-05 a session ran the whole corpus and two verification families on the host with
+   `--trace-values`, eight jobs at once, while the user was working; network programs ask the user to allow them
+   through the firewall (user: "that seems stupid").

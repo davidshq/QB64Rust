@@ -262,7 +262,7 @@ EMSDK_ENV = "QB64RUST_EMSDK_ROOT"
 
 def emsdk_root(root: Path) -> Path:
     """The Emscripten SDK of the wasm steps (OpenSpec change wasm-console, design D8): QB64RUST_EMSDK_ROOT, else
-    `emsdk` beside the checkout, where CLAUDE.md says it is installed. The suites VM gets a copy at the same path."""
+    `emsdk` beside the checkout, where docs/LAYOUT.md says it is installed. The suites VM gets a copy at the same path."""
     env = os.environ.get(EMSDK_ENV)
     return Path(env) if env else root.parent / "emsdk"
 
@@ -1594,7 +1594,7 @@ def no_clone(root: Path) -> str | None:
         return None
     return (
         f"no reference clone at {clone.as_posix()}: a worktree goes beside the checkout, so that ../QB64pe and "
-        "../qb45 are the same folders (CLAUDE.md, \"Where things live\")."
+        "../qb45 are the same folders (docs/LAYOUT.md, its rows of the folders beside the repo)."
     )
 
 

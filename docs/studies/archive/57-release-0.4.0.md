@@ -222,6 +222,63 @@ which had not run since 2026-11-13. Neither failure is in the compiler or the ex
 
 No `check` step runs either test, so `just merge` could not find them.
 
+The fixes are commit `fb2d1490`, merged as pull request 37 into `main` at `1a732ef7`. Both trees are the
+same. On `fb2d1490`, `release-vsix.yml` (run 46546841329) and `vscode-extension.yml` passed, so that run's four
+files are the candidate.
+
+### Step 9, the four files (2026-12-01): no finding
+
+`tools\licenses\check.py` passes for each of the four files. A scan of every file inside them found no path,
+user name or host name of the machines here. It matched 14 places, all in third-party text: a comment of
+libqb's `filesystem.cpp` that names the Windows temp folder under `%USERPROFILE%`, a URL in `tinyfiledialogs.h`, and a
+sample path in the readme of the npm package `safer-buffer`. The games were not played with the candidate.
+
+### Step 10, the clean-machine check (2026-12-01): passes, without interactive debugging
+
+In the WSL distro `qb64rust-clean`, an Ubuntu 24.04.5 with no compiler, the steps of `QUICKSTART.md` "Install it
+on Linux" were followed with the candidate's `qb64rust-linux-x64-0.4.0.tar.gz`:
+
+- Before the packages, `qb64rust toolchain install` exits with 1 and names the `apt-get` line to run.
+- After `apt-get install` of that line and `lldb-20`, it says "the system toolchain is used, nothing to
+  install: /usr/bin" and exits with 0.
+- A `$CONSOLE:ONLY` program builds in 11 seconds, is written next to its source, and prints its three lines.
+  `QUICKSTART.md`'s windowed `hello.bas` was not built, since WSL would open its window on the user's desktop.
+- `PRINT (2 + 3` gives the error "expected `)`" at `bad.bas:1:13`, and exit status 1.
+
+An earlier try, on 2026-11-30, stopped when `apt-get` could not fetch its packages.
+
+On Windows, in Windows Sandbox (a clean Windows with a network, thrown away after), a script ran these steps:
+
+- VS Code 1.148.0, from its zip, installs `qb64rust-win32-x64-0.3.0.vsix` and then the candidate's 0.4.0 over
+  it. Both installs succeed, and the extension lists as `qb64rust.qb64rust@0.4.0`.
+- The extension's compiler runs `toolchain install`. It downloads llvm-mingw `20260922`, checks and unpacks it
+  in 19 seconds.
+- `qb64rust-win-x64-0.4.0.zip` unpacked: `toolchain install` says "installed already". The console program builds in
+  24 seconds, is written next to its source as `hello.exe`, and prints its three lines. `PRINT (2 + 3` gives the
+  same error as on Linux, with exit status 1.
+
+On Linux, VS Code 1.148.0's tarball in the same distro installs the 0.3.0 `.vsix` and then 0.4.0 over it. The
+installed compiler keeps its execute bits (`-rwxr-xr-x`), and with the extension's copy of `bundle/libqb` given
+as `--libqb-root`, it builds and runs the program.
+
+In each `.vsix`, `bundle\bin\qb64rust` and `bundle\libqb` are the same bytes as in that platform's download.
+Run alone, without `--libqb-root`, the bundled compiler finds no `libqb`, since it looks in `bundle\bin\libqb`.
+That is not a fault: the extension always passes its prepared copy (`vscode\src\buildPlan.ts`).
+
+Not covered: debugging in VS Code's window, which a script cannot click through. The extension's own tests start
+no debug session. The debug adapter is tested only by `crates\dap\tests\it` (`session.rs` and `proxy.rs`, 32
+tests in the suites), not from VS Code on a clean machine.
+
+### Step 11, the tag (2026-12-01): released
+
+The user pushed `vscode-v0.4.0` on `1a732ef7`. `release-vsix.yml` (run 46707756580) passed on Windows and Linux
+and published the release with its four files. Its notes have the sections "The compiler" and "The VS Code
+extension". The four released files pass `tools\licenses\check.py`, and the scan finds the same 14 third-party
+matches as in the candidate. The Linux compiler is the same bytes as the candidate's. The Windows `qb64rust.exe`
+has the same size and differs in 28 bytes, as each MSVC build stamps its own time and debug ID. Its `libqb` is the
+same, and it builds and runs a program. The website was published at the tag (`pages.yml`, run 46708892059), and
+its pages say "Documentation for version 0.4.0."
+
 ## 5. The panel's view
 
 - **Pragmatic engineer:** steps 2 and 10 find what the suites cannot. No gate beyond these eleven.

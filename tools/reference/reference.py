@@ -48,8 +48,8 @@ SPECS = Path("openspec/specs")
 # `compiler/extensions` (OpenSpec change extensions-switch-enum): the switch that turns the language extensions on.
 LANGUAGE_SPECS = ("compiler/pipeline", "compiler/fixes", "compiler/lints", "compiler/wasm-target", "compiler/extensions")
 CALLSITE = Path("tests/callsite")
-DIVERGENCES = (Path("docs/DIVERGENCES-QB64PE.md"), Path("docs/DIVERGENCES-QB45.md"))
-SOMEDAY = Path("docs/SOMEDAY.md")
+DIVERGENCES = (Path("docs/divergences/DIVERGENCES-QB64PE.md"), Path("docs/divergences/DIVERGENCES-QB45.md"))
+SOMEDAY = Path("docs/todo/SOMEDAY.md")
 VERIFICATION_README = Path("verification/README.md")
 # The recorded programs searched for a word, by folder (recursively for the corpus).
 PROGRAM_DIRS = (
@@ -1008,7 +1008,7 @@ def unsupported_md() -> str:
         GENERATED_NOTE,
         "",
         "The forms QB64pe accepts that QB64Rust still rejects with \"not supported yet\", and the forms it builds",
-        "that no test runs, from `docs/SOMEDAY.md` (\"Deferred QB64pe features\", where each row says why it",
+        "that no test runs, from `docs/todo/SOMEDAY.md` (\"Deferred QB64pe features\", where each row says why it",
         f"waits). {len(rows)} rows.",
         "",
         "| Group | Form |",

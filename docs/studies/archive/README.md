@@ -108,6 +108,12 @@ Studies whose questions are all answered and whose outcomes are built or are `SO
 |---|---|---|
 | `49-language-reference-plan.md` | The plan for a language reference (2026-11-11): what it holds, the sources a page may be written from, the layout of a page, the tool that checks it, the batches, and five questions | `docs\reference\`; `tools\reference\README.md`; the spec `testing/language-reference`; the change `language-reference`, archived 2026-11-12; `DECISIONS.md` 2026-11-11 |
 
+## Archived 2026-12-01
+
+| File | Content | Where its outcome lives |
+|---|---|---|
+| `57-release-0.4.0.md` | The release of 0.4.0 (2026-11-30): what blocks a release, eleven steps from the scope freeze to the tag, the findings of each step, the panel's view and the user's five answers | The tag `vscode-v0.4.0` and its GitHub release, released 2026-12-01; the release rule in `docs\rules\release.md` and `DECISIONS.md` 2026-12-01 |
+
 ## Closed records
 
 | File | Content (`study\00`'s document map until 2026-10-18) |

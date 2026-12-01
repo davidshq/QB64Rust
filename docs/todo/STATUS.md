@@ -27,9 +27,8 @@ A question left open is put again at the next merge into `main`.
 
 ## Next
 
-- **Release 0.4.0** (`studies\57`): its steps 2 to 11, and its findings in §4.
 - **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `35f943174`
-  (`docs\UPSTREAM-REVIEW.md`).
+  (`docs\todo\UPSTREAM-REVIEW.md`).
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Flaky tests

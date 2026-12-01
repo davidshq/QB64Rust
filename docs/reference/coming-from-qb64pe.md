@@ -1,7 +1,7 @@
 # Coming from QB64pe
 
 QB64Rust follows QB64pe 4.7.0. These are the main intentional differences to watch for when moving a program over.
-The [divergence register](../DIVERGENCES-QB64PE.md) has the full list and details of each change.
+The [divergence register](../divergences/DIVERGENCES-QB64PE.md) has the full list and details of each change.
 
 | Area | What differs in QB64Rust |
 |---|---|

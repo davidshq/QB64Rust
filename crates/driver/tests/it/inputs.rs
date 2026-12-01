@@ -792,7 +792,7 @@ fn verification_lists_are_exact() {
     // `known-output`, design D2): the program is on pass.list, and its `.divergences` names rows of
     // DIVERGENCES-QB64PE.md, which keep the reason its known.list row gave.
     #[expect(clippy::disallowed_methods, reason = "a Markdown table, not BASIC source")]
-    let doc = std::fs::read_to_string(repo().join("docs/DIVERGENCES-QB64PE.md")).unwrap();
+    let doc = std::fs::read_to_string(repo().join("docs/divergences/DIVERGENCES-QB64PE.md")).unwrap();
     let rows: Vec<String> = doc
         .lines()
         .filter_map(|l| l.strip_prefix("| D-"))

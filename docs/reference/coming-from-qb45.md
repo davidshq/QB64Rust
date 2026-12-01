@@ -1,7 +1,7 @@
 # Coming from QuickBASIC 4.5
 
 QB64Rust follows QB64pe, so some QuickBASIC 4.5 behavior differs. These are the main things to watch for.
-The [QB45 divergence register](../DIVERGENCES-QB45.md) has the full list and examples.
+The [QB45 divergence register](../divergences/DIVERGENCES-QB45.md) has the full list and examples.
 See also [Coming from QB64pe](coming-from-qb64pe.md) for QB64Rust's own changes.
 
 | Area | What differs in QB64Rust |
