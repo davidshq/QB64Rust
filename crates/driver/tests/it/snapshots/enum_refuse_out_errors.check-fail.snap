@@ -15,3 +15,4 @@ enum_refuse_out_errors.bas:25:19: error: `c` is a value of the enum `Hue`, which
 enum_refuse_out_errors.bas:26:11: error: `c` is a value of the enum `Hue`, which is no number and no string here; `CLNG(c)` gives its number and `ENUMNAME$(c)` its name
 enum_refuse_out_errors.bas:28:4: error: `c` is a value of the enum `Hue`, which is no number and no string here; `CLNG(c)` gives its number and `ENUMNAME$(c)` its name
 enum_refuse_out_errors.bas:30:11: error: `c` is a value of the enum `Hue`, which is no number and no string here; `CLNG(c)` gives its number and `ENUMNAME$(c)` its name
+enum_refuse_out_errors.bas:32:23: error: `i` is an `INTEGER`, and `Hue.Red` is of the enum `Hue`: declare `DIM i AS Hue`, or store `CLNG(Hue.Red)`

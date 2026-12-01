@@ -2269,11 +2269,11 @@ impl Checker<'_> {
             (_, Ty::Enum(e)) => {
                 let (target, shown) = (show_bytes(self.text(target)), show_bytes(self.text(value.span)));
                 let store = if ty.is_string() { "ENUMNAME$" } else { "CLNG" };
-                let (name, ty) = (self.prog.enum_of(e).name.clone(), self.prog.type_name(ty));
+                let (name, ty) = (self.prog.enum_of(e).name.clone(), self.prog.a_type_name(ty));
                 Err(self.error(
                     value.span,
                     format!(
-                        "`{target}` is a `{ty}`, and `{shown}` is of the enum `{name}`: declare `DIM {target} AS \
+                        "`{target}` is {ty}, and `{shown}` is of the enum `{name}`: declare `DIM {target} AS \
                          {name}`, or store `{store}({shown})`"
                     ),
                 ))

@@ -425,12 +425,10 @@ impl<'a> Checker<'a> {
         if self.prog.place_ty(&place) != Ty::Enum(id) {
             let shown = show_bytes(self.text(t.span));
             let (enum_name, ty) = (self.prog.enum_of(id).name.clone(), self.prog.place_ty(&place));
-            let ty = self.prog.type_name(ty);
+            let ty = self.prog.a_type_name(ty);
             return Err(self.error(
                 t.span,
-                format!(
-                    "`{shown}` is a `{ty}`: the variable of `FOR EACH … IN {enum_name}` is declared `AS {enum_name}`"
-                ),
+                format!("`{shown}` is {ty}: the variable of `FOR EACH … IN {enum_name}` is declared `AS {enum_name}`"),
             ));
         }
         if let Place::Var(v) = place {

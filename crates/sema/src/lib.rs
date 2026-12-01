@@ -2208,6 +2208,16 @@ impl Program {
         }
     }
 
+    /// A type's name in backticks after "a" or "an", for a message: "an `INTEGER`", "an `_UNSIGNED LONG`",
+    /// "a `SINGLE`". The article follows the first letter after any underscore, as the name is read aloud.
+    pub fn a_type_name(&self, t: Ty) -> String {
+        let name = self.type_name(t);
+        let vowel = name
+            .trim_start_matches('_')
+            .starts_with(['A', 'E', 'I', 'O', 'U', 'a', 'e', 'i', 'o', 'u']);
+        format!("{} `{name}`", if vowel { "an" } else { "a" })
+    }
+
     pub fn proc(&self, id: ProcId) -> &Proc {
         &self.procs[id.0 as usize]
     }

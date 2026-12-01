@@ -9,3 +9,4 @@ enum_for_each_errors.bas:14:25: note: QB64pe: Incorrect variable after NEXT
 enum_for_each_errors.bas:15:22: error: `NEXT d` does not close `FOR n`
 enum_for_each_errors.bas:15:22: note: QB64pe: Incorrect variable after NEXT
 enum_for_each_errors.bas:16:15: error: `Nothing` is no enum: `FOR EACH` loops over an enum's members
+enum_for_each_errors.bas:18:28: error: `k` is an `INTEGER`: the variable of `FOR EACH … IN Hue` is declared `AS Hue`

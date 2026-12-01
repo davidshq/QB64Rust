@@ -14,3 +14,5 @@ FOR EACH f IN Hue: NEXT
 FOR EACH c IN Hue: NEXT d
 FOR n = 1 TO 2: NEXT d
 FOR EACH c IN Nothing: NEXT
+' a type whose name takes "an" in the message
+DIM k AS INTEGER: FOR EACH k IN Hue: NEXT

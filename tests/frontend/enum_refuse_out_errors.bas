@@ -28,6 +28,8 @@ WRITE #1, c
 IF c THEN PRINT
 ' a built-in's argument
 PRINT ABS(c)
+' a type whose name takes "an" in the message
+DIM i AS INTEGER: i = Hue.Red
 
 SUB Count (k AS LONG)
 END SUB
