@@ -21,8 +21,19 @@ A LONG handle.
 The copy is an image of its own: drawing on the original afterwards does not change it.
 <!-- src: language/images "Image handles"; tests\reference\examples\_copyimage_1 -->
 
+A handle of 0 or more is a page of the screen: `_COPYIMAGE(0)` copies page 0, and a page that does not exist yet
+is made first.
+<!-- src: verification\v82_i1_saveimage_copyimage; read: libqb\internal\c\libqb.cpp:17567-17580 -->
+
+The mode, when given, must be the image's own: 32 for a 32-bit image, 256 for a 256-color one, 0 for a text
+image. The one other mode taken is 33 from a 32-bit image, which makes a hardware image of the same pixels for
+`_PUTIMAGE` to draw on the window. Any other mode raises error 5 and gives -1.
+<!-- src: verification\v82_i1_saveimage_copyimage; read: libqb\internal\c\libqb.cpp:17587-17597 -->
+
 ## Errors
 
+- A handle of no image raises error 258.
+  <!-- src: verification\v82_i1_saveimage_copyimage -->
 - A form QB64pe rejects is a compile error, for example:
   - `l = _COPYIMAGE`: "`_COPYIMAGE` takes 1 or 2 arguments".
   - `l = _COPYIMAGE(1, 2, 3)`: "`_COPYIMAGE` takes 1 or 2 arguments".

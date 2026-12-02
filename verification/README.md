@@ -690,7 +690,16 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   words, the index in `cambria.ttc`, a `.fon` file, `MEMORY`, 0 on failure; `_FONT` 8 to 17 on a text and a
   graphics image; `_FREEFONT` errors 258 and 5. It loads Windows' fonts, so it is skipped on Linux. `g1`: the
   options string of `OPEN "COM200:…"`: error 68 for each string libqb takes, as no machine has COM200, and 64 for
-  each it rejects, `1.5` stop bits among them. Skipped on Linux, where no port is opened.
+  each it rejects, `1.5` stop bits among them. Skipped on Linux, where no port is opened. `h1`: `OPEN`'s
+record length left out, -1, 40000, 0 and -2, `LEN` ignored for `OUTPUT`; the 2-byte and 8-byte lengths of a
+string in a `RANDOM` file and error 59; `SCRN:` with `PRINT #`, `WRITE #`, `SEEK`, `LOC`, `LOF` and `EOF`.
+`h2`: `CHR$(26)` in a file read `FOR INPUT` by `LINE INPUT`, `INPUT #` and `INPUT$`, as its first byte, and
+`FOR BINARY`. `i1`: `_SAVEIMAGE`'s format by extension and by requirement word, the extension it adds, pages
+and the handle left out, a text image's size, its errors; `_COPYIMAGE`'s modes, pages and error 258. `j1`, with
+a hidden window: `SCREEN`'s pages, what a change of mode clears, the color switch, the color flag of the
+function `SCREEN` on a text and a graphics screen, and `LOCATE`'s cursor arguments. `k1`: `_UPRINTWIDTH`,
+`_UPRINTSTRING` and `_UCHARPOS` with each encoding, a byte order mark, invalid text, the clipping width, fonts,
+an image argument, and `_DEST` left on that image after an error.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

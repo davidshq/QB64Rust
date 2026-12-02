@@ -1,0 +1,23 @@
+SCREEN 13 twice: pixel 4
+SCREEN 12, then 13: pixel 0
+SCREEN 13, , 1, 0: _DEST is _SOURCE-1, _DISPLAY is another image-1
+  page 0 pixels 4 0, page 1 pixels 0 5
+SCREEN 13, , 0: page 1 keeps its pixel 5
+SCREEN 13, , 200, 0: error 0, width 320
+PALETTE on page 0, entry 4 of page 1: FFFF0000
+active page -1: error 5
+visual page -1: error 5
+after a change of mode, page 1 again: pixel 0, the same handle 0
+SCREEN 1, 0 and SCREEN 1, 1: entry 1 FF00AB00 FF00AB00
+text pages: page 0 has 65, page 1 has 66
+color flag: COLOR 14, 1 gives 30, COLOR 20, 2 gives 164, flag 0 gives 67, flag 2 gives 30
+SCREEN 12: character 69, flag 1 10, a blank cell 32 1
+LOCATE , , 1 leaves the cursor at 5 5
+LOCATE , , 0, 0, 31: error 0
+cursor 2: error 5
+cursor -1: error 5
+start 32: error 5
+stop 32: error 5
+start alone: error 0
+SCREEN 13, LOCATE , , 1, 0, 7: error 0
+exit=0

@@ -21,6 +21,11 @@ A STRING.
 Each word is in brackets, and one names the bits.
 <!-- src: language/builtin-functions "The system's name and the clipboard"; tests\corpus\slice\s150_builtins_more; tests\reference\examples\_os-str_1 -->
 
+The words, in this order: the system, `[WINDOWS]` or `[LINUX]`; on macOS `[MACOSX][LINUX]`, both; then
+`[32BIT]` or `[64BIT]`; then `[ARM]` on an ARM processor. So a program built on 64-bit Linux gives
+`[LINUX][64BIT]`. QB64Rust builds for Windows and Linux; the other words are QB64pe's, read in libqb.
+<!-- src: verification\v49_c_md5_os; read: libqb\internal\c\libqb.cpp:23604-23635 -->
+
 A program built with `--target wasm` gives `[WASM][32BIT]` ([The wasm target](../chapters/wasm-target.md)).
 QB64pe has no such target.
 <!-- src: compiler/wasm-target "The target's name in a program"; tools\libqb\edits\wasm-os-name.edit; crates\driver\tests\it\cli.rs -->

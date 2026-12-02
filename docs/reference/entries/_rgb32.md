@@ -9,6 +9,7 @@
 color~& = _RGB32(red, green, blue)
 color~& = _RGBA32(red, green, blue, alpha)
 color~& = _RGB32(gray)
+color~& = _RGB32(gray, alpha)
 ```
 
 ## Result
@@ -20,6 +21,9 @@ An `_UNSIGNED LONG`.
 The color is `&HAARRGGBB`: `_RGB32` gives an alpha of 255, `_RGBA32` the one given. `_RGB32(n)` with one argument is
 the gray of `n`.
 <!-- src: language/images "The colour functions"; tests\reference\examples\_rgb32_1 -->
+
+With two arguments, `_RGB32(gray, alpha)` is that gray with that alpha: `_RGB32(5, 6)` is `&H06050505`.
+<!-- src: verification\v31_a_colours -->
 
 ## Availability
 

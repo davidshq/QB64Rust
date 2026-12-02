@@ -15,7 +15,10 @@ OPEN mode$, [#]filenumber, name$[, recordlength]
 - `mode`: `INPUT` to read text, `OUTPUT` to write a new text file, `APPEND` to add to one, `BINARY` to read and write
   bytes, `RANDOM` (the default) for records.
 - `filenumber`: a number from 1, which the other statements name. `FREEFILE` gives a free one.
-- `recordlength`: the length of a record of a `RANDOM` file, 128 when left out.
+- `recordlength`: the length of a record of a `RANDOM` file, 128 when left out or -1. It may be above 32767:
+  `LEN = 40000` makes records of 40000 bytes. In the other modes it is checked and then ignored; there is no
+  buffer size to set.
+  <!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb.cpp:13196-13204 -->
 
 ## Behavior
 
@@ -28,6 +31,15 @@ The file number may be any expression. The old form `OPEN "O", #1, name$` works 
 
 A file opened `FOR INPUT` that does not exist raises error 53.
 <!-- src: language/file-io "OPEN and CLOSE"; tests\reference\examples\kill_1 -->
+
+In a `RANDOM` file, `PUT` of a variable-length string writes its length first: 2 bytes for up to 32767
+characters, 8 bytes for more. So `"abcdefgh"` needs a record of 10 bytes. `GET` reads the length back.
+A string that does not fit its record raises error 59, "Bad record length".
+<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb.cpp:15438-15464 -->
+
+`OPEN "SCRN:"`, in any letter case, `FOR OUTPUT` or `FOR APPEND`, sends `PRINT #` and `WRITE #` to the
+screen, as `PRINT`. `SEEK` of it gives 0, and `LOC`, `LOF` and `EOF` raise error 5.
+<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb\src\gfs.cpp:618-639 -->
 
 `OPEN "COMn:options" FOR RANDOM AS #f` opens serial port `n`, 1 to 255, on Windows. The options, separated by
 commas, in any letter case:
@@ -61,6 +73,8 @@ On Linux no port is opened: a string libqb reads opens an ordinary file of that 
   number already open, 54 for a mode letter that is no mode, as `OPEN "Q", #1, name$`, and 70 for a folder opened
   as a file.
   <!-- src: language/file-io "OPEN and CLOSE"; tests\reference\examples\open_2 -->
+- `LEN = 0`, or a length below -1, raises error 5.
+  <!-- src: verification\v82_h1_open_records -->
 - QuickBASIC's device names `KYBD:`, `CONS:` and `LPT1:` are not devices. On Windows `OPEN` of each raises error
   53 in every mode. On Linux each is an ordinary file of that name, colon included. The runtime takes only `SCRN:`
   and `COMn:` as devices.

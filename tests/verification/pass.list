@@ -4477,3 +4477,8 @@ v82_d1_loadimage_modes
 v82_e1_sndopen_words
 v82_f1_loadfont_options
 v82_g1_open_com_options
+v82_h1_open_records
+v82_h2_eof_chr26
+v82_i1_saveimage_copyimage
+v82_j1_screen_pages
+v82_k1_uprint_arguments

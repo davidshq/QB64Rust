@@ -1,6 +1,8 @@
 # 58 — The QB64pe wiki against our language reference
 
-**Status:** open until the user answers §6. Written 2026-12-02.
+**Status:** open until the user answers §6. Written 2026-12-02. R1, R2 and R3 are built.
+The gaps they filled and the record of what was built moved to `archive\58-wiki-against-reference-completed.md`
+on 2026-12-02, under the same headings: §3.1's `_ENCODEURL$` row, §4.2 a and e, and R1 to R3 of §5.
 
 **Question:** what does the QB64pe wiki have that our language reference (`docs\reference\`) does not? Which pages
 are missing, and what information is missing from the pages we have? The user asked for the comparison without
@@ -40,7 +42,7 @@ source, `qb64pe.exe` or a probe program, never a sentence to take from the wiki.
 |---|---|
 | Wiki keyword pages paired with one of our pages | 384 |
 | OpenGL routine pages (`_glBegin` and the rest) | 336, all named in the table of our [`_GL`](../reference/entries/_gl.md) page |
-| Wiki keyword pages with no page of ours | 29: 2 are real gaps (§3.1) |
+| Wiki keyword pages with no page of ours | 29: 2 were real gaps, now filled by R1 (§3.1) |
 | Wiki topic pages | 112: tables, guides, glossary terms, pages about the wiki (§3.2) |
 | Redirects and templates | 46 and 40, skipped |
 | Our pages with no wiki page | 21 (§3.3) |
@@ -57,7 +59,6 @@ run-time errors, how the screen mode changes the result, and which systems the w
 
 | Wiki page | Here |
 |---|---|
-| `_ENCODEURL$`, `_DECODEURL$` | **Missing** (written since, R1). Both work: they are functions of the auto-included `crates\builtins\src\afterlastline.bm`, which `sema` knows (`check\places.rs`). They are not in the inventory, because they are BASIC functions, not entries of `builtins.json`. `_WHATISMYIP$`, from the same file, has a page |
 | `&H`, `&O`, `&B` | Only [`VAL`](../reference/entries/val.md) shows them. No page says how a literal with these prefixes is written, typed (`&HFFFF` against `&HFFFF&`) or how big it may be. The "Literals" section of [Numbers](../reference/chapters/numeric-semantics.md) covers only decimal integers |
 | `+`, `-`, `*`, `/`, `\`, `^`, Negation | No page per operator. [Numbers](../reference/chapters/numeric-semantics.md) covers their arithmetic. There is no table of operator precedence: 10 pages, such as `AND`, `EQV`, `IMP` and `MOD`, each mention it for their own word |
 | Relational Operations, Bitwise Operators | No page for `=`, `<>`, `<`, `>`, `<=` and `>=`: what they give (-1 and 0) and how strings compare. The bitwise words have pages of their own (`AND`, `OR`, `XOR`, `NOT`, `EQV`, `IMP`) |
@@ -129,18 +130,7 @@ Our pages are often better where they were measured:
 
 The pages named are the ones read side by side, unless the text says the gap was found from the signals only.
 
-**a. Which systems a word works on.** The wiki marks 32 pages as Windows only: on Linux and macOS the word compiles
-and does nothing, or gives 0. For 29 of those 32, our matching page names no system at all. Several wiki pages
-share one page of ours, so these are 15 of our pages. QB64Rust ships for Windows and Linux, so a Linux user cannot
-tell from our page that these words do nothing there:
-
-`$EXEICON`, `$VERSIONINFO`, `CHAIN`, `LOCK` and `UNLOCK`, `LPRINT`, `WIDTH` (its console form),
-`_ACCEPTFILEDROP` and its three companions, `_CAPSLOCK`, `_NUMLOCK` and `_SCROLLLOCK` (the statements; the functions
-work everywhere), `_CONSOLETITLE`, `_CONSOLECURSOR`, `_CONSOLEFONT`, `_CONSOLEINPUT`, `_CINP`, `_PRINTIMAGE`,
-`_SCREENCLICK`, `_SCREENIMAGE`, `_SCREENPRINT`, `_SCREENX` and `_SCREENY`.
-
-What our Linux build does with each is not measured. The wiki's claim is about QB64pe, so it has to be checked on our
-build before a page says so.
+**a. Which systems a word works on.** Done by R2; moved to the archive.
 
 **b. Handles and defaults.** Most image, font and sound words take an optional handle. The wiki states three rules
 on page after page; ours rarely do:
@@ -171,31 +161,7 @@ Pages lacking them include `_RED`, `_GREEN`, `_BLUE`, `_ALPHA`, `_CLEARCOLOR`, `
 - A new 32-bit image starts transparent black, so `_ALPHA` of its background is 0 until `CLS`.
 - `_CLEARCOLOR` works on a text image since QB64pe v4.5.0.
 
-**e. Option words and small languages inside strings.** These are the largest gaps. Each word below has a set of
-options or commands that our page leaves out:
-
-| Word | What our page leaves out |
-|---|---|
-| `DRAW` | All commands but `C`, `R`, `L`, `U` and `D`: the diagonals `E`, `F`, `G` and `H`, `M` (move to a point, absolute or relative), `B` (move without drawing), `N` (return after drawing), `A` and `TA` (angles), `S` (scale), `P` (paint), `X` (run a substring), and numbers given as `=` with `VARPTR$` |
-| `OPEN "COMn:…"` | The whole options string: speed, parity, data bits, stop bits, and the options `ASC`, `BIN`, `CD`, `CS`, `DS`, `OP`, `RB`, `TB` and `RS`; ports 1 to 9 |
-| `OPEN` | The default record length 128 and the 512-byte buffer, the device names `SCRN:`, `KYBD:`, `CONS:`, `LPTn:`, and for `RANDOM` the maximum record length 32767 and the 2 or 8 bytes a variable-length string needs |
-| `_LOADIMAGE` | Modes 33 (a hardware image) and 257 (an adaptive palette), and the requirement words `HARDWARE`, `ADAPTIVE`, `MEMORY` and the pixel scalers; the file formats |
-| `_SAVEIMAGE` | The format words (`BMP`, `GIF`, `HDR`, `ICO`, `JPG`, `PNG`, `QOI`, `TGA`) and saving a page by number |
-| `_SNDOPEN` | The file formats beyond WAV (FLAC, OGG, MP3, the tracker and MIDI formats, QOA) and every capability word but `memory` |
-| `_LOADFONT` | The style words (`MONOSPACE`, `UNICODE`, `DONTBLEND`, `MEMORY`, `AUTOMONO`; `BOLD`, `ITALIC` and `UNDERLINE` do nothing now), the font formats, -1 on failure, and that a negative index takes a collection's first font |
-| `_FONT`, `_LOADFONT` | The built-in fonts 9, 15 and 17 (double width, `SCREEN 0` only) beside 8, 14 and 16, and which mode uses which. A font in use, or a built-in one, cannot be freed |
-| `_COPYIMAGE` | Handle 0 (the destination), handle 1 (the last hardware surface), modes 32, 33 and 256 |
-| `CLS` | What the methods 0, 1 and 2 clear, and what `CLS` alone clears |
-| `SCREEN` | The active and visual page arguments, that a change of mode clears the screen, and the pages each mode has. Our page has a table of the modes' sizes and colors |
-| `SCREEN` (function) | The color flag: the attribute it gives, and how to split it into foreground, background and blinking |
-| `_UPRINTSTRING`, `_UPRINTWIDTH`, `_UCHARPOS` | The optional arguments: a clipping width, the encoding (0, 8, 16, 32), the font and the image. UTF-16 and UTF-32 are little-endian, a byte order mark is not skipped, and invalid UTF-8 gives a width of 0 |
-| `_RGB32` | The two-argument form, a gray with an alpha |
-| `_OS$` | The words `[LINUX]`, `[MACOSX]` and `[ARM]`; ours shows `[WINDOWS]` and `[WASM]` only |
-| `_MIDISOUNDBANK` | The sound bank formats (found from the signals only) |
-| `LOCATE` | What the cursor arguments do (the syntax shows them) |
-| `GET`, `PUT` | The HTTP and TCP/IP forms: a string grows to what arrived, a fixed-length variable waits for its bytes |
-| `EOF` | `EOF` of an HTTP handle, and that a file read `FOR INPUT` ends at `CHR$(26)` |
-| `SEEK` | 0 for a device that has no position |
+**e. Option words and small languages inside strings.** Done by R3; moved to the archive.
 
 **f. Lookup tables.** The wiki gives tables a programmer looks up while writing a program; we have none of these:
 - the keyboard's codes for `_KEYHIT` and `_KEYDOWN`, with the code ranges and the names of the special keys;
@@ -278,31 +244,13 @@ and a **technical writer**, added because the question is about documentation.
 
 | # | Do | Effort |
 |---|---|---|
-| R1 | Pages for `_ENCODEURL$` and `_DECODEURL$`, and the inventory taught to list the auto-included functions | About half an hour |
-| R2 | A platform line on each Windows-only word, measured on our Linux build in the suites VM. It could become a field of the Availability block, from a list in `tools\reference\words.toml` | An hour or two, plus one VM run of about 25 small probes |
-| R3 | The option words and command sets of §4.2 e, page by page, from libqb's source and probes. `DRAW`, `OPEN COM`, `_LOADIMAGE`, `_SNDOPEN`, `_LOADFONT` and `CLS` first | A few hours; the largest item. Each page needs its probes recorded with `qb64pe.exe` |
 | R4 | Appendices of key codes (`_KEYHIT` and `_KEYDOWN`, `INKEY$`, scan codes), code page 437, the types, and the C types for libraries, generated by `reference.py render` where the source allows | Two or three hours |
 | R5 | One section on handles and defaults (§4.2 b), linked from the image, font and sound pages | About an hour |
 | R6 | An operators page: precedence, relational results, literal prefixes, exponents | About an hour |
 | R7 | One probe for the two `SOUND` claims (§4.3) | Minutes |
 | R8 | A column in the table of OpenGL routines on the `_GL` page: a one-line summary of what each routine does, and a link to its page in Microsoft's Windows OpenGL reference (user, 2026-12-02: "yes, add it"). The wiki's 337 routine pages hold only the syntax, a table of OpenGL's type names and that same link; our table already gives the types. The routines are the 336 of OpenGL 1.1 and `gluPerspective`. Microsoft's reference has a page for each, by the routine's name in lower case (`learn.microsoft.com/en-us/windows/win32/opengl/glbegin` and `…/gluperspective` both answered on 2026-12-02). `reference.py render` would write the link from the name. The summaries are written by hand in our own words | About an hour, most of it the 337 summaries |
 
-R1 is built (user, 2026-12-02: "do R1"): the pages `_encodeurl.md` and `_decodeurl.md` with an example each, and
-`reference.py inventory` lists `_IKW_` functions by the name a program calls.
-
-R2 is built, and R3 in part (user, 2026-12-02: "Do R2, R3"; `DECISIONS-SMALL.md` 2026-12-02):
-- **R2.** The 15 pages of §4.2 a have a paragraph on Linux under "Differences". It is
-  measured in WSL with our Linux build and QB64pe's (`verification\v82_a1`, `a2`), or read in libqb where no
-  program can show it (the icon and the version information). Two of the wiki's claims are out of date for
-  the compiler we match: `_SCREENX` and `_SCREENY` work on Linux, and so do the dropped-file words, since libqb
-  takes both from GLFW.
-- **R3.** The six words named first are done: `DRAW` (all its commands, what carries from one `DRAW` to the
-  next, the aspect ratio of the old modes), `CLS` (the methods, the color and image arguments), `_LOADIMAGE` (the
-  modes, the requirement words, the scalers, the formats), `_SNDOPEN` (the capability words, the formats),
-  `_LOADFONT` and `_FONT` (the options, the index, the built-in fonts 9, 15 and 17), and `OPEN "COMn:"` (the
-  options string). They rest on `verification\v82_b1` to `g1`. Two more wiki claims were wrong: `_LOADFONT`
-  gives 0 on failure, not -1, and `OPEN COM` rejects stop bits of `1.5`. Not done: the other 14 rows of the
-  §4.2 e table, from `OPEN`'s defaults to `SEEK`.
+R1, R2 and R3 are built; their rows and the record of what was built are in the archive.
 
 What it costs beyond Claude's time: the user's time to read and stage several hundred lines of new pages, and one
 VM run for R2. Not recommended: the guides, the demos, a glossary of BASIC terms and the wiki's advice (§4.2 h),
@@ -310,9 +258,9 @@ until the user wants the reference to teach as well as describe.
 
 ## 6. Questions for the user
 
-1. Which of R2 to R7 should be done, and in what order? The panel's order is R1, R2, R7, R3, R4, R6, R5. R8 is
-   decided (user, 2026-12-02); only its place in the order is open. R2 and R3 were asked for on 2026-12-02; the
-   rest of R3, and R4 to R7, are open.
+1. Which of R4 to R7 should be done, and in what order? The panel's order is R1, R2, R7, R3, R4, R6, R5. R8 is
+   decided (user, 2026-12-02); only its place in the order is open. R2 and R3 were asked for on 2026-12-02 and
+   are built; R4 to R7 are open.
 2. Should the reference hold advice and how-to material (§4.2 h), or stay a description of the language, with advice
    left for a guide written later?
 3. Should a glossary of BASIC terms (§3.2) be written for readers new to BASIC?

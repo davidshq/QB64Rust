@@ -336,6 +336,8 @@ Each row is also a candidate fix behind the fixes switch (`DECISIONS.md` 2026-10
 | P5 | qb45-decl-errors | A second `OPTION BASE` is accepted, anywhere | "Syntax error", as QB 4.5 (Q-056) | `verification\qb45\q45_compile_rules`; `studies\56` |
 | P4 | printer | A comma in `LPRINT` moves to no print zone: `LPRINT "a", "b", "c"` prints `abc`, where `PRINT` puts each in a zone of 14 columns | Print zones on the printer, as on the screen and as in QB 4.5 | `tests\sandbox\lprint_page`, QB64pe's printed page (2026-12-02) |
 | P4 | dialogs | `_COLORCHOOSERDIALOG` answered OK with nothing changed gives `&HFF000000`, black, also with a default color of `&HFF0000` | The default color, as the dialog was given it | `tests\sandbox\colorchooserdialog_answers` (2026-12-02) |
+| P4 | fonts | When `_UPRINTSTRING` with an image argument raises an error (a text image, a handle of no font), `_DEST` stays on that image, so the handler's `PRINT` draws there. libqb puts `_DEST` back with `sub__dest`, which returns at once while an error is pending | Put `_DEST` back before raising the error | `verification\v82_k1_uprint_arguments` (2026-12-02) |
+| P5 | files | A file read `FOR INPUT` whose first byte is `CHR$(26)` gives `EOF` 0 until the first read. libqb's `OPEN` sets the flag that `EOF` reads for `BINARY` and `RANDOM` files, not the one it reads `FOR INPUT`. `INPUT$` past a `CHR$(26)` raises error 62 and gives NUL bytes for what it could not read | `EOF` -1 at once, as the comment in `sub_open` intends | `verification\v82_h2_eof_chr26` (2026-12-02) |
 
 ## Other ideas raised during the study
 

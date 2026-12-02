@@ -21,6 +21,14 @@ An argument may be left out where QB64pe allows: `LOCATE , 20` changes only the 
 `POS(0)` give the new place.
 <!-- src: language/screen-output "Text-screen statements"; language/screen-output "Functions that read the screen and the keyboard"; tests\reference\examples\csrlin_1 -->
 
+The last three arguments set the blinking cursor of a text screen; they move nothing. `cursor` is 1 to show it
+and 0 to hide it. It is hidden until a program shows it, and `INPUT` and `LINE INPUT` show it while they wait.
+`cursorStart` and `cursorStop` are the first and last scan lines of its shape, 0 to 31, from the top of the
+cell; it starts as one line at the bottom. Either may be given alone. The shape follows QuickBASIC's rules: for
+example, a start greater than the stop draws from the stop's line to the bottom. In a graphics mode the arguments are
+checked and kept, and no cursor is drawn.
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:11584-11647; read: libqb\internal\c\libqb.cpp:26748-26891 -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:
