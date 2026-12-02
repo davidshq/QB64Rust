@@ -1,0 +1,35 @@
+[COM200:]: error 68 
+[COM200:9600]: error 68 
+[COM200:9600,N,8,1]: error 68 
+[COM200:9600,E,7,2]: error 68 
+[COM200:9600,O,8,1.5]: error 64 
+[COM200:9600,S,8,1]: error 68 
+[COM200:9600,M,5,1]: error 68 
+[COM200:9600,PE,8,1]: error 68 
+[COM200:,N,8,1]: error 68 
+[COM200:9600,,,]: error 68 
+[com200:9600,n,8,1,bin]: error 68 
+[COM200:9600,N,8,1,ASC]: error 68 
+[COM200:9600,N,8,1,ASC,LF]: error 68 
+[COM200:9600,N,8,1,RS]: error 68 
+[COM200:9600,N,8,1,CD0,CS0,DS0,OP0]: error 68 
+[COM200:9600,N,8,1,CD65535]: error 68 
+[COM200:9600,N,8,1,OP]: error 68 
+[COM200:9600,N,8,1,TB2048,RB2048]: error 68 
+[COM200:9600,N,8,1,BIN,RS,LF,CD,CS,DS,OP,TB,RB]: error 68 
+rejected:
+[COM200:0,N,8,1]: error 64 
+[COM200:09600,N,8,1]: error 64 
+[COM200:9600,X,8,1]: error 64 
+[COM200:9600,N,4,1]: error 64 
+[COM200:9600,N,9,1]: error 64 
+[COM200:9600,N,8,3]: error 64 
+[COM200:9600,N,8,1,XX]: error 64 
+[COM200:9600,N,8,1,BIN,ASC]: error 64 
+[COM200:9600,N,8,1,RS,RS]: error 64 
+[COM200:9600,N,8,1,CD65536]: error 64 
+[COM200:9600,N,8,1,1000]: error 64 
+[COM200:9600 ,N,8,1]: error 64 
+[COM200:9600,N,8,1,ABCD]: error 64 
+[COM256:9600,N,8,1]: error 64 
+exit=0

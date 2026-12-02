@@ -15,6 +15,11 @@ family runs it in a test VM, on Windows' "Microsoft Print to PDF" printer, and c
 QB64pe's (`tests\sandbox\printimage_page`).
 <!-- src: language/images "Image built-ins that no test runs"; tests\sandbox\printimage_page -->
 
+## Differences
+
+On Linux `_PRINTIMAGE` does nothing and raises no error. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb.cpp:23477-23574 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

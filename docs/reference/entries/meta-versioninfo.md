@@ -17,6 +17,12 @@ is the rest of the line, trimmed, each `"` read as `'`, and one pair of enclosin
 The last line of a key counts. A line in a `$IF` branch not taken does not count.
 <!-- src: language/console-and-window "$VERSIONINFO"; verification\v40_e_repeat -->
 
+## Differences
+
+On Linux the program compiles and runs, but the executable carries no version information. libqb's `Makefile`
+links it into the executable only on Windows. QB64pe's Linux build does the same.
+<!-- src: read: libqb\Makefile:389-393 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

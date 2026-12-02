@@ -29,6 +29,30 @@ The file number may be any expression. The old form `OPEN "O", #1, name$` works 
 A file opened `FOR INPUT` that does not exist raises error 53.
 <!-- src: language/file-io "OPEN and CLOSE"; tests\reference\examples\kill_1 -->
 
+`OPEN "COMn:options" FOR RANDOM AS #f` opens serial port `n`, 1 to 255, on Windows. The options, separated by
+commas, in any letter case:
+
+| Place | Option | Values | Left out |
+|---|---|---|---|
+| 1 | Speed | A number above 0, with no leading 0 | 300 |
+| 2 | Parity | `N` none, `E` even, `O` odd, `S` space, `M` mark. `PE` is taken but not applied: the port's parity is then left at an unrelated value | `E` |
+| 3 | Data bits | 5, 6, 7 or 8 | 7 |
+| 4 | Stop bits | 1 or 2. `1.5` is not taken, as `.` is not | 1; 2 at a speed of 110 or less (1.5 with 5 data bits) |
+| 5 on | `BIN` or `ASC` | The port's binary mode on or off | `BIN` |
+| | `RS` | The Request To Send line is turned off | |
+| | `DSn` | Milliseconds a read waits, 0 to 65535. `DS0` returns at once with what has arrived | `DS1000` |
+| | `CSn` | Milliseconds a write waits, 0 to 65535 | `CS1000` |
+| | `CDn`, `OPn`, `LF`, `TBn`, `RBn` | Checked as the others, then not used. `CD` and `OP` take 0 to 65535 | |
+<!-- src: verification\v82_g1_open_com_options; read: libqb\internal\c\libqb\src\gfs.cpp:186-599; read: libqb\internal\c\libqb\src\gfs.cpp:768-785; read: libqb\internal\c\libqb\src\gfs.cpp:786-810 -->
+
+A string it cannot read raises error 64, "Bad file name", before any port is opened. That covers an unknown or
+repeated option, a value out of range, a blank, a speed of 0 or with a leading 0, and a port above 255. A string
+it reads goes on to the port: a port the machine does not have raises error 68, "Device unavailable".
+<!-- src: verification\v82_g1_open_com_options; read: libqb\internal\c\libqb\src\gfs.cpp:735-797 -->
+
+On Linux no port is opened: a string libqb reads opens an ordinary file of that name, colon included.
+<!-- src: read: libqb\internal\c\libqb\src\gfs.cpp:653-721 -->
+
 ## Errors
 
 - Opening a file that cannot be found, for input, raises run-time error 53.

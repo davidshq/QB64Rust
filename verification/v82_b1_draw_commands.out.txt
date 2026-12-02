@@ -1,0 +1,45 @@
+C3 E10 -> end 60  40  pixels 11  color 3  box 50  40  60  50  (51,51) 0  error 0 
+F10 -> end 60  60  pixels 11  color 3  box 50  50  60  60  (51,51) 3  error 0 
+G10 -> end 40  60  pixels 11  color 3  box 40  50  50  60  (51,51) 0  error 0 
+H10 -> end 40  40  pixels 11  color 3  box 40  40  50  50  (51,51) 0  error 0 
+U R D L -> end 50  50  pixels 4  color 3  box 50  49  51  50  (51,51) 0  error 0 
+M70,60 -> end 70  60  pixels 21  color 3  box 50  50  70  60  (51,51) 3  error 0 
+M+10,-5 -> end 60  45  pixels 11  color 3  box 50  45  60  50  (51,51) 0  error 0 
+M-10,+5 -> end 40  55  pixels 11  color 3  box 40  50  50  55  (51,51) 0  error 0 
+B R10 -> end 60  50  pixels 0  (51,51) 0  error 0 
+BM10,10 -> end 10  10  pixels 0  (51,51) 0  error 0 
+N R10 -> end 50  50  pixels 11  color 3  box 50  50  60  50  (51,51) 0  error 0 
+NU10 ND10 -> end 50  50  pixels 21  color 3  box 50  40  50  60  (51,51) 0  error 0 
+c4 r10 d5 -> end 60  55  pixels 16  color 4  box 50  50  60  55  (51,51) 0  error 0 
+R5;D5 -> end 55  55  pixels 11  color 4  box 50  50  55  55  (51,51) 0  error 0 
+C3 R2.5 -> end 52  50  pixels 3  color 3  box 50  50  52  50  (51,51) 0  error 0 
+R-10 -> end 40  50  pixels 11  color 3  box 40  50  50  50  (51,51) 0  error 0 
+A1 R10 -> end 50  40  pixels 11  color 3  box 50  40  50  50  (51,51) 0  error 0 
+R10 -> end 50  40  pixels 11  color 3  box 50  40  50  50  (51,51) 0  error 0 
+A2 R10 -> end 40  50  pixels 11  color 3  box 40  50  50  50  (51,51) 0  error 0 
+A3 R10 -> end 50  60  pixels 11  color 3  box 50  50  50  60  (51,51) 0  error 0 
+A0 R10 -> end 60  50  pixels 11  color 3  box 50  50  60  50  (51,51) 0  error 0 
+TA45 R10 -> end 57  43  pixels 8  color 3  box 50  43  57  50  (51,51) 0  error 0 
+TA-90 R10 -> end 50  60  pixels 11  color 3  box 50  50  50  60  (51,51) 0  error 0 
+TA0 S8 R10 -> end 70  50  pixels 21  color 3  box 50  50  70  50  (51,51) 0  error 0 
+R10 -> end 70  50  pixels 21  color 3  box 50  50  70  50  (51,51) 0  error 0 
+S2 R10 -> end 55  50  pixels 6  color 3  box 50  50  55  50  (51,51) 0  error 0 
+S4 R10 -> end 60  50  pixels 11  color 3  box 50  50  60  50  (51,51) 0  error 0 
+C7 R10 -> end 60  50  pixels 11  color 7  box 50  50  60  50  (51,51) 0  error 0 
+R10 -> end 60  50  pixels 11  color 7  box 50  50  60  50  (51,51) 0  error 0 
+PSET (99, 99), 9 then R10 -> end 60  50  pixels 12  color 9  box 50  50  99  99  (51,51) 0  error 0 
+TA90 S8 -> end 50  50  pixels 0  (51,51) 0  error 0 
+TA90 S8, CLS, then R10 -> end 60  50  pixels 11  color 9  box 50  50  60  50  (51,51) 0  error 0 
+BM40,40 C3 R20 D20 L20 U20 BM50,50 P4,3 -> end 50  50  pixels 441  color 3  box 40  40  60  60  (51,51) 4  error 0 
+X<VARPTR$> -> end 60  50  pixels 11  color 5  box 50  50  60  50  (51,51) 0  error 0 
+C3 R=<VARPTR$> -> end 57  50  pixels 8  color 3  box 50  50  57  50  (51,51) 0  error 0 
+D=<VARPTR$> -> end 50  54  pixels 5  color 3  box 50  50  50  54  (51,51) 0  error 0 
+R5 Q R5 -> end 50  50  pixels 6  color 3  box 50  50  55  50  (51,51) 0  error 5 
+A4 -> end 50  50  pixels 0  (51,51) 0  error 5 
+M10 -> end 50  50  pixels 0  (51,51) 0  error 5 
+C1.5 -> end 50  50  pixels 0  (51,51) 0  error 5 
+S-1 -> end 50  50  pixels 0  (51,51) 0  error 5 
+TB -> end 50  50  pixels 0  (51,51) 0  error 5 
+M -> end 50  50  pixels 0  (51,51) 0  error 5 
+DRAW on a text image: error 5 
+exit=0

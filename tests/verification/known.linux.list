@@ -34,3 +34,5 @@ v70_i3_includeonce_name_case	windows: includes v70_inc/ONCE_CASE.BM, which Linux
 v72_m_line_start	windows: CLS in a console program runs `cls`, which writes a form feed to a pipe; libqb writes ESC[2J and then ESC[1;1H elsewhere (libqb.cpp, qbg_sub_cls), as we do on Linux (not measured with QB64pe's Linux build)
 v72_m_line_start_r	windows: CLS in a console program runs `cls`, which writes a form feed to a pipe; libqb writes ESC[2J and then ESC[1;1H elsewhere (libqb.cpp, qbg_sub_cls), as we do on Linux (not measured with QB64pe's Linux build)
 v76_b1_icon_freed	windows: reads the window's icons with user32's SendMessageA (WM_GETICON); Linux has no user32 (not measured with QB64pe's Linux build)
+v82_f1_loadfont_options	windows: loads Windows' own fonts (cour.ttf, arial.ttf, cambria.ttc, coure.fon) from its font folder (not measured with QB64pe's Linux build)
+v82_g1_open_com_options	windows: on Linux libqb opens no COM port, so each name it takes becomes an ordinary file of that name in the folder (read in gfs.cpp, not run)

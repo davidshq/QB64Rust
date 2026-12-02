@@ -30,6 +30,12 @@ The sandbox family runs `LPRINT`, `WIDTH LPRINT` and `LPOS` in a test VM, on Win
 printer, and compares each printed page with QB64pe's (`tests\sandbox\lprint_page`).
 <!-- src: tests\sandbox\lprint_page -->
 
+## Differences
+
+On Linux `LPRINT` prints nothing and raises no error: libqb sends a page to a printer only on Windows. QB64pe's
+Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:23477-23574 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

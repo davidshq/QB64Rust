@@ -39,6 +39,11 @@ From QuickBASIC 4.5: in `SCREEN 0`, columns other than 40 or 80 raise error 5 th
 many columns, as QB64pe (`DIVERGENCES-QB45.md` Q-066).
 <!-- src: Q-066; verification\qb45\q45_screen_color_width -->
 
+On Linux, `WIDTH` does not resize the terminal. In a `$CONSOLE:ONLY` program, `WIDTH 100, 40` makes a new text
+screen of 100 by 40 the destination instead, and that screen is never shown. So what the program prints next is
+not seen until `_DEST _CONSOLE`. On Windows it resizes the console window. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:7533-7563 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

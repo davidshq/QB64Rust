@@ -290,6 +290,20 @@ and a **technical writer**, added because the question is about documentation.
 R1 is built (user, 2026-12-02: "do R1"): the pages `_encodeurl.md` and `_decodeurl.md` with an example each, and
 `reference.py inventory` lists `_IKW_` functions by the name a program calls.
 
+R2 is built, and R3 in part (user, 2026-12-02: "Do R2, R3"; `DECISIONS-SMALL.md` 2026-12-02):
+- **R2.** The 15 pages of §4.2 a have a paragraph on Linux under "Differences". It is
+  measured in WSL with our Linux build and QB64pe's (`verification\v82_a1`, `a2`), or read in libqb where no
+  program can show it (the icon and the version information). Two of the wiki's claims are out of date for
+  the compiler we match: `_SCREENX` and `_SCREENY` work on Linux, and so do the dropped-file words, since libqb
+  takes both from GLFW.
+- **R3.** The six words named first are done: `DRAW` (all its commands, what carries from one `DRAW` to the
+  next, the aspect ratio of the old modes), `CLS` (the methods, the color and image arguments), `_LOADIMAGE` (the
+  modes, the requirement words, the scalers, the formats), `_SNDOPEN` (the capability words, the formats),
+  `_LOADFONT` and `_FONT` (the options, the index, the built-in fonts 9, 15 and 17), and `OPEN "COMn:"` (the
+  options string). They rest on `verification\v82_b1` to `g1`. Two more wiki claims were wrong: `_LOADFONT`
+  gives 0 on failure, not -1, and `OPEN COM` rejects stop bits of `1.5`. Not done: the other 14 rows of the
+  §4.2 e table, from `OPEN`'s defaults to `SEEK`.
+
 What it costs beyond Claude's time: the user's time to read and stage several hundred lines of new pages, and one
 VM run for R2. Not recommended: the guides, the demos, a glossary of BASIC terms and the wiki's advice (§4.2 h),
 until the user wants the reference to teach as well as describe.
@@ -297,7 +311,8 @@ until the user wants the reference to teach as well as describe.
 ## 6. Questions for the user
 
 1. Which of R2 to R7 should be done, and in what order? The panel's order is R1, R2, R7, R3, R4, R6, R5. R8 is
-   decided (user, 2026-12-02); only its place in the order is open.
+   decided (user, 2026-12-02); only its place in the order is open. R2 and R3 were asked for on 2026-12-02; the
+   rest of R3, and R4 to R7, are open.
 2. Should the reference hold advice and how-to material (§4.2 h), or stay a description of the language, with advice
    left for a guide written later?
 3. Should a glossary of BASIC terms (§3.2) be written for readers new to BASIC?

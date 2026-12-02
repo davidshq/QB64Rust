@@ -1,0 +1,9 @@
+_SCREENX, _SCREENY 100  80  0 
+_SCREENIMAGE size is the desktop's-1 -1  0 
+_SCREENIMAGE pixel0 0 
+lock keys toggled-1 -1 -1  0 
+_CAPSLOCK ON 0  0 
+_ACCEPTFILEDROP-1  0 [] 0 
+_ACCEPTFILEDROP OFF 0  0 
+_PRINTIMAGE 0 
+exit=0

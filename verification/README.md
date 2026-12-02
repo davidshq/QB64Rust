@@ -44,6 +44,7 @@ Linux recordings, and what each shows of Linux:
 - `v37`, `v58_e28`, `v63`: the library and console programs of their own lines above.
 - `v77_a1`: `KYBD:`, `CONS:` and `LPT1:` are ordinary files, colon included. Each opens in every mode and reads
   back what was written, and the program removes them.
+- `v82`: the words the QB64pe wiki marks as Windows only, described in its own line below.
 
 **The wasm target** (OpenSpec change `wasm-console`). Nothing is recorded for it: a program built with
 `--target wasm` and run under Node is judged by the Linux recordings above. What its first whole-family run
@@ -668,6 +669,28 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   a FUNCTION of an enum, `CONST`, `SWAP` and `LEN` of a record. `e2`: `FOR EACH`, closed and left each way. `e3`:
   conversions that fail under `RESUME NEXT`. `e4`: one with no handler, error 5 at its line. `e5`: an enum's
   bytes in a file, a value that is no member, and a `SELECT CASE` that names every member.
+- `v82*`: the words the QB64pe wiki marks as Windows only, on Linux (2026-12-02, `studies\58` R2). On Windows
+  each program prints only "measured on Linux only", since the words would change the console, the keyboard or
+  the printer of the host. Their `.linux.out.txt`, from QB64pe's Linux build, holds the measurement. `a1`:
+  `_CONSOLETITLE`, `_CONSOLECURSOR`, `_CONSOLEFONT`, `LPRINT`, `_SCREENCLICK`, `_SCREENPRINT` and `CHAIN` of a
+  file that is not there do nothing and raise nothing; `_CONSOLEINPUT` and `_CINP` give 0; `WIDTH 100, 40` in a
+  `$CONSOLE:ONLY` program makes a hidden 100 by 40 text screen the destination. `a2`, with a window under Xvfb:
+  `_SCREENX` and `_SCREENY` give the place `_SCREENMOVE` set; `_SCREENIMAGE` gives a blank image of the desktop's
+  size; `_CAPSLOCK`, `_NUMLOCK` and `_SCROLLLOCK` as statements change nothing; `_ACCEPTFILEDROP` works;
+  `_PRINTIMAGE` does nothing.
+  The other programs measure the option words and command strings of `studies\58` R3. `b1`: every `DRAW`
+  command on a 256-color image, the end point and pixels of each; the color, angle and scale carry to the next
+  `DRAW`, `CLS` resets the angle and scale, `PSET` with a color sets the color; `X` and `=` with `VARPTR$`; the
+  strings that raise error 5. `b2`: `DRAW` in `SCREEN` 1 to 13, where only a turned move follows the mode's aspect
+  ratio. `c1`: what `CLS`, `CLS 0`, `1` and `2` clear on a text image with `VIEW PRINT` and on a graphics image
+  with `VIEW`, the color argument, the third argument and errors 5. `d1`: `_LOADIMAGE` of a file of each format
+  `_SAVEIMAGE` writes, `MEMORY`, modes 256 and 257, `ADAPTIVE`, the mode left out, the eight pixel scalers, and
+  -1 for a file that is no image. `e1` (`.external`, sound): `_SNDOPEN` of a WAV with each capability word, in
+  any case; the bytes without `memory` give 0. `f1`: `_LOADFONT`'s `MONOSPACE`, `AUTOMONO`, `DONTBLEND`, ignored
+  words, the index in `cambria.ttc`, a `.fon` file, `MEMORY`, 0 on failure; `_FONT` 8 to 17 on a text and a
+  graphics image; `_FREEFONT` errors 258 and 5. It loads Windows' fonts, so it is skipped on Linux. `g1`: the
+  options string of `OPEN "COM200:…"`: error 68 for each string libqb takes, as no machine has COM200, and 64 for
+  each it rejects, `1.5` stop bits among them. Skipped on Linux, where no port is opened.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

@@ -4468,3 +4468,12 @@ v81_e2_for_each
 v81_e3_conversion_errors
 v81_e4_conversion_stops
 v81_e5_enum_bytes
+v82_a1_windows_words_console
+v82_a2_windows_words_window
+v82_b1_draw_commands
+v82_b2_draw_aspect
+v82_c1_cls_methods
+v82_d1_loadimage_modes
+v82_e1_sndopen_words
+v82_f1_loadfont_options
+v82_g1_open_com_options

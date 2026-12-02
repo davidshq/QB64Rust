@@ -29,6 +29,11 @@ It types with the real keyboard, so it runs only in the sandbox family, in the t
   - `_SCREENPRINT 1`: "`_SCREENPRINT` needs a string".
   <!-- src: language/console-and-window "Dialogs and the window's place are compiled"; verification\v58_x56_screenprint_bare; verification\v58_x57_screenprint_number; verification\v58_x103_screenprint_fn -->
 
+## Differences
+
+On Linux `_SCREENPRINT` types nothing and raises no error. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:22858 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

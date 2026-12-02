@@ -23,6 +23,12 @@ it: after `_SCREENMOVE 100, 120` they are 100 and 120.
   - `n = _SCREENX(1)`: "`_SCREENX` takes no arguments".
   <!-- src: language/console-and-window "Window built-ins are compiled"; verification\v26_x98_screenx_empty; verification\v26_x111_screenx_assign; verification\v26_x99_screenx_arg -->
 
+## Differences
+
+On Linux they work as on Windows: after `_SCREENMOVE 100, 80` they are 100 and 80, measured on an X server of
+Xvfb. QB64pe's Linux build gives the same.
+<!-- src: verification\v82_a2_windows_words_window -->
+
 ## Availability
 
 <!-- begin generated: availability -->

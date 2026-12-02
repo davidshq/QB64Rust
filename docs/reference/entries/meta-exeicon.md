@@ -35,6 +35,11 @@ From QB64pe: for a file that is not there, its message names the folder it looke
 the program writes it: "the file `./nothere.ico` of `$EXEICON` is not found" (`DIVERGENCES-QB64PE.md` D-015).
 <!-- src: D-015 -->
 
+On Linux the program compiles and runs, but the icon is not used. libqb's `Makefile` links the icon into the
+executable only on Windows, and the window shows QB64pe's default icon. So a file that is no icon is not an error
+there. QB64pe's Linux build does the same.
+<!-- src: verification\v29_e16_not_an_icon; read: libqb\Makefile:389-393; read: libqb\internal\c\libqb\src\glut-emu.cpp:2072-2076 -->
+
 ## Availability
 
 <!-- begin generated: availability -->
