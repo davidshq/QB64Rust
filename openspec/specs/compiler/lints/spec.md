@@ -252,10 +252,10 @@ this warning SHALL NOT get `used-once`.
 ### Requirement: A statement that sets the clock
 In QB 4.5, `DATE$ = text$` set the computer's date and `TIME$ = text$` its time. QB64pe builds both to do
 nothing, with no message: libqb's `sub_date` and `sub_time` are stubs. Each such statement SHALL get the warning
-``` `DATE$ =` does not change the date: a QB64 program cannot set the computer's clock, so `DATE$` still gives
-today's date ```, or ``` `TIME$ =` does not change the time: a QB64 program cannot set the computer's clock, so
-`TIME$` and `TIMER` still give the computer's time. To time something, keep `TIMER` in a variable and subtract
-```, at the statement, in any letter case. Reading `DATE$` or `TIME$` SHALL get no warning.
+``` `DATE$ =` does nothing in QB64: it does not change the computer's clock, so `DATE$` still gives today's
+date ```, or ``` `TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER`
+still give the computer's time. To time something, keep `TIMER` in a variable and subtract ```, at the
+statement, in any letter case. Reading `DATE$` or `TIME$` SHALL get no warning.
 
 #### Scenario: A stopwatch from QB 4.5
 - **WHEN** a program has `TIME$ = "00:00:00"` and later prints `TIME$`

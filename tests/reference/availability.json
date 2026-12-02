@@ -263,6 +263,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "_decodeurl": {
+  "programs": 2,
+  "ok": 2,
+  "unsupported": [],
+  "rejected": []
+ },
  "_defaultcolor": {
   "programs": 6,
   "ok": 6,
@@ -354,6 +360,12 @@
   "rejected": []
  },
  "_embedded-str": {
+  "programs": 2,
+  "ok": 2,
+  "unsupported": [],
+  "rejected": []
+ },
+ "_encodeurl": {
   "programs": 2,
   "ok": 2,
   "unsupported": [],

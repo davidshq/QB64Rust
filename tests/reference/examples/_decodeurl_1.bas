@@ -1,0 +1,4 @@
+$CONSOLE:ONLY
+PRINT _DECODEURL$("my%20page?q=%5B1%5D")
+PRINT _DECODEURL$("a+b%2bc")
+END

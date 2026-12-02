@@ -413,7 +413,8 @@ its window is closed or Ctrl+Break is pressed; `_EXIT` SHALL give the old compil
 The dialogs (`_MESSAGEBOX` as statement and function, `_OPENFILEDIALOG$`, `_SAVEFILEDIALOG$`,
 `_SELECTFOLDERDIALOG$`, `_COLORCHOOSERDIALOG`, `_INPUTBOX$`), `_NOTIFYPOPUP`, `_SCREENMOVE`, `_SCREENCLICK` and
 `_SCREENPRINT` SHALL compile, in every form the old compiler accepts, to its runtime calls, and the forms it
-rejects SHALL be its errors. No test opens a dialog. `_NOTIFYPOPUP`, `_SCREENMOVE`, `_SCREENCLICK` and
+rejects SHALL be its errors. The dialogs run only in the sandbox family, each answered by a script, and the value
+each returns is compared with QB64pe's. `_NOTIFYPOPUP`, `_SCREENMOVE`, `_SCREENCLICK` and
 `_SCREENPRINT` run only in the sandbox family, in the test VM, each program reading back what it did (spec
 `testing/desktop-sandbox`; `tests\sandbox\notifypopup_err`, `screenmove_readback`, `screenclick_mousebutton`,
 `screenprint_inkey`).
@@ -439,6 +440,11 @@ rejects SHALL be its errors. No test opens a dialog. `_NOTIFYPOPUP`, `_SCREENMOV
 #### Scenario: A click and keys on the desktop
 - **WHEN** a program has `_SCREENCLICK 10, 20`, `_SCREENCLICK 10, 20, 2` and `_SCREENPRINT "abc"`
 - **THEN** each compiles, and the call-site check finds each call equal to the old compiler's
+
+#### Scenario: A dialog answered in the sandbox family
+- **WHEN** the sandbox family's program for `_COLORCHOOSERDIALOG` opens the dialog with the default `&HFF0000` and
+  the answering script presses OK
+- **THEN** the value it returns is the one QB64pe's build returned, as recorded
 
 ### Requirement: Files dropped on the window
 `_ACCEPTFILEDROP` as statement and function, `_TOTALDROPPEDFILES`, `_DROPPEDFILE$` with and without its `$`, and

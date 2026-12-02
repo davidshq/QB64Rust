@@ -290,8 +290,10 @@ def inventory() -> dict[str, Word]:
     for e in data["entries"]:
         add(builtin_word(e), "statement" if e["kind"] == "sub" else "function", "builtins")
     for f in data["auto_include"]:
-        if f["kind"] == "function" and not f["name"].startswith("_IKW_"):
-            add(f["name"], "function", "builtins")
+        if f["kind"] == "function":
+            # By the name a program calls it with: `_IKW_ENCODEURL` is `_ENCODEURL` (crates/builtins is_auto_include_function).
+            name = f["name"]
+            add(name[len("_IKW") :] if name.startswith("_IKW_") else name, "function", "builtins")
     for k in keywords_rs():
         add(k, "keyword", "keywords.rs")
     for k in words_rs():

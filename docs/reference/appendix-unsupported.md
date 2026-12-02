@@ -8,7 +8,7 @@ waits). 33 rows.
 
 | Group | Form |
 |---|---|
-|  | `WIDTH #n, columns`, `WIDTH LPRINT columns` and `SCREEN …, _MANUALDISPLAY n` are compiled, and no test runs them |
+|  | `WIDTH #n, columns` and `SCREEN …, _MANUALDISPLAY n` are compiled, and no test runs them (`WIDTH LPRINT` runs in `tests\sandbox\lprint_page` since 2026-12-02) |
 | sleep | `_LIMIT`, `_DELAY` and `SLEEP` are run by one screen program with small values; how long they wait is not checked |
 | sleep | `SLEEP` with no time in a screen program |
 | graphics-get-put | Graphics `GET` and `PUT` of a `TYPE` that holds a `STRING` |

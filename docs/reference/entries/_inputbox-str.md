@@ -14,12 +14,13 @@ From the built-in table (`tools\builtins\builtins.json`).
 
 ## Behavior
 
-No test opens a dialog yet: a dialog waits for someone to answer it, and the sandbox family, which runs the
-built-ins that act on the desktop in the test VM, has no program that answers one.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled" -->
+The box shows `default$` in its field. OK gives the field's text, the default if it was not changed; Cancel gives
+an empty string. With an empty `default$` the field hides what is typed, as a password field does.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\inputbox_answers; read: libqb\internal\c\parts\gui\gui.cpp:199-201; read: libqb\internal\c\parts\gui\tinyfiledialogs.c:1362 -->
 
-A window's state is outside what the tests compare, so no test checks what it does; it compiles to QB64pe's call.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\corpus\slice\s159_builtins_last -->
+The sandbox family runs it in a test VM, where a script fills the field and presses the buttons, and compares each
+value with QB64pe's (`tests\sandbox\inputbox_answers`). It compiles to QB64pe's call.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\inputbox_answers; tests\corpus\slice\s159_builtins_last -->
 
 ## Errors
 

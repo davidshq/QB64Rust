@@ -4122,6 +4122,18 @@
    "area": "Math and number functions"
   },
   {
+   "word": "_DECODEURL",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "builtins"
+   ],
+   "page": "_decodeurl",
+   "batch": 22,
+   "area": "Network"
+  },
+  {
    "word": "_DEFAULTCOLOR",
    "kinds": [
     "function"
@@ -4376,6 +4388,18 @@
    "page": "_embedded-str",
    "batch": 21,
    "area": "Data processing, embedded files, logging"
+  },
+  {
+   "word": "_ENCODEURL",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "builtins"
+   ],
+   "page": "_encodeurl",
+   "batch": 22,
+   "area": "Network"
   },
   {
    "word": "_ENVIRONCOUNT",

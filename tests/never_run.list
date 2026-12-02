@@ -11,8 +11,8 @@
 # call-site program in tests\callsite (tier 1, crates\driver\tests\it\inputs.rs). The check of
 # tools\coverage\builtin_runs.py fails when one of them runs, or when a built-in no run reaches is not here.
 # The list is by name: a name of which one form runs (the function _SCREENICON, the statement not) is not here.
-LPRINT	printer (design D8 of m3-console-files; DECISIONS.md 2026-10-13)
-_PRINTIMAGE	printer
+LPRINT	sandbox prints on the test VM's PDF printer: tests\sandbox\lprint_page (design D1 of sandbox-printer-dialogs)
+_PRINTIMAGE	sandbox prints on the test VM's PDF printer: tests\sandbox\printimage_page
 _CLIPBOARDIMAGE	sandbox reads and writes the clipboard
 _CONSOLEFONT	sandbox changes the font of the console the program shares (design D3 of m4-builtins-remaining)
 _MOUSEMOVE	sandbox moves the machine's cursor (design D3 of m3-images-fonts-mouse)
@@ -20,9 +20,9 @@ _NOTIFYPOPUP	sandbox shows a notification on the desktop
 _SCREENCLICK	sandbox clicks on the desktop
 _SCREENPRINT	sandbox types on the desktop
 _SCREENMOVE	sandbox moves the window on the desktop (design D2 of m4-qb64pe-builtins)
-_COLORCHOOSERDIALOG	person
-_INPUTBOX$	person
-_MESSAGEBOX	person
-_OPENFILEDIALOG$	person
-_SAVEFILEDIALOG$	person
-_SELECTFOLDERDIALOG$	person
+_COLORCHOOSERDIALOG	sandbox answered by tools\sandbox\answer.ps1: tests\sandbox\colorchooserdialog_answers (design D4 of sandbox-printer-dialogs)
+_INPUTBOX$	sandbox answered by a script: tests\sandbox\inputbox_answers
+_MESSAGEBOX	sandbox answered by a script: tests\sandbox\messagebox_answers
+_OPENFILEDIALOG$	sandbox answered by a script: tests\sandbox\openfiledialog_answers
+_SAVEFILEDIALOG$	sandbox answered by a script: tests\sandbox\savefiledialog_answers
+_SELECTFOLDERDIALOG$	sandbox answered by a script: tests\sandbox\selectfolderdialog_answers

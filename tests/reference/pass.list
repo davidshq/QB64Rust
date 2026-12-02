@@ -36,6 +36,7 @@ examples/_crc32_1
 examples/_cv_1
 examples/_cwd-str_1
 examples/_d2r_1
+examples/_decodeurl_1
 examples/_defaultcolor_1
 examples/_define_1
 examples/_deflate-str_1
@@ -47,6 +48,7 @@ examples/_deviceinput_1
 examples/_devices_1
 examples/_echo_1
 examples/_embedded-str_1
+examples/_encodeurl_1
 examples/_environcount_1
 examples/_errorline_1
 examples/_errormessage-str_1

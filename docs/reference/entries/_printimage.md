@@ -10,8 +10,10 @@ _PRINTIMAGE handle
 
 ## Behavior
 
-`_PRINTIMAGE` compiles to QB64pe's call. No test runs it, since the tests have no printer.
-<!-- src: language/images "Image built-ins that no test runs" -->
+`_PRINTIMAGE` sends the image to the default printer as one print job, stretched over the page. The sandbox
+family runs it in a test VM, on Windows' "Microsoft Print to PDF" printer, and compares the printed page with
+QB64pe's (`tests\sandbox\printimage_page`).
+<!-- src: language/images "Image built-ins that no test runs"; tests\sandbox\printimage_page -->
 
 ## Availability
 

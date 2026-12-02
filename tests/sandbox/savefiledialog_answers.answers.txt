@@ -1,0 +1,6 @@
+# The answers to savefiledialog_answers.bas, for tools/sandbox/answer.ps1. The file name field's control id is 1001.
+window Save 1
+set 1001 new.txt
+press Save
+window Save 2
+press Cancel

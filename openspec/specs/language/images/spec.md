@@ -124,10 +124,12 @@ compiler's program does.
 ### Requirement: Image built-ins that no test runs
 `_SCREENIMAGE`, `_CLIPBOARDIMAGE` (function and statement), `_PRINTIMAGE`, `_DEPTHBUFFER` and the 3-D form of
 `_MAPTRIANGLE` SHALL compile to the call the old compiler writes, and SHALL link the part of libqb each needs.
-`_PRINTIMAGE` and the 3-D form of `_MAPTRIANGLE` are run by no test, since what they draw is a printer's or
-OpenGL's. `_CLIPBOARDIMAGE` runs only in the sandbox family, in the test VM, which puts an image on the clipboard
-and reads it back (`tests\sandbox\clipboardimage_roundtrip`; spec `testing/desktop-sandbox`). `_SCREENIMAGE` (the
-upstream tests) and `_DEPTHBUFFER` (a screen program) are run, what they read or draw not compared.
+The 3-D form of `_MAPTRIANGLE` is run by no test, since what it draws is OpenGL's. `_PRINTIMAGE` runs only in the
+sandbox family, which prints its page to a file and compares the page with QB64pe's (`tests\sandbox\`; spec
+`testing/desktop-sandbox`). `_CLIPBOARDIMAGE` runs only in the sandbox family, in the test VM, which puts an image
+on the clipboard and reads it back (`tests\sandbox\clipboardimage_roundtrip`; spec `testing/desktop-sandbox`).
+`_SCREENIMAGE` (the upstream tests) and `_DEPTHBUFFER` (a screen program) are run, what they read or draw not
+compared.
 
 #### Scenario: A desktop image
 - **WHEN** `i = _SCREENIMAGE` is compiled
@@ -142,3 +144,7 @@ upstream tests) and `_DEPTHBUFFER` (a screen program) are run, what they read or
 - **WHEN** a program makes a hardware image with `_COPYIMAGE(…, 33)` and runs `_DEPTHBUFFER ON`, `_CLEAR` and
   `OFF` on it
 - **THEN** it goes on after them, and its screen is the old compiler's
+
+#### Scenario: An image printed
+- **WHEN** the sandbox family's program draws a known image and runs `_PRINTIMAGE` on it
+- **THEN** the printed page's summary matches the one recorded from QB64pe's build

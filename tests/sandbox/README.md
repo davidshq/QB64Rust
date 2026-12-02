@@ -1,6 +1,6 @@
 # The sandbox family
 
-Programs of the built-ins that act on the desktop, the clipboard or the console, run by `tools\sandbox\run.py` in
+Programs of the built-ins that act on the desktop, the clipboard or the console, print, or open a dialog, run by `tools\sandbox\run.py` in
 the test VM, or in Windows Sandbox with `--where sandbox` (`tools\sandbox\README.md`; spec `testing/desktop-sandbox`;
 OpenSpec changes `desktop-sandbox` and `windows-vm`).
 Each is the program of a built-in that `tests\never_run.list` gives the reason `sandbox`.
@@ -11,16 +11,35 @@ desktop's size, the window's place before a move, which also cascades with each 
 that depends on them is printed as a test (within 1 pixel), not as a value. `<name>.out.txt` is its recording;
 `<name>.exit.txt`, when there is one, its exit code other than 0.
 
+A program that prints has `<name>.print.txt`: the summary of its printed pages, written by `run.py --record` from
+QB64pe's build (`tools\sandbox\README.md`, "The printer"). It has `<name>.limit.txt` too, its own limit in
+seconds: in the test VM a print job takes about 7 s, so a program with two takes about 20 s, the family's limit.
+The print programs run in the test VM only. Windows Sandbox has no PDF printer, and none can be added, so a run
+there skips them and says so.
+
+A program that opens dialogs has `<name>.answers.txt`: the steps `tools\sandbox\answer.ps1` follows to answer
+them (`tools\sandbox\README.md`, "Dialogs"), and a `<name>.limit.txt`, since a file dialog takes about 6 s to open
+in the VM. Each dialog of a program has a title of its own where the built-in takes one, so that each step finds
+its dialog. A path is printed with the program's folder (`_STARTDIR$`, less a `\` at its end) shown as `<dir>`.
+
 | Program | Shows |
 |---|---|
 | `clipboard_text` | `_CLIPBOARD$ =` text read back by `_CLIPBOARD$`: plain text, empty, a NUL (cut there: 1), extended characters, CR LF, and fixed-length strings of 3 and 4. It holds the cases of `verification\v49_d_clipboard` and of `tests\corpus\slice\s150_builtins_more`. On the host, Windows' clipboard history can hold the clipboard open just after the write, and libqb then reads back its own copy of all 3 bytes (`STATUS.md`, known bugs). So `v49_d_clipboard` is marked `clipboard:` and runs only in the suites VM and CI, and `s150_builtins_more` no longer uses the clipboard |
 | `clipboardimage_roundtrip` | a 4 × 4 image with known pixels set with `_CLIPBOARDIMAGE =` and read back with `_CLIPBOARDIMAGE`: its size and each pixel's red, green and blue |
+| `colorchooserdialog_answers` | `_COLORCHOOSERDIALOG` answered OK on the default `&HFF0000`, OK after red 10, green 20 and blue 30 are typed (`&HFF0A141E`), Cancel (0), and OK with no arguments. OK with nothing changed gives `&HFF000000`, black, in QB64pe's build as in QB64Rust's (2026-12-02) |
 | `consolefont_err` | `_CONSOLEFONT` with a name and a size, then with the size alone, in a `$CONSOLE:ONLY` program: `ERR` 0 after each, and the program goes on |
+| `inputbox_answers` | `_INPUTBOX$` answered with a value typed, the default kept, Cancel (an empty string), and an empty default (a password field) with a value typed: each value and its length |
+| `lprint_page` | `LPRINT` with items, commas, `TAB`, `SPC` and `USING`, then a form feed that sends the first page, then `WIDTH LPRINT 20` and a line that wraps, on a second page sent at the end: two print jobs, judged by their summary. `LPOS` after `"pending";` (8) and after a line (1) is read back. A comma moves to no print zone on the printer: QB64pe's build prints `"a", "b", "c"` as `abc` (seen in its PDF, 2026-12-02) |
+| `messagebox_answers` | `_MESSAGEBOX` as a statement answered OK, and as a function: `yesno` answered Yes (1) and No (0), `okcancel` Cancel (0), `yesnocancel` No (2) |
 | `mousemove_readback` | `_MOUSEMOVE` read back by `_MOUSEX`, `_MOUSEY` after `_MOUSEINPUT`: pixels in a graphics screen, a column and a row in `SCREEN 0` |
 | `notifypopup_err` | two `_NOTIFYPOPUP`s (info, warning): `ERR` 0 after each, and the program goes on |
+| `openfiledialog_answers` | `_OPENFILEDIALOG$` answered with a file name typed, one with a `*.txt` filter, two names with multiple selection (full paths joined by `\|`), and Cancel (an empty string) |
+| `printimage_page` | `_PRINTIMAGE` of an 8 × 6 image of four colored quarters, stretched over the page: one print job, judged by its summary; `ERR` 0 after it |
+| `savefiledialog_answers` | `_SAVEFILEDIALOG$` answered with a new name typed (its full path; the dialog does not make the file) and Cancel (an empty string) |
 | `screenclick_mousebutton` | `_SCREENCLICK` on the program's own window: `_MOUSEBUTTON(1)` seen down and up through `_MOUSEINPUT`, at the place clicked within 1 pixel (libqb scales the place by `65535 / width`, so it is read a pixel short) |
 | `screenmove_readback` | `_SCREENMOVE 100, 120` read back by `_SCREENX`, `_SCREENY`; `_SCREENMOVE _MIDDLE`: centered across within 1 pixel and down within 40 pixels above (the work area leaves out the taskbar) |
 | `screenprint_inkey` | `_SCREENPRINT "abc" + CHR$(13)` read back by `INKEY$`: the four codes. It clicks its own window first: only a session's first window gets the keys (design.md, "Context") |
+| `selectfolderdialog_answers` | `_SELECTFOLDERDIALOG$` answered OK on the default, the program's own folder (given with no `\` at its end), and Cancel (an empty string). Windows titles both dialogs "Browse For Folder" |
 | `window_allowfullscreen` | Alt+Enter, pressed with Windows' `keybd_event` after the program clicks its own window, read back by the functions `_FULLSCREEN` and `_SMOOTH`: with no `_ALLOWFULLSCREEN`, `_STRETCH` and then `_STRETCH` with `_SMOOTH`; after `_ALLOWFULLSCREEN _SQUAREPIXELS`, `_SQUAREPIXELS`; after `_ALLOWFULLSCREEN _OFF`, no change |
 | `window_display_scale` | a 640 × 400 screen's window has an inside of 640 × 400 pixels (Windows' `GetClientRect`), and `_DESKTOPWIDTH`, `_DESKTOPHEIGHT` are the primary display's pixels (Windows' `GetSystemMetrics`). It shows `DIVERGENCES-QB64PE.md` D-079 only under a display scale other than 100% (`run.py --scale 125`): there QB64pe's build prints 0 twice |
 | `window_fullscreen` | `_FULLSCREEN _SQUAREPIXELS`, `_FULLSCREEN _STRETCH, _SMOOTH` and `_FULLSCREEN _OFF`, read back by the functions `_FULLSCREEN` and `_SMOOTH`; `_SCALEDWIDTH` and `_SCALEDHEIGHT` in a window, and `_DESKTOPREFRESHRATE` above 0 |

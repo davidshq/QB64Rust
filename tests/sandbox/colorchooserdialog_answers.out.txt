@@ -1,0 +1,5 @@
+OK on the default &HFF0000: FF000000-16777216 
+10, 20, 30 typed: FF0A141E-16116706 
+cancelled: 0 0 
+OK with no arguments: FF000000-16777216 
+ERR: 0 

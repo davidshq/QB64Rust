@@ -1,0 +1,5 @@
+LPOS after "pending"; 8 
+LPOS after a line: 1 
+LPOS on page two: 1 
+ERR: 0 
+went on
