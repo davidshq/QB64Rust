@@ -718,6 +718,22 @@ and column `LOCATE` takes in each mode, after `WIDTH` and with `VIEW PRINT`; the
 text image; `PSET`, `PRESET` and `LINE` in modes 2, 11 and 12; error 5 from `_BLEND`, `_COPYPALETTE` and
 `_PALETTECOLOR` on an image of the wrong kind; a new 32-bit image before and after `CLS`; `_CLEARCOLOR` on a
 text image.
+The programs `s1` to `s4` measure the rest of `studies\58` §3.2 and §4.2 g. `s1`, on a hidden screen: error 5
+from `_FREEIMAGE` of a page of the screen and of an image while it is the screen, `_DEST` and `_SOURCE` after
+freeing their image; `_LASTBUTTON`, `_LASTAXIS` and `_LASTWHEEL` before `_DEVICES`, and error 5 with no device
+selected; errors 75 and 76 from `CHDIR`, `MKDIR` and `RMDIR`. `s2`, on a hidden screen: the text of `SCREEN 0`
+at `&HB800` and its pages in 80 by 25, 40 by 25 and 80 by 50; the pixels of `SCREEN 13` at `&HA000`, and none
+of `SCREEN 12`'s there. `s3`: `ERR` and `_ERRORMESSAGE$` after `ERROR n` for the numbers neither libqb nor the
+C++ raises, `ERROR 0` and -1 (error 5), and numbers with no message. `s4`: `ERDEV`, `ERDEV$` and `SIGNAL` are
+ordinary names. `s4b`: `CALLS` is rejected. `s4c`: `CDECL` in a `DECLARE SUB` line builds, since QB64pe ignores
+the line's contents. `s4d`: so does `BYVAL` before a parameter of such a line.
+The programs `s5` to `s8` measure the ten pages `studies\58` §4.5 named. `s5`: the names `_DIR$` takes for each
+folder, compared with each other and with the desktop, and the separator at the end of `_DIR$`, `_CWD$` and
+`_STARTDIR$`; no path is printed. `s6`, on a hidden screen: `_NEWIMAGE`'s error 5, what an image made with no
+mode takes from `_DEST`, the font of each mode; `PAINT` with no border, on the border, with `STEP`, and a tile
+string in `SCREEN` 13, 1, 2 and 12. `s7`: `_MAPTRIANGLE` with `_SEAMLESS`, with source points outside the image
+and with no destination. `s8`, on a hidden screen: what `WIDTH` changes in `SCREEN 0`, in modes 1 to 13 and on a
+256-color and a 32-bit screen, an argument left out, and 0.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

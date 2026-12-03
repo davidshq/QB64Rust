@@ -40,6 +40,7 @@ must not be copied (`DECISIONS.md` 2026-10-02).
 | `done` | The batches whose pages must all exist. `--check` fails on a missing page of a batch named here |
 | `pilot` | Pages required whatever `done` says |
 | `compounds` | Two words that are one statement (`LINE INPUT`). The first word alone does not match them |
+| `linux_less` | The words that do less on Linux, each with a paragraph "On Linux" on its page; the appendix of what is not supported lists them |
 | `batches` | The name of each batch of `studies\49` §7 |
 | `spec_batch` | The batch of each spec. A word goes to the batch of the spec that names it most |
 | `prefix` | The batch of every word that starts so (`_SND`, `_MOUSE`) |
@@ -127,9 +128,10 @@ repeating them. It may embed an existing example with `<!-- begin generated: exa
 `render` writes the blocks between `<!-- begin generated: … -->` and `<!-- end generated -->` (`syntax`,
 `availability`, `example:<id>`, and `opengl`, the table of the OpenGL routines), the index
 `docs\reference\README.md`, `inventory.json` and the appendices of `docs\reference\`: `appendix-constants.md`
-(from `builtins.json`), `appendix-errors.md` (from libqb's `error_handle.cpp`), `appendix-reserved.md` (from
+(from `builtins.json`), `appendix-errors.md` (from libqb's `error_handle.cpp`, and the calls of `error(n)` in
+libqb and `crates\codegen-cpp`, which say which errors only `ERROR n` raises), `appendix-reserved.md` (from
 `keywords.rs`), `appendix-metacommands.md` (from the inventory), `appendix-unsupported.md` (from `SOMEDAY.md`,
-"Deferred QB64pe features"), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
+"Deferred QB64pe features", and `words.toml`'s `linux_less`, the words that do less on Linux), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
 end's `c_type`), `appendix-keys.md` (from libqb's `keyboard.h` and `keyboard.cpp`) and `appendix-cp437.md` (from
 the output of `verification\v82_p1_mapunicode_table`). The table `opengl` takes what each routine does from
 `gl_summaries.toml`, written by hand, and links each to Microsoft's page of it.

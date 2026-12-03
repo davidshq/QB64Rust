@@ -1,6 +1,6 @@
 # 58 — The QB64pe wiki against our language reference: completed parts
 
-Parts of `studies\58-wiki-against-reference.md` moved here on 2026-12-02, under the same headings. They are the
+Parts of `studies\58-wiki-against-reference.md` moved here on 2026-12-02 and 2026-12-03, under the same headings. They are the
 gaps that R1 to R8 filled, and the record of what was built. The active study keeps the open gaps and the
 questions of §6. Read only when needed (`CLAUDE.md` working rule 7).
 
@@ -26,6 +26,15 @@ The rows of the table of reference tables that R4 filled, in whole or in part:
 | ASCII, ASCII Table | No table of code page 437, the characters 0 to 255 (written since, R4). The code pages `_MAPUNICODE` can load stay in the study |
 | Keyboard scancodes, Scancodes, Extended keys | No table of key codes: not of `INKEY$`'s two-byte codes, not of `_KEYHIT`'s and `_KEYDOWN`'s codes, not of `INP(&H60)`'s scan codes (written since, R4) |
 | C Libraries, DLL Libraries | No table of C types against BASIC types for `DECLARE LIBRARY` (written since, R4) |
+
+The rows done on 2026-12-03:
+
+| Wiki topic | Here |
+|---|---|
+| ERROR Codes | [Run-time errors](../../reference/appendix-errors.md) listed every number and message from libqb, and said only that 300 to 315 end the program. The wiki also sorts them into errors `ON ERROR` can trap, errors that always end the program, and legacy numbers that only `ERROR n` raises. Done: the appendix names the errors that end the program (from libqb's `fix_error` and `error`), and a column says which errors libqb or the C++ back end raise. `reference.py` reads that from their calls of `error(n)`: 30 of the 71 numbers only `ERROR n` raises (`verification\v82_s3`) |
+| Keywords currently not supported | Ours ([What is not supported yet](../../reference/appendix-unsupported.md)) lists what *we* reject. The wiki's lists what *QB64pe* ignores or stubs. Done: the QuickBASIC words QB64pe dropped are a row of [Coming from QuickBASIC 4.5](../../reference/coming-from-qb45.md), with `DEF FN` and `CALLS` among them; `ERDEV`, `ERDEV$` and `SIGNAL` are ordinary names (`v82_s4`, `s4b`). `CDECL` in a `DECLARE` line is not dropped: QB64pe ignores the line. We rejected it, a bug fixed on 2026-12-03 (`v82_s4c`), with `BYVAL` before a parameter of such a line (`v82_s4d`). The words that do less on Linux are listed in the appendix, from `words.toml`'s `linux_less` |
+| Code Pages, Unicode | No table of the code pages `_MAPUNICODE` can load. There is none to make: libqb holds only code page 437, and a program sets another with `_MAPUNICODE … TO` from its own data. The `_MAPUNICODE` page says so |
+| Screen Memory | Not covered: the text screen at segment `&HB800` and the graphics memory at `&HA000`. Done: a section of [Conventional memory](../../reference/chapters/conventional-memory.md), linked from `DEF SEG`: the cells of `SCREEN 0`, its pages 4096 bytes apart in 80 by 25, 2048 in 40 by 25 and 8000 in 80 by 50, and the pixels of `SCREEN 13` (`v82_s2`) |
 
 ## 4. Information we don't have
 
@@ -102,6 +111,15 @@ one table on the `_MEM` page, which `reference.py render` writes (block `memtype
 `verification\v32_a_blocks` and from the lines of libqb that set `_MEMIMAGE`'s and `_MEMSOUND`'s type. The size
 part of `_MEMSOUND`'s value is the bytes per sample of each sound format.
 
+**g. Run-time errors of particular arguments.** Done on 2026-12-03, from `verification\v82_s1` and libqb's
+`sub__freeimage`, `func__lastbutton`, `sub_chdir`, `sub_mkdir` and `sub_rmdir`. The study's examples were:
+- `_FREEIMAGE` of the screen in use raises error 5. True, and of any handle of 0 or more. Freeing `_DEST` or
+  `_SOURCE` makes the visible page the destination or the source.
+- `_LASTBUTTON` before `_DEVICES` raises error 5. Wrong for the compiler we match: libqb sets up the keyboard and
+  the mouse at the start. Only the form with no argument raises error 5 before any `_DEVICEINPUT`.
+- `CHDIR`, `MKDIR` and `RMDIR` raised errors our page did not name. They are 76 (path not found) and 75 (a name
+  already there, a folder not empty).
+
 ### 4.3 Claims that disagree
 
 Two claims of the wiki disagreed with our pages, and R7 measured both (`verification\v82_l1_sound_tick`). Our
@@ -122,6 +140,24 @@ Three more claims, as the study summarized them, were wrong when §4.2 c and d w
   bits per part: `_HSB32(200, 50, 75)` comes back as about 200.21, 49.74 and 74.90.
 - **`_BLEND` on a palette image** raises error 5 only as a statement. The function gives 0, as our page already
   said.
+
+One more, as §4.2 g was measured (`verification\v82_s1`): `_LASTBUTTON` does not raise error 5 before
+`_DEVICES`.
+
+### 4.5 The pairs compared by signals only
+
+The ten pairs §4.5 named first, read side by side on 2026-12-03. They rest on `verification\v82_s5` to `s8`,
+recorded with `qb64pe.exe` and passed by our build on Windows:
+- `_DIR$`: the names it takes for each folder, in any letter case; any other name gives the desktop; on Linux a
+  folder that is not there gives the home folder. `v82_s5` prints no path, since paths hold the user's name.
+- `_CWD$` and `_STARTDIR$` end with the separator; error 51 when the system gives no folder.
+- `_NEWIMAGE`: error 5 for a size below 1 or a mode that is none; with the mode left out, what it takes from
+  `_DEST`; the font of each mode.
+- `PAINT`: the border left out, a start on the border, `STEP`, and the tile string in each kind of mode.
+- `_MAPTRIANGLE`: the destination left out, source points that repeat the image, and `_SEAMLESS`.
+- `WIDTH`: what it changes in `SCREEN 0`, in modes 1 to 13 (where some sizes go back to `SCREEN 0`), and on a 256-color or 32-bit screen; an argument left out; the console's buffer.
+- `$EMBED`: QB64pe compresses a file, QB64Rust does not (design D4 of `m3-network-embed`).
+- `_DISPLAY`, `_MEM` and `DEF SEG`: nothing left but advice, or what §3.2 and §4.2 f already added.
 
 ## 5. The panel
 

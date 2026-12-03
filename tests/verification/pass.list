@@ -4490,3 +4490,14 @@ v82_p1_mapunicode_table
 v82_q1_color_ranges
 v82_q2_locate_modes
 v82_r1_mode_effects
+v82_s1_argument_errors
+v82_s2_screen_memory
+v82_s3_error_numbers
+v82_s4_qb45_names
+v82_s4b_calls
+v82_s4c_cdecl
+v82_s4d_declare_byval
+v82_s5_folders
+v82_s6_newimage_paint
+v82_s7_maptriangle
+v82_s8_width_modes

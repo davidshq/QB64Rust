@@ -22,6 +22,7 @@ See also [Coming from QB64pe](coming-from-qb64pe.md) for QB64Rust's own changes.
 | Error recovery | A failed numeric `READ` sets its target to 0. Some other failed assignments also change their targets. |
 | Clock | `DATE$ =` and `TIME$ =` compile but do not change the computer's clock, so `DATE$`, `TIME$` and `TIMER` still give its date and time. The lint `sets-clock` points at each one. To time something, keep `TIMER` in a variable and subtract. |
 | Music | `PLAY` accepts a wider tempo and octave range, but background-music events (`ON PLAY`, `PLAY ON/OFF/STOP`) are unsupported. |
+| Dropped words | QB64pe dropped these QuickBASIC words, and QB64Rust rejects them too: `DEF FN` (use a `FUNCTION`), `FRE`, `FILEATTR`, `IOCTL`, `IOCTL$`, `SETMEM`, `TRON`, `TROFF`, `PEN` and `ON PEN`, `ON COM`, `ON UEVENT` and `CALLS`. `ERDEV`, `ERDEV$` and `SIGNAL` are not words here: they are ordinary names, so `PRINT ERDEV` prints 0. |
 | Other syntax | `ON n GOTO/GOSUB` with `n > 255` continues instead of raising error 5. Unary `+` before a variable and some doubled signs are rejected. Named `COMMON` blocks (`COMMON SHARED /name/ x`) are rejected: use `DIM SHARED`. |
 
 If you are coming from BASIC PDS 7.1, also check `AND`/`OR` conditions: both sides are evaluated here,

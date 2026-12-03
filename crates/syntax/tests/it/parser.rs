@@ -318,6 +318,38 @@ fn declare_function_as_type() {
     );
 }
 
+/// QuickBASIC's `CDECL` after the name of a `DECLARE` outside a library, alone or before `ALIAS`: the old compiler
+/// skips the line (`verification\v82_s4c`). In a definition it is still an error.
+#[test]
+fn declare_cdecl() {
+    let ok = parse_one(
+        b"DECLARE SUB s CDECL (x AS INTEGER)\nDECLARE FUNCTION f% cdecl ALIAS \"_f\" (x AS INTEGER)\nDECLARE SUB t CDECL\n",
+    );
+    assert!(
+        ok.main().diagnostics.list().is_empty(),
+        "{:?}",
+        ok.main().diagnostics.list()
+    );
+    let bad = parse_one(b"SUB s CDECL (x AS INTEGER)\nEND SUB\n");
+    assert!(!bad.main().diagnostics.list().is_empty());
+}
+
+/// `BYVAL` before a parameter of a `DECLARE` outside a library, as in QuickBASIC: the old compiler skips the line
+/// (`verification\v82_s4d`). On a `SUB` line it is still an error.
+#[test]
+fn declare_byval() {
+    let ok = parse_one(
+        b"DECLARE SUB s (BYVAL x AS INTEGER, y)\nDECLARE FUNCTION f% CDECL ALIAS \"_f\" (BYVAL x AS INTEGER)\n",
+    );
+    assert!(
+        ok.main().diagnostics.list().is_empty(),
+        "{:?}",
+        ok.main().diagnostics.list()
+    );
+    let bad = parse_one(b"SUB s (BYVAL x AS INTEGER)\nEND SUB\n");
+    assert!(!bad.main().diagnostics.list().is_empty());
+}
+
 #[test]
 fn labels() {
     // A label on its own line, before a statement; after a `:` a name and a colon are a call (`b.c`, measured

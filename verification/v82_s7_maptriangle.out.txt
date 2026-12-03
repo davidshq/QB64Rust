@@ -1,0 +1,8 @@
+plain:  55 pixels
+_SEAMLESS:  45 pixels
+source points to (7, 0) on a 4 by 4 image, row 0: 1 2 3 4 1 2 3 4
+column 0: 1 5 9 13 1 5 9 13
+destination left out, _DEST the image:  55 pixels
+a square of two triangles:  100 pixels
+the square with _SEAMLESS:  81 pixels
+exit=0

@@ -1,0 +1,36 @@
+_CWD$ ends with the separator: yes
+_STARTDIR$ ends with the separator: yes
+after CHDIR .., _CWD$ ends with the separator: yes
+documents: documents, ends with the separator yes, the desktop's no
+documents: the others agree
+music: music, ends with the separator yes, the desktop's no
+music: the others agree
+pictures: pictures, ends with the separator yes, the desktop's no
+pictures: the others agree
+videos: videos, ends with the separator yes, the desktop's no
+videos: the others agree
+downloads: downloads, ends with the separator yes, the desktop's no
+downloads: the others agree
+desktop: desktop, ends with the separator yes, the desktop's yes
+desktop: the others agree
+appdata: appdata, ends with the separator yes, the desktop's no
+appdata: the others agree
+local data: local data, ends with the separator yes, the desktop's no
+local data: the others agree
+program files: program files, ends with the separator yes, the desktop's no
+program files: the others agree
+program files (x86): program files (x86), ends with the separator yes, the desktop's no
+program files (x86): the others agree
+temp: temp, ends with the separator yes, the desktop's no
+temp: the others agree
+home: home, ends with the separator yes, the desktop's no
+home: the others agree
+fonts: fonts, ends with the separator yes, the desktop's no
+fonts: the others agree
+user fonts: user fonts, ends with the separator yes, the desktop's no
+user fonts: the others agree
+common program data: common program data, ends with the separator yes, the desktop's no
+common program data: the others agree
+other names: , ends with the separator yes, the desktop's yes
+other names: the others agree
+exit=0

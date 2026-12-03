@@ -189,7 +189,19 @@ not an error; calls are checked against the definition. In a `DECLARE SUB` or `F
 `verification\v70_e1`; the Libraries Pack's `QB64pe-Json`). Such a line SHALL also take an `AS type` after the
 parameters, the FUNCTION's type, and SHALL not check it against the definition (measured, `verification\v79_a1`;
 QB64_GJ_LIB's `IMGADJ.BI`). On a `SUB` or `FUNCTION` line, and inside `DECLARE LIBRARY`, it SHALL stay an error
-(`v79_a2`).
+(`v79_a2`). Such a line SHALL also take QuickBASIC's `CDECL` after the name, before an `ALIAS` if there is one, and
+`BYVAL` before a parameter, and SHALL ignore both (measured, `verification\v82_s4c`, `v82_s4d`). On a `SUB` or
+`FUNCTION` line they SHALL stay errors.
+
+#### Scenario: CDECL in a DECLARE
+- **WHEN** a program has `DECLARE SUB s CDECL (x AS INTEGER)`, calls `s 3`, and defines `SUB s (x AS INTEGER)` that
+  prints its argument
+- **THEN** it compiles and prints ` 3 `
+
+#### Scenario: BYVAL in a DECLARE
+- **WHEN** a program has `DECLARE SUB s (BYVAL x AS INTEGER, y)`, calls `s 3, 4`, and defines
+  `SUB s (x AS INTEGER, y)` that prints its arguments
+- **THEN** it compiles and prints ` 3  4 `
 
 #### Scenario: A FUNCTION's type after AS in a DECLARE
 - **WHEN** a program has `DECLARE FUNCTION Half (x AS LONG) AS _UNSIGNED _INTEGER64` and defines

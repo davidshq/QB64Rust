@@ -18,6 +18,12 @@ string_batch = 7
 # `LINE INPUT`). Each is a word of the inventory ([extra]), with its page.
 compounds = ["LINE INPUT", "VIEW PRINT", "PRINT USING", "ON ERROR", "DEF SEG", "DECLARE LIBRARY"]
 
+# The words that compile on Linux and do less there than on Windows, each with a paragraph "On Linux" under its
+# page's "Differences" (studies/58 R2). The appendix of what is not supported lists them.
+linux_less = ["$EXEICON", "$VERSIONINFO", "CHAIN", "LOCK", "UNLOCK", "LPRINT", "WIDTH", "_CAPSLOCK", "_NUMLOCK",
+    "_SCROLLLOCK", "_CONSOLETITLE", "_CONSOLECURSOR", "_CONSOLEFONT", "_CONSOLEINPUT", "_CINP", "_PRINTIMAGE",
+    "_SCREENCLICK", "_SCREENIMAGE", "_SCREENPRINT"]
+
 [batches]
 1 = "Lines, names, comments, labels, $INCLUDE, the preprocessor"
 2 = "Types, literals, operators, conversions"

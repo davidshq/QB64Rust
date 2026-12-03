@@ -14,6 +14,11 @@ unicode = _MAPUNICODE(ascii)
 After `_MAPUNICODE 9731 TO 65`, `_MAPUNICODE(65)` is 9731.
 <!-- src: language/fonts "Unicode text and the print mode"; tests\reference\examples\_mapunicode_1 -->
 
+The table starts as code page 437 ([Code page 437](../appendix-cp437.md)), and libqb holds no other code page. A
+program that needs another one sets it one character at a time, with `_MAPUNICODE code TO char` for each byte
+that differs, from its own data.
+<!-- src: verification\v82_p1_mapunicode_table; read: libqb\internal\c\libqb.cpp:497-516 -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

@@ -28,13 +28,18 @@ With no argument they count the device selected by the last `_DEVICEINPUT(n)`: a
 2.
 <!-- src: verification\v47_b_devices; tests\reference\examples\_lastbutton_1 -->
 
+The keyboard and the mouse are devices 1 and 2 from the start: `_LASTBUTTON(1)` gives 512 before any call of
+`_DEVICES`.
+<!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb.cpp:26176-26195 -->
+
 A program that uses it is built with libqb's device-input part, as QB64pe builds it.
 <!-- src: language/device-input "The device-input runtime part" -->
 
 ## Errors
 
-- A number that is no device raises error 5.
-  <!-- src: language/device-input "The device functions"; verification\v47_b_devices -->
+- A number that is no device raises error 5. So does the form with no argument before any `_DEVICEINPUT(n)` has
+  selected a device.
+  <!-- src: language/device-input "The device functions"; verification\v47_b_devices; verification\v82_s1_argument_errors -->
 - More arguments than its form takes, or a string argument, is a compile error.
   <!-- src: language/device-input "Errors of the device functions" -->
 

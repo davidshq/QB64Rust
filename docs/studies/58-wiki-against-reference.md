@@ -1,7 +1,8 @@
 # 58 — The QB64pe wiki against our language reference
 
 **Status:** open until the user answers §6. What is done (R1 to R8, and §4.2 a to f) moved to
-`archive\58-wiki-against-reference-completed.md` on 2026-12-02, under the same headings.
+`archive\58-wiki-against-reference-completed.md` on 2026-12-02, under the same headings. The rest of §3.2's
+reference tables, §4.2 g and the ten pages §4.5 named followed on 2026-12-03.
 
 **Question:** what does the QB64pe wiki have that our language reference (`docs\reference\`) does not? Which pages
 are missing, and what information is missing from the pages we have? The user asked for the comparison without
@@ -70,13 +71,9 @@ The wiki's 112 topic pages fall into four groups.
 
 | Wiki topic | Here |
 |---|---|
-| ERROR Codes | [Run-time errors](../reference/appendix-errors.md) lists every number and message from libqb. The wiki also sorts them into errors `ON ERROR` can trap, errors that always end the program, and legacy numbers that only `ERROR n` raises. Ours says only that 300 to 315 end the program |
-| Keywords currently not supported | Ours ([What is not supported yet](../reference/appendix-unsupported.md)) lists what *we* reject. The wiki's lists what *QB64pe* ignores or stubs: the QB 4.5 words it drops (`FRE`, `IOCTL`, `TRON`, `SETMEM` and others, which have pages here) and the words that do nothing on Linux and macOS (§4.2 a) |
 | Metacommand | [Metacommands](../reference/appendix-metacommands.md) has them all |
 | Constants | [Constants](../reference/appendix-constants.md) has them all |
 | Mathematical Operations | The wiki's page shows how to compute functions BASIC lacks (`SEC`, `COSH` and others) from the ones it has. We have built-ins for several of those (`_SEC`, `_SINH`). The types table of this row is done (R4) |
-| Code Pages, Unicode | No table of the code pages `_MAPUNICODE` can load. [`$ENCODING`](../reference/entries/meta-encoding.md) covers the source file's encoding only. The table of code page 437 is done (R4) |
-| Screen Memory | Not covered: the text screen at segment `&HB800` (a character byte and a color byte per cell) and the graphics memory at `&HA000`, as `DEF SEG` with `PEEK` and `POKE` reach them. [Conventional memory](../reference/chapters/conventional-memory.md) says the memory is emulated, but not where the screen is |
 | Line number(s), Base Comparisons, HEX$ 32 Bit Values, Converting Bytes to Bits | Small topics; [Control flow](../reference/chapters/control-flow.md) covers line numbers |
 
 **Guides and demos** (about 45 pages): arrays, bitmaps, icons and cursors, GIF files, sprite masks, hardware images,
@@ -123,15 +120,9 @@ Our pages are often better where they were measured:
 
 The pages named are the ones read side by side, unless the text says the gap was found from the signals only.
 
-**c. Ranges, and d. how the screen mode changes the result.** Done on 2026-12-02 and moved to the archive, with
-three wiki claims the probes showed to be wrong.
-
-**g. Run-time errors of particular arguments.** For example:
-- `_FREEIMAGE` of the screen in use raises error 5;
-- `_LASTBUTTON` before `_DEVICES` raises error 5;
-- `CHDIR`, `MKDIR` and `RMDIR` raise errors whose numbers our page does not name (it says "QB64pe's errors").
-
-Our pages give run-time errors where a probe measured them, so a gap here is often an error no probe has tried.
+**c. Ranges, d. how the screen mode changes the result, and g. run-time errors of particular arguments.** c and d
+were done on 2026-12-02 and g on 2026-12-03, and moved to the archive, with four wiki claims the probes showed to be
+wrong.
 
 **h. Advice.** The wiki gives working advice that is not a rule of the language. Examples:
 - keep 32-bit colors in an `_UNSIGNED LONG`;
@@ -154,16 +145,15 @@ of those are words a test cannot run: windows, dialogs, the desktop, the printer
 For the 292 pairs not read side by side, the signals point at the same kinds of gap: 90 pairs have between half and
 four fifths of the wiki's words, and 202 have more. Over all 384 pairs, the wiki names Linux or macOS on about 25
 pages where our page does not, a default on 62, `SCREEN 0` on 20 and a 32-bit image on 31. These counts are crude:
-the wiki often names a default that our page states in other words. The 90 pairs at 0.5 to 0.8 are the next ones to read, starting with
-`_MAPTRIANGLE`, `_DIR$`, `$EMBED`, `_NEWIMAGE`, `_DISPLAY`, `_MEM`, `PAINT`, `_CWD$`, `WIDTH` and `DEF SEG`.
+the wiki often names a default that our page states in other words. Of the 90 pairs at 0.5 to 0.8, the ten named
+first were read on 2026-12-03 (in the archive). The other 80 are read when their page is next edited.
 
 ## 5. The panel
 
 The roles: a pragmatic engineer, a QB64 engineer, a compiler/languages engineer, a Rust engineer, a test engineer,
 and a **technical writer**, added because the question is about documentation.
 
-- **Pragmatic engineer.** What is left is §4.2 g and the 90 pairs of §4.5. Measure g's errors with one probe
-  program each, as c and d were, and read the next pairs only when a page is next edited.
+- **Pragmatic engineer.** What is left is the 80 pairs of §4.5. Read each only when its page is next edited.
 - **Test engineer.** Every new fact needs its source, as the reference's rule says: a probe program or a line of
   libqb. Do not take the wiki's word; §4.3 in the archive shows the wiki can be wrong.
 - **Technical writer.** Keep the pages short. Do not add advice to the pages. A separate "how to" guide could hold

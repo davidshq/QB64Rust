@@ -1085,21 +1085,57 @@ def error_texts() -> list[tuple[int, str]]:
     return [(int(n), msg) for n, msg in re.findall(r'case (\d+): return "([^"]*)";', body) if n != "0"]
 
 
+ERROR_MACROS = Path("libqb/internal/c/libqb/include/error_handle.h")
+# Where a run-time error can be raised from: libqb, and the C++ the back end writes.
+ERROR_RAISERS = (Path("libqb/internal/c"), Path("crates/codegen-cpp/src"))
+# The errors that end the program even under ON ERROR: `fix_error` and `error` in ERROR_TEXTS.
+FATAL_ERRORS = "300 to 315, and 256, 257, 259, 260, 261, 270, 271 and 502 to 518, which have messages of their own"
+
+
+def raised_errors() -> set[int]:
+    """The error numbers libqb or the back end's C++ raise with `error(n)`, a number or a `QB_ERROR_` name."""
+    macros = {m: int(n) for m, n in re.findall(r"#define (QB_ERROR_\w+) (\d+)", read(REPO / ERROR_MACROS))}
+    call = re.compile(r"\berror\(\s*(QB_ERROR_\w+|\d+)\s*\)")
+    raised: set[int] = set()
+    for root in ERROR_RAISERS:
+        for p in sorted((REPO / root).rglob("*")):
+            if p.suffix not in {".cpp", ".h", ".c", ".hpp", ".rs"} or not p.is_file():
+                continue
+            for line in read(p).splitlines():
+                if line.lstrip().startswith("//"):
+                    continue
+                for m in call.finditer(line):
+                    v = m.group(1)
+                    n = macros.get(v) if v.startswith("QB_") else int(v)
+                    if n is not None:
+                        raised.add(n)
+    return raised
+
+
 def errors_md() -> str:
+    raised = raised_errors()
     out = [
         "# Run-time errors",
         "",
         GENERATED_NOTE,
         "",
         "The run-time errors and their messages, as libqb gives them (`ERR` and `_ERRORMESSAGE$`), from",
-        f"`{ERROR_TEXTS.as_posix()}`. Any other number prints \"Unprintable error\". Errors 300 to 315 end the",
-        "program even under `ON ERROR` ([Memory blocks](chapters/mem-blocks.md),",
-        "[Assertions and $DEBUG](chapters/asserts-and-debug.md)).",
+        f"`{ERROR_TEXTS.as_posix()}`. Any other number prints \"Unprintable error\". `ERROR 0` and a negative",
+        "number raise error 5 (`verification\\v82_s3_error_numbers`).",
         "",
-        "| Number | Message |",
-        "|---|---|",
+        "`ON ERROR` traps every error but these, which end the program: " + FATAL_ERRORS + ", such as",
+        "\"Out of stack space\" ([Memory blocks](chapters/mem-blocks.md),",
+        "[Assertions and $DEBUG](chapters/asserts-and-debug.md), `verification\\v14_error_256`).",
+        "",
+        "The column \"Raised by\" says whether libqb or the C++ that QB64Rust writes raises the error, read from",
+        f"their calls of `error(n)` under `{'`, `'.join(r.as_posix() for r in ERROR_RAISERS)}`. The others are",
+        "QuickBASIC's numbers that only `ERROR n` raises, which `ON ERROR` traps as any other",
+        "(`verification\\v82_s3_error_numbers`).",
+        "",
+        "| Number | Message | Raised by |",
+        "|---|---|---|",
     ]
-    out += [f"| {n} | {msg} |" for n, msg in error_texts()]
+    out += [f"| {n} | {msg} | {'the runtime' if n in raised else 'only `ERROR n`'} |" for n, msg in error_texts()]
     out.append("")
     return "\n".join(out)
 
@@ -1151,7 +1187,7 @@ def deferred_rows() -> list[tuple[str, str]]:
     return rows
 
 
-def unsupported_md() -> str:
+def unsupported_md(words: dict[str, Word]) -> str:
     rows = deferred_rows()
     out = [
         "# What is not supported yet",
@@ -1166,7 +1202,17 @@ def unsupported_md() -> str:
         "|---|---|",
     ]
     out += [f"| {g} | {f} |" for g, f in rows]
-    out.append("")
+    linux = load_words_toml().get("linux_less", [])
+    out += [
+        "",
+        "## Other limits, the same as QB64pe's",
+        "",
+        "- QuickBASIC's words that QB64pe dropped, which QB64Rust rejects too, are in",
+        "  [Coming from QuickBASIC 4.5](coming-from-qb45.md).",
+        f"- On Linux, these {len(linux)} words compile and run but do less than on Windows, or nothing. The",
+        "  paragraph \"On Linux\" of each page says what: " + ", ".join(page_link(w, words) for w in linux) + ".",
+        "",
+    ]
     return "\n".join(out)
 
 
@@ -1631,7 +1677,7 @@ def generated_files(words: dict[str, Word]) -> dict[Path, str]:
         REF / "appendix-errors.md": errors_md(),
         REF / "appendix-reserved.md": reserved_md(words),
         REF / "appendix-metacommands.md": metacommands_md(words),
-        REF / "appendix-unsupported.md": unsupported_md(),
+        REF / "appendix-unsupported.md": unsupported_md(words),
         REF / "appendix-types.md": types_md(words),
         REF / "appendix-keys.md": keys_md(),
         REF / "appendix-cp437.md": cp437_md(),

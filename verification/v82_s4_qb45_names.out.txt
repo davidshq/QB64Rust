@@ -1,0 +1,4 @@
+ 0  0 
+SIGNAL(1) is 0 
+after ON SIGNAL
+exit=0

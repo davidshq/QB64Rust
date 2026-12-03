@@ -1,0 +1,29 @@
+SCREEN 0, WIDTH 40, 25: error 0; screen mode 0 pixel size, 40 by 25, font 17, 0 by 0
+SCREEN 0, WIDTH 80, 43: error 0; screen mode 0 pixel size, 80 by 43, font 14, 8 by 14
+SCREEN 0, WIDTH 80, 50: error 0; screen mode 0 pixel size, 80 by 50, font 8, 8 by 8
+SCREEN 0, WIDTH 80, 60: error 0; screen mode 0 pixel size, 80 by 60, font 8, 8 by 8
+SCREEN 0, WIDTH 100, 30: error 0; screen mode 0 pixel size, 100 by 30, font 16, 8 by 16
+SCREEN 0, WIDTH 20, 10: error 0; screen mode 0 pixel size, 20 by 10, font 17, 0 by 0
+SCREEN 12, WIDTH 80, 60: error 0; screen mode 1 pixel size, 640 by 480, font 8, 8 by 8
+SCREEN 12, WIDTH 80, 30: error 0; screen mode 1 pixel size, 640 by 480, font 16, 8 by 16
+SCREEN 12, WIDTH 40, 30: error 5; screen mode 1 pixel size, 640 by 480, font 16, 8 by 16
+SCREEN 12, WIDTH 80, 43: error 0; screen mode 0 pixel size, 80 by 43, font 14, 8 by 14
+SCREEN 12, WIDTH 80, 25: error 0; screen mode 0 pixel size, 80 by 25, font 16, 8 by 16
+SCREEN 13, WIDTH 40, 25: error 0; screen mode 1 pixel size, 320 by 200, font 8, 8 by 8
+SCREEN 13, WIDTH 40, 50: error 0; screen mode 0 pixel size, 40 by 50, font 9, 0 by 0
+SCREEN 13, WIDTH 80, 25: error 0; screen mode 0 pixel size, 80 by 25, font 16, 8 by 16
+SCREEN 9, WIDTH 80, 43: error 0; screen mode 1 pixel size, 640 by 350, font 8, 8 by 8
+SCREEN 9, WIDTH 80, 25: error 0; screen mode 1 pixel size, 640 by 350, font 14, 8 by 14
+SCREEN 1, WIDTH 40, 25: error 0; screen mode 1 pixel size, 320 by 200, font 8, 8 by 8
+SCREEN 1, WIDTH 80, 25: error 0; screen mode 0 pixel size, 80 by 25, font 16, 8 by 16
+SCREEN 2, WIDTH 80, 25: error 0; screen mode 1 pixel size, 640 by 200, font 8, 8 by 8
+SCREEN 2, WIDTH 40, 25: error 0; screen mode 0 pixel size, 40 by 25, font 17, 0 by 0
+32-bit 320 by 200, WIDTH 20, 10: error 0; screen mode 4 pixel size, 160 by 160, font 16, 8 by 16
+then WIDTH 30: error 0; screen mode 4 pixel size, 240 by 160, font 16, 8 by 16
+then WIDTH , 5: error 0; screen mode 4 pixel size, 240 by 80, font 16, 8 by 16
+256-color 100 by 50, WIDTH 10, 4: error 0; screen mode 1 pixel size, 80 by 64, font 16, 8 by 16
+SCREEN 0, WIDTH 40: error 0; screen mode 0 pixel size, 40 by 25, font 17, 0 by 0
+then WIDTH , 50: error 0; screen mode 0 pixel size, 40 by 50, font 9, 0 by 0
+WIDTH 0, 25: error 5; screen mode 0 pixel size, 40 by 50, font 9, 0 by 0
+WIDTH 80, 0: error 5; screen mode 0 pixel size, 40 by 50, font 9, 0 by 0
+exit=0

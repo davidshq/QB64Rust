@@ -36,3 +36,4 @@ v72_m_line_start_r	windows: CLS in a console program runs `cls`, which writes a 
 v76_b1_icon_freed	windows: reads the window's icons with user32's SendMessageA (WM_GETICON); Linux has no user32 (not measured with QB64pe's Linux build)
 v82_f1_loadfont_options	windows: loads Windows' own fonts (cour.ttf, arial.ttf, cambria.ttc, coure.fon) from its font folder (not measured with QB64pe's Linux build)
 v82_g1_open_com_options	windows: on Linux libqb opens no COM port, so each name it takes becomes an ordinary file of that name in the folder (read in gfs.cpp, not run)
+v82_s5_folders	windows: on Linux a known folder that is not there falls back to another (read in filesystem.cpp, FS_GetKnownDirectory), so which names give the desktop's path depends on the machine (not measured with QB64pe's Linux build)

@@ -728,7 +728,7 @@ impl<'a> Param<'a> {
         self.words().last()
     }
 
-    /// The `BYVAL` word (only inside `DECLARE LIBRARY`).
+    /// The `BYVAL` word (only inside `DECLARE LIBRARY`, or in a `DECLARE` line outside one, which nothing reads).
     pub fn byval(self) -> Option<Tok> {
         let mut words = self.words();
         let first = words.next();

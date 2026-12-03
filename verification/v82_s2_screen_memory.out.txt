@@ -1,0 +1,14 @@
+80x25, row 1: 41 1E 42 1E
+80x25, row 2 column 3: 43 1E
+80x25, last cell: 20 1E, the byte after the screen: 20 7
+after POKE 6 and 7, SCREEN(1, 4) = 90, its color = 78
+80x25, page 1 at 4096: 50 2, page 0 still: 41 1E
+80x25, page 7 at 28672: 51 7
+40x25, row 1: 20 7 44 7
+40x25, page 1 at 2048: 45 7
+80x50, last cell at 7998: 46 7
+80x50, page 1 at 8000: 47 7
+SCREEN 13, PEEK(3) = 5, PEEK(320) = 77
+after POKE 641, 9: POINT(1, 2) = 9
+SCREEN 12, PSET (5, 0), 15, then PEEK(0) to PEEK(5) at &HA000: 0 0 0 5 0 0
+exit=0
