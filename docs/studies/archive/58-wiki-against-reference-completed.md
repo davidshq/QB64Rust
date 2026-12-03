@@ -1,8 +1,8 @@
 # 58 — The QB64pe wiki against our language reference: completed parts
 
 Parts of `studies\58-wiki-against-reference.md` moved here on 2026-12-02 and 2026-12-03, under the same headings. They are the
-gaps that R1 to R8 filled, and the record of what was built. The active study keeps the open gaps and the
-questions of §6. Read only when needed (`CLAUDE.md` working rule 7).
+gaps that R1 to R8 filled, and the record of what was built. The rest of the study, with §6's questions and the
+user's answers, was archived beside this file on 2026-12-03 (`archive\58-wiki-against-reference.md`). Read only when needed (`CLAUDE.md` working rule 7).
 
 ## 3. Pages we don't have
 
@@ -144,6 +144,18 @@ Three more claims, as the study summarized them, were wrong when §4.2 c and d w
 One more, as §4.2 g was measured (`verification\v82_s1`): `_LASTBUTTON` does not raise error 5 before
 `_DEVICES`.
 
+Four more, as the other 80 pairs of §4.5 were read (2026-12-03):
+
+- **`KILL`** in a folder that is not there raises error 53, not "Path not found" (76) (`verification\v82_s9`).
+- **`_SNDBAL`'s volume** does not fall linearly to silence at a distance of 1000. With `y` or `z` the sound is
+  placed in miniaudio's 3D space, which computes the fall; with `x` alone it is panned (`audio.cpp`
+  `SetSoundBalance`).
+- **`_SNDPLAYFILE`'s volume** out of 0 to 1 is not taken as full volume: libqb passes it on as it is.
+- **`_CONNECTIONADDRESS` of an HTTP handle** starts with `HTTP:`; the wiki shows the URL alone.
+
+Reading them also found one of our own pages wrong: `BLOAD` with no offset reads to the segment in the file's
+header, not the `DEF SEG` segment (`libqb.cpp`, `sub_bload`). The page is fixed.
+
 ### 4.5 The pairs compared by signals only
 
 The ten pairs §4.5 named first, read side by side on 2026-12-03. They rest on `verification\v82_s5` to `s8`,
@@ -158,6 +170,28 @@ recorded with `qb64pe.exe` and passed by our build on Windows:
 - `WIDTH`: what it changes in `SCREEN 0`, in modes 1 to 13 (where some sizes go back to `SCREEN 0`), and on a 256-color or 32-bit screen; an argument left out; the console's buffer.
 - `$EMBED`: QB64pe compresses a file, QB64Rust does not (design D4 of `m3-network-embed`).
 - `_DISPLAY`, `_MEM` and `DEF SEG`: nothing left but advice, or what §3.2 and §4.2 f already added.
+
+The other 80 pairs, read side by side on 2026-12-03 at the user's request (the study had left them until each page
+was next edited). 35 pages gained facts, 45 needed nothing. The probes are in `verification\v82_s9_pairs_80`,
+recorded with `qb64pe.exe` and passed by our build on Windows. The rest come from libqb's source, or from programs
+already recorded (`v22_e_input`, `v49_b_files`, `v82_b1_draw_commands`):
+- Measured: `KILL` with `*` and `?`, of a folder and in a missing folder (53 each); `LOF` of a number not open
+  (52); `MKI$` and `MKL$` out of range wrap; `CALL f((n))` passes a copy; `_LIMIT` 0, negative or below one a
+  minute (5); `VIEW SCREEN`, `VIEW`'s fill and border; `VIEW PRINT`'s error 5; `PCOPY` makes any page; `GET`
+  reads `_SOURCE`; `_PRINTMODE` with an image; `_DEVICEINPUT` with no number; `_MEMPUT` past its block ends the
+  program; `PRINT USING`'s `_`, `,`, trailing `-`, `$$`, `**`, `+` and five carets; `INPUT`'s `&H`, exponents
+  and a decimal point in an integer field.
+- From libqb: `_EXIT`'s bits, `_LOGMINLEVEL`'s levels, the default orders of `_DISPLAYORDER` and `_GLRENDER`,
+  `_WAVE`'s default sine wave, `_SNDBAL`, `_SNDPLAYFILE`'s volume, `_SNDNEW`'s rate, `_MOUSEWHEEL`'s sign,
+  `_DEVICE$` of a controller, `_FILES$` on Linux, `_CONNECTIONADDRESS` of a host and an HTTP handle, `LOF` and
+  `CLOSE` of network handles, `_FULLSCREEN` with no mode, `_RESIZE`'s function, `_MOUSECURSOR` with no image,
+  `BSAVE`'s header and `BLOAD`'s errors; from our compiler, `_COMPILEDATE$`'s form and `$VERSIONINFO`'s keys
+  and errors.
+- Nothing to add: `_MOUSEX`, `COMMAND$`, `FILES`, `_BIT`, `_CLIPBOARD$`, `POS`, `RESTORE`, `_CONTROLCHR`,
+  `_PIXELSIZE`, `_ROUND`, `_SNDRAW`, `IF`, `_SETBIT`, `EXIT`, `_MD5$`, `_AXIS`, `_MIDISOUNDBANK`, `STRING`,
+  `_SHL`, `RESET`, `DO`, `$NOPREFIX`, `RND`, `_SNDPLAYCOPY`, `PMAP`, `CVI`, `WRITE`, `CSRLIN`, `FREEFILE`,
+  `COMMON`, `EXP`, `LOC`, `REDIM`, `_ROL`, `_SNDRAWLEN`, `LSET`, `_CONSOLE`, `RANDOMIZE`, `STICK`, `TAB`,
+  `_MESSAGEBOX`, `SYSTEM`, `_OFFSET`, `STRIG`, `TYPE`. What the wiki adds there is advice or history.
 
 ## 5. The panel
 

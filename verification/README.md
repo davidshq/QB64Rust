@@ -734,6 +734,12 @@ mode takes from `_DEST`, the font of each mode; `PAINT` with no border, on the b
 string in `SCREEN` 13, 1, 2 and 12. `s7`: `_MAPTRIANGLE` with `_SEAMLESS`, with source points outside the image
 and with no destination. `s8`, on a hidden screen: what `WIDTH` changes in `SCREEN 0`, in modes 1 to 13 and on a
 256-color and a 32-bit screen, an argument left out, and 0.
+`s9`, on a hidden screen, measures the other 80 pages of `studies\58` §4.5: `KILL` with a pattern, of a folder
+and in a folder that is not there (error 53 each); `LOF` of a number not open; `MKI$` and `MKL$` of values out of
+range, which wrap; a SUB argument in its own parentheses; `_LIMIT`'s error 5; `VIEW SCREEN`, and `VIEW`'s fill
+color and border; `VIEW PRINT`'s error 5; `PCOPY` to pages 1 to 8 in modes 0, 7, 9, 12 and 13, with no error;
+`GET` reading `_SOURCE`; `_PRINTMODE` with an image; `_DEVICEINPUT` with no event; last, `_MEMPUT` outside its
+block, which ends the program.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

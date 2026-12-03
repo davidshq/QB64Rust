@@ -1,0 +1,53 @@
+KILL *.tmp: error 0, a.tmp 0, b.tmp 0, c.txt-1
+KILL ?.txt: error 0, c.txt 0
+KILL of a pattern that names nothing: error 53
+KILL of a folder: error 53, folder still there-1
+KILL in a folder that is not there: error 53
+LOF of a number not open: error 52
+MKI$(40000): error 0, length 2, CVI-25536
+MKI$(-32769): error 0, CVI 32767
+MKI$(32767.5): error 0, CVI-32768
+MKL$(3E9): error 0, CVL-1294967296
+CALL Bump((n)): n = 1
+Bump (n): n = 1
+Bump n: n = 2
+_LIMIT 0: error 5
+_LIMIT -5: error 5
+_LIMIT 0.01: error 5
+VIEW SCREEN, PSET (0, 0) and (12, 12): pixel (0, 0) 0, (10, 10) 0, (12, 12) 4
+VIEW (40, 10)-(59, 19), 2, 3, row 9 from x 38 to 41: 0 3 3 3; row 10: 0 3 2 2; row 20: 0 3 3 3
+  column 60 at rows 9 to 11:  3 3 3
+VIEW PRINT 0 TO 5: error 5
+VIEW PRINT 10 TO 5: error 5
+VIEW PRINT 1 TO 26: error 5
+VIEW PRINT 5 TO 5: error 0
+VIEW PRINT 1 TO 25: error 0
+SCREEN 0, PCOPY 0, 7: error 0
+SCREEN 0, PCOPY 0, 8: error 0
+SCREEN 13, PCOPY 0, 1: error 0
+SCREEN 7, PCOPY 0, 7: error 0
+SCREEN 7, PCOPY 0, 8: error 0
+SCREEN 9, PCOPY 0, 1: error 0
+SCREEN 9, PCOPY 0, 2: error 0
+SCREEN 12, PCOPY 0, 1: error 0
+GET with _SOURCE an image: pixel bytes &H0
+GET after _SOURCE 0: pixel bytes &H400, _SOURCE = _DEST: -1
+_PRINTMODE _ONLYBACKGROUND, image: the image's mode 2, the screen's 3
+_DEVICEINPUT with no event: 0
+_BUTTON(1) after it: error 5
+_DEVICEINPUT(1): 0
+_LASTBUTTON after it: 512, error 0
+#& 5!
+1,234.50
+ 1.50-
+ 1.50 
+  $5.25
+***5
+**-$5.25
+ 1.23E+03
+ 1.23E+003
+- 1.50
+
+Runtime error: Line: 122 (in main module)
+Memory region out of range
+exit=0

@@ -1,8 +1,8 @@
 # 58 — The QB64pe wiki against our language reference
 
-**Status:** open until the user answers §6. What is done (R1 to R8, and §4.2 a to f) moved to
+**Status:** closed on 2026-12-03, when the user answered §6, and archived. What is done (R1 to R8, and §4.2 a to f) moved to
 `archive\58-wiki-against-reference-completed.md` on 2026-12-02, under the same headings. The rest of §3.2's
-reference tables, §4.2 g and the ten pages §4.5 named followed on 2026-12-03.
+reference tables, §4.2 g and the 90 pairs of §4.5 followed on 2026-12-03.
 
 **Question:** what does the QB64pe wiki have that our language reference (`docs\reference\`) does not? Which pages
 are missing, and what information is missing from the pages we have? The user asked for the comparison without
@@ -41,7 +41,7 @@ source, `qb64pe.exe` or a probe program, never a sentence to take from the wiki.
 | What | Count |
 |---|---|
 | Wiki keyword pages paired with one of our pages | 384 |
-| OpenGL routine pages (`_glBegin` and the rest) | 336, all named in the table of our [`_GL`](../reference/entries/_gl.md) page |
+| OpenGL routine pages (`_glBegin` and the rest) | 336, all named in the table of our [`_GL`](../../reference/entries/_gl.md) page |
 | Wiki keyword pages with no page of ours | 29: 2 were real gaps, now filled by R1 (§3.1) |
 | Wiki topic pages | 112: tables, guides, glossary terms, pages about the wiki (§3.2) |
 | Redirects and templates | 46 and 40, skipped |
@@ -59,8 +59,8 @@ run-time errors, how the screen mode changes the result, and which systems the w
 
 | Wiki page | Here |
 |---|---|
-| `_CLIP`, `_DONTWAIT`, `_HIDE`, `KEY(n)`, `STRIG(n)` | Covered on the pages of `PUT`, `SHELL`, `KEY` and `STRIG`, and in [Events](../reference/chapters/events.md) |
-| `INTERRUPT`, `INTERRUPTX` | In [What is not supported yet](../reference/appendix-unsupported.md) (`SOMEDAY.md`, P2) |
+| `_CLIP`, `_DONTWAIT`, `_HIDE`, `KEY(n)`, `STRIG(n)` | Covered on the pages of `PUT`, `SHELL`, `KEY` and `STRIG`, and in [Events](../../reference/chapters/events.md) |
+| `INTERRUPT`, `INTERRUPTX` | In [What is not supported yet](../../reference/appendix-unsupported.md) (`SOMEDAY.md`, P2) |
 | `_SNDOPEN-v0.954`, `_SNDOPEN-v0.960`, `_BlankPage`, Handle, Parameter(s) | Historic pages, a page template and glossary terms; nothing to add |
 
 ### 3.2 Topic pages
@@ -71,10 +71,10 @@ The wiki's 112 topic pages fall into four groups.
 
 | Wiki topic | Here |
 |---|---|
-| Metacommand | [Metacommands](../reference/appendix-metacommands.md) has them all |
-| Constants | [Constants](../reference/appendix-constants.md) has them all |
+| Metacommand | [Metacommands](../../reference/appendix-metacommands.md) has them all |
+| Constants | [Constants](../../reference/appendix-constants.md) has them all |
 | Mathematical Operations | The wiki's page shows how to compute functions BASIC lacks (`SEC`, `COSH` and others) from the ones it has. We have built-ins for several of those (`_SEC`, `_SINH`). The types table of this row is done (R4) |
-| Line number(s), Base Comparisons, HEX$ 32 Bit Values, Converting Bytes to Bits | Small topics; [Control flow](../reference/chapters/control-flow.md) covers line numbers |
+| Line number(s), Base Comparisons, HEX$ 32 Bit Values, Converting Bytes to Bits | Small topics; [Control flow](../../reference/chapters/control-flow.md) covers line numbers |
 
 **Guides and demos** (about 45 pages): arrays, bitmaps, icons and cursors, GIF files, sprite masks, hardware images,
 controller devices, the DAC palette, libraries and the Windows API (Windows Libraries alone is the wiki's largest
@@ -145,15 +145,16 @@ of those are words a test cannot run: windows, dialogs, the desktop, the printer
 For the 292 pairs not read side by side, the signals point at the same kinds of gap: 90 pairs have between half and
 four fifths of the wiki's words, and 202 have more. Over all 384 pairs, the wiki names Linux or macOS on about 25
 pages where our page does not, a default on 62, `SCREEN 0` on 20 and a 32-bit image on 31. These counts are crude:
-the wiki often names a default that our page states in other words. Of the 90 pairs at 0.5 to 0.8, the ten named
-first were read on 2026-12-03 (in the archive). The other 80 are read when their page is next edited.
+the wiki often names a default that our page states in other words. All 90 pairs at 0.5 to 0.8 were read on
+2026-12-03, and what they added is in the archive.
 
 ## 5. The panel
 
 The roles: a pragmatic engineer, a QB64 engineer, a compiler/languages engineer, a Rust engineer, a test engineer,
 and a **technical writer**, added because the question is about documentation.
 
-- **Pragmatic engineer.** What is left is the 80 pairs of §4.5. Read each only when its page is next edited.
+- **Pragmatic engineer.** Nothing is left to read. The 202 pairs above four fifths were compared by signals only,
+  and need no more.
 - **Test engineer.** Every new fact needs its source, as the reference's rule says: a probe program or a line of
   libqb. Do not take the wiki's word; §4.3 in the archive shows the wiki can be wrong.
 - **Technical writer.** Keep the pages short. Do not add advice to the pages. A separate "how to" guide could hold
@@ -169,3 +170,11 @@ wants the reference to teach as well as describe.
 2. Should a glossary of BASIC terms (§3.2) be written for readers new to BASIC?
 3. Still open from 2026-12-01: keep the wiki cache and `reference.py overlap`, which checks that our pages copy no
    wiki text? This study used the cache. The panel's view is unchanged: keep both while pages are being written.
+
+**The answers** (user, 2026-12-03: "add the glossary, 3. keep both; 1. create a study on what we should do as far
+as a separate guide later"):
+
+1. The reference stays a description of the language. A separate guide, for advice and how-to material, is
+   studied in `studies\59`.
+2. The glossary is written: `docs\reference\glossary.md`, listed among the reference's appendices.
+3. The wiki cache and `reference.py overlap` are kept.

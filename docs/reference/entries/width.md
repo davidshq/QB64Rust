@@ -27,7 +27,7 @@ What `WIDTH columns, rows` changes depends on the screen:
 - In `SCREEN 0` the screen takes that many columns and rows, and the font follows the rows: 8 by 16 pixels up to 42
   rows, 8 by 14 for 43 to 49, and 8 by 8 from 50. Up to 40 columns the font is twice as wide.
   <!-- src: verification\v82_s8_width_modes; verification\v82_q2_locate_modes; read: libqb\internal\c\libqb.cpp:7496-7530 -->
-- In modes 1 to 13 the size in pixels stays, and the font changes to one that gives exactly those columns and rows:
+- In modes 1 to 13 the size in pixels stays, and the font changes to one that gives those columns and rows:
   `WIDTH 80, 60` in `SCREEN 12` takes the 8 by 8 font. When no font fits, `WIDTH 40, 30` in `SCREEN 12` raises error
   5, and some others go back to `SCREEN 0` with that many columns and rows: `WIDTH 80, 43` or
   `WIDTH 80, 25` in `SCREEN 12`, `WIDTH 80, 25` in `SCREEN 1` and `SCREEN 13`, `WIDTH 40, 25` in `SCREEN 2`.

@@ -15,6 +15,14 @@ are released together under one version number.
 - **The lint warning `sets-clock`.** `DATE$ =` and `TIME$ =`, which set the computer's clock in QuickBASIC 4.5,
   do nothing in QB64, and QB64pe says nothing. The warning now points at each one (MANUAL, "Warnings about likely
   mistakes").
+- **QuickBASIC's `CDECL` and `BYVAL` in a `DECLARE` line.** `DECLARE SUB s CDECL (x AS INTEGER)` and
+  `DECLARE SUB s (BYVAL x AS INTEGER)` now build, as in QB64pe, which ignores such a line. Both mean nothing:
+  the `SUB` takes its arguments as its own line says (reference, `DECLARE`).
+- **A cookbook, the first part of a guide beside the reference.** 28 short recipes, one task each: read a line or
+  a number, a menu, the arrow keys, files, a high score, a window, shapes, a picture, a sprite without flicker, a
+  game loop, sound, sorting, splitting, records, random numbers, formatting, time and errors. Each recipe's program
+  is compiled and run by the tests and compared with QB64pe's (`docs\guide\README.md`).
+- **A glossary of BASIC terms** in the reference, for readers new to BASIC (`docs\reference\glossary.md`).
 
 ## 0.4.0
 

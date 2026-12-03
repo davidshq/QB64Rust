@@ -1,0 +1,81 @@
+screen-state 1
+pages 8 display 0 write 0 read 0
+page 0 mode 0 text 80x25 bits 16 font 16 cursor 1,20 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "Color  0: The quick brown fox                                                   "
+a 70*29 07*51
+t "Color  1: The quick brown fox                                                   "
+a 01*29 07*51
+t "Color  2: The quick brown fox                                                   "
+a 02*29 07*51
+t "Color  3: The quick brown fox                                                   "
+a 03*29 07*51
+t "Color  4: The quick brown fox                                                   "
+a 04*29 07*51
+t "Color  5: The quick brown fox                                                   "
+a 05*29 07*51
+t "Color  6: The quick brown fox                                                   "
+a 06*29 07*51
+t "Color  7: The quick brown fox                                                   "
+a 07*80
+t "Color  8: The quick brown fox                                                   "
+a 08*29 07*51
+t "Color  9: The quick brown fox                                                   "
+a 09*29 07*51
+t "Color 10: The quick brown fox                                                   "
+a 0A*29 07*51
+t "Color 11: The quick brown fox                                                   "
+a 0B*29 07*51
+t "Color 12: The quick brown fox                                                   "
+a 0C*29 07*51
+t "Color 13: The quick brown fox                                                   "
+a 0D*29 07*51
+t "Color 14: The quick brown fox                                                   "
+a 0E*29 07*51
+t "Color 15: The quick brown fox                                                   "
+a 0F*29 07*51
+t " White on blue  Black on green  Yellow on red                                   "
+a 1F*15 20*16 4E*15 07*34
+t "                                                                                "
+a 07*80
+t "Press a key to end.                                                             "
+a 07*80
+t "                                                                                "
+a 07*80
+= 5
+page 1 mode 0 text 80x25 bits 16 font 16 cursor 1,1 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "                                                                                "
+a 07*80
+= 24
+page 2 mode 0 text 80x25 bits 16 font 16 cursor 1,1 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "                                                                                "
+a 07*80
+= 24
+page 3 mode 0 text 80x25 bits 16 font 16 cursor 1,1 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "                                                                                "
+a 07*80
+= 24
+page 4 mode 0 text 80x25 bits 16 font 16 cursor 1,1 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "                                                                                "
+a 07*80
+= 24
+page 5 mode 0 text 80x25 bits 16 font 16 cursor 1,1 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "                                                                                "
+a 07*80
+= 24
+page 6 mode 0 text 80x25 bits 16 font 16 cursor 1,1 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "                                                                                "
+a 07*80
+= 24
+page 7 mode 0 text 80x25 bits 16 font 16 cursor 1,1 off color 7 background 0
+palette FF000000 FF0000AA FF00AA00 FF00AAAA FFAA0000 FFAA00AA FFAA5500 FFAAAAAA FF555555 FF5555FF FF55FF55 FF55FFFF FFFF5555 FFFF55FF FFFFFF55 FFFFFFFF 00000000*240
+t "                                                                                "
+a 07*80
+= 24
+end

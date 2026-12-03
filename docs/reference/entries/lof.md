@@ -25,6 +25,15 @@ An `_INTEGER64`.
 `LOF` is the file's size: after six bytes are written to a binary file, it is 6.
 <!-- src: language/file-io "File functions"; tests\reference\examples\lof_1 -->
 
+Of a handle from `_OPENCLIENT` or `_OPENCONNECTION`, `LOF` gives the bytes received and not yet read. Of an HTTP
+handle it gives the length the server's `Content-Length` header states, or -1 when the response has none.
+<!-- src: read: libqb\internal\c\libqb.cpp:16896-16930 -->
+
+## Errors
+
+- A number that is not open, as `LOF(7)` with no file 7, raises error 52. So does the handle of a host.
+  <!-- src: verification\v82_s9_pairs_80; read: libqb\internal\c\libqb.cpp:16896-16930 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

@@ -25,9 +25,9 @@ covers what happens at each merge into `main`.
      and the compiler download, then build, run and debug a program. The user does the VS Code part.
      When it is skipped, the release notes say so.
   4. **`just merge`, then the merge into `main`.**
-  5. **The tag.** The user pushes `vscode-v<version>` on the commit that passed `just merge`, since
+  5. **The tag.** The user pushes `v<version>` on the commit that passed `just merge`, since
      `release-vsix.yml` does not repeat the integration tests on a tag. Pushing a tag publishes, so it
      stays the user's step.
   6. **Check the release.** Claude checks that the GitHub release has its four files and its notes.
   7. **The website.** Claude publishes `..\qb64rust-website` at the tag (`gh workflow run pages.yml -f
-     qb64rust_ref=vscode-v<version>`, in that repo), so that the site describes what people download.
+     qb64rust_ref=v<version>`, in that repo), so that the site describes what people download.

@@ -28,6 +28,11 @@ A character that does not fit a numeric field is dropped, and the text so far is
 a `_BYTE` with the line `300` stores 30. The program never asks again.
 <!-- src: language/builtin-statements "Console INPUT and LINE INPUT" -->
 
+So a decimal point typed into an integer field is dropped: `2.5` gives 25. A number may be typed with `&H`, as
+`&H10` for 16, and with a sign. A SINGLE or DOUBLE field takes an exponent written with `E` or `D`, as `1e3` or
+`1d3`.
+<!-- src: verification\v22_e_input -->
+
 A `;` right after `INPUT` keeps the output on the same line after the answer.
 <!-- src: language/builtin-statements "Console INPUT and LINE INPUT" -->
 

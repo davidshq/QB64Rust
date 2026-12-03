@@ -14,8 +14,14 @@ VIEW PRINT [top TO bottom]
 After `VIEW PRINT 5 TO 10`, `PRINT` starts at row 5.
 <!-- src: language/screen-output "Text-screen statements"; tests\reference\examples\view-print_1 -->
 
+The range may be a single row, as `VIEW PRINT 5 TO 5`. `CLS` then clears only those rows ([`CLS`](cls.md)).
+<!-- src: verification\v82_s9_pairs_80; verification\v82_c1_cls_methods -->
+
 ## Errors
 
+- A row below 1, a last row above the screen's, or a first row below the last raises error 5: `VIEW PRINT 0 TO 5`,
+  `VIEW PRINT 1 TO 26` on a screen of 25 rows, and `VIEW PRINT 10 TO 5`.
+  <!-- src: verification\v82_s9_pairs_80 -->
 - A form QB64pe rejects is a compile error, for example:
   - `VIEW PRINT 2`: "this `VIEW` statement matches none of its forms".
   <!-- src: language/screen-output "Text-screen statements"; verification\v27_x05_view_print_one -->

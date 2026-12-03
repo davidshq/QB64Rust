@@ -13,8 +13,18 @@ PCOPY sourcepage, destinationpage
 After text is printed on page 1, `PCOPY 1, 0` puts it on page 0 too.
 <!-- src: language/screen-output "Drawing statements"; tests\reference\examples\pcopy_1 -->
 
+A page that does not exist yet is made, of the size of page 0, in every mode: `PCOPY 0, 8` raises no error in
+`SCREEN 0`, 7, 9, 12 or 13.
+<!-- src: verification\v82_s9_pairs_80; read: libqb\internal\c\libqb.cpp:7451-7495 -->
+
+A negative number names an image by its handle, as `-img&`.
+<!-- src: read: libqb\internal\c\libqb.cpp:7451-7495 -->
+
 ## Errors
 
+- Two pages or images of different sizes or kinds raise error 5, and so does a copy of a palette image onto one of
+  fewer colors.
+  <!-- src: read: libqb\internal\c\libqb.cpp:7480-7495 -->
 - A form QB64pe rejects is a compile error, for example:
   - `PCOPY 1`: "`PCOPY` takes 2 arguments".
   <!-- src: language/screen-output "Drawing statements"; verification\v27_x34_pcopy_one -->

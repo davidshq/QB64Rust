@@ -18,6 +18,10 @@ From the built-in table (`tools\builtins\builtins.json`).
 A layer left out is not drawn.
 <!-- src: language/console-and-window "The window's display settings"; verification\v58_s05_display_window -->
 
+Until a program sets it, the order is `_SOFTWARE, _HARDWARE, _GLRENDER, _HARDWARE1`, the first drawn first.
+`_GLRENDER` sets the same order ([`_GLRENDER`](_glrender.md)).
+<!-- src: read: libqb\internal\c\libqb.cpp:24232-24296 -->
+
 A window's state is outside what the tests compare, so no test checks what it shows; it compiles to QB64pe's call.
 <!-- src: language/console-and-window "The window's display settings"; tests\corpus\screen\d19_blink_display -->
 

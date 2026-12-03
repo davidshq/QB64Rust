@@ -145,12 +145,12 @@ into the binary as `cargo tree` resolves them for the Windows target. It also co
 A crate without a licence file of its own takes `scripts\licenses\<name>.txt` (now `astro-float-num`, its text
 taken from its repository); a crate with neither stops the staging, naming it. `scripts\check_vsix.py` holds a
 package to the spec's list: the target, the required files, no `.ts`, `.o`, `.a` or `.map` file and no
-`c_compiler`; with `--tag vscode-v<version>` it also checks the tag against `package.json`. The scripts' tests:
+`c_compiler`; with `--tag v<version>` it also checks the tag against `package.json`. The scripts' tests:
 `python -m unittest discover -s scripts -p "test_*.py"`.
 
 Measured 2026-10-19 (0.2.0): 8.2 MB, 1,512 files; uncompressed the bundle is the binary (4.8 MB), libqb (25.6 MB,
 1,233 files) and the notice (244 KB). Without the bundle the package was under 1 MB.
 
-**Release.** Push a tag `vscode-v<version>` equal to `package.json`'s version (and a matching section in
+**Release.** Push a tag `v<version>` equal to `package.json`'s version (and a matching section in
 `CHANGELOG.md` here and in the compiler's `CHANGELOG.md` at the repository's root): `.github\workflows\release-vsix.yml` builds, packages, checks and attaches the `.vsix` to a GitHub
 release of the tag.

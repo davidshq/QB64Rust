@@ -14,6 +14,13 @@ handle = _SOURCE
 After `_SOURCE img&`, `POINT` reads the pixels of `img&`.
 <!-- src: language/console-and-window "_DEST and _SOURCE"; tests\reference\examples\_source_1 -->
 
+A graphics `GET` reads the source too, not the destination.
+<!-- src: verification\v82_s9_pairs_80 -->
+
+`_SOURCE 0` makes the screen the source. Freeing the source's image with `_FREEIMAGE` makes the screen the source
+as well.
+<!-- src: verification\v82_s9_pairs_80; verification\v82_s1_argument_errors -->
+
 ## Availability
 
 <!-- begin generated: availability -->

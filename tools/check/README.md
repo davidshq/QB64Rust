@@ -64,7 +64,7 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
 `tools`, `tools-check`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 
@@ -178,7 +178,7 @@ merge's full suites with `--coverage`); without those records the steps run whol
 records are the last merge's, without the programs added since): its pass is marked `"narrowed": "coverage"`,
 stands for `quick` and never for `full`, and the mark stays through later narrowed runs until the step runs whole.
 
-The steps that run a pass list (slice, upstream, verification, differential, reference-examples, nofold) pass `--pass-list`: a pass
+The steps that run a pass list (slice, upstream, verification, differential, reference-examples, guide-recipes, nofold) pass `--pass-list`: a pass
 list holds programs that pass (D-052), so a known failure on one fails the run.
 
 Inside a step the runner's pass cache (`target\pass-cache-2`) serves what passed with the same build inputs

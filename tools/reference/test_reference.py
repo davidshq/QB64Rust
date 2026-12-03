@@ -390,6 +390,106 @@ class Pages(unittest.TestCase):
         self.assertTrue(any("shares 6 lines" in p for p in found), found)
 
 
+GOOD_RECIPE = (
+    "# Say hello\n\nThe program prints a greeting.\n\n"
+    "<!-- begin generated: recipe:say-hello -->\n<!-- end generated -->\n\n"
+    "## How it works\n\n`PRINT` writes a line.\n\n"
+    "## Tips\n\nA tip with a source.\n<!-- src: verification\\v20_c_string_edges -->\n"
+)
+
+
+class Guide(unittest.TestCase):
+    """The guide's check (OpenSpec change guide-cookbook), on a guide written for the test."""
+
+    def setUp(self):
+        scratch = r.REPO / "target" / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="guide-tests-", dir=scratch))
+        base = self.tmp.relative_to(r.REPO)
+        self.cookbook = self.tmp / "guide" / "cookbook"
+        self.cookbook.mkdir(parents=True)
+        self.recipes = self.tmp / "recipes"
+        self.recipes.mkdir()
+        (self.recipes / "say-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "hello"\nEND\n')
+        (self.recipes / "say-hello.output").write_bytes(b"hello\r\n")
+        (self.tmp / "guide" / "README.md").write_text("# Guide\n\n- [Say hello](cookbook/say-hello.md)\n")
+        self.patch = mock.patch.multiple(r, GUIDE=base / "guide", RECIPES=base / "recipes")
+        self.patch.start()
+        self.reqs = r.source_requirements()
+
+    def tearDown(self):
+        self.patch.stop()
+        shutil.rmtree(self.tmp)
+
+    def problems(self, text, render=True):
+        path = self.cookbook / "say-hello.md"
+        path.write_text(r.refresh_guide_page(text) if render else text, encoding="utf-8")
+        return r.check_guide(self.reqs, set())
+
+    def test_a_good_recipe_shows_its_program_and_output(self):
+        self.assertEqual(self.problems(GOOD_RECIPE), [])
+        text = (self.cookbook / "say-hello.md").read_text(encoding="utf-8")
+        self.assertIn('PRINT "hello"', text)
+        self.assertNotIn("$CONSOLE:ONLY", text)
+        self.assertIn("Output:\n\n```text\nhello\n```", text)
+
+    def test_a_window_recipe_names_its_keys_instead_of_an_empty_output(self):
+        (self.recipes / "say-hello.output").write_bytes(b"")
+        (self.recipes / "say-hello.screen").write_text("screen-state 1\n")
+        (self.recipes / "say-hello.keys").write_text("# two keys\nkey right\nkey esc\n")
+        self.problems(GOOD_RECIPE)
+        text = (self.cookbook / "say-hello.md").read_text(encoding="utf-8")
+        self.assertNotIn("Output:", text)
+        self.assertIn("compares the screen it leaves with QB64pe's, after it presses `right`, `esc`.", text)
+
+    def test_a_program_edited_after_render(self):
+        self.problems(GOOD_RECIPE)
+        (self.recipes / "say-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "bye"\nEND\n')
+        found = r.check_guide(self.reqs, set())
+        self.assertTrue(any("out of date" in p for p in found), found)
+
+    def test_a_recipe_with_no_program(self):
+        found = self.problems(GOOD_RECIPE.replace("recipe:say-hello", "recipe:no-such-recipe"))
+        self.assertTrue(any("recipe no-such-recipe has no program" in p for p in found), found)
+        self.assertTrue(any("no page of the guide shows it" in p for p in found), found)
+
+    def test_a_tip_without_a_source_and_a_todo(self):
+        found = self.problems(GOOD_RECIPE.replace("<!-- src: verification\\v20_c_string_edges -->", "TODO"))
+        self.assertTrue(any("under Tips names no source" in p for p in found), found)
+        self.assertTrue(any("TODO" in p for p in found), found)
+
+    def test_how_it_works_needs_no_source(self):
+        found = self.problems(GOOD_RECIPE.replace("## Tips\n\nA tip with a source.\n<!-- src: verification\\v20_c_string_edges -->\n", ""))
+        self.assertEqual(found, [])
+
+    def test_a_tip_whose_source_does_not_exist(self):
+        found = self.problems(GOOD_RECIPE.replace("v20_c_string_edges", "v20_c_nothing"))
+        self.assertTrue(any("no file" in p for p in found), found)
+
+    def test_a_link_that_leads_nowhere(self):
+        found = self.problems(GOOD_RECIPE.replace("`PRINT` writes", "[`PRINT`](no-such-page.md) writes"))
+        self.assertTrue(any("leads nowhere" in p for p in found), found)
+
+    def test_a_recipe_missing_from_the_index(self):
+        (self.tmp / "guide" / "README.md").write_text("# Guide\n\nNo recipes yet.\n")
+        found = self.problems(GOOD_RECIPE)
+        self.assertTrue(any("not listed in" in p for p in found), found)
+
+    def test_overlap_finds_a_copied_recipe(self):
+        wiki = self.tmp / "wiki"
+        wiki.mkdir()
+        (wiki / "1_PRINT.wikitext").write_text(
+            "{{CodeStart}}\n{{Cl|PRINT}} 1\n{{Cl|PRINT}} 2\n{{Cl|PRINT}} 3\n{{Cl|PRINT}} 4\n"
+            "{{Cl|PRINT}} 5\n{{Cl|PRINT}} 6\n{{CodeEnd}}\n",
+            encoding="utf-8",
+        )
+        self.problems(GOOD_RECIPE)
+        self.assertFalse(any("say-hello" in p for p in r.overlap(wiki)))
+        (self.recipes / "say-hello.bas").write_text("PRINT 1\nPRINT 2\nPRINT 3\nPRINT 4\nPRINT 5\nPRINT 6\n")
+        found = r.overlap(wiki)
+        self.assertTrue(any("say-hello.bas: shares 6 lines" in p for p in found), found)
+
+
 class HelpTable(unittest.TestCase):
     """The language server's table of first sentences, made from the repository's own pages."""
 

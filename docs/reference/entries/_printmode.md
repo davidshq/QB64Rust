@@ -19,6 +19,11 @@ On a text image only `_FILLBACKGROUND` is allowed: `_KEEPBACKGROUND` and `_ONLYB
 the function gives 3.
 <!-- src: verification\v82_r1_mode_effects -->
 
+With `image` the mode is that image's, and the destination's stays as it was: after `_PRINTMODE _ONLYBACKGROUND,
+t&`, `_PRINTMODE(t&)` is 2 and `_PRINTMODE` of the screen is still 3. Left out, the image is `_DEST`
+([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_s9_pairs_80; verification\v82_n1_image_handles -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

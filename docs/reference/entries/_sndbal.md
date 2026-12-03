@@ -20,6 +20,14 @@ Each of `x`, `y`, `z` and `channel` may be left out. The balance changes neither
 A handle that is not open, 0 and negative numbers included, does nothing, with no error.
 <!-- src: language/sound "A handle that is not open"; tests\corpus\slice\s127_sound_handles -->
 
+With `x` alone the sound is panned: -1 is the left speaker only, 0 the middle, 1 the right speaker only. With `y`
+or `z` too, the sound is placed at `(x, y, z)` in space around the listener, and its volume falls with the
+distance as the miniaudio library computes it. A coordinate left out then keeps its last value.
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3197-3222 -->
+
+`channel` is accepted and has no effect.
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3197-3222 -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

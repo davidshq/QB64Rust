@@ -4,7 +4,7 @@ binary for it (`qb64rust.exe`, `qb64rust`; a Linux package holds no `.exe`), the
 licence, the crates' notice and the extension's licence, and carries no TypeScript file, no built object and
 no toolchain.
 
-With --tag, it first checks that a release tag `vscode-v<version>` names the version of vscode/package.json, that
+With --tag, it first checks that a release tag `v<version>` names the version of vscode/package.json, that
 the workspace version of Cargo.toml is the same, and that the compiler's CHANGELOG.md at the repository's root and
 the extension's vscode/CHANGELOG.md each have a section `## <version>` (both written to --notes-out with a
 paragraph on the four assets, the release's notes); with --tag alone
@@ -12,7 +12,7 @@ paragraph on the four assets, the release's notes); with --tag alone
 
 Exits with status 1, naming each problem, when a check fails.
 
-Usage: python vscode/scripts/check_vsix.py [<file.vsix>] [--tag vscode-v<version> [--notes-out <file>]]
+Usage: python vscode/scripts/check_vsix.py [<file.vsix>] [--tag v<version> [--notes-out <file>]]
 """
 
 import argparse
@@ -46,7 +46,7 @@ REQUIRED = [
     "extension/out/src/extension.js",
 ]
 FORBIDDEN_SUFFIXES = (".ts", ".o", ".a", ".map")
-TAG = re.compile(r"^vscode-v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
+TAG = re.compile(r"^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
 CARGO_TOML = PACKAGE_JSON.parents[1] / "Cargo.toml"
 ASSETS_PARAGRAPH = (
     "Each `.vsix` is the VS Code extension, with the compiler inside: `win32-x64` for Windows, `linux-x64` for Linux."
@@ -69,7 +69,7 @@ def check_tag(tag, version, cargo_version=None):
     match."""
     m = TAG.match(tag)
     if not m:
-        return [f"tag {tag!r} is not of the form vscode-v<version>"]
+        return [f"tag {tag!r} is not of the form v<version>"]
     problems = []
     if m.group(1) != version:
         problems.append(f"tag {tag} names version {m.group(1)}, but package.json says {version}")

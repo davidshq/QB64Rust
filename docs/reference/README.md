@@ -88,6 +88,7 @@ How each area of the language works as a whole.
 
 - [Coming from QB64pe](coming-from-qb64pe.md)
 - [Coming from QuickBASIC 4.5](coming-from-qb45.md)
+- [Glossary of BASIC terms](glossary.md)
 - [The auto-included constants](appendix-constants.md)
 - [Run-time errors](appendix-errors.md)
 - [Reserved words](appendix-reserved.md)

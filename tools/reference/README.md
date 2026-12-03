@@ -123,6 +123,22 @@ ends with its `src:` comment, as on a page. It links to the pages (`../entries/<
 repeating them. It may embed an existing example with `<!-- begin generated: example:<id> -->` and
 `<!-- end generated -->`; it has no other generated block. The index lists the chapters.
 
+## The guide
+
+The guide, `docs\guide\`, stands beside the reference: it shows one good way to do a task, and links to the
+reference for the rules (`studies\59`; OpenSpec change `guide-cookbook`; spec `testing/guide`). Its index is
+`docs\guide\README.md`. A recipe is a page `docs\guide\cookbook\<name>.md` with a title that names the task, one
+sentence on what the program does, its program in `<!-- begin generated: recipe:<name> -->` and
+`<!-- end generated -->`, then "How it works" and, where it gives advice, "Tips". The program is
+`tests\guide\recipes\<name>.bas`, recorded as an example is (`tests\guide\README.md`); `render` writes it into
+the block with its output, or the reason it is not run.
+
+Only "Tips" needs sources: each of its paragraphs and list items ends with a `src:` comment, as a rule on a page
+does. "How it works" explains the program shown above it. `--check` fails when a page's program is out of date or
+missing, when a program in `tests\guide\recipes\` is shown on no page, when a link leads nowhere, when a tip has
+no source or a source does not exist, when a page holds `TODO`, and when a recipe page is not linked from the
+index. `overlap` compares the guide's pages and programs with the wiki cache too.
+
 ## What is generated
 
 `render` writes the blocks between `<!-- begin generated: … -->` and `<!-- end generated -->` (`syntax`,
@@ -136,7 +152,8 @@ end's `c_type`), `appendix-keys.md` (from libqb's `keyboard.h` and `keyboard.cpp
 the output of `verification\v82_p1_mapunicode_table`). The table `opengl` takes what each routine does from
 `gl_summaries.toml`, written by hand, and links each to Microsoft's page of it.
 `coming-from-qb64pe.md` and `coming-from-qb45.md` are hand-written, brief overviews; update them when a new
-divergence changes what a user moving from either compiler needs to know. An edit of a generated file's source needs a `render`, or `--check` fails. With `--compiler` it
+divergence changes what a user moving from either compiler needs to know. `glossary.md`, the glossary of BASIC
+terms for readers new to BASIC, is hand-written too; each term links to the page or chapter that has its rules. An edit of a generated file's source needs a `render`, or `--check` fails. With `--compiler` it
 also writes `tests\reference\availability.json`: for each page, how many of the programs that use its words
 compile, and the messages of the others. Never edit a generated block by hand: `--check` fails on it.
 

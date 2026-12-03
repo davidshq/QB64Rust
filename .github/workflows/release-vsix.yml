@@ -1,6 +1,6 @@
 # Releases the VS Code extension and the compiler download (change extension-vsix, design D8; change
 # m6-compiler-download, design D1, D5, D8; change m7-linux, design D10; specs editor/packaging, "Release from a tag",
-# and compiler/download): on a tag vscode-v<version> equal to vscode\package.json's version and to the workspace
+# and compiler/download): on a tag v<version> equal to vscode\package.json's version and to the workspace
 # version of Cargo.toml, builds qb64rust (release) on Windows and on Linux, packages each platform's .vsix with it and
 # the copy of libqb, and from the same staged bundle that platform's download, qb64rust-win-x64-<version>.zip and
 # qb64rust-linux-x64-<version>.tar.gz (vscode\scripts\package_download.py); holds each to its spec, and only when all
@@ -12,13 +12,13 @@
 # artifacts; nothing is published.
 #
 # To release: raise the version in vscode\package.json and in Cargo.toml ([workspace.package]; cargo then updates
-# Cargo.lock) together, give CHANGELOG.md and vscode\CHANGELOG.md each their section, commit, then push the tag vscode-v<version>.
+# Cargo.lock) together, give CHANGELOG.md and vscode\CHANGELOG.md each their section, commit, then push the tag v<version>.
 name: Release VS Code extension
 
 on:
   push:
     tags:
-      - "vscode-v*"
+      - "v[0-9]*"
   workflow_dispatch:
 
 permissions:

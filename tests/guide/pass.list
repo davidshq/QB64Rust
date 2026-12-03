@@ -1,0 +1,31 @@
+# The guide's recipes that the new compiler passes (tests/guide/README.md). Only grows.
+# One recipes/<name> per line; run with: run_legacy_tests.py --suite corpus --corpus-root tests/guide
+# --list tests/guide/pass.list --qb64 target/release/qb64rust.exe
+recipes/read-a-line
+recipes/save-high-score
+recipes/sort-an-array
+recipes/arrow-keys
+recipes/draw-shapes
+recipes/full-screen
+recipes/read-a-number
+recipes/menu
+recipes/wait-for-a-key
+recipes/read-a-whole-file
+recipes/write-lines
+recipes/append-a-line
+recipes/list-files
+recipes/window-of-a-size
+recipes/show-an-image
+recipes/move-a-sprite
+recipes/steady-game-loop
+recipes/text-in-color
+recipes/play-a-sound-file
+recipes/play-a-tune
+recipes/split-a-string
+recipes/a-record-type
+recipes/random-numbers
+recipes/format-numbers
+recipes/measure-time
+recipes/countdown
+recipes/catch-a-missing-file
+recipes/keep-in-range

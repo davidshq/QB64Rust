@@ -1130,7 +1130,7 @@ class VmSteps(unittest.TestCase):
             {s.name for s in vm},
             {
                 "slice", "upstream", "verification", "callsite", "cli", "qbasic", "addprefix", "format",
-                "format-corpus", "differential", "reference-examples", "nofold", "coverage", "community",
+                "format-corpus", "differential", "reference-examples", "guide-recipes", "nofold", "coverage", "community",
                 "community-partial", "corpus-whole", "upstream-whole", "verification-whole", "wasm-verification",
                 "wasm-rerun",
             },

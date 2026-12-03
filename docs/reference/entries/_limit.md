@@ -21,8 +21,13 @@ Ten rounds of a loop with `_LIMIT 20` take about half a second.
 A screen program paced by `_LIMIT` leaves the screen QB64pe's program leaves.
 <!-- src: language/screen-output "Pacing statements"; tests\corpus\screen\d15_pacing -->
 
+The first `_LIMIT` a program reaches does not wait; it starts the count.
+<!-- src: read: libqb\internal\c\libqb\src\datetime.cpp:110-136 -->
+
 ## Errors
 
+- A rate of 0 or below raises error 5, and so does a rate below one round a minute, as `_LIMIT 0.01`.
+  <!-- src: verification\v82_s9_pairs_80; read: libqb\internal\c\libqb\src\datetime.cpp:110-126 -->
 - A form QB64pe rejects is a compile error, for example:
   - `_LIMIT`: "`_LIMIT` takes 1 argument".
   - `_LIMIT (60) = 60`: "`_LIMIT(...)`: `_LIMIT` is a built-in statement".

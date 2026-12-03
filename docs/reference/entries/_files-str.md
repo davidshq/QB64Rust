@@ -30,6 +30,11 @@ files of a folder.
 A listing of a folder includes `.` and `..`.
 <!-- src: language/file-io "Listing a folder with _FILES$" -->
 
+The entries come in the order the file system gives them, so a program sorts them itself if it needs an order:
+the recording on Windows lists them by name, the one on Linux does not. On Linux a folder's name ends with `/`, as
+`sub/`, `./` and `../`.
+<!-- src: verification\v49_b_files; read: libqb\internal\c\libqb\src\filesystem.cpp:28-34 -->
+
 ## Errors
 
 - `_FILES$` with no listing started, or after it gave `""`, raises run-time error 5.

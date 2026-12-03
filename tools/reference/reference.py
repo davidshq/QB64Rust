@@ -32,6 +32,9 @@ REF = Path("docs/reference")
 ENTRIES = REF / "entries"
 CHAPTERS = REF / "chapters"
 EXAMPLES = Path("tests/reference/examples")
+# The guide beside the reference (OpenSpec change guide-cookbook): its pages, and each recipe's program.
+GUIDE = Path("docs/guide")
+RECIPES = Path("tests/guide/recipes")
 # Each page's first sentence and each word's page, for the language server's hover.
 HELP_TABLE = Path("crates/lsp/src/help_table.rs")
 AVAILABILITY = Path("tests/reference/availability.json")
@@ -576,10 +579,13 @@ def availability_text(page: str, avail: dict) -> str:
     return "\n\n".join(parts)
 
 
-def example_block(ex_id: str) -> str:
-    bas = REPO / EXAMPLES / f"{ex_id}.bas"
+def example_block(ex_id: str, folder: Path | None = None) -> str:
+    """A program shown on a page: the reference's example `ex_id`, or the program of that name in `folder` (a
+    recipe of the guide)."""
+    folder = folder or EXAMPLES
+    bas = REPO / folder / f"{ex_id}.bas"
     if not bas.is_file():
-        return f"Missing example program `{rel(EXAMPLES / (ex_id + '.bas'))}`."
+        return f"Missing example program `{rel(folder / (ex_id + '.bas'))}`."
     lines = bas.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n").split("\n")
     if lines and lines[0].upper().startswith("$CONSOLE:ONLY"):
         lines = lines[1:]
@@ -592,8 +598,17 @@ def example_block(ex_id: str) -> str:
                 text = f.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
                 out += f"\nThe file `{f.relative_to(files).as_posix()}`:\n\n```qb64\n{text}\n```\n"
     output = bas.with_suffix(".output")
-    if output.is_file():
-        text = output.read_bytes().decode("cp437").replace("\r\n", "\n").rstrip("\n")
+    text = output.read_bytes().decode("cp437").replace("\r\n", "\n").rstrip("\n") if output.is_file() else ""
+    if output.is_file() and not text and bas.with_suffix(".screen").is_file():
+        # A program with a window (a recipe of the guide): its recording is the screen it leaves.
+        out += "\nThe program runs in a window. The test compares the screen it leaves with QB64pe's"
+        keys = bas.with_suffix(".keys")
+        if keys.is_file():
+            steps = [s.strip() for s in keys.read_text(encoding="utf-8").splitlines()]
+            steps = [s.split(" ", 1)[1] for s in steps if s and not s.startswith("#") and " " in s]
+            out += ", after it presses " + ", ".join(f"`{s}`" for s in steps)
+        out += ".\n"
+    elif output.is_file():
         out += "\nOutput:\n\n```text\n" + text + "\n```\n"
     elif bas.with_suffix(".norun").is_file():
         # An example that is built and not run, such as one of a language extension, which QB64pe rejects: its
@@ -1580,6 +1595,7 @@ def cp437_md() -> str:
 APPENDICES = (
     ("coming-from-qb64pe.md", "Coming from QB64pe"),
     ("coming-from-qb45.md", "Coming from QuickBASIC 4.5"),
+    ("glossary.md", "Glossary of BASIC terms"),
     ("appendix-constants.md", "The auto-included constants"),
     ("appendix-errors.md", "Run-time errors"),
     ("appendix-reserved.md", "Reserved words"),
@@ -1880,6 +1896,99 @@ def check_chapter(path: Path, requirements, rows) -> list[str]:
     return problems
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The guide (OpenSpec change guide-cookbook): its pages in docs/guide/, each recipe's program in
+# tests/guide/recipes/. A recipe page shows its program in a `recipe:<name>` block; only its advice, under "Tips",
+# names a source, since the program and its recorded output stand behind the rest.
+
+GUIDE_SOURCED = ("Tips",)
+RECIPE_BLOCK = re.compile(r"<!-- begin generated: recipe:([^ ]+) -->")
+
+
+def guide_files() -> list[Path]:
+    """The guide's pages, its index `README.md` among them."""
+    root = REPO / GUIDE
+    return sorted(root.rglob("*.md")) if root.is_dir() else []
+
+
+def refresh_guide_page(text: str) -> str:
+    """A page of the guide with each recipe's program written again."""
+
+    def one(m: re.Match) -> str:
+        name = m.group(1)
+        if name.startswith("recipe:"):
+            body = example_block(name.split(":", 1)[1], RECIPES)
+        else:
+            body = f"(no generated text for `{name}` in the guide)"
+        return f"<!-- begin generated: {name} -->\n{body.rstrip()}\n{END_MARK}"
+
+    pattern = re.compile(BEGIN.pattern + r".*?" + re.escape(END_MARK), re.S)
+    return pattern.sub(one, text)
+
+
+def dead_links(path: Path, text: str) -> list[str]:
+    """The relative links of a page that lead to no file."""
+    out = []
+    for target in re.findall(r"\]\(([^)\s]+)\)", text):
+        if re.match(r"[a-z]+:", target) or target.startswith("#"):
+            continue
+        if not (path.parent / target.split("#")[0]).exists():
+            out.append(target)
+    return out
+
+
+def check_guide_page(path: Path, requirements, rows) -> list[str]:
+    name = rel(path.relative_to(REPO))
+    text = path.read_text(encoding="utf-8")
+    problems = []
+    if refresh_guide_page(text) != text:
+        problems.append(f"{name}: a program is out of date (run render)")
+    if "TODO" in text:
+        problems.append(f"{name}: has a TODO")
+    for recipe in RECIPE_BLOCK.findall(text):
+        if not (REPO / RECIPES / f"{recipe}.bas").is_file():
+            problems.append(f"{name}: recipe {recipe} has no program")
+    for h, body in sections(text)[1:]:
+        if h not in GUIDE_SOURCED:
+            continue
+        for b in blocks(body):
+            srcs = SRC.findall(b)
+            if not srcs and not b.endswith(":"):
+                problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
+            for s in srcs:
+                for item in s.split(";"):
+                    why = check_src(item, requirements, rows)
+                    if why:
+                        problems.append(f"{name}: {why}")
+    problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
+    return problems
+
+
+def check_guide(requirements, rows) -> list[str]:
+    """Each page of the guide; every recipe program shown on a page; every recipe page listed in the index."""
+    pages = guide_files()
+    problems = []
+    shown = set()
+    for page in pages:
+        problems += check_guide_page(page, requirements, rows)
+        shown |= set(RECIPE_BLOCK.findall(page.read_text(encoding="utf-8")))
+    for bas in sorted((REPO / RECIPES).glob("*.bas")):
+        if bas.stem not in shown:
+            problems.append(f"{rel(RECIPES / bas.name)}: no page of the guide shows it")
+    cookbook = [p for p in pages if p.parent == REPO / GUIDE / "cookbook"]
+    index = REPO / GUIDE / "README.md"
+    if cookbook and not index.is_file():
+        problems.append(f"{rel(GUIDE / 'README.md')}: missing")
+    elif cookbook:
+        listed = {
+            (index.parent / t.split("#")[0]).resolve() for t in re.findall(r"\]\(([^)\s]+)\)", index.read_text("utf-8"))
+        }
+        for page in cookbook:
+            if page.resolve() not in listed:
+                problems.append(f"{rel(page.relative_to(REPO))}: not listed in {rel(GUIDE / 'README.md')}")
+    return problems
+
+
 def check(compiler: Path | None) -> list[str]:
     words = inventory()
     table = load_words_toml()
@@ -1903,7 +2012,8 @@ def check(compiler: Path | None) -> list[str]:
         problems += check_page(page, words, avail, requirements, rows)
     for chapter in chapter_files():
         problems += check_chapter(chapter, requirements, rows)
-    done = set(table.get("done", []))
+    problems += check_guide(requirements, rows)
+    done =set(table.get("done", []))
     required = {w.page for w in words.values() if w.batch in done} | set(table.get("pilot", []))
     for page in sorted(required - stems):
         problems.append(f"{rel(ENTRIES / (page + '.md'))}: missing (its batch is done, or it is a pilot page)")
@@ -1940,6 +2050,11 @@ def render(compiler: Path | None) -> list[str]:
         new = refresh_chapter(text)
         if new != text:
             chapter.write_text(new, encoding="utf-8", newline="\n")
+    for page in guide_files():
+        text = page.read_text(encoding="utf-8")
+        new = refresh_guide_page(text)
+        if new != text:
+            page.write_text(new, encoding="utf-8", newline="\n")
     return problems
 
 
@@ -2001,12 +2116,12 @@ def overlap(wiki: Path, prose_words: int = 10, code_lines: int = 6) -> list[str]
             wiki_runs.add(run)
             owner.setdefault(run, page.name)
     problems = []
-    for page in page_files():
+    for page in page_files() + guide_files():
         name = rel(page.relative_to(REPO))
         hits = shingles(page_prose(page.read_text(encoding="utf-8")), prose_words) & wiki_prose
         for s in sorted(hits)[:3]:
             problems.append(f"{name}: shares {prose_words} words with wiki {owner[s]}: {' '.join(s)}")
-    for bas in sorted((REPO / EXAMPLES).glob("*.bas")):
+    for bas in sorted((REPO / EXAMPLES).glob("*.bas")) + sorted((REPO / RECIPES).glob("*.bas")):
         lines = norm_code(bas.read_text(encoding="utf-8").splitlines())
         for i in range(len(lines) - code_lines + 1):
             run = tuple(lines[i : i + code_lines])
