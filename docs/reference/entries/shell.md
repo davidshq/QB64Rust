@@ -33,7 +33,7 @@ A test runs no `SHELL`, since its console window would show on the user's deskto
 ## Availability
 
 <!-- begin generated: availability -->
-Supported. All 21 programs that use it compile (call-site programs, examples and probes).
+Supported. All 24 programs that use it compile (call-site programs, examples and probes).
 <!-- end generated -->
 
 <!-- probe: IF 0 THEN SHELL _HIDE "dir" -->

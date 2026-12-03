@@ -708,6 +708,16 @@ when the handle is left out (`_DEST`; `POINT` reads `_SOURCE`), the handle 0, an
 `o1`: each numeric type's size and its largest and smallest value. `p1`: the Unicode character `_MAPUNICODE`
 gives for each of the bytes 0 to 255, and the table changed with `_MAPUNICODE … TO`. `reference.py render` writes
 the appendices of types and of code page 437 from the output of `o1` and `p1`.
+The programs `q1` to `r1` measure the ranges and screen modes of `studies\58` §4.2 c and d, on a hidden screen.
+`q1`: `_RGB32`, `_RGBA32`, `_HSB32` and `_HSBA32` with values out of range and the round trip through
+`_HUE32`, `_SATURATION32` and `_BRIGHTNESS32`; `PALETTE` with ten values in each of the modes 0 to 13, and
+entries out of range; `PALETTE USING` with -1, -2, a short array and an INTEGER array; `COLOR` with twelve values
+in each mode, and what its background argument changes in modes 0 to 10. `q2`: the last row
+and column `LOCATE` takes in each mode, after `WIDTH` and with `VIEW PRINT`; the first screen takes rows 26 to
+50 and becomes 80 by 50. `r1`: `POINT` in `SCREEN 0` and off the image; `_PRINTMODE` and `_PRINTWIDTH` on a
+text image; `PSET`, `PRESET` and `LINE` in modes 2, 11 and 12; error 5 from `_BLEND`, `_COPYPALETTE` and
+`_PALETTECOLOR` on an image of the wrong kind; a new 32-bit image before and after `CLS`; `_CLEARCOLOR` on a
+text image.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

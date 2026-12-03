@@ -416,7 +416,7 @@ pub(crate) static PAGES: [(&str, &str); 407] = [
 /// Each word that has a page: the word in capitals, the index of its page in [`PAGES`], and whether the
 /// page's first sentence is about the word (`_MAX` on the page of `_MIN`) and not only beside it (`TO` on the
 /// page of `FOR`). In order of word, for [`slice::binary_search_by`].
-pub(crate) static WORDS: [(&str, u16, bool); 551] = [
+pub(crate) static WORDS: [(&str, u16, bool); 554] = [
     ("$ASSERTS", 298, true),
     ("$CHECKING", 299, true),
     ("$COLOR", 300, true),
@@ -715,6 +715,7 @@ pub(crate) static WORDS: [(&str, u16, bool); 551] = [
     ("_CINP", 34, false),
     ("_CLAMP", 23, true),
     ("_CLEARCOLOR", 24, true),
+    ("_CLIP", 349, false),
     ("_CLIPBOARD$", 25, true),
     ("_CLIPBOARDIMAGE", 26, true),
     ("_COLORCHOOSERDIALOG", 27, true),
@@ -761,6 +762,7 @@ pub(crate) static WORDS: [(&str, u16, bool); 551] = [
     ("_DISPLAY", 57, true),
     ("_DISPLAYORDER", 58, true),
     ("_DONTBLEND", 16, true),
+    ("_DONTWAIT", 368, false),
     ("_DROPPEDFILE", 0, false),
     ("_DYNAMIC", 391, false),
     ("_ECHO", 59, true),
@@ -792,6 +794,7 @@ pub(crate) static WORDS: [(&str, u16, bool); 551] = [
     ("_GREEN", 143, true),
     ("_GREEN32", 144, true),
     ("_HEIGHT", 202, true),
+    ("_HIDE", 368, false),
     ("_HSB32", 78, true),
     ("_HSBA32", 78, false),
     ("_HUE32", 79, true),

@@ -20,6 +20,10 @@ Left out, the handle is `_DEST` ([Handles](../chapters/images.md#handles)). A 25
 `_BLEND` of one is 0.
 <!-- src: verification\v82_n1_image_handles -->
 
+Only a 32-bit image can blend. The statement `_BLEND` on a palette or a text image raises error 5, while
+`_DONTBLEND` there does nothing and the function gives 0.
+<!-- src: verification\v82_r1_mode_effects -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

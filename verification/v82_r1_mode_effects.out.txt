@@ -1,0 +1,42 @@
+SCREEN 0, POINT(1, 1): error 5
+SCREEN 0, POINT(0): error 5
+SCREEN 13, POINT off the image:-1-1-1-1, on it 4
+32-bit image, POINT off the image:-1-1, on it 0
+SCREEN 13 with WINDOW, POINT(200, 200):-1
+text image, _PRINTMODE _KEEPBACKGROUND: error 5
+text image, _PRINTMODE _ONLYBACKGROUND: error 5
+text image, _PRINTMODE _FILLBACKGROUND: error 0
+text image, _PRINTMODE(): error 0, value 3
+256-color image, _PRINTMODE(): 3, error 0
+_PRINTWIDTH on a text image: Hello 5, empty 0
+SCREEN 0, _PRINTWIDTH("Hello there"): 11
+SCREEN 13, _PRINTWIDTH("Hello"): 40
+SCREEN 2: PSET 5, 1, 0, 255, -1 give 1 1 0 1 1; PRESET 7, PSET, PRESET give 1 1 0; PSET 256 error 0 gives 0; LINE 6 gives 0
+SCREEN 11: PSET 5, 1, 0, 255, -1 give 1 1 0 1 1; PRESET 7, PSET, PRESET give 1 1 0; PSET 256 error 0 gives 0; LINE 6 gives 0
+SCREEN 12: PSET 5, 1, 0, 255, -1 give 5 1 0 15 15; PRESET 7, PSET, PRESET give 7 15 0; PSET 256 error 0 gives 0; LINE 6 gives 6
+SCREEN 2, _PALETTECOLOR of entries 0, 1, 5: FF000000 FFFFFFFF FF000000
+_BLEND of a 256-color image: error 5
+_DONTBLEND of a 256-color image: error 0
+_BLEND() of a 256-color image: error 0, value 0
+_BLEND of a text image: error 5
+_BLEND() of a text image: error 0, value 0
+_COPYPALETTE from a 32-bit image: error 5
+_COPYPALETTE to a 32-bit image: error 5
+_COPYPALETTE to a text image: error 0
+_PALETTECOLOR on a 32-bit image: error 5
+_PALETTECOLOR() of a 32-bit image: error 5
+_PALETTECOLOR entry 256: error 5
+_PALETTECOLOR entry -1: error 5
+_PALETTECOLOR() entry 256: error 5
+_PALETTECOLOR entry 15 of a text image: error 0
+_PALETTECOLOR entry 16 of a text image: error 0
+_PALETTECOLOR() entry 16 of a text image: error 0
+new 32-bit image: 0, _ALPHA32 0, _ALPHA 0
+after CLS: FF000000; with COLOR , _RGBA32(1, 2, 3, 100): 64010203; CLS , _RGBA32(4, 5, 6, 7): 7040506
+new 32-bit image, _BACKGROUNDCOLOR: FF000000
+text image, _CLEARCOLOR(): error 0, value-1
+text image, _CLEARCOLOR 3: error 0, then 3
+text image, _CLEARCOLOR 16: error 0, then 16
+text image, _CLEARCOLOR _NONE: error 0, then-1
+256-color image, _CLEARCOLOR 300: error 5, then-1
+exit=0

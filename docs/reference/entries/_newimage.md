@@ -31,6 +31,10 @@ makes a text image of 80 by 25 characters.
 The image starts with every pixel 0. In a 32-bit image that is `&H00000000`, a transparent black.
 <!-- src: tests\reference\examples\_printstring_1 -->
 
+So `_ALPHA` of its background is 0 until `CLS`. `CLS` fills the image with the background color, alpha
+included, and a new 32-bit image's background color is `&HFF000000`, an opaque black.
+<!-- src: verification\v82_r1_mode_effects -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

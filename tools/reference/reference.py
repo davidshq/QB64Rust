@@ -678,11 +678,136 @@ def gl_block() -> str:
     return "\n".join(out)
 
 
+# The `TYPE` member of a `_MEM` block. The values are read from the recorded output of `MEM_PROGRAM` and from the
+# lines of libqb that set the type of `_MEMIMAGE`'s and `_MEMSOUND`'s blocks; only the meaning of each bit is
+# written here, and a value with a bit that has no meaning stops `render`.
+MEM_PROGRAM = Path("verification/v32_a_blocks")
+MEMIMAGE_SOURCE = Path("libqb/internal/c/libqb.cpp")
+MEMSOUND_SOURCE = Path("libqb/internal/c/parts/audio/audio.cpp")
+MEM_SIZE_BITS = 127
+MEM_BITS = {
+    128: "an integer",
+    256: "a floating-point number",
+    512: "a fixed-length string; its length is not added",
+    1024: "unsigned",
+    2048: "the pixels of an image (`_MEMIMAGE`)",
+    4096: "a `_MEM`",
+    8192: "an `_OFFSET`",
+    16384: "memory with no type: `_MEM(offset, size)` and `_MEMNEW`",
+    32768: "a user type, or a member of one reached by `_MEM`",
+    65536: "an array, or an element of one",
+}
+# The lines of `MEM_PROGRAM`'s output shown, by the heading above them ("" for the first) and their label.
+MEM_ROWS = [
+    ("", "by", "`_BYTE`"),
+    ("", "ub", "`_UNSIGNED _BYTE`"),
+    ("", "i", "`INTEGER`"),
+    ("", "ui", "`_UNSIGNED INTEGER`"),
+    ("", "a", "`LONG`"),
+    ("", "ul", "`_UNSIGNED LONG`"),
+    ("", "i64", "`_INTEGER64`"),
+    ("", "ui64", "`_UNSIGNED _INTEGER64`"),
+    ("", "o", "`_OFFSET`"),
+    ("", "uo", "`_UNSIGNED _OFFSET`"),
+    ("", "s1", "`SINGLE`"),
+    ("", "d1", "`DOUBLE`"),
+    ("", "fl", "`_FLOAT`"),
+    ("", "f", "`STRING * 6`"),
+    ("", "m2", "`_MEM`"),
+    ("", "u", "a user type"),
+    ("", "u.a", "`_MEM` of an `INTEGER` member of a user type"),
+    ("_MEMELEMENT", "u.a", "`_MEMELEMENT` of the same member"),
+    ("", "b()", "an array of `INTEGER`, or one of its elements"),
+    ("", "fs()", "an array of `STRING * 3`"),
+    ("", "ut()", "an array of a user type"),
+    ("", "z(1)", "an element of an array of `_MEM`"),
+    ("an address, new memory", "_MEM(o, 10)", "`_MEM(offset, 10)`"),
+    ("an address, new memory", "_MEMNEW(16)", "`_MEMNEW(16)`"),
+]
+# `_MEMSOUND`'s formats (miniaudio's names in libqb) as a sound holds its samples.
+MEMSOUND_FORMATS = {
+    "f32": "32-bit floating point",
+    "s32": "signed 32-bit integer",
+    "s16": "signed 16-bit integer",
+    "u8": "unsigned 8-bit integer",
+}
+
+
+def mem_sum(expr: str) -> int:
+    return sum(int(part) for part in expr.split("+"))
+
+
+def mem_parts(value: int) -> str:
+    """`value` as the sum of its size and its bits (`4 + 128`); an error for a bit with no meaning."""
+    parts = [str(value & MEM_SIZE_BITS)] if value & MEM_SIZE_BITS else []
+    for bit in sorted(MEM_BITS):
+        if value & bit:
+            parts.append(str(bit))
+    rest = value & ~MEM_SIZE_BITS & ~sum(MEM_BITS)
+    if rest:
+        raise ValueError(f"a _MEM TYPE {value} has the bits {rest}, which have no meaning in MEM_BITS")
+    return " + ".join(parts)
+
+
+def mem_recorded() -> dict[tuple[str, str], int]:
+    """(heading, label) to `TYPE`, from the recorded output of `MEM_PROGRAM`: `label: offset size type …`."""
+    out, heading = {}, ""
+    for line in recorded_output(MEM_PROGRAM).splitlines():
+        m = re.fullmatch(r"(.+?):\s*(-?\d+)\s+(\d+)\s+(\d+)\s.*", line)
+        if m:
+            out.setdefault((heading, m.group(1)), int(m.group(4)))
+        elif ":" not in line:
+            heading = line.strip()
+    return out
+
+
+def mem_type_block() -> str:
+    """The bits of a `_MEM` block's `TYPE` and the value of each kind of block, for the page of `_MEM`."""
+    recorded = mem_recorded()
+    image = re.search(r"b\.type = im->bytes_per_pixel \+ ([\d +]+);", read(REPO / MEMIMAGE_SOURCE))
+    sounds = re.findall(r"case ma_format::ma_format_(\w+):\s*mb\.type = ([\d +]+);", read(REPO / MEMSOUND_SOURCE))
+    if image is None or not sounds:
+        raise ValueError("the lines of libqb that set _MEMIMAGE's and _MEMSOUND's TYPE were not found")
+    out = [
+        f"`TYPE AND {MEM_SIZE_BITS}` is the size in bytes of one number, or of one pixel or one sample; it is 0 for a",
+        "string, a user type, a `_MEM` and memory with no type. Each other bit says what the block holds:",
+        "",
+        "| Bit | Meaning |",
+        "|---|---|",
+    ]
+    out += [f"| {bit} | {meaning} |" for bit, meaning in sorted(MEM_BITS.items())]
+    out += [
+        "",
+        "A `TYPE` of 0 is no block: the result of a failed `_MEMNEW` or `_MEMIMAGE`.",
+        "",
+        f"The value of each kind of block, from the recorded output of `{MEM_PROGRAM.as_posix()}` and, for",
+        f"`_MEMIMAGE` and `_MEMSOUND`, from `{MEMIMAGE_SOURCE.as_posix()}` and `{MEMSOUND_SOURCE.as_posix()}`:",
+        "",
+        "| Block | `TYPE` | Parts |",
+        "|---|---|---|",
+    ]
+    for heading, label, what in MEM_ROWS:
+        if (heading, label) not in recorded:
+            raise ValueError(f"{MEM_PROGRAM.as_posix()}: no line {label!r} under {heading!r}")
+        value = recorded[(heading, label)]
+        out.append(f"| {what} | {value} | {mem_parts(value)} |")
+    for bpp, kind in ((1, "a 256-color image"), (4, "a 32-bit image")):
+        value = bpp + mem_sum(image.group(1))
+        out.append(f"| `_MEMIMAGE` of {kind} | {value} | {mem_parts(value)} |")
+    for fmt, expr in sounds:
+        value = mem_sum(expr)
+        out.append(f"| `_MEMSOUND` of samples in {MEMSOUND_FORMATS.get(fmt, fmt)} | {value} | {mem_parts(value)} |")
+    out += ["", "An `_OFFSET` is as wide as a pointer, so on the wasm target its size part is 4, not 8."]
+    return "\n".join(out)
+
+
 def block_text(name: str, page_word: str, words: dict[str, Word], avail: dict) -> str | None:
     if name == "syntax":
         return syntax_block(page_word, words)
     if name == "opengl":
         return gl_block()
+    if name == "memtype":
+        return mem_type_block()
     if name == "availability":
         return availability_text(words[page_word].page, avail)
     if name.startswith("example:"):

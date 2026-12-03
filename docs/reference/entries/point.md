@@ -22,6 +22,10 @@ In a 32-bit image `POINT` gives the whole color: after `PSET (3, 4), _RGB32(255,
 It reads the image that `_SOURCE` names.
 <!-- src: language/screen-output "Functions that read the screen and the keyboard"; tests\reference\examples\_source_1 -->
 
+A point off the image gives -1, in a palette or a 32-bit image and under `WINDOW`. On a text image, such as
+`SCREEN 0`, both forms raise error 5.
+<!-- src: verification\v82_r1_mode_effects -->
+
 ## Availability
 
 <!-- begin generated: availability -->

@@ -18,6 +18,10 @@ After `_CLEARCOLOR 0, img&`, `_CLEARCOLOR(img&)` is 0.
 Left out, the handle is `_DEST` ([Handles](../chapters/images.md#handles)).
 <!-- src: verification\v82_n1_image_handles -->
 
+A text image takes a clear color too, of any value; `_NONE` sets it back to -1. On a palette image a color above
+255 raises error 5.
+<!-- src: verification\v82_r1_mode_effects -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

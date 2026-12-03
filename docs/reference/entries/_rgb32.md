@@ -25,6 +25,11 @@ the gray of `n`.
 With two arguments, `_RGB32(gray, alpha)` is that gray with that alpha: `_RGB32(5, 6)` is `&H06050505`.
 <!-- src: verification\v31_a_colours -->
 
+Each part takes 0 to 255. A value outside is clipped: `_RGB32(300, -5, 128)` is `&HFFFF0080`, and an alpha of
+300 is 255. A fraction is rounded to the nearest whole number, a half to the even one: `_RGB32(1.6, 2.4, 2.5)` is
+`&HFF020202`.
+<!-- src: verification\v82_q1_color_ranges -->
+
 ## Availability
 
 <!-- begin generated: availability -->

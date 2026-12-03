@@ -1,9 +1,7 @@
 # 58 — The QB64pe wiki against our language reference
 
-**Status:** open until the user answers §6. Written 2026-12-02. R1 to R8 are all built.
-The gaps they filled and the record of what was built moved to `archive\58-wiki-against-reference-completed.md`
-on 2026-12-02, under the same headings: rows of §3.1 and §3.2, §4.2 a, b, e and part of f, §4.3, and R1 to R8
-of §5.
+**Status:** open until the user answers §6. What is done (R1 to R8, and §4.2 a to f) moved to
+`archive\58-wiki-against-reference-completed.md` on 2026-12-02, under the same headings.
 
 **Question:** what does the QB64pe wiki have that our language reference (`docs\reference\`) does not? Which pages
 are missing, and what information is missing from the pages we have? The user asked for the comparison without
@@ -125,35 +123,12 @@ Our pages are often better where they were measured:
 
 The pages named are the ones read side by side, unless the text says the gap was found from the signals only.
 
-**c. Ranges, and what happens outside them.**
-- `_RGB32` and `_RGBA32` take 0 to 255 and clip a value outside.
-- `_HSB32` takes a hue of 0 to 360 and the rest in percent, clips too, and gives an opaque color. Its result goes
-  back through `_HUE32`, `_SATURATION32` and `_BRIGHTNESS32` exactly.
-- `PALETTE` takes values whose range depends on the mode: 0 to 63 per part in modes 11 to 13, other ranges in
-  modes 0, 1, 2, 7, 8, 9 and 10.
-- `PALETTE USING` keeps an entry whose element is -1.
-- `COLOR`'s attributes depend on the mode: blinking colors 16 to 31 in `SCREEN 0`, only three in `SCREEN 10`.
-- `LOCATE`'s rows and columns depend on the mode, and its cursor shape takes scan lines 0 to 31.
-
-**d. How the screen mode changes the result.**
-- `POINT` does not work in `SCREEN 0`, and gives -1 off the image.
-- `_PRINTMODE` works on graphics images only.
-- `_PRINTWIDTH` in `SCREEN 0` is the text's `LEN`.
-- In the monochrome modes 2 and 11, `PSET` and `PRESET` draw any nonzero color as white.
-- `_BLEND`, `_COPYPALETTE` and `_PALETTECOLOR` raise error 5 on an image of the wrong kind.
-- A new 32-bit image starts transparent black, so `_ALPHA` of its background is 0 until `CLS`.
-- `_CLEARCOLOR` works on a text image since QB64pe v4.5.0.
-
-**f. Lookup tables.** The wiki gives tables a programmer looks up while writing a program. The key codes, code
-page 437 and the types are done by R4 and moved to the archive. Two remain:
-- the bits of a `_MEM` block's `TYPE` (our pages give two values, 132 and 512, as examples);
-- the bytes per sample of `_MEMSOUND` by sound format.
+**c. Ranges, and d. how the screen mode changes the result.** Done on 2026-12-02 and moved to the archive, with
+three wiki claims the probes showed to be wrong.
 
 **g. Run-time errors of particular arguments.** For example:
 - `_FREEIMAGE` of the screen in use raises error 5;
 - `_LASTBUTTON` before `_DEVICES` raises error 5;
-- `_PALETTECOLOR` with an entry out of range raises error 5;
-- `_BLEND` on a palette image raises error 5;
 - `CHDIR`, `MKDIR` and `RMDIR` raise errors whose numbers our page does not name (it says "QB64pe's errors").
 
 Our pages give run-time errors where a probe measured them, so a gap here is often an error no probe has tried.
@@ -187,27 +162,12 @@ the wiki often names a default that our page states in other words. The 90 pairs
 The roles: a pragmatic engineer, a QB64 engineer, a compiler/languages engineer, a Rust engineer, a test engineer,
 and a **technical writer**, added because the question is about documentation.
 
-- **Pragmatic engineer.** The platforms are the gap that can mislead a user
-  most, since a Windows-only word compiles on Linux and silently does nothing. Do those first. Lookup tables are
-  next: a programmer looks up a key code far more often than a run-time error. Leave the guides, demos and advice
-  to the wiki.
-- **QB64 engineer.** The QB64 community's programs use `DRAW`, `INKEY$` codes, `_KEYHIT`, `_LOADIMAGE` modes and
-  `OPEN COM` options heavily. A reference that leaves those out sends people back to the wiki, while F1 is to link
-  to our own pages only (`DECISIONS.md` 2026-12-01). Fill §4.2 e and f first.
-- **Compiler/languages engineer.** Operators need a page: precedence, the literal prefixes `&H`, `&O` and `&B`, the
-  exponent letters and the type of each literal. These are rules of the language, now spread over five pages or
-  missing.
-- **Rust engineer.** Several tables can be generated rather than written: the key codes from libqb's keyboard
-  source, the `_MEM` `TYPE` bits from the runtime's flags, code page 437 from the font tables. `reference.py render`
-  already writes the error table and the constants this way, so the new tables stay true to the code.
+- **Pragmatic engineer.** What is left is §4.2 g and the 90 pairs of §4.5. Measure g's errors with one probe
+  program each, as c and d were, and read the next pairs only when a page is next edited.
 - **Test engineer.** Every new fact needs its source, as the reference's rule says: a probe program or a line of
-  libqb. The platform claims need a run on Linux, in the suites VM. The two `SOUND` claims need one probe. Do not
-  take the wiki's word on any of these; §4.3 shows the wiki can be wrong.
-- **Technical writer.** Keep the pages short, and put shared rules in one place: one section on handles and
-  defaults, one appendix of key codes, one table of types, each linked from the pages. Do not add advice to the
-  pages. A separate "how to" guide could hold it later.
-
-**Recommendation:** R1 to R8. All eight are built; their rows and the record of what was built are in the archive.
+  libqb. Do not take the wiki's word; §4.3 in the archive shows the wiki can be wrong.
+- **Technical writer.** Keep the pages short. Do not add advice to the pages. A separate "how to" guide could hold
+  it later.
 
 Not recommended: the guides, the demos, a glossary of BASIC terms and the wiki's advice (§4.2 h), until the user
 wants the reference to teach as well as describe.

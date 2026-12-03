@@ -16,6 +16,10 @@ width = _PRINTWIDTH(text$[, image])
 font 16.
 <!-- src: language/fonts "Built-in fonts"; tests\reference\examples\_printstring_1 -->
 
+On a text image, such as `SCREEN 0`, `_PRINTWIDTH` gives the text's length in characters, its `LEN`:
+`_PRINTWIDTH("Hello there")` is 11.
+<!-- src: verification\v82_r1_mode_effects -->
+
 Left out, the image is `_DEST` ([Handles](../chapters/images.md#handles)).
 <!-- src: verification\v82_n1_image_handles -->
 

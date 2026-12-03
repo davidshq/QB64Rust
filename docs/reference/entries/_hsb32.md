@@ -19,6 +19,16 @@ An `_UNSIGNED LONG`.
 `_HSB32(120, 100, 100)` is pure green, 0, 255, 0.
 <!-- src: language/images "The colour functions"; tests\reference\examples\_hsb32_1 -->
 
+The hue takes 0 to 360 degrees; the saturation, the brightness and the alpha of `_HSBA32` take 0 to 100 percent.
+A value outside is clipped, not wrapped: a hue of 400 is 360, which is red, not the orange of 40. `_HSB32` gives an
+alpha of 255.
+<!-- src: verification\v82_q1_color_ranges -->
+
+The color has 8 bits per part, so [`_HUE32`](_hue32.md), `_SATURATION32` and `_BRIGHTNESS32` give back the values
+of that color, not the ones given: of `_HSB32(200, 50, 75)` they give about 200.21, 49.74 and 74.90. A color
+taken through those three and `_HSB32` comes back the same: `_RGB32(10, 200, 99)` does.
+<!-- src: verification\v82_q1_color_ranges -->
+
 ## Availability
 
 <!-- begin generated: availability -->

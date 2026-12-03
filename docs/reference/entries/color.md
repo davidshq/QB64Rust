@@ -16,6 +16,26 @@ After `COLOR 12, 1`, `CLS` fills with color 1 and a `PSET` with no color draws i
 Either color may be left out. The colors are compiled in every form QB64pe accepts.
 <!-- src: language/screen-output "Text-screen statements" -->
 
+The colors each mode takes, and what the background sets:
+
+| Mode | Foreground | Background |
+|---|---|---|
+| 0 | 0 to 31; 16 to 31 blink | 0 to 15, kept as `background AND 7`: `COLOR , 12` gives 4 |
+| 1 | 0 to 15: sets entry 0, the background, to that CGA color | any number: an odd one picks the palette cyan, magenta and white, an even one green, red and brown |
+| 2 | 0 and 1 | 0 to 15: sets entry 0 to that CGA color |
+| 7 and 8 | 0 to 15 | 0 to 15: sets entry 0 to that CGA color |
+| 9 | 0 to 15 | 0 to 63: sets entry 0 to that EGA color |
+| 10 | 0 to 3 | 0 to 8: sets entry 4 |
+| 11 | 0 and 1 | 0 and 1 |
+| 12 | 0 to 15 | 0 to 15 |
+| 13 and a 256-color image | 0 to 255 | 0 to 255 |
+| a 32-bit image | any color | any color |
+<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb.cpp:6532-6779 -->
+
+A color outside raises error 5. In modes 1, 2 and 7 to 10, `_BACKGROUNDCOLOR` stays 0, since the background
+argument changes a palette entry.
+<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb.cpp:6532-6779 -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

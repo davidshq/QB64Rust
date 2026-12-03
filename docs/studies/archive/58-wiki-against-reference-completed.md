@@ -53,6 +53,23 @@ three rules on page after page; ours rarely did:
 Pages lacking them included `_RED`, `_GREEN`, `_BLUE`, `_ALPHA`, `_CLEARCOLOR`, `_COPYPALETTE`, `_DEFAULTCOLOR`,
 `_DEST`, `_FONT`, `_FONTWIDTH`, `_PRINTSTRING`, `_UPRINTSTRING` and `_BLEND`.
 
+**c. Ranges, and what happens outside them.** Done on 2026-12-02, from `verification\v82_q1_color_ranges` and
+`v82_q2_locate_modes` and libqb's `qbg_palette`, `qbg_sub_color` and `sub_paletteusing`. The pages: `_RGB32`
+(clipped, a fraction rounded half to even), `_HSB32` (clipped, not wrapped; the alpha of `_HSBA32` in percent),
+`PALETTE` (a table of the entries and colors of each mode, the entry's low 8 bits; `PALETTE USING` needs a LONG
+array in modes 11 to 13 and an element per entry), `COLOR` (a table of each mode, and the modes where the
+background sets a palette entry), and `LOCATE` (the rows and columns of each mode). `LOCATE`'s cursor shape was
+already on its page.
+
+**d. How the screen mode changes the result.** Done on 2026-12-02, from `verification\v82_r1_mode_effects`. The
+pages: `POINT` (error 5 on a text image, -1 off the image), `_PRINTMODE` (only `_FILLBACKGROUND` on a text image),
+`_PRINTWIDTH` on `_PRINTSTRING`'s page (`LEN` on a text image), `PSET` (a palette image keeps the color's low
+bits), `_BLEND` (the statement raises error 5 on a palette or text image, `_DONTBLEND` and the function do not),
+`_COPYPALETTE` and `_PALETTECOLOR` (error 5 for a 32-bit image and an entry outside 0 to 255), `_NEWIMAGE`
+(`CLS` fills with the background color, opaque black), and `_CLEARCOLOR` (a text image takes any clear color).
+This also answered two examples of §4.2 g: `_PALETTECOLOR` with an entry out of range, and `_BLEND` on a palette
+image.
+
 **e. Option words and small languages inside strings.** The rows done by R3:
 
 | Word | What our page leaves out |
@@ -79,8 +96,11 @@ Pages lacking them included `_RED`, `_GREEN`, `_BLUE`, `_ALPHA`, `_CLEARCOLOR`, 
 | `SEEK` | 0 for a device that has no position |
 
 **f. Lookup tables.** The rows done by R4: the keyboard's codes for `_KEYHIT` and `_KEYDOWN`, `INKEY$`'s two-byte
-codes, the scan codes of `INP(&H60)`, code page 437, and the types. The bits of a `_MEM` block's `TYPE` and the
-bytes per sample of `_MEMSOUND` stay in the study.
+codes, the scan codes of `INP(&H60)`, code page 437, and the types. The two left over were done on 2026-12-02 by
+one table on the `_MEM` page, which `reference.py render` writes (block `memtype`): the bits of a `_MEM` block's
+`TYPE`, and the value of each kind of block. The values come from the recorded output of
+`verification\v32_a_blocks` and from the lines of libqb that set `_MEMIMAGE`'s and `_MEMSOUND`'s type. The size
+part of `_MEMSOUND`'s value is the bytes per sample of each sound format.
 
 ### 4.3 Claims that disagree
 
@@ -92,6 +112,16 @@ page was right both times:
   silence from 20,000 up, which the page now says.
 - **`SOUND`'s tick.** The wiki says 1/18 of a second. Our page says 1/18.2: `SOUND 440, 1820` queues 100 seconds,
   not 101.1.
+
+Three more claims, as the study summarized them, were wrong when §4.2 c and d were measured
+(`verification\v82_q1_color_ranges` and `v82_r1_mode_effects`):
+
+- **`PSET` in modes 2 and 11** does not draw every nonzero color as white. It keeps `color AND 1`, so 2, 6 and
+  256 draw black (libqb's `pset`, `col & write_page->mask`).
+- **`_HSB32`'s round trip** through `_HUE32`, `_SATURATION32` and `_BRIGHTNESS32` is not exact. The color has 8
+  bits per part: `_HSB32(200, 50, 75)` comes back as about 200.21, 49.74 and 74.90.
+- **`_BLEND` on a palette image** raises error 5 only as a statement. The function gives 0, as our page already
+  said.
 
 ## 5. The panel
 

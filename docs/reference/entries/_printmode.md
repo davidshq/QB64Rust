@@ -15,6 +15,10 @@ mode = _PRINTMODE[(image)]
 A new 32-bit image has mode 3; after `_PRINTMODE _KEEPBACKGROUND` it is 1.
 <!-- src: language/fonts "Unicode text and the print mode"; tests\reference\examples\_printmode_1 -->
 
+On a text image only `_FILLBACKGROUND` is allowed: `_KEEPBACKGROUND` and `_ONLYBACKGROUND` raise error 5, and
+the function gives 3.
+<!-- src: verification\v82_r1_mode_effects -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

@@ -18,6 +18,8 @@ Left out, the source is `_SOURCE` and the destination `_DEST` ([Handles](../chap
 
 ## Errors
 
+- A 32-bit image, as the source or the destination, raises error 5. A text image has a palette and may be either.
+  <!-- src: verification\v82_r1_mode_effects -->
 - A handle of no image, such as a freed one, raises error 258.
   <!-- src: verification\v82_n1_image_handles -->
 

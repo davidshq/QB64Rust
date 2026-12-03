@@ -3779,6 +3779,18 @@
    "area": "Images and fonts"
   },
   {
+   "word": "_CLIP",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "put",
+   "batch": 12,
+   "area": "Files"
+  },
+  {
    "word": "_CLIPBOARD$",
    "kinds": [
     "statement",
@@ -4341,6 +4353,18 @@
    "area": "Images and fonts"
   },
   {
+   "word": "_DONTWAIT",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "shell",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
+  },
+  {
    "word": "_DROPPEDFILE",
    "kinds": [
     "function"
@@ -4719,6 +4743,18 @@
    "page": "_width",
    "batch": 14,
    "area": "Images and fonts"
+  },
+  {
+   "word": "_HIDE",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "shell",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
   },
   {
    "word": "_HSB32",

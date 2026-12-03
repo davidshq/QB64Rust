@@ -468,6 +468,9 @@ LIST = "key"
 HTTP = "meta-unstable"
 MIDI = "meta-unstable"
 TYPEFIELDS = "meta-unstable"
+_CLIP = "put"
+_DONTWAIT = "shell"
+_HIDE = "shell"
 
 # Words that none of the four sources lists: word = kind.
 [extra]
@@ -488,6 +491,10 @@ _GL = "keyword"
 ENUM = "keyword"
 "ENUMNAME$" = "function"
 ENUMVALID = "function"
+# Option words of one statement (PUT's _CLIP, SHELL's _DONTWAIT and _HIDE), listed so the index and the hover find them.
+_CLIP = "keyword"
+_DONTWAIT = "keyword"
+_HIDE = "keyword"
 
 # Words that get no page: word = why.
 [skip]
