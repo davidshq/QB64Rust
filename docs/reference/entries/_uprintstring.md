@@ -25,7 +25,7 @@ The optional arguments:
 - `font`: a font handle, as `_LOADFONT` gives, or a built-in font 8, 9, 14, 15, 16 or 17. Left out, it is the
   image's font. A handle of no font raises error 258.
   <!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1081-1091 -->
-- `image`: the image drawn on. Left out, it is `_DEST`.
+- `image`: the image drawn on. Left out, it is `_DEST` ([Handles](../chapters/images.md#handles)).
   <!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1064-1069 -->
 
 A text that is not valid in its encoding, as UTF-8 that stops inside a character or UTF-16 of an odd number of

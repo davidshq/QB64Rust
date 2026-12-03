@@ -93,3 +93,6 @@ How each area of the language works as a whole.
 - [Reserved words](appendix-reserved.md)
 - [Metacommands](appendix-metacommands.md)
 - [What is not supported yet](appendix-unsupported.md)
+- [Types](appendix-types.md)
+- [Key codes](appendix-keys.md)
+- [Code page 437](appendix-cp437.md)

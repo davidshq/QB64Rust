@@ -1,8 +1,8 @@
 # 58 — The QB64pe wiki against our language reference: completed parts
 
 Parts of `studies\58-wiki-against-reference.md` moved here on 2026-12-02, under the same headings. They are the
-gaps that R1, R2 and R3 filled, and the record of what was built. The active study keeps the open gaps, R4 to
-R8 and the questions of §6. Read only when needed (`CLAUDE.md` working rule 7).
+gaps that R1 to R8 filled, and the record of what was built. The active study keeps the open gaps and the
+questions of §6. Read only when needed (`CLAUDE.md` working rule 7).
 
 ## 3. Pages we don't have
 
@@ -11,6 +11,21 @@ R8 and the questions of §6. Read only when needed (`CLAUDE.md` working rule 7).
 | Wiki page | Here |
 |---|---|
 | `_ENCODEURL$`, `_DECODEURL$` | **Missing** (written since, R1). Both work: they are functions of the auto-included `crates\builtins\src\afterlastline.bm`, which `sema` knows (`check\places.rs`). They are not in the inventory, because they are BASIC functions, not entries of `builtins.json`. `_WHATISMYIP$`, from the same file, has a page |
+| `&H`, `&O`, `&B` | Only [`VAL`](../../reference/entries/val.md) showed them. No page said how a literal with these prefixes is written, typed (`&HFFFF` against `&HFFFF&`) or how big it may be. The "Literals" section of Numbers covered only decimal integers (written since, R6) |
+| `+`, `-`, `*`, `/`, `\`, `^`, Negation | No page per operator. Numbers covered their arithmetic, but there was no table of operator precedence: 10 pages, such as `AND`, `EQV`, `IMP` and `MOD`, each mentioned it for their own word (written since, R6) |
+| Relational Operations | No page for `=`, `<>`, `<`, `>`, `<=` and `>=`: what they give (-1 and 0) and how strings compare (written since, R6) |
+| Scientific notation | Not covered: `1E3`, `1D3`, and which type each makes (written since, R6) |
+
+### 3.2 Topic pages
+
+The rows of the table of reference tables that R4 filled, in whole or in part:
+
+| Wiki topic | Here |
+|---|---|
+| Variable Types, Data types | No single table of the types: name, suffix, size in bytes, range. Each type had its own page (written since, R4). The Mathematical Operations part of the row stays in the study |
+| ASCII, ASCII Table | No table of code page 437, the characters 0 to 255 (written since, R4). The code pages `_MAPUNICODE` can load stay in the study |
+| Keyboard scancodes, Scancodes, Extended keys | No table of key codes: not of `INKEY$`'s two-byte codes, not of `_KEYHIT`'s and `_KEYDOWN`'s codes, not of `INP(&H60)`'s scan codes (written since, R4) |
+| C Libraries, DLL Libraries | No table of C types against BASIC types for `DECLARE LIBRARY` (written since, R4) |
 
 ## 4. Information we don't have
 
@@ -28,6 +43,15 @@ work everywhere), `_CONSOLETITLE`, `_CONSOLECURSOR`, `_CONSOLEFONT`, `_CONSOLEIN
 
 What our Linux build does with each is not measured. The wiki's claim is about QB64pe, so it has to be checked on our
 build before a page says so.
+
+**b. Handles and defaults.** Done by R5. Most image, font and sound words take an optional handle. The wiki states
+three rules on page after page; ours rarely did:
+- the handle left out means `_DEST` (or `_SOURCE` for the words that read);
+- 0 means the screen;
+- a handle of no image raises error 258.
+
+Pages lacking them included `_RED`, `_GREEN`, `_BLUE`, `_ALPHA`, `_CLEARCOLOR`, `_COPYPALETTE`, `_DEFAULTCOLOR`,
+`_DEST`, `_FONT`, `_FONTWIDTH`, `_PRINTSTRING`, `_UPRINTSTRING` and `_BLEND`.
 
 **e. Option words and small languages inside strings.** The rows done by R3:
 
@@ -54,6 +78,21 @@ build before a page says so.
 | `EOF` | `EOF` of an HTTP handle, and that a file read `FOR INPUT` ends at `CHR$(26)` |
 | `SEEK` | 0 for a device that has no position |
 
+**f. Lookup tables.** The rows done by R4: the keyboard's codes for `_KEYHIT` and `_KEYDOWN`, `INKEY$`'s two-byte
+codes, the scan codes of `INP(&H60)`, code page 437, and the types. The bits of a `_MEM` block's `TYPE` and the
+bytes per sample of `_MEMSOUND` stay in the study.
+
+### 4.3 Claims that disagree
+
+Two claims of the wiki disagreed with our pages, and R7 measured both (`verification\v82_l1_sound_tick`). Our
+page was right both times:
+
+- **`SOUND`'s frequency.** The wiki gives 37 to 32767, and silence from 20,000 up as in QB 4.5. Our page gives 0
+  (a rest) or 20 to 32767. QB64pe takes 20 to 32767: 19 and 32768 raise error 5, 20 and 36 play. libqb plays
+  silence from 20,000 up, which the page now says.
+- **`SOUND`'s tick.** The wiki says 1/18 of a second. Our page says 1/18.2: `SOUND 440, 1820` queues 100 seconds,
+  not 101.1.
+
 ## 5. The panel
 
 | # | Do | Effort |
@@ -61,6 +100,11 @@ build before a page says so.
 | R1 | Pages for `_ENCODEURL$` and `_DECODEURL$`, and the inventory taught to list the auto-included functions | About half an hour |
 | R2 | A platform line on each Windows-only word, measured on our Linux build in the suites VM. It could become a field of the Availability block, from a list in `tools\reference\words.toml` | An hour or two, plus one VM run of about 25 small probes |
 | R3 | The option words and command sets of §4.2 e, page by page, from libqb's source and probes. `DRAW`, `OPEN COM`, `_LOADIMAGE`, `_SNDOPEN`, `_LOADFONT` and `CLS` first | A few hours; the largest item. Each page needs its probes recorded with `qb64pe.exe` |
+| R4 | Appendices of key codes (`_KEYHIT` and `_KEYDOWN`, `INKEY$`, scan codes), code page 437, the types, and the C types for libraries, generated by `reference.py render` where the source allows | Two or three hours |
+| R5 | One section on handles and defaults (§4.2 b), linked from the image, font and sound pages | About an hour |
+| R6 | An operators page: precedence, relational results, literal prefixes, exponents | About an hour |
+| R7 | One probe for the two `SOUND` claims (§4.3) | Minutes |
+| R8 | A column in the table of OpenGL routines on the `_GL` page: a one-line summary of what each routine does, and a link to its page in Microsoft's Windows OpenGL reference (user, 2026-12-02: "yes, add it"). The routines are the 336 of OpenGL 1.1 and `gluPerspective`. The summaries are written by hand in our own words | About an hour, most of it the 337 summaries |
 
 R1 is built (user, 2026-12-02: "do R1"): the pages `_encodeurl.md` and `_decodeurl.md` with an example each, and
 `reference.py inventory` lists `_IKW_` functions by the name a program calls.
@@ -95,3 +139,26 @@ What the wiki has wrong for the compiler we match: there is no 512-byte buffer a
 not drawn; `_COPYIMAGE(0)` is page 0, not the destination, and 1 is page 1. Two QB64pe behaviors found on the way
 are `SOMEDAY.md` rows: `_DEST` left on the image after an error of `_UPRINTSTRING`, and `EOF` of a file that
 starts with `CHR$(26)`.
+
+R4 to R8 are built (user, 2026-12-02: "Do R4-R8"; `DECISIONS-SMALL.md` 2026-12-02). They rest on
+`verification\v82_l1` to `p1` and `tests\corpus\screen\k07_inkey_modifiers`, recorded with `qb64pe.exe` and passed
+by our build on Windows:
+- **R4.** Three appendices that `reference.py render` writes. `appendix-types.md`: each type's suffix, size and
+  range from the output of `v82_o1`, and the C type of each in a library declaration from the C++ back end's
+  `c_type`. `appendix-keys.md`: the `_KEYHIT` and `_KEYDOWN` codes, the keypad with Num Lock on and off,
+  `INKEY$` alone and with Shift, Ctrl and Alt, and the scan codes of `INP(&H60)`, all read from libqb's
+  `keyboard.h` and `keyboard.cpp`. The screen program `k07` measured 14 `INKEY$` codes with modifiers held, to
+  check the reading of libqb's table. `appendix-cp437.md`: the 256 characters, from what `_MAPUNICODE` gives
+  in `v82_p1`.
+- **R5.** A section of the chapter Images on handles: a handle left out is `_DEST` (`POINT` reads `_SOURCE`,
+  `_COPYPALETTE` copies from `_SOURCE` to `_DEST`), 0 or more is a page of the screen, and a freed handle
+  raises 258 (`v82_n1`). Thirteen pages link to it, and the two that said "QB64pe's run-time error" now say 258.
+  The `_WIDTH` page said its console size came from `$CONSOLE:ONLY`; libqb gives it on Windows while
+  `_SOURCE` is the console. That is a new `SOMEDAY.md` row.
+- **R6.** In the chapter Numbers: `&H`, `&O` and `&B` literals with and without a suffix, the exponent letters,
+  a table of the 16 levels of operator precedence (from the parser's `expr.rs`), and comparisons of numbers and
+  strings (`v82_m1`).
+- **R7.** `v82_l1`, with the result under §4.3.
+- **R8.** `tools\reference\gl_summaries.toml` holds a summary per family of routines, 148 lines for the 337. The
+  table links each routine to Microsoft's page of its name in lower case. 335 pages answered on 2026-12-02;
+  `glIndexub` and `glIndexubv` have none, and link to the page of the `glIndex` routines.

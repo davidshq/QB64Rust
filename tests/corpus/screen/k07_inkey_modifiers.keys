@@ -1,0 +1,23 @@
+# A letter and F1 alone; F1 and Tab with Shift; a letter, F1, Up and Enter with Ctrl; a letter, a digit, F1 and
+# Backspace with Alt; then F11 and Home alone.
+prompt
+text a
+key f1
+hold lshift
+key f1
+key tab
+lift lshift
+hold lctrl
+text a
+key f1
+key up
+key enter
+lift lctrl
+hold lalt
+text a
+text 1
+key f1
+key backspace
+lift lalt
+key f11
+key home

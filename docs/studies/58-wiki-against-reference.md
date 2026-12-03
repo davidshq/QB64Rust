@@ -1,8 +1,9 @@
 # 58 — The QB64pe wiki against our language reference
 
-**Status:** open until the user answers §6. Written 2026-12-02. R1, R2 and R3 are built.
+**Status:** open until the user answers §6. Written 2026-12-02. R1 to R8 are all built.
 The gaps they filled and the record of what was built moved to `archive\58-wiki-against-reference-completed.md`
-on 2026-12-02, under the same headings: §3.1's `_ENCODEURL$` row, §4.2 a and e, and R1 to R3 of §5.
+on 2026-12-02, under the same headings: rows of §3.1 and §3.2, §4.2 a, b, e and part of f, §4.3, and R1 to R8
+of §5.
 
 **Question:** what does the QB64pe wiki have that our language reference (`docs\reference\`) does not? Which pages
 are missing, and what information is missing from the pages we have? The user asked for the comparison without
@@ -59,10 +60,6 @@ run-time errors, how the screen mode changes the result, and which systems the w
 
 | Wiki page | Here |
 |---|---|
-| `&H`, `&O`, `&B` | Only [`VAL`](../reference/entries/val.md) shows them. No page says how a literal with these prefixes is written, typed (`&HFFFF` against `&HFFFF&`) or how big it may be. The "Literals" section of [Numbers](../reference/chapters/numeric-semantics.md) covers only decimal integers |
-| `+`, `-`, `*`, `/`, `\`, `^`, Negation | No page per operator. [Numbers](../reference/chapters/numeric-semantics.md) covers their arithmetic. There is no table of operator precedence: 10 pages, such as `AND`, `EQV`, `IMP` and `MOD`, each mention it for their own word |
-| Relational Operations, Bitwise Operators | No page for `=`, `<>`, `<`, `>`, `<=` and `>=`: what they give (-1 and 0) and how strings compare. The bitwise words have pages of their own (`AND`, `OR`, `XOR`, `NOT`, `EQV`, `IMP`) |
-| Scientific notation | Not covered: `1E3`, `1D3`, and which type each makes |
 | `_CLIP`, `_DONTWAIT`, `_HIDE`, `KEY(n)`, `STRIG(n)` | Covered on the pages of `PUT`, `SHELL`, `KEY` and `STRIG`, and in [Events](../reference/chapters/events.md) |
 | `INTERRUPT`, `INTERRUPTX` | In [What is not supported yet](../reference/appendix-unsupported.md) (`SOMEDAY.md`, P2) |
 | `_SNDOPEN-v0.954`, `_SNDOPEN-v0.960`, `_BlankPage`, Handle, Parameter(s) | Historic pages, a page template and glossary terms; nothing to add |
@@ -79,10 +76,8 @@ The wiki's 112 topic pages fall into four groups.
 | Keywords currently not supported | Ours ([What is not supported yet](../reference/appendix-unsupported.md)) lists what *we* reject. The wiki's lists what *QB64pe* ignores or stubs: the QB 4.5 words it drops (`FRE`, `IOCTL`, `TRON`, `SETMEM` and others, which have pages here) and the words that do nothing on Linux and macOS (§4.2 a) |
 | Metacommand | [Metacommands](../reference/appendix-metacommands.md) has them all |
 | Constants | [Constants](../reference/appendix-constants.md) has them all |
-| Variable Types, Data types, Mathematical Operations | **No single table of the types**: name, suffix, size in bytes, range, and whether `_UNSIGNED` applies. Each type has its own page. The wiki's Mathematical Operations page also shows how to compute functions BASIC lacks (`SEC`, `COSH` and others) from the ones it has. We have built-ins for several of those (`_SEC`, `_SINH`) |
-| ASCII, ASCII Table, Code Pages, Unicode | **No table of code page 437** (the characters 0 to 255 as the default font draws them), and no table of the code pages `_MAPUNICODE` can load. [`$ENCODING`](../reference/entries/meta-encoding.md) covers the source file's encoding only |
-| Keyboard scancodes, Scancodes, Extended keys | **No table of key codes** anywhere: not of `INKEY$`'s two-byte codes, not of `_KEYHIT`'s and `_KEYDOWN`'s codes, not of `INP(&H60)`'s scan codes (§4.2 f) |
-| C Libraries, DLL Libraries | **No table of C types against BASIC types** for `DECLARE LIBRARY` (`int` as LONG, `long long` as `_INTEGER64`, a pointer as `_OFFSET`). [Libraries](../reference/chapters/external-libraries.md) says how arguments pass, not which type to declare |
+| Mathematical Operations | The wiki's page shows how to compute functions BASIC lacks (`SEC`, `COSH` and others) from the ones it has. We have built-ins for several of those (`_SEC`, `_SINH`). The types table of this row is done (R4) |
+| Code Pages, Unicode | No table of the code pages `_MAPUNICODE` can load. [`$ENCODING`](../reference/entries/meta-encoding.md) covers the source file's encoding only. The table of code page 437 is done (R4) |
 | Screen Memory | Not covered: the text screen at segment `&HB800` (a character byte and a color byte per cell) and the graphics memory at `&HA000`, as `DEF SEG` with `PEEK` and `POKE` reach them. [Conventional memory](../reference/chapters/conventional-memory.md) says the memory is emulated, but not where the screen is |
 | Line number(s), Base Comparisons, HEX$ 32 Bit Values, Converting Bytes to Bits | Small topics; [Control flow](../reference/chapters/control-flow.md) covers line numbers |
 
@@ -130,18 +125,6 @@ Our pages are often better where they were measured:
 
 The pages named are the ones read side by side, unless the text says the gap was found from the signals only.
 
-**a. Which systems a word works on.** Done by R2; moved to the archive.
-
-**b. Handles and defaults.** Most image, font and sound words take an optional handle. The wiki states three rules
-on page after page; ours rarely do:
-- the handle left out means `_DEST` (or `_SOURCE` for the words that read);
-- 0 means the screen;
-- a handle of no image raises error 258.
-
-Pages lacking them include `_RED`, `_GREEN`, `_BLUE`, `_ALPHA`, `_CLEARCOLOR`, `_COPYPALETTE`, `_DEFAULTCOLOR`,
-`_DEST`, `_FONT`, `_FONTWIDTH`, `_PRINTSTRING`, `_UPRINTSTRING` and `_BLEND`. One section of
-[Images](../reference/chapters/images.md) could state the rules once, and each page could link to it.
-
 **c. Ranges, and what happens outside them.**
 - `_RGB32` and `_RGBA32` take 0 to 255 and clip a value outside.
 - `_HSB32` takes a hue of 0 to 360 and the rest in percent, clips too, and gives an opaque color. Its result goes
@@ -161,15 +144,10 @@ Pages lacking them include `_RED`, `_GREEN`, `_BLUE`, `_ALPHA`, `_CLEARCOLOR`, `
 - A new 32-bit image starts transparent black, so `_ALPHA` of its background is 0 until `CLS`.
 - `_CLEARCOLOR` works on a text image since QB64pe v4.5.0.
 
-**e. Option words and small languages inside strings.** Done by R3; moved to the archive.
-
-**f. Lookup tables.** The wiki gives tables a programmer looks up while writing a program; we have none of these:
-- the keyboard's codes for `_KEYHIT` and `_KEYDOWN`, with the code ranges and the names of the special keys;
-- `INKEY$`'s two-byte codes, for the function keys, the arrows, and Shift, Ctrl and Alt combinations;
-- the scan codes of `INP(&H60)`;
+**f. Lookup tables.** The wiki gives tables a programmer looks up while writing a program. The key codes, code
+page 437 and the types are done by R4 and moved to the archive. Two remain:
 - the bits of a `_MEM` block's `TYPE` (our pages give two values, 132 and 512, as examples);
-- the bytes per sample of `_MEMSOUND` by sound format;
-- code page 437, and the types (§3.2).
+- the bytes per sample of `_MEMSOUND` by sound format.
 
 **g. Run-time errors of particular arguments.** For example:
 - `_FREEIMAGE` of the screen in use raises error 5;
@@ -188,17 +166,6 @@ Our pages give run-time errors where a probe measured them, so a gap here is oft
 - `SHELL _HIDE` output can go to a file.
 
 These help a reader, but they are not facts of the language. §6 asks whether the reference should hold them.
-
-### 4.3 Claims that disagree
-
-Two claims of the wiki disagree with our pages. Neither is measured yet:
-
-- **`SOUND`'s frequency.** The wiki gives 37 to 32767, and silence from 20,000 up as in QB 4.5. Our page gives 0
-  (a rest) or 20 to 32767.
-- **`SOUND`'s tick.** The wiki says 1/18 of a second. Our page says 1/18.2.
-
-A probe with `qb64pe.exe` settles both. If QB64pe and QB64Rust agree with our page, the wiki is wrong and nothing
-changes here.
 
 ### 4.4 Examples
 
@@ -220,7 +187,7 @@ the wiki often names a default that our page states in other words. The 90 pairs
 The roles: a pragmatic engineer, a QB64 engineer, a compiler/languages engineer, a Rust engineer, a test engineer,
 and a **technical writer**, added because the question is about documentation.
 
-- **Pragmatic engineer.** The two missing pages are an easy fix. The platforms are the gap that can mislead a user
+- **Pragmatic engineer.** The platforms are the gap that can mislead a user
   most, since a Windows-only word compiles on Linux and silently does nothing. Do those first. Lookup tables are
   next: a programmer looks up a key code far more often than a run-time error. Leave the guides, demos and advice
   to the wiki.
@@ -240,29 +207,15 @@ and a **technical writer**, added because the question is about documentation.
   defaults, one appendix of key codes, one table of types, each linked from the pages. Do not add advice to the
   pages. A separate "how to" guide could hold it later.
 
-**Recommendation**, with the effort counted in Claude's time:
+**Recommendation:** R1 to R8. All eight are built; their rows and the record of what was built are in the archive.
 
-| # | Do | Effort |
-|---|---|---|
-| R4 | Appendices of key codes (`_KEYHIT` and `_KEYDOWN`, `INKEY$`, scan codes), code page 437, the types, and the C types for libraries, generated by `reference.py render` where the source allows | Two or three hours |
-| R5 | One section on handles and defaults (§4.2 b), linked from the image, font and sound pages | About an hour |
-| R6 | An operators page: precedence, relational results, literal prefixes, exponents | About an hour |
-| R7 | One probe for the two `SOUND` claims (§4.3) | Minutes |
-| R8 | A column in the table of OpenGL routines on the `_GL` page: a one-line summary of what each routine does, and a link to its page in Microsoft's Windows OpenGL reference (user, 2026-12-02: "yes, add it"). The wiki's 337 routine pages hold only the syntax, a table of OpenGL's type names and that same link; our table already gives the types. The routines are the 336 of OpenGL 1.1 and `gluPerspective`. Microsoft's reference has a page for each, by the routine's name in lower case (`learn.microsoft.com/en-us/windows/win32/opengl/glbegin` and `…/gluperspective` both answered on 2026-12-02). `reference.py render` would write the link from the name. The summaries are written by hand in our own words | About an hour, most of it the 337 summaries |
-
-R1, R2 and R3 are built; their rows and the record of what was built are in the archive.
-
-What it costs beyond Claude's time: the user's time to read and stage several hundred lines of new pages, and one
-VM run for R2. Not recommended: the guides, the demos, a glossary of BASIC terms and the wiki's advice (§4.2 h),
-until the user wants the reference to teach as well as describe.
+Not recommended: the guides, the demos, a glossary of BASIC terms and the wiki's advice (§4.2 h), until the user
+wants the reference to teach as well as describe.
 
 ## 6. Questions for the user
 
-1. Which of R4 to R7 should be done, and in what order? The panel's order is R1, R2, R7, R3, R4, R6, R5. R8 is
-   decided (user, 2026-12-02); only its place in the order is open. R2 and R3 were asked for on 2026-12-02 and
-   are built; R4 to R7 are open.
-2. Should the reference hold advice and how-to material (§4.2 h), or stay a description of the language, with advice
+1. Should the reference hold advice and how-to material (§4.2 h), or stay a description of the language, with advice
    left for a guide written later?
-3. Should a glossary of BASIC terms (§3.2) be written for readers new to BASIC?
-4. Still open from 2026-12-01: keep the wiki cache and `reference.py overlap`, which checks that our pages copy no
+2. Should a glossary of BASIC terms (§3.2) be written for readers new to BASIC?
+3. Still open from 2026-12-01: keep the wiki cache and `reference.py overlap`, which checks that our pages copy no
    wiki text? This study used the cache. The panel's view is unchanged: keep both while pages are being written.

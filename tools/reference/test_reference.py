@@ -157,8 +157,22 @@ class OpenGl(unittest.TestCase):
 
     def test_the_table_reads_the_repository_s_list(self):
         block = r.gl_block()
-        self.assertIn("| `_glViewport` | SUB | LONG, LONG, LONG, LONG | error 270 |", block)
+        self.assertIn(
+            "| [`_glViewport`](https://learn.microsoft.com/en-us/windows/win32/opengl/glviewport) | Sets the viewport: "
+            "the rectangle of the window that drawing maps to. | SUB | LONG, LONG, LONG, LONG | error 270 |",
+            block,
+        )
         self.assertIn("337 routines", block)
+        self.assertIn("(https://learn.microsoft.com/en-us/windows/win32/opengl/glindex-functions)", block)
+
+    def test_a_routine_takes_its_family_s_summary(self):
+        summaries = {"glColor": "color", "glColorMask": "mask", "glMap1": "map", "glEnd": "end"}
+        self.assertEqual(r.gl_summary("glColor3ubv", summaries), "color")
+        self.assertEqual(r.gl_summary("glColorMask", summaries), "mask")
+        self.assertEqual(r.gl_summary("glMap1d", summaries), "map")
+        self.assertEqual(r.gl_summary("glEnd", summaries), "end")
+        self.assertIsNone(r.gl_summary("glColorPointer", summaries))
+        self.assertIsNone(r.gl_summary("glEndList", summaries))
 
 
 class Appendices(unittest.TestCase):
@@ -177,6 +191,56 @@ class Appendices(unittest.TestCase):
         index = r.index_md(r.inventory())
         for file, title in r.APPENDICES:
             self.assertIn(f"[{title}]({file})", index)
+
+
+class LookupTables(unittest.TestCase):
+    """The appendices of types, key codes and code page 437 (studies\\58 R4) read their sources rightly."""
+
+    def test_the_types_program(self):
+        rows = {row[0]: row for row in r.type_rows()}
+        self.assertEqual(rows["INTEGER"], ["INTEGER", "%", "2", "32767", "-32768"])
+        self.assertEqual(rows["_BIT"][2], "-")
+        self.assertEqual(len(rows), 17)
+
+    def test_the_c_types(self):
+        types = dict(r.c_types())
+        self.assertEqual(types["LONG"], "int32_t")
+        self.assertEqual(types["_OFFSET"], "intptr_t")
+        self.assertEqual(types["_FLOAT"], "long double")
+        self.assertEqual(set(types), set(r.TY_NAMES.values()))
+
+    def test_the_scan_code_table_is_read_by_position(self):
+        rows = r.scancode_rows()
+        consts = r.keyboard_constants()
+        # libqb finds a key that types no character at row 256 plus its code's high byte, and the keypad at 512.
+        self.assertEqual(rows[256 + (consts["QBKC_F1"] >> 8)][:2], [59, 0x3B])
+        self.assertEqual(rows[256 + (consts["QBKC_F11"] >> 8)][:2], [133, 0x57])
+        self.assertEqual(rows[512][:3], [512, 0x52, 0x5200])
+        self.assertEqual(rows[ord("a")][2:6], [0x61, 0x61, 0x01, 0x1E00])
+        self.assertTrue(all(len(row) == 10 for row in rows))
+
+    def test_the_key_codes(self):
+        self.assertIn(("F1", 15104), r.direct_keys())
+        self.assertIn(("LeftShift", 100304), r.direct_keys())
+        cases, off = r.keypad_keyhit()
+        self.assertEqual(cases[100000 + 266], 46)
+        self.assertEqual(off[0], 82 << 8)
+        self.assertIn((["Escape"], 1), r.dos_scancodes())
+        self.assertEqual(r.inkey_text(0x3B00), "0, 59")
+        self.assertEqual(r.inkey_text(97), "97")
+        self.assertEqual(r.inkey_text(0), "")
+
+    def test_the_inkey_table_agrees_with_the_screen_program(self):
+        # tests\corpus\screen\k07_inkey_modifiers measured these with QB64pe.
+        keys = r.keys_md()
+        self.assertIn("| `A` | 97 | 65 | 1 | 0, 30 |", keys)
+        self.assertIn("| F1 | 0, 59 | 0, 84 | 0, 94 | 0, 104 |", keys)
+        self.assertIn("| Up | 0, 72 | 0, 72 | 0, 141 | 0, 152 |", keys)
+
+    def test_code_page_437(self):
+        codes = r.cp437_table()
+        self.assertEqual(len(codes), 256)
+        self.assertEqual((codes[1], codes[65], codes[255]), (0x263A, 0x41, 0xA0))
 
 
 class Sources(unittest.TestCase):

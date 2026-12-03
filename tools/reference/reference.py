@@ -635,21 +635,45 @@ def gl_routines(text: str) -> list[tuple[str, bool, str | None, list[str]]]:
     return out
 
 
+GL_SUMMARIES = Path("tools/reference/gl_summaries.toml")
+GL_DOCS = "https://learn.microsoft.com/en-us/windows/win32/opengl/"
+# What may follow a family's name in a routine's name: the count of values and their type (`3f`, `2dv`, `ubv`).
+GL_VARIANT = re.compile(r"[1-4]?(?:b|s|i|f|d|ub|us|ui)?v?")
+
+
+def gl_summary(name: str, summaries: dict[str, str]) -> str | None:
+    """The summary of a routine (`glColor3f`): its own, or that of the longest family name it starts with."""
+    for key in sorted(summaries, key=len, reverse=True):
+        if name.startswith(key) and GL_VARIANT.fullmatch(name[len(key) :]):
+            return summaries[key]
+    return None
+
+
 def gl_block() -> str:
     """The table of the OpenGL routines and the count of the constants, for the page of `SUB _GL`."""
     text = read(REPO / GL_TABLE)
     routines = gl_routines(text)
     consts = len(re.findall(r'GlConst \{ name: "', text))
+    data = tomllib.loads(read(REPO / GL_SUMMARIES))
     out = [
         f"{len(routines)} routines and {consts} constants, from `{GL_TABLE.as_posix()}` (QB64pe's copy of `gl.h`). "
         "Each constant `_GL_…` is an `_INTEGER64`. Every argument is passed by value; a pointer is an `_OFFSET`.",
         "",
-        "| Routine | Result | Arguments | Outside `SUB _GL` |",
-        "|---|---|---|---|",
+        "Each routine links to its page in Microsoft's Windows OpenGL reference. What it does is written in "
+        f"`{GL_SUMMARIES.as_posix()}`.",
+        "",
+        "| Routine | What it does | Result | Arguments | Outside `SUB _GL` |",
+        "|---|---|---|---|---|",
     ]
     for name, helper, ret, args in routines:
+        gl = name.removeprefix("_")
+        summary = gl_summary(gl, data["summary"])
+        if summary is None:
+            raise ValueError(f"{GL_SUMMARIES.as_posix()}: no summary for {name}")
+        link = GL_DOCS + data["link"].get(gl, gl.lower())
         out.append(
-            f"| `{name}` | {ret or 'SUB'} | {', '.join(args) or 'none'} | {'error 270' if helper else 'no error'} |"
+            f"| [`{name}`]({link}) | {summary} | {ret or 'SUB'} | {', '.join(args) or 'none'} "
+            f"| {'error 270' if helper else 'no error'} |"
         )
     return "\n".join(out)
 
@@ -1021,6 +1045,367 @@ def unsupported_md() -> str:
     return "\n".join(out)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The appendices of lookup tables (studies\58 R4): the types, the key codes and code page 437. Each is written from
+# a recorded program's output or from the source that decides the values, never by hand.
+
+TYPES_PROGRAM = Path("verification/v82_o1_types")
+CP437_PROGRAM = Path("verification/v82_p1_mapunicode_table")
+C_TYPE_SOURCE = Path("crates/codegen-cpp/src/names.rs")
+LIBQB_TYPES = Path("libqb/internal/c/os.h")
+KEYBOARD_H = Path("libqb/internal/c/libqb/include/keyboard.h")
+KEYBOARD_CPP = Path("libqb/internal/c/libqb/src/keyboard.cpp")
+# The `AS` name of each of the compiler's value types (`Ty` of `crates\ir`) that a library parameter may have.
+TY_NAMES = {
+    "I8": "_BYTE",
+    "U8": "_UNSIGNED _BYTE",
+    "I16": "INTEGER",
+    "U16": "_UNSIGNED INTEGER",
+    "I32": "LONG",
+    "U32": "_UNSIGNED LONG",
+    "I64": "_INTEGER64",
+    "U64": "_UNSIGNED _INTEGER64",
+    "Off": "_OFFSET",
+    "UOff": "_UNSIGNED _OFFSET",
+    "F32": "SINGLE",
+    "F64": "DOUBLE",
+    "F80": "_FLOAT",
+}
+
+
+def recorded_output(program: Path) -> str:
+    return read(REPO / program.with_name(program.name + ".out.txt"))
+
+
+def code_span(text: str) -> str:
+    return f"`` {text} ``" if "`" in text else f"`{text}`"
+
+
+def type_rows() -> list[list[str]]:
+    """[type, suffix, bytes, largest, smallest] of each line `type …` of the types program's recorded output."""
+    rows = []
+    for line in recorded_output(TYPES_PROGRAM).splitlines():
+        if line.startswith("type "):
+            rows.append([c.strip() for c in line[len("type ") :].split("|")])
+    return rows
+
+
+def c_types() -> list[tuple[str, str]]:
+    """(BASIC type, C type) of each value type: `c_type` of the C++ back end, with libqb's names of the integer
+    types (`int32`) spelled out by the defines of its `os.h` (`int32_t`)."""
+    text = read(REPO / C_TYPE_SOURCE)
+    body = text[text.index("pub fn c_type") :]
+    body = body[: body.index("\n}\n")]
+    defines = dict(re.findall(r"^#\s*define (\w+) (\w+)\s*$", read(REPO / LIBQB_TYPES), re.M))
+    out = []
+    for arm, ctype in re.findall(r"^\s*(Ty::[^=\n]*?)=> \"([^\"]+)\"", body, re.M):
+        for ty in re.findall(r"Ty::(\w+)", arm):
+            if ty in TY_NAMES:
+                out.append((TY_NAMES[ty], defines.get(ctype, ctype)))
+    return out
+
+
+def types_md(words: dict[str, Word]) -> str:
+    out = [
+        "# Types",
+        "",
+        GENERATED_NOTE,
+        "",
+        "Each numeric type: the suffix that gives a name the type, its size in bytes (`LEN` of a variable), and its",
+        f"largest and smallest value. The sizes and values are the output of `{TYPES_PROGRAM.as_posix()}`, recorded",
+        "with QB64pe and compared with QB64Rust: an integer variable set to its largest value and then to one more",
+        "wraps to the smallest. `LEN` of a `_BIT` variable is a compile error, so its size is given in bits.",
+        "`_FLOAT`'s range is not printed: in QB64pe the literal of its largest value is infinite. A `STRING`",
+        "holds any number of bytes, and a `STRING * n` exactly n ([Numbers](chapters/numeric-semantics.md),",
+        "[Fixed-length strings](chapters/fixed-length-strings.md)).",
+        "",
+        "| Type | Suffix | Bytes | Largest | Smallest |",
+        "|---|---|---|---|---|",
+    ]
+    for name, suffix, size, largest, smallest in type_rows():
+        kind = page_link(name, words) if " " not in name else f"`{name}`"
+        if size == "-":
+            size = f"{name.split('*')[1].strip()} bits" if "*" in name else "1 bit"
+        largest = "not printed" if largest == "-" else largest
+        smallest = "not printed" if smallest == "-" else smallest
+        out.append(f"| {kind} | {code_span(suffix)} | {size} | {largest} | {smallest} |")
+    out += [
+        "",
+        "`_OFFSET` is as wide as a pointer: 8 bytes on Windows and Linux, 4 on the wasm target.",
+        "",
+        "## In a library declaration",
+        "",
+        "The C type of each numeric type, as QB64Rust's C++ declares a value of it (`c_type` in",
+        f"`{C_TYPE_SOURCE.as_posix()}`, with libqb's names of the types spelled out by `{LIBQB_TYPES.as_posix()}`).",
+        "In [`DECLARE LIBRARY`](entries/declare-library.md), a `BYVAL` parameter takes its value in this C type,",
+        "and any other parameter takes a pointer to it: a LONG is `int32_t*`. A `STRING` reaches C as a pointer to",
+        "its bytes and a `TYPE` as a pointer to the value; a `STRING` FUNCTION returns a `char*`",
+        "([Libraries](chapters/external-libraries.md)).",
+        "",
+        "| Type | C type |",
+        "|---|---|",
+    ]
+    out += [f"| `{name}` | `{ctype}` |" for name, ctype in c_types()]
+    out.append("")
+    return "\n".join(out)
+
+
+def keyboard_constants() -> dict[str, int]:
+    """The values `keyboard.h` defines: `QBK`, `VK` and the enums `QBKC_…` and `QBVK_…`."""
+    text = read(REPO / KEYBOARD_H)
+    values = {k: int(v) for k, v in re.findall(r"^#define (\w+) (\d+)\s*$", text, re.M)}
+    values.update({k: int(v, 0) for k, v in re.findall(r"^\s*(QB\w+) = (0x[0-9A-Fa-f]+|\d+),", text, re.M)})
+    return values
+
+
+def key_value(expr: str, consts: dict[str, int]) -> int:
+    """The value of a key code in libqb's source: a name, a number, or a sum of them (`VK + QBVK_CAPSLOCK`)."""
+    return sum(consts[part] if part in consts else int(part, 0) for part in (p.strip() for p in expr.split("+")))
+
+
+# libqb's names of the keys (`GLUTEmu_KeyboardKey`) that are not written as the key's label.
+KEY_LABELS = {
+    "One": "1", "Two": "2", "Three": "3", "Four": "4", "Five": "5",
+    "Six": "6", "Seven": "7", "Eight": "8", "Nine": "9", "Zero": "0",
+    "Minus": "-", "Equal": "=", "LeftBracket": "[", "RightBracket": "]", "Semicolon": ";",
+    "Apostrophe": "'", "GraveAccent": "`", "Backslash": "\\", "Comma": ",", "Period": ".", "Slash": "/",
+    "KPDecimal": "Keypad .", "KPDivide": "Keypad /", "KPMultiply": "Keypad *", "KPSubtract": "Keypad -",
+    "KPAdd": "Keypad +", "KPEnter": "Keypad Enter", "KPEqual": "Keypad =",
+    "LeftSuper": "Left Windows", "RightSuper": "Right Windows",
+}  # fmt: skip
+
+
+def key_label(name: str) -> str:
+    if name in KEY_LABELS:
+        label = KEY_LABELS[name]
+    elif re.fullmatch(r"KP\d", name):
+        label = f"Keypad {name[2]}"
+    else:
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+    return code_span(label) if len(label) == 1 else label
+
+
+def keyboard_source() -> str:
+    return read(REPO / KEYBOARD_CPP)
+
+
+def direct_keys() -> list[tuple[str, int]]:
+    """(libqb's name, code) of each key of `kDirectKeyMap`: the keys that type no character."""
+    text = keyboard_source()
+    body = text[text.index("kDirectKeyMap[] = {") :]
+    body = body[: body.index("};")]
+    consts = keyboard_constants()
+    return [(n, key_value(e, consts)) for n, e in re.findall(r"\{GLUTEmu_KeyboardKey::(\w+), ([^}]+)\}", body)]
+
+
+def keypad_keyhit() -> tuple[dict[int, int], list[int]]:
+    """How `_KEYHIT` reports a key of the keypad: the code of each key with Num Lock on that is not a digit (its
+    digits give 48 to 57), and the codes of the keys 0 to 9 and `.` with Num Lock off."""
+    text = keyboard_source()
+    body = text[text.index("keyboard_try_translate_numpad_keyhit(") :]
+    body = body[: body.index("\n}\n")]
+    consts = keyboard_constants()
+    cases = {key_value(k, consts): int(v) for k, v in re.findall(r"case (VK \+ QBVK_\w+):\s*\*normalizedKey = (\d+);", body)}
+    lookup = re.search(r"kQbkNumpadLookup\[\] = \{([^}]*)\}", body).group(1)
+    off = [int(a) << int(b) for a, b in re.findall(r"(\d+) << (\d+)", lookup)]
+    return cases, off
+
+
+def scancode_rows() -> list[list[int]]:
+    """The rows of libqb's `keyboard_scancode_lookup_table`, in order: [label, scan code, alone, Shift, Ctrl,
+    Alt, Num Lock, Caps Lock, Shift and Caps Lock, Shift and Num Lock]."""
+    text = keyboard_source()
+    body = text[text.index("keyboard_scancode_lookup_table[] = {") :]
+    body = body[body.index("\n") : body.index("};")]
+    rows = []
+    for line in body.splitlines():
+        line = re.sub(r"/\*.*?\*/", "", line).split("//")[0]
+        numbers = [int(v, 16) if v.startswith("0x") else int(v) for v in re.findall(r"0x[0-9A-Fa-f]+|\d+", line)]
+        if numbers:
+            rows.append(numbers)
+    return rows
+
+
+def dos_scancodes() -> list[tuple[list[str], int]]:
+    """(libqb's names of the keys, scan code) of each `return` of `glfw_key_to_dos_scancode`."""
+    text = keyboard_source()
+    body = text[text.index("glfw_key_to_dos_scancode(GLUTEmu_KeyboardKey key) {") :]
+    body = body[: body.index("default:")]
+    out: list[tuple[list[str], int]] = []
+    names: list[str] = []
+    for line in body.splitlines():
+        if m := re.search(r"case GLUTEmu_KeyboardKey::(\w+):", line):
+            names.append(m.group(1))
+        elif (m := re.search(r"return (0x[0-9A-Fa-f]+|\d+);", line)) and names:
+            out.append((names, int(m.group(1), 0)))
+            names = []
+    return out
+
+
+def inkey_text(code: int) -> str:
+    """What `INKEY$` gives for a value of the scan code table: nothing, one character's code, or `0, n` for
+    `CHR$(0) + CHR$(n)`."""
+    if not code:
+        return ""
+    return f"0, {code >> 8}" if code & 0xFF00 else str(code)
+
+
+def keys_md() -> str:
+    consts = keyboard_constants()
+    vk, qbk = consts["VK"], consts["QBK"]
+    rows = scancode_rows()
+    cases, off = keypad_keyhit()
+    release = int(re.search(r"kScancodeReleaseBias = (\d+);", keyboard_source()).group(1))
+    src = f"`{KEYBOARD_CPP.as_posix()}`"
+    out = [
+        "# Key codes",
+        "",
+        GENERATED_NOTE,
+        "",
+        "The codes a key gives to [`_KEYHIT`](entries/_keyhit.md) and [`_KEYDOWN`](entries/_keydown.md), to",
+        "[`INKEY$`](entries/inkey-str.md), and to `INP(&H60)`, as libqb makes them, read from",
+        f"`{KEYBOARD_H.as_posix()}` and {src}. The codes are for a US keyboard layout. The screen programs",
+        "`tests/corpus/screen/k02_keyhit` and `k07_inkey_modifiers`, recorded with QB64pe and compared with",
+        "QB64Rust, measure a part of each of the first two tables.",
+        "",
+        "## `_KEYHIT` and `_KEYDOWN`",
+        "",
+        "A key that types a character gives the character's code: `a` is 97 and, with Shift, `A` is 65. `_KEYHIT`",
+        "gives the code when the key goes down and its negative when it comes up. `_KEYDOWN(code)` is -1 while the",
+        "key is down. The keys that type no character give these codes (`kDirectKeyMap`):",
+        "",
+        "| Key | Code |",
+        "|---|---|",
+    ]
+    out += [f"| {key_label(n)} | {c} |" for n, c in direct_keys() if not n.startswith("KP")]
+    out += [
+        "",
+        "The keypad's keys give `_KEYHIT` the code of the main key they copy: with Num Lock on the digits are 48 to",
+        "57, with it off they are the codes of Insert, End, the arrows and the others. `_KEYDOWN` tells them apart",
+        "with codes of their own, and `_KEYDOWN` of the main key's code is also -1 while the keypad's key is down",
+        "(`keyboard_try_translate_numpad_keyhit` and `keyheld`):",
+        "",
+        "| Key | `_KEYHIT`, Num Lock on | `_KEYDOWN`, Num Lock on | `_KEYHIT`, Num Lock off | `_KEYDOWN`, Num Lock off |",
+        "|---|---|---|---|---|",
+    ]
+    labels = [*(f"Keypad {d}" for d in range(10)), "Keypad ."]
+    for i, label in enumerate(labels):
+        on = vk + consts["QBVK_KP0"] + i
+        out.append(f"| {label} | {48 + i if i < 10 else cases[on]} | {on} | {off[i]} | {qbk + i} |")
+    for name, code in direct_keys():
+        if name.startswith("KP"):
+            hit = cases.get(code, code)
+            out.append(f"| {key_label(name)} | {hit} | {code} | {hit} | {code} |")
+    out += [
+        "",
+        "## `INKEY$`",
+        "",
+        "`INKEY$` gives one character, or two for a key that types none: `CHR$(0)` and a second code. The tables",
+        "write a number n for `CHR$(n)`, `0, n` for `CHR$(0) + CHR$(n)`, and nothing where the key with that",
+        "modifier gives nothing (`keyboard_scancode_lookup_table`).",
+        "",
+        "| Key | Alone | Shift | Ctrl | Alt |",
+        "|---|---|---|---|---|",
+    ]
+
+    def cells(row: list[int], alone: int = 2, shift: list[int] | None = None) -> str:
+        shift_code = (shift or row)[3]
+        return f"| {inkey_text(row[alone])} | {inkey_text(shift_code)} | {inkey_text(row[4])} | {inkey_text(row[5])} |"
+
+    for label, code in (("Backspace", 8), ("Tab", 9), ("Enter", 13), ("Escape", 27), ("Space", 32)):
+        out.append(f"| {label} {cells(rows[code])}")
+    shifted = re.search(r'kShiftedDigits\[\] = "([^"]+)"', keyboard_source()).group(1)
+    for d in range(10):
+        out.append(f"| `{d}` {cells(rows[48 + d], shift=rows[ord(shifted[d])])}")
+    for c in range(26):
+        upper = chr(ord("A") + c)
+        out.append(f"| `{upper}` {cells(rows[ord(upper.lower())], shift=rows[ord(upper)])}")
+    for name, value in consts.items():
+        if name.startswith("QBKC_"):
+            label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name[5:].title().replace("Pageup", "PageUp").replace("Pagedown", "PageDown"))
+            out.append(f"| {label} {cells(rows[256 + (value >> 8)])}")
+    out += [
+        "",
+        "The keypad: with Num Lock off, a key gives what Insert, End and the others give; with Num Lock on, the",
+        "digit or the `.`.",
+        "",
+        "| Key | Num Lock off | Shift | Ctrl | Alt | Num Lock on | Num Lock on, Shift |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    pad = [*(f"Keypad {d}" for d in range(10)), "Keypad .", "Keypad /", "Keypad *", "Keypad -", "Keypad +"]
+    for i, label in enumerate([*pad, "Keypad Enter"]):
+        r = rows[512 + i]
+        # Num Lock changes the digits and `.` only (libqb's `numlock`); the other keys give what they give alone.
+        on, on_shift = (r[6], r[9]) if i <= 10 else (r[2], r[3])
+        out.append(
+            f"| {label} | {inkey_text(r[2])} | {inkey_text(r[3])} | {inkey_text(r[4])} | {inkey_text(r[5])} "
+            f"| {inkey_text(on)} | {inkey_text(on_shift)} |"
+        )
+    out += [
+        "",
+        "## `INP(&H60)`",
+        "",
+        "`INP(&H60)` gives the scan code of the last key that went down, as the IBM PC's keyboard port gave it, and",
+        f"the scan code plus {release} when it comes up. The codes (`glfw_key_to_dos_scancode`):",
+        "",
+        "| Key | Down | Up |",
+        "|---|---|---|",
+    ]
+    for names, code in sorted(dos_scancodes(), key=lambda item: item[1]):
+        out.append(f"| {', '.join(key_label(n) for n in names)} | {code} | {code + release} |")
+    out.append("")
+    return "\n".join(out)
+
+
+# Characters that would be read as Markdown in a table's cell, and the entity written in their place.
+MD_ENTITIES = {"|": "&#124;", "\\": "&#92;", "`": "&#96;", "*": "&#42;", "_": "&#95;", "<": "&lt;", ">": "&gt;",
+               "&": "&amp;", "[": "&#91;", "]": "&#93;"}  # fmt: skip
+
+
+def cp437_table() -> list[int]:
+    """The Unicode character of each byte 0 to 255, from the code page program's recorded output."""
+    codes = []
+    for line in recorded_output(CP437_PROGRAM).splitlines():
+        if m := re.fullmatch(r"\s*\d+:((?: [0-9A-F]{4}){16})", line):
+            codes += [int(v, 16) for v in m.group(1).split()]
+    return codes
+
+
+def cp437_md() -> str:
+    codes = cp437_table()
+    out = [
+        "# Code page 437",
+        "",
+        GENERATED_NOTE,
+        "",
+        "The 256 characters of code page 437, the character set of the IBM PC that `CHR$` and `ASC` number. Each",
+        "cell gives the character and its Unicode number in hexadecimal; the byte is the row's number plus the",
+        "column's. The table is what [`_MAPUNICODE`](entries/_mapunicode.md) gives for each byte before a program",
+        f"changes it, from the output of `{CP437_PROGRAM.as_posix()}`, recorded with QB64pe and compared with",
+        "QB64Rust. A font loaded with `_LOADFONT` draws each byte as the Unicode character of this table (libqb's",
+        "`codepage437_to_unicode16`, which `_MAPUNICODE` reads and changes).",
+        "",
+        "| | " + " | ".join(f"+{c}" for c in range(16)) + " |",
+        "|---|" + "---|" * 16,
+    ]
+    for r in range(16):
+        cells = []
+        for c in range(16):
+            u = codes[r * 16 + c]
+            if u == 0:
+                char = "NUL"
+            elif u == 0x20:
+                char = "space"
+            elif u == 0xA0:
+                char = "NBSP"
+            else:
+                char = MD_ENTITIES.get(chr(u), chr(u))
+            cells.append(f"{char}<br>{u:04X}")
+        out.append(f"| **{r * 16}** | " + " | ".join(cells) + " |")
+    out.append("")
+    return "\n".join(out)
+
+
 APPENDICES = (
     ("coming-from-qb64pe.md", "Coming from QB64pe"),
     ("coming-from-qb45.md", "Coming from QuickBASIC 4.5"),
@@ -1029,6 +1414,9 @@ APPENDICES = (
     ("appendix-reserved.md", "Reserved words"),
     ("appendix-metacommands.md", "Metacommands"),
     ("appendix-unsupported.md", "What is not supported yet"),
+    ("appendix-types.md", "Types"),
+    ("appendix-keys.md", "Key codes"),
+    ("appendix-cp437.md", "Code page 437"),
 )
 
 
@@ -1119,6 +1507,9 @@ def generated_files(words: dict[str, Word]) -> dict[Path, str]:
         REF / "appendix-reserved.md": reserved_md(words),
         REF / "appendix-metacommands.md": metacommands_md(words),
         REF / "appendix-unsupported.md": unsupported_md(),
+        REF / "appendix-types.md": types_md(words),
+        REF / "appendix-keys.md": keys_md(),
+        REF / "appendix-cp437.md": cp437_md(),
     }
 
 

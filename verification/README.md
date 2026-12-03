@@ -700,6 +700,14 @@ a hidden window: `SCREEN`'s pages, what a change of mode clears, the color switc
 function `SCREEN` on a text and a graphics screen, and `LOCATE`'s cursor arguments. `k1`: `_UPRINTWIDTH`,
 `_UPRINTSTRING` and `_UCHARPOS` with each encoding, a byte order mark, invalid text, the clipping width, fonts,
 an image argument, and `_DEST` left on that image after an error.
+The programs `l1` to `p1` measure what `studies\58` R4 to R7 needed. `l1` (`.external`, sound): `SOUND`'s
+frequencies 19 to 32768 and its tick of 1/18.2 second, from the seconds each `SOUND` adds to `PLAY(0)`. `m1`:
+the precedence of the operators, what a comparison gives, strings compared, `&H`, `&O` and `&B` literals with
+and without a suffix, and the exponent letters `E`, `D` and `F`. `n1`: what the image, font and color words take
+when the handle is left out (`_DEST`; `POINT` reads `_SOURCE`), the handle 0, and error 258 for a freed image.
+`o1`: each numeric type's size and its largest and smallest value. `p1`: the Unicode character `_MAPUNICODE`
+gives for each of the bytes 0 to 255, and the table changed with `_MAPUNICODE … TO`. `reference.py render` writes
+the appendices of types and of code page 437 from the output of `o1` and `p1`.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

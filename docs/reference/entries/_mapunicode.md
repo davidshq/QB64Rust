@@ -48,4 +48,4 @@ Press any key to continue
 
 ## See also
 
-[`_UPRINTSTRING`](_uprintstring.md), [`CHR$`](chr-str.md).
+[`_UPRINTSTRING`](_uprintstring.md), [`CHR$`](chr-str.md), [Code page 437](../appendix-cp437.md).

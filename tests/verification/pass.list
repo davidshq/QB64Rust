@@ -4482,3 +4482,8 @@ v82_h2_eof_chr26
 v82_i1_saveimage_copyimage
 v82_j1_screen_pages
 v82_k1_uprint_arguments
+v82_l1_sound_tick
+v82_m1_operators
+v82_n1_image_handles
+v82_o1_types
+v82_p1_mapunicode_table

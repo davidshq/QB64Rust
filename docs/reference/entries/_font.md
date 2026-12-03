@@ -15,6 +15,9 @@ handle = _FONT[(image)]
 A new image uses font 16. After `_FONT 8`, `_FONT` is 8.
 <!-- src: language/fonts "Built-in fonts"; tests\reference\examples\_font_1 -->
 
+Left out, the image is `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_n1_image_handles -->
+
 The built-in fonts 8, 14 and 16 need no font file.
 <!-- src: language/fonts "Built-in fonts" -->
 
@@ -36,6 +39,8 @@ width. Another loaded font raises error 5 there.
   <!-- src: language/fonts "Forms of the font built-ins"; verification\v31_x52_font_bare; verification\v31_x53_font_three; verification\v31_x54_font_fn_two -->
 - A font number that is neither built in nor loaded, such as 10 to 13, raises error 258.
   <!-- src: verification\v82_f1_loadfont_options -->
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: verification\v82_n1_image_handles -->
 
 ## Availability
 

@@ -129,7 +129,10 @@ repeating them. It may embed an existing example with `<!-- begin generated: exa
 `docs\reference\README.md`, `inventory.json` and the appendices of `docs\reference\`: `appendix-constants.md`
 (from `builtins.json`), `appendix-errors.md` (from libqb's `error_handle.cpp`), `appendix-reserved.md` (from
 `keywords.rs`), `appendix-metacommands.md` (from the inventory), `appendix-unsupported.md` (from `SOMEDAY.md`,
-"Deferred QB64pe features").
+"Deferred QB64pe features"), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
+end's `c_type`), `appendix-keys.md` (from libqb's `keyboard.h` and `keyboard.cpp`) and `appendix-cp437.md` (from
+the output of `verification\v82_p1_mapunicode_table`). The table `opengl` takes what each routine does from
+`gl_summaries.toml`, written by hand, and links each to Microsoft's page of it.
 `coming-from-qb64pe.md` and `coming-from-qb45.md` are hand-written, brief overviews; update them when a new
 divergence changes what a user moving from either compiler needs to know. An edit of a generated file's source needs a `render`, or `--check` fails. With `--compiler` it
 also writes `tests\reference\availability.json`: for each page, how many of the programs that use its words
