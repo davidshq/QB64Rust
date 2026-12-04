@@ -102,6 +102,10 @@ place `GOTO`, `GOSUB` and `RESTORE` can go to. See [Control flow](chapters/contr
 
 **Literal.** A value written out in the program: `42`, `3.5`, `&HFF`, `"hello"`.
 
+**Loop.** Lines that run again and again: a set number of times with `FOR` … `NEXT`, or until a *condition*
+says to stop with `DO` … `LOOP`. See [`FOR`](entries/for.md), [`DO`](entries/do.md) and
+[Control flow](chapters/control-flow.md).
+
 **Main module.** The part of the program outside every `SUB` and `FUNCTION`. It runs first.
 
 **Metacommand.** A line starting with `$` that tells the compiler how to build the program, rather than doing
@@ -122,6 +126,9 @@ See [`PALETTE`](entries/palette.md).
 
 **Parameter.** A name in a procedure's heading that stands for an argument the caller passes, such as `n` in
 `SUB Bump (n AS INTEGER)`. Compare *argument*.
+
+**Pixel.** One dot of a graphics screen. A pixel is found by two numbers, x across from the left edge and y down
+from the top, both counted from 0. See [`SCREEN`](entries/screen.md) and [`_NEWIMAGE`](entries/_newimage.md).
 
 **Prefix.** The underscore that starts QB64's own words, such as `_NEWIMAGE`, so that they do not clash with the
 names of older programs. It cannot be left out: [`$NOPREFIX`](entries/meta-noprefix.md), which allowed that in

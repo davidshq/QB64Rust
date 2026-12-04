@@ -22,6 +22,10 @@ are released together under one version number.
   a number, a menu, the arrow keys, files, a high score, a window, shapes, a picture, a sprite without flicker, a
   game loop, sound, sorting, splitting, records, random numbers, formatting, time and errors. Each recipe's program
   is compiled and run by the tests and compared with QB64pe's (`docs\guide\README.md`).
+- **A tutorial for someone who has never programmed.** Ten chapters, read in order, build a maze game, Gem Hunt:
+  `PRINT`, variables, `IF`, loops, a window, keys, arrays and `DATA`, `SUB` and `FUNCTION`, a user type, and a file
+  of best scores. Every program a chapter shows runs in the tests and is compared with QB64pe's, and the last one
+  is played through all three mazes (`docs\guide\tutorial\`).
 - **A glossary of BASIC terms** in the reference, for readers new to BASIC (`docs\reference\glossary.md`).
 
 ## 0.4.0

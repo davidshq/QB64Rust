@@ -32,20 +32,82 @@ why, and its page SHALL say that it is not run.
 - **WHEN** a recipe draws in a window
 - **THEN** its recording is the screen state at exit, and the step compares it
 
+### Requirement: A tutorial chapter page
+Each chapter of the tutorial SHALL be one page `docs\guide\tutorial\<nn>-<name>.md`, where `<nn>` is its two-digit
+place in the order. It SHALL have a title, one sentence on what the reader will make, sections that each add one
+step, then the headings "The whole program", "Try it yourself" and "New words", and a last line that links to the
+chapter before and the chapter after. "New words" SHALL list each word of the language the chapter introduces, as
+a link to the word's page of the reference.
+
+#### Scenario: The chapter on loops
+- **WHEN** the page `04-loops.md` is read
+- **THEN** it shows the program `c04-corridor` under "The whole program", lists `DO`, `LOOP` and `FOR` under "New
+  words" with links to their pages, and links to `03-decisions.md` and `05-a-window.md` in its last line
+
+### Requirement: A chapter's programs are recorded programs
+Each program a chapter shows SHALL be `tests\guide\tutorial\c<nn>-<name>.bas`, recorded with `qb64pe.exe` under the
+same conventions as a recipe's program and held to `tests\guide\pass.list`. Each SHALL run in a window, without
+`$CONSOLE:ONLY` and without a `.stdin` file, and SHALL have a keys file that types the reader's answers and plays
+it to its end, so that the recording is the screen a reader would reach.
+
+#### Scenario: A chapter's program that asks a question
+- **WHEN** `c02-gems` asks the player's name and the keys file types `Sam` and Enter
+- **THEN** the recorded screen holds `What is your name? Sam`, and `render` shows that row on the page below the
+  program
+
+#### Scenario: The finished game
+- **WHEN** the step `guide-recipes` runs `tutorial/c10-gem-hunt`
+- **THEN** its keys file plays every level to the door, and the screen at exit is compared with QB64pe's
+
+#### Scenario: A chapter's program stops matching
+- **WHEN** `qb64rust` leaves another screen than the `.screen` of a chapter's program
+- **THEN** the step `guide-recipes` fails for that program
+
+### Requirement: Code quoted in a chapter is tested code
+A fenced `qb64` block of a chapter page outside a generated block SHALL hold only lines that occur, in the same
+order, in one program the page embeds, leading blanks aside. The guide check SHALL fail otherwise, naming the page
+and the first line that no program holds.
+
+#### Scenario: A quoted line that no program holds
+- **WHEN** a chapter's text shows `PRINT "Hello, "; name` and its programs hold `PRINT "Hello, " + playerName`
+- **THEN** the check fails, naming the page and the quoted line
+
+### Requirement: A chapter uses only words already introduced
+Each word of the language that a chapter's program uses SHALL be listed under "New words" of that chapter or of an
+earlier one. The guide check SHALL fail otherwise, naming the program and the word.
+
+#### Scenario: A word used too early
+- **WHEN** `c03-which-way.bas` uses `SELECT CASE`, which chapter 6 introduces
+- **THEN** the check fails, naming `c03-which-way` and `SELECT CASE`
+
 ### Requirement: What render writes on a recipe page
 `reference.py render` SHALL write each recipe's program between `<!-- begin generated: recipe:<name> -->` and
 `<!-- end generated -->`, without a first line `$CONSOLE:ONLY`, followed by the source files of its `.files`
-folder and its recorded output, or the reason it is not run.
+folder and its recorded output, or the reason it is not run. It SHALL write a chapter's program the same way
+between `<!-- begin generated: tutorial:<name> -->` and `<!-- end generated -->`, from `tests\guide\tutorial\`.
 
 #### Scenario: A program is edited
 - **WHEN** a recipe's `.bas` changes and `render` runs
 - **THEN** the page shows the new program
 
+#### Scenario: A chapter's program is edited
+- **WHEN** `tests\guide\tutorial\c07-maze.bas` changes and `render` runs
+- **THEN** the page `07-the-map.md` shows the new program
+
+### Requirement: The text a chapter's window shows
+When the recorded screen of a chapter's program ends as a text page, `render` SHALL write the rows that page shows
+below the program, with trailing blanks dropped and each run of blank rows shown as one.
+
+#### Scenario: A screen with blank rows
+- **WHEN** a chapter's recorded screen has two text rows with three blank rows between them
+- **THEN** the page shows the two rows with one blank line between them
+
 ### Requirement: The guide check
 `reference.py --check` SHALL fail, naming the page and the cause, when a page of `docs\guide\`: shows a program
-that differs from what `render` writes; names a recipe with no program; has a program in `tests\guide\recipes\`
-that no page shows; has a relative link that leads nowhere; has a paragraph or list item under "Tips" without a
-`src:` comment, or a source that does not exist; or holds `TODO`.
+that differs from what `render` writes; names a recipe or a chapter's program with no program file; has a program
+in `tests\guide\recipes\` or `tests\guide\tutorial\` that no page shows; has a relative link that leads nowhere;
+has a paragraph or list item under "Tips" without a `src:` comment, or a source that does not exist; or holds
+`TODO`.
 
 #### Scenario: A tip without a source
 - **WHEN** a paragraph under "Tips" has no `src:` comment
@@ -55,13 +117,24 @@ that no page shows; has a relative link that leads nowhere; has a paragraph or l
 - **WHEN** `tests\guide\recipes\old-recipe.bas` exists and no page embeds it
 - **THEN** the check fails, naming the program
 
+#### Scenario: A chapter's program no page shows
+- **WHEN** `tests\guide\tutorial\c05-old.bas` exists and no chapter embeds it
+- **THEN** the check fails, naming the program
+
 ### Requirement: The guide index
-`docs\guide\README.md` SHALL list every recipe page, grouped by area, with one line each. The guide check SHALL
-fail when a recipe page is not listed.
+`docs\guide\README.md` SHALL list every chapter of the tutorial in order, with one line each, and every recipe
+page, grouped by area, with one line each. The guide check SHALL fail when a chapter or a recipe page is not
+listed, when the chapters are listed out of order, when a chapter's last line does not link to the chapter
+before and the chapter after, or when a chapter lacks one of the headings "The whole program", "Try it yourself"
+and "New words".
 
 #### Scenario: A new recipe not listed
 - **WHEN** `docs\guide\cookbook\countdown.md` is added and the index does not link to it
 - **THEN** the check fails, naming the page
+
+#### Scenario: A chapter out of the chain
+- **WHEN** `06-keys.md` links to `05-a-window.md` and to no next chapter, and `07-the-map.md` exists
+- **THEN** the check fails, naming `06-keys.md`
 
 ### Requirement: The guide's overlap with the wiki
 `reference.py overlap` SHALL compare the pages and programs of `docs\guide\` and `tests\guide\` with the QB64pe

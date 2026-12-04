@@ -2,8 +2,9 @@
 
 **Status:** §8 answered on 2026-12-03; active until the guide is built. The cookbook, step 1 of §6, was built on
 2026-12-03 by the OpenSpec change `guide-cookbook`: 28 recipes in `docs\guide\cookbook\`, their programs in
-`tests\guide\recipes\`, checked by `reference.py`. The tutorial and the topic guides, steps 2 and 3, are still to
-do.
+`tests\guide\recipes\`, checked by `reference.py`. The tutorial, step 2, was built on 2026-12-03 by the OpenSpec
+change `guide-tutorial`: 10 chapters in `docs\guide\tutorial\` to a maze game, their 20 programs in
+`tests\guide\tutorial\`. The topic guides, step 3, are still to do.
 Started 2026-12-03, when the user decided that the language reference
 stays a description of the language, and asked for a study of a separate guide for advice and how-to material
 (`studies\58` §6 question 1).

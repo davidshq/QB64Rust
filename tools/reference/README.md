@@ -139,6 +139,20 @@ missing, when a program in `tests\guide\recipes\` is shown on no page, when a li
 no source or a source does not exist, when a page holds `TODO`, and when a recipe page is not linked from the
 index. `overlap` compares the guide's pages and programs with the wiki cache too.
 
+The tutorial (OpenSpec change `guide-tutorial`) is a page per chapter, `docs\guide\tutorial\<nn>-<name>.md`,
+read in order. A chapter shows its programs in `<!-- begin generated: tutorial:<name> -->` blocks, from
+`tests\guide\tutorial\<name>.bas`. Every one runs in a window with a `.keys` script, and when the window ends as
+text, `render` writes the text it shows at the end, typed answers included, below the program. A chapter has the
+headings "The whole program", "Try it yourself" and "New words". On top of a recipe page's rules, `--check` fails:
+
+- when a `qb64` block in the chapter's own text holds a line that is not in one of the chapter's programs, in the
+  same order (leading blanks aside);
+- when a program uses a word of the language that no "New words" of its chapter or an earlier one names in a code
+  span that links to the word's page;
+- when the chapter's last paragraph does not link to the chapters before and after it;
+- when the index lists a chapter out of order or not at all, or a program of `tests\guide\tutorial\` is shown in
+  no chapter.
+
 ## What is generated
 
 `render` writes the blocks between `<!-- begin generated: … -->` and `<!-- end generated -->` (`syntax`,

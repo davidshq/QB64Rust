@@ -35,6 +35,8 @@ EXAMPLES = Path("tests/reference/examples")
 # The guide beside the reference (OpenSpec change guide-cookbook): its pages, and each recipe's program.
 GUIDE = Path("docs/guide")
 RECIPES = Path("tests/guide/recipes")
+# The guide's tutorial (OpenSpec change guide-tutorial): each chapter's programs.
+TUTORIAL = Path("tests/guide/tutorial")
 # Each page's first sentence and each word's page, for the language server's hover.
 HELP_TABLE = Path("crates/lsp/src/help_table.rs")
 AVAILABILITY = Path("tests/reference/availability.json")
@@ -579,9 +581,38 @@ def availability_text(page: str, avail: dict) -> str:
     return "\n\n".join(parts)
 
 
-def example_block(ex_id: str, folder: Path | None = None) -> str:
+def screen_text(screen: Path) -> list[str] | None:
+    """The rows of text a recorded screen state (tools/screen/README.md) shows at exit, trailing blanks and blank
+    rows at the end left out; None when the page displayed is not a text page."""
+    states = screen.read_text(encoding="utf-8").replace("\r\n", "\n").split("screen-state 1\n")
+    last = states[-1].split("\n")
+    head = re.match(r"pages \d+ display (\d+)", last[0]) if last else None
+    if not head:
+        return None
+    rows: list[str] = []
+    inside = False
+    for line in last[1:]:
+        if line.startswith("page "):
+            inside = line.startswith(f"page {head.group(1)} ") and " text " in line
+            if not inside and rows:
+                break
+        elif inside and line.startswith('t "'):
+            raw = line[3:-1]
+            rows.append(re.sub(r"\\x([0-9A-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode("cp437"), raw))
+        elif inside and line.startswith("= ") and rows:
+            rows += [rows[-1]] * int(line[2:])
+    if not rows:
+        return None
+    rows = [r.rstrip() for r in rows]
+    while rows and not rows[-1]:
+        rows.pop()
+    # A run of blank rows, such as those above END's prompt in the bottom row, is shown as one.
+    return [r for i, r in enumerate(rows) if r or i == 0 or rows[i - 1]]
+
+
+def example_block(ex_id: str, folder: Path | None = None, show_screen: bool = False) -> str:
     """A program shown on a page: the reference's example `ex_id`, or the program of that name in `folder` (a
-    recipe of the guide)."""
+    recipe of the guide). With `show_screen`, a program whose recorded screen is a text page shows that text."""
     folder = folder or EXAMPLES
     bas = REPO / folder / f"{ex_id}.bas"
     if not bas.is_file():
@@ -599,14 +630,25 @@ def example_block(ex_id: str, folder: Path | None = None) -> str:
                 out += f"\nThe file `{f.relative_to(files).as_posix()}`:\n\n```qb64\n{text}\n```\n"
     output = bas.with_suffix(".output")
     text = output.read_bytes().decode("cp437").replace("\r\n", "\n").rstrip("\n") if output.is_file() else ""
-    if output.is_file() and not text and bas.with_suffix(".screen").is_file():
+    rows = screen_text(bas.with_suffix(".screen")) if show_screen and bas.with_suffix(".screen").is_file() else None
+    if output.is_file() and not text and rows:
+        # A chapter of the tutorial: the window's text at the end, typed answers and all.
+        out += (
+            "\nThe test types the program's keys, and compares the window it leaves with QB64pe's. At the end the"
+            " window shows:\n\n```text\n" + "\n".join(rows) + "\n```\n"
+        )
+    elif output.is_file() and not text and bas.with_suffix(".screen").is_file():
         # A program with a window (a recipe of the guide): its recording is the screen it leaves.
         out += "\nThe program runs in a window. The test compares the screen it leaves with QB64pe's"
         keys = bas.with_suffix(".keys")
         if keys.is_file():
             steps = [s.strip() for s in keys.read_text(encoding="utf-8").splitlines()]
             steps = [s.split(" ", 1)[1] for s in steps if s and not s.startswith("#") and " " in s]
-            out += ", after it presses " + ", ".join(f"`{s}`" for s in steps)
+            if show_screen and len(steps) > 12:
+                # A chapter's game played to its end: too many keys to list.
+                out += f", after the {len(steps)} keys of its script, `{keys.name}`"
+            else:
+                out += ", after it presses " + ", ".join(f"`{s}`" for s in steps)
         out += ".\n"
     elif output.is_file():
         out += "\nOutput:\n\n```text\n" + text + "\n```\n"
@@ -1903,6 +1945,13 @@ def check_chapter(path: Path, requirements, rows) -> list[str]:
 
 GUIDE_SOURCED = ("Tips",)
 RECIPE_BLOCK = re.compile(r"<!-- begin generated: recipe:([^ ]+) -->")
+# The tutorial (OpenSpec change guide-tutorial): chapters `docs/guide/tutorial/<nn>-<name>.md`, each showing its
+# programs from tests/guide/tutorial/ in `tutorial:<name>` blocks.
+TUTORIAL_BLOCK = re.compile(r"<!-- begin generated: tutorial:([^ ]+) -->")
+CHAPTER_PAGE = re.compile(r"^\d\d-[a-z0-9-]+\.md$")
+CHAPTER_HEADINGS = ("The whole program", "Try it yourself", "New words")
+# A word listed under "New words" as a link to its page: [`WORD`](...).
+LINKED_SPAN = re.compile(r"\[(`[^`\n]+`)\]\([^)\s]+\)")
 
 
 def guide_files() -> list[Path]:
@@ -1918,6 +1967,8 @@ def refresh_guide_page(text: str) -> str:
         name = m.group(1)
         if name.startswith("recipe:"):
             body = example_block(name.split(":", 1)[1], RECIPES)
+        elif name.startswith("tutorial:"):
+            body = example_block(name.split(":", 1)[1], TUTORIAL, show_screen=True)
         else:
             body = f"(no generated text for `{name}` in the guide)"
         return f"<!-- begin generated: {name} -->\n{body.rstrip()}\n{END_MARK}"
@@ -1948,6 +1999,9 @@ def check_guide_page(path: Path, requirements, rows) -> list[str]:
     for recipe in RECIPE_BLOCK.findall(text):
         if not (REPO / RECIPES / f"{recipe}.bas").is_file():
             problems.append(f"{name}: recipe {recipe} has no program")
+    for prog in TUTORIAL_BLOCK.findall(text):
+        if not (REPO / TUTORIAL / f"{prog}.bas").is_file():
+            problems.append(f"{name}: tutorial program {prog} has no program")
     for h, body in sections(text)[1:]:
         if h not in GUIDE_SOURCED:
             continue
@@ -1975,17 +2029,100 @@ def check_guide(requirements, rows) -> list[str]:
     for bas in sorted((REPO / RECIPES).glob("*.bas")):
         if bas.stem not in shown:
             problems.append(f"{rel(RECIPES / bas.name)}: no page of the guide shows it")
+    chapters = chapter_pages()
+    problems += check_tutorial(chapters)
     cookbook = [p for p in pages if p.parent == REPO / GUIDE / "cookbook"]
     index = REPO / GUIDE / "README.md"
-    if cookbook and not index.is_file():
+    if (cookbook or chapters) and not index.is_file():
         problems.append(f"{rel(GUIDE / 'README.md')}: missing")
-    elif cookbook:
-        listed = {
+    elif cookbook or chapters:
+        links = [
             (index.parent / t.split("#")[0]).resolve() for t in re.findall(r"\]\(([^)\s]+)\)", index.read_text("utf-8"))
-        }
-        for page in cookbook:
-            if page.resolve() not in listed:
+        ]
+        for page in cookbook + chapters:
+            if page.resolve() not in links:
                 problems.append(f"{rel(page.relative_to(REPO))}: not listed in {rel(GUIDE / 'README.md')}")
+        order = [links.index(p.resolve()) for p in chapters if p.resolve() in links]
+        if order != sorted(order):
+            problems.append(f"{rel(GUIDE / 'README.md')}: lists the tutorial's chapters out of order")
+    return problems
+
+
+def chapter_pages() -> list[Path]:
+    """The tutorial's chapters, in their order."""
+    root = REPO / GUIDE / "tutorial"
+    return sorted(p for p in root.glob("*.md") if CHAPTER_PAGE.match(p.name)) if root.is_dir() else []
+
+
+@functools.cache
+def language_words() -> frozenset[str]:
+    return frozenset(inventory())
+
+
+def program_lines(bas: Path) -> list[str]:
+    """A program's lines as a page shows them: without a first `$CONSOLE:ONLY`, and without leading blanks."""
+    lines = bas.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
+    if lines and lines[0].upper().startswith("$CONSOLE:ONLY"):
+        lines = lines[1:]
+    return [line.strip() for line in lines]
+
+
+def check_tutorial(chapters: list[Path]) -> list[str]:
+    """What a chapter needs beyond a recipe page's rules: its headings; code quoted in its text that its programs
+    hold; words of the language used only once a chapter has introduced them; links to the chapters before and
+    after; and every program of tests/guide/tutorial/ shown by a chapter."""
+    problems = []
+    shown = set()
+    introduced: set[str] = set()
+    for i, page in enumerate(chapters):
+        name = rel(page.relative_to(REPO))
+        text = page.read_text(encoding="utf-8")
+        progs = TUTORIAL_BLOCK.findall(text)
+        shown |= set(progs)
+        parts = dict(sections(text)[1:])
+        for h in CHAPTER_HEADINGS:
+            if h not in parts:
+                problems.append(f"{name}: has no heading {h!r}")
+        # Code quoted in the text: its lines, in order, in one of the programs the page shows.
+        files = [REPO / TUTORIAL / f"{p}.bas" for p in progs]
+        held = [program_lines(bas) for bas in files if bas.is_file()]
+        prose = re.sub(BEGIN.pattern + r".*?" + re.escape(END_MARK), "", text, flags=re.S)
+        for fence in re.findall(r"```qb64\n(.*?)```", prose, flags=re.S):
+            quoted = [line.strip() for line in fence.split("\n") if line.strip()]
+            if not quoted:
+                continue
+            best = None
+            for lines in held:
+                j = 0
+                for line in lines:
+                    if j < len(quoted) and line == quoted[j]:
+                        j += 1
+                best = j if best is None else max(best, j)
+            if best is None or best < len(quoted):
+                problems.append(f"{name}: quoted code that no program of the page holds: {quoted[best or 0]!r}")
+        # Words of the language, in the order the chapters introduce them.
+        # Only a word whose code span is a link to its page counts as introduced.
+        linked = " ".join(LINKED_SPAN.findall(parts.get("New words", "")))
+        introduced |= code_words(linked)
+        for bas in files:
+            if not bas.is_file():
+                continue
+            used = code_tokens("\n".join(program_lines(bas))) & language_words()
+            for word in sorted(used - introduced):
+                problems.append(
+                    f"{rel(TUTORIAL / bas.name)}: uses {word}, which no chapter up to {page.name}"
+                    " lists under New words"
+                )
+        # The chain: the last paragraph links to the chapters before and after.
+        paras = [b for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
+        last = paras[-1] if paras else ""
+        targets = {(page.parent / t.split("#")[0]).resolve() for t in re.findall(r"\]\(([^)\s]+)\)", last)}
+        for k in (i - 1, i + 1):
+            if 0 <= k < len(chapters) and chapters[k].resolve() not in targets:
+                problems.append(f"{name}: its last line does not link to {chapters[k].name}")
+    for bas in sorted((REPO / TUTORIAL).glob("*.bas")) if (REPO / TUTORIAL).is_dir() else []:
+        if bas.stem not in shown:
+            problems.append(f"{rel(TUTORIAL / bas.name)}: no chapter of the tutorial shows it")
     return problems
 
 
@@ -2121,7 +2258,8 @@ def overlap(wiki: Path, prose_words: int = 10, code_lines: int = 6) -> list[str]
         hits = shingles(page_prose(page.read_text(encoding="utf-8")), prose_words) & wiki_prose
         for s in sorted(hits)[:3]:
             problems.append(f"{name}: shares {prose_words} words with wiki {owner[s]}: {' '.join(s)}")
-    for bas in sorted((REPO / EXAMPLES).glob("*.bas")) + sorted((REPO / RECIPES).glob("*.bas")):
+    progs = [sorted((REPO / folder).glob("*.bas")) for folder in (EXAMPLES, RECIPES, TUTORIAL)]
+    for bas in [b for group in progs for b in group]:
         lines = norm_code(bas.read_text(encoding="utf-8").splitlines())
         for i in range(len(lines) - code_lines + 1):
             run = tuple(lines[i : i + code_lines])

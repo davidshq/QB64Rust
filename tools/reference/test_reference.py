@@ -413,7 +413,9 @@ class Guide(unittest.TestCase):
         (self.recipes / "say-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "hello"\nEND\n')
         (self.recipes / "say-hello.output").write_bytes(b"hello\r\n")
         (self.tmp / "guide" / "README.md").write_text("# Guide\n\n- [Say hello](cookbook/say-hello.md)\n")
-        self.patch = mock.patch.multiple(r, GUIDE=base / "guide", RECIPES=base / "recipes")
+        self.patch = mock.patch.multiple(
+            r, GUIDE=base / "guide", RECIPES=base / "recipes", TUTORIAL=base / "tutorial"
+        )
         self.patch.start()
         self.reqs = r.source_requirements()
 
@@ -488,6 +490,139 @@ class Guide(unittest.TestCase):
         (self.recipes / "say-hello.bas").write_text("PRINT 1\nPRINT 2\nPRINT 3\nPRINT 4\nPRINT 5\nPRINT 6\n")
         found = r.overlap(wiki)
         self.assertTrue(any("say-hello.bas: shares 6 lines" in p for p in found), found)
+
+
+def chapter(title, prog, quoted, new_words, last):
+    return (
+        f"# {title}\n\nThe reader makes something.\n\n## A step\n\nAdd this line:\n\n```qb64\n{quoted}\n```\n\n"
+        f"## The whole program\n\n<!-- begin generated: tutorial:{prog} -->\n<!-- end generated -->\n\n"
+        f"## Try it yourself\n\n- Change the text.\n\n## New words\n\n{new_words}\n\n{last}\n"
+    )
+
+
+class Tutorial(unittest.TestCase):
+    """The tutorial's check (OpenSpec change guide-tutorial), on two chapters written for the test."""
+
+    def setUp(self):
+        scratch = r.REPO / "target" / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="tutorial-tests-", dir=scratch))
+        base = self.tmp.relative_to(r.REPO)
+        self.pages = self.tmp / "guide" / "tutorial"
+        self.pages.mkdir(parents=True)
+        self.progs = self.tmp / "tutorial"
+        self.progs.mkdir()
+        (self.tmp / "recipes").mkdir()
+        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "hello"\nEND\n')
+        (self.progs / "c01-hello.output").write_bytes(b"hello\r\n")
+        (self.progs / "c02-count.bas").write_text(
+            "$CONSOLE:ONLY\nDIM n AS INTEGER\nFOR n = 1 TO 3\n    PRINT n\nNEXT\nEND\n"
+        )
+        (self.progs / "c02-count.output").write_bytes(b" 1\r\n 2\r\n 3\r\n")
+        self.index("01-first.md", "02-count.md")
+        self.patch = mock.patch.multiple(
+            r, GUIDE=base / "guide", RECIPES=base / "recipes", TUTORIAL=base / "tutorial"
+        )
+        self.patch.start()
+        self.reqs = r.source_requirements()
+        self.one = chapter(
+            "First", "c01-hello", 'PRINT "hello"', "[`PRINT`](01-first.md), [`END`](01-first.md)",
+            "[Next](02-count.md)",
+        )
+        self.two = chapter(
+            "Count", "c02-count", "FOR n = 1 TO 3\nNEXT",
+            "[`DIM … AS INTEGER`](01-first.md), [`FOR … TO`](01-first.md), [`NEXT`](01-first.md)",
+            "[Back](01-first.md)",
+        )
+
+    def tearDown(self):
+        self.patch.stop()
+        shutil.rmtree(self.tmp)
+
+    def index(self, *pages):
+        links = "".join(f"- [{p}](tutorial/{p})\n" for p in pages)
+        (self.tmp / "guide" / "README.md").write_text(f"# Guide\n\n{links}")
+
+    def problems(self, one=None, two=None):
+        for name, text in (("01-first.md", one or self.one), ("02-count.md", two or self.two)):
+            (self.pages / name).write_text(r.refresh_guide_page(text), encoding="utf-8")
+        return r.check_guide(self.reqs, set())
+
+    def test_good_chapters_show_their_programs(self):
+        self.assertEqual(self.problems(), [])
+        text = (self.pages / "02-count.md").read_text(encoding="utf-8")
+        self.assertIn("FOR n = 1 TO 3", text)
+        self.assertNotIn("$CONSOLE:ONLY", text)
+
+    def test_a_text_window_shows_its_rows(self):
+        (self.progs / "c01-hello.output").write_bytes(b"")
+        (self.progs / "c01-hello.screen").write_text(
+            "screen-state 1\npages 2 display 0 write 0 read 0\n"
+            'page 0 mode 0 text 80x25 bits 16 font 16 cursor 1,1 on color 7 background 0\n'
+            't "hello \\x22x\\x22   "\na 07*80\nt "   "\na 07*80\n= 3\nt "Press any key"\na 07*80\n'
+            'page 1 mode 0 text 80x25 bits 16 font 16 cursor 1,1 on color 7 background 0\nt "other"\nend\n'
+        )
+        self.assertEqual(self.problems(), [])
+        text = (self.pages / "01-first.md").read_text(encoding="utf-8")
+        self.assertIn('the window shows:\n\n```text\nhello "x"\n\nPress any key\n```', text)
+
+    def test_a_quoted_line_no_program_holds(self):
+        found = self.problems(one=self.one.replace('```qb64\nPRINT "hello"', '```qb64\nPRINT "bye"'))
+        self.assertTrue(any("quoted code" in p and "bye" in p for p in found), found)
+
+    def test_quoted_lines_out_of_order(self):
+        found = self.problems(two=self.two.replace("FOR n = 1 TO 3\nNEXT", "NEXT\nFOR n = 1 TO 3"))
+        self.assertTrue(any("quoted code" in p for p in found), found)
+
+    def test_a_word_used_too_early(self):
+        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nFOR k = 1 TO 1: PRINT "hello": NEXT\nEND\n')
+        found = self.problems()
+        self.assertTrue(any("c01-hello.bas: uses FOR" in p for p in found), found)
+        self.assertFalse(any("c02-count.bas: uses" in p for p in found), found)
+
+    def test_a_new_word_without_a_link_does_not_count(self):
+        found = self.problems(two=self.two.replace("[`NEXT`](01-first.md)", "`NEXT`"))
+        self.assertTrue(any("c02-count.bas: uses NEXT" in p for p in found), found)
+
+    def test_an_empty_quoted_block_on_a_page_with_no_program(self):
+        one = self.one.replace('```qb64\nPRINT "hello"\n```', "```qb64\n```").replace(
+            "<!-- begin generated: tutorial:c01-hello -->\n<!-- end generated -->\n", ""
+        )
+        found = self.problems(one=one)
+        self.assertFalse(any("quoted code" in p for p in found), found)
+
+    def test_words_in_strings_and_comments_do_not_count(self):
+        (self.progs / "c01-hello.bas").write_text("$CONSOLE:ONLY\nPRINT \"hello\" ' FOR NEXT\nEND\n")
+        self.assertEqual(self.problems(one=self.one.replace('PRINT "hello"\n```', 'PRINT "hello" \' FOR NEXT\n```')), [])
+
+    def test_a_chapter_out_of_the_chain(self):
+        found = self.problems(one=self.one.replace("[Next](02-count.md)", "The end."))
+        self.assertTrue(any("01-first.md: its last line does not link to 02-count.md" in p for p in found), found)
+
+    def test_chapters_missing_from_the_index_or_out_of_order(self):
+        self.index("02-count.md")
+        found = self.problems()
+        self.assertTrue(any("01-first.md: not listed in" in p for p in found), found)
+        self.index("02-count.md", "01-first.md")
+        found = self.problems()
+        self.assertTrue(any("out of order" in p for p in found), found)
+
+    def test_a_program_no_chapter_shows(self):
+        (self.progs / "c05-old.bas").write_text("PRINT 1\n")
+        found = self.problems()
+        self.assertTrue(any("c05-old.bas: no chapter of the tutorial shows it" in p for p in found), found)
+
+    def test_a_program_edited_after_render(self):
+        self.problems()
+        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "bye"\nEND\n')
+        found = r.check_guide(self.reqs, set())
+        self.assertTrue(any("out of date" in p for p in found), found)
+
+    def test_a_block_with_no_program_and_a_missing_heading(self):
+        found = self.problems(one=self.one.replace("tutorial:c01-hello", "tutorial:c01-none").replace(
+            "## Try it yourself", "## Try"))
+        self.assertTrue(any("tutorial program c01-none has no program" in p for p in found), found)
+        self.assertTrue(any("has no heading 'Try it yourself'" in p for p in found), found)
 
 
 class HelpTable(unittest.TestCase):

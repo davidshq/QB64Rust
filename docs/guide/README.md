@@ -4,6 +4,23 @@ How to do common things in QB64Rust's BASIC. The [language reference](../referen
 does in every case; this guide shows one good way to do a task, and links to the reference for the rules. New to
 BASIC? The [glossary of BASIC terms](../reference/glossary.md) explains the words used here.
 
+## The tutorial
+
+For someone who has never programmed. Ten chapters, read in order, build a maze game called Gem Hunt. Each
+chapter adds one idea and ends with a program that runs, and the tests run every program the chapters show.
+
+1. [Your first program](tutorial/01-first-program.md): `PRINT`, and what to do when something is wrong.
+2. [Variables](tutorial/02-variables.md): names for values, text and numbers, and reading what the player types.
+3. [Decisions](tutorial/03-decisions.md): `IF`, and comparing values.
+4. [Loops](tutorial/04-loops.md): doing things again, and a first game in text.
+5. [A window](tutorial/05-a-window.md): pixels, colors, and drawing the game's tiles.
+6. [Keys](tutorial/06-keys.md): the game loop, and walking with the arrow keys.
+7. [The map](tutorial/07-the-map.md): arrays, and a maze read from `DATA` lines.
+8. [Your own words](tutorial/08-your-own-words.md): `SUB` and `FUNCTION`.
+9. [Gems and the door](tutorial/09-gems-and-the-door.md): a user type, and a maze you can win.
+10. [Mazes and a best score](tutorial/10-levels-and-a-best-score.md): three mazes, and a file that keeps the best
+    counts.
+
 ## The cookbook
 
 Short recipes, one task each. Every recipe is a complete program: the tests compile and run it, and compare its

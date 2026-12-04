@@ -30,8 +30,9 @@ A question left open is put again at the next merge into `main`.
 - **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `35f943174`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **The guide** (`studies\59`): the cookbook is built (OpenSpec change `guide-cookbook`, archived 2026-12-03).
-  The website builds it on its branch `guide-cookbook`, which waits for the user's commit. The tutorial and topic
-  guides come after.
+  The website builds it on its branch `guide-cookbook`, which waits for the user's commit. The tutorial is built
+  (OpenSpec change `guide-tutorial`, archived 2026-12-03): 10 chapters to a maze game. The website shows its picture on
+  its branch `guide-tutorial`, which waits for the user's commit. Topic guides come after.
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Flaky tests

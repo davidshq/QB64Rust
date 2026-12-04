@@ -185,6 +185,8 @@ when it has errors.
   and value traces.
 - **Look a word up.** The [language reference](reference/README.md) has a page for every statement, function and
   metacommand, with what it does, its errors and an example.
+- **Learn to program.** The [tutorial](guide/tutorial/01-first-program.md) starts from the first line, for someone
+  who has never programmed, and ends with a maze game you wrote yourself.
 - **Find out how to do something.** The [cookbook](guide/README.md) has short programs for common tasks: reading
   input, files, a window, pictures, a game loop, sound, random numbers.
 - **Check the differences.** The few places where a program behaves differently than with QB64pe are listed in
