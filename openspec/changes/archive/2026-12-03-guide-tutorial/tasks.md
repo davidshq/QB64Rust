@@ -82,7 +82,8 @@ to 5 (tasks 3.1 and 3.2) were written before chapter 6, and the user's review (t
     now says it needs a `SELECT CASE` of its own, not a `CASE`.
   - Chapter 10: maze 4 now says to delete `gemhunt.txt` first. With the old file of three counts, `LoadBest`
     reads past its end, which raises error 62 (`openspec\specs\language\file-io\spec.md`).
-  The programs were built, not run.
+  The 28 programs were then run with `qb64rust` on the host (user, 2026-12-03), each with a keys script that
+  plays its change, and every exit screen showed the change working. They were not compared with QB64pe.
 - [x] 3.9 `reference.py overlap` on the guide. Verify: it reports nothing.
 
 ## 4. The whole guide in the suites VM

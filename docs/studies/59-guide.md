@@ -4,7 +4,8 @@
 2026-12-03 by the OpenSpec change `guide-cookbook`: 28 recipes in `docs\guide\cookbook\`, their programs in
 `tests\guide\recipes\`, checked by `reference.py`. The tutorial, step 2, was built on 2026-12-03 by the OpenSpec
 change `guide-tutorial`: 10 chapters in `docs\guide\tutorial\` to a maze game, their 20 programs in
-`tests\guide\tutorial\`. The topic guides, step 3, are still to do.
+`tests\guide\tutorial\`. The topic guides, step 3, are still to do: §9 proposes which ones, and its two
+questions are not answered.
 Started 2026-12-03, when the user decided that the language reference
 stays a description of the language, and asked for a study of a separate guide for advice and how-to material
 (`studies\58` §6 question 1).
@@ -150,3 +151,56 @@ new to programming).
 2. The cookbook comes first, then the tutorial, then topic guides.
 3. The tutorial is for someone who has never programmed.
 4. The work starts now, as an OpenSpec change.
+
+## 9. Which topic guides
+
+I wrote this proposal on 2026-12-03. The user asked for it to be recorded and not built yet. Nothing here is
+decided.
+
+The reference already has a chapter per area (`images`, `sound`, `file-io`, `keyboard`, `mouse`, `device-input`,
+`external-libraries` and more), and those give the rules. So a topic guide does not describe an area again. It
+covers something a reader builds that crosses several areas, and holds the advice that the reference leaves out
+(§2). The tutorial stops at shapes, arrow keys and one score file, so the guides pick up from there.
+
+| # | Guide | What it covers | Why |
+|---|---|---|---|
+| 1 | Pictures and sprites | Loading images, sprite sheets, transparency, drawing on an off-screen image, layers, freeing | The most asked area. It is the home for most of the advice in §2: colors in an `_UNSIGNED LONG`, images outlive their SUB, `_DONTBLEND` if a timing supports it |
+| 2 | Keyboard, mouse and controllers | Which of `INKEY$`, `_KEYHIT` and `_KEYDOWN` to use when, the mouse loop, a game controller, one input layer for all three | Three reference chapters and no page that says which to choose |
+| 3 | Sound and music | Effects against music, playing a sound over itself, volume, `PLAY` in the background, freeing, what differs in a browser | The two sound recipes stop at "play one file" |
+| 4 | Saving and loading data | Text, binary or record files and when to use each, a save-game format, a settings file, a missing or damaged file | The home for the B, G, R, A byte-order advice |
+| 5 | Growing a program | SUBs and types as a program grows, `$INCLUDE`, `OPTION _EXPLICIT`, a project file, lints, tests | Nothing stands between the tutorial's one-file game and `MANUAL.md` |
+| 6 | Putting a game in a browser | From a working desktop game to a page: what to change in the loop, files, sound and keys | Only this compiler has it. `MANUAL.md` gives the options but not the way through |
+
+Left out or held back:
+
+- **Libraries and calling C**: wait. Three open questions in `STATUS.md` (libraries per project, a standard
+  library, libraries of other languages) would change what it says.
+- **Text screens** (menus, boxes and forms in `SCREEN 0`): a possible seventh guide, for people who grew up on
+  BASIC. Built only if the user wants it.
+- **Moving an old program here**: `PORTING-PDS.md` and the two "Coming from" pages already cover it.
+- **The QB64pe wiki's Windows subjects** (the registry, printer settings, e-mail, an SQL client, screen savers,
+  icons): a small audience, Windows only, and they cannot be run as tests.
+
+The panel, with the roles of §7:
+
+- **Pragmatic engineer.** Build guides 1 to 4 first. They are what a game maker meets right after the tutorial.
+- **QB64 engineer.** Guides 1 and 2 are the questions people ask. Hardware images go in guide 1 only as a short
+  closing section.
+- **Compiler/languages engineer.** A fact a guide needs and the reference lacks goes into the reference first
+  (§3). Guide 2 will likely find some.
+- **Rust engineer.** No Rust is needed.
+- **Test engineer.** Guides 1, 2, 3 and 6 need a window, a device or a browser. Keep each to two or three
+  programs, compared by their screen where possible, and mark the rest as shown but not run (§4).
+- **Technical writer.** Each guide opens with what the reader will build and ends with links to the reference
+  chapters. One page each.
+- **Teacher of beginners.** Continue Gem Hunt in guides 1 to 4: pictures for its tiles, a sound for a gem, a
+  saved game. A reader who finished the tutorial then has a next step.
+
+**Recommended:** guides 1 to 5 as one OpenSpec change, guide 6 after it, and the libraries guide when its
+questions are answered.
+
+Questions for the user:
+
+1. Is this the list? Should text screens be added, or anything dropped?
+2. Should guides 1 to 4 continue Gem Hunt, or each use small programs of its own? Continuing gives a tutorial
+   reader a next step. A reader who skipped the tutorial would have to learn the game first.
