@@ -71,7 +71,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 5.1 `qb64rust dap` on macOS: the backend from `xcrun -f lldb-dap`, the error when there is none, and
       `FIRST_ARG` by platform and architecture (`$w0`) in `crates\dap\src\lib.rs`. Done when the unit tests
       beside `linux_lldb_dap` cover both, on Windows.
-- [ ] 5.2 Run `dsymutil` after the link of a debug build (design D5). Done when a CLI test on the runner
+- [x] 5.2 Run `dsymutil` after the link of a debug build (design D5). Done when a CLI test on the runner
       builds for debugging, removes the build folder and stops at a breakpoint, and a plain build writes no
       `.dSYM`.
 - [ ] 5.3 Run the debugger CLI tests on the runner. Done when they pass, or each that cannot is in the list

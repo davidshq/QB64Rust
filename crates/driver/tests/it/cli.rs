@@ -202,7 +202,13 @@ fn strip_debug_symbols_false_keeps_symbols() {
         // On Linux `objcopy --strip-unneeded` leaves an executable no symbols at all, as with QB64pe's Linux build
         // (measured, design "Measured" of `m7-linux`).
         if cfg!(windows) || settings.contains(&"-f:StripDebugSymbols=false") {
-            assert!(listed.contains(" T _Z6QBMAINPv"), "the global symbol stays: {listed}");
+            // Mach-O puts one more `_` before every C++ name.
+            let qbmain = if cfg!(target_os = "macos") {
+                " T __Z6QBMAINPv"
+            } else {
+                " T _Z6QBMAINPv"
+            };
+            assert!(listed.contains(qbmain), "the global symbol stays: {listed}");
         }
         listed.lines().any(|l| l.split_whitespace().nth(1) == Some("t"))
     };
@@ -233,7 +239,9 @@ fn debug_build_is_cached_apart() {
     };
     assert!(!build(false), "the first plain build");
     assert!(!build(true), "a debug build after a plain one builds");
-    assert!(build(true), "a second debug build is a hit");
+    // On macOS a debug build is never cached: its `.dSYM` is a folder beside the executable (spec
+    // `editor/debug-adapter`, "A debug build can be debugged after its objects are gone").
+    assert_eq!(build(true), !cfg!(target_os = "macos"), "a second debug build");
     assert!(build(false), "the plain build's entry is kept");
 }
 
@@ -539,10 +547,12 @@ fn debug_next_over_call_and_into_sub() {
         "{out}"
     );
     // With g++ on Linux libqb's inline `is_error_pending` has line information in the program's object, and `step`
-    // enters it on the way (two stops in `error_handle.h`; the adapter steps out of it), so two steps more.
+    // enters it on the way (two stops in `error_handle.h`; the adapter steps out of it), so two steps more. Apple's
+    // clang stops in it once, at the SUB's header, and four steps reach line 8 as on Windows (measured on the
+    // `macos-15` runner, 2026-12-04).
     let mut commands = vec!["breakpoint set -f call.bas -l 3", "run"];
     commands.extend(["step"; 4]);
-    if !cfg!(windows) {
+    if cfg!(target_os = "linux") {
         commands.extend(["step"; 2]);
     }
     commands.extend(["finish", "next"]);
@@ -721,11 +731,11 @@ fn debug_reads_each_storage() {
 fn debug_stops_at_error() {
     let d = scratch("lldb-error");
     let exe = debug_build(&d, "err", "$CONSOLE:ONLY\nx = 1\nERROR 5\nPRINT x\nSYSTEM\n");
-    let reg = qb64rust_dap::FIRST_ARG;
+    let (reg, error) = (qb64rust_dap::FIRST_ARG, qb64rust_dap::ERROR_FUNCTION);
     let out = support::lldb(
         &exe,
         &[
-            &format!("breakpoint set -n error -c \"(int){reg} == 5\""),
+            &format!("breakpoint set -n {error} -c \"(int){reg} == 5\""),
             "run",
             "bt 3",
         ],
@@ -741,7 +751,7 @@ fn debug_stops_at_error() {
     );
     let out = support::lldb(
         &exe,
-        &[&format!("breakpoint set -n error -c \"(int){reg} == 6\""), "run"],
+        &[&format!("breakpoint set -n {error} -c \"(int){reg} == 6\""), "run"],
     );
     assert!(stops(&out).is_empty(), "{out}");
     assert!(out.contains("exited with status = "), "{out}");
@@ -5430,8 +5440,16 @@ fn dap_pause_and_disconnect() {
     let d = scratch("dap-pause");
     let exe = debug_build(&d, "spin", "$CONSOLE:ONLY\nx = 0\nDO: x = x + 1: LOOP\n");
     let mut dap = dap_launch(&exe, &[], &[], json!({}));
-    std::thread::sleep(Duration::from_secs(1));
-    let t = dap.ok("threads", json!({}));
+    // Paused once the program runs: the adapter names its thread "Program" from then on. On the `macos-15` runner
+    // the program had not started after one second (2026-12-04).
+    let start = std::time::Instant::now();
+    let t = loop {
+        let t = dap.ok("threads", json!({}));
+        if t["threads"][0]["name"] == "Program" || start.elapsed() > PROGRAM_LIMIT {
+            break t;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
     let thread = t["threads"][0]["id"].clone();
     dap.ok("pause", json!({"threadId": thread}));
     let (s, reason, name, line) = dap_stop(&mut dap);

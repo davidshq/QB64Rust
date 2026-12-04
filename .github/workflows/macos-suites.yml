@@ -175,7 +175,11 @@ jobs:
         run: |
           rustup toolchain install
           cargo build --release --locked
-          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt"
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt" || status=$?
+          # The runner's text files of each program (what the compiler printed, the program's output), so that a
+          # failure shows why; the executables are left out.
+          (cd target/legacy-tests && find . -name '*.txt' -size +0 -print0 | xargs -0 tar czf "$OUT/results.tgz") || true
+          exit ${status:-0}
 
       - uses: actions/upload-artifact@v7
         if: always()

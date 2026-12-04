@@ -53,6 +53,11 @@ pub const FIRST_ARG: &str = first_arg(cfg!(windows), cfg!(target_arch = "aarch64
 /// The exception filter of a stop at a runtime error (design D10).
 pub const ERROR_FILTER: &str = "qbError";
 
+/// libqb's `error(int)` by its mangled name, which a function breakpoint matches alone. The plain name `error`
+/// also matches every method and function of that name in other namespaces: hundreds in Apple's libraries on
+/// macOS, where the stop came in one of them with no error code (`macos-15` runner, 2026-12-04).
+pub const ERROR_FUNCTION: &str = "_Z5errori";
+
 /// What the proxy knows: nothing until a `launch` it accepts, then the session.
 #[derive(Default)]
 pub struct State {

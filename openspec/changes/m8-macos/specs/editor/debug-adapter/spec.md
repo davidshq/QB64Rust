@@ -29,6 +29,11 @@ object files: in a `<name>.dSYM` bundle beside the executable. A build that is n
 - **WHEN** `qb64rust -x hello.bas` runs on macOS
 - **THEN** no `hello.dSYM` is written
 
+#### Scenario: The build cache
+- **WHEN** a build cache is in use and a program is built with `--debug` on macOS, twice
+- **THEN** it is built both times, and the cache neither gives nor keeps a debug build, since an entry of the
+  cache is one file and the `.dSYM` is a folder beside it
+
 ### Requirement: Stop on a runtime error on macOS arm64
 The stop on a BASIC runtime error (spec "Stop on a runtime error") SHALL report the error's code on macOS
 arm64 as on the other platforms.
