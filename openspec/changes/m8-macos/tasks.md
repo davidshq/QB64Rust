@@ -104,12 +104,12 @@ folder and host name before it is put into the repository. The user answered the
 
 ## 8. Packaging and release
 
-- [ ] 8.1 `npm run package:macos` (`stage_bundle.py`, `check_vsix.py`, `package.json`) and
+- [x] 8.1 `npm run package:macos` (`stage_bundle.py`, `check_vsix.py`, `package.json`) and
       `package_download.py --platform macos-arm64`. Done when both checks pass on the runner and the `.vsix`
       and the tar hold the same `qb64rust`.
 - [x] 8.2 The extension's toolchain message on macOS in `vscode\src\compiler\toolchain.ts`. Done when a unit
       test covers the message and its button.
-- [ ] 8.3 A `macos` job in `release-vsix.yml`, needed by the publishing job. Done when a run started by hand
+- [x] 8.3 A `macos` job in `release-vsix.yml`, needed by the publishing job. Done when a run started by hand
       on the branch keeps six files as artifacts, each passes `tools\licenses\check.py`, and none holds a
       private path.
 - [ ] 8.4 Try the wasm target on macOS with an Emscripten SDK the runner installs. Done when it builds a

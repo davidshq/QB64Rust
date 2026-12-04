@@ -1878,8 +1878,15 @@ fn init_subcommand() {
     );
     assert!(o.status.success(), "{}", stdout(&o));
     let toml = game.join("qb64rust.toml");
+    // The path `init` prints is under the folder it runs in. On macOS the temporary folder is under `/var`, a link
+    // to `/private/var`, and the process's current folder is the resolved one.
+    let shown = if cfg!(target_os = "macos") {
+        std::fs::canonicalize(&game).unwrap().join("qb64rust.toml")
+    } else {
+        toml.clone()
+    };
     assert!(
-        stdout(&o).contains(&format!("wrote {}", toml.display())),
+        stdout(&o).contains(&format!("wrote {}", shown.display())),
         "{}",
         stdout(&o)
     );
@@ -1891,7 +1898,7 @@ fn init_subcommand() {
     let o = qb64rust(&game, &["init", "--yes", "--output", "build"]);
     assert_eq!(o.status.code(), Some(1), "{}", stdout(&o));
     assert!(
-        stdout(&o).contains(&format!("{} is there already", toml.display())),
+        stdout(&o).contains(&format!("{} is there already", shown.display())),
         "{}",
         stdout(&o)
     );
@@ -5837,8 +5844,8 @@ fn text(b: &[u8]) -> String {
 /// lookup"). Nothing can be built with it.
 fn fake_toolchain(dir: &Path) {
     std::fs::create_dir_all(dir.join("bin")).unwrap();
-    // Windows' names and Linux's, so that the folder is a toolchain on both.
-    for f in ["c++.exe", "mingw32-make.exe", "g++", "make"] {
+    // Windows' names, Linux's and macOS's, so that the folder is a toolchain on each.
+    for f in ["c++.exe", "mingw32-make.exe", "g++", "clang++", "make"] {
         std::fs::write(dir.join("bin").join(f), "").unwrap();
     }
 }
