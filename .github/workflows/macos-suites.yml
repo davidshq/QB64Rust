@@ -146,7 +146,10 @@ jobs:
       # The libraries the v37 programs declare, built with Apple's clang (task 4.3 of m8-macos); git-ignored.
       - name: Build the v37 libraries
         if: (inputs.mode == 'record' || inputs.mode == 'run') && (inputs.suite == 'verification' || inputs.suite == 'all')
-        run: python3 verification/v37_lib/build_libs.py 2>&1 | tee "$OUT/v37-libs.txt"
+        run: |
+          python3 verification/v37_lib/build_libs.py 2>&1 | tee "$OUT/v37-libs.txt"
+          # Plain nm of each library, as the compilers read it on macOS (task 4.2 of m8-macos).
+          for f in verification/libv37*; do echo "== $f"; nm "$f"; done 2>&1 | tee "$OUT/v37-nm.txt"
 
       - name: Record with QB64pe
         if: inputs.mode == 'record'
