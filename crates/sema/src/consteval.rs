@@ -80,6 +80,60 @@ impl Range {
 
 thread_local! {
     static FELL_BACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static DOUBLE_FLOAT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// While it lives, the evaluator computes `_FLOAT` as a `double`, as QB64pe does on macOS on arm64, where `long
+/// double` is a `double` (`DECISIONS.md` 2026-12-04, the user: "Fold as the Mac runs"). Literals are read, and
+/// `+`, `-`, `*`, `/` computed, in `double`. Each library function is correctly rounded to a `double` (D-026).
+/// A float stored in an integer saturates, as arm64 converts (`qbr`).
+pub struct DoubleFloat(bool);
+
+/// Starts the `double` mode of [`DoubleFloat`] when `on`; dropping the guard restores the mode before.
+pub fn double_float(on: bool) -> DoubleFloat {
+    DoubleFloat(DOUBLE_FLOAT.with(|c| c.replace(on)))
+}
+
+impl Drop for DoubleFloat {
+    fn drop(&mut self) {
+        DOUBLE_FLOAT.with(|c| c.set(self.0));
+    }
+}
+
+/// Whether `_FLOAT` is a `double` now ([`DoubleFloat`]).
+pub fn is_double() -> bool {
+    DOUBLE_FLOAT.with(std::cell::Cell::get)
+}
+
+/// `v` as a `_FLOAT` holds it: rounded to a `double` in the `double` mode.
+pub fn held(v: F80) -> F80 {
+    if is_double() { F80::from_f64(v.to_f64()) } else { v }
+}
+
+/// `p op q` in `_FLOAT`: in `double` in the `double` mode, which a 64-bit result rounded again would not always
+/// give.
+fn arith(p: F80, q: F80, x87: fn(F80, F80) -> F80, double: fn(f64, f64) -> f64) -> F80 {
+    if is_double() {
+        F80::from_f64(double(p.to_f64(), q.to_f64()))
+    } else {
+        x87(p, q)
+    }
+}
+
+fn add(p: F80, q: F80) -> F80 {
+    arith(p, q, |a, b| a + b, |a, b| a + b)
+}
+
+fn sub(p: F80, q: F80) -> F80 {
+    arith(p, q, |a, b| a - b, |a, b| a - b)
+}
+
+fn mul(p: F80, q: F80) -> F80 {
+    arith(p, q, |a, b| a * b, |a, b| a * b)
+}
+
+fn div(p: F80, q: F80) -> F80 {
+    arith(p, q, |a, b| a / b, |a, b| a / b)
 }
 
 /// Notes that a value was settled to its correctly rounded value (D-026).
@@ -149,8 +203,18 @@ pub fn literal(text: &[u8]) -> R<Value> {
     }
 }
 
-/// A decimal in the C form of [`literal::NumLit::Float`] (`-1.5E+2`), or any `[-]d[.d][E±n]`, read as `%Lf` reads it.
+/// A decimal in the C form of [`literal::NumLit::Float`] (`-1.5E+2`), or any `[-]d[.d][E±n]`, read as `%Lf` reads it
+/// (as `%lf` in the `double` mode, [`DoubleFloat`]).
 pub fn decimal(text: &str) -> F80 {
+    if is_double() {
+        let c: String = text
+            .chars()
+            .map(|c| if matches!(c, 'D' | 'd' | 'F' | 'f') { 'e' } else { c })
+            .collect();
+        if let Ok(d) = c.parse::<f64>() {
+            return F80::from_f64(d);
+        }
+    }
     let (neg, rest) = text.strip_prefix('-').map_or((false, text), |r| (true, r));
     let (mant, exp) = match rest.find(['E', 'e', 'D', 'd', 'F', 'f']) {
         Some(i) => (&rest[..i], rest[i + 1..].parse::<i64>().unwrap_or(0)),
@@ -159,7 +223,7 @@ pub fn decimal(text: &str) -> F80 {
     let (whole, frac) = mant.split_once('.').unwrap_or((mant, ""));
     let digits = format!("{whole}{frac}");
     let frac_len = i64::try_from(frac.len()).expect("short");
-    F80::from_decimal(neg, digits.as_bytes(), exp - frac_len)
+    held(F80::from_decimal(neg, digits.as_bytes(), exp - frac_len))
 }
 
 /// `_TOSTR$` of a `_FLOAT` (`%.19LG`, then `E` made `F`), in the C form here (`E` kept).
@@ -264,8 +328,19 @@ fn read_text(t: &str, outermost: bool) -> R<Value> {
 // ---- The lanes ----
 
 /// `qbr` (libqb's `rounding.h`): a `_FLOAT` to `_INTEGER64` as the x87's `fistp` stores it, half to even; above
-/// 2^63 - 1 the value less 2^63 with the top bit set; out of range or not a number `i64::MIN`.
+/// 2^63 - 1 the value less 2^63 with the top bit set; out of range or not a number `i64::MIN`. In the `double`
+/// mode ([`DoubleFloat`]) as libqb's `QB64_NOT_X86` branch on arm64: above 2^63 (`9223372036854775807.0L` is 2^63
+/// in a `double`) the same, and `int64_t(nearbyintl(f))` saturates, with not a number 0 (measured on macOS,
+/// `tests\corpus\slice\s142_const_float`: `1E+30 OR 0` is -1).
 pub fn qbr(f: F80) -> i64 {
+    if is_double() {
+        let two63 = 9_223_372_036_854_775_808.0_f64;
+        let d = f.to_f64();
+        let (d, top) = if d > two63 { (d - two63, true) } else { (d, false) };
+        #[expect(clippy::cast_possible_truncation, reason = "a saturating conversion, as arm64's")]
+        let i = d.round_ties_even() as i64;
+        return if top { i | i64::MIN } else { i };
+    }
     let max = F80::from_i64(i64::MAX);
     let two63 = F80::from_u64(1 << 63);
     let (f, top) = if f.partial_cmp(max) == Some(Ordering::Greater) {
@@ -311,11 +386,11 @@ pub fn as_u64(v: &Value) -> R<u64> {
     Ok(as_i64(v)?.cast_unsigned())
 }
 
-/// A value in the float lane (`num.f`): an integer exactly.
+/// A value in the float lane (`num.f`): an integer exactly (rounded to a `double` in the `double` mode).
 pub fn as_float(v: &Value) -> Range {
     match v {
-        Value::Int(i) => Range::exact(F80::from_i64(*i)),
-        Value::UInt(u) => Range::exact(F80::from_u64(*u)),
+        Value::Int(i) => Range::exact(held(F80::from_i64(*i))),
+        Value::UInt(u) => Range::exact(held(F80::from_u64(*u))),
         Value::Float(r, _) => *r,
         Value::Str(_) => unreachable!("strings are handled first"),
     }
@@ -410,11 +485,11 @@ pub fn binary(op: BinOp, a: &Value, b: &Value) -> R<Value> {
         BinOp::Add | BinOp::Sub | BinOp::Mul if floats => {
             let (x, y) = (as_float(a), as_float(b));
             let r = if op == BinOp::Add {
-                corners(x, y, |p, q| p + q)?
+                corners(x, y, add)?
             } else if op == BinOp::Sub {
-                corners(x, y, |p, q| p - q)?
+                corners(x, y, sub)?
             } else {
-                corners(x, y, |p, q| p * q)?
+                corners(x, y, mul)?
             };
             Ok(float_result(r))
         }
@@ -432,9 +507,9 @@ pub fn binary(op: BinOp, a: &Value, b: &Value) -> R<Value> {
                 if y.mid.is_zero() {
                     return error("division by zero");
                 }
-                return Ok(float_result(Range::exact(x.settle() / y.mid)));
+                return Ok(float_result(Range::exact(div(x.settle(), y.mid))));
             }
-            Ok(float_result(corners(x, y, |p, q| p / q)?))
+            Ok(float_result(corners(x, y, div)?))
         }
         BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Gt | BinOp::Le | BinOp::Ge => {
             if floats {
@@ -535,7 +610,7 @@ pub fn root(a: &Value, b: &Value) -> R<Value> {
     } else {
         1
     };
-    let expon = unit / n;
+    let expon = div(unit, n);
     if expon != expon.round_integral(Integral::Floor) && !at_least_one {
         sig = if x.is_zero() {
             0
@@ -548,7 +623,7 @@ pub fn root(a: &Value, b: &Value) -> R<Value> {
     }
     let p = crate::certify::pow2(Range::exact(x), Range::exact(expon))?;
     let s = Range::exact(F80::from_i64(sig));
-    Ok(float_result(corners(s, p, |q, r| q * r)?))
+    Ok(float_result(corners(s, p, mul)?))
 }
 
 /// A prefix operator: `-` and `NOT` (`Unary`, `LogicalNot`). (`_NEGATE` is not an operator of the old evaluator.)
@@ -648,8 +723,8 @@ pub fn pi() -> F80 {
 /// unsigned integer by its signed bits.
 fn arg_f(v: &Value) -> R<F80> {
     match v {
-        Value::Int(i) => Ok(F80::from_i64(*i)),
-        Value::UInt(u) => Ok(F80::from_i64(u.cast_signed())),
+        Value::Int(i) => Ok(held(F80::from_i64(*i))),
+        Value::UInt(u) => Ok(held(F80::from_i64(u.cast_signed()))),
         Value::Float(r, _) => Ok(r.settle()),
         Value::Str(_) => unreachable!("checked by the caller"),
     }
@@ -675,11 +750,16 @@ pub fn function(name: &str, args: &[Value]) -> R<Value> {
     }
     let float = |v: F80| Ok(Value::Float(Range::exact(v), FloatTy::Float));
     let fuzzy = |name: &str| -> R<Value> {
-        let r = crate::certify::function(name, arg_f(&args[0])?)?;
+        let x = arg_f(&args[0])?;
+        let r = if is_double() {
+            Range::exact(F80::from_f64(crate::certify::function_double(name, x.to_f64())?))
+        } else {
+            crate::certify::function(name, x)?
+        };
         Ok(Value::Float(r, FloatTy::Float))
     };
     match name {
-        "_PI" => float(pi() * arg_f(&args[0])?),
+        "_PI" => float(mul(pi(), arg_f(&args[0])?)),
         "COS" | "SIN" | "TAN" | "ATN" | "LOG" | "EXP" | "_ACOS" | "_ASIN" | "_ARCCOT" | "_SECH" | "_CSCH" | "_COTH"
         | "_SEC" | "_CSC" | "_COT" => fuzzy(name),
         "_ARCSEC" | "_ARCCSC" => {
@@ -699,12 +779,12 @@ pub fn function(name: &str, args: &[Value]) -> R<Value> {
             float(F80::from_f64(f.to_f64().sqrt()))
         }
         // A `double` literal times the argument in `_FLOAT` (`const_eval.bas` 1011–1016).
-        "_D2R" => float(F80::from_f64(0.0174532925) * arg_f(&args[0])?),
-        "_D2G" => float(F80::from_f64(1.1111111111) * arg_f(&args[0])?),
-        "_R2D" => float(F80::from_f64(57.2957795) * arg_f(&args[0])?),
-        "_R2G" => float(F80::from_f64(0.015707963) * arg_f(&args[0])?),
-        "_G2D" => float(F80::from_f64(0.9) * arg_f(&args[0])?),
-        "_G2R" => float(F80::from_f64(63.661977237) * arg_f(&args[0])?),
+        "_D2R" => float(mul(F80::from_f64(0.0174532925), arg_f(&args[0])?)),
+        "_D2G" => float(mul(F80::from_f64(1.1111111111), arg_f(&args[0])?)),
+        "_R2D" => float(mul(F80::from_f64(57.2957795), arg_f(&args[0])?)),
+        "_R2G" => float(mul(F80::from_f64(0.015707963), arg_f(&args[0])?)),
+        "_G2D" => float(mul(F80::from_f64(0.9), arg_f(&args[0])?)),
+        "_G2R" => float(mul(F80::from_f64(63.661977237), arg_f(&args[0])?)),
         "ABS" => Ok(int_result(arg_f(&args[0])?.abs())),
         "SGN" => {
             let f = arg_f(&args[0])?;
@@ -778,8 +858,8 @@ pub fn settle(v: Value, suffix: Option<Ty>) -> R<(Ty, Value)> {
         (Some(t), v) if t.is_int() => Ok((t, Value::Int(as_i64(&v)?))),
         (Some(t @ (Ty::F32 | Ty::F64 | Ty::F80)), v) => {
             let f = match v {
-                Value::Int(i) => F80::from_i64(i),
-                Value::UInt(u) => F80::from_i64(u.cast_signed()),
+                Value::Int(i) => held(F80::from_i64(i)),
+                Value::UInt(u) => held(F80::from_i64(u.cast_signed())),
                 Value::Float(r, _) => r.lo,
                 Value::Str(_) => unreachable!("handled above"),
             };
@@ -827,8 +907,8 @@ pub fn convert(from: Ty, v: Value, to: Ty) -> R<(Ty, Value)> {
         }
         // An unsigned constant too goes through its signed bits (`v~&& = constuinteger: v&& = v~&&: v## = v&&`,
         // `qb64pe.bas` 24040; `tests\corpus\slice\s34_types_procs`: `nb!` of `CONST nb~%% = -1` is -1).
-        (Value::Int(i), _) => F80::from_i64(*i),
-        (Value::UInt(u), _) => F80::from_u64(*u),
+        (Value::Int(i), _) => held(F80::from_i64(*i)),
+        (Value::UInt(u), _) => held(F80::from_u64(*u)),
         (Value::Float(r, _), _) => r.lo,
     };
     Ok((to, Value::float(f, fty_of(to))))
@@ -1031,5 +1111,93 @@ mod tests {
         assert_eq!(c_text(decimal("32")), "32.0E+0");
         assert_eq!(c_text(decimal("1E-5")), "1.0E-05");
         assert_eq!(double_of(decimal("0.1")), 0.1);
+    }
+
+    /// Where `_FLOAT` is a `double` (macOS), values are QB64pe's on macOS on arm64: its recordings of
+    /// `tests\corpus\slice\s142_const_float` and `s143_const_funcs` (`DECISIONS.md` 2026-12-04), except three
+    /// that Apple's library does not round correctly. A library function's value is noted as correctly rounded.
+    #[test]
+    fn the_double_mode_folds_as_macos() {
+        let _mode = double_float(true);
+        let rr = |v: Value| reread(v, true).unwrap();
+        let flt = |t: &str| match t.strip_prefix('-') {
+            Some(t) => unary(UnOp::Neg, &flt(t)).unwrap(),
+            None => flt(t),
+        };
+        let ops = [
+            (BinOp::Div, "1##", "3##", "0.3333333333333333148"),
+            (BinOp::Div, "1E+30", "3", "3.333333333333333165E+29"),
+            (BinOp::Div, "1E-10", "3", "3.333333333333333455E-11"),
+            (BinOp::Mul, "0.1", "3", "0.3000000000000000444"),
+            (BinOp::Div, "1E-5", "1", "1.000000000000000082E-05"),
+            (BinOp::Div, "123456789012345678", "10", "12345678901234568"),
+            (BinOp::Or, "1E+30", "0", "-1"),
+            (BinOp::Or, "1E+19", "0", "-8446744073709551616"),
+            (BinOp::Or, "-1E+19", "0", "-9223372036854775808"),
+            (BinOp::Pow, "2", "0.3", "1.231144413344916311"),
+            (BinOp::Pow, "10", "0.5", "3.162277660168379523"),
+        ];
+        for (op, a, b, want) in ops {
+            assert_eq!(text(&rr(bin(op, &flt(a), &flt(b)))), want, "{a} {op:?} {b}");
+        }
+        assert_eq!(text(&rr(root(&int(20), &int(3)).unwrap())), "2.714417616594906324");
+        let calls = [
+            ("_PI", "2", "6.283185307179586232"),
+            ("_PI", "0.5", "1.570796326794896558"),
+            // Correctly rounded; Apple's `acos` gives 1.369438406004565678, one ulp below (D-026).
+            ("_ACOS", ".2", "1.3694384060045659"),
+            ("_ACOS", "-.5", "2.094395102393195707"),
+            ("_ASIN", ".2", "0.2013579207903307966"),
+            ("_ASIN", "1", "1.570796326794896558"),
+            ("_ARCSEC", "1.2", "0.5856855434571508479"),
+            ("_ARCCOT", ".2", "1.373400766945015672"),
+            ("_ARCCOT", "-2", "2.677945044588986967"),
+            ("_ARCCSC", "1.2", "0.9851107833377457101"),
+            ("_SECH", ".2", "0.9803279976447253352"),
+            ("_SECH", "-3", "0.0993279274194332068"),
+            ("_CSCH", ".2", "4.966821568814515864"),
+            ("COS", ".2", "0.9800665778412416262"),
+            ("COS", "1", "0.540302305868139765"),
+            ("COS", "10", "-0.8390715290764524381"),
+            ("SIN", ".2", "0.1986693307950612164"),
+            ("SIN", "1", "0.8414709848078965049"),
+            ("SIN", "3", "0.1411200080598672135"),
+            // Correctly rounded; Apple's `tan` gives 0.2027100355086724759 and 14.10141994717172054 (D-026).
+            ("TAN", ".2", "0.2027100355086725036"),
+            ("TAN", "1.5", "14.10141994717171876"),
+            ("LOG", ".2", "-1.609437912434100282"),
+            ("LOG", "10", "2.302585092994045901"),
+            ("LOG", "1E+100", "230.2585092994045795"),
+            ("EXP", ".2", "1.221402758160169855"),
+            ("EXP", "1", "2.718281828459045091"),
+            ("EXP", "-5", "0.006737946999085467001"),
+            ("EXP", "20", "485165195.4097902775"),
+            ("ATN", ".2", "0.1973955598498807751"),
+            ("ATN", "1", "0.785398163397448279"),
+            ("ATN", "1E+10", "1.57079632669489655"),
+            ("_D2R", ".2", "0.003490658499999999952"),
+            ("_D2R", "180", "3.141592649999999765"),
+            ("_D2G", ".2", "0.2222222222200000152"),
+            ("_R2D", ".2", "11.45915590000000073"),
+            ("_R2G", ".2", "0.00314159259999999968"),
+            ("_G2D", ".2", "0.1800000000000000211"),
+            ("_G2R", ".2", "12.73239544740000184"),
+            ("_SEC", "2", "-2.402997961722380893"),
+            ("_CSC", "2", "1.099750170294616414"),
+            ("_COT", "2", "-0.4576575543602857676"),
+            ("SQR", "2", "1.414213562373095145"),
+        ];
+        let mut wrong = Vec::new();
+        for (name, arg, want) in calls {
+            let arg = reread(flt(arg), false).unwrap();
+            take_fallback();
+            let got = text(&rr(function(name, std::slice::from_ref(&arg)).unwrap()));
+            if got != want {
+                wrong.push(format!("{name}: {got}, QB64pe {want}"));
+            }
+            let exact = ["_PI", "_D2R", "_D2G", "_R2D", "_R2G", "_G2D", "_G2R", "SQR"];
+            assert_eq!(take_fallback(), !exact.contains(&name), "{name}({arg:?}) noted");
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 }

@@ -4,7 +4,6 @@
 
 use crate::Emitter;
 use crate::decl::dim_count;
-use crate::names::c_type;
 use crate::trace::{Held, Read, guarded};
 use qb64rust_base::fixes::Fix;
 use qb64rust_builtins::BuiltinId;
@@ -608,7 +607,9 @@ impl Emitter<'_> {
                         mask |= 1 << bit;
                     }
                     parts.push(match (slots.get(i), &a.kind) {
-                        (Some(Slot::AnyNumeric), _) => format!("(({})({}))", c_type(a.ty), self.value(a)),
+                        (Some(Slot::AnyNumeric), _) => {
+                            format!("(({})({}))", self.overload_type(a.ty), self.value(a))
+                        }
                         // A block: the address of its place.
                         (Some(Slot::Mem), ExprKind::Load(place)) => self.mem_ref(place),
                         (Some(Slot::Mem), _) => unreachable!("a block is a place (`validate`)"),

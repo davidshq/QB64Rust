@@ -165,7 +165,9 @@ Debugging needs a build by `qb64rust`: with `qb64rust.buildWith` set to `qb64pe`
 it is refused with a message naming the setting. A debug build replaces the program's executable (never
 optimised; it otherwise behaves the same); the next Build makes the usual one again. The debugger comes from the
 C++ toolchain (`bin\lldb-dap.exe`): the installed one, QB64pe's, or the folder of `qb64rust.toolchainPath`; without
-one, the session offers it as a build does and starts only once it is installed.
+one, the session offers it as a build does and starts only once it is installed. On macOS it is the `lldb-dap` that
+`xcrun -f lldb-dap` names (Xcode 16 or its Command Line Tools, or later), and a debug build also writes
+`<name>.dSYM` beside the program: the folder that holds its debug information.
 
 ## Tests
 

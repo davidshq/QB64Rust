@@ -30,6 +30,21 @@ pub fn c_type(t: Ty) -> &'static str {
     }
 }
 
+impl Emitter<'_> {
+    /// The C type a value is cast to before a libqb function overloaded by numeric type (`qbs_str`, `func_abs`):
+    /// [`c_type`], but on macOS an `_OFFSET` as `int64` and an `_UNSIGNED _OFFSET` as `uint64`. There `intptr_t` is
+    /// `long` and `int64_t` is `long long`, so no overload takes a `ptrszint` exactly and clang finds the call
+    /// ambiguous (`call to 'qbs_str' is ambiguous`, the `macos-15` runner, 2026-12-04). The value is 64 bits either
+    /// way. Windows and Linux keep the old compiler's `ptrszint`.
+    pub(crate) fn overload_type(&self, t: Ty) -> &'static str {
+        match (self.resolved.platform, t) {
+            (qb64rust_base::Platform::MacOs, Ty::Off) => "int64",
+            (qb64rust_base::Platform::MacOs, Ty::UOff) => "uint64",
+            _ => c_type(t),
+        }
+    }
+}
+
 /// The type part of a C variable name, as the old compiler writes it (`qb64pe.bas` 25797–25819).
 fn type_word(t: Ty) -> String {
     match t {

@@ -4,7 +4,7 @@
 //! each item or target (`goto skipN`). Also `READ`, `RESTORE` and the program's data (design D6).
 
 use crate::Emitter;
-use crate::names::{c_ident, c_string, c_type};
+use crate::names::{c_ident, c_string};
 use crate::trace::{Held, guarded};
 use qb64rust_ir::{Conv, DataItem, Expr, ExprKind, Op, Place, PrintItem, PrintTo, Source, Ty, UsingValue};
 use std::fmt::Write as _;
@@ -139,7 +139,7 @@ impl Emitter<'_> {
                 PrintItem::Num(v) => {
                     format!(
                         "qbs_add(qbs_str(({})({})),qbs_new_txt(\" \"))",
-                        c_type(v.ty),
+                        self.overload_type(v.ty),
                         self.value(v)
                     )
                 }
@@ -335,7 +335,11 @@ impl Emitter<'_> {
             let (text, extra_space, zone) = match &items[i] {
                 PrintItem::Zone => ("nothingstring".to_string(), 0, true),
                 PrintItem::Str(v) => (self.value(v), 0, false),
-                PrintItem::Num(v) => (format!("qbs_str(({})({}))", c_type(v.ty), self.value(v)), 1, false),
+                PrintItem::Num(v) => (
+                    format!("qbs_str(({})({}))", self.overload_type(v.ty), self.value(v)),
+                    1,
+                    false,
+                ),
             };
             let tab = zone || matches!(items.get(i + 1), Some(PrintItem::Zone));
             i += if tab && !zone { 2 } else { 1 };
@@ -369,7 +373,7 @@ impl Emitter<'_> {
             self.allocs_before(k, out);
             let last = k + 1 == items.len();
             let mut text = match item {
-                PrintItem::Num(v) => format!("qbs_ltrim(qbs_str(({})({})))", c_type(v.ty), self.value(v)),
+                PrintItem::Num(v) => format!("qbs_ltrim(qbs_str(({})({})))", self.overload_type(v.ty), self.value(v)),
                 PrintItem::Str(v) => format!("qbs_add(qbs_add({quote},{}),{quote})", self.value(v)),
                 PrintItem::Zone => unreachable!("a `WRITE` has no zones (`validate`)"),
             };

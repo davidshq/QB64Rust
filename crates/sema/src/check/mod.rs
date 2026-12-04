@@ -61,6 +61,8 @@ pub fn check_with(map: &SourceMap, program: &ParsedProgram, fold: bool, fixes: F
     // such a `REDIM` is checked again, until a check finds none it did not have: after the first `REDIM` found, a
     // check makes no array used without `DIM` (design D5 of `m2-defxxx-common-arrays`), so it may miss the next.
     // So k such procedures may take k+1 checks (`SOMEDAY.md`, "Other ideas").
+    // On macOS `_FLOAT` is a `double`, and constants are computed so (`DECISIONS.md` 2026-12-04).
+    let _float = crate::consteval::double_float(program.flags.platform() == qb64rust_base::Platform::MacOs);
     let mut locals = Vec::new();
     loop {
         let (prog, diags, found) = check_once(map, program, (fold, fixes), locals.clone());

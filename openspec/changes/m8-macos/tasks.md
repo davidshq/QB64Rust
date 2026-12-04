@@ -74,7 +74,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 5.2 Run `dsymutil` after the link of a debug build (design D5). Done when a CLI test on the runner
       builds for debugging, removes the build folder and stops at a breakpoint, and a plain build writes no
       `.dSYM`.
-- [ ] 5.3 Run the debugger CLI tests on the runner. Done when they pass, or each that cannot is in the list
+- [x] 5.3 Run the debugger CLI tests on the runner. Done when they pass, or each that cannot is in the list
       of tests skipped on macOS with its reason, and `vscode\README.md`'s debugger section names what differs.
 
 ## 6. The test runner and the recordings

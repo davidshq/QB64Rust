@@ -1,0 +1,5 @@
+# What cannot pass on macOS (OpenSpec change m8-macos, design D6), added to known.linux.list there:
+# <group>/<name><TAB><reason>, in the format of known.linux.list. Read by tools/legacy_tests/run_legacy_tests.py
+# --platform macos. Each line names the DIVERGENCES-QB64PE.md row or the measurement it rests on.
+slice/s142_const_float	D-089: _FLOAT_MAX, _FLOAT_MIN and _FLOAT_MIN_FRAC are DOUBLE's limits, where QB64pe's macOS build prints 0 (its last line)
+slice/s143_const_funcs	D-090: _ACOS(.2), TAN(.2) and TAN(1.5) are correctly rounded, where Apple's library is one unit in the last place off

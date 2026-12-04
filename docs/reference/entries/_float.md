@@ -31,6 +31,10 @@ On macOS (Apple silicon, planned) a `_FLOAT` has `DOUBLE`'s precision, as in QB6
 `1 / 3` stored in one gives `0.3333333333333333148`, where Windows and Linux give `0.3333333333333333333`.
 <!-- src: D-087 -->
 
+On macOS a `CONST` is computed with that precision too. `_FLOAT_MAX`, `_FLOAT_MIN` and `_FLOAT_MIN_FRAC` are
+`DOUBLE`'s limits there, where QB64pe gives 0.
+<!-- src: D-089 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

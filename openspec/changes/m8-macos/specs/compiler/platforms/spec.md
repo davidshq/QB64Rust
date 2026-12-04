@@ -81,3 +81,17 @@ rounding.
 - **WHEN** a program computes `a# * b# + c#` for values where one rounding and two roundings differ in the last
   bit
 - **THEN** it prints the same digits on macOS arm64 as on Windows x64
+
+### Requirement: Constants on macOS
+On macOS a `CONST` SHALL be computed as the program computes the same expression at run time there: a `_FLOAT` in
+64 bits, and a float stored in an integer beyond its range saturated, as arm64 converts. A math function's value
+SHALL be the correctly rounded `double`, with the warning of `DIVERGENCES-QB64PE.md` D-026 (D-090).
+`_FLOAT_MAX`, `_FLOAT_MIN` and `_FLOAT_MIN_FRAC` SHALL be `DOUBLE`'s limits (D-089).
+
+#### Scenario: A _FLOAT constant
+- **WHEN** a program with `CONST t## = 0.1 * 3` prints `_TOSTR$(t##)` on macOS
+- **THEN** it prints `0.3000000000000000444`, as QB64pe's build there, where Windows gives `0.3`
+
+#### Scenario: A float beyond _INTEGER64 in an integer lane
+- **WHEN** a program with `CONST s = 1E+30 OR 0` prints `s` on macOS
+- **THEN** it prints `-1`, as QB64pe's build there, where Windows gives `-9223372036854775808`

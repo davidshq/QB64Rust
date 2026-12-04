@@ -107,7 +107,15 @@ impl Checker<'_> {
                 Some(Err(_)) | None => return Err(format!("the type suffix `{s}`")),
             },
         };
-        let value = self.auto_expr(index, c.value)?;
+        // Where `_FLOAT` is a `double` (macOS), its limits are `DOUBLE`'s (`DIVERGENCES-QB64PE.md` D-089: QB64pe
+        // there reads the `_FLOAT` texts as infinite or 0 and gives 0).
+        let text = match (consteval::is_double(), c.name) {
+            (true, "_FLOAT_MIN") => auto_text("_DOUBLE_MIN"),
+            (true, "_FLOAT_MAX") => auto_text("_DOUBLE_MAX"),
+            (true, "_FLOAT_MIN_FRAC") => auto_text("_DOUBLE_MIN_FRAC"),
+            _ => c.value,
+        };
+        let value = self.auto_expr(index, text)?;
         let value = consteval::reread(value, true).map_err(reason)?;
         consteval::settle(value, suffix).map_err(reason)
     }
@@ -185,6 +193,12 @@ impl Checker<'_> {
             Ok(value)
         }
     }
+}
+
+/// The expression of the auto-included constant `name`.
+fn auto_text(name: &str) -> &'static str {
+    let (_, c) = auto_constant(name.as_bytes()).expect("an auto-included constant");
+    c.value
 }
 
 /// Why the evaluator did not compute a value.
