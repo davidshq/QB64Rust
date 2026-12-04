@@ -562,8 +562,10 @@
     "vscode:prepublish": "npm run compile",
     "package": "npm run stage && vsce package --target win32-x64",
     "package:linux": "npm run stage:linux && vsce package --target linux-x64",
+    "package:macos": "npm run stage:macos && vsce package --target darwin-arm64",
     "stage": "python scripts/stage_bundle.py",
-    "stage:linux": "python3 scripts/stage_bundle.py --target linux-x64"
+    "stage:linux": "python3 scripts/stage_bundle.py --target linux-x64",
+    "stage:macos": "python3 scripts/stage_bundle.py --target darwin-arm64"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

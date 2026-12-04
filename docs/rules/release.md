@@ -17,17 +17,18 @@ covers what happens at each merge into `main`.
   answers "no new version" at the start, these steps are skipped. Otherwise they come in this order:
   1. **Release candidate, before `just merge`.** Once the version is committed and the branch pushed,
      Claude starts `release-vsix.yml` by hand on the branch (`gh workflow run release-vsix.yml --ref
-     <branch>`). Started so, it publishes nothing and keeps the four files as the run's artifacts.
-  2. **Check the four files.** Claude scans each for private paths (human rule 2) and runs
+     <branch>`). Started so, it publishes nothing and keeps the six files as the run's artifacts.
+  2. **Check the six files.** Claude scans each for private paths (human rule 2) and runs
      `tools\licenses\check.py`. A fault is fixed on the branch, and the candidate is built again.
   3. **The clean-machine check**, only when packaging, installing or the toolchain download changed since
      the last release: on a Windows VM and a Linux VM with no QB64pe and no toolchain, install the `.vsix`
      and the compiler download, then build, run and debug a program. The user does the VS Code part.
-     When it is skipped, the release notes say so.
+     On macOS, which the project has no machine for, a person with a Mac on Apple silicon does the same
+     (OpenSpec change `m8-macos`, design D9). When it is skipped, the release notes say so.
   4. **`just merge`, then the merge into `main`.**
   5. **The tag.** The user pushes `v<version>` on the commit that passed `just merge`, since
      `release-vsix.yml` does not repeat the integration tests on a tag. Pushing a tag publishes, so it
      stays the user's step.
-  6. **Check the release.** Claude checks that the GitHub release has its four files and its notes.
+  6. **Check the release.** Claude checks that the GitHub release has its six files and its notes.
   7. **The website.** Claude publishes `..\qb64rust-website` at the tag (`gh workflow run pages.yml -f
      qb64rust_ref=v<version>`, in that repo), so that the site describes what people download.

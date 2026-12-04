@@ -11,15 +11,15 @@ There are two downloads. Both are on the [releases](https://github.com/davidshq/
 
 | You want | Download | Then go to |
 |---|---|---|
-| An editor, compiler and debugger in VS Code | `qb64rust-win32-x64-<version>.vsix` (Windows) or `qb64rust-linux-x64-<version>.vsix` (Linux) | Section 2 |
-| Only the compiler, for a command prompt or another editor | `qb64rust-win-x64-<version>.zip` (Windows) or `qb64rust-linux-x64-<version>.tar.gz` (Linux) | Section 3 |
+| An editor, compiler and debugger in VS Code | `qb64rust-win32-x64-<version>.vsix` (Windows), `qb64rust-linux-x64-<version>.vsix` (Linux) or `qb64rust-darwin-arm64-<version>.vsix` (Mac) | Section 2 |
+| Only the compiler, for a command prompt or another editor | `qb64rust-win-x64-<version>.zip` (Windows), `qb64rust-linux-x64-<version>.tar.gz` (Linux) or `qb64rust-macos-arm64-<version>.tar.gz` (Mac) | Section 3 |
 
 Most people want the first. The VS Code extension has the compiler inside it, so you never need both.
 
 What your machine needs:
 
-- Windows 10 version 1803 or later, 64-bit, or Linux x64 with glibc. Ubuntu 24.04 is the Linux that is tested.
-  There is no macOS release.
+- Windows 10 version 1803 or later, 64-bit, or Linux x64 with glibc, or a Mac with Apple silicon. Ubuntu 24.04 is
+  the Linux that is tested, and macOS 15 the macOS. An Intel Mac is not supported.
 - About 500 MB of free disk space.
 - For the extension, VS Code 1.100 or later.
 
@@ -47,6 +47,13 @@ sudo apt-get install lldb-20
 
 The lines for Fedora and Arch are in [MANUAL.md](MANUAL.md#on-linux).
 
+**On a Mac, also install Apple's build tools** once, if you have not. Builds use their `clang++`, and the debugger
+their `lldb-dap`:
+
+```
+xcode-select --install
+```
+
 ### Write your first program
 
 1. Open the Command Palette and run **QB64: New Project**.
@@ -65,13 +72,13 @@ You can also open any `.bas` file you already have. An existing program needs no
 Run **QB64: Build and Run** from the Command Palette, or use the run button at the top right of the editor.
 
 **On Windows, the first build asks to download the C++ toolchain.** Choose **Download**. It is llvm-mingw, a
-190 MB download that takes about 460 MB on disk. It is fetched once. On Linux nothing is downloaded. If a package
-is missing, the build says which one and offers a button that copies the install command.
+190 MB download that takes about 460 MB on disk. It is fetched once. On Linux and macOS nothing is downloaded. If a
+package or Apple's build tools are missing, the build says so and offers a button that copies the install command.
 
 **The first build takes about 40 seconds**, because it builds the runtime library once. Later builds reuse it and
 are much faster.
 
-The executable is written next to the source: `main.bas` becomes `main.exe` (`main` on Linux). It runs in that
+The executable is written next to the source: `main.bas` becomes `main.exe` (`main` on Linux and macOS). It runs in that
 folder, so it finds the files beside `main.bas`. The compiler's output is in the "QB64" output channel.
 
 ### Fix an error
@@ -130,6 +137,21 @@ cd qb64rust-<version>
 On Linux `toolchain install` downloads nothing. It checks that the packages are there and names any that are
 missing.
 
+### Install it on a Mac
+
+Install Apple's build tools with `xcode-select --install`, if you have not. Then unpack the download, and lift the
+mark macOS puts on a file downloaded with a browser (the compiler is not signed by Apple; [MANUAL.md](MANUAL.md#on-macos)
+says why):
+
+```
+tar -xzf qb64rust-macos-arm64-<version>.tar.gz
+xattr -dr com.apple.quarantine qb64rust-<version>
+cd qb64rust-<version>
+./qb64rust toolchain install
+```
+
+On macOS `toolchain install` downloads nothing. It checks that Apple's tools are there.
+
 ### Compile and run a program
 
 Save this as `hello.bas`:
@@ -145,7 +167,7 @@ qb64rust -x hello.bas
 hello.exe
 ```
 
-On Linux:
+On Linux and macOS:
 
 ```
 ./qb64rust -x hello.bas

@@ -23,7 +23,8 @@ Each word is in brackets, and one names the bits.
 
 The words, in this order: the system, `[WINDOWS]` or `[LINUX]`; on macOS `[MACOSX][LINUX]`, both; then
 `[32BIT]` or `[64BIT]`; then `[ARM]` on an ARM processor. So a program built on 64-bit Linux gives
-`[LINUX][64BIT]`. QB64Rust builds for Windows and Linux; the other words are QB64pe's, read in libqb.
+`[LINUX][64BIT]`, and one built on a Mac with Apple silicon `[MACOSX][LINUX][64BIT][ARM]`. QB64Rust builds for
+Windows x64, Linux x64 and macOS on Apple silicon; the words are QB64pe's, read in libqb.
 <!-- src: verification\v49_c_md5_os; read: libqb\internal\c\libqb.cpp:23604-23635 -->
 
 A program built with `--target wasm` gives `[WASM][32BIT]` ([The wasm target](../chapters/wasm-target.md)).

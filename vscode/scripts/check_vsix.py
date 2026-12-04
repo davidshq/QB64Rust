@@ -1,6 +1,7 @@
 """Checks a packaged .vsix against "Platform package contents" of spec editor/packaging (design D8 of the
-OpenSpec change extension-vsix): it targets win32-x64 or linux-x64 (design D8 of m7-linux), carries the qb64rust
-binary for it (`qb64rust.exe`, `qb64rust`; a Linux package holds no `.exe`), the copy of libqb with its
+OpenSpec change extension-vsix): it targets win32-x64, linux-x64 (design D8 of m7-linux) or darwin-arm64 (task 8.1
+of m8-macos), carries the qb64rust binary for it (`qb64rust.exe`, `qb64rust`; a Linux or macOS package holds no
+`.exe`), the copy of libqb with its
 licence, the crates' notice and the extension's licence, and carries no TypeScript file, no built object and
 no toolchain.
 
@@ -32,8 +33,11 @@ TARGET = "win32-x64"
 BINARIES = {
     "win32-x64": "extension/bundle/bin/qb64rust.exe",
     "linux-x64": "extension/bundle/bin/qb64rust",
+    "darwin-arm64": "extension/bundle/bin/qb64rust",
 }
-# What a Windows package holds; a Linux one the same with its own binary.
+# The targets whose package holds no `.exe`, by the name a problem gives them.
+UNIX_NAMES = {"linux-x64": "Linux", "darwin-arm64": "macOS"}
+# What a Windows package holds; a Linux or macOS one the same with its own binary.
 REQUIRED = [
     BINARIES[TARGET],
     "extension/bundle/libqb/Makefile",
@@ -49,9 +53,10 @@ FORBIDDEN_SUFFIXES = (".ts", ".o", ".a", ".map")
 TAG = re.compile(r"^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$")
 CARGO_TOML = PACKAGE_JSON.parents[1] / "Cargo.toml"
 ASSETS_PARAGRAPH = (
-    "Each `.vsix` is the VS Code extension, with the compiler inside: `win32-x64` for Windows, `linux-x64` for Linux."
-    " The `.zip` (Windows) and the `.tar.gz` (Linux) are the compiler alone, for a command line or another editor:"
-    " unpack one into a folder you can write to and read its `MANUAL.md`.\n"
+    "Each `.vsix` is the VS Code extension, with the compiler inside: `win32-x64` for Windows, `linux-x64` for Linux,"
+    " `darwin-arm64` for a Mac with Apple silicon. The `.zip` (Windows) and the `.tar.gz` files (Linux, macOS) are"
+    " the compiler alone, for a command line or another editor: unpack one into a folder you can write to and read"
+    " its `MANUAL.md`.\n"
 )
 
 
@@ -87,7 +92,7 @@ def cargo_version(text):
 
 def release_notes(compiler, extension):
     """The release's notes: the version's section of the compiler's changelog, then of the extension's, then what
-    the four assets are (design D8 of m6-compiler-download, D10 of m7-linux)."""
+    the six assets are (design D8 of m6-compiler-download, D10 of m7-linux, D10 of m8-macos)."""
     return (
         "## The compiler\n\n" + compiler + "\n## The VS Code extension\n\n" + extension + "\n" + ASSETS_PARAGRAPH
     )
@@ -106,10 +111,10 @@ def check_vsix(names, manifest):
             problems.append(f"must not be packaged: {n}")
         elif "/c_compiler/" in lower:
             problems.append(f"a toolchain file must not be packaged: {n}")
-        elif target == "linux-x64" and lower.endswith(".exe"):
-            problems.append(f"a Linux package must hold no .exe: {n}")
+        elif target in UNIX_NAMES and lower.endswith(".exe"):
+            problems.append(f"a {UNIX_NAMES[target]} package must hold no .exe: {n}")
     if target is None:
-        problems.append(f"the manifest does not target {' or '.join(BINARIES)}")
+        problems.append(f"the manifest does not target {', '.join(BINARIES)}")
     return problems
 
 

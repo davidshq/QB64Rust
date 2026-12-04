@@ -75,7 +75,8 @@ artifact. It downloads the QB64pe `v4.7.0-GLFW` Windows release (the version the
 caches it, including the runtime library QB64pe compiles on its first build. Checked locally 2026-10-03: the
 integration suite passes against that release freshly extracted (then 37 passing, none skipped, about a minute);
 2026-10-08, with the language server: 42 passing, or 37 passing and 5 pending without `QB64RUST_TEST_QB64RUST`.
-macOS and Linux are not in CI yet.
+Its jobs `linux` (`ubuntu-24.04`, under Xvfb) and `macos` (`macos-15`, Apple silicon) run the same tests but the
+integration suite on 1.100, without QB64pe, and package the `linux-x64` and `darwin-arm64` `.vsix`.
 
 The integration runner clears `ELECTRON_RUN_AS_NODE`, which is set in terminals inside VS Code and would start
 the test instance as plain Node.

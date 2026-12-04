@@ -321,14 +321,25 @@ sudo apt-get install lldb-20
 The lines for Fedora and Arch are in the compiler's manual (`MANUAL.md`, "On Linux"). **QB64: Install the C++
 Toolchain** runs `qb64rust toolchain install`, which says whether they are all there.
 
-**Without VS Code:** the same release has the compiler on its own, `qb64rust-win-x64-<version>.zip` and
-`qb64rust-linux-x64-<version>.tar.gz`, for a command prompt, a build script or another editor. Its manual
+**On a Mac with Apple silicon:** install `qb64rust-darwin-arm64-<version>.vsix` the same way. Nothing is downloaded
+there either: builds use Apple's `clang++` and the debugger its `lldb-dap`, both from the Xcode Command Line Tools
+(Xcode 16 or later). When they are missing, the first build says so and offers a button that copies the command
+that installs them:
+
+```
+xcode-select --install
+```
+
+**Without VS Code:** the same release has the compiler on its own, `qb64rust-win-x64-<version>.zip`,
+`qb64rust-linux-x64-<version>.tar.gz` and `qb64rust-macos-arm64-<version>.tar.gz`, for a command prompt, a build
+script or another editor. Its manual
 (`MANUAL.md`, inside the download) covers setting it up. The extension already carries this compiler, so you don't
 need both.
 
 ## Requirements
 
-Windows x64, or Linux x64 with glibc (Ubuntu 24.04 is the one tested). [QB64 Phoenix Edition](https://github.com/QB64-Phoenix-Edition/QB64pe) is optional (tested with 4.7.0):
+Windows x64, Linux x64 with glibc (Ubuntu 24.04 is the one tested), or macOS on Apple silicon (macOS 15 is the
+one tested). [QB64 Phoenix Edition](https://github.com/QB64-Phoenix-Edition/QB64pe) is optional (tested with 4.7.0):
 when it is found, `qb64rust` builds with its toolchain and looks for `DECLARE LIBRARY` files in its folder, and it
 is needed to build with QB64pe (`qb64rust.buildWith` set to `qb64pe`, or **Build with QB64pe**) and to format
 without `qb64rust`. Set `qb64rust.compilerPath` to `qb64pe.exe` (or to its folder), or put the QB64pe folder on
@@ -395,6 +406,7 @@ extensions. If another extension also claims `.bas`, choose which one wins with 
   running.
 - C++ compile errors (rare; usually a compiler bug) are not mapped to BASIC lines; see the "QB64" output channel
   (with QB64pe, also `internal\temp\compilelog.txt`).
-- Packages are released for Windows x64 and Linux x64 (glibc). macOS is postponed.
+- Packages are released for Windows x64, Linux x64 (glibc) and macOS on Apple silicon. An Intel Mac is not
+  supported.
 
 Requires VS Code 1.100 or later.

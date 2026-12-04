@@ -6,6 +6,13 @@ are released together under one version number.
 
 ## Unreleased
 
+- **macOS on Apple silicon.** `qb64rust-macos-arm64-<version>.tar.gz` builds, runs and debugs programs on a Mac
+  with an M1 or later, with Apple's `clang++` from the Xcode Command Line Tools (`xcode-select --install`); nothing
+  is downloaded. A program behaves as QB64pe's macOS build of it: `_OS$` is `[MACOSX][LINUX][64BIT][ARM]`, `$IF
+  LINUX` and `$IF MAC` are both true, a `_FLOAT` holds what a `DOUBLE` holds, and `DECLARE LIBRARY` finds
+  `.dylib` files. `SINGLE` and `DOUBLE` arithmetic gives the digits it gives on Windows and Linux. The download is
+  not signed by Apple: after unpacking it, run `xattr -dr com.apple.quarantine` on its folder (MANUAL, "On
+  macOS"). An Intel Mac is not supported.
 - **Language extensions, and the first one: `ENUM`, a checked type.** A file turns an extension on with a line
   `$EXTENSIONS:ENUM`, and a project with `[extensions]` in `qb64rust.toml`. An `ENUM` block names its members,
   written `Hue.Red`. Giving an enum a plain number or another enum's value is a compile error, and so is a

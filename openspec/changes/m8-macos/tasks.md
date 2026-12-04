@@ -114,14 +114,14 @@ folder and host name before it is put into the repository. The user answered the
       private path.
 - [ ] 8.4 Try the wasm target on macOS with an Emscripten SDK the runner installs. Done when it builds a
       console program, or the manual lists `--target wasm` as not supported on macOS.
-- [ ] 8.5 Documents: `README.md`, `vscode\README.md`, `QUICKSTART.md`, `MANUAL.md` (the macOS install, the
+- [x] 8.5 Documents: `README.md`, `vscode\README.md`, `QUICKSTART.md`, `MANUAL.md` (the macOS install, the
       quarantine command, the oldest macOS version), both `CHANGELOG.md` files, `docs\rules\release.md` (six
       files, the macOS line of the clean-machine check), and the reference page of `_OS$`. Done when
       `reference.py --check` passes and no document says macOS is postponed.
 
 ## 9. A person's session on a Mac
 
-- [ ] 9.1 Write the checklist `docs\todo\TODO-HUMAN.md` gets in place of "Add Mac compatability": install the
+- [x] 9.1 Write the checklist `docs\todo\TODO-HUMAN.md` gets in place of "Add Mac compatability": install the
       `.vsix` from a release candidate, note whether macOS asks anything, build and run a window program,
       hear a `PLAY`, type with the Command and Option keys, set a breakpoint, step, read a variable, and
       unpack the download from a browser. Done when the list is there and each line says what to report.

@@ -1,8 +1,10 @@
 """Writes and checks the compiler download (spec compiler/download; design D2 and D6 of the OpenSpec change
-m6-compiler-download, design D9 of m7-linux): qb64rust-win-x64-<version>.zip, or qb64rust-linux-x64-<version>.tar.gz.
+m6-compiler-download, design D9 of m7-linux): qb64rust-win-x64-<version>.zip, or qb64rust-linux-x64-<version>.tar.gz,
+or qb64rust-macos-arm64-<version>.tar.gz (task 8.1 of m8-macos).
 
---out <dir> [--platform win-x64|linux-x64] writes the download from the staged vscode/bundle/ (staged for that
-platform: `npm run package` on Windows, `stage_bundle.py --target linux-x64` on Linux) and the repository, the
+--out <dir> [--platform win-x64|linux-x64|macos-arm64] writes the download from the staged vscode/bundle/ (staged
+for that platform: `npm run package` on Windows, `stage_bundle.py --target linux-x64` on Linux, `--target
+darwin-arm64` on macOS) and the repository, the
 version taken from vscode/package.json:
 
     qb64rust-<version>/qb64rust.exe             bundle/bin/qb64rust.exe (qb64rust and bin/qb64rust on Linux)
@@ -20,7 +22,7 @@ repository (tools/licenses/check.py --zip or --tar).
 
 Exits with status 1, naming each problem, when a check fails.
 
-Usage: python vscode/scripts/package_download.py --out <dir> [--platform win-x64|linux-x64] | --check <file>
+Usage: python vscode/scripts/package_download.py --out <dir> [--platform win-x64|linux-x64|macos-arm64] | --check <file>
 """
 
 import argparse
@@ -43,7 +45,10 @@ VERSION = r"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"
 PLATFORMS = {
     "win-x64": (re.compile(rf"^qb64rust-win-x64-{VERSION}\.zip$"), "qb64rust.exe", "{}.zip"),
     "linux-x64": (re.compile(rf"^qb64rust-linux-x64-{VERSION}\.tar\.gz$"), "qb64rust", "{}.tar.gz"),
+    "macos-arm64": (re.compile(rf"^qb64rust-macos-arm64-{VERSION}\.tar\.gz$"), "qb64rust", "{}.tar.gz"),
 }
+# The line MANUAL.md must hold for the macOS download (spec compiler/download, "The manual names the step").
+QUARANTINE_LINE = "xattr -dr com.apple.quarantine qb64rust-<version>"
 COMMON = [
     "libqb/Makefile",
     "libqb/internal/c/qbx.cpp",
@@ -83,7 +88,11 @@ def entries(bundle, repo, platform="win-x64"):
     binary = bundle / "bin" / binary_name(platform)
     libqb = bundle / "libqb"
     notices = bundle / "THIRD-PARTY-NOTICES.txt"
-    stage = "`npm run package` in vscode/" if platform == "win-x64" else "`stage_bundle.py --target linux-x64`"
+    stage = {
+        "win-x64": "`npm run package` in vscode/",
+        "linux-x64": "`stage_bundle.py --target linux-x64`",
+        "macos-arm64": "`stage_bundle.py --target darwin-arm64`",
+    }[platform]
     for path, what in [
         (binary, "the staged binary"),
         (libqb / "internal" / "c" / "qbx.cpp", "the staged copy of libqb"),
@@ -151,7 +160,8 @@ def check_names(file_name, names, modes=None):
     platform, version = platform_of(file_name)
     if platform is None:
         return [
-            f"{file_name} is not named qb64rust-win-x64-<version>.zip or qb64rust-linux-x64-<version>.tar.gz"
+            f"{file_name} is not named qb64rust-win-x64-<version>.zip, qb64rust-linux-x64-<version>.tar.gz or "
+            "qb64rust-macos-arm64-<version>.tar.gz"
         ]
     top = top_folder(version)
     required = [binary_name(platform), *COMMON]
@@ -160,7 +170,7 @@ def check_names(file_name, names, modes=None):
     for n in sorted(names):
         lower = n.lower()
         folders = lower.split("/")[:-1]
-        if lower.endswith(FORBIDDEN_SUFFIXES) or (platform == "linux-x64" and lower.endswith(".exe")):
+        if lower.endswith(FORBIDDEN_SUFFIXES) or (platform != "win-x64" and lower.endswith(".exe")):
             problems.append(f"must not be packaged: {n}")
         elif any(f in folders for f in FORBIDDEN_FOLDERS):
             problems.append(f"must not be packaged: {n}")
@@ -193,6 +203,14 @@ def manual_problems(manual, rust):
     return [f"MANUAL.md lacks the install line of toolchain.rs: {line}" for line in wanted if line not in have]
 
 
+def macos_manual_problems(manual):
+    """Problems with MANUAL.md for the macOS download: it must give the command that lifts the quarantine, on a line
+    of its own (spec compiler/download, "The manual names the step")."""
+    if QUARANTINE_LINE in {line.strip() for line in manual.splitlines()}:
+        return []
+    return [f"MANUAL.md lacks the line that lifts the quarantine: {QUARANTINE_LINE}"]
+
+
 def check(path, licences=True):
     """Problems with the download at `path`; with `licences`, also the notices against the repository."""
     modes = None
@@ -207,10 +225,13 @@ def check(path, licences=True):
             names = set(z.namelist())
         option = "--zip"
     problems = check_names(path.name, names, modes)
+    manual = (REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8")
     problems += manual_problems(
-        (REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8"),
+        manual,
         (REPO / "crates" / "driver" / "src" / "toolchain.rs").read_text(encoding="utf-8"),
     )
+    if platform_of(path.name)[0] == "macos-arm64":
+        problems += macos_manual_problems(manual)
     if licences:
         result = subprocess.run(
             [sys.executable, str(REPO / "tools" / "licenses" / "check.py"), option, str(path)],

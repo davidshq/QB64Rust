@@ -5,6 +5,9 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
 
 ## Unreleased
 
+- **A package for macOS on Apple silicon**, `qb64rust-darwin-arm64-<version>.vsix`. Builds use Apple's `clang++`
+  and the debugger its `lldb-dap`, both from the Xcode Command Line Tools. When they are missing, the extension
+  says so and offers a button that copies `xcode-select --install`.
 - **Enums, the first language extension.** In a file that turns the extension on with `$EXTENSIONS:ENUM` (or a
   project with `[extensions]` in `qb64rust.toml`), `ENUM` blocks get colors, the outline, folding, hover,
   rename and completion of their members after the enum's name and a dot. A new project has the extensions on.

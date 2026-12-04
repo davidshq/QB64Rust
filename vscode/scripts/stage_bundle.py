@@ -2,7 +2,8 @@
 change extension-vsix):
 
 - bin/qb64rust.exe (--target win32-x64, the default) or bin/qb64rust (--target linux-x64, OpenSpec change m7-linux,
-  design D8), the release build of the new compiler for that platform (--binary, default
+  design D8; --target darwin-arm64, OpenSpec change m8-macos, task 8.1), the release build of the new compiler for
+  that platform (--binary, default
   target/release/qb64rust.exe or target/release/qb64rust);
 - libqb/, the copy of libqb: its tracked files only (`git ls-files libqb`), so the objects a build left in the
   working tree never ship;
@@ -17,7 +18,7 @@ change extension-vsix):
 The folder is deleted and written again on each run. Exits with status 1 and a message when something is
 missing.
 
-Usage: python vscode/scripts/stage_bundle.py [--target win32-x64|linux-x64] [--binary <qb64rust binary>]
+Usage: python vscode/scripts/stage_bundle.py [--target win32-x64|linux-x64|darwin-arm64] [--binary <qb64rust binary>]
 """
 
 import argparse
@@ -39,6 +40,7 @@ OVERRIDES = SCRIPTS / "licenses"
 TARGETS = {
     "win32-x64": ("x86_64-pc-windows-msvc", "qb64rust.exe"),
     "linux-x64": ("x86_64-unknown-linux-gnu", "qb64rust"),
+    "darwin-arm64": ("aarch64-apple-darwin", "qb64rust"),
 }
 DRIVER = "qb64rust-driver"
 LICENCE_FILE = re.compile(r"^(licen[cs]e|copying|unlicense)", re.IGNORECASE)
@@ -192,7 +194,7 @@ def stage(repo, out, binary, licence_out, overrides=OVERRIDES, crates=None, dirs
     if out.exists():
         shutil.rmtree(out)
     (out / "bin").mkdir(parents=True)
-    # copy2 keeps the binary's mode: on Linux its execute bits.
+    # copy2 keeps the binary's mode: on Linux and macOS its execute bits.
     shutil.copy2(binary, out / "bin" / TARGETS[target][1])
     count, libqb_id = copy_tracked(repo, "libqb", out)
     (out / LIBQB_ID).write_text(libqb_id + "\n", encoding="utf-8", newline="\n")

@@ -603,9 +603,22 @@ pub fn linkage_in(g: &[u8], dynamic: impl FnOnce() -> Result<Vec<u8>, String>, n
     Err(NmError::NotFound)
 }
 
+/// The linkage of the C name `name` from plain `nm` of a library on macOS, as the old compiler decides it there
+/// (`qb64pe.bas` 13977–14033, the `MacOSX` branches): no C++ names, since it does not demangle; a line ending in
+/// ` _name`, the C name as Mach-O writes it, is a C symbol; and no second run with `-D`.
+pub fn linkage_in_macos(out: &[u8], name: &str) -> Result<Linkage, NmError> {
+    let c = format!(" _{name}");
+    if lines(out).any(|l| l.ends_with(c.as_bytes())) {
+        Ok(Linkage::C)
+    } else {
+        Err(NmError::NotFound)
+    }
+}
+
 /// The toolchain's `nm`, run once per file and option in a compile.
 struct Nm {
     exe: Result<PathBuf, String>,
+    platform: Platform,
     runs: HashMap<(PathBuf, bool), Result<Vec<u8>, String>>,
 }
 
@@ -613,13 +626,15 @@ impl Nm {
     fn new(places: &Places) -> Nm {
         Nm {
             exe: places.nm.clone(),
+            platform: places.platform,
             runs: HashMap::new(),
         }
     }
 
-    /// `nm <file> [-D] --demangle -g`: its standard output, whatever its exit status (on an archive `-D` finds
-    /// nothing), as the old compiler reads it.
+    /// `nm <file> [-D] --demangle -g`, on macOS plain `nm <file>`: its standard output, whatever its exit status
+    /// (on an archive `-D` finds nothing), as the old compiler reads it.
     fn symbols(&mut self, file: &Path, dynamic: bool) -> Result<Vec<u8>, String> {
+        let macos = self.platform == Platform::MacOs;
         self.runs
             .entry((file.to_path_buf(), dynamic))
             .or_insert_with(|| {
@@ -629,8 +644,10 @@ impl Nm {
                 if dynamic {
                     cmd.arg("-D");
                 }
-                cmd.args(["--demangle", "-g"])
-                    .output()
+                if !macos {
+                    cmd.args(["--demangle", "-g"]);
+                }
+                cmd.output()
                     .map(|o| o.stdout)
                     .map_err(|e| format!("cannot run `{}`: {e}", exe.display()))
             })
@@ -784,9 +801,13 @@ pub fn resolve(fe: &mut Frontend, places: &Places) -> Resolved {
                     let shown = shown_file(written, &file);
                     for (p, e) in decls {
                         let g = nm.symbols(&file, false);
-                        let linkage = g
-                            .map_err(NmError::Run)
-                            .and_then(|g| linkage_in(&g, || nm.symbols(&file, true), &e.c_name));
+                        let linkage = g.map_err(NmError::Run).and_then(|g| {
+                            if places.platform == Platform::MacOs {
+                                linkage_in_macos(&g, &e.c_name)
+                            } else {
+                                linkage_in(&g, || nm.symbols(&file, true), &e.c_name)
+                            }
+                        });
                         match linkage {
                             Ok(l) => {
                                 resolved.linkage.insert(ProcId(qb64rust_base::to_u32(p)), l);
@@ -1364,6 +1385,29 @@ mod tests {
         assert_eq!(linkage_in(b"", dynamic, "d_add"), Ok(Linkage::C));
         let fails = || Err("no nm".to_string());
         assert_eq!(linkage_in(b"", fails, "x"), Err(NmError::Run("no nm".to_string())));
+    }
+
+    /// The old compiler's reading of plain `nm` on macOS (`qb64pe.bas` 13977–14033; task 4.2 of `m8-macos`): a C
+    /// name with Mach-O's `_`, a C++ name mangled and so never found. Written from `nm`'s form, not yet taken from
+    /// the runner.
+    #[test]
+    fn linkage_from_nm_on_macos() {
+        let lines = [
+            "",
+            "v37cpp.o:",
+            "0000000000000000 T __Z7cpp_addii",
+            "0000000000000010 T _c_add",
+            "                 U _printf",
+            "",
+        ];
+        let out = lines.join("\n");
+        let out = out.as_bytes();
+        assert_eq!(linkage_in_macos(out, "c_add"), Ok(Linkage::C));
+        assert_eq!(linkage_in_macos(out, "cpp_add"), Err(NmError::NotFound));
+        // A name that only ends another is not it.
+        assert_eq!(linkage_in_macos(out, "add"), Err(NmError::NotFound));
+        // The same name without Mach-O's `_` is not it.
+        assert_eq!(linkage_in_macos(b"0 T c_add\n", "c_add"), Err(NmError::NotFound));
     }
 
     #[test]

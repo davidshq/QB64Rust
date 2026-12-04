@@ -1688,7 +1688,7 @@ fn toolchain_path_names_each_source() {
 }
 
 /// The text of `/etc/os-release` of this machine names Debian or Ubuntu.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn on_debian() -> bool {
     qb64rust_driver::toolchain::install_command(qb64rust_driver::toolchain::os_release().as_deref())
         .is_some_and(|l| l.starts_with("sudo apt-get"))
@@ -1696,9 +1696,10 @@ fn on_debian() -> bool {
 
 /// Spec `compiler/toolchain`, "No g++ on Ubuntu" and "Install on Linux": with nothing on `PATH`, a build fails with
 /// exit status 1 naming `g++` and the install line, and so does `toolchain install`, which downloads nothing; `-z`
-/// still works (design D1 of `m7-linux`).
+/// still works (design D1 of `m7-linux`). Linux only: on macOS the toolchain is `xcrun`'s, whatever `PATH` holds, and
+/// a Mac without it cannot be made in a test (its unit tests are `macos_no_toolchain` in `toolchain.rs`).
 #[test]
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn linux_no_toolchain_found() {
     let d = scratch("linux-notoolchain");
     std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
@@ -1728,7 +1729,8 @@ fn linux_no_toolchain_found() {
 }
 
 /// Spec `compiler/toolchain`, "System on Linux": `toolchain path` prints the folder of the `g++` on `PATH`, then
-/// `system`; `toolchain install` says the system toolchain is used. Needs `g++`, `make` and `objcopy` on `PATH`.
+/// `system`; `toolchain install` says the system toolchain is used. Needs `g++`, `make` and `objcopy` on `PATH`. On
+/// macOS ("The system toolchain on macOS", "Tools present") the folder is that of the `clang++` `xcrun` names.
 #[test]
 #[cfg(unix)]
 fn linux_toolchain_path_is_the_system() {
@@ -1738,7 +1740,8 @@ fn linux_toolchain_path_is_the_system() {
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2, "{out}");
-    assert!(Path::new(lines[0]).join("g++").is_file(), "{out}");
+    let cxx = if cfg!(target_os = "macos") { "clang++" } else { "g++" };
+    assert!(Path::new(lines[0]).join(cxx).is_file(), "{out}");
     assert!(lines[1].starts_with("system:"), "{out}");
     // The headers of the packages are there when a build works, as on the machines that run these tests.
     let o = qb64rust(&d, &["toolchain", "install"]);
@@ -4649,9 +4652,9 @@ fn dap_without_a_toolchain() {
 
 /// `dap`, spec `editor/debug-adapter` scenario "No lldb-dap on Linux": a system toolchain on `PATH` but no `lldb-dap`
 /// or `lldb-dap-<n>`; `initialize` fails naming `lldb-dap` and the package, and `disconnect` ends the adapter with
-/// code 0.
+/// code 0. Linux only: on macOS `lldb-dap` is `xcrun`'s, whatever `PATH` holds (unit test `macos_lldb_dap_lookup`).
 #[test]
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn dap_without_lldb_dap_on_linux() {
     let d = scratch("dap-no-lldb-dap-linux");
     let bin = d.join("bin");
@@ -5109,6 +5112,33 @@ fn dap_stop_on_entry() {
     dap.event("exited");
     dap.ok("disconnect", json!({}));
     assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// Spec `editor/debug-adapter`, "A debug build can be debugged after its objects are gone" (task 5.2 of `m8-macos`):
+/// on macOS a debug build writes `<exe>.dSYM`, and with the build folder removed a breakpoint by line still stops
+/// there; a plain build removes the `.dSYM` and writes none.
+#[test]
+#[cfg(target_os = "macos")]
+#[ignore = "builds a program"]
+fn dap_debugs_from_the_dsym_on_macos() {
+    use serde_json::json;
+    let d = scratch("dap-dsym");
+    let exe = debug_build(&d, "dsym", "$CONSOLE:ONLY\nx = 1\nx = x + 1\nPRINT x\nSYSTEM\n");
+    let dsym = qb64rust_driver::build::dsym_path(&exe);
+    assert!(dsym.is_dir(), "no {}", dsym.display());
+    let mut folder = exe.clone().into_os_string();
+    folder.push(".qb64rust");
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut dap = dap_launch(&exe, &[], &[3], json!({}));
+    let (s, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("breakpoint", "Main module", 3));
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+    let o = qb64rust_build(&d, &["-q", "-x", "dsym.bas", "-o", exe.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    assert!(!dsym.exists(), "a plain build left {}", dsym.display());
 }
 
 /// "The stack in BASIC terms", "Variables" (each kind, a frame further down), "Evaluate in BASIC terms" (hover,

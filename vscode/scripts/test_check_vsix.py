@@ -34,7 +34,7 @@ class CheckVsix(unittest.TestCase):
     def test_universal_package(self):
         self.assertEqual(
             cv.check_vsix(set(cv.REQUIRED), "<PackageManifest />"),
-            ["the manifest does not target win32-x64 or linux-x64"],
+            ["the manifest does not target win32-x64, linux-x64, darwin-arm64"],
         )
 
     def test_linux_package(self):
@@ -52,6 +52,16 @@ class CheckVsix(unittest.TestCase):
                 "missing: extension/bundle/bin/qb64rust",
                 "a Linux package must hold no .exe: extension/bundle/bin/qb64rust.exe",
             ],
+        )
+
+    def test_macos_package(self):
+        # Spec editor/packaging, "The macOS package": bin/qb64rust, and no .exe (task 8.1 of m8-macos).
+        macos = MANIFEST.replace("win32-x64", "darwin-arm64")
+        names = set(cv.REQUIRED) - {cv.BINARIES["win32-x64"]} | {cv.BINARIES["darwin-arm64"]}
+        self.assertEqual(cv.check_vsix(names, macos), [])
+        self.assertEqual(
+            cv.check_vsix(names | {"extension/bundle/bin/qb64rust.exe"}, macos),
+            ["a macOS package must hold no .exe: extension/bundle/bin/qb64rust.exe"],
         )
 
     def test_main_reads_a_zip(self):

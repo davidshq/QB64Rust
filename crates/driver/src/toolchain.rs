@@ -94,6 +94,8 @@ pub enum Tool {
     Windres,
     Nm,
     LldbDap,
+    /// Apple's collector of a debug build's DWARF into a `.dSYM` (design D5 of `m8-macos`); run on macOS only.
+    Dsymutil,
 }
 
 impl Tool {
@@ -111,6 +113,7 @@ impl Tool {
                 Tool::Windres => "windres.exe",
                 Tool::Nm => "nm.exe",
                 Tool::LldbDap => "lldb-dap.exe",
+                Tool::Dsymutil => "dsymutil.exe",
             },
             Platform::Linux => match self {
                 Tool::Cxx => "g++",
@@ -121,6 +124,7 @@ impl Tool {
                 Tool::Windres => "windres",
                 Tool::Nm => "nm",
                 Tool::LldbDap => "lldb-dap",
+                Tool::Dsymutil => "dsymutil",
             },
             // Apple's tools. `objcopy` and `windres` are none of them, and a build runs neither there.
             Platform::MacOs => match self {
@@ -132,6 +136,7 @@ impl Tool {
                 Tool::Windres => "windres",
                 Tool::Nm => "nm",
                 Tool::LldbDap => "lldb-dap",
+                Tool::Dsymutil => "dsymutil",
             },
             Platform::Wasm => unreachable!("a toolchain is the host's (`Platform::toolchain`)"),
         }

@@ -122,6 +122,11 @@ Outside facts, checked on 2026-12-04:
   runs is in the repository; the macOS files come with task 6.3.
 - **This compiler's `_FLOAT` on macOS:** it is written as C++ `long double`, as QB64pe writes it
   (`crates\codegen-cpp`), so on Apple's arm64 it would be 64 bits, as QB64pe's is there.
+- **The oldest macOS** (checked 2026-12-04, for task 8.5): `qb64rust` itself runs on macOS 11.0 and later, the
+  default of Rust's `aarch64-apple-darwin` target (rustc book, "apple-darwin"). Xcode 16, whose `lldb-dap` the
+  debugger needs, requires macOS 14.5 or later (Apple's "Xcode 16 release notes"); that its Command Line Tools
+  need the same is a forum answer (Apple Developer Forums thread 768782). So the manual names 14.5 as the oldest
+  supported. A build on an older macOS with older tools is not tested.
 - **Signing.** On Apple silicon every executable must be signed at least ad hoc, and the linker does that when
   it links. A file downloaded with a browser gets the `com.apple.quarantine` attribute, and Gatekeeper then
   refuses a binary that is not notarized. `xattr -dr com.apple.quarantine` lifts it. Source: Apple Developer
@@ -357,7 +362,5 @@ because signing, Gatekeeper and Apple's toolchain are the parts no other role co
 
 ## Open Questions
 
-- Which macOS version is the oldest supported. It follows from the runner's SDK and is written into the
-  manual in task group 8.
 - Whether the wasm target's SDK is found on macOS as on Linux. It is tried in task group 8 and listed as not
   supported if it needs more than a path.

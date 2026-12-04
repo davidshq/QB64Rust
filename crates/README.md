@@ -212,6 +212,29 @@ cd /mnt/c/<the repository> && bash tools/linux/sync.sh
 cd ~/qb64rust && cargo build --release           # ~/qb64rust-full from the worktree QB64Rust-full
 ```
 
+## Building on macOS
+
+On macOS with Apple silicon the compiler builds and runs as on Linux (OpenSpec change `m8-macos`). The C++
+toolchain is Apple's (design D3 of `m8-macos`): `clang++`, `make` and `nm` as `xcrun` finds them, from the Xcode
+Command Line Tools or Xcode. `objcopy` is not needed. libqb's `Makefile` builds with `OS=osx` and takes the system's
+frameworks (OpenGL, Cocoa, CoreAudio), so there are no packages to install. The debugger takes the `lldb-dap` that
+`xcrun -f lldb-dap` names (Xcode 16 or later). On a Mac with neither:
+
+```
+xcode-select --install
+cargo build --release
+target/release/qb64rust -x prog.bas            # writes prog, no extension, as qb64pe does on macOS
+```
+
+Rust comes from `rustup`, as on Linux. An Intel Mac is not supported: a build there stops with the "not supported"
+message.
+
+**There is no Mac in the project** (design D9 of `m8-macos`). What only a Mac can show runs on GitHub's `macos-15`
+runner, through `.github/workflows/macos-suites.yml`, started by hand on a pushed branch:
+`gh workflow run macos-suites.yml --ref <branch> -f mode=run -f suite=corpus -f "list=--list tests/corpus/slice.list"`.
+Its modes are described at the top of the file. Files a run records come back in its artifact (`gh run download`),
+and are scanned for the runner's home folder and host name before they go into the repository.
+
 ## What the compiler supports
 
 What a program may use, and how it behaves, is in the merged specs under `openspec\specs\` (one home per

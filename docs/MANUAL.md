@@ -3,9 +3,10 @@
 This download is the QB64Rust compiler without the VS Code extension. It compiles programs written for
 QB64 Phoenix Edition 4.7.0 into executables from a command prompt, a build script or another editor:
 `qb64rust-win-x64-<version>.zip` for Windows, `qb64rust-linux-x64-<version>.tar.gz` for Linux (see "On Linux"
-below). QB64pe does not need to be installed. If you use VS Code, the extension (`qb64rust-win32-x64-<version>.vsix`
-or `qb64rust-linux-x64-<version>.vsix` on the same release page) has this compiler inside it, so you don't need this
-download as well.
+below), `qb64rust-macos-arm64-<version>.tar.gz` for a Mac with Apple silicon (see "On macOS"). QB64pe does not need
+to be installed. If you use VS Code, the extension (`qb64rust-win32-x64-<version>.vsix`,
+`qb64rust-linux-x64-<version>.vsix` or `qb64rust-darwin-arm64-<version>.vsix` on the same release page) has this
+compiler inside it, so you don't need this download as well.
 
 What each statement, function and metacommand does is in the
 [language reference](https://github.com/davidshq/QB64Rust/blob/main/docs/reference/README.md): a page per word,
@@ -13,10 +14,12 @@ a chapter per area of the language, and tables of the run-time errors and the re
 
 ## What you need
 
-- Windows 10 version 1803 or later, 64-bit (x64); or Linux x64 with glibc (see "On Linux").
+- Windows 10 version 1803 or later, 64-bit (x64); or Linux x64 with glibc (see "On Linux"); or macOS on Apple
+  silicon (see "On macOS"). An Intel Mac is not supported.
 - About 500 MB of disk space: 460 MB for the C++ toolchain, the rest for the compiler, its copy of libqb and the
-  objects it builds there.
-- A network connection once, to fetch the toolchain.
+  objects it builds there. On Linux and macOS the toolchain is the system's, and
+  only the rest is needed.
+- On Windows, a network connection once, to fetch the toolchain. Linux and macOS download nothing.
 
 ## Setting it up
 
@@ -93,6 +96,42 @@ cd qb64rust-<version>
 own (one with `bin/g++` and `bin/make`) can be given with `--toolchain-root <dir>` or `QB64RUST_TOOLCHAIN_ROOT`, as
 on Windows. A program behaves as QB64pe's Linux build of it does: the console prints a comma's spacing as Linux's
 QB64pe does, for instance, and `_OS$` is `[LINUX][64BIT]`.
+
+## On macOS
+
+The macOS download is for a Mac with Apple silicon (M1 or later). It works as the Linux one does, with these
+differences. The C++ toolchain is Apple's: `clang++`, `make` and `nm` from the Xcode Command Line Tools, or from
+Xcode. Nothing is downloaded. Install the tools once with:
+
+```
+xcode-select --install
+```
+
+`qb64rust toolchain install` checks that they are there, and prints this command when they are not. It never opens
+Apple's install dialog by itself. The debugger uses the `lldb-dap` of Xcode 16 or later, or of its Command Line
+Tools, which need macOS 14.5 or later. So macOS 14.5 is the oldest supported, and macOS 15 is the version that is
+tested.
+
+The compiler is not signed with an Apple Developer ID. macOS marks a file downloaded with a web browser as
+"quarantined", and then refuses to run a program from it that Apple has not checked. So after unpacking, lift the
+mark from the folder with `xattr`:
+
+```
+tar -xzf qb64rust-macos-arm64-<version>.tar.gz
+xattr -dr com.apple.quarantine qb64rust-<version>
+cd qb64rust-<version>
+./qb64rust -x hello.bas
+./hello
+```
+
+A file fetched with `curl` is not marked, and the `xattr` line then does nothing. The programs you build are
+linked on your Mac and run there without this step. A program you send to another Mac is marked there in the same
+way, and needs the same command.
+
+A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe treats macOS as a kind of Linux, so
+`$IF LINUX` and `$IF MAC` are both true, and `_OS$` is `[MACOSX][LINUX][64BIT][ARM]`. A `_FLOAT` holds what a
+`DOUBLE` holds, as in QB64pe's build there. `DECLARE LIBRARY` looks for `lib<name>.dylib` before
+`lib<name>.so`.
 
 ## Options
 

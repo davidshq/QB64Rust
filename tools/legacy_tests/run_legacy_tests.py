@@ -2811,11 +2811,18 @@ def verification_support(root: Path, name: str) -> list[Path]:
 
 
 # Built by verification/v37_lib/build_libs.py (git-ignored); the v37 programs name them. On Linux under the names
-# the old compiler's Linux build looks for (OpenSpec change m7-linux, task 3.5).
+# the old compiler's Linux build looks for (OpenSpec change m7-linux, task 3.5); on macOS the same, with the DLL a
+# .dylib (OpenSpec change m8-macos, task 4.3).
 V37_LIBRARIES = (
     ("v37c.a", "v37s.a", "v37o.o", "v37cpp.a", "v37dll.dll")
     if os.name == "nt"
-    else ("libv37c.a", "libv37s.a", "libv37o.o", "libv37cpp.a", "libv37dll.so")
+    else (
+        "libv37c.a",
+        "libv37s.a",
+        "libv37o.o",
+        "libv37cpp.a",
+        "libv37dll.dylib" if sys.platform == "darwin" else "libv37dll.so",
+    )
 )
 
 

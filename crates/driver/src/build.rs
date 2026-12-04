@@ -538,10 +538,17 @@ pub fn debug_path(exe: &Path) -> PathBuf {
 /// Builds the executable. The executable is linked inside the build folder (whose name has no spaces, see
 /// [`build_dir`]) and then moved to `exe`. On failure the build folder is kept and the make output is returned.
 pub fn build(roots: &Roots, build: &Path, exe: &Path, quiet: bool, settings: &Settings) -> Result<(), BuildError> {
-    // A wasm build writes two files, and an entry of the cache is one: it neither reuses nor fills the cache.
+    // A wasm build writes two files, and an entry of the cache is one: it neither reuses nor fills the cache. Nor
+    // does a debug build on macOS, whose debug information is a `.dSYM` folder beside the executable.
+    let macos = roots.platform() == Platform::MacOs;
     let cache = std::env::var_os(CACHE_ENV)
-        .filter(|_| !settings.uncached && roots.emsdk.is_none())
+        .filter(|_| !settings.uncached && roots.emsdk.is_none() && !(macos && settings.debug))
         .map(PathBuf::from);
+    // An earlier debug build's `.dSYM` would describe another executable, so every build on macOS removes it.
+    let dsym = dsym_path(exe);
+    if macos {
+        let _ = std::fs::remove_dir_all(&dsym);
+    }
     if settings.debug && settings.optimize && !quiet {
         println!("--debug: OptimizeCppProgram is left out, the program is built without optimisation");
     }
@@ -568,6 +575,30 @@ pub fn build(roots: &Roots, build: &Path, exe: &Path, quiet: bool, settings: &Se
         }
     }
     build_with_make(roots, build, exe, quiet, settings)?;
+    // On macOS the linker leaves the DWARF in the object files and writes only a map of them into the executable;
+    // `dsymutil` gathers it beside the executable, where `lldb` finds it once the build folder is gone (design D5 of
+    // `m8-macos`).
+    if macos && settings.debug {
+        let tool = roots.toolchain.tool(Tool::Dsymutil);
+        let out = Command::new(&tool)
+            .arg(exe)
+            .arg("-o")
+            .arg(&dsym)
+            .output()
+            .map_err(|e| format!("running {}: {e}", tool.display()))?;
+        if !out.status.success() {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the C++ toolchain's messages, shown as they are"
+            )]
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            return Err(BuildError::Other(format!(
+                "{} could not gather the debug information of {}: {stderr}",
+                tool.display(),
+                exe.display()
+            )));
+        }
+    }
     if let Some(dir) = &cache {
         // Keyed again after the build: `make` may have built missing libqb objects. Written under a name of its own
         // and renamed, so a parallel run never copies half a file; a failure only loses the cache entry.
@@ -586,6 +617,13 @@ pub fn build(roots: &Roots, build: &Path, exe: &Path, quiet: bool, settings: &Se
         }
     }
     Ok(())
+}
+
+/// Where `lldb` looks for an executable's debug information on macOS: `<exe>.dSYM` beside it (`hello.dSYM`).
+pub fn dsym_path(exe: &Path) -> PathBuf {
+    let mut name = exe.as_os_str().to_owned();
+    name.push(".dSYM");
+    PathBuf::from(name)
 }
 
 /// Sets a cache entry's modification time to now, so that it shows when the entry was last used: the test runner
@@ -2161,6 +2199,15 @@ mod tests {
         let now = std::fs::metadata(&entry).unwrap().modified().unwrap();
         assert!(now > old + std::time::Duration::from_secs(3_600));
         assert_eq!(std::fs::read(&entry).unwrap(), b"x");
+    }
+
+    #[test]
+    fn dsym_beside_the_executable() {
+        assert_eq!(dsym_path(Path::new("out/hello")), PathBuf::from("out/hello.dSYM"));
+        assert_eq!(
+            dsym_path(Path::new("a.b/hello.bin")),
+            PathBuf::from("a.b/hello.bin.dSYM")
+        );
     }
 
     /// A debug build and an unstripped one each have keys of their own.

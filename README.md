@@ -4,7 +4,7 @@ A new compiler, editor support and debugger for programs written for
 [QB64 Phoenix Edition](https://github.com/QB64-Phoenix-Edition/QB64pe) 4.7.0, written in Rust. You can edit,
 check, build, run and debug QB64 programs in VS Code, or compile them from a command prompt.
 
-The goal: a QB64 programmer installs one thing on Windows or Linux and gets an editor, a compiler and a
+The goal: a QB64 programmer installs one thing on Windows, Linux or a Mac and gets an editor, a compiler and a
 debugger.
 
 ## Features
@@ -28,7 +28,8 @@ debugger.
 
 ## Status
 
-- **Windows x64 and Linux x64 are released, as the VS Code extension and a compiler download** (from 0.3.0). macOS is postponed (a row in [SOMEDAY.md](docs/todo/SOMEDAY.md)).
+- **Windows x64, Linux x64 and macOS on Apple silicon are released, as the VS Code extension and a compiler
+  download** (Windows and Linux from 0.3.0). An Intel Mac is not supported.
 - The compiler accepts the QB64pe 4.7.0 dialect, apart from a few rare forms that give the error "not supported
   yet" (the "Known limits" of each release in [CHANGELOG.md](CHANGELOG.md)). Its output is checked against the old compiler's on thousands of
   programs: the test corpus, QB64pe's own tests and the measured behavior of each feature. Real programs such as
@@ -46,10 +47,12 @@ All downloads are on the [releases](https://github.com/davidshq/QB64Rust/release
 installing and a first program, see [QUICKSTART.md](docs/QUICKSTART.md).
 
 - **VS Code extension:** `qb64rust-win32-x64-<version>.vsix` for Windows, `qb64rust-linux-x64-<version>.vsix`
-  for Linux. It includes the compiler, a language server (errors as you type, outline, go to definition, rename,
-  completion), the formatter and the debugger. See [vscode/README.md](vscode/README.md).
+  for Linux, `qb64rust-darwin-arm64-<version>.vsix` for a Mac. It includes the compiler, a language server (errors
+  as you type, outline, go to definition, rename, completion), the formatter and the debugger. See
+  [vscode/README.md](vscode/README.md).
 - **Compiler on its own:** `qb64rust-win-x64-<version>.zip` for Windows, `qb64rust-linux-x64-<version>.tar.gz`
-  for Linux. Use it from a command prompt, a build script or another editor. See [MANUAL.md](docs/MANUAL.md).
+  for Linux, `qb64rust-macos-arm64-<version>.tar.gz` for a Mac. Use it from a command prompt, a build script or
+  another editor. See [MANUAL.md](docs/MANUAL.md).
   The extension already carries the compiler, so you don't need both.
 
 Building a program needs a C++ toolchain:
@@ -59,6 +62,9 @@ Building a program needs a C++ toolchain:
 - **On Linux** nothing is downloaded. Builds use the system's `g++` and the development packages libqb needs, and
   the debugger needs `lldb-dap` 20 or later. `qb64rust toolchain install` says what is missing. The install
   commands for Ubuntu, Debian, Fedora and Arch are in [MANUAL.md](docs/MANUAL.md#on-linux).
+- **On macOS** nothing is downloaded. Builds use Apple's `clang++` from the Xcode Command Line Tools, which
+  `xcode-select --install` installs, and the debugger uses their `lldb-dap`. The compiler is not signed by Apple,
+  so the download needs one command after unpacking ([MANUAL.md](docs/MANUAL.md#on-macos)).
 
 ## How it works
 
@@ -71,7 +77,7 @@ the tests are run.
 
 | File | What it holds |
 |---|---|
-| [ROADMAP-COMPLETED.md](docs/archived/ROADMAP-COMPLETED.md) | The project's purpose and its milestones: all closed but M8, macOS, which is postponed |
+| [ROADMAP-COMPLETED.md](docs/archived/ROADMAP-COMPLETED.md) | The project's purpose and its milestones: all closed but M8, macOS, which OpenSpec change `m8-macos` builds |
 | [STATUS.md](docs/todo/STATUS.md) | Where the project is now and what comes next |
 | [DECISIONS.md](docs/DECISIONS.md) | Every project decision, dated |
 | [GLOSSARY.md](docs/GLOSSARY.md) | Plain-language definitions of the compiler terms used here |
