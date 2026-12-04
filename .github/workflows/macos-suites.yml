@@ -1,0 +1,130 @@
+# Runs on macOS what only a Mac can show (openspec change m8-macos, design D9): the project has no Mac, so the
+# suites, the recordings and the measurements of the change run here, on GitHub's macos-15 runner (Apple silicon).
+# Started by hand only: gh workflow run macos-suites.yml --ref <branch> -f mode=<mode> -f suite=<suite> -f list=<...>
+#
+# Modes:
+#   probe   builds qb64pe at the reference commit (tools/macos/build_qb64pe.sh), notes the runner's macOS, Xcode
+#           and tools, then builds each .bas file named in `list` with qb64pe and runs it for at most 30 seconds.
+#           Its output and any file it writes beside itself (a _SAVEIMAGE picture) are kept.
+#   record  builds qb64pe and records `suite` with it (run_legacy_tests.py --record); `list` holds the runner's
+#           further arguments (program names, --list <file>, --platform <platform>). Keeps every recording the run
+#           added or changed.
+#   run     builds qb64rust (release) and judges `suite` with it; `list` as for record.
+#
+# The artifact holds the logs and the files. Before a file from it goes into the repository, it is scanned for the
+# runner's home folder and host name (CLAUDE.md, human rule 2).
+name: macOS suites
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: probe, record or run
+        type: choice
+        options: [probe, record, run]
+        default: probe
+      suite:
+        description: the runner's suite (record and run)
+        type: choice
+        options: [verification, corpus, compile, qbasic, format, all]
+        default: verification
+      list:
+        description: probe, the .bas files; record and run, the runner's further arguments
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      OUT: ${{ github.workspace }}/macos-out
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: mkdir -p "$OUT"
+
+      - name: The runner
+        run: |
+          {
+            sw_vers
+            uname -m
+            xcode-select -p
+            xcodebuild -version || true
+            xcrun --find clang++ && xcrun clang++ --version
+            xcrun --find make
+            xcrun --find nm
+            xcrun --find dsymutil || echo "no dsymutil"
+            xcrun --find lldb-dap || echo "no lldb-dap"
+          } 2>&1 | tee "$OUT/runner.txt"
+
+      - name: Build QB64pe at the reference commit
+        if: inputs.mode != 'run'
+        run: |
+          bash tools/macos/build_qb64pe.sh "$RUNNER_TEMP/qb64pe" || status=$?
+          cp "$RUNNER_TEMP/qb64pe/build.log" "$OUT/qb64pe-build.log" || true
+          exit ${status:-0}
+
+      - name: Build and run the programs with QB64pe
+        if: inputs.mode == 'probe'
+        env:
+          LIST: ${{ inputs.list }}
+        run: |
+          python3 - "$RUNNER_TEMP/qb64pe" $LIST <<'EOF' 2>&1 | tee "$OUT/probe.txt"
+          import os, pathlib, shutil, subprocess, sys
+          qb = pathlib.Path(sys.argv[1])
+          out = pathlib.Path(os.environ["OUT"])
+          for name in sys.argv[2:]:
+              src = pathlib.Path(name).resolve()
+              work = out / src.stem
+              work.mkdir(parents=True, exist_ok=True)
+              shutil.copy(src, work / src.name)
+              exe = work / src.stem
+              print(f"== {name}", flush=True)
+              build = subprocess.run([str(qb / "qb64pe"), "-x", str(work / src.name), "-o", str(exe)],
+                                     cwd=qb, capture_output=True, text=True)
+              (work / "compile.txt").write_text(build.stdout + build.stderr)
+              print(f"compile exit {build.returncode}", flush=True)
+              if not exe.exists():
+                  continue
+              try:
+                  run = subprocess.run([str(exe)], cwd=work, capture_output=True, text=True, timeout=30)
+                  (work / "stdout.txt").write_text(run.stdout)
+                  (work / "stderr.txt").write_text(run.stderr)
+                  print(f"run exit {run.returncode}", flush=True)
+              except subprocess.TimeoutExpired:
+                  print("run timed out after 30 seconds", flush=True)
+              exe.unlink()
+          EOF
+
+      - name: Record with QB64pe
+        if: inputs.mode == 'record'
+        env:
+          SUITE: ${{ inputs.suite }}
+          LIST: ${{ inputs.list }}
+        run: |
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --record --qb-root "$RUNNER_TEMP/qb64pe" --qb64 "$RUNNER_TEMP/qb64pe/qb64pe" --jobs 3 $LIST 2>&1 | tee "$OUT/record.txt" || true
+          git status --porcelain --untracked-files=all -- verification tests | tee "$OUT/changed.txt"
+          git status --porcelain --untracked-files=all -z -- verification tests | tr '\0' '\n' | cut -c4- | while read -r f; do
+            [ -f "$f" ] && mkdir -p "$OUT/files/$(dirname "$f")" && cp "$f" "$OUT/files/$f"
+          done
+
+      - name: Judge with qb64rust
+        if: inputs.mode == 'run'
+        env:
+          SUITE: ${{ inputs.suite }}
+          LIST: ${{ inputs.list }}
+        run: |
+          rustup toolchain install
+          cargo build --release --locked
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: macos-${{ inputs.mode }}-${{ github.run_id }}
+          path: macos-out
+          if-no-files-found: error
