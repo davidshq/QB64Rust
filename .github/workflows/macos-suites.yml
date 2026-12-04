@@ -11,6 +11,8 @@
 #           further arguments (program names, --list <file>, --platform <platform>). Keeps every recording the run
 #           added or changed.
 #   run     builds qb64rust (release) and judges `suite` with it; `list` as for record.
+#           record and run wait for the runner's `--platform macos` (m8-macos tasks): until then the runner takes
+#           any host but Windows for Linux, so record writes `.linux.*` files and run judges by Linux's recordings.
 #   pixel-format  builds and runs tools/macos/pixel_format.c: which OpenGL pixel formats the runner offers.
 #
 # The artifact holds the logs and the files. Before a file from it goes into the repository, it is scanned for the
@@ -34,6 +36,10 @@ on:
         description: probe, the .bas files; record and run, the runner's further arguments
         type: string
         default: ""
+      qb64pe_flags:
+        description: probe and record, settings given to qb64pe before its own arguments (-f:ExtraCppFlags=...)
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -44,6 +50,10 @@ jobs:
     timeout-minutes: 120
     env:
       OUT: ${{ github.workspace }}/macos-out
+    # bash with pipefail: with no shell named, a step's `... | tee` would report tee's exit code, not the runner's.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
@@ -76,6 +86,21 @@ jobs:
           cp "$RUNNER_TEMP/qb64pe/build.log" "$OUT/qb64pe-build.log" || true
           exit ${status:-0}
 
+      # Probe and record start qb64pe through this script, which puts the input qb64pe_flags first. It is named
+      # qb64pe, in a folder of its own, because the test runner knows the old compiler by that name.
+      - name: Start QB64pe with the flags asked for
+        if: inputs.mode == 'probe' || inputs.mode == 'record'
+        env:
+          FLAGS: ${{ inputs.qb64pe_flags }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/qb64pe-run"
+          {
+            echo '#!/bin/bash'
+            echo "exec \"$RUNNER_TEMP/qb64pe/qb64pe\" $FLAGS \"\$@\""
+          } > "$RUNNER_TEMP/qb64pe-run/qb64pe"
+          chmod +x "$RUNNER_TEMP/qb64pe-run/qb64pe"
+          tee "$OUT/qb64pe-run.txt" < "$RUNNER_TEMP/qb64pe-run/qb64pe"
+
       - name: Build and run the programs with QB64pe
         if: inputs.mode == 'probe'
         env:
@@ -92,7 +117,7 @@ jobs:
               shutil.copy(src, work / src.name)
               exe = work / src.stem
               print(f"== {name}", flush=True)
-              build = subprocess.run([str(qb / "qb64pe"), "-x", str(work / src.name), "-o", str(exe)],
+              build = subprocess.run([os.environ["RUNNER_TEMP"] + "/qb64pe-run/qb64pe", "-x", str(work / src.name), "-o", str(exe)],
                                      cwd=qb, capture_output=True, text=True)
               (work / "compile.txt").write_text(build.stdout + build.stderr)
               print(f"compile exit {build.returncode}", flush=True)
@@ -124,7 +149,7 @@ jobs:
           SUITE: ${{ inputs.suite }}
           LIST: ${{ inputs.list }}
         run: |
-          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --record --qb-root "$RUNNER_TEMP/qb64pe" --qb64 "$RUNNER_TEMP/qb64pe/qb64pe" --jobs 3 $LIST 2>&1 | tee "$OUT/record.txt" || true
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --record --qb-root "$RUNNER_TEMP/qb64pe" --qb64 "$RUNNER_TEMP/qb64pe-run/qb64pe" --jobs 3 $LIST 2>&1 | tee "$OUT/record.txt" || true
           git status --porcelain --untracked-files=all -- verification tests | tee "$OUT/changed.txt"
           git status --porcelain --untracked-files=all -z -- verification tests | tr '\0' '\n' | cut -c4- | while read -r f; do
             [ -f "$f" ] && mkdir -p "$OUT/files/$(dirname "$f")" && cp "$f" "$OUT/files/$f"
