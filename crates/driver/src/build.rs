@@ -1422,9 +1422,17 @@ fn program_makefile(platform: Platform, libqb: &Path, optimize: bool, debug: boo
              CXXLIBS += -Wl,--no-insert-timestamp\n",
             slash(libqb)
         ),
-        Platform::Linux | Platform::MacOs | Platform::Wasm => format!(
+        Platform::Linux | Platform::Wasm => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
              $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
+            slash(libqb)
+        ),
+        // Apple's `make` is GNU make 3.81, which has no `private` and reads it as a prerequisite. Without it the
+        // flags also reach these two targets' prerequisites, which are sources (`qbx.cpp`, `embedded.cpp`, the
+        // `temp` text files), not libqb's objects.
+        Platform::MacOs => format!(
+            "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
+             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
             slash(libqb)
         ),
     }
@@ -1593,6 +1601,14 @@ fn build_with_make(
     match platform {
         Platform::Windows | Platform::Linux | Platform::MacOs => {
             cmd.args(toolchain_make_args(&roots.toolchain));
+            // The SDK, which `clang++` started by its own path does not find by itself; a `SDKROOT` the user set
+            // stays.
+            if platform == Platform::MacOs
+                && std::env::var_os("SDKROOT").is_none()
+                && let Some(sdk) = crate::toolchain::macos_sdk()
+            {
+                cmd.env("SDKROOT", sdk);
+            }
         }
         // The host's `OS`, which decides how the `Makefile` writes commands and paths, and `WASM=y`, under which
         // its edits take Emscripten's flags and a Unix system's sources (design D4 of `wasm-console`). Nothing is
@@ -2169,6 +2185,12 @@ mod tests {
         assert!(
             program_makefile(Platform::Windows, Path::new("x/libqb"), true, false)
                 .contains("private CXXFLAGS += -O2 -fwrapv ")
+        );
+        // Apple's GNU make 3.81 has no `private`.
+        assert!(
+            program_makefile(Platform::MacOs, Path::new("x/libqb"), false, false).ends_with(
+                "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n"
+            )
         );
     }
 

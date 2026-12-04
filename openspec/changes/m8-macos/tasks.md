@@ -99,7 +99,7 @@ folder and host name before it is put into the repository. The user answered the
 
 - [ ] 7.1 A `macos` job on `macos-15` in `rust.yml`: tier 1, the CLI tests that build, and the slice list.
       Done when it passes on the branch.
-- [ ] 7.2 A `macos` job in `vscode-extension.yml`: the extension's unit and integration tests. Done when it
+- [x] 7.2 A `macos` job in `vscode-extension.yml`: the extension's unit and integration tests. Done when it
       passes on the branch, and `vscode\DEVELOPMENT.md` no longer says macOS is not in CI.
 
 ## 8. Packaging and release

@@ -228,9 +228,13 @@ pub fn toolchain(name: &str) -> PathBuf {
 }
 
 /// The folder of the toolchain a build uses, as `--toolchain-root` takes it: of a system toolchain the folder above
-/// the `bin` of its `g++` (`/usr`).
+/// the `bin` of its `g++` (`/usr`). On macOS `/usr`: Xcode keeps `make` and `clang++` in two folders, and
+/// `/usr/bin` has Apple's stubs of both, which start the selected Xcode's.
 pub fn toolchain_folder() -> PathBuf {
     use qb64rust_driver::toolchain::{Source, find};
+    if cfg!(target_os = "macos") {
+        return PathBuf::from("/usr");
+    }
     let found = find(qb64rust_base::Platform::host(), None, None).expect("a C++ toolchain");
     if found.source == Source::System {
         return found.folder.parent().map(Path::to_path_buf).unwrap_or(found.folder);

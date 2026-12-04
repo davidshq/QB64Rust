@@ -239,6 +239,13 @@ fn xcrun_find(name: &str) -> Option<PathBuf> {
     command_path("xcrun", &["-f", name]).filter(|p| p.is_file())
 }
 
+/// The macOS SDK's folder, as `xcrun --show-sdk-path` names it. A build gives it to `make` as `SDKROOT`: Apple's
+/// `clang++` started by its own path, not through the `/usr/bin` stub, does not know the SDK, which holds the C and
+/// C++ headers (`'cstddef' file not found` on the `macos-15` runner, 2026-12-04).
+pub fn macos_sdk() -> Option<PathBuf> {
+    command_path("xcrun", &["--sdk", "macosx", "--show-sdk-path"]).filter(|p| p.is_dir())
+}
+
 /// The path a command prints on its first line, when it succeeds.
 fn command_path(program: &str, args: &[&str]) -> Option<PathBuf> {
     let out = Command::new(program)
