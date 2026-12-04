@@ -148,8 +148,11 @@ jobs:
         env:
           SUITE: ${{ inputs.suite }}
           LIST: ${{ inputs.list }}
+        # --record is the corpus's; the verification suite records whenever the compiler is qb64pe.
         run: |
-          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --record --qb-root "$RUNNER_TEMP/qb64pe" --qb64 "$RUNNER_TEMP/qb64pe-run/qb64pe" --jobs 3 $LIST 2>&1 | tee "$OUT/record.txt" || true
+          record=""
+          [ "$SUITE" = corpus ] && record="--record"
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" $record --qb-root "$RUNNER_TEMP/qb64pe" --qb64 "$RUNNER_TEMP/qb64pe-run/qb64pe" --jobs 3 $LIST 2>&1 | tee "$OUT/record.txt" || true
           git status --porcelain --untracked-files=all -- verification tests | tee "$OUT/changed.txt"
           git status --porcelain --untracked-files=all -z -- verification tests | tr '\0' '\n' | cut -c4- | while read -r f; do
             [ -f "$f" ] && mkdir -p "$OUT/files/$(dirname "$f")" && cp "$f" "$OUT/files/$f"
