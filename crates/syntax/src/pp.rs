@@ -396,25 +396,28 @@ impl PpState {
     /// old compiler adds them at the first line of each pass, before any `$LET`). `WINDOWS`, `WIN` and `LINUX`
     /// follow the platform, as the old compiler's follow its own `_OS$` (`qb64pe.bas` 65–66; `m7-linux`). The
     /// wasm target is 32-bit, none of the three, and defines `WASM` as well (design D6 of `wasm-console`). On
-    /// the other targets `WASM` is not defined, as in QB64pe, so `$IF WASM` is false there.
+    /// the other targets `WASM` is not defined, as in QB64pe, so `$IF WASM` is false there. On macOS, which is
+    /// Apple silicon only, `_OS$` is `[MACOSX][LINUX][64BIT][ARM]`, so `LINUX`, `MAC`, `MACOSX` and `_ARM_` are
+    /// all true (`qb64pe.bas` 65–70; design, Context, of `m8-macos`).
     pub fn with_flags(flags: PpFlags) -> Self {
         let d = |n: &[u8], v: &[u8]| (n.to_vec(), v.to_vec());
-        let (win, linux, bits32, bits64): (&[u8], &[u8], &[u8], &[u8]) = match flags.platform {
-            Platform::Windows => (b"-1", b"0", b"0", b"-1"),
-            Platform::Linux => (b"0", b"-1", b"0", b"-1"),
-            Platform::Wasm => (b"0", b"0", b"-1", b"0"),
+        let [win, linux, mac, bits32, bits64, arm]: [&[u8]; 6] = match flags.platform {
+            Platform::Windows => [b"-1", b"0", b"0", b"0", b"-1", b"0"],
+            Platform::Linux => [b"0", b"-1", b"0", b"0", b"-1", b"0"],
+            Platform::MacOs => [b"0", b"-1", b"-1", b"0", b"-1", b"-1"],
+            Platform::Wasm => [b"0", b"0", b"0", b"-1", b"0", b"0"],
         };
         let mut defines = vec![
             d(b"WINDOWS", win),
             d(b"WIN", win),
             d(b"LINUX", linux),
-            d(b"MAC", b"0"),
-            d(b"MACOSX", b"0"),
+            d(b"MAC", mac),
+            d(b"MACOSX", mac),
             d(b"32BIT", bits32),
             d(b"64BIT", bits64),
             d(b"VERSION", VERSION),
             d(b"_QB64PE_", b"-1"),
-            d(b"_ARM_", b"0"),
+            d(b"_ARM_", arm),
         ];
         debug_assert_eq!(defines.len(), PRESETS);
         if flags.platform == Platform::Wasm {
@@ -925,11 +928,26 @@ mod tests {
     /// `wasm-console`).
     #[test]
     fn predefined_names_of_each_target() {
-        let names = ["WASM", "WIN", "WINDOWS", "LINUX", "MAC", "MACOSX", "32BIT", "64BIT"];
+        let names = [
+            "WASM", "WIN", "WINDOWS", "LINUX", "MAC", "MACOSX", "32BIT", "64BIT", "_ARM_",
+        ];
         let cases = [
-            (Platform::Windows, [false, true, true, false, false, false, false, true]),
-            (Platform::Linux, [false, false, false, true, false, false, false, true]),
-            (Platform::Wasm, [true, false, false, false, false, false, true, false]),
+            (
+                Platform::Windows,
+                [false, true, true, false, false, false, false, true, false],
+            ),
+            (
+                Platform::Linux,
+                [false, false, false, true, false, false, false, true, false],
+            ),
+            (
+                Platform::MacOs,
+                [false, false, false, true, true, true, false, true, true],
+            ),
+            (
+                Platform::Wasm,
+                [true, false, false, false, false, false, true, false, false],
+            ),
         ];
         for (platform, values) in cases {
             let s = PpState::with_flags(PpFlags::default().on(platform));

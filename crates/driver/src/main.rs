@@ -821,13 +821,23 @@ fn toolchain_command(args: &[std::ffi::OsString]) -> ExitCode {
             }
             Err(msg) => fail(&msg),
         },
+        Some("install") if args.len() == 1 && Platform::host() == Platform::MacOs => match toolchain::check_macos() {
+            Ok(line) => {
+                println!("{line}");
+                ExitCode::SUCCESS
+            }
+            Err(msg) => fail(&msg),
+        },
         Some("install") if args.len() == 1 => match toolchain::install() {
             Ok(_) => ExitCode::SUCCESS,
             Err(msg) => fail(&msg),
         },
         Some("install") if args.len() == 3 && args[1] == "--from-zip" => {
-            if Platform::host() == Platform::Linux {
-                return fail("--from-zip is for Windows: on Linux the system toolchain is used, nothing is installed");
+            if Platform::host().is_unix() {
+                return fail(&format!(
+                    "--from-zip is for Windows: on {} the system toolchain is used, nothing is installed",
+                    Platform::host().name()
+                ));
             }
             match toolchain::install_zip(Path::new(&args[2])) {
                 Ok(_) => ExitCode::SUCCESS,

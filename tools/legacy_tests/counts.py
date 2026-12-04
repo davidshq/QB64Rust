@@ -136,9 +136,10 @@ def verification_membership() -> list[str]:
         )
     ]
     # Programs of pass.list judged by our own reviewed output (OpenSpec change known-output, design D6).
-    # A <name>.linux.out.txt is the same program's output on Linux, not another program.
+    # A <name>.linux.out.txt or <name>.macos.out.txt is the same program's output on Linux or macOS, not another
+    # program.
     outputs = (VERIFICATION / "diverged").glob("*.out.txt")
-    diverged = len([p for p in outputs if not p.name.endswith(".linux.out.txt")])
+    diverged = len([p for p in outputs if not p.name.endswith((".linux.out.txt", ".macos.out.txt"))])
     if diverged:
         lines += [
             "",

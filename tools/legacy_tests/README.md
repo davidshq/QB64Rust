@@ -178,6 +178,21 @@ low 8 bits, standard input from a file and `QB64PE_NOPROMPT=y`. In a verificatio
   --qb64 target\debug\qb64rust.exe --platform wasm v30_g_iif_min_max`.
 - A run of more than about 25 programs goes to the suites VM (`check wasm-verification --where vm`).
 
+### macOS (`--platform macos`)
+
+`--platform macos` (OpenSpec change `m8-macos`, design D6) is the default on a Mac. A program is judged by its macOS
+file where there is one (`<name>.macos.output`, `.macos.err`, `.macos.out.txt`), else by its Linux file, else by
+the shared recording, with Linux's rules for libqb's words, the exit status and the log. Windows and Linux never
+read a macOS file.
+
+- `--record` on a Mac writes a macOS file only where the result differs from the file read without it, and
+  removes one the result no longer needs. The shared files and the Linux files are never written there.
+- Beside `known.linux.list`, which holds on macOS too, each suite may have `known.macos.list` in the same format.
+- A macOS file equal to the file read without it fails the run's check of the recordings, as a Linux file equal
+  to its shared one does (`equal_sidecars`).
+- The license files of the compile suite are `<name>.osx.license`.
+- macOS runs go on GitHub's runner, through `.github\workflows\macos-suites.yml`.
+
 ### Tests of the runner
 
 ```

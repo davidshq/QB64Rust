@@ -149,7 +149,7 @@ pub fn not_yet(word: &str) -> String {
 /// Reports what the program uses that `platform` does not have.
 pub fn check_target(program: &Program, platform: Platform, map: &SourceMap, diagnostics: &mut Diagnostics) {
     match platform {
-        Platform::Windows | Platform::Linux => {}
+        Platform::Windows | Platform::Linux | Platform::MacOs => {}
         Platform::Wasm => {
             let after = map
                 .files()

@@ -92,6 +92,34 @@ Outside facts, checked on 2026-12-04:
   (`store/ubyte`, `SINGLE max`: 0 on Windows, 255 on macOS); and integer literals take other C++ types where
   `long` is 64 bits (`fold/add`, `ULONG ULONG 5`: 4294967296 on Windows, 0 on macOS). The differential programs
   have no Linux recordings, so the third is not yet shown to be Linux's too.
+- **The `_FLOAT` verification programs under QB64pe's arm64 build** (record runs 47383712095 without and
+  47383716815 with `-f:ExtraCppFlags=-ffp-contract=off`, 2026-12-04). The 153 programs on the workflow's branch
+  that use `_FLOAT` or `##` all ran. Against what a Linux run reads (its Linux file, else Windows'), 28 differ
+  without the flag and 27 with it; 26 of the 27 differ from Windows' recording too. The flag changes one
+  program, `v20_a_slots`: `SQR(q) * SQR(q) - q` gives 1.23142981293689 with a fused multiply-add and 2, as on
+  Windows, without one (design D7). With the flag, the 27 are:
+  - 9 where `_FLOAT` is a `DOUBLE`: `v20_c_string_edges`, `v30_a_using_numbers`, `v45_a_auto`,
+    `v45_a_precision`, `v45_b_funcs`, `v45_sample` (9,500 lines), `v45_x35`, `v26_x114_auto_const_accepted` and
+    `v32_c_mk_cv` (`_TOSTR$` of 1/3 gives 0.3333333333333333148; `MKF$` holds a `DOUBLE`'s 8 bytes; the
+    largest `_FLOAT` is `DOUBLE`'s, so no `INF` comes from it).
+  - 2 where a copy of `_FLOAT` values loses some: `v41_i_float` (a whole array and a range copied to the start
+    give zeros) and `v41_m_float_members` (a variable copied to a member, and back, keeps the first value only).
+    QB64pe sizes a `_FLOAT` as 256 bits (`FLOATTYPE`, `source\utilities\type.bi` line 64), while `long double`
+    is 8 bytes on Apple's arm64. Which copy goes wrong through that mismatch is not yet traced.
+  - 3 where a float outside an integer type's range saturates on arm64: `v20_d_val` (`VAL` of 1e30 as
+    `_INTEGER64` gives 9223372036854775807), `v20_f_math_edges` and `v49_a_cast` (a negative value cast to an
+    unsigned type gives 0).
+  - 6 where Apple's C library prints or computes otherwise: `v22_f_functions`, `v58_f01_hyperbolic`,
+    `v58_f03_acosh_const` and `v20_b_result_types` differ in a last digit (`_ASIN(.5)` .5235987755982988 against
+    .523598775598299); `v30_g_iif_min_max` prints `nan` where glibc prints `-nan`; and `v58_f04_atanh_const`
+    equals Windows' recording, so its Linux file would be removed.
+  - 2 whose text is the same and whose line ends are LF, not CRLF: `v18_h_type_members`, `v35_c_dyn_kinds`.
+  - 1 that QB64pe does not compile on macOS: `v32_a_blocks`. The recording keeps no compiler output there,
+    so the reason is for task 6.3.
+  - 4 not yet traced: `v30_d_binary`, `v41_b_kinds`, `v52_b_math`, `v58_f06_g2d_const`.
+
+  QB64pe also writes a `<name>_start.command` beside each program it builds on macOS. Nothing from these
+  runs is in the repository; the macOS files come with task 6.3.
 - **This compiler's `_FLOAT` on macOS:** it is written as C++ `long double`, as QB64pe writes it
   (`crates\codegen-cpp`), so on Apple's arm64 it would be 64 bits, as QB64pe's is there.
 - **Signing.** On Apple silicon every executable must be signed at least ad hoc, and the linker does that when
@@ -280,7 +308,8 @@ step to each release. It can be added later without changing anything else here.
 - **[A race that only shows on ARM]** → D8.
 - **[`_FLOAT` on arm64]** → `long double` is 64 bits there. Task 1.4 runs the `_FLOAT` verification families
   first. If they fail, the change stops and the result goes to the user: it would need the software `_FLOAT`
-  on this platform, which is a design of its own.
+  on this platform, which is a design of its own. *Answered 2026-12-04:* they differ, and the user chose a
+  64-bit `_FLOAT` on macOS, as QB64pe's build there has (`DIVERGENCES-QB64PE.md` D-087).
 - **[Apple removes OpenGL]** → It is deprecated since macOS 10.14 and still shipped. QB64pe has the same
   exposure. Nothing is done here.
 - **[A third set of sidecars to keep]** → D6 keeps it small. The check that a sidecar adds something stops it

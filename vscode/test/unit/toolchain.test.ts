@@ -218,6 +218,28 @@ describe("on Linux (m7-linux, design D8)", () => {
         assert.match(other.seen[1], /^error: QB64: no C\+\+ toolchain found: .*\[Copy Install Command, Show Output\]$/);
         assert.ok(!other.seen.some((s) => s.startsWith("ask:")));
     });
+
+    it("a Mac without the Command Line Tools: no download offered, the message names xcode-select, a button copies it", async () => {
+        // The message of `toolchain.rs` `macos_missing_message`.
+        const reason =
+            "no C++ toolchain found: install Apple's Command Line Tools with `xcode-select --install`, or give a toolchain folder (with bin/clang++ and bin/make) with --toolchain-root <dir> or the environment variable QB64RUST_TOOLCHAIN_ROOT";
+        const { ui, seen } = stubUi(tc.DOWNLOAD, OK);
+        ui.platform = "darwin";
+        const copied: string[] = [];
+        ui.copy = (text) => {
+            copied.push(text);
+            return Promise.resolve();
+        };
+        assert.strictEqual(await tc.offerToolchain(ui, { found: false, reason, installable: true }), undefined);
+        await new Promise((r) => setImmediate(r));
+        assert.deepStrictEqual(seen, [`error: QB64: ${reason} [Copy Install Command, Show Output]`]);
+        assert.deepStrictEqual(copied, ["xcode-select --install"]);
+    });
+
+    it("a setting that names no toolchain names macOS's programs", async () => {
+        const found = await tc.findToolchain({ setting: "/opt/mine", binary: "/x/qb64rust", run: pathRun(INSTALLED).run, isToolchain: () => false, platform: "darwin" });
+        assert.match(found.found ? "" : found.reason, /bin.clang\+\+ or bin.make\./);
+    });
 });
 
 describe("install command", () => {

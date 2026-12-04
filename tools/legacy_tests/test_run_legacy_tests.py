@@ -2912,6 +2912,142 @@ class PlatformRecordings(CorpusFixture):
         self.assertFalse(rlt.skipped_on("linux", "varies: the sound device"))
 
 
+class MacOsRecordings(CorpusFixture):
+    """Recordings on macOS (delta spec testing/golden-corpus of OpenSpec change m8-macos, design D6): the macOS
+    sidecars before Linux's, known.macos.list, and a recording on macOS, with the compiler stood in for."""
+
+    OS = b"[MACOSX][LINUX][64BIT][ARM]\n"
+
+    def test_sidecar_names_and_order(self):
+        self.assertEqual(rlt.platform_sidecar(Path("g/p.output"), "macos").name, "p.macos.output")
+        self.assertEqual(rlt.platform_sidecar(Path("v/v01.out.txt"), "macos").name, "v01.macos.out.txt")
+        self.assertEqual(rlt.sidecar_platforms("macos"), ("macos", "linux"))
+        self.assertEqual(rlt.sidecar_platforms("linux"), ("linux",))
+        self.assertEqual(rlt.sidecar_platforms("windows"), ())
+        # Linux's rules: the exit code's low 8 bits, Linux's words at END, a Windows-only program skipped.
+        self.assertEqual(rlt.exit_code_on("macos", 4294967295), 255)
+        self.assertEqual(rlt.platform_neutral(b"Press enter to continue", "macos"), b"Press any key to continue")
+        self.assertTrue(rlt.skipped_on("macos", "windows: kernel32"))
+
+    def test_linux_result_holds_on_macos(self):
+        # "Linux's result holds on macOS": a .linux.output and no .macos.output.
+        self.sidecar("output", b" 1            2\n")
+        self.sidecar("linux.output", b" 1  2\n")
+        r = self.run_test(Tools(runs=[b" 1  2\n"]), platform="macos")
+        self.assertEqual(r.status, "PASS", r.detail)
+        self.assert_fail(self.run_test(Tools(runs=[b" 1            2\n"]), platform="macos"), "result")
+
+    def test_a_result_of_macos_alone(self):
+        # "A result of macOS alone": read on macOS, never on Linux or Windows.
+        self.sidecar("output", b"[WINDOWS][64BIT]\n")
+        self.sidecar("linux.output", b"[LINUX][64BIT]\n")
+        self.sidecar("macos.output", self.OS)
+        self.assertEqual(self.run_test(Tools(runs=[self.OS]), platform="macos").status, "PASS")
+        self.assert_fail(self.run_test(Tools(runs=[self.OS]), platform="linux"), "result")
+        self.assert_fail(self.run_test(Tools(runs=[self.OS]), platform="windows"), "result")
+        r = self.run_test(Tools(runs=[b"[LINUX][64BIT]\n"]), platform="linux")
+        self.assertEqual(r.status, "PASS", r.detail)
+
+    def test_a_macos_error_stands_for_the_linux_output(self):
+        # A sidecar of either kind stands for the program's recording, as on Linux.
+        self.sidecar("output", b"1\n")
+        self.sidecar("linux.output", b"1\n")
+        self.sidecar("macos.err", b"error\n")
+        r = self.run_test(Tools(rc=1, exe=False, compile_out=b"x.bas:1:1: error: no\n1 error\n"), platform="macos")
+        self.assertEqual((r.status, r.kind), ("PASS", "error"), r.detail)
+
+    def test_a_macos_file_that_adds_nothing(self):
+        # "A macOS file that adds nothing": equal to the Linux file, or with none to the shared one.
+        self.sidecar("output", b"1\n")
+        self.sidecar("linux.output", b"2\n")
+        same_as_linux = self.sidecar("macos.output", b"2\n")
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [same_as_linux])
+        # One that differs from the file read without it is kept, even when it equals the shared one.
+        same_as_linux.write_bytes(b"1\n")
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [])
+        # With no Linux file, the shared one is what is read without it.
+        for p in (self.group / "p.output", self.group / "p.linux.output", same_as_linux):
+            p.unlink()
+        self.sidecar("err", b"e\n")
+        same_as_shared = self.sidecar("macos.err", b"e\n")
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [same_as_shared])
+
+    def test_a_macos_output_beside_a_linux_error_adds_something(self):
+        # Linux fails to compile (.linux.err), macOS prints what Windows does: without the .macos.output a run on
+        # macOS reads .linux.err, so the file adds something, and the check keeps what --record wrote.
+        shared = self.sidecar("output", b"1\n")
+        self.sidecar("linux.err", b"error\n")
+        r = self.run_test(Tools(runs=[b"1\n"]), record=True, platform="macos")
+        self.assertIn("recorded new p.macos.output", r.detail)
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [])
+        self.assertEqual(self.run_test(Tools(runs=[b"1\n"]), platform="macos").status, "PASS")
+        self.assertEqual(shared.read_bytes(), b"1\n")
+
+    def test_same_result_as_linux_records_no_sidecar(self):
+        # "Same result as Linux": no .macos.output written, one left by an earlier recording removed, and neither
+        # the Linux file nor the shared one written.
+        shared = self.sidecar("output", b" 1            2\n")
+        linux = self.sidecar("linux.output", b" 1  2\n")
+        r = self.run_test(Tools(runs=[b" 1  2\n"]), record=True, platform="macos")
+        self.assertEqual((r.status, r.detail), ("PASS", ""))
+        self.sidecar("macos.output", b"old\n")
+        r = self.run_test(Tools(runs=[b" 1  2\n"]), record=True, platform="macos")
+        self.assertIn("removed p.macos.output", r.detail)
+        self.assertFalse((self.group / "p.macos.output").exists())
+        self.assertEqual((shared.read_bytes(), linux.read_bytes()), (b" 1            2\n", b" 1  2\n"))
+
+    def test_another_result_on_macos_records_a_sidecar_only(self):
+        shared = self.sidecar("output", b"[WINDOWS]\n")
+        r = self.run_test(Tools(runs=[self.OS]), record=True, platform="macos")
+        self.assertIn("recorded new p.macos.output", r.detail)
+        self.assertEqual((self.group / "p.macos.output").read_bytes(), self.OS)
+        self.assertEqual(shared.read_bytes(), b"[WINDOWS]\n")
+        self.assertFalse((self.group / "p.linux.output").exists())
+        r = self.run_test(Tools(runs=[self.OS], run_rc=3), record=True, platform="macos")
+        self.assert_fail(r, "record", "exit code 3 on macOS")
+
+    def test_a_verification_recording_falls_back_to_linux(self):
+        v = Path(self.tmp.name) / "v"
+        v.mkdir()
+        shared = v / "v01.out.txt"
+        shared.write_bytes(b"1\n")
+        self.assertEqual(rlt.expected_file(shared, "macos"), shared)
+        (v / "v01.linux.out.txt").write_bytes(b"2\n")
+        self.assertEqual(rlt.expected_file(shared, "macos"), v / "v01.linux.out.txt")
+        self.assertEqual(rlt.write_platform_expected(shared, b"2\n", platform="macos"), "")
+        self.assertEqual(rlt.write_platform_expected(shared, b"3\n", platform="macos"), "recorded new v01.macos.out.txt")
+        self.assertEqual(rlt.expected_file(shared, "macos"), v / "v01.macos.out.txt")
+        self.assertEqual(rlt.expected_file(shared, "linux"), v / "v01.linux.out.txt")
+
+    def test_a_windows_only_program_is_skipped_on_macos(self):
+        # "A Windows-only program": listed in the suite's known.macos.list as `windows`; the Linux list adds to it.
+        corpus = Path(self.tmp.name) / "lists"
+        corpus.mkdir()
+        (corpus / "known.macos.list").write_text("# programs\ng/p\twindows: kernel32\n", encoding="utf-8")
+        (corpus / "known.linux.list").write_text("g/q\tvaries: the sound device\n", encoding="utf-8")
+        known_failures = Path(self.tmp.name) / "known_failures.txt"
+        known_failures.write_text("", encoding="utf-8")
+        args = SimpleNamespace(known_failures=known_failures, corpus_root=corpus, platform="macos")
+        known, files = rlt.known_lists(args, verification=False)
+        self.assertEqual(known["corpus:g/p"], "windows: kernel32")
+        self.assertEqual(known["corpus:g/q"], "varies: the sound device")
+        self.assertIn(corpus / "known.macos.list", files)
+        args.platform = "linux"
+        self.assertNotIn("corpus:g/p", rlt.known_lists(args, verification=False)[0])
+        self.sidecar("output", b"1\n")
+        tools = Tools(runs=[b"1\n"])
+        run = SimpleNamespace(
+            qb64=Path("qb64rust.exe"), record=False, cpp_opt=False, copies=None, pass_cache=None, platform="macos"
+        )
+        with mock.patch.object(rlt, "run_proc", tools):
+            r = rlt.run_suite_test(
+                "corpus", self.bas, args=run, results=self.results, qb_root=self.clone, corpus_root=self.corpus,
+                known=known,
+            )
+        self.assertEqual((r[0].status, r[0].detail), ("SKIP", "windows: kernel32"))
+        self.assertEqual(tools.compiles, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
 

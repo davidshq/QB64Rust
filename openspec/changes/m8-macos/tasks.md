@@ -16,7 +16,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 1.3 On the runner, build and run with QB64pe a console program, a `SCREEN 13` program that saves its
       screen with `_SAVEIMAGE`, and a `PLAY` program. Done when `design.md`, "Context", says for each whether
       it ran, and whether a window opens there. If no window opens, stop and report to the user.
-- [ ] 1.4 On the runner, record with QB64pe the `_FLOAT` verification families and the differential programs,
+- [x] 1.4 On the runner, record with QB64pe the `_FLOAT` verification families and the differential programs,
       once with and once without `-ffp-contract=off`. Done when `design.md` says how many differ from the
       Windows recordings and why. If `_FLOAT` differs, stop and report to the user (design, "Risks").
 - [x] 1.5 On the runner, check that `xcrun -f lldb-dap` and `xcrun -f dsymutil` find a program, and note the
@@ -56,7 +56,7 @@ folder and host name before it is put into the repository. The user answered the
 
 ## 4. Libraries
 
-- [ ] 4.1 The macOS lookup in `crates\driver\src\library.rs` (`.dylib` before `.so` at each place; design D4).
+- [x] 4.1 The macOS lookup in `crates\driver\src\library.rs` (`.dylib` before `.so` at each place; design D4).
       Done when unit tests cover the three scenarios of the delta spec `language/external-libraries`,
       "Finding a library on macOS", on a temporary folder on Windows.
 - [ ] 4.2 `nm` on macOS: plain output, the name with a leading `_`, no demangling. Done when the linkage
@@ -68,7 +68,7 @@ folder and host name before it is put into the repository. The user answered the
 
 ## 5. The debugger
 
-- [ ] 5.1 `qb64rust dap` on macOS: the backend from `xcrun -f lldb-dap`, the error when there is none, and
+- [x] 5.1 `qb64rust dap` on macOS: the backend from `xcrun -f lldb-dap`, the error when there is none, and
       `FIRST_ARG` by platform and architecture (`$w0`) in `crates\dap\src\lib.rs`. Done when the unit tests
       beside `linux_lldb_dap` cover both, on Windows.
 - [ ] 5.2 Run `dsymutil` after the link of a debug build (design D5). Done when a CLI test on the runner
@@ -79,7 +79,7 @@ folder and host name before it is put into the repository. The user answered the
 
 ## 6. The test runner and the recordings
 
-- [ ] 6.1 `--platform macos` in `tools\legacy_tests\run_legacy_tests.py`: the sidecar chain macOS, Linux,
+- [x] 6.1 `--platform macos` in `tools\legacy_tests\run_legacy_tests.py`: the sidecar chain macOS, Linux,
       shared (design D6); `known.macos.list`; the check for a macOS file that adds nothing; `--record
       --platform macos`. Done when the runner's own tests cover each scenario of the delta spec
       `testing/golden-corpus`, on Windows.
@@ -107,7 +107,7 @@ folder and host name before it is put into the repository. The user answered the
 - [ ] 8.1 `npm run package:macos` (`stage_bundle.py`, `check_vsix.py`, `package.json`) and
       `package_download.py --platform macos-arm64`. Done when both checks pass on the runner and the `.vsix`
       and the tar hold the same `qb64rust`.
-- [ ] 8.2 The extension's toolchain message on macOS in `vscode\src\compiler\toolchain.ts`. Done when a unit
+- [x] 8.2 The extension's toolchain message on macOS in `vscode\src\compiler\toolchain.ts`. Done when a unit
       test covers the message and its button.
 - [ ] 8.3 A `macos` job in `release-vsix.yml`, needed by the publishing job. Done when a run started by hand
       on the branch keeps six files as artifacts, each passes `tools\licenses\check.py`, and none holds a

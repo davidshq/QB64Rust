@@ -6,7 +6,9 @@
 //! …); QB64pe's `internal\c\c_compiler` is one. On Linux the toolchain is the system's (design D1 of `m7-linux`):
 //! `g++`, `make` and `objcopy` found on `PATH`, or a folder with `bin/g++` and `bin/make` given by the option or the
 //! variable; nothing is downloaded, and what is missing is named with the distribution's packages
-//! ([`packages_message`]).
+//! ([`packages_message`]). On macOS it is Apple's (design D3 of `m8-macos`): `clang++`, `make` and `nm` as `xcrun`
+//! names them, or a folder with `bin/clang++` and `bin/make`; nothing is downloaded either
+//! ([`macos_missing_message`]).
 
 use crate::build;
 use qb64rust_base::Platform;
@@ -59,7 +61,8 @@ pub enum Source {
     Installed,
     /// The `internal\c\c_compiler` of the default clone, `..\QB64pe` next to the repository.
     Clone,
-    /// Linux: the system's programs, found on `PATH` (design D1 of `m7-linux`).
+    /// Linux: the system's programs, found on `PATH` (design D1 of `m7-linux`). macOS: Apple's, as `xcrun` names
+    /// them (design D3 of `m8-macos`).
     System,
 }
 
@@ -73,7 +76,9 @@ impl Source {
             Source::Qb64pe => "qb64pe: the toolchain of the QB64pe folder given",
             Source::Installed => "installed: the toolchain `qb64rust toolchain install` put in place",
             Source::Clone => "clone: the toolchain of the QB64pe clone next to the repository",
-            Source::System => "system: the system's g++, make and objcopy, found on PATH",
+            Source::System => {
+                "system: the system's C++ compiler and make (on Linux found on PATH, on macOS named by xcrun)"
+            }
         }
     }
 }
@@ -117,6 +122,17 @@ impl Tool {
                 Tool::Nm => "nm",
                 Tool::LldbDap => "lldb-dap",
             },
+            // Apple's tools. `objcopy` and `windres` are none of them, and a build runs neither there.
+            Platform::MacOs => match self {
+                Tool::Cxx => "clang++",
+                Tool::Cc => "clang",
+                Tool::Ar => "ar",
+                Tool::Objcopy => "objcopy",
+                Tool::Make => "make",
+                Tool::Windres => "windres",
+                Tool::Nm => "nm",
+                Tool::LldbDap => "lldb-dap",
+            },
             Platform::Wasm => unreachable!("a toolchain is the host's (`Platform::toolchain`)"),
         }
     }
@@ -129,7 +145,8 @@ pub struct Found {
     pub folder: PathBuf,
     pub source: Source,
     pub platform: Platform,
-    /// Linux: the folders of `PATH`, where a system toolchain's programs and `lldb-dap` are looked for.
+    /// Where a system toolchain's programs and `lldb-dap` are looked for: on Linux the folders of `PATH`, on macOS the
+    /// folders of the programs `xcrun` named.
     pub path: Vec<PathBuf>,
 }
 
@@ -176,6 +193,71 @@ pub fn missing_message() -> String {
         release_tag(),
         SIZE / 1_000_000
     )
+}
+
+/// The message of spec `compiler/toolchain`, "No toolchain found on macOS" (design D3 of `m8-macos`).
+pub fn macos_missing_message() -> String {
+    format!(
+        "no C++ toolchain found: install Apple's Command Line Tools with `xcode-select --install`, or give a \
+         toolchain folder (with bin/clang++ and bin/make) with --toolchain-root <dir> or the environment variable \
+         {ROOT_ENV}"
+    )
+}
+
+/// What `xcrun` named on macOS: the system toolchain's programs (design D3 of `m8-macos`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Xcrun {
+    cxx: PathBuf,
+    make: PathBuf,
+    nm: PathBuf,
+}
+
+/// Asks `xcrun` for Apple's `clang++`, `make` and `nm`: `None` when `xcode-select -p` names no folder or `xcrun`
+/// names none of them. `xcode-select -p` comes first because it never opens the system's install dialog, which a
+/// tool's stub in `/usr/bin` opens on a Mac without the tools (design D3 of `m8-macos`).
+fn xcrun_tools() -> Option<Xcrun> {
+    developer_folder()?;
+    Some(Xcrun {
+        cxx: xcrun_find("clang++")?,
+        make: xcrun_find("make")?,
+        nm: xcrun_find("nm")?,
+    })
+}
+
+/// The folder `xcode-select -p` names, when it is one.
+fn developer_folder() -> Option<PathBuf> {
+    command_path("xcode-select", &["-p"]).filter(|p| p.is_dir())
+}
+
+/// The program `xcrun -f <name>` names, when it is a file. Asked only after [`developer_folder`].
+fn xcrun_find(name: &str) -> Option<PathBuf> {
+    command_path("xcrun", &["-f", name]).filter(|p| p.is_file())
+}
+
+/// The path a command prints on its first line, when it succeeds.
+fn command_path(program: &str, args: &[&str]) -> Option<PathBuf> {
+    let out = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    // The first line, as bytes: a path on macOS is bytes, as `OsStr` takes it there.
+    let line = out.stdout.split(|&b| b == b'\n').next()?.trim_ascii();
+    if !out.status.success() || line.is_empty() {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        Some(PathBuf::from(std::ffi::OsStr::from_bytes(line)))
+    }
+    // Never run off Unix (`xcrun` is macOS's); a path that is not ASCII is not taken there.
+    #[cfg(not(unix))]
+    {
+        line.is_ascii()
+            .then(|| PathBuf::from(line.iter().map(|&b| char::from(b)).collect::<String>()))
+    }
 }
 
 /// The programs a system toolchain must have on `PATH` (spec `compiler/toolchain`, "Toolchain lookup").
@@ -323,6 +405,8 @@ struct Lookup {
     path: Vec<PathBuf>,
     /// Linux: the text of `/etc/os-release`.
     os_release: Option<Vec<u8>>,
+    /// macOS: what `xcrun` named ([`xcrun_tools`]).
+    xcrun: Option<Xcrun>,
 }
 
 /// A variable's value, with an empty one as unset.
@@ -356,7 +440,8 @@ fn path_folders() -> Vec<PathBuf> {
 /// Finds the toolchain for `platform` in the order of spec `compiler/toolchain` (design D4 of `m6-toolchain`, D1 of
 /// `m7-linux`): `--toolchain-root` (`toolchain_option`), `QB64RUST_TOOLCHAIN_ROOT`, then on Windows the
 /// `internal\c\c_compiler` of a QB64pe folder given by `--qb64pe-root` (`qb64pe_option`) or `QB64RUST_QB64PE_ROOT`,
-/// the installed toolchain, the default clone's, and on Linux the system's programs on `PATH`. A folder named by the
+/// the installed toolchain, the default clone's, on Linux the system's programs on `PATH`, and on macOS the programs
+/// `xcrun` names (design D3 of `m8-macos`). A folder named by the
 /// option or the variable must be a toolchain; the others count only when they are one. A QB64pe folder given must be
 /// one, as for a build ([`build::find_root`]), so that `toolchain path` and `dap` agree with it.
 pub fn find(
@@ -388,6 +473,18 @@ pub fn find(
             os_release: os_release(),
             ..Lookup::default()
         },
+        Platform::MacOs => {
+            let given = toolchain_option.map(Path::to_path_buf);
+            let variable = var(ROOT_ENV);
+            // `xcrun` is asked only when no folder is given.
+            let xcrun = (given.is_none() && variable.is_none()).then(xcrun_tools).flatten();
+            Lookup {
+                option: given,
+                variable,
+                xcrun,
+                ..Lookup::default()
+            }
+        }
         Platform::Wasm => unreachable!("a toolchain is the host's (`Platform::toolchain`)"),
     };
     find_in(platform, &places)
@@ -411,6 +508,7 @@ fn find_in(platform: Platform, p: &Lookup) -> Result<Found, String> {
             let (cxx, make) = match platform {
                 Platform::Windows => ("bin\\c++.exe", "bin\\mingw32-make.exe"),
                 Platform::Linux => ("bin/g++", "bin/make"),
+                Platform::MacOs => ("bin/clang++", "bin/make"),
                 Platform::Wasm => unreachable!("a toolchain is the host's (`Platform::toolchain`)"),
             };
             return Err(format!(
@@ -431,6 +529,24 @@ fn find_in(platform: Platform, p: &Lookup) -> Result<Found, String> {
         let cxx = on_path(&p.path, Tool::Cxx.file_name(platform)).unwrap_or_default();
         let folder = cxx.parent().map(Path::to_path_buf).unwrap_or_default();
         return Ok(found(&folder, Source::System));
+    }
+    if platform == Platform::MacOs {
+        let Some(x) = &p.xcrun else {
+            return Err(macos_missing_message());
+        };
+        // Each program from the folders `xcrun` named: Xcode keeps `make` and `lldb-dap` apart from `clang++`.
+        let mut path: Vec<PathBuf> = Vec::new();
+        for dir in [&x.cxx, &x.make, &x.nm].into_iter().filter_map(|t| t.parent()) {
+            if !path.iter().any(|d| d == dir) {
+                path.push(dir.to_path_buf());
+            }
+        }
+        return Ok(Found {
+            folder: path.first().cloned().unwrap_or_default(),
+            source: Source::System,
+            platform,
+            path,
+        });
     }
     let compiler = |q: &PathBuf| q.join("internal").join("c").join("c_compiler");
     let is_windows_toolchain = |d: &PathBuf| is_toolchain(d, platform);
@@ -453,10 +569,15 @@ fn find_in(platform: Platform, p: &Lookup) -> Result<Found, String> {
 /// `lldb-dap-20`), else `lldb-dap` on `PATH` (of a version not known by its name). A versioned one of the minimum comes
 /// before the plain name, which on Ubuntu 24.04 may be the distribution's older default (18). With none, the message
 /// names the package and [`LLDB_DAP_MINIMUM`]; with only older versioned ones, it names the newest of them too: one is
-/// not started, since 19's ends at the first value it reads (the review of the staged files, 2026-10-29).
+/// not started, since 19's ends at the first value it reads (the review of the staged files, 2026-10-29). On macOS
+/// see [`macos_lldb_dap`].
 pub fn lldb_dap(found: &Found, os_release: Option<&[u8]>) -> Result<PathBuf, String> {
-    if found.platform == Platform::Windows {
-        return Ok(found.tool(Tool::LldbDap));
+    match found.platform {
+        Platform::Windows => return Ok(found.tool(Tool::LldbDap)),
+        Platform::MacOs => {
+            return macos_lldb_dap(found, || developer_folder().and_then(|_| xcrun_find("lldb-dap")));
+        }
+        Platform::Linux | Platform::Wasm => {}
     }
     let name = Tool::LldbDap.file_name(found.platform);
     if matches!(found.source, Source::Option | Source::Variable) {
@@ -485,6 +606,23 @@ pub fn lldb_dap(found: &Found, os_release: Option<&[u8]>) -> Result<PathBuf, Str
     }
 }
 
+/// The `lldb-dap` on macOS (delta spec `editor/debug-adapter` of `m8-macos`): `bin/lldb-dap` of a toolchain folder
+/// given by the option or the variable, else the one `xcrun -f lldb-dap` names (`xcrun`, asked only then), else
+/// the message that Xcode 16 or its Command Line Tools provide it. Xcode 16.4 on the runner has one (task 1.5).
+fn macos_lldb_dap(found: &Found, xcrun: impl FnOnce() -> Option<PathBuf>) -> Result<PathBuf, String> {
+    if matches!(found.source, Source::Option | Source::Variable) {
+        let p = found.folder.join("bin").join("lldb-dap");
+        if p.is_file() {
+            return Ok(p);
+        }
+    }
+    xcrun().ok_or_else(|| {
+        "lldb-dap not found: `xcrun -f lldb-dap` names none; Xcode 16 or its Command Line Tools, or later, \
+         provide it (`xcode-select --install`)"
+            .to_string()
+    })
+}
+
 /// `qb64rust toolchain install` on Linux (spec `compiler/toolchain`, "Toolchain install"): downloads nothing; the
 /// system toolchain found and the headers of the packages ([`crate::cpp_errors::SYSTEM_HEADERS`]) looked for in
 /// `/usr/include` and `/usr/local/include`. The line to print when all are there, else the message of "No toolchain
@@ -508,6 +646,22 @@ pub fn check_system() -> Result<String, String> {
     Ok(format!(
         "the system toolchain is used, nothing to install: {}",
         found.folder.display()
+    ))
+}
+
+/// `qb64rust toolchain install` on macOS (spec `compiler/toolchain`, "Toolchain install on macOS"): downloads
+/// nothing. The line to print when `xcrun` names Apple's tools, with the `clang++` found, else the message of "No
+/// toolchain found on macOS".
+pub fn check_macos() -> Result<String, String> {
+    macos_install_line(find(Platform::MacOs, None, None))
+}
+
+/// [`check_macos`]'s answer for what the lookup found.
+fn macos_install_line(found: Result<Found, String>) -> Result<String, String> {
+    let found = found?;
+    Ok(format!(
+        "the system toolchain is used, nothing to install: {}",
+        found.tool(Tool::Cxx).display()
     ))
 }
 
@@ -886,7 +1040,7 @@ pub fn find_emsdk_from(
     let em = root.join("upstream").join("emscripten");
     let program = |name: &str| match host {
         Platform::Windows => em.join(format!("{name}.exe")),
-        Platform::Linux | Platform::Wasm => em.join(name),
+        Platform::Linux | Platform::MacOs | Platform::Wasm => em.join(name),
     };
     let emcc = program("emcc");
     let version_file = em.join("emscripten-version.txt");
@@ -921,7 +1075,7 @@ pub fn find_emsdk_from(
     // order when there are several.
     let node_name = match host {
         Platform::Windows => "node.exe",
-        Platform::Linux | Platform::Wasm => "bin/node",
+        Platform::Linux | Platform::MacOs | Platform::Wasm => "bin/node",
     };
     let mut versions: Vec<PathBuf> = std::fs::read_dir(root.join("node"))
         .map(|d| d.flatten().map(|e| e.path()).collect())
@@ -1359,6 +1513,7 @@ mod tests {
             clone: Some(qb64pe(&d.path().join("c"))),
             path: vec![first.clone(), second.clone()],
             os_release: Some(UBUNTU.as_bytes().to_vec()),
+            xcrun: None,
         };
         let got = find_in(Platform::Linux, &p).unwrap();
         assert_eq!((got.folder.clone(), got.source), (abs(&option), Source::Option));
@@ -1400,6 +1555,87 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("has no bin/g++ or bin/make"), "{err}");
+    }
+
+    /// The macOS order of spec `compiler/toolchain`, "Toolchain lookup on macOS" (design D3 of `m8-macos`): the
+    /// option, the variable, then the programs `xcrun` named, each from its own folder as Xcode keeps them.
+    #[test]
+    fn macos_lookup_order() {
+        let d = tempfile::tempdir().unwrap();
+        let folder = |n: &str| {
+            files(&d.path().join(n).join("bin"), &["clang++", "make"])
+                .parent()
+                .unwrap()
+                .to_path_buf()
+        };
+        let (option, variable) = (folder("o"), folder("v"));
+        let xcode = files(&d.path().join("toolchain"), &["clang++", "clang", "ar", "nm"]);
+        let developer = files(&d.path().join("developer"), &["make", "lldb-dap"]);
+        let mut p = Lookup {
+            option: Some(option.clone()),
+            variable: Some(variable.clone()),
+            xcrun: Some(Xcrun {
+                cxx: xcode.join("clang++"),
+                make: developer.join("make"),
+                nm: xcode.join("nm"),
+            }),
+            ..Lookup::default()
+        };
+        let got = find_in(Platform::MacOs, &p).unwrap();
+        assert_eq!((got.folder.clone(), got.source), (abs(&option), Source::Option));
+        assert_eq!(got.tool(Tool::Cxx), abs(&option).join("bin/clang++"));
+        p.option = None;
+        assert_eq!(find_in(Platform::MacOs, &p).unwrap().source, Source::Variable);
+        p.variable = None;
+        let got = find_in(Platform::MacOs, &p).unwrap();
+        assert_eq!((got.folder.clone(), got.source), (xcode.clone(), Source::System));
+        assert_eq!(got.tool(Tool::Cxx), xcode.join("clang++"));
+        assert_eq!(got.tool(Tool::Cc), xcode.join("clang"));
+        assert_eq!(got.tool(Tool::Ar), xcode.join("ar"));
+        assert_eq!(got.tool(Tool::Make), developer.join("make"));
+        assert_eq!(got.tool(Tool::Nm), xcode.join("nm"));
+        // No `objcopy` is looked for, and none is there.
+        assert!(!got.tool(Tool::Objcopy).exists());
+        // `toolchain install` (spec "Toolchain install on macOS"): with the tools, the `clang++` found and exit 0.
+        let line = macos_install_line(Ok(got)).unwrap();
+        assert_eq!(
+            line,
+            format!(
+                "the system toolchain is used, nothing to install: {}",
+                xcode.join("clang++").display()
+            )
+        );
+    }
+
+    /// No Command Line Tools (`xcrun` named nothing): the message names `xcode-select --install`, the option and the
+    /// variable, and no download (spec `compiler/toolchain`, "No toolchain found on macOS"); a folder given that is
+    /// not a toolchain names macOS's files.
+    #[test]
+    fn macos_no_toolchain() {
+        let err = find_in(Platform::MacOs, &Lookup::default()).unwrap_err();
+        assert_eq!(err, macos_missing_message());
+        assert!(err.contains("`xcode-select --install`"), "{err}");
+        assert!(err.contains("--toolchain-root") && err.contains(ROOT_ENV), "{err}");
+        assert!(
+            !err.contains("qb64rust toolchain install") && !err.contains("download"),
+            "{err}"
+        );
+        // `toolchain install` without them: the same message, as the failure (exit 1).
+        assert_eq!(
+            macos_install_line(find_in(Platform::MacOs, &Lookup::default())),
+            Err(macos_missing_message())
+        );
+        let d = tempfile::tempdir().unwrap();
+        let empty = files(&d.path().join("empty"), &[]);
+        let err = find_in(
+            Platform::MacOs,
+            &Lookup {
+                option: Some(empty),
+                ..Lookup::default()
+            },
+        )
+        .unwrap_err();
+        assert!(err.contains("has no bin/clang++ or bin/make"), "{err}");
     }
 
     /// The install line by `/etc/os-release` (design D1 of `m7-linux`): `ID`, then `ID_LIKE`.
@@ -1491,6 +1727,53 @@ mod tests {
         // Windows: the toolchain's, as before.
         let win = Found::in_folder(tools.clone(), Source::Installed, Platform::Windows);
         assert_eq!(lldb_dap(&win, None).unwrap(), tools.join("bin").join("lldb-dap.exe"));
+    }
+
+    /// The `lldb-dap` on macOS (delta spec `editor/debug-adapter` of `m8-macos`): a given folder's, else
+    /// `xcrun`'s answer, else the message naming Xcode 16; and the register of the first argument on arm64.
+    #[test]
+    fn macos_lldb_dap_lookup() {
+        let d = tempfile::tempdir().unwrap();
+        let given = files(&d.path().join("given/bin"), &["clang++", "make", "lldb-dap"]);
+        let xcode = d.path().join("Xcode/usr/bin/lldb-dap");
+        let system = Found {
+            folder: d.path().join("Xcode/usr/bin"),
+            source: Source::System,
+            platform: Platform::MacOs,
+            path: vec![],
+        };
+        // The system's: `xcrun`'s answer.
+        assert_eq!(macos_lldb_dap(&system, || Some(xcode.clone())).unwrap(), xcode);
+        // A folder given by the option or the variable: its own, and `xcrun` is not asked.
+        for source in [Source::Option, Source::Variable] {
+            let by = Found {
+                folder: given.parent().unwrap().to_path_buf(),
+                source,
+                ..system.clone()
+            };
+            assert_eq!(
+                macos_lldb_dap(&by, || panic!("xcrun asked")).unwrap(),
+                given.join("lldb-dap")
+            );
+        }
+        // A given folder without one: `xcrun`'s.
+        std::fs::remove_file(given.join("lldb-dap")).unwrap();
+        let by_option = Found {
+            folder: given.parent().unwrap().to_path_buf(),
+            source: Source::Option,
+            ..system.clone()
+        };
+        assert_eq!(macos_lldb_dap(&by_option, || Some(xcode.clone())).unwrap(), xcode);
+        // None: the message names lldb-dap and Xcode 16.
+        let err = macos_lldb_dap(&system, || None).unwrap_err();
+        assert!(
+            err.contains("lldb-dap") && err.contains("Xcode 16 or its Command Line Tools, or later"),
+            "{err}"
+        );
+        // The register of libqb's `error` argument: `w0` on arm64, whatever the system.
+        assert_eq!(qb64rust_dap::first_arg(false, true), "$w0");
+        assert_eq!(qb64rust_dap::first_arg(true, false), "$ecx");
+        assert_eq!(qb64rust_dap::first_arg(false, false), "$edi");
     }
 
     // The install, in process (design D7), from a zip of a fake toolchain given by a `file:///` URL: no test

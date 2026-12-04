@@ -68,7 +68,10 @@ export const DECLINED = `QB64: no C++ toolchain, so nothing was started. Install
 
 /** The programs a toolchain folder holds on a platform (as `toolchain.rs` `is_toolchain`). */
 function toolchainPrograms(platform: string): [string, string] {
-    return platform === "win32" ? ["c++.exe", "mingw32-make.exe"] : ["g++", "make"];
+    if (platform === "win32") {
+        return ["c++.exe", "mingw32-make.exe"];
+    }
+    return platform === "darwin" ? ["clang++", "make"] : ["g++", "make"];
 }
 
 /** Whether `folder` holds the programs a build runs (as `toolchain.rs` `is_toolchain`). */
@@ -151,15 +154,16 @@ export interface OfferUi {
 export const SHOW_OUTPUT = "Show Output";
 export const COPY_INSTALL = "Copy Install Command";
 
-/** The install line a Linux message names (`toolchain.rs` `packages_message`): the text in backquotes that starts
- * with `sudo `. */
+/** The install line a Linux or macOS message names (`toolchain.rs` `packages_message`, `macos_missing_message`):
+ * the text in backquotes that starts with `sudo `, or `xcode-select --install`. */
 export function installLine(message: string): string | undefined {
-    const m = /`(sudo [^`]+)`/.exec(message);
+    const m = /`(sudo [^`]+|xcode-select --install)`/.exec(message);
     return m ? m[1] : undefined;
 }
 
-/** On Linux (spec editor/packaging, "Linux without g++"; design D8 of m7-linux): the message, which names the
- * packages, with a button that copies the install line and one to the "QB64" output. Nothing is downloaded. */
+/** On Linux and macOS (spec editor/packaging, "Linux without g++", "Toolchain offer on macOS"; design D8 of
+ * m7-linux): the message, which names the packages or the Command Line Tools, with a button that copies the install
+ * line and one to the "QB64" output. Nothing is downloaded, and the command is not run. */
 function showPackages(ui: OfferUi, message: string): void {
     const line = installLine(message);
     const items = line ? [COPY_INSTALL, SHOW_OUTPUT] : [SHOW_OUTPUT];

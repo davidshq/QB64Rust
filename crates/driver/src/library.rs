@@ -152,7 +152,7 @@ pub fn find(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) 
 
 /// [`find`] with `places.root` as the only old compiler's folder.
 fn find_from(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) -> Result<Found, &'static str> {
-    if matches!(places.platform, Platform::Linux | Platform::Wasm) {
+    if matches!(places.platform, Platform::Linux | Platform::MacOs | Platform::Wasm) {
         return find_linux(kind, written, file_dir, places);
     }
     let (folder, x) = split(written);
@@ -256,6 +256,11 @@ fn split_linux(written: &str) -> (String, String, String) {
 ///
 /// The multiarch folders (`/usr/lib/x86_64-linux-gnu`) are not searched, as the old compiler does not search them
 /// (`SOMEDAY.md`, "QB64pe behaviours to review").
+///
+/// On macOS the same, with `lib<x>.<v>.dylib` and `lib<x>.dylib` before the shared objects at each place but
+/// `/usr/lib64/`, neither for `STATIC`; `/usr/lib/lib<x>.<v>.dylib` by the bare name adds no `-Wl,-rpath`, as the
+/// versioned shared object there adds none (`qb64pe.bas` 4642, 4716, 4760, 4834, 5045, 5092, 5122, 5169; design D4 of
+/// `m8-macos`).
 pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) -> Result<Found, &'static str> {
     let (folder, x, version) = split_linux(written);
     if x.is_empty() {
@@ -269,18 +274,36 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     let exists = |text: &str| places.linux_file(text).is_file();
     let versioned = (!version.is_empty()).then(|| format!("lib{x}.so.{version}"));
     let shared: Vec<String> = versioned.iter().cloned().chain([format!("lib{x}.so")]).collect();
+    let versioned_dylib = (!version.is_empty()).then(|| format!("lib{x}.{version}.dylib"));
+    let dylibs: Vec<String> = if places.platform == Platform::MacOs {
+        versioned_dylib
+            .iter()
+            .cloned()
+            .chain([format!("lib{x}.dylib")])
+            .collect()
+    } else {
+        Vec::new()
+    };
+    // The shared names at a place: on macOS the `.dylib`s first, but not under `/usr/lib64/`.
+    let shared_at = |lib64_place: bool| -> Vec<String> {
+        if lib64_place {
+            shared.clone()
+        } else {
+            dylibs.iter().chain(&shared).cloned().collect()
+        }
+    };
     let (a, o) = (format!("lib{x}.a"), format!("lib{x}.o"));
     let (lib64, lib) = ("/usr/lib64/", "/usr/lib/");
     if kind == LibraryKind::Dynamic {
         let relative = !is_absolute_text(&libpath);
         let mut steps: Vec<(String, String)> = Vec::new();
-        for n in &shared {
+        for n in &shared_at(false) {
             let text = format!("{libpath}{n}");
             let load = if relative { format!("./{text}") } else { text.clone() };
             steps.push((text, load));
         }
         for prefix in [lib64, lib] {
-            for n in &shared {
+            for n in &shared_at(prefix == lib64) {
                 let text = format!("{prefix}{libpath}{n}");
                 steps.push((text.clone(), text));
             }
@@ -291,7 +314,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
             .map(|(text, load)| (places.linux_file(&text), load));
         // By the bare name: from the old compiler's folder or the source's.
         let found = found.or_else(|| {
-            shared.iter().find_map(|n| {
+            shared_at(false).iter().find_map(|n| {
                 [places.linux_file(n), places.source_dir.join(n)]
                     .into_iter()
                     .find(|p| p.is_file())
@@ -301,7 +324,11 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
         let found = found.or_else(|| {
             [lib64, lib]
                 .into_iter()
-                .flat_map(|prefix| shared.iter().map(move |n| format!("{prefix}{n}")))
+                .flat_map(|prefix| {
+                    shared_at(prefix == lib64)
+                        .into_iter()
+                        .map(move |n| format!("{prefix}{n}"))
+                })
                 .find(|text| exists(text))
                 .map(|text| (places.linux_file(&text), text))
         });
@@ -324,7 +351,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     };
     if so {
         steps.extend(
-            shared
+            shared_at(false)
                 .iter()
                 .map(|n| (format!("{libpath}{n}"), Some(direct_rpath.clone()))),
         );
@@ -333,7 +360,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     for prefix in [lib64, lib] {
         if so {
             steps.extend(
-                shared
+                shared_at(prefix == lib64)
                     .iter()
                     .map(|n| (format!("{prefix}{libpath}{n}"), Some(format!("{prefix}{libpath}")))),
             );
@@ -342,7 +369,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     }
     // By the bare name.
     if so {
-        steps.extend(shared.iter().map(|n| (n.clone(), Some("./".to_string()))));
+        steps.extend(shared_at(false).iter().map(|n| (n.clone(), Some("./".to_string()))));
     }
     steps.extend([&a, &o].map(|n| (n.clone(), None)));
     if so {
@@ -350,6 +377,14 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     }
     steps.push((format!("{lib64}{a}"), None));
     if so {
+        if let Some(v) = &versioned_dylib
+            && places.platform == Platform::MacOs
+        {
+            steps.push((format!("{lib}{v}"), None));
+        }
+        if places.platform == Platform::MacOs {
+            steps.push((format!("{lib}lib{x}.dylib"), Some(lib.to_string())));
+        }
         if let Some(v) = &versioned {
             steps.push((format!("{lib}{v}"), None));
         }
@@ -935,6 +970,13 @@ mod tests {
             l
         }
 
+        /// The same layout for macOS's lookup, `sysroot` as `/`.
+        fn macos(files: &[&str]) -> Layout {
+            let mut l = Layout::new(files);
+            l.places.platform = Platform::MacOs;
+            l
+        }
+
         fn find(&self, kind: LibraryKind, written: &str) -> Result<Found, &'static str> {
             find(kind, written, &self.places.source_dir, &self.places)
         }
@@ -1193,6 +1235,66 @@ mod tests {
         );
         // An archive cannot be loaded.
         assert_eq!(dynamic("v37b"), Err("DYNAMIC LIBRARY not found"));
+    }
+
+    /// macOS's order (spec `language/external-libraries`, "Finding a library on macOS"; design D4 of `m8-macos`):
+    /// `lib<x>.<v>.dylib` and `lib<x>.dylib` before the shared objects at each place but `/usr/lib64/`, never for
+    /// `STATIC`.
+    #[test]
+    fn macos_dylibs_in_the_old_compilers_order() {
+        let l = Layout::macos(&[
+            "src/libv37s.dylib",
+            "src/libv37s.so",
+            "src/libv37s.1.dylib",
+            "src/libv37b.dylib",
+            "src/libv37b.a",
+            "sysroot/usr/lib64/libs64.dylib",
+            "sysroot/usr/lib/libz.dylib",
+            "sysroot/usr/lib/libz.so",
+        ]);
+        let src = dir_text(&l.places.source_dir);
+        let found = |kind, w: &str| l.find(kind, w).map(|f| (f.file.unwrap(), f.rpath));
+        let plain = LibraryKind::Plain;
+        // "A dylib beside the program": before the `.so`, with an rpath to the source's folder.
+        assert_eq!(
+            found(plain, "./v37s"),
+            Ok((l.path("src/libv37s.dylib"), Some(src.clone())))
+        );
+        // "STATIC skips dylibs".
+        assert_eq!(
+            found(LibraryKind::Static, "./v37b"),
+            Ok((l.path("src/libv37b.a"), None))
+        );
+        assert_eq!(
+            found(plain, "./v37b"),
+            Ok((l.path("src/libv37b.dylib"), Some(src.clone())))
+        );
+        // Under `/usr/lib/`, before its `.so`; under `/usr/lib64/` the old compiler looks for no `.dylib`.
+        assert_eq!(
+            found(plain, "z"),
+            Ok((l.path("sysroot/usr/lib/libz.dylib"), Some("/usr/lib/".to_string())))
+        );
+        assert_eq!(found(plain, "s64"), Err("LIBRARY not found"));
+        // "A versioned dylib", by `DYNAMIC`: the file the program loads.
+        let dynamic = |w: &str| {
+            l.find(LibraryKind::Dynamic, w)
+                .map(|f| (f.dll.unwrap(), f.dll_file.unwrap()))
+        };
+        assert_eq!(
+            dynamic("./v37s.1"),
+            Ok((format!("{src}libv37s.1.dylib"), l.path("src/libv37s.1.dylib")))
+        );
+        assert_eq!(
+            dynamic("./v37s"),
+            Ok((format!("{src}libv37s.dylib"), l.path("src/libv37s.dylib")))
+        );
+        // On Linux the same files give the `.so`, and no `.dylib` is looked for.
+        let linux = Layout::linux(&["src/libv37s.dylib", "src/libv37s.so"]);
+        let src = dir_text(&linux.places.source_dir);
+        assert_eq!(
+            linux.find(plain, "./v37s").map(|f| (f.file.unwrap(), f.rpath)),
+            Ok((linux.path("src/libv37s.so"), Some(src)))
+        );
     }
 
     #[test]

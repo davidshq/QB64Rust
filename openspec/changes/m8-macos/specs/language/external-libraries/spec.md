@@ -4,9 +4,10 @@
 
 ### Requirement: Finding a library on macOS
 On macOS the compiler SHALL look for each name as the old compiler does there (`qb64pe.bas` 4639 onwards, the
-`MacOSX` branches). At each place of the Linux lookup (the written path, `/usr/lib64/`, `/usr/lib/`, the bare
-name) it SHALL look first for `lib<name>.<version>.dylib` and `lib<name>.dylib`, neither for `STATIC`, then
-for the Linux names. A header is found as on Windows.
+`MacOSX` branches). At each place of the Linux lookup but `/usr/lib64/` (the written path, `/usr/lib/`, the
+bare name, and the bare name under `/usr/lib/`) it SHALL look first for `lib<name>.<version>.dylib` and
+`lib<name>.dylib`, neither for `STATIC`, then for the Linux names. Under `/usr/lib64/` it SHALL look for the
+Linux names only, as the old compiler does. A header is found as on Linux.
 
 #### Scenario: A dylib beside the program
 - **WHEN** `libv37s.dylib` lies beside the program on macOS and a plain block names `"./v37s"`
