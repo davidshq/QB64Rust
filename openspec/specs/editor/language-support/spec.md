@@ -107,3 +107,19 @@ the words SHALL be scoped the same in every file.
 #### Scenario: A variable named enum
 - **WHEN** a line is `x = enum + 1`
 - **THEN** `enum` is not scoped as a keyword
+
+### Requirement: Help on the word at the cursor
+The command "QB64: Open the Reference Page of the Word at the Cursor", bound to Shift+F1 in a QB64 editor and
+listed in its right-click menu, SHALL ask the language server for the page of the word at the cursor
+(`qb64rust/helpPage`) and open it in the browser. It SHALL link to the project's own website, never to the QB64pe
+wiki (`DECISIONS.md` 2026-12-01). A word with no page SHALL open nothing and say so in the status bar; without the
+language server the command SHALL say that it needs it. F1 SHALL stay VS Code's (the Command Palette), in a QB64
+editor too (user, 2026-12-03).
+
+#### Scenario: A built-in
+- **WHEN** the cursor is on `LEFT$` and Shift+F1 is pressed
+- **THEN** the page `docs/reference/left-str/` of the website opens in the browser
+
+#### Scenario: A variable
+- **WHEN** the cursor is on a variable `score` and Shift+F1 is pressed
+- **THEN** nothing opens, and the status bar says the word has no page

@@ -1096,11 +1096,17 @@ fn unused_procedures(prog: &Program, map: &SourceMap, main: FileId, inactive: &H
     }
 }
 
-/// `hides-shared` (design D7): the locals `check\decl.rs` found hiding a main-module `DIM SHARED` variable.
+/// `hides-shared` (design D7): the locals `check\decl.rs` and `check\places.rs` found hiding a main-module
+/// `DIM SHARED` variable or array.
 fn hides_shared(prog: &Program, map: &SourceMap, out: &mut Vec<Lint>) {
-    for &(span, _) in &prog.hidden_shared {
+    for &(span, id) in &prog.hidden_shared {
+        let what = if matches!(prog.var(id).shape, crate::Shape::Scalar) {
+            "variable"
+        } else {
+            "array"
+        };
         let msg = format!(
-            "this `{}` is a new local variable, which hides the `DIM SHARED` one of the main module",
+            "this `{}` is a new local {what}, which hides the `DIM SHARED` one of the main module",
             written(map, span)
         );
         out.push((span, HIDES_SHARED, msg));

@@ -114,13 +114,31 @@ event statements, and by a line number after `THEN` or `ELSE`. A line number SHA
 - **THEN** no `unused-label` warning is given
 
 ### Requirement: Local hiding a shared variable
-A `DIM` or `REDIM` in a SUB or FUNCTION that makes a new local variable with the name and type of a main-module
+A `DIM` or `REDIM` in a SUB or FUNCTION that makes a new local variable with the name of a main-module
 `DIM SHARED` variable SHALL get the warning ``this `<name>` is a new local variable, which hides the `DIM SHARED`
-one of the main module``, at the name in the `DIM` or `REDIM`.
+one of the main module``, at the name in the `DIM` or `REDIM`: a local of the shared variable's type, and a local
+of another type under the plain name, which that name then means in the procedure. A new local array, without a
+suffix, of a procedure's `DIM` or `REDIM` whose name a main-module `DIM SHARED name(…) AS type` has SHALL get the
+same warning with "a new local array". A `DIM` of the shared array's own name and type is that array, and SHALL get
+none. A shared variable or array declared with a suffix (`DIM SHARED marks%(3)`) is not hidden by a plain local,
+and SHALL get none.
 
 #### Scenario: A local DIM
 - **WHEN** the main module has `DIM SHARED score AS LONG` and a SUB has `DIM score AS LONG`
 - **THEN** the warning is given at `score` in the SUB's `DIM`
+
+#### Scenario: A local of another type
+- **WHEN** the main module has `DIM SHARED score AS LONG` and a SUB has `DIM score` or `DIM score AS STRING`
+- **THEN** the warning is given at `score` in the SUB's `DIM`
+
+#### Scenario: A local array
+- **WHEN** the main module has `DIM SHARED cells(3) AS LONG` and a SUB has `DIM cells(2) AS STRING`
+- **THEN** the warning ``this `cells` is a new local array, …`` is given at `cells` in the SUB's `DIM`; a SUB's
+  `DIM cells(3) AS LONG` gets none
+
+#### Scenario: A shared array with a suffix
+- **WHEN** the main module has `DIM SHARED marks%(3)` and a SUB has `DIM marks(2) AS STRING`
+- **THEN** no `hides-shared` warning is given
 
 #### Scenario: SHARED in the procedure
 - **WHEN** a SUB has `SHARED score` to use a main-module variable

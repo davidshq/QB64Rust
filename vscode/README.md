@@ -261,9 +261,16 @@ uses, so a use it shows is one the compiler resolved. The front end runs once pe
 such request after an edit (about a twentieth of a second on a program of 5,000 lines).
 
 - **Hover** on a name: a variable's type and where it lives (main module, shared, local to or a parameter of a
-  procedure), a constant's type and value, a procedure's header, a type's members, a member's type, a label's body.
-  On a built-in, its arguments and result from the built-in table, then the first sentence of its page in the
-  language reference. On a keyword such as `FOR` or `CASE`, that sentence alone.
+  procedure), a constant's type and value, a procedure's header with the comment lines just above it, a type's
+  members, a member's type, a label's body. On a built-in, its arguments and result from the built-in table, then
+  the first sentence of its page in the language reference and a link to the page on the project's website. On a
+  keyword such as `FOR` or `CASE`, that sentence and the link.
+- **Shift+F1** opens the page of the language reference of the word at the cursor, on the project's website, in
+  the browser; so does the same entry of the editor's right-click menu. F1 stays VS Code's Command Palette.
+- **Go to Symbol in Workspace** (Ctrl+T) finds the SUBs, FUNCTIONs, `TYPE`s and enums of the open programs, in
+  their files in the workspace folder.
+- **Quick fix** for the error of an extension a file does not turn on, such as `ENUM`: it adds the
+  `$EXTENSIONS:ENUM` line at the top of the file.
 - **Find All References** of a variable, constant, procedure, type, member or label, in every file of the program;
   a FUNCTION's include the assignments to its result.
   Two variables that differ by suffix (`a$`, `a%`), or that are local to different procedures, are kept apart.
@@ -277,8 +284,9 @@ such request after an edit (about a twentieth of a second on a program of 5,000 
 - **Completion** of the names seen at the cursor (a procedure's own locals and parameters, or the main module's,
   with the shared ones), procedures, constants, types, labels, built-ins and reserved words; after `p.` for a
   variable of a user type, that type's members. Right after an edit it offers the names found at the last run of the front end.
-- **Signature help** while you type a call's arguments: after `LEFT$(` or `CLS `, the built-in's form, and for a
-  SUB or FUNCTION of the program its header, with the argument under the cursor marked.
+- **Signature help** while you type a call's arguments: after `LEFT$(` or `CLS `, also after the `THEN` or
+  `ELSE` of a single-line `IF`, the built-in's form, and for a SUB or FUNCTION of the program its header, with the
+  argument under the cursor marked.
 - **Include links**: Ctrl+click the file name of an `$INCLUDE` to open the file.
 - **Snippets** for `SUB`, `FUNCTION`, `SELECT CASE`, `TYPE`, `FOR`, `DO`, `DO WHILE`, `IF` and `IF ELSE`: type the
   keyword and choose the snippet.
@@ -344,6 +352,7 @@ workspaces (folders opened from a remote repository without a local copy, e.g. o
 | `qb64rust.emsdkPath` | `""` | An Emscripten SDK folder for **Run in Browser** (an `emsdk` folder with release 7.0.0 installed and activated). Empty: the one `QB64RUST_EMSDK_ROOT` names, else the installed one. A machine setting: a workspace cannot set it. |
 | `qb64rust.buildWith` | `"auto"` | The compiler of Build, Build and Run and the build task: `auto` (`qb64rust` when it is found, else QB64pe), `qb64rust`, or `qb64pe`. |
 | `qb64rust.checkOnSave` | `true` | Check the program when a file is saved: with the language server when it runs, else with `qb64pe -z`. |
+| `qb64rust.checkWhileTyping` | `true` | Show syntax errors as you type. Off: errors come only from a check, on save or by **QB64: Check Program**, as in QB64pe's IDE with checking off. |
 | `qb64rust.checkTimeoutSeconds` | `30` | Stop a check or format that takes longer (a check by the language server: stop waiting for it). |
 | `qb64rust.runArguments` | `""` | Arguments for Run (the program sees them as `COMMAND$`). |
 | `qb64rust.noPrompt` | `false` | Run with `QB64PE_NOPROMPT=y`: untrapped runtime errors are printed instead of shown in a dialog. |

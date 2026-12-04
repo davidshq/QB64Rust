@@ -121,6 +121,11 @@
           "default": true,
           "description": "Check the program with the compiler (C++ generation only, no build) when a file is saved."
         },
+        "qb64rust.checkWhileTyping": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show syntax errors as you type. When off, errors come only from a check: when a file is saved (`#qb64rust.checkOnSave#`) or by **QB64: Check Program**, as QB64pe's IDE does with its checking turned off."
+        },
         "qb64rust.checkTimeoutSeconds": {
           "type": "number",
           "default": 30,
@@ -349,9 +354,28 @@
         "command": "qb64rust.convertTabs",
         "title": "Turn Tabs into Spaces",
         "category": "QB64"
+      },
+      {
+        "command": "qb64rust.help",
+        "title": "Open the Reference Page of the Word at the Cursor",
+        "category": "QB64"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "qb64rust.help",
+        "key": "shift+f1",
+        "when": "editorTextFocus && editorLangId == qb64rust"
       }
     ],
     "menus": {
+      "editor/context": [
+        {
+          "command": "qb64rust.help",
+          "when": "editorLangId == qb64rust",
+          "group": "navigation@100"
+        }
+      ],
       "commandPalette": [
         {
           "command": "qb64rust.build",
@@ -387,6 +411,10 @@
         },
         {
           "command": "qb64rust.convertTabs",
+          "when": "editorLangId == qb64rust"
+        },
+        {
+          "command": "qb64rust.help",
           "when": "editorLangId == qb64rust"
         },
         {

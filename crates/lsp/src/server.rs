@@ -17,7 +17,7 @@ use lsp_types::notification::{
 use lsp_types::request::{
     CodeActionRequest, CodeActionResolveRequest, Completion, DocumentLinkRequest, DocumentSymbolRequest,
     FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, PrepareRenameRequest, RangeFormatting, References,
-    Rename, Request as _, Shutdown, SignatureHelpRequest,
+    Rename, Request as _, Shutdown, SignatureHelpRequest, WorkspaceSymbolRequest,
 };
 use lsp_types::{
     CancelParams, CompletionList, CompletionOptions, CompletionParams, DidChangeTextDocumentParams,
@@ -50,6 +50,11 @@ pub const CHECK: &str = "qb64rust/check";
 /// `editor/language-server`, "Program notification"; design D8 of `include-file-program`).
 pub const PROGRAM: &str = "qb64rust/program";
 
+/// The request for the page of the language reference of the word at a position: `TextDocumentPositionParams`,
+/// answered with `{ url }`, or null when the word has no page (spec `editor/language-server`, "Reference page of
+/// a word"). The extension's Shift+F1 opens it.
+pub const HELP_PAGE: &str = "qb64rust/helpPage";
+
 /// The name of the file the fixes are set in (spec `compiler/fixes`), watched by the client.
 pub const SETTINGS_FILE: &str = "qb64rust.toml";
 
@@ -67,6 +72,7 @@ pub fn capabilities() -> ServerCapabilities {
     ServerCapabilities {
         text_document_sync: Some(TextDocumentSyncKind::FULL.into()),
         document_symbol_provider: Some(lsp_types::OneOf::Left(true)),
+        workspace_symbol_provider: Some(lsp_types::OneOf::Left(true)),
         folding_range_provider: Some(true.into()),
         definition_provider: Some(lsp_types::OneOf::Left(true)),
         hover_provider: Some(HoverProviderCapability::Simple(true)),
@@ -93,10 +99,13 @@ pub fn capabilities() -> ServerCapabilities {
         document_formatting_provider: Some(lsp_types::OneOf::Left(true)),
         document_range_formatting_provider: Some(lsp_types::OneOf::Left(true)),
         // The two rewrites of the formatter (OpenSpec change `format-statement-lines`, design D8): listed from the
-        // last parse, their edit made on resolve.
+        // last parse, their edit made on resolve. The quick fix that adds an `$EXTENSIONS` line comes with its edit.
         code_action_provider: Some(lsp_types::CodeActionProviderCapability::Options(
             lsp_types::CodeActionOptions {
-                code_action_kinds: Some(vec![lsp_types::CodeActionKind::REFACTOR_REWRITE]),
+                code_action_kinds: Some(vec![
+                    lsp_types::CodeActionKind::REFACTOR_REWRITE,
+                    lsp_types::CodeActionKind::QUICKFIX,
+                ]),
                 resolve_provider: Some(true),
                 work_done_progress_options: lsp_types::WorkDoneProgressOptions::default(),
             },
@@ -152,7 +161,8 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
     let params: InitializeParams = serde_json::from_value(params).map_err(|e| e.to_string())?;
     // The client's `initializationOptions` (design D6): `encoding`, VS Code's encoding id for documents the client
     // says nothing about and for files read from disk; `includeRoot`, where included files are looked up after the
-    // including file's folder (empty: the server's default). Both optional.
+    // including file's folder (empty: the server's default); `checkWhileTyping`, false to publish no diagnostics
+    // after a parse, only after a check (spec "Diagnostics while typing"). All optional.
     let options = params.initialization_options.unwrap_or_default();
     let result = serde_json::json!({
         "capabilities": capabilities(),
@@ -191,6 +201,7 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
     let jobs = start_worker(events, hooks);
     let mut server = Server::new(conn, jobs, root, default);
     server.format = format;
+    server.while_typing = options.get("checkWhileTyping").and_then(Value::as_bool).unwrap_or(true);
     server.folders = folders;
     server.rewritable = rewritable;
     server.excluded = excluded;
@@ -560,6 +571,9 @@ struct Server {
     shutdown: bool,
     /// The layout settings of formatting, from the client (`format_settings`).
     format: Settings,
+    /// Whether a parse after an edit publishes its diagnostics; when false only a check does (the client's
+    /// `checkWhileTyping`).
+    while_typing: bool,
     /// Counts every open, change and change of encoding of any document, so that a document closed and opened again
     /// never takes a version it had before (`Doc::version`).
     versions: u64,
@@ -615,6 +629,7 @@ impl Server {
             published: HashMap::new(),
             shutdown: false,
             format: Settings::default(),
+            while_typing: true,
             versions: 0,
             indexes: HashMap::new(),
             index_jobs: HashMap::new(),
@@ -1195,7 +1210,13 @@ impl Server {
         self.latest_job.remove(&key);
         match result {
             Ok(analysis) => {
-                let diagnostics = analysis.parse_diagnostics();
+                // Without diagnostics while typing, the parse publishes nothing: what the last check published
+                // stays until the next check (spec "Diagnostics while typing").
+                let diagnostics = if self.while_typing {
+                    analysis.parse_diagnostics()
+                } else {
+                    Vec::new()
+                };
                 self.publish_program(key, analysis, diagnostics);
             }
             Err(msg) => self.failed(&key, &msg),
@@ -1382,6 +1403,13 @@ impl Server {
             SignatureHelpRequest::METHOD => {
                 self.signature_help(req);
                 return;
+            }
+            WorkspaceSymbolRequest::METHOD => {
+                self.workspace_symbols(req);
+                return;
+            }
+            HELP_PAGE => {
+                serde_json::from_value::<TextDocumentPositionParams>(req.params.clone()).map(|p| p.text_document.uri)
             }
             HoverRequest::METHOD | References::METHOD | PrepareRenameRequest::METHOD | Rename::METHOD => {
                 // Each names the document as a `TextDocumentPositionParams` does.
@@ -1904,6 +1932,45 @@ impl Server {
         self.send(Response::new_ok(req.id, help));
     }
 
+    /// `workspace/symbol`: the SUBs, FUNCTIONs, `TYPE`s and enums of the last parse of every program, from the files
+    /// that are open documents or lie in a workspace folder, so not QB64pe's own included files. A name matches when
+    /// the query's characters stand in it in order, in any letter case; an empty query matches every name.
+    fn workspace_symbols(&mut self, req: Request) {
+        let query = field(&req.params, "query").unwrap_or("").to_ascii_lowercase();
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        let mut keys: Vec<&String> = self.analyses.keys().collect();
+        keys.sort();
+        for key in keys {
+            let a = &self.analyses[key];
+            for (i, info) in a.files.iter().enumerate() {
+                let in_folder = to_path(&info.uri).is_some_and(|p| self.folders.iter().any(|f| p.starts_with(f)));
+                if !self.docs.contains_key(&info.key) && !in_folder {
+                    continue;
+                }
+                let file = FileId(qb64rust_base::to_u32(i));
+                for s in symbols::document_symbols_in(a, file) {
+                    if s.kind == lsp_types::SymbolKind::KEY || !matches_query(&s.name, &query) {
+                        continue;
+                    }
+                    if !seen.insert((info.key.clone(), s.name.clone(), s.range.start.line)) {
+                        continue;
+                    }
+                    #[expect(deprecated, reason = "a field of the protocol type; `tags` replaces it")]
+                    out.push(lsp_types::SymbolInformation {
+                        name: s.name,
+                        kind: s.kind,
+                        tags: None,
+                        deprecated: None,
+                        location: Location::new(info.uri.clone(), s.selection_range),
+                        container_name: None,
+                    });
+                }
+            }
+        }
+        self.send(Response::new_ok(req.id, out));
+    }
+
     /// The result of an index job: kept as the program's index and given to the requests waiting for it. The
     /// result of a job that is no longer the program's (its text changed, or it closed) is dropped.
     fn indexed(&mut self, key: String, seq: u64, result: Result<Indexed, String>) {
@@ -2166,9 +2233,23 @@ impl Server {
                 let found = a.and_then(|a| parser_definition(a, &req, doc));
                 serde_json::to_value(found.map(GotoDefinitionResponse::Scalar))
             }
-            CodeActionRequest::METHOD => Ok(Value::Array(
-                file.map(|(a, f)| self.code_actions_in(a, f, &req)).unwrap_or_default(),
-            )),
+            CodeActionRequest::METHOD => {
+                let text = self.docs.get(doc).map_or("", |d| d.text.as_str());
+                let mut actions = quick_fixes(&req.params, text);
+                actions.extend(file.map(|(a, f)| self.code_actions_in(a, f, &req)).unwrap_or_default());
+                Ok(Value::Array(actions))
+            }
+            HELP_PAGE => {
+                let page = serde_json::from_value::<TextDocumentPositionParams>(req.params.clone())
+                    .ok()
+                    .and_then(|p| {
+                        let (a, f) = file?;
+                        let at = a.info(f).columns.offset(a.map.file(f), p.position);
+                        let (_, word) = hover::word_at(a, f, at)?;
+                        hover::help_page(&word)
+                    });
+                Ok(page.map_or(Value::Null, |p| serde_json::json!({ "url": hover::page_url(p.name) })))
+            }
             _ => unreachable!("only requests about a document are answered here"),
         };
         match result {
@@ -2183,6 +2264,58 @@ impl Server {
             )),
         }
     }
+}
+
+/// Whether the characters of `query` (in lower case) stand in `name` in order, in any letter case.
+fn matches_query(name: &str, query: &str) -> bool {
+    let mut name = name.chars().map(|c| c.to_ascii_lowercase());
+    query.chars().all(|q| name.any(|c| c == q))
+}
+
+/// The start of the error that names the `$EXTENSIONS` line a file needs (`sema` `enum_word_off`), and what stands
+/// before the line in it.
+const EXTENSION_OFF: &str = "is a language extension of QB64Rust, which this file does not turn on";
+const EXTENSION_LINE: &str = "add the line `";
+
+/// The quick fixes of the request's diagnostics (`CodeActionParams`): for each error of [`EXTENSION_OFF`], an action
+/// that inserts the line it names at the top of the document, with the document's line end (`text`, CR LF when it
+/// has one). Diagnostics of the same line are fixed once.
+fn quick_fixes(params: &Value, text: &str) -> Vec<Value> {
+    let Ok(p) = serde_json::from_value::<lsp_types::CodeActionParams>(params.clone()) else {
+        return Vec::new();
+    };
+    let end = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut out: Vec<Value> = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    for d in &p.context.diagnostics {
+        if !d.message.contains(EXTENSION_OFF) {
+            continue;
+        }
+        let Some(line) = d
+            .message
+            .split_once(EXTENSION_LINE)
+            .and_then(|(_, rest)| rest.split_once('`'))
+            .map(|(line, _)| line.to_string())
+        else {
+            continue;
+        };
+        if lines.contains(&line) {
+            continue;
+        }
+        let edit = TextEdit::new(
+            Range::new(Position::new(0, 0), Position::new(0, 0)),
+            format!("{line}{end}"),
+        );
+        out.push(serde_json::json!({
+            "title": format!("Add the line `{line}`"),
+            "kind": lsp_types::CodeActionKind::QUICKFIX,
+            "diagnostics": [d],
+            "isPreferred": true,
+            "edit": { "changes": { p.text_document.uri.as_str(): [edit] } },
+        }));
+        lines.push(line);
+    }
+    out
 }
 
 /// The text of `pos`'s line before it (its column counted in UTF-16 units, as the client counts).

@@ -92,6 +92,21 @@ procedure it stands in.
 - **WHEN** a document has `SUB a`, a label `top:` in the main module and a label `again:` inside `a`
 - **THEN** the symbols are `a` (with child `again`) and `top`
 
+### Requirement: Workspace symbols
+The server SHALL answer `workspace/symbol` with the `SUB`s, `FUNCTION`s, `TYPE`s and enums of the last parse of
+every program it holds, from each file that is an open document or lies in a workspace folder; QB64pe's own files
+under the include root SHALL be left out, and so SHALL labels. A name SHALL match when the query's characters
+stand in it in order, in any letter case; an empty query SHALL match every name. A symbol's location SHALL be its
+name.
+
+#### Scenario: A procedure of an included file
+- **WHEN** `game.bas` is open and includes `lib.bm` of the same folder, which has `FUNCTION twice`
+- **THEN** the query `twi` gives `twice` in `lib.bm`
+
+#### Scenario: Characters in order
+- **WHEN** the program has `SUB bump` and the query is `BMP`
+- **THEN** `bump` is given
+
 ### Requirement: Folding ranges
 The server SHALL answer `textDocument/foldingRange` with a range for every multi-line block (`SUB`, `FUNCTION`,
 `TYPE`, multi-line `IF`, `FOR`, `DO`, `WHILE`, `SELECT` and each `CASE`), for every `$IF` region, and for every
@@ -144,9 +159,9 @@ line and the user procedures of the program's last parse. It SHALL find the inne
 that names a built-in function or a user `SUB` or `FUNCTION`; failing that, a statement's first word (after `CALL`
 when written) followed by a blank, naming a built-in or user `SUB`. A user procedure's signature SHALL be its
 header's text, each parameter marked; a built-in's SHALL be its hover form, each argument marked when its form is
-a plain list. The active parameter SHALL be the count of commas at the call's own level. In a string, in a comment,
-after `REM` and in a `DATA` statement there SHALL be no signature help. The trigger characters are `(`, `,` and a
-blank.
+a plain list. The active parameter SHALL be the count of commas at the call's own level. A statement SHALL start
+after a `:` and after the word `THEN` or `ELSE` outside a string. In a string, in a comment, after `REM` and in a
+`DATA` statement there SHALL be no signature help. The trigger characters are `(`, `,` and a blank.
 
 #### Scenario: Built-in function
 - **WHEN** the text before the cursor is `x$ = LEFT$(a$, `
@@ -155,6 +170,10 @@ blank.
 #### Scenario: User SUB as a statement
 - **WHEN** the program has `SUB greet (who$, times AS INTEGER)` and the text before the cursor is `greet "Ann", `
 - **THEN** the signature is the header's text with `times AS INTEGER` active
+
+#### Scenario: After THEN
+- **WHEN** the text before the cursor is `IF a THEN CLS 1, `
+- **THEN** the signature is the form of `CLS` with the second parameter active
 
 ### Requirement: Reparse and cancellation
 The server SHALL parse a program again after each change, dropping a pending parse when a newer change arrives,
@@ -332,11 +351,14 @@ request for a text that changed before its answer with the `ContentModified` err
 ### Requirement: Hover
 The server SHALL answer `textDocument/hover` on a name with what the front end knows about it, as Markdown: a
 variable's type, shape and storage; a constant's type and value; a procedure's header; a user type's members; a
-member's type; a label's body. On a built-in it SHALL give the built-in table's arguments and result, then the
-first sentence of the word's page of the language reference (`docs\reference\entries`), when it has one. On a
-keyword with a page it SHALL give that sentence alone. A sentence SHALL be given only when it is about the word: the
-page is the word's own, or a code span of the sentence starts with the word (`_MAX` on the page of `_MIN`, but not
-`TO` on the page of `FOR`). On anything else it SHALL give no hover.
+member's type; a label's body. After a procedure's header it SHALL give the comment lines just above the header's
+line: the run of lines that are only a comment (`'` or `REM`), up to a blank line, a line of code or a metacommand,
+each line's text with Markdown's characters escaped, leaving out a line with no letter or digit. On a built-in it
+SHALL give the built-in table's arguments and result, then the first sentence of the word's page of the language
+reference (`docs\reference\entries`), when it has one, and a link to that page on the project's website. On a
+keyword with a page it SHALL give that sentence and the link. A sentence SHALL be given only when it is about the
+word: the page is the word's own, or a code span of the sentence starts with the word (`_MAX` on the page of
+`_MIN`, but not `TO` on the page of `FOR`). On anything else it SHALL give no hover.
 
 #### Scenario: Variable
 - **WHEN** `SUB a` has `DIM n AS _UNSIGNED LONG` and the cursor is on a later `n` inside `a`
@@ -349,7 +371,11 @@ page is the word's own, or a code span of the sentence starts with the word (`_M
 #### Scenario: Built-in
 - **WHEN** the cursor is on `LEFT$` in `x$ = LEFT$(a$, 2)`
 - **THEN** the hover gives `LEFT$`'s arguments and its result type `STRING` from the built-in table, then the first
-  sentence of the page of `LEFT$`
+  sentence of the page of `LEFT$` and a link to `docs/reference/left-str/` on the website
+
+#### Scenario: A procedure's comments
+- **WHEN** the lines above `SUB a` are `' Counts *up*.`, `'------` and `REM to three`, and the cursor is on a call of `a`
+- **THEN** the hover gives the header, then `Counts \*up\*\.` and `to three` on two lines
 
 #### Scenario: A keyword
 - **WHEN** the cursor is on `FOR`
@@ -362,6 +388,39 @@ page is the word's own, or a code span of the sentence starts with the word (`_M
 #### Scenario: A keyword without a page
 - **WHEN** the cursor is on `OFF` in `KEY OFF`
 - **THEN** there is no hover
+
+### Requirement: Reference page of a word
+The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the last parse
+of the document's program: `{ url }` with the address on the project's website of the language reference's page
+of the word at the position (or just before it), whether the page is the word's own or one that covers it beside
+another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a comment or a string.
+
+#### Scenario: A built-in
+- **WHEN** the position is on `LEFT$`
+- **THEN** the answer is `{ url }` with the address ending in `docs/reference/left-str/`
+
+#### Scenario: A word in a comment
+- **WHEN** the position is on `CLS` in the line `' CLS`
+- **THEN** the answer is null
+
+### Requirement: Diagnostics while typing
+The initialization option `checkWhileTyping` SHALL be true when it is missing. When it is false, a parse after a
+change SHALL publish no diagnostics; a check and a failed format SHALL publish theirs, which SHALL stay until the
+next check.
+
+#### Scenario: Off
+- **WHEN** `checkWhileTyping` is false, a document with an error is opened, checked, then edited
+- **THEN** nothing is published when it opens, the check's diagnostics are published, and nothing after the edit
+
+### Requirement: Quick fix for a language extension
+The server SHALL answer `textDocument/codeAction` with a `quickfix` action for each diagnostic of the request's
+context whose message says that a word is a language extension the file does not turn on and names the line to
+add (``add the line `$EXTENSIONS:ENUM` ``). Its edit SHALL insert that line at the top of the document, with the
+document's line end. Two diagnostics that name the same line SHALL get one action.
+
+#### Scenario: ENUM in a file without the line
+- **WHEN** the context holds the error for `ENUM` that names `$EXTENSIONS:ENUM`, in a document with CR LF line ends
+- **THEN** the action "Add the line `$EXTENSIONS:ENUM`" inserts `$EXTENSIONS:ENUM` and CR LF at line 0, column 0
 
 ### Requirement: Find references
 The server SHALL answer `textDocument/references` on a name with every use of its symbol in the program, in every

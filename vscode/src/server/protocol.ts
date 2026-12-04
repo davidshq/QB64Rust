@@ -31,6 +31,13 @@ export function checkParams(uri: string): CheckParams {
     return { uri };
 }
 
+/** The request for the page of the language reference of the word at a position (spec editor/language-server,
+ * "Reference page of a word"); its params are a `TextDocumentPositionParams`. Shift+F1 opens the page. */
+export const HELP_PAGE = "qb64rust/helpPage";
+
+/** The answer: the page's address on the project's website, or null when the word has no page. */
+export type HelpPageResult = { url: string } | null;
+
 /** The notification that tells the client a document's program (spec editor/language-server, "Program
  * notification"; design D8 of include-file-program): sent when a document opens and each time its program changes. */
 export const PROGRAM = "qb64rust/program";
@@ -161,6 +168,8 @@ export interface InitializationOptions {
     includeRoot: string;
     /** The layout settings of formatting. */
     format: FormatSettings;
+    /** False: a parse publishes no diagnostics, only a check does (`qb64rust.checkWhileTyping`). */
+    checkWhileTyping: boolean;
 }
 
 /**
@@ -180,8 +189,8 @@ export function includeRootFor(setting: string, baseDir: string | undefined, qb6
     return root || qb64peFolder || "";
 }
 
-/** The options sent with `initialize`: the `[qb64rust]` `files.encoding` (cp437 unless changed), the include root and
- * the layout settings (the defaults unless given). */
+/** The options sent with `initialize`: the `[qb64rust]` `files.encoding` (cp437 unless changed), the include root,
+ * the layout settings (the defaults unless given) and whether diagnostics come while typing (yes unless given). */
 export function initializationOptions(
     defaultEncoding: string | undefined,
     includeRoot: string,
@@ -189,8 +198,14 @@ export function initializationOptions(
     platform: NodeJS.Platform,
     qb64peFolder?: string,
     format: FormatSettings = DEFAULT_FORMAT,
+    checkWhileTyping = true,
 ): InitializationOptions {
-    return { encoding: defaultEncoding || "cp437", includeRoot: includeRootFor(includeRoot, baseDir, qb64peFolder, platform), format };
+    return {
+        encoding: defaultEncoding || "cp437",
+        includeRoot: includeRootFor(includeRoot, baseDir, qb64peFolder, platform),
+        format,
+        checkWhileTyping,
+    };
 }
 
 /** Remembers the encoding the server was told for each document, so each change is told once. */

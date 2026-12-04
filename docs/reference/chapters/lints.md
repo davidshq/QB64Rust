@@ -26,7 +26,7 @@ them, included files too.
 | `used-once` | "`x` is used only once: is it misspelled?", for a variable no declaration made whose name occurs once. Not for a `FOR` counter or a target of `INPUT`, `LINE INPUT` or `READ`, and never with `OPTION _EXPLICIT` |
 | `unused-procedure` | "SUB `s` is never called", for a SUB or FUNCTION no statement calls or names. A `DECLARE` line is no call. Not for `SUB _GL`, a routine of a `DECLARE LIBRARY` block, or a test SUB |
 | `unused-label` | "label `done` is never used", for a named label nothing names. Not for a line number |
-| `hides-shared` | "this `n` is a new local variable, which hides the `DIM SHARED` one of the main module", for a `DIM` or `REDIM` in a procedure |
+| `hides-shared` | "this `n` is a new local variable, which hides the `DIM SHARED` one of the main module", for a `DIM` or `REDIM` in a procedure, also of another type under the plain name; "a new local array" for an array of another type than the `DIM SHARED` one |
 | `unreachable` | "this code is never run: no label follows the GOTO on line 1", once, at the first statement after `GOTO`, `END`, `SYSTEM`, `STOP`, an `EXIT`, `RETURN`, `RESUME` or `RUN`, with no label between |
 | `undeclared-utf8` | "this file looks like UTF-8 but is read as code page 437, so `─` is 3 characters in the program", once per file, at the first string or `DATA` item with a byte above 127, for a file that declares no encoding ([$ENCODING](../entries/meta-encoding.md)) |
 | `pds-function` | "`CURDIR$` is a BASIC PDS 7.1 function that QB64 does not have: here it is a variable that is never set, so it is always `""`", at each use of `CURDIR$`, `DIR$`, `STACK` or `SAVEPOINT` with no argument, unless the program declares or sets the variable. Such a name gets no `used-once` |

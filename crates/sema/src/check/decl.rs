@@ -882,10 +882,11 @@ impl Checker<'_> {
                 return Err(self.unsupported(name_tok.span, msg));
             }
             self.reserved(name_tok, &name, suffix)?;
-            // `hides-shared` (design D7 of `lints`): a local of the name and type of the `DIM SHARED` one, by `DIM`
-            // or `REDIM`. Queued here, given by the lints only if the program has no error.
-            let same_type = self.main.vars.get(&key).is_some_and(|v| self.dim_shared.contains(v));
-            let hides = shadows_shared && same_type && matches!(by, Declarer::Dim | Declarer::Redim { .. });
+            // `hides-shared` (design D7 of `lints`): a local that the name of a `DIM SHARED` variable means in the
+            // procedure from here on, by `DIM` or `REDIM`: of its type, or of another type under the plain name
+            // (`DIM score` beside `DIM SHARED score AS LONG`). Queued here, given by the lints only if the program
+            // has no error.
+            let hides = shadows_shared && matches!(by, Declarer::Dim | Declarer::Redim { .. });
             let id = self.new_var(name.clone(), ty, storage);
             if hides {
                 self.prog.hidden_shared.push((name_tok.span, id));

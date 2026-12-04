@@ -1,21 +1,41 @@
 //! `textDocument/hover` (design D3 of `m5b-language-features`): a symbol's text from the semantic index, else a
 //! built-in's form from the built-in table, else nothing. After a built-in's form, and alone for a keyword, the
-//! first sentence of its page of the project's own language reference (`help_table.rs`). No QB64pe wiki text: the
-//! wiki has no license.
+//! first sentence of its page of the project's own language reference (`help_table.rs`) and a link to that page on
+//! the project's website. No QB64pe wiki text: the wiki has no license. A procedure's header is followed by the
+//! comment lines just above it.
 
+use crate::analysis::Analysis;
 use crate::help_table::{PAGES, WORDS};
-use crate::index::Indexed;
+use crate::index::{EntryKind, Indexed};
 use lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind};
 use qb64rust_base::{FileId, Span};
 use qb64rust_builtins::{Builtin, Kind};
 use std::fmt::Write as _;
 
+/// Where the pages of the language reference are on the project's website (`..\qb64rust-website`): a page is this
+/// address, its name and a `/` (`docs\reference\entries\_clamp.md` is `…/reference/_clamp/`).
+pub const REFERENCE_SITE: &str = "https://davidshq.github.io/qb64rust-website/docs/reference/";
+
+/// The address of a page of the language reference on the website.
+pub fn page_url(page: &str) -> String {
+    format!("{REFERENCE_SITE}{page}/")
+}
+
 /// The hover at `offset` of the program's file `file`.
 pub fn hover(ix: &Indexed, file: FileId, offset: u32) -> Option<Hover> {
     let (text, span) = match ix.index.entry_near(file, offset) {
-        Some((id, span)) => (ix.index.entries[id].detail.clone(), span),
+        Some((id, span)) => {
+            let e = &ix.index.entries[id];
+            let mut text = e.detail.clone();
+            if e.kind == EntryKind::Procedure
+                && let Some(doc) = comments_above(&ix.analysis, e.def)
+            {
+                write!(text, "\n\n{doc}").unwrap();
+            }
+            (text, span)
+        }
         None => {
-            let (span, word) = word_at(ix, file, offset)?;
+            let (span, word) = word_at(&ix.analysis, file, offset)?;
             (builtin_text(&word).or_else(|| keyword_text(&word))?, span)
         }
     };
@@ -28,10 +48,89 @@ pub fn hover(ix: &Indexed, file: FileId, offset: u32) -> Option<Hover> {
     })
 }
 
+/// The comment lines just above the line of `name` (a procedure's name in its header), as Markdown: the run of
+/// lines that are only a comment (`'` or `REM`), up to a blank line, a line of code or a metacommand (`'$…`). Each
+/// line's text is shown as written, Markdown's characters escaped, one line per line; a line of only signs
+/// (`'-----`) is left out. `None` when there is no such line.
+fn comments_above(a: &Analysis, name: Span) -> Option<String> {
+    let file = a.map.file(name.file);
+    let (line, _) = file.line_col(name.start);
+    let open = a.info(name.file).open;
+    let utf8 = open == Some(crate::encoding::Encoding::Utf8)
+        || a.tree(name.file)
+            .is_some_and(|t| qb64rust_syntax::encoding::file_encoding(&a.map, name.file, t.encoding).is_utf8());
+    let encoding = open.unwrap_or(crate::encoding::Encoding::DEFAULT);
+    let mut lines = Vec::new();
+    // `line` is 1-based: the line above the header is 0-based `line - 2`.
+    for above in (0..line.saturating_sub(1)).rev() {
+        let Some((start, end)) = file.line_content(above) else {
+            break;
+        };
+        let Some(text) = comment_text(&file.bytes[start as usize..end as usize]) else {
+            break;
+        };
+        lines.push(decode_comment(text, utf8, encoding));
+    }
+    lines.reverse();
+    let shown: Vec<String> = lines
+        .iter()
+        .filter(|l| l.chars().any(char::is_alphanumeric))
+        .map(|l| escape_markdown(l))
+        .collect();
+    (!shown.is_empty()).then(|| shown.join("  \n"))
+}
+
+/// The text of a line that is only a comment, after its `'` or `REM` and one blank; `None` for any other line and
+/// for a metacommand in a comment.
+fn comment_text(line: &[u8]) -> Option<&[u8]> {
+    let line = line.trim_ascii();
+    let rest = if let Some(rest) = line.strip_prefix(b"'") {
+        rest
+    } else if line.len() >= 3
+        && line[..3].eq_ignore_ascii_case(b"REM")
+        && line.get(3).is_none_or(|b| b.is_ascii_whitespace())
+    {
+        &line[3..]
+    } else {
+        return None;
+    };
+    if rest.trim_ascii_start().starts_with(b"$") {
+        return None;
+    }
+    Some(rest.strip_prefix(b" ").unwrap_or(rest).trim_ascii_end())
+}
+
+/// A comment's bytes as text: UTF-8 in a file declared UTF-8 or open in the editor as UTF-8, else the characters of
+/// the document's single-byte encoding (code page 437 for a file read from disk), as the editor shows them.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a comment of a file declared UTF-8, shown in the hover"
+)]
+fn decode_comment(bytes: &[u8], utf8: bool, encoding: crate::encoding::Encoding) -> String {
+    if utf8 {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    encoding
+        .decode(bytes)
+        .unwrap_or_else(|| String::from_utf8_lossy(bytes).into_owned())
+}
+
+/// `text` with every character that Markdown may read as markup escaped by a backslash.
+fn escape_markdown(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if "\\`*_{}[]<>()#+-.!|~".contains(c) {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// The word at `offset` (or just before it) of the file `file`: a name with its suffix, as the lexer reads one.
-pub(crate) fn word_at(ix: &Indexed, file: FileId, offset: u32) -> Option<(Span, Vec<u8>)> {
-    let main = ix.analysis.tree(file)?;
-    let bytes = &ix.analysis.map.file(main.file).bytes;
+pub(crate) fn word_at(a: &Analysis, file: FileId, offset: u32) -> Option<(Span, Vec<u8>)> {
+    let main = a.tree(file)?;
+    let bytes = &a.map.file(main.file).bytes;
     let covers = |s: Span, at: u32| s.start <= at && at < s.end;
     let tokens = main.root().tokens();
     let tok = tokens
@@ -75,16 +174,27 @@ pub fn builtin_text(word: &[u8]) -> Option<String> {
         writeln!(out, "{f}").unwrap();
     }
     out.push_str("```\nBuilt-in.");
-    if let Some(page) = help_page(word).filter(|p| p.about) {
-        write!(out, "\n\n{}", page.sentence).unwrap();
+    if let Some(page) = help_page(word) {
+        if page.about {
+            write!(out, "\n\n{}", page.sentence).unwrap();
+        }
+        write!(out, "\n\n{}", page_link(page)).unwrap();
     }
     Some(out)
 }
 
-/// The hover of a keyword that is not a built-in (`FOR`, `CASE`): the first sentence of its page, when the
-/// sentence is about the word; `None` for a word covered beside another (`TO` on the page of `FOR`) or with no page.
+/// The hover of a keyword that is not a built-in (`FOR`, `CASE`): the first sentence of its page and the link to
+/// it, when the sentence is about the word; `None` for a word covered beside another (`TO` on the page of `FOR`) or
+/// with no page.
 fn keyword_text(word: &[u8]) -> Option<String> {
-    help_page(word).filter(|p| p.about).map(|p| p.sentence.to_string())
+    help_page(word)
+        .filter(|p| p.about)
+        .map(|p| format!("{}\n\n{}", p.sentence, page_link(p)))
+}
+
+/// The Markdown link to a page of the language reference on the website.
+fn page_link(page: HelpPage) -> String {
+    format!("[Language reference]({})", page_url(page.name))
 }
 
 /// A word's page of the language reference (`help_table.rs`).
@@ -205,8 +315,16 @@ mod tests {
         );
         let max = builtin_text(b"_max").unwrap();
         assert!(max.contains("`_MAX` the greater"), "{max}");
+        assert!(
+            max.ends_with("[Language reference](https://davidshq.github.io/qb64rust-website/docs/reference/_min/)"),
+            "{max}"
+        );
         let for_ = keyword_text(b"FOR").unwrap();
         assert!(for_.starts_with("`FOR` repeats statements"), "{for_}");
+        assert!(
+            for_.ends_with("(https://davidshq.github.io/qb64rust-website/docs/reference/for/)"),
+            "{for_}"
+        );
         assert!(keyword_text(b"case").unwrap().starts_with("`SELECT CASE`"));
         assert_eq!(keyword_text(b"TO"), None);
         assert_eq!(keyword_text(b"notakeyword"), None);
@@ -219,6 +337,20 @@ mod tests {
         assert!(WORDS.windows(2).all(|w| w[0].0 < w[1].0));
         assert!(WORDS.iter().all(|(_, p, _)| usize::from(*p) < PAGES.len()));
         assert!(PAGES.windows(2).all(|w| w[0].0 < w[1].0));
+    }
+
+    /// A comment line's text, and the lines that end the run above a header.
+    #[test]
+    fn comment_lines() {
+        assert_eq!(comment_text(b"  ' Moves the player."), Some(&b"Moves the player."[..]));
+        assert_eq!(comment_text(b"REM  two blanks"), Some(&b" two blanks"[..]));
+        assert_eq!(comment_text(b"rem"), Some(&b""[..]));
+        assert_eq!(comment_text(b"'$DYNAMIC"), None, "a metacommand");
+        assert_eq!(comment_text(b"REM $INCLUDE: 'a.bi'"), None, "a metacommand");
+        assert_eq!(comment_text(b"REMARK = 1"), None, "a variable");
+        assert_eq!(comment_text(b"x = 1 ' set x"), None, "code");
+        assert_eq!(comment_text(b""), None, "blank");
+        assert_eq!(escape_markdown("a*b_c [x]"), "a\\*b\\_c \\[x\\]");
     }
 
     #[test]

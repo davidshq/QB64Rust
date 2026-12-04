@@ -294,7 +294,7 @@ fn hover_scenarios() {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Client::start(dir.path());
     let p = dir.path().join("p.bas");
-    let text = "CONST LIMIT = 10\na$ = \"hello\"\nx$ = LEFT$(a$, 2)\nFOR i = 1 TO LIMIT\nNEXT\nhealth = _CLAMP(health, 0, 100)\nKEY OFF\na\nSUB a\n    DIM n AS _UNSIGNED LONG\n    n = 3\nEND SUB\n";
+    let text = "CONST LIMIT = 10\na$ = \"hello\"\nx$ = LEFT$(a$, 2)\nFOR i = 1 TO LIMIT\nNEXT\nhealth = _CLAMP(health, 0, 100)\nKEY OFF\na\n\n' Counts *up*.\n'------\nREM to three\nSUB a\n    DIM n AS _UNSIGNED LONG\n    n = 3\nEND SUB\n";
     c.open(&p, text);
     let n = c.hover(&p, text, "n = 3", 0).unwrap();
     assert_eq!(n, "```qb64\nn AS _UNSIGNED LONG\n```\nLocal to `SUB a`.");
@@ -304,8 +304,16 @@ fn hover_scenarios() {
         limit,
         "```qb64\nCONST LIMIT = 10\n```\nConstant, `_INTEGER64`, in the main module."
     );
+    // "A procedure's comments": the comment lines above its header, a line of only signs left out.
+    let a = c.hover(&p, text, "a\n\n", 0).unwrap();
+    assert!(a.contains("SUB a"), "{a}");
+    assert!(a.ends_with("\n\nCounts \\*up\\*\\.  \nto three"), "{a}");
     let left = c.hover(&p, text, "LEFT$", 0).unwrap();
     assert!(left.contains("Left$(STRING, LONG) AS STRING"), "{left}");
+    assert!(
+        left.ends_with("[Language reference](https://davidshq.github.io/qb64rust-website/docs/reference/left-str/)"),
+        "{left}"
+    );
     let clamp = c.hover(&p, text, "_CLAMP", 0).unwrap();
     assert!(clamp.contains("_Clamp("), "{clamp}");
     assert!(clamp.contains("holds a value between two bounds"), "{clamp}");
@@ -314,6 +322,49 @@ fn hover_scenarios() {
     // `TO` is covered on the page of `FOR`, whose sentence is not about it; `OFF` has no page.
     assert_eq!(c.hover(&p, text, "1 TO", 0), None);
     assert_eq!(c.hover(&p, text, "OFF", 0), None);
+    c.shutdown();
+}
+
+/// "Quick fix for a language extension" (spec `editor/language-server`) on the error the compiler itself publishes
+/// for `ENUM` in a file without the line, so that a change of the error's wording that breaks the fix fails here.
+#[test]
+fn quick_fix_of_the_compilers_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let p = dir.path().join("p.bas");
+    c.open(&p, "ENUM Hue\nRed\nEND ENUM\n");
+    let uri = from_path(&p);
+    let r = c.request("qb64rust/check", json!({ "uri": uri }));
+    assert!(r.response_result.is_ok());
+    let published = c
+        .notes
+        .iter()
+        .rev()
+        .find(|n| n.method == "textDocument/publishDiagnostics" && n.params["uri"] == uri.as_str())
+        .expect("the check's diagnostics")
+        .params["diagnostics"]
+        .clone();
+    let error = published
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["range"]["start"]["line"] == 0)
+        .unwrap_or_else(|| panic!("no error at `ENUM`: {published}"))
+        .clone();
+    let params = json!({
+        "textDocument": { "uri": uri },
+        "range": error["range"],
+        "context": { "diagnostics": [error] },
+    });
+    let actions = c.request("textDocument/codeAction", params).response_result.unwrap();
+    let fix = actions
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["kind"] == "quickfix")
+        .unwrap_or_else(|| panic!("no quick fix: {actions}"));
+    assert_eq!(fix["title"], "Add the line `$EXTENSIONS:ENUM`");
+    assert_eq!(fix["edit"]["changes"][uri.as_str()][0]["newText"], "$EXTENSIONS:ENUM\n");
     c.shutdown();
 }
 

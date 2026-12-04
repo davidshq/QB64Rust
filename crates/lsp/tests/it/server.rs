@@ -393,7 +393,8 @@ fn initialize_and_exit() {
             "referencesProvider",
             "renameProvider",
             "signatureHelpProvider",
-            "textDocumentSync"
+            "textDocumentSync",
+            "workspaceSymbolProvider"
         ]
     );
     assert_eq!(caps["textDocumentSync"], json!(1));
@@ -516,6 +517,23 @@ fn edit_after_a_check() {
     // The parse after the edit publishes the parser's diagnostics alone.
     c.change(&u, 2, "x = BAD + 1\n");
     assert_eq!(c.diagnostics(&u).unwrap(), Vec::<Value>::new());
+    c.shutdown().unwrap();
+}
+
+/// "Diagnostics while typing", scenario "Off": a parse publishes nothing, a check does, and an edit after it leaves
+/// the check's diagnostics until the next check.
+#[test]
+fn diagnostics_only_from_a_check_when_typing_is_off() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), json!({ "checkWhileTyping": false }));
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "x = BAD\nx = 1 +\n");
+    assert_eq!(c.diagnostics(&u), None, "the parse published");
+    let r = c.request(qb64rust_lsp::CHECK, check_params(&u));
+    assert_eq!(r.response_result.unwrap()["errors"], 1);
+    assert_eq!(c.diagnostics(&u).unwrap().len(), 1);
+    c.change(&u, 2, "x = BAD + 1\nx = 1 +\n");
+    assert_eq!(c.diagnostics(&u), None, "the parse after the edit published");
     c.shutdown().unwrap();
 }
 
@@ -889,6 +907,125 @@ fn links_and_signature_help() {
     assert_eq!(left["signatures"][0]["label"], "Left$(STRING, LONG) AS STRING");
     assert_eq!(left["activeParameter"], 1);
     assert_eq!(help(&mut c, 0, 3), Value::Null, "in a comment");
+    c.shutdown().unwrap();
+}
+
+/// "Workspace symbols": the procedures and types of the program's files in the workspace folder, matched by the
+/// query's characters in order; not a label, and not a file found only under the include root.
+#[test]
+fn workspace_symbols() {
+    let root = temp();
+    std::fs::write(root.path().join("rootlib.bm"), "SUB fromroot\r\nEND SUB\r\n").unwrap();
+    let ws = temp();
+    std::fs::write(
+        ws.path().join("lib.bm"),
+        "FUNCTION twice (n)\r\ntwice = n * 2\r\nEND FUNCTION\r\n",
+    )
+    .unwrap();
+    let mut c = Client::start_in(root.path(), ws.path());
+    let u = uri(ws.path(), "game.bas");
+    let text = "'$INCLUDE: 'lib.bm'\r\n'$INCLUDE: 'rootlib.bm'\r\nTYPE Pt\r\nx AS LONG\r\nEND TYPE\r\ntop:\r\nSUB bump\r\nEND SUB\r\n";
+    c.open(&u, text);
+    // The parse answers the outline once it is done.
+    c.request("textDocument/documentSymbol", json!({ "textDocument": { "uri": u } }));
+    let names = |c: &mut Client, query: &str| -> Vec<(String, String)> {
+        let r = c
+            .request("workspace/symbol", json!({ "query": query }))
+            .response_result
+            .unwrap();
+        let mut out: Vec<(String, String)> = r
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|s| {
+                let file = s["location"]["uri"]
+                    .as_str()
+                    .unwrap()
+                    .rsplit('/')
+                    .next()
+                    .unwrap()
+                    .to_string();
+                (s["name"].as_str().unwrap().to_string(), file)
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    let pair = |n: &str, f: &str| (n.to_string(), f.to_string());
+    assert_eq!(
+        names(&mut c, ""),
+        [
+            pair("Pt", "game.bas"),
+            pair("bump", "game.bas"),
+            pair("twice", "lib.bm")
+        ]
+    );
+    assert_eq!(names(&mut c, "BMP"), [pair("bump", "game.bas")]);
+    assert_eq!(names(&mut c, "top"), Vec::<(String, String)>::new(), "a label");
+    c.shutdown().unwrap();
+}
+
+/// "Reference page of a word": the page of a built-in and of a keyword at the cursor; none for a variable, nor for
+/// the word in a comment.
+#[test]
+fn help_page_of_the_word_at_the_cursor() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "x$ = LEFT$(\"ab\", 1)\r\nFOR i = 1 TO 2: NEXT\r\n' CLS\r\n");
+    let page = |c: &mut Client, line: u32, character: u32| {
+        let params = json!({ "textDocument": { "uri": u }, "position": { "line": line, "character": character } });
+        c.request(qb64rust_lsp::HELP_PAGE, params).response_result.unwrap()
+    };
+    let site = "https://davidshq.github.io/qb64rust-website/docs/reference/";
+    assert_eq!(page(&mut c, 0, 6), json!({ "url": format!("{site}left-str/") }));
+    assert_eq!(
+        page(&mut c, 0, 10),
+        json!({ "url": format!("{site}left-str/") }),
+        "just after the word"
+    );
+    assert_eq!(page(&mut c, 1, 1), json!({ "url": format!("{site}for/") }));
+    assert_eq!(
+        page(&mut c, 1, 10),
+        json!({ "url": format!("{site}for/") }),
+        "`TO`, on the page of `FOR`"
+    );
+    assert_eq!(page(&mut c, 0, 0), Value::Null, "a variable");
+    assert_eq!(page(&mut c, 2, 3), Value::Null, "in a comment");
+    c.shutdown().unwrap();
+}
+
+/// "Quick fix for a language extension": the error that names an `$EXTENSIONS` line gets an action that inserts
+/// it at the top, with the document's line end; another error gets none. The compiler's own error gets one too:
+/// `quick_fix_of_the_compilers_error` in the driver's tests.
+#[test]
+fn quick_fix_adds_the_extensions_line() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "' game\r\nENUM Hue\r\nRed\r\nEND ENUM\r\n");
+    let range = json!({ "start": { "line": 1, "character": 0 }, "end": { "line": 1, "character": 4 } });
+    let message = "`ENUM` is a language extension of QB64Rust, which this file does not turn on: add the line \
+                   `$EXTENSIONS:ENUM` before its first statement";
+    let other = json!({ "range": range, "message": "a BAD word", "source": "qb64rust" });
+    let params = json!({
+        "textDocument": { "uri": u },
+        "range": range,
+        "context": { "diagnostics": [{ "range": range, "message": message, "source": "qb64rust" }, other] },
+    });
+    let actions = c.request("textDocument/codeAction", params).response_result.unwrap();
+    let fixes: Vec<&Value> = actions
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|a| a["kind"] == "quickfix")
+        .collect();
+    assert_eq!(fixes.len(), 1, "{actions}");
+    assert_eq!(fixes[0]["title"], "Add the line `$EXTENSIONS:ENUM`");
+    let edit = &fixes[0]["edit"]["changes"][u.as_str()][0];
+    assert_eq!(edit["range"]["start"], json!({ "line": 0, "character": 0 }));
+    assert_eq!(edit["newText"], "$EXTENSIONS:ENUM\r\n");
+    assert_eq!(fixes[0]["diagnostics"][0]["message"], message);
     c.shutdown().unwrap();
 }
 

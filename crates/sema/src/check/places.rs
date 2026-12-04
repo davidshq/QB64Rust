@@ -1025,7 +1025,18 @@ impl Checker<'_> {
         };
         // A listed array and one allocated at the start have no allocation where they are declared.
         let dynamic = matches!(shape, Shape::Dynamic { at_start: None, .. }) && !listed;
+        // `hides-shared` (design D7 of `lints`): a new array of a procedure's `DIM` or `REDIM` under the plain name
+        // of a `DIM SHARED name(…) AS type` of the main module, of another type (one of its type is that array
+        // itself, so the statement allocates it, `v24_x270`). A shared array declared with a suffix (`cells%`) is
+        // not hidden: the plain name never meant it, as for a variable (`dim_shared_plain`).
+        let hides = self.cur.is_some()
+            && suffix.is_none()
+            && matches!(by, Declarer::Dim | Declarer::Redim { .. })
+            && self.dim_shared_array_plain.contains_key(&name);
         let id = VarId(to_u32(self.prog.vars.len()));
+        if hides {
+            self.prog.hidden_shared.push((name_tok.span, id));
+        }
         self.prog.vars.push(Var {
             conventional: false,
             implicit: false,

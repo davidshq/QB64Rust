@@ -12,6 +12,9 @@ are released together under one version number.
   `SELECT CASE` that misses a member and has no `CASE ELSE`. `ENUMNAME$`, `ENUMVALID` and `FOR EACH c IN Hue`
   work on them. QB64pe cannot build a file that uses an extension (reference, chapters "Language extensions" and
   "Enums").
+- **`hides-shared` reports more locals.** A `DIM` in a SUB of another type under the plain name of a `DIM SHARED`
+  variable (`DIM score` beside `DIM SHARED score AS LONG`) now gets the warning, and so does a local array of
+  another type than a `DIM SHARED` array, as "a new local array" (reference, chapter "Lints").
 - **The lint warning `sets-clock`.** `DATE$ =` and `TIME$ =`, which set the computer's clock in QuickBASIC 4.5,
   do nothing in QB64, and QB64pe says nothing. The warning now points at each one (MANUAL, "Warnings about likely
   mistakes").

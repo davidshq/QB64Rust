@@ -21,6 +21,8 @@ import {
     CheckResult,
     DOCUMENT_ENCODING,
     EncodingTracker,
+    HELP_PAGE,
+    HelpPageResult,
     PROGRAM,
     ProgramParams,
     ProgramTracker,
@@ -193,6 +195,7 @@ export class LanguageServer implements vscode.Disposable {
                 process.platform,
                 this.status.current.found ? path.dirname(this.status.current.path) : undefined,
                 config.formatSettings(),
+                config.checkWhileTyping(),
             ),
         };
         const client = new LanguageClient("qb64rust", "QB64 language server (qb64rust)", serverOptions, clientOptions);
@@ -268,6 +271,20 @@ export class LanguageServer implements vscode.Disposable {
             }
             source.dispose();
         }
+    }
+
+    /**
+     * The address of the reference page of the word at `position`, from the server; null when the word has none,
+     * undefined when the server does not run.
+     */
+    async helpPage(doc: vscode.TextDocument, position: vscode.Position): Promise<string | null | undefined> {
+        const client = this.running;
+        if (!client) {
+            return undefined;
+        }
+        const params = client.code2ProtocolConverter.asTextDocumentPositionParams(doc, position);
+        const result = await client.sendRequest<HelpPageResult>(HELP_PAGE, params);
+        return result?.url ?? null;
     }
 
     private tellEncoding(doc: vscode.TextDocument): void {

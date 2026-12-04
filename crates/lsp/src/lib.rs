@@ -27,7 +27,7 @@ pub mod symbols;
 pub mod uri;
 mod walk;
 
-pub use server::{CHECK, DEBOUNCE, DOCUMENT_ENCODING, capabilities, format_settings, serve};
+pub use server::{CHECK, DEBOUNCE, DOCUMENT_ENCODING, HELP_PAGE, capabilities, format_settings, serve};
 
 use lsp_server::Connection;
 use qb64rust_base::layout::{Rewritable, Settings};

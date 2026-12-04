@@ -30,6 +30,12 @@ export function checkOnSave(uri: vscode.Uri): boolean {
     return settings(uri).get<boolean>("checkOnSave", true);
 }
 
+/** `qb64rust.checkWhileTyping`: the language server publishes its parse's errors as you type; when off, only a check
+ * (on save, or by command) shows diagnostics. */
+export function checkWhileTyping(): boolean {
+    return settings().get<boolean>("checkWhileTyping", true);
+}
+
 /** Timeout for check and format runs (design D4). */
 export function checkTimeoutMs(): number {
     const seconds = settings().get<number>("checkTimeoutSeconds", 30);
@@ -150,6 +156,7 @@ export function affectsLanguageServer(e: vscode.ConfigurationChangeEvent): boole
         e.affectsConfiguration(`${SECTION}.path`) ||
         e.affectsConfiguration(`${SECTION}.compilerPath`) ||
         e.affectsConfiguration(`${SECTION}.includeRoot`) ||
+        e.affectsConfiguration(`${SECTION}.checkWhileTyping`) ||
         e.affectsConfiguration("files.encoding", { languageId: "qb64rust" })
     );
 }
