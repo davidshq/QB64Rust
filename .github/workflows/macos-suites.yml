@@ -11,6 +11,7 @@
 #           further arguments (program names, --list <file>, --platform <platform>). Keeps every recording the run
 #           added or changed.
 #   run     builds qb64rust (release) and judges `suite` with it; `list` as for record.
+#   pixel-format  builds and runs tools/macos/pixel_format.c: which OpenGL pixel formats the runner offers.
 #
 # The artifact holds the logs and the files. Before a file from it goes into the repository, it is scanned for the
 # runner's home folder and host name (CLAUDE.md, human rule 2).
@@ -20,9 +21,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: probe, record or run
+        description: probe, record, run or pixel-format
         type: choice
-        options: [probe, record, run]
+        options: [probe, record, run, pixel-format]
         default: probe
       suite:
         description: the runner's suite (record and run)
@@ -62,8 +63,14 @@ jobs:
             xcrun --find lldb-dap || echo "no lldb-dap"
           } 2>&1 | tee "$OUT/runner.txt"
 
+      - name: Ask for OpenGL pixel formats
+        if: inputs.mode == 'pixel-format'
+        run: |
+          clang -o "$RUNNER_TEMP/pixel_format" tools/macos/pixel_format.c -framework OpenGL
+          "$RUNNER_TEMP/pixel_format" 2>&1 | tee "$OUT/pixel-format.txt"
+
       - name: Build QB64pe at the reference commit
-        if: inputs.mode != 'run'
+        if: inputs.mode == 'probe' || inputs.mode == 'record'
         run: |
           bash tools/macos/build_qb64pe.sh "$RUNNER_TEMP/qb64pe" || status=$?
           cp "$RUNNER_TEMP/qb64pe/build.log" "$OUT/qb64pe-build.log" || true
