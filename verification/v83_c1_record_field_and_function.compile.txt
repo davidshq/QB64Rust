@@ -1,0 +1,5 @@
+
+Unregistered SUB/FUNCTION encountered
+Caused by (or after):FUNCTION WORDS . TIDY
+LINE 11:FUNCTION Words.Tidy
+exit=1

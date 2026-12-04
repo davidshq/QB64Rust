@@ -1,0 +1,5 @@
+
+Invalid name
+Caused by (or after):
+LINE 6:SUB ABCDEFGHIJABCDEFGHIJ . ABCDEFGHIJABCDEFGHIJ
+exit=1

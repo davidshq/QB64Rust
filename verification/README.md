@@ -740,6 +740,18 @@ range, which wrap; a SUB argument in its own parentheses; `_LIMIT`'s error 5; `V
 color and border; `VIEW PRINT`'s error 5; `PCOPY` to pages 1 to 8 in modes 0, 7, 9, 12 and 13, with no error;
 `GET` reading `_SOURCE`; `_PRINTMODE` with an image; `_DEVICEINPUT` with no event; last, `_MEMPUT` outside its
 block, which ends the program.
+- `v83*`: what a module written with dotted names and comment metacommands meets in QB64pe (2026-12-04, the four
+  measurements of `..\basic-renaissance\50-modules.md` §7). `a1`: unknown metacommands in comments, such as
+  `'$MODULE:` and `REM $MODULE:`, are ignored; `a2`: `$MODULE:` outside a comment is "Syntax error". `b1`, `b2`,
+  `b4`: a dotted name compiles for a `DIM SHARED` variable with `AS` or a suffix, a shared array, and names of
+  three parts for a FUNCTION, a SUB, a `CONST` and a shared variable. `b3`: `TYPE Words.Rec` is "Expected TYPE
+  typename". `b5`: a whole module with an exported and a private FUNCTION compiles and runs. `c1`: a main-module
+  record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` is "Unregistered SUB/FUNCTION encountered".
+  `c2`: beside such a record, a call of `SUB Words.Pad` is "Syntax error". `c3`: `Words.Total`, no field of the
+  record, is "Element not defined". `c4`: a record `Words` local to a SUB hides `FUNCTION Words.Tidy` there, and
+  the main module still calls the function. `c5`: a plain variable `Words` and `FUNCTION Words.Tidy` live side by
+  side. `d1`–`d5`: the 40-character limit counts the whole dotted name with its dots; 40 compiles, and 41 is
+  "Invalid name" for a SUB or FUNCTION and "Invalid variable name" for a variable.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

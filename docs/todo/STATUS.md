@@ -24,6 +24,8 @@ A question left open is put again at the next merge into `main`.
    shipped or fetched.
 3. **Libraries of other languages** (`studies\53` §8): whether a program may need a Python folder beside it,
    whether to build the Python probe, and whether stronger C interop comes first.
+4. **Modules, Unicode strings and collections** (`studies\62` §10): ten questions on one design for the three.
+   Its §8 says what the design suggests for questions 1 to 3 above.
 
 ## Next
 
@@ -74,3 +76,12 @@ Pull request 30 (2026-11-14): `just merge` at `02d38879`, with the whole suites 
   (`verification\v66_c22`).
 - `$COLOR:0` and then `SUB Red`: "name already in use" is reported in `internal\support\color\color0.bi`, not at
   `SUB Red` as QB64pe does (`verification\v45_x48`).
+- A record variable and a dotted procedure name that starts with the record's name (`verification\v83`, found
+  2026-12-04):
+  - In a SUB with a local record `Words` that has a field `Tidy`, `Words.Tidy` calls `FUNCTION Words.Tidy`.
+    QB64pe reads the field (`v83_c4`). This one gives a wrong value.
+  - A main-module record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` compiles. QB64pe rejects it
+    with "Unregistered SUB/FUNCTION encountered" (`v83_c1`).
+  - A call of `SUB Words.Pad` beside a record `Words` compiles. QB64pe rejects it with "Syntax error" (`v83_c2`).
+- `TYPE Words.Rec` is reported as "not supported yet". QB64pe rejects it with "Expected TYPE typename"
+  (`v83_b3`).

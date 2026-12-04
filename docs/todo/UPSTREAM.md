@@ -199,6 +199,19 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
   `d011-b-console-comma-zones.edit` and `d011-c-console-comma-count.edit`.
 - **Sent:** not yet.
 
+## No window on a Mac without an accelerated OpenGL renderer
+
+- **Wrong:** on a Mac whose one OpenGL renderer is Apple's software renderer, as in a virtual machine (GitHub's
+  `macos-15` runner), a window program shows "Failed to initialize window" and waits on the alert. GLFW asks
+  only for an accelerated renderer. Measured in this repo: probe run 47373935460 and
+  `tools\macos\pixel_format.c`, run 47375828885 (2026-12-04).
+- **Where:** `internal/c/parts/core/glfw/src/nsgl_context.m`, `_glfwCreateContextNSGL`: `NSOpenGLPFAAccelerated`
+  is always the first attribute (line 202 at the reference commit), and a `nil` pixel format is an error (line
+  306). GLFW's own code; glfw issue 2570 reports the same on GitHub's runners.
+- **Fix:** when no pixel format is found, ask again with the attributes after the first.
+- **Here:** `DIVERGENCES-QB64PE.md` D-086; the edit `tools/libqb/edits/d086-macos-software-renderer.edit`.
+- **Sent:** not yet. Better sent to GLFW, from which QB64pe would take it.
+
 ## Other candidates
 
 Bugs this project fixes in the `CONST` evaluator (built by `const-rulings`), which QB64pe might also want (not
