@@ -5,7 +5,8 @@
 # Modes:
 #   probe   builds qb64pe at the reference commit (tools/macos/build_qb64pe.sh), notes the runner's macOS, Xcode
 #           and tools, then builds each .bas file named in `list` with qb64pe and runs it for at most 30 seconds.
-#           Its output and any file it writes beside itself (a _SAVEIMAGE picture) are kept.
+#           Its output and any file it writes beside itself (a _SAVEIMAGE picture) are kept; one still running
+#           after 10 seconds also gets a screenshot (screen.png) and a sample of its threads (sample.txt).
 #   record  builds qb64pe and records `suite` with it (run_legacy_tests.py --record); `list` holds the runner's
 #           further arguments (program names, --list <file>, --platform <platform>). Keeps every recording the run
 #           added or changed.
@@ -90,13 +91,23 @@ jobs:
               print(f"compile exit {build.returncode}", flush=True)
               if not exe.exists():
                   continue
-              try:
-                  run = subprocess.run([str(exe)], cwd=work, capture_output=True, text=True, timeout=30)
-                  (work / "stdout.txt").write_text(run.stdout)
-                  (work / "stderr.txt").write_text(run.stderr)
-                  print(f"run exit {run.returncode}", flush=True)
-              except subprocess.TimeoutExpired:
-                  print("run timed out after 30 seconds", flush=True)
+              # A program still running after 10 seconds gets a picture of the whole screen (screencapture) and
+              # a record of where each of its threads is (sample), then 20 seconds more before it is killed.
+              with open(work / "stdout.txt", "w") as so, open(work / "stderr.txt", "w") as se:
+                  proc = subprocess.Popen([str(exe)], cwd=work, stdout=so, stderr=se)
+                  try:
+                      proc.wait(timeout=10)
+                  except subprocess.TimeoutExpired:
+                      subprocess.run(["screencapture", "-x", str(work / "screen.png")])
+                      subprocess.run(["sample", str(proc.pid), "3", "-file", str(work / "sample.txt")],
+                                     capture_output=True)
+                      try:
+                          proc.wait(timeout=20)
+                      except subprocess.TimeoutExpired:
+                          proc.kill()
+                          proc.wait()
+                          print("run killed after 30 seconds", flush=True)
+                  print(f"run exit {proc.returncode}", flush=True)
               exe.unlink()
           EOF
 
