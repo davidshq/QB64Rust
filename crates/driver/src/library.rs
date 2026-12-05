@@ -1388,16 +1388,22 @@ mod tests {
     }
 
     /// The old compiler's reading of plain `nm` on macOS (`qb64pe.bas` 13977–14033; task 4.2 of `m8-macos`): a C
-    /// name with Mach-O's `_`, a C++ name mangled and so never found. Written from `nm`'s form, not yet taken from
-    /// the runner.
+    /// name with Mach-O's `_`, a C++ name mangled and so never found. Taken from the `macos-15` runner (plain `nm` of
+    /// `verification/libv37c.a` and `libv37cpp.a`, run 47458159027 of `macos-suites.yml`), cut to a few lines.
     #[test]
     fn linkage_from_nm_on_macos() {
         let lines = [
             "",
+            "v37c.o:",
+            "0000000000000000 T _c_add",
+            "00000000000001a0 b _c_count",
+            "                 U _strlen",
+            "0000000000000078 s l_.str",
+            "0000000000000000 t ltmp0",
+            "",
             "v37cpp.o:",
             "0000000000000000 T __Z7cpp_addii",
-            "0000000000000010 T _c_add",
-            "                 U _printf",
+            "00000000000000e8 b __ZL9cpp_count",
             "",
         ];
         let out = lines.join("\n");

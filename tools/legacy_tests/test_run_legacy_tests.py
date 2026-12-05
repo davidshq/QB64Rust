@@ -617,7 +617,7 @@ class Rejudge(unittest.TestCase):
         _, files = rlt.known_lists(args, verification=True)
         self.assertEqual(
             [f.name for f in files],
-            ["k.txt", "known.linux.list", "known.linux.list", "known.linux.list", "known.list"],
+            ["k.txt", "known.list", "known.linux.list", "known.linux.list", "known.linux.list"],
         )
 
     def test_check_list_and_counts_read_a_rejudged_run(self):
@@ -3016,6 +3016,11 @@ class MacOsRecordings(CorpusFixture):
         self.assertEqual(rlt.expected_file(shared, "macos"), v / "v01.linux.out.txt")
         self.assertEqual(rlt.write_platform_expected(shared, b"2\n", platform="macos"), "")
         self.assertEqual(rlt.write_platform_expected(shared, b"3\n", platform="macos"), "recorded new v01.macos.out.txt")
+        # A file with a NUL is kept byte for byte, with Windows' CRLF; the same text with LF adds nothing.
+        nul = v / "v02.out.txt"
+        nul.write_bytes(b"a\0\r\nb\r\n")
+        self.assertEqual(rlt.write_platform_expected(nul, b"a\0\nb\n", platform="macos"), "")
+        self.assertFalse((v / "v02.macos.out.txt").exists())
         self.assertEqual(rlt.expected_file(shared, "macos"), v / "v01.macos.out.txt")
         self.assertEqual(rlt.expected_file(shared, "linux"), v / "v01.linux.out.txt")
 
@@ -3046,6 +3051,21 @@ class MacOsRecordings(CorpusFixture):
             )
         self.assertEqual((r[0].status, r[0].detail), ("SKIP", "windows: kernel32"))
         self.assertEqual(tools.compiles, 0)
+
+    def test_a_platform_reason_wins_over_known_list(self):
+        # A program known.list lists as "not recorded" and known.macos.list as `windows` is skipped on macOS: the
+        # platform's reason is read after the shared one.
+        lists = Path(self.tmp.name) / "vlists"
+        lists.mkdir()
+        (lists / "known.list").write_text("v1\tnot recorded\n", encoding="utf-8")
+        (lists / "known.macos.list").write_text("v1\twindows: PowerShell\n", encoding="utf-8")
+        args = SimpleNamespace(known_failures=Path("k.txt"), corpus_root=Path(self.tmp.name), platform="macos")
+        with mock.patch.object(rlt, "UPSTREAM_ROOT", Path(self.tmp.name)), \
+                mock.patch.object(rlt, "VERIFICATION_LISTS", lists), \
+                mock.patch.object(rlt, "VERIFICATION_KNOWN", lists / "known.list"):
+            self.assertEqual(rlt.known_lists(args, verification=True)[0]["verification:v1"], "windows: PowerShell")
+            args.platform = "windows"
+            self.assertEqual(rlt.known_lists(args, verification=True)[0]["verification:v1"], "not recorded")
 
 
 if __name__ == "__main__":
@@ -3658,7 +3678,7 @@ class WasmLists(unittest.TestCase):
             _, files = rlt.known_lists(args, verification=True)
         self.assertEqual(
             [f.name for f in files],
-            ["k.txt"] + ["known.linux.list", "known.wasm.list"] * 3 + ["known.list"],
+            ["k.txt", "known.list"] + ["known.linux.list", "known.wasm.list"] * 3,
         )
 
     def test_the_wasm_lists_of_the_repo_read(self):

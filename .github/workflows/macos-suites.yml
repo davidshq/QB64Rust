@@ -14,6 +14,9 @@
 #           On this runner both take the platform `macos` (task 6.1 of m8-macos): record writes `.macos.*` files
 #           only where QB64pe's result differs from what Linux's files give, and run judges by them, else by Linux's.
 #   pixel-format  builds and runs tools/macos/pixel_format.c: which OpenGL pixel formats the runner offers.
+#   wasm    installs the pinned Emscripten SDK with emsdk, builds qb64rust (release), builds a console program for
+#           --target wasm and runs it with the SDK's Node (task 8.4 of m8-macos); with a `list`, also judges
+#           `suite` with --platform wasm and those arguments.
 #
 # The artifact holds the logs and the files. Before a file from it goes into the repository, it is scanned for the
 # runner's home folder and host name (CLAUDE.md, human rule 2).
@@ -23,9 +26,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: probe, record, run or pixel-format
+        description: probe, record, run, pixel-format or wasm
         type: choice
-        options: [probe, record, run, pixel-format]
+        options: [probe, record, run, pixel-format, wasm]
         default: probe
       suite:
         description: the runner's suite (record and run)
@@ -122,6 +125,10 @@ jobs:
               (work / "compile.txt").write_text(build.stdout + build.stderr)
               print(f"compile exit {build.returncode}", flush=True)
               if not exe.exists():
+                  # The C++ compiler's own messages, which qb64pe only points to.
+                  log = qb / "internal" / "temp" / "compilelog.txt"
+                  if log.is_file():
+                      shutil.copy(log, work / "compilelog.txt")
                   continue
               # A program still running after 10 seconds gets a picture of the whole screen (screencapture) and
               # a record of where each of its threads is (sample), then 20 seconds more before it is killed.
@@ -180,6 +187,28 @@ jobs:
           # failure shows why; the executables are left out.
           (cd target/legacy-tests && find . -name '*.txt' -size +0 -print0 | xargs -0 tar czf "$OUT/results.tgz") || true
           exit ${status:-0}
+
+      # The release EMSDK_RELEASE names (crates/driver/src/toolchain.rs), read from there so that the two agree.
+      - name: Build and run for the wasm target
+        if: inputs.mode == 'wasm'
+        env:
+          SUITE: ${{ inputs.suite }}
+          LIST: ${{ inputs.list }}
+        run: |
+          set -eo pipefail
+          release=$(sed -n 's/^pub const EMSDK_RELEASE: &str = "\(.*\)";/\1/p' crates/driver/src/toolchain.rs)
+          git clone --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          (cd "$RUNNER_TEMP/emsdk" && ./emsdk install "$release" && ./emsdk activate "$release") 2>&1 | tee "$OUT/emsdk.txt"
+          export QB64RUST_EMSDK_ROOT="$RUNNER_TEMP/emsdk"
+          rustup toolchain install
+          cargo build --release --locked
+          mkdir "$RUNNER_TEMP/hello" && echo 'PRINT "Hello, world!"' > "$RUNNER_TEMP/hello/hello.bas"
+          target/release/qb64rust -x --target wasm "$RUNNER_TEMP/hello/hello.bas" -o "$RUNNER_TEMP/hello/hello.js" 2>&1 | tee "$OUT/wasm-hello.txt"
+          node=$(ls "$RUNNER_TEMP"/emsdk/node/*/bin/node | head -1)
+          "$node" "$RUNNER_TEMP/hello/hello.js" 2>&1 | tee -a "$OUT/wasm-hello.txt" | grep -q "Hello, world!"
+          if [ -n "$LIST" ]; then
+            python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --platform wasm --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt"
+          fi
 
       - uses: actions/upload-artifact@v7
         if: always()

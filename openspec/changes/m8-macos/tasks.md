@@ -42,7 +42,7 @@ folder and host name before it is put into the repository. The user answered the
       (design D3); `macos_missing_message`; `toolchain path` and `toolchain install`. Done when unit tests
       beside `linux_lookup_order` and `linux_no_toolchain` cover the order, the message and both exits of
       `install`, with `xcrun`'s answers given as values so that they run on Windows.
-- [ ] 3.2 `build_with_make` for macOS in `crates\driver\src\build.rs`: `OS=osx`, no `OBJCOPY`,
+- [x] 3.2 `build_with_make` for macOS in `crates\driver\src\build.rs`: `OS=osx`, no `OBJCOPY`,
       `-ffp-contract=off` (design D7), the stamps and the build key from the tools `xcrun` named. Done when
       the make line's unit test has a macOS case, and `qb64rust -x hello.bas` builds and runs on the runner.
 - [ ] 3.3 Teach `crates\driver\src\cpp_errors.rs` Apple clang's and `ld`'s messages. Done when the `v37`
@@ -59,7 +59,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 4.1 The macOS lookup in `crates\driver\src\library.rs` (`.dylib` before `.so` at each place; design D4).
       Done when unit tests cover the three scenarios of the delta spec `language/external-libraries`,
       "Finding a library on macOS", on a temporary folder on Windows.
-- [ ] 4.2 `nm` on macOS: plain output, the name with a leading `_`, no demangling. Done when the linkage
+- [x] 4.2 `nm` on macOS: plain output, the name with a leading `_`, no demangling. Done when the linkage
       reader's unit test has a macOS sample taken from the runner.
 - [ ] 4.3 Build the `v37` family's libraries as `.dylib` on macOS, beside how its `.so` files are made, and
       write the Linux forms in `codegen-cpp\src\library.rs` for `MacOs`. Done when the `v37` family is judged
@@ -83,7 +83,7 @@ folder and host name before it is put into the repository. The user answered the
       shared (design D6); `known.macos.list`; the check for a macOS file that adds nothing; `--record
       --platform macos`. Done when the runner's own tests cover each scenario of the delta spec
       `testing/golden-corpus`, on Windows.
-- [ ] 6.2 Record the corpus on the runner and judge the new compiler against it. Done when the run ends with
+- [x] 6.2 Record the corpus on the runner and judge the new compiler against it. Done when the run ends with
       no failure outside `tests\corpus\known.macos.list`, each line of which has a reason. A difference that
       is the new compiler's is fixed; one that is QB64pe's on arm64 gets a `DIVERGENCES-QB64PE.md` row.
 - [ ] 6.3 The same for the verification suite. Done when its run ends with no failure outside
@@ -97,7 +97,7 @@ folder and host name before it is put into the repository. The user answered the
 
 ## 7. CI
 
-- [ ] 7.1 A `macos` job on `macos-15` in `rust.yml`: tier 1, the CLI tests that build, and the slice list.
+- [x] 7.1 A `macos` job on `macos-15` in `rust.yml`: tier 1, the CLI tests that build, and the slice list.
       Done when it passes on the branch.
 - [x] 7.2 A `macos` job in `vscode-extension.yml`: the extension's unit and integration tests. Done when it
       passes on the branch, and `vscode\DEVELOPMENT.md` no longer says macOS is not in CI.

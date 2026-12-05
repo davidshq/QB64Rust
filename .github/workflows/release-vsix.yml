@@ -177,6 +177,22 @@ jobs:
           codesign -dv bundle/bin/qb64rust 2>&1 | tee /dev/stderr | grep -q "Signature=adhoc"
           mv ./*.vsix dist/
 
+      # The commands of MANUAL.md's and QUICKSTART.md's "On macOS", as written there (task 3.5 of m8-macos), in a
+      # folder of their own. xcode-select --install is left out: the runner has the tools, and it would fail.
+      - name: The manual's commands
+        run: |
+          set -eo pipefail
+          version=$(node -p "require('./package.json').version")
+          mkdir "$RUNNER_TEMP/manual" && cp "dist/qb64rust-macos-arm64-$version.tar.gz" "$RUNNER_TEMP/manual/"
+          cd "$RUNNER_TEMP/manual"
+          tar -xzf qb64rust-macos-arm64-$version.tar.gz
+          xattr -dr com.apple.quarantine qb64rust-$version
+          cd qb64rust-$version
+          ./qb64rust toolchain install
+          echo 'PRINT "Hello, world!"' > hello.bas
+          ./qb64rust -x hello.bas
+          ./hello | tee /dev/stderr | grep -q "Hello, world!"
+
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos

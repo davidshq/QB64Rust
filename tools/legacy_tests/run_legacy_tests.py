@@ -1767,7 +1767,7 @@ def platform_expected(out_file: Path, err_file: Path, platform: str) -> tuple[Pa
 
 def same_as_recorded(path: Path, data: bytes) -> bool:
     """Whether data is what the recording at path holds, as a run is judged against it: .output by
-    norm_output, .err by norm_text, any other file byte for byte."""
+    norm_output (.out.txt too), .err by norm_text, any other file byte for byte."""
     if not path.is_file():
         return False
     old = path.read_bytes()
@@ -1776,10 +1776,9 @@ def same_as_recorded(path: Path, data: bytes) -> bool:
     if path.name.endswith(".err"):
         return norm_text(old) == norm_text(data)
     if path.name.endswith(".out.txt"):
-        # As write_recorded leaves a recorded verification file alone.
-        return old == data or (
-            git_sees_text(old) and git_sees_text(data) and old.replace(b"\r\n", b"\n") == data.replace(b"\r\n", b"\n")
-        )
+        # As verification_test compares them, CRLF as LF: a file git keeps byte for byte (one with a NUL) is
+        # stored with Windows' CRLF, and the same text with LF adds nothing for the judge.
+        return norm_output(old) == norm_output(data)
     return old == data
 
 
@@ -3459,6 +3458,11 @@ def known_lists(args, verification: bool) -> tuple[dict[str, str], list[Path]]:
     design D1), so that tools/check/steps.py's JUDGE_LISTS can name every one."""
     files = [args.known_failures]
     known = load_known_failures(args.known_failures)
+    # The shared verification list first, so that a platform's reason for the same program wins: a "windows" or
+    # "target" reason there skips a program that known.list lists as "not recorded" or "varies".
+    if verification:
+        files.append(VERIFICATION_KNOWN)
+        known.update(load_known_list(VERIFICATION_KNOWN))
     if is_unix(platform_of(args)):
         # What cannot pass on Linux, beside each suite (LINUX_KNOWN): it adds to the shared lists. The wasm target
         # is judged as Linux, and its own list (WASM_KNOWN) adds to those; so does macOS's (MACOS_KNOWN).
@@ -3475,9 +3479,6 @@ def known_lists(args, verification: bool) -> tuple[dict[str, str], list[Path]]:
             if platform_of(args) == MACOS:
                 files.append(root / MACOS_KNOWN)
                 known.update(load_linux_list(root / MACOS_KNOWN, suite))
-    if verification:
-        files.append(VERIFICATION_KNOWN)
-        known.update(load_known_list(VERIFICATION_KNOWN))
     return known, files
 
 
@@ -4426,9 +4427,12 @@ def main() -> int:
                     line += f"  {r.detail}"
                 print(line, flush=True)
                 if recording_verification and r.status == "PASS":
-                    # What was recorded, for reading along: the program's bytes as they are.
-                    sys.stdout.buffer.write((tests[idx].with_suffix(".out.txt")).read_bytes())
-                    sys.stdout.buffer.flush()
+                    # What was recorded, for reading along: the program's bytes as they are, from the file the
+                    # platform reads (a macOS or Linux sidecar may stand without a shared .out.txt).
+                    recorded = expected_file(tests[idx].with_suffix(".out.txt"), args.platform)
+                    if recorded.is_file():
+                        sys.stdout.buffer.write(recorded.read_bytes())
+                        sys.stdout.buffer.flush()
         if args.copies:
             # A failure beside other builds, in a copy, is not yet the old compiler's answer: each
             # one runs again alone in the clone, as with one job, and both outcomes are reported.

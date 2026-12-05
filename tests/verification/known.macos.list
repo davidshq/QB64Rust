@@ -1,0 +1,7 @@
+# The verification programs that cannot pass on macOS (OpenSpec change m8-macos, design D6), added to
+# known.linux.list there: <name><TAB><reason>, as known.list. A reason that starts with "windows" skips the program
+# there; any other makes its failure known. Read by tools/legacy_tests/run_legacy_tests.py --platform macos.
+v40_g2_lt_in_name	windows: reads the executable's version information with PowerShell (the runner has pwsh, so a recording there holds its usage message)
+v40_g3_amp_in_company	windows: reads the executable's version information with PowerShell
+v40_g4_lt_in_description	windows: reads the executable's version information with PowerShell
+v40_g6_byte_e9_in_name	windows: reads the executable's version information with PowerShell
