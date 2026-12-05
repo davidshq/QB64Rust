@@ -1,0 +1,17 @@
+# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5). The slice list built with
+# -fsanitize=thread on macOS arm64 (run 47548417601, 2026-12-05) reports data races on six plain flags that one
+# thread sets and another reads: new_error, shell_call_in_progress, screen_last_valid, resize_auto, display_called
+# and sleep_break. As atomic-thread-flags-*.edit did for the first flags, each becomes a std::atomic of its type,
+# with its name: every read and store in libqb and in the generated C++ compiles as before. On every platform.
+# qbevent stays plain, for the reason atomic-thread-flags-l-qbx-polled.edit gives; the races on buffers that two
+# threads share are a SOMEDAY.md row.
+# This file: the header of std::atomic for error_handle.h, which declares new_error.
+file: internal/c/libqb/include/error_handle.h
+--- old
+#include "qbs.h"
+#include <stdint.h>
+--- new
+#include "qbs.h"
+#include <atomic>
+#include <stdint.h>
+--- end

@@ -32,6 +32,8 @@ FILES = ("regsf.txt", "global.txt", "maindata.txt")
 LIBRARY = re.compile(
     r"^extern |DLLCALL_|CUSTOMCALL_|\bDLL_|dlopen|dlsym|dlerror|LoadLibrary|GetProcAddress|error\(2(59|60)\)|^#include"
 )
+# QB64pe's include of the file its build writes the `extern "C"` lines into.
+EXTERNTYPE = re.compile(r'#include "externtype[0-9]+\.txt"')
 # A prototype of the program's own SUB or FUNCTION in regsf.txt, which is not a library's.
 OWN_PROC = re.compile(r"\b(SUB|FUNC)_[A-Z0-9_]")
 
@@ -60,7 +62,8 @@ def library_lines(temp: Path) -> list[str]:
 
 def without_extern_c(lines: list[str]) -> list[str]:
     """The lines with `extern "C" ` taken off a prototype, and each `extern "C"{ ... }` block dropped whole: QB64pe
-    writes that block of global.txt only in a build, from nm."""
+    writes that block of global.txt only in a build, from nm. So is its `#include "externtype<n>.txt"` line, the
+    file its build fills with `extern "C"` after nm (run 47548404211: v37_x68, v37_x70)."""
     out = []
     in_block = False
     for line in lines:
@@ -70,6 +73,8 @@ def without_extern_c(lines: list[str]) -> list[str]:
             continue
         if text.startswith('extern "C"{'):
             in_block = not text.endswith("}")
+            continue
+        if EXTERNTYPE.fullmatch(text):
             continue
         out.append(name + ": " + text.replace('extern "C" ', ""))
     return out

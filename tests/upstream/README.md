@@ -106,6 +106,12 @@ On Linux (OpenSpec change `m7-linux`) the same list runs in WSL with `--platform
 programs that cannot pass there: the `glut` programs whose window position under WSLg varies (on Windows they take an
 `$IF WINDOWS` branch that only prints the expected values). Measured: 399 pass, the 2 `varies` of that list.
 
+On macOS (OpenSpec change `m8-macos`) the whole suite runs on GitHub's `macos-15` runner (`macos-suites.yml`, mode
+`run`, suite `compile`) with `--platform macos`, and `known.macos.list` adds to the Linux list. It names the three
+`declare_library_*` tests whose libraries exist only for x86-64 or Windows, which an Apple silicon Mac cannot link;
+QB64pe's macOS build fails them too. Measured three times on 2026-12-05: 398 pass, those 3, and the 3 known on
+every platform.
+
 The current numbers, written by `python tools\legacy_tests\counts.py` (not by hand):
 
 <!-- counts:upstream-membership -->

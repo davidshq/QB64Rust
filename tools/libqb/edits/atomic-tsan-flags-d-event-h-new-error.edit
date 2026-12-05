@@ -1,0 +1,11 @@
+# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
+# atomic-tsan-flags-a-error-handle-h-include.edit.
+# This file: new_error, as event.h declares it; qbevent beside it stays plain.
+file: internal/c/libqb/include/event.h
+--- old
+extern uint32_t new_error;
+extern uint32_t qbevent;
+--- new
+extern std::atomic<uint32_t> new_error;
+extern uint32_t qbevent;
+--- end

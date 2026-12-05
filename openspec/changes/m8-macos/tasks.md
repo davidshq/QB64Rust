@@ -61,7 +61,7 @@ folder and host name before it is put into the repository. The user answered the
       "Finding a library on macOS", on a temporary folder on Windows.
 - [x] 4.2 `nm` on macOS: plain output, the name with a leading `_`, no demangling. Done when the linkage
       reader's unit test has a macOS sample taken from the runner.
-- [ ] 4.3 Build the `v37` family's libraries as `.dylib` on macOS, beside how its `.so` files are made, and
+- [x] 4.3 Build the `v37` family's libraries as `.dylib` on macOS, beside how its `.so` files are made, and
       write the Linux forms in `codegen-cpp\src\library.rs` for `MacOs`. Done when the `v37` family is judged
       on the runner, and its `-z` library lines equal QB64pe's for the programs both compilers take. Edit the
       reference page of `DECLARE LIBRARY`, then `reference.py render` and `--check`.
@@ -89,7 +89,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 6.3 The same for the verification suite. Done when its run ends with no failure outside
       `tests\verification\known.macos.list`, and `verification\README.md` has a "macOS recordings" part that
       says what each family's macOS files show.
-- [ ] 6.4 The same for the upstream compile suite and the qbasic suite. Done when both end with no failure
+- [x] 6.4 The same for the upstream compile suite and the qbasic suite. Done when both end with no failure
       outside `tests\upstream\known.macos.list`.
 - [ ] 6.5 Run the three suites three times in all, and the slice list once under ThreadSanitizer (design D8).
       Done when no program fails in one run and passes in another without a line in a known list, and each

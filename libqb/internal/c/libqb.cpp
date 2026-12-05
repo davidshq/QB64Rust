@@ -5821,7 +5821,7 @@ done:
     exit(cmem[0]);
 }
 
-int32 screen_last_valid = 0;
+std::atomic<int32> screen_last_valid = 0;
 uint8 *screen_last = (uint8 *)malloc(1);
 uint32 screen_last_size = 1;
 
@@ -16234,7 +16234,7 @@ int32_t func_pos(int32_t ignore) {
     return write_page->cursor_x;
 }
 
-int32 sleep_break = 0;
+std::atomic<int32> sleep_break = 0;
 
 extern std::atomic<uint64_t> qb64rust_input_reads;
 
@@ -21983,7 +21983,7 @@ int32 func__exit() {
     return x;
 }
 
-int32 display_called = 0;
+std::atomic<int32> display_called = 0;
 
 void display_now() {
     if (autodisplay) {

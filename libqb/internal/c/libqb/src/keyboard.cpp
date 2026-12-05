@@ -26,7 +26,7 @@ extern int32_t exit_value;
 extern std::atomic<uint8_t> close_program;
 extern std::atomic<uint8_t> suspend_program;
 extern int32_t force_display_update;
-extern int32_t sleep_break;
+extern std::atomic<int32_t> sleep_break;
 
 // clang-format off
 static constexpr int32_t keyboard_scancode_lookup_table[] = {

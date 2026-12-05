@@ -4,7 +4,7 @@ Commit: `16f629784e` (2026-09-30) of QB64pe (`github.com/QB64-Phoenix-Edition/QB
 (`DECISIONS.md` 2026-10-09).
 
 `libqb/` holds QB64pe's `Makefile`, `internal/c/` (without the toolchain `internal/c/c_compiler`, which no git
-tracks; the build takes it from the clone), `licenses/` and `COPYING.txt`: 1232 files, 26893781 bytes,
+tracks; the build takes it from the clone), `licenses/` and `COPYING.txt`: 1232 files, 26894036 bytes,
 each the commit's file byte for byte under its relative path, but for the edits below. The new compiler builds
 against it with `make -C libqb` (design of the OpenSpec change `libqb-copy`); the libqb objects it builds here are
 git-ignored.
@@ -28,6 +28,24 @@ row, `UPSTREAM.md` the fix as offered to QB64pe):
 - `tools/libqb/edits/atomic-thread-flags-q-error-handle-close-program.edit`: `internal/c/libqb/src/error_handle.cpp`
 - `tools/libqb/edits/atomic-thread-flags-r-keyboard-polled.edit`: `internal/c/libqb/src/keyboard.cpp`
 - `tools/libqb/edits/atomic-thread-flags-s-keyboard-include.edit`: `internal/c/libqb/src/keyboard.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-a-error-handle-h-include.edit`: `internal/c/libqb/include/error_handle.h`
+- `tools/libqb/edits/atomic-tsan-flags-b-error-handle-h-new-error.edit`: `internal/c/libqb/include/error_handle.h`
+- `tools/libqb/edits/atomic-tsan-flags-c-event-h-include.edit`: `internal/c/libqb/include/event.h`
+- `tools/libqb/edits/atomic-tsan-flags-d-event-h-new-error.edit`: `internal/c/libqb/include/event.h`
+- `tools/libqb/edits/atomic-tsan-flags-e-error-handle-new-error.edit`: `internal/c/libqb/src/error_handle.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-f-error-handle-title-length.edit`: `internal/c/libqb/src/error_handle.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-g-error-handle-title.edit`: `internal/c/libqb/src/error_handle.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-h-shell-h.edit`: `internal/c/libqb/include/shell.h`
+- `tools/libqb/edits/atomic-tsan-flags-i-shell-define.edit`: `internal/c/libqb/src/shell.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-j-window-h-include.edit`: `internal/c/libqb/include/window.h`
+- `tools/libqb/edits/atomic-tsan-flags-k-window-h-resize-auto.edit`: `internal/c/libqb/include/window.h`
+- `tools/libqb/edits/atomic-tsan-flags-l-window-console-resize-auto.edit`: `internal/c/libqb/src/window-console.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-m-window-gui-resize-auto.edit`: `internal/c/libqb/src/window-gui.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-n-libqb-screen-last-valid.edit`: `internal/c/libqb.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-o-libqb-sleep-break.edit`: `internal/c/libqb.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-p-libqb-display-called.edit`: `internal/c/libqb.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-q-keyboard-sleep-break.edit`: `internal/c/libqb/src/keyboard.cpp`
+- `tools/libqb/edits/atomic-tsan-flags-r-qbx-sleep-break.edit`: `internal/c/qbx.cpp`
 - `tools/libqb/edits/call-trace-a-error-hook-header.edit`: `internal/c/libqb/include/error_handle.h`
 - `tools/libqb/edits/call-trace-b-critical-message.edit`: `internal/c/libqb/src/error_handle.cpp`
 - `tools/libqb/edits/call-trace-c-fix-error.edit`: `internal/c/libqb/src/error_handle.cpp`

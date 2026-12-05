@@ -120,6 +120,20 @@ Outside facts, checked on 2026-12-04:
 
   QB64pe also writes a `<name>_start.command` beside each program it builds on macOS. Nothing from these
   runs is in the repository; the macOS files come with task 6.3.
+- **The library lines of `-z` on macOS** (task 4.3; `tools\macos\library_lines.py`, run 47548404211, 2026-12-05).
+  Of the 107 verification programs that declare a library, both compilers take 47. For 46 the lines are equal, or
+  differ only by `extern "C"`: QB64pe's `-z` writes `#include "externtype1.txt"`, which its build fills after `nm`
+  (`v37_x68`, `v37_x70`). The one left is `v37_x27`, whose block named `""` gets a prototype from QB64pe and none
+  here, as on Windows and Linux (`m7-linux` design). `v37_j_no_function` loads `./v37dll` as `libv37dll.dylib`.
+- **The suites three times, and ThreadSanitizer** (task 6.5, 2026-12-05). The corpus, the verification suite
+  and the compile suite each ran three times on the runner; the qbasic suite once. No program failed in one run
+  and passed in another, except `v42_a_timer`, which QB64pe's macOS build fails the same way (`known.macos.list`).
+  The slice list built with `-fsanitize=thread` in libqb and the program (run 47548417601) passes, 477 of 477 with
+  3 known, and reports 487 data races at 65 distinct pairs of places, all in libqb, and 1,116 thread leaks (libqb's
+  threads are not joined at exit). Most reported: `new_error` (`error` against `func_timer`, 82 programs), the
+  text screen's memory (`display` against `printchr`), `display_frame` (`GLUT_DISPLAY_REQUEST` against `display`),
+  the keyboard buffer (`keyboard_keydown` against `qbs_inkey`), and the timer thread's lists. About 15 are plain
+  flags, of the kind `atomic-thread-flags-*.edit` made atomic; the rest are buffers that two threads share.
 - **This compiler's `_FLOAT` on macOS:** it is written as C++ `long double`, as QB64pe writes it
   (`crates\codegen-cpp`), so on Apple's arm64 it would be 64 bits, as QB64pe's is there.
 - **The oldest macOS** (checked 2026-12-04, for task 8.5): `qb64rust` itself runs on macOS 11.0 and later, the

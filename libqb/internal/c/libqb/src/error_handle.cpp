@@ -20,7 +20,7 @@
 #include "logging.h"
 #include "main-thread.h"
 
-uint32_t new_error;
+std::atomic<uint32_t> new_error;
 uint32_t error_occurred;
 uint32_t error_retry;
 uint32_t error_err; //=0;
@@ -427,13 +427,13 @@ void fix_error() {
         snprintf(errmess, len + 1, FIXERRMSG_BODY_STACK, (inclercl ? inclercl : ercl), (inclercl ? includedfilename : FIXERRMSG_MAINFILE), cp,
                  call_stack, ((!prevent_handling && !noprompt_on_fatal_error()) ? FIXERRMSG_CONT : ""));
 
-        len = snprintf(errtitle, 0, FIXERRMSG_TITLE, (!prevent_handling ? FIXERRMSG_UNHAND : FIXERRMSG_CRIT), new_error, binary_name->chr);
+        len = snprintf(errtitle, 0, FIXERRMSG_TITLE, (!prevent_handling ? FIXERRMSG_UNHAND : FIXERRMSG_CRIT), new_error.load(), binary_name->chr);
         errtitle = (char *)malloc(len + 1);
         if (!errtitle) {
             exit_after_fatal_error(); // At this point we just give up
             return;
         }
-        snprintf(errtitle, len + 1, FIXERRMSG_TITLE, (!prevent_handling ? FIXERRMSG_UNHAND : FIXERRMSG_CRIT), new_error, binary_name->chr);
+        snprintf(errtitle, len + 1, FIXERRMSG_TITLE, (!prevent_handling ? FIXERRMSG_UNHAND : FIXERRMSG_CRIT), new_error.load(), binary_name->chr);
 
         if (prevent_handling) {
             fatal_error_alert(errmess, errtitle);
