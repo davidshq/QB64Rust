@@ -10,9 +10,15 @@
 #   record  builds qb64pe and records `suite` with it (run_legacy_tests.py --record); `list` holds the runner's
 #           further arguments (program names, --list <file>, --platform <platform>). Keeps every recording the run
 #           added or changed.
-#   run     builds qb64rust (release) and judges `suite` with it; `list` as for record.
+#   run     builds qb64rust (release) and judges `suite` with it; `list` as for record. The compile and qbasic
+#           suites take their programs from a clone of QB64pe at the reference commit (task 6.4 of m8-macos).
 #           On this runner both take the platform `macos` (task 6.1 of m8-macos): record writes `.macos.*` files
 #           only where QB64pe's result differs from what Linux's files give, and run judges by them, else by Linux's.
+#   tsan    as run, with libqb and each program built with ThreadSanitizer (-fsanitize=thread, through make's
+#           CXXFLAGS, CFLAGS and CXXLIBS); its reports go to tsan/ in the artifact, not into the programs' output
+#           (task 6.5 and design D8 of m8-macos). For the slice list: suite corpus, list --list tests/corpus/slice.list.
+#   library-lines  builds qb64pe, the v37 libraries and qb64rust, and compares the library lines of their -z C++
+#           for each verification program that declares a library (tools/macos/library_lines.py; task 4.3).
 #   pixel-format  builds and runs tools/macos/pixel_format.c: which OpenGL pixel formats the runner offers.
 #   wasm    installs the pinned Emscripten SDK with emsdk, builds qb64rust (release), builds a console program for
 #           --target wasm and runs it with the SDK's Node (task 8.4 of m8-macos); with a `list`, also judges
@@ -26,9 +32,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: probe, record, run, pixel-format or wasm
+        description: probe, record, run, tsan, library-lines, pixel-format or wasm
         type: choice
-        options: [probe, record, run, pixel-format, wasm]
+        options: [probe, record, run, tsan, library-lines, pixel-format, wasm]
         default: probe
       suite:
         description: the runner's suite (record and run)
@@ -83,11 +89,20 @@ jobs:
           "$RUNNER_TEMP/pixel_format" 2>&1 | tee "$OUT/pixel-format.txt"
 
       - name: Build QB64pe at the reference commit
-        if: inputs.mode == 'probe' || inputs.mode == 'record'
+        if: inputs.mode == 'probe' || inputs.mode == 'record' || inputs.mode == 'library-lines'
         run: |
           bash tools/macos/build_qb64pe.sh "$RUNNER_TEMP/qb64pe" || status=$?
           cp "$RUNNER_TEMP/qb64pe/build.log" "$OUT/qb64pe-build.log" || true
           exit ${status:-0}
+
+      # The programs of the compile and qbasic suites are the clone's (tests/compile_tests, tests/qbasic_testcases),
+      # as in rust.yml on Windows; a judge needs no built qb64pe, so only the commit libqb/SOURCE.md names.
+      - name: Clone QB64pe at the reference commit
+        if: (inputs.mode == 'run' || inputs.mode == 'tsan') && (inputs.suite == 'compile' || inputs.suite == 'qbasic' || inputs.suite == 'all')
+        run: |
+          commit="$(sed -n 's/^Commit: `\([0-9a-f]*\)`.*/\1/p' libqb/SOURCE.md)"
+          git clone --quiet --no-checkout https://github.com/QB64-Phoenix-Edition/QB64pe.git "$RUNNER_TEMP/qb64pe-src"
+          git -C "$RUNNER_TEMP/qb64pe-src" -c advice.detachedHead=false checkout --quiet "$commit"
 
       # Probe and record start qb64pe through this script, which puts the input qb64pe_flags first. It is named
       # qb64pe, in a folder of its own, because the test runner knows the old compiler by that name.
@@ -152,7 +167,7 @@ jobs:
 
       # The libraries the v37 programs declare, built with Apple's clang (task 4.3 of m8-macos); git-ignored.
       - name: Build the v37 libraries
-        if: (inputs.mode == 'record' || inputs.mode == 'run') && (inputs.suite == 'verification' || inputs.suite == 'all')
+        if: inputs.mode == 'library-lines' || ((inputs.mode == 'record' || inputs.mode == 'run' || inputs.mode == 'tsan') && (inputs.suite == 'verification' || inputs.suite == 'all'))
         run: |
           python3 verification/v37_lib/build_libs.py 2>&1 | tee "$OUT/v37-libs.txt"
           # Plain nm of each library, as the compilers read it on macOS (task 4.2 of m8-macos).
@@ -175,18 +190,39 @@ jobs:
           done
 
       - name: Judge with qb64rust
-        if: inputs.mode == 'run'
+        if: inputs.mode == 'run' || inputs.mode == 'tsan'
         env:
+          MODE: ${{ inputs.mode }}
           SUITE: ${{ inputs.suite }}
           LIST: ${{ inputs.list }}
         run: |
           rustup toolchain install
           cargo build --release --locked
-          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt" || status=$?
+          qb=""
+          [ -d "$RUNNER_TEMP/qb64pe-src" ] && qb="--qb-root $RUNNER_TEMP/qb64pe-src"
+          # After cargo, whose C dependencies must not take the flags. make starts these three from the environment
+          # and adds libqb's own (libqb/Makefile: CXXFLAGS += ...), so libqb and the program are both instrumented.
+          # A report goes to a file of its own, and the program's exit status stays its own.
+          if [ "$MODE" = tsan ]; then
+            mkdir -p "$OUT/tsan"
+            export CXXFLAGS=-fsanitize=thread CFLAGS=-fsanitize=thread CXXLIBS=-fsanitize=thread
+            export TSAN_OPTIONS="log_path=$OUT/tsan/report exitcode=0 halt_on_error=0"
+          fi
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --qb64 target/release/qb64rust $qb --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt" || status=$?
+          [ "$MODE" = tsan ] && echo "$(ls "$OUT/tsan" | wc -l) ThreadSanitizer reports" | tee -a "$OUT/run.txt"
           # The runner's text files of each program (what the compiler printed, the program's output), so that a
           # failure shows why; the executables are left out.
           (cd target/legacy-tests && find . -name '*.txt' -size +0 -print0 | xargs -0 tar czf "$OUT/results.tgz") || true
           exit ${status:-0}
+
+      # Each verification program that declares a library, by both compilers' -z (task 4.3 of m8-macos).
+      - name: Compare the library lines
+        if: inputs.mode == 'library-lines'
+        run: |
+          rustup toolchain install
+          cargo build --release --locked
+          grep -l -i -E '^[[:space:]]*DECLARE[[:space:]]+((CUSTOMTYPE|DYNAMIC|STATIC)[[:space:]]+)?LIBRARY' verification/*.bas > "$RUNNER_TEMP/library-programs.txt"
+          python3 tools/macos/library_lines.py --qb64pe "$RUNNER_TEMP/qb64pe/qb64pe" --qb64rust target/release/qb64rust $(cat "$RUNNER_TEMP/library-programs.txt") 2>&1 | tee "$OUT/library-lines.txt"
 
       # The release EMSDK_RELEASE names (crates/driver/src/toolchain.rs), read from there so that the two agree.
       - name: Build and run for the wasm target

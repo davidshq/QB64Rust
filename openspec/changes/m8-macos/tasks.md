@@ -51,7 +51,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 3.4 Check each edit under `tools\libqb\edits\` whose text has a platform branch against libqb's macOS
       path. Done when libqb builds on the runner with every dependency flag the suites use, and
       each edit that needed a macOS branch says so in its header.
-- [ ] 3.5 Update `MANUAL.md`, `QUICKSTART.md` and `crates\README.md` (build instructions on macOS). Done when
+- [x] 3.5 Update `MANUAL.md`, `QUICKSTART.md` and `crates\README.md` (build instructions on macOS). Done when
       each names `xcode-select --install` and the commands in them ran on the runner as written.
 
 ## 4. Libraries
@@ -112,7 +112,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 8.3 A `macos` job in `release-vsix.yml`, needed by the publishing job. Done when a run started by hand
       on the branch keeps six files as artifacts, each passes `tools\licenses\check.py`, and none holds a
       private path.
-- [ ] 8.4 Try the wasm target on macOS with an Emscripten SDK the runner installs. Done when it builds a
+- [x] 8.4 Try the wasm target on macOS with an Emscripten SDK the runner installs. Done when it builds a
       console program, or the manual lists `--target wasm` as not supported on macOS.
 - [x] 8.5 Documents: `README.md`, `vscode\README.md`, `QUICKSTART.md`, `MANUAL.md` (the macOS install, the
       quarantine command, the oldest macOS version), both `CHANGELOG.md` files, `docs\rules\release.md` (six
