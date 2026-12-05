@@ -86,7 +86,7 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 6.2 Record the corpus on the runner and judge the new compiler against it. Done when the run ends with
       no failure outside `tests\corpus\known.macos.list`, each line of which has a reason. A difference that
       is the new compiler's is fixed; one that is QB64pe's on arm64 gets a `DIVERGENCES-QB64PE.md` row.
-- [ ] 6.3 The same for the verification suite. Done when its run ends with no failure outside
+- [x] 6.3 The same for the verification suite. Done when its run ends with no failure outside
       `tests\verification\known.macos.list`, and `verification\README.md` has a "macOS recordings" part that
       says what each family's macOS files show.
 - [ ] 6.4 The same for the upstream compile suite and the qbasic suite. Done when both end with no failure

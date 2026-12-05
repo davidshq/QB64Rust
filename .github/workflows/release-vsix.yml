@@ -180,7 +180,9 @@ jobs:
       # The commands of MANUAL.md's and QUICKSTART.md's "On macOS", as written there (task 3.5 of m8-macos), in a
       # folder of their own. xcode-select --install is left out: the runner has the tools, and it would fail. The
       # manual's hello.bas opens a window, prints there and waits for a key, so here it is $CONSOLE:ONLY: it prints
-      # to standard output and ends (the run of 2026-12-05 waited until the job's time limit).
+      # to standard output and ends (the run of 2026-12-05 waited until the job's time limit). SYSTEM leaves out the
+      # console's "Press enter to continue", and the output goes to a file before grep reads it, so that no pipe
+      # breaks when grep stops at its first match (the next run failed so).
       - name: The manual's commands
         timeout-minutes: 10
         run: |
@@ -192,9 +194,11 @@ jobs:
           xattr -dr com.apple.quarantine qb64rust-$version
           cd qb64rust-$version
           ./qb64rust toolchain install
-          printf '%s\n' '$CONSOLE:ONLY' 'PRINT "Hello, world!"' > hello.bas
+          printf '%s\n' '$CONSOLE:ONLY' 'PRINT "Hello, world!"' 'SYSTEM' > hello.bas
           ./qb64rust -x hello.bas
-          ./hello | tee /dev/stderr | grep -q "Hello, world!"
+          ./hello > hello.txt
+          cat hello.txt
+          grep -q "Hello, world!" hello.txt
 
       - uses: actions/upload-artifact@v7
         with:

@@ -202,10 +202,15 @@ jobs:
           export QB64RUST_EMSDK_ROOT="$RUNNER_TEMP/emsdk"
           rustup toolchain install
           cargo build --release --locked
-          mkdir "$RUNNER_TEMP/hello" && echo 'PRINT "Hello, world!"' > "$RUNNER_TEMP/hello/hello.bas"
+          # A console program: a window program is built for a browser page (-sENVIRONMENT=web,worker), which Node
+          # cannot run ("Worker is not defined", the run of 2026-12-05).
+          mkdir "$RUNNER_TEMP/hello"
+          printf '%s\n' '$CONSOLE:ONLY' 'PRINT "Hello, world!"' 'SYSTEM' > "$RUNNER_TEMP/hello/hello.bas"
           target/release/qb64rust -x --target wasm "$RUNNER_TEMP/hello/hello.bas" -o "$RUNNER_TEMP/hello/hello.js" 2>&1 | tee "$OUT/wasm-hello.txt"
           node=$(ls "$RUNNER_TEMP"/emsdk/node/*/bin/node | head -1)
-          "$node" "$RUNNER_TEMP/hello/hello.js" 2>&1 | tee -a "$OUT/wasm-hello.txt" | grep -q "Hello, world!"
+          "$node" "$RUNNER_TEMP/hello/hello.js" > "$RUNNER_TEMP/hello/out.txt" 2>&1
+          tee -a "$OUT/wasm-hello.txt" < "$RUNNER_TEMP/hello/out.txt"
+          grep -q "Hello, world!" "$RUNNER_TEMP/hello/out.txt"
           if [ -n "$LIST" ]; then
             python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --platform wasm --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt"
           fi
