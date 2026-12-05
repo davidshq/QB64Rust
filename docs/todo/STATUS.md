@@ -85,3 +85,7 @@ Pull request 30 (2026-11-14): `just merge` at `02d38879`, with the whole suites 
   - A call of `SUB Words.Pad` beside a record `Words` compiles. QB64pe rejects it with "Syntax error" (`v83_c2`).
 - `TYPE Words.Rec` is reported as "not supported yet". QB64pe rejects it with "Expected TYPE typename"
   (`v83_b3`).
+- On the wasm target, which is 32-bit, `_SIZE_OF_OFFSET` is 8 and `_OFFSET_MIN`, `_OFFSET_MAX`, `_UOFFSET_MIN`
+  and `_UOFFSET_MAX` have 64-bit values and types (found 2026-12-04). QB64pe's `beforefirstline.bi` gives 4 and
+  32-bit `LONG` values under `$IF 32BIT`. The table keeps the Windows 64-bit branch, as `_STR_NAT_EOL` did until
+  it was fixed for Linux and macOS (`crates\sema\src\check\auto.rs`, `auto_value`).

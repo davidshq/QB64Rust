@@ -351,6 +351,20 @@ fn constants_are_folded_in_double_on_macos() {
     assert!(linux.contains("1.189731495357231765E+4932"), "{linux}");
 }
 
+/// `_STR_NAT_EOL` is CR LF on Windows and LF elsewhere, as the `$IF WIN` of QB64pe's `beforefirstline.bi` gives
+/// it (QB64pe's macOS recording of `tests\corpus\slice\s135_chr_const`, record run 47412244924).
+#[test]
+fn the_native_line_end_follows_the_platform() {
+    let src = "$CONSOLE:ONLY\nPRINT LEN(_STR_NAT_EOL)\n";
+    let main = |platform| fragments(platform, src).into_iter().map(|(_, t)| t).collect::<String>();
+    let windows = main(Platform::Windows);
+    assert!(windows.contains(r#"qbs_new_txt_len("\015\012",2)"#), "{windows}");
+    for platform in [Platform::Linux, Platform::MacOs, Platform::Wasm] {
+        let other = main(platform);
+        assert!(other.contains(r#"qbs_new_txt_len("\012",1)"#), "{platform:?}: {other}");
+    }
+}
+
 /// "The C++ is the same as for Linux", scenario "A program with an _OFFSET": the fragments of a program with an
 /// `_OFFSET`, a `_MEM`, a `STRING` member and an array of a `TYPE` that holds a pointer differ from Linux's only
 /// in numbers, and they do differ.

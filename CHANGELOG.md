@@ -37,6 +37,8 @@ are released together under one version number.
   of best scores. Every program a chapter shows runs in the tests and is compared with QB64pe's, and the last one
   is played through all three mazes (`docs\guide\tutorial\`).
 - **A glossary of BASIC terms** in the reference, for readers new to BASIC (`docs\reference\glossary.md`).
+- **`qb64rust serve` keeps serving when nothing reads its output.** Before, `qb64rust serve | head -1` ended the
+  server as soon as `head` stopped reading, with "Broken pipe".
 
 ## 0.4.0
 

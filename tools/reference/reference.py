@@ -1119,6 +1119,13 @@ def constants_md() -> str:
             kind = SUFFIX_TYPES.get(suffix, f"`{suffix}`") if suffix else "by its value"
             out.append(f"| `{c['name']}` | {kind} | `{value}` |")
         out.append("")
+        if file == "include/beforefirstline.bi":
+            out += [
+                "The table gives the values of a Windows build. On every other platform `_STR_NAT_EOL` is",
+                "`CHR$(10)`, as the file's `$IF WIN` gives it. On macOS, where `_FLOAT` is a `DOUBLE`, `_FLOAT_MIN`,",
+                "`_FLOAT_MAX` and `_FLOAT_MIN_FRAC` are `DOUBLE`'s limits (`DIVERGENCES-QB64PE.md` D-089).",
+                "",
+            ]
     return "\n".join(out)
 
 

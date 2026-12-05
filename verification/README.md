@@ -21,6 +21,8 @@ Linux recordings, and what each shows of Linux:
 - `v16`, `v26_h2`, `v58_e12`: `$IF WIN`/`WINDOWS` are false and `LINUX` true, so the other branch is compiled
   (`v16_m6_error_active` and `v58_e12` compile, `v16_m6_error_inactive`, `m6_inactive_header` and `m6_sub_in_meta`
   do not).
+- `v26_x114` (its `diverged\` file): `_STR_NAT_EOL` is `CHR$(10)`, as the auto-included file's `$IF WIN` gives
+  it.
 - None for the order of calls. QB64pe's Linux build runs the calls of one C++ expression right to left in
   `v18_c`, `v30_k`, `v30_l`, `v33_a03`, `v33_a04` and `v30_g` (the `<t>` pair). QB64Rust runs them left to right
   on Linux too, so these programs are judged by their Windows recordings there (`DIVERGENCES-QB64PE.md` D-060,

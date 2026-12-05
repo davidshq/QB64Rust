@@ -705,22 +705,29 @@ fn serve_command(args: &[std::ffi::OsString]) -> ExitCode {
         Err(msg) => return fail(&msg),
     };
     let url = serve::address(used);
+    // A reader that stops reading, as `qb64rust serve | head -1` does, does not stop the server: what it no
+    // longer reads is dropped, where `println!` would end the process.
+    let mut out = std::io::stdout();
     // The address first, alone on its line: the editor reads it from there.
-    println!("{url}");
-    println!("serving {} until interrupted (Ctrl+C)", folder.display());
+    let _ = writeln!(out, "{url}");
+    let _ = writeln!(out, "serving {} until interrupted (Ctrl+C)", folder.display());
     if port.is_none() && used != serve::DEFAULT_PORT {
-        println!(
+        let _ = writeln!(
+            out,
             "port {} is taken. A browser keeps a page's saved games for its address, so games saved at another \
              port are not found at this one",
             serve::DEFAULT_PORT
         );
     }
     if !isolation {
-        println!("without the two headers of threads, as a host that cannot send them");
+        let _ = writeln!(
+            out,
+            "without the two headers of threads, as a host that cannot send them"
+        );
     }
-    let _ = std::io::stdout().flush();
+    let _ = out.flush();
     if open && let Err(msg) = serve::open_browser(&url) {
-        println!("qb64rust: {msg}");
+        let _ = writeln!(out, "qb64rust: {msg}");
     }
     serve::serve(&listener, &folder, isolation);
     ExitCode::SUCCESS

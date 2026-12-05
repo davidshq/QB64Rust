@@ -113,6 +113,9 @@ impl Checker<'_> {
             (true, "_FLOAT_MIN") => auto_text("_DOUBLE_MIN"),
             (true, "_FLOAT_MAX") => auto_text("_DOUBLE_MAX"),
             (true, "_FLOAT_MIN_FRAC") => auto_text("_DOUBLE_MIN_FRAC"),
+            // The file's `$IF WIN` gives CR LF on Windows only, and LF on every other platform; the table holds
+            // the Windows branch.
+            (_, "_STR_NAT_EOL") if self.prog.platform != qb64rust_base::Platform::Windows => auto_text("_STR_LF"),
             _ => c.value,
         };
         let value = self.auto_expr(index, text)?;

@@ -7818,3 +7818,42 @@ fn serve_answers_on_the_loopback_address() {
         stdout(&o)
     );
 }
+
+/// A server whose output nobody reads still serves, as with `qb64rust serve | head -1`. The pipe is closed before
+/// the server's first line, which once ended the process with "Broken pipe" (CI, 2026-12-04).
+#[test]
+fn serve_outlives_a_closed_output() {
+    let d = scratch("serve-closed");
+    std::fs::create_dir_all(d.join("web")).unwrap();
+    std::fs::write(d.join("web/index.html"), "page").unwrap();
+    // A free port, named so that the server need not print it.
+    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let mut child = compiler()
+        .current_dir(&d)
+        .args(["serve", "web", "--port", &port.to_string()])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let mut served = Served(child);
+    let start = std::time::Instant::now();
+    while std::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port)).is_err() {
+        assert!(
+            served.0.try_wait().unwrap().is_none(),
+            "the server ended before it listened"
+        );
+        assert!(start.elapsed() < Duration::from_secs(20), "the server never listened");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let page = http(port, "GET / HTTP/1.1\r\n\r\n");
+    assert!(
+        page.starts_with("HTTP/1.1 200 OK\r\n") && page.ends_with("page"),
+        "{page}"
+    );
+    assert!(served.0.try_wait().unwrap().is_none(), "the server ended");
+}
