@@ -35,7 +35,7 @@ A question left open is put again at the next merge into `main`.
   The website builds it on its branch `guide-cookbook`, which waits for the user's commit. The tutorial is built
   (OpenSpec change `guide-tutorial`, archived 2026-12-03): 10 chapters to a maze game. The website shows its picture on
   its branch `guide-tutorial`, which waits for the user's commit. Topic guides come after.
-- **Editions** (OpenSpec change `edition-next`, built, not archived): `edition = "next"` in `qb64rust.toml` is the
+- **Editions** (OpenSpec change `edition-next`, built, archived 2026-12-05): `edition = "next"` in `qb64rust.toml` is the
   modern language, and a new project gets it. Its integration test in VS Code runs in `vscode-extension.yml`. The
   first frozen edition waits on the user's decision.
 - Candidates for later are in `SOMEDAY.md`.
