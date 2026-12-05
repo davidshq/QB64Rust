@@ -1,0 +1,28 @@
+<verification>/v58_fil/
+bb      .txt      a       .txt       45868408176640 Bytes free
+--
+<verification>/v58_fil/
+        .   <DIR>         ..  <DIR> bb      .txt      sub         <DIR> a       .txt      c       .dat       45868408176640 Bytes free
+--
+<verification>/v58_fil/sub/
+        .   <DIR>         ..  <DIR> d       .txt       45868408176640 Bytes free
+--
+<verification>/v58_fil/sub/
+d       .txt       45868408176640 Bytes free
+--
+<verification>/v58_fil/
+        .   <DIR>         ..  <DIR> bb      .txt      sub         <DIR> a       .txt      c       .dat       45868408176640 Bytes free
+--
+<verification>/v58_fil/
+error 53 
+--
+nosuchdir/
+error 53 
+--
+<verification>/v58_fil/sub/
+        .   <DIR>         ..  <DIR> d       .txt       45868404015104 Bytes free
+--
+<verification>/v58_fil/
+c       .dat       45868404015104 Bytes free
+done
+exit=0

@@ -60,6 +60,42 @@ what was seen:
 - `v49_b`, `v52_c`, `v58_s02`: Node's file system on a Windows host. `v58_e01`–`e04`, `e19`: a deep recursion
   ends in Node's `RangeError`, not error 256 (not explained yet).
 
+**macOS recordings** (OpenSpec change `m8-macos`, task 6.3). Recorded with QB64pe's build on Apple silicon, on
+GitHub's `macos-15` runner (record runs 47458152172 to 47469396546 of `macos-suites.yml`, 2026-12-05). A program
+whose output there differs from what Linux gives (its `.linux.out.txt`, else its recording) has a
+`<name>.macos.out.txt`, by which it is judged on macOS. What cannot pass there is in
+`tests\verification\known.macos.list`. Where QB64pe's macOS build differs and this compiler gives the Windows and
+Linux result, nothing is recorded: those programs are in `tests\verification\unrecorded.macos.list`, each with its
+cause (`DIVERGENCES-QB64PE.md` D-091). A program with a `diverged\` file is judged by it on macOS too, so its macOS
+recording judges nothing; 33 such are recorded all the same, as QB64pe's result there (the user, 2026-12-05): QB64pe
+crashes in another way (`v17_d`, `v60_d6`, `v63_g2`, `v63_g3`, `v44_x59`), saturates (`v17_e`, `v45_x40`, `v49_x18`,
+`v62_h2`), does not trap an integer division overflow (`v17_g_*`), prints its prompt before an error's message
+(`v24_x89`–`x91`, `v35_g2`, `v62_a1`, `v62_a2`) and so on. What the macOS files show:
+
+- `v16_m6_conditions`: `_ARM_` is true, beside `LINUX`, `MAC` and `MACOSX`. `v49_c`: `_OS$` is
+  `[MACOSX][LINUX][64BIT][ARM]`.
+- `v20_c`, `v30_a`, `v32_c`, `v45_a_precision`: a `_FLOAT` is a `DOUBLE` (D-087); in `v58_f06` a `_FLOAT`
+  `CONST` of `_G2D(100)` so equals the value computed at run time. `v41_m`: `_ARRAYCOPY` of `_FLOAT`
+  member arrays loses other elements than on Windows, as the element sizes differ there (8 bytes in a variable, 32
+  in a member). `v26_x114`, `v45_a_auto`, `v45_a_lanes`, `v45_b_conv` have QB64pe's macOS output here and this
+  compiler's in their `diverged\` macOS files: the `CONST`s folded in 64 bits (D-089); `v45_x35`, a `_FLOAT` literal
+  beyond `DOUBLE`, is on `known.macos.list`.
+- `v20_d`, `v20_f`, `v20_i`, `v33_c06`, `v45_x36`, `v45_x39`: a float outside an integer type's range
+  converts by saturating (`VAL` of 1E30 as `_INTEGER64` is 9223372036854775807; `SYSTEM 2^40` exits with 255).
+- `v20_b`, `v22_f`, `v45_b_funcs_plain`, `v52_b`, `v58_f01`, `v58_f03`, `v58_f04`: Apple's math library differs
+  from glibc's and the C runtime's in the last digit. `v30_g`: a NaN prints as `nan`, without glibc's sign.
+- `v57_r*`: the shell's message for a program that is not there is `sh: … command not found`.
+- `v30_d`: a `GET` at and past the end of a `BINARY` file leaves other values and positions (its lines 27 to 30;
+  which statement gives them is not traced). `v49_b`, `v58_s02`: `_FILES$` and `FILES` in APFS's order. `v82_h1`: a `RANDOM` record read through a second handle before the first is closed holds zeros.
+  `v53_c`: `_DIR$` of the runner's folders. `v49_d`: the clipboard of the runner.
+- `v37_f`, `v37_l1`: not compiled. QB64pe's macOS build reads plain `nm`, which does not demangle, so a C++
+  library's functions are not found; and `v37_l1` names Linux's C library,
+  `/usr/lib/x86_64-linux-gnu/c:6`, which a Mac does not have.
+- `v59_f1`, `f2`, `f6`, `f7`, `f8`: the `_GL` programs crash (exit 127) under the runner's software renderer, in
+  both compilers. Whether they do on a Mac with a GPU is for the person's session of task group 9 of `m8-macos`.
+
+The runner writes a crash on Unix as `exit=127`, whatever the signal, where Windows' access violation is 139.
+
 Small programs behind `studies\09`, `studies\10` and later measurements:
 
 - `v13*`: type suffixes on DIMmed names

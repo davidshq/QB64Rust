@@ -1,0 +1,31 @@
+# The verification programs whose QB64pe macOS result is not recorded (OpenSpec change m8-macos, task 6.3; the user,
+# 2026-12-05). QB64pe's build on Apple silicon prints something else than on Windows and Linux. For 16 of them this
+# compiler on macOS gives the result it is judged by there, the Linux file, else the shared one, and a
+# .macos.out.txt would make it fail. The other 8 are known failures for a reason of their own, named in their line
+# (known.list, known.linux.list). <name><TAB><cause>, as known.list. tools/legacy_tests/run_legacy_tests.py --record --platform macos writes
+# nothing for these; the record runs of 2026-12-05 are where each cause was read (verification/README.md, "macOS
+# recordings").
+v20_a_slots	fused multiply-add: QB64pe builds without -ffp-contract=off, so SQR(q) * SQR(q) - q gives 1.23142981293689; this compiler builds with it (design D7) and gives 2, as on Windows
+v21_b_passing	QB64pe's macOS build does not compile it: an _OFFSET given to an overloaded libqb function is ambiguous there (D-088)
+v21_g_passing_places	QB64pe's macOS build does not compile it (D-088)
+v32_a_blocks	QB64pe's macOS build does not compile it (D-088); known.list has its own reason
+v73_d_values	QB64pe's macOS build does not compile it (D-088)
+v58_u27_header_beside	QB64pe's macOS build does not compile it: a $USELIBRARY header beside its top file; not traced
+v37_x70	recorded elsewhere, from a folder whose name holds a "$" (known.list); QB64pe's macOS build compiles it from verification/
+v40_h1_empty_part	$VERSIONINFO: QB64pe's macOS build compiles it and then runs PowerShell, which the runner has; not traced
+v40_h2_large_parts	$VERSIONINFO, as v40_h1_empty_part
+v40_h4_leading_comma	$VERSIONINFO, as v40_h1_empty_part
+v40_h5_octal_looking	$VERSIONINFO, as v40_h1_empty_part
+v40_h7_one_over	$VERSIONINFO, as v40_h1_empty_part
+v49_a_cast	a negative float converted to an unsigned type saturates to 0 on arm64 in QB64pe's build; this compiler converts as on x86-64 (250 for -6 as _UNSIGNED _BYTE)
+v62_h1_cast_variables	a float outside an integer type's range saturates on arm64 in QB64pe's build; this compiler converts as on x86-64
+v45_x64	CONST c = _RED(2222, 0): QB64pe's macOS build gives 2, its Windows build 0; not traced
+v45_b_funcs	a known failure by D-031 (known.list): this compiler's CONST math functions differ from QB64pe's on every platform, on macOS from its 64-bit values too
+v39_a_handles	varies: the sound device's sample rate (48000 on the runner); known.list
+v39_b_new_mem	varies: the sound device's sample rate (48000 on the runner); known.list
+v39_c_files_raw_midi	varies: a raw sound on the runner ends without error 75; known.linux.list
+v46_a_play_v0	timing: a PLAY's position read once more or less (40 against 41)
+v82_l1_sound_tick	timing: 999 tenths against 1000
+v59_g_readback	the window: QB64pe's macOS build reads back a viewport of 640 by 400, this compiler 512 by 320, as on Windows; not traced
+v56_a5_type_string_member	QB64pe crashes on both platforms; the runner writes a signal on Unix as exit=127, Windows' access violation as 139; known.list (D-037)
+v63_c2_memnew_zero_two	QB64pe frees a block twice on both platforms; Apple's C library prints nothing where glibc does; known.list

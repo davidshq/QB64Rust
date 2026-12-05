@@ -1,0 +1,4 @@
+1. DIM d(n), n = -3:
+Runtime error: Out of memory
+Enable $ErrorLocation:ON for source location details.
+exit=0

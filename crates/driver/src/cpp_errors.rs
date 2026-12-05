@@ -500,7 +500,8 @@ make: *** [Makefile:496: out/v37_x04.qb64rust/c/qbx.o] Error 1
 
     /// Apple's toolchain on macOS (task 3.3 of `m8-macos`): `make` echoes the `clang++` `xcrun` named, and `ld`
     /// lists the symbols it does not find, a C name with a leading `_`, a C++ name demangled. Written from `ld`'s
-    /// form, not yet taken from the runner.
+    /// form: no program of the suites reaches `ld` on the `macos-15` runner, where the five `v37` programs that fail
+    /// in C++ fail in clang, in the forms of the tests above (run 47469611187 of `macos-suites.yml`, 2026-12-05).
     #[test]
     fn reads_the_macos_toolchain() {
         let out = "\

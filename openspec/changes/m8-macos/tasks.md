@@ -45,10 +45,10 @@ folder and host name before it is put into the repository. The user answered the
 - [x] 3.2 `build_with_make` for macOS in `crates\driver\src\build.rs`: `OS=osx`, no `OBJCOPY`,
       `-ffp-contract=off` (design D7), the stamps and the build key from the tools `xcrun` named. Done when
       the make line's unit test has a macOS case, and `qb64rust -x hello.bas` builds and runs on the runner.
-- [ ] 3.3 Teach `crates\driver\src\cpp_errors.rs` Apple clang's and `ld`'s messages. Done when the `v37`
+- [x] 3.3 Teach `crates\driver\src\cpp_errors.rs` Apple clang's and `ld`'s messages. Done when the `v37`
       programs that fail in C++ (`x04`, `x17`, `x23`, `x30`, `x31`) give an error with a summary on the
       runner, and the reader's unit tests hold a sample of each message form.
-- [ ] 3.4 Check each edit under `tools\libqb\edits\` whose text has a platform branch against libqb's macOS
+- [x] 3.4 Check each edit under `tools\libqb\edits\` whose text has a platform branch against libqb's macOS
       path. Done when libqb builds on the runner with every dependency flag the suites use, and
       each edit that needed a macOS branch says so in its header.
 - [ ] 3.5 Update `MANUAL.md`, `QUICKSTART.md` and `crates\README.md` (build instructions on macOS). Done when

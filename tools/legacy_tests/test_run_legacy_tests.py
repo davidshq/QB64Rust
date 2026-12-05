@@ -1966,8 +1966,8 @@ class VerificationFixture(unittest.TestCase):
                 known={},
             )[0]
 
-    def record(self, tools, clone: Path):
-        args = SimpleNamespace(qb64=Path("qb64pe.exe"))
+    def record(self, tools, clone: Path, platform=None):
+        args = SimpleNamespace(qb64=Path("qb64pe.exe"), platform=platform)
         with mock.patch.object(rlt, "run_proc", tools):
             return rlt.run_suite_test(
                 "verification",
@@ -2523,6 +2523,8 @@ class VerificationLog(VerificationFixture):
     def test_on_linux_a_recorded_log_is_read_without_its_frames(self):
         # libqb's Linux build logs no stack frames (verification\v50_b_log).
         self.assertEqual(rlt.log_without_frames_on("windows", self.KEPT), self.KEPT)
+        # libqb's macOS build logs them, as Windows' does (m8-macos task 6.3).
+        self.assertEqual(rlt.log_without_frames_on("macos", self.KEPT), self.KEPT)
         self.assertEqual(
             rlt.log_without_frames_on("linux", self.KEPT),
             b"INFO QB64 v99_p.bas: Main QB64 Code: 3: hello\nERROR QB64 v99_p.bas: SUB_S: 7: bad\n",
@@ -2683,6 +2685,20 @@ class VerificationLists(VerificationFixture):
             {"verification:v01_a": "D-026", "verification:v02_b": "bug: PRINT USING ;"},
         )
         self.assertEqual(rlt.load_known_list(self.lists / "none.list"), {})
+
+    def test_a_program_of_the_unrecorded_list_is_not_recorded_on_macos(self):
+        # unrecorded.macos.list (m8-macos task 6.3): QB64pe's macOS result of these is not kept, so a run there
+        # judges by Linux's file, else the shared one, as this compiler's result matches.
+        self.recorded(b"1\nexit=0\n")
+        (self.lists / "unrecorded.macos.list").write_text("# why\nv99_p\tsaturates on arm64\n", encoding="utf-8")
+        r = self.record(Tools(runs=[b"2\n"]), self.results, platform="macos")
+        self.assertEqual(r.status, "PASS", r.detail)
+        self.assertIn("not recorded on macOS (unrecorded.macos.list: saturates on arm64)", r.detail)
+        self.assertFalse((self.root / "v99_p.macos.out.txt").exists())
+        # Not on the list: recorded.
+        (self.lists / "unrecorded.macos.list").write_text("v98_q\tsaturates on arm64\n", encoding="utf-8")
+        r = self.record(Tools(runs=[b"2\n"]), self.results, platform="macos")
+        self.assertIn("recorded new v99_p.macos.out.txt", r.detail)
 
     def test_lines_list(self):
         path = self.lists / "lines.list"

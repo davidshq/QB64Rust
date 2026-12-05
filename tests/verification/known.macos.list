@@ -5,3 +5,4 @@ v40_g2_lt_in_name	windows: reads the executable's version information with Power
 v40_g3_amp_in_company	windows: reads the executable's version information with PowerShell
 v40_g4_lt_in_description	windows: reads the executable's version information with PowerShell
 v40_g6_byte_e9_in_name	windows: reads the executable's version information with PowerShell
+v45_x35	as D-089: `CONST c = 1F+4000 * 1` is beyond a 64-bit _FLOAT, so this compiler rejects it ("this `CONST` overflows"); QB64pe's macOS build reads it as 0

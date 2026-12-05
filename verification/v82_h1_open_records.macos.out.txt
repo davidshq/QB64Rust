@@ -1,0 +1,23 @@
+record length
+left out: LOF after record 2 is 130 
+LEN = 40000: LOF after record 2 is 40002 
+LEN = -1: LOF after record 2 is 130 
+LEN = 0: error 5 
+LEN = -2: error 5 
+FOR OUTPUT LEN = 5: LOF after 20 characters is 20 
+a variable-length string in a RANDOM file
+8 characters in LEN = 10: error 0  bytes 0 0 0 0 0 0 0 0 0 0 
+9 characters in LEN = 10: error 59  LOF 10 
+GET of record 1: abcdefgh
+32767 characters: LOF 32769  first bytes 255 127 120 120 
+32768 characters: LOF 32776  first bytes 0 128 1 0 0 0 0 0 121 121  read back 32768 
+32768 characters in LEN = 7: error 59 
+SCRN:
+PRINT # to SCRN:
+"WRITE #",2
+SEEK 0 
+LOC: error 5 
+LOF: error 5 
+EOF: error 5 
+lower case, FOR APPEND
+exit=0

@@ -1406,7 +1406,10 @@ fn sources(base: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
 /// the program's objects, and `--no-insert-timestamp` none into the executable, so the same program built again is the
 /// same bytes, and a test's cache of passes, which keys on them, holds across a rebuild. On Linux neither flag
 /// exists (they are PE's), and `g++` writes no time into an ELF object or executable.
-fn program_makefile(platform: Platform, libqb: &Path, optimize: bool, debug: bool) -> String {
+///
+/// `host` is where `make` runs: on macOS it is Apple's GNU make 3.81, which has no `private` and reads it as a
+/// prerequisite, for a native build and for the wasm target alike ([`private_word`]).
+fn program_makefile(platform: Platform, host: Platform, libqb: &Path, optimize: bool, debug: bool) -> String {
     let level = if debug {
         "-g "
     } else if optimize {
@@ -1414,6 +1417,7 @@ fn program_makefile(platform: Platform, libqb: &Path, optimize: bool, debug: boo
     } else {
         ""
     };
+    let private = private_word(host);
     match platform {
         Platform::Windows => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
@@ -1422,20 +1426,20 @@ fn program_makefile(platform: Platform, libqb: &Path, optimize: bool, debug: boo
              CXXLIBS += -Wl,--no-insert-timestamp\n",
             slash(libqb)
         ),
-        Platform::Linux | Platform::Wasm => format!(
+        Platform::Linux | Platform::Wasm | Platform::MacOs => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
-             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
-            slash(libqb)
-        ),
-        // Apple's `make` is GNU make 3.81, which has no `private` and reads it as a prerequisite. Without it the
-        // flags also reach these two targets' prerequisites, which are sources (`qbx.cpp`, `embedded.cpp`, the
-        // `temp` text files), not libqb's objects.
-        Platform::MacOs => format!(
-            "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
-             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
+             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: {private}CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
             slash(libqb)
         ),
     }
+}
+
+/// `private ` before a target-specific variable, or nothing where `make` runs on macOS: Apple's `make` is GNU make
+/// 3.81, which has no `private` and reads it as a prerequisite ("No rule to make target `private'", the wasm target
+/// on the `macos-15` runner, task 8.4 of `m8-macos`). Without it the flags also reach the two targets'
+/// prerequisites, which are sources (`qbx.cpp`, `embedded.cpp`, the `temp` text files), not libqb's objects.
+fn private_word(host: Platform) -> &'static str {
+    if host == Platform::MacOs { "" } else { "private " }
 }
 
 /// Takes the objects' lock ([`OBJECTS_LOCK_ENV`], else the copy's [`OBJECTS_LOCK`]) and makes the copy's objects
@@ -1670,7 +1674,13 @@ fn build_with_make(
     };
     let _objects = lock_objects(&cmd, build, &roots.libqb, &stamp, platform == Platform::Wasm)?;
     let program_mk = build.join("program.mk");
-    let mut mk = program_makefile(platform, &roots.libqb, settings.optimize, settings.debug);
+    let mut mk = program_makefile(
+        platform,
+        Platform::host(),
+        &roots.libqb,
+        settings.optimize,
+        settings.debug,
+    );
     if platform == Platform::Wasm {
         let pre_js = build.join("wasm-pre.js");
         std::fs::write(&pre_js, WASM_PRE_JS).map_err(|e| format!("writing {}: {e}", pre_js.display()))?;
@@ -1685,7 +1695,8 @@ fn build_with_make(
         // A web folder is uploaded as it is, so it must not name the folder it was built in (`DECISIONS.md`
         // 2026-11-28). The program's `qbx.cpp` is compiled there, and its `__FILE__` went into the `.wasm`.
         mk.push_str(&format!(
-            "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -ffile-prefix-map={}=.\n",
+            "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: {}CXXFLAGS += -ffile-prefix-map={}=.\n",
+            private_word(Platform::host()),
             slash(build)
         ));
     }
@@ -2174,7 +2185,7 @@ mod tests {
 
     #[test]
     fn the_programs_flags_go_to_its_own_objects() {
-        let mk = program_makefile(Platform::Windows, Path::new("x/libqb"), false, false);
+        let mk = program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), false, false);
         assert!(
             mk.ends_with(
                 "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv \
@@ -2183,22 +2194,30 @@ mod tests {
             "{mk}"
         );
         assert!(
-            program_makefile(Platform::Windows, Path::new("x/libqb"), true, false)
+            program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), true, false)
                 .contains("private CXXFLAGS += -O2 -fwrapv ")
         );
-        // Apple's GNU make 3.81 has no `private`.
-        assert!(
-            program_makefile(Platform::MacOs, Path::new("x/libqb"), false, false).ends_with(
-                "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n"
-            )
-        );
+        let unix = "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
+        let apple = "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
+        let mk = |platform, host| program_makefile(platform, host, Path::new("x/libqb"), false, false);
+        assert!(mk(Platform::Linux, Platform::Linux).ends_with(unix));
+        assert!(mk(Platform::Wasm, Platform::Linux).ends_with(unix));
+        // Apple's GNU make 3.81 has no `private`, for the wasm target too (task 8.4 of `m8-macos`).
+        assert!(mk(Platform::MacOs, Platform::MacOs).ends_with(apple));
+        assert!(mk(Platform::Wasm, Platform::MacOs).ends_with(apple));
     }
 
     /// A debug build: `-g`, and never `-O2`, even with `OptimizeCppProgram` (design D1 of `m5-debug-build-symbols`).
     #[test]
     fn a_debug_build_has_g_and_no_optimisation() {
         for optimize in [false, true] {
-            let mk = program_makefile(Platform::Windows, Path::new("x/libqb"), optimize, true);
+            let mk = program_makefile(
+                Platform::Windows,
+                Platform::Windows,
+                Path::new("x/libqb"),
+                optimize,
+                true,
+            );
             assert!(mk.contains("private CXXFLAGS += -g -fwrapv "), "{mk}");
             assert!(!mk.contains("-O2"), "{mk}");
         }

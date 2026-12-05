@@ -253,6 +253,10 @@ LINUX_KNOWN = "known.linux.list"
 # The known list of a suite on macOS, beside its known.linux.list, in the same format: on macOS it adds to the Linux
 # list, as known.wasm.list does for the wasm target.
 MACOS_KNOWN = "known.macos.list"
+# The verification programs whose QB64pe macOS result is not recorded: this compiler gives the Windows and Linux result
+# there, which its run on macOS is judged by (m8-macos task 6.3; the user, 2026-12-05). <name><TAB><cause>, as
+# known.list. --record --platform macos writes no .macos.out.txt for them.
+MACOS_UNRECORDED = "unrecorded.macos.list"
 # The wasm target (OpenSpec change wasm-console, design D7): built with `--target wasm` into <name>.js and
 # <name>.wasm, run by the Emscripten SDK's Node, and judged as Linux, by Linux's recordings and lists.
 WASM = "wasm"
@@ -2491,6 +2495,12 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         out = NOT_COMPILED
         logged = b""
     if linux:
+        unrecorded = load_known_list(VERIFICATION_LISTS / MACOS_UNRECORDED) if platform_of(args) == MACOS else {}
+        cause = unrecorded.get(f"verification:{name}")
+        if cause is not None:
+            r.detail = f"not recorded on macOS ({MACOS_UNRECORDED}: {cause})"
+            r.seconds = round(time.time() - t0, 1)
+            return r
         changes.append(write_platform_expected(tdir / f"{name}.out.txt", out, platform=platform_of(args)))
         r.detail = "; ".join(c for c in changes if c)
         r.seconds = round(time.time() - t0, 1)
@@ -2744,9 +2754,9 @@ def program_log(log: Path, folder: Path, platform: str | None = None) -> bytes:
 def log_without_frames_on(platform: str, text: bytes) -> bytes:
     """A recorded <name>.log.txt as the program's log is on platform: on Linux without its stack frames, which
     libqb's Linux build does not write (QB64pe's too; m7-linux task 5.4, verification/v50_b_log), so that one
-    recording holds for both. The wasm target is judged as Linux (judged_as), and macOS too until its recordings
-    show otherwise (m8-macos)."""
-    if not is_unix(platform):
+    recording holds for both. The wasm target is judged as Linux (judged_as). macOS keeps the frames: libqb's Unix
+    `dladdr` finds the executable's own functions there (m8-macos task 6.3, verification/v50_b_log on the runner)."""
+    if judged_as(platform) != "linux":
         return text
     return b"".join(line for line in text.splitlines(keepends=True) if not LOG_KEPT_FRAME.match(line))
 

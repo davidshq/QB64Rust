@@ -178,8 +178,11 @@ jobs:
           mv ./*.vsix dist/
 
       # The commands of MANUAL.md's and QUICKSTART.md's "On macOS", as written there (task 3.5 of m8-macos), in a
-      # folder of their own. xcode-select --install is left out: the runner has the tools, and it would fail.
+      # folder of their own. xcode-select --install is left out: the runner has the tools, and it would fail. The
+      # manual's hello.bas opens a window, prints there and waits for a key, so here it is $CONSOLE:ONLY: it prints
+      # to standard output and ends (the run of 2026-12-05 waited until the job's time limit).
       - name: The manual's commands
+        timeout-minutes: 10
         run: |
           set -eo pipefail
           version=$(node -p "require('./package.json').version")
@@ -189,7 +192,7 @@ jobs:
           xattr -dr com.apple.quarantine qb64rust-$version
           cd qb64rust-$version
           ./qb64rust toolchain install
-          echo 'PRINT "Hello, world!"' > hello.bas
+          printf '%s\n' '$CONSOLE:ONLY' 'PRINT "Hello, world!"' > hello.bas
           ./qb64rust -x hello.bas
           ./hello | tee /dev/stderr | grep -q "Hello, world!"
 
