@@ -3,7 +3,7 @@
 Standing rules: CLAUDE.md. What this change does differently: macOS runs happen on GitHub's hosted runners,
 through `macos-suites.yml` (design D9). A file that comes back from a runner is scanned for the runner's home
 folder and host name before it is put into the repository. The user answered the four questions of `design.md` on
-2026-12-04 (`DECISIONS.md`). Who has the Mac for group 9 is still open.
+2026-12-04 (`DECISIONS.md`). Who has the Mac for group 9 is still open; the change does not wait for it.
 
 ## 1. Measure on a runner before building
 
@@ -91,7 +91,7 @@ folder and host name before it is put into the repository. The user answered the
       says what each family's macOS files show.
 - [x] 6.4 The same for the upstream compile suite and the qbasic suite. Done when both end with no failure
       outside `tests\upstream\known.macos.list`.
-- [ ] 6.5 Run the three suites three times in all, and the slice list once under ThreadSanitizer (design D8).
+- [x] 6.5 Run the three suites three times in all, and the slice list once under ThreadSanitizer (design D8).
       Done when no program fails in one run and passes in another without a line in a known list, and each
       race reported is fixed by an edit or listed in `SOMEDAY.md` with its report.
 
@@ -125,12 +125,13 @@ folder and host name before it is put into the repository. The user answered the
       `.vsix` from a release candidate, note whether macOS asks anything, build and run a window program,
       hear a `PLAY`, type with the Command and Option keys, set a breakpoint, step, read a variable, and
       unpack the download from a browser. Done when the list is there and each line says what to report.
-- [ ] 9.2 Take the person's answers in. Done when each fault is fixed or has a `SOMEDAY.md` row, and
-      `DECISIONS.md` has the row that macOS is supported, with who checked it and when.
+
+Taking the person's answers in was task 9.2. It moved to `TODO-HUMAN.md`, beside the checklist: the change does
+not wait for it (user, 2026-12-05).
 
 ## 10. Closing
 
-- [ ] 10.1 Records: remove the `SOMEDAY.md` row "macOS, as a third platform"; add rows for Intel Macs and
+- [x] 10.1 Records: remove the `SOMEDAY.md` row "macOS, as a third platform"; add rows for Intel Macs and
       for signing and notarization; correct the row "Redesign the runtime ABI" with what 6.5 found; update
       `STATUS.md`'s "Next" and its flaky tests if the runner showed new ones. Done when `check_repo.py`
       passes.

@@ -163,7 +163,7 @@ string as characters of some kind. Python moved from the first family to the sec
 
 The QBJS row comes from our fork's own sources: `..\qbjs\tools\qb2js.bas` lines 1 to 4, and
 `..\qbjs\lib\io\fs.bas` lines 4 and 5. True BASIC, FreeBASIC and PureBasic are in
-`..\basic-renaissance\50-modules.md` §3.
+`..\basic-renaissance\07-modules.md` §3.
 
 ## 5. The design
 
@@ -446,7 +446,7 @@ name, which step 1 changes.
 | `studies\52` §4 question 2: may others' code be shipped or fetched? | Not touched. It is still the user's call |
 | `STATUS.md` 3, `studies\53` §8 | Not touched, except that `IMPORT` keeps a form free for it |
 | `..\language-history\chapters\05` questions 1 and 2 | One file with an `EXPORT` list. Always `Module.Name` |
-| `..\basic-renaissance\46-basic-revival.md` §9 question 3 | This study is that design study, for three of its twelve features |
+| `..\basic-renaissance\01-basic-revival.md` §9 question 3 | This study is that design study, for three of its twelve features |
 
 ## 9. What is not known
 
@@ -492,7 +492,7 @@ To read or measure before the OpenSpec change it belongs to:
   `names.Add`, `FOR EACH` and `IMPORT`. Will be surprised that `b = a` copies a list, and that `LEN("é")` is
   2. Both need a clear paragraph in the guide.
 - **A teacher of beginners** (added because Unicode was their condition in
-  `..\basic-renaissance\46-basic-revival.md` §9): stage 2 is what a classroom needs. A student's name must
+  `..\basic-renaissance\01-basic-revival.md` §9): stage 2 is what a classroom needs. A student's name must
   print.
 
 **The panel recommends** the design as written, with the dot's order specified first.

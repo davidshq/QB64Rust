@@ -63,6 +63,13 @@ ALLOWED = [
     ("tools/hooks/test_hooks.py", rb'cd "/c/code/x"'),
     # The browser launcher's tests of where it looks for Chrome: made-up folders on a drive X:.
     ("tools/wasm/test_find_chrome.py", rb'"X:\\'),
+    # The make line's and the include comments' unit tests: made-up toolchain and build folders.
+    ("crates/driver/src/build.rs", rb"C:\\tc\\bin\\"),
+    ("crates/driver/src/build.rs", rb"C:/other/build/"),
+    ("crates/driver/src/build.rs", rb"C:\\other\\build\\"),
+    # The printer's folder inside each Windows Sandbox, not the host's (tools/sandbox/README.md, "The printer").
+    ("tools/sandbox/*", rb"C:\print"),
+    ("openspec/*sandbox-printer-dialogs/*", rb"C:\print"),
 ]
 
 # Third-party copies held byte for byte to an upstream commit by their own check, not checked here (rule 2 is about
@@ -81,6 +88,12 @@ RECORDED = [
     "tests/verification/diverged/*.out.txt",
     "verification/*.compile.txt",
     "vscode/test-fixtures/compiler/*.out.txt",
+]
+
+# Programs saved as code page 437 on purpose, whose strings hold byte 3 (the heart).
+CODE_PAGE_437 = [
+    "tests/frontend/encoding_cp437_ir.bas",
+    "verification/v74_f1_twin_cp437.bas",
 ]
 
 
@@ -139,7 +152,7 @@ def main() -> int:
                 if pattern.search(line) and not allowed(path, line):
                     findings.append(f"{path}:{n}: {what}")
         recorded = any(fnmatch.fnmatch(path, g) for g in RECORDED)
-        if path in skip_bytes or recorded or path.endswith(BINARY_SUFFIXES):
+        if path in skip_bytes or recorded or path in CODE_PAGE_437 or path.endswith(BINARY_SUFFIXES):
             continue
         for n, b in control_bytes(data):
             findings.append(f"{path}:{n}: control byte 0x{b:02X}")

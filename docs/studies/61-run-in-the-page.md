@@ -3,7 +3,7 @@
 **Status:** a proposal for the user to decide on (2026-12-04). Nothing is built.
 
 **Question:** how would QB64Rust run a program inside a web page, with no server and no C++ compiler? The user
-asked for a proposal for the second route of `..\basic-renaissance\46-basic-revival.md` §4.2 item 1: "The
+asked for a proposal for the second route of `..\basic-renaissance\01-basic-revival.md` §4.2 item 1: "The
 compiler itself is built to WebAssembly, with a back end that needs no C++ compiler: an interpreter of the IR, or
 direct WebAssembly output. The runtime's screen, sound and input are written for the browser." The user also
 asked that QBJS be weighed, as the same section says: "its approach is worth studying before either route is
@@ -16,7 +16,7 @@ order of preference. Where a view is given, it is Claude's or the panel's.
 
 **What it builds on.** The `SOMEDAY.md` row "Run a program without a C++ compiler on the user's machine" (user,
 2026-11-29: "add this to someday"). Its text and its two designs are Claude's. Its first step is "a study with a
-spike", and this is that study. `..\basic-renaissance\49-interpreter-and-fast-runs.md` (Claude, 2026-11-11)
+spike", and this is that study. `..\basic-renaissance\08-interpreter-and-fast-runs.md` (Claude, 2026-11-11)
 recommended leaving the interpreter until something needed it. It was written before the wasm target existed.
 
 **What changed since then.** The wasm target is built (milestone M9, closed 2026-11-28). libqb already compiles
@@ -215,7 +215,7 @@ the user's answer to question 4, decide which of the two is spiked.
 **What it gives beyond the page:**
 
 - **Instant runs on the desktop**: the same interpreter linked natively with a prebuilt libqb. No C++ compiler
-  is needed to run, only to ship an executable (`46-basic-revival.md` §4.2 items 2 and 5). libqb's objects
+  is needed to run, only to ship an executable (`01-basic-revival.md` §4.2 items 2 and 5). libqb's objects
   depend on the program's `DEPENDENCY_*` flags today, so a prebuilt one would have all of them on.
 - **An Immediate window** and BASIC expressions in the debugger.
 - **A cross-check of the IR.** Two back ends that disagree point at a bug in one of them.
@@ -248,7 +248,7 @@ Its advantage is speed: the program runs as compiled code. Against it:
 
 QBJS compiles BASIC to JavaScript in the page and runs it on a runtime written in JavaScript. `studies\51` §4.2
 (options F and G, in its archived part) weighed this for the web target and turned it down: QB64pe fidelity would depend on rewriting
-libqb in JavaScript. `..\basic-renaissance\54-qbjs-fork-review.md` §7.1 shows what that costs QBJS. Several of
+libqb in JavaScript. `..\basic-renaissance\19-qbjs-fork-review.md` §7.1 shows what that costs QBJS. Several of
 its bugs come from a compiler without a parse tree, and its runtime keeps per-image state in one variable.
 
 Using QBJS itself as the playground is the same option with no work: it exists today. The visitor would be
@@ -277,7 +277,7 @@ also downloads.
   behavior, and nothing new to keep equal.
 - **Against it:** the download. The npm package is 291 MB unpacked
   ([npm: emception](https://www.npmjs.com/package/emception)); how much of that a page must fetch was not
-  found. A native compile of `qbx.cpp` takes 1.5 to 2.3 s (`49-interpreter-and-fast-runs.md` §4), and clang
+  found. A native compile of `qbx.cpp` takes 1.5 to 2.3 s (`08-interpreter-and-fast-runs.md` §4), and clang
   running as WebAssembly is slower; by how much was not measured. The project calls itself a work in progress,
   and its Emscripten version would have to match the one libqb's objects are built with.
 
@@ -303,7 +303,7 @@ programs. A visitor runs them and cannot change them.
 
 ### 4.6 Option F: compile on a server
 
-The first route of `46-basic-revival.md` §4.2. The page sends the program to a server. The server runs
+The first route of `01-basic-revival.md` §4.2. The page sends the program to a server. The server runs
 `qb64rust --target wasm` and sends back the `.js` and `.wasm`, which run in the visitor's browser.
 
 - **For it:** nothing new in the compiler, and one back end. Every program the wasm target builds runs, with
@@ -370,7 +370,7 @@ pages too. A link that opens the playground in its own tab avoids that.
 ## 6. The panel
 
 The usual five roles, and two more: a **web platform engineer**, because the product is a page; and a
-**teacher**, because the playground is for people who cannot or will not install anything (`46-basic-revival.md`
+**teacher**, because the playground is for people who cannot or will not install anything (`01-basic-revival.md`
 §4.2 names schools).
 
 - **On the whole list** (added when options E and F joined it): the pragmatic and test engineers would take E,
@@ -399,7 +399,7 @@ The usual five roles, and two more: a **web platform engineer**, because the pro
 - **Web platform engineer:** check that the front end's module loads fast on a phone, and cache it with the
   service worker. Open the playground in its own tab from the reference's examples; do not frame it. Put the program in the link's fragment, as QBJS does, so that it is never sent to a server.
 - **Teacher:** Share matters more than speed. A class works from a link the teacher gives. Errors in plain words
-  matter more in the page than in VS Code (`46-basic-revival.md` §4.2 item 4).
+  matter more in the page than in VS Code (`01-basic-revival.md` §4.2 item 4).
 
 ## 7. Questions for the user
 
@@ -423,7 +423,7 @@ Questions 3 to 5 matter only if option A is among those chosen.
 5. **The desktop.** If A is chosen, are instant runs on the desktop (step 5) built too?
    *Panel:* yes, after the page. It comes almost free once step 3 is done.
 6. **QBJS.** Unless option C is chosen, is QBJS only how Civil War Strategy reaches the web until our playground exists?
-   This is also question 5 of `..\basic-renaissance\54-qbjs-fork-review.md` §8.
+   This is also question 5 of `..\basic-renaissance\19-qbjs-fork-review.md` §8.
    *Panel:* yes. Keep fixing bugs in the fork and offering them to upstream QBJS, but do no deep work on its
    compiler.
 

@@ -132,8 +132,15 @@ Outside facts, checked on 2026-12-04:
   3 known, and reports 487 data races at 65 distinct pairs of places, all in libqb, and 1,116 thread leaks (libqb's
   threads are not joined at exit). Most reported: `new_error` (`error` against `func_timer`, 82 programs), the
   text screen's memory (`display` against `printchr`), `display_frame` (`GLUT_DISPLAY_REQUEST` against `display`),
-  the keyboard buffer (`keyboard_keydown` against `qbs_inkey`), and the timer thread's lists. About 15 are plain
+  the keyboard buffer (`keyboard_keydown` against `qbs_inkey`), and the timer thread's lists. Seven are plain
   flags, of the kind `atomic-thread-flags-*.edit` made atomic; the rest are buffers that two threads share.
+  `atomic-tsan-flags-*.edit` made six of the flags atomic: `new_error`, `shell_call_in_progress`, `resize_auto`,
+  `screen_last_valid`, `sleep_break` and `display_called` (`DECISIONS.md` 2026-12-05). `qbevent` stays plain,
+  as the user accepted on 2026-11-20. The second run (47553137948, at ca745000) has 476 passes, 4 known failures and none other.
+  The fourth is `s74_sound_queue`, listed as `varies`. It reports none of the six flags. It still finds 65
+  distinct pairs, in 454 reports: 13 pairs went and 13 others came, because a race shows only when the threads
+  meet at the wrong moment. The grouped report is `tools\macos\tsan-races.txt`. The races left are a
+  `SOMEDAY.md` row.
 - **This compiler's `_FLOAT` on macOS:** it is written as C++ `long double`, as QB64pe writes it
   (`crates\codegen-cpp`), so on Apple's arm64 it would be 64 bits, as QB64pe's is there.
 - **The oldest macOS** (checked 2026-12-04, for task 8.5): `qb64rust` itself runs on macOS 11.0 and later, the
@@ -297,8 +304,9 @@ work is ordered so that most of it is unit-tested on Windows first (D2, D3, D4 a
 value, as the Linux rules are), and the runner is used for what only a Mac can show.
 
 *What a runner cannot show:* how the window looks and behaves, sound, the keyboard's Command key, and the
-VS Code debugger in a person's hands. That is one session by a person with a Mac before the release, with a
-written checklist (task group 9).
+VS Code debugger in a person's hands. That is one session by a person with a Mac, with a written checklist
+(task group 9). Neither the change nor a release waits for it; the checklist is in `TODO-HUMAN.md` (user,
+2026-12-05).
 
 ### D10: Packages, unsigned (user, 2026-12-04)
 

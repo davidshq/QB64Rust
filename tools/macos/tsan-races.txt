@@ -1,0 +1,72 @@
+# ThreadSanitizer races left after the six atomic flags (OpenSpec change m8-macos, task 6.5).
+# Run 47553137948 of macos-suites.yml, mode tsan, suite corpus, at commit ca745000.
+# Made by: python tools/macos/tsan_pairs.py <the run's tsan folder>
+# A race shows only when the threads meet at the wrong moment, so each run finds a slightly different set.
+#
+reports programs  variable                         accesses
+    106       13  cmem                             display() | printchr(int)
+     79       21  display_frame                    GLUT_DISPLAY_REQUEST() | display()
+     51        3  heap                             <null> | <null>
+     24       15  cmem                             keyboard_keydown(unsigned int) | qbs_inkey()
+     20       20  cmem                             <null> | main
+     19       19  last_hardware_display_frame_order GLUT_DISPLAY_REQUEST() | display()
+     15       13  cmem                             <null> | sub_poke(int, int)
+     13        1  heap                             TIMERTHREAD(void*) | ontimer_setup(int, double, unsigned int, long long)
+     11        5  AudioEngine::Instance()::instance <null> | <null>
+      8        8  heap                             display() | qbs_print(qbs*, int)
+      8        3  cmem                             keyboard_update_shift_state() | keyboard_update_shift_state()
+      8        1  heap                             TIMERTHREAD(void*) | sub_timer(int, int, int)
+      6        1  heap                             TIMERTHREAD(void*) | events()
+      5        5  <null>                           <null> | keyboard_keyup(unsigned int)
+      4        3  <null>                           <null> | keyboard_keydown(unsigned int)
+      4        4  <null>                           <null> | libqb_http_stop()
+      4        1  qbevent                          TIMERTHREAD(void*) | sub_timer(int, int, int)
+      3        3  cmem                             <null> | qbs_inkey()
+      3        1  cmem                             <null> | pset(int, int, unsigned int)
+      3        2  heap                             display() | key_update()
+      3        1  heap                             events() | keyboard_keydown(unsigned int)
+      3        3  GLUTEmu::Instance()::instance    <null> | GLUTEmu_KeyboardIsKeyModifierSet(GLUTEmu_KeyboardKeyModifier)
+      3        1  qbevent                          TIMERTHREAD(void*) | evnt(unsigned int, unsigned int, char const*)
+      2        2  cmem                             keyboard_keydown(unsigned int) | main
+      2        1  heap                             <null> | pset(int, int, unsigned int)
+      2        1  heap                             <null> | key_update()
+      2        1  qbevent                          evnt(unsigned int, unsigned int, char const*) | keyboard_keydown(unsigned int)
+      2        2  cmem                             func_peek(int) | keyboard_keydown(unsigned int)
+      2        2  environment_2d__screen_x2        <null> | prepare_environment_2d()
+      2        2  x_monitor                        Mouse_QueuePositionEvent(double, double, GLUTEnum_MouseCursorMode) | display()
+      2        1  heap                             display() | imgframe(unsigned char*, int, int, int)
+      2        1  heap                             list_add(list*) | list_get(list*, long)
+      1        1  screen_hide                      display() | sub_end()
+      1        1  heap                             <null> | sub_cls(int, unsigned int, int)
+      1        1  heap                             <null> | newline()
+      1        1  heap                             <null> | qbs_print(qbs*, int)
+      1        1  read_page                        <null> | sub__source(int)
+      1        1  heap                             keyboard_keydown(unsigned int) | onkey_assign_binding(int, qbs*)
+      1        1  heap                             keyboard_keydown(unsigned int) | sub_key(int, int)
+      1        1  heap                             keyboard_keydown(unsigned int) | onkey_setup(int, unsigned int, long long)
+      1        1  qbevent                          QBMAIN(void*) | keyboard_keydown(unsigned int)
+      1        1  write_page                       <null> | sub__dest(int)
+      1        1  cmem                             <null> | printchr(int)
+      1        1  heap                             <null> | keyboard_keydown(unsigned int)
+      1        1  cmem                             keyboard_keydown(unsigned int) | sub_poke(int, int)
+      1        1  environment_2d__screen_x1        func__mousex() | prepare_environment_2d()
+      1        1  environment_2d__screen_x_scale   func__mousex() | prepare_environment_2d()
+      1        1  environment_2d__screen_width     GLUT_DISPLAY_REQUEST() | func__mousex()
+      1        1  heap                             display() | qbg_sub_locate(int, int, int, int, int, int)
+      1        1  environment_2d__screen_y1        func__mousey() | prepare_environment_2d()
+      1        1  environment_2d__screen_y_scale   func__mousey() | prepare_environment_2d()
+      1        1  environment_2d__screen_height    GLUT_DISPLAY_REQUEST() | func__mousey()
+      1        1  display_page                     display() | qbg_screen(int, int, int, int, int, int)
+      1        1  GLUTEmu::Instance()::instance    <null> | GLUTEmu_WindowIsFocused()
+      1        1  display_frame_order_next         display() | sub__depthbuffer(int, int, int)
+      1        1  first_hardware_command           GLUT_DISPLAY_REQUEST() | sub__depthbuffer(int, int, int)
+      1        1  heap                             QBMAIN(void*) | ma_linear_resampler_process_pcm_frames
+      1        1  heap                             ma_engine_node_init_preallocated | ma_sound_is_playing
+      1        1  heap                             ma_sound_init_from_file_internal | ma_sound_uninit
+      1        1  heap                             <null> | ma_sound_uninit
+      1        1  heap                             <null> | ma_sound_set_pan
+      1        1  <null>                           InstrumentBankManager::SetData(unsigned char const*, unsigned long, InstrumentBankManager::Type) | OpalPlayer::Startup()
+      1        1  <null>                           <null> | OpalPlayer::Startup()
+      1        1  ontimer_nextfree                 TIMERTHREAD(void*) | func__freetimer()
+      1        1  heap                             TIMERTHREAD(void*) | func__freetimer()
+65 distinct data races in 454 reports; 1116 thread leaks

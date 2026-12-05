@@ -35,7 +35,7 @@ combine for a task.
 - **`SOMEDAY.md`, group `release`** (user, 2026-11-29): a tutorial from the first line to a small game, and a
   cookbook of short answers ("read a file", "move a sprite", "save a high score"), for people and for AI
   assistants. Each example would be compiled and run by the tests, as the reference's are.
-- **`..\basic-renaissance\46-basic-revival.md` §5.3 and §5.4.** I wrote this study on 2026-11-29. It asks for the
+- **`..\basic-renaissance\01-basic-revival.md` §5.3 and §5.4.** I wrote this study on 2026-11-29. It asks for the
   same tutorial and cookbook, and a guide to its proposed modern mode, which is not built. It names the audiences
   (§2.3): learners and teachers, hobby game makers, people who grew up on BASIC, and owners of old programs.
 - **`studies\58` §4.2 h**: the working advice the QB64pe wiki gives and the reference will not hold. Examples:

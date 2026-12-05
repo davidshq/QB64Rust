@@ -1,5 +1,7 @@
-- Check QB64Rust on a Mac with Apple silicon, once before the release that brings macOS (OpenSpec change
-  `m8-macos`, task 9.1). Who has the Mac is not decided yet. Take the two macOS files of a release candidate:
+- Check QB64Rust on a Mac with Apple silicon, when someone with one can (OpenSpec change `m8-macos`, task 9.1).
+  Neither that change nor a release waits for it (user, 2026-12-05). Who has the Mac is not decided yet. Claude
+  then takes the answers in: each fault is fixed or gets a `SOMEDAY.md` row, and `DECISIONS.md` gets a row
+  saying who checked macOS and when. Take the two macOS files of a release candidate:
   Claude names the run of `release-vsix.yml` whose artifacts hold them. For each step, report what is asked, and
   a screenshot or the exact message of anything that went wrong.
   1. Write down the Mac's model, its macOS version (Apple menu, "About This Mac") and whether the Xcode Command

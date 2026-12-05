@@ -38,6 +38,9 @@ A question left open is put again at the next merge into `main`.
 - **Editions** (OpenSpec change `edition-next`, built, archived 2026-12-05): `edition = "next"` in `qb64rust.toml` is the
   modern language, and a new project gets it. Its integration test in VS Code runs in `vscode-extension.yml`. The
   first frozen edition waits on the user's decision.
+- **macOS** (OpenSpec change `m8-macos`): built on GitHub's `macos-15` runner, and the three suites pass there.
+  Left: the closing runs (task 10.2). The check on a Mac on Apple silicon waits in `TODO-HUMAN.md` for a person
+  who has one; the change does not wait for it.
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Flaky tests
@@ -54,6 +57,9 @@ Run a failing test again alone before treating it as real. None of these is the 
   `known.list` as `varies`.
 - `verification\v49_d_clipboard` and other clipboard programs fail when Windows holds the clipboard open; they run
   only in the suites VM and CI.
+- On macOS, `verification\v42_a_timer` sometimes counts one tick more, as QB64pe's macOS build does, and
+  `s74_sound_queue` depends on the sound device. Both are listed as `varies`, in `known.macos.list` and in
+  the Linux list that macOS also reads.
 
 ## Numbers at the last full runs
 

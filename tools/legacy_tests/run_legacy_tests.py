@@ -3113,11 +3113,15 @@ def load_known_list(path: Path) -> dict[str, str]:
     return known
 
 
-def pass_is_news(key: str, reason: str) -> bool:
+def pass_is_news(key: str, reason: str, origin: Path | None = None) -> bool:
     """Whether a pass of a program listed as a known failure is named at the end of the run. A
     verification program listed as `varies` passes on some runs and not on others: its pass is no
-    reason to move it to pass.list."""
-    return not (key.startswith("verification:") and reason.split(":", 1)[0].strip() == "varies")
+    reason to move it to pass.list. So does a program of any suite that a platform's list (`origin`:
+    known.linux.list, known.macos.list or known.wasm.list) gives as `varies`."""
+    if reason.split(":", 1)[0].strip() != "varies":
+        return True
+    platform_list = origin is not None and origin.name in (LINUX_KNOWN, MACOS_KNOWN, WASM_KNOWN)
+    return not (key.startswith("verification:") or platform_list)
 
 
 def load_list(path: Path, root: Path) -> set[Path]:
@@ -3461,18 +3465,28 @@ def load_known_failures(path: Path) -> dict[str, str]:
 VERIFICATION_KNOWN = VERIFICATION_LISTS / "known.list"
 
 
-def known_lists(args, verification: bool) -> tuple[dict[str, str], list[Path]]:
+def known_lists(
+    args, verification: bool, origins: dict[str, Path] | None = None
+) -> tuple[dict[str, str], list[Path]]:
     """The failures that are known, {"<suite>:<test>": reason}, and the list files they were read from: the
     `--known-failures` file, with `--platform linux` each suite's known.linux.list, and with `verification`
     tests/verification/known.list. A run and --rejudge read them here alone (OpenSpec change check-rejudge,
-    design D1), so that tools/check/steps.py's JUDGE_LISTS can name every one."""
+    design D1), so that tools/check/steps.py's JUDGE_LISTS can name every one. `origins`, when given, gets the
+    file each entry was read from, the last one for an entry two files hold."""
     files = [args.known_failures]
-    known = load_known_failures(args.known_failures)
+    known: dict[str, str] = {}
+
+    def add(path: Path, entries: dict[str, str]) -> None:
+        known.update(entries)
+        if origins is not None:
+            origins.update(dict.fromkeys(entries, path))
+
+    add(args.known_failures, load_known_failures(args.known_failures))
     # The shared verification list first, so that a platform's reason for the same program wins: a "windows" or
     # "target" reason there skips a program that known.list lists as "not recorded" or "varies".
     if verification:
         files.append(VERIFICATION_KNOWN)
-        known.update(load_known_list(VERIFICATION_KNOWN))
+        add(VERIFICATION_KNOWN, load_known_list(VERIFICATION_KNOWN))
     if is_unix(platform_of(args)):
         # What cannot pass on Linux, beside each suite (LINUX_KNOWN): it adds to the shared lists. The wasm target
         # is judged as Linux, and its own list (WASM_KNOWN) adds to those; so does macOS's (MACOS_KNOWN).
@@ -3482,13 +3496,13 @@ def known_lists(args, verification: bool) -> tuple[dict[str, str], list[Path]]:
             (VERIFICATION_LISTS, "verification"),
         ):
             files.append(root / LINUX_KNOWN)
-            known.update(load_linux_list(root / LINUX_KNOWN, suite))
+            add(root / LINUX_KNOWN, load_linux_list(root / LINUX_KNOWN, suite))
             if platform_of(args) == WASM:
                 files.append(root / WASM_KNOWN)
-                known.update(load_wasm_list(root / WASM_KNOWN, suite))
+                add(root / WASM_KNOWN, load_wasm_list(root / WASM_KNOWN, suite))
             if platform_of(args) == MACOS:
                 files.append(root / MACOS_KNOWN)
-                known.update(load_linux_list(root / MACOS_KNOWN, suite))
+                add(root / MACOS_KNOWN, load_linux_list(root / MACOS_KNOWN, suite))
     return known, files
 
 
@@ -4145,7 +4159,9 @@ def main() -> int:
     if args.record and args.platform != HOST_PLATFORM:
         print("--record runs the programs: its --platform must be the host's", file=sys.stderr)
         return 2
-    known, _ = known_lists(args, verification=False)
+    # The file each known failure comes from, for the note of one that passed.
+    known_origin: dict[str, Path] = {}
+    known, _ = known_lists(args, verification=False, origins=known_origin)
     # The check of the recordings: a Linux or macOS sidecar equal to the file read without it is one to delete.
     for sidecar in equal_sidecars([args.corpus_root, UPSTREAM_ROOT, args.verification_root]):
         print(f"{repo_relative(sidecar.resolve())} equals the file read without it: delete it", file=sys.stderr)
@@ -4313,7 +4329,9 @@ def main() -> int:
                 tests = [p for p in tests if p.resolve() in wanted]
             if not recording_verification:
                 # A failure of a program that tests/verification/known.list names is a known one.
-                known.update(load_known_list(VERIFICATION_KNOWN))
+                shared = load_known_list(VERIFICATION_KNOWN)
+                known.update(shared)
+                known_origin.update(dict.fromkeys(shared, VERIFICATION_KNOWN))
                 # The exceptions to the line of a rejection, read once for every compare.
                 try:
                     args.lines_list = load_lines_list(VERIFICATION_LISTS / LINES_LIST)
@@ -4428,7 +4446,7 @@ def main() -> int:
                 if r.status == "FAIL" and key in known:
                     r.status = "KFAIL"
                     r.detail += f" (known: {known[key]})"
-                elif r.status == "PASS" and key in known and pass_is_news(key, known[key]):
+                elif r.status == "PASS" and key in known and pass_is_news(key, known[key], known_origin.get(key)):
                     known_passed.append(key)
                 line = f"[{i}/{len(tests)}] {r.status} {key} ({r.kind}, {r.seconds}s)"
                 if r.status != "PASS":
@@ -4544,9 +4562,8 @@ def main() -> int:
         if key.startswith("verification:"):
             print(f"note: {key} passed but is listed in known.list; move it to pass.list")
         else:
-            print(
-                f"note: {key} passed but is listed in {args.known_failures.name}; remove the entry"
-            )
+            listed = known_origin.get(key, args.known_failures)
+            print(f"note: {key} passed but is listed in {repo_relative(listed.resolve())}; remove the entry")
     for r in all_results:
         if r.suite == "verification" and r.detail == LINES_NOT_NEEDED:
             print(

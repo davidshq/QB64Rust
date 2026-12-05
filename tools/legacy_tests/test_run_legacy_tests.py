@@ -2716,6 +2716,28 @@ class VerificationLists(VerificationFixture):
         self.assertFalse(rlt.pass_is_news("verification:v29_b", "varies"))
         # known_failures.txt of the other suites keeps its note.
         self.assertTrue(rlt.pass_is_news("corpus:slice/s01", "varies"))
+        self.assertTrue(rlt.pass_is_news("corpus:slice/s01", "varies", Path("known_failures.txt")))
+        # A platform's list of any suite does not: compile_tests:audio_sound_test/sound_test in
+        # tests/upstream/known.linux.list passed on macOS (2026-12-05) and was named.
+        key = "compile_tests:audio_sound_test/sound_test"
+        for name in ("known.linux.list", "known.macos.list", "known.wasm.list"):
+            self.assertFalse(rlt.pass_is_news(key, "varies: crashes now and then", Path("tests/upstream") / name))
+        self.assertTrue(rlt.pass_is_news(key, "arm64: a library", Path("tests/upstream/known.macos.list")))
+
+    def test_the_origin_of_each_known_failure(self):
+        root = Path(self.tmp.name)
+        (root / "known_failures.txt").write_text("corpus:g/a bug\n", encoding="utf-8")
+        (root / "known.linux.list").write_text("g/b\tvaries: crashes\n", encoding="utf-8")
+        (root / "known.macos.list").write_text("g/a\tarm64: a library\n", encoding="utf-8")
+        args = SimpleNamespace(known_failures=root / "known_failures.txt", corpus_root=root, platform="macos")
+        origins = {}
+        with mock.patch.object(rlt, "UPSTREAM_ROOT", root / "none"), \
+                mock.patch.object(rlt, "VERIFICATION_LISTS", root / "none"):
+            known, _ = rlt.known_lists(args, verification=False, origins=origins)
+        self.assertEqual(known["corpus:g/a"], "arm64: a library")
+        # The last file that holds an entry is its origin.
+        self.assertEqual(origins["corpus:g/a"], root / "known.macos.list")
+        self.assertEqual(origins["corpus:g/b"], root / "known.linux.list")
 
     def test_result_key_and_inputs(self):
         self.assertEqual(

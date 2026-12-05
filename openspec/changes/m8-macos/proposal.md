@@ -41,7 +41,8 @@ Apple's toolchain with nothing downloaded, and unsigned packages. They are marke
 - **CI on macOS**: a job on `macos-15` (arm64) in `rust.yml` and `vscode-extension.yml`, and a job in
   `release-vsix.yml`. A workflow started by hand runs a whole suite there, or records.
 - **All macOS work is built and measured on GitHub's macOS runners** (user, 2026-12-04), since the project has no Mac.
-  A person with a Mac checks the window, the sound and the VS Code debugger once before the release.
+  A person with a Mac checks the window, the sound and the VS Code debugger when one can; neither the change nor
+  a release waits for it (user, 2026-12-05).
 
 Not in this change: Intel Macs (`darwin-x64`); a universal binary; an Apple Developer ID, signing and
 notarization; `.app` bundles for the programs a user builds; QB64pe's `<name>_start.command` file beside each
