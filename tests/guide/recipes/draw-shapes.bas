@@ -9,6 +9,7 @@ LINE (20, 110)-(300, 110), _RGB32(255, 255, 255) ' a white line
 CIRCLE (230, 55), 35, _RGB32(0, 255, 0) ' a green circle
 PAINT (230, 55), _RGB32(0, 128, 0), _RGB32(0, 255, 0) ' filled up to its green edge
 
+DIM i AS INTEGER
 FOR i = 0 TO 9
     PSET (20 + i * 30, 140), _RGB32(255, 255, 255) ' a row of dots
 NEXT

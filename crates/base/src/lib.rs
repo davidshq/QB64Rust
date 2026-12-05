@@ -8,6 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod cp437;
+pub mod edition;
 pub mod extensions;
 pub mod fixes;
 pub mod layout;

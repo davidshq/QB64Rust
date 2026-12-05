@@ -17,6 +17,8 @@
 //! `qb64rust init [<folder>] [--yes] [--plan] ...`: writes a folder's `qb64rust.toml` from a few questions
 //! (`init.rs`, spec `compiler/project-init`).
 //!
+//! `qb64rust --list-editions`: the editions, one per line (spec `compiler/editions`).
+//!
 //! `qb64rust --list-fixes`: the fixes, one per line (spec `compiler/fixes`, `fixes.rs`).
 //!
 //! `qb64rust --list-extensions`: the language extensions and their groups (spec `compiler/extensions`).
@@ -39,6 +41,7 @@
 //! not in the usage (spec `compiler/cli`, "Old-wording table tooling").
 
 use qb64rust_base::Platform;
+use qb64rust_base::edition::EDITIONS;
 use qb64rust_base::fixes::{FIXES, Fixes};
 use qb64rust_base::layout::{Overrides, Settings};
 use qb64rust_driver::fixes::CliFix;
@@ -52,14 +55,15 @@ use std::sync::Mutex;
 const USAGE: &str = "usage: qb64rust [-x|-c] [-q] [-m] [-w] [-e] [-p] [-z|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>] \
 [--dump tokens|tree|typed|ir|cpp|debug-info] [--toolchain-root <dir>] [--qb64pe-root <dir>] [--libqb-root <dir>] \
 [--include-root <dir>] [--keep-build] [--coverage] [--trace-values] [--debug] [--call-trace|--no-call-trace] \
-[--fixes on|off] [--fix <name>=on|off]... [--lints on|off] [--lint <code>=on|off]... [--no-settings] [--target host|wasm] \
-[--emsdk-root <dir>]\n\
+[--edition next|qb64pe] [--fixes on|off] [--fix <name>=on|off]... [--lints on|off] [--lint <code>=on|off]... [--no-settings] \
+[--target host|wasm] [--emsdk-root <dir>]\n\
        (--target wasm is experimental: a $CONSOLE:ONLY program built to <name>.js and <name>.wasm, run by node)\n\
        qb64rust -y [-q] [-m] [-w] [-f:<layout setting>=<value>]... [--format-default <layout setting>=<value>]... \
-<file.bas> -o <out.bas> [--include-root <dir>] [--fixes on|off] [--fix <name>=on|off]... [--lints on|off] \
+<file.bas> -o <out.bas> [--include-root <dir>] [--edition next|qb64pe] [--fixes on|off] [--fix <name>=on|off]... [--lints on|off] \
 [--lint <code>=on|off]... [--no-settings] [--program <main.bas>]\n\
        qb64rust --print-paths <file.bas> [--target host|wasm] [--no-settings]    (the program's path and the folder \
 it runs in, as JSON)\n\
+       qb64rust --list-editions    (the editions --edition and qb64rust.toml name)\n\
        qb64rust --list-fixes    (the fixes --fix and qb64rust.toml name)\n\
        qb64rust --list-extensions    (the language extensions $EXTENSIONS and qb64rust.toml name)\n\
        qb64rust --report unsupported|warnings <file or folder>... [--include-root <dir>]\n\
@@ -172,6 +176,8 @@ struct Options {
     lints: Vec<CliLint>,
     /// `--no-settings`: no `qb64rust.toml` is read (spec `compiler/cli`).
     no_settings: bool,
+    /// `--edition next|qb64pe`: replaces the settings file's `edition` key (spec `compiler/editions`).
+    edition: Option<settings::Edition>,
     /// `--format-default <setting>=<value>` as given: layout settings below the settings file's (spec
     /// `compiler/format`).
     format_defaults: Vec<String>,
@@ -333,6 +339,13 @@ fn parse_args() -> Result<Options, String> {
                 o.lints.push(lints::parse_lint_option(&v)?);
             }
             "--no-settings" => o.no_settings = true,
+            "--edition" => {
+                let v = value("--edition")?.to_string_lossy().to_string();
+                o.edition = Some(
+                    settings::Edition::from_name(&v)
+                        .ok_or_else(|| format!("--edition takes {}, not `{v}`", settings::Edition::names()))?,
+                );
+            }
             "--format-default" => {
                 let v = value("--format-default")?.to_string_lossy().to_string();
                 o.format_defaults.push(v);
@@ -489,6 +502,18 @@ fn main() -> ExitCode {
         }
         let width = FIXES.iter().map(|f| f.1.len()).max().unwrap_or(0);
         for (_, name, description) in FIXES {
+            println!("{name:width$}  {description}");
+        }
+        return ExitCode::SUCCESS;
+    }
+    // `--list-editions`: the only argument (spec `compiler/editions`, "Listing the editions").
+    if args.first().is_some_and(|a| a == "--list-editions") {
+        if args.len() > 1 {
+            eprintln!("qb64rust: `--list-editions` takes no other argument\n{USAGE}");
+            return ExitCode::FAILURE;
+        }
+        let width = EDITIONS.iter().map(|e| e.1.len()).max().unwrap_or(0);
+        for (_, name, description) in EDITIONS {
             println!("{name:width$}  {description}");
         }
         return ExitCode::SUCCESS;
@@ -1120,7 +1145,7 @@ fn run_report(o: &Options) -> Result<ExitCode, String> {
 /// the lints (spec `compiler/lints`). With `-w`, the file used is named. A settings file that cannot be used is
 /// printed as `<file>:<line>: <message>`, and the caller exits with status 1. The `[build]` table comes with them.
 fn program_settings(o: &Options, input: &Path) -> Result<(Fixes, Lints, Overrides, settings::Build), ExitCode> {
-    match settings::load(input, o.no_settings) {
+    match settings::load_with(input, o.no_settings, o.edition) {
         Ok((project, build, file)) => {
             // Not with `--print-paths`, whose output is one line of JSON.
             if let Some(file) = file.filter(|_| o.warnings && !o.print_paths) {
@@ -1173,7 +1198,7 @@ fn format(o: &Options, input: &Path, name: &str, bytes: Vec<u8>) -> Result<ExitC
     // printed and the file still written (D-064).
     let mut fe = frontend_explicit(
         Platform::host(),
-        o.explicit,
+        o.explicit || build.explicit,
         &name,
         bytes,
         |file| {
@@ -1350,7 +1375,8 @@ fn run() -> Result<ExitCode, String> {
         call_trace: build.call_trace(o.call_trace, o.debug),
         debug: o.debug,
         warnings: o.warnings,
-        explicit: o.explicit,
+        // `-e`, or declared variables from the settings file or the edition (design D3 of `edition-next`).
+        explicit: o.explicit || build.explicit,
         settings: o.settings.clone(),
         fixes,
         extensions: build.extensions,

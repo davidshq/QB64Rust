@@ -14,14 +14,16 @@
 //! (<https://doc.rust-lang.org/std/io/trait.IsTerminal.html>; the release notes,
 //! <https://blog.rust-lang.org/2023/06/01/Rust-1.70.0/>); `rust-toolchain.toml` pins a later release.
 
-use crate::settings::{self, SETTINGS_FILE};
+use crate::settings::{self, Edition, SETTINGS_FILE};
+use qb64rust_base::extensions::Extensions;
+use qb64rust_base::fixes::Fixes;
 use std::io::{BufRead, IsTerminal as _, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 /// The usage of `qb64rust init` (spec `compiler/project-init`, "Init subcommand").
 pub const INIT_USAGE: &str = "usage: qb64rust init [<folder>] [--yes] [--main <file.bas>] [--output <folder>] \
-[--copy <file or folder>]... [--no-copy] [--keyword-case camel|upper|lower] [--fixes on|off] \
+[--copy <file or folder>]... [--no-copy] [--keyword-case camel|upper|lower] [--edition next|qb64pe] [--fixes on|off] \
 [--extensions on|off] [--vscode on|off] [--plan]    (writes \
 the folder's qb64rust.toml; in a terminal it asks where the program goes and which data files it needs, and --yes \
 takes the defaults; --plan prints what it would ask, as JSON)";
@@ -130,6 +132,16 @@ impl Plan {
         self.programs.is_empty()
     }
 
+    /// The edition `--edition` defaults to (spec "Edition of a new project"): `next` for a new project, `qb64pe`
+    /// for a folder that holds a program, so that the program behaves as before.
+    pub fn default_edition(&self) -> Edition {
+        if self.new_project() {
+            Edition::Next
+        } else {
+            Edition::Qb64pe
+        }
+    }
+
     /// The plan as one line of JSON (`--plan`; spec "The plan of a folder"), for the extension.
     pub fn json(&self) -> String {
         let path = |p: &Option<PathBuf>| p.as_ref().map(|p| p.to_string_lossy().into_owned());
@@ -142,6 +154,7 @@ impl Plan {
             "data_files": self.offered,
             "git": self.git,
             "main": self.programs.first(),
+            "edition": self.default_edition().name(),
             "fixes": self.new_project(),
             "extensions": self.new_project(),
         })
@@ -166,6 +179,8 @@ pub struct Given {
     /// `--copy` entries, or an empty list for `--no-copy`.
     pub copy: Option<Vec<String>>,
     pub keyword_case: Option<String>,
+    /// `--edition next|qb64pe` (spec `compiler/project-init`, "Edition of a new project").
+    pub edition: Option<Edition>,
     pub fixes: Option<bool>,
     /// `--extensions on|off`: whether the file turns on the group `QB64RUST` of the language extensions (spec
     /// `compiler/project-init`, "Extensions of a new project").
@@ -186,10 +201,15 @@ pub struct Choice {
     pub output: Option<String>,
     pub copy: Vec<String>,
     pub keyword_case: &'static str,
+    /// `[project]` `edition`: `next` for a new project, unless `--edition qb64pe` (design D6 of `edition-next`).
+    pub edition: Edition,
+    /// Every fix on: the edition's default, unless `--fixes` says otherwise. The file sets `all` only when it
+    /// differs from the edition's.
     pub fixes: bool,
-    /// `[extensions]` `qb64rust = true`: on for a new project, unless `--extensions off`.
+    /// The group `QB64RUST` on: the edition's default, unless `--extensions` says otherwise. The file sets
+    /// `qb64rust` only when it differs from the edition's.
     pub extensions: bool,
-    /// A new project: `main.bas` is written, and `encoding = "utf-8"` is set.
+    /// A new project: `main.bas` is written.
     pub new_project: bool,
     /// `.vscode/settings.json` is written: a new project, unless `--vscode off` or the question said no.
     pub vscode: bool,
@@ -221,6 +241,13 @@ impl Given {
                         return Err(format!("--keyword-case is camel, upper or lower, not `{case}`"));
                     }
                     g.keyword_case = Some(case);
+                }
+                "--edition" => {
+                    let v = value("next or qb64pe")?;
+                    g.edition = Some(
+                        Edition::from_name(&v)
+                            .ok_or_else(|| format!("--edition is {}, not `{v}`", Edition::names()))?,
+                    );
                 }
                 "--fixes" => {
                     g.fixes = Some(match value("on or off")?.as_str() {
@@ -326,13 +353,16 @@ impl Given {
                     .to_string(),
             );
         }
+        let edition = self.edition.unwrap_or_else(|| plan.default_edition());
+        let defaults = edition.defaults();
         Ok(Choice {
             main,
             output,
             copy,
             keyword_case,
-            fixes: self.fixes.unwrap_or(plan.new_project()),
-            extensions: self.extensions.unwrap_or(plan.new_project()),
+            edition,
+            fixes: self.fixes.unwrap_or(defaults.fixes == Fixes::ALL),
+            extensions: self.extensions.unwrap_or(defaults.extensions != Extensions::OFF),
             new_project: plan.new_project(),
             vscode: plan.new_project() && self.vscode.unwrap_or(true),
         })
@@ -487,20 +517,27 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
             false,
             "files the editor does not check",
         ),
-        if c.new_project {
-            (
-                "encoding = \"utf-8\"".into(),
-                true,
-                "the source files are UTF-8; their strings hold code page 437 characters",
-            )
-        } else {
-            (
-                "encoding = \"utf-8\"".into(),
-                false,
-                "how the source files are saved: \"utf-8\" or \"cp437\"",
-            )
-        },
+        (
+            "edition = \"next\"".into(),
+            c.edition == Edition::Next,
+            "the language: \"next\", the modern one, or \"qb64pe\", QB64pe 4.7.0's and the default; \
+             `qb64rust --list-editions` says what each turns on",
+        ),
+        (
+            "explicit = true".into(),
+            false,
+            "every variable must be declared, as under OPTION _EXPLICIT; the edition \"next\" sets it",
+        ),
+        // A new project's `main.bas` is UTF-8, so its file says so when its edition does not.
+        (
+            "encoding = \"utf-8\"".into(),
+            c.new_project && c.edition.defaults().encoding.is_none(),
+            "how the source files are saved: \"utf-8\" or \"cp437\"; the edition \"next\" sets \"utf-8\"",
+        ),
     ];
+    let defaults = c.edition.defaults();
+    let edition_fixes = defaults.fixes == Fixes::ALL;
+    let edition_extensions = defaults.extensions != Extensions::OFF;
     let build: Vec<Line> = vec![
         match &c.output {
             Some(o) => (
@@ -564,14 +601,17 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
         false,
         "turns every lint warning off; the manual's list of warnings names each",
     )];
+    // Each is set only when it differs from the edition's default (design D6 of `edition-next`); else it is the
+    // comment `... = true`. So the value is the option's when the line is set (it differs from the edition's), and
+    // `true` when it is a comment (it equals the edition's).
     let fixes: Vec<Line> = vec![(
-        "all = true".into(),
-        c.fixes,
+        format!("all = {}", c.fixes || c.fixes == edition_fixes),
+        c.fixes != edition_fixes,
         "fixes QB64pe's odd behaviors; `qb64rust --list-fixes` names each",
     )];
     let extensions: Vec<Line> = vec![(
-        "qb64rust = true".into(),
-        c.extensions,
+        format!("qb64rust = {}", c.extensions || c.extensions == edition_extensions),
+        c.extensions != edition_extensions,
         "QB64Rust's language extensions, such as ENUM; a file that uses one is no QB64pe program. \
          `qb64rust --list-extensions` names each",
     )];
@@ -805,6 +845,7 @@ mod tests {
         assert_eq!(json["data_files"], serde_json::json!(["GAME.CFG"]));
         assert_eq!(json["new_project"], false);
         assert_eq!(json["main"], "game.bas");
+        assert_eq!(json["edition"], "qb64pe");
         let here = Plan::read(&d.path().join("proj"), None);
         assert!(here.settings.is_some());
         // A worktree's `.git` is a file.
@@ -813,6 +854,8 @@ mod tests {
         let empty = folder(&[]);
         let plan = Plan::read(empty.path(), None);
         assert!(plan.new_project() && plan.offered.is_empty());
+        let json: serde_json::Value = serde_json::from_str(&plan.json()).unwrap();
+        assert_eq!(json["edition"], "next");
         // No git: unless the temporary folder itself is in a work tree on this machine.
         let in_git = empty.path().ancestors().any(|p| p.join(".git").exists());
         assert_eq!(plan.git, in_git);
@@ -904,6 +947,10 @@ mod tests {
             "--extensions is on or off, not `yes`"
         );
         assert_eq!(
+            args(&["--edition", "2027"]).unwrap_err(),
+            "--edition is \"next\" or \"qb64pe\", not `2027`"
+        );
+        assert_eq!(
             args(&["--copy", "a", "--no-copy"]).unwrap_err(),
             "--copy and --no-copy cannot go together"
         );
@@ -963,16 +1010,19 @@ mod tests {
                 for keyword_case in KEYWORD_CASES {
                     for fixes in [false, true] {
                         for new_project in [false, true] {
-                            out.push(Choice {
-                                main: main.clone(),
-                                output: output.clone(),
-                                copy: copy.clone(),
-                                keyword_case,
-                                fixes,
-                                extensions: fixes,
-                                new_project,
-                                vscode: new_project,
-                            });
+                            for edition in [Edition::Qb64pe, Edition::Next] {
+                                out.push(Choice {
+                                    main: main.clone(),
+                                    output: output.clone(),
+                                    copy: copy.clone(),
+                                    keyword_case,
+                                    edition,
+                                    fixes,
+                                    extensions: fixes,
+                                    new_project,
+                                    vscode: new_project,
+                                });
+                            }
                         }
                     }
                 }
@@ -1066,35 +1116,63 @@ mod tests {
         let text = render(&plan, &choose(&plan, Given::default()).unwrap());
         let plain: Vec<&str> = text.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
         assert_eq!(plain, Vec::<&str>::new(), "{text}");
-        // A new project: the two settings of "QB64: New Project".
+        // A new project: the one setting of "QB64: New Project" (spec "Edition of a new project").
         let d = folder(&[]);
         let plan = Plan::read(d.path(), None);
-        let text = render(&plan, &choose(&plan, Given::default()).unwrap());
-        let plain: Vec<&str> = text
-            .lines()
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|l| l.split("  #").next().unwrap())
-            .collect();
-        assert_eq!(
-            plain,
-            [
-                "[project]",
-                "encoding = \"utf-8\"",
-                "[fixes]",
-                "all = true",
-                "[extensions]",
-                "qb64rust = true"
-            ],
-            "{text}"
-        );
-        // Spec "Extensions of a new project": "Turned off for a new project" leaves the line a comment.
-        let off = Given {
-            extensions: Some(false),
-            ..Given::default()
+        let set = |given: Given| -> Vec<String> {
+            let text = render(&plan, &choose(&plan, given).unwrap());
+            text.lines()
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(|l| l.split("  #").next().unwrap().to_string())
+                .collect()
         };
-        let text = render(&plan, &choose(&plan, off).unwrap());
+        assert_eq!(set(Given::default()), ["[project]", "edition = \"next\""]);
+        let text = render(&plan, &choose(&plan, Given::default()).unwrap());
         assert!(text.contains("\n# [extensions]\n# qb64rust = true  # "), "{text}");
         assert!(text.contains("`qb64rust --list-extensions`"), "{text}");
+        assert!(text.contains("\n# [fixes]\n# all = true  # "), "{text}");
+        // Spec "Extensions of a new project", "Turned off for a new project"; "The fixes turned off for a new
+        // project": an option that differs from the edition is set.
+        let off = Given {
+            extensions: Some(false),
+            fixes: Some(false),
+            ..Given::default()
+        };
+        assert_eq!(
+            set(off),
+            [
+                "[project]",
+                "edition = \"next\"",
+                "[fixes]",
+                "all = false",
+                "[extensions]",
+                "qb64rust = false"
+            ]
+        );
+        // A new project in the edition `qb64pe` keeps its UTF-8 `main.bas` readable.
+        let old = Given {
+            edition: Some(Edition::Qb64pe),
+            ..Given::default()
+        };
+        assert_eq!(set(old), ["[project]", "encoding = \"utf-8\""]);
+        // A folder with a program: "The next edition for an existing program", and "The fixes turned on for an
+        // existing program".
+        let d = folder(&["game.bas"]);
+        let plan = Plan::read(d.path(), None);
+        let next = Given {
+            edition: Some(Edition::Next),
+            ..Given::default()
+        };
+        let text = render(&plan, &choose(&plan, next).unwrap());
+        assert!(text.contains("\n[project]\n"), "{text}");
+        assert!(text.contains("\nedition = \"next\"  # "), "{text}");
+        let fixes = Given {
+            fixes: Some(true),
+            ..Given::default()
+        };
+        let text = render(&plan, &choose(&plan, fixes).unwrap());
+        assert!(text.contains("\n[fixes]\nall = true  # "), "{text}");
+        assert!(text.contains("\n# edition = \"next\"  # "), "{text}");
     }
 
     fn asked(plan: &Plan, given: Given, input: &str) -> (Given, String) {

@@ -6,7 +6,7 @@ use crate::uri::{from_path, path_key, to_path};
 use lsp_types::{DiagnosticSeverity, Range, Uri};
 use qb64rust_base::{Diagnostic, FileId, MAX_SOURCE_LEN, Severity, SourceMap, Span};
 use qb64rust_syntax::program::Tree;
-use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_candidates, parse_settled_on};
+use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_candidates, parse_settled_explicit};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -162,10 +162,14 @@ pub fn analyze(
     let id = map.add(name, main.bytes.to_vec());
     // The settings file's encoding and extensions, for the files in its folder and below it, as the compiler gives
     // them (design D2 of `utf8-source` and of `extensions-switch-enum`).
-    let project = path
-        .as_deref()
-        .and_then(project)
-        .and_then(|(folder, e, x)| Some((std::fs::canonicalize(folder).ok()?, e, x)));
+    let project = path.as_deref().and_then(project).and_then(|d| {
+        Some(crate::Defaults {
+            folder: std::fs::canonicalize(&d.folder).ok()?,
+            ..d
+        })
+    });
+    // Declared variables, for the whole program as a build gives them (design D4 of `edition-next`).
+    let explicit = project.as_ref().is_some_and(|d| d.explicit);
     let mut loader = DocLoader {
         open,
         root,
@@ -184,7 +188,7 @@ pub fn analyze(
         path.as_deref(),
         main.encoding,
     );
-    let parsed = parse_settled_on(qb64rust_base::Platform::host(), &mut map, id, &mut loader);
+    let parsed = parse_settled_explicit(qb64rust_base::Platform::host(), explicit, &mut map, id, &mut loader);
     loader.record_builtins(&map, map.files().count());
     Analysis {
         map,
@@ -241,13 +245,13 @@ impl DocLoader<'_> {
     /// Gives the file `id` at `path` the settings file's encoding and extensions when it is in that file's folder or
     /// below it.
     fn set_encoding(&self, map: &mut SourceMap, id: FileId, path: Option<&Path>) {
-        let Some((folder, encoding, extensions)) = &self.project else {
+        let Some(project) = &self.project else {
             return;
         };
         let dir = path.and_then(Path::parent).and_then(|d| std::fs::canonicalize(d).ok());
-        if dir.is_some_and(|d| d.starts_with(folder)) {
-            map.set_project_encoding(id, *encoding);
-            map.set_project_extensions(id, *extensions);
+        if dir.is_some_and(|d| d.starts_with(&project.folder)) {
+            map.set_project_encoding(id, project.encoding);
+            map.set_project_extensions(id, project.extensions);
         }
     }
 }

@@ -151,6 +151,7 @@ A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe t
 | `--program <main.bas>` | With `-y` only: lay the input file out as a file of this program, as the editor does (`qb64rust -y lib/turn.bm --program game.bas -o out.bm`). Its names take the program's spelling, the settings file is the one found from the program, and the rewrites apply when the program has no error. Only the input file is laid out. It is an error when the program does not include the file |
 | `-f:<setting>=<value>` | A QB64pe compiler setting, such as `-f:OptimizeCppProgram=true`, `-f:StripDebugSymbols=false`, `-f:ExtraLinkerFlags=<flags>` or `-f:GenerateLicenseFile=true`; with `-y`, a layout setting such as `-f:AutoIndentSize=2`, which wins over the settings file |
 | `--format-default <setting>=<value>` | With `-y` only: a layout setting that the settings file's `[format]` table wins over, such as `--format-default KeywordCapitals=true` |
+| `--edition next\|qb64pe` | The edition, in place of the settings file's `edition`; the file's other settings still go over it. `qb64rust --list-editions` lists the editions. See [The settings file](#the-settings-file) |
 | `--fixes on\|off`, `--fix <name>=on\|off` | Every fix, or one fix, over the settings file's `[fixes]` |
 | `--lints on\|off`, `--lint <code>=on\|off` | Every warning about a likely mistake, or one of them, over the settings file's `[lints]` |
 | `--no-settings` | Read no `qb64rust.toml`; take every setting from the command line and the defaults |
@@ -188,14 +189,17 @@ few words on what it does. Remove the `# ` to set one. `init` never changes a `q
 
 `--yes` asks nothing and takes every default, and so does a run whose input or output is not a terminal. An option
 gives an answer without its question: `--main <file.bas>`, `--output <folder>` (`.` for beside the source),
-`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower`, `--fixes on|off`,
-`--extensions on|off` and `--vscode on|off`.
+`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower`,
+`--edition next|qb64pe`, `--fixes on|off`, `--extensions on|off` and `--vscode on|off`.
 `qb64rust init game --yes --output build --copy GAME.CFG` sets up the folder `game` with no questions.
 
 In a folder with no `.bas` file, `init` starts a new project, as the editor's "QB64: New Project" does: it writes
-`main.bas`, `.vscode/settings.json` and a settings file that turns the fixes and QB64Rust's language extensions on
-and saves the source as UTF-8. In a folder with a program, the fixes and the extensions stay off and the encoding
-is not set, so the program builds as before. `--extensions off` leaves the extensions off in a new project too.
+`main.bas`, `.vscode/settings.json` and a settings file that holds `edition = "next"`: every fix, QB64Rust's
+language extensions, UTF-8 source and declared variables (see [The settings file](#the-settings-file)). In a folder
+with a program, the edition stays `qb64pe`, so the program builds as before; `--edition next` changes that.
+`--fixes off` or `--extensions off` in a new project writes `all = false` or `qb64rust = false` beside the edition.
+A project set up before the edition existed has `[fixes]`, `[extensions]` and `encoding` set one by one; replace
+them with `edition = "next"` to get the declared variables and what later releases add.
 `.vscode/settings.json` makes VS Code save the files as UTF-8. If you answer no, or give `--vscode off`, it is not
 written. If you open the project in VS Code later, it reads and saves the files as code page 437: a character
 outside ASCII shows garbled, and one you type is saved as a code page 437 byte in a file declared UTF-8.
@@ -206,7 +210,24 @@ stays out of the repository. It does not change `.gitignore` itself.
 ## The settings file
 
 A file named `qb64rust.toml` in the program's folder, or in a folder above it, holds settings for the program.
-Only the nearest one is read. Six tables are read; any other is ignored:
+Only the nearest one is read.
+
+`edition` in `[project]` names the language the program is written in, and sets the defaults of the tables below.
+`"qb64pe"`, the default, is QB64pe 4.7.0's language: no fix, no extension, code page 437. `"next"` is the modern
+language: every fix, the extensions of `QB64RUST`, UTF-8 source files, and declared variables, as if the program
+began with `OPTION _EXPLICIT`. What `next` turns on may grow with each release; the changelog says when. A table
+or key of the file goes over the edition for what it names, and `explicit = true` or `false` turns declared
+variables on or off by itself. A project made by an earlier `qb64rust init` or "QB64: New Project" has `[fixes]`,
+`[extensions]` and `encoding` set one by one; `edition = "next"` may replace them. The language reference's chapter
+"Editions" says more.
+
+```toml
+[project]
+edition = "next"
+explicit = false   # every variable need not be declared
+```
+
+Six tables are read; any other is ignored:
 
 - `[extensions]` turns on language extensions that QB64pe does not have, such as `ENUM`, for every source file
   in the settings file's folder and below it. A file's own `$EXTENSIONS` line goes over the table for each
@@ -259,7 +280,7 @@ unused-label = false
 ```
 
   `--lints` and `--lint` on the command line win over the table, as `--fixes` and `--fix` win over `[fixes]`.
-- `[project]` names the program's main file, for the editor:
+- `[project]` holds `edition` and `explicit` (above), and names the program's main file, for the editor:
 
 ```toml
 [project]

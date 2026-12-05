@@ -1,0 +1,168 @@
+//! The edition of a project (OpenSpec change `edition-next`; spec `compiler/editions`): what `edition = "next"`
+//! turns on, the keys that go over it, `--edition`, `--no-settings` and `--list-editions`. Each run stops at a dump
+//! or an error, so none builds.
+
+use crate::support::{self, COMPILER_LIMIT, run};
+use std::path::Path;
+use std::process::{Command, Output};
+
+/// An `ENUM` block and a use of it: it compiles only where `ENUM` is on.
+const BLOCK: &str = "ENUM Hue\n    Red\n    Green\nEND ENUM\nDIM c AS Hue\nc = Hue.Green\n";
+
+/// The error `OPTION _EXPLICIT` gives for `x`.
+const UNDECLARED: &str = "variable `x` (SINGLE) is not declared (`OPTION _EXPLICIT`)";
+
+fn qb64rust(dir: &Path, args: &[&str]) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
+    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
+    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
+}
+
+#[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
+fn text(o: &Output) -> String {
+    format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    )
+}
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+/// The check of `p.bas` in `dir` with `args` before it: its exit status and its output.
+fn check(dir: &Path, args: &[&str]) -> (Option<i32>, String) {
+    let mut all = vec!["--dump", "ir"];
+    all.extend_from_slice(args);
+    all.push("p.bas");
+    let o = qb64rust(dir, &all);
+    (o.status.code(), text(&o))
+}
+
+/// "What the next edition turns on": an `ENUM` with no `$EXTENSIONS` line compiles, and an undeclared variable is
+/// the error of `OPTION _EXPLICIT`, also in an included file. With no edition, both are as QB64pe has them.
+#[test]
+fn the_next_edition() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("p.bas"), BLOCK);
+    assert_eq!(check(d.path(), &[]).0, Some(1));
+    write(&d.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n");
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(0), "{out}");
+
+    write(&d.path().join("p.bas"), "x = 1\nPRINT x\n");
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains(&format!("p.bas:1:1: error: {UNDECLARED}")), "{out}");
+
+    write(&d.path().join("p.bas"), "'$INCLUDE: 'lib.bm'\n");
+    write(&d.path().join("lib.bm"), "y = 2\n");
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("lib.bm:1:1: error: variable `y`"), "{out}");
+
+    write(&d.path().join("qb64rust.toml"), "[project]\nedition = \"qb64pe\"\n");
+    assert_eq!(check(d.path(), &[]).0, Some(0));
+}
+
+/// "Settings go over the edition": `explicit = false` in a `next` project, and `explicit = true` alone.
+#[test]
+fn explicit_goes_over_the_edition() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("p.bas"), "x = 1\nPRINT x\n");
+    write(
+        &d.path().join("qb64rust.toml"),
+        "[project]\nedition = \"next\"\nexplicit = false\n",
+    );
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(0), "{out}");
+    write(&d.path().join("qb64rust.toml"), "[project]\nexplicit = true\n");
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains(UNDECLARED), "{out}");
+}
+
+/// "The edition key" and "A bad explicit key": the file and its line are named.
+#[test]
+fn a_bad_edition_or_explicit() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("p.bas"), "PRINT 1\n");
+    write(&d.path().join("qb64rust.toml"), "[project]\nedition = \"2027\"\n");
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("qb64rust.toml:2:"), "{out}");
+    assert!(out.contains("\"next\" or \"qb64pe\""), "{out}");
+    write(&d.path().join("qb64rust.toml"), "[project]\nexplicit = \"yes\"\n");
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("qb64rust.toml:2:"), "{out}");
+}
+
+/// "Edition option": `--edition next` with no settings file, `--no-settings` over a `next` file, and a bad value.
+#[test]
+fn the_edition_option() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("p.bas"), "x = 1\nPRINT x\n");
+    assert_eq!(check(d.path(), &[]).0, Some(0));
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains(UNDECLARED), "{out}");
+
+    write(&d.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n");
+    assert_eq!(check(d.path(), &[]).0, Some(1));
+    let (code, out) = check(d.path(), &["--no-settings"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(0), "{out}");
+
+    let (code, out) = check(d.path(), &["--edition", "modern"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("\"next\" or \"qb64pe\""), "{out}");
+}
+
+/// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next`, so that a reader
+/// who copies one into a new project gets no error (design D9 of `edition-next`).
+#[test]
+fn guide_programs_compile_in_the_next_edition() {
+    let guide = support::repo().join("tests").join("guide");
+    let mut programs: Vec<_> = ["recipes", "tutorial"]
+        .iter()
+        .flat_map(|dir| std::fs::read_dir(guide.join(dir)).unwrap())
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "bas"))
+        .collect();
+    programs.sort();
+    assert!(programs.len() > 30, "{programs:?}");
+    let failed: Vec<String> = programs
+        .iter()
+        .filter_map(|p| {
+            let dir = p.parent().unwrap();
+            let name = p.file_name().unwrap().to_str().unwrap();
+            let o = qb64rust(dir, &["--dump", "ir", "--edition", "next", name]);
+            (!o.status.success()).then(|| format!("{name}:\n{}", text(&o)))
+        })
+        .collect();
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// "Listing the editions": two lines, `next` first; with another argument it is a usage error.
+#[test]
+fn editions_list() {
+    let d = tempfile::tempdir().unwrap();
+    let o = qb64rust(d.path(), &["--list-editions"]);
+    assert_eq!(o.status.code(), Some(0));
+    let out = text(&o);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(lines[0].starts_with("next "), "{out}");
+    for word in ["fix", "QB64RUST", "UTF-8", "OPTION _EXPLICIT"] {
+        assert!(lines[0].contains(word), "{word}: {out}");
+    }
+    assert!(lines[1].starts_with("qb64pe "), "{out}");
+    let o = qb64rust(d.path(), &["--list-editions", "p.bas"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(text(&o).contains("usage: qb64rust"));
+    assert!(text(&qb64rust(d.path(), &["--help"])).contains("--list-editions"));
+}

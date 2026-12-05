@@ -368,6 +368,57 @@ fn quick_fix_of_the_compilers_error() {
     c.shutdown();
 }
 
+/// "The language server uses the edition" (spec `compiler/editions`): in a folder whose `qb64rust.toml` holds
+/// `edition = "next"`, an undeclared variable is an error of the check; with `explicit = false` too, it is not. An
+/// unknown edition is the settings file's error, named with its line.
+#[test]
+fn undeclared_variable_in_a_next_project() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("p.bas");
+    let uri = from_path(&p);
+    let errors = |toml: &str| {
+        std::fs::write(dir.path().join("qb64rust.toml"), toml).unwrap();
+        let mut c = Client::start(root.path());
+        c.open(&p, "x = 1\nPRINT x\n");
+        assert!(
+            c.request("qb64rust/check", json!({ "uri": uri }))
+                .response_result
+                .is_ok()
+        );
+        let published = c
+            .notes
+            .iter()
+            .rev()
+            .find(|n| n.method == "textDocument/publishDiagnostics" && n.params["uri"] == uri.as_str())
+            .expect("the check's diagnostics")
+            .params["diagnostics"]
+            .clone();
+        c.shutdown();
+        published
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["severity"] == 1)
+            .map(|d| d["message"].as_str().unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+    };
+    let next = errors("[project]\nedition = \"next\"\n");
+    assert!(
+        next.iter().any(|m| m.contains("variable `x` (SINGLE) is not declared")),
+        "{next:?}"
+    );
+    let off = errors("[project]\nedition = \"next\"\nexplicit = false\n");
+    assert!(off.is_empty(), "{off:?}");
+    // An edition this compiler does not know is the settings file's error, at its line.
+    let bad = errors("[project]\nedition = \"2027\"\n");
+    assert!(
+        bad.iter()
+            .any(|m| m.starts_with("qb64rust.toml:2: the value of `edition`")),
+        "{bad:?}"
+    );
+}
+
 /// "Answers from the document's program" (OpenSpec change `include-file-program`, task 5.3): an include file open
 /// alone, whose program `main.bas` is on disk, gets the hover of a shared variable ("Shared variable"), its
 /// definition in the main file, references in both files, and a rename that edits `main.bas` too.

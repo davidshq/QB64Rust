@@ -28,9 +28,10 @@ an included file has its own.
 <!-- src: compiler/extensions "The $EXTENSIONS line"; compiler/extensions "Where the line stands"; compiler/extensions "The setting is per file" -->
 
 The `[extensions]` table of `qb64rust.toml` sets a default for each file in the settings file's folder or below it,
-and a file's own lines go over it for each feature they name. `qb64rust init` and "QB64: New Project" write
-`qb64rust = true` into a new project's table; a folder that already holds a program gets nothing turned on.
-<!-- src: compiler/extensions "Extensions table of the settings file"; compiler/extensions "A file's lines go over the project's default"; compiler/project-init "Extensions of a new project" -->
+and a file's own lines go over it for each feature they name. The edition `next` turns the group `QB64RUST` on
+before the table is read ([Editions](editions.md)). `qb64rust init` and "QB64: New Project" put a new project in
+that edition; a folder that already holds a program gets nothing turned on.
+<!-- src: compiler/extensions "Extensions table of the settings file"; compiler/extensions "A file's lines go over the project's default"; compiler/project-init "Extensions of a new project"; compiler/project-init "Edition of a new project" -->
 
 ```toml
 [extensions]

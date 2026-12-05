@@ -126,7 +126,14 @@ impl FileLoader {
         extensions: Extensions,
     ) -> FileLoader {
         self.project = (encoding.is_some() || extensions != Extensions::OFF)
-            .then(|| Some((std::fs::canonicalize(folder).ok()?, encoding, extensions)))
+            .then(|| {
+                Some(qb64rust_lsp::Defaults {
+                    folder: std::fs::canonicalize(folder).ok()?,
+                    encoding,
+                    extensions,
+                    explicit: false,
+                })
+            })
             .flatten();
         self
     }
@@ -134,7 +141,13 @@ impl FileLoader {
     /// The project's encoding and extensions for a file in the folder `dir`.
     fn defaults_in(&self, dir: &Path) -> (Option<SourceEncoding>, Extensions) {
         let none = (None, Extensions::OFF);
-        let Some((folder, encoding, extensions)) = self.project.as_ref() else {
+        let Some(qb64rust_lsp::Defaults {
+            folder,
+            encoding,
+            extensions,
+            ..
+        }) = self.project.as_ref()
+        else {
             return none;
         };
         // A main file named without a folder (`p.bas`) is in the working directory.

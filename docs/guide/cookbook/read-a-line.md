@@ -4,6 +4,7 @@ The program asks for a name, reads the whole line the user types, and answers wi
 
 <!-- begin generated: recipe:read-a-line -->
 ```qb64
+DIM who$
 LINE INPUT "What is your name? "; who$
 PRINT
 PRINT "Hello, "; who$; "!"
@@ -23,6 +24,9 @@ Your name has 12 characters.
 The test feeds the program the line `Ada Lovelace`, so the output above does not show it being typed.
 
 ## How it works
+
+[`DIM`](../../reference/entries/dim.md) `who$` declares the string variable before it is used, as a new project
+asks for every variable.
 
 [`LINE INPUT`](../../reference/entries/line-input.md) prints its prompt, waits for the user to press Enter, and puts
 everything typed into the string variable `who$`, commas and quotes included. The `;` after the prompt keeps the

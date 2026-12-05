@@ -28,6 +28,7 @@ How each area of the language works as a whole.
 - [DATA, READ and RESTORE](chapters/data-read.md)
 - [Default types](chapters/default-types.md)
 - [Game controllers and input devices](chapters/device-input.md)
+- [Editions](chapters/editions.md)
 - [Embedded files](chapters/embedded-files.md)
 - [Enums](chapters/enums.md)
 - [Handling errors](chapters/error-handling.md)

@@ -10,8 +10,8 @@ The extension's command that starts a new QB64 program in a folder of its own, w
 The command "QB64: New Project" (`qb64rust.newProject`) SHALL ask for a folder and write into it:
 
 - `main.bas` (one `PRINT` line), saved as UTF-8;
-- a `qb64rust.toml` whose `[fixes]` table holds `all = true`, whose `[project]` table holds
-  `encoding = "utf-8"`, and whose `[extensions]` table holds `qb64rust = true`;
+- a `qb64rust.toml` whose `[project]` table holds `edition = "next"` (spec `compiler/editions`), which turns on
+  the fixes, the extensions group `QB64RUST`, UTF-8 source and declared variables;
 - `.vscode\settings.json`, which sets `files.encoding` to `utf8` for the `qb64rust` language.
 
 It SHALL then open `main.bas`. It SHALL overwrite no file: when any of the three files exists in the chosen
@@ -19,8 +19,7 @@ folder it SHALL say so and write nothing.
 
 #### Scenario: An empty folder
 - **WHEN** the user runs "QB64: New Project" and chooses an empty folder
-- **THEN** the folder holds `main.bas`, `qb64rust.toml` with `all = true` under `[fixes]`,
-  `encoding = "utf-8"` under `[project]` and `qb64rust = true` under `[extensions]`, and
+- **THEN** the folder holds `main.bas`, `qb64rust.toml` with `edition = "next"` under `[project]`, and
   `.vscode\settings.json`, and `main.bas` is open in the editor
 
 #### Scenario: A folder with a program
@@ -38,3 +37,7 @@ folder it SHALL say so and write nothing.
 #### Scenario: An enum in the new project
 - **WHEN** the user types an `ENUM` block into the new `main.bas` with no `$EXTENSIONS` line and builds it
 - **THEN** it builds
+
+#### Scenario: An undeclared variable in the new project
+- **WHEN** the user types `x = 1` into the new `main.bas` with no `DIM x`
+- **THEN** the editor underlines `x`, and "QB64: Build" reports the error

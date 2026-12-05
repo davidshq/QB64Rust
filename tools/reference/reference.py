@@ -51,7 +51,15 @@ SPECS = Path("openspec/specs")
 # `compiler/wasm-target` (OpenSpec change wasm-console): the chapter on the wasm target, which says what a program
 # may use there.
 # `compiler/extensions` (OpenSpec change extensions-switch-enum): the switch that turns the language extensions on.
-LANGUAGE_SPECS = ("compiler/pipeline", "compiler/fixes", "compiler/lints", "compiler/wasm-target", "compiler/extensions")
+# `compiler/editions` (OpenSpec change edition-next): the edition, which names the language a project is written in.
+LANGUAGE_SPECS = (
+    "compiler/pipeline",
+    "compiler/fixes",
+    "compiler/lints",
+    "compiler/wasm-target",
+    "compiler/extensions",
+    "compiler/editions",
+)
 CALLSITE = Path("tests/callsite")
 DIVERGENCES = (Path("docs/divergences/DIVERGENCES-QB64PE.md"), Path("docs/divergences/DIVERGENCES-QB45.md"))
 SOMEDAY = Path("docs/todo/SOMEDAY.md")

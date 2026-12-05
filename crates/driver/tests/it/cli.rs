@@ -313,16 +313,47 @@ fn extensions_build_is_cached_apart() {
     assert!(build(), "a second build with it on is a hit");
 }
 
-/// Spec `compiler/project-init`, "Extensions of a new project": in an empty folder the file turns the group on, so
-/// an `ENUM` block in `main.bas` compiles with no `$EXTENSIONS` line; a folder with a program gets nothing turned
-/// on, and its `enum = 3` still compiles; `--extensions off` leaves the line a comment; a bad value writes nothing.
+/// A build after `edition = "next"` is added to the settings file is not the cached build before it (spec
+/// `compiler/editions`, "The edition changed"). The program declares its variable, so it builds in both editions.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn edition_build_is_cached_apart() {
+    let d = scratch("edition-cache");
+    std::fs::write(
+        d.join("p.bas"),
+        "$CONSOLE:ONLY\nDIM x AS SINGLE\nx = 1 / 4\nPRINT \"x=\"; x\nEND\n",
+    )
+    .unwrap();
+    let cache = d.join("cache");
+    let build = || {
+        let mut cmd = compiler();
+        cmd.current_dir(&d)
+            .env("QB64RUST_BUILD_CACHE", &cache)
+            .args(["-x", "p.bas", "-o", "p.exe"]);
+        let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o).contains("the same build is in")
+    };
+    std::fs::write(d.join("qb64rust.toml"), "[project]\n").unwrap();
+    assert!(!build(), "the first build");
+    std::fs::write(d.join("qb64rust.toml"), "[project]\nedition = \"next\"\n").unwrap();
+    assert!(!build(), "a build in the next edition after one without it builds");
+    assert!(build(), "a second build in the next edition is a hit");
+}
+
+/// Spec `compiler/project-init`, "Edition of a new project" and "Extensions of a new project": in an empty folder
+/// the file puts the project in the edition `next`, which turns the group on, so an `ENUM` block in `main.bas`
+/// compiles with no `$EXTENSIONS` line; a folder with a program gets nothing turned on, and its `enum = 3` still
+/// compiles; `--extensions off` sets `qb64rust = false`; a bad value writes nothing; `--plan` names the edition.
 #[test]
 fn init_extensions() {
     let d = scratch("init-extensions");
     let o = qb64rust(&d, &["init", "fresh", "--yes"]);
     assert!(o.status.success(), "{}", stdout(&o));
     let toml = text(&std::fs::read(d.join("fresh/qb64rust.toml")).unwrap());
-    assert!(toml.contains("\n[extensions]\nqb64rust = true  # "), "{toml}");
+    assert!(toml.contains("\n[project]\n"), "{toml}");
+    assert!(toml.contains("\nedition = \"next\"  # "), "{toml}");
+    assert!(toml.contains("\n# [extensions]\n# qb64rust = true  # "), "{toml}");
     std::fs::write(
         d.join("fresh/main.bas"),
         "ENUM Hue\r\n    Red\r\nEND ENUM\r\nDIM c AS Hue\r\n",
@@ -341,7 +372,7 @@ fn init_extensions() {
     let o = qb64rust(&d, &["init", "plain", "--yes", "--extensions", "off"]);
     assert!(o.status.success(), "{}", stdout(&o));
     let toml = text(&std::fs::read(d.join("plain/qb64rust.toml")).unwrap());
-    assert!(toml.contains("\n# [extensions]\n# qb64rust = true"), "{toml}");
+    assert!(toml.contains("\n[extensions]\nqb64rust = false  # "), "{toml}");
     let o = qb64rust(&d, &["init", "bad", "--yes", "--extensions", "yes"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
@@ -350,6 +381,13 @@ fn init_extensions() {
         stdout(&o)
     );
     assert!(!d.join("bad").exists());
+    let o = qb64rust(&d, &["init", "bad", "--yes", "--edition", "2027"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(stdout(&o).contains("\"next\" or \"qb64pe\""), "{}", stdout(&o));
+    assert!(!d.join("bad").exists());
+    std::fs::create_dir_all(d.join("empty")).unwrap();
+    let o = qb64rust(&d, &["init", "empty", "--plan"]);
+    assert!(stdout(&o).contains("\"edition\":\"next\""), "{}", stdout(&o));
 }
 
 /// Builds `program` as `<name>.bas` in `d` with `--debug`, by absolute paths (the `#line` directives then name the

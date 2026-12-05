@@ -62,8 +62,9 @@ xcode-select --install
 The command writes two files and opens the first:
 
 - `main.bas`, which holds `PRINT "Hello, world!"`.
-- `qb64rust.toml`, the program's settings file. It turns on every fix of a questionable behavior kept from QB64pe,
-  which suits a new program. `qb64rust --list-fixes` lists them.
+- `qb64rust.toml`, the program's settings file. It holds `edition = "next"`, the modern language, which suits a
+  new program: every fix of a questionable behavior kept from QB64pe, QB64Rust's language extensions, and every
+  variable declared with `DIM` before it is used. `qb64rust --list-editions` lists the editions.
 
 You can also open any `.bas` file you already have. An existing program needs no settings file.
 

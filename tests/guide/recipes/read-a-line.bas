@@ -1,4 +1,5 @@
 $CONSOLE:ONLY
+DIM who$
 LINE INPUT "What is your name? "; who$
 PRINT
 PRINT "Hello, "; who$; "!"

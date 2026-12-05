@@ -6,6 +6,15 @@ are released together under one version number.
 
 ## Unreleased
 
+- **Editions: `edition = "next"` for the modern language.** `edition` under `[project]` in `qb64rust.toml` names
+  the language a project is written in. `"next"` turns on every fix, the language extensions of `QB64RUST`, UTF-8
+  source files, and declared variables: the program is checked as if it began with `OPTION _EXPLICIT`. `"qb64pe"`,
+  the default, is QB64pe 4.7.0's language, so a project without the line builds as before. The file's
+  `[fixes]`, `[extensions]`, `encoding` and the new `explicit = true|false` go over the edition. On the command
+  line, `--edition next|qb64pe` replaces the file's `edition`, and `qb64rust --list-editions` lists the editions.
+  What `next` turns on may grow in later releases; this changelog will say when. `qb64rust init` in an empty
+  folder now writes `edition = "next"`, and takes `--edition` (manual, "The settings file"; reference, chapter
+  "Editions").
 - **macOS on Apple silicon.** `qb64rust-macos-arm64-<version>.tar.gz` builds, runs and debugs programs on a Mac
   with an M1 or later, with Apple's `clang++` from the Xcode Command Line Tools (`xcode-select --install`); nothing
   is downloaded. A program behaves as QB64pe's macOS build of it: `_OS$` is `[MACOSX][LINUX][64BIT][ARM]`, `$IF

@@ -86,7 +86,12 @@ fn stand_in_project_encoding(main: &Path) -> Option<qb64rust_lsp::Defaults> {
         qb64rust_base::extensions::Feature::Enum,
         has("enum = true").then_some(qb64rust_base::extensions::Spelling::Plain),
     );
-    Some((settings.parent().unwrap().to_path_buf(), encoding, extensions))
+    Some(qb64rust_lsp::Defaults {
+        folder: settings.parent().unwrap().to_path_buf(),
+        encoding,
+        extensions,
+        explicit: has("explicit = true"),
+    })
 }
 
 /// The settings file's main program in these tests (the real one is the driver's `fixes::main_of`): a line

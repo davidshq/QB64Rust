@@ -69,6 +69,8 @@ RUST_TEST_READS = (
     "tests/upstream/compile_tests/**/*.bas",
     "tests/corpus/**/*.bas",
     "tests/corpus/*.list",
+    # editions::guide_programs_compile_in_the_next_edition (OpenSpec change edition-next, design D9).
+    "tests/guide/**/*.bas",
     "tests/*.list",
     "verification/v15_builtin_names.txt",
     "verification/v19_proc_names.txt",

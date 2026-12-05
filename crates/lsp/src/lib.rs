@@ -81,14 +81,19 @@ pub type MainOf = fn(&Path) -> Option<PathBuf>;
 /// diagnostics, no formatting edits and no code actions, and a rename that would change it is refused.
 pub type Excluded = fn(&Path) -> bool;
 
-/// What a settings file gives the files in its folder and below it: the folder, the encoding of its `[project]`
-/// `encoding` (OpenSpec change `utf8-source`, design D2) and the extensions of its `[extensions]` (OpenSpec change
-/// `extensions-switch-enum`, design D2).
-pub type Defaults = (
-    PathBuf,
-    Option<qb64rust_base::SourceEncoding>,
-    qb64rust_base::extensions::Extensions,
-);
+/// What a settings file gives the files in its folder and below it, after its edition (OpenSpec change
+/// `edition-next`, design D4).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Defaults {
+    /// The settings file's folder.
+    pub folder: PathBuf,
+    /// `[project]` `encoding` (OpenSpec change `utf8-source`, design D2).
+    pub encoding: Option<qb64rust_base::SourceEncoding>,
+    /// `[extensions]` (OpenSpec change `extensions-switch-enum`, design D2).
+    pub extensions: qb64rust_base::extensions::Extensions,
+    /// Declared variables: the program is checked as if it began with `OPTION _EXPLICIT`.
+    pub explicit: bool,
+}
 
 /// The [`Defaults`] of the settings file nearest a main file on disk (`qb64rust_driver::settings::
 /// project_defaults`). `None` when there is no usable settings file.

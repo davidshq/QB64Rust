@@ -5,6 +5,9 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
 
 ## Unreleased
 
+- **"QB64: New Project" writes `edition = "next"`**, the modern language: every fix, the language extensions,
+  UTF-8 source files, and declared variables. In such a project the editor underlines a variable used without a
+  `DIM`, as a build reports it. A project without `edition` behaves as before.
 - **A package for macOS on Apple silicon**, `qb64rust-darwin-arm64-<version>.vsix`. Builds use Apple's `clang++`
   and the debugger its `lldb-dap`, both from the Xcode Command Line Tools. When they are missing, the extension
   says so and offers a button that copies `xcode-select --install`.
