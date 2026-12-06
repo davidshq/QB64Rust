@@ -786,11 +786,7 @@ impl Checker<'_> {
             let ty = match list_ty {
                 Some(t) => self.list_item_type(name_tok, suffix, as_clause, t)?,
                 None => match (suffix, as_clause) {
-                    (Some(_), Some(a)) => {
-                        // Measured also for a `TYPE` (`DIM p& AS pt`: "DIM: Expected ,", `v18_h_dim_type_suffix`).
-                        let span = a.node().span();
-                        return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-                    }
+                    (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
                     (None, None) => self.default_ty(&name),
                     (None, Some(a)) => self.type_of(a)?,
@@ -1212,10 +1208,7 @@ impl Checker<'_> {
             let ty = match list_ty {
                 Some(t) => self.list_item_type(name_tok, suffix, as_clause, t)?,
                 None => match (suffix, as_clause) {
-                    (Some(_), Some(a)) => {
-                        let span = a.node().span();
-                        return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-                    }
+                    (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
                     (None, None) => self.default_ty(&name),
                     (None, Some(a)) => self.type_of_at(a, AsPlace::Shared)?,

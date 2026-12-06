@@ -758,6 +758,74 @@ fn by_hand(url: &str) -> String {
     )
 }
 
+/// The message of an I/O error: what was done, on which path.
+fn io_error(what: &str, p: &Path, e: std::io::Error) -> String {
+    format!("{what} {}: {e}", p.display())
+}
+
+/// What an install holds once it may write its folder: the lock `home\install.lock`, `curl` and `tar`, and the
+/// folder `home\download` made.
+struct Prepared {
+    _lock: std::fs::File,
+    curl: PathBuf,
+    tar: PathBuf,
+    download: PathBuf,
+}
+
+/// The first steps of every install into `folder` under `home`: the lock taken, then nothing more when
+/// `installed()` finds it installed already (`None`), else an unmarked folder (an interrupted install) deleted,
+/// `curl` and `tar` found and `home\download` made. `what` names what is installed in the messages ("the
+/// toolchain"), `hand` says how to install it by hand.
+fn prepare_install(
+    home: &Path,
+    folder: &Path,
+    installed: impl FnOnce() -> bool,
+    what: &str,
+    hand: &str,
+) -> Result<Option<Prepared>, String> {
+    std::fs::create_dir_all(home).map_err(|e| io_error("creating", home, e))?;
+    let lock_path = home.join("install.lock");
+    let lock = build::open_lock_file(&lock_path).map_err(|e| io_error("opening", &lock_path, e))?;
+    lock.lock().map_err(|e| io_error("locking", &lock_path, e))?;
+    if installed() {
+        println!("installed already: {}", folder.display());
+        return Ok(None);
+    }
+    if folder.exists() {
+        println!("removing an interrupted install: {}", folder.display());
+        std::fs::remove_dir_all(folder).map_err(|e| io_error("removing", folder, e))?;
+    }
+    let curl = system_tool("curl.exe").map_err(|e| format!("cannot fetch {what}: {e}; {hand}"))?;
+    let tar = system_tool("tar.exe").map_err(|e| format!("cannot unpack {what}: {e}; {hand}"))?;
+    let download = home.join("download");
+    std::fs::create_dir_all(&download).map_err(|e| io_error("creating", &download, e))?;
+    Ok(Some(Prepared {
+        _lock: lock,
+        curl,
+        tar,
+        download,
+    }))
+}
+
+/// Fetches `url` into `zip` ([`fetch`]) and gives its SHA-256, for the caller to compare. A failed fetch says how
+/// to install by hand (`hand`); one still waiting for the network does not.
+fn fetch_and_hash(
+    curl: &Path,
+    url: &str,
+    zip: &Path,
+    size: u64,
+    fetching: &str,
+    what: &str,
+    hand: &str,
+) -> Result<String, String> {
+    fetch(curl, url, zip, size, fetching, what).map_err(|e| match e {
+        FetchError::Waiting(e) => e,
+        FetchError::Failed(e) => format!("{e}; {hand}"),
+    })?;
+    println!("checking");
+    sha256_of(zip)
+}
+
 /// Installs the release at `url`, whose SHA-256 is `sha256` and whose size is `size` (for the progress lines; 0:
 /// unknown), into `home\<RELEASE>` (design D3): under the lock `home\install.lock`; nothing done when the folder is
 /// installed already; an unmarked folder (an interrupted install) deleted first; the zip downloaded into
@@ -777,32 +845,16 @@ fn install_inner(url: &str, sha256: &str, size: u64, home: &Path, zip_given: Opt
         Some(p) => ("copying", p.display().to_string(), by_hand(URL)),
         None => ("downloading", url.to_string(), by_hand(url)),
     };
-    let io = |what: &str, p: &Path, e: std::io::Error| format!("{what} {}: {e}", p.display());
-    std::fs::create_dir_all(home).map_err(|e| io("creating", home, e))?;
-    let lock_path = home.join("install.lock");
-    let lock = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock_path)
-        .map_err(|e| io("opening", &lock_path, e))?;
-    lock.lock().map_err(|e| io("locking", &lock_path, e))?;
-
     let folder = home.join(RELEASE);
-    if installed(home).is_some() {
-        println!("installed already: {}", folder.display());
+    let Some(Prepared {
+        _lock,
+        curl,
+        tar,
+        download,
+    }) = prepare_install(home, &folder, || installed(home).is_some(), "the toolchain", &hand)?
+    else {
         return Ok(folder);
-    }
-    if folder.exists() {
-        println!("removing an interrupted install: {}", folder.display());
-        std::fs::remove_dir_all(&folder).map_err(|e| io("removing", &folder, e))?;
-    }
-    let curl = system_tool("curl.exe").map_err(|e| format!("cannot fetch the toolchain: {e}; {hand}"))?;
-    let tar = system_tool("tar.exe").map_err(|e| format!("cannot unpack the toolchain: {e}; {hand}"))?;
-
-    let download = home.join("download");
-    std::fs::create_dir_all(&download).map_err(|e| io("creating", &download, e))?;
+    };
     let zip = download.join(url.rsplit('/').next().unwrap_or("toolchain.zip"));
     let _ = std::fs::remove_file(&zip);
     // Whatever goes wrong from here, nothing is left behind: not the zip, not a half-unpacked folder.
@@ -813,16 +865,7 @@ fn install_inner(url: &str, sha256: &str, size: u64, home: &Path, zip_given: Opt
     };
 
     println!("{fetching} {source}");
-    fetch(&curl, url, &zip, size, fetching, "the toolchain").map_err(|e| {
-        clean();
-        match e {
-            FetchError::Waiting(e) => e,
-            FetchError::Failed(e) => format!("{e}; {hand}"),
-        }
-    })?;
-
-    println!("checking");
-    let got = sha256_of(&zip).inspect_err(|_| clean())?;
+    let got = fetch_and_hash(&curl, url, &zip, size, fetching, "the toolchain", &hand).inspect_err(|_| clean())?;
     if !got.eq_ignore_ascii_case(sha256) {
         clean();
         return Err(match zip_given {
@@ -865,7 +908,7 @@ fn install_inner(url: &str, sha256: &str, size: u64, home: &Path, zip_given: Opt
         if p.exists() {
             std::fs::remove_dir_all(&p).map_err(|e| {
                 clean();
-                io("removing", &p, e)
+                io_error("removing", &p, e)
             })?;
         }
     }
@@ -874,7 +917,7 @@ fn install_inner(url: &str, sha256: &str, size: u64, home: &Path, zip_given: Opt
     let marker = folder.join(MARKER);
     std::fs::write(&marker, format!("{RELEASE}\n{sha256}\n")).map_err(|e| {
         clean();
-        io("writing", &marker, e)
+        io_error("writing", &marker, e)
     })?;
     println!("installed: {}", folder.display());
     Ok(folder)
@@ -1231,32 +1274,18 @@ pub fn install_emsdk() -> Result<PathBuf, String> {
 /// released binary calls it only with [`emsdk_archives`]; the tests give `file:///` URLs.
 pub fn install_emsdk_from(archives: &[Archive], home: &Path) -> Result<PathBuf, String> {
     let hand = emsdk_by_hand();
-    let io = |what: &str, p: &Path, e: std::io::Error| format!("{what} {}: {e}", p.display());
-    std::fs::create_dir_all(home).map_err(|e| io("creating", home, e))?;
-    let lock_path = home.join("install.lock");
-    let lock = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&lock_path)
-        .map_err(|e| io("opening", &lock_path, e))?;
-    lock.lock().map_err(|e| io("locking", &lock_path, e))?;
-
     let folder = home.join(EMSDK_FOLDER);
-    if emsdk_installed(home).is_some() {
-        println!("installed already: {}", folder.display());
+    let installed = || emsdk_installed(home).is_some();
+    let Some(Prepared {
+        _lock,
+        curl,
+        tar,
+        download,
+    }) = prepare_install(home, &folder, installed, "the Emscripten SDK", &hand)?
+    else {
         return Ok(folder);
-    }
-    if folder.exists() {
-        println!("removing an interrupted install: {}", folder.display());
-        std::fs::remove_dir_all(&folder).map_err(|e| io("removing", &folder, e))?;
-    }
-    let curl = system_tool("curl.exe").map_err(|e| format!("cannot fetch the Emscripten SDK: {e}; {hand}"))?;
-    let tar = system_tool("tar.exe").map_err(|e| format!("cannot unpack the Emscripten SDK: {e}; {hand}"))?;
-    let download = home.join("download");
-    std::fs::create_dir_all(&download).map_err(|e| io("creating", &download, e))?;
-    std::fs::create_dir_all(&folder).map_err(|e| io("creating", &folder, e))?;
+    };
+    std::fs::create_dir_all(&folder).map_err(|e| io_error("creating", &folder, e))?;
     println!(
         "Emscripten {EMSDK_RELEASE}: about {EMSDK_DOWNLOAD_MB} MB to download, {EMSDK_DISK_MB} MB in {}",
         folder.display()
@@ -1267,22 +1296,17 @@ pub fn install_emsdk_from(archives: &[Archive], home: &Path) -> Result<PathBuf, 
             let zip = download.join(name);
             let _ = std::fs::remove_file(&zip);
             println!("downloading {} ({} of {})", archive.url, n + 1, archives.len());
-            let fetched = fetch(
+            let fetched = fetch_and_hash(
                 &curl,
                 &archive.url,
                 &zip,
                 archive.size,
                 "downloading",
                 "the Emscripten SDK",
+                &hand,
             );
             let checked = fetched
-                .map_err(|e| match e {
-                    FetchError::Waiting(e) => e,
-                    FetchError::Failed(e) => format!("{e}; {hand}"),
-                })
-                .and_then(|()| {
-                    println!("checking");
-                    let got = sha256_of(&zip)?;
+                .and_then(|got| {
                     if got.eq_ignore_ascii_case(&archive.sha256) {
                         Ok(())
                     } else {
@@ -1304,16 +1328,16 @@ pub fn install_emsdk_from(archives: &[Archive], home: &Path) -> Result<PathBuf, 
         // it (`emsdk.py`, "Install an emscripten-version.txt file"), and that is its only step after unpacking.
         let version = folder.join("upstream/emscripten/emscripten-version.txt");
         if version.is_file() {
-            std::fs::write(&version, format!("\"{EMSDK_RELEASE}\"\n")).map_err(|e| io("writing", &version, e))?;
+            std::fs::write(&version, format!("\"{EMSDK_RELEASE}\"\n")).map_err(|e| io_error("writing", &version, e))?;
         }
         let config = folder.join(".emscripten");
-        std::fs::write(&config, EMSDK_CONFIG).map_err(|e| io("writing", &config, e))?;
+        std::fs::write(&config, EMSDK_CONFIG).map_err(|e| io_error("writing", &config, e))?;
         // As a build looks at it: the compiler, its release, a Node.
         find_emsdk_in(Platform::Windows, Some(&folder), None)
             .map_err(|e| format!("the archives did not give an Emscripten SDK: {e}"))?;
         let marker = folder.join(MARKER);
         let sums: String = archives.iter().map(|a| format!("{}\n", a.sha256)).collect();
-        std::fs::write(&marker, format!("{EMSDK_FOLDER}\n{sums}")).map_err(|e| io("writing", &marker, e))
+        std::fs::write(&marker, format!("{EMSDK_FOLDER}\n{sums}")).map_err(|e| io_error("writing", &marker, e))
     })();
     let _ = std::fs::remove_dir(&download);
     if let Err(e) = result {
@@ -1327,10 +1351,9 @@ pub fn install_emsdk_from(archives: &[Archive], home: &Path) -> Result<PathBuf, 
 /// Unpacks `zip` with `tar` and moves the part it holds to `archive.into` in `folder`: the contents of the
 /// archive's one top folder, or all of it.
 fn unpack_part(tar: &Path, zip: &Path, folder: &Path, archive: &Archive) -> Result<(), String> {
-    let io = |what: &str, p: &Path, e: std::io::Error| format!("{what} {}: {e}", p.display());
     let unpacked = folder.join(".unpacking");
     let _ = std::fs::remove_dir_all(&unpacked);
-    std::fs::create_dir_all(&unpacked).map_err(|e| io("creating", &unpacked, e))?;
+    std::fs::create_dir_all(&unpacked).map_err(|e| io_error("creating", &unpacked, e))?;
     let out = Command::new(tar)
         .arg("-xf")
         .arg(zip)
@@ -1354,7 +1377,7 @@ fn unpack_part(tar: &Path, zip: &Path, folder: &Path, archive: &Archive) -> Resu
     }
     let to = folder.join(archive.into);
     if let Some(parent) = to.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| io("creating", parent, e))?;
+        std::fs::create_dir_all(parent).map_err(|e| io_error("creating", parent, e))?;
     }
     // Windows refuses to move a folder while a scanner still reads its new files: tried again for a few seconds.
     let mut tries = 0;
@@ -1365,7 +1388,7 @@ fn unpack_part(tar: &Path, zip: &Path, folder: &Path, archive: &Archive) -> Resu
                 tries += 1;
                 std::thread::sleep(Duration::from_millis(250));
             }
-            Err(e) => return Err(io("moving the unpacked files to", &to, e)),
+            Err(e) => return Err(io_error("moving the unpacked files to", &to, e)),
         }
     }
     let _ = std::fs::remove_dir_all(&unpacked);

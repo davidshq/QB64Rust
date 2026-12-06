@@ -38,10 +38,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools" / "legacy_tests"))
+from compiler_copy import RELEASE  # noqa: E402  # pylint: disable=wrong-import-position,import-error
+
 PROGRAM = REPO / "tests" / "corpus" / "screen" / "g12_game.bas"
 UNREACHED = REPO / "tests" / "programs" / "civil-war-strategy.unreached"
 RUNNER = REPO / "tools" / "legacy_tests" / "run_legacy_tests.py"
-COMPILER = REPO / "target" / "release" / "qb64rust.exe"
+COMPILER = RELEASE
 
 # The reasons a line may be left unreached for.
 REASONS = {

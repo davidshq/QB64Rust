@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Tests of the hook: what guard_tool refuses and lets through.
+"""Tests of the hook: what guard_tool asks the user about, refuses and lets through.
 
 python -m unittest discover -s tools/hooks -p "test_*.py"
 """
 
 from __future__ import annotations
 
+import io
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -18,9 +20,9 @@ import guard_tool
 
 
 class Staging(unittest.TestCase):
-    def refused(self, cmd: str) -> bool:
+    def asked(self, cmd: str) -> bool:
         with mock.patch.object(guard_tool, "tracked", return_value=False):
-            return guard_tool.check_command(cmd) is not None
+            return guard_tool.check_staging(cmd) is not None
 
     def test_git_add_and_friends(self):
         for cmd in (
@@ -34,7 +36,10 @@ class Staging(unittest.TestCase):
             "git commit -a -m 'x'",
             "git -C sub add .",
         ):
-            self.assertTrue(self.refused(cmd), cmd)
+            self.assertTrue(self.asked(cmd), cmd)
+            # Asked, not refused: the user may allow it (human rule 1, 2026-12-06).
+            with mock.patch.object(guard_tool, "tracked", return_value=False):
+                self.assertIsNone(guard_tool.check_command(cmd), cmd)
 
     def test_allowed_git(self):
         for cmd in (
@@ -45,7 +50,34 @@ class Staging(unittest.TestCase):
             "git log -3",
             "git restore a.rs",
         ):
-            self.assertFalse(self.refused(cmd), cmd)
+            self.assertFalse(self.asked(cmd), cmd)
+
+    def run_main(self, tool: str, cmd: str) -> tuple[int, str]:
+        out = io.StringIO()
+        with mock.patch.object(guard_tool, "read_input", return_value={
+                "tool_name": tool, "tool_input": {"command": cmd}}), \
+                mock.patch.object(guard_tool, "tracked", return_value=False), \
+                mock.patch.object(sys, "stdout", out):
+            return guard_tool.main(), out.getvalue()
+
+    def test_main_asks_the_user(self):
+        for tool in ("Bash", "PowerShell"):
+            code, out = self.run_main(tool, "git reset --soft HEAD~2")
+            self.assertEqual(code, 0)
+            answer = json.loads(out)["hookSpecificOutput"]
+            self.assertEqual(answer["hookEventName"], "PreToolUse")
+            self.assertEqual(answer["permissionDecision"], "ask")
+            self.assertIn("human rule 1", answer["permissionDecisionReason"])
+
+    def test_main_silent_for_other_commands(self):
+        code, out = self.run_main("Bash", "git status")
+        self.assertEqual((code, out), (0, ""))
+
+    def test_refusal_wins_over_asking(self):
+        # A command that also writes at the top of target/ is refused outright.
+        with mock.patch.object(sys, "stderr", io.StringIO()):
+            code, out = self.run_main("Bash", "git stash list > target/stash.log")
+        self.assertEqual((code, out), (2, ""))
 
 
 class MoveDelete(unittest.TestCase):

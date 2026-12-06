@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import run_legacy_tests as rlt
+from compiler_copy import RELEASE
 
 REPO = rlt.REPO
 CORPUS = REPO / "tests" / "corpus"
@@ -40,7 +41,7 @@ VERIFICATION = REPO / "tests" / "verification"
 VERIFICATION_ROOT = REPO / "verification"
 FORMAT = REPO / "tests" / "format"
 RESULTS = REPO / "target" / "legacy-tests"
-COMPILER = REPO / "target" / "release" / "qb64rust.exe"
+COMPILER = RELEASE
 
 
 def list_names(path: Path) -> list[str]:

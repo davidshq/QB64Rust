@@ -56,14 +56,14 @@ sys.path.insert(0, str(REPO / "tools" / "coverage"))
 # pylint: disable=wrong-import-position,import-error
 from builtin_runs import LIST, Builtins, read_list
 from clone_lock import clear_temp, lock_clone, name_objects_lock
-from compiler_copy import header, run_copy
+from compiler_copy import RELEASE, header, run_copy
 from coverage import CoverageError
 
 FAMILY = REPO / "tests" / "sandbox"
 RUN = REPO / "target" / "sandbox" / "run"
 INSIDE = Path(__file__).resolve().with_name("inside.ps1")
 ANSWER = Path(__file__).resolve().with_name("answer.ps1")
-EXE = REPO / "target" / "release" / "qb64rust.exe"
+EXE = RELEASE
 QB_ROOT = REPO.parent / "QB64pe"
 INCLUDE_ROOT = REPO / "tests" / "upstream" / "root"
 # Windows Sandbox's program, and the Windows feature that installs it.

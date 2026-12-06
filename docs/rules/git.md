@@ -1,7 +1,7 @@
 # Rules: git hygiene
 
 Part of the project rules. `CLAUDE.md` imports this file; the numbers are its working rules' numbers. What
-Claude may never do with the index (stage, unstage, stash) is human rule 1, in `CLAUDE.md` itself.
+Claude may do with the index (stage, unstage, stash) only when the user allows it is human rule 1, in `CLAUDE.md` itself.
 
 12. **A new branch tracks itself, never `main`** (2026-11-07).
 13. **Check what is staged every time; never rely on memory of it** (user, 2026-11-09).

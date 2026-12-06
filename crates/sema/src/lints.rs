@@ -850,30 +850,6 @@ fn in_inactive(map: &SourceMap, span: Span, inactive: &HashSet<String>) -> bool 
     !inactive.is_empty() && inactive.contains(&without_suffix(&written(map, span)).to_ascii_uppercase())
 }
 
-/// The suffix QB64pe writes after a variable's name in "Unused variable" (measured, `verification\v68_a2_types`):
-/// the type's own symbol, none for a user type and `_MEM`.
-fn type_suffix(ty: Ty) -> String {
-    match ty {
-        Ty::I8 => "%%".into(),
-        Ty::U8 => "~%%".into(),
-        Ty::I16 => "%".into(),
-        Ty::U16 => "~%".into(),
-        Ty::I32 => "&".into(),
-        Ty::U32 => "~&".into(),
-        Ty::I64 => "&&".into(),
-        Ty::U64 => "~&&".into(),
-        Ty::Off => "%&".into(),
-        Ty::UOff => "~%&".into(),
-        Ty::Bit { width, signed } => format!("{}`{width}", if signed { "" } else { "~" }),
-        Ty::F32 => "!".into(),
-        Ty::F64 => "#".into(),
-        Ty::F80 => "##".into(),
-        Ty::Str => "$".into(),
-        Ty::FixedStr(n) => format!("${n}"),
-        Ty::User(_) | Ty::Enum(_) => String::new(),
-    }
-}
-
 /// The name part of a name as written: up to its type suffix.
 fn without_suffix(name: &str) -> &str {
     let end = name.find(['%', '&', '!', '#', '$', '~', '`']).unwrap_or(name.len());
@@ -916,7 +892,7 @@ fn unused_variables(prog: &Program, map: &SourceMap) -> Vec<Lint> {
         let Some(at) = at else { continue };
         let shown = written(map, at);
         let shape = if v.is_array() { "()" } else { "" };
-        let name = format!("{}{}{shape}", without_suffix(&shown), type_suffix(v.ty));
+        let name = format!("{}{}{shape}", without_suffix(&shown), v.ty.suffix());
         let ty = if let Ty::User(t) = v.ty {
             type_written.get(&t).cloned().unwrap_or_else(|| prog.type_name(v.ty))
         } else {

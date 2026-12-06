@@ -3,7 +3,7 @@
 // and "Emscripten SDK install command"; spec editor/build-run, "Run in browser"). The setting `qb64rust.emsdkPath`,
 // else what `qb64rust toolchain path --target wasm` reports; when none is found, the user is asked before anything
 // is downloaded. Free of VS Code, as toolchain.ts is: the window and the processes are given.
-import { InstallRun, ProcessRun, DOWNLOAD, NOT_NOW, SHOW_OUTPUT } from "./toolchain";
+import { InstallUi, ProcessRun, offerInstall, showFailure } from "./toolchain";
 import { Roots, rootArgs } from "./qb64rust";
 
 export type EmsdkSource = "setting" | "option" | "variable" | "installed";
@@ -82,31 +82,9 @@ export async function findEmsdk(input: EmsdkInput): Promise<EmsdkDiscovery> {
     return parseEmsdkPath(await input.run(input.binary, ["toolchain", "path", "--target", "wasm"]));
 }
 
-/** What the offer needs from the window and the processes. */
-export interface EmsdkUi {
-    /** The modal question; resolves to the choice, undefined when it was closed. */
-    ask(message: string, ...choices: string[]): Thenable<string | undefined>;
-    /** Runs `qb64rust toolchain install --target wasm` with a cancellable progress notification. */
-    install(): Promise<InstallRun>;
-    /** A message with buttons; resolves to the one chosen. */
-    error(message: string, ...items: string[]): Thenable<string | undefined>;
-    info(message: string): Thenable<unknown>;
-    showOutput(): void;
-    /** Looks for the SDK again once it is installed. */
-    find(): Promise<EmsdkDiscovery>;
-    /** The platform (default: Windows); on Linux nothing is downloaded. */
-    platform?: string;
-}
-
-/** The last line of an install's output that says what went wrong. */
-function failure(output: string): string {
-    const lines = output.split(/\r?\n/).filter((l) => l.trim() !== "");
-    return (lines.at(-1) ?? "no output").replace(/^qb64rust: /, "");
-}
-
-function showFailure(ui: EmsdkUi, message: string): void {
-    void ui.error(message, SHOW_OUTPUT).then((c) => c === SHOW_OUTPUT && ui.showOutput());
-}
+/** What the offer needs from the window and the processes: its `install` runs `qb64rust toolchain install
+ * --target wasm`. */
+export type EmsdkUi = InstallUi<EmsdkDiscovery>;
 
 /**
  * Spec editor/packaging, "Emscripten SDK offer": asks, and on "Download" installs and looks again. Resolves to the
@@ -118,26 +96,7 @@ export async function offerEmsdk(ui: EmsdkUi, missing?: EmsdkDiscovery): Promise
         showFailure(ui, `QB64: ${missing && !missing.found ? missing.reason : MISSING}`);
         return undefined;
     }
-    const choice = await ui.ask(OFFER, DOWNLOAD, NOT_NOW);
-    if (choice !== DOWNLOAD) {
-        void ui.info(DECLINED);
-        return undefined;
-    }
-    const run = await ui.install();
-    if (run.cancelled) {
-        void ui.info("QB64: the Emscripten SDK download was cancelled; nothing is installed. What was downloaded is removed by the next install.");
-        return undefined;
-    }
-    if (run.exitCode !== 0) {
-        showFailure(ui, `QB64: installing the Emscripten SDK failed: ${failure(run.output)}`);
-        return undefined;
-    }
-    const found = await ui.find();
-    if (!found.found) {
-        showFailure(ui, `QB64: the Emscripten SDK was installed but is not found: ${found.reason}`);
-        return undefined;
-    }
-    return found;
+    return offerInstall(ui, { offer: OFFER, declined: DECLINED, what: "the Emscripten SDK", download: "the Emscripten SDK download" });
 }
 
 /**

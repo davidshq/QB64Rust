@@ -2849,18 +2849,7 @@ fn layout_bytes(types: &[UserType], pointer_bytes: u32, t: Ty) -> u64 {
 
 /// The numeric type a type name stands for (without `_UNSIGNED`; `_BIT` is one bit).
 pub(super) fn numeric_type(words: &str) -> Option<Ty> {
-    Some(match words {
-        "_BYTE" => Ty::I8,
-        "INTEGER" => Ty::I16,
-        "LONG" => Ty::I32,
-        "_INTEGER64" => Ty::I64,
-        "_OFFSET" => Ty::Off,
-        "_BIT" => Ty::Bit { width: 1, signed: true },
-        "SINGLE" => Ty::F32,
-        "DOUBLE" => Ty::F64,
-        "_FLOAT" => Ty::F80,
-        _ => return None,
-    })
+    Ty::from_qb_name(words).filter(|&t| t != Ty::Str && !words.starts_with("_UNSIGNED "))
 }
 
 /// The `_UNSIGNED` form of a signed integer type; `None` for a float (measured: "Type cannot be _UNSIGNED").

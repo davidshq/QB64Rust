@@ -22,9 +22,12 @@ changing direction, design or scope.**
   - **One exception: move or rename a tracked file with `git mv`**, never a plain `mv`, so that git keeps it as a
    rename and its history follows.
   - Never change what the user has staged.
-  - **Enforced by a hook** (`tools\hooks\guard_tool.py`, `.claude\settings.json`, 2026-10-31): staging, stashing,
-   resetting and a plain `mv`/`rm` of a tracked file are refused before they run. A refusal is not an error to work
-   around: do what its message says.
+  - **Claude may ask to run one of these commands** (user, 2026-12-06). Say which command and why, and run it
+   only through the permission prompt, where the user allows or declines it. A yes covers that one command,
+   not the next one. Otherwise leave the change in the working tree and say which files to stage.
+  - **Enforced by a hook** (`tools\hooks\guard_tool.py`, `.claude\settings.json`, 2026-10-31): staging, stashing
+   and resetting bring up the permission prompt before they run (since 2026-12-06), and a plain `mv`/`rm` of a
+   tracked file is refused. A refusal is not an error to work around: do what its message says.
 2. **Nothing private, personal or secret goes into the repo**
   - No full local paths (`C:\Users\…`, `/c/…`, temp folders), machine or host names, network shares, tokens, keys or passwords. This covers committed files, recorded fixtures and outputs, and commit messages. 
   - The user's name, e-mail address and GitHub usernames (commit authorship, repo references such as `davidshq/QB64Fresh`) are fine. 

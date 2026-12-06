@@ -19,6 +19,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+from compiler_copy import RELEASE  # noqa: E402  # pylint: disable=wrong-import-position
 SUITES = ("verification", "corpus")
 
 
@@ -38,7 +40,7 @@ def split(path: Path) -> dict[str, list[str]]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--qb64", type=Path, default=REPO / "target" / "release" / "qb64rust.exe")
+    ap.add_argument("--qb64", type=Path, default=RELEASE)
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--list", type=Path, default=REPO / "tests" / "wasm" / "slice.list")
     ap.add_argument("--results", type=Path, default=REPO / "target" / "legacy-tests")

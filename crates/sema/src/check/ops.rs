@@ -747,25 +747,10 @@ mod tests {
 
     /// A type as `verification\v30_result_types.txt` names it.
     fn table_type(name: &str) -> Ty {
-        let bit = |width, signed| Ty::Bit { width, signed };
         match name {
-            "_BIT" => bit(1, true),
-            "_UNSIGNED _BIT" => bit(1, false),
-            "_BIT * 4" => bit(4, true),
-            "_BYTE" => Ty::I8,
-            "_UNSIGNED _BYTE" => Ty::U8,
-            "INTEGER" => Ty::I16,
-            "_UNSIGNED INTEGER" => Ty::U16,
-            "LONG" => Ty::I32,
-            "_UNSIGNED LONG" => Ty::U32,
-            "_INTEGER64" => Ty::I64,
-            "_UNSIGNED _INTEGER64" => Ty::U64,
-            "SINGLE" => Ty::F32,
-            "DOUBLE" => Ty::F64,
-            "_FLOAT" => Ty::F80,
-            "_OFFSET" => Ty::Off,
-            "_UNSIGNED _OFFSET" => Ty::UOff,
-            other => panic!("a type the table does not name: {other}"),
+            "_BIT * 4" => Ty::Bit { width: 4, signed: true },
+            "STRING" => panic!("a type the table does not name: STRING"),
+            other => Ty::from_qb_name(other).unwrap_or_else(|| panic!("a type the table does not name: {other}")),
         }
     }
 

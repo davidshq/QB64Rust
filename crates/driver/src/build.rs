@@ -851,6 +851,17 @@ pub const OBJECTS_LOCK_ENV: &str = "QB64RUST_OBJECTS_LOCK";
 /// started at once (a downloaded compiler run by a build script) do not build the copy's objects together; git-ignored.
 pub const OBJECTS_LOCK: &str = "objects.lock";
 
+/// Opens the lock file at `path` for [`std::fs::File::lock`] or [`std::fs::File::lock_shared`]: created when
+/// missing, its contents never touched.
+pub(crate) fn open_lock_file(path: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+}
+
 /// The goal of the makefile [`lock_objects`] adds: everything `exe` takes from the copy (`QBLIB` and `EXE_LIBS`,
 /// the `Makefile`'s own names) and nothing of the program's own (`qbx.o`, the icon's object, the executable).
 const OBJECTS_MAKEFILE: &str = "# Written by qb64rust: what a build with these flags takes from the copy of libqb.\n\
@@ -1250,13 +1261,7 @@ pub fn purge_objects(libqb: &Path) -> Result<(), String> {
     }
     let path = std::env::var_os(OBJECTS_LOCK_ENV).map_or_else(|| libqb.join(OBJECTS_LOCK), PathBuf::from);
     let err = |e: std::io::Error| format!("locking the libqb objects ({}): {e}", path.display());
-    let lock = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&path)
-        .map_err(err)?;
+    let lock = open_lock_file(&path).map_err(err)?;
     lock.lock().map_err(err)?;
     let stamp = libqb.join(OBJECTS_STAMP);
     match std::fs::remove_file(&stamp) {
@@ -1330,13 +1335,7 @@ pub fn sync_wasm_libqb(libqb: &Path, tree: &Path) -> Result<Synced, String> {
     std::fs::create_dir_all(tree).map_err(|e| format!("creating {}: {e}", tree.display()))?;
     let path = tree.join(OBJECTS_LOCK);
     let err = |e: std::io::Error| format!("locking the wasm libqb tree ({}): {e}", path.display());
-    let lock = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&path)
-        .map_err(err)?;
+    let lock = open_lock_file(&path).map_err(err)?;
     lock.lock().map_err(err)?;
     let mut wanted = Vec::new();
     sources(libqb, libqb, &mut wanted);
@@ -1473,13 +1472,7 @@ fn lock_objects_at(
     own: bool,
 ) -> Result<Option<std::fs::File>, String> {
     let err = |e: std::io::Error| format!("locking the libqb objects ({}): {e}", path.display());
-    let file = match std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-    {
+    let file = match open_lock_file(path) {
         Ok(file) => file,
         Err(_) if own => {
             refresh_objects(libqb, stamp)?;

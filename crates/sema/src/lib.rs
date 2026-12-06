@@ -285,6 +285,56 @@ impl Ty {
             Ty::Enum(_) => "ENUM",
         }
     }
+
+    /// The type a QB type name stands for, as [`Ty::qb_name`] writes it: a number type, `_BIT` and `_UNSIGNED _BIT`
+    /// of one bit, and `STRING`. `None` for any other text, `TYPE` and `ENUM` too.
+    pub fn from_qb_name(name: &str) -> Option<Ty> {
+        let bit = |signed| Ty::Bit { width: 1, signed };
+        [
+            Ty::I8,
+            Ty::U8,
+            Ty::I16,
+            Ty::U16,
+            Ty::I32,
+            Ty::U32,
+            Ty::I64,
+            Ty::U64,
+            Ty::Off,
+            Ty::UOff,
+            bit(true),
+            bit(false),
+            Ty::F32,
+            Ty::F64,
+            Ty::F80,
+            Ty::Str,
+        ]
+        .into_iter()
+        .find(|t| t.qb_name() == name)
+    }
+
+    /// The type's suffix, as QB64pe writes it after a name (measured, `verification\v68_a2_types`): none for a user
+    /// type and an enum. [`literal::suffix_type`] reads it back.
+    pub fn suffix(self) -> String {
+        match self {
+            Ty::I8 => "%%".into(),
+            Ty::U8 => "~%%".into(),
+            Ty::I16 => "%".into(),
+            Ty::U16 => "~%".into(),
+            Ty::I32 => "&".into(),
+            Ty::U32 => "~&".into(),
+            Ty::I64 => "&&".into(),
+            Ty::U64 => "~&&".into(),
+            Ty::Off => "%&".into(),
+            Ty::UOff => "~%&".into(),
+            Ty::Bit { width, signed } => format!("{}`{width}", if signed { "" } else { "~" }),
+            Ty::F32 => "!".into(),
+            Ty::F64 => "#".into(),
+            Ty::F80 => "##".into(),
+            Ty::Str => "$".into(),
+            Ty::FixedStr(n) => format!("${n}"),
+            Ty::User(_) | Ty::Enum(_) => String::new(),
+        }
+    }
 }
 
 /// The reason in an `unreachable!` arm for a type of [`place_only_types`].

@@ -1784,6 +1784,23 @@ def blocks(body: str) -> list[str]:
     return out
 
 
+def source_problems(name: str, h: str, body: str, requirements: set[tuple[str, str]], rows: set[str]) -> list[str]:
+    """What is wrong with the sources of the blocks under heading `h` of page `name`: a block that names none, and
+    each source named that does not exist."""
+    problems = []
+    for b in blocks(body):
+        srcs = SRC.findall(b)
+        # A sentence that introduces the list after it ("These are compile errors:") states nothing.
+        if not srcs and not b.endswith(":"):
+            problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
+        for s in srcs:
+            for item in s.split(";"):
+                why = check_src(item, requirements, rows)
+                if why:
+                    problems.append(f"{name}: {why}")
+    return problems
+
+
 def check_src(item: str, requirements: set[tuple[str, str]], rows: set[str]) -> str | None:
     """None when one source named by a `src:` comment exists, else why not."""
     item = item.strip()
@@ -1873,21 +1890,8 @@ def check_page(path: Path, words: dict[str, Word], avail: dict, requirements, ro
             problems.append(f"{name}: the syntax leaves out `{missing}`, which the built-in table's form has")
     for h, body in secs[1:]:
         if h in SOURCED:
-            for b in blocks(body):
-                srcs = SRC.findall(b)
-                # A sentence that introduces the list after it ("These are compile errors:") states nothing.
-                if not srcs and not b.endswith(":"):
-                    problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
-                for s in srcs:
-                    for item in s.split(";"):
-                        why = check_src(item, requirements, rows)
-                        if why:
-                            problems.append(f"{name}: {why}")
-    for target in re.findall(r"\]\(([^)\s]+)\)", text):
-        if re.match(r"[a-z]+:", target) or target.startswith("#"):
-            continue
-        if not (path.parent / target.split("#")[0]).exists():
-            problems.append(f"{name}: link to {target} leads nowhere")
+            problems += source_problems(name, h, body, requirements, rows)
+    problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
     for ex in re.findall(r"<!-- begin generated: example:([^ ]+) -->", text):
         if not EXAMPLE_ID.match(ex) or not ex.startswith(path.stem + "_"):
             problems.append(f"{name}: example {ex} is not named <page>_<n>")
@@ -1933,20 +1937,8 @@ def check_chapter(path: Path, requirements, rows) -> list[str]:
     if not re.match(r"# .+\n\n\S", secs[0][1]):
         problems.append(f"{name}: no title and summary before the first heading")
     for h, body in secs[1:]:
-        for b in blocks(body):
-            srcs = SRC.findall(b)
-            if not srcs and not b.endswith(":"):
-                problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
-            for s in srcs:
-                for item in s.split(";"):
-                    why = check_src(item, requirements, rows)
-                    if why:
-                        problems.append(f"{name}: {why}")
-    for target in re.findall(r"\]\(([^)\s]+)\)", text):
-        if re.match(r"[a-z]+:", target) or target.startswith("#"):
-            continue
-        if not (path.parent / target.split("#")[0]).exists():
-            problems.append(f"{name}: link to {target} leads nowhere")
+        problems += source_problems(name, h, body, requirements, rows)
+    problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
     for ex in re.findall(r"<!-- begin generated: example:([^ ]+) -->", text):
         if not (REPO / EXAMPLES / f"{ex}.bas").is_file():
             problems.append(f"{name}: example {ex} has no program")
@@ -2018,17 +2010,8 @@ def check_guide_page(path: Path, requirements, rows) -> list[str]:
         if not (REPO / TUTORIAL / f"{prog}.bas").is_file():
             problems.append(f"{name}: tutorial program {prog} has no program")
     for h, body in sections(text)[1:]:
-        if h not in GUIDE_SOURCED:
-            continue
-        for b in blocks(body):
-            srcs = SRC.findall(b)
-            if not srcs and not b.endswith(":"):
-                problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
-            for s in srcs:
-                for item in s.split(";"):
-                    why = check_src(item, requirements, rows)
-                    if why:
-                        problems.append(f"{name}: {why}")
+        if h in GUIDE_SOURCED:
+            problems += source_problems(name, h, body, requirements, rows)
     problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
     return problems
 

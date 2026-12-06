@@ -1050,6 +1050,13 @@ impl Checker<'_> {
         self.error(t.span, msg)
     }
 
+    /// The error of an `AS` clause after a name with a type suffix, at the clause: in `DIM`, `SHARED`, a parameter
+    /// and a `FUNCTION`'s header. Measured also for a `TYPE` (`DIM p& AS pt`: "DIM: Expected ,",
+    /// `v18_h_dim_type_suffix`).
+    fn suffix_and_as(&mut self, a: ast::AsClause) -> Failed {
+        self.error(a.node().span(), "a name with a type suffix cannot have an `AS` clause")
+    }
+
     fn text(&self, span: Span) -> &[u8] {
         self.map.text(span)
     }

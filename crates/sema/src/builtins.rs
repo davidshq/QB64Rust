@@ -1320,19 +1320,10 @@ pub fn int_entry(to: Ty, qb: Ty, pointer_bytes: u32) -> Option<&'static str> {
 
 /// The table's return type of a plain function.
 fn table_ty(b: &Builtin) -> Ty {
+    // Among them `_UNSIGNED LONG` of the `SCREEN` function (measured: `qbs_str((uint32)(func_screen(…)))`) and
+    // `_UNSIGNED _INTEGER64` of `_SHL` and `_SHR`.
     match b.ret {
-        Some("INTEGER") => Ty::I16,
-        Some("LONG") => Ty::I32,
-        // The `SCREEN` function (measured: `qbs_str((uint32)(func_screen(…)))`).
-        Some("_UNSIGNED LONG") => Ty::U32,
-        Some("_INTEGER64") => Ty::I64,
-        // `_SHL`, `_SHR`.
-        Some("_UNSIGNED _INTEGER64") => Ty::U64,
-        Some("SINGLE") => Ty::F32,
-        Some("DOUBLE") => Ty::F64,
-        Some("_FLOAT") => Ty::F80,
-        Some("STRING") => Ty::Str,
-        Some("_UNSIGNED _OFFSET") => Ty::UOff,
+        Some(name) if let Some(t) = Ty::from_qb_name(name) => t,
         // `_LOGMINLEVEL`: QB64pe's row sets `ideret` where it means `id.ret` (`subs_functions.bas` 4383), so the table
         // has no type; the type it means, as libqb's `uint32_t func__logminlevel()` returns 1 to 5 (design D2 of
         // `m4-handlers-logging-checking`).

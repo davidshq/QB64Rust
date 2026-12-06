@@ -44,7 +44,7 @@ impl Checker<'_> {
                 return Err(self.error(a.node().span(), "a SUB has no type"));
             }
             if suffix.is_some() {
-                return Err(self.error(a.node().span(), "a name with a type suffix cannot have an `AS` clause"));
+                return Err(self.suffix_and_as(a));
             }
             match self.type_of(a)? {
                 t @ Ty::Enum(_) => ProcKind::Function(t),
@@ -199,8 +199,7 @@ impl Checker<'_> {
             if let Some((name, n)) = self.fixed_suffix(name_tok)? {
                 // `t$n`: a `STRING` parameter of a name of its own (`t$` is another variable), `LEN` n.
                 if let Some(a) = param.as_clause() {
-                    let span = a.node().span();
-                    return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
+                    return Err(self.suffix_and_as(a));
                 }
                 self.reserved(name_tok, &name, Some(Ty::Str))?;
                 let key = (id, name.clone(), n);
@@ -220,10 +219,7 @@ impl Checker<'_> {
             let mut key_ty = None;
             let as_clause = param.as_clause();
             let ty = match (suffix, as_clause) {
-                (Some(_), Some(a)) => {
-                    let span = a.node().span();
-                    return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-                }
+                (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                 (Some(t), None) => t,
                 // Measured (`verification\v24_x33`): a parameter typed `STRING * n` by `_DEFINE` is one written
                 // `AS STRING * n`: a `STRING` whose `LEN` is n.
@@ -311,10 +307,7 @@ impl Checker<'_> {
         let (name, suffix) = self.split_name(name_tok)?;
         let as_clause = param.as_clause();
         let ty = match (suffix, as_clause) {
-            (Some(_), Some(a)) => {
-                let span = a.node().span();
-                return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-            }
+            (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
             (Some(t), None) => t,
             (None, None) => self.default_ty(&name),
             (None, Some(a)) if self.unsigned_string(a) => {
