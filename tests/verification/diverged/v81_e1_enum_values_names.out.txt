@@ -4,6 +4,7 @@
 red
 ok
 tint: Green!
+other: Green Green
 RedGreen
 Blue
 Violet

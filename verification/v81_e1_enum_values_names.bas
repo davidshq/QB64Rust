@@ -21,6 +21,7 @@ TYPE Pixel
     x AS INTEGER
 END TYPE
 CONST Default = Hue.Green
+CONST Other = Default
 DIM c AS Hue, d AS Hue, n AS LONG, big AS _INTEGER64, u AS _UNSIGNED LONG, p AS Pixel
 PRINT CLNG(Hue.Red); CLNG(Hue.Green); CLNG(Hue.Blue); CLNG(Hue.Violet)
 PRINT CLNG(Level.High); CLNG(Level.Higher); CLNG(Level.Down)
@@ -30,6 +31,7 @@ IF c = Hue.Red THEN PRINT "red"
 IF c <> Hue.Blue THEN PRINT "ok"
 c = Default
 PRINT "tint: "; c; "!"
+d = Other: PRINT "other: "; d; " "; ENUMNAME$(Other)
 c = Hue.Red: d = Hue.Green
 PRINT c; d
 n = 10: c = Hue(n): PRINT c

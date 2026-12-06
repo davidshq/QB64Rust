@@ -30,6 +30,19 @@ IF c THEN PRINT
 PRINT ABS(c)
 ' a type whose name takes "an" in the message
 DIM i AS INTEGER: i = Hue.Red
+' a constant of the enum in another CONST's arithmetic; alone it is the enum's value
+CONST Default = Hue.Green
+CONST Other = Default
+c = Other
+CONST Bad = Default * 10 + 1
+CONST Bad2 = Hue.Red * 10
+CONST Bad3 = ABS(Default)
+DIM fixed AS STRING * Default
+TYPE Row
+    cells(Default) AS LONG
+END TYPE
+' CALL ABSOLUTE's argument
+CALL ABSOLUTE(Hue.Red, 0)
 
 SUB Count (k AS LONG)
 END SUB

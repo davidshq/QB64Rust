@@ -66,8 +66,8 @@ and `slice.list` hold, and what the last full run of the release build gave.
 <!-- /counts:corpus-membership -->
 
 <!-- counts:corpus-results -->
-Last full run: 2026-11-30, compiler build `49ee45b18b27`, folding on, `--jobs 8`, 10 min. Of 526 programs: **519 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 7 known failures (`target\legacy-tests\results-corpus.json`).
-`slice.list` judged in it (`--check-list`): **499 of 499** pass.
+Last full run: 2026-12-06, compiler build `92ec35a74eae`, folding on, `--jobs 8`, 6 min. Of 527 programs: **520 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 7 known failures (`target\legacy-tests\results-corpus.json`).
+`slice.list` judged in it (`--check-list`): **500 of 500** pass.
 <!-- /counts:corpus-results -->
 
 Kept by hand (recorded 2026-10-03; `slice` as each change added its programs):

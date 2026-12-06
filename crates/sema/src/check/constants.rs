@@ -10,7 +10,7 @@
 use super::{Checker, R, decl};
 use crate::consteval::{self, FloatTy, Problem, Value};
 use crate::literal::{self, NumLit};
-use crate::{BinOp, Const, ConstId, Expr, ExprKind, Storage, SymbolKind, Ty, UnOp};
+use crate::{BinOp, Const, ConstId, EnumId, Expr, ExprKind, Storage, SymbolKind, Ty, UnOp};
 use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::{find_any, find_function_form};
 use qb64rust_syntax::SyntaxKind;
@@ -253,7 +253,21 @@ impl Checker<'_> {
         };
         let t = self.need(n.name(), inner.node().span())?;
         let Some(member) = self.enum_member_use(t) else {
-            return Ok(None);
+            // A constant of an enum, `CONST Other = Default`, is a value of its enum too.
+            let (name, own_suffix) = self.split_name(t)?;
+            let Some(id) = self.visible_const(&name) else {
+                return Ok(None);
+            };
+            let c = self.prog.constant(id);
+            let (ty, value) = (c.ty, c.value.clone());
+            if !matches!(ty, Ty::Enum(_)) {
+                return Ok(None);
+            }
+            if suffix.is_some() || own_suffix.is_some() {
+                return Err(self.error(node.node().span(), "a constant of an enum has no type suffix"));
+            }
+            self.stmt.names.push((SymbolKind::Const(id), t.span));
+            return Ok(Some((ty, value)));
         };
         let e = member?;
         if suffix.is_some() {
@@ -263,6 +277,15 @@ impl Checker<'_> {
             unreachable!("a member is an integer literal");
         };
         Ok(Some((e.qb, Value::Int(v))))
+    }
+
+    /// The error of an enum's value, `shown`, in a constant expression: a `CONST`'s arithmetic, an array bound,
+    /// `STRING * n`. It names no `CLNG`, which a constant expression cannot use.
+    pub(super) fn enum_in_constant(&mut self, id: EnumId, shown: &str, span: Span) -> super::Failed {
+        let enum_name = self.prog.enum_of(id).name.clone();
+        let msg =
+            format!("`{shown}` is a value of the enum `{enum_name}`, which is no number in a constant expression");
+        self.error(span, msg)
     }
 
     fn problem<T>(&mut self, r: Result<T, Problem>, span: Span) -> R<T> {
@@ -310,6 +333,13 @@ impl Checker<'_> {
                     let msg = format!("`{shown}` is an OpenGL constant, which a `CONST` cannot name");
                     return Err(self.error(t.span, msg));
                 }
+                // An enum's member, `Hue.Red`, is no number here (spec `language/enums`, "A value of another type
+                // is refused"); alone it is the value of a `CONST`, which `enum_const` takes.
+                if let Some(member) = self.enum_member_use(t)
+                    && let Ty::Enum(id) = member?.qb
+                {
+                    return Err(self.enum_in_constant(id, &shown, t.span));
+                }
                 self.auto_const(&name, t.span)?;
                 match (self.visible_const(&name), suffix) {
                     // With a suffix or without, the constant itself, with its own value and type (the old
@@ -317,6 +347,10 @@ impl Checker<'_> {
                     // string suffix on a number or a number suffix on a string is an error (`v45_x21`–`x23`).
                     (Some(id), suffix) => {
                         let c = self.prog.constant(id);
+                        // A constant of an enum, as a member above.
+                        if let Ty::Enum(e) = c.ty {
+                            return Err(self.enum_in_constant(e, &shown, t.span));
+                        }
                         let string = c.ty == Ty::Str;
                         if suffix.is_some_and(|s| (s == Ty::Str) != string) {
                             return Err(self.error(t.span, format!("type mismatch: `{shown}`")));

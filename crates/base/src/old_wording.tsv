@@ -477,6 +477,7 @@
 `{}` is a `CONST` of a `$IF` branch only the first pass of QB64pe compiles	Name already in use ({1:=|P|S})
 `{}` is a built-in's name, not a label to go to	Invalid label!
 `{}` is a function, not a statement	Syntax error
+`{}` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:ENUM` before its first statement	Syntax error
 `{}` is a member that is no array	Element is not an array
 `{}` is a member that is no array: it has no index	Element is not an array
 `{}` is a variable, not a constant	Unexpected element '{1:U|PU|SU}'
@@ -916,6 +917,7 @@ unknown metacommand `$INCLUDE`	Syntax error
 unknown metacommand `$MIDISOUNDFONTS`	Syntax error
 unknown metacommand `$MIDISOUNDFONT`	Syntax error
 unknown metacommand `$MIDISOUND`	Syntax error
+unknown metacommand `$MODULE`	Syntax error
 unknown metacommand `$NOSUCHTHING`	Syntax error
 unknown metacommand `$STATIC`	Syntax error
 unknown metacommand `$`	Syntax error

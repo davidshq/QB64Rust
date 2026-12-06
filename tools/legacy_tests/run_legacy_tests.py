@@ -4328,10 +4328,10 @@ def main() -> int:
                     return 2
                 tests = [p for p in tests if p.resolve() in wanted]
             if not recording_verification:
-                # A failure of a program that tests/verification/known.list names is a known one.
-                shared = load_known_list(VERIFICATION_KNOWN)
-                known.update(shared)
-                known_origin.update(dict.fromkeys(shared, VERIFICATION_KNOWN))
+                # A failure of a program that tests/verification/known.list names is a known one. The lists are
+                # read again as --rejudge reads them: known.list before the platform's, so the platform's wins.
+                known_origin.clear()
+                known, _ = known_lists(args, verification=True, origins=known_origin)
                 # The exceptions to the line of a rejection, read once for every compare.
                 try:
                     args.lines_list = load_lines_list(VERIFICATION_LISTS / LINES_LIST)

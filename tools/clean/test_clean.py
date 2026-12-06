@@ -7,6 +7,7 @@ python -m unittest discover -s tools/clean -p "test_*.py"
 from __future__ import annotations
 
 import os
+import re
 import sys
 import tempfile
 import time
@@ -108,6 +109,14 @@ class Clean(unittest.TestCase):
             self.assertTrue((self.target / name).is_dir(), name)
         for name in sorted(clean.PROTECTED - {"build-cache", "build-cache-nofold", "scratch", "test-bin"}):
             self.assertTrue((self.target / name / "deep" / "file").is_file(), name)
+
+    def test_every_check_steps_results_folder_is_protected(self):
+        # A check step's results folder under target/ starts with a result prefix, so it would go when old.
+        steps = (Path(__file__).resolve().parents[1] / "check" / "steps.py").read_text(encoding="utf-8")
+        folders = set(re.findall(r'"target/([a-z0-9-]+)"', steps))
+        results = {f for f in folders if f.startswith(clean.RESULT_PREFIXES)}
+        self.assertIn("legacy-tests-guide", results)
+        self.assertLessEqual(results, clean.PROTECTED)
 
     def test_session_and_other_folders_go_when_old(self):
         touch(self.target / "claude-old" / "debug" / "a.rlib", mtime=time.time() - 3 * 86400)

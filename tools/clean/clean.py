@@ -71,6 +71,7 @@ PROTECTED = frozenset(
         # the check steps' results folders
         "legacy-tests",
         "legacy-tests-differential",
+        "legacy-tests-guide",
         "legacy-tests-reference",
         "legacy-tests-nofold",
         # QB64pe: the copies a run uses, the clone, its build and the roots of the v58 and v70 programs

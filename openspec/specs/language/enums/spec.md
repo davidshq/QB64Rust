@@ -361,11 +361,16 @@ places that take one are named in this spec: `CLNG`, `ENUMNAME$` and `PRINT`.
 - **WHEN** a program holds `CONST Default = Hue.Green` and `c = Default`, with `c` declared `AS Hue`
 - **THEN** the program compiles
 
+#### Scenario: A constant of a constant
+- **WHEN** a program holds `CONST Default = Hue.Green`, `CONST Other = Default` and `PRINT ENUMNAME$(Other)`
+- **THEN** the program compiles, `Other` is a value of `Hue`, and the line prints `Green`
+
 ### Requirement: A value of another type is refused
 A value of another enum or a number where an enum is expected, and an enum value where a number or a string
 is expected, SHALL each be a compile error at the value that names both types. This SHALL hold in an
 assignment, an argument, a comparison, a `CASE` item, arithmetic, a logical operator, an array index,
-string concatenation, `PRINT USING`, `WRITE`, `INPUT` and `READ`.
+string concatenation, `PRINT USING`, `WRITE`, `INPUT`, `READ`, an argument of `CALL ABSOLUTE`, and a constant
+expression (a `CONST`'s arithmetic, an array bound, the length of `STRING * n`).
 
 #### Scenario: Another enum
 - **WHEN** `c` is declared `AS Hue` and a line is `c = Fruit.Apple`
@@ -386,6 +391,12 @@ string concatenation, `PRINT USING`, `WRITE`, `INPUT` and `READ`.
 #### Scenario: Arithmetic
 - **WHEN** a line is `n = Hue.Red + 1`
 - **THEN** the compile fails at `Hue.Red` with an error that names `CLNG`
+
+#### Scenario: A constant expression
+- **WHEN** a program holds `CONST Default = Hue.Green` and a line is `CONST n = Default * 10`,
+  `CONST n = Hue.Red * 10` or `DIM s AS STRING * Default`
+- **THEN** the compile fails at `Default` or `Hue.Red` with an error that names the enum `Hue` and says it
+  is no number in a constant expression; it names no `CLNG`, which a `CONST` cannot use
 
 #### Scenario: WRITE
 - **WHEN** `c` is declared `AS Hue` and a line is `WRITE #1, c`

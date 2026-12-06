@@ -436,6 +436,13 @@ impl Checker<'_> {
                 let msg = format!("the length of a `STRING * n` must be a number or a numeric constant: `{shown}`");
                 c.error(size.span, msg)
             };
+            // A constant of an enum is no number here (spec `language/enums`, "A value of another type is refused").
+            if consts
+                && let Some(c) = self.visible_const(&name)
+                && let Ty::Enum(e) = self.prog.constant(c).ty
+            {
+                return Err(self.enum_in_constant(e, &shown, size.span));
+            }
             let found = match (consts, suffix, self.visible_const(&name)) {
                 (true, None, Some(c)) => match &self.prog.constant(c).value {
                     Value::Int(v) => Some((c, *v)),

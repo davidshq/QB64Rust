@@ -649,6 +649,10 @@ impl Checker<'_> {
             if e.ty == Ty::Str {
                 return Err(self.error(span, "a `CALL ABSOLUTE` argument is a variable or a number"));
             }
+            // An enum's value is no number here (spec `language/enums`, "A value of another type is refused").
+            if let Ty::Enum(_) = e.qb {
+                return Err(self.enum_refused(&e));
+            }
             // By the type the old compiler believes the value has: `1.5!` is held as a `DOUBLE` here.
             let to = if e.qb == Ty::F32 {
                 Ty::F32
