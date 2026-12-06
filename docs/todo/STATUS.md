@@ -1,18 +1,16 @@
 # Status and next steps
 
-Updated 2026-11-30, on branch `after-pr-30`.
+Updated 2026-12-06, on branch `after-pr-30`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 33 (`c93c492f`) is the last merge into `main`. Branch `after-pr-29` follows it with the change
-`project-init` (built, not archived), the lints `never-set` and `single-fraction`, key presses and sound on a wasm
-page, and a window of the screen's size at any display scale on Windows (D-079). Branch `after-pr-30`, started
-from the same commit, holds the change `extensions-switch-enum` (built and archived): the first language
-extension, `ENUM` as a checked type, behind the `$EXTENSIONS` line and the `[extensions]` table. No milestone is
-open.
+Pull request 38 (`98b33adf`), a hand-started macOS workflow, is the last merge into `main`; release 0.4.0 was
+pull request 37. Branch `after-pr-30` follows them and
+is being merged as release 0.5.0: editions, macOS on Apple silicon, the cookbook and the tutorial, and the first
+language extension, `ENUM`. No milestone is open.
 
 ## Waiting on the user
 
@@ -29,7 +27,7 @@ A question left open is put again at the next merge into `main`.
 
 ## Next
 
-- **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `35f943174`
+- **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `c2bf9d357`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **The guide** (`studies\59`): the cookbook is built (OpenSpec change `guide-cookbook`, archived 2026-12-03).
   The website builds it on its branch `guide-cookbook`, which waits for the user's commit. The tutorial is built

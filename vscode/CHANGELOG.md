@@ -3,7 +3,7 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.5.0
 
 - **"QB64: New Project" writes `edition = "next"`**, the modern language: every fix, the language extensions,
   UTF-8 source files, and declared variables. In such a project the editor underlines a variable used without a

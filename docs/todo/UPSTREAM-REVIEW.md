@@ -27,3 +27,5 @@ the `DIVERGENCES-QB64PE.md` row and the commit.
 | `04993e54e` | `_FILELEN`, `_GETATTR`, `_FILEDATETIME$` | "Deferred QB64pe features" | 2026-11-13 |
 | `ea33181ed`, `3f3959c21`, `8a6cafb6c`, `051344528`, `fbc9f6a3b`, `e2d9731ad`, `7d789ef1f` | A FUNCTION may return a user type or a `_MEM` (pull request 779) | "Deferred QB64pe features", the row of a FUNCTION that returns a user type | 2026-11-21 |
 | `15d005032` | A whole member array as a buffer or a list of values (pull request 819) | "Deferred QB64pe features", the row of a whole member array as a buffer | 2026-11-21 |
+| `429cc0577`, `b3088a135`, `c6d9c5f8a` | `DECLARE SUB` and `DECLARE FUNCTION` lines checked against the procedure, and `AS ANY` only for a BASIC procedure (pull request 825) | "Deferred QB64pe features", the row of checked `DECLARE` lines | 2026-12-06 |
+| `bad634063` | FreeType 2.15.0, PSF fonts, `_UPRINTSTRING` with a built-in font maps Unicode to code page 437, the console's last mouse move (pull request 826) | "Deferred QB64pe features", the row of FreeType 2.15.0 and PSF fonts | 2026-12-06 |

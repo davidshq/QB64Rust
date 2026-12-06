@@ -4,7 +4,7 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
-## Unreleased
+## 0.5.0
 
 - **Editions: `edition = "next"` for the modern language.** `edition` under `[project]` in `qb64rust.toml` names
   the language a project is written in. `"next"` turns on every fix, the language extensions of `QB64RUST`, UTF-8
