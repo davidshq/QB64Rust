@@ -1,0 +1,6 @@
+OPTION _EXPLICIT
+SCREEN _NEWIMAGE(480, 384, 32)
+_TITLE "Gem Hunt"
+LINE (32, 32)-(63, 63), _RGB32(110, 110, 120), BF
+_PRINTSTRING (32, 96), "A wall, 32 pixels square."
+END

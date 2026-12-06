@@ -16,7 +16,9 @@ impl Fmt<'_> {
     /// The layout of a control-flow statement, `None` for a kind this family does not lay out.
     pub(crate) fn control(&self, n: Node<'_>) -> Option<Lay> {
         let l = match n.kind() {
-            IfHeader | ForHeader | DoHeader | LoopStmt | WhileHeader | NextStmt | SelectHeader => self.keyworded(n),
+            IfHeader | ForHeader | ForEachHeader | DoHeader | LoopStmt | WhileHeader | NextStmt | SelectHeader => {
+                self.keyworded(n)
+            }
             CaseHeader => self.case(n),
             BlockEnd | ProcEnd => self.closer(n),
             EndStmt | SystemStmt | StopStmt | ExitStmt | ContinueStmt => self.keyworded(n),

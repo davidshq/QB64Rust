@@ -16,12 +16,13 @@ From the built-in table (`tools\builtins\builtins.json`).
 
 ## Behavior
 
-No test opens a dialog yet: a dialog waits for someone to answer it, and the sandbox family, which runs the
-built-ins that act on the desktop in the test VM, has no program that answers one.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled" -->
+The box waits until a button is pressed; the program goes on after it. The function gives 1 for OK or Yes, 0 for
+Cancel or No, and 2 for No in a `"yesnocancel"` box. The statement has only an OK button.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\messagebox_answers -->
 
-A window's state is outside what the tests compare, so no test checks what it does; it compiles to QB64pe's call.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\corpus\slice\s155_console_on_off -->
+The sandbox family runs it in a test VM, where a script presses the buttons, and compares each value with
+QB64pe's (`tests\sandbox\messagebox_answers`). It compiles to QB64pe's call.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\messagebox_answers; tests\corpus\slice\s155_console_on_off -->
 
 ## Errors
 

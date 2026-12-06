@@ -25,8 +25,8 @@ describe("language server protocol", () => {
     });
 
     it("initialization options: the default encoding, cp437 when none is set", () => {
-        assert.deepStrictEqual(initializationOptions("utf8", "", undefined, "linux"), { encoding: "utf8", includeRoot: "", format: DEFAULT_FORMAT });
-        assert.deepStrictEqual(initializationOptions(undefined, "", undefined, "linux"), { encoding: "cp437", includeRoot: "", format: DEFAULT_FORMAT });
+        assert.deepStrictEqual(initializationOptions("utf8", "", undefined, "linux"), { encoding: "utf8", includeRoot: "", format: DEFAULT_FORMAT, checkWhileTyping: true });
+        assert.deepStrictEqual(initializationOptions(undefined, "", undefined, "linux"), { encoding: "cp437", includeRoot: "", format: DEFAULT_FORMAT, checkWhileTyping: true });
     });
 
     // Change m5b-formatter, design D7: the layout settings, sent at the start and on a change.

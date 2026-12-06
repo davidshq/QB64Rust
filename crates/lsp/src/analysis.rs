@@ -6,7 +6,7 @@ use crate::uri::{from_path, path_key, to_path};
 use lsp_types::{DiagnosticSeverity, Range, Uri};
 use qb64rust_base::{Diagnostic, FileId, MAX_SOURCE_LEN, Severity, SourceMap, Span};
 use qb64rust_syntax::program::Tree;
-use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_candidates, parse_settled_on};
+use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_candidates, parse_settled_explicit};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -152,7 +152,7 @@ pub fn analyze(
     open: &HashMap<String, OpenFile>,
     root: &Path,
     default: Encoding,
-    project: crate::ProjectEncoding,
+    project: crate::ProjectDefaults,
 ) -> Analysis {
     let mut map = SourceMap::new();
     let path = to_path(&main.uri);
@@ -160,12 +160,16 @@ pub fn analyze(
         .as_ref()
         .map_or_else(|| main.uri.as_str().to_string(), |p| p.to_string_lossy().into_owned());
     let id = map.add(name, main.bytes.to_vec());
-    // The settings file's encoding, for the files in its folder and below it, as the compiler gives it (design D2
-    // of `utf8-source`).
-    let project = path
-        .as_deref()
-        .and_then(project)
-        .and_then(|(folder, e)| Some((std::fs::canonicalize(folder).ok()?, e)));
+    // The settings file's encoding and extensions, for the files in its folder and below it, as the compiler gives
+    // them (design D2 of `utf8-source` and of `extensions-switch-enum`).
+    let project = path.as_deref().and_then(project).and_then(|d| {
+        Some(crate::Defaults {
+            folder: std::fs::canonicalize(&d.folder).ok()?,
+            ..d
+        })
+    });
+    // Declared variables, for the whole program as a build gives them (design D4 of `edition-next`).
+    let explicit = project.as_ref().is_some_and(|d| d.explicit);
     let mut loader = DocLoader {
         open,
         root,
@@ -184,7 +188,7 @@ pub fn analyze(
         path.as_deref(),
         main.encoding,
     );
-    let parsed = parse_settled_on(qb64rust_base::Platform::host(), &mut map, id, &mut loader);
+    let parsed = parse_settled_explicit(qb64rust_base::Platform::host(), explicit, &mut map, id, &mut loader);
     loader.record_builtins(&map, map.files().count());
     Analysis {
         map,
@@ -203,8 +207,8 @@ struct DocLoader<'a> {
     dirs: Vec<Option<PathBuf>>,
     /// Key -> file, for files loaded already (the main file is not among them, as in the driver's loader).
     seen: HashMap<String, FileId>,
-    /// The settings file's canonical folder and the encoding it gives ([`DocLoader::set_encoding`]).
-    project: Option<(PathBuf, qb64rust_base::SourceEncoding)>,
+    /// The settings file's canonical folder and the encoding and extensions it gives ([`DocLoader::set_encoding`]).
+    project: Option<crate::Defaults>,
 }
 
 impl DocLoader<'_> {
@@ -238,14 +242,16 @@ impl DocLoader<'_> {
 }
 
 impl DocLoader<'_> {
-    /// Gives the file `id` at `path` the settings file's encoding when it is in that file's folder or below it.
+    /// Gives the file `id` at `path` the settings file's encoding and extensions when it is in that file's folder or
+    /// below it.
     fn set_encoding(&self, map: &mut SourceMap, id: FileId, path: Option<&Path>) {
-        let Some((folder, encoding)) = &self.project else {
+        let Some(project) = &self.project else {
             return;
         };
         let dir = path.and_then(Path::parent).and_then(|d| std::fs::canonicalize(d).ok());
-        if dir.is_some_and(|d| d.starts_with(folder)) {
-            map.set_project_encoding(id, Some(*encoding));
+        if dir.is_some_and(|d| d.starts_with(&project.folder)) {
+            map.set_project_encoding(id, project.encoding);
+            map.set_project_extensions(id, project.extensions);
         }
     }
 }

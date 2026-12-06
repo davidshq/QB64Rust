@@ -186,6 +186,8 @@ fn declared_symbols() {
                 SymbolKind::Const(c) => format!("Const {}", p.constant(c).name),
                 SymbolKind::Type(t) => format!("Type {}", p.user_type(t).name),
                 SymbolKind::Member(t, m) => format!("Member {}", p.user_type(t).members[m.0 as usize].name),
+                SymbolKind::Enum(e) => format!("Enum {}", p.enum_of(e).name),
+                SymbolKind::EnumMember(e, m) => format!("EnumMember {}", p.enum_of(e).members[m as usize].name),
             };
             let how = if p.symbols.is_declared(id) {
                 "declared"

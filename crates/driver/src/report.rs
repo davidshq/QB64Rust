@@ -82,7 +82,7 @@ fn front(path: &Path, include_root: &Path) -> Result<Frontend, String> {
         |file| {
             let loader = FileLoader::new(include_root, file, path);
             Box::new(match &build {
-                Some(b) => loader.with_encoding(&b.root, b.encoding),
+                Some(b) => loader.with_project(&b.root, b.encoding, b.extensions),
                 None => loader,
             })
         },

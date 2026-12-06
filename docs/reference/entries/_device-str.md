@@ -22,6 +22,10 @@ A STRING.
 comes from the machine.
 <!-- src: language/device-input "The device functions"; verification\v47_b_devices; tests\reference\examples\_device-str_1 -->
 
+A game controller's text has the form `[CONTROLLER][[NAME][description]]`, then `[BUTTON]`, `[AXIS]` and `[WHEEL]`
+for what it has. When it is unplugged, `[DISCONNECTED]` is added at the end, and plugging it in again removes it.
+<!-- src: read: libqb\internal\c\parts\input\game_controller\game_controller.cpp:140-215 -->
+
 With no argument it describes the device selected by the last `_DEVICEINPUT(n)`.
 <!-- src: verification\v47_b_devices; tests\reference\examples\_deviceinput_1 -->
 

@@ -29,7 +29,7 @@ pub(crate) enum Part {
 pub(crate) fn is_qbs(t: Ty) -> bool {
     match t {
         Ty::Str | Ty::FixedStr(_) => true,
-        numeric_types!() | Ty::User(_) => false,
+        numeric_types!() | Ty::Enum(_) | Ty::User(_) => false,
     }
 }
 
@@ -41,7 +41,7 @@ pub(crate) fn declare(v: &Var, n: &str) -> String {
     match v.ty {
         Ty::Str | Ty::FixedStr(_) => format!("qbs *{n}=NULL;\n"),
         Ty::User(_) => format!("void *{n}=NULL;\n"),
-        t @ numeric_types!() => format!("{} *{n}=NULL;\n", c_type(t)),
+        t @ (numeric_types!() | Ty::Enum(_)) => format!("{} *{n}=NULL;\n", c_type(t)),
     }
 }
 
@@ -201,7 +201,7 @@ impl Emitter<'_> {
         match t {
             Ty::Str => self.p.pointer_bytes(),
             Ty::User(id) => self.layout(id).1,
-            numeric_types!() | Ty::FixedStr(_) => size_of(&self.p.types, self.p.pointer_bytes(), t),
+            numeric_types!() | Ty::Enum(_) | Ty::FixedStr(_) => size_of(&self.p.types, self.p.pointer_bytes(), t),
         }
     }
 
@@ -264,7 +264,7 @@ impl Emitter<'_> {
                 .iter()
                 .map(|m| self.file_size(m.ty) * m.count())
                 .sum(),
-            numeric_types!() | Ty::Str | Ty::FixedStr(_) => self.ty_size(t),
+            numeric_types!() | Ty::Enum(_) | Ty::Str | Ty::FixedStr(_) => self.ty_size(t),
         }
     }
 
@@ -402,7 +402,7 @@ impl Emitter<'_> {
                 let strings = self.new_value(v.ty, &format!("(char*){n}"));
                 format!("if({n}==NULL){{\n{n}=(void*)mem_static_malloc({size});\nmemset({n},0,{size});\n{strings}}}\n")
             }
-            t @ numeric_types!() => format!(
+            t @ (numeric_types!() | Ty::Enum(_)) => format!(
                 "if({n}==NULL){{\n{n}=({c}*)mem_static_malloc({size});\n*{n}=0;\n}}\n",
                 c = c_type(t),
                 size = self.ty_size(t)
@@ -488,7 +488,9 @@ impl Emitter<'_> {
     pub(crate) fn array_bytes(&self, t: Ty, count: &str) -> String {
         match t {
             Ty::Bit { width, .. } => format!("{count}*{width}/8+1"),
-            numeric_value_types!() | Ty::FixedStr(_) | Ty::User(_) => format!("{count}*{}", self.ty_size(t)),
+            numeric_value_types!() | Ty::Enum(_) | Ty::FixedStr(_) | Ty::User(_) => {
+                format!("{count}*{}", self.ty_size(t))
+            }
             Ty::Str => unreachable!("a string array holds pointers"),
         }
     }
@@ -499,7 +501,7 @@ impl Emitter<'_> {
     /// its pointers elsewhere ([`Self::string_new`]).
     fn may_be_conventional(&self, t: Ty) -> bool {
         match t {
-            numeric_value_types!() => true,
+            numeric_value_types!() | Ty::Enum(_) => true,
             Ty::FixedStr(_) | Ty::User(_) => self.p.vars.iter().any(|v| v.conventional && v.is_array() && v.ty == t),
             Ty::Bit { .. } | Ty::Str => false,
         }
@@ -641,7 +643,7 @@ impl Emitter<'_> {
             Ty::Str => format!("{n}->len=0;\n"),
             Ty::User(_) if self.has_life(v.ty) => self.zero_value(v.ty, &format!("(char*){n}")),
             Ty::User(_) => format!("memset((void*){n},0,{});\n", self.ty_size(v.ty)),
-            numeric_types!() => format!("*{n}=0;\n"),
+            numeric_types!() | Ty::Enum(_) => format!("*{n}=0;\n"),
             Ty::FixedStr(k) => format!("memset((void*)({n}->chr),0,{k});\n"),
         }
     }

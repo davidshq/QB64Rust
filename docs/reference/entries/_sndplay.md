@@ -17,6 +17,10 @@ From the built-in table (`tools\builtins\builtins.json`).
 After `_SNDPLAY`, `_SNDPLAYING` is -1 and `_SNDPAUSED` 0. A paused sound goes on from where it was.
 <!-- src: language/sound "Playing and its state"; tests\corpus\slice\s127_sound_handles; tests\reference\examples\_sndplay_1 -->
 
+`_SNDPLAY` of a sound that is playing, and not looping, starts it again from its beginning. A looping sound goes on
+from where it is, and stops looping at its end. To let a sound overlap itself, `_SNDPLAYCOPY` plays a copy.
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3036-3056 -->
+
 The sound plays through the machine's audio device; at volume 0 nothing is heard.
 <!-- src: tests\corpus\slice\s127_sound_handles -->
 

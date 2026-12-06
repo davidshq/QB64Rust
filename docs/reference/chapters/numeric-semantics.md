@@ -17,6 +17,60 @@ An integer literal without a suffix has the smallest of INTEGER, LONG and `_INTE
 an `_INTEGER64`.
 <!-- src: language/numeric-semantics "Integer literal typing" -->
 
+`&H`, `&O` and `&B` write an integer in hexadecimal, octal and binary, in either letter case. Without a suffix, the
+digits are read as an INTEGER when they need at most 16 bits, as a LONG up to 32 bits and as an `_INTEGER64` up to
+64, and the top bit is the sign: `&H7FFF` is 32767, `&H8000` -32768, `&HFFFF` -1 and `&H10000` 65536. With a
+suffix they are read in that type: `&HFFFF&` is 65535, `&HFF%%` -1 and `&HFF~%%` 255.
+<!-- src: verification\v82_m1_operators; language/numeric-semantics "Integer literal typing" -->
+
+A number may end in an exponent: `E` makes it a SINGLE, `D` a DOUBLE and `F` a `_FLOAT`, in either letter case and
+with an optional sign. `1E-3` is .001; `1.23456789E3` prints 1234.568 and `1.23456789D3` 1234.56789. `PRINT`
+writes a large number with its type's letter: `1E+20`, `1D+20`.
+<!-- src: language/numeric-semantics "Float literal typing"; verification\v82_m1_operators -->
+
+## Operators
+
+An expression applies its operators in this order, from the first to the last: `7 \ 2 * 2` is `7 \ 4`, 1, since `*`
+comes before `\`. Operators of one level are applied left to right: `10 - 4 - 3` is 3 and `2 ^ 3 ^ 2` is 64.
+<!-- src: verification\v82_m1_operators; language/numeric-semantics "Power" -->
+
+| Order | Operators |
+|---|---|
+| 1 | `^` |
+| 2 | `-` before a value (negation) |
+| 3 | `*`, `/` |
+| 4 | `\` |
+| 5 | [`MOD`](../entries/mod.md) |
+| 6 | `+`, `-` |
+| 7 | `=`, `<>`, `<`, `>`, `<=`, `>=` |
+| 8 | [`NOT`](../entries/not.md) |
+| 9 | [`_NEGATE`](../entries/_negate.md) |
+| 10 | [`AND`](../entries/and.md) |
+| 11 | [`OR`](../entries/or.md) |
+| 12 | [`XOR`](../entries/xor.md) |
+| 13 | [`EQV`](../entries/eqv.md) |
+| 14 | [`IMP`](../entries/imp.md) |
+| 15 | [`_ANDALSO`](../entries/_andalso.md) |
+| 16 | [`_ORELSE`](../entries/_orelse.md) |
+<!-- src: read: crates\syntax\src\parser\expr.rs:11-60; verification\v82_m1_operators -->
+
+A negation comes after `^`, so `-2 ^ 2` is -4. A minus right after `^` belongs to the exponent: `2 ^ -1` is .5.
+`NOT` takes everything up to the comparisons, so `NOT 1 = 2` is `NOT (1 = 2)`, -1; but `NOT 0 AND 0` is
+`(NOT 0) AND 0`, 0. There is no `+` before a value: `PRINT +5` is a compile error.
+<!-- src: verification\v82_m1_operators; verification\v24_j_power_unary; verification\v15_plus_number -->
+
+## Comparisons
+
+A comparison gives -1 when it is true and 0 when it is false, as a LONG, so it can take part in arithmetic:
+`(2 > 1) * 5` is -5. Comparisons are applied left to right like other operators: `3 > 2 > 1` is `(3 > 2) > 1`,
+which is `-1 > 1`, 0.
+<!-- src: language/numeric-semantics "Comparisons"; verification\v82_m1_operators -->
+
+Two strings compare byte by byte, by the codes of their characters: `"B" < "a"` is true, since 66 is less than 97,
+and `"a" = "A"` is false. A string that starts a longer one is the smaller: `"ab" < "abc"` and `"a" < "a "` are
+true. A string compared with a number is a compile error.
+<!-- src: language/numeric-semantics "Comparisons"; verification\v82_m1_operators -->
+
 ## Arithmetic
 
 `+`, `-` and `*` on integers compute in 32 bits, or 64 with an `_INTEGER64`, and wrap on overflow with no error.

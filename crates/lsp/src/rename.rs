@@ -132,7 +132,11 @@ pub fn plan_entry(ix: &Indexed, target: usize, new_name: &str, root: &Path) -> R
             ));
         }
     }
-    check_name(new_name)?;
+    if entry.kind == EntryKind::EnumMember {
+        check_member_name(new_name)?;
+    } else {
+        check_name(new_name)?;
+    }
     if let Some(other) = clash(&ix.index, target, new_name) {
         return Err(format!(
             "`{new_name}` is already the name of `{}`, which a use of `{}` can see",
@@ -185,6 +189,35 @@ fn check_name(new_name: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The new name of an enum's member: a name, which may be a reserved word or a built-in's, since it is only written
+/// after the enum's name and a dot; not the extension's own words, nor `REM` and `DATA`, which start a comment or a
+/// `DATA` line where they stand first (spec `language/enums`, "An enum is not named like a reserved word or a
+/// built-in").
+fn check_member_name(new_name: &str) -> Result<(), String> {
+    let b = new_name.as_bytes();
+    let first = b.iter().find(|&&c| c != b'_');
+    if !first.is_some_and(u8::is_ascii_alphabetic) || !b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_') {
+        return Err(format!(
+            "`{new_name}` is not a name (a name is letters, digits and `_`, with a letter first)"
+        ));
+    }
+    let upper = new_name.to_ascii_uppercase();
+    let words = [
+        "ENUM",
+        "ENUMNAME",
+        "ENUMVALID",
+        "_ENUM",
+        "_ENUMNAME",
+        "_ENUMVALID",
+        "REM",
+        "DATA",
+    ];
+    if words.contains(&upper.as_str()) {
+        return Err(format!("`{new_name}` cannot name a member of an enum"));
+    }
+    Ok(())
+}
+
 /// An entry the renamed symbol would clash with (design D5, case 3): of the new name (in any letter case) and seen
 /// where the symbol is used, or seeing the symbol where it is used itself, its definition written with the same
 /// suffix or either without one (a plain name may be either). A procedure or user type clashes with any entry of the name; a label
@@ -203,7 +236,7 @@ fn clash(ix: &SymbolIndex, target: usize, new_name: &str) -> Option<usize> {
         v.dedup();
         v
     };
-    let wide = |k: EntryKind| matches!(k, EntryKind::Procedure | EntryKind::Type);
+    let wide = |k: EntryKind| matches!(k, EntryKind::Procedure | EntryKind::Type | EntryKind::Enum);
     (0..ix.entries.len()).find(|&i| {
         let o = &ix.entries[i];
         let text = o.name.as_bytes();
@@ -216,8 +249,12 @@ fn clash(ix: &SymbolIndex, target: usize, new_name: &str) -> Option<usize> {
         match (t.kind, o.kind) {
             (EntryKind::Label, EntryKind::Label) => return t.scope == o.scope,
             (EntryKind::Label, _) | (_, EntryKind::Label) => return false,
-            (EntryKind::Member, EntryKind::Member) => return t.user_type == o.user_type,
-            (EntryKind::Member, _) | (_, EntryKind::Member) => return false,
+            (EntryKind::Member, EntryKind::Member) | (EntryKind::EnumMember, EntryKind::EnumMember) => {
+                return t.user_type == o.user_type;
+            }
+            (EntryKind::Member | EntryKind::EnumMember, _) | (_, EntryKind::Member | EntryKind::EnumMember) => {
+                return false;
+            }
             _ => {}
         }
         let (ts, os) = (suffix(t), suffix(o));
@@ -288,7 +325,15 @@ pub fn verify(old: &SymbolIndex, plan: &Plan, new: &SymbolIndex) -> Result<(), S
         if n.kind != e.kind || n.refs.len() != e.refs.len() || n.def.start != at {
             return Err(format!("{changed} (`{}` would mean something else)", e.name));
         }
-        if n.ty != e.ty {
+        // A variable or member of the renamed type or enum is typed by the new name, `Side` becoming `Army`, and an
+        // enum's member names its enum.
+        let target = &old.entries[plan.target];
+        let typed_by_target = matches!(target.kind, EntryKind::Type | EntryKind::Enum) && {
+            let bare = |s: &str| s.strip_suffix("()").unwrap_or(s).to_ascii_uppercase();
+            let owner = target.name[..name_end(target.name.as_bytes())].to_ascii_uppercase();
+            bare(&e.ty) == owner && bare(&n.ty) == plan.new_name.to_ascii_uppercase()
+        };
+        if n.ty != e.ty && !typed_by_target {
             return Err(format!(
                 "{changed} (`{}` would be {} where it is {}; a `DEFtype` may type the new name's first letter)",
                 e.name, n.ty, e.ty

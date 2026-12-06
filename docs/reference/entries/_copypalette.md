@@ -13,6 +13,16 @@ _COPYPALETTE [source[, destination]]
 After `_COPYPALETTE a&, b&`, an entry set in `a&` has the same color in `b&`.
 <!-- src: language/images "Transparency, blending and palettes"; tests\reference\examples\_copypalette_1 -->
 
+Left out, the source is `_SOURCE` and the destination `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: read: libqb\internal\c\libqb.cpp:18312-18345 -->
+
+## Errors
+
+- A 32-bit image, as the source or the destination, raises error 5. A text image has a palette and may be either.
+  <!-- src: verification\v82_r1_mode_effects -->
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: verification\v82_n1_image_handles -->
+
 ## Availability
 
 <!-- begin generated: availability -->

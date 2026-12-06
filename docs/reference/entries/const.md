@@ -95,6 +95,13 @@ From QB64pe:
   value, and `-w` warns: "this `CONST` is computed with correctly rounded math functions; QB64pe's value depends on
   the CPU and the system's library and may differ" (D-026).
   <!-- src: D-026 -->
+- On macOS a `_FLOAT` is 64 bits, and a `CONST` is computed in 64 bits, as QB64pe computes it there. Its math
+  functions are Apple's, which are not always correctly rounded: `TAN(.2)` is one unit in the last place off.
+  QB64Rust takes the correctly rounded value and `-w` warns, as above (D-090).
+  <!-- src: D-090 -->
+- On macOS QB64pe gives 0 for `_FLOAT_MAX`, `_FLOAT_MIN` and `_FLOAT_MIN_FRAC`. QB64Rust gives `DOUBLE`'s
+  limits (D-089).
+  <!-- src: D-089 -->
 - A value beyond `_INTEGER64` is clamped there: `CONST big~&& = 18446744073709551615` is 9223372036854775807, and so
   is `_UINTEGER64_MAX`. QB64Rust keeps the value as a statement reads it, and the limits hold their types' limits
   (D-027).

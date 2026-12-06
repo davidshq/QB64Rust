@@ -21,6 +21,15 @@ The 2-D form maps the triangle of the source onto that of the destination: the i
 takes the source's pixels, and the rest is untouched.
 <!-- src: language/images "Drawing between images"; tests\reference\examples\_maptriangle_1 -->
 
+With the destination left out, it draws on `_DEST`. Source corners outside the source image repeat the image: on a
+4 by 4 image, the source points 4 to 7 take the pixels of 0 to 3.
+<!-- src: verification\v82_s7_maptriangle -->
+
+`_SEAMLESS` draws the triangle without the pixels of its right and bottom edges. A triangle with sides of 10 pixels
+covers 55 pixels, and 45 with `_SEAMLESS`. A 10 by 10 square drawn as two triangles covers 100 pixels, and 81, 9 by
+9, with `_SEAMLESS`.
+<!-- src: verification\v82_s7_maptriangle -->
+
 The 3-D form compiles to QB64pe's call; no test runs it, since it draws with OpenGL.
 <!-- src: language/images "Image built-ins that no test runs" -->
 

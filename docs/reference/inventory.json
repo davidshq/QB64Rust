@@ -170,6 +170,18 @@
    "area": "Window, clipboard, system, date and time"
   },
   {
+   "word": "$EXTENSIONS",
+   "kinds": [
+    "metacommand"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "meta-extensions",
+   "batch": 1,
+   "area": "Lines, names, comments, labels, $INCLUDE, the preprocessor"
+  },
+  {
    "word": "$FORMAT",
    "kinds": [
     "metacommand"
@@ -1145,6 +1157,42 @@
    "page": "if",
    "batch": 4,
    "area": "Control flow"
+  },
+  {
+   "word": "ENUM",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "enum",
+   "batch": 6,
+   "area": "Arrays and TYPE"
+  },
+  {
+   "word": "ENUMNAME$",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "enumname-str",
+   "batch": 6,
+   "area": "Arrays and TYPE"
+  },
+  {
+   "word": "ENUMVALID",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "enumvalid",
+   "batch": 6,
+   "area": "Arrays and TYPE"
   },
   {
    "word": "ENVIRON",
@@ -3731,6 +3779,18 @@
    "area": "Images and fonts"
   },
   {
+   "word": "_CLIP",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "put",
+   "batch": 12,
+   "area": "Files"
+  },
+  {
    "word": "_CLIPBOARD$",
    "kinds": [
     "statement",
@@ -4074,6 +4134,18 @@
    "area": "Math and number functions"
   },
   {
+   "word": "_DECODEURL",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "builtins"
+   ],
+   "page": "_decodeurl",
+   "batch": 22,
+   "area": "Network"
+  },
+  {
    "word": "_DEFAULTCOLOR",
    "kinds": [
     "function"
@@ -4281,6 +4353,18 @@
    "area": "Images and fonts"
   },
   {
+   "word": "_DONTWAIT",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "shell",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
+  },
+  {
    "word": "_DROPPEDFILE",
    "kinds": [
     "function"
@@ -4328,6 +4412,18 @@
    "page": "_embedded-str",
    "batch": 21,
    "area": "Data processing, embedded files, logging"
+  },
+  {
+   "word": "_ENCODEURL",
+   "kinds": [
+    "function"
+   ],
+   "sources": [
+    "builtins"
+   ],
+   "page": "_encodeurl",
+   "batch": 22,
+   "area": "Network"
   },
   {
    "word": "_ENVIRONCOUNT",
@@ -4647,6 +4743,18 @@
    "page": "_width",
    "batch": 14,
    "area": "Images and fonts"
+  },
+  {
+   "word": "_HIDE",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "shell",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
   },
   {
    "word": "_HSB32",
@@ -6790,6 +6898,9 @@
   "COM",
   "DECLARE LIBRARY",
   "DEF SEG",
+  "ENUM",
+  "ENUMNAME$",
+  "ENUMVALID",
   "LINE INPUT",
   "ON ERROR",
   "PEN",

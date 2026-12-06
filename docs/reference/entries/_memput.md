@@ -27,6 +27,10 @@ Without it, a variable writes its own bytes, and a string its characters.
   <!-- src: language/mem-blocks "Reading and writing through a block" -->
 - `CALL _MEMPUT(...)` is a compile error, "Command not implemented".
   <!-- src: language/mem-blocks "_MEMPUT and _MEMFILL after CALL" -->
+- A write that runs past the block, such as a LONG at `m.OFFSET + 2` in the block of a LONG, raises error 300,
+  "Memory region out of range". It ends the program even under `ON ERROR`
+  ([When a block stops being valid](../chapters/mem-blocks.md#when-a-block-stops-being-valid)).
+  <!-- src: verification\v82_s9_pairs_80 -->
 
 ## Availability
 

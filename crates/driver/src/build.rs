@@ -472,6 +472,9 @@ pub struct Settings {
     /// The program's fixes (spec `compiler/fixes`): in the build's key, also where no fragment differs (design D4 of
     /// `fixes-switch`).
     pub fixes: qb64rust_base::fixes::Fixes,
+    /// The `[extensions]` default of the program's settings file (spec `compiler/extensions`, "Extensions and the
+    /// build cache"). A file's own `$EXTENSIONS` lines are in its bytes, which the key already holds.
+    pub extensions: qb64rust_base::extensions::Extensions,
     /// A window program of the wasm target: the files its page ships ([`wasm_data`]), each with its path from the
     /// program's folder (OpenSpec change `wasm-window`, design D11). Written after the link, so not in the key.
     pub wasm_files: Vec<(String, PathBuf)>,
@@ -535,10 +538,17 @@ pub fn debug_path(exe: &Path) -> PathBuf {
 /// Builds the executable. The executable is linked inside the build folder (whose name has no spaces, see
 /// [`build_dir`]) and then moved to `exe`. On failure the build folder is kept and the make output is returned.
 pub fn build(roots: &Roots, build: &Path, exe: &Path, quiet: bool, settings: &Settings) -> Result<(), BuildError> {
-    // A wasm build writes two files, and an entry of the cache is one: it neither reuses nor fills the cache.
+    // A wasm build writes two files, and an entry of the cache is one: it neither reuses nor fills the cache. Nor
+    // does a debug build on macOS, whose debug information is a `.dSYM` folder beside the executable.
+    let macos = roots.platform() == Platform::MacOs;
     let cache = std::env::var_os(CACHE_ENV)
-        .filter(|_| !settings.uncached && roots.emsdk.is_none())
+        .filter(|_| !settings.uncached && roots.emsdk.is_none() && !(macos && settings.debug))
         .map(PathBuf::from);
+    // An earlier debug build's `.dSYM` would describe another executable, so every build on macOS removes it.
+    let dsym = dsym_path(exe);
+    if macos {
+        let _ = std::fs::remove_dir_all(&dsym);
+    }
     if settings.debug && settings.optimize && !quiet {
         println!("--debug: OptimizeCppProgram is left out, the program is built without optimisation");
     }
@@ -565,6 +575,30 @@ pub fn build(roots: &Roots, build: &Path, exe: &Path, quiet: bool, settings: &Se
         }
     }
     build_with_make(roots, build, exe, quiet, settings)?;
+    // On macOS the linker leaves the DWARF in the object files and writes only a map of them into the executable;
+    // `dsymutil` gathers it beside the executable, where `lldb` finds it once the build folder is gone (design D5 of
+    // `m8-macos`).
+    if macos && settings.debug {
+        let tool = roots.toolchain.tool(Tool::Dsymutil);
+        let out = Command::new(&tool)
+            .arg(exe)
+            .arg("-o")
+            .arg(&dsym)
+            .output()
+            .map_err(|e| format!("running {}: {e}", tool.display()))?;
+        if !out.status.success() {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the C++ toolchain's messages, shown as they are"
+            )]
+            let stderr = String::from_utf8_lossy(&out.stderr);
+            return Err(BuildError::Other(format!(
+                "{} could not gather the debug information of {}: {stderr}",
+                tool.display(),
+                exe.display()
+            )));
+        }
+    }
     if let Some(dir) = &cache {
         // Keyed again after the build: `make` may have built missing libqb objects. Written under a name of its own
         // and renamed, so a parallel run never copies half a file; a failure only loses the cache entry.
@@ -583,6 +617,13 @@ pub fn build(roots: &Roots, build: &Path, exe: &Path, quiet: bool, settings: &Se
         }
     }
     Ok(())
+}
+
+/// Where `lldb` looks for an executable's debug information on macOS: `<exe>.dSYM` beside it (`hello.dSYM`).
+pub fn dsym_path(exe: &Path) -> PathBuf {
+    let mut name = exe.as_os_str().to_owned();
+    name.push(".dSYM");
+    PathBuf::from(name)
 }
 
 /// Sets a cache entry's modification time to now, so that it shows when the entry was last used: the test runner
@@ -645,6 +686,11 @@ fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
         h.write(b"\0");
     }
     h.write(&settings.fixes.bits().to_le_bytes());
+    // Only when some is on, so that the key of a program with none is as before.
+    if settings.extensions != qb64rust_base::extensions::Extensions::OFF {
+        h.write(b"extensions\0");
+        h.write(&settings.extensions.bits().to_le_bytes());
+    }
     // The program's make flags are in no fragment: `console=1` is the same text with and without a window.
     for flag in &settings.flags {
         h.write(flag.as_bytes());
@@ -805,6 +851,17 @@ pub const OBJECTS_LOCK_ENV: &str = "QB64RUST_OBJECTS_LOCK";
 /// started at once (a downloaded compiler run by a build script) do not build the copy's objects together; git-ignored.
 pub const OBJECTS_LOCK: &str = "objects.lock";
 
+/// Opens the lock file at `path` for [`std::fs::File::lock`] or [`std::fs::File::lock_shared`]: created when
+/// missing, its contents never touched.
+pub(crate) fn open_lock_file(path: &Path) -> std::io::Result<std::fs::File> {
+    std::fs::File::options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+}
+
 /// The goal of the makefile [`lock_objects`] adds: everything `exe` takes from the copy (`QBLIB` and `EXE_LIBS`,
 /// the `Makefile`'s own names) and nothing of the program's own (`qbx.o`, the icon's object, the executable).
 const OBJECTS_MAKEFILE: &str = "# Written by qb64rust: what a build with these flags takes from the copy of libqb.\n\
@@ -832,11 +889,18 @@ fn toolchain_stamps(toolchain: &Found) -> Vec<String> {
     stamps
 }
 
+/// The flags of every C and C++ object on macOS (design D7 of `m8-macos`): no fused multiply-add.
+pub const MACOS_FP_FLAGS: &str = "-ffp-contract=off";
+
 /// What the copy's libqb objects are built with: no flags of the driver (design D1 of `libqb-object-flags`, as
-/// `qb64pe.exe` builds them without `-f:` settings) and the toolchain, by the size and time of each of its
-/// executables. Change the first line when what libqb's objects are built with changes.
+/// `qb64pe.exe` builds them without `-f:` settings), but [`MACOS_FP_FLAGS`] on macOS, and the toolchain, by the size
+/// and time of each of its executables. Change the first line when what libqb's objects are built with changes.
 fn objects_stamp(toolchain: &Found) -> String {
-    let mut text = String::from("qb64rust libqb objects 1: no extra flags\n");
+    let mut text = if toolchain.platform == Platform::MacOs {
+        format!("qb64rust libqb objects 1: {MACOS_FP_FLAGS}\n")
+    } else {
+        String::from("qb64rust libqb objects 1: no extra flags\n")
+    };
     for s in &toolchain_stamps(toolchain) {
         text.push_str(s);
         text.push('\n');
@@ -1197,13 +1261,7 @@ pub fn purge_objects(libqb: &Path) -> Result<(), String> {
     }
     let path = std::env::var_os(OBJECTS_LOCK_ENV).map_or_else(|| libqb.join(OBJECTS_LOCK), PathBuf::from);
     let err = |e: std::io::Error| format!("locking the libqb objects ({}): {e}", path.display());
-    let lock = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&path)
-        .map_err(err)?;
+    let lock = open_lock_file(&path).map_err(err)?;
     lock.lock().map_err(err)?;
     let stamp = libqb.join(OBJECTS_STAMP);
     match std::fs::remove_file(&stamp) {
@@ -1277,13 +1335,7 @@ pub fn sync_wasm_libqb(libqb: &Path, tree: &Path) -> Result<Synced, String> {
     std::fs::create_dir_all(tree).map_err(|e| format!("creating {}: {e}", tree.display()))?;
     let path = tree.join(OBJECTS_LOCK);
     let err = |e: std::io::Error| format!("locking the wasm libqb tree ({}): {e}", path.display());
-    let lock = std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(&path)
-        .map_err(err)?;
+    let lock = open_lock_file(&path).map_err(err)?;
     lock.lock().map_err(err)?;
     let mut wanted = Vec::new();
     sources(libqb, libqb, &mut wanted);
@@ -1353,7 +1405,10 @@ fn sources(base: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
 /// the program's objects, and `--no-insert-timestamp` none into the executable, so the same program built again is the
 /// same bytes, and a test's cache of passes, which keys on them, holds across a rebuild. On Linux neither flag
 /// exists (they are PE's), and `g++` writes no time into an ELF object or executable.
-fn program_makefile(platform: Platform, libqb: &Path, optimize: bool, debug: bool) -> String {
+///
+/// `host` is where `make` runs: on macOS it is Apple's GNU make 3.81, which has no `private` and reads it as a
+/// prerequisite, for a native build and for the wasm target alike ([`private_word`]).
+fn program_makefile(platform: Platform, host: Platform, libqb: &Path, optimize: bool, debug: bool) -> String {
     let level = if debug {
         "-g "
     } else if optimize {
@@ -1361,6 +1416,7 @@ fn program_makefile(platform: Platform, libqb: &Path, optimize: bool, debug: boo
     } else {
         ""
     };
+    let private = private_word(host);
     match platform {
         Platform::Windows => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
@@ -1369,12 +1425,20 @@ fn program_makefile(platform: Platform, libqb: &Path, optimize: bool, debug: boo
              CXXLIBS += -Wl,--no-insert-timestamp\n",
             slash(libqb)
         ),
-        Platform::Linux | Platform::Wasm => format!(
+        Platform::Linux | Platform::Wasm | Platform::MacOs => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
-             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
+             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: {private}CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
             slash(libqb)
         ),
     }
+}
+
+/// `private ` before a target-specific variable, or nothing where `make` runs on macOS: Apple's `make` is GNU make
+/// 3.81, which has no `private` and reads it as a prerequisite ("No rule to make target `private'", the wasm target
+/// on the `macos-15` runner, task 8.4 of `m8-macos`). Without it the flags also reach the two targets'
+/// prerequisites, which are sources (`qbx.cpp`, `embedded.cpp`, the `temp` text files), not libqb's objects.
+fn private_word(host: Platform) -> &'static str {
+    if host == Platform::MacOs { "" } else { "private " }
 }
 
 /// Takes the objects' lock ([`OBJECTS_LOCK_ENV`], else the copy's [`OBJECTS_LOCK`]) and makes the copy's objects
@@ -1408,13 +1472,7 @@ fn lock_objects_at(
     own: bool,
 ) -> Result<Option<std::fs::File>, String> {
     let err = |e: std::io::Error| format!("locking the libqb objects ({}): {e}", path.display());
-    let file = match std::fs::File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-    {
+    let file = match open_lock_file(path) {
         Ok(file) => file,
         Err(_) if own => {
             refresh_objects(libqb, stamp)?;
@@ -1471,6 +1529,53 @@ fn extra_link_args(folder: &Path, extra: &str) -> String {
         .join(" ")
 }
 
+/// The `make` arguments that name the platform and its toolchain, for a build that is not the wasm target's: the
+/// toolchain in the names the `Makefile` gives it (design D2 of `libqb-copy`, D2 of `m7-linux`); a variable given to
+/// `make` overrides the `Makefile`'s `:=`. On Windows with backslashes, as the `Makefile` writes them for `cmd`; on
+/// Linux with `/` and no `windres`. On macOS Apple's tools as `xcrun` named them, and no `OBJCOPY`, since the
+/// `Makefile` strips with the linker's `-s` there (design D3 of `m8-macos`); and no fused multiply-add, in libqb as in
+/// the program, so that `a * b + c` rounds twice as it does on x86-64 (design D7 of `m8-macos`).
+fn toolchain_make_args(toolchain: &Found) -> Vec<String> {
+    let (os, tools): (&str, &[(&str, Tool)]) = match toolchain.platform {
+        Platform::Windows => (
+            "OS=win",
+            &[
+                ("AR", Tool::Ar),
+                ("CC", Tool::Cc),
+                ("CXX", Tool::Cxx),
+                ("OBJCOPY", Tool::Objcopy),
+                ("WINDRES", Tool::Windres),
+            ],
+        ),
+        Platform::Linux => (
+            "OS=lnx",
+            &[
+                ("AR", Tool::Ar),
+                ("CC", Tool::Cc),
+                ("CXX", Tool::Cxx),
+                ("OBJCOPY", Tool::Objcopy),
+            ],
+        ),
+        Platform::MacOs => ("OS=osx", &[("AR", Tool::Ar), ("CC", Tool::Cc), ("CXX", Tool::Cxx)]),
+        Platform::Wasm => unreachable!("a toolchain is the host's (`Platform::toolchain`)"),
+    };
+    let mut args = vec![os.to_string(), "BITS=64".to_string()];
+    for (name, tool) in tools {
+        let path = toolchain.tool(*tool);
+        let shown = if toolchain.platform == Platform::Windows {
+            path.display().to_string().replace('/', "\\")
+        } else {
+            slash(&path)
+        };
+        args.push(format!("{name}={shown}"));
+    }
+    if toolchain.platform == Platform::MacOs {
+        args.push(format!("CXXFLAGS_EXTRA={MACOS_FP_FLAGS}"));
+        args.push(format!("CFLAGS_EXTRA={MACOS_FP_FLAGS}"));
+    }
+    args
+}
+
 fn build_with_make(
     roots: &Roots,
     build: &Path,
@@ -1490,34 +1595,16 @@ fn build_with_make(
     let make = roots.toolchain.tool(Tool::Make);
     let mut cmd = Command::new(&make);
     cmd.arg("-C").arg(&roots.libqb).arg("-j3");
-    // The toolchain in the names the `Makefile` gives it (design D2 of `libqb-copy`, D2 of `m7-linux`); a variable
-    // given to `make` overrides the `Makefile`'s `:=`. On Windows with backslashes, as the `Makefile` writes them for
-    // `cmd`; on Linux with `/` and no `windres`.
     match platform {
-        Platform::Windows => {
-            cmd.args(["OS=win", "BITS=64"]);
-            for (name, tool) in [
-                ("AR", Tool::Ar),
-                ("CC", Tool::Cc),
-                ("CXX", Tool::Cxx),
-                ("OBJCOPY", Tool::Objcopy),
-                ("WINDRES", Tool::Windres),
-            ] {
-                cmd.arg(format!(
-                    "{name}={}",
-                    roots.toolchain.tool(tool).display().to_string().replace('/', "\\")
-                ));
-            }
-        }
-        Platform::Linux => {
-            cmd.args(["OS=lnx", "BITS=64"]);
-            for (name, tool) in [
-                ("AR", Tool::Ar),
-                ("CC", Tool::Cc),
-                ("CXX", Tool::Cxx),
-                ("OBJCOPY", Tool::Objcopy),
-            ] {
-                cmd.arg(format!("{name}={}", slash(&roots.toolchain.tool(tool))));
+        Platform::Windows | Platform::Linux | Platform::MacOs => {
+            cmd.args(toolchain_make_args(&roots.toolchain));
+            // The SDK, which `clang++` started by its own path does not find by itself; a `SDKROOT` the user set
+            // stays.
+            if platform == Platform::MacOs
+                && std::env::var_os("SDKROOT").is_none()
+                && let Some(sdk) = crate::toolchain::macos_sdk()
+            {
+                cmd.env("SDKROOT", sdk);
             }
         }
         // The host's `OS`, which decides how the `Makefile` writes commands and paths, and `WASM=y`, under which
@@ -1535,7 +1622,7 @@ fn build_with_make(
             for (name, tool) in [("AR", &sdk.emar), ("CC", &sdk.emcc), ("CXX", &sdk.empp)] {
                 let shown = match host {
                     Platform::Windows => tool.display().to_string().replace('/', "\\"),
-                    Platform::Linux | Platform::Wasm => slash(tool),
+                    Platform::Linux | Platform::MacOs | Platform::Wasm => slash(tool),
                 };
                 cmd.arg(format!("{name}={shown}"));
             }
@@ -1576,11 +1663,17 @@ fn build_with_make(
     // Held until `make` has ended: shared while the copy's objects are only read, alone while they are built.
     let stamp = match platform {
         Platform::Wasm => wasm_objects_stamp(),
-        Platform::Windows | Platform::Linux => objects_stamp(&roots.toolchain),
+        Platform::Windows | Platform::Linux | Platform::MacOs => objects_stamp(&roots.toolchain),
     };
     let _objects = lock_objects(&cmd, build, &roots.libqb, &stamp, platform == Platform::Wasm)?;
     let program_mk = build.join("program.mk");
-    let mut mk = program_makefile(platform, &roots.libqb, settings.optimize, settings.debug);
+    let mut mk = program_makefile(
+        platform,
+        Platform::host(),
+        &roots.libqb,
+        settings.optimize,
+        settings.debug,
+    );
     if platform == Platform::Wasm {
         let pre_js = build.join("wasm-pre.js");
         std::fs::write(&pre_js, WASM_PRE_JS).map_err(|e| format!("writing {}: {e}", pre_js.display()))?;
@@ -1595,7 +1688,8 @@ fn build_with_make(
         // A web folder is uploaded as it is, so it must not name the folder it was built in (`DECISIONS.md`
         // 2026-11-28). The program's `qbx.cpp` is compiled there, and its `__FILE__` went into the `.wasm`.
         mk.push_str(&format!(
-            "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -ffile-prefix-map={}=.\n",
+            "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: {}CXXFLAGS += -ffile-prefix-map={}=.\n",
+            private_word(Platform::host()),
             slash(build)
         ));
     }
@@ -1707,6 +1801,62 @@ impl std::fmt::Display for BuildError {
 mod tests {
     use super::*;
 
+    /// The make line's platform and toolchain (design D3 and D7 of `m8-macos`): on macOS `OS=osx`, Apple's tools from
+    /// the folders `xcrun` named, no `OBJCOPY`, and no fused multiply-add; Windows and Linux as before.
+    #[test]
+    fn make_line_of_each_platform() {
+        let windows = Found::in_folder(PathBuf::from("C:/tc"), Source::Option, Platform::Windows);
+        assert_eq!(
+            toolchain_make_args(&windows),
+            [
+                "OS=win",
+                "BITS=64",
+                "AR=C:\\tc\\bin\\ar.exe",
+                "CC=C:\\tc\\bin\\gcc.exe",
+                "CXX=C:\\tc\\bin\\c++.exe",
+                "OBJCOPY=C:\\tc\\bin\\objcopy.exe",
+                "WINDRES=C:\\tc\\bin\\windres.exe",
+            ]
+        );
+        let linux = Found::in_folder(PathBuf::from("/opt/tc"), Source::Option, Platform::Linux);
+        assert_eq!(
+            toolchain_make_args(&linux),
+            [
+                "OS=lnx",
+                "BITS=64",
+                "AR=/opt/tc/bin/ar",
+                "CC=/opt/tc/bin/gcc",
+                "CXX=/opt/tc/bin/g++",
+                "OBJCOPY=/opt/tc/bin/objcopy",
+            ]
+        );
+        let d = tempfile::tempdir().unwrap();
+        let xcode = d.path().join("toolchain");
+        std::fs::create_dir_all(&xcode).unwrap();
+        for name in ["ar", "clang", "clang++"] {
+            std::fs::write(xcode.join(name), "").unwrap();
+        }
+        let macos = Found {
+            folder: xcode.clone(),
+            source: Source::System,
+            platform: Platform::MacOs,
+            path: vec![xcode.clone()],
+        };
+        let at = |name: &str| slash(&xcode.join(name));
+        assert_eq!(
+            toolchain_make_args(&macos),
+            [
+                "OS=osx".to_string(),
+                "BITS=64".to_string(),
+                format!("AR={}", at("ar")),
+                format!("CC={}", at("clang")),
+                format!("CXX={}", at("clang++")),
+                "CXXFLAGS_EXTRA=-ffp-contract=off".to_string(),
+                "CFLAGS_EXTRA=-ffp-contract=off".to_string(),
+            ]
+        );
+    }
+
     #[test]
     fn include_comments_lose_their_folder() {
         let js = b"// include: shell.js\n// include: C:/other/build/wasm-pre.js\nvar a = \"// include: x/y\";\n\
@@ -1775,6 +1925,29 @@ mod tests {
         assert_ne!(off, key(Fixes::ALL));
         assert_ne!(off, key(Fixes::OFF.with(Fix::CheckingOnService, true)));
         assert_ne!(key(Fixes::ALL), key(Fixes::ALL.with(Fix::ResumeAfterBlock, false)));
+    }
+
+    /// The `[extensions]` default is in the key (spec `compiler/extensions`, "Extensions and the build cache").
+    #[test]
+    fn build_key_follows_the_extensions() {
+        use qb64rust_base::extensions::{Extensions, Feature, Spelling};
+        let d = tempfile::tempdir().unwrap();
+        let roots = two_roots(d.path());
+        let key = |extensions| {
+            let settings = Settings {
+                extensions,
+                ..Settings::default()
+            };
+            build_key(&roots, d.path(), &settings)
+        };
+        let off = key(Extensions::OFF);
+        let plain = key(Extensions::OFF.with(Feature::Enum, Some(Spelling::Plain)));
+        assert_eq!(off, key(Extensions::OFF));
+        assert_ne!(off, plain);
+        assert_ne!(
+            plain,
+            key(Extensions::OFF.with(Feature::Enum, Some(Spelling::Underscore)))
+        );
     }
 
     /// `--libqb-root` counts only with `internal\c\qbx.cpp`, and the error names the option and the variable (spec
@@ -2005,7 +2178,7 @@ mod tests {
 
     #[test]
     fn the_programs_flags_go_to_its_own_objects() {
-        let mk = program_makefile(Platform::Windows, Path::new("x/libqb"), false, false);
+        let mk = program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), false, false);
         assert!(
             mk.ends_with(
                 "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv \
@@ -2014,16 +2187,30 @@ mod tests {
             "{mk}"
         );
         assert!(
-            program_makefile(Platform::Windows, Path::new("x/libqb"), true, false)
+            program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), true, false)
                 .contains("private CXXFLAGS += -O2 -fwrapv ")
         );
+        let unix = "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
+        let apple = "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
+        let mk = |platform, host| program_makefile(platform, host, Path::new("x/libqb"), false, false);
+        assert!(mk(Platform::Linux, Platform::Linux).ends_with(unix));
+        assert!(mk(Platform::Wasm, Platform::Linux).ends_with(unix));
+        // Apple's GNU make 3.81 has no `private`, for the wasm target too (task 8.4 of `m8-macos`).
+        assert!(mk(Platform::MacOs, Platform::MacOs).ends_with(apple));
+        assert!(mk(Platform::Wasm, Platform::MacOs).ends_with(apple));
     }
 
     /// A debug build: `-g`, and never `-O2`, even with `OptimizeCppProgram` (design D1 of `m5-debug-build-symbols`).
     #[test]
     fn a_debug_build_has_g_and_no_optimisation() {
         for optimize in [false, true] {
-            let mk = program_makefile(Platform::Windows, Path::new("x/libqb"), optimize, true);
+            let mk = program_makefile(
+                Platform::Windows,
+                Platform::Windows,
+                Path::new("x/libqb"),
+                optimize,
+                true,
+            );
             assert!(mk.contains("private CXXFLAGS += -g -fwrapv "), "{mk}");
             assert!(!mk.contains("-O2"), "{mk}");
         }
@@ -2046,6 +2233,15 @@ mod tests {
         let now = std::fs::metadata(&entry).unwrap().modified().unwrap();
         assert!(now > old + std::time::Duration::from_secs(3_600));
         assert_eq!(std::fs::read(&entry).unwrap(), b"x");
+    }
+
+    #[test]
+    fn dsym_beside_the_executable() {
+        assert_eq!(dsym_path(Path::new("out/hello")), PathBuf::from("out/hello.dSYM"));
+        assert_eq!(
+            dsym_path(Path::new("a.b/hello.bin")),
+            PathBuf::from("a.b/hello.bin.dSYM")
+        );
     }
 
     /// A debug build and an unstripped one each have keys of their own.

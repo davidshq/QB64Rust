@@ -150,7 +150,7 @@ fn function_breakpoints_are_the_union_and_the_client_sees_its_own() {
     let set = l.fake.through(&mut l.backend, "setFunctionBreakpoints");
     assert_eq!(
         set["arguments"]["breakpoints"],
-        json!([{"name": "SUB_SHOW"}, {"name": "error", "condition": format!("(int){} != 0", qb64rust_dap::FIRST_ARG)}])
+        json!([{"name": "SUB_SHOW"}, {"name": "_Z5errori", "condition": format!("(int){} != 0", qb64rust_dap::FIRST_ARG)}])
     );
     assert_eq!(l.client.recv()["success"], true);
     let own = l.fake.next_id;

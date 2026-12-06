@@ -604,7 +604,7 @@ impl Emitter<'_> {
             let element = match t {
                 Ty::Bit { width, .. } => format!("({width}/8+1)"),
                 Ty::FixedStr(_) => size.to_string(),
-                numeric_value_types!() | Ty::Str | Ty::User(_) => format!("({size})"),
+                numeric_value_types!() | Ty::Enum(_) | Ty::Str | Ty::User(_) => format!("({size})"),
             };
             out.push(format!(
                 "if (whole_arr_total>(18446744073709551615ull/(uint64){element})) error(257);"

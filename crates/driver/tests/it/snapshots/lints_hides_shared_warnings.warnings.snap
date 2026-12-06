@@ -1,7 +1,11 @@
 ---
 source: crates/driver/tests/it/frontend.rs
+assertion_line: 213
 expression: snap
 ---
-lints_hides_shared_warnings.bas:14:9: warning: this `score` is a new local variable, which hides the `DIM SHARED` one of the main module
-lints_hides_shared_warnings.bas:19:11: warning: this `score` is a new local variable, which hides the `DIM SHARED` one of the main module
-lints_hides_shared_warnings.bas:20:11: warning: `score` is never set, so it is always 0
+lints_hides_shared_warnings.bas:24:9: warning: this `score` is a new local variable, which hides the `DIM SHARED` one of the main module
+lints_hides_shared_warnings.bas:29:11: warning: this `score` is a new local variable, which hides the `DIM SHARED` one of the main module
+lints_hides_shared_warnings.bas:30:11: warning: `score` is never set, so it is always 0
+lints_hides_shared_warnings.bas:37:9: warning: this `score` is a new local variable, which hides the `DIM SHARED` one of the main module
+lints_hides_shared_warnings.bas:45:9: warning: this `score` is a new local variable, which hides the `DIM SHARED` one of the main module
+lints_hides_shared_warnings.bas:50:9: warning: this `cells` is a new local array, which hides the `DIM SHARED` one of the main module

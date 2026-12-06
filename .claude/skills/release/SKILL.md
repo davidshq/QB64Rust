@@ -1,0 +1,117 @@
+---
+name: release
+description: The merge of a branch into main in QB64Rust, and the release it brings - the version question, the review of QB64pe's new commits, the pull request, the release candidate, the clean-machine check, just merge, the tag and the website. Use when the user wants to merge a branch into main, open the pull request for a merge, make a release, or says "release" or "merge to main".
+---
+
+# The merge into `main` and its release
+
+The steps of a merge into `main`, in order. They are project rules, with the same standing as `CLAUDE.md`
+(working rule 7 points here). Each rule names who made it and when; a rule's longer reason is its row in
+`docs\DECISIONS.md`.
+
+All of `CLAUDE.md` still holds. In particular: the user stages and commits (human rule 1, Claude may ask
+through the permission prompt), no Claude attribution in a commit or pull request (human rule 3), check what
+is staged every time (`docs\rules\git.md` rule 13), and large runs go in the suites VM
+(`docs\rules\testing.md`).
+
+## 1. Ask which version the merge brings
+
+**First, before anything else** (user, 2026-11-30). Ask the user which version the merge brings, with the
+panel's view (`docs\rules\panel.md`): what the branch holds since the last tag (`git log v<last>..HEAD`,
+the "Unreleased" sections of `CHANGELOG.md` and `vscode\CHANGELOG.md`) and a recommendation. "No new
+version" is one of the answers; it skips sections 5 and 7 below.
+
+Then, without being asked again, set the version:
+
+- `version` under `[workspace.package]` in `Cargo.toml`;
+- `"version"` in `vscode\package.json` and the two in `vscode\package-lock.json`;
+- `cargo update --workspace --offline`, here and in `fuzz\`, so that `Cargo.lock` and `fuzz\Cargo.lock`
+  change only this project's own crates (check the diff);
+- the heading "Unreleased" in `CHANGELOG.md` and `vscode\CHANGELOG.md` becomes `## <version>`;
+- a `DECISIONS.md` row for the release (user's answer, what it holds).
+
+Search the documents for text that names the coming version ("next release") and fix it. Then say so, and
+the user stages.
+
+*Why:* on 2026-11-30 the merge of 0.4.0 left `package.json` at 0.3.0, because the plan put the change at a
+later step and Claude waited (user: "you need to ask about the version, it should occur when we are starting
+the merge process (before merge begins)").
+
+## 2. Review QB64pe's new commits
+
+At each merge into `main` (user, 2026-11-12):
+
+1. Pull `..\QB64pe-latest` (`git pull --ff-only`; change nothing else there).
+2. Read every commit since the one `docs\todo\STATUS.md` names as last reviewed, merges included. Read the
+   diff or the tests of each commit that touches the language or libqb, not only its title.
+3. Give each commit one result, as `docs\todo\UPSTREAM-REVIEW.md` defines them: same here, wanted (a
+   `SOMEDAY.md` row that names the commit), or not relevant.
+4. Write the review as a new section at the top of `docs\archived\UPSTREAM-REVIEW-completed.md`, in the
+   form of the sections below it. Add the wanted commits to the table of `UPSTREAM-REVIEW.md`.
+5. Update the commit named in `STATUS.md`.
+
+When a wanted commit is taken later, its row leaves that table (user, 2026-11-29).
+
+## 3. The paperwork of the merge
+
+Once per merge, not per change (`docs\rules\documents.md`, user, 2026-10-18): the reviews, and the edits
+of `STATUS.md` beyond "Next" and its known bugs. Bring "Where we are" up to date: the last merge into
+`main` (read `origin/main`, not the local `main`), and what the branch brings. A question left open in
+"Waiting on the user" is put to the user again.
+
+Run `just quick` in the background, read its result from `target\check\run.log`, and say what ran, what
+stood and why. Give the user the files to stage and a commit message (`docs\rules\writing.md` rule 10, read
+from `git diff --cached`).
+
+## 4. Bring `main` in and open the pull request
+
+After the user commits and pushes:
+
+1. `git fetch origin`. If `origin/main` has commits the branch lacks, check for conflicts first
+   (`git merge-tree --write-tree HEAD origin/main`), then merge `origin/main` into the branch. A conflict
+   is resolved by reading both sides; marking a file resolved is `git add`, which needs the user's yes in
+   the permission prompt. Push.
+2. Open the pull request with `gh pr create --base main`. Its description says what the release brings
+   (from the changelogs), the records of the merge, and the steps still to come. No Claude attribution.
+
+## 5. The release candidate and its files
+
+Skipped when the answer was "no new version". Otherwise (user, 2026-12-01):
+
+1. **The candidate, before `just merge`.** With the version committed and the branch pushed, start
+   `gh workflow run release-vsix.yml --ref <branch>`. Started so, it publishes nothing and keeps the six
+   files as the run's artifacts. Watch it in the background.
+2. **Check the six files.** Download the artifacts into a new empty folder under `target\scratch\<date>\`.
+   Scan each for private paths (human rule 2) and run `tools\licenses\check.py`. A fault is fixed on the
+   branch, and the candidate is built again.
+3. **The clean-machine check**, only when packaging, installing or the toolchain download changed since the
+   last release (`git diff --stat v<last> HEAD -- .github/workflows/release-vsix.yml vscode/scripts
+   crates/driver/src/toolchain.rs`). On a Windows VM and a Linux VM with no QB64pe and no toolchain,
+   install the `.vsix` and the compiler download, then build, run and debug a program. Claude does all of
+   it, the VS Code part too: `code --install-extension` with the candidate's `.vsix`, then the extension's
+   integration tests against it (`npm run test:integration:first-run` for the toolchain offer and
+   download). A download runs where downloads work: Windows Sandbox, not a Hyper-V VM
+   (`docs\rules\testing.md`). Claude asks the user only for what no test shows, and says what that is
+   (user, 2026-12-06). On macOS, which the project has no machine for, a person with a Mac on Apple
+   silicon does the same (OpenSpec change `m8-macos`, design D9). When a check is skipped, the release
+   notes say so.
+
+## 6. `just merge`, then the merge
+
+Claude starts `just merge` in a worktree of the commit that will be tagged, after saying how long it will
+take: read the durations of the last runs from `python tools/check/check.py status` (user, 2026-12-06). So
+every change of the merge, documents too, is committed before it starts. Read the result from its log; a failure is run again alone before it is treated as real
+(`STATUS.md`, "Flaky tests"). Fill in "Numbers at the last full runs" in `STATUS.md` from it.
+
+Then the merge of the pull request into `main`. Never merge it without the user's word.
+
+## 7. The tag, the release and the website
+
+Skipped when the answer was "no new version".
+
+1. **The tag.** The user pushes `v<version>` on the commit that passed `just merge`, since
+   `release-vsix.yml` does not repeat the integration tests on a tag. Pushing a tag publishes, so it stays
+   the user's step.
+2. **Check the release.** Check that the GitHub release has its six files and its notes.
+3. **The website.** Publish `..\qb64rust-website` at the tag (`gh workflow run pages.yml -f
+   qb64rust_ref=v<version>`, in that repo), so that the site describes what people download.

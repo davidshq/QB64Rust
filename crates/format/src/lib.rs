@@ -93,14 +93,16 @@ pub fn format_lines(
 ) -> Vec<Vec<Vec<u8>>> {
     let bytes = &map.file(file).bytes;
     let ranges = line_ranges(bytes);
+    let tree = parsed.trees.iter().find(|t| t.file == file);
     let f = fmt::Fmt {
         map,
         program,
         file,
         settings,
         complete,
+        extensions: tree.map_or(qb64rust_base::extensions::Extensions::OFF, |t| t.extensions),
     };
-    let plans = match parsed.trees.iter().find(|t| t.file == file) {
+    let plans = match tree {
         Some(tree) => f.plan(tree.root(), &ranges),
         None => Vec::new(),
     };

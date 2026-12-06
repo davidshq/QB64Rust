@@ -13,9 +13,11 @@ Each source file of a program SHALL have one encoding, UTF-8 or code page 437, f
 1. the file's own `'$ENCODING` line;
 2. the `encoding` key of the `[project]` table of the program's `qb64rust.toml`, when the file is in the
    settings file's folder or a folder below it;
-3. code page 437.
+3. UTF-8 when that table holds `edition = "next"`, or the command line gives `--edition next` (spec
+   `compiler/editions`), for a file in the same folders;
+4. code page 437.
 
-A file's encoding SHALL NOT pass to the files it includes: each included file is decided by the same three
+A file's encoding SHALL NOT pass to the files it includes: each included file is decided by the same four
 steps.
 
 #### Scenario: Nothing declared
@@ -34,6 +36,14 @@ steps.
 #### Scenario: A file outside the project's folder
 - **WHEN** the project's key is `"utf-8"` and `main.bas` includes a library's file from the compiler's folder
 - **THEN** that file is read as code page 437 unless it has its own line
+
+#### Scenario: The next edition
+- **WHEN** `qb64rust.toml` holds `[project]` and `edition = "next"`, and no `encoding` key
+- **THEN** the project's files are UTF-8
+
+#### Scenario: The next edition with the old encoding
+- **WHEN** `qb64rust.toml` holds `edition = "next"` and `encoding = "cp437"` under `[project]`
+- **THEN** the project's files are code page 437
 
 ### Requirement: The $ENCODING line
 A file SHALL declare its encoding with a comment that starts with `'$ENCODING:` followed by `UTF8` or `CP437`,

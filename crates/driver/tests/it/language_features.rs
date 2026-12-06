@@ -12,7 +12,7 @@ use qb64rust_lsp::encoding::Encoding;
 use qb64rust_lsp::index::{EntryKind, Indexed, SymbolIndex};
 use qb64rust_lsp::rename;
 use qb64rust_lsp::uri::from_path;
-use qb64rust_lsp::{Hooks, no_project_encoding};
+use qb64rust_lsp::{Hooks, no_project_defaults};
 use qb64rust_syntax::ParsedProgram;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -294,7 +294,7 @@ fn hover_scenarios() {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Client::start(dir.path());
     let p = dir.path().join("p.bas");
-    let text = "CONST LIMIT = 10\na$ = \"hello\"\nx$ = LEFT$(a$, 2)\nFOR i = 1 TO LIMIT\nNEXT\nhealth = _CLAMP(health, 0, 100)\nKEY OFF\na\nSUB a\n    DIM n AS _UNSIGNED LONG\n    n = 3\nEND SUB\n";
+    let text = "CONST LIMIT = 10\na$ = \"hello\"\nx$ = LEFT$(a$, 2)\nFOR i = 1 TO LIMIT\nNEXT\nhealth = _CLAMP(health, 0, 100)\nKEY OFF\na\n\n' Counts *up*.\n'------\nREM to three\nSUB a\n    DIM n AS _UNSIGNED LONG\n    n = 3\nEND SUB\n";
     c.open(&p, text);
     let n = c.hover(&p, text, "n = 3", 0).unwrap();
     assert_eq!(n, "```qb64\nn AS _UNSIGNED LONG\n```\nLocal to `SUB a`.");
@@ -304,8 +304,16 @@ fn hover_scenarios() {
         limit,
         "```qb64\nCONST LIMIT = 10\n```\nConstant, `_INTEGER64`, in the main module."
     );
+    // "A procedure's comments": the comment lines above its header, a line of only signs left out.
+    let a = c.hover(&p, text, "a\n\n", 0).unwrap();
+    assert!(a.contains("SUB a"), "{a}");
+    assert!(a.ends_with("\n\nCounts \\*up\\*\\.  \nto three"), "{a}");
     let left = c.hover(&p, text, "LEFT$", 0).unwrap();
     assert!(left.contains("Left$(STRING, LONG) AS STRING"), "{left}");
+    assert!(
+        left.ends_with("[Language reference](https://davidshq.github.io/qb64rust-website/docs/reference/left-str/)"),
+        "{left}"
+    );
     let clamp = c.hover(&p, text, "_CLAMP", 0).unwrap();
     assert!(clamp.contains("_Clamp("), "{clamp}");
     assert!(clamp.contains("holds a value between two bounds"), "{clamp}");
@@ -315,6 +323,100 @@ fn hover_scenarios() {
     assert_eq!(c.hover(&p, text, "1 TO", 0), None);
     assert_eq!(c.hover(&p, text, "OFF", 0), None);
     c.shutdown();
+}
+
+/// "Quick fix for a language extension" (spec `editor/language-server`) on the error the compiler itself publishes
+/// for `ENUM` in a file without the line, so that a change of the error's wording that breaks the fix fails here.
+#[test]
+fn quick_fix_of_the_compilers_error() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let p = dir.path().join("p.bas");
+    c.open(&p, "ENUM Hue\nRed\nEND ENUM\n");
+    let uri = from_path(&p);
+    let r = c.request("qb64rust/check", json!({ "uri": uri }));
+    assert!(r.response_result.is_ok());
+    let published = c
+        .notes
+        .iter()
+        .rev()
+        .find(|n| n.method == "textDocument/publishDiagnostics" && n.params["uri"] == uri.as_str())
+        .expect("the check's diagnostics")
+        .params["diagnostics"]
+        .clone();
+    let error = published
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|d| d["range"]["start"]["line"] == 0)
+        .unwrap_or_else(|| panic!("no error at `ENUM`: {published}"))
+        .clone();
+    let params = json!({
+        "textDocument": { "uri": uri },
+        "range": error["range"],
+        "context": { "diagnostics": [error] },
+    });
+    let actions = c.request("textDocument/codeAction", params).response_result.unwrap();
+    let fix = actions
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["kind"] == "quickfix")
+        .unwrap_or_else(|| panic!("no quick fix: {actions}"));
+    assert_eq!(fix["title"], "Add the line `$EXTENSIONS:ENUM`");
+    assert_eq!(fix["edit"]["changes"][uri.as_str()][0]["newText"], "$EXTENSIONS:ENUM\n");
+    c.shutdown();
+}
+
+/// "The language server uses the edition" (spec `compiler/editions`): in a folder whose `qb64rust.toml` holds
+/// `edition = "next"`, an undeclared variable is an error of the check; with `explicit = false` too, it is not. An
+/// unknown edition is the settings file's error, named with its line.
+#[test]
+fn undeclared_variable_in_a_next_project() {
+    let root = tempfile::tempdir().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let p = dir.path().join("p.bas");
+    let uri = from_path(&p);
+    let errors = |toml: &str| {
+        std::fs::write(dir.path().join("qb64rust.toml"), toml).unwrap();
+        let mut c = Client::start(root.path());
+        c.open(&p, "x = 1\nPRINT x\n");
+        assert!(
+            c.request("qb64rust/check", json!({ "uri": uri }))
+                .response_result
+                .is_ok()
+        );
+        let published = c
+            .notes
+            .iter()
+            .rev()
+            .find(|n| n.method == "textDocument/publishDiagnostics" && n.params["uri"] == uri.as_str())
+            .expect("the check's diagnostics")
+            .params["diagnostics"]
+            .clone();
+        c.shutdown();
+        published
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["severity"] == 1)
+            .map(|d| d["message"].as_str().unwrap_or("").to_string())
+            .collect::<Vec<_>>()
+    };
+    let next = errors("[project]\nedition = \"next\"\n");
+    assert!(
+        next.iter().any(|m| m.contains("variable `x` (SINGLE) is not declared")),
+        "{next:?}"
+    );
+    let off = errors("[project]\nedition = \"next\"\nexplicit = false\n");
+    assert!(off.is_empty(), "{off:?}");
+    // An edition this compiler does not know is the settings file's error, at its line.
+    let bad = errors("[project]\nedition = \"2027\"\n");
+    assert!(
+        bad.iter()
+            .any(|m| m.starts_with("qb64rust.toml:2: the value of `edition`")),
+        "{bad:?}"
+    );
 }
 
 /// "Answers from the document's program" (OpenSpec change `include-file-program`, task 5.3): an include file open
@@ -476,7 +578,7 @@ fn slice_indexed(program: &str) -> (Analysis, SymbolIndex) {
         &HashMap::new(),
         &root,
         Encoding::DEFAULT,
-        no_project_encoding,
+        no_project_defaults,
     );
     let index = index_for_server(&a.map, &a.parsed, Some(&base), &root);
     (a, index)
@@ -741,6 +843,137 @@ fn completion_scenarios() {
     c.shutdown();
 }
 
+/// Spec `editor/language-server`, the enums (OpenSpec change `extensions-switch-enum`, task 4.2): the outline and
+/// folding, hover on a member, references and definition of a member named in another member's value and of an
+/// enum from every place its name is written, the renames, and completion.
+#[test]
+fn enum_scenarios() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:ENUM\nENUM Level\n    Low\n    High = Low + 16\n    Top = High * 2\nEND ENUM\n\
+                ENUM Side\n    None\n    Union\nEND ENUM\nDIM s AS Side, n AS LONG, x AS Level\nDIM cash(Side) AS LONG\n\
+                x = Level.Low\ns = Side.Union\ns = Side(n)\nIF ENUMVALID(Side, n) THEN PRINT\n\
+                FOR EACH s IN Side: NEXT\nSELECT CASE s\n    CASE Side.None\n    CASE ELSE\nEND SELECT\n\
+                SUB Total (a(Side) AS LONG)\nEND SUB\nFUNCTION Other (y AS Side) AS Side\n    Other = y\nEND FUNCTION\n";
+    c.open(&f, text);
+    // "Hover on a member" (here `Top = 32`) and on an enum.
+    let top = c.hover(&f, text, "Top", 0).unwrap();
+    assert_eq!(top, "```qb64\nLevel.Top = 32\n```\nMember of `ENUM Level`.");
+    let side = c.hover(&f, text, "Side", 0).unwrap();
+    assert!(
+        side.contains("ENUM Side\n    None = 0\n    Union = 1\nEND ENUM"),
+        "{side}"
+    );
+    let var = c.hover(&f, text, "s AS", 0).unwrap();
+    assert!(var.contains("s AS Side"), "{var}");
+    // "A member named in another member's value".
+    let refs = c.references(&f, text, "Low", 0, true);
+    assert_eq!(
+        refs,
+        [p("p.bas", 2, 4), p("p.bas", 3, 11), p("p.bas", 12, 10)],
+        "{refs:?}"
+    );
+    assert_eq!(c.definition(&f, text, "Low +", 0), Some(p("p.bas", 2, 4)));
+    // "Every place an enum's name is written": the block, AS, a dimension, `Side.Union`, `Side(n)`, `ENUMVALID`, `FOR
+    // EACH`, `SELECT`'s `CASE`, a parameter's dimension, and both of the FUNCTION line.
+    let refs = c.references(&f, text, "Side", 0, true);
+    assert_eq!(refs.len(), 11, "{refs:?}");
+    assert_eq!(c.definition(&f, text, "Side", 5), Some(p("p.bas", 6, 5)));
+    // Rename: a member, a member in a value, an enum that declares arrays.
+    let edits = c.rename(&f, text, "Low", 0, "Base").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.contains("    Base\n    High = Base + 16\n") && renamed.contains("x = Level.Base\n"),
+        "{renamed}"
+    );
+    let edits = c.rename(&f, text, "Side", 0, "Army").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.contains("DIM cash(Army) AS LONG") && renamed.contains("SUB Total (a(Army) AS LONG)"),
+        "{renamed}"
+    );
+    assert!(
+        renamed.contains("FUNCTION Other (y AS Army) AS Army") && renamed.contains("s = Army.Union"),
+        "{renamed}"
+    );
+    // The outline: each enum with its members.
+    let r = c.request(
+        "textDocument/documentSymbol",
+        json!({ "textDocument": { "uri": from_path(&f) } }),
+    );
+    let symbols = r.response_result.unwrap();
+    let level = symbols
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "Level")
+        .unwrap();
+    let children: Vec<&str> = level["children"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(children, ["Low", "High", "Top"]);
+    // Folding: the two blocks and the `FOR EACH` loop... which stands on one line, so the `SELECT` block.
+    let r = c.request(
+        "textDocument/foldingRange",
+        json!({ "textDocument": { "uri": from_path(&f) } }),
+    );
+    let folds: Vec<(u64, u64)> = r
+        .response_result
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["startLine"].as_u64().unwrap(), r["endLine"].as_u64().unwrap()))
+        .collect();
+    assert!(folds.contains(&(1, 4)) && folds.contains(&(6, 8)), "{folds:?}");
+    c.shutdown();
+}
+
+/// Spec `editor/language-server`, "Enums in completion": the members after an enum's name and a dot, an enum's
+/// members first in a `CASE` of a `SELECT CASE` over it, and the extension's words in the document's spelling only.
+#[test]
+fn enum_completion() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:ENUM\nENUM Hue\n    Red\n    Green\nEND ENUM\nDIM c AS Hue\nc = Hue.Red\n\
+                SELECT CASE c\n    CASE Hue.Red\n    CASE ELSE\nEND SELECT\n";
+    c.open(&f, text);
+    assert!(c.hover(&f, text, "Hue.Red", 0).is_some());
+    let mut items = c.complete(&f, text, "Hue.Red", 0, 4);
+    items.sort();
+    assert_eq!(items, [("Green".to_string(), 20), ("Red".to_string(), 20)]);
+    let items = c.complete(&f, text, "CASE Hue", 0, 5);
+    let first: Vec<&str> = items.iter().take(2).map(|(l, _)| l.as_str()).collect();
+    assert_eq!(first, ["Hue.Red", "Hue.Green"], "{items:?}");
+    let items = c.complete(&f, text, "c = Hue", 0, 4);
+    assert_eq!(items[0].0, "Hue.Red", "after `=` of a variable of the enum: {items:?}");
+    assert!(items.iter().any(|(l, k)| l == "ENUM" && *k == KEYWORD), "{items:?}");
+    assert!(items.iter().any(|(l, _)| l == "ENUMNAME$"), "{items:?}");
+    // The underscore spelling, and none with the extension off.
+    let g = dir.path().join("q.bas");
+    let text = "$EXTENSIONS:_ENUM\nx = 1\n";
+    c.open(&g, text);
+    assert!(c.hover(&g, text, "x", 0).is_some());
+    let items = c.complete(&g, text, "x", 0, 0);
+    assert!(
+        items.iter().any(|(l, _)| l == "_ENUM") && items.iter().any(|(l, _)| l == "_ENUMVALID"),
+        "{items:?}"
+    );
+    assert!(!items.iter().any(|(l, k)| l == "ENUM" && *k == KEYWORD), "{items:?}");
+    let h = dir.path().join("r.bas");
+    let text = "y = 1\n";
+    c.open(&h, text);
+    assert!(c.hover(&h, text, "y", 0).is_some());
+    let items = c.complete(&h, text, "y", 0, 0);
+    assert!(!items.iter().any(|(l, _)| l == "ENUM" || l == "_ENUM"), "{items:?}");
+    c.shutdown();
+}
+
 /// Design D7: after `p.` for a variable of a user type, that type's members alone; after a dot on anything else,
 /// nothing.
 #[test]
@@ -878,7 +1111,7 @@ fn rename_every_symbol_of_the_slice_programs() {
             &open,
             &root,
             Encoding::DEFAULT,
-            no_project_encoding,
+            no_project_defaults,
         );
         let path = qb64rust_lsp::uri::to_path(&main_info.uri).unwrap();
         let disk = Some((path.as_path(), root.as_path()));

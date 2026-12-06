@@ -28,6 +28,18 @@ From the built-in table (`tools\builtins\builtins.json`).
 In a binary file, a `GET` at or past the end sets `EOF`.
 <!-- src: language/record-files "The position in a binary file" -->
 
+A file read `FOR INPUT` ends at the byte `CHR$(26)`, the old end-of-file mark. `LINE INPUT` and `INPUT` read up
+to it, `EOF` is then -1, and a further read raises error 62, "Input past end of file". `INPUT$` past it raises
+error 62 too, and gives NUL bytes for the characters it could not read. One exception: when `CHR$(26)` is the
+file's first byte, `EOF` is 0 until the first read. `FOR BINARY` reads `CHR$(26)` as any other byte.
+<!-- src: verification\v82_h2_eof_chr26; read: libqb\internal\c\libqb.cpp:13331-13364 -->
+
+On a network handle, `EOF` follows the last `GET`. On a TCP/IP connection it is -1 after a `GET` of a number or
+fixed-length string found fewer bytes than it needs, and 0 after any other `GET`. On an HTTP handle it is -1
+after such a short `GET` and 0 after one that read. After a `GET` of a variable-length string, it is -1 only once
+the response has arrived in full and all of it has been read.
+<!-- src: read: libqb\internal\c\libqb.cpp:16956-17000 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

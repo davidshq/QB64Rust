@@ -43,7 +43,7 @@ impl Fmt<'_> {
     /// What a statement does to `controllevel`, `lhscontrollevel`, `definingtype` and `declaringlibrary`.
     fn effect(&self, n: Node<'_>, pass: &mut Pass, level: &mut LineLevel) {
         match n.kind() {
-            ForHeader | DoHeader | WhileHeader => pass.level += 1,
+            ForHeader | ForEachHeader | DoHeader | WhileHeader => pass.level += 1,
             NextStmt => {
                 let vars = n.child_nodes().count().max(1);
                 pass.level -= i32::try_from(vars).unwrap_or(1);
@@ -63,7 +63,8 @@ impl Fmt<'_> {
                     *open = true;
                 }
             }
-            TypeHeader => pass.defining_type = 1,
+            // An `ENUM` block is indented as a `TYPE` block is (design D10 of `extensions-switch-enum`).
+            TypeHeader | EnumHeader => pass.defining_type = 1,
             DeclareLibraryHeader => pass.declaring_library = 1,
             MetaStmt => self.meta_effect(n, pass, level),
             _ => {}
@@ -82,7 +83,7 @@ impl Fmt<'_> {
                 }
                 pass.level -= 1;
             }
-            (BlockEnd, TypeBlock) => pass.defining_type = 0,
+            (BlockEnd, TypeBlock | EnumBlock) => pass.defining_type = 0,
             (BlockEnd, DeclareLibraryBlock) => pass.declaring_library = 0,
             (ProcHeader, ProcDef) if self.settings.indent_subs => pass.level += 1,
             (ProcEnd, ProcDef) if self.settings.indent_subs => pass.level -= 1,

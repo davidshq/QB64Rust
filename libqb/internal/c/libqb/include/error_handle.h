@@ -2,6 +2,7 @@
 #define INCLUDE_LIBQB_ERROR_HANDLE_H
 
 #include "qbs.h"
+#include <atomic>
 #include <stdint.h>
 
 void error(int32_t error_number);
@@ -13,7 +14,7 @@ void libqb_check_stack();
 //
 // Some spots edit this directly to clear/restore an error, those sites should
 // be examined for the best solution.
-extern uint32_t new_error;
+extern std::atomic<uint32_t> new_error;
 extern uint32_t error_err;
 extern uint32_t error_occurred;
 extern uint32_t error_goto_line;

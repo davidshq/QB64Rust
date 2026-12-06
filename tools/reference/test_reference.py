@@ -157,8 +157,22 @@ class OpenGl(unittest.TestCase):
 
     def test_the_table_reads_the_repository_s_list(self):
         block = r.gl_block()
-        self.assertIn("| `_glViewport` | SUB | LONG, LONG, LONG, LONG | error 270 |", block)
+        self.assertIn(
+            "| [`_glViewport`](https://learn.microsoft.com/en-us/windows/win32/opengl/glviewport) | Sets the viewport: "
+            "the rectangle of the window that drawing maps to. | SUB | LONG, LONG, LONG, LONG | error 270 |",
+            block,
+        )
         self.assertIn("337 routines", block)
+        self.assertIn("(https://learn.microsoft.com/en-us/windows/win32/opengl/glindex-functions)", block)
+
+    def test_a_routine_takes_its_family_s_summary(self):
+        summaries = {"glColor": "color", "glColorMask": "mask", "glMap1": "map", "glEnd": "end"}
+        self.assertEqual(r.gl_summary("glColor3ubv", summaries), "color")
+        self.assertEqual(r.gl_summary("glColorMask", summaries), "mask")
+        self.assertEqual(r.gl_summary("glMap1d", summaries), "map")
+        self.assertEqual(r.gl_summary("glEnd", summaries), "end")
+        self.assertIsNone(r.gl_summary("glColorPointer", summaries))
+        self.assertIsNone(r.gl_summary("glEndList", summaries))
 
 
 class Appendices(unittest.TestCase):
@@ -177,6 +191,56 @@ class Appendices(unittest.TestCase):
         index = r.index_md(r.inventory())
         for file, title in r.APPENDICES:
             self.assertIn(f"[{title}]({file})", index)
+
+
+class LookupTables(unittest.TestCase):
+    """The appendices of types, key codes and code page 437 (studies\\58 R4) read their sources rightly."""
+
+    def test_the_types_program(self):
+        rows = {row[0]: row for row in r.type_rows()}
+        self.assertEqual(rows["INTEGER"], ["INTEGER", "%", "2", "32767", "-32768"])
+        self.assertEqual(rows["_BIT"][2], "-")
+        self.assertEqual(len(rows), 17)
+
+    def test_the_c_types(self):
+        types = dict(r.c_types())
+        self.assertEqual(types["LONG"], "int32_t")
+        self.assertEqual(types["_OFFSET"], "intptr_t")
+        self.assertEqual(types["_FLOAT"], "long double")
+        self.assertEqual(set(types), set(r.TY_NAMES.values()))
+
+    def test_the_scan_code_table_is_read_by_position(self):
+        rows = r.scancode_rows()
+        consts = r.keyboard_constants()
+        # libqb finds a key that types no character at row 256 plus its code's high byte, and the keypad at 512.
+        self.assertEqual(rows[256 + (consts["QBKC_F1"] >> 8)][:2], [59, 0x3B])
+        self.assertEqual(rows[256 + (consts["QBKC_F11"] >> 8)][:2], [133, 0x57])
+        self.assertEqual(rows[512][:3], [512, 0x52, 0x5200])
+        self.assertEqual(rows[ord("a")][2:6], [0x61, 0x61, 0x01, 0x1E00])
+        self.assertTrue(all(len(row) == 10 for row in rows))
+
+    def test_the_key_codes(self):
+        self.assertIn(("F1", 15104), r.direct_keys())
+        self.assertIn(("LeftShift", 100304), r.direct_keys())
+        cases, off = r.keypad_keyhit()
+        self.assertEqual(cases[100000 + 266], 46)
+        self.assertEqual(off[0], 82 << 8)
+        self.assertIn((["Escape"], 1), r.dos_scancodes())
+        self.assertEqual(r.inkey_text(0x3B00), "0, 59")
+        self.assertEqual(r.inkey_text(97), "97")
+        self.assertEqual(r.inkey_text(0), "")
+
+    def test_the_inkey_table_agrees_with_the_screen_program(self):
+        # tests\corpus\screen\k07_inkey_modifiers measured these with QB64pe.
+        keys = r.keys_md()
+        self.assertIn("| `A` | 97 | 65 | 1 | 0, 30 |", keys)
+        self.assertIn("| F1 | 0, 59 | 0, 84 | 0, 94 | 0, 104 |", keys)
+        self.assertIn("| Up | 0, 72 | 0, 72 | 0, 141 | 0, 152 |", keys)
+
+    def test_code_page_437(self):
+        codes = r.cp437_table()
+        self.assertEqual(len(codes), 256)
+        self.assertEqual((codes[1], codes[65], codes[255]), (0x263A, 0x41, 0xA0))
 
 
 class Sources(unittest.TestCase):
@@ -324,6 +388,241 @@ class Pages(unittest.TestCase):
         found = r.overlap(wiki)
         self.assertTrue(any("shares 10 words" in p for p in found), found)
         self.assertTrue(any("shares 6 lines" in p for p in found), found)
+
+
+GOOD_RECIPE = (
+    "# Say hello\n\nThe program prints a greeting.\n\n"
+    "<!-- begin generated: recipe:say-hello -->\n<!-- end generated -->\n\n"
+    "## How it works\n\n`PRINT` writes a line.\n\n"
+    "## Tips\n\nA tip with a source.\n<!-- src: verification\\v20_c_string_edges -->\n"
+)
+
+
+class Guide(unittest.TestCase):
+    """The guide's check (OpenSpec change guide-cookbook), on a guide written for the test."""
+
+    def setUp(self):
+        scratch = r.REPO / "target" / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="guide-tests-", dir=scratch))
+        base = self.tmp.relative_to(r.REPO)
+        self.cookbook = self.tmp / "guide" / "cookbook"
+        self.cookbook.mkdir(parents=True)
+        self.recipes = self.tmp / "recipes"
+        self.recipes.mkdir()
+        (self.recipes / "say-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "hello"\nEND\n')
+        (self.recipes / "say-hello.output").write_bytes(b"hello\r\n")
+        (self.tmp / "guide" / "README.md").write_text("# Guide\n\n- [Say hello](cookbook/say-hello.md)\n")
+        self.patch = mock.patch.multiple(
+            r, GUIDE=base / "guide", RECIPES=base / "recipes", TUTORIAL=base / "tutorial"
+        )
+        self.patch.start()
+        self.reqs = r.source_requirements()
+
+    def tearDown(self):
+        self.patch.stop()
+        shutil.rmtree(self.tmp)
+
+    def problems(self, text, render=True):
+        path = self.cookbook / "say-hello.md"
+        path.write_text(r.refresh_guide_page(text) if render else text, encoding="utf-8")
+        return r.check_guide(self.reqs, set())
+
+    def test_a_good_recipe_shows_its_program_and_output(self):
+        self.assertEqual(self.problems(GOOD_RECIPE), [])
+        text = (self.cookbook / "say-hello.md").read_text(encoding="utf-8")
+        self.assertIn('PRINT "hello"', text)
+        self.assertNotIn("$CONSOLE:ONLY", text)
+        self.assertIn("Output:\n\n```text\nhello\n```", text)
+
+    def test_a_window_recipe_names_its_keys_instead_of_an_empty_output(self):
+        (self.recipes / "say-hello.output").write_bytes(b"")
+        (self.recipes / "say-hello.screen").write_text("screen-state 1\n")
+        (self.recipes / "say-hello.keys").write_text("# two keys\nkey right\nkey esc\n")
+        self.problems(GOOD_RECIPE)
+        text = (self.cookbook / "say-hello.md").read_text(encoding="utf-8")
+        self.assertNotIn("Output:", text)
+        self.assertIn("compares the screen it leaves with QB64pe's, after it presses `right`, `esc`.", text)
+
+    def test_a_program_edited_after_render(self):
+        self.problems(GOOD_RECIPE)
+        (self.recipes / "say-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "bye"\nEND\n')
+        found = r.check_guide(self.reqs, set())
+        self.assertTrue(any("out of date" in p for p in found), found)
+
+    def test_a_recipe_with_no_program(self):
+        found = self.problems(GOOD_RECIPE.replace("recipe:say-hello", "recipe:no-such-recipe"))
+        self.assertTrue(any("recipe no-such-recipe has no program" in p for p in found), found)
+        self.assertTrue(any("no page of the guide shows it" in p for p in found), found)
+
+    def test_a_tip_without_a_source_and_a_todo(self):
+        found = self.problems(GOOD_RECIPE.replace("<!-- src: verification\\v20_c_string_edges -->", "TODO"))
+        self.assertTrue(any("under Tips names no source" in p for p in found), found)
+        self.assertTrue(any("TODO" in p for p in found), found)
+
+    def test_how_it_works_needs_no_source(self):
+        found = self.problems(GOOD_RECIPE.replace("## Tips\n\nA tip with a source.\n<!-- src: verification\\v20_c_string_edges -->\n", ""))
+        self.assertEqual(found, [])
+
+    def test_a_tip_whose_source_does_not_exist(self):
+        found = self.problems(GOOD_RECIPE.replace("v20_c_string_edges", "v20_c_nothing"))
+        self.assertTrue(any("no file" in p for p in found), found)
+
+    def test_a_link_that_leads_nowhere(self):
+        found = self.problems(GOOD_RECIPE.replace("`PRINT` writes", "[`PRINT`](no-such-page.md) writes"))
+        self.assertTrue(any("leads nowhere" in p for p in found), found)
+
+    def test_a_recipe_missing_from_the_index(self):
+        (self.tmp / "guide" / "README.md").write_text("# Guide\n\nNo recipes yet.\n")
+        found = self.problems(GOOD_RECIPE)
+        self.assertTrue(any("not listed in" in p for p in found), found)
+
+    def test_overlap_finds_a_copied_recipe(self):
+        wiki = self.tmp / "wiki"
+        wiki.mkdir()
+        (wiki / "1_PRINT.wikitext").write_text(
+            "{{CodeStart}}\n{{Cl|PRINT}} 1\n{{Cl|PRINT}} 2\n{{Cl|PRINT}} 3\n{{Cl|PRINT}} 4\n"
+            "{{Cl|PRINT}} 5\n{{Cl|PRINT}} 6\n{{CodeEnd}}\n",
+            encoding="utf-8",
+        )
+        self.problems(GOOD_RECIPE)
+        self.assertFalse(any("say-hello" in p for p in r.overlap(wiki)))
+        (self.recipes / "say-hello.bas").write_text("PRINT 1\nPRINT 2\nPRINT 3\nPRINT 4\nPRINT 5\nPRINT 6\n")
+        found = r.overlap(wiki)
+        self.assertTrue(any("say-hello.bas: shares 6 lines" in p for p in found), found)
+
+
+def chapter(title, prog, quoted, new_words, last):
+    return (
+        f"# {title}\n\nThe reader makes something.\n\n## A step\n\nAdd this line:\n\n```qb64\n{quoted}\n```\n\n"
+        f"## The whole program\n\n<!-- begin generated: tutorial:{prog} -->\n<!-- end generated -->\n\n"
+        f"## Try it yourself\n\n- Change the text.\n\n## New words\n\n{new_words}\n\n{last}\n"
+    )
+
+
+class Tutorial(unittest.TestCase):
+    """The tutorial's check (OpenSpec change guide-tutorial), on two chapters written for the test."""
+
+    def setUp(self):
+        scratch = r.REPO / "target" / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="tutorial-tests-", dir=scratch))
+        base = self.tmp.relative_to(r.REPO)
+        self.pages = self.tmp / "guide" / "tutorial"
+        self.pages.mkdir(parents=True)
+        self.progs = self.tmp / "tutorial"
+        self.progs.mkdir()
+        (self.tmp / "recipes").mkdir()
+        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "hello"\nEND\n')
+        (self.progs / "c01-hello.output").write_bytes(b"hello\r\n")
+        (self.progs / "c02-count.bas").write_text(
+            "$CONSOLE:ONLY\nDIM n AS INTEGER\nFOR n = 1 TO 3\n    PRINT n\nNEXT\nEND\n"
+        )
+        (self.progs / "c02-count.output").write_bytes(b" 1\r\n 2\r\n 3\r\n")
+        self.index("01-first.md", "02-count.md")
+        self.patch = mock.patch.multiple(
+            r, GUIDE=base / "guide", RECIPES=base / "recipes", TUTORIAL=base / "tutorial"
+        )
+        self.patch.start()
+        self.reqs = r.source_requirements()
+        self.one = chapter(
+            "First", "c01-hello", 'PRINT "hello"', "[`PRINT`](01-first.md), [`END`](01-first.md)",
+            "[Next](02-count.md)",
+        )
+        self.two = chapter(
+            "Count", "c02-count", "FOR n = 1 TO 3\nNEXT",
+            "[`DIM … AS INTEGER`](01-first.md), [`FOR … TO`](01-first.md), [`NEXT`](01-first.md)",
+            "[Back](01-first.md)",
+        )
+
+    def tearDown(self):
+        self.patch.stop()
+        shutil.rmtree(self.tmp)
+
+    def index(self, *pages):
+        links = "".join(f"- [{p}](tutorial/{p})\n" for p in pages)
+        (self.tmp / "guide" / "README.md").write_text(f"# Guide\n\n{links}")
+
+    def problems(self, one=None, two=None):
+        for name, text in (("01-first.md", one or self.one), ("02-count.md", two or self.two)):
+            (self.pages / name).write_text(r.refresh_guide_page(text), encoding="utf-8")
+        return r.check_guide(self.reqs, set())
+
+    def test_good_chapters_show_their_programs(self):
+        self.assertEqual(self.problems(), [])
+        text = (self.pages / "02-count.md").read_text(encoding="utf-8")
+        self.assertIn("FOR n = 1 TO 3", text)
+        self.assertNotIn("$CONSOLE:ONLY", text)
+
+    def test_a_text_window_shows_its_rows(self):
+        (self.progs / "c01-hello.output").write_bytes(b"")
+        (self.progs / "c01-hello.screen").write_text(
+            "screen-state 1\npages 2 display 0 write 0 read 0\n"
+            'page 0 mode 0 text 80x25 bits 16 font 16 cursor 1,1 on color 7 background 0\n'
+            't "hello \\x22x\\x22   "\na 07*80\nt "   "\na 07*80\n= 3\nt "Press any key"\na 07*80\n'
+            'page 1 mode 0 text 80x25 bits 16 font 16 cursor 1,1 on color 7 background 0\nt "other"\nend\n'
+        )
+        self.assertEqual(self.problems(), [])
+        text = (self.pages / "01-first.md").read_text(encoding="utf-8")
+        self.assertIn('the window shows:\n\n```text\nhello "x"\n\nPress any key\n```', text)
+
+    def test_a_quoted_line_no_program_holds(self):
+        found = self.problems(one=self.one.replace('```qb64\nPRINT "hello"', '```qb64\nPRINT "bye"'))
+        self.assertTrue(any("quoted code" in p and "bye" in p for p in found), found)
+
+    def test_quoted_lines_out_of_order(self):
+        found = self.problems(two=self.two.replace("FOR n = 1 TO 3\nNEXT", "NEXT\nFOR n = 1 TO 3"))
+        self.assertTrue(any("quoted code" in p for p in found), found)
+
+    def test_a_word_used_too_early(self):
+        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nFOR k = 1 TO 1: PRINT "hello": NEXT\nEND\n')
+        found = self.problems()
+        self.assertTrue(any("c01-hello.bas: uses FOR" in p for p in found), found)
+        self.assertFalse(any("c02-count.bas: uses" in p for p in found), found)
+
+    def test_a_new_word_without_a_link_does_not_count(self):
+        found = self.problems(two=self.two.replace("[`NEXT`](01-first.md)", "`NEXT`"))
+        self.assertTrue(any("c02-count.bas: uses NEXT" in p for p in found), found)
+
+    def test_an_empty_quoted_block_on_a_page_with_no_program(self):
+        one = self.one.replace('```qb64\nPRINT "hello"\n```', "```qb64\n```").replace(
+            "<!-- begin generated: tutorial:c01-hello -->\n<!-- end generated -->\n", ""
+        )
+        found = self.problems(one=one)
+        self.assertFalse(any("quoted code" in p for p in found), found)
+
+    def test_words_in_strings_and_comments_do_not_count(self):
+        (self.progs / "c01-hello.bas").write_text("$CONSOLE:ONLY\nPRINT \"hello\" ' FOR NEXT\nEND\n")
+        self.assertEqual(self.problems(one=self.one.replace('PRINT "hello"\n```', 'PRINT "hello" \' FOR NEXT\n```')), [])
+
+    def test_a_chapter_out_of_the_chain(self):
+        found = self.problems(one=self.one.replace("[Next](02-count.md)", "The end."))
+        self.assertTrue(any("01-first.md: its last line does not link to 02-count.md" in p for p in found), found)
+
+    def test_chapters_missing_from_the_index_or_out_of_order(self):
+        self.index("02-count.md")
+        found = self.problems()
+        self.assertTrue(any("01-first.md: not listed in" in p for p in found), found)
+        self.index("02-count.md", "01-first.md")
+        found = self.problems()
+        self.assertTrue(any("out of order" in p for p in found), found)
+
+    def test_a_program_no_chapter_shows(self):
+        (self.progs / "c05-old.bas").write_text("PRINT 1\n")
+        found = self.problems()
+        self.assertTrue(any("c05-old.bas: no chapter of the tutorial shows it" in p for p in found), found)
+
+    def test_a_program_edited_after_render(self):
+        self.problems()
+        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "bye"\nEND\n')
+        found = r.check_guide(self.reqs, set())
+        self.assertTrue(any("out of date" in p for p in found), found)
+
+    def test_a_block_with_no_program_and_a_missing_heading(self):
+        found = self.problems(one=self.one.replace("tutorial:c01-hello", "tutorial:c01-none").replace(
+            "## Try it yourself", "## Try"))
+        self.assertTrue(any("tutorial program c01-none has no program" in p for p in found), found)
+        self.assertTrue(any("has no heading 'Try it yourself'" in p for p in found), found)
 
 
 class HelpTable(unittest.TestCase):

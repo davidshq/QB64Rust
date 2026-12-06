@@ -17,8 +17,13 @@ From the built-in table (`tools\builtins\builtins.json`).
 After `_WAVE 0, w()`, `SOUND 440, 1, 0, , 10` plays the wave in voice 0.
 <!-- src: language/sound "The arrays of _WAVE and _SNDRAWBATCH"; tests\corpus\slice\s129_sound_files_raw_midi; tests\reference\examples\_wave_1 -->
 
-The third argument takes only that many frames of the array.
-<!-- src: tests\corpus\slice\s129_sound_files_raw_midi -->
+The third argument takes only that many frames of the array. A count above the array's length takes the whole
+array.
+<!-- src: tests\corpus\slice\s129_sound_files_raw_midi; read: libqb\internal\c\parts\audio\audio.cpp:2777-2816 -->
+
+Each byte from -128 to 127 is one frame of the wave, from -1 to just under 1. Until `_WAVE` sets it, waveform 10 of
+a voice is one period of a sine wave of 256 frames.
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:893-945 -->
 
 ## Errors
 

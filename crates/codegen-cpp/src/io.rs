@@ -4,7 +4,7 @@
 //! each item or target (`goto skipN`). Also `READ`, `RESTORE` and the program's data (design D6).
 
 use crate::Emitter;
-use crate::names::{c_ident, c_string, c_type};
+use crate::names::{c_ident, c_string};
 use crate::trace::{Held, guarded};
 use qb64rust_ir::{Conv, DataItem, Expr, ExprKind, Op, Place, PrintItem, PrintTo, Source, Ty, UsingValue};
 use std::fmt::Write as _;
@@ -50,9 +50,17 @@ pub(crate) fn input_type_code(ty: Ty, place: &Place, pointer_bytes: u32) -> u32 
         Ty::F32 => (32, FLOAT),
         Ty::F64 => (64, FLOAT),
         Ty::F80 => (256, FLOAT),
-        Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => {
-            (ty.stored_bits(pointer_bytes).expect("an integer type"), 0)
-        }
+        Ty::I8
+        | Ty::U8
+        | Ty::I16
+        | Ty::U16
+        | Ty::I32
+        | Ty::Enum(_)
+        | Ty::U32
+        | Ty::I64
+        | Ty::U64
+        | Ty::Off
+        | Ty::UOff => (ty.stored_bits(pointer_bytes).expect("an integer type"), 0),
         Ty::Str | Ty::FixedStr(_) | Ty::User(_) => unreachable!("a numeric target, not {ty:?}"),
     };
     let unsigned = if ty.is_unsigned() { UNSIGNED } else { 0 };
@@ -131,7 +139,7 @@ impl Emitter<'_> {
                 PrintItem::Num(v) => {
                     format!(
                         "qbs_add(qbs_str(({})({})),qbs_new_txt(\" \"))",
-                        c_type(v.ty),
+                        self.overload_type(v.ty),
                         self.value(v)
                     )
                 }
@@ -221,6 +229,7 @@ impl Emitter<'_> {
                         | Ty::I16
                         | Ty::U16
                         | Ty::I32
+                        | Ty::Enum(_)
                         | Ty::U32
                         | Ty::Off
                         | Ty::UOff
@@ -326,7 +335,11 @@ impl Emitter<'_> {
             let (text, extra_space, zone) = match &items[i] {
                 PrintItem::Zone => ("nothingstring".to_string(), 0, true),
                 PrintItem::Str(v) => (self.value(v), 0, false),
-                PrintItem::Num(v) => (format!("qbs_str(({})({}))", c_type(v.ty), self.value(v)), 1, false),
+                PrintItem::Num(v) => (
+                    format!("qbs_str(({})({}))", self.overload_type(v.ty), self.value(v)),
+                    1,
+                    false,
+                ),
             };
             let tab = zone || matches!(items.get(i + 1), Some(PrintItem::Zone));
             i += if tab && !zone { 2 } else { 1 };
@@ -360,7 +373,7 @@ impl Emitter<'_> {
             self.allocs_before(k, out);
             let last = k + 1 == items.len();
             let mut text = match item {
-                PrintItem::Num(v) => format!("qbs_ltrim(qbs_str(({})({})))", c_type(v.ty), self.value(v)),
+                PrintItem::Num(v) => format!("qbs_ltrim(qbs_str(({})({})))", self.overload_type(v.ty), self.value(v)),
                 PrintItem::Str(v) => format!("qbs_add(qbs_add({quote},{}),{quote})", self.value(v)),
                 PrintItem::Zone => unreachable!("a `WRITE` has no zones (`validate`)"),
             };
@@ -489,7 +502,7 @@ impl Emitter<'_> {
                     "((int64)func_read_float({ARGS},{}))",
                     input_type_code(ty, place, self.p.pointer_bytes())
                 ),
-                Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
+                Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
                     format!(
                         "func_read_float({ARGS},{})",
                         input_type_code(ty, place, self.p.pointer_bytes())
@@ -555,7 +568,7 @@ impl Emitter<'_> {
                 "((int64)func_file_input_float(tmp_fileno,{}))",
                 input_type_code(ty, place, self.p.pointer_bytes())
             ),
-            Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
+            Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) | Ty::U32 | Ty::F32 | Ty::F64 | Ty::F80 => {
                 format!(
                     "func_file_input_float(tmp_fileno,{})",
                     input_type_code(ty, place, self.p.pointer_bytes())

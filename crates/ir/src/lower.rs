@@ -28,6 +28,15 @@ use qb64rust_sema as sema;
 use qb64rust_sema::{BinOp, UnOp};
 
 /// Lowers a checked program (one without errors).
+/// The type the IR holds for a `sema` type: an enum's is `LONG`, as its values are (design D7 of
+/// `extensions-switch-enum`). An expression's value is held as a `LONG` already (`Ty::storage`).
+fn as_long(t: Ty) -> Ty {
+    match t {
+        Ty::Enum(_) => Ty::I32,
+        sema::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => t,
+    }
+}
+
 pub fn lower(p: &sema::Program) -> Program {
     let ids = LabelIds::new(p);
     let mut vars: Vec<Var> = p
@@ -35,7 +44,7 @@ pub fn lower(p: &sema::Program) -> Program {
         .iter()
         .map(|v| Var {
             name: v.name.clone(),
-            ty: v.ty,
+            ty: as_long(v.ty),
             storage: storage(v.storage),
             shape: v.shape.clone(),
             conventional: v.conventional,
@@ -49,7 +58,10 @@ pub fn lower(p: &sema::Program) -> Program {
         let body = Lowerer::new(p, &ids, Some(sema::ProcId(i)), &mut vars, &mut counts).body(&q.stmts);
         procs.push(Proc {
             name: q.name.clone(),
-            kind: q.kind,
+            kind: match q.kind {
+                sema::ProcKind::Function(t) => sema::ProcKind::Function(as_long(t)),
+                sema::ProcKind::Sub => sema::ProcKind::Sub,
+            },
             params: q.params.iter().map(|v| VarId(v.0)).collect(),
             result: q.result.map(|v| VarId(v.0)),
             body,
@@ -64,7 +76,22 @@ pub fn lower(p: &sema::Program) -> Program {
         vars,
         procs,
         main,
-        types: p.types.clone(),
+        types: p
+            .types
+            .iter()
+            .map(|t| sema::UserType {
+                name: t.name.clone(),
+                members: t
+                    .members
+                    .iter()
+                    .map(|m| sema::Member {
+                        ty: as_long(m.ty),
+                        ..m.clone()
+                    })
+                    .collect(),
+            })
+            .collect(),
+        enums: p.enums.clone(),
         data: p.data.clone(),
         start_allocations: p.start_allocations.clone(),
         libraries: p.libraries.clone(),

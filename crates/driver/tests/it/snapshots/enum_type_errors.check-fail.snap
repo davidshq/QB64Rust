@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+enum_type_errors.bas:8:7: error: the enum `Hue` cannot be `_UNSIGNED`
+enum_type_errors.bas:9:7: error: only `STRING` and `_BIT` take `* n`, not `HUE`
+enum_type_errors.bas:9:7: note: QB64pe: Unknown type
+enum_type_errors.bas:11:29: error: a library parameter cannot be of the enum `Hue`: declare it `AS LONG` and pass `CLNG` of the value
+enum_type_errors.bas:14:5: error: the `FOR` variable `c` is of an enum, which is no number; `FOR EACH c IN <enum>` loops over its members
+enum_type_errors.bas:16:28: error: not supported yet: a FUNCTION's type after `AS` other than an enum

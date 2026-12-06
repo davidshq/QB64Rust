@@ -1,7 +1,7 @@
 # Coming from QuickBASIC 4.5
 
 QB64Rust follows QB64pe, so some QuickBASIC 4.5 behavior differs. These are the main things to watch for.
-The [QB45 divergence register](../DIVERGENCES-QB45.md) has the full list and examples.
+The [QB45 divergence register](../divergences/DIVERGENCES-QB45.md) has the full list and examples.
 See also [Coming from QB64pe](coming-from-qb64pe.md) for QB64Rust's own changes.
 
 | Area | What differs in QB64Rust |
@@ -20,7 +20,9 @@ See also [Coming from QB64pe](coming-from-qb64pe.md) for QB64Rust's own changes.
 | Strings | Negative lengths in `LEFT$` and `RIGHT$` give an empty string. The string size limit is much larger; an over-limit concatenation clears its target after raising error 5. |
 | Records and files | Record-to-record `LSET` is unsupported. Assignment to a `FIELD` string does not permanently detach it. Embedded quotes can change how `INPUT #` splits fields. |
 | Error recovery | A failed numeric `READ` sets its target to 0. Some other failed assignments also change their targets. |
+| Clock | `DATE$ =` and `TIME$ =` compile but do not change the computer's clock, so `DATE$`, `TIME$` and `TIMER` still give its date and time. The lint `sets-clock` points at each one. To time something, keep `TIMER` in a variable and subtract. |
 | Music | `PLAY` accepts a wider tempo and octave range, but background-music events (`ON PLAY`, `PLAY ON/OFF/STOP`) are unsupported. |
+| Dropped words | QB64pe dropped these QuickBASIC words, and QB64Rust rejects them too: `DEF FN` (use a `FUNCTION`), `FRE`, `FILEATTR`, `IOCTL`, `IOCTL$`, `SETMEM`, `TRON`, `TROFF`, `PEN` and `ON PEN`, `ON COM`, `ON UEVENT` and `CALLS`. `ERDEV`, `ERDEV$` and `SIGNAL` are not words here: they are ordinary names, so `PRINT ERDEV` prints 0. |
 | Other syntax | `ON n GOTO/GOSUB` with `n > 255` continues instead of raising error 5. Unary `+` before a variable and some doubled signs are rejected. Named `COMMON` blocks (`COMMON SHARED /name/ x`) are rejected: use `DIM SHARED`. |
 
 If you are coming from BASIC PDS 7.1, also check `AND`/`OR` conditions: both sides are evaluated here,

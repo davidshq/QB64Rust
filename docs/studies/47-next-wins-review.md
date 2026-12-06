@@ -27,7 +27,7 @@ Two measurements made for this review, on the host, release build at `ae2b5a2b`:
   left is edge forms, each a row of `SOMEDAY.md` "Deferred QB64pe features".
 - The tooling goes beyond QB64pe's IDE: a language server, a formatter, a debugger by BASIC line, unit tests in
   BASIC, statement coverage, value tracing, five lints and the fixes switch.
-- Windows x64 and Linux x64 are released (`vscode-v0.3.0`). macOS is postponed. No milestone is open.
+- Windows x64 and Linux x64 are released (`v0.3.0`). macOS is postponed. No milestone is open.
 - The compiler is a Rust front end and C++ emitter over a copy of libqb. Everything a user sees at run time is
   libqb's, and the runtime ABI is QB64pe's.
 

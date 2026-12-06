@@ -262,7 +262,7 @@ EMSDK_ENV = "QB64RUST_EMSDK_ROOT"
 
 def emsdk_root(root: Path) -> Path:
     """The Emscripten SDK of the wasm steps (OpenSpec change wasm-console, design D8): QB64RUST_EMSDK_ROOT, else
-    `emsdk` beside the checkout, where CLAUDE.md says it is installed. The suites VM gets a copy at the same path."""
+    `emsdk` beside the checkout, where docs/LAYOUT.md says it is installed. The suites VM gets a copy at the same path."""
     env = os.environ.get(EMSDK_ENV)
     return Path(env) if env else root.parent / "emsdk"
 
@@ -1594,7 +1594,7 @@ def no_clone(root: Path) -> str | None:
         return None
     return (
         f"no reference clone at {clone.as_posix()}: a worktree goes beside the checkout, so that ../QB64pe and "
-        "../qb45 are the same folders (CLAUDE.md, \"Where things live\")."
+        "../qb45 are the same folders (docs/LAYOUT.md, its rows of the folders beside the repo)."
     )
 
 
@@ -1786,8 +1786,22 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
         bad = execute(root, writers, True, "merge: the writers") if writers.run else 0
         plan = make_plan(root, MERGE, a.force, where=where)
         plan.vm_refusal = refusal
-        return execute(root, plan, True, a.what) or bad
-    return execute(root, plan, a.force, a.what)
+        return tidy(root, execute(root, plan, True, a.what) or bad)
+    return tidy(root, execute(root, plan, a.force, a.what))
+
+
+def tidy(root: Path, rc: int) -> int:
+    """After a run that ran steps, the clean-up of target/ that tools/clean/clean.py does at most once a day (user,
+    2026-12-01: run by hand, it never ran). It keeps what lets a run skip what stands (clean.py's PROTECTED). Only
+    in the tree this file is in, so that the tests' made-up trees are left alone; a failed clean-up changes nothing
+    in the run's result."""
+    if root.resolve() != ROOT:
+        return rc
+    try:
+        subprocess.run([sys.executable, str(root / "tools" / "clean" / "clean.py"), "--auto"], cwd=root, check=False)
+    except OSError as e:
+        print(f"clean-up of target/ not run: {e}")
+    return rc
 
 
 def choose_place(root: Path, what: str, asked: str | None, has_vm_steps: bool = True) -> tuple[str, str | None]:

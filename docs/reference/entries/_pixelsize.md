@@ -22,6 +22,14 @@ A LONG.
 `_PIXELSIZE` of a 32-bit, a 256-color and a text image is 4, 1 and 0.
 <!-- src: language/images "Image handles"; tests\reference\examples\_pixelsize_1 -->
 
+Left out, the handle is `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_n1_image_handles -->
+
+## Errors
+
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: verification\v82_n1_image_handles -->
+
 ## Availability
 
 <!-- begin generated: availability -->

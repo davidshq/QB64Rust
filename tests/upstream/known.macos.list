@@ -1,0 +1,7 @@
+# The upstream compile tests that cannot pass on macOS (OpenSpec change m8-macos, design D6), added to known.linux.list
+# there: <category>/<name><TAB><reason>, as known.linux.list. A reason that starts with "windows" skips the program
+# there; any other makes its failure known. Read by tools/legacy_tests/run_legacy_tests.py --platform macos. Each
+# line was measured with QB64pe's macOS build too (runs 47550249543, 47550252631 and 47550254954, 2026-12-05).
+declare_library_dynamic/test	arm64: on Apple silicon `$IF _ARM_` asks for "./libarm64", and the test's folder has only Windows' libarm64.dll, no liblibarm64.dylib: "DYNAMIC LIBRARY not found", QB64pe's macOS build fails too
+declare_library_external/test	arm64: the test's liblib.dylib is built for x86-64 only (QB64pe tests macOS on Intel), so an arm64 link finds no add_values; QB64pe's macOS build fails too
+declare_library_static/test	arm64: the test's liblib-osx.a holds an x86-64 object only, so an arm64 link finds no add_values; QB64pe's macOS build fails too

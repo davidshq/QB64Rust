@@ -1,0 +1,81 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+TYPE PIXEL
+  TINT:E:Hue
+  X:I16
+ARRAY R:E:Hue dynamic, 1 dimension
+line 16: Allocate R:E:Hue (Redim)
+  Lower
+    Int 0 : I64
+  Upper
+    Int 3 : I64
+line 18: Assign C:E:Hue
+  Int 0 : I32
+line 18: Assign D:E:Hue
+  Var C : I32
+line 19: If (END IF line 19)
+  If line 19
+    Binary Ne : I32
+      Var D : I32
+      Int 10 : I32
+    line 19: Print newline
+      Str
+        Str "ok" : Str
+line 20: If (END IF line 20)
+  If line 20
+    Binary Or : I32 (qb I64)
+      Binary Lt : I32
+        Var C : I32
+        Var D : I32
+      Binary Ge : I32
+        Var C : I32
+        Int 1 : I32
+    line 20: Print newline
+      Str
+        Str "order" : Str
+line 21: Assign C:E:Hue
+  Int 1 : I32
+line 22: Assign P.TINT:E:Hue
+  Int 10 : I32
+line 23: Assign R(…):E:Hue
+  Index
+    Int 1 : I64
+  Value
+    Member P.TINT : I32
+line 24: Builtin SWAP
+  place C : E:Hue
+  place D : E:Hue
+line 25: Call BRUSH
+  ref C : E:Hue
+line 26: Call BRUSH
+  temp
+    Int 10 : I32
+line 27: Assign C:E:Hue
+  CallProc MIX : I32
+    temp
+      Int 0 : I32
+line 28: Print newline
+  Num
+    Int 6 : I32
+SUB BRUSH
+  param H:E:Hue
+  static LAST:E:Hue
+line 33: Assign LAST (static):E:Hue
+  Var H (param) : I32
+line 34: Assign KEPT:E:Hue
+  Var LAST (static) : I32
+FUNCTION MIX : E:Hue
+  param A:E:Hue
+  result MIX:E:Hue
+line 38: If (END IF line 38)
+  If line 38
+    Binary Eq : I32
+      Var A (param) : I32
+      Int 0 : I32
+    line 38: Assign MIX (result):E:Hue
+      Int 1 : I32
+  Else
+    line 38: Assign MIX (result):E:Hue
+      Var A (param) : I32

@@ -1,0 +1,4 @@
+REDIM r(n):
+Runtime error: Out of memory
+Enable $ErrorLocation:ON for source location details.
+exit=0

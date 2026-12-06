@@ -16,7 +16,7 @@ From the built-in table (`tools\builtins\builtins.json`).
 ## Arguments
 
 - `width`, `height`: in pixels, or in characters for a text image.
-- `mode`: 32, 256, 0, or a legacy screen mode such as 12 or 13.
+- `mode`: 32, 256, 0, or a legacy screen mode: 1, 2 or 7 to 13. Left out, the mode of `_DEST`.
 
 ## Result
 
@@ -31,8 +31,24 @@ makes a text image of 80 by 25 characters.
 The image starts with every pixel 0. In a 32-bit image that is `&H00000000`, a transparent black.
 <!-- src: tests\reference\examples\_printstring_1 -->
 
+So `_ALPHA` of its background is 0 until `CLS`. `CLS` fills the image with the background color, alpha
+included, and a new 32-bit image's background color is `&HFF000000`, an opaque black.
+<!-- src: verification\v82_r1_mode_effects -->
+
+With the mode left out, the image takes from `_DEST` its mode, its palette, its font, its colors (`COLOR`), its
+clear color (`_CLEARCOLOR`), its blend state and its print mode (`_PRINTMODE`). With a mode given, it takes none of
+them: a 256-color image made under `SCREEN 13` has the default palette and the 8 by 16 font.
+<!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb.cpp:17513-17557 -->
+
+The font of a new image is 8 by 8 pixels in modes 1, 2, 7, 8 and 13, 8 by 14 in modes 9 and 10, and 8 by 16 in
+modes 0, 11, 12, 256 and 32. So a graphics image has its height in pixels divided by the font's height in text
+rows.
+<!-- src: verification\v82_s6_newimage_paint -->
+
 ## Errors
 
+- A width or height below 1, or a mode not in the list above, raises error 5, "Illegal function call".
+  <!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb.cpp:17513-17537 -->
 - A form QB64pe rejects is a compile error, for example:
   - `n = _NEWIMAGE(1)`: "`_NEWIMAGE` takes 2 or 3 arguments".
   - `n = _NEWIMAGE(1, 2, 3, 4)`: "`_NEWIMAGE` takes 2 or 3 arguments".

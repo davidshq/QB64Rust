@@ -18,6 +18,10 @@ The parentheses of `CALL` belong to the statement, so a variable written plainly
 reference: `CALL bump(n)` changes `n`, as `bump n` does.
 <!-- src: language/procedures "Argument passing" -->
 
+A variable in parentheses of its own is an expression, so the SUB gets a copy: `CALL bump((n))` and `bump (n)`
+leave `n` as it was.
+<!-- src: verification\v82_s9_pairs_80 -->
+
 A built-in statement may follow `CALL` too: `CALL SWAP(s, t)`.
 <!-- src: language/builtin-statements "A statement with a template after CALL" -->
 

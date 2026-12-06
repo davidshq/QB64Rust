@@ -294,7 +294,7 @@ extern int32 print_using_double(qbs *format, double value, int32 start, qbs *out
 extern int32 print_using_float(qbs *format, long double value, int32 start, qbs *output);
 
 // shared global variables
-extern int32 sleep_break;
+extern std::atomic<int32> sleep_break;
 extern int64 exit_code;
 extern std::atomic<int32> lock_mainloop; // 0=unlocked, 1=lock requested, 2=locked
 extern int64 device_event_index;

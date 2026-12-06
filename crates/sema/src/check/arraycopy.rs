@@ -298,8 +298,14 @@ impl Checker<'_> {
         if known && let Some(msg) = pair_error(&self.prog, form, &s, &d) {
             return Err(self.error(span, msg));
         }
+        // A dimension declared by an enum takes a range of its members (spec `language/enums`, "_ARRAYCOPY of part
+        // of it").
+        let enums = match &from.0 {
+            ArrayRef::Var(v) => self.array_enums_of(*v),
+            ArrayRef::Member { .. } => Vec::new(),
+        };
         let mut ranges = Vec::new();
-        for (lower, upper) in ranges_at.ranges() {
+        for (k, (lower, upper)) in ranges_at.ranges().into_iter().enumerate() {
             let upper = self.need(upper, span)?;
             let Some(lower) = lower else {
                 // "_ArrayCopy source dimension requires lower TO upper" (`x34`).
@@ -308,8 +314,9 @@ impl Checker<'_> {
                     "each range of `_ARRAYCOPY` is written `lower TO upper`",
                 ));
             };
-            let lower = self.copy_value(lower, "bound")?;
-            let upper = self.copy_value(upper, "bound")?;
+            let index_enum = enums.get(k).copied().flatten();
+            let lower = self.copy_value(lower, "bound", index_enum)?;
+            let upper = self.copy_value(upper, "bound", index_enum)?;
             ranges.push((lower, upper));
         }
         if known && let Some(msg) = range_count(form, &s, ranges.len()) {
@@ -318,7 +325,7 @@ impl Checker<'_> {
         let mut starts = Vec::new();
         for (_, start) in starts_at.ranges() {
             let start = self.need(start, span)?;
-            starts.push(self.copy_value(start, "start")?);
+            starts.push(self.copy_value(start, "start", None)?);
         }
         if known && let Some(msg) = start_count(form, &d, starts.len()) {
             return Err(self.error(span, msg));
@@ -378,8 +385,14 @@ impl Checker<'_> {
     }
 
     /// A bound or start of `_ARRAYCOPY` (`what`), converted to `_INTEGER64` as an index is (half to even; `v41_h`).
-    fn copy_value(&mut self, e: ast::Expr, what: &str) -> R<Expr> {
-        let v = self.expr(e)?;
+    fn copy_value(&mut self, e: ast::Expr, what: &str, index_enum: Option<crate::EnumId>) -> R<Expr> {
+        let v = match index_enum {
+            Some(id) => {
+                let v = self.expr_or_enum(e)?;
+                self.enum_index(v, id)?
+            }
+            None => self.expr(e)?,
+        };
         if v.ty == Ty::Str {
             // Measured: "Illegal string-number conversion" (`x49`, `x50`).
             return Err(self.error(v.span, format!("a {what} of `_ARRAYCOPY` must be a number")));

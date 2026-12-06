@@ -29,6 +29,10 @@ The date is the machine's, so a program checks its form: 10 characters with `-` 
 `DATE$ = text$` compiles, and changes nothing: libqb's `sub_date` leaves the system's date as it was.
 <!-- src: language/builtin-statements "DATE$ and TIME$ as statements"; verification\v58_s03_date_time; tests\corpus\slice\s159_builtins_last; tests\reference\examples\date-str_1 -->
 
+QB 4.5 set the computer's date with it. Each `DATE$ =` gets the lint warning `sets-clock`
+([Lints](../chapters/lints.md)).
+<!-- src: compiler/lints "A statement that sets the clock"; tests\frontend\lints_sets_clock_warnings -->
+
 ## Errors
 
 - A value that is not a string, two values, and `DATE$` with no `=` or nothing after it are compile errors.

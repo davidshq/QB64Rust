@@ -5,7 +5,8 @@
 #   tools\winvm\run.ps1 -Check      only the refusals that need no VM started
 #   tools\winvm\run.ps1 -Stop       only turns the VM off: run.py's cleanup when it had to kill a run
 #
-# The run folder is the one run.py prepares: bin\<name>.exe, list.txt, timeout.txt and inside.ps1. The script
+# The run folder is the one run.py prepares: bin\<name>.exe, list.txt, timeout.txt, inside.ps1, answer.ps1 and
+# answers\ (the dialogs' steps, OpenSpec change sandbox-printer-dialogs). The script
 # restores the checkpoint "ready", starts the VM and opens a PowerShell Direct session as "tester". It checks the
 # guest's clock and license, and copies those files to the guest's C:\run. Then it runs inside.ps1 in tester's
 # logged-on desktop session through a scheduled task, and waits up to -Limit seconds for C:\run\results\done.
@@ -157,8 +158,14 @@ function Invoke-Run {
         New-Item -ItemType Directory -Force (Join-Path $root 'results') | Out-Null
         & icacls $root /grant 'tester:(OI)(CI)M' /T /Q | Out-Null
     }
-    foreach ($item in 'bin', 'list.txt', 'timeout.txt', 'inside.ps1') {
+    foreach ($item in 'bin', 'list.txt', 'timeout.txt', 'inside.ps1', 'answer.ps1', 'answers') {
         Copy-Item -ToSession $session -LiteralPath (Join-Path $Folder $item) -Destination "$inside\" -Recurse
+    }
+    # The printer, which only an administrator may set up: inside.ps1 -Grant lets tester manage the PDF printer
+    # (OpenSpec change sandbox-printer-dialogs, design D1). It writes results\grant saying what it did.
+    Invoke-Command -Session $session -ArgumentList $inside {
+        param($root)
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$root\inside.ps1" -Grant tester
     }
 
     # inside.ps1 in tester's logged-on session, on its desktop: a PowerShell Direct session is in session 0, where a

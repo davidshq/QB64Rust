@@ -22,6 +22,8 @@ impl<'a> Checker<'a> {
                 c.if_stmt(s, skips);
             } else if let Some(b) = ast::TypeBlock::cast(node) {
                 c.type_block(b);
+            } else if ast::EnumBlock::cast(node).is_some() {
+                // Pass 1 entered it (`enums.rs`), where it stands in the file.
             } else if ast::DeclareLibraryBlock::cast(node).is_some() {
                 // Its declarations were entered in pass 1 (`library.rs`), where they stand in the file.
             } else if ast::DefFnStmt::cast(node).is_some() {
@@ -237,6 +239,9 @@ impl<'a> Checker<'a> {
     }
 
     fn for_block(&mut self, b: ast::ForBlock<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
+        if let Some(h) = b.each_header() {
+            return self.for_each_block(b, h, cur, skips);
+        }
         let header = b.header();
         let parts = self.header(header.map(|h| h.node()), skips, |c| {
             c.for_header(header.expect("checked"))
@@ -280,6 +285,156 @@ impl<'a> Checker<'a> {
             end_at,
         };
         self.push(b.node(), kind);
+    }
+
+    /// `FOR EACH c IN Hue … NEXT` (design D8 of `extensions-switch-enum`; spec `language/enums`, "A loop over all
+    /// members" and "How a FOR EACH loop is closed and left"): a `FOR` over a hidden `LONG` from 1 to the number of
+    /// members, whose first statement stores the member of that place into `c`, then one statement that stores the
+    /// last member when the loop ended by itself (the counter is past the last place) and `c` again when it was left
+    /// by `EXIT FOR` or `GOTO`. `NEXT c` closes it as `NEXT` closes a `FOR c`.
+    fn for_each_block(
+        &mut self,
+        b: ast::ForBlock<'a>,
+        h: ast::ForEachHeader<'a>,
+        cur: &mut Cursor<'a, '_>,
+        skips: &Skips,
+    ) {
+        let parts = self.header(Some(h.node()), skips, |c| c.for_each_header(h));
+        let (mut body, end) = self.block_body(cur, skips);
+        let (next, depth) = match end {
+            Some(Event::Close(Some(n), depth)) => (ast::NextStmt::cast(n), depth),
+            _ => (None, 0),
+        };
+        let end_at = next.map(|n| first_token_span(n.node()));
+        let end_line = end_at.map_or(0, |s| self.line(s));
+        let Some(((var, name), id)) = parts else {
+            return;
+        };
+        if let Some(next) = next
+            && let Some(next_name) = next.vars().nth(depth)
+        {
+            let key = next.node().key();
+            if self.bad_next == Some(key) {
+                return;
+            }
+            if self
+                .header(Some(next.node()), skips, |c| c.next_var(next_name, &var, name))
+                .is_none()
+            {
+                self.bad_next = Some(key);
+                return;
+            }
+        }
+        let span = h.node().span();
+        let storage = match self.cur {
+            Some(p) => self.local_storage(p),
+            None => crate::Storage::Main,
+        };
+        // A name no program can write: no name starts with a digit.
+        let counter = self.new_var(format!("0EACH{}", self.prog.vars.len()), Ty::I32, storage);
+        let count = i64::from(qb64rust_base::to_u32(self.prog.enum_of(id).members.len()));
+        let last = self.prog.enum_of(id).members.last().map_or(0, |m| m.value);
+        let int = |v: i64, ty: Ty| Expr {
+            span,
+            ty,
+            qb: ty,
+            kind: ExprKind::Int(v),
+        };
+        let load = |place: Place, ty: Ty| Expr {
+            span,
+            ty,
+            qb: ty,
+            kind: ExprKind::Load(place),
+        };
+        let member = Expr {
+            span,
+            ty: Ty::I32,
+            qb: Ty::I32,
+            kind: ExprKind::EnumLookup {
+                id,
+                op: crate::EnumOp::Ordinal,
+                arg: Box::new(load(Place::Var(counter), Ty::I32)),
+            },
+        };
+        let first = Stmt {
+            span,
+            line: self.line(span),
+            include_line: self.include_line(h.node()),
+            checked: self.at.checking,
+            kind: StmtKind::Assign {
+                place: var.clone(),
+                value: member,
+            },
+        };
+        body.insert(0, first);
+        let temp = for_temp(Ty::I32);
+        let kind = StmtKind::For {
+            var: Place::Var(counter),
+            temp,
+            start: int(1, temp),
+            end: int(count, temp),
+            step: None,
+            body,
+            end_line,
+            end_at,
+        };
+        self.push(b.node(), kind);
+        let ended = Expr {
+            span,
+            ty: Ty::I32,
+            qb: Ty::I32,
+            kind: ExprKind::Binary {
+                op: BinOp::Gt,
+                lhs: Box::new(load(Place::Var(counter), Ty::I32)),
+                rhs: Box::new(int(count, Ty::I32)),
+            },
+        };
+        let value = Expr {
+            span,
+            ty: Ty::I32,
+            qb: Ty::I32,
+            kind: ExprKind::Choice {
+                condition: Box::new(ended),
+                then: Box::new(int(i64::from(last), Ty::I32)),
+                else_: Box::new(load(var.clone(), Ty::I32)),
+            },
+        };
+        self.push(b.node(), StmtKind::Assign { place: var, value });
+    }
+
+    /// `FOR EACH c IN Hue`: the variable `c`, a scalar variable of the enum, and the enum (spec `language/enums`,
+    /// "A variable of another type").
+    fn for_each_header(&mut self, h: ast::ForEachHeader) -> R<((Place, Tok), crate::EnumId)> {
+        let span = h.node().span();
+        let enum_tok = self.need(h.enum_name().and_then(|n| n.name()), span)?;
+        let upper = show_bytes(self.text(enum_tok.span)).to_ascii_uppercase();
+        let Some(id) = self.enum_named(&upper) else {
+            let shown = show_bytes(self.text(enum_tok.span));
+            return Err(self.error(
+                enum_tok.span,
+                format!("`{shown}` is no enum: `FOR EACH` loops over an enum's members"),
+            ));
+        };
+        self.stmt.names.push((SymbolKind::Enum(id), enum_tok.span));
+        let t = self.need(h.var().and_then(|v| v.name()), span)?;
+        let (name, suffix) = self.split_var_name(t)?;
+        let place = match self.dotted(t, &name, suffix)? {
+            Some(place) => place,
+            None => Place::Var(self.variable(t, name, suffix)?),
+        };
+        if self.prog.place_ty(&place) != Ty::Enum(id) {
+            let shown = show_bytes(self.text(t.span));
+            let (enum_name, ty) = (self.prog.enum_of(id).name.clone(), self.prog.place_ty(&place));
+            let ty = self.prog.a_type_name(ty);
+            return Err(self.error(
+                t.span,
+                format!("`{shown}` is {ty}: the variable of `FOR EACH … IN {enum_name}` is declared `AS {enum_name}`"),
+            ));
+        }
+        if let Place::Var(v) = place {
+            self.stmt.names.push((SymbolKind::Var(v), t.span));
+        }
+        Ok(((place, t), id))
     }
 
     /// `FOR var = start TO end [STEP step]`: the variable (and its name token), the type the loop counts in, and
@@ -343,6 +498,7 @@ impl<'a> Checker<'a> {
                         let msg = format!("an element of the member array `{shown}` of this type as a `FOR` variable");
                         Err(self.unsupported(span, msg))
                     }
+                    Ty::Enum(_) => Err(self.error(t.span, enum_for_variable(&shown))),
                 };
             }
             return Err(self.error(args.node().span(), "a `FOR` variable cannot be an array element"));
@@ -363,6 +519,7 @@ impl<'a> Checker<'a> {
                     let msg = format!("the member `{shown}` of a `TYPE` as a `FOR` variable");
                     Err(self.unsupported(t.span, msg))
                 }
+                Ty::Enum(_) => Err(self.error(t.span, enum_for_variable(&shown))),
             };
         }
         if self.procs_by_name.contains_key(&name) {
@@ -378,6 +535,9 @@ impl<'a> Checker<'a> {
         let var = self.variable(t, name, suffix)?;
         if let Ty::User(_) = self.prog.var(var).ty {
             return Err(self.unsupported(t.span, format!("the `TYPE` variable `{shown}` as a `FOR` variable")));
+        }
+        if let Ty::Enum(_) = self.prog.var(var).ty {
+            return Err(self.error(t.span, enum_for_variable(&shown)));
         }
         if self.prog.var(var).ty.is_string() {
             return Err(self.error(
@@ -555,6 +715,16 @@ impl<'a> Checker<'a> {
                 .push((at, code, "Empty SELECT CASE block".to_string()));
         }
         if let (Some((selector, copied, every)), Some(cases)) = (head, cases) {
+            if let Ty::Enum(id) = selector.qb {
+                self.prog.enum_selects.push((b.node().span(), id));
+                if else_.is_none() && self.enum_cases_cover(id, &selector, &cases).is_err() {
+                    return;
+                }
+            }
+            let selector = Expr {
+                qb: selector.ty,
+                ..selector
+            };
             let kind = StmtKind::Select {
                 selector,
                 copied,
@@ -567,6 +737,80 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// A `SELECT CASE` over the enum `id` with no `CASE ELSE` names every member in its `CASE`s (spec
+    /// `language/enums`, "A SELECT CASE over an enum names every member"): each member's value matches an item that
+    /// is a constant. An item that is no constant asks for `CASE ELSE`; the members no item matches are named. The
+    /// error is at the selector.
+    fn enum_cases_cover(&mut self, id: crate::EnumId, selector: &Expr, cases: &[Case]) -> R<()> {
+        let value = |e: &Expr| if let ExprKind::Int(v) = e.kind { Some(v) } else { None };
+        let mut tests: Vec<Box<dyn Fn(i64) -> bool>> = Vec::new();
+        for item in cases.iter().flat_map(|c| &c.items) {
+            match item {
+                CaseItem::Is(op, e) => {
+                    let Some(k) = value(e) else {
+                        return Err(self.enum_case_else(selector, id, None));
+                    };
+                    let op = *op;
+                    tests.push(Box::new(move |v| match op {
+                        BinOp::Eq => v == k,
+                        BinOp::Ne => v != k,
+                        BinOp::Lt => v < k,
+                        BinOp::Gt => v > k,
+                        BinOp::Le => v <= k,
+                        BinOp::Ge => v >= k,
+                        BinOp::Add
+                        | BinOp::Sub
+                        | BinOp::Mul
+                        | BinOp::Div
+                        | BinOp::And
+                        | BinOp::Or
+                        | BinOp::Xor
+                        | BinOp::Eqv
+                        | BinOp::Imp
+                        | BinOp::AndAlso
+                        | BinOp::OrElse
+                        | BinOp::IDiv
+                        | BinOp::Mod
+                        | BinOp::Pow => unreachable!("a `CASE IS` is one of the six comparisons"),
+                    }));
+                }
+                CaseItem::Range(lo, hi) => {
+                    let (Some(lo), Some(hi)) = (value(lo), value(hi)) else {
+                        return Err(self.enum_case_else(selector, id, None));
+                    };
+                    tests.push(Box::new(move |v| lo <= v && v <= hi));
+                }
+            }
+        }
+        let e = self.prog.enum_of(id);
+        let missed: Vec<String> = e
+            .members
+            .iter()
+            .filter(|m| !tests.iter().any(|t| t(i64::from(m.value))))
+            .map(|m| format!("`{}.{}`", e.name, m.name))
+            .collect();
+        if missed.is_empty() {
+            return Ok(());
+        }
+        Err(self.enum_case_else(selector, id, Some(missed)))
+    }
+
+    /// The error of [`Self::enum_cases_cover`]: the members missed, or (`None`) an item that is no constant.
+    fn enum_case_else(&mut self, selector: &Expr, id: crate::EnumId, missed: Option<Vec<String>>) -> super::Failed {
+        let name = self.prog.enum_of(id).name.clone();
+        let msg = match missed {
+            Some(m) => format!(
+                "this `SELECT CASE` over the enum `{name}` has no `CASE ELSE` and no `CASE` for {}",
+                m.join(", ")
+            ),
+            None => format!(
+                "this `SELECT CASE` over the enum `{name}` has a `CASE` that is no constant, so it needs `CASE ELSE`"
+            ),
+        };
+        self.stmt.stmt_error = false;
+        self.error(selector.span, msg)
+    }
+
     /// `SELECT CASE e` / `SELECT EVERYCASE e`: the selector, whether it is copied, and `EVERYCASE`. A plain scalar
     /// variable is read at each test; anything else is copied once into a variable of the old compiler's type for
     /// it (`qb64pe.bas` 6831–6884: a string, `int64`, `int32` for narrower integers, the float type it believes).
@@ -574,14 +818,16 @@ impl<'a> Checker<'a> {
         let span = h.node().span();
         let every = h.kind_word().is_some_and(|w| self.word(w) == "EVERYCASE");
         let node = self.need(h.selector(), span)?;
-        let e = self.expr(node)?;
+        // A selector of an enum keeps its enum for its `CASE`s (`case_value`, `enum_cases_cover`).
+        let e = self.expr_or_enum(node)?;
         if matches!(e.kind, ExprKind::Load(Place::Var(_))) {
             return Ok((e, false, every));
         }
         // Measured (`v21_d_select`, C++): signed up to 32 bits `int32`, unsigned up to 32 `uint32`, the 64-bit types
         // and `_OFFSET` themselves (`ptrszint` is `int64`), a `_BIT * n` as its storage.
         let copy = match e.qb.storage() {
-            Ty::Str => return Ok((e, true, every)),
+            // An enum's value is copied as it is; it is a `LONG` after the lowering.
+            Ty::Str | Ty::Enum(_) => return Ok((e, true, every)),
             Ty::I8 | Ty::I16 | Ty::I32 => Ty::I32,
             Ty::U8 | Ty::U16 | Ty::U32 => Ty::U32,
             Ty::Off => Ty::I64,
@@ -623,6 +869,12 @@ impl<'a> Checker<'a> {
     /// else to LONG: measured, `CASE 2.4` matches 2), then both sides in C's common type; for a float selector the
     /// value converted to the selector's type.
     fn case_value(&mut self, node: ast::Expr, selector: &Expr) -> R<Expr> {
+        if let Ty::Enum(id) = selector.qb {
+            // A `CASE` of a `SELECT CASE` over an enum is a value of that enum (spec `language/enums`, "What may be
+            // done with an enum value").
+            let e = self.expr_or_enum(node)?;
+            return self.enum_value(e, id);
+        }
         let e = self.expr(node)?;
         match (selector.ty == Ty::Str, e.ty == Ty::Str) {
             (true, true) => return Ok(e),
@@ -687,6 +939,13 @@ impl<'a> Checker<'a> {
     }
 }
 
+/// The error for a `FOR` variable of an enum (spec `language/enums`, "A loop over all members").
+pub(super) fn enum_for_variable(shown: &str) -> String {
+    format!(
+        "the `FOR` variable `{shown}` is of an enum, which is no number; `FOR EACH {shown} IN <enum>` loops over its members"
+    )
+}
+
 /// The type a `FOR` loop counts in, for a variable of type `ty` (`studies\02` §6.5, measured in task 1.1).
 fn for_temp(ty: Ty) -> Ty {
     match ty {
@@ -699,6 +958,7 @@ fn for_temp(ty: Ty) -> Ty {
         Ty::F64 | Ty::F80 => Ty::F80,
         Ty::Str => Ty::Str,
         Ty::User(_) => unreachable!("a `TYPE` variable as a `FOR` variable is rejected first"),
+        Ty::Enum(_) => unreachable!("an enum variable as a `FOR` variable is rejected first"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
         crate::Ty::Bit { .. } => unreachable!("a `_BIT` variable as a `FOR` variable is rejected first"),
     }

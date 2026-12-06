@@ -1,9 +1,10 @@
 #pragma once
 
 #include "qbs.h"
+#include <atomic>
 #include <stdint.h>
 
-extern int32_t shell_call_in_progress;
+extern std::atomic<int32_t> shell_call_in_progress;
 
 int64_t func_shell(qbs *str);
 int64_t func__shellhide(qbs *str);

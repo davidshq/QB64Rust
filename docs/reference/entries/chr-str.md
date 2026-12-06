@@ -66,4 +66,4 @@ Press any key to continue
 
 ## See also
 
-[`ASC`](asc.md), [`STRING$`](string-str.md).
+[`ASC`](asc.md), [`STRING$`](string-str.md), [Code page 437](../appendix-cp437.md).

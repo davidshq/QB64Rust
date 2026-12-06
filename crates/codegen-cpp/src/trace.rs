@@ -49,7 +49,7 @@ impl Kind {
             Ty::F64 => Kind::F64,
             Ty::F80 => Kind::F80,
             Ty::Str | Ty::FixedStr(_) => Kind::Str,
-            Ty::I8 | Ty::I16 | Ty::I32 | Ty::I64 | Ty::Off => Kind::Int,
+            Ty::I8 | Ty::I16 | Ty::I32 | Ty::Enum(_) | Ty::I64 | Ty::Off => Kind::Int,
             Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff => Kind::UInt,
             Ty::Bit { signed: true, .. } => Kind::Int,
             Ty::Bit { signed: false, .. } => Kind::UInt,
@@ -386,7 +386,9 @@ fn record(entry: usize, ty: Ty, read: Read, site: usize, after: bool) -> String 
         (Read::Value(v), _) => format!("qbr_trc_{a}{kind}({entry},{v},{site});"),
         (Read::Addr(at), Ty::FixedStr(k)) => format!("qbr_trc_{a}b({entry},{at},{k},{site});"),
         (Read::Addr(at), Ty::Str) => format!("qbr_trc_{a}s({entry},*(qbs**)({at}),{site});"),
-        (Read::Addr(at), numeric_types!()) => format!("qbr_trc_{a}{kind}({entry},*({}*)({at}),{site});", c_type(ty)),
+        (Read::Addr(at), numeric_types!() | Ty::Enum(_)) => {
+            format!("qbr_trc_{a}{kind}({entry},*({}*)({at}),{site});", c_type(ty))
+        }
         (Read::Addr(_), Ty::User(_)) => unreachable!("an entry is a number or a string, not a user type"),
     }
 }
@@ -423,7 +425,7 @@ impl Emitter<'_> {
                 self.trace_store(&place, Read::Addr(&at))
             }
             // A `_BIT` element is read with `getbits`, as `element_at` writes it.
-            numeric_types!() | Ty::Str => {
+            numeric_types!() | Ty::Enum(_) | Ty::Str => {
                 let element = self.element_at(array, flat);
                 self.trace_store(&place, Read::Value(&element))
             }
@@ -478,7 +480,7 @@ impl Emitter<'_> {
                 let lines = self.trace_members((root, members), ty, &t, false, Inside::Stored(what));
                 (format!("({t}=(char*)({given}))"), lines)
             }
-            (Held::Bytes, numeric_types!() | Ty::FixedStr(_)) => {
+            (Held::Bytes, numeric_types!() | Ty::Enum(_) | Ty::FixedStr(_)) => {
                 let t = self.trace_temp("char *");
                 let lines = self.trace_store(place, Read::Addr(&t));
                 (format!("({t}=(char*)({given}))"), lines.into_iter().collect())

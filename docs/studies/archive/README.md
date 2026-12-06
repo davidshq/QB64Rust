@@ -20,6 +20,7 @@ Moved 2026-10-18. Each file is named after the active study it came from, with `
 | `50-libraries-pack-and-standard-library-completed.md` | §2's bug of a header beside a `$USELIBRARY` file, §3.1's bug of a SUB and FUNCTION of one name in a `DECLARE LIBRARY` block, and question 5 of §7 (moved 2026-11-29) | Both bugs are fixed (2026-11-15, 2026-11-22) and question 5 was answered on 2026-11-16; questions 3 and 4 stay in the active study |
 | `51-web-and-mobile-targets-completed.md` | §2 (QBJS), §3 (what a new target touches), §4 (the ways to the web), §5.2 (graphics), §5.3 (pointer width), §5.5 (what the web target does not have), §5.6 (testing), §6.1, §6.2 and §6.4 (the files, the server, what QB64Rust ships), the rows W0 to W2 of §8, questions 1 to 4 of §10, and the SDK measurements of "Still open" (moved 2026-11-29) | The web target, W0 to W2, is built and M9 closed on 2026-11-28 (`DECISIONS.md`); the archived changes `wasm-console`, `wasm-pointer-width`, `wasm-window` and `wasm-publish` hold what was built. The phone steps, the one-thread build and question 5 stay in the active study |
 | `55-editor-experience-completed.md` | Questions 1 to 4 of §7 and one item of §8 (moved 2026-11-29) | The questions were answered on 2026-11-25, and §9 settled the item; questions 5 to 8 stay in the active study |
+| `58-wiki-against-reference-completed.md` | §3.1's row of `_ENCODEURL$` and `_DECODEURL$`, §4.2 a (the Windows-only words), the seven rows of §4.2 e done by R3, and R1 and R2 of §5 with the record of what was built (moved 2026-12-02) | R1 and R2 were built on 2026-12-02, and R3's first six words. The rest of the study followed on 2026-12-03 and was archived beside it |
 
 ## Reviews of other repositories
 
@@ -107,6 +108,18 @@ Studies whose questions are all answered and whose outcomes are built or are `SO
 | File | Content | Where its outcome lives |
 |---|---|---|
 | `49-language-reference-plan.md` | The plan for a language reference (2026-11-11): what it holds, the sources a page may be written from, the layout of a page, the tool that checks it, the batches, and five questions | `docs\reference\`; `tools\reference\README.md`; the spec `testing/language-reference`; the change `language-reference`, archived 2026-11-12; `DECISIONS.md` 2026-11-11 |
+
+## Archived 2026-12-01
+
+| File | Content | Where its outcome lives |
+|---|---|---|
+| `57-release-0.4.0.md` | The release of 0.4.0 (2026-11-30): what blocks a release, eleven steps from the scope freeze to the tag, the findings of each step, the panel's view and the user's five answers | The tag `vscode-v0.4.0` and its GitHub release, released 2026-12-01; the release rule in `docs\rules\release.md` and `DECISIONS.md` 2026-12-01 |
+
+## Archived 2026-12-03
+
+| File | Content | Where its outcome lives |
+|---|---|---|
+| `58-wiki-against-reference.md` | The QB64pe wiki against our language reference (2026-12-02): the pages we lack, the kinds of missing information, the pairs read side by side, the panel's view and the user's three answers. Its finished parts are in `58-wiki-against-reference-completed.md` | The reference's pages and appendices, and its glossary `docs\reference\glossary.md`; `DECISIONS.md` 2026-12-03; the guide in `studies\59` |
 
 ## Closed records
 

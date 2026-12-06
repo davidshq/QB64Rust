@@ -1,0 +1,6 @@
+# The answers to selectfolderdialog_answers.bas, for tools/sandbox/answer.ps1. Both dialogs are titled
+# "Browse For Folder"; a window step waits for one other than the last.
+window Browse For Folder
+press OK
+window Browse For Folder
+press Cancel

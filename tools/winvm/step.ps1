@@ -269,7 +269,9 @@ try {
                 # tree is a game's (game.ps1).
                 $count = Guest -seconds 900 -arguments $Tree, $guest, $wanted, (Join-Path $PSScriptRoot 'outputs.py') {
                     param($tree, $folder, $wanted, $lister)
-                    $python = Join-Path $env:ProgramFiles 'Python312\python.exe'
+                    # Python315 since 2026-12-03; Python312 in a VM made before it.
+                    $python = @('Python315', 'Python312' | ForEach-Object { Join-Path $env:ProgramFiles "$_\python.exe" } |
+                        Where-Object { Test-Path $_ })[0]
                     $files = @(& $python $lister $tree @wanted)
                     if (-not $files) { return 0 }
                     [IO.File]::WriteAllText("$folder\outputs.list", (($files -join "`n") + "`n"))

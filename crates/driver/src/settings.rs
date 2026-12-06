@@ -6,6 +6,8 @@
 //! layout settings.
 
 use crate::lints::Lints;
+pub use qb64rust_base::edition::Edition;
+use qb64rust_base::extensions::{self, Extensions, Feature, Group, Spelling};
 use qb64rust_base::fixes::{Fix, Fixes};
 use qb64rust_base::layout::{KeywordStyle, Overrides};
 use qb64rust_base::{Platform, SourceEncoding};
@@ -63,6 +65,12 @@ pub struct Build {
     /// `[project]` `encoding`, which the files in `root` and below it get (OpenSpec change `utf8-source`, design
     /// D2). Kept here beside `root`, which the rule needs.
     pub encoding: Option<SourceEncoding>,
+    /// `[extensions]`, which the files in `root` and below it get (OpenSpec change `extensions-switch-enum`,
+    /// design D2).
+    pub extensions: Extensions,
+    /// Declared variables: `[project]` `explicit`, else the edition's (OpenSpec change `edition-next`, design D1).
+    /// The whole program is checked as if it began with `OPTION _EXPLICIT`.
+    pub explicit: bool,
 }
 
 /// One entry of `[build]` `copy`: a file or a folder that a build copies into the output folder.
@@ -99,6 +107,8 @@ impl Build {
                 .collect(),
             call_trace: table.call_trace,
             encoding: None,
+            extensions: Extensions::OFF,
+            explicit: false,
         }
     }
 
@@ -146,6 +156,10 @@ struct Parsed {
     exclude: Vec<String>,
     /// `[project]` `encoding` (OpenSpec change `utf8-source`, design D2).
     encoding: Option<SourceEncoding>,
+    /// `[extensions]` (OpenSpec change `extensions-switch-enum`, design D2).
+    extensions: Extensions,
+    /// `[project]` `explicit`, else the edition's (OpenSpec change `edition-next`, design D1).
+    explicit: bool,
     build: BuildTable,
 }
 
@@ -161,13 +175,34 @@ pub fn find_settings(main: &Path) -> Option<PathBuf> {
 /// The settings of the program whose main file is `main` on disk, its `[build]` table, and the file read if one
 /// was. With `no_settings` (`--no-settings`, spec `compiler/cli`), no file is looked for.
 pub fn load(main: &Path, no_settings: bool) -> Result<(Project, Build, Option<PathBuf>), SettingsError> {
-    let none = || (Project::default(), Build::without_settings(main), None);
+    load_with(main, no_settings, None)
+}
+
+/// [`load`] with the command line's `--edition`, which replaces the file's `edition` key; the file's other keys
+/// still go over it (OpenSpec change `edition-next`, design D2). Without a file, the edition's defaults alone.
+pub fn load_with(
+    main: &Path,
+    no_settings: bool,
+    edition: Option<Edition>,
+) -> Result<(Project, Build, Option<PathBuf>), SettingsError> {
+    let none = || {
+        let d = edition.unwrap_or_default().defaults();
+        let mut build = Build::without_settings(main);
+        build.encoding = d.encoding;
+        build.extensions = d.extensions;
+        build.explicit = d.explicit;
+        let project = Project {
+            fixes: d.fixes,
+            ..Project::default()
+        };
+        (project, build, None)
+    };
     if no_settings {
         return Ok(none());
     }
     match find_settings(main) {
         Some(file) => {
-            let parsed = read_all(&file)?;
+            let parsed = read_all_with(&file, edition)?;
             let root = file.parent().map_or_else(PathBuf::new, Path::to_path_buf);
             let mut build = resolve_build(&root, &parsed.build).map_err(|(line, message)| SettingsError {
                 file: file.clone(),
@@ -175,6 +210,8 @@ pub fn load(main: &Path, no_settings: bool) -> Result<(Project, Build, Option<Pa
                 message,
             })?;
             build.encoding = parsed.encoding;
+            build.extensions = parsed.extensions;
+            build.explicit = parsed.explicit;
             Ok((parsed.project, build, Some(file)))
         }
         None => Ok(none()),
@@ -192,13 +229,19 @@ pub fn main_of(doc: &Path) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
-/// The folder of the settings file nearest the main file `main` and its `[project]` `encoding`, when it names one
-/// (spec `compiler/source-encoding`, "A file's encoding"). `None` too for a file that cannot be used: the check
-/// reports that file's error. The language server's hook `qb64rust_lsp::ProjectEncoding`.
-pub fn project_encoding(main: &Path) -> Option<(PathBuf, SourceEncoding)> {
+/// The folder of the settings file nearest the main file `main`, its `[project]` `encoding` (spec
+/// `compiler/source-encoding`, "A file's encoding") and its `[extensions]` (spec `compiler/extensions`). `None`
+/// for no settings file, and for a file that cannot be used: the check reports that file's error. The language
+/// server's hook `qb64rust_lsp::ProjectDefaults`.
+pub fn project_defaults(main: &Path) -> Option<qb64rust_lsp::Defaults> {
     let settings = find_settings(main)?;
     let parsed = parse_all(&std::fs::read(&settings).ok()?).ok()?;
-    Some((settings.parent()?.to_path_buf(), parsed.encoding?))
+    Some(qb64rust_lsp::Defaults {
+        folder: settings.parent()?.to_path_buf(),
+        encoding: parsed.encoding,
+        extensions: parsed.extensions,
+        explicit: parsed.explicit,
+    })
 }
 
 /// Whether the editor leaves the document at `doc` on disk alone: a pattern of the `[project]` table's `exclude` in
@@ -301,12 +344,17 @@ pub fn read_settings(path: &Path) -> Result<Project, SettingsError> {
 
 /// All that a file gives ([`parse_all`]).
 fn read_all(path: &Path) -> Result<Parsed, SettingsError> {
+    read_all_with(path, None)
+}
+
+/// [`read_all`] with the command line's edition ([`load_with`]).
+fn read_all_with(path: &Path, edition: Option<Edition>) -> Result<Parsed, SettingsError> {
     let bytes = std::fs::read(path).map_err(|e| SettingsError {
         file: path.to_path_buf(),
         line: None,
         message: format!("cannot be read: {e}"),
     })?;
-    parse_all(&bytes).map_err(|(line, message)| SettingsError {
+    parse_all_with(&bytes, edition).map_err(|(line, message)| SettingsError {
         file: path.to_path_buf(),
         line: Some(line),
         message,
@@ -328,6 +376,12 @@ fn parse_settings(bytes: &[u8]) -> Result<Project, (u32, String)> {
 /// The settings of a file's bytes, with the patterns of `[project]` `exclude` ([`excluded`]) and the `[build]`
 /// table; an error is its line and message.
 fn parse_all(bytes: &[u8]) -> Result<Parsed, (u32, String)> {
+    parse_all_with(bytes, None)
+}
+
+/// [`parse_all`], with `edition` (the command line's) in place of the file's `edition` key. The edition gives each
+/// default first, and the file's tables and keys go over it (OpenSpec change `edition-next`, design D1).
+fn parse_all_with(bytes: &[u8], edition: Option<Edition>) -> Result<Parsed, (u32, String)> {
     #[expect(
         clippy::disallowed_methods,
         reason = "a settings file is TOML, which is UTF-8 by its specification; not BASIC source"
@@ -354,12 +408,38 @@ fn parse_all(bytes: &[u8]) -> Result<Parsed, (u32, String)> {
             )),
         }
     };
-    let mut project = Project::default();
+    let key = |name: &str| -> Result<_, (u32, String)> { Ok(table("project")?.and_then(|t| t.get(name))) };
+    let file_edition = match key("edition")? {
+        Some(value) => {
+            let at = line(value.span().start);
+            let name = value.get_ref().as_str().unwrap_or("");
+            Some(
+                Edition::from_name(name)
+                    .ok_or_else(|| (at, format!("the value of `edition` must be {}", Edition::names())))?,
+            )
+        }
+        None => None,
+    };
+    let defaults = edition.or(file_edition).unwrap_or_default().defaults();
+    let explicit = match key("explicit")? {
+        Some(value) => value.get_ref().as_bool().ok_or_else(|| {
+            (
+                line(value.span().start),
+                "the value of `explicit` must be true or false".to_string(),
+            )
+        })?,
+        None => defaults.explicit,
+    };
+    let mut project = Project {
+        fixes: defaults.fixes,
+        ..Project::default()
+    };
     if let Some(t) = table("fixes")? {
         let (all, ones) = switches(t, &line, ("fix", "fixes"), Fix::from_name, &Fix::names())?;
         let base = match all {
             Some(true) => Fixes::ALL,
-            _ => Fixes::OFF,
+            Some(false) => Fixes::OFF,
+            None => defaults.fixes,
         };
         project.fixes = ones.into_iter().fold(base, |s, (fix, on)| s.with(fix, on));
     }
@@ -375,7 +455,7 @@ fn parse_all(bytes: &[u8]) -> Result<Parsed, (u32, String)> {
         project.format = format_table(t, &line)?;
     }
     // `[project]`'s `main` is read by `main_of`; its other keys are ignored.
-    let mut encoding = None;
+    let mut encoding = defaults.encoding;
     if let Some(value) = table("project")?.and_then(|t| t.get("encoding")) {
         let at = line(value.span().start);
         encoding = Some(match value.get_ref().as_str() {
@@ -403,6 +483,10 @@ fn parse_all(bytes: &[u8]) -> Result<Parsed, (u32, String)> {
             exclude.push(pattern.to_string());
         }
     }
+    let extensions = match table("extensions")? {
+        Some(t) => extensions_table(t, &line, defaults.extensions)?,
+        None => defaults.extensions,
+    };
     let build = match table("build")? {
         Some(t) => build_table(t, &line)?,
         None => BuildTable::default(),
@@ -411,6 +495,8 @@ fn parse_all(bytes: &[u8]) -> Result<Parsed, (u32, String)> {
         project,
         exclude,
         encoding,
+        extensions,
+        explicit,
         build,
     })
 }
@@ -605,6 +691,50 @@ fn switches<T>(
     Ok((all, ones))
 }
 
+/// The `[extensions]` table (spec `compiler/extensions`, "Extensions table of the settings file" and "A bad
+/// extensions table"): one key per feature or group, in lower case, each `true` or `false`, or `"underscore"` for
+/// a feature that adds words. Groups are applied first, then the features, each in the order written, over `base`,
+/// the edition's default (OpenSpec change `edition-next`, design D1).
+fn extensions_table(
+    table: &DeTable<'_>,
+    line: &dyn Fn(usize) -> u32,
+    base: Extensions,
+) -> Result<Extensions, (u32, String)> {
+    let mut groups = Vec::new();
+    let mut features = Vec::new();
+    for (key, value) in table {
+        let name: &str = key.get_ref();
+        let lower = name == name.to_ascii_lowercase();
+        let at = line(value.span().start);
+        let boolean = || format!("the value of `{name}` must be true or false");
+        if let Some(feature) = Feature::from_name(name).filter(|_| lower) {
+            let spelling = match (value.get_ref().as_bool(), value.get_ref().as_str()) {
+                (Some(true), _) => Some(Spelling::Plain),
+                (Some(false), _) => None,
+                (None, Some("underscore")) if feature.adds_words() => Some(Spelling::Underscore),
+                _ if feature.adds_words() => {
+                    return Err((
+                        at,
+                        format!("the value of `{name}` must be true, false or \"underscore\""),
+                    ));
+                }
+                _ => return Err((at, boolean())),
+            };
+            features.push((feature, spelling));
+        } else if let Some(group) = Group::from_name(name).filter(|_| lower) {
+            groups.push((group, value.get_ref().as_bool().ok_or_else(|| (at, boolean()))?));
+        } else {
+            let names = extensions::known_names().to_lowercase().replace(", ", "`, `");
+            return Err((
+                line(key.span().start),
+                format!("unknown extension `{name}`; the extensions are `{names}`"),
+            ));
+        }
+    }
+    let set = groups.into_iter().fold(base, |s, (g, on)| s.with_group(g, on));
+    Ok(features.into_iter().fold(set, |s, (f, spelling)| s.with(f, spelling)))
+}
+
 /// The keys of `[format]`, in the order an error lists them. `init`'s template holds each (design D4 of
 /// `project-init`).
 pub const FORMAT_KEYS: &[&str] = &[
@@ -621,7 +751,7 @@ pub const FORMAT_KEYS: &[&str] = &[
 pub const BUILD_KEYS: &[&str] = &["output", "copy", "call_trace"];
 
 /// The keys of `[project]` that are read; any other is ignored.
-pub const PROJECT_KEYS: &[&str] = &["main", "exclude", "encoding"];
+pub const PROJECT_KEYS: &[&str] = &["main", "exclude", "encoding", "edition", "explicit"];
 
 /// The `[format]` table (spec `compiler/format`, "Format table of the settings file" and "A bad format table").
 fn format_table(table: &DeTable<'_>, line: &dyn Fn(usize) -> u32) -> Result<Overrides, (u32, String)> {
@@ -727,6 +857,51 @@ mod tests {
         assert!(msg.starts_with("`exclude` patterns use `/` between folders"), "{msg}");
     }
 
+    /// `[extensions]` (spec `compiler/extensions`, "Extensions table of the settings file" and "A bad extensions
+    /// table"): a feature, a group with a feature off whatever the order, the underscore spelling, an unknown name
+    /// at its line with the known names, and a value that is no boolean.
+    #[test]
+    fn extensions_table() {
+        let set = |text: &str| parse_all(text.as_bytes()).map(|p| p.extensions);
+        let plain = Extensions::OFF.with(Feature::Enum, Some(Spelling::Plain));
+        let under = Extensions::OFF.with(Feature::Enum, Some(Spelling::Underscore));
+        assert_eq!(set(""), Ok(Extensions::OFF));
+        assert_eq!(set("[extensions]\nenum = true\n"), Ok(plain));
+        assert_eq!(set("[extensions]\nenum = false\n"), Ok(Extensions::OFF));
+        assert_eq!(set("[extensions]\nqb64rust = true\n"), Ok(plain));
+        // Groups first, then features: the order written does not matter.
+        assert_eq!(
+            set("[extensions]\nenum = false\nqb64rust = true\n"),
+            Ok(Extensions::OFF)
+        );
+        assert_eq!(
+            set("[extensions]\nqb64rust = true\nenum = false\n"),
+            Ok(Extensions::OFF)
+        );
+        assert_eq!(set("[extensions]\nenum = \"underscore\"\n"), Ok(under));
+        assert_eq!(
+            set("[extensions]\nenums = true\n"),
+            Err((
+                2,
+                "unknown extension `enums`; the extensions are `enum`, `qb64rust`".into()
+            ))
+        );
+        // The names are written in lower case.
+        assert!(set("[extensions]\nENUM = true\n").is_err());
+        assert_eq!(
+            set("[extensions]\n\nenum = 1\n"),
+            Err((3, "the value of `enum` must be true, false or \"underscore\"".into()))
+        );
+        assert_eq!(
+            set("[extensions]\nqb64rust = \"underscore\"\n"),
+            Err((2, "the value of `qb64rust` must be true or false".into()))
+        );
+        assert_eq!(
+            set("extensions = 1\n"),
+            Err((1, "`extensions` must be a table, as `[extensions]`".into()))
+        );
+    }
+
     /// `[project]` `encoding`: `"utf-8"` or `"cp437"`; anything else is an error at its line that names both
     /// (spec `compiler/source-encoding`, "The project's encoding key").
     #[test]
@@ -744,6 +919,68 @@ mod tests {
         let bad = "the value of `encoding` must be \"utf-8\" or \"cp437\"".to_string();
         assert_eq!(encoding("[project]\nencoding = \"latin1\"\n"), Err((2, bad.clone())));
         assert_eq!(encoding("[project]\nmain = \"m.bas\"\nencoding = 8\n"), Err((3, bad)));
+    }
+
+    /// `[project]` `edition` and `explicit` (spec `compiler/editions`, "The edition key", "What the next edition
+    /// turns on", "Settings go over the edition" and "A bad explicit key"; the edition's scenarios of the
+    /// `compiler/fixes`, `compiler/extensions` and `compiler/source-encoding` deltas).
+    #[test]
+    fn edition_and_explicit() {
+        let p = |text: &str| parse_all(text.as_bytes()).unwrap();
+        let old = p("");
+        assert_eq!(
+            (old.project.fixes, old.extensions, old.encoding, old.explicit),
+            (Fixes::OFF, Extensions::OFF, None, false)
+        );
+        assert_eq!(p("[project]\nedition = \"qb64pe\"\n"), old);
+        let qb64rust = Extensions::OFF.with_group(Group::Qb64Rust, true);
+        let next = p("[project]\nedition = \"next\"\n");
+        assert_eq!(
+            (next.project.fixes, next.extensions, next.encoding, next.explicit),
+            (Fixes::ALL, qb64rust, Some(SourceEncoding::Utf8), true)
+        );
+        // Each table and key goes over the edition.
+        let one_off = p("[project]\nedition = \"next\"\n[fixes]\nresume-after-block = false\n");
+        assert_eq!(one_off.project.fixes, Fixes::ALL.with(Fix::ResumeAfterBlock, false));
+        let all_off = p("[project]\nedition = \"next\"\n[fixes]\nall = false\n");
+        assert_eq!(all_off.project.fixes, Fixes::OFF);
+        let no_enum = p("[project]\nedition = \"next\"\n[extensions]\nenum = false\n");
+        assert!(!no_enum.extensions.is_on(Feature::Enum));
+        let cp437 = p("[project]\nedition = \"next\"\nencoding = \"cp437\"\n");
+        assert_eq!(cp437.encoding, Some(SourceEncoding::Cp437));
+        assert!(!p("[project]\nedition = \"next\"\nexplicit = false\n").explicit);
+        assert!(p("[project]\nexplicit = true\n").explicit);
+        // The command line's edition replaces the file's key, and the file's other keys still go over it.
+        let cli = |text: &str, e| parse_all_with(text.as_bytes(), Some(e)).unwrap();
+        assert!(cli("", Edition::Next).explicit);
+        assert!(!cli("[project]\nedition = \"next\"\n", Edition::Qb64pe).explicit);
+        assert_eq!(cli("[fixes]\nall = true\n", Edition::Qb64pe).project.fixes, Fixes::ALL);
+        // Errors name the line.
+        let e = |text: &str| parse_all(text.as_bytes()).unwrap_err();
+        let editions = "the value of `edition` must be \"next\" or \"qb64pe\"".to_string();
+        assert_eq!(e("[project]\nedition = \"2027\"\n"), (2, editions.clone()));
+        assert_eq!(e("[project]\nedition = 2027\n"), (2, editions));
+        assert_eq!(
+            e("[project]\nexplicit = \"yes\"\n"),
+            (2, "the value of `explicit` must be true or false".to_string())
+        );
+    }
+
+    /// Without a file, or with `--no-settings`, the command line's edition gives the defaults alone (spec
+    /// `compiler/editions`, "Edition option").
+    #[test]
+    fn edition_without_a_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let main = write(dir.path(), "p.bas", "PRINT 1\n");
+        let (project, build, _) = load_with(&main, true, Some(Edition::Next)).unwrap();
+        assert_eq!(project.fixes, Fixes::ALL);
+        assert!(build.explicit && build.extensions.is_on(Feature::Enum));
+        assert_eq!(build.encoding, Some(SourceEncoding::Utf8));
+        write(dir.path(), "qb64rust.toml", "[project]\nedition = \"next\"\n");
+        let (project, build, _) = load(&main, true).unwrap();
+        assert_eq!((project, build.explicit), (Project::default(), false));
+        let (project, build, _) = load(&main, false).unwrap();
+        assert_eq!((project.fixes, build.explicit), (Fixes::ALL, true));
     }
 
     fn path(p: &str) -> Vec<String> {
@@ -869,6 +1106,8 @@ mod tests {
                 copy: vec![],
                 call_trace: None,
                 encoding: None,
+                extensions: Extensions::OFF,
+                explicit: false,
             },
             "no settings file"
         );

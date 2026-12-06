@@ -1,0 +1,5 @@
+
+Invalid name
+Caused by (or after):
+LINE 6:FUNCTION WORDS . PRIV . ABCDEFGHIJABCDEFGHIJABCDEFGHIJ
+exit=1

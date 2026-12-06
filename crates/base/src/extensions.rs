@@ -1,0 +1,255 @@
+//! The extensions switch (spec `compiler/extensions`; OpenSpec change `extensions-switch-enum`, design D1):
+//! named language extensions that QB64pe 4.7.0 does not accept. A file turns them on with `$EXTENSIONS` lines,
+//! and `qb64rust.toml` may set a default for the files of its folder. A feature that is off changes nothing.
+
+/// One language extension. Its name never changes once released.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Feature {
+    /// `ENUM`, a checked type with named members (spec `language/enums`).
+    Enum,
+}
+
+/// Every feature, in the order `qb64rust --list-extensions` prints them: the feature, its name, whether it adds
+/// words (and so has an underscore spelling), and a line on what it adds.
+pub const FEATURES: [(Feature, &str, bool, &str); 1] = [(
+    Feature::Enum,
+    "ENUM",
+    true,
+    "ENUM blocks: a checked type with named members, ENUMNAME$, ENUMVALID and FOR EACH",
+)];
+
+/// A name for several features.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Group {
+    /// Every extension of QB64Rust's own, which QB64pe does not have.
+    Qb64Rust,
+}
+
+/// Every group, in the order `--list-extensions` prints them, with its name and its features.
+pub const GROUPS: [(Group, &str, &[Feature]); 1] = [(Group::Qb64Rust, "QB64RUST", &[Feature::Enum])];
+
+/// How a feature that adds words is spelled in a file where it is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Spelling {
+    /// `ENUM`, `ENUMNAME$`, `ENUMVALID`.
+    Plain,
+    /// `_ENUM`, `_ENUMNAME$`, `_ENUMVALID`; the plain words stay ordinary names.
+    Underscore,
+}
+
+/// What is wrong with one item of a `$EXTENSIONS` line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ItemError {
+    /// Nothing between two commas, or after `!`.
+    Empty,
+    /// A name that is no feature and no group, as written.
+    Unknown(String),
+}
+
+impl Feature {
+    /// The feature's name, in capitals as on a `$EXTENSIONS` line.
+    pub fn name(self) -> &'static str {
+        FEATURES[self.index()].1
+    }
+
+    /// Whether the feature adds words, and so has an underscore spelling.
+    pub fn adds_words(self) -> bool {
+        FEATURES[self.index()].2
+    }
+
+    /// The line `--list-extensions` prints after the name.
+    pub fn description(self) -> &'static str {
+        FEATURES[self.index()].3
+    }
+
+    /// The feature of a name, letter case ignored.
+    pub fn from_name(name: &str) -> Option<Feature> {
+        FEATURES.iter().find(|f| f.1.eq_ignore_ascii_case(name)).map(|f| f.0)
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Feature::Enum => 0,
+        }
+    }
+
+    /// The two bits of the feature in [`Extensions`].
+    fn shift(self) -> u32 {
+        2 * crate::to_u32(self.index())
+    }
+}
+
+impl Group {
+    /// The group's name, in capitals.
+    pub fn name(self) -> &'static str {
+        GROUPS[self.index()].1
+    }
+
+    /// The features the group turns on.
+    pub fn features(self) -> &'static [Feature] {
+        GROUPS[self.index()].2
+    }
+
+    /// The group of a name, letter case ignored.
+    pub fn from_name(name: &str) -> Option<Group> {
+        GROUPS.iter().find(|g| g.1.eq_ignore_ascii_case(name)).map(|g| g.0)
+    }
+
+    fn index(self) -> usize {
+        match self {
+            Group::Qb64Rust => 0,
+        }
+    }
+}
+
+/// The known names, features then groups, comma-separated, for an error message.
+pub fn known_names() -> String {
+    FEATURES
+        .iter()
+        .map(|f| f.1)
+        .chain(GROUPS.iter().map(|g| g.1))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// The set of features on in one file, each with its spelling: two bits per feature.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Extensions(u32);
+
+impl Extensions {
+    /// Every feature off: QB64pe's language.
+    pub const OFF: Extensions = Extensions(0);
+
+    /// The feature's spelling where it is on, `None` where it is off.
+    pub fn spelling(self, feature: Feature) -> Option<Spelling> {
+        match (self.0 >> feature.shift()) & 3 {
+            1 => Some(Spelling::Plain),
+            2 => Some(Spelling::Underscore),
+            _ => None,
+        }
+    }
+
+    /// Whether the feature is on, with either spelling.
+    pub fn is_on(self, feature: Feature) -> bool {
+        self.spelling(feature).is_some()
+    }
+
+    /// The set with one feature set to a spelling, or off with `None`. A feature that adds no words is on
+    /// with [`Spelling::Plain`] only.
+    #[must_use]
+    pub fn with(self, feature: Feature, spelling: Option<Spelling>) -> Extensions {
+        let bits = match spelling {
+            None => 0,
+            Some(Spelling::Underscore) if feature.adds_words() => 2,
+            Some(_) => 1,
+        };
+        Extensions((self.0 & !(3 << feature.shift())) | (bits << feature.shift()))
+    }
+
+    /// The set with every feature of a group turned on with its plain words, or off.
+    #[must_use]
+    pub fn with_group(self, group: Group, on: bool) -> Extensions {
+        group
+            .features()
+            .iter()
+            .fold(self, |set, &f| set.with(f, on.then_some(Spelling::Plain)))
+    }
+
+    /// The set after one item of a `$EXTENSIONS` line: a feature's or a group's name, letter case ignored and
+    /// blanks around it ignored, with `!` before it to turn it off and, for a feature that adds words, `_`
+    /// before the name for the underscore spelling. The last item that names a feature decides.
+    pub fn apply(self, item: &str) -> Result<Extensions, ItemError> {
+        let item = item.trim();
+        let (on, name) = match item.strip_prefix('!') {
+            Some(rest) => (false, rest.trim_start()),
+            None => (true, item),
+        };
+        if name.is_empty() {
+            return Err(ItemError::Empty);
+        }
+        if let Some(feature) = Feature::from_name(name) {
+            return Ok(self.with(feature, on.then_some(Spelling::Plain)));
+        }
+        if let Some(group) = Group::from_name(name) {
+            return Ok(self.with_group(group, on));
+        }
+        if let Some(feature) = name.strip_prefix('_').and_then(Feature::from_name)
+            && feature.adds_words()
+        {
+            return Ok(self.with(feature, on.then_some(Spelling::Underscore)));
+        }
+        Err(ItemError::Unknown(name.to_string()))
+    }
+
+    /// The set as bits, for the build cache's key.
+    pub fn bits(self) -> u32 {
+        self.0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_round_trip() {
+        for (i, &(feature, name, _, description)) in FEATURES.iter().enumerate() {
+            assert_eq!(feature.index(), i);
+            assert_eq!(feature.name(), name);
+            assert_eq!(feature.description(), description);
+            assert_eq!(Feature::from_name(name), Some(feature));
+            assert_eq!(Feature::from_name(&name.to_lowercase()), Some(feature));
+        }
+        for (i, &(group, name, features)) in GROUPS.iter().enumerate() {
+            assert_eq!(group.index(), i);
+            assert_eq!(group.name(), name);
+            assert_eq!(group.features(), features);
+            assert_eq!(Group::from_name("qb64rust"), Some(Group::Qb64Rust));
+        }
+        assert_eq!(Feature::from_name("ENUMS"), None);
+        assert_eq!(Feature::from_name("_ENUM"), None);
+        assert_eq!(known_names(), "ENUM, QB64RUST");
+        assert!(Feature::Enum.adds_words());
+    }
+
+    #[test]
+    fn the_set() {
+        let off = Extensions::OFF;
+        assert_eq!(off, Extensions::default());
+        assert_eq!(off.spelling(Feature::Enum), None);
+        let plain = off.with(Feature::Enum, Some(Spelling::Plain));
+        assert_eq!(plain.spelling(Feature::Enum), Some(Spelling::Plain));
+        assert!(plain.is_on(Feature::Enum));
+        let under = plain.with(Feature::Enum, Some(Spelling::Underscore));
+        assert_eq!(under.spelling(Feature::Enum), Some(Spelling::Underscore));
+        assert_ne!(under.bits(), plain.bits());
+        assert_eq!(under.with(Feature::Enum, None), off);
+        assert_eq!(off.with_group(Group::Qb64Rust, true), plain);
+        assert_eq!(under.with_group(Group::Qb64Rust, false), off);
+    }
+
+    #[test]
+    fn items() {
+        let off = Extensions::OFF;
+        let plain = off.with(Feature::Enum, Some(Spelling::Plain));
+        let under = off.with(Feature::Enum, Some(Spelling::Underscore));
+        assert_eq!(off.apply("ENUM"), Ok(plain));
+        assert_eq!(off.apply("  enum "), Ok(plain));
+        assert_eq!(off.apply("_Enum"), Ok(under));
+        assert_eq!(plain.apply("!ENUM"), Ok(off));
+        assert_eq!(under.apply("!_ENUM"), Ok(off));
+        assert_eq!(under.apply("! enum"), Ok(off));
+        assert_eq!(off.apply("qb64rust"), Ok(plain));
+        // A group, then one of its features off: `$EXTENSIONS: qb64rust, !enum`.
+        assert_eq!(off.apply("qb64rust").and_then(|s| s.apply("!enum")), Ok(off));
+        // The last item decides: `$EXTENSIONS:_ENUM, ENUM`.
+        assert_eq!(off.apply("_ENUM").and_then(|s| s.apply("ENUM")), Ok(plain));
+        // A group turns a feature on with its plain words.
+        assert_eq!(under.apply("QB64RUST"), Ok(plain));
+        assert_eq!(off.apply(""), Err(ItemError::Empty));
+        assert_eq!(off.apply(" ! "), Err(ItemError::Empty));
+        assert_eq!(off.apply("ENUMS"), Err(ItemError::Unknown("ENUMS".into())));
+        assert_eq!(off.apply("_QB64RUST"), Err(ItemError::Unknown("_QB64RUST".into())));
+        assert_eq!(off.apply("!!ENUM"), Err(ItemError::Unknown("!ENUM".into())));
+    }
+}

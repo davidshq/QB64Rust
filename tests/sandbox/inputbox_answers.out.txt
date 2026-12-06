@@ -1,0 +1,5 @@
+typed: [hello world] 11 
+default kept: [kept] 4 
+cancelled: [] 0 
+password: [secret] 6 
+ERR: 0 

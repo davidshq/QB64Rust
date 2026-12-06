@@ -24,6 +24,12 @@ pub enum SymbolKind {
     /// A member of a user type: defined by its name in the `TYPE` block, referenced by each access that names it
     /// (the part of a dotted name after its dot, or the name after `.` of `a(1).m`).
     Member(TypeId, MemberId),
+    /// An enum (design D9 of `extensions-switch-enum`): defined by the name of its `ENUM` line, referenced by every
+    /// place its name is written (spec `editor/language-server`, "Every place an enum's name is written").
+    Enum(crate::EnumId),
+    /// A member of an enum, by its place in the block: defined by its line, referenced by the part after the dot of
+    /// `Hue.Red` and by its bare name in a later member's value.
+    EnumMember(crate::EnumId, u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -184,6 +190,20 @@ pub fn dump_symbols(p: &Program, map: &SourceMap) -> String {
                 write!(out, "Const {name} : {ty} = {value}{owner} def {}", pos(s.def)).unwrap();
             }
             SymbolKind::Type(t) => write!(out, "Type {} def {}", p.user_type(t).name, pos(s.def)).unwrap(),
+            SymbolKind::Enum(e) => write!(out, "Enum {} def {}", p.enum_of(e).name, pos(s.def)).unwrap(),
+            SymbolKind::EnumMember(e, m) => {
+                let e = p.enum_of(e);
+                let member = &e.members[m as usize];
+                write!(
+                    out,
+                    "EnumMember {}.{} = {} def {}",
+                    e.name,
+                    member.name,
+                    member.value,
+                    pos(s.def)
+                )
+                .unwrap();
+            }
             SymbolKind::Member(t, m) => {
                 let ut = p.user_type(t);
                 let member = &ut.members[m.0 as usize];

@@ -34,7 +34,7 @@ extern int32_t force_display_update;
 int32_t environment__window_width = 0;
 int32_t environment__window_height = 0;
 int32_t os_resize_event = 0;
-int32_t resize_auto = 0; // 1=_STRETCH, 2=_SMOOTH
+std::atomic<int32_t> resize_auto = 0; // 1=_STRETCH, 2=_SMOOTH
 int32_t fullscreen_allowedmode = 0;
 int32_t fullscreen_allowedsmooth = 0;
 int32_t fullscreen_smooth = 0;

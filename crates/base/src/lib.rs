@@ -8,6 +8,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 pub mod cp437;
+pub mod edition;
+pub mod extensions;
 pub mod fixes;
 pub mod layout;
 mod old_wording;
@@ -75,6 +77,10 @@ pub struct SourceFile {
     /// The encoding the program's settings file gives this file, when the file is in its folder or below it
     /// (OpenSpec change `utf8-source`, design D2). The file's own `'$ENCODING` line goes over it.
     pub project_encoding: Option<SourceEncoding>,
+    /// The language extensions the program's settings file turns on for this file, when the file is in its folder
+    /// or below it (OpenSpec change `extensions-switch-enum`, design D2). The file's own `$EXTENSIONS` lines go
+    /// over it.
+    pub project_extensions: extensions::Extensions,
 }
 
 /// How the text of a source file's strings is read (OpenSpec change `utf8-source`): as code page 437 bytes, as
@@ -95,6 +101,7 @@ impl SourceFile {
             bytes: bytes.into(),
             line_starts,
             project_encoding: None,
+            project_extensions: extensions::Extensions::OFF,
         }
     }
 
@@ -178,6 +185,18 @@ impl SourceMap {
     /// Sets [`SourceFile::project_encoding`].
     pub fn set_project_encoding(&mut self, id: FileId, encoding: Option<SourceEncoding>) {
         self.files[id.0 as usize].project_encoding = encoding;
+    }
+
+    /// [`SourceFile::project_extensions`] of `id`; none on for a file the map does not hold.
+    pub fn project_extensions(&self, id: FileId) -> extensions::Extensions {
+        self.files
+            .get(id.0 as usize)
+            .map_or(extensions::Extensions::OFF, |f| f.project_extensions)
+    }
+
+    /// Sets [`SourceFile::project_extensions`].
+    pub fn set_project_extensions(&mut self, id: FileId, extensions: extensions::Extensions) {
+        self.files[id.0 as usize].project_extensions = extensions;
     }
 
     /// Every file, with its id, in the order they were added.

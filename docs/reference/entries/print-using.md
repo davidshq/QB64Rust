@@ -21,6 +21,24 @@ Number fields: `#` is a digit, `.` the decimal point, `+` a sign, `**` fills wit
 `PRINT USING "**$###.##"; 12.5` prints `***$12.50`. A number too wide for its field is printed with a `%` before it.
 <!-- src: language/print-using "Formats, as the runtime prints them"; tests\reference\examples\print-using_1 -->
 
+A `,` before the decimal point puts a comma between each group of three digits, and a `-` at the end of a number
+field prints the sign after the number, a blank for a positive one. `$$` floats the dollar sign next to the digits,
+`**` fills the blanks with stars, and a leading `+` prints `-` for a negative number:
+
+| Format | Value | Printed |
+|---|---|---|
+| `#,###.##` | 1234.5 | `1,234.50` |
+| `##.##-` | -1.5 | ` 1.50-` |
+| `$$##.##` | 5.25 | `  $5.25` |
+| `**##` | 5 | `***5` |
+| `+##.##` | -1.5 | `- 1.50` |
+| `##.##^^^^` | 1234.5 | ` 1.23E+03` |
+| `##.##^^^^^` | 1234.5 | ` 1.23E+003` |
+<!-- src: verification\v82_s9_pairs_80 -->
+
+`_` prints the character after it as it is: `PRINT USING "_#_&##_!"; 5` prints `#& 5!`.
+<!-- src: verification\v82_s9_pairs_80 -->
+
 String fields: `!` is the first character, `&` the whole string and `\  \` as many characters as its width.
 <!-- src: language/print-using "Formats, as the runtime prints them" -->
 

@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+extensions_bad_line_errors.bas:3:1: error: unknown extension `ENUMS`; the extensions are ENUM, QB64RUST
+extensions_bad_line_errors.bas:4:1: error: a `$EXTENSIONS` line names no extension; the extensions are ENUM, QB64RUST
+extensions_bad_line_errors.bas:5:1: error: an empty item in a `$EXTENSIONS` line
+extensions_bad_line_errors.bas:6:1: error: expected `:` and an extension's name after `$EXTENSIONS`, as `$EXTENSIONS:ENUM`

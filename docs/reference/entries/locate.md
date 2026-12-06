@@ -21,6 +21,21 @@ An argument may be left out where QB64pe allows: `LOCATE , 20` changes only the 
 `POS(0)` give the new place.
 <!-- src: language/screen-output "Text-screen statements"; language/screen-output "Functions that read the screen and the keyboard"; tests\reference\examples\csrlin_1 -->
 
+The rows and columns start at 1 and end where the screen does: 25 rows in modes 0 to 10 and 13, 30 in modes 11
+and 12; 40 columns in modes 1, 7 and 13, 80 in the others. `WIDTH` changes them, and `SCREEN 0` keeps the width
+of the mode before it. A row or column outside raises error 5. Under `VIEW PRINT` the rows outside the text area
+raise error 5 too, except the screen's last row. On the program's first screen, before any `SCREEN` or `WIDTH`,
+a row from 26 to 50 makes the screen 80 by 50 characters.
+<!-- src: verification\v82_q2_locate_modes; read: libqb\internal\c\libqb.cpp:11480-11540 -->
+
+The last three arguments set the blinking cursor of a text screen; they move nothing. `cursor` is 1 to show it
+and 0 to hide it. It is hidden until a program shows it, and `INPUT` and `LINE INPUT` show it while they wait.
+`cursorStart` and `cursorStop` are the first and last scan lines of its shape, 0 to 31, from the top of the
+cell; it starts as one line at the bottom. Either may be given alone. The shape follows QuickBASIC's rules: for
+example, a start greater than the stop draws from the stop's line to the bottom. In a graphics mode the arguments are
+checked and kept, and no cursor is drawn.
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:11584-11647; read: libqb\internal\c\libqb.cpp:26748-26891 -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

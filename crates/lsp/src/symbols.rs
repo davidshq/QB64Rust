@@ -64,6 +64,24 @@ fn collect(a: &Analysis, node: Node, out: &mut Vec<DocumentSymbol>) {
                 }
             }
             out.push(symbol(a, name, SymbolKind::STRUCT, content_span(n), fields));
+        } else if let Some(e) = qb64rust_syntax::ast::EnumBlock::cast(n) {
+            // An enum with its members (design D9 of `extensions-switch-enum`).
+            let Some(name) = e.header().and_then(|h| h.name()) else {
+                continue;
+            };
+            let members = e
+                .members()
+                .filter_map(|m| {
+                    Some(symbol(
+                        a,
+                        m.name()?,
+                        SymbolKind::ENUM_MEMBER,
+                        content_span(m.node()),
+                        Vec::new(),
+                    ))
+                })
+                .collect();
+            out.push(symbol(a, name, SymbolKind::ENUM, content_span(n), members));
         } else if let Some(l) = LabelDef::cast(n) {
             if let Some(name) = l.name() {
                 out.push(symbol(a, name, SymbolKind::KEY, content_span(n), Vec::new()));

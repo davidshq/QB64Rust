@@ -28,8 +28,11 @@ main module's `h = 9.5` then stores 10 into the LONG `h`.
 no `SHARED` line in them. A procedure above the `DIM SHARED` does not see it.
 <!-- src: language/procedures "Procedure scopes"; tests\reference\examples\shared_1 -->
 
-A `DIM` or `REDIM` in a procedure that makes a local of the name and type of a `DIM SHARED` variable gets the
-warning "this `score` is a new local variable, which hides the `DIM SHARED` one of the main module".
+A `DIM` or `REDIM` in a procedure that makes a local of the name of a `DIM SHARED` variable gets the warning
+"this `score` is a new local variable, which hides the `DIM SHARED` one of the main module". This holds for a
+local of another type under the plain name too (`DIM score` beside `DIM SHARED score AS LONG`), and for a local
+array of another type than a `DIM SHARED cells(3) AS LONG` array ("a new local array"). A shared one declared
+with a suffix (`DIM SHARED marks%(3)`) gets none, since the plain name never meant it.
 <!-- src: compiler/lints "Local hiding a shared variable" -->
 
 ## Errors

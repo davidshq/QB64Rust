@@ -18,6 +18,15 @@ After `_DEST a&`, `PSET` and `PRINT` go to image `a&`. `_DEST _CONSOLE` sends `P
 A destination set in a SUB stays after the SUB returns.
 <!-- src: language/console-and-window "_DEST and _SOURCE" -->
 
+`_DEST 0` makes page 0 of the screen the destination; `_DEST` then gives the screen's own handle, a negative number.
+The words that take an image and leave it out use `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_n1_image_handles -->
+
+## Errors
+
+- A handle of no image, such as a freed one, raises error 258, and the destination stays as it was.
+  <!-- src: verification\v82_n1_image_handles -->
+
 ## Availability
 
 <!-- begin generated: availability -->

@@ -13,6 +13,9 @@
       "include": "#comment"
     },
     {
+      "include": "#extensions-line"
+    },
+    {
       "include": "#metacommand"
     },
     {
@@ -20,6 +23,9 @@
     },
     {
       "include": "#number"
+    },
+    {
+      "include": "#extension-keywords"
     },
     {
       "include": "#keywords"
@@ -120,6 +126,27 @@
           }
         }
       ]
+    },
+    "extensions-line": {
+      "comment": "A $EXTENSIONS line, its items included, is one metacommand (spec editor/language-support, 'Highlighting of extension words').",
+      "match": "(?i)^\\s*(\\$EXTENSIONS(?![A-Z0-9_])[^'\\r\\n]*)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.directive.metacommand.qb64rust"
+        }
+      }
+    },
+    "extension-keywords": {
+      "comment": "The words of the language extension ENUM (spec editor/language-support, 'Highlighting of extension words'): ENUM and END ENUM, or _ENUM and END _ENUM, at the start of a statement only, so that a variable named enum is not a keyword. The grammar does not read the $EXTENSIONS switch.",
+      "match": "(?i)(?:^|(?<=:))\\s*(?:(END)\\s+)?(_?ENUM)(?![\\w.$%&!#~`])",
+      "captures": {
+        "1": {
+          "name": "keyword.control.qb64rust"
+        },
+        "2": {
+          "name": "keyword.control.qb64rust"
+        }
+      }
     },
     "metacommand": {
       "match": "(?i)^\\s*(\\$[A-Z_][A-Z0-9_]*)",

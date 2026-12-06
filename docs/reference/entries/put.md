@@ -28,8 +28,12 @@ In a binary file, a `PUT` past the end fills the gap with zero bytes.
 <!-- src: language/record-files "The position in a binary file" -->
 
 In a random file, `PUT` writes only the variable's bytes at the record's start. A variable-length string is written as
-two bytes of length and its characters.
-<!-- src: language/record-files "Records of a random file" -->
+two bytes of length and its characters, or eight bytes of length above 32767 characters.
+<!-- src: language/record-files "Records of a random file"; verification\v82_h1_open_records -->
+
+On a TCP/IP handle, from `_OPENCLIENT` or `_OPENCONNECTION`, `PUT` sends the variable's bytes, with no length
+for a string, and ignores the position. On an HTTP handle and a host's handle it raises error 52.
+<!-- src: tests\corpus\slice\s141_tcp_loopback; read: libqb\internal\c\libqb.cpp:15293-15317 -->
 
 With no variable, `PUT #n, record` writes the record buffer that `FIELD` names.
 <!-- src: language/record-files "GET and PUT with no variable" -->

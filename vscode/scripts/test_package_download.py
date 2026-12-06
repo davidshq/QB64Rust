@@ -98,6 +98,32 @@ class FakeBundle(unittest.TestCase):
         )
         self.assertEqual(pz.check_names(name, names - {f"{top}/qb64rust"}), [f"missing: {top}/qb64rust"])
 
+    def test_macos_layout_and_check(self):
+        # Spec compiler/download, "Listing the macOS download" (task 8.1 of m8-macos): as Linux's, with its own name.
+        self.linux_bundle()
+        path, count = pz.write(self.out, "0.5.0", self.bundle, self.repo, platform="macos-arm64")
+        self.assertEqual(path.name, "qb64rust-macos-arm64-0.5.0.tar.gz")
+        with tarfile.open(path) as t:
+            members = {m.name: m for m in t.getmembers()}
+        self.assertEqual(count, len(members))
+        self.assertEqual(members["qb64rust-0.5.0/qb64rust"].mode, 0o755)
+        modes = {n: m.mode for n, m in members.items()}
+        self.assertEqual(pz.check_names(path.name, set(members), modes), [])
+        self.assertEqual(
+            pz.check_names(path.name, set(members) | {"qb64rust-0.5.0/qb64rust.exe"}, modes),
+            ["must not be packaged: qb64rust-0.5.0/qb64rust.exe"],
+        )
+
+    def test_macos_manual(self):
+        # Spec compiler/download, "The manual names the step"; the repository's own MANUAL.md holds it.
+        self.assertEqual(pz.macos_manual_problems(f"```\n{pz.QUARANTINE_LINE}\n```\n"), [])
+        self.assertEqual(
+            pz.macos_manual_problems("no such line\n"),
+            [f"MANUAL.md lacks the line that lifts the quarantine: {pz.QUARANTINE_LINE}"],
+        )
+        manual = (pz.REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8")
+        self.assertEqual(pz.macos_manual_problems(manual), [])
+
     def test_not_staged(self):
         (self.bundle / "bin" / "qb64rust.exe").unlink()
         with self.assertRaisesRegex(pz.PackageError, "npm run package"):

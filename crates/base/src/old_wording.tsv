@@ -174,6 +174,7 @@
 `TROFF` is not implemented in QB64pe	Command not implemented
 `TRON` is not implemented in QB64pe	Command not implemented
 `UBOUND` cannot leave out an argument	Syntax error
+`UBOUND` of `{}`: the name alone is the constant, not the array	Syntax error
 `UBOUND` takes a member array without its indexes	Incorrect number of arguments
 `UEVENT` is not an event QB64pe traps, and no statement	Syntax error
 `UEVENT` is not an event: `ON UEVENT` cannot be trapped	Name already in use (UEVENT)

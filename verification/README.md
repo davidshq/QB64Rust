@@ -21,6 +21,8 @@ Linux recordings, and what each shows of Linux:
 - `v16`, `v26_h2`, `v58_e12`: `$IF WIN`/`WINDOWS` are false and `LINUX` true, so the other branch is compiled
   (`v16_m6_error_active` and `v58_e12` compile, `v16_m6_error_inactive`, `m6_inactive_header` and `m6_sub_in_meta`
   do not).
+- `v26_x114` (its `diverged\` file): `_STR_NAT_EOL` is `CHR$(10)`, as the auto-included file's `$IF WIN` gives
+  it.
 - None for the order of calls. QB64pe's Linux build runs the calls of one C++ expression right to left in
   `v18_c`, `v30_k`, `v30_l`, `v33_a03`, `v33_a04` and `v30_g` (the `<t>` pair). QB64Rust runs them left to right
   on Linux too, so these programs are judged by their Windows recordings there (`DIVERGENCES-QB64PE.md` D-060,
@@ -34,8 +36,8 @@ Linux recordings, and what each shows of Linux:
   QB64pe's build too, so they are `varies` on `known.linux.list`.
 - `v26_x05`, `v26_x16`, `v33_a09`: `_DEST _CONSOLE` without `$CONSOLE` is "Invalid handle", and an error in a
   window program prints its message on the console.
-- `v27_x58`: `CLS` on the console writes ANSI codes. `v55_x56`, `v58_e23`: the console's output is flushed in
-  another order.
+- `v27_x58`: `CLS` on the console writes ANSI codes. `v55_x56`, `v58_e23`, `v80_a1`: the console's output is
+  flushed in another order.
 - `v29_e16`: `$EXEICON` with a file that is not an icon compiles, as Linux writes no icon.
 - `v31_d`: `_LOADFONT` finds no Windows font. `v53_c`: `_DIR$` names no Windows folder. `v49_c`: `_OS$` is
   `[LINUX]`.
@@ -44,6 +46,7 @@ Linux recordings, and what each shows of Linux:
 - `v37`, `v58_e28`, `v63`: the library and console programs of their own lines above.
 - `v77_a1`: `KYBD:`, `CONS:` and `LPT1:` are ordinary files, colon included. Each opens in every mode and reads
   back what was written, and the program removes them.
+- `v82`: the words the QB64pe wiki marks as Windows only, described in its own line below.
 
 **The wasm target** (OpenSpec change `wasm-console`). Nothing is recorded for it: a program built with
 `--target wasm` and run under Node is judged by the Linux recordings above. What its first whole-family run
@@ -56,6 +59,42 @@ what was seen:
   index past 32 bits wraps, wasm32's 4 GB).
 - `v49_b`, `v52_c`, `v58_s02`: Node's file system on a Windows host. `v58_e01`–`e04`, `e19`: a deep recursion
   ends in Node's `RangeError`, not error 256 (not explained yet).
+
+**macOS recordings** (OpenSpec change `m8-macos`, task 6.3). Recorded with QB64pe's build on Apple silicon, on
+GitHub's `macos-15` runner (record runs 47458152172 to 47469396546 of `macos-suites.yml`, 2026-12-05). A program
+whose output there differs from what Linux gives (its `.linux.out.txt`, else its recording) has a
+`<name>.macos.out.txt`, by which it is judged on macOS. What cannot pass there is in
+`tests\verification\known.macos.list`. Where QB64pe's macOS build differs and this compiler gives the Windows and
+Linux result, nothing is recorded: those programs are in `tests\verification\unrecorded.macos.list`, each with its
+cause (`DIVERGENCES-QB64PE.md` D-091). A program with a `diverged\` file is judged by it on macOS too, so its macOS
+recording judges nothing; 33 such are recorded all the same, as QB64pe's result there (the user, 2026-12-05): QB64pe
+crashes in another way (`v17_d`, `v60_d6`, `v63_g2`, `v63_g3`, `v44_x59`), saturates (`v17_e`, `v45_x40`, `v49_x18`,
+`v62_h2`), does not trap an integer division overflow (`v17_g_*`), prints its prompt before an error's message
+(`v24_x89`–`x91`, `v35_g2`, `v62_a1`, `v62_a2`) and so on. What the macOS files show:
+
+- `v16_m6_conditions`: `_ARM_` is true, beside `LINUX`, `MAC` and `MACOSX`. `v49_c`: `_OS$` is
+  `[MACOSX][LINUX][64BIT][ARM]`.
+- `v20_c`, `v30_a`, `v32_c`, `v45_a_precision`: a `_FLOAT` is a `DOUBLE` (D-087); in `v58_f06` a `_FLOAT`
+  `CONST` of `_G2D(100)` so equals the value computed at run time. `v41_m`: `_ARRAYCOPY` of `_FLOAT`
+  member arrays loses other elements than on Windows, as the element sizes differ there (8 bytes in a variable, 32
+  in a member). `v26_x114`, `v45_a_auto`, `v45_a_lanes`, `v45_b_conv` have QB64pe's macOS output here and this
+  compiler's in their `diverged\` macOS files: the `CONST`s folded in 64 bits (D-089); `v45_x35`, a `_FLOAT` literal
+  beyond `DOUBLE`, is on `known.macos.list`.
+- `v20_d`, `v20_f`, `v20_i`, `v33_c06`, `v45_x36`, `v45_x39`: a float outside an integer type's range
+  converts by saturating (`VAL` of 1E30 as `_INTEGER64` is 9223372036854775807; `SYSTEM 2^40` exits with 255).
+- `v20_b`, `v22_f`, `v45_b_funcs_plain`, `v52_b`, `v58_f01`, `v58_f03`, `v58_f04`: Apple's math library differs
+  from glibc's and the C runtime's in the last digit. `v30_g`: a NaN prints as `nan`, without glibc's sign.
+- `v57_r*`: the shell's message for a program that is not there is `sh: … command not found`.
+- `v30_d`: a `GET` at and past the end of a `BINARY` file leaves other values and positions (its lines 27 to 30;
+  which statement gives them is not traced). `v49_b`, `v58_s02`: `_FILES$` and `FILES` in APFS's order. `v82_h1`: a `RANDOM` record read through a second handle before the first is closed holds zeros.
+  `v53_c`: `_DIR$` of the runner's folders. `v49_d`: the clipboard of the runner.
+- `v37_f`, `v37_l1`: not compiled. QB64pe's macOS build reads plain `nm`, which does not demangle, so a C++
+  library's functions are not found; and `v37_l1` names Linux's C library,
+  `/usr/lib/x86_64-linux-gnu/c:6`, which a Mac does not have.
+- `v59_f1`, `f2`, `f6`, `f7`, `f8`: the `_GL` programs crash (exit 127) under the runner's software renderer, in
+  both compilers. Whether they do on a Mac with a GPU is for the person's session of task group 9 of `m8-macos`.
+
+The runner writes a crash on Unix as `exit=127`, whatever the signal, where Windows' access violation is 139.
 
 Small programs behind `studies\09`, `studies\10` and later measurements:
 
@@ -650,6 +689,107 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   space". Its fixes-on output is in `tests\verification\fixed\`. `a2`: `COLOR` in `SCREEN 2`, `11`, `12` and
   `13` and `WIDTH 60` in `SCREEN 0`, on a hidden screen: QB64pe raises nothing, where QB 4.5 raises error 5
   (for a later QB 4.5 group of the extensions switch).
+- `v81*`: the extensions switch and `ENUM` (2026-11-30, OpenSpec change `extensions-switch-enum`). `a`: the
+  forms of the change, which QB64pe rejects. `a1`: `$EXTENSIONS:ENUM` on line 1 is "Syntax error" at that line,
+  with nothing of the extension below it; QB64Rust reads the line and runs the program (`D-085`). `a2`: an
+  `ENUM` block is "Syntax error" at its `ENUM` line. `a3`: `FOR EACH c IN Hue` is "Expected FOR name = start
+  TO end". `a4`: a `TYPE` block on one line, its parts separated by colons, compiles. `b`: the error model
+  the enum conversions are held to, built-ins that raise error 5 under a handler. `b1`: `ASC("")` under
+  `RESUME NEXT` gives 0, and the statement runs to its end, the rest of its line too. `b2`: `CHR$(-1)` the same,
+  with an empty string. `b3`: under `RESUME`, after the handler fixes the cause, the statement runs again.
+  `b4`: an argument with a side effect is evaluated once, and a user FUNCTION called while the error is
+  pending does not run its body. QB64pe rejects the programs below at their `$EXTENSIONS` line (`e1` already at
+  its `TYPE` member of an enum, `c2` in its include), so each is judged by its reviewed output in
+  `tests\verification\diverged\` (`D-085`). `c1`: arrays declared by an enum, with a negative value and a gap,
+  `REDIM`, `_ARRAYCOPY` and the four kinds of array parameter. `c2`: an enum of `v81_inc\colors.bi` used from a
+  file with no `$EXTENSIONS` line. `d1`–`d4`: `b1`–`b4` with `Hue(n)` and `ENUMNAME$` in place of `ASC("")` and
+  `CHR$(-1)`; each gives its twin's recorded output. `e1`: values, names, `PRINT`, the conversions, `ENUMVALID`,
+  a FUNCTION of an enum, `CONST`, `SWAP` and `LEN` of a record. `e2`: `FOR EACH`, closed and left each way. `e3`:
+  conversions that fail under `RESUME NEXT`. `e4`: one with no handler, error 5 at its line. `e5`: an enum's
+  bytes in a file, a value that is no member, and a `SELECT CASE` that names every member.
+- `v82*`: the words the QB64pe wiki marks as Windows only, on Linux (2026-12-02, `studies\58` R2). On Windows
+  each program prints only "measured on Linux only", since the words would change the console, the keyboard or
+  the printer of the host. Their `.linux.out.txt`, from QB64pe's Linux build, holds the measurement. `a1`:
+  `_CONSOLETITLE`, `_CONSOLECURSOR`, `_CONSOLEFONT`, `LPRINT`, `_SCREENCLICK`, `_SCREENPRINT` and `CHAIN` of a
+  file that is not there do nothing and raise nothing; `_CONSOLEINPUT` and `_CINP` give 0; `WIDTH 100, 40` in a
+  `$CONSOLE:ONLY` program makes a hidden 100 by 40 text screen the destination. `a2`, with a window under Xvfb:
+  `_SCREENX` and `_SCREENY` give the place `_SCREENMOVE` set; `_SCREENIMAGE` gives a blank image of the desktop's
+  size; `_CAPSLOCK`, `_NUMLOCK` and `_SCROLLLOCK` as statements change nothing; `_ACCEPTFILEDROP` works;
+  `_PRINTIMAGE` does nothing.
+  The other programs measure the option words and command strings of `studies\58` R3. `b1`: every `DRAW`
+  command on a 256-color image, the end point and pixels of each; the color, angle and scale carry to the next
+  `DRAW`, `CLS` resets the angle and scale, `PSET` with a color sets the color; `X` and `=` with `VARPTR$`; the
+  strings that raise error 5. `b2`: `DRAW` in `SCREEN` 1 to 13, where only a turned move follows the mode's aspect
+  ratio. `c1`: what `CLS`, `CLS 0`, `1` and `2` clear on a text image with `VIEW PRINT` and on a graphics image
+  with `VIEW`, the color argument, the third argument and errors 5. `d1`: `_LOADIMAGE` of a file of each format
+  `_SAVEIMAGE` writes, `MEMORY`, modes 256 and 257, `ADAPTIVE`, the mode left out, the eight pixel scalers, and
+  -1 for a file that is no image. `e1` (`.external`, sound): `_SNDOPEN` of a WAV with each capability word, in
+  any case; the bytes without `memory` give 0. `f1`: `_LOADFONT`'s `MONOSPACE`, `AUTOMONO`, `DONTBLEND`, ignored
+  words, the index in `cambria.ttc`, a `.fon` file, `MEMORY`, 0 on failure; `_FONT` 8 to 17 on a text and a
+  graphics image; `_FREEFONT` errors 258 and 5. It loads Windows' fonts, so it is skipped on Linux. `g1`: the
+  options string of `OPEN "COM200:…"`: error 68 for each string libqb takes, as no machine has COM200, and 64 for
+  each it rejects, `1.5` stop bits among them. Skipped on Linux, where no port is opened. `h1`: `OPEN`'s
+record length left out, -1, 40000, 0 and -2, `LEN` ignored for `OUTPUT`; the 2-byte and 8-byte lengths of a
+string in a `RANDOM` file and error 59; `SCRN:` with `PRINT #`, `WRITE #`, `SEEK`, `LOC`, `LOF` and `EOF`.
+`h2`: `CHR$(26)` in a file read `FOR INPUT` by `LINE INPUT`, `INPUT #` and `INPUT$`, as its first byte, and
+`FOR BINARY`. `i1`: `_SAVEIMAGE`'s format by extension and by requirement word, the extension it adds, pages
+and the handle left out, a text image's size, its errors; `_COPYIMAGE`'s modes, pages and error 258. `j1`, with
+a hidden window: `SCREEN`'s pages, what a change of mode clears, the color switch, the color flag of the
+function `SCREEN` on a text and a graphics screen, and `LOCATE`'s cursor arguments. `k1`: `_UPRINTWIDTH`,
+`_UPRINTSTRING` and `_UCHARPOS` with each encoding, a byte order mark, invalid text, the clipping width, fonts,
+an image argument, and `_DEST` left on that image after an error.
+The programs `l1` to `p1` measure what `studies\58` R4 to R7 needed. `l1` (`.external`, sound): `SOUND`'s
+frequencies 19 to 32768 and its tick of 1/18.2 second, from the seconds each `SOUND` adds to `PLAY(0)`. `m1`:
+the precedence of the operators, what a comparison gives, strings compared, `&H`, `&O` and `&B` literals with
+and without a suffix, and the exponent letters `E`, `D` and `F`. `n1`: what the image, font and color words take
+when the handle is left out (`_DEST`; `POINT` reads `_SOURCE`), the handle 0, and error 258 for a freed image.
+`o1`: each numeric type's size and its largest and smallest value. `p1`: the Unicode character `_MAPUNICODE`
+gives for each of the bytes 0 to 255, and the table changed with `_MAPUNICODE … TO`. `reference.py render` writes
+the appendices of types and of code page 437 from the output of `o1` and `p1`.
+The programs `q1` to `r1` measure the ranges and screen modes of `studies\58` §4.2 c and d, on a hidden screen.
+`q1`: `_RGB32`, `_RGBA32`, `_HSB32` and `_HSBA32` with values out of range and the round trip through
+`_HUE32`, `_SATURATION32` and `_BRIGHTNESS32`; `PALETTE` with ten values in each of the modes 0 to 13, and
+entries out of range; `PALETTE USING` with -1, -2, a short array and an INTEGER array; `COLOR` with twelve values
+in each mode, and what its background argument changes in modes 0 to 10. `q2`: the last row
+and column `LOCATE` takes in each mode, after `WIDTH` and with `VIEW PRINT`; the first screen takes rows 26 to
+50 and becomes 80 by 50. `r1`: `POINT` in `SCREEN 0` and off the image; `_PRINTMODE` and `_PRINTWIDTH` on a
+text image; `PSET`, `PRESET` and `LINE` in modes 2, 11 and 12; error 5 from `_BLEND`, `_COPYPALETTE` and
+`_PALETTECOLOR` on an image of the wrong kind; a new 32-bit image before and after `CLS`; `_CLEARCOLOR` on a
+text image.
+The programs `s1` to `s4` measure the rest of `studies\58` §3.2 and §4.2 g. `s1`, on a hidden screen: error 5
+from `_FREEIMAGE` of a page of the screen and of an image while it is the screen, `_DEST` and `_SOURCE` after
+freeing their image; `_LASTBUTTON`, `_LASTAXIS` and `_LASTWHEEL` before `_DEVICES`, and error 5 with no device
+selected; errors 75 and 76 from `CHDIR`, `MKDIR` and `RMDIR`. `s2`, on a hidden screen: the text of `SCREEN 0`
+at `&HB800` and its pages in 80 by 25, 40 by 25 and 80 by 50; the pixels of `SCREEN 13` at `&HA000`, and none
+of `SCREEN 12`'s there. `s3`: `ERR` and `_ERRORMESSAGE$` after `ERROR n` for the numbers neither libqb nor the
+C++ raises, `ERROR 0` and -1 (error 5), and numbers with no message. `s4`: `ERDEV`, `ERDEV$` and `SIGNAL` are
+ordinary names. `s4b`: `CALLS` is rejected. `s4c`: `CDECL` in a `DECLARE SUB` line builds, since QB64pe ignores
+the line's contents. `s4d`: so does `BYVAL` before a parameter of such a line.
+The programs `s5` to `s8` measure the ten pages `studies\58` §4.5 named. `s5`: the names `_DIR$` takes for each
+folder, compared with each other and with the desktop, and the separator at the end of `_DIR$`, `_CWD$` and
+`_STARTDIR$`; no path is printed. `s6`, on a hidden screen: `_NEWIMAGE`'s error 5, what an image made with no
+mode takes from `_DEST`, the font of each mode; `PAINT` with no border, on the border, with `STEP`, and a tile
+string in `SCREEN` 13, 1, 2 and 12. `s7`: `_MAPTRIANGLE` with `_SEAMLESS`, with source points outside the image
+and with no destination. `s8`, on a hidden screen: what `WIDTH` changes in `SCREEN 0`, in modes 1 to 13 and on a
+256-color and a 32-bit screen, an argument left out, and 0.
+`s9`, on a hidden screen, measures the other 80 pages of `studies\58` §4.5: `KILL` with a pattern, of a folder
+and in a folder that is not there (error 53 each); `LOF` of a number not open; `MKI$` and `MKL$` of values out of
+range, which wrap; a SUB argument in its own parentheses; `_LIMIT`'s error 5; `VIEW SCREEN`, and `VIEW`'s fill
+color and border; `VIEW PRINT`'s error 5; `PCOPY` to pages 1 to 8 in modes 0, 7, 9, 12 and 13, with no error;
+`GET` reading `_SOURCE`; `_PRINTMODE` with an image; `_DEVICEINPUT` with no event; last, `_MEMPUT` outside its
+block, which ends the program.
+- `v83*`: what a module written with dotted names and comment metacommands meets in QB64pe (2026-12-04, the four
+  measurements of `..\basic-renaissance\50-modules.md` §7). `a1`: unknown metacommands in comments, such as
+  `'$MODULE:` and `REM $MODULE:`, are ignored; `a2`: `$MODULE:` outside a comment is "Syntax error". `b1`, `b2`,
+  `b4`: a dotted name compiles for a `DIM SHARED` variable with `AS` or a suffix, a shared array, and names of
+  three parts for a FUNCTION, a SUB, a `CONST` and a shared variable. `b3`: `TYPE Words.Rec` is "Expected TYPE
+  typename". `b5`: a whole module with an exported and a private FUNCTION compiles and runs. `c1`: a main-module
+  record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` is "Unregistered SUB/FUNCTION encountered".
+  `c2`: beside such a record, a call of `SUB Words.Pad` is "Syntax error". `c3`: `Words.Total`, no field of the
+  record, is "Element not defined". `c4`: a record `Words` local to a SUB hides `FUNCTION Words.Tidy` there, and
+  the main module still calls the function. `c5`: a plain variable `Words` and `FUNCTION Words.Tidy` live side by
+  side. `d1`–`d5`: the 40-character limit counts the whole dotted name with its dots; 40 compiles, and 41 is
+  "Invalid name" for a SUB or FUNCTION and "Invalid variable name" for a variable.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

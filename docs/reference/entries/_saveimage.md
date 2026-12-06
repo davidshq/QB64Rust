@@ -13,8 +13,24 @@ _SAVEIMAGE name$[, handle[, requirements$]]
 An image saved with `_SAVEIMAGE` and loaded again with `_LOADIMAGE` holds the same pixels.
 <!-- src: language/images "Loading and saving images"; tests\reference\examples\_saveimage_1 -->
 
+The format comes from the name's extension when it is one of `.png`, `.qoi`, `.bmp`, `.tga`, `.jpg`, `.hdr`,
+`.gif` and `.ico`, in any letter case. Otherwise it comes from `requirements$`, in any case: `_SAVEIMAGE` looks
+in it for `PNG`, then `QOI`, `BMP`, `TGA`, `JPG`, `HDR`, `GIF` and `ICO`, and takes the first it finds. So
+`"GIF PNG"` gives PNG, and `"JPEG"` names no format. With neither, it is PNG. When the extension names no
+format, that format's extension is added: `"pic.txt"` with `"GIF"` writes `pic.txt.gif`, and `"pic"` alone
+writes `pic.png`. An extension wins over the requirement: `"pic.BMP"` with
+`"PNG"` writes a BMP.
+<!-- src: verification\v82_i1_saveimage_copyimage; read: libqb\internal\c\parts\video\image\image.cpp:849-909 -->
+
+The handle may be an image or a page of the screen: 0 or more is a page number, and a page that does not exist
+yet is made. Left out, it is the image `_DISPLAY` shows. A text image is saved as its characters drawn in the
+built-in font: 8 by 16 pixels a cell, or 8 by 8 or 8 by 14 with those fonts.
+<!-- src: verification\v82_i1_saveimage_copyimage; read: libqb\internal\c\parts\video\image\image.cpp:811-845; read: libqb\internal\c\parts\video\image\image.cpp:915-961 -->
+
 ## Errors
 
+- An empty name raises error 64, and a handle of no image, or of one freed, error 258.
+  <!-- src: verification\v82_i1_saveimage_copyimage -->
 - A form QB64pe rejects is a compile error, for example:
   - `_SAVEIMAGE`: "this `_SAVEIMAGE` statement matches none of its forms".
   - `_SAVEIMAGE 5`: "argument 1 of `_SAVEIMAGE` needs a string".

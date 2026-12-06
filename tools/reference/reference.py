@@ -32,6 +32,11 @@ REF = Path("docs/reference")
 ENTRIES = REF / "entries"
 CHAPTERS = REF / "chapters"
 EXAMPLES = Path("tests/reference/examples")
+# The guide beside the reference (OpenSpec change guide-cookbook): its pages, and each recipe's program.
+GUIDE = Path("docs/guide")
+RECIPES = Path("tests/guide/recipes")
+# The guide's tutorial (OpenSpec change guide-tutorial): each chapter's programs.
+TUTORIAL = Path("tests/guide/tutorial")
 # Each page's first sentence and each word's page, for the language server's hover.
 HELP_TABLE = Path("crates/lsp/src/help_table.rs")
 AVAILABILITY = Path("tests/reference/availability.json")
@@ -45,10 +50,19 @@ SPECS = Path("openspec/specs")
 # The specs a page may cite besides `language/*`: the others are about tools and tests, not the language.
 # `compiler/wasm-target` (OpenSpec change wasm-console): the chapter on the wasm target, which says what a program
 # may use there.
-LANGUAGE_SPECS = ("compiler/pipeline", "compiler/fixes", "compiler/lints", "compiler/wasm-target")
+# `compiler/extensions` (OpenSpec change extensions-switch-enum): the switch that turns the language extensions on.
+# `compiler/editions` (OpenSpec change edition-next): the edition, which names the language a project is written in.
+LANGUAGE_SPECS = (
+    "compiler/pipeline",
+    "compiler/fixes",
+    "compiler/lints",
+    "compiler/wasm-target",
+    "compiler/extensions",
+    "compiler/editions",
+)
 CALLSITE = Path("tests/callsite")
-DIVERGENCES = (Path("docs/DIVERGENCES-QB64PE.md"), Path("docs/DIVERGENCES-QB45.md"))
-SOMEDAY = Path("docs/SOMEDAY.md")
+DIVERGENCES = (Path("docs/divergences/DIVERGENCES-QB64PE.md"), Path("docs/divergences/DIVERGENCES-QB45.md"))
+SOMEDAY = Path("docs/todo/SOMEDAY.md")
 VERIFICATION_README = Path("verification/README.md")
 # The recorded programs searched for a word, by folder (recursively for the corpus).
 PROGRAM_DIRS = (
@@ -289,8 +303,10 @@ def inventory() -> dict[str, Word]:
     for e in data["entries"]:
         add(builtin_word(e), "statement" if e["kind"] == "sub" else "function", "builtins")
     for f in data["auto_include"]:
-        if f["kind"] == "function" and not f["name"].startswith("_IKW_"):
-            add(f["name"], "function", "builtins")
+        if f["kind"] == "function":
+            # By the name a program calls it with: `_IKW_ENCODEURL` is `_ENCODEURL` (crates/builtins is_auto_include_function).
+            name = f["name"]
+            add(name[len("_IKW") :] if name.startswith("_IKW_") else name, "function", "builtins")
     for k in keywords_rs():
         add(k, "keyword", "keywords.rs")
     for k in words_rs():
@@ -573,10 +589,42 @@ def availability_text(page: str, avail: dict) -> str:
     return "\n\n".join(parts)
 
 
-def example_block(ex_id: str) -> str:
-    bas = REPO / EXAMPLES / f"{ex_id}.bas"
+def screen_text(screen: Path) -> list[str] | None:
+    """The rows of text a recorded screen state (tools/screen/README.md) shows at exit, trailing blanks and blank
+    rows at the end left out; None when the page displayed is not a text page."""
+    states = screen.read_text(encoding="utf-8").replace("\r\n", "\n").split("screen-state 1\n")
+    last = states[-1].split("\n")
+    head = re.match(r"pages \d+ display (\d+)", last[0]) if last else None
+    if not head:
+        return None
+    rows: list[str] = []
+    inside = False
+    for line in last[1:]:
+        if line.startswith("page "):
+            inside = line.startswith(f"page {head.group(1)} ") and " text " in line
+            if not inside and rows:
+                break
+        elif inside and line.startswith('t "'):
+            raw = line[3:-1]
+            rows.append(re.sub(r"\\x([0-9A-F]{2})", lambda m: bytes([int(m.group(1), 16)]).decode("cp437"), raw))
+        elif inside and line.startswith("= ") and rows:
+            rows += [rows[-1]] * int(line[2:])
+    if not rows:
+        return None
+    rows = [r.rstrip() for r in rows]
+    while rows and not rows[-1]:
+        rows.pop()
+    # A run of blank rows, such as those above END's prompt in the bottom row, is shown as one.
+    return [r for i, r in enumerate(rows) if r or i == 0 or rows[i - 1]]
+
+
+def example_block(ex_id: str, folder: Path | None = None, show_screen: bool = False) -> str:
+    """A program shown on a page: the reference's example `ex_id`, or the program of that name in `folder` (a
+    recipe of the guide). With `show_screen`, a program whose recorded screen is a text page shows that text."""
+    folder = folder or EXAMPLES
+    bas = REPO / folder / f"{ex_id}.bas"
     if not bas.is_file():
-        return f"Missing example program `{rel(EXAMPLES / (ex_id + '.bas'))}`."
+        return f"Missing example program `{rel(folder / (ex_id + '.bas'))}`."
     lines = bas.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n").split("\n")
     if lines and lines[0].upper().startswith("$CONSOLE:ONLY"):
         lines = lines[1:]
@@ -589,9 +637,34 @@ def example_block(ex_id: str) -> str:
                 text = f.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
                 out += f"\nThe file `{f.relative_to(files).as_posix()}`:\n\n```qb64\n{text}\n```\n"
     output = bas.with_suffix(".output")
-    if output.is_file():
-        text = output.read_bytes().decode("cp437").replace("\r\n", "\n").rstrip("\n")
+    text = output.read_bytes().decode("cp437").replace("\r\n", "\n").rstrip("\n") if output.is_file() else ""
+    rows = screen_text(bas.with_suffix(".screen")) if show_screen and bas.with_suffix(".screen").is_file() else None
+    if output.is_file() and not text and rows:
+        # A chapter of the tutorial: the window's text at the end, typed answers and all.
+        out += (
+            "\nThe test types the program's keys, and compares the window it leaves with QB64pe's. At the end the"
+            " window shows:\n\n```text\n" + "\n".join(rows) + "\n```\n"
+        )
+    elif output.is_file() and not text and bas.with_suffix(".screen").is_file():
+        # A program with a window (a recipe of the guide): its recording is the screen it leaves.
+        out += "\nThe program runs in a window. The test compares the screen it leaves with QB64pe's"
+        keys = bas.with_suffix(".keys")
+        if keys.is_file():
+            steps = [s.strip() for s in keys.read_text(encoding="utf-8").splitlines()]
+            steps = [s.split(" ", 1)[1] for s in steps if s and not s.startswith("#") and " " in s]
+            if show_screen and len(steps) > 12:
+                # A chapter's game played to its end: too many keys to list.
+                out += f", after the {len(steps)} keys of its script, `{keys.name}`"
+            else:
+                out += ", after it presses " + ", ".join(f"`{s}`" for s in steps)
+        out += ".\n"
+    elif output.is_file():
         out += "\nOutput:\n\n```text\n" + text + "\n```\n"
+    elif bas.with_suffix(".norun").is_file():
+        # An example that is built and not run, such as one of a language extension, which QB64pe rejects: its
+        # `.norun` file says why.
+        why = bas.with_suffix(".norun").read_text(encoding="utf-8").strip()
+        out += f"\nNot run: {why}\n"
     else:
         out += "\nNot recorded yet.\n"
     return out
@@ -627,22 +700,169 @@ def gl_routines(text: str) -> list[tuple[str, bool, str | None, list[str]]]:
     return out
 
 
+GL_SUMMARIES = Path("tools/reference/gl_summaries.toml")
+GL_DOCS = "https://learn.microsoft.com/en-us/windows/win32/opengl/"
+# What may follow a family's name in a routine's name: the count of values and their type (`3f`, `2dv`, `ubv`).
+GL_VARIANT = re.compile(r"[1-4]?(?:b|s|i|f|d|ub|us|ui)?v?")
+
+
+def gl_summary(name: str, summaries: dict[str, str]) -> str | None:
+    """The summary of a routine (`glColor3f`): its own, or that of the longest family name it starts with."""
+    for key in sorted(summaries, key=len, reverse=True):
+        if name.startswith(key) and GL_VARIANT.fullmatch(name[len(key) :]):
+            return summaries[key]
+    return None
+
+
 def gl_block() -> str:
     """The table of the OpenGL routines and the count of the constants, for the page of `SUB _GL`."""
     text = read(REPO / GL_TABLE)
     routines = gl_routines(text)
     consts = len(re.findall(r'GlConst \{ name: "', text))
+    data = tomllib.loads(read(REPO / GL_SUMMARIES))
     out = [
         f"{len(routines)} routines and {consts} constants, from `{GL_TABLE.as_posix()}` (QB64pe's copy of `gl.h`). "
         "Each constant `_GL_…` is an `_INTEGER64`. Every argument is passed by value; a pointer is an `_OFFSET`.",
         "",
-        "| Routine | Result | Arguments | Outside `SUB _GL` |",
-        "|---|---|---|---|",
+        "Each routine links to its page in Microsoft's Windows OpenGL reference. What it does is written in "
+        f"`{GL_SUMMARIES.as_posix()}`.",
+        "",
+        "| Routine | What it does | Result | Arguments | Outside `SUB _GL` |",
+        "|---|---|---|---|---|",
     ]
     for name, helper, ret, args in routines:
+        gl = name.removeprefix("_")
+        summary = gl_summary(gl, data["summary"])
+        if summary is None:
+            raise ValueError(f"{GL_SUMMARIES.as_posix()}: no summary for {name}")
+        link = GL_DOCS + data["link"].get(gl, gl.lower())
         out.append(
-            f"| `{name}` | {ret or 'SUB'} | {', '.join(args) or 'none'} | {'error 270' if helper else 'no error'} |"
+            f"| [`{name}`]({link}) | {summary} | {ret or 'SUB'} | {', '.join(args) or 'none'} "
+            f"| {'error 270' if helper else 'no error'} |"
         )
+    return "\n".join(out)
+
+
+# The `TYPE` member of a `_MEM` block. The values are read from the recorded output of `MEM_PROGRAM` and from the
+# lines of libqb that set the type of `_MEMIMAGE`'s and `_MEMSOUND`'s blocks; only the meaning of each bit is
+# written here, and a value with a bit that has no meaning stops `render`.
+MEM_PROGRAM = Path("verification/v32_a_blocks")
+MEMIMAGE_SOURCE = Path("libqb/internal/c/libqb.cpp")
+MEMSOUND_SOURCE = Path("libqb/internal/c/parts/audio/audio.cpp")
+MEM_SIZE_BITS = 127
+MEM_BITS = {
+    128: "an integer",
+    256: "a floating-point number",
+    512: "a fixed-length string; its length is not added",
+    1024: "unsigned",
+    2048: "the pixels of an image (`_MEMIMAGE`)",
+    4096: "a `_MEM`",
+    8192: "an `_OFFSET`",
+    16384: "memory with no type: `_MEM(offset, size)` and `_MEMNEW`",
+    32768: "a user type, or a member of one reached by `_MEM`",
+    65536: "an array, or an element of one",
+}
+# The lines of `MEM_PROGRAM`'s output shown, by the heading above them ("" for the first) and their label.
+MEM_ROWS = [
+    ("", "by", "`_BYTE`"),
+    ("", "ub", "`_UNSIGNED _BYTE`"),
+    ("", "i", "`INTEGER`"),
+    ("", "ui", "`_UNSIGNED INTEGER`"),
+    ("", "a", "`LONG`"),
+    ("", "ul", "`_UNSIGNED LONG`"),
+    ("", "i64", "`_INTEGER64`"),
+    ("", "ui64", "`_UNSIGNED _INTEGER64`"),
+    ("", "o", "`_OFFSET`"),
+    ("", "uo", "`_UNSIGNED _OFFSET`"),
+    ("", "s1", "`SINGLE`"),
+    ("", "d1", "`DOUBLE`"),
+    ("", "fl", "`_FLOAT`"),
+    ("", "f", "`STRING * 6`"),
+    ("", "m2", "`_MEM`"),
+    ("", "u", "a user type"),
+    ("", "u.a", "`_MEM` of an `INTEGER` member of a user type"),
+    ("_MEMELEMENT", "u.a", "`_MEMELEMENT` of the same member"),
+    ("", "b()", "an array of `INTEGER`, or one of its elements"),
+    ("", "fs()", "an array of `STRING * 3`"),
+    ("", "ut()", "an array of a user type"),
+    ("", "z(1)", "an element of an array of `_MEM`"),
+    ("an address, new memory", "_MEM(o, 10)", "`_MEM(offset, 10)`"),
+    ("an address, new memory", "_MEMNEW(16)", "`_MEMNEW(16)`"),
+]
+# `_MEMSOUND`'s formats (miniaudio's names in libqb) as a sound holds its samples.
+MEMSOUND_FORMATS = {
+    "f32": "32-bit floating point",
+    "s32": "signed 32-bit integer",
+    "s16": "signed 16-bit integer",
+    "u8": "unsigned 8-bit integer",
+}
+
+
+def mem_sum(expr: str) -> int:
+    return sum(int(part) for part in expr.split("+"))
+
+
+def mem_parts(value: int) -> str:
+    """`value` as the sum of its size and its bits (`4 + 128`); an error for a bit with no meaning."""
+    parts = [str(value & MEM_SIZE_BITS)] if value & MEM_SIZE_BITS else []
+    for bit in sorted(MEM_BITS):
+        if value & bit:
+            parts.append(str(bit))
+    rest = value & ~MEM_SIZE_BITS & ~sum(MEM_BITS)
+    if rest:
+        raise ValueError(f"a _MEM TYPE {value} has the bits {rest}, which have no meaning in MEM_BITS")
+    return " + ".join(parts)
+
+
+def mem_recorded() -> dict[tuple[str, str], int]:
+    """(heading, label) to `TYPE`, from the recorded output of `MEM_PROGRAM`: `label: offset size type …`."""
+    out, heading = {}, ""
+    for line in recorded_output(MEM_PROGRAM).splitlines():
+        m = re.fullmatch(r"(.+?):\s*(-?\d+)\s+(\d+)\s+(\d+)\s.*", line)
+        if m:
+            out.setdefault((heading, m.group(1)), int(m.group(4)))
+        elif ":" not in line:
+            heading = line.strip()
+    return out
+
+
+def mem_type_block() -> str:
+    """The bits of a `_MEM` block's `TYPE` and the value of each kind of block, for the page of `_MEM`."""
+    recorded = mem_recorded()
+    image = re.search(r"b\.type = im->bytes_per_pixel \+ ([\d +]+);", read(REPO / MEMIMAGE_SOURCE))
+    sounds = re.findall(r"case ma_format::ma_format_(\w+):\s*mb\.type = ([\d +]+);", read(REPO / MEMSOUND_SOURCE))
+    if image is None or not sounds:
+        raise ValueError("the lines of libqb that set _MEMIMAGE's and _MEMSOUND's TYPE were not found")
+    out = [
+        f"`TYPE AND {MEM_SIZE_BITS}` is the size in bytes of one number, or of one pixel or one sample; it is 0 for a",
+        "string, a user type, a `_MEM` and memory with no type. Each other bit says what the block holds:",
+        "",
+        "| Bit | Meaning |",
+        "|---|---|",
+    ]
+    out += [f"| {bit} | {meaning} |" for bit, meaning in sorted(MEM_BITS.items())]
+    out += [
+        "",
+        "A `TYPE` of 0 is no block: the result of a failed `_MEMNEW` or `_MEMIMAGE`.",
+        "",
+        f"The value of each kind of block, from the recorded output of `{MEM_PROGRAM.as_posix()}` and, for",
+        f"`_MEMIMAGE` and `_MEMSOUND`, from `{MEMIMAGE_SOURCE.as_posix()}` and `{MEMSOUND_SOURCE.as_posix()}`:",
+        "",
+        "| Block | `TYPE` | Parts |",
+        "|---|---|---|",
+    ]
+    for heading, label, what in MEM_ROWS:
+        if (heading, label) not in recorded:
+            raise ValueError(f"{MEM_PROGRAM.as_posix()}: no line {label!r} under {heading!r}")
+        value = recorded[(heading, label)]
+        out.append(f"| {what} | {value} | {mem_parts(value)} |")
+    for bpp, kind in ((1, "a 256-color image"), (4, "a 32-bit image")):
+        value = bpp + mem_sum(image.group(1))
+        out.append(f"| `_MEMIMAGE` of {kind} | {value} | {mem_parts(value)} |")
+    for fmt, expr in sounds:
+        value = mem_sum(expr)
+        out.append(f"| `_MEMSOUND` of samples in {MEMSOUND_FORMATS.get(fmt, fmt)} | {value} | {mem_parts(value)} |")
+    out += ["", "An `_OFFSET` is as wide as a pointer, so on the wasm target its size part is 4, not 8."]
     return "\n".join(out)
 
 
@@ -651,6 +871,8 @@ def block_text(name: str, page_word: str, words: dict[str, Word], avail: dict) -
         return syntax_block(page_word, words)
     if name == "opengl":
         return gl_block()
+    if name == "memtype":
+        return mem_type_block()
     if name == "availability":
         return availability_text(words[page_word].page, avail)
     if name.startswith("example:"):
@@ -905,6 +1127,13 @@ def constants_md() -> str:
             kind = SUFFIX_TYPES.get(suffix, f"`{suffix}`") if suffix else "by its value"
             out.append(f"| `{c['name']}` | {kind} | `{value}` |")
         out.append("")
+        if file == "include/beforefirstline.bi":
+            out += [
+                "The table gives the values of a Windows build. On every other platform `_STR_NAT_EOL` is",
+                "`CHR$(10)`, as the file's `$IF WIN` gives it. On macOS, where `_FLOAT` is a `DOUBLE`, `_FLOAT_MIN`,",
+                "`_FLOAT_MAX` and `_FLOAT_MIN_FRAC` are `DOUBLE`'s limits (`DIVERGENCES-QB64PE.md` D-089).",
+                "",
+            ]
     return "\n".join(out)
 
 
@@ -928,21 +1157,57 @@ def error_texts() -> list[tuple[int, str]]:
     return [(int(n), msg) for n, msg in re.findall(r'case (\d+): return "([^"]*)";', body) if n != "0"]
 
 
+ERROR_MACROS = Path("libqb/internal/c/libqb/include/error_handle.h")
+# Where a run-time error can be raised from: libqb, and the C++ the back end writes.
+ERROR_RAISERS = (Path("libqb/internal/c"), Path("crates/codegen-cpp/src"))
+# The errors that end the program even under ON ERROR: `fix_error` and `error` in ERROR_TEXTS.
+FATAL_ERRORS = "300 to 315, and 256, 257, 259, 260, 261, 270, 271 and 502 to 518, which have messages of their own"
+
+
+def raised_errors() -> set[int]:
+    """The error numbers libqb or the back end's C++ raise with `error(n)`, a number or a `QB_ERROR_` name."""
+    macros = {m: int(n) for m, n in re.findall(r"#define (QB_ERROR_\w+) (\d+)", read(REPO / ERROR_MACROS))}
+    call = re.compile(r"\berror\(\s*(QB_ERROR_\w+|\d+)\s*\)")
+    raised: set[int] = set()
+    for root in ERROR_RAISERS:
+        for p in sorted((REPO / root).rglob("*")):
+            if p.suffix not in {".cpp", ".h", ".c", ".hpp", ".rs"} or not p.is_file():
+                continue
+            for line in read(p).splitlines():
+                if line.lstrip().startswith("//"):
+                    continue
+                for m in call.finditer(line):
+                    v = m.group(1)
+                    n = macros.get(v) if v.startswith("QB_") else int(v)
+                    if n is not None:
+                        raised.add(n)
+    return raised
+
+
 def errors_md() -> str:
+    raised = raised_errors()
     out = [
         "# Run-time errors",
         "",
         GENERATED_NOTE,
         "",
         "The run-time errors and their messages, as libqb gives them (`ERR` and `_ERRORMESSAGE$`), from",
-        f"`{ERROR_TEXTS.as_posix()}`. Any other number prints \"Unprintable error\". Errors 300 to 315 end the",
-        "program even under `ON ERROR` ([Memory blocks](chapters/mem-blocks.md),",
-        "[Assertions and $DEBUG](chapters/asserts-and-debug.md)).",
+        f"`{ERROR_TEXTS.as_posix()}`. Any other number prints \"Unprintable error\". `ERROR 0` and a negative",
+        "number raise error 5 (`verification\\v82_s3_error_numbers`).",
         "",
-        "| Number | Message |",
-        "|---|---|",
+        "`ON ERROR` traps every error but these, which end the program: " + FATAL_ERRORS + ", such as",
+        "\"Out of stack space\" ([Memory blocks](chapters/mem-blocks.md),",
+        "[Assertions and $DEBUG](chapters/asserts-and-debug.md), `verification\\v14_error_256`).",
+        "",
+        "The column \"Raised by\" says whether libqb or the C++ that QB64Rust writes raises the error, read from",
+        f"their calls of `error(n)` under `{'`, `'.join(r.as_posix() for r in ERROR_RAISERS)}`. The others are",
+        "QuickBASIC's numbers that only `ERROR n` raises, which `ON ERROR` traps as any other",
+        "(`verification\\v82_s3_error_numbers`).",
+        "",
+        "| Number | Message | Raised by |",
+        "|---|---|---|",
     ]
-    out += [f"| {n} | {msg} |" for n, msg in error_texts()]
+    out += [f"| {n} | {msg} | {'the runtime' if n in raised else 'only `ERROR n`'} |" for n, msg in error_texts()]
     out.append("")
     return "\n".join(out)
 
@@ -994,7 +1259,7 @@ def deferred_rows() -> list[tuple[str, str]]:
     return rows
 
 
-def unsupported_md() -> str:
+def unsupported_md(words: dict[str, Word]) -> str:
     rows = deferred_rows()
     out = [
         "# What is not supported yet",
@@ -1002,13 +1267,384 @@ def unsupported_md() -> str:
         GENERATED_NOTE,
         "",
         "The forms QB64pe accepts that QB64Rust still rejects with \"not supported yet\", and the forms it builds",
-        "that no test runs, from `docs/SOMEDAY.md` (\"Deferred QB64pe features\", where each row says why it",
+        "that no test runs, from `docs/todo/SOMEDAY.md` (\"Deferred QB64pe features\", where each row says why it",
         f"waits). {len(rows)} rows.",
         "",
         "| Group | Form |",
         "|---|---|",
     ]
     out += [f"| {g} | {f} |" for g, f in rows]
+    linux = load_words_toml().get("linux_less", [])
+    out += [
+        "",
+        "## Other limits, the same as QB64pe's",
+        "",
+        "- QuickBASIC's words that QB64pe dropped, which QB64Rust rejects too, are in",
+        "  [Coming from QuickBASIC 4.5](coming-from-qb45.md).",
+        f"- On Linux, these {len(linux)} words compile and run but do less than on Windows, or nothing. The",
+        "  paragraph \"On Linux\" of each page says what: " + ", ".join(page_link(w, words) for w in linux) + ".",
+        "",
+    ]
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The appendices of lookup tables (studies\58 R4): the types, the key codes and code page 437. Each is written from
+# a recorded program's output or from the source that decides the values, never by hand.
+
+TYPES_PROGRAM = Path("verification/v82_o1_types")
+CP437_PROGRAM = Path("verification/v82_p1_mapunicode_table")
+C_TYPE_SOURCE = Path("crates/codegen-cpp/src/names.rs")
+LIBQB_TYPES = Path("libqb/internal/c/os.h")
+KEYBOARD_H = Path("libqb/internal/c/libqb/include/keyboard.h")
+KEYBOARD_CPP = Path("libqb/internal/c/libqb/src/keyboard.cpp")
+# The `AS` name of each of the compiler's value types (`Ty` of `crates\ir`) that a library parameter may have.
+TY_NAMES = {
+    "I8": "_BYTE",
+    "U8": "_UNSIGNED _BYTE",
+    "I16": "INTEGER",
+    "U16": "_UNSIGNED INTEGER",
+    "I32": "LONG",
+    "U32": "_UNSIGNED LONG",
+    "I64": "_INTEGER64",
+    "U64": "_UNSIGNED _INTEGER64",
+    "Off": "_OFFSET",
+    "UOff": "_UNSIGNED _OFFSET",
+    "F32": "SINGLE",
+    "F64": "DOUBLE",
+    "F80": "_FLOAT",
+}
+
+
+def recorded_output(program: Path) -> str:
+    return read(REPO / program.with_name(program.name + ".out.txt"))
+
+
+def code_span(text: str) -> str:
+    return f"`` {text} ``" if "`" in text else f"`{text}`"
+
+
+def type_rows() -> list[list[str]]:
+    """[type, suffix, bytes, largest, smallest] of each line `type …` of the types program's recorded output."""
+    rows = []
+    for line in recorded_output(TYPES_PROGRAM).splitlines():
+        if line.startswith("type "):
+            rows.append([c.strip() for c in line[len("type ") :].split("|")])
+    return rows
+
+
+def c_types() -> list[tuple[str, str]]:
+    """(BASIC type, C type) of each value type: `c_type` of the C++ back end, with libqb's names of the integer
+    types (`int32`) spelled out by the defines of its `os.h` (`int32_t`)."""
+    text = read(REPO / C_TYPE_SOURCE)
+    body = text[text.index("pub fn c_type") :]
+    body = body[: body.index("\n}\n")]
+    defines = dict(re.findall(r"^#\s*define (\w+) (\w+)\s*$", read(REPO / LIBQB_TYPES), re.M))
+    out = []
+    for arm, ctype in re.findall(r"^\s*(Ty::[^=\n]*?)=> \"([^\"]+)\"", body, re.M):
+        for ty in re.findall(r"Ty::(\w+)", arm):
+            if ty in TY_NAMES:
+                out.append((TY_NAMES[ty], defines.get(ctype, ctype)))
+    return out
+
+
+def types_md(words: dict[str, Word]) -> str:
+    out = [
+        "# Types",
+        "",
+        GENERATED_NOTE,
+        "",
+        "Each numeric type: the suffix that gives a name the type, its size in bytes (`LEN` of a variable), and its",
+        f"largest and smallest value. The sizes and values are the output of `{TYPES_PROGRAM.as_posix()}`, recorded",
+        "with QB64pe and compared with QB64Rust: an integer variable set to its largest value and then to one more",
+        "wraps to the smallest. `LEN` of a `_BIT` variable is a compile error, so its size is given in bits.",
+        "`_FLOAT`'s range is not printed: in QB64pe the literal of its largest value is infinite. A `STRING`",
+        "holds any number of bytes, and a `STRING * n` exactly n ([Numbers](chapters/numeric-semantics.md),",
+        "[Fixed-length strings](chapters/fixed-length-strings.md)).",
+        "",
+        "| Type | Suffix | Bytes | Largest | Smallest |",
+        "|---|---|---|---|---|",
+    ]
+    for name, suffix, size, largest, smallest in type_rows():
+        kind = page_link(name, words) if " " not in name else f"`{name}`"
+        if size == "-":
+            size = f"{name.split('*')[1].strip()} bits" if "*" in name else "1 bit"
+        largest = "not printed" if largest == "-" else largest
+        smallest = "not printed" if smallest == "-" else smallest
+        out.append(f"| {kind} | {code_span(suffix)} | {size} | {largest} | {smallest} |")
+    out += [
+        "",
+        "`_OFFSET` is as wide as a pointer: 8 bytes on Windows and Linux, 4 on the wasm target.",
+        "",
+        "## In a library declaration",
+        "",
+        "The C type of each numeric type, as QB64Rust's C++ declares a value of it (`c_type` in",
+        f"`{C_TYPE_SOURCE.as_posix()}`, with libqb's names of the types spelled out by `{LIBQB_TYPES.as_posix()}`).",
+        "In [`DECLARE LIBRARY`](entries/declare-library.md), a `BYVAL` parameter takes its value in this C type,",
+        "and any other parameter takes a pointer to it: a LONG is `int32_t*`. A `STRING` reaches C as a pointer to",
+        "its bytes and a `TYPE` as a pointer to the value; a `STRING` FUNCTION returns a `char*`",
+        "([Libraries](chapters/external-libraries.md)).",
+        "",
+        "| Type | C type |",
+        "|---|---|",
+    ]
+    out += [f"| `{name}` | `{ctype}` |" for name, ctype in c_types()]
+    out.append("")
+    return "\n".join(out)
+
+
+def keyboard_constants() -> dict[str, int]:
+    """The values `keyboard.h` defines: `QBK`, `VK` and the enums `QBKC_…` and `QBVK_…`."""
+    text = read(REPO / KEYBOARD_H)
+    values = {k: int(v) for k, v in re.findall(r"^#define (\w+) (\d+)\s*$", text, re.M)}
+    values.update({k: int(v, 0) for k, v in re.findall(r"^\s*(QB\w+) = (0x[0-9A-Fa-f]+|\d+),", text, re.M)})
+    return values
+
+
+def key_value(expr: str, consts: dict[str, int]) -> int:
+    """The value of a key code in libqb's source: a name, a number, or a sum of them (`VK + QBVK_CAPSLOCK`)."""
+    return sum(consts[part] if part in consts else int(part, 0) for part in (p.strip() for p in expr.split("+")))
+
+
+# libqb's names of the keys (`GLUTEmu_KeyboardKey`) that are not written as the key's label.
+KEY_LABELS = {
+    "One": "1", "Two": "2", "Three": "3", "Four": "4", "Five": "5",
+    "Six": "6", "Seven": "7", "Eight": "8", "Nine": "9", "Zero": "0",
+    "Minus": "-", "Equal": "=", "LeftBracket": "[", "RightBracket": "]", "Semicolon": ";",
+    "Apostrophe": "'", "GraveAccent": "`", "Backslash": "\\", "Comma": ",", "Period": ".", "Slash": "/",
+    "KPDecimal": "Keypad .", "KPDivide": "Keypad /", "KPMultiply": "Keypad *", "KPSubtract": "Keypad -",
+    "KPAdd": "Keypad +", "KPEnter": "Keypad Enter", "KPEqual": "Keypad =",
+    "LeftSuper": "Left Windows", "RightSuper": "Right Windows",
+}  # fmt: skip
+
+
+def key_label(name: str) -> str:
+    if name in KEY_LABELS:
+        label = KEY_LABELS[name]
+    elif re.fullmatch(r"KP\d", name):
+        label = f"Keypad {name[2]}"
+    else:
+        label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)
+    return code_span(label) if len(label) == 1 else label
+
+
+def keyboard_source() -> str:
+    return read(REPO / KEYBOARD_CPP)
+
+
+def direct_keys() -> list[tuple[str, int]]:
+    """(libqb's name, code) of each key of `kDirectKeyMap`: the keys that type no character."""
+    text = keyboard_source()
+    body = text[text.index("kDirectKeyMap[] = {") :]
+    body = body[: body.index("};")]
+    consts = keyboard_constants()
+    return [(n, key_value(e, consts)) for n, e in re.findall(r"\{GLUTEmu_KeyboardKey::(\w+), ([^}]+)\}", body)]
+
+
+def keypad_keyhit() -> tuple[dict[int, int], list[int]]:
+    """How `_KEYHIT` reports a key of the keypad: the code of each key with Num Lock on that is not a digit (its
+    digits give 48 to 57), and the codes of the keys 0 to 9 and `.` with Num Lock off."""
+    text = keyboard_source()
+    body = text[text.index("keyboard_try_translate_numpad_keyhit(") :]
+    body = body[: body.index("\n}\n")]
+    consts = keyboard_constants()
+    cases = {key_value(k, consts): int(v) for k, v in re.findall(r"case (VK \+ QBVK_\w+):\s*\*normalizedKey = (\d+);", body)}
+    lookup = re.search(r"kQbkNumpadLookup\[\] = \{([^}]*)\}", body).group(1)
+    off = [int(a) << int(b) for a, b in re.findall(r"(\d+) << (\d+)", lookup)]
+    return cases, off
+
+
+def scancode_rows() -> list[list[int]]:
+    """The rows of libqb's `keyboard_scancode_lookup_table`, in order: [label, scan code, alone, Shift, Ctrl,
+    Alt, Num Lock, Caps Lock, Shift and Caps Lock, Shift and Num Lock]."""
+    text = keyboard_source()
+    body = text[text.index("keyboard_scancode_lookup_table[] = {") :]
+    body = body[body.index("\n") : body.index("};")]
+    rows = []
+    for line in body.splitlines():
+        line = re.sub(r"/\*.*?\*/", "", line).split("//")[0]
+        numbers = [int(v, 16) if v.startswith("0x") else int(v) for v in re.findall(r"0x[0-9A-Fa-f]+|\d+", line)]
+        if numbers:
+            rows.append(numbers)
+    return rows
+
+
+def dos_scancodes() -> list[tuple[list[str], int]]:
+    """(libqb's names of the keys, scan code) of each `return` of `glfw_key_to_dos_scancode`."""
+    text = keyboard_source()
+    body = text[text.index("glfw_key_to_dos_scancode(GLUTEmu_KeyboardKey key) {") :]
+    body = body[: body.index("default:")]
+    out: list[tuple[list[str], int]] = []
+    names: list[str] = []
+    for line in body.splitlines():
+        if m := re.search(r"case GLUTEmu_KeyboardKey::(\w+):", line):
+            names.append(m.group(1))
+        elif (m := re.search(r"return (0x[0-9A-Fa-f]+|\d+);", line)) and names:
+            out.append((names, int(m.group(1), 0)))
+            names = []
+    return out
+
+
+def inkey_text(code: int) -> str:
+    """What `INKEY$` gives for a value of the scan code table: nothing, one character's code, or `0, n` for
+    `CHR$(0) + CHR$(n)`."""
+    if not code:
+        return ""
+    return f"0, {code >> 8}" if code & 0xFF00 else str(code)
+
+
+def keys_md() -> str:
+    consts = keyboard_constants()
+    vk, qbk = consts["VK"], consts["QBK"]
+    rows = scancode_rows()
+    cases, off = keypad_keyhit()
+    release = int(re.search(r"kScancodeReleaseBias = (\d+);", keyboard_source()).group(1))
+    src = f"`{KEYBOARD_CPP.as_posix()}`"
+    out = [
+        "# Key codes",
+        "",
+        GENERATED_NOTE,
+        "",
+        "The codes a key gives to [`_KEYHIT`](entries/_keyhit.md) and [`_KEYDOWN`](entries/_keydown.md), to",
+        "[`INKEY$`](entries/inkey-str.md), and to `INP(&H60)`, as libqb makes them, read from",
+        f"`{KEYBOARD_H.as_posix()}` and {src}. The codes are for a US keyboard layout. The screen programs",
+        "`tests/corpus/screen/k02_keyhit` and `k07_inkey_modifiers`, recorded with QB64pe and compared with",
+        "QB64Rust, measure a part of each of the first two tables.",
+        "",
+        "## `_KEYHIT` and `_KEYDOWN`",
+        "",
+        "A key that types a character gives the character's code: `a` is 97 and, with Shift, `A` is 65. `_KEYHIT`",
+        "gives the code when the key goes down and its negative when it comes up. `_KEYDOWN(code)` is -1 while the",
+        "key is down. The keys that type no character give these codes (`kDirectKeyMap`):",
+        "",
+        "| Key | Code |",
+        "|---|---|",
+    ]
+    out += [f"| {key_label(n)} | {c} |" for n, c in direct_keys() if not n.startswith("KP")]
+    out += [
+        "",
+        "The keypad's keys give `_KEYHIT` the code of the main key they copy: with Num Lock on the digits are 48 to",
+        "57, with it off they are the codes of Insert, End, the arrows and the others. `_KEYDOWN` tells them apart",
+        "with codes of their own, and `_KEYDOWN` of the main key's code is also -1 while the keypad's key is down",
+        "(`keyboard_try_translate_numpad_keyhit` and `keyheld`):",
+        "",
+        "| Key | `_KEYHIT`, Num Lock on | `_KEYDOWN`, Num Lock on | `_KEYHIT`, Num Lock off | `_KEYDOWN`, Num Lock off |",
+        "|---|---|---|---|---|",
+    ]
+    labels = [*(f"Keypad {d}" for d in range(10)), "Keypad ."]
+    for i, label in enumerate(labels):
+        on = vk + consts["QBVK_KP0"] + i
+        out.append(f"| {label} | {48 + i if i < 10 else cases[on]} | {on} | {off[i]} | {qbk + i} |")
+    for name, code in direct_keys():
+        if name.startswith("KP"):
+            hit = cases.get(code, code)
+            out.append(f"| {key_label(name)} | {hit} | {code} | {hit} | {code} |")
+    out += [
+        "",
+        "## `INKEY$`",
+        "",
+        "`INKEY$` gives one character, or two for a key that types none: `CHR$(0)` and a second code. The tables",
+        "write a number n for `CHR$(n)`, `0, n` for `CHR$(0) + CHR$(n)`, and nothing where the key with that",
+        "modifier gives nothing (`keyboard_scancode_lookup_table`).",
+        "",
+        "| Key | Alone | Shift | Ctrl | Alt |",
+        "|---|---|---|---|---|",
+    ]
+
+    def cells(row: list[int], alone: int = 2, shift: list[int] | None = None) -> str:
+        shift_code = (shift or row)[3]
+        return f"| {inkey_text(row[alone])} | {inkey_text(shift_code)} | {inkey_text(row[4])} | {inkey_text(row[5])} |"
+
+    for label, code in (("Backspace", 8), ("Tab", 9), ("Enter", 13), ("Escape", 27), ("Space", 32)):
+        out.append(f"| {label} {cells(rows[code])}")
+    shifted = re.search(r'kShiftedDigits\[\] = "([^"]+)"', keyboard_source()).group(1)
+    for d in range(10):
+        out.append(f"| `{d}` {cells(rows[48 + d], shift=rows[ord(shifted[d])])}")
+    for c in range(26):
+        upper = chr(ord("A") + c)
+        out.append(f"| `{upper}` {cells(rows[ord(upper.lower())], shift=rows[ord(upper)])}")
+    for name, value in consts.items():
+        if name.startswith("QBKC_"):
+            label = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name[5:].title().replace("Pageup", "PageUp").replace("Pagedown", "PageDown"))
+            out.append(f"| {label} {cells(rows[256 + (value >> 8)])}")
+    out += [
+        "",
+        "The keypad: with Num Lock off, a key gives what Insert, End and the others give; with Num Lock on, the",
+        "digit or the `.`.",
+        "",
+        "| Key | Num Lock off | Shift | Ctrl | Alt | Num Lock on | Num Lock on, Shift |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    pad = [*(f"Keypad {d}" for d in range(10)), "Keypad .", "Keypad /", "Keypad *", "Keypad -", "Keypad +"]
+    for i, label in enumerate([*pad, "Keypad Enter"]):
+        r = rows[512 + i]
+        # Num Lock changes the digits and `.` only (libqb's `numlock`); the other keys give what they give alone.
+        on, on_shift = (r[6], r[9]) if i <= 10 else (r[2], r[3])
+        out.append(
+            f"| {label} | {inkey_text(r[2])} | {inkey_text(r[3])} | {inkey_text(r[4])} | {inkey_text(r[5])} "
+            f"| {inkey_text(on)} | {inkey_text(on_shift)} |"
+        )
+    out += [
+        "",
+        "## `INP(&H60)`",
+        "",
+        "`INP(&H60)` gives the scan code of the last key that went down, as the IBM PC's keyboard port gave it, and",
+        f"the scan code plus {release} when it comes up. The codes (`glfw_key_to_dos_scancode`):",
+        "",
+        "| Key | Down | Up |",
+        "|---|---|---|",
+    ]
+    for names, code in sorted(dos_scancodes(), key=lambda item: item[1]):
+        out.append(f"| {', '.join(key_label(n) for n in names)} | {code} | {code + release} |")
+    out.append("")
+    return "\n".join(out)
+
+
+# Characters that would be read as Markdown in a table's cell, and the entity written in their place.
+MD_ENTITIES = {"|": "&#124;", "\\": "&#92;", "`": "&#96;", "*": "&#42;", "_": "&#95;", "<": "&lt;", ">": "&gt;",
+               "&": "&amp;", "[": "&#91;", "]": "&#93;"}  # fmt: skip
+
+
+def cp437_table() -> list[int]:
+    """The Unicode character of each byte 0 to 255, from the code page program's recorded output."""
+    codes = []
+    for line in recorded_output(CP437_PROGRAM).splitlines():
+        if m := re.fullmatch(r"\s*\d+:((?: [0-9A-F]{4}){16})", line):
+            codes += [int(v, 16) for v in m.group(1).split()]
+    return codes
+
+
+def cp437_md() -> str:
+    codes = cp437_table()
+    out = [
+        "# Code page 437",
+        "",
+        GENERATED_NOTE,
+        "",
+        "The 256 characters of code page 437, the character set of the IBM PC that `CHR$` and `ASC` number. Each",
+        "cell gives the character and its Unicode number in hexadecimal; the byte is the row's number plus the",
+        "column's. The table is what [`_MAPUNICODE`](entries/_mapunicode.md) gives for each byte before a program",
+        f"changes it, from the output of `{CP437_PROGRAM.as_posix()}`, recorded with QB64pe and compared with",
+        "QB64Rust. A font loaded with `_LOADFONT` draws each byte as the Unicode character of this table (libqb's",
+        "`codepage437_to_unicode16`, which `_MAPUNICODE` reads and changes).",
+        "",
+        "| | " + " | ".join(f"+{c}" for c in range(16)) + " |",
+        "|---|" + "---|" * 16,
+    ]
+    for r in range(16):
+        cells = []
+        for c in range(16):
+            u = codes[r * 16 + c]
+            if u == 0:
+                char = "NUL"
+            elif u == 0x20:
+                char = "space"
+            elif u == 0xA0:
+                char = "NBSP"
+            else:
+                char = MD_ENTITIES.get(chr(u), chr(u))
+            cells.append(f"{char}<br>{u:04X}")
+        out.append(f"| **{r * 16}** | " + " | ".join(cells) + " |")
     out.append("")
     return "\n".join(out)
 
@@ -1016,11 +1652,15 @@ def unsupported_md() -> str:
 APPENDICES = (
     ("coming-from-qb64pe.md", "Coming from QB64pe"),
     ("coming-from-qb45.md", "Coming from QuickBASIC 4.5"),
+    ("glossary.md", "Glossary of BASIC terms"),
     ("appendix-constants.md", "The auto-included constants"),
     ("appendix-errors.md", "Run-time errors"),
     ("appendix-reserved.md", "Reserved words"),
     ("appendix-metacommands.md", "Metacommands"),
     ("appendix-unsupported.md", "What is not supported yet"),
+    ("appendix-types.md", "Types"),
+    ("appendix-keys.md", "Key codes"),
+    ("appendix-cp437.md", "Code page 437"),
 )
 
 
@@ -1110,7 +1750,10 @@ def generated_files(words: dict[str, Word]) -> dict[Path, str]:
         REF / "appendix-errors.md": errors_md(),
         REF / "appendix-reserved.md": reserved_md(words),
         REF / "appendix-metacommands.md": metacommands_md(words),
-        REF / "appendix-unsupported.md": unsupported_md(),
+        REF / "appendix-unsupported.md": unsupported_md(words),
+        REF / "appendix-types.md": types_md(words),
+        REF / "appendix-keys.md": keys_md(),
+        REF / "appendix-cp437.md": cp437_md(),
     }
 
 
@@ -1139,6 +1782,23 @@ def blocks(body: str) -> list[str]:
         items = re.split(r"\n(?=[-*] |\d+\. )", para)
         out.extend(i.strip() for i in items if i.strip())
     return out
+
+
+def source_problems(name: str, h: str, body: str, requirements: set[tuple[str, str]], rows: set[str]) -> list[str]:
+    """What is wrong with the sources of the blocks under heading `h` of page `name`: a block that names none, and
+    each source named that does not exist."""
+    problems = []
+    for b in blocks(body):
+        srcs = SRC.findall(b)
+        # A sentence that introduces the list after it ("These are compile errors:") states nothing.
+        if not srcs and not b.endswith(":"):
+            problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
+        for s in srcs:
+            for item in s.split(";"):
+                why = check_src(item, requirements, rows)
+                if why:
+                    problems.append(f"{name}: {why}")
+    return problems
 
 
 def check_src(item: str, requirements: set[tuple[str, str]], rows: set[str]) -> str | None:
@@ -1230,21 +1890,8 @@ def check_page(path: Path, words: dict[str, Word], avail: dict, requirements, ro
             problems.append(f"{name}: the syntax leaves out `{missing}`, which the built-in table's form has")
     for h, body in secs[1:]:
         if h in SOURCED:
-            for b in blocks(body):
-                srcs = SRC.findall(b)
-                # A sentence that introduces the list after it ("These are compile errors:") states nothing.
-                if not srcs and not b.endswith(":"):
-                    problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
-                for s in srcs:
-                    for item in s.split(";"):
-                        why = check_src(item, requirements, rows)
-                        if why:
-                            problems.append(f"{name}: {why}")
-    for target in re.findall(r"\]\(([^)\s]+)\)", text):
-        if re.match(r"[a-z]+:", target) or target.startswith("#"):
-            continue
-        if not (path.parent / target.split("#")[0]).exists():
-            problems.append(f"{name}: link to {target} leads nowhere")
+            problems += source_problems(name, h, body, requirements, rows)
+    problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
     for ex in re.findall(r"<!-- begin generated: example:([^ ]+) -->", text):
         if not EXAMPLE_ID.match(ex) or not ex.startswith(path.stem + "_"):
             problems.append(f"{name}: example {ex} is not named <page>_<n>")
@@ -1290,23 +1937,190 @@ def check_chapter(path: Path, requirements, rows) -> list[str]:
     if not re.match(r"# .+\n\n\S", secs[0][1]):
         problems.append(f"{name}: no title and summary before the first heading")
     for h, body in secs[1:]:
-        for b in blocks(body):
-            srcs = SRC.findall(b)
-            if not srcs and not b.endswith(":"):
-                problems.append(f"{name}: a block under {h} names no source: {b[:70]!r}")
-            for s in srcs:
-                for item in s.split(";"):
-                    why = check_src(item, requirements, rows)
-                    if why:
-                        problems.append(f"{name}: {why}")
+        problems += source_problems(name, h, body, requirements, rows)
+    problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
+    for ex in re.findall(r"<!-- begin generated: example:([^ ]+) -->", text):
+        if not (REPO / EXAMPLES / f"{ex}.bas").is_file():
+            problems.append(f"{name}: example {ex} has no program")
+    return problems
+
+
+# ---------------------------------------------------------------------------------------------------------------
+# The guide (OpenSpec change guide-cookbook): its pages in docs/guide/, each recipe's program in
+# tests/guide/recipes/. A recipe page shows its program in a `recipe:<name>` block; only its advice, under "Tips",
+# names a source, since the program and its recorded output stand behind the rest.
+
+GUIDE_SOURCED = ("Tips",)
+RECIPE_BLOCK = re.compile(r"<!-- begin generated: recipe:([^ ]+) -->")
+# The tutorial (OpenSpec change guide-tutorial): chapters `docs/guide/tutorial/<nn>-<name>.md`, each showing its
+# programs from tests/guide/tutorial/ in `tutorial:<name>` blocks.
+TUTORIAL_BLOCK = re.compile(r"<!-- begin generated: tutorial:([^ ]+) -->")
+CHAPTER_PAGE = re.compile(r"^\d\d-[a-z0-9-]+\.md$")
+CHAPTER_HEADINGS = ("The whole program", "Try it yourself", "New words")
+# A word listed under "New words" as a link to its page: [`WORD`](...).
+LINKED_SPAN = re.compile(r"\[(`[^`\n]+`)\]\([^)\s]+\)")
+
+
+def guide_files() -> list[Path]:
+    """The guide's pages, its index `README.md` among them."""
+    root = REPO / GUIDE
+    return sorted(root.rglob("*.md")) if root.is_dir() else []
+
+
+def refresh_guide_page(text: str) -> str:
+    """A page of the guide with each recipe's program written again."""
+
+    def one(m: re.Match) -> str:
+        name = m.group(1)
+        if name.startswith("recipe:"):
+            body = example_block(name.split(":", 1)[1], RECIPES)
+        elif name.startswith("tutorial:"):
+            body = example_block(name.split(":", 1)[1], TUTORIAL, show_screen=True)
+        else:
+            body = f"(no generated text for `{name}` in the guide)"
+        return f"<!-- begin generated: {name} -->\n{body.rstrip()}\n{END_MARK}"
+
+    pattern = re.compile(BEGIN.pattern + r".*?" + re.escape(END_MARK), re.S)
+    return pattern.sub(one, text)
+
+
+def dead_links(path: Path, text: str) -> list[str]:
+    """The relative links of a page that lead to no file."""
+    out = []
     for target in re.findall(r"\]\(([^)\s]+)\)", text):
         if re.match(r"[a-z]+:", target) or target.startswith("#"):
             continue
         if not (path.parent / target.split("#")[0]).exists():
-            problems.append(f"{name}: link to {target} leads nowhere")
-    for ex in re.findall(r"<!-- begin generated: example:([^ ]+) -->", text):
-        if not (REPO / EXAMPLES / f"{ex}.bas").is_file():
-            problems.append(f"{name}: example {ex} has no program")
+            out.append(target)
+    return out
+
+
+def check_guide_page(path: Path, requirements, rows) -> list[str]:
+    name = rel(path.relative_to(REPO))
+    text = path.read_text(encoding="utf-8")
+    problems = []
+    if refresh_guide_page(text) != text:
+        problems.append(f"{name}: a program is out of date (run render)")
+    if "TODO" in text:
+        problems.append(f"{name}: has a TODO")
+    for recipe in RECIPE_BLOCK.findall(text):
+        if not (REPO / RECIPES / f"{recipe}.bas").is_file():
+            problems.append(f"{name}: recipe {recipe} has no program")
+    for prog in TUTORIAL_BLOCK.findall(text):
+        if not (REPO / TUTORIAL / f"{prog}.bas").is_file():
+            problems.append(f"{name}: tutorial program {prog} has no program")
+    for h, body in sections(text)[1:]:
+        if h in GUIDE_SOURCED:
+            problems += source_problems(name, h, body, requirements, rows)
+    problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
+    return problems
+
+
+def check_guide(requirements, rows) -> list[str]:
+    """Each page of the guide; every recipe program shown on a page; every recipe page listed in the index."""
+    pages = guide_files()
+    problems = []
+    shown = set()
+    for page in pages:
+        problems += check_guide_page(page, requirements, rows)
+        shown |= set(RECIPE_BLOCK.findall(page.read_text(encoding="utf-8")))
+    for bas in sorted((REPO / RECIPES).glob("*.bas")):
+        if bas.stem not in shown:
+            problems.append(f"{rel(RECIPES / bas.name)}: no page of the guide shows it")
+    chapters = chapter_pages()
+    problems += check_tutorial(chapters)
+    cookbook = [p for p in pages if p.parent == REPO / GUIDE / "cookbook"]
+    index = REPO / GUIDE / "README.md"
+    if (cookbook or chapters) and not index.is_file():
+        problems.append(f"{rel(GUIDE / 'README.md')}: missing")
+    elif cookbook or chapters:
+        links = [
+            (index.parent / t.split("#")[0]).resolve() for t in re.findall(r"\]\(([^)\s]+)\)", index.read_text("utf-8"))
+        ]
+        for page in cookbook + chapters:
+            if page.resolve() not in links:
+                problems.append(f"{rel(page.relative_to(REPO))}: not listed in {rel(GUIDE / 'README.md')}")
+        order = [links.index(p.resolve()) for p in chapters if p.resolve() in links]
+        if order != sorted(order):
+            problems.append(f"{rel(GUIDE / 'README.md')}: lists the tutorial's chapters out of order")
+    return problems
+
+
+def chapter_pages() -> list[Path]:
+    """The tutorial's chapters, in their order."""
+    root = REPO / GUIDE / "tutorial"
+    return sorted(p for p in root.glob("*.md") if CHAPTER_PAGE.match(p.name)) if root.is_dir() else []
+
+
+@functools.cache
+def language_words() -> frozenset[str]:
+    return frozenset(inventory())
+
+
+def program_lines(bas: Path) -> list[str]:
+    """A program's lines as a page shows them: without a first `$CONSOLE:ONLY`, and without leading blanks."""
+    lines = bas.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
+    if lines and lines[0].upper().startswith("$CONSOLE:ONLY"):
+        lines = lines[1:]
+    return [line.strip() for line in lines]
+
+
+def check_tutorial(chapters: list[Path]) -> list[str]:
+    """What a chapter needs beyond a recipe page's rules: its headings; code quoted in its text that its programs
+    hold; words of the language used only once a chapter has introduced them; links to the chapters before and
+    after; and every program of tests/guide/tutorial/ shown by a chapter."""
+    problems = []
+    shown = set()
+    introduced: set[str] = set()
+    for i, page in enumerate(chapters):
+        name = rel(page.relative_to(REPO))
+        text = page.read_text(encoding="utf-8")
+        progs = TUTORIAL_BLOCK.findall(text)
+        shown |= set(progs)
+        parts = dict(sections(text)[1:])
+        for h in CHAPTER_HEADINGS:
+            if h not in parts:
+                problems.append(f"{name}: has no heading {h!r}")
+        # Code quoted in the text: its lines, in order, in one of the programs the page shows.
+        files = [REPO / TUTORIAL / f"{p}.bas" for p in progs]
+        held = [program_lines(bas) for bas in files if bas.is_file()]
+        prose = re.sub(BEGIN.pattern + r".*?" + re.escape(END_MARK), "", text, flags=re.S)
+        for fence in re.findall(r"```qb64\n(.*?)```", prose, flags=re.S):
+            quoted = [line.strip() for line in fence.split("\n") if line.strip()]
+            if not quoted:
+                continue
+            best = None
+            for lines in held:
+                j = 0
+                for line in lines:
+                    if j < len(quoted) and line == quoted[j]:
+                        j += 1
+                best = j if best is None else max(best, j)
+            if best is None or best < len(quoted):
+                problems.append(f"{name}: quoted code that no program of the page holds: {quoted[best or 0]!r}")
+        # Words of the language, in the order the chapters introduce them.
+        # Only a word whose code span is a link to its page counts as introduced.
+        linked = " ".join(LINKED_SPAN.findall(parts.get("New words", "")))
+        introduced |= code_words(linked)
+        for bas in files:
+            if not bas.is_file():
+                continue
+            used = code_tokens("\n".join(program_lines(bas))) & language_words()
+            for word in sorted(used - introduced):
+                problems.append(
+                    f"{rel(TUTORIAL / bas.name)}: uses {word}, which no chapter up to {page.name}"
+                    " lists under New words"
+                )
+        # The chain: the last paragraph links to the chapters before and after.
+        paras = [b for b in re.split(r"\n\s*\n", text.strip()) if b.strip()]
+        last = paras[-1] if paras else ""
+        targets = {(page.parent / t.split("#")[0]).resolve() for t in re.findall(r"\]\(([^)\s]+)\)", last)}
+        for k in (i - 1, i + 1):
+            if 0 <= k < len(chapters) and chapters[k].resolve() not in targets:
+                problems.append(f"{name}: its last line does not link to {chapters[k].name}")
+    for bas in sorted((REPO / TUTORIAL).glob("*.bas")) if (REPO / TUTORIAL).is_dir() else []:
+        if bas.stem not in shown:
+            problems.append(f"{rel(TUTORIAL / bas.name)}: no chapter of the tutorial shows it")
     return problems
 
 
@@ -1333,7 +2147,8 @@ def check(compiler: Path | None) -> list[str]:
         problems += check_page(page, words, avail, requirements, rows)
     for chapter in chapter_files():
         problems += check_chapter(chapter, requirements, rows)
-    done = set(table.get("done", []))
+    problems += check_guide(requirements, rows)
+    done =set(table.get("done", []))
     required = {w.page for w in words.values() if w.batch in done} | set(table.get("pilot", []))
     for page in sorted(required - stems):
         problems.append(f"{rel(ENTRIES / (page + '.md'))}: missing (its batch is done, or it is a pilot page)")
@@ -1370,6 +2185,11 @@ def render(compiler: Path | None) -> list[str]:
         new = refresh_chapter(text)
         if new != text:
             chapter.write_text(new, encoding="utf-8", newline="\n")
+    for page in guide_files():
+        text = page.read_text(encoding="utf-8")
+        new = refresh_guide_page(text)
+        if new != text:
+            page.write_text(new, encoding="utf-8", newline="\n")
     return problems
 
 
@@ -1431,12 +2251,13 @@ def overlap(wiki: Path, prose_words: int = 10, code_lines: int = 6) -> list[str]
             wiki_runs.add(run)
             owner.setdefault(run, page.name)
     problems = []
-    for page in page_files():
+    for page in page_files() + guide_files():
         name = rel(page.relative_to(REPO))
         hits = shingles(page_prose(page.read_text(encoding="utf-8")), prose_words) & wiki_prose
         for s in sorted(hits)[:3]:
             problems.append(f"{name}: shares {prose_words} words with wiki {owner[s]}: {' '.join(s)}")
-    for bas in sorted((REPO / EXAMPLES).glob("*.bas")):
+    progs = [sorted((REPO / folder).glob("*.bas")) for folder in (EXAMPLES, RECIPES, TUTORIAL)]
+    for bas in [b for group in progs for b in group]:
         lines = norm_code(bas.read_text(encoding="utf-8").splitlines())
         for i in range(len(lines) - code_lines + 1):
             run = tuple(lines[i : i + code_lines])

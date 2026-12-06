@@ -55,6 +55,14 @@ The library is looked for as QB64pe looks for it: by the path written from the c
 source's folder, then for a header.
 <!-- src: language/external-libraries "Finding a library"; tests\corpus\slice\s123_library_alias -->
 
+On macOS the library is looked for as QB64pe's macOS build looks for it: as on Linux, but at each place other than
+`/usr/lib64/` a `lib<name>.dylib` (and with a version, `lib<name>.<version>.dylib`) comes before the `.so` names. A `STATIC` block
+takes no `.dylib`. For a library without a header, a function is found by its C name with a leading `_` in the
+output of `nm`. A C++ function of such a library is not found there, since QB64pe's macOS build does not demangle
+names. Give it a header. A `DYNAMIC` block's `"./name"` is `lib<name>.dylib` beside the source, loaded with `dlopen`
+when the program starts, as on Linux.
+<!-- src: read: crates\driver\src\library.rs:264-300; read: crates\driver\src\library.rs:606-617; verification\v37_j_no_function -->
+
 A header is also looked for in the folder of the file that holds the block, such as a `$USELIBRARY` file.
 <!-- src: language/external-libraries "Finding a library"; verification\v58_u27_header_beside -->
 
@@ -138,4 +146,5 @@ Press any key to continue
 
 ## See also
 
-[`DECLARE`](declare.md), [`$USELIBRARY`](meta-uselibrary.md), [`_OFFSET`](_offset.md).
+[`DECLARE`](declare.md), [`$USELIBRARY`](meta-uselibrary.md), [`_OFFSET`](_offset.md), [Types](../appendix-types.md)
+(the C type of each).

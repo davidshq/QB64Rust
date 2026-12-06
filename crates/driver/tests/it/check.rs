@@ -350,6 +350,32 @@ fn settings_file_in_a_check() {
     assert_eq!(shown[0].0, 1);
 }
 
+/// Spec `editor/language-server`, "A document's extensions": with `enum = true` in `qb64rust.toml`, a document of
+/// its folder with an `ENUM` block and no `$EXTENSIONS` line gets no diagnostic; once the table turns it off on
+/// disk, the block is the error that names `$EXTENSIONS:ENUM`, with no edit of the document.
+#[test]
+fn extensions_table_in_a_check() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = program(
+        dir.path(),
+        "p.bas",
+        "ENUM Hue\r\n    Red\r\nEND ENUM\r\nDIM c AS Hue\r\nc = Hue.Red\r\n",
+    );
+    let settings = dir.path().join("qb64rust.toml");
+    std::fs::write(&settings, "[extensions]\nenum = true\n").unwrap();
+    let mut s = Session::open(&path);
+    assert_eq!(s.check(), [], "the project's default");
+    std::fs::write(&settings, "[extensions]\nenum = false\n").unwrap();
+    let change = json!({ "changes": [{ "uri": from_path(&settings).to_string(), "type": 2 }] });
+    s.notify("workspace/didChangeWatchedFiles", change);
+    let _ = s.next_published();
+    let shown = s.check();
+    assert!(
+        shown.iter().any(|d| d.0 == 0 && d.1.contains("`$EXTENSIONS:ENUM`")),
+        "{shown:?}"
+    );
+}
+
 /// Spec `editor/language-server`, "A fix's compile error shows": with every fix on in `qb64rust.toml`, a check
 /// publishes the error of `whole-array-value` at `a()`; "The fixes turned off": once the file turns them off on disk,
 /// the error is no longer published, with no edit of the program.

@@ -52,6 +52,16 @@ fn fuzz_dictionary() -> String {
             .map(|b| format!("{}{}", b.name.to_ascii_uppercase(), b.musthave.unwrap_or(""))),
     );
     words.extend(qb64rust_format::words::WORDS.iter().map(|(upper, _)| upper.to_string()));
+    // The language extensions' lines and words (OpenSpec change `extensions-switch-enum`): a file reaches their
+    // forms only after a `$EXTENSIONS` line.
+    for (_, name, _, _) in qb64rust_base::extensions::FEATURES {
+        words.extend([
+            format!("$EXTENSIONS:{name}"),
+            format!("$EXTENSIONS:_{name}"),
+            format!("END {name}"),
+        ]);
+    }
+    words.extend(["EACH", "ENUMNAME$", "ENUMVALID"].map(str::to_string));
     words.retain(|w| !w.is_empty());
     words.sort();
     words.dedup();
@@ -82,7 +92,13 @@ fn fuzz_dictionary() -> String {
 #[test]
 fn fuzz_dictionary_has_keywords_builtins_and_metacommands() {
     let dict = fuzz_dictionary();
-    for word in ["\"PRINT\"\n", "\"_RGB32\"\n", "\"$INCLUDE\"\n", "\"LEFT$\"\n"] {
+    for word in [
+        "\"PRINT\"\n",
+        "\"_RGB32\"\n",
+        "\"$INCLUDE\"\n",
+        "\"LEFT$\"\n",
+        "\"$EXTENSIONS:ENUM\"\n",
+    ] {
         assert!(dict.contains(word), "the fuzz dictionary has no line {word:?}");
     }
 }

@@ -304,6 +304,18 @@ impl<'a> Checker<'a> {
                 // Measured: "STRINGs cannot be passed using BYVAL" (`x10`).
                 return Err(self.error(span, "a `STRING` cannot be passed `BYVAL`"));
             }
+            if let Ty::Enum(e) = ty {
+                // Spec `language/enums`, "A library function" (user, 2026-11-29).
+                let at = param.as_clause().map_or(span, |a| a.node().span());
+                let name = self.prog.enum_of(e).name.clone();
+                return Err(self.error(
+                    at,
+                    format!(
+                        "a library parameter cannot be of the enum `{name}`: declare it `AS LONG` and pass `CLNG` of \
+                         the value"
+                    ),
+                ));
+            }
             if let Ty::User(_) = ty
                 && !d.types_before.contains(&self.prog.type_name(ty).to_ascii_uppercase())
             {

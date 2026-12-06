@@ -17,15 +17,19 @@ pub struct TestLoader {
 
 impl TestLoader {
     /// As [`FileLoader::new`]: `main` the virtual main file, `main_path` its path beside the test file. `project`:
-    /// the settings file's folder and its encoding, as [`FileLoader::with_encoding`] takes them.
+    /// the settings file's folder, its encoding and its extensions, as [`FileLoader::with_project`] takes them.
     pub fn new(
         root: &Path,
         main: FileId,
         main_path: &Path,
-        project: (&Path, Option<qb64rust_base::SourceEncoding>),
+        project: (
+            &Path,
+            Option<qb64rust_base::SourceEncoding>,
+            qb64rust_base::extensions::Extensions,
+        ),
     ) -> TestLoader {
         TestLoader {
-            files: FileLoader::new(root, main, main_path).with_encoding(project.0, project.1),
+            files: FileLoader::new(root, main, main_path).with_project(project.0, project.1, project.2),
             library: HashMap::new(),
         }
     }
@@ -65,6 +69,10 @@ impl Loader for TestLoader {
     fn main_encoding(&self, main: FileId) -> Option<qb64rust_base::SourceEncoding> {
         self.files.main_encoding(main)
     }
+
+    fn main_extensions(&self, main: FileId) -> qb64rust_base::extensions::Extensions {
+        self.files.main_extensions(main)
+    }
 }
 
 #[cfg(test)]
@@ -78,7 +86,12 @@ mod tests {
         let main_path = d.path().join("math_test.bas.test-entry.bas");
         let mut map = SourceMap::new();
         let main = map.add(main_path.to_string_lossy(), Vec::new());
-        let mut loader = TestLoader::new(d.path(), main, &main_path, (d.path(), None));
+        let mut loader = TestLoader::new(
+            d.path(),
+            main,
+            &main_path,
+            (d.path(), None, qb64rust_base::extensions::Extensions::OFF),
+        );
         let bi = loader.load(&mut map, main, b"qb64rust-test/qbtest.bi").unwrap();
         assert_eq!(&*map.file(bi).bytes, LIBRARY_BI_TEXT.as_bytes());
         // The same file again, whatever the separator or case.

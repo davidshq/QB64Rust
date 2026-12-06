@@ -36,7 +36,24 @@ impl Checker<'_> {
             }
             None => self.split_name(name_tok)?,
         };
-        let kind = if function {
+        let kind = if let Some(a) = header.result_as() {
+            // `FUNCTION Mix (a AS Hue) AS Hue` (spec `language/enums`, "The enum is a type"); the parser takes the
+            // clause only with the extension on. QB64pe's later `FUNCTION … AS type` of other types is a
+            // `SOMEDAY.md` row.
+            if !function {
+                return Err(self.error(a.node().span(), "a SUB has no type"));
+            }
+            if suffix.is_some() {
+                return Err(self.suffix_and_as(a));
+            }
+            match self.type_of(a)? {
+                t @ Ty::Enum(_) => ProcKind::Function(t),
+                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => {
+                    let msg = "a FUNCTION's type after `AS` other than an enum";
+                    return Err(self.unsupported(a.node().span(), msg));
+                }
+            }
+        } else if function {
             ProcKind::Function(suffix.unwrap_or_else(|| self.default_ty(&name)))
         } else if suffix.is_some() {
             // Measured: "Type symbols after a SUB name are invalid" (`verification\v42_x56`, `v55_x46`, `x50`).
@@ -182,8 +199,7 @@ impl Checker<'_> {
             if let Some((name, n)) = self.fixed_suffix(name_tok)? {
                 // `t$n`: a `STRING` parameter of a name of its own (`t$` is another variable), `LEN` n.
                 if let Some(a) = param.as_clause() {
-                    let span = a.node().span();
-                    return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
+                    return Err(self.suffix_and_as(a));
                 }
                 self.reserved(name_tok, &name, Some(Ty::Str))?;
                 let key = (id, name.clone(), n);
@@ -203,10 +219,7 @@ impl Checker<'_> {
             let mut key_ty = None;
             let as_clause = param.as_clause();
             let ty = match (suffix, as_clause) {
-                (Some(_), Some(a)) => {
-                    let span = a.node().span();
-                    return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-                }
+                (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                 (Some(t), None) => t,
                 // Measured (`verification\v24_x33`): a parameter typed `STRING * n` by `_DEFINE` is one written
                 // `AS STRING * n`: a `STRING` whose `LEN` is n.
@@ -294,10 +307,7 @@ impl Checker<'_> {
         let (name, suffix) = self.split_name(name_tok)?;
         let as_clause = param.as_clause();
         let ty = match (suffix, as_clause) {
-            (Some(_), Some(a)) => {
-                let span = a.node().span();
-                return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-            }
+            (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
             (Some(t), None) => t,
             (None, None) => self.default_ty(&name),
             (None, Some(a)) if self.unsigned_string(a) => {
@@ -320,6 +330,7 @@ impl Checker<'_> {
             let msg = format!("a second array parameter named `{shown}`, of another type");
             return Err(self.unsupported(name_tok.span, msg));
         }
+        let enums = self.param_enums(param)?;
         let v = VarId(to_u32(self.prog.vars.len()));
         self.prog.vars.push(Var {
             conventional: false,
@@ -332,6 +343,12 @@ impl Checker<'_> {
                 at_start: None,
             },
         });
+        if !enums.is_empty() {
+            // A parameter that names its dimensions has that many (spec `language/enums`, "An array parameter
+            // declared by an enum").
+            self.settle_dims(v, enums.len(), name_tok, param.node().span());
+            self.array_enums.insert(v, enums);
+        }
         scope.arrays.insert((name.clone(), ty), v);
         if as_clause.is_some() {
             scope.array_plain.insert(name, ty);
@@ -568,6 +585,10 @@ impl Checker<'_> {
             _ if is_keyword(name.as_bytes()) || find_any(name.as_bytes()).next().is_some() => {
                 Err(self.unsupported(name_tok.span, format!("`{shown}`")))
             }
+            // `ENUM Hue` in a file where `ENUM` is no word (design D6 of `extensions-switch-enum`).
+            _ if (name == "ENUM" || name == "_ENUM") && suffix.is_none() && stmt.call_keyword().is_none() => {
+                Err(self.enum_word_off(name_tok, &name))
+            }
             // An OpenGL routine in a program without `SUB _GL`, or a `_GL…` name that is none (design D3 of
             // `m4-sub-gl`): the old compiler's "Syntax error".
             _ if self.is_gl_like(&name) => {
@@ -793,7 +814,15 @@ impl Checker<'_> {
             args.push(self.type_arg(node, pty)?);
             return Ok(());
         }
-        let e = self.expr(node)?;
+        // A parameter of an enum takes a value of that enum only (spec `language/enums`, "An argument of another
+        // enum"); its variable, element or member is passed by reference as a `LONG`'s is.
+        let e = match pty {
+            Ty::Enum(id) => {
+                let e = self.expr_or_enum(node)?;
+                self.enum_value(e, id)?
+            }
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self.expr(node)?,
+        };
         // The old compiler words a FUNCTION's "... required for function" and a SUB's "... for sub"
         // (`verification\v44_x56`), so the two are told apart for the note after the error.
         let of = match self.prog.proc(p).kind {
@@ -855,7 +884,11 @@ impl Checker<'_> {
         // A copy for a `_BIT` parameter is its storage type, the value not cut to the parameter's width: `s 100` to
         // `_BIT * 5` is 100 in the procedure until it is stored there (QB64pe after `fae85f8e1` writes
         // `pass1=100` into an `int32`; measured with it, `verification\v67_a_values`).
-        let to = if let Ty::Bit { .. } = pty { pty.storage() } else { pty };
+        let to = if let Ty::Bit { .. } | Ty::Enum(_) = pty {
+            pty.storage()
+        } else {
+            pty
+        };
         args.push(Arg::Temp(self.store(e, to)?, made));
         Ok(())
     }
@@ -1027,6 +1060,7 @@ impl Checker<'_> {
             );
             return Err(self.error(span, msg));
         }
+        self.enum_array_arg(array, param, span)?;
         let fact = match self.prog.var(array).dim_count() {
             Some(count) => DimFact::Count {
                 array: param,
@@ -1173,6 +1207,7 @@ enum ArrayKind {
     Str,
     FixedStr(u32),
     User(crate::TypeId),
+    Enum(crate::EnumId),
 }
 
 fn array_kind(t: Ty, pointer_bytes: u32) -> ArrayKind {
@@ -1184,6 +1219,7 @@ fn array_kind(t: Ty, pointer_bytes: u32) -> ArrayKind {
         Ty::Str => ArrayKind::Str,
         Ty::FixedStr(n) => ArrayKind::FixedStr(n),
         Ty::User(id) => ArrayKind::User(id),
+        Ty::Enum(id) => ArrayKind::Enum(id),
         Ty::I8 | Ty::U8 => ArrayKind::Int(8),
         Ty::I16 | Ty::U16 => ArrayKind::Int(16),
         Ty::I32 | Ty::U32 => ArrayKind::Int(32),

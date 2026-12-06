@@ -23,6 +23,8 @@ struct DimBounds {
     lower: Expr,
     upper: Expr,
     constant: Option<(i64, i64)>,
+    /// The enum that declares the dimension, `DIM cash(Side)` (design D7 of `extensions-switch-enum`).
+    index_enum: Option<crate::EnumId>,
 }
 
 /// How an array bound is written: one number, one name (constant when it names a `CONST`), or anything else.
@@ -225,6 +227,15 @@ impl Checker<'_> {
             // Measured: "Name already in use", wherever the two blocks stand (`verification\v48_x05`).
             return Err(self.in_use(name_tok));
         }
+        if let Some(id) = self.enum_named(&name) {
+            // The second of a `TYPE` and an `ENUM` of one name in file order (spec `language/enums`, "A TYPE of the
+            // same name"); `declare_enums` refused an enum that came second.
+            let line = self.line(self.prog.enum_of(id).span);
+            return Err(self.error(
+                name_tok.span,
+                format!("`{shown}` is the name of the enum of line {line} already"),
+            ));
+        }
         // `OPTION BASE` as it stands at the block: the lower bound of a member array's dimension without `TO`.
         let base = self.type_bases.get(&b.node().key()).copied().unwrap_or(0);
         let above = self.consts_above.get(&b.node().key()).copied().unwrap_or((0, false));
@@ -394,7 +405,7 @@ impl Checker<'_> {
                         .iter()
                         .any(|m| self.waits_for_layout(m.ty))
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => false,
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
         }
     }
 
@@ -604,6 +615,11 @@ impl Checker<'_> {
         }
         let (unsigned, rest) = split_unsigned(&words);
         let base = rest.join(" ");
+        if self.enum_named(&base).is_some() {
+            // A member of an enum (spec `language/enums`, "A member of a TYPE"); `type_of_in` refuses `_UNSIGNED`
+            // and `* n`.
+            return self.type_of_in(a, false, AsPlace::Decl);
+        }
         let sized = a.size().is_none() || base == "STRING" || base == "_BIT";
         let built_in = numeric_type(&base).is_some()
             || base == "STRING"
@@ -852,6 +868,15 @@ impl Checker<'_> {
             self.dim_bounds(bounds, &shown)?
         };
         let constant: Option<Vec<(i64, i64)>> = dims.iter().map(|d| d.constant).collect();
+        let enums: Vec<Option<crate::EnumId>> = dims.iter().map(|d| d.index_enum).collect();
+        if let Some(id) = existing
+            && !common
+        {
+            self.same_array_enums(id, &dims, &shown)?;
+            if redim {
+                self.note_param_resize(id, stmt.span());
+            }
+        }
         // An array that lives for the program may be static: the main module's, a `STATIC` one and every array
         // of a procedure with `STATIC` after its header. A procedure's other arrays are made on each call.
         let lives = matches!(storage, Storage::Main | Storage::Static(_));
@@ -955,6 +980,9 @@ impl Checker<'_> {
             // main module: a `DIM` of it there, with constant bounds too, raises error 10 when it runs (`x270`,
             // `x271`).
             self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
+            if count.is_none() && enums.iter().any(Option::is_some) {
+                self.array_enums.insert(id, enums);
+            }
             self.push(stmt, allocate(id));
             return Ok(());
         }
@@ -997,7 +1025,18 @@ impl Checker<'_> {
         };
         // A listed array and one allocated at the start have no allocation where they are declared.
         let dynamic = matches!(shape, Shape::Dynamic { at_start: None, .. }) && !listed;
+        // `hides-shared` (design D7 of `lints`): a new array of a procedure's `DIM` or `REDIM` under the plain name
+        // of a `DIM SHARED name(…) AS type` of the main module, of another type (one of its type is that array
+        // itself, so the statement allocates it, `v24_x270`). A shared array declared with a suffix (`cells%`) is
+        // not hidden: the plain name never meant it, as for a variable (`dim_shared_plain`).
+        let hides = self.cur.is_some()
+            && suffix.is_none()
+            && matches!(by, Declarer::Dim | Declarer::Redim { .. })
+            && self.dim_shared_array_plain.contains_key(&name);
         let id = VarId(to_u32(self.prog.vars.len()));
+        if hides {
+            self.prog.hidden_shared.push((name_tok.span, id));
+        }
         self.prog.vars.push(Var {
             conventional: false,
             implicit: false,
@@ -1020,6 +1059,9 @@ impl Checker<'_> {
         }
         if shared {
             self.dim_shared.insert(id);
+        }
+        if enums.iter().any(Option::is_some) {
+            self.array_enums.insert(id, enums);
         }
         self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
         if dynamic {
@@ -1079,6 +1121,26 @@ impl Checker<'_> {
         let mut out = Vec::new();
         for (lower, upper) in bounds.ranges() {
             let upper = self.need(upper, bounds.node().span())?;
+            if lower.is_none()
+                && let Some((id, at)) = self.enum_dimension(upper)
+            {
+                // A dimension declared by an enum runs from its smallest member's value to its largest (spec
+                // `language/enums`, "An array declared by an enum").
+                let (low, high) = self.prog.enum_of(id).bounds();
+                let int = |v: i32| Expr {
+                    span: at,
+                    ty: Ty::I64,
+                    qb: Ty::I64,
+                    kind: ExprKind::Int(i64::from(v)),
+                };
+                out.push(DimBounds {
+                    lower: int(low),
+                    upper: int(high),
+                    constant: Some((i64::from(low), i64::from(high))),
+                    index_enum: Some(id),
+                });
+                continue;
+            }
             let low = match lower {
                 Some(l) => Some(self.bound(l)?),
                 None => None,
@@ -1112,9 +1174,53 @@ impl Checker<'_> {
                 lower: low,
                 upper: up,
                 constant,
+                index_enum: None,
             });
         }
         Ok(out)
+    }
+
+    /// A declaration of an array that exists names the same enum in each dimension as the array's first one, and
+    /// numbers where that one has numbers (spec `language/enums`, "REDIM keeps an array's enums"). An array listed
+    /// without dimensions takes them from the declaration.
+    fn same_array_enums(&mut self, id: VarId, dims: &[DimBounds], shown: &str) -> R<()> {
+        let have = self.array_enums.get(&id).cloned().unwrap_or_default();
+        // An array parameter that names its enums has their number of dimensions, though its shape leaves it open.
+        let count = if have.is_empty() {
+            self.prog.var(id).dim_count()
+        } else {
+            Some(have.len())
+        };
+        if count.is_none() || count != Some(dims.len()) {
+            return Ok(());
+        }
+        for (k, d) in dims.iter().enumerate() {
+            let want = have.get(k).copied().flatten();
+            if want == d.index_enum {
+                continue;
+            }
+            let name = |c: &Self, e: crate::EnumId| c.prog.enum_of(e).name.clone();
+            let n = k + 1;
+            let msg = match (want, d.index_enum) {
+                (Some(w), Some(g)) => format!(
+                    "dimension {n} of `{shown}` is declared by the enum `{}`, not by `{}`",
+                    name(self, w),
+                    name(self, g)
+                ),
+                (Some(w), None) => format!(
+                    "dimension {n} of `{shown}` is declared by the enum `{}`, so a declaration of the array names it \
+                     there again",
+                    name(self, w)
+                ),
+                (None, Some(g)) => format!(
+                    "dimension {n} of `{shown}` is indexed by numbers, not by the enum `{}`",
+                    name(self, g)
+                ),
+                (None, None) => unreachable!("they differ"),
+            };
+            return Err(self.error(d.lower.span.cover(d.upper.span), msg));
+        }
+        Ok(())
     }
 
     /// Whether a bound is the number 0 written in plain digits (`0`, `00`): the one spelling that keeps a dimension
@@ -1546,7 +1652,8 @@ impl Checker<'_> {
     /// The element of `array` at the indexes `args` (at least one), written at `span` with the name `t`.
     fn element_at(&mut self, array: VarId, args: Vec<ast::Expr>, t: Tok, span: Span) -> R<Place> {
         let dims = self.settle_dims(array, args.len(), t, span);
-        let index = self.indexes(args, dims, t, span)?;
+        let enums = self.array_enums_of(array);
+        let index = self.indexes(args, dims, t, span, &enums)?;
         self.stmt.names.push((SymbolKind::Var(array), t.span));
         Ok(Place::Element {
             array: ArrayRef::Var(array),
@@ -1554,8 +1661,17 @@ impl Checker<'_> {
         })
     }
 
-    /// The indexes of an element of an array of `dims` dimensions, each converted to `_INTEGER64`.
-    fn indexes(&mut self, args: Vec<ast::Expr>, dims: usize, t: Tok, span: Span) -> R<Vec<Expr>> {
+    /// The indexes of an element of an array of `dims` dimensions, each converted to `_INTEGER64`. A dimension that
+    /// `enums` says an enum declares takes a value of that enum only, and any other dimension a number (spec
+    /// `language/enums`, "An array declared by an enum").
+    fn indexes(
+        &mut self,
+        args: Vec<ast::Expr>,
+        dims: usize,
+        t: Tok,
+        span: Span,
+        enums: &[Option<crate::EnumId>],
+    ) -> R<Vec<Expr>> {
         if args.len() != dims {
             // Measured: "Cannot change the number of elements an array has!" (`v18_d_index_count_*`; for a
             // member array `verification\v24_x192`).
@@ -1567,8 +1683,14 @@ impl Checker<'_> {
             ));
         }
         let mut index = Vec::with_capacity(dims);
-        for a in args {
-            let e = self.expr(a)?;
+        for (k, a) in args.into_iter().enumerate() {
+            let e = match enums.get(k).copied().flatten() {
+                Some(id) => {
+                    let e = self.expr_or_enum(a)?;
+                    self.enum_index(e, id)?
+                }
+                None => self.expr(a)?,
+            };
             if e.ty == Ty::Str {
                 // Measured: "Illegal string-number conversion" (`v18_d_index_string`, `v24_x194`).
                 return Err(self.error(e.span, "an array index must be a number"));
@@ -1700,7 +1822,7 @@ impl Checker<'_> {
         // used (design D4 of `m3-typefields`; measured, `verification\v35_g_dyn_errors` 9.).
         let dynamic = self.member_of(&place).is_some_and(|m| m.dynamic);
         let dims = if dynamic { args.len() } else { dims };
-        let index = self.indexes(args, dims, t, span)?;
+        let index = self.indexes(args, dims, t, span, &[])?;
         let Place::Member { base, member } = place else {
             unreachable!("a member array is a member");
         };
@@ -2099,7 +2221,7 @@ impl Checker<'_> {
                     Some(m) => m.bounds.len(),
                     None => 0,
                 };
-                let index = self.indexes(args, dims, t, index_span)?;
+                let index = self.indexes(args, dims, t, index_span, &[])?;
                 let Place::Member { base, member } = place else {
                     unreachable!("a member array is a member");
                 };
@@ -2721,24 +2843,13 @@ fn layout_bytes(types: &[UserType], pointer_bytes: u32, t: Ty) -> u64 {
                 }
             })
             .sum(),
-        crate::numeric_types!() | Ty::FixedStr(_) => u64::from(crate::size_of(types, pointer_bytes, t)),
+        crate::numeric_types!() | Ty::FixedStr(_) | Ty::Enum(_) => u64::from(crate::size_of(types, pointer_bytes, t)),
     }
 }
 
 /// The numeric type a type name stands for (without `_UNSIGNED`; `_BIT` is one bit).
 pub(super) fn numeric_type(words: &str) -> Option<Ty> {
-    Some(match words {
-        "_BYTE" => Ty::I8,
-        "INTEGER" => Ty::I16,
-        "LONG" => Ty::I32,
-        "_INTEGER64" => Ty::I64,
-        "_OFFSET" => Ty::Off,
-        "_BIT" => Ty::Bit { width: 1, signed: true },
-        "SINGLE" => Ty::F32,
-        "DOUBLE" => Ty::F64,
-        "_FLOAT" => Ty::F80,
-        _ => return None,
-    })
+    Ty::from_qb_name(words).filter(|&t| t != Ty::Str && !words.starts_with("_UNSIGNED "))
 }
 
 /// The `_UNSIGNED` form of a signed integer type; `None` for a float (measured: "Type cannot be _UNSIGNED").
@@ -2751,7 +2862,7 @@ pub(super) fn unsigned_of(t: Ty) -> Option<Ty> {
         Ty::Off => Some(Ty::UOff),
         Ty::Bit { width, .. } => Some(Ty::Bit { width, signed: false }),
         Ty::F32 | Ty::F64 | Ty::F80 => None,
-        Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => {
+        Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => {
             unreachable!("{t:?} is not a type `numeric_type` gives")
         }
     }
@@ -2841,6 +2952,7 @@ fn constant(e: &Expr) -> Option<Num> {
         | ExprKind::MemAt { .. }
         | ExprKind::AddressOf(_)
         | ExprKind::MemRead { .. }
+        | ExprKind::EnumLookup { .. }
         | ExprKind::ArrayBytes(_) => None,
         ExprKind::Unary { op, operand } => match (op, constant(operand)?) {
             (UnOp::Neg, Num::Float(f)) => Some(Num::Float(-f)),

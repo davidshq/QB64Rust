@@ -18,13 +18,13 @@ An `_UNSIGNED LONG`.
 After `COLOR 14, 2` they are 14 and 2.
 <!-- src: language/screen-output "The default colours"; tests\reference\examples\_defaultcolor_1 -->
 
-With an argument they give the colors of the image or page named.
+With an argument they give the colors of the image or page named ([Handles](../chapters/images.md#handles)).
 <!-- src: language/screen-output "The default colours" -->
 
 ## Errors
 
-- A handle of no image raises QB64pe's run-time error.
-  <!-- src: language/screen-output "The default colours" -->
+- A handle of no image raises error 258.
+  <!-- src: language/screen-output "The default colours"; verification\v82_n1_image_handles -->
 
 ## Availability
 

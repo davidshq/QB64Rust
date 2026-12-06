@@ -17,6 +17,12 @@ For `"abc"` in the default font the positions are 0, 8 and 16, and the result is
 The array is a LONG or `_UNSIGNED LONG` array, whole or from an element.
 <!-- src: language/fonts "_UCHARPOS takes a LONG array" -->
 
+When the array has room, one more element gets the position where the text ends: for `"abc"`, 24 in the fourth
+element. Elements past the array's end are not written. `utfencoding` and `font` are read as by
+[`_UPRINTSTRING`](_uprintstring.md): `"AéB"` in UTF-8 with encoding 8 is 3 characters, at 0, 8
+and 16. An empty text gives 0.
+<!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1442-1470 -->
+
 ## Errors
 
 - Any other array is a compile error: "Expected LONG array-name".

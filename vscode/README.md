@@ -118,7 +118,7 @@ A key in `[format]` overrides the matching `qb64rust.format.*` setting, so every
 same layout; a key that is not there leaves the setting as it is. This holds for the language server and for
 `qb64rust -y`, not for `qb64pe -y`, which does not read the file. An include file takes the file of its program.
 The lint codes are `used-once`, `unused-procedure`, `unused-label`, `hides-shared`, `unreachable`,
-`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
+`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
 in Problems. A mistake in the file (a misspelled key, a value of the wrong kind) stops Format Document with a message
 that names the file and the line, and shows in Problems on line 1 of the program at the next check.
 
@@ -165,7 +165,9 @@ Debugging needs a build by `qb64rust`: with `qb64rust.buildWith` set to `qb64pe`
 it is refused with a message naming the setting. A debug build replaces the program's executable (never
 optimised; it otherwise behaves the same); the next Build makes the usual one again. The debugger comes from the
 C++ toolchain (`bin\lldb-dap.exe`): the installed one, QB64pe's, or the folder of `qb64rust.toolchainPath`; without
-one, the session offers it as a build does and starts only once it is installed.
+one, the session offers it as a build does and starts only once it is installed. On macOS it is the `lldb-dap` that
+`xcrun -f lldb-dap` names (Xcode 16 or its Command Line Tools, or later), and a debug build also writes
+`<name>.dSYM` beside the program: the folder that holds its debug information.
 
 ## Tests
 
@@ -261,9 +263,16 @@ uses, so a use it shows is one the compiler resolved. The front end runs once pe
 such request after an edit (about a twentieth of a second on a program of 5,000 lines).
 
 - **Hover** on a name: a variable's type and where it lives (main module, shared, local to or a parameter of a
-  procedure), a constant's type and value, a procedure's header, a type's members, a member's type, a label's body.
-  On a built-in, its arguments and result from the built-in table, then the first sentence of its page in the
-  language reference. On a keyword such as `FOR` or `CASE`, that sentence alone.
+  procedure), a constant's type and value, a procedure's header with the comment lines just above it, a type's
+  members, a member's type, a label's body. On a built-in, its arguments and result from the built-in table, then
+  the first sentence of its page in the language reference and a link to the page on the project's website. On a
+  keyword such as `FOR` or `CASE`, that sentence and the link.
+- **Shift+F1** opens the page of the language reference of the word at the cursor, on the project's website, in
+  the browser; so does the same entry of the editor's right-click menu. F1 stays VS Code's Command Palette.
+- **Go to Symbol in Workspace** (Ctrl+T) finds the SUBs, FUNCTIONs, `TYPE`s and enums of the open programs, in
+  their files in the workspace folder.
+- **Quick fix** for the error of an extension a file does not turn on, such as `ENUM`: it adds the
+  `$EXTENSIONS:ENUM` line at the top of the file.
 - **Find All References** of a variable, constant, procedure, type, member or label, in every file of the program;
   a FUNCTION's include the assignments to its result.
   Two variables that differ by suffix (`a$`, `a%`), or that are local to different procedures, are kept apart.
@@ -277,8 +286,9 @@ such request after an edit (about a twentieth of a second on a program of 5,000 
 - **Completion** of the names seen at the cursor (a procedure's own locals and parameters, or the main module's,
   with the shared ones), procedures, constants, types, labels, built-ins and reserved words; after `p.` for a
   variable of a user type, that type's members. Right after an edit it offers the names found at the last run of the front end.
-- **Signature help** while you type a call's arguments: after `LEFT$(` or `CLS `, the built-in's form, and for a
-  SUB or FUNCTION of the program its header, with the argument under the cursor marked.
+- **Signature help** while you type a call's arguments: after `LEFT$(` or `CLS `, also after the `THEN` or
+  `ELSE` of a single-line `IF`, the built-in's form, and for a SUB or FUNCTION of the program its header, with the
+  argument under the cursor marked.
 - **Include links**: Ctrl+click the file name of an `$INCLUDE` to open the file.
 - **Snippets** for `SUB`, `FUNCTION`, `SELECT CASE`, `TYPE`, `FOR`, `DO`, `DO WHILE`, `IF` and `IF ELSE`: type the
   keyword and choose the snippet.
@@ -313,14 +323,25 @@ sudo apt-get install lldb-20
 The lines for Fedora and Arch are in the compiler's manual (`MANUAL.md`, "On Linux"). **QB64: Install the C++
 Toolchain** runs `qb64rust toolchain install`, which says whether they are all there.
 
-**Without VS Code:** the same release has the compiler on its own, `qb64rust-win-x64-<version>.zip` and
-`qb64rust-linux-x64-<version>.tar.gz`, for a command prompt, a build script or another editor. Its manual
+**On a Mac with Apple silicon:** install `qb64rust-darwin-arm64-<version>.vsix` the same way. Nothing is downloaded
+there either: builds use Apple's `clang++` and the debugger its `lldb-dap`, both from the Xcode Command Line Tools
+(Xcode 16 or later). When they are missing, the first build says so and offers a button that copies the command
+that installs them:
+
+```
+xcode-select --install
+```
+
+**Without VS Code:** the same release has the compiler on its own, `qb64rust-win-x64-<version>.zip`,
+`qb64rust-linux-x64-<version>.tar.gz` and `qb64rust-macos-arm64-<version>.tar.gz`, for a command prompt, a build
+script or another editor. Its manual
 (`MANUAL.md`, inside the download) covers setting it up. The extension already carries this compiler, so you don't
 need both.
 
 ## Requirements
 
-Windows x64, or Linux x64 with glibc (Ubuntu 24.04 is the one tested). [QB64 Phoenix Edition](https://github.com/QB64-Phoenix-Edition/QB64pe) is optional (tested with 4.7.0):
+Windows x64, Linux x64 with glibc (Ubuntu 24.04 is the one tested), or macOS on Apple silicon (macOS 15 is the
+one tested). [QB64 Phoenix Edition](https://github.com/QB64-Phoenix-Edition/QB64pe) is optional (tested with 4.7.0):
 when it is found, `qb64rust` builds with its toolchain and looks for `DECLARE LIBRARY` files in its folder, and it
 is needed to build with QB64pe (`qb64rust.buildWith` set to `qb64pe`, or **Build with QB64pe**) and to format
 without `qb64rust`. Set `qb64rust.compilerPath` to `qb64pe.exe` (or to its folder), or put the QB64pe folder on
@@ -344,6 +365,7 @@ workspaces (folders opened from a remote repository without a local copy, e.g. o
 | `qb64rust.emsdkPath` | `""` | An Emscripten SDK folder for **Run in Browser** (an `emsdk` folder with release 7.0.0 installed and activated). Empty: the one `QB64RUST_EMSDK_ROOT` names, else the installed one. A machine setting: a workspace cannot set it. |
 | `qb64rust.buildWith` | `"auto"` | The compiler of Build, Build and Run and the build task: `auto` (`qb64rust` when it is found, else QB64pe), `qb64rust`, or `qb64pe`. |
 | `qb64rust.checkOnSave` | `true` | Check the program when a file is saved: with the language server when it runs, else with `qb64pe -z`. |
+| `qb64rust.checkWhileTyping` | `true` | Show syntax errors as you type. Off: errors come only from a check, on save or by **QB64: Check Program**, as in QB64pe's IDE with checking off. |
 | `qb64rust.checkTimeoutSeconds` | `30` | Stop a check or format that takes longer (a check by the language server: stop waiting for it). |
 | `qb64rust.runArguments` | `""` | Arguments for Run (the program sees them as `COMMAND$`). |
 | `qb64rust.noPrompt` | `false` | Run with `QB64PE_NOPROMPT=y`: untrapped runtime errors are printed instead of shown in a dialog. |
@@ -386,6 +408,7 @@ extensions. If another extension also claims `.bas`, choose which one wins with 
   running.
 - C++ compile errors (rare; usually a compiler bug) are not mapped to BASIC lines; see the "QB64" output channel
   (with QB64pe, also `internal\temp\compilelog.txt`).
-- Packages are released for Windows x64 and Linux x64 (glibc). macOS is postponed.
+- Packages are released for Windows x64, Linux x64 (glibc) and macOS on Apple silicon. An Intel Mac is not
+  supported.
 
 Requires VS Code 1.100 or later.

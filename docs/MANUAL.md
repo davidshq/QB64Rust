@@ -3,9 +3,10 @@
 This download is the QB64Rust compiler without the VS Code extension. It compiles programs written for
 QB64 Phoenix Edition 4.7.0 into executables from a command prompt, a build script or another editor:
 `qb64rust-win-x64-<version>.zip` for Windows, `qb64rust-linux-x64-<version>.tar.gz` for Linux (see "On Linux"
-below). QB64pe does not need to be installed. If you use VS Code, the extension (`qb64rust-win32-x64-<version>.vsix`
-or `qb64rust-linux-x64-<version>.vsix` on the same release page) has this compiler inside it, so you don't need this
-download as well.
+below), `qb64rust-macos-arm64-<version>.tar.gz` for a Mac with Apple silicon (see "On macOS"). QB64pe does not need
+to be installed. If you use VS Code, the extension (`qb64rust-win32-x64-<version>.vsix`,
+`qb64rust-linux-x64-<version>.vsix` or `qb64rust-darwin-arm64-<version>.vsix` on the same release page) has this
+compiler inside it, so you don't need this download as well.
 
 What each statement, function and metacommand does is in the
 [language reference](https://github.com/davidshq/QB64Rust/blob/main/docs/reference/README.md): a page per word,
@@ -13,10 +14,12 @@ a chapter per area of the language, and tables of the run-time errors and the re
 
 ## What you need
 
-- Windows 10 version 1803 or later, 64-bit (x64); or Linux x64 with glibc (see "On Linux").
+- Windows 10 version 1803 or later, 64-bit (x64); or Linux x64 with glibc (see "On Linux"); or macOS on Apple
+  silicon (see "On macOS"). An Intel Mac is not supported.
 - About 500 MB of disk space: 460 MB for the C++ toolchain, the rest for the compiler, its copy of libqb and the
-  objects it builds there.
-- A network connection once, to fetch the toolchain.
+  objects it builds there. On Linux and macOS the toolchain is the system's, and
+  only the rest is needed.
+- On Windows, a network connection once, to fetch the toolchain. Linux and macOS download nothing.
 
 ## Setting it up
 
@@ -94,6 +97,42 @@ own (one with `bin/g++` and `bin/make`) can be given with `--toolchain-root <dir
 on Windows. A program behaves as QB64pe's Linux build of it does: the console prints a comma's spacing as Linux's
 QB64pe does, for instance, and `_OS$` is `[LINUX][64BIT]`.
 
+## On macOS
+
+The macOS download is for a Mac with Apple silicon (M1 or later). It works as the Linux one does, with these
+differences. The C++ toolchain is Apple's: `clang++`, `make` and `nm` from the Xcode Command Line Tools, or from
+Xcode. Nothing is downloaded. Install the tools once with:
+
+```
+xcode-select --install
+```
+
+`qb64rust toolchain install` checks that they are there, and prints this command when they are not. It never opens
+Apple's install dialog by itself. The debugger uses the `lldb-dap` of Xcode 16 or later, or of its Command Line
+Tools, which need macOS 14.5 or later. So macOS 14.5 is the oldest supported, and macOS 15 is the version that is
+tested.
+
+The compiler is not signed with an Apple Developer ID. macOS marks a file downloaded with a web browser as
+"quarantined", and then refuses to run a program from it that Apple has not checked. So after unpacking, lift the
+mark from the folder with `xattr`:
+
+```
+tar -xzf qb64rust-macos-arm64-<version>.tar.gz
+xattr -dr com.apple.quarantine qb64rust-<version>
+cd qb64rust-<version>
+./qb64rust -x hello.bas
+./hello
+```
+
+A file fetched with `curl` is not marked, and the `xattr` line then does nothing. The programs you build are
+linked on your Mac and run there without this step. A program you send to another Mac is marked there in the same
+way, and needs the same command.
+
+A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe treats macOS as a kind of Linux, so
+`$IF LINUX` and `$IF MAC` are both true, and `_OS$` is `[MACOSX][LINUX][64BIT][ARM]`. A `_FLOAT` holds what a
+`DOUBLE` holds, as in QB64pe's build there. `DECLARE LIBRARY` looks for `lib<name>.dylib` before
+`lib<name>.so`.
+
 ## Options
 
 `qb64rust --help` prints them all. The ones you are most likely to need:
@@ -112,6 +151,7 @@ QB64pe does, for instance, and `_OS$` is `[LINUX][64BIT]`.
 | `--program <main.bas>` | With `-y` only: lay the input file out as a file of this program, as the editor does (`qb64rust -y lib/turn.bm --program game.bas -o out.bm`). Its names take the program's spelling, the settings file is the one found from the program, and the rewrites apply when the program has no error. Only the input file is laid out. It is an error when the program does not include the file |
 | `-f:<setting>=<value>` | A QB64pe compiler setting, such as `-f:OptimizeCppProgram=true`, `-f:StripDebugSymbols=false`, `-f:ExtraLinkerFlags=<flags>` or `-f:GenerateLicenseFile=true`; with `-y`, a layout setting such as `-f:AutoIndentSize=2`, which wins over the settings file |
 | `--format-default <setting>=<value>` | With `-y` only: a layout setting that the settings file's `[format]` table wins over, such as `--format-default KeywordCapitals=true` |
+| `--edition next\|qb64pe` | The edition, in place of the settings file's `edition`; the file's other settings still go over it. `qb64rust --list-editions` lists the editions. See [The settings file](#the-settings-file) |
 | `--fixes on\|off`, `--fix <name>=on\|off` | Every fix, or one fix, over the settings file's `[fixes]` |
 | `--lints on\|off`, `--lint <code>=on\|off` | Every warning about a likely mistake, or one of them, over the settings file's `[lints]` |
 | `--no-settings` | Read no `qb64rust.toml`; take every setting from the command line and the defaults |
@@ -149,13 +189,17 @@ few words on what it does. Remove the `# ` to set one. `init` never changes a `q
 
 `--yes` asks nothing and takes every default, and so does a run whose input or output is not a terminal. An option
 gives an answer without its question: `--main <file.bas>`, `--output <folder>` (`.` for beside the source),
-`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower`, `--fixes on|off` and
-`--vscode on|off`.
+`--copy <file or folder>` once for each, `--no-copy`, `--keyword-case camel|upper|lower`,
+`--edition next|qb64pe`, `--fixes on|off`, `--extensions on|off` and `--vscode on|off`.
 `qb64rust init game --yes --output build --copy GAME.CFG` sets up the folder `game` with no questions.
 
 In a folder with no `.bas` file, `init` starts a new project, as the editor's "QB64: New Project" does: it writes
-`main.bas`, `.vscode/settings.json` and a settings file that turns the fixes on and saves the source as UTF-8. In
-a folder with a program, the fixes stay off and the encoding is not set, so the program builds as before.
+`main.bas`, `.vscode/settings.json` and a settings file that holds `edition = "next"`: every fix, QB64Rust's
+language extensions, UTF-8 source and declared variables (see [The settings file](#the-settings-file)). In a folder
+with a program, the edition stays `qb64pe`, so the program builds as before; `--edition next` changes that.
+`--fixes off` or `--extensions off` in a new project writes `all = false` or `qb64rust = false` beside the edition.
+A project set up before the edition existed has `[fixes]`, `[extensions]` and `encoding` set one by one; replace
+them with `edition = "next"` to get the declared variables and what later releases add.
 `.vscode/settings.json` makes VS Code save the files as UTF-8. If you answer no, or give `--vscode off`, it is not
 written. If you open the project in VS Code later, it reads and saves the files as code page 437: a character
 outside ASCII shows garbled, and one you type is saved as a code page 437 byte in a file declared UTF-8.
@@ -166,7 +210,35 @@ stays out of the repository. It does not change `.gitignore` itself.
 ## The settings file
 
 A file named `qb64rust.toml` in the program's folder, or in a folder above it, holds settings for the program.
-Only the nearest one is read. Five tables are read; any other is ignored:
+Only the nearest one is read.
+
+`edition` in `[project]` names the language the program is written in, and sets the defaults of the tables below.
+`"qb64pe"`, the default, is QB64pe 4.7.0's language: no fix, no extension, code page 437. `"next"` is the modern
+language: every fix, the extensions of `QB64RUST`, UTF-8 source files, and declared variables, as if the program
+began with `OPTION _EXPLICIT`. What `next` turns on may grow with each release; the changelog says when. A table
+or key of the file goes over the edition for what it names, and `explicit = true` or `false` turns declared
+variables on or off by itself. A project made by an earlier `qb64rust init` or "QB64: New Project" has `[fixes]`,
+`[extensions]` and `encoding` set one by one; `edition = "next"` may replace them. The language reference's chapter
+"Editions" says more.
+
+```toml
+[project]
+edition = "next"
+explicit = false   # every variable need not be declared
+```
+
+Six tables are read; any other is ignored:
+
+- `[extensions]` turns on language extensions that QB64pe does not have, such as `ENUM`, for every source file
+  in the settings file's folder and below it. A file's own `$EXTENSIONS` line goes over the table for each
+  extension it names. `qb64rust --list-extensions` lists them, and the language reference's chapter
+  "Language extensions" says how they work:
+
+```toml
+[extensions]
+qb64rust = true   # every extension of QB64Rust's own
+enum = false      # but not ENUM; "underscore" turns it on with the words _ENUM, _ENUMNAME$ and _ENUMVALID
+```
 
 - `[fixes]` turns on fixes of behaviors kept from QB64pe. `qb64rust --list-fixes` lists them.
 - `[format]` sets the layout of `-y` and of Format Document in VS Code:
@@ -208,7 +280,7 @@ unused-label = false
 ```
 
   `--lints` and `--lint` on the command line win over the table, as `--fixes` and `--fix` win over `[fixes]`.
-- `[project]` names the program's main file, for the editor:
+- `[project]` holds `edition` and `explicit` (above), and names the program's main file, for the editor:
 
 ```toml
 [project]
@@ -396,12 +468,13 @@ stop a build and never change the program.
 | `used-once` | A variable that no `DIM` or other declaration made, and whose name occurs only once in the whole program. It is often a misspelling | `total = 5` then `PRINT totl`: `` `totl` is used only once: is it misspelled? `` |
 | `unused-procedure` | A SUB or FUNCTION that nothing calls. A `DECLARE` line is not a call | ``SUB `Spare` is never called`` |
 | `unused-label` | A named label that no `GOTO`, `GOSUB`, `RESTORE`, `RESUME`, `ON ERROR` or event names. Line numbers are never reported | ``label `again` is never used`` |
-| `hides-shared` | A `DIM` or `REDIM` in a SUB or FUNCTION that makes a new local variable with the name and type of a `DIM SHARED` one | ``this `score` is a new local variable, which hides the `DIM SHARED` one of the main module`` |
+| `hides-shared` | A `DIM` or `REDIM` in a SUB or FUNCTION that makes a new local variable or array, which the name of a `DIM SHARED` one then means in that procedure: of its type, or of another type under the plain name (`DIM score` beside `DIM SHARED score AS LONG`) | ``this `score` is a new local variable, which hides the `DIM SHARED` one of the main module`` |
 | `unreachable` | Statements after `GOTO`, `END`, `SYSTEM`, `STOP`, `EXIT`, `RETURN`, `RESUME` or `RUN`, with no label or line number before them. One warning for each such stretch | `this code is never run: no label follows the GOTO on line 8` |
 | `undeclared-utf8` | A file saved as UTF-8 that does not say so, with a character above 127 in a string. Its strings then hold the UTF-8 bytes, so `"─"` is three characters (see "UTF-8 source files"). Given for an included file too. One warning per file | ``this file looks like UTF-8 but is read as code page 437, so `─` is 3 characters in the program: …`` |
 | `pds-function` | `CURDIR$`, `DIR$`, `STACK` or `SAVEPOINT` with no argument. BASIC PDS 7.1 has these functions; QB64 does not, so each is a variable that is never set. QB64pe builds it with no message. Given at every use, in included files too. A variable the program sets itself is not reported | ``` `CURDIR$` is a BASIC PDS 7.1 function that QB64 does not have: here it is a variable that is never set, so it is always "" ``` |
 | `never-set` | A variable of a SUB or FUNCTION that is read but never set, so it is always 0 or `""`. When a `DIM SHARED` array has its name, the warning asks whether the array was meant. Given in included files too. One warning per variable, at its first read | ``` `cash` is never set, so it is always 0: is the shared array `cash()` meant? ``` |
 | `single-fraction` | A SINGLE variable set to a fraction that a SINGLE cannot hold exactly, such as `.3`, used in a product that is stored in an integer. `r% = .3 * 95` gives 28, since a number written out is a DOUBLE, but `s! = .3: r% = s! * 95` gives 29. Make the variable a DOUBLE to get the result the number gives. Given in included files too | ``` `s!` is a SINGLE set to .3 on line 4, which a SINGLE cannot hold exactly: … ``` |
+| `sets-clock` | `DATE$ =` or `TIME$ =`. In QuickBASIC 4.5 they set the computer's clock; QB64 builds them to do nothing, and QB64pe gives no message. To time something, keep `TIMER` in a variable and subtract. Given in included files too | ``` `TIME$ =` does nothing in QB64: it does not change the computer's clock, … ``` |
 
 Some cases are left out on purpose:
 - `used-once`: a `FOR` counter, and a variable that `INPUT`, `LINE INPUT` or `READ` reads into, such as
@@ -605,7 +678,7 @@ either way, and its build about 6 s either way.
 The compiler takes the QB64pe 4.7.0 dialect and its programs behave as QB64pe's do, with a short list of
 deliberate exceptions (most of them cases where QB64pe's own result is undefined, or where a program would crash).
 They are listed in
-[`DIVERGENCES-QB64PE.md`](https://github.com/davidshq/QB64Rust/blob/main/docs/DIVERGENCES-QB64PE.md). A few of QB64pe's features
+[`DIVERGENCES-QB64PE.md`](https://github.com/davidshq/QB64Rust/blob/main/docs/divergences/DIVERGENCES-QB64PE.md). A few of QB64pe's features
 are not supported yet. A program that uses one gets the error "not supported yet", which names the feature.
 
 The one a script is most likely to notice: **a program that ends because of a runtime error exits with code 1**,

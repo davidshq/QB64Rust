@@ -25,6 +25,8 @@ impl Fmt<'_> {
             DeclareStmt => self.declare(n),
             TypeHeader => self.type_header(n),
             TypeField => self.type_field(n),
+            EnumHeader => self.enum_header(n),
+            EnumMember => self.enum_member(n),
             DataStmt => self.data(n),
             ReadStmt | EraseStmt => self.listed(n),
             OptionStmt => self.option(n),
@@ -267,7 +269,12 @@ impl Fmt<'_> {
         let user = words
             .first()
             .and_then(|t| self.program.symbols.at(t.span.file, t.span.start))
-            .is_some_and(|id| matches!(self.program.symbols.get(id).kind, SymbolKind::Type(_)));
+            .is_some_and(|id| {
+                matches!(
+                    self.program.symbols.get(id).kind,
+                    SymbolKind::Type(_) | SymbolKind::Enum(_)
+                )
+            });
         if user {
             l.sp().text(&self.name(words[0]));
             return l;
@@ -466,6 +473,39 @@ impl Fmt<'_> {
                 l.text(&self.kw("TYPE"));
             } else {
                 l.sp().text(self.tok(t));
+            }
+        }
+        l
+    }
+
+    /// `ENUM name` (design D10 of `extensions-switch-enum`): the word as the file spells it, `ENUM` or `_ENUM`, in the
+    /// keyword style, and the name as written.
+    fn enum_header(&self, n: Node<'_>) -> Lay {
+        let mut l = Lay::new();
+        for (i, t) in self.toks(n).into_iter().enumerate() {
+            if i == 0 {
+                l.text(&self.kw_tok(t));
+            } else {
+                l.sp().text(self.tok(t));
+            }
+        }
+        l
+    }
+
+    /// A member: its name as written, then ` = ` and its value.
+    fn enum_member(&self, n: Node<'_>) -> Lay {
+        let mut l = Lay::new();
+        for e in self.elems(n) {
+            match e {
+                Element::Token(t) if t.kind == Eq => {
+                    l.sp().text(b"=");
+                }
+                Element::Token(t) => {
+                    l.text(self.tok(t));
+                }
+                Element::Node(c) => {
+                    l.sp().append(&self.expr(c));
+                }
             }
         }
         l

@@ -1,0 +1,12 @@
+SOUND 440, 1820: 1000 tenths
+SOUND 440, 182: 100 tenths
+frequencies, each for 18.2 ticks
+ 19 error 5 queued 0 tenths
+ 20 error 0 queued 10 tenths
+ 36 error 0 queued 10 tenths
+ 37 error 0 queued 10 tenths
+ 19999 error 0 queued 10 tenths
+ 20000 error 0 queued 10 tenths
+ 32767 error 0 queued 10 tenths
+ 32768 error 5 queued 0 tenths
+exit=0

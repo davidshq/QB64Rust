@@ -37,12 +37,15 @@ import argparse
 import csv
 import difflib
 import fnmatch
+import hashlib
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
 import time
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -53,13 +56,14 @@ sys.path.insert(0, str(REPO / "tools" / "coverage"))
 # pylint: disable=wrong-import-position,import-error
 from builtin_runs import LIST, Builtins, read_list
 from clone_lock import clear_temp, lock_clone, name_objects_lock
-from compiler_copy import header, run_copy
+from compiler_copy import RELEASE, header, run_copy
 from coverage import CoverageError
 
 FAMILY = REPO / "tests" / "sandbox"
 RUN = REPO / "target" / "sandbox" / "run"
 INSIDE = Path(__file__).resolve().with_name("inside.ps1")
-EXE = REPO / "target" / "release" / "qb64rust.exe"
+ANSWER = Path(__file__).resolve().with_name("answer.ps1")
+EXE = RELEASE
 QB_ROOT = REPO.parent / "QB64pe"
 INCLUDE_ROOT = REPO / "tests" / "upstream" / "root"
 # Windows Sandbox's program, and the Windows feature that installs it.
@@ -82,6 +86,12 @@ VM_DONE, VM_LIMIT, VM_REFUSED = 0, 1, 2
 # The limit of run.ps1 -Check and -Stop, in seconds: neither starts the VM.
 VM_CHECK_LIMIT = 60
 WHERE = ("vm", "sandbox")
+# The printed pages kept for a person to look at: a recording's under qb64pe\<name>\, a differing run's under
+# qb64rust\<name>\ (design D2 of sandbox-printer-dialogs). The results folder is emptied by the next run.
+PRINTS = REPO / "target" / "sandbox" / "prints"
+# What the VM's run may take beyond the limits of the programs that have their own (the print programs): printing
+# each job again after the program (inside.ps1's Save-RunPrints).
+PRINT_MARGIN = 30
 
 
 def wsb(host_folder: Path) -> str:
@@ -270,16 +280,53 @@ def compile_to(cmd: list[str], cwd: Path, out: Path, log: Path) -> bool:
         return False
 
 
-def prepare(run: Path, names: list[str], timeout: int, sandbox: bool = True) -> Path | None:
-    """Writes the run's folder but for the executables: results/ emptied, list.txt, timeout.txt, inside.ps1 and,
-    for Windows Sandbox, the .wsb. Returns the .wsb, or None for the test VM."""
+def own_limits(names: list[str], family: Path = FAMILY) -> dict[str, int]:
+    """The programs that have their own limit, `<name>.limit.txt` in seconds (design D3 of sandbox-printer-dialogs:
+    a print program takes 7 to 20 s in the VM)."""
+    out = {}
+    for n in names:
+        path = family / f"{n}.limit.txt"
+        if path.is_file():
+            out[n] = int(path.read_text(encoding="ascii").strip())
+    return out
+
+
+def run_limit(names: list[str], timeout: int, limits: dict[str, int]) -> int:
+    """The programs' part of a run's limit: each one's limit, and PRINT_MARGIN for each with its own."""
+    return sum(limits.get(n, timeout) for n in names) + PRINT_MARGIN * sum(n in limits for n in names)
+
+
+def prepare(
+    run: Path,
+    names: list[str],
+    timeout: int,
+    sandbox: bool = True,
+    limits: dict[str, int] | None = None,
+    family: Path = FAMILY,
+) -> Path | None:
+    """Writes the run's folder but for the executables: results/ emptied, list.txt (a name, and a tab and its limit
+    when it has its own), timeout.txt, inside.ps1 and, for Windows Sandbox, the .wsb. Returns the .wsb, or None for
+    the test VM."""
+    limits = limits or {}
     results = run / "results"
     if results.exists():
         shutil.rmtree(results)
     results.mkdir(parents=True)
-    (run / "list.txt").write_text("".join(f"{n}\n" for n in names), encoding="ascii")
+    (run / "list.txt").write_text(
+        "".join(f"{n}\t{limits[n]}\n" if n in limits else f"{n}\n" for n in names), encoding="ascii"
+    )
     (run / "timeout.txt").write_text(f"{timeout}\n", encoding="ascii")
     shutil.copy2(INSIDE, run / "inside.ps1")
+    # The dialogs' answers (design D4 of sandbox-printer-dialogs): answer.ps1, and the steps of the programs run.
+    shutil.copy2(ANSWER, run / "answer.ps1")
+    answers = run / "answers"
+    if answers.exists():
+        shutil.rmtree(answers)
+    answers.mkdir()
+    for n in names:
+        steps = family / f"{n}.answers.txt"
+        if steps.is_file():
+            shutil.copy2(steps, answers / steps.name)
     path = run / "sandbox.wsb"
     if not sandbox:
         path.unlink(missing_ok=True)
@@ -327,11 +374,12 @@ def vm_run(run: Path, limit: int, runner=subprocess.run) -> int:
     return code if code in (VM_DONE, VM_LIMIT, VM_REFUSED) else VM_LIMIT
 
 
-def start_vm(names: list[str], timeout: int) -> int:
+def start_vm(names: list[str], timeout: int, limits: dict[str, int] | None = None) -> int:
     """One run of `names` in the test VM, into RUN/results/ (emptied first): vm_run's exit."""
-    prepare(RUN, names, timeout, sandbox=False)
+    limits = limits or {}
+    prepare(RUN, names, timeout, sandbox=False, limits=limits)
     # run.ps1 has its own limit for the VM's start; this one is the programs'.
-    limit = timeout * len(names) + 60
+    limit = run_limit(names, timeout, limits) + 60
     print(f"starting the test VM: {len(names)} program(s), up to {limit} s for them", flush=True)
     started = time.monotonic()
     code = vm_run(RUN, limit)
@@ -374,6 +422,8 @@ class Verdict:
     ok: bool
     why: str
     diff: str = ""
+    # Not judged: a print program where there is no printer (Windows Sandbox; design D1 of sandbox-printer-dialogs).
+    skipped: bool = False
 
 
 def read_text(path: Path) -> str:
@@ -382,8 +432,220 @@ def read_text(path: Path) -> str:
     return path.read_bytes().decode("latin-1").replace("\r\n", "\n")
 
 
-def judge(name: str, results: Path, family: Path = FAMILY) -> Verdict:
+class PdfError(ValueError):
+    """A printed file this reader cannot follow."""
+
+
+PDF_REF = rb"(\d+)\s+\d+\s+R"
+# Whitespace first: "Microsoft Print to PDF" gives each object's offset one byte early, at the line end before it.
+PDF_OBJ = re.compile(rb"\s*(\d+)\s+\d+\s+obj\b")
+PDF_SUBSECTION = re.compile(rb"\s*(\d+)\s+(\d+)[ \t]*\r?\n")
+PDF_ENTRY = re.compile(rb"(\d{10}) (\d{5}) ([nf])(?:\r\n| \n| \r|\n)")
+
+
+def pdf_xref(data: bytes) -> tuple[dict[int, int], int]:
+    """The objects' offsets from the file's cross-reference table, and the catalog's number. The table, not a search
+    for `obj`, so that bytes inside a JPEG stream are never taken for an object."""
+    end = re.search(rb"startxref\s+(\d+)\s+%%EOF\s*$", data)
+    if not end:
+        raise PdfError("no startxref at the end")
+    pos = int(end.group(1))
+    if not data.startswith(b"xref", pos):
+        raise PdfError("no cross-reference table at startxref (a cross-reference stream is not read)")
+    i = pos + 4
+    offsets: dict[int, int] = {}
+    while m := PDF_SUBSECTION.match(data, i):
+        first, count = int(m.group(1)), int(m.group(2))
+        i = m.end()
+        for k in range(count):
+            e = PDF_ENTRY.match(data, i)
+            if not e:
+                raise PdfError(f"a cross-reference entry cannot be read at byte {i}")
+            if e.group(3) == b"n":
+                offsets[first + k] = int(e.group(1))
+            i = e.end()
+    root = re.search(rb"/Root\s+" + PDF_REF, data[i:])
+    if not root:
+        raise PdfError("no /Root in the trailer")
+    return offsets, int(root.group(1))
+
+
+def pdf_object(data: bytes, offsets: dict[int, int], num: int) -> tuple[bytes, bytes | None]:
+    """Object `num`: its dictionary (or value), and its stream as stored, or None."""
+    if num not in offsets:
+        raise PdfError(f"object {num} is not in the cross-reference table")
+    m = PDF_OBJ.match(data, offsets[num])
+    if not m or int(m.group(1)) != num:
+        raise PdfError(f"no object {num} at byte {offsets[num]}")
+    start = m.end()
+    end = data.find(b"endobj", start)
+    s = data.find(b"stream", start)
+    if s < 0 or 0 <= end < s:
+        return data[start:end], None
+    head = data[start:s]
+    length = re.search(rb"/Length\s+(\d+)(\s+\d+\s+R)?", head)
+    if not length:
+        raise PdfError(f"object {num} has a stream with no /Length")
+    n = int(length.group(1))
+    if length.group(2):
+        n = int(pdf_object(data, offsets, n)[0].strip())
+    body = s + len(b"stream")
+    body += 2 if data.startswith(b"\r\n", body) else 1
+    return head, data[body : body + n]
+
+
+def short_hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def pdf_summary(data: bytes, job: int) -> list[str]:
+    """One printed file's summary (design D2 of sandbox-printer-dialogs): its pages; for each page, the hash of its
+    content stream decoded (which places the images), and each image it holds by name, size and the hash of its
+    stream as stored (the driver writes JPEG, the same bytes for the same pixels)."""
+    offsets, root = pdf_xref(data)
+
+    def get(num: int) -> tuple[bytes, bytes | None]:
+        return pdf_object(data, offsets, num)
+
+    def ref(head: bytes, key: bytes) -> int:
+        m = re.search(re.escape(key) + rb"\s+" + PDF_REF, head)
+        if not m:
+            raise PdfError(f"no {key.decode()} reference")
+        return int(m.group(1))
+
+    pages: list[int] = []
+
+    def walk(num: int, depth: int = 0) -> None:
+        head = get(num)[0]
+        if depth > 32:
+            raise PdfError("the page tree is too deep")
+        if re.search(rb"/Type\s*/Pages\b", head):
+            kids = re.search(rb"/Kids\s*\[(.*?)\]", head, re.S)
+            for kid in re.findall(PDF_REF, kids.group(1) if kids else b""):
+                walk(int(kid), depth + 1)
+        else:
+            pages.append(num)
+
+    walk(ref(get(root)[0], b"/Pages"))
+    lines = [f"job {job} pages {len(pages)}"]
+    for p, num in enumerate(pages, 1):
+        head = get(num)[0]
+        contents = re.search(rb"/Contents\s*(\[(.*?)\]|" + PDF_REF + rb")", head, re.S)
+        content = b""
+        for c in re.findall(PDF_REF, contents.group(1)) if contents else []:
+            chead, stream = get(int(c))
+            stream = stream or b""
+            content += zlib.decompress(stream) if b"/FlateDecode" in chead else stream
+        lines.append(f"job {job} page {p} content {short_hash(content)}")
+        resources = head
+        if re.search(rb"/Resources\s+" + PDF_REF, head):
+            resources = get(ref(head, b"/Resources"))[0]
+        xobjects = re.search(rb"/XObject\s*(?:" + PDF_REF + rb"|<<(.*?)>>)", resources, re.S)
+        if not xobjects:
+            continue
+        table = get(int(xobjects.group(1)))[0] if xobjects.group(1) else xobjects.group(2)
+        for image, inum in re.findall(rb"/([^\s/<>\[\]()]+)\s+" + PDF_REF, table):
+            ihead, stream = get(int(inum))
+            if not re.search(rb"/Subtype\s*/Image\b", ihead):
+                continue
+            w = re.search(rb"/Width\s+(\d+)", ihead)
+            h = re.search(rb"/Height\s+(\d+)", ihead)
+            size = f"{w.group(1).decode() if w else '?'}x{h.group(1).decode() if h else '?'}"
+            lines.append(f"job {job} page {p} image {image.decode('latin-1')} {size} {short_hash(stream or b'')}")
+    return lines
+
+
+def printed(folder: Path) -> list[Path]:
+    """A program's printed files, print-1.pdf, print-2.pdf, … in the order of its jobs (inside.ps1)."""
+    files = [p for p in folder.glob("print-*.pdf") if p.stem[len("print-") :].isdigit()]
+    return sorted(files, key=lambda p: int(p.stem[len("print-") :]))
+
+
+def print_summary(files: list[Path]) -> str:
+    """The summary of a program's printed files; a file that cannot be read says so in its line, which then differs
+    from any recording."""
+    lines = []
+    for k, path in enumerate(files, 1):
+        try:
+            lines += pdf_summary(path.read_bytes(), k)
+        except (PdfError, zlib.error, ValueError) as e:
+            lines.append(f"job {k} unreadable: {e}")
+    return "".join(f"{line}\n" for line in lines)
+
+
+def keep_prints(files: list[Path], to: Path) -> None:
+    """Copies the printed files to `to`, emptied first, for a person to look at."""
+    if to.exists():
+        shutil.rmtree(to)
+    to.mkdir(parents=True)
+    for f in files:
+        shutil.copy2(f, to / f.name)
+
+
+def judge_prints(
+    name: str, results: Path, family: Path = FAMILY, where: str = "vm", kept: Path = PRINTS
+) -> tuple[str | None, str, bool]:
+    """The printed pages of one program against `<name>.print.txt`: why it fails (None when it does not), a diff,
+    and whether it is skipped: a print program where inside.ps1 found no printer, in Windows Sandbox. In the test VM
+    the same fails, since there the printer is expected (design D1 of sandbox-printer-dialogs)."""
+    recording = family / f"{name}.print.txt"
+    folder = results / name
+    none = results / "noprinter"
+    if none.is_file():
+        if not recording.is_file():
+            return None, "", False
+        reason = none.read_text(encoding="ascii", errors="replace").strip()
+        if where == "sandbox":
+            return f"skipped: it needs the test VM's printer ({reason})", "", True
+        return f"no printer: {reason}", "", False
+    fail = folder / "print.fail"
+    if fail.is_file():
+        lines = fail.read_text(encoding="ascii", errors="replace").split("\n")
+        return "printing failed: " + "; ".join(x.strip() for x in lines if x.strip()), "", False
+    files = printed(folder)
+    if not files:
+        if recording.is_file():
+            return f"printed nothing, but {recording.name} records a page", "", False
+        return None, "", False
+    if not recording.is_file():
+        shown = ", ".join(f.name for f in files)
+        return f"printed {shown}, but there is no {recording.name}: record it with --record", "", False
+    got, want = print_summary(files), read_text(recording)
+    if got == want:
+        return None, "", False
+    keep_prints(files, kept / "qb64rust" / name)
+    diff = "".join(
+        difflib.unified_diff(
+            want.splitlines(keepends=True), got.splitlines(keepends=True), recording.name, f"{name}/print-*.pdf"
+        )
+    )
+    shown = kept.relative_to(REPO).as_posix() if kept.is_relative_to(REPO) else str(kept)
+    return f"printed pages differ (the PDFs are kept in {shown}/qb64rust/{name}/)", diff, False
+
+
+def judge(name: str, results: Path, family: Path = FAMILY, where: str = "vm", kept: Path = PRINTS) -> Verdict:
     """One program's result against its recording."""
+    why, diff, skipped = judge_prints(name, results, family, where, kept)
+    if skipped:
+        return Verdict(name, True, why or "skipped", skipped=True)
+    verdict = judge_output(name, results, family)
+    unanswered = answers_failed(results / name)
+    if why is None and unanswered is None:
+        return verdict
+    problems = ([] if verdict.ok else [verdict.why]) + [w for w in (unanswered, why) if w]
+    return Verdict(name, False, "; ".join(problems), verdict.diff + diff)
+
+
+def answers_failed(folder: Path) -> str | None:
+    """The step answer.ps1 could not do, from answers.fail, or None (design D4 of sandbox-printer-dialogs)."""
+    fail = folder / "answers.fail"
+    if not fail.is_file():
+        return None
+    return "dialog not answered: " + fail.read_text(encoding="ascii", errors="replace").strip()
+
+
+def judge_output(name: str, results: Path, family: Path = FAMILY) -> Verdict:
+    """One program's output and exit code against its recording."""
     expected = family / f"{name}.out.txt"
     if not expected.is_file():
         return Verdict(name, False, f"no recording ({expected.name}): record it with --record")
@@ -418,8 +680,10 @@ def judge(name: str, results: Path, family: Path = FAMILY) -> Verdict:
     return Verdict(name, True, "pass")
 
 
-def record(name: str, results: Path, family: Path = FAMILY) -> Verdict:
-    """Writes one program's recording from qb64pe's run: out.txt, and its exit code when it is not 0."""
+def record(name: str, results: Path, family: Path = FAMILY, kept: Path = PRINTS) -> Verdict:
+    """Writes one program's recording from qb64pe's run: out.txt, its exit code when it is not 0, and the summary of
+    its printed pages when it printed (whose PDFs are kept under `kept`/qb64pe/<name>/). Where there was no
+    printer, a recorded summary is left as it is."""
     done = results / name / "exit"
     if not done.is_file():
         return Verdict(name, False, "no result: the sandbox did not run it; nothing recorded")
@@ -428,18 +692,52 @@ def record(name: str, results: Path, family: Path = FAMILY) -> Verdict:
     if code == "timeout" or not out.is_file():
         why = "timed out" if code == "timeout" else f"no out.txt (exit {code})"
         return Verdict(name, False, f"{why}; nothing recorded")
+    fail = results / name / "print.fail"
+    if fail.is_file():
+        lines = fail.read_text(encoding="ascii", errors="replace").split("\n")
+        return Verdict(name, False, "printing failed: " + "; ".join(x.strip() for x in lines if x.strip()))
+    if unanswered := answers_failed(results / name):
+        return Verdict(name, False, f"{unanswered}; nothing recorded")
     (family / f"{name}.out.txt").write_bytes(read_text(out).encode("latin-1"))
+    notes = []
+    print_file = family / f"{name}.print.txt"
+    if (results / "noprinter").is_file():
+        if print_file.is_file():
+            notes.append(f"no printer here, {print_file.name} left as it was")
+    elif files := printed(results / name):
+        # Bytes, not write_text, which would write CRLF on Windows; git keeps LF.
+        print_file.write_bytes(print_summary(files).encode("ascii"))
+        keep_prints(files, kept / "qb64pe" / name)
+        notes.append(f"{len(files)} printed file(s)")
+    else:
+        print_file.unlink(missing_ok=True)
     exit_file = family / f"{name}.exit.txt"
     if code != "0":
         exit_file.write_text(f"{code}\n", encoding="ascii")
-        return Verdict(name, True, f"recorded, exit {code}")
-    exit_file.unlink(missing_ok=True)
-    return Verdict(name, True, "recorded")
+        notes.insert(0, f"exit {code}")
+    else:
+        exit_file.unlink(missing_ok=True)
+    return Verdict(name, True, ", ".join(["recorded"] + notes))
 
 
-def coverage_check(counts: list[Path], list_path: Path = LIST) -> list[str]:
+def left_out(skipped: list[str], list_path: Path = LIST) -> list[str]:
+    """The built-ins listed as `sandbox` whose note names a program that was skipped (design D1 of
+    sandbox-printer-dialogs: the print programs in Windows Sandbox). A row's note names its programs."""
+    out = []
+    for line in list_path.read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        name, _, rest = line.partition("\t")
+        reason, _, note = rest.partition(" ")
+        words = set(re.findall(r"[A-Za-z0-9_]+", note))
+        if reason == "sandbox" and words & set(skipped):
+            out.append(name)
+    return out
+
+
+def coverage_check(counts: list[Path], list_path: Path = LIST, exempt: frozenset[str] = frozenset()) -> list[str]:
     """What fails the coverage check (design D6): a built-in listed as `sandbox` that ran in no program, or a list
-    that cannot be read."""
+    that cannot be read. A built-in in `exempt` (left out with its skipped programs) is not asked for."""
     b = Builtins()
     problems = []
     for c in counts:
@@ -451,7 +749,7 @@ def coverage_check(counts: list[Path], list_path: Path = LIST) -> list[str]:
     listed, bad = read_list(list_path)
     problems += bad
     for name, reason in sorted(listed.items()):
-        if reason == "sandbox" and not b.ran.get(name):
+        if reason == "sandbox" and not b.ran.get(name) and name not in exempt:
             problems.append(
                 f"`{name}` is listed for the sandbox but did not run in the sandbox family"
             )
@@ -459,9 +757,10 @@ def coverage_check(counts: list[Path], list_path: Path = LIST) -> list[str]:
 
 
 def coverage(
-    recording: bool, glob: str | None, results: Path, list_path: Path = LIST
+    recording: bool, glob: str | None, results: Path, list_path: Path = LIST, skipped: list[str] | None = None
 ) -> tuple[list[str], str]:
-    """The coverage check of a run, or why it is skipped, and its summary line."""
+    """The coverage check of a run, or why it is skipped, and its summary line, which names the built-ins left out
+    with the skipped programs."""
     if recording:
         return (
             [],
@@ -469,8 +768,12 @@ def coverage(
         )
     if glob:
         return [], "coverage: not checked (--glob runs a part of the family)"
-    problems = coverage_check(sorted(results.glob("*/counts")), list_path)
-    return problems, f"coverage: {'FAIL' if problems else 'PASS'} ({len(problems)} problem(s))"
+    out = left_out(skipped or [], list_path)
+    problems = coverage_check(sorted(results.glob("*/counts")), list_path, frozenset(out))
+    summary = f"coverage: {'FAIL' if problems else 'PASS'} ({len(problems)} problem(s))"
+    if out:
+        summary += f"; left out with the skipped programs: {', '.join(out)}"
+    return problems, summary
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -589,10 +892,11 @@ def run_family(a: argparse.Namespace) -> int:
                 )
 
     names = [p.stem for p in progs if p.stem not in verdicts]
+    limits = own_limits(names)
     results = RUN / "results"
     retried: list[str] = []
     if names and in_vm:
-        code = start_vm(names, a.timeout)
+        code = start_vm(names, a.timeout, limits)
         if code == VM_REFUSED:
             return 2
         if code == VM_LIMIT:
@@ -610,7 +914,7 @@ def run_family(a: argparse.Namespace) -> int:
             if first.exists():
                 shutil.rmtree(first)
             results.rename(first)
-            code = start_vm(retried, a.timeout)
+            code = start_vm(retried, a.timeout, limits)
             if code == VM_REFUSED:
                 return 2
             if code == VM_LIMIT:
@@ -621,8 +925,8 @@ def run_family(a: argparse.Namespace) -> int:
                     shutil.move(str(d), str(results / d.name))
             shutil.rmtree(first)
     elif names:
-        wsb_path = prepare(RUN, names, a.timeout)
-        limit = START_LIMIT + a.timeout * len(names)
+        wsb_path = prepare(RUN, names, a.timeout, limits=limits)
+        limit = START_LIMIT + run_limit(names, a.timeout, limits)
         print(f"starting the sandbox: {len(names)} program(s), up to {limit} s", flush=True)
         started = time.monotonic()
         os.startfile(wsb_path)  # type: ignore[attr-defined]  # pylint: disable=no-member  # Windows only
@@ -638,12 +942,15 @@ def run_family(a: argparse.Namespace) -> int:
         print(f"the sandbox ended after {time.monotonic() - started:.0f} s", flush=True)
 
     for n in names:
-        verdicts[n] = record(n, results) if a.record else judge(n, results)
+        verdicts[n] = record(n, results) if a.record else judge(n, results, where=a.where)
     failed = 0
+    skipped = []
     for p in progs:
         v = verdicts[p.stem]
         again = " (on its second run: the first timed out)" if v.name in retried else ""
-        print(f"{'PASS' if v.ok else 'FAIL'}  {v.name}: {v.why}{again}")
+        if v.skipped:
+            skipped.append(v.name)
+        print(f"{'SKIP' if v.skipped else 'PASS' if v.ok else 'FAIL'}  {v.name}: {v.why}{again}")
         if v.diff:
             # A program's output may hold bytes the console's code page cannot print (garbage from a bug): they are
             # shown escaped rather than ending the run before its verdicts.
@@ -651,11 +958,14 @@ def run_family(a: argparse.Namespace) -> int:
             print(diff, end="" if diff.endswith("\n") else "\n")
         failed += not v.ok
 
-    problems, summary = coverage(a.record, a.glob, results)
+    problems, summary = coverage(a.record, a.glob, results, skipped=skipped)
     for pr in problems:
         print(f"[coverage] {pr}")
     print(summary)
-    print(f"sandbox: {len(progs) - failed} pass, {failed} fail")
+    print(
+        f"sandbox: {len(progs) - failed - len(skipped)} pass, {failed} fail"
+        + (f", {len(skipped)} skipped" if skipped else "")
+    )
     return 1 if failed or problems else 0
 
 

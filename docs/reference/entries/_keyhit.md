@@ -51,4 +51,4 @@ Press any key to continue
 
 ## See also
 
-[`_KEYDOWN`](_keydown.md), [`INKEY$`](inkey-str.md), [`_KEYCLEAR`](_keyclear.md).
+[`_KEYDOWN`](_keydown.md), [`INKEY$`](inkey-str.md), [`_KEYCLEAR`](_keyclear.md), [Key codes](../appendix-keys.md).

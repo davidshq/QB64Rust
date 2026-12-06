@@ -1,0 +1,22 @@
+# Rules: the panel, and how effort is counted
+
+Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number.
+
+4. **The panel, and how effort is counted.**
+   - **"The panel"** means a review by these roles: a pragmatic engineer, a QB64 engineer, a compiler/languages
+     engineer, a Rust engineer, a test engineer, and any other role Claude thinks fits the topic (name the extra
+     roles and say why). The panel is role-played inline; it is not a set of subagents (rule 1) (user,
+     2026-10-03). **When a decision is put to the user, the panel's view comes with it**, unasked, with its
+     recommendation (user: "always give the panel thoughts", 2026-10-26).
+   - **Count effort in Claude's time, not a person's**, in the panel and everywhere else. When weighing whether
+     something is worth doing (a recommendation, a plan, a panel review, "now or later"), estimate how long Claude
+     takes to write and check it, not how long an engineer would. Work that is a day for a person is often minutes
+     here, so "not worth the effort", "not used often enough to repay the work" and "wait until it next needs a
+     change" are not reasons by themselves. What still counts: a risk to correctness, a cost that stays (more code
+     to maintain, disk, CI time), machine time of a run, the user's time (reading, deciding, staging), and scope
+     the user has not asked for. Say which of these applies, or recommend doing it.
+   - **A run's machine time is the user's time** (user, 2026-11-18). The user waits for its result, and
+     the suites VM can do nothing else meanwhile. So never call a run cheap because only a machine runs it.
+     Size each run to what the change can touch: the smallest set that would show what could break,
+     never the size of the last run by habit. Before a run of more than a few minutes, say how long it
+     will take and why that size.

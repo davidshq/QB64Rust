@@ -1,12 +1,13 @@
 #pragma once
 
 #include "qbs.h"
+#include <atomic>
 #include <cstdint>
 
 extern int32_t environment__window_width;
 extern int32_t environment__window_height;
 extern int32_t os_resize_event;
-extern int32_t resize_auto;
+extern std::atomic<int32_t> resize_auto;
 extern int32_t fullscreen_allowedmode;
 extern int32_t fullscreen_allowedsmooth;
 extern int32_t fullscreen_smooth;

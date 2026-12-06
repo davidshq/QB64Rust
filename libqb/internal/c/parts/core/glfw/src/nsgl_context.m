@@ -303,6 +303,13 @@ GLFWbool _glfwCreateContextNSGL(_GLFWwindow* window,
 
     window->context.nsgl.pixelFormat =
         [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs];
+    // qb64rust (D-086): with no accelerated renderer that fits, ask again without NSOpenGLPFAAccelerated,
+    // attribs[0], so that Apple's software renderer may draw.
+    if (window->context.nsgl.pixelFormat == nil)
+    {
+        window->context.nsgl.pixelFormat =
+            [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs + 1];
+    }
     if (window->context.nsgl.pixelFormat == nil)
     {
         _glfwInputError(GLFW_FORMAT_UNAVAILABLE,

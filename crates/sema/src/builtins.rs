@@ -1168,7 +1168,7 @@ pub fn cpp_arithmetic(t: Ty) -> &'static str {
         Ty::U8 => "uint8_t",
         Ty::I16 => "int16_t",
         Ty::U16 => "uint16_t",
-        Ty::I32 => "int32_t",
+        Ty::I32 | Ty::Enum(_) => "int32_t",
         Ty::U32 => "uint32_t",
         Ty::I64 => "int64_t",
         Ty::U64 => "uint64_t",
@@ -1264,7 +1264,8 @@ fn convert_held(to: Ty, a: &Expr, pointer_bytes: u32) -> Ty {
             | Ty::Bit { .. }
             | Ty::F80
             | Ty::Str
-            | Ty::User(_),
+            | Ty::User(_)
+            | Ty::Enum(_),
             _,
         ) => unreachable!("no conversion function to {to:?}"),
         (crate::place_only_types!(), _) => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
@@ -1277,7 +1278,9 @@ fn convert_held(to: Ty, a: &Expr, pointer_bytes: u32) -> Ty {
 pub fn qb_bits(t: Ty, pointer_bytes: u32) -> Option<u32> {
     match t {
         Ty::Bit { width, .. } => Some(u32::from(width)),
-        crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => t.stored_bits(pointer_bytes),
+        crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => {
+            t.stored_bits(pointer_bytes)
+        }
     }
 }
 
@@ -1290,7 +1293,7 @@ pub fn exp_single(t: Ty) -> bool {
         Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => {
             t.int_bits().is_some_and(|b| b <= 16)
         }
-        Ty::Str | Ty::User(_) => unreachable!("a numeric argument"),
+        Ty::Str | Ty::User(_) | Ty::Enum(_) => unreachable!("a numeric argument"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
 }
@@ -1317,19 +1320,10 @@ pub fn int_entry(to: Ty, qb: Ty, pointer_bytes: u32) -> Option<&'static str> {
 
 /// The table's return type of a plain function.
 fn table_ty(b: &Builtin) -> Ty {
+    // Among them `_UNSIGNED LONG` of the `SCREEN` function (measured: `qbs_str((uint32)(func_screen(…)))`) and
+    // `_UNSIGNED _INTEGER64` of `_SHL` and `_SHR`.
     match b.ret {
-        Some("INTEGER") => Ty::I16,
-        Some("LONG") => Ty::I32,
-        // The `SCREEN` function (measured: `qbs_str((uint32)(func_screen(…)))`).
-        Some("_UNSIGNED LONG") => Ty::U32,
-        Some("_INTEGER64") => Ty::I64,
-        // `_SHL`, `_SHR`.
-        Some("_UNSIGNED _INTEGER64") => Ty::U64,
-        Some("SINGLE") => Ty::F32,
-        Some("DOUBLE") => Ty::F64,
-        Some("_FLOAT") => Ty::F80,
-        Some("STRING") => Ty::Str,
-        Some("_UNSIGNED _OFFSET") => Ty::UOff,
+        Some(name) if let Some(t) = Ty::from_qb_name(name) => t,
         // `_LOGMINLEVEL`: QB64pe's row sets `ideret` where it means `id.ret` (`subs_functions.bas` 4383), so the table
         // has no type; the type it means, as libqb's `uint32_t func__logminlevel()` returns 1 to 5 (design D2 of
         // `m4-handlers-logging-checking`).

@@ -72,6 +72,19 @@ pub(crate) fn calls(before: &str) -> Vec<Call> {
                     Some(open) => open.commas += 1,
                     None => top_commas += 1,
                 },
+                // `THEN` and `ELSE` of a single-line `IF` start a statement, as `:` does (`IF a THEN CLS 1, `).
+                _ if c.is_ascii_alphabetic() && (i == 0 || !is_name_byte(bytes[i - 1])) => {
+                    let len = word_len(&before[i..]);
+                    let word = &before[i..i + len];
+                    if i + len < bytes.len() && (word.eq_ignore_ascii_case("THEN") || word.eq_ignore_ascii_case("ELSE"))
+                    {
+                        stack.clear();
+                        top_commas = 0;
+                        start = i + len;
+                    }
+                    i += len;
+                    continue;
+                }
                 _ => {}
             }
         }
@@ -124,6 +137,11 @@ fn word_len(text: &str) -> usize {
     }
     let end = name_end(b);
     end + b[end..].iter().take_while(|c| b"$%&!#~`".contains(c)).count()
+}
+
+/// A byte that may stand in a name or its suffix.
+fn is_name_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b"_.$%&!#~`".contains(&b)
 }
 
 /// The name that ends `text`, blanks after it allowed (`LEFT$ (`), when one does.
@@ -313,6 +331,29 @@ mod tests {
         assert_eq!(calls("DATA 1, 2"), vec![]);
         assert_eq!(calls("x = (1 + "), vec![], "a group, not a call");
         assert_eq!(calls("mine (1 + "), vec![call("mine", true, 0), call("mine", false, 0)]);
+        assert_eq!(calls("IF a THEN CLS 1, "), vec![call("CLS", false, 1)]);
+        assert_eq!(calls("IF a(1, 2) THEN CLS "), vec![call("CLS", false, 0)]);
+        assert_eq!(calls("if a then x = 1 else cls 1, "), vec![call("cls", false, 1)]);
+        assert_eq!(calls("ELSEIF b THEN mine 2, "), vec![call("mine", false, 1)]);
+        assert_eq!(
+            calls("IF a THEN"),
+            vec![call("IF", false, 0)],
+            "still in the word `THEN`"
+        );
+        assert_eq!(
+            calls("thens = 1: CLS "),
+            vec![call("CLS", false, 0)],
+            "a name that starts with THEN"
+        );
+        assert_eq!(
+            calls("x.then CLS "),
+            vec![call("x.then", false, 0)],
+            "part of a dotted name"
+        );
+        assert_eq!(
+            calls("PRINT \"a THEN b\"; LEN("),
+            vec![call("LEN", true, 0), call("PRINT", false, 0)]
+        );
     }
 
     #[test]

@@ -23,6 +23,9 @@ pub(super) enum Use {
     /// The value stored into a `_MEM` place, or into a user-type place from `_MEMGET`: a built-in that gives a
     /// block may stand.
     Stored,
+    /// A value where an enum's value may stand (design D7 of `extensions-switch-enum`): as [`Use::Value`], but an
+    /// enum's value is no error. The caller checks it ([`Checker::enum_value`]).
+    Enum,
 }
 
 impl Checker<'_> {
@@ -32,8 +35,18 @@ impl Checker<'_> {
         self.expr_as(node, Use::Value)
     }
 
-    /// [`Self::expr`] for a node used as `use_` says; every node inside it is a value.
+    /// [`Self::expr`] for a node used as `use_` says; every node inside it is a value. A value of an enum is refused
+    /// as a [`Use::Value`] (spec `language/enums`, "A value of another type is refused").
     pub(super) fn expr_as(&mut self, node: ast::Expr, use_: Use) -> R<Expr> {
+        let e = self.expr_of(node, use_)?;
+        if use_ == Use::Value && matches!(e.qb, Ty::Enum(_)) {
+            return Err(self.enum_refused(&e));
+        }
+        Ok(e)
+    }
+
+    /// [`Self::expr_as`] before its check of an enum's value.
+    fn expr_of(&mut self, node: ast::Expr, use_: Use) -> R<Expr> {
         let span = node.node().span();
         match node {
             ast::Expr::Literal(lit) => {
@@ -54,6 +67,9 @@ impl Checker<'_> {
                 let t = self.need(name.name(), span)?;
                 if let Some(v) = self.fixed_param_ref(t) {
                     return self.load(Place::Var(v), span, use_);
+                }
+                if let Some(member) = self.enum_member_use(t) {
+                    return member;
                 }
                 let (name, suffix) = self.split_var_name(t)?;
                 if let Some(Ty::FixedStr(_)) = suffix
@@ -98,7 +114,9 @@ impl Checker<'_> {
             }
             ast::Expr::Paren(paren) => {
                 let inner = self.need(paren.inner(), span)?;
-                let mut e = self.expr(inner)?;
+                // An enum's value in parentheses is one where the parentheses may hold one.
+                let inner_use = if use_ == Use::Enum { Use::Enum } else { Use::Value };
+                let mut e = self.expr_as(inner, inner_use)?;
                 e.span = span;
                 Ok(e)
             }
@@ -226,8 +244,25 @@ impl Checker<'_> {
             let shown = self.word(op_tok);
             return Err(self.unsupported(op_tok.span, format!("operator `{shown}`")));
         };
-        let lhs = self.expr(l)?;
-        let rhs = self.expr(r)?;
+        let (lhs, rhs) = if op.is_comparison() {
+            // Two values of one enum compare by the members' values (spec `language/enums`, "What may be done with
+            // an enum value"); any other pairing with an enum's value is refused.
+            let lhs = self.expr_or_enum(l)?;
+            let rhs = self.expr_or_enum(r)?;
+            match (lhs.qb, rhs.qb) {
+                (Ty::Enum(id), _) => {
+                    let rhs = self.enum_value(rhs, id)?;
+                    (Expr { qb: Ty::I32, ..lhs }, rhs)
+                }
+                (_, Ty::Enum(id)) => {
+                    let lhs = self.enum_value(lhs, id)?;
+                    (lhs, Expr { qb: Ty::I32, ..rhs })
+                }
+                _ => (lhs, rhs),
+            }
+        } else {
+            (self.expr(l)?, self.expr(r)?)
+        };
         let typing = match op_typing(Op::Bin(op), (lhs.ty, lhs.qb), Some((rhs.ty, rhs.qb))) {
             Ok(Typed::Num(t)) => t,
             Ok(Typed::Concat) => {
@@ -377,6 +412,9 @@ impl Checker<'_> {
             ("_OFFSET", None) => return self.offset_fn(node, span),
             ("_MEMGET", None) => return self.mem_get_fn(node, span, use_),
             _ => {}
+        }
+        if let Some(e) = self.enum_call(node, name_tok, &proc_name, suffix, span) {
+            return e;
         }
         if let Some(s) = supported_builtin(&proc_name, suffix) {
             return self.builtin(s, node.arg_list(), span, use_);

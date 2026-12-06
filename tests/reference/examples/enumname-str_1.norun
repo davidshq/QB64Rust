@@ -1,0 +1,1 @@
+QB64pe rejects a file with a `$EXTENSIONS` line (DIVERGENCES-QB64PE.md D-085), so this example has no recording; it is built, not run. The conversions it shows are run in verification\v81_e1_enum_values_names and v81_e3_conversion_errors.

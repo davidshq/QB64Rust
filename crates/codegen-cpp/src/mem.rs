@@ -26,7 +26,7 @@ fn type_value(p: &Program, t: Ty) -> u32 {
         Ty::U8 => int(1, true),
         Ty::I16 => int(2, false),
         Ty::U16 => int(2, true),
-        Ty::I32 => int(4, false),
+        Ty::I32 | Ty::Enum(_) => int(4, false),
         Ty::U32 => int(4, true),
         Ty::I64 => int(8, false),
         Ty::U64 => int(8, true),
@@ -114,7 +114,7 @@ impl Emitter<'_> {
                 match v.ty {
                     Ty::User(_) => format!("(((char*){n}[0])+(((0)*{}+0)))", self.ty_size(v.ty)),
                     Ty::FixedStr(k) => format!("(&((uint8*)({n}[0]))[(0)*{k}])"),
-                    numeric_value_types!() => format!("(&({}))", self.element_at(*a, "0")),
+                    numeric_value_types!() | Ty::Enum(_) => format!("(&({}))", self.element_at(*a, "0")),
                     Ty::Str | Ty::Bit { .. } => unreachable!("the address of an array of {:?} (`validate`)", v.ty),
                 }
             }
@@ -128,7 +128,7 @@ impl Emitter<'_> {
                 match ty {
                     Ty::FixedStr(_) | Ty::Str => format!("{n}->chr"),
                     Ty::User(_) => format!("(((char*){n})+((0+0)))"),
-                    numeric_value_types!() => n,
+                    numeric_value_types!() | Ty::Enum(_) => n,
                     Ty::Bit { .. } => unreachable!("the address of a `_BIT` (`validate`)"),
                 }
             }
@@ -141,7 +141,7 @@ impl Emitter<'_> {
                 match v.ty {
                     Ty::User(_) => format!("(((char*){n}[0])+((({flat})*{}+0)))", self.ty_size(v.ty)),
                     Ty::FixedStr(_) => format!("{}->chr", self.element_at(*a, &flat)),
-                    numeric_value_types!() => format!("(&({}))", self.element_at(*a, &flat)),
+                    numeric_value_types!() | Ty::Enum(_) => format!("(&({}))", self.element_at(*a, &flat)),
                     Ty::Str | Ty::Bit { .. } => unreachable!("the address of an element of {:?} (`validate`)", v.ty),
                 }
             }
@@ -211,7 +211,7 @@ impl Emitter<'_> {
         match of {
             Ty::FixedStr(n) => format!("qbs_new_txt_len((char*){at},{n})"),
             Ty::User(_) => format!("((void*)+{at})"),
-            numeric_value_types!() => format!("*({}*)({at})", c_type(of)),
+            numeric_value_types!() | Ty::Enum(_) => format!("*({}*)({at})", c_type(of)),
             Ty::Str | Ty::Bit { .. } => unreachable!("`_MEMGET` of a {of:?} (`validate`)"),
         }
     }
@@ -338,7 +338,7 @@ impl Emitter<'_> {
                     Ty::F32 => "SINGLE".to_string(),
                     Ty::F64 => "DOUBLE".to_string(),
                     Ty::F80 => "FLOAT".to_string(),
-                    Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::I64 | Ty::U64 => {
+                    Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) | Ty::U32 | Ty::I64 | Ty::U64 => {
                         self.ty_size(*ty).to_string()
                     }
                     Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => {
@@ -443,7 +443,7 @@ impl Emitter<'_> {
                         element_size: k,
                         lock: self.array_lock(*a),
                     },
-                    numeric_types!() | Ty::Str => Block {
+                    numeric_types!() | Ty::Enum(_) | Ty::Str => Block {
                         address: format!("(&({}))", self.element_at(*a, "0")),
                         size: format!("{all}-({size}*(0))"),
                         type_value: type_value(self.p, ty) + ARRAY,
@@ -491,7 +491,7 @@ impl Emitter<'_> {
                             lock: sf,
                         }
                     }
-                    numeric_types!() | Ty::Str => {
+                    numeric_types!() | Ty::Enum(_) | Ty::Str => {
                         let size = self.ty_size(ty);
                         Block {
                             address: n,
@@ -538,7 +538,7 @@ impl Emitter<'_> {
                             lock: self.array_lock(*a),
                         }
                     }
-                    numeric_types!() | Ty::Str => Block {
+                    numeric_types!() | Ty::Enum(_) | Ty::Str => Block {
                         address: format!("(&({}))", self.element_at(*a, &flat)),
                         size: if element {
                             size.to_string()
@@ -607,7 +607,7 @@ impl Emitter<'_> {
                 size: size.to_string(),
                 type_value: match ty {
                     Ty::User(_) => USER,
-                    numeric_types!() | Ty::FixedStr(_) | Ty::Str => type_value(self.p, ty),
+                    numeric_types!() | Ty::Enum(_) | Ty::FixedStr(_) | Ty::Str => type_value(self.p, ty),
                 },
                 element_size: size,
                 lock: sf,
@@ -699,6 +699,7 @@ pub(crate) fn stored_expr(v: &Expr) -> &Expr {
         | ExprKind::Convert { .. }
         | ExprKind::Binary { .. }
         | ExprKind::Unary { .. }
+        | ExprKind::EnumLookup { .. }
         | ExprKind::Concat(..)
         | ExprKind::StrCompare { .. }
         | ExprKind::Choice { .. }

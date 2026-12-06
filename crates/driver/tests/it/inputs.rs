@@ -792,7 +792,7 @@ fn verification_lists_are_exact() {
     // `known-output`, design D2): the program is on pass.list, and its `.divergences` names rows of
     // DIVERGENCES-QB64PE.md, which keep the reason its known.list row gave.
     #[expect(clippy::disallowed_methods, reason = "a Markdown table, not BASIC source")]
-    let doc = std::fs::read_to_string(repo().join("docs/DIVERGENCES-QB64PE.md")).unwrap();
+    let doc = std::fs::read_to_string(repo().join("docs/divergences/DIVERGENCES-QB64PE.md")).unwrap();
     let rows: Vec<String> = doc
         .lines()
         .filter_map(|l| l.strip_prefix("| D-"))
@@ -800,15 +800,17 @@ fn verification_lists_are_exact() {
         .collect();
     for entry in std::fs::read_dir(lists.join("diverged")).into_iter().flatten() {
         let file = entry.unwrap().file_name().to_string_lossy().into_owned();
-        // `<name>.linux.out.txt` is our output on Linux, where it differs from `<name>.out.txt`.
+        // `<name>.linux.out.txt` is our output on Linux, where it differs from `<name>.out.txt`; `<name>.macos.out.txt`
+        // the same on macOS (design D6 of `m8-macos`).
         let Some((name, kind)) = file
             .strip_suffix(".linux.out.txt")
             .map(|n| (n, "linux"))
+            .or_else(|| file.strip_suffix(".macos.out.txt").map(|n| (n, "macos")))
             .or_else(|| file.strip_suffix(".out.txt").map(|n| (n, "out")))
             .or_else(|| file.strip_suffix(".log.txt").map(|n| (n, "log")))
         else {
             problems.push(format!(
-                "diverged/{file}: not a <name>.out.txt, <name>.linux.out.txt or <name>.log.txt"
+                "diverged/{file}: not a <name>.out.txt, <name>.linux.out.txt, <name>.macos.out.txt or <name>.log.txt"
             ));
             continue;
         };

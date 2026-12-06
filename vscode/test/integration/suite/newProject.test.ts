@@ -5,7 +5,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { NewProjectResult } from "../../../src/newProject";
-import { closeAll, server, workspace } from "./helpers";
+import { closeAll, qb64rustDiagnostics, saveAndCheck, server, waitFor, workspace } from "./helpers";
 
 function freshFolder(name: string): string {
     const folder = path.join(workspace, name);
@@ -30,8 +30,7 @@ describe("new project", () => {
         assert.strictEqual(result.main.toLowerCase(), main.toLowerCase());
         assert.ok(fs.readFileSync(main, "utf8").startsWith("PRINT "));
         const toml = fs.readFileSync(path.join(folder, "qb64rust.toml"), "utf8");
-        assert.match(toml, /^\[fixes\]\nall = true$/m);
-        assert.match(toml, /^\[project\]\nencoding = "utf-8"$/m);
+        assert.match(toml, /^\[project\]\nedition = "next"$/m);
         const settings = JSON.parse(fs.readFileSync(path.join(folder, ".vscode", "settings.json"), "utf8"));
         assert.deepStrictEqual(settings, { "[qb64rust]": { "files.encoding": "utf8" } });
         const open = vscode.window.activeTextEditor?.document;
@@ -65,6 +64,38 @@ describe("new project", () => {
         // The string holds the one code page 437 byte of `─`, which the program's screen draws as `─`.
         const out = execFileSync(server, ["--dump", "ir", "main.bas"], { cwd: folder, encoding: "utf8" });
         assert.ok(out.includes('Str Const "\\xC4"'), out);
+    });
+
+    it("an ENUM block in the new main.bas builds with no $EXTENSIONS line", async function () {
+        const folder = freshFolder("new-project-enum");
+        await newProject(folder);
+        if (!server) {
+            this.skip();
+        }
+        fs.writeFileSync(path.join(folder, "main.bas"), "ENUM Hue\r\n    Red\r\nEND ENUM\r\nDIM c AS Hue\r\n");
+        // The check is the compiler's front end: `--dump ir` stops before a build, and fails on an error.
+        const out = execFileSync(server, ["--dump", "ir", "main.bas"], { cwd: folder, encoding: "utf8" });
+        assert.ok(out.length > 0, out);
+    });
+
+    // Spec "An undeclared variable in the new project": the edition `next` asks for declared variables, so the
+    // language server underlines `x`, and the compiler's check fails on it.
+    it("an undeclared variable in the new main.bas is an error in the editor and in a build", async function () {
+        if (!server) {
+            this.skip();
+        }
+        const folder = freshFolder("new-project-undeclared");
+        await newProject(folder);
+        const editor = vscode.window.activeTextEditor;
+        assert.ok(editor);
+        const whole = new vscode.Range(0, 0, editor.document.lineCount, 0);
+        await editor.edit((e) => e.replace(whole, "x = 1\r\nPRINT x\r\n"));
+        await saveAndCheck(editor);
+        const uri = editor.document.uri;
+        await waitFor("the undeclared variable's error", () =>
+            qb64rustDiagnostics(uri).some((d) => d.range.start.line === 0 && d.message.includes("is not declared")),
+        );
+        assert.throws(() => execFileSync(server, ["--dump", "ir", "main.bas"], { cwd: folder, stdio: "pipe" }));
     });
 
     it("writes nothing into a folder that holds main.bas, and names it", async () => {

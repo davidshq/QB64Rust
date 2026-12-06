@@ -3,6 +3,7 @@
 pub mod ast;
 mod data;
 pub mod encoding;
+pub mod extensions;
 mod kind;
 pub mod lexer;
 pub mod library;

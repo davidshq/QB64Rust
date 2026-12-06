@@ -18,7 +18,7 @@
 #include "shell.h"
 #include "window.h"
 
-int32_t shell_call_in_progress = 0;
+std::atomic<int32_t> shell_call_in_progress = 0;
 
 #ifdef QB64_WINDOWS
 static int32_t cmd_available = -1;

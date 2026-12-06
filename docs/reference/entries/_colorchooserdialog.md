@@ -14,12 +14,17 @@ From the built-in table (`tools\builtins\builtins.json`).
 
 ## Behavior
 
-No test opens a dialog yet: a dialog waits for someone to answer it, and the sandbox family, which runs the
-built-ins that act on the desktop in the test VM, has no program that answers one.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled" -->
+OK gives the color chosen as `&HFFrrggbb`: red 10, green 20 and blue 30 give `&HFF0A141E`. Cancel gives 0. The
+dialog is titled "Color" by Windows, whatever `title$` is.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\colorchooserdialog_answers -->
 
-A window's state is outside what the tests compare, so no test checks what it does; it compiles to QB64pe's call.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\corpus\slice\s159_builtins_last -->
+OK with nothing changed gives `&HFF000000`, black, even with a default of `&HFF0000`. That is QB64pe's behavior,
+and this compiler's.
+<!-- src: tests\sandbox\colorchooserdialog_answers -->
+
+The sandbox family runs it in a test VM, where a script types the color and presses the buttons, and compares each
+value with QB64pe's (`tests\sandbox\colorchooserdialog_answers`). It compiles to QB64pe's call.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\colorchooserdialog_answers; tests\corpus\slice\s159_builtins_last -->
 
 ## Errors
 

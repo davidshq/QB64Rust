@@ -315,6 +315,56 @@ fn same_fragments_as_linux() {
     }
 }
 
+/// An `_OFFSET` printed, or given to a libqb function overloaded by numeric type, is cast to `int64` on macOS,
+/// where no overload takes `ptrszint` exactly (`call to 'qbs_str' is ambiguous` on the `macos-15` runner,
+/// 2026-12-04; `Emitter::overload_type`). Windows and Linux keep the old compiler's `ptrszint`.
+#[test]
+fn an_offset_is_printed_as_int64_on_macos() {
+    let src = "$CONSOLE:ONLY\nDIM p AS _OFFSET, u AS _UNSIGNED _OFFSET\nPRINT p; u\na$ = STR$(p)\nPRINT ABS(p)\n";
+    let main = |platform| fragments(platform, src).into_iter().map(|(_, t)| t).collect::<String>();
+    let mac = main(Platform::MacOs);
+    for cast in ["qbs_str((int64)(", "qbs_str((uint64)(", "func_abs(((int64)("] {
+        assert!(mac.contains(cast), "{cast}: {mac}");
+    }
+    assert!(!mac.contains("(ptrszint)(*_"), "{mac}");
+    for platform in [Platform::Windows, Platform::Linux] {
+        let text = main(platform);
+        assert!(
+            text.contains("qbs_str((ptrszint)(") && text.contains("qbs_str((uptrszint)("),
+            "{text}"
+        );
+    }
+}
+
+/// On macOS a `CONST` is folded in `double`, as `_FLOAT` is one there, and `_FLOAT_MAX` is `DOUBLE`'s
+/// (`DECISIONS.md` 2026-12-04; QB64pe's macOS recording of `tests\corpus\slice\s142_const_float`).
+#[test]
+fn constants_are_folded_in_double_on_macos() {
+    let src = "$CONSOLE:ONLY\nCONST t## = 0.1 * 3\nPRINT t##; _FLOAT_MAX\n";
+    let main = |platform| fragments(platform, src).into_iter().map(|(_, t)| t).collect::<String>();
+    let mac = main(Platform::MacOs);
+    assert!(mac.contains("0.3000000000000000444E+0"), "{mac}");
+    // 1.797693134862315D+308 read as a `double`, printed with 19 digits.
+    assert!(mac.contains("1.79769313486231491E+308"), "{mac}");
+    let linux = main(Platform::Linux);
+    assert!(linux.contains("0.3E+0"), "{linux}");
+    assert!(linux.contains("1.189731495357231765E+4932"), "{linux}");
+}
+
+/// `_STR_NAT_EOL` is CR LF on Windows and LF elsewhere, as the `$IF WIN` of QB64pe's `beforefirstline.bi` gives
+/// it (QB64pe's macOS recording of `tests\corpus\slice\s135_chr_const`, record run 47412244924).
+#[test]
+fn the_native_line_end_follows_the_platform() {
+    let src = "$CONSOLE:ONLY\nPRINT LEN(_STR_NAT_EOL)\n";
+    let main = |platform| fragments(platform, src).into_iter().map(|(_, t)| t).collect::<String>();
+    let windows = main(Platform::Windows);
+    assert!(windows.contains(r#"qbs_new_txt_len("\015\012",2)"#), "{windows}");
+    for platform in [Platform::Linux, Platform::MacOs, Platform::Wasm] {
+        let other = main(platform);
+        assert!(other.contains(r#"qbs_new_txt_len("\012",1)"#), "{platform:?}: {other}");
+    }
+}
+
 /// "The C++ is the same as for Linux", scenario "A program with an _OFFSET": the fragments of a program with an
 /// `_OFFSET`, a `_MEM`, a `STRING` member and an array of a `TYPE` that holds a pointer differ from Linux's only
 /// in numbers, and they do differ.

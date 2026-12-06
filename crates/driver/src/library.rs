@@ -152,7 +152,7 @@ pub fn find(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) 
 
 /// [`find`] with `places.root` as the only old compiler's folder.
 fn find_from(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) -> Result<Found, &'static str> {
-    if matches!(places.platform, Platform::Linux | Platform::Wasm) {
+    if matches!(places.platform, Platform::Linux | Platform::MacOs | Platform::Wasm) {
         return find_linux(kind, written, file_dir, places);
     }
     let (folder, x) = split(written);
@@ -256,6 +256,11 @@ fn split_linux(written: &str) -> (String, String, String) {
 ///
 /// The multiarch folders (`/usr/lib/x86_64-linux-gnu`) are not searched, as the old compiler does not search them
 /// (`SOMEDAY.md`, "QB64pe behaviours to review").
+///
+/// On macOS the same, with `lib<x>.<v>.dylib` and `lib<x>.dylib` before the shared objects at each place but
+/// `/usr/lib64/`, neither for `STATIC`; `/usr/lib/lib<x>.<v>.dylib` by the bare name adds no `-Wl,-rpath`, as the
+/// versioned shared object there adds none (`qb64pe.bas` 4642, 4716, 4760, 4834, 5045, 5092, 5122, 5169; design D4 of
+/// `m8-macos`).
 pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Places) -> Result<Found, &'static str> {
     let (folder, x, version) = split_linux(written);
     if x.is_empty() {
@@ -269,18 +274,36 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     let exists = |text: &str| places.linux_file(text).is_file();
     let versioned = (!version.is_empty()).then(|| format!("lib{x}.so.{version}"));
     let shared: Vec<String> = versioned.iter().cloned().chain([format!("lib{x}.so")]).collect();
+    let versioned_dylib = (!version.is_empty()).then(|| format!("lib{x}.{version}.dylib"));
+    let dylibs: Vec<String> = if places.platform == Platform::MacOs {
+        versioned_dylib
+            .iter()
+            .cloned()
+            .chain([format!("lib{x}.dylib")])
+            .collect()
+    } else {
+        Vec::new()
+    };
+    // The shared names at a place: on macOS the `.dylib`s first, but not under `/usr/lib64/`.
+    let shared_at = |lib64_place: bool| -> Vec<String> {
+        if lib64_place {
+            shared.clone()
+        } else {
+            dylibs.iter().chain(&shared).cloned().collect()
+        }
+    };
     let (a, o) = (format!("lib{x}.a"), format!("lib{x}.o"));
     let (lib64, lib) = ("/usr/lib64/", "/usr/lib/");
     if kind == LibraryKind::Dynamic {
         let relative = !is_absolute_text(&libpath);
         let mut steps: Vec<(String, String)> = Vec::new();
-        for n in &shared {
+        for n in &shared_at(false) {
             let text = format!("{libpath}{n}");
             let load = if relative { format!("./{text}") } else { text.clone() };
             steps.push((text, load));
         }
         for prefix in [lib64, lib] {
-            for n in &shared {
+            for n in &shared_at(prefix == lib64) {
                 let text = format!("{prefix}{libpath}{n}");
                 steps.push((text.clone(), text));
             }
@@ -291,7 +314,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
             .map(|(text, load)| (places.linux_file(&text), load));
         // By the bare name: from the old compiler's folder or the source's.
         let found = found.or_else(|| {
-            shared.iter().find_map(|n| {
+            shared_at(false).iter().find_map(|n| {
                 [places.linux_file(n), places.source_dir.join(n)]
                     .into_iter()
                     .find(|p| p.is_file())
@@ -301,7 +324,11 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
         let found = found.or_else(|| {
             [lib64, lib]
                 .into_iter()
-                .flat_map(|prefix| shared.iter().map(move |n| format!("{prefix}{n}")))
+                .flat_map(|prefix| {
+                    shared_at(prefix == lib64)
+                        .into_iter()
+                        .map(move |n| format!("{prefix}{n}"))
+                })
                 .find(|text| exists(text))
                 .map(|text| (places.linux_file(&text), text))
         });
@@ -324,7 +351,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     };
     if so {
         steps.extend(
-            shared
+            shared_at(false)
                 .iter()
                 .map(|n| (format!("{libpath}{n}"), Some(direct_rpath.clone()))),
         );
@@ -333,7 +360,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     for prefix in [lib64, lib] {
         if so {
             steps.extend(
-                shared
+                shared_at(prefix == lib64)
                     .iter()
                     .map(|n| (format!("{prefix}{libpath}{n}"), Some(format!("{prefix}{libpath}")))),
             );
@@ -342,7 +369,7 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     }
     // By the bare name.
     if so {
-        steps.extend(shared.iter().map(|n| (n.clone(), Some("./".to_string()))));
+        steps.extend(shared_at(false).iter().map(|n| (n.clone(), Some("./".to_string()))));
     }
     steps.extend([&a, &o].map(|n| (n.clone(), None)));
     if so {
@@ -350,6 +377,14 @@ pub fn find_linux(kind: LibraryKind, written: &str, file_dir: &Path, places: &Pl
     }
     steps.push((format!("{lib64}{a}"), None));
     if so {
+        if let Some(v) = &versioned_dylib
+            && places.platform == Platform::MacOs
+        {
+            steps.push((format!("{lib}{v}"), None));
+        }
+        if places.platform == Platform::MacOs {
+            steps.push((format!("{lib}lib{x}.dylib"), Some(lib.to_string())));
+        }
         if let Some(v) = &versioned {
             steps.push((format!("{lib}{v}"), None));
         }
@@ -568,9 +603,22 @@ pub fn linkage_in(g: &[u8], dynamic: impl FnOnce() -> Result<Vec<u8>, String>, n
     Err(NmError::NotFound)
 }
 
+/// The linkage of the C name `name` from plain `nm` of a library on macOS, as the old compiler decides it there
+/// (`qb64pe.bas` 13977–14033, the `MacOSX` branches): no C++ names, since it does not demangle; a line ending in
+/// ` _name`, the C name as Mach-O writes it, is a C symbol; and no second run with `-D`.
+pub fn linkage_in_macos(out: &[u8], name: &str) -> Result<Linkage, NmError> {
+    let c = format!(" _{name}");
+    if lines(out).any(|l| l.ends_with(c.as_bytes())) {
+        Ok(Linkage::C)
+    } else {
+        Err(NmError::NotFound)
+    }
+}
+
 /// The toolchain's `nm`, run once per file and option in a compile.
 struct Nm {
     exe: Result<PathBuf, String>,
+    platform: Platform,
     runs: HashMap<(PathBuf, bool), Result<Vec<u8>, String>>,
 }
 
@@ -578,13 +626,15 @@ impl Nm {
     fn new(places: &Places) -> Nm {
         Nm {
             exe: places.nm.clone(),
+            platform: places.platform,
             runs: HashMap::new(),
         }
     }
 
-    /// `nm <file> [-D] --demangle -g`: its standard output, whatever its exit status (on an archive `-D` finds
-    /// nothing), as the old compiler reads it.
+    /// `nm <file> [-D] --demangle -g`, on macOS plain `nm <file>`: its standard output, whatever its exit status
+    /// (on an archive `-D` finds nothing), as the old compiler reads it.
     fn symbols(&mut self, file: &Path, dynamic: bool) -> Result<Vec<u8>, String> {
+        let macos = self.platform == Platform::MacOs;
         self.runs
             .entry((file.to_path_buf(), dynamic))
             .or_insert_with(|| {
@@ -594,8 +644,10 @@ impl Nm {
                 if dynamic {
                     cmd.arg("-D");
                 }
-                cmd.args(["--demangle", "-g"])
-                    .output()
+                if !macos {
+                    cmd.args(["--demangle", "-g"]);
+                }
+                cmd.output()
                     .map(|o| o.stdout)
                     .map_err(|e| format!("cannot run `{}`: {e}", exe.display()))
             })
@@ -749,9 +801,13 @@ pub fn resolve(fe: &mut Frontend, places: &Places) -> Resolved {
                     let shown = shown_file(written, &file);
                     for (p, e) in decls {
                         let g = nm.symbols(&file, false);
-                        let linkage = g
-                            .map_err(NmError::Run)
-                            .and_then(|g| linkage_in(&g, || nm.symbols(&file, true), &e.c_name));
+                        let linkage = g.map_err(NmError::Run).and_then(|g| {
+                            if places.platform == Platform::MacOs {
+                                linkage_in_macos(&g, &e.c_name)
+                            } else {
+                                linkage_in(&g, || nm.symbols(&file, true), &e.c_name)
+                            }
+                        });
                         match linkage {
                             Ok(l) => {
                                 resolved.linkage.insert(ProcId(qb64rust_base::to_u32(p)), l);
@@ -935,6 +991,13 @@ mod tests {
             l
         }
 
+        /// The same layout for macOS's lookup, `sysroot` as `/`.
+        fn macos(files: &[&str]) -> Layout {
+            let mut l = Layout::new(files);
+            l.places.platform = Platform::MacOs;
+            l
+        }
+
         fn find(&self, kind: LibraryKind, written: &str) -> Result<Found, &'static str> {
             find(kind, written, &self.places.source_dir, &self.places)
         }
@@ -953,10 +1016,22 @@ mod tests {
     }
 
     /// A name the QB64pe folder does not find is looked for from the include root, which comes second
-    /// (`DECISIONS.md` 2026-11-29).
+    /// (`DECISIONS.md` 2026-11-29). Windows's lookup joins the written folder with its `\`, so it runs on Windows only,
+    /// as the other tests of that lookup; [`the_include_root_is_looked_in_after_the_qb64pe_folder_on_linux`] runs
+    /// Linux's everywhere.
     #[test]
+    #[cfg(windows)]
     fn the_include_root_is_looked_in_after_the_qb64pe_folder() {
-        let mut l = Layout::new(&["root/both/b.h", "inc/both/b.h", "inc/only/o.h"]);
+        include_root_after_the_qb64pe_folder(Layout::new(&["root/both/b.h", "inc/both/b.h", "inc/only/o.h"]));
+    }
+
+    /// The same order in Linux's lookup.
+    #[test]
+    fn the_include_root_is_looked_in_after_the_qb64pe_folder_on_linux() {
+        include_root_after_the_qb64pe_folder(Layout::linux(&["root/both/b.h", "inc/both/b.h", "inc/only/o.h"]));
+    }
+
+    fn include_root_after_the_qb64pe_folder(mut l: Layout) {
         let header = |p: &str| Found {
             header: Some(l.path(p)),
             ..Found::default()
@@ -1183,6 +1258,66 @@ mod tests {
         assert_eq!(dynamic("v37b"), Err("DYNAMIC LIBRARY not found"));
     }
 
+    /// macOS's order (spec `language/external-libraries`, "Finding a library on macOS"; design D4 of `m8-macos`):
+    /// `lib<x>.<v>.dylib` and `lib<x>.dylib` before the shared objects at each place but `/usr/lib64/`, never for
+    /// `STATIC`.
+    #[test]
+    fn macos_dylibs_in_the_old_compilers_order() {
+        let l = Layout::macos(&[
+            "src/libv37s.dylib",
+            "src/libv37s.so",
+            "src/libv37s.1.dylib",
+            "src/libv37b.dylib",
+            "src/libv37b.a",
+            "sysroot/usr/lib64/libs64.dylib",
+            "sysroot/usr/lib/libz.dylib",
+            "sysroot/usr/lib/libz.so",
+        ]);
+        let src = dir_text(&l.places.source_dir);
+        let found = |kind, w: &str| l.find(kind, w).map(|f| (f.file.unwrap(), f.rpath));
+        let plain = LibraryKind::Plain;
+        // "A dylib beside the program": before the `.so`, with an rpath to the source's folder.
+        assert_eq!(
+            found(plain, "./v37s"),
+            Ok((l.path("src/libv37s.dylib"), Some(src.clone())))
+        );
+        // "STATIC skips dylibs".
+        assert_eq!(
+            found(LibraryKind::Static, "./v37b"),
+            Ok((l.path("src/libv37b.a"), None))
+        );
+        assert_eq!(
+            found(plain, "./v37b"),
+            Ok((l.path("src/libv37b.dylib"), Some(src.clone())))
+        );
+        // Under `/usr/lib/`, before its `.so`; under `/usr/lib64/` the old compiler looks for no `.dylib`.
+        assert_eq!(
+            found(plain, "z"),
+            Ok((l.path("sysroot/usr/lib/libz.dylib"), Some("/usr/lib/".to_string())))
+        );
+        assert_eq!(found(plain, "s64"), Err("LIBRARY not found"));
+        // "A versioned dylib", by `DYNAMIC`: the file the program loads.
+        let dynamic = |w: &str| {
+            l.find(LibraryKind::Dynamic, w)
+                .map(|f| (f.dll.unwrap(), f.dll_file.unwrap()))
+        };
+        assert_eq!(
+            dynamic("./v37s.1"),
+            Ok((format!("{src}libv37s.1.dylib"), l.path("src/libv37s.1.dylib")))
+        );
+        assert_eq!(
+            dynamic("./v37s"),
+            Ok((format!("{src}libv37s.dylib"), l.path("src/libv37s.dylib")))
+        );
+        // On Linux the same files give the `.so`, and no `.dylib` is looked for.
+        let linux = Layout::linux(&["src/libv37s.dylib", "src/libv37s.so"]);
+        let src = dir_text(&linux.places.source_dir);
+        assert_eq!(
+            linux.find(plain, "./v37s").map(|f| (f.file.unwrap(), f.rpath)),
+            Ok((linux.path("src/libv37s.so"), Some(src)))
+        );
+    }
+
     #[test]
     fn guards() {
         assert!(has_guard(b"#pragma once\nint f(void);\n"));
@@ -1250,6 +1385,35 @@ mod tests {
         assert_eq!(linkage_in(b"", dynamic, "d_add"), Ok(Linkage::C));
         let fails = || Err("no nm".to_string());
         assert_eq!(linkage_in(b"", fails, "x"), Err(NmError::Run("no nm".to_string())));
+    }
+
+    /// The old compiler's reading of plain `nm` on macOS (`qb64pe.bas` 13977–14033; task 4.2 of `m8-macos`): a C
+    /// name with Mach-O's `_`, a C++ name mangled and so never found. Taken from the `macos-15` runner (plain `nm` of
+    /// `verification/libv37c.a` and `libv37cpp.a`, run 47458159027 of `macos-suites.yml`), cut to a few lines.
+    #[test]
+    fn linkage_from_nm_on_macos() {
+        let lines = [
+            "",
+            "v37c.o:",
+            "0000000000000000 T _c_add",
+            "00000000000001a0 b _c_count",
+            "                 U _strlen",
+            "0000000000000078 s l_.str",
+            "0000000000000000 t ltmp0",
+            "",
+            "v37cpp.o:",
+            "0000000000000000 T __Z7cpp_addii",
+            "00000000000000e8 b __ZL9cpp_count",
+            "",
+        ];
+        let out = lines.join("\n");
+        let out = out.as_bytes();
+        assert_eq!(linkage_in_macos(out, "c_add"), Ok(Linkage::C));
+        assert_eq!(linkage_in_macos(out, "cpp_add"), Err(NmError::NotFound));
+        // A name that only ends another is not it.
+        assert_eq!(linkage_in_macos(out, "add"), Err(NmError::NotFound));
+        // The same name without Mach-O's `_` is not it.
+        assert_eq!(linkage_in_macos(b"0 T c_add\n", "c_add"), Err(NmError::NotFound));
     }
 
     #[test]

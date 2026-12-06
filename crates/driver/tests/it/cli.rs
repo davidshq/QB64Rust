@@ -202,7 +202,13 @@ fn strip_debug_symbols_false_keeps_symbols() {
         // On Linux `objcopy --strip-unneeded` leaves an executable no symbols at all, as with QB64pe's Linux build
         // (measured, design "Measured" of `m7-linux`).
         if cfg!(windows) || settings.contains(&"-f:StripDebugSymbols=false") {
-            assert!(listed.contains(" T _Z6QBMAINPv"), "the global symbol stays: {listed}");
+            // Mach-O puts one more `_` before every C++ name.
+            let qbmain = if cfg!(target_os = "macos") {
+                " T __Z6QBMAINPv"
+            } else {
+                " T _Z6QBMAINPv"
+            };
+            assert!(listed.contains(qbmain), "the global symbol stays: {listed}");
         }
         listed.lines().any(|l| l.split_whitespace().nth(1) == Some("t"))
     };
@@ -233,7 +239,9 @@ fn debug_build_is_cached_apart() {
     };
     assert!(!build(false), "the first plain build");
     assert!(!build(true), "a debug build after a plain one builds");
-    assert!(build(true), "a second debug build is a hit");
+    // On macOS a debug build is never cached: its `.dSYM` is a folder beside the executable (spec
+    // `editor/debug-adapter`, "A debug build can be debugged after its objects are gone").
+    assert_eq!(build(true), !cfg!(target_os = "macos"), "a second debug build");
     assert!(build(false), "the plain build's entry is kept");
 }
 
@@ -279,6 +287,107 @@ fn fixes_build_is_cached_apart() {
     assert!(!build("on"), "a build with the fixes on after one with them off builds");
     assert!(build("on"), "a second build with them on is a hit");
     assert!(build("off"), "the first build's entry is kept");
+}
+
+/// A build with `enum = true` added to `[extensions]` is not the cached build before it (spec
+/// `compiler/extensions`, "Built again with a feature turned on"), though this program's C++ is the same.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn extensions_build_is_cached_apart() {
+    let d = scratch("extensions-cache");
+    std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
+    let cache = d.join("cache");
+    let build = || {
+        let mut cmd = compiler();
+        cmd.current_dir(&d)
+            .env("QB64RUST_BUILD_CACHE", &cache)
+            .args(["-x", "p.bas", "-o", "p.exe"]);
+        let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o).contains("the same build is in")
+    };
+    std::fs::write(d.join("qb64rust.toml"), "[extensions]\nenum = false\n").unwrap();
+    assert!(!build(), "the first build");
+    std::fs::write(d.join("qb64rust.toml"), "[extensions]\nenum = true\n").unwrap();
+    assert!(!build(), "a build with ENUM on after one with it off builds");
+    assert!(build(), "a second build with it on is a hit");
+}
+
+/// A build after `edition = "next"` is added to the settings file is not the cached build before it (spec
+/// `compiler/editions`, "The edition changed"). The program declares its variable, so it builds in both editions.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn edition_build_is_cached_apart() {
+    let d = scratch("edition-cache");
+    std::fs::write(
+        d.join("p.bas"),
+        "$CONSOLE:ONLY\nDIM x AS SINGLE\nx = 1 / 4\nPRINT \"x=\"; x\nEND\n",
+    )
+    .unwrap();
+    let cache = d.join("cache");
+    let build = || {
+        let mut cmd = compiler();
+        cmd.current_dir(&d)
+            .env("QB64RUST_BUILD_CACHE", &cache)
+            .args(["-x", "p.bas", "-o", "p.exe"]);
+        let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o).contains("the same build is in")
+    };
+    std::fs::write(d.join("qb64rust.toml"), "[project]\n").unwrap();
+    assert!(!build(), "the first build");
+    std::fs::write(d.join("qb64rust.toml"), "[project]\nedition = \"next\"\n").unwrap();
+    assert!(!build(), "a build in the next edition after one without it builds");
+    assert!(build(), "a second build in the next edition is a hit");
+}
+
+/// Spec `compiler/project-init`, "Edition of a new project" and "Extensions of a new project": in an empty folder
+/// the file puts the project in the edition `next`, which turns the group on, so an `ENUM` block in `main.bas`
+/// compiles with no `$EXTENSIONS` line; a folder with a program gets nothing turned on, and its `enum = 3` still
+/// compiles; `--extensions off` sets `qb64rust = false`; a bad value writes nothing; `--plan` names the edition.
+#[test]
+fn init_extensions() {
+    let d = scratch("init-extensions");
+    let o = qb64rust(&d, &["init", "fresh", "--yes"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let toml = text(&std::fs::read(d.join("fresh/qb64rust.toml")).unwrap());
+    assert!(toml.contains("\n[project]\n"), "{toml}");
+    assert!(toml.contains("\nedition = \"next\"  # "), "{toml}");
+    assert!(toml.contains("\n# [extensions]\n# qb64rust = true  # "), "{toml}");
+    std::fs::write(
+        d.join("fresh/main.bas"),
+        "ENUM Hue\r\n    Red\r\nEND ENUM\r\nDIM c AS Hue\r\n",
+    )
+    .unwrap();
+    let o = qb64rust(&d.join("fresh"), &["--dump", "ir", "main.bas"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    std::fs::create_dir_all(d.join("old")).unwrap();
+    std::fs::write(d.join("old/game.bas"), "enum = 3: PRINT enum\r\n").unwrap();
+    let o = qb64rust(&d, &["init", "old", "--yes"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let toml = text(&std::fs::read(d.join("old/qb64rust.toml")).unwrap());
+    assert!(toml.contains("\n# [extensions]\n# qb64rust = true"), "{toml}");
+    let o = qb64rust(&d.join("old"), &["--dump", "ir", "game.bas"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let o = qb64rust(&d, &["init", "plain", "--yes", "--extensions", "off"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let toml = text(&std::fs::read(d.join("plain/qb64rust.toml")).unwrap());
+    assert!(toml.contains("\n[extensions]\nqb64rust = false  # "), "{toml}");
+    let o = qb64rust(&d, &["init", "bad", "--yes", "--extensions", "yes"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stdout(&o).contains("--extensions is on or off, not `yes`"),
+        "{}",
+        stdout(&o)
+    );
+    assert!(!d.join("bad").exists());
+    let o = qb64rust(&d, &["init", "bad", "--yes", "--edition", "2027"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(stdout(&o).contains("\"next\" or \"qb64pe\""), "{}", stdout(&o));
+    assert!(!d.join("bad").exists());
+    std::fs::create_dir_all(d.join("empty")).unwrap();
+    let o = qb64rust(&d, &["init", "empty", "--plan"]);
+    assert!(stdout(&o).contains("\"edition\":\"next\""), "{}", stdout(&o));
 }
 
 /// Builds `program` as `<name>.bas` in `d` with `--debug`, by absolute paths (the `#line` directives then name the
@@ -411,6 +520,54 @@ fn debug_next_steps_by_line() {
     assert_eq!(stops(&out), ["QBMAIN steps.bas:5:1"], "{out}");
 }
 
+/// An enum program in the other builds (task 3.7 of `extensions-switch-enum`, design D12): with `--coverage`, with
+/// the value trace, with the call trace and in a debug build stepped by `lldb`. A line with a lookup (`Hue(n)`,
+/// `PRINT c`, a `FOR EACH`) is one statement and one stop, as a line with a built-in call is, and the variable of
+/// an enum is traced as a `LONG`.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn enum_program_other_builds() {
+    let d = scratch("enum-builds");
+    let program = "$EXTENSIONS:ENUM\n$CONSOLE:ONLY\nENUM Hue\n    Red\n    Green\nEND ENUM\nDIM c AS Hue, n AS LONG\n\
+                   n = 1\nc = Hue(n)\nPRINT c\nFOR EACH c IN Hue: PRINT ENUMNAME$(c);: NEXT\nPRINT\nSYSTEM\n";
+    std::fs::write(d.join("p.bas"), program).unwrap();
+    let exe = d.join("p.exe");
+    let want = "Green\nRedGreen\n";
+    let counts = d.join("c.txt");
+    let build = |args: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(args);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{args:?}: {}", stdout(&o));
+    };
+    build(&["--coverage"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64RUST_COVERAGE", &counts),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let record = text(&std::fs::read(&counts).unwrap()).replace("\r\n", "\n");
+    for line in ["0\t8\t1\t1\t", "0\t9\t1\t1\t", "0\t10\t1\t1\t"] {
+        assert!(record.lines().any(|l| l == line), "{line:?} in {record}");
+    }
+    build(&["--trace-values"]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, want);
+    assert!(!trace_entry(&record, "C", "LONG", "-").is_empty(), "{record}");
+    build(&["--call-trace"]);
+    let r = run(unattended(&exe).current_dir(&d), None, PROGRAM_LIMIT, "program");
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let exe = debug_build(&d, "enums", program);
+    let mut commands = vec!["breakpoint set -f enums.bas -l 8", "run"];
+    commands.extend(["next"; 4]);
+    let out = support::lldb(&exe, &commands);
+    let lines: Vec<String> = (8..=12).map(|l| format!("QBMAIN enums.bas:{l}:1")).collect();
+    assert_eq!(stops(&out), lines, "{out}");
+}
+
 /// `next` over a `CALL` goes to the next line; `step` enters the SUB at its header line (the prologue's `#line`) and
 /// may pass through inline functions of libqb's headers, which have line information; `finish` returns to the
 /// `CALL`'s line; `next` at the end of the SUB stops at `END SUB` and at the caller's line before the next one.
@@ -428,10 +585,12 @@ fn debug_next_over_call_and_into_sub() {
         "{out}"
     );
     // With g++ on Linux libqb's inline `is_error_pending` has line information in the program's object, and `step`
-    // enters it on the way (two stops in `error_handle.h`; the adapter steps out of it), so two steps more.
+    // enters it on the way (two stops in `error_handle.h`; the adapter steps out of it), so two steps more. Apple's
+    // clang stops in it once, at the SUB's header, and four steps reach line 8 as on Windows (measured on the
+    // `macos-15` runner, 2026-12-04).
     let mut commands = vec!["breakpoint set -f call.bas -l 3", "run"];
     commands.extend(["step"; 4]);
-    if !cfg!(windows) {
+    if cfg!(target_os = "linux") {
         commands.extend(["step"; 2]);
     }
     commands.extend(["finish", "next"]);
@@ -610,11 +769,11 @@ fn debug_reads_each_storage() {
 fn debug_stops_at_error() {
     let d = scratch("lldb-error");
     let exe = debug_build(&d, "err", "$CONSOLE:ONLY\nx = 1\nERROR 5\nPRINT x\nSYSTEM\n");
-    let reg = qb64rust_dap::FIRST_ARG;
+    let (reg, error) = (qb64rust_dap::FIRST_ARG, qb64rust_dap::ERROR_FUNCTION);
     let out = support::lldb(
         &exe,
         &[
-            &format!("breakpoint set -n error -c \"(int){reg} == 5\""),
+            &format!("breakpoint set -n {error} -c \"(int){reg} == 5\""),
             "run",
             "bt 3",
         ],
@@ -630,7 +789,7 @@ fn debug_stops_at_error() {
     );
     let out = support::lldb(
         &exe,
-        &[&format!("breakpoint set -n error -c \"(int){reg} == 6\""), "run"],
+        &[&format!("breakpoint set -n {error} -c \"(int){reg} == 6\""), "run"],
     );
     assert!(stops(&out).is_empty(), "{out}");
     assert!(out.contains("exited with status = "), "{out}");
@@ -1212,6 +1371,27 @@ fn fixes_list() {
     assert!(err.contains("usage: qb64rust"), "{err}");
 }
 
+/// `--list-extensions` prints one line per feature, naming its underscore spelling, then one per group (spec
+/// `compiler/extensions`, "The list"); with another argument it is a usage error.
+#[test]
+#[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
+fn extensions_list() {
+    let d = scratch("extensions-list");
+    let o = qb64rust(&d, &["--list-extensions"]);
+    assert_eq!(o.status.code(), Some(0));
+    let out = stdout(&o);
+    let lines: Vec<&str> = out.lines().collect();
+    assert_eq!(lines.len(), 2, "{out}");
+    assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
+    assert!(lines[1].starts_with("QB64RUST ") && lines[1].ends_with("ENUM"), "{out}");
+    let o = qb64rust(&d, &["--list-extensions", "p.bas"]);
+    assert_eq!(o.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.contains("usage: qb64rust"), "{err}");
+    let o = qb64rust(&d, &["--help"]);
+    assert!(stdout(&o).contains("--list-extensions"));
+}
+
 /// `--old-wording-keys` gives the old-wording table's script each message's key and forms, and
 /// `--old-wording-words` its word list (spec `compiler/cli`, "Old-wording table tooling").
 #[test]
@@ -1556,7 +1736,7 @@ fn toolchain_path_names_each_source() {
 }
 
 /// The text of `/etc/os-release` of this machine names Debian or Ubuntu.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn on_debian() -> bool {
     qb64rust_driver::toolchain::install_command(qb64rust_driver::toolchain::os_release().as_deref())
         .is_some_and(|l| l.starts_with("sudo apt-get"))
@@ -1564,9 +1744,10 @@ fn on_debian() -> bool {
 
 /// Spec `compiler/toolchain`, "No g++ on Ubuntu" and "Install on Linux": with nothing on `PATH`, a build fails with
 /// exit status 1 naming `g++` and the install line, and so does `toolchain install`, which downloads nothing; `-z`
-/// still works (design D1 of `m7-linux`).
+/// still works (design D1 of `m7-linux`). Linux only: on macOS the toolchain is `xcrun`'s, whatever `PATH` holds, and
+/// a Mac without it cannot be made in a test (its unit tests are `macos_no_toolchain` in `toolchain.rs`).
 #[test]
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn linux_no_toolchain_found() {
     let d = scratch("linux-notoolchain");
     std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
@@ -1596,7 +1777,8 @@ fn linux_no_toolchain_found() {
 }
 
 /// Spec `compiler/toolchain`, "System on Linux": `toolchain path` prints the folder of the `g++` on `PATH`, then
-/// `system`; `toolchain install` says the system toolchain is used. Needs `g++`, `make` and `objcopy` on `PATH`.
+/// `system`; `toolchain install` says the system toolchain is used. Needs `g++`, `make` and `objcopy` on `PATH`. On
+/// macOS ("The system toolchain on macOS", "Tools present") the folder is that of the `clang++` `xcrun` names.
 #[test]
 #[cfg(unix)]
 fn linux_toolchain_path_is_the_system() {
@@ -1606,7 +1788,8 @@ fn linux_toolchain_path_is_the_system() {
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2, "{out}");
-    assert!(Path::new(lines[0]).join("g++").is_file(), "{out}");
+    let cxx = if cfg!(target_os = "macos") { "clang++" } else { "g++" };
+    assert!(Path::new(lines[0]).join(cxx).is_file(), "{out}");
     assert!(lines[1].starts_with("system:"), "{out}");
     // The headers of the packages are there when a build works, as on the machines that run these tests.
     let o = qb64rust(&d, &["toolchain", "install"]);
@@ -1743,8 +1926,15 @@ fn init_subcommand() {
     );
     assert!(o.status.success(), "{}", stdout(&o));
     let toml = game.join("qb64rust.toml");
+    // The path `init` prints is under the folder it runs in. On macOS the temporary folder is under `/var`, a link
+    // to `/private/var`, and the process's current folder is the resolved one.
+    let shown = if cfg!(target_os = "macos") {
+        std::fs::canonicalize(&game).unwrap().join("qb64rust.toml")
+    } else {
+        toml.clone()
+    };
     assert!(
-        stdout(&o).contains(&format!("wrote {}", toml.display())),
+        stdout(&o).contains(&format!("wrote {}", shown.display())),
         "{}",
         stdout(&o)
     );
@@ -1756,7 +1946,7 @@ fn init_subcommand() {
     let o = qb64rust(&game, &["init", "--yes", "--output", "build"]);
     assert_eq!(o.status.code(), Some(1), "{}", stdout(&o));
     assert!(
-        stdout(&o).contains(&format!("{} is there already", toml.display())),
+        stdout(&o).contains(&format!("{} is there already", shown.display())),
         "{}",
         stdout(&o)
     );
@@ -4517,9 +4707,9 @@ fn dap_without_a_toolchain() {
 
 /// `dap`, spec `editor/debug-adapter` scenario "No lldb-dap on Linux": a system toolchain on `PATH` but no `lldb-dap`
 /// or `lldb-dap-<n>`; `initialize` fails naming `lldb-dap` and the package, and `disconnect` ends the adapter with
-/// code 0.
+/// code 0. Linux only: on macOS `lldb-dap` is `xcrun`'s, whatever `PATH` holds (unit test `macos_lldb_dap_lookup`).
 #[test]
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn dap_without_lldb_dap_on_linux() {
     let d = scratch("dap-no-lldb-dap-linux");
     let bin = d.join("bin");
@@ -4979,6 +5169,33 @@ fn dap_stop_on_entry() {
     assert_eq!(dap.finish().code(), Some(0));
 }
 
+/// Spec `editor/debug-adapter`, "A debug build can be debugged after its objects are gone" (task 5.2 of `m8-macos`):
+/// on macOS a debug build writes `<exe>.dSYM`, and with the build folder removed a breakpoint by line still stops
+/// there; a plain build removes the `.dSYM` and writes none.
+#[test]
+#[cfg(target_os = "macos")]
+#[ignore = "builds a program"]
+fn dap_debugs_from_the_dsym_on_macos() {
+    use serde_json::json;
+    let d = scratch("dap-dsym");
+    let exe = debug_build(&d, "dsym", "$CONSOLE:ONLY\nx = 1\nx = x + 1\nPRINT x\nSYSTEM\n");
+    let dsym = qb64rust_driver::build::dsym_path(&exe);
+    assert!(dsym.is_dir(), "no {}", dsym.display());
+    let mut folder = exe.clone().into_os_string();
+    folder.push(".qb64rust");
+    let _ = std::fs::remove_dir_all(&folder);
+    let mut dap = dap_launch(&exe, &[], &[3], json!({}));
+    let (s, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("breakpoint", "Main module", 3));
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+    let o = qb64rust_build(&d, &["-q", "-x", "dsym.bas", "-o", exe.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    assert!(!dsym.exists(), "a plain build left {}", dsym.display());
+}
+
 /// "The stack in BASIC terms", "Variables" (each kind, a frame further down), "Evaluate in BASIC terms" (hover,
 /// hex), "Set value" (a number, out of range): a breakpoint in a SUB called from another SUB.
 #[test]
@@ -5261,8 +5478,16 @@ fn dap_pause_and_disconnect() {
     let d = scratch("dap-pause");
     let exe = debug_build(&d, "spin", "$CONSOLE:ONLY\nx = 0\nDO: x = x + 1: LOOP\n");
     let mut dap = dap_launch(&exe, &[], &[], json!({}));
-    std::thread::sleep(Duration::from_secs(1));
-    let t = dap.ok("threads", json!({}));
+    // Paused once the program runs: the adapter names its thread "Program" from then on. On the `macos-15` runner
+    // the program had not started after one second (2026-12-04).
+    let start = std::time::Instant::now();
+    let t = loop {
+        let t = dap.ok("threads", json!({}));
+        if t["threads"][0]["name"] == "Program" || start.elapsed() > PROGRAM_LIMIT {
+            break t;
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
     let thread = t["threads"][0]["id"].clone();
     dap.ok("pause", json!({"threadId": thread}));
     let (s, reason, name, line) = dap_stop(&mut dap);
@@ -5517,6 +5742,7 @@ fn report_warnings_counts_by_code() {
          0      0  pds-function\n       \
          0      0  never-set\n       \
          0      0  single-fraction\n       \
+         0      0  sets-clock\n       \
          0      0  unused-variable\n       \
          0      0  empty-select\n       \
          0      0  duplicate-const\n       \
@@ -5674,8 +5900,8 @@ fn text(b: &[u8]) -> String {
 /// lookup"). Nothing can be built with it.
 fn fake_toolchain(dir: &Path) {
     std::fs::create_dir_all(dir.join("bin")).unwrap();
-    // Windows' names and Linux's, so that the folder is a toolchain on both.
-    for f in ["c++.exe", "mingw32-make.exe", "g++", "make"] {
+    // Windows' names, Linux's and macOS's, so that the folder is a toolchain on each.
+    for f in ["c++.exe", "mingw32-make.exe", "g++", "clang++", "make"] {
         std::fs::write(dir.join("bin").join(f), "").unwrap();
     }
 }
@@ -6210,6 +6436,35 @@ fn formatted(d: &Path, args: &[&str]) -> Result<String, String> {
         assert!(!d.join("out.bas").exists(), "no output file: {}", stdout(&o));
         Err(stdout(&o))
     }
+}
+
+/// The layout of an `ENUM` block and of `FOR EACH` (spec `compiler/format`, "Layout of an ENUM block": "A block with
+/// the defaults", "A loop over the members", "The feature is off"; "Enum names spelled as declared"), in CamelCase
+/// and in capitals; and the formatted file compiles to the same C++ as the file before.
+#[test]
+fn format_enum_block() {
+    let d = scratch("format-enum");
+    let program = "$EXTENSIONS:ENUM\r\nenum hue\r\nred\r\nblue=10\r\nend enum\r\ndim c as HUE\r\n\
+                   for each c in HUE\r\nprint enumname$(c)\r\nnext\r\nc = HUE.RED\r\n";
+    std::fs::write(d.join("prog.bas"), program).unwrap();
+    let want = "$EXTENSIONS:ENUM\r\nEnum hue\r\n    red\r\n    blue = 10\r\nEnd Enum\r\nDim c As hue\r\n\
+                For Each c In hue\r\n    Print EnumName$(c)\r\nNext\r\nc = hue.red\r\n";
+    assert_eq!(formatted(&d, &[]).unwrap(), want);
+    let upper = formatted(&d, &["-f:keywordcapitals=1"]).unwrap();
+    assert!(
+        upper.contains("ENUM hue\r\n") && upper.contains("FOR EACH c IN hue\r\n"),
+        "{upper}"
+    );
+    // The formatted file compiles to the same C++.
+    let cpp = |file: &str| {
+        let o = qb64rust(&d, &["--dump", "cpp", file]);
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o)
+    };
+    // The `#line` directives name the file.
+    assert_eq!(cpp("prog.bas"), cpp("out.bas").replace("\"out.bas\"", "\"prog.bas\""));
+    std::fs::write(d.join("prog.bas"), "enum = 3\r\nprint enum\r\n").unwrap();
+    assert_eq!(formatted(&d, &[]).unwrap(), "enum = 3\r\nPrint enum\r\n");
 }
 
 /// The `[format]` table of `qb64rust.toml` (spec `compiler/format`, "Format table of the settings file": "Capitals
@@ -7600,4 +7855,43 @@ fn serve_answers_on_the_loopback_address() {
         "{}",
         stdout(&o)
     );
+}
+
+/// A server whose output nobody reads still serves, as with `qb64rust serve | head -1`. The pipe is closed before
+/// the server's first line, which once ended the process with "Broken pipe" (CI, 2026-12-04).
+#[test]
+fn serve_outlives_a_closed_output() {
+    let d = scratch("serve-closed");
+    std::fs::create_dir_all(d.join("web")).unwrap();
+    std::fs::write(d.join("web/index.html"), "page").unwrap();
+    // A free port, named so that the server need not print it.
+    let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let mut child = compiler()
+        .current_dir(&d)
+        .args(["serve", "web", "--port", &port.to_string()])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let mut served = Served(child);
+    let start = std::time::Instant::now();
+    while std::net::TcpStream::connect((std::net::Ipv4Addr::LOCALHOST, port)).is_err() {
+        assert!(
+            served.0.try_wait().unwrap().is_none(),
+            "the server ended before it listened"
+        );
+        assert!(start.elapsed() < Duration::from_secs(20), "the server never listened");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let page = http(port, "GET / HTTP/1.1\r\n\r\n");
+    assert!(
+        page.starts_with("HTTP/1.1 200 OK\r\n") && page.ends_with("page"),
+        "{page}"
+    );
+    assert!(served.0.try_wait().unwrap().is_none(), "the server ended");
 }

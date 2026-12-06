@@ -1130,7 +1130,7 @@ class VmSteps(unittest.TestCase):
             {s.name for s in vm},
             {
                 "slice", "upstream", "verification", "callsite", "cli", "qbasic", "addprefix", "format",
-                "format-corpus", "differential", "reference-examples", "nofold", "coverage", "community",
+                "format-corpus", "differential", "reference-examples", "guide-recipes", "nofold", "coverage", "community",
                 "community-partial", "corpus-whole", "upstream-whole", "verification-whole", "wasm-verification",
                 "wasm-rerun",
             },
@@ -1623,6 +1623,26 @@ class RunningBuilds(unittest.TestCase):
             check.free_running_builds_for(["cargo", "test"], self.root, log)
             self.assertTrue(released(self.exe))
         self.assertIn(b"moved it aside to target/debug/qb64rust.exe.in-use-", log.getvalue())
+
+
+class Tidy(unittest.TestCase):
+    """The daily clean-up after a run (tools/clean/clean.py --auto)."""
+
+    def test_leaves_other_trees_alone_and_keeps_the_result(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(check.subprocess, "run") as run:
+            self.assertEqual(check.tidy(Path(tmp), 1), 1)
+            run.assert_not_called()
+
+    def test_runs_clean_in_its_own_tree(self):
+        with mock.patch.object(check.subprocess, "run") as run:
+            self.assertEqual(check.tidy(check.ROOT, 0), 0)
+        cmd = run.call_args.args[0]
+        self.assertEqual(cmd[1:], [str(check.ROOT / "tools" / "clean" / "clean.py"), "--auto"])
+
+    def test_a_failed_clean_up_keeps_the_result(self):
+        with mock.patch.object(check.subprocess, "run", side_effect=OSError("no python")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check.tidy(check.ROOT, 3), 3)
 
 
 if __name__ == "__main__":
