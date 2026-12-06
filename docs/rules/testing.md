@@ -4,7 +4,8 @@ Part of the project rules. `CLAUDE.md` imports this file; the number is its work
 
 6. **Testing.** Run `cargo test -p <crate>` on what you touched while working. Run `just quick` in the background
    before handing over files to stage, and say what ran, what stood and why. `just full` runs in a worktree of the
-   commit, started by the user; `just merge` there before a merge into `main`. Read a run's output from its log; never start a run again to read it.
+   commit, and `just merge` there before a merge into `main`; Claude starts both, after saying how long the
+   run will take (user, 2026-12-06). Read a run's output from its log; never start a run again to read it.
    - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
      whole verification family, or more than about 20 programs, by `check` or by calling
      `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so

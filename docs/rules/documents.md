@@ -1,7 +1,8 @@
 # Rules: documents, what is read when, and when the paperwork is done
 
-Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number. The last
-two parts of rule 7, on the version and the release at a merge into `main`, are in `release.md`.
+Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number. What
+happens at a merge into `main` (the version, the review of QB64pe's new commits, the release) is in the
+skill `release`, `.claude\skills\release\SKILL.md`.
 
 7. **Documents: what is read when, and when the paperwork is done.**
    - **`studies\archive\` is read only when needed**: when a live document points there for a fact or a reason the
@@ -45,9 +46,5 @@ two parts of rule 7, on the version and the release at a merge into `main`, are 
      with the family's line in `verification\README.md` saying what it shows; a change's `design.md` names the
      programs it rests on. *Why:* every change ended with rulings to ask for, and `studies\00` §5 had grown to about
      3,000 lines that no session reads whole (`studies\35` §2).
-   - **Upstream's new commits are reviewed at each merge into `main`** (user, 2026-11-12). Pull
-     `..\QB64pe-latest` and read every commit since the one `STATUS.md` names as last reviewed. Give each commit
-     one result: already the same here, wanted (a `SOMEDAY.md` row that names the commit), or not relevant.
-     Then update the commit named in `STATUS.md`. Add the wanted commits to the table of `UPSTREAM-REVIEW.md`,
-     and move the finished review to `docs\archived\UPSTREAM-REVIEW-completed.md`. When a wanted commit is
-     taken, remove its row from that table (user, 2026-11-29).
+   - **QB64pe's new commits are reviewed at each merge into `main`** (user, 2026-11-12). How: the skill
+     `release`, section 2.

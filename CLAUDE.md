@@ -1,7 +1,7 @@
 # Project rules for Claude
 
 This file is the authoritative place for rules in this project, with the files it imports from `docs\rules\` (testing,
-writing style, git, the release, code from other projects, the panel, OpenSpec, documents, sources of claims); the decision log is `docs\DECISIONS.md`. Claude's
+writing style, git, code from other projects, the panel, OpenSpec, documents, sources of claims); the decision log is `docs\DECISIONS.md`. Claude's
 private memory may hold a copy of rules, but never the only copy. **Never save anything to memory only**: any
 rule, decision or fact worth keeping goes into this repo (this file, `docs\rules\`, `DECISIONS.md`, or `studies\`). Memory may
 hold a pointer or copy in addition.
@@ -79,12 +79,12 @@ changing direction, design or scope.**
 
 @docs/rules/testing.md
 
-7. **Documents: what is read when, and when the paperwork is done**: in `docs\rules\documents.md`, and its
-   parts on the version and the release at a merge into `main` in `docs\rules\release.md`, both imported here:
+7. **Documents: what is read when, and when the paperwork is done**: in `docs\rules\documents.md`, imported
+   here. **When a merge into `main` starts, use the skill `release`** (`.claude\skills\release\SKILL.md`):
+   it holds the version question, the review of QB64pe's new commits, and the release, in order (user,
+   2026-12-06).
 
 @docs/rules/documents.md
-
-@docs/rules/release.md
 
 8. **Where QB64pe's own result depends on the machine, do not build to match it bit for bit** (`studies\35` §3
     item 4, user, 2026-10-18). When the old compiler's value comes from the CPU or the libraries `qb64pe.exe` was
