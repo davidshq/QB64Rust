@@ -322,6 +322,10 @@ Defined in every program, before its first line. 310 constants.
 | `_ERR_PATH_NOT_FOUND` | by its value | `76` |
 | `_ERR_INVALID_HANDLE` | by its value | `258` |
 
+The table gives the values of a Windows build. On every other platform `_STR_NAT_EOL` is
+`CHR$(10)`, as the file's `$IF WIN` gives it. On macOS, where `_FLOAT` is a `DOUBLE`, `_FLOAT_MIN`,
+`_FLOAT_MAX` and `_FLOAT_MIN_FRAC` are `DOUBLE`'s limits (`DIVERGENCES-QB64PE.md` D-089).
+
 ## `$COLOR:0`
 
 Defined after `$COLOR:0`: the 16 colors of the 16-color palette, and `BLINK`. 17 constants.

@@ -34,6 +34,10 @@ A FUNCTION's result is printed with its own type: `PRINT twice&(n)` prints a LON
 Each call's result is its own value, also for two calls of a `$n` FUNCTION in one expression.
 <!-- src: language/procedures "Procedure definitions"; D-014 -->
 
+With the language extension `ENUM`, a FUNCTION may return a value of an enum, named after the parameter list:
+`FUNCTION Mix (a AS Hue) AS Hue` ([`ENUM`](enum.md)).
+<!-- src: language/enums "The enum is a type"; verification\v81_e1_enum_values_names -->
+
 ## Errors
 
 These are compile errors:

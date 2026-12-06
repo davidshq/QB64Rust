@@ -24,7 +24,7 @@ pub(super) fn supported_builtin(name: &str, suffix: Option<Ty>) -> Option<Suppor
         None => lookup(name, false),
         Some(Ty::Str) => lookup(name, true),
         // No built-in is written with a number suffix.
-        Some(crate::numeric_types!() | Ty::User(_)) => None,
+        Some(crate::numeric_types!() | Ty::User(_) | Ty::Enum(_)) => None,
         Some(crate::place_only_types!()) => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
 }
@@ -158,7 +158,22 @@ impl Checker<'_> {
                 }));
                 continue;
             }
-            let e = self.expr(node)?;
+            let e = if name == "CLNG" && slots.len() == 1 {
+                // `CLNG(c)` of an enum's value gives its number (spec `language/enums`, "From an enum value to a
+                // number"): the value is a `LONG` already.
+                let e = self.expr_or_enum(node)?;
+                if let Ty::Enum(_) = e.qb {
+                    return Ok(Expr {
+                        span,
+                        ty: Ty::I32,
+                        qb: Ty::I32,
+                        kind: e.kind,
+                    });
+                }
+                e
+            } else {
+                self.expr(node)?
+            };
             let which = if slots.len() == 1 {
                 format!("`{name}`")
             } else {
@@ -627,7 +642,7 @@ impl Checker<'_> {
                     Some(Ty::F32 | Ty::F64 | Ty::F80) => {
                         return Err(self.unsupported(t.span(), format!("`VAL` with the type `_UNSIGNED {text}`")));
                     }
-                    Some(Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff | Ty::Str | Ty::User(_)) => {
+                    Some(Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff | Ty::Str | Ty::User(_) | Ty::Enum(_)) => {
                         unreachable!("`numeric_type` gives signed numeric types only")
                     }
                     Some(crate::place_only_types!()) => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
@@ -1034,7 +1049,8 @@ impl Checker<'_> {
             | Ty::F80
             | Ty::Str
             | Ty::FixedStr(_)
-            | Ty::User(_) => {
+            | Ty::User(_)
+            | Ty::Enum(_) => {
                 let msg = "`PALETTE USING` needs an array of `INTEGER` or `LONG`";
                 return Err(self.error(target.node().span(), msg));
             }
@@ -1102,6 +1118,7 @@ impl Checker<'_> {
                 | ExprKind::Convert { .. }
                 | ExprKind::Binary { .. }
                 | ExprKind::Unary { .. }
+                | ExprKind::EnumLookup { .. }
                 | ExprKind::Concat(..)
                 | ExprKind::StrCompare { .. }
                 | ExprKind::Choice { .. }

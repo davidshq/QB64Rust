@@ -1,24 +1,25 @@
 # Releases the VS Code extension and the compiler download (change extension-vsix, design D8; change
 # m6-compiler-download, design D1, D5, D8; change m7-linux, design D10; specs editor/packaging, "Release from a tag",
-# and compiler/download): on a tag vscode-v<version> equal to vscode\package.json's version and to the workspace
-# version of Cargo.toml, builds qb64rust (release) on Windows and on Linux, packages each platform's .vsix with it and
-# the copy of libqb, and from the same staged bundle that platform's download, qb64rust-win-x64-<version>.zip and
-# qb64rust-linux-x64-<version>.tar.gz (vscode\scripts\package_download.py); holds each to its spec, and only when all
-# four pass attaches them to one GitHub release of the tag, with the version's section of CHANGELOG.md (the
+# and compiler/download): on a tag v<version> equal to vscode\package.json's version and to the workspace
+# version of Cargo.toml, builds qb64rust (release) on Windows, on Linux and on macOS (change m8-macos, design D10),
+# packages each platform's .vsix with it and the copy of libqb, and from the same staged bundle that platform's
+# download, qb64rust-win-x64-<version>.zip, qb64rust-linux-x64-<version>.tar.gz and
+# qb64rust-macos-arm64-<version>.tar.gz (vscode\scripts\package_download.py); holds each to its spec, and only when all
+# six pass attaches them to one GitHub release of the tag, with the version's section of CHANGELOG.md (the
 # compiler's) and then of vscode\CHANGELOG.md (the extension's) as notes. The integration tests are not repeated: the tagged commit has had its run of vscode-extension.yml. The user
 # pushes the tag.
 #
-# Started by hand ("Run workflow", no tag), it packages and checks the four files and keeps them as the run's
+# Started by hand ("Run workflow", no tag), it packages and checks the six files and keeps them as the run's
 # artifacts; nothing is published.
 #
 # To release: raise the version in vscode\package.json and in Cargo.toml ([workspace.package]; cargo then updates
-# Cargo.lock) together, give CHANGELOG.md and vscode\CHANGELOG.md each their section, commit, then push the tag vscode-v<version>.
+# Cargo.lock) together, give CHANGELOG.md and vscode\CHANGELOG.md each their section, commit, then push the tag v<version>.
 name: Release VS Code extension
 
 on:
   push:
     tags:
-      - "vscode-v*"
+      - "v[0-9]*"
   workflow_dispatch:
 
 permissions:
@@ -128,11 +129,88 @@ jobs:
           path: vscode/dist/*
           if-no-files-found: error
 
-  # Waits for both platforms: a failed build or check of any of the four files publishes nothing. Only a pushed tag
-  # publishes: a run started by hand publishes nothing, even with a tag chosen as its ref.
+  # macOS on Apple silicon (OpenSpec change m8-macos, design D10, task 8.3): the .vsix for darwin-arm64 and the tar,
+  # from one staged bundle, unsigned but for the linker's ad hoc signature (spec compiler/download, "The macOS
+  # download is not notarized").
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: vscode
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Tag, version and changelog
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python3 scripts/check_vsix.py --tag "$GITHUB_REF_NAME"
+
+      - run: rustup toolchain install
+        working-directory: .
+      - run: cargo build --release --locked -p qb64rust-driver
+        working-directory: .
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: vscode/package-lock.json
+
+      - run: npm ci
+      - run: npm run test:unit
+      - run: python3 -m unittest discover -s scripts -p "test_*.py"
+      - run: npm run package:macos
+
+      # From the bundle `npm run package:macos` staged, so the tar's qb64rust and libqb are the .vsix's; that is
+      # checked too, and the binary's signature.
+      - name: Check the package, make and check the compiler download
+        run: |
+          # pipefail: a failed unzip or tar must fail the step, not hash empty input on both sides.
+          set -eo pipefail
+          version=$(node -p "require('./package.json').version")
+          python3 scripts/check_vsix.py "qb64rust-darwin-arm64-$version.vsix"
+          python3 scripts/package_download.py --out dist --platform macos-arm64
+          python3 scripts/package_download.py --check "dist/qb64rust-macos-arm64-$version.tar.gz"
+          in_vsix=$(unzip -p "qb64rust-darwin-arm64-$version.vsix" extension/bundle/bin/qb64rust | shasum -a 256)
+          in_tar=$(tar -xOzf "dist/qb64rust-macos-arm64-$version.tar.gz" "qb64rust-$version/qb64rust" | shasum -a 256)
+          [ "$in_vsix" = "$in_tar" ] || { echo "the .vsix and the tar hold different qb64rust files"; exit 1; }
+          codesign -dv bundle/bin/qb64rust 2>&1 | tee /dev/stderr | grep -q "Signature=adhoc"
+          mv ./*.vsix dist/
+
+      # The commands of MANUAL.md's and QUICKSTART.md's "On macOS", as written there (task 3.5 of m8-macos), in a
+      # folder of their own. xcode-select --install is left out: the runner has the tools, and it would fail. The
+      # manual's hello.bas opens a window, prints there and waits for a key, so here it is $CONSOLE:ONLY: it prints
+      # to standard output and ends (the run of 2026-12-05 waited until the job's time limit). SYSTEM leaves out the
+      # console's "Press enter to continue", and the output goes to a file before grep reads it, so that no pipe
+      # breaks when grep stops at its first match (the next run failed so).
+      - name: The manual's commands
+        timeout-minutes: 10
+        run: |
+          set -eo pipefail
+          version=$(node -p "require('./package.json').version")
+          mkdir "$RUNNER_TEMP/manual" && cp "dist/qb64rust-macos-arm64-$version.tar.gz" "$RUNNER_TEMP/manual/"
+          cd "$RUNNER_TEMP/manual"
+          tar -xzf qb64rust-macos-arm64-$version.tar.gz
+          xattr -dr com.apple.quarantine qb64rust-$version
+          cd qb64rust-$version
+          ./qb64rust toolchain install
+          printf '%s\n' '$CONSOLE:ONLY' 'PRINT "Hello, world!"' 'SYSTEM' > hello.bas
+          ./qb64rust -x hello.bas
+          ./hello > hello.txt
+          cat hello.txt
+          grep -q "Hello, world!" hello.txt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: vscode/dist/*
+          if-no-files-found: error
+
+  # Waits for the three platforms: a failed build or check of any of the six files publishes nothing. Only a pushed
+  # tag publishes: a run started by hand publishes nothing, even with a tag chosen as its ref.
   publish:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
-    needs: [windows, linux]
+    needs: [windows, linux, macos]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -141,7 +219,7 @@ jobs:
           path: assets
           merge-multiple: true
 
-      # One call: all four files or none.
+      # One call: all six files or none.
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

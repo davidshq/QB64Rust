@@ -36,6 +36,7 @@ mod cmem;
 mod coverage;
 mod debug;
 mod decl;
+mod enums;
 mod events;
 mod io;
 mod library;
@@ -210,6 +211,7 @@ fn emit_all(
         returns: false,
         funcs: 0,
         func_decls: Vec::new(),
+        enums_used: std::collections::BTreeSet::new(),
         file_types: Vec::new(),
         file_buffers: 0,
         stmt_at: (None, 0, None),
@@ -373,6 +375,8 @@ fn emit_all(
     // Also last: the temporaries of blocks are counted while the bodies are emitted.
     let global = &mut files.iter_mut().find(|(n, _)| n == "global.txt").unwrap().1;
     global.extend(e.func_decls.drain(..));
+    // Also last: the enums are looked up while the bodies are emitted (design D8 of `extensions-switch-enum`).
+    global.push_str(&enums::tables(p, &e.enums_used));
     // Also last: the statements are numbered while the bodies are emitted.
     if let Some(c) = &e.coverage {
         global.push_str(&c.table());
@@ -464,6 +468,8 @@ struct Emitter<'a> {
     /// `global.txt` (design D2 of `m3-mem`).
     funcs: u32,
     func_decls: Vec<String>,
+    /// The enums the program looks up, by id: their tables go into `global.txt` (`enums.rs`).
+    enums_used: std::collections::BTreeSet<u32>,
     /// The owner types whose file functions are in `func_decls` (`Emitter::owner_file`).
     file_types: Vec<qb64rust_ir::TypeId>,
     /// Counter for the buffers of those file statements, one per statement (`qbr_fbufN`).

@@ -115,6 +115,30 @@ jobs:
       - name: The slice list
         run: xvfb-run -a python3 tools/legacy_tests/run_legacy_tests.py --suite corpus --qb64 target/release/qb64rust --jobs 4 --list tests/corpus/slice.list
 
+  # macOS on Apple silicon (OpenSpec change m8-macos, task 7.1): Apple's toolchain as xcrun names it (Xcode 16.4 on
+  # this image, with lldb-dap), nothing installed. The runner has a desktop, and window programs open there through
+  # libqb's software-renderer fallback (tools\libqb\edits\d086-macos-software-renderer.edit). Tier 1 but formatting
+  # (the Windows job's, the same on every platform), the CLI tests that build, and the slice list judged by the
+  # macOS recordings, else Linux's (design D6). The runner has 3 cores.
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: python3 -m unittest discover -s tools/legacy_tests -p "test_*.py"
+      # The CLI tests that build an executable (and the debugger's).
+      - run: 'cargo test -p qb64rust-driver --test it --locked cli:: -- --ignored'
+      - run: cargo build --release --locked
+      - name: The slice list
+        run: python3 tools/legacy_tests/run_legacy_tests.py --suite corpus --qb64 target/release/qb64rust --jobs 3 --list tests/corpus/slice.list
+
   # Tier 2 (studies\archive\19): the slice list of the corpus and the upstream pass list end to end, built against
   # QB64pe's sources at the commit of the local reference clone, the one reference for expected outputs (DECISIONS.md
   # 2026-10-09, studies\archive\28 section 2). The C++ toolchain is taken from the 4.7.0 release download, which is 16

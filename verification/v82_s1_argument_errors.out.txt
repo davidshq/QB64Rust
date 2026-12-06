@@ -1,0 +1,29 @@
+_FREEIMAGE 0: error 5
+_FREEIMAGE 1: error 5
+_FREEIMAGE _DISPLAY: error 5
+_FREEIMAGE of the image made the screen: error 5
+the same image after SCREEN 0: error 0
+_FREEIMAGE of _DEST and _SOURCE: error 0, then _DEST is _DISPLAY yes, _SOURCE is _DISPLAY yes
+freed twice: error 258
+_LASTBUTTON(1) before _DEVICES: 512, error 0
+_LASTAXIS(2) before _DEVICES: 2, error 0
+_LASTWHEEL(2) before _DEVICES: 4, error 0
+_LASTBUTTON with no device selected: error 5
+_LASTBUTTON(3): error 5
+_LASTBUTTON(0): error 5
+CHDIR of a missing folder: error 76
+RMDIR of a missing folder: error 76
+MKDIR in a missing folder: error 76
+MKDIR: error 0
+MKDIR of a folder already there: error 75
+MKDIR inside it: error 0
+RMDIR of a folder not empty: error 75
+MKDIR of a name a file has: error 75
+RMDIR of a file: error 76
+CHDIR to a file: error 76
+CHDIR of an empty string: error 76
+MKDIR of an empty string: error 76
+RMDIR of an empty string: error 76
+RMDIR of the empty folder: error 0
+RMDIR of the outer folder: error 0, still there no
+exit=0

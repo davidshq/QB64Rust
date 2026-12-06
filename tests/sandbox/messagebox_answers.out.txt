@@ -1,0 +1,6 @@
+statement, OK: went on
+yesno, Yes: 1 
+yesno, No: 0 
+okcancel, Cancel: 0 
+yesnocancel, No: 2 
+ERR: 0 

@@ -10,7 +10,7 @@ The examples start with `$CONSOLE:ONLY` so that their output can be recorded; th
 out. Run in a window, an example prints the same text there. Each recorded output ends with an empty line
 and "Press any key to continue": the example's [`END`](entries/end.md) prints them in a console program.
 
-401 pages written; the inventory names 401.
+407 pages written; the inventory names 407.
 
 ## Chapters
 
@@ -28,10 +28,13 @@ How each area of the language works as a whole.
 - [DATA, READ and RESTORE](chapters/data-read.md)
 - [Default types](chapters/default-types.md)
 - [Game controllers and input devices](chapters/device-input.md)
+- [Editions](chapters/editions.md)
 - [Embedded files](chapters/embedded-files.md)
+- [Enums](chapters/enums.md)
 - [Handling errors](chapters/error-handling.md)
 - [The order of evaluation](chapters/evaluation-order.md)
 - [Events](chapters/events.md)
+- [Language extensions](chapters/extensions.md)
 - [Libraries](chapters/external-libraries.md)
 - [Files](chapters/file-io.md)
 - [Fixed-length strings](chapters/fixed-length-strings.md)
@@ -58,12 +61,12 @@ How each area of the language works as a whole.
 
 ## By area
 
-- **Lines, names, comments, labels, $INCLUDE, the preprocessor**: [$ENCODING](entries/meta-encoding.md), [$ERROR](entries/meta-error.md), [$ERRORLOCATION](entries/meta-errorlocation.md), [$IF](entries/meta-if.md), [$INCLUDE](entries/meta-include.md), [$INCLUDEONCE](entries/meta-includeonce.md), [$LET](entries/meta-let.md), [$NOPREFIX](entries/meta-noprefix.md), [REM](entries/rem.md)
+- **Lines, names, comments, labels, $INCLUDE, the preprocessor**: [$ENCODING](entries/meta-encoding.md), [$ERROR](entries/meta-error.md), [$ERRORLOCATION](entries/meta-errorlocation.md), [$EXTENSIONS](entries/meta-extensions.md), [$IF](entries/meta-if.md), [$INCLUDE](entries/meta-include.md), [$INCLUDEONCE](entries/meta-includeonce.md), [$LET](entries/meta-let.md), [$NOPREFIX](entries/meta-noprefix.md), [REM](entries/rem.md)
 - **Types, literals, operators, conversions**: [_ANDALSO](entries/_andalso.md), [_BIT](entries/_bit.md), [_BYTE](entries/_byte.md), [_CAST](entries/_cast.md), [_DEFINE](entries/_define.md), [_FLOAT](entries/_float.md), [_INTEGER64](entries/_integer64.md), [_NEGATE](entries/_negate.md), [_OFFSET](entries/_offset.md), [_ORELSE](entries/_orelse.md), [_UNSIGNED](entries/_unsigned.md), [AND](entries/and.md), [CDBL](entries/cdbl.md), [CINT](entries/cint.md), [CLNG](entries/clng.md), [CSNG](entries/csng.md), [DEFINT](entries/defint.md), [DOUBLE](entries/double.md), [EQV](entries/eqv.md), [IMP](entries/imp.md), [INTEGER](entries/integer.md), [LONG](entries/long.md), [MOD](entries/mod.md), [NOT](entries/not.md), [OR](entries/or.md), [SINGLE](entries/single.md), [STRING](entries/string.md), [XOR](entries/xor.md)
 - **Variables, scope, constants**: [COMMON](entries/common.md), [CONST](entries/const.md), [DIM](entries/dim.md), [LET](entries/let.md), [$COLOR](entries/meta-color.md), [OPTION](entries/option.md), [SHARED](entries/shared.md), [STATIC](entries/static.md), [SWAP](entries/swap.md)
 - **Control flow**: [_CONTINUE](entries/_continue.md), [DO](entries/do.md), [END](entries/end.md), [EXIT](entries/exit.md), [FOR](entries/for.md), [GOSUB](entries/gosub.md), [GOTO](entries/goto.md), [IF](entries/if.md), [ON](entries/on.md), [RUN](entries/run.md), [SELECT CASE](entries/select-case.md), [STOP](entries/stop.md), [SYSTEM](entries/system.md), [WHILE](entries/while.md)
 - **Procedures**: [CALL](entries/call.md), [DECLARE](entries/declare.md), [FUNCTION](entries/function.md), [SUB](entries/sub.md)
-- **Arrays and TYPE**: [_ARRAYCOPY](entries/_arraycopy.md), [ERASE](entries/erase.md), [LBOUND](entries/lbound.md), [$DYNAMIC](entries/meta-dynamic.md), [$STATIC](entries/meta-static.md), [$UNSTABLE](entries/meta-unstable.md), [REDIM](entries/redim.md), [TYPE](entries/type.md), [UBOUND](entries/ubound.md)
+- **Arrays and TYPE**: [_ARRAYCOPY](entries/_arraycopy.md), [ENUM](entries/enum.md), [ENUMNAME$](entries/enumname-str.md), [ENUMVALID](entries/enumvalid.md), [ERASE](entries/erase.md), [LBOUND](entries/lbound.md), [$DYNAMIC](entries/meta-dynamic.md), [$STATIC](entries/meta-static.md), [$UNSTABLE](entries/meta-unstable.md), [REDIM](entries/redim.md), [TYPE](entries/type.md), [UBOUND](entries/ubound.md)
 - **Strings**: [_BIN$](entries/_bin-str.md), [_CV](entries/_cv.md), [_MK$](entries/_mk-str.md), [_STRCMP](entries/_strcmp.md), [_TOSTR$](entries/_tostr-str.md), [_TRIM$](entries/_trim-str.md), [ASC](entries/asc.md), [CHR$](entries/chr-str.md), [CVI](entries/cvi.md), [CVSMBF](entries/cvsmbf.md), [HEX$](entries/hex-str.md), [LCASE$](entries/lcase-str.md), [LEFT$](entries/left-str.md), [LEN](entries/len.md), [LTRIM$](entries/ltrim-str.md), [MID$](entries/mid-str.md), [MKI$](entries/mki-str.md), [MKSMBF$](entries/mksmbf-str.md), [OCT$](entries/oct-str.md), [RIGHT$](entries/right-str.md), [RTRIM$](entries/rtrim-str.md), [SPACE$](entries/space-str.md), [STR$](entries/str-str.md), [STRING$](entries/string-str.md), [UCASE$](entries/ucase-str.md), [VAL](entries/val.md)
 - **Math and number functions**: [_ARCSEC](entries/_arcsec.md), [_ASIN](entries/_asin.md), [_ASINH](entries/_asinh.md), [_ATAN2](entries/_atan2.md), [_CEIL](entries/_ceil.md), [_CLAMP](entries/_clamp.md), [_D2R](entries/_d2r.md), [_HYPOT](entries/_hypot.md), [_IIF](entries/_iif.md), [_INSTRREV](entries/_instrrev.md), [_MIN](entries/_min.md), [_PI](entries/_pi.md), [_ROL](entries/_rol.md), [_ROUND](entries/_round.md), [_SEC](entries/_sec.md), [_SECH](entries/_sech.md), [_SETBIT](entries/_setbit.md), [_SHL](entries/_shl.md), [_SINH](entries/_sinh.md), [ABS](entries/abs.md), [ATN](entries/atn.md), [COS](entries/cos.md), [EXP](entries/exp.md), [FIX](entries/fix.md), [INSTR](entries/instr.md), [INT](entries/int.md), [LOG](entries/log.md), [RANDOMIZE](entries/randomize.md), [RND](entries/rnd.md), [SGN](entries/sgn.md), [SIN](entries/sin.md), [SQR](entries/sqr.md), [TAN](entries/tan.md)
 - **PRINT, PRINT USING, console and text output**: [_CONSOLE](entries/_console.md), [_CONSOLEINPUT](entries/_consoleinput.md), [_CONSOLETITLE](entries/_consoletitle.md), [_CONTROLCHR](entries/_controlchr.md), [_ECHO](entries/_echo.md), [CLS](entries/cls.md), [CSRLIN](entries/csrlin.md), [LOCATE](entries/locate.md), [LPRINT](entries/lprint.md), [$CONSOLE](entries/meta-console.md), [POS](entries/pos.md), [PRINT](entries/print.md), [PRINT USING](entries/print-using.md), [SPC](entries/spc.md), [TAB](entries/tab.md), [WIDTH](entries/width.md)
@@ -79,15 +82,19 @@ How each area of the language works as a whole.
 - **Libraries**: [DECLARE LIBRARY](entries/declare-library.md), [$USELIBRARY](entries/meta-uselibrary.md)
 - **Window, clipboard, system, date and time**: [_ACCEPTFILEDROP](entries/_acceptfiledrop.md), [_ALLOWFULLSCREEN](entries/_allowfullscreen.md), [_CLIPBOARD$](entries/_clipboard-str.md), [_CLIPBOARDIMAGE](entries/_clipboardimage.md), [_COLORCHOOSERDIALOG](entries/_colorchooserdialog.md), [_COMMANDCOUNT](entries/_commandcount.md), [_COMPILEDATE$](entries/_compiledate-str.md), [_COMPILERVERSION$](entries/_compilerversion-str.md), [_DESKTOPREFRESHRATE](entries/_desktoprefreshrate.md), [_DESKTOPWIDTH](entries/_desktopwidth.md), [_ENVIRONCOUNT](entries/_environcount.md), [_EXIT](entries/_exit.md), [_FULLSCREEN](entries/_fullscreen.md), [_ICON](entries/_icon.md), [_INPUTBOX$](entries/_inputbox-str.md), [_MESSAGEBOX](entries/_messagebox.md), [_NOTIFYPOPUP](entries/_notifypopup.md), [_OPENFILEDIALOG$](entries/_openfiledialog-str.md), [_OS$](entries/_os-str.md), [_RESIZE](entries/_resize.md), [_SCALEDWIDTH](entries/_scaledwidth.md), [_SCREENCLICK](entries/_screenclick.md), [_SCREENEXISTS](entries/_screenexists.md), [_SCREENHIDE](entries/_screenhide.md), [_SCREENICON](entries/_screenicon.md), [_SCREENIMAGE](entries/_screenimage.md), [_SCREENMOVE](entries/_screenmove.md), [_SCREENPRINT](entries/_screenprint.md), [_SCREENX](entries/_screenx.md), [_SHELLHIDE](entries/_shellhide.md), [_TITLE](entries/_title.md), [_UPTIME](entries/_uptime.md), [_WINDOWHANDLE](entries/_windowhandle.md), [_WINDOWHASFOCUS](entries/_windowhasfocus.md), [_WINDOWSIZELIMIT](entries/_windowsizelimit.md), [CHAIN](entries/chain.md), [CLEAR](entries/clear.md), [COMMAND$](entries/command-str.md), [DATE$](entries/date-str.md), [ENVIRON](entries/environ.md), [FRE](entries/fre.md), [$EXEICON](entries/meta-exeicon.md), [$FORMAT](entries/meta-format.md), [$RESIZE](entries/meta-resize.md), [$SCREENHIDE](entries/meta-screenhide.md), [$VERSIONINFO](entries/meta-versioninfo.md), [SETMEM](entries/setmem.md), [SHELL](entries/shell.md), [TIME$](entries/time-str.md)
 - **Data processing, embedded files, logging**: [_ADLER32](entries/_adler32.md), [_BASE64DECODE$](entries/_base64decode-str.md), [_BASE64ENCODE$](entries/_base64encode-str.md), [_CRC32](entries/_crc32.md), [_DEFLATE$](entries/_deflate-str.md), [_EMBEDDED$](entries/_embedded-str.md), [_INFLATE$](entries/_inflate-str.md), [_LOGINFO](entries/_loginfo.md), [_LOGMINLEVEL](entries/_logminlevel.md), [_MD5$](entries/_md5-str.md), [$EMBED](entries/meta-embed.md)
-- **Network**: [_CONNECTED](entries/_connected.md), [_CONNECTIONADDRESS](entries/_connectionaddress.md), [_OPENCLIENT](entries/_openclient.md), [_OPENCONNECTION](entries/_openconnection.md), [_OPENHOST](entries/_openhost.md), [_STATUSCODE](entries/_statuscode.md), [_WHATISMYIP$](entries/_whatismyip.md)
+- **Network**: [_CONNECTED](entries/_connected.md), [_CONNECTIONADDRESS](entries/_connectionaddress.md), [_DECODEURL](entries/_decodeurl.md), [_ENCODEURL](entries/_encodeurl.md), [_OPENCLIENT](entries/_openclient.md), [_OPENCONNECTION](entries/_openconnection.md), [_OPENHOST](entries/_openhost.md), [_STATUSCODE](entries/_statuscode.md), [_WHATISMYIP$](entries/_whatismyip.md)
 - **OpenGL**: [_DEPTHBUFFER](entries/_depthbuffer.md), [_DISPLAYORDER](entries/_displayorder.md), [SUB _GL](entries/_gl.md), [_GLRENDER](entries/_glrender.md)
 
 ## Appendices
 
 - [Coming from QB64pe](coming-from-qb64pe.md)
 - [Coming from QuickBASIC 4.5](coming-from-qb45.md)
+- [Glossary of BASIC terms](glossary.md)
 - [The auto-included constants](appendix-constants.md)
 - [Run-time errors](appendix-errors.md)
 - [Reserved words](appendix-reserved.md)
 - [Metacommands](appendix-metacommands.md)
 - [What is not supported yet](appendix-unsupported.md)
+- [Types](appendix-types.md)
+- [Key codes](appendix-keys.md)
+- [Code page 437](appendix-cp437.md)

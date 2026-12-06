@@ -220,6 +220,25 @@ fn a_compile_error() {
     assert_eq!(result_word(&out, "build_error/good_test.bas:TestGood"), "ok", "{out}");
 }
 
+/// `edition = "next"` beside a test file declares its variables, as in a build of the project (design D3 of
+/// `edition-next`): `x = 1` with no `DIM x` is an error of its test. The front end stops the build before any
+/// toolchain is needed, so the clone is not needed.
+#[test]
+fn the_edition_declares_the_variables_of_a_test() {
+    let dir = tempfile::Builder::new()
+        .prefix("qb64rust-unit-edition-")
+        .tempdir()
+        .unwrap();
+    std::fs::write(dir.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n").unwrap();
+    std::fs::write(dir.path().join("x_test.bas"), "SUB TestX\n    x = 1\nEND SUB\n").unwrap();
+    let o = qb64rust_test_in(dir.path(), &["x_test.bas"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert_eq!(result_word(&out, "x_test.bas:TestX"), "ERROR", "{out}");
+    let d = details(&out, "ERROR", "x_test.bas:TestX");
+    assert!(d.contains("x_test.bas:2:"), "{d}");
+}
+
 // Running a test.
 
 /// "A timeout": `TestLoop` is ended after about 2 seconds and reported as timed out; `TestQuick` still runs.

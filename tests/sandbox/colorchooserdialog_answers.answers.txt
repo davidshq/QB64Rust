@@ -1,0 +1,13 @@
+# The answers to colorchooserdialog_answers.bas, for tools/sandbox/answer.ps1. Every dialog is titled "Color"; a
+# window step waits for one other than the last. The red, green and blue fields' control ids are 706, 707 and 708.
+window Color
+press OK
+window Color
+set 706 10
+set 707 20
+set 708 30
+press OK
+window Color
+press Cancel
+window Color
+press OK

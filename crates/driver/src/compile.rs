@@ -51,6 +51,9 @@ pub struct CompileOptions {
     pub settings: Vec<String>,
     /// The program's fixes.
     pub fixes: Fixes,
+    /// The `[extensions]` default of the program's settings file: in the build's key (design D11 of
+    /// `extensions-switch-enum`). The loader gives it to the files.
+    pub extensions: qb64rust_base::extensions::Extensions,
     /// The lints that are on (spec `compiler/lints`); the warnings of the others are dropped.
     pub lints: Lints,
     /// `--target wasm`; `None` for the host (spec `compiler/cli`, "The target option").
@@ -112,6 +115,11 @@ pub fn build_settings(settings: &[String]) -> Result<build::Settings, String> {
     }
     Ok(out)
 }
+
+/// The message of a build on a platform that is not supported (spec `compiler/platforms`, "Supported platforms"):
+/// the platforms that are, and what works anyway.
+pub const UNSUPPORTED_HOST: &str = "building an executable needs Windows x64, Linux x64 or macOS on Apple silicon \
+                                    (arm64); checking (-z, --dump, -y, lsp) works here";
 
 /// The executable an earlier build left, and its debug symbol file with it, so that a file beside the executable is
 /// never an older build's (spec `compiler/debug-info`). For the wasm target the `.wasm` file beside the `.js` goes
@@ -221,6 +229,7 @@ pub fn compile_exe(
     let mut settings = build_settings(&o.settings).inspect_err(|_| remove_old())?;
     settings.debug = o.debug;
     settings.fixes = o.fixes;
+    settings.extensions = o.extensions;
     for lib in &resolved.libraries {
         settings.libraries.extend(lib.files.iter().cloned());
         settings.link_options.extend(lib.link_options.iter().cloned());
@@ -281,15 +290,13 @@ pub fn compile_exe(
         }
     }
     if !Platform::host_is_supported() {
-        return Err(
-            "building an executable needs Windows x64 or Linux x64; checking (-z, --dump, -y, lsp) works here".into(),
-        );
+        return Err(UNSUPPORTED_HOST.into());
     }
     // The SDK of a wasm build first: without it nothing else of the build is looked for (spec `compiler/toolchain`,
     // "The Emscripten SDK").
     let emsdk = match platform {
         Platform::Wasm => Some(toolchain::find_emsdk(o.emsdk_root.as_deref())?),
-        Platform::Windows | Platform::Linux => None,
+        Platform::Windows | Platform::Linux | Platform::MacOs => None,
     };
     // A named folder that is not QB64pe's is reported before the toolchain is looked for.
     let qb64pe = build::find_root(o.root.as_deref())?;
@@ -382,6 +389,16 @@ pub fn compile_exe(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Spec `compiler/platforms`, "Supported platforms": the message names the three platforms a build runs on. It is
+    /// shown only on another platform, so this test reads the text and not a run.
+    #[test]
+    fn unsupported_host_names_three_platforms() {
+        for platform in ["Windows x64", "Linux x64", "macOS on Apple silicon (arm64)"] {
+            assert!(UNSUPPORTED_HOST.contains(platform), "{platform}");
+        }
+        assert!(UNSUPPORTED_HOST.contains("checking (-z, --dump, -y, lsp) works here"));
+    }
 
     /// Spec `compiler/cli`, "The output of a wasm build", scenario "A failed build": the `.js` and the `.wasm` of an
     /// earlier build are both gone. On the host a `.wasm` beside the executable is not the build's, and stays.

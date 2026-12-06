@@ -76,9 +76,9 @@ change adds or changes alone; at a merge into `main` `just merge` runs the whole
 The current numbers, written by `python tools\legacy_tests\counts.py` (not by hand):
 
 <!-- counts:verification-membership -->
-Of the 4468 programs of `verification\`, `pass.list` names **4394** and `known.list` 74.
+Of the 4575 programs of `verification\`, `pass.list` names **4515** and `known.list` 60.
 
-Of `pass.list`, 132 differ from QB64pe on purpose and are judged by their `diverged\` output.
+Of `pass.list`, 152 differ from QB64pe on purpose and are judged by their `diverged\` output.
 
 | Reason in `known.list` | Programs |
 |---|---|
@@ -91,14 +91,14 @@ Of `pass.list`, 132 differ from QB64pe on purpose and are judged by their `diver
 | `D-050` | 2 |
 | `D-061` | 1 |
 | `D-063` | 1 |
-| `bug` | 2 |
+| `bug` | 6 |
 | `not recorded` | 4 |
-| `not supported yet` | 53 |
+| `not supported yet` | 35 |
 | `recorded elsewhere` | 1 |
 | `varies` | 4 |
 <!-- /counts:verification-membership -->
 
 <!-- counts:verification-results -->
-Last full run: 2026-11-21, compiler build `28d4348528ff`, folding on, `--jobs 8`, 42 min. Of 4475 programs: **4403 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 72 known failures (`target\legacy-tests\results-verification.json`).
-`pass.list` judged in it (`--check-list`): **4394 of 4394** pass.
+Last full run: 2026-12-06, compiler build `92ec35a74eae`, folding on, `--jobs 8`, 23 min. Of 4584 programs: **4526 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 58 known failures (`target\legacy-tests\results-verification.json`).
+`pass.list` judged in it (`--check-list`): **4515 of 4515** pass.
 <!-- /counts:verification-results -->

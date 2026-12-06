@@ -4,6 +4,51 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## 0.5.0
+
+- **Editions: `edition = "next"` for the modern language.** `edition` under `[project]` in `qb64rust.toml` names
+  the language a project is written in. `"next"` turns on every fix, the language extensions of `QB64RUST`, UTF-8
+  source files, and declared variables: the program is checked as if it began with `OPTION _EXPLICIT`. `"qb64pe"`,
+  the default, is QB64pe 4.7.0's language, so a project without the line builds as before. The file's
+  `[fixes]`, `[extensions]`, `encoding` and the new `explicit = true|false` go over the edition. On the command
+  line, `--edition next|qb64pe` replaces the file's `edition`, and `qb64rust --list-editions` lists the editions.
+  What `next` turns on may grow in later releases; this changelog will say when. `qb64rust init` in an empty
+  folder now writes `edition = "next"`, and takes `--edition` (manual, "The settings file"; reference, chapter
+  "Editions").
+- **macOS on Apple silicon.** `qb64rust-macos-arm64-<version>.tar.gz` builds, runs and debugs programs on a Mac
+  with an M1 or later, with Apple's `clang++` from the Xcode Command Line Tools (`xcode-select --install`); nothing
+  is downloaded. A program behaves as QB64pe's macOS build of it: `_OS$` is `[MACOSX][LINUX][64BIT][ARM]`, `$IF
+  LINUX` and `$IF MAC` are both true, a `_FLOAT` holds what a `DOUBLE` holds, and `DECLARE LIBRARY` finds
+  `.dylib` files. `SINGLE` and `DOUBLE` arithmetic gives the digits it gives on Windows and Linux. The download is
+  not signed by Apple: after unpacking it, run `xattr -dr com.apple.quarantine` on its folder (MANUAL, "On
+  macOS"). An Intel Mac is not supported.
+- **Language extensions, and the first one: `ENUM`, a checked type.** A file turns an extension on with a line
+  `$EXTENSIONS:ENUM`, and a project with `[extensions]` in `qb64rust.toml`. An `ENUM` block names its members,
+  written `Hue.Red`. Giving an enum a plain number or another enum's value is a compile error, and so is a
+  `SELECT CASE` that misses a member and has no `CASE ELSE`. `ENUMNAME$`, `ENUMVALID` and `FOR EACH c IN Hue`
+  work on them. QB64pe cannot build a file that uses an extension (reference, chapters "Language extensions" and
+  "Enums").
+- **`hides-shared` reports more locals.** A `DIM` in a SUB of another type under the plain name of a `DIM SHARED`
+  variable (`DIM score` beside `DIM SHARED score AS LONG`) now gets the warning, and so does a local array of
+  another type than a `DIM SHARED` array, as "a new local array" (reference, chapter "Lints").
+- **The lint warning `sets-clock`.** `DATE$ =` and `TIME$ =`, which set the computer's clock in QuickBASIC 4.5,
+  do nothing in QB64, and QB64pe says nothing. The warning now points at each one (MANUAL, "Warnings about likely
+  mistakes").
+- **QuickBASIC's `CDECL` and `BYVAL` in a `DECLARE` line.** `DECLARE SUB s CDECL (x AS INTEGER)` and
+  `DECLARE SUB s (BYVAL x AS INTEGER)` now build, as in QB64pe, which ignores such a line. Both mean nothing:
+  the `SUB` takes its arguments as its own line says (reference, `DECLARE`).
+- **A cookbook, the first part of a guide beside the reference.** 28 short recipes, one task each: read a line or
+  a number, a menu, the arrow keys, files, a high score, a window, shapes, a picture, a sprite without flicker, a
+  game loop, sound, sorting, splitting, records, random numbers, formatting, time and errors. Each recipe's program
+  is compiled and run by the tests and compared with QB64pe's (`docs\guide\README.md`).
+- **A tutorial for someone who has never programmed.** Ten chapters, read in order, build a maze game, Gem Hunt:
+  `PRINT`, variables, `IF`, loops, a window, keys, arrays and `DATA`, `SUB` and `FUNCTION`, a user type, and a file
+  of best scores. Every program a chapter shows runs in the tests and is compared with QB64pe's, and the last one
+  is played through all three mazes (`docs\guide\tutorial\`).
+- **A glossary of BASIC terms** in the reference, for readers new to BASIC (`docs\reference\glossary.md`).
+- **`qb64rust serve` keeps serving when nothing reads its output.** Before, `qb64rust serve | head -1` ended the
+  server as soon as `head` stopped reading, with "Broken pipe".
+
 ## 0.4.0
 
 - **The wasm target (experimental).** `qb64rust -x --target wasm game.bas` builds a window program for a web page,

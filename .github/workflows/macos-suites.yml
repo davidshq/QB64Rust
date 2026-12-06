@@ -5,11 +5,24 @@
 # Modes:
 #   probe   builds qb64pe at the reference commit (tools/macos/build_qb64pe.sh), notes the runner's macOS, Xcode
 #           and tools, then builds each .bas file named in `list` with qb64pe and runs it for at most 30 seconds.
-#           Its output and any file it writes beside itself (a _SAVEIMAGE picture) are kept.
+#           Its output and any file it writes beside itself (a _SAVEIMAGE picture) are kept; one still running
+#           after 10 seconds also gets a screenshot (screen.png) and a sample of its threads (sample.txt).
 #   record  builds qb64pe and records `suite` with it (run_legacy_tests.py --record); `list` holds the runner's
 #           further arguments (program names, --list <file>, --platform <platform>). Keeps every recording the run
 #           added or changed.
-#   run     builds qb64rust (release) and judges `suite` with it; `list` as for record.
+#   run     builds qb64rust (release) and judges `suite` with it; `list` as for record. The compile and qbasic
+#           suites take their programs from a clone of QB64pe at the reference commit (task 6.4 of m8-macos).
+#           On this runner both take the platform `macos` (task 6.1 of m8-macos): record writes `.macos.*` files
+#           only where QB64pe's result differs from what Linux's files give, and run judges by them, else by Linux's.
+#   tsan    as run, with libqb and each program built with ThreadSanitizer (-fsanitize=thread, through make's
+#           CXXFLAGS, CFLAGS and CXXLIBS); its reports go to tsan/ in the artifact, not into the programs' output
+#           (task 6.5 and design D8 of m8-macos). For the slice list: suite corpus, list --list tests/corpus/slice.list.
+#   library-lines  builds qb64pe, the v37 libraries and qb64rust, and compares the library lines of their -z C++
+#           for each verification program that declares a library (tools/macos/library_lines.py; task 4.3).
+#   pixel-format  builds and runs tools/macos/pixel_format.c: which OpenGL pixel formats the runner offers.
+#   wasm    installs the pinned Emscripten SDK with emsdk, builds qb64rust (release), builds a console program for
+#           --target wasm and runs it with the SDK's Node (task 8.4 of m8-macos); with a `list`, also judges
+#           `suite` with --platform wasm and those arguments.
 #
 # The artifact holds the logs and the files. Before a file from it goes into the repository, it is scanned for the
 # runner's home folder and host name (CLAUDE.md, human rule 2).
@@ -19,9 +32,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: probe, record or run
+        description: probe, record, run, tsan, library-lines, pixel-format or wasm
         type: choice
-        options: [probe, record, run]
+        options: [probe, record, run, tsan, library-lines, pixel-format, wasm]
         default: probe
       suite:
         description: the runner's suite (record and run)
@@ -30,6 +43,10 @@ on:
         default: verification
       list:
         description: probe, the .bas files; record and run, the runner's further arguments
+        type: string
+        default: ""
+      qb64pe_flags:
+        description: probe and record, settings given to qb64pe before its own arguments (-f:ExtraCppFlags=...)
         type: string
         default: ""
 
@@ -42,6 +59,10 @@ jobs:
     timeout-minutes: 120
     env:
       OUT: ${{ github.workspace }}/macos-out
+    # bash with pipefail: with no shell named, a step's `... | tee` would report tee's exit code, not the runner's.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
@@ -61,12 +82,42 @@ jobs:
             xcrun --find lldb-dap || echo "no lldb-dap"
           } 2>&1 | tee "$OUT/runner.txt"
 
+      - name: Ask for OpenGL pixel formats
+        if: inputs.mode == 'pixel-format'
+        run: |
+          clang -o "$RUNNER_TEMP/pixel_format" tools/macos/pixel_format.c -framework OpenGL
+          "$RUNNER_TEMP/pixel_format" 2>&1 | tee "$OUT/pixel-format.txt"
+
       - name: Build QB64pe at the reference commit
-        if: inputs.mode != 'run'
+        if: inputs.mode == 'probe' || inputs.mode == 'record' || inputs.mode == 'library-lines'
         run: |
           bash tools/macos/build_qb64pe.sh "$RUNNER_TEMP/qb64pe" || status=$?
           cp "$RUNNER_TEMP/qb64pe/build.log" "$OUT/qb64pe-build.log" || true
           exit ${status:-0}
+
+      # The programs of the compile and qbasic suites are the clone's (tests/compile_tests, tests/qbasic_testcases),
+      # as in rust.yml on Windows; a judge needs no built qb64pe, so only the commit libqb/SOURCE.md names.
+      - name: Clone QB64pe at the reference commit
+        if: (inputs.mode == 'run' || inputs.mode == 'tsan') && (inputs.suite == 'compile' || inputs.suite == 'qbasic' || inputs.suite == 'all')
+        run: |
+          commit="$(sed -n 's/^Commit: `\([0-9a-f]*\)`.*/\1/p' libqb/SOURCE.md)"
+          git clone --quiet --no-checkout https://github.com/QB64-Phoenix-Edition/QB64pe.git "$RUNNER_TEMP/qb64pe-src"
+          git -C "$RUNNER_TEMP/qb64pe-src" -c advice.detachedHead=false checkout --quiet "$commit"
+
+      # Probe and record start qb64pe through this script, which puts the input qb64pe_flags first. It is named
+      # qb64pe, in a folder of its own, because the test runner knows the old compiler by that name.
+      - name: Start QB64pe with the flags asked for
+        if: inputs.mode == 'probe' || inputs.mode == 'record'
+        env:
+          FLAGS: ${{ inputs.qb64pe_flags }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/qb64pe-run"
+          {
+            echo '#!/bin/bash'
+            echo "exec \"$RUNNER_TEMP/qb64pe/qb64pe\" $FLAGS \"\$@\""
+          } > "$RUNNER_TEMP/qb64pe-run/qb64pe"
+          chmod +x "$RUNNER_TEMP/qb64pe-run/qb64pe"
+          tee "$OUT/qb64pe-run.txt" < "$RUNNER_TEMP/qb64pe-run/qb64pe"
 
       - name: Build and run the programs with QB64pe
         if: inputs.mode == 'probe'
@@ -84,43 +135,121 @@ jobs:
               shutil.copy(src, work / src.name)
               exe = work / src.stem
               print(f"== {name}", flush=True)
-              build = subprocess.run([str(qb / "qb64pe"), "-x", str(work / src.name), "-o", str(exe)],
+              build = subprocess.run([os.environ["RUNNER_TEMP"] + "/qb64pe-run/qb64pe", "-x", str(work / src.name), "-o", str(exe)],
                                      cwd=qb, capture_output=True, text=True)
               (work / "compile.txt").write_text(build.stdout + build.stderr)
               print(f"compile exit {build.returncode}", flush=True)
               if not exe.exists():
+                  # The C++ compiler's own messages, which qb64pe only points to.
+                  log = qb / "internal" / "temp" / "compilelog.txt"
+                  if log.is_file():
+                      shutil.copy(log, work / "compilelog.txt")
                   continue
-              try:
-                  run = subprocess.run([str(exe)], cwd=work, capture_output=True, text=True, timeout=30)
-                  (work / "stdout.txt").write_text(run.stdout)
-                  (work / "stderr.txt").write_text(run.stderr)
-                  print(f"run exit {run.returncode}", flush=True)
-              except subprocess.TimeoutExpired:
-                  print("run timed out after 30 seconds", flush=True)
+              # A program still running after 10 seconds gets a picture of the whole screen (screencapture) and
+              # a record of where each of its threads is (sample), then 20 seconds more before it is killed.
+              with open(work / "stdout.txt", "w") as so, open(work / "stderr.txt", "w") as se:
+                  proc = subprocess.Popen([str(exe)], cwd=work, stdout=so, stderr=se)
+                  try:
+                      proc.wait(timeout=10)
+                  except subprocess.TimeoutExpired:
+                      subprocess.run(["screencapture", "-x", str(work / "screen.png")])
+                      subprocess.run(["sample", str(proc.pid), "3", "-file", str(work / "sample.txt")],
+                                     capture_output=True)
+                      try:
+                          proc.wait(timeout=20)
+                      except subprocess.TimeoutExpired:
+                          proc.kill()
+                          proc.wait()
+                          print("run killed after 30 seconds", flush=True)
+                  print(f"run exit {proc.returncode}", flush=True)
               exe.unlink()
           EOF
+
+      # The libraries the v37 programs declare, built with Apple's clang (task 4.3 of m8-macos); git-ignored.
+      - name: Build the v37 libraries
+        if: inputs.mode == 'library-lines' || ((inputs.mode == 'record' || inputs.mode == 'run' || inputs.mode == 'tsan') && (inputs.suite == 'verification' || inputs.suite == 'all'))
+        run: |
+          python3 verification/v37_lib/build_libs.py 2>&1 | tee "$OUT/v37-libs.txt"
+          # Plain nm of each library, as the compilers read it on macOS (task 4.2 of m8-macos).
+          for f in verification/libv37*; do echo "== $f"; nm "$f"; done 2>&1 | tee "$OUT/v37-nm.txt"
 
       - name: Record with QB64pe
         if: inputs.mode == 'record'
         env:
           SUITE: ${{ inputs.suite }}
           LIST: ${{ inputs.list }}
+        # --record is the corpus's; the verification suite records whenever the compiler is qb64pe. The runner
+        # records with one job only.
         run: |
-          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --record --qb-root "$RUNNER_TEMP/qb64pe" --qb64 "$RUNNER_TEMP/qb64pe/qb64pe" --jobs 3 $LIST 2>&1 | tee "$OUT/record.txt" || true
+          record=""
+          [ "$SUITE" = corpus ] && record="--record"
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" $record --qb-root "$RUNNER_TEMP/qb64pe" --qb64 "$RUNNER_TEMP/qb64pe-run/qb64pe" --jobs 1 $LIST 2>&1 | tee "$OUT/record.txt" || true
           git status --porcelain --untracked-files=all -- verification tests | tee "$OUT/changed.txt"
           git status --porcelain --untracked-files=all -z -- verification tests | tr '\0' '\n' | cut -c4- | while read -r f; do
             [ -f "$f" ] && mkdir -p "$OUT/files/$(dirname "$f")" && cp "$f" "$OUT/files/$f"
           done
 
       - name: Judge with qb64rust
-        if: inputs.mode == 'run'
+        if: inputs.mode == 'run' || inputs.mode == 'tsan'
         env:
+          MODE: ${{ inputs.mode }}
           SUITE: ${{ inputs.suite }}
           LIST: ${{ inputs.list }}
         run: |
           rustup toolchain install
           cargo build --release --locked
-          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt"
+          qb=""
+          [ -d "$RUNNER_TEMP/qb64pe-src" ] && qb="--qb-root $RUNNER_TEMP/qb64pe-src"
+          # After cargo, whose C dependencies must not take the flags. make starts these three from the environment
+          # and adds libqb's own (libqb/Makefile: CXXFLAGS += ...), so libqb and the program are both instrumented.
+          # A report goes to a file of its own, and the program's exit status stays its own.
+          if [ "$MODE" = tsan ]; then
+            mkdir -p "$OUT/tsan"
+            export CXXFLAGS=-fsanitize=thread CFLAGS=-fsanitize=thread CXXLIBS=-fsanitize=thread
+            export TSAN_OPTIONS="log_path=$OUT/tsan/report exitcode=0 halt_on_error=0"
+          fi
+          python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --qb64 target/release/qb64rust $qb --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt" || status=$?
+          [ "$MODE" = tsan ] && echo "$(ls "$OUT/tsan" | wc -l) ThreadSanitizer reports" | tee -a "$OUT/run.txt"
+          # The runner's text files of each program (what the compiler printed, the program's output), so that a
+          # failure shows why; the executables are left out.
+          (cd target/legacy-tests && find . -name '*.txt' -size +0 -print0 | xargs -0 tar czf "$OUT/results.tgz") || true
+          exit ${status:-0}
+
+      # Each verification program that declares a library, by both compilers' -z (task 4.3 of m8-macos).
+      - name: Compare the library lines
+        if: inputs.mode == 'library-lines'
+        run: |
+          rustup toolchain install
+          cargo build --release --locked
+          grep -l -i -E '^[[:space:]]*DECLARE[[:space:]]+((CUSTOMTYPE|DYNAMIC|STATIC)[[:space:]]+)?LIBRARY' verification/*.bas > "$RUNNER_TEMP/library-programs.txt"
+          python3 tools/macos/library_lines.py --qb64pe "$RUNNER_TEMP/qb64pe/qb64pe" --qb64rust target/release/qb64rust $(cat "$RUNNER_TEMP/library-programs.txt") 2>&1 | tee "$OUT/library-lines.txt"
+
+      # The release EMSDK_RELEASE names (crates/driver/src/toolchain.rs), read from there so that the two agree.
+      - name: Build and run for the wasm target
+        if: inputs.mode == 'wasm'
+        env:
+          SUITE: ${{ inputs.suite }}
+          LIST: ${{ inputs.list }}
+        run: |
+          set -eo pipefail
+          release=$(sed -n 's/^pub const EMSDK_RELEASE: &str = "\(.*\)";/\1/p' crates/driver/src/toolchain.rs)
+          git clone --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          (cd "$RUNNER_TEMP/emsdk" && ./emsdk install "$release" && ./emsdk activate "$release") 2>&1 | tee "$OUT/emsdk.txt"
+          export QB64RUST_EMSDK_ROOT="$RUNNER_TEMP/emsdk"
+          rustup toolchain install
+          cargo build --release --locked
+          # A console program: a window program is built for a browser page (-sENVIRONMENT=web,worker), which Node
+          # cannot run ("Worker is not defined", the run of 2026-12-05).
+          mkdir "$RUNNER_TEMP/hello"
+          printf '%s\n' '$CONSOLE:ONLY' 'PRINT "Hello, world!"' 'SYSTEM' > "$RUNNER_TEMP/hello/hello.bas"
+          target/release/qb64rust -x --target wasm "$RUNNER_TEMP/hello/hello.bas" -o "$RUNNER_TEMP/hello/hello.js" 2>&1 | tee "$OUT/wasm-hello.txt"
+          node=$(ls "$RUNNER_TEMP"/emsdk/node/*/bin/node | head -1)
+          "$node" "$RUNNER_TEMP/hello/hello.js" > "$RUNNER_TEMP/hello/out.txt" 2>&1
+          tee -a "$OUT/wasm-hello.txt" < "$RUNNER_TEMP/hello/out.txt"
+          grep -q "Hello, world!" "$RUNNER_TEMP/hello/out.txt"
+          if [ -n "$LIST" ]; then
+            python3 tools/legacy_tests/run_legacy_tests.py --suite "$SUITE" --platform wasm --qb64 target/release/qb64rust --jobs 3 $LIST 2>&1 | tee "$OUT/run.txt"
+          fi
 
       - uses: actions/upload-artifact@v7
         if: always()

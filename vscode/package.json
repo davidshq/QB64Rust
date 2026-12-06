@@ -2,7 +2,7 @@
   "name": "qb64rust",
   "displayName": "QB64 (qb64rust)",
   "description": "QB64 language support: highlighting, live errors, check, build, run and debug with the new compiler qb64rust (bundled), formatting with QB64pe.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "qb64rust",
   "license": "MIT",
   "repository": {
@@ -120,6 +120,11 @@
           "type": "boolean",
           "default": true,
           "description": "Check the program with the compiler (C++ generation only, no build) when a file is saved."
+        },
+        "qb64rust.checkWhileTyping": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show syntax errors as you type. When off, errors come only from a check: when a file is saved (`#qb64rust.checkOnSave#`) or by **QB64: Check Program**, as QB64pe's IDE does with its checking turned off."
         },
         "qb64rust.checkTimeoutSeconds": {
           "type": "number",
@@ -349,9 +354,28 @@
         "command": "qb64rust.convertTabs",
         "title": "Turn Tabs into Spaces",
         "category": "QB64"
+      },
+      {
+        "command": "qb64rust.help",
+        "title": "Open the Reference Page of the Word at the Cursor",
+        "category": "QB64"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "qb64rust.help",
+        "key": "shift+f1",
+        "when": "editorTextFocus && editorLangId == qb64rust"
       }
     ],
     "menus": {
+      "editor/context": [
+        {
+          "command": "qb64rust.help",
+          "when": "editorLangId == qb64rust",
+          "group": "navigation@100"
+        }
+      ],
       "commandPalette": [
         {
           "command": "qb64rust.build",
@@ -387,6 +411,10 @@
         },
         {
           "command": "qb64rust.convertTabs",
+          "when": "editorLangId == qb64rust"
+        },
+        {
+          "command": "qb64rust.help",
           "when": "editorLangId == qb64rust"
         },
         {
@@ -534,8 +562,10 @@
     "vscode:prepublish": "npm run compile",
     "package": "npm run stage && vsce package --target win32-x64",
     "package:linux": "npm run stage:linux && vsce package --target linux-x64",
+    "package:macos": "npm run stage:macos && vsce package --target darwin-arm64",
     "stage": "python scripts/stage_bundle.py",
-    "stage:linux": "python3 scripts/stage_bundle.py --target linux-x64"
+    "stage:linux": "python3 scripts/stage_bundle.py --target linux-x64",
+    "stage:macos": "python3 scripts/stage_bundle.py --target darwin-arm64"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

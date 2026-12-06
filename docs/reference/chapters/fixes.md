@@ -41,6 +41,10 @@ all = true
 run-in-procedure = false
 ```
 
+A project in the edition `next` has every fix on when it has no `[fixes]` table; the table's `all` replaces that
+default, and a single fix's key goes over both ([Editions](editions.md)).
+<!-- src: compiler/fixes "Default off"; compiler/editions "What the next edition turns on" -->
+
 On the command line, `--fixes on` or `--fixes off` replaces the file's whole set, and each `--fix <name>=on` or
 `--fix <name>=off` then sets one fix. `--no-settings` leaves the file unread.
 <!-- src: compiler/fixes "Command-line fixes" -->

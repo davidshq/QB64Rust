@@ -26,6 +26,11 @@ After the first call, closing the window or Ctrl+Break gives QB64pe's value for 
 program.
 <!-- src: language/console-and-window "_EXIT" -->
 
+The value is a set of bits: 1 when the window's close button was clicked, or Alt+F4 pressed on Windows; 2 when
+Ctrl+Break was pressed; 3 when both happened. A call that gives a value other than 0 clears it, so the next call
+gives 0 until another request comes.
+<!-- src: read: libqb\internal\c\libqb.cpp:21977-21984; libqb\internal\c\libqb\src\keyboard.cpp:1528-1550; libqb\internal\c\libqb.cpp:27213-27216 -->
+
 ## Errors
 
 - `_EXIT` as a statement, and with an argument, are compile errors.

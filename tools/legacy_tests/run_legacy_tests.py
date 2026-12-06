@@ -172,7 +172,7 @@ Speed (corpus and compile suites; the C++ build is most of each program's time):
     Makefile, the options and every file of the clone's internal/c that no build writes, by size
     and time); the program is still compiled by qb64rust, run and compared. For local runs (e.g.
     target/build-cache, about 2.4 MB per program); CI builds every program. At the run's end the
-    entries used longest ago are removed down to --build-cache-limit GB (default 20)
+    entries used longest ago are removed down to --build-cache-limit GB (default 10)
   * a run of qb64rust compiles with a copy of it, made at its start under target/test-bin/<hash>
     (compiler_copy.py), so that a build during the run changes nothing the run reads; the line
     "[compiler] <path> sha256 <hash> started <time>" names it, and the results file names the
@@ -236,8 +236,10 @@ VERIFICATION_RUN_TIMEOUT = 60
 # What holds the new compiler to the verification programs (tests/verification/README.md): pass.list, known.list
 # and the sidecars divergences/<name>.divergences and normalize/<name>.normalize.
 VERIFICATION_LISTS = Path(__file__).resolve().parents[2] / "tests" / "verification"
+# macOS (OpenSpec change m8-macos, design D6): judged by its own sidecars, else Linux's, else the shared recording.
+MACOS = "macos"
 # The platform a run judges by (--platform, OpenSpec change m7-linux, design D6): the host by default.
-HOST_PLATFORM = "windows" if os.name == "nt" else "linux"
+HOST_PLATFORM = "windows" if os.name == "nt" else (MACOS if sys.platform == "darwin" else "linux")
 # The extension of a program's executable on the host: none off Windows, as qb64pe and qb64rust name them
 # there (qb64pe on Linux drops an ".exe" given with -o).
 EXE = ".exe" if os.name == "nt" else ""
@@ -248,6 +250,13 @@ PLATFORM_SUFFIXES = (".out.txt", ".output", ".err")
 # The known list of a suite on Linux beside its folder (same format as tests/verification/known.list):
 # <name><TAB><reason>, where a reason starting with "windows" skips the program there.
 LINUX_KNOWN = "known.linux.list"
+# The known list of a suite on macOS, beside its known.linux.list, in the same format: on macOS it adds to the Linux
+# list, as known.wasm.list does for the wasm target.
+MACOS_KNOWN = "known.macos.list"
+# The verification programs whose QB64pe macOS result is not recorded: this compiler gives the Windows and Linux result
+# there, which its run on macOS is judged by (m8-macos task 6.3; the user, 2026-12-05). <name><TAB><cause>, as
+# known.list. --record --platform macos writes no .macos.out.txt for them.
+MACOS_UNRECORDED = "unrecorded.macos.list"
 # The wasm target (OpenSpec change wasm-console, design D7): built with `--target wasm` into <name>.js and
 # <name>.wasm, run by the Emscripten SDK's Node, and judged as Linux, by Linux's recordings and lists.
 WASM = "wasm"
@@ -333,6 +342,12 @@ def judged_as(platform: str) -> str:
     return "linux" if platform == WASM else platform
 
 
+def is_unix(platform: str) -> bool:
+    """Whether libqb takes its Unix branches on platform, so that Linux's rules judge it: Linux, the wasm target
+    and macOS, which the old compiler treats as Linux (design D6 of m8-macos)."""
+    return judged_as(platform) in ("linux", MACOS)
+
+
 def exe_path(folder: Path, name: str, platform: str) -> Path:
     """The file a build writes: <name>.js for the wasm target (its .wasm file beside it), else the executable."""
     return folder / f"{name}.js" if platform == WASM else folder / f"{name}{EXE}"
@@ -399,8 +414,8 @@ def run_line(exe: Path, platform: str) -> list[str]:
 
 
 def platform_neutral(data: bytes, platform: str) -> bytes:
-    """A program's output with LINUX_WORDS made Windows' on Linux; as it is on Windows."""
-    if judged_as(platform) == "linux":
+    """A program's output with LINUX_WORDS made Windows' on Linux and macOS; as it is on Windows."""
+    if is_unix(platform):
         for linux, windows in LINUX_WORDS:
             data = data.replace(linux, windows)
     return data
@@ -409,7 +424,7 @@ def platform_neutral(data: bytes, platform: str) -> bytes:
 def exit_code_on(platform: str, code: int) -> int:
     """The exit code a process ending with a recorded code reports on platform: on Linux its low 8 bits
     (END -1, recorded as Windows' 4294967295, ends with 255), so that one .exitcode holds for both."""
-    return code & 0xFF if judged_as(platform) == "linux" else code
+    return code & 0xFF if is_unix(platform) else code
 
 
 def platform_of(args) -> str:
@@ -417,23 +432,47 @@ def platform_of(args) -> str:
     return getattr(args, "platform", None) or HOST_PLATFORM
 
 
-def linux_sidecar(path: Path) -> Path:
-    """<name>.linux.<ext> for a recording <name>.<ext> (.output, .err, .out.txt)."""
+def platform_sidecar(path: Path, platform: str) -> Path:
+    """<name>.<platform>.<ext> for a recording <name>.<ext> (.output, .err, .out.txt)."""
     for suffix in PLATFORM_SUFFIXES:
         if path.name.endswith(suffix):
-            return path.with_name(path.name[: -len(suffix)] + ".linux" + suffix)
+            return path.with_name(f"{path.name[: -len(suffix)]}.{platform}{suffix}")
     raise ValueError(f"no platform sidecar for {path.name}")
 
 
+def linux_sidecar(path: Path) -> Path:
+    """<name>.linux.<ext> for a recording <name>.<ext> (.output, .err, .out.txt)."""
+    return platform_sidecar(path, "linux")
+
+
+def sidecar_platforms(platform: str) -> tuple[str, ...]:
+    """The sidecars a run on platform reads, first first: on macOS its own then Linux's (design D6 of m8-macos), on
+    Linux and the wasm target Linux's, on Windows none."""
+    return {"linux": ("linux",), MACOS: (MACOS, "linux")}.get(judged_as(platform), ())
+
+
+# The platform whose files a recording on Linux or macOS is compared with: a sidecar is written only where the result
+# differs from what would be read without it.
+BELOW = {"linux": "windows", MACOS: "linux"}
+
+
+def judged_pair(path: Path, other: Path | None, platform: str) -> tuple[Path, Path | None]:
+    """path and other (a program's .output and .err, in either order) as platform reads them: the sidecars of the
+    first platform of sidecar_platforms with a sidecar of either kind, so that the shared file of the other kind is
+    not read; else the shared files."""
+    for p in sidecar_platforms(platform):
+        side, other_side = platform_sidecar(path, p), platform_sidecar(other, p) if other else None
+        if side.is_file() or (other_side and other_side.is_file()):
+            return side, other_side
+    return path, other
+
+
 def expected_file(path: Path, platform: str) -> Path:
-    """The recording a program is judged by on platform: on Linux its Linux sidecar when there is one,
-    else the recording shared by both platforms; on Windows always the shared one (the Linux files are
-    never read there). The wasm target is judged as Linux (judged_as)."""
-    if judged_as(platform) == "linux":
-        sidecar = linux_sidecar(path)
-        if sidecar.is_file():
-            return sidecar
-    return path
+    """The recording a program is judged by on platform: on macOS its macOS sidecar, else its Linux sidecar, on Linux
+    its Linux sidecar, when there is one; else the recording shared by all platforms. On Windows always the shared
+    one (the sidecars are never read there), and Linux never reads a macOS file. The wasm target is judged as Linux
+    (judged_as)."""
+    return judged_pair(path, None, platform)[0]
 
 
 def load_linux_list(path: Path, suite: str) -> dict[str, str]:
@@ -471,11 +510,11 @@ def reason_word(reason: str) -> str:
 
 def skipped_on(platform: str, reason: str) -> bool:
     """A program of a Linux list whose reason starts with "windows" needs Windows: skipped, not run, on Linux and on
-    the wasm target. On the wasm target so is one of known.wasm.list whose reason is in WASM_SKIPPED."""
+    the wasm target and macOS. On the wasm target so is one of known.wasm.list whose reason is in WASM_SKIPPED."""
     word = reason_word(reason)
     if platform == WASM and word in WASM_SKIPPED:
         return True
-    return judged_as(platform) == "linux" and word == "windows"
+    return is_unix(platform) and word == "windows"
 
 
 # Set by check's steps in the suites VM (tools/check/check.py): network programs run there.
@@ -530,15 +569,24 @@ def host_skip(suite: str, bas: Path, env=os.environ, windows: bool = os.name == 
 
 
 def equal_sidecars(roots: list[Path]) -> list[Path]:
-    """The Linux sidecars under roots that equal their shared recording byte for byte: each should be
-    deleted (spec testing/golden-corpus, "A Linux file equal to the shared one")."""
+    """The Linux and macOS sidecars under roots that equal byte for byte the file read without them (a Linux
+    sidecar's shared recording; a macOS sidecar's Linux sidecar, or with none its shared recording): each should be
+    deleted (spec testing/golden-corpus, "A Linux file equal to the shared one", "A macOS file that adds nothing").
+    The file below is found as a run reads it (judged_pair): a Linux sidecar of the other kind stands for Linux's
+    result, so a macOS .output is not compared with the shared .output when Linux has a .linux.err."""
+    other_kind = {".output": ".err", ".err": ".output"}
     found = []
     for root in roots:
-        for suffix in PLATFORM_SUFFIXES:
-            for sidecar in sorted(root.rglob(f"*.linux{suffix}")):
-                shared = sidecar.with_name(sidecar.name.replace(".linux" + suffix, suffix))
-                if shared.is_file() and shared.read_bytes() == sidecar.read_bytes():
-                    found.append(sidecar)
+        for platform in ("linux", MACOS):
+            for suffix in PLATFORM_SUFFIXES:
+                for sidecar in sorted(root.rglob(f"*.{platform}{suffix}")):
+                    shared = sidecar.with_name(sidecar.name.replace(f".{platform}{suffix}", suffix))
+                    other = None
+                    if suffix in other_kind:
+                        other = shared.with_name(shared.name[: -len(suffix)] + other_kind[suffix])
+                    below = judged_pair(shared, other, BELOW[platform])[0]
+                    if below.is_file() and below.read_bytes() == sidecar.read_bytes():
+                        found.append(sidecar)
     return found
 
 
@@ -1714,18 +1762,16 @@ def write_expected(path: Path, data: bytes, other: Path) -> str:
 def platform_expected(out_file: Path, err_file: Path, platform: str) -> tuple[Path, Path]:
     """The .output and .err a program is judged by on platform (spec testing/golden-corpus, "Recordings
     per platform"): on Linux a Linux sidecar of either kind stands for the program's recording, so
-    that the shared file of the other kind is not read; else the shared files. The wasm target is judged as
-    Linux (judged_as)."""
-    if judged_as(platform) == "linux":
-        out_side, err_side = linux_sidecar(out_file), linux_sidecar(err_file)
-        if out_side.is_file() or err_side.is_file():
-            return out_side, err_side
-    return out_file, err_file
+    that the shared file of the other kind is not read; on macOS a macOS sidecar of either kind, else a Linux one;
+    else the shared files. The wasm target is judged as Linux (judged_as)."""
+    out_side, err_side = judged_pair(out_file, err_file, platform)
+    assert err_side is not None
+    return out_side, err_side
 
 
 def same_as_recorded(path: Path, data: bytes) -> bool:
     """Whether data is what the recording at path holds, as a run is judged against it: .output by
-    norm_output, .err by norm_text, any other file byte for byte."""
+    norm_output (.out.txt too), .err by norm_text, any other file byte for byte."""
     if not path.is_file():
         return False
     old = path.read_bytes()
@@ -1734,25 +1780,25 @@ def same_as_recorded(path: Path, data: bytes) -> bool:
     if path.name.endswith(".err"):
         return norm_text(old) == norm_text(data)
     if path.name.endswith(".out.txt"):
-        # As write_recorded leaves a recorded verification file alone.
-        return old == data or (
-            git_sees_text(old) and git_sees_text(data) and old.replace(b"\r\n", b"\n") == data.replace(b"\r\n", b"\n")
-        )
+        # As verification_test compares them, CRLF as LF: a file git keeps byte for byte (one with a NUL) is
+        # stored with Windows' CRLF, and the same text with LF adds nothing for the judge.
+        return norm_output(old) == norm_output(data)
     return old == data
 
 
-def write_linux_expected(path: Path, data: bytes, other: Path | None = None) -> str:
-    """--record --platform linux (spec testing/golden-corpus, "Recording on Linux"): the Linux sidecar of
-    the shared recording path holds data only where data is not what path holds; a sidecar the result no
-    longer needs is removed, and so is the other kind's sidecar. The shared files are never written.
-    Returns what changed ("" if nothing did)."""
+def write_platform_expected(path: Path, data: bytes, other: Path | None = None, platform: str = "linux") -> str:
+    """--record --platform linux or macos (spec testing/golden-corpus, "Recording on Linux", "Recording on
+    macOS"): the platform's sidecar of the shared recording path holds data only where data is not what would be
+    read without it (on Linux path, on macOS what Linux reads); a sidecar the result no longer needs is removed,
+    and so is the other kind's sidecar. The shared files and Linux's are never written on macOS, nor the shared
+    ones on Linux. Returns what changed ("" if nothing did)."""
     changes = []
-    other_side = linux_sidecar(other) if other else None
+    other_side = platform_sidecar(other, platform) if other else None
     if other_side and other_side.is_file():
         other_side.unlink()
         changes.append(f"removed {other_side.name}")
-    sidecar = linux_sidecar(path)
-    if same_as_recorded(path, data):
+    sidecar = platform_sidecar(path, platform)
+    if same_as_recorded(judged_pair(path, other, BELOW[platform])[0], data):
         if sidecar.is_file():
             sidecar.unlink()
             changes.append(f"removed {sidecar.name}")
@@ -1989,11 +2035,11 @@ def corpus_test(
     src = script[0] if script else bas
     prog = src.stem
     platform = platform_of(args)
-    # The shared recordings, which a recording on Linux never writes, and the ones the program is
-    # judged by on this platform (Linux sidecars where there are some).
+    # The shared recordings, which a recording on Linux or macOS never writes, and the ones the program is
+    # judged by on this platform (its sidecars where there are some).
     shared_err, shared_out = tdir / f"{name}.err", tdir / f"{name}.output"
     out_file, err_file = platform_expected(shared_out, shared_err, platform)
-    linux_record = args.record and platform == "linux"
+    linux_record = args.record and platform in BELOW
     wasm = platform == WASM
     norun = (tdir / f"{name}.norun").is_file()
     present = [p.suffix for p in (out_file, err_file) if p.is_file()]
@@ -2177,7 +2223,7 @@ def corpus_test(
                 if why:
                     return fail("record", f"not recorded: {why}")
             if linux_record:
-                return passed(write_linux_expected(shared_err, got, shared_out))
+                return passed(write_platform_expected(shared_err, got, shared_out, platform))
             return passed(write_expected(err_file, got, out_file))
         if kind != "error":
             return fail("compile", f"exit code {rc}")
@@ -2288,13 +2334,14 @@ def corpus_test(
         if codes[0] != codes[1]:
             return fail("record", f"non-deterministic: exit codes {codes[0]} and {codes[1]}")
         if linux_record:
-            # Only the output has a Linux sidecar: an exit code or a screen state of its own would need
+            # Only the output has a Linux or macOS sidecar: an exit code or a screen state of its own would need
             # a sidecar the runner does not read.
+            on = "macOS" if platform == MACOS else "Linux"
             if codes[0] != want_rc:
-                return fail("record", f"exit code {codes[0]} on Linux, {want_rc} recorded: no sidecar for it")
+                return fail("record", f"exit code {codes[0]} on {on}, {want_rc} recorded: no sidecar for it")
             if screen and screen_file.is_file() and norm_output(screen_file.read_bytes()) != norm_output(states[0]):
-                return fail("record", "the screen state differs on Linux: no sidecar for it")
-            return passed(write_linux_expected(shared_out, outputs[0], shared_err))
+                return fail("record", f"the screen state differs on {on}: no sidecar for it")
+            return passed(write_platform_expected(shared_out, outputs[0], shared_err, platform))
         changes = [write_expected(out_file, outputs[0], err_file)]
         # The exit code: a file only for one that is not 0.
         if codes[0] != 0:
@@ -2377,8 +2424,9 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
     exe = tdir / f"{name}{EXE}"
     exe.unlink(missing_ok=True)
     # On Linux only <name>.linux.out.txt is written, where the result differs from <name>.out.txt (spec
-    # testing/golden-corpus, "Recording on Linux"); the shared files are Windows' recordings.
-    linux = platform_of(args) == "linux"
+    # testing/golden-corpus, "Recording on Linux"); the shared files are Windows' recordings. On macOS only
+    # <name>.macos.out.txt, where the result differs from what Linux reads ("Recording on macOS").
+    linux = platform_of(args) in BELOW
     clear_temp(qb_root)
     env = program_env()
     env["QB64PE_NOPROMPT"] = "y"
@@ -2447,7 +2495,13 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         out = NOT_COMPILED
         logged = b""
     if linux:
-        changes.append(write_linux_expected(tdir / f"{name}.out.txt", out))
+        unrecorded = load_known_list(VERIFICATION_LISTS / MACOS_UNRECORDED) if platform_of(args) == MACOS else {}
+        cause = unrecorded.get(f"verification:{name}")
+        if cause is not None:
+            r.detail = f"not recorded on macOS ({MACOS_UNRECORDED}: {cause})"
+            r.seconds = round(time.time() - t0, 1)
+            return r
+        changes.append(write_platform_expected(tdir / f"{name}.out.txt", out, platform=platform_of(args)))
         r.detail = "; ".join(c for c in changes if c)
         r.seconds = round(time.time() - t0, 1)
         return r
@@ -2692,7 +2746,7 @@ def program_log(log: Path, folder: Path, platform: str | None = None) -> bytes:
         if frame and keep_frames:
             kept.append(frame.group(1) + frame.group(2))
     text = mask_folder(b"".join(k + b"\n" for k in kept), folder)
-    if judged_as(platform or HOST_PLATFORM) == "linux":
+    if is_unix(platform or HOST_PLATFORM):
         text = text.replace(b"<verification>/", b"<verification>\\")
     return text
 
@@ -2700,7 +2754,8 @@ def program_log(log: Path, folder: Path, platform: str | None = None) -> bytes:
 def log_without_frames_on(platform: str, text: bytes) -> bytes:
     """A recorded <name>.log.txt as the program's log is on platform: on Linux without its stack frames, which
     libqb's Linux build does not write (QB64pe's too; m7-linux task 5.4, verification/v50_b_log), so that one
-    recording holds for both. The wasm target is judged as Linux (judged_as)."""
+    recording holds for both. The wasm target is judged as Linux (judged_as). macOS keeps the frames: libqb's Unix
+    `dladdr` finds the executable's own functions there (m8-macos task 6.3, verification/v50_b_log on the runner)."""
     if judged_as(platform) != "linux":
         return text
     return b"".join(line for line in text.splitlines(keepends=True) if not LOG_KEPT_FRAME.match(line))
@@ -2765,11 +2820,18 @@ def verification_support(root: Path, name: str) -> list[Path]:
 
 
 # Built by verification/v37_lib/build_libs.py (git-ignored); the v37 programs name them. On Linux under the names
-# the old compiler's Linux build looks for (OpenSpec change m7-linux, task 3.5).
+# the old compiler's Linux build looks for (OpenSpec change m7-linux, task 3.5); on macOS the same, with the DLL a
+# .dylib (OpenSpec change m8-macos, task 4.3).
 V37_LIBRARIES = (
     ("v37c.a", "v37s.a", "v37o.o", "v37cpp.a", "v37dll.dll")
     if os.name == "nt"
-    else ("libv37c.a", "libv37s.a", "libv37o.o", "libv37cpp.a", "libv37dll.so")
+    else (
+        "libv37c.a",
+        "libv37s.a",
+        "libv37o.o",
+        "libv37cpp.a",
+        "libv37dll.dylib" if sys.platform == "darwin" else "libv37dll.so",
+    )
 )
 
 
@@ -3051,11 +3113,15 @@ def load_known_list(path: Path) -> dict[str, str]:
     return known
 
 
-def pass_is_news(key: str, reason: str) -> bool:
+def pass_is_news(key: str, reason: str, origin: Path | None = None) -> bool:
     """Whether a pass of a program listed as a known failure is named at the end of the run. A
     verification program listed as `varies` passes on some runs and not on others: its pass is no
-    reason to move it to pass.list."""
-    return not (key.startswith("verification:") and reason.split(":", 1)[0].strip() == "varies")
+    reason to move it to pass.list. So does a program of any suite that a platform's list (`origin`:
+    known.linux.list, known.macos.list or known.wasm.list) gives as `varies`."""
+    if reason.split(":", 1)[0].strip() != "varies":
+        return True
+    platform_list = origin is not None and origin.name in (LINUX_KNOWN, MACOS_KNOWN, WASM_KNOWN)
+    return not (key.startswith("verification:") or platform_list)
 
 
 def load_list(path: Path, root: Path) -> set[Path]:
@@ -3103,7 +3169,8 @@ def file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-BUILD_CACHE_LIMIT_GB = 20.0
+# tools/clean/clean.py prunes to the same limit (user, 2026-12-01: 10 GB).
+BUILD_CACHE_LIMIT_GB = 10.0
 # A `.part` file older than this is left by a build that was stopped (crates/driver/src/build.rs).
 STALE_PART_SECONDS = 86_400
 
@@ -3215,7 +3282,13 @@ def program_inputs(suite: str, bas: Path, names: list[str] | None = None) -> lis
             if sidecar.is_file():
                 found.append(sidecar)
         diverged = diverged_sidecar(bas.stem)
-        for sidecar in (fixed_sidecar(bas.stem), diverged, linux_sidecar(diverged), diverged_sidecar(bas.stem, "log")):
+        for sidecar in (
+            fixed_sidecar(bas.stem),
+            diverged,
+            linux_sidecar(diverged),
+            platform_sidecar(diverged, MACOS),
+            diverged_sidecar(bas.stem, "log"),
+        ):
             if sidecar.is_file():
                 found.append(sidecar)
     return found
@@ -3392,29 +3465,44 @@ def load_known_failures(path: Path) -> dict[str, str]:
 VERIFICATION_KNOWN = VERIFICATION_LISTS / "known.list"
 
 
-def known_lists(args, verification: bool) -> tuple[dict[str, str], list[Path]]:
+def known_lists(
+    args, verification: bool, origins: dict[str, Path] | None = None
+) -> tuple[dict[str, str], list[Path]]:
     """The failures that are known, {"<suite>:<test>": reason}, and the list files they were read from: the
     `--known-failures` file, with `--platform linux` each suite's known.linux.list, and with `verification`
     tests/verification/known.list. A run and --rejudge read them here alone (OpenSpec change check-rejudge,
-    design D1), so that tools/check/steps.py's JUDGE_LISTS can name every one."""
+    design D1), so that tools/check/steps.py's JUDGE_LISTS can name every one. `origins`, when given, gets the
+    file each entry was read from, the last one for an entry two files hold."""
     files = [args.known_failures]
-    known = load_known_failures(args.known_failures)
-    if judged_as(platform_of(args)) == "linux":
+    known: dict[str, str] = {}
+
+    def add(path: Path, entries: dict[str, str]) -> None:
+        known.update(entries)
+        if origins is not None:
+            origins.update(dict.fromkeys(entries, path))
+
+    add(args.known_failures, load_known_failures(args.known_failures))
+    # The shared verification list first, so that a platform's reason for the same program wins: a "windows" or
+    # "target" reason there skips a program that known.list lists as "not recorded" or "varies".
+    if verification:
+        files.append(VERIFICATION_KNOWN)
+        add(VERIFICATION_KNOWN, load_known_list(VERIFICATION_KNOWN))
+    if is_unix(platform_of(args)):
         # What cannot pass on Linux, beside each suite (LINUX_KNOWN): it adds to the shared lists. The wasm target
-        # is judged as Linux, and its own list (WASM_KNOWN) adds to those.
+        # is judged as Linux, and its own list (WASM_KNOWN) adds to those; so does macOS's (MACOS_KNOWN).
         for root, suite in (
             (args.corpus_root, "corpus"),
             (UPSTREAM_ROOT, "compile_tests"),
             (VERIFICATION_LISTS, "verification"),
         ):
             files.append(root / LINUX_KNOWN)
-            known.update(load_linux_list(root / LINUX_KNOWN, suite))
+            add(root / LINUX_KNOWN, load_linux_list(root / LINUX_KNOWN, suite))
             if platform_of(args) == WASM:
                 files.append(root / WASM_KNOWN)
-                known.update(load_wasm_list(root / WASM_KNOWN, suite))
-    if verification:
-        files.append(VERIFICATION_KNOWN)
-        known.update(load_known_list(VERIFICATION_KNOWN))
+                add(root / WASM_KNOWN, load_wasm_list(root / WASM_KNOWN, suite))
+            if platform_of(args) == MACOS:
+                files.append(root / MACOS_KNOWN)
+                add(root / MACOS_KNOWN, load_linux_list(root / MACOS_KNOWN, suite))
     return known, files
 
 
@@ -3810,16 +3898,17 @@ def main() -> int:
     )
     ap.add_argument(
         "--platform",
-        choices=["windows", "linux", WASM],
+        choices=["windows", "linux", MACOS, WASM],
         default=HOST_PLATFORM,
         help="the platform whose recordings the programs are judged by (on Linux the <name>.linux.* sidecars and "
-        "the suites' known.linux.list; with --record, the Linux sidecars only); never the compile line, but for "
+        "the suites' known.linux.list; on macOS the <name>.macos.* sidecars, then Linux's, and known.macos.list "
+        "with known.linux.list; with --record, the platform's sidecars only); never the compile line, but for "
         "wasm: built with --target wasm, run by the Node of QB64RUST_EMSDK_ROOT, judged as Linux and by the "
         "suites' known.wasm.list too (default: the host, %(default)s)",
     )
     ap.add_argument(
         "--os-tag",
-        help="OS tag for .<os>.license files (default: win for --platform windows, lnx for linux)",
+        help="OS tag for .<os>.license files (default: win for --platform windows, osx for macos, lnx for linux)",
     )
     ap.add_argument(
         "--known-failures",
@@ -4058,7 +4147,7 @@ def main() -> int:
         )
         return 2
     if args.os_tag is None:
-        args.os_tag = "win" if args.platform == "windows" else "lnx"
+        args.os_tag = {"windows": "win", MACOS: "osx"}.get(args.platform, "lnx")
     if args.record and args.platform == WASM:
         # Spec testing/golden-corpus, "The runner for the wasm target": no QB64pe build to record from.
         print("--record --platform wasm: the wasm target has no recordings of its own; it is judged by Linux's",
@@ -4070,10 +4159,12 @@ def main() -> int:
     if args.record and args.platform != HOST_PLATFORM:
         print("--record runs the programs: its --platform must be the host's", file=sys.stderr)
         return 2
-    known, _ = known_lists(args, verification=False)
-    # The check of the recordings: a Linux sidecar equal to its shared recording is one to delete.
+    # The file each known failure comes from, for the note of one that passed.
+    known_origin: dict[str, Path] = {}
+    known, _ = known_lists(args, verification=False, origins=known_origin)
+    # The check of the recordings: a Linux or macOS sidecar equal to the file read without it is one to delete.
     for sidecar in equal_sidecars([args.corpus_root, UPSTREAM_ROOT, args.verification_root]):
-        print(f"{repo_relative(sidecar.resolve())} equals its shared recording: delete it", file=sys.stderr)
+        print(f"{repo_relative(sidecar.resolve())} equals the file read without it: delete it", file=sys.stderr)
         return 1
 
     qb_root = args.qb_root.resolve()
@@ -4237,8 +4328,10 @@ def main() -> int:
                     return 2
                 tests = [p for p in tests if p.resolve() in wanted]
             if not recording_verification:
-                # A failure of a program that tests/verification/known.list names is a known one.
-                known.update(load_known_list(VERIFICATION_KNOWN))
+                # A failure of a program that tests/verification/known.list names is a known one. The lists are
+                # read again as --rejudge reads them: known.list before the platform's, so the platform's wins.
+                known_origin.clear()
+                known, _ = known_lists(args, verification=True, origins=known_origin)
                 # The exceptions to the line of a rejection, read once for every compare.
                 try:
                     args.lines_list = load_lines_list(VERIFICATION_LISTS / LINES_LIST)
@@ -4353,7 +4446,7 @@ def main() -> int:
                 if r.status == "FAIL" and key in known:
                     r.status = "KFAIL"
                     r.detail += f" (known: {known[key]})"
-                elif r.status == "PASS" and key in known and pass_is_news(key, known[key]):
+                elif r.status == "PASS" and key in known and pass_is_news(key, known[key], known_origin.get(key)):
                     known_passed.append(key)
                 line = f"[{i}/{len(tests)}] {r.status} {key} ({r.kind}, {r.seconds}s)"
                 if r.status != "PASS":
@@ -4362,9 +4455,12 @@ def main() -> int:
                     line += f"  {r.detail}"
                 print(line, flush=True)
                 if recording_verification and r.status == "PASS":
-                    # What was recorded, for reading along: the program's bytes as they are.
-                    sys.stdout.buffer.write((tests[idx].with_suffix(".out.txt")).read_bytes())
-                    sys.stdout.buffer.flush()
+                    # What was recorded, for reading along: the program's bytes as they are, from the file the
+                    # platform reads (a macOS or Linux sidecar may stand without a shared .out.txt).
+                    recorded = expected_file(tests[idx].with_suffix(".out.txt"), args.platform)
+                    if recorded.is_file():
+                        sys.stdout.buffer.write(recorded.read_bytes())
+                        sys.stdout.buffer.flush()
         if args.copies:
             # A failure beside other builds, in a copy, is not yet the old compiler's answer: each
             # one runs again alone in the clone, as with one job, and both outcomes are reported.
@@ -4466,9 +4562,8 @@ def main() -> int:
         if key.startswith("verification:"):
             print(f"note: {key} passed but is listed in known.list; move it to pass.list")
         else:
-            print(
-                f"note: {key} passed but is listed in {args.known_failures.name}; remove the entry"
-            )
+            listed = known_origin.get(key, args.known_failures)
+            print(f"note: {key} passed but is listed in {repo_relative(listed.resolve())}; remove the entry")
     for r in all_results:
         if r.suite == "verification" and r.detail == LINES_NOT_NEEDED:
             print(

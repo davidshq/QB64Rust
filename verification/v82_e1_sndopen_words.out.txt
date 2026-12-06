@@ -1,0 +1,15 @@
+[v82_e1.wav] []: handle-1  length .5 
+[v82_e1.wav] [stream]: handle-1  length .5 
+[v82_e1.wav] [nodecode]: handle-1  length .5 
+[v82_e1.wav] [noasync]: handle-1  length .5 
+[v82_e1.wav] [STREAM, NOASYNC]: handle-1  length .5 
+[v82_e1.wav] [something else]: handle-1  length .5 
+[v82_e1.dat] []: handle-1  length .5 
+[v82_e1.dat] [stream]: handle-1  length .5 
+[v82_e1.txt] []: handle 0 
+[v82_e1_none.wav] []: handle 0 
+[] []: handle 0 
+the bytes, memory: handle-1  length .5 
+the bytes, Memory, Stream: handle-1  length .5 
+the bytes, no word: handle 0 
+exit=0

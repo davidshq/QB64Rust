@@ -69,6 +69,8 @@ RUST_TEST_READS = (
     "tests/upstream/compile_tests/**/*.bas",
     "tests/corpus/**/*.bas",
     "tests/corpus/*.list",
+    # editions::guide_programs_compile_in_the_next_edition (OpenSpec change edition-next, design D9).
+    "tests/guide/**/*.bas",
     "tests/*.list",
     "verification/v15_builtin_names.txt",
     "verification/v19_proc_names.txt",
@@ -306,8 +308,11 @@ STEPS: tuple[Step, ...] = (
         BUILT
         + (
             "docs/reference/**",
-            "docs/DIVERGENCES-QB64PE.md",
-            "docs/DIVERGENCES-QB45.md",
+            # The guide's pages and recipes, which the same check reads (OpenSpec change guide-cookbook).
+            "docs/guide/**",
+            "tests/guide/**",
+            "docs/divergences/DIVERGENCES-QB64PE.md",
+            "docs/divergences/DIVERGENCES-QB45.md",
             # A family's line, which a page's source `v22` names (reference.py, VERIFICATION_README).
             "verification/README.md",
             "tests/reference/**",
@@ -487,6 +492,28 @@ STEPS: tuple[Step, ...] = (
         external=("toolchain",),
         vm=True,
         outputs=results("results-partial", "target/legacy-tests-reference"),
+    ),
+    # The guide's recipes, each a program recorded with qb64pe.exe (tests/guide/README.md; OpenSpec change
+    # guide-cookbook).
+    Step(
+        "guide-recipes",
+        FULL,
+        runner(
+            "corpus",
+            "--corpus-root",
+            "tests/guide",
+            *CACHES,
+            "--results",
+            "target/legacy-tests-guide",
+            "--pass-list",
+            "--list",
+            "tests/guide/pass.list",
+        ),
+        BUILT + LIBQB + RUNNER_FILES + ("tests/guide/**", "tests/upstream/root/**"),
+        needs=("build",),
+        external=("toolchain",),
+        vm=True,
+        outputs=results("results-partial", "target/legacy-tests-guide"),
     ),
     Step(
         "nofold",

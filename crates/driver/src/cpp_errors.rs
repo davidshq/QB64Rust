@@ -68,16 +68,38 @@ pub fn read(output: &str, files: &[&str]) -> Option<Vec<Failure>> {
     let mut failures = Vec::new();
     // The compile error the notes that follow belong to.
     let mut open: Option<usize> = None;
+    // Within Apple's `ld` list of the symbols it does not find, after `Undefined symbols for architecture arm64:`.
+    let mut apple_undefined = false;
     for line in output.lines() {
         let line = line.trim_end();
+        if line.starts_with("Undefined symbols for architecture ") {
+            apple_undefined = true;
+            open = None;
+            continue;
+        }
+        // Each symbol of that list: `  "_f", referenced from:`, then indented lines naming where.
+        if apple_undefined && line.starts_with(char::is_whitespace) {
+            if let Some(sym) = line.trim_start().strip_prefix('"')
+                && let Some((sym, _)) = sym.split_once("\", referenced from:")
+            {
+                failures.push(Failure::Link {
+                    name: symbol_name(apple_symbol(sym))?,
+                });
+            }
+            continue;
+        }
+        apple_undefined = false;
         // Code and caret lines, the linker's `>>> referenced by`, the includes that led to an error, `make`'s lines,
-        // and the commands `make` echoes, which start with the tool (`…\bin\c++.exe`, on Linux `/usr/bin/g++`; a link
-        // command names `error_handle.o`).
+        // and the commands `make` echoes, which start with the tool (`…\bin\c++.exe`, on Linux `/usr/bin/g++`, on
+        // macOS the `clang++` `xcrun` named; a link command names `error_handle.o`).
         let first = line.split_whitespace().next().unwrap_or("");
         let tool = first.rsplit(['/', '\\']).next().unwrap_or(first).to_ascii_lowercase();
         if line.is_empty()
             || tool.ends_with(".exe")
-            || matches!(tool.as_str(), "g++" | "c++" | "gcc" | "cc" | "ar" | "objcopy")
+            || matches!(
+                tool.as_str(),
+                "g++" | "c++" | "gcc" | "cc" | "clang++" | "clang" | "ar" | "objcopy"
+            )
             || line.starts_with(char::is_whitespace)
             || line.starts_with(">>>")
             || line.starts_with("In file included from ")
@@ -111,6 +133,13 @@ pub fn read(output: &str, files: &[&str]) -> Option<Vec<Failure>> {
             // The notes that follow are the warning's.
             open = None;
             continue;
+        }
+        // Apple's `ld` ends its list of symbols so. Any other line of it (`ld: library 'x' not found`) gives up.
+        if line.starts_with("ld: symbol(s) not found for architecture ") {
+            continue;
+        }
+        if line.starts_with("ld: ") {
+            return None;
         }
         if let Some((_, note)) = line.split_once(": note: ") {
             // gcc names the function of a wrong argument only here (`initializing argument 1 of ‘int32_t
@@ -177,6 +206,16 @@ fn undeclared(line: &str) -> Option<&str> {
     let rest = rest.strip_prefix('‘').or_else(|| rest.strip_prefix('\''))?;
     let (name, after) = rest.split_once(['’', '\''])?;
     (after == " was not declared in this scope").then_some(name)
+}
+
+/// A symbol as Apple's `ld` names it, as the program's C++ names it: a C name has a leading `_` on macOS
+/// (`_c_none`), a C++ name is shown demangled, with its parameters or its `::` (`hns::twice(int)`).
+fn apple_symbol(sym: &str) -> &str {
+    if sym.contains('(') || sym.contains("::") {
+        sym
+    } else {
+        sym.strip_prefix('_').unwrap_or(sym)
+    }
 }
 
 /// A linker's symbol without its parameters; `None` for an empty one.
@@ -457,6 +496,39 @@ make: *** [Makefile:496: out/v37_x04.qb64rust/c/qbx.o] Error 1
                 "invalid conversion from ‘long long int’ to ‘const void*’ [-fpermissive]"
             )])
         );
+    }
+
+    /// Apple's toolchain on macOS (task 3.3 of `m8-macos`): `make` echoes the `clang++` `xcrun` named, and `ld`
+    /// lists the symbols it does not find, a C name with a leading `_`, a C++ name demangled. Written from `ld`'s
+    /// form: no program of the suites reaches `ld` on the `macos-15` runner, where the five `v37` programs that fail
+    /// in C++ fail in clang, in the forms of the tests above (run 47469611187 of `macos-suites.yml`, 2026-12-05).
+    #[test]
+    fn reads_the_macos_toolchain() {
+        let out = "\
+/Library/Developer/CommandLineTools/usr/bin/clang++ -m64 ./internal/c/libqb/src/error_handle.o out/c/qbx.o -o out/program
+ld: warning: -s is obsolete
+Undefined symbols for architecture arm64:
+  \"_f\", referenced from:
+      QBMAIN(void*) in qbx.o
+  \"hns::twice(int)\", referenced from:
+      QBMAIN(void*) in qbx.o
+ld: symbol(s) not found for architecture arm64
+clang++: error: linker command failed with exit code 1 (use -v to see invocation)
+make: *** [exe] Error 1
+";
+        assert_eq!(
+            read(out, &["p.bas"]),
+            Some(vec![
+                Failure::Link { name: "f".into() },
+                Failure::Link {
+                    name: "hns::twice".into()
+                }
+            ])
+        );
+        let library = "ld: library 'v37s' not found\nclang++: error: linker command failed with exit code 1\n";
+        assert_eq!(read(library, &["p.bas"]), None);
+        assert_eq!(apple_symbol("__under"), "_under");
+        assert_eq!(apple_symbol("hns::x"), "hns::x");
     }
 
     /// An error this module does not read gives up, whatever else the output holds.

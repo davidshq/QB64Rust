@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import run_legacy_tests as rlt
+from compiler_copy import RELEASE
 
 REPO = rlt.REPO
 CORPUS = REPO / "tests" / "corpus"
@@ -40,7 +41,7 @@ VERIFICATION = REPO / "tests" / "verification"
 VERIFICATION_ROOT = REPO / "verification"
 FORMAT = REPO / "tests" / "format"
 RESULTS = REPO / "target" / "legacy-tests"
-COMPILER = REPO / "target" / "release" / "qb64rust.exe"
+COMPILER = RELEASE
 
 
 def list_names(path: Path) -> list[str]:
@@ -136,9 +137,10 @@ def verification_membership() -> list[str]:
         )
     ]
     # Programs of pass.list judged by our own reviewed output (OpenSpec change known-output, design D6).
-    # A <name>.linux.out.txt is the same program's output on Linux, not another program.
+    # A <name>.linux.out.txt or <name>.macos.out.txt is the same program's output on Linux or macOS, not another
+    # program.
     outputs = (VERIFICATION / "diverged").glob("*.out.txt")
-    diverged = len([p for p in outputs if not p.name.endswith(".linux.out.txt")])
+    diverged = len([p for p in outputs if not p.name.endswith((".linux.out.txt", ".macos.out.txt"))])
     if diverged:
         lines += [
             "",

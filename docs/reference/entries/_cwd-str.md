@@ -27,6 +27,14 @@ runtime goes there before the first statement. `_STARTDIR$` is the folder it was
 `_CWD$` and `_STARTDIR$` are written without parentheses.
 <!-- src: language/builtin-functions "Built-ins without parentheses" -->
 
+Both end with the folder separator, `\` on Windows and `/` on Linux, as `_DIR$` does.
+<!-- src: verification\v82_s5_folders; read: libqb\internal\c\libqb\src\filesystem.cpp:47-81 -->
+
+## Errors
+
+- Error 51, "Internal error", when the system cannot give the current folder.
+  <!-- src: read: libqb\internal\c\libqb\src\filesystem.cpp:47-81 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

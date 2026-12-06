@@ -70,13 +70,33 @@ impl Lay {
     }
 }
 
+/// The words of the language extensions, which QB64pe's sources do not spell, in upper case with their spelling
+/// (OpenSpec change `extensions-switch-enum`, design D10). [`WORDS`] is written from QB64pe's sources, so these
+/// stand apart.
+const EXTENSION_WORDS: &[(&str, &str)] = &[
+    ("EACH", "Each"),
+    ("ENUM", "Enum"),
+    ("ENUMNAME", "EnumName"),
+    ("ENUMVALID", "EnumValid"),
+    ("IN", "In"),
+    ("_ENUM", "_Enum"),
+    ("_ENUMNAME", "_EnumName"),
+    ("_ENUMVALID", "_EnumValid"),
+];
+
 /// The spelling of a keyword word (one word of an `SCase$` literal) by its upper-case form; `None` for a word QB64pe's
-/// sources do not spell.
+/// sources and the extensions do not spell.
 pub fn word(upper: &[u8]) -> Option<&'static str> {
     WORDS
         .binary_search_by(|(k, _)| k.as_bytes().cmp(upper))
         .ok()
         .map(|i| WORDS[i].1)
+        .or_else(|| {
+            EXTENSION_WORDS
+                .iter()
+                .find(|(k, _)| k.as_bytes() == upper)
+                .map(|(_, s)| *s)
+        })
 }
 
 /// `SCase$` of a spelling: as it is in CamelCase, else in capitals or lower case (ASCII letters only, as `UCASE$`

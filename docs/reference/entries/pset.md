@@ -19,6 +19,11 @@ background color, 0 by default.
 `STEP` makes the point relative to the last one drawn.
 <!-- src: language/screen-output "Drawing statements" -->
 
+In a palette image only the low bits of the color count, as many as the mode has colors: in the monochrome modes
+2 and 11 the color is `color AND 1`, so 5 and -1 draw white and 2 and 256 draw black. In `SCREEN 12` 255 draws
+15 and 256 draws 0.
+<!-- src: verification\v82_r1_mode_effects; read: libqb\internal\c\libqb.cpp:2568-2574 -->
+
 The examples draw on an image made with `_NEWIMAGE` and read its pixels back with `POINT`, so that their output is
 text.
 <!-- src: tests\reference\examples\pset_1 -->

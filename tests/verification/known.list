@@ -55,3 +55,7 @@ v66_c25_call_interrupt	not supported yet
 v66_c26_call_interruptx	not supported yet
 v66_c27_late_type_const_bound_len	not supported yet
 v66_d09_library_sub_handler_no_argument	not supported yet
+v83_b3_dotted_type_name	bug: TYPE Words.Rec is reported as not supported yet; QB64pe rejects it as "Expected TYPE typename" (STATUS.md, known bugs)
+v83_c1_record_field_and_function	bug: a record Words with a field Tidy beside FUNCTION Words.Tidy compiles (STATUS.md, known bugs)
+v83_c2_record_and_sub	bug: a call of SUB Words.Pad beside a record Words compiles (STATUS.md, known bugs)
+v83_c4_local_record_and_function	bug: Words.Tidy in a SUB with a local record Words calls FUNCTION Words.Tidy, not the field (STATUS.md, known bugs)

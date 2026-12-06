@@ -16,6 +16,13 @@ width = _PRINTWIDTH(text$[, image])
 font 16.
 <!-- src: language/fonts "Built-in fonts"; tests\reference\examples\_printstring_1 -->
 
+On a text image, such as `SCREEN 0`, `_PRINTWIDTH` gives the text's length in characters, its `LEN`:
+`_PRINTWIDTH("Hello there")` is 11.
+<!-- src: verification\v82_r1_mode_effects -->
+
+Left out, the image is `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_n1_image_handles -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:
@@ -23,6 +30,8 @@ font 16.
   - `_PRINTSTRING (1, 2), 5`: "argument 3 of `_PRINTSTRING` needs a string".
   - `_PRINTSTRING (1, 2)`: "this `_PRINTSTRING` statement matches none of its forms".
   <!-- src: language/fonts "Forms of the font built-ins"; verification\v31_x57_printstring_no_coords; verification\v31_x58_printstring_number_text; verification\v31_x59_printstring_no_text -->
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: verification\v82_n1_image_handles -->
 
 ## Availability
 

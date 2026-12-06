@@ -24,6 +24,10 @@ The type byte is 2 for an INTEGER and 3 for a STRING; the other two bytes are th
 For a fixed-length string the offset is its descriptor's, and for a member its variable's.
 <!-- src: language/conventional-memory "VARPTR$"; tests\corpus\slice\s158_varptr_strings -->
 
+Its use is in a command string of `DRAW`: `"X" + VARPTR$(s$)` runs the commands in `s$`, and `"=" + VARPTR$(v)`
+stands for the value of `v`, as `"TA=" + VARPTR$(angle%)` ([`DRAW`](draw.md)).
+<!-- src: verification\v82_b1_draw_commands -->
+
 ## Errors
 
 - `VARPTR$` of an element of an array that is not of variable-length strings is QB64pe's error, and so is

@@ -1,0 +1,5 @@
+
+Syntax error
+Caused by (or after):WORDS . PAD
+LINE 8:Words.Pad
+exit=1

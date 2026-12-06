@@ -34,6 +34,8 @@ pub const PDS_FUNCTION: &str = "pds-function";
 pub const NEVER_SET: &str = "never-set";
 /// A SINGLE variable set to a fraction that a SINGLE cannot hold exactly, in a product stored into an integer.
 pub const SINGLE_FRACTION: &str = "single-fraction";
+/// `DATE$ =` or `TIME$ =`, which QB 4.5 used to set the computer's clock and which QB64 builds to do nothing.
+pub const SETS_CLOCK: &str = "sets-clock";
 
 /// QB64pe's "Unused variable" (design D11).
 pub const UNUSED_VARIABLE: &str = "unused-variable";
@@ -55,6 +57,7 @@ pub const CODES: &[&str] = &[
     PDS_FUNCTION,
     NEVER_SET,
     SINGLE_FRACTION,
+    SETS_CLOCK,
     UNUSED_VARIABLE,
     EMPTY_SELECT,
     DUPLICATE_CONST,
@@ -90,6 +93,7 @@ pub(crate) fn run(prog: &Program, parsed: &ParsedProgram, map: &SourceMap, main:
     // included files.
     let mut likely_bugs = never_set(prog, map, &inactive, &pds_vars, &set);
     likely_bugs.extend(single_fractions(prog, map));
+    likely_bugs.extend(sets_clock(prog));
     for (span, code, msg) in likely_bugs {
         diags.push(Diagnostic::lint(span, code, msg));
     }
@@ -159,7 +163,7 @@ fn pds_function(map: &SourceMap, span: Span) -> Option<&'static str> {
 fn never_set_value(ty: Ty) -> Option<&'static str> {
     match ty {
         Ty::Str => Some("\"\""),
-        Ty::FixedStr(_) | Ty::User(_) => None,
+        Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => None,
         Ty::I8
         | Ty::U8
         | Ty::I16
@@ -286,6 +290,35 @@ fn pds_functions(prog: &Program, map: &SourceMap, set: &HashSet<VarId>) -> (Vec<
     }
     out.sort_by_key(|(at, _, _)| (at.file, at.start));
     (out, reported)
+}
+
+/// `sets-clock` (spec `compiler/lints`, "A statement that sets the clock"): each `DATE$ =` and `TIME$ =`. In QB
+/// 4.5 they set the computer's clock; QB64pe builds them to do nothing (libqb's `sub_date` and `sub_time` are
+/// stubs, `verification\v58_s03_date_time`), and so does QB64Rust. Given in any file, as `pds-function` is: a port's
+/// code may be all in included files.
+fn sets_clock(prog: &Program) -> Vec<Lint> {
+    let mut out = Vec::new();
+    each_list(prog, &mut |list| {
+        for s in list {
+            let StmtKind::Builtin { id, .. } = &s.kind else {
+                continue;
+            };
+            let msg = match id.get().callname {
+                "sub_date" => {
+                    "`DATE$ =` does nothing in QB64: it does not change the computer's clock, so `DATE$` still gives \
+                     today's date"
+                }
+                "sub_time" => {
+                    "`TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER` \
+                     still give the computer's time. To time something, keep `TIMER` in a variable and subtract"
+                }
+                _ => continue,
+            };
+            out.push((s.span, SETS_CLOCK, msg.to_string()));
+        }
+    });
+    out.sort_by_key(|(at, _, _)| (at.file, at.start));
+    out
 }
 
 /// `never-set` (spec `compiler/lints`, "A local variable that is never set"): a scalar `DIM`, `STATIC` or implicit
@@ -538,7 +571,9 @@ fn expr_tree<'p>(e: &'p Expr, f: &mut impl FnMut(&'p Expr)) {
         ExprKind::Load(p) | ExprKind::Address { of: p, .. } => p.indexes().into_iter().for_each(each),
         ExprKind::Bound { array, dim, .. } => array.indexes().into_iter().chain(dim.as_deref()).for_each(each),
         ExprKind::Block { index, .. } => index.iter().for_each(each),
-        ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => each(from),
+        ExprKind::Convert { from, .. }
+        | ExprKind::Unary { operand: from, .. }
+        | ExprKind::EnumLookup { arg: from, .. } => each(from),
         ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
             each(lhs);
             each(rhs);
@@ -815,30 +850,6 @@ fn in_inactive(map: &SourceMap, span: Span, inactive: &HashSet<String>) -> bool 
     !inactive.is_empty() && inactive.contains(&without_suffix(&written(map, span)).to_ascii_uppercase())
 }
 
-/// The suffix QB64pe writes after a variable's name in "Unused variable" (measured, `verification\v68_a2_types`):
-/// the type's own symbol, none for a user type and `_MEM`.
-fn type_suffix(ty: Ty) -> String {
-    match ty {
-        Ty::I8 => "%%".into(),
-        Ty::U8 => "~%%".into(),
-        Ty::I16 => "%".into(),
-        Ty::U16 => "~%".into(),
-        Ty::I32 => "&".into(),
-        Ty::U32 => "~&".into(),
-        Ty::I64 => "&&".into(),
-        Ty::U64 => "~&&".into(),
-        Ty::Off => "%&".into(),
-        Ty::UOff => "~%&".into(),
-        Ty::Bit { width, signed } => format!("{}`{width}", if signed { "" } else { "~" }),
-        Ty::F32 => "!".into(),
-        Ty::F64 => "#".into(),
-        Ty::F80 => "##".into(),
-        Ty::Str => "$".into(),
-        Ty::FixedStr(n) => format!("${n}"),
-        Ty::User(_) => String::new(),
-    }
-}
-
 /// The name part of a name as written: up to its type suffix.
 fn without_suffix(name: &str) -> &str {
     let end = name.find(['%', '&', '!', '#', '$', '~', '`']).unwrap_or(name.len());
@@ -881,7 +892,7 @@ fn unused_variables(prog: &Program, map: &SourceMap) -> Vec<Lint> {
         let Some(at) = at else { continue };
         let shown = written(map, at);
         let shape = if v.is_array() { "()" } else { "" };
-        let name = format!("{}{}{shape}", without_suffix(&shown), type_suffix(v.ty));
+        let name = format!("{}{}{shape}", without_suffix(&shown), v.ty.suffix());
         let ty = if let Ty::User(t) = v.ty {
             type_written.get(&t).cloned().unwrap_or_else(|| prog.type_name(v.ty))
         } else {
@@ -1061,11 +1072,17 @@ fn unused_procedures(prog: &Program, map: &SourceMap, main: FileId, inactive: &H
     }
 }
 
-/// `hides-shared` (design D7): the locals `check\decl.rs` found hiding a main-module `DIM SHARED` variable.
+/// `hides-shared` (design D7): the locals `check\decl.rs` and `check\places.rs` found hiding a main-module
+/// `DIM SHARED` variable or array.
 fn hides_shared(prog: &Program, map: &SourceMap, out: &mut Vec<Lint>) {
-    for &(span, _) in &prog.hidden_shared {
+    for &(span, id) in &prog.hidden_shared {
+        let what = if matches!(prog.var(id).shape, crate::Shape::Scalar) {
+            "variable"
+        } else {
+            "array"
+        };
         let msg = format!(
-            "this `{}` is a new local variable, which hides the `DIM SHARED` one of the main module",
+            "this `{}` is a new local {what}, which hides the `DIM SHARED` one of the main module",
             written(map, span)
         );
         out.push((span, HIDES_SHARED, msg));

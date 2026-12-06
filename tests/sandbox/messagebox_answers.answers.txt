@@ -1,0 +1,11 @@
+# The answers to messagebox_answers.bas, for tools/sandbox/answer.ps1.
+window Box 1
+press OK
+window Box 2
+press Yes
+window Box 3
+press No
+window Box 4
+press Cancel
+window Box 5
+press No

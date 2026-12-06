@@ -1,0 +1,14 @@
+# Walk right into a wall, then down and left, then leave with Esc.
+key right
+key right
+key right
+key right
+key right
+key down
+key down
+key down
+key down
+key left
+key left
+key left
+key esc

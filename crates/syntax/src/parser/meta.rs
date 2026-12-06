@@ -55,6 +55,9 @@ pub(crate) fn metacommand(p: &mut Parser) -> bool {
             if library::is_use_library(&line) {
                 p.use_library(text, span);
             }
+            if crate::extensions::is_extensions_line(&line) {
+                p.extensions_line(text, span);
+            }
             // The metacommands that set a precompiler flag (design D7 of `m2-console-screenhide`).
             for &(feature, value) in meta_settings(&line) {
                 p.pp.met(feature, value);
@@ -251,6 +254,23 @@ impl Parser<'_, '_> {
             mine.take_state(theirs);
         }
         self.pp_ifs_closed_elsewhere(depth.saturating_sub(low));
+    }
+
+    /// A `$EXTENSIONS` line (design D3 of `extensions-switch-enum`): its items applied to the file's set, or its
+    /// error at the line. Below the file's first statement it is an error and changes nothing (spec
+    /// `compiler/extensions`, "Where the line stands").
+    fn extensions_line(&mut self, text: &[u8], span: qb64rust_base::Span) {
+        if self.took_statement {
+            self.error_at(
+                span,
+                "a `$EXTENSIONS` line must stand before the file's first statement",
+            );
+            return;
+        }
+        match crate::extensions::read_line(text.trim_ascii(), self.extensions) {
+            Ok(set) => self.extensions = set,
+            Err(msg) => self.error_at(span, msg),
+        }
     }
 
     /// `$USELIBRARY:'author/library'` (design D7 of `m4-builtins-remaining`; `qb64pe.bas` 1915–1976; measured,

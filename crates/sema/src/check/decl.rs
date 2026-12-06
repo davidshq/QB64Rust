@@ -165,6 +165,7 @@ impl Checker<'_> {
             return Err(self.error(t.span, msg));
         }
         self.long_dotted_name(t, name)?;
+        self.enum_name_taken(t, name)?;
         // `validname` (`qb64pe.bas` 28271–28274) refuses a single leading `_` only: `__name$` is a parameter of
         // `qb64pe.bas` itself.
         if name.starts_with('_') && !name.starts_with("__") {
@@ -261,6 +262,7 @@ impl Checker<'_> {
             return self.reserved(t, name, suffix);
         }
         self.long_dotted_name(t, name)?;
+        self.enum_name_taken(t, name)?;
         let kind = if function { Kind::Function } else { Kind::Sub };
         let clash = |b: &qb64rust_builtins::Builtin| b.musthave != Some("$") || suffix == Some(Ty::Str);
         if find_any(name.as_bytes()).filter(|b| b.kind == kind).any(clash) {
@@ -298,6 +300,7 @@ impl Checker<'_> {
         // the user types up first (`dim2` 17860, `typname2typ` `type.bas` 559), so `TYPE StringList` is a type.
         if rest.first().is_some_and(|w| w.len() > 6 && w.starts_with("STRING"))
             && self.user_type_of(&text).is_none()
+            && self.enum_named(&text).is_none()
             && !self.types_failed.contains(&text)
         {
             return Err(self.no_type(span, &words, place, NoType::Glued));
@@ -330,6 +333,15 @@ impl Checker<'_> {
                 // Measured: "Type cannot be _UNSIGNED" (`v21_x07_unsigned_single`).
                 None => Err(self.error(span, format!("`{text}` cannot be `_UNSIGNED`"))),
             };
+        }
+        if let Some(id) = self.enum_named(&text) {
+            // An enum (spec `language/enums`, "The enum is a type").
+            if unsigned {
+                let name = self.prog.enum_of(id).name.clone();
+                return Err(self.error(span, format!("the enum `{name}` cannot be `_UNSIGNED`")));
+            }
+            self.enum_type_reference(a);
+            return Ok(Ty::Enum(id));
         }
         if let Some(t) = self.user_type_of(&text) {
             if unsigned {
@@ -424,6 +436,13 @@ impl Checker<'_> {
                 let msg = format!("the length of a `STRING * n` must be a number or a numeric constant: `{shown}`");
                 c.error(size.span, msg)
             };
+            // A constant of an enum is no number here (spec `language/enums`, "A value of another type is refused").
+            if consts
+                && let Some(c) = self.visible_const(&name)
+                && let Ty::Enum(e) = self.prog.constant(c).ty
+            {
+                return Err(self.enum_in_constant(e, &shown, size.span));
+            }
             let found = match (consts, suffix, self.visible_const(&name)) {
                 (true, None, Some(c)) => match &self.prog.constant(c).value {
                     Value::Int(v) => Some((c, *v)),
@@ -774,11 +793,7 @@ impl Checker<'_> {
             let ty = match list_ty {
                 Some(t) => self.list_item_type(name_tok, suffix, as_clause, t)?,
                 None => match (suffix, as_clause) {
-                    (Some(_), Some(a)) => {
-                        // Measured also for a `TYPE` (`DIM p& AS pt`: "DIM: Expected ,", `v18_h_dim_type_suffix`).
-                        let span = a.node().span();
-                        return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-                    }
+                    (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
                     (None, None) => self.default_ty(&name),
                     (None, Some(a)) => self.type_of(a)?,
@@ -870,10 +885,11 @@ impl Checker<'_> {
                 return Err(self.unsupported(name_tok.span, msg));
             }
             self.reserved(name_tok, &name, suffix)?;
-            // `hides-shared` (design D7 of `lints`): a local of the name and type of the `DIM SHARED` one, by `DIM`
-            // or `REDIM`. Queued here, given by the lints only if the program has no error.
-            let same_type = self.main.vars.get(&key).is_some_and(|v| self.dim_shared.contains(v));
-            let hides = shadows_shared && same_type && matches!(by, Declarer::Dim | Declarer::Redim { .. });
+            // `hides-shared` (design D7 of `lints`): a local that the name of a `DIM SHARED` variable means in the
+            // procedure from here on, by `DIM` or `REDIM`: of its type, or of another type under the plain name
+            // (`DIM score` beside `DIM SHARED score AS LONG`). Queued here, given by the lints only if the program
+            // has no error.
+            let hides = shadows_shared && matches!(by, Declarer::Dim | Declarer::Redim { .. });
             let id = self.new_var(name.clone(), ty, storage);
             if hides {
                 self.prog.hidden_shared.push((name_tok.span, id));
@@ -1111,6 +1127,7 @@ impl Checker<'_> {
                 return Err(self.error(t.span, format!("`{shown}` is no declared array (`ERASE`)")));
             };
             self.stmt.names.push((SymbolKind::Var(array), t.span));
+            self.note_param_resize(array, stmt.node().span());
             let var = self.prog.var(array);
             let kind = match var.shape {
                 // An array parameter is cleared or released by what is passed (measured,
@@ -1198,10 +1215,7 @@ impl Checker<'_> {
             let ty = match list_ty {
                 Some(t) => self.list_item_type(name_tok, suffix, as_clause, t)?,
                 None => match (suffix, as_clause) {
-                    (Some(_), Some(a)) => {
-                        let span = a.node().span();
-                        return Err(self.error(span, "a name with a type suffix cannot have an `AS` clause"));
-                    }
+                    (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
                     (None, None) => self.default_ty(&name),
                     (None, Some(a)) => self.type_of_at(a, AsPlace::Shared)?,

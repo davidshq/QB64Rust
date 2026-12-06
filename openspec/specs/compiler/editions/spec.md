@@ -1,0 +1,130 @@
+# compiler/editions Specification
+
+## Purpose
+
+The `edition` setting of `qb64rust.toml`, which names the language a project is written in: QB64pe 4.7.0's
+(`qb64pe`) or the modern language (`next`). It covers what each edition turns on, how it combines with the
+project's other settings, the command-line options, and the rule for what joins `next`.
+
+## Requirements
+
+### Requirement: The edition key
+The `[project]` table of `qb64rust.toml` SHALL accept `edition = "next"` or `edition = "qb64pe"`. A project with
+no `edition` key, or with no settings file, SHALL be built as with `edition = "qb64pe"`. Another value SHALL be an
+error that names the file, the line and the known editions, and the program SHALL NOT be built.
+
+#### Scenario: No edition
+- **WHEN** `qb64rust.toml` beside `p.bas` holds no `edition` key
+- **THEN** `p.bas` is built with every fix off, every extension off, code page 437 and no declared-variables rule
+
+#### Scenario: An edition this compiler does not know
+- **WHEN** `qb64rust.toml` holds `[project]` and, on line 2, `edition = "2027"`
+- **THEN** the compile fails with an error naming `qb64rust.toml`, line 2, `"next"` and `"qb64pe"`, and exit
+  status 1
+
+### Requirement: What the next edition turns on
+`edition = "next"` SHALL set these defaults: every fix of spec `compiler/fixes` on, the extensions group
+`QB64RUST` on, the encoding `"utf-8"`, and declared variables on. With declared variables on, the whole program
+SHALL be checked as if its main file began with `OPTION _EXPLICIT`, as `qb64pe -e` checks it.
+
+#### Scenario: A fix and an extension
+- **WHEN** `qb64rust.toml` holds only `[project]` and `edition = "next"`, and `p.bas` uses an `ENUM` with no
+  `$EXTENSIONS` line
+- **THEN** `p.bas` builds, with every fix on
+
+#### Scenario: An undeclared variable
+- **WHEN** the project's edition is `"next"` and `p.bas` holds `x = 1` with no `DIM x`
+- **THEN** the compile fails with the error `OPTION _EXPLICIT` gives for `x`, at that line
+
+#### Scenario: An undeclared variable in an included file
+- **WHEN** the project's edition is `"next"` and `p.bas` includes `lib.bm`, which holds `y = 2` with no `DIM y`
+- **THEN** the compile fails at that line of `lib.bm`
+
+### Requirement: The qb64pe edition
+`edition = "qb64pe"` SHALL set every fix off, every extension off, the encoding code page 437 and declared
+variables off. A program built so SHALL compile to the same C++ as with no settings file.
+
+#### Scenario: Named explicitly
+- **WHEN** `qb64rust.toml` holds `[project]` and `edition = "qb64pe"`, and `p.bas` holds `x = 1`
+- **THEN** `p.bas` builds, and its C++ is the same as with `--no-settings`
+
+### Requirement: Settings go over the edition
+The edition SHALL only set defaults. A key of `[fixes]`, `[extensions]` or `encoding` in the same file SHALL go
+over the edition for what it names, as each one's own spec says, and so SHALL a file's `$EXTENSIONS` and
+`'$ENCODING` lines. `explicit = true|false` under `[project]` SHALL set declared variables on or off.
+
+#### Scenario: The next edition without one fix
+- **WHEN** the file holds `edition = "next"` under `[project]`, and `[fixes]` with `resume-after-block = false`
+- **THEN** the program is built with every fix on except `resume-after-block`
+
+#### Scenario: The next edition without declared variables
+- **WHEN** the file holds `edition = "next"` and `explicit = false` under `[project]`, and `p.bas` holds `x = 1`
+- **THEN** `p.bas` builds
+
+#### Scenario: Declared variables without the next edition
+- **WHEN** the file holds only `explicit = true` under `[project]`, and `p.bas` holds `x = 1`
+- **THEN** the compile fails with the error `OPTION _EXPLICIT` gives for `x`
+
+#### Scenario: A file of an old encoding in a next project
+- **WHEN** the project's edition is `"next"` and `old.bi` holds the line `'$ENCODING:CP437`
+- **THEN** `old.bi` is read as code page 437
+
+### Requirement: A bad explicit key
+A value of `explicit` that is not `true` or `false` SHALL be an error that names the file and the line, and the
+program SHALL NOT be built.
+
+#### Scenario: A string for explicit
+- **WHEN** `qb64rust.toml` holds `[project]` and, on line 2, `explicit = "yes"`
+- **THEN** the compile fails with an error naming `qb64rust.toml` and line 2
+
+### Requirement: Edition option
+A compile, `-z` and `--dump` SHALL take `--edition next|qb64pe`, which SHALL replace the file's `edition` key.
+The file's other keys SHALL still go over it. `--fixes`, `--fix`, `-e` and `--no-settings` SHALL keep their
+meaning. With `--no-settings` and no `--edition`, the edition SHALL be `qb64pe`. Another value SHALL be an error.
+
+#### Scenario: The next edition from the command line
+- **WHEN** `p.bas` has no settings file, holds `x = 1`, and `qb64rust --edition next p.bas` runs
+- **THEN** the compile fails with the error `OPTION _EXPLICIT` gives for `x`
+
+#### Scenario: The test runner's options
+- **WHEN** `qb64rust.toml` holds `edition = "next"` and `qb64rust --no-settings p.bas` runs
+- **THEN** `p.bas` is built as with `edition = "qb64pe"`
+
+#### Scenario: A bad value
+- **WHEN** `qb64rust --edition modern p.bas` runs
+- **THEN** the exit status is 1, and the message names `next` and `qb64pe`
+
+### Requirement: Listing the editions
+`qb64rust --list-editions` SHALL print one line per edition, its name first, followed by what it turns on, and
+exit with status 0.
+
+#### Scenario: The list
+- **WHEN** `qb64rust --list-editions` runs
+- **THEN** it prints two lines, beginning `next` and `qb64pe`, and the `next` line names the fixes, `QB64RUST`,
+  UTF-8 and declared variables
+
+### Requirement: The language server uses the edition
+The language server SHALL check a document with the defaults of its project's edition, the same as a build of
+that project, so that an error a build reports from the edition is a diagnostic in the editor too.
+
+#### Scenario: An undeclared variable in the editor
+- **WHEN** a document in a folder whose `qb64rust.toml` holds `edition = "next"` holds `x = 1` with no `DIM x`
+- **THEN** the language server reports the error at `x`
+
+### Requirement: The edition and the build cache
+A build reused from the build cache SHALL have been made with the same edition and the same resolved settings.
+
+#### Scenario: The edition changed
+- **WHEN** a program is built, then `edition = "next"` is added to its settings file, and it is built again with
+  the build cache set
+- **THEN** the second build is not the first one's executable
+
+### Requirement: What may join the next edition
+The `next` edition SHALL hold only settings that are off by default, so that a program with no `edition` key
+never changes when `next` grows. A setting SHALL join `next` only when the change that adds it says so and a
+`DECISIONS.md` row records why. Each release's `CHANGELOG.md` SHALL list what `next` gained in it.
+
+#### Scenario: A new fix
+- **WHEN** a release adds a fix and its change says it joins `next`
+- **THEN** a project with `edition = "next"` gets it on without editing its file, a project with no `edition` key
+  gets it off, and `CHANGELOG.md` names it under that release

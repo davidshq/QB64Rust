@@ -70,8 +70,8 @@ pub struct Lookup<'a> {
     pub root: &'a Path,
     /// The encoding of files read from disk.
     pub default: Encoding,
-    /// The settings file's encoding (`Hooks::project_encoding`).
-    pub project: crate::ProjectEncoding,
+    /// The settings file's encoding (`Hooks::project_defaults`).
+    pub project: crate::ProjectDefaults,
 }
 
 /// The program of the document, `None` when it is its own program.

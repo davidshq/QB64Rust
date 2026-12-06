@@ -1,0 +1,25 @@
+# A window on a Mac with no accelerated OpenGL renderer (DIVERGENCES-QB64PE.md D-086; OpenSpec change m8-macos,
+# design, Context). GLFW's macOS code always asks for an accelerated renderer (NSOpenGLPFAAccelerated, the first
+# attribute). A Mac in a virtual machine, such as GitHub's macos-15 runner, has one OpenGL renderer: Apple's software
+# renderer, not accelerated. There no pixel format is found, libqb shows "Failed to initialize window" and the
+# program waits on that alert (tools/macos/pixel_format.c, run 47375828885, 2026-12-04). Now the pixel format is
+# asked for again without that first attribute, so the window opens and Apple's software renderer draws. On a Mac
+# whose GPU fits, the first request succeeds and nothing changes. macOS only: nsgl_context.m is built only there.
+# tools/macos/build_qb64pe.sh applies this edit to the QB64pe it builds for the macOS recordings too.
+file: internal/c/parts/core/glfw/src/nsgl_context.m
+--- old
+    window->context.nsgl.pixelFormat =
+        [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs];
+    if (window->context.nsgl.pixelFormat == nil)
+--- new
+    window->context.nsgl.pixelFormat =
+        [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs];
+    // qb64rust (D-086): with no accelerated renderer that fits, ask again without NSOpenGLPFAAccelerated,
+    // attribs[0], so that Apple's software renderer may draw.
+    if (window->context.nsgl.pixelFormat == nil)
+    {
+        window->context.nsgl.pixelFormat =
+            [[NSOpenGLPixelFormat alloc] initWithAttributes:attribs + 1];
+    }
+    if (window->context.nsgl.pixelFormat == nil)
+--- end

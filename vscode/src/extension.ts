@@ -82,10 +82,24 @@ export function activate(context: vscode.ExtensionContext): Api {
         vscode.tasks.registerTaskProvider(TASK_TYPE, new Qb64TaskProvider(status, lsp, bundle)),
         registerNewProject(),
         registerSetUpProject(lsp),
+        vscode.commands.registerTextEditorCommand("qb64rust.help", (editor) => openHelp(lsp, editor)),
     );
     void removeStaleTempFiles();
     void removeOtherVersions(bundle.storage, bundle.version);
     return { status, diagnostics, queue, server: lsp, bundle, builder, debug, toolchain, tests, browser, tabs };
+}
+
+/** Shift+F1 (spec editor/language-support, "Help on the word at the cursor"): opens the reference page of the word at
+ * the cursor on the project's website, in the browser. F1 stays VS Code's Command Palette. */
+async function openHelp(lsp: LanguageServer, editor: vscode.TextEditor): Promise<void> {
+    const url = await lsp.helpPage(editor.document, editor.selection.active);
+    if (url === undefined) {
+        void vscode.window.showInformationMessage("Help on the word at the cursor needs the QB64 language server (qb64rust), which is not running.");
+    } else if (url === null) {
+        vscode.window.setStatusBarMessage("No page of the language reference for the word at the cursor.", 4000);
+    } else {
+        await vscode.env.openExternal(vscode.Uri.parse(url));
+    }
 }
 
 export async function deactivate(): Promise<void> {

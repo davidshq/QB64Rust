@@ -13,12 +13,16 @@ path$ = _SELECTFOLDERDIALOG$([title$][, default$])
 
 ## Behavior
 
-No test opens a dialog yet: a dialog waits for someone to answer it, and the sandbox family, which runs the
-built-ins that act on the desktop in the test VM, has no program that answers one.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled" -->
+Each gives the full path chosen, or an empty string when the dialog is cancelled. With `multiple&` not 0,
+`_OPENFILEDIALOG$` may give several files, their full paths joined by `|`. `_SAVEFILEDIALOG$` only names the
+file; it does not make it. `_SELECTFOLDERDIALOG$` gives the folder with no `\` at its end. Its dialog is titled
+"Browse For Folder" by Windows, and `title$` is shown above the folders.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\openfiledialog_answers; tests\sandbox\savefiledialog_answers; tests\sandbox\selectfolderdialog_answers -->
 
-A window's state is outside what the tests compare, so no test checks what it does; it compiles to QB64pe's call.
-<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\corpus\slice\s155_console_on_off -->
+The sandbox family runs the three in a test VM, where a script types the names and presses the buttons, and
+compares each path with QB64pe's (`tests\sandbox\openfiledialog_answers`, `savefiledialog_answers` and
+`selectfolderdialog_answers`). Each compiles to QB64pe's call.
+<!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\openfiledialog_answers; tests\corpus\slice\s155_console_on_off -->
 
 ## Errors
 

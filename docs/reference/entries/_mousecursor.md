@@ -18,6 +18,10 @@ From the built-in table (`tools\builtins\builtins.json`).
 Without the hot spot, the image's top left corner is the hot spot.
 <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:137-156 -->
 
+A handle that is no image, 0 included, puts back the system's arrow cursor. A text image, or a hot spot outside
+the image, is refused, and the cursor stays as it was.
+<!-- src: read: libqb\internal\c\libqb\src\glut-emu.cpp:1423-1441 -->
+
 The cursor is outside the screen's state, so the tests run it but do not compare its effect.
 <!-- src: language/mouse "Mouse built-ins that no test runs"; tests\corpus\screen\w01_window_builtins -->
 

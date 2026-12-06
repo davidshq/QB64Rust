@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+line 19: Assign C:E:Hue
+  Int 11 : I32
+line 20: Assign L:E:Level
+  Int -32 : I32

@@ -42,6 +42,10 @@ gives the name as the program writes it: "the file `./name` of `$EMBED` is not f
 D-015).
 <!-- src: D-015 -->
 
+From QB64pe: QB64pe compresses a file when that makes it more than a fifth smaller. QB64Rust stores every file as it
+is. `_EMBEDDED$` gives the same bytes either way; only the executable's size differs.
+<!-- src: openspec\changes\archive\2026-10-17-m3-network-embed\design.md -->
+
 ## Availability
 
 <!-- begin generated: availability -->

@@ -40,6 +40,7 @@ must not be copied (`DECISIONS.md` 2026-10-02).
 | `done` | The batches whose pages must all exist. `--check` fails on a missing page of a batch named here |
 | `pilot` | Pages required whatever `done` says |
 | `compounds` | Two words that are one statement (`LINE INPUT`). The first word alone does not match them |
+| `linux_less` | The words that do less on Linux, each with a paragraph "On Linux" on its page; the appendix of what is not supported lists them |
 | `batches` | The name of each batch of `studies\49` §7 |
 | `spec_batch` | The batch of each spec. A word goes to the batch of the spec that names it most |
 | `prefix` | The batch of every word that starts so (`_SND`, `_MOUSE`) |
@@ -122,16 +123,51 @@ ends with its `src:` comment, as on a page. It links to the pages (`../entries/<
 repeating them. It may embed an existing example with `<!-- begin generated: example:<id> -->` and
 `<!-- end generated -->`; it has no other generated block. The index lists the chapters.
 
+## The guide
+
+The guide, `docs\guide\`, stands beside the reference: it shows one good way to do a task, and links to the
+reference for the rules (`studies\59`; OpenSpec change `guide-cookbook`; spec `testing/guide`). Its index is
+`docs\guide\README.md`. A recipe is a page `docs\guide\cookbook\<name>.md` with a title that names the task, one
+sentence on what the program does, its program in `<!-- begin generated: recipe:<name> -->` and
+`<!-- end generated -->`, then "How it works" and, where it gives advice, "Tips". The program is
+`tests\guide\recipes\<name>.bas`, recorded as an example is (`tests\guide\README.md`); `render` writes it into
+the block with its output, or the reason it is not run.
+
+Only "Tips" needs sources: each of its paragraphs and list items ends with a `src:` comment, as a rule on a page
+does. "How it works" explains the program shown above it. `--check` fails when a page's program is out of date or
+missing, when a program in `tests\guide\recipes\` is shown on no page, when a link leads nowhere, when a tip has
+no source or a source does not exist, when a page holds `TODO`, and when a recipe page is not linked from the
+index. `overlap` compares the guide's pages and programs with the wiki cache too.
+
+The tutorial (OpenSpec change `guide-tutorial`) is a page per chapter, `docs\guide\tutorial\<nn>-<name>.md`,
+read in order. A chapter shows its programs in `<!-- begin generated: tutorial:<name> -->` blocks, from
+`tests\guide\tutorial\<name>.bas`. Every one runs in a window with a `.keys` script, and when the window ends as
+text, `render` writes the text it shows at the end, typed answers included, below the program. A chapter has the
+headings "The whole program", "Try it yourself" and "New words". On top of a recipe page's rules, `--check` fails:
+
+- when a `qb64` block in the chapter's own text holds a line that is not in one of the chapter's programs, in the
+  same order (leading blanks aside);
+- when a program uses a word of the language that no "New words" of its chapter or an earlier one names in a code
+  span that links to the word's page;
+- when the chapter's last paragraph does not link to the chapters before and after it;
+- when the index lists a chapter out of order or not at all, or a program of `tests\guide\tutorial\` is shown in
+  no chapter.
+
 ## What is generated
 
 `render` writes the blocks between `<!-- begin generated: … -->` and `<!-- end generated -->` (`syntax`,
 `availability`, `example:<id>`, and `opengl`, the table of the OpenGL routines), the index
 `docs\reference\README.md`, `inventory.json` and the appendices of `docs\reference\`: `appendix-constants.md`
-(from `builtins.json`), `appendix-errors.md` (from libqb's `error_handle.cpp`), `appendix-reserved.md` (from
+(from `builtins.json`), `appendix-errors.md` (from libqb's `error_handle.cpp`, and the calls of `error(n)` in
+libqb and `crates\codegen-cpp`, which say which errors only `ERROR n` raises), `appendix-reserved.md` (from
 `keywords.rs`), `appendix-metacommands.md` (from the inventory), `appendix-unsupported.md` (from `SOMEDAY.md`,
-"Deferred QB64pe features").
+"Deferred QB64pe features", and `words.toml`'s `linux_less`, the words that do less on Linux), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
+end's `c_type`), `appendix-keys.md` (from libqb's `keyboard.h` and `keyboard.cpp`) and `appendix-cp437.md` (from
+the output of `verification\v82_p1_mapunicode_table`). The table `opengl` takes what each routine does from
+`gl_summaries.toml`, written by hand, and links each to Microsoft's page of it.
 `coming-from-qb64pe.md` and `coming-from-qb45.md` are hand-written, brief overviews; update them when a new
-divergence changes what a user moving from either compiler needs to know. An edit of a generated file's source needs a `render`, or `--check` fails. With `--compiler` it
+divergence changes what a user moving from either compiler needs to know. `glossary.md`, the glossary of BASIC
+terms for readers new to BASIC, is hand-written too; each term links to the page or chapter that has its rules. An edit of a generated file's source needs a `render`, or `--check` fails. With `--compiler` it
 also writes `tests\reference\availability.json`: for each page, how many of the programs that use its words
 compile, and the messages of the others. Never edit a generated block by hand: `--check` fails on it.
 

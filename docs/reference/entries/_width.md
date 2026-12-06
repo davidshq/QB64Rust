@@ -23,14 +23,15 @@ A LONG.
 `_WIDTH(img&)` and `_HEIGHT(img&)` of an image of 64 by 48 are 64 and 48.
 <!-- src: language/images "Image handles"; tests\reference\examples\_width_1 -->
 
-With no handle, in a `$CONSOLE:ONLY` program, they give the console's size, also while `_DEST` is an image: 120 by 30
-in the example's run.
-<!-- src: tests\reference\examples\_width_1 -->
+With no handle they give the size of `_DEST` ([Handles](../chapters/images.md#handles)). But on Windows, while
+`_SOURCE` is the console, they give the size of the console's window, also while `_DEST` is an image: 120 by 30 in
+the example's run.
+<!-- src: tests\reference\examples\_width_1; verification\v82_n1_image_handles; read: libqb\internal\c\libqb.cpp:18034-18046 -->
 
 ## Errors
 
-- A handle of no image raises QB64pe's run-time error.
-  <!-- src: language/images "Image handles" -->
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: language/images "Image handles"; verification\v82_n1_image_handles -->
 
 ## Availability
 

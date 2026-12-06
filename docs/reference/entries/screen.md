@@ -33,9 +33,31 @@ The modes, as each leaves the screen:
 | An image handle | The image's own, as `SCREEN _NEWIMAGE(100, 60, 32)` | 256 for depth 256, 32-bit color for 32 | 16 |
 <!-- src: language/screen-output "SCREEN"; tests\corpus\screen\c01_text_cells; tests\corpus\screen\m00_width_80_50; tests\corpus\screen\m01_screen_1; tests\corpus\screen\m02_screen_2; tests\corpus\screen\m07_screen_7; tests\corpus\screen\m08_screen_8; tests\corpus\screen\m09_screen_9; tests\corpus\screen\m10_screen_10; tests\corpus\screen\m11_screen_11; tests\corpus\screen\m12_screen_12; tests\corpus\screen\m13_screen_13; tests\corpus\screen\m256_newimage_256; tests\corpus\screen\m32_newimage_32 -->
 
+A change of mode clears the screen and discards every page but the new page 0. `SCREEN` with the mode already
+in use changes nothing, so what is drawn stays.
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:6865-6933 -->
+
+`activepage` is the page that drawing and `PRINT` go to, and the one read from, and `visualpage` the page shown.
+`SCREEN 13, , 1, 0` draws on page 1 while page 0 stays on view. A visual page left out is the active page. Every
+mode has as many pages as a program names: page 200 is made when first named, of page 0's size and mode, and
+sharing page 0's palette. Each page keeps what is drawn on it until the mode changes. A page below 0 raises
+error 5.
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:6813-6843; read: libqb\internal\c\libqb.cpp:6903-6929 -->
+
+`colorswitch` is taken and ignored: `SCREEN 1, 0` and `SCREEN 1, 1` give the same colors.
+<!-- src: verification\v82_j1_screen_pages -->
+
 `SCREEN(row, column)` gives the character code at that cell of the source: after `PRINT "Hi"` at row 2, column 3,
 `SCREEN(2, 3)` is 72. With a color flag of 1 it gives the cell's colors.
 <!-- src: language/screen-output "Functions that read the screen and the keyboard"; tests\reference\examples\screen_1 -->
+
+With a color flag other than 0, on a text screen, the result is the cell's attribute byte: the foreground color
+0 to 15, plus 16 times the background color 0 to 7, plus 128 when the character blinks. After `COLOR 14, 1` it is
+30, and after `COLOR 20, 2`, a blinking 4 on 2, it is 164. So `a MOD 16` is the foreground, `(a \ 16) MOD 8` the
+background, and `a \ 128` the blinking. On a graphics screen the function finds the character by its pixels in
+the 8-by-8, 8-by-14 or 8-by-16 font, and the color flag gives the color of its first lit pixel. A blank cell
+gives 32, and color 1.
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:16697-16783 -->
 
 ## Errors
 

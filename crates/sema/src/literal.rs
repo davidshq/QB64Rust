@@ -335,6 +335,8 @@ pub fn constant_literal(v: i64, qb: Ty) -> NumLit {
         | Ty::Str
         | Ty::FixedStr(_)
         | Ty::User(_) => qb,
+        // A member's value is written as a `LONG`'s.
+        Ty::Enum(_) => Ty::I32,
     };
     let digits = if qb.is_unsigned() && v < 0 {
         i128::from(v.cast_unsigned())
@@ -450,6 +452,40 @@ mod tests {
         assert!(matches!(suffix_type(b"~`999"), Some(Err(_))));
         assert_eq!(suffix_type(b"~"), None);
         assert_eq!(suffix_type(b"%%%"), None);
+    }
+
+    /// Every suffix `Ty::suffix` writes is read back as its type, and every name `Ty::qb_name` writes of a number
+    /// type, `_BIT` or `STRING` by `Ty::from_qb_name`.
+    #[test]
+    fn suffixes_and_names_read_back() {
+        let types = [
+            Ty::I8,
+            Ty::U8,
+            Ty::I16,
+            Ty::U16,
+            Ty::I32,
+            Ty::U32,
+            Ty::I64,
+            Ty::U64,
+            Ty::Off,
+            Ty::UOff,
+            bit(1, true),
+            bit(1, false),
+            bit(33, true),
+            Ty::F32,
+            Ty::F64,
+            Ty::F80,
+            Ty::Str,
+        ];
+        for t in types {
+            assert_eq!(suffix_type(t.suffix().as_bytes()), Some(Ok(t)), "{t:?}");
+            if !matches!(t, Ty::Bit { width: 2.., .. }) {
+                assert_eq!(Ty::from_qb_name(t.qb_name()), Some(t), "{t:?}");
+            }
+        }
+        assert_eq!(Ty::from_qb_name("TYPE"), None);
+        assert_eq!(Ty::from_qb_name("ENUM"), None);
+        assert_eq!(Ty::from_qb_name("long"), None);
     }
 
     #[test]

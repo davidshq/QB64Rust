@@ -15,8 +15,20 @@ handle = _FONT[(image)]
 A new image uses font 16. After `_FONT 8`, `_FONT` is 8.
 <!-- src: language/fonts "Built-in fonts"; tests\reference\examples\_font_1 -->
 
+Left out, the image is `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_n1_image_handles -->
+
 The built-in fonts 8, 14 and 16 need no font file.
 <!-- src: language/fonts "Built-in fonts" -->
+
+The built-in fonts 9, 15 and 17 are 8, 14 and 16 at double width. They work on a text screen only: on a
+graphics image `_FONT 9` raises error 5. `_FONTWIDTH` and `_FONTHEIGHT` take only 8, 14, 16 and a loaded font:
+`_FONTWIDTH(9)` raises error 258.
+<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb.cpp:25990-26004; read: libqb\internal\c\libqb.cpp:18819-18832; read: libqb\internal\c\libqb.cpp:18885-18910 -->
+
+A text screen takes a loaded font only if it was loaded with `MONOSPACE`, or with `AUTOMONO` from a font of fixed
+width. Another loaded font raises error 5 there.
+<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb.cpp:18834-18838 -->
 
 ## Errors
 
@@ -25,6 +37,10 @@ The built-in fonts 8, 14 and 16 need no font file.
   - `_FONT 1, 2, 3`: "this `_FONT` statement matches none of its forms".
   - `PRINT _FONT(1, 2)`: "`_FONT` takes 0 or 1 arguments".
   <!-- src: language/fonts "Forms of the font built-ins"; verification\v31_x52_font_bare; verification\v31_x53_font_three; verification\v31_x54_font_fn_two -->
+- A font number that is neither built in nor loaded, such as 10 to 13, raises error 258.
+  <!-- src: verification\v82_f1_loadfont_options -->
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: verification\v82_n1_image_handles -->
 
 ## Availability
 

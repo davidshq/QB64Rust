@@ -25,6 +25,11 @@ does not exist, is not an error.
 `ALIAS name` in a `DECLARE` line outside `DECLARE LIBRARY` is accepted and changes nothing.
 <!-- src: language/procedures "ALIAS in a DECLARE line"; verification\v57_a01_alias_quoted -->
 
+So is QuickBASIC's `CDECL` after the name, before an `ALIAS` if there is one: `DECLARE SUB s CDECL (x AS INTEGER)`.
+So is `BYVAL` before a parameter: `DECLARE SUB s (BYVAL x AS INTEGER)`. The `SUB` itself still takes its arguments
+as its own line says.
+<!-- src: language/procedures "DECLARE lines"; verification\v82_s4c_cdecl; verification\v82_s4d_declare_byval -->
+
 An `AS type` after a stray comma, `idx, AS LONG`, is taken as the clause of the parameter before it.
 <!-- src: language/procedures "DECLARE lines"; verification\v70_e1_declare_stray_comma -->
 

@@ -1,0 +1,5 @@
+
+Expected TYPE typename
+Caused by (or after):
+LINE 3:TYPE WORDS . REC
+exit=1

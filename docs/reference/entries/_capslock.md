@@ -30,6 +30,13 @@ The statements change the machine's keyboard state, so no test runs them; they c
   - `_CAPSLOCK 1`: "this `_CAPSLOCK` statement matches none of its forms".
   <!-- src: language/keyboard "The lock keys"; verification\v58_x105_capslock_stmt_paren; verification\v58_x23_capslock_fn_arg; verification\v58_x24_capslock_number -->
 
+## Differences
+
+On Linux the statements do nothing and raise no error: after `_CAPSLOCK _TOGGLE` or `_CAPSLOCK ON`, the
+functions give the state they gave before. libqb sets a lock key only on Windows. The functions read the state on
+both systems. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb\src\glut-emu.cpp:1343-1378 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

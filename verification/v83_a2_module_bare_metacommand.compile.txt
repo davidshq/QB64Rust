@@ -1,0 +1,5 @@
+
+Syntax error
+Caused by (or after):$ MODULE
+LINE 3:$MODULE: Words
+exit=1

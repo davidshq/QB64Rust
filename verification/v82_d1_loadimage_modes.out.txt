@@ -1,0 +1,42 @@
+formats, loaded as 32-bit
+png: 4  2  first pixel FFFF0000 blue at (1,0) FF0000FF
+bmp: 4  2  first pixel FFFF0000 blue at (1,0) FF0000FF
+tga: 4  2  first pixel FFFF0000 blue at (1,0) FF0000FF
+qoi: 4  2  first pixel FFFF0000 blue at (1,0) FF0000FF
+gif: 4  2  first pixel FFFF0000 blue at (1,0) FF0101F7
+jpg: 4  2  first pixel FFFE0000
+ico: 4  2  first pixel FFFF0000 blue at (1,0) FF0000FF
+hdr: 4  2  first pixel FFFF0000 blue at (1,0) FF0000FF
+a file with another extension is read by its contents
+a PNG named .dat:-1 
+MEMORY: the first argument holds the file's bytes
+loaded:-1  4  2 FF0000FF
+modes
+256: pixel size 1  indexes 40 32 40 40 40 40 48 40 entry 0 FF000000
+257: pixel size 1  indexes 0 1 0 0 0 0 2 0 entries FFFF0000 FF0000FF FF00FF00
+256 with ADAPTIVE: indexes 0 1 0 0 0 0 2 0 entries FFFF0000 FF0000FF FF00FF00
+32 with ADAPTIVE: pixel size 4 
+16: handle-1  error 5 
+0: handle-1  error 5 
+the mode left out follows _DEST
+with _DEST the console: pixel size 1 
+with _DEST a 256-color image: pixel size 1 
+with _DEST a 32-bit image: pixel size 4 
+scalers
+SXBR2: 8  4 
+SXBR3: 12  6 
+SXBR4: 16  8 
+MMPX2: 8  4 
+HQ2XA: 8  4 
+HQ2XB: 8  4 
+HQ3XA: 12  6 
+HQ3XB: 12  6 
+sxbr2: 8  4 
+NONE: 4  2 
+HQ2XA in mode 256: 8  4  1 
+MEMORY, SXBR2: 8  4 
+failures
+no such file:-1 
+empty name:-1 
+a text file:-1 
+exit=0

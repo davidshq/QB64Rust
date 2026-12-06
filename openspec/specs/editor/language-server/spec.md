@@ -92,6 +92,21 @@ procedure it stands in.
 - **WHEN** a document has `SUB a`, a label `top:` in the main module and a label `again:` inside `a`
 - **THEN** the symbols are `a` (with child `again`) and `top`
 
+### Requirement: Workspace symbols
+The server SHALL answer `workspace/symbol` with the `SUB`s, `FUNCTION`s, `TYPE`s and enums of the last parse of
+every program it holds, from each file that is an open document or lies in a workspace folder; QB64pe's own files
+under the include root SHALL be left out, and so SHALL labels. A name SHALL match when the query's characters
+stand in it in order, in any letter case; an empty query SHALL match every name. A symbol's location SHALL be its
+name.
+
+#### Scenario: A procedure of an included file
+- **WHEN** `game.bas` is open and includes `lib.bm` of the same folder, which has `FUNCTION twice`
+- **THEN** the query `twi` gives `twice` in `lib.bm`
+
+#### Scenario: Characters in order
+- **WHEN** the program has `SUB bump` and the query is `BMP`
+- **THEN** `bump` is given
+
 ### Requirement: Folding ranges
 The server SHALL answer `textDocument/foldingRange` with a range for every multi-line block (`SUB`, `FUNCTION`,
 `TYPE`, multi-line `IF`, `FOR`, `DO`, `WHILE`, `SELECT` and each `CASE`), for every `$IF` region, and for every
@@ -144,9 +159,9 @@ line and the user procedures of the program's last parse. It SHALL find the inne
 that names a built-in function or a user `SUB` or `FUNCTION`; failing that, a statement's first word (after `CALL`
 when written) followed by a blank, naming a built-in or user `SUB`. A user procedure's signature SHALL be its
 header's text, each parameter marked; a built-in's SHALL be its hover form, each argument marked when its form is
-a plain list. The active parameter SHALL be the count of commas at the call's own level. In a string, in a comment,
-after `REM` and in a `DATA` statement there SHALL be no signature help. The trigger characters are `(`, `,` and a
-blank.
+a plain list. The active parameter SHALL be the count of commas at the call's own level. A statement SHALL start
+after a `:` and after the word `THEN` or `ELSE` outside a string. In a string, in a comment, after `REM` and in a
+`DATA` statement there SHALL be no signature help. The trigger characters are `(`, `,` and a blank.
 
 #### Scenario: Built-in function
 - **WHEN** the text before the cursor is `x$ = LEFT$(a$, `
@@ -155,6 +170,10 @@ blank.
 #### Scenario: User SUB as a statement
 - **WHEN** the program has `SUB greet (who$, times AS INTEGER)` and the text before the cursor is `greet "Ann", `
 - **THEN** the signature is the header's text with `times AS INTEGER` active
+
+#### Scenario: After THEN
+- **WHEN** the text before the cursor is `IF a THEN CLS 1, `
+- **THEN** the signature is the form of `CLS` with the second parameter active
 
 ### Requirement: Reparse and cancellation
 The server SHALL parse a program again after each change, dropping a pending parse when a newer change arrives,
@@ -332,11 +351,14 @@ request for a text that changed before its answer with the `ContentModified` err
 ### Requirement: Hover
 The server SHALL answer `textDocument/hover` on a name with what the front end knows about it, as Markdown: a
 variable's type, shape and storage; a constant's type and value; a procedure's header; a user type's members; a
-member's type; a label's body. On a built-in it SHALL give the built-in table's arguments and result, then the
-first sentence of the word's page of the language reference (`docs\reference\entries`), when it has one. On a
-keyword with a page it SHALL give that sentence alone. A sentence SHALL be given only when it is about the word: the
-page is the word's own, or a code span of the sentence starts with the word (`_MAX` on the page of `_MIN`, but not
-`TO` on the page of `FOR`). On anything else it SHALL give no hover.
+member's type; a label's body. After a procedure's header it SHALL give the comment lines just above the header's
+line: the run of lines that are only a comment (`'` or `REM`), up to a blank line, a line of code or a metacommand,
+each line's text with Markdown's characters escaped, leaving out a line with no letter or digit. On a built-in it
+SHALL give the built-in table's arguments and result, then the first sentence of the word's page of the language
+reference (`docs\reference\entries`), when it has one, and a link to that page on the project's website. On a
+keyword with a page it SHALL give that sentence and the link. A sentence SHALL be given only when it is about the
+word: the page is the word's own, or a code span of the sentence starts with the word (`_MAX` on the page of
+`_MIN`, but not `TO` on the page of `FOR`). On anything else it SHALL give no hover.
 
 #### Scenario: Variable
 - **WHEN** `SUB a` has `DIM n AS _UNSIGNED LONG` and the cursor is on a later `n` inside `a`
@@ -349,7 +371,11 @@ page is the word's own, or a code span of the sentence starts with the word (`_M
 #### Scenario: Built-in
 - **WHEN** the cursor is on `LEFT$` in `x$ = LEFT$(a$, 2)`
 - **THEN** the hover gives `LEFT$`'s arguments and its result type `STRING` from the built-in table, then the first
-  sentence of the page of `LEFT$`
+  sentence of the page of `LEFT$` and a link to `docs/reference/left-str/` on the website
+
+#### Scenario: A procedure's comments
+- **WHEN** the lines above `SUB a` are `' Counts *up*.`, `'------` and `REM to three`, and the cursor is on a call of `a`
+- **THEN** the hover gives the header, then `Counts \*up\*\.` and `to three` on two lines
 
 #### Scenario: A keyword
 - **WHEN** the cursor is on `FOR`
@@ -362,6 +388,39 @@ page is the word's own, or a code span of the sentence starts with the word (`_M
 #### Scenario: A keyword without a page
 - **WHEN** the cursor is on `OFF` in `KEY OFF`
 - **THEN** there is no hover
+
+### Requirement: Reference page of a word
+The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the last parse
+of the document's program: `{ url }` with the address on the project's website of the language reference's page
+of the word at the position (or just before it), whether the page is the word's own or one that covers it beside
+another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a comment or a string.
+
+#### Scenario: A built-in
+- **WHEN** the position is on `LEFT$`
+- **THEN** the answer is `{ url }` with the address ending in `docs/reference/left-str/`
+
+#### Scenario: A word in a comment
+- **WHEN** the position is on `CLS` in the line `' CLS`
+- **THEN** the answer is null
+
+### Requirement: Diagnostics while typing
+The initialization option `checkWhileTyping` SHALL be true when it is missing. When it is false, a parse after a
+change SHALL publish no diagnostics; a check and a failed format SHALL publish theirs, which SHALL stay until the
+next check.
+
+#### Scenario: Off
+- **WHEN** `checkWhileTyping` is false, a document with an error is opened, checked, then edited
+- **THEN** nothing is published when it opens, the check's diagnostics are published, and nothing after the edit
+
+### Requirement: Quick fix for a language extension
+The server SHALL answer `textDocument/codeAction` with a `quickfix` action for each diagnostic of the request's
+context whose message says that a word is a language extension the file does not turn on and names the line to
+add (``add the line `$EXTENSIONS:ENUM` ``). Its edit SHALL insert that line at the top of the document, with the
+document's line end. Two diagnostics that name the same line SHALL get one action.
+
+#### Scenario: ENUM in a file without the line
+- **WHEN** the context holds the error for `ENUM` that names `$EXTENSIONS:ENUM`, in a document with CR LF line ends
+- **THEN** the action "Add the line `$EXTENSIONS:ENUM`" inserts `$EXTENSIONS:ENUM` and CR LF at line 0, column 0
 
 ### Requirement: Find references
 The server SHALL answer `textDocument/references` on a name with every use of its symbol in the program, in every
@@ -749,3 +808,95 @@ encoding gives them. The warning SHALL go when the client names UTF-8 for the do
 #### Scenario: A file that declares nothing
 - **WHEN** a document with no `'$ENCODING` line and no settings file is open as `cp437`
 - **THEN** no such warning is published
+
+### Requirement: A document's extensions
+The server SHALL read each document with the extensions its program's build would read it with (spec
+`compiler/extensions`): the document's own `$EXTENSIONS` lines over the `[extensions]` table of the settings
+file that covers it. A change of that table SHALL be taken up as a change of the settings file is (the
+requirement "Settings file changed").
+
+#### Scenario: A project default
+- **WHEN** `qb64rust.toml` holds `[extensions]` and `enum = true`, and a document in its folder holds an
+  `ENUM` block and no `$EXTENSIONS` line
+- **THEN** the document gets no diagnostic for the block
+
+### Requirement: Enums in the outline and in folding
+The server SHALL answer `textDocument/documentSymbol` with every enum, its members as children, and
+`textDocument/foldingRange` with a range for every multi-line `ENUM` block and `FOR EACH` loop.
+
+#### Scenario: Outline of an enum
+- **WHEN** a document has `ENUM Hue` with the members `Red` and `Green`
+- **THEN** the symbols hold `Hue` with the children `Red` and `Green`
+
+### Requirement: Enums in hover, definition and references
+Hover on a member SHALL show its qualified name and its value. Hover on an enum's name SHALL show its
+members with their values. Hover on a variable of an enum SHALL name the enum as its type. Go to definition
+and find references SHALL work for a member from the part after the dot of a qualified name and from its
+bare name in a later member's value in its block, and for an enum from every place its name is written.
+
+#### Scenario: A member named in another member's value
+- **WHEN** `ENUM Level` holds `Low`, `High = Low + 16` and `Top = High * 2`, and a line is `x = Level.Low`
+- **THEN** find references on `Low` gives its line in the block, `Low` in `High = Low + 16`, and
+  `Level.Low`; go to definition from `Low` in `High = Low + 16` gives the line of `Low`
+
+#### Scenario: Every place an enum's name is written
+- **WHEN** a program holds `DIM s AS Side`, `DIM cash(Side) AS LONG`, `SUB Total (a(Side) AS LONG)`,
+  `FUNCTION Other (x AS Side) AS Side`, `s = Side.Union`, `s = Side(n)`, `ENUMVALID(Side, n)` and
+  `FOR EACH s IN Side`
+- **THEN** find references on `Side` gives its block and each of these places, counting both in the
+  `FUNCTION` line, and go to definition from any of them gives the block
+
+#### Scenario: Hover on a member
+- **WHEN** `ENUM Hue` has `Red`, `Green` and `Blue = 10`, and the cursor is on `Blue` in `c = Hue.Blue`
+- **THEN** the hover shows `Hue.Blue = 10`
+
+#### Scenario: References of an enum
+- **WHEN** a program holds `DIM c AS Hue`, `c = Hue.Red` and `c = Hue(n)`
+- **THEN** find references on `Hue` gives its block and the three uses
+
+### Requirement: Renaming an enum or a member
+Rename of a member SHALL change its line in the block, each bare use of it in a later member's value, and
+the part after the dot of each use. Rename of an
+enum SHALL change its block's header and every place its name is written: after `AS`, as a dimension of an
+array or of an array parameter, as a `FUNCTION`'s result, in a conversion, in `ENUMVALID`, in `FOR EACH`,
+and before the dot of each member.
+
+#### Scenario: A member
+- **WHEN** the member `Red` of `ENUM Hue` is renamed to `Crimson`, and the program holds `c = Hue.Red`
+- **THEN** the line becomes `c = Hue.Crimson`
+
+#### Scenario: An enum
+- **WHEN** `Hue` is renamed to `Tint`, and the program holds `DIM c AS Hue` and `c = Hue.Red`
+- **THEN** the lines become `DIM c AS Tint` and `c = Tint.Red`
+
+#### Scenario: A member named in another member's value
+- **WHEN** the member `Low` of `ENUM Level` is renamed to `Base`, and the block holds `High = Low + 16`
+- **THEN** that line becomes `High = Base + 16`
+
+#### Scenario: An enum that declares arrays
+- **WHEN** `Side` is renamed to `Army`, and the program holds `DIM cash(Side) AS LONG` and
+  `SUB Total (a(Side) AS LONG)`
+- **THEN** the lines become `DIM cash(Army) AS LONG` and `SUB Total (a(Army) AS LONG)`
+
+### Requirement: Enums in completion
+Completion SHALL offer each enum's name, and after an enum's name and a dot its members, each with its
+value. Where a value of one enum is expected (after `=` of a variable of that enum, in a `CASE` of a
+`SELECT CASE` over it, as an index of an array declared by it), that enum's members SHALL come first. The
+feature's words SHALL be offered only in a document that has the feature on, and in that document's
+spelling: `ENUM`, `ENUMNAME$` and `ENUMVALID`, or the three with an underscore.
+
+#### Scenario: After the enum's name and a dot
+- **WHEN** `ENUM Hue` has `Red` and `Green`, and the user has typed `c = Hue.`
+- **THEN** `Red` and `Green` are the items
+
+#### Scenario: In a CASE
+- **WHEN** `c` is declared `AS Hue` and the user has typed `CASE ` inside `SELECT CASE c`
+- **THEN** `Hue.Red` and `Hue.Green` are the first items
+
+#### Scenario: The words in the underscore spelling
+- **WHEN** a document holds `$EXTENSIONS:_ENUM`
+- **THEN** `_ENUM`, `_ENUMNAME$` and `_ENUMVALID` are among the items, and `ENUM` is not a keyword item
+
+#### Scenario: The keyword with the feature off
+- **WHEN** a document has no `$EXTENSIONS` line and no `[extensions]` table covers it
+- **THEN** `ENUM` is not among the keyword items

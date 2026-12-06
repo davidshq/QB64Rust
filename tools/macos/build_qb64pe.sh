@@ -6,7 +6,7 @@
 # It runs on a GitHub macOS runner (macos-suites.yml), where there is no reference clone beside this repository.
 # So the source is a clone given as the second argument, or else QB64pe's repository on GitHub. Either way the
 # scratch folder checks out the commit `libqb/SOURCE.md` names and builds there, as QB64pe's `setup_osx.command`
-# does (`make OS=osx BUILD_QB64=y`).
+# does (`make OS=osx BUILD_QB64=y`), with one edit of this project applied (D-086, below).
 #
 # Usage: tools/macos/build_qb64pe.sh <scratch> [clone]
 #   <scratch>  a folder that does not exist yet or is empty
@@ -36,6 +36,9 @@ fi
 git clone --quiet --no-checkout "$clone" "$scratch"
 cd "$scratch"
 git -c advice.detachedHead=false checkout --quiet "$commit"
+# The one edit of this project's libqb that the recordings need on a runner: without it, no window opens there
+# (DIVERGENCES-QB64PE.md D-086). Only that edit: the others would change what QB64pe prints.
+python3 "$here/tools/macos/apply_edits.py" . "$here/tools/libqb/edits/d086-macos-software-renderer.edit"
 
 make OS=osx BUILD_QB64=y -j3 >build.log 2>&1 || { tail -40 build.log >&2; exit 1; }
 [[ -x qb64pe ]] || { echo "no qb64pe was built (build.log)" >&2; exit 1; }

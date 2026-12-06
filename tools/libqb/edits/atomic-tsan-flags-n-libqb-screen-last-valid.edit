@@ -1,0 +1,9 @@
+# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
+# atomic-tsan-flags-a-error-handle-h-include.edit.
+# This file: screen_last_valid, which SCREEN clears while display() reads and sets it.
+file: internal/c/libqb.cpp
+--- old
+int32 screen_last_valid = 0;
+--- new
+std::atomic<int32> screen_last_valid = 0;
+--- end

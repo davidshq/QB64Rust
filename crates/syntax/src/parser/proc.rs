@@ -78,7 +78,7 @@ pub(super) fn proc_end(p: &mut Parser, word: &str) {
 
 /// `SUB name [(params)]` or `FUNCTION name[suffix] [(params)]`, at `SUB` or `FUNCTION`. Inside `DECLARE LIBRARY`
 /// (`library`) the name may be followed by `ALIAS "c_name"` or `ALIAS c_name`, and parameters may be `BYVAL`. In a
-/// `DECLARE SUB` or `FUNCTION` outside a library (`declare`) an `ALIAS name` is taken and means nothing.
+/// `DECLARE SUB` or `FUNCTION` outside a library (`declare`) a `CDECL` and an `ALIAS name` are taken and mean nothing.
 pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
     p.start_node(ProcHeader);
     p.bump(); // SUB or FUNCTION
@@ -88,6 +88,12 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         return;
     }
     if !super::decl::declared_name(p) {
+        p.bump();
+    }
+    if declare && p.at_word("CDECL") {
+        // QuickBASIC's `DECLARE SUB name CDECL [ALIAS "x"] (...)`. Measured: the old compiler skips a `DECLARE` line
+        // outside a library, so it builds, and `CDECL` means nothing (`verification\v82_s4c`; `qb64pe.bas`
+        // 4443-5320).
         p.bump();
     }
     if library && p.at_word("ALIAS") {
@@ -118,6 +124,10 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         // LONG` builds, and its type is not checked against the FUNCTION's (`verification\v79_a1`). QB64_GJ_LIB's
         // `IMGADJ.BI` declares its FUNCTIONs this way.
         as_clause(p);
+    } else if p.at_word("AS") && !library && p.enum_word().is_some() {
+        // `FUNCTION Mix (a AS Hue) AS Hue`, with the extension `ENUM` on (design D5 of `extensions-switch-enum`):
+        // `sema` takes an enum there and refuses any other type.
+        as_clause(p);
     } else if p.at_word("AS") {
         p.error("a FUNCTION's type is given by a suffix on its name, not by `AS`");
     }
@@ -131,13 +141,14 @@ pub(super) fn param_list(p: &mut Parser, library: bool) {
 
 /// [`param_list`]; in a `DECLARE SUB` or `FUNCTION` outside a library (`declare`), which the old compiler skips,
 /// an `AS type` after a stray comma is the clause of the parameter before it (`idx, AS LONG` in the Libraries
-/// Pack's `QB64pe-Json`; measured, `verification\v70_e1`).
+/// Pack's `QB64pe-Json`; measured, `verification\v70_e1`), and a parameter may be `BYVAL`, as in QuickBASIC
+/// (`verification\v82_s4d`).
 fn param_list_of(p: &mut Parser, library: bool, declare: bool) {
     p.start_node(ParamList);
     p.bump(); // (
     if !p.at(RParen) {
         loop {
-            if !param(p, library) {
+            if !param(p, library || declare) {
                 break;
             }
             if p.at(Comma) {
@@ -157,17 +168,17 @@ fn param_list_of(p: &mut Parser, library: bool, declare: bool) {
     p.finish_node();
 }
 
-/// `[BYVAL] name[suffix][()] [AS type]` (`BYVAL` only with `library`). An array parameter's parentheses hold
+/// `[BYVAL] name[suffix][()] [AS type]` (`BYVAL` only with `byval`). An array parameter's parentheses hold
 /// anything (`a(,)`, `a(1)`, `a(n + 1)`, `a(1 TO 5)`), none of which says anything: the old compiler skips every
 /// word up to the `)` (`qb64pe.bas` 2882–2904; measured, `verification/v24_x156`, `x157`, `x303`). Only a second
 /// `(` and the word `AS` are errors there (`x304`, `x305`). Returns false after an error.
-fn param(p: &mut Parser, library: bool) -> bool {
+fn param(p: &mut Parser, byval: bool) -> bool {
     if !p.at(Ident) {
         p.syntax_error("expected a parameter name");
         return false;
     }
     p.start_node(Param);
-    if library && p.at_word("BYVAL") && p.nth(1) == Some(Ident) {
+    if byval && p.at_word("BYVAL") && p.nth(1) == Some(Ident) {
         p.bump();
     }
     p.bump();

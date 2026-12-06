@@ -1,0 +1,12 @@
+# The answers to openfiledialog_answers.bas, for tools/sandbox/answer.ps1. The file name field's control id is 1148.
+window Open 1
+set 1148 a.txt
+press Open
+window Open 2
+set 1148 b.txt
+press Open
+window Open 3
+set 1148 "a.txt" "b.txt"
+press Open
+window Open 4
+press Cancel

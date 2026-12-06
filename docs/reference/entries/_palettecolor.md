@@ -15,6 +15,15 @@ color~& = _PALETTECOLOR(entry[, image])
 After `_PALETTECOLOR 3, _RGB32(10, 20, 30), img&`, `_PALETTECOLOR(3, img&)` is `&HFF0A141E`.
 <!-- src: language/images "Transparency, blending and palettes"; tests\reference\examples\_palettecolor_1 -->
 
+Every palette has entries 0 to 255, whatever the mode; a text image has one too.
+<!-- src: verification\v82_r1_mode_effects; read: libqb\internal\c\libqb.cpp:18169-18199 -->
+
+## Errors
+
+- An entry outside 0 to 255, or a 32-bit image, which has no palette, raises error 5, in the statement and in the
+  function.
+  <!-- src: verification\v82_r1_mode_effects; read: libqb\internal\c\libqb.cpp:18169-18199 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

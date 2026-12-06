@@ -1,0 +1,9 @@
+# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
+# atomic-tsan-flags-a-error-handle-h-include.edit.
+# This file: resize_auto, as window-console.cpp (a $CONSOLE:ONLY program's) defines it.
+file: internal/c/libqb/src/window-console.cpp
+--- old
+int32_t resize_auto = 0; // 1=_STRETCH, 2=_SMOOTH
+--- new
+std::atomic<int32_t> resize_auto = 0; // 1=_STRETCH, 2=_SMOOTH
+--- end

@@ -47,6 +47,10 @@ Below `$UNSTABLE:TYPEFIELDS`, a member array may be marked `_STATIC` or `_DYNAMI
 array of its own in each value, which `REDIM v.items(…)` can give new bounds. `_STATIC` changes nothing.
 <!-- src: language/arrays-and-types "Member arrays"; language/arrays-and-types "Dynamic member arrays"; tests\reference\examples\meta-unstable_1 -->
 
+With the language extension `ENUM`, a member may be of an enum, `side AS Side`. It takes 4 bytes, a `LONG`'s
+([`ENUM`](enum.md)).
+<!-- src: language/enums "The enum is a type"; verification\v81_e5_enum_bytes -->
+
 ## Errors
 
 These are compile errors:

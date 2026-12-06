@@ -57,7 +57,7 @@ impl Emitter<'_> {
                 "if({n}==NULL){{\ncmem_sp-=4;\n{check}\n{n}=({}*)(dblock+cmem_sp);\n*{n}=0;\n}}\n",
                 c_type(v.ty)
             ),
-            t @ numeric_types!() => format!(
+            t @ (numeric_types!() | Ty::Enum(_)) => format!(
                 "if({n}==NULL){{\ncmem_sp-={};\n{n}=({}*)(dblock+cmem_sp);\n{check}\n*{n}=0;\n}}\n",
                 self.ty_size(t),
                 c_type(t)
@@ -318,7 +318,7 @@ fn varptr_type(t: Ty, pointer_bytes: u32) -> u8 {
         Ty::F80 => 6,
         Ty::I8 | Ty::U8 => 1,
         Ty::I16 | Ty::U16 => 2,
-        Ty::I32 | Ty::U32 => 20,
+        Ty::I32 | Ty::Enum(_) | Ty::U32 => 20,
         Ty::I64 | Ty::U64 => 5,
         Ty::Off | Ty::UOff if pointer_bytes == 4 => 20,
         Ty::Off | Ty::UOff => 5,

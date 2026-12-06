@@ -1,0 +1,37 @@
+ERROR 1 gives ERR 1 NEXT without FOR
+ERROR 7 gives ERR 7 Out of memory
+ERROR 8 gives ERR 8 Label not defined
+ERROR 12 gives ERR 12 Illegal in direct mode
+ERROR 14 gives ERR 14 Out of string space
+ERROR 16 gives ERR 16 String formula too complex
+ERROR 17 gives ERR 17 Cannot continue
+ERROR 18 gives ERR 18 Function not defined
+ERROR 19 gives ERR 19 No RESUME
+ERROR 24 gives ERR 24 Device timeout
+ERROR 25 gives ERR 25 Device fault
+ERROR 26 gives ERR 26 FOR without NEXT
+ERROR 27 gives ERR 27 Out of paper
+ERROR 29 gives ERR 29 WHILE without WEND
+ERROR 30 gives ERR 30 WEND without WHILE
+ERROR 33 gives ERR 33 Duplicate label
+ERROR 35 gives ERR 35 Subprogram not defined
+ERROR 37 gives ERR 37 Argument-count mismatch
+ERROR 38 gives ERR 38 Array not defined
+ERROR 40 gives ERR 40 Variable required
+ERROR 56 gives ERR 56 FIELD statement active
+ERROR 57 gives ERR 57 Device I/O error
+ERROR 58 gives ERR 58 File already exists
+ERROR 61 gives ERR 61 Disk full
+ERROR 67 gives ERR 67 Too many files
+ERROR 69 gives ERR 69 Communication-buffer overflow
+ERROR 71 gives ERR 71 Disk not ready
+ERROR 72 gives ERR 72 Disk-media error
+ERROR 73 gives ERR 73 Feature unavailable
+ERROR 74 gives ERR 74 Rename across disks
+ERROR 0 gives ERR 5 Illegal function call
+ERROR 15 gives ERR 15 Unprintable error
+ERROR 99 gives ERR 99 Unprintable error
+ERROR 258 gives ERR 258 Invalid handle
+ERROR-1 gives ERR 5 Illegal function call
+done
+exit=0

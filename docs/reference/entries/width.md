@@ -22,8 +22,29 @@ From the built-in table (`tools\builtins\builtins.json`).
 `WIDTH(n) = v` stores into an array named `WIDTH`, as QB64pe does.
 <!-- src: language/arrays-and-types "Implicit arrays" -->
 
+What `WIDTH columns, rows` changes depends on the screen:
+
+- In `SCREEN 0` the screen takes that many columns and rows, and the font follows the rows: 8 by 16 pixels up to 42
+  rows, 8 by 14 for 43 to 49, and 8 by 8 from 50. Up to 40 columns the font is twice as wide.
+  <!-- src: verification\v82_s8_width_modes; verification\v82_q2_locate_modes; read: libqb\internal\c\libqb.cpp:7496-7530 -->
+- In modes 1 to 13 the size in pixels stays, and the font changes to one that gives those columns and rows:
+  `WIDTH 80, 60` in `SCREEN 12` takes the 8 by 8 font. When no font fits, `WIDTH 40, 30` in `SCREEN 12` raises error
+  5, and some others go back to `SCREEN 0` with that many columns and rows: `WIDTH 80, 43` or
+  `WIDTH 80, 25` in `SCREEN 12`, `WIDTH 80, 25` in `SCREEN 1` and `SCREEN 13`, `WIDTH 40, 25` in `SCREEN 2`.
+  <!-- src: verification\v82_s8_width_modes; verification\v82_q2_locate_modes -->
+- On a 256-color or 32-bit screen the font stays, and the size in pixels changes to fit: `WIDTH 20, 10` with the 8
+  by 16 font makes a 32-bit screen 160 by 160 pixels.
+  <!-- src: verification\v82_s8_width_modes -->
+
+An argument left out keeps the screen's columns or rows: `WIDTH , 50` keeps the columns. `WIDTH` on a console, the
+destination `_CONSOLE` on Windows, resizes its window, and its third and fourth arguments set the size of its buffer.
+<!-- src: verification\v82_s8_width_modes; read: libqb\internal\c\libqb.cpp:7496-7560 -->
+
 ## Errors
 
+- A column or row count of 0 raises error 5, "Illegal function call", as does a size no font of the mode fits
+  (above).
+  <!-- src: verification\v82_s8_width_modes -->
 - A form QB64pe rejects is a compile error, for example:
   - `WIDTH 80, 50, 1, 2, 3`: "this `WIDTH` statement matches none of its forms".
   - `WIDTH t`: "argument 1 of `WIDTH` needs a number".
@@ -38,6 +59,11 @@ Q-035).
 From QuickBASIC 4.5: in `SCREEN 0`, columns other than 40 or 80 raise error 5 there. QB64Rust gives the screen that
 many columns, as QB64pe (`DIVERGENCES-QB45.md` Q-066).
 <!-- src: Q-066; verification\qb45\q45_screen_color_width -->
+
+On Linux, `WIDTH` does not resize the terminal. In a `$CONSOLE:ONLY` program, `WIDTH 100, 40` makes a new text
+screen of 100 by 40 the destination instead, and that screen is never shown. So what the program prints next is
+not seen until `_DEST _CONSOLE`. On Windows it resizes the console window. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:7533-7563 -->
 
 ## Availability
 

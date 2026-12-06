@@ -19,6 +19,15 @@ RMDIR path$
 Each raises QB64pe's errors, as for a folder that does not exist or is not empty.
 <!-- src: language/file-io "File-system statements" -->
 
+## Errors
+
+- Error 76, "Path not found": `CHDIR` or `RMDIR` of a folder that does not exist, of a file, or of an empty
+  string; `MKDIR` inside a folder that does not exist, or of an empty string.
+  <!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb\src\filesystem.cpp:494-503 -->
+- Error 75, "Path/File access error": `MKDIR` of a name that a folder or a file already has, and `RMDIR` of a
+  folder that is not empty.
+  <!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb\src\filesystem.cpp:975-1047 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

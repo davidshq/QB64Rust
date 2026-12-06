@@ -1,0 +1,15 @@
+the start: rows 50, columns 80, row 0 error 5, column 0 error 5
+SCREEN 1: rows 25, columns 40, row 0 error 5, column 0 error 5
+SCREEN 2: rows 25, columns 80, row 0 error 5, column 0 error 5
+SCREEN 7: rows 25, columns 40, row 0 error 5, column 0 error 5
+SCREEN 8: rows 25, columns 80, row 0 error 5, column 0 error 5
+SCREEN 9: rows 25, columns 80, row 0 error 5, column 0 error 5
+SCREEN 10: rows 25, columns 80, row 0 error 5, column 0 error 5
+SCREEN 11: rows 30, columns 80, row 0 error 5, column 0 error 5
+SCREEN 12: rows 30, columns 80, row 0 error 5, column 0 error 5
+SCREEN 13: rows 25, columns 40, row 0 error 5, column 0 error 5
+SCREEN 0: rows 25, columns 40, row 0 error 5, column 0 error 5
+SCREEN 0, WIDTH 80, 50: rows 50, columns 80, row 0 error 5, column 0 error 5
+SCREEN 12, WIDTH 80, 60: rows 60, columns 80, row 0 error 5, column 0 error 5
+SCREEN 0, VIEW PRINT 5 TO 10: row 4 error 5, row 11 error 5, row 25 error 0
+exit=0

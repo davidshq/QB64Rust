@@ -6,7 +6,7 @@ use qb64rust_base::{Diagnostics, FileId, Severity, SourceMap, Span, show_bytes, 
 use qb64rust_lsp::index::{Body, Entry, EntryKind, FirstError, SymbolIndex};
 use qb64rust_sema::SymbolKind;
 use qb64rust_sema::consteval::Value;
-use qb64rust_sema::{ProcId, ProcKind, Program, Storage, Ty, TypeId, VarId};
+use qb64rust_sema::{EnumId, ProcId, ProcKind, Program, Storage, Ty, TypeId, VarId};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -19,6 +19,9 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
     let mut types: HashMap<TypeId, usize> = HashMap::new();
     let mut type_names: HashMap<TypeId, String> = HashMap::new();
     let mut members: HashMap<(TypeId, u32), String> = HashMap::new();
+    // The enums: each one's entry and its name as its `ENUM` line writes it.
+    let mut enums: HashMap<EnumId, usize> = HashMap::new();
+    let mut enum_names: HashMap<EnumId, String> = HashMap::new();
     for (i, (_, s)) in p.symbols.iter().enumerate() {
         match s.kind {
             SymbolKind::Proc(q) => {
@@ -34,9 +37,14 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
             SymbolKind::Member(t, m) => {
                 members.insert((t, m.0), text(s.def));
             }
-            SymbolKind::Label(_) | SymbolKind::Const(_) => {}
+            SymbolKind::Enum(e) => {
+                enums.insert(e, i);
+                enum_names.insert(e, text(s.def));
+            }
+            SymbolKind::Label(_) | SymbolKind::Const(_) | SymbolKind::EnumMember(..) => {}
         }
     }
+    let enum_name = |e: EnumId| enum_names.get(&e).cloned().unwrap_or_else(|| p.enum_of(e).name.clone());
     let proc_name = |q: ProcId| procs.get(&q).cloned().unwrap_or_else(|| p.proc(q).name.clone());
     let proc_kind = |q: ProcId| match p.proc(q).kind {
         ProcKind::Sub => "SUB",
@@ -45,11 +53,13 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
     let in_proc = |q: ProcId| format!("`{} {}`", proc_kind(q), proc_name(q));
     let type_of = |t: Ty| match t {
         Ty::User(id) => types.get(&id).copied(),
+        Ty::Enum(id) => enums.get(&id).copied(),
         _ => None,
     };
-    // A user type as its `TYPE` line writes it.
+    // A user type as its `TYPE` line writes it, an enum as its `ENUM` line.
     let ty_name = |t: Ty| match t {
         Ty::User(id) => type_names.get(&id).cloned().unwrap_or_else(|| p.type_name(t)),
+        Ty::Enum(id) => enum_name(id),
         _ => p.type_name(t),
     };
 
@@ -63,6 +73,16 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
     // Each FUNCTION's entry, and each result variable's entry with its FUNCTION, to link the two.
     let mut proc_entries: HashMap<ProcId, usize> = HashMap::new();
     let mut results: Vec<(usize, ProcId)> = Vec::new();
+    // Each variable's entry, for the arrays an enum declares.
+    let var_entries: HashMap<VarId, usize> = p
+        .symbols
+        .iter()
+        .enumerate()
+        .filter_map(|(i, (_, s))| match s.kind {
+            SymbolKind::Var(v) => Some((v, i)),
+            _ => None,
+        })
+        .collect();
     for (_, s) in p.symbols.iter() {
         let name = text(s.def);
         let (kind, detail, scope, shared, user_type) = match s.kind {
@@ -143,6 +163,25 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 // A member points at the type it belongs to; its own type is in its text.
                 (EntryKind::Member, detail, None, false, types.get(&t).copied())
             }
+            // Spec `editor/language-server`, "Enums in hover, definition and references": an enum shows its members
+            // with their values, a member its qualified name and value.
+            SymbolKind::Enum(e) => {
+                let mut block = format!("```qb64\nENUM {name}\n");
+                for m in &p.enum_of(e).members {
+                    writeln!(block, "    {} = {}", m.name, m.value).unwrap();
+                }
+                block.push_str("END ENUM\n```");
+                (EntryKind::Enum, block, None, false, None)
+            }
+            SymbolKind::EnumMember(e, m) => {
+                let member = &p.enum_of(e).members[m as usize];
+                let owner = enum_name(e);
+                let detail = format!(
+                    "```qb64\n{owner}.{name} = {}\n```\nMember of `ENUM {owner}`.",
+                    member.value
+                );
+                (EntryKind::EnumMember, detail, None, false, enums.get(&e).copied())
+            }
         };
         let ty = match s.kind {
             SymbolKind::Var(v) => {
@@ -161,7 +200,8 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                     ProcKind::Sub => String::new(),
                 }
             }
-            SymbolKind::Label(_) | SymbolKind::Type(_) => String::new(),
+            SymbolKind::EnumMember(e, _) => enum_name(e),
+            SymbolKind::Label(_) | SymbolKind::Type(_) | SymbolKind::Enum(_) => String::new(),
         };
         entries.push(Entry {
             kind,
@@ -193,7 +233,19 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
         span: d.span,
         message: d.message.clone(),
     });
-    SymbolIndex::new(entries, bodies, error)
+    let mut index = SymbolIndex::new(entries, bodies, error);
+    index.enum_selects = p
+        .enum_selects
+        .iter()
+        .filter_map(|&(span, e)| Some((span, *enums.get(&e)?)))
+        .collect();
+    index.enum_arrays = p
+        .array_enums
+        .iter()
+        .filter_map(|(v, dims)| Some((*var_entries.get(v)?, *enums.get(&(*dims.first()?)?)?)))
+        .collect();
+    index.enum_arrays.sort_unstable();
+    index
 }
 
 /// A procedure's header: `SUB name (a AS LONG, b() AS STRING)`, a FUNCTION with its result type after.

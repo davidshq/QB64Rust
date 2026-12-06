@@ -34,6 +34,11 @@ It clicks with the real mouse, so it runs only in the sandbox family, in the tes
   - `_SCREENCLICK 1, 2, 3, 4`: "this `_SCREENCLICK` statement matches none of its forms".
   <!-- src: language/console-and-window "Dialogs and the window's place are compiled"; verification\v58_x53_screenclick_one_arg; verification\v58_x55_screenclick_four_args; verification\v58_x54_screenclick_string -->
 
+## Differences
+
+On Linux `_SCREENCLICK` does nothing and raises no error. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:22397 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

@@ -1,0 +1,10 @@
+# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
+# atomic-tsan-flags-a-error-handle-h-include.edit.
+# This file: new_error, as error_handle.h declares it. The error thread's store races with func_timer's read in 82
+# programs of the slice list.
+file: internal/c/libqb/include/error_handle.h
+--- old
+extern uint32_t new_error;
+--- new
+extern std::atomic<uint32_t> new_error;
+--- end

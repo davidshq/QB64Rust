@@ -17,8 +17,24 @@ value = LPOS(n)
 printer calls.
 <!-- src: language/builtin-statements "LPRINT"; language/print-using "LPRINT USING" -->
 
-`LPOS(n)` compiles to QB64pe's call. The examples do not run it, since the tests have no printer.
-<!-- src: language/builtin-functions "System information functions" -->
+The text goes onto a page-sized image, which is sent to the default printer as one print job in three cases: at a
+form feed (`LPRINT CHR$(12);`), 10 seconds after the last `LPRINT`, and when the program ends. A comma does not
+move to the next print zone on the printer, as it does on the screen: `LPRINT "a", "b"` prints `ab`. That is
+QB64pe's behavior, and this compiler's. `WIDTH LPRINT n` wraps the lines at `n` characters.
+<!-- src: tests\sandbox\lprint_page; read: libqb\internal\c\libqb.cpp:10762-10766; read: libqb\internal\c\libqb.cpp:26284; read: libqb\internal\c\libqb.cpp:26359 -->
+
+`LPOS(n)` gives the column the next `LPRINT` prints at: 8 after `LPRINT "pending";`, and 1 after a whole line.
+<!-- src: language/builtin-functions "System information functions"; tests\sandbox\lprint_page -->
+
+The sandbox family runs `LPRINT`, `WIDTH LPRINT` and `LPOS` in a test VM, on Windows' "Microsoft Print to PDF"
+printer, and compares each printed page with QB64pe's (`tests\sandbox\lprint_page`).
+<!-- src: tests\sandbox\lprint_page -->
+
+## Differences
+
+On Linux `LPRINT` prints nothing and raises no error: libqb sends a page to a printer only on Windows. QB64pe's
+Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:23477-23574 -->
 
 ## Availability
 

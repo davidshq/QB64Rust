@@ -68,7 +68,10 @@ export const DECLINED = `QB64: no C++ toolchain, so nothing was started. Install
 
 /** The programs a toolchain folder holds on a platform (as `toolchain.rs` `is_toolchain`). */
 function toolchainPrograms(platform: string): [string, string] {
-    return platform === "win32" ? ["c++.exe", "mingw32-make.exe"] : ["g++", "make"];
+    if (platform === "win32") {
+        return ["c++.exe", "mingw32-make.exe"];
+    }
+    return platform === "darwin" ? ["clang++", "make"] : ["g++", "make"];
 }
 
 /** Whether `folder` holds the programs a build runs (as `toolchain.rs` `is_toolchain`). */
@@ -130,20 +133,77 @@ export interface InstallRun extends ProcessRun {
     cancelled: boolean;
 }
 
-/** What the offer needs from the window and the processes. */
-export interface OfferUi {
+/** A lookup's result as an offer reads it: found, or the reason it was not. */
+type Discovery = { found: true } | { found: false; reason: string };
+
+/** What an offer to install needs from the window and the processes; `find` gives a `D`. */
+export interface InstallUi<D> {
     /** The modal question; resolves to the choice, undefined when it was closed. */
     ask(message: string, ...choices: string[]): Thenable<string | undefined>;
-    /** Runs `qb64rust toolchain install` with a cancellable progress notification, its lines to the "QB64" output. */
+    /** Runs the install with a cancellable progress notification, its lines to the "QB64" output. */
     install(): Promise<InstallRun>;
     /** A message with buttons; resolves to the one chosen. */
     error(message: string, ...items: string[]): Thenable<string | undefined>;
     info(message: string): Thenable<unknown>;
     showOutput(): void;
-    /** Looks for the toolchain again once it is installed. */
-    find(): Promise<ToolchainDiscovery>;
+    /** Looks again once it is installed. */
+    find(): Promise<D>;
     /** The platform (default: Windows, the platform the offer was written for); on Linux nothing is downloaded. */
     platform?: string;
+}
+
+/** The words of an offer: the question, what a declined one says, and the names in its other messages. */
+export interface OfferWords {
+    offer: string;
+    declined: string;
+    /** What is installed: "the C++ toolchain". */
+    what: string;
+    /** Its download: "the toolchain download". */
+    download: string;
+}
+
+/** The last line of an install's output that says what went wrong. */
+export function failure(output: string): string {
+    const lines = output.split(/\r?\n/).filter((l) => l.trim() !== "");
+    return (lines.at(-1) ?? "no output").replace(/^qb64rust: /, "");
+}
+
+/** An error message with a button to the "QB64" output. */
+export function showFailure(ui: InstallUi<unknown>, message: string): void {
+    void ui.error(message, SHOW_OUTPUT).then((c) => c === SHOW_OUTPUT && ui.showOutput());
+}
+
+/**
+ * Spec editor/packaging, "Toolchain offer" and "Emscripten SDK offer", on Windows: asks, and on "Download" installs
+ * and looks again. Resolves to what is found after the install, or undefined (declined, cancelled, failed); what
+ * happened has been shown.
+ */
+export async function offerInstall<D extends Discovery>(ui: InstallUi<D>, words: OfferWords): Promise<D | undefined> {
+    const choice = await ui.ask(words.offer, DOWNLOAD, NOT_NOW);
+    if (choice !== DOWNLOAD) {
+        void ui.info(words.declined);
+        return undefined;
+    }
+    const run = await ui.install();
+    if (run.cancelled) {
+        void ui.info(`QB64: ${words.download} was cancelled; nothing is installed. What was downloaded is removed by the next install.`);
+        return undefined;
+    }
+    if (run.exitCode !== 0) {
+        showFailure(ui, `QB64: installing ${words.what} failed: ${failure(run.output)}`);
+        return undefined;
+    }
+    const found = await ui.find();
+    const seen: Discovery = found;
+    if (!seen.found) {
+        showFailure(ui, `QB64: ${words.what} was installed but is not found: ${seen.reason}`);
+        return undefined;
+    }
+    return found;
+}
+
+/** What the toolchain's offer needs from the window and the processes. */
+export interface OfferUi extends InstallUi<ToolchainDiscovery> {
     /** Puts text on the clipboard. */
     copy?(text: string): Thenable<void>;
 }
@@ -151,15 +211,16 @@ export interface OfferUi {
 export const SHOW_OUTPUT = "Show Output";
 export const COPY_INSTALL = "Copy Install Command";
 
-/** The install line a Linux message names (`toolchain.rs` `packages_message`): the text in backquotes that starts
- * with `sudo `. */
+/** The install line a Linux or macOS message names (`toolchain.rs` `packages_message`, `macos_missing_message`):
+ * the text in backquotes that starts with `sudo `, or `xcode-select --install`. */
 export function installLine(message: string): string | undefined {
-    const m = /`(sudo [^`]+)`/.exec(message);
+    const m = /`(sudo [^`]+|xcode-select --install)`/.exec(message);
     return m ? m[1] : undefined;
 }
 
-/** On Linux (spec editor/packaging, "Linux without g++"; design D8 of m7-linux): the message, which names the
- * packages, with a button that copies the install line and one to the "QB64" output. Nothing is downloaded. */
+/** On Linux and macOS (spec editor/packaging, "Linux without g++", "Toolchain offer on macOS"; design D8 of
+ * m7-linux): the message, which names the packages or the Command Line Tools, with a button that copies the install
+ * line and one to the "QB64" output. Nothing is downloaded, and the command is not run. */
 function showPackages(ui: OfferUi, message: string): void {
     const line = installLine(message);
     const items = line ? [COPY_INSTALL, SHOW_OUTPUT] : [SHOW_OUTPUT];
@@ -172,12 +233,6 @@ function showPackages(ui: OfferUi, message: string): void {
     });
 }
 
-/** The last line of an install's output that says what went wrong. */
-function failure(output: string): string {
-    const lines = output.split(/\r?\n/).filter((l) => l.trim() !== "");
-    return (lines.at(-1) ?? "no output").replace(/^qb64rust: /, "");
-}
-
 /**
  * Spec editor/packaging, "Toolchain offer": asks, and on "Download" installs and looks again. Resolves to the
  * toolchain found after the install, or undefined (declined, cancelled, failed), when the build or session is not
@@ -188,26 +243,7 @@ export async function offerToolchain(ui: OfferUi, missing?: ToolchainDiscovery):
         showPackages(ui, missing && !missing.found ? missing.reason : "no C++ toolchain found");
         return undefined;
     }
-    const choice = await ui.ask(OFFER, DOWNLOAD, NOT_NOW);
-    if (choice !== DOWNLOAD) {
-        void ui.info(DECLINED);
-        return undefined;
-    }
-    const run = await ui.install();
-    if (run.cancelled) {
-        void ui.info("QB64: the toolchain download was cancelled; nothing is installed. What was downloaded is removed by the next install.");
-        return undefined;
-    }
-    if (run.exitCode !== 0) {
-        void ui.error(`QB64: installing the C++ toolchain failed: ${failure(run.output)}`, SHOW_OUTPUT).then((c) => c === SHOW_OUTPUT && ui.showOutput());
-        return undefined;
-    }
-    const found = await ui.find();
-    if (!found.found) {
-        void ui.error(`QB64: the C++ toolchain was installed but is not found: ${found.reason}`, SHOW_OUTPUT).then((c) => c === SHOW_OUTPUT && ui.showOutput());
-        return undefined;
-    }
-    return found;
+    return offerInstall(ui, { offer: OFFER, declined: DECLINED, what: "the C++ toolchain", download: "the toolchain download" });
 }
 
 /**

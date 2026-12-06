@@ -18,6 +18,10 @@ A STRING: the date of 11 characters, the time of 8, `hh:mm:ss`.
 They are fixed when the program is built, so a program checks their form.
 <!-- src: language/builtin-functions "The system's folders, commands and build"; tests\corpus\slice\s156_system_builtins; tests\reference\examples\_compiledate-str_1 -->
 
+They are the C++ compiler's `__DATE__` and `__TIME__` of the program's build: the date in the form `Mmm dd yyyy`,
+with the month's English abbreviation, and the time on a 24-hour clock.
+<!-- src: read: crates\codegen-cpp\src\lib.rs:268-275 -->
+
 ## Errors
 
 - An argument, and either as a statement, are compile errors.

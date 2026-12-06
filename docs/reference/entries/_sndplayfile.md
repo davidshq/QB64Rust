@@ -17,6 +17,10 @@ From the built-in table (`tools\builtins\builtins.json`).
 A file that is not there, or the empty name, does nothing, with no error.
 <!-- src: tests\corpus\slice\s129_sound_files_raw_midi; tests\reference\examples\_sndplayfile_1 -->
 
+The volume runs from 0, silence, to 1, full volume, and is passed on as it is. Left out, the sound plays at full
+volume.
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3096-3117 -->
+
 The second argument is accepted and has no effect in libqb.
 <!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3087-3109; tests\corpus\slice\s129_sound_files_raw_midi -->
 

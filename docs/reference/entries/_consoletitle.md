@@ -21,6 +21,12 @@ sandbox family, in the test VM. There `_CONSOLEFONT "Consolas", 20` and `_CONSOL
 raise no error and the program goes on. Nothing in BASIC reads the font back.
 <!-- src: language/console-and-window "The console's own statements and functions"; tests\sandbox\consolefont_err -->
 
+## Differences
+
+On Linux the three statements do nothing and raise no error: the terminal's title, cursor and font stay as they
+were. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb\src\console.cpp:80-140 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

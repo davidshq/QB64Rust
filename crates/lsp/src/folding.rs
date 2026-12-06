@@ -36,6 +36,8 @@ fn closer(node: Node) -> Option<Option<Node>> {
         b.end().map(|e| e.node())
     } else if let Some(b) = TypeBlock::cast(node) {
         b.end().map(|e| e.node())
+    } else if let Some(b) = qb64rust_syntax::ast::EnumBlock::cast(node) {
+        b.end().map(|e| e.node())
     } else if let Some(b) = IfBlock::cast(node) {
         b.end().map(|e| e.node())
     } else if let Some(b) = ForBlock::cast(node) {

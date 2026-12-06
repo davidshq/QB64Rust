@@ -1,0 +1,6 @@
+error 5 at 10 
+rest of line 10
+line 20, a = 0 
+error 5 at 30 
+after 30, b = 1 
+exit=0

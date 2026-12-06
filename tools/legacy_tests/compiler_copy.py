@@ -26,6 +26,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 TEST_BIN = REPO / "target" / "test-bin"
+# The release build of the new compiler, which the tools take by default.
+RELEASE = REPO / "target" / "release" / ("qb64rust.exe" if os.name == "nt" else "qb64rust")
 # How long a copy is kept after its last use.
 KEEP_SECONDS = 24 * 3600
 # The first word of the header line (header, read_header).

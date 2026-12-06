@@ -22,6 +22,16 @@ After `_DEVICEINPUT(2)`, the forms with no device number read the mouse: `_DEVIC
 `_LASTAXIS` is 2.
 <!-- src: language/device-input "The device functions"; verification\v47_b_devices; tests\reference\examples\_deviceinput_1 -->
 
+Each call also takes the device's oldest waiting event, if there is one, so that `_BUTTON`, `_AXIS` and `_WHEEL`
+read the device as that event left it. `_DEVICEINPUT(n)` gives -1 when device `n` had an event, and 0 when it had
+none; the device is selected either way.
+<!-- src: verification\v82_s9_pairs_80; read: libqb\internal\c\qbx.cpp:987-1022 -->
+
+`_DEVICEINPUT` with no number takes the oldest event of all the devices and gives its device's number, 1 for the
+keyboard and 2 for the mouse. With no event waiting it gives 0 and selects no device, so a following `_BUTTON`
+raises error 5. A loop `WHILE _DEVICEINPUT` reads every waiting event.
+<!-- src: verification\v82_s9_pairs_80; read: libqb\internal\c\qbx.cpp:987-1022 -->
+
 A program that uses it is built with libqb's device-input part, as QB64pe builds it.
 <!-- src: language/device-input "The device-input runtime part" -->
 

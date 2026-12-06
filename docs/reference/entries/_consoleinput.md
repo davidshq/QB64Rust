@@ -15,6 +15,12 @@ code = _CINP[(n)]
 program whose input is no console, both give 0, and so do `_CINP(0)` and `_CINP(1)`.
 <!-- src: language/console-and-window "The console's own statements and functions"; verification\v58_f13_console_input -->
 
+## Differences
+
+On Linux `_CONSOLEINPUT` and `_CINP` always give 0: libqb reads the console's key and mouse events only on
+Windows. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb\src\console.cpp:142-226 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

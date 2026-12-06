@@ -63,4 +63,5 @@ Press any key to continue
 
 ## See also
 
-[`OUT`](out.md), [`WAIT`](wait.md), [`PALETTE`](palette.md).
+[`OUT`](out.md), [`WAIT`](wait.md), [`PALETTE`](palette.md), [Key codes](../appendix-keys.md) (the scan codes of
+`INP(&H60)`).

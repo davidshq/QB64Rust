@@ -45,6 +45,10 @@ A `FOR` may be opened in one file and closed by a `NEXT` in a file it includes.
 `EXIT FOR` leaves the loop, and `_CONTINUE` goes on with the next pass.
 <!-- src: language/control-flow "EXIT from loops"; language/control-flow "_CONTINUE" -->
 
+With the language extension `ENUM`, `FOR EACH c IN Hue … NEXT` runs its body once for each member of an enum, in
+the block's order ([`ENUM`](enum.md)).
+<!-- src: language/enums "A loop over all members"; verification\v81_e2_for_each -->
+
 ## Errors
 
 These are compile errors:

@@ -553,3 +553,5 @@ screen/d20_bload_text_memory
 screen/k05_bios_keyboard_buffer
 # The Wars of Napoleon port (step 7b): the BIOS keyboard buffer's wrap from slot 60 to 30, and F12 taken back out
 screen/k06_bios_buffer_wrap
+# Study 58 (R4): INKEY$ with Shift, Ctrl and Alt held, against the appendix of key codes
+screen/k07_inkey_modifiers

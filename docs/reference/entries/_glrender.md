@@ -18,6 +18,10 @@ From the built-in table (`tools\builtins\builtins.json`).
 The layer decides what shows where `SUB _GL` and the screen both draw.
 <!-- src: language/opengl "SUB _GL"; verification\v59_h1_behind; verification\v59_h2_only; verification\v59_h3_ontop -->
 
+Each word sets an order of `_DISPLAYORDER`: `_BEHIND` is `_GLRENDER, _SOFTWARE, _HARDWARE, _HARDWARE1`; `_ONTOP`,
+the order a program starts with, is `_SOFTWARE, _HARDWARE, _GLRENDER, _HARDWARE1`; `_ONLY` is `_GLRENDER` alone.
+<!-- src: read: libqb\internal\c\libqb.cpp:24232-24296 -->
+
 A window's state is outside what the tests compare, so no test checks what it shows; it compiles to QB64pe's call.
 <!-- src: language/console-and-window "The window's display settings"; verification\v58_s05_display_window -->
 

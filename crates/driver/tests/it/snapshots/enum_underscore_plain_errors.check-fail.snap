@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+enum_underscore_plain_errors.bas:4:1: error: `ENUM` is spelled `_ENUM` in this file, whose `$EXTENSIONS` line gives `ENUM` its underscore spelling
+enum_underscore_plain_errors.bas:5:5: error: `Red` is no statement and no SUB
+enum_underscore_plain_errors.bas:5:5: note: QB64pe: Syntax error

@@ -2,7 +2,7 @@
 
 <!-- Written by tools/reference/reference.py render; do not edit. -->
 
-The 28 metacommands and preprocessor words. Each stands on a line of its own, also in a
+The 29 metacommands and preprocessor words. Each stands on a line of its own, also in a
 comment where its page says so.
 
 - [`$ASSERTS`](entries/meta-asserts.md)
@@ -19,6 +19,7 @@ comment where its page says so.
 - [`$ERROR`](entries/meta-error.md)
 - [`$ERRORLOCATION`](entries/meta-errorlocation.md)
 - [`$EXEICON`](entries/meta-exeicon.md)
+- [`$EXTENSIONS`](entries/meta-extensions.md)
 - [`$FORMAT`](entries/meta-format.md)
 - [`$IF`](entries/meta-if.md)
 - [`$INCLUDE`](entries/meta-include.md)

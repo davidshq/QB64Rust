@@ -1,0 +1,4 @@
+The cursor blinks, the screen is blue,
+a program waits for something new.
+Type RUN and press the Enter key:
+the lines come back to life for me.

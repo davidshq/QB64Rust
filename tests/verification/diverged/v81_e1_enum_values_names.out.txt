@@ -1,0 +1,20 @@
+ 0  1  10  11 
+ 16  17 -5 
+ 11 
+red
+ok
+tint: Green!
+other: Green Green
+RedGreen
+Blue
+Violet
+Down
+Green
+Violet
+no
+-1 -1 -1 -1 
+Green
+Violet
+ 6 Blue
+GreenViolet
+exit=0

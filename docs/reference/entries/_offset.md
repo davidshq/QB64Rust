@@ -57,6 +57,13 @@ These are compile errors:
   a whole array of variable-length strings.
   <!-- src: language/mem-blocks "The address of a reference" -->
 
+## Differences
+
+From QB64pe: on macOS a program that prints an `_OFFSET`, or gives one to `STR$`, `ABS` or another built-in that
+takes any number, does not compile ("call to 'qbs_str' is ambiguous"). QB64Rust compiles it and prints it as
+Windows and Linux do (D-088).
+<!-- src: D-088 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

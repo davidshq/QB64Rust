@@ -25,6 +25,12 @@ Variables listed in `COMMON` pass to the program chained to, as QB64pe passes th
 - `CHAIN` with no name, a number or two arguments is a compile error.
   <!-- src: language/builtin-statements "CHAIN"; verification\v30_x95_chain_alone; verification\v30_x96_chain_number; verification\v30_x97_chain_two_arguments -->
 
+## Differences
+
+On Linux `CHAIN` does nothing: the program goes on at the next statement, with no error, even when the file is
+not there. QB64pe's Linux build does the same.
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\qbx.cpp:596-893 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

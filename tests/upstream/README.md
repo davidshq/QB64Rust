@@ -106,6 +106,12 @@ On Linux (OpenSpec change `m7-linux`) the same list runs in WSL with `--platform
 programs that cannot pass there: the `glut` programs whose window position under WSLg varies (on Windows they take an
 `$IF WINDOWS` branch that only prints the expected values). Measured: 399 pass, the 2 `varies` of that list.
 
+On macOS (OpenSpec change `m8-macos`) the whole suite runs on GitHub's `macos-15` runner (`macos-suites.yml`, mode
+`run`, suite `compile`) with `--platform macos`, and `known.macos.list` adds to the Linux list. It names the three
+`declare_library_*` tests whose libraries exist only for x86-64 or Windows, which an Apple silicon Mac cannot link;
+QB64pe's macOS build fails them too. Measured three times on 2026-12-05: 398 pass, those 3, and the 3 known on
+every platform.
+
 The current numbers, written by `python tools\legacy_tests\counts.py` (not by hand):
 
 <!-- counts:upstream-membership -->
@@ -113,7 +119,7 @@ The current numbers, written by `python tools\legacy_tests\counts.py` (not by ha
 <!-- /counts:upstream-membership -->
 
 <!-- counts:upstream-results -->
-Last full run: 2026-11-21, compiler build `28d4348528ff`, folding on, `--jobs 8`, 9 min. Of 404 programs: **401 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 3 known failures (`target\legacy-tests\results-compile.json`).
+Last full run: 2026-12-06, compiler build `92ec35a74eae`, folding on, `--jobs 8`, 5 min. Of 404 programs: **401 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 3 known failures (`target\legacy-tests\results-compile.json`).
 `pass.list` judged in it (`--check-list`): **401 of 401** pass.
 <!-- /counts:upstream-results -->
 

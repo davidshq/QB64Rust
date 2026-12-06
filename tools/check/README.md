@@ -26,6 +26,10 @@ the command that started it, and a second `check` that would run steps refuses w
 ended is taken over. Nothing in the project refuses a command or holds a session because a run has not
 happened.
 
+At the end of a run that ran steps, `check` runs `tools\clean\clean.py --auto`, which cleans up `target\` at most
+once a day (`target\check\clean.stamp`) and prints one line. It never removes what lets a run skip what stands:
+`target\check\`, the pass cache and the coverage records are in its `PROTECTED` list.
+
 **A run in a worktree.** `full` and `merge` run in a worktree of a commit, made beside the checkout
 (`git worktree add ../qb64rust-full HEAD`), where `..\QB64pe` and `..\qb45` are the same folders
 (`CLAUDE.md`, "Where things live"); elsewhere `check` refuses. For the next commit, `git checkout <commit>` in that
@@ -60,7 +64,7 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
 `tools`, `tools-check`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 
@@ -174,7 +178,7 @@ merge's full suites with `--coverage`); without those records the steps run whol
 records are the last merge's, without the programs added since): its pass is marked `"narrowed": "coverage"`,
 stands for `quick` and never for `full`, and the mark stays through later narrowed runs until the step runs whole.
 
-The steps that run a pass list (slice, upstream, verification, differential, reference-examples, nofold) pass `--pass-list`: a pass
+The steps that run a pass list (slice, upstream, verification, differential, reference-examples, guide-recipes, nofold) pass `--pass-list`: a pass
 list holds programs that pass (D-052), so a known failure on one fails the run.
 
 Inside a step the runner's pass cache (`target\pass-cache-2`) serves what passed with the same build inputs

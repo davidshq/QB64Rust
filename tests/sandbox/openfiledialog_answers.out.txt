@@ -1,0 +1,5 @@
+by name: [<dir>\a.txt]
+with a filter: [<dir>\b.txt]
+two selected: [<dir>\a.txt|<dir>\b.txt]
+cancelled: [] 0 
+ERR: 0 

@@ -62,7 +62,7 @@ The five mockups, and what each is built from.
 | Mockup | What it is | Built from | The panel |
 |---|---|---|---|
 | 1. The QB64 side panel | One activity bar icon. Views: Program (a large Run button, the program's name, "OK" or the first error), SUBs and FUNCTIONs of the whole program, Examples, Help. A Run button and the same status in the status bar | One small webview view (Program), three native tree views, a status bar item | First |
-| 2. Help beside the code | F1 opens the word's reference page in a tab to the right. Its example has "Run this example" and "Open as a new program". The hover gains the page's first sentence | One webview panel. Pages made from `docs\reference` when the extension is packaged | First |
+| 2. Help beside the code | Shift+F1 opens the word's reference page in a tab to the right. Its example has "Run this example" and "Open as a new program". The hover gains the page's first sentence | One webview panel. Pages made from `docs\reference` when the extension is packaged | First |
 | 3. First run: a walkthrough | VS Code's own "Get Started" checklist: write a program, run it, look a word up, try an example, fix a mistake, put it on the web | `contributes.walkthroughs`. No webview | First |
 | 4. A home page | A page of our own in the editor area: New program, Open, Examples, Help, recent programs, setup state | A webview panel | Not first |
 | 5. Run beside the code | The program's screen in a tab beside its source, from the web build | A webview panel that shows the wasm page | Later, after a measurement (§5) |
@@ -103,7 +103,7 @@ view. The home page (mockup 4) is the one the guidelines argue against.
 program of an include file, it holds the symbols of every file, and it has the diagnostics. The side panel
 needs one new request: the program's main file and its SUBs and FUNCTIONs across all its files. F1 should ask
 the server what the word under the cursor is, as hover does. Then F1 on a user's SUB goes to its definition, and
-F1 on `_CLAMP` opens the page.
+Shift+F1 on `_CLAMP` opens the page.
 
 **The Rust engineer.** Nothing changes in the compiler for mockups 1 to 3. The help pages are data:
 `tools\reference\reference.py` already renders the reference, so it gains an output as HTML fragments, made when

@@ -20,8 +20,13 @@ In a 32-bit image `_RGB(255, 0, 0)` is `&HFFFF0000`; in a 256-color image it is 
 nearest to red, 40.
 <!-- src: language/images "The colour functions"; tests\reference\examples\_rgb_1 -->
 
-The image is the destination, or the one named.
+The image is the destination, or the one named ([Handles](../chapters/images.md#handles)).
 <!-- src: language/images "The colour functions" -->
+
+## Errors
+
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: verification\v82_n1_image_handles -->
 
 ## Availability
 

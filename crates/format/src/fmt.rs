@@ -14,6 +14,9 @@ pub(crate) struct Fmt<'a> {
     pub settings: &'a Settings,
     /// See [`crate::format_file`]: when false, only the names of declared symbols are spelled as their definition.
     pub complete: bool,
+    /// The language extensions on in the file (its tree's): their words are keywords there (design D10 of
+    /// `extensions-switch-enum`).
+    pub extensions: qb64rust_base::extensions::Extensions,
 }
 
 /// The bytes of a type suffix: what follows a name (`$`, `%`, `&&`, `~%`, `` `8 ``, `$16` of a fixed string).
@@ -76,6 +79,19 @@ impl<'a> Fmt<'a> {
     pub fn builtin(&self, bare: &[u8]) -> Option<Vec<u8>> {
         if let Some(b) = qb64rust_builtins::find_any(bare).next() {
             return Some(scase(b.name.as_bytes(), self.style()));
+        }
+        // `ENUMNAME$` and `ENUMVALID` in a file with `ENUM` on, in its spelling.
+        if let Some(spelling) = self.extensions.spelling(qb64rust_base::extensions::Feature::Enum) {
+            let under = spelling == qb64rust_base::extensions::Spelling::Underscore;
+            let word = bare.to_ascii_uppercase();
+            let plain = if under {
+                word.strip_prefix(b"_")
+            } else {
+                Some(&word[..])
+            };
+            if plain.is_some_and(|w| w == b"ENUMNAME" || w == b"ENUMVALID") {
+                return Some(self.kw_bytes(&word));
+            }
         }
         // OpenGL's routines are internal SUBs and FUNCTIONs of the old compiler (`_glBegin`), its constants are
         // constants as it registers them (`_GL_TRIANGLES`).

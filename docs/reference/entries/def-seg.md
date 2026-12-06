@@ -18,6 +18,10 @@ first byte of `a(3)`.
 The segment is converted as a LONG argument is.
 <!-- src: language/conventional-memory "DEF SEG, PEEK and POKE" -->
 
+`DEF SEG = &HB800` reaches the text of `SCREEN 0`, and `DEF SEG = &HA000` the pixels of `SCREEN 13`
+([The screen](../chapters/conventional-memory.md#the-screen)).
+<!-- src: verification\v82_s2_screen_memory -->
+
 ## Errors
 
 - `DEF SEG 5` (a value and no `=`), `DEF SEG =` (no value) and a string are compile errors.

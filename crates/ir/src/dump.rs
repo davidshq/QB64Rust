@@ -606,7 +606,7 @@ fn ty(p: &Program, t: Ty) -> String {
         Ty::User(id) => format!("T:{}", p.user_type(id).name),
         Ty::Bit { width, signed: true } => format!("Bit{width}"),
         Ty::Bit { width, signed: false } => format!("UBit{width}"),
-        crate::numeric_value_types!() | Ty::Str => format!("{t:?}"),
+        crate::numeric_value_types!() | Ty::Str | Ty::Enum(_) => format!("{t:?}"),
         Ty::FixedStr(n) => format!("Str*{n}"),
     }
 }
@@ -721,6 +721,7 @@ fn val(p: &Program, v: &Expr) -> String {
             format!("{op:?}:{}({}, {}){wrap}", ty(p, v.ty), val(p, lhs), val(p, rhs))
         }
         ExprKind::Unary { op, operand } => format!("{op:?}:{}({})", ty(p, v.ty), val(p, operand)),
+        ExprKind::EnumLookup { id, op, arg } => format!("Enum{op:?}[{}]:{}({})", id.0, ty(p, v.ty), val(p, arg)),
         ExprKind::Concat(a, b) => format!("Concat({}, {})", val(p, a), val(p, b)),
         ExprKind::StrCompare { op, lhs, rhs } => format!("StrCompare {op:?}({}, {})", val(p, lhs), val(p, rhs)),
         ExprKind::Choice { condition, then, else_ } => format!(

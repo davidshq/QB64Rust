@@ -1,0 +1,9 @@
+# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
+# atomic-tsan-flags-a-error-handle-h-include.edit.
+# This file: shell_call_in_progress, as shell.cpp defines it.
+file: internal/c/libqb/src/shell.cpp
+--- old
+int32_t shell_call_in_progress = 0;
+--- new
+std::atomic<int32_t> shell_call_in_progress = 0;
+--- end

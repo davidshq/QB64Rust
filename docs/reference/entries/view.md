@@ -14,6 +14,17 @@ VIEW [[SCREEN] (x1, y1)-(x2, y2)[, [color][, border]]]
 After `VIEW (10, 10)-(29, 19)`, `PSET (0, 0)` lights the pixel at (10, 10) of the screen.
 <!-- src: language/screen-output "Drawing statements"; tests\reference\examples\view_1 -->
 
+`VIEW SCREEN` limits drawing to the rectangle too, but points keep the screen's coordinates: after
+`VIEW SCREEN (10, 10)-(29, 19)`, `PSET (12, 12)` lights the pixel at (12, 12), and `PSET (0, 0)` lights nothing.
+<!-- src: verification\v82_s9_pairs_80 -->
+
+`color` fills the rectangle. `border` draws a frame of that color one pixel outside it: with
+`VIEW (40, 10)-(59, 19), 2, 3`, the rows 9 and 20 and the columns 39 and 60 take color 3.
+<!-- src: verification\v82_s9_pairs_80 -->
+
+`CLS` then clears only the viewport ([`CLS`](cls.md)).
+<!-- src: verification\v82_c1_cls_methods -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

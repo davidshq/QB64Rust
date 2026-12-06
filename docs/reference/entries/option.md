@@ -33,6 +33,10 @@ a `SHARED` of a declared main-module variable, a `STATIC`, a `CONST`, a paramete
 `FOR` variable needs one too.
 <!-- src: language/constants "OPTION _EXPLICIT"; verification\v17_f_explicit_late_option; verification\v17_f_explicit_for; verification\v17_f_explicit_kinds -->
 
+A project whose `qb64rust.toml` holds `edition = "next"` or `explicit = true` is checked as if its main file
+began with `OPTION _EXPLICIT`, as `qb64rust -e` checks it ([Editions](../chapters/editions.md)).
+<!-- src: compiler/editions "What the next edition turns on"; compiler/editions "Settings go over the edition" -->
+
 `OPTION _EXPLICITARRAY` makes an array used without `DIM` a compile error, and allows variables without a
 declaration. `OPTION _EXPLICIT` covers arrays too.
 <!-- src: language/constants "OPTION _EXPLICIT"; language/arrays-and-types "Implicit arrays"; verification\v17_f_explicitarray_array; verification\v17_f_explicitarray_scalar -->

@@ -1,0 +1,14 @@
+CHR$(26) in the middle, FOR INPUT, LINE INPUT
+[one] EOF 0 
+[tw] EOF-1 
+one more LINE INPUT: error 62 
+INPUT # of numbers
+ 1 EOF 0 
+ 2 EOF-1 
+INPUT$
+INPUT$(5): error 62  length 5  EOF-1  codes 97  98  0  0  0 
+CHR$(26) first
+EOF at once 0  LOF 4 
+FOR BINARY
+bytes 97 98 26 99 100 
+exit=0

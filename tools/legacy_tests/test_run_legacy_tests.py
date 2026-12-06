@@ -617,7 +617,7 @@ class Rejudge(unittest.TestCase):
         _, files = rlt.known_lists(args, verification=True)
         self.assertEqual(
             [f.name for f in files],
-            ["k.txt", "known.linux.list", "known.linux.list", "known.linux.list", "known.list"],
+            ["k.txt", "known.list", "known.linux.list", "known.linux.list", "known.linux.list"],
         )
 
     def test_check_list_and_counts_read_a_rejudged_run(self):
@@ -1966,8 +1966,8 @@ class VerificationFixture(unittest.TestCase):
                 known={},
             )[0]
 
-    def record(self, tools, clone: Path):
-        args = SimpleNamespace(qb64=Path("qb64pe.exe"))
+    def record(self, tools, clone: Path, platform=None):
+        args = SimpleNamespace(qb64=Path("qb64pe.exe"), platform=platform)
         with mock.patch.object(rlt, "run_proc", tools):
             return rlt.run_suite_test(
                 "verification",
@@ -2523,6 +2523,8 @@ class VerificationLog(VerificationFixture):
     def test_on_linux_a_recorded_log_is_read_without_its_frames(self):
         # libqb's Linux build logs no stack frames (verification\v50_b_log).
         self.assertEqual(rlt.log_without_frames_on("windows", self.KEPT), self.KEPT)
+        # libqb's macOS build logs them, as Windows' does (m8-macos task 6.3).
+        self.assertEqual(rlt.log_without_frames_on("macos", self.KEPT), self.KEPT)
         self.assertEqual(
             rlt.log_without_frames_on("linux", self.KEPT),
             b"INFO QB64 v99_p.bas: Main QB64 Code: 3: hello\nERROR QB64 v99_p.bas: SUB_S: 7: bad\n",
@@ -2684,6 +2686,20 @@ class VerificationLists(VerificationFixture):
         )
         self.assertEqual(rlt.load_known_list(self.lists / "none.list"), {})
 
+    def test_a_program_of_the_unrecorded_list_is_not_recorded_on_macos(self):
+        # unrecorded.macos.list (m8-macos task 6.3): QB64pe's macOS result of these is not kept, so a run there
+        # judges by Linux's file, else the shared one, as this compiler's result matches.
+        self.recorded(b"1\nexit=0\n")
+        (self.lists / "unrecorded.macos.list").write_text("# why\nv99_p\tsaturates on arm64\n", encoding="utf-8")
+        r = self.record(Tools(runs=[b"2\n"]), self.results, platform="macos")
+        self.assertEqual(r.status, "PASS", r.detail)
+        self.assertIn("not recorded on macOS (unrecorded.macos.list: saturates on arm64)", r.detail)
+        self.assertFalse((self.root / "v99_p.macos.out.txt").exists())
+        # Not on the list: recorded.
+        (self.lists / "unrecorded.macos.list").write_text("v98_q\tsaturates on arm64\n", encoding="utf-8")
+        r = self.record(Tools(runs=[b"2\n"]), self.results, platform="macos")
+        self.assertIn("recorded new v99_p.macos.out.txt", r.detail)
+
     def test_lines_list(self):
         path = self.lists / "lines.list"
         path.write_text("# comment\n\nv01_a\t3\tthe line the block opens\n", encoding="utf-8")
@@ -2700,6 +2716,28 @@ class VerificationLists(VerificationFixture):
         self.assertFalse(rlt.pass_is_news("verification:v29_b", "varies"))
         # known_failures.txt of the other suites keeps its note.
         self.assertTrue(rlt.pass_is_news("corpus:slice/s01", "varies"))
+        self.assertTrue(rlt.pass_is_news("corpus:slice/s01", "varies", Path("known_failures.txt")))
+        # A platform's list of any suite does not: compile_tests:audio_sound_test/sound_test in
+        # tests/upstream/known.linux.list passed on macOS (2026-12-05) and was named.
+        key = "compile_tests:audio_sound_test/sound_test"
+        for name in ("known.linux.list", "known.macos.list", "known.wasm.list"):
+            self.assertFalse(rlt.pass_is_news(key, "varies: crashes now and then", Path("tests/upstream") / name))
+        self.assertTrue(rlt.pass_is_news(key, "arm64: a library", Path("tests/upstream/known.macos.list")))
+
+    def test_the_origin_of_each_known_failure(self):
+        root = Path(self.tmp.name)
+        (root / "known_failures.txt").write_text("corpus:g/a bug\n", encoding="utf-8")
+        (root / "known.linux.list").write_text("g/b\tvaries: crashes\n", encoding="utf-8")
+        (root / "known.macos.list").write_text("g/a\tarm64: a library\n", encoding="utf-8")
+        args = SimpleNamespace(known_failures=root / "known_failures.txt", corpus_root=root, platform="macos")
+        origins = {}
+        with mock.patch.object(rlt, "UPSTREAM_ROOT", root / "none"), \
+                mock.patch.object(rlt, "VERIFICATION_LISTS", root / "none"):
+            known, _ = rlt.known_lists(args, verification=False, origins=origins)
+        self.assertEqual(known["corpus:g/a"], "arm64: a library")
+        # The last file that holds an entry is its origin.
+        self.assertEqual(origins["corpus:g/a"], root / "known.macos.list")
+        self.assertEqual(origins["corpus:g/b"], root / "known.linux.list")
 
     def test_result_key_and_inputs(self):
         self.assertEqual(
@@ -2910,6 +2948,162 @@ class PlatformRecordings(CorpusFixture):
             )
         self.assertEqual(r[0].status, "PASS", r[0].detail)
         self.assertFalse(rlt.skipped_on("linux", "varies: the sound device"))
+
+
+class MacOsRecordings(CorpusFixture):
+    """Recordings on macOS (delta spec testing/golden-corpus of OpenSpec change m8-macos, design D6): the macOS
+    sidecars before Linux's, known.macos.list, and a recording on macOS, with the compiler stood in for."""
+
+    OS = b"[MACOSX][LINUX][64BIT][ARM]\n"
+
+    def test_sidecar_names_and_order(self):
+        self.assertEqual(rlt.platform_sidecar(Path("g/p.output"), "macos").name, "p.macos.output")
+        self.assertEqual(rlt.platform_sidecar(Path("v/v01.out.txt"), "macos").name, "v01.macos.out.txt")
+        self.assertEqual(rlt.sidecar_platforms("macos"), ("macos", "linux"))
+        self.assertEqual(rlt.sidecar_platforms("linux"), ("linux",))
+        self.assertEqual(rlt.sidecar_platforms("windows"), ())
+        # Linux's rules: the exit code's low 8 bits, Linux's words at END, a Windows-only program skipped.
+        self.assertEqual(rlt.exit_code_on("macos", 4294967295), 255)
+        self.assertEqual(rlt.platform_neutral(b"Press enter to continue", "macos"), b"Press any key to continue")
+        self.assertTrue(rlt.skipped_on("macos", "windows: kernel32"))
+
+    def test_linux_result_holds_on_macos(self):
+        # "Linux's result holds on macOS": a .linux.output and no .macos.output.
+        self.sidecar("output", b" 1            2\n")
+        self.sidecar("linux.output", b" 1  2\n")
+        r = self.run_test(Tools(runs=[b" 1  2\n"]), platform="macos")
+        self.assertEqual(r.status, "PASS", r.detail)
+        self.assert_fail(self.run_test(Tools(runs=[b" 1            2\n"]), platform="macos"), "result")
+
+    def test_a_result_of_macos_alone(self):
+        # "A result of macOS alone": read on macOS, never on Linux or Windows.
+        self.sidecar("output", b"[WINDOWS][64BIT]\n")
+        self.sidecar("linux.output", b"[LINUX][64BIT]\n")
+        self.sidecar("macos.output", self.OS)
+        self.assertEqual(self.run_test(Tools(runs=[self.OS]), platform="macos").status, "PASS")
+        self.assert_fail(self.run_test(Tools(runs=[self.OS]), platform="linux"), "result")
+        self.assert_fail(self.run_test(Tools(runs=[self.OS]), platform="windows"), "result")
+        r = self.run_test(Tools(runs=[b"[LINUX][64BIT]\n"]), platform="linux")
+        self.assertEqual(r.status, "PASS", r.detail)
+
+    def test_a_macos_error_stands_for_the_linux_output(self):
+        # A sidecar of either kind stands for the program's recording, as on Linux.
+        self.sidecar("output", b"1\n")
+        self.sidecar("linux.output", b"1\n")
+        self.sidecar("macos.err", b"error\n")
+        r = self.run_test(Tools(rc=1, exe=False, compile_out=b"x.bas:1:1: error: no\n1 error\n"), platform="macos")
+        self.assertEqual((r.status, r.kind), ("PASS", "error"), r.detail)
+
+    def test_a_macos_file_that_adds_nothing(self):
+        # "A macOS file that adds nothing": equal to the Linux file, or with none to the shared one.
+        self.sidecar("output", b"1\n")
+        self.sidecar("linux.output", b"2\n")
+        same_as_linux = self.sidecar("macos.output", b"2\n")
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [same_as_linux])
+        # One that differs from the file read without it is kept, even when it equals the shared one.
+        same_as_linux.write_bytes(b"1\n")
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [])
+        # With no Linux file, the shared one is what is read without it.
+        for p in (self.group / "p.output", self.group / "p.linux.output", same_as_linux):
+            p.unlink()
+        self.sidecar("err", b"e\n")
+        same_as_shared = self.sidecar("macos.err", b"e\n")
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [same_as_shared])
+
+    def test_a_macos_output_beside_a_linux_error_adds_something(self):
+        # Linux fails to compile (.linux.err), macOS prints what Windows does: without the .macos.output a run on
+        # macOS reads .linux.err, so the file adds something, and the check keeps what --record wrote.
+        shared = self.sidecar("output", b"1\n")
+        self.sidecar("linux.err", b"error\n")
+        r = self.run_test(Tools(runs=[b"1\n"]), record=True, platform="macos")
+        self.assertIn("recorded new p.macos.output", r.detail)
+        self.assertEqual(rlt.equal_sidecars([self.corpus]), [])
+        self.assertEqual(self.run_test(Tools(runs=[b"1\n"]), platform="macos").status, "PASS")
+        self.assertEqual(shared.read_bytes(), b"1\n")
+
+    def test_same_result_as_linux_records_no_sidecar(self):
+        # "Same result as Linux": no .macos.output written, one left by an earlier recording removed, and neither
+        # the Linux file nor the shared one written.
+        shared = self.sidecar("output", b" 1            2\n")
+        linux = self.sidecar("linux.output", b" 1  2\n")
+        r = self.run_test(Tools(runs=[b" 1  2\n"]), record=True, platform="macos")
+        self.assertEqual((r.status, r.detail), ("PASS", ""))
+        self.sidecar("macos.output", b"old\n")
+        r = self.run_test(Tools(runs=[b" 1  2\n"]), record=True, platform="macos")
+        self.assertIn("removed p.macos.output", r.detail)
+        self.assertFalse((self.group / "p.macos.output").exists())
+        self.assertEqual((shared.read_bytes(), linux.read_bytes()), (b" 1            2\n", b" 1  2\n"))
+
+    def test_another_result_on_macos_records_a_sidecar_only(self):
+        shared = self.sidecar("output", b"[WINDOWS]\n")
+        r = self.run_test(Tools(runs=[self.OS]), record=True, platform="macos")
+        self.assertIn("recorded new p.macos.output", r.detail)
+        self.assertEqual((self.group / "p.macos.output").read_bytes(), self.OS)
+        self.assertEqual(shared.read_bytes(), b"[WINDOWS]\n")
+        self.assertFalse((self.group / "p.linux.output").exists())
+        r = self.run_test(Tools(runs=[self.OS], run_rc=3), record=True, platform="macos")
+        self.assert_fail(r, "record", "exit code 3 on macOS")
+
+    def test_a_verification_recording_falls_back_to_linux(self):
+        v = Path(self.tmp.name) / "v"
+        v.mkdir()
+        shared = v / "v01.out.txt"
+        shared.write_bytes(b"1\n")
+        self.assertEqual(rlt.expected_file(shared, "macos"), shared)
+        (v / "v01.linux.out.txt").write_bytes(b"2\n")
+        self.assertEqual(rlt.expected_file(shared, "macos"), v / "v01.linux.out.txt")
+        self.assertEqual(rlt.write_platform_expected(shared, b"2\n", platform="macos"), "")
+        self.assertEqual(rlt.write_platform_expected(shared, b"3\n", platform="macos"), "recorded new v01.macos.out.txt")
+        # A file with a NUL is kept byte for byte, with Windows' CRLF; the same text with LF adds nothing.
+        nul = v / "v02.out.txt"
+        nul.write_bytes(b"a\0\r\nb\r\n")
+        self.assertEqual(rlt.write_platform_expected(nul, b"a\0\nb\n", platform="macos"), "")
+        self.assertFalse((v / "v02.macos.out.txt").exists())
+        self.assertEqual(rlt.expected_file(shared, "macos"), v / "v01.macos.out.txt")
+        self.assertEqual(rlt.expected_file(shared, "linux"), v / "v01.linux.out.txt")
+
+    def test_a_windows_only_program_is_skipped_on_macos(self):
+        # "A Windows-only program": listed in the suite's known.macos.list as `windows`; the Linux list adds to it.
+        corpus = Path(self.tmp.name) / "lists"
+        corpus.mkdir()
+        (corpus / "known.macos.list").write_text("# programs\ng/p\twindows: kernel32\n", encoding="utf-8")
+        (corpus / "known.linux.list").write_text("g/q\tvaries: the sound device\n", encoding="utf-8")
+        known_failures = Path(self.tmp.name) / "known_failures.txt"
+        known_failures.write_text("", encoding="utf-8")
+        args = SimpleNamespace(known_failures=known_failures, corpus_root=corpus, platform="macos")
+        known, files = rlt.known_lists(args, verification=False)
+        self.assertEqual(known["corpus:g/p"], "windows: kernel32")
+        self.assertEqual(known["corpus:g/q"], "varies: the sound device")
+        self.assertIn(corpus / "known.macos.list", files)
+        args.platform = "linux"
+        self.assertNotIn("corpus:g/p", rlt.known_lists(args, verification=False)[0])
+        self.sidecar("output", b"1\n")
+        tools = Tools(runs=[b"1\n"])
+        run = SimpleNamespace(
+            qb64=Path("qb64rust.exe"), record=False, cpp_opt=False, copies=None, pass_cache=None, platform="macos"
+        )
+        with mock.patch.object(rlt, "run_proc", tools):
+            r = rlt.run_suite_test(
+                "corpus", self.bas, args=run, results=self.results, qb_root=self.clone, corpus_root=self.corpus,
+                known=known,
+            )
+        self.assertEqual((r[0].status, r[0].detail), ("SKIP", "windows: kernel32"))
+        self.assertEqual(tools.compiles, 0)
+
+    def test_a_platform_reason_wins_over_known_list(self):
+        # A program known.list lists as "not recorded" and known.macos.list as `windows` is skipped on macOS: the
+        # platform's reason is read after the shared one.
+        lists = Path(self.tmp.name) / "vlists"
+        lists.mkdir()
+        (lists / "known.list").write_text("v1\tnot recorded\n", encoding="utf-8")
+        (lists / "known.macos.list").write_text("v1\twindows: PowerShell\n", encoding="utf-8")
+        args = SimpleNamespace(known_failures=Path("k.txt"), corpus_root=Path(self.tmp.name), platform="macos")
+        with mock.patch.object(rlt, "UPSTREAM_ROOT", Path(self.tmp.name)), \
+                mock.patch.object(rlt, "VERIFICATION_LISTS", lists), \
+                mock.patch.object(rlt, "VERIFICATION_KNOWN", lists / "known.list"):
+            self.assertEqual(rlt.known_lists(args, verification=True)[0]["verification:v1"], "windows: PowerShell")
+            args.platform = "windows"
+            self.assertEqual(rlt.known_lists(args, verification=True)[0]["verification:v1"], "not recorded")
 
 
 if __name__ == "__main__":
@@ -3522,7 +3716,7 @@ class WasmLists(unittest.TestCase):
             _, files = rlt.known_lists(args, verification=True)
         self.assertEqual(
             [f.name for f in files],
-            ["k.txt"] + ["known.linux.list", "known.wasm.list"] * 3 + ["known.list"],
+            ["k.txt", "known.list"] + ["known.linux.list", "known.wasm.list"] * 3,
         )
 
     def test_the_wasm_lists_of_the_repo_read(self):

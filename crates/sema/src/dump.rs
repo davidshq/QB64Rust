@@ -827,6 +827,7 @@ fn ty(p: &Program, t: Ty) -> String {
         Ty::Str => "Str".into(),
         Ty::FixedStr(n) => format!("Str*{n}"),
         Ty::User(id) => format!("T:{}", p.user_type(id).name),
+        Ty::Enum(id) => format!("E:{}", p.enum_of(id).name),
     }
 }
 
@@ -906,6 +907,10 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
         ExprKind::Unary { op, operand } => {
             writeln!(out, "{pad}{op:?} : {types}").unwrap();
             expr(p, operand, depth + 1, out);
+        }
+        ExprKind::EnumLookup { id, op, arg } => {
+            writeln!(out, "{pad}EnumLookup {op:?} {} : {types}", p.enum_of(*id).name).unwrap();
+            expr(p, arg, depth + 1, out);
         }
         ExprKind::Concat(a, b) => {
             writeln!(out, "{pad}Concat : {types}").unwrap();

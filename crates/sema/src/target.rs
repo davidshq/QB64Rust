@@ -149,7 +149,7 @@ pub fn not_yet(word: &str) -> String {
 /// Reports what the program uses that `platform` does not have.
 pub fn check_target(program: &Program, platform: Platform, map: &SourceMap, diagnostics: &mut Diagnostics) {
     match platform {
-        Platform::Windows | Platform::Linux => {}
+        Platform::Windows | Platform::Linux | Platform::MacOs => {}
         Platform::Wasm => {
             let after = map
                 .files()
@@ -561,7 +561,9 @@ impl<'p, 'd> Wasm<'p, 'd> {
             }
             ExprKind::Address { of, .. } => self.place(of),
             ExprKind::Block { index, .. } => self.exprs(index),
-            ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.expr(from),
+            ExprKind::Convert { from, .. }
+            | ExprKind::Unary { operand: from, .. }
+            | ExprKind::EnumLookup { arg: from, .. } => self.expr(from),
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 self.expr(lhs);
                 self.expr(rhs);

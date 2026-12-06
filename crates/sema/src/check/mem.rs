@@ -223,6 +223,7 @@ impl Checker<'_> {
             | ExprKind::Convert { .. }
             | ExprKind::Binary { .. }
             | ExprKind::Unary { .. }
+            | ExprKind::EnumLookup { .. }
             | ExprKind::Concat(..)
             | ExprKind::StrCompare { .. }
             | ExprKind::Choice { .. }
@@ -626,7 +627,7 @@ impl Checker<'_> {
         let held = match ty {
             Ty::Bit { signed: true, .. } => Ty::I64,
             Ty::Bit { signed: false, .. } => Ty::U64,
-            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => ty,
+            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => ty,
         };
         let value = if make {
             if e.ty == Ty::Str {

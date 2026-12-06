@@ -52,12 +52,37 @@ impl Checker<'_> {
     /// An item of `PRINT` or `WRITE`: a string, or a number converted to the type it is printed in.
     fn print_item(&mut self, n: ast::Expr) -> R<PrintItem> {
         let e = self.expr(n)?;
+        self.print_item_of(e)
+    }
+
+    /// [`Self::print_item`] of an item checked already.
+    fn print_item_of(&mut self, e: Expr) -> R<PrintItem> {
         Ok(if e.ty == Ty::Str {
             PrintItem::Str(e)
         } else {
             let qb = e.qb.printed();
             PrintItem::Num(self.convert_exact(e, qb))
         })
+    }
+
+    /// An item of `PRINT`, `LPRINT` or `PRINT #` before any `USING`: as [`Self::print_item`], and an enum's value
+    /// as the string of its member's name, or `Hue(99)` for a value that is no member (spec `language/enums`, "PRINT
+    /// shows a member's name"). `WRITE` and `PRINT USING` refuse it.
+    fn print_item_shown(&mut self, n: ast::Expr) -> R<PrintItem> {
+        let e = self.expr_or_enum(n)?;
+        let Ty::Enum(id) = e.qb else {
+            return self.print_item_of(e);
+        };
+        Ok(PrintItem::Str(Expr {
+            span: e.span,
+            ty: Ty::Str,
+            qb: Ty::Str,
+            kind: ExprKind::EnumLookup {
+                id,
+                op: crate::EnumOp::Text,
+                arg: Box::new(Expr { qb: Ty::I32, ..e }),
+            },
+        }))
     }
 
     pub(super) fn print(&mut self, stmt: ast::PrintStmt) -> R<()> {
@@ -107,9 +132,9 @@ impl Checker<'_> {
                     }
                     // The first item of a console `PRINT` is evaluated before anything is printed.
                     let item = if items.is_empty() && !file {
-                        self.print_item(*n)?
+                        self.print_item_shown(*n)?
                     } else {
-                        self.unjoined(NoJoin::Item(items.len()), |c| c.print_item(*n))?
+                        self.unjoined(NoJoin::Item(items.len()), |c| c.print_item_shown(*n))?
                     };
                     items.push(item);
                     newline = true;
@@ -231,7 +256,7 @@ impl Checker<'_> {
             Ty::FixedStr(_) if fixed => Ok(place),
             // Measured: "Fixed length strings cannot be used in a FIELD statement" (`v30_x100`, `x107`, `x108`).
             Ty::FixedStr(_) => Err(self.error(span, format!("`{what}` cannot take a fixed-length string"))),
-            crate::numeric_types!() | Ty::User(_) => Err(self.error(
+            crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) => Err(self.error(
                 span,
                 format!("`{what}` needs a string variable, not a number or a `TYPE` value"),
             )),
@@ -475,8 +500,21 @@ impl Checker<'_> {
         let span = e.node().span();
         // A target in parentheses is the place inside them (design D6 of `m4-statements-metacommands`).
         let place = self.place_operand(super::whole::without_parens(e), what)?;
-        if let Ty::User(_) = self.prog.place_ty(&place) {
-            return Err(self.error(span, format!("a whole `TYPE` variable cannot be a target of `{what}`")));
+        match self.prog.place_ty(&place) {
+            Ty::User(_) => {
+                return Err(self.error(span, format!("a whole `TYPE` variable cannot be a target of `{what}`")));
+            }
+            Ty::Enum(id) => {
+                // Spec `language/enums`, "A value of another type is refused": the text read is a number or a
+                // string, no member.
+                let name = self.prog.enum_of(id).name.clone();
+                let msg = format!(
+                    "a variable of the enum `{name}` cannot be a target of `{what}`: read a `LONG` and convert it with \
+                     `{name}(n)`"
+                );
+                return Err(self.error(span, msg));
+            }
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => {}
         }
         Ok(place)
     }
@@ -593,6 +631,9 @@ impl Checker<'_> {
         let same = match (ta, tb) {
             (Ty::User(x), Ty::User(y)) => x == y,
             (Ty::User(_), _) | (_, Ty::User(_)) => false,
+            // Two variables of one enum (spec `language/enums`, "What may be done with an enum value").
+            (Ty::Enum(x), Ty::Enum(y)) => x == y,
+            (Ty::Enum(_), _) | (_, Ty::Enum(_)) => false,
             (x, y) if x.is_string() || y.is_string() => x.is_string() && y.is_string(),
             (x, y) => swap_class(x) == swap_class(y),
         };
@@ -727,6 +768,6 @@ fn swap_class(t: Ty) -> (u8, u32) {
         Ty::F64 => (2, 64),
         Ty::F80 => (2, 256),
         Ty::Bit { width, .. } => (3, u32::from(width)),
-        Ty::Str | Ty::FixedStr(_) | Ty::User(_) => unreachable!("a numeric type, not {t:?}"),
+        Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => unreachable!("a numeric type, not {t:?}"),
     }
 }

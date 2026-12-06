@@ -53,6 +53,10 @@ An array is a name plus a type, in a name space of its own: `DIM a(3)` and a var
 procedure above the `DIM SHARED` line does not see it: its name there is a local.
 <!-- src: language/procedures "Procedure scopes" -->
 
+With the language extension `ENUM`, `DIM c AS Hue` declares a variable of an enum, and `DIM cash(Side) AS LONG` an
+array indexed by one, from the smallest member's value to the largest ([`ENUM`](enum.md)).
+<!-- src: language/enums "The enum is a type"; language/enums "An array declared by an enum"; verification\v81_c1_enum_arrays -->
+
 ## Errors
 
 These are compile errors:

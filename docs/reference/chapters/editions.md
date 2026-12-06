@@ -1,0 +1,80 @@
+# Editions
+
+An edition names the language a project is written in. `edition = "qb64pe"`, the default, is QB64pe 4.7.0's
+language, so a program builds and runs as with QB64pe. `edition = "next"` is the modern language: it turns on the
+fixes, the language extensions, UTF-8 source and declared variables at once. A new project gets `next`.
+
+The pages of this area: [OPTION](../entries/option.md), [$EXTENSIONS](../entries/meta-extensions.md),
+[$ENCODING](../entries/meta-encoding.md). The chapters [Fixes](fixes.md) and
+[Language extensions](extensions.md) say what the edition turns on.
+
+## Choosing an edition
+
+The `[project]` table of `qb64rust.toml` names the edition. A project with no `edition` key, or with no settings
+file, is in the edition `qb64pe`. Any other value is an error that names the file and the line, and the program is
+not built.
+<!-- src: compiler/editions "The edition key" -->
+
+```toml
+[project]
+edition = "next"
+```
+
+`qb64rust --list-editions` prints each edition and what it turns on.
+<!-- src: compiler/editions "Listing the editions" -->
+
+## What each edition turns on
+
+| | `qb64pe` | `next` |
+|---|---|---|
+| [Fixes](fixes.md) | none | every fix |
+| [Language extensions](extensions.md) | none | the group `QB64RUST` |
+| Source files | code page 437 | UTF-8 |
+| Declared variables | no | yes |
+<!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition" -->
+
+With declared variables, the whole program is checked as if its main file began with `OPTION _EXPLICIT`, as
+`qb64rust -e` checks it. A variable used without a declaration is a compile error, also in an included file, and
+the `$IF` flag `_EXPLICIT_` reads as set.
+<!-- src: compiler/editions "What the next edition turns on"; compiler/pipeline "Precompiler flags" -->
+
+In the edition `qb64pe`, a program compiles to the same C++ as with no settings file at all.
+<!-- src: compiler/editions "The qb64pe edition" -->
+
+## Settings that go over the edition
+
+An edition only sets defaults. The file's own keys go over it for what they name: the `[fixes]` and
+`[extensions]` tables, `encoding`, and `explicit = true` or `false` under `[project]`, which turns declared
+variables on or off by itself. A file's own `$EXTENSIONS` and `'$ENCODING` lines go over both.
+<!-- src: compiler/editions "Settings go over the edition"; compiler/fixes "Default off"; compiler/extensions "Extensions table of the settings file" -->
+
+```toml
+[project]
+edition = "next"
+explicit = false        # every variable need not be declared
+
+[fixes]
+run-in-procedure = false  # every fix but this one
+```
+
+On the command line, `--edition next` or `--edition qb64pe` replaces the file's `edition` key, and the file's
+other keys still go over it. `--fixes`, `--fix` and `-e` keep their meaning. `--no-settings` reads no file, so
+the edition is then `qb64pe` unless `--edition` is given too.
+<!-- src: compiler/editions "Edition option" -->
+
+The language server checks a document with its project's edition, so an error the edition causes shows in the
+editor as it does in a build.
+<!-- src: compiler/editions "The language server uses the edition" -->
+
+## The next edition moves
+
+What `next` turns on may grow with each release. Only a setting that is off by default may join it, so a project
+with no `edition` key never changes when `next` grows. The change that adds a setting says whether it joins
+`next`, and why; each release's changelog lists what `next` gained.
+<!-- src: compiler/editions "What may join the next edition" -->
+
+A setting joins `next` when it makes new code safer, clearer, or closer to what a programmer of another modern
+language expects, and gives a beginner no surprise. A project that must not change with a compiler upgrade names
+`qb64pe` and turns on what it wants one setting at a time. Editions that never change, such as a `"2027"`, are
+planned; none exists yet.
+<!-- src: compiler/editions "What may join the next edition" -->

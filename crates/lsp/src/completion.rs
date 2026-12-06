@@ -18,11 +18,15 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     if let Some(ix) = ix {
+        // Where a value of one enum is expected, its members first (design D9 of `extensions-switch-enum`).
+        if let Some(e) = expected_enum(ix, offset, before) {
+            out.extend(enum_members(ix, e, true));
+        }
         let body = offset.and_then(|(file, o)| ix.index.body_at(file, o));
         for (i, e) in ix.index.entries.iter().enumerate() {
             // A member only after its variable's dot; a label only in its own body.
             let shown = match e.kind {
-                EntryKind::Member => false,
+                EntryKind::Member | EntryKind::EnumMember => false,
                 EntryKind::Label => e.scope == body,
                 _ => ix.index.visible_in(i, body),
             };
@@ -56,7 +60,99 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             });
         }
     }
+    // The extension's words, in the document's spelling, where it has `ENUM` on (spec `editor/language-server`,
+    // "Enums in completion").
+    let extensions = ix.zip(offset).and_then(|(ix, (file, _))| {
+        let tree = ix.analysis.parsed.trees.iter().find(|t| t.file == file)?;
+        tree.extensions.spelling(qb64rust_base::extensions::Feature::Enum)
+    });
+    if let Some(spelling) = extensions {
+        let under = if spelling == qb64rust_base::extensions::Spelling::Underscore {
+            "_"
+        } else {
+            ""
+        };
+        for (word, kind) in [
+            ("ENUM", CompletionItemKind::KEYWORD),
+            ("ENUMNAME$", CompletionItemKind::FUNCTION),
+            ("ENUMVALID", CompletionItemKind::FUNCTION),
+        ] {
+            let label = format!("{under}{word}");
+            if seen.insert(label.clone()) {
+                out.push(CompletionItem {
+                    label,
+                    kind: Some(kind),
+                    ..CompletionItem::default()
+                });
+            }
+        }
+    }
     out
+}
+
+/// The enum whose value is expected at the cursor, as its entry: after `x =` for a variable of the enum, in a
+/// `CASE` of a `SELECT CASE` over it, and as the first index of an array it declares (`cash(`).
+fn expected_enum(ix: &Indexed, offset: Option<(FileId, u32)>, before: &str) -> Option<usize> {
+    let trimmed = before.trim_start();
+    let upper = trimmed.to_ascii_uppercase();
+    let entry_named = |name: &str, kind: EntryKind| {
+        let name = name.trim().to_ascii_uppercase();
+        ix.index
+            .entries
+            .iter()
+            .position(|e| e.kind == kind && e.name[..name_end(e.name.as_bytes())].eq_ignore_ascii_case(&name))
+    };
+    let is_enum = |i: usize| ix.index.entries[i].kind == EntryKind::Enum;
+    if upper.starts_with("CASE ") || upper == "CASE" {
+        let (file, at) = offset?;
+        return ix
+            .index
+            .enum_selects
+            .iter()
+            .filter(|(s, _)| s.file == file && s.start <= at && at <= s.end)
+            .min_by_key(|(s, _)| s.end - s.start)
+            .map(|&(_, e)| e);
+    }
+    if let Some((lhs, rhs)) = trimmed.split_once('=')
+        && rhs.trim().bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && let Some(v) = entry_named(lhs, EntryKind::Variable)
+    {
+        return ix.index.entries[v].user_type.filter(|&e| is_enum(e));
+    }
+    let open = trimmed.rfind('(')?;
+    let rest = &trimmed[open + 1..];
+    if !rest
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'.')
+    {
+        return None;
+    }
+    let head = &trimmed[..open];
+    let name_start = head
+        .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+        .map_or(0, |i| i + 1);
+    let array = entry_named(&head[name_start..], EntryKind::Variable)?;
+    ix.index.enum_arrays.iter().find(|&&(a, _)| a == array).map(|&(_, e)| e)
+}
+
+/// The members of the enum entry `e` as items: `Red` after `Hue.`, or `Hue.Red` (`qualified`) where a value of it is
+/// expected, then first in the list.
+fn enum_members(ix: &Indexed, e: usize, qualified: bool) -> Vec<CompletionItem> {
+    let owner = &ix.index.entries[e].name;
+    ix.index
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| m.kind == EntryKind::EnumMember && m.user_type == Some(e))
+        .map(|(i, m)| {
+            let mut item = entry_item(ix, i);
+            if qualified {
+                item.label = format!("{owner}.{}", m.name);
+                item.sort_text = Some(format!("!{}", item.label));
+            }
+            item
+        })
+        .collect()
 }
 
 /// The name before a dot that ends `before` with a partial name after it (`p.` or `p.x`), if any.
@@ -84,6 +180,15 @@ fn members(ix: &Indexed, offset: Option<(FileId, u32)>, base: &str) -> Vec<Compl
     let body = offset.and_then(|(file, o)| ix.index.body_at(file, o));
     let bare = |name: &str| name[..name_end(name.as_bytes())].to_ascii_uppercase();
     let base = base.to_ascii_uppercase();
+    // After an enum's name, its members (spec `editor/language-server`, "After the enum's name and a dot").
+    if let Some(e) = ix
+        .index
+        .entries
+        .iter()
+        .position(|e| e.kind == EntryKind::Enum && bare(&e.name) == base)
+    {
+        return enum_members(ix, e, false);
+    }
     let found = ix.index.entries.iter().enumerate().find(|&(i, e)| {
         e.kind == EntryKind::Variable && e.user_type.is_some() && bare(&e.name) == base && ix.index.visible_in(i, body)
     });
@@ -110,6 +215,8 @@ fn entry_item(ix: &Indexed, i: usize) -> CompletionItem {
         EntryKind::Label => CompletionItemKind::REFERENCE,
         EntryKind::Type => CompletionItemKind::STRUCT,
         EntryKind::Member => CompletionItemKind::FIELD,
+        EntryKind::Enum => CompletionItemKind::ENUM,
+        EntryKind::EnumMember => CompletionItemKind::ENUM_MEMBER,
     };
     CompletionItem {
         label: e.name.clone(),

@@ -2,8 +2,10 @@
 
 `run.py` runs the programs of `tests\sandbox\`: the built-ins that act on the desktop, the clipboard or the
 console (`_SCREENMOVE`, `_MOUSEMOVE`, `_SCREENCLICK`, `_SCREENPRINT`, `_NOTIFYPOPUP`, `_CLIPBOARDIMAGE`,
-`_CONSOLEFONT`), which no test may run on the user's desktop (spec `testing/desktop-sandbox`; OpenSpec changes
-`desktop-sandbox` and `windows-vm`).
+`_CONSOLEFONT`), which no test may run on the user's desktop, those that print (`LPRINT`, `_PRINTIMAGE`), and
+the dialogs (`_MESSAGEBOX`, `_INPUTBOX$`, `_OPENFILEDIALOG$`, `_SAVEFILEDIALOG$`, `_SELECTFOLDERDIALOG$`,
+`_COLORCHOOSERDIALOG`) (spec
+`testing/desktop-sandbox`; OpenSpec changes `desktop-sandbox`, `windows-vm` and `sandbox-printer-dialogs`).
 
 ```
 python tools/sandbox/run.py > target/scratch/<date>/sandbox.log 2>&1   # build with qb64rust --coverage, run in the VM, judge, coverage check
@@ -21,8 +23,10 @@ python -m unittest tools/sandbox/test_run.py            # its own tests, no sand
   `inside.ps1` on the VM's desktop, copies the results out and turns the VM off. **Nothing appears on the host's
   screen**, and the host's display scale is never read or changed; the VM's display is at 100%. The host can be
   used while it runs. A run of the seven takes about a minute: 47 to 84 s from the start of the VM run to its
-  end, 50 s typically (2026-11-03). `--scale` is refused here (exit 2).
+  end, 50 s typically (2026-11-03). A run of the 23 programs with the printer and the dialogs took 298 s
+  (2026-12-02). `--scale` is refused here (exit 2).
 - **Windows Sandbox** (`--where sandbox`), as before the VM. **It takes the screen for about a minute.** The
+  23 programs with the dialogs took 214 s (2026-12-02), the 2 print programs skipped. The
   sandbox's window opens on the host's desktop and the programs move its mouse and type into it; nothing reaches
   the host's own desktop, clipboard or console, but run it alone, after any other test run, and leave the mouse
   and keyboard alone while it runs.
@@ -74,17 +78,21 @@ are needed inside: the executables need only system DLLs, and the script inside 
    sandbox and fails, naming the programs with results and those without. A run of the seven takes about a minute.
 5. Judges each program: its `out.txt` against `tests\sandbox\<name>.out.txt` (line ends aside: a program writes
    CRLF, git keeps LF), with a unified diff on a difference, and its exit code against `<name>.exit.txt` (0 when
-   there is none). A missing recording, a missing result, a timeout or a missing `out.txt` fails. `--record`
-   writes the recordings instead (and `<name>.exit.txt` for an exit code other than 0).
+   there is none). A missing recording, a missing result, a timeout or a missing `out.txt` fails. Its printed
+   pages are judged too ("The printer" below). `--record` writes the recordings instead (and `<name>.exit.txt`
+   for an exit code other than 0, and `<name>.print.txt` for a program that printed).
 6. The coverage check (design D6): each built-in that `tests\never_run.list` gives the reason `sandbox` must have run
    in a program of the family, read from the counts with `tools\coverage\builtin_runs.py`'s merge. Skipped, and
-   said so, for a recording (`qb64pe.exe`'s builds count nothing) and for `--glob`.
+   said so, for a recording (`qb64pe.exe`'s builds count nothing) and for `--glob`. A built-in whose row in
+   the list names a program that was skipped (a print program in Windows Sandbox) is not asked for; the summary
+   line names it ("left out with the skipped programs").
 
 In the test VM, steps 2 to 4 differ. No `.wsb` is written. `run.ps1 -Check` first refuses (exit 2) when the VM
 cannot be used: Hyper-V not usable, no VM or no checkpoint `ready`, the VM running, or a console window of it
 open. Then `run.ps1 -Folder target\sandbox\run -Limit N` restores `ready` and checks the guest's clock, its
 license and its `C:\mesa`. It copies `bin\`, `list.txt`, `timeout.txt` and `inside.ps1` to the guest's
-`C:\run`. It runs `inside.ps1 -OpenGL C:\mesa` as the test account, in its logged-on desktop session, through a
+`C:\run`. It runs `inside.ps1 -Grant tester` as the administrator ("The printer" below), then
+`inside.ps1 -OpenGL C:\mesa` as the test account, in its logged-on desktop session, through a
 scheduled task. It waits for `results\done`, copies `results\` back and turns the VM off. `-OpenGL` puts Mesa's
 software OpenGL beside each program for its run (`tools\winvm\README.md`, "OpenGL"). `inside.ps1` does not shut
 the VM down: only the sandbox's command passes `-Shutdown`. `run.ps1`'s exit 1, the programs' limit passed, is
@@ -97,8 +105,60 @@ of the VM. Its verdict is the second run's, and the line says "on its second run
 not run again. *Why:* on 2026-11-12, on a loaded host, one or two programs timed out in most runs, a different one
 each time, among programs that had passed 14 runs in a row (user: "if it passes on a second run, that's fine").
 
-The last lines of its output are `coverage: PASS|FAIL (...)` and `sandbox: N pass, M fail`; exit 0 only when every
-program passed and the coverage check did.
+The last lines of its output are `coverage: PASS|FAIL (...)` and `sandbox: N pass, M fail` (`, K skipped` when
+programs were skipped); exit 0 only when every program passed or was skipped and the coverage check passed.
+
+## The printer
+
+Every program runs with Windows' "Microsoft Print to PDF" as its default printer (OpenSpec change
+`sandbox-printer-dialogs`, design D1 to D3, which holds the measurements). What `inside.ps1` does:
+
+- **`-Grant tester`, once, as the administrator.** It makes `C:\print\` and adds an ACE for the test account to
+  the printer's security descriptor. The test account then may manage that one printer, which it needs to set
+  the printer's port. It writes what it did to `results\grant`.
+- **Once, as the test account.** It turns off "Let Windows manage my default printer", makes the PDF printer the
+  default, and turns on its `KeepPrintedJobs`.
+- **Before each program**, it empties the queue and sets the port `C:\print\scratch.pdf`.
+- **After each program**, it prints each kept job again, one at a time, to a port of its own, and moves the file
+  to `results\<name>\print-<k>.pdf`. libqb sends a page as one print job, at a form feed and at the end. The
+  printer reads its port only when it writes the file, at the end of a job, so the jobs must go one at a time to
+  get a file each. It writes the queue it saw to `print.log`, and `print.fail` when a job gives no file within 30 s.
+
+`run.py` reduces the files to a summary, one line per page and per image: the hash of the page's content stream,
+and each image's name, size and the hash of its stream as stored. The images are JPEG, and the same pixels gave
+the same bytes in every print on 2026-12-01 and 2026-12-02. It compares the summary with `<name>.print.txt`.
+A difference shows the diff of the summaries and keeps the PDFs in `target\sandbox\prints\qb64rust\<name>\`. A
+recording keeps QB64pe's PDFs in `target\sandbox\prints\qb64pe\<name>\`. A printed file with no recording fails,
+and so does a recording with no printed file.
+
+**In Windows Sandbox there is no printer.** None is installed, and its driver is not in the sandbox's driver
+store (2026-12-02). `inside.ps1` then writes `results\noprinter`, and `run.py` skips each program that has a
+`<name>.print.txt`. In the test VM the same file fails those programs, since the printer is expected there.
+
+A print program is slow in the VM, about 7 s for each job. So it has `tests\sandbox\<name>.limit.txt`, its own
+limit in seconds, which `run.py` passes in `list.txt` after a tab. The run's limit grows by that limit plus 30 s
+for each such program.
+
+## Dialogs
+
+A program that opens dialogs has `tests\sandbox\<name>.answers.txt`. `run.py` copies it, with `answer.ps1`, to
+the run's `answers\` folder, and `run.ps1` copies both into the VM. `inside.ps1` starts `answer.ps1` beside the
+program, in a window not shown, and it follows the file's steps, one per line:
+
+```
+window <title>     wait for a dialog (#32770) of the program's process with this title, other than the last one
+set <id> <text>    put the text in the dialog's Edit control whose control id (UI Automation's AutomationId) is <id>
+press <button>     press the dialog's Button of that name
+```
+
+UI Automation finds the windows and controls, searching only the windows of the program's own process. Window
+messages act on them (`WM_SETTEXT`, `BM_CLICK`), since from Windows PowerShell UI Automation offers no way to
+press or fill these Win32 controls (design `sandbox-printer-dialogs`, "Context", which lists each dialog's titles,
+ids and buttons). Each step waits for its window or control, enabled, polling every 100 ms. Each done step goes
+to `results\<name>\answers.log`. A step that cannot be done, because the program's limit passed or the program
+ended first, writes `answers.fail` with the step and why, and `run.py` fails the program with it ("dialog not
+answered: press Yes: …"). The next program runs as usual. `answer.ps1` takes about 3 s to start in the VM, so
+a dialog program has a `<name>.limit.txt` of 30 s or more.
 
 ## The display scale
 

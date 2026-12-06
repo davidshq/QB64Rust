@@ -21,6 +21,12 @@ one.
   and 70 for an `UNLOCK` that matches no `LOCK` or a second `LOCK` of the same bytes.
   <!-- src: language/record-files "LOCK and UNLOCK" -->
 
+## Differences
+
+On Linux `LOCK` and `UNLOCK` lock nothing. They raise errors 52 and 5 as on Windows, but not 75 or 70, and a
+second `OPEN` of a locked file reads it. QB64pe's Linux build does the same.
+<!-- src: verification\v30_i_lock -->
+
 ## Availability
 
 <!-- begin generated: availability -->

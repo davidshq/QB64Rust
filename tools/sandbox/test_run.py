@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import sys
 import tempfile
 import unittest
+import zlib
 import xml.etree.ElementTree as ET
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -366,11 +368,14 @@ class TestMainInTheVm(Folder):
             mock.patch.object(run, "vm_run", vm_run),
             mock.patch.object(run, "programs", lambda glob: PROGRAMS(glob, self.family)),
             mock.patch.object(run, "RUN", self.root),
-            mock.patch.object(run, "judge", lambda name, results: JUDGE(name, results, self.family)),
+            mock.patch.object(
+                run, "judge", lambda name, results, **kw: JUDGE(name, results, self.family, kept=self.root / "kept", **kw)
+            ),
+            mock.patch.object(run, "FAMILY", self.family),
             mock.patch.object(run, "run_copy", lambda exe: (exe, "ab")),
             mock.patch.object(run, "name_objects_lock", lambda: None),
             mock.patch.object(run, "build_new", build),
-            mock.patch.object(run, "coverage", lambda *a: ([], "coverage: not checked (test)")),
+            mock.patch.object(run, "coverage", lambda *a, **kw: ([], "coverage: not checked (test)")),
             mock.patch.object(run.os, "startfile", _no_vm, create=True),
         ]
         out = io.StringIO()
@@ -571,6 +576,257 @@ class TestCoverage(Folder):
         problems, summary = run.coverage(False, "screen*", self.results, self.listing())
         self.assertEqual(problems, [])
         self.assertIn("not checked (--glob", summary)
+
+
+def make_pdf(pages: list[list[bytes]], early: bool = True, indirect: bool = False) -> bytes:
+    """A PDF as "Microsoft Print to PDF" writes it: a catalog, a page tree, and for each page a Flate content stream
+    and JPEG images (here any bytes) in an XObject table, with a cross-reference table. `early` gives each offset one
+    byte early, as that driver does; `indirect` puts the first content stream's /Length in an object of its own."""
+    objs: dict[int, bytes] = {}
+    kids = []
+    num = 3
+    for images in pages:
+        page, content = num, num + 1
+        num += 2
+        refs = []
+        for k, img in enumerate(images, 1):
+            objs[num] = (
+                b"<<\n/Filter /DCTDecode\n/Height 2\n/Length %d\n/Subtype /Image\n/Type /XObject\n/Width 3\n>>\n"
+                b"stream\n%b\nendstream" % (len(img), img)
+            )
+            refs.append(b"/Image%d %d 0 R" % (k, num))
+            num += 1
+        body = zlib.compress(b"".join(b"/Image%d Do\n" % k for k in range(1, len(images) + 1)))
+        if indirect and not kids:
+            objs[num] = b"%d" % len(body)
+            length = b"%d 0 R" % num
+            num += 1
+        else:
+            length = b"%d" % len(body)
+        objs[content] = b"<<\n/Filter /FlateDecode\n/Length %b\n>>\nstream\n%b\nendstream" % (length, body)
+        objs[page] = b"<<\n/Contents [ %d 0 R ]\n/Parent 2 0 R\n/Resources <<\n/XObject <<\n%b\n>>\n>>\n/Type /Page\n>>" % (
+            content,
+            b"\n".join(refs),
+        )
+        kids.append(b"%d 0 R" % page)
+    objs[2] = b"<<\n/Count %d\n/Kids [ %b ]\n/Type /Pages\n>>" % (len(kids), b" ".join(kids))
+    objs[1] = b"<<\n/Pages 2 0 R\n/Type /Catalog\n>>"
+    out = bytearray(b"%PDF-1.7\n")
+    offsets = {}
+    for n in sorted(objs):
+        offsets[n] = len(out) - (1 if early else 0)
+        out += b"%d 0 obj\n%b\nendobj\n" % (n, objs[n])
+    xref = len(out)
+    out += b"xref\n0 %d\r\n0000000000 65535 f\r\n" % (num)
+    for n in range(1, num):
+        out += b"%010d 00000 n\r\n" % offsets[n]
+    out += b"trailer\n<<\n/Root 1 0 R\n/Size %d\n>>\nstartxref\n%d\n%%%%EOF\n" % (num, xref)
+    return bytes(out)
+
+
+def sha16(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+class TestPdf(Folder):
+    def test_a_summary(self):
+        data = make_pdf([[b"one", b"blank"], [b"two"]])
+        lines = run.pdf_summary(data, 1)
+        self.assertEqual(lines[0], "job 1 pages 2")
+        self.assertEqual(lines[1], f"job 1 page 1 content {sha16(b'/Image1 Do' + bytes([10]) + b'/Image2 Do' + bytes([10]))}")
+        self.assertEqual(lines[2], f"job 1 page 1 image Image1 3x2 {sha16(b'one')}")
+        self.assertEqual(lines[3], f"job 1 page 1 image Image2 3x2 {sha16(b'blank')}")
+        self.assertEqual(lines[5], f"job 1 page 2 image Image1 3x2 {sha16(b'two')}")
+
+    def test_offsets_exact_or_one_early_and_an_indirect_length(self):
+        want = run.pdf_summary(make_pdf([[b"one"]]), 1)
+        self.assertEqual(run.pdf_summary(make_pdf([[b"one"]], early=False), 1), want)
+        self.assertEqual(run.pdf_summary(make_pdf([[b"one"]], indirect=True), 1), want)
+
+    def test_bytes_like_an_object_inside_an_image(self):
+        tricky = b"9 0 obj << /Type /Page >> endobj stream"
+        lines = run.pdf_summary(make_pdf([[tricky]]), 1)
+        self.assertEqual(lines[0], "job 1 pages 1")
+        self.assertIn(sha16(tricky), lines[2])
+
+    def test_files_in_job_order_and_an_unreadable_one(self):
+        d = self.results / "a"
+        d.mkdir()
+        for k in (1, 2, 10):
+            (d / f"print-{k}.pdf").write_bytes(make_pdf([[b"%d" % k]]))
+        (d / "print-x.pdf").write_bytes(b"")
+        self.assertEqual([p.name for p in run.printed(d)], ["print-1.pdf", "print-2.pdf", "print-10.pdf"])
+        (d / "print-2.pdf").write_bytes(b"%PDF-1.7\nnot a pdf\n")
+        summary = run.print_summary(run.printed(d))
+        self.assertIn("job 2 unreadable: no startxref", summary)
+        self.assertIn("job 3 pages 1", summary)
+
+
+class TestJudgePrints(Folder):
+    def setUp(self):
+        super().setUp()
+        self.kept = self.root / "kept"
+        (self.family / "a.out.txt").write_text("x\n", encoding="ascii")
+        self.result("a", "0", "x\n")
+
+    def page(self, k: int, image: bytes) -> Path:
+        path = self.results / "a" / f"print-{k}.pdf"
+        path.write_bytes(make_pdf([[image]]))
+        return path
+
+    def judge(self, where: str = "vm") -> run.Verdict:
+        return run.judge("a", self.results, self.family, where, self.kept)
+
+    def test_no_page_and_no_recording(self):
+        self.assertEqual(self.judge(), run.Verdict("a", True, "pass"))
+
+    def test_equal_pages(self):
+        files = [self.page(1, b"one"), self.page(2, b"two")]
+        (self.family / "a.print.txt").write_text(run.print_summary(files), encoding="ascii")
+        self.assertTrue(self.judge().ok)
+
+    def test_a_difference_keeps_the_pdfs(self):
+        (self.family / "a.print.txt").write_text(run.print_summary([self.page(1, b"one")]), encoding="ascii")
+        self.page(1, b"ONE")
+        v = self.judge()
+        self.assertFalse(v.ok)
+        self.assertIn("printed pages differ", v.why)
+        self.assertIn(f"-job 1 page 1 image Image1 3x2 {sha16(b'one')}", v.diff)
+        self.assertIn(f"+job 1 page 1 image Image1 3x2 {sha16(b'ONE')}", v.diff)
+        self.assertTrue((self.kept / "qb64rust" / "a" / "print-1.pdf").is_file())
+
+    def test_a_page_with_no_recording(self):
+        self.page(1, b"one")
+        v = self.judge()
+        self.assertFalse(v.ok)
+        self.assertIn("printed print-1.pdf, but there is no a.print.txt", v.why)
+
+    def test_a_recording_with_no_page(self):
+        (self.family / "a.print.txt").write_text("job 1 pages 1\n", encoding="ascii")
+        v = self.judge()
+        self.assertFalse(v.ok)
+        self.assertIn("printed nothing, but a.print.txt records a page", v.why)
+
+    def test_an_output_difference_and_a_page_difference_both_named(self):
+        (self.family / "a.out.txt").write_text("y\n", encoding="ascii")
+        self.page(1, b"one")
+        v = self.judge()
+        self.assertIn("output differs", v.why)
+        self.assertIn("no a.print.txt", v.why)
+
+    def test_printing_failed(self):
+        (self.results / "a" / "print.fail").write_text("job 2: no file within 30 s\r\n", encoding="ascii")
+        v = self.judge()
+        self.assertFalse(v.ok)
+        self.assertIn("printing failed: job 2: no file within 30 s", v.why)
+
+    def test_no_printer_skips_a_print_program_in_the_sandbox_only(self):
+        (self.results / "noprinter").write_text("no printer 'Microsoft Print to PDF' here\r\n", encoding="ascii")
+        (self.family / "a.print.txt").write_text("job 1 pages 1\n", encoding="ascii")
+        v = self.judge("sandbox")
+        self.assertTrue(v.skipped)
+        self.assertIn("needs the test VM's printer (no printer 'Microsoft Print to PDF' here)", v.why)
+        v = self.judge("vm")
+        self.assertFalse(v.ok or v.skipped)
+        self.assertIn("no printer:", v.why)
+
+    def test_no_printer_leaves_other_programs_alone(self):
+        (self.results / "noprinter").write_text("none\n", encoding="ascii")
+        self.assertEqual(self.judge("sandbox"), run.Verdict("a", True, "pass"))
+
+
+class TestRecordPrints(Folder):
+    def test_writes_the_summary_and_keeps_the_pdfs(self):
+        self.result("a", "0", "x\n")
+        (self.results / "a" / "print-1.pdf").write_bytes(make_pdf([[b"one"]]))
+        v = run.record("a", self.results, self.family, self.root / "kept")
+        self.assertEqual(v.why, "recorded, 1 printed file(s)")
+        self.assertIn("job 1 pages 1\n", (self.family / "a.print.txt").read_text(encoding="ascii"))
+        self.assertTrue((self.root / "kept" / "qb64pe" / "a" / "print-1.pdf").is_file())
+
+    def test_no_page_removes_a_summary(self):
+        self.result("a", "0", "x\n")
+        (self.family / "a.print.txt").write_text("old\n", encoding="ascii")
+        run.record("a", self.results, self.family, self.root / "kept")
+        self.assertFalse((self.family / "a.print.txt").exists())
+
+    def test_no_printer_leaves_a_summary(self):
+        self.result("a", "0", "x\n")
+        (self.results / "noprinter").write_text("none\n", encoding="ascii")
+        (self.family / "a.print.txt").write_text("old\n", encoding="ascii")
+        v = run.record("a", self.results, self.family, self.root / "kept")
+        self.assertIn("no printer here, a.print.txt left as it was", v.why)
+        self.assertEqual((self.family / "a.print.txt").read_text(encoding="ascii"), "old\n")
+
+    def test_printing_failed_records_nothing(self):
+        self.result("a", "0", "x\n")
+        (self.results / "a" / "print.fail").write_text("job 1: no file\n", encoding="ascii")
+        self.assertFalse(run.record("a", self.results, self.family, self.root / "kept").ok)
+        self.assertFalse((self.family / "a.out.txt").exists())
+
+
+class TestAnswers(Folder):
+    def test_a_step_not_done_fails_naming_it(self):
+        (self.family / "a.out.txt").write_text("x\n", encoding="ascii")
+        self.result("a", "0", "x\n")
+        (self.results / "a" / "answers.fail").write_text(
+            "press Yes: not done within 20 s\r\n", encoding="ascii"
+        )
+        v = run.judge("a", self.results, self.family)
+        self.assertFalse(v.ok)
+        self.assertEqual(v.why, "dialog not answered: press Yes: not done within 20 s")
+
+    def test_a_step_not_done_records_nothing(self):
+        self.result("a", "0", "x\n")
+        (self.results / "a" / "answers.fail").write_text("window Box: the program ended\n", encoding="ascii")
+        v = run.record("a", self.results, self.family, self.root / "kept")
+        self.assertFalse(v.ok)
+        self.assertIn("dialog not answered: window Box", v.why)
+        self.assertFalse((self.family / "a.out.txt").exists())
+
+    def test_the_answers_files_of_the_programs_run_are_copied(self):
+        (self.family / "a.answers.txt").write_text("window T\npress OK\n", encoding="ascii")
+        (self.family / "c.answers.txt").write_text("window T\n", encoding="ascii")
+        run.prepare(self.root, ["a", "b"], 5, sandbox=False, family=self.family)
+        self.assertTrue((self.root / "answer.ps1").is_file())
+        self.assertEqual(sorted(p.name for p in (self.root / "answers").iterdir()), ["a.answers.txt"])
+
+    def test_no_answers_file_leaves_the_run_as_it_was(self):
+        run.prepare(self.root, ["b"], 5, sandbox=False, family=self.family)
+        self.assertEqual(list((self.root / "answers").iterdir()), [])
+        (self.family / "b.out.txt").write_text("x\n", encoding="ascii")
+        self.result("b", "0", "x\n")
+        self.assertEqual(run.judge("b", self.results, self.family), run.Verdict("b", True, "pass"))
+
+
+class TestLimits(Folder):
+    def test_own_limits_in_the_list(self):
+        (self.family / "p.limit.txt").write_text("45\n", encoding="ascii")
+        limits = run.own_limits(["a", "p"], self.family)
+        self.assertEqual(limits, {"p": 45})
+        run.prepare(self.root, ["a", "p"], 5, sandbox=False, limits=limits)
+        self.assertEqual((self.root / "list.txt").read_text(encoding="ascii"), "a\np\t45\n")
+        self.assertEqual(run.run_limit(["a", "p"], 5, limits), 5 + 45 + run.PRINT_MARGIN)
+        self.assertEqual(run.run_limit(["a"], 5, {}), 5)
+
+
+class TestLeftOut(Folder):
+    def test_built_ins_of_skipped_programs(self):
+        listing = self.root / "never_run.list"
+        listing.write_text(
+            "LPRINT\tsandbox printed by tests\\sandbox\\lprint_page\n_MOUSEMOVE\tsandbox\n"
+            "_PRINTIMAGE\tsandbox printimage_page\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(run.left_out(["lprint_page"], listing), ["LPRINT"])
+        self.assertEqual(run.left_out([], listing), [])
+        counts = self.results / "m" / "counts"
+        counts.parent.mkdir()
+        counts.write_text(COUNTS.format(prog="m", n=1, names="_MOUSEMOVE"), encoding="utf-8")
+        problems, summary = run.coverage(False, None, self.results, listing, skipped=["lprint_page"])
+        self.assertEqual(len(problems), 1)
+        self.assertIn("`_PRINTIMAGE` is listed", problems[0])
+        self.assertIn("left out with the skipped programs: LPRINT", summary)
 
 
 class TestPrograms(Folder):

@@ -1,0 +1,14 @@
+ 500  0  2 
+ 40  1  12 
+ 100  100  100 
+-2  5 
+Low-20 Zero 0 High 50 
+ 5 
+ 24 
+ 100  100 
+Total: 100 
+Report: 7 
+Months: 40 
+Dump: 100 
+ 6 
+exit=0

@@ -490,6 +490,88 @@ pub fn function(name: &str, x: F80) -> R<Range> {
     }
 }
 
+/// The true value of `f` at `x`, rounded to the nearest `double`. Noted as correctly rounded ([`fell_back`]):
+/// Apple's library is not, and its value may be one ulp away (`tests\corpus\slice\s143_const_funcs`: `_ACOS(.2)`,
+/// `TAN(.2)`, `TAN(1.5)`).
+fn nearest(x: f64, f: impl Fn(&BigFloat, usize, &mut Consts) -> BigFloat) -> R<f64> {
+    let xb = F80::from_f64(x).to_big();
+    let r = reference(|p, cc| f(&xb, p, cc))?;
+    fell_back();
+    Ok(if r.is_zero() { 0.0 } else { f64_nearest(&r) })
+}
+
+/// [`function`] where `_FLOAT` is a `double` (macOS on arm64; `consteval::DoubleFloat`): each library call
+/// correctly rounded to a `double` (D-026), and libqb's steps around the calls in `double` (`extended_math.h`).
+/// The errors are [`function`]'s.
+pub fn function_double(name: &str, x: f64) -> R<f64> {
+    let rm = RoundingMode::ToEven;
+    if !x.is_finite() {
+        return unsupported(&format!("`{name}` of an infinite value in a `CONST`"));
+    }
+    let x80 = F80::from_f64(x);
+    let one = |v: f64| if v == 0.0 { Err(inside(name, x80)) } else { Ok(1.0 / v) };
+    match name {
+        "SIN" => nearest(x, |a, p, cc| a.sin(p, rm, cc)),
+        "COS" => nearest(x, |a, p, cc| a.cos(p, rm, cc)),
+        "TAN" => nearest(x, |a, p, cc| a.tan(p, rm, cc)),
+        "ATN" => nearest(x, |a, p, cc| a.atan(p, rm, cc)),
+        "_ACOS" | "_ASIN" => {
+            if x.abs() > 1.0 {
+                return error("the value `NAN` cannot be used in a `CONST`");
+            }
+            if name == "_ACOS" {
+                nearest(x, |a, p, cc| a.acos(p, rm, cc))
+            } else {
+                nearest(x, |a, p, cc| a.asin(p, rm, cc))
+            }
+        }
+        "EXP" => {
+            if x > 709.782712893 {
+                return Err(inside(name, x80));
+            }
+            nearest(x, |a, p, cc| a.exp(p, rm, cc))
+        }
+        "LOG" => {
+            if x <= 0.0 {
+                return Err(inside(name, x80));
+            }
+            nearest(x, |a, p, cc| a.ln(p, rm, cc))
+        }
+        "_ARCSEC" | "_ARCCSC" => {
+            if x.abs() < 1.0 {
+                return Err(inside(name, x80));
+            }
+            if name == "_ARCSEC" {
+                nearest(1.0 / x, |a, p, cc| a.acos(p, rm, cc))
+            } else {
+                nearest(1.0 / x, |a, p, cc| a.asin(p, rm, cc))
+            }
+        }
+        "_ARCCOT" => {
+            let quarter = nearest(1.0, |a, p, cc| a.atan(p, rm, cc))?;
+            Ok(2.0 * quarter - nearest(x, |a, p, cc| a.atan(p, rm, cc))?)
+        }
+        "_SECH" | "_CSCH" => {
+            if x > 88.02969 {
+                return Err(inside(name, x80));
+            }
+            let e1 = nearest(x, |a, p, cc| a.exp(p, rm, cc))?;
+            let e2 = nearest(-x, |a, p, cc| a.exp(p, rm, cc))?;
+            let den = if name == "_SECH" { e1 + e2 } else { e1 - e2 };
+            if den == 0.0 {
+                return Err(inside(name, x80));
+            }
+            Ok(2.0 / den)
+        }
+        // As [`function`]: correctly rounded (`DIVERGENCES-QB64PE.md` D-031).
+        "_COTH" => Ok(function(name, x80)?.settle().to_f64()),
+        "_SEC" => one(nearest(x, |a, p, cc| a.cos(p, rm, cc))?),
+        "_CSC" => one(nearest(x, |a, p, cc| a.sin(p, rm, cc))?),
+        "_COT" => one(nearest(x, |a, p, cc| a.tan(p, rm, cc))?),
+        _ => unreachable!("{name} is not a function certified here"),
+    }
+}
+
 /// libqb's `pow2(x, y)` (`powl`): a negative `x` to a fractional `y` is error 5 inside `qb64pe.exe`; a whole `y`
 /// whose exact power `_FLOAT` holds gives that power (mingw's `powl` multiplies for a whole exponent); otherwise
 /// the reference within the bound of `powl`.
@@ -528,7 +610,7 @@ pub fn pow2(x: Range, y: Range) -> R<Range> {
         && e.unsigned_abs() <= 16384
         && let Some(v) = exact_power(x, e)
     {
-        return Ok(Range::exact(v));
+        return Ok(Range::exact(crate::consteval::held(v)));
     }
     let (xb, yb) = (x.abs().to_big(), y.to_big());
     let r = reference(|p, cc| big_pow(&xb, &yb, p, cc))?;
@@ -539,6 +621,11 @@ pub fn pow2(x: Range, y: Range) -> R<Range> {
     };
     if r.is_inf() {
         return Ok(Range::exact(F80::Inf { neg: r.is_inf_neg() }));
+    }
+    if crate::consteval::is_double() {
+        // `pow` correctly rounded, and noted (D-026; `nearest`).
+        fell_back();
+        return Ok(Range::exact(F80::from_f64(f64_nearest(&r))));
     }
     Ok(fuzzy80(&r, POWL_ULPS, None))
 }

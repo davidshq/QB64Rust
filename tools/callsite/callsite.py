@@ -47,7 +47,7 @@ from clone_lock import (  # pylint: disable=wrong-import-position,import-error
     clear_temp,
     lock_clone,
 )
-from compiler_copy import header, run_copy  # pylint: disable=wrong-import-position,import-error
+from compiler_copy import RELEASE, header, run_copy  # pylint: disable=wrong-import-position,import-error
 from digest import framed  # pylint: disable=wrong-import-position,import-error
 
 # ---- normalisation -------------------------------------------------------------------------------
@@ -806,7 +806,7 @@ def main() -> int:
         description="Compare the libqb calls both compilers write for one statement."
     )
     ap.add_argument("--qb-root", type=Path, default=REPO.parent / "QB64pe", help="the QB64pe clone")
-    ap.add_argument("--qb64rust", type=Path, default=REPO / "target" / "release" / "qb64rust.exe")
+    ap.add_argument("--qb64rust", type=Path, default=RELEASE)
     ap.add_argument("--programs", type=Path, default=REPO / "tests" / "callsite")
     ap.add_argument("--glob", default="*.bas")
     ap.add_argument(

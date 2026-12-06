@@ -4,6 +4,27 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## 2026-12-06: `35f943174` to `c2bf9d357` (6 commits)
+
+Read for the merge of branch `after-pr-30`, from `..\QB64pe-latest` pulled that day.
+
+### The runtime (libqb) and the language
+
+| Commit | What it does | Result |
+|---|---|---|
+| `429cc0577`, `b3088a135`, `c6d9c5f8a` | `DECLARE SUB` and `DECLARE FUNCTION` lines are checked against the procedure's own line: a parameter or result type that differs is an error, and `AS ANY` needs a BASIC `SUB` or `FUNCTION` of that name ("AS ANY requires a matching BASIC SUB or FUNCTION (legacy external libraries are not supported)"). The reference ignores such lines. Pull request 825, with 10 tests under `tests/compile_tests/declare_sub_func` | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of checked `DECLARE` lines |
+| `bad634063` | FreeType 2.15.0, a PSF font driver for `_LOADFONT`, and `_UPRINTSTRING` with a built-in font draws a character above 127 as its code page 437 glyph, or `?` when code page 437 lacks it (before: the glyph at the code point's number up to 255, a blank above). 12 of QB64pe's font test images changed. It also keeps the last mouse move in the console's input queue on Windows (pull request 826) | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of FreeType 2.15.0 and PSF fonts |
+
+### QB64pe's compiler, IDE, build and tests
+
+| Commit | What it does | Result |
+|---|---|---|
+| `5312606bc` | The IDE colors `ANY` as a keyword | Not relevant: QB64pe's IDE |
+| `c2bf9d357` | Automatic update of `internal/source`, QB64pe's compiler translated to C++ | Not relevant: QB64pe's own build |
+
+2 merge commits change nothing of their own: `c7fb20abf` (QB64pe's `main` into the branch of pull request 825) and
+`89d20e2d1` (the merge of pull request 825).
+
 ## 2026-11-30: none after `35f943174`
 
 Read for the merge of branch `after-pr-29`. `..\QB64pe-latest` was fetched that day, and QB64pe's `main` has no

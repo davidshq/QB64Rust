@@ -60,6 +60,10 @@ When an item raises a run-time error under a handler that resumes with the next 
 matching and its `CASE` runs, as a test that raises does in `IF`.
 <!-- src: language/control-flow "Errors in SELECT CASE" -->
 
+With the language extension `ENUM`, a `SELECT CASE` over a value of an enum with no `CASE ELSE` must name every
+member in its `CASE`s; a member it misses is a compile error ([`ENUM`](enum.md)).
+<!-- src: language/enums "A SELECT CASE over an enum names every member" -->
+
 ## Errors
 
 These are compile errors:

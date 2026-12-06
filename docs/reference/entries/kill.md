@@ -13,10 +13,18 @@ KILL name$
 `KILL` deletes the file. A file that does not exist raises error 53.
 <!-- src: language/file-io "File-system statements"; tests\reference\examples\kill_1 -->
 
+The name may hold the patterns `*` and `?`: `KILL "save/*.tmp"` deletes every `.tmp` file of the folder, and
+`KILL "save/?.txt"` every `.txt` file of a one-letter name.
+<!-- src: verification\v82_s9_pairs_80 -->
+
+`KILL` deletes files only. A folder is left as it is, and `RMDIR` removes it.
+<!-- src: verification\v82_s9_pairs_80 -->
+
 ## Errors
 
-- A missing file raises run-time error 53.
-  <!-- src: language/file-io "File-system statements" -->
+- A missing file raises run-time error 53. So does a pattern that names no file, a folder, and a file in a
+  folder that is not there.
+  <!-- src: language/file-io "File-system statements"; verification\v82_s9_pairs_80 -->
 
 ## Differences
 

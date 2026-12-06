@@ -1,0 +1,11 @@
+# The answers to inputbox_answers.bas, for tools/sandbox/answer.ps1. The edit field's control id is 200.
+window Input 1
+set 200 hello world
+press OK
+window Input 2
+press OK
+window Input 3
+press Cancel
+window Input 4
+set 200 secret
+press OK

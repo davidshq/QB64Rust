@@ -14,6 +14,9 @@ height = _FONTHEIGHT[(font)]
 Font 16 is 8 by 16 pixels and font 8 is 8 by 8.
 <!-- src: language/fonts "Built-in fonts"; tests\reference\examples\_fontwidth_1 -->
 
+Left out, the font is that of `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_n1_image_handles -->
+
 A font that is not of fixed width gives a `_FONTWIDTH` of 0.
 <!-- src: language/fonts "Forms of the font built-ins" -->
 

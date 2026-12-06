@@ -1,0 +1,5 @@
+
+Invalid variable name
+Caused by (or after):DIM SHARED ABCDEFGHIJABCDEFGHIJ . ABCDEFGHIJABCDEFGHIJ AS LONG
+LINE 3:DIM SHARED abcdefghijabcdefghij.abcdefghijabcdefghij AS LONG
+exit=1

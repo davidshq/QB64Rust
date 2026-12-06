@@ -1,0 +1,5 @@
+
+Syntax error in line 1 of <verification>\v81_inc/colors.bi included
+Caused by (or after):$ EXTENSIONS
+LINE 5:$EXTENSIONS:ENUM
+exit=1

@@ -20,6 +20,14 @@ A number from 0 to 255.
 Entry 4 of a 256-color image's default palette is dark red: its parts are 170, 0, 0 and 255.
 <!-- src: language/images "The colour functions"; tests\reference\examples\_red_1 -->
 
+Left out, the image whose palette is read is `_DEST` ([Handles](../chapters/images.md#handles)).
+<!-- src: verification\v82_n1_image_handles -->
+
+## Errors
+
+- A handle of no image, such as a freed one, raises error 258.
+  <!-- src: verification\v82_n1_image_handles -->
+
 ## Differences
 
 From QB64pe: in a `CONST`, `_RED`, `_GREEN` or `_BLUE` of a color above 255 in screen mode 0, as `CONST c = _RED(2222,

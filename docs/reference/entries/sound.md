@@ -38,6 +38,10 @@ After `SOUND WAIT`, statements queue sound without playing it, and none holds th
 Volume 0 queues and holds as long as any other volume, but nothing is heard.
 <!-- src: language/sound "What a statement queues" -->
 
+A tick is 1/18.2 second: `SOUND 440, 1820` queues 100 seconds. A frequency of 20000 or more is accepted and queued
+like any other, but plays silence, as a frequency of 0 does.
+<!-- src: verification\v82_l1_sound_tick; read: libqb\internal\c\parts\audio\audio.cpp:1028; read: libqb\internal\c\parts\audio\audio.cpp:2693-2696 -->
+
 `CALL SOUND(440, 1)` is `SOUND 440, 1`, and a trailing comma is ignored.
 <!-- src: language/sound "Forms of SOUND"; tests\corpus\slice\s74_sound_queue -->
 

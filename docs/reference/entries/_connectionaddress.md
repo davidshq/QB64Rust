@@ -19,6 +19,11 @@ A client's address is the one it was opened with: `TCP/IP:47392:localhost`. A co
 end's port and its address, such as `127.0.0.1`.
 <!-- src: language/network "The network functions"; tests\corpus\slice\s141_tcp_loopback -->
 
+A host gives the port it listens on and the address `_WHATISMYIP$` finds, the machine's address on the internet,
+or `127.0.0.1` when that gives nothing: `TCP/IP:47392:127.0.0.1`. An HTTP handle from `_OPENCLIENT` gives `HTTP:`
+and the URL it reached, after any redirect, decoded as `_DECODEURL$` decodes it.
+<!-- src: read: libqb\internal\c\libqb.cpp:21824-21915 -->
+
 It may be written without its `$`.
 <!-- src: language/network "The network functions"; tests\corpus\slice\s139_net_errors -->
 

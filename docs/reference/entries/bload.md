@@ -18,13 +18,17 @@ From the built-in table (`tools\builtins\builtins.json`).
 A file `BSAVE` wrote from one array, read back to another, gives the second the same values.
 <!-- src: language/conventional-memory "BLOAD and BSAVE"; tests\corpus\slice\s72_bload_peek_poke; tests\reference\examples\bload_1 -->
 
-With no offset it uses the one in the file's header, in the current segment.
-<!-- src: language/conventional-memory "BLOAD and BSAVE"; tests\corpus\slice\s72_bload_peek_poke -->
+With no offset it reads to the segment and the offset in the file's header, the place `BSAVE` saved from; the
+`DEF SEG` segment does not count then.
+<!-- src: language/conventional-memory "BLOAD and BSAVE"; tests\corpus\slice\s72_bload_peek_poke; read: libqb\internal\c\libqb.cpp:16835-16893 -->
 
 ## Errors
 
 - A file that does not exist raises error 53.
   <!-- src: language/conventional-memory "BLOAD and BSAVE"; tests\corpus\slice\s72_bload_peek_poke; tests\reference\examples\bload_1 -->
+- A file that does not start with `BSAVE`'s header, or holds fewer bytes than its header says, raises error 54,
+  "Bad file mode". An offset outside -65536 to 65535 raises error 6.
+  <!-- src: read: libqb\internal\c\libqb.cpp:16835-16893 -->
 - A block that runs past the end of libqb's conventional memory raises error 5, and nothing is read.
   <!-- src: language/conventional-memory "BLOAD and BSAVE past the block"; D-049 -->
 

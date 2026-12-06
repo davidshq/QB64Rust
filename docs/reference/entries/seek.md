@@ -18,6 +18,9 @@ After `SEEK #1, 3`, `SEEK(1)` is 3 and the next `GET` reads the third byte.
 In a binary file a position is a byte from 1; in a random file a record number from 1.
 <!-- src: language/record-files "The position in a binary file"; language/record-files "Records of a random file" -->
 
+`SEEK(n)` of the screen, opened as `OPEN "SCRN:"`, gives 0, as it has no position.
+<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb.cpp:17095-17107 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

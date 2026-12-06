@@ -64,16 +64,16 @@ $mesaSha256 = '997123ef4ce8896204ab912d5b54f19372c487ff9835bcefafa2fca23b8953c2'
 $mesaFiles = 'opengl32.dll', 'libgallium_wgl.dll'
 
 # The suites VM's two installers (vm-suites, tasks 1.1 and 2.3). qb64rust.exe and the CLI test binary are built for
-# MSVC and load VCRUNTIME140.dll, which a clean Windows does not have. Python: the last 3.12 release with a Windows
-# installer, the minor version the host's tools are run with; the installer, not the embeddable zip, whose ._pth
+# MSVC and load VCRUNTIME140.dll, which a clean Windows does not have. Python: 3.15.2, the release the host's tools
+# are run with (DECISIONS.md 2026-12-03); the installer, not the embeddable zip, whose ._pth
 # file keeps a script's own folder off sys.path. Both are signed (Microsoft Corporation; Python Software Foundation).
 $installers = @(
     @{ File = 'VC_redist.x64.exe'; What = "Microsoft's Visual C++ runtime 14.44.35211 (about 25 MB)"
        Url = 'https://download.visualstudio.microsoft.com/download/pr/990c720a-46ce-4dc7-87b9-c2eb615d34b9/CC0FF0EB1DC3F5188AE6300FAEF32BF5BEEBA4BDD6E8E445A9184072096B713B/VC_redist.x64.exe'
        Sha256 = 'cc0ff0eb1dc3f5188ae6300faef32bf5beeba4bdd6e8e445a9184072096b713b' },
-    @{ File = 'python-3.12.10-amd64.exe'; What = 'Python 3.12.10 (about 26 MB)'
-       Url = 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe'
-       Sha256 = '67b5635e80ea51072b87941312d00ec8927c4db9ba18938f7ad2d27b328b95fb' }
+    @{ File = 'python-3.15.2-amd64.exe'; What = 'Python 3.15.2 (about 36 MB)'
+       Url = 'https://www.python.org/ftp/python/3.15.2/python-3.15.2-amd64.exe'
+       Sha256 = '06e225a228191b0f4d1dcf6905fbb21bf9f6970d13a2ec63137ab9bee76f15aa' }
 )
 # Node.js for a game port's browser tests (tools\winvm\game.ps1), pinned in pins.psd1, which game.ps1 reads too.
 $node = (Import-PowerShellDataFile (Join-Path $PSScriptRoot 'pins.psd1')).Node
@@ -390,7 +390,7 @@ try {
                 if ($p.ExitCode -eq 3010) { 0 } else { $p.ExitCode }
             }
             Invoke-Guest $session 'the Python installer' {
-                $p = Start-Process "$env:SystemDrive\setup\python-3.12.10-amd64.exe" -Wait -PassThru -ArgumentList (
+                $p = Start-Process "$env:SystemDrive\setup\python-3.15.2-amd64.exe" -Wait -PassThru -ArgumentList (
                     '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0 Include_launcher=0 Include_doc=0 ' +
                     'Include_tcltk=0 Shortcuts=0')
                 $p.ExitCode
@@ -443,13 +443,13 @@ try {
 
         if ($suites) {
             $found = Invoke-Command -Session $session {
-                $python = & "$env:ProgramFiles\Python312\python.exe" --version 2>&1
+                $python = & "$env:ProgramFiles\Python315\python.exe" --version 2>&1
                 $toolchain = @(& "$env:SystemDrive\setup\qb64rust.exe" toolchain path 2>&1)
                 $nodeVersion = & "$env:ProgramFiles\nodejs\node.exe" --version 2>&1
                 Remove-Item -Recurse -Force C:\setup
                 "$python", "$($toolchain[1])", "$nodeVersion"
             }
-            if ($found[0] -ne 'Python 3.12.10') { throw "the guest's Python reports '$($found[0])', not Python 3.12.10" }
+            if ($found[0] -ne 'Python 3.15.2') { throw "the guest's Python reports '$($found[0])', not Python 3.15.2" }
             if ($found[2] -ne "v$($node.Version)") { throw "the guest's Node.js reports '$($found[2])', not v$($node.Version)" }
             if ($found[1] -notmatch '^installed:') {
                 throw "qb64rust toolchain path in the guest says '$($found[1])', not that the toolchain is installed"

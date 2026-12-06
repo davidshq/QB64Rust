@@ -34,13 +34,29 @@ pub const LLDB_ENV: &[(&str, &str)] = if cfg!(windows) {
     &[]
 };
 
-/// The register that holds the first integer argument of a call at the callee's entry: `ecx` in the Windows x64
-/// convention, `edi` in the System V one of Linux (measured, task 4.2 of `m7-linux`). libqb's `error` takes the error
-/// code there (design D10).
-pub const FIRST_ARG: &str = if cfg!(windows) { "$ecx" } else { "$edi" };
+/// The register that holds the first integer argument of a call at the callee's entry, as `lldb` names its low 32
+/// bits: `ecx` in the Windows x64 convention, `edi` in the System V one of Linux (measured, task 4.2 of `m7-linux`),
+/// `w0` on arm64 (design D5 of `m8-macos`). libqb's `error` takes the error code there (design D10).
+pub const fn first_arg(windows: bool, aarch64: bool) -> &'static str {
+    if aarch64 {
+        "$w0"
+    } else if windows {
+        "$ecx"
+    } else {
+        "$edi"
+    }
+}
+
+/// [`first_arg`] of the platform the adapter is built for.
+pub const FIRST_ARG: &str = first_arg(cfg!(windows), cfg!(target_arch = "aarch64"));
 
 /// The exception filter of a stop at a runtime error (design D10).
 pub const ERROR_FILTER: &str = "qbError";
+
+/// libqb's `error(int)` by its mangled name, which a function breakpoint matches alone. The plain name `error`
+/// also matches every method and function of that name in other namespaces: hundreds in Apple's libraries on
+/// macOS, where the stop came in one of them with no error code (`macos-15` runner, 2026-12-04).
+pub const ERROR_FUNCTION: &str = "_Z5errori";
 
 /// What the proxy knows: nothing until a `launch` it accepts, then the session.
 #[derive(Default)]

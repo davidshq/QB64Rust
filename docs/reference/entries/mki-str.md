@@ -34,6 +34,10 @@ The string holds the number's bytes in memory order, the lowest byte first: `MKI
 The conversion rounds half to even, as an assignment does: `MKI$(1.5)` and `MKI$(2.5)` both hold 2.
 <!-- src: verification\v32_c_mk_cv -->
 
+A value out of the type's range raises no error: its low bytes are kept. `MKI$(40000)` holds -25536,
+`MKI$(32767.5)` holds -32768, and `MKL$(3E9)` holds -1294967296.
+<!-- src: verification\v82_s9_pairs_80 -->
+
 The matching `CV` function gives the number back: `CVI(MKI$(300))` is 300 and `CVD(MKD$(2.25))` is 2.25.
 <!-- src: language/builtin-functions "Supported built-in functions"; tests\reference\examples\mki-str_1 -->
 

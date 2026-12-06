@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """PreToolUse hook: refuses the actions the rules forbid, so that they do not depend on Claude remembering.
 
-Refused (exit 2, the reason sent to Claude):
+Asked (Claude Code's permission prompt, so the user allows or declines that one call):
 
 - Bash / PowerShell: staging and stashing (`git add`, `git rm --cached`, `git reset`, `git restore --staged`,
-  `git stash`, `git commit -a`/`-am`/`--all`) (CLAUDE.md human rule 1); a plain `mv`/`Move-Item`/`rm`/`Remove-Item`
-  of a tracked file (use `git mv`; a deletion is the user's call); a redirect that writes a file at the top of
-  `target\\` (scratch goes under `target\\scratch\\`).
+  `git stash`, `git commit -a`/`-am`/`--all`) (CLAUDE.md human rule 1).
+
+Refused (exit 2, the reason sent to Claude):
+
+- Bash / PowerShell: a plain `mv`/`Move-Item`/`rm`/`Remove-Item` of a tracked file (use `git mv`; a deletion
+  is the user's call); a redirect that writes a file at the top of `target\\` (scratch goes under
+  `target\\scratch\\`).
 - Bash only: text with a backslash in a heredoc's body, or in a command that runs an inline script or makes
   text (`python -c`, `perl -e`, `printf`, `echo -e`) or writes with `sed` or `awk` (`-i`, or a redirect into
   a file) (CLAUDE.md working rule 5). The backslash must be in that same command of a pipeline.
@@ -25,7 +29,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import ROOT, read_input, refuse
+from common import ROOT, ask, read_input, refuse
 
 STAGING = re.compile(
     r"\bgit\s+(?:-C\s+\S+\s+)?(?:add|stash|reset|rm\s+(?:-r\s+)?--cached|restore\s+(?:\S+\s+)*--staged"
@@ -110,13 +114,18 @@ def tracked(path: str) -> bool:
     return r.returncode == 0
 
 
-def check_command(cmd: str) -> str | None:
-    """The reason to refuse a shell command, or None."""
+def check_staging(cmd: str) -> str | None:
+    """The reason to ask the user before a shell command that stages, stashes or resets, or None."""
     if STAGING.search(cmd):
         return (
-            "Refused by tools/hooks/guard_tool.py: staging, stashing or resetting is the user's (CLAUDE.md human "
-            "rule 1). Leave the change in the working tree and tell the user which files to stage."
+            "tools/hooks/guard_tool.py: this command stages, stashes or resets, which is the user's (CLAUDE.md "
+            "human rule 1). Allow it only if you asked for it for this command."
         )
+    return None
+
+
+def check_command(cmd: str) -> str | None:
+    """The reason to refuse a shell command, or None."""
     for m in MOVE_OR_DELETE.finditer(cmd):
         if tracked(m.group(2)):
             return (
@@ -173,12 +182,16 @@ def main() -> int:
     tool = data.get("tool_name", "")
     inp = data.get("tool_input") or {}
     reason = None
+    question = None
     if tool in ("Bash", "PowerShell"):
         cmd = str(inp.get("command", ""))
         reason = check_command(cmd) or (check_backslashes(cmd) if tool == "Bash" else None)
+        question = check_staging(cmd)
     elif tool in ("Write", "Edit"):
         reason = check_path(str(inp.get("file_path", "")))
-    return refuse(reason) if reason else 0
+    if reason:
+        return refuse(reason)
+    return ask(question) if question else 0
 
 
 if __name__ == "__main__":

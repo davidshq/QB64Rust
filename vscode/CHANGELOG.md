@@ -3,6 +3,27 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
+## 0.5.0
+
+- **"QB64: New Project" writes `edition = "next"`**, the modern language: every fix, the language extensions,
+  UTF-8 source files, and declared variables. In such a project the editor underlines a variable used without a
+  `DIM`, as a build reports it. A project without `edition` behaves as before.
+- **A package for macOS on Apple silicon**, `qb64rust-darwin-arm64-<version>.vsix`. Builds use Apple's `clang++`
+  and the debugger its `lldb-dap`, both from the Xcode Command Line Tools. When they are missing, the extension
+  says so and offers a button that copies `xcode-select --install`.
+- **Enums, the first language extension.** In a file that turns the extension on with `$EXTENSIONS:ENUM` (or a
+  project with `[extensions]` in `qb64rust.toml`), `ENUM` blocks get colors, the outline, folding, hover,
+  rename and completion of their members after the enum's name and a dot. A new project has the extensions on.
+- **Help from the project's website.** Shift+F1 or the right-click menu in a QB64 editor opens the reference page
+  of the word at the cursor in the browser, and the hover of a built-in or keyword links to the same page.
+- **Go to Symbol in Workspace** (Ctrl+T) finds the SUBs, FUNCTIONs, `TYPE`s and enums of the open programs.
+- **A procedure's comments in its hover**: the comment lines just above a `SUB` or `FUNCTION` line show under its
+  header.
+- **Signature help after `THEN` and `ELSE`** of a single-line `IF`: `IF a THEN CLS 1,` now shows the form of `CLS`.
+- **`qb64rust.checkWhileTyping`**: turned off, errors come only from a check, on save or by command, as in QB64pe's
+  IDE with checking off.
+- **A quick fix that adds the `$EXTENSIONS` line** for the error of an extension the file does not turn on.
+
 ## 0.4.0
 
 From the compiler's changelog, the editor shows these too: the wasm target, UTF-8 source files, the call stack of
