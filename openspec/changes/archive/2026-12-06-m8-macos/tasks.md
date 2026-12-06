@@ -135,7 +135,7 @@ not wait for it (user, 2026-12-05).
       for signing and notarization; correct the row "Redesign the runtime ABI" with what 6.5 found; update
       `STATUS.md`'s "Next" and its flaky tests if the runner showed new ones. Done when `check_repo.py`
       passes.
-- [ ] 10.2 Run `just quick` on the host and the three macOS jobs on the branch. Done when all pass and the
+- [x] 10.2 Run `just quick` on the host and the three macOS jobs on the branch. Done when all pass and the
       reply to the user says what ran, what stood and why.
 
 ## Workflow follow-up

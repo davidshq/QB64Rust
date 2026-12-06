@@ -38,9 +38,9 @@ A question left open is put again at the next merge into `main`.
 - **Editions** (OpenSpec change `edition-next`, built, archived 2026-12-05): `edition = "next"` in `qb64rust.toml` is the
   modern language, and a new project gets it. Its integration test in VS Code runs in `vscode-extension.yml`. The
   first frozen edition waits on the user's decision.
-- **macOS** (OpenSpec change `m8-macos`): built on GitHub's `macos-15` runner, and the three suites pass there.
-  Left: the closing runs (task 10.2). The check on a Mac on Apple silicon waits in `TODO-HUMAN.md` for a person
-  who has one; the change does not wait for it.
+- **macOS** (OpenSpec change `m8-macos`, archived 2026-12-06): built on GitHub's `macos-15` runner, and the three
+  suites pass there. The check on a Mac on Apple silicon waits in `TODO-HUMAN.md`
+  for a person who has one; the change does not wait for it.
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Flaky tests
