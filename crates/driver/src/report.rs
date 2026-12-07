@@ -6,7 +6,7 @@
 //! `qb64rust --report warnings`: the lint warnings of an input set, counted by code (spec `compiler/cli`, "Warning
 //! report"; design D9 of `lints`), to measure how noisy each lint is.
 
-use crate::{FileLoader, Frontend, frontend_at};
+use crate::{FileLoader, Frontend, frontend_explicit};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -75,8 +75,11 @@ fn front(path: &Path, include_root: &Path) -> Result<Frontend, String> {
     let fixes = settings
         .as_ref()
         .map_or(qb64rust_base::fixes::Fixes::OFF, |(p, _, _)| p.fixes);
-    Ok(frontend_at(
+    // Declared variables from the settings file or the edition, as a build (design D3 of `edition-next`).
+    let explicit = build.as_ref().is_some_and(|b| b.explicit);
+    Ok(frontend_explicit(
         qb64rust_base::Platform::host(),
+        explicit,
         &name,
         bytes,
         |file| {

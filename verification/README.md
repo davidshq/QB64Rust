@@ -738,8 +738,13 @@ a hidden window: `SCREEN`'s pages, what a change of mode clears, the color switc
 function `SCREEN` on a text and a graphics screen, and `LOCATE`'s cursor arguments. `k1`: `_UPRINTWIDTH`,
 `_UPRINTSTRING` and `_UCHARPOS` with each encoding, a byte order mark, invalid text, the clipping width, fonts,
 an image argument, and `_DEST` left on that image after an error.
+`h1` and `k1` also have a `.linux.out.txt` from QB64pe's Linux build (2026-12-06). In `h1`, a record `PUT`
+through `#1` is not yet in the file when `#9` reads it, so the bytes read are zeros, as on macOS. In `k1`,
+`_UPRINTWIDTH` gives 8 for `"A" + CHR$(&HC3)` as UTF-8 and 16 for an odd number of UTF-16 bytes, where
+Windows gives 0.
 The programs `l1` to `p1` measure what `studies\58` R4 to R7 needed. `l1` (`.external`, sound): `SOUND`'s
-frequencies 19 to 32768 and its tick of 1/18.2 second, from the seconds each `SOUND` adds to `PLAY(0)`. `m1`:
+frequencies 19 to 32768 and its tick of 1/18.2 second, from the seconds each `SOUND` adds to `PLAY(0)`. On
+Linux it is on `known.linux.list`: QB64pe's build crashed recording it on ALSA's null device. `m1`:
 the precedence of the operators, what a comparison gives, strings compared, `&H`, `&O` and `&B` literals with
 and without a suffix, and the exponent letters `E`, `D` and `F`. `n1`: what the image, font and color words take
 when the handle is left out (`_DEST`; `POINT` reads `_SOURCE`), the handle 0, and error 258 for a freed image.

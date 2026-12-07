@@ -3,5 +3,6 @@ source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
 enum_off_errors.bas:3:1: error: `ENUM` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:ENUM` before its first statement
+enum_off_errors.bas:3:1: note: QB64pe: Syntax error
 enum_off_errors.bas:4:5: error: `Red` is no statement and no SUB
 enum_off_errors.bas:4:5: note: QB64pe: Syntax error

@@ -202,6 +202,8 @@ fn build(file: &TestFile, o: &RunOptions) -> Result<PathBuf, String> {
         include_root: o.include_root.clone(),
         fixes,
         extensions: settings.extensions,
+        // Declared variables from the settings file or the edition, as a build (design D3 of `edition-next`).
+        explicit: settings.explicit,
         coverage: o.coverage,
         call_trace: settings.call_trace(o.call_trace, false),
         ..CompileOptions::default()

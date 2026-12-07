@@ -16,3 +16,9 @@ enum_refuse_out_errors.bas:26:11: error: `c` is a value of the enum `Hue`, which
 enum_refuse_out_errors.bas:28:4: error: `c` is a value of the enum `Hue`, which is no number and no string here; `CLNG(c)` gives its number and `ENUMNAME$(c)` its name
 enum_refuse_out_errors.bas:30:11: error: `c` is a value of the enum `Hue`, which is no number and no string here; `CLNG(c)` gives its number and `ENUMNAME$(c)` its name
 enum_refuse_out_errors.bas:32:23: error: `i` is an `INTEGER`, and `Hue.Red` is of the enum `Hue`: declare `DIM i AS Hue`, or store `CLNG(Hue.Red)`
+enum_refuse_out_errors.bas:37:13: error: `Default` is a value of the enum `Hue`, which is no number in a constant expression
+enum_refuse_out_errors.bas:38:14: error: `Hue.Red` is a value of the enum `Hue`, which is no number in a constant expression
+enum_refuse_out_errors.bas:39:18: error: `Default` is a value of the enum `Hue`, which is no number in a constant expression
+enum_refuse_out_errors.bas:40:23: error: `Default` is a value of the enum `Hue`, which is no number in a constant expression
+enum_refuse_out_errors.bas:42:11: error: `Default` is a value of the enum `Hue`, which is no number in a constant expression
+enum_refuse_out_errors.bas:45:15: error: `Hue.Red` is a value of the enum `Hue`, which is no number and no string here; `CLNG(Hue.Red)` gives its number and `ENUMNAME$(Hue.Red)` its name

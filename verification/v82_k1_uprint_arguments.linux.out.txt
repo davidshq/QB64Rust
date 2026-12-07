@@ -1,0 +1,28 @@
+_UPRINTWIDTH by encoding
+UTF-8 A, e acute, B: 24  as code page 437: 32 
+invalid UTF-8: 8  0 
+UTF-16 little-endian Hi: 16 
+with the bytes FF FE first: 16 
+with FE FF and big-endian Hi: 16 
+an odd number of bytes: 16 
+UTF-32 Hi!: 24  3 bytes: 0 
+encoding 7: error 5 
+empty text: 0 
+_UPRINTWIDTH by font
+font 8: 24  font 14: 24  font 9: 48 
+font 1234: error 258 
+font left out, on a 32-bit image: 24 
+_UPRINTSTRING
+lit pixels: no width 390  width 20 78  rightmost x 14  width 0 0  width -5 0 
+image argument with _DEST the console: lit 39 
+font 8 on it: error 0  lit 44 
+encoding 5: error 5 
+_DEST is still the console:-1 
+font 1234: error 258  _DEST left on the image:-1 
+_UCHARPOS
+UTF-8 A, e acute, B: 3  positions 0  8  16  24 
+font 14: 3  positions 0  8  16  24 
+empty text: 0 
+a text image
+error 5  _DEST left on the image:-1 
+exit=0
