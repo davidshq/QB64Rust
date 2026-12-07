@@ -953,6 +953,15 @@ fn for_header_parts(p: &mut Parser) -> bool {
     if p.at(LParen) && !arg_list(p) {
         return false;
     }
+    if p.at(LBracket) {
+        // Spec `language/collections`, "An item is not every statement's target" (design D11 of `lists-and-maps`).
+        if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
+            p.error("a `FOR` counter cannot be a list's item: use a variable, then assign it to the item");
+        } else {
+            super::expr::brackets_off(p);
+        }
+        return false;
+    }
     if !p.expect(Eq, "`=`") || !expr(p) {
         return false;
     }

@@ -387,6 +387,13 @@ impl Checker<'_> {
                     // Measured: a variable is an error (`v17_e_err_const_var`). Another name may be a constant
                     // of an auto-included file (`$COLOR`), or one whose `CONST` was not supported.
                     (None, _) if self.is_variable_name(&name) => {
+                        // Spec `language/collections`, "What a list or a map is refused for": the error names the type.
+                        let ty = self.lookup_var(name.clone(), None).map(|v| self.prog.var(v).ty);
+                        if let Some(ty @ (Ty::List(_) | Ty::Map(_))) = ty {
+                            let ty_name = self.prog.type_name(ty);
+                            let msg = format!("`{shown}` is a `{ty_name}` variable, and a `CONST` takes no variable");
+                            return Err(self.error(t.span, msg));
+                        }
                         Err(self.error(t.span, format!("`{shown}` is a variable, not a constant")))
                     }
                     // A built-in function's name is no constant's (measured, `verification\v43_x40`: `CONST c =

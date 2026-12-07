@@ -194,6 +194,7 @@ fn check_once(
         redim_locals,
         redim_found: Vec::new(),
         call_args: Vec::new(),
+        coll_hint: None,
         encodings: file_encodings(map, program),
         namespaces: modules::Namespaces::new(program),
     };
@@ -737,6 +738,9 @@ struct Checker<'a> {
     redim_found: Vec<RedimLocal>,
     /// The arguments of every call that are places ([`Checker::conventional_args`]).
     call_args: Vec<CallArg>,
+    /// The operand whose whole list or map gets a hint of its own in the error ([`Checker::load`]): an item of
+    /// `PRINT` or `WRITE`, a side of a comparison, `LEN`'s argument (design D11 of `lists-and-maps`).
+    coll_hint: Option<(Span, collections::CollHint)>,
     /// The encoding of each file of the program (OpenSpec change `utf8-source`, design D2).
     encodings: HashMap<FileId, FileEncoding>,
     map: &'a SourceMap,
@@ -1063,6 +1067,8 @@ enum DimFact {
         count: usize,
         span: Span,
         passed: bool,
+        /// The list operation that names it (`ToArray`, `FromArray`), whose error says what it takes.
+        op: Option<&'static str>,
     },
     /// `arg`, whose number is not known either, is passed to the parameter `param` at `span`: they have one
     /// number.
@@ -1609,6 +1615,7 @@ impl Checker<'_> {
                     count,
                     span,
                     passed,
+                    op,
                 } => {
                     let r = root(&parent, array);
                     match number.get(&r).copied() {
@@ -1617,7 +1624,10 @@ impl Checker<'_> {
                         }
                         Some(n) if n == count => {}
                         Some(n) => {
-                            let msg = if passed {
+                            let msg = if let Some(op) = op {
+                                // As `check\collections.rs` words it where the count is known: an operation takes one.
+                                format!("`{op}` takes an array of one dimension; `{shown}` has {n}")
+                            } else if passed {
                                 format!(
                                     "an array of {count} dimension{} is passed to `{shown}`, which has {n}",
                                     plural(count)

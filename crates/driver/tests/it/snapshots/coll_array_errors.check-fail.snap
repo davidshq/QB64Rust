@@ -9,5 +9,4 @@ coll_array_errors.bas:14:13: error: `FromArray` takes a whole array, written wit
 coll_array_errors.bas:15:1: error: `ToArray` is written `ToArray a()`
 coll_array_errors.bas:16:1: error: `ToArray` is written `ToArray a()`
 coll_array_errors.bas:17:13: error: `FromArray` takes a whole array, written with empty parentheses: `FromArray a()`
-coll_array_errors.bas:22:15: error: `x` has 2 dimensions, not 1
-coll_array_errors.bas:22:15: note: QB64pe: Cannot change the number of elements an array has!
+coll_array_errors.bas:22:15: error: `ToArray` takes an array of one dimension; `x` has 2

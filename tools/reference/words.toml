@@ -62,6 +62,7 @@ linux_less = ["$EXEICON", "$VERSIONINFO", "CHAIN", "LOCK", "UNLOCK", "LPRINT", "
 "language/procedures" = 5
 "language/arrays-and-types" = 6
 "language/enums" = 6
+"language/collections" = 6
 "compiler/extensions" = 1
 "language/unstable-features" = 6
 "language/fixed-length-strings" = 7
@@ -263,7 +264,8 @@ SLEEP = 17
 _DELAY = 17
 _LIMIT = 17
 OFF = 17
-LIST = 17
+# The type of the extension COLLECTIONS (OpenSpec change lists-and-maps); `KEY LIST` is on the page of KEY.
+LIST = 6
 # 18: memory
 _MEMCOPY = 18
 # 19: libraries
@@ -471,7 +473,6 @@ DEFDBL = "defint"
 DEFSTR = "defint"
 SEG = "def-seg"
 DEF = "def-seg"
-LIST = "key"
 "$ELSE" = "meta-if"
 "$ELSEIF" = "meta-if"
 "$END" = "meta-if"

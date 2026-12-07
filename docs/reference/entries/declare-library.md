@@ -93,6 +93,9 @@ function called is the same as in the main program ([`MODULE`](module.md)).
 - A `STRING` parameter with `BYVAL`, an array parameter, a `STRING * n` parameter, `AS type` after a FUNCTION, a
   suffix on a SUB and `BYVAL` outside a library are compile errors with QB64pe's reasons.
   <!-- src: language/external-libraries "Rejected declarations" -->
+- A list parameter (language extension `COLLECTIONS`): "a `DECLARE LIBRARY` parameter cannot be a list or a map".
+  C has no list to take ([`LIST`](list.md)).
+  <!-- src: language/collections "A list as an argument" -->
 - A FUNCTION with no parameters called with `()`, a FUNCTION used as a statement, a `CONST` value or an assignment's
   target, and a SUB used as a value are compile errors.
   <!-- src: language/external-libraries "Rejected uses of a library procedure" -->

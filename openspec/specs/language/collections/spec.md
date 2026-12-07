@@ -1,0 +1,421 @@
+# language/collections Specification
+
+## Purpose
+Lists and maps: two built-in types with a declared item type, behind the extension `COLLECTIONS`. This spec
+says how they are declared, copied, passed, read and changed, and what they are refused for. It is synced from
+the OpenSpec change `lists-and-maps` as that change is built: this version holds what lists do, and of a map
+only its declaration and its refusals. A map's operations, `FOR EACH`, a FUNCTION's result written with `AS`,
+an item as an argument, and lists and maps in a `TYPE` or an array are added as they are built.
+
+## Requirements
+
+### Requirement: The LIST and MAP types
+In a file with `COLLECTIONS` on (spec `compiler/extensions`), `LIST OF type` and `MAP OF keytype TO type`
+SHALL be types after `AS` in `DIM`, `DIM SHARED`, `STATIC`, `SHARED` and a parameter. The item type SHALL
+itself be any such type, so the types nest. A new variable of either type SHALL be empty.
+
+#### Scenario: Nested types
+- **WHEN** a program holds `DIM grid AS LIST OF LIST OF LONG` and
+  `DIM index AS MAP OF STRING TO LIST OF STRING`
+- **THEN** it compiles
+
+#### Scenario: An unsigned item type
+- **WHEN** a program holds `DIM sizes AS LIST OF _UNSIGNED LONG`
+- **THEN** it compiles
+
+#### Scenario: OF is missing
+- **WHEN** a line is `DIM names AS LIST STRING`, and the program has no `TYPE` named `LIST`
+- **THEN** the compile fails at that line with an error that shows the form `LIST OF type`
+
+#### Scenario: A map without TO
+- **WHEN** a line is `DIM ages AS MAP OF STRING`
+- **THEN** the compile fails at that line with an error that shows the form `MAP OF keytype TO type`
+
+### Requirement: LIST, MAP and OF are not reserved
+The feature SHALL reserve no word. `MAP` and `OF` SHALL be words of the language only after `AS`, where `OF`
+follows `LIST` or `MAP`; everywhere else, in a file with the feature on or off, they SHALL be ordinary names.
+`LIST`, which QB64pe reserves, SHALL be an ordinary name in a file with the feature on, and stay reserved in
+a file with it off. The operations' names SHALL be ordinary names.
+
+#### Scenario: An array named map
+- **WHEN** a file with `COLLECTIONS` on holds `DIM map(40, 40) AS INTEGER`, `of = 1` and
+  `DIM names AS LIST OF STRING`
+- **THEN** it compiles
+
+#### Scenario: A TYPE named Map
+- **WHEN** a file with `COLLECTIONS` on holds a `TYPE Map` block and `DIM a AS Map`
+- **THEN** it compiles, and `a` is a variable of the `TYPE`
+
+#### Scenario: LIST is a name where the feature is on
+- **WHEN** a file with `COLLECTIONS` on holds `list = 3`, `DIM list(3) AS LONG`, a `TYPE List` block, or
+  a `SUB List` and `List 5`
+- **THEN** it compiles, and `KEY LIST` still compiles there
+
+#### Scenario: LIST is no name where the feature is off
+- **WHEN** a file with no `$EXTENSIONS` line holds `list = 3` or a `TYPE List` block
+- **THEN** the compile fails at that line with "name already in use", as QB64pe's
+  (`verification\v85_c1`, `v85_c2`)
+
+#### Scenario: A SUB named Add
+- **WHEN** a file with `COLLECTIONS` on defines `SUB Add (n AS LONG)` and holds `Add 3` and `names.Add "x"`
+- **THEN** it compiles: the first line calls the SUB and the second adds to the list
+
+### Requirement: Collections where the feature is off
+In a file with `COLLECTIONS` off, `AS LIST OF`, `AS MAP OF`, an item in square brackets and a list literal
+SHALL be compile errors at their line that name `$EXTENSIONS:COLLECTIONS`. A file with the feature off
+SHALL still use a list or a map that another file declares, with its operations: a shared variable or a
+parameter's argument.
+
+#### Scenario: A declaration with the feature off
+- **WHEN** a program with no `$EXTENSIONS` line holds `DIM names AS LIST OF STRING`
+- **THEN** the compile fails at that line with an error that names `$EXTENSIONS:COLLECTIONS`
+
+#### Scenario: Brackets with the feature off
+- **WHEN** a file with no `$EXTENSIONS` line holds `PRINT names[0]`
+- **THEN** the compile fails at `[` with an error that names `$EXTENSIONS:COLLECTIONS`
+
+#### Scenario: An included file with the feature off
+- **WHEN** the main file has `COLLECTIONS` on and holds `DIM SHARED names AS LIST OF STRING`, and an included
+  file with no `$EXTENSIONS` line holds `names.Add "x"` in a SUB
+- **THEN** the program compiles, and the SUB adds to the list
+
+### Requirement: What may be an item
+An item's type SHALL be a numeric type other than `_BIT`, `STRING`, a `TYPE`, an `ENUM`, a list or a map.
+`_BIT` and `STRING * n` as an item type SHALL be compile errors. An item type SHALL be a type that is
+declared when the line is read, as a variable's type is.
+
+#### Scenario: A list of records
+- **WHEN** `TYPE Person` has `name AS STRING` and `age AS LONG`, and a program holds
+  `DIM people AS LIST OF Person`
+- **THEN** it compiles
+
+#### Scenario: A list of enum values
+- **WHEN** `ENUM Hue` is declared and a program holds `DIM tints AS LIST OF Hue`
+- **THEN** it compiles
+
+#### Scenario: A fixed-length string
+- **WHEN** a line is `DIM codes AS LIST OF STRING * 4`
+- **THEN** the compile fails at that line with an error that says to use `STRING`
+
+#### Scenario: A bit
+- **WHEN** a line is `DIM flags AS LIST OF _BIT`
+- **THEN** the compile fails at that line
+
+### Requirement: What may be a key
+A map's key type SHALL be `STRING`, an integer type other than `_BIT`, or an `ENUM`. Any other key type
+SHALL be a compile error.
+
+#### Scenario: A key of each kind
+- **WHEN** a program holds `DIM a AS MAP OF STRING TO LONG`, `DIM b AS MAP OF LONG TO STRING` and, with
+  `ENUM Hue` declared, `DIM c AS MAP OF Hue TO STRING`
+- **THEN** it compiles
+
+#### Scenario: A float as a key
+- **WHEN** a line is `DIM m AS MAP OF SINGLE TO LONG`
+- **THEN** the compile fails at `SINGLE` with an error that lists the key types
+
+### Requirement: A collection variable's name
+A list or map variable SHALL be declared with `AS` and SHALL have no type suffix. It SHALL follow QB64's
+rule for names: a scalar, an array and a FUNCTION of the same name may stand beside it, since an item is
+written in square brackets and an element in parentheses. Two list or map variables, or one and a scalar,
+of one name in one scope SHALL be the error that two scalars of one name are.
+
+#### Scenario: A suffix
+- **WHEN** a line is `DIM names$ AS LIST OF STRING`
+- **THEN** the compile fails at `names$`
+
+#### Scenario: An array of the same name
+- **WHEN** a program holds `DIM names AS LIST OF STRING`, `DIM names(10) AS LONG`, `names.Add "a"` and
+  `names(1) = 5`, and `PRINT names[0]; names(1)`
+- **THEN** it compiles and prints `a 5`
+
+#### Scenario: A scalar of the same name
+- **WHEN** a program holds `DIM names AS LIST OF STRING` and `DIM names AS LONG`
+- **THEN** the compile fails at the second line with the error of a name declared twice
+
+### Requirement: A list is a value
+An assignment of a list SHALL give the target its own copy of every item. A later change of either side
+SHALL NOT change the other. Both sides SHALL have exactly the same type; another item type SHALL be a
+compile error. A list SHALL never be null.
+
+#### Scenario: A copy is its own
+- **WHEN** `a` holds the items 1 and 2, and a program holds `b = a`, `b.Add 3` and `PRINT a.Count; b.Count`
+- **THEN** it prints ` 2  3`
+
+#### Scenario: Another item type
+- **WHEN** `a` is a `LIST OF LONG`, `b` is a `LIST OF INTEGER`, and a line is `b = a`
+- **THEN** the compile fails at that line with an error that names both types
+
+#### Scenario: A list assigned to itself
+- **WHEN** `a` holds three items and a program holds `a = a` and `PRINT a.Count`
+- **THEN** it prints ` 3`
+
+### Requirement: A list literal
+In a file with `COLLECTIONS` on, `[value, value, ...]` SHALL be a list, and `[]` an empty list. Each value
+SHALL be converted as an assignment to a variable of the item's type converts it, and refused where that
+assignment is. The item type SHALL come from where the literal stands (requirement "Where a list literal
+may stand").
+
+#### Scenario: A list of strings
+- **WHEN** `names` is a `LIST OF STRING` and a program holds `names = ["Ann", "Bob"]` and
+  `PRINT names.Count; names[1]`
+- **THEN** it prints ` 2 Bob`
+
+#### Scenario: An argument
+- **WHEN** `SUB Show (l AS LIST OF LONG)` prints the count, and a program holds `Show [4, 5, 6]`
+- **THEN** it prints ` 3`
+
+#### Scenario: Values are converted
+- **WHEN** `nums` is a `LIST OF LONG` and a program holds `nums = [1.6, 2]` and `PRINT nums[0]`
+- **THEN** it prints ` 2`
+
+#### Scenario: A value of another type
+- **WHEN** `names` is a `LIST OF STRING` and a line is `names = ["Ann", 3]`
+- **THEN** the compile fails at `3`
+
+#### Scenario: Empty
+- **WHEN** `names` holds two items and a program holds `names = []` and `PRINT names.Count`
+- **THEN** it prints ` 0`
+
+### Requirement: Where a list literal may stand
+A list literal SHALL stand only where a list type is known: an assignment to a list place, an argument
+for a list parameter, and a value of `Add` or `Insert`. Anywhere else, and as a map, it SHALL be a compile
+error.
+
+#### Scenario: No list type known
+- **WHEN** a line is `PRINT [1, 2]`
+- **THEN** the compile fails at `[` with an error that says a list literal needs a list to be stored in
+
+#### Scenario: A literal to a map
+- **WHEN** `ages` is a map and a line is `ages = ["Ann", "Bob"]`
+- **THEN** the compile fails at `[` with an error that says a map has no literal yet
+
+### Requirement: The life of a collection
+A list or a map SHALL live as long as its variable. One declared in a SUB or FUNCTION without `STATIC`
+SHALL be empty at each call. A `STATIC` one SHALL keep its items between calls. A program SHALL never free
+one itself.
+
+#### Scenario: A local list is new on each call
+- **WHEN** `SUB Count` holds `DIM l AS LIST OF LONG`, `l.Add 1` and `PRINT l.Count`, and is called twice
+- **THEN** it prints ` 1` twice
+
+#### Scenario: A STATIC list keeps its items
+- **WHEN** the same SUB declares the list with `STATIC l AS LIST OF LONG` and is called twice
+- **THEN** it prints ` 1` and ` 2`
+
+### Requirement: A list as an argument
+A list variable passed to a parameter of the same type SHALL be passed by reference: the procedure changes
+the caller's. A literal or a list in parentheses SHALL be passed as a copy. An argument of another list
+type SHALL be a compile error. A parameter in `DECLARE LIBRARY` SHALL NOT be a list or a map.
+
+#### Scenario: The SUB changes the caller's list
+- **WHEN** `SUB Fill (l AS LIST OF LONG)` holds `l.Add 7`, and a program holds `Fill nums` and
+  `PRINT nums.Count`
+- **THEN** it prints ` 1`
+
+#### Scenario: In parentheses
+- **WHEN** the program holds `Fill (nums)` and `PRINT nums.Count`
+- **THEN** it prints ` 0`: the SUB changed a copy
+
+#### Scenario: Another type
+- **WHEN** `words` is a `LIST OF STRING` and a line is `Fill words`
+- **THEN** the compile fails at `words`
+
+#### Scenario: A library function
+- **WHEN** a `DECLARE LIBRARY` block holds `SUB take (l AS LIST OF LONG)`
+- **THEN** the compile fails at the parameter's type
+
+### Requirement: A list's items by index
+`list[index]` SHALL read the item at that position, and `list[index] = value` SHALL replace it. The first
+item SHALL have the index 0. The index SHALL be rounded to an integer as an array's subscript is. An index
+below 0 or at or above the count SHALL raise error 9 at run time. The value assigned SHALL be converted as
+an assignment to a variable of the item's type converts it, and refused where that assignment is.
+
+#### Scenario: Read and replace
+- **WHEN** `names` holds `"Ann"` and `"Bob"`, and a program holds `names[1] = "Bea"` and
+  `PRINT names[0]; names[1]`
+- **THEN** it prints `AnnBea`
+
+#### Scenario: Past the end
+- **WHEN** `names` holds two items and a program holds `PRINT names[2]`
+- **THEN** error 9, "Subscript out of range", is raised at that line
+
+#### Scenario: Assigning past the end does not add
+- **WHEN** `names` holds two items and a program holds `names[2] = "Cy"`
+- **THEN** error 9 is raised, and the list still holds two items
+
+#### Scenario: A number into a list of strings
+- **WHEN** `names` is a `LIST OF STRING` and a line is `names[0] = 3`
+- **THEN** the compile fails at that line
+
+#### Scenario: Brackets on what is no list or map
+- **WHEN** `total` is a `LONG` and a line is `PRINT total[0]`
+- **THEN** the compile fails at `[` with an error that says only a list or a map takes square brackets
+
+### Requirement: Adding and removing a list's items
+`list.Add value` SHALL put the value after the last item. `list.Insert index, value` SHALL put it before
+the item at `index`; `index` SHALL be from 0 to the count. `list.Remove index` SHALL take that item out.
+`list.Clear` SHALL take every item out. After `Insert` and `Remove` the later items SHALL move by one. An
+index outside its range SHALL raise error 9 and change nothing.
+
+#### Scenario: Add and Insert
+- **WHEN** an empty `LIST OF STRING` gets `Add "b"`, `Insert 0, "a"` and `Insert 2, "c"`
+- **THEN** its items are `a`, `b`, `c` in that order
+
+#### Scenario: Remove
+- **WHEN** a list holds `a`, `b`, `c` and a program holds `l.Remove 1` and `PRINT l.Count; l[1]`
+- **THEN** it prints ` 2 c`
+
+#### Scenario: Insert past the end
+- **WHEN** a list holds two items and a program holds `l.Insert 3, "x"`
+- **THEN** error 9 is raised, and the list still holds two items
+
+#### Scenario: A value of another type
+- **WHEN** `names` is a `LIST OF STRING` and a line is `names.Add 3`
+- **THEN** the compile fails at `3`
+
+#### Scenario: Clear
+- **WHEN** a list holds three items and a program holds `l.Clear` and `PRINT l.Count`
+- **THEN** it prints ` 0`
+
+### Requirement: Asking a list
+`list.Count` SHALL give the number of items as a `LONG`. `list.Find(value)` SHALL give the index of the
+first item equal to the value, or -1. `list.Has(value)` SHALL give -1 when an item is equal to it, else 0.
+Two items SHALL be equal when `=` says so for their type. `Find` and `Has` SHALL be compile errors on a
+list whose items are records, lists or maps.
+
+#### Scenario: Find and Has
+- **WHEN** a list holds `"a"`, `"b"`, `"a"` and a program holds
+  `PRINT l.Find("a"); l.Find("z"); l.Has("b"); l.Has("z")`
+- **THEN** it prints ` 0 -1 -1  0`
+
+#### Scenario: Count in an expression
+- **WHEN** a list holds three items and a program holds `FOR i = 0 TO l.Count - 1: PRINT l[i]: NEXT`
+- **THEN** it prints the three items
+
+#### Scenario: A list of records
+- **WHEN** `people` is a `LIST OF Person` and a line is `PRINT people.Has(p)`
+- **THEN** the compile fails at `Has` with an error that says records cannot be compared
+
+### Requirement: Sorting a list
+`list.Sort` SHALL order the items from smallest to largest: numbers by value, strings as `<` compares
+them, enum values by their number. Items that are equal SHALL keep their order. `list.Reverse` SHALL turn
+the order around. `Sort` SHALL be a compile error on a list whose items are records, lists or maps.
+
+#### Scenario: Strings
+- **WHEN** a list holds `"pear"`, `"Apple"`, `"fig"` and a program holds `l.Sort`
+- **THEN** its items are `Apple`, `fig`, `pear`: capital letters come first, as `"A" < "f"` says
+
+#### Scenario: Largest first
+- **WHEN** a list holds 3, 1, 2 and a program holds `l.Sort` and `l.Reverse`
+- **THEN** its items are 3, 2, 1
+
+#### Scenario: A list of lists
+- **WHEN** `grid` is a `LIST OF LIST OF LONG` and a line is `grid.Sort`
+- **THEN** the compile fails at `Sort`
+
+### Requirement: A list and an array
+`list.FromArray a()` SHALL replace the list's items with the elements of a one-dimensional array of the
+item's type, lowest index first. `list.ToArray a()` SHALL give a dynamic one-dimensional array of the
+item's type the bounds 0 to the count less 1 and copy the items into it. With an empty list `ToArray` SHALL
+release the array as `ERASE` does. A static array in `ToArray`, more than one dimension, and another
+element type SHALL be compile errors.
+
+#### Scenario: From an array
+- **WHEN** `DIM a(1 TO 3) AS LONG` holds 5, 6, 7 and a program holds `l.FromArray a()` and
+  `PRINT l.Count; l[0]; l[2]`
+- **THEN** it prints ` 3  5  7`
+
+#### Scenario: To an array
+- **WHEN** a list holds `"x"`, `"y"`, `REDIM a$(5)` has run, and a program holds `l.ToArray a$()` and
+  `PRINT LBOUND(a$); UBOUND(a$); a$(1)`
+- **THEN** it prints ` 0  1 y`
+
+#### Scenario: An empty list
+- **WHEN** `l` is empty, `REDIM e(1 TO 4) AS LONG` has run, and a program holds `l.ToArray e()` and
+  `PRINT UBOUND(e)`
+- **THEN** `UBOUND(e)` raises error 9, as it does after `ERASE e`
+
+#### Scenario: An array not allocated
+- **WHEN** `l` holds 1 and 2, the dynamic array `e()` is not allocated, and a program holds `l.FromArray e()`
+  and `PRINT l.Count`
+- **THEN** `FromArray` raises error 9 and the program prints ` 2`
+
+#### Scenario: A static array
+- **WHEN** `DIM a(10) AS LONG` is a static array and a line is `l.ToArray a()`
+- **THEN** the compile fails at `a()` with an error that says the array must be dynamic
+
+### Requirement: An operation is named after a dot
+An operation SHALL be written after a list or map place and a dot, in any letter case. A name that is no
+operation of the place's type SHALL be a compile error that lists the type's operations. Where a list or
+map variable is visible, its name and a dot SHALL be read as its operation before a SUB or FUNCTION with
+that dotted name is looked up, as a record variable's member is.
+
+#### Scenario: Any letter case
+- **WHEN** a program holds `names.ADD "a"` and `PRINT names.count`
+- **THEN** it compiles and prints ` 1`
+
+#### Scenario: No such operation
+- **WHEN** a line is `names.Push "a"`
+- **THEN** the compile fails at `Push` with an error that lists `Add`, `Insert` and the other operations of
+  a list
+
+#### Scenario: A list's operation on a map
+- **WHEN** `ages` is a map and a line is `ages.Add 3`
+- **THEN** the compile fails at `Add` with an error that lists a map's operations
+
+#### Scenario: The wrong number of arguments
+- **WHEN** a line is `names.Insert "a"`
+- **THEN** the compile fails at that line with an error that shows the form `Insert index, value`
+
+#### Scenario: A value from a statement operation
+- **WHEN** a line is `n = names.Clear`
+- **THEN** the compile fails at `Clear` with an error that says it gives no value
+
+### Requirement: What a list or a map is refused for
+A list or a map as a whole SHALL be a compile error in arithmetic, in a comparison, in `PRINT`, `WRITE`,
+`INPUT`, `READ`, `GET` and `PUT`, as a `CONST`, in `COMMON`, in `_MEM`, `VARPTR` and `LEN`, and as an
+argument of a built-in. The error SHALL name the type. `SWAP` of two variables of the same list type SHALL
+be accepted.
+
+#### Scenario: PRINT of a list
+- **WHEN** a line is `PRINT names`
+- **THEN** the compile fails at `names` with an error that says to print its items one by one, with a
+  `FOR` loop up to `names.Count - 1`
+
+#### Scenario: A comparison
+- **WHEN** `a` and `b` are lists and a line is `IF a = b THEN PRINT "same"`
+- **THEN** the compile fails at that line with an error that says lists cannot be compared
+
+#### Scenario: LEN
+- **WHEN** a line is `PRINT LEN(names)`
+- **THEN** the compile fails at `names` with an error that names `.Count`
+
+#### Scenario: SWAP
+- **WHEN** `a` holds one item and `b` three, and a program holds `SWAP a, b` and `PRINT a.Count; b.Count`
+- **THEN** it prints ` 3  1`
+
+### Requirement: An item is not every statement's target
+An item of a list SHALL be read and assigned with `=`. As the target of `INPUT`, `LINE INPUT`, `READ`, `GET`,
+`SWAP`, `LSET`, `RSET` and the `MID$` statement, and as a `FOR` counter, an item SHALL be a compile error
+that says to use a variable and assign it.
+
+#### Scenario: INPUT into an item
+- **WHEN** a line is `INPUT names[0]`
+- **THEN** the compile fails at `names[0]` with an error that says to read into a variable and assign it
+
+#### Scenario: A built-in reads an item
+- **WHEN** `names[0]` holds `"Ann"` and a program holds `PRINT LEN(names[0]); UCASE$(names[0])`
+- **THEN** it prints ` 3 ANN`
+
+### Requirement: An index's error behaves as a built-in function's
+An error that a list's index or operation raises SHALL behave as a failing built-in function's does (spec
+`language/enums`, "A conversion's error behaves as a built-in function's"): `ERL` is the line, the
+statement runs to its end under `RESUME NEXT`, and a read that failed gives 0, an empty string, or an
+empty value of the item's type. A list SHALL stay as it was before the failing operation.
+
+#### Scenario: A store's value after a missing index
+- **WHEN** a handler holds `RESUME NEXT`, `names` holds two items, `Side$` prints a line, and a program
+  holds `names[5] = Side$()`
+- **THEN** the handler sees error 9, `Side$` is not called, and the list is unchanged, as with an array's
+  subscript out of range (`verification\v85_b2`)

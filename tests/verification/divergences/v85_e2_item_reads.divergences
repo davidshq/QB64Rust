@@ -1,0 +1,1 @@
+D-085  # collections: judged by diverged/v85_e2_item_reads.out.txt, reviewed against spec language/collections (no twin: an array's element read by a built-in is QB64's own behavior)

@@ -1062,6 +1062,7 @@ impl Checker<'_> {
                 count,
                 span,
                 passed: true,
+                op: None,
             });
             return Ok(Arg::Array(array));
         }
@@ -1110,6 +1111,7 @@ impl Checker<'_> {
                 count,
                 span,
                 passed: true,
+                op: None,
             },
             None => {
                 if !matches!(self.prog.var(array).storage, Storage::Param(_)) {

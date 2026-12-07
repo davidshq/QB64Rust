@@ -37,6 +37,10 @@ error.
 `LEN` of a whole array, `LEN(a())`, is its size in bytes.
 <!-- src: language/arrays-and-types "LEN of a whole array" -->
 
+`LEN` of a list's item is the item's length, as of a variable of its type: `LEN(names[0])` is 3 when the item is
+`"Ann"` ([`LIST`](list.md)).
+<!-- src: language/collections "An item is not every statement's target"; verification\v85_e2_item_reads -->
+
 ## Errors
 
 These are compile errors:
@@ -47,6 +51,8 @@ These are compile errors:
   <!-- src: language/numeric-semantics "Numeric types"; verification\v21_x18_len_bit -->
 - A whole array of variable-length strings, or of a type with a `STRING` member.
   <!-- src: language/arrays-and-types "Arrays LEN does not take" -->
+- A whole list: "`names` is a `LIST OF STRING`, which has no length: its number of items is `.Count`".
+  <!-- src: language/collections "What a list or a map is refused for" -->
 
 ## Availability
 

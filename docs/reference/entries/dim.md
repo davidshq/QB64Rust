@@ -63,6 +63,11 @@ its own `SHARED` statement, as in the main module. Only a `DIM SHARED` variable 
 ([`MODULE`](module.md)).
 <!-- src: language/modules "A module's own variables"; language/modules "The EXPORT list"; verification\v84_d3_module_variables -->
 
+With the language extension `COLLECTIONS`, `DIM names AS LIST OF STRING` declares an empty list ([`LIST`](list.md)).
+The type stands after the name: the form with the type before the names does not take it. A list's name has no
+suffix, and an array of the same name may stand beside it.
+<!-- src: language/collections "The LIST and MAP types"; language/collections "A collection variable's name"; verification\v85_d1_list_storage -->
+
 ## Errors
 
 These are compile errors:

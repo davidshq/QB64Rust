@@ -2,13 +2,14 @@
 //! a file, `WRITE`, `INPUT` and `LINE INPUT`, `CLOSE`. What each accepts and rejects is measured
 //! (`verification\v22_b_*`, `v22_x21`–`x60`; `studies\00` §5).
 
+use super::collections::CollHint;
 use super::expr::Use;
 use super::{Checker, NoJoin, Placing, R};
 use crate::builtins::{qb_bits, stmt_lookup};
 use crate::{
     DataItem, Expr, ExprKind, InputSource, Place, PrintItem, PrintTo, StmtArg, StmtKind, Storage, Ty, UsingValue,
 };
-use qb64rust_base::Span;
+use qb64rust_base::{Span, show_bytes};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast::{self, PrintPart};
 use qb64rust_syntax::tree::Node;
@@ -51,7 +52,7 @@ impl Checker<'_> {
 
     /// An item of `PRINT` or `WRITE`: a string, or a number converted to the type it is printed in.
     fn print_item(&mut self, n: ast::Expr) -> R<PrintItem> {
-        let e = self.expr(n)?;
+        let e = self.with_coll_hint(n.node().span(), CollHint::Print, |c| c.expr(n))?;
         self.print_item_of(e)
     }
 
@@ -69,7 +70,7 @@ impl Checker<'_> {
     /// as the string of its member's name, or `Hue(99)` for a value that is no member (spec `language/enums`, "PRINT
     /// shows a member's name"). `WRITE` and `PRINT USING` refuse it.
     fn print_item_shown(&mut self, n: ast::Expr) -> R<PrintItem> {
-        let e = self.expr_or_enum(n)?;
+        let e = self.with_coll_hint(n.node().span(), CollHint::Print, |c| c.expr_or_enum(n))?;
         let Ty::Enum(id) = e.qb else {
             return self.print_item_of(e);
         };
@@ -251,6 +252,7 @@ impl Checker<'_> {
                 format!("`{what}` needs a string variable, element or member here"),
             ));
         };
+        self.no_item_target(&place, span, what)?;
         match self.prog.place_ty(&place) {
             Ty::Str => Ok(place),
             Ty::FixedStr(_) if fixed => Ok(place),
@@ -500,7 +502,8 @@ impl Checker<'_> {
         let span = e.node().span();
         // A target in parentheses is the place inside them (design D6 of `m4-statements-metacommands`).
         let place = self.place_operand(super::whole::without_parens(e), what)?;
-        match self.prog.place_ty(&place) {
+        let ty = self.prog.place_ty(&place);
+        match ty {
             Ty::User(_) => {
                 return Err(self.error(span, format!("a whole `TYPE` variable cannot be a target of `{what}`")));
             }
@@ -515,11 +518,24 @@ impl Checker<'_> {
                 return Err(self.error(span, msg));
             }
             crate::collection_types!() => {
-                return Err(self.error(span, format!("a whole list or map cannot be a target of `{what}`")));
+                let shown = show_bytes(self.text(span));
+                let ty_name = self.prog.type_name(ty);
+                let msg = format!("`{shown}` is a `{ty_name}`, which cannot be a target of `{what}`");
+                return Err(self.error(span, msg));
             }
             crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => {}
         }
         Ok(place)
+    }
+
+    /// Spec `language/collections`, "An item is not every statement's target" (design D11 of `lists-and-maps`): a
+    /// statement `what` other than an assignment stores into no list's or map's item.
+    pub(super) fn no_item_target(&mut self, place: &Place, span: Span, what: &str) -> R<()> {
+        if place.has_item() {
+            let msg = format!("`{what}` cannot store into a list's item: use a variable, then assign it to the item");
+            return Err(self.error(span, msg));
+        }
+        Ok(())
     }
 
     /// A place a statement names (a target, or an operand of `SWAP` or of the `MID$` statement), of any type: a
@@ -551,11 +567,7 @@ impl Checker<'_> {
                 return Err(self.error(span, format!("`{what}` needs a variable here")));
             }
         };
-        // Spec `language/collections`, "An item is not every statement's target" (design D11 of `lists-and-maps`).
-        if place.has_item() {
-            let msg = format!("`{what}` cannot store into a list's item: use a variable, then assign it to the item");
-            return Err(self.error(span, msg));
-        }
+        self.no_item_target(&place, span, what)?;
         // Measured (`v22_x87`–`x89`, `x107`, `x117`): only an assignment stores into a FUNCTION's own name; here the
         // old compiler reports "Expected variable".
         if let Place::Var(v) = place

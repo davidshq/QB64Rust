@@ -460,7 +460,8 @@ impl Checker<'_> {
         }
         // A whole `TYPE` variable, element or member is a place here, not a value (`Checker::load`); an index of
         // this argument is a value.
-        let e = self.expr_as(node, Use::Place)?;
+        let hint = super::collections::CollHint::Len;
+        let e = self.with_coll_hint(node.node().span(), hint, |c| c.expr_as(node, Use::Place))?;
         // A parameter declared `STRING * n` or `t$n`, named alone: n (design D6; measured, `v21_f_fixed_param`: only
         // here, `LEN(t + "!")` is the string's real length).
         if let (ExprKind::Load(Place::Var(v)), ast::Expr::NameRef(_)) = (&e.kind, node)
@@ -1302,6 +1303,9 @@ impl Checker<'_> {
         let ExprKind::Load(place) = e?.kind else {
             return Err(self.error(span, format!("`{name}` needs a variable here")));
         };
+        if name == "GET" {
+            self.no_item_target(&place, span, name)?;
+        }
         self.fixed_size(self.prog.place_ty(&place), name, span, false)?;
         Ok(StmtArg::Bytes(place))
     }

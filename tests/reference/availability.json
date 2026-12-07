@@ -1755,6 +1755,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "list": {
+  "programs": 2,
+  "ok": 2,
+  "unsupported": [],
+  "rejected": []
+ },
  "loc": {
   "programs": 4,
   "ok": 4,

@@ -139,18 +139,37 @@ QB64 that QB64pe records (design D15).
   task 4.1. `verification\v85_e1_list_array` covers every scenario but "A static array", and also a string
   array both ways, a `_FLOAT` list, and a parameter array in a SUB; the frontend snapshot
   `coll_array_errors` covers "A static array" and the other refusals.
-- [ ] 3.6 Refuse what a list is not used for (design D11). Verify: a frontend snapshot for each statement
+- [x] 3.6 Refuse what a list is not used for (design D11). Verify: a frontend snapshot for each statement
   and built-in that "What a list or a map is refused for" and "An item is not every statement's target"
   name, written from the spec's lists; the program of "A built-in reads an item" prints ` 3 ANN`. Also
   decide the note under `ToArray` of an array parameter given another number of dimensions: it shows QB64pe's
   "Cannot change the number of elements an array has!", which QB64pe never gives for `ToArray`
   (`coll_array_errors`, line 22).
-- [ ] 3.7 Sync the spec `language/collections` into `openspec\specs\`, then write the reference pages
+  *As built:* the frontend snapshots `coll_refused_errors` and `coll_item_target_errors`, one line for each
+  word of the two lists. Every error of a whole list or map now names its type (`whole_coll_error` in
+  `check\collections.rs`). Three operands get a hint of their own, found by the operand's span
+  (`Checker::coll_hint`): a `PRINT` or `WRITE` item says to print the items one by one with a `FOR` loop up to `.Count - 1`
+  (not `FOR EACH`, which loops over no list until task 5.1), a side of a comparison says a
+  list cannot be compared, and `LEN`'s argument names `.Count`. Gaps found and closed: `COMMON SHARED names`
+  of a list declared before was accepted; `LSET`, `RSET` and `GET` stored into an item; a built-in
+  statement took no item as an argument at all (`expr_extent` in `parser\template.rs` knew no brackets), so
+  `PUT #1, , nums[0]` failed; `FOR nums[0] =` was only "expected `=`". `CONST c = names` names the type.
+  `verification\v85_e2_item_reads` prints ` 3 ANN` and writes an item with `PUT`. The note under `ToArray`:
+  the deferred count of a parameter now carries the operation (`DimFact::Count`, `op`), so line 22 of
+  `coll_array_errors` says "`ToArray` takes an array of one dimension; `x` has 2", as line 13 does, with no
+  QB64pe note.
+- [x] 3.7 Sync the spec `language/collections` into `openspec\specs\`, then write the reference pages
   this group needs: a new chapter `docs\reference\chapters\collections.md` with the rules of group 3,
   which says in one paragraph that `b = a` copies; a new page for `LIST` in `docs\reference\entries\` from
   `reference.py skeleton`, with each operation; and the pages `dim.md`, `swap.md`, `len.md` and
   `declare-library.md` where they say what holds for a list (check each file's name first). Verify:
   `reference.py render` and `reference.py --check` pass.
+  *As built:* a partial sync (user, 2026-12-07; `DECISIONS-SMALL.md`): the merged spec holds the requirements
+  of groups 2 and 3 only, with "A list is a value", "A list as an argument" and "An index's error behaves as a
+  built-in function's" narrowed to lists, and the scenarios that need later tasks left out. Tasks 4.6 and 5.4
+  sync the rest. `LIST` was a helper word on the page of `KEY` (for `KEY LIST`); `words.toml` now gives it a page
+  of its own in batch 6, and `KEY LIST` stays on `key.md`. The example `tests\reference\examples\list_1` is
+  built, not run, as `enum_1` is. `render` and `--check` pass: 411 pages, 0 problems.
 
 ## 4. Items of every type, and maps
 
@@ -189,7 +208,9 @@ QB64 that QB64pe records (design D15).
 - [ ] 5.1 Loop over a list and a map (design D9): an expression after `IN` in the parser, the hidden list
   and the hidden `FOR` in `for_each_header`. Verify: verification programs for each accepted scenario of
   "FOR EACH over a list or a map", with an array twin for "A list's items"; frontend snapshots for its two
-  error scenarios; the enum programs of `v81` that use `FOR EACH` pass unchanged.
+  error scenarios; the enum programs of `v81` that use `FOR EACH` pass unchanged. Then the hint of `PRINT`
+  of a whole list (`whole_coll_error`) says to use `FOR EACH`, as the change's spec has it, and the merged
+  spec's "PRINT of a list", `list.md` and `coll_refused_errors` follow.
 - [ ] 5.2 Take `AS type` after a FUNCTION's parameter list with `COLLECTIONS` on (design D10): the parser's
   branch, the header's check, and a result that is a record, a list or a map returned through the caller's
   temporary. Verify: verification programs for each accepted scenario of "A FUNCTION's result written

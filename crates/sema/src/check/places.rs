@@ -1609,6 +1609,19 @@ impl Checker<'_> {
     /// every body is checked ([`Self::open_dims`], [`Checker::solve_dims`]): `first` is then one fact about it,
     /// written at `at` with the name `t`, and is what this use goes by.
     pub(super) fn settle_dims(&mut self, array: VarId, first: usize, t: Tok, at: Span) -> usize {
+        self.settle_dims_for(array, first, t, at, None)
+    }
+
+    /// [`Self::settle_dims`] for the list operation `op` (`ToArray`, `FromArray`), whose own wording a later
+    /// error of a parameter's count gets.
+    pub(super) fn settle_dims_for(
+        &mut self,
+        array: VarId,
+        first: usize,
+        t: Tok,
+        at: Span,
+        op: Option<&'static str>,
+    ) -> usize {
         if let Some(n) = self.prog.var(array).dim_count() {
             return n;
         }
@@ -1619,6 +1632,7 @@ impl Checker<'_> {
                 count: first,
                 span: at,
                 passed: false,
+                op,
             });
             return first;
         }
@@ -2589,8 +2603,7 @@ impl Checker<'_> {
             // Design D3 of `lists-and-maps`: a whole list or map is a value only where the change takes one (an
             // assignment, an argument, a result), each checked where it stands; nowhere else.
             let shown = show_bytes(self.text(span));
-            let what = if matches!(ty, Ty::List(_)) { "list" } else { "map" };
-            return Err(self.error(span, format!("a whole {what} cannot be used here: `{shown}`")));
+            return Err(self.whole_coll_error(span, ty, &shown));
         }
         Ok(Expr {
             span,

@@ -270,8 +270,9 @@ impl Checker<'_> {
         let (lhs, rhs) = if op.is_comparison() {
             // Two values of one enum compare by the members' values (spec `language/enums`, "What may be done with
             // an enum value"); any other pairing with an enum's value is refused.
-            let lhs = self.expr_or_enum(l)?;
-            let rhs = self.expr_or_enum(r)?;
+            let hint = super::collections::CollHint::Compare;
+            let lhs = self.with_coll_hint(l.node().span(), hint, |c| c.expr_or_enum(l))?;
+            let rhs = self.with_coll_hint(r.node().span(), hint, |c| c.expr_or_enum(r))?;
             match (lhs.qb, rhs.qb) {
                 (Ty::Enum(id), _) => {
                     let rhs = self.enum_value(rhs, id)?;

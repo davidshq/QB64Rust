@@ -963,6 +963,10 @@ impl Checker<'_> {
             // name, whatever the type; a plain `DIM x` after that is accepted and changes nothing.
             let typed_plain = self.scope().plain.get(&name).copied();
             if let (true, Some(plain_ty), false) = (suffix.is_none(), typed_plain, typed) {
+                if by == Declarer::Common && crate::owns_heap(&self.prog.types, plain_ty) {
+                    // Design D4 of `lists-and-maps`, as above: `COMMON names` of a list declared earlier.
+                    return Err(self.error(name_tok.span, "a list or a map cannot be in `COMMON`"));
+                }
                 // The name still refers to the typed variable.
                 let id = self.scope().vars[&(name.clone(), plain_ty)];
                 self.note_var_name(&name, storage, name_tok);

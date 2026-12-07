@@ -299,7 +299,7 @@ impl Checker<'_> {
             return Err(self.unsupported(named.at, msg));
         }
         // An array parameter's count is found after the bodies: this use is one fact about it.
-        let dims = self.settle_dims(array, 1, t, span);
+        let dims = self.settle_dims_for(array, 1, t, span, Some(row.name));
         if dims != 1 {
             let msg = format!("`{}` takes an array of one dimension; `{shown}` has {dims}", row.name);
             return Err(self.error(span, msg));
@@ -359,6 +359,53 @@ impl Checker<'_> {
             qb: ty,
             kind: ExprKind::ListLit { list: id, items },
         })
+    }
+}
+
+/// Where a whole list or map stands that gets an error of its own (spec `language/collections`, "What a list or a
+/// map is refused for"; [`Checker::coll_hint`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum CollHint {
+    /// An item of `PRINT` or `WRITE`.
+    Print,
+    /// A side of a comparison.
+    Compare,
+    /// The argument of `LEN`.
+    Len,
+}
+
+impl Checker<'_> {
+    /// Checks `f` with the whole list or map written at `span` getting the error of `hint`.
+    pub(super) fn with_coll_hint<T>(&mut self, span: Span, hint: CollHint, f: impl FnOnce(&mut Self) -> T) -> T {
+        let outer = self.coll_hint.replace((span, hint));
+        let out = f(self);
+        self.coll_hint = outer;
+        out
+    }
+
+    /// The error of a whole list or map (`ty`, written `shown` at `span`) where no value of its type is taken
+    /// (design D3 and D11 of `lists-and-maps`): it names the type, and where [`Self::coll_hint`] marks the operand,
+    /// says what to write instead.
+    pub(super) fn whole_coll_error(&mut self, span: Span, ty: Ty, shown: &str) -> super::Failed {
+        let ty_name = self.prog.type_name(ty);
+        let what = if matches!(ty, Ty::List(_)) { "list" } else { "map" };
+        let hint = self.coll_hint.filter(|&(at, _)| at == span).map(|(_, h)| h);
+        let msg = match hint {
+            // Task 5.1 of `lists-and-maps` words this with `FOR EACH` once it loops over a list.
+            Some(CollHint::Print) if what == "list" => format!(
+                "`{shown}` is a `{ty_name}`, which is not printed whole: print its items one by one, as in \
+                 `FOR i = 0 TO {shown}.Count - 1`"
+            ),
+            Some(CollHint::Print) => format!("`{shown}` is a `{ty_name}`, which is not printed whole"),
+            Some(CollHint::Compare) => {
+                format!("`{shown}` is a `{ty_name}`: a {what} cannot be compared, only its items can")
+            }
+            Some(CollHint::Len) => {
+                format!("`{shown}` is a `{ty_name}`, which has no length: its number of items is `.Count`")
+            }
+            None => format!("`{shown}` is a `{ty_name}`, which cannot be used here as a whole"),
+        };
+        self.error(span, msg)
     }
 }
 

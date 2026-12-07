@@ -1,0 +1,1 @@
+QB64pe rejects a file with a $EXTENSIONS line (DIVERGENCES-QB64PE.md D-085), so this example has no recording; it is built, not run. What it shows is run in verification\v85_d5_list_operations, v85_d2_list_items and v85_d9_list_literal.

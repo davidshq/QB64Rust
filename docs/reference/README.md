@@ -10,7 +10,7 @@ The examples start with `$CONSOLE:ONLY` so that their output can be recorded; th
 out. Run in a window, an example prints the same text there. Each recorded output ends with an empty line
 and "Press any key to continue": the example's [`END`](entries/end.md) prints them in a console program.
 
-410 pages written; the inventory names 410.
+411 pages written; the inventory names 411.
 
 ## Chapters
 
@@ -20,6 +20,7 @@ How each area of the language works as a whole.
 - [Assertions and $DEBUG](chapters/asserts-and-debug.md)
 - [Built-in functions](chapters/builtin-functions.md)
 - [Built-in statements](chapters/builtin-statements.md)
+- [Lists and maps](chapters/collections.md)
 - [The console and the window](chapters/console-and-window.md)
 - [Constants](chapters/constants.md)
 - [Control flow](chapters/control-flow.md)
@@ -67,7 +68,7 @@ How each area of the language works as a whole.
 - **Variables, scope, constants**: [COMMON](entries/common.md), [CONST](entries/const.md), [DIM](entries/dim.md), [LET](entries/let.md), [$COLOR](entries/meta-color.md), [OPTION](entries/option.md), [SHARED](entries/shared.md), [STATIC](entries/static.md), [SWAP](entries/swap.md)
 - **Control flow**: [_CONTINUE](entries/_continue.md), [DO](entries/do.md), [END](entries/end.md), [EXIT](entries/exit.md), [FOR](entries/for.md), [GOSUB](entries/gosub.md), [GOTO](entries/goto.md), [IF](entries/if.md), [ON](entries/on.md), [RUN](entries/run.md), [SELECT CASE](entries/select-case.md), [STOP](entries/stop.md), [SYSTEM](entries/system.md), [WHILE](entries/while.md)
 - **Procedures**: [CALL](entries/call.md), [DECLARE](entries/declare.md), [FUNCTION](entries/function.md), [SUB](entries/sub.md)
-- **Arrays and TYPE**: [_ARRAYCOPY](entries/_arraycopy.md), [ENUM](entries/enum.md), [ENUMNAME$](entries/enumname-str.md), [ENUMVALID](entries/enumvalid.md), [ERASE](entries/erase.md), [LBOUND](entries/lbound.md), [$DYNAMIC](entries/meta-dynamic.md), [$STATIC](entries/meta-static.md), [$UNSTABLE](entries/meta-unstable.md), [REDIM](entries/redim.md), [TYPE](entries/type.md), [UBOUND](entries/ubound.md)
+- **Arrays and TYPE**: [_ARRAYCOPY](entries/_arraycopy.md), [ENUM](entries/enum.md), [ENUMNAME$](entries/enumname-str.md), [ENUMVALID](entries/enumvalid.md), [ERASE](entries/erase.md), [LBOUND](entries/lbound.md), [LIST](entries/list.md), [$DYNAMIC](entries/meta-dynamic.md), [$STATIC](entries/meta-static.md), [$UNSTABLE](entries/meta-unstable.md), [REDIM](entries/redim.md), [TYPE](entries/type.md), [UBOUND](entries/ubound.md)
 - **Strings**: [_BIN$](entries/_bin-str.md), [_CV](entries/_cv.md), [_MK$](entries/_mk-str.md), [_STRCMP](entries/_strcmp.md), [_TOSTR$](entries/_tostr-str.md), [_TRIM$](entries/_trim-str.md), [ASC](entries/asc.md), [CHR$](entries/chr-str.md), [CVI](entries/cvi.md), [CVSMBF](entries/cvsmbf.md), [HEX$](entries/hex-str.md), [LCASE$](entries/lcase-str.md), [LEFT$](entries/left-str.md), [LEN](entries/len.md), [LTRIM$](entries/ltrim-str.md), [MID$](entries/mid-str.md), [MKI$](entries/mki-str.md), [MKSMBF$](entries/mksmbf-str.md), [OCT$](entries/oct-str.md), [RIGHT$](entries/right-str.md), [RTRIM$](entries/rtrim-str.md), [SPACE$](entries/space-str.md), [STR$](entries/str-str.md), [STRING$](entries/string-str.md), [UCASE$](entries/ucase-str.md), [VAL](entries/val.md)
 - **Math and number functions**: [_ARCSEC](entries/_arcsec.md), [_ASIN](entries/_asin.md), [_ASINH](entries/_asinh.md), [_ATAN2](entries/_atan2.md), [_CEIL](entries/_ceil.md), [_CLAMP](entries/_clamp.md), [_D2R](entries/_d2r.md), [_HYPOT](entries/_hypot.md), [_IIF](entries/_iif.md), [_INSTRREV](entries/_instrrev.md), [_MIN](entries/_min.md), [_PI](entries/_pi.md), [_ROL](entries/_rol.md), [_ROUND](entries/_round.md), [_SEC](entries/_sec.md), [_SECH](entries/_sech.md), [_SETBIT](entries/_setbit.md), [_SHL](entries/_shl.md), [_SINH](entries/_sinh.md), [ABS](entries/abs.md), [ATN](entries/atn.md), [COS](entries/cos.md), [EXP](entries/exp.md), [FIX](entries/fix.md), [INSTR](entries/instr.md), [INT](entries/int.md), [LOG](entries/log.md), [RANDOMIZE](entries/randomize.md), [RND](entries/rnd.md), [SGN](entries/sgn.md), [SIN](entries/sin.md), [SQR](entries/sqr.md), [TAN](entries/tan.md)
 - **PRINT, PRINT USING, console and text output**: [_CONSOLE](entries/_console.md), [_CONSOLEINPUT](entries/_consoleinput.md), [_CONSOLETITLE](entries/_consoletitle.md), [_CONTROLCHR](entries/_controlchr.md), [_ECHO](entries/_echo.md), [CLS](entries/cls.md), [CSRLIN](entries/csrlin.md), [LOCATE](entries/locate.md), [LPRINT](entries/lprint.md), [$CONSOLE](entries/meta-console.md), [POS](entries/pos.md), [PRINT](entries/print.md), [PRINT USING](entries/print-using.md), [SPC](entries/spc.md), [TAB](entries/tab.md), [WIDTH](entries/width.md)
