@@ -841,6 +841,10 @@ impl Checker<'_> {
             args.push(self.type_arg(node, pty)?);
             return Ok(());
         }
+        if let crate::collection_types!() = pty {
+            args.push(self.coll_arg(node, pty)?);
+            return Ok(());
+        }
         // A parameter of an enum takes a value of that enum only (spec `language/enums`, "An argument of another
         // enum"); its variable, element or member is passed by reference as a `LONG`'s is.
         let e = match pty {
@@ -849,10 +853,7 @@ impl Checker<'_> {
                 self.enum_value(e, id)?
             }
             crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self.expr(node)?,
-            // Task 4.3 of `lists-and-maps` passes a list or a map.
-            crate::collection_types!() => {
-                return Err(self.unsupported(node.node().span(), "an argument for a list or map parameter"));
-            }
+            crate::collection_types!() => unreachable!("a list or map argument is passed above"),
         };
         // The old compiler words a FUNCTION's "... required for function" and a SUB's "... for sub"
         // (`verification\v44_x56`), so the two are told apart for the note after the error.
@@ -1070,6 +1071,7 @@ impl Checker<'_> {
                 return Err(self.error(span, "an array argument cannot stand in parentheses"));
             }
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)

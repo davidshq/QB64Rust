@@ -4553,6 +4553,7 @@ v85_a8_list_literal
 v85_b1_subscript_in_expression
 v85_b2_subscript_in_store
 v85_b3_subscript_as_argument
+v85_b4_erased_bounds
 v85_c1_list_as_variable
 v85_c2_type_named_list
 v85_c3_map_and_of_as_names
@@ -4563,3 +4564,6 @@ v85_d4_list_beside_array
 v85_d5_list_operations
 v85_d6_array_operations
 v85_d7_list_life
+v85_d8_list_values
+v85_d9_list_literal
+v85_e1_list_array

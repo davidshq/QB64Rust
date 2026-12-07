@@ -318,7 +318,9 @@ impl<'a> Checker<'a> {
                     _ => return Err(FORM.to_string()),
                 }
             }
-            ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) => return Err(FORM.to_string()),
+            ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
+                return Err(FORM.to_string());
+            }
         };
         i64::try_from(v).map_err(|_| "a member's value is too large".to_string())
     }

@@ -337,6 +337,8 @@ impl Ctx<'_> {
                 .join(all(&mut args.iter()))
                 .join(Class::READS)
                 .join(Class::RAISES),
+            // Its values in order, then each added, which raises when memory runs out.
+            ExprKind::ListLit { items, .. } => all(&mut items.iter()).join(Class::RAISES),
             ExprKind::Binary { op, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
@@ -561,8 +563,8 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
             parts.push(expr_part(cx, lhs));
             parts.push(expr_part(cx, rhs));
         }
-        // `?:` is ordered, and only one branch runs.
-        ExprKind::Choice { .. } => {}
+        // `?:` is ordered, and only one branch runs. A list literal is a comma expression, which runs in order.
+        ExprKind::Choice { .. } | ExprKind::ListLit { .. } => {}
         ExprKind::Call { builtin, args } => call_parts(cx, *builtin, args, &mut parts),
         ExprKind::CallProc { args, .. } => arg_parts(cx, args, &mut parts),
         ExprKind::MemAt { offset, size } => {
@@ -693,7 +695,9 @@ pub(crate) fn op_group<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         | Op::MemGet { .. }
         | Op::MemPut { .. }
         // Each index and argument into a temporary of its own, in order (`stmt.rs`, `coll_op_stmt`).
-        | Op::CollOp { .. } => {}
+        | Op::CollOp { .. }
+        // The indexes into the list as `CollOp`'s, then the copy (`collections.rs`, `list_array`).
+        | Op::ListArray { .. } => {}
         // Into an element, a number or a string: the index is a statement of its own, written first
         // (`verification\v69_j_assign`). Through a member with an index on the way: a string runs the index first
         // too; a number is one C++ assignment, whose value C++20 evaluates first on both platforms, and the indexes

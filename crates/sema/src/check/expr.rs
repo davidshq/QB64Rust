@@ -144,6 +144,15 @@ impl Checker<'_> {
                 let place = self.item_place(item)?;
                 self.load(place, span, use_)
             }
+            // A literal's type comes from where it stands (design D16 of `lists-and-maps`): the places that know a
+            // list type check it with [`Self::list_literal`], before they get here.
+            ast::Expr::List(l) => {
+                let at = l.open().map_or(span, |t| t.span);
+                Err(self.error(
+                    at,
+                    "a list literal needs a list to be stored in: assign it to a list variable first",
+                ))
+            }
         }
     }
 

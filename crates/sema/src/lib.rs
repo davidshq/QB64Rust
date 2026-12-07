@@ -1333,6 +1333,7 @@ impl Expr {
                 block.indexes().iter().any(|i| i.calls_procedure()) || offset.calls_procedure()
             }
             ExprKind::CollOp { place, args, .. } => in_place(place) || args.iter().any(Expr::calls_procedure),
+            ExprKind::ListLit { items, .. } => items.iter().any(Expr::calls_procedure),
         }
     }
 }
@@ -1499,6 +1500,12 @@ pub enum ExprKind {
         place: Box<Place>,
         op: CollOp,
         args: Vec<Expr>,
+    },
+    /// A list literal (`[1, 2]`, `[]`; design D16 of `lists-and-maps`): a new list of the list type `list`, its
+    /// items in order, each already converted to the item's type. Its type is the list type, from where it stands.
+    ListLit {
+        list: ListId,
+        items: Vec<Expr>,
     },
 }
 
@@ -1699,6 +1706,12 @@ pub enum StmtKind {
     /// as [`ExprKind::CollOp`]. The arguments are evaluated in order, then the operation runs unless an error is
     /// pending; an index outside its range raises error 9 and changes nothing (design D7).
     CollOp { place: Place, op: CollOp, args: Vec<Expr> },
+    /// `list.ToArray a()` (`to_array`) or `list.FromArray a()` (spec `language/collections`, "A list and an
+    /// array"): `array` is an array variable of one dimension whose element type is the list's item type, a
+    /// dynamic one for `ToArray`. `ToArray` gives it the bounds 0 to the count less 1 as `REDIM` does and copies
+    /// the items in, or releases it as `ERASE` does when the list is empty. `FromArray` replaces the list's items
+    /// with the elements, lowest index first; an array that is not allocated raises error 9 and changes nothing.
+    ListArray { place: Place, to_array: bool, array: VarId },
     /// A store; the value has the place's type. A user type only as the value of a built-in: a block stored
     /// into a `_MEM` place, or a value `_MEMGET` reads (design D2 and D4 of `m3-mem`); a copy between two places of
     /// a user type is a [`StmtKind::CopyWhole`]. The store rule

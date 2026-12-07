@@ -385,6 +385,16 @@ element type SHALL be compile errors.
   `PRINT LBOUND(a$); UBOUND(a$); a$(1)`
 - **THEN** it prints ` 0  1 y`
 
+#### Scenario: An empty list
+- **WHEN** `l` is empty, `REDIM e(1 TO 4) AS LONG` has run, and a program holds `l.ToArray e()` and
+  `PRINT UBOUND(e)`
+- **THEN** `UBOUND(e)` raises error 9, as it does after `ERASE e`
+
+#### Scenario: An array not allocated
+- **WHEN** `l` holds 1 and 2, the dynamic array `e()` is not allocated, and a program holds `l.FromArray e()`
+  and `PRINT l.Count`
+- **THEN** `FromArray` raises error 9 and the program prints ` 2`
+
 #### Scenario: A static array
 - **WHEN** `DIM a(10) AS LONG` is a static array and a line is `l.ToArray a()`
 - **THEN** the compile fails at `a()` with an error that says the array must be dynamic

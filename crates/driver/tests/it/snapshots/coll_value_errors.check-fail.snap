@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_value_errors.bas:11:5: error: a `LIST OF INTEGER` cannot take a `LIST OF LONG`: the two types must be the same
+coll_value_errors.bas:12:5: error: only a `LIST OF LONG` can be stored or passed here
+coll_value_errors.bas:13:5: error: a `LIST OF LONG` cannot take a `LIST OF INTEGER`: the two types must be the same
+coll_value_errors.bas:14:6: error: a `LIST OF LONG` cannot take a `LIST OF STRING`: the two types must be the same
+coll_value_errors.bas:15:6: error: only a `LIST OF LONG` can be stored or passed here
+coll_value_errors.bas:16:1: error: `SWAP` needs two variables of the same type
+coll_value_errors.bas:17:1: error: `SWAP` needs two variables of the same type
+coll_value_errors.bas:19:15: error: a `DECLARE LIBRARY` parameter cannot be a list or a map

@@ -365,6 +365,7 @@ impl<'a> Checker<'a> {
             ast::Expr::Call(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
+            | ast::Expr::List(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => false,
         }

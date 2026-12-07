@@ -200,6 +200,42 @@ static void qbr_list_copy(qbr_list *to, const qbr_list *from) {
     to->items.swap(items);
 }
 
+// `list.ToArray`: each item copied into the made element of the same index at `to`, which has as many.
+static void qbr_list_to(const qbr_list *l, char *to) {
+    int32 size = l->kind->size;
+    for (size_t at = 0; at < l->items.size(); at += size)
+        qbr_item_copy(l->kind, to + at, l->items.data() + at);
+}
+
+// `list.FromArray`: the items made copies of the `n` elements at `from`, in order.
+static void qbr_list_from(qbr_list *l, const char *from, int64 n) {
+    int32 size = l->kind->size;
+    std::vector<char> items((size_t)n * size);
+    for (size_t at = 0; at < items.size(); at += size) {
+        qbr_item_make(l->kind, items.data() + at);
+        qbr_item_copy(l->kind, items.data() + at, from + at);
+    }
+    qbr_list_clear(l);
+    l->items.swap(items);
+}
+
+// `*slot` made an empty list of kind k: made at its first use, emptied at each one after it (a list literal).
+static void qbr_list_reset(qbr_list **slot, qbr_kind *k) {
+    if (*slot)
+        qbr_list_clear(*slot);
+    else
+        *slot = qbr_list_new(k);
+}
+
+// The copy of `from` a call is given (a list in parentheses): made in `*slot` at its first use, and copied into
+// anew at each one after it.
+static qbr_list *qbr_list_temp(qbr_list **slot, const qbr_list *from) {
+    if (!*slot)
+        *slot = qbr_list_new(from->kind);
+    qbr_list_copy(*slot, from);
+    return *slot;
+}
+
 // A map keeps its entries in the order they were added. A removed entry is marked dead and its key and value
 // freed; the entries are packed when half of them are dead. `index` finds an entry's position from its key's
 // bytes: a string's characters, or an integer's bytes.
@@ -263,4 +299,12 @@ static void qbr_map_copy(qbr_map *to, const qbr_map *from) {
     to->values.swap(values);
     to->dead.assign(live, 0);
     to->index.swap(index);
+}
+
+// As qbr_list_temp.
+static qbr_map *qbr_map_temp(qbr_map **slot, const qbr_map *from) {
+    if (!*slot)
+        *slot = qbr_map_new(from->key, from->value);
+    qbr_map_copy(*slot, from);
+    return *slot;
 }

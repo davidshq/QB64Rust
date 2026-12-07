@@ -283,16 +283,57 @@ fn primary(p: &mut Parser) -> Option<u32> {
             p.error(format!("expected a value before the operator `{word}`"));
             None
         }
-        // A list literal (task 3.4 of `lists-and-maps`); with the feature off the bracket's error.
+        // A list literal (design D16 of `lists-and-maps`); with the feature off the bracket's error.
         Some(LBracket) if !p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) => {
             brackets_off(p);
             None
         }
+        Some(LBracket) => list_literal(p),
         _ => {
             p.syntax_error("expected an expression");
             None
         }
     }
+}
+
+/// `[ value, value ... ]` or `[]`, as a `ListLit` (design D16 of `lists-and-maps`): its values sit one level
+/// below it, as a parenthesis's do. A `:` after a value is a map literal, which waits. Returns the height, or
+/// `None` after an error.
+fn list_literal(p: &mut Parser) -> Option<u32> {
+    p.start_node(ListLit);
+    p.bump(); // [
+    let mut height = 0;
+    let mut ok = true;
+    if !p.at(RBracket) {
+        loop {
+            match expr_bp(p, 0) {
+                Some(h) => height = height.max(h),
+                None => {
+                    ok = false;
+                    break;
+                }
+            }
+            if p.at(Colon) {
+                p.error("a map literal (`[key: value]`) is not supported yet: store each key with `m[key] = value`");
+                // The rest of the literal, so that its `:` does not end the statement.
+                while !matches!(p.current(), None | Some(RBracket | Newline)) {
+                    p.bump();
+                }
+                if p.at(RBracket) {
+                    p.bump();
+                }
+                p.finish_node();
+                return None;
+            }
+            if !p.at(Comma) {
+                break;
+            }
+            p.bump(); // ,
+        }
+    }
+    let ok = ok && p.expect(RBracket, "`]` or `,`");
+    p.finish_node();
+    ok.then_some(height + 1)
 }
 
 /// The current token is a binary operator written as a word.

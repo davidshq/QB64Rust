@@ -2332,7 +2332,11 @@ impl Checker<'_> {
             ast::Expr::Call(c) => self.call_place(c, Placing::Store)?,
             ast::Expr::Field(f) => self.field_place(f)?,
             ast::Expr::Item(i) => self.item_place(i)?,
-            e @ (ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_)) => {
+            e @ (ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_)) => {
                 return Err(self.error(e.node().span(), "cannot assign to this expression"));
             }
         };
@@ -2373,6 +2377,12 @@ impl Checker<'_> {
             self.push(node, StmtKind::CopyWhole { from, to: place });
             return Ok(());
         }
+        if let crate::collection_types!() = ty {
+            // A copy of every item (spec `language/collections`, "A list and a map are values").
+            let value = self.coll_value(value_node, ty)?;
+            self.push(node, StmtKind::Assign { place, value });
+            return Ok(());
+        }
         let value = self.expr_or_enum(value_node)?;
         let value = self.assigned(value, ty, target_node.node().span())?;
         self.push(node, StmtKind::Assign { place, value });
@@ -2403,9 +2413,9 @@ impl Checker<'_> {
         }
     }
 
-    /// Whether a variable holds a whole user-type value.
+    /// Whether a variable holds a whole user-type value, a list or a map.
     fn is_whole_type(&self, v: VarId) -> bool {
-        matches!(self.prog.var(v).ty, Ty::User(_))
+        matches!(self.prog.var(v).ty, Ty::User(_) | crate::collection_types!())
     }
 
     /// A member of a `_MEM` block as the place of an assignment, `READ` or `INPUT #` (the old compiler's `setrefer`,
@@ -2436,7 +2446,8 @@ impl Checker<'_> {
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)
             | ast::Expr::Field(_)
-            | ast::Expr::Item(_) => None,
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_) => None,
         };
         name.is_some_and(|t| self.word(t) == word)
     }

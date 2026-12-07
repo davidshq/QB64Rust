@@ -15,7 +15,7 @@ Each extension is a feature with a name. A group names several features. `qb64ru
 |---|---|
 | `ENUM` | Enums: a type of its own with named members, `ENUMNAME$`, `ENUMVALID` and `FOR EACH` |
 | `MODULES` | Modules: `MODULE`, `EXPORT` and `IMPORT`, for a program in several files (chapter [Modules](modules.md)). Being built: the compiler takes them, and the formatter and the editor's language server do not know them yet |
-| `COLLECTIONS` | Lists and maps: `LIST OF` and `MAP OF` types, items in square brackets and operations after a dot. Being built: a list's items can be read and replaced, and its operations `Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`, `Sort` and `Reverse` work; a map can be declared but not used, and a whole list cannot yet be assigned, passed or written as a literal |
+| `COLLECTIONS` | Lists and maps: `LIST OF` and `MAP OF` types, items in square brackets and operations after a dot. Being built: a list's items can be read and replaced, and its operations `Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`, `Sort`, `Reverse`, `ToArray` and `FromArray` work; a whole list can be assigned, passed, swapped and written as a literal (`[1, 2]`); a map can be declared but not used |
 | `QB64RUST` | The group of every extension of QB64Rust's own, which QB64pe does not have |
 <!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement" -->
 

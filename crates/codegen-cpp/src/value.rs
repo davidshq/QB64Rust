@@ -32,6 +32,11 @@ impl Emitter<'_> {
     /// One argument of a call, to parameter `param`.
     pub(crate) fn arg(&mut self, a: &Arg, param: VarId) -> String {
         match a {
+            // A list or map: its own pointer, or a copy made for the call (design D8 of `lists-and-maps`).
+            Arg::Ref(place) if matches!(self.p.place_ty(place), qb64rust_ir::collection_types!()) => {
+                self.coll_ptr(place)
+            }
+            Arg::Temp(v, _) if matches!(v.ty, qb64rust_ir::collection_types!()) => self.coll_temp(v),
             Arg::Ref(place) => {
                 let (from, to) = (self.p.place_ty(place), self.p.var(param).ty);
                 let r = self.place_ref(place);
@@ -290,6 +295,7 @@ impl Emitter<'_> {
             }
             ExprKind::EnumLookup { id, op, arg } => self.enum_lookup(*id, *op, arg),
             ExprKind::CollOp { place, op, args } => self.coll_op_value(place, *op, args),
+            ExprKind::ListLit { .. } => self.coll_value(v),
             ExprKind::Unary { op, operand } => {
                 let x = self.value(operand);
                 match op {

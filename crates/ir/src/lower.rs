@@ -584,6 +584,11 @@ impl<'a> Lowerer<'a> {
                 op: *op,
                 args: args.clone(),
             },
+            sema::StmtKind::ListArray { place, to_array, array } => Op::ListArray {
+                place: place.clone(),
+                to_array: *to_array,
+                array: sema::ArrayRef::Var(*array),
+            },
             sema::StmtKind::MemFill {
                 block,
                 offset,

@@ -4,7 +4,7 @@
 
 use crate::Emitter;
 use crate::names::{c_type, type_word};
-use qb64rust_ir::{CollOp, Expr, Facts, Place, Program, Ty, numeric_types};
+use qb64rust_ir::{AllocMode, CollOp, Expr, ExprKind, Facts, Place, Program, Ty, VarId, numeric_types};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
@@ -59,6 +59,87 @@ pub(crate) fn call(t: Ty, what: &str, n: &str) -> String {
 }
 
 impl Emitter<'_> {
+    /// A whole list or map value, as a `qbr_list*` or `qbr_map*` expression: a place's own (design D3 of
+    /// `lists-and-maps`). The use copies it where a copy is needed.
+    pub(crate) fn coll_value(&mut self, v: &Expr) -> String {
+        match &v.kind {
+            ExprKind::Load(place) => self.coll_ptr(place),
+            // A new list in a `passN` of its own, emptied and filled anew each time it runs (design D16): a comma
+            // expression, so the values are found in order.
+            ExprKind::ListLit { items, .. } => {
+                let n = self.coll_pass(v.ty);
+                let item = c_type(self.p.item_ty(v.ty));
+                let mut parts = vec![format!("qbr_list_reset(&{n},&{})", kind_name(self.p.item_ty(v.ty)))];
+                for e in items {
+                    let x = self.value(e);
+                    parts.push(format!("qbr_list_add_v<{item}>({n},{x})"));
+                }
+                parts.push(n);
+                format!("({})", parts.join(","))
+            }
+            ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Str(_)
+            | ExprKind::Bound { .. }
+            | ExprKind::Address { .. }
+            | ExprKind::Block { .. }
+            | ExprKind::Convert { .. }
+            | ExprKind::Binary { .. }
+            | ExprKind::Unary { .. }
+            | ExprKind::Concat(..)
+            | ExprKind::EnumLookup { .. }
+            | ExprKind::StrCompare { .. }
+            | ExprKind::Choice { .. }
+            | ExprKind::Call { .. }
+            | ExprKind::CallProc { .. }
+            | ExprKind::MemOf { .. }
+            | ExprKind::MemAt { .. }
+            | ExprKind::AddressOf(_)
+            | ExprKind::MemRead { .. }
+            | ExprKind::ArrayBytes(_)
+            | ExprKind::CollOp { .. } => {
+                unreachable!("a list or map value of {:?} (`check::collections`)", v.kind)
+            }
+        }
+    }
+
+    /// A `passN` of the body that holds a list or map of type `t`, made at its first use and held until the code
+    /// that uses it runs again. A procedure frees it when it is left. The main module's is `static`, since a handler
+    /// enters `QBMAIN` again and its declarations with it, and lasts the whole run.
+    fn coll_pass(&mut self, t: Ty) -> String {
+        self.pass += 1;
+        let n = format!("pass{}", self.pass);
+        if self.k == 0 {
+            self.pass_decls.push(format!("static {} {n}=NULL;\n", c_type(t)));
+        } else {
+            self.pass_decls.push(format!("{} {n}=NULL;\n", c_type(t)));
+            self.pass_frees.push(call(t, "free", &n));
+        }
+        n
+    }
+
+    /// A copy of a list or map value for a call (design D8 of `lists-and-maps`), in a `passN` ([`Self::coll_pass`]).
+    /// A literal is already a list of its own.
+    pub(crate) fn coll_temp(&mut self, v: &Expr) -> String {
+        if let ExprKind::ListLit { .. } = v.kind {
+            return self.coll_value(v);
+        }
+        let n = self.coll_pass(v.ty);
+        let from = self.coll_value(v);
+        format!("qbr_{}_temp(&{n},{from})", word(v.ty))
+    }
+
+    /// `to = from` of two lists or maps of one type: a copy of every item (spec `language/collections`, "A list and
+    /// a map are values"). A list assigned to itself is left as it is.
+    pub(crate) fn coll_assign(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        let to = self.coll_ptr(place);
+        let from = self.coll_value(value);
+        out.push(format!("qbr_{}_copy({to},{from});", word(value.ty)));
+        if value.uses_strings(self.p) || place.uses_strings(self.p) {
+            out.push("qbs_cleanup(qbs_tmp_base,0);".into());
+        }
+    }
+
     /// An operation of a list that gives a value (design D6 of `lists-and-maps`), a LONG.
     pub(crate) fn coll_op_value(&mut self, place: &Place, op: CollOp, args: &[Expr]) -> String {
         let l = self.coll_ptr(place);
@@ -107,6 +188,42 @@ impl Emitter<'_> {
             self.release_expr(e);
         }
         if place.uses_strings(self.p) || args.iter().any(|e| e.uses_strings(self.p)) {
+            out.push("qbs_cleanup(qbs_tmp_base,0);".into());
+        }
+    }
+
+    /// `list.ToArray a()` or `list.FromArray a()` (spec `language/collections`, "A list and an array"): the indexes on
+    /// the way to the list, then the copy unless an error is pending. `ToArray` gives the array the bounds 0 to the
+    /// count less one, as `REDIM` does, and copies each item; an empty list erases the array. `FromArray` of an array
+    /// that is not allocated raises error 9 and changes nothing; otherwise the list's items are the elements, in order.
+    pub(crate) fn list_array(&mut self, place: &Place, to_array: bool, array: VarId, out: &mut Vec<String>) {
+        let v = self.p.var(array);
+        let n = self.name(array);
+        out.push("{".into());
+        let l = self.coll_ptr(place);
+        out.push(format!("qbr_list *la_l={l};"));
+        out.push("if (!is_error_pending()){".into());
+        if to_array {
+            out.push("int64 la_n=qbr_list_count(la_l);".into());
+            out.push("if (!la_n){".into());
+            out.push(format!("if ({n}[2]&2){{error(10);}}else{{"));
+            out.extend(self.release(v, &n, true).lines().map(str::to_string));
+            out.push("}".into());
+            out.push("}else{".into());
+            self.allocate_with(v.ty, &n, &[("0".into(), "la_n-1".into())], AllocMode::Redim, out);
+            out.push(format!("if (!is_error_pending()) qbr_list_to(la_l,(char*){n}[0]);"));
+            out.push("}".into());
+        } else {
+            out.push(format!("if (!({n}[2]&1)){{error(9);}}else{{"));
+            out.push(format!(
+                "qbr_list_from(la_l,(const char*){n}[0],{});",
+                crate::decl::count_of(1, &n)
+            ));
+            out.push("}".into());
+        }
+        out.push("}".into());
+        out.push("}".into());
+        if place.uses_strings(self.p) || v.ty == Ty::Str {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
         }
     }

@@ -310,6 +310,9 @@ pub enum SyntaxKind {
     /// An item of a list or a map: `<expr> [ index or key ]` (`names[0]`, `grid[0][1]`, `rows(1)[0]`), in a file
     /// with `COLLECTIONS` on (design D5 of `lists-and-maps`).
     ItemExpr,
+    /// A list literal: `[ value, value ... ]` or `[]`, in a file with `COLLECTIONS` on (design D16 of
+    /// `lists-and-maps`).
+    ListLit,
     ParenExpr,
     PrefixExpr,
     BinExpr,

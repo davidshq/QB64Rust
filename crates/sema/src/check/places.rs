@@ -570,7 +570,7 @@ impl Checker<'_> {
                 || crate::consteval::function_arity(&name).is_some()
         };
         match node {
-            ast::Expr::Literal(_) | ast::Expr::Item(_) => false,
+            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Item(_) => false,
             ast::Expr::Paren(p) => p.inner().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Prefix(p) => p.operand().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Bin(b) => {
@@ -1280,7 +1280,9 @@ impl Checker<'_> {
                 }
                 _ => Spelling::Operator,
             },
-            ast::Expr::Bin(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) => Spelling::Operator,
+            ast::Expr::Bin(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
+                Spelling::Operator
+            }
         }
     }
 
@@ -1869,6 +1871,7 @@ impl Checker<'_> {
                 (place, f.arg_list().is_some(), t)
             }
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
@@ -2038,6 +2041,7 @@ impl Checker<'_> {
                     cur = inner;
                 }
                 ast::Expr::Literal(_)
+                | ast::Expr::List(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -2164,7 +2168,11 @@ impl Checker<'_> {
             }
             ast::Expr::Field(f) => self.field_place(f)?,
             ast::Expr::Item(inner) => self.item_place(inner)?,
-            ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_) => {
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => {
                 return Err(self.store_first(open));
             }
         };
@@ -2234,7 +2242,11 @@ impl Checker<'_> {
             ast::Expr::Field(inner) => self.field_place(inner)?,
             ast::Expr::Item(item) => self.item_place(item)?,
             ast::Expr::NameRef(_) => unreachable!("a member access on a plain name is spelled above"),
-            other @ (ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_)) => {
+            other @ (ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_)) => {
                 return Err(self.unsupported(other.node().span(), "a member of this expression"));
             }
         };
@@ -2512,10 +2524,10 @@ impl Checker<'_> {
         Ok(())
     }
 
-    /// The place of a user type that an expression names where a whole value is taken (the right side of `q = p`,
-    /// the argument for a parameter of a user type): a variable, an element of an array of a user type, or a
-    /// member. `None` for anything else (a number, a call, an expression in parentheses), which is then typed as
-    /// an expression by the caller. A member of another type comes back as its place.
+    /// The place of a user type, a list or a map that an expression names where a whole value is taken (the right
+    /// side of `q = p`, the argument for a parameter of such a type): a variable, an element of an array of a user
+    /// type, or a member. `None` for anything else (a number, a call, an expression in parentheses), which is then
+    /// typed as an expression by the caller. A member of another type comes back as its place.
     pub(super) fn whole_place(&mut self, node: ast::Expr) -> R<Option<Place>> {
         let span = node.node().span();
         match node {
@@ -2527,7 +2539,7 @@ impl Checker<'_> {
                 }
                 let var = self
                     .lookup_var(name, suffix)
-                    .filter(|&v| matches!(self.prog.var(v).ty, Ty::User(_)));
+                    .filter(|&v| matches!(self.prog.var(v).ty, Ty::User(_) | crate::collection_types!()));
                 Ok(var.map(|v| {
                     self.stmt.names.push((SymbolKind::Var(v), t.span));
                     Place::Var(v)
@@ -2546,7 +2558,11 @@ impl Checker<'_> {
             }
             ast::Expr::Field(f) => self.field_place(f).map(Some),
             ast::Expr::Item(i) => self.item_place(i).map(Some),
-            ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_) => Ok(None),
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => Ok(None),
         }
     }
 
@@ -2634,7 +2650,7 @@ impl Checker<'_> {
                     }
                 }
             }
-            ast::Expr::Literal(_) | ast::Expr::Bin(_) | ast::Expr::Item(_) => {
+            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Bin(_) | ast::Expr::Item(_) => {
                 Some(format!("`{word}` takes an array, not a value"))
             }
             ast::Expr::NameRef(_) | ast::Expr::Field(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) => None,
@@ -2677,6 +2693,7 @@ impl Checker<'_> {
         let plain = match args[0] {
             ast::Expr::Field(f) if f.arg_list().is_none() => self.plain_spelled(f)?,
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
@@ -2711,6 +2728,7 @@ impl Checker<'_> {
             (
                 None,
                 other @ (ast::Expr::Literal(_)
+                | ast::Expr::List(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -2919,7 +2937,9 @@ fn only_numbers(node: ast::Expr) -> bool {
         ast::Expr::Paren(p) => p.inner().is_some_and(only_numbers),
         ast::Expr::Prefix(p) => p.operand().is_some_and(only_numbers),
         ast::Expr::Bin(b) => b.lhs().is_some_and(only_numbers) && b.rhs().is_some_and(only_numbers),
-        ast::Expr::NameRef(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) => false,
+        ast::Expr::NameRef(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
+            false
+        }
     }
 }
 
@@ -3069,6 +3089,7 @@ fn constant(e: &Expr) -> Option<Num> {
         | ExprKind::MemRead { .. }
         | ExprKind::EnumLookup { .. }
         | ExprKind::CollOp { .. }
+        | ExprKind::ListLit { .. }
         | ExprKind::ArrayBytes(_) => None,
         ExprKind::Unary { op, operand } => match (op, constant(operand)?) {
             (UnOp::Neg, Num::Float(f)) => Some(Num::Float(-f)),

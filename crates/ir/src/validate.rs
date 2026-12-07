@@ -265,6 +265,7 @@ impl Validator<'_> {
                 self.mem_value(value, owner, at);
             }
             Op::CollOp { place, op, args } => self.coll_op(place, *op, args, owner, at),
+            Op::ListArray { place, array, .. } => self.list_array(place, array, owner, at),
             Op::MemFill {
                 block,
                 offset,
@@ -351,6 +352,7 @@ impl Validator<'_> {
                         | ExprKind::CallProc { .. }
                         | ExprKind::AddressOf(_)
                         | ExprKind::CollOp { .. }
+                        | ExprKind::ListLit { .. }
                         | ExprKind::ArrayBytes(_) => false,
                     };
                     let to = place_ty_checked(self.p, place);
@@ -1345,6 +1347,26 @@ impl Validator<'_> {
                 }
                 self.coll_op(place, *op, args, owner, at);
             }
+            // A list literal: typed its list, each item the list's item type.
+            ExprKind::ListLit { list, items } => {
+                match self.p.lists.get(list.0 as usize) {
+                    Some(&item) if v.ty == Ty::List(*list) => {
+                        // An enum's value is stored as a `LONG`'s.
+                        let held = if let Ty::Enum(_) = item {
+                            Ty::I32
+                        } else {
+                            item.held_value()
+                        };
+                        for e in items.iter().filter(|e| e.ty != held) {
+                            self.problem(format!("{at}: an item of a {item:?} list literal typed {:?}", e.ty));
+                        }
+                    }
+                    Some(_) | None => self.problem(format!("{at}: a list literal of {list:?} typed {:?}", v.ty)),
+                }
+                for e in items {
+                    self.value(e, owner, at);
+                }
+            }
             ExprKind::EnumLookup { id, arg, .. } => {
                 if self.p.enums.get(id.0 as usize).is_none() {
                     self.problem(format!("{at}: a lookup in an enum the program does not have"));
@@ -1491,6 +1513,30 @@ impl Validator<'_> {
                 self.problem(format!("{at}: an argument of {op:?} typed {:?}, not {want:?}", a.ty));
             }
             self.value(a, owner, at);
+        }
+    }
+
+    /// `list.ToArray a()` or `list.FromArray a()`: a list place, and an array of one dimension whose element type
+    /// is the list's item type.
+    fn list_array(&mut self, place: &Place, array: &ArrayRef, owner: Option<ProcId>, at: &At) {
+        self.place(place, owner, at);
+        let Some(coll @ Ty::List(_)) = place_ty_checked(self.p, place) else {
+            self.problem(format!("{at}: ToArray or FromArray of a place that is no list"));
+            return;
+        };
+        let item = self.p.item_ty(coll);
+        let Some((name, dims)) = self.array_ref(array, owner, at, "ToArray") else {
+            return;
+        };
+        if dims != Some(1) {
+            self.problem(format!(
+                "{at}: ToArray or FromArray of {name}, which has {dims:?} dimensions"
+            ));
+        }
+        if self.p.array_ty(array) != item {
+            self.problem(format!(
+                "{at}: ToArray or FromArray of {name}, whose elements are not {item:?}"
+            ));
         }
     }
 

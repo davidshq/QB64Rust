@@ -147,6 +147,7 @@ node_wrapper!(
     ArgList,
     FieldExpr,
     ItemExpr,
+    ListLit,
     ParenExpr,
     PrefixExpr,
     BinExpr,
@@ -1788,6 +1789,7 @@ pub enum Expr<'a> {
     Call(CallExpr<'a>),
     Field(FieldExpr<'a>),
     Item(ItemExpr<'a>),
+    List(ListLit<'a>),
     Paren(ParenExpr<'a>),
     Prefix(PrefixExpr<'a>),
     Bin(BinExpr<'a>),
@@ -1801,6 +1803,7 @@ impl<'a> Expr<'a> {
             SyntaxKind::CallExpr => Expr::Call(CallExpr(node)),
             SyntaxKind::FieldExpr => Expr::Field(FieldExpr(node)),
             SyntaxKind::ItemExpr => Expr::Item(ItemExpr(node)),
+            SyntaxKind::ListLit => Expr::List(ListLit(node)),
             SyntaxKind::ParenExpr => Expr::Paren(ParenExpr(node)),
             SyntaxKind::PrefixExpr => Expr::Prefix(PrefixExpr(node)),
             SyntaxKind::BinExpr => Expr::Bin(BinExpr(node)),
@@ -1815,6 +1818,7 @@ impl<'a> Expr<'a> {
             Expr::Call(x) => x.0,
             Expr::Field(x) => x.0,
             Expr::Item(x) => x.0,
+            Expr::List(x) => x.0,
             Expr::Paren(x) => x.0,
             Expr::Prefix(x) => x.0,
             Expr::Bin(x) => x.0,
@@ -1911,6 +1915,18 @@ impl<'a> ItemExpr<'a> {
     /// The index or key between the brackets.
     pub fn key(self) -> Option<Expr<'a>> {
         self.0.child_nodes().filter_map(Expr::cast).nth(1)
+    }
+
+    /// The `[` token.
+    pub fn open(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == LBracket)
+    }
+}
+
+impl<'a> ListLit<'a> {
+    /// The values between the brackets, in order.
+    pub fn items(self) -> impl Iterator<Item = Expr<'a>> {
+        self.0.child_nodes().filter_map(Expr::cast)
     }
 
     /// The `[` token.

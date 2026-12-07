@@ -1,0 +1,71 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:COLLECTIONS\\nx = []\\nx = [1]\\nx = [[1], [2, 3]]\\nShow [4, 5]\\n\")"
+---
+SourceFile 0..69
+  MetaStmt 0..23
+    Metacommand $EXTENSIONS:COLLECTIONS
+  Newline \x0A
+  AssignStmt 24..30
+    NameRef 24..25
+      Ident x
+    Whitespace  
+    Eq =
+    Whitespace  
+    ListLit 28..30
+      LBracket [
+      RBracket ]
+  Newline \x0A
+  AssignStmt 31..38
+    NameRef 31..32
+      Ident x
+    Whitespace  
+    Eq =
+    Whitespace  
+    ListLit 35..38
+      LBracket [
+      Literal 36..37
+        Number 1
+      RBracket ]
+  Newline \x0A
+  AssignStmt 39..56
+    NameRef 39..40
+      Ident x
+    Whitespace  
+    Eq =
+    Whitespace  
+    ListLit 43..56
+      LBracket [
+      ListLit 44..47
+        LBracket [
+        Literal 45..46
+          Number 1
+        RBracket ]
+      Comma ,
+      Whitespace  
+      ListLit 49..55
+        LBracket [
+        Literal 50..51
+          Number 2
+        Comma ,
+        Whitespace  
+        Literal 53..54
+          Number 3
+        RBracket ]
+      RBracket ]
+  Newline \x0A
+  CallStmt 57..68
+    NameRef 57..61
+      Ident Show
+    Whitespace  
+    ArgList 62..68
+      ListLit 62..68
+        LBracket [
+        Literal 63..64
+          Number 4
+        Comma ,
+        Whitespace  
+        Literal 66..67
+          Number 5
+        RBracket ]
+  Newline \x0A

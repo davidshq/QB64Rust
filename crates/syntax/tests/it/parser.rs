@@ -909,6 +909,43 @@ fn collection_item_accessors() {
     assert!(inner.open().is_some());
 }
 
+/// List literals (design D16 of `lists-and-maps`): empty, one value, nested, and as a SUB's argument.
+#[test]
+fn list_literals() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nx = []\nx = [1]\nx = [[1], [2, 3]]\nShow [4, 5]\n"
+    ));
+}
+
+/// A list literal's values, by its accessor; a map literal is an error at its `:` (design D16).
+#[test]
+fn list_literal_items_and_map_literal() {
+    use qb64rust_syntax::ast::{AssignStmt, Expr, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\nx = [a, b + 1]\n";
+    let program = parse_one(src.as_bytes());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let assign = root.statements().find_map(AssignStmt::cast).unwrap();
+    let text = |n: qb64rust_syntax::tree::Node| &src[n.span().start as usize..n.span().end as usize];
+    let Some(Expr::List(l)) = assign.value() else {
+        panic!("not a list literal");
+    };
+    let items: Vec<&str> = l.items().map(|e| text(e.node())).collect();
+    assert_eq!(items, ["a", "b + 1"]);
+    assert!(l.open().is_some());
+
+    let src = "$EXTENSIONS:COLLECTIONS\nx = [\"a\": 1]\n";
+    let program = parse_one(src.as_bytes());
+    let errors = program.main().diagnostics.list();
+    let at = u32::try_from(src.find(':').unwrap()).unwrap();
+    let at = u32::try_from(src[at as usize + 1..].find(':').unwrap()).unwrap() + at + 1;
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.span.start == at && e.message.contains("map literal")),
+        "{errors:?}"
+    );
+}
+
 /// Each form of `collection_items` with the feature off is an error at its `[` that names the switch (spec
 /// `language/collections`, "Brackets with the feature off").
 #[test]

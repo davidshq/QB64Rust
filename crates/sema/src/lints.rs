@@ -592,6 +592,7 @@ fn expr_tree<'p>(e: &'p Expr, f: &mut impl FnMut(&'p Expr)) {
         }
         ExprKind::MemRead { block, offset, .. } => block.indexes().into_iter().chain([&**offset]).for_each(each),
         ExprKind::CollOp { place, args, .. } => place.indexes().into_iter().chain(args).for_each(each),
+        ExprKind::ListLit { items, .. } => items.iter().for_each(each),
     }
 }
 
@@ -654,6 +655,7 @@ fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
             out.extend(place.indexes());
             out.extend(args);
         }
+        StmtKind::ListArray { place, .. } => out.extend(place.indexes()),
         StmtKind::MemFill {
             block,
             offset,
@@ -969,6 +971,7 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::MemPut { .. }
                 | StmtKind::MemFill { .. }
                 | StmtKind::CollOp { .. }
+                | StmtKind::ListArray { .. }
                 | StmtKind::Assign { .. }
                 | StmtKind::CopyWhole { .. }
                 | StmtKind::Allocate { .. }
@@ -1116,6 +1119,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::MemPut { .. }
         | StmtKind::MemFill { .. }
         | StmtKind::CollOp { .. }
+        | StmtKind::ListArray { .. }
         | StmtKind::Assign { .. }
         | StmtKind::CopyWhole { .. }
         | StmtKind::Allocate { .. }

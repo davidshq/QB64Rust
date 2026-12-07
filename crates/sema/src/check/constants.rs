@@ -462,6 +462,7 @@ impl Checker<'_> {
             ast::Expr::Bin(bin) => self.const_binary(bin),
             ast::Expr::Field(f) => Err(self.field(f)),
             ast::Expr::Item(_) => Err(self.error(span, "a `CONST`'s value is known when compiling: no list's item")),
+            ast::Expr::List(_) => Err(self.error(span, "a `CONST` cannot be a list")),
         }
     }
 

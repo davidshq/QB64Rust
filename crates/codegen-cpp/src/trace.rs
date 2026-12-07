@@ -965,6 +965,8 @@ fn untraced_what(p: &Program, op: &Op) -> String {
         Op::Field { .. } => "FIELD".into(),
         Op::Assign { .. } => "whole value".into(),
         Op::CollOp { op, .. } => format!("{op:?}").to_ascii_uppercase(),
+        Op::ListArray { to_array: true, .. } => "TOARRAY".into(),
+        Op::ListArray { to_array: false, .. } => "FROMARRAY".into(),
         Op::Call { proc, .. } => library_what(p, *proc),
         Op::Builtin { id, .. } => {
             let b = id.get();

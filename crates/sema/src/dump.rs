@@ -296,6 +296,17 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                     expr(p, i, d + 2, out);
                 }
             }
+            StmtKind::ListArray { place, to_array, array } => {
+                let op = if *to_array { "ToArray" } else { "FromArray" };
+                line(
+                    out,
+                    &format!("CollOp {op} {} {}()", place_text(p, place), p.var(*array).name),
+                );
+                if place.has_element() || place.has_item() {
+                    heading(out, "Index");
+                    indexes(p, place, d + 2, out);
+                }
+            }
             StmtKind::CollOp { place, op, args } => {
                 line(out, &format!("CollOp {op:?} {}", place_text(p, place)));
                 if place.has_element() || place.has_item() {
@@ -967,6 +978,12 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
                 expr(p, i, depth + 1, out);
             }
             for e in a {
+                expr(p, e, depth + 1, out);
+            }
+        }
+        ExprKind::ListLit { items, .. } => {
+            writeln!(out, "{pad}ListLit : {types}").unwrap();
+            for e in items {
                 expr(p, e, depth + 1, out);
             }
         }

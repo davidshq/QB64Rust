@@ -4,8 +4,8 @@
 //! statement (`names.Add "Ann"`), a name in an expression (`names.Count`) and a call in one (`names.Find("a")`).
 
 use super::{Checker, R};
-use crate::{Expr, ExprKind, Place, StmtKind, SymbolKind, Ty};
-use qb64rust_base::{Span, show_bytes};
+use crate::{Arg, Expr, ExprKind, Place, StmtKind, SymbolKind, Ty};
+use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::collections::{CollOp, CollRow, Owner, Param, find_op, ops_of};
 use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::Tok;
@@ -82,6 +82,9 @@ impl Checker<'_> {
             return Err(self.error(bad.span(), msg));
         }
         let nodes = self.present_args(stmt.arg_list())?;
+        if let CollOp::ToArray | CollOp::FromArray = named.row.op {
+            return self.list_array(node, named, &nodes);
+        }
         let args = self.coll_args(&named, &nodes, node.span())?;
         self.push(
             node,
@@ -168,9 +171,6 @@ impl Checker<'_> {
                 format!("`{}` compares items, and {what} cannot be compared", row.name),
             ));
         }
-        if matches!(row.op, CollOp::ToArray | CollOp::FromArray) {
-            return Err(self.unsupported(named.at, format!("the operation `{}`", row.name)));
-        }
         if let Ty::Map(_) = ty {
             return Err(self.unsupported(named.at, "an operation of a map"));
         }
@@ -197,6 +197,168 @@ impl Checker<'_> {
             out.push(arg);
         }
         Ok(out)
+    }
+
+    /// The argument for a parameter of the list or map type `pty` (spec `language/collections`, "A collection as an
+    /// argument"; design D8 of `lists-and-maps`): a variable, element or member of the type is passed itself, so the
+    /// procedure changes it; in parentheses, or any other value of the type, a copy made for the call.
+    pub(super) fn coll_arg(&mut self, node: ast::Expr, pty: Ty) -> R<Arg> {
+        let made = to_u32(self.prog.vars.len());
+        let value = self.coll_value(node, pty)?;
+        if !matches!(node, ast::Expr::Paren(_))
+            && let ExprKind::Load(place) = &value.kind
+        {
+            // Task 4.3 copies an item in and back: the procedure may move the list's items under it.
+            if place.has_item() {
+                return Err(self.unsupported(value.span, "a list's item as an argument by reference"));
+            }
+            return Ok(Arg::Ref(place.clone()));
+        }
+        Ok(Arg::Temp(value, made))
+    }
+
+    /// A whole list or map of exactly type `ty`, where a value of it is taken: the right side of an assignment, an
+    /// argument for a parameter of the type (spec `language/collections`, "A list and a map are values"; design D3
+    /// and D8 of `lists-and-maps`). A place of the type in parentheses is the same value; the use makes it a copy.
+    /// Anything else is the error that names the type wanted, and a list or map of another type names both.
+    pub(super) fn coll_value(&mut self, node: ast::Expr, ty: Ty) -> R<Expr> {
+        let span = node.node().span();
+        let inner = super::whole::without_parens(node);
+        if let ast::Expr::List(l) = inner {
+            return self.list_literal(l, ty);
+        }
+        let wanted = self.prog.type_name(ty);
+        match self.whole_place(inner)? {
+            Some(place) if self.prog.place_ty(&place) == ty => Ok(Expr {
+                span,
+                ty,
+                qb: ty,
+                kind: ExprKind::Load(place),
+            }),
+            Some(place) => {
+                let other = self.prog.place_ty(&place);
+                let msg = match other {
+                    crate::collection_types!() => format!(
+                        "a `{wanted}` cannot take a `{}`: the two types must be the same",
+                        self.prog.type_name(other)
+                    ),
+                    crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                        format!("only a `{wanted}` can be stored or passed here")
+                    }
+                };
+                Err(self.error(span, msg))
+            }
+            None => {
+                self.expr(inner)?;
+                Err(self.error(span, format!("only a `{wanted}` can be stored or passed here")))
+            }
+        }
+    }
+}
+
+impl Checker<'_> {
+    /// `list.ToArray a()` or `list.FromArray a()` (spec `language/collections`, "A list and an array"): the
+    /// argument is a whole array of one dimension whose element type is the list's item type, and for `ToArray`
+    /// a dynamic one.
+    fn list_array(&mut self, node: qb64rust_syntax::tree::Node, named: Named, nodes: &[ast::Expr]) -> R<()> {
+        let row = named.row;
+        let to_array = row.op == CollOp::ToArray;
+        let [arg] = nodes[..] else {
+            return Err(self.error(node.span(), format!("`{}` is written `{}`", row.name, row.form)));
+        };
+        let span = arg.node().span();
+        let shown = show_bytes(self.text(span));
+        let Some((array, t)) = self.whole_array(arg) else {
+            self.expr(arg).ok();
+            let msg = format!(
+                "`{}` takes a whole array, written with empty parentheses: `{}`",
+                row.name, row.form
+            );
+            return Err(self.error(span, msg));
+        };
+        self.stmt.names.push((SymbolKind::Var(array), t.span));
+        let item = match self.prog.place_ty(&named.place) {
+            Ty::List(id) => self.prog.lists[id.0 as usize],
+            Ty::Map(id) => self.prog.maps[id.0 as usize].1,
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                unreachable!("an operation of a list or a map")
+            }
+        };
+        let elements = self.prog.var(array).ty;
+        if elements != item {
+            let msg = format!(
+                "`{shown}` is an array of {}, and the list's items are {}",
+                self.prog.a_type_name(elements),
+                self.prog.a_type_name(item)
+            );
+            return Err(self.error(span, msg));
+        }
+        // An item kind that copies records, lists and maps between an array and a list: task 4.1.
+        if let Ty::User(_) | crate::collection_types!() = item {
+            let msg = format!("the operation `{}` of a list of records, lists or maps", row.name);
+            return Err(self.unsupported(named.at, msg));
+        }
+        // An array parameter's count is found after the bodies: this use is one fact about it.
+        let dims = self.settle_dims(array, 1, t, span);
+        if dims != 1 {
+            let msg = format!("`{}` takes an array of one dimension; `{shown}` has {dims}", row.name);
+            return Err(self.error(span, msg));
+        }
+        if to_array && let crate::Shape::Static { .. } = self.prog.var(array).shape {
+            let msg =
+                format!("`ToArray` gives the array new bounds, so `{shown}` must be dynamic: declare it with `REDIM`");
+            return Err(self.error(span, msg));
+        }
+        self.push(
+            node,
+            StmtKind::ListArray {
+                place: named.place,
+                to_array,
+                array,
+            },
+        );
+        Ok(())
+    }
+
+    /// A list literal where a value of type `ty` is taken (spec `language/collections`, "A list literal"; design
+    /// D16 of `lists-and-maps`): each value converted as an assignment to a variable of the item's type converts
+    /// it, and refused where that assignment is. A map has no literal yet.
+    fn list_literal(&mut self, lit: ast::ListLit, ty: Ty) -> R<Expr> {
+        let span = lit.node().span();
+        let at = lit.open().map_or(span, |t| t.span);
+        let id = match ty {
+            Ty::List(id) => id,
+            Ty::Map(_) => {
+                let msg = "a map has no literal yet: store each key with `m[key] = value`";
+                return Err(self.error(at, msg));
+            }
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                unreachable!("a literal where a list or map is taken")
+            }
+        };
+        let item = self.prog.lists[id.0 as usize];
+        let mut items = Vec::new();
+        for node in lit.items() {
+            let value = match item {
+                // A nested literal and a record item: task 4.1 of `lists-and-maps`.
+                Ty::User(_) | crate::collection_types!() => {
+                    let msg = "a record, a list or a map as an item of a list literal";
+                    return Err(self.unsupported(node.node().span(), msg));
+                }
+                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
+                    let value = self.expr_or_enum(node)?;
+                    let span = value.span;
+                    self.assigned(value, item, span)?
+                }
+            };
+            items.push(value);
+        }
+        Ok(Expr {
+            span,
+            ty,
+            qb: ty,
+            kind: ExprKind::ListLit { list: id, items },
+        })
     }
 }
 

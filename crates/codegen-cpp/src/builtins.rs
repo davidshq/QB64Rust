@@ -215,6 +215,17 @@ impl Emitter<'_> {
             // The two places are a group (`order.rs`): when an index of the first one conflicts with the second,
             // the first is held, so that they are found in the order of the call's arguments on every platform
             // (measured, `tests\corpus\slice\s61_member_arrays` line 26; `DIVERGENCES-QB64PE.md` D-054).
+            //
+            // Two lists or maps of one type exchange their contents (design D11 of `lists-and-maps`), not their
+            // pointers: a list parameter is the caller's pointer passed by value, and the caller must see the swap.
+            StmtRule::Swap if matches!(args, [StmtArg::Place(a), _] if matches!(self.p.place_ty(a), qb64rust_ir::collection_types!())) =>
+            {
+                let [StmtArg::Place(a), StmtArg::Place(b)] = args else {
+                    unreachable!("`SWAP` takes two places (`validate`)");
+                };
+                let (x, y) = (self.coll_ptr(a), self.coll_ptr(b));
+                out.push(format!("std::swap(*{x},*{y});"));
+            }
             StmtRule::Swap => {
                 let [StmtArg::Place(a), StmtArg::Place(b)] = args else {
                     unreachable!("`SWAP` takes two places (`validate`)");

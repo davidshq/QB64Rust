@@ -448,6 +448,7 @@ impl Checker<'_> {
             ast::Expr::Call(c) => empty(c.arg_list()),
             ast::Expr::Field(f) => empty(f.arg_list()),
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Item(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Paren(_)
@@ -953,6 +954,7 @@ impl Checker<'_> {
             ast::Expr::Call(c) if c.arg_list().is_some_and(|l| l.args().is_empty()) => c.name().map(|t| (t, false)),
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
@@ -1096,6 +1098,7 @@ impl Checker<'_> {
             ast::Expr::Call(c) if c.arg_list().is_some_and(|l| l.args().is_empty()) => c.name(),
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
@@ -1146,6 +1149,7 @@ impl Checker<'_> {
                 | ExprKind::Choice { .. }
                 | ExprKind::Call { .. }
                 | ExprKind::CollOp { .. }
+                | ExprKind::ListLit { .. }
                 | ExprKind::CallProc { .. } => {
                     return Err(self.error(span, format!("`{name}` needs an array here")));
                 }
@@ -1220,6 +1224,7 @@ impl Checker<'_> {
             ast::Expr::Field(_) | ast::Expr::Item(_) => return Err(expected(self)),
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,

@@ -50,6 +50,9 @@ impl<'a> Emitter<'a> {
                     "ptrszint*"
                 } else if is_qbs(v.ty) {
                     "qbs*"
+                } else if let t @ qb64rust_ir::collection_types!() = v.ty {
+                    // The caller's list or map itself, as a string's `qbs*` (design D8 of `lists-and-maps`).
+                    c_type(t)
                 } else if let Ty::User(_) = v.ty {
                     "void*"
                 } else {
@@ -296,6 +299,7 @@ impl<'a> Emitter<'a> {
         for d in std::mem::take(&mut self.pass_decls) {
             data.push_str(&d);
         }
+        free.push_str(&std::mem::take(&mut self.pass_frees).concat());
         (main, data, free)
     }
 

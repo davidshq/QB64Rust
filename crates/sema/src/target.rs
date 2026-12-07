@@ -260,6 +260,10 @@ impl<'p, 'd> Wasm<'p, 'd> {
                     self.expr(a);
                 }
             }
+            StmtKind::ListArray { place, array, .. } => {
+                self.place(place);
+                self.array(&ArrayRef::Var(*array));
+            }
             StmtKind::MemFill {
                 block,
                 offset,
@@ -590,6 +594,7 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 self.place(place);
                 self.exprs(args);
             }
+            ExprKind::ListLit { items, .. } => self.exprs(items),
             ExprKind::MemOf { of, .. } | ExprKind::AddressOf(of) => self.reference(of),
             ExprKind::MemAt { offset, size } => {
                 self.expr(offset);

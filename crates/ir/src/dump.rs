@@ -389,6 +389,16 @@ fn body(p: &Program, b: &Body, out: &mut String) {
                     let args: Vec<String> = args.iter().map(|a| val(p, a)).collect();
                     writeln!(out, "  CollOp {}.{op:?}({})", place_text(p, place), args.join(", ")).unwrap();
                 }
+                Op::ListArray { place, to_array, array } => {
+                    let op = if *to_array { "ToArray" } else { "FromArray" };
+                    writeln!(
+                        out,
+                        "  CollOp {}.{op}({}())",
+                        place_text(p, place),
+                        array_text(p, array)
+                    )
+                    .unwrap();
+                }
                 Op::Release { array } => {
                     writeln!(out, "  Release {}:{}", array_text(p, array), ty(p, p.array_ty(array))).unwrap();
                 }
@@ -735,6 +745,10 @@ fn val(p: &Program, v: &Expr) -> String {
         ExprKind::CollOp { place, op, args } => {
             let args: Vec<String> = args.iter().map(|a| val(p, a)).collect();
             format!("{}.{op:?}:{}({})", place_text(p, place), ty(p, v.ty), args.join(", "))
+        }
+        ExprKind::ListLit { items, .. } => {
+            let items: Vec<String> = items.iter().map(|a| val(p, a)).collect();
+            format!("List:{}[{}]", ty(p, v.ty), items.join(", "))
         }
         ExprKind::Concat(a, b) => format!("Concat({}, {})", val(p, a), val(p, b)),
         ExprKind::StrCompare { op, lhs, rhs } => format!("StrCompare {op:?}({}, {})", val(p, lhs), val(p, rhs)),

@@ -363,6 +363,15 @@ impl Emitter<'_> {
                 }
             }
             Op::CollOp { place, op, args } => self.coll_op_stmt(place, *op, args, out),
+            Op::ListArray {
+                place,
+                to_array,
+                array: ArrayRef::Var(array),
+            } => self.list_array(place, *to_array, *array, out),
+            Op::ListArray {
+                array: ArrayRef::Member { .. },
+                ..
+            } => unreachable!("ToArray of a member array (`check::collections`)"),
             Op::MemPut { block, offset, value } => {
                 self.mem_put_stmt(block, offset, value, out);
                 let p = self.p;
@@ -438,6 +447,9 @@ impl Emitter<'_> {
     fn assign(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
         if let Ty::User(_) = value.ty {
             return self.store_block(place, value, out);
+        }
+        if let qb64rust_ir::collection_types!() = value.ty {
+            return self.coll_assign(place, value, out);
         }
         let cleanup = value.uses_strings(self.p) || place.uses_strings(self.p);
         self.store(place, is_qbs(value.ty), &mut |e| e.value(value), out);

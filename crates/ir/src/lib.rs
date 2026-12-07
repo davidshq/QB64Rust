@@ -322,6 +322,8 @@ impl Facts for Expr {
             ExprKind::MemRead { .. } => true,
             // A list's index, and memory running out (design D7 of `lists-and-maps`).
             ExprKind::CollOp { .. } => true,
+            // Memory running out as an item is added.
+            ExprKind::ListLit { .. } => true,
         }
     }
 
@@ -354,6 +356,7 @@ impl Facts for Expr {
                 ExprKind::MemAt { offset, size } => offset.uses_strings(p) || size.uses_strings(p),
                 ExprKind::MemRead { block, offset, .. } => block.uses_strings(p) || offset.uses_strings(p),
                 ExprKind::CollOp { place, args, .. } => place.uses_strings(p) || args.iter().any(|a| a.uses_strings(p)),
+                ExprKind::ListLit { items, .. } => items.iter().any(|a| a.uses_strings(p)),
             }
     }
 }
@@ -648,6 +651,13 @@ pub enum Op {
     /// An operation of a list or a map as a statement (design D6 of `lists-and-maps`): the place's indexes and
     /// the arguments in order, then the operation unless an error is pending. Always may raise (design D7).
     CollOp { place: Place, op: CollOp, args: Vec<Expr> },
+    /// `list.ToArray a()` (`to_array`) or `list.FromArray a()`: the place's indexes, then the copy unless an error
+    /// is pending (`sema`'s `StmtKind::ListArray`). `array` is an array variable of one dimension. May raise.
+    ListArray {
+        place: Place,
+        to_array: bool,
+        array: ArrayRef,
+    },
     /// Fill bytes of a memory block with a value's bytes, repeated (`_MEMFILL`): a [`MemValue::Str`] is evaluated
     /// first, then the offset and the count (both `_OFFSET`s); a typed value is an argument of the runtime's call
     /// beside them, evaluated after them, as the old compiler's Windows build does (the crate documentation). The
@@ -816,7 +826,8 @@ impl Op {
             | Op::MemGet { .. }
             | Op::MemPut { .. }
             | Op::MemFill { .. }
-            | Op::CollOp { .. } => true,
+            | Op::CollOp { .. }
+            | Op::ListArray { .. } => true,
             Op::Assign { place, value } => place.may_raise() || value.may_raise(),
             Op::CopyWhole { from, to } => from.may_raise() || to.may_raise(),
             Op::AssignAll(stores) => stores.iter().any(|(_, v)| v.may_raise()),
@@ -914,6 +925,15 @@ impl Op {
             Op::CopyWhole { to, .. } => vec![Store::Whole(to)],
             // The list's or map's items change; tracing them is task 6.3 of `lists-and-maps`.
             Op::CollOp { place, .. } => vec![Store::Bulk(Target::Place(place))],
+            Op::ListArray {
+                place, to_array, array, ..
+            } => {
+                if *to_array {
+                    vec![Store::Bulk(Target::Array(array))]
+                } else {
+                    vec![Store::Bulk(Target::Place(place))]
+                }
+            }
             Op::Call { proc, args } => {
                 if p.proc(*proc).external.is_some() {
                     vec![Store::Address]

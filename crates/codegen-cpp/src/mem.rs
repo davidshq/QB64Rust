@@ -728,6 +728,7 @@ pub(crate) fn stored_expr(v: &Expr) -> &Expr {
         | ExprKind::AddressOf(_)
         | ExprKind::MemRead { .. }
         | ExprKind::CollOp { .. }
+        | ExprKind::ListLit { .. }
         | ExprKind::ArrayBytes(_) => v,
     }
 }

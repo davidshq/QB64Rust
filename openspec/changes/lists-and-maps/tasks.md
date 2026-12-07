@@ -97,23 +97,54 @@ QB64 that QB64pe records (design D15).
   collection"); the frontend snapshot `coll_op_errors`. An item passed by reference is "not supported yet"
   until task 4.3, since the procedure could move the list's items under it. Found on the way: a one-line `IF`
   with `REDIM … AS type ELSE` is refused, an older bug now in `STATUS.md`.
-- [ ] 3.3 Make a list a value (design D3, D8): assignment as a deep copy, the exact-type check, a whole
+- [x] 3.3 Make a list a value (design D3, D8): assignment as a deep copy, the exact-type check, a whole
   list as an argument by reference, a value that is no variable as a temporary, the refusal in `DECLARE
   LIBRARY`, and `SWAP`. Verify: verification programs for "A list and a map are values" and "A collection
   as an argument"; frontend snapshots for their error scenarios.
-- [ ] 3.4 Add the list literal (design D16): `ListLit` in the parser, the expected type passed down to it,
+  *As built:* `coll_value` and `coll_arg` in `check\collections.rs`. A whole list is a value only where one of
+  exactly its type is taken, and is an `Assign` whose value loads the place; the code generator writes
+  `qbr_list_copy`, which leaves a list assigned to itself as it is. A list parameter is the caller's
+  `qbr_list*`. A list in parentheses goes to a `passN` copy, `qbr_list_temp`: a procedure frees it when it
+  is left; in the main module it is `static`, since a handler enters `QBMAIN` again. `SWAP` is `std::swap`
+  of the two lists' contents, not their pointers, since a list parameter's pointer is the caller's passed by
+  value. `verification\v85_d8_list_values`; the frontend snapshot `coll_value_errors`. "A
+  nested list is copied too" needs `copy[0].Add 6`, an operation through an item, so its program comes with
+  task 4.1. The `DECLARE LIBRARY` refusal was already built in task 2.3.
+- [x] 3.4 Add the list literal (design D16): `ListLit` in the parser, the expected type passed down to it,
   and the temporary list in the code generator. Verify: verification programs for each accepted scenario
   of "A list literal" but "A nested literal", which is task 4.1's (its scenario after `IN` is task
   5.1's); frontend snapshots for its error scenarios; unit tests in
   `crates\syntax` for `[]`, `[1]`, `[[1], [2, 3]]` and `["a": 1]`; the parser's fuzz target runs 60 s
   without a panic.
-- [ ] 3.5 Add `ToArray` and `FromArray`. Record with `qb64pe.exe` what `LBOUND` and `UBOUND` give for a
+  *As built:* `ast::Expr::List` and `ExprKind::ListLit`. `coll_value` takes a literal where it takes a list,
+  so an assignment and an argument have it; `Add`, `Insert` and an outer literal take one with the item
+  kinds of task 4.1, and `FOR EACH` with task 5.1. Anywhere else the expression checker refuses it. In C++ it
+  is a comma expression over a `passN` list (`qbr_list_reset`, then one `qbr_list_add_v` per value), so its
+  values are found in order; the `passN` follows the copy for a call of task 3.3. A map literal is refused
+  at its `:`, and the parser skips to the `]`. `verification\v85_d9_list_literal`; the frontend snapshots
+  `coll_literal_errors` and `coll_map_literal_errors`; the parser tests `list_literals` and
+  `list_literal_items_and_map_literal`. The formatter keeps a literal's tokens as written. The fuzz run took
+  219 inputs in 1.6 minutes with no failure.
+- [x] 3.5 Add `ToArray` and `FromArray`. Record with `qb64pe.exe` what `LBOUND` and `UBOUND` give for a
   dynamic array after `ERASE`, and write it into `design.md`, "Open Questions", and the reference page of
   task 3.7. Verify: verification programs for each scenario of "A list and an array"; a frontend snapshot
   for "A static array".
+  *As built:* QB64pe raises error 9 for `LBOUND` and `UBOUND` of a dynamic array after `ERASE`
+  (`verification\v85_b4_erased_bounds`), written into "Open Questions"; the reference page says it in task
+  3.7. The two are a statement kind of their own, `StmtKind::ListArray` and `Op::ListArray`, since an array
+  is no value. `ToArray` emits `REDIM` 0 to the count less one through `allocate_with`, then
+  `qbr_list_to`; an empty list releases the array as `ERASE` does. `FromArray` raises error 9 for an array
+  that is not allocated and leaves the list as it was, else `qbr_list_from`. The spec got two scenarios,
+  "An empty list" and "An array not allocated". A record, list or map item is "not supported yet" until
+  task 4.1. `verification\v85_e1_list_array` covers every scenario but "A static array", and also a string
+  array both ways, a `_FLOAT` list, and a parameter array in a SUB; the frontend snapshot
+  `coll_array_errors` covers "A static array" and the other refusals.
 - [ ] 3.6 Refuse what a list is not used for (design D11). Verify: a frontend snapshot for each statement
   and built-in that "What a list or a map is refused for" and "An item is not every statement's target"
-  name, written from the spec's lists; the program of "A built-in reads an item" prints ` 3 ANN`.
+  name, written from the spec's lists; the program of "A built-in reads an item" prints ` 3 ANN`. Also
+  decide the note under `ToArray` of an array parameter given another number of dimensions: it shows QB64pe's
+  "Cannot change the number of elements an array has!", which QB64pe never gives for `ToArray`
+  (`coll_array_errors`, line 22).
 - [ ] 3.7 Sync the spec `language/collections` into `openspec\specs\`, then write the reference pages
   this group needs: a new chapter `docs\reference\chapters\collections.md` with the rules of group 3,
   which says in one paragraph that `b = a` copies; a new page for `LIST` in `docs\reference\entries\` from
@@ -132,7 +163,9 @@ QB64 that QB64pe records (design D15).
   and the operations `Has`, `Remove`, `Clear`, `Count`, `Keys` and `Values`. Verify: verification programs
   for "A map's values by key", "A map's operations", "A map keeps the order its keys were added in", "A
   key of each kind", "Letter case counts" and "A map of lists"; frontend snapshots for their error
-  scenarios; the copy, argument and refusal programs of tasks 3.3 and 3.6 each get a map case.
+  scenarios; the copy, argument and refusal programs of tasks 3.3 and 3.6 each get a map case. Among them
+  `SWAP` of two maps, one of them a SUB's parameter, as `SwapIn` in `verification\v85_d8_list_values` does
+  for lists.
 - [ ] 4.3 Pass an item to a procedure by copy in and copy back (design D8). Verify: verification programs
   for each scenario of "An item as an argument".
 - [ ] 4.4 Allow a list or a map as a `TYPE` member and as an array's element type (design D4): the owner

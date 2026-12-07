@@ -1,0 +1,7 @@
+error 9 at 10 
+error 9 at 20 
+error 9 at 30 
+error 9 at 40 
+error 9 at 50 
+ 0  1 
+exit=0

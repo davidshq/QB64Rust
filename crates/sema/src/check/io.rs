@@ -543,7 +543,11 @@ impl Checker<'_> {
             ast::Expr::Call(c) => self.call_place(c, Placing::Target)?,
             ast::Expr::Field(f) => self.field_place(f)?,
             ast::Expr::Item(i) => self.item_place(i)?,
-            ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_) => {
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => {
                 return Err(self.error(span, format!("`{what}` needs a variable here")));
             }
         };
@@ -637,10 +641,11 @@ impl Checker<'_> {
             places.push(self.place_operand(super::whole::without_parens(e), "SWAP")?);
         }
         let (ta, tb) = (self.prog.place_ty(&places[0]), self.prog.place_ty(&places[1]));
-        if let (crate::collection_types!(), _) | (_, crate::collection_types!()) = (ta, tb) {
-            return Err(self.unsupported(node.span(), "`SWAP` of a list or a map"));
-        }
         let same = match (ta, tb) {
+            // Two lists or maps of one type exchange their items (spec `language/collections`, "SWAP").
+            (Ty::List(x), Ty::List(y)) => x == y,
+            (Ty::Map(x), Ty::Map(y)) => x == y,
+            (crate::collection_types!(), _) | (_, crate::collection_types!()) => false,
             (Ty::User(x), Ty::User(y)) => x == y,
             (Ty::User(_), _) | (_, Ty::User(_)) => false,
             // Two variables of one enum (spec `language/enums`, "What may be done with an enum value").

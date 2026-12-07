@@ -356,7 +356,8 @@ leaves `FUNCTION Twice (n AS LONG) AS LONG` an error in a file where `AS LIST OF
 
 Each refusal of "What a list or a map is refused for", "An item is not every statement's target" and "An
 operation is used on a place" is one message form, given in `collections.rs` or at the `Ty` arm that
-refuses it. `SWAP` of two lists swaps the two pointers (`check\builtins.rs` and the code generator's `SWAP`).
+refuses it. `SWAP` of two lists swaps their contents, not their pointers, since a list parameter's pointer is
+the caller's passed by value (`check\io.rs` and the code generator's `SWAP`).
 An item as a store target is recognized by `Place::has_item()`, a new method beside `has_element`, at each
 statement that stores into a place other than an assignment.
 
@@ -495,6 +496,8 @@ turns the extension on, or sits in a project whose settings have the group on, a
 
 - What `LBOUND` and `UBOUND` give for the array after `ToArray` of an empty list: the spec says the array
   is released as `ERASE` releases it. Task 3.4 records what QB64pe's dynamic array gives then, and the
-  reference page says it.
+  reference page says it. *Answered by task 3.5:* in QB64pe, `LBOUND` and `UBOUND` of a dynamic array after
+  `ERASE` each raise error 9 (`verification\v85_b4_erased_bounds`). After `ToArray` of an empty list they do
+  the same (`verification\v85_e1_list_array`).
 - Whether the address sanitizer builds libqb in WSL without noise. If it does not, the memory program of
   D15 counts the helper's allocations and frees itself, with a counter compiled in for that test.

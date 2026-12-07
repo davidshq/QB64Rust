@@ -218,6 +218,7 @@ impl Checker<'_> {
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {}
@@ -246,6 +247,7 @@ impl Checker<'_> {
             | ExprKind::AddressOf(_)
             | ExprKind::MemRead { .. }
             | ExprKind::CollOp { .. }
+            | ExprKind::ListLit { .. }
             | ExprKind::ArrayBytes(_) => Ok(Named::Value(e)),
         }
     }
