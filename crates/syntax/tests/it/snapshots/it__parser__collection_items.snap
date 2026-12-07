@@ -1,0 +1,103 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:COLLECTIONS\\nPRINT names[0]\\nPRINT grid[0][1]\\nPRINT rows(1)[0]\\nPRINT people[2].name\\n\\\n         names[0] = x\\npeople[i + 1].age = 3\\n\")"
+---
+SourceFile 0..129
+  MetaStmt 0..23
+    Metacommand $EXTENSIONS:COLLECTIONS
+  Newline \x0A
+  PrintStmt 24..38
+    Ident PRINT
+    Whitespace  
+    ItemExpr 30..38
+      NameRef 30..35
+        Ident names
+      LBracket [
+      Literal 36..37
+        Number 0
+      RBracket ]
+  Newline \x0A
+  PrintStmt 39..55
+    Ident PRINT
+    Whitespace  
+    ItemExpr 45..55
+      ItemExpr 45..52
+        NameRef 45..49
+          Ident grid
+        LBracket [
+        Literal 50..51
+          Number 0
+        RBracket ]
+      LBracket [
+      Literal 53..54
+        Number 1
+      RBracket ]
+  Newline \x0A
+  PrintStmt 56..72
+    Ident PRINT
+    Whitespace  
+    ItemExpr 62..72
+      CallExpr 62..69
+        NameRef 62..66
+          Ident rows
+        ArgList 66..69
+          LParen (
+          Literal 67..68
+            Number 1
+          RParen )
+      LBracket [
+      Literal 70..71
+        Number 0
+      RBracket ]
+  Newline \x0A
+  PrintStmt 73..93
+    Ident PRINT
+    Whitespace  
+    FieldExpr 79..93
+      ItemExpr 79..88
+        NameRef 79..85
+          Ident people
+        LBracket [
+        Literal 86..87
+          Number 2
+        RBracket ]
+      Dot .
+      Ident name
+  Newline \x0A
+  AssignStmt 94..106
+    ItemExpr 94..102
+      NameRef 94..99
+        Ident names
+      LBracket [
+      Literal 100..101
+        Number 0
+      RBracket ]
+    Whitespace  
+    Eq =
+    Whitespace  
+    NameRef 105..106
+      Ident x
+  Newline \x0A
+  AssignStmt 107..128
+    FieldExpr 107..124
+      ItemExpr 107..120
+        NameRef 107..113
+          Ident people
+        LBracket [
+        BinExpr 114..119
+          NameRef 114..115
+            Ident i
+          Whitespace  
+          Plus +
+          Whitespace  
+          Literal 118..119
+            Number 1
+        RBracket ]
+      Dot .
+      Ident age
+    Whitespace  
+    Eq =
+    Whitespace  
+    Literal 127..128
+      Number 3
+  Newline \x0A

@@ -8,11 +8,11 @@ use crate::literal::{self, NumLit};
 use crate::{
     AllocMode, ArrayRef, Join, MemberId, Place, ProcId, ProcKind, Shape, StmtKind, Storage, SymbolKind, Ty, Var, VarId,
 };
+use qb64rust_base::extensions::Feature;
 use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::{Kind, auto_constant, find_any, is_auto_include_name};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast;
-use qb64rust_syntax::is_keyword;
 use qb64rust_syntax::tree::{Element, Node, Tok};
 
 /// The statement a declaration stands in.
@@ -175,8 +175,9 @@ impl Checker<'_> {
             );
             return Err(self.error(t.span, msg));
         }
-        let word_taken =
-            is_keyword(name.as_bytes()) || (name != "WIDTH" && find_any(name.as_bytes()).any(|b| b.musthave.is_none()));
+        // `LIST` passes the keyword check only where `COLLECTIONS` makes it a name; its built-in is QB64pe's stub.
+        let word_taken = self.keyword_at(name, t.span)
+            || (name != "WIDTH" && name != "LIST" && find_any(name.as_bytes()).any(|b| b.musthave.is_none()));
         let with_dollar_taken = suffix == Some(Ty::Str) && find_any(name.as_bytes()).any(|b| b.musthave == Some("$"));
         if with_dollar_taken || (word_taken && (suffix != Some(Ty::Str) || name == "DATA")) {
             Err(self.in_use(t))
@@ -255,17 +256,19 @@ impl Checker<'_> {
                 format!("`{shown}`: a procedure may not have the name of a keyword or a built-in"),
             )
         };
-        if is_keyword(name.as_bytes()) && !name.starts_with('_') && !matches!(suffix, None | Some(Ty::I32)) {
+        let keyword = self.keyword_at(name, t.span);
+        if keyword && !name.starts_with('_') && !matches!(suffix, None | Some(Ty::I32)) {
             return Err(in_use(self));
         }
-        if name.starts_with('_') || is_keyword(name.as_bytes()) {
+        if name.starts_with('_') || keyword {
             return self.reserved(t, name, suffix);
         }
         self.long_dotted_name(t, name)?;
         self.enum_name_taken(t, name)?;
         let kind = if function { Kind::Function } else { Kind::Sub };
         let clash = |b: &qb64rust_builtins::Builtin| b.musthave != Some("$") || suffix == Some(Ty::Str);
-        if find_any(name.as_bytes()).filter(|b| b.kind == kind).any(clash) {
+        // `LIST` reaches here only where `COLLECTIONS` makes it a name; its built-in is QB64pe's stub.
+        if name != "LIST" && find_any(name.as_bytes()).filter(|b| b.kind == kind).any(clash) {
             return Err(in_use(self));
         }
         Ok(())
@@ -288,7 +291,89 @@ impl Checker<'_> {
     /// says which error a name that is no type gives ([`Self::no_type`]).
     pub(super) fn type_of_in(&mut self, a: ast::AsClause, consts: bool, place: AsPlace) -> R<Ty> {
         let span = a.node().span();
-        let words = self.as_words(a);
+        if let Some(c) = a.coll_type() {
+            if matches!(place, AsPlace::Define | AsPlace::MemberRedim) {
+                return Err(self.error(span, "a list or map type cannot stand here"));
+            }
+            return self.coll_type_of(c, consts);
+        }
+        let toks: Vec<Tok> = a.type_words().collect();
+        self.type_of_words(span, &toks, a.size(), consts, place)
+    }
+
+    /// The type of a list or map type clause (design D3 and D4 of `lists-and-maps`): its item type and a map's
+    /// key type, each checked, then interned, so one item type gives one id.
+    fn coll_type_of(&mut self, c: ast::CollType, consts: bool) -> R<Ty> {
+        let span = c.node().span();
+        let item_part = self.need(c.item(), span)?;
+        let item = self.coll_part_type(item_part, consts)?;
+        let item_span = item_part.node().span();
+        match item {
+            // Spec `language/collections`, "What may be an item".
+            Ty::FixedStr(_) => {
+                return Err(self.error(item_span, "an item cannot be a `STRING * n`; use `STRING`"));
+            }
+            Ty::Bit { .. } => return Err(self.error(item_span, "an item cannot be a `_BIT`")),
+            crate::numeric_value_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => {}
+        }
+        if !c.is_map() {
+            return Ok(Ty::List(self.intern_list(item)));
+        }
+        let key_part = self.need(c.key(), span)?;
+        let key = self.coll_part_type(key_part, consts)?;
+        let key_ok = match key {
+            Ty::Str | Ty::Enum(_) => true,
+            Ty::Bit { .. } | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => false,
+            t @ crate::numeric_value_types!() => t.is_int(),
+        };
+        if !key_ok {
+            // Spec `language/collections`, "What may be a key".
+            let shown = self.prog.type_name(key);
+            let msg = format!("a map's key is a `STRING`, an integer type or an enum, not `{shown}`");
+            return Err(self.error(key_part.node().span(), msg));
+        }
+        Ok(Ty::Map(self.intern_map(key, item)))
+    }
+
+    /// The type of a key's or an item's part of a list or map type: a nested one, or type words.
+    fn coll_part_type(&mut self, p: ast::CollPart, consts: bool) -> R<Ty> {
+        if let Some(c) = p.coll_type() {
+            return self.coll_type_of(c, consts);
+        }
+        let toks: Vec<Tok> = p.type_words().collect();
+        self.type_of_words(p.node().span(), &toks, p.size(), consts, AsPlace::Decl)
+    }
+
+    /// The id of the list type of `item`, made if it is new.
+    fn intern_list(&mut self, item: Ty) -> crate::ListId {
+        let i = match self.prog.lists.iter().position(|&t| t == item) {
+            Some(i) => i,
+            None => {
+                self.prog.lists.push(item);
+                self.prog.lists.len() - 1
+            }
+        };
+        crate::ListId(to_u32(i))
+    }
+
+    /// The id of the map type of `key` and `item`, made if it is new.
+    fn intern_map(&mut self, key: Ty, item: Ty) -> crate::MapId {
+        let i = match self.prog.maps.iter().position(|&t| t == (key, item)) {
+            Some(i) => i,
+            None => {
+                self.prog.maps.push((key, item));
+                self.prog.maps.len() - 1
+            }
+        };
+        crate::MapId(to_u32(i))
+    }
+
+    /// [`Self::type_of_in`] for the type words `toks` and the size after `*`, over `span`.
+    fn type_of_words(&mut self, span: Span, toks: &[Tok], size: Option<Tok>, consts: bool, place: AsPlace) -> R<Ty> {
+        let words: Vec<String> = toks.iter().map(|&t| self.word(t)).collect();
+        if let Some(msg) = self.coll_words_error(span, &words) {
+            return Err(self.error(span, msg));
+        }
         let (unsigned, rest) = split_unsigned(&words);
         let text = rest.join(" ");
         if unsigned && text.is_empty() {
@@ -305,7 +390,7 @@ impl Checker<'_> {
         {
             return Err(self.no_type(span, &words, place, NoType::Glued));
         }
-        if let Some(size) = a.size() {
+        if let Some(size) = size {
             return match text.as_str() {
                 "_BIT" => {
                     let width = self.bit_width(size)?;
@@ -340,7 +425,7 @@ impl Checker<'_> {
                 let name = self.prog.enum_of(id).name.clone();
                 return Err(self.error(span, format!("the enum `{name}` cannot be `_UNSIGNED`")));
             }
-            self.enum_type_reference(a);
+            self.enum_type_reference(toks);
             return Ok(Ty::Enum(id));
         }
         if let Some(t) = self.user_type_of(&text) {
@@ -348,7 +433,7 @@ impl Checker<'_> {
                 // Measured: "Type cannot be _UNSIGNED" (`v21_x46_unsigned_user_type`).
                 return Err(self.error(span, format!("`{text}` cannot be `_UNSIGNED`")));
             }
-            self.type_reference(a, t);
+            self.type_reference(toks, t);
             return Ok(t);
         }
         // A `TYPE` block that was not entered (an error or a mark) may define it.
@@ -358,6 +443,30 @@ impl Checker<'_> {
         }
         let kind = if unsigned { NoType::Unsigned } else { NoType::Plain };
         Err(self.no_type(span, &words, place, kind))
+    }
+
+    /// The error of an `AS` clause whose words start as a list's or a map's type but that the parser did not read
+    /// as one (design D2 of `lists-and-maps`): `LIST OF` or `MAP OF` in a file with `COLLECTIONS` off, or `LIST`
+    /// or `MAP` with no `OF` after it where the feature is on. No `TYPE` has a name of two words, so these words
+    /// name no type of the program.
+    fn coll_words_error(&self, span: Span, words: &[String]) -> Option<String> {
+        let first = words.first().filter(|w| *w == "LIST" || *w == "MAP")?;
+        let second = words.get(1)?;
+        let on = self.file_extensions(span.file).is_on(Feature::Collections);
+        let form = if first == "LIST" {
+            "LIST OF type"
+        } else {
+            "MAP OF keytype TO type"
+        };
+        if !on && second == "OF" {
+            Some(format!(
+                "`{first} OF` is a type of the extension `COLLECTIONS`: turn it on with `$EXTENSIONS:COLLECTIONS`"
+            ))
+        } else if on && second != "OF" {
+            Some(format!("expected `OF` after `{first}`: the type is written `{form}`"))
+        } else {
+            None
+        }
     }
 
     /// The error of an `AS` clause that names no type, by where it stands, as measured
@@ -799,6 +908,16 @@ impl Checker<'_> {
                     (None, Some(a)) => self.type_of(a)?,
                 },
             };
+            if crate::owns_heap(&self.prog.types, ty) {
+                if by == Declarer::Common {
+                    // Design D4 of `lists-and-maps`: `COMMON` passes bytes, which a list's are not.
+                    return Err(self.error(name_tok.span, "a list or a map cannot be in `COMMON`"));
+                }
+                if item.bounds().is_some() {
+                    // Task 4.4 of `lists-and-maps`.
+                    return Err(self.unsupported(name_tok.span, "an array of lists or maps"));
+                }
+            }
             if by == Declarer::Common && crate::owns_desc(&self.prog.types, ty) {
                 // Measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays", for
                 // a variable at the statement and for an array at no line (`verification\v35_x39`, `x63`).

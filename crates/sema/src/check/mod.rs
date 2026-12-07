@@ -10,6 +10,7 @@ mod arraycopy;
 mod auto;
 mod blocks;
 mod builtins;
+mod collections;
 mod constants;
 mod decl;
 mod embed;
@@ -2295,6 +2296,9 @@ impl Checker<'_> {
                     return Ok(());
                 }
                 let (name, suffix) = self.split_var_name(t)?;
+                if let Some(named) = self.coll_op_named(t, &name, suffix)? {
+                    return Err(self.coll_op_assigned(named));
+                }
                 match self.dotted(t, &name, suffix)? {
                     Some(place) => place,
                     None => {
@@ -2327,6 +2331,7 @@ impl Checker<'_> {
             }
             ast::Expr::Call(c) => self.call_place(c, Placing::Store)?,
             ast::Expr::Field(f) => self.field_place(f)?,
+            ast::Expr::Item(i) => self.item_place(i)?,
             e @ (ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_)) => {
                 return Err(self.error(e.node().span(), "cannot assign to this expression"));
             }
@@ -2430,7 +2435,8 @@ impl Checker<'_> {
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)
-            | ast::Expr::Field(_) => None,
+            | ast::Expr::Field(_)
+            | ast::Expr::Item(_) => None,
         };
         name.is_some_and(|t| self.word(t) == word)
     }

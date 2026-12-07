@@ -1,0 +1,5 @@
+
+Unknown type
+Caused by (or after):DIM A AS LIST OF STRING
+LINE 5:DIM a AS LIST OF STRING
+exit=1

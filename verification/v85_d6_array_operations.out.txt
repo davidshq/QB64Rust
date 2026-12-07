@@ -1,0 +1,4 @@
+ 3 
+Apple fig pear
+-1  0  2.5  2.5 
+exit=0

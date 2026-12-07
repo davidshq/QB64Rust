@@ -283,6 +283,11 @@ fn primary(p: &mut Parser) -> Option<u32> {
             p.error(format!("expected a value before the operator `{word}`"));
             None
         }
+        // A list literal (task 3.4 of `lists-and-maps`); with the feature off the bracket's error.
+        Some(LBracket) if !p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) => {
+            brackets_off(p);
+            None
+        }
         _ => {
             p.syntax_error("expected an expression");
             None
@@ -313,14 +318,19 @@ pub(super) fn note_url_name(p: &mut Parser) {
     }
 }
 
-/// Member accesses after the operand that started at `cp`, of height `height`: each `. name [(args)]` wraps what
-/// came before in a `FieldExpr`. The lexer gives a `Dot` only after `)` or a member name. Returns the new height,
-/// or `None` after an error. The operand's place must be counted in `expr_nesting`.
+/// Member accesses and items after the operand that started at `cp`, of height `height`: each `. name [(args)]`
+/// wraps what came before in a `FieldExpr`, each `[key]` in an `ItemExpr`, in any order (`grid[0][1]`,
+/// `people[2].name`). The lexer gives a `Dot` only after `)`, `]` or a member name. Returns the new height, or
+/// `None` after an error. The operand's place must be counted in `expr_nesting`.
 pub(super) fn fields(p: &mut Parser, cp: Checkpoint, mut height: u32) -> Option<u32> {
-    while p.at(Dot) {
-        // The `FieldExpr` takes the operand's place, one level higher.
+    while p.at(Dot) || p.at(LBracket) {
+        // The node takes the operand's place, one level higher.
         if !p.within_expr_depth(height) {
             return None;
+        }
+        if p.at(LBracket) {
+            height = item(p, cp, height)?;
+            continue;
         }
         p.builder.start_node_at(cp, FieldExpr);
         p.bump(); // .
@@ -338,6 +348,30 @@ pub(super) fn fields(p: &mut Parser, cp: Checkpoint, mut height: u32) -> Option<
         height += 1;
     }
     Some(height)
+}
+
+/// The error at a `[` in a file with `COLLECTIONS` off; QB64pe reads no bracket outside a string or a comment
+/// ("Unexpected character on line", `verification\v85_a7`, `a8`).
+pub(super) fn brackets_off(p: &mut Parser) {
+    p.error("square brackets need lists and maps: turn them on with `$EXTENSIONS:COLLECTIONS`");
+}
+
+/// `[key]` after the operand that started at `cp`, of height `height`, as an `ItemExpr` (design D5 of
+/// `lists-and-maps`). Returns the new height, or `None` after an error.
+fn item(p: &mut Parser, cp: Checkpoint, height: u32) -> Option<u32> {
+    if !p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
+        brackets_off(p);
+        return None;
+    }
+    p.builder.start_node_at(cp, ItemExpr);
+    p.bump(); // [
+    // The key sits one level below the `ItemExpr`.
+    p.expr_nesting += 1;
+    let key = expr_bp(p, 0);
+    p.expr_nesting -= 1;
+    let ok = key.is_some() && p.expect(RBracket, "`]`");
+    p.finish_node();
+    ok.then(|| height.max(key.unwrap_or(0)) + 1)
 }
 
 /// The type names a built-in may take as an argument (`VAL(s, _UNSIGNED _INTEGER64)`, `_MEMGET(m, o, LONG)`,

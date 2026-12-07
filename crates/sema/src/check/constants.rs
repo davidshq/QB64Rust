@@ -15,7 +15,6 @@ use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::{find_any, find_function_form};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast;
-use qb64rust_syntax::is_keyword;
 use qb64rust_syntax::tree::Tok;
 
 impl Checker<'_> {
@@ -39,7 +38,7 @@ impl Checker<'_> {
             }
             if !matches!(suffix, None | Some(Ty::I32))
                 && !name.starts_with('_')
-                && (is_keyword(name.as_bytes()) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
+                && (self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
             {
                 // Unlike a variable's, a constant's name is looked up without its suffix: a keyword, or a built-in
                 // without a required suffix, is taken whatever the suffix (`qb64pe.bas` 2651–2692; measured,
@@ -462,6 +461,7 @@ impl Checker<'_> {
             }
             ast::Expr::Bin(bin) => self.const_binary(bin),
             ast::Expr::Field(f) => Err(self.field(f)),
+            ast::Expr::Item(_) => Err(self.error(span, "a `CONST`'s value is known when compiling: no list's item")),
         }
     }
 

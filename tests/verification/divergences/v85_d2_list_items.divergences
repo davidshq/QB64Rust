@@ -1,0 +1,1 @@
+D-085  # collections: judged by diverged/v85_d2_list_items.out.txt, reviewed against spec language/collections and its array twin v85_d3 (the same lines, but line 20 reads the zero value where the array reads its first element, design D7)

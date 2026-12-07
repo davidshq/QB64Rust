@@ -80,6 +80,11 @@ impl Checker<'_> {
                     return self.load(Place::Var(id), span, use_);
                 }
                 self.gl_routine_named(&name, suffix, false, t)?;
+                // A list's or a map's operation, before a FUNCTION of the dotted name (design D6 of
+                // `lists-and-maps`).
+                if let Some(named) = self.coll_op_named(t, &name, suffix)? {
+                    return self.coll_op_value(named, None, span);
+                }
                 if self.local_record_head(&name)
                     && let Some(place) = self.dotted(t, &name, suffix)?
                 {
@@ -133,6 +138,10 @@ impl Checker<'_> {
                     return self.call_function(p, t, suffix, field.arg_list(), span);
                 }
                 let place = self.field_place(field)?;
+                self.load(place, span, use_)
+            }
+            ast::Expr::Item(item) => {
+                let place = self.item_place(item)?;
                 self.load(place, span, use_)
             }
         }
@@ -401,6 +410,9 @@ impl Checker<'_> {
             None => self.split_name(name_tok)?,
         };
         self.gl_routine_named(&proc_name, suffix, true, name_tok)?;
+        if let Some(named) = self.coll_op_named(name_tok, &proc_name, suffix)? {
+            return self.coll_op_value(named, node.arg_list(), span);
+        }
         // `Words.Tidy(1)` with a local record `Words`: an element of its member array, in the order `v83_c4` measured
         // for the name without parentheses (this form is not measured).
         if self.local_record_head(&proc_name)

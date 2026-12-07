@@ -331,6 +331,12 @@ impl Ctx<'_> {
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.expr(from),
             // A lookup that fails raises error 5, as a built-in does.
             ExprKind::EnumLookup { arg, .. } => self.expr(arg).join(Class::RAISES),
+            // It reads the list, and raises when memory runs out, as a built-in does (design D7 of `lists-and-maps`).
+            ExprKind::CollOp { place, args, .. } => self
+                .place(place)
+                .join(all(&mut args.iter()))
+                .join(Class::READS)
+                .join(Class::RAISES),
             ExprKind::Binary { op, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
@@ -395,6 +401,12 @@ impl Ctx<'_> {
                 .join(self.index())
                 .join(Class::READS),
             Place::Member { base, .. } => self.place(base),
+            // A list's index is checked as an element's is (design D7 of `lists-and-maps`).
+            Place::Item { base, key } => self
+                .place(base)
+                .join(self.expr(key))
+                .join(self.index())
+                .join(Class::READS),
         }
     }
 
@@ -564,6 +576,13 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
             }
             parts.push(expr_part(cx, offset));
         }
+        // `qbr_list_find_v<T>(list,value)`: the list's place, then the value.
+        ExprKind::CollOp { place, args, .. } => {
+            if !place.indexes().is_empty() {
+                parts.push(Part::Place(place));
+            }
+            parts.extend(args.iter().map(|a| expr_part(cx, a)));
+        }
     }
     if parts.len() < 2 { Vec::new() } else { parts }
 }
@@ -672,14 +691,17 @@ pub(crate) fn op_group<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         | Op::CallAbsolute { .. }
         // The offset into `tmp_long` first, then the copy; unchecked, an assignment, whose value C++ evaluates first.
         | Op::MemGet { .. }
-        | Op::MemPut { .. } => {}
+        | Op::MemPut { .. }
+        // Each index and argument into a temporary of its own, in order (`stmt.rs`, `coll_op_stmt`).
+        | Op::CollOp { .. } => {}
         // Into an element, a number or a string: the index is a statement of its own, written first
         // (`verification\v69_j_assign`). Through a member with an index on the way: a string runs the index first
         // too; a number is one C++ assignment, whose value C++20 evaluates first on both platforms, and the indexes
         // in the target are a group of their own (`flat_index`). A string into a variable or a member of one:
         // `qbs_set(target,value)`.
+        // Into a list's item: separate statements of their own (`store_item`).
         Op::Assign { place, value } => {
-            if is_qbs(value.ty) && !place.has_element() {
+            if is_qbs(value.ty) && !place.has_element() && !place.has_item() {
                 parts.push(Part::Place(place));
                 parts.push(expr_part(cx, value));
             }
@@ -860,7 +882,7 @@ impl<'a> Emitter<'a> {
                             HeldPlace::Flat(name)
                         }
                         Place::Var(_) => unreachable!("a variable is found without evaluating anything"),
-                        Place::Element { .. } | Place::Member { .. } => {
+                        Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
                             let bytes = self.bytes_of(place);
                             let name = self.seq_temp("char*");
                             out.push(format!("{name}={bytes}"));
@@ -911,6 +933,23 @@ impl<'a> Emitter<'a> {
             };
             assert!(used != Some(false), "a held part was not found by its writer: {part:?}");
         }
+    }
+
+    /// Holds `e` in `name` until [`Self::release_expr`]: a store into a list's item finds its place twice from
+    /// the same keys (`stmt.rs`, `store_item`).
+    pub(crate) fn hold_expr_as(&mut self, e: &Expr, name: String) {
+        self.held_exprs.insert(
+            std::ptr::from_ref(e),
+            Hold {
+                what: name,
+                used: false,
+            },
+        );
+    }
+
+    /// Ends a hold of [`Self::hold_expr_as`].
+    pub(crate) fn release_expr(&mut self, e: &Expr) {
+        self.held_exprs.remove(&std::ptr::from_ref(e));
     }
 
     /// The temporary that holds `e`, when it is held.

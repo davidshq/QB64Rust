@@ -45,13 +45,17 @@ pub enum SyntaxKind {
     Ne,
     LParen,
     RParen,
+    /// `[` and `]`: an item of a list or a map (`names[0]`), in every file; the parser refuses them where
+    /// `COLLECTIONS` is off (design D5 of `lists-and-maps`).
+    LBracket,
+    RBracket,
     Comma,
     Semicolon,
     Colon,
     /// `?`, short for `PRINT`.
     Question,
     Hash,
-    /// `.` of member access (`a(1).b`): after `)` or a member name, followed (blanks allowed) by a name. Elsewhere
+    /// `.` of member access (`a(1).b`): after `)`, `]` or a member name, followed (blanks allowed) by a name. Elsewhere
     /// a dot is part of a name (`a.b`) or a number.
     Dot,
     /// The items of a `DATA` statement, raw: everything after `DATA` and its blanks up to the line end or a `:`
@@ -109,8 +113,15 @@ pub enum SyntaxKind {
     /// A declared name written with blanks around its dots (`DIM a . b`, `SUB a . b`): `Ident (Dot Ident)+`, which
     /// the old compiler reads as the name `a.b` (design D7 of `m4-names-implicit-arrays`).
     SpacedName,
-    /// `AS <type words>`; in a `TypeField` also `* <size>` (`AS STRING * 8`).
+    /// `AS <type words>`; in a `TypeField` also `* <size>` (`AS STRING * 8`). With `COLLECTIONS` on, `AS` and a
+    /// `CollType`.
     AsClause,
+    /// `LIST OF part` or `MAP OF part TO part`, in a file with the extension `COLLECTIONS` on (spec
+    /// `language/collections`, design D2 of `lists-and-maps`): a `CollPart` for the item, and for a map one for
+    /// the key before it.
+    CollType,
+    /// A key's or an item's type in a `CollType`: a nested `CollType`, or type words and `* size`.
+    CollPart,
     AssignStmt,
     EndStmt,
     /// `SYSTEM [code]` (`EndStmt` likewise: `END [code]`).
@@ -296,6 +307,9 @@ pub enum SyntaxKind {
     TypeArg,
     /// Member access after an index, call or other member: `<expr> . name [(args)]` (`a(1).b`, `a(1).b(2).c`).
     FieldExpr,
+    /// An item of a list or a map: `<expr> [ index or key ]` (`names[0]`, `grid[0][1]`, `rows(1)[0]`), in a file
+    /// with `COLLECTIONS` on (design D5 of `lists-and-maps`).
+    ItemExpr,
     ParenExpr,
     PrefixExpr,
     BinExpr,

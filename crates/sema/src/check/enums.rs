@@ -318,7 +318,7 @@ impl<'a> Checker<'a> {
                     _ => return Err(FORM.to_string()),
                 }
             }
-            ast::Expr::Call(_) | ast::Expr::Field(_) => return Err(FORM.to_string()),
+            ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) => return Err(FORM.to_string()),
         };
         i64::try_from(v).map_err(|_| "a member's value is too large".to_string())
     }
@@ -427,6 +427,12 @@ impl<'a> Checker<'a> {
             .map_or(Extensions::OFF, |t| t.extensions)
     }
 
+    /// Whether `name` is a reserved word where `span` stands, by its file's extensions
+    /// ([`qb64rust_syntax::is_keyword_in`]: `LIST` is a name where `COLLECTIONS` is on).
+    pub(super) fn keyword_at(&self, name: &str, span: qb64rust_base::Span) -> bool {
+        qb64rust_syntax::is_keyword_in(name.as_bytes(), self.file_extensions(span.file))
+    }
+
     /// The error of a statement `ENUM name` or `_ENUM name` in a file where that word is none (spec
     /// `language/enums`, "ENUM where it is no word of the language"): it names the `$EXTENSIONS` line that turns
     /// the word on, or the word the file's spelling has.
@@ -449,8 +455,8 @@ impl<'a> Checker<'a> {
     }
 
     /// Records the enum an `AS` clause names as a reference of its symbol, at the clause's type word.
-    pub(super) fn enum_type_reference(&mut self, a: ast::AsClause) {
-        if let Some(t) = a.type_words().next() {
+    pub(super) fn enum_type_reference(&mut self, words: &[qb64rust_syntax::tree::Tok]) {
+        if let Some(&t) = words.first() {
             let upper = show_bytes(self.text(t.span)).to_ascii_uppercase();
             if let Some(id) = self.enum_named(&upper) {
                 self.stmt.names.push((crate::SymbolKind::Enum(id), t.span));

@@ -1,0 +1,15 @@
+ 3 abc
+ 2 c
+err 9 erl 10 
+count 2 
+err 9 erl 20 
+count 2 
+ 0 
+ 0 -1 -1  0 
+aba
+Apple fig pear
+ 3  2  1 
+-1  0  2.5  2.5  2 
+ 3 -2  1.5  1.5  1 
+ 1 
+exit=0

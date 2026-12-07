@@ -52,6 +52,8 @@ node_wrapper!(
     DimStmt,
     DimItem,
     AsClause,
+    CollType,
+    CollPart,
     AssignStmt,
     EndStmt,
     SystemStmt,
@@ -144,6 +146,7 @@ node_wrapper!(
     CallExpr,
     ArgList,
     FieldExpr,
+    ItemExpr,
     ParenExpr,
     PrefixExpr,
     BinExpr,
@@ -1706,6 +1709,53 @@ impl<'a> AsClause<'a> {
     pub fn size(self) -> Option<Tok> {
         self.0.child_tokens().skip_while(|t| t.kind != Star).nth(1)
     }
+
+    /// The list or map type after `AS`, in a file with `COLLECTIONS` on (`AS LIST OF STRING`).
+    pub fn coll_type(self) -> Option<CollType<'a>> {
+        child(self.0, CollType::cast)
+    }
+}
+
+impl<'a> CollType<'a> {
+    /// Whether the type is a map (`MAP OF … TO …`): it has a key and an item. Else it is a list. A `MAP OF x` with
+    /// no `TO` has one part and a parse error, and reads as a list here.
+    pub fn is_map(self) -> bool {
+        self.0.child_nodes().filter_map(CollPart::cast).count() == 2
+    }
+
+    /// The key's type of a map: its first part. `None` for a list.
+    pub fn key(self) -> Option<CollPart<'a>> {
+        if !self.is_map() {
+            return None;
+        }
+        self.0.child_nodes().find_map(CollPart::cast)
+    }
+
+    /// The items' type: a list's only part, a map's second.
+    pub fn item(self) -> Option<CollPart<'a>> {
+        let skip = usize::from(self.is_map());
+        self.0.child_nodes().filter_map(CollPart::cast).nth(skip)
+    }
+}
+
+impl<'a> CollPart<'a> {
+    /// A nested list or map type (`LIST OF LIST OF LONG`).
+    pub fn coll_type(self) -> Option<CollType<'a>> {
+        child(self.0, CollType::cast)
+    }
+
+    /// The type words, when the part is no nested type (`STRING`, or `_UNSIGNED` `LONG`).
+    pub fn type_words(self) -> impl Iterator<Item = Tok> + 'a {
+        self.0
+            .child_tokens()
+            .take_while(|t| t.kind != Star)
+            .filter(|t| t.kind == Ident)
+    }
+
+    /// The size after `*` (`4` in `LIST OF STRING * 4`, which `sema` refuses).
+    pub fn size(self) -> Option<Tok> {
+        self.0.child_tokens().skip_while(|t| t.kind != Star).nth(1)
+    }
 }
 
 impl<'a> AssignStmt<'a> {
@@ -1737,6 +1787,7 @@ pub enum Expr<'a> {
     NameRef(NameRef<'a>),
     Call(CallExpr<'a>),
     Field(FieldExpr<'a>),
+    Item(ItemExpr<'a>),
     Paren(ParenExpr<'a>),
     Prefix(PrefixExpr<'a>),
     Bin(BinExpr<'a>),
@@ -1749,6 +1800,7 @@ impl<'a> Expr<'a> {
             SyntaxKind::NameRef => Expr::NameRef(NameRef(node)),
             SyntaxKind::CallExpr => Expr::Call(CallExpr(node)),
             SyntaxKind::FieldExpr => Expr::Field(FieldExpr(node)),
+            SyntaxKind::ItemExpr => Expr::Item(ItemExpr(node)),
             SyntaxKind::ParenExpr => Expr::Paren(ParenExpr(node)),
             SyntaxKind::PrefixExpr => Expr::Prefix(PrefixExpr(node)),
             SyntaxKind::BinExpr => Expr::Bin(BinExpr(node)),
@@ -1762,6 +1814,7 @@ impl<'a> Expr<'a> {
             Expr::NameRef(x) => x.0,
             Expr::Call(x) => x.0,
             Expr::Field(x) => x.0,
+            Expr::Item(x) => x.0,
             Expr::Paren(x) => x.0,
             Expr::Prefix(x) => x.0,
             Expr::Bin(x) => x.0,
@@ -1846,6 +1899,23 @@ impl<'a> FieldExpr<'a> {
     /// The index of an array member (`(2)` in `a(1).b(2)`).
     pub fn arg_list(self) -> Option<ArgList<'a>> {
         child(self.0, ArgList::cast)
+    }
+}
+
+impl<'a> ItemExpr<'a> {
+    /// The expression whose item is taken (`grid[0]` in `grid[0][1]`).
+    pub fn base(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
+    }
+
+    /// The index or key between the brackets.
+    pub fn key(self) -> Option<Expr<'a>> {
+        self.0.child_nodes().filter_map(Expr::cast).nth(1)
+    }
+
+    /// The `[` token.
+    pub fn open(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == LBracket)
     }
 }
 

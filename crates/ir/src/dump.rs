@@ -385,6 +385,10 @@ fn body(p: &Program, b: &Body, out: &mut String) {
                 Op::Clear { array } => {
                     writeln!(out, "  Clear {}:{}", array_text(p, array), ty(p, p.array_ty(array))).unwrap();
                 }
+                Op::CollOp { place, op, args } => {
+                    let args: Vec<String> = args.iter().map(|a| val(p, a)).collect();
+                    writeln!(out, "  CollOp {}.{op:?}({})", place_text(p, place), args.join(", ")).unwrap();
+                }
                 Op::Release { array } => {
                     writeln!(out, "  Release {}:{}", array_text(p, array), ty(p, p.array_ty(array))).unwrap();
                 }
@@ -608,6 +612,11 @@ fn ty(p: &Program, t: Ty) -> String {
         Ty::Bit { width, signed: false } => format!("UBit{width}"),
         crate::numeric_value_types!() | Ty::Str | Ty::Enum(_) => format!("{t:?}"),
         Ty::FixedStr(n) => format!("Str*{n}"),
+        Ty::List(id) => format!("List<{}>", ty(p, p.lists[id.0 as usize])),
+        Ty::Map(id) => {
+            let (k, v) = p.maps[id.0 as usize];
+            format!("Map<{},{}>", ty(p, k), ty(p, v))
+        }
     }
 }
 
@@ -623,6 +632,7 @@ fn place_text(p: &Program, place: &Place) -> String {
             let m = &p.member(p.place_ty(base), *member).name;
             format!("{}.{m}", place_text(p, base))
         }
+        Place::Item { base, key } => format!("{}[{}]", place_text(p, base), val(p, key)),
     }
 }
 
@@ -722,6 +732,10 @@ fn val(p: &Program, v: &Expr) -> String {
         }
         ExprKind::Unary { op, operand } => format!("{op:?}:{}({})", ty(p, v.ty), val(p, operand)),
         ExprKind::EnumLookup { id, op, arg } => format!("Enum{op:?}[{}]:{}({})", id.0, ty(p, v.ty), val(p, arg)),
+        ExprKind::CollOp { place, op, args } => {
+            let args: Vec<String> = args.iter().map(|a| val(p, a)).collect();
+            format!("{}.{op:?}:{}({})", place_text(p, place), ty(p, v.ty), args.join(", "))
+        }
         ExprKind::Concat(a, b) => format!("Concat({}, {})", val(p, a), val(p, b)),
         ExprKind::StrCompare { op, lhs, rhs } => format!("StrCompare {op:?}({}, {})", val(p, lhs), val(p, rhs)),
         ExprKind::Choice { condition, then, else_ } => format!(

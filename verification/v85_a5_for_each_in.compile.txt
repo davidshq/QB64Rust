@@ -1,0 +1,5 @@
+
+Expected FOR name = start TO end
+Caused by (or after):FOR EACH N IN A
+LINE 6:FOR EACH n IN a
+exit=1

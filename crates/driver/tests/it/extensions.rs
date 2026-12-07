@@ -131,7 +131,9 @@ fn a_bad_extensions_table() {
     let (code, out) = check(d.path(), &[]);
     assert_eq!(code, Some(1), "{out}");
     assert!(
-        out.contains("qb64rust.toml:2: unknown extension `enums`; the extensions are `enum`, `modules`, `qb64rust`"),
+        out.contains(
+            "qb64rust.toml:2: unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `qb64rust`"
+        ),
         "{out}"
     );
 }

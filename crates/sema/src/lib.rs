@@ -36,6 +36,7 @@ pub use target::{WASM_PARTS_NOT_YET, WASM_UNAVAILABLE, check_target};
 
 use qb64rust_base::{FileId, Span};
 use qb64rust_builtins::BuiltinId;
+pub use qb64rust_builtins::collections::CollOp;
 
 /// A type (design D3 of `m2-numeric-types`). It has no order: what a rule needs to know about a type it asks
 /// through [`Ty::int_bits`], [`Ty::is_signed`], [`Ty::is_unsigned`], [`Ty::float_rank`] and [`Ty::storage`].
@@ -84,6 +85,11 @@ pub enum Ty {
     /// value is stored as a `LONG`. It is neither a number nor a string to the checker, and the IR never holds
     /// it: the lowering makes it [`Ty::I32`].
     Enum(EnumId),
+    /// `LIST OF type` ([`Program::lists`]), design D3 of `lists-and-maps`: a value of its own, copied on
+    /// assignment, held by one pointer in its place.
+    List(ListId),
+    /// `MAP OF keytype TO type` ([`Program::maps`]).
+    Map(MapId),
 }
 
 impl Ty {
@@ -111,6 +117,7 @@ impl Ty {
             Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => Some(64),
             Ty::Bit { width, .. } => Some(if width <= 32 { 32 } else { 64 }),
             Ty::F32 | Ty::F64 | Ty::F80 | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => None,
+            crate::collection_types!() => None,
         }
     }
 
@@ -136,7 +143,8 @@ impl Ty {
             | Ty::Str
             | Ty::FixedStr(_)
             | Ty::User(_)
-            | Ty::Enum(_) => self.int_bits(),
+            | Ty::Enum(_)
+            | crate::collection_types!() => self.int_bits(),
         }
     }
 
@@ -161,7 +169,8 @@ impl Ty {
             | Ty::Str
             | Ty::FixedStr(_)
             | Ty::User(_)
-            | Ty::Enum(_) => false,
+            | Ty::Enum(_)
+            | crate::collection_types!() => false,
         }
     }
 
@@ -185,7 +194,8 @@ impl Ty {
             | Ty::Str
             | Ty::FixedStr(_)
             | Ty::User(_)
-            | Ty::Enum(_) => None,
+            | Ty::Enum(_)
+            | crate::collection_types!() => None,
         }
     }
 
@@ -220,7 +230,9 @@ impl Ty {
             // An enum's value is held as a `LONG`; its expression is believed of the enum (design D7 of
             // `extensions-switch-enum`, as built).
             Ty::Enum(_) => Ty::I32,
-            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self,
+            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => {
+                self
+            }
         }
     }
 
@@ -233,7 +245,9 @@ impl Ty {
     pub fn held_value(self) -> Ty {
         match self {
             Ty::FixedStr(_) => Ty::Str,
-            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) => self.storage(),
+            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => {
+                self.storage()
+            }
         }
     }
 
@@ -242,7 +256,7 @@ impl Ty {
     pub fn believed_value(self) -> Ty {
         match self {
             Ty::FixedStr(_) => Ty::Str,
-            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) => self,
+            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => self,
         }
     }
 
@@ -257,7 +271,12 @@ impl Ty {
     pub fn printed(self) -> Ty {
         match self {
             Ty::Bit { .. } => Ty::I64,
-            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => self,
+            crate::numeric_value_types!()
+            | Ty::Str
+            | Ty::FixedStr(_)
+            | Ty::User(_)
+            | Ty::Enum(_)
+            | crate::collection_types!() => self,
         }
     }
 
@@ -283,6 +302,8 @@ impl Ty {
             Ty::Str | Ty::FixedStr(_) => "STRING",
             Ty::User(_) => "TYPE",
             Ty::Enum(_) => "ENUM",
+            Ty::List(_) => "LIST",
+            Ty::Map(_) => "MAP",
         }
     }
 
@@ -332,7 +353,7 @@ impl Ty {
             Ty::F80 => "##".into(),
             Ty::Str => "$".into(),
             Ty::FixedStr(n) => format!("${n}"),
-            Ty::User(_) | Ty::Enum(_) => String::new(),
+            Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => String::new(),
         }
     }
 }
@@ -386,6 +407,14 @@ macro_rules! numeric_value_types {
     };
 }
 
+/// A pattern of the two collection [`Ty`] variants, `LIST OF` and `MAP OF` (design D3 of `lists-and-maps`).
+#[macro_export]
+macro_rules! collection_types {
+    () => {
+        $crate::Ty::List(_) | $crate::Ty::Map(_)
+    };
+}
+
 /// The kind of conversion of a numeric value from `from` to `to` (design D5 of `m2-numeric-types`): `Widen` where
 /// every value of `from` is one of `to` (an integer to a wider one that keeps its sign, a float to a wider float),
 /// `Truncate` from an integer to any other integer (the low bits, read with the target's signedness), `RoundEven` from
@@ -416,7 +445,8 @@ pub fn size_of(types: &[UserType], pointer_bytes: u32, t: Ty) -> u32 {
         Ty::I16 | Ty::U16 => 2,
         Ty::I32 | Ty::U32 | Ty::F32 | Ty::Enum(_) => 4,
         Ty::I64 | Ty::U64 | Ty::F64 => 8,
-        Ty::Off | Ty::UOff => pointer_bytes,
+        // A list or a map is one pointer in its place (design D3 of `lists-and-maps`).
+        Ty::Off | Ty::UOff | crate::collection_types!() => pointer_bytes,
         Ty::F80 => 32,
         Ty::Bit { .. } => size_of(types, pointer_bytes, t.storage()),
         Ty::User(id) => types[id.0 as usize]
@@ -439,7 +469,7 @@ pub fn holds_strings(types: &[UserType], t: Ty) -> bool {
             .members
             .iter()
             .any(|m| m.ty == Ty::Str || holds_strings(types, m.ty)),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => false,
     }
 }
 
@@ -452,6 +482,17 @@ pub fn owns_desc(types: &[UserType], t: Ty) -> bool {
             .members
             .iter()
             .any(|m| m.dynamic || owns_desc(types, m.ty)),
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => false,
+    }
+}
+
+/// Whether a value of this type holds a list or a map (design D3 of `lists-and-maps`): the type is one, or a user
+/// type with a member that holds one, at any depth. Such a value is refused where a record's bytes are taken
+/// (`GET`, `PUT`, `LEN`, `_MEM`, `COMMON`, `FIELD`) and is made, freed and copied with its members.
+pub fn owns_heap(types: &[UserType], t: Ty) -> bool {
+    match t {
+        crate::collection_types!() => true,
+        Ty::User(id) => types[id.0 as usize].members.iter().any(|m| owns_heap(types, m.ty)),
         crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
     }
 }
@@ -483,6 +524,15 @@ pub enum EnumOp {
 /// An enum of the program, its index in [`Program::enums`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EnumId(pub u32);
+
+/// A list type of the program, its index in [`Program::lists`] (design D3 of `lists-and-maps`). One item type has
+/// one id, so two list types are equal when their ids are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ListId(pub u32);
+
+/// A map type of the program, its index in [`Program::maps`]; interned as [`ListId`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MapId(pub u32);
 
 /// An `ENUM` block (spec `language/enums`; design D7 of `extensions-switch-enum`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -914,6 +964,14 @@ impl ArrayRef {
             ArrayRef::Member { base, .. } => base.indexes(),
         }
     }
+
+    /// Whether the array lies in an item of a list or a map ([`Place::has_item`]).
+    pub fn has_item(&self) -> bool {
+        match self {
+            ArrayRef::Var(_) => false,
+            ArrayRef::Member { base, .. } => base.has_item(),
+        }
+    }
 }
 
 /// Where a value is read from and stored to (design D5 of `m2-arrays-and-types`, D8 of
@@ -930,6 +988,9 @@ pub enum Place {
     /// A member of a place whose type is a user type; never a member array, which is named only as an
     /// [`ArrayRef::Member`].
     Member { base: Box<Place>, member: MemberId },
+    /// An item of a place whose type is a list (design D5 of `lists-and-maps`): `key` is the index, converted to
+    /// `_INTEGER64`. An index below 0 or at or above the count raises error 9.
+    Item { base: Box<Place>, key: Box<Expr> },
 }
 
 impl Place {
@@ -950,7 +1011,7 @@ impl Place {
     pub fn may_raise(&self) -> bool {
         match self {
             Place::Var(_) => false,
-            Place::Element { .. } => true,
+            Place::Element { .. } | Place::Item { .. } => true,
             Place::Member { base, .. } => base.may_raise(),
         }
     }
@@ -960,7 +1021,7 @@ impl Place {
         match self {
             Place::Var(v) => *v,
             Place::Element { array, .. } => array.root(),
-            Place::Member { base, .. } => base.root(),
+            Place::Member { base, .. } | Place::Item { base, .. } => base.root(),
         }
     }
 
@@ -969,11 +1030,23 @@ impl Place {
         match self {
             Place::Var(_) => false,
             Place::Element { .. } => true,
-            Place::Member { base, .. } => base.has_element(),
+            Place::Member { base, .. } | Place::Item { base, .. } => base.has_element(),
         }
     }
 
-    /// The indexes on the way to the place, outermost element first.
+    /// Whether an item of a list or a map lies on the way to the place (`names[0]`, `people[0].age`,
+    /// `rows(1)[0]`): it lives in the list's memory, which may move when the list changes (design D11 of
+    /// `lists-and-maps`).
+    pub fn has_item(&self) -> bool {
+        match self {
+            Place::Var(_) => false,
+            Place::Item { .. } => true,
+            Place::Element { array, .. } => array.has_item(),
+            Place::Member { base, .. } => base.has_item(),
+        }
+    }
+
+    /// The indexes on the way to the place, outermost element first; a list's index among them.
     pub fn indexes(&self) -> Vec<&Expr> {
         match self {
             Place::Var(_) => Vec::new(),
@@ -983,6 +1056,11 @@ impl Place {
                 all
             }
             Place::Member { base, .. } => base.indexes(),
+            Place::Item { base, key } => {
+                let mut all = base.indexes();
+                all.push(key);
+                all
+            }
         }
     }
 
@@ -1254,6 +1332,7 @@ impl Expr {
             ExprKind::MemRead { block, offset, .. } => {
                 block.indexes().iter().any(|i| i.calls_procedure()) || offset.calls_procedure()
             }
+            ExprKind::CollOp { place, args, .. } => in_place(place) || args.iter().any(Expr::calls_procedure),
         }
     }
 }
@@ -1413,6 +1492,14 @@ pub enum ExprKind {
     /// `LEN(a())` of an array variable (design D5 of `m4-names-arrays`): the bytes of all its elements, 0 while a
     /// dynamic array is not allocated, typed LONG. It reads the array's descriptor only and raises nothing.
     ArrayBytes(VarId),
+    /// An operation of a list or a map that gives a value (`names.Count`, `names.Find("a")`; design D6 of
+    /// `lists-and-maps`): `place` is of type `Ty::List` or `Ty::Map`, and each argument is already converted to
+    /// its parameter's type (an index to `_INTEGER64`, a value to the item's type).
+    CollOp {
+        place: Box<Place>,
+        op: CollOp,
+        args: Vec<Expr>,
+    },
 }
 
 /// What `_MEMPUT` writes or `_MEMFILL` fills with (design D4 of `m3-mem`).
@@ -1608,6 +1695,10 @@ pub enum StmtKind {
         bytes: Expr,
         value: MemValue,
     },
+    /// An operation of a list or a map written as a statement (`names.Add "Ann"`; design D6 of `lists-and-maps`),
+    /// as [`ExprKind::CollOp`]. The arguments are evaluated in order, then the operation runs unless an error is
+    /// pending; an index outside its range raises error 9 and changes nothing (design D7).
+    CollOp { place: Place, op: CollOp, args: Vec<Expr> },
     /// A store; the value has the place's type. A user type only as the value of a built-in: a block stored
     /// into a `_MEM` place, or a value `_MEMGET` reads (design D2 and D4 of `m3-mem`); a copy between two places of
     /// a user type is a [`StmtKind::CopyWhole`]. The store rule
@@ -1969,6 +2060,10 @@ pub struct Program {
     pub types: Vec<UserType>,
     /// The enums, in source order (design D7 of `extensions-switch-enum`).
     pub enums: Vec<Enum>,
+    /// The item type of each list type (design D3 of `lists-and-maps`).
+    pub lists: Vec<Ty>,
+    /// The key type and the item type of each map type.
+    pub maps: Vec<(Ty, Ty)>,
     /// Each `SELECT CASE` block over a value of an enum: its span and the enum, for the editor's completion (design
     /// D9 of `extensions-switch-enum`).
     pub enum_selects: Vec<(Span, EnumId)>,
@@ -2239,12 +2334,19 @@ impl Program {
         &self.user_type(t).members[m.0 as usize]
     }
 
-    /// The type of a place: a variable's, an array's element type, a member's.
+    /// The type of a place: a variable's, an array's element type, a member's, a list's item type.
     pub fn place_ty(&self, p: &Place) -> Ty {
         match p {
             Place::Var(v) => self.var(*v).ty,
             Place::Element { array, .. } => self.array_ty(array),
             Place::Member { base, member } => self.member(self.place_ty(base), *member).ty,
+            Place::Item { base, .. } => match self.place_ty(base) {
+                Ty::List(id) => self.list_item(id),
+                Ty::Map(id) => self.map_types(id).1,
+                t @ (crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
+                    panic!("an item of a place of type {t:?}")
+                }
+            },
         }
     }
 
@@ -2273,6 +2375,12 @@ impl Program {
             Ty::Bit { width, .. } => format!("{} * {width}", t.qb_name()),
             Ty::FixedStr(n) => format!("STRING * {n}"),
             crate::numeric_value_types!() | Ty::Str => t.qb_name().to_string(),
+            // `LIST OF STRING`, `MAP OF STRING TO LIST OF LONG` (design D3 of `lists-and-maps`).
+            Ty::List(id) => format!("LIST OF {}", self.type_name(self.list_item(id))),
+            Ty::Map(id) => {
+                let (k, v) = self.map_types(id);
+                format!("MAP OF {} TO {}", self.type_name(k), self.type_name(v))
+            }
         }
     }
 
@@ -2292,6 +2400,16 @@ impl Program {
 
     pub fn enum_of(&self, id: EnumId) -> &Enum {
         &self.enums[id.0 as usize]
+    }
+
+    /// The item type of a list type.
+    pub fn list_item(&self, id: ListId) -> Ty {
+        self.lists[id.0 as usize]
+    }
+
+    /// The key type and the item type of a map type.
+    pub fn map_types(&self, id: MapId) -> (Ty, Ty) {
+        self.maps[id.0 as usize]
     }
 
     pub fn label(&self, id: LabelId) -> &Label {

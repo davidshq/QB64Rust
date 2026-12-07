@@ -866,21 +866,29 @@ mod tests {
         let plain = Extensions::OFF.with(Feature::Enum, Some(Spelling::Plain));
         let under = Extensions::OFF.with(Feature::Enum, Some(Spelling::Underscore));
         let modules = Extensions::OFF.with(Feature::Modules, Some(Spelling::Plain));
-        let group = plain.with(Feature::Modules, Some(Spelling::Plain));
+        let coll = Some(Spelling::Plain);
+        let group = plain
+            .with(Feature::Modules, Some(Spelling::Plain))
+            .with(Feature::Collections, coll);
         assert_eq!(set(""), Ok(Extensions::OFF));
         assert_eq!(set("[extensions]\nenum = true\n"), Ok(plain));
         assert_eq!(set("[extensions]\nenum = false\n"), Ok(Extensions::OFF));
         assert_eq!(set("[extensions]\nqb64rust = true\n"), Ok(group));
         assert_eq!(set("[extensions]\nmodules = true\n"), Ok(modules));
+        assert_eq!(
+            set("[extensions]\ncollections = true\n"),
+            Ok(Extensions::OFF.with(Feature::Collections, coll))
+        );
         // Groups first, then features: the order written does not matter.
-        assert_eq!(set("[extensions]\nenum = false\nqb64rust = true\n"), Ok(modules));
-        assert_eq!(set("[extensions]\nqb64rust = true\nenum = false\n"), Ok(modules));
+        let rest = modules.with(Feature::Collections, coll);
+        assert_eq!(set("[extensions]\nenum = false\nqb64rust = true\n"), Ok(rest));
+        assert_eq!(set("[extensions]\nqb64rust = true\nenum = false\n"), Ok(rest));
         assert_eq!(set("[extensions]\nenum = \"underscore\"\n"), Ok(under));
         assert_eq!(
             set("[extensions]\nenums = true\n"),
             Err((
                 2,
-                "unknown extension `enums`; the extensions are `enum`, `modules`, `qb64rust`".into()
+                "unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `qb64rust`".into()
             ))
         );
         // The names are written in lower case.

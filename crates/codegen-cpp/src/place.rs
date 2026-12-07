@@ -211,7 +211,23 @@ impl Emitter<'_> {
                 let offset = self.member_offset(self.p.place_ty(base), *member);
                 format!("({}+{offset})", self.bytes_of(base))
             }
+            // The helper checks the index: error 9 and the kind's zero item outside it (design D7 of
+            // `lists-and-maps`).
+            Place::Item { base, key } => {
+                let list = self.coll_ptr(base);
+                format!("qbr_list_at({list},{})", self.value(key))
+            }
         }
+    }
+
+    /// The list or map a place of a list or map type holds, as a `qbr_list*` or `qbr_map*` expression: a variable
+    /// holds the pointer itself (design D12 of `lists-and-maps`); an element, member or item holds it in its slot.
+    pub(crate) fn coll_ptr(&mut self, place: &Place) -> String {
+        if let Place::Var(v) = place {
+            return self.name(*v);
+        }
+        let c = c_type(self.p.place_ty(place));
+        format!("(*({c}*)({}))", self.bytes_of(place))
     }
 
     /// The address of an element of a dynamic member array (design D9 of `m3-typefields`), as a `char*`
@@ -247,7 +263,9 @@ impl Emitter<'_> {
     pub(crate) fn mem_ref(&mut self, place: &Place) -> String {
         match place {
             Place::Var(v) => format!("(void*)( ((char*)({})) + ((0+0)) )", self.name(*v)),
-            Place::Element { .. } | Place::Member { .. } => format!("(void*)({})", self.bytes_of(place)),
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                format!("(void*)({})", self.bytes_of(place))
+            }
         }
     }
 
@@ -266,6 +284,7 @@ impl Emitter<'_> {
                 self.element_at(*array, &flat)
             }
             Place::Member { .. }
+            | Place::Item { .. }
             | Place::Element {
                 array: ArrayRef::Member { .. },
                 ..
@@ -286,7 +305,9 @@ impl Emitter<'_> {
         if let Ty::User(_) = self.p.place_ty(place) {
             return match place {
                 Place::Var(id) => self.name(*id),
-                Place::Element { .. } | Place::Member { .. } => format!("((void*){})", self.bytes_of(place)),
+                Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                    format!("((void*){})", self.bytes_of(place))
+                }
             };
         }
         match place {
@@ -305,6 +326,7 @@ impl Emitter<'_> {
                 }
             }
             Place::Member { .. }
+            | Place::Item { .. }
             | Place::Element {
                 array: ArrayRef::Member { .. },
                 ..

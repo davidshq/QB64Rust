@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_item_errors.bas:7:12: error: cannot store a number in a string variable
+coll_item_errors.bas:7:12: note: QB64pe: Illegal string-number conversion
+coll_item_errors.bas:8:12: error: only a list or a map takes square brackets: `total` is a `LONG`
+coll_item_errors.bas:9:13: error: a list's index must be a number
+coll_item_errors.bas:10:7: error: `INPUT` cannot store into a list's item: use a variable, then assign it to the item
+coll_item_errors.bas:11:6: error: `SWAP` cannot store into a list's item: use a variable, then assign it to the item

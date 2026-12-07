@@ -108,11 +108,14 @@ use qb64rust_base::{FileId, Span};
 /// The [`Ty`] variants nothing produces yet, and those no value of reaches the IR yet, as patterns, and the reasons
 /// their arms give; the numeric variants as patterns, with `_BIT` and without it.
 pub use qb64rust_sema::{
-    BIT_VALUE_UNREACHABLE, PLACE_ONLY_UNREACHABLE, numeric_types, numeric_value_types, place_only_types,
+    BIT_VALUE_UNREACHABLE, PLACE_ONLY_UNREACHABLE, collection_types, numeric_types, numeric_value_types,
+    place_only_types,
 };
 /// Types, operators and conversion kinds are `sema`'s (`studies\archive\20` §3.4): integers by width, floats by width
 /// (`F80` is extended precision), strings, user types. They name no C type, so the IR stays ABI-neutral.
-pub use qb64rust_sema::{BinOp, ConvKind as Conv, EnumId, EnumOp, Member, MemberId, Ty, TypeId, UnOp, UserType};
+pub use qb64rust_sema::{
+    BinOp, CollOp, ConvKind as Conv, EnumId, EnumOp, ListId, MapId, Member, MemberId, Ty, TypeId, UnOp, UserType,
+};
 
 /// An item of the program's data: its text, and whether it was written in quotes (the runtime reads a quoted
 /// item's text as it is, and takes an unquoted one as a number where a number is read).
@@ -317,6 +320,8 @@ impl Facts for Expr {
             ExprKind::MemAt { .. } => true,
             // A block never set, freed, or a region beyond it.
             ExprKind::MemRead { .. } => true,
+            // A list's index, and memory running out (design D7 of `lists-and-maps`).
+            ExprKind::CollOp { .. } => true,
         }
     }
 
@@ -348,6 +353,7 @@ impl Facts for Expr {
                 }
                 ExprKind::MemAt { offset, size } => offset.uses_strings(p) || size.uses_strings(p),
                 ExprKind::MemRead { block, offset, .. } => block.uses_strings(p) || offset.uses_strings(p),
+                ExprKind::CollOp { place, args, .. } => place.uses_strings(p) || args.iter().any(|a| a.uses_strings(p)),
             }
     }
 }
@@ -639,6 +645,9 @@ pub enum Op {
         offset: Expr,
         value: MemValue,
     },
+    /// An operation of a list or a map as a statement (design D6 of `lists-and-maps`): the place's indexes and
+    /// the arguments in order, then the operation unless an error is pending. Always may raise (design D7).
+    CollOp { place: Place, op: CollOp, args: Vec<Expr> },
     /// Fill bytes of a memory block with a value's bytes, repeated (`_MEMFILL`): a [`MemValue::Str`] is evaluated
     /// first, then the offset and the count (both `_OFFSET`s); a typed value is an argument of the runtime's call
     /// beside them, evaluated after them, as the old compiler's Windows build does (the crate documentation). The
@@ -806,7 +815,8 @@ impl Op {
             | Op::ArrayCopy { .. }
             | Op::MemGet { .. }
             | Op::MemPut { .. }
-            | Op::MemFill { .. } => true,
+            | Op::MemFill { .. }
+            | Op::CollOp { .. } => true,
             Op::Assign { place, value } => place.may_raise() || value.may_raise(),
             Op::CopyWhole { from, to } => from.may_raise() || to.may_raise(),
             Op::AssignAll(stores) => stores.iter().any(|(_, v)| v.may_raise()),
@@ -886,7 +896,7 @@ impl Op {
                 // The bytes of a whole value: a block a built-in gives, or a user type read by `_MEMGET`.
                 Ty::User(_) => vec![Store::Bulk(Target::Place(place))],
                 // An enum never reaches the IR (the lowering makes it `LONG`); its arm stands beside `LONG`'s.
-                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
+                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | collection_types!() => {
                     vec![Store::ByName(Target::Place(place))]
                 }
             },
@@ -902,6 +912,8 @@ impl Op {
                 Reference::Array(array) => vec![Store::Bulk(Target::Array(array))],
             },
             Op::CopyWhole { to, .. } => vec![Store::Whole(to)],
+            // The list's or map's items change; tracing them is task 6.3 of `lists-and-maps`.
+            Op::CollOp { place, .. } => vec![Store::Bulk(Target::Place(place))],
             Op::Call { proc, args } => {
                 if p.proc(*proc).external.is_some() {
                     vec![Store::Address]
@@ -1043,6 +1055,10 @@ pub struct Program {
     /// The enums, for the tables of [`ExprKind::EnumLookup`] (design D8 of `extensions-switch-enum`). A value of
     /// one is a `LONG` here.
     pub enums: Vec<qb64rust_sema::Enum>,
+    /// The item type of each list type, by its `ListId` (design D3 of `lists-and-maps`); an enum's is `LONG`.
+    pub lists: Vec<Ty>,
+    /// The key type and the item type of each map type, by its `MapId`.
+    pub maps: Vec<(Ty, Ty)>,
     /// The program's data: the items of every `DATA` statement, in the order [`Op::Read`] takes them. How they are
     /// stored in the executable is the emitter's.
     pub data: Vec<DataItem>,
@@ -1124,6 +1140,18 @@ impl Program {
             Place::Var(v) => self.var(*v).ty,
             Place::Element { array, .. } => self.array_ty(array),
             Place::Member { base, member } => self.member(self.place_ty(base), *member).ty,
+            Place::Item { base, .. } => self.item_ty(self.place_ty(base)),
+        }
+    }
+
+    /// The item type of a list, or the value type of a map.
+    pub fn item_ty(&self, coll: Ty) -> Ty {
+        match coll {
+            Ty::List(id) => self.lists[id.0 as usize],
+            Ty::Map(id) => self.maps[id.0 as usize].1,
+            t @ (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
+                panic!("an item of a place of type {t:?}")
+            }
         }
     }
 

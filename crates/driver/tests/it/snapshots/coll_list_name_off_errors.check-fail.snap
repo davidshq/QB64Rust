@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_list_name_off_errors.bas:4:1: error: name already in use: `list`
+coll_list_name_off_errors.bas:8:1: error: `LIST` is not implemented in QB64pe
+coll_list_name_off_errors.bas:8:1: note: QB64pe: Command not implemented

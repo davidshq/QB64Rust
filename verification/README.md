@@ -817,6 +817,34 @@ block, which ends the program.
   `Calc` exports the C function `add&` and the program prints ` 5`, as `e2`, its twin with a dotted name and
   an `ALIAS`, prints. `e3`: the hidden `add&` used by the exported `Twice&`, ` 8`. `e4`: modules `Calc` and
   `Sums` each declare `add&` from the same header, and the program prints ` 5  2`.
+- `v85*`: lists and maps (2026-12-07, OpenSpec change `lists-and-maps`). `a`: the forms of the change, each
+  alone with no switch line, which QB64pe rejects at their own line. `a1`: `$EXTENSIONS:COLLECTIONS` on line
+  1, "Syntax error", as `v84_a1`. `a2`: `DIM a AS LIST OF STRING` and `a3`: `DIM m AS MAP OF STRING TO LONG`,
+  "Unknown type". `a4`: `a.Add 1` with `a` declared nowhere, "Syntax error". `a5`: `FOR EACH n IN a` over a
+  `LONG`, "Expected FOR name = start TO end", as `v81_a3`. `a6`: `FUNCTION Twice (n AS LONG) AS LONG`,
+  "Expected )" at the header's line. `a7`: `PRINT a[0]` on an array, and `a8`: `a = [1, 2]`, "Unexpected
+  character on line": QB64pe reads no square bracket outside a string or a comment. `b`: the twins of a
+  list's missing index, an array's subscript out of range under `RESUME NEXT`, with `ERR` and `ERL` printed;
+  each handler sees error 9 at the line. `b1`: in an expression, the element reads as the array's first
+  element, so `n = a(2) + 1` gives 6 where `a(0)` is 5, and the statements after the colon run. `b2`: as the
+  target of `a(2) = Side&(7)`, `Side&` is not called and nothing is stored. `b3`: as a SUB's argument, also
+  in parentheses, the SUB is not called. `c`: the type's words as names. `c1`: `list = 3` and `c2`: `TYPE
+  List` are "Name already in use": `LIST` is a word QB64pe reserves. `c3`: an array named `map`, a variable
+  named `of` and a SUB named `Add` compile and run. `d`: lists and maps at run time, each program with its
+  `$EXTENSIONS:COLLECTIONS` line, which QB64pe rejects, so judged by a reviewed output in
+  `tests\verification\diverged\`. `d1`: lists and maps of every storage (main, `DIM SHARED`, `STATIC`, local)
+  and every item kind (number, string, enum, record, list, map) are made and freed; a SUB's locals twice,
+  then `CLEAR`. `d2`: a list's items by index, read and replaced, and a missing index under `RESUME NEXT`
+  in a read, as a store's target (`Side&` not called), below 0, with an index rounded, and twice in one
+  expression of strings (line 60, one error 9; it runs that path, and does not detect a freed zero item);
+  each error 9 at its line. `d3`: its array twin, recorded with QB64pe: the same lines but at line 20, where
+  the array reads its first element (6) and the list the zero value (1). `d4`: a list and an array of one
+  name side by side. `d5`: a list's operations (`Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`,
+  `Sort`, `Reverse`) on lists of strings, `LONG`, `DOUBLE` and `_FLOAT` (which runs the path of an item
+  larger than its C++ value, and does not detect an over-read), an index outside its range under `RESUME
+  NEXT`, and an operation in any letter case. `d6`: its array twin, recorded with QB64pe: `REDIM _PRESERVE`
+  for `Add`, `UBOUND` for `Count`, and an insertion sort by `<`, which puts `Apple` before `fig` and `pear`.
+  `d7`: a local list is new on each call and a `STATIC` one keeps its items.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

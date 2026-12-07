@@ -1525,14 +1525,19 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 3, "{out}");
+    assert_eq!(lines.len(), 4, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
     assert!(
         lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
         "{out}"
     );
+    // A feature that reserves no word has no underscore spelling.
     assert!(
-        lines[2].starts_with("QB64RUST ") && lines[2].ends_with("ENUM, MODULES"),
+        lines[2].starts_with("COLLECTIONS ") && !lines[2].contains("_COLLECTIONS"),
+        "{out}"
+    );
+    assert!(
+        lines[3].starts_with("QB64RUST ") && lines[3].ends_with("ENUM, MODULES, COLLECTIONS"),
         "{out}"
     );
     let o = qb64rust(&d, &["--list-extensions", "p.bas"]);

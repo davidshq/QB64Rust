@@ -33,7 +33,8 @@ use qb64rust_sema::{BinOp, UnOp};
 fn as_long(t: Ty) -> Ty {
     match t {
         Ty::Enum(_) => Ty::I32,
-        sema::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => t,
+        // A list's or a map's ids stay; their item types are lowered in [`Program::lists`] and `maps`.
+        sema::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | sema::collection_types!() => t,
     }
 }
 
@@ -92,6 +93,8 @@ pub fn lower(p: &sema::Program) -> Program {
             })
             .collect(),
         enums: p.enums.clone(),
+        lists: p.lists.iter().map(|&t| as_long(t)).collect(),
+        maps: p.maps.iter().map(|&(k, v)| (as_long(k), as_long(v))).collect(),
         data: p.data.clone(),
         start_allocations: p.start_allocations.clone(),
         libraries: p.libraries.clone(),
@@ -575,6 +578,11 @@ impl<'a> Lowerer<'a> {
                 block: block.clone(),
                 offset: offset.clone(),
                 value: value.clone(),
+            },
+            sema::StmtKind::CollOp { place, op, args } => Op::CollOp {
+                place: place.clone(),
+                op: *op,
+                args: args.clone(),
             },
             sema::StmtKind::MemFill {
                 block,

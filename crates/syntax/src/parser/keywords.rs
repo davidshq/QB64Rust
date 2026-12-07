@@ -124,3 +124,10 @@ pub fn keywords() -> &'static [&'static str] {
 pub fn is_keyword(name: &[u8]) -> bool {
     KEYWORDS.iter().any(|k| k.as_bytes().eq_ignore_ascii_case(name))
 }
+
+/// [`is_keyword`] in a file with these extensions on: with `COLLECTIONS` on, `LIST` is a name (user, 2026-12-07;
+/// OpenSpec change `lists-and-maps`). QB64pe reserves it for `KEY LIST` and its stub of QBasic's `LIST`.
+pub fn is_keyword_in(name: &[u8], extensions: qb64rust_base::extensions::Extensions) -> bool {
+    is_keyword(name)
+        && !(extensions.is_on(qb64rust_base::extensions::Feature::Collections) && name.eq_ignore_ascii_case(b"LIST"))
+}

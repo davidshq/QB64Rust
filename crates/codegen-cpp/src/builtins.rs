@@ -81,7 +81,8 @@ impl Emitter<'_> {
                     | Ty::Bit { .. }
                     | Ty::Str
                     | Ty::FixedStr(_)
-                    | Ty::User(_) => unreachable!("VAL typed {ty:?}"),
+                    | Ty::User(_)
+                    | qb64rust_ir::collection_types!() => unreachable!("VAL typed {ty:?}"),
                 }
             }
             Rule::Radix(bits) => {
@@ -259,6 +260,7 @@ impl Emitter<'_> {
                         String::new(),
                     ),
                     Ty::Bit { .. } => unreachable!("`SWAP` of a `_BIT` (`validate`)"),
+                    qb64rust_ir::collection_types!() => unreachable!("`SWAP` of a list or a map (`check::io`)"),
                 };
                 // A value-trace build holds what the call is given for each place, and reads both places through
                 // it after the call (design D1 of `value-trace`). A whole `TYPE` gives the second place first.
@@ -266,6 +268,7 @@ impl Emitter<'_> {
                     Ty::Str | Ty::FixedStr(_) => (Held::Qbs, a, b),
                     Ty::User(_) => (Held::Bytes, b, a),
                     numeric_value_types!() | Ty::Enum(_) | Ty::Bit { .. } => (Held::Ptr, a, b),
+                    qb64rust_ir::collection_types!() => unreachable!("`SWAP` of a list or a map (`check::io`)"),
                 };
                 let (x, mut records) = self.trace_held(first, held, x, "SWAP");
                 let (y, more) = self.trace_held(second, held, y, "SWAP");
@@ -280,7 +283,7 @@ impl Emitter<'_> {
                             array: ArrayRef::Var(v),
                             index,
                         } if index.is_empty() && self.checking => Some(Self::whole_missing(&self.name(*v))),
-                        Place::Var(_) | Place::Element { .. } | Place::Member { .. } => None,
+                        Place::Var(_) | Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => None,
                     })
                     .collect();
                 if !missing.is_empty()
@@ -462,7 +465,9 @@ impl Emitter<'_> {
                 "byte_element((uint64)(&({})),(({size}*({n}[2]&1)*{counts})-({size}*({flat}))),{t})",
                 self.element_at(array, flat)
             ),
-            Ty::Str | Ty::Bit { .. } => unreachable!("the bytes of an array of {:?} (`validate`)", v.ty),
+            Ty::Str | Ty::Bit { .. } | qb64rust_ir::collection_types!() => {
+                unreachable!("the bytes of an array of {:?} (`validate`)", v.ty)
+            }
         }
     }
 
@@ -695,7 +700,7 @@ fn bytes_letters(t: Ty) -> &'static str {
         Ty::F32 => "s",
         Ty::F64 => "d",
         Ty::F80 => "f",
-        Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => {
+        Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() => {
             unreachable!("the bytes of a {t:?} (`check::mem`)")
         }
     }

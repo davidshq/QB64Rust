@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_off_errors.bas:4:11: error: `LIST OF` is a type of the extension `COLLECTIONS`: turn it on with `$EXTENSIONS:COLLECTIONS`
+coll_off_errors.bas:5:10: error: `MAP OF` is a type of the extension `COLLECTIONS`: turn it on with `$EXTENSIONS:COLLECTIONS`

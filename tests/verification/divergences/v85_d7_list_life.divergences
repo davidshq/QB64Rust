@@ -1,0 +1,1 @@
+D-085  # collections: judged by diverged/v85_d7_list_life.out.txt, reviewed against spec language/collections (no twin: it shows only that a local list is new on each call and a STATIC one keeps its items)

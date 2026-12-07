@@ -15,6 +15,7 @@ Each extension is a feature with a name. A group names several features. `qb64ru
 |---|---|
 | `ENUM` | Enums: a type of its own with named members, `ENUMNAME$`, `ENUMVALID` and `FOR EACH` |
 | `MODULES` | Modules: `MODULE`, `EXPORT` and `IMPORT`, for a program in several files (chapter [Modules](modules.md)). Being built: the compiler takes them, and the formatter and the editor's language server do not know them yet |
+| `COLLECTIONS` | Lists and maps: `LIST OF` and `MAP OF` types, items in square brackets and operations after a dot. Being built: a list's items can be read and replaced, and its operations `Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`, `Sort` and `Reverse` work; a map can be declared but not used, and a whole list cannot yet be assigned, passed or written as a literal |
 | `QB64RUST` | The group of every extension of QB64Rust's own, which QB64pe does not have |
 <!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement" -->
 
@@ -48,6 +49,10 @@ A feature that adds words, such as `ENUM`, reserves them in a file where it is o
 a name writes `$EXTENSIONS:_ENUM`: the feature is then on with its words spelled with an underscore, and the plain
 words stay free.
 <!-- src: compiler/extensions "The plain spelling and the underscore spelling"; language/enums "The words of the feature are reserved where it is on" -->
+
+`COLLECTIONS` reserves no word, and it frees one: in a file with it on, `list` is an ordinary name. QB64pe
+reserves `LIST`, which it uses only in `KEY LIST`, and `KEY LIST` still works there.
+<!-- src: D-092; verification\v85_c1_list_as_variable -->
 
 ## A file with an extension is no QB64pe program
 

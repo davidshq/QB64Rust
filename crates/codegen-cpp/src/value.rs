@@ -238,7 +238,14 @@ impl Emitter<'_> {
                     Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) => Some("qbr_cast_f_i32"),
                     Ty::U32 | Ty::I64 | Ty::Off => Some("qbr_cast_f_i64"),
                     Ty::U64 | Ty::UOff => Some("qbr_cast_f_u64"),
-                    Ty::F32 | Ty::F64 | Ty::F80 | Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => None,
+                    Ty::F32
+                    | Ty::F64
+                    | Ty::F80
+                    | Ty::Bit { .. }
+                    | Ty::Str
+                    | Ty::FixedStr(_)
+                    | Ty::User(_)
+                    | qb64rust_ir::collection_types!() => None,
                 };
                 let float = matches!(from.ty, Ty::F32 | Ty::F64 | Ty::F80);
                 match (how, v.ty, cast) {
@@ -282,6 +289,7 @@ impl Emitter<'_> {
                 }
             }
             ExprKind::EnumLookup { id, op, arg } => self.enum_lookup(*id, *op, arg),
+            ExprKind::CollOp { place, op, args } => self.coll_op_value(place, *op, args),
             ExprKind::Unary { op, operand } => {
                 let x = self.value(operand);
                 match op {

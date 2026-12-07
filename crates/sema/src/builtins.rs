@@ -1178,7 +1178,7 @@ pub fn cpp_arithmetic(t: Ty) -> &'static str {
         Ty::F32 => "float",
         Ty::F64 => "double",
         Ty::F80 => "long double",
-        Ty::Str | Ty::User(_) => unreachable!("an arithmetic type, not {t:?}"),
+        Ty::Str | Ty::User(_) | crate::collection_types!() => unreachable!("an arithmetic type, not {t:?}"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
 }
@@ -1265,7 +1265,8 @@ fn convert_held(to: Ty, a: &Expr, pointer_bytes: u32) -> Ty {
             | Ty::F80
             | Ty::Str
             | Ty::User(_)
-            | Ty::Enum(_),
+            | Ty::Enum(_)
+            | crate::collection_types!(),
             _,
         ) => unreachable!("no conversion function to {to:?}"),
         (crate::place_only_types!(), _) => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
@@ -1278,9 +1279,12 @@ fn convert_held(to: Ty, a: &Expr, pointer_bytes: u32) -> Ty {
 pub fn qb_bits(t: Ty, pointer_bytes: u32) -> Option<u32> {
     match t {
         Ty::Bit { width, .. } => Some(u32::from(width)),
-        crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => {
-            t.stored_bits(pointer_bytes)
-        }
+        crate::numeric_value_types!()
+        | Ty::Str
+        | Ty::FixedStr(_)
+        | Ty::User(_)
+        | Ty::Enum(_)
+        | crate::collection_types!() => t.stored_bits(pointer_bytes),
     }
 }
 
@@ -1293,7 +1297,7 @@ pub fn exp_single(t: Ty) -> bool {
         Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::U32 | Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => {
             t.int_bits().is_some_and(|b| b <= 16)
         }
-        Ty::Str | Ty::User(_) | Ty::Enum(_) => unreachable!("a numeric argument"),
+        Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => unreachable!("a numeric argument"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
 }

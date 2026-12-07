@@ -818,3 +818,118 @@ fn block_left_open_by_an_included_file() {
         &[("for.bi", "FOR k = 1 TO 2\n")]
     ));
 }
+
+/// The list and map types after `AS` (design D2 of `lists-and-maps`; spec `language/collections`, "The LIST and
+/// MAP types"): a list and a map, nested types, an unsigned item type, and a `TYPE` member.
+#[test]
+fn collection_types() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nDIM names AS LIST OF STRING, ages AS MAP OF STRING TO LONG\n\
+         DIM grid AS LIST OF LIST OF LONG\nDIM index AS MAP OF STRING TO LIST OF STRING\n\
+         DIM sizes AS LIST OF _UNSIGNED LONG\nTYPE t\n    tags AS LIST OF STRING\nEND TYPE\n\
+         DIM k AS MAP OF LIST OF LONG TO STRING\n"
+    ));
+}
+
+/// The accessors of a list or map type: a map's key and item, and an item that is itself a list.
+#[test]
+fn collection_type_accessors() {
+    use qb64rust_syntax::ast::{DimStmt, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\nDIM a AS MAP OF STRING TO LIST OF LONG, b AS LIST OF STRING * 4\n";
+    let program = parse_one(src.as_bytes());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let dim = root.statements().find_map(DimStmt::cast).unwrap();
+    let text = |t: qb64rust_syntax::tree::Tok| &src[t.span.start as usize..t.span.end as usize];
+    let mut items = dim.items();
+    let map = items.next().unwrap().as_clause().unwrap().coll_type().unwrap();
+    assert!(map.is_map());
+    let key: Vec<_> = map.key().unwrap().type_words().map(text).collect();
+    assert_eq!(key, ["STRING"]);
+    let inner = map.item().unwrap().coll_type().unwrap();
+    assert!(!inner.is_map() && inner.key().is_none());
+    let long: Vec<_> = inner.item().unwrap().type_words().map(text).collect();
+    assert_eq!(long, ["LONG"]);
+    let list = items.next().unwrap().as_clause().unwrap().coll_type().unwrap();
+    assert!(!list.is_map());
+    let part = list.item().unwrap();
+    assert!(part.coll_type().is_none());
+    assert_eq!(part.size().map(text), Some("4"));
+}
+
+/// The type clause's errors: a map with no `TO`, a type missing after `OF`, and the leading form, refused with
+/// the form to write. `AS LIST STRING` parses as plain words; `sema` gives its error.
+#[test]
+fn collection_type_errors() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nDIM ages AS MAP OF STRING\nDIM a AS LIST OF\nDIM AS LIST OF STRING b\n\
+         DIM names AS LIST STRING\n"
+    ));
+}
+
+/// `MAP` and `OF` are ordinary names with the feature on, and with it off `AS LIST OF STRING` is a run of plain
+/// words as before (spec `language/collections`, "LIST, MAP and OF are not reserved"). `LIST` as a name is
+/// tested in `tests\frontend\coll_list_*`.
+#[test]
+fn collection_words_are_names() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nDIM map(40, 40) AS INTEGER\nof = 1\nTYPE Map\n    x AS LONG\nEND TYPE\n\
+         DIM a AS Map\n"
+    ));
+    insta::assert_snapshot!(tree("DIM names AS LIST OF STRING\n"));
+}
+
+/// Items in square brackets after any operand, mixed with members, and an item as an assignment's target
+/// (design D5 of `lists-and-maps`; spec `language/collections`, "A list's items by index").
+#[test]
+fn collection_items() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nPRINT names[0]\nPRINT grid[0][1]\nPRINT rows(1)[0]\nPRINT people[2].name\n\
+         names[0] = x\npeople[i + 1].age = 3\n"
+    ));
+}
+
+/// The accessors of an item: its base and its key.
+#[test]
+fn collection_item_accessors() {
+    use qb64rust_syntax::ast::{AssignStmt, Expr, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\ngrid[0][i + 1] = 2\n";
+    let program = parse_one(src.as_bytes());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let assign = root.statements().find_map(AssignStmt::cast).unwrap();
+    let text = |n: qb64rust_syntax::tree::Node| &src[n.span().start as usize..n.span().end as usize];
+    let Some(Expr::Item(outer)) = assign.target() else {
+        panic!("not an item");
+    };
+    assert_eq!(text(outer.key().unwrap().node()), "i + 1");
+    let Some(Expr::Item(inner)) = outer.base() else {
+        panic!("not an item");
+    };
+    assert_eq!(text(inner.base().unwrap().node()), "grid");
+    assert_eq!(text(inner.key().unwrap().node()), "0");
+    assert!(inner.open().is_some());
+}
+
+/// Each form of `collection_items` with the feature off is an error at its `[` that names the switch (spec
+/// `language/collections`, "Brackets with the feature off").
+#[test]
+fn collection_items_off() {
+    for line in [
+        "PRINT names[0]",
+        "PRINT grid[0][1]",
+        "PRINT rows(1)[0]",
+        "PRINT people[2].name",
+        "names[0] = x",
+        "x = [1, 2]",
+    ] {
+        let src = format!("{line}\n");
+        let program = parse_one(src.as_bytes());
+        let errors = program.main().diagnostics.list();
+        let at = u32::try_from(src.find('[').unwrap()).unwrap();
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.span.start == at && e.message.contains("$EXTENSIONS:COLLECTIONS")),
+            "{line}: {errors:?}"
+        );
+    }
+}

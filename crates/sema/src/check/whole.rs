@@ -16,6 +16,7 @@ pub(super) fn written_whole(e: ast::Expr) -> bool {
         ast::Expr::Call(c) => c.arg_list().is_some_and(|l| l.args().is_empty()),
         ast::Expr::Field(f) => f.arg_list().is_some_and(|l| l.args().is_empty()),
         ast::Expr::NameRef(_)
+        | ast::Expr::Item(_)
         | ast::Expr::Literal(_)
         | ast::Expr::Paren(_)
         | ast::Expr::Prefix(_)
@@ -84,6 +85,7 @@ impl Checker<'_> {
             ast::Expr::Field(f) => self.need(f.member(), span),
             ast::Expr::Call(c) => self.need(c.name(), span),
             ast::Expr::NameRef(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Literal(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
@@ -214,7 +216,11 @@ impl Checker<'_> {
             ast::Expr::Call(_) | ast::Expr::Field(_) => {
                 Ok(matches!(self.expr(e)?.kind, ExprKind::Load(Place::Element { .. })))
             }
-            ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_) => Ok(false),
+            ast::Expr::Item(_)
+            | ast::Expr::Literal(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => Ok(false),
         }
     }
 }

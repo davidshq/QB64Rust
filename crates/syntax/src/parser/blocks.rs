@@ -1317,6 +1317,15 @@ fn field_name(p: &mut Parser, in_list: bool) -> bool {
 fn type_as_clause(p: &mut Parser, leading: bool) {
     p.start_node(AsClause);
     p.bump(); // AS
+    if super::decl::at_coll_type(p) {
+        if leading {
+            p.error("a list or map type stands after the member's name: `names AS LIST OF type`");
+        } else {
+            super::decl::coll_type(p);
+        }
+        p.finish_node();
+        return;
+    }
     if at_field_marker(p) {
         p.error("a member's `_DYNAMIC` or `_STATIC` cannot stand between `AS` and its type");
     } else if !p.at(Ident) {

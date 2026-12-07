@@ -1,0 +1,71 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:COLLECTIONS\\nDIM ages AS MAP OF STRING\\nDIM a AS LIST OF\\nDIM AS LIST OF STRING b\\n\\\n         DIM names AS LIST STRING\\n\")"
+---
+SourceFile 0..116
+  MetaStmt 0..23
+    Metacommand $EXTENSIONS:COLLECTIONS
+  Newline \x0A
+  DimStmt 24..49
+    Ident DIM
+    Whitespace  
+    DimItem 28..49
+      Ident ages
+      Whitespace  
+      AsClause 33..49
+        Ident AS
+        Whitespace  
+        CollType 36..49
+          Ident MAP
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 43..49
+            Ident STRING
+  Newline \x0A
+  DimStmt 50..66
+    Ident DIM
+    Whitespace  
+    DimItem 54..66
+      Ident a
+      Whitespace  
+      AsClause 56..66
+        Ident AS
+        Whitespace  
+        CollType 59..66
+          Ident LIST
+          Whitespace  
+          Ident OF
+          CollPart 66..66
+  Newline \x0A
+  DimStmt 67..90
+    Ident DIM
+    Whitespace  
+    AsClause 71..73
+      Ident AS
+    Whitespace  
+    Error 74..90
+      Ident LIST
+      Whitespace  
+      Ident OF
+      Whitespace  
+      Ident STRING
+      Whitespace  
+      Ident b
+  Newline \x0A
+  DimStmt 91..115
+    Ident DIM
+    Whitespace  
+    DimItem 95..115
+      Ident names
+      Whitespace  
+      AsClause 101..115
+        Ident AS
+        Whitespace  
+        Ident LIST
+        Whitespace  
+        Ident STRING
+  Newline \x0A
+t.bas:2:26: error: expected `TO` and the values' type: a map is written `MAP OF keytype TO type`
+t.bas:3:17: error: expected a type after `OF`
+t.bas:4:8: error: a list or map type stands after the name: `DIM names AS LIST OF type`

@@ -48,7 +48,7 @@ impl Checker<'_> {
             }
             match self.type_of(a)? {
                 t @ Ty::Enum(_) => ProcKind::Function(t),
-                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => {
+                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => {
                     let msg = "a FUNCTION's type after `AS` other than an enum";
                     return Err(self.unsupported(a.node().span(), msg));
                 }
@@ -256,6 +256,13 @@ impl Checker<'_> {
             // Nor is a procedure's name in use there: raylib-64's `SetTextureWrap (…, BYVAL wrap AS LONG)` beside
             // raymath's `FUNCTION Wrap!` (measured, `verification\v79_b1`).
             let external = self.prog.proc(id).external.is_some();
+            if external && crate::owns_heap(&self.prog.types, ty) {
+                // Design D4 of `lists-and-maps`: a library's procedure takes no list or map.
+                return Err(self.error(
+                    param.node().span(),
+                    "a `DECLARE LIBRARY` parameter cannot be a list or a map",
+                ));
+            }
             if !external {
                 self.reserved(name_tok, &name, suffix)?;
                 self.record_name_taken(name_tok, &name, ty)?;
@@ -321,6 +328,10 @@ impl Checker<'_> {
                 _ => self.type_of_at(a, AsPlace::Param)?,
             },
         };
+        if crate::owns_heap(&self.prog.types, ty) {
+            // Task 4.4 of `lists-and-maps`.
+            return Err(self.unsupported(param.node().span(), "an array parameter of lists or maps"));
+        }
         self.type_above(above, ty, param.node().span())?;
         self.reserved(name_tok, &name, suffix)?;
         if self.procs_by_name.contains_key(&name) || scope.arrays.contains_key(&(name.clone(), ty)) {
@@ -466,6 +477,10 @@ impl Checker<'_> {
             return Err(self.error(name_tok.span, msg));
         }
         self.gl_routine_named(&name, suffix, false, name_tok)?;
+        // A list's or a map's operation, before a SUB of the dotted name (design D6 of `lists-and-maps`).
+        if let Some(named) = self.coll_op_named(name_tok, &name, suffix)? {
+            return self.coll_op_stmt(stmt, named);
+        }
         // The statements of memory blocks written inline (design D4 of `m3-mem`): `_MEMGET` is read as a call.
         // Measured: after `CALL` each is "Command not implemented" (`verification\v32_x90`–`x92`).
         if suffix.is_none() && matches!(name.as_str(), "_MEMGET" | "_MEMPUT" | "_MEMFILL") {
@@ -583,7 +598,7 @@ impl Checker<'_> {
                 let msg = format!("`{shown}` is no statement: `{name}` does not take this suffix");
                 Err(self.error(name_tok.span, msg))
             }
-            _ if is_keyword(name.as_bytes()) || find_any(name.as_bytes()).next().is_some() => {
+            _ if self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).next().is_some() => {
                 Err(self.unsupported(name_tok.span, format!("`{shown}`")))
             }
             // `ENUM Hue` in a file where `ENUM` is no word (design D6 of `extensions-switch-enum`).
@@ -834,6 +849,10 @@ impl Checker<'_> {
                 self.enum_value(e, id)?
             }
             crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self.expr(node)?,
+            // Task 4.3 of `lists-and-maps` passes a list or a map.
+            crate::collection_types!() => {
+                return Err(self.unsupported(node.node().span(), "an argument for a list or map parameter"));
+            }
         };
         // The old compiler words a FUNCTION's "... required for function" and a SUB's "... for sub"
         // (`verification\v44_x56`), so the two are told apart for the note after the error.
@@ -871,6 +890,12 @@ impl Checker<'_> {
             {
                 let msg = "an element of a `_BIT` array cannot be passed to a `_BIT` parameter of its width";
                 return Err(self.error(e.span, msg));
+            }
+            // A list's item passed by reference is copied in and back (task 4.3 of `lists-and-maps`, design D8).
+            // Its slot cannot be passed itself: the procedure may add to the list and so move its items.
+            if !parenthesized && place.has_item() {
+                let msg = "a list's item as an argument by reference (pass it in parentheses for now)";
+                return Err(self.unsupported(e.span, msg));
             }
             match (parenthesized, place) {
                 (false, _) => {
@@ -971,6 +996,8 @@ impl Checker<'_> {
             return Err(self.error(span, msg));
         }
         match self.whole_place(node)? {
+            // A record item, task 4.3 of `lists-and-maps` (design D8), as in [`Self::arg`].
+            Some(place) if place.has_item() => Err(self.unsupported(span, "a list's item as an argument by reference")),
             Some(place) if self.prog.place_ty(&place) == pty => Ok(Arg::Ref(place)),
             Some(_) => Err(self.error(span, required)),
             None => {
@@ -1046,6 +1073,7 @@ impl Checker<'_> {
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {
@@ -1220,6 +1248,8 @@ enum ArrayKind {
     FixedStr(u32),
     User(crate::TypeId),
     Enum(crate::EnumId),
+    /// A list or a map: the same type (design D3 of `lists-and-maps`).
+    Coll(Ty),
 }
 
 fn array_kind(t: Ty, pointer_bytes: u32) -> ArrayKind {
@@ -1232,6 +1262,7 @@ fn array_kind(t: Ty, pointer_bytes: u32) -> ArrayKind {
         Ty::FixedStr(n) => ArrayKind::FixedStr(n),
         Ty::User(id) => ArrayKind::User(id),
         Ty::Enum(id) => ArrayKind::Enum(id),
+        crate::collection_types!() => ArrayKind::Coll(t),
         Ty::I8 | Ty::U8 => ArrayKind::Int(8),
         Ty::I16 | Ty::U16 => ArrayKind::Int(16),
         Ty::I32 | Ty::U32 => ArrayKind::Int(32),

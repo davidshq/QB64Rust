@@ -154,6 +154,11 @@ fn place_ty_checked(p: &Program, place: &Place) -> Option<Ty> {
             array: ArrayRef::Member { base, member },
             ..
         } => member_checked(p, base, *member).map(|m| m.ty),
+        Place::Item { base, .. } => match place_ty_checked(p, base)? {
+            Ty::List(id) => p.lists.get(id.0 as usize).copied(),
+            Ty::Map(id) => p.maps.get(id.0 as usize).map(|&(_, v)| v),
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => None,
+        },
     }
 }
 
@@ -162,7 +167,7 @@ fn place_ty_checked(p: &Program, place: &Place) -> Option<Ty> {
 fn member_checked<'p>(p: &'p Program, base: &Place, member: MemberId) -> Option<&'p Member> {
     match place_ty_checked(p, base)? {
         Ty::User(t) => p.types.get(t.0 as usize)?.members.get(member.0 as usize),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => None,
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => None,
     }
 }
 
@@ -259,6 +264,7 @@ impl Validator<'_> {
                 self.mem_at(block, offset, owner, at);
                 self.mem_value(value, owner, at);
             }
+            Op::CollOp { place, op, args } => self.coll_op(place, *op, args, owner, at),
             Op::MemFill {
                 block,
                 offset,
@@ -344,6 +350,7 @@ impl Validator<'_> {
                         | ExprKind::Choice { .. }
                         | ExprKind::CallProc { .. }
                         | ExprKind::AddressOf(_)
+                        | ExprKind::CollOp { .. }
                         | ExprKind::ArrayBytes(_) => false,
                     };
                     let to = place_ty_checked(self.p, place);
@@ -1156,6 +1163,18 @@ impl Validator<'_> {
                     None => self.problem(format!("{at}: member {} of a place without it", member.0)),
                 }
             }
+            // An item of a list (design D3 of `lists-and-maps`): its base a list, its index an `I64`.
+            Place::Item { base, key } => {
+                self.place(base, owner, at);
+                match place_ty_checked(self.p, base) {
+                    Some(Ty::List(_)) if key.ty != Ty::I64 => {
+                        self.problem(format!("{at}: a list's index of type {:?}", key.ty));
+                    }
+                    Some(Ty::List(_) | Ty::Map(_)) | None => {}
+                    Some(t) => self.problem(format!("{at}: an item of a place of type {t:?}")),
+                }
+                self.value(key, owner, at);
+            }
         }
     }
 
@@ -1319,6 +1338,13 @@ impl Validator<'_> {
                 self.problem(format!("{at}: the bytes of {name} as a value"));
             }
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.value(from, owner, at),
+            // `Count`, `Find` and `Has` give a LONG.
+            ExprKind::CollOp { place, op, args } => {
+                if v.ty != Ty::I32 {
+                    self.problem(format!("{at}: the operation {op:?} typed {:?}", v.ty));
+                }
+                self.coll_op(place, *op, args, owner, at);
+            }
             ExprKind::EnumLookup { id, arg, .. } => {
                 if self.p.enums.get(id.0 as usize).is_none() {
                     self.problem(format!("{at}: a lookup in an enum the program does not have"));
@@ -1430,6 +1456,41 @@ impl Validator<'_> {
         };
         if string {
             self.problem(format!("{at}: the bytes of an element, member or array of strings"));
+        }
+    }
+
+    /// An operation of a list (design D6 of `lists-and-maps`): of a place of a list type, with an `_INTEGER64` for
+    /// each index and a value of the item's type for each item, as its row of the table says.
+    fn coll_op(&mut self, place: &Place, op: crate::CollOp, args: &[Expr], owner: Option<ProcId>, at: &At) {
+        self.place(place, owner, at);
+        let Some(coll @ Ty::List(_)) = place_ty_checked(self.p, place) else {
+            self.problem(format!("{at}: the operation {op:?} of a place that is no list"));
+            return;
+        };
+        let item = self.p.item_ty(coll);
+        let row = qb64rust_builtins::collections::COLLECTION_OPS
+            .iter()
+            .find(|r| r.op == op && r.owner == qb64rust_builtins::collections::Owner::List);
+        let Some(row) = row else {
+            self.problem(format!("{at}: {op:?} is no operation of a list"));
+            return;
+        };
+        if row.params.len() != args.len() {
+            self.problem(format!("{at}: {op:?} with {} arguments", args.len()));
+        }
+        for (a, p) in args.iter().zip(row.params) {
+            let want = match p {
+                qb64rust_builtins::collections::Param::Index => Ty::I64,
+                qb64rust_builtins::collections::Param::Item => item,
+                qb64rust_builtins::collections::Param::Key | qb64rust_builtins::collections::Param::Array => {
+                    self.problem(format!("{at}: {op:?} of a list with a {p:?}"));
+                    continue;
+                }
+            };
+            if a.ty != want {
+                self.problem(format!("{at}: an argument of {op:?} typed {:?}, not {want:?}", a.ty));
+            }
+            self.value(a, owner, at);
         }
     }
 
@@ -1581,6 +1642,8 @@ mod tests {
             },
             types: Vec::new(),
             enums: Vec::new(),
+            lists: Vec::new(),
+            maps: Vec::new(),
             data: Vec::new(),
             start_allocations: Vec::new(),
             libraries: Vec::new(),

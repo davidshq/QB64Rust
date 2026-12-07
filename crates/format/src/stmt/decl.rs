@@ -259,6 +259,21 @@ impl Fmt<'_> {
     /// `AS type`: a user type as its `TYPE` line spells it, a built-in type's words through `SCase2$`, `STRING * n`.
     pub(crate) fn as_clause(&self, n: Node<'_>) -> Lay {
         let mut l = Lay(self.kw("AS"));
+        // A list or map type (OpenSpec change `lists-and-maps`): each word in turn, a `TYPE`'s or an enum's name as
+        // its symbol spells it, any other in the keyword style.
+        if let Some(c) = n.child_nodes().find(|c| c.kind() == CollType) {
+            for t in c.tokens().into_iter().filter(|t| !t.kind.is_trivia()) {
+                let user = self.program.symbols.at(t.span.file, t.span.start).is_some_and(|id| {
+                    matches!(
+                        self.program.symbols.get(id).kind,
+                        SymbolKind::Type(_) | SymbolKind::Enum(_)
+                    )
+                });
+                let text = if user { self.name(t) } else { self.kw2(self.tok(t)) };
+                l.sp().text(&text);
+            }
+            return l;
+        }
         let toks = self.toks(n);
         let words: Vec<Tok> = toks
             .iter()

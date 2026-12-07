@@ -1,0 +1,6 @@
+err 9 erl 10 
+same line 6 
+next line
+err 9 erl 20 
+< 5>
+exit=0

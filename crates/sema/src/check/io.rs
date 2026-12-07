@@ -256,7 +256,7 @@ impl Checker<'_> {
             Ty::FixedStr(_) if fixed => Ok(place),
             // Measured: "Fixed length strings cannot be used in a FIELD statement" (`v30_x100`, `x107`, `x108`).
             Ty::FixedStr(_) => Err(self.error(span, format!("`{what}` cannot take a fixed-length string"))),
-            crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) => Err(self.error(
+            crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => Err(self.error(
                 span,
                 format!("`{what}` needs a string variable, not a number or a `TYPE` value"),
             )),
@@ -514,6 +514,9 @@ impl Checker<'_> {
                 );
                 return Err(self.error(span, msg));
             }
+            crate::collection_types!() => {
+                return Err(self.error(span, format!("a whole list or map cannot be a target of `{what}`")));
+            }
             crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => {}
         }
         Ok(place)
@@ -539,10 +542,16 @@ impl Checker<'_> {
             }
             ast::Expr::Call(c) => self.call_place(c, Placing::Target)?,
             ast::Expr::Field(f) => self.field_place(f)?,
+            ast::Expr::Item(i) => self.item_place(i)?,
             ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_) => {
                 return Err(self.error(span, format!("`{what}` needs a variable here")));
             }
         };
+        // Spec `language/collections`, "An item is not every statement's target" (design D11 of `lists-and-maps`).
+        if place.has_item() {
+            let msg = format!("`{what}` cannot store into a list's item: use a variable, then assign it to the item");
+            return Err(self.error(span, msg));
+        }
         // Measured (`v22_x87`–`x89`, `x107`, `x117`): only an assignment stores into a FUNCTION's own name; here the
         // old compiler reports "Expected variable".
         if let Place::Var(v) = place
@@ -628,6 +637,9 @@ impl Checker<'_> {
             places.push(self.place_operand(super::whole::without_parens(e), "SWAP")?);
         }
         let (ta, tb) = (self.prog.place_ty(&places[0]), self.prog.place_ty(&places[1]));
+        if let (crate::collection_types!(), _) | (_, crate::collection_types!()) = (ta, tb) {
+            return Err(self.unsupported(node.span(), "`SWAP` of a list or a map"));
+        }
         let same = match (ta, tb) {
             (Ty::User(x), Ty::User(y)) => x == y,
             (Ty::User(_), _) | (_, Ty::User(_)) => false,
@@ -768,6 +780,8 @@ fn swap_class(t: Ty) -> (u8, u32) {
         Ty::F64 => (2, 64),
         Ty::F80 => (2, 256),
         Ty::Bit { width, .. } => (3, u32::from(width)),
-        Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => unreachable!("a numeric type, not {t:?}"),
+        Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => {
+            unreachable!("a numeric type, not {t:?}")
+        }
     }
 }

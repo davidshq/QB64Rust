@@ -186,6 +186,10 @@ impl<'a> Emitter<'a> {
             if let Ty::User(_) = v.ty {
                 free.push_str(&self.free_value(v.ty, &format!("(char*){n}")));
             }
+            // A local list or map, made anew at each call (spec `language/collections`, "The life of a collection").
+            if let t @ qb64rust_ir::collection_types!() = v.ty {
+                free.push_str(&crate::collections::call(t, "free", &n));
+            }
         }
         // A string argument that is a temporary, fixed-length or read-only is replaced by a copy for the call;
         // a fixed-length one gets the copy's final value back.
@@ -283,6 +287,7 @@ impl<'a> Emitter<'a> {
                 Ty::FixedStr(_) => "return tqbs;".to_string(),
                 Ty::Str => format!("qbs_maketmp({n});return {n};"),
                 numeric_types!() | Ty::Enum(_) | Ty::User(_) => format!("return *{n};"),
+                qb64rust_ir::collection_types!() => unreachable!("a FUNCTION's list or map result (task 5.2)"),
             });
         }
         footer.push("}".to_string());

@@ -1,0 +1,170 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:COLLECTIONS\\nDIM names AS LIST OF STRING, ages AS MAP OF STRING TO LONG\\n\\\n         DIM grid AS LIST OF LIST OF LONG\\nDIM index AS MAP OF STRING TO LIST OF STRING\\n\\\n         DIM sizes AS LIST OF _UNSIGNED LONG\\nTYPE t\\n    tags AS LIST OF STRING\\nEND TYPE\\n\\\n         DIM k AS MAP OF LIST OF LONG TO STRING\\n\")"
+---
+SourceFile 0..279
+  MetaStmt 0..23
+    Metacommand $EXTENSIONS:COLLECTIONS
+  Newline \x0A
+  DimStmt 24..82
+    Ident DIM
+    Whitespace  
+    DimItem 28..51
+      Ident names
+      Whitespace  
+      AsClause 34..51
+        Ident AS
+        Whitespace  
+        CollType 37..51
+          Ident LIST
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 45..51
+            Ident STRING
+    Comma ,
+    Whitespace  
+    DimItem 53..82
+      Ident ages
+      Whitespace  
+      AsClause 58..82
+        Ident AS
+        Whitespace  
+        CollType 61..82
+          Ident MAP
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 68..74
+            Ident STRING
+          Whitespace  
+          Ident TO
+          Whitespace  
+          CollPart 78..82
+            Ident LONG
+  Newline \x0A
+  DimStmt 83..115
+    Ident DIM
+    Whitespace  
+    DimItem 87..115
+      Ident grid
+      Whitespace  
+      AsClause 92..115
+        Ident AS
+        Whitespace  
+        CollType 95..115
+          Ident LIST
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 103..115
+            CollType 103..115
+              Ident LIST
+              Whitespace  
+              Ident OF
+              Whitespace  
+              CollPart 111..115
+                Ident LONG
+  Newline \x0A
+  DimStmt 116..160
+    Ident DIM
+    Whitespace  
+    DimItem 120..160
+      Ident index
+      Whitespace  
+      AsClause 126..160
+        Ident AS
+        Whitespace  
+        CollType 129..160
+          Ident MAP
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 136..142
+            Ident STRING
+          Whitespace  
+          Ident TO
+          Whitespace  
+          CollPart 146..160
+            CollType 146..160
+              Ident LIST
+              Whitespace  
+              Ident OF
+              Whitespace  
+              CollPart 154..160
+                Ident STRING
+  Newline \x0A
+  DimStmt 161..196
+    Ident DIM
+    Whitespace  
+    DimItem 165..196
+      Ident sizes
+      Whitespace  
+      AsClause 171..196
+        Ident AS
+        Whitespace  
+        CollType 174..196
+          Ident LIST
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 182..196
+            Ident _UNSIGNED
+            Whitespace  
+            Ident LONG
+  Newline \x0A
+  TypeBlock 197..240
+    TypeHeader 197..203
+      Ident TYPE
+      Whitespace  
+      Ident t
+    Newline \x0A
+    Whitespace     
+    TypeField 208..230
+      FieldName 208..212
+        Ident tags
+      Whitespace  
+      AsClause 213..230
+        Ident AS
+        Whitespace  
+        CollType 216..230
+          Ident LIST
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 224..230
+            Ident STRING
+    Newline \x0A
+    BlockEnd 231..239
+      Ident END
+      Whitespace  
+      Ident TYPE
+    Newline \x0A
+  DimStmt 240..278
+    Ident DIM
+    Whitespace  
+    DimItem 244..278
+      Ident k
+      Whitespace  
+      AsClause 246..278
+        Ident AS
+        Whitespace  
+        CollType 249..278
+          Ident MAP
+          Whitespace  
+          Ident OF
+          Whitespace  
+          CollPart 256..268
+            CollType 256..268
+              Ident LIST
+              Whitespace  
+              Ident OF
+              Whitespace  
+              CollPart 264..268
+                Ident LONG
+          Whitespace  
+          Ident TO
+          Whitespace  
+          CollPart 272..278
+            Ident STRING
+  Newline \x0A

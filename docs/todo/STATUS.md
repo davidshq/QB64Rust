@@ -91,3 +91,6 @@ Pull request 30 (2026-11-14): `just merge` at `02d38879`, with the whole suites 
   and `_UOFFSET_MAX` have 64-bit values and types (found 2026-12-04). QB64pe's `beforefirstline.bi` gives 4 and
   32-bit `LONG` values under `$IF 32BIT`. The table keeps the Windows 64-bit branch, as `_STR_NAT_EOL` did until
   it was fixed for Linux and macOS (`crates\sema\src\check\auto.rs`, `auto_value`).
+- In a one-line `IF`, a `DIM` or `REDIM` with an `AS` clause before `ELSE` is refused: `IF x THEN REDIM
+  a(0) AS LONG ELSE y = 2` gives "not supported yet: operator `=`" at the `=` after `ELSE` (found
+  2026-12-07, also in the build of 2026-12-06). QB64pe compiles it (`verification\v85_d6` in its first form).

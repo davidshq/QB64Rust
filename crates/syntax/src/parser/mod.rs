@@ -446,7 +446,7 @@ impl<'a> Parser<'a, '_> {
                     // Outside a single-line `IF`, an `ELSE` within a statement is an error for the old compiler
                     // too ("Invalid Syntax for ELSE", `qb64pe.bas` 6594-6624).
                     None
-                } else if keywords::is_keyword(text) {
+                } else if keywords::is_keyword_in(text, self.extensions) {
                     Some(format!("word `{word}`"))
                 } else {
                     None
@@ -716,7 +716,7 @@ impl<'a> Parser<'a, '_> {
 
     fn simple_word_statement(&mut self) {
         if self.nth(1) == Some(Eq)
-            && !keywords::is_keyword(name_part(self.nth_text(0)))
+            && !keywords::is_keyword_in(name_part(self.nth_text(0)), self.extensions)
             && !self.at_word("END")
             && !self.at_word("SYSTEM")
             && !self.assignment_template()
@@ -805,10 +805,14 @@ impl<'a> Parser<'a, '_> {
         } else if self.template_statement() {
             // A built-in statement read by its template (`template.rs`).
         } else if self.nth(1) == Some(Eq)
-            || (matches!(self.nth(1), Some(LParen | Dot)) && self.parens_then_eq() && !self.comma_outside_parens())
+            || (matches!(self.nth(1), Some(LParen | Dot | LBracket))
+                && self.parens_then_eq()
+                && !self.comma_outside_parens())
         {
             assign::assign_stmt(self)
-        } else if keywords::is_keyword(name_part(self.nth_text(0))) && name_part(self.nth_text(0)) == self.nth_text(0) {
+        } else if keywords::is_keyword_in(name_part(self.nth_text(0)), self.extensions)
+            && name_part(self.nth_text(0)) == self.nth_text(0)
+        {
             // A keyword the parser has no rule for. Written with a type suffix (`PRINT$ "a"`) it is read as a call
             // below, and `sema` judges the word.
             self.not_supported_statement()
@@ -826,12 +830,12 @@ impl<'a> Parser<'a, '_> {
             .any(|(_, items)| matches!(items.first(), Some(qb64rust_builtins::template::Item::Punct(b'='))))
     }
 
-    /// The token after the name is `(`, and after its matching `)` and any member accesses (`.b`, `.b(2)`) comes
-    /// `=` (`a(1) = 2`, `a(1).b = 2`).
+    /// The token after the name is `(` or `[`, and after its matching `)` or `]` and any member accesses (`.b`,
+    /// `.b(2)`) and items (`[0]`) comes `=` (`a(1) = 2`, `a(1).b = 2`, `names[0] = x`).
     fn parens_then_eq(&self) -> bool {
         let mut n = 1;
         loop {
-            if self.nth(n) == Some(LParen) {
+            while matches!(self.nth(n), Some(LParen | LBracket)) {
                 match self.skip_parens(n) {
                     Some(after) => n = after,
                     None => return false,
@@ -853,8 +857,8 @@ impl<'a> Parser<'a, '_> {
         let mut n = 0;
         while !self.ends_at(n) {
             match self.nth(n) {
-                Some(LParen) => depth += 1,
-                Some(RParen) => depth -= 1,
+                Some(LParen | LBracket) => depth += 1,
+                Some(RParen | RBracket) => depth -= 1,
                 Some(Comma) if depth == 0 => return true,
                 _ => {}
             }
@@ -863,13 +867,13 @@ impl<'a> Parser<'a, '_> {
         false
     }
 
-    /// At the `(` at `n`: the index just after its matching `)`, or `None` if the statement ends first.
+    /// At the `(` or `[` at `n`: the index just after its matching `)` or `]`, or `None` if the statement ends first.
     fn skip_parens(&self, mut n: usize) -> Option<usize> {
         let mut depth = 0i32;
         loop {
             match self.nth(n) {
-                Some(LParen) => depth += 1,
-                Some(RParen) => {
+                Some(LParen | LBracket) => depth += 1,
+                Some(RParen | RBracket) => {
                     depth -= 1;
                     if depth == 0 {
                         return Some(n + 1);
@@ -931,7 +935,7 @@ impl<'a> Parser<'a, '_> {
             self.rest_into_error_node();
             return;
         }
-        if self.at_word("LIST") {
+        if self.at_word("LIST") && keywords::is_keyword_in(b"LIST", self.extensions) {
             // One of the old compiler's stubs: "Command not implemented" (design D4 of `m4-statements-metacommands`;
             // measured, `verification\v57_s04`).
             let span = self.current_span();

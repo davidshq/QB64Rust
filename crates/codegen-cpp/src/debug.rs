@@ -75,6 +75,8 @@ pub fn reach(v: &Var) -> Reach {
         Ty::Str | Ty::FixedStr(_) => Reach::String,
         Ty::User(_) => Reach::Bytes,
         numeric_value_types!() | Ty::Enum(_) | Ty::Bit { .. } => Reach::Pointer,
+        // A C pointer to the `qbr_list` or `qbr_map`, which the debug adapter reads (design D13 of `lists-and-maps`).
+        qb64rust_ir::collection_types!() => Reach::Pointer,
     }
 }
 
@@ -156,6 +158,11 @@ pub(crate) fn type_name(p: &Program, t: Ty) -> String {
         Ty::Bit { width, .. } => format!("{} * {width}", t.qb_name()),
         Ty::FixedStr(n) => format!("STRING * {n}"),
         numeric_value_types!() | Ty::Enum(_) | Ty::Str => t.qb_name().to_string(),
+        Ty::List(id) => format!("LIST OF {}", type_name(p, p.lists[id.0 as usize])),
+        Ty::Map(id) => {
+            let (k, v) = p.maps[id.0 as usize];
+            format!("MAP OF {} TO {}", type_name(p, k), type_name(p, v))
+        }
     }
 }
 

@@ -54,6 +54,7 @@ impl Kind {
             Ty::Bit { signed: true, .. } => Kind::Int,
             Ty::Bit { signed: false, .. } => Kind::UInt,
             Ty::User(_) => unreachable!("an entry is a number or a string, not a user type"),
+            qb64rust_ir::collection_types!() => unreachable!("an entry is a number or a string, not a list or a map"),
         }
     }
 
@@ -150,6 +151,8 @@ pub(crate) fn path(place: &Place) -> (VarId, Vec<MemberId>) {
             members.push(*member);
             (root, members)
         }
+        // A list's items are not traced yet (task 6.3 of `lists-and-maps`): the list stands for them.
+        Place::Item { base, .. } => path(base),
     }
 }
 
@@ -390,6 +393,9 @@ fn record(entry: usize, ty: Ty, read: Read, site: usize, after: bool) -> String 
             format!("qbr_trc_{a}{kind}({entry},*({}*)({at}),{site});", c_type(ty))
         }
         (Read::Addr(_), Ty::User(_)) => unreachable!("an entry is a number or a string, not a user type"),
+        (Read::Addr(_), qb64rust_ir::collection_types!()) => {
+            unreachable!("an entry is a number or a string, not a list or a map")
+        }
     }
 }
 
@@ -429,7 +435,7 @@ impl Emitter<'_> {
                 let element = self.element_at(array, flat);
                 self.trace_store(&place, Read::Value(&element))
             }
-            Ty::User(_) => None,
+            Ty::User(_) | qb64rust_ir::collection_types!() => None,
         }
     }
 
@@ -484,6 +490,9 @@ impl Emitter<'_> {
                 let t = self.trace_temp("char *");
                 let lines = self.trace_store(place, Read::Addr(&t));
                 (format!("({t}=(char*)({given}))"), lines.into_iter().collect())
+            }
+            (Held::Bytes, qb64rust_ir::collection_types!()) => {
+                unreachable!("the bytes of a list or a map are never handed to a built-in")
             }
         }
     }
@@ -776,11 +785,11 @@ impl Emitter<'_> {
             }
             let read = match place {
                 Place::Var(v) => self.scalar(*v),
-                Place::Element { .. } | Place::Member { .. } => self.bytes_of(place),
+                Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => self.bytes_of(place),
             };
             let read = match place {
                 Place::Var(_) => Read::Value(&read),
-                Place::Element { .. } | Place::Member { .. } => Read::Addr(&read),
+                Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => Read::Addr(&read),
             };
             let t = self.trace.as_mut().expect("a value-trace build");
             if let Some(entry) = t.entry(p, place) {
@@ -830,11 +839,11 @@ impl Emitter<'_> {
                     }
                     let read = match place {
                         Place::Var(v) => self.scalar(*v),
-                        Place::Element { .. } | Place::Member { .. } => self.bytes_of(place),
+                        Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => self.bytes_of(place),
                     };
                     let read = match place {
                         Place::Var(_) => Read::Value(&read),
-                        Place::Element { .. } | Place::Member { .. } => Read::Addr(&read),
+                        Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => Read::Addr(&read),
                     };
                     let t = self.trace.as_mut().expect("a value-trace build");
                     if let Some(entry) = t.entry_of(p, root, members) {
@@ -955,6 +964,7 @@ fn untraced_what(p: &Program, op: &Op) -> String {
         Op::Run(_) => "RUN".into(),
         Op::Field { .. } => "FIELD".into(),
         Op::Assign { .. } => "whole value".into(),
+        Op::CollOp { op, .. } => format!("{op:?}").to_ascii_uppercase(),
         Op::Call { proc, .. } => library_what(p, *proc),
         Op::Builtin { id, .. } => {
             let b = id.get();

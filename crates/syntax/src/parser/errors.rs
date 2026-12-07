@@ -17,7 +17,10 @@ impl Parser<'_, '_> {
             return false;
         }
         let text = self.nth_text(0);
-        name_part(text) == text && !keywords::is_keyword(text) && !self.at_word("END") && !self.at_word("SYSTEM")
+        name_part(text) == text
+            && !keywords::is_keyword_in(text, self.extensions)
+            && !self.at_word("END")
+            && !self.at_word("SYSTEM")
     }
 }
 

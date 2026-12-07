@@ -500,6 +500,7 @@ impl<'a> Checker<'a> {
                         Err(self.unsupported(span, msg))
                     }
                     Ty::Enum(_) => Err(self.error(t.span, enum_for_variable(&shown))),
+                    crate::collection_types!() => Err(self.error(t.span, coll_for_variable(&shown))),
                 };
             }
             return Err(self.error(args.node().span(), "a `FOR` variable cannot be an array element"));
@@ -521,6 +522,7 @@ impl<'a> Checker<'a> {
                     Err(self.unsupported(t.span, msg))
                 }
                 Ty::Enum(_) => Err(self.error(t.span, enum_for_variable(&shown))),
+                crate::collection_types!() => Err(self.error(t.span, coll_for_variable(&shown))),
             };
         }
         if self.procs_by_name.contains_key(&name) {
@@ -835,6 +837,7 @@ impl<'a> Checker<'a> {
             Ty::UOff => Ty::U64,
             t @ (Ty::I64 | Ty::U64 | Ty::F32 | Ty::F64 | Ty::F80) => t,
             Ty::User(_) => unreachable!("a whole `TYPE` value is no value"),
+            crate::collection_types!() => unreachable!("a whole list or map is no value here (`Checker::load`)"),
             crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
             crate::Ty::Bit { .. } => unreachable!("`storage` gives no `_BIT`"),
         };
@@ -940,6 +943,11 @@ impl<'a> Checker<'a> {
     }
 }
 
+/// The error for a `FOR` variable that is a list or a map (spec `language/collections`).
+pub(super) fn coll_for_variable(shown: &str) -> String {
+    format!("the `FOR` variable `{shown}` must be a number; `FOR EACH x IN {shown}` loops over a list's items")
+}
+
 /// The error for a `FOR` variable of an enum (spec `language/enums`, "A loop over all members").
 pub(super) fn enum_for_variable(shown: &str) -> String {
     format!(
@@ -960,6 +968,7 @@ fn for_temp(ty: Ty) -> Ty {
         Ty::Str => Ty::Str,
         Ty::User(_) => unreachable!("a `TYPE` variable as a `FOR` variable is rejected first"),
         Ty::Enum(_) => unreachable!("an enum variable as a `FOR` variable is rejected first"),
+        crate::collection_types!() => unreachable!("a list or map as a `FOR` variable is rejected first"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
         crate::Ty::Bit { .. } => unreachable!("a `_BIT` variable as a `FOR` variable is rejected first"),
     }

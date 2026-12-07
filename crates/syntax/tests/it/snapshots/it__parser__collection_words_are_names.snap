@@ -1,0 +1,69 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:COLLECTIONS\\nDIM map(40, 40) AS INTEGER\\nof = 1\\nTYPE Map\\n    x AS LONG\\nEND TYPE\\n\\\n         DIM a AS Map\\n\")"
+---
+SourceFile 0..103
+  MetaStmt 0..23
+    Metacommand $EXTENSIONS:COLLECTIONS
+  Newline \x0A
+  DimStmt 24..50
+    Ident DIM
+    Whitespace  
+    DimItem 28..50
+      Ident map
+      ArrayBounds 31..39
+        LParen (
+        Literal 32..34
+          Number 40
+        Comma ,
+        Whitespace  
+        Literal 36..38
+          Number 40
+        RParen )
+      Whitespace  
+      AsClause 40..50
+        Ident AS
+        Whitespace  
+        Ident INTEGER
+  Newline \x0A
+  AssignStmt 51..57
+    NameRef 51..53
+      Ident of
+    Whitespace  
+    Eq =
+    Whitespace  
+    Literal 56..57
+      Number 1
+  Newline \x0A
+  TypeBlock 58..90
+    TypeHeader 58..66
+      Ident TYPE
+      Whitespace  
+      Ident Map
+    Newline \x0A
+    Whitespace     
+    TypeField 71..80
+      FieldName 71..72
+        Ident x
+      Whitespace  
+      AsClause 73..80
+        Ident AS
+        Whitespace  
+        Ident LONG
+    Newline \x0A
+    BlockEnd 81..89
+      Ident END
+      Whitespace  
+      Ident TYPE
+    Newline \x0A
+  DimStmt 90..102
+    Ident DIM
+    Whitespace  
+    DimItem 94..102
+      Ident a
+      Whitespace  
+      AsClause 96..102
+        Ident AS
+        Whitespace  
+        Ident Map
+  Newline \x0A

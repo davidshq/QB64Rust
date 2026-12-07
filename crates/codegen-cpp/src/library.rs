@@ -84,6 +84,7 @@ fn proto_ty(t: Ty) -> &'static str {
     match t {
         Ty::Str => "char*",
         Ty::User(_) => "void*",
+        qb64rust_ir::collection_types!() => unreachable!("a list or a map in `DECLARE LIBRARY` (`check`)"),
         Ty::UOff => "ptrszint",
         Ty::I8
         | Ty::U8

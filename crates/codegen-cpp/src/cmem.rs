@@ -62,6 +62,7 @@ impl Emitter<'_> {
                 self.ty_size(t),
                 c_type(t)
             ),
+            qb64rust_ir::collection_types!() => unreachable!("a list or a map in conventional memory (`check`)"),
         }
     }
 
@@ -153,6 +154,7 @@ impl Emitter<'_> {
                     (Place::Var(_) | Place::Member { .. }, _) => {
                         format!("((unsigned short)(((uint8*){n})-&cmem[1280]))")
                     }
+                    (Place::Item { .. }, _) => unreachable!("the address of a list's item (`check::mem`)"),
                 };
                 format!("func_varptr_helper({t},{offset})")
             }
@@ -282,6 +284,7 @@ impl Emitter<'_> {
                 let (e, c) = self.udt_parts(base);
                 (e, c + self.member_offset(self.p.place_ty(base), *member))
             }
+            Place::Item { .. } => unreachable!("the offset of a list's item (`check::mem`)"),
         }
     }
 
@@ -297,7 +300,9 @@ impl Emitter<'_> {
                 let flat = self.flat_index(*a, index);
                 self.element_at(*a, &flat)
             }
-            Place::Element { .. } | Place::Member { .. } => unreachable!("a string of a member (`validate`)"),
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                unreachable!("a string of a member (`validate`)")
+            }
         }
     }
 }
@@ -311,6 +316,7 @@ fn varptr_type(t: Ty, pointer_bytes: u32) -> u8 {
     let kind = match t {
         Ty::Str | Ty::FixedStr(_) => return 3,
         Ty::User(_) => return 0,
+        qb64rust_ir::collection_types!() => unreachable!("`VARPTR$` of a list or a map (`check`)"),
         // The old compiler adds the width's low 6 bits (`sourcetyp AND 63`).
         Ty::Bit { width, .. } => 64 + (width & 63),
         Ty::F32 => 4,

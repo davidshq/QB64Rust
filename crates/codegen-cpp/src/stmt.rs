@@ -362,6 +362,7 @@ impl Emitter<'_> {
                     out.push("qbs_cleanup(qbs_tmp_base,0);".into());
                 }
             }
+            Op::CollOp { place, op, args } => self.coll_op_stmt(place, *op, args, out),
             Op::MemPut { block, offset, value } => {
                 self.mem_put_stmt(block, offset, value, out);
                 let p = self.p;
@@ -452,7 +453,9 @@ impl Emitter<'_> {
     fn store_block(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
         let to = match place {
             Place::Var(v) => format!("(((char*){})+((0+0))+(0))", self.name(*v)),
-            Place::Element { .. } | Place::Member { .. } => format!("({}+(0))", self.bytes_of(place)),
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                format!("({}+(0))", self.bytes_of(place))
+            }
         };
         let v = self.value(value);
         // A value of a user type read by `_MEMGET` is the address of its bytes in the block (`((void*)+…)`),
@@ -582,6 +585,9 @@ impl Emitter<'_> {
         value: &mut dyn FnMut(&mut Self) -> String,
         out: &mut Vec<String>,
     ) {
+        if place.has_item() {
+            return self.store_item(place, string, value, out);
+        }
         match place {
             Place::Var(id) => {
                 let v = value(self);
@@ -639,6 +645,50 @@ impl Emitter<'_> {
                     out.extend(self.trace_store(place, Read::Addr(&at)));
                 }
             }
+            Place::Item { .. } => unreachable!("routed to `store_item` above"),
+        }
+    }
+
+    /// A store into a list's item, or into a place in one (design D7 of `lists-and-maps`). Every index and key
+    /// on the way is evaluated once, outermost first, into a temporary. The place is found from them, which
+    /// checks each one: with an error pending after that, neither the value nor the store. The value comes next,
+    /// and the place is found again from the same temporaries before the store, because a FUNCTION in the value
+    /// may have added to the list or removed from it and so moved its items.
+    fn store_item(
+        &mut self,
+        place: &Place,
+        string: bool,
+        value: &mut dyn FnMut(&mut Self) -> String,
+        out: &mut Vec<String>,
+    ) {
+        let ty = self.p.place_ty(place);
+        out.push("{".into());
+        let keys = place.indexes();
+        for (k, e) in keys.iter().enumerate() {
+            let t = format!("itm_k{}", k + 1);
+            let v = self.value(e);
+            out.push(format!("{} {t}={v};", c_type(e.ty)));
+            self.hold_expr_as(e, t);
+        }
+        let at = self.bytes_of(place);
+        out.push(format!("(void)({at});"));
+        out.push("if (!is_error_pending()){".into());
+        let v = value(self);
+        if string {
+            out.push(format!("qbs *itm_v={v};"));
+        } else {
+            out.push(format!("{} itm_v={v};", c_type(ty)));
+        }
+        let target = self.load_place(place);
+        if string {
+            out.push(format!("if (!is_error_pending()) qbs_set({target},itm_v);"));
+        } else {
+            out.push(format!("if (!is_error_pending()) {target}=itm_v;"));
+        }
+        out.push("}".into());
+        out.push("}".into());
+        for e in keys {
+            self.release_expr(e);
         }
     }
 
@@ -783,6 +833,7 @@ impl Emitter<'_> {
                 }
                 root
             }
+            Place::Item { .. } => unreachable!("a store into a list's item goes to `store_item`"),
         }
     }
 }

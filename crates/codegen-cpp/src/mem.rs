@@ -16,6 +16,11 @@ use qb64rust_ir::{
     ArrayRef, Conv, Expr, ExprKind, MemValue, Place, Program, Reference, Ty, VarId, numeric_types, numeric_value_types,
 };
 
+/// The reason in an `unreachable!` arm for a list or a map: `sema` refuses `_MEM`, `_OFFSET`, `_MEMGET` and
+/// `_MEMPUT` of one (design D3 of `lists-and-maps`).
+const MEM_COLL: &str = "a block of a list or a map (`check`)";
+const MEM_ITEM: &str = "a block of a list's item (`check::mem`)";
+
 /// The type value of a block (`qb64pe.bas` 14731, `Type2MemTypeValue`): a number's bytes plus 128 for an integer
 /// (and 1024 when unsigned, 8192 for an `_OFFSET`, whose bytes are the pointer's) or 256 for a float; 512 for a
 /// fixed-length string, its length not added; 4096 for a `_MEM`, 32768 for any other user type. [`ARRAY`] is added for an array.
@@ -39,6 +44,7 @@ fn type_value(p: &Program, t: Ty) -> u32 {
         Ty::User(_) if p.is_mem(t) => 4096,
         Ty::User(_) => USER,
         Ty::Bit { .. } => unreachable!("a block of a `_BIT` (`validate`)"),
+        qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
     }
 }
 
@@ -116,6 +122,7 @@ impl Emitter<'_> {
                     Ty::FixedStr(k) => format!("(&((uint8*)({n}[0]))[(0)*{k}])"),
                     numeric_value_types!() | Ty::Enum(_) => format!("(&({}))", self.element_at(*a, "0")),
                     Ty::Str | Ty::Bit { .. } => unreachable!("the address of an array of {:?} (`validate`)", v.ty),
+                    qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
                 }
             }
             Reference::Array(ArrayRef::Member { base, member }) => {
@@ -130,6 +137,7 @@ impl Emitter<'_> {
                     Ty::User(_) => format!("(((char*){n})+((0+0)))"),
                     numeric_value_types!() | Ty::Enum(_) => n,
                     Ty::Bit { .. } => unreachable!("the address of a `_BIT` (`validate`)"),
+                    qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
                 }
             }
             Reference::Place(Place::Element {
@@ -143,12 +151,14 @@ impl Emitter<'_> {
                     Ty::FixedStr(_) => format!("{}->chr", self.element_at(*a, &flat)),
                     numeric_value_types!() | Ty::Enum(_) => format!("(&({}))", self.element_at(*a, &flat)),
                     Ty::Str | Ty::Bit { .. } => unreachable!("the address of an element of {:?} (`validate`)", v.ty),
+                    qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
                 }
             }
             Reference::Place(place @ (Place::Member { .. } | Place::Element { .. })) => {
                 let (start, offset) = self.in_root(place);
                 format!("(({start})+({offset}))")
             }
+            Reference::Place(Place::Item { .. }) => unreachable!("{MEM_ITEM}"),
         }
     }
 
@@ -183,6 +193,7 @@ impl Emitter<'_> {
         match block {
             Place::Var(v) => format!("(((char*){})+((0+0)))", self.name(*v)),
             Place::Element { .. } | Place::Member { .. } => self.bytes_of(block),
+            Place::Item { .. } => unreachable!("{MEM_ITEM}"),
         }
     }
 
@@ -213,6 +224,7 @@ impl Emitter<'_> {
             Ty::User(_) => format!("((void*)+{at})"),
             numeric_value_types!() | Ty::Enum(_) => format!("*({}*)({at})", c_type(of)),
             Ty::Str | Ty::Bit { .. } => unreachable!("`_MEMGET` of a {of:?} (`validate`)"),
+            qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
         }
     }
 
@@ -341,7 +353,7 @@ impl Emitter<'_> {
                     Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) | Ty::U32 | Ty::I64 | Ty::U64 => {
                         self.ty_size(*ty).to_string()
                     }
-                    Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => {
+                    Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() => {
                         unreachable!("`_MEMFILL … AS` a {ty:?} (`validate`)")
                     }
                 };
@@ -450,6 +462,7 @@ impl Emitter<'_> {
                         element_size: size,
                         lock: self.array_lock(*a),
                     },
+                    qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
                 }
             }
             // A whole member array: its own bytes, typed as an array of its elements.
@@ -501,6 +514,7 @@ impl Emitter<'_> {
                             lock: sf,
                         }
                     }
+                    qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
                 }
             }
             // An element of an array variable: from it to the array's end, or (`_MEMELEMENT`) itself.
@@ -549,11 +563,13 @@ impl Emitter<'_> {
                         element_size: size,
                         lock: self.array_lock(*a),
                     },
+                    qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
                 }
             }
             Reference::Place(place @ (Place::Member { .. } | Place::Element { .. })) => {
                 self.member_block(place, element)
             }
+            Reference::Place(Place::Item { .. }) => unreachable!("{MEM_ITEM}"),
         }
     }
 
@@ -608,6 +624,7 @@ impl Emitter<'_> {
                 type_value: match ty {
                     Ty::User(_) => USER,
                     numeric_types!() | Ty::Enum(_) | Ty::FixedStr(_) | Ty::Str => type_value(self.p, ty),
+                    qb64rust_ir::collection_types!() => unreachable!("{MEM_COLL}"),
                 },
                 element_size: size,
                 lock: sf,
@@ -664,6 +681,7 @@ impl Emitter<'_> {
                 let size = self.ty_size(self.p.member_of(base, *member).ty);
                 (start, format!("({offset}+{mo}+(({flat})*{size}))"))
             }
+            Place::Item { .. } => unreachable!("{MEM_ITEM}"),
         }
     }
 
@@ -709,6 +727,7 @@ pub(crate) fn stored_expr(v: &Expr) -> &Expr {
         | ExprKind::MemAt { .. }
         | ExprKind::AddressOf(_)
         | ExprKind::MemRead { .. }
+        | ExprKind::CollOp { .. }
         | ExprKind::ArrayBytes(_) => v,
     }
 }

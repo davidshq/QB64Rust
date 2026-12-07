@@ -33,6 +33,7 @@ mod arrays;
 mod builtins;
 mod call_trace;
 mod cmem;
+mod collections;
 mod coverage;
 mod debug;
 mod decl;
@@ -249,6 +250,8 @@ fn emit_all(
                 String::new()
             } else if is_qbs(v.ty) {
                 format!("qbs_free({n});\n")
+            } else if let t @ qb64rust_ir::collection_types!() = v.ty {
+                collections::call(t, "free", n)
             } else {
                 // The strings and dynamic member arrays a variable of a user type holds.
                 if let qb64rust_ir::Ty::User(_) = v.ty {

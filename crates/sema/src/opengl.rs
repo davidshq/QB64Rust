@@ -109,9 +109,15 @@ mod tests {
             Ty::F32 => "float",
             Ty::F64 => "double",
             Ty::Off | Ty::Str => "ptrszint",
-            Ty::I64 | Ty::U64 | Ty::UOff | Ty::Bit { .. } | Ty::F80 | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => {
-                panic!("no OpenGL type: {t:?}")
-            }
+            Ty::I64
+            | Ty::U64
+            | Ty::UOff
+            | Ty::Bit { .. }
+            | Ty::F80
+            | Ty::FixedStr(_)
+            | Ty::User(_)
+            | Ty::Enum(_)
+            | crate::collection_types!() => panic!("no OpenGL type: {t:?}"),
         }
     }
 
