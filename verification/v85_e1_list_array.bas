@@ -57,6 +57,29 @@ PRINT "count"; l.Count
 REDIM p(7) AS LONG
 fill p()
 PRINT LBOUND(p); UBOUND(p); p(0); p(1)
+
+' Records, with a string member, each way (task 4.1): the array and the list hold copies of their own.
+TYPE Person
+    nm AS STRING
+    age AS LONG
+END TYPE
+DIM people AS LIST OF Person
+DIM one AS Person
+one.nm = "Ann": one.age = 1
+people.Add one
+one.nm = "Bob": one.age = 2
+people.Add one
+REDIM r(0) AS Person
+people.ToArray r()
+PRINT LBOUND(r); UBOUND(r); r(0).nm; r(1).nm; r(1).age
+r(0).nm = "Zed"
+PRINT people[0].nm
+REDIM r2(1 TO 3) AS Person
+r2(3).nm = "Cy"
+people.FromArray r2()
+PRINT people.Count; people[2].nm; "|"; people[0].nm; "|"
+r2(3).nm = "Dee"
+PRINT people[2].nm
 SYSTEM
 
 handler:

@@ -601,7 +601,7 @@ fn arg_exprs(args: &[Arg]) -> Vec<&Expr> {
     let mut out = Vec::new();
     for a in args {
         match a {
-            Arg::Ref(p) => out.extend(p.indexes()),
+            Arg::Ref(p) | Arg::Item(p) => out.extend(p.indexes()),
             Arg::Temp(e, _) | Arg::Value(e) => out.push(e),
             Arg::Array(a) => out.extend(a.indexes()),
             Arg::Null => {}

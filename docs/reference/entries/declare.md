@@ -56,7 +56,7 @@ Supported. The one program that uses it compiles (a call-site program, an exampl
 ```qb64
 DECLARE SUB Report (title AS STRING, n AS INTEGER)
 DECLARE FUNCTION Square& (x AS LONG)
-Report "Squares", 3
+CALL Report("Squares", 3)
 END
 
 SUB Report (title AS STRING, n AS INTEGER)

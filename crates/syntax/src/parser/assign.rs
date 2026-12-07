@@ -31,6 +31,29 @@ pub(crate) fn assign_stmt(p: &mut Parser) {
     p.finish_node();
 }
 
+/// `grid[0].Add 5`, `rows(1).Insert 0, 5`: an operation through an item or an element, as an `OpStmt` (design D6 of
+/// `lists-and-maps`). `dot` is the token index of the dot before the operation's name
+/// ([`Parser::op_stmt_dot`](super::Parser)); the arguments are expressions separated by commas.
+pub(crate) fn op_stmt(p: &mut Parser, dot: usize) {
+    p.start_node(OpStmt);
+    p.op_dot = Some(dot);
+    let ok = if p.nth(1) == Some(LParen) {
+        indexed_target(p)
+    } else {
+        dotted_target(p)
+    };
+    p.op_dot = None;
+    if ok && !p.at_stmt_end() {
+        p.start_node(ArgList);
+        while expr(p) && p.at(Comma) {
+            p.bump();
+        }
+        p.finish_node();
+    }
+    p.recover();
+    p.finish_node();
+}
+
 /// `name(args)` and any member accesses after it, as a `CallExpr` or `FieldExpr`. Returns false after an error.
 fn indexed_target(p: &mut Parser) -> bool {
     p.eat_trivia();

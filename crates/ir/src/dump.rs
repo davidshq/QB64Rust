@@ -692,6 +692,7 @@ fn args(p: &Program, args: &[Arg]) -> String {
     args.iter()
         .map(|a| match a {
             Arg::Ref(place) => format!("Ref {}:{}", place_text(p, place), ty(p, p.place_ty(place))),
+            Arg::Item(place) => format!("Item {}:{}", place_text(p, place), ty(p, p.place_ty(place))),
             Arg::Temp(v, _) => format!("Temp({})", val(p, v)),
             Arg::Array(a) => format!("Array {}:{}", array_text(p, a), ty(p, p.array_ty(a))),
             Arg::Value(v) => format!("Value({})", val(p, v)),

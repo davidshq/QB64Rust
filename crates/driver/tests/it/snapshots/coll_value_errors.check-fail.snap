@@ -9,4 +9,10 @@ coll_value_errors.bas:14:6: error: a `LIST OF LONG` cannot take a `LIST OF STRIN
 coll_value_errors.bas:15:6: error: only a `LIST OF LONG` can be stored or passed here
 coll_value_errors.bas:16:1: error: `SWAP` needs two variables of the same type
 coll_value_errors.bas:17:1: error: `SWAP` needs two variables of the same type
-coll_value_errors.bas:19:15: error: a `DECLARE LIBRARY` parameter cannot be a list or a map
+coll_value_errors.bas:22:8: error: a `MAP OF STRING TO LONG` cannot take a `MAP OF LONG TO LONG`: the two types must be the same
+coll_value_errors.bas:23:8: error: a `MAP OF STRING TO LONG` cannot take a `MAP OF STRING TO STRING`: the two types must be the same
+coll_value_errors.bas:24:8: error: a `MAP OF STRING TO LONG` cannot take a `LIST OF LONG`: the two types must be the same
+coll_value_errors.bas:25:9: error: a `MAP OF STRING TO LONG` cannot take a `MAP OF STRING TO STRING`: the two types must be the same
+coll_value_errors.bas:26:1: error: `SWAP` needs two variables of the same type
+coll_value_errors.bas:28:15: error: a `DECLARE LIBRARY` parameter cannot be a list or a map
+coll_value_errors.bas:29:18: error: a `DECLARE LIBRARY` parameter cannot be a list or a map

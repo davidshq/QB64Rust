@@ -22,6 +22,6 @@ grid.Sort
 names.Count
 names.Count = 3
 CALL names.Clear
-' A map's Has compares keys, not its values (lists here): only "not supported yet" until maps are built.
+' A map's Has compares keys, not its values (lists here), so it is no error.
 DIM rows AS MAP OF STRING TO LIST OF LONG
 PRINT rows.Has("a")

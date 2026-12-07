@@ -146,9 +146,9 @@ pub use qb64rust_sema::{LogLevel, ProcKind, Resize, RuntimePart};
 /// Where a `PRINT` goes and the values of a `PRINT USING` are `sema`'s too.
 pub use qb64rust_sema::{PrintTo, UsingValue};
 /// The size of a numeric or user type in memory (the layout of a `TYPE`, `LEN` of a place), and whether a type
-/// holds a `STRING` of its own, which has no such size, or owns dynamic member arrays. `mem_type` is the type
-/// `_MEM` at a pointer's size, whose size the generated C++ checks against libqb's block.
-pub use qb64rust_sema::{holds_strings, mem_type, owns_desc, size_of};
+/// holds a `STRING` of its own, which has no such size, owns dynamic member arrays, or holds a list or a map.
+/// `mem_type` is the type `_MEM` at a pointer's size, whose size the generated C++ checks against libqb's block.
+pub use qb64rust_sema::{holds_strings, mem_type, owns_desc, owns_heap, size_of};
 
 /// The table entry of a built-in: its identity in the IR (never a libqb name).
 pub use qb64rust_builtins::BuiltinId;
@@ -378,6 +378,8 @@ impl Facts for Arg {
     fn may_raise(&self) -> bool {
         match self {
             Arg::Ref(place) => Facts::may_raise(place),
+            // A missing index or key raises error 9, on the way in and on the way back.
+            Arg::Item(_) => true,
             Arg::Temp(v, _) | Arg::Value(v) => v.may_raise(),
             Arg::Array(array) => array.may_raise(),
             Arg::Null => false,
@@ -392,6 +394,8 @@ impl Facts for Arg {
                 place.uses_strings(p)
                     || (!matches!(place, Place::Var(_)) && matches!(p.place_ty(place), Ty::FixedStr(_)))
             }
+            // A string item's copy is a `qbs` of its own, freed after the call.
+            Arg::Item(place) => place.uses_strings(p),
             Arg::Temp(v, _) | Arg::Value(v) => v.uses_strings(p),
             Arg::Array(array) => array.indexes().iter().any(|v| v.uses_strings(p)),
             Arg::Null => false,

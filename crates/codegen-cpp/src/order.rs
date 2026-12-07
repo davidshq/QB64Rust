@@ -432,7 +432,7 @@ impl Ctx<'_> {
 
     fn arg(self, a: &Arg) -> Class {
         match a {
-            Arg::Ref(place) => self.place(place),
+            Arg::Ref(place) | Arg::Item(place) => self.place(place),
             Arg::Temp(v, _) | Arg::Value(v) => self.expr(v),
             Arg::Array(array) => self.array(array),
             Arg::Null => Class::CONSTANT,
@@ -515,6 +515,8 @@ fn arg_parts<'a>(cx: Ctx<'_>, args: &'a [Arg], parts: &mut Vec<Part<'a>>) {
     for a in args {
         match a {
             Arg::Ref(place) => parts.push(Part::Place(place)),
+            // An item is found twice, before the call and after it, so its keys are held, not its place.
+            Arg::Item(place) => parts.extend(place.indexes().into_iter().map(|e| expr_part(cx, e))),
             Arg::Temp(v, _) => parts.push(expr_part(cx, v)),
             Arg::Value(v) => parts.push(expr_part(cx, crate::library::byval_value(v))),
             // A member array is found through its base place's bytes (`member_array_arg`, `dyn_slot`).

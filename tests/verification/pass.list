@@ -4568,3 +4568,7 @@ v85_d8_list_values
 v85_d9_list_literal
 v85_e1_list_array
 v85_e2_item_reads
+v85_e3_item_places
+v85_e4_maps
+v85_e5_item_args
+v85_e6_coll_arrays

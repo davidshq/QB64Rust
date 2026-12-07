@@ -25,3 +25,10 @@ PRINT LEN(names)
 PRINT UCASE$(names)
 PRINT ABS(a)
 PRINT STR$(a)
+' A map, as a whole.
+DIM ages AS MAP OF STRING TO LONG
+DIM ages2 AS MAP OF STRING TO LONG
+PRINT ages
+IF ages = ages2 THEN PRINT "same"
+PRINT LEN(ages)
+z = ages * 2

@@ -225,6 +225,26 @@ type SHALL be a compile error. A parameter in `DECLARE LIBRARY` SHALL NOT be a l
 - **WHEN** a `DECLARE LIBRARY` block holds `SUB take (l AS LIST OF LONG)`
 - **THEN** the compile fails at the parameter's type
 
+### Requirement: An item as an argument
+An item passed to a parameter of a SUB or FUNCTION of the program SHALL be copied into a temporary value,
+which the procedure gets by reference, and copied back into the same index or key when the call returns.
+When that index or key is no longer there, the copy back SHALL raise error 9. An item in parentheses SHALL
+be passed as a copy and not copied back.
+
+#### Scenario: The SUB changes an item
+- **WHEN** `SUB Older (p AS Person)` holds `p.age = p.age + 1`, `people[0].age` is 40, and a program holds
+  `Older people[0]` and `PRINT people[0].age`
+- **THEN** it prints ` 41`
+
+#### Scenario: In parentheses
+- **WHEN** the program holds `Older (people[0])` and `PRINT people[0].age`
+- **THEN** it prints ` 40`
+
+#### Scenario: The item is removed during the call
+- **WHEN** `nums` is a shared list of one item, `SUB Drop (n AS LONG)` holds `nums.Clear`, and a program
+  holds `Drop nums[0]`
+- **THEN** error 9 is raised at the line of the call
+
 ### Requirement: A list's items by index
 `list[index]` SHALL read the item at that position, and `list[index] = value` SHALL replace it. The first
 item SHALL have the index 0. The index SHALL be rounded to an integer as an array's subscript is. An index

@@ -45,6 +45,27 @@ static char *qbr_kind_zero(qbr_kind *k) {
     return zero;
 }
 
+// An item passed to a procedure (design D8): a copy of the item at `from` in a block of its own, which the procedure
+// gets by reference.
+static char *qbr_item_dup(qbr_kind *k, const char *from) {
+    char *at = (char *)malloc(k->size);
+    qbr_item_make(k, at);
+    qbr_item_copy(k, at, from);
+    return at;
+}
+
+// The item to store back into, found again after the call: NULL when finding it raised an error (the index or key
+// is gone, and `at` is the zero item).
+static char *qbr_item_to(const char *at) { return is_error_pending() ? NULL : (char *)at; }
+
+// After the call: the copy stored back at `to` (NULL when an error is pending: not stored), and its block freed.
+static void qbr_item_back(qbr_kind *k, char *to, char *from) {
+    if (to)
+        qbr_item_copy(k, to, from);
+    qbr_item_free(k, from);
+    free(from);
+}
+
 // A string's order: byte by byte, and a string that is the start of another comes first.
 static int32 qbr_str_compare(const void *a, const void *b) {
     qbs *x = *(qbs *const *)a, *y = *(qbs *const *)b;
@@ -155,6 +176,14 @@ template <typename T> static int64 qbr_list_find_v(const qbr_list *l, T v) {
     qbr_item_buf<T> b(l->kind, v);
     return qbr_list_find(l, b.at);
 }
+
+// A list's or map's pointer as an item to copy from (an item of a list literal): the slot that holds the pointer,
+// a temporary that lasts to the end of the full expression.
+struct qbr_slot {
+    const void *p;
+    explicit qbr_slot(const void *p) : p(p) {}
+    operator const char *() const { return (const char *)&p; }
+};
 
 // The items from smallest to largest; equal items keep their order. An item's bytes move whole, so a string
 // item keeps its own descriptor.
@@ -307,4 +336,122 @@ static qbr_map *qbr_map_temp(qbr_map **slot, const qbr_map *from) {
         *slot = qbr_map_new(from->key, from->value);
     qbr_map_copy(*slot, from);
     return *slot;
+}
+
+// The bytes `index` finds a key by: a string key's characters, so letter case counts; any other key's own bytes.
+static std::string qbr_map_index_key(const qbr_map *m, const char *key) {
+    if (m->key->compare == qbr_str_compare) {
+        qbs *s = *(qbs *const *)key;
+        return std::string((const char *)s->chr, s->len);
+    }
+    return std::string(key, m->key->size);
+}
+
+// The position of the key's entry, or -1.
+static int64 qbr_map_find(const qbr_map *m, const char *key) {
+    auto e = m->index.find(qbr_map_index_key(m, key));
+    return e == m->index.end() ? -1 : e->second;
+}
+
+static char *qbr_map_value_at(qbr_map *m, int64 i) { return m->values.data() + i * m->value->size; }
+
+// The address of the key's value, or of the value kind's zero item after error 9 when the map does not hold it.
+static char *qbr_map_at(qbr_map *m, const char *key) {
+    int64 i = qbr_map_find(m, key);
+    if (i < 0) {
+        error(9);
+        return qbr_kind_zero(m->value);
+    }
+    return qbr_map_value_at(m, i);
+}
+
+// The address of the key's value, the key added last with a zero value when the map does not hold it (a store).
+static char *qbr_map_put(qbr_map *m, const char *key) {
+    int64 i = qbr_map_find(m, key);
+    if (i >= 0)
+        return qbr_map_value_at(m, i);
+    int32 ks = m->key->size, vs = m->value->size;
+    i = (int64)m->dead.size();
+    m->keys.resize((size_t)(i + 1) * ks);
+    m->values.resize((size_t)(i + 1) * vs);
+    m->dead.push_back(0);
+    if (m->key->compare == qbr_str_compare) {
+        // Not qbs_set: it takes a temporary string's characters and frees it, and the caller may find the same key
+        // again (a record copied part by part finds its target for each part).
+        qbs *s = *(qbs *const *)key, *d = qbs_new(s->len, 0);
+        memcpy(d->chr, s->chr, s->len);
+        *(qbs **)(m->keys.data() + i * ks) = d;
+    } else {
+        qbr_item_make(m->key, m->keys.data() + i * ks);
+        qbr_item_copy(m->key, m->keys.data() + i * ks, key);
+    }
+    qbr_item_make(m->value, m->values.data() + i * vs);
+    m->index[qbr_map_index_key(m, key)] = i;
+    return qbr_map_value_at(m, i);
+}
+
+static int32 qbr_map_has(const qbr_map *m, const char *key) { return qbr_map_find(m, key) >= 0 ? -1 : 0; }
+
+// The entries packed in their order, the dead ones left out (`Remove`, when half of them are dead).
+static void qbr_map_pack(qbr_map *m) {
+    int32 ks = m->key->size, vs = m->value->size;
+    int64 n = (int64)m->dead.size(), live = 0;
+    for (int64 i = 0; i < n; i++)
+        if (!m->dead[i]) {
+            if (live != i) {
+                memmove(m->keys.data() + live * ks, m->keys.data() + i * ks, ks);
+                memmove(m->values.data() + live * vs, m->values.data() + i * vs, vs);
+                m->index[qbr_map_index_key(m, m->keys.data() + live * ks)] = live;
+            }
+            live++;
+        }
+    m->keys.resize((size_t)live * ks);
+    m->values.resize((size_t)live * vs);
+    m->dead.assign(live, 0);
+}
+
+// `map.Remove key`: error 9 and nothing changed when the map does not hold the key.
+static void qbr_map_remove(qbr_map *m, const char *key) {
+    int64 i = qbr_map_find(m, key);
+    if (i < 0) {
+        error(9);
+        return;
+    }
+    m->index.erase(qbr_map_index_key(m, key));
+    qbr_item_free(m->key, m->keys.data() + i * m->key->size);
+    qbr_item_free(m->value, m->values.data() + i * m->value->size);
+    m->dead[i] = 1;
+    if ((int64)m->dead.size() >= 2 * qbr_map_count(m) + 8)
+        qbr_map_pack(m);
+}
+
+// `map.Keys` or `map.Values` (`values`): a list made in `*slot` at its first use, emptied at each one after it,
+// that holds a copy of each live key or value in the map's order.
+static qbr_list *qbr_map_list(qbr_list **slot, const qbr_map *m, int values) {
+    qbr_kind *k = values ? m->value : m->key;
+    qbr_list_reset(slot, k);
+    const std::vector<char> &from = values ? m->values : m->keys;
+    int64 n = (int64)m->dead.size();
+    for (int64 i = 0; i < n; i++)
+        if (!m->dead[i])
+            qbr_list_add(*slot, from.data() + i * k->size);
+    return *slot;
+}
+
+// The operations that take a key, over a value of the key's C++ type (as qbr_list_add_v).
+template <typename T> static char *qbr_map_at_v(qbr_map *m, T k) {
+    qbr_item_buf<T> b(m->key, k);
+    return qbr_map_at(m, b.at);
+}
+template <typename T> static char *qbr_map_put_v(qbr_map *m, T k) {
+    qbr_item_buf<T> b(m->key, k);
+    return qbr_map_put(m, b.at);
+}
+template <typename T> static int32 qbr_map_has_v(const qbr_map *m, T k) {
+    qbr_item_buf<T> b(m->key, k);
+    return qbr_map_has(m, b.at);
+}
+template <typename T> static void qbr_map_remove_v(qbr_map *m, T k) {
+    qbr_item_buf<T> b(m->key, k);
+    qbr_map_remove(m, b.at);
 }

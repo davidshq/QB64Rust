@@ -13,4 +13,3 @@ coll_op_errors.bas:21:6: error: `Sort` compares items, and lists cannot be compa
 coll_op_errors.bas:22:7: error: `Count` gives a value: use it in an expression, as in `PRINT names.Count`
 coll_op_errors.bas:23:7: error: `Count` is an operation: it cannot be assigned to
 coll_op_errors.bas:24:12: error: `Clear` is an operation: it is written without `CALL`
-coll_op_errors.bas:27:12: error: not supported yet: an operation of a map

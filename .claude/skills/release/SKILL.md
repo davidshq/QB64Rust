@@ -117,3 +117,9 @@ Skipped when the answer was "no new version".
 2. **Check the release.** Check that the GitHub release has its six files and its notes.
 3. **The website.** Publish `..\qb64rust-website` at the tag (`gh workflow run pages.yml -f
    qb64rust_ref=v<version>`, in that repo), so that the site describes what people download.
+4. **Update the local install to the release** (user, 2026-12-07). Download the release's
+   `qb64rust-win32-x64-<version>.vsix` into a new empty folder under `target\scratch\<date>\` and install
+   it with `code --install-extension <file> --force`. The `.vsix` carries the compiler, so this updates
+   both. Check with `code --list-extensions --show-versions` that `qb64rust.qb64rust` shows the new
+   version. If the user's settings set `qb64rust.path`, say so: that binary is used in place of the
+   bundled one, and the release does not update it.

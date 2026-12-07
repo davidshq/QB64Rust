@@ -1171,6 +1171,11 @@ pub enum Arg {
     /// copy is a slot there, allocated once per run of the body among its variables in that order, as the old
     /// compiler allocates its `passN` (design D2 of `qbasic-testcases`; measured, `verification\v61_p4`, `p8`).
     Temp(Expr, u32),
+    /// An item of a list or map, by reference (design D8 of `lists-and-maps`): the item is copied into a block of
+    /// its own, the procedure gets that, and the copy is stored back through the same index or key after the call,
+    /// unless an error is pending. A missing index or key raises error 9 before the call, and the procedure is not
+    /// entered. The item's type is the parameter's exactly, as for `Ref`.
+    Item(Place),
     /// A whole array, to an array parameter: the procedure works on this array (design D6 of
     /// `m2-defxxx-common-arrays`). Its element type has the parameter's kind and width; signedness is not
     /// compared. A member array is passed as a static array with its member's bounds (measured,
@@ -1191,7 +1196,7 @@ impl Arg {
     /// The variable a place or array argument is, or is part of; none for a value.
     pub fn root(&self) -> Option<VarId> {
         match self {
-            Arg::Ref(place) => Some(place.root()),
+            Arg::Ref(place) | Arg::Item(place) => Some(place.root()),
             Arg::Array(array) => Some(array.root()),
             Arg::Temp(..) | Arg::Value(_) | Arg::Null => None,
         }

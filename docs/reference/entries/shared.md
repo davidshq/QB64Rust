@@ -62,8 +62,8 @@ Supported. All 2 programs that use it compile (call-site programs, examples and 
 DIM SHARED turn AS INTEGER
 DIM gold AS LONG
 gold = 500
-NextTurn
-NextTurn
+CALL NextTurn
+CALL NextTurn
 PRINT "After two turns: turn ="; turn; "and gold ="; gold
 END
 

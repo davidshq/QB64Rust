@@ -215,9 +215,10 @@ fn args(p: &Program, args: &[Arg], depth: usize, out: &mut String) {
     let pad = "  ".repeat(depth);
     for a in args {
         match a {
-            Arg::Ref(place) => {
+            Arg::Ref(place) | Arg::Item(place) => {
                 let t = ty(p, p.place_ty(place));
-                writeln!(out, "{pad}ref {} : {t}", place_text(p, place)).unwrap();
+                let how = if matches!(a, Arg::Item(_)) { "item" } else { "ref" };
+                writeln!(out, "{pad}{how} {} : {t}", place_text(p, place)).unwrap();
                 indexes(p, place, depth + 1, out);
             }
             Arg::Temp(e, _) => {

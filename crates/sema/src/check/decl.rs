@@ -303,7 +303,7 @@ impl Checker<'_> {
 
     /// The type of a list or map type clause (design D3 and D4 of `lists-and-maps`): its item type and a map's
     /// key type, each checked, then interned, so one item type gives one id.
-    fn coll_type_of(&mut self, c: ast::CollType, consts: bool) -> R<Ty> {
+    pub(super) fn coll_type_of(&mut self, c: ast::CollType, consts: bool) -> R<Ty> {
         let span = c.node().span();
         let item_part = self.need(c.item(), span)?;
         let item = self.coll_part_type(item_part, consts)?;
@@ -345,7 +345,7 @@ impl Checker<'_> {
     }
 
     /// The id of the list type of `item`, made if it is new.
-    fn intern_list(&mut self, item: Ty) -> crate::ListId {
+    pub(super) fn intern_list(&mut self, item: Ty) -> crate::ListId {
         let i = match self.prog.lists.iter().position(|&t| t == item) {
             Some(i) => i,
             None => {
@@ -908,15 +908,9 @@ impl Checker<'_> {
                     (None, Some(a)) => self.type_of(a)?,
                 },
             };
-            if crate::owns_heap(&self.prog.types, ty) {
-                if by == Declarer::Common {
-                    // Design D4 of `lists-and-maps`: `COMMON` passes bytes, which a list's are not.
-                    return Err(self.error(name_tok.span, "a list or a map cannot be in `COMMON`"));
-                }
-                if item.bounds().is_some() {
-                    // Task 4.4 of `lists-and-maps`.
-                    return Err(self.unsupported(name_tok.span, "an array of lists or maps"));
-                }
+            if crate::owns_heap(&self.prog.types, ty) && by == Declarer::Common {
+                // Design D4 of `lists-and-maps`: `COMMON` passes bytes, which a list's are not.
+                return Err(self.error(name_tok.span, "a list or a map cannot be in `COMMON`"));
             }
             if by == Declarer::Common && crate::owns_desc(&self.prog.types, ty) {
                 // Measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays", for

@@ -55,6 +55,7 @@ node_wrapper!(
     CollType,
     CollPart,
     AssignStmt,
+    OpStmt,
     EndStmt,
     SystemStmt,
     ProcDef,
@@ -1778,6 +1779,18 @@ impl<'a> AssignStmt<'a> {
     pub fn value(self) -> Option<Expr<'a>> {
         let eq_end = self.0.child_tokens().find(|t| t.kind == Eq)?.span.end;
         expr_after(self.0, eq_end)
+    }
+}
+
+impl<'a> OpStmt<'a> {
+    /// The place and the operation, a `FieldExpr` (`grid[0].Add`).
+    pub fn target(self) -> Option<FieldExpr<'a>> {
+        child(self.0, FieldExpr::cast)
+    }
+
+    /// The arguments after the operation's name; `None` when there are none.
+    pub fn arg_list(self) -> Option<ArgList<'a>> {
+        child(self.0, ArgList::cast)
     }
 }
 

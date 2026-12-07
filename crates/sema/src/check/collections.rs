@@ -3,8 +3,9 @@
 //! up in [`COLLECTION_OPS`], before a SUB or FUNCTION of the dotted name is looked up. Three forms reach it: a
 //! statement (`names.Add "Ann"`), a name in an expression (`names.Count`) and a call in one (`names.Find("a")`).
 
+use super::places::FieldUse;
 use super::{Checker, R};
-use crate::{Arg, Expr, ExprKind, Place, StmtKind, SymbolKind, Ty};
+use crate::{Arg, Expr, ExprKind, MemberId, Place, StmtKind, SymbolKind, Ty};
 use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::collections::{CollOp, CollRow, Owner, Param, find_op, ops_of};
 use qb64rust_syntax::ast;
@@ -21,8 +22,9 @@ pub(super) struct Named {
 
 impl Checker<'_> {
     /// The operation the dotted name `t` names (`name` and `suffix` as split from it), when the part before its
-    /// first dot is a visible list or map variable; `None` for any other name. A name after the dot that is no
-    /// operation of the variable's type is the error that lists its operations.
+    /// first dot is a visible list or map variable, or a record variable whose members lead to a list or map
+    /// (`team.members.Add`, design D4); `None` for any other name. A name after that dot that is no operation of
+    /// the list's or map's type is the error that lists its operations.
     pub(super) fn coll_op_named(&mut self, t: Tok, name: &str, suffix: Option<Ty>) -> R<Option<Named>> {
         let Some(dot) = name.find('.') else {
             return Ok(None);
@@ -30,36 +32,74 @@ impl Checker<'_> {
         let Some(v) = self.lookup_var(name[..dot].to_string(), None) else {
             return Ok(None);
         };
-        let owner = match self.prog.var(v).ty {
+        // The written name has its dots at the same bytes as the upper-case one.
+        let file = t.span.file;
+        let byte = |k: usize| t.span.start + u32::try_from(k).expect("a name is short");
+        let mut names = vec![(SymbolKind::Var(v), Span::new(file, t.span.start, byte(dot)))];
+        let mut place = Place::Var(v);
+        let mut dot = dot;
+        loop {
+            match self.prog.place_ty(&place) {
+                crate::collection_types!() => break,
+                Ty::User(tid) => {
+                    let rest = &name[dot + 1..];
+                    let Some(next) = rest.find('.') else {
+                        return Ok(None);
+                    };
+                    let ut = self.prog.user_type(tid);
+                    let Some(i) = ut.members.iter().position(|m| m.name == rest[..next] && !m.is_array()) else {
+                        return Ok(None);
+                    };
+                    let member = MemberId(to_u32(i));
+                    names.push((
+                        SymbolKind::Member(tid, member),
+                        Span::new(file, byte(dot + 1), byte(dot + 1 + next)),
+                    ));
+                    place = Place::Member {
+                        base: Box::new(place),
+                        member,
+                    };
+                    dot += 1 + next;
+                }
+                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => return Ok(None),
+            }
+        }
+        let head = Span::new(file, t.span.start, byte(dot));
+        self.stmt.names.extend(names);
+        let at = Span::new(file, byte(dot) + 1, t.span.end);
+        self.named_op(place, head, at, &name[dot + 1..], suffix).map(Some)
+    }
+
+    /// The operation the member token `t` of a `FieldExpr` names, after the list or map place `place` written at
+    /// `head` (`grid[0].Add`, `rows(1).Count`).
+    pub(super) fn coll_op_of(&mut self, place: Place, head: Span, t: Tok) -> R<Named> {
+        let (name, suffix) = self.split_name(t)?;
+        self.named_op(place, head, t.span, &name, suffix)
+    }
+
+    /// The operation `name` (upper case, written at `at` with `suffix`) of the list or map place `place`; a name
+    /// that is no operation of the place's type is the error that lists its operations.
+    fn named_op(&mut self, place: Place, head: Span, at: Span, name: &str, suffix: Option<Ty>) -> R<Named> {
+        let owner = match self.prog.place_ty(&place) {
             Ty::List(_) => Owner::List,
             Ty::Map(_) => Owner::Map,
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => return Ok(None),
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                unreachable!("an operation of a list or a map")
+            }
         };
-        // The written name has the dot at the same byte as the upper-case one.
-        let file = t.span.file;
-        let dot_at = t.span.start + u32::try_from(dot).expect("a name is short");
-        let head = Span::new(file, t.span.start, dot_at);
-        self.stmt.names.push((SymbolKind::Var(v), head));
-        let at = Span::new(file, dot_at + 1, t.span.end);
         let shown = show_bytes(self.text(at));
         if suffix.is_some() {
             return Err(self.error(at, format!("`{shown}`: an operation takes no type suffix")));
         }
-        let Some(row) = find_op(owner, &name[dot + 1..]) else {
+        let Some(row) = find_op(owner, name) else {
             let (what, list) = owner_words(owner);
             return Err(self.error(at, format!("`{shown}` is no operation of {what}; {what} has {list}")));
         };
-        Ok(Some(Named {
-            place: Place::Var(v),
-            row,
-            head,
-            at,
-        }))
+        Ok(Named { place, row, head, at })
     }
 
     /// An operation written as a statement (`names.Add "Ann"`, `CALL` not allowed).
     pub(super) fn coll_op_stmt(&mut self, stmt: ast::CallStmt, named: Named) -> R<()> {
-        let node = stmt.node();
         let name = named.row.name;
         if stmt.call_keyword().is_some() {
             return Err(self.error(
@@ -67,21 +107,52 @@ impl Checker<'_> {
                 format!("`{name}` is an operation: it is written without `CALL`"),
             ));
         }
-        if named.row.value {
-            let head = show_bytes(self.text(named.head));
-            return Err(self.error(
-                named.at,
-                format!("`{name}` gives a value: use it in an expression, as in `PRINT {head}.{name}`"),
-            ));
-        }
         if let Some(bad) = stmt.unparsed_args() {
+            self.coll_op_not_value(&named)?;
             let msg = format!(
                 "cannot read the arguments of `{name}`; it is written `{}`",
                 named.row.form
             );
             return Err(self.error(bad.span(), msg));
         }
-        let nodes = self.present_args(stmt.arg_list())?;
+        self.coll_op_run(stmt.node(), named, stmt.arg_list())
+    }
+
+    /// A statement that starts with an item or an element and ends in an operation (`grid[0].Add 5`, `rows(1).Add
+    /// 5`; design D6 of `lists-and-maps`).
+    pub(super) fn op_stmt(&mut self, stmt: ast::OpStmt) -> R<()> {
+        let node = stmt.node();
+        let target = self.need(stmt.target(), node.span())?;
+        match self.field_or_op(target)? {
+            FieldUse::Op(named) => self.coll_op_run(node, named, stmt.arg_list()),
+            FieldUse::Place(_) => {
+                let at = target.member().map_or(node.span(), |t| t.span);
+                let shown = show_bytes(self.text(at));
+                Err(self.error(
+                    at,
+                    format!("`{shown}` is a member, not an operation: expected `=` after it"),
+                ))
+            }
+        }
+    }
+
+    /// The error of an operation that gives a value written as a statement.
+    fn coll_op_not_value(&mut self, named: &Named) -> R<()> {
+        if named.row.value {
+            let name = named.row.name;
+            let head = show_bytes(self.text(named.head));
+            return Err(self.error(
+                named.at,
+                format!("`{name}` gives a value: use it in an expression, as in `PRINT {head}.{name}`"),
+            ));
+        }
+        Ok(())
+    }
+
+    /// The operation `named` as the statement `node`, with the arguments `list`.
+    fn coll_op_run(&mut self, node: qb64rust_syntax::tree::Node, named: Named, list: Option<ast::ArgList>) -> R<()> {
+        self.coll_op_not_value(&named)?;
+        let nodes = self.present_args(list)?;
         if let CollOp::ToArray | CollOp::FromArray = named.row.op {
             return self.list_array(node, named, &nodes);
         }
@@ -105,7 +176,20 @@ impl Checker<'_> {
 
     /// An operation that gives a value (`names.Count`, `names.Find("a")`): `list` is its argument list, `None`
     /// for a name without parentheses.
+    /// `Keys` and `Values`, which give a whole list, stand only where [`Self::coll_value`] takes one.
     pub(super) fn coll_op_value(&mut self, named: Named, list: Option<ast::ArgList>, span: Span) -> R<Expr> {
+        let e = self.coll_op_expr(named, list, span)?;
+        if let Ty::List(_) = e.ty {
+            let shown = show_bytes(self.text(span));
+            let ty = self.prog.type_name(e.ty);
+            let msg = format!("`{shown}` gives a new `{ty}`: store it in a list variable first (`k = {shown}`)");
+            return Err(self.error(span, msg));
+        }
+        Ok(e)
+    }
+
+    /// [`Self::coll_op_value`] without the refusal of a whole list.
+    fn coll_op_expr(&mut self, named: Named, list: Option<ast::ArgList>, span: Span) -> R<Expr> {
         let name = named.row.name;
         if !named.row.value {
             return Err(self.error(named.at, format!("`{name}` gives no value: it is a statement")));
@@ -114,7 +198,15 @@ impl Checker<'_> {
         let args = self.coll_args(&named, &nodes, span)?;
         let ty = match named.row.op {
             CollOp::Count | CollOp::Find | CollOp::Has => Ty::I32,
-            CollOp::Keys | CollOp::Values => unreachable!("refused by `coll_args` until task 4.2"),
+            // A new list of the keys or the values (spec `language/collections`, "A map's operations").
+            CollOp::Keys | CollOp::Values => {
+                let Ty::Map(id) = self.prog.place_ty(&named.place) else {
+                    unreachable!("`Keys` and `Values` are a map's")
+                };
+                let (key, value) = self.prog.maps[id.0 as usize];
+                let item = if named.row.op == CollOp::Keys { key } else { value };
+                Ty::List(self.intern_list(item))
+            }
             CollOp::Add
             | CollOp::Insert
             | CollOp::Remove
@@ -171,9 +263,6 @@ impl Checker<'_> {
                 format!("`{}` compares items, and {what} cannot be compared", row.name),
             ));
         }
-        if let Ty::Map(_) = ty {
-            return Err(self.unsupported(named.at, "an operation of a map"));
-        }
         let mut out = Vec::new();
         for (&node, &param) in nodes.iter().zip(row.params) {
             let arg = match param {
@@ -184,19 +273,96 @@ impl Checker<'_> {
                     }
                     self.store(e, Ty::I64)?
                 }
-                Param::Item => {
-                    if !comparable(item) {
-                        let span = node.node().span();
-                        return Err(self.unsupported(span, "a record, a list or a map as an operation's value"));
-                    }
-                    let value = self.expr_or_enum(node)?;
-                    self.assigned(value, item, named.at)?
+                Param::Item => self.item_value(node, item, named.at)?,
+                Param::Key => {
+                    let Ty::Map(id) = ty else {
+                        unreachable!("a key of a list's operation")
+                    };
+                    let key_ty = self.prog.maps[id.0 as usize].0;
+                    let key = self.expr_or_enum(node)?;
+                    let span = key.span;
+                    self.assigned(key, key_ty, span)?
                 }
-                Param::Key | Param::Array => unreachable!("refused above"),
+                Param::Array => unreachable!("`list_array` takes `ToArray` and `FromArray`"),
             };
             out.push(arg);
         }
         Ok(out)
+    }
+
+    /// A value stored as an item of type `item` (the value of `Add` and `Insert`, an item of a literal): a list or a
+    /// map of exactly that type, a record place of that `TYPE`, or any other value converted as an assignment to a
+    /// variable of the item's type converts it. `target` is where the item's place is written, for an enum's error.
+    fn item_value(&mut self, node: ast::Expr, item: Ty, target: Span) -> R<Expr> {
+        let span = node.node().span();
+        match item {
+            crate::collection_types!() => self.coll_value(node, item),
+            Ty::User(_) => {
+                let wanted = self.prog.type_name(item);
+                match self.whole_place(super::whole::without_parens(node))? {
+                    Some(place) if self.prog.place_ty(&place) == item => Ok(Expr {
+                        span,
+                        ty: item,
+                        qb: item,
+                        kind: ExprKind::Load(place),
+                    }),
+                    Some(_) => Err(self.error(span, format!("a value of `TYPE {wanted}` is required here"))),
+                    None => {
+                        self.expr(node)?;
+                        let msg = format!("an item of `TYPE {wanted}` takes only a value of its `TYPE`");
+                        Err(self.error(span, msg))
+                    }
+                }
+            }
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
+                let value = self.expr_or_enum(node)?;
+                self.assigned(value, item, target)
+            }
+        }
+    }
+
+    /// `map.Keys` or `map.Values`, also after an item or an element (`index["a"].Keys`): the new list it gives, as a
+    /// value; a member of that name, the place's value. `None` for any other expression, which is left unchecked:
+    /// only a name whose last part is `KEYS` or `VALUES` is looked at.
+    fn keys_or_values(&mut self, node: ast::Expr) -> R<Option<Expr>> {
+        let span = node.node().span();
+        let named_so = |c: &Self, t: Tok| {
+            let w = c.word(t);
+            matches!(w.rsplit('.').next(), Some("KEYS" | "VALUES"))
+        };
+        match node {
+            ast::Expr::NameRef(n) => {
+                let t = self.need(n.name(), span)?;
+                if !named_so(self, t) {
+                    return Ok(None);
+                }
+                let (name, suffix) = self.split_var_name(t)?;
+                match self.coll_op_named(t, &name, suffix)? {
+                    Some(named) => self.coll_op_expr(named, None, span).map(Some),
+                    None => Ok(None),
+                }
+            }
+            ast::Expr::Field(f) if f.member().is_some_and(|t| named_so(self, t)) => match self.field_or_op(f)? {
+                FieldUse::Op(named) => self.coll_op_expr(named, f.arg_list(), span).map(Some),
+                FieldUse::Place(place) => {
+                    let ty = self.prog.place_ty(&place);
+                    Ok(Some(Expr {
+                        span,
+                        ty,
+                        qb: ty,
+                        kind: ExprKind::Load(place),
+                    }))
+                }
+            },
+            ast::Expr::Literal(_)
+            | ast::Expr::Call(_)
+            | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => Ok(None),
+        }
     }
 
     /// The argument for a parameter of the list or map type `pty` (spec `language/collections`, "A collection as an
@@ -208,9 +374,9 @@ impl Checker<'_> {
         if !matches!(node, ast::Expr::Paren(_))
             && let ExprKind::Load(place) = &value.kind
         {
-            // Task 4.3 copies an item in and back: the procedure may move the list's items under it.
+            // An item is copied in and back (design D8): the procedure may move the list's items under it.
             if place.has_item() {
-                return Err(self.unsupported(value.span, "a list's item as an argument by reference"));
+                return Ok(Arg::Item(place.clone()));
             }
             return Ok(Arg::Ref(place.clone()));
         }
@@ -228,6 +394,21 @@ impl Checker<'_> {
             return self.list_literal(l, ty);
         }
         let wanted = self.prog.type_name(ty);
+        if let Some(e) = self.keys_or_values(inner)? {
+            if e.ty == ty {
+                return Ok(Expr { span, ..e });
+            }
+            let msg = match e.ty {
+                crate::collection_types!() => format!(
+                    "a `{wanted}` cannot take a `{}`: the two types must be the same",
+                    self.prog.type_name(e.ty)
+                ),
+                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                    format!("only a `{wanted}` can be stored or passed here")
+                }
+            };
+            return Err(self.error(span, msg));
+        }
         match self.whole_place(inner)? {
             Some(place) if self.prog.place_ty(&place) == ty => Ok(Expr {
                 span,
@@ -293,11 +474,6 @@ impl Checker<'_> {
             );
             return Err(self.error(span, msg));
         }
-        // An item kind that copies records, lists and maps between an array and a list: task 4.1.
-        if let Ty::User(_) | crate::collection_types!() = item {
-            let msg = format!("the operation `{}` of a list of records, lists or maps", row.name);
-            return Err(self.unsupported(named.at, msg));
-        }
         // An array parameter's count is found after the bodies: this use is one fact about it.
         let dims = self.settle_dims_for(array, 1, t, span, Some(row.name));
         if dims != 1 {
@@ -339,19 +515,8 @@ impl Checker<'_> {
         let item = self.prog.lists[id.0 as usize];
         let mut items = Vec::new();
         for node in lit.items() {
-            let value = match item {
-                // A nested literal and a record item: task 4.1 of `lists-and-maps`.
-                Ty::User(_) | crate::collection_types!() => {
-                    let msg = "a record, a list or a map as an item of a list literal";
-                    return Err(self.unsupported(node.node().span(), msg));
-                }
-                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
-                    let value = self.expr_or_enum(node)?;
-                    let span = value.span;
-                    self.assigned(value, item, span)?
-                }
-            };
-            items.push(value);
+            let span = node.node().span();
+            items.push(self.item_value(node, item, span)?);
         }
         Ok(Expr {
             span,

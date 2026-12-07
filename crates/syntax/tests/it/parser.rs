@@ -888,6 +888,52 @@ fn collection_items() {
     ));
 }
 
+/// A statement that starts with an item or an element and ends in an operation, an `OpStmt` (design D6 of
+/// `lists-and-maps`): the parentheses or a literal right after the operation's name are its first argument, and an
+/// assignment through the same path stays an `AssignStmt`.
+#[test]
+fn op_statements() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\ngrid[0].Add 5\nrows(1).Add 5\ngrid[1].Insert (0), 5\ngrid.Add [1, 2]\n\
+         grid[0].Clear\nt(1).m[0].Add 5\na(1).b(2) = 3\n"
+    ));
+}
+
+/// The accessors of an `OpStmt`: its target and its arguments.
+#[test]
+fn op_statement_accessors() {
+    use qb64rust_syntax::ast::{OpStmt, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\nrows(1).Insert (0), x + 1\n";
+    let program = parse_one(src.as_bytes());
+    assert!(program.main().diagnostics.list().is_empty());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let op = root.statements().find_map(OpStmt::cast).unwrap();
+    let text = |n: qb64rust_syntax::tree::Node| &src[n.span().start as usize..n.span().end as usize];
+    let target = op.target().unwrap();
+    assert_eq!(text(target.node()), "rows(1).Insert");
+    assert!(target.arg_list().is_none());
+    let args: Vec<&str> = op
+        .arg_list()
+        .unwrap()
+        .args()
+        .iter()
+        .map(|a| text(a.unwrap().node()))
+        .collect();
+    assert_eq!(args, ["(0)", "x + 1"]);
+}
+
+/// `rows(1).Add 5` with the feature off stays what it was: a call statement, which `sema` reports.
+#[test]
+fn op_statement_off() {
+    let program = parse_one(b"rows(1).Add 5\n");
+    assert!(program.main().diagnostics.list().is_empty());
+    let root = qb64rust_syntax::ast::SourceFile::cast(program.main().root()).unwrap();
+    assert!(
+        root.statements()
+            .any(|s| qb64rust_syntax::ast::CallStmt::cast(s).is_some())
+    );
+}
+
 /// The accessors of an item: its base and its key.
 #[test]
 fn collection_item_accessors() {
@@ -957,6 +1003,7 @@ fn collection_items_off() {
         "PRINT people[2].name",
         "names[0] = x",
         "x = [1, 2]",
+        "grid[0].Add 5",
     ] {
         let src = format!("{line}\n");
         let program = parse_one(src.as_bytes());

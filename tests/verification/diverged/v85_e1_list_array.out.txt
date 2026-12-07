@@ -9,4 +9,8 @@ after the empty list: error 9 at 47
  error 9 at 53 
 count 2 
  0  1  10  20 
+ 0  1 AnnBob 2 
+Ann
+ 3 Cy||
+Cy
 exit=0

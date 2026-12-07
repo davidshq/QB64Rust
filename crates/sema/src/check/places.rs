@@ -26,6 +26,12 @@ struct DimBounds {
     index_enum: Option<crate::EnumId>,
 }
 
+/// A `FieldExpr` as [`Checker::field_or_op`] reads it: the operation of a list or a map it names, or a place.
+pub(super) enum FieldUse {
+    Op(super::collections::Named),
+    Place(Place),
+}
+
 /// How an array bound is written: one number, one name (constant when it names a `CONST`), or anything else.
 enum Spelling {
     Number,
@@ -610,9 +616,9 @@ impl Checker<'_> {
     /// names.
     fn member_type(&mut self, a: ast::AsClause, list: bool) -> R<Ty> {
         let span = a.node().span();
-        if a.coll_type().is_some() {
-            // Task 4.4 of `lists-and-maps`.
-            return Err(self.unsupported(span, "a `TYPE` member that is a list or a map"));
+        // A list or a map (design D4 of `lists-and-maps`): the record is then made, freed and copied with it.
+        if let Some(c) = a.coll_type() {
+            return self.coll_type_of(c, false);
         }
         let words = self.as_words(a);
         let text = words.join(" ");
@@ -2203,7 +2209,18 @@ impl Checker<'_> {
                     key: Box::new(key),
                 })
             }
-            Ty::Map(_) => Err(self.unsupported(open.span, "an item of a map")),
+            // A key converted as an assignment to a variable of the key's type converts it (spec
+            // `language/collections`, "A map's values by key").
+            Ty::Map(id) => {
+                let key_ty = self.prog.maps[id.0 as usize].0;
+                let key = self.expr_or_enum(key_node)?;
+                let span = key.span;
+                let key = self.assigned(key, key_ty, span)?;
+                Ok(Place::Item {
+                    base: Box::new(base),
+                    key: Box::new(key),
+                })
+            }
             t @ (crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
                 // Spec `language/collections`, "Brackets on what is no list or map".
                 let shown = show_bytes(self.text(base_node.node().span()));
@@ -2227,7 +2244,6 @@ impl Checker<'_> {
     /// The member a `FieldExpr` names, without what stands in parentheses after it, and the member's token (for a
     /// member access on a plain name, one covering the whole name).
     pub(super) fn field_member(&mut self, f: ast::FieldExpr) -> R<(Place, Tok)> {
-        let span = f.node().span();
         if let Some((name, suffix, t)) = self.spelled_name(f)? {
             // `a . s`: the member `S` of the `TYPE` variable `a` (design D2 of `m4-devices-continue-paths`).
             return match self.dotted_any(t, &name, suffix)? {
@@ -2240,7 +2256,31 @@ impl Checker<'_> {
                 }
             };
         }
-        let base = match self.need(f.base(), span)? {
+        let base = self.field_base(f)?;
+        if let crate::collection_types!() = self.prog.place_ty(&base) {
+            return Err(self.op_no_place(f, &base));
+        }
+        self.member_of_base(f, base)
+    }
+
+    /// The member `f` names of the place `base`, which [`Self::field_base`] gave, and the member's token.
+    fn member_of_base(&mut self, f: ast::FieldExpr, base: Place) -> R<(Place, Tok)> {
+        let span = f.node().span();
+        if !matches!(self.prog.place_ty(&base), Ty::User(_)) {
+            // Measured: "Invalid expression" (`v18_h_member_of_numeric_element`).
+            return Err(self.error(span, "only a value of a `TYPE` has members"));
+        }
+        let t = self.need(f.member(), span)?;
+        let (path, suffix) = self.split_name(t)?;
+        let place = self.members(base, &path, suffix, t)?;
+        Ok((place, t))
+    }
+
+    /// The place a `FieldExpr` whose base is no plain name (`a(1).b`, `x.v(2).c`, `grid[0].Add`) takes a member or
+    /// an operation of.
+    fn field_base(&mut self, f: ast::FieldExpr) -> R<Place> {
+        let span = f.node().span();
+        Ok(match self.need(f.base(), span)? {
             // A member of a block a built-in gives (`_MEMNEW(4).SIZE`): measured, "Invalid expression"
             // (`verification\v32_x02`, `x114`).
             ast::Expr::Call(c)
@@ -2263,15 +2303,45 @@ impl Checker<'_> {
             | ast::Expr::Bin(_)) => {
                 return Err(self.unsupported(other.node().span(), "a member of this expression"));
             }
-        };
-        if !matches!(self.prog.place_ty(&base), Ty::User(_)) {
-            // Measured: "Invalid expression" (`v18_h_member_of_numeric_element`).
-            return Err(self.error(span, "only a value of a `TYPE` has members"));
+        })
+    }
+
+    /// A `FieldExpr` read as a value or written as a statement (design D6 of `lists-and-maps`): the operation it
+    /// names when the place before its dot is a list or a map (`grid[0].Count`, `rows(1).Add`), else the place
+    /// [`Self::field_place`] gives.
+    pub(super) fn field_or_op(&mut self, f: ast::FieldExpr) -> R<FieldUse> {
+        let span = f.node().span();
+        if self.spelled_name(f)?.is_some() {
+            return Ok(FieldUse::Place(self.field_place(f)?));
         }
-        let t = self.need(f.member(), span)?;
-        let (path, suffix) = self.split_name(t)?;
-        let place = self.members(base, &path, suffix, t)?;
-        Ok((place, t))
+        let base = self.field_base(f)?;
+        if let crate::collection_types!() = self.prog.place_ty(&base) {
+            let head = self.need(f.base(), span)?.node().span();
+            let t = self.need(f.member(), span)?;
+            return Ok(FieldUse::Op(self.coll_op_of(base, head, t)?));
+        }
+        let (place, t) = self.member_of_base(f, base)?;
+        Ok(FieldUse::Place(self.member_element(
+            place,
+            f.arg_list().map(Some),
+            span,
+            t,
+        )?))
+    }
+
+    /// The error of an operation of a list or a map (`base`) where a place is taken (`grid[0].Count = 3`).
+    fn op_no_place(&mut self, f: ast::FieldExpr, base: &Place) -> Failed {
+        let at = f.member().map_or(f.node().span(), |t| t.span);
+        let name = show_bytes(self.text(at));
+        let what = if let Ty::List(_) = self.prog.place_ty(base) {
+            "a list"
+        } else {
+            "a map"
+        };
+        self.error(
+            at,
+            format!("`{name}` is an operation of {what}, which gives no place to store into"),
+        )
     }
 
     /// The member a `DimItem`'s path names (`t.v`, `a(1).v`, `x(0).n(1).q`), with the parentheses after its last

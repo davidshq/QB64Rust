@@ -123,6 +123,10 @@ pub enum SyntaxKind {
     /// A key's or an item's type in a `CollType`: a nested `CollType`, or type words and `* size`.
     CollPart,
     AssignStmt,
+    /// `target.Operation [args]` where the target holds an index or an item (`grid[0].Add 5`, `rows(1).Add 5`),
+    /// in a file with `COLLECTIONS` on (design D6 of `lists-and-maps`): the target, a `FieldExpr`, and an
+    /// `ArgList` of the arguments when there are any.
+    OpStmt,
     EndStmt,
     /// `SYSTEM [code]` (`EndStmt` likewise: `END [code]`).
     SystemStmt,

@@ -21,12 +21,15 @@ return (uint64)a|((uint64)b&(a<0?~0ull:0ull));\n}\n";
 impl Emitter<'_> {
     /// Arguments of a call of `proc`: a place's own pointer (cast to the parameter's type when the place has the same
     /// width and the other signedness, as the old compiler passes it), a string temporary as it is, a numeric copy
-    /// in a new `passN`, or a whole array's descriptor.
+    /// in a new `passN`, or a whole array's descriptor. With them, what stores the items passed back after the call
+    /// (design D8 of `lists-and-maps`), to run after it in order.
     /// Not for a library procedure: its calls are `library_call`'s.
-    pub(crate) fn args(&mut self, proc: ProcId, args: &[Arg]) -> String {
+    pub(crate) fn args(&mut self, proc: ProcId, args: &[Arg]) -> (String, Vec<String>) {
         let params = self.p.proc(proc).params.clone();
+        let outer = std::mem::take(&mut self.item_backs);
         let parts: Vec<String> = args.iter().zip(params).map(|(a, param)| self.arg(a, param)).collect();
-        parts.join(",")
+        let backs = std::mem::replace(&mut self.item_backs, outer);
+        (parts.join(","), backs)
     }
 
     /// One argument of a call, to parameter `param`.
@@ -37,6 +40,14 @@ impl Emitter<'_> {
                 self.coll_ptr(place)
             }
             Arg::Temp(v, _) if matches!(v.ty, qb64rust_ir::collection_types!()) => self.coll_temp(v),
+            Arg::Item(place) => self.item_arg(place, param, true),
+            // A record item in parentheses: a copy that is not stored back.
+            Arg::Temp(v, _) if matches!(v.ty, Ty::User(_)) => {
+                let ExprKind::Load(place) = &v.kind else {
+                    unreachable!("a record argument in parentheses is an item")
+                };
+                self.item_arg(place, param, false)
+            }
             Arg::Ref(place) => {
                 let (from, to) = (self.p.place_ty(place), self.p.var(param).ty);
                 let r = self.place_ref(place);
@@ -348,12 +359,21 @@ impl Emitter<'_> {
                 self.library_call(*proc, args)
             }
             ExprKind::CallProc { proc, args } => {
-                let a = self.args(*proc, args);
+                let (a, backs) = self.args(*proc, args);
                 self.trace_call(*proc, args);
                 if let Some(c) = &mut self.call_trace {
                     c.called = true;
                 }
-                format!("{}({a})", proc_name(self.p.proc(*proc)))
+                let call = format!("{}({a})", proc_name(self.p.proc(*proc)));
+                if backs.is_empty() {
+                    call
+                } else {
+                    // An item passed: the result is held while the items are stored back.
+                    self.pass += 1;
+                    let r = format!("pass{}", self.pass);
+                    self.pass_decls.push(format!("{} {r};\n", c_type(v.ty)));
+                    format!("({r}={call},{},{r})", backs.join(","))
+                }
             }
         }
     }

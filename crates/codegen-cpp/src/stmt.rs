@@ -327,8 +327,9 @@ impl Emitter<'_> {
                     let call = self.library_call(*proc, args);
                     out.push(format!("{call};"));
                 } else {
-                    let a = self.args(*proc, args);
+                    let (a, backs) = self.args(*proc, args);
                     out.push(format!("{}({a});", proc_name(q)));
+                    out.extend(backs.into_iter().map(|b| format!("{b};")));
                     self.trace_call(*proc, args);
                     if let Some(c) = &mut self.call_trace {
                         c.called = true;
@@ -495,8 +496,42 @@ impl Emitter<'_> {
     /// each time. Nothing checks for a pending error: after an index outside its bounds `array_check` gives the
     /// first position. A type that owns dynamic member arrays: [`Self::copy_owner`].
     fn copy_whole(&mut self, from: &Place, to: &Place, out: &mut Vec<String>) {
+        // A map's item as the target: its store adds the key, so the way to the map and then the value are found
+        // first, from keys held once, and nothing is stored when either raised an error (spec `language/collections`,
+        // "A map's values by key"). The copy then finds the target before the value, as below, so the value is not
+        // read through an address that adding the key moved.
+        if let Some((base, _)) = crate::place::map_item(self.p, to) {
+            out.push("{".into());
+            let mut own = Vec::new();
+            for e in to.indexes().into_iter().chain(from.indexes()) {
+                if self.held_expr(e).is_some() {
+                    continue;
+                }
+                let t = self.seq_temp(c_type(e.ty));
+                let v = self.value(e);
+                out.push(format!("{t}={v};"));
+                self.hold_expr_as(e, t);
+                own.push(e);
+            }
+            let (way, value) = (self.coll_ptr(base), self.bytes_of(from));
+            out.push(format!("(void)({way});"));
+            out.push(format!("if (!is_error_pending()) (void)({value});"));
+            out.push("if (!is_error_pending()){".into());
+            self.copy_whole_found(from, to, out);
+            out.push("}".into());
+            out.push("}".into());
+            for e in own {
+                self.release_expr(e);
+            }
+            return;
+        }
+        self.copy_whole_found(from, to, out);
+    }
+
+    /// [`Self::copy_whole`] once the target and the value are known to be found.
+    fn copy_whole_found(&mut self, from: &Place, to: &Place, out: &mut Vec<String>) {
         let ty = self.p.place_ty(to);
-        let (to_at, from_at) = (self.bytes_of(to), self.bytes_of(from));
+        let (to_at, from_at) = (self.store_at(to), self.bytes_of(from));
         let (root, members) = crate::trace::path(to);
         // A value-trace build records each number and string of the target (design D1 of `value-trace`). A whole
         // `_MEM` is counted as a bulk store.
@@ -682,8 +717,12 @@ impl Emitter<'_> {
             out.push(format!("{} {t}={v};", c_type(e.ty)));
             self.hold_expr_as(e, t);
         }
-        let at = self.bytes_of(place);
-        out.push(format!("(void)({at});"));
+        // An item of a map is not looked for: the store adds its key. The way to the map is checked.
+        let check = match crate::place::map_item(self.p, place) {
+            Some((base, _)) => self.coll_ptr(base),
+            None => self.bytes_of(place),
+        };
+        out.push(format!("(void)({check});"));
         out.push("if (!is_error_pending()){".into());
         let v = value(self);
         if string {
@@ -691,7 +730,10 @@ impl Emitter<'_> {
         } else {
             out.push(format!("{} itm_v={v};", c_type(ty)));
         }
-        let target = self.load_place(place);
+        let target = match crate::place::map_item(self.p, place) {
+            Some(_) => format!("*({}*)({})", c_type(ty), self.store_at(place)),
+            None => self.load_place(place),
+        };
         if string {
             out.push(format!("if (!is_error_pending()) qbs_set({target},itm_v);"));
         } else {

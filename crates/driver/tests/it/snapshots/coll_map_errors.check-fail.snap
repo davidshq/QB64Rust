@@ -1,0 +1,20 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_map_errors.bas:10:6: error: cannot store a number in a string variable
+coll_map_errors.bas:10:6: note: QB64pe: Illegal string-number conversion
+coll_map_errors.bas:11:12: error: cannot store a number in a string variable
+coll_map_errors.bas:11:12: note: QB64pe: Illegal string-number conversion
+coll_map_errors.bas:12:16: error: cannot store a number in a string variable
+coll_map_errors.bas:12:16: note: QB64pe: Illegal string-number conversion
+coll_map_errors.bas:13:13: error: cannot store a number in a string variable
+coll_map_errors.bas:13:13: note: QB64pe: Illegal string-number conversion
+coll_map_errors.bas:14:7: error: `Has` is written `Has(key)`
+coll_map_errors.bas:15:1: error: `Remove` is written `Remove key`
+coll_map_errors.bas:16:5: error: `ages.Keys` gives a new `LIST OF STRING`: store it in a list variable first (`k = ages.Keys`)
+coll_map_errors.bas:17:7: error: `ages.Values` gives a new `LIST OF LONG`: store it in a list variable first (`k = ages.Values`)
+coll_map_errors.bas:18:5: error: a `LIST OF LONG` cannot take a `LIST OF STRING`: the two types must be the same
+coll_map_errors.bas:19:6: error: `Keys` is an operation: it cannot be assigned to
+coll_map_errors.bas:20:1: error: only a value of a `TYPE` has members
+coll_map_errors.bas:20:1: note: QB64pe: Invalid expression

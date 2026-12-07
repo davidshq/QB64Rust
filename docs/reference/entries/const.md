@@ -146,7 +146,7 @@ PRINT "BIG * 1000000000 ="; BIG * 1000000000
 PRINT "2 ^ 3 ^ 2 in a CONST and in a statement:";
 CONST P = 2 ^ 3 ^ 2
 PRINT P; 2 ^ 3 ^ 2
-Report
+CALL Report
 END
 
 SUB Report

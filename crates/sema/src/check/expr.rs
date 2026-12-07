@@ -137,8 +137,11 @@ impl Checker<'_> {
                 if let Some((p, suffix, t)) = self.spelled_function(field)? {
                     return self.call_function(p, t, suffix, field.arg_list(), span);
                 }
-                let place = self.field_place(field)?;
-                self.load(place, span, use_)
+                match self.field_or_op(field)? {
+                    // `grid[0].Count`, `rows(1).Find(5)` (design D6 of `lists-and-maps`).
+                    super::places::FieldUse::Op(named) => self.coll_op_value(named, field.arg_list(), span),
+                    super::places::FieldUse::Place(place) => self.load(place, span, use_),
+                }
             }
             ast::Expr::Item(item) => {
                 let place = self.item_place(item)?;

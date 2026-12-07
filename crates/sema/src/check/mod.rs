@@ -1754,6 +1754,8 @@ impl Checker<'_> {
             self.dim(s)
         } else if let Some(s) = ast::AssignStmt::cast(node) {
             self.assign(s)
+        } else if let Some(s) = ast::OpStmt::cast(node) {
+            self.op_stmt(s)
         } else if ast::EndStmt::cast(node).is_some() {
             self.end_or_system(node, StmtKind::End)
         } else if ast::SystemStmt::cast(node).is_some() {

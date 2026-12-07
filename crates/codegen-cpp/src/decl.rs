@@ -6,7 +6,7 @@ use crate::names::{c_type, int_const, var_name};
 use qb64rust_base::to_u32;
 use qb64rust_ir::{
     Member, MemberId, ProcId, Shape, Storage, Ty, TypeId, Var, holds_strings, numeric_types, numeric_value_types,
-    owns_desc, size_of,
+    owns_desc, owns_heap, size_of,
 };
 use std::fmt::Write as _;
 
@@ -170,9 +170,12 @@ impl Emitter<'_> {
              return qb_l%qb_r;}\n",
         );
         out.push_str(&size_checks(self.p.pointer_bytes()));
-        out.push_str(&self.owner_functions());
-        // After the owner functions, which a record's item kind calls; before the variables, which it types.
+        let (owner_protos, owner_defs) = self.owner_functions();
+        out.push_str(&owner_protos);
+        // After the owner functions' prototypes, which a record's item kind calls, and before their definitions,
+        // which name the kinds of a record's lists; before the variables, which it types.
         out.push_str(&self.collections_runtime());
+        out.push_str(&owner_defs);
         out.push_str(&self.per_program_var(declare));
         // Globals that qbx.cpp and libqb refer to. The first three follow the program's settings, as the old
         // compiler writes them (`qb64pe.bas` 13076–13092); `vwatch` stays 0, since no debugger code is written
@@ -221,15 +224,17 @@ impl Emitter<'_> {
         }
     }
 
-    /// Whether a value of this type owns dynamic member arrays ([`owns_desc`]).
+    /// Whether a value of this type is an owner value: a user type that owns dynamic member arrays ([`owns_desc`]),
+    /// or that holds a list or a map in a member at any depth (design D4 of `lists-and-maps`). Either is made,
+    /// released and copied by the functions of `owner.rs`.
     pub(crate) fn owns_desc(&self, t: Ty) -> bool {
-        owns_desc(&self.p.types, t)
+        owns_desc(&self.p.types, t) || (matches!(t, Ty::User(_)) && owns_heap(&self.p.types, t))
     }
 
-    /// Whether a value of this type is made, released and copied with more than its bytes: it holds strings or
-    /// owns dynamic member arrays.
+    /// Whether a value of this type is made, released and copied with more than its bytes: it holds strings, is an
+    /// owner value, or is a list or a map.
     pub(crate) fn has_life(&self, t: Ty) -> bool {
-        self.holds_strings(t) || self.owns_desc(t)
+        self.holds_strings(t) || self.owns_desc(t) || matches!(t, qb64rust_ir::collection_types!())
     }
 
     /// The offset of each member of a user type, in declaration order, and the type's size. A type is packed, its
@@ -351,6 +356,15 @@ impl Emitter<'_> {
     /// and left null, as by `ERASE` of a static array of it (design D6 of `m3-typefields`).
     pub(crate) fn zero_value(&self, t: Ty, base: &str) -> String {
         let mut out = String::new();
+        // A list or a map: emptied (spec `language/collections`, "An array of collections").
+        if let qb64rust_ir::collection_types!() = t {
+            out.push_str(&crate::collections::call(
+                t,
+                "clear",
+                &format!("*({}*)({base})", c_type(t)),
+            ));
+            return out;
+        }
         if let Ty::User(id) = t
             && self.owns_desc(t)
         {
@@ -496,11 +510,11 @@ impl Emitter<'_> {
     pub(crate) fn array_bytes(&self, t: Ty, count: &str) -> String {
         match t {
             Ty::Bit { width, .. } => format!("{count}*{width}/8+1"),
-            numeric_value_types!() | Ty::Enum(_) | Ty::FixedStr(_) | Ty::User(_) => {
+            // A list or a map: the pointer to it, made by `new_value` for each element.
+            numeric_value_types!() | Ty::Enum(_) | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() => {
                 format!("{count}*{}", self.ty_size(t))
             }
             Ty::Str => unreachable!("a string array holds pointers"),
-            qb64rust_ir::collection_types!() => unreachable!("an array of lists or maps (task 4.4)"),
         }
     }
 

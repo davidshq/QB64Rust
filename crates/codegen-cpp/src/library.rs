@@ -426,7 +426,9 @@ impl Emitter<'_> {
                     }
                     Arg::Ref(place) if is_qbs(ty) => format!("(char*)({})->chr", self.place_ref(place)),
                     Arg::Temp(v, _) if is_qbs(ty) => format!("(char*)({})->chr", self.value(v)),
-                    Arg::Ref(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Null | Arg::Array(_) => self.arg(a, param),
+                    Arg::Ref(_) | Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Null | Arg::Array(_) => {
+                        self.arg(a, param)
+                    }
                 }
             })
             .collect();

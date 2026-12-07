@@ -15,10 +15,24 @@ Fill words
 Fill 5
 SWAP a, b
 SWAP a, n
+' A map: another key type, another value type, a list, and an argument of another map type.
+DIM ages AS MAP OF STRING TO LONG
+DIM byNumber AS MAP OF LONG TO LONG
+DIM names AS MAP OF STRING TO STRING
+ages = byNumber
+ages = names
+ages = a
+FillMap names
+SWAP ages, names
 DECLARE LIBRARY
     SUB take (l AS LIST OF LONG)
+    SUB takeMap (m AS MAP OF STRING TO LONG)
 END DECLARE
 
 SUB Fill (l AS LIST OF LONG)
     l.Add 7
+END SUB
+
+SUB FillMap (m AS MAP OF STRING TO LONG)
+    m["x"] = 7
 END SUB

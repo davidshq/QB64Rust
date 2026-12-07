@@ -374,9 +374,11 @@ pub(super) fn fields(p: &mut Parser, cp: Checkpoint, mut height: u32) -> Option<
             continue;
         }
         p.builder.start_node_at(cp, FieldExpr);
+        // The operation's name of an `OpStmt` takes no index: the parentheses are its first argument.
+        let op = p.op_dot.is_some() && p.nth_index(0) == p.op_dot;
         p.bump(); // .
         let mut ok = p.expect(Ident, "a member name after `.`");
-        if ok && p.at(LParen) {
+        if ok && !op && p.at(LParen) {
             match args_height(p, false) {
                 Some(args) => height = height.max(args),
                 None => ok = false,
@@ -387,6 +389,10 @@ pub(super) fn fields(p: &mut Parser, cp: Checkpoint, mut height: u32) -> Option<
             return None;
         }
         height += 1;
+        // What follows the operation's name are its arguments (`grid[0].Add [1, 2]`).
+        if op {
+            break;
+        }
     }
     Some(height)
 }

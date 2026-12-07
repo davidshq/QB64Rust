@@ -20,3 +20,7 @@ coll_refused_errors.bas:24:11: error: `names` is a `LIST OF STRING`, which has n
 coll_refused_errors.bas:25:14: error: `names` is a `LIST OF STRING`, which cannot be used here as a whole
 coll_refused_errors.bas:26:11: error: `a` is a `LIST OF LONG`, which cannot be used here as a whole
 coll_refused_errors.bas:27:12: error: `a` is a `LIST OF LONG`, which cannot be used here as a whole
+coll_refused_errors.bas:31:7: error: `ages` is a `MAP OF STRING TO LONG`, which is not printed whole
+coll_refused_errors.bas:32:4: error: `ages` is a `MAP OF STRING TO LONG`: a map cannot be compared, only its items can
+coll_refused_errors.bas:33:11: error: `ages` is a `MAP OF STRING TO LONG`, which has no length: its number of items is `.Count`
+coll_refused_errors.bas:34:5: error: `ages` is a `MAP OF STRING TO LONG`, which cannot be used here as a whole

@@ -844,7 +844,23 @@ block, which ends the program.
   larger than its C++ value, and does not detect an over-read), an index outside its range under `RESUME
   NEXT`, and an operation in any letter case. `d6`: its array twin, recorded with QB64pe: `REDIM _PRESERVE`
   for `Add`, `UBOUND` for `Count`, and an insertion sort by `<`, which puts `Apple` before `fig` and `pear`.
-  `d7`: a local list is new on each call and a `STATIC` one keeps its items.
+  `d7`: a local list is new on each call and a `STATIC` one keeps its items. `d8`: a list is a value: a copy
+  is its own, a SUB changes the caller's list, one in parentheses a copy, and `SWAP`. `d9`: the list
+  literal. `e1`: `ToArray` and `FromArray`, and `b4` (recorded with QB64pe): `LBOUND` and `UBOUND` of a
+  dynamic array after `ERASE` raise error 9. `e2`: built-ins read an item, and `PUT` writes one. `e3`: an
+  item is a place: a record item's member, a list of lists and its operations, a statement that starts with
+  an item and ends in an operation, nested literals, a nested list copied, and a missing index on the way
+  under `RESUME NEXT` (error 9 at each line, the operation not run). `e1` also copies records each way. `e4`:
+  maps: values by key, every operation, the order of keys (also after 38 of 42 keys are removed), a key of
+  each kind, letter case in a key, a map of lists, a missing key under `RESUME NEXT` (error 9, and no key
+  added through an operation on it), a map as a value, copied, swapped and passed, and a map of records (a
+  record copied to 20 new keys of the same map; a store from a missing key adds no key, as for numbers). `e5`:
+  an item as an argument, copied in and back: a record item, one in parentheses (not copied back), a member of
+  an item, a string item, a list item, a map's item to a SUB and to a FUNCTION, members of types no list holds,
+  an index found once although the SUB changes its variable, an item the SUB removes (error 9 at the call's
+  line), and a missing index (the SUB not entered). `e6`: an array of lists through `REDIM`, `REDIM
+  _PRESERVE`, `ERASE` and an array parameter, a local one new on each call, a record with a list member
+  copied and as a list's item, and `ToArray` and `FromArray` of a list of lists.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

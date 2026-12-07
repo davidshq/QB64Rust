@@ -525,7 +525,7 @@ impl<'p, 'd> Wasm<'p, 'd> {
     fn args(&mut self, args: &[Arg]) {
         for a in args {
             match a {
-                Arg::Ref(p) => self.place(p),
+                Arg::Ref(p) | Arg::Item(p) => self.place(p),
                 Arg::Temp(e, _) | Arg::Value(e) => self.expr(e),
                 Arg::Array(a) => self.array(a),
                 Arg::Null => {}

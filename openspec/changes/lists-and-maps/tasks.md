@@ -173,26 +173,78 @@ QB64 that QB64pe records (design D15).
 
 ## 4. Items of every type, and maps
 
-- [ ] 4.1 Add the item kinds for records, lists and maps, a statement that starts with an item or an
+- [x] 4.1 Add the item kinds for records, lists and maps, a statement that starts with an item or an
   element and ends in an operation (`OpStmt`), and members and operations through an item (design D5, D6,
   D12). Verify: verification programs for "A member of a record item", "A list of lists", "Nested types"
   and "A nested literal"; unit tests in `crates\syntax` for `grid[0].Add 5` and `rows(1).Add 5`, and for
   both with the feature off; the parser's fuzz target runs 60 s without a panic.
-- [ ] 4.2 Add maps: `qbr_map` in `collections_rt.h`, `Place::Item` with a key, the store that adds a key,
+  *As built:* the item kinds were already there (task 2.4). `Add`, `Insert` and a literal take a record place
+  of the item's `TYPE`, or a list or map value of the item's type, and copy it in by address
+  (`item_value` in `check\collections.rs`, `item_at` and `qbr_slot` in the code generator). A `FieldExpr`
+  whose base is a list or map place is its operation (`field_or_op` in `check\places.rs`), so
+  `grid[0].Count` and `rows(1).Find(5)` read one. The parser starts an `OpStmt` where `name(` or `name[`
+  leads through brackets, parentheses and dots to a last `.name` with no `=` after it (`op_stmt_dot`); the
+  parentheses or a literal right after that name are the first argument (`grid[1].Insert (0), 5`). With the
+  feature off, `grid[0].Add 5` gets the bracket error that names the extension, and `rows(1).Add 5` stays a
+  call statement, as before. `verification\v85_e3_item_places` covers the four scenarios and "A nested list
+  is copied too" of task 3.3; the frontend snapshot `coll_item_op_errors`; the parser tests `op_statements`,
+  `op_statement_accessors`, `op_statement_off`, and `collection_items_off` with `grid[0].Add 5`. The fuzz
+  run took 185 inputs in 1.7 minutes with no failure.
+- [x] 4.2 Add maps: `qbr_map` in `collections_rt.h`, `Place::Item` with a key, the store that adds a key,
   and the operations `Has`, `Remove`, `Clear`, `Count`, `Keys` and `Values`. Verify: verification programs
   for "A map's values by key", "A map's operations", "A map keeps the order its keys were added in", "A
   key of each kind", "Letter case counts" and "A map of lists"; frontend snapshots for their error
   scenarios; the copy, argument and refusal programs of tasks 3.3 and 3.6 each get a map case. Among them
   `SWAP` of two maps, one of them a SUB's parameter, as `SwapIn` in `verification\v85_d8_list_values` does
   for lists.
-- [ ] 4.3 Pass an item to a procedure by copy in and copy back (design D8). Verify: verification programs
+  *As built:* a key is converted as an assignment to a variable of the key's type converts it. A read of an item
+  is `qbr_map_at` (error 9 and the zero value for a missing key); a store into a map's own item is
+  `qbr_map_put`, which adds the key after the value is found (`store_at` in `place.rs`, used by a value's
+  store, a whole list's or map's assignment and a record's `CopyWhole`). A place inside an item
+  (`index["b"].Add`, `m["a"].age = 1`) is found as a read is, so a missing key is error 9 and adds nothing.
+  `Keys` and `Values` give a new list in a `passN` (`qbr_map_list`); they stand only where a list value is taken
+  (`keys_or_values` in `check\collections.rs`), and elsewhere get "store it in a list variable first". `Remove`
+  marks an entry dead and packs the entries once dead ones are at least half of them plus 8. The map half of
+  the copy and argument program is `verification\v85_e4_maps`, which also holds every scenario named here, not
+  a new part of `v85_d8`; the refusal and value snapshots `coll_refused_errors` and `coll_value_errors` got map
+  lines, and `coll_map_errors` is new. `ToArray` and `FromArray` of a list of records, left "not supported
+  yet" by task 3.5, are built too (`v85_e1_list_array`); of a list of lists too (`v85_e6_coll_arrays`, task
+  4.4). A whole record stored into a map's item finds the way to the map and the value first, from keys held
+  once, and stores nothing after an error, as a number does (`copy_whole` in `stmt.rs`). `qbr_map_put` copies a
+  new string key's characters itself: `qbs_set` takes a temporary string's and frees it, so a literal key used
+  for the second part of a record was read after it was freed. `v85_e4_maps` copies a record to 20 new keys of
+  the same map, and stores from a missing key into a map of records and of numbers.
+- [x] 4.3 Pass an item to a procedure by copy in and copy back (design D8). Verify: verification programs
   for each scenario of "An item as an argument".
+  *As built:* a new argument kind `Arg::Item(place)`, made for any place with an item on the way
+  (`people[0]`, `people[0].age`, `ages["Bob"]`, `ll[0]`). The emitter (`item_arg` in `collections.rs`) holds
+  the keys in temporaries, copies the item into a block of its own with `qbr_item_dup`, passes that, and
+  after the call `qbr_item_back` stores it through the same keys, unless an error is pending, and frees it.
+  A FUNCTION's result is held in a `passN` while that runs. A missing index raises error 9 before the call,
+  and the procedure returns at once since the error is pending. A record item in parentheses, an error for
+  a record variable, is a copy not stored back, as the spec's "In parentheses" asks. The value trace does
+  not record an item argument yet (task 6.3). Verified by `verification\v85_e5_item_args`, which also shows
+  that the index is found once when the SUB changes the variable it came from. The requirement is synced
+  into the merged spec, and the chapter `collections.md` has a paragraph on it. Each member type of a record
+  item has an item kind of its own, written with the record's, since a member may be passed (`v85_e5` passes a
+  `SINGLE` and an `_INTEGER64` that no list holds; without them the C++ did not build). A `STRING * n` member of
+  an item, as an argument, is "not supported yet", in parentheses too: its copy back, cut and padded, is not
+  built (frontend snapshot `coll_item_op_errors`).
 - [ ] 4.4 Allow a list or a map as a `TYPE` member and as an array's element type (design D4): the owner
   functions' lines for such a member, the array statements, and the refusals where a record's bytes are
   taken. Verify: verification programs for "A list in a record", "A record is copied with its list" and
   each scenario of "An array of collections"; a frontend snapshot for each statement of "A collection in a
   TYPE"; the pages `type.md`, `erase.md`, `redim.md`, `put.md`, `get.md` and `_mem.md` say what holds
   (check each file's name first), and `reference.py --check` passes.
+  *Built so far, with tasks 4.1–4.3:* the refusals of a list or map member, an array of lists or maps and
+  such an array parameter are gone. A record with a list or map member is an owner value (`owns_desc` in
+  `decl.rs`): made, freed and copied deep by the functions of `owner.rs`. An array's elements are each made,
+  emptied and copied as a list (`new_value`, `zero_value`, `arrays.rs`). The refusals where a record's bytes
+  are taken were already there (`owns_heap`). `verification\v85_e6_coll_arrays` shows `REDIM`, `REDIM
+  _PRESERVE`, `ERASE`, an array parameter, a local array new on each call, a record with a list member copied
+  and as a list's item, and `ToArray` and `FromArray` of a list of lists. Still to do: `rows(2) = rows(1)`,
+  an element of an array of lists as the target of an assignment, is "cannot be used here as a whole"; the
+  frontend snapshot and the reference pages named above.
 - [ ] 4.5 Show that the errors behave as a built-in's (design D7), and that memory is freed. Verify:
   verification programs for both scenarios of "An operation's error behaves as a built-in function's"
   (out of memory by a test hook, or noted as not tested with the reason); the memory program of design

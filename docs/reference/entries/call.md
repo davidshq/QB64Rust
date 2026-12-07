@@ -12,7 +12,7 @@ name [argument [, argument]...]
 ## Behavior
 
 `CALL name(args)` and `name args` both call the SUB with the arguments.
-<!-- src: language/procedures "Calls"; tests\reference\examples\call_1 -->
+<!-- src: language/procedures "Calls" -->
 
 The parentheses of `CALL` belong to the statement, so a variable written plainly inside them is still passed by
 reference: `CALL bump(n)` changes `n`, as `bump n` does.
@@ -45,7 +45,7 @@ Supported. All 114 programs that use it compile (call-site programs, examples an
 <!-- begin generated: example:call_1 -->
 ```qb64
 CALL Show(1, 2)
-Show 3, 4
+CALL Show(3, 4)
 END
 
 SUB Show (a AS INTEGER, b AS INTEGER)

@@ -1083,7 +1083,7 @@ impl Validator<'_> {
                 ));
             }
             match a {
-                Arg::Ref(place) => self.place(place, owner, at),
+                Arg::Ref(place) | Arg::Item(place) => self.place(place, owner, at),
                 Arg::Temp(v, _) | Arg::Value(v) => self.value(v, owner, at),
                 Arg::Null => {}
                 Arg::Array(array) => {
@@ -1099,9 +1099,12 @@ impl Validator<'_> {
                     }
                 }
             }
-            // A parameter of a user type takes a place of exactly that type, by reference.
+            // A parameter of a user type takes a place of exactly that type, by reference, or a copy of an item of it
+            // (design D8 of `lists-and-maps`: an item, or an item in parentheses).
+            let item_copy = |v: &Expr| matches!(&v.kind, ExprKind::Load(place) if place.has_item());
             if let Some(param) = param.filter(|v| !to_array && matches!(v.ty, Ty::User(_)))
-                && !matches!(a, Arg::Ref(place) if place_ty_checked(self.p, place) == Some(param.ty))
+                && !matches!(a, Arg::Ref(place) | Arg::Item(place) if place_ty_checked(self.p, place) == Some(param.ty))
+                && !matches!(a, Arg::Temp(v, _) if v.ty == param.ty && item_copy(v))
             {
                 self.problem(format!(
                     "{at}: argument {} is no place of the user type of {}",
@@ -1165,12 +1168,16 @@ impl Validator<'_> {
                     None => self.problem(format!("{at}: member {} of a place without it", member.0)),
                 }
             }
-            // An item of a list (design D3 of `lists-and-maps`): its base a list, its index an `I64`.
+            // An item of a list or a map (design D3 of `lists-and-maps`): its base a list with an `I64` index, or a map
+            // with a key of the map's key type.
             Place::Item { base, key } => {
                 self.place(base, owner, at);
                 match place_ty_checked(self.p, base) {
                     Some(Ty::List(_)) if key.ty != Ty::I64 => {
                         self.problem(format!("{at}: a list's index of type {:?}", key.ty));
+                    }
+                    Some(Ty::Map(id)) if self.p.maps.get(id.0 as usize).is_some_and(|&(k, _)| k != key.ty) => {
+                        self.problem(format!("{at}: a map's key of type {:?}", key.ty));
                     }
                     Some(Ty::List(_) | Ty::Map(_)) | None => {}
                     Some(t) => self.problem(format!("{at}: an item of a place of type {t:?}")),
@@ -1340,9 +1347,18 @@ impl Validator<'_> {
                 self.problem(format!("{at}: the bytes of {name} as a value"));
             }
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.value(from, owner, at),
-            // `Count`, `Find` and `Has` give a LONG.
+            // `Count`, `Find` and `Has` give a LONG; a map's `Keys` and `Values` a list of its keys or values.
             ExprKind::CollOp { place, op, args } => {
-                if v.ty != Ty::I32 {
+                let want = match (op, place_ty_checked(self.p, place)) {
+                    (crate::CollOp::Keys, Some(Ty::Map(id))) => self.p.maps.get(id.0 as usize).map(|&(k, _)| k),
+                    (crate::CollOp::Values, Some(Ty::Map(id))) => self.p.maps.get(id.0 as usize).map(|&(_, v)| v),
+                    _ => None,
+                };
+                let typed = match want {
+                    Some(item) => matches!(v.ty, Ty::List(l) if self.p.lists.get(l.0 as usize) == Some(&item)),
+                    None => v.ty == Ty::I32,
+                };
+                if !typed {
                     self.problem(format!("{at}: the operation {op:?} typed {:?}", v.ty));
                 }
                 self.coll_op(place, *op, args, owner, at);
@@ -1484,17 +1500,22 @@ impl Validator<'_> {
     /// An operation of a list (design D6 of `lists-and-maps`): of a place of a list type, with an `_INTEGER64` for
     /// each index and a value of the item's type for each item, as its row of the table says.
     fn coll_op(&mut self, place: &Place, op: crate::CollOp, args: &[Expr], owner: Option<ProcId>, at: &At) {
+        use qb64rust_builtins::collections::Owner;
         self.place(place, owner, at);
-        let Some(coll @ Ty::List(_)) = place_ty_checked(self.p, place) else {
-            self.problem(format!("{at}: the operation {op:?} of a place that is no list"));
-            return;
+        let (coll, owned_by, key) = match place_ty_checked(self.p, place) {
+            Some(coll @ Ty::List(_)) => (coll, Owner::List, None),
+            Some(coll @ Ty::Map(id)) => (coll, Owner::Map, self.p.maps.get(id.0 as usize).map(|&(k, _)| k)),
+            _ => {
+                self.problem(format!("{at}: the operation {op:?} of a place that is no list or map"));
+                return;
+            }
         };
         let item = self.p.item_ty(coll);
         let row = qb64rust_builtins::collections::COLLECTION_OPS
             .iter()
-            .find(|r| r.op == op && r.owner == qb64rust_builtins::collections::Owner::List);
+            .find(|r| r.op == op && r.owner == owned_by);
         let Some(row) = row else {
-            self.problem(format!("{at}: {op:?} is no operation of a list"));
+            self.problem(format!("{at}: {op:?} is no operation of a {owned_by:?}"));
             return;
         };
         if row.params.len() != args.len() {
@@ -1504,8 +1525,9 @@ impl Validator<'_> {
             let want = match p {
                 qb64rust_builtins::collections::Param::Index => Ty::I64,
                 qb64rust_builtins::collections::Param::Item => item,
+                qb64rust_builtins::collections::Param::Key if key.is_some() => key.unwrap_or(Ty::I32),
                 qb64rust_builtins::collections::Param::Key | qb64rust_builtins::collections::Param::Array => {
-                    self.problem(format!("{at}: {op:?} of a list with a {p:?}"));
+                    self.problem(format!("{at}: {op:?} of a {owned_by:?} with a {p:?}"));
                     continue;
                 }
             };

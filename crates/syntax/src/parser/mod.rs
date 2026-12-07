@@ -90,6 +90,7 @@ pub(crate) fn parse_tree_with(
         pp_ifs: Vec::new(),
         redim_items: false,
         array_copy: false,
+        op_dot: None,
         extensions: inc.map.project_extensions(file),
         took_statement: false,
         first_statement: false,
@@ -172,6 +173,9 @@ pub(crate) struct Parser<'a, 'h> {
     /// The statement being parsed is an `_ARRAYCOPY`, where `TO` is part of the statement: a `TO` the parser does
     /// not expect is a plain syntax error there, which the old compiler reports too (design D2 of `m3-arraycopy`).
     array_copy: bool,
+    /// The token index of the dot before the operation's name of an `OpStmt` being parsed (`assign.rs`): no
+    /// parentheses after that name are taken as its index, so `grid[0].Insert (0), 5` has two arguments.
+    op_dot: Option<usize>,
     /// The language extensions on in this file: the project's default, then the file's `$EXTENSIONS` lines
     /// (design D3 of `extensions-switch-enum`).
     extensions: qb64rust_base::extensions::Extensions,
@@ -804,6 +808,8 @@ impl<'a> Parser<'a, '_> {
             data::restore_stmt(self)
         } else if self.template_statement() {
             // A built-in statement read by its template (`template.rs`).
+        } else if let Some(dot) = self.op_stmt_dot() {
+            assign::op_stmt(self, dot)
         } else if self.nth(1) == Some(Eq)
             || (matches!(self.nth(1), Some(LParen | Dot | LBracket))
                 && self.parens_then_eq()
@@ -847,6 +853,41 @@ impl<'a> Parser<'a, '_> {
                 _ => return false,
             }
         }
+    }
+
+    /// With `COLLECTIONS` on, the statement is `name(…)` or `name[…]`, then any `[…]`, `(…)` and `.name`, and ends
+    /// in `.name` with no `=` after it (`grid[0].Add 5`, `rows(1).Add 5`): an operation through an item or an
+    /// element (design D6 of `lists-and-maps`). Gives the token index of the last dot. With the feature off only
+    /// `name[` starts one, so that the bracket gets the error that names the extension (`expr.rs`, `brackets_off`).
+    fn op_stmt_dot(&self) -> Option<usize> {
+        let on = self.extensions.is_on(qb64rust_base::extensions::Feature::Collections);
+        if !(self.nth(1) == Some(LBracket) || (on && self.nth(1) == Some(LParen))) {
+            return None;
+        }
+        let mut n = 1;
+        let mut dot = None;
+        loop {
+            match self.nth(n) {
+                Some(LParen | LBracket) => {
+                    let after = self.skip_parens(n)?;
+                    // After a name, parentheses or brackets that the statement does not go on from are the
+                    // operation's first argument (`grid[0].Insert (0), 5`, `grid.Add [1, 2]`); `a(1).b(2) = 3` and
+                    // `t(1).m[0].Add 5` go on.
+                    if dot.is_some() && !matches!(self.nth(after), Some(Dot | LParen | LBracket | Eq)) {
+                        break;
+                    }
+                    n = after;
+                    dot = None;
+                }
+                Some(Dot) if self.nth(n + 1) == Some(Ident) => {
+                    dot = self.nth_index(n);
+                    n += 2;
+                }
+                _ => break,
+            }
+        }
+        // `a(1).b = 2` is an assignment.
+        dot.filter(|_| self.nth(n) != Some(Eq))
     }
 
     /// The statement has a `,` outside parentheses. Then `s (5 / 2) = 2, 0` is a SUB call with a comparison as

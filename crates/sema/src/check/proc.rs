@@ -328,10 +328,6 @@ impl Checker<'_> {
                 _ => self.type_of_at(a, AsPlace::Param)?,
             },
         };
-        if crate::owns_heap(&self.prog.types, ty) {
-            // Task 4.4 of `lists-and-maps`.
-            return Err(self.unsupported(param.node().span(), "an array parameter of lists or maps"));
-        }
         self.type_above(above, ty, param.node().span())?;
         self.reserved(name_tok, &name, suffix)?;
         if self.procs_by_name.contains_key(&name) || scope.arrays.contains_key(&(name.clone(), ty)) {
@@ -892,11 +888,17 @@ impl Checker<'_> {
                 let msg = "an element of a `_BIT` array cannot be passed to a `_BIT` parameter of its width";
                 return Err(self.error(e.span, msg));
             }
-            // A list's item passed by reference is copied in and back (task 4.3 of `lists-and-maps`, design D8).
-            // Its slot cannot be passed itself: the procedure may add to the list and so move its items.
-            if !parenthesized && place.has_item() {
-                let msg = "a list's item as an argument by reference (pass it in parentheses for now)";
+            // A `STRING * n` member of an item to a `STRING` parameter: its copy in and back, cut and padded, is not
+            // built. Its slot cannot be passed as a variable's is, in parentheses or not (below).
+            if place.has_item() && matches!(ty, Ty::FixedStr(_)) {
+                let msg = "a `STRING * n` member of a list's or map's item as an argument";
                 return Err(self.unsupported(e.span, msg));
+            }
+            // An item passed by reference is copied in and back (design D8 of `lists-and-maps`). Its slot cannot
+            // be passed itself: the procedure may add to the list and so move its items.
+            if !parenthesized && place.has_item() {
+                args.push(Arg::Item(place.clone()));
+                return Ok(());
             }
             match (parenthesized, place) {
                 (false, _) => {
@@ -988,6 +990,21 @@ impl Checker<'_> {
             && let Some(inner) = p.inner()
             && let Some(place) = self.whole_place(inner)?
         {
+            // An item in parentheses is a copy, not stored back (spec `language/collections`, "An item as an
+            // argument"): there is no variable to stand for, as there is for a record variable.
+            if place.has_item() && self.prog.place_ty(&place) == pty {
+                let made = to_u32(self.prog.vars.len());
+                let kind = ExprKind::Load(place);
+                return Ok(Arg::Temp(
+                    Expr {
+                        span,
+                        ty: pty,
+                        qb: pty,
+                        kind,
+                    },
+                    made,
+                ));
+            }
             // A place of another type in parentheses is no value of the type, as without them.
             let msg = if self.prog.place_ty(&place) == pty {
                 format!("{required}, which cannot stand in parentheses")
@@ -997,8 +1014,8 @@ impl Checker<'_> {
             return Err(self.error(span, msg));
         }
         match self.whole_place(node)? {
-            // A record item, task 4.3 of `lists-and-maps` (design D8), as in [`Self::arg`].
-            Some(place) if place.has_item() => Err(self.unsupported(span, "a list's item as an argument by reference")),
+            // A record item is copied in and back (design D8 of `lists-and-maps`), as in [`Self::arg`].
+            Some(place) if place.has_item() && self.prog.place_ty(&place) == pty => Ok(Arg::Item(place)),
             Some(place) if self.prog.place_ty(&place) == pty => Ok(Arg::Ref(place)),
             Some(_) => Err(self.error(span, required)),
             None => {

@@ -191,6 +191,7 @@ fn emit_all(
         pass: 0,
         pass_decls: Vec::new(),
         pass_frees: Vec::new(),
+        item_backs: Vec::new(),
         held_exprs: HashMap::new(),
         held_places: HashMap::new(),
         held_bytes: HashMap::new(),
@@ -439,6 +440,9 @@ struct Emitter<'a> {
     pass_decls: Vec<String>,
     /// What frees the `passN` of the procedure being emitted when it is left: a list's or map's copy for a call.
     pass_frees: Vec<String>,
+    /// What stores the items passed to the call being written back after it (design D8 of `lists-and-maps`):
+    /// [`Emitter::args`] gathers them from [`Emitter::arg`].
+    item_backs: Vec<String>,
     /// The parts of the group being written that are held in a `seqN` temporary, by their address in the IR
     /// (`order.rs`): an expression's temporary, which [`Emitter::value`] gives for it, and a place's position, which
     /// `load_place`, `place_ref` and `bytes_of` start from.

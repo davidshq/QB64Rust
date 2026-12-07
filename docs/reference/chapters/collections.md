@@ -57,6 +57,12 @@ passed to a SUB is passed by reference, as a variable is, so the SUB changes the
 is passed as a copy.
 <!-- src: language/collections "A list is a value"; language/collections "A list as an argument" -->
 
+An item passed to a SUB or FUNCTION, as in `CALL Older(people[0])`, is copied in and copied back: the procedure
+gets a copy, and when it returns the copy is stored into the same index or key. If the procedure removed that item,
+the copy back raises error 9 at the line of the call. An item in its own parentheses, `CALL Older((people[0]))`, is
+passed as a copy and is not copied back.
+<!-- src: language/collections "An item as an argument" -->
+
 A list literal, `["Ann", "Bob"]`, builds a list where a list is expected: in an assignment, as an argument, and as
 the value of `Add` or `Insert`. Its values are converted to the item type of the list it goes to.
 <!-- src: language/collections "A list literal"; language/collections "Where a list literal may stand" -->

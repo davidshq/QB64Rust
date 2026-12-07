@@ -20,7 +20,7 @@
 
 use crate::Emitter;
 use crate::decl::{Part, dim_count, dim_slot};
-use crate::names::int_const;
+use crate::names::{c_type, int_const};
 use qb64rust_ir::{Member, MemberId, Place, Ty, TypeId, VarId};
 use std::fmt::Write as _;
 
@@ -70,6 +70,8 @@ impl Emitter<'_> {
     pub(crate) fn new_value(&self, t: Ty, at: &str) -> String {
         if t == Ty::Str {
             format!("*(qbs**)({at})=qbs_new(0,0);\n")
+        } else if let qb64rust_ir::collection_types!() = t {
+            format!("*({}*)({at})={};\n", c_type(t), crate::collections::new_of(self.p, t))
         } else if let Some(id) = self.owner(t) {
             format!("{}((char*)({at}));\n", udt_fn(id, "new"))
         } else {
@@ -81,6 +83,8 @@ impl Emitter<'_> {
     pub(crate) fn free_value(&self, t: Ty, at: &str) -> String {
         if t == Ty::Str {
             format!("qbs_free(*(qbs**)({at}));\n")
+        } else if let qb64rust_ir::collection_types!() = t {
+            crate::collections::call(t, "free", &format!("*({}*)({at})", c_type(t)))
         } else if let Some(id) = self.owner(t) {
             format!("{}((char*)({at}));\n", udt_fn(id, "free"))
         } else {
@@ -93,6 +97,11 @@ impl Emitter<'_> {
     pub(crate) fn clone_value(&self, t: Ty, to: &str, from: &str) -> String {
         if t == Ty::Str {
             return format!("qbs_set(*(qbs**)({to}),*(qbs**)({from}));\n");
+        }
+        if let qb64rust_ir::collection_types!() = t {
+            let c = c_type(t);
+            let (to, from) = (format!("*({c}*)({to})"), format!("*({c}*)({from})"));
+            return crate::collections::call(t, "copy", &format!("{to},{from}"));
         }
         if let Some(id) = self.owner(t) {
             return format!("{}((char*)({to}),(char*)({from}));\n", udt_fn(id, "clone"));
@@ -226,6 +235,8 @@ impl Emitter<'_> {
                     "{}({slot},(ptrszint**)(copy_from+{here}));",
                     dyn_fn(id, i, "set")
                 )));
+            } else if let qb64rust_ir::collection_types!() = m.ty {
+                self.copy_colls(m, &here, depth, steps);
             } else if !m.bounds.is_empty() && (m.ty == Ty::Str || matches!(m.ty, Ty::User(_))) {
                 Self::loop_over(m.count(), size, &here, depth, steps, |item, steps| {
                     if m.ty == Ty::Str {
@@ -253,7 +264,9 @@ impl Emitter<'_> {
             if m.dynamic {
                 continue;
             }
-            if !self.owns_desc(m.ty) {
+            if let qb64rust_ir::collection_types!() = m.ty {
+                self.copy_colls(m, &here, depth, steps);
+            } else if !self.owns_desc(m.ty) {
                 steps.push(Step::ToFrom(bytes_copy(&here, self.member_size(m))));
             } else if m.bounds.is_empty() {
                 self.copy_plain(m.ty, &here, depth, steps);
@@ -262,6 +275,18 @@ impl Emitter<'_> {
                     self.copy_plain(m.ty, item, depth + 1, steps);
                 });
             }
+        }
+    }
+
+    /// A list or map member at `at` (also a member array of them), each copied deep into the target's own.
+    fn copy_colls(&self, m: &Member, at: &str, depth: u32, steps: &mut Vec<Step>) {
+        let copy = |item: &str| self.clone_value(m.ty, &format!("copy_to+{item}"), &format!("copy_from+{item}"));
+        if m.bounds.is_empty() {
+            steps.push(Step::ToFrom(copy(at)));
+        } else {
+            Self::loop_over(m.count(), self.ty_size(m.ty), at, depth, steps, |item, steps| {
+                steps.push(Step::ToFrom(copy(item)));
+            });
         }
     }
 
@@ -288,14 +313,16 @@ impl Emitter<'_> {
     }
 
     /// The C++ functions of every owner type and of each of their dynamic member arrays, for `global.txt`:
-    /// their prototypes first, so that a function may call one of a type declared after it.
-    pub(crate) fn owner_functions(&self) -> String {
+    /// their prototypes, so that a function may call one of a type declared after it, and their definitions. The
+    /// item kinds of lists and maps go between the two: a record's kind calls its functions, and its functions
+    /// name the kinds of its lists.
+    pub(crate) fn owner_functions(&self) -> (String, String) {
         let owners: Vec<TypeId> = (0..self.p.types.len())
             .map(|i| TypeId(qb64rust_base::to_u32(i)))
             .filter(|&id| self.owns_desc(Ty::User(id)))
             .collect();
         if owners.is_empty() {
-            return String::new();
+            return (String::new(), String::new());
         }
         let mut protos = String::from(
             "static ptrszint qbr_dyn_count(ptrszint *d);\n\
@@ -328,7 +355,7 @@ impl Emitter<'_> {
                 }
             }
         }
-        protos + &defs
+        (protos, defs)
     }
 
     /// `qbr_udtN_new`, `_free`, `_zero` and `_clone` of owner type `id`.

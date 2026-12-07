@@ -2,8 +2,8 @@ $CONSOLE:ONLY
 DIM SHARED turn AS INTEGER
 DIM gold AS LONG
 gold = 500
-NextTurn
-NextTurn
+CALL NextTurn
+CALL NextTurn
 PRINT "After two turns: turn ="; turn; "and gold ="; gold
 END
 

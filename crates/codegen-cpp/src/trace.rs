@@ -820,7 +820,8 @@ impl Emitter<'_> {
             let (root, members) = match arg {
                 Arg::Ref(place) => path(place),
                 Arg::Array(array) => array_path(array),
-                Arg::Temp(..) | Arg::Value(_) | Arg::Null => continue,
+                // An item is passed as a copy in a block of its own: the trace does not record it yet (task 6.3).
+                Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Null => continue,
             };
             if is_temp(p, root) {
                 continue;
@@ -857,7 +858,7 @@ impl Emitter<'_> {
                     let t = self.trace.as_mut().expect("a value-trace build");
                     lines.push(t.alias(site, (&name, procedure.as_deref()), (&callee.name, &parameter)));
                 }
-                Arg::Temp(..) | Arg::Value(_) | Arg::Null => {}
+                Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Null => {}
             }
         }
         self.trace.as_mut().expect("a value-trace build").after.extend(lines);
