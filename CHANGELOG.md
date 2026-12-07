@@ -12,7 +12,7 @@ are released together under one version number.
   module's file is found beside the importing file or in the project's folder. A module's top-level statements
   run before the main program. A module may declare C functions with `DECLARE LIBRARY`. Some statements, such as
   `GOTO` at the top level, `DATA` and `ON ERROR`, are not supported in a module yet. The reference chapter
-  "Modules" has the rules.
+  "Modules" has the rules. A test file of `qb64rust test` may import modules too.
 
 ## 0.5.0
 

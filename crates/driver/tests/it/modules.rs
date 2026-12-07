@@ -261,7 +261,8 @@ fn long_name_and_included_file() {
     assert!(messages(&fe).is_empty(), "{:?}", messages(&fe));
 }
 
-/// "A module's name clashes with no other name", inside the module: its own name names nothing of it.
+/// "A module's name clashes only with a name that can stand before a dot", inside the module: no name of it starts
+/// with its own name and a dot.
 #[test]
 fn own_name_inside_the_module() {
     let d = tempfile::tempdir().unwrap();

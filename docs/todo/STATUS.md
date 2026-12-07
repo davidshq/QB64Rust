@@ -1,16 +1,15 @@
 # Status and next steps
 
-Updated 2026-12-06, on branch `after-pr-30`.
+Updated 2026-12-06, on branch `modules`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 38 (`98b33adf`), a hand-started macOS workflow, is the last merge into `main`; release 0.4.0 was
-pull request 37. Branch `after-pr-30` follows them and
-is being merged as release 0.5.0: editions, macOS on Apple silicon, the cookbook and the tutorial, and the first
-language extension, `ENUM`. No milestone is open.
+Pull request 40 (`1930e1df`, branch `after-pr-30`) is the last merge into `main`, released as 0.5.0 (tag
+`v0.5.0`): editions, macOS on Apple silicon, the cookbook and the tutorial, and the first language extension,
+`ENUM`. Branch `modules` follows it with modules behind the `MODULES` extension. No milestone is open.
 
 ## Waiting on the user
 
@@ -23,18 +22,18 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
 - **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `c2bf9d357`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **The guide** (`studies\59`): the cookbook is built (OpenSpec change `guide-cookbook`, archived 2026-12-03).
-  The website builds it on its branch `guide-cookbook`, which waits for the user's commit. The tutorial is built
-  (OpenSpec change `guide-tutorial`, archived 2026-12-03): 10 chapters to a maze game. The website shows its picture on
-  its branch `guide-tutorial`, which waits for the user's commit. Topic guides come after.
+  The website builds it on its branch `guide-cookbook`, committed but not merged into the website's `main`. The
+  tutorial is built (OpenSpec change `guide-tutorial`, archived 2026-12-03): 10 chapters to a maze game. The
+  website shows its picture on its branch `guide-tutorial`, also committed but not merged. Topic guides come after.
 - **Editions** (OpenSpec change `edition-next`, built, archived 2026-12-05): `edition = "next"` in `qb64rust.toml` is the
   modern language, and a new project gets it. Its integration test in VS Code runs in `vscode-extension.yml`. The
   first frozen edition waits on the user's decision.
 - **macOS** (OpenSpec change `m8-macos`, archived 2026-12-06): built on GitHub's `macos-15` runner, and the three
   suites pass there. The check on a Mac on Apple silicon waits in `TODO-HUMAN.md`
   for a person who has one; the change does not wait for it.
-- **Modules** (`studies\62`, its ten questions answered 2026-12-06): built as the OpenSpec change `modules`, not
-  archived yet; it waits for the user's review. The bug `v83_c4` is fixed. Lists and maps come next, then
-  Unicode strings in three stages.
+- **Modules** (`studies\62`, its ten questions answered 2026-12-06): built as the OpenSpec change `modules`, archived
+  2026-12-06. The bug `v83_c4` is fixed. **Lists and maps come next** (`studies\62` §5.3, §7 step 2), as an
+  OpenSpec change, then Unicode strings in three stages.
 - **Dependencies per project** (`studies\50` §6.4 step 1): a `[dependencies]` table in `qb64rust.toml`, a lock
   file and `qb64rust fetch`, as an OpenSpec change after modules (`DECISIONS.md` 2026-12-06).
 - Candidates for later are in `SOMEDAY.md`.

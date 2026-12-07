@@ -223,7 +223,7 @@ impl Checker<'_> {
             let msg = format!("a `TYPE` named like a keyword or built-in: `{shown}`");
             return Err(self.unsupported(name_tok.span, msg));
         }
-        self.module_name_taken(name_tok, &name)?;
+        self.module_name_taken(name_tok, &name, false)?;
         if self.types_by_name.contains_key(&name) {
             // Measured: "Name already in use", wherever the two blocks stand (`verification\v48_x05`).
             return Err(self.in_use(name_tok));

@@ -495,10 +495,15 @@ impl Checker<'_> {
         }
     }
 
-    /// The error of a name the program declares, `t` (`name` in capitals, without suffix), that is an imported
-    /// module's name or alias, or starts with it and a dot; in a module, its own name (spec `language/modules`, "A
-    /// module's name clashes with no other name"; design D7).
-    pub(super) fn module_name_taken(&mut self, t: Tok, name: &str) -> super::R<()> {
+    /// The error of a name the program declares, `t` (`name` in capitals, without suffix), that starts with an
+    /// imported module's name or alias and a dot; in a module, with its own name (spec `language/modules`, "A
+    /// module's name clashes only with a name that can stand before a dot"; design D7). `whole`: the name is one
+    /// that a dot can follow, an `ENUM` or a variable of a `TYPE`, so the module's name alone is the error too. A
+    /// plain variable, a constant, a procedure or a label may have the module's name.
+    pub(super) fn module_name_taken(&mut self, t: Tok, name: &str, whole: bool) -> super::R<()> {
+        if !whole && !name.contains('.') {
+            return Ok(());
+        }
         let head = name.split('.').next().unwrap_or(name);
         let ns = self.namespaces.cur;
         let shown = show_bytes(self.text(t.span));
@@ -529,6 +534,15 @@ impl Checker<'_> {
             return Ok(());
         };
         Err(self.error(t.span, msg))
+    }
+
+    /// [`Self::module_name_taken`] for a variable or array of type `ty` declared as `t`: a record's field follows
+    /// its name and a dot, so a record may not have the module's name.
+    pub(super) fn record_name_taken(&mut self, t: Tok, name: &str, ty: crate::Ty) -> super::R<()> {
+        if matches!(ty, crate::Ty::User(_)) {
+            self.module_name_taken(t, name, true)?;
+        }
+        Ok(())
     }
 
     /// In a procedure of a module, the message for `t`, a variable used undeclared that the module's top level

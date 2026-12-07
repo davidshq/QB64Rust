@@ -538,6 +538,8 @@ qb64rust test
 qb64rust test lib\math_test.bas --filter TestAdd
 ```
 
+A test file may also `IMPORT` modules, at its top as in a main file; its imports cover the files it includes.
+
 With no file or folder named, it runs every test file in the current folder and below it. Each test runs in a
 program of its own, and passes only when its SUB returns: a failed assertion is a failure, and a runtime error,
 `END` or `SYSTEM`, or more than 30 seconds (`--timeout <seconds>`) is an error, whatever the test printed. The

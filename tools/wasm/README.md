@@ -5,8 +5,8 @@ program (OpenSpec change `wasm-window`, design D6). The test runner uses it for 
 wrote a page (`<name>.html`): `run_legacy_tests.py --platform wasm`.
 
 ```text
-node tools\wasm\browser.mjs <name>.html [--for <seconds>] [--screenshot <file.png>] [--profile <folder>]
-                            [--chrome <chrome>] [--no-headers] [--env NAME=VALUE]...
+node tools\wasm\browser.mjs <name>.html [--for <seconds>] [--screenshot <file.png>] [--window <w>x<h>]
+                            [--profile <folder>] [--chrome <chrome>] [--no-headers] [--env NAME=VALUE]...
                             [--press <seconds>:<key>]... [--gesture-audio] [--save <file>]...
 node tools\wasm\browser.mjs --find-chrome
 ```
@@ -60,7 +60,8 @@ Node's standard library only.
 - **Dialogs** of the page (libqb's messages: an unhandled error's "Continue?") are answered No, an alert closed,
   as nobody answers a desktop program's dialog in a test.
 - **The end.** The process exits with the program's exit status, 134 if it aborted, or 124 when `--for` ran out.
-  `--screenshot` saves the page as a PNG at the end.
+  `--screenshot` saves the page as a PNG at the end. `--window <width>x<height>` sets the browser window's size,
+  1280x1024 when not given; a smaller one shows how a page fits a small screen.
 - **What the page keeps.** A page keeps what its program writes in the browser's storage (design D11). Here it
   keeps nothing, so each run starts as a desktop run in a fresh folder. With `--profile <folder>` the launcher
   uses that Chrome profile, keeps it, and lets the page keep files: two runs with one profile show what a player

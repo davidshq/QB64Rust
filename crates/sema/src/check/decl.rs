@@ -885,6 +885,7 @@ impl Checker<'_> {
                 return Err(self.unsupported(name_tok.span, msg));
             }
             self.reserved(name_tok, &name, suffix)?;
+            self.record_name_taken(name_tok, &name, ty)?;
             // `hides-shared` (design D7 of `lints`): a local that the name of a `DIM SHARED` variable means in the
             // procedure from here on, by `DIM` or `REDIM`: of its type, or of another type under the plain name
             // (`DIM score` beside `DIM SHARED score AS LONG`). Queued here, given by the lints only if the program
@@ -1262,6 +1263,7 @@ impl Checker<'_> {
                         // (`v17_f_explicit_shared_before_dim`) or with another type (`..._shared_other_type`).
                         return Err(self.undeclared(name_tok, ty));
                     }
+                    self.record_name_taken(name_tok, &name, ty)?;
                     let id = self.new_var(name.clone(), ty, Storage::Main);
                     // Not "Unused variable" (measured, `verification\v68_a3_more`).
                     self.prog.not_reported_unused.insert(id);

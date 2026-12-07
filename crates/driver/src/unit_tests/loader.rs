@@ -33,6 +33,12 @@ impl TestLoader {
             library: HashMap::new(),
         }
     }
+
+    /// As [`FileLoader::with_text`]: the test file without the `IMPORT` lines its entry point holds.
+    pub fn with_text(mut self, path: &Path, bytes: Vec<u8>) -> TestLoader {
+        self.files = self.files.with_text(path, bytes);
+        self
+    }
 }
 
 /// The library file an include names, if it names one: its name and text.
@@ -64,6 +70,16 @@ impl Loader for TestLoader {
 
     fn folders(&self) -> HashMap<FileId, std::path::PathBuf> {
         self.files.folders()
+    }
+
+    fn load_module(
+        &mut self,
+        map: &mut SourceMap,
+        from: FileId,
+        name: &str,
+        path: Option<&[u8]>,
+    ) -> Result<FileId, qb64rust_syntax::modules::ModuleLoadError> {
+        self.files.load_module(map, from, name, path)
     }
 
     fn main_encoding(&self, main: FileId) -> Option<qb64rust_base::SourceEncoding> {

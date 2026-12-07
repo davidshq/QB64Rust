@@ -34,12 +34,13 @@ the importing file's folder. The file found starts with `MODULE Words`. A line h
 
 `IMPORT` lines stand in the main file or in a module file, before every statement other than `MODULE`, `EXPORT`,
 `IMPORT`, a comment or a metacommand. An import covers the file that writes it, and for the main file the files
-it includes too.
+it includes too. A test file of `qb64rust test` is a main file here.
 <!-- src: language/modules "Where IMPORT stands" -->
 
-In a file that imports `Words`, no variable, array, procedure, `CONST`, `TYPE`, `ENUM` or label is named `Words`
-or starts with `Words.`; with `AS W` the same holds for `W`.
-<!-- src: language/modules "A module's name clashes with no other name" -->
+In a file that imports `Words`, no name starts with `Words.`, and no `ENUM` and no variable or array of a `TYPE`
+is named `Words`, since an enum's members and a record's fields follow a dot; with `AS W` the same holds for `W`. A plain variable such as
+`words$`, a `CONST`, a procedure, a label and a `TYPE` may have the module's name.
+<!-- src: language/modules "A module's name clashes only with a name that can stand before a dot" -->
 
 ## Errors
 
@@ -69,7 +70,7 @@ These are compile errors:
   <!-- src: language/modules "No import cycle" -->
 - A name that clashes with an import: "`Words` has the name of the module `Words`, which line 6 imports; rename
   this name".
-  <!-- src: language/modules "A module's name clashes with no other name" -->
+  <!-- src: language/modules "A module's name clashes only with a name that can stand before a dot" -->
 - A string after the name, `IMPORT PYTHON "pandas" AS pd`: "importing a library of another language is not
   supported".
   <!-- src: language/modules "An import of another kind is refused" -->

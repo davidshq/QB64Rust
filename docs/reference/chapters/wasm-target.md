@@ -49,6 +49,11 @@ run the program's threads. It cannot be opened from the disk: `qb64rust serve` s
 ("Putting a game on the web").
 <!-- src: compiler/wasm-target "A window program runs in a page"; read: crates\driver\src\build.rs; crates\driver\src\compile.rs; crates\driver\tests\it\cli.rs -->
 
+The canvas shows at the program's screen size when the browser window has room for it. In a smaller window the
+page scales it down to fit, keeping its shape, so a 1280 by 960 game shows whole on a laptop. The program's
+screen size does not change, and the mouse still points at the same pixels.
+<!-- src: compiler/wasm-target "The canvas fits the browser window"; read: crates\driver\src\build.rs -->
+
 A `$CONSOLE` program's console output goes to the browser's console. libqb's own messages, such as an unhandled
 error's "Continue?", are the page's dialogs. `_FULLSCREEN` asks for the browser's full screen; asked outside a key
 press or a click, the browser grants it at the next one.

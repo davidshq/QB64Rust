@@ -325,14 +325,21 @@ importing file holds. Its own `DEFINT`-family and `OPTION BASE` statements SHALL
   `FUNCTION Half` that returns `x / 2` after `x = 3`
 - **THEN** `PRINT Words.Half` prints ` 1.5`
 
-### Requirement: A module's name clashes with no other name
-In a file that imports module `Words`, or imports it as `W`, no variable, array, procedure, `CONST`, `TYPE`,
-`ENUM` or label SHALL be named `Words`, or start with `Words.`, or with `W` and `W.`. Such a name SHALL be a
-compile error that names the import. The same SHALL hold inside module `Words` for its own name.
+### Requirement: A module's name clashes only with a name that can stand before a dot
+In a file that imports module `Words`, or imports it as `W`, no name SHALL start with `Words.`, or with `W` and
+`W.`, and no `ENUM` and no variable or array of a `TYPE` SHALL be named `Words`, or `W`: an enum's members and a
+record's fields follow a dot. Such a name SHALL be a compile error that names the import. A plain variable, a `CONST`, a procedure, a
+label and a `TYPE` MAY be named `Words`, with or without a type suffix, since no dot follows them. The same SHALL
+hold inside module `Words` for its own name.
 
-#### Scenario: A variable named like the module
+#### Scenario: A record named like the module
 - **WHEN** a program holds `IMPORT Words` and `DIM Words AS Rec`
 - **THEN** the compile fails at `Words` in the `DIM` line with an error that names the import of `Words`
+
+#### Scenario: A plain variable named like the module
+- **WHEN** a program holds `IMPORT Text`, `text$ = "  a  "` and `PRINT Text.Trim$(text$)`, where `Text`
+  exports `Trim$`
+- **THEN** it compiles, and `text$` is the variable and `Text.Trim$` the module's FUNCTION
 
 #### Scenario: A dotted procedure name
 - **WHEN** a program holds `IMPORT Words` and defines `FUNCTION Words.Extra$`

@@ -65,9 +65,9 @@ beside the project's settings file. Imports stand at the top of the main file or
 file's imports cover the files it includes.
 <!-- src: language/modules "The IMPORT statement"; language/modules "Names imported bare"; language/modules "Finding the module's file"; language/modules "Where IMPORT stands" -->
 
-No other name of an importing file starts with the module's name and a dot, and modules do not import each other
-in a cycle.
-<!-- src: language/modules "A module's name clashes with no other name"; language/modules "No import cycle" -->
+No other name of an importing file starts with the module's name and a dot, no record or enum there has the
+module's name, and modules do not import each other in a cycle.
+<!-- src: language/modules "A module's name clashes only with a name that can stand before a dot"; language/modules "No import cycle" -->
 
 ## Inside a module
 

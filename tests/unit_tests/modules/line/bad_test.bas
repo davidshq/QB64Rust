@@ -1,0 +1,6 @@
+$EXTENSIONS:MODULES
+IMPORT Words FROM "words.bm"
+   IMPORT Nope FROM Words
+
+SUB TestNothing
+END SUB

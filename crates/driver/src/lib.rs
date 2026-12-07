@@ -103,6 +103,8 @@ pub struct FileLoader {
     /// The project's folder as given to [`FileLoader::with_project`], where `IMPORT` looks after the importing
     /// file's folder (OpenSpec change `modules`, design D3).
     project_folder: Option<PathBuf>,
+    /// Canonical path -> the text read in place of the file's own ([`FileLoader::with_text`]).
+    texts: HashMap<PathBuf, Vec<u8>>,
 }
 
 impl FileLoader {
@@ -115,7 +117,17 @@ impl FileLoader {
             seen: HashMap::new(),
             project: None,
             project_folder: None,
+            texts: HashMap::new(),
         }
+    }
+
+    /// The loader that reads `bytes` as the text of the file at `path`, wherever a program includes it. The test
+    /// runner gives a test file without its `IMPORT` lines, which its entry point holds (`unit_tests/entry.rs`).
+    pub fn with_text(mut self, path: &Path, bytes: Vec<u8>) -> FileLoader {
+        if let Ok(canonical) = std::fs::canonicalize(path) {
+            self.texts.insert(canonical, bytes);
+        }
+        self
     }
 
     /// The loader for a program whose settings file in the folder `folder` gives `encoding` and `extensions`: each
@@ -260,7 +272,10 @@ impl FileLoader {
         if let Some(&id) = self.seen.get(&canonical) {
             return Ok(id);
         }
-        let bytes = std::fs::read(real).map_err(|e| LoadError::Unreadable(e.to_string()))?;
+        let bytes = match self.texts.get(&canonical) {
+            Some(text) => text.clone(),
+            None => std::fs::read(real).map_err(|e| LoadError::Unreadable(e.to_string()))?,
+        };
         if bytes.len() > qb64rust_base::MAX_SOURCE_LEN {
             return Err(LoadError::Unreadable(format!(
                 "larger than {} bytes",

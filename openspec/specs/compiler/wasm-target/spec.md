@@ -231,6 +231,15 @@ the keyboard and the mouse, and show the screen its desktop build shows. A `$CON
 - **WHEN** `game.bas` is changed to `$CONSOLE:ONLY` and built again with `--target wasm`
 - **THEN** `game.html` no longer exists
 
+### Requirement: The canvas fits the browser window
+A page SHALL show its canvas at the program's screen size when the browser window has room for it. When the
+window is smaller, the page SHALL scale the canvas down to fit the window in both directions, keeping the screen's
+shape. The program's screen size SHALL stay the same, and the mouse SHALL keep pointing at the same pixels.
+
+#### Scenario: A large screen in a small window
+- **WHEN** a program with a 1280 by 960 screen runs in a page in a browser window of 1000 by 700
+- **THEN** the whole screen shows in the window, scaled down, with its shape kept
+
 ### Requirement: A page's files
 A wasm build of a window program without `-o` SHALL write the files that `[build]` `copy` names into
 `<name>.data` in the web folder, which SHALL put them in the program's folder, at their paths in the output

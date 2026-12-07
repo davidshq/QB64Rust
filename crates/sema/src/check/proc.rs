@@ -258,6 +258,7 @@ impl Checker<'_> {
             let external = self.prog.proc(id).external.is_some();
             if !external {
                 self.reserved(name_tok, &name, suffix)?;
+                self.record_name_taken(name_tok, &name, ty)?;
             }
             if (!external && self.procs_by_name.contains_key(&name)) || scope.vars.contains_key(&(name.clone(), ty)) {
                 return Err(self.in_use(name_tok));

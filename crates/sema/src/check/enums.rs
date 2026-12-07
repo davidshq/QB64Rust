@@ -60,7 +60,7 @@ impl<'a> Checker<'a> {
                 format!("an enum cannot be named `{written}`: `{upper}` is a built-in"),
             ));
         }
-        self.module_name_taken(name_tok, &upper)?;
+        self.module_name_taken(name_tok, &upper, true)?;
         if let Some(&other) = self.enums_by_name.get(&upper) {
             let line = self.line(self.prog.enum_of(other).span);
             return Err(self.error(
@@ -394,7 +394,7 @@ impl<'a> Checker<'a> {
                 ));
             }
         }
-        self.module_name_taken(t, name)?;
+        self.module_name_taken(t, name, false)?;
         let head = name.split('.').next().unwrap_or(name);
         let Some(id) = self.enum_named(head) else {
             return Ok(());

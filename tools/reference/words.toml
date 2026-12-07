@@ -309,6 +309,8 @@ CHAIN = 20
 CLEAR = 20
 FRE = 20
 SETMEM = 20
+# With MODULE and EXPORT, which the spec language/modules places here; the spec compiler/unit-tests names it too.
+IMPORT = 20
 # 21: data processing
 _ADLER32 = 21
 "_BASE64DECODE$" = 21
