@@ -341,6 +341,48 @@ fn edition_build_is_cached_apart() {
     assert!(build(), "a second build in the next edition is a hit");
 }
 
+/// "A module changed" (spec `compiler/extensions`, "Imported module files in the build cache"): after `words.bas`
+/// is edited, the program that imports it is built again, and prints the module's new text.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn module_build_is_cached_apart() {
+    let d = scratch("module-cache");
+    std::fs::write(
+        d.join("p.bas"),
+        "$EXTENSIONS:MODULES\n$CONSOLE:ONLY\nIMPORT Words\nWords.Hello\nSYSTEM\n",
+    )
+    .unwrap();
+    let module = |word: &str| {
+        format!("$EXTENSIONS:MODULES\nMODULE Words\nEXPORT Hello\nSUB Hello\n    PRINT \"{word}\"\nEND SUB\n")
+    };
+    let cache = d.join("cache");
+    let exe = d.join("p.exe");
+    let build = || {
+        let mut cmd = compiler();
+        cmd.current_dir(&d)
+            .env("QB64RUST_BUILD_CACHE", &cache)
+            .args(["-x", "p.bas", "-o", "p.exe"]);
+        let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
+        assert!(o.status.success(), "{}", stdout(&o));
+        let hit = stdout(&o).contains("the same build is in");
+        let r = run(&mut unattended(&exe), None, PROGRAM_LIMIT, "program");
+        (hit, stdout(&r).replace("\r\n", "\n"))
+    };
+    std::fs::write(d.join("words.bas"), module("one")).unwrap();
+    assert_eq!(build(), (false, "one\n".to_string()), "the first build");
+    std::fs::write(d.join("words.bas"), module("two")).unwrap();
+    assert_eq!(
+        build(),
+        (false, "two\n".to_string()),
+        "a build after the module changed"
+    );
+    assert_eq!(
+        build(),
+        (true, "two\n".to_string()),
+        "a second build of the same text is a hit"
+    );
+}
+
 /// Spec `compiler/project-init`, "Edition of a new project" and "Extensions of a new project": in an empty folder
 /// the file puts the project in the edition `next`, which turns the group on, so an `ENUM` block in `main.bas`
 /// compiles with no `$EXTENSIONS` line; a folder with a program gets nothing turned on, and its `enum = 3` still
@@ -566,6 +608,108 @@ fn enum_program_other_builds() {
     let out = support::lldb(&exe, &commands);
     let lines: Vec<String> = (8..=12).map(|l| format!("QBMAIN enums.bas:{l}:1")).collect();
     assert_eq!(stops(&out), lines, "{out}");
+}
+
+/// A module program in the other builds (task 3.8 of `modules`, design D12): with `--coverage` the module's lines
+/// are counted under its own file; the value trace names the module's procedure `Words.TIDY`; the call trace's
+/// stack names it `FUNCTION Words.Tidy$`, as the `MODULE` line and the header spell it; and a debug build steps
+/// into it with `lldb`.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn module_program_other_builds() {
+    let d = scratch("module-builds");
+    let program = "$EXTENSIONS:MODULES\n$CONSOLE:ONLY\nIMPORT Words\nPRINT Words.Tidy$(\"  a \")\nSYSTEM\n";
+    let module = "$EXTENSIONS:MODULES\nMODULE Words\nEXPORT Tidy\nFUNCTION Tidy$ (s AS STRING)\n\
+                  \x20   DIM t AS STRING\n    t = LTRIM$(RTRIM$(s))\n    IF t = \"\" THEN ERROR 5\n\
+                  \x20   Tidy$ = \"[\" + t + \"]\"\nEND FUNCTION\n";
+    std::fs::write(d.join("p.bas"), program).unwrap();
+    std::fs::write(d.join("words.bas"), module).unwrap();
+    let exe = d.join("p.exe");
+    let want = "[a]\n";
+    let counts = d.join("c.txt");
+    let build = |args: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(args);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{args:?}: {}", stdout(&o));
+    };
+    build(&["--coverage"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64RUST_COVERAGE", &counts),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let record = text(&std::fs::read(&counts).unwrap()).replace("\r\n", "\n");
+    assert!(
+        record
+            .lines()
+            .any(|l| l.starts_with("file\t1\t") && l.ends_with("\twords.bas")),
+        "{record}"
+    );
+    for line in ["0\t4\t1\t1\t", "1\t6\t5\t1\tLTRIM$ RTRIM$", "1\t8\t5\t1\t"] {
+        assert!(record.lines().any(|l| l == line), "{line:?} in {record}");
+    }
+    build(&["--trace-values"]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, want);
+    assert!(
+        !trace_entry(&record, "TIDY", "STRING", "Words.TIDY").is_empty(),
+        "{record}"
+    );
+    // The error of an empty string, with the call stack.
+    std::fs::write(d.join("p.bas"), program.replace("  a ", "  ")).unwrap();
+    build(&["--call-trace"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64PE_NOPROMPT", "continue"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    let err = text(&r.stderr).replace("\r\n", "\n");
+    assert!(
+        err.contains("Call stack:\n  FUNCTION Words.Tidy$ (words.bas:7)\n  Main module (p.bas:4)\n"),
+        "{err}"
+    );
+    let exe = debug_build(&d, "p", program);
+    let out = support::lldb(&exe, &["breakpoint set -f p.bas -l 4", "run", "step"]);
+    let stops = stops(&out);
+    assert_eq!(stops.first().map(String::as_str), Some("QBMAIN p.bas:4:1"), "{out}");
+    assert!(
+        stops.iter().any(|s| s.starts_with("FUNC_Words__046__TIDY words.bas:")),
+        "{out}"
+    );
+}
+
+/// A module program built for the wasm target and run by Node (task 3.8 of `modules`, design D12) prints what the
+/// desktop build prints. Needs the Emscripten SDK; without it the test says so and passes.
+#[test]
+#[ignore = "builds with the Emscripten SDK (QB64RUST_EMSDK_ROOT) and the C++ toolchain"]
+fn module_program_on_the_wasm_target() {
+    let sdk = match qb64rust_driver::toolchain::find_emsdk(None) {
+        Ok(sdk) => sdk,
+        Err(why) => {
+            eprintln!("skipped: no Emscripten SDK ({why})");
+            return;
+        }
+    };
+    let d = scratch("module-wasm");
+    let program =
+        "$EXTENSIONS:MODULES\n$CONSOLE:ONLY\nIMPORT Words\nPRINT Words.Tidy$(\"  a \"); Words.Count\nSYSTEM\n";
+    let module = "$EXTENSIONS:MODULES\nMODULE Words\nEXPORT Tidy, Count\nDIM SHARED n AS LONG\nn = 41\n\
+                  FUNCTION Tidy$ (s AS STRING)\n    n = n + 1\n    Tidy$ = \"[\" + LTRIM$(RTRIM$(s)) + \"]\"\n\
+                  END FUNCTION\nFUNCTION Count&\n    Count& = n\nEND FUNCTION\n";
+    std::fs::write(d.join("p.bas"), program).unwrap();
+    std::fs::write(d.join("words.bas"), module).unwrap();
+    let o = qb64rust_build(&d, &["-q", "-x", "--target", "wasm", "p.bas", "-o", "p.js"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let mut node = Command::new(&sdk.node);
+    node.current_dir(&d).arg(d.join("p.js"));
+    let r = run(&mut node, None, PROGRAM_LIMIT, "node");
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), "[a] 42 \n");
+    assert_eq!(r.status.code(), Some(0));
 }
 
 /// `next` over a `CALL` goes to the next line; `step` enters the SUB at its header line (the prologue's `#line`) and
@@ -1381,9 +1525,16 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 2, "{out}");
+    assert_eq!(lines.len(), 3, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
-    assert!(lines[1].starts_with("QB64RUST ") && lines[1].ends_with("ENUM"), "{out}");
+    assert!(
+        lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
+        "{out}"
+    );
+    assert!(
+        lines[2].starts_with("QB64RUST ") && lines[2].ends_with("ENUM, MODULES"),
+        "{out}"
+    );
     let o = qb64rust(&d, &["--list-extensions", "p.bas"]);
     assert_eq!(o.status.code(), Some(1));
     let err = String::from_utf8_lossy(&o.stderr);
@@ -6465,6 +6616,63 @@ fn format_enum_block() {
     assert_eq!(cpp("prog.bas"), cpp("out.bas").replace("\"out.bas\"", "\"prog.bas\""));
     std::fs::write(d.join("prog.bas"), "enum = 3\r\nprint enum\r\n").unwrap();
     assert_eq!(formatted(&d, &[]).unwrap(), "enum = 3\r\nPrint enum\r\n");
+}
+
+/// The layout of `MODULE`, `EXPORT` and `IMPORT` lines (spec `compiler/format`, "Layout of MODULE, EXPORT and IMPORT
+/// lines": "A module's head with the defaults", "Bare names and a file", "The feature is off"; "Module names spelled
+/// as declared": "A qualified call"; task 4.1 of `modules`), in CamelCase and in capitals; and the formatted program
+/// compiles to the same C++ as the program before.
+#[test]
+fn format_module_lines() {
+    let d = scratch("format-modules");
+    std::fs::write(
+        d.join("words.bas"),
+        "$EXTENSIONS:MODULES\r\nMODULE Words\r\nEXPORT Tidy, Pad\r\nFUNCTION Tidy$ (s AS STRING)\r\n\
+         Tidy$ = LTRIM$(s)\r\nEND FUNCTION\r\nFUNCTION Pad$ (s AS STRING)\r\nPad$ = s + \" \"\r\nEND FUNCTION\r\n",
+    )
+    .unwrap();
+    std::fs::create_dir(d.join("lib")).unwrap();
+    std::fs::write(
+        d.join("lib/lists.bas"),
+        "$EXTENSIONS:MODULES\r\nMODULE Lists\r\nEXPORT Last\r\nFUNCTION Last$ (s AS STRING)\r\nLast$ = RIGHT$(s, 1)\r\n\
+         END FUNCTION\r\n",
+    )
+    .unwrap();
+    // A module file alone, which imports a module spelled `lists`: each line at the left margin.
+    let h = scratch("format-module-head");
+    std::fs::write(
+        h.join("lists.bas"),
+        "$EXTENSIONS:MODULES\r\nMODULE lists\r\nEXPORT Last\r\nFUNCTION Last$ (s AS STRING)\r\nLast$ = s\r\n\
+         END FUNCTION\r\n",
+    )
+    .unwrap();
+    std::fs::write(
+        h.join("prog.bas"),
+        "$EXTENSIONS:MODULES\r\n  module words\r\n  export tidy,pad\r\n  import lists as l\r\n\
+         function tidy$\r\nend function\r\nfunction pad$\r\nend function\r\n",
+    )
+    .unwrap();
+    let head = formatted(&h, &[]).unwrap();
+    assert!(
+        head.starts_with("$EXTENSIONS:MODULES\r\nModule words\r\nExport tidy, pad\r\nImport lists As l\r\n"),
+        "{head}"
+    );
+    let program = "$EXTENSIONS:MODULES\r\nimport words\r\nimport tidy , pad from words\r\n\
+                   import lists as l from \"lib/lists.bas\"\r\nprint WORDS.tidy$(a$); TIDY$(\"x\"); L.last$(\"y\")\r\n";
+    std::fs::write(d.join("prog.bas"), program).unwrap();
+    let want = "$EXTENSIONS:MODULES\r\nImport Words\r\nImport Tidy, Pad From Words\r\n\
+                Import Lists As l From \"lib/lists.bas\"\r\nPrint Words.Tidy$(a$); Tidy$(\"x\"); l.Last$(\"y\")\r\n";
+    assert_eq!(formatted(&d, &[]).unwrap(), want);
+    let upper = formatted(&d, &["-f:keywordcapitals=1"]).unwrap();
+    assert!(upper.contains("IMPORT Tidy, Pad FROM Words\r\n"), "{upper}");
+    let cpp = |file: &str| {
+        let o = qb64rust(&d, &["--dump", "cpp", file]);
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o)
+    };
+    assert_eq!(cpp("prog.bas"), cpp("out.bas").replace("\"out.bas\"", "\"prog.bas\""));
+    std::fs::write(d.join("prog.bas"), "import = 3\r\nprint import\r\n").unwrap();
+    assert_eq!(formatted(&d, &[]).unwrap(), "import = 3\r\nPrint import\r\n");
 }
 
 /// The `[format]` table of `qb64rust.toml` (spec `compiler/format`, "Format table of the settings file": "Capitals

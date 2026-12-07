@@ -30,6 +30,10 @@ pub enum SymbolKind {
     /// A member of an enum, by its place in the block: defined by its line, referenced by the part after the dot of
     /// `Hue.Red` and by its bare name in a later member's value.
     EnumMember(crate::EnumId, u32),
+    /// A module's name or an alias of it (OpenSpec change `modules`, design D10), by its index in
+    /// [`crate::Program::module_names`]: defined by the name of its `MODULE` line or by the alias of its `IMPORT`
+    /// line, referenced by the module's name in an `IMPORT` line and by the part before the dot of `Words.Tidy$`.
+    Module(u32),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -217,6 +221,15 @@ pub fn dump_symbols(p: &Program, map: &SourceMap) -> String {
                     pos(s.def)
                 )
                 .unwrap();
+            }
+            SymbolKind::Module(i) => {
+                let n = &p.module_names[i as usize];
+                let alias = if n.alias {
+                    format!(" (alias of {})", n.module)
+                } else {
+                    String::new()
+                };
+                write!(out, "Module {}{alias} def {}", n.name, pos(s.def)).unwrap();
             }
         }
         let refs: Vec<String> = s.refs.iter().map(|&r| pos(r)).collect();

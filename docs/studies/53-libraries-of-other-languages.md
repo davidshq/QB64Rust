@@ -4,8 +4,10 @@ Written 2026-11-17. It answers the user's questions of that day: "what would it 
 integrate Python libraries? e.g., if someone wanted to use Pandas in BASIC?", and then "look at what it would take
 to do other languages as well and which would be most valuable to do".
 
-It is a review, so it stays active until the user has answered §8 (`CLAUDE.md` working rule 7). Nothing here is
-decided, and nothing here was built or tested. Every statement about what "would work" is a reading of the
+It is a review. The user answered §8 on 2026-12-06 (`DECISIONS.md`): a Python folder beside a program is
+acceptable when its project asks for one, the probe waits, C interop comes first, and a foreign-object type is
+the last of the planned extensions. Their rows are in `SOMEDAY.md`, group `foreign-libraries`. Nothing here was
+built or tested. Every statement about what "would work" is a reading of the
 documents named, not a measurement.
 
 The companion note is `..\language-history\notes\basicifying-an-existing-language.md`. It asks the opposite

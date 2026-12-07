@@ -1,0 +1,424 @@
+# language/modules Specification
+
+## Purpose
+Modules: a file that starts with `MODULE name` keeps its own names, offers the ones its `EXPORT` list names,
+and hides the rest. Another file uses it with `IMPORT`. It is a language extension (spec
+`compiler/extensions`), accepted only in a file that turns `MODULES` on.
+
+## Requirements
+
+### Requirement: The MODULE statement
+In a file with the feature `MODULES` on, `MODULE name` SHALL make the file a module of that name. It SHALL be
+the file's first statement, and it SHALL cover the whole file: there is no `END MODULE`. A file SHALL hold at
+most one. The name SHALL be a plain name with no dot and no type suffix. With the underscore spelling (spec
+`compiler/extensions`) the word SHALL be `_MODULE`.
+
+#### Scenario: A module and a program
+- **WHEN** `words.bas` holds `$EXTENSIONS:MODULES`, `MODULE Words`, `EXPORT Hello` and
+  `SUB Hello: PRINT "hi": END SUB`, and `main.bas` beside it holds `$EXTENSIONS:MODULES`, `IMPORT Words` and
+  `Words.Hello`
+- **THEN** `main.bas` builds and prints `hi`
+
+#### Scenario: Not the first statement
+- **WHEN** a module file holds `PRINT 1` above its `MODULE` line
+- **THEN** the compile fails at the `MODULE` line with an error that says it must be the file's first
+  statement
+
+#### Scenario: Two MODULE lines
+- **WHEN** a file holds `MODULE Words` and later `MODULE Lists`
+- **THEN** the compile fails at the second line with an error that says a file is one module
+
+#### Scenario: A dotted name
+- **WHEN** a file holds `MODULE Text.Utf8`
+- **THEN** the compile fails at that line with an error that says a module's name has no dot
+
+### Requirement: A module file is not a program
+Building a module file as the main file SHALL fail with an error at its `MODULE` line that says the file is
+a module and that a program imports it.
+
+#### Scenario: Building the module
+- **WHEN** `qb64rust words.bas` is run on a module file
+- **THEN** the build fails with that error, and no executable is written
+
+### Requirement: The EXPORT list
+`EXPORT` SHALL name one or more of the module's names, separated by commas. Its lines SHALL stand after the
+`MODULE` line and before any statement other than `EXPORT`, `IMPORT`, a comment or a metacommand. A name
+SHALL be a SUB, a FUNCTION, a `CONST`, a `TYPE`, an `ENUM` or a `DIM SHARED` variable of the module's top
+level, defined in the module, or a procedure of a `DECLARE LIBRARY` block of the module. A name is written
+without its type suffix.
+
+#### Scenario: Several lines
+- **WHEN** a module holds `EXPORT Tidy` and `EXPORT Pad, Rec` on two lines below its `MODULE` line
+- **THEN** `Tidy`, `Pad` and `Rec` are exported
+
+#### Scenario: A name the module does not define
+- **WHEN** a module holds `EXPORT Trim` and defines no `Trim`
+- **THEN** the compile fails at `Trim` in the `EXPORT` line with an error that says the module defines no
+  such name
+
+#### Scenario: A name exported twice
+- **WHEN** a module holds `EXPORT Tidy, Tidy`
+- **THEN** the compile fails at the second `Tidy` with an error that says it is exported already
+
+#### Scenario: Below a statement
+- **WHEN** a module holds `DIM n AS LONG` and then `EXPORT n`
+- **THEN** the compile fails at the `EXPORT` line with an error that says the list stands at the top of the
+  module
+
+#### Scenario: A variable that is not shared
+- **WHEN** a module holds `EXPORT total` and `DIM total AS LONG` at its top level
+- **THEN** the compile fails at `total` in the `EXPORT` line with an error that says an exported variable is
+  declared `DIM SHARED`
+
+#### Scenario: A variable of a procedure
+- **WHEN** a module's `SUB Count` holds `DIM total AS LONG`, and the module holds `EXPORT total` with no
+  `total` at its top level
+- **THEN** the compile fails at `total` in the `EXPORT` line with an error that says the module defines no
+  such name
+
+### Requirement: What a module hides
+A name of a module that its `EXPORT` list does not name SHALL NOT be reachable from another file. Using it
+there, qualified or by a bare import, SHALL be an error that says the module does not export it. Inside the
+module the name SHALL be used as any name is.
+
+#### Scenario: A hidden FUNCTION
+- **WHEN** module `Words` defines `FUNCTION Strip$` and does not export it, and a program holds
+  `PRINT Words.Strip$("a")`
+- **THEN** the compile fails at `Words.Strip$` with an error that says `Words` does not export `Strip`
+
+#### Scenario: Used inside its module
+- **WHEN** module `Words` exports `Tidy$`, whose body calls the hidden `Strip$`
+- **THEN** a program's `PRINT Words.Tidy$("  a  ")` prints `a`
+
+#### Scenario: A hidden variable
+- **WHEN** module `Words` holds `DIM spaces AS STRING` at its top level and does not export it, and a program
+  holds `Words.spaces = ""`
+- **THEN** the compile fails at `Words.spaces` with an error that says `Words` does not export `spaces`
+
+### Requirement: An export's types are exported too
+An exported SUB, FUNCTION or variable SHALL NOT name, as a parameter's, a result's or its own type, a `TYPE`
+or an `ENUM` of the module that is not exported. An exported `TYPE` SHALL NOT have a member of such a type.
+
+#### Scenario: A hidden type in an exported SUB
+- **WHEN** module `Words` exports `SUB Show (r AS Rec)` and does not export `Rec`
+- **THEN** the compile fails at `Rec` in the SUB's header with an error that says `Rec` must be exported
+  because `Show` is
+
+### Requirement: The IMPORT statement
+`IMPORT name` SHALL make a module's exported names available in the file that writes it. `IMPORT name AS
+alias` SHALL make them available under the alias only. `IMPORT name FROM "path"` SHALL name the module's
+file. `IMPORT a, b FROM name` SHALL bring exported names in bare. A line SHALL have at most one `FROM`.
+
+#### Scenario: An alias
+- **WHEN** a program holds `IMPORT Words AS W` and `PRINT W.Tidy$("  a  ")`
+- **THEN** it prints `a`
+
+#### Scenario: The module's name beside an alias
+- **WHEN** a program holds `IMPORT Words AS W` and `PRINT Words.Tidy$("a")`
+- **THEN** the compile fails at `Words.Tidy$`: the file imported the module as `W`
+
+#### Scenario: A file and bare names on one line
+- **WHEN** a program holds `IMPORT Tidy FROM Words FROM "lib/words.bas"`
+- **THEN** the compile fails at the second `FROM` with an error that says a line has one `FROM`, and that
+  the module's file is named on a line of its own
+
+#### Scenario: The same module twice
+- **WHEN** a program holds `IMPORT Words` on two lines
+- **THEN** the compile fails at the second line with an error that says `Words` is imported already
+
+### Requirement: Where IMPORT stands
+`IMPORT` lines SHALL stand in the main file or in a module file, before any statement other than `MODULE`,
+`EXPORT`, `IMPORT`, a comment or a metacommand. An `IMPORT` in a file that `$INCLUDE` brings in SHALL be an
+error. An `IMPORT` covers the file that writes it, and for the main file also the files it includes.
+
+#### Scenario: Below a statement
+- **WHEN** a program holds `PRINT 1` and then `IMPORT Words`
+- **THEN** the compile fails at the `IMPORT` line with an error that says imports stand at the top of the
+  file
+
+#### Scenario: In an included file
+- **WHEN** a program includes `lib.bi`, which holds `$EXTENSIONS:MODULES` and `IMPORT Words`
+- **THEN** the compile fails at that line with an error that says an included file cannot import, and that
+  the main file can
+
+#### Scenario: Used from an included file
+- **WHEN** `main.bas` holds `IMPORT Words` and includes `lib.bm`, whose `SUB Show` calls `Words.Tidy$`, and
+  `lib.bm` turns `MODULES` on
+- **THEN** the program builds
+
+### Requirement: Finding the module's file
+`IMPORT Words` with no file named SHALL look for a file named `words.bas`, letter case ignored, first in the
+importing file's folder, then in the folder of the project's settings file. A path after `FROM` SHALL be
+read from the importing file's folder. The file found SHALL start with `MODULE` and the imported name,
+letter case ignored.
+
+#### Scenario: Beside the importing file
+- **WHEN** `main.bas` holds `IMPORT Words`, and `Words.BAS` stands beside it
+- **THEN** the program imports that file
+
+#### Scenario: In the project's folder
+- **WHEN** `src\main.bas` holds `IMPORT Words`, no `words.bas` stands in `src\`, and the project's
+  `qb64rust.toml` has a `words.bas` beside it
+- **THEN** the program imports the project's file
+
+#### Scenario: A named file
+- **WHEN** `main.bas` holds `IMPORT Words FROM "lib/words.bas"`
+- **THEN** the program imports `lib\words.bas` from `main.bas`'s folder
+
+#### Scenario: Not found
+- **WHEN** `main.bas` holds `IMPORT Words` and no folder searched has the file
+- **THEN** the compile fails at the `IMPORT` line with an error that names `words.bas` and each folder
+  searched
+
+#### Scenario: Another module's name
+- **WHEN** `main.bas` holds `IMPORT Words FROM "text.bas"`, and `text.bas` starts with `MODULE Text`
+- **THEN** the compile fails at the `IMPORT` line with an error that says the file is module `Text`
+
+#### Scenario: Not a module
+- **WHEN** `main.bas` holds `IMPORT Words`, and `words.bas` has no `MODULE` line
+- **THEN** the compile fails at the `IMPORT` line with an error that says `words.bas` is not a module
+
+#### Scenario: Two files that match
+- **WHEN** on a file system that tells letter case apart, `words.bas` and `Words.bas` both stand beside
+  `main.bas`, which holds `IMPORT Words`
+- **THEN** the compile fails at the `IMPORT` line with an error that names both files
+
+### Requirement: A module's names from another file
+In a file that imports module `Words`, `Words.` and an exported name SHALL name it: a procedure in a call, a
+`CONST` in an expression, a `TYPE` or an `ENUM` after `AS`, and a variable in any place a variable may stand.
+The part after the exported name SHALL be read as it would be inside the module: a member of an enum or a
+field of a record.
+
+#### Scenario: A constant, a type and an enum
+- **WHEN** module `Shapes` exports `CONST Sides = 4`, `TYPE Pt` with a member `x AS LONG`, and `ENUM Hue` with
+  a member `Red`, and a program holds `DIM p AS Shapes.Pt`, `p.x = Shapes.Sides`,
+  `DIM c AS Shapes.Hue: c = Shapes.Hue.Red` and `PRINT p.x; ENUMNAME$(c)`, with `ENUM` on in both files
+- **THEN** the program prints ` 4 Red`
+
+#### Scenario: A constant as a member's length
+- **WHEN** module `Words` exports `CONST N = 4`, and a program's `TYPE` has a member `s AS STRING * Words.N`
+- **THEN** the member is 4 bytes long, as with a `CONST` of the program above the block
+
+#### Scenario: A field of an exported record variable
+- **WHEN** module `Display` exports `DIM SHARED size AS Pt`, where `Pt` is an exported `TYPE` with a member `w AS
+  LONG`, and a program holds `Display.size.w = 80` and `PRINT Display.size.w`
+- **THEN** the program prints ` 80`
+
+#### Scenario: Not imported
+- **WHEN** a program holds `PRINT Words.Tidy$("a")` with no `IMPORT Words`, in a file with `MODULES` on
+- **THEN** the compile fails at `Words.Tidy$` with an error that says `Words` is not imported
+
+#### Scenario: Name length
+- **WHEN** module `Words` exports a FUNCTION whose name has 40 characters, and a program calls it as
+  `Words.` and that name
+- **THEN** the program builds: the limit of 40 characters is per part of the name
+
+### Requirement: Names imported bare
+`IMPORT a, b FROM Words` SHALL make each listed name usable without `Words.` in the file that writes it, as
+well as with it. The line SHALL fail when a name is not exported, when the file defines the same name, or
+when another import brings in the same name.
+
+#### Scenario: A bare FUNCTION
+- **WHEN** a program holds `IMPORT Tidy FROM Words` and `PRINT Tidy$("  a  ")`
+- **THEN** it prints `a`
+
+#### Scenario: The program's own name
+- **WHEN** a program holds `IMPORT Tidy FROM Words` and defines its own `FUNCTION Tidy$`
+- **THEN** the compile fails at `Tidy` in the `IMPORT` line with an error that names the program's
+  `FUNCTION Tidy$` and its line
+
+#### Scenario: Two modules with one name
+- **WHEN** a program holds `IMPORT Count FROM Words` and `IMPORT Count FROM Lists`
+- **THEN** the compile fails at the second `Count` with an error that says `Count` is imported from `Words`
+  already
+
+#### Scenario: A bare name of a module not imported whole
+- **WHEN** a program holds `IMPORT Tidy FROM Words` and no other import of `Words`, and calls `Words.Pad$`
+- **THEN** the program builds: the line imports the module, and `Pad` is reached qualified
+
+### Requirement: An exported variable
+An exported variable SHALL be one variable for the whole program. Another file SHALL read it, set it, and
+pass it to a SUB, which then changes it, as a variable of its own.
+
+#### Scenario: Set from the program
+- **WHEN** module `Game` exports `DIM SHARED score AS LONG` and a SUB `Show` that prints `score`, and a program holds
+  `Game.score = 5` and `Game.Show`
+- **THEN** the program prints ` 5`
+
+#### Scenario: Passed to a SUB
+- **WHEN** a program holds `SUB Bump (n AS LONG): n = n + 1: END SUB` and calls `Bump Game.score` after
+  `Game.score = 5`, then `PRINT Game.score`
+- **THEN** it prints ` 6`
+
+### Requirement: A module's own variables
+A variable declared at a module's top level SHALL live as long as the program. The module's procedures SHALL
+see it as they would see a variable of the main module: a `DIM SHARED` variable in every procedure, and a
+plain `DIM` variable only in a procedure that names it in its own `SHARED` statement.
+
+#### Scenario: Kept between calls
+- **WHEN** module `Words` holds `DIM SHARED calls AS LONG` and `FUNCTION Tidy$` adds 1 to it, exports
+  `FUNCTION Used&` that returns it, and a program calls `Words.Tidy$` twice and prints `Words.Used&`
+- **THEN** the program prints ` 2`
+
+#### Scenario: A plain DIM in a procedure
+- **WHEN** module `Words` holds `DIM count AS LONG` at its top level, and its `SUB Bump` holds
+  `count = count + 1` with no declaration of `count`
+- **THEN** the compile fails at `count` in `SUB Bump` with an error that says `count` is declared at the top
+  of the module without `SHARED`
+
+#### Scenario: A SHARED statement
+- **WHEN** module `Words` holds `DIM count AS LONG` and `count = 4` at its top level, and its exported
+  `FUNCTION Counted&` holds `SHARED count AS LONG` and returns it (without `AS`, `SHARED` names a `SINGLE`,
+  as in the main module)
+- **THEN** a program's `PRINT Words.Counted&` prints ` 4`
+
+### Requirement: A module's statements run before the main program
+A module's top-level statements SHALL run once, before the main program's first statement. The modules a
+module imports SHALL run before it, in the order of its `IMPORT` lines. A module that several files import
+SHALL run once, at the first place this order reaches it.
+
+#### Scenario: Two modules and a program
+- **WHEN** module `A` prints `A`, module `B` imports `A` and prints `B`, and a program imports `B`, then `A`,
+  and prints `main`
+- **THEN** the program prints `A`, `B` and `main` on three lines
+
+#### Scenario: Setup of a variable
+- **WHEN** module `Words` holds `DIM SHARED spaces AS STRING` and `spaces = SPACE$(3)` at its top level, and
+  exports `FUNCTION Pad$` that uses `spaces`
+- **THEN** a program's first call of `Words.Pad$` sees the three spaces
+
+### Requirement: No import cycle
+A module that imports itself, directly or through other modules, SHALL be a compile error at the `IMPORT`
+line that closes the cycle. The error SHALL name each module of the cycle in order, and say to move what
+they share into a module of its own.
+
+#### Scenario: Two modules
+- **WHEN** module `Player` imports `Enemy`, and module `Enemy` imports `Player`
+- **THEN** the compile fails with an error that says `Player` imports `Enemy`, which imports `Player`
+
+### Requirement: A module sees only its own names
+Inside a module, a name SHALL be one of the module's own, one of its imports', or a built-in. The main
+program's procedures, constants, types, enums and variables, `DIM SHARED` ones too, SHALL NOT be visible in
+a module.
+
+#### Scenario: The program's constant
+- **WHEN** a program holds `CONST Limit = 10` and imports `Words`, whose `FUNCTION Tidy$` uses `Limit`
+- **THEN** the compile fails at `Limit` in `words.bas`, which declares no such variable
+
+#### Scenario: The program's SUB
+- **WHEN** a program defines `SUB Note`, and module `Words` calls `Note`
+- **THEN** the compile fails at that call in `words.bas`
+
+### Requirement: Variables are declared in a module
+A module file SHALL compile as under `OPTION _EXPLICIT`: every variable SHALL be declared before it is used.
+
+#### Scenario: An undeclared variable
+- **WHEN** a module's SUB holds `n = 1` with no declaration of `n`
+- **THEN** the compile fails at `n` with the error that `OPTION _EXPLICIT` gives
+
+### Requirement: A module starts with the defaults
+A module SHALL start with the default type `SINGLE` for every letter and with `OPTION BASE 0`, whatever the
+importing file holds. Its own `DEFINT`-family and `OPTION BASE` statements SHALL cover the module only.
+
+#### Scenario: DEFINT in the program
+- **WHEN** a program holds `IMPORT Words` and then `DEFINT A-Z`, and module `Words` declares `DIM x` and exports
+  `FUNCTION Half` that returns `x / 2` after `x = 3`
+- **THEN** `PRINT Words.Half` prints ` 1.5`
+
+### Requirement: A module's name clashes with no other name
+In a file that imports module `Words`, or imports it as `W`, no variable, array, procedure, `CONST`, `TYPE`,
+`ENUM` or label SHALL be named `Words`, or start with `Words.`, or with `W` and `W.`. Such a name SHALL be a
+compile error that names the import. The same SHALL hold inside module `Words` for its own name.
+
+#### Scenario: A variable named like the module
+- **WHEN** a program holds `IMPORT Words` and `DIM Words AS Rec`
+- **THEN** the compile fails at `Words` in the `DIM` line with an error that names the import of `Words`
+
+#### Scenario: A dotted procedure name
+- **WHEN** a program holds `IMPORT Words` and defines `FUNCTION Words.Extra$`
+- **THEN** the compile fails at the FUNCTION's name with an error that names the import of `Words`
+
+#### Scenario: A file without the feature
+- **WHEN** a program without `MODULES` defines `FUNCTION Words.Tidy$` and calls it as `Words.Tidy$`
+- **THEN** it compiles as QB64pe compiles it: the dotted name is a plain name
+
+### Requirement: What a module file does not hold yet
+A module file SHALL NOT hold, in this release: `$INCLUDE`; at its top level, a label, a line number, `GOTO`,
+`GOSUB`, `RETURN`, `ON … GOTO`, `ON … GOSUB`, `END`, `SYSTEM` or `STOP`; anywhere, `ON ERROR`, `RESUME`,
+`DATA`, `READ`, `RESTORE`, `COMMON`, `CHAIN` or a metacommand that sets something for the whole program,
+`$USELIBRARY` among them. Each SHALL be an error that says modules do not support it yet.
+
+#### Scenario: An include
+- **WHEN** a module file holds `'$INCLUDE: 'old.bi'`
+- **THEN** the compile fails at that line with an error that says a module cannot include a file yet
+
+#### Scenario: A label at the top level
+- **WHEN** a module holds `start:` at its top level
+- **THEN** the compile fails at that label with the error of this requirement
+
+#### Scenario: A label in a procedure
+- **WHEN** a module's SUB holds a label and a `GOTO` to it
+- **THEN** the module compiles
+
+#### Scenario: An error handler
+- **WHEN** a module's SUB holds `ON ERROR GOTO handler`
+- **THEN** the compile fails at that statement with the error of this requirement
+
+#### Scenario: A console metacommand
+- **WHEN** a module file holds `$CONSOLE:ONLY`
+- **THEN** the compile fails at that line with an error that says the main file sets the program's console
+
+### Requirement: A C library in a module
+A module file SHALL accept a `DECLARE LIBRARY` block in every form the main program accepts. Its procedures
+SHALL be names of the module: hidden unless the `EXPORT` list names them, and named with the module's name
+or a bare import from other files. The name a procedure calls in C SHALL be the one it would call in the
+main program: its `ALIAS`, else its name as written. A path in the block SHALL be read from the module
+file's folder.
+
+#### Scenario: An exported C function
+- **WHEN** module `Calc` holds `EXPORT add` and a `DECLARE LIBRARY "calc"` block that declares
+  `FUNCTION add& (BYVAL a AS LONG, BYVAL b AS LONG)`, with `calc.h` beside `calc.bas` defining `add`, and a
+  program holds `PRINT Calc.add&(2, 3)`
+- **THEN** the program prints ` 5`
+
+#### Scenario: A hidden C function
+- **WHEN** module `Calc` declares `add&` in a `DECLARE LIBRARY` block and does not export it, and a program
+  holds `PRINT Calc.add&(2, 3)`
+- **THEN** the compile fails at `Calc.add&` with an error that says `Calc` does not export `add`
+
+#### Scenario: Used inside its module
+- **WHEN** module `Calc` declares `add&` in a `DECLARE LIBRARY` block without exporting it, and exports
+  `FUNCTION Twice& (n AS LONG)` that returns `add&(n, n)`
+- **THEN** a program's `PRINT Calc.Twice&(4)` prints ` 8`
+
+### Requirement: MODULE, EXPORT and IMPORT where they are no words
+In a file with `MODULES` off, or on with the underscore spelling, `MODULE`, `EXPORT` and `IMPORT` SHALL be
+ordinary names, as in QB64pe. With the feature off, a statement that starts with one of them and is no call
+of a SUB of that name SHALL be an error that names the line `$EXTENSIONS:MODULES`.
+
+#### Scenario: IMPORT with the feature off
+- **WHEN** a file with no `$EXTENSIONS` line holds `IMPORT Words`
+- **THEN** the compile fails at that line with an error that says `IMPORT` is a language extension and names
+  `$EXTENSIONS:MODULES`
+
+#### Scenario: A variable named import
+- **WHEN** a file with no `$EXTENSIONS` line holds `import = 2: PRINT import`
+- **THEN** it compiles and prints ` 2`
+
+### Requirement: An import of another kind is refused
+An `IMPORT` line whose name is followed by a string, such as `IMPORT PYTHON "pandas" AS pd`, SHALL be an
+error that says importing a library of another language is not supported.
+
+#### Scenario: A Python library
+- **WHEN** a program holds `IMPORT PYTHON "pandas" AS pd`
+- **THEN** the compile fails at that line with that error
+
+### Requirement: A module's switch is its own
+A module file SHALL have its own extensions, from its own `$EXTENSIONS` lines and its project's default, as
+any file has (spec `compiler/extensions`, "The setting is per file"). The importing file's lines SHALL NOT
+reach it.
+
+#### Scenario: The importer's ENUM
+- **WHEN** `main.bas` holds `$EXTENSIONS:MODULES, ENUM`, and `words.bas` holds `$EXTENSIONS:MODULES` and an
+  `ENUM` block, with no settings file
+- **THEN** the compile fails at the `ENUM` block in `words.bas`, where `ENUM` is off

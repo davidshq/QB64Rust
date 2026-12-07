@@ -80,6 +80,11 @@ the name is "name already in use". In a plain or `STATIC` block that names a lib
 a compile error, since each would get a C prototype of its own. A header or a `CUSTOMTYPE` block avoids that.
 <!-- src: language/external-libraries "A library procedure and a program procedure of one name" -->
 
+A module (language extension `MODULES`) may hold a block. Its procedures are the module's names, hidden
+unless its `EXPORT` list names them, and a path in the block is read from the module file's folder. The C
+function called is the same as in the main program ([`MODULE`](module.md)).
+<!-- src: language/modules "A C library in a module"; verification\v84_e1_exported_c_function; verification\v84_e4_c_function_in_two_modules -->
+
 ## Errors
 
 - A library that is not found, a `DYNAMIC` or `CUSTOMTYPE` block with no name, a name without quotes, and two names in

@@ -1,0 +1,8 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Hello
+'$INCLUDE: 'old.bi'
+$USELIBRARY:'test/a'
+SUB Hello
+    PRINT "hi"
+END SUB

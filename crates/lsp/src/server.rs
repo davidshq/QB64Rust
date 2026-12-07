@@ -2272,8 +2272,8 @@ fn matches_query(name: &str, query: &str) -> bool {
     query.chars().all(|q| name.any(|c| c == q))
 }
 
-/// The start of the error that names the `$EXTENSIONS` line a file needs (`sema` `enum_word_off`), and what stands
-/// before the line in it.
+/// The start of the error that names the `$EXTENSIONS` line a file needs (`sema` `enum_word_off` and
+/// `module_word_off`), and what stands before the line in it.
 const EXTENSION_OFF: &str = "is a language extension of QB64Rust, which this file does not turn on";
 const EXTENSION_LINE: &str = "add the line `";
 

@@ -109,9 +109,11 @@ Then the merge of the pull request into `main`. Never merge it without the user'
 
 Skipped when the answer was "no new version".
 
-1. **The tag.** The user pushes `v<version>` on the commit that passed `just merge`, since
-   `release-vsix.yml` does not repeat the integration tests on a tag. Pushing a tag publishes, so it stays
-   the user's step.
+1. **The tag.** Claude asks the user before pushing the tag, and pushes if the user says yes (user,
+   2026-12-06). It goes on the merge commit
+   on `main`, annotated `QB64Rust <version>`, as `v0.4.0` and `v0.5.0` are, and only once `just merge`
+   has passed, since `release-vsix.yml` does not repeat the integration tests on a tag. Pushing a tag
+   publishes the release.
 2. **Check the release.** Check that the GitHub release has its six files and its notes.
 3. **The website.** Publish `..\qb64rust-website` at the tag (`gh workflow run pages.yml -f
    qb64rust_ref=v<version>`, in that repo), so that the site describes what people download.

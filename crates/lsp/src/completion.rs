@@ -12,6 +12,14 @@ use std::collections::HashSet;
 /// The items at `offset` (a file of the program and an offset in it, in the index's text), where `before` is the
 /// current text of the cursor's line up to the cursor.
 pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) -> Vec<CompletionItem> {
+    if let (Some(ix), Some((file, _))) = (ix, offset) {
+        if let Some(found) = import_items(ix, file, before) {
+            return found;
+        }
+        if let Some(own) = export_items(ix, file, before) {
+            return own;
+        }
+    }
     if let Some(base) = dotted_base(before) {
         return ix.map_or_else(Vec::new, |ix| members(ix, offset, base));
     }
@@ -30,6 +38,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
                 EntryKind::Label => e.scope == body,
                 _ => ix.index.visible_in(i, body),
             };
+            let shown = shown && offset.is_none_or(|(file, _)| seen_in_file(ix, i, file));
             if shown && seen.insert(e.name.to_ascii_uppercase()) {
                 out.push(entry_item(ix, i));
             }
@@ -60,23 +69,38 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             });
         }
     }
-    // The extension's words, in the document's spelling, where it has `ENUM` on (spec `editor/language-server`,
-    // "Enums in completion").
-    let extensions = ix.zip(offset).and_then(|(ix, (file, _))| {
-        let tree = ix.analysis.parsed.trees.iter().find(|t| t.file == file)?;
-        tree.extensions.spelling(qb64rust_base::extensions::Feature::Enum)
-    });
-    if let Some(spelling) = extensions {
-        let under = if spelling == qb64rust_base::extensions::Spelling::Underscore {
-            "_"
-        } else {
-            ""
+    // The extensions' words, in the document's spelling, where it has the feature on (spec `editor/language-server`,
+    // "Enums in completion" and "Modules in completion").
+    use qb64rust_base::extensions::{Feature, Spelling};
+    let words: [(Feature, &[(&str, CompletionItemKind)]); 2] = [
+        (
+            Feature::Enum,
+            &[
+                ("ENUM", CompletionItemKind::KEYWORD),
+                ("ENUMNAME$", CompletionItemKind::FUNCTION),
+                ("ENUMVALID", CompletionItemKind::FUNCTION),
+            ],
+        ),
+        (
+            Feature::Modules,
+            &[
+                ("MODULE", CompletionItemKind::KEYWORD),
+                ("EXPORT", CompletionItemKind::KEYWORD),
+                ("IMPORT", CompletionItemKind::KEYWORD),
+                ("FROM", CompletionItemKind::KEYWORD),
+            ],
+        ),
+    ];
+    for (feature, list) in words {
+        let spelling = ix.zip(offset).and_then(|(ix, (file, _))| {
+            let tree = ix.analysis.parsed.trees.iter().find(|t| t.file == file)?;
+            tree.extensions.spelling(feature)
+        });
+        let Some(spelling) = spelling else {
+            continue;
         };
-        for (word, kind) in [
-            ("ENUM", CompletionItemKind::KEYWORD),
-            ("ENUMNAME$", CompletionItemKind::FUNCTION),
-            ("ENUMVALID", CompletionItemKind::FUNCTION),
-        ] {
+        let under = if spelling == Spelling::Underscore { "_" } else { "" };
+        for &(word, kind) in list {
             let label = format!("{under}{word}");
             if seen.insert(label.clone()) {
                 out.push(CompletionItem {
@@ -88,6 +112,132 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
         }
     }
     out
+}
+
+/// `file` when it is a module's file; `None` for the files of the program (OpenSpec change `modules`).
+fn module_file(ix: &Indexed, file: FileId) -> Option<FileId> {
+    ix.index.modules.iter().any(|m| m.file == file).then_some(file)
+}
+
+/// Whether entry `i` is seen in `file` across modules (spec `language/modules`): a name of the file's own module or
+/// program; a module's name or alias where an `IMPORT` line names it; another module's export where it is imported
+/// bare (a use not after a dot).
+fn seen_in_file(ix: &Indexed, i: usize, file: FileId) -> bool {
+    let e = &ix.index.entries[i];
+    if e.kind == EntryKind::Module {
+        return e.uses().any(|s| s.file == file);
+    }
+    if module_file(ix, e.def.file) == module_file(ix, file) {
+        return true;
+    }
+    let after_dot = |s: qb64rust_base::Span| {
+        let before = &ix.analysis.map.file(s.file).bytes[..s.start as usize];
+        before.iter().rev().find(|b| !b.is_ascii_whitespace()) == Some(&b'.')
+    };
+    e.uses().any(|s| s.file == file && !after_dot(s))
+}
+
+/// Whether entry `e` is a name a module may export: a procedure, a type, an enum, or a variable or constant of the
+/// top level.
+fn exportable(e: &crate::index::Entry) -> bool {
+    match e.kind {
+        EntryKind::Procedure | EntryKind::Type | EntryKind::Enum => true,
+        EntryKind::Variable | EntryKind::Constant => e.scope.is_none(),
+        _ => false,
+    }
+}
+
+/// In an `EXPORT` line, the module's own names, without their suffixes, as the line writes them.
+fn export_items(ix: &Indexed, file: FileId, before: &str) -> Option<Vec<CompletionItem>> {
+    let upper = before.trim_start().to_ascii_uppercase();
+    if !(upper.starts_with("EXPORT ") || upper.starts_with("_EXPORT ")) {
+        return None;
+    }
+    let mut seen = HashSet::new();
+    let items = ix
+        .index
+        .entries
+        .iter()
+        .enumerate()
+        .filter(|(_, e)| e.def.file == file && exportable(e))
+        .filter_map(|(i, e)| {
+            let bare = &e.name[..name_end(e.name.as_bytes())];
+            seen.insert(bare.to_ascii_uppercase()).then(|| CompletionItem {
+                label: bare.to_string(),
+                ..entry_item(ix, i)
+            })
+        })
+        .collect();
+    Some(items)
+}
+
+/// After `IMPORT` and after `FROM` in an `IMPORT` line, the modules found where the import would look: the `.bas`
+/// files of the document's folder and of the settings file's folder whose first statement is a `MODULE` line, by
+/// that line's name. `None` elsewhere in the line.
+fn import_items(ix: &Indexed, file: FileId, before: &str) -> Option<Vec<CompletionItem>> {
+    let upper = before.trim_start().to_ascii_uppercase();
+    let rest = upper
+        .strip_prefix("IMPORT ")
+        .or_else(|| upper.strip_prefix("_IMPORT "))?;
+    let words: Vec<&str> = rest.split_whitespace().collect();
+    let typed = words.len() - usize::from(!rest.ends_with(' ') && !words.is_empty());
+    if typed != 0 && !matches!(words[typed - 1], "FROM" | "_FROM") {
+        return None;
+    }
+    let path = crate::uri::to_path(&ix.analysis.info(file).uri)?;
+    let mut folders: Vec<std::path::PathBuf> = path.parent().map(std::path::Path::to_path_buf).into_iter().collect();
+    folders.extend(ix.analysis.project_folder.clone());
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for dir in folders {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        let mut found: Vec<std::path::PathBuf> = entries
+            .filter_map(Result::ok)
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("bas")) && *p != path)
+            .collect();
+        found.sort();
+        for p in found {
+            let Some(name) = std::fs::read(&p).ok().and_then(|b| module_name(&b)) else {
+                continue;
+            };
+            if seen.insert(name.to_ascii_uppercase()) {
+                out.push(CompletionItem {
+                    label: name,
+                    kind: Some(CompletionItemKind::MODULE),
+                    detail: p.file_name().map(|f| f.to_string_lossy().into_owned()),
+                    ..CompletionItem::default()
+                });
+            }
+        }
+    }
+    Some(out)
+}
+
+/// The name of a file's `MODULE` line when it is the file's first statement (blank lines, comments and
+/// metacommands may stand before it).
+fn module_name(bytes: &[u8]) -> Option<String> {
+    for line in bytes.split(|&b| b == b'\n') {
+        let t = line.trim_ascii();
+        if t.is_empty() || t[0] == b'\'' || t[0] == b'$' {
+            continue;
+        }
+        let word_end = |s: &[u8]| {
+            s.iter()
+                .position(|b| !(b.is_ascii_alphanumeric() || *b == b'_'))
+                .unwrap_or(s.len())
+        };
+        let first = &t[..word_end(t)];
+        if !(first.eq_ignore_ascii_case(b"MODULE") || first.eq_ignore_ascii_case(b"_MODULE")) {
+            return None;
+        }
+        let rest = t[first.len()..].trim_ascii_start();
+        let name = &rest[..word_end(rest)];
+        return (!name.is_empty()).then(|| qb64rust_base::show_bytes(name));
+    }
+    None
 }
 
 /// The enum whose value is expected at the cursor, as its entry: after `x =` for a variable of the enum, in a
@@ -180,6 +330,16 @@ fn members(ix: &Indexed, offset: Option<(FileId, u32)>, base: &str) -> Vec<Compl
     let body = offset.and_then(|(file, o)| ix.index.body_at(file, o));
     let bare = |name: &str| name[..name_end(name.as_bytes())].to_ascii_uppercase();
     let base = base.to_ascii_uppercase();
+    // After an imported module's name or alias, its exports only (spec `editor/language-server`, "After the module's
+    // name").
+    if let Some((file, _)) = offset
+        && let Some(m) = ix.index.modules.iter().find(|m| {
+            let e = &ix.index.entries[m.entry];
+            bare(&e.name) == base && e.uses().any(|s| s.file == file)
+        })
+    {
+        return m.exports.iter().map(|&i| entry_item(ix, i)).collect();
+    }
     // After an enum's name, its members (spec `editor/language-server`, "After the enum's name and a dot").
     if let Some(e) = ix
         .index
@@ -217,6 +377,7 @@ fn entry_item(ix: &Indexed, i: usize) -> CompletionItem {
         EntryKind::Member => CompletionItemKind::FIELD,
         EntryKind::Enum => CompletionItemKind::ENUM,
         EntryKind::EnumMember => CompletionItemKind::ENUM_MEMBER,
+        EntryKind::Module => CompletionItemKind::MODULE,
     };
     CompletionItem {
         label: e.name.clone(),
@@ -245,6 +406,18 @@ mod tests {
         assert_eq!(dotted_base("x = 1."), None);
         assert_eq!(dotted_base("PRINT a"), None);
         assert_eq!(dotted_base("."), None);
+    }
+
+    #[test]
+    fn the_name_of_a_module_line() {
+        assert_eq!(
+            module_name(b"$EXTENSIONS:MODULES\r\n' words\r\n\r\nMODULE Words\r\n"),
+            Some("Words".into())
+        );
+        assert_eq!(module_name(b"_module lists 'x\n"), Some("lists".into()));
+        assert_eq!(module_name(b"PRINT 1\nMODULE Words\n"), None);
+        assert_eq!(module_name(b"MODULE\n"), None);
+        assert_eq!(module_name(b""), None);
     }
 
     #[test]

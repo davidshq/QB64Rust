@@ -8,8 +8,8 @@ Written 2026-11-15, in answer to the user's questions:
 - "Take a look at these as well": Steve McNeill's QB64-Phoenix-Edition-Toolbox, grymmjack's QB64_GJ_LIB, the
   official Libraries Pack and a740g's Toolbox64.
 
-It is a review, so it stays active until the user has answered §7 (`CLAUDE.md` working rule 7). Nothing here is
-decided. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
+It is a review. The user answered §7 on 2026-12-06 (`DECISIONS.md`): §6.4 step 1 is built after modules, and
+`IMPORT` is added as the module's form beside `$USELIBRARY` and `$INCLUDE`. It stays active until that is built. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
 found, both fixed, and the answered question 5 moved to `archive\50-libraries-pack-and-standard-library-completed.md`
 on 2026-11-29.
 

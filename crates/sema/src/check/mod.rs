@@ -20,6 +20,7 @@ mod flow;
 mod io;
 mod library;
 mod mem;
+mod modules;
 mod opengl;
 mod ops;
 mod places;
@@ -193,6 +194,7 @@ fn check_once(
         redim_found: Vec::new(),
         call_args: Vec::new(),
         encodings: file_encodings(map, program),
+        namespaces: modules::Namespaces::new(program),
     };
     c.utf8_files_valid();
     c.first_color = c.first_color_line(program);
@@ -202,7 +204,13 @@ fn check_once(
     }
     // Measured: an `OPTION _EXPLICIT` in an included file applies to the whole program, also before the include
     // (`verification\v19_explicit_*`).
-    let has = |word: &[u8]| program.trees.iter().any(|t| has_option(map, t.root(), &skips, word));
+    // A module's file is not one of the program's: its options are its own (OpenSpec change `modules`, design D5).
+    let module_tree = |t: TreeId| program.modules.iter().any(|m| m.tree == t);
+    let has = |word: &[u8]| {
+        (program.trees.iter())
+            .filter(|t| !module_tree(t.root().tree))
+            .any(|t| has_option(map, t.root(), &skips, word))
+    };
     // An option is also in force by its precompiler flag, when its only line stands in the `$IF` branch the flag
     // switches off and so is not in the trees (measured, `verification\v26_x54`, `x55`; design D7 of
     // `m2-console-screenhide`).
@@ -234,119 +242,69 @@ fn check_once(
         .filter_map(ast::SourceFile::cast)
         .flat_map(|f| f.statements())
         .collect();
-    let statements = expand(program, top.iter().copied());
-
-    // Pass 1: the user types (a parameter may name one), then procedure names, then their parameters (a parameter may not have the name of any procedure).
-    // A header with an error (a parse error, a reserved name...) still enters its name as a broken procedure, so
-    // calls of it fail without a second error. A member array's bounds go by `OPTION BASE` as it stands at its
-    // block, which follows the file (design D8 of `m2-defxxx-common-arrays`).
-    let mut at_block = BlockSettings::default();
-    let mut cur = walk::Cursor::new(program, &skips, top.iter().copied());
-    c.collect_block_settings(&mut cur, &skips, &mut at_block);
-    let enum_blocks = std::mem::take(&mut c.enum_blocks);
-    c.declare_enums(&enum_blocks, &skips);
-    let type_blocks = std::mem::take(&mut c.type_blocks);
-    c.declare_types(&type_blocks, &skips);
-    // The default types follow the file (design D2): the table as it stands at each procedure's header.
-    for &stmt in &top {
-        c.collect_defaults(stmt, &skips);
-    }
-    let mut defs: Vec<ast::ProcDef> = statements
+    // The statements of each module's file, which follow no other file (design D5 of `modules`).
+    let module_tops: Vec<Vec<Node>> = program
+        .modules
         .iter()
-        .filter_map(|&s| ast::ProcDef::cast(s))
-        .filter(|d| d.header().is_some() && !skips.past_cap(d.node()))
+        .map(|m| {
+            ast::SourceFile::cast(program.tree(m.tree).root())
+                .into_iter()
+                .flat_map(|f| f.statements())
+                .collect()
+        })
         .collect();
-    // The functions of the file included after the last line are the language's: declared first, so that a
-    // program's procedure of the same name is the one in error (measured, `verification\v44_x50`).
-    defs.sort_by_key(|d| !c.in_after_last_line(d.node().span()));
-    let mut declared = Vec::new();
-    for &def in &defs {
-        let header = def.header().unwrap();
-        c.at.defaults = c.defaults_at(def);
-        let id = if skips.usable(header.node()) {
-            c.stmt.stmt_error = false;
-            let id = c.declare_proc(header);
-            c.flush_names();
-            id
-        } else {
-            Err(Failed)
-        };
-        match id {
-            Ok(id) => {
-                let at = |n: Node| n.first_token().map_or(n.span(), |t| t.span);
-                let line = c.line(at(header.node()));
-                let file = header.node().span().file;
-                let end = def.end().map(|e| e.node()).or_else(|| program.closer_of(def.node()));
-                let (end_file, end_line) = end.map_or((file, line), |e| (at(e).file, c.line(at(e))));
-                let proc = &mut c.prog.procs[id.0 as usize];
-                (proc.file, proc.line) = (file, line);
-                (proc.end_file, proc.end_line) = (end_file, end_line);
-                declared.push((def, id))
-            }
-            Err(Failed) => c.declare_broken(header),
-        }
-    }
-    // The declarations of `DECLARE LIBRARY` blocks, wherever they stand (design D1 of `m3-declare-library`): their
-    // names are global and usable above the block (measured, `verification\v37_i`, `x49`).
-    let mut externals = Vec::new();
-    for block in c.library_blocks(&top) {
-        c.declare_library(block, &skips, &mut externals);
-    }
-    for (def, id) in declared {
-        c.stmt.stmt_error = false;
-        c.at.defaults = c.defaults_at(def);
-        let ok = c.declare_params(def.header().unwrap(), id).is_ok();
-        c.flush_names();
-        if ok {
-            c.proc_of_def.insert(def.node().key(), id);
-        } else {
-            c.broken.insert(id);
-        }
-    }
-    for d in externals {
-        c.stmt.stmt_error = false;
-        let id = d.id();
-        let ok = c.external_params(d).is_ok();
-        c.flush_names();
-        if !ok {
-            c.broken.insert(id);
-        }
-    }
-
     // The labels of each body, also those inside blocks, so that a jump or `ON ERROR GOTO` may name one further
-    // down (design D5).
+    // down (design D5): the words the jumps name first, from every tree.
     c.collect_jump_words(&skips);
-    c.declare_labels(&top, &defs, &skips);
+    c.collect_exports();
+    c.define_modules();
+    // Pass 1 of each module, in the order their top levels run, so that a module's names are known to the files
+    // that import it; then the program's, whose `IMPORT` lines stand in the main file.
+    let main_tree = program.main().root().tree;
+    for &m in &program.module_order {
+        let (procs, vars) = (c.prog.procs.len(), c.prog.vars.len());
+        c.enter_namespace(m);
+        c.enter_imports(program.modules[m].tree, true);
+        c.fresh_file_state();
+        c.declare_names(&module_tops[m], &skips);
+        c.check_export_types(m, &module_tops[m]);
+        c.qualify_made(m, procs, vars);
+    }
+    c.enter_namespace(c.namespaces.program());
+    c.enter_imports(main_tree, true);
+    c.fresh_file_state();
+    c.declare_names(&top, &skips);
 
     // Pass 2: everything in file order (procedures where they stand, included files at their include). The
     // default types start again and are set by each `DEFxxx` as it is met. The helpers of the file included after
-    // the last line are known only in that file.
-    c.at.defaults = DEFAULTS_AT_START;
+    // the last line are known only in that file. Each module's top level runs before the program's, in the order of
+    // `module_order`.
     c.collect_embeds();
+    // A module's top-level `DIM` and `CONST` are entered here, so the names of each import are entered again.
+    for &m in &program.module_order {
+        let vars = c.prog.vars.len();
+        c.enter_namespace(m);
+        c.enter_imports(program.modules[m].tree, false);
+        c.fresh_file_state();
+        c.check_names(module_tops[m].clone(), &skips);
+        c.check_exports(m);
+        c.qualify_made(m, c.prog.procs.len(), vars);
+    }
+    let module_stmts = c.prog.stmts.len();
+    c.enter_namespace(c.namespaces.program());
+    c.enter_imports(main_tree, false);
+    c.fresh_file_state();
     for (name, _) in &c.hidden_procs {
         c.procs_by_name.remove(name);
     }
-    let mut cur = walk::Cursor::new(program, &skips, top);
-    while let Some(event) = cur.next() {
-        if c.pp_dropped(event, &mut cur) {
-            continue;
-        }
-        let (open, stmt) = match event {
-            walk::Event::Stmt(n) => (false, n),
-            walk::Event::Open(n) => (true, n),
-            walk::Event::Branch(_) | walk::Event::Close(..) => continue,
-        };
-        if c.in_after_last_line(stmt.span()) {
-            for (name, id) in std::mem::take(&mut c.hidden_procs) {
-                c.procs_by_name.insert(name, id);
-            }
-        }
-        if open {
-            c.check_open(stmt, &mut cur, &skips);
-        } else {
-            c.check_statement(stmt, &skips);
-        }
-    }
+    c.check_names(top, &skips);
+    // The modules' statements run after the main file's first `$CONSOLE:ONLY` lines, which select the console
+    // where they stand, and before its other statements.
+    let lead = c.prog.stmts[module_stmts..]
+        .iter()
+        .take_while(|s| s.kind == StmtKind::ConsoleOnly)
+        .count();
+    c.prog.stmts[..module_stmts + lead].rotate_left(module_stmts);
     c.solve_dims();
     c.check_enum_array_resizes();
     c.prog.array_enums = c.array_enums.clone();
@@ -387,6 +345,139 @@ fn check_once(
     };
     c.prog.shared = std::mem::take(&mut c.dim_shared);
     (c.prog, c.diags, c.redim_found)
+}
+
+impl<'a> Checker<'a> {
+    /// A new state of the file walk for the start of a namespace (design D5 of `modules`): the default types and
+    /// `OPTION BASE` start again. A mark of "not supported yet" stays.
+    fn fresh_file_state(&mut self) {
+        let follow_on = self.at.follow_on;
+        self.at = FileState::new();
+        self.at.follow_on = follow_on;
+    }
+
+    /// Pass 1 over the statements `top` of one namespace: the user types (a parameter may name one), then
+    /// procedure names, then their parameters (a parameter may not have the name of any procedure), then the
+    /// labels.
+    fn declare_names(&mut self, top: &[Node<'a>], skips: &Skips) {
+        let c = self;
+        let program = c.program;
+        let statements = expand(program, top.iter().copied());
+        declare_names_in(c, top, &statements, skips);
+    }
+
+    /// Pass 2 over the statements `top` of one namespace.
+    fn check_names(&mut self, top: Vec<Node<'a>>, skips: &Skips) {
+        let c = self;
+        let program = c.program;
+        c.at.defaults = DEFAULTS_AT_START;
+        let mut cur = walk::Cursor::new(program, skips, top);
+        while let Some(event) = cur.next() {
+            if c.pp_dropped(event, &mut cur) {
+                continue;
+            }
+            let (open, stmt) = match event {
+                walk::Event::Stmt(n) => (false, n),
+                walk::Event::Open(n) => (true, n),
+                walk::Event::Branch(_) | walk::Event::Close(..) => continue,
+            };
+            if c.in_after_last_line(stmt.span()) {
+                for (name, id) in std::mem::take(&mut c.hidden_procs) {
+                    c.procs_by_name.insert(name, id);
+                }
+            }
+            if open {
+                c.check_open(stmt, &mut cur, skips);
+            } else {
+                c.check_statement(stmt, skips);
+            }
+        }
+    }
+}
+
+/// Pass 1 of one namespace (see [`Checker::declare_names`]).
+fn declare_names_in<'a>(c: &mut Checker<'a>, top: &[Node<'a>], statements: &[Node<'a>], skips: &Skips) {
+    let program = c.program;
+    // A header with an error (a parse error, a reserved name...) still enters its name as a broken procedure, so
+    // calls of it fail without a second error. A member array's bounds go by `OPTION BASE` as it stands at its
+    // block, which follows the file (design D8 of `m2-defxxx-common-arrays`).
+    let mut at_block = BlockSettings::default();
+    let mut cur = walk::Cursor::new(program, skips, top.iter().copied());
+    c.collect_block_settings(&mut cur, skips, &mut at_block);
+    let enum_blocks = std::mem::take(&mut c.enum_blocks);
+    c.declare_enums(&enum_blocks, skips);
+    let type_blocks = std::mem::take(&mut c.type_blocks);
+    c.declare_types(&type_blocks, skips);
+    // The default types follow the file (design D2): the table as it stands at each procedure's header.
+    for &stmt in top {
+        c.collect_defaults(stmt, skips);
+    }
+    let mut defs: Vec<ast::ProcDef> = statements
+        .iter()
+        .filter_map(|&s| ast::ProcDef::cast(s))
+        .filter(|d| d.header().is_some() && !skips.past_cap(d.node()))
+        .collect();
+    // The functions of the file included after the last line are the language's: declared first, so that a
+    // program's procedure of the same name is the one in error (measured, `verification\v44_x50`).
+    defs.sort_by_key(|d| !c.in_after_last_line(d.node().span()));
+    let mut declared = Vec::new();
+    for &def in &defs {
+        let header = def.header().unwrap();
+        c.at.defaults = c.defaults_at(def);
+        let id = if skips.usable(header.node()) {
+            c.stmt.stmt_error = false;
+            let id = match c.hidden_names(header.node()) {
+                Ok(()) => c.declare_proc(header),
+                Err(e) => Err(e),
+            };
+            c.flush_names();
+            id
+        } else {
+            Err(Failed)
+        };
+        match id {
+            Ok(id) => {
+                let at = |n: Node| n.first_token().map_or(n.span(), |t| t.span);
+                let line = c.line(at(header.node()));
+                let file = header.node().span().file;
+                let end = def.end().map(|e| e.node()).or_else(|| program.closer_of(def.node()));
+                let (end_file, end_line) = end.map_or((file, line), |e| (at(e).file, c.line(at(e))));
+                let proc = &mut c.prog.procs[id.0 as usize];
+                (proc.file, proc.line) = (file, line);
+                (proc.end_file, proc.end_line) = (end_file, end_line);
+                declared.push((def, id))
+            }
+            Err(Failed) => c.declare_broken(header),
+        }
+    }
+    // The declarations of `DECLARE LIBRARY` blocks, wherever they stand (design D1 of `m3-declare-library`): their
+    // names are global and usable above the block (measured, `verification\v37_i`, `x49`).
+    let mut externals = Vec::new();
+    for block in c.library_blocks(top) {
+        c.declare_library(block, skips, &mut externals);
+    }
+    for (def, id) in declared {
+        c.stmt.stmt_error = false;
+        c.at.defaults = c.defaults_at(def);
+        let ok = c.declare_params(def.header().unwrap(), id).is_ok();
+        c.flush_names();
+        if ok {
+            c.proc_of_def.insert(def.node().key(), id);
+        } else {
+            c.broken.insert(id);
+        }
+    }
+    for d in externals {
+        c.stmt.stmt_error = false;
+        let id = d.id();
+        let ok = c.external_params(d).is_ok();
+        c.flush_names();
+        if !ok {
+            c.broken.insert(id);
+        }
+    }
+
+    c.declare_labels(top, &defs, skips);
 }
 
 /// In a procedure, a `REDIM` of a shared main-module array whose bound is the first place that names an array used
@@ -659,6 +750,8 @@ struct Checker<'a> {
     /// The procedure being checked; `None` in the main module.
     cur: Option<ProcId>,
     procs_by_name: HashMap<String, ProcId>,
+    /// The name tables of the namespaces not being checked (OpenSpec change `modules`, design D4).
+    namespaces: modules::Namespaces,
     /// The library procedure of a name that a program procedure of the other kind has too, a SUB beside a
     /// FUNCTION ([`Self::proc_as`]).
     proc_twins: HashMap<String, ProcId>,
@@ -1169,6 +1262,10 @@ impl Checker<'_> {
     fn flush_names(&mut self) {
         let names = std::mem::take(&mut self.stmt.names);
         if !self.stmt.stmt_error {
+            let names = names
+                .into_iter()
+                .map(|(k, s)| (k, self.after_module_prefix(k, s)))
+                .collect();
             self.prog.symbols.record(names);
         }
     }
@@ -1473,6 +1570,9 @@ impl Checker<'_> {
             return;
         }
         self.stmt.stmt_error = false;
+        if self.hidden_names(stmt).is_err() || self.module_refusal(stmt).is_err() {
+            return;
+        }
         let marks = self.diags.unsupported_count();
         self.statement(stmt);
         self.flush_names();
@@ -1743,6 +1843,13 @@ impl Checker<'_> {
             self.erase(s)
         } else if let Some(s) = ast::DefTypeStmt::cast(node) {
             self.def_type(s)
+        } else if matches!(
+            node.kind(),
+            SyntaxKind::ModuleStmt | SyntaxKind::ExportStmt | SyntaxKind::ImportStmt
+        ) {
+            // They do their work before pass 2: the loader reads the modules, pass 1 enters their names (design D3,
+            // D4 of `modules`).
+            Ok(())
         } else {
             Err(self.error(
                 node.span(),

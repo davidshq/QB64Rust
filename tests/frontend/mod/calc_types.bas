@@ -1,0 +1,10 @@
+$EXTENSIONS:MODULES
+MODULE Calc
+EXPORT sum_point
+TYPE Point
+    x AS LONG
+    y AS LONG
+END TYPE
+DECLARE LIBRARY "calc"
+    FUNCTION sum_point& (p AS Point)
+END DECLARE

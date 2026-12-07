@@ -11,7 +11,7 @@ $EXTENSIONS:item[, item]...
 
 ## Behavior
 
-An item is a feature's name (`ENUM`) or a group's (`QB64RUST`, every extension of QB64Rust's own), with `!` before
+An item is a feature's name (`ENUM`, `MODULES`) or a group's (`QB64RUST`, every extension of QB64Rust's own), with `!` before
 it to turn it off: `$EXTENSIONS: QB64RUST, !ENUM`. Letter case is ignored. A file may have several lines, applied in
 order, and the last item that names a feature decides.
 <!-- src: compiler/extensions "The $EXTENSIONS line"; compiler/extensions "Named features and groups" -->
@@ -36,7 +36,7 @@ for each feature they name. `qb64rust --list-extensions` lists the features and 
 
 These are compile errors at the line:
 
-- A name that is no feature and no group: "unknown extension `ENUMS`; the extensions are ENUM, QB64RUST".
+- A name that is no feature and no group: "unknown extension `ENUMS`; the extensions are ENUM, MODULES, QB64RUST".
   <!-- src: compiler/extensions "A bad $EXTENSIONS line" -->
 - A line with no item, or an empty item.
   <!-- src: compiler/extensions "A bad $EXTENSIONS line" -->

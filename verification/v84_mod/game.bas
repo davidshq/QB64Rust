@@ -1,0 +1,7 @@
+$EXTENSIONS:MODULES
+MODULE Game
+EXPORT score, Show
+DIM SHARED score AS LONG
+SUB Show
+    PRINT score
+END SUB

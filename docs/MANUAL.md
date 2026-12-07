@@ -229,7 +229,7 @@ explicit = false   # every variable need not be declared
 
 Six tables are read; any other is ignored:
 
-- `[extensions]` turns on language extensions that QB64pe does not have, such as `ENUM`, for every source file
+- `[extensions]` turns on language extensions that QB64pe does not have, such as `ENUM` and `MODULES`, for every source file
   in the settings file's folder and below it. A file's own `$EXTENSIONS` line goes over the table for each
   extension it names. `qb64rust --list-extensions` lists them, and the language reference's chapter
   "Language extensions" says how they work:

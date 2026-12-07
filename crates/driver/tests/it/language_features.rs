@@ -817,6 +817,7 @@ const VARIABLE: u64 = 6;
 const FUNCTION: u64 = 3;
 const FIELD: u64 = 5;
 const KEYWORD: u64 = 14;
+const MODULE: u64 = 9;
 
 /// "Local names in a SUB" and "Built-in spelling"; the procedures, constants and shared names seen in a SUB.
 #[test]
@@ -1148,4 +1149,185 @@ fn rename_every_symbol_of_the_slice_programs() {
         failures.len(),
         failures.join("\n")
     );
+}
+
+/// The module `words.bas` of the module tests: it exports `Tidy` and `Pad` and hides `Strip`.
+const WORDS_MODULE: &str = "$EXTENSIONS:MODULES\nMODULE Words\nEXPORT Tidy, Pad\nFUNCTION Strip$ (s AS STRING)\n    Strip$ = LTRIM$(RTRIM$(s))\nEND FUNCTION\nFUNCTION Tidy$ (s AS STRING)\n    Tidy$ = \"[\" + Strip$(s) + \"]\"\nEND FUNCTION\nFUNCTION Pad$ (s AS STRING)\n    Pad$ = \" \" + s\nEND FUNCTION\n";
+
+/// The program of the module tests: it imports `Words`, calls `Words.Tidy$` twice and `Tidy$` bare.
+const WORDS_MAIN: &str = "$EXTENSIONS:MODULES\nIMPORT Words\nIMPORT Tidy FROM Words\nPRINT Words.Tidy$(\"a\")\nPRINT Words.Tidy$(\"b\")\nPRINT Tidy$(\"c\")\n";
+
+/// The messages of the errors that `qb64rust/check` publishes for `path`.
+fn checked_errors(c: &mut Client, path: &Path) -> Vec<String> {
+    let uri = from_path(path);
+    assert!(
+        c.request("qb64rust/check", json!({ "uri": uri }))
+            .response_result
+            .is_ok()
+    );
+    let published = c
+        .notes
+        .iter()
+        .rev()
+        .find(|n| n.method == "textDocument/publishDiagnostics" && n.params["uri"] == uri.as_str())
+        .expect("the check's diagnostics")
+        .params["diagnostics"]
+        .clone();
+    published
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|d| d["severity"] == 1)
+        .map(|d| {
+            format!(
+                "{}: {}",
+                d["range"]["start"]["line"],
+                d["message"].as_str().unwrap_or("")
+            )
+        })
+        .collect()
+}
+
+/// "Modules in hover, definition and references" (OpenSpec change `modules`, spec `editor/language-server`).
+#[test]
+fn module_hover_definition_references() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("words.bas"), WORDS_MODULE).unwrap();
+    std::fs::write(dir.path().join("main.bas"), WORDS_MAIN).unwrap();
+    let mut c = Client::start(dir.path());
+    let main = dir.path().join("main.bas");
+    c.open(&main, WORDS_MAIN);
+    let h = c.hover(&main, WORDS_MAIN, "Words", 0).expect("a hover on the module");
+    assert!(h.contains("MODULE Words") && h.contains("words.bas"), "{h}");
+    let h = c.hover(&main, WORDS_MAIN, "Tidy$", 0).expect("a hover on the export");
+    assert_eq!(
+        h,
+        "```qb64\nFUNCTION Tidy$ (s AS STRING) AS STRING\n```\nIn module `Words`."
+    );
+    // "Definition across files", from a qualified and a bare use, and from the module's name.
+    assert_eq!(c.definition(&main, WORDS_MAIN, "Tidy$", 0), Some(p("words.bas", 6, 9)));
+    assert_eq!(c.definition(&main, WORDS_MAIN, "Tidy$", 2), Some(p("words.bas", 6, 9)));
+    assert_eq!(c.definition(&main, WORDS_MAIN, "Words", 0), Some(p("words.bas", 1, 7)));
+    // "References from the module".
+    let words = dir.path().join("words.bas");
+    c.open(&words, WORDS_MODULE);
+    let refs = c.references(&words, WORDS_MODULE, "Tidy$", 0, true);
+    assert!(refs.contains(&p("words.bas", 6, 9)), "{refs:?}");
+    assert!(refs.contains(&p("main.bas", 3, 12)), "{refs:?}");
+    assert!(refs.contains(&p("main.bas", 4, 12)), "{refs:?}");
+    c.shutdown();
+}
+
+/// "The program of a module file": a module opened alone gets no diagnostic, and an error in it is reported.
+#[test]
+fn module_opened_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("words.bas"), WORDS_MODULE).unwrap();
+    let mut c = Client::start(dir.path());
+    let words = dir.path().join("words.bas");
+    c.open(&words, WORDS_MODULE);
+    let errors = checked_errors(&mut c, &words);
+    assert!(errors.is_empty(), "{errors:?}");
+    // "An error in a module": the module cannot see the program's `SUB Note`, with or without the program open.
+    let broken = WORDS_MODULE.replace("    Pad$ = \" \" + s\n", "    Note\n    Pad$ = \" \" + s\n");
+    let main_text = format!("{WORDS_MAIN}SUB Note\nEND SUB\n");
+    std::fs::write(dir.path().join("main.bas"), &main_text).unwrap();
+    c.change(&words, &broken);
+    let errors = checked_errors(&mut c, &words);
+    assert!(errors.len() == 1 && errors[0].starts_with("10: "), "{errors:?}");
+    let main = dir.path().join("main.bas");
+    c.open(&main, &main_text);
+    let errors = checked_errors(&mut c, &words);
+    assert!(errors.len() == 1 && errors[0].starts_with("10: "), "{errors:?}");
+    c.shutdown();
+}
+
+/// "Renaming across modules" (OpenSpec change `modules`, spec `editor/language-server`).
+#[test]
+fn module_rename() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("words.bas"), WORDS_MODULE).unwrap();
+    let mut c = Client::start(dir.path());
+    let main = dir.path().join("main.bas");
+    c.open(&main, WORDS_MAIN);
+    // "An exported FUNCTION".
+    let edits = c.rename(&main, WORDS_MAIN, "Tidy$", 0, "Clean").unwrap();
+    let files: Vec<&str> = edits.iter().map(|(f, _)| f.as_str()).collect();
+    assert_eq!(files, ["main.bas", "words.bas"]);
+    assert_eq!(
+        apply(WORDS_MAIN, &edits[0].1),
+        "$EXTENSIONS:MODULES\nIMPORT Words\nIMPORT Clean FROM Words\nPRINT Words.Clean$(\"a\")\nPRINT Words.Clean$(\"b\")\nPRINT Clean$(\"c\")\n"
+    );
+    let module = apply(WORDS_MODULE, &edits[1].1);
+    assert!(module.contains("EXPORT Clean, Pad\n"), "{module}");
+    assert!(
+        module.contains("FUNCTION Clean$ (s AS STRING)\n    Clean$ = "),
+        "{module}"
+    );
+    // "A module's name".
+    let (code, msg) = c.rename(&main, WORDS_MAIN, "Words", 0, "Texts").expect_err("refused");
+    assert_eq!(code, -32803, "{msg}");
+    assert!(msg.contains("also its file's name"), "{msg}");
+    // An alias is not a file's name, and is renamed with each use.
+    let text = "$EXTENSIONS:MODULES\nIMPORT Words AS W\nPRINT W.Tidy$(\"a\"); W.Pad$(\"b\")\n";
+    c.change(&main, text);
+    let edits = c.rename(&main, text, "W.Tidy", 0, "T").unwrap();
+    assert_eq!(edits.len(), 1);
+    assert_eq!(
+        apply(text, &edits[0].1),
+        "$EXTENSIONS:MODULES\nIMPORT Words AS T\nPRINT T.Tidy$(\"a\"); T.Pad$(\"b\")\n"
+    );
+    c.shutdown();
+}
+
+/// "Modules in completion" (OpenSpec change `modules`, spec `editor/language-server`).
+#[test]
+fn module_completion() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("words.bas"), WORDS_MODULE).unwrap();
+    std::fs::write(dir.path().join("lists.bas"), "$EXTENSIONS:MODULES\nMODULE Lists\n").unwrap();
+    let mut c = Client::start(dir.path());
+    let main = dir.path().join("main.bas");
+    // "After the module's name".
+    let text = format!("{WORDS_MAIN}PRINT Words.\n");
+    c.open(&main, &text);
+    assert!(c.hover(&main, &text, "Words", 0).is_some());
+    let mut items = c.complete(&main, &text, "Words.\n", 0, 6);
+    items.sort();
+    assert_eq!(items, [("Pad$".to_string(), FUNCTION), ("Tidy$".to_string(), FUNCTION)]);
+    // Elsewhere: the module's name, the export imported bare, the feature's words; not the module's other names.
+    let items = c.complete(&main, &text, "PRINT Tidy", 0, 6);
+    let labels: Vec<&str> = items.iter().map(|(l, _)| l.as_str()).collect();
+    for want in ["Words", "Tidy$", "MODULE", "EXPORT", "IMPORT", "FROM"] {
+        assert!(labels.contains(&want), "{want}: {labels:?}");
+    }
+    assert!(
+        !labels.iter().any(|l| l.starts_with("Strip") || l.starts_with("Pad")),
+        "{labels:?}"
+    );
+    // In an `EXPORT` line, the module's own names.
+    let words = dir.path().join("words.bas");
+    c.open(&words, WORDS_MODULE);
+    assert!(c.hover(&words, WORDS_MODULE, "Tidy$", 0).is_some());
+    let mut items = c.complete(&words, WORDS_MODULE, "Tidy, Pad", 0, 6);
+    items.sort();
+    let want = ["Pad", "Strip", "Tidy"].map(|l| (l.to_string(), FUNCTION));
+    assert_eq!(items, want);
+    // "After IMPORT", and after `FROM`.
+    let text = "$EXTENSIONS:MODULES\nIMPORT \nIMPORT Tidy FROM \n";
+    c.change(&main, text);
+    let _ = c.hover(&main, text, "Tidy", 0);
+    for (needle, offset) in [("IMPORT \n", 7), ("FROM \n", 5)] {
+        let mut items = c.complete(&main, text, needle, 0, offset);
+        items.sort();
+        assert_eq!(items, [("Lists".to_string(), MODULE), ("Words".to_string(), MODULE)]);
+    }
+    // No module words without the feature.
+    let plain = dir.path().join("plain.bas");
+    let text = "y = 1\n";
+    c.open(&plain, text);
+    assert!(c.hover(&plain, text, "y", 0).is_some());
+    let items = c.complete(&plain, text, "y", 0, 0);
+    assert!(!items.iter().any(|(l, _)| l == "MODULE" || l == "IMPORT"), "{items:?}");
+    c.shutdown();
 }

@@ -34,6 +34,8 @@ pub struct Analysis {
     pub parsed: ParsedProgram,
     /// Indexed by [`FileId`]: the main file first, then each included file in the order it was loaded.
     pub files: Vec<FileInfo>,
+    /// The settings file's canonical folder, where `IMPORT` looks after the importing file's folder.
+    pub project_folder: Option<PathBuf>,
 }
 
 impl Analysis {
@@ -193,6 +195,7 @@ pub fn analyze(
     Analysis {
         map,
         parsed,
+        project_folder: loader.project.map(|d| d.folder),
         files: loader.files,
     }
 }
@@ -272,6 +275,45 @@ impl Loader for DocLoader<'_> {
         let shown = path.to_string_lossy().into_owned();
         self.take(map, &self.root.join(path), Some(shown))?
             .ok_or(LoadError::NotFound)
+    }
+
+    /// As the command line finds a module's file (spec `language/modules`, "Finding the module's file"): beside the
+    /// importing file, then in the settings file's folder; a `FROM` path from the importing file's folder.
+    fn load_module(
+        &mut self,
+        map: &mut SourceMap,
+        from: FileId,
+        name: &str,
+        path: Option<&[u8]>,
+    ) -> Result<FileId, qb64rust_syntax::modules::ModuleLoadError> {
+        use qb64rust_syntax::modules::{ModuleLoadError, find_module_file};
+        let dir = self.dirs[from.0 as usize].clone().unwrap_or_default();
+        let unreadable = |e: LoadError| match e {
+            LoadError::NotFound => ModuleLoadError::Unreadable("not found".into()),
+            LoadError::Unreadable(why) => ModuleLoadError::Unreadable(why),
+        };
+        let real = match path {
+            Some(path) => {
+                let rel = qb64rust_base::host_path(&qb64rust_syntax::include_name(path).to_string_lossy());
+                let real = dir.join(rel);
+                if !real.is_file() {
+                    return Err(ModuleLoadError::NoSuchFile(real.display().to_string()));
+                }
+                real
+            }
+            None => {
+                let mut folders = vec![(dir.clone(), dir.clone())];
+                if let Some(project) = &self.project
+                    && std::fs::canonicalize(&dir).ok().as_ref() != Some(&project.folder)
+                {
+                    folders.push((project.folder.clone(), project.folder.clone()));
+                }
+                find_module_file(name, &folders)?.0
+            }
+        };
+        self.take(map, &real, None)
+            .map_err(unreadable)?
+            .ok_or_else(|| unreadable(LoadError::NotFound))
     }
 
     fn library(&mut self, name: &[u8]) -> Result<Vec<u8>, LoadError> {

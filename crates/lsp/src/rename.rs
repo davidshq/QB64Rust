@@ -109,6 +109,19 @@ pub fn plan_entry(ix: &Indexed, target: usize, new_name: &str, root: &Path) -> R
             entry.name
         ));
     }
+    // Spec `editor/language-server`, "A module's name" (OpenSpec change `modules`).
+    // An alias of an `IMPORT … AS` line is defined in the importing file, and may be renamed.
+    let alias = ix
+        .index
+        .modules
+        .iter()
+        .any(|m| m.entry == target && m.file != entry.def.file);
+    if entry.kind == EntryKind::Module && !alias {
+        return Err(format!(
+            "`{}` is a module's name, which is also its file's name: rename the file and its `MODULE` line",
+            entry.name
+        ));
+    }
     // Compared by their keys (`uri::path_key`), as the server compares documents: letter case aside on Windows,
     // where the root's setting and a file's URI may spell a folder differently.
     let main_dir =

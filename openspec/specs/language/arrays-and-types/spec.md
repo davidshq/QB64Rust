@@ -252,6 +252,12 @@ plain name SHALL be dropped: `a . b` SHALL be `a.b` in every one of these uses (
 - **THEN** each call prints ` 0 ` and ` 1.5 `, a variable of the SUB's own of the default type, and the main
   module's `v.m` is still 7 (`verification/v52_x65`; under `DEFLNG` the variable is a LONG, `v52_x66`)
 
+#### Scenario: A local record beside a dotted FUNCTION
+- **WHEN** a program has `FUNCTION Words.Tidy` that returns 9, and a SUB holds `DIM Words AS T` (a type with a
+  member `Tidy`), `Words.Tidy = 5` and `PRINT Words.Tidy`
+- **THEN** the SUB prints ` 5 `: the member, not the FUNCTION, while the main module's `PRINT Words.Tidy` prints
+  ` 9 ` (`verification\v83_c4`)
+
 #### Scenario: Unknown member
 - **WHEN** `a.c = 6` is compiled for a variable `a` of a type without a member `c`
 - **THEN** the compiler reports an error

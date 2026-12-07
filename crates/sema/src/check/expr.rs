@@ -80,6 +80,11 @@ impl Checker<'_> {
                     return self.load(Place::Var(id), span, use_);
                 }
                 self.gl_routine_named(&name, suffix, false, t)?;
+                if self.local_record_head(&name)
+                    && let Some(place) = self.dotted(t, &name, suffix)?
+                {
+                    return self.load(place, span, use_);
+                }
                 if let Some(p) = self.proc_in_expr(&name, suffix) {
                     return self.call_function(p, t, suffix, None, span);
                 }
@@ -396,6 +401,13 @@ impl Checker<'_> {
             None => self.split_name(name_tok)?,
         };
         self.gl_routine_named(&proc_name, suffix, true, name_tok)?;
+        // `Words.Tidy(1)` with a local record `Words`: an element of its member array, in the order `v83_c4` measured
+        // for the name without parentheses (this form is not measured).
+        if self.local_record_head(&proc_name)
+            && let Some(place) = self.dotted_call(node, name_tok, &proc_name, suffix)?
+        {
+            return self.load(place, span, use_);
+        }
         if let Some(p) = self.proc_in_expr(&proc_name, suffix) {
             let args = self.need(node.arg_list(), span)?;
             return self.call_function(p, name_tok, suffix, Some(args), span);

@@ -589,6 +589,13 @@ impl Checker<'_> {
             _ if (name == "ENUM" || name == "_ENUM") && suffix.is_none() && stmt.call_keyword().is_none() => {
                 Err(self.enum_word_off(name_tok, &name))
             }
+            // `IMPORT Words` in a file where `MODULES` is off or spelled the other way (design D2 of `modules`).
+            _ if suffix.is_none()
+                && stmt.call_keyword().is_none()
+                && ["MODULE", "EXPORT", "IMPORT"].contains(&name.strip_prefix('_').unwrap_or(&name)) =>
+            {
+                Err(self.module_word_off(name_tok, &name))
+            }
             // An OpenGL routine in a program without `SUB _GL`, or a `_GL…` name that is none (design D3 of
             // `m4-sub-gl`): the old compiler's "Syntax error".
             _ if self.is_gl_like(&name) => {

@@ -16,14 +16,7 @@ language extension, `ENUM`. No milestone is open.
 
 A question left open is put again at the next merge into `main`.
 
-1. **Libraries per project** (`studies\50` §7): whether dependencies in `qb64rust.toml` are the next change for
-   libraries, and how a library is named.
-2. **A standard library** (`studies\52` §4): whether to have one, in which form, and whether others' code may be
-   shipped or fetched.
-3. **Libraries of other languages** (`studies\53` §8): whether a program may need a Python folder beside it,
-   whether to build the Python probe, and whether stronger C interop comes first.
-4. **Modules, Unicode strings and collections** (`studies\62` §10): ten questions on one design for the three.
-   Its §8 says what the design suggests for questions 1 to 3 above.
+Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
 ## Next
 
@@ -39,6 +32,11 @@ A question left open is put again at the next merge into `main`.
 - **macOS** (OpenSpec change `m8-macos`, archived 2026-12-06): built on GitHub's `macos-15` runner, and the three
   suites pass there. The check on a Mac on Apple silicon waits in `TODO-HUMAN.md`
   for a person who has one; the change does not wait for it.
+- **Modules** (`studies\62`, its ten questions answered 2026-12-06): built as the OpenSpec change `modules`, not
+  archived yet; it waits for the user's review. The bug `v83_c4` is fixed. Lists and maps come next, then
+  Unicode strings in three stages.
+- **Dependencies per project** (`studies\50` §6.4 step 1): a `[dependencies]` table in `qb64rust.toml`, a lock
+  file and `qb64rust fetch`, as an OpenSpec change after modules (`DECISIONS.md` 2026-12-06).
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Flaky tests
@@ -85,8 +83,6 @@ Pull request 30 (2026-11-14): `just merge` at `02d38879`, with the whole suites 
   `SUB Red` as QB64pe does (`verification\v45_x48`).
 - A record variable and a dotted procedure name that starts with the record's name (`verification\v83`, found
   2026-12-04):
-  - In a SUB with a local record `Words` that has a field `Tidy`, `Words.Tidy` calls `FUNCTION Words.Tidy`.
-    QB64pe reads the field (`v83_c4`). This one gives a wrong value.
   - A main-module record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` compiles. QB64pe rejects it
     with "Unregistered SUB/FUNCTION encountered" (`v83_c1`).
   - A call of `SUB Words.Pad` beside a record `Words` compiles. QB64pe rejects it with "Syntax error" (`v83_c2`).

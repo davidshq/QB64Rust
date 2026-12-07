@@ -14,6 +14,7 @@ mod frontend;
 mod fuzz_regressions;
 mod inputs;
 mod language_features;
+mod modules;
 mod mutate;
 mod names;
 mod snippets;

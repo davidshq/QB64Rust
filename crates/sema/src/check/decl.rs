@@ -1173,6 +1173,11 @@ impl Checker<'_> {
     /// "not supported yet" (which may have declared the name) the follow-on rule drops it (design D10, which
     /// replaced the narrower rule first applied here).
     fn undeclared(&mut self, t: Tok, ty: Ty) -> Failed {
+        // In a module's procedure, a variable of the module's top level that is not shared (spec `language/modules`,
+        // "A plain DIM in a procedure").
+        if let Some(msg) = self.module_top_variable(t) {
+            return self.error(t.span, msg);
+        }
         let shown = show_bytes(self.text(t.span));
         let msg = format!(
             "variable `{shown}` ({}) is not declared (`OPTION _EXPLICIT`)",
@@ -1242,6 +1247,10 @@ impl Checker<'_> {
                 None => {
                     self.reserved(name_tok, &name, suffix)?;
                     if self.settings.explicit {
+                        // In a module, a top-level variable of another type: `SHARED count` names a `SINGLE`.
+                        if let Some(msg) = self.module_shared_type(name_tok, &name, ty) {
+                            return Err(self.error(name_tok.span, msg));
+                        }
                         // Measured: also when the main module declares the name later in the file
                         // (`v17_f_explicit_shared_before_dim`) or with another type (`..._shared_other_type`).
                         return Err(self.undeclared(name_tok, ty));

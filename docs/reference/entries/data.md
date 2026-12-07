@@ -22,6 +22,10 @@ An empty item stays an empty item.
 In an unquoted item, `REM` is part of the item, not a comment.
 <!-- src: verification\v16_m2_data_rem -->
 
+A module (language extension `MODULES`) does not hold `DATA`, `READ` or `RESTORE` yet: each is a compile
+error there ([`MODULE`](module.md)).
+<!-- src: language/modules "What a module file does not hold yet" -->
+
 ## Errors
 
 - Text after a closing quote, other than blanks, is a compile error.

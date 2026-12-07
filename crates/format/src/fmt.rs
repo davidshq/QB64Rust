@@ -171,13 +171,28 @@ impl<'a> Fmt<'a> {
                     qb64rust_sema::Ty::User(u) if self.program.user_type(u).name == qb64rust_sema::MEM_TYPE),
                 _ => false,
             };
+            // A module's name used from another file (`Words.Hello`, defined `Hello`; OpenSpec change `modules`) has
+            // more parts than its definition: the definition spells the last parts. A part takes a spelling of the
+            // same letters only.
+            let shift = ref_parts.len().saturating_sub(def_parts.len());
+            let same = |k: usize, at: u32, len: u32| {
+                def_parts.get(k).copied().filter(|&(d_at, d_len)| {
+                    let d = &def[d_at as usize..(d_at + d_len) as usize];
+                    let r = &text[(at - t.span.start) as usize..(at + len - t.span.start) as usize];
+                    d.eq_ignore_ascii_case(r)
+                })
+            };
             for (k, &(at, len)) in ref_parts.iter().enumerate() {
                 if at < t.span.start || at + len > t.span.end {
                     continue;
                 }
                 let from = (at - t.span.start) as usize;
-                match def_parts.get(k) {
-                    Some(&(d_at, d_len)) => {
+                let def_part = match def_parts.get(k) {
+                    Some(_) => same(k, at, len).or_else(|| k.checked_sub(shift).and_then(|j| same(j, at, len))),
+                    None => k.checked_sub(shift).and_then(|j| same(j, at, len)),
+                };
+                match def_part.or(def_parts.get(k).copied().filter(|_| shift == 0)) {
+                    Some((d_at, d_len)) => {
                         edits.push((from, len as usize, def[d_at as usize..(d_at + d_len) as usize].to_vec()));
                     }
                     None if mem => {

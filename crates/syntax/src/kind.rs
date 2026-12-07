@@ -274,6 +274,19 @@ pub enum SyntaxKind {
     DefFnHeader,
     /// Single-line `DEF FNname[(params)] = expr`: a `DefFnHeader`, `=` and the expression.
     DefFnStmt,
+    /// `MODULE name`, in a file with the extension `MODULES` on (spec `language/modules`).
+    ModuleStmt,
+    /// `EXPORT name, ...`
+    ExportStmt,
+    /// `IMPORT name [AS alias] [FROM "path"]` or `IMPORT item, ... FROM name`: its `ImportItem`s, then an
+    /// `ImportAlias` and an `ImportFrom` where the line has them.
+    ImportStmt,
+    /// One name before `FROM` in `IMPORT a, b FROM name`, or the module's name in the other form.
+    ImportItem,
+    /// `AS alias` in an `IMPORT` line.
+    ImportAlias,
+    /// `FROM "path"` or `FROM name` in an `IMPORT` line.
+    ImportFrom,
     Literal,
     NameRef,
     CallExpr,

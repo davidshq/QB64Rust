@@ -34,6 +34,10 @@ _LASTHANDLER` goes back to the handler kept last. `ON ERROR GOTO 0` forgets them
 A line number may stand where a label does: `ON ERROR GOTO 100`.
 <!-- src: language/error-handling "Line numbers in error handling" -->
 
+A module (language extension `MODULES`) does not hold `ON ERROR` or `RESUME` yet: each is a compile error
+there ([`MODULE`](module.md)).
+<!-- src: language/modules "What a module file does not hold yet" -->
+
 ## Errors
 
 - A label that does not exist, or one that stands only in a procedure: "label `nowhere` is not defined in the main

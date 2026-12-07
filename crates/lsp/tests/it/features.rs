@@ -285,3 +285,27 @@ fn definition_across_an_include_named_with_a_backslash() {
     let a = parse_with(&main, b"hello\n'$INCLUDE: 'inc\\lib.bm'\n", &[], dir.path());
     assert_eq!(def_at(&a, 0, "hello"), Some(("lib.bm".into(), 0, 4)));
 }
+
+/// A program's parse loads the module it imports, from an open document before the disk (OpenSpec change `modules`,
+/// design D10); a module file is a program of its own, with no module tree.
+#[test]
+fn a_module_from_an_open_document() {
+    let dir = tempfile::tempdir().unwrap();
+    let words = dir.path().join("words.bas");
+    std::fs::write(&words, "$EXTENSIONS:MODULES\nMODULE Words\n").unwrap();
+    let open_text: &[u8] = b"$EXTENSIONS:MODULES\nMODULE Words\nEXPORT Hello\nSUB Hello\nEND SUB\n";
+    let main = dir.path().join("main.bas");
+    let a = parse_with(
+        &main,
+        b"$EXTENSIONS:MODULES\nIMPORT Words\nWords.Hello\n",
+        &[(&words, open_text)],
+        dir.path(),
+    );
+    assert_eq!(a.parsed.modules.len(), 1);
+    let m = &a.parsed.modules[0];
+    assert_eq!(m.name, "Words");
+    assert_eq!(&a.map.file(m.file).bytes[..], open_text);
+    assert_eq!(a.info(m.file).key, path_key(&words));
+    let alone = parse_with(&words, open_text, &[], dir.path());
+    assert!(alone.parsed.modules.is_empty());
+}

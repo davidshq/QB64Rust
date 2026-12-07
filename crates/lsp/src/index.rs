@@ -26,6 +26,8 @@ pub enum EntryKind {
     Enum,
     /// A member of an enum; its `user_type` is the enum's entry.
     EnumMember,
+    /// A module's name or an alias of it (OpenSpec change `modules`, design D10).
+    Module,
 }
 
 /// One symbol of the program: its definition and uses, as the front end resolved them.
@@ -93,8 +95,18 @@ pub struct SymbolIndex {
     pub enum_selects: Vec<(Span, usize)>,
     /// Each array whose first dimension an enum declares: the array's entry and the enum's.
     pub enum_arrays: Vec<(usize, usize)>,
+    /// Each module's name and each alias of one (OpenSpec change `modules`, design D10).
+    pub modules: Vec<ModuleEntry>,
     /// Every definition and use, sorted by (file, start), with its entry.
     by_pos: Vec<(Span, usize)>,
+}
+
+/// A module's name or an alias of it: its entry, the module's file, and the entries of what the module exports.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModuleEntry {
+    pub entry: usize,
+    pub file: FileId,
+    pub exports: Vec<usize>,
 }
 
 impl SymbolIndex {
@@ -112,6 +124,7 @@ impl SymbolIndex {
             error,
             enum_selects: Vec::new(),
             enum_arrays: Vec::new(),
+            modules: Vec::new(),
             by_pos,
         }
     }
@@ -199,9 +212,12 @@ impl SymbolIndex {
     pub fn visible_in(&self, id: usize, body: Option<usize>) -> bool {
         let e = &self.entries[id];
         let global = match e.kind {
-            EntryKind::Procedure | EntryKind::Type | EntryKind::Member | EntryKind::Enum | EntryKind::EnumMember => {
-                true
-            }
+            EntryKind::Procedure
+            | EntryKind::Type
+            | EntryKind::Member
+            | EntryKind::Enum
+            | EntryKind::EnumMember
+            | EntryKind::Module => true,
             EntryKind::Constant => e.scope.is_none(),
             EntryKind::Variable | EntryKind::Label => false,
         };

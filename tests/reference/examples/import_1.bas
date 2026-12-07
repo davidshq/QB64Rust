@@ -1,0 +1,8 @@
+$CONSOLE:ONLY
+$EXTENSIONS:MODULES
+IMPORT Words AS W
+IMPORT Shout FROM Words
+
+PRINT W.Tidy$("  hello  ")
+PRINT Shout$("hello")
+END

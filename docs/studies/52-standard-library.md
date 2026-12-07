@@ -6,8 +6,10 @@ perhaps to a standard library? Most modern languages have standard libraries rig
 
 It lists what QB64 programs need and the language does not give them (§2), and the ways to provide it (§3).
 `studies\50` keeps the four library collections themselves (§1–§3 there) and the better way to use libraries
-(§6 there). It is a review, so it stays active until the user has answered §4 (`CLAUDE.md` working rule 7).
-Nothing here is decided.
+(§6 there). It is a review. The user answered §4 on 2026-12-06
+(`DECISIONS.md`): the standard library is a set of modules shipped with the compiler and written fresh, so it
+does not compile with QB64pe, and process capture is a module's function. Others' libraries are fetched as a
+project's dependencies only. It stays active until the library is begun.
 
 **Sources.**
 - **The four collections**, as `studies\50` §1–§3 describes them: the QB64-PE Libraries Pack, a740g's Toolbox64,

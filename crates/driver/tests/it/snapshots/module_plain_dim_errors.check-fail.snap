@@ -1,0 +1,5 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_plain.bas:6:13: error: `count` is declared at the top of the module without `SHARED` (line 4): name it in a `SHARED` statement of this procedure, or declare it with `DIM SHARED`

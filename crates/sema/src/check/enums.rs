@@ -60,6 +60,7 @@ impl<'a> Checker<'a> {
                 format!("an enum cannot be named `{written}`: `{upper}` is a built-in"),
             ));
         }
+        self.module_name_taken(name_tok, &upper)?;
         if let Some(&other) = self.enums_by_name.get(&upper) {
             let line = self.line(self.prog.enum_of(other).span);
             return Err(self.error(
@@ -326,7 +327,9 @@ impl<'a> Checker<'a> {
     /// its members (spec `language/enums`, "Members are named with the enum's name"). `None` for any other name.
     pub(super) fn enum_member_use(&mut self, t: Tok) -> Option<R<Expr>> {
         let word = self.text(t.span).to_vec();
-        let dot = word.iter().position(|&b| b == b'.')?;
+        // An enum of an imported module is named with the module's: `Shapes.Hue.Red`.
+        let skip = self.module_prefix_len(&word);
+        let dot = skip + word[skip..].iter().position(|&b| b == b'.')?;
         let id = self.enum_named(&show_bytes(&word[..dot]).to_ascii_uppercase())?;
         let rest = show_bytes(&word[dot + 1..]);
         let found = self
@@ -356,7 +359,9 @@ impl<'a> Checker<'a> {
     /// Records the two references of `Hue.Red` at `span`: the enum before the dot, the member after it (design D9
     /// of `extensions-switch-enum`).
     pub(super) fn enum_member_names(&mut self, id: EnumId, member: u32, span: Span) {
-        let dot = self.text(span).iter().position(|&b| b == b'.').unwrap_or(0);
+        let text = self.text(span);
+        let skip = self.module_prefix_len(text);
+        let dot = text[skip..].iter().position(|&b| b == b'.').map_or(0, |d| d + skip);
         let dot = qb64rust_base::to_u32(dot);
         let before = Span::new(span.file, span.start, span.start + dot);
         let after = Span::new(span.file, span.start + dot + 1, span.end);
@@ -389,6 +394,7 @@ impl<'a> Checker<'a> {
                 ));
             }
         }
+        self.module_name_taken(t, name)?;
         let head = name.split('.').next().unwrap_or(name);
         let Some(id) = self.enum_named(head) else {
             return Ok(());

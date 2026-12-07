@@ -14,8 +14,9 @@ Each extension is a feature with a name. A group names several features. `qb64ru
 | Name | What it is |
 |---|---|
 | `ENUM` | Enums: a type of its own with named members, `ENUMNAME$`, `ENUMVALID` and `FOR EACH` |
+| `MODULES` | Modules: `MODULE`, `EXPORT` and `IMPORT`, for a program in several files (chapter [Modules](modules.md)). Being built: the compiler takes them, and the formatter and the editor's language server do not know them yet |
 | `QB64RUST` | The group of every extension of QB64Rust's own, which QB64pe does not have |
-<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block" -->
+<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement" -->
 
 A feature that is off changes nothing: a program with no `$EXTENSIONS` line and no `[extensions]` table compiles as
 before, and its words are ordinary names.

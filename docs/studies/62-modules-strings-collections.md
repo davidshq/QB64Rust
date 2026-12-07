@@ -2,7 +2,8 @@
 
 Written 2026-12-04, at the user's request ("write joint study"). It is the study that the `SOMEDAY.md` row of
 2026-11-29 asked for: one design for modules, Unicode strings and collections before any of the three is
-built. It changes no code. It is active until the user has answered section 10.
+built. It changes no code. The user answered section 10 on 2026-12-06; the answers are at its end, and three
+points of section 5.4 changed with them. It stays active while the three features are built.
 
 **What is decided, and by whom.** Section 1 lists the user's rulings this study builds on. Everything else
 here is Claude's proposal. A sentence that says "recommended" is not a decision.
@@ -515,6 +516,24 @@ To read or measure before the OpenSpec change it belongs to:
    later.)
 9. **New functions go into standard modules, and only syntax becomes a word?** (Yes.)
 10. **The order of section 7:** modules, lists and maps, then strings in stages? (Yes.)
+
+**Answers** (user, 2026-12-06; `DECISIONS.md`). Questions 1 to 7, 9 and 10 are answered as recommended. For
+question 7, wrapping an old library is decided after a prototype. Question 8 differs from section 5.4, after
+the user asked that its rules be judged by Kemeny and Kurtz's design rules:
+
+- **Point 7, names:** `Words.Tidy`, or bare when the import line names the item (`IMPORT Tidy FROM Words`).
+  No form imports every name. This `FROM` must be told apart from the `FROM "file"` of point 6.
+- **Point 4, variables:** a module's variable is exported when the `EXPORT` list names it. Other files can
+  read and set it. A variable not listed stays hidden.
+- **Point 5, statements:** a module's top-level statements run once before the main program, imported
+  modules first. True BASIC's modules had such a section (Kurtz's tutorial, read as a search extract).
+- **Point 9, cycles:** two modules that import each other are a compile error, as proposed. The order
+  "imported modules first" depends on it.
+
+Later the same day, while the OpenSpec change `modules` was written, the user also changed point 4's
+sharing: a module's procedures see a top-level variable only when it is `DIM SHARED` or named in their own
+`SHARED` statement, as in the main module. So the example's `DIM count AS LONG` reads `DIM SHARED count AS
+LONG` in the change. The change's `design.md`, "Context", lists that answer and six others.
 
 ## 11. Sources
 

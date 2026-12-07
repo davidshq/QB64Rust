@@ -17,6 +17,7 @@ mod flow;
 mod io;
 pub(crate) mod keywords;
 mod meta;
+mod module;
 mod print;
 mod proc;
 mod template;
@@ -91,6 +92,9 @@ pub(crate) fn parse_tree_with(
         array_copy: false,
         extensions: inc.map.project_extensions(file),
         took_statement: false,
+        first_statement: false,
+        past_head: false,
+        module_line: None,
         allow_feature_word: false,
         inc,
         tree: id,
@@ -174,8 +178,15 @@ pub(crate) struct Parser<'a, 'h> {
     /// The file has had a statement: a `$EXTENSIONS` line may no longer stand. Blank lines, comments and
     /// metacommand lines do not count.
     took_statement: bool,
-    /// The next `ENUM` word bumped is the form's own (a block's opener or closer), not a reserved name
-    /// ([`Self::check_feature_word`]).
+    /// The statement being parsed is the file's first (`MODULE` must be).
+    first_statement: bool,
+    /// The file has had a statement other than `MODULE`, `EXPORT` and `IMPORT`: its head is over, and
+    /// `EXPORT` and `IMPORT` may no longer stand (design D2 of `modules`).
+    past_head: bool,
+    /// The line of the file's `MODULE` statement, once it has one.
+    module_line: Option<usize>,
+    /// The next feature word bumped is the form's own (an `ENUM` block's opener or closer, the word of a
+    /// `MODULE`, `EXPORT` or `IMPORT` statement), not a reserved name ([`Self::check_feature_word`]).
     allow_feature_word: bool,
     /// Loads and parses included files (`meta.rs`).
     inc: &'a mut Includer<'h>,
@@ -235,6 +246,27 @@ impl<'a> Parser<'a, '_> {
         self.enum_word().is_some_and(|w| self.at_word(w))
     }
 
+    /// `word` (`MODULE`, `EXPORT` or `IMPORT`) as this file spells it, for messages: with `_` before it under the
+    /// underscore spelling.
+    fn module_word(&self, word: &str) -> String {
+        use qb64rust_base::extensions::{Feature, Spelling};
+        match self.extensions.spelling(Feature::Modules) {
+            Some(Spelling::Underscore) => format!("_{word}"),
+            _ => word.to_string(),
+        }
+    }
+
+    /// The current token is `word` (`MODULE`, `EXPORT` or `IMPORT`) in this file's spelling, with the extension
+    /// `MODULES` on.
+    fn at_module_word(&self, word: &str) -> bool {
+        self.extensions.is_on(qb64rust_base::extensions::Feature::Modules) && self.at_word(&self.module_word(word))
+    }
+
+    /// The current token is one of the three words of `MODULES` in this file's spelling.
+    fn at_any_module_word(&self) -> bool {
+        ["MODULE", "EXPORT", "IMPORT"].iter().any(|w| self.at_module_word(w))
+    }
+
     fn current_span(&self) -> Span {
         match self.nth_index(0) {
             Some(i) => Span::new(self.file, self.offsets[i], self.offsets[i + 1]),
@@ -270,7 +302,7 @@ impl<'a> Parser<'a, '_> {
         self.eat_trivia();
         if self.pos < self.tokens.len() {
             let t = self.tokens[self.pos];
-            if t.kind == Ident && self.enum_word().is_some() {
+            if t.kind == Ident && self.extensions != qb64rust_base::extensions::Extensions::OFF {
                 self.check_feature_word();
             }
             self.builder.token(t.kind, t.len);
@@ -280,48 +312,53 @@ impl<'a> Parser<'a, '_> {
         }
     }
 
-    /// In a file with the extension `ENUM` on, the current token, a name, must not be one of its words in the
-    /// file's spelling: `ENUM`, `ENUMNAME` or `ENUMVALID`, with any suffix, as a whole name or as a part between
-    /// dots (design D4 of `extensions-switch-enum`; spec `language/enums`, "The words of the feature are reserved
-    /// where it is on"). The form itself may hold them: the block's opener and closer
-    /// ([`Self::allow_feature_word`]), and `ENUMNAME$(` and `ENUMVALID(` as calls.
+    /// In a file with a feature that adds words on, the current token, a name, must not be one of its words in the
+    /// file's spelling, with any suffix, as a whole name or as a part between dots. For `ENUM`: `ENUM`, `ENUMNAME`
+    /// and `ENUMVALID` (design D4 of `extensions-switch-enum`; spec `language/enums`, "The words of the feature
+    /// are reserved where it is on"). For `MODULES`: `MODULE`, `EXPORT` and `IMPORT` (design D2 of `modules`).
+    /// The form itself may hold them: an `ENUM` block's opener and closer and the word of a `MODULE`, `EXPORT` or
+    /// `IMPORT` statement ([`Self::allow_feature_word`]), and `ENUMNAME$(` and `ENUMVALID(` as calls.
     fn check_feature_word(&mut self) {
-        let Some(word) = self.enum_word() else {
-            return;
-        };
-        let under = word.starts_with('_');
-        let words = if under {
-            ["_ENUM", "_ENUMNAME", "_ENUMVALID"]
-        } else {
-            ["ENUM", "ENUMNAME", "ENUMVALID"]
-        };
+        use qb64rust_base::extensions::{Feature, Spelling};
         let text = self.nth_text(0);
-        let reserved = text.split(|&b| b == b'.').find_map(|part| {
-            let name = part.strip_suffix(b"$").unwrap_or(part);
-            let name: &[u8] = match name.iter().rposition(|b| !b"%&!#~`".contains(b)) {
-                Some(end) => &name[..=end],
-                None => name,
-            };
-            words.iter().copied().find(|w| w.as_bytes().eq_ignore_ascii_case(name))
-        });
-        let Some(found) = reserved else {
-            return;
-        };
         let whole = !text.contains(&b'.');
-        let call = whole && found != word && self.nth(1) == Some(LParen);
-        if call || (whole && found == word && std::mem::take(&mut self.allow_feature_word)) {
-            return;
-        }
         let shown = qb64rust_base::show_bytes(text);
-        let message = if under {
-            format!("`{shown}` is a reserved word in this file, since `$EXTENSIONS:_ENUM` turns `ENUM` on")
-        } else {
-            format!(
-                "`{shown}` is a reserved word in this file, since the extension `ENUM` is on; to keep the name, \
-                 write `$EXTENSIONS:_ENUM`"
-            )
-        };
-        self.error(message);
+        if let Some(spelling) = self.extensions.spelling(Feature::Enum) {
+            let under = spelling == Spelling::Underscore;
+            if let Some(found) = reserved_part(text, &["ENUM", "ENUMNAME", "ENUMVALID"], under) {
+                let call = whole && found != "ENUM" && self.nth(1) == Some(LParen);
+                if call || (whole && found == "ENUM" && std::mem::take(&mut self.allow_feature_word)) {
+                    return;
+                }
+                let message = if under {
+                    format!("`{shown}` is a reserved word in this file, since `$EXTENSIONS:_ENUM` turns `ENUM` on")
+                } else {
+                    format!(
+                        "`{shown}` is a reserved word in this file, since the extension `ENUM` is on; to keep the \
+                         name, write `$EXTENSIONS:_ENUM`"
+                    )
+                };
+                self.error(message);
+                return;
+            }
+        }
+        if let Some(spelling) = self.extensions.spelling(Feature::Modules) {
+            let under = spelling == Spelling::Underscore;
+            if reserved_part(text, &["MODULE", "EXPORT", "IMPORT"], under).is_some() {
+                if whole && std::mem::take(&mut self.allow_feature_word) {
+                    return;
+                }
+                let message = if under {
+                    format!("`{shown}` is a reserved word in this file, since `$EXTENSIONS:_MODULES` turns modules on")
+                } else {
+                    format!(
+                        "`{shown}` is a reserved word in this file, since the extension `MODULES` is on; to keep the \
+                         name, write `$EXTENSIONS:_MODULES`"
+                    )
+                };
+                self.error(message);
+            }
+        }
     }
 
     fn start_node(&mut self, kind: SyntaxKind) {
@@ -503,6 +540,7 @@ impl<'a> Parser<'a, '_> {
                 // no second one. One inside a block opened outside this file is `sema`'s error.
                 blocks::Stop::ProcHeader => {
                     self.took_statement = true;
+                    self.past_head = true;
                     self.carry_error = proc::proc_def(self);
                 }
                 blocks::Stop::Eof => break,
@@ -548,14 +586,20 @@ impl<'a> Parser<'a, '_> {
     fn statement_and_separator(&mut self) {
         let start = self.next_significant;
         self.line_prefix();
-        // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line.
-        if self.next_significant != start
+        // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line, and ends the head
+        // of the file where `EXPORT` and `IMPORT` stand.
+        let prefix = self.next_significant != start;
+        self.first_statement = !self.took_statement && !prefix;
+        if prefix
             || !matches!(
                 self.current(),
                 None | Some(Newline) | Some(Colon) | Some(Metacommand) | Some(MetaComment)
             )
         {
             self.took_statement = true;
+            if prefix || !self.at_any_module_word() {
+                self.past_head = true;
+            }
         }
         if self.statement() {
             return;
@@ -654,6 +698,17 @@ impl<'a> Parser<'a, '_> {
             return blocks::def_stmt(self);
         } else if self.at_word("DECLARE") {
             return proc::declare_stmt(self);
+        } else if self.nth(1) == Some(Eq) {
+            // `import = 2` where the word is reserved: an assignment, whose name is the error.
+        } else if self.at_module_word("MODULE") {
+            module::module_stmt(self);
+            return false;
+        } else if self.at_module_word("EXPORT") {
+            module::export_stmt(self);
+            return false;
+        } else if self.at_module_word("IMPORT") {
+            module::import_stmt(self);
+            return false;
         }
         self.simple_word_statement();
         false
@@ -901,6 +956,20 @@ impl<'a> Parser<'a, '_> {
 /// Whether a token of kind `k` (`None`: the end of the file) ends a statement.
 pub(crate) fn ends_stmt(k: Option<SyntaxKind>) -> bool {
     matches!(k, None | Some(Newline | Colon | MetaComment))
+}
+
+/// The word of `words` (without `_`) that the name `text` is, whole or as a part between dots, with any type suffix;
+/// with `under`, the part must be the word with `_` before it.
+fn reserved_part(text: &[u8], words: &[&'static str], under: bool) -> Option<&'static str> {
+    text.split(|&b| b == b'.').find_map(|part| {
+        let name = part.strip_suffix(b"$").unwrap_or(part);
+        let name: &[u8] = match name.iter().rposition(|b| !b"%&!#~`".contains(b)) {
+            Some(end) => &name[..=end],
+            None => name,
+        };
+        let name = if under { name.strip_prefix(b"_")? } else { name };
+        words.iter().copied().find(|w| w.as_bytes().eq_ignore_ascii_case(name))
+    })
 }
 
 /// A name without its type suffix (`a$` -> `a`).

@@ -223,6 +223,7 @@ impl Checker<'_> {
             let msg = format!("a `TYPE` named like a keyword or built-in: `{shown}`");
             return Err(self.unsupported(name_tok.span, msg));
         }
+        self.module_name_taken(name_tok, &name)?;
         if self.types_by_name.contains_key(&name) {
             // Measured: "Name already in use", wherever the two blocks stand (`verification\v48_x05`).
             return Err(self.in_use(name_tok));
@@ -540,7 +541,7 @@ impl Checker<'_> {
         let above = self.const_names[..count]
             .iter()
             .any(|(n, proc)| *n == name && (in_proc || !proc));
-        if suffix.is_none() && above {
+        if suffix.is_none() && (above || self.imported_const(&name)) {
             return Ok(true);
         }
         if auto_constant(name.as_bytes()).is_some() {
@@ -1917,6 +1918,24 @@ impl Checker<'_> {
         self.lookup_var(head.to_string(), None)
             .is_some_and(|v| matches!(self.prog.var(v).ty, Ty::User(_)))
             || matches!(self.array_key_ty(head, None), Ty::User(_)) && self.find_array(head, None).is_some()
+    }
+
+    /// Whether `name` is dotted and the part before its first dot is a `TYPE` variable of the procedure's own
+    /// (a parameter or a local, not a main-module variable bound by `SHARED`). Such a name is a member access
+    /// before it is a call of a procedure of the dotted name (measured, `verification\v83_c4`). In the main
+    /// module, and for a shared variable, the order is unchanged (`v83_c1` is a known bug of its own).
+    pub(super) fn local_record_head(&mut self, name: &str) -> bool {
+        let Some(dot) = name.find('.') else {
+            return false;
+        };
+        if self.cur.is_none() {
+            return false;
+        }
+        let key = self.var_key(name[..dot].to_string(), None);
+        self.local
+            .vars
+            .get(&key)
+            .is_some_and(|&v| self.prog.var(v).storage != Storage::Main && matches!(self.prog.var(v).ty, Ty::User(_)))
     }
 
     /// The members `path` (`b` or `b.c`, upper case) of `base`; `suffix` is on the last one, which must be its own

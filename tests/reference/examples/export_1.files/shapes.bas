@@ -1,0 +1,13 @@
+$EXTENSIONS:MODULES
+MODULE Shapes
+EXPORT Sides, Pt
+EXPORT origin
+
+CONST Sides = 4
+
+TYPE Pt
+    x AS LONG
+    y AS LONG
+END TYPE
+
+DIM SHARED origin AS Pt

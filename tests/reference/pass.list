@@ -212,6 +212,7 @@ examples/err_1
 examples/error_1
 examples/exit_1
 examples/exp_1
+examples/export_1
 examples/field_1
 examples/fix_1
 examples/for_1
@@ -223,6 +224,7 @@ examples/goto_1
 examples/hex-str_1
 examples/if_1
 examples/imp_1
+examples/import_1
 examples/inkey-str_1
 examples/inp_1
 examples/input-str_1
@@ -265,6 +267,7 @@ examples/mid-str_1
 examples/mki-str_1
 examples/mksmbf-str_1
 examples/mod_1
+examples/module_1
 examples/name_1
 examples/not_1
 examples/oct-str_1

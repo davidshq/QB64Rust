@@ -1,0 +1,6 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Count
+SUB Count
+    n = 1
+END SUB

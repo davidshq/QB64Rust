@@ -113,7 +113,12 @@ fn cli(path: &Path, root: &Path) -> (Vec<Shown>, usize, usize) {
 /// The check of `path` through the server equals the CLI's report, diagnostics and counts alike.
 fn same_as_cli(path: &Path, root: &Path) -> Checked {
     let mut checked = check_in_server(path, root);
-    let (expected, errors, warnings) = cli(path, root);
+    let (mut expected, mut errors, warnings) = cli(path, root);
+    // The build of a module file fails at its `MODULE` line; the server reads the file as a module (OpenSpec change
+    // `modules`, design D10), so that error is the command line's alone.
+    let before = expected.len();
+    expected.retain(|(_, _, _, message, _, _)| !message.contains("is a module, not a program"));
+    errors -= before - expected.len();
     // The editor's own warning for a UTF-8 file open as `cp437`, which these tests open every file as, has no
     // counterpart on the command line (spec `editor/language-server`, "A UTF-8 file open in another encoding").
     checked

@@ -790,6 +790,28 @@ block, which ends the program.
   the main module still calls the function. `c5`: a plain variable `Words` and `FUNCTION Words.Tidy` live side by
   side. `d1`–`d5`: the 40-character limit counts the whole dotted name with its dots; 40 compiles, and 41 is
   "Invalid name" for a SUB or FUNCTION and "Invalid variable name" for a variable.
+- `v84*`: modules (2026-12-06, OpenSpec change `modules`). `a`: the forms of the change, each alone, which
+  QB64pe rejects with "Syntax error". `a1`: `$EXTENSIONS:MODULES` on line 1, at that line; QB64Rust reads the
+  line and runs the program. `a2`: a `MODULE Words` line, at that line. `a3`: an `EXPORT Tidy, Pad` line, at
+  that line. `a4`: an `IMPORT Words` line, at that line. `a5`: variables named `import`, `module` and `export` compile and
+  run. The module programs of the change have no QB64pe
+  output; each is judged by a reviewed output in `tests\verification\diverged\`, and module files stand in
+  `v84_mod\`. `b`: a module and a program. `b1` imports `v84_mod\words_hello.bas` and calls its SUB; `b2`, its
+  twin in plain QB64 with `SUB Words.Hello`, prints `hi`, the output `b1` is judged by. `b3` imports
+  `v84_mod\words_tidy.bas`, whose exported `Tidy$` calls the hidden `Strip$`; `b4`, its twin with dotted
+  FUNCTION names, prints `[a]`. `c`: a module's names from another file. `c1`: a constant, a type, an enum
+  member and a record field of `v84_mod\shapes.bas` (no twin: plain QB64 has no `ENUM`). `c2`: `Tidy$` imported
+  bare; `c4`: the exported variable of `v84_mod\game.bas` set and passed to a SUB; `c6`: a module imported as
+  `W`. `c3`, `c5` and `c7` are their twins in plain QB64, with dotted names. `d`: a module's top level and
+  variables. `d1`: module `B` imports `A`, the program imports `B` then `A`, and the three print `A`, `B`,
+  `main`, as `d2`, its twin, prints. `d3`: the variables of `v84_mod\words_vars.bas` kept between calls, set up by
+  its top level, and reached through `SHARED count AS LONG`. `d4`: the program's `DEFINT A-Z` does not reach the
+  module, whose `Half` gives ` 1.5`. `d5`: the SUB of `v84_mod\words_count.bas` jumps with `GOTO` and `GOSUB`
+  to its own labels, and prints ` 1  2  3 done`, as `d6`, its twin, prints. `e`: a C library in a module,
+  with the header `v84_mod\calc.h` beside the module files, found from the module's folder. `e1`: module
+  `Calc` exports the C function `add&` and the program prints ` 5`, as `e2`, its twin with a dotted name and
+  an `ALIAS`, prints. `e3`: the hidden `add&` used by the exported `Twice&`, ` 8`. `e4`: modules `Calc` and
+  `Sums` each declare `add&` from the same header, and the program prints ` 5  2`.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

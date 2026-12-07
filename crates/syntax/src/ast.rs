@@ -124,6 +124,12 @@ node_wrapper!(
     FieldName,
     FieldMarker,
     ArrayBounds,
+    ModuleStmt,
+    ExportStmt,
+    ImportStmt,
+    ImportItem,
+    ImportAlias,
+    ImportFrom,
     EnumBlock,
     EnumHeader,
     EnumMember,
@@ -1400,6 +1406,61 @@ impl TypeHeader<'_> {
     /// The type's name.
     pub fn name(self) -> Option<Tok> {
         words(self.0).nth(1)
+    }
+}
+
+impl ModuleStmt<'_> {
+    /// The module's name, after `MODULE`.
+    pub fn name(self) -> Option<Tok> {
+        words(self.0).nth(1)
+    }
+}
+
+impl<'a> ExportStmt<'a> {
+    /// The exported names, after `EXPORT`.
+    pub fn names(self) -> impl Iterator<Item = Tok> + 'a {
+        words(self.0).skip(1)
+    }
+}
+
+impl<'a> ImportStmt<'a> {
+    /// The names before `AS` or `FROM`: the module's name in `IMPORT Words`, the names brought in bare in
+    /// `IMPORT a, b FROM Words`.
+    pub fn items(self) -> impl Iterator<Item = Tok> + 'a {
+        self.0
+            .child_nodes()
+            .filter_map(ImportItem::cast)
+            .filter_map(|i| words(i.0).next())
+    }
+
+    /// The token after the first `FROM`, if any.
+    fn after_from(self) -> Option<Tok> {
+        let from = child(self.0, ImportFrom::cast)?;
+        from.0.child_tokens().filter(|t| !t.kind.is_trivia()).nth(1)
+    }
+
+    /// The module the line names: the name after `FROM` in `IMPORT a, b FROM Words`, else the line's one item.
+    pub fn module(self) -> Option<Tok> {
+        match self.after_from() {
+            Some(t) if t.kind == Ident => Some(t),
+            _ => self.items().next(),
+        }
+    }
+
+    /// Whether the line brings names in bare (`IMPORT a, b FROM Words`).
+    pub fn is_bare(self) -> bool {
+        self.after_from().is_some_and(|t| t.kind == Ident)
+    }
+
+    /// The alias after `AS`, if any.
+    pub fn alias(self) -> Option<Tok> {
+        let alias = child(self.0, ImportAlias::cast)?;
+        words(alias.0).nth(1)
+    }
+
+    /// The module's file after `FROM`, a string token with its quotes, if any.
+    pub fn path(self) -> Option<Tok> {
+        self.after_from().filter(|t| t.kind == StringLit)
     }
 }
 

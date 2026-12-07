@@ -137,16 +137,48 @@
       }
     },
     "extension-keywords": {
-      "comment": "The words of the language extension ENUM (spec editor/language-support, 'Highlighting of extension words'): ENUM and END ENUM, or _ENUM and END _ENUM, at the start of a statement only, so that a variable named enum is not a keyword. The grammar does not read the $EXTENSIONS switch.",
-      "match": "(?i)(?:^|(?<=:))\\s*(?:(END)\\s+)?(_?ENUM)(?![\\w.$%&!#~`])",
-      "captures": {
-        "1": {
-          "name": "keyword.control.qb64rust"
+      "patterns": [
+        {
+          "comment": "The words of the language extension ENUM (spec editor/language-support, 'Highlighting of extension words'): ENUM and END ENUM, or _ENUM and END _ENUM, at the start of a statement only, so that a variable named enum is not a keyword. The grammar does not read the $EXTENSIONS switch.",
+          "match": "(?i)(?:^|(?<=:))\\s*(?:(END)\\s+)?(_?ENUM)(?![\\w.$%&!#~`])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.qb64rust"
+            },
+            "2": {
+              "name": "keyword.control.qb64rust"
+            }
+          }
         },
-        "2": {
-          "name": "keyword.control.qb64rust"
+        {
+          "comment": "MODULE and EXPORT of the language extension MODULES, with or without the underscore, at the start of a statement only (OpenSpec change modules).",
+          "match": "(?i)(?:^|(?<=:))\\s*(_?(?:MODULE|EXPORT))(?![\\w.$%&!#~`])",
+          "captures": {
+            "1": {
+              "name": "keyword.control.qb64rust"
+            }
+          }
+        },
+        {
+          "comment": "An IMPORT line of the language extension MODULES: IMPORT at the start of a statement, and AS and FROM in the rest of the line as keywords (OpenSpec change modules).",
+          "begin": "(?i)(?:^|(?<=:))\\s*(_?IMPORT)(?![\\w.$%&!#~`])",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.control.qb64rust"
+            }
+          },
+          "end": "(?=[:'\\r\\n])|$",
+          "patterns": [
+            {
+              "include": "#string"
+            },
+            {
+              "name": "keyword.control.qb64rust",
+              "match": "(?i)(?<![\\w.])(?:_FROM|FROM|AS)(?![\\w.$%&!#~`])"
+            }
+          ]
         }
-      }
+      ]
     },
     "metacommand": {
       "match": "(?i)^\\s*(\\$[A-Z_][A-Z0-9_]*)",

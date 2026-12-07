@@ -7,16 +7,26 @@
 pub enum Feature {
     /// `ENUM`, a checked type with named members (spec `language/enums`).
     Enum,
+    /// `MODULE`, `EXPORT` and `IMPORT`: a file that keeps its own names (spec `language/modules`).
+    Modules,
 }
 
 /// Every feature, in the order `qb64rust --list-extensions` prints them: the feature, its name, whether it adds
 /// words (and so has an underscore spelling), and a line on what it adds.
-pub const FEATURES: [(Feature, &str, bool, &str); 1] = [(
-    Feature::Enum,
-    "ENUM",
-    true,
-    "ENUM blocks: a checked type with named members, ENUMNAME$, ENUMVALID and FOR EACH",
-)];
+pub const FEATURES: [(Feature, &str, bool, &str); 2] = [
+    (
+        Feature::Enum,
+        "ENUM",
+        true,
+        "ENUM blocks: a checked type with named members, ENUMNAME$, ENUMVALID and FOR EACH",
+    ),
+    (
+        Feature::Modules,
+        "MODULES",
+        true,
+        "MODULE, EXPORT and IMPORT: a file that keeps its own names and offers the ones it exports",
+    ),
+];
 
 /// A name for several features.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -26,7 +36,7 @@ pub enum Group {
 }
 
 /// Every group, in the order `--list-extensions` prints them, with its name and its features.
-pub const GROUPS: [(Group, &str, &[Feature]); 1] = [(Group::Qb64Rust, "QB64RUST", &[Feature::Enum])];
+pub const GROUPS: [(Group, &str, &[Feature]); 1] = [(Group::Qb64Rust, "QB64RUST", &[Feature::Enum, Feature::Modules])];
 
 /// How a feature that adds words is spelled in a file where it is on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -70,6 +80,7 @@ impl Feature {
     fn index(self) -> usize {
         match self {
             Feature::Enum => 0,
+            Feature::Modules => 1,
         }
     }
 
@@ -208,8 +219,12 @@ mod tests {
         }
         assert_eq!(Feature::from_name("ENUMS"), None);
         assert_eq!(Feature::from_name("_ENUM"), None);
-        assert_eq!(known_names(), "ENUM, QB64RUST");
+        assert_eq!(known_names(), "ENUM, MODULES, QB64RUST");
         assert!(Feature::Enum.adds_words());
+        assert!(Feature::Modules.adds_words());
+        assert_eq!(Feature::from_name("modules"), Some(Feature::Modules));
+        assert_eq!(Feature::from_name("MODULE"), None);
+        assert_eq!(Group::Qb64Rust.features(), &[Feature::Enum, Feature::Modules]);
     }
 
     #[test]
@@ -224,8 +239,17 @@ mod tests {
         assert_eq!(under.spelling(Feature::Enum), Some(Spelling::Underscore));
         assert_ne!(under.bits(), plain.bits());
         assert_eq!(under.with(Feature::Enum, None), off);
-        assert_eq!(off.with_group(Group::Qb64Rust, true), plain);
+        let both = plain.with(Feature::Modules, Some(Spelling::Plain));
+        assert_eq!(off.with_group(Group::Qb64Rust, true), both);
         assert_eq!(under.with_group(Group::Qb64Rust, false), off);
+        // The two features keep their own bits.
+        let modules = off.with(Feature::Modules, Some(Spelling::Underscore));
+        assert_eq!(modules.spelling(Feature::Modules), Some(Spelling::Underscore));
+        assert_eq!(modules.spelling(Feature::Enum), None);
+        assert_eq!(
+            both.with(Feature::Enum, None),
+            off.with(Feature::Modules, Some(Spelling::Plain))
+        );
     }
 
     #[test]
@@ -233,19 +257,25 @@ mod tests {
         let off = Extensions::OFF;
         let plain = off.with(Feature::Enum, Some(Spelling::Plain));
         let under = off.with(Feature::Enum, Some(Spelling::Underscore));
+        let group = plain.with(Feature::Modules, Some(Spelling::Plain));
         assert_eq!(off.apply("ENUM"), Ok(plain));
         assert_eq!(off.apply("  enum "), Ok(plain));
         assert_eq!(off.apply("_Enum"), Ok(under));
         assert_eq!(plain.apply("!ENUM"), Ok(off));
         assert_eq!(under.apply("!_ENUM"), Ok(off));
         assert_eq!(under.apply("! enum"), Ok(off));
-        assert_eq!(off.apply("qb64rust"), Ok(plain));
+        assert_eq!(off.apply("qb64rust"), Ok(group));
         // A group, then one of its features off: `$EXTENSIONS: qb64rust, !enum`.
-        assert_eq!(off.apply("qb64rust").and_then(|s| s.apply("!enum")), Ok(off));
+        let modules = off.with(Feature::Modules, Some(Spelling::Plain));
+        assert_eq!(off.apply("qb64rust").and_then(|s| s.apply("!enum")), Ok(modules));
+        assert_eq!(
+            off.apply("_Modules"),
+            Ok(off.with(Feature::Modules, Some(Spelling::Underscore)))
+        );
         // The last item decides: `$EXTENSIONS:_ENUM, ENUM`.
         assert_eq!(off.apply("_ENUM").and_then(|s| s.apply("ENUM")), Ok(plain));
         // A group turns a feature on with its plain words.
-        assert_eq!(under.apply("QB64RUST"), Ok(plain));
+        assert_eq!(under.apply("QB64RUST"), Ok(group));
         assert_eq!(off.apply(""), Err(ItemError::Empty));
         assert_eq!(off.apply(" ! "), Err(ItemError::Empty));
         assert_eq!(off.apply("ENUMS"), Err(ItemError::Unknown("ENUMS".into())));

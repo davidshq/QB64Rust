@@ -8,6 +8,7 @@ mod kind;
 pub mod lexer;
 pub mod library;
 pub mod meta;
+pub mod modules;
 mod parser;
 pub mod pp;
 pub mod program;

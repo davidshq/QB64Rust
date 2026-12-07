@@ -107,6 +107,7 @@ impl<'a> Checker<'a> {
             return None;
         }
         self.stmt.stmt_error = false;
+        self.hidden_names(header).ok()?;
         let result = self.unjoined(NoJoin::Header, check).ok();
         self.flush_names();
         result

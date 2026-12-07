@@ -1551,6 +1551,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "export": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
  "field": {
   "programs": 14,
   "ok": 14,
@@ -1634,6 +1640,12 @@
   "rejected": []
  },
  "imp": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "import": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],
@@ -1970,6 +1982,12 @@
   "rejected": []
  },
  "mod": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "module": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],

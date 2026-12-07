@@ -327,6 +327,8 @@ _DEPTHBUFFER = 23
 
 # A word covered on another word's page: word = page.
 [page]
+FROM = "import"
+_FROM = "import"
 SELECT = "select-case"
 CASE = "select-case"
 EVERYCASE = "select-case"
@@ -497,6 +499,10 @@ _GL = "keyword"
 ENUM = "keyword"
 "ENUMNAME$" = "function"
 ENUMVALID = "function"
+# The extension MODULES (OpenSpec change modules).
+MODULE = "statement"
+EXPORT = "statement"
+IMPORT = "statement"
 # Option words of one statement (PUT's _CLIP, SHELL's _DONTWAIT and _HIDE), listed so the index and the hover find them.
 _CLIP = "keyword"
 _DONTWAIT = "keyword"

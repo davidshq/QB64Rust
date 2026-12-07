@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_export.bas:3:14: error: the module `Words` defines no `Trim` to export
+mod/words_export.bas:3:20: error: `Tidy` is exported already
+mod/words_export.bas:4:8: error: an exported variable is declared `DIM SHARED` at the module's top level, and `total` is not
+mod/words_export.bas:4:15: error: the module `Words` defines no `count` to export
+mod/words_export.bas:4:22: error: `Pt` must be exported because `size` is

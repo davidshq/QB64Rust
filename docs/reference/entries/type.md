@@ -51,6 +51,10 @@ With the language extension `ENUM`, a member may be of an enum, `side AS Side`. 
 ([`ENUM`](enum.md)).
 <!-- src: language/enums "The enum is a type"; verification\v81_e5_enum_bytes -->
 
+A module (language extension `MODULES`) may export a type, which another file names as `Shapes.Pt`. An
+exported type has no member of a type the module hides ([`EXPORT`](export.md)).
+<!-- src: language/modules "A module's names from another file"; language/modules "An export's types are exported too"; verification\v84_c1_names_from_another_file -->
+
 ## Errors
 
 These are compile errors:

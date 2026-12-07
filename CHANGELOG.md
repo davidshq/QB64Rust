@@ -4,6 +4,16 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## Unreleased
+
+- **Modules, the second language extension.** With `$EXTENSIONS:MODULES`, a file that starts with `MODULE Words`
+  is a module: its names are its own, and its `EXPORT` line says which ones other files may use. A program
+  writes `IMPORT Words` and calls `Words.Tidy$`, or imports names bare with `IMPORT Tidy FROM Words`. The
+  module's file is found beside the importing file or in the project's folder. A module's top-level statements
+  run before the main program. A module may declare C functions with `DECLARE LIBRARY`. Some statements, such as
+  `GOTO` at the top level, `DATA` and `ON ERROR`, are not supported in a module yet. The reference chapter
+  "Modules" has the rules.
+
 ## 0.5.0
 
 - **Editions: `edition = "next"` for the modern language.** `edition` under `[project]` in `qb64rust.toml` names

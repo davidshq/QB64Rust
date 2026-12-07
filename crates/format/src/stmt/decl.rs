@@ -27,6 +27,7 @@ impl Fmt<'_> {
             TypeField => self.type_field(n),
             EnumHeader => self.enum_header(n),
             EnumMember => self.enum_member(n),
+            ModuleStmt | ExportStmt | ImportStmt => self.module_line(n),
             DataStmt => self.data(n),
             ReadStmt | EraseStmt => self.listed(n),
             OptionStmt => self.option(n),
@@ -487,6 +488,54 @@ impl Fmt<'_> {
                 l.text(&self.kw_tok(t));
             } else {
                 l.sp().text(self.tok(t));
+            }
+        }
+        l
+    }
+
+    /// `MODULE name`, `EXPORT a, b` and `IMPORT …` (OpenSpec change `modules`, design D11; spec `compiler/format`,
+    /// "Layout of MODULE, EXPORT and IMPORT lines"): the statement's word and the `AS` and `FROM` of an `IMPORT` in
+    /// the keyword style, each name as its symbol spells it ("Module names spelled as declared"), a comma glued to
+    /// the name before it and one blank after it, a file's path as written.
+    fn module_line(&self, n: Node<'_>) -> Lay {
+        let mut l = Lay::new();
+        let word = |l: &mut Lay, t: Tok, keyword: bool| {
+            if !l.is_empty() {
+                l.sp();
+            }
+            match t.kind {
+                Comma => {
+                    l.pop();
+                    l.sp2().text(b",");
+                }
+                _ if keyword => {
+                    l.text(&self.kw_tok(t));
+                }
+                Ident => {
+                    l.text(&self.name(t));
+                }
+                _ => {
+                    l.text(self.tok(t));
+                }
+            }
+        };
+        for e in self.elems(n) {
+            match e {
+                Element::Token(t) => {
+                    let first = l.is_empty();
+                    word(&mut l, t, first);
+                }
+                // `AS alias` and `FROM name`: their first word is a keyword.
+                Element::Node(c) if matches!(c.kind(), ImportAlias | ImportFrom) => {
+                    for (i, t) in self.toks(c).into_iter().enumerate() {
+                        word(&mut l, t, i == 0);
+                    }
+                }
+                Element::Node(c) => {
+                    for t in self.toks(c) {
+                        word(&mut l, t, false);
+                    }
+                }
             }
         }
         l

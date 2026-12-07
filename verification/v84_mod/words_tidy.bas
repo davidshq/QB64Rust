@@ -1,0 +1,9 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Tidy
+FUNCTION Strip$ (s AS STRING)
+    Strip$ = LTRIM$(RTRIM$(s))
+END FUNCTION
+FUNCTION Tidy$ (s AS STRING)
+    Tidy$ = "[" + Strip$(s) + "]"
+END FUNCTION

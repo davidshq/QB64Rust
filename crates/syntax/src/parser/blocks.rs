@@ -327,7 +327,7 @@ impl Parser<'_, '_> {
     }
 
     /// The 1-based line of `span` in this file, for messages.
-    fn line_of(&self, span: Span) -> usize {
+    pub(super) fn line_of(&self, span: Span) -> usize {
         let start = span.start as usize;
         let lf = self.bytes[..start].iter().filter(|&&b| b == b'\n').count();
         // A lone CR ends a line too; the byte after the last one may be the span's own first byte.
@@ -377,9 +377,11 @@ impl Parser<'_, '_> {
                 return Stop::ProcHeader;
             }
             self.line_prefix();
-            // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line.
+            // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line, and ends the
+            // head of the file where `EXPORT` and `IMPORT` stand.
             if self.next_significant != start {
                 self.took_statement = true;
+                self.past_head = true;
             }
             if let Some(c) = self.closer_here() {
                 match self.closer_target(c) {

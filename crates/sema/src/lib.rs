@@ -1979,6 +1979,9 @@ pub struct Program {
     pub libraries: Vec<Library>,
     /// Where each variable and procedure is defined and used (design D12).
     pub symbols: Symbols,
+    /// The names of [`SymbolKind::Module`]: each module of the program, in the order of `ParsedProgram::modules`,
+    /// then each alias an `IMPORT` line gives (OpenSpec change `modules`, design D10).
+    pub module_names: Vec<ModuleName>,
     /// The main-module variables and arrays declared `DIM SHARED` or `COMMON SHARED`, which every procedure sees
     /// (the language server's completion and rename, design D6 of `m5b-language-features`).
     pub shared: std::collections::HashSet<VarId>,
@@ -1997,6 +2000,21 @@ pub struct Program {
     /// The platform the program is checked for. `sema` reads one thing from it, the size of a pointer
     /// ([`Program::pointer_bytes`], design D1 of `wasm-pointer-width`); what a platform lacks is `target.rs`.
     pub platform: qb64rust_base::Platform,
+}
+
+/// A module's name or an alias of it, the symbol [`SymbolKind::Module`] (OpenSpec change `modules`, design D10).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModuleName {
+    /// As its definition spells it: the `MODULE` line's name, or the alias.
+    pub name: String,
+    /// The module's name as its `MODULE` line spells it.
+    pub module: String,
+    /// The module's file.
+    pub file: FileId,
+    /// An alias of an `IMPORT … AS` line, not the module's own name.
+    pub alias: bool,
+    /// The names the module's `EXPORT` lines give, as they spell them, in their order.
+    pub exports: Vec<String>,
 }
 
 /// What the metacommands of a program's compiled code say of its console and window, wherever they stand (design
