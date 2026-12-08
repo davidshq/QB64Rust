@@ -11,8 +11,14 @@ values, as items, in a `TYPE` and in an array, `FOR EACH` over them, and a FUNCT
 
 ### Requirement: The LIST and MAP types
 In a file with `COLLECTIONS` on (spec `compiler/extensions`), `LIST OF type` and `MAP OF keytype TO type`
-SHALL be types after `AS` in `DIM`, `DIM SHARED`, `STATIC`, `SHARED` and a parameter. The item type SHALL
-itself be any such type, so the types nest. A new variable of either type SHALL be empty.
+SHALL be types after `AS` in `DIM`, `DIM SHARED`, `STATIC`, `SHARED`, a parameter, a `TYPE` member and a
+FUNCTION's result clause. The item type SHALL itself be any such type, so the types nest. A new variable of
+either type SHALL be empty.
+
+#### Scenario: A list and a map
+- **WHEN** a program holds `DIM names AS LIST OF STRING`, `DIM ages AS MAP OF STRING TO LONG` and
+  `PRINT names.Count; ages.Count`
+- **THEN** it compiles and prints ` 0  0`
 
 #### Scenario: Nested types
 - **WHEN** a program holds `DIM grid AS LIST OF LIST OF LONG` and
@@ -63,8 +69,8 @@ a file with it off. The operations' names SHALL be ordinary names.
 ### Requirement: Collections where the feature is off
 In a file with `COLLECTIONS` off, `AS LIST OF`, `AS MAP OF`, an item in square brackets and a list literal
 SHALL be compile errors at their line that name `$EXTENSIONS:COLLECTIONS`. A file with the feature off
-SHALL still use a list or a map that another file declares, with its operations: a shared variable or a
-parameter's argument.
+SHALL still use a list or a map that another file declares, with its operations: a shared variable, a
+parameter's argument, a FUNCTION's result.
 
 #### Scenario: A declaration with the feature off
 - **WHEN** a program with no `$EXTENSIONS` line holds `DIM names AS LIST OF STRING`
@@ -103,7 +109,8 @@ declared when the line is read, as a variable's type is.
 
 ### Requirement: What may be a key
 A map's key type SHALL be `STRING`, an integer type other than `_BIT`, or an `ENUM`. Any other key type
-SHALL be a compile error.
+SHALL be a compile error. Two string keys SHALL be the same key when their bytes are equal, so letter case
+counts.
 
 #### Scenario: A key of each kind
 - **WHEN** a program holds `DIM a AS MAP OF STRING TO LONG`, `DIM b AS MAP OF LONG TO STRING` and, with
@@ -113,6 +120,10 @@ SHALL be a compile error.
 #### Scenario: A float as a key
 - **WHEN** a line is `DIM m AS MAP OF SINGLE TO LONG`
 - **THEN** the compile fails at `SINGLE` with an error that lists the key types
+
+#### Scenario: Letter case counts
+- **WHEN** `ages["Ann"] = 30` has run and a program holds `PRINT ages.Has("ANN")`
+- **THEN** it prints ` 0`
 
 ### Requirement: A collection variable's name
 A list or map variable SHALL be declared with `AS` and SHALL have no type suffix. It SHALL follow QB64's
@@ -166,6 +177,11 @@ may stand").
   `PRINT names.Count; names[1]`
 - **THEN** it prints ` 2 Bob`
 
+#### Scenario: A nested literal
+- **WHEN** `grid` is a `LIST OF LIST OF LONG` and a program holds `grid = [[1, 2], [3]]` and
+  `PRINT grid[0][1]; grid[1].Count`
+- **THEN** it prints ` 2  1`
+
 #### Scenario: An argument
 - **WHEN** `SUB Show (l AS LIST OF LONG)` prints the count, and a program holds `Show [4, 5, 6]`
 - **THEN** it prints ` 3`
@@ -184,8 +200,9 @@ may stand").
 
 ### Requirement: Where a list literal may stand
 A list literal SHALL stand only where a list type is known: an assignment to a list place, an argument
-for a list parameter, and a value of `Add` or `Insert`. Anywhere else, and as a map, it SHALL be a compile
-error.
+for a list parameter, an item of a literal whose type is known, a value of `Add` or `Insert`, and after
+`IN` of `FOR EACH`, where it is a list of the loop variable's type. Anywhere else, and as a map, it SHALL be
+a compile error.
 
 #### Scenario: No list type known
 - **WHEN** a line is `PRINT [1, 2]`
