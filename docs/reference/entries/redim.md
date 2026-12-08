@@ -36,6 +36,10 @@ An array that is not allocated, after `ERASE` or before its first `REDIM`, is gi
 nothing.
 <!-- src: language/arrays-and-types "REDIM" -->
 
+With the language extension `COLLECTIONS`, `REDIM rows(4) AS LIST OF LONG` makes each element an empty list, and
+`REDIM _PRESERVE` keeps the lists it keeps with their items ([`LIST`](list.md)).
+<!-- src: language/collections "An array of collections"; verification\v85_e6_coll_arrays -->
+
 A dimension with no element raises error 5, as `DIM` does, also with the fix `dim-empty-error`
 ([Fixes](../chapters/fixes.md)). `REDIM a()` with empty parentheses declares the variable `a`, not an array.
 <!-- src: language/arrays-and-types "REDIM"; language/arrays-and-types "Dynamic arrays" -->

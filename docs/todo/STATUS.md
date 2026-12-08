@@ -32,8 +32,9 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
   suites pass there. The check on a Mac on Apple silicon waits in `TODO-HUMAN.md`
   for a person who has one; the change does not wait for it.
 - **Modules** (`studies\62`, its ten questions answered 2026-12-06): built as the OpenSpec change `modules`, archived
-  2026-12-06. The bug `v83_c4` is fixed. **Lists and maps come next** (`studies\62` §5.3, §7 step 2), as an
-  OpenSpec change, then Unicode strings in three stages.
+  2026-12-06. The bug `v83_c4` is fixed.
+- **Lists and maps** (`studies\62` §5.3, §7 step 2): built as the OpenSpec change `lists-and-maps`, not yet
+  archived. **Unicode strings, stage 1, come next**, as an OpenSpec change; stages 2 and 3 after it.
 - **Dependencies per project** (`studies\50` §6.4 step 1): a `[dependencies]` table in `qb64rust.toml`, a lock
   file and `qb64rust fetch`, as an OpenSpec change after modules (`DECISIONS.md` 2026-12-06).
 - Candidates for later are in `SOMEDAY.md`.

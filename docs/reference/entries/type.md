@@ -51,6 +51,10 @@ With the language extension `ENUM`, a member may be of an enum, `side AS Side`. 
 ([`ENUM`](enum.md)).
 <!-- src: language/enums "The enum is a type"; verification\v81_e5_enum_bytes -->
 
+With the language extension `COLLECTIONS`, a member may be a list or a map, `members AS LIST OF STRING`
+([`LIST`](list.md)). It starts empty in each new value, and `q = p` copies its items, so the copy's list is its own.
+<!-- src: language/collections "A collection in a TYPE"; verification\v85_e6_coll_arrays -->
+
 A module (language extension `MODULES`) may export a type, which another file names as `Shapes.Pt`. An
 exported type has no member of a type the module hides ([`EXPORT`](export.md)).
 <!-- src: language/modules "A module's names from another file"; language/modules "An export's types are exported too"; verification\v84_c1_names_from_another_file -->
@@ -68,6 +72,10 @@ These are compile errors:
   <!-- src: language/arrays-and-types "Member access and dotted names" -->
 - A whole value used as a number, as in `PRINT v`: "a whole `TYPE` value cannot be used here: `v`".
   <!-- src: language/arrays-and-types "User types" -->
+- A value of a type with a list or a map in it, at any depth, where its bytes are taken: `GET`, `PUT`, `LEN`,
+  `_MEM`, `VARPTR`, `COMMON` and `FIELD`. The error names the member, as "`PUT` of a `TEAM` value: its member
+  `MEMBERS` is a `LIST OF STRING`, which has no bytes to read or write".
+  <!-- src: language/collections "A collection in a TYPE"; tests\frontend\coll_type_member_errors.bas -->
 - A `_STATIC` or `_DYNAMIC` marker without the flag: "`_DYNAMIC` and `_STATIC` members need `$UNSTABLE:TYPEFIELDS`
   above the `TYPE` block".
   <!-- src: language/arrays-and-types "Member arrays"; language/unstable-features "$UNSTABLE flags" -->

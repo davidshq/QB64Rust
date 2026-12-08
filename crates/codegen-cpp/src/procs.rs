@@ -39,6 +39,8 @@ impl<'a> Emitter<'a> {
     fn signature(&self, proc: &Proc) -> String {
         let ret = match proc.kind {
             ProcKind::Sub => "void",
+            // A record result: a block the FUNCTION makes and the caller frees (design D10 of `lists-and-maps`).
+            ProcKind::Function(Ty::User(_)) => "void*",
             ProcKind::Function(t) => c_type(t.held_value()),
         };
         let params: Vec<String> = proc
@@ -190,7 +192,10 @@ impl<'a> Emitter<'a> {
                 free.push_str(&self.free_value(v.ty, &format!("(char*){n}")));
             }
             // A local list or map, made anew at each call (spec `language/collections`, "The life of a collection").
-            if let t @ qb64rust_ir::collection_types!() = v.ty {
+            // A result is the caller's to free.
+            if let t @ qb64rust_ir::collection_types!() = v.ty
+                && !matches!(v.storage, Storage::Result(_))
+            {
                 free.push_str(&crate::collections::call(t, "free", &n));
             }
         }
@@ -281,6 +286,19 @@ impl<'a> Emitter<'a> {
                 "tqbs=qbs_new({len},1);memcpy(tqbs->chr,{n}->chr,{len});qbs_free({n});"
             ));
         }
+        // A record result: a deep copy in a block of its own, made before the epilogue frees the result's strings
+        // and lists and releases the static pool its bytes lie in (design D10 of `lists-and-maps`).
+        if let Some(r) = proc.result
+            && let t @ Ty::User(_) = self.p.var(r).ty
+        {
+            let (n, size) = (self.name(r), self.ty_size(t));
+            self.pass_decls.push("void *qbr_result;\n".to_string());
+            let make = self.new_value(t, "(char*)qbr_result");
+            let copy = self.clone_value(t, "(char*)qbr_result", &format!("(char*){n}"));
+            footer.push(format!(
+                "qbr_result=malloc({size});memset(qbr_result,0,{size});{make}{copy}"
+            ));
+        }
         footer.push("free_mem_lock(sf_mem_lock);".to_string());
         footer.push(format!("#include \"free{k}.txt\""));
         footer.extend(EPILOGUE_AFTER_FREE.iter().map(|s| s.to_string()));
@@ -289,8 +307,10 @@ impl<'a> Emitter<'a> {
             footer.push(match self.p.var(r).ty {
                 Ty::FixedStr(_) => "return tqbs;".to_string(),
                 Ty::Str => format!("qbs_maketmp({n});return {n};"),
-                numeric_types!() | Ty::Enum(_) | Ty::User(_) => format!("return *{n};"),
-                qb64rust_ir::collection_types!() => unreachable!("a FUNCTION's list or map result (task 5.2)"),
+                numeric_types!() | Ty::Enum(_) => format!("return *{n};"),
+                Ty::User(_) => "return qbr_result;".to_string(),
+                // The list or map itself, which the caller holds and frees (design D10 of `lists-and-maps`).
+                qb64rust_ir::collection_types!() => format!("return {n};"),
             });
         }
         footer.push("}".to_string());

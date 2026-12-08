@@ -250,6 +250,7 @@ examples/log_1
 examples/long_1
 examples/lset_1
 examples/ltrim-str_1
+examples/map_1
 examples/meta-asserts_1
 examples/meta-checking_1
 examples/meta-color_1

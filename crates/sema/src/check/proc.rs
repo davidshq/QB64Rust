@@ -44,14 +44,22 @@ impl Checker<'_> {
                 return Err(self.error(a.node().span(), "a SUB has no type"));
             }
             if suffix.is_some() {
-                return Err(self.suffix_and_as(a));
+                // Spec `language/collections`, "A suffix and AS". QB64pe rejects the clause itself ("Expected )",
+                // `verification\v85_a6`), so `DIM`'s wording of [`Self::suffix_and_as`] would be a wrong note.
+                let msg = "a FUNCTION's type is given by a suffix on its name or by `AS`, not both";
+                return Err(self.error(a.node().span(), msg));
             }
-            match self.type_of(a)? {
-                t @ Ty::Enum(_) => ProcKind::Function(t),
-                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => {
-                    let msg = "a FUNCTION's type after `AS` other than an enum";
-                    return Err(self.unsupported(a.node().span(), msg));
-                }
+            let collections = self
+                .file_extensions(a.node().span().file)
+                .is_on(qb64rust_base::extensions::Feature::Collections);
+            let t = self.type_of(a)?;
+            // An enum, or any type with `COLLECTIONS` on (spec `language/collections`, "A FUNCTION's result written
+            // with AS"; design D10 of `lists-and-maps`).
+            if collections || matches!(t, Ty::Enum(_)) {
+                ProcKind::Function(t)
+            } else {
+                let msg = "a FUNCTION's type after `AS` other than an enum";
+                return Err(self.unsupported(a.node().span(), msg));
             }
         } else if function {
             ProcKind::Function(suffix.unwrap_or_else(|| self.default_ty(&name)))
@@ -286,8 +294,14 @@ impl Checker<'_> {
         }
         if let ProcKind::Function(ty) = self.prog.proc(id).kind {
             let name = self.prog.proc(id).name.clone();
-            let v = self.new_var(name, ty, Storage::Result(id));
+            let v = self.new_var(name.clone(), ty, Storage::Result(id));
             self.prog.procs[id.0 as usize].result = Some(v);
+            // A record, list or map result is a variable of the FUNCTION by its name, so `Pair.Add a` and
+            // `Origin.x = 3` reach it (design D10 of `lists-and-maps`).
+            if let Ty::User(_) | crate::collection_types!() = ty {
+                scope.vars.insert((name.clone(), ty), v);
+                scope.plain.insert(name, ty);
+            }
         }
         self.param_scopes[id.0 as usize] = scope;
         Ok(())
@@ -1198,6 +1212,17 @@ impl Checker<'_> {
         let nodes = self.present_args(args)?;
         let args = self.args(p, t, &nodes, span)?;
         self.stmt.names.push((SymbolKind::Proc(p), t.span));
+        if let Ty::User(_) | crate::collection_types!() = ty
+            && self.whole_result != Some(span)
+        {
+            // Design D10 of `lists-and-maps`: such a result is taken whole only by [`Self::value_or_result`].
+            let shown = show_bytes(self.text(span));
+            let msg = format!(
+                "`{shown}` gives a new `{}`: store it in a variable first (`x = {shown}`)",
+                self.prog.type_name(ty)
+            );
+            return Err(self.error(span, msg));
+        }
         Ok(Expr {
             span,
             ty: ty.held_value(),

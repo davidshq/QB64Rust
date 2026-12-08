@@ -82,6 +82,11 @@ impl Emitter<'_> {
             }
             // `map.Keys` and `map.Values`.
             ExprKind::CollOp { place, op, args } => self.coll_op_value(place, *op, args),
+            // A FUNCTION's result (design D10): a new list or map, held in a `passN` until the code runs again.
+            ExprKind::CallProc { .. } => {
+                let n = self.coll_pass(v.ty);
+                format!("qbr_{}_own(&{n},{})", word(v.ty), self.value(v))
+            }
             ExprKind::Int(_)
             | ExprKind::Float(_)
             | ExprKind::Str(_)
@@ -96,7 +101,6 @@ impl Emitter<'_> {
             | ExprKind::StrCompare { .. }
             | ExprKind::Choice { .. }
             | ExprKind::Call { .. }
-            | ExprKind::CallProc { .. }
             | ExprKind::MemOf { .. }
             | ExprKind::MemAt { .. }
             | ExprKind::AddressOf(_)
@@ -138,7 +142,7 @@ impl Emitter<'_> {
     /// A copy of a list or map value for a call (design D8 of `lists-and-maps`), in a `passN` ([`Self::coll_pass`]).
     /// A literal is already a list of its own.
     pub(crate) fn coll_temp(&mut self, v: &Expr) -> String {
-        if let ExprKind::ListLit { .. } = v.kind {
+        if let ExprKind::ListLit { .. } | ExprKind::CallProc { .. } = v.kind {
             return self.coll_value(v);
         }
         let n = self.coll_pass(v.ty);
@@ -209,6 +213,8 @@ impl Emitter<'_> {
             let to = self.coll_ptr(place);
             let from = self.coll_value(value);
             out.push(format!("qbr_{}_copy({to},{from});", word(value.ty)));
+            // A value-trace build records the count the copy gave (design D14).
+            out.extend(self.trace_count(place, &to));
         }
         if value.uses_strings(self.p) || place.uses_strings(self.p) {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
@@ -305,7 +311,11 @@ impl Emitter<'_> {
             (CollOp::Reverse, []) => format!("qbr_list_reverse({l})"),
             _ => unreachable!("{op:?} with {} arguments as a statement (`validate`)", a.len()),
         };
-        out.push(format!("if (!is_error_pending()) {call};"));
+        // A value-trace build records the count after the change (design D14); the statement is counted before it.
+        match self.trace_count(place, &l) {
+            Some(record) => out.push(format!("if (!is_error_pending()) {{{call};{record}}}")),
+            None => out.push(format!("if (!is_error_pending()) {call};")),
+        }
         out.push("}".into());
         for e in keys {
             self.release_expr(e);

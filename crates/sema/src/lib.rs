@@ -497,6 +497,17 @@ pub fn owns_heap(types: &[UserType], t: Ty) -> bool {
     }
 }
 
+/// The first member of the user type `t` that holds a list or a map, as a path of member names (`MEMBERS`,
+/// `T.MEMBERS`), with the list's or map's type. `None` when `t` is no user type or holds none.
+pub fn heap_member(types: &[UserType], t: Ty) -> Option<(String, Ty)> {
+    let Ty::User(id) = t else { return None };
+    types[id.0 as usize].members.iter().find_map(|m| match m.ty {
+        crate::collection_types!() => Some((m.name.clone(), m.ty)),
+        Ty::User(_) => heap_member(types, m.ty).map(|(path, ty)| (format!("{}.{path}", m.name), ty)),
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => None,
+    })
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TypeId(pub u32);
 

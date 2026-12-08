@@ -2292,6 +2292,12 @@ impl Checker<'_> {
                     "a member of a block a built-in gives cannot be read: store it first",
                 ));
             }
+            // A FUNCTION's record, list or map result (`Pair("x", "y").Count`): spec `language/collections`, "An
+            // operation is used on a place".
+            ast::Expr::Call(c) if self.whole_result_call(c) => {
+                let dot = self.need(f.dot(), span)?;
+                return Err(self.store_first(dot));
+            }
             ast::Expr::Call(c) => self.call_place(c, Placing::Value)?,
             ast::Expr::Field(inner) => self.field_place(inner)?,
             ast::Expr::Item(item) => self.item_place(item)?,
@@ -2303,6 +2309,23 @@ impl Checker<'_> {
             | ast::Expr::Bin(_)) => {
                 return Err(self.unsupported(other.node().span(), "a member of this expression"));
             }
+        })
+    }
+
+    /// Whether `c` calls a FUNCTION whose result is a record, a list or a map, and no array of its name.
+    fn whole_result_call(&mut self, c: ast::CallExpr) -> bool {
+        let Some(t) = c.name() else { return false };
+        let Ok((name, suffix)) = self.split_name(t) else {
+            return false;
+        };
+        if self.find_array(&name, suffix).is_some() {
+            return false;
+        }
+        self.procs_by_name.get(&name).is_some_and(|&p| {
+            matches!(
+                self.prog.proc(p).kind,
+                ProcKind::Function(Ty::User(_) | crate::collection_types!())
+            )
         })
     }
 
@@ -2636,7 +2659,9 @@ impl Checker<'_> {
                     return Ok(Some(place));
                 }
                 match self.find_array(&name, suffix) {
-                    Some(a) if matches!(self.prog.var(a).ty, Ty::User(_)) => self.element(c, a, t).map(Some),
+                    Some(a) if matches!(self.prog.var(a).ty, Ty::User(_) | crate::collection_types!()) => {
+                        self.element(c, a, t).map(Some)
+                    }
                     Some(_) | None => Ok(None),
                 }
             }
@@ -2875,7 +2900,8 @@ impl Checker<'_> {
         let on_member = place.in_member();
         if crate::owns_heap(&self.prog.types, ty) {
             // Design D3 of `lists-and-maps`: a list's items are not at a fixed address.
-            return Err(self.error(e.span, format!("`{name}` cannot take a list or a map")));
+            let msg = self.heap_error(name, ty, "has no fixed address");
+            return Err(self.error(e.span, msg));
         }
         // The forms each function takes, by the old compiler's rules (`qb64pe.bas` 21306–21560).
         match word {

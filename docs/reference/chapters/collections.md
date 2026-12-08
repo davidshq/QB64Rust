@@ -2,10 +2,11 @@
 
 A list holds any number of items of one type, in order, numbered from 0: the names of the players, the moves of a
 turn. It grows and shrinks as a program adds and removes items, so no `REDIM _PRESERVE` is needed. Lists and maps
-are a language extension: a file uses them after `$EXTENSIONS:COLLECTIONS`. This chapter covers lists; maps are
-being built, and so far a map can be declared but has no operations.
+are a language extension: a file uses them after `$EXTENSIONS:COLLECTIONS`. A map holds values found by a key, such
+as each player's score by name.
 
-The pages of this area: [LIST](../entries/list.md), [$EXTENSIONS](../entries/meta-extensions.md).
+The pages of this area: [LIST](../entries/list.md), [MAP](../entries/map.md),
+[$EXTENSIONS](../entries/meta-extensions.md).
 
 ## Declaring a list
 
@@ -55,7 +56,7 @@ that takes an array.
 a string behaves, and not how a list behaves in Python or JavaScript, where both names would share one list. A list
 passed to a SUB is passed by reference, as a variable is, so the SUB changes the caller's list; in parentheses it
 is passed as a copy.
-<!-- src: language/collections "A list is a value"; language/collections "A list as an argument" -->
+<!-- src: language/collections "A list and a map are values"; language/collections "A collection as an argument" -->
 
 An item passed to a SUB or FUNCTION, as in `CALL Older(people[0])`, is copied in and copied back: the procedure
 gets a copy, and when it returns the copy is stored into the same index or key. If the procedure removed that item,
@@ -67,10 +68,53 @@ A list literal, `["Ann", "Bob"]`, builds a list where a list is expected: in an 
 the value of `Add` or `Insert`. Its values are converted to the item type of the list it goes to.
 <!-- src: language/collections "A list literal"; language/collections "Where a list literal may stand" -->
 
+## Maps
+
+`ages["Ann"] = 30` stores a value under a key, adding the key when the map does not hold it. `ages["Ann"]` reads
+it, and a key the map does not hold raises error 9, so `ages.Has("Bob")` asks first. A map keeps its keys in the
+order they were first added, and `Keys` and `Values` give them as new lists in that order. A map is a value as a
+list is: `b = a` copies it, and a map passed to a SUB is passed by reference.
+<!-- src: language/collections "A map's values by key"; language/collections "A map's operations"; language/collections "A map keeps the order its keys were added in"; language/collections "A list and a map are values" -->
+
+<!-- begin generated: example:map_1 -->
+```qb64
+$EXTENSIONS:COLLECTIONS
+DIM counts AS MAP OF STRING TO LONG
+DIM words AS LIST OF STRING
+words = ["red", "blue", "red", "green", "red"]
+FOR i = 0 TO words.Count - 1
+    w$ = words[i]
+    IF counts.Has(w$) THEN counts[w$] = counts[w$] + 1 ELSE counts[w$] = 1
+NEXT
+DIM k AS LIST OF STRING
+k = counts.Keys
+FOR i = 0 TO k.Count - 1
+    PRINT k[i]; counts[k[i]]
+NEXT
+PRINT counts.Has("blue"); counts.Count
+END
+```
+
+Not run: QB64pe rejects a file with a $EXTENSIONS line (DIVERGENCES-QB64PE.md D-085), so this example has no recording; it is built, not run. What it shows is run in verification\v85_e4_maps.
+<!-- end generated -->
+
+## An item is a place
+
+An item can be used as the variable it holds. `people[0].age = 40` changes a member of the record in the list,
+`grid[0].Add 5` adds to the first list of a list of lists, and `index["a"].Add "apple"` adds to the list stored
+under a key. The change goes into the list or map itself, not into a copy. Each index and key on the way is
+checked from left to right, and one that is not there raises error 9 and changes nothing.
+<!-- src: language/collections "An item is a place" -->
+
+A `TYPE` may have a list or a map as a member, and an array may hold lists or maps. Each starts empty, and copying
+the record or the array copies them. A record with a list in it has no fixed bytes, so `GET`, `PUT`, `LEN` and
+`_MEM` refuse it.
+<!-- src: language/collections "A collection in a TYPE"; language/collections "An array of collections" -->
+
 ## What a list is not
 
 A whole list is no number and no string: it cannot be printed, compared, read by `INPUT`, written to a file, or
-given to a built-in, and the error names its type. Print its items one by one, and use `.Count` for its length. An
+given to a built-in, and the error names its type. Print its items with `FOR EACH`, and use `.Count` for its length. An
 item cannot be the target of `INPUT`, `READ`, `SWAP` and the other statements that store into a variable; read into
 a variable and assign it to the item.
 <!-- src: language/collections "What a list or a map is refused for"; language/collections "An item is not every statement's target" -->

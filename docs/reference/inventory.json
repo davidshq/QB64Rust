@@ -1826,7 +1826,8 @@
    "sources": [
     "builtins",
     "keywords.rs",
-    "words.rs"
+    "words.rs",
+    "grammar"
    ],
    "page": "list",
    "batch": 6,
@@ -1972,6 +1973,19 @@
    "page": "ltrim-str",
    "batch": 7,
    "area": "Strings"
+  },
+  {
+   "word": "MAP",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "grammar",
+    "words.toml"
+   ],
+   "page": "map",
+   "batch": 6,
+   "area": "Arrays and TYPE"
   },
   {
    "word": "MID$",

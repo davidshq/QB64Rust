@@ -34,6 +34,9 @@ const POINTER_SIZE: u32 = 8;
 /// (`libqb\internal\c\libqb\include\qbs.h`, its first two members; checked by a test).
 const QBS_CHR: u32 = 0;
 const QBS_LEN: u32 = 8;
+/// The byte offset of `count` (`int64`) in `struct qbr_list` and `struct qbr_map` (`collections_rt.h`, their first
+/// member, design D13 of `lists-and-maps`; checked by a debugger test).
+const COLL_COUNT: u32 = 0;
 
 /// How a variable's value is reached from its C name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -396,6 +399,7 @@ impl Emitter<'_> {
              \"slot_of\": \"{each} * (n - 1 - k) + {first}\", \"lower_bound\": 0, \"count\": 1, \"multiplier\": 2}}, \
              \"lock\": \"slot {each} * n + {first}, after the dimensions\"}}, \
              \"qbs\": {{\"chr\": {QBS_CHR}, \"len\": {QBS_LEN}, \"len_size\": 4}}, \
+             \"collection\": {{\"count\": {COLL_COUNT}, \"count_size\": 8}}, \
              \"float_element_size\": {}, \"bit_array\": \"packed, the width in bits per element\", \
              \"user_type_members\": {{\"STRING\": \"pointer to a qbs\", \"STRING * n\": \"n bytes in place\"}}}}",
             self.ty_size(Ty::F80)

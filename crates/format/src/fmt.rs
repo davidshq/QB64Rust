@@ -127,7 +127,10 @@ impl<'a> Fmt<'a> {
         // In an incomplete program a variable made by its first use is written as read: its first use here may not
         // be its first use in the whole program (design D3 of `include-file-program`).
         if !self.complete {
-            syms.retain(|&(_, id)| self.program.symbols.is_declared(id));
+            syms.retain(|&(_, id)| {
+                self.program.symbols.is_declared(id)
+                    || matches!(self.program.symbols.get(id).kind, SymbolKind::CollOp(..))
+            });
         }
         // An OpenGL routine is a procedure to `sema` with its first call as the definition; the old compiler spells it
         // as it registers it.
@@ -152,6 +155,11 @@ impl<'a> Fmt<'a> {
         for &(span, id) in &syms {
             let sym = self.program.symbols.get(id);
             let mut def = self.text(sym.def);
+            // An operation of a list or a map as the reference spells it (design D13 of `lists-and-maps`); no line
+            // defines it.
+            if let SymbolKind::CollOp(op, _) = sym.kind {
+                def = qb64rust_builtins::collections::op_name(op).as_bytes();
+            }
             // A FUNCTION's result inside its body is the function's name (`id.cn`): its header's spelling.
             if let SymbolKind::Var(v) = sym.kind
                 && let qb64rust_sema::Storage::Result(q) = self.program.var(v).storage

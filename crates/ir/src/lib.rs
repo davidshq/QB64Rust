@@ -927,7 +927,8 @@ impl Op {
                 Reference::Array(array) => vec![Store::Bulk(Target::Array(array))],
             },
             Op::CopyWhole { to, .. } => vec![Store::Whole(to)],
-            // The list's or map's items change; tracing them is task 6.3 of `lists-and-maps`.
+            // The list's or map's items change: counted, with the count read again after (design D14 of
+            // `lists-and-maps`).
             Op::CollOp { place, .. } => vec![Store::Bulk(Target::Place(place))],
             Op::ListArray {
                 place, to_array, array, ..

@@ -145,10 +145,26 @@ pub fn plan_entry(ix: &Indexed, target: usize, new_name: &str, root: &Path) -> R
             ));
         }
     }
+    // An operation of a list or a map is the language's (spec `editor/language-server`, "Collection variables in
+    // definition, references and rename").
+    if entry.kind == EntryKind::Operation {
+        let name = &entry.name[..name_end(entry.name.as_bytes())];
+        return Err(format!(
+            "`{name}` is an operation of the language, which cannot be renamed"
+        ));
+    }
     if entry.kind == EntryKind::EnumMember {
         check_member_name(new_name)?;
     } else {
-        check_name(new_name)?;
+        // `LIST` is a name where `COLLECTIONS` is on: in every file that uses the symbol.
+        let trees = &ix.analysis.parsed.trees;
+        let extensions = |f: FileId| trees.iter().find(|t| t.file == f).map(|t| t.extensions);
+        let feature = qb64rust_base::extensions::Feature::Collections;
+        let on = entry
+            .uses()
+            .all(|s| extensions(s.file).is_some_and(|x| x.is_on(feature)));
+        let here = extensions(entry.def.file).filter(|_| on).unwrap_or_default();
+        check_name(new_name, here)?;
     }
     if let Some(other) = clash(&ix.index, target, new_name) {
         return Err(format!(
@@ -175,8 +191,9 @@ pub fn plan_entry(ix: &Indexed, target: usize, new_name: &str, root: &Path) -> R
 
 /// The new name is a name of the program's own: letters, digits and `_`, a letter first or after leading `_`s; no
 /// suffix, no `.` (a dotted name is another symbol in QB64), not a reserved word, not a built-in's or QB64pe
-/// constant's name. (A name QB64 refuses otherwise is caught by the check of the edit.)
-fn check_name(new_name: &str) -> Result<(), String> {
+/// constant's name. (A name QB64 refuses otherwise is caught by the check of the edit.) `extensions`: those on in
+/// every file the name is used in, which make some words names.
+fn check_name(new_name: &str, extensions: qb64rust_base::extensions::Extensions) -> Result<(), String> {
     let b = new_name.as_bytes();
     let first = b.iter().find(|&&c| c != b'_');
     if !first.is_some_and(u8::is_ascii_alphabetic) || !b.iter().all(|c| c.is_ascii_alphanumeric() || *c == b'_') {
@@ -190,10 +207,12 @@ fn check_name(new_name: &str) -> Result<(), String> {
     if b[0] == b'_' && b.get(1) != Some(&b'_') {
         return Err(format!("`{new_name}` starts with one `_`, as QB64's own names do"));
     }
-    if qb64rust_syntax::is_keyword(b) {
+    if qb64rust_syntax::is_keyword_in(b, extensions) {
         return Err(format!("`{new_name}` is a reserved word"));
     }
-    if qb64rust_builtins::find_any(b).next().is_some() {
+    // A word an extension makes a name (`LIST`) is no built-in's there either.
+    let freed = qb64rust_syntax::is_keyword(b);
+    if !freed && qb64rust_builtins::find_any(b).next().is_some() {
         return Err(format!("`{new_name}` is the name of a built-in"));
     }
     if qb64rust_builtins::auto_constant(b).is_some() {
@@ -367,6 +386,8 @@ mod tests {
 
     #[test]
     fn names() {
+        use qb64rust_base::extensions::Extensions;
+        let check_name = |n: &str| check_name(n, Extensions::default());
         assert!(check_name("total").is_ok());
         assert!(check_name("step_up2").is_ok());
         assert!(check_name("print").unwrap_err().contains("reserved"));
@@ -375,5 +396,19 @@ mod tests {
         assert!(check_name("a.b").unwrap_err().contains("not a name"));
         assert!(check_name("2x").unwrap_err().contains("not a name"));
         assert!(check_name("").is_err());
+    }
+
+    /// `list` is reserved, and a name where `COLLECTIONS` is on (OpenSpec change `lists-and-maps`).
+    #[test]
+    fn list_with_collections() {
+        use qb64rust_base::extensions::{Extensions, Feature, Spelling};
+        assert!(
+            check_name("list", Extensions::default())
+                .unwrap_err()
+                .contains("reserved")
+        );
+        let on = Extensions::default().with(Feature::Collections, Some(Spelling::Plain));
+        assert!(check_name("list", on).is_ok());
+        assert!(check_name("print", on).unwrap_err().contains("reserved"));
     }
 }

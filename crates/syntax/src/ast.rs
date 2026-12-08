@@ -1514,6 +1514,12 @@ impl<'a> ForEachHeader<'a> {
     pub fn enum_name(self) -> Option<NameRef<'a>> {
         self.0.child_nodes().filter_map(NameRef::cast).nth(1)
     }
+
+    /// What the loop goes over, after `IN`: an enum's name, or with `COLLECTIONS` on any expression (design D9 of
+    /// `lists-and-maps`).
+    pub fn source(self) -> Option<Expr<'a>> {
+        self.0.child_nodes().filter_map(Expr::cast).nth(1)
+    }
 }
 
 impl<'a> TypeField<'a> {
@@ -1911,6 +1917,11 @@ impl<'a> FieldExpr<'a> {
     /// The member name, with its suffix.
     pub fn member(self) -> Option<Tok> {
         self.0.child_tokens().find(|t| t.kind == Ident)
+    }
+
+    /// The `.` token.
+    pub fn dot(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == Dot)
     }
 
     /// The index of an array member (`(2)` in `a(1).b(2)`).

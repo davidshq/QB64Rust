@@ -228,6 +228,11 @@ pub fn find_op(owner: Owner, name: &str) -> Option<&'static CollRow> {
         .find(|r| r.owner == owner && r.name.eq_ignore_ascii_case(name))
 }
 
+/// The name of `op` as written in the reference and by the formatter (`Add`, `Count`).
+pub fn op_name(op: CollOp) -> &'static str {
+    COLLECTION_OPS.iter().find(|r| r.op == op).map_or("", |r| r.name)
+}
+
 /// The rows of `owner`, in table order.
 pub fn ops_of(owner: Owner) -> impl Iterator<Item = &'static CollRow> {
     COLLECTION_OPS.iter().filter(move |r| r.owner == owner)

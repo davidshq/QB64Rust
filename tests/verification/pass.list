@@ -4572,3 +4572,9 @@ v85_e3_item_places
 v85_e4_maps
 v85_e5_item_args
 v85_e6_coll_arrays
+v85_e7_memory
+v85_e8_for_each
+v85_e9_for_each_twin
+v85_f1_function_results
+v85_f2_function_results_twin
+v85_f3_module_collections

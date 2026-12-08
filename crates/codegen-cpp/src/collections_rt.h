@@ -19,15 +19,37 @@ struct qbr_kind {
     int32 (*compare)(const void *a, const void *b); // -1, 0 or 1; NULL: the type has no order
 };
 
+// What the helper has made and not yet freed: items of every kind, and lists and maps. A verification program reads
+// them through a library header, to show that each is freed once (task 4.5 of lists-and-maps, design D15).
+int64 qbr_live_items = 0, qbr_live_colls = 0;
+
 static void qbr_item_make(qbr_kind *k, char *at) {
     memset(at, 0, k->size);
     if (k->make)
         k->make(at);
+    qbr_live_items++;
 }
 
 static void qbr_item_free(qbr_kind *k, char *at) {
     if (k->free)
         k->free(at);
+    qbr_live_items--;
+}
+
+// The most items a list holds and keys a map holds, so that a count and an index are a LONG.
+static const int64 qbr_limit = 2147483647;
+
+// Room for `more` elements at the end of `v`, grown as push_back grows it, so that an insert after it moves nothing
+// to new memory. False when the memory runs out: the caller raises error 7 and changes nothing (design D7).
+template <typename T> static bool qbr_room(std::vector<T> &v, size_t more) {
+    if (v.size() + more <= v.capacity())
+        return true;
+    try {
+        v.reserve(std::max(v.capacity() * 2, v.size() + more));
+    } catch (const std::exception &) { // std::bad_alloc, or std::length_error past the vector's limit
+        return false;
+    }
+    return true;
 }
 
 static void qbr_item_copy(qbr_kind *k, char *to, const char *from) {
@@ -76,7 +98,10 @@ static int32 qbr_str_compare(const void *a, const void *b) {
     return (x->len > y->len) - (x->len < y->len);
 }
 
+// `count` is first and kept equal to the number of items, so that a debugger reads it from memory without knowing
+// how the C++ library lays out a vector (design D13 of lists-and-maps).
 struct qbr_list {
+    int64 count = 0;
     qbr_kind *kind;
     std::vector<char> items;
 };
@@ -84,16 +109,18 @@ struct qbr_list {
 static qbr_list *qbr_list_new(qbr_kind *k) {
     qbr_list *l = new qbr_list;
     l->kind = k;
+    qbr_live_colls++;
     return l;
 }
 
-static int64 qbr_list_count(const qbr_list *l) { return (int64)(l->items.size() / l->kind->size); }
+static int64 qbr_list_count(const qbr_list *l) { return l->count; }
 
 static void qbr_list_clear(qbr_list *l) {
     int32 size = l->kind->size;
     for (size_t at = 0; at < l->items.size(); at += size)
         qbr_item_free(l->kind, l->items.data() + at);
     l->items.clear();
+    l->count = 0;
 }
 
 static void qbr_list_free(qbr_list *l) {
@@ -101,6 +128,7 @@ static void qbr_list_free(qbr_list *l) {
         return;
     qbr_list_clear(l);
     delete l;
+    qbr_live_colls--;
 }
 
 // The address of item i, or of the zero item after error 9.
@@ -113,17 +141,22 @@ static char *qbr_list_at(qbr_list *l, int64 i) {
 }
 
 // A copy of the item at `item` put before item i (0 to the count). The copy is made before the list grows, so
-// `item` may be an item of the list itself.
+// `item` may be an item of the list itself. Error 7 when the list is full or the memory runs out.
 static void qbr_list_insert(qbr_list *l, int64 i, const char *item) {
     if (i < 0 || i > qbr_list_count(l)) {
         error(9);
         return;
     }
     int32 size = l->kind->size;
+    if (qbr_list_count(l) >= qbr_limit || !qbr_room(l->items, size)) {
+        error(7);
+        return;
+    }
     std::vector<char> one(size);
     qbr_item_make(l->kind, one.data());
     qbr_item_copy(l->kind, one.data(), item);
     l->items.insert(l->items.begin() + i * size, one.begin(), one.end());
+    l->count++;
 }
 
 static void qbr_list_add(qbr_list *l, const char *item) { qbr_list_insert(l, qbr_list_count(l), item); }
@@ -136,6 +169,7 @@ static void qbr_list_remove(qbr_list *l, int64 i) {
     int32 size = l->kind->size;
     qbr_item_free(l->kind, l->items.data() + i * size);
     l->items.erase(l->items.begin() + i * size, l->items.begin() + (i + 1) * size);
+    l->count--;
 }
 
 // The index of the first item equal to the one at `item`, or -1. The kind has an order.
@@ -227,6 +261,7 @@ static void qbr_list_copy(qbr_list *to, const qbr_list *from) {
     }
     qbr_list_clear(to);
     to->items.swap(items);
+    to->count = from->count;
 }
 
 // `list.ToArray`: each item copied into the made element of the same index at `to`, which has as many.
@@ -246,6 +281,7 @@ static void qbr_list_from(qbr_list *l, const char *from, int64 n) {
     }
     qbr_list_clear(l);
     l->items.swap(items);
+    l->count = n;
 }
 
 // `*slot` made an empty list of kind k: made at its first use, emptied at each one after it (a list literal).
@@ -265,10 +301,19 @@ static qbr_list *qbr_list_temp(qbr_list **slot, const qbr_list *from) {
     return *slot;
 }
 
+// A FUNCTION's list result, which the caller holds in `*slot` until the code runs again (design D10): the one held
+// before is freed.
+static qbr_list *qbr_list_own(qbr_list **slot, qbr_list *l) {
+    qbr_list_free(*slot);
+    *slot = l;
+    return l;
+}
+
 // A map keeps its entries in the order they were added. A removed entry is marked dead and its key and value
 // freed; the entries are packed when half of them are dead. `index` finds an entry's position from its key's
-// bytes: a string's characters, or an integer's bytes.
+// bytes: a string's characters, or an integer's bytes. `count` is the number of live entries, first, as a list's.
 struct qbr_map {
+    int64 count = 0;
     qbr_kind *key, *value;
     std::vector<char> keys, values;
     std::vector<uint8> dead;
@@ -279,10 +324,11 @@ static qbr_map *qbr_map_new(qbr_kind *key, qbr_kind *value) {
     qbr_map *m = new qbr_map;
     m->key = key;
     m->value = value;
+    qbr_live_colls++;
     return m;
 }
 
-static int64 qbr_map_count(const qbr_map *m) { return (int64)m->index.size(); }
+static int64 qbr_map_count(const qbr_map *m) { return m->count; }
 
 static void qbr_map_clear(qbr_map *m) {
     int64 n = (int64)m->dead.size();
@@ -295,6 +341,7 @@ static void qbr_map_clear(qbr_map *m) {
     m->values.clear();
     m->dead.clear();
     m->index.clear();
+    m->count = 0;
 }
 
 static void qbr_map_free(qbr_map *m) {
@@ -302,6 +349,7 @@ static void qbr_map_free(qbr_map *m) {
         return;
     qbr_map_clear(m);
     delete m;
+    qbr_live_colls--;
 }
 
 // `to` made a copy of `from`, entry by entry; the dead entries are left out.
@@ -328,6 +376,7 @@ static void qbr_map_copy(qbr_map *to, const qbr_map *from) {
     to->values.swap(values);
     to->dead.assign(live, 0);
     to->index.swap(index);
+    to->count = live;
 }
 
 // As qbr_list_temp.
@@ -336,6 +385,13 @@ static qbr_map *qbr_map_temp(qbr_map **slot, const qbr_map *from) {
         *slot = qbr_map_new(from->key, from->value);
     qbr_map_copy(*slot, from);
     return *slot;
+}
+
+// As qbr_list_own.
+static qbr_map *qbr_map_own(qbr_map **slot, qbr_map *m) {
+    qbr_map_free(*slot);
+    *slot = m;
+    return m;
 }
 
 // The bytes `index` finds a key by: a string key's characters, so letter case counts; any other key's own bytes.
@@ -366,27 +422,41 @@ static char *qbr_map_at(qbr_map *m, const char *key) {
 }
 
 // The address of the key's value, the key added last with a zero value when the map does not hold it (a store).
+// Error 7 when the map is full or the memory runs out: the map is unchanged, and the store goes to a zero item.
 static char *qbr_map_put(qbr_map *m, const char *key) {
     int64 i = qbr_map_find(m, key);
     if (i >= 0)
         return qbr_map_value_at(m, i);
     int32 ks = m->key->size, vs = m->value->size;
     i = (int64)m->dead.size();
+    bool room = qbr_map_count(m) < qbr_limit && qbr_room(m->keys, ks) && qbr_room(m->values, vs) && qbr_room(m->dead, 1);
+    if (room) {
+        try {
+            m->index.emplace(qbr_map_index_key(m, key), i);
+        } catch (const std::exception &) {
+            room = false;
+        }
+    }
+    if (!room) {
+        error(7);
+        return qbr_kind_zero(m->value);
+    }
     m->keys.resize((size_t)(i + 1) * ks);
     m->values.resize((size_t)(i + 1) * vs);
     m->dead.push_back(0);
+    m->count++;
     if (m->key->compare == qbr_str_compare) {
         // Not qbs_set: it takes a temporary string's characters and frees it, and the caller may find the same key
         // again (a record copied part by part finds its target for each part).
         qbs *s = *(qbs *const *)key, *d = qbs_new(s->len, 0);
         memcpy(d->chr, s->chr, s->len);
         *(qbs **)(m->keys.data() + i * ks) = d;
+        qbr_live_items++;
     } else {
         qbr_item_make(m->key, m->keys.data() + i * ks);
         qbr_item_copy(m->key, m->keys.data() + i * ks, key);
     }
     qbr_item_make(m->value, m->values.data() + i * vs);
-    m->index[qbr_map_index_key(m, key)] = i;
     return qbr_map_value_at(m, i);
 }
 
@@ -418,6 +488,7 @@ static void qbr_map_remove(qbr_map *m, const char *key) {
         return;
     }
     m->index.erase(qbr_map_index_key(m, key));
+    m->count--;
     qbr_item_free(m->key, m->keys.data() + i * m->key->size);
     qbr_item_free(m->value, m->values.data() + i * m->value->size);
     m->dead[i] = 1;

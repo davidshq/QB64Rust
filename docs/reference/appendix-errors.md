@@ -23,7 +23,7 @@ QuickBASIC's numbers that only `ERROR n` raises, which `ON ERROR` traps as any o
 | 4 | Out of DATA | the runtime |
 | 5 | Illegal function call | the runtime |
 | 6 | Overflow | the runtime |
-| 7 | Out of memory | only `ERROR n` |
+| 7 | Out of memory | the runtime |
 | 8 | Label not defined | only `ERROR n` |
 | 9 | Subscript out of range | the runtime |
 | 10 | Duplicate definition | the runtime |

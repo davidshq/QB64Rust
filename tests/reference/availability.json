@@ -1815,6 +1815,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "map": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
  "meta-asserts": {
   "programs": 1,
   "ok": 1,

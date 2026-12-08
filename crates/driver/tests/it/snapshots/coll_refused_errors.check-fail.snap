@@ -6,21 +6,21 @@ coll_refused_errors.bas:10:5: error: `a` is a `LIST OF LONG`, which cannot be us
 coll_refused_errors.bas:11:6: error: `a` is a `LIST OF LONG`, which cannot be used here as a whole
 coll_refused_errors.bas:12:4: error: `a` is a `LIST OF LONG`: a list cannot be compared, only its items can
 coll_refused_errors.bas:13:4: error: `a` is a `LIST OF LONG`: a list cannot be compared, only its items can
-coll_refused_errors.bas:14:7: error: `names` is a `LIST OF STRING`, which is not printed whole: print its items one by one, as in `FOR i = 0 TO names.Count - 1`
-coll_refused_errors.bas:15:7: error: `names` is a `LIST OF STRING`, which is not printed whole: print its items one by one, as in `FOR i = 0 TO names.Count - 1`
+coll_refused_errors.bas:14:7: error: `names` is a `LIST OF STRING`, which is not printed whole: print its items with `FOR EACH`, as in `FOR EACH x IN names: PRINT x: NEXT`
+coll_refused_errors.bas:15:7: error: `names` is a `LIST OF STRING`, which is not printed whole: print its items with `FOR EACH`, as in `FOR EACH x IN names: PRINT x: NEXT`
 coll_refused_errors.bas:16:7: error: `names` is a `LIST OF STRING`, which cannot be a target of `INPUT`
 coll_refused_errors.bas:17:6: error: `names` is a `LIST OF STRING`, which cannot be a target of `READ`
 coll_refused_errors.bas:18:11: error: `names` is a `LIST OF STRING`, which cannot be used here as a whole
 coll_refused_errors.bas:19:11: error: `names` is a `LIST OF STRING`, which cannot be used here as a whole
 coll_refused_errors.bas:20:11: error: `names` is a `LIST OF STRING` variable, and a `CONST` takes no variable
-coll_refused_errors.bas:21:15: error: a list or a map cannot be in `COMMON`
+coll_refused_errors.bas:21:15: error: `COMMON` cannot take a `LIST OF STRING` value: a list or a map has no bytes to pass
 coll_refused_errors.bas:22:10: error: `names` is a `LIST OF STRING`, which cannot be used here as a whole
 coll_refused_errors.bas:23:12: error: `names` is a `LIST OF STRING`, which cannot be used here as a whole
 coll_refused_errors.bas:24:11: error: `names` is a `LIST OF STRING`, which has no length: its number of items is `.Count`
 coll_refused_errors.bas:25:14: error: `names` is a `LIST OF STRING`, which cannot be used here as a whole
 coll_refused_errors.bas:26:11: error: `a` is a `LIST OF LONG`, which cannot be used here as a whole
 coll_refused_errors.bas:27:12: error: `a` is a `LIST OF LONG`, which cannot be used here as a whole
-coll_refused_errors.bas:31:7: error: `ages` is a `MAP OF STRING TO LONG`, which is not printed whole
+coll_refused_errors.bas:31:7: error: `ages` is a `MAP OF STRING TO LONG`, which is not printed whole: print its keys and values with `FOR EACH`, as in `FOR EACH k IN ages: PRINT k; ages[k]: NEXT`
 coll_refused_errors.bas:32:4: error: `ages` is a `MAP OF STRING TO LONG`: a map cannot be compared, only its items can
 coll_refused_errors.bas:33:11: error: `ages` is a `MAP OF STRING TO LONG`, which has no length: its number of items is `.Count`
 coll_refused_errors.bas:34:5: error: `ages` is a `MAP OF STRING TO LONG`, which cannot be used here as a whole

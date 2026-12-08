@@ -329,11 +329,14 @@ impl Validator<'_> {
             Op::Assign { place, value } => {
                 self.place(place, owner, at);
                 self.value(value, owner, at);
-                // A value of a user type only from a built-in: a block, or what `_MEMGET` reads; into a place of
-                // its type (two places of one are a `CopyWhole`).
+                // A value of a user type only from a built-in (a block, or what `_MEMGET` reads) or a FUNCTION's
+                // result; into a place of its type (two places of one are a `CopyWhole`).
                 if let Ty::User(_) = value.ty {
                     let built_in = match &value.kind {
-                        ExprKind::MemOf { .. } | ExprKind::MemAt { .. } | ExprKind::MemRead { .. } => true,
+                        ExprKind::MemOf { .. }
+                        | ExprKind::MemAt { .. }
+                        | ExprKind::MemRead { .. }
+                        | ExprKind::CallProc { .. } => true,
                         ExprKind::Call { builtin, .. } => builtin.get().ret == Some("_MEM"),
                         ExprKind::Int(_)
                         | ExprKind::Float(_)
@@ -349,7 +352,6 @@ impl Validator<'_> {
                         | ExprKind::Concat(..)
                         | ExprKind::StrCompare { .. }
                         | ExprKind::Choice { .. }
-                        | ExprKind::CallProc { .. }
                         | ExprKind::AddressOf(_)
                         | ExprKind::CollOp { .. }
                         | ExprKind::ListLit { .. }

@@ -28,6 +28,8 @@ pub enum EntryKind {
     EnumMember,
     /// A module's name or an alias of it (OpenSpec change `modules`, design D10).
     Module,
+    /// An operation of a list or a map, as `Add` in `names.Add` (design D13 of `lists-and-maps`).
+    Operation,
 }
 
 /// One symbol of the program: its definition and uses, as the front end resolved them.
@@ -217,7 +219,8 @@ impl SymbolIndex {
             | EntryKind::Member
             | EntryKind::Enum
             | EntryKind::EnumMember
-            | EntryKind::Module => true,
+            | EntryKind::Module
+            | EntryKind::Operation => true,
             EntryKind::Constant => e.scope.is_none(),
             EntryKind::Variable | EntryKind::Label => false,
         };

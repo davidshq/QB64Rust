@@ -597,11 +597,12 @@ impl Checker<'_> {
     fn len_fixed_size(&mut self, ty: Ty, array: bool, at: Span) -> R<()> {
         if crate::owns_heap(&self.prog.types, ty) {
             // Design D3 of `lists-and-maps`: `.Count` gives a list's length.
-            let shown = self.prog.type_name(ty);
-            return Err(self.error(
-                at,
-                format!("`LEN` of a `{shown}` value: a list or a map has no fixed size"),
-            ));
+            let msg = format!(
+                "`LEN` of {} value: {}",
+                self.prog.a_type_name(ty),
+                self.heap_why(ty, "has no fixed size")
+            );
+            return Err(self.error(at, msg));
         }
         let name = self.prog.type_name(ty);
         let of = if array {
@@ -1321,11 +1322,12 @@ impl Checker<'_> {
         }
         if crate::owns_heap(&self.prog.types, ty) {
             // Design D3 of `lists-and-maps`.
-            let shown = self.prog.type_name(ty);
-            return Err(self.error(
-                span,
-                format!("`{name}` of a `{shown}` value: a list or a map has no bytes to write"),
-            ));
+            let msg = format!(
+                "`{name}` of {} value: {}",
+                self.prog.a_type_name(ty),
+                self.heap_why(ty, "has no bytes to read or write")
+            );
+            return Err(self.error(span, msg));
         }
         if crate::holds_strings(&self.prog.types, ty) {
             let msg = format!(

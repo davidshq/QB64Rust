@@ -278,7 +278,16 @@ which the user accepted, 2026-12-07). One expression may
 fail twice (`l[5] + l[6]` under `RESUME NEXT`) and still hold the first zero string, so the helper cannot
 reuse or free it there. A program that keeps reading past the end under `RESUME NEXT` therefore grows its
 memory by one item for each failed read. Freeing them at the end of each statement needs the statement's
-cleanup in the code generator; task 4.5 decides it with the rest of the memory checks.
+cleanup in the code generator. *Decided in task 4.5 (Claude's choice, 2026-12-07):* they stay unfreed. Only a
+failed read under `ON ERROR` makes one, a program that ends its error handler with `RESUME NEXT` in a loop is
+rare, and the cleanup would add code to every statement that reads an item. `verification\v85_e7_memory`
+counts them: one per failed read, and nothing else left behind.
+
+**Out of memory and the count limit** raise error 7 in `Add`, `Insert` and a map's store of a new key: the
+helper reserves the room first and changes nothing when it cannot (`qbr_room` in `collections_rt.h`). Neither
+is tested: reaching either needs gigabytes, which a run on the host must not take, and a hook that makes an
+allocation fail would be test code in every program's helper. A copy that runs out of memory still ends the
+program, as C++ ends it.
 
 **The array twins, measured 2026-12-07** (`verification\v85_b1`–`b3`; QB64Rust already gives the same):
 under `RESUME NEXT` an array's subscript out of range is error 9 at the line, and the statements after a
@@ -340,14 +349,25 @@ not edit.
   is the result's type, whatever it is, and a suffix on the name is the error of the spec. With only `ENUM`
   on, the rule of today stands (an enum, or "not supported yet").
 - **A result that is a record, a list or a map** is new in the code generator. `crates\codegen-cpp\src\
-  procs.rs`: such a FUNCTION gets a hidden first parameter, a pointer to a value the caller made, and the
-  result's variable is that value. The caller makes a temporary per call site, as it does for a string
-  result, and frees it at the end of the statement. A record result with no heap part is a block of bytes
-  of the type's size.
+  procs.rs`: such a FUNCTION returns a pointer, and the result's variable is a local of its type.
+  - A list or a map: the FUNCTION returns its local list or map, which it does not free when it is left.
+    The caller takes it into a temporary of the call site (`qbr_list_own`, `qbr_map_own` in
+    `collections_rt.h`), which frees the one it held before. A procedure frees its temporaries when it is
+    left; the main module's are static and keep their last value until their next use, as a literal's do.
+  - A record: the FUNCTION returns a new block of the type's size, a deep copy of its local, which it then
+    frees as any local. The caller (`store_result` in `stmt.rs`) frees the strings and lists of the place
+    it stores into, moves the block's bytes there and frees the block.
+
+  *As built, instead of a hidden first parameter* (this design's first text, 2026-12-07): the return value
+  needs no change of the call's argument list in the code generator, and a result is used only whole, in
+  an assignment, as an argument or after `IN`, where the caller takes it at once. A record result is no
+  argument: a `TYPE` parameter takes only a place, and a record has no copy for a call as a list has
+  (`coll_result_errors`, `Move Origin`).
 - **Inside the FUNCTION** its name is the result's variable, so `Pair.Add a` and `Origin.x = 3` go through
   the rules of D5 and D6 with no change: the name is a visible variable of that type.
 - A FUNCTION with a record result called with no parentheses and followed by a dot (`Origin.x` outside the
-  FUNCTION) is the error of "An operation is used on a place".
+  FUNCTION) is the error of "An operation is used on a place". So is `Pair.Count` for a list result:
+  without this, either would be a new plain variable of the dotted name (`result_head` in `check\decl.rs`).
 
 *Why any type:* one rule to teach. The alternative, `AS` only for the three kinds a suffix cannot write,
 leaves `FUNCTION Twice (n AS LONG) AS LONG` an error in a file where `AS LIST OF LONG` works.
@@ -411,6 +431,12 @@ functions.
   list or map variable with its type and marks it as a collection. `crates\dap\src\vars.rs`, `shown`, reads
   the pointer and the count from `qbr_list`'s memory; the offsets of the count are written into the symbol
   file by the code generator, as the offsets of `qbs` are.
+  *As built (task 6.3):* the symbol file needs no mark; the adapter knows a list or map by its type
+  (`LIST OF `, `MAP OF `). The count is a field of our own, `int64 count`, first in `qbr_list` and `qbr_map`,
+  kept by the helper's functions and read by `Count`. Reading `std::vector` from memory was dropped: libc++
+  lays a vector out by an ABI setting (`_LIBCPP_ABI_VECTOR_LAYOUT_SIZE_BASED`, `__vector/layout.h` of the
+  toolchain). The symbol file gives the field's offset as `layouts.collection.count`. A variable's own address
+  is its slot, as a member's is, so a null pointer shows `0 items`.
 - `vscode\syntaxes\qb64rust.tmLanguage.json`: the patterns of spec `editor/language-support`.
 
 ### D14. The other builds
@@ -418,6 +444,12 @@ functions.
 - **The value trace** (`crates\codegen-cpp\src\trace.rs`) writes a store into a list item as it writes a
   store into an array element, and an operation that changes a list as one line with the operation's name
   and the new count. The task reads how a whole-array assignment is traced today and follows it.
+  *As built (task 6.3):* the items of a list or map are one entry, `NAMES[]`, when they are numbers or
+  strings. The count is an entry of its own, `NAMES.COUNT` of type `LONG`, recorded after an operation, a
+  copy of the whole list, a call the list is passed to, and a copy of a record that holds one. The
+  operation's name stays in its `untraced` line (`ADD NAMES`), as a whole-array assignment's does. A store
+  into a place inside an item, and an item passed by reference, are an `untraced` line `item`. The hidden
+  list and counter of `FOR EACH` (named `0EACH…`) get no entry.
 - **Coverage, the call trace and the lints** need nothing: an operation is one statement or one expression.
   The lint `unused-variable` counts an operation as a use.
 - **The build cache** hashes the generated C++, which holds the header's text.
@@ -501,3 +533,7 @@ turns the extension on, or sits in a project whose settings have the group on, a
   the same (`verification\v85_e1_list_array`).
 - Whether the address sanitizer builds libqb in WSL without noise. If it does not, the memory program of
   D15 counts the helper's allocations and frees itself, with a counter compiled in for that test.
+  *Answered by task 4.5:* the counter was taken, not the sanitizer. It runs on Windows in the usual
+  verification run, with no build of its own in WSL. The helper counts the items it makes and frees and the
+  lists and maps; `verification\v85_e7_memory` reads the counts through a library header,
+  `verification\v85_lib\v85h.h`. It does not see a string a kind's functions leak inside an item.

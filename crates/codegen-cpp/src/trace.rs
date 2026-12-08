@@ -121,11 +121,36 @@ struct Entry {
     kind: Kind,
 }
 
+/// What an entry stands for at its path (design D14 of `lists-and-maps`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum At {
+    /// The variable, its elements or its member: `P.POS.X`, `A()`.
+    Place,
+    /// The items of the list or map there, all together: `NAMES[]`.
+    Items,
+    /// The number of items of the list or map there, after each statement that changes it: `NAMES.COUNT`.
+    Count,
+}
+
+/// Whether a store by name into `place` gets a record call. A store into an item gets one only where the item is
+/// a number or a variable-length string of a list or map that is itself no item; a store of a whole list or map,
+/// only where no index or key leads to it (its count is read again after the copy). The others are counted.
+pub(crate) fn traced_by_name(p: &Program, place: &Place) -> bool {
+    match p.place_ty(place) {
+        qb64rust_ir::collection_types!() => place.indexes().is_empty(),
+        Ty::User(_) | Ty::FixedStr(_) => !place.has_item(),
+        numeric_types!() | Ty::Str | Ty::Enum(_) => match place {
+            Place::Item { base, .. } => !base.has_item(),
+            Place::Var(_) | Place::Element { .. } | Place::Member { .. } => !place.has_item(),
+        },
+    }
+}
+
 /// The entries, sites, aliases and untraced stores numbered while the bodies are emitted.
 pub(crate) struct Entries<'a> {
     trace: &'a Trace,
     entries: Vec<Entry>,
-    index: HashMap<(VarId, Vec<MemberId>), usize>,
+    index: HashMap<(VarId, Vec<MemberId>, At), usize>,
     /// A site is a file and a line.
     sites: Vec<(u32, u32)>,
     site_index: HashMap<(u32, u32), usize>,
@@ -151,7 +176,7 @@ pub(crate) fn path(place: &Place) -> (VarId, Vec<MemberId>) {
             members.push(*member);
             (root, members)
         }
-        // A list's items are not traced yet (task 6.3 of `lists-and-maps`): the list stands for them.
+        // The list or map stands for its items: [`Entries::entry`] gives them an entry of their own.
         Place::Item { base, .. } => path(base),
     }
 }
@@ -204,9 +229,11 @@ fn procedure_of(p: &Program, v: VarId) -> Option<String> {
     }
 }
 
-/// A variable the lowering made (the limits of a `FOR`): it has no entry.
+/// A variable the lowering made (the limits of a `FOR`), or one the checker made, whose name starts with a digit
+/// (the list and the counter of a `FOR EACH`): it has no entry.
 fn is_temp(p: &Program, v: VarId) -> bool {
-    matches!(p.var(v).storage, Storage::Temp(_))
+    let var = p.var(v);
+    matches!(var.storage, Storage::Temp(_)) || var.name.starts_with(|c: char| c.is_ascii_digit())
 }
 
 impl<'a> Entries<'a> {
@@ -240,26 +267,52 @@ impl<'a> Entries<'a> {
     /// The entry of a place: its variable's, its array's or its member path's. `None` for a place of a variable the
     /// lowering made.
     pub(crate) fn entry(&mut self, p: &Program, place: &Place) -> Option<usize> {
-        let (root, members) = path(place);
-        self.entry_of(p, root, members)
+        match place {
+            Place::Item { base, .. } => {
+                let (root, members) = path(base);
+                self.entry_at(p, root, members, At::Items)
+            }
+            Place::Var(_) | Place::Element { .. } | Place::Member { .. } => {
+                let (root, members) = path(place);
+                self.entry_of(p, root, members)
+            }
+        }
     }
 
     /// The entry of a path ([`path`]).
     pub(crate) fn entry_of(&mut self, p: &Program, root: VarId, members: Vec<MemberId>) -> Option<usize> {
+        self.entry_at(p, root, members, At::Place)
+    }
+
+    /// The entry of what `at` says at a path: for [`At::Items`] and [`At::Count`] the path is a list's or a map's.
+    pub(crate) fn entry_at(&mut self, p: &Program, root: VarId, members: Vec<MemberId>, at: At) -> Option<usize> {
         if is_temp(p, root) {
             return None;
         }
-        if let Some(&k) = self.index.get(&(root, members.clone())) {
+        let key = (root, members, at);
+        if let Some(&k) = self.index.get(&key) {
             return Some(k);
         }
-        let ty = path_ty(p, root, &members);
+        let (root, members) = (key.0, &key.1);
+        let (mut name, ty) = (path_name(p, root, members), path_ty(p, root, members));
+        let ty = match at {
+            At::Place => ty,
+            At::Items => {
+                name.push_str("[]");
+                p.item_ty(ty)
+            }
+            At::Count => {
+                name.push_str(".COUNT");
+                Ty::I32
+            }
+        };
         self.entries.push(Entry {
-            name: path_name(p, root, &members),
+            name,
             ty: crate::debug::type_name(p, ty),
             procedure: procedure_of(p, root),
             kind: Kind::of(ty),
         });
-        self.index.insert((root, members), self.entries.len() - 1);
+        self.index.insert(key, self.entries.len() - 1);
         Some(self.entries.len() - 1)
     }
 
@@ -399,6 +452,19 @@ fn record(entry: usize, ty: Ty, read: Read, site: usize, after: bool) -> String 
     }
 }
 
+/// The C expression of the count of a list or map of type `ty` whose pointer is `ptr`; 0 where its storage is not
+/// made yet.
+fn count_of(ty: Ty, ptr: &str) -> String {
+    let word = match ty {
+        Ty::List(_) => "list",
+        Ty::Map(_) => "map",
+        numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+            unreachable!("the count of {ty:?}")
+        }
+    };
+    format!("(({ptr})?qbr_{word}_count({ptr}):0)")
+}
+
 impl Emitter<'_> {
     /// The site of the statement being emitted.
     fn trace_site(&mut self) -> usize {
@@ -414,6 +480,26 @@ impl Emitter<'_> {
         let entry = self.trace.as_mut()?.entry(p, place)?;
         let site = self.trace_site();
         Some(record(entry, p.place_ty(place), read, site, false))
+    }
+
+    /// The record call of the count of the list or map at `place` after a statement that changed it, read through
+    /// `ptr`, its `qbr_list*` or `qbr_map*` (a C expression that evaluates nothing). `None` in a build without the
+    /// option, for a variable the lowering made, and for one reached through an item or an index.
+    pub(crate) fn trace_count(&mut self, place: &Place, ptr: &str) -> Option<String> {
+        if place.has_item() || !place.indexes().is_empty() {
+            return None;
+        }
+        let p = self.p;
+        let (root, members) = path(place);
+        let entry = self.trace.as_mut()?.entry_at(p, root, members, At::Count)?;
+        let site = self.trace_site();
+        Some(record(
+            entry,
+            Ty::I32,
+            Read::Value(&count_of(p.place_ty(place), ptr)),
+            site,
+            false,
+        ))
     }
 
     /// [`Self::trace_store`] of an element of an array variable at the flat position `flat`, read where the store
@@ -548,7 +634,8 @@ impl Emitter<'_> {
                 Inside::Stored(what) => Some(what),
                 Inside::Passed { .. } => None,
             };
-            if m.dynamic || p.is_mem(m.ty) || (m.is_array() && stored.is_none()) {
+            let colls = matches!(m.ty, qb64rust_ir::collection_types!());
+            if m.dynamic || p.is_mem(m.ty) || (m.is_array() && (stored.is_none() || colls)) {
                 // Not read: a counter of the statement.
                 let name = path_name(p, root, &members);
                 let procedure = procedure_of(p, root);
@@ -582,6 +669,16 @@ impl Emitter<'_> {
                     lines.push(record(entry, m.ty, Read::Addr(&element), site, after));
                 }
                 lines.push("}".into());
+            } else if colls {
+                // A list or map member: its count (design D14 of `lists-and-maps`).
+                if let Some(entry) = self
+                    .trace
+                    .as_mut()
+                    .and_then(|t| t.entry_at(p, root, members, At::Count))
+                {
+                    let ptr = format!("(*({}*)({at}+{offset}))", c_type(m.ty));
+                    lines.push(record(entry, Ty::I32, Read::Value(&count_of(m.ty, &ptr)), site, after));
+                }
             } else if let Ty::User(_) = m.ty {
                 self.trace_value(
                     (root, &members, top),
@@ -820,8 +917,18 @@ impl Emitter<'_> {
             let (root, members) = match arg {
                 Arg::Ref(place) => path(place),
                 Arg::Array(array) => array_path(array),
-                // An item is passed as a copy in a block of its own: the trace does not record it yet (task 6.3).
-                Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Null => continue,
+                // An item is passed as a copy in a block of its own and stored back after the call: counted.
+                Arg::Item(place) => {
+                    let (root, members) = path(place);
+                    if !is_temp(p, root) {
+                        let name = path_name(p, root, &members);
+                        let procedure = procedure_of(p, root);
+                        let t = self.trace.as_mut().expect("a value-trace build");
+                        lines.push(t.untraced(site, "item", Some((&name, procedure.as_deref()))));
+                    }
+                    continue;
+                }
+                Arg::Temp(..) | Arg::Value(_) | Arg::Null => continue,
             };
             if is_temp(p, root) {
                 continue;
@@ -830,6 +937,15 @@ impl Emitter<'_> {
                 Arg::Ref(place) if !place.has_element() => {
                     let ty = p.place_ty(place);
                     if p.is_mem(ty) {
+                        continue;
+                    }
+                    if let qb64rust_ir::collection_types!() = ty {
+                        // A list or map passed: its count, read again (design D14 of `lists-and-maps`).
+                        let ptr = self.coll_ptr(place);
+                        let t = self.trace.as_mut().expect("a value-trace build");
+                        if let Some(entry) = t.entry_at(p, root, members, At::Count) {
+                            lines.push(record(entry, Ty::I32, Read::Value(&count_of(ty, &ptr)), site, true));
+                        }
                         continue;
                     }
                     if let Ty::User(_) = ty {
@@ -906,9 +1022,19 @@ impl Emitter<'_> {
                 Store::Bulk(Target::Array(array)) => Some(array_path(array)),
                 Store::Bulk(Target::Place(place)) => Some(path(place)),
                 Store::Address => None,
+                // A store into a place in an item, or of a list reached through an index: counted.
+                Store::ByName(Target::Place(place)) if !traced_by_name(p, place) => Some(path(place)),
                 Store::ByName(_) | Store::Whole(_) | Store::Call { .. } => continue,
             };
-            let what = untraced_what(p, op);
+            // A variable with no entry, such as the hidden list of a `FOR EACH` emptied after the loop: not counted.
+            if into.as_ref().is_some_and(|(root, _)| is_temp(p, *root)) {
+                continue;
+            }
+            let what = if matches!(store, Store::ByName(Target::Place(place)) if place.has_item()) {
+                "item".to_string()
+            } else {
+                untraced_what(p, op)
+            };
             let into = into.as_ref().map(|(root, members)| (*root, members.as_slice()));
             out.extend(self.trace_untraced(&what, into));
         }
@@ -925,7 +1051,7 @@ impl Emitter<'_> {
                     // `_MEMGET` into the characters of a string reached through an index is not read back
                     // ([`Self::trace_held`]).
                     let unread = matches!(op, Op::MemGet { .. }) && p.place_ty(place) == Ty::Str && place.has_element();
-                    !is_temp(p, place.root()) && !unread
+                    !is_temp(p, place.root()) && !unread && traced_by_name(p, place)
                 }
                 Store::ByName(Target::Array(_)) => false,
                 // A variable the lowering made has no entry, as for a store by name.

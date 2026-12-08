@@ -752,6 +752,55 @@ fn rewrites_give_the_same_cpp() {
     );
 }
 
+/// The programs of lists and maps (`verification\v85_*.bas` whose first line turns `COLLECTIONS` on), formatted
+/// with the defaults, compile to the C++ they compiled to before, line numbers masked (task 6.1 of OpenSpec change
+/// `lists-and-maps`). QB64pe rejects them, so no recording of the oracle holds them.
+#[test]
+fn collections_format_to_the_same_cpp() {
+    let dir = repo().join("verification");
+    let root = repo().join("tests/upstream/root");
+    let mut names: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            let name = p.file_name().unwrap().to_string_lossy();
+            name.starts_with("v85_") && name.ends_with(".bas")
+        })
+        .collect();
+    names.sort();
+    let mut checked = 0;
+    let mut failures = Vec::new();
+    for path in names {
+        let bytes = std::fs::read(&path).unwrap();
+        let first = bytes.split(|&b| b == b'\n').next().unwrap_or_default();
+        if !(first.starts_with(b"$EXTENSIONS:") && show_bytes(first).contains("COLLECTIONS")) {
+            continue;
+        }
+        let display = path.to_string_lossy().into_owned();
+        let load = |b: Vec<u8>| frontend_with(&display, b, |file| Box::new(FileLoader::new(&root, file, &path)));
+        let fe = load(bytes);
+        if fe.has_errors() {
+            continue;
+        }
+        let formatted = load(format_program(&fe, &Settings::default(), true));
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        if formatted.has_errors() {
+            failures.push(format!(
+                "{name}: the formatted text does not compile: {}",
+                first_error(&formatted)
+            ));
+        } else if cpp_dump(&fe) != cpp_dump(&formatted) {
+            failures.push(format!(
+                "{name}: {}",
+                first_line_changed(&cpp_dump(&fe), &cpp_dump(&formatted))
+            ));
+        }
+        checked += 1;
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(checked >= 15, "only {checked} programs of lists and maps were found");
+}
+
 /// The rewritten forms measured with the old compiler (spec `testing/format-oracle`, "The rewritten forms measured
 /// with the old compiler"): each packed program `verification\v72_<form>.bas` formatted with both rewrites is the
 /// text of `v72_<form>_r.bas`, and with `BlockIf` alone that of `v72_<form>_b.bas` where there is one. QB64pe prints

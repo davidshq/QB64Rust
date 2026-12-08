@@ -2061,6 +2061,10 @@ impl Server {
                 .map(|p| {
                     position(p.text_document_position_params.position).and_then(|(ix, (file, at))| {
                         let (id, _) = ix.index.entry_near(file, at)?;
+                        // An operation of a list or a map has no definition: its first use is no declaration.
+                        if ix.index.entries[id].kind == crate::index::EntryKind::Operation {
+                            return None;
+                        }
                         let span = ix.index.entries[id].def;
                         let uri = ix.analysis.info(span.file).uri.clone();
                         Some(GotoDefinitionResponse::Scalar(Location::new(

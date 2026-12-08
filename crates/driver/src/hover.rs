@@ -41,7 +41,11 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 enums.insert(e, i);
                 enum_names.insert(e, text(s.def));
             }
-            SymbolKind::Label(_) | SymbolKind::Const(_) | SymbolKind::EnumMember(..) | SymbolKind::Module(_) => {}
+            SymbolKind::Label(_)
+            | SymbolKind::Const(_)
+            | SymbolKind::EnumMember(..)
+            | SymbolKind::Module(_)
+            | SymbolKind::CollOp(..) => {}
         }
     }
     let enum_name = |e: EnumId| enum_names.get(&e).cloned().unwrap_or_else(|| p.enum_of(e).name.clone());
@@ -217,6 +221,27 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 let detail = format!("```qb64\n{line}\n```\nThe module of `{file}`. {exports}");
                 (EntryKind::Module, detail, None, false, None)
             }
+            // Its form with the types of the place's items and keys, and what it does (spec `editor/language-server`,
+            // "Collections in hover").
+            SymbolKind::CollOp(op, ty) => {
+                use qb64rust_builtins::collections::{Owner, find_op, op_name};
+                let (owner, key, item) = match ty {
+                    Ty::List(id) => (Owner::List, None, p.list_item(id)),
+                    Ty::Map(id) => {
+                        let (k, v) = p.map_types(id);
+                        (Owner::Map, Some(k), v)
+                    }
+                    _ => unreachable!("an operation's place is a list or a map"),
+                };
+                let row = find_op(owner, op_name(op)).expect("each operation has a row of its owner");
+                let typed = |word: &str, t: Ty| format!("{word} AS {}", ty_name(t));
+                let mut form = row.form.replacen("value", &typed("value", item), 1);
+                if let Some(k) = key {
+                    form = form.replacen("key", &typed("key", k), 1);
+                }
+                let detail = format!("```qb64\n{form}\n```\n{}", row.doc);
+                (EntryKind::Operation, detail, None, false, None)
+            }
         };
         let ty = match s.kind {
             SymbolKind::Var(v) => {
@@ -236,7 +261,11 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 }
             }
             SymbolKind::EnumMember(e, _) => enum_name(e),
-            SymbolKind::Label(_) | SymbolKind::Type(_) | SymbolKind::Enum(_) | SymbolKind::Module(_) => String::new(),
+            SymbolKind::Label(_)
+            | SymbolKind::Type(_)
+            | SymbolKind::Enum(_)
+            | SymbolKind::Module(_)
+            | SymbolKind::CollOp(..) => String::new(),
         };
         entries.push(Entry {
             kind,

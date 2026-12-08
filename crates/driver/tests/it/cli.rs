@@ -683,6 +683,89 @@ fn module_program_other_builds() {
     );
 }
 
+/// A program with lists and a map in the other builds (task 6.3 of `lists-and-maps`, design D14). With
+/// `--coverage` an operation is one statement. The value trace records an item store under `NAMES[]` and
+/// `AGES[]`, the count after each operation under `NAMES.COUNT` and `T.MEMBERS.COUNT`, and each operation as an
+/// `untraced` line with its name; the hidden list and counter of a `FOR EACH` have no entry. The call trace's
+/// stack names the FUNCTION a missing item stops in. A debug build steps line by line with `lldb`.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn collection_program_other_builds() {
+    let d = scratch("collection-builds");
+    let program = "$EXTENSIONS:COLLECTIONS\n$CONSOLE:ONLY\nTYPE Team\n    members AS LIST OF STRING\nEND TYPE\n\
+                   DIM names AS LIST OF STRING, ages AS MAP OF STRING TO LONG, t AS Team\n\
+                   names.Add \"a\"\nnames.Add \"b\"\nnames[1] = \"c\"\nages[\"x\"] = 3\nt.members.Add \"m\"\n\
+                   FOR EACH s$ IN names: PRINT s$;: NEXT\nPRINT ages[\"x\"]; t.members.Count; Twice(names)\nSYSTEM\n\
+                   FUNCTION Twice (x AS LIST OF STRING)\n    Twice = x.Count * 2\nEND FUNCTION\n";
+    std::fs::write(d.join("p.bas"), program).unwrap();
+    let exe = d.join("p.exe");
+    let want = "ac 3  1  4 \n";
+    let counts = d.join("c.txt");
+    let build = |args: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(args);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{args:?}: {}", stdout(&o));
+    };
+    build(&["--coverage"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64RUST_COVERAGE", &counts),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let record = text(&std::fs::read(&counts).unwrap()).replace("\r\n", "\n");
+    for line in ["0\t7\t1\t1\t", "0\t9\t1\t1\t", "0\t10\t1\t1\t", "0\t11\t1\t1\t"] {
+        assert!(record.lines().any(|l| l == line), "{line:?} in {record}");
+    }
+    build(&["--trace-values"]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, want);
+    assert_eq!(
+        trace_entry(&record, "NAMES.COUNT", "LONG", "-"),
+        ["2 0 2 0 1 2", "1 0:7 1", "1 0:8 2"]
+    );
+    assert_eq!(
+        trace_entry(&record, "NAMES[]", "STRING", "-"),
+        ["1 0 1 0 1 1", "1 0:9 \"c\""]
+    );
+    assert_eq!(trace_entry(&record, "AGES[]", "LONG", "-"), ["1 0 1 0 3 3", "1 0:10 3"]);
+    assert_eq!(
+        trace_entry(&record, "T.MEMBERS.COUNT", "LONG", "-"),
+        ["1 0 1 0 1 1", "1 0:11 1"]
+    );
+    assert_eq!(
+        trace_lines(&record, "untraced"),
+        ["0 7 1 ADD NAMES -", "0 8 1 ADD NAMES -", "0 11 1 ADD T.MEMBERS -"]
+    );
+    assert!(!record.contains("EACH"), "{record}");
+    // A missing item, with the call stack.
+    std::fs::write(d.join("p.bas"), program.replace("x.Count * 2", "LEN(x[5])")).unwrap();
+    build(&["--call-trace"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64PE_NOPROMPT", "continue"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    let err = text(&r.stderr).replace("\r\n", "\n");
+    assert!(
+        err.contains("Call stack:\n  FUNCTION Twice (p.bas:16)\n  Main module (p.bas:13)\n"),
+        "{err}"
+    );
+    let exe = debug_build(&d, "colls", program);
+    // The first `next` after the breakpoint stops again on its line, at `colls.bas:7:13`, a row of the line with a
+    // column (`SOMEDAY.md`). Each line reached by a step is one stop.
+    let mut commands = vec!["breakpoint set -f colls.bas -l 7", "run"];
+    commands.extend(["next"; 7]);
+    let out = support::lldb(&exe, &commands);
+    let mut lines = vec!["QBMAIN colls.bas:7:1".to_string(), "QBMAIN colls.bas:7:13".to_string()];
+    lines.extend((8..=13).map(|l| format!("QBMAIN colls.bas:{l}:1")));
+    assert_eq!(stops(&out), lines, "{out}");
+}
+
 /// A module program built for the wasm target and run by Node (task 3.8 of `modules`, design D12) prints what the
 /// desktop build prints. Needs the Emscripten SDK; without it the test says so and passes.
 #[test]
@@ -5439,6 +5522,60 @@ fn dap_stack_variables_evaluate_set() {
     dap.event("exited");
     let out = dap_output(&mut dap);
     assert!(out.contains(" 52 "), "42 + 10 printed: {out:?}");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// "A list or a map in the variables view" (task 6.3 of `lists-and-maps`, design D13): a list of two items and a
+/// map of none show their type and count with no children, and so does a record's member that is a list, also in
+/// a record nothing has stored into. `evaluate` answers the same.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_lists_and_maps() {
+    use serde_json::json;
+    let d = scratch("dap-colls");
+    let program = "$EXTENSIONS:COLLECTIONS\n$CONSOLE:ONLY\nTYPE Team\n    members AS LIST OF STRING\nEND TYPE\n\
+                   DIM names AS LIST OF STRING, ages AS MAP OF STRING TO LONG, t AS Team, u AS Team\n\
+                   names.Add \"a\": names.Add \"b\"\nt.members.Add \"m\"\nPRINT names.Count\nSYSTEM\n";
+    let exe = debug_build(&d, "colls", program);
+    let mut dap = dap_launch(&exe, &[], &[9], json!({}));
+    let (s, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("breakpoint", 9));
+    let frames = dap_frames(&mut dap, &s);
+    let scopes = dap.ok("scopes", json!({"frameId": frames[0].2}));
+    let main = dap_vars(&mut dap, &scopes["scopes"][1]["variablesReference"]);
+    let get = |n: &str| {
+        main.iter()
+            .find(|v| v.0 == n)
+            .unwrap_or_else(|| panic!("{n}: {main:?}"))
+            .clone()
+    };
+    assert_eq!(
+        get("NAMES"),
+        ("NAMES".into(), "2 items".into(), "LIST OF STRING".into(), 0)
+    );
+    assert_eq!(
+        get("AGES"),
+        ("AGES".into(), "0 items".into(), "MAP OF STRING TO LONG".into(), 0)
+    );
+    for (record, count) in [("T", "1 item"), ("U", "0 items")] {
+        let members = dap_vars(&mut dap, &json!(get(record).3));
+        assert_eq!(
+            members,
+            [("MEMBERS".into(), count.into(), "LIST OF STRING".into(), 0)],
+            "{record}"
+        );
+    }
+    let ev = |dap: &mut support::dap::Dap, e: &str| {
+        dap.request(
+            "evaluate",
+            json!({"expression": e, "frameId": frames[0].2, "context": "hover"}),
+        )
+    };
+    assert_eq!(ev(&mut dap, "names")["body"]["result"], "2 items");
+    assert_eq!(ev(&mut dap, "t.members")["body"]["result"], "1 item");
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
     dap.ok("disconnect", json!({}));
     assert_eq!(dap.finish().code(), Some(0));
 }

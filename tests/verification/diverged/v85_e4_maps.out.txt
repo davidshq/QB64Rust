@@ -27,6 +27,7 @@ count 3  7
  2 
  4  2 
  21 Rex 3 
+ 9  3 
 err 9 erl 60 
 has 0  21 
 err 9 erl 70 

@@ -14,6 +14,11 @@ with `CALL name(args)` or `name args`; a FUNCTION in an expression, and inside i
 result.
 <!-- src: language/procedures "Procedure definitions"; language/procedures "Calls"; tests\reference\examples\call_1 -->
 
+A FUNCTION's type is its name's suffix. With the language extension `COLLECTIONS` it may instead be written after
+the parameter list, as `FUNCTION Pair (a AS STRING, b AS STRING) AS LIST OF STRING`, with any type a variable may
+have, a `TYPE`, a list and a map included ([FUNCTION](../entries/function.md)).
+<!-- src: language/collections "A FUNCTION's result written with AS"; verification\v85_f1_function_results -->
+
 `DECLARE SUB` and `DECLARE FUNCTION` lines are accepted and change nothing; calls are checked against the definition.
 <!-- src: language/procedures "DECLARE lines" -->
 

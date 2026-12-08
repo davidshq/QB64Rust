@@ -899,7 +899,8 @@ pub(crate) fn for_block(p: &mut Parser) {
 
 /// `FOR EACH var IN name`, the body and its `NEXT`, as a `ForBlock` whose header is a `ForEachHeader` (design D5 of
 /// `extensions-switch-enum`). Its `NEXT` closes it as it closes a `FOR`; `sema` checks the names. At `FOR`, with
-/// `EACH`, a name and `IN` after it.
+/// `EACH`, a name and `IN` after it. With `COLLECTIONS` on, an expression stands after `IN`: a list or a map, or
+/// an enum's name (design D9 of `lists-and-maps`).
 pub(crate) fn for_each_block(p: &mut Parser) {
     p.start_node(ForBlock);
     let span = p.current_span();
@@ -908,7 +909,11 @@ pub(crate) fn for_each_block(p: &mut Parser) {
     p.bump(); // EACH
     name_ref(p);
     p.bump(); // IN
-    if p.at(Ident) {
+    if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
+        if !expr(p) {
+            p.rest_into_error_node();
+        }
+    } else if p.at(Ident) {
         name_ref(p);
     } else {
         p.syntax_error("expected an enum's name after `IN`");

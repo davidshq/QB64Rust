@@ -675,12 +675,13 @@ impl<'a> Parser<'a, '_> {
             blocks::enum_block(self);
             return true;
         } else if self.at_word("FOR")
-            && self.enum_word().is_some()
+            && (self.enum_word().is_some() || self.extensions.is_on(qb64rust_base::extensions::Feature::Collections))
             && self.nth_is_word(1, "EACH")
             && self.nth(2) == Some(Ident)
             && self.nth_is_word(3, "IN")
         {
-            // `FOR EACH c IN Hue` (design D5 of `extensions-switch-enum`). `FOR each = 1 TO 3` is still a `FOR`.
+            // `FOR EACH c IN Hue` (design D5 of `extensions-switch-enum`), and with `COLLECTIONS` on `FOR EACH n IN
+            // names` (design D9 of `lists-and-maps`). `FOR each = 1 TO 3` is still a `FOR`.
             blocks::for_each_block(self);
             return true;
         } else if self.at_word("FOR") {

@@ -34,6 +34,11 @@ pub enum SymbolKind {
     /// [`crate::Program::module_names`]: defined by the name of its `MODULE` line or by the alias of its `IMPORT`
     /// line, referenced by the module's name in an `IMPORT` line and by the part before the dot of `Words.Tidy$`.
     Module(u32),
+    /// An operation of a list or a map type (design D13 of `lists-and-maps`): the part after the dot of `names.Add`
+    /// or `grid[0].Count`, with the type of the place before the dot. Every use of one operation of one type is a
+    /// reference of one symbol, which no line defines: its "definition" is its first use, which go to definition
+    /// does not offer.
+    CollOp(crate::CollOp, crate::Ty),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -230,6 +235,10 @@ pub fn dump_symbols(p: &Program, map: &SourceMap) -> String {
                     String::new()
                 };
                 write!(out, "Module {}{alias} def {}", n.name, pos(s.def)).unwrap();
+            }
+            SymbolKind::CollOp(op, ty) => {
+                let name = qb64rust_builtins::collections::op_name(op);
+                write!(out, "CollOp {name} of {} def {}", p.type_name(ty), pos(s.def)).unwrap();
             }
         }
         let refs: Vec<String> = s.refs.iter().map(|&r| pos(r)).collect();

@@ -752,6 +752,7 @@ impl Checker<'_> {
                 // Beside an array typed by `DIM … AS` the plain scalar is a variable of its own, of the default type
                 // (measured, `verification\v48_a_scalar_array`, `v30_x67`, `v18_d_index_none`).
                 self.reserved(t, &key.0, suffix)?;
+                self.result_head(t, &key.0)?;
                 if self.settings.explicit {
                     return Err(self.undeclared(t, ty));
                 }
@@ -765,6 +766,30 @@ impl Checker<'_> {
         self.note_var_name(&name, storage, t);
         self.stmt.names.push((SymbolKind::Var(id), t.span));
         Ok(id)
+    }
+
+    /// The error for a new dotted variable whose name before the first dot is a FUNCTION's with a record, list or
+    /// map result (`Origin.x`, `Pair.Count` outside the FUNCTION): spec `language/collections`, "An operation is
+    /// used on a place". Such a FUNCTION is new with `COLLECTIONS`, so no older program has the name.
+    fn result_head(&mut self, t: Tok, name: &str) -> R<()> {
+        let Some(head) = name.split_once('.').map(|(h, _)| h) else {
+            return Ok(());
+        };
+        let Some(&p) = self.procs_by_name.get(head) else {
+            return Ok(());
+        };
+        if !matches!(
+            self.prog.proc(p).kind,
+            ProcKind::Function(Ty::User(_) | crate::collection_types!())
+        ) {
+            return Ok(());
+        }
+        let shown = show_bytes(self.text(t.span));
+        let head = shown.split('.').next().unwrap_or_default().trim_end();
+        let msg = format!(
+            "`{shown}`: `{head}` is a FUNCTION whose result is taken whole: store it in a variable first (`x = {head}`)"
+        );
+        Err(self.error(t.span, msg))
     }
 
     /// An assignment target: a variable, or inside `FUNCTION f` the name `f` (with or without its suffix), which
@@ -910,7 +935,8 @@ impl Checker<'_> {
             };
             if crate::owns_heap(&self.prog.types, ty) && by == Declarer::Common {
                 // Design D4 of `lists-and-maps`: `COMMON` passes bytes, which a list's are not.
-                return Err(self.error(name_tok.span, "a list or a map cannot be in `COMMON`"));
+                let msg = self.heap_error("COMMON", ty, "has no bytes to pass");
+                return Err(self.error(name_tok.span, msg));
             }
             if by == Declarer::Common && crate::owns_desc(&self.prog.types, ty) {
                 // Measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays", for
@@ -959,7 +985,8 @@ impl Checker<'_> {
             if let (true, Some(plain_ty), false) = (suffix.is_none(), typed_plain, typed) {
                 if by == Declarer::Common && crate::owns_heap(&self.prog.types, plain_ty) {
                     // Design D4 of `lists-and-maps`, as above: `COMMON names` of a list declared earlier.
-                    return Err(self.error(name_tok.span, "a list or a map cannot be in `COMMON`"));
+                    let msg = self.heap_error("COMMON", plain_ty, "has no bytes to pass");
+                    return Err(self.error(name_tok.span, msg));
                 }
                 // The name still refers to the typed variable.
                 let id = self.scope().vars[&(name.clone(), plain_ty)];

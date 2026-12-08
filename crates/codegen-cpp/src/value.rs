@@ -371,7 +371,13 @@ impl Emitter<'_> {
                     // An item passed: the result is held while the items are stored back.
                     self.pass += 1;
                     let r = format!("pass{}", self.pass);
-                    self.pass_decls.push(format!("{} {r};\n", c_type(v.ty)));
+                    // A record result is the block the FUNCTION made (`store_result` in `stmt.rs`).
+                    let ty = if matches!(v.ty, Ty::User(_)) {
+                        "void*".to_string()
+                    } else {
+                        c_type(v.ty).to_string()
+                    };
+                    self.pass_decls.push(format!("{ty} {r};\n"));
                     format!("({r}={call},{},{r})", backs.join(","))
                 }
             }

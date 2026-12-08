@@ -112,7 +112,10 @@ FOR i = 1 TO 20
     pets["k" + LTRIM$(STR$(i))] = pets["a"]
 NEXT
 PRINT pets.Count; pets["k20"].nm; pets["k20"].age
-60 pets["new"] = pets["missing"]: PRINT "has"; pets.Has("new"); pets.Count
+' A member stored through a map's item changes the record in the map.
+pets["k20"].age = 9
+PRINT pets["k20"].age; pets["a"].age
+60pets["new"] = pets["missing"]: PRINT "has"; pets.Has("new"); pets.Count
 70 ages["new"] = ages["missing"]: PRINT "has"; ages.Has("new")
 SYSTEM
 

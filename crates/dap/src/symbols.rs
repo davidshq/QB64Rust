@@ -125,6 +125,8 @@ pub struct Layouts {
     pub qbs_len: u64,
     pub qbs_len_size: u64,
     pub float_element_size: u64,
+    /// The byte offset of the count in a `qbr_list` or `qbr_map`; `None` in a file written before lists.
+    pub collection_count: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -324,6 +326,10 @@ impl Symbols {
             qbs_len: number(q, "len", "the qbs layout")?,
             qbs_len_size: number(q, "len_size", "the qbs layout")?,
             float_element_size: number(l, "float_element_size", "the layouts")?,
+            collection_count: l
+                .get("collection")
+                .map(|c| number(c, "count", "the collection layout"))
+                .transpose()?,
         };
         let by_c_name = procedures
             .iter()

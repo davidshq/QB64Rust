@@ -860,7 +860,23 @@ block, which ends the program.
   an index found once although the SUB changes its variable, an item the SUB removes (error 9 at the call's
   line), and a missing index (the SUB not entered). `e6`: an array of lists through `REDIM`, `REDIM
   _PRESERVE`, `ERASE` and an array parameter, a local one new on each call, a record with a list member
-  copied and as a list's item, and `ToArray` and `FromArray` of a list of lists.
+  copied and as a list's item, and `ToArray` and `FromArray` of a list of lists; a static array of lists and
+  of maps with `ERASE`, an element assigned, read, passed and swapped whole, an array of records with a list
+  member, and a whole-array assignment. `e7`: memory, by the helper's counters read through
+  `v85_lib\v85h.h`: 200 rounds of lists and maps of strings, records and nested lists made, copied, passed
+  and freed leave no item, list or map behind; each failed read under `RESUME NEXT` leaves one zero item.
+  `e8`: `FOR EACH` over a list's items and a map's keys, over `Keys`, a literal, an item and a member; items
+  added in the body do not lengthen the loop, the variable is a copy, an empty list leaves it as it was, `EXIT
+  FOR`, nested loops, a list of records and of lists, and the loop in a SUB called twice. `e9`: its array
+  twin for "A list's items", recorded with QB64pe: the same three lines. `f1`: a FUNCTION's result written
+  with `AS`: a list, a record (with and without a list member), a number, a `STRING` and a map; each call's
+  result is new; a result in an assignment, an item, an element, as an argument and after `IN` (called
+  once); `EXIT FUNCTION` and a recursive FUNCTION; 200 rounds of results in a SUB leave nothing behind.
+  `f2`: its twin in plain QB64, recorded with QB64pe: a SUB that fills an array parameter for the list, a
+  suffix for the number and the string; the same four lines. `f3`: lists in a module, `v85_mod\words.bas`:
+  an exported FUNCTION that returns a list, an exported list variable changed and read with the module's
+  name before it (`Words.seen.Add`, `Words.seen.Count`), a list of the module's exported `TYPE`, and `FOR
+  EACH` over an exported FUNCTION's result.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

@@ -195,6 +195,7 @@ fn check_once(
         redim_found: Vec::new(),
         call_args: Vec::new(),
         coll_hint: None,
+        whole_result: None,
         encodings: file_encodings(map, program),
         namespaces: modules::Namespaces::new(program),
     };
@@ -741,6 +742,9 @@ struct Checker<'a> {
     /// The operand whose whole list or map gets a hint of its own in the error ([`Checker::load`]): an item of
     /// `PRINT` or `WRITE`, a side of a comparison, `LEN`'s argument (design D11 of `lists-and-maps`).
     coll_hint: Option<(Span, collections::CollHint)>,
+    /// The span of the call whose record, list or map result is taken whole: the value of an assignment, an
+    /// argument, the list after `IN` (design D10 of `lists-and-maps`). Any other such call is an error.
+    whole_result: Option<Span>,
     /// The encoding of each file of the program (OpenSpec change `utf8-source`, design D2).
     encodings: HashMap<FileId, FileEncoding>,
     map: &'a SourceMap,
@@ -1150,8 +1154,8 @@ impl Checker<'_> {
         self.error(t.span, msg)
     }
 
-    /// The error of an `AS` clause after a name with a type suffix, at the clause: in `DIM`, `SHARED`, a parameter
-    /// and a `FUNCTION`'s header. Measured also for a `TYPE` (`DIM p& AS pt`: "DIM: Expected ,",
+    /// The error of an `AS` clause after a name with a type suffix, at the clause: in `DIM`, `SHARED` and a
+    /// parameter. Measured also for a `TYPE` (`DIM p& AS pt`: "DIM: Expected ,",
     /// `v18_h_dim_type_suffix`).
     fn suffix_and_as(&mut self, a: ast::AsClause) -> Failed {
         self.error(a.node().span(), "a name with a type suffix cannot have an `AS` clause")
@@ -2379,7 +2383,12 @@ impl Checker<'_> {
                     return Err(self.error(value_node.node().span(), msg));
                 }
                 None => {
-                    self.expr(value_node)?;
+                    let value = self.value_or_result(value_node)?;
+                    if value.ty == ty {
+                        // A FUNCTION's record result (design D10 of `lists-and-maps`), moved into the place.
+                        self.push(node, StmtKind::Assign { place, value });
+                        return Ok(());
+                    }
                     return Err(self.error(
                         value_node.node().span(),
                         "a `TYPE` variable takes only a value of its `TYPE`",

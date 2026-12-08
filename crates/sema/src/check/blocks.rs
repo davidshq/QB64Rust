@@ -8,10 +8,26 @@ use crate::{
     BinOp, Branch, Case, CaseItem, Expr, ExprKind, LoopKind, LoopTest, PLACE_ONLY_UNREACHABLE, Place, Stmt, StmtKind,
     SymbolKind, TestAt, Ty,
 };
+use qb64rust_base::extensions::Feature;
 use qb64rust_base::show_bytes;
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::{Node, Tok};
+
+/// What a `FOR EACH` loops over.
+enum EachOver {
+    /// An enum's members.
+    Enum(crate::EnumId),
+    /// A list's items or a map's keys (design D9 of `lists-and-maps`): the statements that fill the hidden list
+    /// `hidden`, read by the hidden counter `counter`, and the store of an item into the variable that starts
+    /// each pass.
+    Items {
+        prelude: Vec<StmtKind>,
+        hidden: crate::VarId,
+        counter: crate::VarId,
+        first: Box<StmtKind>,
+    },
+}
 
 impl<'a> Checker<'a> {
     /// A block statement the walk gives as a statement (a single-line `IF`, `TYPE`, `DECLARE LIBRARY`, a
@@ -308,7 +324,7 @@ impl<'a> Checker<'a> {
         };
         let end_at = next.map(|n| first_token_span(n.node()));
         let end_line = end_at.map_or(0, |s| self.line(s));
-        let Some(((var, name), id)) = parts else {
+        let Some(((var, name), over)) = parts else {
             return;
         };
         if let Some(next) = next
@@ -327,6 +343,63 @@ impl<'a> Checker<'a> {
             }
         }
         let span = h.node().span();
+        let id = match over {
+            EachOver::Enum(id) => id,
+            EachOver::Items {
+                prelude,
+                hidden,
+                counter,
+                first,
+            } => {
+                // `hidden = <list>`, a `FOR` of the counter from 0 to the count less 1 whose first statement stores
+                // the item into the variable, then the hidden list emptied.
+                for kind in prelude {
+                    self.push(b.node(), kind);
+                }
+                let stmt = Stmt {
+                    span,
+                    line: self.line(span),
+                    include_line: self.include_line(h.node()),
+                    checked: self.at.checking,
+                    kind: *first,
+                };
+                body.insert(0, stmt);
+                let i32_of = |kind| Expr {
+                    span,
+                    ty: Ty::I32,
+                    qb: Ty::I32,
+                    kind,
+                };
+                let count = i32_of(ExprKind::CollOp {
+                    place: Box::new(Place::Var(hidden)),
+                    op: crate::CollOp::Count,
+                    args: Vec::new(),
+                });
+                let end = i32_of(ExprKind::Binary {
+                    op: BinOp::Sub,
+                    lhs: Box::new(count),
+                    rhs: Box::new(i32_of(ExprKind::Int(1))),
+                });
+                let kind = StmtKind::For {
+                    var: Place::Var(counter),
+                    temp: for_temp(Ty::I32),
+                    start: i32_of(ExprKind::Int(0)),
+                    end,
+                    step: None,
+                    body,
+                    end_line,
+                    end_at,
+                };
+                self.push(b.node(), kind);
+                let clear = StmtKind::CollOp {
+                    place: Place::Var(hidden),
+                    op: crate::CollOp::Clear,
+                    args: Vec::new(),
+                };
+                self.push(b.node(), clear);
+                return;
+            }
+        };
         let storage = match self.cur {
             Some(p) => self.local_storage(p),
             None => crate::Storage::Main,
@@ -404,18 +477,39 @@ impl<'a> Checker<'a> {
     }
 
     /// `FOR EACH c IN Hue`: the variable `c`, a scalar variable of the enum, and the enum (spec `language/enums`,
-    /// "A variable of another type").
-    fn for_each_header(&mut self, h: ast::ForEachHeader) -> R<((Place, Tok), crate::EnumId)> {
+    /// "A variable of another type"). With `COLLECTIONS` on, `FOR EACH n IN names`: a list or a map
+    /// ([`Self::for_each_items`]).
+    fn for_each_header(&mut self, h: ast::ForEachHeader) -> R<((Place, Tok), EachOver)> {
         let span = h.node().span();
-        let enum_tok = self.need(h.enum_name().and_then(|n| n.name()), span)?;
-        let upper = show_bytes(self.text(enum_tok.span)).to_ascii_uppercase();
-        let Some(id) = self.enum_named(&upper) else {
+        let collections = self.file_extensions(span.file).is_on(Feature::Collections);
+        let source = self.need(h.source(), span)?;
+        let enum_tok = match source {
+            ast::Expr::NameRef(n) => n.name(),
+            ast::Expr::Literal(_)
+            | ast::Expr::Call(_)
+            | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => None,
+        };
+        let id = enum_tok.and_then(|t| {
+            let upper = show_bytes(self.text(t.span)).to_ascii_uppercase();
+            self.enum_named(&upper)
+        });
+        let Some(id) = id else {
+            if collections {
+                return self.for_each_items(h, source);
+            }
+            let enum_tok = self.need(enum_tok, span)?;
             let shown = show_bytes(self.text(enum_tok.span));
             return Err(self.error(
                 enum_tok.span,
                 format!("`{shown}` is no enum: `FOR EACH` loops over an enum's members"),
             ));
         };
+        let enum_tok = enum_tok.expect("an enum's name");
         self.stmt.names.push((SymbolKind::Enum(id), enum_tok.span));
         let t = self.need(h.var().and_then(|v| v.name()), span)?;
         let (name, suffix) = self.split_var_name(t)?;
@@ -435,7 +529,188 @@ impl<'a> Checker<'a> {
         if let Place::Var(v) = place {
             self.stmt.names.push((SymbolKind::Var(v), t.span));
         }
-        Ok(((place, t), id))
+        Ok(((place, t), EachOver::Enum(id)))
+    }
+
+    /// The loop variable of a `FOR EACH`: a variable or a member, with its name token.
+    fn each_var(&mut self, h: ast::ForEachHeader) -> R<(Place, Tok)> {
+        let span = h.node().span();
+        let t = self.need(h.var().and_then(|v| v.name()), span)?;
+        let (name, suffix) = self.split_var_name(t)?;
+        let place = match self.dotted(t, &name, suffix)? {
+            Some(place) => place,
+            None => Place::Var(self.variable(t, name, suffix)?),
+        };
+        if let Place::Var(v) = place {
+            self.stmt.names.push((SymbolKind::Var(v), t.span));
+        }
+        Ok((place, t))
+    }
+
+    /// `FOR EACH n IN names` over a list's items, or over a map's keys (spec `language/collections`, "FOR EACH over
+    /// a list or a map"; design D9 of `lists-and-maps`). The list is copied once into a hidden list, which the
+    /// loop reads by a hidden counter: so a FUNCTION after `IN` is called once, and what the body does to the list
+    /// does not change the loop. A map gives the hidden list its `Keys`.
+    fn for_each_items(&mut self, h: ast::ForEachHeader, source: ast::Expr) -> R<((Place, Tok), EachOver)> {
+        let (var, t) = self.each_var(h)?;
+        let var_ty = self.prog.place_ty(&var);
+        let value = self.each_source(source, var_ty)?;
+        let span = value.span;
+        let storage = match self.cur {
+            Some(p) => self.local_storage(p),
+            None => crate::Storage::Main,
+        };
+        // A map's keys; a map that is no place (a FUNCTION's result) is held first.
+        let mut prelude = Vec::new();
+        let what = if matches!(value.ty, Ty::Map(_)) {
+            "keys"
+        } else {
+            "items"
+        };
+        let (list, item) = match value.ty {
+            Ty::List(id) => {
+                let item = self.prog.lists[id.0 as usize];
+                (value, item)
+            }
+            Ty::Map(id) => {
+                let place = if let ExprKind::Load(place) = value.kind {
+                    place
+                } else {
+                    let held = self.new_var(format!("0EACH{}", self.prog.vars.len()), value.ty, storage);
+                    prelude.push(StmtKind::Assign {
+                        place: Place::Var(held),
+                        value,
+                    });
+                    Place::Var(held)
+                };
+                let key = self.prog.maps[id.0 as usize].0;
+                let ty = Ty::List(self.intern_list(key));
+                let keys = Expr {
+                    span,
+                    ty,
+                    qb: ty,
+                    kind: ExprKind::CollOp {
+                        place: Box::new(place),
+                        op: crate::CollOp::Keys,
+                        args: Vec::new(),
+                    },
+                };
+                (keys, key)
+            }
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                unreachable!("a list or a map after `IN`")
+            }
+        };
+        let (var_shown, source_shown) = (show_bytes(self.text(t.span)), show_bytes(self.text(span)));
+        // A record, an enum, a list and a map take only their own type; numbers and strings convert as a store does.
+        let exact = |t: Ty| matches!(t, Ty::User(_) | Ty::Enum(_) | Ty::List(_) | Ty::Map(_));
+        let compatible = if exact(item) || exact(var_ty) {
+            item == var_ty
+        } else {
+            item.is_string() == var_ty.is_string()
+        };
+        if !compatible {
+            let msg = format!(
+                "`{var_shown}` is {}, and the {what} of `{source_shown}` are `{}`: the variable of `FOR EACH` takes \
+                 each one",
+                self.prog.a_type_name(var_ty),
+                self.prog.type_name(item)
+            );
+            return Err(self.error(t.span, msg));
+        }
+        let hidden = self.new_var(format!("0EACH{}", self.prog.vars.len()), list.ty, storage);
+        prelude.push(StmtKind::Assign {
+            place: Place::Var(hidden),
+            value: list,
+        });
+        let counter = self.new_var(format!("0EACH{}", self.prog.vars.len()), Ty::I32, storage);
+        let index = Expr {
+            span,
+            ty: Ty::I32,
+            qb: Ty::I32,
+            kind: ExprKind::Load(Place::Var(counter)),
+        };
+        let item_place = Place::Item {
+            base: Box::new(Place::Var(hidden)),
+            key: Box::new(self.convert_exact(index, Ty::I64)),
+        };
+        let first = match item {
+            Ty::User(_) => StmtKind::CopyWhole {
+                from: item_place,
+                to: var.clone(),
+            },
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => {
+                let load = Expr {
+                    span,
+                    ty: item,
+                    qb: item,
+                    kind: ExprKind::Load(item_place),
+                };
+                let value = if exact(item) { load } else { self.store(load, var_ty)? };
+                StmtKind::Assign {
+                    place: var.clone(),
+                    value,
+                }
+            }
+        };
+        Ok((
+            (var, t),
+            EachOver::Items {
+                prelude,
+                hidden,
+                counter,
+                first: Box::new(first),
+            },
+        ))
+    }
+
+    /// The list or map after `IN` of a `FOR EACH` whose variable is of type `var_ty`: a place, `Keys` or `Values`, or
+    /// a literal, which is a list of `var_ty`. Anything else is the error that says what `FOR EACH` loops over.
+    fn each_source(&mut self, node: ast::Expr, var_ty: Ty) -> R<Expr> {
+        let span = node.node().span();
+        let inner = super::whole::without_parens(node);
+        if let ast::Expr::List(_) = inner {
+            let ty = Ty::List(self.intern_list(var_ty));
+            return self.coll_value(node, ty);
+        }
+        if let Some(e) = self.keys_or_values(inner)? {
+            return Ok(Expr { span, ..e });
+        }
+        let shown = show_bytes(self.text(span));
+        if self.whole_array(inner).is_some() {
+            let name = shown.trim_end_matches("()");
+            let msg = format!(
+                "`{shown}` is an array: `FOR EACH` loops over an enum's members, a list's items or a map's keys, and \
+                 `FOR i = LBOUND({name}) TO UBOUND({name})` over an array"
+            );
+            return Err(self.error(span, msg));
+        }
+        let ty = match self.whole_place(inner)? {
+            Some(place) => match self.prog.place_ty(&place) {
+                ty @ crate::collection_types!() => {
+                    return Ok(Expr {
+                        span,
+                        ty,
+                        qb: ty,
+                        kind: ExprKind::Load(place),
+                    });
+                }
+                ty @ (crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => ty,
+            },
+            None => {
+                // A FUNCTION's list or map result (design D10 of `lists-and-maps`).
+                let e = self.value_or_result(inner)?;
+                if let crate::collection_types!() = e.ty {
+                    return Ok(Expr { span, ..e });
+                }
+                e.ty
+            }
+        };
+        let msg = format!(
+            "`{shown}` is {}: `FOR EACH` loops over an enum's members, a list's items or a map's keys",
+            self.prog.a_type_name(ty)
+        );
+        Err(self.error(span, msg))
     }
 
     /// `FOR var = start TO end [STEP step]`: the variable (and its name token), the type the loop counts in, and

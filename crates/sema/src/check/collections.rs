@@ -26,7 +26,9 @@ impl Checker<'_> {
     /// (`team.members.Add`, design D4); `None` for any other name. A name after that dot that is no operation of
     /// the list's or map's type is the error that lists its operations.
     pub(super) fn coll_op_named(&mut self, t: Tok, name: &str, suffix: Option<Ty>) -> R<Option<Named>> {
-        let Some(dot) = name.find('.') else {
+        // A variable an imported module exports is named with the module's name: `Words.seen.Add`.
+        let skip = self.module_prefix_len(self.text(t.span));
+        let Some(dot) = name[skip..].find('.').map(|d| d + skip) else {
             return Ok(None);
         };
         let Some(v) = self.lookup_var(name[..dot].to_string(), None) else {
@@ -95,6 +97,9 @@ impl Checker<'_> {
             let (what, list) = owner_words(owner);
             return Err(self.error(at, format!("`{shown}` is no operation of {what}; {what} has {list}")));
         };
+        // The formatter writes the name as the row spells it (design D13).
+        let ty = self.prog.place_ty(&place);
+        self.stmt.names.push((SymbolKind::CollOp(row.op, ty), at));
         Ok(Named { place, row, head, at })
     }
 
@@ -324,7 +329,7 @@ impl Checker<'_> {
     /// `map.Keys` or `map.Values`, also after an item or an element (`index["a"].Keys`): the new list it gives, as a
     /// value; a member of that name, the place's value. `None` for any other expression, which is left unchecked:
     /// only a name whose last part is `KEYS` or `VALUES` is looked at.
-    fn keys_or_values(&mut self, node: ast::Expr) -> R<Option<Expr>> {
+    pub(super) fn keys_or_values(&mut self, node: ast::Expr) -> R<Option<Expr>> {
         let span = node.node().span();
         let named_so = |c: &Self, t: Tok| {
             let w = c.word(t);
@@ -430,10 +435,32 @@ impl Checker<'_> {
                 Err(self.error(span, msg))
             }
             None => {
-                self.expr(inner)?;
-                Err(self.error(span, format!("only a `{wanted}` can be stored or passed here")))
+                let e = self.value_or_result(inner)?;
+                if e.ty == ty {
+                    // A FUNCTION's result (design D10 of `lists-and-maps`): a new list or map the caller holds.
+                    return Ok(Expr { span, ..e });
+                }
+                let msg = match e.ty {
+                    crate::collection_types!() => format!(
+                        "a `{wanted}` cannot take a `{}`: the two types must be the same",
+                        self.prog.type_name(e.ty)
+                    ),
+                    crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                        format!("only a `{wanted}` can be stored or passed here")
+                    }
+                };
+                Err(self.error(span, msg))
             }
         }
+    }
+
+    /// `node` checked as a value where a FUNCTION's record, list or map result may stand whole (design D10 of
+    /// `lists-and-maps`): the value of an assignment, an argument, the list after `IN`.
+    pub(super) fn value_or_result(&mut self, node: ast::Expr) -> R<Expr> {
+        let outer = self.whole_result.replace(node.node().span());
+        let e = self.expr(node);
+        self.whole_result = outer;
+        e
     }
 }
 
@@ -556,12 +583,14 @@ impl Checker<'_> {
         let what = if matches!(ty, Ty::List(_)) { "list" } else { "map" };
         let hint = self.coll_hint.filter(|&(at, _)| at == span).map(|(_, h)| h);
         let msg = match hint {
-            // Task 5.1 of `lists-and-maps` words this with `FOR EACH` once it loops over a list.
             Some(CollHint::Print) if what == "list" => format!(
-                "`{shown}` is a `{ty_name}`, which is not printed whole: print its items one by one, as in \
-                 `FOR i = 0 TO {shown}.Count - 1`"
+                "`{shown}` is a `{ty_name}`, which is not printed whole: print its items with `FOR EACH`, as in \
+                 `FOR EACH x IN {shown}: PRINT x: NEXT`"
             ),
-            Some(CollHint::Print) => format!("`{shown}` is a `{ty_name}`, which is not printed whole"),
+            Some(CollHint::Print) => format!(
+                "`{shown}` is a `{ty_name}`, which is not printed whole: print its keys and values with `FOR EACH`, \
+                 as in `FOR EACH k IN {shown}: PRINT k; {shown}[k]: NEXT`"
+            ),
             Some(CollHint::Compare) => {
                 format!("`{shown}` is a `{ty_name}`: a {what} cannot be compared, only its items can")
             }
@@ -571,6 +600,26 @@ impl Checker<'_> {
             None => format!("`{shown}` is a `{ty_name}`, which cannot be used here as a whole"),
         };
         self.error(span, msg)
+    }
+}
+
+impl Checker<'_> {
+    /// Why a value of type `ty`, for which [`crate::owns_heap`] holds, is refused where its bytes are taken (spec
+    /// `language/collections`, "A collection in a TYPE"), with the predicate `has` ("has no fixed size"): "a list or
+    /// a map has …" for a list or map, and for a record the member that holds one, "its member `MEMBERS` is a `LIST
+    /// OF STRING`, which has …".
+    pub(super) fn heap_why(&self, ty: Ty, has: &str) -> String {
+        match crate::heap_member(&self.prog.types, ty) {
+            Some((path, held)) => format!("its member `{path}` is a `{}`, which {has}", self.prog.type_name(held)),
+            None => format!("a list or a map {has}"),
+        }
+    }
+
+    /// The error of `_MEM`, `VARPTR`, `COMMON` and the like (`word`) given a value of type `ty` that holds a list
+    /// or a map, which `has` no fixed address or no bytes to pass.
+    pub(super) fn heap_error(&self, word: &str, ty: Ty, has: &str) -> String {
+        let why = self.heap_why(ty, has);
+        format!("`{word}` cannot take {} value: {why}", self.prog.a_type_name(ty))
     }
 }
 

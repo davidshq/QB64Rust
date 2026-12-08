@@ -484,7 +484,8 @@ impl Checker<'_> {
                 );
                 continue;
             }
-            if let Ty::User(id) = self.prog.var(first).ty {
+            let ty = self.prog.var(first).ty;
+            if let Ty::User(id) = ty {
                 let ty_name = self.prog.user_type(id).name.clone();
                 if self.types_by_name.get(&ty_name) == Some(&id) && !self.namespaces.exports[m].contains_key(&ty_name) {
                     let ty = self.type_spelling(m, &ty_name).unwrap_or(ty_name);
@@ -492,6 +493,50 @@ impl Checker<'_> {
                         .error(at, format!("`{ty}` must be exported because `{shown}` is"));
                 }
             }
+            // A list's or a map's own types, at any depth (spec `language/modules`, "An export's list or map
+            // type"): each the module's own and hidden is the error, once.
+            if let crate::collection_types!() = ty {
+                let mut hidden = Vec::new();
+                self.hidden_in(m, ty, &mut hidden);
+                for (ty_name, spelled) in hidden {
+                    let ty = spelled.or_else(|| self.type_spelling(m, &ty_name)).unwrap_or(ty_name);
+                    self.diags
+                        .error(at, format!("`{ty}` must be exported because `{shown}` is"));
+                }
+            }
+        }
+    }
+
+    /// The names (in capitals) of the `TYPE`s and `ENUM`s of module `m` that it does not export and that the
+    /// list or map type `ty` holds, at any depth, each once; an enum's with its block's spelling.
+    fn hidden_in(&self, m: usize, ty: Ty, out: &mut Vec<(String, Option<String>)>) {
+        let (name, spelled) = match ty {
+            Ty::List(id) => return self.hidden_in(m, self.prog.list_item(id), out),
+            Ty::Map(id) => {
+                let (key, value) = self.prog.map_types(id);
+                self.hidden_in(m, key, out);
+                return self.hidden_in(m, value, out);
+            }
+            Ty::User(id) => {
+                let name = self.prog.user_type(id).name.clone();
+                if self.types_by_name.get(&name) != Some(&id) {
+                    return;
+                }
+                (name, None)
+            }
+            Ty::Enum(id) => {
+                // An enum keeps its block's spelling; the tables are in capitals.
+                let spelled = self.prog.enum_of(id).name.clone();
+                let name = spelled.to_ascii_uppercase();
+                if self.enums_by_name.get(&name) != Some(&id) {
+                    return;
+                }
+                (name, Some(spelled))
+            }
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => return,
+        };
+        if !self.namespaces.exports[m].contains_key(&name) && !out.iter().any(|(n, _)| *n == name) {
+            out.push((name, spelled));
         }
     }
 
@@ -676,9 +721,14 @@ impl Checker<'_> {
             if !self.namespaces.exports[m].contains_key(&shown.to_ascii_uppercase()) {
                 continue;
             }
+            // A type stands after `AS`, and in a list or map type after its `OF` and `TO` (`AS LIST OF Rec`,
+            // `AS MAP OF STRING TO LIST OF Rec`; spec `language/modules`, "An export's list or map type").
             let mut after_as = false;
+            let mut coll = false;
             let blank = |k| matches!(k, SyntaxKind::Whitespace | SyntaxKind::LineContinuation);
             for t in node.tokens().into_iter().filter(|t| !blank(t.kind)) {
+                let text = self.text(t.span).to_ascii_uppercase();
+                let word = |w: &[u8]| t.kind == Ident && text == w;
                 if t.kind == Ident && after_as {
                     let ty = show_bytes(self.text(t.span));
                     let upper = ty.to_ascii_uppercase();
@@ -687,8 +737,12 @@ impl Checker<'_> {
                         self.diags
                             .error(t.span, format!("`{ty}` must be exported because `{shown}` is"));
                     }
+                    coll |= upper == "LIST" || upper == "MAP";
                 }
-                after_as = t.kind == Ident && self.text(t.span).eq_ignore_ascii_case(b"AS");
+                if t.kind != Ident {
+                    coll = false;
+                }
+                after_as = word(b"AS") || coll && (word(b"OF") || word(b"TO"));
             }
         }
     }

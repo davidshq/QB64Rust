@@ -992,6 +992,37 @@ fn list_literal_items_and_map_literal() {
     );
 }
 
+/// With `COLLECTIONS` on, `FOR EACH` takes an expression after `IN`, by its accessor `source` (design D9); with only
+/// `ENUM` on, a name, and a name is still the enum's name.
+#[test]
+fn for_each_sources() {
+    use qb64rust_syntax::ast::{ForBlock, SourceFile};
+    for (src, want) in [
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN names: NEXT\n", "names"),
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN grid[0]: NEXT\n", "grid[0]"),
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN ages.Keys: NEXT\n", "ages.Keys"),
+        (
+            "$EXTENSIONS:COLLECTIONS\nFOR EACH n IN Pair(\"x\", \"y\"): NEXT\n",
+            "Pair(\"x\", \"y\")",
+        ),
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN [3, 1, 2]: NEXT\n", "[3, 1, 2]"),
+        ("$EXTENSIONS:ENUM\nFOR EACH c IN Hue: NEXT\n", "Hue"),
+    ] {
+        let program = parse_one(src.as_bytes());
+        assert!(program.main().diagnostics.list().is_empty(), "{src}");
+        let root = SourceFile::cast(program.main().root()).unwrap();
+        let block = root.statements().find_map(ForBlock::cast).unwrap();
+        let h = block.each_header().unwrap();
+        let s = h.source().unwrap().node().span();
+        assert_eq!(&src[s.start as usize..s.end as usize], want);
+        let var = h.var().unwrap().node().span();
+        assert_eq!(
+            &src[var.start as usize..var.end as usize],
+            if want == "Hue" { "c" } else { "n" }
+        );
+    }
+}
+
 /// Each form of `collection_items` with the feature off is an error at its `[` that names the switch (spec
 /// `language/collections`, "Brackets with the feature off").
 #[test]

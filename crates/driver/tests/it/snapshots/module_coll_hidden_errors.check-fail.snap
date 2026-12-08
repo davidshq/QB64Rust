@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_coll_hidden.bas:3:21: error: `Rec` must be exported because `seen` is
+mod/words_coll_hidden.bas:3:27: error: `Kind` must be exported because `kinds` is
+mod/words_coll_hidden.bas:16:25: error: `Rec` must be exported because `All` is
+mod/words_coll_hidden.bas:18:59: error: `Rec` must be exported because `ByName` is

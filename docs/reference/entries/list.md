@@ -63,16 +63,29 @@ allocated raises error 9 and leaves the list as it was.
 
 A list is a value. `b = a` gives `b` its own copy of every item, so a later change of either one leaves the other
 as it is, and `a = a` changes nothing. Both sides have exactly the same type.
-<!-- src: language/collections "A list is a value"; verification\v85_d8_list_values -->
+<!-- src: language/collections "A list and a map are values"; verification\v85_d8_list_values -->
 
 A list literal, `["Ann", "Bob"]`, is a list, and `[]` an empty one. It takes the item type of where it stands: an
 assignment to a list, an argument for a list parameter, or the value of `Add` or `Insert`. Each value is converted
 to the item's type, so `nums = [1.6, 2]` stores 2 and 2 in a `LIST OF LONG`.
 <!-- src: language/collections "A list literal"; language/collections "Where a list literal may stand"; verification\v85_d9_list_literal -->
 
+`FOR EACH n IN names ... NEXT` runs its body once for each item, in order, with `n` holding a copy of it
+([`FOR`](for.md)). It loops over the items the list held when the loop started, so an `Add` in the body does not
+make it run longer. `n` takes the items as an assignment would: a `LONG` list into a `DOUBLE` variable works, a
+`STRING` list into a number variable is an error. After the loop `n` holds the last item, or is unchanged when the
+list was empty.
+<!-- src: language/collections "FOR EACH over a list or a map"; verification\v85_e8_for_each; verification\v85_e9_for_each_twin -->
+
 A list passed to a parameter of the same type is passed by reference: the procedure changes the caller's list. A
 list in parentheses, or a literal, is passed as a copy.
-<!-- src: language/collections "A list as an argument"; verification\v85_d8_list_values -->
+<!-- src: language/collections "A collection as an argument"; verification\v85_d8_list_values -->
+
+A FUNCTION may return a list: `FUNCTION Pair (a AS STRING, b AS STRING) AS LIST OF STRING`, whose body fills it
+with `Pair.Add a`. Each call gives a new list, which is assigned, passed as an argument or looped over with `FOR
+EACH`; `Pair("x", "y").Count` is an error that says to store the list in a variable first
+([`FUNCTION`](function.md)).
+<!-- src: language/collections "A FUNCTION's result written with AS"; language/collections "An operation is used on a place"; verification\v85_f1_function_results -->
 
 A list lives as long as its variable. One declared in a SUB or FUNCTION is empty at each call, unless it is
 `STATIC`. `SWAP` of two lists of one type swaps their items.
@@ -81,7 +94,7 @@ A list lives as long as its variable. One declared in a SUB or FUNCTION is empty
 An index outside the list raises error 9, "Subscript out of range", for a read, a store, `Insert` and `Remove`, and
 the list is left as it was. Under `RESUME NEXT` a read that failed gives 0 or an empty string, and the statement
 runs on. In a store, the value is not computed when the index fails.
-<!-- src: language/collections "A list's items by index"; language/collections "Adding and removing a list's items"; language/collections "An index's error behaves as a built-in function's"; verification\v85_d2_list_items -->
+<!-- src: language/collections "A list's items by index"; language/collections "Adding and removing a list's items"; language/collections "An operation's error behaves as a built-in function's"; verification\v85_d2_list_items -->
 
 `MAP`, `OF` and the operations' names stay ordinary names, and in a file with the extension on `LIST` is one too.
 In a file with the extension off, `LIST` stays a reserved word, as in QB64pe.
@@ -108,7 +121,7 @@ These are compile errors:
   <!-- src: language/collections "A collection variable's name" -->
 - An assignment, an argument or `SWAP` of another list type: "a `LIST OF INTEGER` cannot take a `LIST OF LONG`: the
   two types must be the same".
-  <!-- src: language/collections "A list is a value"; language/collections "A list as an argument" -->
+  <!-- src: language/collections "A list and a map are values"; language/collections "A collection as an argument" -->
 - A literal where no list type is known, `PRINT [1, 2]`: "a list literal needs a list to be stored in: assign it to
   a list variable first".
   <!-- src: language/collections "Where a list literal may stand" -->
@@ -125,10 +138,10 @@ These are compile errors:
   `REDIM`". An array of another type or of two dimensions is an error too.
   <!-- src: language/collections "A list and an array" -->
 - A whole list in arithmetic, `WRITE`, `GET`, `PUT`, `_MEM`, `VARPTR` or a built-in's argument: "`a` is a `LIST OF
-  LONG`, which cannot be used here as a whole". In `PRINT` the message says to print the items one by one, in a
+  LONG`, which cannot be used here as a whole". In `PRINT` the message says to print the items with `FOR EACH`, in a
   comparison that a list cannot be compared, and in `LEN` that the number of items is `.Count`. A list in `COMMON`,
   in a `CONST`, and as a parameter of `DECLARE LIBRARY` is refused too.
-  <!-- src: language/collections "What a list or a map is refused for"; language/collections "A list as an argument" -->
+  <!-- src: language/collections "What a list or a map is refused for"; language/collections "A collection as an argument" -->
 - An item as the target of `INPUT`, `LINE INPUT`, `READ`, `GET`, `SWAP`, `LSET`, `RSET` or the `MID$` statement:
   "`INPUT` cannot store into a list's item: use a variable, then assign it to the item". As a `FOR` counter: "a
   `FOR` counter cannot be a list's item: use a variable, then assign it to the item".

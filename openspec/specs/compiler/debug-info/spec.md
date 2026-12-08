@@ -123,8 +123,8 @@ the dimensions are stored in.
   its lower bound at slot `4 * (n - 1 - k) + 4` and its count at the slot after it
 
 ### Requirement: Other fixed layouts
-The file SHALL state the pointer size, the byte offsets of `chr` and of `len` in a `qbs`, the size of a `_FLOAT`
-element in an array, and that a `STRING` member of a user type is a pointer to a `qbs` and a `STRING * n` member
+The file SHALL state the pointer size, the byte offsets of `chr` and of `len` in a `qbs`, the byte offset of the
+count in a list or map (`layouts.collection.count`), the size of a `_FLOAT` element in an array, and that a `STRING` member of a user type is a pointer to a `qbs` and a `STRING * n` member
 is `n` bytes in place.
 
 #### Scenario: The qbs layout

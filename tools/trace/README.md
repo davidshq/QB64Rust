@@ -57,7 +57,14 @@ An entry is one of:
 
 - a scalar variable (`A`);
 - an array, all its elements together (`X()`);
-- a member path of a user type (`P.POS.X`, `SHIPS().HP`, `T.V()`).
+- a member path of a user type (`P.POS.X`, `SHIPS().HP`, `T.V()`);
+- the items of a list or map, all together (`NAMES[]`, `AGES[]`), when each is a number or a `STRING`;
+- the count of a list or map (`NAMES.COUNT`, `T.MEMBERS.COUNT`), of type `LONG`.
+
+A list or map gets its `.COUNT` value after each statement that changes it: an operation such as `names.Add`, a
+copy of a whole list, a list passed by reference, and a copy of a record that holds one. An operation is also
+counted by statement, as an `untraced` line with its name (`ADD`, `REMOVE`). A store into an item of an item, or
+into a member of a record item, is an `untraced` line `item`, and so is an item passed by reference.
 
 Names are in upper case and have no type suffix. The entry's type tells `A%` from `A$`. A variable of the same
 name in another procedure is another entry, and so is each parameter. A `_BIT` variable is traced as any integer.

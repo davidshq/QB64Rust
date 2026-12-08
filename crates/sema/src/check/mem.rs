@@ -163,7 +163,8 @@ impl Checker<'_> {
         match self.reference_or_value(node, word)? {
             Named::Ref(of) if crate::owns_heap(&self.prog.types, self.reference_ty(&of)) => {
                 // Design D3 of `lists-and-maps`: a list's items are not at a fixed place.
-                Err(self.error(span, format!("`{word}` cannot take a list or a map")))
+                let msg = self.heap_error(word, self.reference_ty(&of), "has no fixed address");
+                Err(self.error(span, msg))
             }
             Named::Ref(Reference::Place(p)) if p.has_item() => {
                 // Design D11 of `lists-and-maps`: an item moves when its list changes.
@@ -564,7 +565,8 @@ impl Checker<'_> {
         }
         if crate::owns_heap(&self.prog.types, ty) {
             // Design D3 of `lists-and-maps`.
-            return Err(self.error(at, format!("`{word}` cannot take a list or a map")));
+            let msg = self.heap_error(word, ty, "has no fixed address");
+            return Err(self.error(at, msg));
         }
         match (of, ty) {
             (Reference::Array(_), Ty::Str) => {

@@ -58,6 +58,10 @@ The array of the graphics form is numeric, static or dynamic, or an array parame
 - A literal in the array's place, as `GET (1, 2)-(3, 4), 5`, is a compile error: "`GET` needs an array here". One
   point instead of two, as `GET (1, 2), a`, is a compile error too.
   <!-- src: language/screen-output "Forms of graphics GET and PUT" -->
+- A list or a map (language extension `COLLECTIONS`), or a `TYPE` value with one in it, is a compile error that
+  names the member: "`GET` of an `INDEX` value: its member `WORDS` is a `MAP OF STRING TO LONG`, which has no
+  bytes to write".
+  <!-- src: language/collections "A collection in a TYPE"; language/collections "What a list or a map is refused for"; tests\frontend\coll_type_member_errors.bas -->
 - A `_BIT` array is a compile error: "`GET` of a `_BIT` variable".
   <!-- src: language/screen-output "Forms of graphics GET and PUT"; verification\v66_a17_get_bit_array -->
 

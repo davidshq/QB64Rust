@@ -6,7 +6,7 @@
 ## Syntax
 
 ```text
-FUNCTION name[suffix] [(parameter [, parameter]...)] [STATIC]
+FUNCTION name[suffix] [(parameter [, parameter]...)] [STATIC | AS type]
     statements
     name = value
 END FUNCTION
@@ -38,6 +38,16 @@ With the language extension `ENUM`, a FUNCTION may return a value of an enum, na
 `FUNCTION Mix (a AS Hue) AS Hue` ([`ENUM`](enum.md)).
 <!-- src: language/enums "The enum is a type"; verification\v81_e1_enum_values_names -->
 
+With the language extension `COLLECTIONS`, the type after the parameter list may be any type a variable may
+have: a number, `STRING`, a `TYPE`, an enum, a list or a map, as `FUNCTION Pair (a AS STRING, b AS STRING) AS
+LIST OF STRING`. The name then has no suffix. Inside the FUNCTION its name is the result's variable, so
+`Pair.Add a` and `Origin.x = 3` change the result. Each call gives a new value. A result that is a record, a
+list or a map is taken whole: it is assigned to a variable, an element, a member or an item, or looped over
+after `IN` of `FOR EACH` ([`LIST`](list.md)). A list or map result may also be passed as an argument, as a
+copy. A record result may not: a `TYPE` parameter takes only a variable, an element or a member, so store
+the result in a variable first.
+<!-- src: language/collections "A FUNCTION's result written with AS"; language/collections "An operation is used on a place"; verification\v85_f1_function_results -->
+
 ## Errors
 
 These are compile errors:
@@ -47,8 +57,17 @@ These are compile errors:
   <!-- src: language/procedures "Calls" -->
 - A FUNCTION used as a statement: "the FUNCTION `f` cannot stand as a statement".
   <!-- src: language/procedures "A program FUNCTION as a statement" -->
-- A user type as the result.
+- A user type as the result, without the language extension `COLLECTIONS`.
   <!-- src: language/procedures "User-type parameters" -->
+- A suffix and `AS` both, as `FUNCTION Twice& (n AS LONG) AS LONG`: "a FUNCTION's type is given by a suffix on
+  its name or by `AS`, not both". Without `COLLECTIONS` or `ENUM`, `AS` after the parameter list: "a FUNCTION's
+  type is given by a suffix on its name, not by `AS`".
+  <!-- src: language/collections "A FUNCTION's result written with AS"; tests\frontend\coll_result_errors.bas; tests\frontend\coll_result_off_errors.bas -->
+- An operation, a member or an item of a record, list or map result, as `PRINT Pair("x", "y").Count`: "an item
+  or an operation is taken from a variable: store this value in a variable first". Such a result anywhere a
+  whole value is not taken, as `PRINT Pair("x", "y")`: "`Pair("x", "y")` gives a new `LIST OF STRING`: store it
+  in a variable first".
+  <!-- src: language/collections "An operation is used on a place"; tests\frontend\coll_result_errors.bas -->
 - A call of a `$n` FUNCTION with another length, as `f$4` for `f$5`.
   <!-- src: language/procedures "Procedure definitions"; verification\v21_x49_fixed_function_length -->
 

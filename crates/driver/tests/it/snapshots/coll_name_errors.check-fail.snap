@@ -5,5 +5,5 @@ expression: snap
 coll_name_errors.bas:5:12: error: a name with a type suffix cannot have an `AS` clause
 coll_name_errors.bas:5:12: note: QB64pe: DIM: Expected ,
 coll_name_errors.bas:7:5: error: name already in use: `ages`
-coll_name_errors.bas:8:8: error: a list or a map cannot be in `COMMON`
+coll_name_errors.bas:8:8: error: `COMMON` cannot take a `LIST OF LONG` value: a list or a map has no bytes to pass
 coll_name_errors.bas:9:13: error: a list or map type cannot stand here

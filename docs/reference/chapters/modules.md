@@ -57,6 +57,11 @@ procedure of its `DECLARE LIBRARY` block. A type that an export names is exporte
 variable for the whole program, which another file reads, sets and passes to a SUB.
 <!-- src: language/modules "The EXPORT list"; language/modules "An export's types are exported too"; language/modules "An exported variable"; language/modules "A C library in a module" -->
 
+With the language extension `COLLECTIONS`, an exported FUNCTION may return a list or a map, and an exported
+variable may be one: `Words.seen.Add "x"` changes it. A `TYPE` or an `ENUM` that a list's or map's type names, at
+any depth, as `Rec` in `LIST OF Rec`, is exported too.
+<!-- src: language/modules "An export's list or map type"; verification\v85_f3_module_collections; tests\frontend\module_coll_hidden_errors.bas -->
+
 ## Ways to import
 
 `IMPORT Words` gives the names as `Words.Tidy$`; `IMPORT Words AS W` as `W.Tidy$` only; `IMPORT Tidy FROM Words`

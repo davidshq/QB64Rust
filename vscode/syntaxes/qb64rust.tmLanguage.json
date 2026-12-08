@@ -177,6 +177,25 @@
               "match": "(?i)(?<![\\w.])(?:_FROM|FROM|AS)(?![\\w.$%&!#~`])"
             }
           ]
+        },
+        {
+          "comment": "A list or map type of the language extension COLLECTIONS (OpenSpec change lists-and-maps): after AS, LIST OF and MAP OF are keywords, and so is each LIST OF and MAP OF after an OF or a TO of the type. A variable or array named list or map elsewhere is no keyword.",
+          "begin": "(?i)(?<![\\w.])(AS)\\s+(?=(?:LIST|MAP)\\s+OF(?![\\w.$%&!#~`]))",
+          "beginCaptures": {
+            "1": {
+              "name": "storage.modifier.qb64rust"
+            }
+          },
+          "end": "(?=[,():'\\r\\n=])|$",
+          "patterns": [
+            {
+              "name": "keyword.control.qb64rust",
+              "match": "(?i)(?<![\\w.])(?:LIST|MAP)\\s+OF(?![\\w.$%&!#~`])"
+            },
+            {
+              "include": "#keywords"
+            }
+          ]
         }
       ]
     },

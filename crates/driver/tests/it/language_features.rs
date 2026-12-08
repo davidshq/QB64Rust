@@ -1331,3 +1331,87 @@ fn module_completion() {
     assert!(!items.iter().any(|(l, _)| l == "MODULE" || l == "IMPORT"), "{items:?}");
     c.shutdown();
 }
+
+const METHOD: u64 = 2;
+
+/// Spec `editor/language-server`, "Collections in completion", "Collections in hover" and "Collection variables in
+/// definition, references and rename" (OpenSpec change `lists-and-maps`, task 6.2).
+#[test]
+fn collection_features() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:COLLECTIONS\nTYPE Team\n    members AS LIST OF STRING\nEND TYPE\n\
+                TYPE Club\n    members AS LONG\nEND TYPE\n\
+                DIM names AS LIST OF STRING, ages AS MAP OF STRING TO LONG, t AS Team, k AS Club\n\
+                DIM ts(2) AS Team\n\
+                names.Add \"x\"\nnames.Insert 0, \"a\"\nPRINT names[0]; ages.Count\nt.members.Add \"y\"\n\
+                ts(1).members.Add \"z\"\nk.members = 2 ' k.members. and t.members.\nn = 1\n";
+    c.open(&f, text);
+    // Hover on a variable (which waits for the index) and on an operation.
+    let h = c.hover(&f, text, "ages.Count", 0).expect("a hover on the map");
+    assert!(h.contains("ages AS MAP OF STRING TO LONG"), "{h}");
+    let h = c.hover(&f, text, "Insert", 0).expect("a hover on the operation");
+    assert!(h.contains("Insert index, value AS STRING"), "{h}");
+    assert!(h.contains("before the item at the index"), "{h}");
+    // Completion after a list, a map and a member that is a list, and the type words where the feature is on.
+    let items = c.complete(&f, text, "names.Add", 0, 6);
+    let labels: Vec<&str> = items.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Add",
+            "Insert",
+            "Remove",
+            "Clear",
+            "Count",
+            "Find",
+            "Has",
+            "Sort",
+            "Reverse",
+            "ToArray",
+            "FromArray"
+        ]
+    );
+    assert!(items.iter().all(|(_, k)| *k == METHOD), "{items:?}");
+    let items = c.complete(&f, text, "ages.Count", 0, 5);
+    let labels: Vec<&str> = items.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(labels, ["Has", "Remove", "Clear", "Count", "Keys", "Values"]);
+    let items = c.complete(&f, text, "t.members.Add", 0, 10);
+    assert_eq!(items.len(), 11, "{items:?}");
+    // After an element's member; not after a member of the same name in another type, which is no list. Both
+    // checks in the comment run where `t.members.` completes too.
+    let items = c.complete(&f, text, "ts(1).members.Add", 0, 14);
+    assert_eq!(items.len(), 11, "{items:?}");
+    let items = c.complete(&f, text, "and t.members.", 0, 14);
+    assert_eq!(items.len(), 11, "{items:?}");
+    let items = c.complete(&f, text, "k.members.", 0, 10);
+    assert!(!items.iter().any(|(_, k)| *k == METHOD), "{items:?}");
+    let items = c.complete(&f, text, "n = 1", 0, 0);
+    assert!(items.iter().any(|(l, k)| l == "LIST OF" && *k == KEYWORD), "{items:?}");
+    assert!(items.iter().any(|(l, _)| l == "MAP OF"), "{items:?}");
+    // An operation has no definition, and is not renamed.
+    assert_eq!(c.definition(&f, text, "Insert", 0), None);
+    let (code, msg) = c.rename(&f, text, "Insert", 0, "Put").expect_err("refused");
+    assert_eq!(code, -32803, "{msg}");
+    assert!(msg.contains("`Insert` is an operation of the language"), "{msg}");
+    // A list variable renamed: the part before each dot, and the item's base.
+    let edits = c.rename(&f, text, "names.Add", 0, "people").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.contains("people.Add \"x\"\npeople.Insert 0, \"a\"\nPRINT people[0];"),
+        "{renamed}"
+    );
+    assert!(renamed.contains("DIM people AS LIST OF STRING"), "{renamed}");
+    // `list` is a name where the feature is on.
+    let edits = c.rename(&f, text, "n = 1", 0, "list").unwrap();
+    assert!(apply(text, &edits[0].1).ends_with("list = 1\n"), "{edits:?}");
+    // The type words where the feature is off.
+    let g = dir.path().join("q.bas");
+    let plain = "DIM a AS LONG\n";
+    c.open(&g, plain);
+    assert!(c.hover(&g, plain, "a AS", 0).is_some());
+    let items = c.complete(&g, plain, "LONG", 0, 0);
+    assert!(!items.iter().any(|(l, _)| l == "LIST OF" || l == "MAP OF"), "{items:?}");
+    c.shutdown();
+}

@@ -230,7 +230,7 @@ QB64 that QB64pe records (design D15).
   `SINGLE` and an `_INTEGER64` that no list holds; without them the C++ did not build). A `STRING * n` member of
   an item, as an argument, is "not supported yet", in parentheses too: its copy back, cut and padded, is not
   built (frontend snapshot `coll_item_op_errors`).
-- [ ] 4.4 Allow a list or a map as a `TYPE` member and as an array's element type (design D4): the owner
+- [x] 4.4 Allow a list or a map as a `TYPE` member and as an array's element type (design D4): the owner
   functions' lines for such a member, the array statements, and the refusals where a record's bytes are
   taken. Verify: verification programs for "A list in a record", "A record is copied with its list" and
   each scenario of "An array of collections"; a frontend snapshot for each statement of "A collection in a
@@ -242,75 +242,186 @@ QB64 that QB64pe records (design D15).
   emptied and copied as a list (`new_value`, `zero_value`, `arrays.rs`). The refusals where a record's bytes
   are taken were already there (`owns_heap`). `verification\v85_e6_coll_arrays` shows `REDIM`, `REDIM
   _PRESERVE`, `ERASE`, an array parameter, a local array new on each call, a record with a list member copied
-  and as a list's item, and `ToArray` and `FromArray` of a list of lists. Still to do: `rows(2) = rows(1)`,
-  an element of an array of lists as the target of an assignment, is "cannot be used here as a whole"; the
-  frontend snapshot and the reference pages named above.
-- [ ] 4.5 Show that the errors behave as a built-in's (design D7), and that memory is freed. Verify:
+  and as a list's item, and `ToArray` and `FromArray` of a list of lists.
+  *As built, the rest:* an element of an array of lists or maps is a whole value where one is taken
+  (`whole_place` in `check\places.rs`), so `st(2) = st(1)`, `one = st(2)`, `Grow st(1)` and `SWAP st(0),
+  st(1)` work. `v85_e6` also shows a static array of lists and of maps with `ERASE`, an array of records
+  with a list member, and a whole-array assignment `st2() = st()` (under `$UNSTABLE:TYPEFIELDS`, as for any
+  array). The refusals where a record's bytes are taken now name the member that holds the list
+  (`heap_member` in `sema`, `heap_why` and `heap_error` in `check\collections.rs`): "`PUT` of a `TEAM`
+  value: its member `MEMBERS` is a `LIST OF STRING`, which has no bytes to read or write". `FIELD` refuses a record
+  with its own error, as it refuses any record. The frontend snapshot `coll_type_member_errors`; the
+  requirements "A collection in a TYPE" and "An array of collections" synced into the merged spec.
+- [x] 4.5 Show that the errors behave as a built-in's (design D7), and that memory is freed. Verify:
   verification programs for both scenarios of "An operation's error behaves as a built-in function's"
   (out of memory by a test hook, or noted as not tested with the reason); the memory program of design
   D15 runs clean under the address sanitizer in WSL, or by the counter the design's open question names.
   Decide there whether the zero items of failed reads, which the helper never frees (design D7), are freed
   at the end of each statement.
-- [ ] 4.6 Add the page for `MAP` from `reference.py skeleton`, and the map's rules and "An item is a
+  *As built:* the scenarios of a missing key, a store's value and an argument were shown by tasks 3.1, 4.2
+  and 4.3 (`v85_d2`, `v85_e4`, `v85_e5`). Out of memory and the count limit now raise error 7 and change
+  nothing (`qbr_room`, `qbr_limit` in `collections_rt.h`); not tested, for the reason design D7 gives. The
+  memory check is the counter, not the sanitizer: the helper counts what it makes and frees
+  (`qbr_live_items`, `qbr_live_colls`), and `verification\v85_e7_memory` reads them through
+  `verification\v85_lib\v85h.h`: 200 rounds leave nothing behind. The zero items stay unfreed (design D7,
+  Claude's choice); `v85_e7` shows one per failed read.
+- [x] 4.6 Add the page for `MAP` from `reference.py skeleton`, and the map's rules and "An item is a
   place" to the chapter `collections.md`. Verify: `reference.py render` and `reference.py --check` pass,
   and each example of the chapter compiles in the reference's example run.
+  *As built:* `MAP` was no word of the reference, so `words.toml` names it (`[extra]`, batch 6) before the
+  skeleton. The page `map.md` and the example `map_1` (counting words, built, not run, as `list_1`), on the
+  reference's `pass.list`. The chapter has the sections "Maps" and "An item is a place", the latter with a
+  paragraph on lists in a `TYPE` and in an array. The merged spec now holds every requirement but those of
+  `FOR EACH`, the result clause and "An operation is used on a place", which tasks 5.1 and 5.2 sync; three
+  narrowed requirements took their full names, and the pages that cited them follow. `v85_e4` now stores a
+  member through a map's item, which the page shows. `render --compiler` and `--check` pass, 412 pages;
+  `list_1` and `map_1` compile in the example run.
 
 ## 5. `FOR EACH` and a FUNCTION's result
 
-- [ ] 5.1 Loop over a list and a map (design D9): an expression after `IN` in the parser, the hidden list
+- [x] 5.1 Loop over a list and a map (design D9): an expression after `IN` in the parser, the hidden list
   and the hidden `FOR` in `for_each_header`. Verify: verification programs for each accepted scenario of
   "FOR EACH over a list or a map", with an array twin for "A list's items"; frontend snapshots for its two
   error scenarios; the enum programs of `v81` that use `FOR EACH` pass unchanged. Then the hint of `PRINT`
   of a whole list (`whole_coll_error`) says to use `FOR EACH`, as the change's spec has it, and the merged
   spec's "PRINT of a list", `list.md` and `coll_refused_errors` follow.
-- [ ] 5.2 Take `AS type` after a FUNCTION's parameter list with `COLLECTIONS` on (design D10): the parser's
+  *As built:* `FOR EACH` is now recognized where `COLLECTIONS` is on too, not only `ENUM`, and there takes an
+  expression after `IN` (`ForEachHeader::source`); with only `ENUM` on it still takes a name. A name of an
+  enum still loops over the enum. Otherwise `for_each_items` in `check\blocks.rs` checks the variable, then
+  the source (`each_source`: a place, `Keys` or `Values`, or a literal of the variable's type). It lowers
+  the loop to `hidden = list` (a map's `Keys`; a map that is no place is held in a hidden map first), a
+  `FOR` of a hidden counter from 0 to `hidden.Count - 1` whose first statement stores `hidden[counter]`
+  into the variable, and `hidden.Clear` after it. Records, enums, lists and maps take only their own type;
+  numbers and strings convert as a store does. The scenario "A FUNCTION's result" waits for task 5.2.
+  `verification\v85_e8_for_each`, its twin `v85_e9_for_each_twin` recorded with QB64pe, the frontend
+  snapshot `coll_for_each_errors` (also a whole array, which gets a hint of its own), the parser test
+  `for_each_sources`. `v81_a3`, `c1` and `e2` pass. The `PRINT` hint of a map names `FOR EACH` too. The
+  merged spec has the requirement but its scenario "A FUNCTION's result"; `list.md` and `map.md` have a
+  paragraph each.
+- [x] 5.2 Take `AS type` after a FUNCTION's parameter list with `COLLECTIONS` on (design D10): the parser's
   branch, the header's check, and a result that is a record, a list or a map returned through the caller's
   temporary. Verify: verification programs for each accepted scenario of "A FUNCTION's result written
   with AS" and for "Keys of a map, used directly", with a twin in plain QB64 for the list result (a SUB
   that fills an array parameter) and for the number result (a suffix); frontend snapshots for "A suffix
   and AS", "With the feature off" and "An operation on a result"; the enum programs with a result clause
   pass unchanged.
-- [ ] 5.3 Cover collections in modules (the delta of spec `language/modules`): the export check reads a
+  *As built:* the FUNCTION returns a pointer, not a hidden first parameter (D10 has the reason). A list or
+  map result is the FUNCTION's local, taken into the call site's temporary (`qbr_list_own`,
+  `qbr_map_own`); a record result is a new block, a deep copy, which `store_result` in `stmt.rs` moves
+  into the place. A whole result stands only where `value_or_result` takes it: an assignment, an
+  argument (a list or map result only: a `TYPE` parameter takes only a place), after `IN`; elsewhere it is "store it in a variable first". `Pair("x", "y").Count` and
+  `Origin().x` are that error at the dot (`whole_result_call`); `Origin.x` and `Pair.Count` outside the
+  FUNCTION too, which would otherwise be new dotted variables (`result_head`). The suffix-and-`AS` error
+  has its own words, not `DIM`'s, whose QB64pe note would be wrong. `verification\v85_f1_function_results`
+  (also a string, a map and a record with a list as results, items as the arguments, `EXIT FUNCTION`,
+  recursion, and the counters after 200 rounds in a SUB: 0 0); its twin `v85_f2_function_results_twin`
+  recorded with QB64pe; "Keys of a map, used directly" is in `v85_e8`. Frontend snapshots
+  `coll_result_errors` and `coll_result_off_errors`. The 14 programs of `verification\` with a FUNCTION
+  result clause (`v24`, `v37`, `v57`, `v75`, `v79`, `v81_e1`) pass. The merged spec has the requirement,
+  "An operation is used on a place", and `FOR EACH`'s scenario "A FUNCTION's result".
+- [x] 5.3 Cover collections in modules (the delta of spec `language/modules`): the export check reads a
   list's item type and a map's key and value types. Verify: verification programs for "An exported
   FUNCTION returns a list" and "An exported list variable", with their module files in a folder
   `verification\v85_mod\`; a frontend snapshot for "A list of a hidden type".
-- [ ] 5.4 Write the pages these tasks make wrong or need: `for.md`, which holds `FOR EACH` for an enum
+  *As built:* `check_export_types` in `check\modules.rs` reads a type after `AS`, and in a list or map
+  type after its `OF` and `TO` too; `check_exports` reads an exported variable's list or map type to any
+  depth (`hidden_in`), enums included. A fault found on the way: `Words.seen.Count` and `Words.seen.Add`
+  split the name at the module's dot, so the first was read as a new plain variable (it printed 0) and the
+  second was no statement; `coll_op_named` now skips the module's name (`module_prefix_len`).
+  `verification\v85_f3_module_collections` with `v85_mod\words.bas` (no twin: plain QB64 has no modules);
+  the frontend snapshot `module_coll_hidden_errors` (with `tests\frontend\mod\words_coll_hidden.bas`): a
+  list, a map of lists and a list of lists of a hidden `TYPE`, and a map of a hidden enum. The `v84`
+  programs that use exports pass.
+- [x] 5.4 Write the pages these tasks make wrong or need: `for.md`, which holds `FOR EACH` for an enum
   today, `function.md` ("A user type as the result" and the result
   clause), the chapters `procedures.md`, `enums.md` and `modules.md` where they name `FOR EACH`, the result
   clause or an export's types. Sync the delta of `language/modules`. Verify: `reference.py render` and
   `reference.py --check` pass.
+  *As built:* `for.md` has `FOR EACH` over a list or a map and its type error; `function.md` the clause in
+  its syntax, a paragraph, and the errors of a suffix with `AS` and of an operation on a result;
+  `procedures.md` and `modules.md` a paragraph each; `list.md` a paragraph on a FUNCTION's list result;
+  `collections.md` says to print with `FOR EACH`. `enums.md` stays: what it says of `FOR EACH` is still
+  right. The syntax line is `[STATIC | AS type]`, since the parser takes `AS LONG STATIC` as one type name
+  ("no type is named `LONG STATIC`"); a `SOMEDAY.md` row (task 7.1). The merged `language/modules` has
+  "An export's list or map type", after "An export's types are exported too". `render` and `--check`
+  pass, 412 pages.
 
 ## 6. The formatter, the editor and the other builds
 
-- [ ] 6.1 Format the type words and the operations (design D13), with `SymbolKind::CollOp` and its arms in
+- [x] 6.1 Format the type words and the operations (design D13), with `SymbolKind::CollOp` and its arms in
   every match. Verify: format tests for each scenario of "Layout of a list or map type" and "Operations
   spelled as the language names them"; a formatted program with collections compiles to the same C++ as
   before formatting.
-- [ ] 6.2 Add collections to the language server and the grammar (design D13): the index's types,
+  *As built:* `named_op` records `SymbolKind::CollOp` at the operation's name; the formatter's `name`
+  spells it from the table (`op_name`), also in an incomplete program. The type words were already laid
+  out (`as_clause`); a FUNCTION header's result clause now goes through it too. Items and list literals
+  have an arm of their own in `expr.rs`; they were written as read before. The hover index has
+  `EntryKind::Operation` (the form and the description), which completion leaves out except after a dot
+  (task 6.2). `crates\format\tests\it\collections.rs`: the six scenarios, items in statements, `FOR EACH`
+  lines, and operations after an item, a member and a map. `format_oracle::collections_format_to_the_same_cpp`
+  formats the 18 `v85` programs with `COLLECTIONS` that compile and compares their C++. The merged
+  `compiler/format` has the three requirements.
+- [x] 6.2 Add collections to the language server and the grammar (design D13): the index's types,
   completion after a dot and after `AS`, hover, references and rename (renaming to `list` in a file with
   `COLLECTIONS` on, which `crates\lsp\src\rename.rs` still refuses as a reserved word); the patterns in
   `vscode\syntaxes\qb64rust.tmLanguage.json` and a line in `vscode\CHANGELOG.md`. Verify: tests in
   `crates\lsp\tests\it` and `crates\driver\tests\it\language_features.rs` for each scenario of the delta of
   spec `editor/language-server`; the grammar's tests in `vscode` pass with a case for each new scenario of
   "Highlighting of extension words".
-- [ ] 6.3 Show that the other builds take collections (design D13, D14): the debugger's variables view,
+  *As built:* `SymbolKind::CollOp` carries the place's type, so the hover of an operation shows its form
+  with the item's (and a map's key's) type, as `Insert index, value AS STRING`. Completion after a dot
+  finds a list or map variable or member by its index entry's type and offers the type's operations
+  (`METHOD`, the form as detail); `LIST OF` and `MAP OF` are among the items where the feature is on. Go to
+  definition gives nothing for an operation; a rename at one is refused ("`Insert` is an operation of the
+  language"). A rename to `list` passes where `COLLECTIONS` is on in every file that uses the name: the
+  check uses `is_keyword_in`, and the built-in table's `LIST` does not count there. The grammar has a region
+  from `AS` before `LIST OF` or `MAP OF` to a comma, a parenthesis, `=`, a colon or the line's end.
+  `language_features::collection_features` holds the scenarios; `rename::tests::list_with_collections`;
+  `vscode\test\grammar\collections.bas`; a line in `vscode\CHANGELOG.md`. The merged
+  `editor/language-server` and `editor/language-support` have the requirements.
+- [x] 6.3 Show that the other builds take collections (design D13, D14): the debugger's variables view,
   the value trace's lines, and one program built with `--coverage`, with the call trace, and for wasm.
   Verify: a debugger test for each scenario of the delta of spec `editor/debug-adapter`; a CLI test for
   each of the other builds; the program named in one browser run of `tools\wasm\browser.mjs`.
+  *As built:* the value trace panicked on an item store; it now records `NAMES[]`, `NAMES.COUNT` and the
+  operations' `untraced` lines (design D14, "As built"; `tools\trace\README.md`; a new requirement "A list
+  or a map" in the merged spec `compiler/value-trace`). The debugger shows `2 items` from a new `count`
+  field of `qbr_list` and `qbr_map`, which `Count` now reads too (D13, "As built"; `layouts.collection` in
+  the merged spec `compiler/debug-info`). CLI test `collection_program_other_builds` (coverage, value trace,
+  call trace, `lldb`) and debugger test `dap_lists_and_maps` (both scenarios, and a record never stored
+  into) pass. In `lldb`, the first `next` after a breakpoint on `names.Add "a"` stops a second time on the
+  same line, at the column of `qbs_new_txt_len` in the statement's own block; a line reached by a step is
+  one stop, and arrays step cleanly. The test records it, and task 7.1 adds a `SOMEDAY.md` row. The wasm
+  page of `target\scratch` program `wcolls.bas` (lists, a map, a record's list, a FUNCTION, `Sort`, `Find`,
+  `Has`) printed `ac 3  1  4  2` and ` 1 -1  0` in headless Chrome; its first try needed more than 8 s to
+  start. Of `v85`, five programs ran on the host after the `count` field (`d5`, `d7`, `e4`, `e6`, `e7`);
+  the other 31 wait for the family's run in the suites VM.
 
 ## 7. Close
 
-- [ ] 7.1 Add the `SOMEDAY.md` rows: each item of the proposal's "Not in this change" as a row of its own.
+- [x] 7.1 Add the `SOMEDAY.md` rows: each item of the proposal's "Not in this change" as a row of its own.
   Edit the row "The first language extensions behind the switch" to say lists and maps are built. Add a
   row of `DIVERGENCES-QB64PE.md` only if a program with `COLLECTIONS` off now differs from QB64pe. Verify:
   each row names this change.
-- [ ] 7.2 Add a `SOMEDAY.md` row for a cookbook recipe with a list and a map (counting words). It is not
+  *As built:* nine rows of group `extensions, collections`, one per item, the first four marked as the
+  user's; two more from this change's work: `STATIC` after a result clause (task 5.4) and the second `lldb`
+  stop after a breakpoint (task 6.3). Each refusal a row quotes was checked against the compiler. No
+  `DIVERGENCES-QB64PE.md` row: with `COLLECTIONS` off, `LIST`, `MAP` and `OF` stay names and nothing else
+  changed (frontend snapshot `coll_result_off_errors`).
+- [x] 7.2 Add a `SOMEDAY.md` row for a cookbook recipe with a list and a map (counting words). It is not
   written here: each recipe of `tests\guide\recipes\` is recorded with `qb64pe.exe`, which rejects such a
   program, so the guide first needs a rule for a recipe judged by a reviewed output. Verify: the row names
   this change and that reason.
-- [ ] 7.3 Run `just quick` in the background and read its log. Verify: every step passes, and no snapshot
+  *As built:* the row is in group `extensions, collections, guide`, beside the rows of 7.1.
+- [x] 7.3 Run `just quick` in the background and read its log. Verify: every step passes, and no snapshot
   of a program without `COLLECTIONS` changed (`git status --short` shows only new snapshot files).
-- [ ] 7.4 Update `STATUS.md`'s "Next": lists and maps built, Unicode strings stage 1 next. Verify: it
+  *As built:* the third run passed (5 run, 8 standing). The first found `cargo fmt` changes, five clippy
+  findings in code of this change (fixed), and a stale `docs\reference\inventory.json` (the grammar now
+  colors `LIST` and `MAP`; rendered). Five snapshots of programs without `COLLECTIONS` changed, each only in
+  its `layouts` line: `debug_info_end_file`, `debug_info_include`, `debug_info_library`,
+  `debug_info_storages` and `debug_info_types` now hold `"collection": {"count": 0, "count_size": 8}`
+  (task 6.3). No other snapshot changed.
+- [x] 7.4 Update `STATUS.md`'s "Next": lists and maps built, Unicode strings stage 1 next. Verify: it
   names this change as built, not archived.
 
 ## Workflow follow-up

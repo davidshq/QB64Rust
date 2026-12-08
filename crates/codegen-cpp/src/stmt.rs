@@ -446,6 +446,9 @@ impl Emitter<'_> {
 
     /// A store of a value, by the rule of its place.
     fn assign(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        if let (Ty::User(_), ExprKind::CallProc { .. }) = (value.ty, &value.kind) {
+            return self.store_result(place, value, out);
+        }
         if let Ty::User(_) = value.ty {
             return self.store_block(place, value, out);
         }
@@ -455,6 +458,22 @@ impl Emitter<'_> {
         let cleanup = value.uses_strings(self.p) || place.uses_strings(self.p);
         self.store(place, is_qbs(value.ty), &mut |e| e.value(value), out);
         if cleanup {
+            out.push("qbs_cleanup(qbs_tmp_base,0);".into());
+        }
+    }
+
+    /// A FUNCTION's record result stored into a place of its type (design D10 of `lists-and-maps`): the FUNCTION
+    /// made a block of its own, a deep copy, which is moved into the place after the place's own strings and lists
+    /// are freed, and the block is freed. The call runs before the place is found.
+    fn store_result(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        let v = self.value(value);
+        let to = self.bytes_of(place);
+        let size = self.ty_size(value.ty);
+        let free = self.free_value(value.ty, "qbr_to");
+        out.push(format!(
+            "{{void *qbr_from=(void*)({v});char *qbr_to=(char*)({to});\n{free}memcpy(qbr_to,qbr_from,{size});free(qbr_from);}}"
+        ));
+        if value.uses_strings(self.p) || place.uses_strings(self.p) {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
         }
     }
@@ -734,10 +753,20 @@ impl Emitter<'_> {
             Some(_) => format!("*({}*)({})", c_type(ty), self.store_at(place)),
             None => self.load_place(place),
         };
-        if string {
-            out.push(format!("if (!is_error_pending()) qbs_set({target},itm_v);"));
+        let store = if string {
+            format!("qbs_set({target},itm_v);")
         } else {
-            out.push(format!("if (!is_error_pending()) {target}=itm_v;"));
+            format!("{target}=itm_v;")
+        };
+        // A value-trace build reads the item again through the same temporaries (design D14).
+        let record = if crate::trace::traced_by_name(self.p, place) {
+            self.trace_store(place, Read::Value(&target))
+        } else {
+            None
+        };
+        match record {
+            Some(record) => out.push(format!("if (!is_error_pending()) {{{store}{record}}}")),
+            None => out.push(format!("if (!is_error_pending()) {store}")),
         }
         out.push("}".into());
         out.push("}".into());

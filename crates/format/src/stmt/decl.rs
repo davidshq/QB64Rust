@@ -388,6 +388,10 @@ impl Fmt<'_> {
                 Element::Node(c) if c.kind() == ParamList => {
                     l.sp().append(&self.params(c));
                 }
+                // A FUNCTION's result written with `AS` (`ENUM` or `COLLECTIONS` on).
+                Element::Node(c) if c.kind() == AsClause => {
+                    l.sp().append(&self.as_clause(c));
+                }
                 Element::Node(c) => {
                     l.then(&self.expr(c));
                 }
