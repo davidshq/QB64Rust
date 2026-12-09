@@ -1608,7 +1608,7 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 4, "{out}");
+    assert_eq!(lines.len(), 5, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
     assert!(
         lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
@@ -1620,7 +1620,11 @@ fn extensions_list() {
         "{out}"
     );
     assert!(
-        lines[3].starts_with("QB64RUST ") && lines[3].ends_with("ENUM, MODULES, COLLECTIONS"),
+        lines[3].starts_with("CALLPARENS ") && !lines[3].contains("_CALLPARENS"),
+        "{out}"
+    );
+    assert!(
+        lines[4].starts_with("QB64RUST ") && lines[4].ends_with("ENUM, MODULES, COLLECTIONS, CALLPARENS"),
         "{out}"
     );
     let o = qb64rust(&d, &["--list-extensions", "p.bas"]);
@@ -6953,6 +6957,42 @@ fn format_rewrite_settings() {
         e.contains("qb64rust.toml:2: the value of `block-if` must be true or false"),
         "{e}"
     );
+}
+
+/// The rewrite `CallParens` from the command line and from the `[format]` table (spec `compiler/format`, "Calls
+/// rewritten with parentheses": "A file of old calls", "A copy stays a copy"; "Format table of the settings file":
+/// "Calls rewritten for the project"), and the note `-y` writes for each call that keeps a copy.
+#[test]
+fn format_call_parens() {
+    let d = scratch("format-call-parens");
+    // `abs` is a built-in function's name, which a SUB may take: its copy is noted too.
+    let subs = "SUB Show (a AS LONG, b AS LONG)\r\nEND SUB\r\nSUB Bump (x AS LONG)\r\nEND SUB\r\nSUB abs (x AS LONG)\r\nEND SUB\r\n";
+    std::fs::write(
+        d.join("prog.bas"),
+        format!("DIM n AS LONG\r\nShow 3, 4\r\nBump n\r\nCALL Show(1, 2)\r\nBump (n)\r\nabs (n)\r\n{subs}"),
+    )
+    .unwrap();
+    let want = "Dim n As Long\r\nShow(3, 4)\r\nBump(n)\r\nShow(1, 2)\r\nBump((n))\r\nabs((n))\r\n";
+    assert!(formatted(&d, &["-f:CallParens=true"]).unwrap().starts_with(want));
+    assert!(
+        formatted(&d, &[])
+            .unwrap()
+            .starts_with("Dim n As Long\r\nShow 3, 4\r\n"),
+        "off by default"
+    );
+    let o = qb64rust(&d, &["-y", "-q", "-f:CallParens=true", "prog.bas", "-o", "out.bas"]);
+    assert!(o.status.success());
+    #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
+    let err = String::from_utf8_lossy(&o.stderr).into_owned();
+    assert_eq!(
+        err.lines().filter(|l| l.starts_with("note: ")).collect::<Vec<_>>(),
+        [
+            "note: prog.bas:5: an argument in parentheses is a copy; it is written with a second pair",
+            "note: prog.bas:6: an argument in parentheses is a copy; it is written with a second pair"
+        ]
+    );
+    std::fs::write(d.join("qb64rust.toml"), "[format]\ncall-parens = true\n").unwrap();
+    assert!(formatted(&d, &[]).unwrap().starts_with(want), "the file");
 }
 
 /// A rewrite setting while `AutoIndent` or `AutoLayout` is off (spec `compiler/format`, "A rewrite setting without

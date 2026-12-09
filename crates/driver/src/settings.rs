@@ -745,6 +745,7 @@ pub const FORMAT_KEYS: &[&str] = &[
     "keyword-case",
     "one-statement-per-line",
     "block-if",
+    "call-parens",
 ];
 
 /// The keys of `[build]`, in the order an error lists them.
@@ -770,6 +771,7 @@ fn format_table(table: &DeTable<'_>, line: &dyn Fn(usize) -> u32) -> Result<Over
             "auto-layout" => o.auto_layout = Some(boolean()?),
             "one-statement-per-line" => o.one_statement_per_line = Some(boolean()?),
             "block-if" => o.block_if = Some(boolean()?),
+            "call-parens" => o.call_parens = Some(boolean()?),
             "indent-size" => {
                 let size = v
                     .as_integer()
@@ -869,7 +871,8 @@ mod tests {
         let coll = Some(Spelling::Plain);
         let group = plain
             .with(Feature::Modules, Some(Spelling::Plain))
-            .with(Feature::Collections, coll);
+            .with(Feature::Collections, coll)
+            .with(Feature::CallParens, coll);
         assert_eq!(set(""), Ok(Extensions::OFF));
         assert_eq!(set("[extensions]\nenum = true\n"), Ok(plain));
         assert_eq!(set("[extensions]\nenum = false\n"), Ok(Extensions::OFF));
@@ -880,7 +883,7 @@ mod tests {
             Ok(Extensions::OFF.with(Feature::Collections, coll))
         );
         // Groups first, then features: the order written does not matter.
-        let rest = modules.with(Feature::Collections, coll);
+        let rest = modules.with(Feature::Collections, coll).with(Feature::CallParens, coll);
         assert_eq!(set("[extensions]\nenum = false\nqb64rust = true\n"), Ok(rest));
         assert_eq!(set("[extensions]\nqb64rust = true\nenum = false\n"), Ok(rest));
         assert_eq!(set("[extensions]\nenum = \"underscore\"\n"), Ok(under));
@@ -888,7 +891,7 @@ mod tests {
             set("[extensions]\nenums = true\n"),
             Err((
                 2,
-                "unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `qb64rust`".into()
+                "unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `callparens`, `qb64rust`".into()
             ))
         );
         // The names are written in lower case.
@@ -1388,7 +1391,7 @@ mod tests {
         assert_eq!(
             format(
                 "[format]\nauto-indent = false\nindent-size = 2\nindent-subs = false\nauto-layout = false\n\
-                 keyword-case = \"upper\"\none-statement-per-line = true\nblock-if = false\n"
+                 keyword-case = \"upper\"\none-statement-per-line = true\nblock-if = false\ncall-parens = true\n"
             ),
             Ok(Overrides {
                 auto_indent: Some(false),
@@ -1398,6 +1401,7 @@ mod tests {
                 keywords: Some(KeywordStyle::Upper),
                 one_statement_per_line: Some(true),
                 block_if: Some(false),
+                call_parens: Some(true),
             }),
             "each key"
         );
@@ -1435,7 +1439,7 @@ mod tests {
         assert_eq!(
             msg,
             "unknown format setting `indent`; the settings are auto-indent, indent-size, indent-subs, \
-             auto-layout, keyword-case, one-statement-per-line, block-if"
+             auto-layout, keyword-case, one-statement-per-line, block-if, call-parens"
         );
         let (line, msg) = format("[format]\n\nindent-size = 65\n").unwrap_err();
         assert_eq!(

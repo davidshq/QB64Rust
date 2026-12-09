@@ -790,6 +790,12 @@ impl<'a> CallStmt<'a> {
         child(self.0, ArgList::cast)
     }
 
+    /// Whether the argument list has parentheses of its own: after `CALL`, and without it in the form
+    /// `Show(3, 4)` of the extension `CALLPARENS`. In `Bump (n)` of the old form the parentheses are the argument's.
+    pub fn paren_args(self) -> bool {
+        self.arg_list().is_some_and(ArgList::has_parens)
+    }
+
     /// Arguments the parser did not read as expressions: those without `CALL` that do not parse, and those of a
     /// built-in statement with a template after `CALL` (no diagnostic was reported).
     pub fn unparsed_args(self) -> Option<Node<'a>> {
@@ -1874,6 +1880,18 @@ impl<'a> CallExpr<'a> {
 }
 
 impl<'a> ArgList<'a> {
+    /// Whether the list has parentheses of its own (`f(a, b)`, `CALL s(a)`), which a statement's arguments
+    /// written after its name do not have (`s (a), b`: the parentheses are the first argument's).
+    pub fn has_parens(self) -> bool {
+        let first = self
+            .0
+            .children()
+            .find(|e| e.as_token().is_none_or(|t| !t.kind.is_trivia()));
+        first
+            .and_then(|e| e.as_token())
+            .is_some_and(|t| t.kind == SyntaxKind::LParen)
+    }
+
     /// One entry per argument position, `None` where the argument is left out (`f(a, , b)` gives three, the
     /// second `None`); `()` gives none.
     pub fn args(self) -> Vec<Option<Expr<'a>>> {

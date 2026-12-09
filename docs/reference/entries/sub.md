@@ -28,6 +28,11 @@ parameter change it. In parentheses, or as an expression, it is passed as a copy
 `CALL Bump(n&)` the value has changed, and after `CALL Bump((n&))` it has not.
 <!-- src: language/procedures "Argument passing"; tests\reference\examples\sub_1 -->
 
+With the language extension `CALLPARENS`, which the edition `next` turns on, a SUB is called as `Bump(n&)`,
+with no `CALL`, and that call changes `n&` as `CALL Bump(n&)` does
+([Procedures](../chapters/procedures.md#calls-with-parentheses)).
+<!-- src: language/procedures "A SUB call with parentheses"; language/procedures "The parentheses of a call are not part of its argument" -->
+
 A string variable is passed by reference, also in parentheses. An integer of the parameter's width but the other
 signedness is passed by reference too, and read with the parameter's type.
 <!-- src: language/procedures "Argument passing"; verification\v21_b_passing -->

@@ -99,11 +99,20 @@ built for it". The part is the built-in table's `dependency`: `DEPENDENCY_MINIAU
 ### Requirement: A pointer is 4 bytes on this target
 On the wasm target a pointer SHALL be 4 bytes, the size libqb has on `wasm32`; on Windows and Linux it SHALL stay
 8. `_OFFSET` and `_UNSIGNED _OFFSET` SHALL take 4 bytes and hold 32-bit values. If the compiler and libqb
-disagree about a pointer's size, the C++ build SHALL fail.
+disagree about a pointer's size, the C++ build SHALL fail. The auto-included constants SHALL be those of the
+`$IF 32BIT` branch of QB64pe's `beforefirstline.bi`: `_SIZE_OF_OFFSET` 4, `_OFFSET_MIN` and `_OFFSET_MAX` the
+limits of `LONG` and of that type, `_UOFFSET_MIN` and `_UOFFSET_MAX` the limits of `_UNSIGNED LONG` and of that
+type.
 
 #### Scenario: LEN of an _OFFSET
 - **WHEN** a `$CONSOLE:ONLY` program with `DIM p AS _OFFSET` prints `LEN(p)`, built with `--target wasm`
 - **THEN** it prints ` 4 `; built for Windows or Linux it prints ` 8 `
+
+#### Scenario: The constants of an _OFFSET
+- **WHEN** a `$CONSOLE:ONLY` program prints `_SIZE_OF_OFFSET`, `_OFFSET_MAX` and `_UOFFSET_MAX`, built with
+  `--target wasm`
+- **THEN** it prints ` 4 `, ` 2147483647 ` and ` 4294967295 `; built for Windows or Linux it prints ` 8 `,
+  ` 9223372036854775807 ` and ` 18446744073709551615 `
 
 ### Requirement: Arithmetic on an _OFFSET on this target
 On the wasm target, an operator with an `_OFFSET` operand SHALL keep the result type of

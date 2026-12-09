@@ -1131,7 +1131,10 @@ def constants_md() -> str:
             out += [
                 "The table gives the values of a Windows build. On every other platform `_STR_NAT_EOL` is",
                 "`CHR$(10)`, as the file's `$IF WIN` gives it. On macOS, where `_FLOAT` is a `DOUBLE`, `_FLOAT_MIN`,",
-                "`_FLOAT_MAX` and `_FLOAT_MIN_FRAC` are `DOUBLE`'s limits (`DIVERGENCES-QB64PE.md` D-089).",
+                "`_FLOAT_MAX` and `_FLOAT_MIN_FRAC` are `DOUBLE`'s limits (`DIVERGENCES-QB64PE.md` D-089). On the wasm",
+                "target, where a pointer is 4 bytes, `_SIZE_OF_OFFSET` is `4`, `_OFFSET_MIN` and `_OFFSET_MAX` are",
+                "`LONG`'s limits and `_UOFFSET_MIN` and `_UOFFSET_MAX` are `_UNSIGNED LONG`'s, as the file's",
+                "`$IF 32BIT` gives them.",
                 "",
             ]
     return "\n".join(out)

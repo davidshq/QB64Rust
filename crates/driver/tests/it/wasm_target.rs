@@ -365,6 +365,33 @@ fn the_native_line_end_follows_the_platform() {
     }
 }
 
+/// The pointer's size and limits are those of a 4-byte pointer on the wasm target, as the `$IF 32BIT` of QB64pe's
+/// `beforefirstline.bi` gives them: `_SIZE_OF_OFFSET` is 4, and the four limits are `LONG`'s and `_UNSIGNED
+/// LONG`'s, in value and in type.
+#[test]
+fn the_offset_constants_follow_the_pointer() {
+    let src = "$CONSOLE:ONLY\nDIM p AS _OFFSET\nx& = _SIZE_OF_OFFSET * 1000 + LEN(p)\n\
+               PRINT _OFFSET_MIN; _OFFSET_MAX; _UOFFSET_MIN; _UOFFSET_MAX\n";
+    let main = |platform| fragments(platform, src).into_iter().map(|(_, t)| t).collect::<String>();
+    let wasm = main(Platform::Wasm);
+    for want in [
+        "4004",
+        "(int32)((-2147483647-1))",
+        "(int32)(2147483647)",
+        "(uint32)(0u)",
+        "(uint32)(4294967295u)",
+    ] {
+        assert!(wasm.contains(want), "{want}: {wasm}");
+    }
+    assert!(!wasm.contains("9223372036854775807"), "{wasm}");
+    for platform in [Platform::Windows, Platform::Linux, Platform::MacOs] {
+        let other = main(platform);
+        for want in ["8008", "9223372036854775807", "18446744073709551615"] {
+            assert!(other.contains(want), "{platform:?}, {want}: {other}");
+        }
+    }
+}
+
 /// "The C++ is the same as for Linux", scenario "A program with an _OFFSET": the fragments of a program with an
 /// `_OFFSET`, a `_MEM`, a `STRING` member and an array of a `TYPE` that holds a pointer differ from Linux's only
 /// in numbers, and they do differ.

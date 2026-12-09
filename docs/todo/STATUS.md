@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-12-06, on branch `modules`.
+Updated 2026-12-08, on branch `modules`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -9,7 +9,7 @@ commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 Pull request 40 (`1930e1df`, branch `after-pr-30`) is the last merge into `main`, released as 0.5.0 (tag
 `v0.5.0`): editions, macOS on Apple silicon, the cookbook and the tutorial, and the first language extension,
-`ENUM`. Branch `modules` follows it with modules behind the `MODULES` extension. No milestone is open.
+`ENUM`. Branch `modules` follows it with modules behind the `MODULES` extension, and lists and maps. No milestone is open.
 
 ## Waiting on the user
 
@@ -21,20 +21,16 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
 
 - **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `c2bf9d357`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **The guide** (`studies\59`): the cookbook is built (OpenSpec change `guide-cookbook`, archived 2026-12-03).
-  The website builds it on its branch `guide-cookbook`, committed but not merged into the website's `main`. The
-  tutorial is built (OpenSpec change `guide-tutorial`, archived 2026-12-03): 10 chapters to a maze game. The
-  website shows its picture on its branch `guide-tutorial`, also committed but not merged. Topic guides come after.
-- **Editions** (OpenSpec change `edition-next`, built, archived 2026-12-05): `edition = "next"` in `qb64rust.toml` is the
-  modern language, and a new project gets it. Its integration test in VS Code runs in `vscode-extension.yml`. The
-  first frozen edition waits on the user's decision.
-- **macOS** (OpenSpec change `m8-macos`, archived 2026-12-06): built on GitHub's `macos-15` runner, and the three
-  suites pass there. The check on a Mac on Apple silicon waits in `TODO-HUMAN.md`
-  for a person who has one; the change does not wait for it.
-- **Modules** (`studies\62`, its ten questions answered 2026-12-06): built as the OpenSpec change `modules`, archived
-  2026-12-06. The bug `v83_c4` is fixed.
-- **Lists and maps** (`studies\62` §5.3, §7 step 2): built as the OpenSpec change `lists-and-maps`, not yet
-  archived. **Unicode strings, stage 1, come next**, as an OpenSpec change; stages 2 and 3 after it.
+- **Unicode strings, stage 1, come next** (`studies\62` §7), as an OpenSpec change; stages 2 and 3 after it.
+- **The guide's topic guides** (`studies\59` §9) come after the cookbook and the tutorial. Six of them are
+  proposed as the OpenSpec change `guide-topics`, written for the `next` edition, not built. Its programs
+  call a SUB as `Show(3, 4)`, which compiles in `next` since the OpenSpec change `call-parens` (the extension
+  `CALLPARENS`, built 2026-12-08 and not archived). The step `format-rewrites` now also checks the rewrite
+  `CallParens` on its 1,182 programs: 641 s on the host on 2026-12-08, against 303 s at the last merge. The website's `main`
+  on GitHub holds the cookbook's and the tutorial's build (`fac6745`). Its branch `earlier-docs`, not committed,
+  keeps a copy of the documentation of release 0.5.0 (`DECISIONS.md` 2026-12-08).
+- **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
+  (user, 2026-12-08).
 - **Dependencies per project** (`studies\50` §6.4 step 1): a `[dependencies]` table in `qb64rust.toml`, a lock
   file and `qb64rust fetch`, as an OpenSpec change after modules (`DECISIONS.md` 2026-12-06).
 - Candidates for later are in `SOMEDAY.md`.
@@ -45,17 +41,8 @@ Run a failing test again alone before treating it as real. None of these is the 
 
 - A CLI test in the suites VM: one failed at each of three merges, a different one each time.
 - A debugger CLI test: `lldb-server` loses the connection after a single step in about one session in seventy.
-- `s75_sound_wait` crashed once under load.
-- `screen/g12_game.files` can time out late in a long run at `--jobs 8`, in its `SHELL "copy …"`.
 - `tools\wasm\browser.mjs` once took over ten minutes to exit after it finished (2026-11-28).
 - `verification\v32_d33_free_zero_size` frees a block twice, as libqb does; whether it crashes depends on the heap.
-- `verification\v39_a_handles`, `v39_b_new_mem` and `v46_a_play_v0` depend on the sound device; they are on
-  `known.list` as `varies`.
-- `verification\v49_d_clipboard` and other clipboard programs fail when Windows holds the clipboard open; they run
-  only in the suites VM and CI.
-- On macOS, `verification\v42_a_timer` sometimes counts one tick more, as QB64pe's macOS build does, and
-  `s74_sound_queue` depends on the sound device. Both are listed as `varies`, in `known.macos.list` and in
-  the Linux list that macOS also reads.
 
 ## Numbers at the last full runs
 
@@ -77,21 +64,24 @@ Pull request 30 (2026-11-14): `just merge` at `02d38879`, with the whole suites 
 
 ## Known bugs
 
+None that is to be fixed.
+
+### Not being fixed
+
+The user decided on 2026-12-08 not to fix these (`DECISIONS-SMALL.md`). Each stays on
+`tests\verification\known.list`. The reasons are from Claude's evaluation of that day, which the user took.
+
 - `STATIC a(5, 5)` in a SUB beside a shared array `a` of one dimension compiles; QB64pe rejects it
-  (`verification\v66_c22`).
+  (`verification\v66_c22`). *Why not:* no program that QB64pe compiles is affected, and the local array
+  hiding the shared one is a sensible meaning.
 - `$COLOR:0` and then `SUB Red`: "name already in use" is reported in `internal\support\color\color0.bi`, not at
-  `SUB Red` as QB64pe does (`verification\v45_x48`).
+  `SUB Red` as QB64pe does (`verification\v45_x48`). *Why not:* the program is rejected with the right message
+  either way, and the message names `Red`. It is 1 of the 18 rows the change `pin-rejection-line` looked at.
 - A record variable and a dotted procedure name that starts with the record's name (`verification\v83`, found
   2026-12-04):
   - A main-module record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` compiles. QB64pe rejects it
     with "Unregistered SUB/FUNCTION encountered" (`v83_c1`).
   - A call of `SUB Words.Pad` beside a record `Words` compiles. QB64pe rejects it with "Syntax error" (`v83_c2`).
-- `TYPE Words.Rec` is reported as "not supported yet". QB64pe rejects it with "Expected TYPE typename"
-  (`v83_b3`).
-- On the wasm target, which is 32-bit, `_SIZE_OF_OFFSET` is 8 and `_OFFSET_MIN`, `_OFFSET_MAX`, `_UOFFSET_MIN`
-  and `_UOFFSET_MAX` have 64-bit values and types (found 2026-12-04). QB64pe's `beforefirstline.bi` gives 4 and
-  32-bit `LONG` values under `$IF 32BIT`. The table keeps the Windows 64-bit branch, as `_STR_NAT_EOL` did until
-  it was fixed for Linux and macOS (`crates\sema\src\check\auto.rs`, `auto_value`).
-- In a one-line `IF`, a `DIM` or `REDIM` with an `AS` clause before `ELSE` is refused: `IF x THEN REDIM
-  a(0) AS LONG ELSE y = 2` gives "not supported yet: operator `=`" at the `=` after `ELSE` (found
-  2026-12-07, also in the build of 2026-12-06). QB64pe compiles it (`verification\v85_d6` in its first form).
+
+  *Why not:* no program that QB64pe compiles is affected, and QB64pe's two messages do not name a rule to
+  copy. Look again if modules give such a dotted name a second meaning.

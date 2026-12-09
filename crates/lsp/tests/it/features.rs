@@ -250,6 +250,24 @@ fn signature_of_a_user_procedure() {
     assert_eq!(qb64rust_lsp::signature::signature_help(Some(&a), "twice "), None);
 }
 
+/// A SUB called with parentheses where the extension `CALLPARENS` is on (task 2.6 of `call-parens`): the
+/// signature marks the parameter of the cursor, and go to definition reaches the header, also in a one-line `IF`.
+#[test]
+fn a_call_with_parentheses() {
+    let text = "$EXTENSIONS:CALLPARENS\nShow(3, 4)\nIF 1 THEN Show(5, 6)\n\
+                SUB Show (a AS LONG, b AS LONG)\n    PRINT a + b\nEND SUB\n";
+    let a = parse_text(text);
+    assert!(!a.parsed.main().diagnostics.has_errors());
+    let help = qb64rust_lsp::signature::signature_help(Some(&a), "Show(3, ").unwrap();
+    assert_eq!(help.signatures[0].label, "SUB Show (a AS LONG, b AS LONG)");
+    assert_eq!(help.active_parameter, Some(1));
+    let help = qb64rust_lsp::signature::signature_help(Some(&a), "IF 1 THEN Show(").unwrap();
+    assert_eq!(help.active_parameter, Some(0));
+    let at = Some(("virtual.bas".to_string(), 3, 4));
+    assert_eq!(def_at(&a, 1, "Show"), at);
+    assert_eq!(def_at(&a, 2, "Show"), at);
+}
+
 /// A header with a byte above 127 before a parameter (a CP437 `é` in an `ALIAS`) marks the parameter in UTF-16
 /// units, as the client counts the label.
 #[test]

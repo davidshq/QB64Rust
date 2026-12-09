@@ -595,6 +595,11 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
             "each statement of a line with `:` on a line of its own",
         ),
         ("block-if = false".into(), false, "a single-line IF written as a block"),
+        (
+            "call-parens = false".into(),
+            false,
+            "each SUB call written with its arguments in parentheses and no CALL",
+        ),
     ];
     let lints: Vec<Line> = vec![(
         "all = false".into(),

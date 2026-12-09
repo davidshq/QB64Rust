@@ -29,6 +29,12 @@ pub(crate) fn name_len(text: &[u8]) -> usize {
     text.iter().position(|&c| is_suffix_byte(c)).unwrap_or(text.len())
 }
 
+/// Whether a name as written is a built-in statement's, which the rewrite `CallParens` leaves as it is. A SUB may
+/// take a built-in function's name (`abs -2.5`, `tests\corpus\slice\s24_proc_names`), as the parser reads it.
+pub(crate) fn builtin_stmt_name(written: &[u8]) -> bool {
+    qb64rust_builtins::find_any(&written[..name_len(written)]).any(|b| b.kind != qb64rust_builtins::Kind::Function)
+}
+
 impl<'a> Fmt<'a> {
     pub fn style(&self) -> KeywordStyle {
         self.settings.keywords

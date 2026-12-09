@@ -76,9 +76,9 @@ change adds or changes alone; at a merge into `main` `just merge` runs the whole
 The current numbers, written by `python tools\legacy_tests\counts.py` (not by hand):
 
 <!-- counts:verification-membership -->
-Of the 4575 programs of `verification\`, `pass.list` names **4515** and `known.list` 60.
+Of the 4637 programs of `verification\`, `pass.list` names **4579** and `known.list` 58.
 
-Of `pass.list`, 152 differ from QB64pe on purpose and are judged by their `diverged\` output.
+Of `pass.list`, 183 differ from QB64pe on purpose and are judged by their `diverged\` output.
 
 | Reason in `known.list` | Programs |
 |---|---|
@@ -91,7 +91,7 @@ Of `pass.list`, 152 differ from QB64pe on purpose and are judged by their `diver
 | `D-050` | 2 |
 | `D-061` | 1 |
 | `D-063` | 1 |
-| `bug` | 6 |
+| `bug` | 4 |
 | `not recorded` | 4 |
 | `not supported yet` | 35 |
 | `recorded elsewhere` | 1 |

@@ -112,6 +112,10 @@ impl Checker<'_> {
                 format!("`{name}` is an operation: it is written without `CALL`"),
             ));
         }
+        if !named.row.value {
+            let shown = format!("{}.{name}", show_bytes(self.text(named.head)));
+            self.call_needs_parens(stmt, &shown)?;
+        }
         if let Some(bad) = stmt.unparsed_args() {
             self.coll_op_not_value(&named)?;
             let msg = format!(
@@ -129,7 +133,23 @@ impl Checker<'_> {
         let node = stmt.node();
         let target = self.need(stmt.target(), node.span())?;
         match self.field_or_op(target)? {
-            FieldUse::Op(named) => self.coll_op_run(node, named, stmt.arg_list()),
+            FieldUse::Op(named) => {
+                // Spec `language/collections`, "An operation statement takes parentheses where CALLPARENS is on".
+                let on = self
+                    .file_extensions(node.span().file)
+                    .is_on(qb64rust_base::extensions::Feature::CallParens);
+                if let Some(list) = stmt.arg_list().filter(|l| on && !named.row.value && !l.has_parens()) {
+                    let shown = show_bytes(self.text(target.node().span()));
+                    let args = show_bytes(self.text(list.node().span()));
+                    let msg = format!(
+                        "a call takes its arguments in parentheses: `{}({})`",
+                        shown.trim(),
+                        args.trim()
+                    );
+                    return Err(self.error(node.span(), msg));
+                }
+                self.coll_op_run(node, named, stmt.arg_list())
+            }
             FieldUse::Place(_) => {
                 let at = target.member().map_or(node.span(), |t| t.span);
                 let shown = show_bytes(self.text(at));

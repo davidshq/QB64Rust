@@ -173,8 +173,10 @@ table names for it, so a new built-in of a part is covered too.
 ## A pointer is 4 bytes
 
 A pointer has 4 bytes in WebAssembly and 8 on Windows and Linux. On this target `_OFFSET` and
-`_UNSIGNED _OFFSET` take 4 bytes and hold 32-bit values, and `LEN` of one is 4.
-<!-- src: compiler/wasm-target "A pointer is 4 bytes on this target"; verification\v73_a_type_layout -->
+`_UNSIGNED _OFFSET` take 4 bytes and hold 32-bit values, and `LEN` of one is 4. The auto-included constants
+follow: `_SIZE_OF_OFFSET` is 4, `_OFFSET_MIN` and `_OFFSET_MAX` are -2147483648 and 2147483647, of type `LONG`,
+and `_UOFFSET_MIN` and `_UOFFSET_MAX` are 0 and 4294967295, of type `_UNSIGNED LONG`.
+<!-- src: compiler/wasm-target "A pointer is 4 bytes on this target"; verification\v73_a_type_layout; read: crates\driver\tests\it\wasm_target.rs -->
 
 In a `TYPE`, an `_OFFSET` member and a variable-length `STRING` member take 4 bytes each. A `TYPE` of a LONG, an
 `_OFFSET` and a `STRING * 2` is 10 bytes here and 14 on Windows. `_MEM` takes 40 bytes, where Windows and Linux

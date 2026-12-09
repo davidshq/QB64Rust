@@ -1,0 +1,6 @@
+Bump(n): 2 
+Bump((n)): 2 
+Bump(n + 0): 2 
+Bump(a(1)): 6 
+Pair(n, a(1)): 20  60 
+exit=0

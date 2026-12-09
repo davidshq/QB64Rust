@@ -13,6 +13,16 @@ are released together under one version number.
   run before the main program. A module may declare C functions with `DECLARE LIBRARY`. Some statements, such as
   `GOTO` at the top level, `DATA` and `ON ERROR`, are not supported in a module yet. The reference chapter
   "Modules" has the rules. A test file of `qb64rust test` may import modules too.
+- **SUB calls with parentheses, the extension `CALLPARENS`, and `next` gains it.** With `$EXTENSIONS:CALLPARENS`,
+  a SUB is called as `Show(3, 4)`, with no `CALL`, and a list's operation as `names.Add("Ann")`. The parentheses
+  belong to the call, so `Bump(n)` passes `n` itself and the SUB can change it; `Bump((n))` passes a copy. Built-in
+  statements keep their forms. The extension is in the group `QB64RUST`, so the edition `next` turns it on.
+  **BREAKING for a project in `next`:** a call written `Show 3, 4` no longer compiles, and the error shows the
+  line to write. A line `Bump(n)` or `Bump (n)` that passed a copy now passes `n` itself. A project that keeps
+  its old calls writes `callparens = false` in its `[extensions]` table. To move it, keep that line, run
+  `qb64rust -y -f:CallParens=true` on each file, then remove the line: the new rewrite `CallParens` (`call-parens`
+  under `[format]`) writes every call in the new form and keeps what each passes, so `Bump (n)` becomes
+  `Bump((n))`. The reference chapter "Procedures" has the rules.
 
 ## 0.5.0
 

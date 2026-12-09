@@ -252,9 +252,10 @@ indent-subs = true       # indent the body of a SUB or FUNCTION
 auto-layout = true       # space each statement and spell its keywords; false changes only the indent
 one-statement-per-line = false   # true: x = 0: y = 0 becomes two lines
 block-if = false                 # true: IF a THEN x = 1 becomes a block IF with END IF
+call-parens = false              # true: Show 3, 4 becomes Show(3, 4)
 ```
 
-  The last two are not QB64pe's, and both are off by default. With `one-statement-per-line`, each statement of a
+  The last three are not QB64pe's, and all are off by default. With `one-statement-per-line`, each statement of a
   line packed with colons goes on a line of its own. A statement after `CASE 1:`, after a block's `ELSE` or after
   `ELSEIF … THEN` moves to its own line too. A single-line `IF` stays whole. With `block-if`, a single-line `IF`
   becomes a block: `IF a THEN`, its statements one level in, `ELSE` if it has one, and `END IF`. `IF a THEN 100`
@@ -266,6 +267,15 @@ block-if = false                 # true: IF a THEN x = 1 becomes a block IF with
   with an error; give its program with `--program` to rewrite it. A rewrite moves statements to new line numbers, so
   `_ERRORLINE` and an error message that names a line give the new number. `ERL` and line-number labels do not
   change.
+
+  With `call-parens` (`-f:CallParens=true`), each call of a SUB, and each operation of a list or a map written as
+  a statement, is written with its arguments in parentheses and no `CALL`: `Show 3, 4` and `CALL Show(3, 4)`
+  become `Show(3, 4)`, and `Bump n` becomes `Bump(n)`. This is the form the language extension `CALLPARENS` asks
+  for, and the program does the same once it is on. `Bump (n)` passes a copy of `n`, so it becomes `Bump((n))`,
+  and `-y` writes a note that names each such line. Built-in statements and calls with no arguments stay as they
+  are. The rewrite does not turn the extension on: add `$EXTENSIONS:CALLPARENS`, `callparens = true` under
+  `[extensions]`, or the edition `next`. A project already in `next` turns the extension off with
+  `callparens = false` under `[extensions]` while it runs the rewrite, since its old calls do not compile.
 
   A key that is not there keeps its default, or the VS Code setting. A `-f:` layout setting on the command line wins
   over the file, and the file wins over `--format-default` and over the VS Code settings. So
@@ -359,7 +369,7 @@ program.
 A mistake in the file, such as an unknown key or a value of the wrong kind, stops a build and `-y` with a message
 that names the file, the line and the keys it knows, for instance
 ``qb64rust.toml:2: unknown format setting `indent`; the settings are auto-indent, indent-size, indent-subs,
-auto-layout, keyword-case, one-statement-per-line, block-if``. `--no-settings` builds or lays out the program without reading the file.
+auto-layout, keyword-case, one-statement-per-line, block-if, call-parens``. `--no-settings` builds or lays out the program without reading the file.
 
 ## A game in a browser
 
@@ -537,6 +547,9 @@ END SUB
 qb64rust test
 qb64rust test lib\math_test.bas --filter TestAdd
 ```
+
+In a project of the edition `next`, as `qb64rust init` makes, a call takes its arguments in parentheses, so the
+assertion is written `AssertEqualInt(5, AddUp&(2, 3), "sum")`.
 
 A test file may also `IMPORT` modules, at its top as in a main file; its imports cover the files it includes.
 

@@ -78,3 +78,10 @@ language expects, and gives a beginner no surprise. A project that must not chan
 `qb64pe` and turns on what it wants one setting at a time. Editions that never change, such as a `"2027"`, are
 planned; none exists yet.
 <!-- src: compiler/editions "What may join the next edition" -->
+
+The extension `CALLPARENS` joined `next` after release 0.5.0, through the group `QB64RUST`. A SUB is then called
+as `Show(3, 4)`, and a call written `Show 3, 4` no longer compiles. `Bump(n)` passes `n` itself where it passed
+a copy before. A project that keeps the old calls turns the extension off in its `[extensions]` table
+(`callparens = false`). To move a project, keep that line while the formatter's rewrite `CallParens` runs on each
+file (`qb64rust -y -f:CallParens=true`), then remove it ([Procedures](procedures.md#calls-with-parentheses)).
+<!-- src: compiler/extensions "Named features and groups"; language/procedures "The parentheses of a call are not part of its argument"; compiler/format "Calls rewritten with parentheses" -->

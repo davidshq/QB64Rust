@@ -6,6 +6,11 @@ Part of the project rules. `CLAUDE.md` imports this file; the number is its work
    before handing over files to stage, and say what ran, what stood and why. `just full` runs in a worktree of the
    commit, and `just merge` there before a merge into `main`; Claude starts both, after saying how long the
    run will take (user, 2026-12-06). Read a run's output from its log; never start a run again to read it.
+   - **A failure that passes when run again alone, and did not crash, needs nothing** (user, 2026-12-08): the
+     runner already forgives it, so listing or troubleshooting it only costs the user's time. Claude does not list
+     it as flaky, propose troubleshooting it, or add it to a known list; it is reported in one line with the run's
+     result. What still needs attention: a failure that also fails alone, a crash (even one that passes alone),
+     and a failure that makes the run fail.
    - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
      whole verification family, or more than about 20 programs, by `check` or by calling
      `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so
@@ -45,6 +50,16 @@ Part of the project rules. `CLAUDE.md` imports this file; the number is its work
      program in it is still running (user, 2026-12-01).
      *Why:* on 2026-11-29 a session's `target\debug\qb64rust.exe serve cws.bas --open` stayed running, and
      `nextest` and `lists` failed in two runs of `just quick`.
+   - **A program that turns a language extension on is not a QB64pe program** (written by Claude on
+     2026-12-08, after the user asked whether a rule was needed). QB64pe
+     rejects every `$EXTENSIONS` line (`DIVERGENCES-QB64PE.md` D-085), and more of the language will be
+     like that as extensions are added. Such a program is judged by its `diverged\` output, never by
+     QB64pe's recording. When one fails with "the old compiler rejected it", its `diverged\` output or its
+     D-085 sidecar is missing: add them, and do not report the rejection as a bug or a divergence to
+     decide. `inputs::extension_programs_are_judged_by_their_diverged_output` checks the verification
+     programs of `pass.list`.
+     *Why:* on 2026-12-08 Claude reported `v85_a1_extensions_collections` as a failure needing a decision
+     (user: "we know QB64pe rejects extensions: collections, you should know better").
    - **Downloads inside a Hyper-V VM or WSL on this machine can arrive corrupted: do not troubleshoot the
      network** (user, 2026-12-01). The host's own downloads work.
      - **A Hyper-V VM on the Default Switch always fails**, with `SEC_E_DECRYPT_FAILURE` from curl and from

@@ -16,8 +16,9 @@ Each extension is a feature with a name. A group names several features. `qb64ru
 | `ENUM` | Enums: a type of its own with named members, `ENUMNAME$`, `ENUMVALID` and `FOR EACH` |
 | `MODULES` | Modules: `MODULE`, `EXPORT` and `IMPORT`, for a program in several files (chapter [Modules](modules.md)). Being built: the compiler takes them, and the formatter and the editor's language server do not know them yet |
 | `COLLECTIONS` | Lists and maps: `LIST OF` and `MAP OF` types, items in square brackets and operations after a dot. Being built: a list's items can be read and replaced, and its operations `Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`, `Sort`, `Reverse`, `ToArray` and `FromArray` work; a whole list can be assigned, passed, swapped and written as a literal (`[1, 2]`); a map can be declared but not used |
+| `CALLPARENS` | A SUB is called with its arguments in parentheses and no `CALL`: `Show(3, 4)`, `names.Add("Ann")`. The parentheses are the call's, so `Bump(n)` passes `n` itself; the form `Show 3, 4` is an error (chapter [Procedures](procedures.md#calls-with-parentheses)) |
 | `QB64RUST` | The group of every extension of QB64Rust's own, which QB64pe does not have |
-<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement" -->
+<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement"; language/procedures "A SUB call with parentheses" -->
 
 A feature that is off changes nothing: a program with no `$EXTENSIONS` line and no `[extensions]` table compiles as
 before, and its words are ordinary names.
@@ -53,6 +54,9 @@ words stay free.
 `COLLECTIONS` reserves no word, and it frees one: in a file with it on, `list` is an ordinary name. QB64pe
 reserves `LIST`, which it uses only in `KEY LIST`, and `KEY LIST` still works there.
 <!-- src: D-092; verification\v85_c1_list_as_variable -->
+
+`CALLPARENS` reserves no word either, so it has no underscore spelling.
+<!-- src: compiler/extensions "A feature that reserves no word has one spelling" -->
 
 ## A file with an extension is no QB64pe program
 

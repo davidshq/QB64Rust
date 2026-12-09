@@ -46,6 +46,11 @@ are written after a dot: `names.Add "Cy"`, `names.Count`, `names.Sort`. The page
 them.
 <!-- src: language/collections "A list's items by index"; language/collections "An operation is named after a dot"; language/collections "Adding and removing a list's items"; language/collections "Asking a list"; language/collections "Sorting a list" -->
 
+Where the extension `CALLPARENS` is on too, as in the edition `next`, an operation written as a statement takes
+its arguments in parentheses, as a SUB call does there: `names.Add("Cy")`, `grid[0].Add(5)`, `names.Clear()` or
+`names.Clear`. `names.Add "Cy"` is then an error that shows `names.Add("Cy")`.
+<!-- src: language/collections "An operation statement takes parentheses where CALLPARENS is on"; verification\v86_c1_list_operations -->
+
 `ToArray` and `FromArray` copy between a list and a one-dimensional array, so a program can hand a list to code
 that takes an array.
 <!-- src: language/collections "A list and an array" -->

@@ -877,6 +877,19 @@ block, which ends the program.
   an exported FUNCTION that returns a list, an exported list variable changed and read with the module's
   name before it (`Words.seen.Add`, `Words.seen.Count`), a list of the module's exported `TYPE`, and `FOR
   EACH` over an exported FUNCTION's result.
+- `v86*`: SUB calls with parentheses (2026-12-08, OpenSpec change `call-parens`). `a`: what QB64pe does, and
+  the line that turns the extension on. `a1`: `$EXTENSIONS:CALLPARENS`, "Syntax error" at line 1; QB64Rust
+  runs `Show(3, 4)` and prints ` 7`. `a2`: with no extension, `Show(3, 4)` is "Syntax error" at its line.
+  `a3`: with no extension, `Bump(n)` passes a copy, so `n` stays 1, and `Bump n` and `CALL Bump(n)` change it.
+  `b`: programs with the extension on, which QB64pe rejects at the line, each judged by a reviewed output in
+  `tests\verification\diverged\`, the output of its twin with `CALL`. `b1`: two arguments, a blank before the
+  parenthesis, `CALL`, `Refresh()` and `Refresh`, a call in a one-line `IF` and after a colon; `b2`, its twin.
+  `b3`: `Bump(n)` changes `n`, `Bump((n))` and `Bump(n + 0)` do not, and `Bump(a(1))` and `Pair(n, a(1))`
+  change their variables; `b4`, its twin. `b5`: `Words.Show(3, 4)` of `v86_mod\words.bas`, whose own call has
+  the old form; `b6`, its twin with a dotted SUB name. `b7`: `bump_it(n)` of the C header `v86_mod\bump.h`
+  changes `n`, and `bump_it((n))` does not; `b8`, its twin. `c1`: list and map operations as statements with
+  parentheses, also through an item, and `Clear()` and `Clear`, reviewed against spec `language/collections`
+  (no twin: QB64pe has no lists).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

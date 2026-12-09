@@ -25,6 +25,11 @@ leave `n` as it was.
 A built-in statement may follow `CALL` too: `CALL SWAP(s, t)`.
 <!-- src: language/builtin-statements "A statement with a template after CALL" -->
 
+With the language extension `CALLPARENS`, which the edition `next` turns on, `Show(1, 2)` without `CALL` means
+what `CALL Show(1, 2)` means, and `Show 1, 2` is an error. `CALL` keeps its meaning there, so a file included by
+programs with the extension on and off can use it ([Procedures](../chapters/procedures.md#calls-with-parentheses)).
+<!-- src: language/procedures "A SUB call with parentheses"; language/procedures "A call without parentheses where they are required" -->
+
 ## Errors
 
 These are compile errors:

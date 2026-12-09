@@ -22,6 +22,33 @@ have, a `TYPE`, a list and a map included ([FUNCTION](../entries/function.md)).
 `DECLARE SUB` and `DECLARE FUNCTION` lines are accepted and change nothing; calls are checked against the definition.
 <!-- src: language/procedures "DECLARE lines" -->
 
+## Calls with parentheses
+
+With the language extension `CALLPARENS`, which the edition `next` turns on, a SUB is called as `Show(3, 4)`:
+its name, then its arguments in parentheses. `CALL Show(3, 4)` still works, and a SUB with no parameters is
+called as `Refresh()` or `Refresh`. This holds for a SUB of the program, of a module (`Words.Show(3, 4)`) and of
+a `DECLARE LIBRARY` block, and for the operations of a list or a map written as statements
+(`names.Add("Ann")`). Built-in statements keep their forms: `LOCATE 1, 2`, `KILL f$`.
+<!-- src: language/procedures "A SUB call with parentheses"; language/procedures "Built-in statements keep their forms"; language/collections "An operation statement takes parentheses where CALLPARENS is on"; verification\v86_b1_call_forms -->
+
+The parentheses belong to the call, as after `CALL`, so `Bump(n)` changes `n`. With the extension off, the same
+line passes a copy, as in QB64pe, since the parentheses are then the argument's:
+
+| Line | `CALLPARENS` off | `CALLPARENS` on |
+|---|---|---|
+| `Bump(n)` | a copy of `n` | `n` itself |
+| `Bump((n))` | a copy | a copy |
+| `Bump n` | `n` itself | an error |
+| `CALL Bump(n)` | `n` itself | `n` itself |
+| `Show(3, 4)` | an error | a call |
+<!-- src: language/procedures "The parentheses of a call are not part of its argument"; language/procedures "CALLPARENS where it is off"; verification\v86_a3_one_in_parentheses; verification\v86_b3_reference_and_copy -->
+
+Where the extension is on, a call whose arguments are not all inside one pair of parentheses is a compile error
+that shows the line to write: "a call takes its arguments in parentheses: `Show(3, 4)`". The formatter's rewrite
+`CallParens` changes a file's calls to the new form and keeps what each passes: `Bump (n)`, a copy, becomes
+`Bump((n))`.
+<!-- src: language/procedures "A call without parentheses where they are required"; compiler/format "Calls rewritten with parentheses"; tests\frontend\callparens_old_form_errors -->
+
 ## Arguments
 
 A variable written plainly, of exactly the parameter's type, is passed by reference: the procedure's stores change it.

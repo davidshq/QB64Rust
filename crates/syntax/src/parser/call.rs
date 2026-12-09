@@ -43,6 +43,12 @@ pub(crate) fn call_stmt(p: &mut Parser) {
     // with `AS type` (design D2 of `m4-statements-metacommands`; measured, `verification\v32_x89`–`x92`): they are
     // read quietly, and `sema` reports the statement.
     let mem = explicit && ["_MEMGET", "_MEMPUT", "_MEMFILL"].iter().any(|w| p.at_word(w));
+    // Where `CALLPARENS` is on, `Show(3, 4)` is a call whose parentheses enclose the argument list, as after
+    // `CALL` (design 5 of `call-parens`). A built-in statement's name keeps its forms; a SUB may take a built-in
+    // function's name (`abs(-2.5)`, `tests\corpus\slice\s24_proc_names`).
+    let paren_call = !explicit
+        && p.extensions.is_on(qb64rust_base::extensions::Feature::CallParens)
+        && qb64rust_builtins::find_any(p.nth_text(0)).all(|b| b.kind == qb64rust_builtins::Kind::Function);
     super::expr::note_url_name(p);
     p.start_node(NameRef);
     // `a . b 3`, `CALL a . b(3)`: the SUB `a.b` (measured, `verification\v47_x18`, `v55_x61`).
@@ -62,6 +68,10 @@ pub(crate) fn call_stmt(p: &mut Parser) {
         if p.at(LParen) {
             arg_list(p);
         }
+    } else if paren_call && p.at(LParen) && p.skip_parens(0).is_some_and(|after| p.ends_at(after)) {
+        // `Bump (n) + 1` and `Show (3), 4` do not come here: their first parenthesis closes before the end, so
+        // they stay calls of the old form, which `sema` refuses with the form to write.
+        arg_list(p);
     } else if !p.at_stmt_end() {
         quiet_args(p);
     }

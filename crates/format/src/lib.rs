@@ -155,6 +155,35 @@ pub fn rewritable(map: &SourceMap, parsed: &ParsedProgram, file: FileId) -> Vec<
     }
 }
 
+/// The calls of `file` that the rewrite `CallParens` writes with a second pair of parentheses, each as its 1-based
+/// line: a call of the old form whose argument stands in parentheses of its own and so is a copy (`Bump (n)`
+/// becomes `Bump((n))`; spec `compiler/format`, "Calls rewritten with parentheses"). `-y` names each one.
+pub fn call_parens_copies(map: &SourceMap, parsed: &ParsedProgram, file: FileId) -> Vec<u32> {
+    use qb64rust_syntax::SyntaxKind::{ArgList, CallStmt, LParen, NameRef, OpStmt, ParenExpr};
+    fn walk(map: &SourceMap, n: qb64rust_syntax::tree::Node<'_>, out: &mut Vec<u32>) {
+        for c in n.child_nodes() {
+            if matches!(c.kind(), CallStmt | OpStmt) {
+                let builtin = c
+                    .child_nodes()
+                    .filter(|x| x.kind() == NameRef)
+                    .any(|x| x.child_tokens().any(|t| fmt::builtin_stmt_name(map.text(t.span))));
+                let copy = c.child_nodes().filter(|x| x.kind() == ArgList).any(|l| {
+                    !l.child_tokens().any(|t| t.kind == LParen) && l.child_nodes().any(|a| a.kind() == ParenExpr)
+                });
+                if copy && !builtin {
+                    out.push(map.file(c.span().file).line_col(c.span().start).0);
+                }
+            }
+            walk(map, c, out);
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(tree) = parsed.trees.iter().find(|t| t.file == file) {
+        walk(map, tree.root(), &mut out);
+    }
+    out
+}
+
 /// A line as the lexer reads it, for the check of an incomplete program's layout: letters outside strings in
 /// capitals, and blanks outside strings left out except one between two characters of a name or number (`k AS`
 /// is not `kAS`, `a . b` is not `a.b`); a string's text as it is.

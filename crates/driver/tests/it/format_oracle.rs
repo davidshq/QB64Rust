@@ -716,10 +716,16 @@ fn formatter_equals_the_old_compilers_layout() {
 #[test]
 #[ignore = "minutes: the C++ of three rewrites of 1,180 programs; `just full` runs it"]
 fn rewrites_give_the_same_cpp() {
+    // `QB64RUST_FORMAT_ONLY`: the programs whose name holds one of its comma-separated texts, for a check of a few.
+    let only: Vec<String> = std::env::var("QB64RUST_FORMAT_ONLY")
+        .map(|v| v.split(',').map(str::to_string).collect())
+        .unwrap_or_default();
     let programs: Vec<Program> = recordings()
         .into_iter()
         .filter(|p| !p.name.starts_with(SETTINGS))
+        .filter(|p| only.is_empty() || only.iter().any(|o| p.name.contains(o.as_str())))
         .collect();
+    eprintln!("the rewrites of {} programs", programs.len());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let next = AtomicUsize::new(0);
     let failures = Mutex::new(Vec::new());
@@ -734,7 +740,9 @@ fn rewrites_give_the_same_cpp() {
                             continue;
                         }
                         let formatted = load(p, format_program(&fe, &p.settings, true));
-                        if let Some(why) = rewrites(p, &fe, &formatted, true) {
+                        let why =
+                            rewrites(p, &fe, &formatted, true).or_else(|| call_parens_rewrite(p, &fe, &cpp_dump(&fe)));
+                        if let Some(why) = why {
                             failures.lock().unwrap().push(format!("{}: {why}", p.name));
                         }
                     }
@@ -750,6 +758,45 @@ fn rewrites_give_the_same_cpp() {
         failures.len(),
         failures.join("\n  ")
     );
+}
+
+/// The check of the rewrite `CallParens` (spec `compiler/format`, "Calls rewritten with parentheses", scenario
+/// "The output does what the input does"): the text it writes, read with the extension `CALLPARENS` turned on by a
+/// line before the first, checks and compiles to the source's C++, line numbers masked (or to the C++ of the source
+/// moved down one line, for a line number the C++ holds as a value). Formatting it again with
+/// the rewrite changes nothing. `cpp` is the source's C++.
+fn call_parens_rewrite(p: &Program, fe: &Frontend, cpp: &str) -> Option<String> {
+    let mut settings = p.settings;
+    settings.call_parens = true;
+    let out = format_program(fe, &settings, true);
+    let mut text = b"$EXTENSIONS:CALLPARENS\r\n".to_vec();
+    text.extend_from_slice(&out);
+    let again = load(p, text.clone());
+    if again.has_errors() {
+        return Some(format!(
+            "CallParens: the rewritten text does not check: {}",
+            first_error(&again)
+        ));
+    }
+    let c = cpp_dump(&again);
+    if c != cpp {
+        // The line before the first moves each line down one, and a line number the C++ holds as a value
+        // (`_LOGTRACE`'s) moves with it: the source with an empty first line is the C++ to compare with then.
+        let mut shifted = b"\r\n".to_vec();
+        shifted.extend_from_slice(&fe.map.file(fe.file).bytes);
+        let source = cpp_dump(&load(p, shifted));
+        if c != source {
+            return Some(format!("CallParens: other C++, {}", first_line_changed(&source, &c)));
+        }
+    }
+    let twice = format_program(&again, &settings, true);
+    if twice != text {
+        return Some(format!(
+            "CallParens: formatting again changes it: {}",
+            first_difference(&text, &twice)
+        ));
+    }
+    None
 }
 
 /// The programs of lists and maps (`verification\v85_*.bas` whose first line turns `COLLECTIONS` on), formatted

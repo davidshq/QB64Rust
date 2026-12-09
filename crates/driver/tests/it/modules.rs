@@ -53,6 +53,32 @@ fn module(name: &str) -> String {
     format!("{ON}MODULE {name}\n")
 }
 
+/// A module's SUB called with parentheses where `CALLPARENS` is on (spec `language/procedures`, "A SUB call with
+/// parentheses", scenario "A module's SUB"), and the old form refused there with the form to write. The module
+/// itself has the extension off: its own calls keep the old form.
+#[test]
+fn a_module_sub_with_parentheses() {
+    let d = tempfile::tempdir().unwrap();
+    let words = format!(
+        "{ON}MODULE Words\nEXPORT Show\nSUB Show (a AS LONG, b AS LONG)\n    Twice a + b\nEND SUB\n\
+         SUB Twice (n AS LONG)\n    PRINT 2 * n\nEND SUB\n"
+    );
+    write(&d.path().join("words.bas"), &words);
+    let on = "$EXTENSIONS:MODULES, CALLPARENS\nIMPORT Words\n";
+    write(
+        &d.path().join("main.bas"),
+        &format!("{on}Words.Show(3, 4)\nCALL Words.Show(1, 2)\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+    write(&d.path().join("main.bas"), &format!("{on}Words.Show 3, 4\n"));
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        ["a call takes its arguments in parentheses: `Words.Show(3, 4)`"]
+    );
+}
+
 /// "Beside the importing file": `Words.BAS`, letter case ignored.
 #[test]
 fn beside_the_importing_file() {

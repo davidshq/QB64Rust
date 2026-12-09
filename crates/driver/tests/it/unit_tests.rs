@@ -267,6 +267,30 @@ fn the_edition_declares_the_variables_of_a_test() {
     assert!(d.contains("x_test.bas:2:"), "{d}");
 }
 
+/// In a project of the edition `next`, the extension `CALLPARENS` is on in a test file: an assertion called
+/// without parentheses is an error that shows the call to write (task 4.1 of `call-parens`). The library itself,
+/// whose calls are written with `CALL`, reports nothing. The front end stops the build, so the clone is not needed.
+#[test]
+fn an_assertion_without_parentheses_in_the_next_edition() {
+    let dir = tempfile::Builder::new()
+        .prefix("qb64rust-unit-callparens-")
+        .tempdir()
+        .unwrap();
+    std::fs::write(dir.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n").unwrap();
+    let test = "SUB TestSum\n    DIM n AS LONG\n    n = 2 + 3\n    AssertEqualInt(5, n, \"sum\")\n    \
+                AssertEqualInt 5, n, \"sum\"\nEND SUB\n";
+    std::fs::write(dir.path().join("sum_test.bas"), test).unwrap();
+    let o = qb64rust_test_in(dir.path(), &["sum_test.bas"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    let d = details(&out, "ERROR", "sum_test.bas:TestSum");
+    assert!(
+        d.contains("sum_test.bas:5:") && d.contains("`AssertEqualInt(5, n, \"sum\")`"),
+        "{d}"
+    );
+    assert!(!d.contains("sum_test.bas:4:") && !d.contains("qbtest"), "{d}");
+}
+
 // Running a test.
 
 /// "A timeout": `TestLoop` is ended after about 2 seconds and reported as timed out; `TestQuick` still runs.

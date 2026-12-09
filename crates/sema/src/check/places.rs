@@ -213,7 +213,11 @@ impl Checker<'_> {
         let name_tok = self.need(header.name(), header.node().span())?;
         let (name, suffix) = self.split_name(name_tok)?;
         let shown = show_bytes(self.text(name_tok.span));
-        if suffix.is_some() || name.contains('.') {
+        if name.contains('.') {
+            // Measured: "Expected TYPE typename" (`verification\v83_b3`).
+            return Err(self.error(name_tok.span, format!("a `TYPE` name cannot have a dot: `{shown}`")));
+        }
+        if suffix.is_some() {
             return Err(self.unsupported(name_tok.span, format!("the `TYPE` name `{shown}`")));
         }
         // Measured (`v18_h_type_named_*`, corpus `30_type_udt`): `TYPE Point` and `TYPE cls` are accepted, `TYPE

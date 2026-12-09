@@ -68,6 +68,8 @@ These are compile errors:
   <!-- src: language/arrays-and-types "User types" -->
 - A second `TYPE` block of a name: "name already in use: `t`".
   <!-- src: language/arrays-and-types "User types" -->
+- A name with a dot, such as `TYPE Words.Rec`: "a `TYPE` name cannot have a dot: `Words.Rec`".
+  <!-- src: verification\v83_b3_dotted_type_name -->
 - A member the type does not have: "`Z` is not a member of `TYPE T` (`v.z`)".
   <!-- src: language/arrays-and-types "Member access and dotted names" -->
 - A whole value used as a number, as in `PRINT v`: "a whole `TYPE` value cannot be used here: `v`".

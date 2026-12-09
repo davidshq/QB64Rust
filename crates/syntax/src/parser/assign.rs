@@ -43,7 +43,12 @@ pub(crate) fn op_stmt(p: &mut Parser, dot: usize) {
         dotted_target(p)
     };
     p.op_dot = None;
-    if ok && !p.at_stmt_end() {
+    let call_parens = p.extensions.is_on(qb64rust_base::extensions::Feature::CallParens);
+    if ok && call_parens && p.at(LParen) && p.skip_parens(0).is_some_and(|after| p.ends_at(after)) {
+        // `grid[0].Add(5)` where `CALLPARENS` is on: the parentheses are the statement's (design 5 of
+        // `call-parens`).
+        super::expr::arg_list(p);
+    } else if ok && !p.at_stmt_end() {
         p.start_node(ArgList);
         while expr(p) && p.at(Comma) {
             p.bump();

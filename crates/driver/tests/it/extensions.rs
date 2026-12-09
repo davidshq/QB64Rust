@@ -132,7 +132,7 @@ fn a_bad_extensions_table() {
     assert_eq!(code, Some(1), "{out}");
     assert!(
         out.contains(
-            "qb64rust.toml:2: unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `qb64rust`"
+            "qb64rust.toml:2: unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `callparens`, `qb64rust`"
         ),
         "{out}"
     );

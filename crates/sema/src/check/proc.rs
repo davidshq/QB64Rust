@@ -449,6 +449,32 @@ impl Checker<'_> {
     }
 
     /// `CALL s(...)` or `s ...`: a SUB call, or a built-in statement (not supported yet).
+    /// Where the extension `CALLPARENS` is on, a call without `CALL` takes its arguments in one pair of
+    /// parentheses (spec `language/procedures`, "A call without parentheses where they are required"; design 6 of
+    /// `call-parens`). The error shows the call as it is to be written when the arguments could be read.
+    pub(super) fn call_needs_parens(&mut self, stmt: ast::CallStmt, shown: &str) -> R<()> {
+        let node = stmt.node();
+        let Some(list) = stmt.arg_list() else {
+            return Ok(());
+        };
+        if stmt.call_keyword().is_some()
+            || stmt.paren_args()
+            || !self
+                .file_extensions(node.span().file)
+                .is_on(qb64rust_base::extensions::Feature::CallParens)
+        {
+            return Ok(());
+        }
+        let msg = match stmt.unparsed_args() {
+            Some(_) => format!("a call takes its arguments in parentheses: `{shown}(…)`"),
+            None => {
+                let args = show_bytes(self.text(list.node().span()));
+                format!("a call takes its arguments in parentheses: `{shown}({})`", args.trim())
+            }
+        };
+        Err(self.error(node.span(), msg))
+    }
+
     pub(super) fn call_stmt(&mut self, stmt: ast::CallStmt) -> R<()> {
         let node = stmt.node();
         let name_tok = self.need(stmt.name(), node.span())?;
@@ -549,6 +575,7 @@ impl Checker<'_> {
             None if plain.is_some() => self.plain_stmt(stmt, plain.expect("checked")),
             Some((p, _)) if self.broken.contains(&p) => self.not_broken(p),
             Some((p, ProcKind::Sub)) if suffix.is_none() => {
+                self.call_needs_parens(stmt, &shown)?;
                 if let Some(bad) = stmt.unparsed_args() {
                     let span = bad.span();
                     let msg = format!("cannot read the arguments of `{shown}`; expected expressions separated by `,`");

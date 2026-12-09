@@ -4506,6 +4506,7 @@ v83_a1_module_comment_metacommands
 v83_a2_module_bare_metacommand
 v83_b1_dotted_shared_as
 v83_b2_dotted_shared_suffix_array
+v83_b3_dotted_type_name
 v83_b4_two_dots
 v83_b5_design_b_example
 v83_c3_record_and_dotted_variable
@@ -4578,3 +4579,15 @@ v85_e9_for_each_twin
 v85_f1_function_results
 v85_f2_function_results_twin
 v85_f3_module_collections
+v86_a1_extensions_callparens
+v86_a2_two_in_parentheses
+v86_a3_one_in_parentheses
+v86_b1_call_forms
+v86_b2_call_forms_twin
+v86_b3_reference_and_copy
+v86_b4_reference_and_copy_twin
+v86_b5_module_sub
+v86_b6_module_sub_twin
+v86_b7_library_sub
+v86_b8_library_sub_twin
+v86_c1_list_operations

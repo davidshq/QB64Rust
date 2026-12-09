@@ -1048,3 +1048,83 @@ fn collection_items_off() {
         );
     }
 }
+
+/// In a single-line `IF`, the type words of an `AS` clause stop at `ELSE`: QB64pe compiles `IF x THEN REDIM a(0) AS
+/// LONG ELSE y = 2` (`verification\v85_d6` in its first form, 2026-12-07). Also with a size, and in a list's type.
+#[test]
+fn an_as_clause_stops_at_the_else_of_a_single_line_if() {
+    for line in [
+        "IF x THEN REDIM a(0) AS LONG ELSE y = 2",
+        "IF x THEN DIM b AS _UNSIGNED LONG ELSE y = 2",
+        "IF x THEN DIM s AS STRING * 4 ELSE y = 2",
+        "IF x THEN DIM AS LONG c ELSE y = 2",
+        "$EXTENSIONS:COLLECTIONS\nIF x THEN DIM l AS LIST OF LONG ELSE y = 2",
+    ] {
+        let out = tree(&format!("{line}\n"));
+        assert!(!out.contains("error"), "{line}:\n{out}");
+        assert_eq!(out.matches("LineBranch").count(), 2, "{line}:\n{out}");
+        assert_eq!(out.matches("AssignStmt").count(), 1, "{line}:\n{out}");
+    }
+}
+
+/// Which call statements of `src` have an argument list with parentheses of its own, one entry per `CallStmt`
+/// at the top level, and whether the file parsed without an error.
+fn paren_calls(src: &str) -> (Vec<bool>, bool) {
+    use qb64rust_syntax::ast::{CallStmt, SourceFile};
+    let program = parse_one(src.as_bytes());
+    let p = program.main();
+    let root = SourceFile::cast(p.root()).unwrap();
+    let calls = root
+        .statements()
+        .filter_map(CallStmt::cast)
+        .map(CallStmt::paren_args)
+        .collect();
+    (calls, !p.diagnostics.has_errors())
+}
+
+/// A SUB call with parentheses where the extension `CALLPARENS` is on (design 5 of `call-parens`; spec
+/// `language/procedures`, "A SUB call with parentheses"): the parentheses are the call's when they close at the
+/// end of the statement. `Show (3), 4` and `Bump (n) + 1` stay calls of the old form, for `sema` to refuse, and a
+/// name of the built-in table keeps its forms. With the feature off nothing is read the new way.
+#[test]
+fn calls_with_parentheses() {
+    let body = "Show(3, 4)\nShow (3, 4)\nRefresh()\nShow (3), 4\nBump (n) + 1\nBump(n): x = 1\nBump (n)\n\
+                Refresh\nKILL (f$)\n_DELAY (1)\nCALL Show(3, 4)\n";
+    let on = format!("$EXTENSIONS:CALLPARENS\n{body}");
+    assert_eq!(
+        paren_calls(&on),
+        (
+            vec![true, true, true, false, false, true, true, false, false, false, true],
+            true
+        )
+    );
+    // Off: only `CALL` has the list in parentheses, and `Show(3, 4)` is kept in an `Error` node for `sema`.
+    let (off, _) = paren_calls(body);
+    assert_eq!(
+        off,
+        [
+            false, false, false, false, false, false, false, false, false, false, true
+        ]
+    );
+    // An operation through an item (`OpStmt`).
+    let op = |src: &str| {
+        use qb64rust_syntax::ast::{OpStmt, SourceFile};
+        let program = parse_one(src.as_bytes());
+        let root = SourceFile::cast(program.main().root()).unwrap();
+        let lists: Vec<bool> = root
+            .statements()
+            .filter_map(OpStmt::cast)
+            .map(|s| s.arg_list().is_some_and(|l| l.has_parens()))
+            .collect();
+        lists
+    };
+    let ops = "grid[0].Add(5)\ngrid[0].Add 5\ngrid[1].Insert (0), 5\ngrid[0].Clear()\n";
+    assert_eq!(
+        op(&format!("$EXTENSIONS:COLLECTIONS, CALLPARENS\n{ops}")),
+        [true, false, false, true]
+    );
+    assert_eq!(
+        op(&format!("$EXTENSIONS:COLLECTIONS\n{ops}"))[..3],
+        [false, false, false]
+    );
+}

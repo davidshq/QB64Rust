@@ -370,7 +370,7 @@ fn coll_part(p: &mut Parser, key: bool, after: &str) -> bool {
         p.syntax_error(format!("expected a type after `{after}`"));
         ok = false;
     } else {
-        while p.at(Ident) && !(key && p.at_word("TO")) {
+        while p.at(Ident) && !(key && p.at_word("TO")) && !p.at_stmt_end() {
             p.bump();
         }
         if p.at(Star) {
@@ -418,7 +418,8 @@ fn as_clause_with(p: &mut Parser, leading: bool) -> bool {
         }
         p.bump();
     }
-    while !leading && p.at(Ident) {
+    // The words stop at the `ELSE` of a single-line `IF` (`IF x THEN REDIM a(0) AS LONG ELSE y = 2`).
+    while !leading && p.at(Ident) && !p.at_stmt_end() {
         p.bump();
     }
     if ok && p.at(Star) {
