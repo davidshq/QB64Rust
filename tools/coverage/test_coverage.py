@@ -24,7 +24,10 @@ SOURCE = b"\r\n" * 9 + b"IF a THEN b = 1\r\nPRINT a\r\nPRINT b\r\n"
 
 
 class Fixture(unittest.TestCase):
+    """Tests of fixture."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
@@ -65,13 +68,17 @@ class Fixture(unittest.TestCase):
 
 
 class CoverageOfRuns(Fixture):
+    """Tests of coverage of runs."""
+
     def test_a_line_with_two_statements(self):
         # The spec's scenario: the runs took the IF but never its THEN.
+        """A line with two statements."""
         c = self.merged(self.counts({(10, 1): 3, (11, 1): 1, (12, 1): 1}))
         self.assertEqual(c.lines("p.bas")[10], ("partly", [11]))
         self.assertIn("line 10: partly run; not run: column 11", cov.report(c))
 
     def test_two_runs_merged(self):
+        """Two runs merged."""
         one = self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1})
         two = self.counts({(10, 1): 1, (12, 1): 2})
         lines = self.merged(one).lines("p.bas")
@@ -85,6 +92,7 @@ class CoverageOfRuns(Fixture):
 
     def test_counts_of_another_program(self):
         # The spec's scenario: the tool stops with a message naming the file, and reports nothing.
+        """Counts of another program."""
         stale = self.counts({(10, 1): 1}, text=b"PRINT 1\r\n")
         rc, out, err = self.run_main(str(stale))
         self.assertEqual((rc, out), (2, ""))
@@ -93,6 +101,7 @@ class CoverageOfRuns(Fixture):
 
     def test_counts_of_both_versions(self):
         # The spec's scenario: a record of the first version and one that names built-ins merge.
+        """Counts of both versions."""
         one = self.counts({(10, 1): 1, (10, 11): 1}, version=1)
         two = self.counts({(11, 1): 1, (12, 1): 1}, version=2)
         lines = self.merged(one, two).lines("p.bas")
@@ -104,6 +113,7 @@ class CoverageOfRuns(Fixture):
             self.merged(bad)
 
     def test_a_record_cut_short_is_refused(self):
+        """A record cut short is refused."""
         path = self.counts({})
         path.write_bytes(path.read_bytes().replace(b"end\n", b""))
         with self.assertRaisesRegex(cov.CoverageError, "without its end"):
@@ -111,8 +121,11 @@ class CoverageOfRuns(Fixture):
 
 
 class TheList(Fixture):
+    """Tests of the list."""
+
     def test_a_reason_outside_the_set(self):
         # The spec's scenario: the check fails, naming the line of the list.
+        """A reason outside the set."""
         self.list.write_text("# reasons\n12\tforgotten\n", encoding="utf-8")
         problems = cov.check(
             self.merged(self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1})), self.list
@@ -121,12 +134,14 @@ class TheList(Fixture):
         self.assertIn("p.unreached line 2: the reason 'forgotten' is not one of", problems[0])
 
     def test_a_list_that_matches_passes(self):
+        """A list that matches passes."""
         self.list.write_text("10:11\tdead the THEN needs a\n12\tinput\n", encoding="utf-8")
         rc, out, _ = self.run_main("--check", str(self.counts({(10, 1): 1, (11, 1): 1})))
         self.assertEqual(rc, 0, out)
         self.assertIn("check: PASS", out)
 
     def test_a_partly_run_line_lists_its_columns(self):
+        """A partly run line lists its columns."""
         self.list.write_text("10\tdead\n", encoding="utf-8")
         problems = cov.check(
             self.merged(self.counts({(10, 1): 1, (11, 1): 1, (12, 1): 1})), self.list
@@ -135,6 +150,7 @@ class TheList(Fixture):
         self.assertIn("the columns not run are 11", problems[0])
 
     def test_only_an_edit_may_list_a_line_without_a_statement(self):
+        """Only an edit may list a line without a statement."""
         self.list.write_text("3\tedit\n4\tdead\n", encoding="utf-8")
         ran = {(10, 1): 1, (10, 11): 1, (11, 1): 1, (12, 1): 1}
         problems = cov.check(self.merged(self.counts(ran)), self.list)
@@ -144,8 +160,11 @@ class TheList(Fixture):
 
 
 class TheCheck(Fixture):
+    """Tests of the check."""
+
     def test_a_new_script_covers_a_listed_line(self):
         # The spec's scenario: the check fails, naming the line as listed but run.
+        """A new script covers a listed line."""
         self.list.write_text("12\tdead\n", encoding="utf-8")
         before = self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1})
         self.assertEqual(self.run_main("--check", str(before))[0], 0)
@@ -155,6 +174,7 @@ class TheCheck(Fixture):
 
     def test_a_line_no_script_reaches(self):
         # The spec's scenario: the check fails, naming the line.
+        """A line no script reaches."""
         rc, out, _ = self.run_main(
             "--check", str(self.counts({(10, 1): 1, (10, 11): 1, (12, 1): 1}))
         )
@@ -162,6 +182,7 @@ class TheCheck(Fixture):
         self.assertIn("[check] line 11: not run, and not in p.unreached", out)
 
     def test_without_counts_the_scripts_run_with_coverage(self):
+        """Without counts the scripts run with coverage."""
         made = []
 
         def runner(cmd, check):
@@ -193,6 +214,8 @@ class TheCheck(Fixture):
         self.assertIn("--build-cache", cmd)
 
     def test_a_script_that_fails_fails_the_check(self):
+        """A script that fails fails the check."""
+
         def runner(cmd, check):
             counts = Path(cmd[cmd.index("--coverage") + 1])
             counts.write_bytes(

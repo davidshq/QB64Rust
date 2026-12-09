@@ -17,7 +17,10 @@ import compiler_copy
 
 
 class Copy(unittest.TestCase):
+    """Tests of copy."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.dir = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(self.dir.cleanup)
         self.root = Path(self.dir.name)
@@ -27,6 +30,7 @@ class Copy(unittest.TestCase):
         self.bin = self.root / "test-bin"
 
     def test_a_build_after_the_copy_changes_nothing_the_run_reads(self):
+        """A build after the copy changes nothing the run reads."""
         copy, digest = compiler_copy.run_copy(self.exe, self.bin)
         self.assertEqual(copy.parent.name, digest[:16])
         self.assertEqual(copy.name, "qb64rust.exe")
@@ -38,18 +42,21 @@ class Copy(unittest.TestCase):
         self.assertEqual(copy.read_bytes(), b"first build")
 
     def test_the_same_build_reuses_its_copy(self):
+        """The same build reuses its copy."""
         copy, digest = compiler_copy.run_copy(self.exe, self.bin)
         again, same = compiler_copy.run_copy(self.exe, self.bin)
         self.assertEqual((copy, digest), (again, same))
         self.assertEqual([p.name for p in copy.parent.iterdir()], ["qb64rust.exe"])
 
     def test_a_copy_left_damaged_is_made_again(self):
+        """A copy left damaged is made again."""
         copy, _ = compiler_copy.run_copy(self.exe, self.bin)
         copy.write_bytes(b"half")
         again, _ = compiler_copy.run_copy(self.exe, self.bin)
         self.assertEqual(again.read_bytes(), b"first build")
 
     def test_old_copies_are_removed_and_the_current_kept(self):
+        """Old copies are removed and the current kept."""
         copy, digest = compiler_copy.run_copy(self.exe, self.bin)
         old = self.bin / "0123456789abcdef"
         old.mkdir()
@@ -66,6 +73,7 @@ class Copy(unittest.TestCase):
 
     def test_an_old_copy_taken_up_is_marked_before_it_is_read(self):
         # A run beside this one prunes by the folder's time: run_copy sets it before it reads the copy.
+        """An old copy taken up is marked before it is read."""
         copy, _ = compiler_copy.run_copy(self.exe, self.bin)
         day_ago = time.time() - compiler_copy.KEEP_SECONDS - 60
         os.utime(copy.parent, (day_ago, day_ago))
@@ -86,6 +94,7 @@ class Copy(unittest.TestCase):
         self.assertTrue(copy.exists())
 
     def test_a_copy_removed_while_it_is_made_is_made_again(self):
+        """A copy removed while it is made is made again."""
         real = compiler_copy.shutil.copy2
         calls = []
 
@@ -104,6 +113,7 @@ class Copy(unittest.TestCase):
         self.assertEqual(copy.read_bytes(), b"first build")
 
     def test_header_round_trip(self):
+        """Header round trip."""
         line = compiler_copy.header("target/release/qb64rust.exe", "ab" * 32, 1760000000.25)
         self.assertEqual(
             line,

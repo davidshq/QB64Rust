@@ -18,7 +18,10 @@ import run_legacy_tests as rlt
 
 
 class Blocks(unittest.TestCase):
+    """Tests of blocks."""
+
     def test_only_the_block_changes_in_the_text_s_own_line_ends(self):
+        """Only the block changes in the text s own line ends."""
         for nl in ("\n", "\r\n"):
             text = nl.join(
                 ["# T", "prose", "<!-- counts:x -->", "old", "<!-- /counts:x -->", "after", ""]
@@ -31,12 +34,14 @@ class Blocks(unittest.TestCase):
             self.assertEqual(counts.replace_block(new, "x", ["a", "b"]), new)
 
     def test_an_empty_block_is_filled(self):
+        """An empty block is filled."""
         text = "<!-- counts:x -->\n<!-- /counts:x -->\n"
         self.assertEqual(
             counts.replace_block(text, "x", ["a"]), "<!-- counts:x -->\na\n<!-- /counts:x -->\n"
         )
 
     def test_markers_missing_or_twice_are_an_error(self):
+        """Markers missing or twice are an error."""
         with self.assertRaises(ValueError):
             counts.replace_block("no markers\n", "x", ["a"])
         twice = "<!-- counts:x -->\n<!-- /counts:x -->\n" * 2
@@ -45,7 +50,10 @@ class Blocks(unittest.TestCase):
 
 
 class VerificationMembership(unittest.TestCase):
+    """Tests of verification membership."""
+
     def test_the_lists_and_the_reasons_of_known_list(self):
+        """The lists and the reasons of known list."""
         with tempfile.TemporaryDirectory() as tmp:
             root, lists = Path(tmp, "verification"), Path(tmp, "lists")
             root.mkdir()
@@ -74,6 +82,7 @@ class VerificationMembership(unittest.TestCase):
         )
 
     def test_the_programs_judged_by_a_diverged_sidecar(self):
+        """The programs judged by a diverged sidecar."""
         with tempfile.TemporaryDirectory() as tmp:
             root, lists = Path(tmp, "verification"), Path(tmp, "lists")
             (lists / "diverged").mkdir(parents=True)
@@ -101,7 +110,10 @@ class VerificationMembership(unittest.TestCase):
 
 
 class FormatMembership(unittest.TestCase):
+    """Tests of format membership."""
+
     def test_recordings_by_set_and_the_known_differences(self):
+        """Recordings by set and the known differences."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for rel in (
@@ -130,6 +142,7 @@ class FormatMembership(unittest.TestCase):
         )
 
     def test_the_other_settings_are_counted_apart_from_the_sets(self):
+        """The other settings are counted apart from the sets."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for rel in (
@@ -155,7 +168,10 @@ class FormatMembership(unittest.TestCase):
 
 
 class Results(unittest.TestCase):
+    """Tests of results."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -180,12 +196,14 @@ class Results(unittest.TestCase):
         (self.dir / "results-corpus.json").write_text(json.dumps(data))
 
     def test_a_run_of_this_build_is_taken(self):
+        """A run of this build is taken."""
         self.write()
         data, why = counts.full_run("corpus")
         self.assertEqual(why, "")
         self.assertIsNotNone(data)
 
     def test_no_results_or_results_of_another_kind_are_refused(self):
+        """No results or results of another kind are refused."""
         self.assertIn("no full run", counts.full_run("corpus")[1])
         for run, why in [
             ({"version": 0}, "no run record"),
@@ -201,6 +219,7 @@ class Results(unittest.TestCase):
             self.assertIn(why, reason, run)
 
     def test_the_counts_are_worded_in_the_singular_and_the_plural(self):
+        """The counts are worded in the singular and the plural."""
         run = {"started": 0.0, "ended": 60.0, "jobs": 8, "build_cache": True}
         with (
             mock.patch.object(rlt, "load_list", return_value=set()),
@@ -235,6 +254,7 @@ class Strict(unittest.TestCase):
                 return counts.main()
 
     def test_a_block_left_as_it_is_fails_only_with_strict(self):
+        """A block left as it is fails only with strict."""
         self.assertEqual(self.run_main(), 0)
         self.assertEqual(self.run_main("--strict"), 1)
 

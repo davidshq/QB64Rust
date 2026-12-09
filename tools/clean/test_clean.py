@@ -31,7 +31,10 @@ def touch(p: Path, text: str = "x", mtime: float | None = None) -> Path:
 
 
 class Clean(unittest.TestCase):
+    """Tests of clean."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.target = Path(self.tmp.name) / "target"
         # Two compiler copies; the release executable matches the first.
@@ -60,15 +63,18 @@ class Clean(unittest.TestCase):
         touch(self.target / "check" / "slice.json", mtime=OLD)
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.tmp.cleanup()
 
     def test_dry_run_changes_nothing(self):
+        """Dry run changes nothing."""
         _, lines = clean.run(self.target, dry=True)
         self.assertTrue((self.target / "t1.log").is_file())
         self.assertTrue((self.target / "test-bin" / "0000000000000000").is_dir())
         self.assertTrue(any(l.startswith("would free") for l in lines))
 
     def test_run(self):
+        """Run."""
         _, lines = clean.run(self.target, dry=False)
         kept = [d.name for d in (self.target / "test-bin").iterdir()]
         self.assertEqual(len(kept), 1)
@@ -90,12 +96,14 @@ class Clean(unittest.TestCase):
         self.assertTrue((self.target / "check" / "slice.json").is_file())
 
     def test_no_target(self):
+        """No target."""
         _, lines = clean.run(self.target / "none", dry=False)
         self.assertEqual(lines, ["no target/ folder"])
 
     def test_protected_folders_stay_however_old(self):
         # Each holds what lets a run skip what stands, or what cannot be made again cheaply (user,
         # 2026-12-01: "we aren't deleting things that will then make us need to rerun all the tests").
+        """Protected folders stay however old."""
         must_stay = {
             "check",
             "pass-cache-2",
@@ -130,6 +138,7 @@ class Clean(unittest.TestCase):
 
     def test_every_check_steps_results_folder_is_protected(self):
         # A check step's results folder under target/ starts with a result prefix, so it would go when old.
+        """Every check steps results folder is protected."""
         steps = (Path(__file__).resolve().parents[1] / "check" / "steps.py").read_text(
             encoding="utf-8"
         )
@@ -139,6 +148,7 @@ class Clean(unittest.TestCase):
         self.assertLessEqual(results, clean.PROTECTED)
 
     def test_session_and_other_folders_go_when_old(self):
+        """Session and other folders go when old."""
         touch(self.target / "claude-old" / "debug" / "a.rlib", mtime=time.time() - 3 * 86400)
         touch(self.target / "claude-new" / "debug" / "a.rlib")
         touch(self.target / "probe-x" / "a.exe", mtime=OLD)
@@ -156,6 +166,7 @@ class Clean(unittest.TestCase):
     @unittest.skipUnless(os.name == "nt", "only Windows tells a running executable")
     def test_a_folder_with_a_running_program_stays(self):
         # On 2026-12-01 a first version renamed and emptied such a folder: Windows lets the folder be renamed.
+        """A folder with a running program stays."""
         import shutil
         import subprocess
 
@@ -177,6 +188,7 @@ class Clean(unittest.TestCase):
         self.assertFalse((self.target / "claude-server").exists())
 
     def test_dry_run_keeps_session_and_other_folders(self):
+        """Dry run keeps session and other folders."""
         touch(self.target / "claude-old" / "a", mtime=OLD)
         touch(self.target / "probe-x" / "a", mtime=OLD)
         clean.run(self.target, dry=True)
@@ -184,6 +196,7 @@ class Clean(unittest.TestCase):
         self.assertTrue((self.target / "probe-x" / "a").is_file())
 
     def test_auto_runs_once_a_day(self):
+        """Auto runs once a day."""
         now = time.time()
         self.assertIsNotNone(clean.auto(self.target, now))
         self.assertFalse((self.target / "t1.log").exists())
@@ -194,6 +207,7 @@ class Clean(unittest.TestCase):
         self.assertFalse((self.target / "t2.log").exists())
 
     def test_cache_limit_is_the_runners(self):
+        """Cache limit is the runners."""
         import run_legacy_tests
 
         self.assertEqual(clean.cache_limit_gb(), run_legacy_tests.BUILD_CACHE_LIMIT_GB)

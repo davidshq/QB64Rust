@@ -14,6 +14,7 @@ class FakeBundle(unittest.TestCase):
     """A staged bundle and a repository in a temporary folder, as `npm run package` leaves them."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = pathlib.Path(self.tmp.name)
@@ -38,6 +39,7 @@ class FakeBundle(unittest.TestCase):
         return pz.write(self.out, "0.2.0", self.bundle, self.repo)
 
     def test_layout(self):
+        """Layout."""
         path, count = self.write()
         self.assertEqual(path.name, "qb64rust-win-x64-0.2.0.zip")
         with zipfile.ZipFile(path) as z:
@@ -66,6 +68,7 @@ class FakeBundle(unittest.TestCase):
 
     def test_linux_layout(self):
         # Spec compiler/download, "Listing the Linux download": the binary executable, nothing for Windows.
+        """Linux layout."""
         self.linux_bundle()
         path, count = pz.write(self.out, "0.4.0", self.bundle, self.repo, platform="linux-x64")
         self.assertEqual(path.name, "qb64rust-linux-x64-0.4.0.tar.gz")
@@ -82,12 +85,14 @@ class FakeBundle(unittest.TestCase):
         self.assertEqual(pz.check_names(path.name, set(members), modes), [])
 
     def test_two_linux_packages_of_one_bundle_are_equal(self):
+        """Two linux packages of one bundle are equal."""
         self.linux_bundle()
         first, _ = pz.write(self.out / "a", "0.4.0", self.bundle, self.repo, platform="linux-x64")
         second, _ = pz.write(self.out / "b", "0.4.0", self.bundle, self.repo, platform="linux-x64")
         self.assertEqual(first.read_bytes(), second.read_bytes())
 
     def test_linux_check(self):
+        """Linux check."""
         top = "qb64rust-0.4.0"
         names = {f"{top}/qb64rust", *(f"{top}/{r}" for r in pz.COMMON)}
         name = "qb64rust-linux-x64-0.4.0.tar.gz"
@@ -106,6 +111,7 @@ class FakeBundle(unittest.TestCase):
 
     def test_macos_layout_and_check(self):
         # Spec compiler/download, "Listing the macOS download" (task 8.1 of m8-macos): as Linux's, with its own name.
+        """Macos layout and check."""
         self.linux_bundle()
         path, count = pz.write(self.out, "0.5.0", self.bundle, self.repo, platform="macos-arm64")
         self.assertEqual(path.name, "qb64rust-macos-arm64-0.5.0.tar.gz")
@@ -122,6 +128,7 @@ class FakeBundle(unittest.TestCase):
 
     def test_macos_manual(self):
         # Spec compiler/download, "The manual names the step"; the repository's own MANUAL.md holds it.
+        """Macos manual."""
         self.assertEqual(pz.macos_manual_problems(f"```\n{pz.QUARANTINE_LINE}\n```\n"), [])
         self.assertEqual(
             pz.macos_manual_problems("no such line\n"),
@@ -131,11 +138,13 @@ class FakeBundle(unittest.TestCase):
         self.assertEqual(pz.macos_manual_problems(manual), [])
 
     def test_not_staged(self):
+        """Not staged."""
         (self.bundle / "bin" / "qb64rust.exe").unlink()
         with self.assertRaisesRegex(pz.PackageError, "npm run package"):
             self.write()
 
     def test_required_file_missing(self):
+        """Required file missing."""
         path, _ = self.write()
         with zipfile.ZipFile(path) as z:
             names = set(z.namelist()) - {"qb64rust-0.2.0/libqb/COPYING.txt"}
@@ -145,11 +154,13 @@ class FakeBundle(unittest.TestCase):
 
     def test_missing_notice_fails_the_licence_check(self):
         # The real check against this repository: the zip lacks libqb's licences/ notices.
+        """Missing notice fails the licence check."""
         path, _ = self.write()
         problems, _ = pz.check(path)
         self.assertIn("repository/package license inventory check failed (see above)", problems)
 
     def test_forbidden_files(self):
+        """Forbidden files."""
         names = {f"qb64rust-0.2.0/{r}" for r in pz.REQUIRED} | {
             "qb64rust-0.2.0/libqb/internal/c/libqb_make_000.o",
             "qb64rust-0.2.0/libqb/internal/c/c_compiler/bin/gcc.exe",
@@ -160,6 +171,7 @@ class FakeBundle(unittest.TestCase):
         self.assertTrue(all(p.startswith("must not be packaged: ") for p in problems))
 
     def test_top_folder_must_match_the_name(self):
+        """Top folder must match the name."""
         names = {f"qb64rust-0.1.0/{r}" for r in pz.REQUIRED}
         problems = pz.check_names("qb64rust-win-x64-0.2.0.zip", names)
         self.assertTrue(any(p.startswith("not under qb64rust-0.2.0/") for p in problems), problems)
@@ -170,23 +182,27 @@ class LinuxPackagesInTheManual(unittest.TestCase):
     """Spec compiler/download, "The Linux packages in the manual": MANUAL.md's lines are toolchain.rs's table."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.manual = (pz.REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8")
         self.rust = (pz.REPO / "crates" / "driver" / "src" / "toolchain.rs").read_text(
             encoding="utf-8"
         )
 
     def test_the_manual_names_the_table(self):
+        """The manual names the table."""
         lines = pz.toolchain_packages(self.rust)
         self.assertEqual(len(lines), 3)
         self.assertTrue(lines[0].startswith("sudo apt-get install build-essential "), lines[0])
         self.assertEqual(pz.manual_problems(self.manual, self.rust), [])
 
     def test_the_extensions_readme_names_the_debian_line(self):
+        """The extensions readme names the debian line."""
         readme = (pz.REPO / "vscode" / "README.md").read_text(encoding="utf-8")
         apt = pz.toolchain_packages(self.rust)[0]
         self.assertIn(apt, {line.strip() for line in readme.splitlines()})
 
     def test_a_changed_line_fails(self):
+        """A changed line fails."""
         apt = pz.toolchain_packages(self.rust)[0]
         changed = self.manual.replace(apt, apt.replace(" libasound2-dev", ""))
         self.assertEqual(
@@ -226,6 +242,7 @@ class Manual(unittest.TestCase):
     option in the manual")."""
 
     def test_manual_names_only_usage_options(self):
+        """Manual names only usage options."""
         usage = usage_text()
         names = manual_names((pz.REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8"))
         self.assertIn("--include-root", names)
@@ -240,6 +257,7 @@ class Manual(unittest.TestCase):
                 self.assertRegex(usage, rf"(?<![\w-]){re.escape(name)}(?![\w-])", name)
 
     def test_an_unknown_option_is_found(self):
+        """An unknown option is found."""
         self.assertIn("--frobnicate", manual_names("use `qb64rust --frobnicate <x>` here"))
 
 

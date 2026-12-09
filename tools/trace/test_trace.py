@@ -24,7 +24,10 @@ INCLUDED = b"b = 2\r\n"
 
 
 class Fixture(unittest.TestCase):
+    """Tests of fixture."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
@@ -63,8 +66,11 @@ class Fixture(unittest.TestCase):
 
 
 class Merge(Fixture):
+    """Tests of merge."""
+
     def test_two_runs_merged(self):
         # Scenario "Two runs merged": one run stores 1 into `a`, another stores 2.
+        """Two runs merged."""
         one = self.record(
             "entry | 0 | A | SINGLE | - | 1 | 0 | 1 | 0 | 1 | 1", "value | 0 | 1 | 0 | 1 | 1"
         )
@@ -89,6 +95,7 @@ class Merge(Fixture):
     def test_counts_add_and_the_first_site_is_the_earliest_records(self):
         # Design D8: the counts, stores and after-call numbers add up; a value's first site is the one of the
         # earliest record; the entry numbers of two records need not agree.
+        """Counts add and the first site is the earliest records."""
         one = self.record(
             "entry | 0 | A | SINGLE | - | 3 | 1 | 2 | 0 | 1 | 5",
             "value | 0 | 2 | 0 | 1 | 1",
@@ -110,6 +117,7 @@ class Merge(Fixture):
 
     def test_a_cut_entry(self):
         # An entry is cut when any of its records is; its range is the widest of the records.
+        """A cut entry."""
         cut = self.record(
             "entry | 0 | I | SINGLE | - | 1001 | 0 | 2 | 1 | 1 | 1001", "value | 0 | 1 | 0 | 1 | 1"
         )
@@ -127,6 +135,7 @@ class Merge(Fixture):
         self.assertTrue(json.loads(text)["entries"][0]["cut"])
 
     def test_one_name_in_two_procedures_and_of_two_types(self):
+        """One name in two procedures and of two types."""
         t = self.merged(
             self.record(
                 "entry | 0 | I | SINGLE | A | 1 | 0 | 1 | 0 | 1 | 1",
@@ -143,10 +152,13 @@ class Merge(Fixture):
 
 
 class Arrays(Fixture):
+    """Tests of arrays."""
+
     ALIAS = "alias | 0 | 2 | 3 | GRID() | - | FILL | A()"
 
     def test_an_alias_in_the_report(self):
         # Scenario "An alias in the report": the block for GRID() names A() of FILL.
+        """An alias in the report."""
         record = self.record(
             "entry | 0 | A() | SINGLE | FILL | 3 | 0 | 1 | 0 | 7 | 7",
             "value | 0 | 3 | 0 | 2 | 7",
@@ -166,6 +178,7 @@ class Arrays(Fixture):
         )
 
     def test_an_alias_and_a_bulk_store_go_under_the_arrays_entry(self):
+        """An alias and a bulk store go under the arrays entry."""
         record = self.record(
             "entry | 0 | GRID() | SINGLE | - | 1 | 0 | 1 | 0 | 4 | 4",
             "value | 0 | 1 | 0 | 1 | 4",
@@ -195,7 +208,10 @@ class Arrays(Fixture):
 
 
 class Texts(Fixture):
+    """Tests of texts."""
+
     def test_a_single_and_a_double_are_shown_at_their_shortest(self):
+        """A single and a double are shown at their shortest."""
         self.assertEqual(tr.shortest("0.100000001", "SINGLE"), "0.1")
         self.assertEqual(tr.shortest("0.10000000000000001", "DOUBLE"), "0.1")
         self.assertEqual(tr.shortest("3", "DOUBLE"), "3")
@@ -212,6 +228,7 @@ class Texts(Fixture):
         )
 
     def test_a_string_with_a_tab_and_one_cut_at_200_bytes(self):
+        """A string with a tab and one cut at 200 bytes."""
         long = '"' + "y" * 200 + '"'
         record = self.record(
             "entry | 0 | T | STRING | - | 2 | 0 | 2 | 0 | 3 | 300",
@@ -231,6 +248,7 @@ class Texts(Fixture):
         )
 
     def test_long_strings_that_share_their_first_200_bytes_stay_two_values(self):
+        """Long strings that share their first 200 bytes stay two values."""
         long = '"' + "y" * 200 + '"'
         first = self.record(
             "entry | 0 | T | STRING | - | 2 | 0 | 2 | 0 | 300 | 300",
@@ -249,6 +267,7 @@ class Texts(Fixture):
         )
 
     def test_a_long_string_without_its_hash_is_refused(self):
+        """A long string without its hash is refused."""
         long = '"' + "y" * 200 + '"'
         record = self.record(
             "entry | 0 | T | STRING | - | 1 | 0 | 1 | 0 | 300 | 300",
@@ -258,6 +277,7 @@ class Texts(Fixture):
             self.merged(record)
 
     def test_a_hash_that_is_not_16_lower_case_hex_digits_is_refused(self):
+        """A hash that is not 16 lower case hex digits is refused."""
         long = '"' + "y" * 200 + '"'
         for digest in ("00000000000000A1", "0x000000000000a1", "0000_000000000a1", "a1"):
             record = self.record(
@@ -268,6 +288,7 @@ class Texts(Fixture):
                 self.merged(record)
 
     def test_a_range_of_nans_is_none(self):
+        """A range of nans is none."""
         record = self.record(
             "entry | 0 | D | DOUBLE | - | 1 | 0 | 1 | 0 | - | -", "value | 0 | 1 | 0 | 1 | nan"
         )
@@ -277,7 +298,10 @@ class Texts(Fixture):
 
 
 class Var(Fixture):
+    """Tests of var."""
+
     def test_var_keeps_the_entries_of_one_name(self):
+        """Var keeps the entries of one name."""
         record = self.record(
             "entry | 0 | A | SINGLE | - | 1 | 0 | 1 | 0 | 1 | 1",
             "value | 0 | 1 | 0 | 1 | 1",
@@ -302,8 +326,11 @@ class Var(Fixture):
 
 
 class Refused(Fixture):
+    """Tests of refused."""
+
     def test_records_of_another_program(self):
         # Scenario "Records of another program": a message naming the file, and nothing reported.
+        """Records of another program."""
         record = self.record(
             "entry | 0 | A | SINGLE | - | 1 | 0 | 1 | 0 | 1 | 1", text=b"a = 2\r\n"
         )
@@ -312,12 +339,14 @@ class Refused(Fixture):
         self.assertIn("another text of p.bas", err)
 
     def test_a_file_that_is_not_there(self):
+        """A file that is not there."""
         (self.dir / "inc.bi").unlink()
         rc, out, err = self.run_main(str(self.record()))
         self.assertEqual((rc, out), (2, ""))
         self.assertIn("inc.bi", err)
 
     def test_a_record_cut_short_and_a_line_that_is_none(self):
+        """A record cut short and a line that is none."""
         whole = self.record("entry | 0 | A | SINGLE | - | 1 | 0 | 1 | 0 | 1 | 1")
         cut = self.dir / "cut.txt"
         cut.write_bytes(whole.read_bytes().removesuffix(b"end\n"))
@@ -341,6 +370,7 @@ class Refused(Fixture):
         self.assertIn("not a value-trace record", err)
 
     def test_the_main_file_is_the_records_first_file_by_default(self):
+        """The main file is the records first file by default."""
         record = self.record()
         self.assertEqual(tr.main_file([record], None).name, "p.bas")
         self.assertEqual(tr.main_file([record], self.main), self.main.resolve())

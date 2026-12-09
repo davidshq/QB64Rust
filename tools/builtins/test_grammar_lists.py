@@ -71,19 +71,25 @@ def words(g: dict, name: str) -> list[str]:
 
 
 class GenerateTest(unittest.TestCase):
+    """Tests of generate."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.old = grammar()
         self.new = gl.generate(self.old, TABLE)
 
     def test_functions_are_the_entries_less_the_hand_words(self):
         # A new built-in comes in; END and READ stay colored as the hand-written lists color them; the $ goes.
+        """Functions are the entries less the hand words."""
         self.assertEqual(words(self.new, gl.FUNCTIONS), ["_NEWBUILTIN", "PRINT", "CHR"])
 
     def test_constants_and_colors_come_from_their_files(self):
+        """Constants and colors come from their files."""
         self.assertEqual(words(self.new, gl.CONSTANTS), ["_TRUE", "_PI"])
         self.assertEqual(words(self.new, gl.COLORS), ["ALICEBLUE", "RED"])
 
     def test_label_lookahead_holds_every_keyword_but_the_constants(self):
+        """Label lookahead holds every keyword but the constants."""
         self.assertEqual(
             words(self.new, "label"),
             gl.ordered(
@@ -92,6 +98,7 @@ class GenerateTest(unittest.TestCase):
         )
 
     def test_hand_lists_and_the_rest_of_a_pattern_are_kept(self):
+        """Hand lists and the rest of a pattern are kept."""
         for name in gl.HAND:
             self.assertEqual(words(self.new, name), words(self.old, name))
         fn = next(
@@ -105,9 +112,11 @@ class GenerateTest(unittest.TestCase):
         )
 
     def test_the_argument_is_not_changed(self):
+        """The argument is not changed."""
         self.assertEqual(self.old, grammar())
 
     def test_a_missing_pattern_is_an_error(self):
+        """A missing pattern is an error."""
         g = grammar()
         g["repository"]["keywords"]["patterns"].pop()
         with self.assertRaises(SystemExit):
@@ -115,6 +124,8 @@ class GenerateTest(unittest.TestCase):
 
 
 class TheRealGrammarTest(unittest.TestCase):
+    """Tests of the real grammar."""
+
     def test_grammar_matches_the_table(self):
         """Fails when a built-in was added to builtins.json and the grammar not written again."""
         old = gl.GRAMMAR.read_bytes().decode("utf-8").replace("\r\n", "\n")

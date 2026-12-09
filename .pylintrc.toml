@@ -36,6 +36,8 @@ disable = [
     "R1717", "R1718", "R1734", "R1735", "W0107",
     # isort (I), pydocstyle (D), pyupgrade (UP), flake8-bandit (S).
     "C0411", "C0412", "C0112", "R0205", "R1725", "C0209", "R1737", "W0122",
+    # Missing docstrings: ruff's D100 to D107 (ruff.toml, AGENTS.md working rule 21).
+    "C0114", "C0115", "C0116",
     # Layout, which `ruff format --check` owns. line-too-long: the formatter wraps code at 100 columns, and
     # comments may run longer.
     "C0301", "C0303", "C0304", "C0305", "C0321", "C0325", "W0311",

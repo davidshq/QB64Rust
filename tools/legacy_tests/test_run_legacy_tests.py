@@ -40,32 +40,41 @@ _host = mock.patch.object(rlt, "HOST_PLATFORM", "windows")
 
 
 def setUpModule():
+    """Prepare what the tests of this module share."""
     _host.start()
 
 
 def tearDownModule():
+    """Remove what setUpModule made."""
     _host.stop()
 
 
 class Normalisation(unittest.TestCase):
+    """Tests of normalisation."""
+
     def test_output_treats_crlf_as_lf_and_drops_trailing_line_ends(self):
+        """Output treats crlf as lf and drops trailing line ends."""
         self.assertEqual(rlt.norm_output(b"a\r\nb\r\n\r\n"), b"a\nb")
         self.assertEqual(rlt.norm_output(b"a\nb"), b"a\nb")
         # A blank line inside the output stays.
         self.assertEqual(rlt.norm_output(b"a\r\n\r\nb\n"), b"a\n\nb")
 
     def test_output_keeps_a_bare_cr(self):
+        """Output keeps a bare cr."""
         self.assertNotEqual(rlt.norm_output(b"a\rb\n"), rlt.norm_output(b"a\nb\n"))
         self.assertEqual(rlt.norm_output(b"a\rb\n"), b"a\rb")
 
     def test_output_keeps_leading_and_inner_blanks(self):
+        """Output keeps leading and inner blanks."""
         self.assertEqual(rlt.norm_output(b" 1 \r\n"), b" 1 ")
 
     def test_text_ignores_every_cr(self):
+        """Text ignores every cr."""
         self.assertEqual(rlt.norm_text(b"x\r\ny\r\n\n"), ["x", "y"])
         self.assertEqual(rlt.norm_text(b"x\ny"), ["x", "y"])
 
     def test_old_compiler_by_name(self):
+        """Old compiler by name."""
         self.assertTrue(rlt.is_old_compiler(Path("somewhere") / "QB64PE.exe"))
         self.assertTrue(rlt.is_old_compiler(Path("qb64pe")))
         self.assertFalse(rlt.is_old_compiler(Path("target") / "release" / "qb64rust.exe"))
@@ -77,24 +86,29 @@ class Rejection(unittest.TestCase):
     """new_compiler_rejection: "" when a failed compile counts as rejecting the program."""
 
     def test_a_real_error_is_a_rejection(self):
+        """A real error is a rejection."""
         self.assertEqual(rlt.new_compiler_rejection(1, b"p.bas:1:1: error: x\r\n1 error\r\n"), "")
         self.assertEqual(rlt.new_compiler_rejection(1, b"3 errors (2 not supported yet)\n"), "")
 
     def test_only_marked_errors_are_no_rejection(self):
+        """Only marked errors are no rejection."""
         why = rlt.new_compiler_rejection(1, b"2 errors (2 not supported yet)\n")
         self.assertIn("not supported yet", why)
         self.assertNotEqual(rlt.new_compiler_rejection(1, b"1 error (1 not supported yet)"), "")
 
     def test_an_internal_error_is_no_rejection(self):
+        """An internal error is no rejection."""
         self.assertIn("internal compiler error", rlt.new_compiler_rejection(3, b"1 error\n"))
 
     def test_a_failed_build_is_no_rejection(self):
         # The C++ compiler's "error:" lines are not the front end's summary.
+        """A failed build is no rejection."""
         out = b"qbx.cpp:5:1: error: expected ';'\nC++ build failed\n"
         self.assertIn("without an error summary", rlt.new_compiler_rejection(1, out))
         self.assertIn("without an error summary", rlt.new_compiler_rejection(1, b""))
 
     def test_the_summary_is_the_last_line(self):
+        """The summary is the last line."""
         self.assertNotEqual(rlt.new_compiler_rejection(1, b"1 error\nsomething after\n"), "")
         self.assertEqual(rlt.new_compiler_rejection(1, b"1 error\n\n  \n"), "")
 
@@ -104,11 +118,13 @@ class RejectionLine(unittest.TestCase):
     pin-rejection-line)."""
 
     def test_the_recorded_line_is_the_first(self):
+        """The recorded line is the first."""
         txt = b"\r\nToo many variables\r\nCaused by (or after):LINE INPUT # 1 , A\r\nLINE 4:LINE INPUT #1, a\r\nexit=1\r\n"
         self.assertEqual(rlt.recorded_line(txt), 4)
         self.assertEqual(rlt.recorded_line(b"x\nLINE 6:\nLINE 9:\nexit=1\n"), 6)
 
     def test_no_recorded_line(self):
+        """No recorded line."""
         self.assertIsNone(rlt.recorded_line(b"\nC++ compilation failed\nexit=1\n"))
         self.assertIsNone(rlt.recorded_line(b""))
         # QB64pe's line 0, when it knows no line (v37_x13, v16_m6_missing_end).
@@ -119,20 +135,24 @@ class RejectionLine(unittest.TestCase):
         )
 
     def test_an_error_in_an_included_file_gives_no_line(self):
+        """An error in an included file gives no line."""
         inc = b"File a.bi not found in line 2 of <verification>\\v16_inc/x2.bi included\nCaused by (or after):\nLINE 5:\n"
         self.assertIsNone(rlt.recorded_line(inc))
         auto = b"IF without END IF in line 3 of internal\\support\\vwatch\\vwatch_stub.bm auto-included\nLINE 3:SUB\n"
         self.assertIsNone(rlt.recorded_line(auto))
 
     def test_the_earliest_error_whatever_the_order(self):
+        """The earliest error whatever the order."""
         out = b"p.bas:7:1: error: x\r\np.bas:3:5: error: y\r\n2 errors\r\n"
         self.assertEqual(rlt.earliest_error_line(out, "p.bas"), 3)
 
     def test_a_marked_error_is_skipped(self):
+        """A marked error is skipped."""
         out = b"p.bas:2:1: error: not supported yet: statement `FOR`\np.bas:5:1: error: x\n2 errors (1 not supported yet)\n"
         self.assertEqual(rlt.earliest_error_line(out, "p.bas"), 5)
 
     def test_an_error_of_another_file_is_left_out(self):
+        """An error of another file is left out."""
         out = b"v16_inc/x.bi:1:1: error: x\nv16_inc\\y.bi:1:1: error: y\n2 errors\n"
         self.assertIsNone(rlt.earliest_error_line(out, "v16_p.bas"))
         self.assertEqual(
@@ -140,12 +160,16 @@ class RejectionLine(unittest.TestCase):
         )
 
     def test_no_error_line(self):
+        """No error line."""
         self.assertIsNone(rlt.earliest_error_line(b"1 error\n", "p.bas"))
         self.assertIsNone(rlt.earliest_error_line(b"", "p.bas"))
 
 
 class NormalizeFiles(unittest.TestCase):
+    """Tests of normalize files."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -157,19 +181,23 @@ class NormalizeFiles(unittest.TestCase):
         return rlt.load_normalize(path)
 
     def test_no_file_no_rules(self):
+        """No file no rules."""
         self.assertEqual(rlt.load_normalize(self.dir / "none.normalize"), [])
         self.assertEqual(rlt.apply_normalize(b"a\r\n", []), b"a\r\n")
 
     def test_rules_apply_in_order_to_each_line(self):
+        """Rules apply in order to each line."""
         rules = self.rules("# a comment\n\n\\d+ ms\t<time>\n<time>\tT\n")
         self.assertEqual(len(rules), 2)
         self.assertEqual(rlt.apply_normalize(b"took 12 ms\nand 7 ms\n", rules), b"took T\nand T\n")
 
     def test_the_line_end_stays_outside_the_rule(self):
+        """The line end stays outside the rule."""
         rules = self.rules("x$\tend\n")
         self.assertEqual(rlt.apply_normalize(b"ax\r\nbx\n", rules), b"aend\r\nbend\n")
 
     def test_a_line_without_a_tab_is_an_error(self):
+        """A line without a tab is an error."""
         with self.assertRaises(ValueError):
             self.rules("no tab here\n")
 
@@ -180,6 +208,7 @@ class ProgramEnv(unittest.TestCase):
     WSL = {"PULSE_SERVER": "unix:/mnt/wslg/PulseServer", "XDG_RUNTIME_DIR": "/run/user/1000"}  # noqa: RUF012
 
     def test_on_linux_no_pulseaudio_server_is_reachable(self):
+        """On linux no pulseaudio server is reachable."""
         with mock.patch.dict(os.environ, self.WSL):
             env = rlt.program_env(linux=True)
         self.assertNotIn("PULSE_SERVER", env)
@@ -190,12 +219,14 @@ class ProgramEnv(unittest.TestCase):
         self.assertEqual(env["ALSA_CONFIG_PATH"], str(rlt.ALSA_NULL))
 
     def test_every_program_gets_the_same_folder_of_the_run(self):
+        """Every program gets the same folder of the run."""
         self.assertEqual(
             rlt.program_env(linux=True)["XDG_RUNTIME_DIR"],
             rlt.program_env(linux=True)["XDG_RUNTIME_DIR"],
         )
 
     def test_on_windows_the_environment_is_left_as_it_is(self):
+        """On windows the environment is left as it is."""
         with mock.patch.dict(os.environ, self.WSL):
             env = rlt.program_env(linux=False)
         self.assertEqual(env["PULSE_SERVER"], self.WSL["PULSE_SERVER"])
@@ -203,7 +234,10 @@ class ProgramEnv(unittest.TestCase):
 
 
 class ExitCodes(unittest.TestCase):
+    """Tests of exit codes."""
+
     def test_as_git_bash_reports_them(self):
+        """As git bash reports them."""
         self.assertEqual(rlt.bash_exit_code(0), 0)
         self.assertEqual(rlt.bash_exit_code(1), 1)
         self.assertEqual(rlt.bash_exit_code(256 + 7), 7)
@@ -216,6 +250,7 @@ class ExitCodes(unittest.TestCase):
 
     def test_a_recorded_code_on_linux_is_its_low_8_bits(self):
         # END -1 ends with 4294967295 on Windows, 255 on Linux (m7-linux task 5.4, slice\s111_end_code).
+        """A recorded code on linux is its low 8 bits."""
         self.assertEqual(rlt.exit_code_on("windows", 4294967295), 4294967295)
         self.assertEqual(rlt.exit_code_on("linux", 4294967295), 255)
         self.assertEqual(rlt.exit_code_on("linux", 3), 3)
@@ -225,6 +260,7 @@ class ExitCodes(unittest.TestCase):
     def test_press_any_key_passes_on_every_32_bit_code(self):
         # A child process ends as the helper does, with sys.exit(exit_status(code)); a code from 2**31
         # up came out as 4294967295 before (sys.exit takes a 32-bit C long on Windows).
+        """Press any key passes on every 32 bit code."""
         here = str(Path(__file__).resolve().parent)
         for code in (0, 3, 2**31 - 1, 2**31, 4294967294, 4294967295):
             script = (
@@ -238,6 +274,7 @@ class ExitCodes(unittest.TestCase):
     def test_press_any_key_on_a_hidden_desktop_passes_stdin_stdout_and_the_exit_code(self):
         # As the runner starts it: a console of its own, output to a file. cmd.exe reads its
         # commands from the stdin file and writes to the helper's stdout.
+        """Press any key on a hidden desktop passes stdin stdout and the exit code."""
         with tempfile.TemporaryDirectory() as tmp:
             commands, out = Path(tmp, "in.txt"), Path(tmp, "out.txt")
             commands.write_bytes(b"echo from-the-hidden-desktop\r\nexit 7\r\n")
@@ -258,17 +295,22 @@ class ExitCodes(unittest.TestCase):
 
 
 class Recording(unittest.TestCase):
+    """Tests of recording."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
 
     def test_git_sees_text(self):
+        """Git sees text."""
         self.assertTrue(rlt.git_sees_text(b"plain\r\ntext\n"))
         self.assertFalse(rlt.git_sees_text(b"a\0b"))
         self.assertFalse(rlt.git_sees_text(b"bare\rcr"))
 
     def test_write_recorded_leaves_a_line_end_difference_alone(self):
+        """Write recorded leaves a line end difference alone."""
         path = self.dir / "v.out.txt"
         self.assertEqual(rlt.write_recorded(path, b"a\r\nexit=0\n"), "recorded new v.out.txt")
         path.write_bytes(b"a\nexit=0\n")  # as git checks it out
@@ -278,11 +320,13 @@ class Recording(unittest.TestCase):
         self.assertEqual(path.read_bytes(), b"b\r\nexit=0\n")
 
     def test_write_recorded_compares_binary_byte_for_byte(self):
+        """Write recorded compares binary byte for byte."""
         path = self.dir / "v.out.txt"
         path.write_bytes(b"\0a\n")
         self.assertEqual(rlt.write_recorded(path, b"\0a\r\n"), "warning: v.out.txt changed")
 
     def test_write_expected_replaces_the_other_kind(self):
+        """Write expected replaces the other kind."""
         out, err = self.dir / "p.output", self.dir / "p.err"
         self.assertEqual(rlt.write_expected(out, b"1\n", err), "recorded new p.output")
         self.assertEqual(rlt.write_expected(out, b"1\n", err), "")
@@ -295,18 +339,23 @@ class Recording(unittest.TestCase):
 
 
 class DivergenceRows(unittest.TestCase):
+    """Tests of divergence rows."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
 
     def test_allowed_rows(self):
+        """Allowed rows."""
         self.assertEqual(rlt.allowed_rows(self.dir / "none.divergences"), set())
         path = self.dir / "p.divergences"
         path.write_text("# why\n\nD-004\n  D-019 # a member block\n", encoding="latin-1")
         self.assertEqual(rlt.allowed_rows(path), {"D-004", "D-019"})
 
     def test_unexpected_rows_in_the_order_taken(self):
+        """Unexpected rows in the order taken."""
         trace = self.dir / "t.txt"
         self.assertEqual(rlt.unexpected_rows(trace, set()), [])
         trace.write_bytes(b"D-022\r\nD-004\n\n")
@@ -315,11 +364,13 @@ class DivergenceRows(unittest.TestCase):
 
     def test_d012_is_never_asked_of_a_sidecar(self):
         # testing/golden-corpus "The exit code of D-012" (basic-unit-tests, design D2).
+        """D012 is never asked of a sidecar."""
         trace = self.dir / "t.txt"
         trace.write_bytes(b"D-004\nD-012\n")
         self.assertEqual(rlt.unexpected_rows(trace, set()), ["D-004"])
 
     def test_the_wanted_exit_code_with_d012(self):
+        """The wanted exit code with d012."""
         trace = self.dir / "t.txt"
         self.assertEqual(rlt.wanted_exit_code(0, trace), 0)
         trace.write_bytes(b"D-004\n")
@@ -330,6 +381,7 @@ class DivergenceRows(unittest.TestCase):
         self.assertEqual(rlt.wanted_exit_code(3, trace), 3)
 
     def test_the_wanted_verification_text_with_d012(self):
+        """The wanted verification text with d012."""
         trace = self.dir / "t.txt"
         recorded = b"Runtime error: Line: 3 (in main module)\nIllegal function call\nexit=0\n"
         self.assertEqual(rlt.wanted_verification_text(recorded, trace), recorded)
@@ -352,12 +404,14 @@ class DivergenceRows(unittest.TestCase):
             self.assertEqual(rlt.wanted_verification_text(other, trace), other)
 
     def test_a_compile_suite_sidecar_is_outside_the_copied_folder(self):
+        """A compile suite sidecar is outside the copied folder."""
         path = rlt.compile_sidecar("arrays", "p")
         self.assertEqual(
             path.parts[-5:], ("tests", "upstream", "divergences", "arrays", "p.divergences")
         )
 
     def test_set_trace_clears_the_file(self):
+        """Set trace clears the file."""
         trace = self.dir / "t.txt"
         trace.write_bytes(b"D-004\n")
         env: dict[str, str] = {}
@@ -367,12 +421,16 @@ class DivergenceRows(unittest.TestCase):
 
 
 class Lists(unittest.TestCase):
+    """Tests of lists."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
 
     def test_load_list(self):
+        """Load list."""
         (self.dir / "g").mkdir()
         (self.dir / "g" / "one.bas").write_bytes(b"")
         (self.dir / "g" / "two.bas").write_bytes(b"")
@@ -382,18 +440,21 @@ class Lists(unittest.TestCase):
         self.assertEqual(rlt.load_list(lst, self.dir), want)
 
     def test_load_list_names_a_missing_program(self):
+        """Load list names a missing program."""
         lst = self.dir / "pass.list"
         lst.write_text("g/none\n", encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "line 1: no program g/none.bas"):
             rlt.load_list(lst, self.dir)
 
     def test_known_failures(self):
+        """Known failures."""
         path = self.dir / "known_failures.txt"
         self.assertEqual(rlt.load_known_failures(path), {})
         path.write_text("# c\ncorpus:g/p   hangs  # note\ncompile:a/b\n", encoding="utf-8")
         self.assertEqual(rlt.load_known_failures(path), {"corpus:g/p": "hangs", "compile:a/b": ""})
 
     def test_what_a_copy_of_the_clone_leaves_out(self):
+        """What a copy of the clone leaves out."""
         self.assertTrue(rlt.written_by_builds(("libqb", "src"), "qbs.o"))
         self.assertTrue(rlt.written_by_builds((), "qbx2.cpp"))
         self.assertTrue(rlt.written_by_builds(("parts", "core", "temp"), "gl.h"))
@@ -408,6 +469,7 @@ class RunAgainAlone(unittest.TestCase):
     leaves the run passing."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -421,6 +483,7 @@ class RunAgainAlone(unittest.TestCase):
         return bas
 
     def test_timing_sensitive(self):
+        """Timing sensitive."""
         self.assertTrue(rlt.timing_sensitive(self.program("a", "SOUND 440, 2\n")))
         self.assertTrue(rlt.timing_sensitive(self.program("b", "x = _MOUSEX\n")))
         self.assertTrue(rlt.timing_sensitive(self.program("c", "on key(1) gosub h\n")))
@@ -445,6 +508,7 @@ class RunAgainAlone(unittest.TestCase):
         return by_test, ran, result
 
     def test_only_failures_run_again(self):
+        """Only failures run again."""
         tests = [self.program("p", "PRINT 1\n"), self.program("q", "PRINT 2\n")]
         known = rlt.Result("corpus", "g/q", "output", "KFAIL", "output", "differs")
         by_test, ran, result = self.outcomes(
@@ -455,6 +519,7 @@ class RunAgainAlone(unittest.TestCase):
         self.assertIs(by_test[1][0], known)
 
     def test_a_settled_failure_does_not_run_again(self):
+        """A settled failure does not run again."""
         tests = [self.program("p", "PRINT 1\n"), self.program("q", "PRINT 2\n")]
         wrong_err = rlt.Result(
             "corpus", "g/p", "error", "FAIL", "error result", "differs from .err"
@@ -470,6 +535,7 @@ class RunAgainAlone(unittest.TestCase):
         self.assertIs(by_test[2][0], line)
 
     def test_with_qb64pe_a_settled_failure_runs_again(self):
+        """With qb64pe a settled failure runs again."""
         tests = [self.program("p", "PRINT 1\n")]
         before = rlt.Result("corpus", "g/p", "error", "FAIL", "error result", "differs from .err")
         _, ran, _ = self.outcomes(
@@ -478,6 +544,7 @@ class RunAgainAlone(unittest.TestCase):
         self.assertEqual(ran, tests)
 
     def test_a_timing_sensitive_pass_alone_does_not_fail_the_run(self):
+        """A timing sensitive pass alone does not fail the run."""
         tests = [self.program("s", "BEEP\n")]
         before = rlt.Result("corpus", "g/s", "output", "FAIL", "output", "differs")
         after = rlt.Result("corpus", "g/s", "output")
@@ -489,12 +556,14 @@ class RunAgainAlone(unittest.TestCase):
         self.assertIn("timing-sensitive", by_test[0][0].detail)
 
     def test_another_pass_alone_fails_the_run(self):
+        """Another pass alone fails the run."""
         tests = [self.program("p", "PRINT 1\n")]
         before = rlt.Result("corpus", "g/p", "output", "FAIL", "build", "make")
         _, _, result = self.outcomes(tests, [before], [rlt.Result("corpus", "g/p", "output")])
         self.assertEqual(result, (["corpus:g/p"], []))
 
     def test_with_qb64pe_every_pass_alone_fails_the_run(self):
+        """With qb64pe every pass alone fails the run."""
         tests = [self.program("s", "BEEP\n")]
         before = rlt.Result("corpus", "g/s", "output", "FAIL", "output", "differs")
         by_test, _, result = self.outcomes(
@@ -504,6 +573,7 @@ class RunAgainAlone(unittest.TestCase):
         self.assertIn("passed alone in the clone", by_test[0][0].detail)
 
     def test_a_failure_alone_keeps_both_outcomes(self):
+        """A failure alone keeps both outcomes."""
         tests = [self.program("s", "BEEP\n")]
         before = rlt.Result("corpus", "g/s", "output", "FAIL", "output", "differs")
         after = rlt.Result("corpus", "g/s", "output", "FAIL", "run", "timed out")
@@ -518,6 +588,7 @@ class Rejudge(unittest.TestCase):
     lists as they are now, without a run."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -563,6 +634,7 @@ class Rejudge(unittest.TestCase):
         return rlt.rejudge("verification", self.root, data, self.compiler, known, platform)
 
     def test_a_failure_made_known(self):
+        """A failure made known."""
         data = self.data({"a": ("PASS", ""), "b": ("FAIL", "differs")})
         self.assertEqual(self.judge(data, {"verification:b": "varies: 8 TB"}), [])
         b = data["results"][1]
@@ -570,6 +642,7 @@ class Rejudge(unittest.TestCase):
         self.assertEqual(data["summary"], {"verification": {"PASS": 1, "FAIL": 0, "KFAIL": 1}})
 
     def test_a_known_failure_taken_off_the_lists(self):
+        """A known failure taken off the lists."""
         data = self.data({"a": ("KFAIL", "differs (known: D-004)"), "b": ("PASS", "")})
         self.assertEqual(self.judge(data, {}), [])
         a = data["results"][0]
@@ -577,11 +650,13 @@ class Rejudge(unittest.TestCase):
         self.assertEqual(data["summary"]["verification"]["FAIL"], 1)
 
     def test_a_reason_changed_is_the_new_one(self):
+        """A reason changed is the new one."""
         data = self.data({"a": ("KFAIL", "differs (known: old)")})
         self.judge(data, {"verification:a": "new"})
         self.assertEqual(data["results"][0]["detail"], "differs (known: new)")
 
     def test_a_changed_program_refuses(self):
+        """A changed program refuses."""
         data = self.data({"a": ("PASS", ""), "b": ("FAIL", "differs")})
         os.utime(self.root / "b.out.txt")
         problems = self.judge(data, {"verification:b": "varies"})
@@ -589,6 +664,7 @@ class Rejudge(unittest.TestCase):
         self.assertEqual(data["results"][1]["status"], "FAIL", "refused: nothing rewritten")
 
     def test_another_build_or_runner_refuses(self):
+        """Another build or runner refuses."""
         self.assertIn(
             "the results are from another build of the compiler",
             self.judge(self.data({"a": ("PASS", "")}, compiler_sha256="0"), {}),
@@ -603,6 +679,7 @@ class Rejudge(unittest.TestCase):
         )
 
     def test_skips_follow_the_lists(self):
+        """Skips follow the lists."""
         data = self.data({"a": ("FAIL", "x"), "b": ("SKIP", "windows: cmd")}, platform="linux")
         self.assertEqual(
             self.judge(
@@ -620,6 +697,7 @@ class Rejudge(unittest.TestCase):
         )
 
     def test_a_program_a_windows_host_skipped_stays_skipped(self):
+        """A program a windows host skipped stays skipped."""
         real = rlt.host_skip
         on_host = mock.patch.object(
             rlt, "host_skip", lambda suite, bas: real(suite, bas, env={}, windows=True)
@@ -656,10 +734,12 @@ class Rejudge(unittest.TestCase):
                 )
 
     def test_a_removed_program_refuses(self):
+        """A removed program refuses."""
         data = self.data({"a": ("PASS", ""), "gone": ("PASS", "")})
         self.assertEqual(self.judge(data, {}), ["verification:gone: no longer a program"])
 
     def test_the_lists_read_are_named(self):
+        """The lists read are named."""
         args = SimpleNamespace(
             known_failures=Path("k.txt"), corpus_root=Path("corpus"), platform="linux"
         )
@@ -670,6 +750,7 @@ class Rejudge(unittest.TestCase):
         )
 
     def test_check_list_and_counts_read_a_rejudged_run(self):
+        """Check list and counts read a rejudged run."""
         data = self.data({"a": ("PASS", ""), "b": ("FAIL", "differs")}, started=time.time() - 60)
         self.judge(data, {"verification:b": "varies"})
         data["run"]["rejudged"] = {"at": time.time(), "lists": {}}
@@ -683,6 +764,7 @@ class CheckList(unittest.TestCase):
     """check_list (--check-list, studies/archive/31 item 3): a pass list judged from a full run's results."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -732,6 +814,7 @@ class CheckList(unittest.TestCase):
         return rlt.check_list("corpus", wanted, self.root.resolve(), data, self.compiler)
 
     def test_every_listed_program_passed(self):
+        """Every listed program passed."""
         data = self.data(
             {
                 "a": ("PASS", "output", ""),
@@ -743,11 +826,13 @@ class CheckList(unittest.TestCase):
         self.assertEqual(self.check(data), ([], [], 2))
 
     def test_a_program_with_no_result_fails(self):
+        """A program with no result fails."""
         problems, failures, passed = self.check(self.data({"a": ("PASS", "output", "")}))
         self.assertEqual((problems, passed), ([], 1))
         self.assertEqual(failures, [("corpus:g/b", "no result in the full run")])
 
     def test_a_failure_and_a_known_failure_fail_the_list(self):
+        """A failure and a known failure fail the list."""
         data = self.data(
             {"a": ("FAIL", "output", "differs"), "b": ("KFAIL", "output", "(known: hangs)")}
         )
@@ -757,12 +842,14 @@ class CheckList(unittest.TestCase):
         self.assertIn("a pass list needs a pass", failures[1][1])
 
     def test_a_program_the_pass_cache_kept_from_running_fails(self):
+        """A program the pass cache kept from running fails."""
         data = self.data({"a": ("PASS", "output", rlt.PASSED_BEFORE), "b": ("PASS", "output", "")})
         self.assertEqual(
             self.check(data)[1], [("corpus:g/a", "not run in the full run (--pass-cache)")]
         )
 
     def test_an_input_changed_after_the_run_started_fails(self):
+        """An input changed after the run started fails."""
         data = self.data(
             {"a": ("PASS", "output", ""), "b": ("PASS", "output", "")}, started=time.time() - 60
         )
@@ -778,6 +865,7 @@ class CheckList(unittest.TestCase):
     def test_a_folder_listed_once_finds_what_a_glob_finds(self):
         # check_list lists each folder once (folder_names): the same inputs as a glob per program, a `.files`
         # folder's files and not the folder itself.
+        """A folder listed once finds what a glob finds."""
         b = self.programs["b"]
         b.with_suffix(".stdin").write_bytes(b"")
         data_dir = b.with_name("b.files")
@@ -793,6 +881,7 @@ class CheckList(unittest.TestCase):
         self.assertIn(data_dir / "d.dat", rlt.program_inputs("corpus", b, names_of(b.parent)))
 
     def test_a_run_of_another_kind_fails_every_program(self):
+        """A run of another kind fails every program."""
         ok = {"a": ("PASS", "output", ""), "b": ("PASS", "output", "")}
         for run, why in [
             ({"compiler_sha256": "0"}, "another build of the compiler"),
@@ -810,12 +899,14 @@ class CheckList(unittest.TestCase):
     def test_a_run_with_coverage_stands_for_the_list(self):
         # The full suites at a merge run with --coverage (m4-coverage-review, design D7): the counters
         # change no value, so their results judge the pass lists.
+        """A run with coverage stands for the list."""
         ok = {"a": ("PASS", "output", ""), "b": ("PASS", "output", "")}
         problems, failures, passed = self.check(self.data(ok, coverage=True))
         self.assertEqual((problems, failures, passed), ([], [], 2))
 
     def test_a_run_with_trace_values_does_not_stand_for_the_list(self):
         # A value-trace build is another build than the one the lists are about (value-trace, task 2.6).
+        """A run with trace values does not stand for the list."""
         ok = {"a": ("PASS", "output", ""), "b": ("PASS", "output", "")}
         problems, failures, passed = self.check(self.data(ok, trace_values=True))
         self.assertEqual((failures, passed), ([], 0))
@@ -823,12 +914,14 @@ class CheckList(unittest.TestCase):
 
     def test_a_run_with_call_trace_does_not_stand_for_the_list(self):
         # A call-trace build's output is compared with its blocks cut out (OpenSpec change call-trace).
+        """A run with call trace does not stand for the list."""
         ok = {"a": ("PASS", "output", ""), "b": ("PASS", "output", "")}
         problems, failures, passed = self.check(self.data(ok, call_trace=True))
         self.assertEqual((failures, passed), ([], 0))
         self.assertTrue(any("--call-trace" in p for p in problems), problems)
 
     def test_results_without_a_run_record_fail(self):
+        """Results without a run record fail."""
         problems, _, passed = self.check({"results": []})
         self.assertEqual(passed, 0)
         self.assertIn("no run record", problems[0])
@@ -926,6 +1019,7 @@ class CorpusFixture(unittest.TestCase):
     """One program g/p of a corpus in a scratch folder, and corpus_test run on it."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -979,6 +1073,7 @@ class CorpusProgram(CorpusFixture):
     """corpus_test: every outcome of one program g/p of a corpus."""
 
     def test_equal_output_passes_and_the_work_folder_goes(self):
+        """Equal output passes and the work folder goes."""
         self.sidecar("output", b"1\n2\n")
         tools = Tools(runs=[b"1\r\n2\r\n"])
         r = self.run_test(tools)
@@ -990,6 +1085,7 @@ class CorpusProgram(CorpusFixture):
         self.assertNotIn("-f:OptimizeCppProgram=true", tools.compile_cmd)
 
     def test_different_output_fails_and_the_work_folder_stays(self):
+        """Different output fails and the work folder stays."""
         self.sidecar("output", b"1\n")
         r = self.run_test(Tools(runs=[b"2\r\n"]))
         self.assert_fail(r, "result", "differs from .output")
@@ -999,6 +1095,7 @@ class CorpusProgram(CorpusFixture):
         # --call-trace (OpenSpec change call-trace): the option on the compile line, and the block of a
         # runtime error's call stack cut from the output, so the recorded output still matches; without
         # the option the block is a difference.
+        """Call trace builds with the option and cuts the blocks."""
         self.sidecar("output", b"a\nb\n")
         run = b"a\r\nCall stack:\r\n  SUB f (p.bas:3)\r\n  Main module (p.bas:1)\r\nb\r\n"
         tools = Tools(runs=[run])
@@ -1008,15 +1105,18 @@ class CorpusProgram(CorpusFixture):
         self.assert_fail(self.run_test(Tools(runs=[run])), "result", "differs from .output")
 
     def test_a_bare_cr_in_the_output_counts(self):
+        """A bare cr in the output counts."""
         self.sidecar("output", b"a\nb\n")
         self.assert_fail(self.run_test(Tools(runs=[b"a\rb\r\n"])), "result")
 
     def test_run_failures(self):
+        """Run failures."""
         self.sidecar("output", b"1\n")
         self.assert_fail(self.run_test(Tools(runs=[b"1\n"], run_rc=5)), "run", "exit code 5")
         self.assert_fail(self.run_test(Tools(runs=[b"1\n"], run_times_out=True)), "run", "timeout")
 
     def test_an_exit_code_is_compared_with_the_exitcode_file(self):
+        """An exit code is compared with the exitcode file."""
         self.sidecar("output", b"1\n")
         self.sidecar("exitcode", b"3\n")
         self.assertEqual(self.run_test(Tools(runs=[b"1\n"], run_rc=3)).status, "PASS")
@@ -1026,6 +1126,7 @@ class CorpusProgram(CorpusFixture):
         self.assert_fail(self.run_test(Tools(runs=[b"1\n"], run_rc=4)), "run", "expected 3")
 
     def test_an_exitcode_file_beside_err_or_norun_is_an_error_in_the_test(self):
+        """An exitcode file beside err or norun is an error in the test."""
         self.sidecar("exitcode", b"3\n")
         err = self.sidecar("err", b"bad\n")
         self.assert_fail(self.run_test(Tools(rc=1, exe=False)), "expected", ".exitcode beside .err")
@@ -1034,6 +1135,7 @@ class CorpusProgram(CorpusFixture):
         self.assert_fail(self.run_test(Tools()), "expected", ".exitcode beside .norun")
 
     def test_record_writes_an_exit_code_that_is_not_0_and_removes_one_that_is(self):
+        """Record writes an exit code that is not 0 and removes one that is."""
         r = self.run_test(Tools(runs=[b"1\r\n"], run_rc=4294967295), record=True)
         self.assertEqual(r.status, "PASS", r.detail)
         self.assertEqual((self.group / "p.exitcode").read_bytes(), b"4294967295\n")
@@ -1044,6 +1146,7 @@ class CorpusProgram(CorpusFixture):
         self.assertFalse((self.group / "p.exitcode").exists())
 
     def test_record_refuses_two_different_exit_codes(self):
+        """Record refuses two different exit codes."""
         tools = Tools(runs=[b"1\r\n"], run_rc=3)
         calls = iter([3, 4])
         original = tools.__call__
@@ -1060,12 +1163,14 @@ class CorpusProgram(CorpusFixture):
         self.assert_fail(r, "record", "exit codes 3 and 4")
 
     def test_every_run_has_a_trace_of_divergences(self):
+        """Every run has a trace of divergences."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
         self.assertEqual(self.run_test(tools).status, "PASS")
         self.assertIn(rlt.TRACE_ENV, tools.run_envs[0])
 
     def test_a_row_the_program_does_not_list_fails(self):
+        """A row the program does not list fails."""
         self.sidecar("output", b"1\n")
         r = self.run_test(Tools(runs=[b"1\n"], trace=b"D-004\r\nD-022\r\n"))
         self.assert_fail(r, "divergences", "took D-004, D-022 of DIVERGENCES-QB64PE.md")
@@ -1077,6 +1182,7 @@ class CorpusProgram(CorpusFixture):
 
     def test_d012_in_the_trace_wants_exit_code_1_and_no_sidecar(self):
         # testing/golden-corpus "The exit code of D-012" (basic-unit-tests, design D2).
+        """D012 in the trace wants exit code 1 and no sidecar."""
         self.sidecar("output", b"1\n")
         r = self.run_test(Tools(runs=[b"1\n"], run_rc=1, trace=b"D-012\n"))
         self.assertEqual(r.status, "PASS", r.detail)
@@ -1096,23 +1202,27 @@ class CorpusProgram(CorpusFixture):
         )
 
     def test_a_trace_of_an_earlier_run_is_not_read(self):
+        """A trace of an earlier run is not read."""
         self.sidecar("output", b"1\n")
         self.run_test(Tools(runs=[b"1\n"], trace=b"D-004\n"))
         self.assertEqual(self.run_test(Tools(runs=[b"1\n"])).status, "PASS")
 
     def test_compile_failures(self):
+        """Compile failures."""
         self.sidecar("output", b"1\n")
         self.assert_fail(self.run_test(Tools(rc=1, exe=False)), "compile", "exit code 1")
         self.assert_fail(self.run_test(Tools(rc=0, exe=False)), "exe exists", "no executable")
         self.assert_fail(self.run_test(Tools(rc=1, exe=True)), "exe exists", "although")
 
     def test_expected_files(self):
+        """Expected files."""
         self.assert_fail(self.run_test(Tools()), "expected", "record it with --record")
         self.sidecar("output", b"1\n")
         self.sidecar("err", b"bad\n")
         self.assert_fail(self.run_test(Tools()), "expected", "more than one")
 
     def test_the_options_of_the_compile(self):
+        """The options of the compile."""
         self.sidecar("output", b"\n")
         tools = Tools()
         self.run_test(tools, qb64="qb64pe.exe", cpp_opt=True)
@@ -1121,6 +1231,7 @@ class CorpusProgram(CorpusFixture):
         self.assertEqual(tools.compile_cmd[-3:-1], ["p.bas", "-o"])
 
     def test_err_with_the_new_compiler_needs_a_real_error(self):
+        """Err with the new compiler needs a real error."""
         self.sidecar("err", b"Syntax error\n")
         real = b"p.bas:1:1: error: x\n2 errors (1 not supported yet)\n"
         self.assertEqual(self.run_test(Tools(rc=1, compile_out=real, exe=False)).status, "PASS")
@@ -1132,6 +1243,7 @@ class CorpusProgram(CorpusFixture):
         self.assert_fail(self.run_test(Tools()), "compile", "expected an error")
 
     def test_err_with_the_old_compiler_compares_the_text(self):
+        """Err with the old compiler compares the text."""
         self.sidecar("err", b"Syntax error\nLINE 1:x\n")
         same = Tools(rc=1, compile_out=b"Syntax error\r\nLINE 1:x\r\n", exe=False)
         self.assertEqual(self.run_test(same, qb64="qb64pe.exe").status, "PASS")
@@ -1139,6 +1251,7 @@ class CorpusProgram(CorpusFixture):
         self.assert_fail(self.run_test(other, qb64="qb64pe.exe"), "error result", "differs")
 
     def test_norun_compiles_and_never_runs(self):
+        """Norun compiles and never runs."""
         self.sidecar("norun", b"waits for a key\n")
         tools = Tools()
         r = self.run_test(tools)
@@ -1146,6 +1259,7 @@ class CorpusProgram(CorpusFixture):
         self.assertEqual(tools.run_cmds, [])
 
     def test_a_known_failure_without_an_expected_file_is_compiled_only(self):
+        """A known failure without an expected file is compiled only."""
         tools = Tools()
         r = self.run_test(tools, known={"corpus:g/p": "loops for ever"})
         self.assert_fail(r, "run", "not run: known failure")
@@ -1159,6 +1273,7 @@ class CorpusProgram(CorpusFixture):
         return path
 
     def test_data_files_are_copied_beside_the_program(self):
+        """Data files are copied beside the program."""
         self.sidecar("output", b"1\n")
         self.data_file("MTN.VGA", b"\xfd\x00\r\n\x01")
         self.data_file("sub/notes.txt", b"a\n")
@@ -1170,12 +1285,14 @@ class CorpusProgram(CorpusFixture):
         self.assertTrue((work / "p.bas").is_file())
 
     def test_data_files_are_copied_for_a_recording_too(self):
+        """Data files are copied for a recording too."""
         self.data_file("d.bin", b"x")
         r = self.run_test(Tools(runs=[b"1\n", b"2\n"]), qb64="qb64pe.exe", record=True)
         self.assertEqual(r.status, "FAIL", r.detail)
         self.assertEqual((self.results / "g-p" / "d.bin").read_bytes(), b"x")
 
     def test_data_files_beside_err_or_norun_are_an_error_in_the_test(self):
+        """Data files beside err or norun are an error in the test."""
         self.data_file("d.bin", b"x")
         self.sidecar("norun", b"why\n")
         tools = Tools()
@@ -1187,6 +1304,7 @@ class CorpusProgram(CorpusFixture):
 
     def test_sources_beside_norun_are_copied_for_the_compile(self):
         # A module or an included file: the compile reads it, so it may stand beside .norun.
+        """Sources beside norun are copied for the compile."""
         self.data_file("words.bas", b"MODULE Words\n")
         self.data_file("inc/w.BI", b"x = 1\n")
         self.sidecar("norun", b"why\n")
@@ -1198,6 +1316,7 @@ class CorpusProgram(CorpusFixture):
         self.assert_fail(self.run_test(Tools()), "expected", ".files beside .norun")
 
     def test_stdin_is_a_copy_beside_the_results(self):
+        """Stdin is a copy beside the results."""
         self.sidecar("output", b"1\n")
         self.sidecar("stdin", b"42\r\n")
         tools = Tools(runs=[b"1\n"])
@@ -1209,11 +1328,13 @@ class CorpusProgram(CorpusFixture):
         self.assertEqual(given, str(copy))
 
     def test_normalize_rules_apply_to_the_actual_output(self):
+        """Normalize rules apply to the actual output."""
         self.sidecar("output", b"took <t> ms\n")
         self.sidecar("normalize", b"\\d+ ms\t<t> ms\n")
         self.assertEqual(self.run_test(Tools(runs=[b"took 31 ms\r\n"])).status, "PASS")
 
     def test_record_writes_the_output_of_two_equal_runs(self):
+        """Record writes the output of two equal runs."""
         tools = Tools(runs=[b"1\r\n", b"1\r\n"])
         r = self.run_test(tools, qb64="qb64pe.exe", record=True)
         self.assertEqual((r.status, r.detail), ("PASS", "recorded new p.output"))
@@ -1221,17 +1342,20 @@ class CorpusProgram(CorpusFixture):
         self.assertEqual(len(tools.run_cmds), 2)
 
     def test_record_refuses_two_different_runs(self):
+        """Record refuses two different runs."""
         r = self.run_test(Tools(runs=[b"1\n", b"2\n"]), qb64="qb64pe.exe", record=True)
         self.assert_fail(r, "record", "non-deterministic")
         self.assertFalse((self.group / "p.output").exists())
 
     def test_record_normalises_before_comparing_the_runs(self):
+        """Record normalises before comparing the runs."""
         self.sidecar("normalize", b"\\d+\tN\n")
         r = self.run_test(Tools(runs=[b"t 1\n", b"t 2\n"]), qb64="qb64pe.exe", record=True)
         self.assertEqual(r.status, "PASS", r.detail)
         self.assertEqual((self.group / "p.output").read_bytes(), b"t N\n")
 
     def test_record_of_a_rejection_replaces_the_output_file(self):
+        """Record of a rejection replaces the output file."""
         self.sidecar("output", b"1\n")
         tools = Tools(rc=1, compile_out=b"Syntax error\r\n", exe=False)
         r = self.run_test(tools, qb64="qb64pe.exe", record=True)
@@ -1241,6 +1365,7 @@ class CorpusProgram(CorpusFixture):
         self.assertFalse((self.group / "p.output").exists())
 
     def test_record_with_the_new_compiler_takes_only_a_real_rejection(self):
+        """Record with the new compiler takes only a real rejection."""
         marked = Tools(rc=1, compile_out=b"1 error (1 not supported yet)\n", exe=False)
         self.assert_fail(self.run_test(marked, record=True), "record", "not recorded")
         self.assertFalse((self.group / "p.err").exists())
@@ -1257,6 +1382,7 @@ class OpenGLLinks(CorpusFixture):
     design D7), and nothing without the variable."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         super().setUp()
         self.mesa = Path(self.tmp.name) / "mesa"
         self.mesa.mkdir()
@@ -1264,6 +1390,7 @@ class OpenGLLinks(CorpusFixture):
             (self.mesa / name).write_bytes(name.encode())
 
     def test_linked_beside_the_program_in_every_run(self):
+        """Linked beside the program in every run."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
         with mock.patch.dict(os.environ, {rlt.OPENGL_DIR_VAR: str(self.mesa)}):
@@ -1275,6 +1402,7 @@ class OpenGLLinks(CorpusFixture):
             self.assertTrue(set(rlt.OPENGL_DLLS) <= files, files)
 
     def test_nothing_without_the_variable(self):
+        """Nothing without the variable."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
         with mock.patch.dict(os.environ):
@@ -1283,6 +1411,7 @@ class OpenGLLinks(CorpusFixture):
         self.assertFalse(set(rlt.OPENGL_DLLS) & tools.run_files[0])
 
     def test_hard_links_and_one_already_there_kept(self):
+        """Hard links and one already there kept."""
         folder = Path(self.tmp.name) / "prog"
         folder.mkdir()
         exe = folder / "p.exe"
@@ -1297,6 +1426,7 @@ class OpenGLLinks(CorpusFixture):
         )
 
     def test_no_build_cache_in_the_vm(self):
+        """No build cache in the vm."""
         cache = Path("target/build-cache")
         with mock.patch.dict(os.environ):
             os.environ.pop(rlt.NO_BUILD_CACHE_VAR, None)
@@ -1306,10 +1436,11 @@ class OpenGLLinks(CorpusFixture):
 
 
 class NetworkSkip(unittest.TestCase):
-    """A `network:` program is skipped on a Windows host unless QB64RUST_ALLOW_NETWORK=1 (CLAUDE.md working rule 6):
+    """A `network:` program is skipped on a Windows host unless QB64RUST_ALLOW_NETWORK=1 (AGENTS.md working rule 6):
     one that opens a port makes Windows Defender Firewall ask the user."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
@@ -1336,6 +1467,7 @@ class NetworkSkip(unittest.TestCase):
 
     def test_a_clipboard_program_is_skipped_on_a_windows_host(self):
         # DECISIONS.md 2026-11-07: it would overwrite the user's clipboard. A desktop: program still runs.
+        """A clipboard program is skipped on a windows host."""
         self.assertEqual(self.why("clip.bas"), rlt.CLIPBOARD_SKIP)
         self.assertIsNone(self.why("desk.bas"))
         self.assertIsNone(self.why("clip.bas", env={rlt.ALLOW_CLIPBOARD: "1"}))
@@ -1346,20 +1478,24 @@ class NetworkSkip(unittest.TestCase):
         self.assertEqual(self.why("net.bas", env={rlt.ALLOW_CLIPBOARD: "1"}), rlt.NETWORK_SKIP)
 
     def test_only_network_programs_on_a_windows_host(self):
+        """Only network programs on a windows host."""
         self.assertTrue(self.skipped("net.bas"))
         self.assertTrue(self.skipped("net.bas", suite="corpus"))
         self.assertFalse(self.skipped("snd.bas"))
         self.assertFalse(self.skipped("plain.bas"))
 
     def test_a_script_takes_its_programs_sidecar(self):
+        """A script takes its programs sidecar."""
         self.assertTrue(self.skipped("net.keys.bas", suite="corpus"))
 
     def test_run_in_the_vm_and_on_linux(self):
+        """Run in the vm and on linux."""
         self.assertFalse(self.skipped("net.bas", env={rlt.ALLOW_NETWORK: "1"}))
         self.assertFalse(self.skipped("net.bas", env={"CI": "true"}))
         self.assertFalse(self.skipped("net.bas", windows=False))
 
     def test_an_upstream_program_reads_the_external_folder(self):
+        """An upstream program reads the external folder."""
         with mock.patch.object(
             rlt, "compile_external", lambda category, name: self.dir / f"{name}.external"
         ):
@@ -1367,6 +1503,7 @@ class NetworkSkip(unittest.TestCase):
             self.assertFalse(self.skipped("cat/snd.bas", suite="compile"))
 
     def test_other_suites_are_not_looked_at(self):
+        """Other suites are not looked at."""
         self.assertFalse(self.skipped("net.bas", suite="format"))
 
 
@@ -1374,6 +1511,7 @@ class PassList(unittest.TestCase):
     """--pass-list: a pass list holds programs that pass, so a known failure on it fails the run (D-052)."""
 
     def test_the_known_failures_are_named(self):
+        """The known failures are named."""
         results = [
             rlt.Result("corpus", "g/a", "output"),
             rlt.Result("corpus", "g/b", "output", "KFAIL"),
@@ -1387,6 +1525,7 @@ class StartOrder(unittest.TestCase):
     """Failures first, then new programs, then the longest by their last time (design D8 of testing-reset)."""
 
     def test_failures_then_new_then_longest(self):
+        """Failures then new then longest."""
         times = {
             "c:a": [1.0, "PASS"],
             "c:b": [9.0, "PASS"],
@@ -1397,6 +1536,7 @@ class StartOrder(unittest.TestCase):
         self.assertEqual(rlt.start_order(keys, times), [2, 3, 5, 1, 4, 0])
 
     def test_run_all_starts_in_the_order_and_the_times_are_kept(self):
+        """Run all starts in the order and the times are kept."""
         started = []
         out = list(
             rlt.run_all(
@@ -1423,6 +1563,7 @@ class StartOrder(unittest.TestCase):
             self.assertEqual(rlt.read_times("corpus")["corpus:g/p"], [3.0, "PASS"])
 
     def test_a_program_marked_alone_runs_after_the_others_one_at_a_time(self):
+        """A program marked alone runs after the others one at a time."""
         with tempfile.TemporaryDirectory() as d:
             tests = [Path(d) / f"{n}.bas" for n in "abcde"]
             for n in "bd":
@@ -1456,6 +1597,7 @@ class RunInputs(unittest.TestCase):
     files builds write, and the toolchain's executables."""
 
     def test_libqb_by_content_without_what_builds_write(self):
+        """Libqb by content without what builds write."""
         with tempfile.TemporaryDirectory() as d:
             libqb = Path(d)
             (libqb / "internal" / "c" / "parts").mkdir(parents=True)
@@ -1471,6 +1613,7 @@ class RunInputs(unittest.TestCase):
             self.assertNotEqual(rlt.libqb_digest(libqb), first)
 
     def test_a_changed_toolchain_executable_is_another_stamp(self):
+        """A changed toolchain executable is another stamp."""
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "bin").mkdir()
             clang = Path(d) / "bin" / "clang.exe"
@@ -1482,6 +1625,7 @@ class RunInputs(unittest.TestCase):
                 self.assertNotEqual(rlt.toolchain_stamp(Path("qb64rust.exe")), first)
 
     def test_the_key_takes_the_build_inputs_and_the_parts(self):
+        """The key takes the build inputs and the parts."""
         self.assertEqual(rlt.pass_key(b"a", [b"x"]), rlt.pass_key(b"a", [b"x"]))
         self.assertNotEqual(rlt.pass_key(b"a", [b"x"]), rlt.pass_key(b"b", [b"x"]))
         self.assertNotEqual(rlt.pass_key(b"a", [b"x"]), rlt.pass_key(b"a", [None]))
@@ -1492,6 +1636,7 @@ class CompilePassCache(unittest.TestCase):
     with every file of the program's category folder counted."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -1515,6 +1660,7 @@ class CompilePassCache(unittest.TestCase):
 
     def test_coverage_builds_with_the_option_and_appends_the_runs_counts(self):
         # --coverage for the compile suite (m4-coverage-review, design D3), without the pass cache.
+        """Coverage builds with the option and appends the runs counts."""
         counts = Path(self.tmp.name) / "counts.txt"
         tools = Tools(runs=[b"1\n"], counts=b"one\n")
         r, _ = self.go(coverage=counts, tools=tools)
@@ -1527,12 +1673,14 @@ class CompilePassCache(unittest.TestCase):
         self.assertNotIn("QB64RUST_COVERAGE", tools.run_envs[0])
 
     def test_a_program_that_passed_is_not_run(self):
+        """A program that passed is not run."""
         r, ran = self.go()
         self.assertEqual((r.status, r.detail, ran), ("PASS", "", 1))
         r, ran = self.go(runs=[b"wrong\n"])
         self.assertEqual((r.status, r.detail, ran), ("PASS", rlt.PASSED_BEFORE, 0))
 
     def test_another_executable_or_file_of_the_folder_runs(self):
+        """Another executable or file of the folder runs."""
         self.go()
         r, ran = self.go(exe_bytes=b"exe two")
         self.assertEqual((r.status, ran), ("PASS", 1))
@@ -1542,6 +1690,7 @@ class CompilePassCache(unittest.TestCase):
 
     def test_d012_in_the_trace_wants_exit_code_1(self):
         # testing/golden-corpus "The exit code of D-012" (basic-unit-tests, design D2), in the compile suite.
+        """D012 in the trace wants exit code 1."""
         r, _ = self.go(tools=Tools(runs=[b"1\n"], run_rc=1, trace=b"D-012\n", exe_bytes=b"a"))
         self.assertEqual(r.status, "PASS", r.detail)
         r, _ = self.go(tools=Tools(runs=[b"1\n"], run_rc=1, exe_bytes=b"b"))
@@ -1550,6 +1699,7 @@ class CompilePassCache(unittest.TestCase):
         self.assertEqual((r.status, r.stage, r.detail), ("FAIL", "run", "exit code 0, expected 1"))
 
     def test_a_failure_is_not_remembered(self):
+        """A failure is not remembered."""
         r, _ = self.go(runs=[b"2\n"])
         self.assertEqual(r.status, "FAIL")
         r, ran = self.go()
@@ -1561,6 +1711,7 @@ class PassCache(CorpusFixture):
     its expected and input files are the same; anything else runs it."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         super().setUp()
         self.cache = Path(self.tmp.name) / "passes"
         self.sidecar("output", b"1\n")
@@ -1582,6 +1733,7 @@ class PassCache(CorpusFixture):
         return self.go(tools), len(tools.run_cmds)
 
     def test_a_program_that_passed_is_neither_built_nor_run(self):
+        """A program that passed is neither built nor run."""
         self.passes_once()
         tools = Tools(runs=[b"wrong\n"], exe_bytes=b"exe one")
         r = self.go(tools)
@@ -1591,6 +1743,7 @@ class PassCache(CorpusFixture):
 
     def test_the_same_build_inputs_from_another_executable_is_one_key(self):
         # Design D1 of testing-reset: the key is what the build reads, not the executable's bytes.
+        """The same build inputs from another executable is one key."""
         tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one", inputs=b"same")
         self.assertEqual(self.go(tools).detail, "")
         tools = Tools(runs=[b"1\n"], exe_bytes=b"exe two", inputs=b"same")
@@ -1600,11 +1753,13 @@ class PassCache(CorpusFixture):
 
     def test_a_program_with_no_build_inputs_is_built_and_run(self):
         # `uncached` (_COMPILEDATE$): never served.
+        """A program with no build inputs is built and run."""
         for _ in range(2):
             tools = Tools(runs=[b"1\n"], inputs=b"uncached")
             self.assertEqual((self.go(tools).detail, len(tools.run_cmds)), ("", 1))
 
     def test_an_external_program_is_never_served(self):
+        """An external program is never served."""
         self.sidecar("external", b"sound: plays through the default device\n")
         for _ in range(2):
             tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
@@ -1613,12 +1768,14 @@ class PassCache(CorpusFixture):
             )
 
     def test_another_executable_runs(self):
+        """Another executable runs."""
         self.passes_once()
         r, runs = self.again(exe_bytes=b"exe two", runs=[b"2\n"])
         self.assertEqual(runs, 1)
         self.assert_fail(r, "result")
 
     def test_a_changed_expected_or_input_file_runs(self):
+        """A changed expected or input file runs."""
         for ext, data in (
             ("output", b"2\n"),
             ("stdin", b"5\n"),
@@ -1634,6 +1791,7 @@ class PassCache(CorpusFixture):
                 (self.group / f"p.{ext}").unlink()
 
     def test_a_changed_added_or_renamed_data_file_runs(self):
+        """A changed added or renamed data file runs."""
         folder = self.group / "p.files"
         folder.mkdir()
         (folder / "a.bin").write_bytes(b"one")
@@ -1651,11 +1809,13 @@ class PassCache(CorpusFixture):
         self.assertEqual(self.again()[1], 1)
 
     def test_a_changed_source_runs(self):
+        """A changed source runs."""
         self.passes_once()
         self.bas.write_bytes(b"PRINT 1 ' the same program, another file\n")
         self.assertEqual(self.again()[1], 1)
 
     def test_a_changed_screen_state_or_keys_file_runs(self):
+        """A changed screen state or keys file runs."""
         self.sidecar("screen", b"state\n")
         tools = Tools(runs=[b"1\n"], states=[b"state\n"], exe_bytes=b"exe one")
         self.assertEqual(self.go(tools).status, "PASS")
@@ -1670,6 +1830,7 @@ class PassCache(CorpusFixture):
         self.assert_fail(self.go(tools), "screen")
 
     def test_a_failure_is_not_remembered(self):
+        """A failure is not remembered."""
         r, runs = self.again(runs=[b"2\n"])
         self.assert_fail(r, "result")
         r, runs = self.again(runs=[b"2\n"])
@@ -1677,6 +1838,7 @@ class PassCache(CorpusFixture):
         self.assert_fail(r, "result")
 
     def test_record_runs_and_remembers_nothing(self):
+        """Record runs and remembers nothing."""
         self.passes_once()
         tools = Tools(runs=[b"1\n", b"1\n"], exe_bytes=b"exe one")
         self.go(tools, record=True)
@@ -1684,6 +1846,7 @@ class PassCache(CorpusFixture):
         self.assertEqual(len(list(self.cache.iterdir())), 1)
 
     def test_without_the_option_every_program_runs(self):
+        """Without the option every program runs."""
         self.passes_once()
         tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
         self.run_test(tools)
@@ -1694,11 +1857,13 @@ class ScreenProgram(CorpusFixture):
     """corpus_test for a program with a .screen file (spec testing/screen-state)."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         super().setUp()
         self.sidecar("output", b"")
         self.screen = self.sidecar("screen", STATE)
 
     def test_equal_state_passes(self):
+        """Equal state passes."""
         tools = Tools(states=[STATE.replace(b"\n", b"\r\n")])
         r = self.run_test(tools)
         self.assertEqual(r.status, "PASS", r.detail)
@@ -1712,6 +1877,7 @@ class ScreenProgram(CorpusFixture):
 
     @unittest.skipUnless(os.name == "nt", "the helper and its desktop are Windows only")
     def test_a_screen_program_runs_on_a_hidden_desktop_unless_windows_are_asked_for(self):
+        """A screen program runs on a hidden desktop unless windows are asked for."""
         with mock.patch.dict(os.environ, {"QB64RUST_SHOW_WINDOWS": ""}):
             tools = Tools(states=[STATE])
             self.assertEqual(self.run_test(tools).status, "PASS")
@@ -1722,6 +1888,7 @@ class ScreenProgram(CorpusFixture):
             self.assertNotIn("--hidden-desktop", tools.run_cmds[0])
 
     def test_a_program_without_screen_gets_neither_the_flag_nor_the_variable(self):
+        """A program without screen gets neither the flag nor the variable."""
         self.screen.unlink()
         tools = Tools(states=[STATE])
         self.assertEqual(self.run_test(tools).status, "PASS")
@@ -1730,22 +1897,27 @@ class ScreenProgram(CorpusFixture):
         self.assertNotIn("--hidden-desktop", tools.run_cmds[0])
 
     def test_a_different_state_fails_and_is_kept(self):
+        """A different state fails and is kept."""
         other = STATE.replace(b"display 0", b"display 1")
         r = self.run_test(Tools(states=[other]))
         self.assert_fail(r, "screen", "differs from .screen")
         self.assertEqual((self.results / "g-p-run1-screen.txt").read_bytes(), other)
 
     def test_the_output_is_still_compared(self):
+        """The output is still compared."""
         self.assert_fail(self.run_test(Tools(runs=[b"x\n"], states=[STATE])), "result")
 
     def test_no_state_written_fails(self):
+        """No state written fails."""
         self.assert_fail(self.run_test(Tools()), "screen", "no screen state written")
 
     def test_a_state_left_by_an_earlier_run_does_not_count(self):
+        """A state left by an earlier run does not count."""
         (self.results / "g-p-run1-screen.txt").write_bytes(STATE)
         self.assert_fail(self.run_test(Tools()), "screen", "no screen state written")
 
     def test_keys_are_a_copy_beside_the_results(self):
+        """Keys are a copy beside the results."""
         self.sidecar("keys", b"text a\nkey enter\n")
         tools = Tools(states=[STATE])
         self.assertEqual(self.run_test(tools).status, "PASS")
@@ -1754,6 +1926,7 @@ class ScreenProgram(CorpusFixture):
         self.assertEqual(tools.run_envs[0]["QB64_SCREEN_KEYS"], str(copy))
 
     def test_screen_beside_err_or_norun_is_an_error_in_the_test(self):
+        """Screen beside err or norun is an error in the test."""
         (self.group / "p.output").unlink()
         self.sidecar("norun", b"why\n")
         self.assert_fail(self.run_test(Tools()), "expected", ".screen beside .norun")
@@ -1762,6 +1935,7 @@ class ScreenProgram(CorpusFixture):
         self.assert_fail(self.run_test(Tools(rc=1, exe=False)), "expected", ".screen beside .err")
 
     def test_keys_without_screen_is_an_error_in_the_test(self):
+        """Keys without screen is an error in the test."""
         self.screen.unlink()
         self.sidecar("keys", b"text a\n")
         tools = Tools()
@@ -1769,12 +1943,14 @@ class ScreenProgram(CorpusFixture):
         self.assertEqual(tools.compile_cmd, [])
 
     def test_a_screen_program_that_does_not_compile_is_never_recorded_as_an_error(self):
+        """A screen program that does not compile is never recorded as an error."""
         tools = Tools(rc=1, compile_out=b"Syntax error\r\n", exe=False)
         r = self.run_test(tools, qb64="qb64pe.exe", record=True)
         self.assert_fail(r, "compile", "exit code 1")
         self.assertFalse((self.group / "p.err").exists())
 
     def test_record_writes_the_state_of_two_equal_runs(self):
+        """Record writes the state of two equal runs."""
         self.screen.write_bytes(b"")
         (self.group / "p.output").unlink()
         r = self.run_test(Tools(states=[STATE, STATE]), qb64="qb64pe.exe", record=True)
@@ -1784,22 +1960,26 @@ class ScreenProgram(CorpusFixture):
         self.assertEqual(self.screen.read_bytes(), STATE)
 
     def test_record_reports_a_changed_state(self):
+        """Record reports a changed state."""
         other = STATE.replace(b"pages 1", b"pages 2")
         r = self.run_test(Tools(states=[other]), qb64="qb64pe.exe", record=True)
         self.assertEqual((r.status, r.detail), ("PASS", "warning: p.screen changed"))
         self.assertEqual(self.screen.read_bytes(), other)
 
     def test_record_refuses_two_different_states(self):
+        """Record refuses two different states."""
         other = STATE.replace(b"pages 1", b"pages 2")
         r = self.run_test(Tools(states=[STATE, other]), qb64="qb64pe.exe", record=True)
         self.assert_fail(r, "record", "screen states of the two runs differ")
         self.assertEqual(self.screen.read_bytes(), STATE)
 
     def test_record_refuses_a_run_without_a_state(self):
+        """Record refuses a run without a state."""
         r = self.run_test(Tools(states=[STATE, None]), qb64="qb64pe.exe", record=True)
         self.assert_fail(r, "screen", "no screen state written")
 
     def test_a_blank_in_the_path_of_the_state_file_is_refused(self):
+        """A blank in the path of the state file is refused."""
         with mock.patch.object(rlt, "SCREEN_STATE_SOURCE", Path("my repo/screen_state.cpp")):
             self.assert_fail(self.run_test(Tools(states=[STATE])), "screen", "a blank in the path")
 
@@ -1809,6 +1989,7 @@ class Scripts(CorpusFixture):
     screen program"), --full-states and --coverage."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         super().setUp()
         self.sidecar("output", b"")
         self.sidecar("screen", STATE)
@@ -1817,6 +1998,7 @@ class Scripts(CorpusFixture):
         self.sidecar("s1.output", b"")
 
     def test_a_script_is_a_test_judged_by_its_own_files(self):
+        """A script is a test judged by its own files."""
         self.sidecar("s1.screen", STATE)
         tools = Tools(states=[STATE])
         r = self.run_test(tools, bas=self.script)
@@ -1828,11 +2010,13 @@ class Scripts(CorpusFixture):
 
     def test_a_script_without_its_screen_file(self):
         # The spec's scenario: that test fails at stage "expected", and the program's own test runs.
+        """A script without its screen file."""
         r = self.run_test(Tools(states=[STATE]), bas=self.script)
         self.assert_fail(r, "expected", "p.s1.screen")
         self.assertEqual(self.run_test(Tools(states=[STATE])).status, "PASS")
 
     def test_record_writes_a_new_scripts_screen(self):
+        """Record writes a new scripts screen."""
         (self.group / "p.s1.output").unlink()
         r = self.run_test(
             Tools(states=[STATE, STATE]), qb64="qb64pe.exe", record=True, bas=self.script
@@ -1844,6 +2028,7 @@ class Scripts(CorpusFixture):
 
     def test_the_tests_of_a_program_share_one_build(self):
         # The spec's scenario "One build, two scripts".
+        """The tests of a program share one build."""
         self.sidecar("s1.screen", STATE)
         self.sidecar("s2.keys", b"text b\n")
         self.sidecar("s2.output", b"")
@@ -1863,6 +2048,8 @@ class Scripts(CorpusFixture):
         self.assertEqual(tools.compiles, 2)
 
     def test_glob_and_lists_take_the_test_name(self):
+        """Glob and lists take the test name."""
+
         def names(pattern):
             return [t.name for t in rlt.corpus_tests(self.corpus, pattern)]
 
@@ -1879,10 +2066,12 @@ class Scripts(CorpusFixture):
         self.assertEqual(rlt.result_key("corpus", self.script, self.corpus), ("corpus", "g/p.s1"))
 
     def test_a_scripts_inputs_hold_its_program(self):
+        """A scripts inputs hold its program."""
         inputs = {p.name for p in rlt.program_inputs("corpus", self.script)}
         self.assertEqual(inputs, {"p.s1.keys", "p.s1.output", "p.bas"})
 
     def test_the_pass_cache_reads_the_programs_source(self):
+        """The pass cache reads the programs source."""
         self.sidecar("s1.screen", STATE)
         cache = Path(self.tmp.name) / "passes"
 
@@ -1897,6 +2086,7 @@ class Scripts(CorpusFixture):
         self.assertEqual(runs(), 1)
 
     def test_full_states_for_one_test(self):
+        """Full states for one test."""
         self.sidecar("s1.screen", STATE)
         tools = Tools(states=[STATE])
         r = self.run_test(tools, bas=self.script, full_states="g/p.s1")
@@ -1907,6 +2097,7 @@ class Scripts(CorpusFixture):
         self.assertNotIn("QB64_SCREEN_DIGEST_AS_STATE", tools.run_envs[0])
 
     def test_coverage_builds_with_the_option_and_appends_each_runs_counts(self):
+        """Coverage builds with the option and appends each runs counts."""
         self.sidecar("s1.screen", STATE)
         counts = Path(self.tmp.name) / "counts.txt"
         for bas, record in ((self.bas, b"one\n"), (self.script, b"two\n")):
@@ -1921,6 +2112,7 @@ class Scripts(CorpusFixture):
 
     def test_trace_values_builds_with_the_option_and_appends_each_runs_record(self):
         # --trace-values (OpenSpec change value-trace, task 2.6): as --coverage, and the two combine.
+        """Trace values builds with the option and appends each runs record."""
         self.sidecar("s1.screen", STATE)
         counts = Path(self.tmp.name) / "counts.txt"
         values = Path(self.tmp.name) / "values.txt"
@@ -1941,6 +2133,7 @@ class Scripts(CorpusFixture):
         self.assertNotIn("QB64RUST_TRACE", tools.run_envs[0])
 
     def test_without_call_stacks(self):
+        """Without call stacks."""
         on, off = SimpleNamespace(call_trace=True), SimpleNamespace()
         text = (
             b"x\nCall stack:\n  SUB a (p.bas:2)\n  FUNCTION f& (p.bas:9)\n  ... 978 more ...\n"
@@ -1954,6 +2147,7 @@ class Scripts(CorpusFixture):
         self.assertEqual(rlt.instrument_flags(off), [])
 
     def test_trace_values_leaves_out_the_record_of_a_run_that_timed_out(self):
+        """Trace values leaves out the record of a run that timed out."""
         self.sidecar("s1.screen", STATE)
         values = Path(self.tmp.name) / "values.txt"
         tools = Tools(states=[STATE], values=b"trace 1\nfile", run_times_out=True)
@@ -1962,6 +2156,7 @@ class Scripts(CorpusFixture):
 
     def test_coverage_leaves_out_the_counts_of_a_run_that_timed_out(self):
         # A run killed by the timeout may have been writing its record: half a record would stop the merge.
+        """Coverage leaves out the counts of a run that timed out."""
         self.sidecar("s1.screen", STATE)
         counts = Path(self.tmp.name) / "counts.txt"
         tools = Tools(states=[STATE], counts=b"coverage 1\nfile", run_times_out=True)
@@ -1973,6 +2168,7 @@ class VerificationText(unittest.TestCase):
     """verification_text: the text of <name>.out.txt, written by the recorder and built by the compare."""
 
     def test_the_folder_is_masked_in_any_spelling(self):
+        """The folder is masked in any spelling."""
         folder = Path("Work/Some Folder/verification")
         out = b"work\\some folder\\VERIFICATION/v.exe and Work/Some Folder//verification x\r\n"
         self.assertEqual(
@@ -1981,10 +2177,12 @@ class VerificationText(unittest.TestCase):
         )
 
     def test_exit_codes_as_git_bash_reports_them(self):
+        """Exit codes as git bash reports them."""
         self.assertEqual(rlt.verification_text(b"", 0xC0000005, False, Path("x")), b"exit=139\n")
         self.assertEqual(rlt.verification_text(b"a\n", 256 + 3, False, Path("x")), b"a\nexit=3\n")
 
     def test_a_timeout(self):
+        """A timeout."""
         self.assertEqual(
             rlt.verification_text(b"Press", None, True, Path("x")),
             b"Press(timed out after 60 s)\nexit=124\n",
@@ -1992,7 +2190,10 @@ class VerificationText(unittest.TestCase):
 
 
 class VerificationSupport(unittest.TestCase):
+    """Tests of verification support."""
+
     def test_family_numbers(self):
+        """Family numbers."""
         self.assertEqual(rlt.family("v16_m8_a"), "v16")
         self.assertEqual(rlt.family("v37c.a"), "v37")
         self.assertEqual(rlt.family("v02b_idiv_zero"), "v02")
@@ -2000,6 +2201,7 @@ class VerificationSupport(unittest.TestCase):
         self.assertIsNone(rlt.family("cp437_all_bytes.bin"))
 
     def test_the_family_and_no_family_without_programs_records_or_scripts(self):
+        """The family and no family without programs records or scripts."""
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name in (
@@ -2035,6 +2237,7 @@ class VerificationFixture(unittest.TestCase):
     """One program v99_p of a verification folder in a scratch folder, and the compare run on it."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         base = Path(self.tmp.name)
         self.addCleanup(self.tmp.cleanup)
@@ -2114,6 +2317,7 @@ class VerificationCompare(VerificationFixture):
     """verification_compare: every rule of the compare (spec testing/verification-suite)."""
 
     def test_a_rejection_by_both_passes(self):
+        """A rejection by both passes."""
         self.recorded(b"(not compiled)\n")
         r = self.run_test(Tools(rc=1, compile_out=b"p.bas:1:1: error: x\n1 error\n", exe=False))
         self.assertEqual(
@@ -2122,6 +2326,7 @@ class VerificationCompare(VerificationFixture):
         self.assertFalse((self.results / "v99_p").exists())
 
     def test_a_rejection_with_only_marked_errors_fails(self):
+        """A rejection with only marked errors fails."""
         self.recorded(b"(not compiled)\r\n")
         tools = Tools(rc=1, compile_out=b"2 errors (2 not supported yet)\n", exe=False)
         self.assert_fail(
@@ -2129,6 +2334,7 @@ class VerificationCompare(VerificationFixture):
         )
 
     def test_a_program_the_old_compiler_rejected_must_not_build(self):
+        """A program the old compiler rejected must not build."""
         self.recorded(b"(not compiled)\n")
         self.assert_fail(self.run_test(Tools()), "compile", "the old compiler rejected it")
         tools = Tools(rc=1, compile_out=b"1 error\n", exe=True)
@@ -2145,33 +2351,40 @@ class VerificationCompare(VerificationFixture):
         return self.run_test(Tools(rc=1, compile_out=out, exe=False))
 
     def test_a_rejection_on_qb64pe_s_line_passes(self):
+        """A rejection on qb64pe s line passes."""
         r = self.rejected_on(b"LINE 6:PRINT a", b"v99_p.bas:6:8: error: x\n1 error\n")
         self.assertEqual((r.status, r.detail), ("PASS", ""))
 
     def test_a_rejection_on_another_line_fails(self):
+        """A rejection on another line fails."""
         r = self.rejected_on(b"LINE 6:PRINT a", b"v99_p.bas:7:1: error: x\n1 error\n")
         self.assert_fail(r, "error line", "QB64pe names line 6, the earliest error is on line 7")
 
     def test_an_earlier_error_printed_later_fails(self):
+        """An earlier error printed later fails."""
         out = b"v99_p.bas:7:1: error: x\nv99_p.bas:3:1: error: y\n2 errors\n"
         self.assert_fail(
             self.rejected_on(b"LINE 7:", out), "error line", "the earliest error is on line 3"
         )
 
     def test_a_rejection_only_in_an_included_file_fails(self):
+        """A rejection only in an included file fails."""
         r = self.rejected_on(b"LINE 3:", b"v99_inc/a.bi:3:1: error: x\n1 error\n")
         self.assert_fail(r, "error line", "QB64pe names line 3, no unmarked error in v99_p.bas")
 
     def test_no_line_recorded_passes_on_any_rejection(self):
+        """No line recorded passes on any rejection."""
         r = self.rejected_on(b"C++ compilation failed", b"v99_p.bas:9:1: error: x\n1 error\n")
         self.assertEqual(r.status, "PASS", r.detail)
 
     def test_qb64pe_s_error_in_an_included_file_is_not_compared(self):
+        """Qb64pe s error in an included file is not compared."""
         msg = b"File a.bi not found in line 2 of <verification>\\v99_inc/x.bi included\nLINE 5:"
         r = self.rejected_on(msg, b"v99_inc/x.bi:2:1: error: x\n1 error\n")
         self.assertEqual(r.status, "PASS", r.detail)
 
     def test_an_exception_of_lines_list(self):
+        """An exception of lines list."""
         listed = "# exceptions\nv99_p\t3\tthe line the block opens\n"
         kept = self.rejected_on(b"LINE 9:", b"v99_p.bas:3:1: error: x\n1 error\n", listed)
         self.assertEqual((kept.status, kept.detail), ("PASS", ""))
@@ -2186,6 +2399,7 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual((unused.status, unused.detail), ("PASS", rlt.LINES_NOT_NEEDED))
 
     def test_equal_output_passes_and_the_work_folder_goes(self):
+        """Equal output passes and the work folder goes."""
         self.recorded(b"1\n\nexit=0\n")
         tools = Tools(runs=[b"1\r\n\r\n"])
         r = self.run_test(tools)
@@ -2200,6 +2414,7 @@ class VerificationCompare(VerificationFixture):
     def test_a_fixed_sidecar_runs_the_program_again_with_the_fixes_on(self):
         # tests/verification/fixed/<name>.out.txt (OpenSpec change fixes-switch, design D4): a second build with
         # --fixes on in a folder of its own, compared with the sidecar, reported as "<name> [fixes on]".
+        """A fixed sidecar runs the program again with the fixes on."""
         self.recorded(b"1\nexit=0\n")
         self.sidecar("divergences", b"")
         fixed = self.lists / "fixed" / "v99_p.out.txt"
@@ -2236,6 +2451,7 @@ class VerificationCompare(VerificationFixture):
 
     def test_coverage_builds_with_the_option_and_appends_the_runs_counts(self):
         # --coverage for the verification suite (m4-coverage-review, design D3): as for a corpus program.
+        """Coverage builds with the option and appends the runs counts."""
         self.recorded(b"1\n\nexit=0\n")
         counts = Path(self.tmp.name) / "counts.txt"
         tools = Tools(runs=[b"1\r\n\r\n"], counts=b"one\n")
@@ -2251,6 +2467,7 @@ class VerificationCompare(VerificationFixture):
 
     def test_trace_values_builds_with_the_option_and_appends_the_runs_record(self):
         # --trace-values for the verification suite (OpenSpec change value-trace, task 2.6).
+        """Trace values builds with the option and appends the runs record."""
         self.recorded(b"1\n\nexit=0\n")
         values = Path(self.tmp.name) / "values.txt"
         for record in (b"one\n", b"two\n"):
@@ -2264,12 +2481,14 @@ class VerificationCompare(VerificationFixture):
         self.assertNotIn("QB64RUST_TRACE", tools.run_envs[0])
 
     def test_different_output_fails_and_the_work_folder_stays(self):
+        """Different output fails and the work folder stays."""
         self.recorded(b"1\nexit=0\n")
         r = self.run_test(Tools(runs=[b"2\r\n"]))
         self.assert_fail(r, "result", "line 1: recorded b'1', got b'2'")
         self.assertTrue((self.results / "v99_p" / "v99_p.bas").is_file())
 
     def test_a_different_exit_code_fails(self):
+        """A different exit code fails."""
         self.recorded(b"1\nexit=0\n")
         self.assert_fail(self.run_test(Tools(runs=[b"1\n"], run_rc=3)), "result", "exit=3")
         self.recorded(b"exit=139\n")
@@ -2278,6 +2497,7 @@ class VerificationCompare(VerificationFixture):
     def test_d012_reads_a_recorded_exit_0_as_1(self):
         # testing/golden-corpus "The exit code of D-012", "A recording of an untrapped error" (basic-unit-tests,
         # design D2): no .divergences sidecar.
+        """D012 reads a recorded exit 0 as 1."""
         self.recorded(b"1\nRuntime error\nexit=0\n")
         r = self.run_test(Tools(runs=[b"1\r\nRuntime error\r\n"], run_rc=1, trace=b"D-012\n"))
         self.assertEqual(r.status, "PASS", r.detail)
@@ -2292,6 +2512,7 @@ class VerificationCompare(VerificationFixture):
 
     def test_a_recording_with_the_old_compiler_keeps_exit_0(self):
         # The same requirement, "Recording with the old compiler".
+        """A recording with the old compiler keeps exit 0."""
         clone = self.results / "clone"
         (clone / "internal" / "temp").mkdir(parents=True)
         r = self.record(Tools(runs=[b"Runtime error\r\n"], run_rc=0, trace=b"D-012\n"), clone)
@@ -2299,6 +2520,7 @@ class VerificationCompare(VerificationFixture):
         self.assertTrue((self.root / "v99_p.out.txt").read_bytes().endswith(b"exit=0\n"))
 
     def test_a_timeout_on_both_sides_passes(self):
+        """A timeout on both sides passes."""
         self.recorded(b"Press any key(timed out after 60 s)\nexit=124\n")
         r = self.run_test(Tools(runs=[b"Press any key"], run_times_out=True))
         self.assertEqual(r.status, "PASS", r.detail)
@@ -2307,6 +2529,7 @@ class VerificationCompare(VerificationFixture):
         self.assert_fail(self.run_test(Tools(runs=[b""], run_times_out=True)), "result")
 
     def test_nothing_recorded_fails(self):
+        """Nothing recorded fails."""
         tools = Tools()
         self.assert_fail(self.run_test(tools), "expected", "nothing recorded to compare")
         self.assertEqual(tools.compile_cmd, [])
@@ -2314,6 +2537,7 @@ class VerificationCompare(VerificationFixture):
     def test_the_folders_short_spelling_is_masked_too(self):
         # FILES prints the 8.3 form of a folder (verification/v58_s02_files); on a volume without short names
         # there is nothing to mask.
+        """The folders short spelling is masked too."""
         folder = self.results / "verification-long-name"
         folder.mkdir()
         short = rlt.short_path(folder)
@@ -2326,12 +2550,14 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual(rlt.mask_folder(text, folder), want)
 
     def test_the_run_folder_is_masked(self):
+        """The run folder is masked."""
         self.recorded(b"<verification>/v99_p.exe\nexit=0\n")
         work = str(self.results / "v99_p").upper().replace("\\", "/")
         r = self.run_test(Tools(runs=[f"{work}/v99_p.exe\r\n".encode()]))
         self.assertEqual(r.status, "PASS", r.detail)
 
     def test_root_files_are_under_an_include_root_of_their_own(self):
+        """Root files are under an include root of their own."""
         self.recorded(b"1\nexit=0\n")
         (self.root / "v99_files").mkdir()
         (self.root / "v99_files" / "t.txt").write_bytes(b"t")
@@ -2345,6 +2571,7 @@ class VerificationCompare(VerificationFixture):
         self.assertFalse((work / "v99_p.root").exists())
 
     def test_the_support_files_and_sidecars_are_copied(self):
+        """The support files and sidecars are copied."""
         self.recorded(b"1\nexit=0\n")
         for name, data in (
             ("v99_inc/a.bi", b"a"),
@@ -2380,6 +2607,7 @@ class VerificationCompare(VerificationFixture):
 
     @unittest.skipUnless(os.name == "nt", "press_any_key.py runs on Windows only")
     def test_the_run_is_out_of_sight_without_key_presses(self):
+        """The run is out of sight without key presses."""
         self.recorded(b"exit=0\n")
         tools = Tools(runs=[b""])
         self.run_test(tools)
@@ -2387,6 +2615,7 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual(tools.run_cmds[0][-1], str(self.results / "v99_p" / "v99_p.exe"))
 
     def test_the_verification_folder_is_left_alone(self):
+        """The verification folder is left alone."""
         self.recorded(b"1\nexit=0\n")
         (self.root / "v99_inc").mkdir()
         (self.root / "v99_inc" / "a.bi").write_bytes(b"a")
@@ -2399,11 +2628,13 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual(self.snapshot(), before)
 
     def test_a_normalize_sidecar_applies_to_both_sides(self):
+        """A normalize sidecar applies to both sides."""
         self.recorded(b"took 12 ms\nexit=0\n")
         self.sidecar("normalize", b"\\d+ ms\t<t> ms\n")
         self.assertEqual(self.run_test(Tools(runs=[b"took 31 ms\r\n"])).status, "PASS")
 
     def test_a_divergence_not_listed_fails(self):
+        """A divergence not listed fails."""
         self.recorded(b"1\nexit=0\n")
         tools = Tools(runs=[b"1\n"], trace=b"D-026\n")
         self.assert_fail(self.run_test(tools), "divergences", "took D-026 of DIVERGENCES-QB64PE.md")
@@ -2412,6 +2643,7 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual(self.run_test(Tools(runs=[b"1\n"], trace=b"D-026\n")).status, "PASS")
 
     def test_a_v37_program_needs_its_libraries(self):
+        """A v37 program needs its libraries."""
         self.bas = self.root / "v37_x01.bas"
         self.bas.write_bytes(b"")
         (self.root / "v37_x01.out.txt").write_bytes(b"exit=0\n")
@@ -2424,6 +2656,7 @@ class VerificationCompare(VerificationFixture):
         self.assertFalse((self.results / "v37_x01").exists())
 
     def test_the_pass_cache(self):
+        """The pass cache."""
         cache = Path(self.tmp.name) / "passes"
         self.recorded(b"1\nexit=0\n")
         (self.root / "v99_y.bi").write_bytes(b"y")
@@ -2436,6 +2669,7 @@ class VerificationCompare(VerificationFixture):
         self.assert_fail(self.run_test(Tools(runs=[b"wrong\n"]), cache), "result")
 
     def test_the_recorder_still_records_with_qb64pe(self):
+        """The recorder still records with qb64pe."""
         tools = Tools(runs=[b"1\r\n"])
         args = SimpleNamespace(qb64=Path("qb64pe.exe"))
         with mock.patch.object(rlt, "run_proc", tools):
@@ -2453,6 +2687,7 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual(tools.run_cmds[0], [str(self.root / f"v99_p{rlt.EXE}")])
 
     def test_root_files_are_under_the_clone_for_the_compile_only(self):
+        """Root files are under the clone for the compile only."""
         (self.root / "v99_files").mkdir()
         (self.root / "v99_files" / "i.ico").write_bytes(b"icon")
         (self.root / "v99_p.root").write_bytes(
@@ -2474,6 +2709,7 @@ class VerificationCompare(VerificationFixture):
         self.assertFalse((clone / "v99_files").exists())
 
     def test_a_root_file_already_under_the_clone_is_an_error(self):
+        """A root file already under the clone is an error."""
         (self.root / "v99_p.root").write_bytes(b"v99_x.ico\n")
         (self.root / "v99_x.ico").write_bytes(b"new")
         clone = self.results / "clone"
@@ -2486,6 +2722,7 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual((clone / "v99_x.ico").read_bytes(), b"theirs")
 
     def test_a_root_file_missing_from_verification_is_an_error_before_any_copy(self):
+        """A root file missing from verification is an error before any copy."""
         (self.root / "v99_files").mkdir()
         (self.root / "v99_files" / "a.ico").write_bytes(b"a")
         (self.root / "v99_p.root").write_bytes(b"v99_files/a.ico\nv99_files/gone.ico\n")
@@ -2498,6 +2735,7 @@ class VerificationCompare(VerificationFixture):
         self.assertFalse((clone / "v99_files").exists())
 
     def test_a_copy_that_fails_removes_what_it_made(self):
+        """A copy that fails removes what it made."""
         (self.root / "v99_files").mkdir()
         (self.root / "v99_files" / "a.ico").write_bytes(b"a")
         (self.root / "v99_files" / "b.ico").write_bytes(b"b")
@@ -2537,6 +2775,7 @@ class VerificationCompare(VerificationFixture):
         return ini
 
     def test_a_root_folder_is_recorded_with_a_copy_of_the_release(self):
+        """A root folder is recorded with a copy of the release."""
         clone = self.a_clone()
         self.a_library()
         tools = Tools(runs=[b"ok\r\n"])
@@ -2558,6 +2797,7 @@ class VerificationCompare(VerificationFixture):
         )
 
     def test_the_copy_is_kept_while_its_stamp_holds(self):
+        """The copy is kept while its stamp holds."""
         clone = self.a_clone()
         ini = self.a_library()
         self.record(Tools(runs=[b"ok\r\n"]), clone)
@@ -2582,6 +2822,7 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual((copy / rlt.QB64PE).read_bytes(), b"newer compiler")
 
     def test_a_real_internal_folder_in_a_copy_is_never_removed(self):
+        """A real internal folder in a copy is never removed."""
         clone = self.a_clone()
         self.a_library()
         copy = self.results.parent / "qb64pe-root" / "v99_root"
@@ -2595,6 +2836,7 @@ class VerificationCompare(VerificationFixture):
         self.assertTrue((copy / "internal" / "theirs.txt").is_file())
 
     def test_two_folders_in_the_sidecar_are_an_error(self):
+        """Two folders in the sidecar are an error."""
         clone = self.a_clone()
         self.a_library()
         (self.root / "v99_other").mkdir()
@@ -2606,6 +2848,7 @@ class VerificationCompare(VerificationFixture):
         self.assertEqual(tools.compile_cmd, [])
 
     def test_a_root_folder_is_under_the_include_root_of_the_compare(self):
+        """A root folder is under the include root of the compare."""
         self.recorded(b"1\nexit=0\n")
         self.a_library()
         tools = Tools(runs=[b"2\n"])
@@ -2619,6 +2862,7 @@ class VerificationCompare(VerificationFixture):
     def test_a_root_file_the_folder_holds_is_an_error_to_the_compare_as_to_the_recording(self):
         # The sidecar names the folder and a file of the same path as one of the folder's: the recording
         # refuses it (place_root_files after root_copy), and so does the compare, before compiling.
+        """A root file the folder holds is an error to the compare as to the recording."""
         self.recorded(b"1\nexit=0\n")
         self.a_library()
         rel = "libraries/descriptors/t/a.ini"
@@ -2658,6 +2902,7 @@ class VerificationLog(VerificationFixture):
     )
 
     def test_the_cut(self):
+        """The cut."""
         log = self.results / "log.txt"
         log.write_bytes(a_log("1.25000", "00007FF6A1B2C3D4"))
         self.assertEqual(rlt.program_log(log, self.root), self.KEPT)
@@ -2665,6 +2910,7 @@ class VerificationLog(VerificationFixture):
 
     def test_on_linux_a_recorded_log_is_read_without_its_frames(self):
         # libqb's Linux build logs no stack frames (verification\v50_b_log).
+        """On linux a recorded log is read without its frames."""
         self.assertEqual(rlt.log_without_frames_on("windows", self.KEPT), self.KEPT)
         # libqb's macOS build logs them, as Windows' does (m8-macos task 6.3).
         self.assertEqual(rlt.log_without_frames_on("macos", self.KEPT), self.KEPT)
@@ -2675,6 +2921,7 @@ class VerificationLog(VerificationFixture):
 
     def test_on_linux_the_separator_after_the_folder_is_windows(self):
         # The source's path in an entry: <verification>/v99_p.bas on Linux is recorded as on Windows.
+        """On linux the separator after the folder is windows."""
         log = self.results / "log.txt"
         log.write_bytes(a_log("1.25000", "00007FF6A1B2C3D4", folder=f"{self.root.as_posix()}/"))
         got = rlt.program_log(log, self.root, "linux")
@@ -2684,12 +2931,14 @@ class VerificationLog(VerificationFixture):
         self.assertEqual(got.count(b"<verification>/"), 0, got)
 
     def test_record_writes_the_programs_entries(self):
+        """Record writes the programs entries."""
         r = self.record(Tools(runs=[b""], log=a_log("1.25000", "00007FF6A1B2C3D4")), self.results)
         self.assertEqual(r.status, "PASS", r.detail)
         self.assertIn("recorded new v99_p.log.txt", r.detail)
         self.assertEqual((self.root / "v99_p.log.txt").read_bytes(), self.KEPT)
 
     def test_record_without_entries_writes_none_and_removes_a_stale_one(self):
+        """Record without entries writes none and removes a stale one."""
         runtime_only = b"[0.1] INFO libqb x.cpp: f: 1: y\r\n"
         r = self.record(Tools(runs=[b""], log=runtime_only), self.results)
         self.assertEqual(r.status, "PASS", r.detail)
@@ -2701,11 +2950,13 @@ class VerificationLog(VerificationFixture):
         self.assertFalse((self.root / "v99_p.log.txt").exists())
 
     def test_a_log_of_an_earlier_run_is_not_read(self):
+        """A log of an earlier run is not read."""
         (self.results / "v99_p-log.txt").write_bytes(a_log("1.0", "1"))
         self.record(Tools(runs=[b""]), self.results)
         self.assertFalse((self.root / "v99_p.log.txt").exists())
 
     def test_an_equal_log_at_other_times_and_addresses_from_another_folder_passes(self):
+        """An equal log at other times and addresses from another folder passes."""
         self.recorded(b"exit=0\n")
         (self.root / "v99_p.log.txt").write_bytes(
             self.KEPT.replace(b"v99_p.bas: Main", b"<verification>/v99_p.bas: Main")
@@ -2719,18 +2970,21 @@ class VerificationLog(VerificationFixture):
         self.assertEqual(tools.run_envs[0]["QB64PE_LOG_HANDLERS"], "file")
 
     def test_a_line_that_differs_fails(self):
+        """A line that differs fails."""
         self.recorded(b"exit=0\n")
         (self.root / "v99_p.log.txt").write_bytes(self.KEPT)
         tools = Tools(runs=[b""], log=a_log("1.0", "1", line=6))
         self.assert_fail(self.run_test(tools), "log", "line 1: recorded")
 
     def test_nothing_recorded_and_nothing_logged_passes_and_a_log_alone_fails(self):
+        """Nothing recorded and nothing logged passes and a log alone fails."""
         self.recorded(b"exit=0\n")
         runtime_only = b"[0.1] ERROR runtime x.cpp: f: 1: y\r\n#1  [0x1] in f\r\n"
         self.assertEqual(self.run_test(Tools(runs=[b""], log=runtime_only)).status, "PASS")
         self.assert_fail(self.run_test(Tools(runs=[b""], log=a_log("1.0", "1"))), "log")
 
     def test_the_pass_cache_reads_the_log_file(self):
+        """The pass cache reads the log file."""
         cache = Path(self.tmp.name) / "passes"
         self.recorded(b"exit=0\n")
         self.assertEqual(self.run_test(Tools(runs=[b""]), cache).detail, "")
@@ -2749,6 +3003,7 @@ class VerificationDiverged(VerificationFixture):
         path.write_bytes(data)
 
     def test_the_sidecar_stands_for_the_recording(self):
+        """The sidecar stands for the recording."""
         self.recorded(b"1\n7\nexit=0\n")
         self.diverged(b"1\n4\nexit=0\n")
         self.assertEqual(self.run_test(Tools(runs=[b"1\r\n4\r\n"])).status, "PASS")
@@ -2762,6 +3017,7 @@ class VerificationDiverged(VerificationFixture):
     def test_a_linux_sidecar_stands_for_it_on_linux_only(self):
         # Where our output on Linux differs (a partial line before libqb's error message, a $IF WIN), its
         # diverged\<name>.linux.out.txt judges the Linux run, and Windows keeps <name>.out.txt.
+        """A linux sidecar stands for it on linux only."""
         self.recorded(b"1\n7\nexit=0\n")
         self.diverged(b"1\n4\nexit=0\n")
         self.diverged(b"1\n5\nexit=0\n", "linux.out")
@@ -2777,6 +3033,7 @@ class VerificationDiverged(VerificationFixture):
         self.assert_fail(self.run_test(Tools(runs=[b"1\r\n5\r\n"]), platform="windows"), "result")
 
     def test_a_log_sidecar_stands_for_the_recorded_log(self):
+        """A log sidecar stands for the recorded log."""
         self.recorded(b"exit=0\n")
         (self.root / "v99_p.log.txt").write_bytes(VerificationLog.KEPT)
         self.diverged(b"exit=0\n")
@@ -2788,6 +3045,7 @@ class VerificationDiverged(VerificationFixture):
         self.assertEqual(r.status, "PASS", r.detail)
 
     def test_a_changed_sidecar_misses_the_pass_cache(self):
+        """A changed sidecar misses the pass cache."""
         cache = Path(self.tmp.name) / "passes"
         self.recorded(b"1\nexit=0\n")
         self.diverged(b"2\nexit=0\n")
@@ -2797,6 +3055,7 @@ class VerificationDiverged(VerificationFixture):
         self.assert_fail(self.run_test(Tools(runs=[b"2\n"]), cache), "result")
 
     def test_the_sidecars_are_inputs_of_the_program(self):
+        """The sidecars are inputs of the program."""
         self.recorded(b"1\nexit=0\n")
         self.diverged(b"2\nexit=0\n")
         self.diverged(b"", "log")
@@ -2810,6 +3069,7 @@ class VerificationDiverged(VerificationFixture):
 
     def test_a_diverged_rejection_stands_on_its_lines_list_row(self):
         # QB64pe built it; we reject it on purpose (design D3): the line comes from lines.list alone.
+        """A diverged rejection stands on its lines list row."""
         self.recorded(b"1\nexit=0\n")
         (self.root / "v99_p.compile.txt").write_bytes(b"exit=0\n")
         self.diverged(b"(not compiled)\n")
@@ -2838,6 +3098,7 @@ class VerificationLists(VerificationFixture):
     """The lists of tests/verification as the runner reads them."""
 
     def test_known_list(self):
+        """Known list."""
         path = self.lists / "known.list"
         path.write_text("# comment\n\nv01_a\tD-026\nv02_b\tbug: PRINT USING ;\n", encoding="utf-8")
         self.assertEqual(
@@ -2849,6 +3110,7 @@ class VerificationLists(VerificationFixture):
     def test_a_program_of_the_unrecorded_list_is_not_recorded_on_macos(self):
         # unrecorded.macos.list (m8-macos task 6.3): QB64pe's macOS result of these is not kept, so a run there
         # judges by Linux's file, else the shared one, as this compiler's result matches.
+        """A program of the unrecorded list is not recorded on macos."""
         self.recorded(b"1\nexit=0\n")
         (self.lists / "unrecorded.macos.list").write_text(
             "# why\nv99_p\tsaturates on arm64\n", encoding="utf-8"
@@ -2865,6 +3127,7 @@ class VerificationLists(VerificationFixture):
         self.assertIn("recorded new v99_p.macos.out.txt", r.detail)
 
     def test_lines_list(self):
+        """Lines list."""
         path = self.lists / "lines.list"
         path.write_text("# comment\n\nv01_a\t3\tthe line the block opens\n", encoding="utf-8")
         self.assertEqual(rlt.load_lines_list(path), {"v01_a": (3, "the line the block opens")})
@@ -2874,6 +3137,7 @@ class VerificationLists(VerificationFixture):
             rlt.load_lines_list(path)
 
     def test_a_pass_of_a_program_that_varies_is_no_news(self):
+        """A pass of a program that varies is no news."""
         self.assertTrue(rlt.pass_is_news("verification:v01_a", "D-026"))
         self.assertTrue(rlt.pass_is_news("verification:v01_a", "bug: PRINT USING"))
         self.assertFalse(rlt.pass_is_news("verification:v29_b", "varies: SOUND's time"))
@@ -2893,6 +3157,7 @@ class VerificationLists(VerificationFixture):
         )
 
     def test_the_origin_of_each_known_failure(self):
+        """The origin of each known failure."""
         root = Path(self.tmp.name)
         (root / "known_failures.txt").write_text("corpus:g/a bug\n", encoding="utf-8")
         (root / "known.linux.list").write_text("g/b\tvaries: crashes\n", encoding="utf-8")
@@ -2912,6 +3177,7 @@ class VerificationLists(VerificationFixture):
         self.assertEqual(origins["corpus:g/b"], root / "known.linux.list")
 
     def test_result_key_and_inputs(self):
+        """Result key and inputs."""
         self.assertEqual(
             rlt.result_key("verification", self.bas, self.root), ("verification", "v99_p")
         )
@@ -2939,6 +3205,7 @@ class VerificationLists(VerificationFixture):
         )
 
     def test_check_list(self):
+        """Check list."""
         compiler = Path(self.tmp.name) / "qb64rust.exe"
         compiler.write_bytes(b"build")
         run = {
@@ -2976,6 +3243,7 @@ class VerificationLists(VerificationFixture):
         self.assertEqual(len(failures), 1)
 
     def test_load_list_takes_plain_names(self):
+        """Load list takes plain names."""
         path = self.lists / "pass.list"
         path.write_text("v99_p  # a comment\n", encoding="utf-8")
         self.assertEqual(rlt.load_list(path, self.root), {self.bas.resolve()})
@@ -2983,10 +3251,13 @@ class VerificationLists(VerificationFixture):
 
 @unittest.skipUnless(os.name == "nt", "press_any_key.py runs on Windows only")
 class NoKeys(unittest.TestCase):
+    """Tests of no keys."""
+
     def test_a_program_waiting_for_a_key_times_out(self):
         # The stand-in waits at its "END" for a console key, as a QB64pe program does; with --no-keys no
         # key press comes, so it runs into the timeout, and what it printed before is kept. python.exe
         # runs the script it reads from its stdin file.
+        """A program waiting for a key times out."""
         with tempfile.TemporaryDirectory() as tmp:
             script, out = Path(tmp, "wait.py"), Path(tmp, "out.txt")
             script.write_text(
@@ -3015,12 +3286,14 @@ class PlatformRecordings(CorpusFixture):
     sidecars, the Linux lists and a recording on Linux, with the compiler stood in for."""
 
     def test_sidecar_names(self):
+        """Sidecar names."""
         self.assertEqual(rlt.linux_sidecar(Path("g/p.output")).name, "p.linux.output")
         self.assertEqual(rlt.linux_sidecar(Path("g/p.err")).name, "p.linux.err")
         self.assertEqual(rlt.linux_sidecar(Path("v/v01.out.txt")).name, "v01.linux.out.txt")
 
     def test_a_comma_on_the_console(self):
         # "A comma on the console": the Windows zones in .output, the Linux spacing in .linux.output.
+        """A comma on the console."""
         self.sidecar("output", b" 1            2\n")
         self.sidecar("linux.output", b" 1  2\n")
         linux = self.run_test(Tools(runs=[b" 1  2\n"]), platform="linux")
@@ -3035,6 +3308,7 @@ class PlatformRecordings(CorpusFixture):
 
     def test_the_end_prompt_is_libqbs_on_each_platform(self):
         # libqb's words at END differ by platform; the Linux run is judged with Windows' words.
+        """The end prompt is libqbs on each platform."""
         self.sidecar("output", b"1\n\nPress any key to continue")
         r = self.run_test(Tools(runs=[b"1\n\nPress enter to continue"]), platform="linux")
         self.assertEqual(r.status, "PASS", r.detail)
@@ -3044,12 +3318,14 @@ class PlatformRecordings(CorpusFixture):
         )
 
     def test_windows_never_reads_a_linux_file(self):
+        """Windows never reads a linux file."""
         self.sidecar("linux.output", b"1\n")
         r = self.run_test(Tools(runs=[b"1\n"]), platform="windows")
         self.assert_fail(r, "expected", "no .output")
         self.assertEqual(self.run_test(Tools(runs=[b"1\n"]), platform="linux").status, "PASS")
 
     def test_a_linux_error_stands_for_the_recording(self):
+        """A linux error stands for the recording."""
         self.sidecar("output", b"1\n")
         self.sidecar("linux.err", b"error\n")
         r = self.run_test(
@@ -3058,6 +3334,7 @@ class PlatformRecordings(CorpusFixture):
         self.assertEqual((r.status, r.kind), ("PASS", "error"), r.detail)
 
     def test_a_linux_file_equal_to_the_shared_one(self):
+        """A linux file equal to the shared one."""
         self.sidecar("output", b"1\n")
         same = self.sidecar("linux.output", b"1\n")
         self.sidecar("err", b"e\n")
@@ -3066,6 +3343,7 @@ class PlatformRecordings(CorpusFixture):
 
     def test_same_result_as_windows_records_no_sidecar(self):
         # "Same result as Windows": no .linux.output written, and one an earlier recording left removed.
+        """Same result as windows records no sidecar."""
         shared = self.sidecar("output", b"1\n2\n")
         r = self.run_test(Tools(runs=[b"1\r\n2\r\n"]), record=True, platform="linux")
         self.assertEqual(r.status, "PASS", r.detail)
@@ -3077,6 +3355,7 @@ class PlatformRecordings(CorpusFixture):
         self.assertEqual(shared.read_bytes(), b"1\n2\n")
 
     def test_another_result_on_linux_records_a_sidecar_only(self):
+        """Another result on linux records a sidecar only."""
         shared = self.sidecar("output", b" 1            2\n")
         r = self.run_test(Tools(runs=[b" 1  2\n"]), record=True, platform="linux")
         self.assertEqual(r.status, "PASS", r.detail)
@@ -3090,6 +3369,7 @@ class PlatformRecordings(CorpusFixture):
 
     def test_a_linux_list_row_needs_its_tab(self):
         # A row whose tab was lost would be one long name with no reason, and its program would not be skipped.
+        """A linux list row needs its tab."""
         lst = Path(self.tmp.name) / "known.linux.list"
         for row in ("g/pwindows: kernel32", "g/p\t", "g/p x\twindows: kernel32"):
             lst.write_text(f"# programs\n{row}\n", encoding="utf-8")
@@ -3098,6 +3378,7 @@ class PlatformRecordings(CorpusFixture):
 
     def test_the_linux_lists_of_the_repo_read(self):
         # The three lists the Linux runs read, checked on every platform.
+        """The linux lists of the repo read."""
         for suite, folder in (
             ("corpus", "corpus"),
             ("compile", "upstream"),
@@ -3109,6 +3390,7 @@ class PlatformRecordings(CorpusFixture):
 
     def test_a_windows_only_program_is_skipped_on_linux(self):
         # "A Windows-only program": listed in the suite's known.linux.list as `windows`.
+        """A windows only program is skipped on linux."""
         lst = Path(self.tmp.name) / "known.linux.list"
         lst.write_text(
             "# programs\ng/p\twindows: kernel32\ng/q\tvaries: the sound device\n", encoding="utf-8"
@@ -3163,6 +3445,7 @@ class MacOsRecordings(CorpusFixture):
     OS = b"[MACOSX][LINUX][64BIT][ARM]\n"
 
     def test_sidecar_names_and_order(self):
+        """Sidecar names and order."""
         self.assertEqual(rlt.platform_sidecar(Path("g/p.output"), "macos").name, "p.macos.output")
         self.assertEqual(
             rlt.platform_sidecar(Path("v/v01.out.txt"), "macos").name, "v01.macos.out.txt"
@@ -3179,6 +3462,7 @@ class MacOsRecordings(CorpusFixture):
 
     def test_linux_result_holds_on_macos(self):
         # "Linux's result holds on macOS": a .linux.output and no .macos.output.
+        """Linux result holds on macos."""
         self.sidecar("output", b" 1            2\n")
         self.sidecar("linux.output", b" 1  2\n")
         r = self.run_test(Tools(runs=[b" 1  2\n"]), platform="macos")
@@ -3189,6 +3473,7 @@ class MacOsRecordings(CorpusFixture):
 
     def test_a_result_of_macos_alone(self):
         # "A result of macOS alone": read on macOS, never on Linux or Windows.
+        """A result of macos alone."""
         self.sidecar("output", b"[WINDOWS][64BIT]\n")
         self.sidecar("linux.output", b"[LINUX][64BIT]\n")
         self.sidecar("macos.output", self.OS)
@@ -3200,6 +3485,7 @@ class MacOsRecordings(CorpusFixture):
 
     def test_a_macos_error_stands_for_the_linux_output(self):
         # A sidecar of either kind stands for the program's recording, as on Linux.
+        """A macos error stands for the linux output."""
         self.sidecar("output", b"1\n")
         self.sidecar("linux.output", b"1\n")
         self.sidecar("macos.err", b"error\n")
@@ -3210,6 +3496,7 @@ class MacOsRecordings(CorpusFixture):
 
     def test_a_macos_file_that_adds_nothing(self):
         # "A macOS file that adds nothing": equal to the Linux file, or with none to the shared one.
+        """A macos file that adds nothing."""
         self.sidecar("output", b"1\n")
         self.sidecar("linux.output", b"2\n")
         same_as_linux = self.sidecar("macos.output", b"2\n")
@@ -3227,6 +3514,7 @@ class MacOsRecordings(CorpusFixture):
     def test_a_macos_output_beside_a_linux_error_adds_something(self):
         # Linux fails to compile (.linux.err), macOS prints what Windows does: without the .macos.output a run on
         # macOS reads .linux.err, so the file adds something, and the check keeps what --record wrote.
+        """A macos output beside a linux error adds something."""
         shared = self.sidecar("output", b"1\n")
         self.sidecar("linux.err", b"error\n")
         r = self.run_test(Tools(runs=[b"1\n"]), record=True, platform="macos")
@@ -3238,6 +3526,7 @@ class MacOsRecordings(CorpusFixture):
     def test_same_result_as_linux_records_no_sidecar(self):
         # "Same result as Linux": no .macos.output written, one left by an earlier recording removed, and neither
         # the Linux file nor the shared one written.
+        """Same result as linux records no sidecar."""
         shared = self.sidecar("output", b" 1            2\n")
         linux = self.sidecar("linux.output", b" 1  2\n")
         r = self.run_test(Tools(runs=[b" 1  2\n"]), record=True, platform="macos")
@@ -3251,6 +3540,7 @@ class MacOsRecordings(CorpusFixture):
         )
 
     def test_another_result_on_macos_records_a_sidecar_only(self):
+        """Another result on macos records a sidecar only."""
         shared = self.sidecar("output", b"[WINDOWS]\n")
         r = self.run_test(Tools(runs=[self.OS]), record=True, platform="macos")
         self.assertIn("recorded new p.macos.output", r.detail)
@@ -3261,6 +3551,7 @@ class MacOsRecordings(CorpusFixture):
         self.assert_fail(r, "record", "exit code 3 on macOS")
 
     def test_a_verification_recording_falls_back_to_linux(self):
+        """A verification recording falls back to linux."""
         v = Path(self.tmp.name) / "v"
         v.mkdir()
         shared = v / "v01.out.txt"
@@ -3283,6 +3574,7 @@ class MacOsRecordings(CorpusFixture):
 
     def test_a_windows_only_program_is_skipped_on_macos(self):
         # "A Windows-only program": listed in the suite's known.macos.list as `windows`; the Linux list adds to it.
+        """A windows only program is skipped on macos."""
         corpus = Path(self.tmp.name) / "lists"
         corpus.mkdir()
         (corpus / "known.macos.list").write_text(
@@ -3326,6 +3618,7 @@ class MacOsRecordings(CorpusFixture):
     def test_a_platform_reason_wins_over_known_list(self):
         # A program known.list lists as "not recorded" and known.macos.list as `windows` is skipped on macOS: the
         # platform's reason is read after the shared one.
+        """A platform reason wins over known list."""
         lists = Path(self.tmp.name) / "vlists"
         lists.mkdir()
         (lists / "known.list").write_text("v1\tnot recorded\n", encoding="utf-8")
@@ -3357,6 +3650,7 @@ class FormatCorpus(unittest.TestCase):
     recordings in another, and the compiler replaced by a stand-in that writes a chosen output."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         base = Path(self.tmp.name)
@@ -3402,9 +3696,11 @@ class FormatCorpus(unittest.TestCase):
             )
 
     def test_sources_leave_out_rejected_programs_and_take_any_case_of_bas(self):
+        """Sources leave out rejected programs and take any case of bas."""
         self.assertEqual(rlt.format_sources(self.sets), [self.set_root / "UPPER.BAS", self.src])
 
     def test_recording_writes_the_output_with_the_defaults_given(self):
+        """Recording writes the output with the defaults given."""
         r = self.run_test(self.src, "qb64pe.exe", b"Print 1\r\n")
         self.assertEqual((r.status, r.test, r.detail), ("PASS", "s/g/p", "recorded"))
         self.assertEqual(self.rec.read_bytes(), b"Print 1\r\n")
@@ -3415,6 +3711,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual(cmd[-3], "p.bas")
 
     def test_recording_leaves_an_output_that_differs_only_by_line_ends(self):
+        """Recording leaves an output that differs only by line ends."""
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\n")
         r = self.run_test(self.src, "qb64pe.exe", b"Print 1\r\n")
@@ -3422,11 +3719,13 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual(self.rec.read_bytes(), b"Print 1\n")
 
     def test_recording_of_a_failed_format_writes_nothing(self):
+        """Recording of a failed format writes nothing."""
         r = self.run_test(self.src, "qb64pe.exe", None, rc=1)
         self.assertEqual((r.status, r.stage), ("FAIL", "format"))
         self.assertFalse(self.rec.exists())
 
     def test_compare_passes_on_equal_text_with_lf_and_never_writes(self):
+        """Compare passes on equal text with lf and never writes."""
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\n")
         r = self.run_test(self.rec, "qb64rust.exe", b"Print 1\r\n")
@@ -3435,6 +3734,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual(self.calls[0][-3], "p.bas")
 
     def test_compare_names_the_first_line_that_differs(self):
+        """Compare names the first line that differs."""
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print x\r\n")
         r = self.run_test(self.rec, "qb64rust.exe", b"Print  x\r\n")
@@ -3443,6 +3743,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertIn("Print  x", r.detail)
 
     def test_compare_takes_a_row_its_sidecar_names(self):
+        """Compare takes a row its sidecar names."""
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print x\r\n")
         self.rec.with_suffix(".divergences").write_bytes(b"D-099  # why\n")
@@ -3450,12 +3751,14 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual((r.status, r.detail), ("PASS", "differs, takes D-099"))
 
     def test_compare_fails_when_the_compiler_fails(self):
+        """Compare fails when the compiler fails."""
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
         r = self.run_test(self.rec, "qb64rust.exe", None, rc=1)
         self.assertEqual((r.status, r.stage), ("FAIL", "format"))
 
     def test_compare_of_upstream_gives_the_include_root(self):
+        """Compare of upstream gives the include root."""
         self.sets = {"upstream": self.set_root}
         rec = self.format_root / "upstream" / "g" / "p.bas"
         rec.parent.mkdir(parents=True)
@@ -3464,6 +3767,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertIn("--include-root", self.calls[0])
 
     def test_upstream_is_formatted_in_the_clones_folder(self):
+        """Upstream is formatted in the clones folder."""
         self.sets = {"upstream": self.set_root}
         clone = Path(self.tmp.name) / "clone"
         (clone / "tests" / "compile_tests" / "g").mkdir(parents=True)
@@ -3485,6 +3789,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertTrue((self.format_root / "upstream" / "g" / "p.bas").is_file())
 
     def test_data_files_go_beside_the_program(self):
+        """Data files go beside the program."""
         files = self.set_root / "g" / "p.files" / "inc"
         files.mkdir(parents=True)
         (files / "a.bi").write_bytes(b"x = 1\r\n")
@@ -3515,6 +3820,7 @@ class FormatCorpus(unittest.TestCase):
         return self.format_root / "settings" / variant / "s" / "g" / "p.bas"
 
     def test_a_variants_flags_are_the_defaults_with_its_setting_in_place(self):
+        """A variants flags are the defaults with its setting in place."""
         flags = rlt.format_flags("autoindentsize=2")
         self.assertEqual(len(flags), len(rlt.FORMAT_DEFAULTS))
         self.assertIn("-f:autoindentsize=2", flags)
@@ -3527,6 +3833,7 @@ class FormatCorpus(unittest.TestCase):
                 rlt.format_flags(bad)
 
     def test_the_list_gives_each_program_with_its_line(self):
+        """The list gives each program with its line."""
         self.listed()
         self.assertEqual(rlt.settings_list(self.format_root / "settings.list"), {"s/g/p.bas": 2})
         targets = rlt.format_variant_targets(self.format_root)
@@ -3535,6 +3842,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual(rlt.format_variant_targets(self.format_root, "other"), [])
 
     def test_a_variants_recordings_come_after_the_sets_and_are_not_a_set(self):
+        """A variants recordings come after the sets and are not a set."""
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
         self.variant_rec().parent.mkdir(parents=True)
@@ -3547,6 +3855,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual(place, ("autoindentsize=2", "s", Path("g") / "p.bas"))
 
     def test_recording_a_variant_passes_its_setting_and_writes_under_its_folder(self):
+        """Recording a variant passes its setting and writes under its folder."""
         self.listed()
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
@@ -3560,6 +3869,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual(self.calls[0][-3], "p.bas")
 
     def test_a_listed_program_with_no_default_recording_fails_naming_the_line(self):
+        """A listed program with no default recording fails naming the line."""
         self.listed()
         r = self.run_test(self.variant_rec(), "qb64pe.exe", b"Print 1\r\n")
         self.assertEqual((r.status, r.stage), ("FAIL", "expected"))
@@ -3568,6 +3878,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
     def test_a_variant_recording_the_list_does_not_name_fails(self):
+        """A variant recording the list does not name fails."""
         self.listed(b"")
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
@@ -3578,6 +3889,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertIn("does not name", r.detail)
 
     def test_a_compare_of_a_variant_not_recorded_fails(self):
+        """A compare of a variant not recorded fails."""
         self.listed()
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
@@ -3586,6 +3898,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertIn("not recorded", r.detail)
 
     def test_a_compare_of_a_variant_names_it_and_the_first_line_that_differs(self):
+        """A compare of a variant names it and the first line that differs."""
         self.listed()
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
@@ -3600,6 +3913,7 @@ class FormatCorpus(unittest.TestCase):
         self.assertIn("-f:keywordcapitals=1", self.calls[0])
 
     def test_an_unknown_variant_folder_fails(self):
+        """An unknown variant folder fails."""
         self.listed()
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
@@ -3623,6 +3937,7 @@ class BuildCacheLimit(unittest.TestCase):
         return p
 
     def test_removes_the_entries_used_longest_ago_down_to_the_limit(self):
+        """Removes the entries used longest ago down to the limit."""
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             new = self.entry(d, "new.exe", 400, 10)
@@ -3635,6 +3950,7 @@ class BuildCacheLimit(unittest.TestCase):
             self.assertFalse(old.exists() or lic.exists())
 
     def test_removes_only_stale_part_files_and_leaves_others_alone(self):
+        """Removes only stale part files and leaves others alone."""
         with tempfile.TemporaryDirectory() as tmp:
             d = Path(tmp)
             fresh = self.entry(d, "k.123.part", 10, 60)
@@ -3646,6 +3962,7 @@ class BuildCacheLimit(unittest.TestCase):
             self.assertFalse(stale.exists())
 
     def test_a_missing_folder_is_no_error(self):
+        """A missing folder is no error."""
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(rlt.prune_build_cache(Path(tmp) / "none", 0), (0, 0, 0))
 
@@ -3655,6 +3972,7 @@ class AddPrefix(unittest.TestCase):
     case, which it rewrites in place, and the copy compared with addprefix.output."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         base = Path(self.tmp.name)
@@ -3697,6 +4015,7 @@ class AddPrefix(unittest.TestCase):
         return r, calls
 
     def test_only_qb64pe_clears_and_copies_the_clones_compile_log(self):
+        """Only qb64pe clears and copies the clones compile log."""
         temp = self.clone / "internal" / "temp"
         temp.mkdir(parents=True)
         log = self.results / "addprefix-compilelog.txt"
@@ -3709,6 +4028,7 @@ class AddPrefix(unittest.TestCase):
             self.assertEqual((clear.called, log.is_file()), (old, old), qb64)
 
     def test_a_kept_build_folder_of_an_earlier_run_is_removed(self):
+        """A kept build folder of an earlier run is removed."""
         kept = self.results / "AddPREFIX.exe.build"
         kept.mkdir()
         (kept / "main.cpp").write_bytes(b"")
@@ -3717,6 +4037,7 @@ class AddPrefix(unittest.TestCase):
         self.assertFalse(kept.exists())
 
     def test_the_converted_copy_passes_with_trailing_newlines_ignored(self):
+        """The converted copy passes with trailing newlines ignored."""
         r, calls = self.go()
         self.assertEqual(r.status, "PASS")
         self.assertEqual(
@@ -3731,10 +4052,12 @@ class AddPrefix(unittest.TestCase):
         )
 
     def test_another_text_fails(self):
+        """Another text fails."""
         r, _ = self.go(converted=b"x as integer64\n")
         self.assertEqual((r.status, r.stage), ("FAIL", "result"))
 
     def test_a_failed_build_or_run_fails(self):
+        """A failed build or run fails."""
         r, calls = self.go(compile_rc=1)
         self.assertEqual((r.status, r.stage, len(calls)), ("FAIL", "compile", 1))
         r, _ = self.go(run_rc=1)
@@ -3745,6 +4068,7 @@ class Qbasic(unittest.TestCase):
     """--suite qbasic: one program compiled; qb64pe's compile log copied only from a qb64pe build."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         base = Path(self.tmp.name)
@@ -3775,6 +4099,7 @@ class Qbasic(unittest.TestCase):
         return r, clear.called
 
     def test_only_qb64pe_clears_and_copies_the_clones_compile_log(self):
+        """Only qb64pe clears and copies the clones compile log."""
         log = self.results / "misc-p-compilelog.txt"
         for qb64, old in (("qb64rust.exe", False), ("qb64pe.exe", True)):
             log.write_bytes(b"a log of an earlier qb64pe run")
@@ -3783,6 +4108,7 @@ class Qbasic(unittest.TestCase):
             self.assertEqual((cleared, log.is_file()), (old, old), qb64)
 
     def test_a_kept_build_folder_of_an_earlier_run_is_removed(self):
+        """A kept build folder of an earlier run is removed."""
         kept = self.results / "misc-p-output.exe.build"
         kept.mkdir()
         r, _ = self.go("qb64rust.exe")
@@ -3797,10 +4123,12 @@ class Jobs(unittest.TestCase):
     new, old = Path("qb64rust.exe"), Path("clone") / rlt.QB64PE
 
     def test_the_qbasic_suite_takes_jobs_with_the_new_compiler_only(self):
+        """The qbasic suite takes jobs with the new compiler only."""
         self.assertIsNone(rlt.jobs_problem(8, "qbasic", False, self.new, self.root))
         self.assertIn("--suite qbasic", rlt.jobs_problem(8, "qbasic", False, self.old, self.root))
 
     def test_the_other_suites_as_before(self):
+        """The other suites as before."""
         for suite in ("corpus", "compile", "verification", "format-corpus"):
             self.assertIsNone(rlt.jobs_problem(8, suite, False, self.new, self.root), suite)
         self.assertIsNone(rlt.jobs_problem(8, "corpus", False, self.old, self.root))
@@ -3825,6 +4153,7 @@ class WasmCorpus(CorpusFixture):
             return self.run_test(tools, platform="wasm", **more)
 
     def test_built_with_the_target_and_run_by_node(self):
+        """Built with the target and run by node."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
         r = self.run_wasm(tools)
@@ -3842,6 +4171,7 @@ class WasmCorpus(CorpusFixture):
 
     def test_the_wasm_file_stays_for_the_run(self):
         # reset_folder keeps both files of the build.
+        """The wasm file stays for the run."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
 
@@ -3870,6 +4200,7 @@ class WasmCorpus(CorpusFixture):
     def test_a_window_program_runs_in_the_browser_launcher(self):
         # A build that wrote a page (OpenSpec change wasm-window) is run by tools/wasm/browser.mjs on the page, which
         # stays in the folder of the run with the .js and .wasm files.
+        """A window program runs in the browser launcher."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
 
@@ -3914,6 +4245,7 @@ class WasmCorpus(CorpusFixture):
 
     def test_judged_by_the_linux_sidecar(self):
         # A Linux file judges the wasm run; the shared recording judges Windows.
+        """Judged by the linux sidecar."""
         self.sidecar("output", b" 1  2\r\n")
         self.sidecar("linux.output", b" 1            2\n")
         self.assertEqual(self.run_wasm(Tools(runs=[b" 1            2\n"])).status, "PASS")
@@ -3921,6 +4253,7 @@ class WasmCorpus(CorpusFixture):
 
     def test_linux_words_and_exit_status(self):
         # "Press enter to continue" is Linux's word for libqb's prompt; the exit status counts by its low 8 bits.
+        """Linux words and exit status."""
         self.sidecar("output", b"1\n\nPress any key to continue")
         self.sidecar("exitcode", b"4294967295\n")
         r = self.run_wasm(Tools(runs=[b"1\n\nPress enter to continue"], run_rc=255))
@@ -3928,6 +4261,7 @@ class WasmCorpus(CorpusFixture):
         self.assertEqual(rlt.exit_code_on("wasm", 4294967295), 255)
 
     def test_standard_input_as_on_linux(self):
+        """Standard input as on linux."""
         self.sidecar("output", b"hi\n")
         self.sidecar("stdin", b"hi\n")
         tools = Tools(runs=[b"hi\n"])
@@ -3939,6 +4273,7 @@ class WasmVerification(VerificationFixture):
     """--platform wasm on a verification program: built with the target, run by Node, judged by its Linux file."""
 
     def test_wasm_built_and_run_as_on_linux(self):
+        """Wasm built and run as on linux."""
         self.recorded(b"1\r\n7\r\nexit=0\n")
         (self.root / "v99_p.linux.out.txt").write_bytes(b"1\n5\nexit=0\n")
         tools = Tools(runs=[b"1\n5\n"])
@@ -3951,6 +4286,7 @@ class WasmVerification(VerificationFixture):
 
     def test_node_exit_codes(self):
         # SYSTEM -1 under Node on Windows ends with 0xFFFFFFFF: 255 as on Linux, where Git Bash says 127 (v33_c03).
+        """Node exit codes."""
         self.assertEqual(rlt.node_exit_code(0xFFFFFFFF), 255)
         self.assertEqual(rlt.node_exit_code(-3), 253)
         self.assertEqual(rlt.node_exit_code(3), 3)
@@ -3968,11 +4304,13 @@ class WasmLists(unittest.TestCase):
     """known.wasm.list (spec testing/golden-corpus, "The wasm known list")."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.list = Path(self.tmp.name) / "known.wasm.list"
 
     def test_the_reasons_and_what_is_skipped(self):
+        """The reasons and what is skipped."""
         self.list.write_text(
             "# programs\nv1\ttarget: SUB _GL\nv2\ttarget: SHELL\nv4\tfloat: quad\n"
             "v5\topen: a line differs\nv6\twidth: _OS$ is [WASM][32BIT]\n",
@@ -3990,6 +4328,7 @@ class WasmLists(unittest.TestCase):
 
     def test_a_reason_outside_the_set(self):
         # Scenario "A reason outside the set": the line is named.
+        """A reason outside the set."""
         self.list.write_text("v1\tlater: someday\n", encoding="utf-8")
         with self.assertRaisesRegex(
             ValueError, "the reason of v1 starts with none of target, float"
@@ -4006,6 +4345,7 @@ class WasmLists(unittest.TestCase):
 
     def test_a_target_line_is_skipped_without_a_build(self):
         # Scenario "What the reasons mean": a `target` line is counted as skipped with its reason, no build started.
+        """A target line is skipped without a build."""
         tools = Tools()
         bas = Path(self.tmp.name) / "v1.bas"
         bas.write_bytes(b"PRINT 1\n")
@@ -4025,9 +4365,11 @@ class WasmLists(unittest.TestCase):
 
     def test_a_listed_program_that_passes_is_news(self):
         # Scenario "A listed program that passes": a new pass, as for the other known lists.
+        """A listed program that passes is news."""
         self.assertTrue(rlt.pass_is_news("verification:v4", "float: quad"))
 
     def test_the_lists_read(self):
+        """The lists read."""
         args = SimpleNamespace(
             known_failures=Path("k.txt"), corpus_root=Path(self.tmp.name), platform="wasm"
         )
@@ -4042,6 +4384,7 @@ class WasmLists(unittest.TestCase):
         )
 
     def test_the_wasm_lists_of_the_repo_read(self):
+        """The wasm lists of the repo read."""
         for suite, folder in (("corpus", "corpus"), ("verification", "verification")):
             path = rlt.REPO / "tests" / folder / "known.wasm.list"
             if path.is_file():
@@ -4049,6 +4392,8 @@ class WasmLists(unittest.TestCase):
 
 
 class WasmOptions(unittest.TestCase):
+    """Tests of wasm options."""
+
     def main_with(self, *argv):
         """Runs the runner's `main` with the arguments; returns its exit code and stderr."""
         err = io.StringIO()
@@ -4060,11 +4405,13 @@ class WasmOptions(unittest.TestCase):
 
     def test_record_is_refused(self):
         # Scenario "Recording": there is no QB64pe build for the wasm target to record from.
+        """Record is refused."""
         rc, err = self.main_with("--suite", "corpus", "--record", "--platform", "wasm")
         self.assertEqual(rc, 2)
         self.assertIn("the wasm target has no recordings of its own", err)
 
     def test_the_slice_list_splits_by_suite(self):
+        """The slice list splits by suite."""
         import wasm_slice
 
         with tempfile.TemporaryDirectory() as d:
@@ -4084,6 +4431,7 @@ class WasmOptions(unittest.TestCase):
         self.assertLessEqual(sum(len(v) for v in names.values()), 25)
 
     def test_other_suites_are_refused(self):
+        """Other suites are refused."""
         rc, err = self.main_with("--suite", "compile", "--platform", "wasm")
         self.assertEqual(rc, 2)
         self.assertIn("--platform wasm takes --suite corpus or verification", err)

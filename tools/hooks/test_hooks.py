@@ -20,12 +20,15 @@ import guard_tool
 
 
 class Staging(unittest.TestCase):
+    """Tests of staging."""
+
     def asked(self, cmd: str) -> bool:
         """Whether the hook asks the user before the command runs."""
         with mock.patch.object(guard_tool, "tracked", return_value=False):
             return guard_tool.check_staging(cmd) is not None
 
     def test_git_add_and_friends(self):
+        """Git add and friends."""
         for cmd in (
             "git add -A",
             "cd /x && git add docs/STATUS.md",
@@ -43,6 +46,7 @@ class Staging(unittest.TestCase):
                 self.assertIsNone(guard_tool.check_command(cmd), cmd)
 
     def test_allowed_git(self):
+        """Allowed git."""
         for cmd in (
             "git status",
             "git diff HEAD",
@@ -68,6 +72,7 @@ class Staging(unittest.TestCase):
             return guard_tool.main(), out.getvalue()
 
     def test_main_asks_the_user(self):
+        """Main asks the user."""
         for tool in ("Bash", "PowerShell"):
             code, out = self.run_main(tool, "git reset --soft HEAD~2")
             self.assertEqual(code, 0)
@@ -77,18 +82,23 @@ class Staging(unittest.TestCase):
             self.assertIn("human rule 1", answer["permissionDecisionReason"])
 
     def test_main_silent_for_other_commands(self):
+        """Main silent for other commands."""
         code, out = self.run_main("Bash", "git status")
         self.assertEqual((code, out), (0, ""))
 
     def test_refusal_wins_over_asking(self):
         # A command that also writes at the top of target/ is refused outright.
+        """Refusal wins over asking."""
         with mock.patch.object(sys, "stderr", io.StringIO()):
             code, out = self.run_main("Bash", "git stash list > target/stash.log")
         self.assertEqual((code, out), (2, ""))
 
 
 class MoveDelete(unittest.TestCase):
+    """Tests of move delete."""
+
     def test_tracked_file_moved_or_deleted(self):
+        """Tracked file moved or deleted."""
         with mock.patch.object(guard_tool, "tracked", return_value=True):
             self.assertIn("git mv", guard_tool.check_command("mv docs/a.md docs/b.md") or "")
             self.assertIn("git mv", guard_tool.check_command("rm -f docs/a.md") or "")
@@ -98,6 +108,7 @@ class MoveDelete(unittest.TestCase):
             )
 
     def test_untracked_file_free(self):
+        """Untracked file free."""
         with mock.patch.object(guard_tool, "tracked", return_value=False):
             self.assertIsNone(
                 guard_tool.check_command("mv target/scratch/a.log target/scratch/b.log")
@@ -106,22 +117,27 @@ class MoveDelete(unittest.TestCase):
 
 
 class TargetRoot(unittest.TestCase):
+    """Tests of target root."""
+
     def check(self, cmd: str):
         """The hook's reason for refusing the command, or None."""
         with mock.patch.object(guard_tool, "tracked", return_value=False):
             return guard_tool.check_command(cmd)
 
     def test_redirect_to_target_root_refused(self):
+        """Redirect to target root refused."""
         self.assertIn("target/scratch", self.check("cargo test > target/t1.log 2>&1") or "")
         self.assertIn("target/scratch", self.check("cargo test >target\\t1.log 2>&1") or "")
         self.assertIn("target/scratch", self.check("python x.py >> target/notes.txt") or "")
 
     def test_redirect_below_target_allowed(self):
+        """Redirect below target allowed."""
         self.assertIsNone(self.check("cargo test > target/scratch/2026-10-31/t1.log 2>&1"))
         self.assertIsNone(self.check("cargo test > target/check/logs/tier1.log 2>&1"))
         self.assertIsNone(self.check("echo x > /tmp/a.log"))
 
     def test_write_tool_paths(self):
+        """Write tool paths."""
         root = common.ROOT
         self.assertIsNotNone(guard_tool.check_path(str(root / "target" / "probe.py")))
         self.assertIsNotNone(guard_tool.check_path(str(root / "target" / "cpp-before" / "a.cpp")))
@@ -137,7 +153,10 @@ class TargetRoot(unittest.TestCase):
 
 
 class TestRuns(unittest.TestCase):
+    """Tests of runs."""
+
     def test_no_test_run_is_refused(self):
+        """No test run is refused."""
         with mock.patch.object(guard_tool, "tracked", return_value=False):
             for cmd in (
                 "cargo test -p qb64rust-sema",
@@ -153,6 +172,7 @@ class Backslashes(unittest.TestCase):
     """Working rule 5: no text with backslashes through Bash."""
 
     def test_refused(self):
+        """Refused."""
         for cmd in (
             # The two of 2026-11-08: a quoted heredoc with a Python escape in it.
             "cat > x/edit.py <<'EOF'\np.write_text(t, newline=\"\\\\n\")\nEOF\npython -I x/edit.py",
@@ -174,6 +194,7 @@ class Backslashes(unittest.TestCase):
             self.assertIsNotNone(guard_tool.check_backslashes(cmd), cmd)
 
     def test_allowed(self):
+        """Allowed."""
         for cmd in (
             "cat > a.py <<'EOF'\nprint('no backslash here')\nEOF",
             'grep -n "a\\|b" docs/x.md',
@@ -193,6 +214,7 @@ class Backslashes(unittest.TestCase):
 
     def test_powershell_not_checked(self):
         # PowerShell takes a backslash as a plain character; only Bash collapses them.
+        """Powershell not checked."""
         with mock.patch.object(
             guard_tool,
             "read_input",

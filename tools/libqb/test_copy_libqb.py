@@ -14,11 +14,15 @@ import copy_libqb
 
 
 def git(repo, *args):
+    """Run git in repo; fail if git fails."""
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
 class CopyTest(unittest.TestCase):
+    """Tests of copy."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         base = pathlib.Path(self.tmp.name)
         self.clone = base / "clone"
@@ -45,15 +49,18 @@ class CopyTest(unittest.TestCase):
         (self.clone / "Makefile").write_bytes(b"changed\n")
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.tmp.cleanup()
 
     def run_tool(self, *args, edits=None):
+        """Run copy_libqb from the test clone into the test copy; return its exit status."""
         edits = edits or pathlib.Path(self.tmp.name) / "no-edits"
         return copy_libqb.main(
             ["--clone", str(self.clone), "--dest", str(self.dest), "--edits", str(edits), *args]
         )
 
     def edits_dir(self, **files):
+        """Write each keyword as an edit file `<name>.edit` and return their folder."""
         d = pathlib.Path(self.tmp.name) / "edits"
         d.mkdir(exist_ok=True)
         for name, text in files.items():
@@ -61,10 +68,12 @@ class CopyTest(unittest.TestCase):
         return d
 
     def problems(self):
+        """What copy_libqb.check finds wrong in the test copy against its pinned commit."""
         commit = copy_libqb.pinned_commit(self.dest)
         return copy_libqb.check(self.dest, copy_libqb.commit_files(self.clone, commit))
 
     def test_a_fresh_copy_checks_clean(self):
+        """A fresh copy checks clean."""
         self.assertEqual(self.run_tool(), 0)
         self.assertEqual((self.dest / "Makefile").read_bytes(), b"all:\n")
         self.assertEqual((self.dest / "internal/c/libqb.cpp").read_bytes(), b"int x;\r\n")
@@ -73,6 +82,7 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(self.run_tool("--check"), 0)
 
     def test_an_edited_removed_and_added_file_are_named(self):
+        """An edited removed and added file are named."""
         self.run_tool()
         (self.dest / "internal/c/libqb.cpp").write_bytes(b"int y;\r\n")
         (self.dest / "licenses/license_qb64.txt").unlink()
@@ -88,6 +98,7 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(self.run_tool("--check"), 1)
 
     def test_built_files_are_not_extra(self):
+        """Built files are not extra."""
         self.run_tool()
         for name in [
             "internal/c/libqb_make_000.o",
@@ -98,6 +109,7 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(self.problems(), [])
 
     def test_writing_again_replaces_the_copy(self):
+        """Writing again replaces the copy."""
         self.run_tool()
         (self.dest / "internal/c/parts/a/stale.h").write_bytes(b"\n")
         (self.dest / "internal/c/libqb_make_000.o").write_bytes(b"\0")
@@ -107,6 +119,7 @@ class CopyTest(unittest.TestCase):
 
     def test_an_edit_is_applied_and_checked(self):
         # The edit file has LF line ends; the target's CR LF are kept.
+        """An edit is applied and checked."""
         edits = self.edits_dir(
             a=b"# why\nfile: internal/c/libqb.cpp\n--- old\nint x;\n--- new\nint y;\nint z;\n--- end\n"
         )
@@ -120,6 +133,7 @@ class CopyTest(unittest.TestCase):
 
     def test_an_edit_may_name_the_builtins_it_changes(self):
         # `builtins:` is read by tools/check/check.py; the tool takes it and applies the edit as without it.
+        """An edit may name the builtins it changes."""
         edits = self.edits_dir(
             a=b"# why\nfile: internal/c/libqb.cpp\nbuiltins: _SCREENCLICK\n--- old\nint x;\n--- new\nint y;\n--- end\n"
         )
@@ -128,6 +142,7 @@ class CopyTest(unittest.TestCase):
         self.assertEqual(self.run_tool("--check", edits=edits), 0)
 
     def test_an_edit_that_does_not_fit_stops_the_tool(self):
+        """An edit that does not fit stops the tool."""
         for text in [
             b"file: internal/c/libqb.cpp\n--- old\nint w;\n--- new\n--- end\n",  # not in the file
             b"file: internal/c/none.cpp\n--- old\nint x;\n--- new\n--- end\n",  # no such file

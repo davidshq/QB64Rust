@@ -43,6 +43,7 @@ class Layout:
     """Where a package holds the notices: the repository's LICENSE, and a component's `package_prefix` path."""
 
     def __init__(self, license_path, place):
+        """Hold the LICENSE path and the function that maps a `package_prefix` path into the package."""
         self.license_path = license_path
         self.place = place
 
@@ -69,6 +70,7 @@ class TarPackage:
     design D9)."""
 
     def __init__(self, tar):
+        """Index the open tar archive's files by name."""
         self.tar = tar
         self.members = {m.name: m for m in tar.getmembers() if m.isfile()}
 

@@ -18,7 +18,10 @@ import outputs
 
 
 class Outputs(unittest.TestCase):
+    """Tests of outputs."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.tree = Path(self.tmp.name)
@@ -30,6 +33,7 @@ class Outputs(unittest.TestCase):
         p.write_text(data, encoding="utf-8")
 
     def test_a_results_file_brings_the_files_of_its_failures_and_no_executable(self):
+        """A results file brings the files of its failures and no executable."""
         results = {
             "results": [
                 {"suite": "corpus", "test": "g/p1", "status": "PASS"},
@@ -66,6 +70,7 @@ class Outputs(unittest.TestCase):
         )
 
     def test_a_plain_file_and_a_missing_one(self):
+        """A plain file and a missing one."""
         self.write("target/coverage/merge/corpus.txt")
         self.assertEqual(
             outputs.listed(self.tree, ["target/coverage/merge/corpus.txt", "target/none.json"]),
@@ -73,6 +78,7 @@ class Outputs(unittest.TestCase):
         )
 
     def test_a_folder_brings_every_file_below_it_but_executables(self):
+        """A folder brings every file below it but executables."""
         for rel in (
             "tests/out/web/scripts/navy/qbjs-1.png",
             "tests/out/web/scripts/navy/report.html",

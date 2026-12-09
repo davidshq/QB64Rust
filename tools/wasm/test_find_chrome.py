@@ -36,7 +36,10 @@ def candidates(platform: str, env: dict) -> list[str]:
 
 @unittest.skipIf(NODE is None, "no node on PATH")
 class ChromeCandidates(unittest.TestCase):
+    """Tests of chrome candidates."""
+
     def test_windows_from_the_environment(self):
+        """Windows from the environment."""
         env = {
             "PROGRAMFILES": "X:\\pf",
             "PROGRAMFILES(X86)": "X:\\pf86",
@@ -55,6 +58,7 @@ class ChromeCandidates(unittest.TestCase):
 
     def test_windows_without_variables(self):
         # A variable that is not set gives no candidate, not a path made from "undefined".
+        """Windows without variables."""
         self.assertEqual(
             candidates("win32", {"PROGRAMFILES": "X:\\pf"}),
             [
@@ -67,6 +71,7 @@ class ChromeCandidates(unittest.TestCase):
     def test_windows_names_in_any_letter_case(self):
         # Windows keeps a variable's name as it was set, e.g. ProgramFiles(x86); findInstalledChrome still finds the
         # Chrome under it.
+        """Windows names in any letter case."""
         with tempfile.TemporaryDirectory() as tmp:
             exe = Path(tmp, "Google", "Chrome", "Application", "chrome.exe")
             exe.parent.mkdir(parents=True)
@@ -77,6 +82,7 @@ class ChromeCandidates(unittest.TestCase):
             self.assertIsNone(call("findInstalledChrome", "win32", {}))
 
     def test_linux_on_path(self):
+        """Linux on path."""
         self.assertEqual(
             candidates("linux", {"PATH": "/a/bin:/snap/bin"}),
             [

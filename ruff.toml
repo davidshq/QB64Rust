@@ -5,6 +5,8 @@ line-length = 100
 extend-exclude = ["docs/studies/archive"]
 
 [lint]
+# Every public module, class, function and method has a docstring (AGENTS.md working rule 21).
+extend-select = ["D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"]
 ignore = [
     # The tools read `returncode` themselves, or ignore a failure on purpose.
     "PLW1510",

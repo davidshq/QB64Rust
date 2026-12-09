@@ -44,7 +44,10 @@ LIST_TEXT = (
 
 
 class Folder(unittest.TestCase):
+    """Tests of folder."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         self.family = self.root / "family"
@@ -53,6 +56,7 @@ class Folder(unittest.TestCase):
         self.results.mkdir()
 
     def tearDown(self):
+        """Remove what setUp made."""
         self._tmp.cleanup()
 
     def result(self, name: str, exit_code: str | None, out: str | None = None) -> None:
@@ -66,7 +70,10 @@ class Folder(unittest.TestCase):
 
 
 class TestWsb(unittest.TestCase):
+    """Tests of wsb."""
+
     def test_nothing_shared_but_the_one_folder(self):
+        """Nothing shared but the one folder."""
         host = Path(r"X:\some & where\target\sandbox\run")
         text = run.wsb(host)
         root = ET.fromstring(text)
@@ -87,31 +94,39 @@ class TestWsb(unittest.TestCase):
 
     def test_the_sandbox_shuts_itself_down(self):
         # inside.ps1 shuts the machine down only when asked: the sandbox asks, the test VM does not.
+        """The sandbox shuts itself down."""
         command = ET.fromstring(run.wsb(Path(r"X:\r"))).findtext("LogonCommand/Command")
         self.assertTrue(command.endswith(r"C:\run\inside.ps1 -Shutdown"), command)
 
     def test_no_host_path_but_the_one_passed(self):
+        """No host path but the one passed."""
         text = run.wsb(Path(r"Q:\only\this"))
         self.assertEqual(text.count(":\\"), text.count(r"Q:\only\this") + text.count(r"C:\run"))
         self.assertNotIn(str(run.REPO), text)
 
 
 class TestRefusal(unittest.TestCase):
+    """Tests of refusal."""
+
     def test_not_installed(self):
+        """Not installed."""
         why = run.refusal(False, [])
         self.assertIn(run.FEATURE, why)
 
     def test_a_sandbox_running(self):
+        """A sandbox running."""
         why = run.refusal(True, ["WindowsSandboxRemoteSession.exe"])
         self.assertIn("a sandbox is running", why)
         self.assertIn("WindowsSandboxRemoteSession.exe", why)
 
     def test_free_to_run(self):
+        """Free to run."""
         self.assertIsNone(run.refusal(True, []))
         self.assertIsNone(run.refusal(True, [], 100))
 
     def test_a_scaled_display_refuses_a_recording_only(self):
         # 2026-10-30: at 125% qb64pe.exe's _SCREENCLICK lands at 1.25 times its place (D-056); this compiler's does not.
+        """A scaled display refuses a recording only."""
         why = run.refusal(True, [], 125, recording=True)
         self.assertIn("display scale is 125%", why)
         self.assertIn("could not be read", run.refusal(True, [], None, recording=True))
@@ -119,11 +134,13 @@ class TestRefusal(unittest.TestCase):
         self.assertIsNone(run.refusal(True, [], None))
 
     def test_the_scale_is_read_or_none(self):
+        """The scale is read or none."""
         scale = run.display_scale()
         self.assertTrue(scale is None or 50 <= scale <= 500, scale)
 
     def test_the_override_for_a_scale(self):
         # 2026-10-30: 125% recommended; 100% is one step below it, 150% one above.
+        """The override for a scale."""
         self.assertEqual(run.scale_offset(125, 100), -1)
         self.assertEqual(run.scale_offset(125, 125), 0)
         self.assertEqual(run.scale_offset(125, 150), 1)
@@ -132,6 +149,7 @@ class TestRefusal(unittest.TestCase):
 
     def test_setting_the_scale_sets_step_0_then_the_targets(self):
         # The machine is not touched: the API call and the reads are stood in for. A fake monitor recommending 125%.
+        """Setting the scale sets step 0 then the targets."""
         calls: list[int] = []
         state = {"step": -1}
 
@@ -162,6 +180,7 @@ class TestRefusal(unittest.TestCase):
             self.assertFalse(run.set_display_scale(100, read=lambda: 175, sleep=lambda s: None))
 
     def test_a_recording_sets_the_scale_and_puts_it_back(self):
+        """A recording sets the scale and puts it back."""
         readings = iter([125, 100, 100])
         log: list[str] = []
         patches = [
@@ -184,6 +203,7 @@ class TestRefusal(unittest.TestCase):
     def test_main_refuses_before_building(self):
         # set_display_scale is stood in for too: on 2026-10-30 this test, without that, set the machine's display
         # to 100% (a recording run sets it before anything else).
+        """Main refuses before building."""
         old = (
             run.SANDBOX,
             run.running_processes,
@@ -220,8 +240,11 @@ class TestRefusal(unittest.TestCase):
 
 
 class TestMain(Folder):
+    """Tests of main."""
+
     def test_builds_all_failed_read_no_earlier_results(self):
         # An earlier run's counts in results/: a run whose builds all fail starts no sandbox and must not read them.
+        """Builds all failed read no earlier results."""
         self.result("a", "0", "x\n")
         (self.results / "a" / "counts").write_text(
             COUNTS.format(prog="a", n=1, names="_SCREENMOVE")
@@ -273,18 +296,22 @@ class TestWhere(unittest.TestCase):
         return code, ran, err.getvalue()
 
     def test_the_vm_by_default(self):
+        """The vm by default."""
         self.assertEqual(self.main([]), (0, ["vm"], ""))
 
     def test_a_recording_in_the_vm_leaves_the_scale(self):
+        """A recording in the vm leaves the scale."""
         self.assertEqual(self.main(["--record"]), (0, ["vm"], ""))
 
     def test_scale_refused_in_the_vm(self):
+        """Scale refused in the vm."""
         code, ran, err = self.main(["--scale", "125"])
         self.assertEqual((code, ran), (2, []))
         self.assertIn("--scale", err)
         self.assertIn("--where sandbox", err)
 
     def test_the_sandbox_when_asked(self):
+        """The sandbox when asked."""
         with (
             mock.patch.object(run, "display_scale", lambda: 100),
             mock.patch.object(run, "run_family", lambda a: a.where == "sandbox" and 0),
@@ -308,6 +335,7 @@ class TestVmRunner(unittest.TestCase):
         return fake
 
     def test_the_command(self):
+        """The command."""
         calls: list = []
         VM_RUN_ONCE(Path(r"X:\run"), 200, self.runner(0, calls))
         cmd, kwargs = calls[0]
@@ -318,6 +346,7 @@ class TestVmRunner(unittest.TestCase):
         self.assertGreater(kwargs["timeout"], 200)
 
     def test_its_exits(self):
+        """Its exits."""
         for code, want in (
             (0, run.VM_DONE),
             (1, run.VM_LIMIT),
@@ -330,6 +359,7 @@ class TestVmRunner(unittest.TestCase):
 
     def test_a_killed_run_turns_the_vm_off(self):
         # Killing run.ps1 skips its finally: run.ps1 -Stop turns the VM off in its place.
+        """A killed run turns the vm off."""
         calls: list = []
 
         def fake(cmd, **kwargs):
@@ -346,12 +376,14 @@ class TestVmRunner(unittest.TestCase):
         self.assertNotIn("may still be on", out.getvalue())
 
     def test_a_vm_that_will_not_turn_off_is_said(self):
+        """A vm that will not turn off is said."""
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(VM_RUN_ONCE(Path("r"), 10, self.runner(None, [])), run.VM_LIMIT)
         self.assertIn("may still be on", out.getvalue())
 
     def test_the_check(self):
+        """The check."""
         calls: list = []
         self.assertEqual(VM_CHECK(self.runner(0, calls)), run.VM_DONE)
         self.assertIn("-Check", calls[0][0])
@@ -361,6 +393,7 @@ class TestVmRunner(unittest.TestCase):
         self.assertEqual(VM_CHECK(self.runner(1, [])), run.VM_REFUSED)
 
     def test_a_check_that_hangs_is_a_refusal(self):
+        """A check that hangs is a refusal."""
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(VM_CHECK(self.runner(None, [])), run.VM_REFUSED)
@@ -424,6 +457,7 @@ class TestMainInTheVm(Folder):
         return code, runs, out.getvalue()
 
     def test_a_run(self):
+        """A run."""
         code, runs, out = self.main(run.VM_DONE, results={"a": ("0", "x\n"), "b": ("0", "x\n")})
         self.assertEqual(code, 0, out)
         self.assertEqual(runs, [(self.root, 5 * 2 + 60)])
@@ -431,6 +465,7 @@ class TestMainInTheVm(Folder):
         self.assertIn("sandbox: 2 pass, 0 fail", out)
 
     def test_a_program_that_timed_out_runs_once_more(self):
+        """A program that timed out runs once more."""
         code, runs, out = self.main(
             run.VM_DONE,
             results=[{"a": ("0", "x\n"), "b": ("timeout", None)}, {"b": ("0", "x\n")}],
@@ -443,6 +478,7 @@ class TestMainInTheVm(Folder):
         self.assertFalse((self.root / "results.first").exists())
 
     def test_a_second_timeout_fails(self):
+        """A second timeout fails."""
         code, runs, out = self.main(
             run.VM_DONE, results={"a": ("0", "x\n"), "b": ("timeout", None)}
         )
@@ -451,29 +487,36 @@ class TestMainInTheVm(Folder):
         self.assertIn("FAIL  b: timed out", out)
 
     def test_a_wrong_output_is_not_run_again(self):
+        """A wrong output is not run again."""
         code, runs, out = self.main(run.VM_DONE, results={"a": ("0", "x\n"), "b": ("0", "y\n")})
         self.assertEqual((code, len(runs)), (1, 1), out)
         self.assertNotIn("run once more", out)
 
     def test_a_timeout_names_the_programs(self):
+        """A timeout names the programs."""
         code, _, out = self.main(run.VM_LIMIT, results={"a": ("0", "x\n")})
         self.assertEqual(code, 1)
         self.assertIn("with results: a", out)
         self.assertIn("without: b", out)
 
     def test_a_refusal_in_the_vm(self):
+        """A refusal in the vm."""
         code, _, out = self.main(run.VM_REFUSED)
         self.assertEqual(code, 2)
         self.assertNotIn("PASS", out)
 
     def test_a_refusal_before_building(self):
+        """A refusal before building."""
         code, runs, out = self.main(run.VM_DONE, check=run.VM_REFUSED)
         self.assertEqual((code, runs), (2, []))
         self.assertFalse((self.root / "bin").exists(), out)
 
 
 class TestPrepare(Folder):
+    """Tests of prepare."""
+
     def test_no_wsb_for_the_vm(self):
+        """No wsb for the vm."""
         (self.root / "sandbox.wsb").write_text("old", encoding="utf-8")
         self.assertIsNone(run.prepare(self.root, ["a"], 5, sandbox=False))
         self.assertFalse((self.root / "sandbox.wsb").exists())
@@ -482,6 +525,8 @@ class TestPrepare(Folder):
 
 
 class TestWait(Folder):
+    """Tests of wait."""
+
     def clock(self):
         """A fake clock: `now` and a `sleep` that moves it forward."""
         t = [0.0]
@@ -495,12 +540,14 @@ class TestWait(Folder):
         return now, sleep
 
     def test_done_and_ended(self):
+        """Done and ended."""
         now, sleep = self.clock()
         (self.results / "done").write_text("done", encoding="ascii")
         alive = iter([["WindowsSandboxRemoteSession.exe"], []])
         self.assertTrue(run.wait(self.results, 10, lambda: next(alive), now, sleep))
 
     def test_past_the_limit(self):
+        """Past the limit."""
         now, sleep = self.clock()
         self.assertFalse(
             run.wait(self.results, 5, lambda: ["WindowsSandboxRemoteSession.exe"], now, sleep)
@@ -508,18 +555,23 @@ class TestWait(Folder):
 
 
 class TestJudge(Folder):
+    """Tests of judge."""
+
     def test_equal(self):
+        """Equal."""
         (self.family / "a.out.txt").write_text("x 1\n", encoding="ascii")
         self.result("a", "0", "x 1\n")
         v = run.judge("a", self.results, self.family)
         self.assertTrue(v.ok, v.why)
 
     def test_crlf_output_against_an_lf_recording(self):
+        """Crlf output against an lf recording."""
         (self.family / "a.out.txt").write_bytes(b"x 1\ny 2\n")
         self.result("a", "0", "x 1\r\ny 2\r\n")
         self.assertTrue(run.judge("a", self.results, self.family).ok)
 
     def test_a_difference_with_its_diff(self):
+        """A difference with its diff."""
         (self.family / "a.out.txt").write_text("x 1\ny 2\n", encoding="ascii")
         self.result("a", "0", "x 1\ny 3\n")
         v = run.judge("a", self.results, self.family)
@@ -529,6 +581,7 @@ class TestJudge(Folder):
         self.assertIn("+y 3", v.diff)
 
     def test_exit_code_against_exit_txt(self):
+        """Exit code against exit txt."""
         (self.family / "a.out.txt").write_text("x\n", encoding="ascii")
         self.result("a", "1", "x\n")
         self.assertIn("exit 1, recorded 0", run.judge("a", self.results, self.family).why)
@@ -536,12 +589,14 @@ class TestJudge(Folder):
         self.assertTrue(run.judge("a", self.results, self.family).ok)
 
     def test_a_missing_recording(self):
+        """A missing recording."""
         self.result("a", "0", "x\n")
         v = run.judge("a", self.results, self.family)
         self.assertFalse(v.ok)
         self.assertIn("no recording", v.why)
 
     def test_a_timeout(self):
+        """A timeout."""
         (self.family / "a.out.txt").write_text("x\n", encoding="ascii")
         self.result("a", "timeout", "x\n")
         v = run.judge("a", self.results, self.family)
@@ -549,6 +604,7 @@ class TestJudge(Folder):
         self.assertIn("timed out", v.why)
 
     def test_a_missing_result(self):
+        """A missing result."""
         (self.family / "a.out.txt").write_text("x\n", encoding="ascii")
         self.assertIn("no result", run.judge("a", self.results, self.family).why)
         self.result("a", "0")
@@ -556,7 +612,10 @@ class TestJudge(Folder):
 
 
 class TestRecord(Folder):
+    """Tests of record."""
+
     def test_writes_the_recording_and_a_nonzero_exit(self):
+        """Writes the recording and a nonzero exit."""
         self.result("a", "0", "x\r\n")
         self.result("b", "3", "y\n")
         (self.family / "a.exit.txt").write_text("5\n", encoding="ascii")
@@ -567,12 +626,15 @@ class TestRecord(Folder):
         self.assertEqual((self.family / "b.exit.txt").read_text(encoding="ascii"), "3\n")
 
     def test_a_timeout_records_nothing(self):
+        """A timeout records nothing."""
         self.result("a", "timeout", "x\n")
         self.assertFalse(run.record("a", self.results, self.family).ok)
         self.assertFalse((self.family / "a.out.txt").exists())
 
 
 class TestCoverage(Folder):
+    """Tests of coverage."""
+
     def counts(self, prog: str, n: int, names: str) -> Path:
         """Writes a program's coverage counts file."""
         path = self.results / prog / "counts"
@@ -587,32 +649,38 @@ class TestCoverage(Folder):
         return path
 
     def test_every_sandbox_row_ran(self):
+        """Every sandbox row ran."""
         counts = [self.counts("a", 1, "_SCREENMOVE"), self.counts("b", 2, "_MOUSEMOVE _MOUSEX")]
         self.assertEqual(run.coverage_check(counts, self.listing()), [])
 
     def test_a_sandbox_row_not_run(self):
+        """A sandbox row not run."""
         counts = [self.counts("a", 1, "_SCREENMOVE"), self.counts("b", 0, "_MOUSEMOVE")]
         problems = run.coverage_check(counts, self.listing())
         self.assertEqual(len(problems), 1)
         self.assertIn("`_MOUSEMOVE` is listed for the sandbox but did not run", problems[0])
 
     def test_a_row_of_another_reason_is_not_asked_for(self):
+        """A row of another reason is not asked for."""
         counts = [self.counts("a", 1, "_SCREENMOVE _MOUSEMOVE")]
         self.assertEqual(run.coverage_check(counts, self.listing()), [])
 
     def test_a_run_reads_the_counts_of_its_results(self):
+        """A run reads the counts of its results."""
         self.counts("a", 0, "_SCREENMOVE _MOUSEMOVE")
         problems, summary = run.coverage(False, None, self.results, self.listing())
         self.assertEqual(len(problems), 2)
         self.assertIn("coverage: FAIL (2 problem(s))", summary)
 
     def test_a_recording_run_skips_it(self):
+        """A recording run skips it."""
         self.counts("a", 0, "_SCREENMOVE _MOUSEMOVE")
         problems, summary = run.coverage(True, None, self.results, self.listing())
         self.assertEqual(problems, [])
         self.assertIn("not checked (a recording run", summary)
 
     def test_a_glob_run_skips_it(self):
+        """A glob run skips it."""
         problems, summary = run.coverage(False, "screen*", self.results, self.listing())
         self.assertEqual(problems, [])
         self.assertIn("not checked (--glob", summary)
@@ -676,7 +744,10 @@ def sha16(data: bytes) -> str:
 
 
 class TestPdf(Folder):
+    """Tests of pdf."""
+
     def test_a_summary(self):
+        """A summary."""
         data = make_pdf([[b"one", b"blank"], [b"two"]])
         lines = run.pdf_summary(data, 1)
         self.assertEqual(lines[0], "job 1 pages 2")
@@ -689,17 +760,20 @@ class TestPdf(Folder):
         self.assertEqual(lines[5], f"job 1 page 2 image Image1 3x2 {sha16(b'two')}")
 
     def test_offsets_exact_or_one_early_and_an_indirect_length(self):
+        """Offsets exact or one early and an indirect length."""
         want = run.pdf_summary(make_pdf([[b"one"]]), 1)
         self.assertEqual(run.pdf_summary(make_pdf([[b"one"]], early=False), 1), want)
         self.assertEqual(run.pdf_summary(make_pdf([[b"one"]], indirect=True), 1), want)
 
     def test_bytes_like_an_object_inside_an_image(self):
+        """Bytes like an object inside an image."""
         tricky = b"9 0 obj << /Type /Page >> endobj stream"
         lines = run.pdf_summary(make_pdf([[tricky]]), 1)
         self.assertEqual(lines[0], "job 1 pages 1")
         self.assertIn(sha16(tricky), lines[2])
 
     def test_files_in_job_order_and_an_unreadable_one(self):
+        """Files in job order and an unreadable one."""
         d = self.results / "a"
         d.mkdir()
         for k in (1, 2, 10):
@@ -715,7 +789,10 @@ class TestPdf(Folder):
 
 
 class TestJudgePrints(Folder):
+    """Tests of judge prints."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         super().setUp()
         self.kept = self.root / "kept"
         (self.family / "a.out.txt").write_text("x\n", encoding="ascii")
@@ -732,14 +809,17 @@ class TestJudgePrints(Folder):
         return run.judge("a", self.results, self.family, where, self.kept)
 
     def test_no_page_and_no_recording(self):
+        """No page and no recording."""
         self.assertEqual(self.judge(), run.Verdict("a", True, "pass"))
 
     def test_equal_pages(self):
+        """Equal pages."""
         files = [self.page(1, b"one"), self.page(2, b"two")]
         (self.family / "a.print.txt").write_text(run.print_summary(files), encoding="ascii")
         self.assertTrue(self.judge().ok)
 
     def test_a_difference_keeps_the_pdfs(self):
+        """A difference keeps the pdfs."""
         (self.family / "a.print.txt").write_text(
             run.print_summary([self.page(1, b"one")]), encoding="ascii"
         )
@@ -752,18 +832,21 @@ class TestJudgePrints(Folder):
         self.assertTrue((self.kept / "qb64rust" / "a" / "print-1.pdf").is_file())
 
     def test_a_page_with_no_recording(self):
+        """A page with no recording."""
         self.page(1, b"one")
         v = self.judge()
         self.assertFalse(v.ok)
         self.assertIn("printed print-1.pdf, but there is no a.print.txt", v.why)
 
     def test_a_recording_with_no_page(self):
+        """A recording with no page."""
         (self.family / "a.print.txt").write_text("job 1 pages 1\n", encoding="ascii")
         v = self.judge()
         self.assertFalse(v.ok)
         self.assertIn("printed nothing, but a.print.txt records a page", v.why)
 
     def test_an_output_difference_and_a_page_difference_both_named(self):
+        """An output difference and a page difference both named."""
         (self.family / "a.out.txt").write_text("y\n", encoding="ascii")
         self.page(1, b"one")
         v = self.judge()
@@ -771,6 +854,7 @@ class TestJudgePrints(Folder):
         self.assertIn("no a.print.txt", v.why)
 
     def test_printing_failed(self):
+        """Printing failed."""
         (self.results / "a" / "print.fail").write_text(
             "job 2: no file within 30 s\r\n", encoding="ascii"
         )
@@ -779,6 +863,7 @@ class TestJudgePrints(Folder):
         self.assertIn("printing failed: job 2: no file within 30 s", v.why)
 
     def test_no_printer_skips_a_print_program_in_the_sandbox_only(self):
+        """No printer skips a print program in the sandbox only."""
         (self.results / "noprinter").write_text(
             "no printer 'Microsoft Print to PDF' here\r\n", encoding="ascii"
         )
@@ -793,12 +878,16 @@ class TestJudgePrints(Folder):
         self.assertIn("no printer:", v.why)
 
     def test_no_printer_leaves_other_programs_alone(self):
+        """No printer leaves other programs alone."""
         (self.results / "noprinter").write_text("none\n", encoding="ascii")
         self.assertEqual(self.judge("sandbox"), run.Verdict("a", True, "pass"))
 
 
 class TestRecordPrints(Folder):
+    """Tests of record prints."""
+
     def test_writes_the_summary_and_keeps_the_pdfs(self):
+        """Writes the summary and keeps the pdfs."""
         self.result("a", "0", "x\n")
         (self.results / "a" / "print-1.pdf").write_bytes(make_pdf([[b"one"]]))
         v = run.record("a", self.results, self.family, self.root / "kept")
@@ -807,12 +896,14 @@ class TestRecordPrints(Folder):
         self.assertTrue((self.root / "kept" / "qb64pe" / "a" / "print-1.pdf").is_file())
 
     def test_no_page_removes_a_summary(self):
+        """No page removes a summary."""
         self.result("a", "0", "x\n")
         (self.family / "a.print.txt").write_text("old\n", encoding="ascii")
         run.record("a", self.results, self.family, self.root / "kept")
         self.assertFalse((self.family / "a.print.txt").exists())
 
     def test_no_printer_leaves_a_summary(self):
+        """No printer leaves a summary."""
         self.result("a", "0", "x\n")
         (self.results / "noprinter").write_text("none\n", encoding="ascii")
         (self.family / "a.print.txt").write_text("old\n", encoding="ascii")
@@ -821,6 +912,7 @@ class TestRecordPrints(Folder):
         self.assertEqual((self.family / "a.print.txt").read_text(encoding="ascii"), "old\n")
 
     def test_printing_failed_records_nothing(self):
+        """Printing failed records nothing."""
         self.result("a", "0", "x\n")
         (self.results / "a" / "print.fail").write_text("job 1: no file\n", encoding="ascii")
         self.assertFalse(run.record("a", self.results, self.family, self.root / "kept").ok)
@@ -828,7 +920,10 @@ class TestRecordPrints(Folder):
 
 
 class TestAnswers(Folder):
+    """Tests of answers."""
+
     def test_a_step_not_done_fails_naming_it(self):
+        """A step not done fails naming it."""
         (self.family / "a.out.txt").write_text("x\n", encoding="ascii")
         self.result("a", "0", "x\n")
         (self.results / "a" / "answers.fail").write_text(
@@ -839,6 +934,7 @@ class TestAnswers(Folder):
         self.assertEqual(v.why, "dialog not answered: press Yes: not done within 20 s")
 
     def test_a_step_not_done_records_nothing(self):
+        """A step not done records nothing."""
         self.result("a", "0", "x\n")
         (self.results / "a" / "answers.fail").write_text(
             "window Box: the program ended\n", encoding="ascii"
@@ -849,6 +945,7 @@ class TestAnswers(Folder):
         self.assertFalse((self.family / "a.out.txt").exists())
 
     def test_the_answers_files_of_the_programs_run_are_copied(self):
+        """The answers files of the programs run are copied."""
         (self.family / "a.answers.txt").write_text("window T\npress OK\n", encoding="ascii")
         (self.family / "c.answers.txt").write_text("window T\n", encoding="ascii")
         run.prepare(self.root, ["a", "b"], 5, sandbox=False, family=self.family)
@@ -858,6 +955,7 @@ class TestAnswers(Folder):
         )
 
     def test_no_answers_file_leaves_the_run_as_it_was(self):
+        """No answers file leaves the run as it was."""
         run.prepare(self.root, ["b"], 5, sandbox=False, family=self.family)
         self.assertEqual(list((self.root / "answers").iterdir()), [])
         (self.family / "b.out.txt").write_text("x\n", encoding="ascii")
@@ -866,7 +964,10 @@ class TestAnswers(Folder):
 
 
 class TestLimits(Folder):
+    """Tests of limits."""
+
     def test_own_limits_in_the_list(self):
+        """Own limits in the list."""
         (self.family / "p.limit.txt").write_text("45\n", encoding="ascii")
         limits = run.own_limits(["a", "p"], self.family)
         self.assertEqual(limits, {"p": 45})
@@ -877,7 +978,10 @@ class TestLimits(Folder):
 
 
 class TestLeftOut(Folder):
+    """Tests of left out."""
+
     def test_built_ins_of_skipped_programs(self):
+        """Built ins of skipped programs."""
         listing = self.root / "never_run.list"
         listing.write_text(
             "LPRINT\tsandbox printed by tests\\sandbox\\lprint_page\n_MOUSEMOVE\tsandbox\n"
@@ -898,7 +1002,10 @@ class TestLeftOut(Folder):
 
 
 class TestPrograms(Folder):
+    """Tests of programs."""
+
     def test_by_name_and_glob(self):
+        """By name and glob."""
         for n in ("screenmove_readback", "mousemove_readback", "notes"):
             (self.family / f"{n}.bas").write_text("", encoding="ascii")
         (self.family / "screenmove_readback.out.txt").write_text("", encoding="ascii")

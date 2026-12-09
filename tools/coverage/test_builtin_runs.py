@@ -19,7 +19,10 @@ import builtin_runs as bi
 
 
 class Fixture(unittest.TestCase):
+    """Tests of fixture."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name)
@@ -66,8 +69,11 @@ class Fixture(unittest.TestCase):
 
 
 class BuiltinsReached(Fixture):
+    """Tests of builtins reached."""
+
     def test_run_in_one_program_unreached_in_another(self):
         # The spec's scenario: LEN stands after SYSTEM in one program and runs in another.
+        """Run in one program unreached in another."""
         one = self.counts("a.bas", [(1, ""), (0, "LEN")])
         two = self.counts("b.bas", [(3, "LEFT$ LEN")])
         b = self.merged(one, two)
@@ -77,6 +83,7 @@ class BuiltinsReached(Fixture):
 
     def test_only_in_unreached_code(self):
         # The spec's scenario: every statement that names _TITLE has the count 0.
+        """Only in unreached code."""
         one = self.counts("a.bas", [(1, "LEN"), (0, "_TITLE")])
         two = self.counts("b.bas", [(0, "_TITLE")])
         b = self.merged(one, two)
@@ -84,23 +91,29 @@ class BuiltinsReached(Fixture):
         self.assertIn("not run: _TITLE (held by a.bas, b.bas)", bi.report(b))
 
     def test_a_record_of_version_1_names_none(self):
+        """A record of version 1 names none."""
         b = self.merged(self.counts("a.bas", [(1, "")], version=1))
         self.assertEqual((b.records, b.count), (1, {}))
 
     def test_many_programs_are_cut_short(self):
+        """Many programs are cut short."""
         paths = [self.counts(f"p{i}.bas", [(0, "_TITLE")]) for i in range(7)]
         self.assertIn("p4.bas and 2 more", bi.report(self.merged(*paths)))
 
 
 class TheList(Fixture):
+    """Tests of the list."""
+
     def test_a_reason_outside_the_set(self):
         # The spec's scenario: the check fails, naming the line of the list.
+        """A reason outside the set."""
         self.listing("# c\n_TITLE\tloud\n")
         rc, out = self.run_main("--check", str(self.counts("a.bas", [(0, "_TITLE")])))
         self.assertEqual(rc, 1)
         self.assertIn("never_run.list line 2: `loud` is no reason of the list", out)
 
     def test_a_list_that_matches_passes(self):
+        """A list that matches passes."""
         self.listing("_TITLE\tdesktop the window's title\n")
         counts = self.counts("a.bas", [(1, "LEN"), (0, "_TITLE"), (1, "LPRINT")])
         rc, out = self.run_main("--check", str(counts))
@@ -109,6 +122,7 @@ class TheList(Fixture):
 
     def test_a_sandbox_row_is_a_builtin_no_host_run_reaches(self):
         # The spec's scenario: _SCREENMOVE listed as `sandbox`, run in none of the host's suites, passes.
+        """A sandbox row is a builtin no host run reaches."""
         self.listing("_SCREENMOVE\tsandbox moves the window\n")
         counts = self.counts("a.bas", [(1, "LEN _TITLE LPRINT"), (0, "_SCREENMOVE")])
         rc, out = self.run_main("--check", str(counts))
@@ -119,6 +133,7 @@ class TheList(Fixture):
 
     def test_a_line_of_spaces_is_no_empty_line(self):
         # As tier 1 reads the list: only an empty line is skipped.
+        """A line of spaces is no empty line."""
         self.listing("_TITLE\tdesktop\n  \n")
         rc, out = self.run_main("--check", str(self.counts("a.bas", [(1, "LEN"), (0, "_TITLE")])))
         self.assertEqual(rc, 1)
@@ -126,8 +141,11 @@ class TheList(Fixture):
 
 
 class TheCheck(Fixture):
+    """Tests of the check."""
+
     def test_a_builtin_reached_only_in_unreached_code(self):
         # The spec's scenario: not in the list, so the check fails, naming it and its programs.
+        """A builtin reached only in unreached code."""
         rc, out = self.run_main("--check", str(self.counts("a.bas", [(1, "LEN"), (0, "_TITLE")])))
         self.assertEqual(rc, 1)
         self.assertIn(
@@ -136,6 +154,7 @@ class TheCheck(Fixture):
 
     def test_a_listed_builtin_that_ran(self):
         # The spec's scenario: a new program runs _TITLE, which is listed.
+        """A listed builtin that ran."""
         self.listing("_TITLE\tdesktop\n")
         counts = self.counts("w.bas", [(1, "_TITLE")])
         rc, out = self.run_main("--check", str(counts))
@@ -145,6 +164,7 @@ class TheCheck(Fixture):
         )
 
     def test_a_listed_builtin_no_record_names(self):
+        """A listed builtin no record names."""
         self.listing("_TITLE\tdesktop\n")
         rc, out = self.run_main("--check", str(self.counts("a.bas", [(1, "LEN")])))
         self.assertEqual(rc, 1)
@@ -152,18 +172,21 @@ class TheCheck(Fixture):
 
     def test_a_builtin_of_the_tables_no_record_names(self):
         # The spec's scenario: LPRINT stands only where no statement is counted, so no record names it.
+        """A builtin of the tables no record names."""
         rc, out = self.run_main("--check", str(self.counts("a.bas", [(1, "LEN _TITLE")])))
         self.assertEqual(rc, 1)
         self.assertIn("`LPRINT` is a built-in sema compiles but no record names it", out)
         self.assertNotIn("sub_seek", out)
 
     def test_the_tables_are_read_from_their_rows(self):
+        """The tables are read from their rows."""
         self.assertEqual(bi.table_names(self.table), {"LEN", "_TITLE", "LPRINT"})
         self.table.write_text("// no tables\n", encoding="utf-8")
         with self.assertRaisesRegex(bi.CoverageError, "no rows of the built-in tables"):
             bi.table_names(self.table)
 
     def test_a_record_cut_short_stops_the_tool(self):
+        """A record cut short stops the tool."""
         path = self.counts("a.bas", [(1, "LEN")])
         path.write_bytes(path.read_bytes().replace(b"end\n", b""))
         self.assertEqual(self.run_main(str(path))[0], 2)

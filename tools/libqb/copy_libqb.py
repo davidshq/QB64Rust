@@ -52,7 +52,7 @@ EDITS = REPO / "tools" / "libqb" / "edits"
 
 
 class EditError(Exception):
-    pass
+    """An edit file that cannot be read or does not apply."""
 
 
 def load_edits(edits_dir):
@@ -110,12 +110,14 @@ def apply_edits(files, edits):
 
 
 def git(clone, *args, stdin=None):
+    """Run git in the clone and return its standard output as bytes; fail if git fails."""
     return subprocess.run(
         ["git", "-C", str(clone), *args], check=True, capture_output=True, input=stdin
     ).stdout
 
 
 def pinned_commit(dest):
+    """The commit that dest/SOURCE.md names, or None when there is no such file or line."""
     source_md = dest / "SOURCE.md"
     if not source_md.is_file():
         return None
@@ -179,6 +181,8 @@ def check(dest, files):
 
 
 def write(dest, files, commit, date, edits=()):
+    """Replace the copied paths under dest with files, and write SOURCE.md naming the commit, the edits and the
+    own files."""
     for top in PATHS:
         p = dest / top
         if p.is_dir():
@@ -226,6 +230,7 @@ edit the copied files by hand: add an edit file and run the tool.
 
 
 def main(argv=None):
+    """Write the copy, or with --check compare it with the commit; return the exit status."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument(
         "--check", action="store_true", help="compare the copy with the commit; write nothing"

@@ -115,6 +115,7 @@ class Group:
     """A parenthesised token sequence. `call` is true when a name stands before it."""
 
     def __init__(self, items: list, call: bool) -> None:
+        """Hold the group's items and whether it is a call."""
         self.items = items
         self.call = call
 

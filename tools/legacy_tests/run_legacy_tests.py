@@ -382,7 +382,7 @@ def wasm_node() -> Path:
 # The detail of a window program of the wasm target that was built but not run, where browser.mjs finds no Chrome.
 BROWSER_SKIP = (
     "not run: a window program of the wasm target runs in Chrome (tools/wasm/browser.mjs), and none is found here. "
-    "The suites VM has no Chrome; browser runs go on the host (CLAUDE.md working rule 6)"
+    "The suites VM has no Chrome; browser runs go on the host (AGENTS.md working rule 6)"
 )
 
 
@@ -525,7 +525,7 @@ def skipped_on(platform: str, reason: str) -> bool:
 ALLOW_NETWORK = "QB64RUST_ALLOW_NETWORK"
 NETWORK_SKIP = (
     "not run on a Windows host: it uses the network, and a program that opens a port makes Windows Defender "
-    f"Firewall ask the user (CLAUDE.md working rule 6). It runs in the suites VM; the user may set "
+    f"Firewall ask the user (AGENTS.md working rule 6). It runs in the suites VM; the user may set "
     f"{ALLOW_NETWORK}=1 to run it here"
 )
 # Set by check's steps in the suites VM too: clipboard programs run there.
@@ -554,7 +554,7 @@ def external_sidecar(suite: str, bas: Path) -> Path | None:
 
 def host_skip(suite: str, bas: Path, env=os.environ, windows: bool = os.name == "nt") -> str | None:
     """Why a program is skipped on a Windows host, or None when it runs. A program marked `network:` is skipped
-    unless ALLOW_NETWORK is 1 (CLAUDE.md working rule 6, 2026-11-05): one that opens a port makes Windows Defender
+    unless ALLOW_NETWORK is 1 (AGENTS.md working rule 6, 2026-11-05): one that opens a port makes Windows Defender
     Firewall ask the user. A program marked `clipboard:` is skipped unless ALLOW_CLIPBOARD is 1 (DECISIONS.md
     2026-11-07): it overwrites the user's clipboard, and the clipboard history makes it fail now and then. Linux,
     WSL and GitHub's CI run both: no firewall asks there, and no one is using the clipboard."""
@@ -1995,6 +1995,7 @@ class SharedBuilds:
     others wait for it."""
 
     def __init__(self):
+        """Start with no builds and no build folder locked."""
         self.lock = threading.Lock()
         self.locks: dict[Path, threading.Lock] = {}
         self.done: dict[Path, tuple] = {}
@@ -2765,7 +2766,7 @@ def mask_folder(data: bytes, folder: Path) -> bytes:
     <verification>.
 
     The compiler names an included file by its full path, and a program may print its own (FILES prints the
-    8.3 form, verification/v58_s02_files); no local path goes into the repo (CLAUDE.md, rule 2), and a compare
+    8.3 form, verification/v58_s02_files); no local path goes into the repo (AGENTS.md, rule 2), and a compare
     runs in another folder."""
     for spelling in filter(None, (str(folder), short_path(folder))):
         pattern = re.compile(
