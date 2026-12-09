@@ -1,4 +1,4 @@
-# Changelog
+# Changelog: the VS Code extension
 
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).

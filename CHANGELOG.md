@@ -1,4 +1,4 @@
-# Changelog
+# Changelog: the compiler
 
 What changed in the compiler `qb64rust`: the language it accepts, the programs it builds, its command line and
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
