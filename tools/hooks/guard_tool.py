@@ -99,6 +99,7 @@ def passes_backslash_text(segment: str) -> bool:
 
 
 def tracked(path: str) -> bool:
+    """Whether git tracks the path; False when git cannot be asked."""
     p = path.strip("\"'")
     try:
         r = subprocess.run(
@@ -178,6 +179,8 @@ def check_path(file_path: str) -> str | None:
 
 
 def main() -> int:
+    """Checks the tool call of the hook's input: refuses it, asks the user about it, or lets it
+    through."""
     data = read_input()
     tool = data.get("tool_name", "")
     inp = data.get("tool_input") or {}

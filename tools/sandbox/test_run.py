@@ -23,6 +23,7 @@ PROGRAMS, JUDGE = run.programs, run.judge
 
 
 def _no_vm(*_args, **_kwargs):
+    """Stands in for the VM's functions: a test that reaches the VM fails."""
     raise AssertionError("a test reached the test VM")
 
 
@@ -31,6 +32,8 @@ run.vm_run = _no_vm
 
 
 def _no_scale(*_args, **_kwargs):
+    """Stands in for the display scale's functions in a VM run: reading or setting the host's scale
+    fails the test."""
     raise AssertionError("a run in the test VM read or set the host's display scale")
 
 
@@ -53,6 +56,7 @@ class Folder(unittest.TestCase):
         self._tmp.cleanup()
 
     def result(self, name: str, exit_code: str | None, out: str | None = None) -> None:
+        """Writes a program's result folder: its exit code and output when given."""
         d = self.results / name
         d.mkdir(parents=True, exist_ok=True)
         if exit_code is not None:
@@ -236,6 +240,8 @@ class TestWhere(unittest.TestCase):
     """--where vm (the default) never reads or sets the host's display scale; --scale is refused there."""
 
     def main(self, argv: list[str]) -> tuple[int, list[str], str]:
+        """Runs `main` with the family's run faked; returns its exit code, where each run was asked
+        to go, and stderr."""
         ran: list[str] = []
         patches = [
             mock.patch.object(run, "display_scale", _no_scale),
@@ -275,6 +281,8 @@ class TestVmRunner(unittest.TestCase):
     """run.ps1's exits mapped to a run, a timeout and a refusal; run.ps1 itself is never started."""
 
     def runner(self, code: int | None, calls: list):
+        """A fake subprocess.run that records its calls and returns the exit code, or times out when
+        `code` is None."""
         def fake(cmd, **kwargs):
             calls.append((cmd, kwargs))
             if code is None:
@@ -446,6 +454,7 @@ class TestPrepare(Folder):
 
 class TestWait(Folder):
     def clock(self):
+        """A fake clock: `now` and a `sleep` that moves it forward."""
         t = [0.0]
 
         def now():
@@ -536,12 +545,14 @@ class TestRecord(Folder):
 
 class TestCoverage(Folder):
     def counts(self, prog: str, n: int, names: str) -> Path:
+        """Writes a program's coverage counts file."""
         path = self.results / prog / "counts"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(COUNTS.format(prog=prog, n=n, names=names), encoding="utf-8")
         return path
 
     def listing(self) -> Path:
+        """Writes the never-run list of the fixture."""
         path = self.root / "never_run.list"
         path.write_text(LIST_TEXT, encoding="utf-8")
         return path
@@ -625,6 +636,7 @@ def make_pdf(pages: list[list[bytes]], early: bool = True, indirect: bool = Fals
 
 
 def sha16(data: bytes) -> str:
+    """The first 16 hex digits of the SHA-256 of the bytes."""
     return hashlib.sha256(data).hexdigest()[:16]
 
 
@@ -670,11 +682,13 @@ class TestJudgePrints(Folder):
         self.result("a", "0", "x\n")
 
     def page(self, k: int, image: bytes) -> Path:
+        """Writes the k-th printed page of program `a`, a PDF of the image."""
         path = self.results / "a" / f"print-{k}.pdf"
         path.write_bytes(make_pdf([[image]]))
         return path
 
     def judge(self, where: str = "vm") -> run.Verdict:
+        """The verdict on program `a`'s prints in the given place."""
         return run.judge("a", self.results, self.family, where, self.kept)
 
     def test_no_page_and_no_recording(self):

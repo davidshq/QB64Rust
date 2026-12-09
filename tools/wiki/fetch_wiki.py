@@ -127,16 +127,20 @@ def latest_revids(pageids: list[int]) -> dict[int, int]:
 
 
 def page_filename(pageid: int, title: str) -> str:
+    """The file name of a page: its id and its title, with the characters a file name cannot hold
+    replaced and the title cut to 120 characters."""
     safe = _BAD_CHARS.sub("_", title).strip(" .")
     return f"{pageid}_{safe[:120]}.wikitext"
 
 
 def chunks(seq: list, n: int):
+    """The list in pieces of at most `n` items."""
     for i in range(0, len(seq), n):
         yield seq[i : i + n]
 
 
 def main(argv: list[str]) -> int:
+    """Fetches the pages of the given namespaces of the wiki into the output folder."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

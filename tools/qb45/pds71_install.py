@@ -208,6 +208,8 @@ def build_library(out: Path, dosbox: Path) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Expands the disks' files into the PDS 7.1 folder and builds BCL71ENR.LIB there under DOSBox;
+    returns 1 when a part is missing or the library is not made."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("disks", type=Path, help="a folder with one subfolder per disk")
     ap.add_argument("out", type=Path, help="the PDS 7.1 folder to make")

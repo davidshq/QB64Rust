@@ -27,12 +27,16 @@ from clone_lock import lock_clone  # pylint: disable=wrong-import-position,impor
 
 
 def scrub(text: str) -> str:
+    """The text with the folder of this script, in either kind of slash, written as
+    <verification>."""
     for form in (str(HERE), str(HERE).replace("\\", "/")):
         text = text.replace(form, "<verification>").replace(form.lower(), "<verification>")
     return text
 
 
 def record(bas: Path) -> None:
+    """Runs `qb64pe -z -w -q` on the program and copies the resource files it wrote and its console
+    output into v40_rc/."""
     for p in [TEMP / "icon.rc", TEMP / "manifest.h", *TEMP.glob("*.manifest")]:
         p.unlink(missing_ok=True)
     run = subprocess.run(
@@ -59,6 +63,8 @@ def record(bas: Path) -> None:
 
 
 def main() -> int:
+    """Records the resource files of each named program, or of every v40_*.bas, holding the clone's
+    lock meanwhile."""
     names = sys.argv[1:]
     programs = (
         [HERE / f"{n}.bas" for n in names] if names else sorted(HERE.glob("v40_*.bas"))

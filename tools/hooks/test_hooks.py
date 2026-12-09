@@ -21,6 +21,7 @@ import guard_tool
 
 class Staging(unittest.TestCase):
     def asked(self, cmd: str) -> bool:
+        """Whether the hook asks the user before the command runs."""
         with mock.patch.object(guard_tool, "tracked", return_value=False):
             return guard_tool.check_staging(cmd) is not None
 
@@ -53,6 +54,7 @@ class Staging(unittest.TestCase):
             self.assertFalse(self.asked(cmd), cmd)
 
     def run_main(self, tool: str, cmd: str) -> tuple[int, str]:
+        """Runs the hook on a command; returns its exit code and what it wrote to stdout."""
         out = io.StringIO()
         with mock.patch.object(guard_tool, "read_input", return_value={
                 "tool_name": tool, "tool_input": {"command": cmd}}), \
@@ -100,6 +102,7 @@ class MoveDelete(unittest.TestCase):
 
 class TargetRoot(unittest.TestCase):
     def check(self, cmd: str):
+        """The hook's reason for refusing the command, or None."""
         with mock.patch.object(guard_tool, "tracked", return_value=False):
             return guard_tool.check_command(cmd)
 

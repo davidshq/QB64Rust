@@ -85,6 +85,7 @@ def read_state(text: str) -> tuple[dict[str, str], dict[str, dict]]:
 
 
 def png(width: int, height: int, rgb_rows: list[bytes]) -> bytes:
+    """An 8-bit RGB PNG file of the rows of pixels."""
     def chunk(tag: bytes, data: bytes) -> bytes:
         return (
             struct.pack(">I", len(data))
@@ -103,6 +104,8 @@ def png(width: int, height: int, rgb_rows: list[bytes]) -> bytes:
 
 
 def main() -> int:
+    """Shows the chosen state of a recording: writes a graphics page as a PNG file or prints a text
+    page; returns 1 when the state cannot be shown."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("state", type=Path)
     which = ap.add_mutually_exclusive_group()

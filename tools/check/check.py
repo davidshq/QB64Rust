@@ -100,6 +100,7 @@ CLI_COMPILER = "target/debug/qb64rust.exe"
 
 
 def state(root: Path) -> Path:
+    """The folder where `check` keeps its records, logs and hashes."""
     return root / "target" / "check"
 
 
@@ -141,6 +142,7 @@ def glob_regex(pattern: str) -> re.Pattern[str]:
 
 
 def literal_prefix(pattern: str) -> str:
+    """The part of a glob pattern before its first `*` or `?`."""
     return re.split(r"[*?]", pattern, maxsplit=1)[0]
 
 
@@ -164,6 +166,8 @@ class Hashes:
     does), so that a plan reads only the files changed since the last one."""
 
     def __init__(self, root: Path):
+        """Reads the remembered hashes of the repo at `root`; none when the file is missing or
+        cannot be read."""
         self.root = root
         self.path = state(root) / "hashes.json"
         try:
@@ -200,6 +204,7 @@ class Hashes:
         return digest
 
     def save(self) -> None:
+        """Writes the remembered hashes back when this run added any, through a temporary file."""
         if self.dirty:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
@@ -283,6 +288,9 @@ def emsdk_missing(step: Step, root: Path) -> str | None:
 
 @dataclass
 class Inputs:
+    """What a step's run depends on: the fingerprint, the hash of each input file, and the entries
+    of each list it reads."""
+
     fingerprint: str
     files: dict[str, str]
     lists: dict[str, list[str]] = field(default_factory=dict)
@@ -292,6 +300,8 @@ class Inputs:
 
 
 def list_entries(root: Path, rel: str) -> list[str]:
+    """The lines of a list file that are neither blank nor comments, or none when there is no such
+    file."""
     p = root / rel
     if not p.is_file():
         return []
@@ -340,10 +350,12 @@ def inputs_of(
 
 
 def record_path(root: Path, name: str) -> Path:
+    """The file of a step's record of its last run."""
     return state(root) / f"{name}.json"
 
 
 def read_record(root: Path, name: str) -> dict | None:
+    """A step's record of its last run, or None when there is none or it cannot be read."""
     try:
         return json.loads(record_path(root, name).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -351,6 +363,7 @@ def read_record(root: Path, name: str) -> dict | None:
 
 
 def write_record(root: Path, name: str, record: dict) -> None:
+    """Writes a step's record of its last run, through a temporary file."""
     p = record_path(root, name)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".tmp")
@@ -465,6 +478,9 @@ def select(step: Step, root: Path, programs: set[str] | None, held: set[str] | N
 
 @dataclass
 class Planned:
+    """A step the plan runs, with its inputs, the reason it runs and how. The comments on the fields
+    say what each one does."""
+
     step: Step
     inputs: Inputs
     reason: str
@@ -488,6 +504,9 @@ class Planned:
 
 @dataclass
 class Plan:
+    """A run's plan: the steps to run, those whose last pass stands, and those left for `check
+    full`."""
+
     run: list[Planned]
     standing: list[tuple[Step, dict]]
     left: list[tuple[Step, str]]
@@ -497,6 +516,7 @@ class Plan:
 
 
 def describe(changed: list[str]) -> str:
+    """The first changed files, and how many more there are."""
     more = f" and {len(changed) - SHOWN} more" if len(changed) > SHOWN else ""
     return ", ".join(changed[:SHOWN]) + more
 
@@ -529,6 +549,7 @@ def can_rejudge(step: Step, record: dict | None, inputs: Inputs) -> bool:
 
 
 def merge_reason(record: dict | None, inputs: Inputs) -> str:
+    """Why a merge runs the step again: no pass of an earlier merge, a failure, or what changed."""
     if not record or not record.get("merge"):
         return "no pass of an earlier merge"
     if record.get("result") != "pass":
@@ -692,6 +713,7 @@ def order(planned: list[Planned], root: Path) -> list[Planned]:
 
 
 def have_nextest() -> bool:
+    """Whether `cargo nextest` is installed."""
     try:
         return subprocess.run(["cargo", "nextest", "--version"], capture_output=True).returncode == 0
     except OSError:
@@ -760,6 +782,7 @@ def powershell(root: Path, script: str, *args: str) -> list[str]:
 
 
 def last_line(text: str) -> str:
+    """The last line of the text that is not blank, or an empty string."""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     return lines[-1] if lines else ""
 
@@ -789,6 +812,8 @@ class SuitesVM:
     the run was planned, or a failed start, fails every VM step with its reason."""
 
     def __init__(self, root: Path, refusal: str | None = None, community: bool = False, emsdk: bool = False):
+        """The VM of a run, not yet started. `refusal` fails every VM step; `community` and `emsdk`
+        say what `-Start` copies in besides the tree."""
         self.root = root
         self.refusal = refusal
         # The run has the step `community`: `-Start` also copies the community clones in (design D7).
@@ -834,6 +859,7 @@ class SuitesVM:
         return None
 
     def stop(self) -> None:
+        """Turns the VM off when this run tried to start it."""
         if not self.tried:
             return
         self.tried = self.started = False
@@ -948,6 +974,7 @@ def run_in_vm(p: Planned, root: Path, cmd: list[str], out, vm: SuitesVM | None) 
 
 
 def clear(root: Path, files: tuple[str, ...]) -> None:
+    """Removes the files, making their folders, so that a step writes them afresh."""
     for rel in files:
         p = root / rel
         p.unlink(missing_ok=True)
@@ -1072,6 +1099,8 @@ def emsdk_env(step: Step, root: Path) -> dict[str, str]:
 
 
 def run_step(p: Planned, root: Path, force: bool, nextest: bool, vm: SuitesVM | None = None) -> dict:
+    """Runs one planned step on the host or in the VM, writes its log and record, and returns the
+    record."""
     logs = state(root) / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f"{p.step.name}.log"
@@ -1138,14 +1167,17 @@ def run_step(p: Planned, root: Path, force: bool, nextest: bool, vm: SuitesVM | 
 
 
 def when(t: float) -> str:
+    """A time as `YYYY-MM-DD HH:MM`, local time."""
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(t))
 
 
 def in_vm_word(where: str | None) -> str:
+    """The words " in the VM" for a step that ran there, else nothing."""
     return " in the VM" if where == VM else ""
 
 
 def print_plan(plan: Plan) -> None:
+    """Prints the steps that stand, are left and will run."""
     for step, record in plan.standing:
         print(
             f"  standing  {step.name:<18} passed{in_vm_word(record.get('where'))} {when(record['started'])}, "
@@ -1161,10 +1193,13 @@ def print_plan(plan: Plan) -> None:
 
 
 def uses_vm(p: Planned) -> bool:
+    """Whether the planned step runs in the VM."""
     return p.where == VM and not p.rejudge and p.only != []
 
 
 def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
+    """Runs the plan's steps in order, skipping those whose needs failed, and starts and stops the
+    VM around its VM steps. Writes the history; returns 1 when a step failed."""
     nextest = have_nextest()
     failed = 0
     failed_names: set[str] = set()
@@ -1241,6 +1276,7 @@ def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
 
 
 def history_path(root: Path) -> Path:
+    """The file of the history of runs, one JSON line each."""
     return state(root) / "history.jsonl"
 
 
@@ -1272,6 +1308,7 @@ def log_history(
 
 
 def read_history(root: Path) -> list[dict]:
+    """The runs of the history, skipping lines that cannot be read."""
     try:
         lines = history_path(root).read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -1317,12 +1354,15 @@ def history(root: Path, days: int) -> int:
 
 
 def estimate(root: Path, plan: Plan) -> float:
+    """The seconds the plan's steps took last time, with a default for a step that never ran."""
     return sum(
         float((read_record(root, p.step.name) or {}).get("seconds", UNKNOWN_SECONDS)) for p in plan.run if p.only != []
     )
 
 
 def to_background(root: Path, argv: list[str]) -> int:
+    """Starts this run again in the background with `--wait`, hands it the lock and its log, and
+    returns at once."""
     log = state(root) / "run.log"
     log.parent.mkdir(parents=True, exist_ok=True)
     out = log.open("wb")
@@ -1348,6 +1388,7 @@ HANDED_LOCK = "QB64RUST_CHECK_HANDED_LOCK"
 
 
 def lock_path(root: Path) -> Path:
+    """The lock file that lets one run at a time."""
     return state(root) / "run.lock"
 
 
@@ -1414,6 +1455,7 @@ def lock_holder(root: Path) -> dict | None:
 
 
 def write_lock(root: Path, pid: int, what: str, exclusive: bool) -> bool:
+    """Writes the lock file for the process; with `exclusive`, False when another run holds it."""
     lock = lock_path(root)
     lock.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps({"pid": pid, "what": what, "started": time.time(), "written": time.time()})
@@ -1512,6 +1554,7 @@ def release_lock(root: Path) -> None:
 
 
 def dirty(root: Path) -> list[str]:
+    """The files of FULL_CLEAN that differ from what git has."""
     out = subprocess.run(
         ["git", "status", "--porcelain", "--", *FULL_CLEAN], cwd=root, capture_output=True, text=True
     ).stdout
@@ -1534,6 +1577,7 @@ SUITE_FOLDERS = {
 
 
 def crate_package(root: Path, folder: Path) -> str | None:
+    """The package name in the folder's Cargo.toml, or None."""
     toml = root / folder / "Cargo.toml"
     if not toml.is_file():
         return None
@@ -1627,6 +1671,8 @@ def community_repos(root: Path, target: str) -> list[str] | str | None:
 
 
 def step_of_target(target: str) -> str | None:
+    """The step a target names: a step's name, a suite folder, or a list a step runs. None when it
+    names none."""
     t = target.replace("\\", "/").rstrip("/")
     if t in BY_NAME:
         return t
@@ -1642,6 +1688,7 @@ def step_of_target(target: str) -> str | None:
 
 
 def status(root: Path) -> int:
+    """Prints each step's last run, whether it still stands, and the run going on now."""
     # Each step judged in the place its last run was in.
     plans = {HOST: make_plan(root, FULL), VM: make_plan(root, FULL, where=VM)}
     for step in STEPS:
@@ -1666,6 +1713,8 @@ def status(root: Path) -> int:
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
+    """Runs what the command line asks for: a layer, a step or a target, or `status` or `history`.
+    Takes the lock so that one run goes at a time."""
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument(

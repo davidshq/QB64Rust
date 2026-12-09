@@ -109,6 +109,7 @@ EXAMPLE_ID = re.compile(r"^[a-z0-9_-]+_[0-9]+$")
 
 
 def read(path: Path) -> str:
+    """The text of a file of the repository."""
     return (REPO / path).read_text(encoding="utf-8", errors="replace")
 
 
@@ -134,6 +135,9 @@ def page_name(word: str) -> str:
 
 @dataclass
 class Word:
+    """A word of the language: its kinds, the sources that name it, its page, and the batch and area
+    of pages it belongs to."""
+
     word: str
     kinds: list[str] = field(default_factory=list)  # function, statement, keyword, metacommand
     sources: list[str] = field(default_factory=list)  # builtins, keywords.rs, words.rs, grammar
@@ -142,6 +146,7 @@ class Word:
     area: str = ""
 
     def as_json(self) -> dict:
+        """The word as an entry of inventory.json."""
         return {
             "word": self.word,
             "kinds": self.kinds,
@@ -153,15 +158,18 @@ class Word:
 
 
 def builtin_word(entry: dict) -> str:
+    """The word of a built-in table entry: its name in upper case with its required suffix."""
     return entry["name"].upper() + (entry.get("musthave") or "")
 
 
 @functools.cache
 def load_builtins() -> dict:
+    """The built-in table, builtins.json."""
     return json.loads(read(BUILTINS))
 
 
 def keywords_rs() -> list[str]:
+    """The keywords of the parser's KEYWORDS list."""
     text = read(KEYWORDS_RS)
     body = text[text.index("const KEYWORDS") :]
     body = body[: body.index("];")]
@@ -181,6 +189,7 @@ def words_rs() -> list[str]:
 
 
 def grammar_words() -> list[str]:
+    """The words of the VS Code grammar's keyword lists."""
     grammar = json.loads(read(GRAMMAR))
     out: list[str] = []
 
@@ -202,6 +211,7 @@ def grammar_words() -> list[str]:
 
 @functools.cache
 def load_words_toml() -> dict:
+    """The tool's table of words, pages and batches."""
     return tomllib.loads(read(WORDS_TOML))
 
 
@@ -212,6 +222,9 @@ def spec_name(path: Path) -> str:
 
 @dataclass
 class Requirement:
+    """A requirement of a language spec, with the words that its heading, its text and its whole
+    body name in code spans."""
+
     spec: str
     heading: str
     text: str  # the whole requirement, scenarios included
@@ -242,15 +255,18 @@ def words_in(code: str, capitals: bool = False) -> set[str]:
 
 @functools.cache
 def compound_words() -> frozenset[str]:
+    """The words of several parts that the table lists as one word, in upper case."""
     return frozenset(w.upper() for w in load_words_toml().get("compounds", []))
 
 
 def code_words(text: str) -> set[str]:
+    """The words in the code spans of the text."""
     return {w for span in CODE_SPAN.findall(text) for w in words_in(span, capitals=True)}
 
 
 @functools.cache
 def load_requirements() -> tuple[Requirement, ...]:
+    """The requirements of the language specs."""
     out = []
     for path in sorted((REPO / SPECS).glob("*/*/spec.md")):
         name = spec_name(path)
@@ -352,10 +368,13 @@ def inventory() -> dict[str, Word]:
 
 
 def string_builtin(entry: dict) -> bool:
+    """Whether a built-in returns a string or takes one as its first argument."""
     return entry.get("ret") == "STRING" or (entry.get("arg_types") or [None])[0] == "STRING"
 
 
 def inventory_json(words: dict[str, Word]) -> str:
+    """The text of inventory.json: every word, and the words that only one source other than the
+    built-in table names."""
     one_source = [
         w.word
         for w in words.values()
@@ -377,6 +396,8 @@ def inventory_json(words: dict[str, Word]) -> str:
 
 
 def program_files() -> list[Path]:
+    """The .bas files of the test folders of PROGRAM_DIRS, where the evidence of a word is looked
+    for."""
     out = []
     for d in PROGRAM_DIRS:
         base = REPO / d
@@ -398,6 +419,8 @@ def code_tokens(text: str) -> set[str]:
 
 
 def first_comment(text: str) -> str:
+    """The first comment in the first four lines of a program, cut to 160 characters; empty when
+    there is none."""
     for line in text.splitlines()[:4]:
         s = line.strip()
         if s.startswith("'"):
@@ -424,10 +447,12 @@ def callsite_index() -> tuple[tuple[Path, str, frozenset[str]], ...]:
 
 
 def callsite_programs(word: str) -> list[tuple[Path, str]]:
+    """The call-site programs that use the word, with their statement."""
     return [(path, stmt) for path, stmt, words in callsite_index() if word in words]
 
 
 def table_rows(path: Path, prefix: str) -> list[str]:
+    """The lines of a file that start with the prefix."""
     return [l for l in read(path).splitlines() if l.startswith(prefix)]
 
 
@@ -569,6 +594,8 @@ def syntax_block(word: str, words: dict[str, Word]) -> str | None:
 
 
 def availability_text(page: str, avail: dict) -> str:
+    """The Availability section of a page: whether the programs that use its words compile, and the
+    messages of those that do not."""
     a = avail.get(page)
     if not a or not a["programs"]:
         return "Not checked: no call-site program, example or probe uses it."
@@ -799,6 +826,7 @@ MEMSOUND_FORMATS = {
 
 
 def mem_sum(expr: str) -> int:
+    """The sum of a `+`-separated list of integers."""
     return sum(int(part) for part in expr.split("+"))
 
 
@@ -867,6 +895,8 @@ def mem_type_block() -> str:
 
 
 def block_text(name: str, page_word: str, words: dict[str, Word], avail: dict) -> str | None:
+    """The text of a page's generated block by its name, or None for a name with no generated
+    text."""
     if name == "syntax":
         return syntax_block(page_word, words)
     if name == "opengl":
@@ -899,11 +929,14 @@ def refresh(text: str, page_word: str, words: dict[str, Word], avail: dict) -> s
 
 
 def page_word_of(text: str) -> str:
+    """The first word of a page's title, in upper case; empty when it has none."""
     m = re.match(r"# (.+)\n", text)
     return m.group(1).strip().split(",")[0].strip().upper() if m else ""
 
 
 def skeleton(word: str) -> Path:
+    """Writes a new page for the word with its headings and generated blocks; exits when the page
+    exists. Returns its path."""
     words = inventory()
     w = words[word.upper()]
     path = REPO / ENTRIES / f"{w.page}.md"
@@ -942,11 +975,13 @@ def skeleton(word: str) -> Path:
 
 
 def load_availability() -> dict:
+    """The stored availability of each page, or none when it was never computed."""
     path = REPO / AVAILABILITY
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
 def page_files() -> list[Path]:
+    """The word pages of the reference."""
     return sorted((REPO / ENTRIES).glob("*.md"))
 
 
@@ -1025,6 +1060,7 @@ def compute_availability(compiler: Path, words: dict[str, Word]) -> tuple[dict, 
 
 
 def availability_json(avail: dict) -> str:
+    """The text of the availability file, sorted by page."""
     return json.dumps(dict(sorted(avail.items())), indent=1) + "\n"
 
 
@@ -1033,6 +1069,7 @@ def availability_json(avail: dict) -> str:
 
 
 def index_md(words: dict[str, Word]) -> str:
+    """The reference's README.md: the index of its pages."""
     pages = {p.stem: p for p in page_files()}
     lines = [
         "# QB64Rust language reference",
@@ -1073,6 +1110,7 @@ def index_md(words: dict[str, Word]) -> str:
 
 
 def title_of(page: Path) -> str:
+    """The title of a page, or its file name when it has none."""
     m = re.match(r"# (.+)\n", page.read_text(encoding="utf-8"))
     return m.group(1).strip() if m else page.stem
 
@@ -1099,6 +1137,7 @@ SUFFIX_TYPES = {
 
 
 def constants_md() -> str:
+    """The appendix of the constants defined in every program and after `$COLOR`."""
     data = load_builtins()
     files = (
         ("include/beforefirstline.bi", "Always defined", "Defined in every program, before its first line."),
@@ -1188,6 +1227,7 @@ def raised_errors() -> set[int]:
 
 
 def errors_md() -> str:
+    """The appendix of run-time errors and their messages."""
     raised = raised_errors()
     out = [
         "# Run-time errors",
@@ -1216,6 +1256,7 @@ def errors_md() -> str:
 
 
 def reserved_md(words: dict[str, Word]) -> str:
+    """The appendix of reserved words."""
     keywords = sorted(set(keywords_rs()), key=lambda k: (k.lstrip("_$"), k))
     out = [
         "# Reserved words",
@@ -1233,6 +1274,7 @@ def reserved_md(words: dict[str, Word]) -> str:
 
 
 def metacommands_md(words: dict[str, Word]) -> str:
+    """The appendix of metacommands."""
     metas = sorted({w.word for w in words.values() if w.word.startswith("$")})
     out = [
         "# Metacommands",
@@ -1263,6 +1305,7 @@ def deferred_rows() -> list[tuple[str, str]]:
 
 
 def unsupported_md(words: dict[str, Word]) -> str:
+    """The appendix of what is not supported yet, from SOMEDAY.md's deferred rows."""
     rows = deferred_rows()
     out = [
         "# What is not supported yet",
@@ -1320,10 +1363,12 @@ TY_NAMES = {
 
 
 def recorded_output(program: Path) -> str:
+    """The recorded output of a program."""
     return read(REPO / program.with_name(program.name + ".out.txt"))
 
 
 def code_span(text: str) -> str:
+    """The text as a Markdown code span, with doubled backticks when it holds one."""
     return f"`` {text} ``" if "`" in text else f"`{text}`"
 
 
@@ -1352,6 +1397,7 @@ def c_types() -> list[tuple[str, str]]:
 
 
 def types_md(words: dict[str, Word]) -> str:
+    """The appendix of numeric types: suffixes, sizes and ranges."""
     out = [
         "# Types",
         "",
@@ -1422,6 +1468,7 @@ KEY_LABELS = {
 
 
 def key_label(name: str) -> str:
+    """The label of a key in the key code tables, from its constant's name."""
     if name in KEY_LABELS:
         label = KEY_LABELS[name]
     elif re.fullmatch(r"KP\d", name):
@@ -1432,6 +1479,7 @@ def key_label(name: str) -> str:
 
 
 def keyboard_source() -> str:
+    """The text of libqb's keyboard.cpp."""
     return read(REPO / KEYBOARD_CPP)
 
 
@@ -1497,6 +1545,7 @@ def inkey_text(code: int) -> str:
 
 
 def keys_md() -> str:
+    """The appendix of key codes."""
     consts = keyboard_constants()
     vk, qbk = consts["VK"], consts["QBK"]
     rows = scancode_rows()
@@ -1618,6 +1667,7 @@ def cp437_table() -> list[int]:
 
 
 def cp437_md() -> str:
+    """The appendix of code page 437."""
     codes = cp437_table()
     out = [
         "# Code page 437",
@@ -1710,6 +1760,7 @@ def names_word(sentence: str, word: str) -> bool:
 
 
 def rust_str(text: str) -> str:
+    """The text as a Rust string literal."""
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -1745,6 +1796,7 @@ def help_table_rs(words: dict[str, Word]) -> str:
 
 
 def generated_files(words: dict[str, Word]) -> dict[Path, str]:
+    """Every file the tool writes whole, with its text."""
     return {
         HELP_TABLE: help_table_rs(words),
         INVENTORY: inventory_json(words),
@@ -1862,6 +1914,8 @@ def page_titles(folder: str) -> dict[str, str]:
 
 
 def check_page(path: Path, words: dict[str, Word], avail: dict, requirements, rows) -> list[str]:
+    """The problems of a word page: stale generated blocks, missing or misordered headings, sources,
+    links and examples."""
     name = rel(path.relative_to(REPO))
     text = path.read_text(encoding="utf-8")
     problems = []
@@ -1904,6 +1958,7 @@ def check_page(path: Path, words: dict[str, Word], avail: dict, requirements, ro
 
 
 def chapter_files() -> list[Path]:
+    """The chapters of the reference."""
     return sorted((REPO / CHAPTERS).glob("*.md"))
 
 
@@ -1999,6 +2054,8 @@ def dead_links(path: Path, text: str) -> list[str]:
 
 
 def check_guide_page(path: Path, requirements, rows) -> list[str]:
+    """The problems of a guide page: stale programs, a TODO, missing programs, sources and dead
+    links."""
     name = rel(path.relative_to(REPO))
     text = path.read_text(encoding="utf-8")
     problems = []
@@ -2057,6 +2114,7 @@ def chapter_pages() -> list[Path]:
 
 @functools.cache
 def language_words() -> frozenset[str]:
+    """Every word of the inventory."""
     return frozenset(inventory())
 
 
@@ -2128,6 +2186,8 @@ def check_tutorial(chapters: list[Path]) -> list[str]:
 
 
 def check(compiler: Path | None) -> list[str]:
+    """Every problem of the reference: stale generated files, availability, pages, chapters, the
+    guide, missing pages and examples."""
     words = inventory()
     table = load_words_toml()
     problems = []
@@ -2166,6 +2226,8 @@ def check(compiler: Path | None) -> list[str]:
 
 
 def render(compiler: Path | None) -> list[str]:
+    """Writes the generated files and refreshes the generated blocks of every page, chapter and
+    guide page. With a compiler, computes the availability first. Returns its problems."""
     words = inventory()
     problems = []
     if compiler:
@@ -2210,6 +2272,7 @@ def wiki_plain(text: str) -> tuple[str, list[str]]:
 
 
 def strip_wiki(text: str) -> str:
+    """Wikitext with its templates, links, tags and quote marks reduced to plain text."""
     text = re.sub(r"\{\{[A-Za-z]+\|([^}|]*)(?:\|[^}]*)?\}\}", r"\1", text)
     text = re.sub(r"\{\{[^}]*\}\}", " ", text)
     text = re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]", r"\1", text)
@@ -2218,11 +2281,13 @@ def strip_wiki(text: str) -> str:
 
 
 def shingles(text: str, n: int) -> set[tuple[str, ...]]:
+    """The runs of `n` words of the text, in lower case."""
     words = re.findall(r"[a-z0-9$_]+", text.lower())
     return {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
 
 
 def norm_code(lines: list[str]) -> list[str]:
+    """The program's lines in lower case with spaces folded, without blank lines and comments."""
     out = []
     for line in lines:
         s = " ".join(line.strip().lower().split())
@@ -2232,12 +2297,15 @@ def norm_code(lines: list[str]) -> list[str]:
 
 
 def page_prose(text: str) -> str:
+    """A page's text without its generated blocks, comments and code blocks."""
     text = re.sub(BEGIN.pattern + r".*?" + re.escape(END_MARK), " ", text, flags=re.S)
     text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
     return re.sub(r"```.*?```", " ", text, flags=re.S)
 
 
 def overlap(wiki: Path, prose_words: int = 10, code_lines: int = 6) -> list[str]:
+    """The places where a page shares `prose_words` words, or an example program `code_lines` lines,
+    with the wiki cache."""
     if not wiki.is_dir():
         raise SystemExit(f"no wiki cache at {wiki}: fetch it with tools/wiki/fetch_wiki.py (local only)")
     wiki_prose: set[tuple[str, ...]] = set()
@@ -2274,6 +2342,8 @@ def overlap(wiki: Path, prose_words: int = 10, code_lines: int = 6) -> list[str]
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Runs the command, or with `--check` reports every problem; returns 1 when there are
+    problems."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", nargs="?", choices=("inventory", "evidence", "skeleton", "render", "overlap"))
     ap.add_argument("word", nargs="?")

@@ -216,6 +216,8 @@ def check() -> int:
 
 
 def main() -> int:
+    """Pairs this compiler's first error with the old compiler's recorded message for each rejected
+    program, and writes the table of old wordings."""
     if not QB64RUST.is_file():
         print(f"build it first: {QB64RUST.relative_to(ROOT)} is missing", file=sys.stderr)
         return 1

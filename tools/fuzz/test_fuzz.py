@@ -132,6 +132,7 @@ class Files(unittest.TestCase):
         self.tmp.cleanup()
 
     def write(self, rel: str, size: int) -> Path:
+        """Writes a file of `size` bytes under the fixture's root, making its folders."""
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(b"x" * size)

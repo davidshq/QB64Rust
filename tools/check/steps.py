@@ -84,6 +84,9 @@ TOOL_FILES = ("tools/**/*.py", "tools/**/*.txt", "tools/**/*.json")
 
 @dataclass(frozen=True)
 class Step:
+    """One step of `check`: its name and layer, its command, the files that make it run, the steps
+    it needs, and how and where it runs. The comments on the fields say what each one does."""
+
     name: str
     layer: str
     # The command as arguments; a str is run by bash (the WSL steps).
@@ -148,6 +151,7 @@ REWRITES = "format_oracle::rewrites_give_the_same_cpp"
 
 
 def runner(suite: str, *extra: str) -> tuple[str, ...]:
+    """The command that runs a suite of the test runner with the release compiler."""
     return ("python", RUNNER, "--suite", suite, "--qb64", EXE, *extra)
 
 
@@ -157,6 +161,7 @@ RESULTS = "target/legacy-tests"
 
 
 def results(name: str, folder: str = RESULTS) -> tuple[str, ...]:
+    """A step's results file in the runner's results folder, as a step's outputs."""
     return (f"{folder}/{name}.json",)
 
 
@@ -179,10 +184,13 @@ MERGE_REPLACES = frozenset({"slice", "upstream", "verification", "linux-slice"})
 
 
 def counts_of(name: str) -> str:
+    """The coverage counts file of one of the merge's whole suites."""
     return f"{COUNTS}/{name}.txt"
 
 
 def whole(name: str, suite: str) -> tuple[str, ...]:
+    """The command of a merge's whole suite: eight jobs, the build cache, and coverage counts
+    written to the step's own file."""
     # The programs add to the counts file: the step clears it first (`clears`), so it holds this run's alone.
     return runner(suite, "--jobs", "8", "--build-cache", "target/build-cache", "--coverage", counts_of(name))
 
@@ -197,6 +205,8 @@ LINUX_SCRIPTS = ("tools/linux/copy.sh", "tools/linux/run.sh")
 
 
 def linux_whole(suite: str) -> str:
+    """The bash command of a whole suite in the Linux copy: it builds the compiler (and the v37
+    libraries for verification) first, then runs the suite."""
     # Each builds first, so that none runs an older build beside another's: cargo builds nothing when it is current.
     # The sync copies no git-ignored file, so the v37 programs' libraries are built in the copy.
     libs = "python3 verification/v37_lib/build_libs.py && " if suite == "verification" else ""
@@ -207,6 +217,7 @@ def linux_whole(suite: str) -> str:
 
 
 def linux_runner(suite: str) -> str:
+    """The bash command of the test runner for a suite in the Linux copy."""
     # The compile suite reads the reference clone beside the Windows tree: there is none beside the copy.
     root = ' --qb-root "$QB64RUST_TREE/../QB64pe"' if suite == "compile" else ""
     return f"python3 tools/legacy_tests/run_legacy_tests.py --suite {suite} --qb64 target/release/qb64rust{root}"

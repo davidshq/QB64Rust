@@ -9,6 +9,7 @@ import stage_bundle as sb
 
 
 def git(repo, *args):
+    """Runs a git command in the repo; raises when it fails."""
     subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
 
 
@@ -38,6 +39,7 @@ class RepoCase(unittest.TestCase):
         self.tmp.cleanup()
 
     def stage(self, crates=(), dirs=None):
+        """Stages the fixture's repo with the given crates and their folders."""
         return sb.stage(
             self.repo,
             self.out,
@@ -89,6 +91,7 @@ class Stage(RepoCase):
 
 class Notice(RepoCase):
     def crate_dir(self, name, *files):
+        """Makes a crate's folder holding the named files."""
         d = self.repo / "registry" / name
         d.mkdir(parents=True)
         for f in files:

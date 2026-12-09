@@ -59,8 +59,7 @@ differs from QB64pe's in the tooling table.
 ## 3. What stands out
 
 - **Biggest language gaps:** closures, methods on types, growable lists and maps, modules, `TRY`/`CATCH`,
-  default parameters, string interpolation and Unicode strings. Every one is an extension that QB64pe would
-  reject, so a program that used one would no longer build with QB64pe.
+  default parameters, string interpolation and Unicode strings. Every one would be an extension.
 - **Where QB64Rust is ahead:** graphics, sound and input are part of the language. The formatter, language
   server, debugger, tests, coverage and lints ship with the compiler, as they do with Go and Rust.
 - **Tooling gaps:** no package manager, and no ARM or macOS build.
@@ -75,8 +74,8 @@ fields by name, from the example in section 7.
 
 ### 4.1 Costs every language feature shares
 
-- **It breaks QB64pe compatibility.** A program that uses the feature no longer builds with QB64pe. So each
-  one needs the switch that question 2 of `studies\47` section 8 asks about.
+- **It goes behind an extension.** Each feature is an extension that edition `next` turns on. That a program
+  using it no longer builds with QB64pe is not a cost (`DECISIONS.md`, 2026-12-08).
 - **A new keyword can break old programs.** A program with a variable named `TRY` or `LIST` stops compiling.
   QB64pe's answer is the underscore prefix (`_TRY`), which is safe but ugly.
 - **Every tool must learn it.** The parser, checker, emitter, formatter, language server, debugger, lints and

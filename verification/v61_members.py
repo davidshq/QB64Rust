@@ -42,6 +42,7 @@ BUILTINS = (
 
 
 def program(name: str) -> str:
+    """The verification program of a TYPE member with the given name."""
     low = name.lower()
     return (
         "$CONSOLE:ONLY\n"
@@ -59,6 +60,7 @@ def program(name: str) -> str:
 
 
 def main():
+    """Writes a v61_m_<name>.bas program for each reserved word and built-in name."""
     names = list(dict.fromkeys(RESERVED + BUILTINS))
     for name in names:
         (HERE / f"v61_m_{name.lower()}.bas").write_text(program(name), newline="\n")

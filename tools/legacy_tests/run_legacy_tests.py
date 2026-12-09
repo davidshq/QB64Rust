@@ -893,6 +893,8 @@ class CompilerCopies:
     copies, or remake them under the first."""
 
     def __init__(self, qb_root: Path, folder: Path, count: int, wait: bool):
+        """Takes the folder's lock and makes the `count` copies, or keeps those that match the
+        clone. Raises CopiesInUse when another run holds the folder."""
         self._lock = lock_folder(
             folder, wait, f"waiting for another run to leave the copies in {folder}"
         )
@@ -1943,6 +1945,8 @@ class SharedBuilds:
         self.done: dict[Path, tuple] = {}
 
     def get(self, folder: Path, build):
+        """The build of the folder: made by `build()` for the first caller, which the others wait
+        for."""
         with self.lock:
             lock = self.locks.setdefault(folder, threading.Lock())
         with lock:
@@ -3162,6 +3166,7 @@ def repo_relative(path: Path) -> str:
 
 
 def file_sha256(path: Path) -> str:
+    """The SHA-256 of the file, as hex digits."""
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):

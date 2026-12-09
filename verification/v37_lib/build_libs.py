@@ -27,6 +27,7 @@ MACOS = sys.platform == "darwin"
 
 
 def run(cmd: list[str], cwd: Path) -> None:
+    """Prints the command and runs it in `cwd`; raises when it fails."""
     print(" ".join(cmd))
     subprocess.run(cmd, cwd=cwd, check=True)
 
@@ -42,6 +43,7 @@ def file_names() -> dict[str, str]:
 
 
 def main() -> int:
+    """Builds the v37 libraries for this platform into verification/."""
     here = Path(__file__).resolve().parent
     out = here.parent
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])

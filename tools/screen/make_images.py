@@ -46,6 +46,7 @@ def png(rows):
 
 
 def files():
+    """The bytes of each image file, by its name."""
     palette = [(16 * i, 255 - 16 * i, 128) for i in range(16)]
     p8 = bmp(8, [[(x + 2 * y) % 16 for x in range(W)] for y in range(H)], palette)
     p24 = bmp(24, [[c for x in range(W) for c in (255 - 16 * x, 20 * y, 16 * x)] for y in range(H)])
@@ -59,6 +60,7 @@ def files():
 
 
 def main():
+    """Writes the image files into the given folder, or into i02_load_images.files by default."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "tests", "corpus", "screen", "i02_load_images.files")
     os.makedirs(out, exist_ok=True)

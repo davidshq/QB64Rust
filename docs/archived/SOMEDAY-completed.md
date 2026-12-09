@@ -69,6 +69,13 @@ in `tests\verification\diverged\`.
 |  | upstream | `TIMER(accuracy)` was never finer than 1 ms | An accuracy finer than .001 reads microseconds; `TIMER` and `TIMER(.001)` are unchanged: D-083, edit `d083-timer-microseconds.edit`, `v76_c1_timer_microseconds` | QB64pe `c0dfe26ef` (pull request 798) |
 |  | sound, upstream | `_SNDCLOSE` left the `_MEM` of `_MEMSOUND` valid and freed its lock later on the main loop's thread, which can make unrelated `_MEM` blocks invalid (QB64pe issue 811) | `_SNDCLOSE` frees the lock itself, on the program's thread: D-084, edit `d084-sndclose-mem-lock.edit`, `v76_d1_sndclose_memsound` | QB64pe `996668229` (pull request 812) |
 
+Built 2026-12-08 (user: "implement those items we should do from a pragmatic engineering perspective"), in the
+same way.
+
+| Priority | Group | Behaviour (as it was, as QB64pe) | What was built | Source |
+|---|---|---|---|---|
+|  | upstream | In `SCREEN 0` with `_BLINK OFF`, `COLOR , b` kept only the background's low 3 bits, so backgrounds 8 to 15 could be had only through a foreground of 16 to 31 | With blinking off, 8 to 15 are bright backgrounds: D-093, edits `d093-*.edit`, `v87_a1_blink_off_bright_background` | QB64pe `6e5b92657` (pull request 806) |
+
 Built 2026-11-29 (user: "do 1", `studies\56` §5) as the fix `quickbasic-argument-errors`, off by default. With it
 on, each raises error 5 as QuickBASIC 4.5 does; off, each is QB64pe's behavior still.
 

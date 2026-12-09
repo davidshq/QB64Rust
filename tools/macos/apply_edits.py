@@ -15,6 +15,8 @@ import copy_libqb  # noqa: E402
 
 
 def main(argv):
+    """Applies each named edit file to its file in the checkout, in place; returns 1 when an edit
+    file holds no edit."""
     if len(argv) < 2:
         print(__doc__.strip().splitlines()[-1], file=sys.stderr)
         return 2

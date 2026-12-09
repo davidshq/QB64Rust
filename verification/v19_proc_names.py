@@ -36,6 +36,8 @@ def program(name: str, form: str) -> tuple[str, str]:
 
 
 def main():
+    """Compiles and runs the four programs of each name in the scratch folder and writes
+    v19_proc_names.txt."""
     scratch = Path(sys.argv[1])
     scratch.mkdir(parents=True, exist_ok=True)
     results = []

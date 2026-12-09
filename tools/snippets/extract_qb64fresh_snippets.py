@@ -38,11 +38,14 @@ FN = re.compile(r"^\s*fn\s+(\w+)", re.MULTILINE)
 
 
 def last(pattern, text):
+    """The last match of the pattern in the text, or "top" when there is none."""
     found = pattern.findall(text)
     return found[-1] if found else "top"
 
 
 def normalise(raw):
+    """A snippet's text without its common indentation, leading empty line and trailing blank line,
+    with CR LF line ends and a final CR LF."""
     lines = raw.split("\n")
     if lines and lines[0].strip() == "":
         lines = lines[1:]
@@ -100,6 +103,8 @@ def label(qb64pe, text, scratch):
 
 
 def main():
+    """Extracts the snippets of QB64Fresh's tests, compiles each with qb64pe.exe, and writes them
+    with their verdicts and SOURCE.md."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("qb64fresh")
     ap.add_argument("qb64pe")

@@ -245,6 +245,8 @@ def unfinished_log(compile_log: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Builds and runs each program with the chosen old compiler under DOSBox, trying once more when
+    a build fails; prints the output or, with `--record`, writes it beside the program."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("programs", nargs="+", type=Path, help="the .bas files")
     ap.add_argument(

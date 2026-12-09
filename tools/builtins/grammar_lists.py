@@ -46,10 +46,12 @@ WORDS = re.compile(r"\(\?:([A-Z0-9_|]+)\)")
 
 
 def ordered(words) -> list[str]:
+    """The words without repeats, longest first, then alphabetically."""
     return sorted(set(words), key=lambda w: (-len(w), w))
 
 
 def words_of(match: str) -> list[str]:
+    """The words of a pattern's `(?:A|B|...)` list; exits when the pattern has none."""
     m = WORDS.search(match)
     if not m:
         raise SystemExit(f"grammar_lists.py: no list of words in the pattern {match[:60]!r}")
@@ -57,6 +59,7 @@ def words_of(match: str) -> list[str]:
 
 
 def with_words(match: str, words: list[str]) -> str:
+    """The pattern with its list of words replaced by `words`."""
     m = WORDS.search(match)
     return match[: m.start(1)] + "|".join(words) + match[m.end(1) :]
 
@@ -92,10 +95,13 @@ def generate(grammar: dict, table: dict) -> dict:
 
 
 def text(grammar: dict) -> str:
+    """The grammar as the file holds it: `json.dumps(indent=2)` and a final newline."""
     return json.dumps(grammar, indent=2) + "\n"
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Rewrites the grammar's generated lists, or with `--check` exits 1 when they differ from the
+    table."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="only compare; exit 1 when the grammar differs")
     a = ap.parse_args(argv)

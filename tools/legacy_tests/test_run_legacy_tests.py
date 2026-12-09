@@ -145,6 +145,7 @@ class NormalizeFiles(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def rules(self, text: str):
+        """The rules of a .normalize file of the given text."""
         path = self.dir / "p.normalize"
         path.write_text(text, encoding="latin-1")
         return rlt.load_normalize(path)
@@ -399,6 +400,7 @@ class RunAgainAlone(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
 
     def program(self, name: str, source: str, screen: bool = False) -> Path:
+        """Writes a program, with an empty .screen sidecar when `screen`; returns its path."""
         bas = self.dir / f"{name}.bas"
         bas.write_text(source, encoding="latin-1")
         if screen:
@@ -415,6 +417,8 @@ class RunAgainAlone(unittest.TestCase):
         self.assertFalse(rlt.timing_sensitive(self.dir / "missing.bas"))
 
     def outcomes(self, tests, first, second, old_compiler=False):
+        """Runs `run_again_alone` with the first results, giving each failed test its result from
+        `second`. Returns the results by test, the tests run again, and the function's result."""
         by_test = {i: [r] for i, r in enumerate(first)}
         again = dict(zip([t for t, r in zip(tests, first) if r.status == "FAIL"], second))
         ran = []
@@ -515,6 +519,7 @@ class Rejudge(unittest.TestCase):
         self.compiler.write_bytes(b"compiler build 1")
 
     def data(self, statuses: dict, **run) -> dict:
+        """A results file of a verification run with the given statuses and run fields."""
         record = {
             "version": rlt.RUN_RECORD_VERSION,
             "suite": "verification",
@@ -534,6 +539,7 @@ class Rejudge(unittest.TestCase):
         return {"run": record, "results": results, "summary": {}}
 
     def judge(self, data: dict, known: dict, platform: str = "windows") -> list[str]:
+        """The problems `rejudge` finds in the data under the known list."""
         return rlt.rejudge("verification", self.root, data, self.compiler, known, platform)
 
     def test_a_failure_made_known(self):
@@ -649,6 +655,7 @@ class CheckList(unittest.TestCase):
         self.compiler.write_bytes(b"compiler build 1")
 
     def data(self, statuses: dict, **run) -> dict:
+        """A results file of a corpus run with the given statuses and run fields."""
         record = {
             "version": rlt.RUN_RECORD_VERSION,
             "suite": "corpus",
@@ -677,6 +684,7 @@ class CheckList(unittest.TestCase):
         return {"run": record, "results": results}
 
     def check(self, data: dict, names=("a", "b")):
+        """What `check_list` finds when the named programs are wanted."""
         wanted = {self.programs[n] for n in names}
         return rlt.check_list("corpus", wanted, self.root.resolve(), data, self.compiler)
 
@@ -802,6 +810,8 @@ class Tools:
         inputs=None,
         values=None,
     ):
+        """What the fake compiler and program do: the compiler's exit code and output, each run's
+        output, exit code and files, and what was called."""
         self.exe_bytes = exe_bytes
         self.inputs = inputs
         self.printed = 0
@@ -827,6 +837,8 @@ class Tools:
         self.run_files: list[set[str]] = []
 
     def __call__(self, args, cwd, stdout_path, timeout, env=None, stdin_path=None, **_):
+        """Answers one call of run_proc: a query of the build inputs, a compile, or a run of the
+        built program. Returns (exit code, timed out)."""
         if "--print-build-inputs" in args:
             # The program's build inputs (design D1 of testing-reset): `inputs`, else as many as there are
             # executables, so a test of "another executable" is one of another build.
@@ -879,6 +891,7 @@ class CorpusFixture(unittest.TestCase):
         self.bas.write_bytes(b"PRINT 1\n")
 
     def sidecar(self, ext: str, data: bytes) -> Path:
+        """Writes a sidecar of the program with the extension."""
         path = self.group / f"p.{ext}"
         path.write_bytes(data)
         return path
@@ -894,6 +907,8 @@ class CorpusFixture(unittest.TestCase):
         bas=None,
         **more,
     ):
+        """Runs `corpus_test` on the program (or `bas`) with the fake tools and the given
+        options."""
         args = SimpleNamespace(
             qb64=Path(qb64),
             record=record,
@@ -908,6 +923,7 @@ class CorpusFixture(unittest.TestCase):
             )
 
     def assert_fail(self, r, stage: str, detail: str = ""):
+        """Asserts that the result failed at the stage, its detail holding `detail`."""
         self.assertEqual((r.status, r.stage), ("FAIL", stage), r.detail)
         self.assertIn(detail, r.detail)
 
@@ -1085,6 +1101,7 @@ class CorpusProgram(CorpusFixture):
         self.assertEqual(tools.run_cmds, [])
 
     def data_file(self, name: str, data: bytes) -> Path:
+        """Writes a file into the program's .files folder."""
         path = self.group / "p.files" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -1247,6 +1264,7 @@ class NetworkSkip(unittest.TestCase):
         return self.why(name, env, windows, suite) == rlt.NETWORK_SKIP
 
     def why(self, name, env=None, windows=True, suite="verification"):
+        """Why `host_skip` skips the program, on Windows by default, or None."""
         return rlt.host_skip(suite, self.dir / name, env={} if env is None else env, windows=windows)
 
     def test_a_clipboard_program_is_skipped_on_a_windows_host(self):
@@ -1395,6 +1413,8 @@ class CompilePassCache(unittest.TestCase):
         (self.category / "p.output").write_bytes(b"1\n")
 
     def go(self, runs=(b"1\n",), exe_bytes=b"exe one", coverage=None, tools=None):
+        """Runs `compile_test` with fake tools and the pass cache, unless coverage is asked for.
+        Returns the result and how many runs it made."""
         tools = tools or Tools(runs=list(runs), exe_bytes=exe_bytes)
         cache = None if coverage else self.cache
         args = SimpleNamespace(qb64=Path("qb64rust.exe"), pass_cache=cache, coverage=coverage)
@@ -1455,14 +1475,18 @@ class PassCache(CorpusFixture):
         self.sidecar("output", b"1\n")
 
     def go(self, tools: Tools, **more):
+        """Runs the test with the fixture's pass cache."""
         return self.run_test(tools, pass_cache=self.cache, **more)
 
     def passes_once(self) -> None:
+        """Runs the program once so that the pass cache holds its pass."""
         tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
         r = self.go(tools)
         self.assertEqual((r.status, r.detail, len(tools.run_cmds)), ("PASS", "", 1))
 
     def again(self, exe_bytes=b"exe one", runs=(b"1\n",)):
+        """Runs the program again with the pass cache; returns the result and how many runs it
+        made."""
         tools = Tools(runs=list(runs), exe_bytes=exe_bytes)
         return self.go(tools), len(tools.run_cmds)
 
@@ -1939,14 +1963,17 @@ class VerificationFixture(unittest.TestCase):
         self.addCleanup(rlt.support_items.cache_clear)
 
     def recorded(self, data: bytes) -> None:
+        """Writes the program's recorded output."""
         (self.root / "v99_p.out.txt").write_bytes(data)
 
     def sidecar(self, kind: str, data: bytes) -> None:
+        """Writes a sidecar of the program into the list folder of its kind."""
         path = self.lists / kind / f"v99_p.{kind}"
         path.parent.mkdir(exist_ok=True)
         path.write_bytes(data)
 
     def run_test(self, tools: Tools, pass_cache=None, coverage=None, platform=None, trace_values=None):
+        """Runs the program as a verification test with the fake tools and the given options."""
         rlt.support_items.cache_clear()
         args = SimpleNamespace(
             qb64=Path("qb64rust.exe"),
@@ -1967,6 +1994,7 @@ class VerificationFixture(unittest.TestCase):
             )[0]
 
     def record(self, tools, clone: Path, platform=None):
+        """Records the program with the fake old compiler in the clone."""
         args = SimpleNamespace(qb64=Path("qb64pe.exe"), platform=platform)
         with mock.patch.object(rlt, "run_proc", tools):
             return rlt.run_suite_test(
@@ -1980,10 +2008,12 @@ class VerificationFixture(unittest.TestCase):
             )[0]
 
     def assert_fail(self, r, stage: str, detail: str = ""):
+        """Asserts that the result failed at the stage, its detail holding `detail`."""
         self.assertEqual((r.status, r.stage), ("FAIL", stage), r.detail)
         self.assertIn(detail, r.detail)
 
     def snapshot(self) -> dict:
+        """The bytes of every file under the fixture's root, by path."""
         return {p: p.read_bytes() for p in sorted(self.root.rglob("*")) if p.is_file()}
 
 
@@ -2381,6 +2411,7 @@ class VerificationCompare(VerificationFixture):
     # A folder in the sidecar: the compiler's own folder (design D8 of m4-builtins-remaining).
 
     def a_clone(self) -> Path:
+        """A fake QB64pe clone with the files the runner looks for."""
         clone = self.results / "clone"
         (clone / "internal" / "temp").mkdir(parents=True)
         (clone / "settings").mkdir()
@@ -2390,6 +2421,8 @@ class VerificationCompare(VerificationFixture):
         return clone
 
     def a_library(self, text: bytes = b"[LIBRARY INCLUDES]\nIncAtTop=a.bi\n") -> Path:
+        """A library descriptor in the program's compiler folder, and the .root sidecar that names
+        that folder. Returns the descriptor."""
         ini = self.root / "v99_root" / "libraries" / "descriptors" / "t" / "a.ini"
         ini.parent.mkdir(parents=True, exist_ok=True)
         ini.write_bytes(text)
@@ -2598,6 +2631,7 @@ class VerificationDiverged(VerificationFixture):
     QB64pe on purpose, judged in place of QB64pe's recording."""
 
     def diverged(self, data: bytes, kind: str = "out") -> None:
+        """Writes the program's diverged output of the kind."""
         path = self.lists / "diverged" / f"v99_p.{kind}.txt"
         path.parent.mkdir(exist_ok=True)
         path.write_bytes(data)
@@ -3132,6 +3166,8 @@ class FormatCorpus(unittest.TestCase):
         self.calls: list[list[str]] = []
 
     def tool(self, output: bytes | None, rc: int = 0):
+        """A fake run_proc that records its calls and writes `output` as the formatted file, unless
+        it is None."""
         def run_proc(cmd, cwd, stdout_path, timeout, **_):
             self.calls.append([str(c) for c in cmd])
             Path(stdout_path).write_bytes(b"")
@@ -3142,6 +3178,7 @@ class FormatCorpus(unittest.TestCase):
         return run_proc
 
     def run_test(self, path: Path, qb64: str, output: bytes | None, rc: int = 0):
+        """Runs `format_corpus_test` on the file with the fake tool."""
         args = SimpleNamespace(qb64=Path(qb64))
         with mock.patch.object(rlt, "run_proc", self.tool(output, rc)), mock.patch.object(rlt, "clear_temp"):
             return rlt.format_corpus_test(
@@ -3249,9 +3286,12 @@ class FormatCorpus(unittest.TestCase):
     # The other layout settings (m5b-format-settings, design D1).
 
     def listed(self, text: bytes = b"# a comment\ns/g/p.bas  # what it reaches\n"):
+        """Writes the format suite's settings.list, the programs that are also formatted under the
+        other layout settings."""
         (self.format_root / "settings.list").write_bytes(text)
 
     def variant_rec(self, variant: str = "autoindentsize=2") -> Path:
+        """The recorded file of the program under a variant of the settings."""
         return self.format_root / "settings" / variant / "s" / "g" / "p.bas"
 
     def test_a_variants_flags_are_the_defaults_with_its_setting_in_place(self):
@@ -3351,6 +3391,7 @@ class BuildCacheLimit(unittest.TestCase):
     """--build-cache-limit: the entries used longest ago go first, each with its licence file."""
 
     def entry(self, d: Path, name: str, size: int, age: float) -> Path:
+        """Writes a cache entry of `size` bytes last written `age` seconds ago."""
         p = d / name
         p.write_bytes(b"x" * size)
         t = time.time() - age
@@ -3406,6 +3447,8 @@ class AddPrefix(unittest.TestCase):
     def go(
         self, converted=b"'$noprefix removed here\nx as _integer64\n\n", compile_rc=0, run_rc=0, qb64="qb64rust.exe"
     ):
+        """Runs `addprefix_test` with a fake converter and compiler; returns the result and the
+        commands called."""
         calls = []
 
         def run_proc(args, cwd, stdout_path, timeout, **_):
@@ -3482,6 +3525,8 @@ class Qbasic(unittest.TestCase):
         (temp / "compilelog.txt").write_bytes(b"a log of qb64pe")
 
     def go(self, qb64: str):
+        """Runs `qbasic_test` with a fake compiler; returns the result and whether the clone's temp
+        folder was cleared."""
         def run_proc(args, cwd, stdout_path, timeout, **_):
             stdout_path.write_bytes(b"")
             Path(args[args.index("-o") + 1]).write_bytes(b"exe")
@@ -3538,6 +3583,7 @@ class WasmCorpus(CorpusFixture):
     wasm run is judged by"; design D7 of wasm-console)."""
 
     def run_wasm(self, tools: Tools, **more):
+        """Runs the test for the wasm platform with the fake tools."""
         with mock.patch.object(rlt, "wasm_node", lambda: NODE):
             return self.run_test(tools, platform="wasm", **more)
 
@@ -3728,6 +3774,7 @@ class WasmLists(unittest.TestCase):
 
 class WasmOptions(unittest.TestCase):
     def main_with(self, *argv):
+        """Runs the runner's `main` with the arguments; returns its exit code and stderr."""
         err = io.StringIO()
         with mock.patch.object(sys, "argv", ["run_legacy_tests.py", *argv]), mock.patch.object(sys, "stderr", err):
             return rlt.main(), err.getvalue()

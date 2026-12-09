@@ -22,6 +22,7 @@ OLD = time.time() - 30 * 86400
 
 
 def touch(p: Path, text: str = "x", mtime: float | None = None) -> Path:
+    """Writes a file, making its folders, and sets its modification time when given."""
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(text)
     if mtime is not None:

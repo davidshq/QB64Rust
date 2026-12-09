@@ -35,10 +35,12 @@ def failed_keys(results: Path) -> dict[Path, set[str]]:
 
 
 def belongs(name: str, keys: set[str]) -> bool:
+    """Whether the file name is one of the keys, or starts with one and a `-`."""
     return name in keys or any(name.startswith(k + "-") for k in keys)
 
 
 def listed(tree: Path, outputs: list[str]) -> list[str]:
+    """The files the outputs bring, relative to the tree, without executables."""
     found: set[Path] = set()
     for rel in outputs:
         path = tree / rel
@@ -62,6 +64,7 @@ def listed(tree: Path, outputs: list[str]) -> list[str]:
 
 
 def main(argv: list[str]) -> int:
+    """Prints the files the outputs bring, one per line."""
     if not argv:
         print(__doc__, file=sys.stderr)
         return 2

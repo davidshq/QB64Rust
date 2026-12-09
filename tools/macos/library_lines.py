@@ -81,12 +81,15 @@ def without_extern_c(lines: list[str]) -> list[str]:
 
 
 def run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess:
+    """Runs the command in `cwd` and captures its output, with a timeout of 300 seconds."""
     return subprocess.run(
         cmd, check=False, cwd=cwd, capture_output=True, text=True, errors="replace", timeout=300
     )
 
 
 def main() -> int:
+    """Compiles each program with both compilers using -z and compares their library lines; prints
+    the differences and the counts."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--qb64pe", type=Path, required=True)
     ap.add_argument("--qb64rust", type=Path, required=True)

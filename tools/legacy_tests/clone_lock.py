@@ -79,6 +79,8 @@ if os.name == "nt":
     from ctypes import wintypes
 
     class _Overlapped(ctypes.Structure):  # pylint: disable=too-few-public-methods
+        """The Win32 OVERLAPPED structure, which LockFileEx and UnlockFileEx take."""
+
         _fields_ = [
             ("Internal", ctypes.c_void_p),
             ("InternalHigh", ctypes.c_void_p),

@@ -43,12 +43,15 @@ sys.stdout.write("temp folder\n")
 
 
 def git(*args: str, cwd: Path) -> str:
+    """The stdout of a git command in `cwd`, with a test identity and no signing."""
     cmd = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args]
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True)
     return r.stdout.strip()
 
 
 def make_remote(parent: Path, name: str, files: dict[str, str | bytes]) -> Path:
+    """A git repository under `parent` that serves partial clones and any commit, with one commit of
+    the files."""
     folder = parent / name
     folder.mkdir(parents=True)
     git("init", "-q", cwd=folder)
@@ -59,6 +62,7 @@ def make_remote(parent: Path, name: str, files: dict[str, str | bytes]) -> Path:
 
 
 def commit(folder: Path, files: dict[str, str | bytes], message: str) -> str:
+    """Writes the files into the repository and commits them; returns the commit."""
     for rel, data in files.items():
         p = folder / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -77,11 +81,13 @@ def index_entry(folder: Path, mode: str, path: str, content: str) -> None:
 
 
 def commit_index(folder: Path, message: str) -> str:
+    """Commits what is staged; returns the commit."""
     git("commit", "-q", "-m", message, cwd=folder)
     return git("rev-parse", "HEAD", cwd=folder)
 
 
 def run_quiet(fn, *a, **kw):
+    """Calls the function with its stdout captured; returns its result and the output."""
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         code = fn(*a, **kw)
@@ -201,6 +207,7 @@ class FetchTests(Base):
 
 class ManifestTests(unittest.TestCase):
     def load(self, text: str):
+        """The repositories of a manifest of the given text."""
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "m.toml"
             p.write_text(text, encoding="utf-8")
@@ -279,6 +286,7 @@ class CheckTests(Base):
         self.results = self.tmp / "out" / "results.json"
 
     def args(self, **kw):
+        """The arguments of the `check` command for the fixture, with the given ones changed."""
         base = dict(
             root=str(self.root), only=None, update_list=False, jobs=2, timeout=30.0,
             qb64rust=[sys.executable, str(self.qb)], list=str(self.list), results=str(self.results), from_results=None,
@@ -287,6 +295,7 @@ class CheckTests(Base):
         return SimpleNamespace(**base)
 
     def write(self, repo: str, rel: str, text: str):
+        """Writes a file into a clone of the fixture, making its folders."""
         p = self.root / repo / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
@@ -419,6 +428,7 @@ class CheckTests(Base):
 
 class AuditTests(Base):
     def make(self, files, extra=None):
+        """A repository with one commit of the files; returns it and the commit."""
         remote = self.root / "x"
         remote.mkdir()
         git("init", "-q", cwd=remote)

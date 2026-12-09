@@ -20,7 +20,6 @@ the `DIVERGENCES-QB64PE.md` row and the commit.
 
 | Commit | What it does | `SOMEDAY.md` row | Reviewed |
 |---|---|---|---|
-| `6e5b92657` | Backgrounds 8 to 15 in `SCREEN 0` with `_BLINK OFF` | The `SCREEN 0` row | 2026-11-13 |
 | `50c371e13` | Thread safety in the audio engine, libxmp-lite and QOA updated, a `_FULLSCREEN` fix (pull request 800) | D-062's row for the audio part (one line of it taken); the `_FULLSCREEN` row | 2026-11-13 |
 | `acf8ade9c`, `1ad362bd0`, `c57ea8e0b`, `75915083e`, `7e4f0439a`, `021c0fdb8`, `65aaf24fb` | Window sizing and scaling by the display scale, `_SCALEDWIDTH` and `_SCALEDHEIGHT` as the framebuffer's size, fractional `_MOUSEMOVE` (pull request 786) | The display-scale row | 2026-11-13 |
 | `8288757ca`, `56171415c` | `_SEAMLESS` in `CIRCLE` and `LINE` | "Deferred QB64pe features" | 2026-11-13 |

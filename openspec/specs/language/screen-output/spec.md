@@ -295,6 +295,11 @@ the old compiler's program gives it. The forms the old compiler rejects SHALL be
 - **WHEN** a screen program runs `_BLINK OFF: COLOR 20, 1: PRINT "x"`
 - **THEN** its screen state equals the old compiler's
 
+#### Scenario: A bright background with blinking off
+- **WHEN** a `SCREEN 0` program runs `_BLINK OFF: COLOR 7, 12`, then `PRINT`, `CLS` or a `PRINT` that scrolls
+- **THEN** the attribute byte written has background 12, as QB64pe's commit `6e5b92657` gives it, where the
+  old compiler keeps background 4 (`DIVERGENCES-QB64PE.md` D-093, `verification\v87_a1_blink_off_bright_background`)
+
 #### Scenario: The image on display
 - **WHEN** a program prints `_DISPLAY = 0` in screen 0 and `_DISPLAY = _DEST` after `SCREEN _NEWIMAGE(64, 48, 32)`
 - **THEN** it prints what the old compiler's program prints

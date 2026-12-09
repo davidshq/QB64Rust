@@ -61,6 +61,8 @@ SHIFT_SCAN_CODE = 0x2A
 
 
 class KEY_EVENT_RECORD(ctypes.Structure):
+    """The Win32 KEY_EVENT_RECORD structure."""
+
     _fields_ = [
         ("bKeyDown", wintypes.BOOL),
         ("wRepeatCount", wintypes.WORD),
@@ -72,14 +74,20 @@ class KEY_EVENT_RECORD(ctypes.Structure):
 
 
 class INPUT_RECORD_EVENT(ctypes.Union):
+    """The Win32 INPUT_RECORD's event union, with only its key event."""
+
     _fields_ = [("KeyEvent", KEY_EVENT_RECORD), ("pad", ctypes.c_byte * 16)]
 
 
 class INPUT_RECORD(ctypes.Structure):
+    """The Win32 INPUT_RECORD structure."""
+
     _fields_ = [("EventType", wintypes.WORD), ("Event", INPUT_RECORD_EVENT)]
 
 
 class STARTUPINFOW(ctypes.Structure):
+    """The Win32 STARTUPINFOW structure."""
+
     _fields_ = [
         ("cb", wintypes.DWORD),
         ("lpReserved", wintypes.LPWSTR),
@@ -103,6 +111,8 @@ class STARTUPINFOW(ctypes.Structure):
 
 
 class PROCESS_INFORMATION(ctypes.Structure):
+    """The Win32 PROCESS_INFORMATION structure."""
+
     _fields_ = [
         ("hProcess", wintypes.HANDLE),
         ("hThread", wintypes.HANDLE),
@@ -143,6 +153,8 @@ class DesktopProcess:
     """The program started on a hidden desktop, with the part of Popen's interface main uses."""
 
     def __init__(self, k32, exe: str, stdin: int):
+        """Creates a hidden desktop named after this process and starts the program on it, with
+        `stdin` as its standard input."""
         u32 = ctypes.WinDLL("user32", use_last_error=True)
         u32.CreateDesktopW.restype = wintypes.HANDLE
         u32.CreateDesktopW.argtypes = [
@@ -208,6 +220,8 @@ class DesktopProcess:
         self.process = pi.hProcess
 
     def poll(self) -> int | None:
+        """The program's exit code, or None while it runs. The desktop is closed when the program
+        has ended."""
         ended = self.k32.WaitForSingleObject(self.process, 0) != WAIT_TIMEOUT
         if self.returncode is None and ended:
             code = wintypes.DWORD()
@@ -217,10 +231,13 @@ class DesktopProcess:
         return self.returncode
 
     def kill(self) -> None:
+        """Ends the program."""
         self.k32.TerminateProcess(self.process, 1)
 
 
 def main() -> int:
+    """Runs the program and presses Shift in its console until it exits; returns its exit code, or
+    125 when this helper fails."""
     args = sys.argv[1:]
     options = set()
     while args and args[0] in ("--hidden-desktop", "--no-keys"):

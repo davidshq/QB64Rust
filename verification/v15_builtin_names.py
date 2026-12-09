@@ -25,6 +25,8 @@ from names_common import HERE, compile_only, from_log, reserved_names, run
 
 
 def forms(seen):
+    """The forms of each name to try: lower case bare, with `&`, and with `$` for a built-in that
+    must be written with one."""
     out = []
     for name, musthave in sorted(seen.items()):
         low = name.lower()
@@ -49,6 +51,8 @@ def classify(form: str, printed: str) -> str:
 
 
 def main():
+    """Compiles and runs a program for each form, or reads the log of an earlier run with
+    `--from-log`, and writes v15_builtin_names.txt."""
     if sys.argv[1] == "--from-log":
         results = list(from_log(Path(sys.argv[2]), classify).values())
     else:

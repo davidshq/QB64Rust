@@ -54,6 +54,9 @@ class Value:
 
 @dataclass
 class Entry:
+    """The values recorded for one variable: its name, type and procedure, its counts of stores, and
+    its lowest and highest values or its distinct values."""
+
     name: str
     type: str
     procedure: str | None
@@ -68,6 +71,7 @@ class Entry:
 
     @property
     def is_string(self) -> bool:
+        """Whether the variable is a string."""
         return self.type.startswith("STRING")
 
 
@@ -191,6 +195,7 @@ class Trace:
 
 
 def count(sites: dict[tuple, Site], key: tuple, n: int) -> None:
+    """Adds `n` to the count of the site with the key, making the site when it is new."""
     site = sites.setdefault(key, Site(key[0], key[1], 0))
     site.count += n
 
@@ -295,10 +300,13 @@ def by_count(entry: Entry) -> list[Value]:
 
 
 def times(n: int) -> str:
+    """The count as "1 time" or "n times"."""
     return "1 time" if n == 1 else f"{n} times"
 
 
 def report(trace: Trace, var: str | None = None) -> str:
+    """The trace as text: for each variable (or only those named `var`), its counts, range and
+    values, then the stores at an address."""
     out = [
         f"{trace.records} record(s) of {trace.main.name}",
         "A variable's starting value (0 or an empty string) is not a store and is not listed.",
@@ -411,6 +419,7 @@ def main_file(records: list[Path], program: Path | None) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Merges the record files and prints the report, as text or JSON."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

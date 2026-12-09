@@ -12,10 +12,12 @@ import gl_table
 
 
 def constants(text):
+    """The constants that a scan of the gl.h text finds."""
     return gl_table.scan(text)[0]
 
 
 def routine(line):
+    """The routine read from one line of gl.h; fails when the line is not one."""
     r = gl_table.read_routine(line)
     assert r is not None, line
     return r

@@ -28,6 +28,7 @@ def call(function: str, platform: str, env: dict):
 
 
 def candidates(platform: str, env: dict) -> list[str]:
+    """The places where the launcher looks for Chrome on the platform with the environment."""
     return call("chromeCandidates", platform, env)
 
 

@@ -47,12 +47,14 @@ class Fixture(unittest.TestCase):
         return path
 
     def merged(self, *paths: Path) -> tr.Trace:
+        """The record files merged into the trace of the fixture's program."""
         t = tr.Trace(self.main)
         for p in paths:
             t.add(p)
         return t
 
     def run_main(self, *argv: str) -> tuple[int, str, str]:
+        """Runs `main` on the fixture's program; returns its exit code, stdout and stderr."""
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             rc = tr.main([*argv, "--program", str(self.main)])

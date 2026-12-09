@@ -64,22 +64,26 @@ FORBIDDEN_FOLDERS = ("c_compiler", "bundle")
 
 
 class PackageError(Exception):
-    pass
+    """A download that cannot be written, with the reason."""
 
 
 def download_name(version, platform="win-x64"):
+    """The file name of the download for the version and platform."""
     return PLATFORMS[platform][2].format(f"qb64rust-{platform}-{version}")
 
 
 def zip_name(version):
+    """The file name of the Windows download for the version."""
     return download_name(version, "win-x64")
 
 
 def top_folder(version):
+    """The name of the download's single top folder."""
     return f"qb64rust-{version}"
 
 
 def binary_name(platform):
+    """The file name of the compiler on the platform."""
     return PLATFORMS[platform][1]
 
 
@@ -243,6 +247,8 @@ def check(path, licences=True):
 
 
 def main(argv=None):
+    """Writes the download for the platform with `--out`, or checks a download with `--check`;
+    returns 1 on a problem."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--out", type=pathlib.Path)

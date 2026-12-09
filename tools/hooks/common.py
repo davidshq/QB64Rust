@@ -16,6 +16,7 @@ ROOT = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().par
 
 
 def read_input() -> dict:
+    """The hook's JSON input from stdin, or an empty dict when it cannot be read."""
     try:
         return json.load(sys.stdin)
     except (json.JSONDecodeError, OSError):

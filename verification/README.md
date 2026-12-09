@@ -890,6 +890,12 @@ block, which ends the program.
   changes `n`, and `bump_it((n))` does not; `b8`, its twin. `c1`: list and map operations as statements with
   parentheses, also through an item, and `Clear()` and `Clear`, reviewed against spec `language/collections`
   (no twin: QB64pe has no lists).
+- `v87*`: QB64pe's fixes after the reference, taken as libqb edits, as `v76` (2026-12-08,
+  `DIVERGENCES-QB64PE.md` D-093). Each is judged by our output in `tests\verification\diverged\`. `a1`: in
+  `SCREEN 0` with `_BLINK OFF`, QB64pe's `COLOR 7, 12` writes the attribute 71 (background 4) and
+  `_BACKGROUNDCOLOR` gives 4; the same after `CLS` (30 for `COLOR 14, 9`) and on the line a scroll clears (87
+  for `COLOR 7, 13`). This compiler writes 199 and `_BACKGROUNDCOLOR` gives 12, then 158 after `CLS` and 215
+  on the scrolled line. In both, `COLOR 20, 1` gives 148, and with `_BLINK ON` `COLOR 7, 12` gives 71.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see
