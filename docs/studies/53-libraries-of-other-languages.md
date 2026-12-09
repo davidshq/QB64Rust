@@ -14,7 +14,7 @@ The companion note is `..\language-history\notes\basicifying-an-existing-languag
 question: whether to drop BASIC and restrict an existing language. Its answer is to keep BASIC and borrow other
 languages' libraries, which is what this study looks at.
 
-**Sources.** All read on 2026-11-17 through a fetch tool's extract (`CLAUDE.md` working rule 17). §9 lists what
+**Sources.** All read on 2026-11-17 through a fetch tool's extract (`AGENTS.md` working rule 17). §9 lists what
 was not checked.
 
 - **QB64Rust**: `docs\reference\entries\declare-library.md`, `docs\reference\chapters\external-libraries.md`,
@@ -214,7 +214,7 @@ The npm figure is the registry database's document count, which may count more t
 
 ## 6. Which are most valuable
 
-This ranking is Claude's judgment from §3 to §5. Effort is counted in Claude's time (`CLAUDE.md` working rule 4),
+This ranking is Claude's judgment from §3 to §5. Effort is counted in Claude's time (`AGENTS.md` working rule 4),
 so what weighs is the cost that stays, the risk, and the user's time.
 
 1. **Stronger C interop.** Every bridge in §3.2 is a C library, and every language in §3.1 is reached through

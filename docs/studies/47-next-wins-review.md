@@ -2,14 +2,14 @@
 
 Written 2026-11-09, in answer to the user's question "What are the next big wins? What are the big gaps in
 what we offer compared to QB64pe, to other modern BASIC languages, to FreeBASIC, and to other modern languages
-generally?". It is a review, so it stays active until the user has answered it (`CLAUDE.md` working rule 7).
+generally?". It is a review, so it stays active until the user has answered it (`AGENTS.md` working rule 7).
 Nothing here is decided. Its finished parts (§2, §7, answered questions, closed gaps) moved to
 `archive\47-next-wins-review-completed.md`.
 
 **Sources.** The state of the project comes from `STATUS.md`, `ROADMAP.md` (deleted 2026-11-28), `DECISIONS.md`, `SOMEDAY.md`, `DIVERGENCES-QB64PE.md`,
 `UPSTREAM.md`, `MANUAL.md`, `vscode\README.md`, `crates\README.md` and the merged specs under `openspec\specs\`.
 What FreeBASIC, the other BASICs and the modern languages offer comes from Claude's general knowledge, not from a
-search or from reading their sources (FreeBASIC's clone is reference only, `CLAUDE.md` working rule 3). Study
+search or from reading their sources (FreeBASIC's clone is reference only, `AGENTS.md` working rule 3). Study
 `43` is the earlier answer on modern languages' tools; its lints are built since (`DECISIONS.md` 2026-11-06).
 
 Two measurements made for this review, on the host, release build at `ae2b5a2b`:
@@ -26,7 +26,7 @@ Two measurements made for this review, on the host, release build at `ae2b5a2b`:
   QB64pe's own tests pass at 401 of 404, and 4,592 verification programs are on `pass.list`. What is left is
   edge forms, each a row of `SOMEDAY.md` "Deferred QB64pe features".
 - The goal is wider now: a modern general-purpose language that competes with Go, C#, JavaScript and C++
-  (user, `DECISIONS.md` 2026-12-05). New work is not held to QB64pe compatibility (`CLAUDE.md` working rule
+  (user, `DECISIONS.md` 2026-12-05). New work is not held to QB64pe compatibility (`AGENTS.md` working rule
   20). An old program keeps QB64pe's behavior when built without the modern settings.
 - The language moves forward through extensions, each turned on per file with `$EXTENSIONS` or in
   `qb64rust.toml`, or all at once with `edition = "next"`. Built: `ENUM` (released in 0.5.0), and in 0.6.0

@@ -1,6 +1,6 @@
 # Rules: documents, what is read when, and when the paperwork is done
 
-Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number. What
+Part of the project rules. `AGENTS.md` imports this file; the number is its working rule's number. What
 happens at a merge into `main` (the version, the review of QB64pe's new commits, the release) is in the
 skill `release`, `.claude\skills\release\SKILL.md`.
 
@@ -9,7 +9,7 @@ skill `release`, `.claude\skills\release\SKILL.md`.
      task in hand needs, or when the user asks. It is not read to get oriented, and its files are never edited
      (paths inside them may be out of date). A study keeps its number when it is archived: a `studies\NN` that is
      not in `studies\` is in `studies\archive\`. A study is archived once its recommendations are all
-     decided and built, so that what came of it lives in `DECISIONS.md` or `CLAUDE.md`; a study of the
+     decided and built, so that what came of it lives in `DECISIONS.md` or `AGENTS.md`; a study of the
      old system stays active while a milestone still needs it, and a review stays active while the user has not
      answered it. *Why:* by 2026-10-18 `studies\` held 32 documents, two thirds of them reviews whose outcomes were
      already recorded elsewhere (user, 2026-10-18).

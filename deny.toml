@@ -1,5 +1,5 @@
 # `cargo deny check` (CI: `rust.yml`). The policy is in `crates\README.md` "Dependencies": crates for protocols and
-# test infrastructure only; no GPL code by way of a crate (rule 5 of `CLAUDE.md`).
+# test infrastructure only; no GPL code by way of a crate (rule 5 of `AGENTS.md`).
 
 [graph]
 all-features = false

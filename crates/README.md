@@ -333,7 +333,7 @@ panics on purpose, for the CLI test only.
 | 2 | `python tools\callsite\callsite.py --jobs 8` | The call-site check (`tools\callsite\README.md`): for each program of `tests\callsite`, the libqb call the new compiler writes for one built-in statement or function equals the old compiler's (`-z`, nothing built or run). The old compiler's C++ is kept per program in `target\callsite-cache`: with it filled the 2,650 programs take 32 to 42 s with `--jobs 8` (138 s with one job, 2026-10-31), and the old side of a program it lacks is written one at a time. Needs `qb64pe.exe` in the clone; also in CI. A new plain built-in comes in with a program here |
 | 2, at a merge into `main` | `python tools\diagnostics\old_wording.py`, then after a release build `--check` | The table of the old compiler's wording from recorded rejections, and every note on them equal to the recorded message (`tools\diagnostics\README.md`) |
 
-**When to run what** (`CLAUDE.md` working rule 6): `cargo test -p <crate>` while working; `just quick` before
+**When to run what** (`AGENTS.md` working rule 6): `cargo test -p <crate>` while working; `just quick` before
 handing over files to stage; `just full` in a worktree of the commit, and `just merge` there before a merge into `main`; `just check
 <target>` for one crate, suite, list or program (`tools\check\README.md`: the layers, what stands, the narrowing).
 A step's result stands while its inputs are unchanged, so a run repeats nothing a change did not reach; inside a
@@ -434,4 +434,4 @@ The policy (decided 2026-10-07):
   `thiserror`/`anyhow` (driver errors are messages), per-file test runners (`libtest-mimic`: the harnesses already
   name each failing file and share one run over all inputs).
 - `cargo-deny` comes with the first dependency that is not build- or dev-only (`studies\archive\21` item 7; added with the
-  language server, 2026-10-08); it also enforces working rule 3 of `CLAUDE.md` (no GPL code by way of a crate).
+  language server, 2026-10-08); it also enforces working rule 3 of `AGENTS.md` (no GPL code by way of a crate).

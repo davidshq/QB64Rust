@@ -1,6 +1,6 @@
 # Rules: testing
 
-Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number.
+Part of the project rules. `AGENTS.md` imports this file; the number is its working rule's number.
 
 6. **Testing.** Run `cargo test -p <crate>` on what you touched while working. Run `just quick` in the background
    before handing over files to stage, and say what ran, what stood and why. `just full` runs in a worktree of the

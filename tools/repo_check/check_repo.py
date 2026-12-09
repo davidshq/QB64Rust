@@ -1,4 +1,4 @@
-"""Checks tracked files for two project rules (CLAUDE.md):
+"""Checks tracked files for two project rules (AGENTS.md):
 
 * Rule 2: nothing private goes into the repo. Flags full local paths (any drive path such as C:\\Users\\... or
   D:\\work\\..., and /c/Users/..., /c/code/...), home folders (/home/<name>/, /Users/<name>/), temp folders
@@ -8,7 +8,7 @@
 
 Files marked -text in .gitattributes (recorded program output, byte-exact test programs), other recorded
 output (RECORDED below) and binary files are not checked for control bytes; every file is checked for paths. A line that must show such a path as an example
-(as CLAUDE.md does) is allowed by ALLOWED below, by file and text.
+(as AGENTS.md does) is allowed by ALLOWED below, by file and text.
 
 Usage: python tools/repo_check/check_repo.py [--untracked]   (from anywhere in the repo; exit status 1 on
 findings; --untracked also checks new files that are not staged yet, unless git ignores them)
@@ -31,7 +31,7 @@ PATH_PATTERNS = [
 # made up to not exist; GitHub's runner folder (public); and the compiler-discovery unit tests, which are about
 # made-up paths (C:\qb, /home/u/proj).
 ALLOWED = [
-    ("CLAUDE.md", rb"o full local paths"),  # "No" or "no": the rule's line may start either way
+    ("AGENTS.md", rb"o full local paths"),  # "No" or "no": the rule's line may start either way
     ("tools/repo_check/check_repo.py", rb""),
     ("*", rb"does\\not\\exist"),
     ("*", rb"does/not/exist"),
@@ -143,7 +143,7 @@ def main() -> int:
     root = git("rev-parse", "--show-toplevel").decode().strip()
     listing = ["ls-files", "-z"]
     if "--untracked" in sys.argv[1:]:
-        # Also new files not yet staged (and not ignored), to check them before staging (CLAUDE.md rule 2).
+        # Also new files not yet staged (and not ignored), to check them before staging (AGENTS.md rule 2).
         listing += ["--cached", "--others", "--exclude-standard"]
     paths = [p for p in git(*listing, cwd=root).decode().split("\0") if p and not third_party(p)]
     skip_bytes = unchecked_text(root, paths) if paths else set()

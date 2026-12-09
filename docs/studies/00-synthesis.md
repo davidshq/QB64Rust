@@ -3,14 +3,14 @@
 The one-page entry point to this folder. It summarises every study, the decisions, the plan, what was
 measured, and what is still open. Details live in the numbered documents; each section points to them. 
 Sections or parts moved out of this file (§5, §7 and §13 whole) are in `archive\00-synthesis-completed.md`, under the same headings.
-Closed documents live in `archive\` and are read only when needed (`CLAUDE.md` working rule 7): 
+Closed documents live in `archive\` and are read only when needed (`AGENTS.md` working rule 7): 
 - the reviews of other repositories (`11`–`14`, conclusions in §11 here) and, 
 - the reviews and plans whose outcomes are decided and built (`07`, `08`, `15`, `17`–`40`, `42`–`44`), and
 - the studies of the old compiler that no milestone needs now (`01`, `02`, `04`, `05`, `06`, `09`, `10`, `16`).
 
 Tree studied: `..\QB64pe`, HEAD `16f629784e`,
 `Version$ = "4.7.0-GLFW"` (upstream QB64pe `main`).
-Current phase and next steps: `STATUS.md`. Rules: `CLAUDE.md`. Decision log: `DECISIONS.md`.
+Current phase and next steps: `STATUS.md`. Rules: `AGENTS.md`. Decision log: `DECISIONS.md`.
 
 ## 1. Decisions
 
@@ -131,7 +131,7 @@ its source.
 Moved whole to `studies\archive\00-synthesis-completed.md` on 2026-11-09, under this heading. It holds the measured
 facts of the families up to `v45`, closed to new facts since 2026-10-18; a later family's facts are its
 recorded output and its line in `verification\README.md`. Code comments that cite `studies\00` §5 mean that
-archived section (`CLAUDE.md` working rule 7).
+archived section (`AGENTS.md` working rule 7).
 
 ## 6. Bug-compatibility choices (all decided)
 
@@ -225,13 +225,13 @@ re-enter).
 ## 10. Testing position
 
 How the new compiler is tested, tier by tier: `crates\README.md`; each test set and its counts: its `tests\*\README.md`; 
-- when each run happens: `CLAUDE.md` working rule 6; 
+- when each run happens: `AGENTS.md` working rule 6; 
 - the old compiler's baseline: `baselines\README.md`; 
 - the runner and how it runs the old compiler's programs (`QB64PE_NOPROMPT=y`, fatal errors read from the output): `tools\legacy_tests\README.md`. The position as written on 2026-10-03, with the plan of R11's test layers, is in `studies\archive\00-synthesis-completed.md`.
 
 ## 11. Other repositories and sources: conclusions (reviews archived)
 
-What may be taken from other projects is `CLAUDE.md` working rule 3. The reviews behind these verdicts are closed and kept
+What may be taken from other projects is `AGENTS.md` working rule 3. The reviews behind these verdicts are closed and kept
 in `studies\archive\` (`11`–`14`, plus the measurement scripts); nothing in the active plan needs them.
 
 | Source | Conclusion |
@@ -270,6 +270,6 @@ Kept in one place, `STATUS.md`.
 | `60` | Weaker ways and better ones, for the reference's pages (2026-12-03): 42 candidate notes, 22 old words with a clearer way (`GOSUB` → `SUB`, `FIELD` → `TYPE` with `GET`, `PCOPY` → `_DISPLAY`) and 20 traps (`INPUT` splits at commas, `RND` without `RANDOMIZE`, `INT(x + 0.5)`), each with its source page or marked as needing a probe program; nothing built; questions for the user in §6, among them whether a note may name a better way that needs an extension |
 | `61` | A playground, running programs in a web page (2026-12-04): six options for the user to choose among, an interpreter of the IR in Rust built once with libqb's wasm build, WebAssembly emitted from the IR, QBJS's JavaScript way, the C++ compiler in the page, examples built ahead of time, and compiling on a server, with the front end in the page as an addition to any; a measured build cost (Rust's standard library links into a threaded Emscripten module only with `-Zbuild-std`); a wasm build takes 3.5 to 4.4 s and is 0.8 to 1.4 MB; what generated C++ uses of libqb (93 functions, 10 header functions, 2 macros, about 80 globals in five programs); the interpreter's steps: the front end in the page, then a spike on the 22 programs of the wasm slice; nothing built; questions for the user in §7, open |
 | `62` | Modules, Unicode strings and collections, one design (2026-12-04): everything is a value (lists and maps copied on assignment, never null); one string type of bytes with UTF-8 literals and character functions in a `Text` module; one text encoding per program, code page 437 by default; `LIST OF` and `MAP OF` as built-in types, maps in insertion order; a module is one file with `MODULE` and an `EXPORT` list, names always written `Module.Name`; the dot's order of lookup; build order modules, collections, then strings in three stages, decided 2026-12-06. Modules (`MODULES`) and lists and maps (`COLLECTIONS`) are built, and their designs and the questions are in `archive\62-modules-strings-collections-completed.md`; Unicode strings, stage 1, is planned as the OpenSpec change `utf8-strings` (2026-12-09) |
-| `archive\` | Closed documents, read only when needed (`CLAUDE.md` working rule 7); what each holds: `archive\README.md`. Among them: the old compiler's front end (`01`), code generation (`02`), the rest of the IDE and debugger (`04`), its build (`05`), the reviews and studies `35`–`40`, the closed study gaps (`10`: DIM family, PRINT/INPUT/WRITE, built-in table), FreeBASIC (`16`), VS Code parity (`06`: the IDE's features mapped to LSP, DAP, tasks and settings; what is left is in `SOMEDAY.md`), the first expert panel (`07`, its R1–R13 summed up in §2), the claims checked in M0 (`09`), the extension's testing and practices (`17`, `18`), the prior art of `value-trace` (`42`), the modern languages' tools (`43`, its open items in `47` §6), the QB64 projects on GitHub (`44`), the process-reset proposal (`41`, its P5–P7 postponed), the release of 0.4.0 (`57`) and the QB64pe wiki against our reference (`58`) |
+| `archive\` | Closed documents, read only when needed (`AGENTS.md` working rule 7); what each holds: `archive\README.md`. Among them: the old compiler's front end (`01`), code generation (`02`), the rest of the IDE and debugger (`04`), its build (`05`), the reviews and studies `35`–`40`, the closed study gaps (`10`: DIM family, PRINT/INPUT/WRITE, built-in table), FreeBASIC (`16`), VS Code parity (`06`: the IDE's features mapped to LSP, DAP, tasks and settings; what is left is in `SOMEDAY.md`), the first expert panel (`07`, its R1–R13 summed up in §2), the claims checked in M0 (`09`), the extension's testing and practices (`17`, `18`), the prior art of `value-trace` (`42`), the modern languages' tools (`43`, its open items in `47` §6), the QB64 projects on GitHub (`44`), the process-reset proposal (`41`, its P5–P7 postponed), the release of 0.4.0 (`57`) and the QB64pe wiki against our reference (`58`) |
 
 Decisions taken on the basis of these documents are logged in `DECISIONS.md`.

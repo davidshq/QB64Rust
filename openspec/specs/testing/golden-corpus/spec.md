@@ -17,7 +17,7 @@ SHALL have a `SOURCE.md` naming where its programs came from, the source commit 
 
 #### Scenario: Program from QB64Fresh
 - **WHEN** a reader opens `tests/corpus/runtime_comparison/SOURCE.md`
-- **THEN** it names QB64Fresh's `tests/runtime_comparison/` at commit `85e6df8`, the MIT licence, `CLAUDE.md`
+- **THEN** it names QB64Fresh's `tests/runtime_comparison/` at commit `85e6df8`, the MIT licence, `AGENTS.md`
   working rule 3, and the files that were not copied
 
 #### Scenario: Programs are unchanged copies
@@ -84,7 +84,7 @@ comparing and before recording.
 
 ### Requirement: Recorded files hold no local data
 Recorded `.output` and `.err` files SHALL contain no absolute local paths, user names or host names
-(`CLAUDE.md` rule 2), and SHALL be stored byte-exact by git (`-text` in `.gitattributes`).
+(`AGENTS.md` rule 2), and SHALL be stored byte-exact by git (`-text` in `.gitattributes`).
 
 #### Scenario: Machine-dependent value
 - **WHEN** `212_environ_dollar` prints the length of `PATH`, which differs between machines
@@ -278,7 +278,7 @@ that opens a port makes Windows Defender Firewall ask the user, and each new bui
 report such a program as SKIP, naming why. It SHALL run it when `QB64RUST_ALLOW_NETWORK=1` (set by `check` in the
 suites VM), when `CI=true`, and on Linux. `--check-list` and `--rejudge` SHALL count such a SKIP as neither a pass
 nor a failure. Every program of the corpus, `verification\` and the upstream copy that calls `_OPENHOST` or
-`_OPENCLIENT` SHALL have such a sidecar (`CLAUDE.md` working rule 6, 2026-11-05).
+`_OPENCLIENT` SHALL have such a sidecar (`AGENTS.md` working rule 6, 2026-11-05).
 
 #### Scenario: The slice list on the host
 - **WHEN** `just quick` runs the slice list on Windows

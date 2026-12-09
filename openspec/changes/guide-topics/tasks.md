@@ -1,6 +1,6 @@
 # Tasks
 
-Standing rules: CLAUDE.md. What this change does differently:
+Standing rules: AGENTS.md. What this change does differently:
 
 - Every program is written for the edition `next` and is not recorded with `qb64pe.exe` (user, 2026-12-08). Its
   recording is `qb64rust`'s own, and is accepted only after it is read (design 4). Each task that records a

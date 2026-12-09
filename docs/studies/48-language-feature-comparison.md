@@ -229,7 +229,7 @@ references to records the index `a` stays.
 
 Written 2026-11-16, from the user's question about the length of Civil War Strategy's tuning files and what a
 modern language would provide. Every claim about another language here was checked against the source
-named beside it (`CLAUDE.md` working rule 17). Nothing here is decided.
+named beside it (`AGENTS.md` working rule 17). Nothing here is decided.
 
 ### 7.1 The example
 

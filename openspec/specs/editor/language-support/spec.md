@@ -89,7 +89,7 @@ the QB64pe IDE turns them too.
 ### Requirement: Block snippets
 The extension SHALL contribute snippets for `SUB`, `FUNCTION`, `SELECT CASE`, `TYPE`, `FOR`, `DO … LOOP UNTIL`,
 `DO WHILE … LOOP`, a block `IF` and a block `IF` with `ELSE`, written with keywords in capitals. They are this
-project's own (`CLAUDE.md` working rule 3).
+project's own (`AGENTS.md` working rule 3).
 
 #### Scenario: Snippet compiles
 - **WHEN** every snippet is inserted with its placeholders as given

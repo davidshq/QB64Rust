@@ -5,11 +5,11 @@ description: The merge of a branch into main in QB64Rust, and the release it bri
 
 # The merge into `main` and its release
 
-The steps of a merge into `main`, in order. They are project rules, with the same standing as `CLAUDE.md`
+The steps of a merge into `main`, in order. They are project rules, with the same standing as `AGENTS.md`
 (working rule 7 points here). Each rule names who made it and when; a rule's longer reason is its row in
 `docs\DECISIONS.md`.
 
-All of `CLAUDE.md` still holds. In particular: the user stages and commits (human rule 1, Claude may ask
+All of `AGENTS.md` still holds. In particular: the user stages and commits (human rule 1, Claude may ask
 through the permission prompt), no Claude attribution in a commit or pull request (human rule 3), check what
 is staged every time (`docs\rules\git.md` rule 13), and large runs go in the suites VM
 (`docs\rules\testing.md`).

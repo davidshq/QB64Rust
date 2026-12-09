@@ -10,7 +10,7 @@ refuses a test run or holds a session (the close gate and the Stop hook went wit
 
 | Hook | When | Asks the user about | Refuses |
 |---|---|---|---|
-| `guard_tool.py` | before Bash, PowerShell, Write, Edit | staging, stashing, resetting (`git add`, `git stash`, `git reset`, `git restore --staged`, `git rm --cached`, `git commit -a`) | a plain `mv`/`rm`/`Move-Item`/`Remove-Item` of a tracked file (use `git mv`); a file written at the top of `target\` or under it outside `target\scratch\` and `target\check\`; any write under `..\QB64pe\`; in Bash only, text with a backslash in a heredoc's body, or in one command of a pipeline that is a `python -c`, `perl -e`, `printf` or `echo -e`, or a `sed` or `awk` that writes (`-i`, or a redirect into a file) (`CLAUDE.md` working rule 5) |
+| `guard_tool.py` | before Bash, PowerShell, Write, Edit | staging, stashing, resetting (`git add`, `git stash`, `git reset`, `git restore --staged`, `git rm --cached`, `git commit -a`) | a plain `mv`/`rm`/`Move-Item`/`Remove-Item` of a tracked file (use `git mv`); a file written at the top of `target\` or under it outside `target\scratch\` and `target\check\`; any write under `..\QB64pe\`; in Bash only, text with a backslash in a heredoc's body, or in one command of a pipeline that is a `python -c`, `perl -e`, `printf` or `echo -e`, or a `sed` or `awk` that writes (`-i`, or a redirect into a file) (`AGENTS.md` working rule 5) |
 
 `common.py` holds what a hook needs: the repo root (`CLAUDE_PROJECT_DIR`), reading the input, refusing, asking.
 

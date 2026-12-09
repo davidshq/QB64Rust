@@ -4,7 +4,7 @@
 Asked (Claude Code's permission prompt, so the user allows or declines that one call):
 
 - Bash / PowerShell: staging and stashing (`git add`, `git rm --cached`, `git reset`, `git restore --staged`,
-  `git stash`, `git commit -a`/`-am`/`--all`) (CLAUDE.md human rule 1).
+  `git stash`, `git commit -a`/`-am`/`--all`) (AGENTS.md human rule 1).
 
 Refused (exit 2, the reason sent to Claude):
 
@@ -13,7 +13,7 @@ Refused (exit 2, the reason sent to Claude):
   `target\\scratch\\`).
 - Bash only: text with a backslash in a heredoc's body, or in a command that runs an inline script or makes
   text (`python -c`, `perl -e`, `printf`, `echo -e`) or writes with `sed` or `awk` (`-i`, or a redirect into
-  a file) (CLAUDE.md working rule 5). The backslash must be in that same command of a pipeline.
+  a file) (AGENTS.md working rule 5). The backslash must be in that same command of a pipeline.
 - Write / Edit: a file at the top of `target\\` or under it outside `target\\scratch\\` and `target\\check\\`;
   any file under the read-only reference clone `..\\QB64pe\\`.
 
@@ -45,7 +45,7 @@ TARGET_ROOT_WRITE = re.compile(
     r">{1,2}\s*\"?(?:\./)?target[\\/](?![\\/])([^\\/\s\"]+)\"?(?=\s|$)", re.MULTILINE
 )
 TARGET_ALLOWED = ("scratch", "check")
-# Text with backslashes given to Bash (CLAUDE.md working rule 5): a heredoc's body, or the
+# Text with backslashes given to Bash (AGENTS.md working rule 5): a heredoc's body, or the
 # argument of an inline script or an editing command. Bash's tool collapses "\\" to "\", and
 # Python then reads "\1", "\v" or "\r" as control characters. Each is looked for in one command
 # of a pipeline or list (`segments`), with the backslash in that same command.
@@ -119,7 +119,7 @@ def check_staging(cmd: str) -> str | None:
     """The reason to ask the user before a shell command that stages, stashes or resets, or None."""
     if STAGING.search(cmd):
         return (
-            "tools/hooks/guard_tool.py: this command stages, stashes or resets, which is the user's (CLAUDE.md "
+            "tools/hooks/guard_tool.py: this command stages, stashes or resets, which is the user's (AGENTS.md "
             "human rule 1). Allow it only if you asked for it for this command."
         )
     return None
@@ -149,7 +149,7 @@ def check_backslashes(cmd: str) -> str | None:
     if heredoc or any(passes_backslash_text(s) for s in segments(rest)):
         return (
             "Refused by tools/hooks/guard_tool.py: text with a backslash goes through the Write or Edit tool or "
-            "a script file, never through a heredoc, python -c, sed, printf or awk in Bash (CLAUDE.md working "
+            "a script file, never through a heredoc, python -c, sed, printf or awk in Bash (AGENTS.md working "
             "rule 5). Write the script or text to a file under a scratch folder, then run that file."
         )
     return None
@@ -166,7 +166,7 @@ def check_path(file_path: str) -> str | None:
         return None
     clone = (ROOT.parent / "QB64pe").resolve()
     if clone in p.parents:
-        return "Refused by tools/hooks/guard_tool.py: ../QB64pe is the read-only reference clone (CLAUDE.md working rule 2)."
+        return "Refused by tools/hooks/guard_tool.py: ../QB64pe is the read-only reference clone (AGENTS.md working rule 2)."
     target = (ROOT / "target").resolve()
     if target in p.parents:
         rel = p.relative_to(target).parts

@@ -25,7 +25,7 @@
 #           `suite` with --platform wasm and those arguments.
 #
 # The artifact holds the logs and the files. Before a file from it goes into the repository, it is scanned for the
-# runner's home folder and host name (CLAUDE.md, human rule 2).
+# runner's home folder and host name (AGENTS.md, human rule 2).
 name: macOS suites
 
 on:

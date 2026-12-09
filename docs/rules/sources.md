@@ -1,6 +1,6 @@
 # Rules: where a claim comes from
 
-Part of the project rules. `CLAUDE.md` imports this file; the numbers are its working rules' numbers.
+Part of the project rules. `AGENTS.md` imports this file; the numbers are its working rules' numbers.
 
 15. **What Claude wrote is not the user's ruling, and a rule in the way is asked about** (user, 2026-11-13).
     - Before giving a record as a reason, check who decided it. A line marked `(user, date)` is the user's.

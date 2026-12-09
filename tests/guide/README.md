@@ -32,5 +32,5 @@ A tutorial program does not read a `.stdin` file. A program whose standard input
 "Press any key to continue" (`tools\legacy_tests\README.md`), and a tutorial program ends with `END` until chapter
 6 introduces `SYSTEM`.
 
-A run of more than about 20 recipes goes to the suites VM: `just check guide-recipes --where vm` (`CLAUDE.md`
+A run of more than about 20 recipes goes to the suites VM: `just check guide-recipes --where vm` (`AGENTS.md`
 working rule 6).

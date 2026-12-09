@@ -73,7 +73,7 @@ Node's standard library only.
 
 ## Where it may run
 
-On the host, also for a large run such as the whole `screen\` corpus (`CLAUDE.md` working rule 6; user,
+On the host, also for a large run such as the whole `screen\` corpus (`AGENTS.md` working rule 6; user,
 2026-11-21): it opens no window and no port. The suites VM has no Chrome, so a wasm run there builds each window
 program and skips it, with the detail `BROWSER_SKIP` of `run_legacy_tests.py`. The runner asks
 `browser.mjs --find-chrome` once a run whether a Chrome is found.

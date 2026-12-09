@@ -148,7 +148,7 @@ if ($Emsdk) {
     $Emsdk = $Emsdk.TrimEnd('\')
     $versionFile = Join-Path $Emsdk 'upstream\emscripten\emscripten-version.txt'
     if (-not (Test-Path -LiteralPath $versionFile)) {
-        Refuse "there is no Emscripten SDK at $Emsdk (CLAUDE.md, 'Where things live': ..\emsdk)."
+        Refuse "there is no Emscripten SDK at $Emsdk (AGENTS.md, 'Where things live': ..\emsdk)."
     }
     if ((Split-Path $Emsdk) -ne $parent) {
         Refuse "the Emscripten SDK ($Emsdk) must be beside the tree, in $parent, for the VM to have it at that path."

@@ -286,7 +286,7 @@ text by hand, and nothing compares it. In the guide, every shown output is compa
   each after a `>` prompt, and the text below them, in one `text` block.
 - Transcripts are recorded and compared on Windows. A path in a transcript is relative to the program's folder.
   The test fails for a transcript that holds a drive letter or a path above that folder, so no local path
-  reaches the repo (`CLAUDE.md`, human rule 2).
+  reaches the repo (`AGENTS.md`, human rule 2).
 
 *Alternative: show tool output by hand, as `MANUAL.md` does.* It costs nothing now. But a message's words can change with any change
 to the compiler, and a guide whose reader compares their screen with the page should not show old words.
@@ -309,7 +309,7 @@ This mechanism is small and general: a later change can use it for `MANUAL.md`. 
 | `SHELL _HIDE` output can go to a file | Not in these six guides. It stays in `studies\59` §2 for a later guide |
 
 A fact a guide needs that the reference lacks goes into the reference's page first, with its source, then
-`reference.py render` (`CLAUDE.md` working rule 16). The compiler/languages role expects the keyboard guide to
+`reference.py render` (`AGENTS.md` working rule 16). The compiler/languages role expects the keyboard guide to
 find some: what `_KEYHIT` gives for a key that also writes to `INKEY$`'s buffer, and what `_KEYDOWN` takes as a
 code.
 

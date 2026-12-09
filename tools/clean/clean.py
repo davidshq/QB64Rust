@@ -20,7 +20,7 @@ What it does, in order:
    existed, one cache reached 154 GB.
 6. target/pass-cache/, the pass cache keyed on the executable: removed (superseded by target/pass-cache-2;
    OpenSpec change testing-reset). target/pass-cache-2/ and target/check/ stay.
-7. target/claude-*/: the build folders sessions make so as not to lock target/debug (CLAUDE.md, rule 6).
+7. target/claude-*/: the build folders sessions make so as not to lock target/debug (AGENTS.md, rule 6).
    One not written to for SESSION_DAYS days is removed, unless a program in it is running.
 8. Any other folder directly under target/ that is not in PROTECTED and not cargo's own: removed when not
    written to for KEEP_DAYS days. These are one-off probes and result folders that nothing reads again.

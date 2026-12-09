@@ -19,7 +19,7 @@ a program finds a standard module (after the project's own folders) are planned 
   (`tests\community\repos.toml`).
 - **QB64Rust's words**: the language reference (`docs\reference\`).
 - **Other languages**: what Python, Go and Rust ship (§2) was checked on 2026-11-16 in their documentation
-  (`CLAUDE.md` working rule 17): Python's [library index](https://docs.python.org/3/library/index.html) and
+  (`AGENTS.md` working rule 17): Python's [library index](https://docs.python.org/3/library/index.html) and
   [built-in types](https://docs.python.org/3/library/stdtypes.html), Go's
   [standard packages](https://pkg.go.dev/std), Rust's [`std`](https://doc.rust-lang.org/std/index.html) (no JSON
   module, and `std::time` has no calendar dates), [`serde_json`](https://docs.rs/serde_json/latest/serde_json/)
@@ -36,7 +36,7 @@ the same gaps.
 
 | Need | Where it is today | Does QB64Rust have it? | Verdict |
 |---|---|---|---|
-| Run a command and capture its stdout, stderr and exit code | Pack: SpriggsySpriggs/PipeCom (Windows and POSIX) | No. `SHELL` cannot capture output, and on Windows it opens a console window (`CLAUDE.md` working rule 6 has the cost of that) | **Standard** |
+| Run a command and capture its stdout, stderr and exit code | Pack: SpriggsySpriggs/PipeCom (Windows and POSIX) | No. `SHELL` cannot capture output, and on Windows it opens a console window (`AGENTS.md` working rule 6 has the cost of that) | **Standard** |
 | Lists, maps, sets, queues, stacks | Pack: a740g/QBDS. Toolbox64: `DS/HashTable` (over C++ `unordered_map`). GJ_LIB: `ARR`, `DICT` | Lists and maps, yes: `LIST OF` and `MAP OF`, behind the extension `COLLECTIONS`. No sets, queues or stacks | **Standard**, as a language feature; lists and maps built |
 | JSON parse and write | Pack: MattKilgore/QB64pe-Json | No | **Standard** |
 | Dates and times: parts, formatting, timestamps | Pack: RhoSigma/QB-Time (`strftime`). Steve's Toolbox: Date Library | `DATE$`, `TIME$` and `TIMER` only | **Standard** |
@@ -73,7 +73,7 @@ the same gaps.
    each release, so its version always matches the compiler's.
 3. **Ship or fetch others' libraries.** `SOMEDAY.md` has a row for the extension to download a pinned release of
    the pack. All four collections are MIT, MIT-0 or public domain (Toolbox64's `external\` folder holds third-party
-   code under its own licenses). `CLAUDE.md` working rule 3 names none of them, so taking other authors' code in
+   code under its own licenses). `AGENTS.md` working rule 3 names none of them, so taking other authors' code in
    is the user's call.
 
 These can be combined: option 1 for lists, maps and process capture; option 2 for the rest; option 3 for what

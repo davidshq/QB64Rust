@@ -1,6 +1,6 @@
 # Tasks
 
-Standing rules: CLAUDE.md. As with `ENUM`, `MODULES` and `COLLECTIONS`, a UTF-8 program has no `qb64pe.exe`
+Standing rules: AGENTS.md. As with `ENUM`, `MODULES` and `COLLECTIONS`, a UTF-8 program has no `qb64pe.exe`
 output: it is judged by a reviewed output of our own, compared as bytes, and where one can be written by a
 twin (design D9).
 

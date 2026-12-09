@@ -5,7 +5,7 @@ extension or to add another extension. Part of BASIC is how easy and intuitive i
 100% easy and intuitive. I feel like maybe we need a side panel or a main panel or something? I'd like a panel of
 experts to consider what we might need and what it might look like. I'd like some mockups as well."
 
-It is a review, so it stays active until the user has answered §7 (`CLAUDE.md` working rule 7). Questions 1 to 4
+It is a review, so it stays active until the user has answered §7 (`AGENTS.md` working rule 7). Questions 1 to 4
 are answered; 5 to 8 are open (§7). The recommendations are the panel's, which Claude role-played; none is the user's
 ruling. The answered questions moved to `archive\55-editor-experience-completed.md` on 2026-11-29.
 
@@ -14,7 +14,7 @@ drawing of a VS Code window with numbered notes. They are drawings in HTML and C
 
 **Sources.** The extension as it is: `vscode\package.json`, `vscode\README.md`, `vscode\src\`. The open editor
 rows: `SOMEDAY.md`, "VS Code parity left". The old IDE: `..\QB64pe\source\ide\ide_methods.bas`. VS Code's
-documents, read on 2026-11-25 through a web search's extracts (`CLAUDE.md` working rule 17); §8 lists what was
+documents, read on 2026-11-25 through a web search's extracts (`AGENTS.md` working rule 17); §8 lists what was
 not checked.
 
 - [Contribution Points](https://code.visualstudio.com/api/references/contribution-points): view containers go in
@@ -126,7 +126,7 @@ with no panel at all and belong in the same change: snippets for the blocks, sig
 ## 4. The recommendation
 
 Build mockups 1, 2 and 3 as one OpenSpec change. It adds a mechanism and spans the extension, the language
-server and the reference tool, so it needs a design (`CLAUDE.md` working rule 11).
+server and the reference tool, so it needs a design (`AGENTS.md` working rule 11).
 
 1. The QB64 view container with four views: Program, SUBs and FUNCTIONs, Examples, Help.
 2. A Run button and the "OK" or first-error status in the status bar.

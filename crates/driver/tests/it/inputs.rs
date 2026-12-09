@@ -1368,7 +1368,7 @@ fn external_sidecars_mark_programs() {
 
 /// Every program of the corpus, `verification\` and the upstream copy that calls `_OPENHOST` or `_OPENCLIENT` has an
 /// `.external` sidecar starting `network:`. The runner skips those programs on a Windows host, because a program
-/// that opens a port makes Windows Defender Firewall ask the user (`CLAUDE.md` working rule 6, 2026-11-05). A missing
+/// that opens a port makes Windows Defender Firewall ask the user (`AGENTS.md` working rule 6, 2026-11-05). A missing
 /// sidecar would let one run there.
 #[test]
 fn network_programs_are_marked() {

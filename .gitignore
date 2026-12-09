@@ -34,7 +34,7 @@ __pycache__/
 /verification/*.dll
 /verification/*.so
 
-# QB64pe wiki cache: no licence stated, local reference only (CLAUDE.md)
+# QB64pe wiki cache: no licence stated, local reference only (AGENTS.md)
 /tools/wiki/cache/
 
 # VS Code extension

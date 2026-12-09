@@ -1,6 +1,6 @@
 # Reviews of upstream's new commits
 
-QB64pe's commits after the reference `16f629784e`, read at each merge into `main` (`CLAUDE.md` working rule 7,
+QB64pe's commits after the reference `16f629784e`, read at each merge into `main` (`AGENTS.md` working rule 7,
 `DECISIONS.md` 2026-11-12). Each commit gets one result:
 
 - **Same here:** this project already does what the commit does.

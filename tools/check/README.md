@@ -33,7 +33,7 @@ once a day (`target\check\clean.stamp`) and prints one line. It never removes wh
 
 **A run in a worktree.** `full` and `merge` run in a worktree of a commit, made beside the checkout
 (`git worktree add ../qb64rust-full HEAD`), where `..\QB64pe` and `..\qb45` are the same folders
-(`CLAUDE.md`, "Where things live"); elsewhere `check` refuses. For the next commit, `git checkout <commit>` in that
+(`AGENTS.md`, "Where things live"); elsewhere `check` refuses. For the next commit, `git checkout <commit>` in that
 worktree: what stands is not run again, where a new worktree builds from cold and runs every step. Its first plan
 hashes every file (some minutes); later plans read only what changed. The Linux steps run in the tree's own WSL
 copy (`~/qb64rust` for the checkout, `~/qb64rust-full` for the worktree; `tools\linux\copy.sh`), so each copy
@@ -103,7 +103,7 @@ restore per run, however many VM steps.
 - `community` checks the front end over the community repositories (`tests\community\README.md`). Their pinned
   clones are in `..\community`, fetched on the host with `tools\community\community.py fetch`. A run with the step
   also copies them to the VM (`suites.ps1 -Community`), again only when `heads.txt` changed. It fails when a
-  program on `tests\community\pass.list` fails, and it is a large run (`CLAUDE.md` working rule 6), so it goes to
+  program on `tests\community\pass.list` fails, and it is a large run (`AGENTS.md` working rule 6), so it goes to
   the VM.
 - `community-partial` is the same check over some repositories only, run as `check community/<name>[,<name>...]
   --where vm`: one `--only` per name, each a repository of `tests\community\repos.toml`. It runs only when named.
@@ -147,7 +147,7 @@ is denied". So before each cargo command on the host, `check` renames each such 
 file back to its own name, with its time, so that a command that builds nothing (`cargo fmt`, `cargo clippy`) does
 not leave the path empty for the programs started from it next. Cargo can replace the copy. The program goes on
 running from the renamed file. The next run deletes the renamed files whose program has ended. A bare `cargo test` does none of this
-(`CLAUDE.md` working rule 6, "A program left running comes from a build folder of its own").
+(`AGENTS.md` working rule 6, "A program left running comes from a build folder of its own").
 
 ## What stands
 

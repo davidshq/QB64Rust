@@ -19,6 +19,6 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --corpus-root tests
     --list tests\reference\pass.list --qb64 target\release\qb64rust.exe --results target\legacy-tests-reference
 ```
 
-A run of more than about 20 examples goes to the suites VM: `just check reference-examples --where vm` (`CLAUDE.md`
+A run of more than about 20 examples goes to the suites VM: `just check reference-examples --where vm` (`AGENTS.md`
 working rule 6). The editor reports an example's `$INCLUDE` as not found, because the included file is in the
 example's `.files` folder and is copied beside it only for the run.

@@ -1,6 +1,6 @@
 # Rules: when to use OpenSpec
 
-Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number.
+Part of the project rules. `AGENTS.md` imports this file; the number is its working rule's number.
 
 11. **OpenSpec is for changes that need a design** (user, 2026-11-02). Use an OpenSpec change when a change has
     an open design question, spans several crates or sessions, or adds a mechanism (a tool, a test kind, a
