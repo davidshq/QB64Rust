@@ -2,10 +2,10 @@
 
 Small programs that measure what the old compiler (`qb64pe.exe` at the reference clone's commit) does, each
 recorded with its output. The facts the families up to `v45` establish are written in `studies\archive\00-synthesis-completed.md` §5, which takes no
-new facts since 2026-10-18 (`CLAUDE.md` working rule 7): a later family's facts are its recorded output, and its
+new facts since 2026-10-18 (`AGENTS.md` working rule 7): a later family's facts are its recorded output, and its
 line here says what it shows. This file
-is the catalogue of the families, moved here from `CLAUDE.md`'s layout table on 2026-10-16 (`studies\archive\30` §2).
-A new family, or new numbers in one, gets a line here, not in `CLAUDE.md`.
+is the catalogue of the families, moved here from `AGENTS.md`'s layout table on 2026-10-16 (`studies\archive\30` §2).
+A new family, or new numbers in one, gets a line here, not in `AGENTS.md`.
 
 The new compiler is compared against these recordings by the same runner (`--suite verification` with
 `qb64rust`); what it is held to, the pass list and the known differences, is in `tests\verification\` (change
@@ -152,7 +152,7 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   every kind of loop (through `IF` and `SELECT`, the innermost loop, in a SUB and a FUNCTION, the tests of `LOOP
   WHILE`/`UNTIL` still run), `v47_b_devices` the device functions, `STICK` and `STRIG` with no game controller (the
   keyboard and the mouse are devices 1 and 2 with libqb's fixed counts; the error 5 cases; nothing that counts
-  controllers, `CLAUDE.md` working rule 8), `v47_c_dot_blanks` blanks around a dot after a plain name (a member
+  controllers, `AGENTS.md` working rule 8), `v47_c_dot_blanks` blanks around a dot after a plain name (a member
   array's element and bounds, a by-reference argument, nested members, plain dotted names), `v47_e01`, `e02` a
   relative `$EXEICON` and `$EMBED` name found under the compiler's folder (each names its file in a `.root`
   sidecar, which the runner puts there for the compile, `tools\legacy_tests\README.md`; the files in

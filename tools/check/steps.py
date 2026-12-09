@@ -661,7 +661,7 @@ STEPS: tuple[Step, ...] = (
     ),
     # The same over some repositories only, run as `check community/<name>[,<name>...]` (check.py,
     # `community_repos`), which adds one `--only` per name: what a change can touch, when a run of all of them would
-    # be far larger (CLAUDE.md working rule 4, a run's size). Its record and results are its own, so a pass never
+    # be far larger (AGENTS.md working rule 4, a run's size). Its record and results are its own, so a pass never
     # stands for `community`, and the whole run's results.json is left as it was.
     Step(
         "community-partial",
@@ -757,7 +757,7 @@ STEPS: tuple[Step, ...] = (
         vm_limit_floor=6 * 3600,
     ),
     # The programs named in tests/wasm/rerun.list, for the wasm platform in the VM: what a change can touch, or the
-    # failures of an earlier run, when the whole family is too large (CLAUDE.md working rule 4, a run's size). The
+    # failures of an earlier run, when the whole family is too large (AGENTS.md working rule 4, a run's size). The
     # list is empty in the repository; a run fills it in the working tree, and an empty list runs nothing.
     Step(
         "wasm-rerun",

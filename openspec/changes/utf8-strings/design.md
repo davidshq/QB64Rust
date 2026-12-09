@@ -11,7 +11,7 @@ Motivation: `proposal.md`, "Why". The user's rulings that bound the design:
   or the main file, code page 437 by default (3); new functions go into standard modules, and only what
   needs syntax becomes a word (9); strings are built in three stages after modules and lists (10).
 - The standard library is a set of modules shipped with the compiler and written here (2026-12-06).
-- New functionality is not held to QB64pe compatibility (2026-12-08, `CLAUDE.md` working rule 20).
+- New functionality is not held to QB64pe compatibility (2026-12-08, `AGENTS.md` working rule 20).
 
 `studies\62` says of itself that the rest of its string design is Claude's proposal: the warning at `CHR$`,
 the rule for invalid UTF-8 and the split into stages.

@@ -21,7 +21,7 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
 
 ## Next
 
-- **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `80161e090`
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `80161e090`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **Unicode strings, stage 1: the OpenSpec change `utf8-strings`** (`studies\62` §7) is built: UTF-8
   strings, `FOR EACH` over a string, the standard module `Text` and two lints. Its specs are synced into
