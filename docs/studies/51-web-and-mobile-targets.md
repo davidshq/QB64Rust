@@ -276,7 +276,7 @@ The steps W0 to W2 are built (M9, closed 2026-11-28); their rows are in the arch
 |---|---|---|---|
 | P1 | Web app manifest, touch as mouse, the key bar and its settings, the keyboard for `INPUT`, tested in Safari on iOS and Chrome on Android | Civil War Strategy playable on a phone from a link | One to two sessions, plus the user's time on real devices |
 | P2 | Trusted Web Activity packaging with Bubblewrap, as documentation and a template; Capacitor for iOS later, with a local server in the app (§7.1) | A store-ready Android package | One session, plus the user's store accounts |
-| P3 | Native Android, and iOS after macOS | — | Not estimated; decide after P1 |
+| P3 | Native Android and iOS | — | Not estimated; decide after P1 |
 
 ## 9. The panel
 
@@ -392,4 +392,5 @@ The web lookups of 2026-11-15 settled what sources could settle. They also found
   - whether each host of §6.3 sends `.wasm` as `application/wasm`, and whether `game.wasm` fits Cloudflare
     Pages' 25 MiB limit per file.
 
-  These belong to W2 and P1.
+  These belong to P1 and to the hosts of W2. W2 was checked by one upload to GitHub Pages only; no other host
+  and no Safari was tried (`docs\reference\chapters\wasm-target.md`).

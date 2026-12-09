@@ -2,7 +2,8 @@
 
 Parts of `studies\50-libraries-pack-and-standard-library.md` moved here on 2026-11-29, under the same
 headings. They are the two compiler bugs the study found, both fixed, and question 5 of §7, answered on
-2026-11-16. The active study keeps the collections, the design of §6 and questions 3 and 4. Read only when
+2026-11-16. Questions 3 and 4, answered on 2026-12-06, followed on 2026-12-09. The active study keeps the
+collections and the design of §6. Read only when
 needed (`CLAUDE.md` working rule 7).
 
 ## 2. What QB64Rust already does with the pack
@@ -41,6 +42,12 @@ when the compiler was started from the library root.
 
 ## 7. Questions for the user
 
+3. **Libraries:** build §6.4 step 1 (dependencies per project, pinned, of both kinds) as the next OpenSpec change in
+   this area? **Answered** (user, `DECISIONS.md` 2026-12-06): yes, after modules. Moved here on 2026-12-09.
+4. **The syntax:** keep `$USELIBRARY` and `$INCLUDE` as the ways to name a library, or add a new statement under
+   the extensions switch (for instance `IMPORT json`)? The recommendation was to keep them. **Answered** (user,
+   `DECISIONS.md` 2026-12-06): both. `$USELIBRARY` and `$INCLUDE` keep working, and `IMPORT` is the module's form,
+   built in the change `modules`. Moved here on 2026-12-09.
 5. **The corpus:** add QB64_GJ_LIB at its latest commit and Steve McNeill's Toolbox as community repositories of
    their own? **Answered** (user, 2026-11-16: "Yes"; `DECISIONS-SMALL.md` 2026-11-16). Both are in, with 40 and 9
    programs on the pass list (§3.2, §3.3).

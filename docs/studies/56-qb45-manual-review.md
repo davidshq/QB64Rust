@@ -93,7 +93,7 @@ bit; they would get a row only.
 | 28 | `PLAY(n)` | The number of notes left in the background queue, 0 in the foreground | The seconds of music queued (reference page of `PLAY`) | Documented |
 | 29 | `COLOR 1` in `SCREEN 2` and `SCREEN 11`; a background, `COLOR 1, 2`, in `SCREEN 12` and `SCREEN 13` | Error 5 for each. `SCREEN 1: COLOR 1, 0` is accepted | No error | Measured |
 | 30 | `WIDTH 60` and `WIDTH 100` in `SCREEN 0` | Error 5. `WIDTH 40` is accepted | No error | Measured |
-| 31 | `DATE$ =` and `TIME$ =` | Set the system clock | Change nothing (reference pages). Kept on purpose: a program should not reset the user's clock | Documented |
+| 31 | `DATE$ =` and `TIME$ =` | Set the system clock | Change nothing (reference pages). Kept on purpose: a program should not reset the user's clock; the lint `sets-clock` warns at each | Documented |
 | 32 | `SCREEN 3` (Hercules) and `SCREEN 4` (Olivetti) | Modes | Error 5 | Documented |
 
 Row 12 (`COMMAND$`) is not measured: `qb45.py` runs a program with no arguments.
@@ -117,8 +117,10 @@ Row 12 (`COMMAND$`) is not measured: `qb45.py` runs a program with no arguments.
   `SETMEM`, `IOCTL`, `CALL INTERRUPT`, the devices `KYBD:`, `CONS:` and `LPTn:` (Q-039), and a `CHAIN` that runs.
 - **Separately compiled modules.** QB 4.5 builds a program from several `.BAS` modules. `DECLARE` and `COMMON`
   link them, and an error looks for a handler back up the chain of modules. QB64Rust compiles one program with its
-  `$INCLUDE` files. Calls to other languages (`DECLARE … CDECL ALIAS`, `CALLS`, `BYVAL` and `SEG` in a `CALL`)
-  are compile errors here.
+  `$INCLUDE` files, or its module files under the extension `MODULES`, all compiled together. `CDECL`,
+  `ALIAS` and `BYVAL` in a `DECLARE` line are accepted and change nothing (`docs\reference\entries\declare.md`,
+  `verification\v82_s4c_cdecl`, `v82_s4d_declare_byval`). `CALLS`, and `BYVAL` and `SEG` in a `CALL`, are
+  compile errors here.
 - **Larger limits here**, which accept programs QB 4.5 rejects: strings over 32,767 bytes, arrays over 64 KB and
   past 32,767 per dimension, file numbers above 255, records over 32,767 bytes, member arrays in a `TYPE`, a `SUB`
   in an `$INCLUDE` file (QB 4.5 forbids it), functions in `CONST`, and `RUN label` with a name, not a number (QB 4.5

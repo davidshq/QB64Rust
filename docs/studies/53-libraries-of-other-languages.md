@@ -143,6 +143,7 @@ PyRelease df: PyRelease pd
 - **What it proves:** that the llvm-mingw toolchain links against python.org's DLL, that pandas loads inside a
   QB64Rust program, and what the program's folder must hold. All three are unknown today.
 - **What it lacks:** the caller releases every handle by hand, and a Python exception is an error code to test.
+- **When:** not now. It waits until a project asks for a Python library (user, `DECISIONS.md` 2026-12-06).
 
 ### Stage 2: Python per project
 
@@ -153,7 +154,9 @@ PyRelease df: PyRelease pd
   compiler fetches them, as it fetches its C++ toolchain, and copies them beside the built program. This is the
   dependencies per project of `studies\50` §6, for a second kind of dependency.
 - **The cost.** A built program is an executable plus a Python folder. It is no longer one file. The folder's
-  size with pandas and NumPy was not measured.
+  size with pandas and NumPy was not measured. The user accepts this when the project asks for a Python library:
+  the ruling of 2026-11-16, "a BASIC program should not need another language to be written", is about writing
+  code, not about using libraries (user, `DECISIONS.md` 2026-12-06).
 - **Linux.** The embeddable package is a Windows download. What to ship on Linux was not read.
 
 ### Stage 3: language support, behind the extension switch
@@ -177,8 +180,10 @@ df = pd.read_csv("sales.csv")
 PRINT df.describe()
 ```
 
-Three of these five items are already on `studies\48`'s list for their own sake. So stage 3 comes after methods,
-lists and maps, and `TRY`/`CATCH`, not before them.
+Three of these five items are already on `studies\48`'s list for their own sake. Lists and maps
+are built (`COLLECTIONS`). The foreign-object type is the last of the planned extensions: after methods,
+`TRY`/`CATCH`, the C interop of §6 item 1 and the probe (user, `DECISIONS.md` 2026-12-06). `IMPORT` brings in a
+BASIC module (`MODULES`), so the sketch's `IMPORT PYTHON` would have to fit beside it.
 
 ### Costs that stay
 
@@ -215,7 +220,8 @@ so what weighs is the cost that stays, the risk, and the user's time.
 1. **Stronger C interop.** Every bridge in §3.2 is a C library, and every language in §3.1 is reached through
    C. The gaps of §2 limit all of them: arrays, callbacks and handle lifetimes. A second part is a tool that
    reads a C header and writes the `DECLARE LIBRARY` block, so that nobody copies declarations by hand. Whether
-   such a tool exists for QB64 was not checked.
+   such a tool exists for QB64 was not checked. The user chose this first: arrays, callbacks and the header
+   tool come before any language support for Python objects (`DECISIONS.md` 2026-12-06).
 2. **Python.** It has the largest gain that BASIC cannot get any other way. Nobody will rewrite pandas or NumPy
    in BASIC, and Python holds the classroom
    (`..\language-history\chapters\08-scripting-languages.md`). Four other languages have built this bridge, so
@@ -256,20 +262,13 @@ designed once for all of §3.2 and built for Python first.
 - **A library author**, added because C interop is their daily tool: arrays and callbacks in `DECLARE LIBRARY`
   would help every existing QB64 library, not only the new bridges.
 
-**Recommendation:** answer §8. Then build stage 1 as a probe, and add `SOMEDAY.md` rows for the C interop gaps
-of §2 and for stages 2 and 3.
+**Recommendation:** the C interop gaps of §2 first, then the probe of stage 1 when a project asks for it, and
+stage 3 last. Each has its `SOMEDAY.md` row, group `foreign-libraries`.
 
 ## 8. Questions for the user
 
-1. **A Python folder beside the program:** is a built program that needs one acceptable? It sits beside the
-   ruling of 2026-11-16, "a BASIC program should not need another language to be written" (`DECISIONS.md`).
-   Claude reads that ruling as being about writing code, not about using libraries. The reading is the user's to
-   confirm.
-2. **The probe:** should stage 1 be built now, as a library in this repository?
-3. **C interop first:** are arrays, callbacks and a header-reading tool for `DECLARE LIBRARY` wanted, ahead of
-   stage 3?
-4. **Stage 3:** does a foreign-object type join the extension order of `studies\48` §5, after methods, lists and
-   maps, and `TRY`/`CATCH`?
+None is open. The four questions are in `archive\53-libraries-of-other-languages-completed.md`. Their answers
+are worked into §4 (stage 1's timing, stage 2's Python folder, stage 3's place) and §6 item 1.
 
 ## 9. Not checked
 

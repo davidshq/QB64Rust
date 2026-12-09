@@ -1,6 +1,8 @@
 # 60 — Weaker ways and better ones, for the reference's pages
 
-**Status:** a list for the user to decide on (2026-12-03). Nothing is built.
+**Status:** a list for the user to decide on (2026-12-03). Nothing is built: no page of
+`docs\reference\entries\` has such a note. Rows 4, 7, 43 and 44 name a better way that needs an extension;
+question 5 of §6 asks whether a note may do that.
 
 **Question:** which words' pages should say "this way works, but there is a better one", and what should they say?
 
@@ -21,10 +23,10 @@ These words work, and old programs need them. A new program has a clearer way.
 | 1 | `GOSUB` | `GOSUB label` … `RETURN` as a subroutine | `SUB` or `FUNCTION` | A SUB has parameters and its own local variables; a GOSUB shares every variable of the module |
 | 2 | `GOTO` | `GOTO` to make a loop or to leave one | `DO … LOOP`, `EXIT DO`, `EXIT FOR`, `_CONTINUE` | The loop's shape is visible; no labels to follow |
 | 3 | `WHILE` | `WHILE … WEND` | `DO WHILE … LOOP` | `DO` can also test at the end, and with `UNTIL`. Weak case: `EXIT WHILE` exists, so this row may be dropped |
-| 4 | `DEFINT`, the suffixes | `DEFINT A-Z`, or types given by `%`, `&`, `$` on every name | `DIM name AS type`, with `OPTION _EXPLICIT` | A misspelled name becomes a compile error instead of a new variable that holds 0 |
+| 4 | `DEFINT`, the suffixes | `DEFINT A-Z`, or types given by `%`, `&`, `$` on every name | `DIM name AS type`, with `OPTION _EXPLICIT` or `edition = "next"`, which checks as if the program began with it. A module file always requires declarations | A misspelled name becomes a compile error instead of a new variable that holds 0 |
 | 5 | `LET` | `LET x = 1` | `x = 1` | `LET` adds nothing |
 | 6 | `COMMON` | `COMMON SHARED` in a single program | `DIM SHARED` | `COMMON` was for `CHAIN`, and QB64Rust does not pass `COMMON` values to a chained program yet (`common.md`) |
-| 7 | `CHAIN` | Splitting a program into parts joined by `CHAIN` | One program, with `$INCLUDE` files and SUBs | The parts were split to fit in 640 KB, which no longer applies. Values do not carry across `CHAIN` here yet (`common.md`) |
+| 7 | `CHAIN` | Splitting a program into parts joined by `CHAIN` | One program, with modules (extension `MODULES`) or `$INCLUDE` files, and SUBs | The parts were split to fit in 640 KB, which no longer applies. Values do not carry across `CHAIN` here yet (`common.md`). A module hides the names it does not export; an `$INCLUDE` file shares every name |
 | 8 | `FIELD`, `LSET`, `RSET`, `MKI$`/`CVI` | A random-access record built with `FIELD` and `MKI$`, read back with `CVI` | A `TYPE` variable with `GET` and `PUT` | One `GET` reads a whole record into named, typed members (`get.md`) |
 | 9 | `DEF SEG`, `PEEK`, `POKE` | Reading and writing memory by segment and offset | `_MEM` and its words, or an array | `PEEK` and `POKE` reach only emulated conventional memory (`peek.md`) |
 | 10 | `VARPTR`, `VARSEG`, `SADD` | An address for `PEEK`, `POKE` or `CALL ABSOLUTE` | `_MEM(variable)`, `_OFFSET` | Same reason as row 9 |
@@ -40,6 +42,8 @@ These words work, and old programs need them. A new program has a clearer way.
 | 20 | `SHELL` | `SHELL cmd$`, which shows a console window | `SHELL _HIDE cmd$`, or `_SHELLHIDE(cmd$)` for the exit code | No window flashes at the user |
 | 21 | `END` | `END` to close a program | `SYSTEM` | `END` prints "Press any key to continue" and waits in a console program (`end.md`) |
 | 22 | `INKEY$` | Game movement read with `INKEY$` | `_KEYDOWN(code)` | It reads several keys at once and a held key without the keyboard's repeat delay (`_keydown.md`) |
+| 43 | `REDIM` | An array grown one item at a time with `REDIM _PRESERVE` | A list, `AS LIST OF type` (extension `COLLECTIONS`), and `names.Add` | No bound to track or raise (`collections.md`) |
+| 44 | `CALL` | `CALL Show(3, 4)` | `Show(3, 4)` (extension `CALLPARENS`) | It reads as a FUNCTION call does (`editions.md`) |
 
 ## 2. Traps: code that looks right and is wrong
 
@@ -119,3 +123,6 @@ measured.
 3. Two titles, "A better way" for section 1 and "Watch out" for section 2, or one title for both? Recommended: two.
 4. Built directly, or as an OpenSpec change? Recommended: directly, since it adds no mechanism (working rule 11).
    The probe programs go in `verification\` with the change.
+5. May a note name a better way that needs an extension, such as a list in place of `REDIM _PRESERVE` (rows 4,
+   7, 43 and 44), saying which extension turns it on? Recommended: yes. The documentation's programs are
+   written for `next` (user, `DECISIONS.md` 2026-12-08), so the reader of a new page is likely to have it on.
