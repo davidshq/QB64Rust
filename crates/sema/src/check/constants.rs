@@ -47,7 +47,7 @@ impl Checker<'_> {
             }
             self.reserved(name_tok, &name, suffix)?;
             consteval::take_fallback();
-            let (ty, value) = match self.enum_const(value_node, suffix)? {
+            let (ty, value) = match self.enum_const(value_node, suffix.map(|_| name_tok))? {
                 Some(member) => member,
                 None => {
                     let value = self.const_value(value_node)?;
@@ -241,8 +241,13 @@ impl Checker<'_> {
     }
 
     /// The type and value of a `CONST` whose value is an enum's member, `CONST Default = Hue.Green` (spec
-    /// `language/enums`, "What may be done with an enum value"); `None` for any other value.
-    fn enum_const(&mut self, node: ast::Expr, suffix: Option<Ty>) -> R<Option<(Ty, Value)>> {
+    /// `language/enums`, "What may be done with an enum value"); `None` for any other value. `suffixed` is the
+    /// `CONST`'s name when it has a type suffix: the error goes on the name that has the suffix, as in a statement.
+    fn enum_const(&mut self, node: ast::Expr, suffixed: Option<Tok>) -> R<Option<(Ty, Value)>> {
+        let no_suffix = |c: &mut Self, t: Tok| {
+            let shown = show_bytes(c.text(t.span));
+            c.error(t.span, format!("a constant of an enum has no type suffix: `{shown}`"))
+        };
         let mut inner = node;
         while let ast::Expr::Paren(p) = inner {
             inner = self.need(p.inner(), node.node().span())?;
@@ -262,15 +267,18 @@ impl Checker<'_> {
             if !matches!(ty, Ty::Enum(_)) {
                 return Ok(None);
             }
-            if suffix.is_some() || own_suffix.is_some() {
-                return Err(self.error(node.node().span(), "a constant of an enum has no type suffix"));
+            if own_suffix.is_some() {
+                return Err(no_suffix(self, t));
+            }
+            if let Some(name) = suffixed {
+                return Err(no_suffix(self, name));
             }
             self.stmt.names.push((SymbolKind::Const(id), t.span));
             return Ok(Some((ty, value)));
         };
         let e = member?;
-        if suffix.is_some() {
-            return Err(self.error(node.node().span(), "a constant of an enum has no type suffix"));
+        if let Some(name) = suffixed {
+            return Err(no_suffix(self, name));
         }
         let ExprKind::Int(v) = e.kind else {
             unreachable!("a member is an integer literal");

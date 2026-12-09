@@ -10,3 +10,5 @@ enum_values_errors.bas:20:5: error: `Halted` has the value 0, as `Idle` has; two
 enum_values_errors.bas:25:1: error: the enum `NoZero` needs a member with the value 0, which a new variable of it holds
 enum_values_errors.bas:27:1: error: the enum `Empty` has no member
 enum_values_errors.bas:30:5: error: `k` is no earlier member of this enum; a member's value is made of numbers, operators and the names of earlier members
+enum_values_errors.bas:35:5: error: a member's value divides by zero
+enum_values_errors.bas:36:5: error: a member's value is too large

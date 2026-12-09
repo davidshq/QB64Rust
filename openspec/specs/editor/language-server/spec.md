@@ -416,11 +416,17 @@ next check.
 The server SHALL answer `textDocument/codeAction` with a `quickfix` action for each diagnostic of the request's
 context whose message says that a word is a language extension the file does not turn on and names the line to
 add (``add the line `$EXTENSIONS:ENUM` ``). Its edit SHALL insert that line at the top of the document, with the
-document's line end. Two diagnostics that name the same line SHALL get one action.
+document's line end. Two diagnostics that name the same line SHALL get one action. No action SHALL be offered when
+a `$EXTENSIONS` line of the document turns the feature off again, since the line inserted above it would change
+nothing.
 
 #### Scenario: ENUM in a file without the line
 - **WHEN** the context holds the error for `ENUM` that names `$EXTENSIONS:ENUM`, in a document with CR LF line ends
 - **THEN** the action "Add the line `$EXTENSIONS:ENUM`" inserts `$EXTENSIONS:ENUM` and CR LF at line 0, column 0
+
+#### Scenario: A file that turns the extension off
+- **WHEN** the context holds the same error, in a document with the line `$EXTENSIONS:!ENUM`
+- **THEN** no `quickfix` action is offered
 
 ### Requirement: Find references
 The server SHALL answer `textDocument/references` on a name with every use of its symbol in the program, in every

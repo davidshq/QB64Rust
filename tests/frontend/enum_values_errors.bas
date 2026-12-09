@@ -30,3 +30,8 @@ ENUM NamesConst
     Other = k
 END ENUM
 CONST k = 1
+ENUM WhyNot
+    Zero
+    ByZero = 1 / 0
+    Huge = 1E20
+END ENUM

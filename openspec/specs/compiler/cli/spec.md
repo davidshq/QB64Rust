@@ -253,7 +253,9 @@ occurs, and the number of times it occurs, ordered by those three numbers, large
 compile run SHALL NOT apply. A program with an `.err` file beside it SHALL be left out and counted in a line of its
 own. A program with an error that is not marked SHALL be named after the table. Nothing SHALL be built. The exit
 status SHALL be 0 when every input was read, whatever errors the programs hold, and 1 for an input that is neither
-a file nor a folder or for any word after `--report` other than `unsupported` and `warnings`. Without `--report`,
+a file nor a folder or for any word after `--report` other than `unsupported` and `warnings`. A program whose
+settings file cannot be used SHALL stop the report with that file's error and status 1, as a build reports it; it
+SHALL NOT be counted without its settings. Without `--report`,
 more than one input file SHALL stay an error. A program the inputs reach more than once, under whatever spelling of
 its path, SHALL be counted once.
 
@@ -266,6 +268,11 @@ its path, SHALL be counted once.
 #### Scenario: A program with another error
 - **WHEN** the one program given has an error that is not marked
 - **THEN** the summary counts it under "other errors", it is named after the summary, and the exit status is 0
+
+#### Scenario: A settings file that cannot be used
+- **WHEN** the `qb64rust.toml` beside `p.bas` turns `ENUM` on and has an unknown key on line 3
+- **THEN** `qb64rust --report unsupported p.bas` prints `qb64rust.toml:3: unknown extension ...` and the exit
+  status is 1
 
 #### Scenario: Unknown report
 - **WHEN** `qb64rust --report typed p.bas` is run

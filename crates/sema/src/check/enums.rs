@@ -236,7 +236,10 @@ impl<'a> Checker<'a> {
                             .replace(['d', 'D'], "E")
                             .parse()
                             .map_err(|_| FORM.to_string())?;
-                        if f.fract() != 0.0 || !f.is_finite() || f.abs() > 9.0e15 {
+                        if !f.is_finite() || f.abs() > 9.0e15 {
+                            return Err("a member's value is too large".to_string());
+                        }
+                        if f.fract() != 0.0 {
                             return Err(fraction(self));
                         }
                         #[expect(
@@ -289,14 +292,14 @@ impl<'a> Checker<'a> {
                     (SyntaxKind::Plus, _) => l + r,
                     (SyntaxKind::Minus, _) => l - r,
                     (SyntaxKind::Star, _) => l * r,
+                    (SyntaxKind::Slash | SyntaxKind::Backslash, _) | (_, "MOD") if r == 0 => {
+                        return Err("a member's value divides by zero".to_string());
+                    }
                     (SyntaxKind::Slash, _) => {
-                        if r == 0 || l % r != 0 {
+                        if l % r != 0 {
                             return Err(fraction(self));
                         }
                         l / r
-                    }
-                    (SyntaxKind::Backslash, _) | (_, "MOD") if r == 0 => {
-                        return Err("a member's value divides by zero".to_string());
                     }
                     (SyntaxKind::Backslash, _) => l / r,
                     (_, "MOD") => l % r,
@@ -355,6 +358,16 @@ impl<'a> Checker<'a> {
                 );
                 Err(self.error(t.span, msg))
             }
+        })
+    }
+
+    /// Whether `word` is named with an enum's name, `Hue.Red`, with no error made and the member not looked at:
+    /// pass 1 lets it through as a bound that may be constant, and pass 2 reads it ([`Self::enum_member_use`]).
+    pub(super) fn names_an_enum(&self, word: &[u8]) -> bool {
+        let skip = self.module_prefix_len(word);
+        word[skip..].iter().position(|&b| b == b'.').is_some_and(|d| {
+            self.enum_named(&show_bytes(&word[..skip + d]).to_ascii_uppercase())
+                .is_some()
         })
     }
 

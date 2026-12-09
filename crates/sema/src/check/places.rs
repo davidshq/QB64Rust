@@ -578,6 +578,8 @@ impl Checker<'_> {
                 || auto_constant(name.as_bytes()).is_some()
                 || is_auto_include_name(name.as_bytes())
                 || crate::consteval::function_arity(&name).is_some()
+                // An enum's member, `Hue.Red`: pass 2 gives it the error of an enum value in a constant expression.
+                || c.names_an_enum(word)
         };
         match node {
             ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Item(_) => false,

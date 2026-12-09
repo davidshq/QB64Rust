@@ -77,9 +77,15 @@ These are compile errors:
 - A member's value that is no whole number, or one past a `LONG`'s range: "the value `7 / 2` is not a whole number;
   a member's value is a `LONG`, and none is rounded".
   <!-- src: language/enums "Member values" -->
+- A member's value that divides by zero, or is too large to compute, such as `1 / 0` or `1E20`: "a member's value
+  divides by zero", "a member's value is too large".
+  <!-- src: language/enums "Member values" -->
 - Two members of one value, and an enum with no member of value 0: "the enum `NoZero` needs a member with the value
   0, which a new variable of it holds".
   <!-- src: language/enums "Every value once, and a member for zero" -->
+- A constant of an enum with a type suffix, on its `CONST`'s name or where it is used: "a constant of an enum has no
+  type suffix: `Default%`".
+  <!-- src: language/enums "What may be done with an enum value" -->
 - A member the enum does not have: "`Hue.Blue` is no member of the enum `Hue`; its members are Red, Green".
   <!-- src: language/enums "Members are named with the enum's name" -->
 - A value of another type: "`3` is a number, where a value of the enum `Hue` is expected; `Hue(3)` gives the member
