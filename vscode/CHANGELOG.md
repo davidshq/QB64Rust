@@ -3,7 +3,7 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.6.0
 
 - **Modules.** In a file that turns the extension on with `$EXTENSIONS:MODULES`, `MODULE`, `EXPORT` and `IMPORT`
   lines get colors. Hover, go to definition, find references and rename work across a program and its modules.

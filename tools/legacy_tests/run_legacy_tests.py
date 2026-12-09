@@ -1904,6 +1904,12 @@ def data_files(folder: Path) -> bytes | None:
     return h.digest()
 
 
+def only_sources(folder: Path) -> bool:
+    """Whether every file of a <name>.files folder is a BASIC source (.bas, .bi, .bm), which the compile reads
+    (a module, an included file), so that it may stand beside .norun or .err."""
+    return all(p.suffix.lower() in (".bas", ".bi", ".bm") for p in folder.rglob("*") if p.is_file())
+
+
 def script_of(bas: Path) -> tuple[Path, str] | None:
     """For the test of a script, <name>.<script>.bas (no such file), the program <name>.bas and the
     script's name; None for a program."""
@@ -2079,9 +2085,10 @@ def corpus_test(
     keys_file = tdir / f"{name}.keys"
     if keys_file.is_file() and not screen:
         return fail("expected", ".keys without .screen: only a screen program is given keys")
-    # <name>.files: the data files the program reads, copied beside it before it is compiled.
+    # <name>.files: the data files the program reads, copied beside it before it is compiled. Only BASIC sources
+    # (an included file, a module) may stand beside .norun or .err: the compile reads them.
     files_dir = tdir / f"{prog}.files"
-    if files_dir.is_dir() and (norun or err_file.is_file()):
+    if files_dir.is_dir() and (norun or err_file.is_file()) and not only_sources(files_dir):
         return fail("expected", f".files beside {present[0]}: a program with data files runs")
     exitcode_file = tdir / f"{name}.exitcode"
     if exitcode_file.is_file() and (norun or err_file.is_file()):

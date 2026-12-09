@@ -148,13 +148,19 @@ static void qbr_list_insert(qbr_list *l, int64 i, const char *item) {
         return;
     }
     int32 size = l->kind->size;
-    if (qbr_list_count(l) >= qbr_limit || !qbr_room(l->items, size)) {
+    if (qbr_list_count(l) >= qbr_limit) {
         error(7);
         return;
     }
+    // The copy first: qbr_room may move the items to new memory, and `item` with them.
     std::vector<char> one(size);
     qbr_item_make(l->kind, one.data());
     qbr_item_copy(l->kind, one.data(), item);
+    if (!qbr_room(l->items, size)) {
+        qbr_item_free(l->kind, one.data());
+        error(7);
+        return;
+    }
     l->items.insert(l->items.begin() + i * size, one.begin(), one.end());
     l->count++;
 }

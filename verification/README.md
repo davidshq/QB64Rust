@@ -876,7 +876,10 @@ block, which ends the program.
   suffix for the number and the string; the same four lines. `f3`: lists in a module, `v85_mod\words.bas`:
   an exported FUNCTION that returns a list, an exported list variable changed and read with the module's
   name before it (`Words.seen.Add`, `Words.seen.Count`), a list of the module's exported `TYPE`, and `FOR
-  EACH` over an exported FUNCTION's result.
+  EACH` over an exported FUNCTION's result. `g1` (2026-12-09): an item given to an operation of its own list
+  or map, `names.Insert 0, names[k]`, `people.Add people[0]`, `grid.Add grid[0]` and `m[i] = m[0]`, each
+  200 times as the list or map grows: every copy is whole. Before the fix the list's items moved to new memory
+  before the item was copied, and `people.Add people[0]` crashed.
 - `v86*`: SUB calls with parentheses (2026-12-08, OpenSpec change `call-parens`). `a`: what QB64pe does, and
   the line that turns the extension on. `a1`: `$EXTENSIONS:CALLPARENS`, "Syntax error" at line 1; QB64Rust
   runs `Show(3, 4)` and prints ` 7`. `a2`: with no extension, `Show(3, 4)` is "Syntax error" at its line.

@@ -1134,6 +1134,18 @@ class CorpusProgram(CorpusFixture):
         self.sidecar("err", b"Syntax error\n")
         self.assert_fail(self.run_test(Tools(rc=1, exe=False)), "expected", ".files beside .err")
 
+    def test_sources_beside_norun_are_copied_for_the_compile(self):
+        # A module or an included file: the compile reads it, so it may stand beside .norun.
+        self.data_file("words.bas", b"MODULE Words\n")
+        self.data_file("inc/w.BI", b"x = 1\n")
+        self.sidecar("norun", b"why\n")
+        tools = Tools()
+        self.assertEqual(self.run_test(tools).status, "PASS")
+        self.assertNotEqual(tools.compile_cmd, [])
+        # A data file among them is still refused.
+        self.data_file("d.bin", b"x")
+        self.assert_fail(self.run_test(Tools()), "expected", ".files beside .norun")
+
     def test_stdin_is_a_copy_beside_the_results(self):
         self.sidecar("output", b"1\n")
         self.sidecar("stdin", b"42\r\n")

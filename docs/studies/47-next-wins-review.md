@@ -29,9 +29,9 @@ Two measurements made for this review, on the host, release build at `ae2b5a2b`:
   (user, `DECISIONS.md` 2026-12-05). New work is not held to QB64pe compatibility (`CLAUDE.md` working rule
   20). An old program keeps QB64pe's behavior when built without the modern settings.
 - The language moves forward through extensions, each turned on per file with `$EXTENSIONS` or in
-  `qb64rust.toml`, or all at once with `edition = "next"`. Built: `ENUM` (released in 0.5.0), `MODULES`
-  (`IMPORT` and module files), `COLLECTIONS` (lists and maps, `FOR EACH`) and `CALLPARENS` (`Show(3, 4)`
-  calls a SUB). Source files may be UTF-8 when they say so; strings at run time are still code page 437.
+  `qb64rust.toml`, or all at once with `edition = "next"`. Built: `ENUM` (released in 0.5.0), and in 0.6.0
+  `MODULES` (`IMPORT` and module files), `COLLECTIONS` (lists and maps, `FOR EACH`) and `CALLPARENS`
+  (`Show(3, 4)` calls a SUB). Source files may be UTF-8 when they say so; strings at run time are still code page 437.
 - The tooling goes beyond QB64pe's IDE: a language server with signature help and include links, a formatter
   with rewrites, a debugger by BASIC line, unit tests in BASIC, statement coverage, value tracing, 14 lints,
   the fixes switch, a call stack in runtime error messages, and `qb64rust init` for a new project.

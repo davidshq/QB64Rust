@@ -478,8 +478,10 @@
 `{}` is a built-in's name, not a label to go to	Invalid label!
 `{}` is a function, not a statement	Syntax error
 `{}` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:ENUM` before its first statement	Syntax error
+`{}` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:MODULES` before its first statement	Syntax error
 `{}` is a member that is no array	Element is not an array
 `{}` is a member that is no array: it has no index	Element is not an array
+`{}` is a type of the extension `{}`: turn it on with `$EXTENSIONS:COLLECTIONS`	Unknown type
 `{}` is a variable, not a constant	Unexpected element '{1:U|PU|SU}'
 `{}` is a whole array, and `{}`, named with a type suffix, is not one here	Expected array index after {1:P|S}
 `{}` is a whole array, and the other side of `=` is not one	Expected array index after {1:P|S}
@@ -597,6 +599,7 @@ a `STRING` cannot be passed `{}`	STRINGs cannot be passed using {1:=|U|P|PU|S|SU
 a `TYPE` member cannot be a `_BIT`	Cannot use _BIT inside user defined types
 a `TYPE` member cannot have a type suffix: `{}`	Invalid name
 a `TYPE` member cannot start with one `_`: `{}`	Invalid name
+a `TYPE` name cannot have a dot: `{}`	Expected TYPE typename
 a `TYPE` variable takes only a value of its `TYPE`	Expected = similar user defined type
 a `{}` parameter of `{}` takes no value (a user type is passed by reference)	User defined types in expressions are invalid
 a `{}` value in `COMMON`: a `TYPE` with a dynamic member array cannot be passed on	_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays
@@ -755,6 +758,7 @@ only `STRING` and `_BIT` take `{}`, not `{}`	Unknown type
 only a value of a `TYPE` has members	Invalid expression
 only comments may stand between `SELECT CASE` and the first `CASE`	Expected CASE expression
 screen mode {#} in a colour function of a `CONST`	Invalid Screen Mode ({1:=|U|P|PU|S|SU})
+square brackets need lists and maps: turn them on with `$EXTENSIONS:COLLECTIONS`	Unexpected character on line
 the FUNCTION `{}` cannot have an argument left out	Syntax error
 the FUNCTION `{}` cannot stand as a statement	Syntax error
 the FUNCTION's own name cannot be a target of `LINE INPUT`	Expected variable-name

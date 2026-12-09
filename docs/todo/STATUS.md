@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-12-08, on branch `modules`.
+Updated 2026-12-09, on branch `modules`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -9,7 +9,9 @@ commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 Pull request 40 (`1930e1df`, branch `after-pr-30`) is the last merge into `main`, released as 0.5.0 (tag
 `v0.5.0`): editions, macOS on Apple silicon, the cookbook and the tutorial, and the first language extension,
-`ENUM`. Branch `modules` follows it with modules behind the `MODULES` extension, and lists and maps. No milestone is open.
+`ENUM`. Branch `modules` follows it and brings release 0.6.0: modules behind the `MODULES` extension, lists and
+maps behind `COLLECTIONS`, and calls of a SUB with parentheses behind `CALLPARENS`, which the edition `next` turns
+on. No milestone is open.
 
 ## Waiting on the user
 
@@ -19,13 +21,13 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
 
 ## Next
 
-- **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `c2bf9d357`
+- **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `80161e090`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **Unicode strings, stage 1, come next** (`studies\62` §7), as an OpenSpec change; stages 2 and 3 after it.
 - **The guide's topic guides** (`studies\59` §9) come after the cookbook and the tutorial. Six of them are
   proposed as the OpenSpec change `guide-topics`, written for the `next` edition, not built. Its programs
   call a SUB as `Show(3, 4)`, which compiles in `next` since the OpenSpec change `call-parens` (the extension
-  `CALLPARENS`, built 2026-12-08 and not archived). The step `format-rewrites` now also checks the rewrite
+  `CALLPARENS`, built 2026-12-08). The step `format-rewrites` now also checks the rewrite
   `CallParens` on its 1,182 programs: 641 s on the host on 2026-12-08, against 303 s at the last merge. The website's `main`
   on GitHub holds the cookbook's and the tutorial's build (`fac6745`). Its branch `earlier-docs`, not committed,
   keeps a copy of the documentation of release 0.5.0 (`DECISIONS.md` 2026-12-08).

@@ -198,6 +198,15 @@ the Emscripten SDK (`<parent>\emsdk`, about 2.2 GB, copied only by a run with `-
 `wasm-verification`; the folder must be beside the tree and of the release `pins.psd1` names, OpenSpec change
 `wasm-console`), and `qb64rust-vm\` with Mesa and the stamps of what was copied. Nothing on it goes back to the host's caches.
 
+**When `-Start` fails with "Refusing to overwrite archive: Input/output error"** on one file of the tree, delete
+that file from the tree's copy in the guest, and the next `-Start` writes it again. On 2026-12-09 every `-Start` for
+`qb64rust-full` failed so on `libqb\internal\c\parts\network\http\curl\lib\curl_mem_undef.h`, while the file read
+whole in the guest and the volume was healthy. To get in: run `suites.ps1 -Start -Tree <tree>`, which leaves the
+VM running on a failure, open `New-PSSession -VMName qb64rust-suites` with the credential `-Start` uses, remove the
+file, and run `suites.ps1 -Stop`. The cause is not proven. Most likely, the guest's `tar.exe` writes the archive onto
+the same volume, NTFS reuses one file record for each new archive, and libarchive takes a file whose shortened
+file ID equals the archive's for the archive itself.
+
 **The disk it takes** (measured when it was made, 2026-11-03). The base 14.4 GB. The differencing disk 6.7 GB,
 the checkpoint's disk 0.14 GB and the cache disk 0.32 GB, which grows with the copies and pass caches (about 3 GB
 expected). The checkpoint's saved memory is not readable without elevation.
