@@ -92,7 +92,9 @@ def readchunk(a: str) -> tuple[str, str, str]:
 def define_name_ok(name: str) -> bool:
     """A #define's name the old compiler takes: upper-case letters, '_', digits but not first. (An empty
     name passes, as the old loop over its characters does nothing.)"""
-    return all(c.isupper() and c.isascii() or c == "_" or c.isdigit() and i > 0 for i, c in enumerate(name))
+    return all(
+        c.isupper() and c.isascii() or c == "_" or c.isdigit() and i > 0 for i, c in enumerate(name)
+    )
 
 
 def read_define(line: str, defines: list[tuple[str, int]]) -> None:
@@ -331,7 +333,9 @@ def helper_code(gl_h: str) -> str:
 def generated_programs() -> set[Path]:
     """The call-site programs this script wrote before."""
     return {
-        p for p in CALLSITE.glob("gl_*.bas") if GENERATED in p.read_text(encoding="latin-1").splitlines()
+        p
+        for p in CALLSITE.glob("gl_*.bas")
+        if GENERATED in p.read_text(encoding="latin-1").splitlines()
     }
 
 
@@ -343,8 +347,12 @@ def read(path: Path) -> str | None:
 def main(argv: list[str]) -> int:
     """Writes the table and the call-site programs from gl.h and removes stale programs, or with
     `--check` exits 1 when any would change."""
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--check", action="store_true", help="compare the files with what would be written")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--check", action="store_true", help="compare the files with what would be written"
+    )
     args = ap.parse_args(argv)
     gl_h = GL_H.read_text(encoding="latin-1")
     try:
@@ -361,7 +369,10 @@ def main(argv: list[str]) -> int:
             problems.append(f"{HELPER_H.relative_to(REPO)} is not what gl.h's reading gives")
         for p in problems:
             print("differs:", p)
-        print(f"{len(files) - 1} call-site programs and the table: " + ("ok" if not problems else "differ"))
+        print(
+            f"{len(files) - 1} call-site programs and the table: "
+            + ("ok" if not problems else "differ")
+        )
         return 1 if problems else 0
     if HELPER_H.read_bytes().decode("latin-1") != helpers:
         print(f"warning: {HELPER_H.relative_to(REPO)} is not what gl.h's reading gives")

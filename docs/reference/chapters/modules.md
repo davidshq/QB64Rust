@@ -66,9 +66,32 @@ any depth, as `Rec` in `LIST OF Rec`, is exported too.
 
 `IMPORT Words` gives the names as `Words.Tidy$`; `IMPORT Words AS W` as `W.Tidy$` only; `IMPORT Tidy FROM Words`
 also as plain `Tidy$`. Without `FROM "path"`, the file `words.bas` is looked for beside the importing file, then
-beside the project's settings file. Imports stand at the top of the main file or of a module file, and the main
-file's imports cover the files it includes.
+beside the project's settings file, then among the standard modules. Imports stand at the top of the main file or
+of a module file, and the main file's imports cover the files it includes.
 <!-- src: language/modules "The IMPORT statement"; language/modules "Names imported bare"; language/modules "Finding the module's file"; language/modules "Where IMPORT stands" -->
+
+## Standard modules
+
+A standard module ships inside the compiler, so it needs no file on the machine: `IMPORT Text` works from a
+folder that holds only the program. It is a module file like any other, and turns on the extensions it uses in
+its own lines. A message shows its file under `internal\support\modules\`. A `text.bas` of the project that
+starts with `MODULE Text`, beside the importing file or the settings file, is imported in its place, with the
+lint warning `hides-standard-module` ([Lints](lints.md)). The standard module of this release is `Text`, a
+string's characters ([The Text module](text-module.md)).
+<!-- src: language/modules "A standard module"; language/modules "Finding the module's file"; compiler/lints "A file that hides a standard module"; crates\driver\tests\it\modules.rs -->
+
+In the editor, completion, hover and signature help work after `Text.` as for any module. Go to definition has
+no file to open, and a rename of one of its names is refused.
+<!-- src: editor/language-server "A standard module in the editor"; crates\driver\tests\it\language_features.rs -->
+
+An error a standard module raises is raised at the statement that called it, with that statement's line, as a
+built-in's error is: `ERL`, `_ERRORLINE` and `RESUME NEXT` work from there.
+<!-- src: language/modules "An error in a standard module" -->
+
+A procedure a module exports may have a built-in's name, as `FUNCTION Left$` in `Text`. It is called only with
+the module's name, as `Text.Left$`, and in the module itself `LEFT$` stays the built-in. Naming it in an
+`IMPORT … FROM` list is an error.
+<!-- src: language/modules "A module's procedure with a built-in's name"; crates\driver\tests\it\modules.rs -->
 
 No other name of an importing file starts with the module's name and a dot, no record or enum there has the
 module's name, and modules do not import each other in a cycle.

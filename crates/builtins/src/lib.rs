@@ -79,6 +79,38 @@ pub const COLOR32: &[u8] = include_bytes!("color32.bi");
 pub const COLOR0_NAME: &str = "internal\\support\\color\\color0.bi";
 pub const COLOR32_NAME: &str = "internal\\support\\color\\color32.bi";
 
+/// A standard module: a module that ships inside the compiler (spec `language/modules`, "A standard module";
+/// OpenSpec change `utf8-strings`, design D6).
+#[derive(Debug)]
+pub struct StandardModule {
+    /// The module's name, as its `MODULE` line spells it.
+    pub name: &'static str,
+    /// The name a message shows for its file.
+    pub file: &'static str,
+    /// Its text, which is ASCII.
+    pub text: &'static [u8],
+    /// The helper header of the code generator that a program importing it gets, by name.
+    pub helper: Option<&'static str>,
+}
+
+/// The standard modules, found after the importing file's folder and the project's folder.
+pub const STANDARD_MODULES: &[StandardModule] = &[StandardModule {
+    name: "Text",
+    file: "internal\\support\\modules\\text.bas",
+    text: include_bytes!("text.bas"),
+    helper: Some("text"),
+}];
+
+/// The standard module of a name, letter case ignored.
+pub fn standard_module(name: &str) -> Option<&'static StandardModule> {
+    STANDARD_MODULES.iter().find(|m| m.name.eq_ignore_ascii_case(name))
+}
+
+/// The standard module whose file a message shows as `file`.
+pub fn standard_module_file(file: &str) -> Option<&'static StandardModule> {
+    STANDARD_MODULES.iter().find(|m| m.file == file)
+}
+
 /// The auto-included constant of this name (without suffix, any case) and its place in the file's order; a
 /// constant's expression names only constants before it.
 pub fn auto_constant(name: &[u8]) -> Option<(usize, &'static AutoConstant)> {

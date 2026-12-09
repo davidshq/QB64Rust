@@ -171,6 +171,12 @@ Two items that belonged to modules, settled in the `modules` change's `design.md
 - **Whether the language server can stay off `sema`.** `crates\README.md` says `lsp` never depends on
   `sema`. Completion after `Words.` needs the module's export list, which the parser can give.
 
+One item of strings' stage 1, measured in the `utf8-strings` change (task 1.3):
+
+- **The console** was measured on 2026-12-09 (`verification\v88_a5_console_bytes`): a `$CONSOLE:ONLY`
+  program's UTF-8 bytes reach redirected output as they are, and a Windows console whose code page is 437
+  shows `é` as `├⌐`, with either compiler. Setting the console's code page is a `SOMEDAY.md` row.
+
 ## 10. The panel's view, and the questions
 
 **The panel.**

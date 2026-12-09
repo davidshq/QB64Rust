@@ -114,7 +114,8 @@ pub use qb64rust_sema::{
 /// Types, operators and conversion kinds are `sema`'s (`studies\archive\20` §3.4): integers by width, floats by width
 /// (`F80` is extended precision), strings, user types. They name no C type, so the IR stays ABI-neutral.
 pub use qb64rust_sema::{
-    BinOp, CollOp, ConvKind as Conv, EnumId, EnumOp, ListId, MapId, Member, MemberId, Ty, TypeId, UnOp, UserType,
+    BinOp, CollOp, ConvKind as Conv, EnumId, EnumOp, ListId, MapId, Member, MemberId, TextOp, Ty, TypeId, UnOp,
+    UserType,
 };
 
 /// An item of the program's data: its text, and whether it was written in quotes (the runtime reads a quoted
@@ -308,6 +309,7 @@ impl Facts for Expr {
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => from.may_raise(),
             // A conversion and `ENUMNAME$` raise error 5 for a value that is no member.
             ExprKind::EnumLookup { .. } => true,
+            ExprKind::Text { text, at, .. } => text.may_raise() || at.as_deref().is_some_and(Expr::may_raise),
             ExprKind::Binary { op, lhs, rhs } => op_may_raise(*op) || lhs.may_raise() || rhs.may_raise(),
             ExprKind::Choice { condition, then, else_ } => {
                 condition.may_raise() || then.may_raise() || else_.may_raise()
@@ -339,6 +341,7 @@ impl Facts for Expr {
                 ExprKind::Convert { from, .. }
                 | ExprKind::Unary { operand: from, .. }
                 | ExprKind::EnumLookup { arg: from, .. } => from.uses_strings(p),
+                ExprKind::Text { .. } => true,
                 ExprKind::Binary { lhs, rhs, .. }
                 | ExprKind::Concat(lhs, rhs)
                 | ExprKind::StrCompare { lhs, rhs, .. } => lhs.uses_strings(p) || rhs.uses_strings(p),
@@ -1100,6 +1103,10 @@ pub struct Program {
     /// The platform the program is built for, as `sema` was given it. A backend takes the size of a pointer
     /// from it ([`Program::pointer_bytes`], design D1 of `wasm-pointer-width`).
     pub platform: qb64rust_base::Platform,
+    /// What the program's strings hold (OpenSpec change `utf8-strings`, design D2), which [`ExprKind::Text`] reads.
+    pub strings: qb64rust_base::StringEncoding,
+    /// The helper headers of the standard modules the program imports, by name (design D6 of `utf8-strings`).
+    pub helpers: Vec<&'static str>,
 }
 
 /// What a program needs around its statements (design D3 of `m2-console-screenhide`): where its text goes at the

@@ -362,7 +362,9 @@ AFTER_LAST_LINE_COPY = os.path.normpath(
 CRATE_SRC = os.path.normpath(os.path.join(HERE, "..", "..", "crates", "builtins", "src"))
 # The colour constants of `$COLOR:0` and `$COLOR:32` (design D8 of `m3-constant-evaluation`).
 COLOR_FILES = [os.path.join(SUPPORT, "color", n) for n in ("color0.bi", "color32.bi")]
-LIBQB = os.path.normpath(os.path.join(HERE, "..", "..", "..", "QB64pe", "internal", "c", "libqb.cpp"))
+LIBQB = os.path.normpath(
+    os.path.join(HERE, "..", "..", "..", "QB64pe", "internal", "c", "libqb.cpp")
+)
 PALETTES_COPY = os.path.join(CRATE_SRC, "palettes.rs")
 
 
@@ -377,7 +379,15 @@ def rustfmt(text):
     """`text` as `cargo fmt` leaves it (the workspace's edition and `rustfmt.toml`), so that the generated file
     and the committed one compare equal."""
     done = subprocess.run(
-        ["rustfmt", "--edition", "2024", "--config-path", os.path.join(REPO, "rustfmt.toml"), "--emit", "stdout"],
+        [
+            "rustfmt",
+            "--edition",
+            "2024",
+            "--config-path",
+            os.path.join(REPO, "rustfmt.toml"),
+            "--emit",
+            "stdout",
+        ],
         input=text.encode("utf-8"),
         capture_output=True,
         check=False,
@@ -436,7 +446,7 @@ def copy_color_files():
 
 def table_bytes(text, name):
     """The bytes of libqb's `static const uint8 <name>[] = { … };`."""
-    m = re.search(r"static const uint8 " + name + r"\[\] = \{(.*?)\};", text, re.S)
+    m = re.search(r"static const uint8 " + name + r"\[\] = \{(.*?)\};", text, re.DOTALL)
     if not m:
         raise SystemExit("libqb.cpp: no table " + name)
     return [int(v) for v in m.group(1).replace("\n", " ").split(",") if v.strip()]
@@ -458,7 +468,7 @@ def write_palettes():
         colours = [b[i] | b[i + 1] << 8 | b[i + 2] << 16 for i in range(0, len(b), 4)]
         out.append("pub const " + rust + ": [u32; " + str(len(colours)) + "] = [")
         for i in range(0, len(colours), 8):
-            out.append("    " + ", ".join("0x%06X" % c for c in colours[i : i + 8]) + ",")
+            out.append("    " + ", ".join(f"0x{c:06X}" for c in colours[i : i + 8]) + ",")
         out.append("];")
         out.append("")
     write_if_changed(PALETTES_COPY, rustfmt("\n".join(out)))
@@ -468,8 +478,12 @@ def main():
     """Writes builtins.json and the files made with it, or with `--check` only reports whether any
     of them would change."""
     global CHECK
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when an output would change")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="write nothing; exit 1 when an output would change"
+    )
     CHECK = parser.parse_args().check
     records, anomalies = parse_table()
     entries = [build(r) for r in records]
@@ -487,7 +501,9 @@ def main():
         "auto_include": auto_include_names(),
     }
     out_path = os.path.join(HERE, "builtins.json")
-    write_if_changed(out_path, (json.dumps(result, indent=1, ensure_ascii=False) + "\n").encode("utf-8"))
+    write_if_changed(
+        out_path, (json.dumps(result, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
+    )
     copy_after_last_line()
     copy_color_files()
     write_palettes()

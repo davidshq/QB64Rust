@@ -56,6 +56,14 @@ FUNCTION's list result, which is called once. The loop goes over the items the l
 variable holds a copy of each ([`LIST`](list.md), [`MAP`](map.md)).
 <!-- src: language/collections "FOR EACH over a list or a map"; verification\v85_e8_for_each; verification\v85_f1_function_results -->
 
+With `COLLECTIONS` on, `FOR EACH c IN s$ … NEXT` also runs its body once for each character of a string, with
+`c` holding the character's code point: in a UTF-8 program `FOR EACH c IN "Zü"` gives 90 and 252. After `IN`
+may stand any string expression, evaluated once. In a code page 437 program each byte is one character, the
+code point of its code page 437 character. In a UTF-8 program a byte that is part of no valid sequence is one
+character, 65533. The variable is a `LONG`, `_UNSIGNED LONG`, `_INTEGER64`, `_UNSIGNED _INTEGER64`, `SINGLE`,
+`DOUBLE` or `_FLOAT` ([Unicode strings](../chapters/unicode-strings.md)).
+<!-- src: language/unicode-strings "FOR EACH over a string's characters"; language/unicode-strings "Bytes that are no character"; verification\v88_c1_for_each_chars; verification\v88_c4_invalid_bytes -->
+
 ## Errors
 
 These are compile errors:
@@ -72,8 +80,15 @@ These are compile errors:
   <!-- src: language/control-flow "NEXT variables" -->
 - In `FOR EACH` over a list or a map, a variable of a type the items or keys do not convert to, as a `SINGLE`
   for a list of strings: "`i` is a `SINGLE`, and the items of `names` are `STRING`: the variable of `FOR EACH`
-  takes each one". Something that is no enum, list or map after `IN`, and a whole array, are errors too.
+  takes each one". Something that is no enum, list, map or string after `IN`, and a whole array, are errors too.
   <!-- src: language/collections "FOR EACH over a list or a map"; tests\frontend\coll_for_each_errors.bas -->
+- In `FOR EACH` over a string, a variable that cannot hold every code point, as an `INTEGER`: "`i` is an
+  `INTEGER`: the variable of a `FOR EACH` over a string holds each character's code point, which needs a `LONG`
+  or a larger type". A string variable gets a message that names `Text.Char$`.
+  <!-- src: language/unicode-strings "The variable of a loop over a string"; tests\frontend\strings_for_each_errors.bas -->
+- With `COLLECTIONS` off, a string variable after `IN`: "`s$` is a string: a `FOR EACH` over a string's
+  characters is a language extension, which `$EXTENSIONS:COLLECTIONS` turns on".
+  <!-- src: language/unicode-strings "FOR EACH over a string where the feature is off"; tests\frontend\strings_for_each_off_errors.bas -->
 
 ## Availability
 

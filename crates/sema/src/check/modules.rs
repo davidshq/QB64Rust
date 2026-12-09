@@ -92,6 +92,11 @@ impl Namespaces {
     pub(super) fn program(&self) -> usize {
         self.slots.len() - 1
     }
+
+    /// Whether the module being checked exports `name` (in capitals, no suffix); false in the program's namespace.
+    pub(super) fn module_exports(&self, name: &str) -> bool {
+        self.cur != self.program() && self.exports[self.cur].contains_key(name)
+    }
 }
 
 impl Checker<'_> {
@@ -215,8 +220,17 @@ impl Checker<'_> {
                     continue;
                 }
                 let module = &program.modules[m].name;
+                let builtin_named = !upper.starts_with('_')
+                    && self.namespaces.slots[m].procs_by_name.contains_key(&upper)
+                    && qb64rust_builtins::find_any(upper.as_bytes()).next().is_some();
                 let msg = if !self.namespaces.exports[m].contains_key(&upper) {
                     Some(format!("`{module}` does not export `{shown}`"))
+                } else if builtin_named {
+                    // A module's procedure with a built-in's name is called only with the module's name (user,
+                    // 2026-12-09): alone, the name is the built-in's.
+                    Some(format!(
+                        "`{shown}` has the name of a built-in, so it is called only as `{module}.{shown}`"
+                    ))
                 } else if let Some(def) = own.get(&upper) {
                     Some(format!("`{shown}` is defined in this file already, by {def}"))
                 } else if let Some(&(other, _)) = self.namespaces.bare[ns].get(&upper) {

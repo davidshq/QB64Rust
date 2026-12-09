@@ -83,7 +83,11 @@ fn front(path: &Path, include_root: &Path) -> Result<Frontend, String> {
         bytes,
         |file| {
             let loader = FileLoader::new(include_root, file, path);
-            Box::new(loader.with_project(&build.root, build.encoding, build.extensions))
+            Box::new(
+                loader
+                    .with_project(&build.root, build.encoding, build.extensions)
+                    .with_strings(build.strings),
+            )
         },
         Some((path, include_root)),
         // The fixes only: the report counts every lint, whatever `[lints]` says (spec `compiler/lints`).

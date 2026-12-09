@@ -534,6 +534,11 @@ pub fn render(plan: &Plan, c: &Choice) -> String {
             c.new_project && c.edition.defaults().encoding.is_none(),
             "how the source files are saved: \"utf-8\" or \"cp437\"; the edition \"next\" sets \"utf-8\"",
         ),
+        (
+            "strings = \"utf-8\"".into(),
+            false,
+            "what the program's strings hold: \"cp437\", the default, or \"utf-8\"; a screen still draws bytes",
+        ),
     ];
     let defaults = c.edition.defaults();
     let edition_fixes = defaults.fixes == Fixes::ALL;

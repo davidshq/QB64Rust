@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+inc/strings_line.bi:1:1: error: the main file chooses what the program's strings hold: a `$STRINGS` line stands only there
+mod/strings_line.bas:1:1: error: the main file chooses what the program's strings hold: a `$STRINGS` line stands only there

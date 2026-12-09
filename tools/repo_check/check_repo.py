@@ -94,6 +94,8 @@ RECORDED = [
 CODE_PAGE_437 = [
     "tests/frontend/encoding_cp437_ir.bas",
     "verification/v74_f1_twin_cp437.bas",
+    # The code page 437 include of `v88_b3_cp437_include` (OpenSpec change `utf8-strings`).
+    "verification/v88_inc/box.bi",
 ]
 
 
@@ -157,7 +159,12 @@ def main() -> int:
                 if pattern.search(line) and not allowed(path, line):
                     findings.append(f"{path}:{n}: {what}")
         recorded = any(fnmatch.fnmatch(path, g) for g in RECORDED)
-        if path in skip_bytes or recorded or path in CODE_PAGE_437 or path.endswith(BINARY_SUFFIXES):
+        if (
+            path in skip_bytes
+            or recorded
+            or path in CODE_PAGE_437
+            or path.endswith(BINARY_SUFFIXES)
+        ):
             continue
         for n, b in control_bytes(data):
             findings.append(f"{path}:{n}: control byte 0x{b:02X}")

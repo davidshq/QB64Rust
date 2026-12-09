@@ -2066,6 +2066,10 @@ impl Server {
                             return None;
                         }
                         let span = ix.index.entries[id].def;
+                        // A standard module has no file to open (a `SOMEDAY.md` row).
+                        if ix.analysis.standard_module(span.file).is_some() {
+                            return None;
+                        }
                         let uri = ix.analysis.info(span.file).uri.clone();
                         Some(GotoDefinitionResponse::Scalar(Location::new(
                             uri,
@@ -2363,6 +2367,9 @@ fn parser_definition(a: &Analysis, req: &Request, doc: &str) -> Option<Location>
     let pos = p.text_document_position_params.position;
     let offset = a.info(file).columns.offset(a.map.file(file), pos);
     let span = definition::definition_in(a, file, offset)?;
+    if a.standard_module(span.file).is_some() {
+        return None;
+    }
     let uri = a.info(span.file).uri.clone();
     Some(Location::new(uri, a.range(span)))
 }

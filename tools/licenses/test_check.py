@@ -19,12 +19,17 @@ class Inventory(unittest.TestCase):
             target = self.root / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("original notice\n", encoding="utf-8")
-        self.components = [{
-            "name": "example", "paths": ["vendor/example"],
-            "source": "example upstream", "license": "MIT",
-            "provenance": ["vendor/example/SOURCE.md"],
-            "notices": ["vendor/example/LICENSE"], "package_prefix": "extension/bundle/",
-        }]
+        self.components = [
+            {
+                "name": "example",
+                "paths": ["vendor/example"],
+                "source": "example upstream",
+                "license": "MIT",
+                "provenance": ["vendor/example/SOURCE.md"],
+                "notices": ["vendor/example/LICENSE"],
+                "package_prefix": "extension/bundle/",
+            }
+        ]
 
     def test_registered_content_passes(self):
         self.assertEqual(licenses.check(self.root, self.files, self.components), [])
@@ -32,9 +37,13 @@ class Inventory(unittest.TestCase):
     def test_missing_or_empty_notice_fails(self):
         notice = self.root / "vendor/example/LICENSE"
         notice.write_text("")
-        self.assertTrue(any("empty" in p for p in licenses.check(self.root, self.files, self.components)))
+        self.assertTrue(
+            any("empty" in p for p in licenses.check(self.root, self.files, self.components))
+        )
         notice.unlink()
-        self.assertTrue(any("missing" in p for p in licenses.check(self.root, self.files, self.components)))
+        self.assertTrue(
+            any("missing" in p for p in licenses.check(self.root, self.files, self.components))
+        )
 
     def test_new_provenance_and_vendor_directory_fail(self):
         files = self.files | {"tests/new/SOURCE.md", "third_party/new/code.c"}
@@ -66,23 +75,29 @@ class Inventory(unittest.TestCase):
         return zipfile.ZipFile(buffer)
 
     def test_zip_with_notices_under_top_passes(self):
-        package = self.zip_package({
-            "qb64rust-0.2.0/LICENSE.txt": "original notice\r\n",
-            "qb64rust-0.2.0/vendor/example/LICENSE": "original notice\n",
-        })
+        package = self.zip_package(
+            {
+                "qb64rust-0.2.0/LICENSE.txt": "original notice\r\n",
+                "qb64rust-0.2.0/vendor/example/LICENSE": "original notice\n",
+            }
+        )
         self.assertEqual(licenses.zip_top(package), "qb64rust-0.2.0")
         layout = licenses.zip_layout("qb64rust-0.2.0")
-        self.assertEqual(licenses.check(self.root, self.files, self.components, package, layout), [])
+        self.assertEqual(
+            licenses.check(self.root, self.files, self.components, package, layout), []
+        )
 
     def test_zip_missing_or_changed_notice_fails_naming_it(self):
         layout = licenses.zip_layout("qb64rust-0.2.0")
         package = self.zip_package({"qb64rust-0.2.0/LICENSE.txt": "original notice\n"})
         problems = licenses.check(self.root, self.files, self.components, package, layout)
         self.assertIn("package missing: qb64rust-0.2.0/vendor/example/LICENSE", problems)
-        package = self.zip_package({
-            "qb64rust-0.2.0/LICENSE.txt": "changed",
-            "qb64rust-0.2.0/vendor/example/LICENSE": "original notice\n",
-        })
+        package = self.zip_package(
+            {
+                "qb64rust-0.2.0/LICENSE.txt": "changed",
+                "qb64rust-0.2.0/vendor/example/LICENSE": "original notice\n",
+            }
+        )
         problems = licenses.check(self.root, self.files, self.components, package, layout)
         self.assertEqual(problems, ["package notice differs: qb64rust-0.2.0/LICENSE.txt"])
 

@@ -1408,7 +1408,8 @@ fn network_programs_are_marked() {
 
 /// A verification program of `pass.list` with a `$EXTENSIONS` line is judged by its `diverged\` output and names
 /// D-085 in its `divergences\` sidecar: QB64pe rejects the line, so its recording can never be the expected result
-/// (`DIVERGENCES-QB64PE.md` D-085). `v85_a1` failed a run on 2026-12-08 without them.
+/// (`DIVERGENCES-QB64PE.md` D-085). `v85_a1` failed a run on 2026-12-08 without them. A program with a `$STRINGS`
+/// line is judged the same way, and names D-094 (OpenSpec change `utf8-strings`, design D9).
 #[test]
 fn extension_programs_are_judged_by_their_diverged_output() {
     let lists = repo().join("tests/verification");
@@ -1422,28 +1423,60 @@ fn extension_programs_are_judged_by_their_diverged_output() {
             continue;
         }
         let source = std::fs::read(&bas).unwrap();
-        let extension_line = source.split(|&b| b == b'\n').any(|line| {
+        problems.extend(judged_by_diverged_output(&lists, &name, &source));
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The metacommands QB64pe rejects that a program of the new language may hold, with the row that says so.
+const REJECTED_LINES: &[(&str, &str)] = &[("$EXTENSIONS", "D-085"), ("$STRINGS", "D-094")];
+
+/// What is missing for the verification program `name`, whose text is `source`, to be judged by its `diverged\`
+/// output: for each line of [`REJECTED_LINES`] it holds, the output and the row in its sidecar. `lists` is
+/// `tests\verification`.
+fn judged_by_diverged_output(lists: &Path, name: &str, source: &[u8]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for &(word, row) in REJECTED_LINES {
+        let has_line = source.split(|&b| b == b'\n').any(|line| {
             let line = line.trim_ascii();
             let line = line.strip_prefix(b"'").map_or(line, <[u8]>::trim_ascii);
-            line.len() > 11 && line[..11].eq_ignore_ascii_case(b"$EXTENSIONS")
+            line.len() > word.len()
+                && line[..word.len()].eq_ignore_ascii_case(word.as_bytes())
+                && matches!(line[word.len()], b':' | b' ' | b'\t')
         });
-        if !extension_line {
+        if !has_line {
             continue;
         }
         if !lists.join(format!("diverged/{name}.out.txt")).is_file() {
-            problems.push(format!(
-                "{name}: has a `$EXTENSIONS` line and no diverged\\{name}.out.txt"
-            ));
+            problems.push(format!("{name}: has a `{word}` line and no diverged\\{name}.out.txt"));
         }
         #[expect(clippy::disallowed_methods, reason = "a list of row ids, not BASIC source")]
         let rows = std::fs::read_to_string(lists.join(format!("divergences/{name}.divergences"))).unwrap_or_default();
-        if !rows.lines().any(|l| l.starts_with("D-085")) {
+        if !rows.lines().any(|l| l.starts_with(row)) {
             problems.push(format!(
-                "{name}: has a `$EXTENSIONS` line and its divergences\\{name}.divergences does not name D-085"
+                "{name}: has a `{word}` line and its divergences\\{name}.divergences does not name {row}"
             ));
         }
     }
-    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    problems
+}
+
+/// The check fails for a `$STRINGS` program whose `diverged\` output or row is missing, and passes with them (task
+/// 2.4 of `utf8-strings`).
+#[test]
+fn a_strings_program_needs_its_diverged_output() {
+    let d = tempfile::tempdir().unwrap();
+    let lists = d.path();
+    std::fs::create_dir_all(lists.join("diverged")).unwrap();
+    std::fs::create_dir_all(lists.join("divergences")).unwrap();
+    let source = b"$STRINGS:UTF8\r\nPRINT 1\r\n";
+    assert_eq!(judged_by_diverged_output(lists, "p", source).len(), 2);
+    std::fs::write(lists.join("diverged/p.out.txt"), "1\nexit=0\n").unwrap();
+    assert_eq!(judged_by_diverged_output(lists, "p", source).len(), 1);
+    std::fs::write(lists.join("divergences/p.divergences"), "D-094  # UTF-8 strings\n").unwrap();
+    assert!(judged_by_diverged_output(lists, "p", source).is_empty());
+    assert!(judged_by_diverged_output(lists, "q", b"' the $STRINGS line\nPRINT 1\n").is_empty());
+    assert!(judged_by_diverged_output(lists, "q", b"$STRINGSX\n").is_empty());
 }
 
 #[test]

@@ -18,6 +18,7 @@ mod modules;
 mod mutate;
 mod names;
 mod snippets;
+mod strings;
 mod support;
 mod unit_tests;
 mod versioninfo;

@@ -11,7 +11,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "libqb"))
-import copy_libqb  # noqa: E402
+import copy_libqb
 
 
 def main(argv):

@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+strings_for_each_errors.bas:12:10: error: `i` is an `INTEGER`: the variable of a `FOR EACH` over a string holds each character's code point, which needs a `LONG` or a larger type
+strings_for_each_errors.bas:14:10: error: `ch$` is a `STRING`: the variable of a `FOR EACH` over a string holds each character's code point, a number; `Text.Char$` gives the character of a code point
+strings_for_each_errors.bas:16:10: error: `b` is a `_BYTE`: the variable of a `FOR EACH` over a string holds each character's code point, which needs a `LONG` or a larger type
+strings_for_each_errors.bas:18:10: error: `p` is a `PAIR`: the variable of a `FOR EACH` over a string holds each character's code point, which needs a `LONG` or a larger type
+strings_for_each_errors.bas:20:10: error: `h` is a `Hue`: the variable of a `FOR EACH` over a string holds each character's code point, which needs a `LONG` or a larger type
+strings_for_each_errors.bas:22:16: error: `5` is an `INTEGER`: `FOR EACH` loops over an enum's members, a list's items, a map's keys or a string's characters

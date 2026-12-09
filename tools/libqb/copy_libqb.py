@@ -59,7 +59,9 @@ def load_edits(edits_dir):
     """[(edit file name, target path, old lines, new lines)] of edits_dir/*.edit, in name order; lines without
     their line ends."""
     edits = []
-    for f in sorted(pathlib.Path(edits_dir).glob("*.edit")) if pathlib.Path(edits_dir).is_dir() else []:
+    for f in (
+        sorted(pathlib.Path(edits_dir).glob("*.edit")) if pathlib.Path(edits_dir).is_dir() else []
+    ):
         lines = f.read_bytes().replace(b"\r\n", b"\n").split(b"\n")
         target, old, new, part = None, [], [], None
         for line in lines:
@@ -82,7 +84,9 @@ def load_edits(edits_dir):
             else:
                 raise EditError(f"{f.name}: unexpected line {line!r}")
         if target is None or part != "end" or not old:
-            raise EditError(f"{f.name}: needs `file:`, `--- old` with lines, `--- new` and `--- end`")
+            raise EditError(
+                f"{f.name}: needs `file:`, `--- old` with lines, `--- new` and `--- end`"
+            )
         edits.append((f.name, target, old, new))
     return edits
 
@@ -187,7 +191,9 @@ def write(dest, files, commit, date, edits=()):
         f.write_bytes(data)
     total = sum(len(d) for d in files.values())
     if edits:
-        listed = "\n".join(f"- `tools/libqb/edits/{name}`: `{target}`" for name, target, _, _ in edits)
+        listed = "\n".join(
+            f"- `tools/libqb/edits/{name}`: `{target}`" for name, target, _, _ in edits
+        )
         edited = f"""
 Edits of this project, applied by the tool after copying (each file's header says why; `DIVERGENCES-QB64PE.md` has the
 row, `UPSTREAM.md` the fix as offered to QB64pe):
@@ -250,7 +256,9 @@ def main(argv=None):
         problems = check(dest, files)
         for line in problems:
             print(line)
-        print(f"libqb/ against {commit} with {len(edits)} edits: {len(files)} files, {len(problems)} problems")
+        print(
+            f"libqb/ against {commit} with {len(edits)} edits: {len(files)} files, {len(problems)} problems"
+        )
         return 1 if problems else 0
 
     date = git(clone, "log", "-1", "--format=%cs", commit).decode().strip()

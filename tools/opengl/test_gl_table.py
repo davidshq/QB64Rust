@@ -40,7 +40,9 @@ class DefineTest(unittest.TestCase):
         self.assertEqual(got, [("_GL_Y", 1)])
 
     def test_lower_case_names_and_empty_values_are_dropped(self):
-        got = constants("#define __gl_h_\n#define __GL_H__\n#define GL_EXT_bgra 1\n#define GL_OK 2\n")
+        got = constants(
+            "#define __gl_h_\n#define __GL_H__\n#define GL_EXT_bgra 1\n#define GL_OK 2\n"
+        )
         self.assertEqual(got, [("_GL_OK", 2)])
 
     def test_a_name_with_its_own_underscore_keeps_it(self):
@@ -53,8 +55,12 @@ class DefineTest(unittest.TestCase):
 
 class RoutineTest(unittest.TestCase):
     def test_a_sub_with_arguments_has_a_helper(self):
-        r = routine("WINGDIAPI void APIENTRY glViewport(GLint x,GLint y,GLsizei width,GLsizei height);")
-        self.assertEqual((r.name, r.c_name, r.ret, r.args), ("_glViewport", "call_glViewport", None, ["I32"] * 4))
+        r = routine(
+            "WINGDIAPI void APIENTRY glViewport(GLint x,GLint y,GLsizei width,GLsizei height);"
+        )
+        self.assertEqual(
+            (r.name, r.c_name, r.ret, r.args), ("_glViewport", "call_glViewport", None, ["I32"] * 4)
+        )
         self.assertEqual(
             r.helper,
             "void call_glViewport(int32 a,int32 b,int32 c,int32 d){\nif (!sub_gl_called) error(270);\n"
@@ -114,12 +120,19 @@ class RoutineTest(unittest.TestCase):
 
 class OutputTest(unittest.TestCase):
     def test_callsite_programs(self):
-        sub = routine("WINGDIAPI void APIENTRY glClearColor(GLclampf r,GLclampf g,GLclampf b,GLclampf a);")
+        sub = routine(
+            "WINGDIAPI void APIENTRY glClearColor(GLclampf r,GLclampf g,GLclampf b,GLclampf a);"
+        )
         text = gl_table.callsite_program(sub)
-        self.assertIn("DIM a AS SINGLE, b AS SINGLE, c AS SINGLE, d AS SINGLE\n_glClearColor a, b, c, d\nEND\n", text)
+        self.assertIn(
+            "DIM a AS SINGLE, b AS SINGLE, c AS SINGLE, d AS SINGLE\n_glClearColor a, b, c, d\nEND\n",
+            text,
+        )
         self.assertIn("\nSUB _GL\nEND SUB\n", text)
         func = routine("WINGDIAPI GLenum APIENTRY glGetError(void);")
-        self.assertIn("DIM res AS _UNSIGNED LONG\nres = _glGetError\nEND\n", gl_table.callsite_program(func))
+        self.assertIn(
+            "DIM res AS _UNSIGNED LONG\nres = _glGetError\nEND\n", gl_table.callsite_program(func)
+        )
 
     def test_two_names_differing_by_case_are_named(self):
         with self.assertRaises(gl_table.GlError):

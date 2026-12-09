@@ -114,7 +114,9 @@ class TheList(Fixture):
     def test_a_reason_outside_the_set(self):
         # The spec's scenario: the check fails, naming the line of the list.
         self.list.write_text("# reasons\n12\tforgotten\n", encoding="utf-8")
-        problems = cov.check(self.merged(self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1})), self.list)
+        problems = cov.check(
+            self.merged(self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1})), self.list
+        )
         self.assertEqual(len(problems), 2, problems)
         self.assertIn("p.unreached line 2: the reason 'forgotten' is not one of", problems[0])
 
@@ -126,7 +128,9 @@ class TheList(Fixture):
 
     def test_a_partly_run_line_lists_its_columns(self):
         self.list.write_text("10\tdead\n", encoding="utf-8")
-        problems = cov.check(self.merged(self.counts({(10, 1): 1, (11, 1): 1, (12, 1): 1})), self.list)
+        problems = cov.check(
+            self.merged(self.counts({(10, 1): 1, (11, 1): 1, (12, 1): 1})), self.list
+        )
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("the columns not run are 11", problems[0])
 
@@ -134,7 +138,9 @@ class TheList(Fixture):
         self.list.write_text("3\tedit\n4\tdead\n", encoding="utf-8")
         ran = {(10, 1): 1, (10, 11): 1, (11, 1): 1, (12, 1): 1}
         problems = cov.check(self.merged(self.counts(ran)), self.list)
-        self.assertEqual(problems, ["line 4: listed (dead) but holds no statement; only an edit may remove one"])
+        self.assertEqual(
+            problems, ["line 4: listed (dead) but holds no statement; only an edit may remove one"]
+        )
 
 
 class TheCheck(Fixture):
@@ -149,7 +155,9 @@ class TheCheck(Fixture):
 
     def test_a_line_no_script_reaches(self):
         # The spec's scenario: the check fails, naming the line.
-        rc, out, _ = self.run_main("--check", str(self.counts({(10, 1): 1, (10, 11): 1, (12, 1): 1})))
+        rc, out, _ = self.run_main(
+            "--check", str(self.counts({(10, 1): 1, (10, 11): 1, (12, 1): 1}))
+        )
         self.assertEqual(rc, 1)
         self.assertIn("[check] line 11: not run, and not in p.unreached", out)
 
@@ -159,17 +167,27 @@ class TheCheck(Fixture):
         def runner(cmd, check):
             made.append(cmd)
             counts = Path(cmd[cmd.index("--coverage") + 1])
-            counts.write_bytes(self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1, (12, 1): 1}).read_bytes())
+            counts.write_bytes(
+                self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1, (12, 1): 1}).read_bytes()
+            )
             return mock.Mock(returncode=0)
 
-        with mock.patch.object(cov, "REPO", self.dir), mock.patch.object(cov.subprocess, "run", runner):
+        with (
+            mock.patch.object(cov, "REPO", self.dir),
+            mock.patch.object(cov.subprocess, "run", runner),
+        ):
             rc, out, _ = self.run_main("--check")
         self.assertEqual(rc, 0, out)
         cmd = made[0]
         # The program and its scripts (p.<script>.bas), not another program whose name starts with p.
         glob = cmd[cmd.index("--glob") + 1]
         self.assertEqual(glob, "p.*")
-        for name, match in (("p.bas", True), ("p.navy.bas", True), ("p2.bas", False), ("px.navy.bas", False)):
+        for name, match in (
+            ("p.bas", True),
+            ("p.navy.bas", True),
+            ("p2.bas", False),
+            ("px.navy.bas", False),
+        ):
             self.assertEqual(fnmatch.fnmatch(name, glob), match, name)
         self.assertEqual(cmd[cmd.index("--suite") + 1], "corpus")
         self.assertIn("--build-cache", cmd)
@@ -177,10 +195,15 @@ class TheCheck(Fixture):
     def test_a_script_that_fails_fails_the_check(self):
         def runner(cmd, check):
             counts = Path(cmd[cmd.index("--coverage") + 1])
-            counts.write_bytes(self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1, (12, 1): 1}).read_bytes())
+            counts.write_bytes(
+                self.counts({(10, 1): 1, (10, 11): 1, (11, 1): 1, (12, 1): 1}).read_bytes()
+            )
             return mock.Mock(returncode=1)
 
-        with mock.patch.object(cov, "REPO", self.dir), mock.patch.object(cov.subprocess, "run", runner):
+        with (
+            mock.patch.object(cov, "REPO", self.dir),
+            mock.patch.object(cov.subprocess, "run", runner),
+        ):
             rc, out, _ = self.run_main("--check")
         self.assertEqual(rc, 1)
         self.assertIn("a script failed", out)

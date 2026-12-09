@@ -2,7 +2,7 @@
 
 Written 2026-12-04, at the user's request ("write joint study"). It is the study that the `SOMEDAY.md` row of
 2026-11-29 asked for: one design for modules, Unicode strings and collections before any of the three is
-built. It changes no code. It stays active until Unicode strings are built.
+built. It changes no code. It stays active until stages 2 and 3 of Unicode strings are built.
 
 Modules (the extension `MODULES`) and lists and maps (`COLLECTIONS`) are built. Their designs, sections 8 and
 10 (answered by the user on 2026-12-06), and the panel's view are in
@@ -13,8 +13,10 @@ the parts it shares with the other two.
 and a map are values (5.1). Strings stay one type of bytes, with UTF-8 literals and character functions (5.2).
 A program has one encoding at run time, chosen in the settings file or the main file, with code page 437 as
 the default (5.2). New functions go into standard modules, and only what needs syntax becomes a word (5.5).
-The order is that of section 7. The rest of 5.2 (the warning at `CHR$`, invalid UTF-8, the three stages) is
-still Claude's proposal.
+The order is that of section 7. Stage 1 of strings is built, as the OpenSpec change `utf8-strings`, whose eight
+open points the user settled on 2026-12-09 (`DECISIONS.md`): they decide the warning at `CHR$` and invalid UTF-8
+of 5.2, and replace the feature `UTF8` of section 6. Its build added two more of the user's rulings (5.2). Stages
+2 and 3 are still Claude's proposal.
 
 **What is decided, and by whom.** Section 1 lists the user's rulings this study builds on, and the paragraph
 above those on its own design. Everything else here is Claude's proposal. A sentence that says "recommended" is not a decision.
@@ -34,7 +36,7 @@ their own documentation, listed in section 11. Those pages were read through sea
 - **One rule joins the three: everything is a value.** A string, a record, a list and a map are all copied
   when assigned, and none can be null. BASIC already works this way for strings and records. So a module can
   export a function that returns a list of strings, and nobody has to ask who owns it.
-- **Strings stay one type, made of bytes.** A file that turns the feature on stores its literals as UTF-8.
+- **Strings stay one type, made of bytes.** A program that chooses UTF-8 strings stores its literals as UTF-8.
   `LEN`, `MID$` and `ASC` keep counting bytes in every file. Characters are reached by new functions and by
   `FOR EACH`. This is Go's model. A second string type is Python 3's model, and it cost Python twelve years.
 - **A program has one text encoding at run time,** code page 437 or UTF-8, chosen for the whole program.
@@ -47,8 +49,8 @@ their own documentation, listed in section 11. Those pages were read through sea
   community already uses.
 - **New functions go into modules, not into reserved words,** once modules exist. A `Text` module can hold
   the Unicode helpers. Only what needs syntax becomes a word of the language.
-- **Build order:** modules, then lists and maps (both built), then strings in three stages. String
-  interpolation does not depend on any of them.
+- **Build order:** modules, then lists and maps, then strings in three stages. The first three steps are
+  built; stage 2 of strings is next. String interpolation does not depend on any of them.
 
 ## 1. What is already decided
 
@@ -203,8 +205,8 @@ Nothing can be null. No two variables name the same list.
 
 **The three options.**
 
-1. **One type of bytes, UTF-8 by convention** (Go's model). `STRING` stays what it is. A file with the
-   feature on stores its literals as UTF-8 bytes. New functions and `FOR EACH` reach the characters.
+1. **One type of bytes, UTF-8 by convention** (Go's model). `STRING` stays what it is. A program that
+   chooses UTF-8 stores its literals as UTF-8 bytes. New functions and `FOR EACH` reach the characters.
 2. **A second type for text**, beside `STRING` (Python 3's and FreeBASIC's model). Every built-in that takes
    a string then needs a ruling on which one, and every program converts between them.
 3. **`STRING` itself changes** in a file with the feature on. A string would then mean two things in one
@@ -218,39 +220,49 @@ Nothing can be null. No two variables name the same list.
 - A UTF-8 text file is read and written as it is, since the bytes are already right.
 - The price: `LEN("é")` is 2 in a UTF-8 program. Go and Rust pay the same price and say so plainly [G1][R1].
 
-**What the feature adds.**
+**What stage 1 built** (OpenSpec change `utf8-strings`; user, `DECISIONS.md` 2026-12-09).
 
-- **Literals.** In a file with the feature on, a string literal and a `DATA` item are stored as UTF-8. Any
-  character is allowed.
-- **Characters.** A character is a Unicode code point, a number. `FOR EACH ch IN s$` gives them in order.
-  Helper functions count them, take the first *n* of them, and convert between a code point and its bytes.
-  By section 5.5 they live in a `Text` module, not in new reserved words.
+- **Literals.** In a UTF-8 program, every string literal and `DATA` item is stored as UTF-8, in every file.
+  Any character is allowed.
+- **Characters.** A character is a Unicode code point, a number. `FOR EACH ch IN s$` gives them in order; it
+  is part of the extension `COLLECTIONS`. Eleven functions of the standard module `Text` count them, take
+  the first *n* of them, and convert between a code point and its bytes. A character position starts at 1, as
+  in `MID$`. In a code page 437 program, `FOR EACH` and `Text` read each byte as one character, with its code
+  page 437 character's code point.
 - **Not in the first version: grapheme clusters.** A flag emoji is two code points and one cluster. Finding
   clusters needs Unicode's tables, which change with each Unicode version. That is a cost that stays.
 - **Invalid UTF-8.** A string can hold any bytes, so a function that reads characters needs a rule for
-  bytes that are no character. Recommended: each such byte counts as one character with the replacement
+  bytes that are no character. Decided: each such byte counts as one character with the replacement
   code point U+FFFD, and nothing raises an error. `Text.Valid(s$)` tells a program beforehand.
+- **`Text` is the compiler's, as a built-in is.** It ships inside the compiler, so `IMPORT Text` needs no
+  file; a project's own `text.bas` is imported in its place, with the lint `hides-standard-module`. An
+  error in it is raised at the caller's line (user, 2026-12-09). Its exported `Left$`, `Right$` and `Mid$`
+  have built-ins' names, which a module may now use, called only with the module's name (user,
+  2026-12-09). Coverage, the value trace, the call trace and the debugger leave its code out, as they leave
+  out libqb's (Claude, 2026-12-09, from the ruling on errors).
 
 **One encoding per program at run time.**
 
 The screen, the keyboard and the console belong to the whole program. If one file prints code page 437
 bytes and another UTF-8 bytes, the screen cannot know which is which. So the program chooses once.
 
-- **Decided** (user, `DECISIONS.md` 2026-12-06): the project's settings file or the main file chooses
-  `utf-8` or `cp437`. Code page 437 stays the default, so an old program is not affected.
+- **Decided** (user, `DECISIONS.md` 2026-12-06 and 2026-12-09): the project's settings file
+  (`strings = "utf-8"` under `[project]`) or the main file (`$STRINGS:UTF8`) chooses. Code page 437 stays the
+  default, so an old program is not affected. The `next` edition does not choose UTF-8 strings until the
+  screen draws them.
 - In a UTF-8 program, the literals of every file are stored as UTF-8. A file declared code page 437 has its
-  literals converted when it is compiled. Each file's encoding is already known (spec
-  `compiler/source-encoding`), so this is a table lookup.
+  literals converted when it is compiled. A file that declares nothing is UTF-8 when it is in the project's
+  folder, and code page 437 outside it (`utf8-strings` design D2).
 - What cannot be converted is a byte the program computes. `CHR$(196)` draws a line in code page 437 and is
-  half a character in UTF-8. Recommended: in a UTF-8 program, a warning at `CHR$` of a constant above 127,
-  which names `Text.Char$(code)`.
+  half a character in UTF-8. Decided: in a UTF-8 program, `CHR$` of a constant from 128 to 255 is the lint
+  warning `chr-above-127`, which names `Text.Char$(code)`.
 - So an old library that draws boxes with `CHR$` needs editing before it joins a UTF-8 program. This is the
   one place where old and new code do not mix freely, and the study names it as the main cost of the string
   design.
 
 **Three stages.** Each is useful alone.
 
-1. Literals, the `Text` module, `FOR EACH`, and UTF-8 text files. No change to the screen.
+1. Literals, the `Text` module, `FOR EACH`, and UTF-8 text files. No change to the screen. Built.
 2. `PRINT` on a graphics screen draws UTF-8 text in a UTF-8 program. `_UPRINTSTRING` already holds the
    drawing code.
 3. `PRINT` on a text screen, `SCREEN 0`. Its cells are believed to hold one byte per character. That was
@@ -275,8 +287,8 @@ Built. Their designs, with what the build changed, are in
 Cases 1 and 3 never both apply: a name clashes with an imported module's when a dot can follow it (spec
 `language/modules`).
 
-**`FOR EACH`.** One statement, four things to loop over: an enum's members, a list's items and a map's keys
-(all built), and a string's characters.
+**`FOR EACH`.** One statement, four things to loop over: an enum's members, a list's items, a map's keys
+and a string's characters (all built; the last in `utf8-strings`, under `COLLECTIONS`).
 
 **A FUNCTION's result.** A module's functions must return lists, maps and records. The collections feature
 built this: `FUNCTION Split (s AS STRING, sep AS STRING) AS LIST OF STRING`, a result type written with `AS`,
@@ -297,9 +309,10 @@ word, so the form `IMPORT <kind> "name" AS alias` should stay free for it.
 
 ## 6. The switch and the tests
 
-**Three features, one group.** `MODULES`, `COLLECTIONS` and `UTF8` are separate names, as the user ruled on
-2026-11-18. The group `QB64RUST` holds all three. `MODULES` and `COLLECTIONS` do not need each other. The
-`Text` module needs `MODULES`.
+**Two features, one group, and a setting.** `MODULES` and `COLLECTIONS` are separate names, as the user
+ruled on 2026-11-18, and the group `QB64RUST` holds both. They do not need each other. The `Text` module
+needs `MODULES`. Strings add no feature of their own (user, 2026-12-09): `FOR EACH` over a string is part of
+`COLLECTIONS`, and the program's choice of UTF-8 is the setting below.
 
 **The program's encoding is not a file's switch.** It is one setting for the program, beside the
 `encoding` key that the `[project]` table already has for source files.
@@ -326,9 +339,9 @@ This order is the user's (`DECISIONS.md` 2026-12-06).
 
 1. **Modules.** Built.
 2. **Lists and maps,** with a FUNCTION's result written with `AS`. Built.
-3. **Strings, stage 1,** the next OpenSpec change: UTF-8 literals, the `Text` module, `FOR EACH` over characters, and the program's
-   encoding setting.
-4. **Strings, stage 2:** `PRINT` on a graphics screen.
+3. **Strings, stage 1,** the OpenSpec change `utf8-strings`: UTF-8 literals, the `Text` module, `FOR EACH`
+   over characters, and the program's choice of strings. Built.
+4. **Strings, stage 2:** `PRINT` on a graphics screen. Next.
 5. **Strings, stage 3:** the text screen, after its code is read and the cost is known.
 
 Each step is an OpenSpec change. String interpolation, default and `BYVAL` parameters, methods on a `TYPE`
@@ -340,8 +353,6 @@ Interpolation can be built at any time.
 To read or measure before the strings stage it belongs to.
 
 - **The text screen's cells in libqb.** Not read. Stage 3 of strings depends on it.
-- **The console.** What a `$CONSOLE:ONLY` program's UTF-8 output looks like in a Windows console was not
-  measured.
 - **File names** with characters outside ASCII were not measured on either platform.
 - **`PUT` of a record with a `STRING` member of any length.** Not looked up. It is the nearest thing today
   to a record with a list in it.

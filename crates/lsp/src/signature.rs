@@ -208,15 +208,65 @@ fn builtin_signatures(call: &Call) -> Vec<SignatureInformation> {
 }
 
 /// The headers of the user procedures named as the call names them, from every file of the parse: SUBs and
-/// FUNCTIONs, and those of `DECLARE LIBRARY` blocks. A statement calls only a SUB.
+/// FUNCTIONs, and those of `DECLARE LIBRARY` blocks. A statement calls only a SUB. A name with a dot whose first
+/// part is an imported module or its alias (`Words.Tidy$`, `Text.Left$`) is looked up in that module's file
+/// (spec `language/modules`), when no procedure has the whole name.
 fn user_signatures(a: Option<&Analysis>, call: &Call) -> Vec<SignatureInformation> {
     let Some(a) = a else {
         return Vec::new();
     };
-    let want = call.name.as_bytes();
+    let whole = signatures_in(
+        a,
+        call,
+        call.name.as_bytes(),
+        &a.parsed.trees.iter().collect::<Vec<_>>(),
+    );
+    if !whole.is_empty() {
+        return whole;
+    }
+    let Some((module, name)) = call.name.split_once('.') else {
+        return whole;
+    };
+    let Some(m) = imported_module(a, module) else {
+        return whole;
+    };
+    let trees: Vec<_> = a.parsed.trees.iter().filter(|t| t.id == m.tree).collect();
+    signatures_in(a, call, name.as_bytes(), &trees)
+}
+
+/// The module that `name` names in the program: a module's name, or the alias of an `IMPORT … AS` line.
+fn imported_module<'a>(a: &'a Analysis, name: &str) -> Option<&'a qb64rust_syntax::modules::ModuleTree> {
+    let modules = &a.parsed.modules;
+    if let Some(m) = modules.iter().find(|m| m.name.eq_ignore_ascii_case(name)) {
+        return Some(m);
+    }
+    for tree in &a.parsed.trees {
+        for n in tree.root().child_nodes() {
+            let Some(stmt) = qb64rust_syntax::ast::ImportStmt::cast(n) else {
+                continue;
+            };
+            if stmt
+                .alias()
+                .is_some_and(|t| a.map.text(t.span).eq_ignore_ascii_case(name.as_bytes()))
+                && let Some(&i) = a.parsed.imports.get(&n.key())
+            {
+                return modules.get(i);
+            }
+        }
+    }
+    None
+}
+
+/// The signatures of the procedures named `want` (its suffix ignored) in the trees `trees`.
+fn signatures_in(
+    a: &Analysis,
+    call: &Call,
+    want: &[u8],
+    trees: &[&qb64rust_syntax::Tree],
+) -> Vec<SignatureInformation> {
     let want = &want[..name_end(want)];
     let mut headers = Vec::new();
-    for tree in &a.parsed.trees {
+    for tree in trees {
         collect_headers(tree.root(), &mut headers);
     }
     let mut out: Vec<SignatureInformation> = Vec::new();

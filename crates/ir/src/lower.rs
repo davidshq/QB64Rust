@@ -112,6 +112,8 @@ pub fn lower(p: &sema::Program) -> Program {
             fixes: p.settings.fixes,
         },
         platform: p.platform,
+        strings: p.strings,
+        helpers: p.helpers.clone(),
     };
     if cfg!(debug_assertions)
         && let Err(problems) = crate::validate(&program)

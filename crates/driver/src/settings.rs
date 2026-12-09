@@ -10,7 +10,7 @@ pub use qb64rust_base::edition::Edition;
 use qb64rust_base::extensions::{self, Extensions, Feature, Group, Spelling};
 use qb64rust_base::fixes::{Fix, Fixes};
 use qb64rust_base::layout::{KeywordStyle, Overrides};
-use qb64rust_base::{Platform, SourceEncoding};
+use qb64rust_base::{Platform, SourceEncoding, StringEncoding};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use toml::de::DeTable;
@@ -65,6 +65,9 @@ pub struct Build {
     /// `[project]` `encoding`, which the files in `root` and below it get (OpenSpec change `utf8-source`, design
     /// D2). Kept here beside `root`, which the rule needs.
     pub encoding: Option<SourceEncoding>,
+    /// `[project]` `strings`, what the program's strings hold (OpenSpec change `utf8-strings`, design D2). The main
+    /// file's `$STRINGS` line goes over it.
+    pub strings: Option<StringEncoding>,
     /// `[extensions]`, which the files in `root` and below it get (OpenSpec change `extensions-switch-enum`,
     /// design D2).
     pub extensions: Extensions,
@@ -107,6 +110,7 @@ impl Build {
                 .collect(),
             call_trace: table.call_trace,
             encoding: None,
+            strings: None,
             extensions: Extensions::OFF,
             explicit: false,
         }
@@ -156,6 +160,8 @@ struct Parsed {
     exclude: Vec<String>,
     /// `[project]` `encoding` (OpenSpec change `utf8-source`, design D2).
     encoding: Option<SourceEncoding>,
+    /// `[project]` `strings` (OpenSpec change `utf8-strings`, design D2).
+    strings: Option<StringEncoding>,
     /// `[extensions]` (OpenSpec change `extensions-switch-enum`, design D2).
     extensions: Extensions,
     /// `[project]` `explicit`, else the edition's (OpenSpec change `edition-next`, design D1).
@@ -210,6 +216,7 @@ pub fn load_with(
                 message,
             })?;
             build.encoding = parsed.encoding;
+            build.strings = parsed.strings;
             build.extensions = parsed.extensions;
             build.explicit = parsed.explicit;
             Ok((parsed.project, build, Some(file)))
@@ -241,6 +248,7 @@ pub fn project_defaults(main: &Path) -> Option<qb64rust_lsp::Defaults> {
         encoding: parsed.encoding,
         extensions: parsed.extensions,
         explicit: parsed.explicit,
+        strings: parsed.strings,
     })
 }
 
@@ -464,6 +472,16 @@ fn parse_all_with(bytes: &[u8], edition: Option<Edition>) -> Result<Parsed, (u32
             _ => return Err((at, "the value of `encoding` must be \"utf-8\" or \"cp437\"".to_string())),
         });
     }
+    // No edition sets it (design D2 of `utf8-strings`).
+    let mut strings = None;
+    if let Some(value) = table("project")?.and_then(|t| t.get("strings")) {
+        let at = line(value.span().start);
+        strings = Some(match value.get_ref().as_str() {
+            Some("utf-8") => StringEncoding::Utf8,
+            Some("cp437") => StringEncoding::Cp437,
+            _ => return Err((at, "the value of `strings` must be \"utf-8\" or \"cp437\"".to_string())),
+        });
+    }
     let mut exclude = Vec::new();
     if let Some(value) = table("project")?.and_then(|t| t.get("exclude")) {
         let list = "the value of `exclude` must be a list of patterns, as `exclude = [\"web/**\"]`";
@@ -495,6 +513,7 @@ fn parse_all_with(bytes: &[u8], edition: Option<Edition>) -> Result<Parsed, (u32
         project,
         exclude,
         encoding,
+        strings,
         extensions,
         explicit,
         build,
@@ -752,7 +771,7 @@ pub const FORMAT_KEYS: &[&str] = &[
 pub const BUILD_KEYS: &[&str] = &["output", "copy", "call_trace"];
 
 /// The keys of `[project]` that are read; any other is ignored.
-pub const PROJECT_KEYS: &[&str] = &["main", "exclude", "encoding", "edition", "explicit"];
+pub const PROJECT_KEYS: &[&str] = &["main", "exclude", "encoding", "strings", "edition", "explicit"];
 
 /// The `[format]` table (spec `compiler/format`, "Format table of the settings file" and "A bad format table").
 fn format_table(table: &DeTable<'_>, line: &dyn Fn(usize) -> u32) -> Result<Overrides, (u32, String)> {
@@ -927,6 +946,26 @@ mod tests {
         let bad = "the value of `encoding` must be \"utf-8\" or \"cp437\"".to_string();
         assert_eq!(encoding("[project]\nencoding = \"latin1\"\n"), Err((2, bad.clone())));
         assert_eq!(encoding("[project]\nmain = \"m.bas\"\nencoding = 8\n"), Err((3, bad)));
+    }
+
+    /// `[project]` `strings` (spec `language/unicode-strings`, "The project's strings key" and "A program's strings
+    /// hold one encoding": no edition sets it).
+    #[test]
+    fn project_strings() {
+        let strings = |text: &str| parse_all(text.as_bytes()).map(|p| p.strings);
+        assert_eq!(strings(""), Ok(None));
+        assert_eq!(
+            strings("[project]\nstrings = \"utf-8\"\n"),
+            Ok(Some(StringEncoding::Utf8))
+        );
+        assert_eq!(
+            strings("[project]\nstrings = \"cp437\"\n"),
+            Ok(Some(StringEncoding::Cp437))
+        );
+        assert_eq!(strings("[project]\nedition = \"next\"\n"), Ok(None));
+        let bad = "the value of `strings` must be \"utf-8\" or \"cp437\"".to_string();
+        assert_eq!(strings("[project]\nstrings = \"utf8\"\n"), Err((2, bad.clone())));
+        assert_eq!(strings("[project]\nmain = \"m.bas\"\nstrings = true\n"), Err((3, bad)));
     }
 
     /// `[project]` `edition` and `explicit` (spec `compiler/editions`, "The edition key", "What the next edition
@@ -1114,6 +1153,7 @@ mod tests {
                 copy: vec![],
                 call_trace: None,
                 encoding: None,
+                strings: None,
                 extensions: Extensions::OFF,
                 explicit: false,
             },

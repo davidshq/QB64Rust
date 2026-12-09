@@ -3,3 +3,11 @@
 line-length = 100
 # Closed reviews, kept as they were (docs/studies/archive).
 extend-exclude = ["docs/studies/archive"]
+
+[lint]
+ignore = [
+    # The tools read `returncode` themselves, or ignore a failure on purpose.
+    "PLW1510",
+    # Long word lists are written as one string and `.split()`, as in verification/v61_members.py.
+    "SIM905",
+]

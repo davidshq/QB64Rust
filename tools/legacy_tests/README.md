@@ -117,8 +117,9 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   D1 of the OpenSpec change `testing-reset`). What the build reads: the compile command run with
   `--print-build-inputs` (the driver's own key of the program's part of the build: its C++ fragments, its make
   flags, its resource, embedded and library files), libqb's copy by content, the C++ toolchain's executables, and
-  this runner's bytes, the last three read once per run (`run_inputs`). What the run reads: the source,
-  `.output`, `.screen`, `.keys`, `.stdin`, `.normalize`, `.exitcode`, `.noprompt`, `.divergences`, and each
+  the runner's `RUNNER_PASS_VERSION`, the last three read once per run (`run_inputs`). That constant is raised by
+  a change to how a program is built, run or judged; other edits of the runner leave the passes standing. What
+  the run reads: the source, `.output`, `.screen`, `.keys`, `.stdin`, `.normalize`, `.exitcode`, `.noprompt`, `.divergences`, and each
   file of `.files` by its path and bytes. The key is looked up before the build: when it is the same the program
   is neither built nor run, and is reported `PASS` with "not run: passed before …"; a last line says how many.
   The executable is not in the key: it holds the path of its build folder, so the same build in another folder

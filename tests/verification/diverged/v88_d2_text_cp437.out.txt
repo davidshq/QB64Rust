@@ -1,0 +1,12 @@
+same 2  2 
+count 0 
+ab.
+error 5 at 14 
+char 130  196 
+error 5 at 16 
+error 5 at 17 
+code 233 
+codes 2  233  9472 -1 
+valid-1 -1 
+round-1 
+exit=0

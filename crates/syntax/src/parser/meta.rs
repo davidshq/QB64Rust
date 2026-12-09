@@ -63,6 +63,9 @@ pub(crate) fn metacommand(p: &mut Parser) -> bool {
             if crate::extensions::is_extensions_line(&line) {
                 p.extensions_line(text, span);
             }
+            if crate::strings::is_strings_line(&line) {
+                p.strings_line(text, span);
+            }
             // The metacommands that set a precompiler flag (design D7 of `m2-console-screenhide`).
             for &(feature, value) in meta_settings(&line) {
                 p.pp.met(feature, value);
@@ -280,6 +283,38 @@ impl Parser<'_, '_> {
         }
         match crate::extensions::read_line(text.trim_ascii(), self.extensions) {
             Ok(set) => self.extensions = set,
+            Err(msg) => self.error_at(span, msg),
+        }
+    }
+
+    /// A `$STRINGS` line (spec `language/unicode-strings`, "The $STRINGS line"; design D2 of `utf8-strings`): where
+    /// it stands and what it names. The program's value was read before the parse ([`crate::strings::strings_line`]),
+    /// which passes over the lines this refuses. A line outside the main file is `sema`'s error.
+    fn strings_line(&mut self, text: &[u8], span: qb64rust_base::Span) {
+        if self.took_statement {
+            self.error_at(span, "a `$STRINGS` line must stand before the file's first statement");
+            return;
+        }
+        if !self.pp_ifs.is_empty() {
+            self.error_at(
+                span,
+                "a `$STRINGS` line cannot stand between `$IF` and `$END IF`: the program's strings are chosen before \
+                 the precompiler runs",
+            );
+            return;
+        }
+        match crate::strings::read_line(text.trim_ascii()) {
+            Ok(strings) => match self.strings_line {
+                None => self.strings_line = Some((strings, span)),
+                Some((first, at)) if first != strings => {
+                    let line = 1 + self.bytes[..at.start as usize].iter().filter(|&&b| b == b'\n').count();
+                    self.error_at(
+                        span,
+                        format!("this `$STRINGS` line names another encoding than the one on line {line}"),
+                    );
+                }
+                Some(_) => {}
+            },
             Err(msg) => self.error_at(span, msg),
         }
     }

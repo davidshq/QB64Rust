@@ -31,3 +31,6 @@ verification/v22_d_random
 verification/v59_a5_console_only
 # ON TIMER
 corpus/slice/s134_events_timer
+# Unicode strings: FOR EACH over a string's characters, and the standard module Text
+verification/v88_c1_for_each_chars
+verification/v88_d1_text_utf8

@@ -3,9 +3,9 @@ source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
 coll_for_each_errors.bas:15:10: error: `i` is a `SINGLE`, and the items of `names` are `STRING`: the variable of `FOR EACH` takes each one
-coll_for_each_errors.bas:16:15: error: `total` is a `SINGLE`: `FOR EACH` loops over an enum's members, a list's items or a map's keys
+coll_for_each_errors.bas:16:15: error: `total` is a `SINGLE`: `FOR EACH` loops over an enum's members, a list's items, a map's keys or a string's characters
 coll_for_each_errors.bas:17:10: error: `p` is a `PERSON`, and the items of `names` are `STRING`: the variable of `FOR EACH` takes each one
 coll_for_each_errors.bas:18:10: error: `row` is a `LIST OF INTEGER`, and the items of `grid` are `LIST OF LONG`: the variable of `FOR EACH` takes each one
 coll_for_each_errors.bas:19:10: error: `i` is a `SINGLE`, and the keys of `ages` are `STRING`: the variable of `FOR EACH` takes each one
-coll_for_each_errors.bas:20:15: error: `a()` is an array: `FOR EACH` loops over an enum's members, a list's items or a map's keys, and `FOR i = LBOUND(a) TO UBOUND(a)` over an array
-coll_for_each_errors.bas:21:15: error: `5` is an `INTEGER`: `FOR EACH` loops over an enum's members, a list's items or a map's keys
+coll_for_each_errors.bas:20:15: error: `a()` is an array: `FOR EACH` loops over an enum's members, a list's items, a map's keys or a string's characters, and `FOR i = LBOUND(a) TO UBOUND(a)` over an array
+coll_for_each_errors.bas:21:15: error: `5` is an `INTEGER`: `FOR EACH` loops over an enum's members, a list's items, a map's keys or a string's characters

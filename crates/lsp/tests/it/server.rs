@@ -68,7 +68,7 @@ fn stand_in_excluded(_: &Path) -> bool {
 }
 
 /// The settings file's defaults in these tests (the real one is the driver's `settings::project_defaults`): a line
-/// `encoding = "utf-8"` and a line `enum = true` of the nearest `qb64rust.toml` at or above the main file's folder.
+/// `encoding = "utf-8"`, a line `strings = "utf-8"` and a line `enum = true` of the nearest `qb64rust.toml` at or above the main file's folder.
 fn stand_in_project_encoding(main: &Path) -> Option<qb64rust_lsp::Defaults> {
     let settings = main
         .ancestors()
@@ -91,6 +91,7 @@ fn stand_in_project_encoding(main: &Path) -> Option<qb64rust_lsp::Defaults> {
         encoding,
         extensions,
         explicit: has("explicit = true"),
+        strings: has("strings = \"utf-8\"").then_some(qb64rust_base::StringEncoding::Utf8),
     })
 }
 
@@ -428,6 +429,25 @@ fn error_appears_and_goes() {
     assert_eq!(d[0]["severity"], 1);
     c.change(&u, 2, "PRINT 1\r\nx = 1 + 2\r\n");
     assert_eq!(c.diagnostics(&u).unwrap(), Vec::<Value>::new());
+    c.shutdown().unwrap();
+}
+
+/// A document that imports the standard module `Text` has no diagnostic, though no folder holds `text.bas`; a module
+/// that no folder holds and that is no standard module has one (OpenSpec change `utf8-strings`, design D6).
+#[test]
+fn a_standard_module_is_found() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "$EXTENSIONS:MODULES\nIMPORT Text\nPRINT Text.Count(\"ab\")\n");
+    assert_eq!(c.diagnostics(&u).unwrap(), Vec::<Value>::new());
+    c.change(&u, 2, "$EXTENSIONS:MODULES\nIMPORT Textt\n");
+    let d = c.diagnostics(&u).unwrap();
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(
+        d[0]["message"].as_str().unwrap().contains("is no standard module"),
+        "{d:?}"
+    );
     c.shutdown().unwrap();
 }
 

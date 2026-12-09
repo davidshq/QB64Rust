@@ -245,6 +245,29 @@ fn debug_build_is_cached_apart() {
     assert!(build(false), "the plain build's entry is kept");
 }
 
+/// With a build cache, a build after `strings = "utf-8"` is added to the settings file is no hit for the first
+/// build's entry, though the program's C++ is the same (spec `language/unicode-strings`, "The key changed").
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_strings_key_is_in_the_build_cache_key() {
+    let d = scratch("strings-cache");
+    std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
+    let cache = d.join("cache");
+    let build = || {
+        let mut cmd = compiler();
+        cmd.current_dir(&d)
+            .env("QB64RUST_BUILD_CACHE", &cache)
+            .args(["-x", "p.bas", "-o", "p.exe"]);
+        let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o).contains("the same build is in")
+    };
+    assert!(!build(), "the first build");
+    assert!(build(), "the same build again");
+    std::fs::write(d.join("qb64rust.toml"), "[project]\nstrings = \"utf-8\"\n").unwrap();
+    assert!(!build(), "the key changed");
+}
+
 /// A build is deterministic (`DECISIONS.md` 2026-10-27): the same program built twice with no cache is the same bytes,
 /// so a cache of test passes keyed on the executable holds across a rebuild. A program that calls `_COMPILETIME$` is
 /// the exception: it holds the time of its build.
@@ -764,6 +787,126 @@ fn collection_program_other_builds() {
     let mut lines = vec!["QBMAIN colls.bas:7:1".to_string(), "QBMAIN colls.bas:7:13".to_string()];
     lines.extend((8..=13).map(|l| format!("QBMAIN colls.bas:{l}:1")));
     assert_eq!(stops(&out), lines, "{out}");
+}
+
+/// The program of a UTF-8 program's `FOR EACH` over a string and of the standard module `Text`.
+const UTF8_STRINGS_PROGRAM: &str = "$STRINGS:UTF8\n$EXTENSIONS:COLLECTIONS, MODULES\n$CONSOLE:ONLY\nIMPORT Text\n\
+                                    DIM c AS LONG, n AS LONG\ns$ = \"a\u{e9}\"\nFOR EACH c IN s$\n    n = n + c\nNEXT\n\
+                                    PRINT n; Text.Count(s$); Text.Code(Text.Right$(s$, 1))\nPRINT Twice(s$)\nSYSTEM\n\
+                                    FUNCTION Twice (x AS STRING)\n    Twice = LEN(Text.Left$(x, 1)) * 2\nEND FUNCTION\n";
+
+/// A UTF-8 program with a `FOR EACH` over a string and calls of the standard module `Text` in the other builds
+/// (task 5.3 of `utf8-strings`, design D8). The loop is the list loop: statements over hidden variables, which
+/// have no trace entry. `Text` is the compiler's, as a built-in is: no coverage count, trace entry or call-trace
+/// frame of its own, and no record names its file. An error in it stops at the caller's line. A debug build steps
+/// over a `Text` call.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn utf8_strings_program_other_builds() {
+    let d = scratch("utf8-strings-builds");
+    std::fs::write(d.join("p.bas"), UTF8_STRINGS_PROGRAM).unwrap();
+    let exe = d.join("p.exe");
+    let want = " 330  2  233 \n 2 \n";
+    let counts = d.join("c.txt");
+    let build = |args: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(args);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{args:?}: {}", stdout(&o));
+    };
+    build(&["--coverage"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64RUST_COVERAGE", &counts),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let record = text(&std::fs::read(&counts).unwrap()).replace("\r\n", "\n");
+    let files: Vec<&str> = record.lines().filter(|l| l.starts_with("file\t")).collect();
+    assert_eq!(files.len(), 1, "{record}");
+    assert!(files[0].ends_with("\tp.bas"), "{record}");
+    for line in ["0\t8\t5\t2\t", "0\t14\t5\t1\tLEN"] {
+        assert!(record.lines().any(|l| l == line), "{line:?} in {record}");
+    }
+    assert!(!record.lines().any(|l| l.starts_with("1\t")), "{record}");
+    build(&["--trace-values"]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, want);
+    assert_eq!(
+        trace_entry(&record, "C", "LONG", "-"),
+        ["2 0 2 0 97 233", "1 0:7 97", "1 0:7 233"]
+    );
+    assert!(!record.contains("Text.") && !record.contains("text.bas"), "{record}");
+    // An error in `Text`, with the call stack.
+    std::fs::write(
+        d.join("p.bas"),
+        UTF8_STRINGS_PROGRAM.replace("Text.Left$(x, 1)", "Text.Left$(x, -1)"),
+    )
+    .unwrap();
+    build(&["--call-trace"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64PE_NOPROMPT", "continue"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    let err = text(&r.stderr).replace("\r\n", "\n");
+    assert!(
+        err.contains("Call stack:\n  FUNCTION Twice (p.bas:14)\n  Main module (p.bas:11)\n"),
+        "{err}"
+    );
+    let exe = debug_build(&d, "utf8", UTF8_STRINGS_PROGRAM);
+    let mut commands = vec!["breakpoint set -f utf8.bas -l 7", "run"];
+    commands.extend(["next"; 8]);
+    let out = support::lldb(&exe, &commands);
+    // The loop's first `next` goes to the `NEXT` line's test, then each of the two characters stops on lines 7
+    // (its code point stored), 8 and 9, and the loop's end on line 7 (its hidden copy released).
+    let lines = [7, 9, 7, 8, 9, 7, 8, 9, 7].map(|l| format!("QBMAIN utf8.bas:{l}:1"));
+    assert_eq!(stops(&out), lines, "{out}");
+}
+
+/// The UTF-8 program with `Text` built for the wasm target and run by Node (task 5.3 of `utf8-strings`, design D8)
+/// prints what the desktop build prints. Needs the Emscripten SDK; without it the test says so and passes.
+#[test]
+#[ignore = "builds with the Emscripten SDK (QB64RUST_EMSDK_ROOT) and the C++ toolchain"]
+fn utf8_strings_program_on_the_wasm_target() {
+    let sdk = match qb64rust_driver::toolchain::find_emsdk(None) {
+        Ok(sdk) => sdk,
+        Err(why) => {
+            eprintln!("skipped: no Emscripten SDK ({why})");
+            return;
+        }
+    };
+    let d = scratch("utf8-strings-wasm");
+    std::fs::write(d.join("p.bas"), UTF8_STRINGS_PROGRAM).unwrap();
+    let o = qb64rust_build(&d, &["-q", "-x", "--target", "wasm", "p.bas", "-o", "p.js"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let mut node = Command::new(&sdk.node);
+    node.current_dir(&d).arg(d.join("p.js"));
+    let r = run(&mut node, None, PROGRAM_LIMIT, "node");
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), " 330  2  233 \n 2 \n");
+    assert_eq!(r.status.code(), Some(0));
+}
+
+/// The debug symbol file of a program that imports `Text` lists the program's procedures and not the module's
+/// (design D6 of `utf8-strings`): the debug adapter steps out of a function it does not list, as out of libqb, so a
+/// step into `Text.Count` goes on to the program's next line. Only the symbol file, so no clone is needed.
+#[test]
+fn debug_info_leaves_out_a_standard_module() {
+    let d = scratch("utf8-debug-info");
+    std::fs::write(d.join("p.bas"), UTF8_STRINGS_PROGRAM).unwrap();
+    let o = qb64rust(&d, &["--dump", "debug-info", "p.bas"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let json: serde_json::Value = serde_json::from_str(&stdout(&o)).expect("JSON");
+    let names: Vec<&str> = json["procedures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["c_name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["FUNC_TWICE"]);
 }
 
 /// A module program built for the wasm target and run by Node (task 3.8 of `modules`, design D12) prints what the
@@ -4643,6 +4786,105 @@ fn chained_power_warning() {
     assert!(exe.is_file());
 }
 
+/// The lint `hides-standard-module` (spec `compiler/lints`, "A file that hides a standard module"; OpenSpec change
+/// `utf8-strings`): "A project's own text.bas" gives one warning at `Text` in the main file, and "A named file"
+/// none. "In a module": a module that imports `Text` the same way gets one too. The C++ only, so no clone is
+/// needed.
+#[test]
+fn hides_standard_module_lint() {
+    let d = scratch("hides-standard");
+    let on = "$CONSOLE:ONLY\n$EXTENSIONS:MODULES\n";
+    std::fs::write(d.join("text.bas"), "$EXTENSIONS:MODULES\nMODULE Text\n").unwrap();
+    std::fs::write(d.join("main.bas"), format!("{on}IMPORT Text\nSYSTEM\n")).unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "main.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert_eq!(
+        stdout(&o).lines().filter(|l| l.contains("warning")).collect::<Vec<_>>(),
+        [
+            "main.bas:3:8: warning: `Text` is the file `text.bas`, so the standard module `Text` is not used: name \
+          the file with `FROM` to say it is meant"
+        ],
+        "{}",
+        stdout(&o)
+    );
+    // Its code (spec `compiler/lints`, "Codes").
+    let o = qb64rust(&d, &["--report", "warnings", "main.bas"]);
+    assert!(
+        stdout(&o)
+            .lines()
+            .any(|l| l.split_whitespace().eq(["1", "1", "hides-standard-module"])),
+        "{}",
+        stdout(&o)
+    );
+
+    std::fs::create_dir(d.join("lib")).unwrap();
+    std::fs::rename(d.join("text.bas"), d.join("lib").join("text.bas")).unwrap();
+    std::fs::write(
+        d.join("named.bas"),
+        format!("{on}IMPORT Text FROM \"lib/text.bas\"\nSYSTEM\n"),
+    )
+    .unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "named.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert!(!stdout(&o).contains("warning"), "{}", stdout(&o));
+
+    // "In a module": `Words` imports `Text` with no file and finds `lib\text.bas` beside it, a warning in
+    // `words.bas` though it is not the file being compiled.
+    std::fs::write(
+        d.join("lib").join("words.bas"),
+        "$EXTENSIONS:MODULES\nMODULE Words\nIMPORT Text\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.join("user.bas"),
+        format!("{on}IMPORT Words FROM \"lib/words.bas\"\nSYSTEM\n"),
+    )
+    .unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "user.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    let out = stdout(&o);
+    let warnings: Vec<_> = out.lines().filter(|l| l.contains("warning")).collect();
+    assert_eq!(warnings.len(), 1, "{out}");
+    assert!(
+        warnings[0].contains("words.bas:3:8: warning: `Text` is the file "),
+        "{out}"
+    );
+}
+
+/// The lint `chr-above-127` (spec `compiler/lints`, "CHR$ of a byte above 127 in a UTF-8 program"; OpenSpec change
+/// `utf8-strings`): "A box line from an old include file" at line 4 of `box.bi`, "A constant by name", and none
+/// for "A value known only at run time" or in "A code page 437 program". The C++ only, so no clone is needed.
+#[test]
+fn chr_above_127_lint() {
+    let d = scratch("chr-above-127");
+    std::fs::write(
+        d.join("box.bi"),
+        "' box lines\nDIM bar AS STRING\n' a bar\nbar$ = STRING$(10, CHR$(196))\n",
+    )
+    .unwrap();
+    let program = "$CONSOLE:ONLY\n'$INCLUDE:'box.bi'\nCONST BLOCK = 219\nPRINT CHR$(BLOCK); CHR$(n); bar$\nSYSTEM\n";
+    std::fs::write(d.join("utf8.bas"), format!("$STRINGS:UTF8\n{program}")).unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "utf8.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    let out = stdout(&o);
+    let warnings: Vec<&str> = out.lines().filter(|l| l.contains("warning: `CHR$")).collect();
+    assert_eq!(
+        warnings,
+        [
+            "utf8.bas:5:7: warning: `CHR$(219)` is one byte, which is no character by itself in a UTF-8 string: in \
+             code page 437 it is `█`, U+2588, which `Text.Char$(9608)` gives",
+            "box.bi:4:20: warning: `CHR$(196)` is one byte, which is no character by itself in a UTF-8 string: in \
+             code page 437 it is `─`, U+2500, which `Text.Char$(9472)` gives",
+        ],
+        "{}",
+        stdout(&o)
+    );
+    std::fs::write(d.join("cp437.bas"), program).unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "cp437.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert!(!stdout(&o).contains("CHR$"), "{}", stdout(&o));
+}
+
 /// No warning for a parenthesised chain, with `-w` (the constants delta's scenario "Parenthesised chain"); the C++
 /// only, so no clone is needed.
 #[test]
@@ -6040,6 +6282,8 @@ fn report_warnings_counts_by_code() {
          0      0  never-set\n       \
          0      0  single-fraction\n       \
          0      0  sets-clock\n       \
+         0      0  chr-above-127\n       \
+         0      0  hides-standard-module\n       \
          0      0  unused-variable\n       \
          0      0  empty-select\n       \
          0      0  duplicate-const\n       \

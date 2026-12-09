@@ -39,7 +39,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools" / "legacy_tests"))
-from compiler_copy import RELEASE  # noqa: E402  # pylint: disable=wrong-import-position,import-error
+from compiler_copy import RELEASE  # pylint: disable=wrong-import-position,import-error
 
 PROGRAM = REPO / "tests" / "corpus" / "screen" / "g12_game.bas"
 UNREACHED = REPO / "tests" / "programs" / "civil-war-strategy.unreached"
@@ -260,10 +260,16 @@ def check(cov: Coverage, unreached: Path) -> list[str]:
         e = listed.get(n)
         if status == "run":
             if e:
-                problems.append(f"line {n}: listed ({e.reason}) but run in full: take it out of the list")
+                problems.append(
+                    f"line {n}: listed ({e.reason}) but run in full: take it out of the list"
+                )
             continue
         if not e:
-            what = "not run" if status == "not run" else f"partly run (column {', '.join(map(str, cols))})"
+            what = (
+                "not run"
+                if status == "not run"
+                else f"partly run (column {', '.join(map(str, cols))})"
+            )
             problems.append(f"line {n}: {what}, and not in {unreached.name}")
         elif status == "partly" and sorted(e.columns) != cols:
             problems.append(
@@ -312,11 +318,19 @@ def run_scripts(program: Path, counts: Path, jobs: int) -> int:
 def main(argv: list[str] | None = None) -> int:
     """Merges the counts files and prints the coverage of the main file; with `--check`, holds it to
     the list of unreached lines, running the scripts first when no counts are given."""
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("counts", nargs="*", type=Path, help="counts files (QB64RUST_COVERAGE) to merge")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "counts", nargs="*", type=Path, help="counts files (QB64RUST_COVERAGE) to merge"
+    )
     ap.add_argument("--check", action="store_true", help="check the main file against the list")
-    ap.add_argument("--program", type=Path, default=PROGRAM, help="the main file (default: %(default)s)")
-    ap.add_argument("--unreached", type=Path, default=UNREACHED, help="the list (default: %(default)s)")
+    ap.add_argument(
+        "--program", type=Path, default=PROGRAM, help="the main file (default: %(default)s)"
+    )
+    ap.add_argument(
+        "--unreached", type=Path, default=UNREACHED, help="the list (default: %(default)s)"
+    )
     ap.add_argument("--jobs", type=int, default=4, help="--check without counts: scripts at a time")
     args = ap.parse_args(argv)
     counts = list(args.counts)
@@ -339,7 +353,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     problems = check(cov, args.unreached)
     if runner_rc:
-        problems.append(f"a script failed (the runner's exit code {runner_rc}); its counts may be short")
+        problems.append(
+            f"a script failed (the runner's exit code {runner_rc}); its counts may be short"
+        )
     for p in problems:
         print(f"[check] {p}")
     print(f"check: {'FAIL' if problems else 'PASS'} ({len(problems)} problem(s))")

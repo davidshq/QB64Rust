@@ -1,7 +1,8 @@
 # CHR$
 
 `CHR$` gives the one-byte string of a code: `CHR$(65)` is `"A"`. `CHR$(34)` is the double quote, which a string
-literal cannot hold.
+literal cannot hold. In a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), a byte from 128 to 255
+is no character by itself: `Text.Char$` gives a character from its code point.
 
 ## Syntax
 
@@ -28,6 +29,11 @@ A STRING of one byte.
 
 `CHR$` may stand in a `CONST`, with one code from 0 to 255.
 <!-- src: language/constants "CONST values" -->
+
+In a program whose strings are UTF-8, `CHR$` of a constant from 128 to 255 gets the lint warning
+`chr-above-127`, which names the character code page 437 has at that byte and the `Text.Char$` that gives it
+([Lints](../chapters/lints.md)).
+<!-- src: compiler/lints "CHR$ of a byte above 127 in a UTF-8 program" -->
 
 ## Errors
 

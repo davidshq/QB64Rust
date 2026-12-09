@@ -78,6 +78,8 @@ pub(crate) fn references(ix: &Indexed, file: FileId, offset: u32, with_def: bool
     spans.dedup();
     spans
         .into_iter()
+        // A standard module's uses are in the compiler, in no file to open.
+        .filter(|s| ix.analysis.standard_module(s.file).is_none())
         .map(|s| Location::new(ix.analysis.info(s.file).uri.clone(), ix.analysis.range(s)))
         .collect()
 }

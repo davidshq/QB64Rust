@@ -230,6 +230,7 @@ pub fn compile_exe(
     settings.debug = o.debug;
     settings.fixes = o.fixes;
     settings.extensions = o.extensions;
+    settings.strings = fe.map.strings();
     for lib in &resolved.libraries {
         settings.libraries.extend(lib.files.iter().cloned());
         settings.link_options.extend(lib.link_options.iter().cloned());

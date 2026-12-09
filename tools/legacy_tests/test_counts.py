@@ -104,7 +104,12 @@ class FormatMembership(unittest.TestCase):
     def test_recordings_by_set_and_the_known_differences(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for rel in ("corpus/g/a.bas", "corpus/g/b.bas", "programs/x/P.BAS", "programs/x/P.divergences"):
+            for rel in (
+                "corpus/g/a.bas",
+                "corpus/g/b.bas",
+                "programs/x/P.BAS",
+                "programs/x/P.divergences",
+            ):
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(b"")
             (root / "known_differences.list").write_text(
@@ -134,10 +139,14 @@ class FormatMembership(unittest.TestCase):
             ):
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(b"")
-            (root / "settings.list").write_text("# comment\ncorpus/g/a.bas  # why\n", encoding="utf-8")
+            (root / "settings.list").write_text(
+                "# comment\ncorpus/g/a.bas  # why\n", encoding="utf-8"
+            )
             with mock.patch.object(counts, "FORMAT", root):
                 lines = counts.format_membership()
-        self.assertEqual(lines[0], "**1** programs recorded; `known_differences.list` names 0. By set:")
+        self.assertEqual(
+            lines[0], "**1** programs recorded; `known_differences.list` names 0. By set:"
+        )
         self.assertNotIn("| `settings` |", "\n".join(lines))
         self.assertEqual(
             lines[-2:],
@@ -219,7 +228,10 @@ class Strict(unittest.TestCase):
             readme = Path(d) / "README.md"
             readme.write_text("<!-- counts:x -->\n<!-- /counts:x -->\n", encoding="utf-8")
             left = [(readme, "x", "results", lambda: (None, "no full run"))]
-            with mock.patch.object(counts, "BLOCKS", left), mock.patch("sys.argv", ["counts.py", *argv]):
+            with (
+                mock.patch.object(counts, "BLOCKS", left),
+                mock.patch("sys.argv", ["counts.py", *argv]),
+            ):
                 return counts.main()
 
     def test_a_block_left_as_it_is_fails_only_with_strict(self):

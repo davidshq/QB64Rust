@@ -314,6 +314,18 @@
    "area": "Arrays and TYPE"
   },
   {
+   "word": "$STRINGS",
+   "kinds": [
+    "metacommand"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "meta-strings",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
+  },
+  {
    "word": "$UNSTABLE",
    "kinds": [
     "metacommand"

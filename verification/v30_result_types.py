@@ -39,9 +39,14 @@ TYPES = [
 ]
 # Rejected by the old compiler: "Unsupported integral type size" for a _BIT type, "Expected non-floating-point
 # numeric argument" for a float (v30_x84, v30_x85).
-NO_ROL = {"bt": "Unsupported integral type size", "ubt": "Unsupported integral type size",
-          "b4": "Unsupported integral type size", "s": "Expected non-floating-point numeric argument",
-          "d": "Expected non-floating-point numeric argument", "f": "Expected non-floating-point numeric argument"}
+NO_ROL = {
+    "bt": "Unsupported integral type size",
+    "ubt": "Unsupported integral type size",
+    "b4": "Unsupported integral type size",
+    "s": "Expected non-floating-point numeric argument",
+    "d": "Expected non-floating-point numeric argument",
+    "f": "Expected non-floating-point numeric argument",
+}
 
 
 def main() -> int:
@@ -69,7 +74,10 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "v30_types.bas").write_text("\n".join(lines) + "\n", encoding="ascii")
         r = subprocess.run(
-            [str(qb / "qb64pe.exe"), "-z", "-q", "-m", "v30_types.bas"], cwd=tmp, capture_output=True, text=True
+            [str(qb / "qb64pe.exe"), "-z", "-q", "-m", "v30_types.bas"],
+            cwd=tmp,
+            capture_output=True,
+            text=True,
         )
     if r.returncode != 0:
         print(r.stdout[-600:], file=sys.stderr)
@@ -93,15 +101,26 @@ def main() -> int:
             printed = re.search(r"qbs_str\(\(([a-z0-9_ ]+)\)", line)
             out.append(
                 " | ".join(
-                    [form, names[a], names.get(b, "-"), call.group(1) if call else "-", printed.group(1) if printed else "?"]
+                    [
+                        form,
+                        names[a],
+                        names.get(b, "-"),
+                        call.group(1) if call else "-",
+                        printed.group(1) if printed else "?",
+                    ]
                 )
             )
     if len(seen) != len(tags):
-        print(f"{len(tags) - len(seen)} lines of the program were not found in the C++", file=sys.stderr)
+        print(
+            f"{len(tags) - len(seen)} lines of the program were not found in the C++",
+            file=sys.stderr,
+        )
         return 1
     out.append("# Rejected:")
     out += [f"# _ROL(a, 1) | {names[a]} | {why}" for a, why in NO_ROL.items()]
-    (HERE / "v30_result_types.txt").write_text("\n".join(out) + "\n", encoding="ascii", newline="\n")
+    (HERE / "v30_result_types.txt").write_text(
+        "\n".join(out) + "\n", encoding="ascii", newline="\n"
+    )
     print(f"{len(seen)} forms written")
     return 0
 

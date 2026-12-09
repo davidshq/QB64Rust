@@ -373,7 +373,9 @@ def wasm_node() -> Path:
     rel = "node.exe" if os.name == "nt" else "bin/node"
     found = sorted(Path(root).glob(f"node/*/{rel}")) if root else []
     if not found:
-        raise SystemExit(f"--platform wasm runs the programs with the Node of the Emscripten SDK: set {EMSDK_ENV}")
+        raise SystemExit(
+            f"--platform wasm runs the programs with the Node of the Emscripten SDK: set {EMSDK_ENV}"
+        )
     return found[0]
 
 
@@ -389,7 +391,9 @@ def browser_found() -> bool:
     """Whether tools/wasm/browser.mjs finds a Chrome to run a page in (its --find-chrome), asked once a run."""
     try:
         found = subprocess.run(
-            [str(wasm_node()), str(BROWSER_LAUNCHER), "--find-chrome"], capture_output=True, timeout=60
+            [str(wasm_node()), str(BROWSER_LAUNCHER), "--find-chrome"],
+            capture_output=True,
+            timeout=60,
         )
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -766,7 +770,11 @@ def rejection_line(
         got = earliest_error_line(output, main)
         if got == exception:
             return "", ""
-        found = f"no unmarked error in {main}" if got is None else f"the earliest error is on line {got}"
+        found = (
+            f"no unmarked error in {main}"
+            if got is None
+            else f"the earliest error is on line {got}"
+        )
         return f"lines.list gives line {exception}, {found}", ""
     want = recorded_line(compile_txt.read_bytes()) if compile_txt.is_file() else None
     if want is None:
@@ -778,8 +786,12 @@ def rejection_line(
     pinned = want if exception is None else exception
     if got == pinned:
         return "", ""
-    named = f"QB64pe names line {want}" if exception is None else f"lines.list gives line {exception}"
-    found = f"no unmarked error in {main}" if got is None else f"the earliest error is on line {got}"
+    named = (
+        f"QB64pe names line {want}" if exception is None else f"lines.list gives line {exception}"
+    )
+    found = (
+        f"no unmarked error in {main}" if got is None else f"the earliest error is on line {got}"
+    )
     return f"{named}, {found}", ""
 
 
@@ -1215,12 +1227,17 @@ def jobs_problem(jobs: int, suite: str, record: bool, qb64: Path, qb_root: Path)
     if jobs <= 1:
         return None
     old = is_old_compiler(qb64)
-    if record or (old and suite in ("verification", "format-corpus", "qbasic")) or suite not in (
-        "corpus",
-        "compile",
-        "verification",
-        "format-corpus",
-        "qbasic",
+    if (
+        record
+        or (old and suite in ("verification", "format-corpus", "qbasic"))
+        or suite
+        not in (
+            "corpus",
+            "compile",
+            "verification",
+            "format-corpus",
+            "qbasic",
+        )
     ):
         return (
             "--jobs above 1 needs --suite corpus or compile, or a compare of --suite verification or "
@@ -1323,7 +1340,9 @@ def addprefix_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         return fail("exe exists", "no executable produced")
     cases = qb_root / "tests" / "converter_tests"
     converted = results / "addprefix.bas"
-    (results / "addprefix-noprefix.bas").unlink(missing_ok=True)  # the converter's backup of a run before
+    (results / "addprefix-noprefix.bas").unlink(
+        missing_ok=True
+    )  # the converter's backup of a run before
     shutil.copyfile(cases / "addprefix.bas", converted)
     link_opengl(exe)
     rc, timed_out = run_proc(
@@ -1446,7 +1465,9 @@ def settings_list(path: Path) -> dict[str, int]:
     return entries
 
 
-def format_variant_targets(format_root: Path = FORMAT_ROOT, set_name: str | None = None) -> list[Path]:
+def format_variant_targets(
+    format_root: Path = FORMAT_ROOT, set_name: str | None = None
+) -> list[Path]:
     """The recordings under the other settings that settings.list asks for, of every set or of one: each listed
     program under each variant, written or not."""
     return [
@@ -1506,7 +1527,9 @@ def format_text(data: bytes) -> bytes:
     return data.replace(b"\r\n", b"\n")
 
 
-def format_place(path: Path, sets: dict[str, Path], format_root: Path) -> tuple[str | None, str, Path]:
+def format_place(
+    path: Path, sets: dict[str, Path], format_root: Path
+) -> tuple[str | None, str, Path]:
     """The variant (None for the defaults), the set and the path within the set of a source (under a set's root)
     or of a recording (under format_root, or under its settings/<variant>/)."""
     path = path.resolve()
@@ -1546,7 +1569,9 @@ def format_corpus_test(
     old = is_old_compiler(args.qb64)
     src = sets[set_name] / rel
     default_rec = format_root / set_name / rel
-    rec = default_rec if variant is None else format_root / FORMAT_SETTINGS / variant / set_name / rel
+    rec = (
+        default_rec if variant is None else format_root / FORMAT_SETTINGS / variant / set_name / rel
+    )
     entry = f"{set_name}/{rel.as_posix()}"
     test = f"{set_name}/{rel.with_suffix('').as_posix()}"
     if variant is not None:
@@ -1571,10 +1596,14 @@ def format_corpus_test(
             return finish("FAIL", "expected", f"settings.list does not name {entry}")
         if not default_rec.is_file():
             return finish(
-                "FAIL", "expected", f"settings.list line {listed[entry]}: {entry} has no default recording"
+                "FAIL",
+                "expected",
+                f"settings.list line {listed[entry]}: {entry} has no default recording",
             )
     if not old and not rec.is_file():
-        return finish("FAIL", "expected", "not recorded: record it with qb64pe (--suite format-corpus)")
+        return finish(
+            "FAIL", "expected", "not recorded: record it with qb64pe (--suite format-corpus)"
+        )
     key = test.replace("/", "-")
     # A corpus program's data files (its included files among them) go beside it, as the corpus suite
     # puts them; any other program is formatted where it is, so that its included files resolve. An
@@ -1788,7 +1817,9 @@ def same_as_recorded(path: Path, data: bytes) -> bool:
     return old == data
 
 
-def write_platform_expected(path: Path, data: bytes, other: Path | None = None, platform: str = "linux") -> str:
+def write_platform_expected(
+    path: Path, data: bytes, other: Path | None = None, platform: str = "linux"
+) -> str:
     """--record --platform linux or macos (spec testing/golden-corpus, "Recording on Linux", "Recording on
     macOS"): the platform's sidecar of the shared recording path holds data only where data is not what would be
     read without it (on Linux path, on macOS what Linux reads); a sidecar the result no longer needs is removed,
@@ -1808,7 +1839,11 @@ def write_platform_expected(path: Path, data: bytes, other: Path | None = None, 
         old = sidecar.read_bytes() if sidecar.is_file() else None
         if old != data:
             sidecar.write_bytes(data)
-            changes.append(f"recorded new {sidecar.name}" if old is None else f"warning: {sidecar.name} changed")
+            changes.append(
+                f"recorded new {sidecar.name}"
+                if old is None
+                else f"warning: {sidecar.name} changed"
+            )
     return "; ".join(changes)
 
 
@@ -1827,7 +1862,9 @@ def pass_key(build: bytes, parts: list[bytes | None]) -> str:
     for a file that is not there). A program whose key equals one that passed gives the same output again, so it
     is neither built nor run."""
     h = hashlib.sha256()
-    framed(h, *(b"\0" if part is None else b"\1" + part for part in (b"pass cache 2", build, *parts)))
+    framed(
+        h, *(b"\0" if part is None else b"\1" + part for part in (b"pass cache 2", build, *parts))
+    )
     return h.hexdigest()
 
 
@@ -1844,7 +1881,9 @@ def libqb_digest(libqb: Path) -> bytes:
         for f in sorted(filenames):
             if inside and written_by_builds(parts, f):
                 continue
-            framed(h, (folder / f).relative_to(libqb).as_posix().encode(), (folder / f).read_bytes())
+            framed(
+                h, (folder / f).relative_to(libqb).as_posix().encode(), (folder / f).read_bytes()
+            )
     return h.digest()
 
 
@@ -1866,14 +1905,24 @@ def toolchain_stamp(qb64: Path) -> bytes:
     return "\n".join(stamps).encode()
 
 
+# The runner's part of every program's pass key. Raise it with a change to how a program is built, run or judged
+# (a comparison, a normalization, a sidecar's meaning), so that no pass the old runner gave is served. An edit
+# that changes none of these leaves it. The runner's bytes are not in the key, since then each of its edits
+# would make every program of every suite build and run again. A pass served by mistake is still caught at the
+# merge, whose runs go without the pass cache.
+RUNNER_PASS_VERSION = b"runner 1"
+
+
 @functools.cache
 def run_inputs(qb64: Path) -> bytes:
     """What every program's pass key takes, read once per run: libqb's copy by content (the one the compiler
     builds against: QB64RUST_LIBQB_ROOT, else this repository's libqb\\, as the runner's copy of the compiler has
-    none beside it), the toolchain, and the runner's own bytes."""
-    libqb = Path(os.environ.get("QB64RUST_LIBQB_ROOT") or Path(__file__).resolve().parents[2] / "libqb")
+    none beside it), the toolchain, and RUNNER_PASS_VERSION."""
+    libqb = Path(
+        os.environ.get("QB64RUST_LIBQB_ROOT") or Path(__file__).resolve().parents[2] / "libqb"
+    )
     h = hashlib.sha256()
-    framed(h, libqb_digest(libqb), toolchain_stamp(qb64), Path(__file__).resolve().read_bytes())
+    framed(h, libqb_digest(libqb), toolchain_stamp(qb64), RUNNER_PASS_VERSION)
     return h.digest()
 
 
@@ -2176,7 +2225,9 @@ def corpus_test(
         and not skip_run
         and not (tdir / f"{prog}{EXTERNAL}").is_file()
     ):
-        build_in = build_inputs(args.qb64, compile_cmd(args.qb64, exe), work, results / f"{key}-inputs.txt")
+        build_in = build_inputs(
+            args.qb64, compile_cmd(args.qb64, exe), work, results / f"{key}-inputs.txt"
+        )
         if build_in is not None:
             parts = [
                 src.read_bytes(),
@@ -2189,7 +2240,9 @@ def corpus_test(
                 read_if_file(tdir / f"{name}.divergences"),
                 data_files(files_dir),
                 noprompt.encode(),
-                Path(__file__).with_name("press_any_key.py").read_bytes() if os.name == "nt" else None,
+                Path(__file__).with_name("press_any_key.py").read_bytes()
+                if os.name == "nt"
+                else None,
             ]
             remembered = pass_cache / pass_key(build_in, parts)
             if remembered.is_file():
@@ -2349,8 +2402,14 @@ def corpus_test(
             # a sidecar the runner does not read.
             on = "macOS" if platform == MACOS else "Linux"
             if codes[0] != want_rc:
-                return fail("record", f"exit code {codes[0]} on {on}, {want_rc} recorded: no sidecar for it")
-            if screen and screen_file.is_file() and norm_output(screen_file.read_bytes()) != norm_output(states[0]):
+                return fail(
+                    "record", f"exit code {codes[0]} on {on}, {want_rc} recorded: no sidecar for it"
+                )
+            if (
+                screen
+                and screen_file.is_file()
+                and norm_output(screen_file.read_bytes()) != norm_output(states[0])
+            ):
                 return fail("record", f"the screen state differs on {on}: no sidecar for it")
             return passed(write_platform_expected(shared_out, outputs[0], shared_err, platform))
         changes = [write_expected(out_file, outputs[0], err_file)]
@@ -2477,7 +2536,8 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         else [
             write_recorded(
                 tdir / f"{name}.compile.txt",
-                mask_folder(compile_out.read_bytes(), tdir) + f"exit={bash_exit_code(rc)}\n".encode(),
+                mask_folder(compile_out.read_bytes(), tdir)
+                + f"exit={bash_exit_code(rc)}\n".encode(),
             )
         ]
     )
@@ -2500,19 +2560,27 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
             stdin_path=stdin_file if stdin_file.is_file() else None,
             ask_first=True,  # as `timeout` did under run.sh: the pending prompt is recorded
         )
-        out = verification_text(platform_neutral(run_out.read_bytes(), platform_of(args)), rc, timed_out, tdir)
+        out = verification_text(
+            platform_neutral(run_out.read_bytes(), platform_of(args)), rc, timed_out, tdir
+        )
         logged = program_log(log, tdir, platform_of(args))
     else:
         out = NOT_COMPILED
         logged = b""
     if linux:
-        unrecorded = load_known_list(VERIFICATION_LISTS / MACOS_UNRECORDED) if platform_of(args) == MACOS else {}
+        unrecorded = (
+            load_known_list(VERIFICATION_LISTS / MACOS_UNRECORDED)
+            if platform_of(args) == MACOS
+            else {}
+        )
         cause = unrecorded.get(f"verification:{name}")
         if cause is not None:
             r.detail = f"not recorded on macOS ({MACOS_UNRECORDED}: {cause})"
             r.seconds = round(time.time() - t0, 1)
             return r
-        changes.append(write_platform_expected(tdir / f"{name}.out.txt", out, platform=platform_of(args)))
+        changes.append(
+            write_platform_expected(tdir / f"{name}.out.txt", out, platform=platform_of(args))
+        )
         r.detail = "; ".join(c for c in changes if c)
         r.seconds = round(time.time() - t0, 1)
         return r
@@ -2629,7 +2697,9 @@ def remove_root_copy(root: Path) -> None:
     internal = root / "internal"
     if internal.exists() or is_junction(internal):
         if not is_junction(internal):
-            raise OSError(f"{internal} is a real folder, not the runner's junction; not removing it")
+            raise OSError(
+                f"{internal} is a real folder, not the runner's junction; not removing it"
+            )
         # A junction is removed as a folder, a symbolic link (outside Windows) as a file.
         if os.name == "nt":
             os.rmdir(internal)
@@ -2706,13 +2776,17 @@ def mask_folder(data: bytes, folder: Path) -> bytes:
     return data
 
 
-def verification_text(out: bytes, rc: int | None, timed_out: bool, folder: Path, platform: str = "") -> bytes:
+def verification_text(
+    out: bytes, rc: int | None, timed_out: bool, folder: Path, platform: str = ""
+) -> bytes:
     """The text of <name>.out.txt for a run that printed out in folder and ended with rc (or timed
     out): written by the recorder, and built the same way by the compare to set against it."""
     text = mask_folder(out, folder)
     if timed_out:
         return text + f"(timed out after {VERIFICATION_RUN_TIMEOUT} s)\nexit=124\n".encode()
-    return text + f"exit={node_exit_code(rc) if platform == WASM else bash_exit_code(rc)}\n".encode()
+    return (
+        text + f"exit={node_exit_code(rc) if platform == WASM else bash_exit_code(rc)}\n".encode()
+    )
 
 
 def node_exit_code(rc: int) -> int:
@@ -2769,7 +2843,9 @@ def log_without_frames_on(platform: str, text: bytes) -> bytes:
     `dladdr` finds the executable's own functions there (m8-macos task 6.3, verification/v50_b_log on the runner)."""
     if judged_as(platform) != "linux":
         return text
-    return b"".join(line for line in text.splitlines(keepends=True) if not LOG_KEPT_FRAME.match(line))
+    return b"".join(
+        line for line in text.splitlines(keepends=True) if not LOG_KEPT_FRAME.match(line)
+    )
 
 
 def family(name: str) -> str | None:
@@ -2919,7 +2995,8 @@ def verification_compare(
     if diverged and diverged_sidecar(name, "log").is_file():
         log_file = diverged_sidecar(name, "log")
     recorded_log = log_without_frames_on(
-        platform_of(args), log_file.read_bytes().replace(b"\r\n", b"\n") if log_file.is_file() else b""
+        platform_of(args),
+        log_file.read_bytes().replace(b"\r\n", b"\n") if log_file.is_file() else b"",
     )
     if family(name) == "v37":
         missing = [lib for lib in V37_LIBRARIES if not (root / lib).is_file()]
@@ -3037,7 +3114,11 @@ def verification_compare(
             rows = load_lines_list(VERIFICATION_LISTS / LINES_LIST)
         exception = rows.get(name)
         why, note = rejection_line(
-            root / f"{name}.compile.txt", output, bas.name, exception[0] if exception else None, diverged
+            root / f"{name}.compile.txt",
+            output,
+            bas.name,
+            exception[0] if exception else None,
+            diverged,
         )
         return fail("error line", why) if why else passed(note)
     if rc != 0:
@@ -3101,7 +3182,9 @@ def verification_compare(
         return fail("result", f"differs from {recorded_file.name}, {first_difference(want, got)}")
     got_log = program_log(log, work, platform_of(args))
     if recorded_log != got_log:
-        return fail("log", f"differs from {log_file.name}, {first_difference(recorded_log, got_log)}")
+        return fail(
+            "log", f"differs from {log_file.name}, {first_difference(recorded_log, got_log)}"
+        )
     odd = unexpected_rows(trace, allowed_rows(divergences))
     if odd:
         return fail("divergences", "took " + ", ".join(odd) + " of DIVERGENCES-QB64PE.md")
@@ -3284,7 +3367,10 @@ def program_inputs(suite: str, bas: Path, names: list[str] | None = None) -> lis
     if data.is_dir():
         found += [p for p in data.rglob("*") if p.is_file()]
     if suite == "compile":
-        for sidecar in (compile_sidecar(bas.parent.name, bas.stem), compile_external(bas.parent.name, bas.stem)):
+        for sidecar in (
+            compile_sidecar(bas.parent.name, bas.stem),
+            compile_external(bas.parent.name, bas.stem),
+        ):
             if sidecar.is_file():
                 found.append(sidecar)
     if suite == "verification":
@@ -3340,7 +3426,9 @@ def read_by_runs(selected: list[tuple[str, Path, list[Path]]], args) -> list[str
         if p.is_file():
             found.add(p.resolve())
         elif p.is_dir():
-            found.update(q.resolve() for q in p.rglob("*") if q.is_file() and "__pycache__" not in q.parts)
+            found.update(
+                q.resolve() for q in p.rglob("*") if q.is_file() and "__pycache__" not in q.parts
+            )
 
     for suite, _, tests in selected:
         if suite in ("corpus", "compile"):
@@ -3422,7 +3510,11 @@ def check_list(
         key = result_key(suite, bas, root)
         name = f"{key[0]}:{key[1]}"
         r = results.get(key)
-        changed = [p.name for p in program_inputs(suite, bas, names_of(bas.parent)) if p.stat().st_mtime > started]
+        changed = [
+            p.name
+            for p in program_inputs(suite, bas, names_of(bas.parent))
+            if p.stat().st_mtime > started
+        ]
         if r is None:
             failures.append((name, "no result in the full run"))
         elif changed:
@@ -3535,9 +3627,13 @@ def rejudge(
         return ["the results hold no run record of this runner: run the suite again"]
     problems = []
     if run.get("suite") != suite or run.get("selection"):
-        problems.append(f"not a full run of suite {suite}: {run.get('suite')} {run.get('selection')}")
+        problems.append(
+            f"not a full run of suite {suite}: {run.get('suite')} {run.get('selection')}"
+        )
     if run.get("roots", {}).get(suite) != repo_relative(root):
-        problems.append(f"another root: {run.get('roots', {}).get(suite)}, not {repo_relative(root)}")
+        problems.append(
+            f"another root: {run.get('roots', {}).get(suite)}, not {repo_relative(root)}"
+        )
     if run.get("compiler_sha256") != file_sha256(compiler):
         problems.append("the results are from another build of the compiler")
     if run.get("runner_sha256") != file_sha256(Path(__file__).resolve()):
@@ -3558,7 +3654,11 @@ def rejudge(
         if not bas.is_file() and not (suite == "corpus" and script_of(bas)):
             problems.append(f"{key}: no longer a program")
             continue
-        changed = [p.name for p in program_inputs(suite, bas, names_of(bas.parent)) if p.stat().st_mtime > started]
+        changed = [
+            p.name
+            for p in program_inputs(suite, bas, names_of(bas.parent))
+            if p.stat().st_mtime > started
+        ]
         if changed:
             problems.append(f"{key}: changed after the run started: {', '.join(sorted(changed))}")
             continue
@@ -3566,7 +3666,11 @@ def rejudge(
         if skipped_on(platform, reason):
             r.update(kind="skipped", status="SKIP", stage="skipped", detail=reason)
             continue
-        if r["status"] == "SKIP" and r["detail"] in HOST_SKIPS and host_skip(suite, bas) == r["detail"]:
+        if (
+            r["status"] == "SKIP"
+            and r["detail"] in HOST_SKIPS
+            and host_skip(suite, bas) == r["detail"]
+        ):
             # A network or clipboard program the host's run skipped (host_skip): the known lists do not change
             # that.
             continue
@@ -3623,14 +3727,28 @@ def run_suite_test(
     Linux list names with the reason "windows" is skipped on Linux (SKIP), not run; so is a network or clipboard
     program on a Windows host (host_skip)."""
     if suite in ("corpus", "compile", "verification"):
-        root = corpus_root if suite == "corpus" else bas.parent if suite == "verification" else bas.parent.parent
+        root = (
+            corpus_root
+            if suite == "corpus"
+            else bas.parent
+            if suite == "verification"
+            else bas.parent.parent
+        )
         key = ":".join(result_key(suite, bas, root))
         reason = known.get(key, "")
         if skipped_on(platform_of(args), reason):
-            return [Result(key.split(":", 1)[0], key.split(":", 1)[1], "skipped", "SKIP", "skipped", reason)]
+            return [
+                Result(
+                    key.split(":", 1)[0], key.split(":", 1)[1], "skipped", "SKIP", "skipped", reason
+                )
+            ]
         why = host_skip(suite, bas)
         if why:
-            return [Result(key.split(":", 1)[0], key.split(":", 1)[1], "skipped", "SKIP", "skipped", why)]
+            return [
+                Result(
+                    key.split(":", 1)[0], key.split(":", 1)[1], "skipped", "SKIP", "skipped", why
+                )
+            ]
     try:
         if suite == "compile":
             return [compile_test(bas, args, results, qb_root, args.os_tag)]
@@ -3845,14 +3963,18 @@ def rejudge_main(args, qb_root: Path) -> int:
         return 2
     data["run"]["rejudged"] = {
         "at": round(time.time(), 3),
-        "lists": {repo_relative(f.resolve()): file_sha256(f) if f.is_file() else None for f in files},
+        "lists": {
+            repo_relative(f.resolve()): file_sha256(f) if f.is_file() else None for f in files
+        },
     }
     source.write_text(json.dumps(data, indent=1))
     retried = []
     for r in data["results"]:
         key = f"{r['suite']}:{r['test']}"
         if r["status"] != "PASS":
-            print(f"[rejudge] {r['status']} {key}  {r['stage'] + ': ' if r['stage'] else ''}{r['detail']}")
+            print(
+                f"[rejudge] {r['status']} {key}  {r['stage'] + ': ' if r['stage'] else ''}{r['detail']}"
+            )
         elif RETRIED_PASS.match(r["detail"]) and not r["detail"].endswith("(timing-sensitive)"):
             retried.append(key)
             print(f"note: {key} failed with --jobs and passed alone; find out why")
@@ -3881,7 +4003,16 @@ def main() -> int:
     ap.add_argument("--qb64", type=Path, help="compiler executable (default: <qb-root>/qb64pe.exe)")
     ap.add_argument(
         "--suite",
-        choices=["compile", "qbasic", "format", "addprefix", "format-corpus", "corpus", "verification", "all"],
+        choices=[
+            "compile",
+            "qbasic",
+            "format",
+            "addprefix",
+            "format-corpus",
+            "corpus",
+            "verification",
+            "all",
+        ],
         default="compile",
         help="'all' is the five test suites; verification and format-corpus (each on its own) record with "
         "qb64pe and compare with any other compiler",
@@ -4162,11 +4293,16 @@ def main() -> int:
         args.os_tag = {"windows": "win", MACOS: "osx"}.get(args.platform, "lnx")
     if args.record and args.platform == WASM:
         # Spec testing/golden-corpus, "The runner for the wasm target": no QB64pe build to record from.
-        print("--record --platform wasm: the wasm target has no recordings of its own; it is judged by Linux's",
-              file=sys.stderr)
+        print(
+            "--record --platform wasm: the wasm target has no recordings of its own; it is judged by Linux's",
+            file=sys.stderr,
+        )
         return 2
     if args.platform == WASM and args.suite not in ("corpus", "verification"):
-        print("--platform wasm takes --suite corpus or verification (OpenSpec change wasm-console)", file=sys.stderr)
+        print(
+            "--platform wasm takes --suite corpus or verification (OpenSpec change wasm-console)",
+            file=sys.stderr,
+        )
         return 2
     if args.record and args.platform != HOST_PLATFORM:
         print("--record runs the programs: its --platform must be the host's", file=sys.stderr)
@@ -4176,7 +4312,10 @@ def main() -> int:
     known, _ = known_lists(args, verification=False, origins=known_origin)
     # The check of the recordings: a Linux or macOS sidecar equal to the file read without it is one to delete.
     for sidecar in equal_sidecars([args.corpus_root, UPSTREAM_ROOT, args.verification_root]):
-        print(f"{repo_relative(sidecar.resolve())} equals the file read without it: delete it", file=sys.stderr)
+        print(
+            f"{repo_relative(sidecar.resolve())} equals the file read without it: delete it",
+            file=sys.stderr,
+        )
         return 1
 
     qb_root = args.qb_root.resolve()
@@ -4267,7 +4406,11 @@ def main() -> int:
     corpus_root = args.corpus_root.resolve()
     # Where a verification recording keeps its copies of the release for the folders of .root sidecars.
     args.root_copies = args.results.resolve().parent / "qb64pe-root"
-    suites = ["compile", "qbasic", "format", "addprefix", "corpus"] if args.suite == "all" else [args.suite]
+    suites = (
+        ["compile", "qbasic", "format", "addprefix", "corpus"]
+        if args.suite == "all"
+        else [args.suite]
+    )
     # The tests of every suite are selected before any lock is taken: a usage error is reported at
     # once, not after waiting for another run (--wait).
     selected: list[tuple[str, Path, list[Path]]] = []  # suite, its results folder, its tests
@@ -4320,7 +4463,11 @@ def main() -> int:
                 tests = format_recordings()
                 tests += sorted(set(format_variant_targets()) - set(tests))
                 if args.category:
-                    tests = [t for t in tests if format_place(t, FORMAT_SETS, FORMAT_ROOT)[1] == args.category]
+                    tests = [
+                        t
+                        for t in tests
+                        if format_place(t, FORMAT_SETS, FORMAT_ROOT)[1] == args.category
+                    ]
             tests = [t for t in tests if fnmatch.fnmatch(t.name, args.glob)]
         elif suite == "verification":
             root = args.verification_root.resolve()
@@ -4448,8 +4595,14 @@ def main() -> int:
             if clone_lock is None:
                 print(CLONE_BUSY, file=sys.stderr)
                 return BUSY_EXIT
-        roots = {"corpus": corpus_root, "compile": compile_root, "verification": args.verification_root.resolve()}
-        keys = [":".join(result_key(suite, t, roots[suite])) if suite in roots else None for t in tests]
+        roots = {
+            "corpus": corpus_root,
+            "compile": compile_root,
+            "verification": args.verification_root.resolve(),
+        }
+        keys = [
+            ":".join(result_key(suite, t, roots[suite])) if suite in roots else None for t in tests
+        ]
         order = start_order(keys, read_times(suite))
         for i, (idx, rs) in enumerate(run_all(tests, run_one, args.jobs, order), 1):
             by_test[idx] = rs
@@ -4458,7 +4611,11 @@ def main() -> int:
                 if r.status == "FAIL" and key in known:
                     r.status = "KFAIL"
                     r.detail += f" (known: {known[key]})"
-                elif r.status == "PASS" and key in known and pass_is_news(key, known[key], known_origin.get(key)):
+                elif (
+                    r.status == "PASS"
+                    and key in known
+                    and pass_is_news(key, known[key], known_origin.get(key))
+                ):
                     known_passed.append(key)
                 line = f"[{i}/{len(tests)}] {r.status} {key} ({r.kind}, {r.seconds}s)"
                 if r.status != "PASS":
@@ -4575,7 +4732,9 @@ def main() -> int:
             print(f"note: {key} passed but is listed in known.list; move it to pass.list")
         else:
             listed = known_origin.get(key, args.known_failures)
-            print(f"note: {key} passed but is listed in {repo_relative(listed.resolve())}; remove the entry")
+            print(
+                f"note: {key} passed but is listed in {repo_relative(listed.resolve())}; remove the entry"
+            )
     for r in all_results:
         if r.suite == "verification" and r.detail == LINES_NOT_NEEDED:
             print(
@@ -4594,7 +4753,13 @@ def main() -> int:
     # copies gave another answer than the clone, or a program whose result should not depend on load
     # did, which nobody reading only the exit code may miss. A timing-sensitive one does not
     # (test-parallel-runs, design D3).
-    return 0 if all(s["FAIL"] == 0 for s in summary.values()) and not retried_passed and not known_on_list else 1
+    return (
+        0
+        if all(s["FAIL"] == 0 for s in summary.values())
+        and not retried_passed
+        and not known_on_list
+        else 1
+    )
 
 
 if __name__ == "__main__":

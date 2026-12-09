@@ -1957,6 +1957,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "meta-strings": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
  "meta-unstable": {
   "programs": 1,
   "ok": 1,

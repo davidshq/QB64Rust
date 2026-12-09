@@ -25,4 +25,6 @@ The [divergence register](../divergences/DIVERGENCES-QB64PE.md) has the full lis
 
 Additional behavior changes are available through [optional fixes](chapters/fixes.md).
 They are off by default for programs without a `qb64rust.toml`.
+So are the [language extensions](chapters/extensions.md) (`ENUM`, modules, lists and maps, SUB calls with
+parentheses), which add forms QB64pe does not accept; the [edition](chapters/editions.md) `next` turns on both.
 For features still missing, see [what is not supported yet](appendix-unsupported.md).

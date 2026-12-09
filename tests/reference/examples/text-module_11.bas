@@ -1,0 +1,8 @@
+$STRINGS:UTF8
+$CONSOLE:ONLY
+$EXTENSIONS:MODULES
+IMPORT Text
+DIM saved AS STRING
+saved = Text.Utf8ToCp437$("été 日")
+PRINT LEN(saved); ASC(saved, 1); RIGHT$(saved, 1)
+END

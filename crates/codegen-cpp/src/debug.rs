@@ -288,7 +288,9 @@ impl Emitter<'_> {
         let mut proc_index = vec![None; p.procs.len()];
         let mut procedures = Vec::new();
         for (i, q) in p.procs.iter().enumerate() {
-            if q.external.is_none() {
+            // A standard module's procedure is no BASIC code of the program's, as a built-in is not: the debug
+            // adapter steps out of it (design D6 of `utf8-strings`).
+            if q.external.is_none() && !self.standard_files.contains(&q.file) {
                 proc_index[i] = Some(procedures.len());
                 procedures.push(DebugProc {
                     name: q.name.clone(),

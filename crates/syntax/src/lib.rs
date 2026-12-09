@@ -12,6 +12,7 @@ pub mod modules;
 mod parser;
 pub mod pp;
 pub mod program;
+pub mod strings;
 pub mod tree;
 
 pub use kind::SyntaxKind;

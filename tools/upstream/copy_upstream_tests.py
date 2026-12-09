@@ -69,7 +69,9 @@ def differing_root_files(clone: pathlib.Path, root: pathlib.Path, files=ROOT_FIL
 
 def check(clone: pathlib.Path) -> int:
     """--check: 0 when every root file is named by an upstream program and equals the clone's."""
-    problems = [f"{f}: named by no upstream program" for f in unnamed_root_files(DEST / "compile_tests")]
+    problems = [
+        f"{f}: named by no upstream program" for f in unnamed_root_files(DEST / "compile_tests")
+    ]
     problems += [f"{f}: not the clone's bytes" for f in differing_root_files(clone, DEST / "root")]
     for p in problems:
         print(p)
@@ -97,7 +99,9 @@ def main():
     ap.add_argument(
         "--commit-ok", action="store_true", help="accept a clone HEAD other than SOURCE.md's commit"
     )
-    ap.add_argument("--check", action="store_true", help="write nothing; check the files of ROOT_FILES")
+    ap.add_argument(
+        "--check", action="store_true", help="write nothing; check the files of ROOT_FILES"
+    )
     a = ap.parse_args()
 
     clone = pathlib.Path(a.clone).resolve()
@@ -167,7 +171,7 @@ also holds, under the same paths as in the clone, the files upstream programs na
 `$EMBED` (`icon/test`, `winresource/test`, `embed/test`), byte for byte; the two `.ico` files are the only binary
 files of the copy (`--check` checks them):
 
-{chr(10).join(f'- `{f}`' for f in ROOT_FILES)}
+{chr(10).join(f"- `{f}`" for f in ROOT_FILES)}
 
 Licence: MIT, QB64pe's `licenses/license_qb64.txt`, copied as `LICENSE-QB64pe.txt` (decision of 2026-10-04 in
 `DECISIONS.md`; `studies/archive/22` §4).

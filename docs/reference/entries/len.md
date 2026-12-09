@@ -1,7 +1,8 @@
 # LEN
 
 `LEN` gives the length of a string in bytes: `LEN("Wellington")` is 10. Of a variable of another type it gives the
-bytes the variable takes.
+bytes the variable takes. In a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), `LEN("é")` is 2:
+`Text.Count` counts characters.
 
 ## Syntax
 

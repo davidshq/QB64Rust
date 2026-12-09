@@ -349,6 +349,7 @@ impl Validator<'_> {
                         | ExprKind::Binary { .. }
                         | ExprKind::Unary { .. }
                         | ExprKind::EnumLookup { .. }
+                        | ExprKind::Text { .. }
                         | ExprKind::Concat(..)
                         | ExprKind::StrCompare { .. }
                         | ExprKind::Choice { .. }
@@ -1391,6 +1392,20 @@ impl Validator<'_> {
                 }
                 self.value(arg, owner, at);
             }
+            // The string a STRING, the position a LONG for `Code` and `Length` and none for `Count`; a LONG.
+            ExprKind::Text { op, text, at: pos } => {
+                if text.ty != Ty::Str || v.ty != Ty::I32 {
+                    self.problem(format!("{at}: a text {op:?} of {:?} typed {:?}", text.ty, v.ty));
+                }
+                match (op, pos) {
+                    (crate::TextOp::Count, None) => {}
+                    (crate::TextOp::Code | crate::TextOp::Length, Some(pos)) if pos.ty == Ty::I32 => {
+                        self.value(pos, owner, at);
+                    }
+                    _ => self.problem(format!("{at}: a text {op:?} with a wrong position")),
+                }
+                self.value(text, owner, at);
+            }
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 self.value(lhs, owner, at);
                 self.value(rhs, owner, at);
@@ -1722,6 +1737,8 @@ mod tests {
                 ..Settings::default()
             },
             platform: qb64rust_base::Platform::default(),
+            strings: qb64rust_base::StringEncoding::default(),
+            helpers: Vec::new(),
         }
     }
 

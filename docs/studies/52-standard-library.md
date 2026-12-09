@@ -9,7 +9,9 @@ It lists what QB64 programs need and the language does not give them (§2), and 
 (§6 there). It is a review. The user answered §4 on 2026-12-06
 (`DECISIONS.md`): the standard library is a set of modules shipped with the compiler and written fresh, so it
 does not compile with QB64pe, and process capture is a module's function. Others' libraries are fetched as a
-project's dependencies only. It stays active until the library is begun.
+project's dependencies only. It stays active until the library is begun. Its first module, `Text`, and the way
+a program finds a standard module (after the project's own folders) are planned in the OpenSpec change
+`utf8-strings` (`DECISIONS.md` 2026-12-09).
 
 **Sources.**
 - **The four collections**, as `studies\50` §1–§3 describes them: the QB64-PE Libraries Pack, a740g's Toolbox64,

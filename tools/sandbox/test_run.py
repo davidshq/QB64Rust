@@ -7,8 +7,8 @@ import io
 import sys
 import tempfile
 import unittest
-import zlib
 import xml.etree.ElementTree as ET
+import zlib
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
@@ -184,7 +184,13 @@ class TestRefusal(unittest.TestCase):
     def test_main_refuses_before_building(self):
         # set_display_scale is stood in for too: on 2026-10-30 this test, without that, set the machine's display
         # to 100% (a recording run sets it before anything else).
-        old = run.SANDBOX, run.running_processes, run.programs, run.display_scale, run.set_display_scale
+        old = (
+            run.SANDBOX,
+            run.running_processes,
+            run.programs,
+            run.display_scale,
+            run.set_display_scale,
+        )
         built = []
         set_to = []
         try:
@@ -202,7 +208,13 @@ class TestRefusal(unittest.TestCase):
             run.display_scale = lambda: 150
             self.assertEqual(run.main(["--record", *sandbox]), 2)
         finally:
-            run.SANDBOX, run.running_processes, run.programs, run.display_scale, run.set_display_scale = old
+            (
+                run.SANDBOX,
+                run.running_processes,
+                run.programs,
+                run.display_scale,
+                run.set_display_scale,
+            ) = old
         self.assertEqual(built, [])
         self.assertEqual(set_to, [100])
 
@@ -211,7 +223,9 @@ class TestMain(Folder):
     def test_builds_all_failed_read_no_earlier_results(self):
         # An earlier run's counts in results/: a run whose builds all fail starts no sandbox and must not read them.
         self.result("a", "0", "x\n")
-        (self.results / "a" / "counts").write_text(COUNTS.format(prog="a", n=1, names="_SCREENMOVE"))
+        (self.results / "a" / "counts").write_text(
+            COUNTS.format(prog="a", n=1, names="_SCREENMOVE")
+        )
         patches = [
             mock.patch.object(run, "SANDBOX", Path(sys.executable)),
             mock.patch.object(run, "running_processes", list),
@@ -271,8 +285,9 @@ class TestWhere(unittest.TestCase):
         self.assertIn("--where sandbox", err)
 
     def test_the_sandbox_when_asked(self):
-        with mock.patch.object(run, "display_scale", lambda: 100), mock.patch.object(
-            run, "run_family", lambda a: a.where == "sandbox" and 0
+        with (
+            mock.patch.object(run, "display_scale", lambda: 100),
+            mock.patch.object(run, "run_family", lambda a: a.where == "sandbox" and 0),
         ):
             self.assertEqual(run.main(["--where", "sandbox"]), 0)
 
@@ -283,6 +298,7 @@ class TestVmRunner(unittest.TestCase):
     def runner(self, code: int | None, calls: list):
         """A fake subprocess.run that records its calls and returns the exit code, or times out when
         `code` is None."""
+
         def fake(cmd, **kwargs):
             calls.append((cmd, kwargs))
             if code is None:
@@ -302,7 +318,12 @@ class TestVmRunner(unittest.TestCase):
         self.assertGreater(kwargs["timeout"], 200)
 
     def test_its_exits(self):
-        for code, want in ((0, run.VM_DONE), (1, run.VM_LIMIT), (2, run.VM_REFUSED), (7, run.VM_LIMIT)):
+        for code, want in (
+            (0, run.VM_DONE),
+            (1, run.VM_LIMIT),
+            (2, run.VM_REFUSED),
+            (7, run.VM_LIMIT),
+        ):
             self.assertEqual(VM_RUN_ONCE(Path("r"), 10, self.runner(code, [])), want, code)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(VM_RUN_ONCE(Path("r"), 10, self.runner(None, [])), run.VM_LIMIT)
@@ -377,13 +398,19 @@ class TestMainInTheVm(Folder):
             mock.patch.object(run, "programs", lambda glob: PROGRAMS(glob, self.family)),
             mock.patch.object(run, "RUN", self.root),
             mock.patch.object(
-                run, "judge", lambda name, results, **kw: JUDGE(name, results, self.family, kept=self.root / "kept", **kw)
+                run,
+                "judge",
+                lambda name, results, **kw: JUDGE(
+                    name, results, self.family, kept=self.root / "kept", **kw
+                ),
             ),
             mock.patch.object(run, "FAMILY", self.family),
             mock.patch.object(run, "run_copy", lambda exe: (exe, "ab")),
             mock.patch.object(run, "name_objects_lock", lambda: None),
             mock.patch.object(run, "build_new", build),
-            mock.patch.object(run, "coverage", lambda *a, **kw: ([], "coverage: not checked (test)")),
+            mock.patch.object(
+                run, "coverage", lambda *a, **kw: ([], "coverage: not checked (test)")
+            ),
             mock.patch.object(run.os, "startfile", _no_vm, create=True),
         ]
         out = io.StringIO()
@@ -416,7 +443,9 @@ class TestMainInTheVm(Folder):
         self.assertFalse((self.root / "results.first").exists())
 
     def test_a_second_timeout_fails(self):
-        code, runs, out = self.main(run.VM_DONE, results={"a": ("0", "x\n"), "b": ("timeout", None)})
+        code, runs, out = self.main(
+            run.VM_DONE, results={"a": ("0", "x\n"), "b": ("timeout", None)}
+        )
         self.assertEqual((code, len(runs)), (1, 2), out)
         self.assertIn("PASS  a: pass\n", out)
         self.assertIn("FAIL  b: timed out", out)
@@ -614,10 +643,16 @@ def make_pdf(pages: list[list[bytes]], early: bool = True, indirect: bool = Fals
             num += 1
         else:
             length = b"%d" % len(body)
-        objs[content] = b"<<\n/Filter /FlateDecode\n/Length %b\n>>\nstream\n%b\nendstream" % (length, body)
-        objs[page] = b"<<\n/Contents [ %d 0 R ]\n/Parent 2 0 R\n/Resources <<\n/XObject <<\n%b\n>>\n>>\n/Type /Page\n>>" % (
-            content,
-            b"\n".join(refs),
+        objs[content] = b"<<\n/Filter /FlateDecode\n/Length %b\n>>\nstream\n%b\nendstream" % (
+            length,
+            body,
+        )
+        objs[page] = (
+            b"<<\n/Contents [ %d 0 R ]\n/Parent 2 0 R\n/Resources <<\n/XObject <<\n%b\n>>\n>>\n/Type /Page\n>>"
+            % (
+                content,
+                b"\n".join(refs),
+            )
         )
         kids.append(b"%d 0 R" % page)
     objs[2] = b"<<\n/Count %d\n/Kids [ %b ]\n/Type /Pages\n>>" % (len(kids), b" ".join(kids))
@@ -645,7 +680,10 @@ class TestPdf(Folder):
         data = make_pdf([[b"one", b"blank"], [b"two"]])
         lines = run.pdf_summary(data, 1)
         self.assertEqual(lines[0], "job 1 pages 2")
-        self.assertEqual(lines[1], f"job 1 page 1 content {sha16(b'/Image1 Do' + bytes([10]) + b'/Image2 Do' + bytes([10]))}")
+        self.assertEqual(
+            lines[1],
+            f"job 1 page 1 content {sha16(b'/Image1 Do' + bytes([10]) + b'/Image2 Do' + bytes([10]))}",
+        )
         self.assertEqual(lines[2], f"job 1 page 1 image Image1 3x2 {sha16(b'one')}")
         self.assertEqual(lines[3], f"job 1 page 1 image Image2 3x2 {sha16(b'blank')}")
         self.assertEqual(lines[5], f"job 1 page 2 image Image1 3x2 {sha16(b'two')}")
@@ -667,7 +705,9 @@ class TestPdf(Folder):
         for k in (1, 2, 10):
             (d / f"print-{k}.pdf").write_bytes(make_pdf([[b"%d" % k]]))
         (d / "print-x.pdf").write_bytes(b"")
-        self.assertEqual([p.name for p in run.printed(d)], ["print-1.pdf", "print-2.pdf", "print-10.pdf"])
+        self.assertEqual(
+            [p.name for p in run.printed(d)], ["print-1.pdf", "print-2.pdf", "print-10.pdf"]
+        )
         (d / "print-2.pdf").write_bytes(b"%PDF-1.7\nnot a pdf\n")
         summary = run.print_summary(run.printed(d))
         self.assertIn("job 2 unreadable: no startxref", summary)
@@ -700,7 +740,9 @@ class TestJudgePrints(Folder):
         self.assertTrue(self.judge().ok)
 
     def test_a_difference_keeps_the_pdfs(self):
-        (self.family / "a.print.txt").write_text(run.print_summary([self.page(1, b"one")]), encoding="ascii")
+        (self.family / "a.print.txt").write_text(
+            run.print_summary([self.page(1, b"one")]), encoding="ascii"
+        )
         self.page(1, b"ONE")
         v = self.judge()
         self.assertFalse(v.ok)
@@ -729,17 +771,23 @@ class TestJudgePrints(Folder):
         self.assertIn("no a.print.txt", v.why)
 
     def test_printing_failed(self):
-        (self.results / "a" / "print.fail").write_text("job 2: no file within 30 s\r\n", encoding="ascii")
+        (self.results / "a" / "print.fail").write_text(
+            "job 2: no file within 30 s\r\n", encoding="ascii"
+        )
         v = self.judge()
         self.assertFalse(v.ok)
         self.assertIn("printing failed: job 2: no file within 30 s", v.why)
 
     def test_no_printer_skips_a_print_program_in_the_sandbox_only(self):
-        (self.results / "noprinter").write_text("no printer 'Microsoft Print to PDF' here\r\n", encoding="ascii")
+        (self.results / "noprinter").write_text(
+            "no printer 'Microsoft Print to PDF' here\r\n", encoding="ascii"
+        )
         (self.family / "a.print.txt").write_text("job 1 pages 1\n", encoding="ascii")
         v = self.judge("sandbox")
         self.assertTrue(v.skipped)
-        self.assertIn("needs the test VM's printer (no printer 'Microsoft Print to PDF' here)", v.why)
+        self.assertIn(
+            "needs the test VM's printer (no printer 'Microsoft Print to PDF' here)", v.why
+        )
         v = self.judge("vm")
         self.assertFalse(v.ok or v.skipped)
         self.assertIn("no printer:", v.why)
@@ -792,7 +840,9 @@ class TestAnswers(Folder):
 
     def test_a_step_not_done_records_nothing(self):
         self.result("a", "0", "x\n")
-        (self.results / "a" / "answers.fail").write_text("window Box: the program ended\n", encoding="ascii")
+        (self.results / "a" / "answers.fail").write_text(
+            "window Box: the program ended\n", encoding="ascii"
+        )
         v = run.record("a", self.results, self.family, self.root / "kept")
         self.assertFalse(v.ok)
         self.assertIn("dialog not answered: window Box", v.why)
@@ -803,7 +853,9 @@ class TestAnswers(Folder):
         (self.family / "c.answers.txt").write_text("window T\n", encoding="ascii")
         run.prepare(self.root, ["a", "b"], 5, sandbox=False, family=self.family)
         self.assertTrue((self.root / "answer.ps1").is_file())
-        self.assertEqual(sorted(p.name for p in (self.root / "answers").iterdir()), ["a.answers.txt"])
+        self.assertEqual(
+            sorted(p.name for p in (self.root / "answers").iterdir()), ["a.answers.txt"]
+        )
 
     def test_no_answers_file_leaves_the_run_as_it_was(self):
         run.prepare(self.root, ["b"], 5, sandbox=False, family=self.family)
@@ -837,7 +889,9 @@ class TestLeftOut(Folder):
         counts = self.results / "m" / "counts"
         counts.parent.mkdir()
         counts.write_text(COUNTS.format(prog="m", n=1, names="_MOUSEMOVE"), encoding="utf-8")
-        problems, summary = run.coverage(False, None, self.results, listing, skipped=["lprint_page"])
+        problems, summary = run.coverage(
+            False, None, self.results, listing, skipped=["lprint_page"]
+        )
         self.assertEqual(len(problems), 1)
         self.assertIn("`_PRINTIMAGE` is listed", problems[0])
         self.assertIn("left out with the skipped programs: LPRINT", summary)

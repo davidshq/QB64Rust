@@ -103,6 +103,9 @@ impl Checker<'_> {
             }
         }
         let id = self.new_proc(name.clone(), kind);
+        if !auto && self.module_builtin_name(&name) {
+            self.builtin_named.insert(id);
+        }
         if let Some(other) = first {
             self.procs_by_name.insert(name.clone(), other);
             self.proc_twins.insert(name.clone(), id);

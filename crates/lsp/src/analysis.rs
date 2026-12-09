@@ -43,6 +43,12 @@ impl Analysis {
         &self.files[file.0 as usize]
     }
 
+    /// The standard module whose file `file` is (OpenSpec change `utf8-strings`, design D6): its text is in the
+    /// compiler, and no file on disk holds it, so no location may point into it.
+    pub fn standard_module(&self, file: FileId) -> Option<&'static qb64rust_builtins::StandardModule> {
+        qb64rust_builtins::standard_module_file(&self.map.file(file).name)
+    }
+
     /// The file of the document `key` in this parse, when the parse covers it.
     pub fn file_of(&self, key: &str) -> Option<FileId> {
         self.files
@@ -260,6 +266,46 @@ impl DocLoader<'_> {
 }
 
 impl Loader for DocLoader<'_> {
+    fn project_strings(&self) -> Option<qb64rust_base::StringEncoding> {
+        self.project.as_ref().and_then(|d| d.strings)
+    }
+
+    /// As the command line's loader: in a UTF-8 program the files of the project's folder are UTF-8 when nothing
+    /// else declares them (design D2 of `utf8-strings`). The main file was given its settings before the parse, so
+    /// it is given them again here.
+    fn use_strings(&mut self, map: &mut SourceMap, main: FileId, strings: qb64rust_base::StringEncoding) {
+        use qb64rust_base::{SourceEncoding, StringEncoding};
+        if strings != StringEncoding::Utf8 {
+            return;
+        }
+        let dir = self.dirs[main.0 as usize]
+            .as_deref()
+            .and_then(|d| std::fs::canonicalize(if d.as_os_str().is_empty() { Path::new(".") } else { d }).ok());
+        match &mut self.project {
+            Some(defaults) => {
+                defaults.encoding.get_or_insert(SourceEncoding::Utf8);
+            }
+            None => {
+                let Some(folder) = dir.clone() else {
+                    return;
+                };
+                self.project = Some(crate::Defaults {
+                    folder,
+                    encoding: Some(SourceEncoding::Utf8),
+                    extensions: qb64rust_base::extensions::Extensions::OFF,
+                    explicit: false,
+                    // No settings file, so no `strings` key: the main file's line chose.
+                    strings: None,
+                });
+            }
+        }
+        if let (Some(project), Some(dir)) = (&self.project, dir)
+            && dir.starts_with(&project.folder)
+        {
+            map.set_project_encoding(main, project.encoding);
+        }
+    }
+
     fn load(&mut self, map: &mut SourceMap, from: FileId, path: &[u8]) -> Result<FileId, LoadError> {
         let dir = self.dirs[from.0 as usize].as_deref();
         for (candidate, _) in include_candidates(path, dir.map(|d| (d, d)), self.root) {

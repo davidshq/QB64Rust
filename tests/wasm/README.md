@@ -1,6 +1,6 @@
 # The wasm slice list
 
-`slice.list` names 22 console programs that run for the wasm target (OpenSpec change `wasm-console`; spec
+`slice.list` names 24 console programs that run for the wasm target (OpenSpec change `wasm-console`; spec
 `testing/golden-corpus`, "The wasm slice list"). They are the short run on the host after a change that can touch
 the wasm build: the compiler's crates, libqb's copy and its edits, the runner. The whole family runs in the suites VM
 (`check wasm-verification --where vm`). The VM has no Chrome, so there a window program is built and skipped; its
@@ -23,6 +23,7 @@ spec names, and the programs that cover each:
 | A run-time error's exit status | `v02c_no_handler`, `v17_b_untrapped`; `SYSTEM 3`: `v33_c01_system_3` |
 | `TIMER` | `v22_d_random`, `v59_a5_console_only` |
 | `ON TIMER` | corpus `slice/s134_events_timer` |
+| Unicode strings | `v88_c1_for_each_chars` (`FOR EACH` over a string's characters), `v88_d1_text_utf8` (the standard module `Text`); OpenSpec change `utf8-strings` |
 
 None opens a window or a network port: the target builds console programs only and rejects the network words.
 

@@ -182,8 +182,8 @@ how to actually put pixels on the screen. The compiler doesn't write that code a
 the toolbox.
 
 **Here:** libqb is QB64pe's runtime library, written in C++. It does the real work behind `PRINT`, `INPUT`,
-graphics, sound, files and so on. For now the build uses the copy in the `..\QB64pe` reference clone; at
-milestone M3 a copy comes into this repo.
+graphics, sound, files and so on. The build uses this repo's copy of it, `libqb\`, taken from QB64pe at the
+reference commit (`libqb\SOURCE.md`).
 
 ### Linking
 
@@ -280,9 +280,9 @@ it questions ("is there an error here?", "where is this defined?") and shows the
 outlines and jumps. LSP (Language Server Protocol) is the common language editors use to ask those questions, so
 one helper works in many editors.
 
-**Here:** planned for the VS Code extension in `vscode\`, built on the compiler's front end. Its first version
-gives syntax errors, an outline, folding, and go to definition for procedures and labels. Until then the
-extension gets its errors by running the old compiler.
+**Here:** `qb64rust lsp` (the `lsp` crate), built on the compiler's front end. The VS Code extension in
+`vscode\` starts it: errors as you type, the outline, hover, go to definition, references, rename, completion
+and formatting. Without it, the extension gets its errors by running the old compiler.
 
 ### Crate / workspace
 
@@ -290,5 +290,6 @@ extension gets its errors by running the old compiler.
 that are built together.
 
 **Here:** the repo root is a Rust workspace (`Cargo.toml`) with one crate per compiler stage under `crates\`:
-`base`, `syntax`, `builtins`, `sema`, `ir`, `codegen-cpp` and `driver`. Each crate may only use the ones below it
-in the pipeline, so the stages can't get tangled together (`crates\README.md`).
+`base`, `syntax`, `builtins`, `sema`, `ir`, `codegen-cpp` and `driver`, beside the formatter (`format`), the
+language server (`lsp`), the debug adapter (`dap`) and the test generator (`difftest`). Each crate may only use
+the ones below it in the pipeline, so the stages can't get tangled together (`crates\README.md`).

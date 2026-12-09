@@ -9,8 +9,8 @@ import argparse
 import pathlib
 import subprocess
 import sys
-import tomllib
 import tarfile
+import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -22,7 +22,9 @@ def repository_files(root):
     """The repository's files, tracked or new and not ignored, as git lists them."""
     result = subprocess.run(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
-        cwd=root, capture_output=True, check=True,
+        cwd=root,
+        capture_output=True,
+        check=True,
     )
     return set(filter(None, result.stdout.decode("utf-8").split("\0")))
 
@@ -56,7 +58,7 @@ def zip_layout(top):
 
     def place(path):
         if path.startswith(BUNDLE_PREFIX):
-            return f"{top}/{path[len(BUNDLE_PREFIX):]}"
+            return f"{top}/{path[len(BUNDLE_PREFIX) :]}"
         return path
 
     return Layout(f"{top}/LICENSE.txt", place)
@@ -104,7 +106,9 @@ def check(root, files, components, package=None, layout=VSIX):
             if not any(covered(f, [path]) for f in files):
                 problems.append(f"{name}: no repository files under {path}")
         for pattern in component.get("provenance", []) + component.get("notices", []):
-            matches = sorted(p.relative_to(root).as_posix() for p in root.glob(pattern) if p.is_file())
+            matches = sorted(
+                p.relative_to(root).as_posix() for p in root.glob(pattern) if p.is_file()
+            )
             if not matches:
                 problems.append(f"{name}: missing {pattern}")
             for path in matches:
@@ -117,7 +121,9 @@ def check(root, files, components, package=None, layout=VSIX):
     for path in sorted(files):
         if pathlib.PurePosixPath(path).name == "SOURCE.md" and path not in provenance:
             problems.append(f"unregistered provenance: {path}; review and add to {INVENTORY}")
-        if VENDOR_NAMES.intersection(pathlib.PurePosixPath(path).parts[:-1]) and not covered(path, roots):
+        if VENDOR_NAMES.intersection(pathlib.PurePosixPath(path).parts[:-1]) and not covered(
+            path, roots
+        ):
             problems.append(f"unregistered vendor content: {path}; review and add to {INVENTORY}")
     if package is not None:
         names = set(package.namelist())

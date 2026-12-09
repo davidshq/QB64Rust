@@ -237,6 +237,13 @@ impl Checker<'_> {
         }
     }
 
+    /// Whether a procedure of the module being checked may have the name `name` (in capitals, no suffix) of a
+    /// built-in: the module exports it, and the name has no `_` first (spec `language/modules`, "A module's
+    /// procedure with a built-in's name"; user, 2026-12-09).
+    pub(super) fn module_builtin_name(&self, name: &str) -> bool {
+        !name.starts_with('_') && self.namespaces.module_exports(name) && find_any(name.as_bytes()).next().is_some()
+    }
+
     /// Reserved names for a procedure, measured for every keyword and built-in (`verification\v19_proc_names.txt`,
     /// checked against this function by `crates\driver\tests\it\names.rs`): as for variables, a name starting with
     /// `_` and a keyword are taken; otherwise only a built-in **of the same kind** without a required suffix takes
@@ -256,6 +263,12 @@ impl Checker<'_> {
                 format!("`{shown}`: a procedure may not have the name of a keyword or a built-in"),
             )
         };
+        // A procedure a module exports may have a built-in's name, one without `_`: it is called only as `Text.Left$`,
+        // and in the module the name stays the built-in (spec `language/modules`, "A module's procedure with a
+        // built-in's name"; user, 2026-12-09).
+        if self.module_builtin_name(name) {
+            return Ok(());
+        }
         let keyword = self.keyword_at(name, t.span);
         if keyword && !name.starts_with('_') && !matches!(suffix, None | Some(Ty::I32)) {
             return Err(in_use(self));

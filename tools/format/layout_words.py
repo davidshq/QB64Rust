@@ -68,7 +68,9 @@ def scan(sources: list[tuple[str, str]]) -> dict[str, str]:
                     key = word.upper()
                     seen = table.get(key)
                     if seen and seen[0] != word:
-                        raise WordsError(f"{name}:{n}: {word!r} and {seen[0]!r} ({seen[1]}) spell one word two ways")
+                        raise WordsError(
+                            f"{name}:{n}: {word!r} and {seen[0]!r} ({seen[1]}) spell one word two ways"
+                        )
                     table.setdefault(key, (word, f"{name}:{n}"))
     return {k: v[0] for k, v in table.items()}
 
@@ -97,7 +99,7 @@ def render(table: dict[str, str]) -> str:
     """The Rust file of the table of keyword spellings."""
     rows = "".join(f'    ("{k}", "{v}"),\n' for k, v in sorted(table.items()))
     return (
-        "//! The keyword spellings of QB64pe's layout: every word of an `SCase$(\"...\")` or `SCase2$(\"...\")`\n"
+        '//! The keyword spellings of QB64pe\'s layout: every word of an `SCase$("...")` or `SCase2$("...")`\n'
         "//! literal of its sources, in upper case with its spelling, in order of the upper-case word (design D3 of\n"
         "//! `m5b-formatter`). Written by `tools\\format\\layout_words.py` from the reference clone; not edited by hand.\n"
         "\n"
@@ -112,7 +114,12 @@ def main() -> int:
     when it would change."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="compare, write nothing")
-    ap.add_argument("--clone", type=Path, default=CLONE, help="the QB64pe reference clone (default: %(default)s)")
+    ap.add_argument(
+        "--clone",
+        type=Path,
+        default=CLONE,
+        help="the QB64pe reference clone (default: %(default)s)",
+    )
     args = ap.parse_args()
     try:
         text = render(scan(read_sources(args.clone)))
@@ -122,7 +129,9 @@ def main() -> int:
     current = WORDS_RS.read_bytes().decode("utf-8") if WORDS_RS.is_file() else None
     if args.check:
         if current != text:
-            print(f"{WORDS_RS.relative_to(REPO).as_posix()} differs from what the clone's sources give")
+            print(
+                f"{WORDS_RS.relative_to(REPO).as_posix()} differs from what the clone's sources give"
+            )
             return 1
         print(f"{WORDS_RS.relative_to(REPO).as_posix()}: as written")
         return 0

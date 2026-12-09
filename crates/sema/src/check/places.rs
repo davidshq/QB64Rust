@@ -1738,7 +1738,9 @@ impl Checker<'_> {
         let span = call.node().span();
         let t = self.need(call.name(), span)?;
         let (name, suffix) = self.split_name(t)?;
-        if let Some(&p) = self.procs_by_name.get(&name) {
+        let found =
+            (self.procs_by_name.get(&name).copied()).filter(|p| !self.builtin_named.contains(p) || name.contains('.'));
+        if let Some(p) = found {
             if is_auto_include_function(name.as_bytes()) {
                 // A function of the auto-included files (`_ENCODEURL$`) as the place of a store is a built-in
                 // function's name (measured: "String required for function", the error of its number argument,
@@ -3203,6 +3205,7 @@ fn constant(e: &Expr) -> Option<Num> {
         | ExprKind::AddressOf(_)
         | ExprKind::MemRead { .. }
         | ExprKind::EnumLookup { .. }
+        | ExprKind::Text { .. }
         | ExprKind::CollOp { .. }
         | ExprKind::ListLit { .. }
         | ExprKind::ArrayBytes(_) => None,

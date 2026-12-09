@@ -5,12 +5,21 @@ Part of the project rules. `CLAUDE.md` imports this file; the number is its work
 6. **Testing.** Run `cargo test -p <crate>` on what you touched while working. Run `just quick` in the background
    before handing over files to stage, and say what ran, what stood and why. `just full` runs in a worktree of the
    commit, and `just merge` there before a merge into `main`; Claude starts both, after saying how long the
-   run will take (user, 2026-12-06). Read a run's output from its log; never start a run again to read it.
+   run will take (user, 2026-12-06). `just merge` needs no `just full` before it: it runs every step of `full`
+   again, so the commit a merge tests gets `merge` alone (user, 2026-12-09). Read a run's output from its log;
+   never start a run again to read it.
    - **A failure that passes when run again alone, and did not crash, needs nothing** (user, 2026-12-08): the
      runner already forgives it, so listing or troubleshooting it only costs the user's time. Claude does not list
      it as flaky, propose troubleshooting it, or add it to a known list; it is reported in one line with the run's
      result. What still needs attention: a failure that also fails alone, a crash (even one that passes alone),
      and a failure that makes the run fail.
+   - **While `just full` or `just merge` runs, runs on the host stay small** (user, 2026-12-09): `cargo test -p`,
+     one tool's unit tests, or one program. No `just quick`. The suites VM and WSL share the host's 8 cores, and
+     a run beside them makes their programs miss their timeouts. A `check` started meanwhile prints a note
+     naming the run in the other worktree. Files are then handed over to stage without `just quick`: say that
+     it has not run, and run it when the merge has ended.
+     *Why:* on 2026-12-09 two runs of `just quick` beside a merge doubled `verification-whole` (1,421 s to
+     2,870 s) and failed it and `community` on timeouts.
    - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
      whole verification family, or more than about 20 programs, by `check` or by calling
      `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so
@@ -56,7 +65,9 @@ Part of the project rules. `CLAUDE.md` imports this file; the number is its work
      like that as extensions are added. Such a program is judged by its `diverged\` output, never by
      QB64pe's recording. When one fails with "the old compiler rejected it", its `diverged\` output or its
      D-085 sidecar is missing: add them, and do not report the rejection as a bug or a divergence to
-     decide. `inputs::extension_programs_are_judged_by_their_diverged_output` checks the verification
+     decide. The same holds for a program with a `$STRINGS` line, which QB64pe also rejects, with a D-094
+     sidecar (OpenSpec change `utf8-strings`).
+     `inputs::extension_programs_are_judged_by_their_diverged_output` checks the verification
      programs of `pass.list`.
      *Why:* on 2026-12-08 Claude reported `v85_a1_extensions_collections` as a failure needing a decision
      (user: "we know QB64pe rejects extensions: collections, you should know better").

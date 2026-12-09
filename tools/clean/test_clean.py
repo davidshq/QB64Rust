@@ -97,23 +97,42 @@ class Clean(unittest.TestCase):
         # Each holds what lets a run skip what stands, or what cannot be made again cheaply (user,
         # 2026-12-01: "we aren't deleting things that will then make us need to rerun all the tests").
         must_stay = {
-            "check", "pass-cache-2", "coverage", "qb64pe-copies", "qb64pe-clone", "qb64pe-root",
-            "qb64pe-build", "community", "release", "debug", "legacy-tests",
+            "check",
+            "pass-cache-2",
+            "coverage",
+            "qb64pe-copies",
+            "qb64pe-clone",
+            "qb64pe-root",
+            "qb64pe-build",
+            "community",
+            "release",
+            "debug",
+            "legacy-tests",
         }
         self.assertLessEqual(must_stay, clean.PROTECTED)
-        for name in sorted(clean.PROTECTED) + ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]:
+        for name in sorted(clean.PROTECTED) + [
+            "x86_64-unknown-linux-gnu",
+            "wasm32-unknown-unknown",
+        ]:
             touch(self.target / name / "deep" / "file", mtime=OLD)
             os.utime(self.target / name / "deep", (OLD, OLD))
             os.utime(self.target / name, (OLD, OLD))
         clean.run(self.target, dry=False, now=time.time() + 365 * 86400)
-        for name in sorted(clean.PROTECTED) + ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown"]:
+        for name in sorted(clean.PROTECTED) + [
+            "x86_64-unknown-linux-gnu",
+            "wasm32-unknown-unknown",
+        ]:
             self.assertTrue((self.target / name).is_dir(), name)
-        for name in sorted(clean.PROTECTED - {"build-cache", "build-cache-nofold", "scratch", "test-bin"}):
+        for name in sorted(
+            clean.PROTECTED - {"build-cache", "build-cache-nofold", "scratch", "test-bin"}
+        ):
             self.assertTrue((self.target / name / "deep" / "file").is_file(), name)
 
     def test_every_check_steps_results_folder_is_protected(self):
         # A check step's results folder under target/ starts with a result prefix, so it would go when old.
-        steps = (Path(__file__).resolve().parents[1] / "check" / "steps.py").read_text(encoding="utf-8")
+        steps = (Path(__file__).resolve().parents[1] / "check" / "steps.py").read_text(
+            encoding="utf-8"
+        )
         folders = set(re.findall(r'"target/([a-z0-9-]+)"', steps))
         results = {f for f in folders if f.startswith(clean.RESULT_PREFIXES)}
         self.assertIn("legacy-tests-guide", results)

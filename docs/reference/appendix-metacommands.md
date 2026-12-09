@@ -2,7 +2,7 @@
 
 <!-- Written by tools/reference/reference.py render; do not edit. -->
 
-The 29 metacommands and preprocessor words. Each stands on a line of its own, also in a
+The 30 metacommands and preprocessor words. Each stands on a line of its own, also in a
 comment where its page says so.
 
 - [`$ASSERTS`](entries/meta-asserts.md)
@@ -31,6 +31,7 @@ comment where its page says so.
 - [`$SCREENHIDE`](entries/meta-screenhide.md)
 - [`$SCREENSHOW`](entries/meta-screenhide.md)
 - [`$STATIC`](entries/meta-static.md)
+- [`$STRINGS`](entries/meta-strings.md)
 - [`$UNSTABLE`](entries/meta-unstable.md)
 - [`$USELIBRARY`](entries/meta-uselibrary.md)
 - [`$VERSIONINFO`](entries/meta-versioninfo.md)

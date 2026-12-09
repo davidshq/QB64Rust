@@ -22,6 +22,24 @@ are released together under one version number.
   that is not there raises error 9. The reference chapter "Lists and maps" has the rules.
 - **The extensions `MODULES` and `COLLECTIONS` are in the group `QB64RUST`**, so the edition `next` turns them
   on, as it does `ENUM`.
+- **Unicode strings.** `$STRINGS:UTF8` at the top of the main file, or `strings = "utf-8"` under `[project]` in
+  `qb64rust.toml`, makes the program's strings UTF-8, so a string may hold text in any language. A source file
+  of the project that declares no encoding is then read as UTF-8, and an old include file saved as code page 437
+  joins without being rewritten. Built-ins still count bytes (`LEN("é")` is 2), and a screen still draws each
+  byte as a code page 437 character. Without the line or the key, a program is built exactly as before. With
+  `COLLECTIONS`, `FOR EACH c IN s$` gives each character's code point, in a code page 437 program too. The
+  reference chapter "Unicode strings" has the rules. A test file of `qb64rust test` may have its own `$STRINGS`
+  line.
+- **The standard module `Text`**, the first module that ships inside the compiler: `IMPORT Text` needs no file.
+  Its eleven functions count, cut and convert by characters: `Text.Count`, `Text.Left$`, `Text.Right$`,
+  `Text.Mid$`, `Text.Char$`, `Text.Code`, `Text.Codes`, `Text.FromCodes$`, `Text.Valid`, `Text.Cp437ToUtf8$` and
+  `Text.Utf8ToCp437$`. An error in one is raised at the caller's line, as a built-in's is, and coverage, the
+  traces and the debugger treat its code as a built-in's. A procedure a module exports may now have a built-in's
+  name, as `Text.Left$`; it is called only with the module's name. A project's own `text.bas` is imported in its
+  place. The reference chapter "The Text module" has the functions.
+- **Two new lints.** `chr-above-127` warns of `CHR$` of a number from 128 to 255 in a UTF-8 program, where that
+  byte is no character, and names the `Text.Char$` of its code page 437 character. `hides-standard-module` warns
+  when `IMPORT Text` finds a file of the project's own instead of the standard module.
 - **Bright backgrounds in `SCREEN 0` after `_BLINK OFF`.** `COLOR 7, 12` now gives a bright red background, and
   `_BACKGROUNDCOLOR` gives 12. Before, only the low 3 bits were kept, so the background was 4. With `_BLINK ON`
   nothing changes. This is QB64pe's own later fix, taken as it is (`DIVERGENCES-QB64PE.md` D-093).

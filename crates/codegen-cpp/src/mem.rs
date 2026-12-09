@@ -718,6 +718,7 @@ pub(crate) fn stored_expr(v: &Expr) -> &Expr {
         | ExprKind::Binary { .. }
         | ExprKind::Unary { .. }
         | ExprKind::EnumLookup { .. }
+        | ExprKind::Text { .. }
         | ExprKind::Concat(..)
         | ExprKind::StrCompare { .. }
         | ExprKind::Choice { .. }

@@ -29,14 +29,18 @@ e = ERR
 RESUME NEXT
 
 FUNCTION Fit$
+    ' The rows and columns LOCATE takes are 1 to a last one: the search ends at the first it refuses, since each
+    ' refusal is a handled error, and about 200 of them in each mode took longer than the runner's 60 s.
     r = 0: c = 0
     FOR k = 1 TO 70
         e = 0: LOCATE k, 1
-        IF e = 0 THEN r = k
+        IF e THEN EXIT FOR
+        r = k
     NEXT
     FOR k = 1 TO 130
         e = 0: LOCATE 1, k
-        IF e = 0 THEN c = k
+        IF e THEN EXIT FOR
+        c = k
     NEXT
     e = 0: LOCATE 0, 1: e0 = e
     e = 0: LOCATE 1, 0: e1 = e

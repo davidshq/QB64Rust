@@ -18,9 +18,9 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import community as c  # noqa: E402
+import community as c
 
-FAKE_QB = r'''
+FAKE_QB = r"""
 import sys
 import time
 
@@ -39,12 +39,21 @@ if "FAIL" in text:
     sys.stderr.write("f.bas:2:3: error: boom\nf.bas:3:3: error: second\n")
     sys.exit(1)
 sys.stdout.write("temp folder\n")
-'''
+"""
 
 
 def git(*args: str, cwd: Path) -> str:
     """The stdout of a git command in `cwd`, with a test identity and no signing."""
-    cmd = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", *args]
+    cmd = [
+        "git",
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        *args,
+    ]
     r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True)
     return r.stdout.strip()
 
@@ -75,9 +84,22 @@ def commit(folder: Path, files: dict[str, str | bytes], message: str) -> str:
 def index_entry(folder: Path, mode: str, path: str, content: str) -> None:
     """An entry made without a checkout: a symlink, a gitlink, or a name Windows cannot hold."""
     sha = subprocess.run(
-        ["git", "hash-object", "-w", "--stdin"], cwd=folder, input=content, capture_output=True, text=True, check=True
+        ["git", "hash-object", "-w", "--stdin"],
+        cwd=folder,
+        input=content,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout.strip()
-    git("-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", f"{mode},{sha},{path}", cwd=folder)
+    git(
+        "-c",
+        "core.protectNTFS=false",
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        f"{mode},{sha},{path}",
+        cwd=folder,
+    )
 
 
 def commit_index(folder: Path, message: str) -> str:
@@ -127,7 +149,9 @@ class FetchTests(Base):
         lib = make_remote(self.tmp, "lib", {"lib.bi": "' library\n"})
         lib1 = git("rev-parse", "HEAD", cwd=lib)
         main = make_remote(self.tmp, "main", {"m.bas": "PRINT 1\n"})
-        (main / ".gitmodules").write_text(f'[submodule "inc"]\n\tpath = inc\n\turl = {self.tmp / "nowhere"}\n')
+        (main / ".gitmodules").write_text(
+            f'[submodule "inc"]\n\tpath = inc\n\turl = {self.tmp / "nowhere"}\n'
+        )
         git("add", ".gitmodules", cwd=main)
         # a gitlink's sha is the submodule's commit itself
         git("update-index", "--add", "--cacheinfo", f"160000,{lib1},inc", cwd=main)
@@ -160,14 +184,21 @@ class FetchTests(Base):
         c.fetch_repo(self.git, c.Repo("h", str(r), p2), self.root)
         self.assertFalse(marker.exists(), "the hook ran during fetch")
         # control: a plain git checkout does run it, so the test could have failed
-        subprocess.run(["git", "checkout", "-q", "--detach", p1], cwd=self.root / "h", capture_output=True)
+        subprocess.run(
+            ["git", "checkout", "-q", "--detach", p1], cwd=self.root / "h", capture_output=True
+        )
         if not marker.exists():
             self.skipTest("this git does not run the sample hook, so the test above proves nothing")
 
     def test_every_git_command_carries_the_hardened_settings(self):
         git_hard = c.Git(self.root / ".no-hooks", allow_file=False)
         cmd = " ".join(git_hard.command("clone", "x"))
-        for setting in ("core.symlinks=false", "protocol.file.allow=never", "transfer.fsckObjects=true", "core.hooksPath="):
+        for setting in (
+            "core.symlinks=false",
+            "protocol.file.allow=never",
+            "transfer.fsckObjects=true",
+            "core.hooksPath=",
+        ):
             self.assertIn(setting, cmd)
         self.assertEqual(git_hard.env["GIT_LFS_SKIP_SMUDGE"], "1")
         self.assertEqual(git_hard.env["GIT_TERMINAL_PROMPT"], "0")
@@ -216,13 +247,25 @@ class ManifestTests(unittest.TestCase):
     GOOD = '[[repo]]\nname = "a"\nurl = "https://example.invalid/a"\ncommit = "' + "a" * 40 + '"\n'
 
     def test_a_good_manifest(self):
-        r = self.load(self.GOOD + 'license = "MIT"\nsubmodules = { "inc/x" = { url = "https://e.invalid/x", commit = "' + "b" * 40 + '" } }\n')
+        r = self.load(
+            self.GOOD
+            + 'license = "MIT"\nsubmodules = { "inc/x" = { url = "https://e.invalid/x", commit = "'
+            + "b" * 40
+            + '" } }\n'
+        )
         self.assertEqual(r[0].submodules["inc/x"][1], "b" * 40)
 
     def test_an_unsafe_submodule_path_is_refused(self):
         for bad in ("../x", "/abs", "a/../b", ".git/x", "C:/x"):
             with self.assertRaises(c.ToolError, msg=bad):
-                self.load(self.GOOD + 'submodules = { "' + bad + '" = { url = "u", commit = "' + "b" * 40 + '" } }\n')
+                self.load(
+                    self.GOOD
+                    + 'submodules = { "'
+                    + bad
+                    + '" = { url = "u", commit = "'
+                    + "b" * 40
+                    + '" } }\n'
+                )
 
     def test_a_short_commit_is_refused(self):
         with self.assertRaises(c.ToolError):
@@ -249,7 +292,11 @@ class SanitizeTests(unittest.TestCase):
         self.assertEqual(len(c.sanitize("e" * 500, None)), 200)
 
     def test_an_outside_path_becomes_path_and_the_clone_path_goes(self):
-        clone = Path("/tmp/community/draw") if sys.platform != "win32" else Path("C:/work/community/draw")
+        clone = (
+            Path("/tmp/community/draw")
+            if sys.platform != "win32"
+            else Path("C:/work/community/draw")
+        )
         inside = f"{clone}/GUI/x.bm"
         text = f"{inside}:3:1: error: cannot read C:\\secret\\dir\\x.bi, /home/me/y.bi missing"
         out = c.sanitize(text, clone)
@@ -276,7 +323,10 @@ class CheckTests(Base):
         super().setUp()
         self.pin = "a" * 40
         self.repos = [c.Repo("a", "u", self.pin), c.Repo("b", "u", "b" * 40)]
-        for name, files in {"a": {"ok.bas": "PRINT 1", "Sub/Deep.BAS": "PRINT 2"}, "b": {"x.bas": "PRINT 3"}}.items():
+        for name, files in {
+            "a": {"ok.bas": "PRINT 1", "Sub/Deep.BAS": "PRINT 2"},
+            "b": {"x.bas": "PRINT 3"},
+        }.items():
             for rel, text in files.items():
                 p = self.root / name / rel
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -287,7 +337,7 @@ class CheckTests(Base):
 
     def args(self, **kw):
         """The arguments of the `check` command for the fixture, with the given ones changed."""
-        base = dict(
+        base = dict(  # noqa: C408
             root=str(self.root), only=None, update_list=False, jobs=2, timeout=30.0,
             qb64rust=[sys.executable, str(self.qb)], list=str(self.list), results=str(self.results), from_results=None,
         )  # fmt: skip
@@ -304,7 +354,10 @@ class CheckTests(Base):
         code, out = run_quiet(c.cmd_check, self.args(), self.repos)
         self.assertEqual(code, 0, out)
         data = json.loads(self.results.read_text())
-        self.assertEqual(sorted(p["program"] for p in data["programs"]), ["a/Sub/Deep.BAS", "a/ok.bas", "b/x.bas"])
+        self.assertEqual(
+            sorted(p["program"] for p in data["programs"]),
+            ["a/Sub/Deep.BAS", "a/ok.bas", "b/x.bas"],
+        )
         self.assertTrue(all(p["passed"] for p in data["programs"]))
         self.assertIn("NEW 3", out)
 
@@ -330,7 +383,7 @@ class CheckTests(Base):
 
     def test_a_new_pass_is_reported_and_update_list_only_adds(self):
         self.list.write_text("a/gone.bas\nzzz/other.bas\n")
-        code, out = run_quiet(c.cmd_check, self.args(update_list=True), self.repos)
+        code, _out = run_quiet(c.cmd_check, self.args(update_list=True), self.repos)
         self.assertEqual(code, 1)  # a/gone.bas is still missing
         lines = self.list.read_text().splitlines()
         self.assertEqual(lines, sorted(lines))
@@ -349,10 +402,14 @@ class CheckTests(Base):
         self.list.write_text("a/ok.bas\n")
         bad_qb = [sys.executable, "-c", "raise SystemExit('must not run')"]
         code, out = run_quiet(
-            c.cmd_check, self.args(from_results=str(self.results), qb64rust=bad_qb, update_list=True), self.repos
+            c.cmd_check,
+            self.args(from_results=str(self.results), qb64rust=bad_qb, update_list=True),
+            self.repos,
         )
         self.assertEqual(code, 0, out)
-        self.assertEqual(self.list.read_text().splitlines(), ["a/Sub/Deep.BAS", "a/ok.bas", "b/x.bas"])
+        self.assertEqual(
+            self.list.read_text().splitlines(), ["a/Sub/Deep.BAS", "a/ok.bas", "b/x.bas"]
+        )
 
     def test_a_clone_at_the_wrong_commit_fails_before_any_program(self):
         (self.root / c.HEADS).write_text(f"a {'c' * 40}\nb {'b' * 40}\n")
@@ -407,7 +464,7 @@ class CheckTests(Base):
     def test_no_source_line_is_printed(self):
         self.write("a", "bad.bas", "FAIL SECRET-SOURCE-TEXT")
         self.list.write_text("a/bad.bas\n")
-        code, out = run_quiet(c.cmd_check, self.args(), self.repos)
+        _code, out = run_quiet(c.cmd_check, self.args(), self.repos)
         self.assertNotIn("SECRET-SOURCE-TEXT", out)
 
     def test_the_include_root_is_passed_as_the_named_clone(self):

@@ -899,6 +899,39 @@ block, which ends the program.
   `_BACKGROUNDCOLOR` gives 4; the same after `CLS` (30 for `COLOR 14, 9`) and on the line a scroll clears (87
   for `COLOR 7, 13`). This compiler writes 199 and `_BACKGROUNDCOLOR` gives 12, then 158 after `CLS` and 215
   on the scrolled line. In both, `COLOR 20, 1` gives 148, and with `_BLINK ON` `COLOR 7, 12` gives 71.
+- `v88*`: Unicode strings, stage 1 (2026-12-09, OpenSpec change `utf8-strings`). `a`: what QB64pe does with
+  each new form, alone. `a1`: `$STRINGS:UTF8` on line 1, "Syntax error" at line 1. `a2`: `FOR EACH c IN s$`
+  over a string with no switch line, "Expected FOR name = start TO end" at the loop's line, as `v85_a5`.
+  `a3`: `IMPORT Text` with no `text.bas` anywhere, "Syntax error" at its line, as `v84_a4`. `a4`: a UTF-8
+  file with no `'$ENCODING` line holds `PRINT LEN("日")`; QB64pe reads the bytes as they are and prints ` 3`,
+  then the bytes 230, 151 and 165. QB64Rust passes it, since such a file is code page 437. `a5`: a
+  `$CONSOLE:ONLY` program prints the bytes 0xC3 0xA9; redirected, the recording holds the two bytes and a line
+  end. In a console window whose code page is 437 the same program shows `├⌐`, built by QB64pe or QB64Rust
+  (read from a hidden console's screen buffer on the host, 2026-12-09; the window is not part of the run).
+  `b`: UTF-8 programs, each judged by a reviewed output in `tests\verification\diverged\` (D-094). `b1`: the
+  literals and `DATA` items of a UTF-8 file that declares nothing, in the main file's folder: `LEN("日本")` 6,
+  `LEN("─")` 3 and `ASC` 226, `DATA café, "naïve"` 5 and 6 bytes, and `LEFT$`, `ASC`, `UCASE$`, `CHR$(196)`,
+  `INSTR` and `MID$` counting bytes; `b2`, its twin, writes the same bytes with `CHR$` and QB64pe prints the same.
+  `b3`: an include file declared code page 437 above the `$STRINGS` line: its byte 0xC4 is stored as the 3 bytes
+  of `─`, and its byte 0x03 stays. `b4`: `PRINT #1, "東京"` writes 6 bytes and CR LF, and `LINE INPUT #1` reads
+  the text back. `b5`: `PRINT "é"` in `SCREEN 0` puts the characters 195 and 169 on the screen. `b6`: `PRINT "é"`
+  to a redirected output writes 0xC3 0xA9, as `a5`.
+  `c`: `FOR EACH` over a string's characters, each judged by a reviewed output in `tests\verification\diverged\`
+  (D-094). `c1`: a UTF-8 program loops over `"Zü"` (90, 252), over a copy when the body changes the string,
+  not at all over `""`, once over a FUNCTION's result, and with each of the seven variable types; `EXIT FOR`
+  leaves the variable at that pass's character. `c2` and its twin `c3`, a code page 437 program in a UTF-8
+  file, both give 233 and 9472 for `"é─"`; in `c3` the smiling face is the byte 1, and `CHR$(3)` is 3.
+  `c4`: the table of invalid sequences, each byte of one giving 65533 (cut short, longer than needed, a
+  surrogate, above 1114111, a byte that starts none). `c5`: `$EXTENSIONS:QB64RUST` turns the loop on. `c6`:
+  `COLLECTIONS` alone leaves the strings code page 437, so `LEN("é")` is 1.
+  `d`: the standard module `Text`, each judged by a reviewed output in `tests\verification\diverged\` (D-094,
+  D-085). `d1`: every scenario of spec `library/text` in a UTF-8 program: `Text.Count("Zürich")` 6 where
+  `LEN` is 7, `Left$`, `Mid$` and `Right$` by whole characters, `Char$`, `Code`, `Codes` and `FromCodes$`,
+  `Valid`, and both conversions; each error 5 is raised at the caller's line. `d2`: the same scenarios
+  that name no encoding, in a code page 437 program, where `"é─"` is 2 characters and `Char$(9472)` is
+  the byte 196. `d3`: the byte 0x82 read from a file becomes the 2 bytes of `é`. `d4`: a module's
+  `FUNCTION Left$`, called as `Words.Left$`, while `LEFT$` alone stays the built-in
+  (`verification\v88_inc\words.bas`).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

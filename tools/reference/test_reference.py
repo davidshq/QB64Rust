@@ -68,26 +68,52 @@ class Words(unittest.TestCase):
         self.assertEqual(r.callsite_statement(text), "LINE (n, n)-(n, n)")
 
     def test_the_form_of_a_special_format(self):
-        entry = {"name": "Foo", "kind": "sub", "arg_types": ["LONG", "STRING"], "specialformat": "?{To}?"}
+        entry = {
+            "name": "Foo",
+            "kind": "sub",
+            "arg_types": ["LONG", "STRING"],
+            "specialformat": "?{To}?",
+        }
         self.assertEqual(r.form(entry), "FOO LONGToSTRING")
-        entry = {"name": "Bar", "kind": "function", "arg_types": ["LONG"], "ret": "STRING", "musthave": "$"}
+        entry = {
+            "name": "Bar",
+            "kind": "function",
+            "arg_types": ["LONG"],
+            "ret": "STRING",
+            "musthave": "$",
+        }
         self.assertEqual(r.form(entry), "BAR$(LONG) AS STRING")
 
     def test_the_syntax_writes_keywords_in_capitals_and_one_form_per_line(self):
-        entry = {"name": "_ScreenMove", "kind": "sub", "hr_syntax": "_SCREENMOVE x, y or _SCREENMOVE _Middle"}
+        entry = {
+            "name": "_ScreenMove",
+            "kind": "sub",
+            "hr_syntax": "_SCREENMOVE x, y or _SCREENMOVE _Middle",
+        }
         self.assertEqual(r.syntax_forms(entry), ["_SCREENMOVE x, y", "_SCREENMOVE _MIDDLE"])
         entry = {"name": "Key", "kind": "sub", "hr_syntax": "KEY(number) {On|Off|Stop}"}
         self.assertEqual(r.syntax_forms(entry), ["KEY(number) {ON|OFF|STOP}"])
         # An argument name keeps its spelling, `Array` of graphics PUT included.
-        entry = {"name": "Put", "kind": "sub", "hr_syntax": "PUT (column, row), Array([index]), omitColor"}
+        entry = {
+            "name": "Put",
+            "kind": "sub",
+            "hr_syntax": "PUT (column, row), Array([index]), omitColor",
+        }
         self.assertEqual(r.syntax_forms(entry), ["PUT (column, row), Array([index]), omitColor"])
 
     def test_a_hand_written_syntax_keeps_the_words_of_the_table(self):
         forms = ["_PUTIMAGE [STEP](dx1, dy1)[, source][_SMOOTH]"]
-        self.assertEqual(r.syntax_words_left_out("_PUTIMAGE (dx1, dy1)[, source]", forms), ["STEP", "_SMOOTH"])
-        self.assertEqual(r.syntax_words_left_out("_PUTIMAGE [STEP](x, y)[, s][, _SMOOTH]", forms), [])
+        self.assertEqual(
+            r.syntax_words_left_out("_PUTIMAGE (dx1, dy1)[, source]", forms), ["STEP", "_SMOOTH"]
+        )
+        self.assertEqual(
+            r.syntax_words_left_out("_PUTIMAGE [STEP](x, y)[, s][, _SMOOTH]", forms), []
+        )
         # Capitals that are expressions or a string's text are not required.
-        self.assertEqual(r.syntax_words_left_out("RANDOMIZE [seed]", ["RANDOMIZE [USING] {seednumber|TIMER}"]), [])
+        self.assertEqual(
+            r.syntax_words_left_out("RANDOMIZE [seed]", ["RANDOMIZE [USING] {seednumber|TIMER}"]),
+            [],
+        )
 
 
 class Inventory(unittest.TestCase):
@@ -118,9 +144,18 @@ class Availability(unittest.TestCase):
         self.assertIn("Not checked", r.availability_text("p", {}))
         one = {"p": {"programs": 1, "ok": 1, "unsupported": [], "rejected": []}}
         self.assertIn("The one program", r.availability_text("p", one))
-        part = {"p": {"programs": 3, "ok": 1, "unsupported": ["not supported yet: x"], "rejected": []}}
+        part = {
+            "p": {"programs": 3, "ok": 1, "unsupported": ["not supported yet: x"], "rejected": []}
+        }
         self.assertIn("Partly supported: 1 of 3", r.availability_text("p", part))
-        rejected = {"p": {"programs": 2, "ok": 0, "unsupported": [], "rejected": ["`FRE` is not implemented"]}}
+        rejected = {
+            "p": {
+                "programs": 2,
+                "ok": 0,
+                "unsupported": [],
+                "rejected": ["`FRE` is not implemented"],
+            }
+        }
         self.assertTrue(r.availability_text("p", rejected).startswith("Rejected, as in QB64pe"))
 
 
@@ -163,7 +198,9 @@ class OpenGl(unittest.TestCase):
             block,
         )
         self.assertIn("337 routines", block)
-        self.assertIn("(https://learn.microsoft.com/en-us/windows/win32/opengl/glindex-functions)", block)
+        self.assertIn(
+            "(https://learn.microsoft.com/en-us/windows/win32/opengl/glindex-functions)", block
+        )
 
     def test_a_routine_takes_its_family_s_summary(self):
         summaries = {"glColor": "color", "glColorMask": "mask", "glMap1": "map", "glEnd": "end"}
@@ -306,7 +343,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(self.problems(GOOD_PAGE), [])
 
     def test_see_also_links_each_word_with_a_page_of_its_own(self):
-        text = r.refresh(GOOD_PAGE.replace("`RIGHT$`.", "`RIGHT$`, `LEFT$`, `NOSUCHWORD`."), "LEFT$", self.words, {})
+        text = r.refresh(
+            GOOD_PAGE.replace("`RIGHT$`.", "`RIGHT$`, `LEFT$`, `NOSUCHWORD`."),
+            "LEFT$",
+            self.words,
+            {},
+        )
         self.assertIn("[`RIGHT$`](right-str.md), `LEFT$`, `NOSUCHWORD`.", text)
         self.assertEqual(r.refresh(text, "LEFT$", self.words, {}), text)
 
@@ -325,12 +367,18 @@ class Pages(unittest.TestCase):
         self.assertTrue(any("TODO" in p for p in found))
 
     def test_headings_out_of_order(self):
-        text = GOOD_PAGE.replace("## Behavior", "## Tmp").replace("## Errors", "## Behavior").replace("## Tmp", "## Errors")
+        text = (
+            GOOD_PAGE.replace("## Behavior", "## Tmp")
+            .replace("## Errors", "## Behavior")
+            .replace("## Tmp", "## Errors")
+        )
         self.assertTrue(any("out of order" in p for p in self.problems(text)))
 
     def test_a_generated_block_edited_by_hand(self):
         path = self.entries / "left-str.md"
-        path.write_text(r.refresh(GOOD_PAGE, "LEFT$", self.words, {}).replace("LEFT$(stringValue$", "LEFT$(s$"))
+        path.write_text(
+            r.refresh(GOOD_PAGE, "LEFT$", self.words, {}).replace("LEFT$(stringValue$", "LEFT$(s$")
+        )
         found = r.check_page(path, self.words, {}, self.reqs, set())
         self.assertTrue(any("out of date" in p for p in found))
 
@@ -351,22 +399,43 @@ class Pages(unittest.TestCase):
     def test_a_good_chapter(self):
         text = (
             "# Control flow\n\nHow a program chooses and repeats.\n\n## Loops\n\n"
-            "A `FOR` loop counts.\n<!-- src: language/control-flow \"FOR loops\" -->\n"
+            'A `FOR` loop counts.\n<!-- src: language/control-flow "FOR loops" -->\n'
         )
         self.assertEqual(self.chapter_problems(text), [])
 
     def test_a_chapter_rule_without_a_source_and_a_chapter_of_no_spec(self):
         text = "# Odd\n\nA summary.\n\n## Part\n\nA rule with no source.\n"
         self.assertTrue(any("names no source" in p for p in self.chapter_problems(text)))
-        self.assertTrue(any("no spec language/no-such-area" in p for p in self.chapter_problems(text, "no-such-area")))
+        self.assertTrue(
+            any(
+                "no spec language/no-such-area" in p
+                for p in self.chapter_problems(text, "no-such-area")
+            )
+        )
+
+    def test_a_chapter_of_a_standard_module(self):
+        # A standard module's chapter is `<name>-module`, after `library/<name>` (OpenSpec change utf8-strings);
+        # a library spec is a source as a language spec is.
+        text = (
+            '# Odd\n\nA summary.\n\n## Part\n\nA rule.\n<!-- src: library/no-such "Counting" -->\n'
+        )
+        found = self.chapter_problems(text, "no-such-module")
+        self.assertTrue(
+            any(p.endswith("no-such-module.md: no spec library/no-such") for p in found), found
+        )
+        self.assertTrue(
+            any('no requirement "Counting" in spec library/no-such' in p for p in found), found
+        )
 
     def test_a_chapter_of_a_compiler_spec_it_names(self):
         # The wasm target's chapter is named after `compiler/wasm-target` (OpenSpec change wasm-console).
-        text = "# The wasm target\n\nA summary.\n\n## Part\n\nA rule.\n<!-- src: language/control-flow \"FOR loops\" -->\n"
+        text = '# The wasm target\n\nA summary.\n\n## Part\n\nA rule.\n<!-- src: language/control-flow "FOR loops" -->\n'
         self.assertEqual(self.chapter_problems(text, "wasm-target"), [])
 
     def test_an_example_is_embedded_with_its_output(self):
-        (self.tmp / "examples" / "left-str_1.bas").write_text('$CONSOLE:ONLY\nPRINT LEFT$("ab", 1)\nEND\n')
+        (self.tmp / "examples" / "left-str_1.bas").write_text(
+            '$CONSOLE:ONLY\nPRINT LEFT$("ab", 1)\nEND\n'
+        )
         (self.tmp / "examples" / "left-str_1.output").write_bytes(b"a\r\n")
         block = r.example_block("left-str_1")
         self.assertIn('PRINT LEFT$("ab", 1)', block)
@@ -385,10 +454,13 @@ class Pages(unittest.TestCase):
         self.problems(GOOD_PAGE)
         self.assertEqual(r.overlap(wiki), [])
         copied = GOOD_PAGE.replace(
-            "A count of 0", "The LEFT$ function returns a part of a string from the start, counted in bytes. A count of 0"
+            "A count of 0",
+            "The LEFT$ function returns a part of a string from the start, counted in bytes. A count of 0",
         )
         self.problems(copied)
-        (self.tmp / "examples" / "left-str_1.bas").write_text("PRINT 1\nPRINT 2\nPRINT 3\nPRINT 4\nPRINT 5\nPRINT 6\n")
+        (self.tmp / "examples" / "left-str_1.bas").write_text(
+            "PRINT 1\nPRINT 2\nPRINT 3\nPRINT 4\nPRINT 5\nPRINT 6\n"
+        )
         found = r.overlap(wiki)
         self.assertTrue(any("shares 10 words" in p for p in found), found)
         self.assertTrue(any("shares 6 lines" in p for p in found), found)
@@ -416,7 +488,9 @@ class Guide(unittest.TestCase):
         self.recipes.mkdir()
         (self.recipes / "say-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "hello"\nEND\n')
         (self.recipes / "say-hello.output").write_bytes(b"hello\r\n")
-        (self.tmp / "guide" / "README.md").write_text("# Guide\n\n- [Say hello](cookbook/say-hello.md)\n")
+        (self.tmp / "guide" / "README.md").write_text(
+            "# Guide\n\n- [Say hello](cookbook/say-hello.md)\n"
+        )
         self.patch = mock.patch.multiple(
             r, GUIDE=base / "guide", RECIPES=base / "recipes", TUTORIAL=base / "tutorial"
         )
@@ -448,7 +522,9 @@ class Guide(unittest.TestCase):
         self.problems(GOOD_RECIPE)
         text = (self.cookbook / "say-hello.md").read_text(encoding="utf-8")
         self.assertNotIn("Output:", text)
-        self.assertIn("compares the screen it leaves with QB64pe's, after it presses `right`, `esc`.", text)
+        self.assertIn(
+            "compares the screen it leaves with QB64pe's, after it presses `right`, `esc`.", text
+        )
 
     def test_a_program_edited_after_render(self):
         self.problems(GOOD_RECIPE)
@@ -462,12 +538,19 @@ class Guide(unittest.TestCase):
         self.assertTrue(any("no page of the guide shows it" in p for p in found), found)
 
     def test_a_tip_without_a_source_and_a_todo(self):
-        found = self.problems(GOOD_RECIPE.replace("<!-- src: verification\\v20_c_string_edges -->", "TODO"))
+        found = self.problems(
+            GOOD_RECIPE.replace("<!-- src: verification\\v20_c_string_edges -->", "TODO")
+        )
         self.assertTrue(any("under Tips names no source" in p for p in found), found)
         self.assertTrue(any("TODO" in p for p in found), found)
 
     def test_how_it_works_needs_no_source(self):
-        found = self.problems(GOOD_RECIPE.replace("## Tips\n\nA tip with a source.\n<!-- src: verification\\v20_c_string_edges -->\n", ""))
+        found = self.problems(
+            GOOD_RECIPE.replace(
+                "## Tips\n\nA tip with a source.\n<!-- src: verification\\v20_c_string_edges -->\n",
+                "",
+            )
+        )
         self.assertEqual(found, [])
 
     def test_a_tip_whose_source_does_not_exist(self):
@@ -475,7 +558,9 @@ class Guide(unittest.TestCase):
         self.assertTrue(any("no file" in p for p in found), found)
 
     def test_a_link_that_leads_nowhere(self):
-        found = self.problems(GOOD_RECIPE.replace("`PRINT` writes", "[`PRINT`](no-such-page.md) writes"))
+        found = self.problems(
+            GOOD_RECIPE.replace("`PRINT` writes", "[`PRINT`](no-such-page.md) writes")
+        )
         self.assertTrue(any("leads nowhere" in p for p in found), found)
 
     def test_a_recipe_missing_from_the_index(self):
@@ -493,7 +578,9 @@ class Guide(unittest.TestCase):
         )
         self.problems(GOOD_RECIPE)
         self.assertFalse(any("say-hello" in p for p in r.overlap(wiki)))
-        (self.recipes / "say-hello.bas").write_text("PRINT 1\nPRINT 2\nPRINT 3\nPRINT 4\nPRINT 5\nPRINT 6\n")
+        (self.recipes / "say-hello.bas").write_text(
+            "PRINT 1\nPRINT 2\nPRINT 3\nPRINT 4\nPRINT 5\nPRINT 6\n"
+        )
         found = r.overlap(wiki)
         self.assertTrue(any("say-hello.bas: shares 6 lines" in p for p in found), found)
 
@@ -534,11 +621,16 @@ class Tutorial(unittest.TestCase):
         self.patch.start()
         self.reqs = r.source_requirements()
         self.one = chapter(
-            "First", "c01-hello", 'PRINT "hello"', "[`PRINT`](01-first.md), [`END`](01-first.md)",
+            "First",
+            "c01-hello",
+            'PRINT "hello"',
+            "[`PRINT`](01-first.md), [`END`](01-first.md)",
             "[Next](02-count.md)",
         )
         self.two = chapter(
-            "Count", "c02-count", "FOR n = 1 TO 3\nNEXT",
+            "Count",
+            "c02-count",
+            "FOR n = 1 TO 3\nNEXT",
             "[`DIM … AS INTEGER`](01-first.md), [`FOR … TO`](01-first.md), [`NEXT`](01-first.md)",
             "[Back](01-first.md)",
         )
@@ -568,7 +660,7 @@ class Tutorial(unittest.TestCase):
         (self.progs / "c01-hello.output").write_bytes(b"")
         (self.progs / "c01-hello.screen").write_text(
             "screen-state 1\npages 2 display 0 write 0 read 0\n"
-            'page 0 mode 0 text 80x25 bits 16 font 16 cursor 1,1 on color 7 background 0\n'
+            "page 0 mode 0 text 80x25 bits 16 font 16 cursor 1,1 on color 7 background 0\n"
             't "hello \\x22x\\x22   "\na 07*80\nt "   "\na 07*80\n= 3\nt "Press any key"\na 07*80\n'
             'page 1 mode 0 text 80x25 bits 16 font 16 cursor 1,1 on color 7 background 0\nt "other"\nend\n'
         )
@@ -577,7 +669,9 @@ class Tutorial(unittest.TestCase):
         self.assertIn('the window shows:\n\n```text\nhello "x"\n\nPress any key\n```', text)
 
     def test_a_quoted_line_no_program_holds(self):
-        found = self.problems(one=self.one.replace('```qb64\nPRINT "hello"', '```qb64\nPRINT "bye"'))
+        found = self.problems(
+            one=self.one.replace('```qb64\nPRINT "hello"', '```qb64\nPRINT "bye"')
+        )
         self.assertTrue(any("quoted code" in p and "bye" in p for p in found), found)
 
     def test_quoted_lines_out_of_order(self):
@@ -585,7 +679,9 @@ class Tutorial(unittest.TestCase):
         self.assertTrue(any("quoted code" in p for p in found), found)
 
     def test_a_word_used_too_early(self):
-        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nFOR k = 1 TO 1: PRINT "hello": NEXT\nEND\n')
+        (self.progs / "c01-hello.bas").write_text(
+            '$CONSOLE:ONLY\nFOR k = 1 TO 1: PRINT "hello": NEXT\nEND\n'
+        )
         found = self.problems()
         self.assertTrue(any("c01-hello.bas: uses FOR" in p for p in found), found)
         self.assertFalse(any("c02-count.bas: uses" in p for p in found), found)
@@ -602,12 +698,20 @@ class Tutorial(unittest.TestCase):
         self.assertFalse(any("quoted code" in p for p in found), found)
 
     def test_words_in_strings_and_comments_do_not_count(self):
-        (self.progs / "c01-hello.bas").write_text("$CONSOLE:ONLY\nPRINT \"hello\" ' FOR NEXT\nEND\n")
-        self.assertEqual(self.problems(one=self.one.replace('PRINT "hello"\n```', 'PRINT "hello" \' FOR NEXT\n```')), [])
+        (self.progs / "c01-hello.bas").write_text('$CONSOLE:ONLY\nPRINT "hello" \' FOR NEXT\nEND\n')
+        self.assertEqual(
+            self.problems(
+                one=self.one.replace('PRINT "hello"\n```', 'PRINT "hello" \' FOR NEXT\n```')
+            ),
+            [],
+        )
 
     def test_a_chapter_out_of_the_chain(self):
         found = self.problems(one=self.one.replace("[Next](02-count.md)", "The end."))
-        self.assertTrue(any("01-first.md: its last line does not link to 02-count.md" in p for p in found), found)
+        self.assertTrue(
+            any("01-first.md: its last line does not link to 02-count.md" in p for p in found),
+            found,
+        )
 
     def test_chapters_missing_from_the_index_or_out_of_order(self):
         self.index("02-count.md")
@@ -620,7 +724,9 @@ class Tutorial(unittest.TestCase):
     def test_a_program_no_chapter_shows(self):
         (self.progs / "c05-old.bas").write_text("PRINT 1\n")
         found = self.problems()
-        self.assertTrue(any("c05-old.bas: no chapter of the tutorial shows it" in p for p in found), found)
+        self.assertTrue(
+            any("c05-old.bas: no chapter of the tutorial shows it" in p for p in found), found
+        )
 
     def test_a_program_edited_after_render(self):
         self.problems()
@@ -629,8 +735,11 @@ class Tutorial(unittest.TestCase):
         self.assertTrue(any("out of date" in p for p in found), found)
 
     def test_a_block_with_no_program_and_a_missing_heading(self):
-        found = self.problems(one=self.one.replace("tutorial:c01-hello", "tutorial:c01-none").replace(
-            "## Try it yourself", "## Try"))
+        found = self.problems(
+            one=self.one.replace("tutorial:c01-hello", "tutorial:c01-none").replace(
+                "## Try it yourself", "## Try"
+            )
+        )
         self.assertTrue(any("tutorial program c01-none has no program" in p for p in found), found)
         self.assertTrue(any("has no heading 'Try it yourself'" in p for p in found), found)
 
@@ -652,7 +761,9 @@ class HelpTable(unittest.TestCase):
 
     def test_the_table_of_the_language_server(self):
         text = r.help_table_rs(r.inventory())
-        self.assertIn('("_clamp", "`_CLAMP(value, low, high)` holds a value between two bounds', text)
+        self.assertIn(
+            '("_clamp", "`_CLAMP(value, low, high)` holds a value between two bounds', text
+        )
         self.assertRegex(text, r'\("CASE", \d+, true\)')
         self.assertRegex(text, r'\("TO", \d+, false\)')
 

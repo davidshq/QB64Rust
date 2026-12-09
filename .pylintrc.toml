@@ -1,0 +1,42 @@
+# Pylint, for a run by hand from the repo root (no step of `check` runs it). Ruff is the repo's linter (`ruff.toml`, the `ruff` step of `check`), so pylint's
+# messages that an enabled ruff rule already reports are off here (user, 2026-12-09). Pylint keeps what ruff
+# does not check, and the messages where it does clearly better: its type inference (no-member and the like),
+# used-before-assignment, bad-except-order, consider-using-with, invalid-name, wrong-import-position,
+# unnecessary-comprehension, expression-not-assigned, and the design limits (too-many-*).
+# The list follows ruff 0.17.6's enabled rules (`RUFF` in tools/check/steps.py); see them with
+# `uvx ruff@0.17.6 check --show-settings <file>`. Ruff's PLxxxx rules carry pylint's own codes.
+
+[tool.pylint."messages control"]
+disable = [
+    # Pylint's own checks that ruff implements as PLxxxx.
+    "C0105", "C0131", "C0132", "C0205", "C0206", "C0208", "C0414", "C3002",
+    "E0100", "E0101", "E0115", "E0117", "E0118",
+    "E0303", "E0304", "E0305", "E0307", "E0308", "E0309",
+    "E0604", "E0605", "E0643", "E0704", "E1132", "E1142", "E1205", "E1206",
+    "E1300", "E1307", "E1310", "E1507", "E1519", "E1520", "E1700",
+    "E2502", "E2510", "E2512", "E2513", "E2514", "E2515",
+    "R0124", "R0133", "R0206", "R0402", "R1704", "R1708", "R1711", "R1716", "R1722",
+    "R1730", "R1731", "R1733", "R1736",
+    "W0120", "W0127", "W0128", "W0129", "W0131", "W0133", "W0177", "W0211", "W0245",
+    "W0406", "W0602", "W0604", "W0642", "W0711",
+    "W1501", "W1507", "W1508", "W1509", "W2101",
+    # subprocess-run-check: ruff's PLW1510 is ignored on purpose in ruff.toml.
+    "W1510",
+    # Pyflakes (F).
+    "W0611", "W0612", "E0602", "E0603", "W0410",
+    "E1301", "E1302", "E1303", "E1304", "E1305", "E1306", "W1300", "W1301",
+    "W1302", "W1303", "W1304", "W1305", "W1309",
+    "W0109", "W0199", "R0123", "E0103", "E0104", "E0105", "E0112", "E0711",
+    # pycodestyle (E, W), flake8-blind-except (BLE), flake8-bugbear (B), flake8-debugger (T).
+    "W0702", "W1401", "W0718",
+    "W0102", "W0150", "W0705", "W0104", "W1518", "W0640", "E0712", "W0130",
+    "W1515",
+    # flake8-simplify (SIM), flake8-comprehensions (C4), flake8-pie (PIE).
+    "C0201", "R1715", "R1703", "R1719", "R1701", "C0117",
+    "R1717", "R1718", "R1734", "R1735", "W0107",
+    # isort (I), pydocstyle (D), pyupgrade (UP), flake8-bandit (S).
+    "C0411", "C0412", "C0112", "R0205", "R1725", "C0209", "R1737", "W0122",
+    # Layout, which `ruff format --check` owns. line-too-long: the formatter wraps code at 100 columns, and
+    # comments may run longer.
+    "C0301", "C0303", "C0304", "C0305", "C0321", "C0325", "W0311",
+]

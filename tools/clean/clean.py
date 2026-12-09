@@ -341,7 +341,9 @@ def clean_sessions(target: Path, dry: bool, out: list[str], now: float) -> int:
         freed += got
         n += 1
     running = f", {busy} kept with a program running" if busy else ""
-    out.append(f"session build folders ({SESSION_PREFIX}*) older than {SESSION_DAYS} days: {n} removed{running}")
+    out.append(
+        f"session build folders ({SESSION_PREFIX}*) older than {SESSION_DAYS} days: {n} removed{running}"
+    )
     return freed
 
 
@@ -423,7 +425,9 @@ def auto(target: Path, now: float | None = None) -> str | None:
     if not target.is_dir():
         return None
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)) + "\n", encoding="utf-8")
+    stamp.write_text(
+        time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)) + "\n", encoding="utf-8"
+    )
     os.utime(stamp, (now, now))
     freed, _ = run(target, dry=False, now=now)
     return f"clean-up of target/ (once a day, tools/clean/clean.py): freed {human(freed)}"
@@ -435,7 +439,9 @@ def main(argv: list[str]) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--dry-run", action="store_true", help="print what would be done")
-    ap.add_argument("--auto", action="store_true", help="do it only if the last clean-up was a day ago or more")
+    ap.add_argument(
+        "--auto", action="store_true", help="do it only if the last clean-up was a day ago or more"
+    )
     ap.add_argument("--target", type=Path, default=TARGET, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     if a.auto:

@@ -94,7 +94,9 @@ def run_copy(exe: Path, folder: Path = TEST_BIN) -> tuple[Path, str]:
             break
     else:
         # errno and text, so that e.strerror (which the callers print, holding no path) is the text.
-        raise FileNotFoundError(errno.ENOENT, f"the copy of {exe.name} was removed while it was made")
+        raise FileNotFoundError(
+            errno.ENOENT, f"the copy of {exe.name} was removed while it was made"
+        )
     prune(folder, name)
     return target, digest
 

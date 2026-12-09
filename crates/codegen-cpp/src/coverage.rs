@@ -107,7 +107,17 @@ impl<'a> Counters<'a> {
             .coverage
             .files
             .iter()
-            .map(|(path, hash)| c_string(format!("{hash}\t{path}").as_bytes()))
+            // A standard module's file has no path and is left out of the record.
+            .map(|(path, hash)| {
+                c_string(
+                    if path.is_empty() {
+                        String::new()
+                    } else {
+                        format!("{hash}\t{path}")
+                    }
+                    .as_bytes(),
+                )
+            })
             .collect();
         out.push_str(&files.join(","));
         out.push_str("};\nstatic const char *const qbr_cov_names[]={");
@@ -121,7 +131,7 @@ impl<'a> Counters<'a> {
             "}};\nstatic void qbr_cov_write(){{\nconst char *qbr_path=getenv(\"QB64RUST_COVERAGE\");\n\
              if (!qbr_path||!*qbr_path) return;\nFILE *qbr_f=fopen(qbr_path,\"ab\");\nif (!qbr_f) return;\n\
              fprintf(qbr_f,\"coverage 2\\n\");\n\
-             for (int32 qbr_i=0;qbr_i<{files};qbr_i++) fprintf(qbr_f,\"file\\t%d\\t%s\\n\",(int)qbr_i,qbr_cov_files[qbr_i]);\n\
+             for (int32 qbr_i=0;qbr_i<{files};qbr_i++) if (*qbr_cov_files[qbr_i]) fprintf(qbr_f,\"file\\t%d\\t%s\\n\",(int)qbr_i,qbr_cov_files[qbr_i]);\n\
              for (int32 qbr_i=0;qbr_i<{entries};qbr_i++) fprintf(qbr_f,\"%u\\t%u\\t%u\\t%u\\t%s\\n\",\
              (unsigned)qbr_cov_at[3*qbr_i],(unsigned)qbr_cov_at[3*qbr_i+1],(unsigned)qbr_cov_at[3*qbr_i+2],(unsigned)qbr_cov[qbr_i],\
              qbr_cov_names[qbr_i]);\n\

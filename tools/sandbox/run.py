@@ -97,7 +97,9 @@ PRINT_MARGIN = 30
 def wsb(host_folder: Path) -> str:
     """The sandbox's configuration: host_folder mapped read-write to C:\\run, nothing else shared, inside.ps1 run at
     logon. The one host path in it is host_folder's."""
-    command = rf"powershell -NoProfile -ExecutionPolicy Bypass -File {INSIDE_FOLDER}\inside.ps1 -Shutdown"
+    command = (
+        rf"powershell -NoProfile -ExecutionPolicy Bypass -File {INSIDE_FOLDER}\inside.ps1 -Shutdown"
+    )
     return f"""<Configuration>
   <Networking>Disable</Networking>
   <ClipboardRedirection>Disable</ClipboardRedirection>
@@ -144,7 +146,12 @@ def display_scale() -> int | None:
         try:
             monitor = user32.MonitorFromPoint(wintypes.POINT(0, 0), 1)  # MONITOR_DEFAULTTOPRIMARY
             x, y = ctypes.c_uint(), ctypes.c_uint()
-            if shcore.GetDpiForMonitor(ctypes.c_void_p(monitor), 0, ctypes.byref(x), ctypes.byref(y)) != 0:
+            if (
+                shcore.GetDpiForMonitor(
+                    ctypes.c_void_p(monitor), 0, ctypes.byref(x), ctypes.byref(y)
+                )
+                != 0
+            ):
                 return None
         finally:
             user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(before))
@@ -295,7 +302,9 @@ def own_limits(names: list[str], family: Path = FAMILY) -> dict[str, int]:
 
 def run_limit(names: list[str], timeout: int, limits: dict[str, int]) -> int:
     """The programs' part of a run's limit: each one's limit, and PRINT_MARGIN for each with its own."""
-    return sum(limits.get(n, timeout) for n in names) + PRINT_MARGIN * sum(n in limits for n in names)
+    return sum(limits.get(n, timeout) for n in names) + PRINT_MARGIN * sum(
+        n in limits for n in names
+    )
 
 
 def prepare(
@@ -339,7 +348,15 @@ def prepare(
 
 def vm_command(*args: str) -> list[str]:
     """run.ps1 with `args`, under Windows PowerShell."""
-    return ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(VM_RUN), *args]
+    return [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(VM_RUN),
+        *args,
+    ]
 
 
 def vm_check(runner=subprocess.run) -> int:
@@ -349,7 +366,10 @@ def vm_check(runner=subprocess.run) -> int:
     try:
         code = runner(vm_command("-Check"), check=False, timeout=VM_CHECK_LIMIT).returncode
     except subprocess.TimeoutExpired:
-        print(f"winvm: refused: run.ps1 -Check did not end within {VM_CHECK_LIMIT} s; is Hyper-V working?", flush=True)
+        print(
+            f"winvm: refused: run.ps1 -Check did not end within {VM_CHECK_LIMIT} s; is Hyper-V working?",
+            flush=True,
+        )
         return VM_REFUSED
     return VM_DONE if code == VM_DONE else VM_REFUSED
 
@@ -367,7 +387,9 @@ def vm_run(run: Path, limit: int, runner=subprocess.run) -> int:
     except subprocess.TimeoutExpired:
         print("winvm: run.ps1 did not end; turning the VM off", flush=True)
         try:
-            stopped = runner(vm_command("-Stop"), check=False, timeout=VM_CHECK_LIMIT).returncode == 0
+            stopped = (
+                runner(vm_command("-Stop"), check=False, timeout=VM_CHECK_LIMIT).returncode == 0
+            )
         except subprocess.TimeoutExpired:
             stopped = False
         if not stopped:
@@ -393,7 +415,9 @@ def start_vm(names: list[str], timeout: int, limits: dict[str, int] | None = Non
 def timed_out(results: Path, name: str) -> bool:
     """Whether the program ended at its limit: inside.ps1 writes `timeout` as its exit."""
     done = results / name / "exit"
-    return done.is_file() and done.read_text(encoding="ascii", errors="replace").strip() == "timeout"
+    return (
+        done.is_file() and done.read_text(encoding="ascii", errors="replace").strip() == "timeout"
+    )
 
 
 def end_sandbox(which: tuple[str, ...] = PROCESSES) -> None:
@@ -456,7 +480,9 @@ def pdf_xref(data: bytes) -> tuple[dict[int, int], int]:
         raise PdfError("no startxref at the end")
     pos = int(end.group(1))
     if not data.startswith(b"xref", pos):
-        raise PdfError("no cross-reference table at startxref (a cross-reference stream is not read)")
+        raise PdfError(
+            "no cross-reference table at startxref (a cross-reference stream is not read)"
+        )
     i = pos + 4
     offsets: dict[int, int] = {}
     while m := PDF_SUBSECTION.match(data, i):
@@ -526,7 +552,7 @@ def pdf_summary(data: bytes, job: int) -> list[str]:
         if depth > 32:
             raise PdfError("the page tree is too deep")
         if re.search(rb"/Type\s*/Pages\b", head):
-            kids = re.search(rb"/Kids\s*\[(.*?)\]", head, re.S)
+            kids = re.search(rb"/Kids\s*\[(.*?)\]", head, re.DOTALL)
             for kid in re.findall(PDF_REF, kids.group(1) if kids else b""):
                 walk(int(kid), depth + 1)
         else:
@@ -536,7 +562,7 @@ def pdf_summary(data: bytes, job: int) -> list[str]:
     lines = [f"job {job} pages {len(pages)}"]
     for p, num in enumerate(pages, 1):
         head = get(num)[0]
-        contents = re.search(rb"/Contents\s*(\[(.*?)\]|" + PDF_REF + rb")", head, re.S)
+        contents = re.search(rb"/Contents\s*(\[(.*?)\]|" + PDF_REF + rb")", head, re.DOTALL)
         content = b""
         for c in re.findall(PDF_REF, contents.group(1)) if contents else []:
             chead, stream = get(int(c))
@@ -546,7 +572,7 @@ def pdf_summary(data: bytes, job: int) -> list[str]:
         resources = head
         if re.search(rb"/Resources\s+" + PDF_REF, head):
             resources = get(ref(head, b"/Resources"))[0]
-        xobjects = re.search(rb"/XObject\s*(?:" + PDF_REF + rb"|<<(.*?)>>)", resources, re.S)
+        xobjects = re.search(rb"/XObject\s*(?:" + PDF_REF + rb"|<<(.*?)>>)", resources, re.DOTALL)
         if not xobjects:
             continue
         table = get(int(xobjects.group(1)))[0] if xobjects.group(1) else xobjects.group(2)
@@ -557,7 +583,9 @@ def pdf_summary(data: bytes, job: int) -> list[str]:
             w = re.search(rb"/Width\s+(\d+)", ihead)
             h = re.search(rb"/Height\s+(\d+)", ihead)
             size = f"{w.group(1).decode() if w else '?'}x{h.group(1).decode() if h else '?'}"
-            lines.append(f"job {job} page {p} image {image.decode('latin-1')} {size} {short_hash(stream or b'')}")
+            lines.append(
+                f"job {job} page {p} image {image.decode('latin-1')} {size} {short_hash(stream or b'')}"
+            )
     return lines
 
 
@@ -615,21 +643,30 @@ def judge_prints(
         return None, "", False
     if not recording.is_file():
         shown = ", ".join(f.name for f in files)
-        return f"printed {shown}, but there is no {recording.name}: record it with --record", "", False
+        return (
+            f"printed {shown}, but there is no {recording.name}: record it with --record",
+            "",
+            False,
+        )
     got, want = print_summary(files), read_text(recording)
     if got == want:
         return None, "", False
     keep_prints(files, kept / "qb64rust" / name)
     diff = "".join(
         difflib.unified_diff(
-            want.splitlines(keepends=True), got.splitlines(keepends=True), recording.name, f"{name}/print-*.pdf"
+            want.splitlines(keepends=True),
+            got.splitlines(keepends=True),
+            recording.name,
+            f"{name}/print-*.pdf",
         )
     )
     shown = kept.relative_to(REPO).as_posix() if kept.is_relative_to(REPO) else str(kept)
     return f"printed pages differ (the PDFs are kept in {shown}/qb64rust/{name}/)", diff, False
 
 
-def judge(name: str, results: Path, family: Path = FAMILY, where: str = "vm", kept: Path = PRINTS) -> Verdict:
+def judge(
+    name: str, results: Path, family: Path = FAMILY, where: str = "vm", kept: Path = PRINTS
+) -> Verdict:
     """One program's result against its recording."""
     why, diff, skipped = judge_prints(name, results, family, where, kept)
     if skipped:
@@ -701,7 +738,9 @@ def record(name: str, results: Path, family: Path = FAMILY, kept: Path = PRINTS)
     fail = results / name / "print.fail"
     if fail.is_file():
         lines = fail.read_text(encoding="ascii", errors="replace").split("\n")
-        return Verdict(name, False, "printing failed: " + "; ".join(x.strip() for x in lines if x.strip()))
+        return Verdict(
+            name, False, "printing failed: " + "; ".join(x.strip() for x in lines if x.strip())
+        )
     if unanswered := answers_failed(results / name):
         return Verdict(name, False, f"{unanswered}; nothing recorded")
     (family / f"{name}.out.txt").write_bytes(read_text(out).encode("latin-1"))
@@ -741,7 +780,9 @@ def left_out(skipped: list[str], list_path: Path = LIST) -> list[str]:
     return out
 
 
-def coverage_check(counts: list[Path], list_path: Path = LIST, exempt: frozenset[str] = frozenset()) -> list[str]:
+def coverage_check(
+    counts: list[Path], list_path: Path = LIST, exempt: frozenset[str] = frozenset()
+) -> list[str]:
     """What fails the coverage check (design D6): a built-in listed as `sandbox` that ran in no program, or a list
     that cannot be read. A built-in in `exempt` (left out with its skipped programs) is not asked for."""
     b = Builtins()
@@ -763,7 +804,11 @@ def coverage_check(counts: list[Path], list_path: Path = LIST, exempt: frozenset
 
 
 def coverage(
-    recording: bool, glob: str | None, results: Path, list_path: Path = LIST, skipped: list[str] | None = None
+    recording: bool,
+    glob: str | None,
+    results: Path,
+    list_path: Path = LIST,
+    skipped: list[str] | None = None,
 ) -> tuple[list[str], str]:
     """The coverage check of a run, or why it is skipped, and its summary line, which names the built-ins left out
     with the skipped programs."""
@@ -835,12 +880,22 @@ def main(argv: list[str] | None = None) -> int:
             print(f"display scale: {before}% set to {wanted}% for the run", flush=True)
         elif not a.record:
             # A recording refuses below; a judging run goes on at the scale found, and says so.
-            print(f"display scale: {wanted}% could not be set; the run is at the scale found", flush=True)
+            print(
+                f"display scale: {wanted}% could not be set; the run is at the scale found",
+                flush=True,
+            )
     try:
         return run_family(a)
     finally:
-        if wanted is not None and before is not None and before != wanted and display_scale() != before:
-            print(f"display scale: {'put back to' if set_display_scale(before) else 'NOT put back to'} {before}%")
+        if (
+            wanted is not None
+            and before is not None
+            and before != wanted
+            and display_scale() != before
+        ):
+            print(
+                f"display scale: {'put back to' if set_display_scale(before) else 'NOT put back to'} {before}%"
+            )
 
 
 def run_family(a: argparse.Namespace) -> int:
@@ -860,7 +915,10 @@ def run_family(a: argparse.Namespace) -> int:
             print(f"sandbox: refused: {why}", file=sys.stderr)
             return 2
         # Measured at 100% and 125% (README): a failure at another scale may be the scale's.
-        print(f"where: Windows Sandbox; display scale: {'not read' if scale is None else f'{scale}%'}", flush=True)
+        print(
+            f"where: Windows Sandbox; display scale: {'not read' if scale is None else f'{scale}%'}",
+            flush=True,
+        )
     progs = programs(a.glob)
     if not progs:
         print(f"sandbox: no program of {FAMILY.relative_to(REPO)} matches", file=sys.stderr)
@@ -965,7 +1023,9 @@ def run_family(a: argparse.Namespace) -> int:
         if v.diff:
             # A program's output may hold bytes the console's code page cannot print (garbage from a bug): they are
             # shown escaped rather than ending the run before its verdicts.
-            diff = v.diff.encode(sys.stdout.encoding or "utf-8", "backslashreplace").decode(sys.stdout.encoding or "utf-8")
+            diff = v.diff.encode(sys.stdout.encoding or "utf-8", "backslashreplace").decode(
+                sys.stdout.encoding or "utf-8"
+            )
             print(diff, end="" if diff.endswith("\n") else "\n")
         failed += not v.ok
 

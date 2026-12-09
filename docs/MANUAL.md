@@ -467,6 +467,42 @@ then UTF-8.
 A UTF-8 project builds correctly only with QB64Rust. QB64pe builds it, but its strings hold the UTF-8 bytes, and
 it rejects a file that starts with a byte order mark.
 
+## Unicode strings
+
+A UTF-8 source file still gives code page 437 strings, so `日` is an error in one. To hold text in any language,
+make the program's strings UTF-8: a line `$STRINGS:UTF8` at the top of the main file, before its first
+statement, or `strings = "utf-8"` under `[project]` in `qb64rust.toml`. Every file of the program then gives
+UTF-8 strings, and a source file in the project's folder that declares no encoding is read as UTF-8.
+
+Two things stay as they were. `LEN`, `MID$`, `LEFT$`, `ASC` and every other built-in count bytes, so `LEN("é")`
+is 2. And a screen or a console window draws each byte as one code page 437 character, so `PRINT "é"` shows
+`├⌐` there. Text read from a file and written to one keeps its bytes, so a UTF-8 program reads and writes UTF-8
+text files.
+
+The standard module `Text` works by characters. It ships inside the compiler: `IMPORT Text` needs no file. With
+the language extension `COLLECTIONS`, `FOR EACH c IN s$` gives each character's code point:
+
+```basic
+$STRINGS:UTF8
+$EXTENSIONS:MODULES, COLLECTIONS
+$CONSOLE:ONLY
+IMPORT Text
+DIM c AS LONG
+s$ = "Zü日"
+PRINT LEN(s$); Text.Count(s$); Text.Right$(s$, 1) = "日"
+FOR EACH c IN s$: PRINT c;: NEXT
+PRINT
+SYSTEM
+```
+
+It prints ` 6  3 -1` and ` 90  252  26085`. The functions of `Text` are listed in the language reference,
+chapter "The Text module". In a UTF-8 program `CHR$(196)` is a lone byte, no character; `-w` warns of it
+(`chr-above-127`) and names `Text.Char$(9472)`, the `─` that byte is in code page 437. A test file of
+`qb64rust test` may have its own `$STRINGS` line.
+
+QB64pe rejects a program with a `$STRINGS` line, and builds one made UTF-8 by `qb64rust.toml` with its strings
+as bytes.
+
 ## Warnings about likely mistakes
 
 Some code compiles but is probably a mistake. The compiler warns about it. With `-w` the warnings are printed
@@ -485,6 +521,8 @@ stop a build and never change the program.
 | `never-set` | A variable of a SUB or FUNCTION that is read but never set, so it is always 0 or `""`. When a `DIM SHARED` array has its name, the warning asks whether the array was meant. Given in included files too. One warning per variable, at its first read | ``` `cash` is never set, so it is always 0: is the shared array `cash()` meant? ``` |
 | `single-fraction` | A SINGLE variable set to a fraction that a SINGLE cannot hold exactly, such as `.3`, used in a product that is stored in an integer. `r% = .3 * 95` gives 28, since a number written out is a DOUBLE, but `s! = .3: r% = s! * 95` gives 29. Make the variable a DOUBLE to get the result the number gives. Given in included files too | ``` `s!` is a SINGLE set to .3 on line 4, which a SINGLE cannot hold exactly: … ``` |
 | `sets-clock` | `DATE$ =` or `TIME$ =`. In QuickBASIC 4.5 they set the computer's clock; QB64 builds them to do nothing, and QB64pe gives no message. To time something, keep `TIMER` in a variable and subtract. Given in included files too | ``` `TIME$ =` does nothing in QB64: it does not change the computer's clock, … ``` |
+| `chr-above-127` | `CHR$` of a number from 128 to 255 in a program whose strings are UTF-8. Such a byte is no character by itself there; `Text.Char$` gives the character code page 437 has at that byte. Given in included files too | ``` `CHR$(196)` is one byte, which is no character by itself in a UTF-8 string: … ``` |
+| `hides-standard-module` | An `IMPORT Text` that finds a file `text.bas` of your own, so the standard module `Text` is not used. Write `IMPORT Text FROM "text.bas"` to say the file is meant | ``` `Text` is the file `text.bas`, so the standard module `Text` is not used: … ``` |
 
 Some cases are left out on purpose:
 - `used-once`: a `FOR` counter, and a variable that `INPUT`, `LINE INPUT` or `READ` reads into, such as
@@ -552,6 +590,7 @@ In a project of the edition `next`, as `qb64rust init` makes, a call takes its a
 assertion is written `AssertEqualInt(5, AddUp&(2, 3), "sum")`.
 
 A test file may also `IMPORT` modules, at its top as in a main file; its imports cover the files it includes.
+A `$STRINGS` line at its top chooses what its strings hold, as in a main file.
 
 With no file or folder named, it runs every test file in the current folder and below it. Each test runs in a
 program of its own, and passes only when its SUB returns: a failed assertion is a failure, and a runtime error,

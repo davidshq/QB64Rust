@@ -71,6 +71,18 @@ pub fn find_module_file(
     Err(ModuleLoadError::NotFound { file, searched })
 }
 
+/// The standard module of a name, letter case ignored (spec `language/modules`, "A standard module"; design D6 of
+/// `utf8-strings`): its name, its file's shown name and its text, from the table of `qb64rust-builtins`.
+pub fn standard_module(name: &str) -> Option<&'static qb64rust_builtins::StandardModule> {
+    qb64rust_builtins::standard_module(name)
+}
+
+/// The file of a standard module in the map, added once: no folder holds it, so no project's settings reach it.
+fn standard_file(map: &mut qb64rust_base::SourceMap, m: &qb64rust_builtins::StandardModule) -> FileId {
+    let known = map.files().find(|(_, f)| f.name == m.file).map(|(id, _)| id);
+    known.unwrap_or_else(|| map.add(m.file, m.text.to_vec()))
+}
+
 /// One module of a program: its name as its `MODULE` line spells it, its tree and file, and the modules it
 /// imports (indices into [`crate::ParsedProgram::modules`]), in the order of its `IMPORT` lines.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -201,13 +213,27 @@ pub(crate) fn load_modules(inc: &mut Includer<'_>, flags: PpFlags) -> Modules {
     while let Some(p) = queue.pop_front() {
         let from_file = inc.trees[p.from_tree.0 as usize].as_ref().map(|t| t.file);
         let Some(from_file) = from_file else { continue };
-        let file = match inc.loader.load_module(inc.map, from_file, &p.name, p.path.as_deref()) {
+        let found = match inc.loader.load_module(inc.map, from_file, &p.name, p.path.as_deref()) {
+            // A standard module comes after the folders the loader searched (design D6 of `utf8-strings`).
+            Err(ModuleLoadError::NotFound { .. })
+                if p.path.is_none()
+                    && let Some(m) = standard_module(&p.name) =>
+            {
+                Ok(standard_file(inc.map, m))
+            }
+            other => other,
+        };
+        let file = match found {
             Ok(f) => f,
             Err(e) => {
                 let msg = match e {
                     ModuleLoadError::NotFound { file, searched } => {
                         let folders = searched.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(", ");
-                        format!("no file `{file}` for the module `{}`: looked in {folders}", p.name)
+                        format!(
+                            "no file `{file}` for the module `{}`: looked in {folders}, and `{}` is no standard \
+                             module",
+                            p.name, p.name
+                        )
                     }
                     ModuleLoadError::Ambiguous(files) => {
                         let files = files.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(" and ");
@@ -433,6 +459,18 @@ mod tests {
     fn a_module_not_found() {
         let (order, errors) = run_order(&["Nope"], &[]);
         assert!(order.is_empty());
-        assert_eq!(errors, ["no file `nope.bas` for the module `Nope`: looked in `.`"]);
+        assert_eq!(
+            errors,
+            ["no file `nope.bas` for the module `Nope`: looked in `.`, and `Nope` is no standard module"]
+        );
+    }
+
+    /// A module no folder holds that is a standard module: its text comes from the table, under its shown name,
+    /// once however many files import it (design D6 of `utf8-strings`).
+    #[test]
+    fn a_standard_module() {
+        let (order, errors) = run_order(&["Text", "Words"], &[("Words", &["Text"])]);
+        assert_eq!(errors, Vec::<String>::new());
+        assert_eq!(order, ["Text", "Words"]);
     }
 }

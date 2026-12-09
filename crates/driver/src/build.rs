@@ -475,6 +475,9 @@ pub struct Settings {
     /// The `[extensions]` default of the program's settings file (spec `compiler/extensions`, "Extensions and the
     /// build cache"). A file's own `$EXTENSIONS` lines are in its bytes, which the key already holds.
     pub extensions: qb64rust_base::extensions::Extensions,
+    /// What the program's strings hold, from its `$STRINGS` line or its settings file (spec
+    /// `language/unicode-strings`, "The string encoding in the editor and the build cache").
+    pub strings: qb64rust_base::StringEncoding,
     /// A window program of the wasm target: the files its page ships ([`wasm_data`]), each with its path from the
     /// program's folder (OpenSpec change `wasm-window`, design D11). Written after the link, so not in the key.
     pub wasm_files: Vec<(String, PathBuf)>,
@@ -690,6 +693,10 @@ fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
     if settings.extensions != qb64rust_base::extensions::Extensions::OFF {
         h.write(b"extensions\0");
         h.write(&settings.extensions.bits().to_le_bytes());
+    }
+    // Only for UTF-8 strings, so that the key of a code page 437 program is as before.
+    if settings.strings == qb64rust_base::StringEncoding::Utf8 {
+        h.write(b"strings utf-8\0");
     }
     // The program's make flags are in no fragment: `console=1` is the same text with and without a window.
     for flag in &settings.flags {
@@ -1951,6 +1958,26 @@ mod tests {
             plain,
             key(Extensions::OFF.with(Feature::Enum, Some(Spelling::Underscore)))
         );
+    }
+
+    /// What the program's strings hold is in the key (spec `language/unicode-strings`, "The key changed").
+    #[test]
+    fn build_key_follows_the_strings() {
+        use qb64rust_base::StringEncoding;
+        let d = tempfile::tempdir().unwrap();
+        let roots = two_roots(d.path());
+        let key = |strings| {
+            let settings = Settings {
+                strings,
+                ..Settings::default()
+            };
+            build_key(&roots, d.path(), &settings)
+        };
+        assert_eq!(
+            key(StringEncoding::Cp437),
+            build_key(&roots, d.path(), &Settings::default())
+        );
+        assert_ne!(key(StringEncoding::Cp437), key(StringEncoding::Utf8));
     }
 
     /// `--libqb-root` counts only with `internal\c\qbx.cpp`, and the error names the option and the variable (spec

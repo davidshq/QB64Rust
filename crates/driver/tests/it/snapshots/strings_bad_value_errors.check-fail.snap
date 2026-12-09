@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+strings_bad_value_errors.bas:3:1: error: `$STRINGS` takes `UTF8` or `CP437`, not `LATIN1`
+strings_bad_value_errors.bas:4:1: error: expected `:` and `UTF8` or `CP437` after `$STRINGS`, as `$STRINGS:UTF8`
+strings_bad_value_errors.bas:5:1: error: expected `:` and `UTF8` or `CP437` after `$STRINGS`, as `$STRINGS:UTF8`

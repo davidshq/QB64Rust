@@ -10,8 +10,8 @@ commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 Pull request 40 (`1930e1df`, branch `after-pr-30`) is the last merge into `main`, released as 0.5.0 (tag
 `v0.5.0`): editions, macOS on Apple silicon, the cookbook and the tutorial, and the first language extension,
 `ENUM`. Branch `modules` follows it and brings release 0.6.0: modules behind the `MODULES` extension, lists and
-maps behind `COLLECTIONS`, and calls of a SUB with parentheses behind `CALLPARENS`, which the edition `next` turns
-on. No milestone is open.
+maps behind `COLLECTIONS`, calls of a SUB with parentheses behind `CALLPARENS`, which the edition `next` turns
+on, and Unicode strings with the standard module `Text`. No milestone is open.
 
 ## Waiting on the user
 
@@ -23,7 +23,11 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
 
 - **Review QB64pe's new commits at the next merge** (`CLAUDE.md` working rule 7). Last reviewed: `80161e090`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **Unicode strings, stage 1, come next** (`studies\62` §7), as an OpenSpec change; stages 2 and 3 after it.
+- **Unicode strings, stage 1: the OpenSpec change `utf8-strings`** (`studies\62` §7) is built: UTF-8
+  strings, `FOR EACH` over a string, the standard module `Text` and two lints. Its specs are synced into
+  `openspec\specs\`; it waits for the user's review, then it is archived.
+- **Unicode strings, stage 2: `PRINT` on a graphics screen** (`studies\62` §5.2 and §7), as an OpenSpec change
+  after stage 1. Stage 3, the text screen, after it.
 - **The guide's topic guides** (`studies\59` §9) come after the cookbook and the tutorial. Six of them are
   proposed as the OpenSpec change `guide-topics`, written for the `next` edition, not built. Its programs
   call a SUB as `Show(3, 4)`, which compiles in `next` since the OpenSpec change `call-parens` (the extension
@@ -37,36 +41,30 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
   file and `qb64rust fetch`, as an OpenSpec change after modules (`DECISIONS.md` 2026-12-06).
 - Candidates for later are in `SOMEDAY.md`.
 
-## Flaky tests
-
-Run a failing test again alone before treating it as real. None of these is the compiler's.
-
-- A CLI test in the suites VM: one failed at each of three merges, a different one each time.
-- A debugger CLI test: `lldb-server` loses the connection after a single step in about one session in seventy.
-- `tools\wasm\browser.mjs` once took over ten minutes to exit after it finished (2026-11-28).
-- `verification\v32_d33_free_zero_size` frees a block twice, as libqb does; whether it crashes depends on the heap.
-
 ## Numbers at the last full runs
 
-Pull request 30 (2026-11-14): `just merge` at `02d38879`, with the whole suites in the suites VM.
+Pull request 41 (2026-12-09): `just merge` at `5b8342d9`, with the whole suites in the suites VM. Three steps
+failed on one timeout each under parallel load, and each program or test passed alone: `v82_q2_locate_modes`,
+the community program `Demo_05_moving_over_fullscreen_animated_background.bas` and `unit_tests::a_timeout`.
 
 | Run | Result |
 |---|---|
-| Tests (nextest), fmt, clippy, doc | 837 pass (156 skipped), clean |
-| CLI tests that build | 134 pass, none failing (in the VM, 641 s); `format-rewrites` (1 test, on the host) 303 s |
-| Full corpus | 518 pass, 7 known failures, none failing |
-| `slice.list` judged from it / without folding | 498 of 498 / 498 of 498 |
+| Tests (nextest), fmt, clippy, doc | 1100 pass (189 skipped), clean |
+| CLI tests that build | 165 pass, 1 timeout that passes alone (in the VM, 1188 s); `format-rewrites` (1 test, on the host) 780 s |
+| Full corpus | 520 pass, 7 known failures, none failing |
+| `slice.list` judged from it / without folding | 500 of 500 / 500 of 500 |
 | Full upstream | 401 pass, 3 known failures (`const/math_funcs` D-031, `noprompt-continue-fatal` D-052, `http/read_example`); `pass.list` 401 of 401 |
-| Full verification | 4393 pass, 72 known failures, none failing; `pass.list` 4384 of 4384 |
+| Full verification | 4603 pass, 57 known failures, none failing; `pass.list` 4593 of 4593 |
 | qbasic / differential / call-site check | 143 of 143 / 65 of 65 / 2650 of 2650 equal |
-| Format corpus / language reference's examples | 1344 of 1344 / 333 of 333 |
-| Community programs | 3977 checked, 3019 pass (3018 on the list, 1 new pass); 0 regressions |
-| Built-ins, coverage of Civil War Strategy's scripts, sandbox | pass (375 of 390 built-ins run); 10 of 10; 14 of 14 |
-| Linux: tier 1 / corpus / upstream / verification | 845 pass (129 ignored) / 493 pass, 12 known, 20 skipped / 401 pass, 3 known / 4359 pass, 86 known, 20 skipped |
+| Format corpus / language reference's examples | 1344 of 1344 / 344 of 344 |
+| Community programs | 4143 checked, 3224 pass (pass list 3225); 1 regression, a timeout that passes alone |
+| Built-ins, coverage of Civil War Strategy's scripts, sandbox | pass (375 of 390 built-ins run); 10 of 10; 23 of 23 |
+| Linux: tier 1 / corpus / upstream / verification | 1103 pass (160 ignored) / 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4566 pass, 70 known, 24 skipped |
 
 ## Known bugs
 
-None that is to be fixed.
+- `verification\v32_d33_free_zero_size` frees a block twice, as libqb does, so whether it crashes depends on
+  the heap. Whether to fix it is not decided.
 
 ### Not being fixed
 

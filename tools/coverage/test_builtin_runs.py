@@ -130,7 +130,9 @@ class TheCheck(Fixture):
         # The spec's scenario: not in the list, so the check fails, naming it and its programs.
         rc, out = self.run_main("--check", str(self.counts("a.bas", [(1, "LEN"), (0, "_TITLE")])))
         self.assertEqual(rc, 1)
-        self.assertIn("`_TITLE` is run by no test and is not in never_run.list (held by a.bas)", out)
+        self.assertIn(
+            "`_TITLE` is run by no test and is not in never_run.list (held by a.bas)", out
+        )
 
     def test_a_listed_builtin_that_ran(self):
         # The spec's scenario: a new program runs _TITLE, which is listed.
@@ -138,7 +140,9 @@ class TheCheck(Fixture):
         counts = self.counts("w.bas", [(1, "_TITLE")])
         rc, out = self.run_main("--check", str(counts))
         self.assertEqual(rc, 1)
-        self.assertIn("`_TITLE` is listed (desktop) but ran (in w.bas): take it out of the list", out)
+        self.assertIn(
+            "`_TITLE` is listed (desktop) but ran (in w.bas): take it out of the list", out
+        )
 
     def test_a_listed_builtin_no_record_names(self):
         self.listing("_TITLE\tdesktop\n")

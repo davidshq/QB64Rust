@@ -17,7 +17,9 @@ class LiteralTest(unittest.TestCase):
 
     def test_literals_joined_by_separators(self):
         self.assertEqual(layout_words.literal_text('"End" + sp + "If"'), "End If")
-        self.assertEqual(layout_words.literal_text('"Palette" + sp + "Using" + sp'), "Palette Using ")
+        self.assertEqual(
+            layout_words.literal_text('"Palette" + sp + "Using" + sp'), "Palette Using "
+        )
         self.assertEqual(layout_words.literal_text('"a" + SP2 + "b"'), "a b")
 
     def test_a_computed_argument_gives_nothing(self):
@@ -31,7 +33,9 @@ class ScanTest(unittest.TestCase):
         return layout_words.scan([("a.bas", text)])
 
     def test_words_from_each_call(self):
-        got = self.scan('l$ = SCase$("End" + sp + "If"): x$ = SCase2$("_Dynamic")\nlayout$ = SCase$(" Then")\n')
+        got = self.scan(
+            'l$ = SCase$("End" + sp + "If"): x$ = SCase2$("_Dynamic")\nlayout$ = SCase$(" Then")\n'
+        )
         self.assertEqual(got, {"END": "End", "IF": "If", "_DYNAMIC": "_Dynamic", "THEN": "Then"})
 
     def test_metacommand_spellings_keep_their_colon_and_quote(self):
@@ -43,7 +47,7 @@ class ScanTest(unittest.TestCase):
         self.assertEqual(got, {"CALL": "Call", "ABSOLUTE": "Absolute", "(": "("})
 
     def test_calls_in_comments_and_computed_calls_are_left_out(self):
-        got = self.scan("x$ = SCase$(t$) ' SCase$(\"Wrong\")\ny$ = SCase$(RTRIM$(id.cn))\n")
+        got = self.scan('x$ = SCase$(t$) \' SCase$("Wrong")\ny$ = SCase$(RTRIM$(id.cn))\n')
         self.assertEqual(got, {})
 
     def test_a_word_spelled_two_ways_stops_the_tool(self):
@@ -62,7 +66,9 @@ class RenderTest(unittest.TestCase):
 
 
 class CloneTest(unittest.TestCase):
-    @unittest.skipUnless((layout_words.CLONE / "source").is_dir(), "needs the QB64pe reference clone")
+    @unittest.skipUnless(
+        (layout_words.CLONE / "source").is_dir(), "needs the QB64pe reference clone"
+    )
     def test_the_written_table_is_the_clones(self):
         text = layout_words.render(layout_words.scan(layout_words.read_sources(layout_words.CLONE)))
         self.assertEqual(text, layout_words.WORDS_RS.read_bytes().decode("utf-8"))

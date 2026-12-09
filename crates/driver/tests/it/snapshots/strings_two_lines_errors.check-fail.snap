@@ -1,0 +1,5 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+strings_two_lines_errors.bas:3:1: error: this `$STRINGS` line names another encoding than the one on line 2

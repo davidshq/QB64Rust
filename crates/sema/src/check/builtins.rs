@@ -1146,6 +1146,7 @@ impl Checker<'_> {
                 | ExprKind::Binary { .. }
                 | ExprKind::Unary { .. }
                 | ExprKind::EnumLookup { .. }
+                | ExprKind::Text { .. }
                 | ExprKind::Concat(..)
                 | ExprKind::StrCompare { .. }
                 | ExprKind::Choice { .. }

@@ -21,7 +21,9 @@ QB = REPO.parent / "QB64pe" / "qb64pe.exe"
 def reserved_names() -> dict[str, str | None]:
     """Every reserved word and built-in name, in upper case, with the suffix its name must be written with
     (builtins.json's `musthave`, such as `$` for `LEFT$`), or None."""
-    kw_src = (REPO / "crates" / "syntax" / "src" / "parser" / "keywords.rs").read_text(encoding="utf-8")
+    kw_src = (REPO / "crates" / "syntax" / "src" / "parser" / "keywords.rs").read_text(
+        encoding="utf-8"
+    )
     block = kw_src.split("const KEYWORDS")[1].split("];")[0]
     keywords = re.findall(r'"([^"]+)"', block)
     doc = json.loads((REPO / "tools" / "builtins" / "builtins.json").read_text(encoding="utf-8"))

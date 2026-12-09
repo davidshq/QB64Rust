@@ -49,6 +49,7 @@ mod place;
 mod procs;
 mod quickbasic_args;
 mod stmt;
+mod text;
 mod trace;
 mod value;
 
@@ -173,6 +174,10 @@ fn emit_all(
     };
     let log_files: HashMap<FileId, String> = included.iter().map(|(&f, name)| (f, log_name(name))).collect();
     let log_main = log_name(source_name);
+    let standard_files = (included.iter())
+        .filter(|(_, name)| qb64rust_builtins::standard_module_file(name).is_some())
+        .map(|(&f, _)| f)
+        .collect();
     let included = included
         .iter()
         .map(|(&f, name)| {
@@ -186,6 +191,7 @@ fn emit_all(
         resolved,
         line_file: line_name(source_name),
         included,
+        standard_files,
         skip: 0,
         inside: Vec::new(),
         pass: 0,
@@ -215,6 +221,7 @@ fn emit_all(
         funcs: 0,
         func_decls: Vec::new(),
         enums_used: std::collections::BTreeSet::new(),
+        text_used: false,
         file_types: Vec::new(),
         file_buffers: 0,
         stmt_at: (None, 0, None),
@@ -382,6 +389,8 @@ fn emit_all(
     global.extend(e.func_decls.drain(..));
     // Also last: the enums are looked up while the bodies are emitted (design D8 of `extensions-switch-enum`).
     global.push_str(&enums::tables(p, &e.enums_used));
+    // Also last: the characters of strings are read while the bodies are emitted (OpenSpec change `utf8-strings`).
+    global.push_str(&text::runtime(p, e.text_used || p.helpers.contains(&"text")));
     // Also last: the statements are numbered while the bodies are emitted.
     if let Some(c) = &e.coverage {
         global.push_str(&c.table());
@@ -429,6 +438,9 @@ struct Emitter<'a> {
     line_file: String,
     /// Per included file: its `#line` name and its base name as a C string (for `evnt`).
     included: HashMap<FileId, (String, String)>,
+    /// The files of the standard modules the program imports: their statements have no event check, so an error
+    /// they raise is raised at the caller's statement, with its line, as a built-in's is (user, 2026-12-09).
+    standard_files: std::collections::HashSet<FileId>,
     /// Counter for the `skipN` labels of PRINT statements.
     skip: u32,
     /// The allocations of the op of items being written, each by the part it runs before (`io.rs`,
@@ -480,6 +492,8 @@ struct Emitter<'a> {
     func_decls: Vec<String>,
     /// The enums the program looks up, by id: their tables go into `global.txt` (`enums.rs`).
     enums_used: std::collections::BTreeSet<u32>,
+    /// Whether the program reads a string's characters: `text_rt.h` then goes into `global.txt` (`text.rs`).
+    text_used: bool,
     /// The owner types whose file functions are in `func_decls` (`Emitter::owner_file`).
     file_types: Vec<qb64rust_ir::TypeId>,
     /// Counter for the buffers of those file statements, one per statement (`qbr_fbufN`).

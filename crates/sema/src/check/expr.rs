@@ -409,6 +409,10 @@ impl Checker<'_> {
     /// (design D11 of `m4-statements-metacommands`; measured, `verification\v57_l01`–`l04`).
     pub(super) fn proc_as(&self, name: &str, statement: bool) -> Option<ProcId> {
         let &p = self.procs_by_name.get(name)?;
+        // A module's procedure with a built-in's name, called by the name alone: the built-in.
+        if self.builtin_named.contains(&p) && !name.contains('.') {
+            return None;
+        }
         match self.proc_twins.get(name) {
             Some(&twin) if matches!(self.prog.proc(p).kind, ProcKind::Sub) != statement => Some(twin),
             _ => Some(p),

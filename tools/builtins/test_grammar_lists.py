@@ -86,16 +86,23 @@ class GenerateTest(unittest.TestCase):
     def test_label_lookahead_holds_every_keyword_but_the_constants(self):
         self.assertEqual(
             words(self.new, "label"),
-            gl.ordered(["GOTO", "END", "DIM", "READ", "LONG", "MOD", "_NEWBUILTIN", "PRINT", "CHR"]),
+            gl.ordered(
+                ["GOTO", "END", "DIM", "READ", "LONG", "MOD", "_NEWBUILTIN", "PRINT", "CHR"]
+            ),
         )
 
     def test_hand_lists_and_the_rest_of_a_pattern_are_kept(self):
         for name in gl.HAND:
             self.assertEqual(words(self.new, name), words(self.old, name))
-        fn = [p for p in self.new["repository"]["keywords"]["patterns"] if p["name"] == gl.FUNCTIONS][0]
+        fn = next(
+            p for p in self.new["repository"]["keywords"]["patterns"] if p["name"] == gl.FUNCTIONS
+        )
         self.assertTrue(fn["match"].startswith(r"(?i)(?<![\w.])(?:_NEWBUILTIN|"))
         self.assertTrue(fn["match"].endswith(r")(?:\$|(?![\w.$%&!#~`]))"))
-        self.assertEqual(self.new["repository"]["label"]["patterns"][0], self.old["repository"]["label"]["patterns"][0])
+        self.assertEqual(
+            self.new["repository"]["label"]["patterns"][0],
+            self.old["repository"]["label"]["patterns"][0],
+        )
 
     def test_the_argument_is_not_changed(self):
         self.assertEqual(self.old, grammar())

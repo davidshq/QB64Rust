@@ -1,0 +1,8 @@
+$STRINGS:UTF8
+$CONSOLE:ONLY
+$EXTENSIONS:MODULES
+IMPORT Text
+DIM city AS STRING
+city = "Zürich"
+PRINT LEN(city); Text.Count(city)
+END

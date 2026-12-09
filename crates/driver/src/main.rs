@@ -1202,11 +1202,11 @@ fn format(o: &Options, input: &Path, name: &str, bytes: Vec<u8>) -> Result<ExitC
         &name,
         bytes,
         |file| {
-            Box::new(FileLoader::new(&include_root, file, main).with_project(
-                &build.root,
-                build.encoding,
-                build.extensions,
-            ))
+            Box::new(
+                FileLoader::new(&include_root, file, main)
+                    .with_project(&build.root, build.encoding, build.extensions)
+                    .with_strings(build.strings),
+            )
         },
         Some((main, &include_root)),
         fixes,
@@ -1405,11 +1405,11 @@ fn run() -> Result<ExitCode, String> {
         &name,
         bytes,
         |file| {
-            Box::new(FileLoader::new(&include_root, file, &input).with_project(
-                &build.root,
-                build.encoding,
-                build.extensions,
-            ))
+            Box::new(
+                FileLoader::new(&include_root, file, &input)
+                    .with_project(&build.root, build.encoding, build.extensions)
+                    .with_strings(build.strings),
+            )
         },
         &options,
         &mut |text| print!("{text}"),

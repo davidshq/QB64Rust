@@ -120,6 +120,11 @@ fn check_once(
         continued,
         prog: Program {
             platform: program.flags.platform(),
+            strings: map.strings(),
+            helpers: (program.modules.iter())
+                .filter_map(|m| qb64rust_builtins::standard_module_file(&map.file(m.file).name))
+                .filter_map(|m| m.helper)
+                .collect(),
             ..Program::default()
         },
         main: Scope::default(),
@@ -127,6 +132,7 @@ fn check_once(
         cur: None,
         procs_by_name: HashMap::new(),
         proc_twins: HashMap::new(),
+        builtin_named: HashSet::new(),
         proc_of_def: HashMap::new(),
         param_scopes: Vec::new(),
         broken: HashSet::new(),
@@ -764,6 +770,9 @@ struct Checker<'a> {
     /// The library procedure of a name that a program procedure of the other kind has too, a SUB beside a
     /// FUNCTION ([`Self::proc_as`]).
     proc_twins: HashMap<String, ProcId>,
+    /// The procedures of modules that have a built-in's name ([`Self::module_builtin_name`]): a call by the name
+    /// alone is the built-in's, and only `Text.Left$` calls the procedure.
+    builtin_named: HashSet<ProcId>,
     /// Key of a `ProcDef` node whose header was declared without errors -> its procedure.
     proc_of_def: HashMap<(TreeId, u32), ProcId>,
     /// Per procedure: the scope holding its parameters, which each check of the body starts from.
@@ -1166,11 +1175,17 @@ impl Checker<'_> {
     }
 
     /// The bytes the program holds for the text at `at`, a string literal's or a `DATA` item's without its
-    /// quotes (OpenSpec change `utf8-source`, design D1). In a UTF-8 file each character is its code page 437 byte,
-    /// and one that has none is an error at the character. Bytes that are not UTF-8 are kept as they are: the
-    /// file's own error names the first ([`Checker::utf8_files_valid`]).
+    /// quotes (OpenSpec change `utf8-source`, design D1; OpenSpec change `utf8-strings`, design D3). In a program
+    /// whose strings are code page 437, each character of a UTF-8 file is its code page 437 byte, and one that has
+    /// none is an error at the character. In a UTF-8 program, a UTF-8 file's text is kept as written, and a code page
+    /// 437 file's bytes above 127 become the UTF-8 of their characters. Bytes that are not UTF-8 are kept as they
+    /// are: the file's own error names the first ([`Checker::utf8_files_valid`]).
     fn literal_text(&mut self, at: Span) -> R<Vec<u8>> {
         let utf8 = self.encodings.get(&at.file).is_some_and(|e| e.is_utf8());
+        if self.map.strings() == qb64rust_base::StringEncoding::Utf8 {
+            let text = self.text(at);
+            return Ok(if utf8 { text.to_vec() } else { cp437::utf8_of(text) });
+        }
         match cp437::text_of(self.text(at), utf8) {
             Ok(bytes) => Ok(bytes),
             Err(BadChar::NotUtf8 { .. }) => Ok(self.text(at).to_vec()),
@@ -1178,8 +1193,8 @@ impl Checker<'_> {
                 let start = at.start + to_u32(i);
                 let span = Span::new(at.file, start, start + to_u32(ch.len_utf8()));
                 let msg = format!(
-                    "`{ch}` (U+{:04X}) has no code page 437 byte: a string of a UTF-8 file holds code page 437 \
-                     characters",
+                    "`{ch}` (U+{:04X}) has no code page 437 byte: the program's strings hold code page 437 \
+                     characters; `$STRINGS:UTF8` makes them UTF-8",
                     u32::from(ch)
                 );
                 Err(self.error(span, msg))
@@ -1205,6 +1220,13 @@ impl Checker<'_> {
             let byte = bytes[skip + bad];
             let how = match e.by {
                 DeclaredBy::Line(_) => "its `'$ENCODING:UTF8` line",
+                // A file of a UTF-8 program that declares nothing is UTF-8 (design D2 of `utf8-strings`).
+                DeclaredBy::Settings | DeclaredBy::Nothing
+                    if self.map.strings() == qb64rust_base::StringEncoding::Utf8 =>
+                {
+                    "`qb64rust.toml` or by the program's UTF-8 strings; a code page 437 file needs the line \
+                     `'$ENCODING:CP437`"
+                }
                 DeclaredBy::Settings | DeclaredBy::Nothing => "`encoding = \"utf-8\"` in `qb64rust.toml`",
             };
             let msg = format!("the byte 0x{byte:02X} is not UTF-8, and the file is declared UTF-8 by {how}");
@@ -2031,6 +2053,17 @@ impl Checker<'_> {
                 .error_location
                 .push((tok.span, line == b"$ERRORLOCATION:ON"));
             Ok(())
+        } else if qb64rust_syntax::strings::is_strings_line(&line) {
+            // Read before the parse, and its place and value checked by the parser (design D2 of `utf8-strings`);
+            // only the main file chooses (spec `language/unicode-strings`, "In an included file or a module").
+            if tok.span.file == self.program.main().file {
+                Ok(())
+            } else {
+                Err(self.error(
+                    tok.span,
+                    "the main file chooses what the program's strings hold: a `$STRINGS` line stands only there",
+                ))
+            }
         } else if line.starts_with(b"$USELIBRARY") || qb64rust_syntax::extensions::is_extensions_line(&line) {
             // Read by the parser, which includes the library's files (design D7 of `m4-builtins-remaining`) or sets
             // the file's extensions (design D3 of `extensions-switch-enum`); an error in the line is a parse error.

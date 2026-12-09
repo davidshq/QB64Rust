@@ -65,7 +65,9 @@ class Stage(RepoCase):
         self.stage()
         first = (self.out / sb.LIBQB_ID).read_text()
         self.assertRegex(first, r"^[0-9a-f]{16}\n$")
-        (self.repo / "libqb" / "internal" / "c" / "other.o").write_bytes(b"\1")  # untracked: no change
+        (self.repo / "libqb" / "internal" / "c" / "other.o").write_bytes(
+            b"\1"
+        )  # untracked: no change
         self.stage()
         self.assertEqual((self.out / sb.LIBQB_ID).read_text(), first)
         (self.repo / "libqb" / "internal" / "c" / "qbx.cpp").write_text("// qbx, edited\n")

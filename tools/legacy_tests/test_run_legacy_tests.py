@@ -112,7 +112,11 @@ class RejectionLine(unittest.TestCase):
         self.assertIsNone(rlt.recorded_line(b"\nC++ compilation failed\nexit=1\n"))
         self.assertIsNone(rlt.recorded_line(b""))
         # QB64pe's line 0, when it knows no line (v37_x13, v16_m6_missing_end).
-        self.assertIsNone(rlt.recorded_line(b"\n$IF without $END IF\nCaused by (or after):[INFORMATION UNAVAILABLE]\nLINE 0:\nexit=1\n"))
+        self.assertIsNone(
+            rlt.recorded_line(
+                b"\n$IF without $END IF\nCaused by (or after):[INFORMATION UNAVAILABLE]\nLINE 0:\nexit=1\n"
+            )
+        )
 
     def test_an_error_in_an_included_file_gives_no_line(self):
         inc = b"File a.bi not found in line 2 of <verification>\\v16_inc/x2.bi included\nCaused by (or after):\nLINE 5:\n"
@@ -131,7 +135,9 @@ class RejectionLine(unittest.TestCase):
     def test_an_error_of_another_file_is_left_out(self):
         out = b"v16_inc/x.bi:1:1: error: x\nv16_inc\\y.bi:1:1: error: y\n2 errors\n"
         self.assertIsNone(rlt.earliest_error_line(out, "v16_p.bas"))
-        self.assertEqual(rlt.earliest_error_line(out + b"./v16_p.bas:9:1: error: z\n", "v16_p.bas"), 9)
+        self.assertEqual(
+            rlt.earliest_error_line(out + b"./v16_p.bas:9:1: error: z\n", "v16_p.bas"), 9
+        )
 
     def test_no_error_line(self):
         self.assertIsNone(rlt.earliest_error_line(b"1 error\n", "p.bas"))
@@ -171,7 +177,7 @@ class NormalizeFiles(unittest.TestCase):
 class ProgramEnv(unittest.TestCase):
     """What sound device a program meets on Linux (TODO.md row 8, DECISIONS.md 2026-11-04)."""
 
-    WSL = {"PULSE_SERVER": "unix:/mnt/wslg/PulseServer", "XDG_RUNTIME_DIR": "/run/user/1000"}
+    WSL = {"PULSE_SERVER": "unix:/mnt/wslg/PulseServer", "XDG_RUNTIME_DIR": "/run/user/1000"}  # noqa: RUF012
 
     def test_on_linux_no_pulseaudio_server_is_reachable(self):
         with mock.patch.dict(os.environ, self.WSL):
@@ -185,7 +191,8 @@ class ProgramEnv(unittest.TestCase):
 
     def test_every_program_gets_the_same_folder_of_the_run(self):
         self.assertEqual(
-            rlt.program_env(linux=True)["XDG_RUNTIME_DIR"], rlt.program_env(linux=True)["XDG_RUNTIME_DIR"]
+            rlt.program_env(linux=True)["XDG_RUNTIME_DIR"],
+            rlt.program_env(linux=True)["XDG_RUNTIME_DIR"],
         )
 
     def test_on_windows_the_environment_is_left_as_it_is(self):
@@ -333,9 +340,15 @@ class DivergenceRows(unittest.TestCase):
         )
         self.assertEqual(rlt.wanted_verification_text(b"exit=0\r\n", trace), b"exit=1\r\n")
         # After output with no line end, the code is on the output's last line.
-        self.assertEqual(rlt.wanted_verification_text(b"DIM a(big):exit=0\n", trace), b"DIM a(big):exit=1\n")
+        self.assertEqual(
+            rlt.wanted_verification_text(b"DIM a(big):exit=0\n", trace), b"DIM a(big):exit=1\n"
+        )
         # Only the end, and only an exit=0.
-        for other in (b"exit=0\nexit=139\n", b"(timed out after 60 s)\nexit=124\n", b"no exit line\n"):
+        for other in (
+            b"exit=0\nexit=139\n",
+            b"(timed out after 60 s)\nexit=124\n",
+            b"no exit line\n",
+        ):
             self.assertEqual(rlt.wanted_verification_text(other, trace), other)
 
     def test_a_compile_suite_sidecar_is_outside_the_copied_folder(self):
@@ -533,7 +546,14 @@ class Rejudge(unittest.TestCase):
         }
         record.update(run)
         results = [
-            {"suite": "verification", "test": n, "kind": "output", "status": s, "stage": "result", "detail": d}
+            {
+                "suite": "verification",
+                "test": n,
+                "kind": "output",
+                "status": s,
+                "stage": "result",
+                "detail": d,
+            }
             for n, (s, d) in statuses.items()
         ]
         return {"run": record, "results": results, "summary": {}}
@@ -578,21 +598,36 @@ class Rejudge(unittest.TestCase):
             self.judge(self.data({"a": ("PASS", "")}, runner_sha256="0"), {}),
         )
         self.assertIn(
-            "the run was judged for windows, not linux", self.judge(self.data({"a": ("PASS", "")}), {}, "linux")
+            "the run was judged for windows, not linux",
+            self.judge(self.data({"a": ("PASS", "")}), {}, "linux"),
         )
 
     def test_skips_follow_the_lists(self):
         data = self.data({"a": ("FAIL", "x"), "b": ("SKIP", "windows: cmd")}, platform="linux")
-        self.assertEqual(self.judge(data, {"verification:a": "windows: PowerShell", "verification:b": "windows: cmd"}, "linux"), [])
+        self.assertEqual(
+            self.judge(
+                data,
+                {"verification:a": "windows: PowerShell", "verification:b": "windows: cmd"},
+                "linux",
+            ),
+            [],
+        )
         self.assertEqual(data["results"][0]["status"], "SKIP")
         # A program skipped by the run and no longer on the lists was never run: a run is needed.
         data = self.data({"b": ("SKIP", "windows: cmd")}, platform="linux")
-        self.assertEqual(self.judge(data, {}, "linux"), ["verification:b: no longer skipped, and never run"])
+        self.assertEqual(
+            self.judge(data, {}, "linux"), ["verification:b: no longer skipped, and never run"]
+        )
 
     def test_a_program_a_windows_host_skipped_stays_skipped(self):
         real = rlt.host_skip
-        on_host = mock.patch.object(rlt, "host_skip", lambda suite, bas: real(suite, bas, env={}, windows=True))
-        for mark, why in (("network: it opens connections\n", rlt.NETWORK_SKIP), ("clipboard: it writes it\n", rlt.CLIPBOARD_SKIP)):
+        on_host = mock.patch.object(
+            rlt, "host_skip", lambda suite, bas: real(suite, bas, env={}, windows=True)
+        )
+        for mark, why in (
+            ("network: it opens connections\n", rlt.NETWORK_SKIP),
+            ("clipboard: it writes it\n", rlt.CLIPBOARD_SKIP),
+        ):
             sidecar = self.root / "a.external"
             sidecar.write_text(mark, encoding="utf-8")
             os.utime(sidecar, (time.time() - 120, time.time() - 120))
@@ -600,17 +635,25 @@ class Rejudge(unittest.TestCase):
                 data = self.data({"a": ("SKIP", why), "b": ("PASS", "")})
                 self.assertEqual(self.judge(data, {}), [])
                 self.assertEqual(data["results"][0]["status"], "SKIP")
-                self.assertEqual(data["summary"], {"verification": {"PASS": 1, "FAIL": 0, "KFAIL": 0, "SKIP": 1}})
+                self.assertEqual(
+                    data["summary"], {"verification": {"PASS": 1, "FAIL": 0, "KFAIL": 0, "SKIP": 1}}
+                )
                 # Another SKIP of the same program, the other host skip, or this one after its sidecar is gone,
                 # still needs a run.
                 data = self.data({"a": ("SKIP", "windows: cmd")})
-                self.assertEqual(self.judge(data, {}), ["verification:a: no longer skipped, and never run"])
+                self.assertEqual(
+                    self.judge(data, {}), ["verification:a: no longer skipped, and never run"]
+                )
                 other = rlt.CLIPBOARD_SKIP if why == rlt.NETWORK_SKIP else rlt.NETWORK_SKIP
                 data = self.data({"a": ("SKIP", other)})
-                self.assertEqual(self.judge(data, {}), ["verification:a: no longer skipped, and never run"])
+                self.assertEqual(
+                    self.judge(data, {}), ["verification:a: no longer skipped, and never run"]
+                )
                 sidecar.unlink()
                 data = self.data({"a": ("SKIP", why)})
-                self.assertEqual(self.judge(data, {}), ["verification:a: no longer skipped, and never run"])
+                self.assertEqual(
+                    self.judge(data, {}), ["verification:a: no longer skipped, and never run"]
+                )
 
     def test_a_removed_program_refuses(self):
         data = self.data({"a": ("PASS", ""), "gone": ("PASS", "")})
@@ -843,7 +886,11 @@ class Tools:
             # The program's build inputs (design D1 of testing-reset): `inputs`, else as many as there are
             # executables, so a test of "another executable" is one of another build.
             self.printed += 1
-            key = self.inputs if self.inputs is not None else hashlib.sha256(self.exe_bytes).hexdigest().encode()
+            key = (
+                self.inputs
+                if self.inputs is not None
+                else hashlib.sha256(self.exe_bytes).hexdigest().encode()
+            )
             stdout_path.write_bytes(key + b"\n" if self.rc == 0 else self.compile_out)
             return self.rc, False
         if "-x" in args:
@@ -1036,12 +1083,16 @@ class CorpusProgram(CorpusFixture):
         # Exit code 1 without the trace, and the trace with exit code 0, fail at the exit code.
         self.assert_fail(self.run_test(Tools(runs=[b"1\n"], run_rc=1)), "run", "exit code 1")
         self.assert_fail(
-            self.run_test(Tools(runs=[b"1\n"], run_rc=0, trace=b"D-012\n")), "run", "exit code 0, expected 1"
+            self.run_test(Tools(runs=[b"1\n"], run_rc=0, trace=b"D-012\n")),
+            "run",
+            "exit code 0, expected 1",
         )
         # An .exitcode that is not 0 stands.
         self.sidecar("exitcode", b"3\n")
         self.assert_fail(
-            self.run_test(Tools(runs=[b"1\n"], run_rc=1, trace=b"D-012\n")), "run", "exit code 1, expected 3"
+            self.run_test(Tools(runs=[b"1\n"], run_rc=1, trace=b"D-012\n")),
+            "run",
+            "exit code 1, expected 3",
         )
 
     def test_a_trace_of_an_earlier_run_is_not_read(self):
@@ -1241,7 +1292,9 @@ class OpenGLLinks(CorpusFixture):
             rlt.link_opengl(exe)
             rlt.link_opengl(exe)
         self.assertEqual((folder / "opengl32.dll").read_bytes(), b"its own")
-        self.assertTrue(os.path.samefile(folder / "libgallium_wgl.dll", self.mesa / "libgallium_wgl.dll"))
+        self.assertTrue(
+            os.path.samefile(folder / "libgallium_wgl.dll", self.mesa / "libgallium_wgl.dll")
+        )
 
     def test_no_build_cache_in_the_vm(self):
         cache = Path("target/build-cache")
@@ -1277,7 +1330,9 @@ class NetworkSkip(unittest.TestCase):
 
     def why(self, name, env=None, windows=True, suite="verification"):
         """Why `host_skip` skips the program, on Windows by default, or None."""
-        return rlt.host_skip(suite, self.dir / name, env={} if env is None else env, windows=windows)
+        return rlt.host_skip(
+            suite, self.dir / name, env={} if env is None else env, windows=windows
+        )
 
     def test_a_clipboard_program_is_skipped_on_a_windows_host(self):
         # DECISIONS.md 2026-11-07: it would overwrite the user's clipboard. A desktop: program still runs.
@@ -1305,7 +1360,9 @@ class NetworkSkip(unittest.TestCase):
         self.assertFalse(self.skipped("net.bas", windows=False))
 
     def test_an_upstream_program_reads_the_external_folder(self):
-        with mock.patch.object(rlt, "compile_external", lambda category, name: self.dir / f"{name}.external"):
+        with mock.patch.object(
+            rlt, "compile_external", lambda category, name: self.dir / f"{name}.external"
+        ):
             self.assertTrue(self.skipped("cat/net.bas", suite="compile"))
             self.assertFalse(self.skipped("cat/snd.bas", suite="compile"))
 
@@ -1330,20 +1387,39 @@ class StartOrder(unittest.TestCase):
     """Failures first, then new programs, then the longest by their last time (design D8 of testing-reset)."""
 
     def test_failures_then_new_then_longest(self):
-        times = {"c:a": [1.0, "PASS"], "c:b": [9.0, "PASS"], "c:c": [0.5, "FAIL"], "c:e": [2.0, "KFAIL"]}
+        times = {
+            "c:a": [1.0, "PASS"],
+            "c:b": [9.0, "PASS"],
+            "c:c": [0.5, "FAIL"],
+            "c:e": [2.0, "KFAIL"],
+        }
         keys = ["c:a", "c:b", "c:c", "c:d", "c:e", None]
         self.assertEqual(rlt.start_order(keys, times), [2, 3, 5, 1, 4, 0])
 
     def test_run_all_starts_in_the_order_and_the_times_are_kept(self):
         started = []
-        out = list(rlt.run_all([Path("a"), Path("b"), Path("c")], lambda p: started.append(p.name) or p.name, 1, [2, 0, 1]))
+        out = list(
+            rlt.run_all(
+                [Path("a"), Path("b"), Path("c")],
+                lambda p: started.append(p.name) or p.name,
+                1,
+                [2, 0, 1],
+            )
+        )
         self.assertEqual((started, out), (["c", "a", "b"], [(2, "c"), (0, "a"), (1, "b")]))
         with tempfile.TemporaryDirectory() as d, mock.patch.object(rlt, "TIMES", Path(d)):
-            rlt.write_times("corpus", [rlt.Result("corpus", "g/p", "output", status="FAIL", seconds=3.0)])
+            rlt.write_times(
+                "corpus", [rlt.Result("corpus", "g/p", "output", status="FAIL", seconds=3.0)]
+            )
             rlt.write_times("corpus", [rlt.Result("corpus", "g/q", "output", seconds=1.0)])
-            self.assertEqual(rlt.read_times("corpus"), {"corpus:g/p": [3.0, "FAIL"], "corpus:g/q": [1.0, "PASS"]})
+            self.assertEqual(
+                rlt.read_times("corpus"), {"corpus:g/p": [3.0, "FAIL"], "corpus:g/q": [1.0, "PASS"]}
+            )
             # Served by the pass cache: a pass, with the time of the run that ran it.
-            rlt.write_times("corpus", [rlt.Result("corpus", "g/p", "output", seconds=0.1, detail=rlt.PASSED_BEFORE)])
+            rlt.write_times(
+                "corpus",
+                [rlt.Result("corpus", "g/p", "output", seconds=0.1, detail=rlt.PASSED_BEFORE)],
+            )
             self.assertEqual(rlt.read_times("corpus")["corpus:g/p"], [3.0, "PASS"])
 
     def test_a_program_marked_alone_runs_after_the_others_one_at_a_time(self):
@@ -1369,7 +1445,10 @@ class StartOrder(unittest.TestCase):
             self.assertEqual(sorted(i for i, _ in out[:3]), [0, 2, 4])
             self.assertEqual([e for e in events if e[0] in "bd"], [("d", 1), ("b", 1)])
             # With one job nothing changes: the order as given.
-            self.assertEqual([i for i, _ in rlt.run_all(tests, lambda p: p.stem, 1, [3, 0, 1, 2, 4])], [3, 0, 1, 2, 4])
+            self.assertEqual(
+                [i for i, _ in rlt.run_all(tests, lambda p: p.stem, 1, [3, 0, 1, 2, 4])],
+                [3, 0, 1, 2, 4],
+            )
 
 
 class RunInputs(unittest.TestCase):
@@ -1529,7 +1608,9 @@ class PassCache(CorpusFixture):
         self.sidecar("external", b"sound: plays through the default device\n")
         for _ in range(2):
             tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
-            self.assertEqual((self.go(tools).detail, len(tools.run_cmds), tools.printed), ("", 1, 0))
+            self.assertEqual(
+                (self.go(tools).detail, len(tools.run_cmds), tools.printed), ("", 1, 0)
+            )
 
     def test_another_executable_runs(self):
         self.passes_once()
@@ -1807,9 +1888,7 @@ class Scripts(CorpusFixture):
 
         def runs():
             tools = Tools(states=[STATE], exe_bytes=b"exe")
-            self.assertEqual(
-                self.run_test(tools, bas=self.script, pass_cache=cache).status, "PASS"
-            )
+            self.assertEqual(self.run_test(tools, bas=self.script, pass_cache=cache).status, "PASS")
             return len(tools.run_cmds)
 
         self.assertEqual(runs(), 1)
@@ -1984,7 +2063,9 @@ class VerificationFixture(unittest.TestCase):
         path.parent.mkdir(exist_ok=True)
         path.write_bytes(data)
 
-    def run_test(self, tools: Tools, pass_cache=None, coverage=None, platform=None, trace_values=None):
+    def run_test(
+        self, tools: Tools, pass_cache=None, coverage=None, platform=None, trace_values=None
+    ):
         """Runs the program as a verification test with the fake tools and the given options."""
         rlt.support_items.cache_clear()
         args = SimpleNamespace(
@@ -2056,7 +2137,9 @@ class VerificationCompare(VerificationFixture):
     def rejected_on(self, line: bytes, out: bytes, lines_list: str | None = None):
         """The compare of a program QB64pe rejected with `line` in its .compile.txt, the new compiler printing `out`."""
         self.recorded(b"(not compiled)\n")
-        (self.root / "v99_p.compile.txt").write_bytes(b"\nmessage\nCaused by (or after):\n" + line + b"\nexit=1\n")
+        (self.root / "v99_p.compile.txt").write_bytes(
+            b"\nmessage\nCaused by (or after):\n" + line + b"\nexit=1\n"
+        )
         if lines_list is not None:
             (self.lists / "lines.list").write_text(lines_list, encoding="utf-8")
         return self.run_test(Tools(rc=1, compile_out=out, exe=False))
@@ -2071,7 +2154,9 @@ class VerificationCompare(VerificationFixture):
 
     def test_an_earlier_error_printed_later_fails(self):
         out = b"v99_p.bas:7:1: error: x\nv99_p.bas:3:1: error: y\n2 errors\n"
-        self.assert_fail(self.rejected_on(b"LINE 7:", out), "error line", "the earliest error is on line 3")
+        self.assert_fail(
+            self.rejected_on(b"LINE 7:", out), "error line", "the earliest error is on line 3"
+        )
 
     def test_a_rejection_only_in_an_included_file_fails(self):
         r = self.rejected_on(b"LINE 3:", b"v99_inc/a.bi:3:1: error: x\n1 error\n")
@@ -2091,7 +2176,9 @@ class VerificationCompare(VerificationFixture):
         kept = self.rejected_on(b"LINE 9:", b"v99_p.bas:3:1: error: x\n1 error\n", listed)
         self.assertEqual((kept.status, kept.detail), ("PASS", ""))
         moved = self.rejected_on(b"LINE 9:", b"v99_p.bas:5:1: error: x\n1 error\n", listed)
-        self.assert_fail(moved, "error line", "lines.list gives line 3, the earliest error is on line 5")
+        self.assert_fail(
+            moved, "error line", "lines.list gives line 3, the earliest error is on line 5"
+        )
         unneeded = self.rejected_on(b"LINE 9:", b"v99_p.bas:9:1: error: x\n1 error\n", listed)
         self.assertEqual((unneeded.status, unneeded.detail), ("PASS", rlt.LINES_NOT_NEEDED))
         # A recording that names no line compares none, so the row is never used.
@@ -2139,7 +2226,9 @@ class VerificationCompare(VerificationFixture):
             [(r.test, r.status) for r in out], [("v99_p", "PASS"), ("v99_p [fixes on]", "PASS")]
         )
         self.assertEqual(tools.compile_cmd[4:6], ["--fixes", "on"])
-        self.assertTrue(tools.compile_cmd[tools.compile_cmd.index("-o") + 1].endswith(f"v99_p{rlt.EXE}"))
+        self.assertTrue(
+            tools.compile_cmd[tools.compile_cmd.index("-o") + 1].endswith(f"v99_p{rlt.EXE}")
+        )
         self.assertIn("v99_p.fixed", tools.compile_cmd[tools.compile_cmd.index("-o") + 1])
         out = run(Tools(runs=[b"1\r\n", b"1\r\n"]))
         self.assertEqual([r.status for r in out], ["PASS", "FAIL"])
@@ -2192,9 +2281,13 @@ class VerificationCompare(VerificationFixture):
         self.recorded(b"1\nRuntime error\nexit=0\n")
         r = self.run_test(Tools(runs=[b"1\r\nRuntime error\r\n"], run_rc=1, trace=b"D-012\n"))
         self.assertEqual(r.status, "PASS", r.detail)
-        self.assert_fail(self.run_test(Tools(runs=[b"1\nRuntime error\n"], run_rc=1)), "result", "exit=1")
         self.assert_fail(
-            self.run_test(Tools(runs=[b"1\nRuntime error\n"], run_rc=0, trace=b"D-012\n")), "result", "exit=0"
+            self.run_test(Tools(runs=[b"1\nRuntime error\n"], run_rc=1)), "result", "exit=1"
+        )
+        self.assert_fail(
+            self.run_test(Tools(runs=[b"1\nRuntime error\n"], run_rc=0, trace=b"D-012\n")),
+            "result",
+            "exit=0",
         )
 
     def test_a_recording_with_the_old_compiler_keeps_exit_0(self):
@@ -2362,7 +2455,9 @@ class VerificationCompare(VerificationFixture):
     def test_root_files_are_under_the_clone_for_the_compile_only(self):
         (self.root / "v99_files").mkdir()
         (self.root / "v99_files" / "i.ico").write_bytes(b"icon")
-        (self.root / "v99_p.root").write_bytes(b"# what the compiler finds in its folder\nv99_files/i.ico\n")
+        (self.root / "v99_p.root").write_bytes(
+            b"# what the compiler finds in its folder\nv99_files/i.ico\n"
+        )
         clone = self.results / "clone"
         (clone / "internal" / "temp").mkdir(parents=True)
         seen = []
@@ -2458,7 +2553,8 @@ class VerificationCompare(VerificationFixture):
         self.assertTrue((copy / rlt.ROOT_STAMP).is_file())
         self.assertFalse((clone / "libraries").exists())
         self.assertEqual(
-            sorted(p.name for p in clone.iterdir()), ["Makefile", "internal", rlt.QB64PE, "settings"]
+            sorted(p.name for p in clone.iterdir()),
+            ["Makefile", "internal", rlt.QB64PE, "settings"],
         )
 
     def test_the_copy_is_kept_while_its_stamp_holds(self):
@@ -2474,7 +2570,9 @@ class VerificationCompare(VerificationFixture):
         ini.write_bytes(b"[LIBRARY INCLUDES]\nIncAtBottom=b.bm\n")
         self.record(Tools(runs=[b"ok\r\n"]), clone)
         self.assertFalse(marker.exists())
-        self.assertEqual((copy / "libraries" / "descriptors" / "t" / "a.ini").read_bytes(), ini.read_bytes())
+        self.assertEqual(
+            (copy / "libraries" / "descriptors" / "t" / "a.ini").read_bytes(), ini.read_bytes()
+        )
         self.assertTrue((clone / "internal" / "temp").is_dir())
         # The clone's compiler changed: made again.
         marker.write_bytes(b"m")
@@ -2580,7 +2678,9 @@ class VerificationLog(VerificationFixture):
         log = self.results / "log.txt"
         log.write_bytes(a_log("1.25000", "00007FF6A1B2C3D4", folder=f"{self.root.as_posix()}/"))
         got = rlt.program_log(log, self.root, "linux")
-        self.assertTrue(got.startswith(b"INFO QB64 <verification>\\v99_p.bas: Main QB64 Code: 3: hello\n"), got)
+        self.assertTrue(
+            got.startswith(b"INFO QB64 <verification>\\v99_p.bas: Main QB64 Code: 3: hello\n"), got
+        )
         self.assertEqual(got.count(b"<verification>/"), 0, got)
 
     def test_record_writes_the_programs_entries(self):
@@ -2655,7 +2755,9 @@ class VerificationDiverged(VerificationFixture):
         r = self.run_test(Tools(runs=[b"1\r\n7\r\n"]))
         self.assert_fail(r, "result", "differs from v99_p.out.txt, line 2: recorded b'4', got b'7'")
         # A regression beside the divergence fails too.
-        self.assert_fail(self.run_test(Tools(runs=[b"2\r\n4\r\n"])), "result", "line 1: recorded b'1', got b'2'")
+        self.assert_fail(
+            self.run_test(Tools(runs=[b"2\r\n4\r\n"])), "result", "line 1: recorded b'1', got b'2'"
+        )
 
     def test_a_linux_sidecar_stands_for_it_on_linux_only(self):
         # Where our output on Linux differs (a partial line before libqb's error message, a $IF WIN), its
@@ -2664,8 +2766,14 @@ class VerificationDiverged(VerificationFixture):
         self.diverged(b"1\n4\nexit=0\n")
         self.diverged(b"1\n5\nexit=0\n", "linux.out")
         self.assertEqual(self.run_test(Tools(runs=[b"1\n5\n"]), platform="linux").status, "PASS")
-        self.assertEqual(self.run_test(Tools(runs=[b"1\r\n4\r\n"]), platform="windows").status, "PASS")
-        self.assert_fail(self.run_test(Tools(runs=[b"1\n4\n"]), platform="linux"), "result", "v99_p.linux.out.txt")
+        self.assertEqual(
+            self.run_test(Tools(runs=[b"1\r\n4\r\n"]), platform="windows").status, "PASS"
+        )
+        self.assert_fail(
+            self.run_test(Tools(runs=[b"1\n4\n"]), platform="linux"),
+            "result",
+            "v99_p.linux.out.txt",
+        )
         self.assert_fail(self.run_test(Tools(runs=[b"1\r\n5\r\n"]), platform="windows"), "result")
 
     def test_a_log_sidecar_stands_for_the_recorded_log(self):
@@ -2693,7 +2801,9 @@ class VerificationDiverged(VerificationFixture):
         self.diverged(b"2\nexit=0\n")
         self.diverged(b"", "log")
         self.diverged(b"3\nexit=0\n", "linux.out")
-        found = rlt.program_inputs("verification", self.bas, sorted(p.name for p in self.root.iterdir()))
+        found = rlt.program_inputs(
+            "verification", self.bas, sorted(p.name for p in self.root.iterdir())
+        )
         self.assertIn(self.lists / "diverged" / "v99_p.out.txt", found)
         self.assertIn(self.lists / "diverged" / "v99_p.linux.out.txt", found)
         self.assertIn(self.lists / "diverged" / "v99_p.log.txt", found)
@@ -2708,8 +2818,12 @@ class VerificationDiverged(VerificationFixture):
             return self.run_test(Tools(rc=1, compile_out=out, exe=False))
 
         on_line_3 = b"v99_p.bas:3:1: error: x\n1 error\n"
-        self.assert_fail(rejected(on_line_3), "error line", "a diverged rejection needs a row of lines.list")
-        (self.lists / "lines.list").write_text("v99_p\t3\tdiverged rejection: D-007\n", encoding="utf-8")
+        self.assert_fail(
+            rejected(on_line_3), "error line", "a diverged rejection needs a row of lines.list"
+        )
+        (self.lists / "lines.list").write_text(
+            "v99_p\t3\tdiverged rejection: D-007\n", encoding="utf-8"
+        )
         r = rejected(on_line_3)
         self.assertEqual((r.status, r.kind, r.detail), ("PASS", "error", ""))
         self.assert_fail(
@@ -2736,13 +2850,17 @@ class VerificationLists(VerificationFixture):
         # unrecorded.macos.list (m8-macos task 6.3): QB64pe's macOS result of these is not kept, so a run there
         # judges by Linux's file, else the shared one, as this compiler's result matches.
         self.recorded(b"1\nexit=0\n")
-        (self.lists / "unrecorded.macos.list").write_text("# why\nv99_p\tsaturates on arm64\n", encoding="utf-8")
+        (self.lists / "unrecorded.macos.list").write_text(
+            "# why\nv99_p\tsaturates on arm64\n", encoding="utf-8"
+        )
         r = self.record(Tools(runs=[b"2\n"]), self.results, platform="macos")
         self.assertEqual(r.status, "PASS", r.detail)
         self.assertIn("not recorded on macOS (unrecorded.macos.list: saturates on arm64)", r.detail)
         self.assertFalse((self.root / "v99_p.macos.out.txt").exists())
         # Not on the list: recorded.
-        (self.lists / "unrecorded.macos.list").write_text("v98_q\tsaturates on arm64\n", encoding="utf-8")
+        (self.lists / "unrecorded.macos.list").write_text(
+            "v98_q\tsaturates on arm64\n", encoding="utf-8"
+        )
         r = self.record(Tools(runs=[b"2\n"]), self.results, platform="macos")
         self.assertIn("recorded new v99_p.macos.out.txt", r.detail)
 
@@ -2767,18 +2885,26 @@ class VerificationLists(VerificationFixture):
         # tests/upstream/known.linux.list passed on macOS (2026-12-05) and was named.
         key = "compile_tests:audio_sound_test/sound_test"
         for name in ("known.linux.list", "known.macos.list", "known.wasm.list"):
-            self.assertFalse(rlt.pass_is_news(key, "varies: crashes now and then", Path("tests/upstream") / name))
-        self.assertTrue(rlt.pass_is_news(key, "arm64: a library", Path("tests/upstream/known.macos.list")))
+            self.assertFalse(
+                rlt.pass_is_news(key, "varies: crashes now and then", Path("tests/upstream") / name)
+            )
+        self.assertTrue(
+            rlt.pass_is_news(key, "arm64: a library", Path("tests/upstream/known.macos.list"))
+        )
 
     def test_the_origin_of_each_known_failure(self):
         root = Path(self.tmp.name)
         (root / "known_failures.txt").write_text("corpus:g/a bug\n", encoding="utf-8")
         (root / "known.linux.list").write_text("g/b\tvaries: crashes\n", encoding="utf-8")
         (root / "known.macos.list").write_text("g/a\tarm64: a library\n", encoding="utf-8")
-        args = SimpleNamespace(known_failures=root / "known_failures.txt", corpus_root=root, platform="macos")
+        args = SimpleNamespace(
+            known_failures=root / "known_failures.txt", corpus_root=root, platform="macos"
+        )
         origins = {}
-        with mock.patch.object(rlt, "UPSTREAM_ROOT", root / "none"), \
-                mock.patch.object(rlt, "VERIFICATION_LISTS", root / "none"):
+        with (
+            mock.patch.object(rlt, "UPSTREAM_ROOT", root / "none"),
+            mock.patch.object(rlt, "VERIFICATION_LISTS", root / "none"),
+        ):
             known, _ = rlt.known_lists(args, verification=False, origins=origins)
         self.assertEqual(known["corpus:g/a"], "arm64: a library")
         # The last file that holds an entry is its origin.
@@ -2842,7 +2968,9 @@ class VerificationLists(VerificationFixture):
         self.assertEqual(failures[0][0], "verification:v99_p")
         # A network program a Windows host skipped: neither passed nor failed. Any other SKIP fails.
         result.update(status="SKIP", stage="skipped", detail=rlt.NETWORK_SKIP)
-        self.assertEqual(rlt.check_list("verification", wanted, self.root, data, compiler), ([], [], 0))
+        self.assertEqual(
+            rlt.check_list("verification", wanted, self.root, data, compiler), ([], [], 0)
+        )
         result["detail"] = "windows"
         _, failures, _ = rlt.check_list("verification", wanted, self.root, data, compiler)
         self.assertEqual(len(failures), 1)
@@ -2901,14 +3029,19 @@ class PlatformRecordings(CorpusFixture):
         self.assertEqual(windows.status, "PASS", windows.detail)
         # Each platform reads its own file only.
         self.assert_fail(self.run_test(Tools(runs=[b" 1  2\n"]), platform="windows"), "result")
-        self.assert_fail(self.run_test(Tools(runs=[b" 1            2\n"]), platform="linux"), "result")
+        self.assert_fail(
+            self.run_test(Tools(runs=[b" 1            2\n"]), platform="linux"), "result"
+        )
 
     def test_the_end_prompt_is_libqbs_on_each_platform(self):
         # libqb's words at END differ by platform; the Linux run is judged with Windows' words.
         self.sidecar("output", b"1\n\nPress any key to continue")
         r = self.run_test(Tools(runs=[b"1\n\nPress enter to continue"]), platform="linux")
         self.assertEqual(r.status, "PASS", r.detail)
-        self.assert_fail(self.run_test(Tools(runs=[b"1\n\nPress enter to continue"]), platform="windows"), "result")
+        self.assert_fail(
+            self.run_test(Tools(runs=[b"1\n\nPress enter to continue"]), platform="windows"),
+            "result",
+        )
 
     def test_windows_never_reads_a_linux_file(self):
         self.sidecar("linux.output", b"1\n")
@@ -2919,7 +3052,9 @@ class PlatformRecordings(CorpusFixture):
     def test_a_linux_error_stands_for_the_recording(self):
         self.sidecar("output", b"1\n")
         self.sidecar("linux.err", b"error\n")
-        r = self.run_test(Tools(rc=1, exe=False, compile_out=b"x.bas:1:1: error: no\n1 error\n"), platform="linux")
+        r = self.run_test(
+            Tools(rc=1, exe=False, compile_out=b"x.bas:1:1: error: no\n1 error\n"), platform="linux"
+        )
         self.assertEqual((r.status, r.kind), ("PASS", "error"), r.detail)
 
     def test_a_linux_file_equal_to_the_shared_one(self):
@@ -2963,7 +3098,11 @@ class PlatformRecordings(CorpusFixture):
 
     def test_the_linux_lists_of_the_repo_read(self):
         # The three lists the Linux runs read, checked on every platform.
-        for suite, folder in (("corpus", "corpus"), ("compile", "upstream"), ("verification", "verification")):
+        for suite, folder in (
+            ("corpus", "corpus"),
+            ("compile", "upstream"),
+            ("verification", "verification"),
+        ):
             path = rlt.REPO / "tests" / folder / "known.linux.list"
             self.assertTrue(path.is_file(), path)
             self.assertTrue(rlt.load_linux_list(path, suite))
@@ -2971,25 +3110,46 @@ class PlatformRecordings(CorpusFixture):
     def test_a_windows_only_program_is_skipped_on_linux(self):
         # "A Windows-only program": listed in the suite's known.linux.list as `windows`.
         lst = Path(self.tmp.name) / "known.linux.list"
-        lst.write_text("# programs\ng/p\twindows: kernel32\ng/q\tvaries: the sound device\n", encoding="utf-8")
+        lst.write_text(
+            "# programs\ng/p\twindows: kernel32\ng/q\tvaries: the sound device\n", encoding="utf-8"
+        )
         known = rlt.load_linux_list(lst, "corpus")
-        self.assertEqual(known, {"corpus:g/p": "windows: kernel32", "corpus:g/q": "varies: the sound device"})
+        self.assertEqual(
+            known, {"corpus:g/p": "windows: kernel32", "corpus:g/q": "varies: the sound device"}
+        )
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
         args = SimpleNamespace(
-            qb64=Path("qb64rust.exe"), record=False, cpp_opt=False, copies=None, pass_cache=None, platform="linux"
+            qb64=Path("qb64rust.exe"),
+            record=False,
+            cpp_opt=False,
+            copies=None,
+            pass_cache=None,
+            platform="linux",
         )
         with mock.patch.object(rlt, "run_proc", tools):
             r = rlt.run_suite_test(
-                "corpus", self.bas, args=args, results=self.results, qb_root=self.clone, corpus_root=self.corpus,
+                "corpus",
+                self.bas,
+                args=args,
+                results=self.results,
+                qb_root=self.clone,
+                corpus_root=self.corpus,
                 known=known,
             )
-        self.assertEqual((r[0].status, r[0].test, r[0].detail), ("SKIP", "g/p", "windows: kernel32"))
+        self.assertEqual(
+            (r[0].status, r[0].test, r[0].detail), ("SKIP", "g/p", "windows: kernel32")
+        )
         self.assertEqual(tools.compiles, 0)
         args.platform = "windows"
         with mock.patch.object(rlt, "run_proc", tools):
             r = rlt.run_suite_test(
-                "corpus", self.bas, args=args, results=self.results, qb_root=self.clone, corpus_root=self.corpus,
+                "corpus",
+                self.bas,
+                args=args,
+                results=self.results,
+                qb_root=self.clone,
+                corpus_root=self.corpus,
                 known=known,
             )
         self.assertEqual(r[0].status, "PASS", r[0].detail)
@@ -3004,13 +3164,17 @@ class MacOsRecordings(CorpusFixture):
 
     def test_sidecar_names_and_order(self):
         self.assertEqual(rlt.platform_sidecar(Path("g/p.output"), "macos").name, "p.macos.output")
-        self.assertEqual(rlt.platform_sidecar(Path("v/v01.out.txt"), "macos").name, "v01.macos.out.txt")
+        self.assertEqual(
+            rlt.platform_sidecar(Path("v/v01.out.txt"), "macos").name, "v01.macos.out.txt"
+        )
         self.assertEqual(rlt.sidecar_platforms("macos"), ("macos", "linux"))
         self.assertEqual(rlt.sidecar_platforms("linux"), ("linux",))
         self.assertEqual(rlt.sidecar_platforms("windows"), ())
         # Linux's rules: the exit code's low 8 bits, Linux's words at END, a Windows-only program skipped.
         self.assertEqual(rlt.exit_code_on("macos", 4294967295), 255)
-        self.assertEqual(rlt.platform_neutral(b"Press enter to continue", "macos"), b"Press any key to continue")
+        self.assertEqual(
+            rlt.platform_neutral(b"Press enter to continue", "macos"), b"Press any key to continue"
+        )
         self.assertTrue(rlt.skipped_on("macos", "windows: kernel32"))
 
     def test_linux_result_holds_on_macos(self):
@@ -3019,7 +3183,9 @@ class MacOsRecordings(CorpusFixture):
         self.sidecar("linux.output", b" 1  2\n")
         r = self.run_test(Tools(runs=[b" 1  2\n"]), platform="macos")
         self.assertEqual(r.status, "PASS", r.detail)
-        self.assert_fail(self.run_test(Tools(runs=[b" 1            2\n"]), platform="macos"), "result")
+        self.assert_fail(
+            self.run_test(Tools(runs=[b" 1            2\n"]), platform="macos"), "result"
+        )
 
     def test_a_result_of_macos_alone(self):
         # "A result of macOS alone": read on macOS, never on Linux or Windows.
@@ -3037,7 +3203,9 @@ class MacOsRecordings(CorpusFixture):
         self.sidecar("output", b"1\n")
         self.sidecar("linux.output", b"1\n")
         self.sidecar("macos.err", b"error\n")
-        r = self.run_test(Tools(rc=1, exe=False, compile_out=b"x.bas:1:1: error: no\n1 error\n"), platform="macos")
+        r = self.run_test(
+            Tools(rc=1, exe=False, compile_out=b"x.bas:1:1: error: no\n1 error\n"), platform="macos"
+        )
         self.assertEqual((r.status, r.kind), ("PASS", "error"), r.detail)
 
     def test_a_macos_file_that_adds_nothing(self):
@@ -3078,7 +3246,9 @@ class MacOsRecordings(CorpusFixture):
         r = self.run_test(Tools(runs=[b" 1  2\n"]), record=True, platform="macos")
         self.assertIn("removed p.macos.output", r.detail)
         self.assertFalse((self.group / "p.macos.output").exists())
-        self.assertEqual((shared.read_bytes(), linux.read_bytes()), (b" 1            2\n", b" 1  2\n"))
+        self.assertEqual(
+            (shared.read_bytes(), linux.read_bytes()), (b" 1            2\n", b" 1  2\n")
+        )
 
     def test_another_result_on_macos_records_a_sidecar_only(self):
         shared = self.sidecar("output", b"[WINDOWS]\n")
@@ -3099,7 +3269,10 @@ class MacOsRecordings(CorpusFixture):
         (v / "v01.linux.out.txt").write_bytes(b"2\n")
         self.assertEqual(rlt.expected_file(shared, "macos"), v / "v01.linux.out.txt")
         self.assertEqual(rlt.write_platform_expected(shared, b"2\n", platform="macos"), "")
-        self.assertEqual(rlt.write_platform_expected(shared, b"3\n", platform="macos"), "recorded new v01.macos.out.txt")
+        self.assertEqual(
+            rlt.write_platform_expected(shared, b"3\n", platform="macos"),
+            "recorded new v01.macos.out.txt",
+        )
         # A file with a NUL is kept byte for byte, with Windows' CRLF; the same text with LF adds nothing.
         nul = v / "v02.out.txt"
         nul.write_bytes(b"a\0\r\nb\r\n")
@@ -3112,8 +3285,12 @@ class MacOsRecordings(CorpusFixture):
         # "A Windows-only program": listed in the suite's known.macos.list as `windows`; the Linux list adds to it.
         corpus = Path(self.tmp.name) / "lists"
         corpus.mkdir()
-        (corpus / "known.macos.list").write_text("# programs\ng/p\twindows: kernel32\n", encoding="utf-8")
-        (corpus / "known.linux.list").write_text("g/q\tvaries: the sound device\n", encoding="utf-8")
+        (corpus / "known.macos.list").write_text(
+            "# programs\ng/p\twindows: kernel32\n", encoding="utf-8"
+        )
+        (corpus / "known.linux.list").write_text(
+            "g/q\tvaries: the sound device\n", encoding="utf-8"
+        )
         known_failures = Path(self.tmp.name) / "known_failures.txt"
         known_failures.write_text("", encoding="utf-8")
         args = SimpleNamespace(known_failures=known_failures, corpus_root=corpus, platform="macos")
@@ -3126,11 +3303,21 @@ class MacOsRecordings(CorpusFixture):
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
         run = SimpleNamespace(
-            qb64=Path("qb64rust.exe"), record=False, cpp_opt=False, copies=None, pass_cache=None, platform="macos"
+            qb64=Path("qb64rust.exe"),
+            record=False,
+            cpp_opt=False,
+            copies=None,
+            pass_cache=None,
+            platform="macos",
         )
         with mock.patch.object(rlt, "run_proc", tools):
             r = rlt.run_suite_test(
-                "corpus", self.bas, args=run, results=self.results, qb_root=self.clone, corpus_root=self.corpus,
+                "corpus",
+                self.bas,
+                args=run,
+                results=self.results,
+                qb_root=self.clone,
+                corpus_root=self.corpus,
                 known=known,
             )
         self.assertEqual((r[0].status, r[0].detail), ("SKIP", "windows: kernel32"))
@@ -3143,13 +3330,22 @@ class MacOsRecordings(CorpusFixture):
         lists.mkdir()
         (lists / "known.list").write_text("v1\tnot recorded\n", encoding="utf-8")
         (lists / "known.macos.list").write_text("v1\twindows: PowerShell\n", encoding="utf-8")
-        args = SimpleNamespace(known_failures=Path("k.txt"), corpus_root=Path(self.tmp.name), platform="macos")
-        with mock.patch.object(rlt, "UPSTREAM_ROOT", Path(self.tmp.name)), \
-                mock.patch.object(rlt, "VERIFICATION_LISTS", lists), \
-                mock.patch.object(rlt, "VERIFICATION_KNOWN", lists / "known.list"):
-            self.assertEqual(rlt.known_lists(args, verification=True)[0]["verification:v1"], "windows: PowerShell")
+        args = SimpleNamespace(
+            known_failures=Path("k.txt"), corpus_root=Path(self.tmp.name), platform="macos"
+        )
+        with (
+            mock.patch.object(rlt, "UPSTREAM_ROOT", Path(self.tmp.name)),
+            mock.patch.object(rlt, "VERIFICATION_LISTS", lists),
+            mock.patch.object(rlt, "VERIFICATION_KNOWN", lists / "known.list"),
+        ):
+            self.assertEqual(
+                rlt.known_lists(args, verification=True)[0]["verification:v1"],
+                "windows: PowerShell",
+            )
             args.platform = "windows"
-            self.assertEqual(rlt.known_lists(args, verification=True)[0]["verification:v1"], "not recorded")
+            self.assertEqual(
+                rlt.known_lists(args, verification=True)[0]["verification:v1"], "not recorded"
+            )
 
 
 if __name__ == "__main__":
@@ -3164,7 +3360,11 @@ class FormatCorpus(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         base = Path(self.tmp.name)
-        self.set_root, self.format_root, self.results = base / "set", base / "format", base / "results"
+        self.set_root, self.format_root, self.results = (
+            base / "set",
+            base / "format",
+            base / "results",
+        )
         for d in (self.set_root, self.format_root, self.results):
             d.mkdir()
         (self.set_root / "g").mkdir()
@@ -3180,6 +3380,7 @@ class FormatCorpus(unittest.TestCase):
     def tool(self, output: bytes | None, rc: int = 0):
         """A fake run_proc that records its calls and writes `output` as the formatted file, unless
         it is None."""
+
         def run_proc(cmd, cwd, stdout_path, timeout, **_):
             self.calls.append([str(c) for c in cmd])
             Path(stdout_path).write_bytes(b"")
@@ -3192,7 +3393,10 @@ class FormatCorpus(unittest.TestCase):
     def run_test(self, path: Path, qb64: str, output: bytes | None, rc: int = 0):
         """Runs `format_corpus_test` on the file with the fake tool."""
         args = SimpleNamespace(qb64=Path(qb64))
-        with mock.patch.object(rlt, "run_proc", self.tool(output, rc)), mock.patch.object(rlt, "clear_temp"):
+        with (
+            mock.patch.object(rlt, "run_proc", self.tool(output, rc)),
+            mock.patch.object(rlt, "clear_temp"),
+        ):
             return rlt.format_corpus_test(
                 path, args, self.results, self.results, sets=self.sets, format_root=self.format_root
             )
@@ -3273,7 +3477,9 @@ class FormatCorpus(unittest.TestCase):
 
         args = SimpleNamespace(qb64=Path("qb64pe.exe"))
         with mock.patch.object(rlt, "run_proc", run_proc), mock.patch.object(rlt, "clear_temp"):
-            r = rlt.format_corpus_test(self.src, args, self.results, clone, self.sets, self.format_root)
+            r = rlt.format_corpus_test(
+                self.src, args, self.results, clone, self.sets, self.format_root
+            )
         self.assertEqual(r.test, "upstream/g/p")
         self.assertEqual(cwd[0], clone / "tests" / "compile_tests" / "g")
         self.assertTrue((self.format_root / "upstream" / "g" / "p.bas").is_file())
@@ -3291,7 +3497,9 @@ class FormatCorpus(unittest.TestCase):
 
         args = SimpleNamespace(qb64=Path("qb64pe.exe"))
         with mock.patch.object(rlt, "run_proc", run_proc), mock.patch.object(rlt, "clear_temp"):
-            rlt.format_corpus_test(self.src, args, self.results, self.results, self.sets, self.format_root)
+            rlt.format_corpus_test(
+                self.src, args, self.results, self.results, self.sets, self.format_root
+            )
         self.assertTrue((cwd[0] / "inc" / "a.bi").is_file())
         self.assertTrue((cwd[0] / "p.bas").is_file())
 
@@ -3343,7 +3551,9 @@ class FormatCorpus(unittest.TestCase):
         self.rec.parent.mkdir(parents=True)
         self.rec.write_bytes(b"Print 1\r\n")
         r = self.run_test(self.variant_rec("keywordcapitals=1"), "qb64pe.exe", b"PRINT 1\r\n")
-        self.assertEqual((r.status, r.test, r.detail), ("PASS", "settings/keywordcapitals=1/s/g/p", "recorded"))
+        self.assertEqual(
+            (r.status, r.test, r.detail), ("PASS", "settings/keywordcapitals=1/s/g/p", "recorded")
+        )
         self.assertEqual(self.variant_rec("keywordcapitals=1").read_bytes(), b"PRINT 1\r\n")
         self.assertIn("-f:keywordcapitals=1", self.calls[0])
         self.assertNotIn("-f:keywordcapitals=0", self.calls[0])
@@ -3383,7 +3593,9 @@ class FormatCorpus(unittest.TestCase):
         rec.parent.mkdir(parents=True)
         rec.write_bytes(b"PRINT 1\r\n")
         r = self.run_test(rec, "qb64rust.exe", b"Print 1\r\n")
-        self.assertEqual((r.status, r.stage, r.test), ("FAIL", "result", "settings/keywordcapitals=1/s/g/p"))
+        self.assertEqual(
+            (r.status, r.stage, r.test), ("FAIL", "result", "settings/keywordcapitals=1/s/g/p")
+        )
         self.assertIn("line 1", r.detail)
         self.assertIn("-f:keywordcapitals=1", self.calls[0])
 
@@ -3457,7 +3669,11 @@ class AddPrefix(unittest.TestCase):
         (cases / "addprefix.output").write_bytes(b"'$noprefix removed here\nx as _integer64\n")
 
     def go(
-        self, converted=b"'$noprefix removed here\nx as _integer64\n\n", compile_rc=0, run_rc=0, qb64="qb64rust.exe"
+        self,
+        converted=b"'$noprefix removed here\nx as _integer64\n\n",
+        compile_rc=0,
+        run_rc=0,
+        qb64="qb64rust.exe",
     ):
         """Runs `addprefix_test` with a fake converter and compiler; returns the result and the
         commands called."""
@@ -3503,11 +3719,16 @@ class AddPrefix(unittest.TestCase):
     def test_the_converted_copy_passes_with_trailing_newlines_ignored(self):
         r, calls = self.go()
         self.assertEqual(r.status, "PASS")
-        self.assertEqual(calls[1], [str(self.results / "AddPREFIX.exe"), str(self.results / "addprefix.bas")])
+        self.assertEqual(
+            calls[1], [str(self.results / "AddPREFIX.exe"), str(self.results / "addprefix.bas")]
+        )
         # A second run finds the backup of the first and still converts a fresh copy of the case.
         r, _ = self.go()
         self.assertEqual(r.status, "PASS")
-        self.assertEqual((self.clone / "tests" / "converter_tests" / "addprefix.bas").read_bytes()[:9], b"$noprefix")
+        self.assertEqual(
+            (self.clone / "tests" / "converter_tests" / "addprefix.bas").read_bytes()[:9],
+            b"$noprefix",
+        )
 
     def test_another_text_fails(self):
         r, _ = self.go(converted=b"x as integer64\n")
@@ -3539,13 +3760,17 @@ class Qbasic(unittest.TestCase):
     def go(self, qb64: str):
         """Runs `qbasic_test` with a fake compiler; returns the result and whether the clone's temp
         folder was cleared."""
+
         def run_proc(args, cwd, stdout_path, timeout, **_):
             stdout_path.write_bytes(b"")
             Path(args[args.index("-o") + 1]).write_bytes(b"exe")
             return 0, False
 
         args = SimpleNamespace(qb64=Path(qb64))
-        with mock.patch.object(rlt, "run_proc", run_proc), mock.patch.object(rlt, "clear_temp") as clear:
+        with (
+            mock.patch.object(rlt, "run_proc", run_proc),
+            mock.patch.object(rlt, "clear_temp") as clear,
+        ):
             r = rlt.qbasic_test(self.bas, args, self.results, self.clone)
         return r, clear.called
 
@@ -3604,8 +3829,12 @@ class WasmCorpus(CorpusFixture):
         tools = Tools(runs=[b"1\n"])
         r = self.run_wasm(tools)
         self.assertEqual(r.status, "PASS", r.detail)
-        self.assertEqual(tools.compile_cmd[tools.compile_cmd.index("-x") + 1 : tools.compile_cmd.index("-x") + 3],
-                         ["--target", "wasm"])
+        self.assertEqual(
+            tools.compile_cmd[
+                tools.compile_cmd.index("-x") + 1 : tools.compile_cmd.index("-x") + 3
+            ],
+            ["--target", "wasm"],
+        )
         out = Path(tools.compile_cmd[tools.compile_cmd.index("-o") + 1])
         self.assertEqual(out.name, "p.js")
         # The run line is the SDK's Node on the .js file, never press_any_key.py.
@@ -3622,9 +3851,18 @@ class WasmCorpus(CorpusFixture):
                 Path(args[args.index("-o") + 1]).with_suffix(".wasm").write_bytes(b"\0asm")
             return rc
 
-        with mock.patch.object(rlt, "wasm_node", lambda: NODE), mock.patch.object(rlt, "run_proc", compile_and_wasm):
-            args = SimpleNamespace(qb64=Path("qb64rust.exe"), record=False, cpp_opt=False, copies=None,
-                                   pass_cache=None, platform="wasm")
+        with (
+            mock.patch.object(rlt, "wasm_node", lambda: NODE),
+            mock.patch.object(rlt, "run_proc", compile_and_wasm),
+        ):
+            args = SimpleNamespace(
+                qb64=Path("qb64rust.exe"),
+                record=False,
+                cpp_opt=False,
+                copies=None,
+                pass_cache=None,
+                platform="wasm",
+            )
             r = rlt.corpus_test(self.bas, args, self.results, self.clone, self.corpus, {})
         self.assertEqual(r.status, "PASS", r.detail)
         self.assertIn("p.wasm", tools.run_files[0])
@@ -3648,8 +3886,14 @@ class WasmCorpus(CorpusFixture):
             mock.patch.object(rlt, "run_proc", compile_with_page),
             mock.patch.object(rlt, "browser_found", lambda: True),
         ):
-            args = SimpleNamespace(qb64=Path("qb64rust.exe"), record=False, cpp_opt=False, copies=None,
-                                   pass_cache=None, platform="wasm")
+            args = SimpleNamespace(
+                qb64=Path("qb64rust.exe"),
+                record=False,
+                cpp_opt=False,
+                copies=None,
+                pass_cache=None,
+                platform="wasm",
+            )
             r = rlt.corpus_test(self.bas, args, self.results, self.clone, self.corpus, {})
         self.assertEqual(r.status, "PASS", r.detail)
         run = tools.run_cmds[0]
@@ -3712,8 +3956,12 @@ class WasmVerification(VerificationFixture):
         self.assertEqual(rlt.node_exit_code(3), 3)
         # A crash of Node itself is reported as Git Bash reports it.
         self.assertEqual(rlt.node_exit_code(0xC0000005), 139)
-        self.assertEqual(rlt.verification_text(b"x\n", 0xFFFFFFFF, False, self.root, "wasm"), b"x\nexit=255\n")
-        self.assertEqual(rlt.verification_text(b"x\n", 0xFFFFFFFF, False, self.root), b"x\nexit=127\n")
+        self.assertEqual(
+            rlt.verification_text(b"x\n", 0xFFFFFFFF, False, self.root, "wasm"), b"x\nexit=255\n"
+        )
+        self.assertEqual(
+            rlt.verification_text(b"x\n", 0xFFFFFFFF, False, self.root), b"x\nexit=127\n"
+        )
 
 
 class WasmLists(unittest.TestCase):
@@ -3735,19 +3983,25 @@ class WasmLists(unittest.TestCase):
         skipped = [k for k, why in known.items() if rlt.skipped_on("wasm", why)]
         self.assertEqual(skipped, ["verification:v1", "verification:v2"])
         # On the other platforms these reasons skip nothing; Linux's "windows" skips the wasm target too.
-        self.assertFalse(any(rlt.skipped_on(p, why) for p in ("windows", "linux") for why in known.values()))
+        self.assertFalse(
+            any(rlt.skipped_on(p, why) for p in ("windows", "linux") for why in known.values())
+        )
         self.assertTrue(rlt.skipped_on("wasm", "windows: kernel32"))
 
     def test_a_reason_outside_the_set(self):
         # Scenario "A reason outside the set": the line is named.
         self.list.write_text("v1\tlater: someday\n", encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "the reason of v1 starts with none of target, float"):
+        with self.assertRaisesRegex(
+            ValueError, "the reason of v1 starts with none of target, float"
+        ):
             rlt.load_wasm_list(self.list, "verification")
         # `offset` left the set when a pointer's size became the target's (OpenSpec change wasm-pointer-width),
         # and `window` when a window program came to run in a page (OpenSpec change wasm-window).
         for line in ("v3\toffset: _MEM\n", "v3\twindow: no $CONSOLE:ONLY\n"):
             self.list.write_text(line, encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "the reason of v3 starts with none of target, float"):
+            with self.assertRaisesRegex(
+                ValueError, "the reason of v3 starts with none of target, float"
+            ):
                 rlt.load_wasm_list(self.list, "verification")
 
     def test_a_target_line_is_skipped_without_a_build(self):
@@ -3757,9 +4011,15 @@ class WasmLists(unittest.TestCase):
         bas.write_bytes(b"PRINT 1\n")
         args = SimpleNamespace(qb64=Path("qb64rust.exe"), platform="wasm")
         with mock.patch.object(rlt, "run_proc", tools):
-            r = rlt.run_suite_test("verification", bas, args=args, results=Path(self.tmp.name),
-                                   qb_root=Path(self.tmp.name), corpus_root=Path(self.tmp.name),
-                                   known={"verification:v1": "target: `SUB _GL`"})
+            r = rlt.run_suite_test(
+                "verification",
+                bas,
+                args=args,
+                results=Path(self.tmp.name),
+                qb_root=Path(self.tmp.name),
+                corpus_root=Path(self.tmp.name),
+                known={"verification:v1": "target: `SUB _GL`"},
+            )
         self.assertEqual((r[0].status, r[0].detail), ("SKIP", "target: `SUB _GL`"))
         self.assertEqual(tools.compiles, 0)
 
@@ -3768,9 +4028,13 @@ class WasmLists(unittest.TestCase):
         self.assertTrue(rlt.pass_is_news("verification:v4", "float: quad"))
 
     def test_the_lists_read(self):
-        args = SimpleNamespace(known_failures=Path("k.txt"), corpus_root=Path(self.tmp.name), platform="wasm")
-        with mock.patch.object(rlt, "UPSTREAM_ROOT", Path(self.tmp.name)), \
-                mock.patch.object(rlt, "VERIFICATION_LISTS", Path(self.tmp.name)):
+        args = SimpleNamespace(
+            known_failures=Path("k.txt"), corpus_root=Path(self.tmp.name), platform="wasm"
+        )
+        with (
+            mock.patch.object(rlt, "UPSTREAM_ROOT", Path(self.tmp.name)),
+            mock.patch.object(rlt, "VERIFICATION_LISTS", Path(self.tmp.name)),
+        ):
             _, files = rlt.known_lists(args, verification=True)
         self.assertEqual(
             [f.name for f in files],
@@ -3788,7 +4052,10 @@ class WasmOptions(unittest.TestCase):
     def main_with(self, *argv):
         """Runs the runner's `main` with the arguments; returns its exit code and stderr."""
         err = io.StringIO()
-        with mock.patch.object(sys, "argv", ["run_legacy_tests.py", *argv]), mock.patch.object(sys, "stderr", err):
+        with (
+            mock.patch.object(sys, "argv", ["run_legacy_tests.py", *argv]),
+            mock.patch.object(sys, "stderr", err),
+        ):
             return rlt.main(), err.getvalue()
 
     def test_record_is_refused(self):
@@ -3802,8 +4069,13 @@ class WasmOptions(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as d:
             lst = Path(d) / "slice.list"
-            lst.write_text("# kinds\nverification/v1\ncorpus/slice/s1  # a comment\nverification/v2\n", encoding="utf-8")
-            self.assertEqual(wasm_slice.split(lst), {"verification": ["v1", "v2"], "corpus": ["slice/s1"]})
+            lst.write_text(
+                "# kinds\nverification/v1\ncorpus/slice/s1  # a comment\nverification/v2\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                wasm_slice.split(lst), {"verification": ["v1", "v2"], "corpus": ["slice/s1"]}
+            )
             lst.write_text("upstream/x\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not verification/<name> or corpus"):
                 wasm_slice.split(lst)

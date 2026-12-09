@@ -111,9 +111,7 @@ class CopyTest(unittest.TestCase):
             a=b"# why\nfile: internal/c/libqb.cpp\n--- old\nint x;\n--- new\nint y;\nint z;\n--- end\n"
         )
         self.assertEqual(self.run_tool(edits=edits), 0)
-        self.assertEqual(
-            (self.dest / "internal/c/libqb.cpp").read_bytes(), b"int y;\r\nint z;\r\n"
-        )
+        self.assertEqual((self.dest / "internal/c/libqb.cpp").read_bytes(), b"int y;\r\nint z;\r\n")
         self.assertIn("tools/libqb/edits/a.edit", (self.dest / "SOURCE.md").read_text("utf-8"))
         self.assertEqual(self.run_tool("--check", edits=edits), 0)
         # Without the edit the file differs from the commit's.

@@ -81,7 +81,7 @@ def copy_tracked(repo, folder, dest):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(repo / rel, target)
         data = (repo / rel).read_bytes()
-        digest.update(f"{rel}\0{len(data)}\0".encode("utf-8"))
+        digest.update(f"{rel}\0{len(data)}\0".encode())
         digest.update(data)
     return len(files), digest.hexdigest()[:16]
 
@@ -182,7 +182,9 @@ def notice(crates, dirs, overrides):
     return "".join(parts)
 
 
-def stage(repo, out, binary, licence_out, overrides=OVERRIDES, crates=None, dirs=None, target="win32-x64"):
+def stage(
+    repo, out, binary, licence_out, overrides=OVERRIDES, crates=None, dirs=None, target="win32-x64"
+):
     """Writes the bundle into `out`: the binary, the tracked files of libqb with their id, and the
     notices; copies the repository's license to `licence_out`. Returns the number of libqb files."""
     if not binary.is_file():

@@ -105,6 +105,21 @@ pub fn text_of(text: &[u8], utf8: bool) -> Result<Vec<u8>, BadChar> {
     Ok(out)
 }
 
+/// The UTF-8 bytes of the code page 437 text `text` (OpenSpec change `utf8-strings`, design D3): a byte above 127
+/// becomes the UTF-8 of its code page 437 character ([`char_of`]), and a byte below 128 stays, a control byte too.
+/// A string literal of a code page 437 file in a UTF-8 program holds these bytes.
+pub fn utf8_of(text: &[u8]) -> Vec<u8> {
+    if text.is_ascii() {
+        return text.to_vec();
+    }
+    let mut out = Vec::with_capacity(text.len() * 2);
+    let mut buf = [0u8; 4];
+    for &b in text {
+        out.extend_from_slice(char_of(b).encode_utf8(&mut buf).as_bytes());
+    }
+    out
+}
+
 /// The offset of the first byte of `bytes` that does not start a valid UTF-8 character, or `None` when all of
 /// `bytes` is UTF-8.
 pub fn first_bad_utf8(bytes: &[u8]) -> Option<usize> {
@@ -177,6 +192,24 @@ mod tests {
         assert_eq!(first_bad_utf8(b"ab\xC4cd"), Some(2));
         assert_eq!(first_bad_utf8("é".as_bytes()), None);
         assert_eq!(next_char(b"\xED\xA0\x80"), None, "a surrogate is not UTF-8");
+    }
+
+    /// `utf8_of` for the bytes 0 to 255 (spec `language/unicode-strings`, "Text of a code page 437 file in a UTF-8
+    /// program"): below 128 the byte itself, above it the UTF-8 of its character, which `text_of` takes back.
+    #[test]
+    fn utf8_of_every_byte() {
+        for b in 0..=255u8 {
+            let out = utf8_of(&[b]);
+            if b < 128 {
+                assert_eq!(out, [b], "byte {b}");
+            } else {
+                assert_eq!(out, char_of(b).to_string().into_bytes(), "byte {b}");
+                assert!((2..=3).contains(&out.len()), "byte {b}");
+            }
+            assert_eq!(text_of(&out, true), Ok(vec![b]), "byte {b}");
+        }
+        assert_eq!(utf8_of(b"\xC4"), "─".as_bytes());
+        assert_eq!(utf8_of(b"a\x03\x82"), "a\u{3}é".as_bytes());
     }
 
     #[test]

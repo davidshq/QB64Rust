@@ -49,7 +49,7 @@ TARGET_ALLOWED = ("scratch", "check")
 # argument of an inline script or an editing command. Bash's tool collapses "\\" to "\", and
 # Python then reads "\1", "\v" or "\r" as control characters. Each is looked for in one command
 # of a pipeline or list (`segments`), with the backslash in that same command.
-HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.S | re.M)
+HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n(.*?)^\s*\2\s*$", re.DOTALL | re.MULTILINE)
 # An inline script (`python -c`, `python -Ic`, `perl -e`), or a command that makes text (`printf`, `echo -e`).
 INLINE_TEXT = re.compile(
     r"\b(?:python3?|py|perl|ruby|node)(?:\.exe)?(?:\s+-[A-Za-z0-9.]+)*?\s+-[A-Za-z]*[ce]\b"

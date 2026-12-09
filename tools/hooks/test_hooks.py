@@ -56,10 +56,15 @@ class Staging(unittest.TestCase):
     def run_main(self, tool: str, cmd: str) -> tuple[int, str]:
         """Runs the hook on a command; returns its exit code and what it wrote to stdout."""
         out = io.StringIO()
-        with mock.patch.object(guard_tool, "read_input", return_value={
-                "tool_name": tool, "tool_input": {"command": cmd}}), \
-                mock.patch.object(guard_tool, "tracked", return_value=False), \
-                mock.patch.object(sys, "stdout", out):
+        with (
+            mock.patch.object(
+                guard_tool,
+                "read_input",
+                return_value={"tool_name": tool, "tool_input": {"command": cmd}},
+            ),
+            mock.patch.object(guard_tool, "tracked", return_value=False),
+            mock.patch.object(sys, "stdout", out),
+        ):
             return guard_tool.main(), out.getvalue()
 
     def test_main_asks_the_user(self):
@@ -173,7 +178,7 @@ class Backslashes(unittest.TestCase):
             "cat > a.py <<'EOF'\nprint('no backslash here')\nEOF",
             'grep -n "a\\|b" docs/x.md',
             "python -I tools/play/sessions.py tests/scripts/*.keys",
-            "python -I -c \"print(1 + 1)\"",
+            'python -I -c "print(1 + 1)"',
             "sed -n 1,40p docs/STATUS.md",
             # Refused on 2026-11-09 before sed and awk counted only when they write: a read-only pipeline.
             'grep -rn "a\\|b" crates | grep -v "fn \\|///" ; echo ---; sed -n 1315,1340p f.rs',
@@ -188,8 +193,14 @@ class Backslashes(unittest.TestCase):
 
     def test_powershell_not_checked(self):
         # PowerShell takes a backslash as a plain character; only Bash collapses them.
-        with mock.patch.object(guard_tool, "read_input", return_value={
-                "tool_name": "PowerShell", "tool_input": {"command": "Get-Content study\\02.md"}}):
+        with mock.patch.object(
+            guard_tool,
+            "read_input",
+            return_value={
+                "tool_name": "PowerShell",
+                "tool_input": {"command": "Get-Content study\\02.md"},
+            },
+        ):
             self.assertEqual(guard_tool.main(), 0)
 
 

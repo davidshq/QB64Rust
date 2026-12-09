@@ -511,6 +511,19 @@ pub fn heap_member(types: &[UserType], t: Ty) -> Option<(String, Ty)> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TypeId(pub u32);
 
+/// What an [`ExprKind::Text`] asks of a string's characters (OpenSpec change `utf8-strings`, design D4). Each
+/// reads the string by the program's string encoding: in a UTF-8 program a character is what the bytes encode, a
+/// byte that is part of no character being one character, U+FFFD; in a code page 437 program each byte is one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextOp {
+    /// The number of characters of the string, a `LONG`.
+    Count,
+    /// The code point of the character that starts at the byte position `at` (1 for the first byte), a `LONG`.
+    Code,
+    /// The number of bytes of the character that starts at `at`, a `LONG`.
+    Length,
+}
+
 /// What an [`ExprKind::EnumLookup`] asks of an enum's members (spec `language/enums`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EnumOp {
@@ -1336,6 +1349,9 @@ impl Expr {
             ExprKind::Convert { from, .. }
             | ExprKind::Unary { operand: from, .. }
             | ExprKind::EnumLookup { arg: from, .. } => from.calls_procedure(),
+            ExprKind::Text { text, at, .. } => {
+                text.calls_procedure() || at.as_deref().is_some_and(Expr::calls_procedure)
+            }
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 lhs.calls_procedure() || rhs.calls_procedure()
             }
@@ -1442,6 +1458,14 @@ pub enum ExprKind {
         id: EnumId,
         op: EnumOp,
         arg: Box<Expr>,
+    },
+    /// A question about the characters of the string `text` (OpenSpec change `utf8-strings`, design D4): the
+    /// loop over a string's characters. `at` is the byte position of [`TextOp::Code`] and [`TextOp::Length`], a
+    /// `LONG`; none for [`TextOp::Count`]. Typed `LONG`; raises no error.
+    Text {
+        op: TextOp,
+        text: Box<Expr>,
+        at: Option<Box<Expr>>,
     },
     /// A comparison (`op` is one of the six) of two strings, byte by byte: -1 or 0, typed LONG.
     StrCompare {
@@ -2124,6 +2148,11 @@ pub struct Program {
     /// The platform the program is checked for. `sema` reads one thing from it, the size of a pointer
     /// ([`Program::pointer_bytes`], design D1 of `wasm-pointer-width`); what a platform lacks is `target.rs`.
     pub platform: qb64rust_base::Platform,
+    /// What the program's strings hold (OpenSpec change `utf8-strings`, design D2): the code generator reads it
+    /// for [`ExprKind::Text`].
+    pub strings: qb64rust_base::StringEncoding,
+    /// The helper headers of the standard modules the program imports, by name (design D6 of `utf8-strings`).
+    pub helpers: Vec<&'static str>,
 }
 
 /// A module's name or an alias of it, the symbol [`SymbolKind::Module`] (OpenSpec change `modules`, design D10).

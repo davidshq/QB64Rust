@@ -13,10 +13,11 @@ from __future__ import annotations
 import io
 import json
 import tempfile
-import value_trace as tr
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+
+import value_trace as tr
 
 SOURCE = b"a = 1\r\nfill grid()\r\n"
 INCLUDED = b"b = 2\r\n"

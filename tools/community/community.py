@@ -71,8 +71,12 @@ def safe_relative(path: str) -> bool:
     """Whether the path is relative and stays inside the clone: no drive, no backslash, no empty,
     `.`, `..` or `.git` part."""
     parts = path.replace("\\", "/").split("/")
-    return bool(path) and "\\" not in path and not path.startswith("/") and ":" not in path and all(
-        p not in ("", ".", "..") and p.lower() != ".git" for p in parts
+    return (
+        bool(path)
+        and "\\" not in path
+        and not path.startswith("/")
+        and ":" not in path
+        and all(p not in ("", ".", "..") and p.lower() != ".git" for p in parts)
     )
 
 
@@ -94,7 +98,9 @@ def load_manifest(path: Path = MANIFEST) -> list[Repo]:
             if not safe_relative(sub_path):
                 raise ToolError(f"manifest: {name}: unsafe submodule path {sub_path!r}")
             if not SHA1.match(sub.get("commit", "")) or not sub.get("url"):
-                raise ToolError(f"manifest: {name}: submodule {sub_path} needs a url and a full commit")
+                raise ToolError(
+                    f"manifest: {name}: submodule {sub_path} needs a url and a full commit"
+                )
             subs[sub_path] = (sub["url"], sub["commit"])
         repos.append(
             Repo(
@@ -148,7 +154,12 @@ def sanitize(text: str, clone: Path | None, limit: int = ERROR_LIMIT) -> str:
     as <path>, cut to `limit` characters."""
     text = clean(text)
     if clone is not None:
-        for form in {str(clone), clone.as_posix(), str(clone.resolve()), clone.resolve().as_posix()}:
+        for form in {
+            str(clone),
+            clone.as_posix(),
+            str(clone.resolve()),
+            clone.resolve().as_posix(),
+        }:
             text = re.sub(re.escape(form) + r"[\\/]?", "", text, flags=re.IGNORECASE)
     text = WIN_PATH.sub("<path>", text)
     text = POSIX_PATH.sub(r"\1<path>", text)
@@ -163,7 +174,9 @@ def git_version(text: str | None = None) -> tuple[int, ...]:
     be read."""
     if text is None:
         try:
-            text = subprocess.run(["git", "--version"], capture_output=True, text=True, check=True).stdout
+            text = subprocess.run(
+                ["git", "--version"], capture_output=True, text=True, check=True
+            ).stdout
         except (OSError, subprocess.CalledProcessError) as e:
             raise ToolError(f"cannot run git: {e}") from e
     m = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
@@ -177,7 +190,9 @@ def require_git(text: str | None = None) -> None:
     v = git_version(text)
     if v < MIN_GIT:
         need = ".".join(str(n) for n in MIN_GIT)
-        raise ToolError(f"git {need} or newer is needed (CVE-2024-32002); found {'.'.join(str(n) for n in v)}")
+        raise ToolError(
+            f"git {need} or newer is needed (CVE-2024-32002); found {'.'.join(str(n) for n in v)}"
+        )
 
 
 class Git:
@@ -207,12 +222,19 @@ class Git:
         r = subprocess.run(self.command(*args, cwd=cwd), capture_output=True, env=self.env)
         if r.returncode != 0:
             err = r.stderr.decode("utf-8", "replace").strip().splitlines()
-            raise ToolError(f"git {args[0]} failed: {sanitize(err[-1] if err else 'no message', None, 300)}")
+            raise ToolError(
+                f"git {args[0]} failed: {sanitize(err[-1] if err else 'no message', None, 300)}"
+            )
         return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
     def ok(self, *args: str, cwd: Path | None = None) -> bool:
         """Whether a git command succeeds."""
-        return subprocess.run(self.command(*args, cwd=cwd), capture_output=True, env=self.env).returncode == 0
+        return (
+            subprocess.run(
+                self.command(*args, cwd=cwd), capture_output=True, env=self.env
+            ).returncode
+            == 0
+        )
 
 
 def head_of(git: Git, folder: Path) -> str | None:
@@ -330,7 +352,10 @@ def clone_problem(git: Git, repo: Repo, root: Path, heads: dict[str, str]) -> st
     dest = root / repo.name
     if not dest.is_dir():
         return "is missing"
-    pins = {repo.name: repo.commit, **{f"{repo.name}/{p}": c for p, (_u, c) in repo.submodules.items()}}
+    pins = {
+        repo.name: repo.commit,
+        **{f"{repo.name}/{p}": c for p, (_u, c) in repo.submodules.items()},
+    }
     for key, pin in pins.items():
         folder = root / key
         have = head_of(git, folder) if (folder / ".git").exists() else heads.get(key)
@@ -392,7 +417,9 @@ def read_head_of_file(path: Path, limit: int = 1 << 20) -> str:
         return ""
 
 
-def check_program(qb: list[str], clone: Path, rel: str, include: Path | None, scratch: Path, timeout: float) -> dict:
+def check_program(
+    qb: list[str], clone: Path, rel: str, include: Path | None, scratch: Path, timeout: float
+) -> dict:
     """Check one program. It runs from the scratch folder, with the program's absolute path: `$INCLUDE` is
     relative to the including file, and nothing of the clone is the working directory."""
     started = time.monotonic()
@@ -403,7 +430,9 @@ def check_program(qb: list[str], clone: Path, rel: str, include: Path | None, sc
     error: str | None
     with open(out_path, "wb") as so, open(err_path, "wb") as se:
         try:
-            r = subprocess.run(cmd, stdout=so, stderr=se, stdin=subprocess.DEVNULL, cwd=scratch, timeout=timeout)
+            r = subprocess.run(
+                cmd, stdout=so, stderr=se, stdin=subprocess.DEVNULL, cwd=scratch, timeout=timeout
+            )
             rc = r.returncode
             error = first_error(rc, read_head_of_file(out_path), read_head_of_file(err_path))
         except subprocess.TimeoutExpired:
@@ -420,7 +449,9 @@ def check_program(qb: list[str], clone: Path, rel: str, include: Path | None, sc
     }
 
 
-def run_checks(qb: list[str], repos: list[Repo], root: Path, jobs: int, timeout: float) -> list[dict]:
+def run_checks(
+    qb: list[str], repos: list[Repo], root: Path, jobs: int, timeout: float
+) -> list[dict]:
     """Checks every program of the clones, side by side in `jobs` threads; returns one result for
     each."""
     work = []  # (repo, rel)
@@ -492,7 +523,9 @@ def judge(results: list[dict], listed: list[str], names: set[str]) -> Verdict:
     """The verdict on the results, for the listed programs of the named repositories."""
     by_program = {r["program"]: r for r in results}
     in_scope = [p for p in listed if p.split("/", 1)[0] in names]
-    regressions = [by_program[p] for p in in_scope if p in by_program and not by_program[p]["passed"]]
+    regressions = [
+        by_program[p] for p in in_scope if p in by_program and not by_program[p]["passed"]
+    ]
     missing = [p for p in in_scope if p not in by_program]
     listed_set = set(listed)
     new = sorted(r["program"] for r in results if r["passed"] and r["program"] not in listed_set)
@@ -507,7 +540,9 @@ def report(v: Verdict, total_listed: int) -> None:
     for p in v.missing:
         print(f"MISSING {clean(p)} (on the pass list, not in the clone)")
     if v.new_passes:
-        print(f"NEW {len(v.new_passes)} programs pass and are not on the pass list (check --update-list adds them):")
+        print(
+            f"NEW {len(v.new_passes)} programs pass and are not on the pass list (check --update-list adds them):"
+        )
         for p in v.new_passes[:LIST_SHOWN]:
             print(f"  {clean(p)}")
         if len(v.new_passes) > LIST_SHOWN:
@@ -562,7 +597,16 @@ RISKY_EXT = {
     ".js", ".zip", ".7z", ".rar", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".cab", ".iso", ".img", ".vhd", ".dmg",
     ".deb", ".rpm", ".apk",
 }  # fmt: skip
-MAGIC = (b"MZ", b"\x7fELF", b"PK\x03\x04", b"7z\xbc\xaf", b"Rar!", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"#!")
+MAGIC = (
+    b"MZ",
+    b"\x7fELF",
+    b"PK\x03\x04",
+    b"7z\xbc\xaf",
+    b"Rar!",
+    b"\xcf\xfa\xed\xfe",
+    b"\xca\xfe\xba\xbe",
+    b"#!",
+)
 RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$", re.IGNORECASE)
 RISKY_FOLDERS = {".vscode", ".devcontainer"}
 
@@ -571,22 +615,40 @@ def odd_windows_name(path: str) -> bool:
     """Whether a part of the path is `..`, a name Windows reserves, ends in a dot or space, or holds
     a character Windows forbids."""
     for part in path.split("/"):
-        if part == ".." or RESERVED.match(part) or part.endswith((".", " ")) or any(c in part for c in ':*?"<>|\\'):
+        if (
+            part == ".."
+            or RESERVED.match(part)
+            or part.endswith((".", " "))
+            or any(c in part for c in ':*?"<>|\\')
+        ):
             return True
     return False
 
 
-def audit_repo(git: Git, repo: Repo, root: Path, since: str | None = None, big: int = BIG_FILE) -> list[tuple[str, str]]:
+def audit_repo(
+    git: Git, repo: Repo, root: Path, since: str | None = None, big: int = BIG_FILE
+) -> list[tuple[str, str]]:
     """The files of a clone a person should read before trusting its pin, as (category, detail):
     programs and scripts, symlinks, submodules, large files, odd names and folders that can run
     commands."""
     dest = root / repo.name
     have = head_of(git, dest)
     if have != repo.commit:
-        raise ToolError(f"clone {repo.name} is not at its pin; run: python tools/community/community.py fetch --only {repo.name}")
+        raise ToolError(
+            f"clone {repo.name} is not at its pin; run: python tools/community/community.py fetch --only {repo.name}"
+        )
     changed: set[str] | None = None
     if since:
-        raw = git.run("diff", "--name-only", "-z", "--diff-filter=ACMRT", "--no-renames", since, "HEAD", cwd=dest)
+        raw = git.run(
+            "diff",
+            "--name-only",
+            "-z",
+            "--diff-filter=ACMRT",
+            "--no-renames",
+            since,
+            "HEAD",
+            cwd=dest,
+        )
         changed = {p for p in raw.split("\0") if p}
     listing = git.run("ls-tree", "-r", "-z", "--long", "HEAD", cwd=dest)
     items: set[tuple[str, str]] = set()
@@ -597,7 +659,7 @@ def audit_repo(git: Git, repo: Repo, root: Path, since: str | None = None, big: 
         meta, path = entry.split("\t", 1)
         if changed is not None and path not in changed:
             continue
-        mode, kind, sha, size = (meta.split() + ["", "", "", ""])[:4]
+        mode, _kind, sha, size = (meta.split() + ["", "", "", ""])[:4]
         shown = clean(path)
         if mode == "160000":
             url = repo.submodules.get(path, ("NOT IN THE MANIFEST", ""))[0]
@@ -668,24 +730,42 @@ def cmd_heads(args, repos: list[Repo]) -> int:
 
 def parser() -> argparse.ArgumentParser:
     """The command-line parser and its subcommands."""
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--root", help="the folder of the clones (default: QB64RUST_COMMUNITY, or ../community)")
-    p.add_argument("--manifest", default=str(MANIFEST), help="the manifest (default: tests/community/repos.toml)")
+    p = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    p.add_argument(
+        "--root", help="the folder of the clones (default: QB64RUST_COMMUNITY, or ../community)"
+    )
+    p.add_argument(
+        "--manifest",
+        default=str(MANIFEST),
+        help="the manifest (default: tests/community/repos.toml)",
+    )
     sub = p.add_subparsers(dest="command", required=True)
-    f = sub.add_parser("fetch", help="clone or move each repository to its pinned commit (uses the network)")
+    f = sub.add_parser(
+        "fetch", help="clone or move each repository to its pinned commit (uses the network)"
+    )
     f.add_argument("--only", action="append", help="a repository's name (repeatable)")
-    a = sub.add_parser("audit", help="list the files of a clone that a person should read before trusting a pin")
+    a = sub.add_parser(
+        "audit", help="list the files of a clone that a person should read before trusting a pin"
+    )
     a.add_argument("--only", action="append")
     a.add_argument("--since", help="only what changed since this commit")
-    c = sub.add_parser("check", help="run the front end over every .bas file and hold the result to the pass list")
+    c = sub.add_parser(
+        "check", help="run the front end over every .bas file and hold the result to the pass list"
+    )
     c.add_argument("--only", action="append")
-    c.add_argument("--update-list", action="store_true", help="add the programs that pass and are not listed")
+    c.add_argument(
+        "--update-list", action="store_true", help="add the programs that pass and are not listed"
+    )
     c.add_argument("--jobs", type=int, default=8)
     c.add_argument("--timeout", type=float, default=TIMEOUT)
     c.add_argument("--qb64rust", default=str(EXE))
     c.add_argument("--list", default=str(PASS_LIST))
     c.add_argument("--results", default=str(RESULTS))
-    c.add_argument("--from-results", help="judge a results.json that an earlier run wrote; run nothing")
+    c.add_argument(
+        "--from-results", help="judge a results.json that an earlier run wrote; run nothing"
+    )
     sub.add_parser("heads", help="write and print heads.txt, the commit each clone is at")
     return p
 

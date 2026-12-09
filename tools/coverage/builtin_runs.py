@@ -37,8 +37,8 @@ LIST = REPO / "tests" / "never_run.list"
 TABLE = REPO / "crates" / "sema" / "src" / "builtins.rs"
 # A row of SUPPORTED or STATEMENTS, and the line of OWN_NODE (crates/driver/tests/it/inputs.rs holds the source to
 # these forms).
-ROW = re.compile(r'^\s*\("([A-Z_$0-9]+)", (?:Rule|StmtRule)::', re.M)
-OWN_NODE = re.compile(r"^pub const OWN_NODE: &\[&str\] = &\[(.*)\];$", re.M)
+ROW = re.compile(r'^\s*\("([A-Z_$0-9]+)", (?:Rule|StmtRule)::', re.MULTILINE)
+OWN_NODE = re.compile(r"^pub const OWN_NODE: &\[&str\] = &\[(.*)\];$", re.MULTILINE)
 REASONS = ("desktop", "printer", "keyboard", "person", "compiler", "sandbox")
 # How many programs a line of the report names before "and N more".
 SHOWN = 5
@@ -84,8 +84,10 @@ def some(programs: set[str]) -> str:
 def report(b: Builtins) -> str:
     """The summary line and one line for each built-in that did not run."""
     lines = [
-        f"{b.records} record(s) of {len(b.programs)} program(s); {len(b.count)} built-in(s) named, "
-        f"{len(b.count) - len(b.not_run())} run, {len(b.not_run())} not run"
+        (
+            f"{b.records} record(s) of {len(b.programs)} program(s); {len(b.count)} built-in(s) named, "
+            f"{len(b.count) - len(b.not_run())} run, {len(b.not_run())} not run"
+        )
     ]
     for name in b.not_run():
         lines.append(f"  not run: {name} (held by {some(b.held[name])})")
@@ -154,11 +156,17 @@ def check(b: Builtins, path: Path, table: set[str]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     """Merges the counts files and prints the report; with `--check`, holds the result to the list
     of built-ins that are never run."""
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("counts", nargs="+", type=Path, help="counts files (QB64RUST_COVERAGE) to merge")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "counts", nargs="+", type=Path, help="counts files (QB64RUST_COVERAGE) to merge"
+    )
     ap.add_argument("--check", action="store_true", help="hold the counts to the list")
     ap.add_argument("--list", type=Path, default=LIST, help="the list (default: %(default)s)")
-    ap.add_argument("--table", type=Path, default=TABLE, help="sema's tables (default: %(default)s)")
+    ap.add_argument(
+        "--table", type=Path, default=TABLE, help="sema's tables (default: %(default)s)"
+    )
     args = ap.parse_args(argv)
     b = Builtins()
     try:

@@ -93,6 +93,7 @@ pub(crate) fn parse_tree_with(
         op_dot: None,
         extensions: inc.map.project_extensions(file),
         took_statement: false,
+        strings_line: None,
         first_statement: false,
         past_head: false,
         module_line: None,
@@ -182,6 +183,8 @@ pub(crate) struct Parser<'a, 'h> {
     /// The file has had a statement: a `$EXTENSIONS` line may no longer stand. Blank lines, comments and
     /// metacommand lines do not count.
     took_statement: bool,
+    /// The file's first good `$STRINGS` line: what it names, and where (design D2 of `utf8-strings`).
+    strings_line: Option<(qb64rust_base::StringEncoding, Span)>,
     /// The statement being parsed is the file's first (`MODULE` must be).
     first_statement: bool,
     /// The file has had a statement other than `MODULE`, `EXPORT` and `IMPORT`: its head is over, and

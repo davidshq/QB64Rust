@@ -45,7 +45,11 @@ VERSION = r"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"
 PLATFORMS = {
     "win-x64": (re.compile(rf"^qb64rust-win-x64-{VERSION}\.zip$"), "qb64rust.exe", "{}.zip"),
     "linux-x64": (re.compile(rf"^qb64rust-linux-x64-{VERSION}\.tar\.gz$"), "qb64rust", "{}.tar.gz"),
-    "macos-arm64": (re.compile(rf"^qb64rust-macos-arm64-{VERSION}\.tar\.gz$"), "qb64rust", "{}.tar.gz"),
+    "macos-arm64": (
+        re.compile(rf"^qb64rust-macos-arm64-{VERSION}\.tar\.gz$"),
+        "qb64rust",
+        "{}.tar.gz",
+    ),
 }
 # The line MANUAL.md must hold for the macOS download (spec compiler/download, "The manual names the step").
 QUARANTINE_LINE = "xattr -dr com.apple.quarantine qb64rust-<version>"
@@ -164,8 +168,10 @@ def check_names(file_name, names, modes=None):
     platform, version = platform_of(file_name)
     if platform is None:
         return [
-            f"{file_name} is not named qb64rust-win-x64-<version>.zip, qb64rust-linux-x64-<version>.tar.gz or "
-            "qb64rust-macos-arm64-<version>.tar.gz"
+            (
+                f"{file_name} is not named qb64rust-win-x64-<version>.zip, qb64rust-linux-x64-<version>.tar.gz or "
+                "qb64rust-macos-arm64-<version>.tar.gz"
+            )
         ]
     top = top_folder(version)
     required = [binary_name(platform), *COMMON]
@@ -174,9 +180,11 @@ def check_names(file_name, names, modes=None):
     for n in sorted(names):
         lower = n.lower()
         folders = lower.split("/")[:-1]
-        if lower.endswith(FORBIDDEN_SUFFIXES) or (platform != "win-x64" and lower.endswith(".exe")):
-            problems.append(f"must not be packaged: {n}")
-        elif any(f in folders for f in FORBIDDEN_FOLDERS):
+        if (
+            lower.endswith(FORBIDDEN_SUFFIXES)
+            or (platform != "win-x64" and lower.endswith(".exe"))
+            or any(f in folders for f in FORBIDDEN_FOLDERS)
+        ):
             problems.append(f"must not be packaged: {n}")
     binary = f"{top}/{binary_name(platform)}"
     if modes is not None and binary in modes and modes[binary] & 0o111 != 0o111:
@@ -191,7 +199,9 @@ def toolchain_packages(rust):
     if table is None:
         return []
     lines = []
-    for row in re.finditer(r'\(\s*&\[[^\]]*\],\s*"([^"]+)",\s*&\[([^\]]*)\],?\s*\)', table.group(1)):
+    for row in re.finditer(
+        r'\(\s*&\[[^\]]*\],\s*"([^"]+)",\s*&\[([^\]]*)\],?\s*\)', table.group(1)
+    ):
         packages = re.findall(r'"([^"]+)"', row.group(2))
         lines.append(f"{row.group(1)} {' '.join(packages)}")
     return lines
@@ -204,7 +214,11 @@ def manual_problems(manual, rust):
     if not wanted:
         return ["no PACKAGES table in crates/driver/src/toolchain.rs"]
     have = {line.strip() for line in manual.splitlines()}
-    return [f"MANUAL.md lacks the install line of toolchain.rs: {line}" for line in wanted if line not in have]
+    return [
+        f"MANUAL.md lacks the install line of toolchain.rs: {line}"
+        for line in wanted
+        if line not in have
+    ]
 
 
 def macos_manual_problems(manual):

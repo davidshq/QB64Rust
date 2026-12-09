@@ -75,7 +75,9 @@ class FakeBundle(unittest.TestCase):
         binary = members["qb64rust-0.4.0/qb64rust"]
         self.assertEqual(binary.mode, 0o755)
         self.assertEqual(members["qb64rust-0.4.0/MANUAL.md"].mode, 0o644)
-        self.assertTrue(all((m.uid, m.gid, m.uname, m.gname) == (0, 0, "", "") for m in members.values()))
+        self.assertTrue(
+            all((m.uid, m.gid, m.uname, m.gname) == (0, 0, "", "") for m in members.values())
+        )
         modes = {n: m.mode for n, m in members.items()}
         self.assertEqual(pz.check_names(path.name, set(members), modes), [])
 
@@ -98,7 +100,9 @@ class FakeBundle(unittest.TestCase):
             pz.check_names(name, names | {f"{top}/qb64rust.exe"}),
             [f"must not be packaged: {top}/qb64rust.exe"],
         )
-        self.assertEqual(pz.check_names(name, names - {f"{top}/qb64rust"}), [f"missing: {top}/qb64rust"])
+        self.assertEqual(
+            pz.check_names(name, names - {f"{top}/qb64rust"}), [f"missing: {top}/qb64rust"]
+        )
 
     def test_macos_layout_and_check(self):
         # Spec compiler/download, "Listing the macOS download" (task 8.1 of m8-macos): as Linux's, with its own name.
@@ -167,7 +171,9 @@ class LinuxPackagesInTheManual(unittest.TestCase):
 
     def setUp(self):
         self.manual = (pz.REPO / "docs" / "MANUAL.md").read_text(encoding="utf-8")
-        self.rust = (pz.REPO / "crates" / "driver" / "src" / "toolchain.rs").read_text(encoding="utf-8")
+        self.rust = (pz.REPO / "crates" / "driver" / "src" / "toolchain.rs").read_text(
+            encoding="utf-8"
+        )
 
     def test_the_manual_names_the_table(self):
         lines = pz.toolchain_packages(self.rust)
@@ -183,7 +189,10 @@ class LinuxPackagesInTheManual(unittest.TestCase):
     def test_a_changed_line_fails(self):
         apt = pz.toolchain_packages(self.rust)[0]
         changed = self.manual.replace(apt, apt.replace(" libasound2-dev", ""))
-        self.assertEqual(pz.manual_problems(changed, self.rust), [f"MANUAL.md lacks the install line of toolchain.rs: {apt}"])
+        self.assertEqual(
+            pz.manual_problems(changed, self.rust),
+            [f"MANUAL.md lacks the install line of toolchain.rs: {apt}"],
+        )
 
 
 def usage_text():

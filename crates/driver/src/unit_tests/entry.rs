@@ -29,7 +29,9 @@ pub fn entry_path(test_file: &Path) -> PathBuf {
 pub struct Imports {
     /// Each line's number in the test file and its text, from the line's start to the statement's end, so that a
     /// column on the entry point's line is the column on the test file's. The head's `$EXTENSIONS` lines are among
-    /// them, copied and not removed: the entry point's switches are its own (spec `compiler/extensions`).
+    /// them, copied and not removed: the entry point's switches are its own (spec `compiler/extensions`). A
+    /// `$STRINGS` line is among them too, and removed, since only the main file may hold it (OpenSpec change
+    /// `utf8-strings`).
     pub lines: Vec<(u32, Vec<u8>)>,
     /// The test file with those statements written over with spaces: its lines and columns stay as they were.
     pub rest: Vec<u8>,
@@ -70,6 +72,9 @@ pub fn split_imports(bytes: &[u8], extensions: qb64rust_base::extensions::Extens
                 let text = &bytes[span.start as usize..span.end as usize];
                 if text.len() >= 11 && text[..11].eq_ignore_ascii_case(b"$EXTENSIONS") {
                     take(&mut out, span, false);
+                } else if qb64rust_syntax::strings::is_strings_line(text.trim_ascii()) {
+                    // A `$STRINGS` line stands only in the main file, the entry point: it moves there.
+                    take(&mut out, span, true);
                 }
             }
             SyntaxKind::MetaCommentStmt
@@ -160,6 +165,16 @@ mod tests {
         assert!(entry.starts_with(
             b"$EXTENSIONS:MODULES\n  IMPORT Words FROM \"../lib/words.bm\"\nIMPORT Tidy FROM Words\n$CONSOLE:ONLY\n"
         ));
+    }
+
+    /// OpenSpec change `utf8-strings`: a test file's `$STRINGS` line moves to the entry point, the main file.
+    #[test]
+    fn the_strings_line_moves_to_the_entry_point() {
+        let src = "$STRINGS:UTF8\nSUB TestA\nEND SUB\n";
+        let imports = split_imports(src.as_bytes(), Extensions::OFF);
+        assert_eq!(imports.lines, [(1, b"$STRINGS:UTF8".to_vec())]);
+        assert_eq!(imports.rest, b"             \nSUB TestA\nEND SUB\n");
+        assert!(entry_point("a_test.bas", &[], &imports).starts_with(b"$STRINGS:UTF8\n$CONSOLE:ONLY\n"));
     }
 
     #[test]

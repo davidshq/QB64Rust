@@ -113,7 +113,9 @@ class ReleaseNotes(unittest.TestCase):
     def test_notes_end_with_the_assets_paragraph(self):
         notes = cv.release_notes("New things.\n", "New commands.\n")
         self.assertTrue(
-            notes.startswith("## The compiler\n\nNew things.\n\n## The VS Code extension\n\nNew commands.\n\n")
+            notes.startswith(
+                "## The compiler\n\nNew things.\n\n## The VS Code extension\n\nNew commands.\n\n"
+            )
         )
         self.assertTrue(notes.endswith(cv.ASSETS_PARAGRAPH))
         self.assertIn("MANUAL.md", cv.ASSETS_PARAGRAPH)

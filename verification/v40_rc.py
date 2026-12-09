@@ -66,9 +66,7 @@ def main() -> int:
     """Records the resource files of each named program, or of every v40_*.bas, holding the clone's
     lock meanwhile."""
     names = sys.argv[1:]
-    programs = (
-        [HERE / f"{n}.bas" for n in names] if names else sorted(HERE.glob("v40_*.bas"))
-    )
+    programs = [HERE / f"{n}.bas" for n in names] if names else sorted(HERE.glob("v40_*.bas"))
     OUT.mkdir(exist_ok=True)
     _lock = lock_clone(wait=True)  # held until the process ends
     for bas in programs:

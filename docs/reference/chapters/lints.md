@@ -14,8 +14,8 @@ warning: the compiler prints it only with `-w`, and the editor shows it. It neve
 the exit status, and never changes the program that is built.
 <!-- src: compiler/lints "When lints run" -->
 
-Each lint has a code. Five of QB64Rust's own ten warn only about the file being compiled, not about a file it
-includes with `$INCLUDE`; `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction` and `sets-clock` are given for any file. QB64pe's four are given wherever QB64pe gives
+Each lint has a code. Five of QB64Rust's own twelve warn only about the file being compiled, not about a file it
+includes with `$INCLUDE`; `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127` and `hides-standard-module` are given for any file. QB64pe's four are given wherever QB64pe gives
 them, included files too.
 <!-- src: compiler/lints "Codes"; compiler/lints "Only the file being compiled" -->
 
@@ -33,8 +33,10 @@ them, included files too.
 | `never-set` | "`n` is never set, so it is always 0", once, at the first read of a variable of a SUB or FUNCTION that nothing sets. It goes on with "is the shared array `n()` meant?" when a `DIM SHARED` array has the name. Not for a parameter, an array, a fixed-length string or a record |
 | `single-fraction` | "`s!` is a SINGLE set to .3 on line 4, which a SINGLE cannot hold exactly: this product, rounded to an integer, can differ from the same product with .3 written out, which is a DOUBLE; …", where the variable is a factor of a product stored in an integer. `.5`, which a SINGLE holds exactly, is not reported, nor is a variable that an assignment computes with an operator or that a `FOR` counts |
 | `sets-clock` | "`TIME$ =` does nothing in QB64: it does not change the computer's clock, so `TIME$` and `TIMER` still give the computer's time. To time something, keep `TIMER` in a variable and subtract", and the same for `DATE$ =`, at each statement that sets the clock. In QB 4.5 it set the computer's clock; QB64pe builds it to do nothing, with no message ([DATE$](../entries/date-str.md), [TIME$](../entries/time-str.md)) |
+| `chr-above-127` | "`CHR$(196)` is one byte, which is no character by itself in a UTF-8 string: in code page 437 it is `─`, U+2500, which `Text.Char$(9472)` gives", at each `CHR$` of a constant from 128 to 255, by number or by a `CONST`'s name, in a program whose strings are UTF-8 ([Unicode strings](unicode-strings.md), [CHR$](../entries/chr-str.md)). Not for a value known only at run time, nor in a program whose strings are code page 437 |
+| `hides-standard-module` | "`Text` is the file `text.bas`, so the standard module `Text` is not used: name the file with `FROM` to say it is meant", at the module's name in an `IMPORT` line that names no file and finds a file of the program's own with a standard module's name ([Modules](modules.md)). A line with `FROM` and a file gets none |
 | `unused-variable`, `empty-select`, `duplicate-const`, `debug-incompatible` | QB64pe's own warnings: "Unused variable", "Empty SELECT CASE block", "Duplicate constant definition" and "Feature incompatible with $DEBUG mode", where `qb64pe -w` gives them |
-<!-- src: compiler/lints "Codes"; compiler/lints "Name used once"; compiler/lints "Unused procedure"; compiler/lints "Unused label"; compiler/lints "Local hiding a shared variable"; compiler/lints "Unreachable code"; compiler/lints "A BASIC PDS 7.1 function read as a variable"; compiler/lints "A local variable that is never set"; compiler/lints "A SINGLE that holds a fraction"; compiler/lints "A statement that sets the clock"; compiler/lints "QB64pe's warnings" -->
+<!-- src: compiler/lints "Codes"; compiler/lints "Name used once"; compiler/lints "Unused procedure"; compiler/lints "Unused label"; compiler/lints "Local hiding a shared variable"; compiler/lints "Unreachable code"; compiler/lints "A BASIC PDS 7.1 function read as a variable"; compiler/lints "A local variable that is never set"; compiler/lints "A SINGLE that holds a fraction"; compiler/lints "A statement that sets the clock"; compiler/lints "CHR$ of a byte above 127 in a UTF-8 program"; compiler/lints "A file that hides a standard module"; compiler/lints "QB64pe's warnings" -->
 
 A variable gets at most one of `used-once` and "Unused variable". Where QB64pe's rule reports it, the warning is
 "Unused variable".

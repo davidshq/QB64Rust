@@ -112,7 +112,9 @@ def _try_lock(fh, shared: bool) -> bool:
         flags = _LOCKFILE_FAIL_IMMEDIATELY | (0 if shared else _LOCKFILE_EXCLUSIVE_LOCK)
         handle = msvcrt.get_osfhandle(fh.fileno())
         # Offset 0, length 0xFFFFFFFF_FFFFFFFF: the range of Rust's File::lock on Windows.
-        return bool(_LOCK_FILE_EX(handle, flags, 0, 0xFFFFFFFF, 0xFFFFFFFF, ctypes.byref(_Overlapped())))
+        return bool(
+            _LOCK_FILE_EX(handle, flags, 0, 0xFFFFFFFF, 0xFFFFFFFF, ctypes.byref(_Overlapped()))
+        )
     import fcntl  # pylint: disable=import-outside-toplevel,import-error
 
     try:

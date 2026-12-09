@@ -28,7 +28,14 @@ RUNNER = "tools/legacy_tests/run_legacy_tests.py"
 EXE = "target/release/qb64rust.exe"
 # Every runner suite builds with the build cache and remembers passes; the pass cache's key is the program's build
 # inputs (design D1), so a hit neither builds nor runs.
-CACHES = ("--jobs", "8", "--build-cache", "target/build-cache", "--pass-cache", "target/pass-cache-2")
+CACHES = (
+    "--jobs",
+    "8",
+    "--build-cache",
+    "target/build-cache",
+    "--pass-cache",
+    "target/pass-cache-2",
+)
 
 # What `cargo` builds the compiler and its tests from.
 RUST = (
@@ -80,6 +87,9 @@ RUST_TEST_READS = (
 
 # What the Python tools' tests read in tools/.
 TOOL_FILES = ("tools/**/*.py", "tools/**/*.txt", "tools/**/*.json")
+# The version of ruff the `ruff` step runs. Raise it in a change of its own, with what its new rules find, and
+# turn off in `.pylintrc.toml` the pylint messages that its new rules repeat.
+RUFF = "0.17.6"
 
 
 @dataclass(frozen=True)
@@ -135,12 +145,17 @@ class Step:
 
 # What a wasm step reads: the release build, libqb's copy and its edits, the runner and wasm_slice.py, the browser
 # launcher, the lists, and the verification programs with their recordings.
-WASM_READS = BUILT + LIBQB + RUNNER_FILES + (
-    "tools/wasm/**",
-    "tests/wasm/**",
-    "tests/verification/**",
-    "verification/**",
-    "!verification/*.exe",
+WASM_READS = (
+    BUILT
+    + LIBQB
+    + RUNNER_FILES
+    + (
+        "tools/wasm/**",
+        "tests/wasm/**",
+        "tests/verification/**",
+        "verification/**",
+        "!verification/*.exe",
+    )
 )
 # The wasm family's own results folder, so that its results-verification.json never stands for the Windows
 # family's, which the merge's lists are held to.
@@ -192,7 +207,9 @@ def whole(name: str, suite: str) -> tuple[str, ...]:
     """The command of a merge's whole suite: eight jobs, the build cache, and coverage counts
     written to the step's own file."""
     # The programs add to the counts file: the step clears it first (`clears`), so it holds this run's alone.
-    return runner(suite, "--jobs", "8", "--build-cache", "target/build-cache", "--coverage", counts_of(name))
+    return runner(
+        suite, "--jobs", "8", "--build-cache", "target/build-cache", "--coverage", counts_of(name)
+    )
 
 
 # The Linux steps run in WSL, in this tree's Linux copy (tools/linux/run.sh; one copy per source tree, named by
@@ -241,7 +258,12 @@ STEPS: tuple[Step, ...] = (
     Step("fmt", QUICK, ("cargo", "fmt", "--all", "--check"), RUST),
     Step("build", QUICK, ("cargo", "build", "--release"), BUILT),
     # Warnings fail the step, as in CI's `rust.yml`: the workspace's lints are at `warn`.
-    Step("clippy", QUICK, ("cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"), RUST),
+    Step(
+        "clippy",
+        QUICK,
+        ("cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"),
+        RUST,
+    ),
     # The same lints for Linux, checked from Windows: code under `cfg(windows)` or `cfg(unix)` differs, so a
     # helper whose callers are all Windows-only is dead code there (CI's `linux` job found one, 2026-11-07).
     # A check only, with no linking, so no Linux C++ toolchain is needed. The target is in rust-toolchain.toml.
@@ -275,8 +297,14 @@ STEPS: tuple[Step, ...] = (
         ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "inputs::"),
         # The crates' sources, not their tests: a test file other than inputs.rs (and the binary's `main.rs` and
         # `support`, which it is built with) changes nothing inputs.rs computes. It reads the reference clone's
-        # qbasic test cases and sources too.
-        LISTS_RUST + ("tests/**", "verification/**", "!verification/*.exe"),
+        # qbasic test cases and sources too, and DIVERGENCES-QB64PE.md for the rows a `.divergences` sidecar names.
+        LISTS_RUST
+        + (
+            "tests/**",
+            "verification/**",
+            "!verification/*.exe",
+            "docs/divergences/DIVERGENCES-QB64PE.md",
+        ),
         external=("clone",),
     ),
     Step("doc", QUICK, ("cargo", "test", "--workspace", "--locked", "--doc"), RUST),
@@ -297,9 +325,25 @@ STEPS: tuple[Step, ...] = (
         # Not their documents, nor the libqb edits, whose format the tests hold with edits of their own.
         tuple(
             f"tools/{folder}/**"
-            for folder in ("check", "coverage", "legacy_tests", "libqb", "linux", "sandbox", "winvm")
+            for folder in (
+                "check",
+                "coverage",
+                "legacy_tests",
+                "libqb",
+                "linux",
+                "sandbox",
+                "winvm",
+            )
         )
         + ("!tools/**/*.md", "!tools/libqb/edits/**"),
+    ),
+    # Ruff's lint and format check of the repository's Python, at a pinned version, so that a new release with new
+    # default rules does not fail a run by itself. `uvx` fetches that version once and keeps it in uv's cache.
+    Step(
+        "ruff",
+        QUICK,
+        f"uvx ruff@{RUFF} check . && uvx ruff@{RUFF} format --check .",
+        ("**/*.py", "ruff.toml", "!docs/studies/archive/**"),
     ),
     Step(
         "libqb-copy",
@@ -375,7 +419,10 @@ STEPS: tuple[Step, ...] = (
         "verification",
         FULL,
         runner("verification", *CACHES, "--pass-list", "--list", "tests/verification/pass.list"),
-        BUILT + LIBQB + RUNNER_FILES + ("verification/**", "!verification/*.exe", "tests/verification/**"),
+        BUILT
+        + LIBQB
+        + RUNNER_FILES
+        + ("verification/**", "!verification/*.exe", "tests/verification/**"),
         needs=("build", "v37-libs"),
         external=("toolchain",),
         suite="verification",
@@ -389,7 +436,13 @@ STEPS: tuple[Step, ...] = (
         "callsite",
         FULL,
         ("python", "tools/callsite/callsite.py", "--jobs", "8", "--wait"),
-        BUILT + ("tools/callsite/**", "tools/legacy_tests/digest.py", "tests/callsite/**", "tests/upstream/root/**"),
+        BUILT
+        + (
+            "tools/callsite/**",
+            "tools/legacy_tests/digest.py",
+            "tests/callsite/**",
+            "tests/upstream/root/**",
+        ),
         needs=("build",),
         external=("clone",),
         vm=True,
@@ -400,8 +453,27 @@ STEPS: tuple[Step, ...] = (
     Step(
         "cli",
         FULL,
-        ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "--", "--ignored", "--skip", REWRITES),
-        RUST + LIBQB + ("verification/**", "!verification/*.exe", "tests/corpus/slice/**", "tests/upstream/root/**"),
+        (
+            "cargo",
+            "test",
+            "-p",
+            "qb64rust-driver",
+            "--locked",
+            "--test",
+            "it",
+            "--",
+            "--ignored",
+            "--skip",
+            REWRITES,
+        ),
+        RUST
+        + LIBQB
+        + (
+            "verification/**",
+            "!verification/*.exe",
+            "tests/corpus/slice/**",
+            "tests/upstream/root/**",
+        ),
         external=("toolchain", "clone"),
         alone=True,
         vm=True,
@@ -413,7 +485,19 @@ STEPS: tuple[Step, ...] = (
     Step(
         "format-rewrites",
         FULL,
-        ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "--", "--ignored", "--exact", REWRITES),
+        (
+            "cargo",
+            "test",
+            "-p",
+            "qb64rust-driver",
+            "--locked",
+            "--test",
+            "it",
+            "--",
+            "--ignored",
+            "--exact",
+            REWRITES,
+        ),
         RUST
         + (
             "tests/format/**",
@@ -552,7 +636,10 @@ STEPS: tuple[Step, ...] = (
         "coverage",
         FULL,
         ("python", "tools/coverage/coverage.py", "--check"),
-        BUILT + LIBQB + RUNNER_FILES + ("tools/coverage/**", "tests/corpus/screen/**", "tests/programs/**"),
+        BUILT
+        + LIBQB
+        + RUNNER_FILES
+        + ("tools/coverage/**", "tests/corpus/screen/**", "tests/programs/**"),
         needs=("build",),
         external=("toolchain",),
         vm=True,
@@ -579,7 +666,13 @@ STEPS: tuple[Step, ...] = (
     Step(
         "community-partial",
         NAMED,
-        ("python", "tools/community/community.py", "check", "--results", "target/community/results-partial.json"),
+        (
+            "python",
+            "tools/community/community.py",
+            "check",
+            "--results",
+            "target/community/results-partial.json",
+        ),
         BUILT + ("tests/community/**", "tools/community/**"),
         needs=("build",),
         external=("community",),
@@ -592,7 +685,10 @@ STEPS: tuple[Step, ...] = (
         "linux-sync",
         FULL,
         LINUX_SYNC,
-        RUST + LIBQB + RUNNER_FILES + ("tools/linux/**", "tests/**", "verification/**", "!verification/*.exe"),
+        RUST
+        + LIBQB
+        + RUNNER_FILES
+        + ("tools/linux/**", "tests/**", "verification/**", "!verification/*.exe"),
         forced=LINUX_SYNC + " --checksum",
     ),
     Step(
@@ -608,7 +704,10 @@ STEPS: tuple[Step, ...] = (
         IN_COPY + "'cargo build --release --locked && python3 "
         "tools/legacy_tests/run_legacy_tests.py --suite corpus --qb64 target/release/qb64rust --jobs 8 "
         "--build-cache target/build-cache --pass-cache target/pass-cache-2 --list tests/corpus/slice.list'",
-        BUILT + LIBQB + RUNNER_FILES + ("tools/linux/**", "tests/corpus/**", "tests/upstream/root/**"),
+        BUILT
+        + LIBQB
+        + RUNNER_FILES
+        + ("tools/linux/**", "tests/corpus/**", "tests/upstream/root/**"),
         needs=("linux-sync",),
     ),
     Step(
@@ -618,7 +717,9 @@ STEPS: tuple[Step, ...] = (
         # It runs in the test VM (tools/winvm), whose scripts are inputs too. Not alone: the VM takes no screen, and
         # the family passed there with the verification step loading the host to 88-100% (OpenSpec change
         # windows-vm, task 4.2). `--where sandbox`, run by hand, still wants the machine to itself.
-        BUILT + LIBQB + ("tools/sandbox/**", "tools/winvm/**", "tests/sandbox/**", "tests/never_run.list"),
+        BUILT
+        + LIBQB
+        + ("tools/sandbox/**", "tools/winvm/**", "tests/sandbox/**", "tests/never_run.list"),
         needs=("build",),
         external=("toolchain",),
     ),
@@ -629,7 +730,16 @@ STEPS: tuple[Step, ...] = (
     Step(
         "wasm-slice",
         FULL,
-        ("python", "tools/legacy_tests/wasm_slice.py", "--qb64", EXE, "--jobs", "4", "--results", WASM_RESULTS),
+        (
+            "python",
+            "tools/legacy_tests/wasm_slice.py",
+            "--qb64",
+            EXE,
+            "--jobs",
+            "4",
+            "--results",
+            WASM_RESULTS,
+        ),
         WASM_READS + ("tests/corpus/**", "!tests/corpus/**/*.exe"),
         needs=("build",),
         external=("toolchain", "emsdk"),
@@ -653,7 +763,14 @@ STEPS: tuple[Step, ...] = (
         "wasm-rerun",
         NAMED,
         runner(
-            "verification", "--platform", "wasm", *CACHES, "--results", WASM_RESULTS, "--list", "tests/wasm/rerun.list"
+            "verification",
+            "--platform",
+            "wasm",
+            *CACHES,
+            "--results",
+            WASM_RESULTS,
+            "--list",
+            "tests/wasm/rerun.list",
         ),
         WASM_READS,
         needs=("build",),
@@ -690,7 +807,13 @@ STEPS += (
         _WORDING,
         first=True,
     ),
-    Step("wording-check", MERGE, ("python", "tools/diagnostics/old_wording.py", "--check"), _WORDING, needs=("build",)),
+    Step(
+        "wording-check",
+        MERGE,
+        ("python", "tools/diagnostics/old_wording.py", "--check"),
+        _WORDING,
+        needs=("build",),
+    ),
     *(
         Step(
             f"{name}-whole",
@@ -722,7 +845,12 @@ STEPS += (
     Step(
         "builtins",
         MERGE,
-        ("python", "tools/coverage/builtin_runs.py", "--check", *(f"{COUNTS}/{name}.txt" for name, _, _ in WHOLE)),
+        (
+            "python",
+            "tools/coverage/builtin_runs.py",
+            "--check",
+            *(f"{COUNTS}/{name}.txt" for name, _, _ in WHOLE),
+        ),
         BUILT + ("tools/coverage/**",),
         needs=tuple(f"{name}-whole" for name, _, _ in WHOLE),
         after_failure=True,
@@ -776,7 +904,11 @@ STEPS = tuple(
     replace(
         s,
         inputs=s.inputs
-        + tuple(g for g, reader in ((COUNT_BLOCKS, "counts"), (FAMILY_NOTES, "reference")) if s.name != reader),
+        + tuple(
+            g
+            for g, reader in ((COUNT_BLOCKS, "counts"), (FAMILY_NOTES, "reference"))
+            if s.name != reader
+        ),
     )
     for s in STEPS
 )

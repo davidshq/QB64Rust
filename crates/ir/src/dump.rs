@@ -743,6 +743,10 @@ fn val(p: &Program, v: &Expr) -> String {
         }
         ExprKind::Unary { op, operand } => format!("{op:?}:{}({})", ty(p, v.ty), val(p, operand)),
         ExprKind::EnumLookup { id, op, arg } => format!("Enum{op:?}[{}]:{}({})", id.0, ty(p, v.ty), val(p, arg)),
+        ExprKind::Text { op, text, at } => match at {
+            Some(at) => format!("Text{op:?}:{}({}, {})", ty(p, v.ty), val(p, text), val(p, at)),
+            None => format!("Text{op:?}:{}({})", ty(p, v.ty), val(p, text)),
+        },
         ExprKind::CollOp { place, op, args } => {
             let args: Vec<String> = args.iter().map(|a| val(p, a)).collect();
             format!("{}.{op:?}:{}({})", place_text(p, place), ty(p, v.ty), args.join(", "))

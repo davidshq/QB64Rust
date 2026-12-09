@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests of outputs.py: what a step in the suites VM copies out (OpenSpec change vm-suites, design D8).
 
-    python -m unittest discover -s tools/winvm -p "test_*.py"
+python -m unittest discover -s tools/winvm -p "test_*.py"
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import outputs  # noqa: E402
+import outputs
 
 
 class Outputs(unittest.TestCase):
@@ -51,7 +51,9 @@ class Outputs(unittest.TestCase):
             "verification/v10-output.exe",
         ):
             self.write(f"target/legacy-tests/{rel}")
-        got = outputs.listed(self.tree, ["target/legacy-tests/results-partial.json", "target/coverage/merge/x.txt"])
+        got = outputs.listed(
+            self.tree, ["target/legacy-tests/results-partial.json", "target/coverage/merge/x.txt"]
+        )
         self.assertEqual(
             got,
             [
@@ -71,9 +73,13 @@ class Outputs(unittest.TestCase):
         )
 
     def test_a_folder_brings_every_file_below_it_but_executables(self):
-        for rel in ("tests/out/web/scripts/navy/qbjs-1.png", "tests/out/web/scripts/navy/report.html",
-                    "tests/out/web/scripts/files/qbjs-1.png", "tests/out/web/scripts/files/cws.exe",
-                    "tests/out/other.txt"):
+        for rel in (
+            "tests/out/web/scripts/navy/qbjs-1.png",
+            "tests/out/web/scripts/navy/report.html",
+            "tests/out/web/scripts/files/qbjs-1.png",
+            "tests/out/web/scripts/files/cws.exe",
+            "tests/out/other.txt",
+        ):
             self.write(rel)
         self.assertEqual(
             outputs.listed(self.tree, ["tests/out/web/scripts"]),

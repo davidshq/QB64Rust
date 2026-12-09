@@ -143,7 +143,8 @@ fn a_named_file() {
     );
 }
 
-/// "Not found": the error names the file and each folder searched, the project's too.
+/// "Not found": the error names the file and each folder searched, the project's too, and says that the name is
+/// no standard module.
 #[test]
 fn not_found() {
     let d = tempfile::tempdir().unwrap();
@@ -153,10 +154,139 @@ fn not_found() {
     let project = d.path().display().to_string();
     assert!(
         all.contains(&format!(
-            "no file `words.bas` for the module `Words`: looked in `src`, `{project}`"
+            "no file `words.bas` for the module `Words`: looked in `src`, `{project}`, and `Words` is no standard \
+             module"
         )),
         "{all}"
     );
+}
+
+/// "A standard module" of "Finding the module's file" (OpenSpec change `utf8-strings`, design D6): `IMPORT Text`
+/// with no `text.bas` in the folders searched imports the module that ships inside the compiler, shown under
+/// `internal\support\modules\`. The front end is given no compiler folder (spec `language/modules`, "A standard
+/// module", scenario "Without a compiler folder").
+#[test]
+fn a_standard_module() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Text\nPRINT Text.Count(\"ab\")\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        modules(&fe),
+        [("Text".to_string(), "internal/support/modules/text.bas".to_string())],
+        "{:?}",
+        messages(&fe)
+    );
+    assert!(messages(&fe).is_empty(), "{:?}", messages(&fe));
+    // Under an alias, and with every extension of the project off: the module's own lines turn on what it uses.
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Text AS T\nPRINT T.Count(\"ab\")\n"),
+    );
+    let fe = front(d.path(), "main.bas", Some(d.path()));
+    assert!(messages(&fe).is_empty(), "{:?}", messages(&fe));
+}
+
+/// "The project's own file wins": a `text.bas` beside the importing file is imported, not the standard module.
+#[test]
+fn the_projects_own_file_wins() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Text\n"));
+    write(&d.path().join("text.bas"), &module("Text"));
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        modules(&fe),
+        [("Text".to_string(), "text.bas".to_string())],
+        "{:?}",
+        messages(&fe)
+    );
+}
+
+/// "Imported by a module": module `Words` imports `Text` and calls it; `Text` is no name of the main file, which
+/// does not import it.
+#[test]
+fn a_standard_module_imported_by_a_module() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("words.bas"),
+        &format!(
+            "{ON}MODULE Words\nEXPORT Letters\nIMPORT Text\nFUNCTION Letters& (s AS STRING)\n    \
+             Letters& = Text.Count(s)\nEND FUNCTION\n"
+        ),
+    );
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words\nPRINT Words.Letters(\"ab\")\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert!(messages(&fe).is_empty(), "{:?}", messages(&fe));
+    assert_eq!(fe.parsed.modules.len(), 2);
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words\nPRINT Text.Count(\"ab\")\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert!(!messages(&fe).is_empty(), "`Text` is a name of the main file");
+}
+
+/// "A module's procedure with a built-in's name" (user, 2026-12-09): an exported `Left$` is called as
+/// `Words.Left$`; imported bare it is an error; a hidden `Mid$` keeps the error of a built-in's name.
+#[test]
+fn a_procedure_with_a_builtins_name() {
+    let d = tempfile::tempdir().unwrap();
+    let words = |export: &str| {
+        format!(
+            "{ON}MODULE Words\nEXPORT {export}\nFUNCTION Left$ (s AS STRING, n AS LONG)\n    \
+             Left$ = \"<\" + LEFT$(s, n) + \">\"\nEND FUNCTION\nFUNCTION Mid$ (s AS STRING)\n    Mid$ = s\n\
+             END FUNCTION\n"
+        )
+    };
+    write(&d.path().join("words.bas"), &words("Left, Mid"));
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words\nPRINT Words.Left$(\"abc\", 2); LEFT$(\"abc\", 1); Words.Mid$(\"x\")\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert!(messages(&fe).is_empty(), "{:?}", messages(&fe));
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words\nIMPORT Left FROM Words\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        ["`Left` has the name of a built-in, so it is called only as `Words.Left`"]
+    );
+    write(&d.path().join("words.bas"), &words("Left"));
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Words\n"));
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        ["`Mid$`: a procedure may not have the name of a keyword or a built-in"]
+    );
+}
+
+/// "Without a compiler folder": `qb64rust -z` checks a program that imports `Text` from a folder that holds only
+/// the program.
+#[test]
+fn a_standard_module_needs_no_folder() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Text\nPRINT Text.Count(\"ab\")\n"),
+    );
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
+    let o = run(
+        cmd.current_dir(d.path()).args(["-z", "--no-settings", "main.bas"]),
+        None,
+        COMPILER_LIMIT,
+        "compiler",
+    );
+    #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(o.status.code(), Some(0), "{out}");
 }
 
 /// "Another module's name" and "Not a module".

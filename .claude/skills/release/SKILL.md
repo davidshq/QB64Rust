@@ -59,8 +59,7 @@ of `STATUS.md` beyond "Next" and its known bugs. Bring "Where we are" up to date
 `main` (read `origin/main`, not the local `main`), and what the branch brings. A question left open in
 "Waiting on the user" is put to the user again.
 
-Run `just quick` in the background, read its result from `target\check\run.log`, and say what ran, what
-stood and why. Give the user the files to stage and a commit message (`docs\rules\writing.md` rule 10, read
+No `just quick` here: it runs before `just merge` starts (section 6). Give the user the files to stage and a commit message (`docs\rules\writing.md` rule 10, read
 from `git diff --cached`).
 
 ## 4. Bring `main` in and open the pull request
@@ -78,15 +77,15 @@ After the user commits and pushes:
 
 Skipped when the answer was "no new version". Otherwise (user, 2026-12-01):
 
-1. **The candidate, before `just merge`.** With the version committed and the branch pushed, start
+1. **The candidate, while `just merge` runs.** With the version committed and the branch pushed, start
    `gh workflow run release-vsix.yml --ref <branch>`. Started so, it publishes nothing and keeps the six
    files as the run's artifacts. Watch it in the background.
 2. **Check the six files.** Download the artifacts into a new empty folder under `target\scratch\<date>\`.
    Scan each for private paths (human rule 2) and run `tools\licenses\check.py`. A fault is fixed on the
    branch, and the candidate is built again.
-3. **The clean-machine check**, only when packaging, installing or the toolchain download changed since the
-   last release (`git diff --stat v<last> HEAD -- .github/workflows/release-vsix.yml vscode/scripts
-   crates/driver/src/toolchain.rs`). On a Windows VM and a Linux VM with no QB64pe and no toolchain,
+3. **The clean-machine check**, after `just merge` has ended (section 6), only when packaging, installing
+   or the toolchain download changed since the last release (`git diff --stat v<last> HEAD --
+   .github/workflows/release-vsix.yml vscode/scripts crates/driver/src/toolchain.rs`). On a Windows VM and a Linux VM with no QB64pe and no toolchain,
    install the `.vsix` and the compiler download, then build, run and debug a program. Claude does all of
    it, the VS Code part too: `code --install-extension` with the candidate's `.vsix`, then the extension's
    integration tests against it (`npm run test:integration:first-run` for the toolchain offer and
@@ -99,9 +98,23 @@ Skipped when the answer was "no new version". Otherwise (user, 2026-12-01):
 ## 6. `just merge`, then the merge
 
 Claude starts `just merge` in a worktree of the commit that will be tagged, after saying how long it will
-take: read the durations of the last runs from `python tools/check/check.py status` (user, 2026-12-06). So
-every change of the merge, documents too, is committed before it starts. Read the result from its log; a failure is run again alone before it is treated as real
-(`STATUS.md`, "Flaky tests"). Fill in "Numbers at the last full runs" in `STATUS.md` from it.
+take: read the durations of the last runs from `python tools/check/check.py status` (user, 2026-12-06). No
+`just full` comes before it (`docs\rules\testing.md`).
+
+**Start it as soon as the code is final**, once the version of section 1 is committed, and do sections 2
+to 5.2 while it runs (user, 2026-12-09). The clean-machine check (5.3) waits until the merge has ended: its
+VMs would slow the merge, and its Windows Sandbox would make the merge's `sandbox` step refuse to start. Just before, run `just quick` in the background, read its result from
+`target\check\run.log`, and say what ran, what stood and why. None after: the merge runs every step of it,
+and a run on the host beside the merge makes the merge's programs miss their timeouts
+(`docs\rules\testing.md`, user, 2026-12-09). The paperwork does not wait for it. The merge's documents
+(`STATUS.md`, `DECISIONS.md`, the QB64pe review, the changelogs) are read by no step, so committing them
+afterwards plans nothing. An edit of `DIVERGENCES-*.md` or `docs\reference\` plans only `reference`,
+and of `DIVERGENCES-QB64PE.md` also `lists` (about a minute each). For the commit that will be tagged, check out the last commit in the worktree and run
+`just merge` again: what passed in the first run with the same fingerprint stands. A fix to code found in
+the meantime is committed the same way, and only what it reaches runs again.
+
+Read the result from its log; a failure is run again alone before it is treated as real
+(`docs\rules\testing.md`). Fill in "Numbers at the last full runs" in `STATUS.md` from it.
 
 Then the merge of the pull request into `main`. Never merge it without the user's word.
 

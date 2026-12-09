@@ -34,6 +34,12 @@ impl TestLoader {
         }
     }
 
+    /// As [`FileLoader::with_strings`]: the settings file's `strings` key.
+    pub fn with_strings(mut self, strings: Option<qb64rust_base::StringEncoding>) -> TestLoader {
+        self.files = self.files.with_strings(strings);
+        self
+    }
+
     /// As [`FileLoader::with_text`]: the test file without the `IMPORT` lines its entry point holds.
     pub fn with_text(mut self, path: &Path, bytes: Vec<u8>) -> TestLoader {
         self.files = self.files.with_text(path, bytes);
@@ -88,6 +94,14 @@ impl Loader for TestLoader {
 
     fn main_extensions(&self, main: FileId) -> qb64rust_base::extensions::Extensions {
         self.files.main_extensions(main)
+    }
+
+    fn project_strings(&self) -> Option<qb64rust_base::StringEncoding> {
+        self.files.project_strings()
+    }
+
+    fn use_strings(&mut self, map: &mut SourceMap, main: FileId, strings: qb64rust_base::StringEncoding) {
+        self.files.use_strings(map, main, strings);
     }
 }
 
