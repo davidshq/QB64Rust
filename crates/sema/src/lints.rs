@@ -163,7 +163,7 @@ fn pds_function(map: &SourceMap, span: Span) -> Option<&'static str> {
 fn never_set_value(ty: Ty) -> Option<&'static str> {
     match ty {
         Ty::Str => Some("\"\""),
-        Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => None,
+        Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => None,
         Ty::I8
         | Ty::U8
         | Ty::I16
@@ -591,6 +591,8 @@ fn expr_tree<'p>(e: &'p Expr, f: &mut impl FnMut(&'p Expr)) {
             each(size);
         }
         ExprKind::MemRead { block, offset, .. } => block.indexes().into_iter().chain([&**offset]).for_each(each),
+        ExprKind::CollOp { place, args, .. } => place.indexes().into_iter().chain(args).for_each(each),
+        ExprKind::ListLit { items, .. } => items.iter().for_each(each),
     }
 }
 
@@ -599,7 +601,7 @@ fn arg_exprs(args: &[Arg]) -> Vec<&Expr> {
     let mut out = Vec::new();
     for a in args {
         match a {
-            Arg::Ref(p) => out.extend(p.indexes()),
+            Arg::Ref(p) | Arg::Item(p) => out.extend(p.indexes()),
             Arg::Temp(e, _) | Arg::Value(e) => out.push(e),
             Arg::Array(a) => out.extend(a.indexes()),
             Arg::Null => {}
@@ -649,6 +651,11 @@ fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
             out.push(offset);
             mem_value(value, &mut out);
         }
+        StmtKind::CollOp { place, args, .. } => {
+            out.extend(place.indexes());
+            out.extend(args);
+        }
+        StmtKind::ListArray { place, .. } => out.extend(place.indexes()),
         StmtKind::MemFill {
             block,
             offset,
@@ -963,6 +970,8 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::MemGet { .. }
                 | StmtKind::MemPut { .. }
                 | StmtKind::MemFill { .. }
+                | StmtKind::CollOp { .. }
+                | StmtKind::ListArray { .. }
                 | StmtKind::Assign { .. }
                 | StmtKind::CopyWhole { .. }
                 | StmtKind::Allocate { .. }
@@ -1109,6 +1118,8 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::MemGet { .. }
         | StmtKind::MemPut { .. }
         | StmtKind::MemFill { .. }
+        | StmtKind::CollOp { .. }
+        | StmtKind::ListArray { .. }
         | StmtKind::Assign { .. }
         | StmtKind::CopyWhole { .. }
         | StmtKind::Allocate { .. }

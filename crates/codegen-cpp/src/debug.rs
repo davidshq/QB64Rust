@@ -34,6 +34,9 @@ const POINTER_SIZE: u32 = 8;
 /// (`libqb\internal\c\libqb\include\qbs.h`, its first two members; checked by a test).
 const QBS_CHR: u32 = 0;
 const QBS_LEN: u32 = 8;
+/// The byte offset of `count` (`int64`) in `struct qbr_list` and `struct qbr_map` (`collections_rt.h`, their first
+/// member, design D13 of `lists-and-maps`; checked by a debugger test).
+const COLL_COUNT: u32 = 0;
 
 /// How a variable's value is reached from its C name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +78,8 @@ pub fn reach(v: &Var) -> Reach {
         Ty::Str | Ty::FixedStr(_) => Reach::String,
         Ty::User(_) => Reach::Bytes,
         numeric_value_types!() | Ty::Enum(_) | Ty::Bit { .. } => Reach::Pointer,
+        // A C pointer to the `qbr_list` or `qbr_map`, which the debug adapter reads (design D13 of `lists-and-maps`).
+        qb64rust_ir::collection_types!() => Reach::Pointer,
     }
 }
 
@@ -156,6 +161,11 @@ pub(crate) fn type_name(p: &Program, t: Ty) -> String {
         Ty::Bit { width, .. } => format!("{} * {width}", t.qb_name()),
         Ty::FixedStr(n) => format!("STRING * {n}"),
         numeric_value_types!() | Ty::Enum(_) | Ty::Str => t.qb_name().to_string(),
+        Ty::List(id) => format!("LIST OF {}", type_name(p, p.lists[id.0 as usize])),
+        Ty::Map(id) => {
+            let (k, v) = p.maps[id.0 as usize];
+            format!("MAP OF {} TO {}", type_name(p, k), type_name(p, v))
+        }
     }
 }
 
@@ -389,6 +399,7 @@ impl Emitter<'_> {
              \"slot_of\": \"{each} * (n - 1 - k) + {first}\", \"lower_bound\": 0, \"count\": 1, \"multiplier\": 2}}, \
              \"lock\": \"slot {each} * n + {first}, after the dimensions\"}}, \
              \"qbs\": {{\"chr\": {QBS_CHR}, \"len\": {QBS_LEN}, \"len_size\": 4}}, \
+             \"collection\": {{\"count\": {COLL_COUNT}, \"count_size\": 8}}, \
              \"float_element_size\": {}, \"bit_array\": \"packed, the width in bits per element\", \
              \"user_type_members\": {{\"STRING\": \"pointer to a qbs\", \"STRING * n\": \"n bytes in place\"}}}}",
             self.ty_size(Ty::F80)

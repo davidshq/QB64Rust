@@ -1,7 +1,7 @@
 // Runs a window program built for the wasm target in headless Chrome, as a test runs a desktop program
 // (OpenSpec change wasm-window). See README.md beside this file.
 //
-//   node browser.mjs <name>.html [--for <seconds>] [--screenshot <file.png>] [--chrome <chrome>] [--no-headers]
+//   node browser.mjs <name>.html [--for <seconds>] [--screenshot <file.png>] [--window <w>x<h>] [--chrome <chrome>] [--no-headers]
 //                    [--env NAME=VALUE]... [--press <seconds>:<key>]... [--gesture-audio] [--save <file>]...
 //   node browser.mjs --find-chrome
 //
@@ -59,8 +59,18 @@ const extraEnv = []; // --env NAME=VALUE, in order
 const presses = []; // --press <seconds>:<key>, in order
 const saves = []; // --save <file>: files of the program's folder in the page, written beside the page at the end
 let gestureAudio = false;
+let windowSize = "1280,1024"; // --window <width>x<height>: the browser window's size
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--screenshot") screenshot = args[++i];
+  else if (args[i] === "--window") {
+    const given = args[++i] || "";
+    const size = /^(\d+)x(\d+)$/.exec(given);
+    if (!size) {
+      console.error(`browser.mjs: --window needs <width>x<height>, not ${JSON.stringify(given)}`);
+      process.exit(2);
+    }
+    windowSize = `${size[1]},${size[2]}`;
+  }
   else if (args[i] === "--chrome") chromeArg = args[++i];
   else if (args[i] === "--for") seconds = Number(args[++i]);
   else if (args[i] === "--profile") profileArg = args[++i];
@@ -104,7 +114,7 @@ if (page === false) {
 }
 if (!page) {
   console.error(
-    "usage: node browser.mjs <name>.html [--for <seconds>] [--screenshot <file.png>] [--profile <folder>] [--chrome <chrome>] [--no-headers]\n" +
+    "usage: node browser.mjs <name>.html [--for <seconds>] [--screenshot <file.png>] [--window <w>x<h>] [--profile <folder>] [--chrome <chrome>] [--no-headers]\n" +
       "         [--env NAME=VALUE]... [--press <seconds>:<key>]... [--gesture-audio] [--save <file>]...",
   );
   process.exit(2);
@@ -281,7 +291,7 @@ const proc = spawn(
     `--autoplay-policy=${gestureAudio ? "document-user-activation-required" : "no-user-gesture-required"}`,
     "--use-angle=swiftshader",
     "--enable-unsafe-swiftshader",
-    "--window-size=1280,1024",
+    `--window-size=${windowSize}`,
     "about:blank",
   ],
   { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] },

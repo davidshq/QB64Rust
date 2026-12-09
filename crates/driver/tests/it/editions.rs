@@ -122,8 +122,10 @@ fn the_edition_option() {
     assert!(out.contains("\"next\" or \"qb64pe\""), "{out}");
 }
 
-/// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next`, so that a reader
-/// who copies one into a new project gets no error (design D9 of `edition-next`).
+/// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
+/// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
+/// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied
+/// to a folder whose `qb64rust.toml` says so; none reads another file at compile time.
 #[test]
 fn guide_programs_compile_in_the_next_edition() {
     let guide = support::repo().join("tests").join("guide");
@@ -135,16 +137,29 @@ fn guide_programs_compile_in_the_next_edition() {
         .collect();
     programs.sort();
     assert!(programs.len() > 30, "{programs:?}");
+    let d = tempfile::tempdir().unwrap();
+    let settings = "[project]\nedition = \"next\"\n[extensions]\ncallparens = false\n";
+    write(&d.path().join("qb64rust.toml"), settings);
     let failed: Vec<String> = programs
         .iter()
         .filter_map(|p| {
-            let dir = p.parent().unwrap();
             let name = p.file_name().unwrap().to_str().unwrap();
-            let o = qb64rust(dir, &["--dump", "ir", "--edition", "next", name]);
+            std::fs::copy(p, d.path().join(name)).unwrap();
+            let o = qb64rust(d.path(), &["--dump", "ir", name]);
             (!o.status.success()).then(|| format!("{name}:\n{}", text(&o)))
         })
         .collect();
     assert!(failed.is_empty(), "{}", failed.join("\n"));
+    // The line that turns `CALLPARENS` off is what lets them compile: without it a call with no parentheses is
+    // refused.
+    write(&d.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n");
+    let o = qb64rust(d.path(), &["--dump", "ir", "c08-sub.bas"]);
+    assert!(!o.status.success());
+    assert!(
+        text(&o).contains("a call takes its arguments in parentheses"),
+        "{}",
+        text(&o)
+    );
 }
 
 /// "Listing the editions": two lines, `next` first; with another argument it is a usage error.

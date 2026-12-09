@@ -20,7 +20,10 @@ use qb64rust_base::extensions::Extensions;
 use qb64rust_base::fixes::Fixes;
 use qb64rust_base::{Diagnostics, FileId, SourceEncoding, SourceMap};
 use qb64rust_sema::Program;
-use qb64rust_syntax::{LoadError, Loader, NoLoader, ParsedProgram, include_candidates, parse_settled_explicit};
+use qb64rust_syntax::modules::ModuleLoadError;
+use qb64rust_syntax::{
+    LoadError, Loader, NoLoader, ParsedProgram, include_candidates, include_name, parse_settled_explicit,
+};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -97,6 +100,11 @@ pub struct FileLoader {
     /// The settings file's canonical folder, its `[project]` `encoding` and its `[extensions]`
     /// ([`FileLoader::with_project`]).
     project: Option<qb64rust_lsp::Defaults>,
+    /// The project's folder as given to [`FileLoader::with_project`], where `IMPORT` looks after the importing
+    /// file's folder (OpenSpec change `modules`, design D3).
+    project_folder: Option<PathBuf>,
+    /// Canonical path -> the text read in place of the file's own ([`FileLoader::with_text`]).
+    texts: HashMap<PathBuf, Vec<u8>>,
 }
 
 impl FileLoader {
@@ -108,7 +116,18 @@ impl FileLoader {
             dirs: HashMap::from([(main, dir)]),
             seen: HashMap::new(),
             project: None,
+            project_folder: None,
+            texts: HashMap::new(),
         }
+    }
+
+    /// The loader that reads `bytes` as the text of the file at `path`, wherever a program includes it. The test
+    /// runner gives a test file without its `IMPORT` lines, which its entry point holds (`unit_tests/entry.rs`).
+    pub fn with_text(mut self, path: &Path, bytes: Vec<u8>) -> FileLoader {
+        if let Ok(canonical) = std::fs::canonicalize(path) {
+            self.texts.insert(canonical, bytes);
+        }
+        self
     }
 
     /// The loader for a program whose settings file in the folder `folder` gives `encoding` and `extensions`: each
@@ -125,6 +144,7 @@ impl FileLoader {
         encoding: Option<SourceEncoding>,
         extensions: Extensions,
     ) -> FileLoader {
+        self.project_folder = Some(folder.to_path_buf());
         self.project = (encoding.is_some() || extensions != Extensions::OFF)
             .then(|| {
                 Some(qb64rust_lsp::Defaults {
@@ -197,6 +217,43 @@ impl Loader for FileLoader {
         self.dirs.clone()
     }
 
+    fn load_module(
+        &mut self,
+        map: &mut SourceMap,
+        from: FileId,
+        name: &str,
+        path: Option<&[u8]>,
+    ) -> Result<FileId, ModuleLoadError> {
+        let from_dir = self.dirs.get(&from).cloned().unwrap_or_default();
+        let shown_dir = Path::new(&map.file(from).name)
+            .parent()
+            .map_or_else(PathBuf::new, Path::to_path_buf);
+        let unreadable = |e: LoadError| match e {
+            LoadError::NotFound => ModuleLoadError::Unreadable("not found".into()),
+            LoadError::Unreadable(why) => ModuleLoadError::Unreadable(why),
+        };
+        if let Some(path) = path {
+            let rel = qb64rust_base::host_path(&include_name(path).to_string_lossy());
+            let (real, shown) = (from_dir.join(&rel), shown_dir.join(&rel));
+            if !real.is_file() {
+                return Err(ModuleLoadError::NoSuchFile(shown.display().to_string()));
+            }
+            return self.add_file(map, &real, &shown).map_err(unreadable);
+        }
+        let mut folders = vec![(from_dir.clone(), shown_dir)];
+        if let Some(project) = &self.project_folder {
+            let same = |a: &Path, b: &Path| {
+                let canon = |p: &Path| std::fs::canonicalize(if p.as_os_str().is_empty() { Path::new(".") } else { p });
+                matches!((canon(a), canon(b)), (Ok(x), Ok(y)) if x == y)
+            };
+            if !same(project, &from_dir) {
+                folders.push((project.clone(), project.clone()));
+            }
+        }
+        let (real, shown) = qb64rust_syntax::modules::find_module_file(name, &folders)?;
+        self.add_file(map, &real, &shown).map_err(unreadable)
+    }
+
     fn main_encoding(&self, main: FileId) -> Option<SourceEncoding> {
         self.defaults_in(self.dirs.get(&main)?).0
     }
@@ -215,7 +272,10 @@ impl FileLoader {
         if let Some(&id) = self.seen.get(&canonical) {
             return Ok(id);
         }
-        let bytes = std::fs::read(real).map_err(|e| LoadError::Unreadable(e.to_string()))?;
+        let bytes = match self.texts.get(&canonical) {
+            Some(text) => text.clone(),
+            None => std::fs::read(real).map_err(|e| LoadError::Unreadable(e.to_string()))?,
+        };
         if bytes.len() > qb64rust_base::MAX_SOURCE_LEN {
             return Err(LoadError::Unreadable(format!(
                 "larger than {} bytes",
@@ -275,7 +335,16 @@ pub fn frontend_explicit(
     let file = map.add(name, bytes);
     let mut loader = loader(file);
     let parsed = parse_settled_explicit(platform, explicit, &mut map, file, loader.as_mut());
-    let (program, diagnostics) = check_program(&map, &parsed, disk, fixes);
+    let (program, mut diagnostics) = check_program(&map, &parsed, disk, fixes);
+    // Not when the `MODULE` line has an error of its own.
+    if let Some(d) = module_as_main(&map, &parsed)
+        && !diagnostics
+            .list()
+            .iter()
+            .any(|e| e.span.file == d.span.file && d.span.start <= e.span.start && e.span.end <= d.span.end)
+    {
+        diagnostics.push(d);
+    }
     let folders = loader.folders();
     Frontend {
         map,
@@ -285,6 +354,23 @@ pub fn frontend_explicit(
         diagnostics,
         folders,
     }
+}
+
+/// The error of a module file built or checked as the main file (spec `language/modules`, "A module file is not a
+/// program"; design D3 of `modules`): tree 0's first statement is a `MODULE` line. The language server reads such a
+/// file as a module and does not call this.
+fn module_as_main(map: &SourceMap, parsed: &ParsedProgram) -> Option<qb64rust_base::Diagnostic> {
+    use qb64rust_syntax::SyntaxKind::{InactiveCode, MetaCommentStmt, MetaStmt, ModuleStmt};
+    let main = parsed.main();
+    let first = main
+        .root()
+        .child_nodes()
+        .find(|n| !matches!(n.kind(), MetaStmt | MetaCommentStmt | InactiveCode))?;
+    (first.kind() == ModuleStmt).then(|| {
+        let name = &map.file(main.file).name;
+        let msg = format!("`{name}` is a module, not a program: a program `IMPORT`s it, and that program is built");
+        qb64rust_base::Diagnostic::error(first.span(), msg)
+    })
 }
 
 /// The front end after the parse, for the CLI and the language server's check alike (design D2 of

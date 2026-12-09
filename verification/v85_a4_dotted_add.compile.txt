@@ -1,0 +1,5 @@
+
+Syntax error
+Caused by (or after):A . ADD 1
+LINE 5:a.Add 1
+exit=1

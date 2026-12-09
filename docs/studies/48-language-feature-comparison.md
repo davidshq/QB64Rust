@@ -2,40 +2,42 @@
 
 Written 2026-11-11, at the user's request for a table of the features of leading languages beside QB64Rust's.
 Sections 1 to 3 are a reference table. Sections 4 and 5 weigh adding each missing feature. Nothing here is
-decided. The gaps it shows are discussed in `studies\47` section 6,
-and whether language extensions are allowed behind a switch is question 2 of `studies\47` section 8.
-The parts about the web target, which is built, moved to `archive\48-language-feature-comparison-completed.md`
-on 2026-11-29.
+decided. The gaps it shows are discussed in `studies\47` section 6.
+Language extensions are allowed behind a switch (user, `DECISIONS.md` 2026-11-11); the order of the rest is
+question 2 of `studies\47` section 8.
+The parts about what is built (the web target, enums, lists and maps, modules, macOS) are in
+`archive\48-language-feature-comparison-completed.md`.
 
 **Sources.** The QB64Rust column comes from `STATUS.md`, the spec index in `crates\README.md` ("What the
 compiler supports") and `studies\47`. The other columns come from Claude's general knowledge, not from a search
 or from reading the languages' documents. Check a cell before relying on it. Section 7, added 2026-11-16,
 was checked against the sources it names, and so was the C/C++ cell of the "Metaprogramming" row.
 
-QB64Rust implements the QB64pe 4.7.0 dialect. So its column is also QB64pe's for the language table, and
-differs from QB64pe's in the tooling table.
+QB64Rust implements the QB64pe 4.7.0 dialect, and adds extensions that a file turns on with `$EXTENSIONS`
+or that `edition = "next"` turns on together. Its column names the extension where a feature needs one. Without
+them, its column is also QB64pe's for the language table; it differs from QB64pe's in the tooling table.
 
 ## 1. Language
 
 | Feature | Python | C / C++ | Rust | Go | JavaScript | QB64Rust |
 |---|---|---|---|---|---|---|
-| Typing | Dynamic, optional hints | Static | Static, inferred | Static, inferred | Dynamic | Static; type suffixes (`%`, `&`, `$`); variables implicit unless `OPTION _EXPLICIT` |
+| Typing | Dynamic, optional hints | Static | Static, inferred | Static, inferred | Dynamic | Static; type suffixes (`%`, `&`, `$`); variables implicit unless `OPTION _EXPLICIT`, a module file or `edition = "next"` |
 | Execution | Bytecode interpreter | Compiled to native | Compiled to native | Compiled to native | JIT | Compiled to native, through C++ and libqb |
 | Memory | Reference counts and GC | Manual; RAII in C++ | Ownership and borrowing | GC | GC | Runtime-managed strings and arrays; manual `_MEM` blocks; no GC |
 | Null / memory safety | Safe; `None` errors at run time | Unsafe | Safe by default, `Option` | Safe; nil panics | Safe; `undefined` errors | No references or null; arrays and `_MEM` blocks are checked at run time ("Memory region out of range") unless `$CHECKING:OFF` |
 | Error handling | `try`/`except` | Return codes; exceptions in C++ | `Result`, `?`, panics | Error values, `panic`/`recover` | `try`/`catch` | `ON ERROR GOTO`, `RESUME`, `ERR`, `ERL` |
 | Records | Classes, dataclasses | `struct`; classes in C++ | `struct` | `struct` | Objects, classes | `TYPE`, no methods |
 | Methods / OOP | Classes, inheritance | C++ only | Traits and `impl`, no inheritance | Methods, interfaces, embedding | Prototypes, classes | None |
-| Enums / sum types | `Enum`; unions by hints | `enum`; `std::variant` | `enum` with data | `iota` constants | None | `CONST` only |
-| Generics | Duck typing, generic hints | Templates (C++) | Generics with trait bounds | Generics since 1.18 | Not needed (dynamic) | None |
+| Enums / sum types | `Enum`; unions by hints | `enum`; `std::variant` | `enum` with data | `iota` constants | None | `ENUM … END ENUM` (extension `ENUM`): a checked type of its own, whose members `PRINT` shows by name and `FOR EACH` walks; no data |
+| Generics | Duck typing, generic hints | Templates (C++) | Generics with trait bounds | Generics since 1.18 | Not needed (dynamic) | None; `LIST OF` and `MAP OF` take an element type |
 | Functions as values, closures | Yes | Function pointers; lambdas in C++ | Yes | Yes | Yes | No |
 | Default / optional parameters | Yes, and keyword arguments | C++ only | No | No | Yes | No; arguments pass by reference by default |
 | Operator overloading | Yes | C++ only | Through traits | No | No | No |
 | Pattern matching | `match` since 3.10 | `switch` | `match`, exhaustive | `switch`, type switch | `switch` | `SELECT CASE` with ranges and `IS` |
-| Built-in collections | List, dict, set, tuple | Arrays; STL in C++ | `Vec`, `HashMap` in std | Slices, maps | Array, Map, Set | Arrays only: multi-dimensional, any lower bound, `REDIM _PRESERVE` |
-| Strings | Unicode | Bytes; `std::string` | UTF-8 | UTF-8 bytes | UTF-16 | Bytes in CP437; `STRING * n` fixed length |
+| Built-in collections | List, dict, set, tuple | Arrays; STL in C++ | `Vec`, `HashMap` in std | Slices, maps | Array, Map, Set | Arrays: multi-dimensional, any lower bound, `REDIM _PRESERVE`. `LIST OF` and `MAP OF` (extension `COLLECTIONS`): values copied on assignment, maps in insertion order, `FOR EACH` |
+| Strings | Unicode | Bytes; `std::string` | UTF-8 | UTF-8 bytes | UTF-16 | Bytes in CP437; `STRING * n` fixed length. Source files may be UTF-8 (`'$ENCODING:UTF8`); Unicode strings at run time are planned (`studies\62` §7) |
 | String interpolation | f-strings | `std::format` (C++20) | `format!` | `Sprintf` | Template literals | No; `PRINT USING` and `+` |
-| Modules / namespaces | Modules, packages | Headers; namespaces and modules in C++ | Crates, modules | Packages | ES modules | `$INCLUDE` only; one global namespace, one compilation unit |
+| Modules / namespaces | Modules, packages | Headers; namespaces and modules in C++ | Crates, modules | Packages | ES modules | Module files with `MODULE` and `EXPORT`, brought in by `IMPORT` (extension `MODULES`); otherwise `$INCLUDE` and one global namespace. One compilation unit either way |
 | Concurrency | Threads, `asyncio` | Threads; coroutines in C++20 | Threads, `async`, checked by `Send`/`Sync` | Goroutines, channels | Event loop, `async`, workers | None; `ON TIMER` and `ON KEY` events |
 | Metaprogramming | Decorators, metaclasses | Preprocessor; templates, `constexpr`; static reflection in the approved C++26 draft, which is not yet a published standard (section 7.4) | Macros, `const fn` | `go generate`, reflection | `Proxy`, `Reflect` | `$IF` / `$LET` precompiler |
 | C interop | `ctypes`, C API | Native | `extern "C"` | cgo | Native addons, WebAssembly | `DECLARE LIBRARY` |
@@ -46,39 +48,42 @@ differs from QB64pe's in the tooling table.
 
 | Feature | Python | C / C++ | Rust | Go | JavaScript | QB64Rust |
 |---|---|---|---|---|---|---|
-| Package manager | pip | None standard (vcpkg, Conan) | Cargo | Go modules | npm | None |
+| Package manager | pip | None standard (vcpkg, Conan) | Cargo | Go modules | npm | None; a `[dependencies]` table in `qb64rust.toml` is decided (`studies\50` §6.4) |
 | Formatter | Black, Ruff | clang-format | rustfmt | gofmt | Prettier | Built in (`-y`, and in the editor) |
 | Language server | Pyright | clangd | rust-analyzer | gopls | tsserver | Built in |
 | Debugger | pdb, debugpy | gdb, lldb | gdb, lldb | Delve | Browser and Node tools | By BASIC line, in VS Code |
 | Unit tests | `unittest`, pytest | Libraries | Built in | Built in | Libraries; `node:test` | Built in (`qb64rust test`) |
 | Coverage | coverage.py | gcov, llvm-cov | llvm-cov | Built in | c8, Istanbul | Built in (`--coverage`) |
-| Lints | Ruff, Pylint | clang-tidy | Clippy | `go vet` | ESLint | Five lints |
-| Platforms | Nearly all | Nearly all | Many | Many | Browser and server | Windows x64, Linux x64 |
+| Lints | Ruff, Pylint | clang-tidy | Clippy | `go vet` | ESLint | 14 lints: 10 of our own and QB64pe's 4 warnings |
+| Platforms | Nearly all | Nearly all | Many | Many | Browser and server | Windows x64, Linux x64, macOS on Apple silicon |
 | Web target | Pyodide | Emscripten | WebAssembly | WebAssembly | Native | WebAssembly, through Emscripten (`--target wasm`) |
 
 ## 3. What stands out
 
-- **Biggest language gaps:** closures, methods on types, growable lists and maps, modules, `TRY`/`CATCH`,
-  default parameters, string interpolation and Unicode strings. Every one is an extension that QB64pe would
-  reject, so a program that used one would no longer build with QB64pe.
+- **Biggest language gaps:** closures, methods on types, `TRY`/`CATCH`, default parameters, string
+  interpolation and Unicode strings at run time. Every one would be an extension.
 - **Where QB64Rust is ahead:** graphics, sound and input are part of the language. The formatter, language
   server, debugger, tests, coverage and lints ship with the compiler, as they do with Go and Rust.
-- **Tooling gaps:** no package manager, and no ARM or macOS build.
+- **Tooling gaps:** no package manager, and no ARM Linux or ARM Windows build.
 
 ## 4. The missing features, one by one
 
-Written 2026-11-11, in answer to the user's "walk me through each feature we don't have and the pros/cons of
-adding it". Fifteen language features and three tooling items are missing. The view here: seven are worth
-adding in a small form, three wait on other work, and five are not worth it. None of the design claims was
-checked against the code. Two rows were added to section 4.2 on 2026-11-16: defaults on `TYPE` fields and
-fields by name, from the example in section 7.
+Written 2026-11-11, in answer to the user. Each missing feature is weighed below: 
+  - worth adding in a small form (4.2), 
+  - waiting on other work (4.3), 
+  - or not worth it (4.4). 
+
+A claim that names a file, a spec or a program was read there. The other design claims were not checked
+against the code.
 
 ### 4.1 Costs every language feature shares
 
-- **It breaks QB64pe compatibility.** A program that uses the feature no longer builds with QB64pe. So each
-  one needs the switch that question 2 of `studies\47` section 8 asks about.
+- **It goes behind an extension.** Each feature is an extension that edition `next` turns on. That a program
+  using it no longer builds with QB64pe is not a cost (`DECISIONS.md`, 2026-12-08).
 - **A new keyword can break old programs.** A program with a variable named `TRY` or `LIST` stops compiling.
-  QB64pe's answer is the underscore prefix (`_TRY`), which is safe but ugly.
+  QB64pe's answer is the underscore prefix (`_TRY`), which is safe but ugly. The built extensions use plain
+  words only where the extension is on, and `LIST`, `MAP` and `OF` are words only after `AS`, so a file keeps
+  an array named `map` (`DECISIONS.md` 2026-12-07).
 - **Every tool must learn it.** The parser, checker, emitter, formatter, language server, debugger, lints and
   coverage each need the new form, and that cost stays.
 
@@ -89,30 +94,25 @@ and the user's time to decide and review.
 
 | Feature | For | Against | Small form |
 |---|---|---|---|
-| Enums | Replaces runs of `CONST`; the checker can catch a wrong value. No runtime work | Little, beyond the new keyword | `ENUM … END ENUM` that compiles to constants |
-| Default and `BYVAL` parameters | Removes the hand copies that ports write today. `BYVAL` is already a `SOMEDAY.md` row (`pds-switch`) from the PDS 7.1 ports | Call-site checking is an area with many measured QB64pe quirks | Both, for BASIC procedures |
-| String interpolation | Much easier to read than `+` and `STR$`. Pure front-end work | `STR$(5)` gives `" 5"` with a leading space, so the number format needs a ruling | A marked literal that expands to concatenation |
-| `TRY`/`CATCH` | `ON ERROR GOTO` is global and `RESUME` is hard to follow. A local handler is what every newcomer expects | It must coexist with `ON ERROR`, `RESUME NEXT` and `GOSUB` in the same program. This has the most correctness risk in this group | Catch runtime error codes only; no user exception types |
-| Methods on types | `player.Move 3` reads better than `MovePlayer player, 3`, and editor completion after the dot becomes useful | Invites requests for inheritance and interfaces, which cost far more | Sugar for a SUB whose first parameter is the record. No inheritance |
-| Lists and maps | The biggest practical gap. Programs today hand-roll `REDIM _PRESERVE` and linear searches | Without generics, each needs a typed built-in form. Rules are needed for `TYPE` members, parameters and file I/O of these values | Two built-in containers with a declared element type |
-| Procedures as values | Allows callbacks, a sort with a comparison function, and tables of handlers | Full closures capture variables, which needs heap lifetimes that the runtime does not have | References to named SUBs and FUNCTIONs only; no captured variables |
+| Default and `BYVAL` parameters | Removes the hand copies that ports write today. `BYVAL` is already a `SOMEDAY.md` row (`pds-switch`) from the PDS 7.1 ports | How an argument is passed follows QB64pe's measured rules. By reference only for a plain variable of exactly the parameter's type, of the same width with the other signedness, or `_INTEGER64` to `_OFFSET`. A `_BIT` variable passes by reference only to a `_BIT` of its width, and a `_BIT` array element is a compile error there. Everything else is a copy (spec `language/procedures`, "Argument passing"; `verification\v21_b_passing`, `v67_c_signs`). `BYVAL` and defaults must fit beside these rules | Both, for BASIC procedures |
+| String interpolation | Much easier to read than `+` and `STR$`. Front-end work, if the checker lowers it to concatenation and a number-to-text call, which the IR already has | `STR$(5)` gives `" 5"` with a blank where the sign would be (`docs\reference\entries\str-str.md`), so the number format needs a ruling. `_TOSTR$` already gives the text with no blank (`_tostr-str.md`) | A marked literal that expands to concatenation |
+| `TRY`/`CATCH` | `ON ERROR GOTO` is global and `RESUME` is hard to follow. A local handler is what every newcomer expects | It must coexist with `ON ERROR`, `RESUME NEXT` and `GOSUB` in the same program. This has the most correctness risk in this group. `ON ERROR`'s handler cannot serve as the model: the runtime runs a handler by calling `QBMAIN` again from the statement boundary (`crates\codegen-cpp\src\lib.rs`, the "Error handling" comment). So a handler lives in the main module, and a `CATCH` inside a SUB needs a lowering of its own. Claude's inference, not tried: test the error after each statement of the `TRY` block and jump | Catch runtime error codes only; no user exception types |
+| Methods on types | `player.Move 3` reads better than `MovePlayer player, 3`, and editor completion after the dot becomes useful | Invites requests for inheritance and interfaces, which cost far more. A dotted SUB name such as `player.Move` is legal QB64 today, so a method must be told apart from it. Lists and maps already read a variable's dot first, "as a record variable's member is" (spec `language/collections`, "An operation is named after a dot"), and a method would join that lookup. In the main module, a record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` still compiles, where QB64pe rejects it (`v83_c1`, a known bug not being fixed) | Sugar for a SUB whose first parameter is the record. No inheritance |
+| Procedures as values | Allows callbacks, a sort with a comparison function, and tables of handlers | Full closures capture variables, and a captured local would have to outlive its procedure. A procedure's locals live in an arena that its epilogue rewinds (`crates\codegen-cpp\src\lib.rs`, "Storage classes"). Values on the heap do exist now: a list or map is freed where a string is (`collections_rt.h`), but always with its variable | References to named SUBs and FUNCTIONs only; no captured variables |
 | Defaults on `TYPE` fields | Removes a SUB that sets each field by hand: `tuning_defaults` in Civil War Strategy is about 135 lines (section 7). FreeBASIC allows `field As type = value`, and VB.NET allows it on class fields | VB.NET refuses it on a `Structure` (error BC31049), the nearest thing to a `TYPE`. Rules are needed for `DIM`, `REDIM`, `ERASE`, records read from files, and arrays of records | `name AS type = constant` in a `TYPE` block, set wherever a record of that type is created |
 | Fields by name | Lets one loop read a settings file into a record. In Civil War Strategy, `tuning_set` and `tuning_changes$` are about 820 generated lines that this would replace (section 7) | No BASIC has it built in. VB.NET reaches it only through .NET reflection. A misspelled name is found only when the program runs | `_FIELDCOUNT`, `_FIELDNAME$`, and get or set a field by name. The compiler expands each into a `SELECT CASE` over the fields; nothing is looked up by reflection |
 
 ### 4.3 Worth it, but gated on other work
 
-- **Namespaces or modules.**
-  - For: every name is global today, so libraries prefix everything. A package manager depends on this.
-  - Against: name resolution is where most of the measured QB64pe behaviors live, so the regression risk is
-    the highest of any item. It needs its own OpenSpec design.
 - **Unicode strings.**
   - For: file names, text files and the web are all UTF-8 now.
   - Against: strings are bytes everywhere: `LEN`, `MID$`, `ASC`, fixed-length strings, record files. Changing
     the string type breaks old programs.
-  - Small form: keep byte strings and add UTF-8 helper functions and a UTF-8 source file option.
-- **ARM and macOS targets.**
+  - Small form: keep byte strings and add UTF-8 helper functions and a UTF-8 source file option. The source
+    file option is built (`'$ENCODING:UTF8`); the rest is designed in `studies\62` §7.
+- **ARM Linux and ARM Windows targets.**
   - Against: both wait on the runtime redesign row in `SOMEDAY.md`, because the runtime ABI relies on
-    x86 memory order. macOS is already postponed (`DECISIONS.md` 2026-11-07).
+    x86 memory order. macOS on Apple silicon, also ARM, ran its suites with no failure from that reliance.
 
 ### 4.4 Not worth adding
 
@@ -123,7 +123,10 @@ and the user's time to decide and review.
 - **Destructuring pattern matching.** It needs sum types first. `SELECT CASE` with ranges already covers what
   BASIC programs do.
 - **Threads or `async`.** libqb is not built for BASIC code that runs on several threads. Data races would be
-  a new class of bug that the debugger and tests cannot show well.
+  a new class of bug that the debugger and tests cannot show well. The evidence: libqb has 892 `static` locals,
+  so its functions are not reentrant, and it shares state between its own threads without atomics (`studies\03`
+  §9.2, items 2 and 3). ThreadSanitizer found 65 distinct data races in libqb on macOS with today's threads
+  alone (`DECISIONS.md` 2026-12-05).
 - **Macros that the user writes.** They defeat the formatter, the language server and line-level debugging.
   `$IF` and `$LET` are enough. This does not rule out code that the compiler writes for a narrow built-in,
   such as the fields by name of section 4.2 (section 7.3).
@@ -132,28 +135,27 @@ and the user's time to decide and review.
 
 - **Package manager.**
   - For: shared `.bi` and `.bm` libraries exist; the `community-programs` change pinned 66 repositories.
-  - Against: it is a staying cost (a manifest format, a fetch tool, version rules), and it is weak without
-    namespaces.
-  - Small form: a `[dependencies]` table in `qb64rust.toml` that fetches a pinned git commit.
+  - Against: it is a staying cost (a manifest format, a fetch tool, version rules).
+  - Small form, decided (`DECISIONS.md` 2026-12-06): a `[dependencies]` table in `qb64rust.toml` that fetches
+    a pinned git commit, with a lock file and `qb64rust fetch`.
 
 ## 5. The panel's view
 
-- **Pragmatic engineer:** enums, default parameters and interpolation first. They are front-end only and
+- **Pragmatic engineer:** default parameters and interpolation first. They are front-end only and
   carry little risk.
 - **QB64 engineer:** everything goes behind one switch that a port leaves off. Use plain keywords under the
   switch, not underscore names.
 - **Compiler engineer:** decide the switch policy once, then make one OpenSpec change per feature.
   `TRY`/`CATCH` and namespaces need real designs; the rest are small.
-- **Rust engineer:** lists and maps are the only item with real runtime code. Keep it a thin layer over C++
-  containers.
 - **Test engineer:** there is no QB64pe oracle for an extension, so each feature needs its expected outputs
   written by hand, as the fixes switch does today.
-- **A newcomer from Python or JavaScript**, added because these features are aimed at them: lists, maps and
-  interpolation are missed in the first hour; the rest much later.
+- **A newcomer from Python or JavaScript**, added because these features are aimed at them: interpolation is
+  missed in the first hour; the rest much later.
 
-**Recommendation:** answer question 2 of `studies\47` section 8 first (answered the same day: extensions go
-behind a switch, `DECISIONS.md` 2026-11-11). Then build in this order: enums, default and `BYVAL` parameters, interpolation, lists and maps, methods, procedure references,
-`TRY`/`CATCH`.
+**Recommendation:** build in this order: default and `BYVAL` parameters, interpolation, methods, procedure
+references, `TRY`/`CATCH`. The order is the user's to choose (question 2 of `studies\47` section 8). One
+place is already fixed: the foreign-object type of `studies\53` stage 3 comes last, after these (user,
+`DECISIONS.md` 2026-12-06).
 
 ## 6. A worked example: one status message
 
@@ -221,8 +223,7 @@ references to records the index `a` stays.
   work only.
 - It shows one feature section 4 did not weigh: references to records. Claude's view is to leave them out,
   because of the runtime cost above. Nothing is decided.
-- A port that uses an extension no longer builds with QB64pe (section 4.1). Whether Civil War Strategy may use
-  one is a decision for that port.
+- Whether Civil War Strategy uses an extension is a decision for that port.
 
 ## 7. A second worked example: the tuning knobs
 

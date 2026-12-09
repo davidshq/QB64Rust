@@ -178,6 +178,85 @@ fn if_block_spacing_and_indent() {
     );
 }
 
+/// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
+/// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
+/// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as
+/// its SUB's header spells it.
+#[test]
+fn calls_with_parentheses_keep_them() {
+    let subs = "sub show(a as long, b as long)\nend sub\nsub bump(x as long)\nend sub\nsub refresh\nend sub\n";
+    let src = format!(
+        "$EXTENSIONS:COLLECTIONS, CALLPARENS\ndim n as long\ndim names as list of string\ndim grid as list of list of long\n\
+         show (3,4)\nbump(n)\nbump((n))\nrefresh()\nrefresh\ncall show(1,2)\nnames.add(\"Ann\")\nnames.clear()\n\
+         grid[0].add (5)\ngrid[0].clear ()\n{subs}"
+    );
+    let out = format(&src);
+    let body: Vec<&str> = out.lines().skip(4).take(10).collect();
+    assert_eq!(
+        body,
+        [
+            "show(3, 4)",
+            "bump(n)",
+            "bump((n))",
+            "refresh()",
+            "refresh",
+            "Call show(1, 2)",
+            "names.Add(\"Ann\")",
+            "names.Clear()",
+            "grid[0].Add(5)",
+            "grid[0].Clear()"
+        ]
+    );
+    let off = format(&format!("dim n as long\nbump (n)\nbump n\n{subs}"));
+    assert_eq!(off.lines().skip(1).take(2).collect::<Vec<_>>(), ["bump (n)", "bump n"]);
+}
+
+/// The rewrite `CallParens` (spec `compiler/format`, "Calls rewritten with parentheses" and "What the CallParens
+/// rewrite leaves as it is"; design 7 of `call-parens`), one line for each row of the design's table: in a file
+/// with the extension off, every SUB call and list operation takes parentheses, `CALL` goes, and a copy keeps a
+/// second pair. A built-in statement and a call with no argument are left. In a file with the extension on, a
+/// call already in the new form is left, and `CALL` goes.
+#[test]
+fn call_parens_rewrite() {
+    let mut s = Settings::default();
+    assert!(s.set("CallParens", "true").unwrap());
+    let subs = "Sub Show (a As Long, b As Long)\nEnd Sub\nSub Bump (x As Long)\nEnd Sub\nSub Refresh\nEnd Sub\n";
+    let src = format!(
+        "$EXTENSIONS:COLLECTIONS\nDim n As Long\nDim names As List Of String\nDim grid As List Of List Of Long\n\
+         Show 3, 4\nBump n\nBump (n)\nBump (n) + 1\nCall Show(3, 4)\nRefresh\nCall Refresh\nnames.Add \"Ann\"\n\
+         grid[0].Add 5\nIf n Then Show 1, 2 Else Bump n\nLocate 1, 2\nKill \"x\"\n{subs}"
+    );
+    let out = format_with(&src, &s, Vec::new());
+    let body: Vec<&str> = out.lines().skip(4).take(12).collect();
+    assert_eq!(
+        body,
+        [
+            "Show(3, 4)",
+            "Bump(n)",
+            "Bump((n))",
+            "Bump((n) + 1)",
+            "Show(3, 4)",
+            "Refresh",
+            "Refresh",
+            "names.Add(\"Ann\")",
+            "grid[0].Add(5)",
+            "If n Then Show(1, 2) Else Bump(n)",
+            "Locate 1, 2",
+            "Kill \"x\""
+        ]
+    );
+    let on = format!("$EXTENSIONS:CALLPARENS\nDim n As Long\nBump(n)\nBump (n)\nBump((n))\nCall Show(3, 4)\n{subs}");
+    let out = format_with(&on, &s, Vec::new());
+    let body: Vec<&str> = out.lines().skip(2).take(4).collect();
+    assert_eq!(body, ["Bump(n)", "Bump(n)", "Bump((n))", "Show(3, 4)"]);
+    // A SUB with a built-in function's name is a SUB call (`tests\corpus\slice\s24_proc_names`); `CALL ABSOLUTE(…)`
+    // is the old compiler's own statement and keeps `CALL`.
+    let named = "Dim a As Long\nabs -2.5\nCall Absolute(a)\nSub abs (x)\nEnd Sub\n";
+    let out = format_with(named, &s, Vec::new());
+    let body: Vec<&str> = out.lines().skip(1).take(2).collect();
+    assert_eq!(body, ["abs(-2.5)", "Call Absolute(a)"]);
+}
+
 /// `SELECT CASE` and `CASE` (`qb64pe.bas` 6790-7210): `Select Case` one level, each `Case` closes the one before it
 /// (`lhscontrollevel - 1`), `Is` and `To`, and the SUB a level of its own (`IndentSubs`, 5410).
 #[test]

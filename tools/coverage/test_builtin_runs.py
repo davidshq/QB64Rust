@@ -47,15 +47,18 @@ class Fixture(unittest.TestCase):
         return path
 
     def merged(self, *paths: Path) -> bi.Builtins:
+        """The counts files merged into one Builtins."""
         b = bi.Builtins()
         for p in paths:
             b.add(p)
         return b
 
     def listing(self, text: str) -> None:
+        """Writes the list of built-ins that are never run."""
         self.list.write_text(text, encoding="utf-8")
 
     def run_main(self, *argv: str) -> tuple[int, str]:
+        """Runs `main` on the fixture's list and table; returns its exit code and output."""
         out = io.StringIO()
         with redirect_stdout(out):
             rc = bi.main([*argv, "--list", str(self.list), "--table", str(self.table)])

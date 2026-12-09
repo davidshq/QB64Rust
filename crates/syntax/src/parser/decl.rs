@@ -323,6 +323,70 @@ pub(crate) fn option_stmt(p: &mut Parser) {
     p.finish_node();
 }
 
+/// Whether a list or map type starts at the current token: `LIST OF` or `MAP OF`, in a file with `COLLECTIONS` on
+/// (design D2 of `lists-and-maps`). No word is reserved: `LIST` and `MAP` are words only here, after `AS`.
+pub(super) fn at_coll_type(p: &Parser) -> bool {
+    p.extensions.is_on(qb64rust_base::extensions::Feature::Collections)
+        && (p.at_word("LIST") || p.at_word("MAP"))
+        && p.nth(1) == Some(Ident)
+        && p.nth_text(1).eq_ignore_ascii_case(b"OF")
+}
+
+/// `LIST OF part` or `MAP OF part TO part`, at `LIST` or `MAP` ([`at_coll_type`]), as a `CollType`. Returns false
+/// after an error.
+pub(super) fn coll_type(p: &mut Parser) -> bool {
+    coll_type_in(p, false)
+}
+
+/// [`coll_type`]; `in_key` inside a map's key type, where every part's words stop at `TO` (`MAP OF LIST OF LONG TO
+/// STRING`).
+fn coll_type_in(p: &mut Parser, in_key: bool) -> bool {
+    p.start_node(CollType);
+    let map = p.at_word("MAP");
+    p.bump(); // LIST or MAP
+    p.bump(); // OF
+    let mut ok = coll_part(p, map || in_key, "OF");
+    if ok && map {
+        if p.at_word("TO") {
+            p.bump();
+            ok = coll_part(p, in_key, "TO");
+        } else {
+            p.syntax_error("expected `TO` and the values' type: a map is written `MAP OF keytype TO type`");
+            ok = false;
+        }
+    }
+    p.finish_node();
+    ok
+}
+
+/// A key's or an item's type in a `CollType`, after the word `after`, as a `CollPart`: a nested `CollType`, or type
+/// words and an optional `* size`. In a key (`key`), the words stop at `TO`, also in a type nested there.
+fn coll_part(p: &mut Parser, key: bool, after: &str) -> bool {
+    p.start_node(CollPart);
+    let mut ok = true;
+    if at_coll_type(p) {
+        ok = coll_type_in(p, key);
+    } else if !p.at(Ident) || (key && p.at_word("TO")) {
+        p.syntax_error(format!("expected a type after `{after}`"));
+        ok = false;
+    } else {
+        while p.at(Ident) && !(key && p.at_word("TO")) && !p.at_stmt_end() {
+            p.bump();
+        }
+        if p.at(Star) {
+            p.bump();
+            if p.at(Number) || p.at(Ident) {
+                p.bump();
+            } else {
+                p.syntax_error("expected a size after `*`");
+                ok = false;
+            }
+        }
+    }
+    p.finish_node();
+    ok
+}
+
 /// `AS <type words> [* size]` at `AS`; the size is a number or a constant's name (`AS STRING * 8`). Returns false
 /// after an error.
 pub(super) fn as_clause(p: &mut Parser) -> bool {
@@ -334,6 +398,16 @@ pub(super) fn as_clause(p: &mut Parser) -> bool {
 fn as_clause_with(p: &mut Parser, leading: bool) -> bool {
     p.start_node(AsClause);
     p.bump();
+    if at_coll_type(p) {
+        let ok = if leading {
+            p.error("a list or map type stands after the name: `DIM names AS LIST OF type`");
+            false
+        } else {
+            coll_type(p)
+        };
+        p.finish_node();
+        return ok;
+    }
     let mut ok = true;
     if !p.at(Ident) {
         p.syntax_error("expected a type name after `AS`");
@@ -344,7 +418,8 @@ fn as_clause_with(p: &mut Parser, leading: bool) -> bool {
         }
         p.bump();
     }
-    while !leading && p.at(Ident) {
+    // The words stop at the `ELSE` of a single-line `IF` (`IF x THEN REDIM a(0) AS LONG ELSE y = 2`).
+    while !leading && p.at(Ident) && !p.at_stmt_end() {
         p.bump();
     }
     if ok && p.at(Star) {

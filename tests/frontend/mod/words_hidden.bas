@@ -1,0 +1,16 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Tidy, Show
+TYPE Rec
+    n AS LONG
+END TYPE
+DIM spaces AS STRING
+FUNCTION Strip$ (s AS STRING)
+    Strip$ = LTRIM$(RTRIM$(s))
+END FUNCTION
+FUNCTION Tidy$ (s AS STRING)
+    Tidy$ = Strip$(s)
+END FUNCTION
+SUB Show (r AS Rec)
+    PRINT r.n
+END SUB

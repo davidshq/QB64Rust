@@ -1,0 +1,6 @@
+COLOR 7, 12, blink off: 71 background 4 
+COLOR 20, 1, blink off: 148 
+COLOR 7, 12, blink on: 71 
+CLS after COLOR 14, 9: 30 
+line cleared by a scroll, COLOR 7, 13: 87 
+exit=0

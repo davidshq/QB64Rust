@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_include.bas:4:1: error: modules do not support `$INCLUDE` yet
+mod/words_include.bas:5:1: error: modules do not support `$USELIBRARY` yet

@@ -33,3 +33,13 @@ Part of the project rules. `CLAUDE.md` imports this file; the numbers are its wo
     - The same goes for code: change what the task needs, not the code around it.
     *Why:* small diffs cost the user less time to read and stage (user: "don't change prose for the fun of it.
     smaller diffs are desired", 2026-11-09).
+
+19. **No profanity, and profanity found in the repo is removed** (user, 2026-12-07).
+    - Claude uses no profanity: not in replies, documents, comments, identifiers, messages, commit messages
+      or pull requests.
+    - Profanity in the repo's own text is removed when found. This includes quotes of the user: the word is
+      replaced by a plain word, and the quote keeps its meaning.
+    - This is an exception to rule 14: removing it is not churn.
+    - Text copied from elsewhere keeps its words, as in rule 9: third-party code under `libqb\` and recorded
+      outputs. A BASIC word or a test string that happens to match, such as `hell` cut from `hello` by
+      `PRINT USING`, is not profanity. Neither is "crap" (user, 2026-12-07).

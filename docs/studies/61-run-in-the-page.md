@@ -1,6 +1,7 @@
 # 61 — A playground: running programs in a web page
 
-**Status:** a proposal for the user to decide on (2026-12-04). Nothing is built.
+**Status:** a proposal for the user to decide on (2026-12-04). Nothing is built, and the questions of §7 are
+open.
 
 **Question:** how would QB64Rust run a program inside a web page, with no server and no C++ compiler? The user
 asked for a proposal for the second route of `..\basic-renaissance\01-basic-revival.md` §4.2 item 1: "The
@@ -19,10 +20,10 @@ order of preference. Where a view is given, it is Claude's or the panel's.
 spike", and this is that study. `..\basic-renaissance\08-interpreter-and-fast-runs.md` (Claude, 2026-11-11)
 recommended leaving the interpreter until something needed it. It was written before the wasm target existed.
 
-**What changed since then.** The wasm target is built (milestone M9, closed 2026-11-28). libqb already compiles
-with Emscripten. Its screen, sound, keys and files already work in a browser page (`studies\51`). So the third
-sentence of the route ("the runtime's screen, sound and input are written for the browser") is done. What is
-left is the first two: a compiler in the page, and a back end that needs no C++ compiler.
+**What is built.** The wasm target (milestone M9). libqb compiles with Emscripten, and its screen, sound, keys
+and files work in a browser page (`studies\51`). So the third sentence of the route ("the runtime's screen, sound
+and input are written for the browser") is done. What is left is the first two: a compiler in the page, and a
+back end that needs no C++ compiler.
 
 ## 1. Summary
 
@@ -45,7 +46,7 @@ with any of them.
 - **Option B in short:** it runs at compiled speed. It needs Emscripten's dynamic
   linking with threads, which its own documentation says needs care. It gives nothing on the desktop.
 - **Option C in short:** it gives up libqb, and with it
-  the QB64pe fidelity that is the project's purpose (`studies\51` §4.2, options F and G, now in
+  the QB64pe fidelity that old programs keep here (`studies\51` §4.2, options F and G, now in
   `archive\51-web-and-mobile-targets-completed.md`). Its page is the model for
   ours: edit, run, and share by a link that holds the program.
 - **Options E and F use only what is built.** A wasm build takes about 3.5 s for a console program and 4.1 to
@@ -61,7 +62,10 @@ with any of them.
   with the unstable flag `-Zbuild-std`, which the pinned compiler takes (§4.1). The other choice is the
   interpreter's loop written in C++.
 - **The cost that stays with A and B:** a second back end that must behave like `codegen-cpp`. Every later
-  language change is made in both. The verification family runs through both, with a known list for each.
+  language change is made in both. The verification family runs through both, with a known list for each. The
+  documentation's programs are written for the `next` edition (`DECISIONS.md` 2026-12-08), so the second back
+  end must also run modules, and lists and maps, whose run-time part is C++ beside libqb. Options D, E and F
+  build through `codegen-cpp` and get them with no work.
 - **First steps of option A, each a stop point:** (1) the front end built for the page; (2) a spike that runs
   the 22 programs of the wasm slice through a small interpreter under Node. Only then an OpenSpec change.
 

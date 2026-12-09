@@ -8,13 +8,14 @@ mod kind;
 pub mod lexer;
 pub mod library;
 pub mod meta;
+pub mod modules;
 mod parser;
 pub mod pp;
 pub mod program;
 pub mod tree;
 
 pub use kind::SyntaxKind;
-pub use parser::keywords::{is_keyword, keywords};
+pub use parser::keywords::{is_keyword, is_keyword_in, keywords};
 pub use program::{
     LoadError, Loader, NoLoader, ParsedProgram, Tree, UsedLibrary, include_candidates, include_name, parse_settled,
     parse_settled_explicit, parse_settled_on,

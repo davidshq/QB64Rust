@@ -327,8 +327,9 @@ impl Emitter<'_> {
                     let call = self.library_call(*proc, args);
                     out.push(format!("{call};"));
                 } else {
-                    let a = self.args(*proc, args);
+                    let (a, backs) = self.args(*proc, args);
                     out.push(format!("{}({a});", proc_name(q)));
+                    out.extend(backs.into_iter().map(|b| format!("{b};")));
                     self.trace_call(*proc, args);
                     if let Some(c) = &mut self.call_trace {
                         c.called = true;
@@ -362,6 +363,16 @@ impl Emitter<'_> {
                     out.push("qbs_cleanup(qbs_tmp_base,0);".into());
                 }
             }
+            Op::CollOp { place, op, args } => self.coll_op_stmt(place, *op, args, out),
+            Op::ListArray {
+                place,
+                to_array,
+                array: ArrayRef::Var(array),
+            } => self.list_array(place, *to_array, *array, out),
+            Op::ListArray {
+                array: ArrayRef::Member { .. },
+                ..
+            } => unreachable!("ToArray of a member array (`check::collections`)"),
             Op::MemPut { block, offset, value } => {
                 self.mem_put_stmt(block, offset, value, out);
                 let p = self.p;
@@ -435,12 +446,34 @@ impl Emitter<'_> {
 
     /// A store of a value, by the rule of its place.
     fn assign(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        if let (Ty::User(_), ExprKind::CallProc { .. }) = (value.ty, &value.kind) {
+            return self.store_result(place, value, out);
+        }
         if let Ty::User(_) = value.ty {
             return self.store_block(place, value, out);
+        }
+        if let qb64rust_ir::collection_types!() = value.ty {
+            return self.coll_assign(place, value, out);
         }
         let cleanup = value.uses_strings(self.p) || place.uses_strings(self.p);
         self.store(place, is_qbs(value.ty), &mut |e| e.value(value), out);
         if cleanup {
+            out.push("qbs_cleanup(qbs_tmp_base,0);".into());
+        }
+    }
+
+    /// A FUNCTION's record result stored into a place of its type (design D10 of `lists-and-maps`): the FUNCTION
+    /// made a block of its own, a deep copy, which is moved into the place after the place's own strings and lists
+    /// are freed, and the block is freed. The call runs before the place is found.
+    fn store_result(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
+        let v = self.value(value);
+        let to = self.bytes_of(place);
+        let size = self.ty_size(value.ty);
+        let free = self.free_value(value.ty, "qbr_to");
+        out.push(format!(
+            "{{void *qbr_from=(void*)({v});char *qbr_to=(char*)({to});\n{free}memcpy(qbr_to,qbr_from,{size});free(qbr_from);}}"
+        ));
+        if value.uses_strings(self.p) || place.uses_strings(self.p) {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
         }
     }
@@ -452,7 +485,9 @@ impl Emitter<'_> {
     fn store_block(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
         let to = match place {
             Place::Var(v) => format!("(((char*){})+((0+0))+(0))", self.name(*v)),
-            Place::Element { .. } | Place::Member { .. } => format!("({}+(0))", self.bytes_of(place)),
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                format!("({}+(0))", self.bytes_of(place))
+            }
         };
         let v = self.value(value);
         // A value of a user type read by `_MEMGET` is the address of its bytes in the block (`((void*)+…)`),
@@ -480,8 +515,42 @@ impl Emitter<'_> {
     /// each time. Nothing checks for a pending error: after an index outside its bounds `array_check` gives the
     /// first position. A type that owns dynamic member arrays: [`Self::copy_owner`].
     fn copy_whole(&mut self, from: &Place, to: &Place, out: &mut Vec<String>) {
+        // A map's item as the target: its store adds the key, so the way to the map and then the value are found
+        // first, from keys held once, and nothing is stored when either raised an error (spec `language/collections`,
+        // "A map's values by key"). The copy then finds the target before the value, as below, so the value is not
+        // read through an address that adding the key moved.
+        if let Some((base, _)) = crate::place::map_item(self.p, to) {
+            out.push("{".into());
+            let mut own = Vec::new();
+            for e in to.indexes().into_iter().chain(from.indexes()) {
+                if self.held_expr(e).is_some() {
+                    continue;
+                }
+                let t = self.seq_temp(c_type(e.ty));
+                let v = self.value(e);
+                out.push(format!("{t}={v};"));
+                self.hold_expr_as(e, t);
+                own.push(e);
+            }
+            let (way, value) = (self.coll_ptr(base), self.bytes_of(from));
+            out.push(format!("(void)({way});"));
+            out.push(format!("if (!is_error_pending()) (void)({value});"));
+            out.push("if (!is_error_pending()){".into());
+            self.copy_whole_found(from, to, out);
+            out.push("}".into());
+            out.push("}".into());
+            for e in own {
+                self.release_expr(e);
+            }
+            return;
+        }
+        self.copy_whole_found(from, to, out);
+    }
+
+    /// [`Self::copy_whole`] once the target and the value are known to be found.
+    fn copy_whole_found(&mut self, from: &Place, to: &Place, out: &mut Vec<String>) {
         let ty = self.p.place_ty(to);
-        let (to_at, from_at) = (self.bytes_of(to), self.bytes_of(from));
+        let (to_at, from_at) = (self.store_at(to), self.bytes_of(from));
         let (root, members) = crate::trace::path(to);
         // A value-trace build records each number and string of the target (design D1 of `value-trace`). A whole
         // `_MEM` is counted as a bulk store.
@@ -582,6 +651,9 @@ impl Emitter<'_> {
         value: &mut dyn FnMut(&mut Self) -> String,
         out: &mut Vec<String>,
     ) {
+        if place.has_item() {
+            return self.store_item(place, string, value, out);
+        }
         match place {
             Place::Var(id) => {
                 let v = value(self);
@@ -639,6 +711,67 @@ impl Emitter<'_> {
                     out.extend(self.trace_store(place, Read::Addr(&at)));
                 }
             }
+            Place::Item { .. } => unreachable!("routed to `store_item` above"),
+        }
+    }
+
+    /// A store into a list's item, or into a place in one (design D7 of `lists-and-maps`). Every index and key
+    /// on the way is evaluated once, outermost first, into a temporary. The place is found from them, which
+    /// checks each one: with an error pending after that, neither the value nor the store. The value comes next,
+    /// and the place is found again from the same temporaries before the store, because a FUNCTION in the value
+    /// may have added to the list or removed from it and so moved its items.
+    fn store_item(
+        &mut self,
+        place: &Place,
+        string: bool,
+        value: &mut dyn FnMut(&mut Self) -> String,
+        out: &mut Vec<String>,
+    ) {
+        let ty = self.p.place_ty(place);
+        out.push("{".into());
+        let keys = place.indexes();
+        for (k, e) in keys.iter().enumerate() {
+            let t = format!("itm_k{}", k + 1);
+            let v = self.value(e);
+            out.push(format!("{} {t}={v};", c_type(e.ty)));
+            self.hold_expr_as(e, t);
+        }
+        // An item of a map is not looked for: the store adds its key. The way to the map is checked.
+        let check = match crate::place::map_item(self.p, place) {
+            Some((base, _)) => self.coll_ptr(base),
+            None => self.bytes_of(place),
+        };
+        out.push(format!("(void)({check});"));
+        out.push("if (!is_error_pending()){".into());
+        let v = value(self);
+        if string {
+            out.push(format!("qbs *itm_v={v};"));
+        } else {
+            out.push(format!("{} itm_v={v};", c_type(ty)));
+        }
+        let target = match crate::place::map_item(self.p, place) {
+            Some(_) => format!("*({}*)({})", c_type(ty), self.store_at(place)),
+            None => self.load_place(place),
+        };
+        let store = if string {
+            format!("qbs_set({target},itm_v);")
+        } else {
+            format!("{target}=itm_v;")
+        };
+        // A value-trace build reads the item again through the same temporaries (design D14).
+        let record = if crate::trace::traced_by_name(self.p, place) {
+            self.trace_store(place, Read::Value(&target))
+        } else {
+            None
+        };
+        match record {
+            Some(record) => out.push(format!("if (!is_error_pending()) {{{store}{record}}}")),
+            None => out.push(format!("if (!is_error_pending()) {store}")),
+        }
+        out.push("}".into());
+        out.push("}".into());
+        for e in keys {
+            self.release_expr(e);
         }
     }
 
@@ -783,6 +916,7 @@ impl Emitter<'_> {
                 }
                 root
             }
+            Place::Item { .. } => unreachable!("a store into a list's item goes to `store_item`"),
         }
     }
 }

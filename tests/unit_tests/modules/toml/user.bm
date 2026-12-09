@@ -1,0 +1,4 @@
+' Included by words_test.bas: it calls the names the test file imports bare.
+FUNCTION Shown$ (s AS STRING)
+    Shown$ = Tidy$(s) + STR$(Twice&(3))
+END FUNCTION

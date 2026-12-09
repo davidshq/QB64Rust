@@ -9,8 +9,9 @@ QB64pe accepts.
 
 ### Requirement: Named features and groups
 Each language extension SHALL be a feature with a fixed name. A group SHALL be a fixed name for several
-features. The one feature in this release SHALL be `ENUM`; the one group SHALL be `QB64RUST`, which holds
-`ENUM`. A feature that is off SHALL change nothing: the file SHALL compile as with no switch at all.
+features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS` and `CALLPARENS`; the one group
+SHALL be `QB64RUST`, which holds all four. A feature that is off SHALL change nothing: the file SHALL compile as
+with no switch at all.
 
 #### Scenario: Off is QB64pe's
 - **WHEN** a program of the corpus or the verification suite that has no `$EXTENSIONS` line is built with no
@@ -20,6 +21,23 @@ features. The one feature in this release SHALL be `ENUM`; the one group SHALL b
 #### Scenario: A name the program already uses
 - **WHEN** a program with no `$EXTENSIONS` line holds `enum = 3: PRINT enum`
 - **THEN** it compiles and prints ` 3`
+
+#### Scenario: The group turns modules on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then `IMPORT Words`, and `words.bas` beside it is a
+  module that turns `MODULES` on
+- **THEN** the file compiles
+
+#### Scenario: The group turns collections on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then `DIM names AS LIST OF STRING`
+- **THEN** the file compiles
+
+#### Scenario: The group turns calls with parentheses on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST`, a `SUB Show` with two parameters, and the line `Show(3, 4)`
+- **THEN** the file compiles
+
+#### Scenario: The group without one feature
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST, !CALLPARENS` and the line `Show 3, 4`
+- **THEN** the file compiles
 
 ### Requirement: The $EXTENSIONS line
 A line `$EXTENSIONS:` followed by one or more items separated by commas SHALL turn features on or off for the
@@ -173,14 +191,31 @@ with the plain words.
   block
 - **THEN** the file compiles
 
+### Requirement: A feature that reserves no word has one spelling
+A feature that reserves no word SHALL have no underscore spelling. `COLLECTIONS` and `CALLPARENS` are such
+features: the name of either with an underscore before it SHALL be the error of an unknown name.
+
+#### Scenario: The underscore name
+- **WHEN** a file holds `$EXTENSIONS:_COLLECTIONS`
+- **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
+
+#### Scenario: The underscore name of CALLPARENS
+- **WHEN** a file holds `$EXTENSIONS:_CALLPARENS`
+- **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
+
+#### Scenario: Beside a feature with the underscore spelling
+- **WHEN** a file holds `$EXTENSIONS:_ENUM, COLLECTIONS`, then `enum = 3`, then
+  `DIM names AS LIST OF STRING`
+- **THEN** the file compiles
+
 ### Requirement: Listing the extensions
 `qb64rust --list-extensions` SHALL print one line per feature, its name, what it adds and whether it has an
 underscore spelling, then one line per group, its name and the features it holds, and exit with status 0.
 
 #### Scenario: The list
 - **WHEN** `qb64rust --list-extensions` is run
-- **THEN** it prints two lines, beginning `ENUM` and `QB64RUST`, the first naming `_ENUM`, and exits with
-  status 0
+- **THEN** it prints five lines, beginning `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS` and `QB64RUST`, the
+  first naming `_ENUM` and the second `_MODULES`, and exits with status 0
 
 ### Requirement: Extensions and the build cache
 A build reused from the build cache SHALL have been made with the same `[extensions]` defaults.
@@ -188,4 +223,13 @@ A build reused from the build cache SHALL have been made with the same `[extensi
 #### Scenario: Built again with a feature turned on
 - **WHEN** a program is built, then `enum = true` is added to its settings file's `[extensions]` table, and
   it is built again with the build cache set
+- **THEN** the second build is not the first one's executable
+
+### Requirement: Imported module files in the build cache
+A build reused from the build cache SHALL have been made from the same text of every module file the
+program imports, directly or through other modules.
+
+#### Scenario: A module changed
+- **WHEN** a program that imports `words.bas` is built, then `words.bas` is edited, and the program is built
+  again with the build cache set
 - **THEN** the second build is not the first one's executable

@@ -22,6 +22,10 @@ keeps the bounds.
 A static array of a user type has every numeric member set to 0 and every string member emptied.
 <!-- src: language/arrays-and-types "ERASE" -->
 
+With the language extension `COLLECTIONS`, `ERASE` of a static array of lists or maps empties each element, and of
+a dynamic one releases them ([`LIST`](list.md)).
+<!-- src: language/collections "An array of collections"; verification\v85_e6_coll_arrays -->
+
 `ERASE` of a member array sets its elements to 0 or empty. A variable with the array's name does not change.
 <!-- src: language/arrays-and-types "Member arrays"; language/arrays-and-types "ERASE" -->
 

@@ -1,0 +1,16 @@
+ 41 
+ 41 
+bump 41 
+ 42 
+a!
+ 2 
+bump 7 
+ 8 
+ 16  16 
+ 3  13 
+ 101  2  1 
+error 9 at 71 
+count 0 
+error 9 at 74 
+after
+exit=0

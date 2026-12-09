@@ -123,6 +123,9 @@ def parse_string(expr):
 
 
 def parse_table():
+    """Reads the `clearid` ... `regid` blocks of QB64pe's `subs_functions.bas` into records of their
+    field assignments; returns (records, anomalies), the anomalies being blocks that were not opened
+    or closed as expected."""
     records, cur, anomalies = [], None, []
     with open(TABLE, encoding="latin-1") as f:
         for lineno, raw in enumerate(f, 1):
@@ -177,6 +180,8 @@ def parse_table():
 
 
 def build(rec):
+    """One entry of builtins.json from a record of `parse_table`: its name, kind, argument and
+    return types and the other fields the table sets."""
     f = rec["fields"]
     out = {"name": parse_string(f["n"]), "line": rec["line"]}
     sf = int(f.get("subfunc", "0"))
@@ -460,6 +465,8 @@ def write_palettes():
 
 
 def main():
+    """Writes builtins.json and the files made with it, or with `--check` only reports whether any
+    of them would change."""
     global CHECK
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when an output would change")

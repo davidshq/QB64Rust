@@ -1,0 +1,19 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_meta.bas:4:1: error: modules do not support `$CONSOLE` yet: the main file sets it for the whole program
+mod/words_meta.bas:5:1: error: modules do not support `$CONSOLE` yet: the main file sets it for the whole program
+mod/words_meta.bas:6:1: error: modules do not support `$SCREENHIDE` yet: the main file sets it for the whole program
+mod/words_meta.bas:7:1: error: modules do not support `$SCREENSHOW` yet: the main file sets it for the whole program
+mod/words_meta.bas:8:1: error: modules do not support `$RESIZE` yet: the main file sets it for the whole program
+mod/words_meta.bas:9:1: error: modules do not support `$EXEICON` yet: the main file sets it for the whole program
+mod/words_meta.bas:10:1: error: modules do not support `$VERSIONINFO` yet: the main file sets it for the whole program
+mod/words_meta.bas:11:1: error: modules do not support `$COLOR` yet: the main file sets it for the whole program
+mod/words_meta.bas:12:1: error: modules do not support `$CHECKING` yet: the main file sets it for the whole program
+mod/words_meta.bas:13:1: error: modules do not support `$EMBED` yet: the main file sets it for the whole program
+mod/words_meta.bas:14:1: error: modules do not support `$ASSERTS` yet: the main file sets it for the whole program
+mod/words_meta.bas:15:1: error: modules do not support `$ASSERTS` yet: the main file sets it for the whole program
+mod/words_meta.bas:16:1: error: modules do not support `$DEBUG` yet: the main file sets it for the whole program
+mod/words_meta.bas:17:1: error: modules do not support `$UNSTABLE` yet: the main file sets it for the whole program
+mod/words_meta.bas:18:1: error: modules do not support `$ERRORLOCATION` yet: the main file sets it for the whole program

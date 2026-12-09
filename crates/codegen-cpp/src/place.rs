@@ -211,7 +211,38 @@ impl Emitter<'_> {
                 let offset = self.member_offset(self.p.place_ty(base), *member);
                 format!("({}+{offset})", self.bytes_of(base))
             }
+            // The helper checks the index: error 9 and the kind's zero item outside it (design D7 of
+            // `lists-and-maps`).
+            Place::Item { base, key } => {
+                let coll = self.coll_ptr(base);
+                if let Ty::Map(_) = self.p.place_ty(base) {
+                    format!("qbr_map_at_v<{}>({coll},{})", c_type(key.ty), self.value(key))
+                } else {
+                    format!("qbr_list_at({coll},{})", self.value(key))
+                }
+            }
         }
+    }
+
+    /// The address a store into `place` writes to: [`Self::bytes_of`], except that an item of a map is found with
+    /// `qbr_map_put`, which adds a key the map does not hold (spec `language/collections`, "A map's values by key").
+    /// A place inside such an item (`m["a"].age`) is found as a read finds it: error 9 when the key is not there.
+    pub(crate) fn store_at(&mut self, place: &Place) -> String {
+        if let Some((base, key)) = map_item(self.p, place) {
+            let coll = self.coll_ptr(base);
+            return format!("qbr_map_put_v<{}>({coll},{})", c_type(key.ty), self.value(key));
+        }
+        self.bytes_of(place)
+    }
+
+    /// The list or map a place of a list or map type holds, as a `qbr_list*` or `qbr_map*` expression: a variable
+    /// holds the pointer itself (design D12 of `lists-and-maps`); an element, member or item holds it in its slot.
+    pub(crate) fn coll_ptr(&mut self, place: &Place) -> String {
+        if let Place::Var(v) = place {
+            return self.name(*v);
+        }
+        let c = c_type(self.p.place_ty(place));
+        format!("(*({c}*)({}))", self.bytes_of(place))
     }
 
     /// The address of an element of a dynamic member array (design D9 of `m3-typefields`), as a `char*`
@@ -247,7 +278,9 @@ impl Emitter<'_> {
     pub(crate) fn mem_ref(&mut self, place: &Place) -> String {
         match place {
             Place::Var(v) => format!("(void*)( ((char*)({})) + ((0+0)) )", self.name(*v)),
-            Place::Element { .. } | Place::Member { .. } => format!("(void*)({})", self.bytes_of(place)),
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                format!("(void*)({})", self.bytes_of(place))
+            }
         }
     }
 
@@ -266,6 +299,7 @@ impl Emitter<'_> {
                 self.element_at(*array, &flat)
             }
             Place::Member { .. }
+            | Place::Item { .. }
             | Place::Element {
                 array: ArrayRef::Member { .. },
                 ..
@@ -286,7 +320,9 @@ impl Emitter<'_> {
         if let Ty::User(_) = self.p.place_ty(place) {
             return match place {
                 Place::Var(id) => self.name(*id),
-                Place::Element { .. } | Place::Member { .. } => format!("((void*){})", self.bytes_of(place)),
+                Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                    format!("((void*){})", self.bytes_of(place))
+                }
             };
         }
         match place {
@@ -305,6 +341,7 @@ impl Emitter<'_> {
                 }
             }
             Place::Member { .. }
+            | Place::Item { .. }
             | Place::Element {
                 array: ArrayRef::Member { .. },
                 ..
@@ -317,6 +354,14 @@ impl Emitter<'_> {
                 format!("({}*)(void*)({})", c_type(ty), self.bytes_of(place))
             }
         }
+    }
+}
+
+/// The map and the key of a place that is an item of a map itself, not a place inside one.
+pub(crate) fn map_item<'a>(p: &qb64rust_ir::Program, place: &'a Place) -> Option<(&'a Place, &'a Expr)> {
+    match place {
+        Place::Item { base, key } if matches!(p.place_ty(base), Ty::Map(_)) => Some((base, key)),
+        Place::Var(_) | Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => None,
     }
 }
 

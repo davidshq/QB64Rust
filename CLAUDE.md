@@ -91,8 +91,8 @@ changing direction, design or scope.**
     built with (x87 instructions, the C runtime's math), take a well-defined value (correctly rounded, as D-026)
     with a `DIVERGENCES-QB64PE.md` row, and say so in the design in a paragraph, not a module. The fidelity already built
     (the software `_FLOAT`, the certification of the math constants) stays; this rule does not remove it.
-9. **American English spelling in new text**, 10. **write plainly and specifically**, and 14. **keep diffs
-    small**: in `docs\rules\writing.md`, imported here:
+9. **American English spelling in new text**, 10. **write plainly and specifically**, 14. **keep diffs
+    small**, and 19. **no profanity**: in `docs\rules\writing.md`, imported here:
 
 @docs/rules/writing.md
 
@@ -127,6 +127,15 @@ changing direction, design or scope.**
 17. **Check outside facts that a recommendation rests on**: in `docs\rules\sources.md`, with rule 15.
 18. **Work is handed over in the repo's own checkout, one branch at a time**: in `docs\rules\git.md`, with
     rules 12 and 13.
+19. **No profanity, and profanity found in the repo is removed**: in `docs\rules\writing.md`, with rules 9,
+    10 and 14.
+20. **New functionality is not held to QB64pe compatibility** (user, 2026-12-08). QB64pe parity is reached.
+    Old programs keep it: one QB64pe 4.7.0 accepts, built without the modern settings, behaves as there. New
+    features, tools and libraries use extensions freely. Never count "QB64pe rejects it" or "it no longer
+    builds with QB64pe" as a cost or a reason against a design, in a study, a panel or a reply. Compatibility
+    that comes for free may be mentioned as a plus. This holds in every repo (`DECISIONS.md`, 2026-12-08).
+    *Why:* Claude kept pushing QB64pe compatibility for new work, for example in the form builder study (user:
+    "you are annoying about this always pushing QB64pe compatibility for new functionality").
 
 ## Project decisions
 

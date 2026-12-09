@@ -51,10 +51,11 @@ LIBQB_ID = "libqb.id"
 
 
 class StageError(Exception):
-    pass
+    """A bundle that cannot be staged, with the reason."""
 
 
 def run(args, cwd):
+    """The stdout of a command run in `cwd`; raises StageError when it fails."""
     result = subprocess.run(args, cwd=cwd, capture_output=True, check=False)
     if result.returncode != 0:
         raise StageError(
@@ -153,6 +154,8 @@ def licence_texts(name, folder, overrides):
 
 
 def notice(crates, dirs, overrides):
+    """The text of THIRD-PARTY-NOTICES.txt: each linked crate with its license texts. Raises
+    StageError when a crate has no license file."""
     parts = [
         "Third-party notices of the qb64rust binary\n",
         (
@@ -180,6 +183,8 @@ def notice(crates, dirs, overrides):
 
 
 def stage(repo, out, binary, licence_out, overrides=OVERRIDES, crates=None, dirs=None, target="win32-x64"):
+    """Writes the bundle into `out`: the binary, the tracked files of libqb with their id, and the
+    notices; copies the repository's license to `licence_out`. Returns the number of libqb files."""
     if not binary.is_file():
         raise StageError(
             f"the qb64rust binary is missing: {binary} (build it with cargo build --release)"
@@ -204,6 +209,7 @@ def stage(repo, out, binary, licence_out, overrides=OVERRIDES, crates=None, dirs
 
 
 def main(argv=None):
+    """Stages vscode/bundle/ for the target; returns 1 when it cannot."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--target", choices=sorted(TARGETS), default="win32-x64")
     parser.add_argument("--binary", type=pathlib.Path)

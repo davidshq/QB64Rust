@@ -30,3 +30,4 @@
      Report whether both ran.
 - Compile QB64pe.
 - Compile QB64pe IDE.
+- Add fast compile and REPL, do 5, Route A in interpreter-and-fast-runs.md

@@ -254,6 +254,16 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 self.expr(offset);
                 self.mem_value(value);
             }
+            StmtKind::CollOp { place, args, .. } => {
+                self.place(place);
+                for a in args {
+                    self.expr(a);
+                }
+            }
+            StmtKind::ListArray { place, array, .. } => {
+                self.place(place);
+                self.array(&ArrayRef::Var(*array));
+            }
             StmtKind::MemFill {
                 block,
                 offset,
@@ -515,7 +525,7 @@ impl<'p, 'd> Wasm<'p, 'd> {
     fn args(&mut self, args: &[Arg]) {
         for a in args {
             match a {
-                Arg::Ref(p) => self.place(p),
+                Arg::Ref(p) | Arg::Item(p) => self.place(p),
                 Arg::Temp(e, _) | Arg::Value(e) => self.expr(e),
                 Arg::Array(a) => self.array(a),
                 Arg::Null => {}
@@ -580,6 +590,11 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 }
             }
             ExprKind::CallProc { args, .. } => self.args(args),
+            ExprKind::CollOp { place, args, .. } => {
+                self.place(place);
+                self.exprs(args);
+            }
+            ExprKind::ListLit { items, .. } => self.exprs(items),
             ExprKind::MemOf { of, .. } | ExprKind::AddressOf(of) => self.reference(of),
             ExprKind::MemAt { offset, size } => {
                 self.expr(offset);

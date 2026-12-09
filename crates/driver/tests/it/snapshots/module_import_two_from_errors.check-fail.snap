@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+module_import_two_from_errors.bas:4:1: error: no file `words.bas` for the module `Words`: looked in `.`
+module_import_two_from_errors.bas:4:24: error: a line has one `FROM`: name the module's file on a line of its own, `IMPORT Words FROM "words.bas"`

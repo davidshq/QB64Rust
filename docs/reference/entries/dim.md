@@ -57,6 +57,17 @@ With the language extension `ENUM`, `DIM c AS Hue` declares a variable of an enu
 array indexed by one, from the smallest member's value to the largest ([`ENUM`](enum.md)).
 <!-- src: language/enums "The enum is a type"; language/enums "An array declared by an enum"; verification\v81_c1_enum_arrays -->
 
+In a module (language extension `MODULES`), a variable of the top level declared with `DIM SHARED` is seen
+by every procedure of the module, and one declared with a plain `DIM` only by a procedure that names it in
+its own `SHARED` statement, as in the main module. Only a `DIM SHARED` variable can be exported
+([`MODULE`](module.md)).
+<!-- src: language/modules "A module's own variables"; language/modules "The EXPORT list"; verification\v84_d3_module_variables -->
+
+With the language extension `COLLECTIONS`, `DIM names AS LIST OF STRING` declares an empty list ([`LIST`](list.md)).
+The type stands after the name: the form with the type before the names does not take it. A list's name has no
+suffix, and an array of the same name may stand beside it.
+<!-- src: language/collections "The LIST and MAP types"; language/collections "A collection variable's name"; verification\v85_d1_list_storage -->
+
 ## Errors
 
 These are compile errors:

@@ -62,6 +62,7 @@ class CoverageError(Exception):
 
 
 def fnv1a64(data: bytes) -> int:
+    """The 64-bit FNV-1a hash of the bytes."""
     h = 0xCBF29CE484222325
     for b in data:
         h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
@@ -210,6 +211,9 @@ def report(cov: Coverage) -> str:
 
 @dataclass
 class Entry:
+    """One line of the list of unreached lines: the program's line, its columns (empty for the whole
+    line), the reason and the line of the list it is on."""
+
     line: int
     columns: list[int]
     reason: str
@@ -306,6 +310,8 @@ def run_scripts(program: Path, counts: Path, jobs: int) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Merges the counts files and prints the coverage of the main file; with `--check`, holds it to
+    the list of unreached lines, running the scripts first when no counts are given."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("counts", nargs="*", type=Path, help="counts files (QB64RUST_COVERAGE) to merge")
     ap.add_argument("--check", action="store_true", help="check the main file against the list")

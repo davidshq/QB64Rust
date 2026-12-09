@@ -24,6 +24,7 @@ class Outputs(unittest.TestCase):
         self.tree = Path(self.tmp.name)
 
     def write(self, rel: str, data: str = "x") -> None:
+        """Writes a file under the fixture's tree, making its folders."""
         p = self.tree / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(data, encoding="utf-8")

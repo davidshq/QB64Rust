@@ -35,6 +35,8 @@ them by hand from this folder: `qb64rust test <folder>`.
 | `fixes\toml\` | `qb64rust.toml` turns `resume-after-block` on for the test file |
 | `fixes\cmdline\` | `PRINT a()`, a compile error with `--fix whole-array-value=on` |
 | `graphics\` | Which image functions work under `$CONSOLE:ONLY`, and drawing on the console, an error |
+| `modules\toml\` | `qb64rust.toml` turns modules on; `words_test.bas` imports `Words` (`words.bas`) and `Tidy` and `Twice` bare, which the included `user.bm` calls |
+| `modules\line\` | The test file's own `$EXTENSIONS:MODULES` line and `IMPORT Words FROM "words.bm"`; `bad_test.bas` imports a name `Words` does not export, an error on its line 3 |
 
 Nothing is written into these folders: a run builds into `<temp>\qb64rust-test\<hash of the test file's path>\<process
 id>\`, removed when all the file's tests passed and kept otherwise, with each failed test's own folder named in the

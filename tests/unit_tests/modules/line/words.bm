@@ -1,0 +1,7 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Tidy
+
+FUNCTION Tidy$ (s AS STRING)
+    Tidy$ = "[" + LTRIM$(RTRIM$(s)) + "]"
+END FUNCTION

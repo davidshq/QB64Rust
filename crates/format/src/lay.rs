@@ -82,6 +82,15 @@ const EXTENSION_WORDS: &[(&str, &str)] = &[
     ("_ENUM", "_Enum"),
     ("_ENUMNAME", "_EnumName"),
     ("_ENUMVALID", "_EnumValid"),
+    // OpenSpec change `modules`, design D11: keywords only in the tokens of a `MODULE`, `EXPORT` or `IMPORT` line.
+    ("EXPORT", "Export"),
+    ("FROM", "From"),
+    ("IMPORT", "Import"),
+    ("MODULE", "Module"),
+    ("_EXPORT", "_Export"),
+    ("_FROM", "_From"),
+    ("_IMPORT", "_Import"),
+    ("_MODULE", "_Module"),
 ];
 
 /// The spelling of a keyword word (one word of an `SCase$` literal) by its upper-case form; `None` for a word QB64pe's

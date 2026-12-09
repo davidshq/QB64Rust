@@ -1,0 +1,7 @@
+$CONSOLE:ONLY
+$EXTENSIONS:MODULES
+IMPORT Words
+
+PRINT Words.Tidy$("  hello  ")
+PRINT Words.Used&
+END

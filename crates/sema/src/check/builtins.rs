@@ -24,7 +24,7 @@ pub(super) fn supported_builtin(name: &str, suffix: Option<Ty>) -> Option<Suppor
         None => lookup(name, false),
         Some(Ty::Str) => lookup(name, true),
         // No built-in is written with a number suffix.
-        Some(crate::numeric_types!() | Ty::User(_) | Ty::Enum(_)) => None,
+        Some(crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) | crate::collection_types!()) => None,
         Some(crate::place_only_types!()) => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
 }
@@ -448,6 +448,8 @@ impl Checker<'_> {
             ast::Expr::Call(c) => empty(c.arg_list()),
             ast::Expr::Field(f) => empty(f.arg_list()),
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Item(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
@@ -458,7 +460,8 @@ impl Checker<'_> {
         }
         // A whole `TYPE` variable, element or member is a place here, not a value (`Checker::load`); an index of
         // this argument is a value.
-        let e = self.expr_as(node, Use::Place)?;
+        let hint = super::collections::CollHint::Len;
+        let e = self.with_coll_hint(node.node().span(), hint, |c| c.expr_as(node, Use::Place))?;
         // A parameter declared `STRING * n` or `t$n`, named alone: n (design D6; measured, `v21_f_fixed_param`: only
         // here, `LEN(t + "!")` is the string's real length).
         if let (ExprKind::Load(Place::Var(v)), ast::Expr::NameRef(_)) = (&e.kind, node)
@@ -592,6 +595,15 @@ impl Checker<'_> {
     /// value measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays",
     /// `verification\v35_x20`, `x64`; of a whole array the same, `v66_c06`).
     fn len_fixed_size(&mut self, ty: Ty, array: bool, at: Span) -> R<()> {
+        if crate::owns_heap(&self.prog.types, ty) {
+            // Design D3 of `lists-and-maps`: `.Count` gives a list's length.
+            let msg = format!(
+                "`LEN` of {} value: {}",
+                self.prog.a_type_name(ty),
+                self.heap_why(ty, "has no fixed size")
+            );
+            return Err(self.error(at, msg));
+        }
         let name = self.prog.type_name(ty);
         let of = if array {
             format!("an array of `TYPE {name}`")
@@ -642,7 +654,17 @@ impl Checker<'_> {
                     Some(Ty::F32 | Ty::F64 | Ty::F80) => {
                         return Err(self.unsupported(t.span(), format!("`VAL` with the type `_UNSIGNED {text}`")));
                     }
-                    Some(Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff | Ty::Str | Ty::User(_) | Ty::Enum(_)) => {
+                    Some(
+                        Ty::U8
+                        | Ty::U16
+                        | Ty::U32
+                        | Ty::U64
+                        | Ty::UOff
+                        | Ty::Str
+                        | Ty::User(_)
+                        | Ty::Enum(_)
+                        | crate::collection_types!(),
+                    ) => {
                         unreachable!("`numeric_type` gives signed numeric types only")
                     }
                     Some(crate::place_only_types!()) => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
@@ -934,7 +956,9 @@ impl Checker<'_> {
             ast::Expr::Call(c) if c.arg_list().is_some_and(|l| l.args().is_empty()) => c.name().map(|t| (t, false)),
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,
@@ -1050,7 +1074,8 @@ impl Checker<'_> {
             | Ty::Str
             | Ty::FixedStr(_)
             | Ty::User(_)
-            | Ty::Enum(_) => {
+            | Ty::Enum(_)
+            | crate::collection_types!() => {
                 let msg = "`PALETTE USING` needs an array of `INTEGER` or `LONG`";
                 return Err(self.error(target.node().span(), msg));
             }
@@ -1075,7 +1100,9 @@ impl Checker<'_> {
             ast::Expr::Call(c) if c.arg_list().is_some_and(|l| l.args().is_empty()) => c.name(),
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,
@@ -1123,6 +1150,8 @@ impl Checker<'_> {
                 | ExprKind::StrCompare { .. }
                 | ExprKind::Choice { .. }
                 | ExprKind::Call { .. }
+                | ExprKind::CollOp { .. }
+                | ExprKind::ListLit { .. }
                 | ExprKind::CallProc { .. } => {
                     return Err(self.error(span, format!("`{name}` needs an array here")));
                 }
@@ -1194,9 +1223,10 @@ impl Checker<'_> {
         let whole = match &node {
             ast::Expr::NameRef(n) => n.name().map(|t| (t, true)),
             ast::Expr::Call(c) if c.arg_list().is_some_and(|l| l.args().is_empty()) => c.name().map(|t| (t, false)),
-            ast::Expr::Field(_) => return Err(expected(self)),
+            ast::Expr::Field(_) | ast::Expr::Item(_) => return Err(expected(self)),
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,
@@ -1274,6 +1304,9 @@ impl Checker<'_> {
         let ExprKind::Load(place) = e?.kind else {
             return Err(self.error(span, format!("`{name}` needs a variable here")));
         };
+        if name == "GET" {
+            self.no_item_target(&place, span, name)?;
+        }
         self.fixed_size(self.prog.place_ty(&place), name, span, false)?;
         Ok(StmtArg::Bytes(place))
     }
@@ -1286,6 +1319,15 @@ impl Checker<'_> {
     fn fixed_size(&mut self, ty: Ty, name: &str, span: Span, whole: bool) -> R<()> {
         if let Ty::Bit { .. } = ty {
             return Err(self.error(span, format!("`{name}` of a `_BIT` variable")));
+        }
+        if crate::owns_heap(&self.prog.types, ty) {
+            // Design D3 of `lists-and-maps`.
+            let msg = format!(
+                "`{name}` of {} value: {}",
+                self.prog.a_type_name(ty),
+                self.heap_why(ty, "has no bytes to read or write")
+            );
+            return Err(self.error(span, msg));
         }
         if crate::holds_strings(&self.prog.types, ty) {
             let msg = format!(

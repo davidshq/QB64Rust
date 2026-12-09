@@ -76,6 +76,7 @@ def window_of(u32, pid: int) -> int | None:
 
 
 def vk_of(name: str) -> int:
+    """The virtual-key code of a key's name; exits for a name it does not know."""
     if name in VK:
         return VK[name]
     if len(name) == 1 and name.isalnum():
@@ -84,6 +85,8 @@ def vk_of(name: str) -> int:
 
 
 def main() -> int:
+    """Starts the program and posts the steps' messages to its window; returns 1 when it is still
+    running at the timeout."""
     args = sys.argv[1:]
     timeout = 20.0
     if args[:1] == ["--timeout"]:

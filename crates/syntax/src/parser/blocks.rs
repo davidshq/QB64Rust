@@ -327,7 +327,7 @@ impl Parser<'_, '_> {
     }
 
     /// The 1-based line of `span` in this file, for messages.
-    fn line_of(&self, span: Span) -> usize {
+    pub(super) fn line_of(&self, span: Span) -> usize {
         let start = span.start as usize;
         let lf = self.bytes[..start].iter().filter(|&&b| b == b'\n').count();
         // A lone CR ends a line too; the byte after the last one may be the span's own first byte.
@@ -377,9 +377,11 @@ impl Parser<'_, '_> {
                 return Stop::ProcHeader;
             }
             self.line_prefix();
-            // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line.
+            // A line number or a label counts as a statement for the place of a `$EXTENSIONS` line, and ends the
+            // head of the file where `EXPORT` and `IMPORT` stand.
             if self.next_significant != start {
                 self.took_statement = true;
+                self.past_head = true;
             }
             if let Some(c) = self.closer_here() {
                 match self.closer_target(c) {
@@ -897,7 +899,8 @@ pub(crate) fn for_block(p: &mut Parser) {
 
 /// `FOR EACH var IN name`, the body and its `NEXT`, as a `ForBlock` whose header is a `ForEachHeader` (design D5 of
 /// `extensions-switch-enum`). Its `NEXT` closes it as it closes a `FOR`; `sema` checks the names. At `FOR`, with
-/// `EACH`, a name and `IN` after it.
+/// `EACH`, a name and `IN` after it. With `COLLECTIONS` on, an expression stands after `IN`: a list or a map, or
+/// an enum's name (design D9 of `lists-and-maps`).
 pub(crate) fn for_each_block(p: &mut Parser) {
     p.start_node(ForBlock);
     let span = p.current_span();
@@ -906,7 +909,11 @@ pub(crate) fn for_each_block(p: &mut Parser) {
     p.bump(); // EACH
     name_ref(p);
     p.bump(); // IN
-    if p.at(Ident) {
+    if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
+        if !expr(p) {
+            p.rest_into_error_node();
+        }
+    } else if p.at(Ident) {
         name_ref(p);
     } else {
         p.syntax_error("expected an enum's name after `IN`");
@@ -949,6 +956,15 @@ fn for_header_parts(p: &mut Parser) -> bool {
     }
     name_ref(p);
     if p.at(LParen) && !arg_list(p) {
+        return false;
+    }
+    if p.at(LBracket) {
+        // Spec `language/collections`, "An item is not every statement's target" (design D11 of `lists-and-maps`).
+        if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
+            p.error("a `FOR` counter cannot be a list's item: use a variable, then assign it to the item");
+        } else {
+            super::expr::brackets_off(p);
+        }
         return false;
     }
     if !p.expect(Eq, "`=`") || !expr(p) {
@@ -1315,6 +1331,15 @@ fn field_name(p: &mut Parser, in_list: bool) -> bool {
 fn type_as_clause(p: &mut Parser, leading: bool) {
     p.start_node(AsClause);
     p.bump(); // AS
+    if super::decl::at_coll_type(p) {
+        if leading {
+            p.error("a list or map type stands after the member's name: `names AS LIST OF type`");
+        } else {
+            super::decl::coll_type(p);
+        }
+        p.finish_node();
+        return;
+    }
     if at_field_marker(p) {
         p.error("a member's `_DYNAMIC` or `_STATIC` cannot stand between `AS` and its type");
     } else if !p.at(Ident) {

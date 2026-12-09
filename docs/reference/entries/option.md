@@ -44,6 +44,11 @@ declaration. `OPTION _EXPLICIT` covers arrays too.
 The `$IF` flags `_EXPLICIT_` and `_EXPLICITARRAY_` tell whether the program has these options.
 <!-- src: compiler/pipeline "Precompiler flags"; verification\v26_x28_flag_explicit -->
 
+A module (language extension `MODULES`) compiles as under `OPTION _EXPLICIT`, and starts with
+`OPTION BASE 0` whatever the importing file holds. Its own `OPTION BASE` covers the module only
+([`MODULE`](module.md)).
+<!-- src: language/modules "Variables are declared in a module"; language/modules "A module starts with the defaults" -->
+
 ## Errors
 
 These are compile errors:

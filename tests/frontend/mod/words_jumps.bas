@@ -1,0 +1,17 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Hello
+DIM n AS LONG
+start:
+10 n = 1
+GOTO start
+GOSUB start
+RETURN
+ON n GOTO start
+ON n GOSUB start
+END
+SYSTEM
+STOP
+SUB Hello
+    PRINT "hi"
+END SUB

@@ -250,6 +250,8 @@ class Sources(unittest.TestCase):
         cls.rows = {"D-001", "Q-002"}
 
     def check(self, item):
+        """The problems of one source comment, against the real requirements and the fixture's
+        rows."""
         return r.check_src(item, self.reqs, self.rows)
 
     def test_a_requirement(self):
@@ -294,6 +296,7 @@ class Pages(unittest.TestCase):
         shutil.rmtree(self.tmp)
 
     def problems(self, text, name="left-str"):
+        """Renders the text as the page of LEFT$ (or `name`) and returns its problems."""
         path = self.entries / f"{name}.md"
         text = r.refresh(text, "LEFT$", self.words, {})
         path.write_text(text, encoding="utf-8")
@@ -340,6 +343,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(any("no word of the inventory" in p for p in found))
 
     def chapter_problems(self, text, name="control-flow"):
+        """Writes the text as a chapter and returns its problems."""
         path = self.tmp / f"{name}.md"
         path.write_text(text, encoding="utf-8")
         return r.check_chapter(path, self.reqs, set())
@@ -424,6 +428,8 @@ class Guide(unittest.TestCase):
         shutil.rmtree(self.tmp)
 
     def problems(self, text, render=True):
+        """Writes the text as a cookbook page, rendered first unless `render` is False, and returns
+        the guide's problems."""
         path = self.cookbook / "say-hello.md"
         path.write_text(r.refresh_guide_page(text) if render else text, encoding="utf-8")
         return r.check_guide(self.reqs, set())
@@ -493,6 +499,8 @@ class Guide(unittest.TestCase):
 
 
 def chapter(title, prog, quoted, new_words, last):
+    """The text of a tutorial chapter with the given title, program, quoted line, new words and last
+    paragraph."""
     return (
         f"# {title}\n\nThe reader makes something.\n\n## A step\n\nAdd this line:\n\n```qb64\n{quoted}\n```\n\n"
         f"## The whole program\n\n<!-- begin generated: tutorial:{prog} -->\n<!-- end generated -->\n\n"
@@ -540,10 +548,12 @@ class Tutorial(unittest.TestCase):
         shutil.rmtree(self.tmp)
 
     def index(self, *pages):
+        """Writes the guide's index, linking the given tutorial pages."""
         links = "".join(f"- [{p}](tutorial/{p})\n" for p in pages)
         (self.tmp / "guide" / "README.md").write_text(f"# Guide\n\n{links}")
 
     def problems(self, one=None, two=None):
+        """Writes the two tutorial chapters, rendered, and returns the guide's problems."""
         for name, text in (("01-first.md", one or self.one), ("02-count.md", two or self.two)):
             (self.pages / name).write_text(r.refresh_guide_page(text), encoding="utf-8")
         return r.check_guide(self.reqs, set())

@@ -1,0 +1,8 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_own.bas:5:22: error: variable `Limit` (SINGLE) is not declared (`OPTION _EXPLICIT`)
+mod/words_own.bas:5:22: note: QB64pe: Variable 'Limit' (SINGLE) not defined
+mod/words_own.bas:8:5: error: `Note` is no statement and no SUB
+mod/words_own.bas:8:5: note: QB64pe: Syntax error

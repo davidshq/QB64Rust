@@ -45,13 +45,17 @@ pub enum SyntaxKind {
     Ne,
     LParen,
     RParen,
+    /// `[` and `]`: an item of a list or a map (`names[0]`), in every file; the parser refuses them where
+    /// `COLLECTIONS` is off (design D5 of `lists-and-maps`).
+    LBracket,
+    RBracket,
     Comma,
     Semicolon,
     Colon,
     /// `?`, short for `PRINT`.
     Question,
     Hash,
-    /// `.` of member access (`a(1).b`): after `)` or a member name, followed (blanks allowed) by a name. Elsewhere
+    /// `.` of member access (`a(1).b`): after `)`, `]` or a member name, followed (blanks allowed) by a name. Elsewhere
     /// a dot is part of a name (`a.b`) or a number.
     Dot,
     /// The items of a `DATA` statement, raw: everything after `DATA` and its blanks up to the line end or a `:`
@@ -109,9 +113,20 @@ pub enum SyntaxKind {
     /// A declared name written with blanks around its dots (`DIM a . b`, `SUB a . b`): `Ident (Dot Ident)+`, which
     /// the old compiler reads as the name `a.b` (design D7 of `m4-names-implicit-arrays`).
     SpacedName,
-    /// `AS <type words>`; in a `TypeField` also `* <size>` (`AS STRING * 8`).
+    /// `AS <type words>`; in a `TypeField` also `* <size>` (`AS STRING * 8`). With `COLLECTIONS` on, `AS` and a
+    /// `CollType`.
     AsClause,
+    /// `LIST OF part` or `MAP OF part TO part`, in a file with the extension `COLLECTIONS` on (spec
+    /// `language/collections`, design D2 of `lists-and-maps`): a `CollPart` for the item, and for a map one for
+    /// the key before it.
+    CollType,
+    /// A key's or an item's type in a `CollType`: a nested `CollType`, or type words and `* size`.
+    CollPart,
     AssignStmt,
+    /// `target.Operation [args]` where the target holds an index or an item (`grid[0].Add 5`, `rows(1).Add 5`),
+    /// in a file with `COLLECTIONS` on (design D6 of `lists-and-maps`): the target, a `FieldExpr`, and an
+    /// `ArgList` of the arguments when there are any.
+    OpStmt,
     EndStmt,
     /// `SYSTEM [code]` (`EndStmt` likewise: `END [code]`).
     SystemStmt,
@@ -274,6 +289,19 @@ pub enum SyntaxKind {
     DefFnHeader,
     /// Single-line `DEF FNname[(params)] = expr`: a `DefFnHeader`, `=` and the expression.
     DefFnStmt,
+    /// `MODULE name`, in a file with the extension `MODULES` on (spec `language/modules`).
+    ModuleStmt,
+    /// `EXPORT name, ...`
+    ExportStmt,
+    /// `IMPORT name [AS alias] [FROM "path"]` or `IMPORT item, ... FROM name`: its `ImportItem`s, then an
+    /// `ImportAlias` and an `ImportFrom` where the line has them.
+    ImportStmt,
+    /// One name before `FROM` in `IMPORT a, b FROM name`, or the module's name in the other form.
+    ImportItem,
+    /// `AS alias` in an `IMPORT` line.
+    ImportAlias,
+    /// `FROM "path"` or `FROM name` in an `IMPORT` line.
+    ImportFrom,
     Literal,
     NameRef,
     CallExpr,
@@ -283,6 +311,12 @@ pub enum SyntaxKind {
     TypeArg,
     /// Member access after an index, call or other member: `<expr> . name [(args)]` (`a(1).b`, `a(1).b(2).c`).
     FieldExpr,
+    /// An item of a list or a map: `<expr> [ index or key ]` (`names[0]`, `grid[0][1]`, `rows(1)[0]`), in a file
+    /// with `COLLECTIONS` on (design D5 of `lists-and-maps`).
+    ItemExpr,
+    /// A list literal: `[ value, value ... ]` or `[]`, in a file with `COLLECTIONS` on (design D16 of
+    /// `lists-and-maps`).
+    ListLit,
     ParenExpr,
     PrefixExpr,
     BinExpr,

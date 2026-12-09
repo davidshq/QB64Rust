@@ -154,6 +154,11 @@ fn place_ty_checked(p: &Program, place: &Place) -> Option<Ty> {
             array: ArrayRef::Member { base, member },
             ..
         } => member_checked(p, base, *member).map(|m| m.ty),
+        Place::Item { base, .. } => match place_ty_checked(p, base)? {
+            Ty::List(id) => p.lists.get(id.0 as usize).copied(),
+            Ty::Map(id) => p.maps.get(id.0 as usize).map(|&(_, v)| v),
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => None,
+        },
     }
 }
 
@@ -162,7 +167,7 @@ fn place_ty_checked(p: &Program, place: &Place) -> Option<Ty> {
 fn member_checked<'p>(p: &'p Program, base: &Place, member: MemberId) -> Option<&'p Member> {
     match place_ty_checked(p, base)? {
         Ty::User(t) => p.types.get(t.0 as usize)?.members.get(member.0 as usize),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => None,
+        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => None,
     }
 }
 
@@ -259,6 +264,8 @@ impl Validator<'_> {
                 self.mem_at(block, offset, owner, at);
                 self.mem_value(value, owner, at);
             }
+            Op::CollOp { place, op, args } => self.coll_op(place, *op, args, owner, at),
+            Op::ListArray { place, array, .. } => self.list_array(place, array, owner, at),
             Op::MemFill {
                 block,
                 offset,
@@ -322,11 +329,14 @@ impl Validator<'_> {
             Op::Assign { place, value } => {
                 self.place(place, owner, at);
                 self.value(value, owner, at);
-                // A value of a user type only from a built-in: a block, or what `_MEMGET` reads; into a place of
-                // its type (two places of one are a `CopyWhole`).
+                // A value of a user type only from a built-in (a block, or what `_MEMGET` reads) or a FUNCTION's
+                // result; into a place of its type (two places of one are a `CopyWhole`).
                 if let Ty::User(_) = value.ty {
                     let built_in = match &value.kind {
-                        ExprKind::MemOf { .. } | ExprKind::MemAt { .. } | ExprKind::MemRead { .. } => true,
+                        ExprKind::MemOf { .. }
+                        | ExprKind::MemAt { .. }
+                        | ExprKind::MemRead { .. }
+                        | ExprKind::CallProc { .. } => true,
                         ExprKind::Call { builtin, .. } => builtin.get().ret == Some("_MEM"),
                         ExprKind::Int(_)
                         | ExprKind::Float(_)
@@ -342,8 +352,9 @@ impl Validator<'_> {
                         | ExprKind::Concat(..)
                         | ExprKind::StrCompare { .. }
                         | ExprKind::Choice { .. }
-                        | ExprKind::CallProc { .. }
                         | ExprKind::AddressOf(_)
+                        | ExprKind::CollOp { .. }
+                        | ExprKind::ListLit { .. }
                         | ExprKind::ArrayBytes(_) => false,
                     };
                     let to = place_ty_checked(self.p, place);
@@ -1074,7 +1085,7 @@ impl Validator<'_> {
                 ));
             }
             match a {
-                Arg::Ref(place) => self.place(place, owner, at),
+                Arg::Ref(place) | Arg::Item(place) => self.place(place, owner, at),
                 Arg::Temp(v, _) | Arg::Value(v) => self.value(v, owner, at),
                 Arg::Null => {}
                 Arg::Array(array) => {
@@ -1090,9 +1101,12 @@ impl Validator<'_> {
                     }
                 }
             }
-            // A parameter of a user type takes a place of exactly that type, by reference.
+            // A parameter of a user type takes a place of exactly that type, by reference, or a copy of an item of it
+            // (design D8 of `lists-and-maps`: an item, or an item in parentheses).
+            let item_copy = |v: &Expr| matches!(&v.kind, ExprKind::Load(place) if place.has_item());
             if let Some(param) = param.filter(|v| !to_array && matches!(v.ty, Ty::User(_)))
-                && !matches!(a, Arg::Ref(place) if place_ty_checked(self.p, place) == Some(param.ty))
+                && !matches!(a, Arg::Ref(place) | Arg::Item(place) if place_ty_checked(self.p, place) == Some(param.ty))
+                && !matches!(a, Arg::Temp(v, _) if v.ty == param.ty && item_copy(v))
             {
                 self.problem(format!(
                     "{at}: argument {} is no place of the user type of {}",
@@ -1155,6 +1169,22 @@ impl Validator<'_> {
                     Some(_) => {}
                     None => self.problem(format!("{at}: member {} of a place without it", member.0)),
                 }
+            }
+            // An item of a list or a map (design D3 of `lists-and-maps`): its base a list with an `I64` index, or a map
+            // with a key of the map's key type.
+            Place::Item { base, key } => {
+                self.place(base, owner, at);
+                match place_ty_checked(self.p, base) {
+                    Some(Ty::List(_)) if key.ty != Ty::I64 => {
+                        self.problem(format!("{at}: a list's index of type {:?}", key.ty));
+                    }
+                    Some(Ty::Map(id)) if self.p.maps.get(id.0 as usize).is_some_and(|&(k, _)| k != key.ty) => {
+                        self.problem(format!("{at}: a map's key of type {:?}", key.ty));
+                    }
+                    Some(Ty::List(_) | Ty::Map(_)) | None => {}
+                    Some(t) => self.problem(format!("{at}: an item of a place of type {t:?}")),
+                }
+                self.value(key, owner, at);
             }
         }
     }
@@ -1319,6 +1349,42 @@ impl Validator<'_> {
                 self.problem(format!("{at}: the bytes of {name} as a value"));
             }
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.value(from, owner, at),
+            // `Count`, `Find` and `Has` give a LONG; a map's `Keys` and `Values` a list of its keys or values.
+            ExprKind::CollOp { place, op, args } => {
+                let want = match (op, place_ty_checked(self.p, place)) {
+                    (crate::CollOp::Keys, Some(Ty::Map(id))) => self.p.maps.get(id.0 as usize).map(|&(k, _)| k),
+                    (crate::CollOp::Values, Some(Ty::Map(id))) => self.p.maps.get(id.0 as usize).map(|&(_, v)| v),
+                    _ => None,
+                };
+                let typed = match want {
+                    Some(item) => matches!(v.ty, Ty::List(l) if self.p.lists.get(l.0 as usize) == Some(&item)),
+                    None => v.ty == Ty::I32,
+                };
+                if !typed {
+                    self.problem(format!("{at}: the operation {op:?} typed {:?}", v.ty));
+                }
+                self.coll_op(place, *op, args, owner, at);
+            }
+            // A list literal: typed its list, each item the list's item type.
+            ExprKind::ListLit { list, items } => {
+                match self.p.lists.get(list.0 as usize) {
+                    Some(&item) if v.ty == Ty::List(*list) => {
+                        // An enum's value is stored as a `LONG`'s.
+                        let held = if let Ty::Enum(_) = item {
+                            Ty::I32
+                        } else {
+                            item.held_value()
+                        };
+                        for e in items.iter().filter(|e| e.ty != held) {
+                            self.problem(format!("{at}: an item of a {item:?} list literal typed {:?}", e.ty));
+                        }
+                    }
+                    Some(_) | None => self.problem(format!("{at}: a list literal of {list:?} typed {:?}", v.ty)),
+                }
+                for e in items {
+                    self.value(e, owner, at);
+                }
+            }
             ExprKind::EnumLookup { id, arg, .. } => {
                 if self.p.enums.get(id.0 as usize).is_none() {
                     self.problem(format!("{at}: a lookup in an enum the program does not have"));
@@ -1430,6 +1496,71 @@ impl Validator<'_> {
         };
         if string {
             self.problem(format!("{at}: the bytes of an element, member or array of strings"));
+        }
+    }
+
+    /// An operation of a list (design D6 of `lists-and-maps`): of a place of a list type, with an `_INTEGER64` for
+    /// each index and a value of the item's type for each item, as its row of the table says.
+    fn coll_op(&mut self, place: &Place, op: crate::CollOp, args: &[Expr], owner: Option<ProcId>, at: &At) {
+        use qb64rust_builtins::collections::Owner;
+        self.place(place, owner, at);
+        let (coll, owned_by, key) = match place_ty_checked(self.p, place) {
+            Some(coll @ Ty::List(_)) => (coll, Owner::List, None),
+            Some(coll @ Ty::Map(id)) => (coll, Owner::Map, self.p.maps.get(id.0 as usize).map(|&(k, _)| k)),
+            _ => {
+                self.problem(format!("{at}: the operation {op:?} of a place that is no list or map"));
+                return;
+            }
+        };
+        let item = self.p.item_ty(coll);
+        let row = qb64rust_builtins::collections::COLLECTION_OPS
+            .iter()
+            .find(|r| r.op == op && r.owner == owned_by);
+        let Some(row) = row else {
+            self.problem(format!("{at}: {op:?} is no operation of a {owned_by:?}"));
+            return;
+        };
+        if row.params.len() != args.len() {
+            self.problem(format!("{at}: {op:?} with {} arguments", args.len()));
+        }
+        for (a, p) in args.iter().zip(row.params) {
+            let want = match p {
+                qb64rust_builtins::collections::Param::Index => Ty::I64,
+                qb64rust_builtins::collections::Param::Item => item,
+                qb64rust_builtins::collections::Param::Key if key.is_some() => key.unwrap_or(Ty::I32),
+                qb64rust_builtins::collections::Param::Key | qb64rust_builtins::collections::Param::Array => {
+                    self.problem(format!("{at}: {op:?} of a {owned_by:?} with a {p:?}"));
+                    continue;
+                }
+            };
+            if a.ty != want {
+                self.problem(format!("{at}: an argument of {op:?} typed {:?}, not {want:?}", a.ty));
+            }
+            self.value(a, owner, at);
+        }
+    }
+
+    /// `list.ToArray a()` or `list.FromArray a()`: a list place, and an array of one dimension whose element type
+    /// is the list's item type.
+    fn list_array(&mut self, place: &Place, array: &ArrayRef, owner: Option<ProcId>, at: &At) {
+        self.place(place, owner, at);
+        let Some(coll @ Ty::List(_)) = place_ty_checked(self.p, place) else {
+            self.problem(format!("{at}: ToArray or FromArray of a place that is no list"));
+            return;
+        };
+        let item = self.p.item_ty(coll);
+        let Some((name, dims)) = self.array_ref(array, owner, at, "ToArray") else {
+            return;
+        };
+        if dims != Some(1) {
+            self.problem(format!(
+                "{at}: ToArray or FromArray of {name}, which has {dims:?} dimensions"
+            ));
+        }
+        if self.p.array_ty(array) != item {
+            self.problem(format!(
+                "{at}: ToArray or FromArray of {name}, whose elements are not {item:?}"
+            ));
         }
     }
 
@@ -1581,6 +1712,8 @@ mod tests {
             },
             types: Vec::new(),
             enums: Vec::new(),
+            lists: Vec::new(),
+            maps: Vec::new(),
             data: Vec::new(),
             start_allocations: Vec::new(),
             libraries: Vec::new(),

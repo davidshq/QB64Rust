@@ -85,10 +85,14 @@ COUNTS = "".join(
 
 
 def git(root: Path, *args: str) -> None:
+    """Runs a git command in the repo; raises when it fails."""
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
 
 
 class FakeRepo:
+    """A git repository in a temporary folder holding the files of TREE, with helpers that record
+    passes and plan runs without running any step."""
+
     def __init__(self):
         self.tmp = tempfile.TemporaryDirectory()
         # A folder of its own inside the temporary one, so that no reference clone is found beside it.
@@ -100,6 +104,7 @@ class FakeRepo:
         git(self.root, "init", "-q")
 
     def write(self, rel: str, text: str) -> None:
+        """Writes a file of the repo, making its folders."""
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text, encoding="utf-8")
@@ -146,9 +151,12 @@ class FakeRepo:
             )
 
     def plan_reasons(self, layer: str, force: bool = False) -> dict[str, str]:
+        """Why each step of the layer's plan runs, by its name."""
         return {p.step.name: p.reason for p in check.make_plan(self.root, layer, force).run}
 
     def planned(self, layer: str = QUICK, force: bool = False) -> dict[str, list[str] | None]:
+        """The steps of the layer's plan, each with its narrowed list entries or None for the whole
+        step."""
         return {p.step.name: p.only for p in check.make_plan(self.root, layer, force).run}
 
     def run_plan(self, layer: str = QUICK) -> None:
@@ -158,6 +166,7 @@ class FakeRepo:
             check.run_step(p, self.root, False, True)
 
     def close(self):
+        """Removes the temporary folder."""
         self.tmp.cleanup()
 
 
@@ -615,6 +624,7 @@ class Rejudge(unittest.TestCase):
         self.repo.close()
 
     def named(self, name: str) -> dict[str, check.Planned]:
+        """The plan of `check <name>` under `full`, by step name."""
         plan = check.make_plan(self.repo.root, FULL, False, check.with_needs([name]), asked=(name,))
         return {p.step.name: p for p in plan.run}
 
@@ -669,6 +679,7 @@ class Named(unittest.TestCase):
         self.repo.close()
 
     def named(self, name: str) -> check.Plan:
+        """The plan of `check <name>` under `full`."""
         return check.make_plan(self.repo.root, FULL, False, check.with_needs([name]), asked=(name,))
 
     def test_the_fingerprint_is_the_layers(self):
@@ -837,6 +848,7 @@ class OneRunAtATime(unittest.TestCase):
         self.repo.close()
 
     def hold(self, pid: int, written: float | None = None) -> None:
+        """Writes the lock as if the process held it, last written at `written` (now by default)."""
         lock = check.lock_path(self.repo.root)
         lock.parent.mkdir(parents=True, exist_ok=True)
         t = time.time() if written is None else written
@@ -1214,9 +1226,12 @@ class VmPlace(unittest.TestCase):
         self.repo.close()
 
     def log(self) -> list[str]:
+        """The calls the fake VM script recorded, one per line."""
         return self.calls.read_text(encoding="utf-8").splitlines() if self.calls.is_file() else []
 
     def plan_of(self, names, where=check.VM, codes=None) -> check.Plan:
+        """The forced plan of the named steps, each step's command replaced by `python -c` with its
+        code from `codes`, or `pass` when it has none."""
         plan = check.make_plan(self.repo.root, FULL, True, names, where=where)
         for p in plan.run:
             code = (codes or {}).get(p.step.name, "pass")

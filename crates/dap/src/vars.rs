@@ -158,8 +158,14 @@ fn pointer_value(p: &mut Proxy, frame: &Value, c_name: &str) -> u64 {
 
 /// A variable of the symbol file, seen from `frame`.
 pub fn variable_val(p: &mut Proxy, frame: &Value, v: &Variable) -> Val {
-    let ptr = pointer_value(p, frame, &v.c_name);
     let kind = Kind::of(&v.ty);
+    // A list or map variable or parameter is a C pointer to its `qbr_list` or `qbr_map`, which is null until the
+    // storage is made: its own address is the slot, as a member's is.
+    let ptr = if kind == Kind::Collection && v.shape == Shape::Scalar {
+        pointer_value(p, frame, &format!("&{}", v.c_name))
+    } else {
+        pointer_value(p, frame, &v.c_name)
+    };
     let loc = match (ptr, v.reach) {
         (0, _) => Loc::Unallocated,
         (a, Reach::Descriptor) => Loc::Desc(a),
@@ -209,6 +215,8 @@ pub fn descriptor(p: &mut Proxy, addr: u64, dims: usize) -> Result<Option<(u64, 
 fn element(s: &Session, ty: &str) -> Option<(u64, MakeLoc)> {
     Some(match Kind::of(ty) {
         Kind::String => (s.symbols.layouts.pointer_size, Loc::QbsPtr),
+        // The slot of the list's or map's pointer.
+        Kind::Collection => (s.symbols.layouts.pointer_size, Loc::Bytes),
         Kind::Float => (s.symbols.layouts.float_element_size, Loc::Bytes),
         Kind::User(name) => (s.symbols.type_named(&name)?.size, Loc::Bytes),
         Kind::Bit | Kind::Mem => return None,
@@ -250,6 +258,7 @@ pub fn shown(p: &mut Proxy, v: &Val, radix: Radix) -> Result<(String, bool), Str
         }
         (Loc::Qbs(q), _) => string_text(p, *q).map(|t| (t, false)),
         (Loc::Bytes(_), Kind::User(name)) => Ok((name.clone(), true)),
+        (Loc::Bytes(a), Kind::Collection) => collection_text(p, *a).map(|t| (t, false)),
         (Loc::Bytes(a), k) => {
             let size = k.size().ok_or_else(|| format!("no size for {}", v.ty))?;
             let bytes = read(p, *a, size)?;
@@ -258,6 +267,21 @@ pub fn shown(p: &mut Proxy, v: &Val, radix: Radix) -> Result<(String, bool), Str
                 .ok_or_else(|| "cannot be shown".into())
         }
     }
+}
+
+/// The count of the list or map whose pointer is in the slot at `slot`: `2 items`, `1 item`; `0 items` while the
+/// pointer is null, before the storage is made (design D13 of `lists-and-maps`).
+fn collection_text(p: &mut Proxy, slot: u64) -> Result<String, String> {
+    let Some(at) = session(p)?.symbols.layouts.collection_count else {
+        return Ok("not shown (a symbol file without lists)".into());
+    };
+    let coll = read_u64(p, slot)?;
+    let n = if coll == 0 {
+        0
+    } else {
+        read_u64(p, coll.wrapping_add(at))?
+    };
+    Ok(if n == 1 { "1 item".into() } else { format!("{n} items") })
 }
 
 /// The text of the `qbs` at `q`, at most [`MAX_TEXT`] bytes of it.

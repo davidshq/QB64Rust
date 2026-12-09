@@ -23,6 +23,7 @@ TOOLS = Path(__file__).resolve().parents[1]
 
 
 def folders(root: Path = TOOLS) -> list[Path]:
+    """The folders under `root` that hold at least one test_*.py."""
     return sorted(d for d in root.iterdir() if d.is_dir() and any(d.glob("test_*.py")))
 
 
@@ -39,6 +40,8 @@ def chosen(all_folders: list[Path], only: list[str], skip: list[str]) -> list[Pa
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Runs the tests of each chosen folder in a process of its own; returns 1 when any folder
+    fails."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--only", action="append", default=[], metavar="FOLDER")

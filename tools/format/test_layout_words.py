@@ -27,6 +27,7 @@ class LiteralTest(unittest.TestCase):
 
 class ScanTest(unittest.TestCase):
     def scan(self, text):
+        """The keyword spellings found in one source file of the given text."""
         return layout_words.scan([("a.bas", text)])
 
     def test_words_from_each_call(self):

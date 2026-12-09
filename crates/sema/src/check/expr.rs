@@ -80,6 +80,16 @@ impl Checker<'_> {
                     return self.load(Place::Var(id), span, use_);
                 }
                 self.gl_routine_named(&name, suffix, false, t)?;
+                // A list's or a map's operation, before a FUNCTION of the dotted name (design D6 of
+                // `lists-and-maps`).
+                if let Some(named) = self.coll_op_named(t, &name, suffix)? {
+                    return self.coll_op_value(named, None, span);
+                }
+                if self.local_record_head(&name)
+                    && let Some(place) = self.dotted(t, &name, suffix)?
+                {
+                    return self.load(place, span, use_);
+                }
                 if let Some(p) = self.proc_in_expr(&name, suffix) {
                     return self.call_function(p, t, suffix, None, span);
                 }
@@ -127,8 +137,24 @@ impl Checker<'_> {
                 if let Some((p, suffix, t)) = self.spelled_function(field)? {
                     return self.call_function(p, t, suffix, field.arg_list(), span);
                 }
-                let place = self.field_place(field)?;
+                match self.field_or_op(field)? {
+                    // `grid[0].Count`, `rows(1).Find(5)` (design D6 of `lists-and-maps`).
+                    super::places::FieldUse::Op(named) => self.coll_op_value(named, field.arg_list(), span),
+                    super::places::FieldUse::Place(place) => self.load(place, span, use_),
+                }
+            }
+            ast::Expr::Item(item) => {
+                let place = self.item_place(item)?;
                 self.load(place, span, use_)
+            }
+            // A literal's type comes from where it stands (design D16 of `lists-and-maps`): the places that know a
+            // list type check it with [`Self::list_literal`], before they get here.
+            ast::Expr::List(l) => {
+                let at = l.open().map_or(span, |t| t.span);
+                Err(self.error(
+                    at,
+                    "a list literal needs a list to be stored in: assign it to a list variable first",
+                ))
             }
         }
     }
@@ -247,8 +273,9 @@ impl Checker<'_> {
         let (lhs, rhs) = if op.is_comparison() {
             // Two values of one enum compare by the members' values (spec `language/enums`, "What may be done with
             // an enum value"); any other pairing with an enum's value is refused.
-            let lhs = self.expr_or_enum(l)?;
-            let rhs = self.expr_or_enum(r)?;
+            let hint = super::collections::CollHint::Compare;
+            let lhs = self.with_coll_hint(l.node().span(), hint, |c| c.expr_or_enum(l))?;
+            let rhs = self.with_coll_hint(r.node().span(), hint, |c| c.expr_or_enum(r))?;
             match (lhs.qb, rhs.qb) {
                 (Ty::Enum(id), _) => {
                     let rhs = self.enum_value(rhs, id)?;
@@ -396,6 +423,16 @@ impl Checker<'_> {
             None => self.split_name(name_tok)?,
         };
         self.gl_routine_named(&proc_name, suffix, true, name_tok)?;
+        if let Some(named) = self.coll_op_named(name_tok, &proc_name, suffix)? {
+            return self.coll_op_value(named, node.arg_list(), span);
+        }
+        // `Words.Tidy(1)` with a local record `Words`: an element of its member array, in the order `v83_c4` measured
+        // for the name without parentheses (this form is not measured).
+        if self.local_record_head(&proc_name)
+            && let Some(place) = self.dotted_call(node, name_tok, &proc_name, suffix)?
+        {
+            return self.load(place, span, use_);
+        }
         if let Some(p) = self.proc_in_expr(&proc_name, suffix) {
             let args = self.need(node.arg_list(), span)?;
             return self.call_function(p, name_tok, suffix, Some(args), span);

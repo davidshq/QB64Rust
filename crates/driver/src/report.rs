@@ -70,13 +70,12 @@ fn front(path: &Path, include_root: &Path) -> Result<Frontend, String> {
         return Err(format!("{} is too large", path.display()));
     }
     let name = path.to_string_lossy().to_string();
-    let settings = crate::settings::load(path, false).ok();
-    let build = settings.as_ref().map(|(_, b, _)| b.clone());
-    let fixes = settings
-        .as_ref()
-        .map_or(qb64rust_base::fixes::Fixes::OFF, |(p, _, _)| p.fixes);
+    // A settings file that cannot be read stops the report, as it stops a build: counted without it, the program
+    // would have none of the file's or the edition's extensions, and its counts would differ from a build's.
+    let (project, build, _) = crate::settings::load(path, false).map_err(|e| e.to_string())?;
+    let fixes = project.fixes;
     // Declared variables from the settings file or the edition, as a build (design D3 of `edition-next`).
-    let explicit = build.as_ref().is_some_and(|b| b.explicit);
+    let explicit = build.explicit;
     Ok(frontend_explicit(
         qb64rust_base::Platform::host(),
         explicit,
@@ -84,10 +83,7 @@ fn front(path: &Path, include_root: &Path) -> Result<Frontend, String> {
         bytes,
         |file| {
             let loader = FileLoader::new(include_root, file, path);
-            Box::new(match &build {
-                Some(b) => loader.with_project(&b.root, b.encoding, b.extensions),
-                None => loader,
-            })
+            Box::new(loader.with_project(&build.root, build.encoding, build.extensions))
         },
         Some((path, include_root)),
         // The fixes only: the report counts every lint, whatever `[lints]` says (spec `compiler/lints`).
@@ -303,6 +299,21 @@ mod tests {
              2      1      5  `COLOR`\n       \
              2      0      2  `LOCATE`\n"
         );
+    }
+
+    #[test]
+    fn a_settings_file_that_cannot_be_read_stops_the_report() {
+        let d = tempfile::tempdir().unwrap();
+        let main = d.path().join("main.bas");
+        std::fs::write(&main, "ENUM Hue\r\n    Red\r\nEND ENUM\r\nPRINT Hue.Red\r\n").unwrap();
+        // The file turns `ENUM` on, and the program has no error.
+        let toml = d.path().join("qb64rust.toml");
+        std::fs::write(&toml, "[extensions]\r\nenum = true\r\n").unwrap();
+        assert_eq!(outcome(&main, d.path()).unwrap().real, 0);
+        // One bad key: the report stops, where it counted the program with `ENUM` off.
+        std::fs::write(&toml, "[extensions]\r\nenum = true\r\nnonsense = true\r\n").unwrap();
+        let err = outcome(&main, d.path()).err().expect("the settings error");
+        assert!(err.contains("qb64rust.toml:3: unknown extension `nonsense`"), "{err}");
     }
 
     #[test]

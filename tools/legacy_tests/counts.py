@@ -55,6 +55,7 @@ def list_names(path: Path) -> list[str]:
 
 
 def table(header: list[str], rows: list[list]) -> list[str]:
+    """The lines of a Markdown table."""
     return [
         "| " + " | ".join(header) + " |",
         "|" + "---|" * len(header),
@@ -63,6 +64,8 @@ def table(header: list[str], rows: list[list]) -> list[str]:
 
 
 def corpus_membership() -> list[str]:
+    """The block of the corpus's README: for each group, its programs and how many have each kind of
+    sidecar or are in the slice."""
     slice_list = list_names(CORPUS / "slice.list")
     folders = sorted(p.name for p in CORPUS.iterdir() if p.is_dir() and any(p.rglob("*.bas")))
     rows = []
@@ -104,6 +107,8 @@ def corpus_membership() -> list[str]:
 
 
 def upstream_membership() -> list[str]:
+    """The block of the upstream suite's README: how many of its programs pass, less those
+    deferred."""
     programs = len(list((UPSTREAM / "compile_tests").rglob("*.bas")))
     passing = len(list_names(UPSTREAM / "pass.list"))
     deferred = len(list_names(UPSTREAM / "deferred.list"))
@@ -117,12 +122,15 @@ def upstream_membership() -> list[str]:
 
 
 def differential_membership() -> list[str]:
+    """The block of the differential suite's README: how many of its programs `pass.list` names."""
     programs = len(list(DIFFERENTIAL.rglob("*.bas")))
     passing = len(list_names(DIFFERENTIAL / "pass.list"))
     return [f"`pass.list` names **{passing}** of the {programs} programs."]
 
 
 def verification_membership() -> list[str]:
+    """The block of verification's README: how many programs `pass.list` and `known.list` name, and
+    why the known ones fail."""
     programs = len(list(VERIFICATION_ROOT.glob("*.bas")))
     passing = len(list_names(VERIFICATION / "pass.list"))
     known = rlt.load_known_list(VERIFICATION / "known.list")
@@ -214,6 +222,8 @@ def full_run(suite: str) -> tuple[dict | None, str]:
 
 
 def results_block(suite: str, root: Path, pass_list: Path) -> tuple[list[str] | None, str]:
+    """The block of a suite's last full run and its pass list, or (None, why not) when no run may be
+    written as current."""
     data, why = full_run(suite)
     if data is None:
         return None, why
@@ -244,6 +254,7 @@ def results_block(suite: str, root: Path, pass_list: Path) -> tuple[list[str] | 
 
 
 def compile_root() -> Path:
+    """The compile tests of the QB64pe clone beside this repo."""
     return (REPO.parent / "QB64pe" / "tests" / "compile_tests").resolve()
 
 
@@ -305,11 +316,14 @@ def replace_block(text: str, name: str, lines: list[str]) -> str:
 
 
 def read(path: Path) -> str:
+    """The file's text, its line endings kept."""
     with path.open(encoding="utf-8", newline="") as f:
         return f.read()
 
 
 def main() -> int:
+    """Rewrites the generated blocks of the suites' READMEs, or with `--check` exits 1 when one
+    differs."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="compare the blocks, write nothing")
     ap.add_argument("--strict", action="store_true", help="fail when a block is left as it is")

@@ -25,6 +25,9 @@ pub fn c_type(t: Ty) -> &'static str {
         Ty::F64 => "double",
         Ty::F80 => "long double",
         Ty::Str => "qbs*",
+        // A variable holds a pointer to its list or map (design D12 of `lists-and-maps`).
+        Ty::List(_) => "qbr_list*",
+        Ty::Map(_) => "qbr_map*",
         Ty::User(_) => unreachable!("no value has a user type"),
         place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
@@ -46,7 +49,7 @@ impl Emitter<'_> {
 }
 
 /// The type part of a C variable name, as the old compiler writes it (`qb64pe.bas` 25797–25819).
-fn type_word(t: Ty) -> String {
+pub(crate) fn type_word(t: Ty) -> String {
     match t {
         Ty::I8 => "BYTE".into(),
         Ty::U8 => "UBYTE".into(),
@@ -66,6 +69,8 @@ fn type_word(t: Ty) -> String {
         Ty::Str => "STRING".into(),
         Ty::FixedStr(n) => format!("STRING{n}"),
         Ty::User(_) => "UDT".into(),
+        Ty::List(_) => "LIST".into(),
+        Ty::Map(_) => "MAP".into(),
     }
 }
 

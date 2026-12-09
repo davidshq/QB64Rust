@@ -1,0 +1,21 @@
+Ann
+Bob
+after Bob
+Bob 41 
+Ann 30 
+BobAnn
+ 4 
+ 1 
+ 9 
+ 3  1  2 
+ .25  .5  2.5  5 
+Cy 7 
+Di 9 
+ 2  1 
+ 1  2 
+xyz
+left at Ann
+AnnAnn AnnBob BobAnn BobBob 
+AnnAnnBobBob
+AnnAnnBobBob
+exit=0

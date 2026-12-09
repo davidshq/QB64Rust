@@ -61,6 +61,8 @@ class GlError(Exception):
 
 @dataclass
 class Routine:
+    """An OpenGL routine of gl.h as the old compiler registers it."""
+
     name: str  # as the old compiler registers it: "_" + the C name
     c_name: str  # what a call names: the helper call_<name>, or the function itself
     ret: str | None  # the result's type (a Ty variant), None for a SUB
@@ -69,6 +71,8 @@ class Routine:
 
 
 def convert(c_type: str) -> tuple[str, str, str]:
+    """The table type, BASIC type and helper parameter type of a gl.h C type; raises GlError for a
+    type the old compiler does not know."""
     if c_type not in GL_TYPES:
         # The old compiler prints "Unknown type:" and ends.
         raise GlError(f"unknown type {c_type!r}")
@@ -224,6 +228,7 @@ def scan(gl_h: str) -> tuple[list[tuple[str, int]], list[Routine]]:
 
 
 def unique(names: list[str], what: str) -> None:
+    """Raises GlError when two names are the same but for case."""
     seen: set[str] = set()
     for n in names:
         if n.upper() in seen:
@@ -233,6 +238,7 @@ def unique(names: list[str], what: str) -> None:
 
 
 def rust_table(constants: list[tuple[str, int]], routines: list[Routine]) -> str:
+    """The Rust file of the OpenGL constants and routines."""
     out = [
         "//! The OpenGL constants and routines of a program with `SUB _GL` (design D2 of `m4-sub-gl`), as the old",
         "//! compiler reads them from its copy of `gl.h` (`opengl_methods.bas`: `gl_scan_header`, `gl_include_content`).",
@@ -284,6 +290,8 @@ def rust_table(constants: list[tuple[str, int]], routines: list[Routine]) -> str
 
 
 def callsite_program(r: Routine) -> str:
+    """The call-site test program of one routine: it declares the arguments and calls the routine
+    before END."""
     names = [chr(97 + i) for i in range(len(r.args))]
     decls = [f"{n} AS {BASIC_TYPE[t]}" for n, t in zip(names, r.args)]
     call_args = ", ".join(names)
@@ -304,6 +312,7 @@ def callsite_program(r: Routine) -> str:
 
 
 def outputs(gl_h: str) -> dict[Path, str]:
+    """The files to write from gl.h: the Rust table and one call-site program for each routine."""
     constants, routines = scan(gl_h)
     unique([c[0] for c in constants], "constants")
     unique([r.name for r in routines], "routines")
@@ -320,16 +329,20 @@ def helper_code(gl_h: str) -> str:
 
 
 def generated_programs() -> set[Path]:
+    """The call-site programs this script wrote before."""
     return {
         p for p in CALLSITE.glob("gl_*.bas") if GENERATED in p.read_text(encoding="latin-1").splitlines()
     }
 
 
 def read(path: Path) -> str | None:
+    """The file's text with LF line endings, or None when there is no such file."""
     return path.read_text(encoding="utf-8").replace("\r\n", "\n") if path.is_file() else None
 
 
 def main(argv: list[str]) -> int:
+    """Writes the table and the call-site programs from gl.h and removes stale programs, or with
+    `--check` exits 1 when any would change."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="compare the files with what would be written")
     args = ap.parse_args(argv)

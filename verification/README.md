@@ -795,6 +795,110 @@ block, which ends the program.
   the main module still calls the function. `c5`: a plain variable `Words` and `FUNCTION Words.Tidy` live side by
   side. `d1`–`d5`: the 40-character limit counts the whole dotted name with its dots; 40 compiles, and 41 is
   "Invalid name" for a SUB or FUNCTION and "Invalid variable name" for a variable.
+- `v84*`: modules (2026-12-06, OpenSpec change `modules`). `a`: the forms of the change, each alone, which
+  QB64pe rejects with "Syntax error". `a1`: `$EXTENSIONS:MODULES` on line 1, at that line; QB64Rust reads the
+  line and runs the program. `a2`: a `MODULE Words` line, at that line. `a3`: an `EXPORT Tidy, Pad` line, at
+  that line. `a4`: an `IMPORT Words` line, at that line. `a5`: variables named `import`, `module` and `export` compile and
+  run. The module programs of the change have no QB64pe
+  output; each is judged by a reviewed output in `tests\verification\diverged\`, and module files stand in
+  `v84_mod\`. `b`: a module and a program. `b1` imports `v84_mod\words_hello.bas` and calls its SUB; `b2`, its
+  twin in plain QB64 with `SUB Words.Hello`, prints `hi`, the output `b1` is judged by. `b3` imports
+  `v84_mod\words_tidy.bas`, whose exported `Tidy$` calls the hidden `Strip$`; `b4`, its twin with dotted
+  FUNCTION names, prints `[a]`. `c`: a module's names from another file. `c1`: a constant, a type, an enum
+  member and a record field of `v84_mod\shapes.bas` (no twin: plain QB64 has no `ENUM`). `c2`: `Tidy$` imported
+  bare; `c4`: the exported variable of `v84_mod\game.bas` set and passed to a SUB; `c6`: a module imported as
+  `W`. `c3`, `c5` and `c7` are their twins in plain QB64, with dotted names. `d`: a module's top level and
+  variables. `d1`: module `B` imports `A`, the program imports `B` then `A`, and the three print `A`, `B`,
+  `main`, as `d2`, its twin, prints. `d3`: the variables of `v84_mod\words_vars.bas` kept between calls, set up by
+  its top level, and reached through `SHARED count AS LONG`. `d4`: the program's `DEFINT A-Z` does not reach the
+  module, whose `Half` gives ` 1.5`. `d5`: the SUB of `v84_mod\words_count.bas` jumps with `GOTO` and `GOSUB`
+  to its own labels, and prints ` 1  2  3 done`, as `d6`, its twin, prints. `e`: a C library in a module,
+  with the header `v84_mod\calc.h` beside the module files, found from the module's folder. `e1`: module
+  `Calc` exports the C function `add&` and the program prints ` 5`, as `e2`, its twin with a dotted name and
+  an `ALIAS`, prints. `e3`: the hidden `add&` used by the exported `Twice&`, ` 8`. `e4`: modules `Calc` and
+  `Sums` each declare `add&` from the same header, and the program prints ` 5  2`.
+- `v85*`: lists and maps (2026-12-07, OpenSpec change `lists-and-maps`). `a`: the forms of the change, each
+  alone with no switch line, which QB64pe rejects at their own line. `a1`: `$EXTENSIONS:COLLECTIONS` on line
+  1, "Syntax error", as `v84_a1`. `a2`: `DIM a AS LIST OF STRING` and `a3`: `DIM m AS MAP OF STRING TO LONG`,
+  "Unknown type". `a4`: `a.Add 1` with `a` declared nowhere, "Syntax error". `a5`: `FOR EACH n IN a` over a
+  `LONG`, "Expected FOR name = start TO end", as `v81_a3`. `a6`: `FUNCTION Twice (n AS LONG) AS LONG`,
+  "Expected )" at the header's line. `a7`: `PRINT a[0]` on an array, and `a8`: `a = [1, 2]`, "Unexpected
+  character on line": QB64pe reads no square bracket outside a string or a comment. `b`: the twins of a
+  list's missing index, an array's subscript out of range under `RESUME NEXT`, with `ERR` and `ERL` printed;
+  each handler sees error 9 at the line. `b1`: in an expression, the element reads as the array's first
+  element, so `n = a(2) + 1` gives 6 where `a(0)` is 5, and the statements after the colon run. `b2`: as the
+  target of `a(2) = Side&(7)`, `Side&` is not called and nothing is stored. `b3`: as a SUB's argument, also
+  in parentheses, the SUB is not called. `c`: the type's words as names. `c1`: `list = 3` and `c2`: `TYPE
+  List` are "Name already in use": `LIST` is a word QB64pe reserves. `c3`: an array named `map`, a variable
+  named `of` and a SUB named `Add` compile and run. `d`: lists and maps at run time, each program with its
+  `$EXTENSIONS:COLLECTIONS` line, which QB64pe rejects, so judged by a reviewed output in
+  `tests\verification\diverged\`. `d1`: lists and maps of every storage (main, `DIM SHARED`, `STATIC`, local)
+  and every item kind (number, string, enum, record, list, map) are made and freed; a SUB's locals twice,
+  then `CLEAR`. `d2`: a list's items by index, read and replaced, and a missing index under `RESUME NEXT`
+  in a read, as a store's target (`Side&` not called), below 0, with an index rounded, and twice in one
+  expression of strings (line 60, one error 9; it runs that path, and does not detect a freed zero item);
+  each error 9 at its line. `d3`: its array twin, recorded with QB64pe: the same lines but at line 20, where
+  the array reads its first element (6) and the list the zero value (1). `d4`: a list and an array of one
+  name side by side. `d5`: a list's operations (`Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`,
+  `Sort`, `Reverse`) on lists of strings, `LONG`, `DOUBLE` and `_FLOAT` (which runs the path of an item
+  larger than its C++ value, and does not detect an over-read), an index outside its range under `RESUME
+  NEXT`, and an operation in any letter case. `d6`: its array twin, recorded with QB64pe: `REDIM _PRESERVE`
+  for `Add`, `UBOUND` for `Count`, and an insertion sort by `<`, which puts `Apple` before `fig` and `pear`.
+  `d7`: a local list is new on each call and a `STATIC` one keeps its items. `d8`: a list is a value: a copy
+  is its own, a SUB changes the caller's list, one in parentheses a copy, and `SWAP`. `d9`: the list
+  literal. `e1`: `ToArray` and `FromArray`, and `b4` (recorded with QB64pe): `LBOUND` and `UBOUND` of a
+  dynamic array after `ERASE` raise error 9. `e2`: built-ins read an item, and `PUT` writes one. `e3`: an
+  item is a place: a record item's member, a list of lists and its operations, a statement that starts with
+  an item and ends in an operation, nested literals, a nested list copied, and a missing index on the way
+  under `RESUME NEXT` (error 9 at each line, the operation not run). `e1` also copies records each way. `e4`:
+  maps: values by key, every operation, the order of keys (also after 38 of 42 keys are removed), a key of
+  each kind, letter case in a key, a map of lists, a missing key under `RESUME NEXT` (error 9, and no key
+  added through an operation on it), a map as a value, copied, swapped and passed, and a map of records (a
+  record copied to 20 new keys of the same map; a store from a missing key adds no key, as for numbers). `e5`:
+  an item as an argument, copied in and back: a record item, one in parentheses (not copied back), a member of
+  an item, a string item, a list item, a map's item to a SUB and to a FUNCTION, members of types no list holds,
+  an index found once although the SUB changes its variable, an item the SUB removes (error 9 at the call's
+  line), and a missing index (the SUB not entered). `e6`: an array of lists through `REDIM`, `REDIM
+  _PRESERVE`, `ERASE` and an array parameter, a local one new on each call, a record with a list member
+  copied and as a list's item, and `ToArray` and `FromArray` of a list of lists; a static array of lists and
+  of maps with `ERASE`, an element assigned, read, passed and swapped whole, an array of records with a list
+  member, and a whole-array assignment. `e7`: memory, by the helper's counters read through
+  `v85_lib\v85h.h`: 200 rounds of lists and maps of strings, records and nested lists made, copied, passed
+  and freed leave no item, list or map behind; each failed read under `RESUME NEXT` leaves one zero item.
+  `e8`: `FOR EACH` over a list's items and a map's keys, over `Keys`, a literal, an item and a member; items
+  added in the body do not lengthen the loop, the variable is a copy, an empty list leaves it as it was, `EXIT
+  FOR`, nested loops, a list of records and of lists, and the loop in a SUB called twice. `e9`: its array
+  twin for "A list's items", recorded with QB64pe: the same three lines. `f1`: a FUNCTION's result written
+  with `AS`: a list, a record (with and without a list member), a number, a `STRING` and a map; each call's
+  result is new; a result in an assignment, an item, an element, as an argument and after `IN` (called
+  once); `EXIT FUNCTION` and a recursive FUNCTION; 200 rounds of results in a SUB leave nothing behind.
+  `f2`: its twin in plain QB64, recorded with QB64pe: a SUB that fills an array parameter for the list, a
+  suffix for the number and the string; the same four lines. `f3`: lists in a module, `v85_mod\words.bas`:
+  an exported FUNCTION that returns a list, an exported list variable changed and read with the module's
+  name before it (`Words.seen.Add`, `Words.seen.Count`), a list of the module's exported `TYPE`, and `FOR
+  EACH` over an exported FUNCTION's result. `g1` (2026-12-09): an item given to an operation of its own list
+  or map, `names.Insert 0, names[k]`, `people.Add people[0]`, `grid.Add grid[0]` and `m[i] = m[0]`, each
+  200 times as the list or map grows: every copy is whole. Before the fix the list's items moved to new memory
+  before the item was copied, and `people.Add people[0]` crashed.
+- `v86*`: SUB calls with parentheses (2026-12-08, OpenSpec change `call-parens`). `a`: what QB64pe does, and
+  the line that turns the extension on. `a1`: `$EXTENSIONS:CALLPARENS`, "Syntax error" at line 1; QB64Rust
+  runs `Show(3, 4)` and prints ` 7`. `a2`: with no extension, `Show(3, 4)` is "Syntax error" at its line.
+  `a3`: with no extension, `Bump(n)` passes a copy, so `n` stays 1, and `Bump n` and `CALL Bump(n)` change it.
+  `b`: programs with the extension on, which QB64pe rejects at the line, each judged by a reviewed output in
+  `tests\verification\diverged\`, the output of its twin with `CALL`. `b1`: two arguments, a blank before the
+  parenthesis, `CALL`, `Refresh()` and `Refresh`, a call in a one-line `IF` and after a colon; `b2`, its twin.
+  `b3`: `Bump(n)` changes `n`, `Bump((n))` and `Bump(n + 0)` do not, and `Bump(a(1))` and `Pair(n, a(1))`
+  change their variables; `b4`, its twin. `b5`: `Words.Show(3, 4)` of `v86_mod\words.bas`, whose own call has
+  the old form; `b6`, its twin with a dotted SUB name. `b7`: `bump_it(n)` of the C header `v86_mod\bump.h`
+  changes `n`, and `bump_it((n))` does not; `b8`, its twin. `c1`: list and map operations as statements with
+  parentheses, also through an item, and `Clear()` and `Clear`, reviewed against spec `language/collections`
+  (no twin: QB64pe has no lists).
+- `v87*`: QB64pe's fixes after the reference, taken as libqb edits, as `v76` (2026-12-08,
+  `DIVERGENCES-QB64PE.md` D-093). Each is judged by our output in `tests\verification\diverged\`. `a1`: in
+  `SCREEN 0` with `_BLINK OFF`, QB64pe's `COLOR 7, 12` writes the attribute 71 (background 4) and
+  `_BACKGROUNDCOLOR` gives 4; the same after `CLS` (30 for `COLOR 14, 9`) and on the line a scroll clears (87
+  for `COLOR 7, 13`). This compiler writes 199 and `_BACKGROUNDCOLOR` gives 12, then 158 after `CLS` and 215
+  on the scrolled line. In both, `COLOR 20, 1` gives 148, and with `_BLINK ON` `COLOR 7, 12` gives 71.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

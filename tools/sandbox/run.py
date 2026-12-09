@@ -262,6 +262,8 @@ def build_old(qb_root: Path, src: Path, out: Path, log: Path) -> bool:
 
 
 def compile_to(cmd: list[str], cwd: Path, out: Path, log: Path) -> bool:
+    """Runs a compile command and writes its output to `log`; True when it succeeded within the
+    time limit and wrote `out`."""
     out.unlink(missing_ok=True)
     try:
         r = subprocess.run(
@@ -418,6 +420,9 @@ def wait(
 
 @dataclass
 class Verdict:
+    """The verdict on one program: whether it passed, why not, and the difference from its
+    recording."""
+
     name: str
     ok: bool
     why: str
@@ -495,6 +500,7 @@ def pdf_object(data: bytes, offsets: dict[int, int], num: int) -> tuple[bytes, b
 
 
 def short_hash(data: bytes) -> str:
+    """The first 16 hex digits of the SHA-256 of the bytes."""
     return hashlib.sha256(data).hexdigest()[:16]
 
 
@@ -777,6 +783,8 @@ def coverage(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Runs the sandbox family, setting the display scale for the run when asked and putting it back
+    after."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -836,6 +844,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def run_family(a: argparse.Namespace) -> int:
+    """Builds the programs, runs them in the test VM or Windows Sandbox, judges them (or writes the
+    recordings) and checks the coverage. Returns 2 when the run is refused, 1 when a program or the
+    coverage check fails."""
     in_vm = a.where == "vm"
     if in_vm:
         # run.ps1 prints the refusal itself.

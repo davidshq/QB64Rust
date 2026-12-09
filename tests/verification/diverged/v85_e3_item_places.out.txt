@@ -1,0 +1,15 @@
+ 40 Ann 39 
+ 3 BobAnnBob
+ 6  0 
+ 2  1 
+ 1  2 
+ 3  9  7  1  0  0 
+ 1  5 
+z 1  1 
+err 9 erl 10 
+same line 2 
+counterr 9 erl 20 
+same line
+err 9 erl 30 
+same line 2 
+exit=0

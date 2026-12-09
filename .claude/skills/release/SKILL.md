@@ -109,9 +109,17 @@ Then the merge of the pull request into `main`. Never merge it without the user'
 
 Skipped when the answer was "no new version".
 
-1. **The tag.** The user pushes `v<version>` on the commit that passed `just merge`, since
-   `release-vsix.yml` does not repeat the integration tests on a tag. Pushing a tag publishes, so it stays
-   the user's step.
+1. **The tag.** Claude asks the user before pushing the tag, and pushes if the user says yes (user,
+   2026-12-06). It goes on the merge commit
+   on `main`, annotated `QB64Rust <version>`, as `v0.4.0` and `v0.5.0` are, and only once `just merge`
+   has passed, since `release-vsix.yml` does not repeat the integration tests on a tag. Pushing a tag
+   publishes the release.
 2. **Check the release.** Check that the GitHub release has its six files and its notes.
 3. **The website.** Publish `..\qb64rust-website` at the tag (`gh workflow run pages.yml -f
    qb64rust_ref=v<version>`, in that repo), so that the site describes what people download.
+4. **Update the local install to the release** (user, 2026-12-07). Download the release's
+   `qb64rust-win32-x64-<version>.vsix` into a new empty folder under `target\scratch\<date>\` and install
+   it with `code --install-extension <file> --force`. The `.vsix` carries the compiler, so this updates
+   both. Check with `code --list-extensions --show-versions` that `qb64rust.qb64rust` shows the new
+   version. If the user's settings set `qb64rust.path`, say so: that binary is used in place of the
+   bundled one, and the release does not update it.

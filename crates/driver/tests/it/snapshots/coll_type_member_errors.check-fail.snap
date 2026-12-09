@@ -1,0 +1,19 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_type_member_errors.bas:22:11: error: `PUT` of a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no bytes to read or write
+coll_type_member_errors.bas:23:11: error: `GET` of a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no bytes to read or write
+coll_type_member_errors.bas:24:11: error: `PUT` of a `CLUB` value: its member `T.MEMBERS` is a `LIST OF STRING`, which has no bytes to read or write
+coll_type_member_errors.bas:25:11: error: `GET` of an `INDEX` value: its member `WORDS` is a `MAP OF STRING TO LONG`, which has no bytes to read or write
+coll_type_member_errors.bas:26:11: error: `PUT` of a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no bytes to read or write
+coll_type_member_errors.bas:27:11: error: `LEN` of a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no fixed size
+coll_type_member_errors.bas:28:11: error: `LEN` of a `CLUB` value: its member `T.MEMBERS` is a `LIST OF STRING`, which has no fixed size
+coll_type_member_errors.bas:29:10: error: `_MEM` cannot take a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no fixed address
+coll_type_member_errors.bas:30:10: error: `_MEM` cannot take an `INDEX` value: its member `WORDS` is a `MAP OF STRING TO LONG`, which has no fixed address
+coll_type_member_errors.bas:31:10: error: `_MEM` cannot take a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no fixed address
+coll_type_member_errors.bas:32:12: error: `VARPTR` cannot take a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no fixed address
+coll_type_member_errors.bas:33:12: error: `VARPTR` cannot take a `CLUB` value: its member `T.MEMBERS` is a `LIST OF STRING`, which has no fixed address
+coll_type_member_errors.bas:34:15: error: `COMMON` cannot take a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no bytes to pass
+coll_type_member_errors.bas:35:16: error: `FIELD` needs a string variable, not a number or a `TYPE` value
+coll_type_member_errors.bas:35:16: note: QB64pe: Expected FIELD #filenumber, characters AS variable$, ...

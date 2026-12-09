@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+module_name_clash_errors.bas:12:5: error: `Words` has the name of the module `Words`, which line 7 imports; rename this name
+module_name_clash_errors.bas:13:7: error: `W.Max` has the name of the module `Lists`, which line 8 imports as `W`; rename this name
+module_name_clash_errors.bas:14:6: error: `W` has the name of the module `Lists`, which line 8 imports as `W`; rename this name
+module_name_clash_errors.bas:17:1: error: `W.here` has the name of the module `Lists`, which line 8 imports as `W`; rename this name
+module_name_clash_errors.bas:19:10: error: `Words.Extra$` has the name of the module `Words`, which line 7 imports; rename this name
+module_name_clash_errors.bas:21:11: error: `W` has the name of the module `Lists`, which line 8 imports as `W`; rename this name

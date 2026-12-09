@@ -13,7 +13,6 @@ use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::{auto_constant, find_any, is_auto_include_function, is_auto_include_name};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast;
-use qb64rust_syntax::is_keyword;
 use qb64rust_syntax::tree::{Node, Tok};
 use std::collections::HashMap;
 
@@ -25,6 +24,12 @@ struct DimBounds {
     constant: Option<(i64, i64)>,
     /// The enum that declares the dimension, `DIM cash(Side)` (design D7 of `extensions-switch-enum`).
     index_enum: Option<crate::EnumId>,
+}
+
+/// A `FieldExpr` as [`Checker::field_or_op`] reads it: the operation of a list or a map it names, or a place.
+pub(super) enum FieldUse {
+    Op(super::collections::Named),
+    Place(Place),
 }
 
 /// How an array bound is written: one number, one name (constant when it names a `CONST`), or anything else.
@@ -53,7 +58,8 @@ const TYPE_WORDS: &[&str] = &[
 
 /// `TYPE` names measured as accepted, and as "Name already in use", though they are built-in or keyword names.
 const TYPE_NAMES_FREE: &[&str] = &["POINT", "CLS"];
-const TYPE_NAMES_TAKEN: &[&str] = &["LEN", "PRINT", "LONG"];
+/// `LIST`: `verification\v85_c2_type_named_list`.
+const TYPE_NAMES_TAKEN: &[&str] = &["LEN", "PRINT", "LONG", "LIST"];
 
 /// The member names the old compiler refuses, "Name already in use": the names of its reserved table that carry
 /// `HASHFLAG_TYPE`, `HASHFLAG_OPERATOR`, `HASHFLAG_CUSTOMSYNTAX` or `HASHFLAG_XELEMENTNAME` (`qb64pe.bas` 2313–2320;
@@ -207,22 +213,29 @@ impl Checker<'_> {
         let name_tok = self.need(header.name(), header.node().span())?;
         let (name, suffix) = self.split_name(name_tok)?;
         let shown = show_bytes(self.text(name_tok.span));
-        if suffix.is_some() || name.contains('.') {
+        if name.contains('.') {
+            // Measured: "Expected TYPE typename" (`verification\v83_b3`).
+            return Err(self.error(name_tok.span, format!("a `TYPE` name cannot have a dot: `{shown}`")));
+        }
+        if suffix.is_some() {
             return Err(self.unsupported(name_tok.span, format!("the `TYPE` name `{shown}`")));
         }
         // Measured (`v18_h_type_named_*`, corpus `30_type_udt`): `TYPE Point` and `TYPE cls` are accepted, `TYPE
         // len`, `TYPE print` and `TYPE long` are "Name already in use"; the rule behind them is not known.
-        if TYPE_NAMES_TAKEN.contains(&name.as_str()) {
+        let free_list = name == "LIST" && !self.keyword_at(&name, name_tok.span);
+        if TYPE_NAMES_TAKEN.contains(&name.as_str()) && !free_list {
             return Err(self.in_use(name_tok));
         }
         if !TYPE_NAMES_FREE.contains(&name.as_str())
-            && (is_keyword(name.as_bytes())
+            && !free_list
+            && (self.keyword_at(&name, name_tok.span)
                 || TYPE_WORDS.contains(&name.as_str())
                 || find_any(name.as_bytes()).next().is_some())
         {
             let msg = format!("a `TYPE` named like a keyword or built-in: `{shown}`");
             return Err(self.unsupported(name_tok.span, msg));
         }
+        self.module_name_taken(name_tok, &name, false)?;
         if self.types_by_name.contains_key(&name) {
             // Measured: "Name already in use", wherever the two blocks stand (`verification\v48_x05`).
             return Err(self.in_use(name_tok));
@@ -405,7 +418,7 @@ impl Checker<'_> {
                         .iter()
                         .any(|m| self.waits_for_layout(m.ty))
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => false,
         }
     }
 
@@ -540,7 +553,7 @@ impl Checker<'_> {
         let above = self.const_names[..count]
             .iter()
             .any(|(n, proc)| *n == name && (in_proc || !proc));
-        if suffix.is_none() && above {
+        if suffix.is_none() && (above || self.imported_const(&name)) {
             return Ok(true);
         }
         if auto_constant(name.as_bytes()).is_some() {
@@ -565,9 +578,11 @@ impl Checker<'_> {
                 || auto_constant(name.as_bytes()).is_some()
                 || is_auto_include_name(name.as_bytes())
                 || crate::consteval::function_arity(&name).is_some()
+                // An enum's member, `Hue.Red`: pass 2 gives it the error of an enum value in a constant expression.
+                || c.names_an_enum(word)
         };
         match node {
-            ast::Expr::Literal(_) => false,
+            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Item(_) => false,
             ast::Expr::Paren(p) => p.inner().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Prefix(p) => p.operand().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Bin(b) => {
@@ -607,10 +622,14 @@ impl Checker<'_> {
     /// names.
     fn member_type(&mut self, a: ast::AsClause, list: bool) -> R<Ty> {
         let span = a.node().span();
+        // A list or a map (design D4 of `lists-and-maps`): the record is then made, freed and copied with it.
+        if let Some(c) = a.coll_type() {
+            return self.coll_type_of(c, false);
+        }
         let words = self.as_words(a);
         let text = words.join(" ");
         if let Some(t) = self.user_type_of(&text) {
-            self.type_reference(a, t);
+            self.type_reference(&a.type_words().collect::<Vec<_>>(), t);
             return Ok(t);
         }
         let (unsigned, rest) = split_unsigned(&words);
@@ -663,17 +682,14 @@ impl Checker<'_> {
 
     /// Records the user type an `AS` clause names as a reference of its symbol, at the clause's type words (design D3
     /// of `m5b-formatter`); `_MEM`, which no `TYPE` line defines, is left out.
-    pub(super) fn type_reference(&mut self, a: ast::AsClause, t: Ty) {
+    pub(super) fn type_reference(&mut self, words: &[Tok], t: Ty) {
         if let Ty::User(id) = t
             && self.prog.user_type(id).name != MEM_TYPE
+            && let (Some(&first), Some(&last)) = (words.first(), words.last())
         {
-            let mut words = a.type_words();
-            if let Some(first) = words.next() {
-                let last = words.last().unwrap_or(first);
-                self.stmt
-                    .names
-                    .push((SymbolKind::Type(id), first.span.cover(last.span)));
-            }
+            self.stmt
+                .names
+                .push((SymbolKind::Type(id), first.span.cover(last.span)));
         }
     }
 
@@ -1276,7 +1292,9 @@ impl Checker<'_> {
                 }
                 _ => Spelling::Operator,
             },
-            ast::Expr::Bin(_) | ast::Expr::Call(_) | ast::Expr::Field(_) => Spelling::Operator,
+            ast::Expr::Bin(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
+                Spelling::Operator
+            }
         }
     }
 
@@ -1603,6 +1621,19 @@ impl Checker<'_> {
     /// every body is checked ([`Self::open_dims`], [`Checker::solve_dims`]): `first` is then one fact about it,
     /// written at `at` with the name `t`, and is what this use goes by.
     pub(super) fn settle_dims(&mut self, array: VarId, first: usize, t: Tok, at: Span) -> usize {
+        self.settle_dims_for(array, first, t, at, None)
+    }
+
+    /// [`Self::settle_dims`] for the list operation `op` (`ToArray`, `FromArray`), whose own wording a later
+    /// error of a parameter's count gets.
+    pub(super) fn settle_dims_for(
+        &mut self,
+        array: VarId,
+        first: usize,
+        t: Tok,
+        at: Span,
+        op: Option<&'static str>,
+    ) -> usize {
         if let Some(n) = self.prog.var(array).dim_count() {
             return n;
         }
@@ -1613,6 +1644,7 @@ impl Checker<'_> {
                 count: first,
                 span: at,
                 passed: false,
+                op,
             });
             return first;
         }
@@ -1766,7 +1798,7 @@ impl Checker<'_> {
     fn member_of(&self, place: &Place) -> Option<&Member> {
         match place {
             Place::Member { base, member } => Some(self.prog.member(self.prog.place_ty(base), *member)),
-            Place::Var(_) | Place::Element { .. } => None,
+            Place::Var(_) | Place::Element { .. } | Place::Item { .. } => None,
         }
     }
 
@@ -1865,8 +1897,10 @@ impl Checker<'_> {
                 (place, f.arg_list().is_some(), t)
             }
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => return Ok(None),
@@ -1917,6 +1951,24 @@ impl Checker<'_> {
         self.lookup_var(head.to_string(), None)
             .is_some_and(|v| matches!(self.prog.var(v).ty, Ty::User(_)))
             || matches!(self.array_key_ty(head, None), Ty::User(_)) && self.find_array(head, None).is_some()
+    }
+
+    /// Whether `name` is dotted and the part before its first dot is a `TYPE` variable of the procedure's own
+    /// (a parameter or a local, not a main-module variable bound by `SHARED`). Such a name is a member access
+    /// before it is a call of a procedure of the dotted name (measured, `verification\v83_c4`). In the main
+    /// module, and for a shared variable, the order is unchanged (`v83_c1` is a known bug of its own).
+    pub(super) fn local_record_head(&mut self, name: &str) -> bool {
+        let Some(dot) = name.find('.') else {
+            return false;
+        };
+        if self.cur.is_none() {
+            return false;
+        }
+        let key = self.var_key(name[..dot].to_string(), None);
+        self.local
+            .vars
+            .get(&key)
+            .is_some_and(|&v| self.prog.var(v).storage != Storage::Main && matches!(self.prog.var(v).ty, Ty::User(_)))
     }
 
     /// The members `path` (`b` or `b.c`, upper case) of `base`; `suffix` is on the last one, which must be its own
@@ -2015,8 +2067,10 @@ impl Checker<'_> {
                     cur = inner;
                 }
                 ast::Expr::Literal(_)
+                | ast::Expr::List(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
+                | ast::Expr::Item(_)
                 | ast::Expr::Paren(_)
                 | ast::Expr::Prefix(_)
                 | ast::Expr::Bin(_) => return Ok(None),
@@ -2113,10 +2167,89 @@ impl Checker<'_> {
         self.member_element(place, f.arg_list().map(Some), span, t)
     }
 
+    /// `base[key]` (an `ItemExpr`, design D5 of `lists-and-maps`): an item of the list `base` names, its index
+    /// converted to `_INTEGER64` as an array's subscript is. The base is a variable, an element, a member or an
+    /// item; a value that is no place (a FUNCTION's result, a literal) is the error of spec
+    /// `language/collections`, "An operation is used on a place".
+    pub(super) fn item_place(&mut self, i: ast::ItemExpr) -> R<Place> {
+        let span = i.node().span();
+        let open = self.need(i.open(), span)?;
+        let base_node = self.need(i.base(), span)?;
+        let base = match base_node {
+            ast::Expr::NameRef(n) => {
+                let t = self.need(n.name(), span)?;
+                let (name, suffix) = self.split_var_name(t)?;
+                match self.dotted(t, &name, suffix)? {
+                    Some(place) => place,
+                    None => Place::Var(self.variable(t, name, suffix)?),
+                }
+            }
+            ast::Expr::Call(c) => {
+                let t = self.need(c.name(), span)?;
+                let (name, _) = self.split_name(t)?;
+                if self.procs_by_name.contains_key(&name) {
+                    return Err(self.store_first(open));
+                }
+                self.call_place(c, Placing::Value)?
+            }
+            ast::Expr::Field(f) => self.field_place(f)?,
+            ast::Expr::Item(inner) => self.item_place(inner)?,
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => {
+                return Err(self.store_first(open));
+            }
+        };
+        let key_node = self.need(i.key(), span)?;
+        match self.prog.place_ty(&base) {
+            Ty::List(_) => {
+                let key = self.expr(key_node)?;
+                if key.ty == Ty::Str {
+                    return Err(self.error(key.span, "a list's index must be a number"));
+                }
+                let key = self.store(key, Ty::I64)?;
+                Ok(Place::Item {
+                    base: Box::new(base),
+                    key: Box::new(key),
+                })
+            }
+            // A key converted as an assignment to a variable of the key's type converts it (spec
+            // `language/collections`, "A map's values by key").
+            Ty::Map(id) => {
+                let key_ty = self.prog.maps[id.0 as usize].0;
+                let key = self.expr_or_enum(key_node)?;
+                let span = key.span;
+                let key = self.assigned(key, key_ty, span)?;
+                Ok(Place::Item {
+                    base: Box::new(base),
+                    key: Box::new(key),
+                })
+            }
+            t @ (crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
+                // Spec `language/collections`, "Brackets on what is no list or map".
+                let shown = show_bytes(self.text(base_node.node().span()));
+                let ty = self.prog.type_name(t);
+                Err(self.error(
+                    open.span,
+                    format!("only a list or a map takes square brackets: `{shown}` is a `{ty}`"),
+                ))
+            }
+        }
+    }
+
+    /// The error at an item's `[` (or an operation's dot) after a value that is no place.
+    pub(super) fn store_first(&mut self, at: Tok) -> Failed {
+        self.error(
+            at.span,
+            "an item or an operation is taken from a variable: store this value in a variable first",
+        )
+    }
+
     /// The member a `FieldExpr` names, without what stands in parentheses after it, and the member's token (for a
     /// member access on a plain name, one covering the whole name).
     pub(super) fn field_member(&mut self, f: ast::FieldExpr) -> R<(Place, Tok)> {
-        let span = f.node().span();
         if let Some((name, suffix, t)) = self.spelled_name(f)? {
             // `a . s`: the member `S` of the `TYPE` variable `a` (design D2 of `m4-devices-continue-paths`).
             return match self.dotted_any(t, &name, suffix)? {
@@ -2129,7 +2262,31 @@ impl Checker<'_> {
                 }
             };
         }
-        let base = match self.need(f.base(), span)? {
+        let base = self.field_base(f)?;
+        if let crate::collection_types!() = self.prog.place_ty(&base) {
+            return Err(self.op_no_place(f, &base));
+        }
+        self.member_of_base(f, base)
+    }
+
+    /// The member `f` names of the place `base`, which [`Self::field_base`] gave, and the member's token.
+    fn member_of_base(&mut self, f: ast::FieldExpr, base: Place) -> R<(Place, Tok)> {
+        let span = f.node().span();
+        if !matches!(self.prog.place_ty(&base), Ty::User(_)) {
+            // Measured: "Invalid expression" (`v18_h_member_of_numeric_element`).
+            return Err(self.error(span, "only a value of a `TYPE` has members"));
+        }
+        let t = self.need(f.member(), span)?;
+        let (path, suffix) = self.split_name(t)?;
+        let place = self.members(base, &path, suffix, t)?;
+        Ok((place, t))
+    }
+
+    /// The place a `FieldExpr` whose base is no plain name (`a(1).b`, `x.v(2).c`, `grid[0].Add`) takes a member or
+    /// an operation of.
+    fn field_base(&mut self, f: ast::FieldExpr) -> R<Place> {
+        let span = f.node().span();
+        Ok(match self.need(f.base(), span)? {
             // A member of a block a built-in gives (`_MEMNEW(4).SIZE`): measured, "Invalid expression"
             // (`verification\v32_x02`, `x114`).
             ast::Expr::Call(c)
@@ -2141,21 +2298,79 @@ impl Checker<'_> {
                     "a member of a block a built-in gives cannot be read: store it first",
                 ));
             }
+            // A FUNCTION's record, list or map result (`Pair("x", "y").Count`): spec `language/collections`, "An
+            // operation is used on a place".
+            ast::Expr::Call(c) if self.whole_result_call(c) => {
+                let dot = self.need(f.dot(), span)?;
+                return Err(self.store_first(dot));
+            }
             ast::Expr::Call(c) => self.call_place(c, Placing::Value)?,
             ast::Expr::Field(inner) => self.field_place(inner)?,
+            ast::Expr::Item(item) => self.item_place(item)?,
             ast::Expr::NameRef(_) => unreachable!("a member access on a plain name is spelled above"),
-            other @ (ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_)) => {
+            other @ (ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_)) => {
                 return Err(self.unsupported(other.node().span(), "a member of this expression"));
             }
+        })
+    }
+
+    /// Whether `c` calls a FUNCTION whose result is a record, a list or a map, and no array of its name.
+    fn whole_result_call(&mut self, c: ast::CallExpr) -> bool {
+        let Some(t) = c.name() else { return false };
+        let Ok((name, suffix)) = self.split_name(t) else {
+            return false;
         };
-        if !matches!(self.prog.place_ty(&base), Ty::User(_)) {
-            // Measured: "Invalid expression" (`v18_h_member_of_numeric_element`).
-            return Err(self.error(span, "only a value of a `TYPE` has members"));
+        if self.find_array(&name, suffix).is_some() {
+            return false;
         }
-        let t = self.need(f.member(), span)?;
-        let (path, suffix) = self.split_name(t)?;
-        let place = self.members(base, &path, suffix, t)?;
-        Ok((place, t))
+        self.procs_by_name.get(&name).is_some_and(|&p| {
+            matches!(
+                self.prog.proc(p).kind,
+                ProcKind::Function(Ty::User(_) | crate::collection_types!())
+            )
+        })
+    }
+
+    /// A `FieldExpr` read as a value or written as a statement (design D6 of `lists-and-maps`): the operation it
+    /// names when the place before its dot is a list or a map (`grid[0].Count`, `rows(1).Add`), else the place
+    /// [`Self::field_place`] gives.
+    pub(super) fn field_or_op(&mut self, f: ast::FieldExpr) -> R<FieldUse> {
+        let span = f.node().span();
+        if self.spelled_name(f)?.is_some() {
+            return Ok(FieldUse::Place(self.field_place(f)?));
+        }
+        let base = self.field_base(f)?;
+        if let crate::collection_types!() = self.prog.place_ty(&base) {
+            let head = self.need(f.base(), span)?.node().span();
+            let t = self.need(f.member(), span)?;
+            return Ok(FieldUse::Op(self.coll_op_of(base, head, t)?));
+        }
+        let (place, t) = self.member_of_base(f, base)?;
+        Ok(FieldUse::Place(self.member_element(
+            place,
+            f.arg_list().map(Some),
+            span,
+            t,
+        )?))
+    }
+
+    /// The error of an operation of a list or a map (`base`) where a place is taken (`grid[0].Count = 3`).
+    fn op_no_place(&mut self, f: ast::FieldExpr, base: &Place) -> Failed {
+        let at = f.member().map_or(f.node().span(), |t| t.span);
+        let name = show_bytes(self.text(at));
+        let what = if let Ty::List(_) = self.prog.place_ty(base) {
+            "a list"
+        } else {
+            "a map"
+        };
+        self.error(
+            at,
+            format!("`{name}` is an operation of {what}, which gives no place to store into"),
+        )
     }
 
     /// The member a `DimItem`'s path names (`t.v`, `a(1).v`, `x(0).n(1).q`), with the parentheses after its last
@@ -2422,10 +2637,10 @@ impl Checker<'_> {
         Ok(())
     }
 
-    /// The place of a user type that an expression names where a whole value is taken (the right side of `q = p`,
-    /// the argument for a parameter of a user type): a variable, an element of an array of a user type, or a
-    /// member. `None` for anything else (a number, a call, an expression in parentheses), which is then typed as
-    /// an expression by the caller. A member of another type comes back as its place.
+    /// The place of a user type, a list or a map that an expression names where a whole value is taken (the right
+    /// side of `q = p`, the argument for a parameter of such a type): a variable, an element of an array of a user
+    /// type, or a member. `None` for anything else (a number, a call, an expression in parentheses), which is then
+    /// typed as an expression by the caller. A member of another type comes back as its place.
     pub(super) fn whole_place(&mut self, node: ast::Expr) -> R<Option<Place>> {
         let span = node.node().span();
         match node {
@@ -2437,7 +2652,7 @@ impl Checker<'_> {
                 }
                 let var = self
                     .lookup_var(name, suffix)
-                    .filter(|&v| matches!(self.prog.var(v).ty, Ty::User(_)));
+                    .filter(|&v| matches!(self.prog.var(v).ty, Ty::User(_) | crate::collection_types!()));
                 Ok(var.map(|v| {
                     self.stmt.names.push((SymbolKind::Var(v), t.span));
                     Place::Var(v)
@@ -2450,12 +2665,19 @@ impl Checker<'_> {
                     return Ok(Some(place));
                 }
                 match self.find_array(&name, suffix) {
-                    Some(a) if matches!(self.prog.var(a).ty, Ty::User(_)) => self.element(c, a, t).map(Some),
+                    Some(a) if matches!(self.prog.var(a).ty, Ty::User(_) | crate::collection_types!()) => {
+                        self.element(c, a, t).map(Some)
+                    }
                     Some(_) | None => Ok(None),
                 }
             }
             ast::Expr::Field(f) => self.field_place(f).map(Some),
-            ast::Expr::Literal(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_) => Ok(None),
+            ast::Expr::Item(i) => self.item_place(i).map(Some),
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Paren(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => Ok(None),
         }
     }
 
@@ -2477,6 +2699,12 @@ impl Checker<'_> {
         if let Ty::User(_) = ty {
             let shown = show_bytes(self.text(span));
             return Err(self.error(span, format!("a whole `TYPE` value cannot be used here: `{shown}`")));
+        }
+        if let crate::collection_types!() = ty {
+            // Design D3 of `lists-and-maps`: a whole list or map is a value only where the change takes one (an
+            // assignment, an argument, a result), each checked where it stands; nowhere else.
+            let shown = show_bytes(self.text(span));
+            return Err(self.whole_coll_error(span, ty, &shown));
         }
         Ok(Expr {
             span,
@@ -2536,7 +2764,9 @@ impl Checker<'_> {
                     }
                 }
             }
-            ast::Expr::Literal(_) | ast::Expr::Bin(_) => Some(format!("`{word}` takes an array, not a value")),
+            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Bin(_) | ast::Expr::Item(_) => {
+                Some(format!("`{word}` takes an array, not a value"))
+            }
             ast::Expr::NameRef(_) | ast::Expr::Field(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) => None,
         };
         Ok(match msg {
@@ -2577,9 +2807,11 @@ impl Checker<'_> {
         let plain = match args[0] {
             ast::Expr::Field(f) if f.arg_list().is_none() => self.plain_spelled(f)?,
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,
@@ -2610,8 +2842,10 @@ impl Checker<'_> {
             (
                 None,
                 other @ (ast::Expr::Literal(_)
+                | ast::Expr::List(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
+                | ast::Expr::Item(_)
                 | ast::Expr::Paren(_)
                 | ast::Expr::Prefix(_)
                 | ast::Expr::Bin(_)),
@@ -2670,6 +2904,11 @@ impl Checker<'_> {
         let ty = self.prog.place_ty(&place);
         let whole = matches!(&place, Place::Element { index, .. } if index.is_empty());
         let on_member = place.in_member();
+        if crate::owns_heap(&self.prog.types, ty) {
+            // Design D3 of `lists-and-maps`: a list's items are not at a fixed address.
+            let msg = self.heap_error(name, ty, "has no fixed address");
+            return Err(self.error(e.span, msg));
+        }
         // The forms each function takes, by the old compiler's rules (`qb64pe.bas` 21306–21560).
         match word {
             AddressWord::Sadd => {
@@ -2802,7 +3041,7 @@ fn through_dynamic_member(prog: &Program, place: &Place) -> bool {
             array: ArrayRef::Member { base, member },
             ..
         } => prog.member(prog.place_ty(base), *member).dynamic || through_dynamic_member(prog, base),
-        Place::Member { base, .. } => through_dynamic_member(prog, base),
+        Place::Member { base, .. } | Place::Item { base, .. } => through_dynamic_member(prog, base),
     }
 }
 
@@ -2813,7 +3052,9 @@ fn only_numbers(node: ast::Expr) -> bool {
         ast::Expr::Paren(p) => p.inner().is_some_and(only_numbers),
         ast::Expr::Prefix(p) => p.operand().is_some_and(only_numbers),
         ast::Expr::Bin(b) => b.lhs().is_some_and(only_numbers) && b.rhs().is_some_and(only_numbers),
-        ast::Expr::NameRef(_) | ast::Expr::Call(_) | ast::Expr::Field(_) => false,
+        ast::Expr::NameRef(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
+            false
+        }
     }
 }
 
@@ -2843,7 +3084,9 @@ fn layout_bytes(types: &[UserType], pointer_bytes: u32, t: Ty) -> u64 {
                 }
             })
             .sum(),
-        crate::numeric_types!() | Ty::FixedStr(_) | Ty::Enum(_) => u64::from(crate::size_of(types, pointer_bytes, t)),
+        crate::numeric_types!() | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => {
+            u64::from(crate::size_of(types, pointer_bytes, t))
+        }
     }
 }
 
@@ -2862,9 +3105,16 @@ pub(super) fn unsigned_of(t: Ty) -> Option<Ty> {
         Ty::Off => Some(Ty::UOff),
         Ty::Bit { width, .. } => Some(Ty::Bit { width, signed: false }),
         Ty::F32 | Ty::F64 | Ty::F80 => None,
-        Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => {
-            unreachable!("{t:?} is not a type `numeric_type` gives")
-        }
+        Ty::U8
+        | Ty::U16
+        | Ty::U32
+        | Ty::U64
+        | Ty::UOff
+        | Ty::Str
+        | Ty::FixedStr(_)
+        | Ty::User(_)
+        | Ty::Enum(_)
+        | crate::collection_types!() => unreachable!("{t:?} is not a type `numeric_type` gives"),
     }
 }
 
@@ -2953,6 +3203,8 @@ fn constant(e: &Expr) -> Option<Num> {
         | ExprKind::AddressOf(_)
         | ExprKind::MemRead { .. }
         | ExprKind::EnumLookup { .. }
+        | ExprKind::CollOp { .. }
+        | ExprKind::ListLit { .. }
         | ExprKind::ArrayBytes(_) => None,
         ExprKind::Unary { op, operand } => match (op, constant(operand)?) {
             (UnOp::Neg, Num::Float(f)) => Some(Num::Float(-f)),

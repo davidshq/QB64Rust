@@ -3,7 +3,7 @@
 //! each test runs in a process of its own with a timeout. Builds, then runs, go `jobs` at a time.
 
 use super::discover::TestSub;
-use super::entry::{NAME_ENV, RESULT_ENV, TEMP_ENV, entry_path, entry_point};
+use super::entry::{Imports, NAME_ENV, RESULT_ENV, TEMP_ENV, entry_path, entry_point, split_imports};
 use super::judge::{self, Outcome};
 use super::loader::TestLoader;
 use crate::compile::{CompileOptions, compile_exe};
@@ -208,27 +208,57 @@ fn build(file: &TestFile, o: &RunOptions) -> Result<PathBuf, String> {
         call_trace: settings.call_trace(o.call_trace, false),
         ..CompileOptions::default()
     };
+    let source = std::fs::read(&path).map_err(|e| format!("reading {}: {e}", path.display()))?;
+    let imports = split_imports(&source, settings.extensions);
     let mut text = String::new();
     let built = compile_exe(
         &main,
         &main.to_string_lossy(),
-        entry_point(&file_name, &file.tests).into_bytes(),
+        entry_point(&file_name, &file.tests, &imports),
         |id| {
-            Box::new(TestLoader::new(
+            let loader = TestLoader::new(
                 &o.include_root,
                 id,
                 &main,
                 (&settings.root, settings.encoding, settings.extensions),
-            ))
+            );
+            Box::new(if imports.lines.is_empty() {
+                loader
+            } else {
+                loader.with_text(&path, imports.rest.clone())
+            })
         },
         &options,
         &mut |t| text.push_str(t),
     );
+    let text = at_test_lines(&text, &main.to_string_lossy(), &path.display().to_string(), &imports);
     match built {
         Ok(true) => Ok(exe),
         Ok(false) => Err(text.trim_end().to_string()),
         Err(e) => Err(format!("{text}{e}").trim_end().to_string()),
     }
+}
+
+/// The compiler's messages `text` with each one at a line of the entry point that holds a line of the test file
+/// (`imports`) put at that line of the test file: `entry` and `test` are the two files as the messages show them.
+fn at_test_lines(text: &str, entry: &str, test: &str, imports: &Imports) -> String {
+    if imports.lines.is_empty() {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let moved = line
+            .strip_prefix(entry)
+            .and_then(|r| r.strip_prefix(':'))
+            .and_then(|r| {
+                let (n, after) = r.split_once(':')?;
+                let n: usize = n.parse().ok()?;
+                let (own, _) = imports.lines.get(n.checked_sub(1)?)?;
+                Some(format!("{test}:{own}:{after}"))
+            });
+        out.push_str(moved.as_deref().unwrap_or(line));
+    }
+    out
 }
 
 /// Reads a pipe to its end in a thread of its own, into a buffer the caller can take at any time: a child the test
@@ -464,6 +494,23 @@ pub fn run_all(files: &[TestFile], o: &RunOptions, mut on_result: impl FnMut(Tes
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_at_a_moved_import_names_the_test_file() {
+        let imports = Imports {
+            lines: vec![(3, b"IMPORT Words".to_vec()), (7, b"IMPORT Tidy FROM Words".to_vec())],
+            rest: Vec::new(),
+        };
+        let text = "t/a_test.bas.test-entry.bas:2:8: error: `Words` does not export `Tidy`\n\
+                    t/a_test.bas.test-entry.bas:9:1: error: in the entry point itself\n\
+                    t/lib.bm:2:1: error: elsewhere\n";
+        assert_eq!(
+            at_test_lines(text, "t/a_test.bas.test-entry.bas", "t/a_test.bas", &imports),
+            "t/a_test.bas:7:8: error: `Words` does not export `Tidy`\n\
+             t/a_test.bas.test-entry.bas:9:1: error: in the entry point itself\n\
+             t/lib.bm:2:1: error: elsewhere\n"
+        );
+    }
 
     #[test]
     fn fnv1a64_of_known_strings() {

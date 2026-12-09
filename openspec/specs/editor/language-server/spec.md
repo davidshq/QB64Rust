@@ -416,11 +416,17 @@ next check.
 The server SHALL answer `textDocument/codeAction` with a `quickfix` action for each diagnostic of the request's
 context whose message says that a word is a language extension the file does not turn on and names the line to
 add (``add the line `$EXTENSIONS:ENUM` ``). Its edit SHALL insert that line at the top of the document, with the
-document's line end. Two diagnostics that name the same line SHALL get one action.
+document's line end. Two diagnostics that name the same line SHALL get one action. No action SHALL be offered when
+a `$EXTENSIONS` line of the document turns the feature off again, since the line inserted above it would change
+nothing.
 
 #### Scenario: ENUM in a file without the line
 - **WHEN** the context holds the error for `ENUM` that names `$EXTENSIONS:ENUM`, in a document with CR LF line ends
 - **THEN** the action "Add the line `$EXTENSIONS:ENUM`" inserts `$EXTENSIONS:ENUM` and CR LF at line 0, column 0
+
+#### Scenario: A file that turns the extension off
+- **WHEN** the context holds the same error, in a document with the line `$EXTENSIONS:!ENUM`
+- **THEN** no `quickfix` action is offered
 
 ### Requirement: Find references
 The server SHALL answer `textDocument/references` on a name with every use of its symbol in the program, in every
@@ -900,3 +906,111 @@ spelling: `ENUM`, `ENUMNAME$` and `ENUMVALID`, or the three with an underscore.
 #### Scenario: The keyword with the feature off
 - **WHEN** a document has no `$EXTENSIONS` line and no `[extensions]` table covers it
 - **THEN** `ENUM` is not among the keyword items
+
+### Requirement: The program of a module file
+A module file SHALL be checked on its own: the server SHALL read it as a program would import it, with its
+own imports, and SHALL report no error for having no main program. A module file SHALL NOT be taken as an
+included file of a program that imports it.
+
+#### Scenario: A module opened alone
+- **WHEN** `words.bas`, a module with no errors, is the only open document
+- **THEN** the document gets no diagnostic
+
+#### Scenario: An error in a module
+- **WHEN** `words.bas` is open and its `FUNCTION Tidy$` calls the program's `SUB Note`, which the module
+  cannot see
+- **THEN** the document gets the error at that call, whether or not a program that imports it is open
+
+### Requirement: Modules in completion
+After an imported module's name or alias and a dot, completion SHALL offer the module's exported names
+only. In an `EXPORT` line it SHALL offer the module's own names. After `IMPORT` and after `FROM` it SHALL
+offer the modules found where the import would look. The feature's words SHALL be offered only in a
+document that has the feature on, in its spelling.
+
+#### Scenario: After the module's name
+- **WHEN** module `Words` exports `Tidy` and `Pad` and hides `Strip`, and the user has typed `Words.` in a
+  program that imports it
+- **THEN** `Tidy` and `Pad` are the items, and `Strip` is not
+
+#### Scenario: After IMPORT
+- **WHEN** `words.bas` and `lists.bas` are modules beside the document, and the user has typed `IMPORT `
+- **THEN** `Words` and `Lists` are among the items
+
+### Requirement: Modules in hover, definition and references
+Hover on a module's name SHALL show its file and its exports. Hover on an exported name SHALL show its
+declaration and its module. Go to definition SHALL go from an exported name, qualified or bare, to its
+declaration in the module's file, and from a module's name to its `MODULE` line. Find references on an
+exported name SHALL give its uses in every file of the program.
+
+#### Scenario: Definition across files
+- **WHEN** a program holds `PRINT Words.Tidy$(a$)`, and go to definition is asked on `Tidy$`
+- **THEN** the answer is the `FUNCTION Tidy$` line in `words.bas`
+
+#### Scenario: References from the module
+- **WHEN** `words.bas` is open, `main.bas` imports it and calls `Words.Tidy$` twice, and find references is
+  asked on `Tidy$` in `words.bas`
+- **THEN** the answer holds the declaration and the two calls in `main.bas`
+
+### Requirement: Renaming across modules
+Rename of an exported name SHALL change its declaration, its `EXPORT` entry, its uses in the module, and in
+every file of the program the part after the dot of each qualified use, each bare import of it and each bare
+use. Rename of a module's name SHALL be refused, since it is also the name of its file.
+
+#### Scenario: An exported FUNCTION
+- **WHEN** `Tidy$` of module `Words` is renamed to `Clean$`, and a program holds `IMPORT Tidy FROM Words`,
+  `PRINT Tidy$(a$)` and `PRINT Words.Tidy$(b$)`
+- **THEN** the program's lines become `IMPORT Clean FROM Words`, `PRINT Clean$(a$)` and
+  `PRINT Words.Clean$(b$)`, and the module's `EXPORT` line names `Clean`
+
+#### Scenario: A module's name
+- **WHEN** rename is asked on `Words` in `IMPORT Words`
+- **THEN** the server refuses with a message that says the module's name is its file's name
+
+### Requirement: Collections in completion
+After a list or map place and a dot, completion SHALL offer the operations of its type and nothing else,
+each with its form. After `AS` in a document that has `COLLECTIONS` on, `LIST OF` and `MAP OF` SHALL be
+among the items; in a document that has it off they SHALL NOT be.
+
+#### Scenario: After a list variable and a dot
+- **WHEN** `names` is declared `AS LIST OF STRING` and the user has typed `names.`
+- **THEN** the items are `Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`, `Sort`, `Reverse`,
+  `ToArray` and `FromArray`, and the item `Insert` shows `Insert index, value`
+
+#### Scenario: After a map variable and a dot
+- **WHEN** `ages` is declared `AS MAP OF STRING TO LONG` and the user has typed `ages.`
+- **THEN** the items are `Has`, `Remove`, `Clear`, `Count`, `Keys` and `Values`
+
+#### Scenario: After a member that is a list
+- **WHEN** `TYPE Team` has `members AS LIST OF STRING`, `t` is a `Team`, and the user has typed `t.members.`
+- **THEN** the items are a list's operations
+
+#### Scenario: The type words with the feature off
+- **WHEN** a document has no `$EXTENSIONS` line, no `[extensions]` table covers it, and the user has typed
+  `DIM a AS `
+- **THEN** `LIST OF` is not among the items
+
+### Requirement: Collections in hover
+Hover on a list or map variable SHALL show its type as the program may write it. Hover on an operation
+SHALL show its form, with the item's type in place of `value`, and one line on what it does.
+
+#### Scenario: A variable
+- **WHEN** `ages` is declared `AS MAP OF STRING TO LONG` and the pointer is on a use of `ages`
+- **THEN** the hover shows `ages AS MAP OF STRING TO LONG`
+
+#### Scenario: An operation
+- **WHEN** `names` is a `LIST OF STRING` and the pointer is on `Insert` in `names.Insert 0, "a"`
+- **THEN** the hover shows `Insert index, value AS STRING` and says that the value is put before the item
+  at `index`
+
+### Requirement: Collection variables in definition, references and rename
+Go to definition, find references and rename SHALL treat the part before the dot of `names.Add` as a use
+of the variable `names`. An operation SHALL have no definition, and a rename at an operation SHALL be
+refused.
+
+#### Scenario: Rename of a list variable
+- **WHEN** `names` is a list used as `names.Add "x"` and `names[0]`, and the user renames it to `people`
+- **THEN** the lines become `people.Add "x"` and `people[0]`
+
+#### Scenario: Rename at an operation
+- **WHEN** the user asks to rename `Add` in `names.Add "x"`
+- **THEN** the rename is refused with a message that says `Add` is an operation of the language

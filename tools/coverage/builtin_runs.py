@@ -56,6 +56,7 @@ class Builtins:
     programs: set[str] = field(default_factory=set)
 
     def add(self, path: Path) -> None:
+        """Merges the records of one counts file."""
         for record in read_records(path):
             # The program is its main file, the record's file 0.
             program = record.files.get(0, ("?", ""))[0]
@@ -69,6 +70,7 @@ class Builtins:
             self.records += 1
 
     def not_run(self) -> list[str]:
+        """The built-ins named in the records that no statement ran, sorted."""
         return sorted(n for n, c in self.count.items() if c == 0)
 
 
@@ -80,6 +82,7 @@ def some(programs: set[str]) -> str:
 
 
 def report(b: Builtins) -> str:
+    """The summary line and one line for each built-in that did not run."""
     lines = [
         f"{b.records} record(s) of {len(b.programs)} program(s); {len(b.count)} built-in(s) named, "
         f"{len(b.count) - len(b.not_run())} run, {len(b.not_run())} not run"
@@ -149,6 +152,8 @@ def check(b: Builtins, path: Path, table: set[str]) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Merges the counts files and prints the report; with `--check`, holds the result to the list
+    of built-ins that are never run."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("counts", nargs="+", type=Path, help="counts files (QB64RUST_COVERAGE) to merge")
     ap.add_argument("--check", action="store_true", help="hold the counts to the list")

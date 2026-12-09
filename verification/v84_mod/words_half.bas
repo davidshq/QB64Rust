@@ -1,0 +1,9 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Half
+DIM x
+x = 3
+FUNCTION Half
+    SHARED x
+    Half = x / 2
+END FUNCTION

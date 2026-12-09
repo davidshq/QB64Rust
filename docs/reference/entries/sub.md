@@ -25,8 +25,13 @@ any type, `_BIT` included, a `STRING`, an array (`name()`) or a user type.
 
 A variable passed plainly, with exactly the parameter's type, is passed by reference: the SUB's stores to the
 parameter change it. In parentheses, or as an expression, it is passed as a copy whose changes are lost: after
-`Bump n&` the value has changed, and after `Bump (n&)` it has not.
+`CALL Bump(n&)` the value has changed, and after `CALL Bump((n&))` it has not.
 <!-- src: language/procedures "Argument passing"; tests\reference\examples\sub_1 -->
+
+With the language extension `CALLPARENS`, which the edition `next` turns on, a SUB is called as `Bump(n&)`,
+with no `CALL`, and that call changes `n&` as `CALL Bump(n&)` does
+([Procedures](../chapters/procedures.md#calls-with-parentheses)).
+<!-- src: language/procedures "A SUB call with parentheses"; language/procedures "The parentheses of a call are not part of its argument" -->
 
 A string variable is passed by reference, also in parentheses. An integer of the parameter's width but the other
 signedness is passed by reference too, and read with the parameter's type.
@@ -89,11 +94,11 @@ Supported. All 348 programs that use it compile (call-site programs, examples an
 <!-- begin generated: example:sub_1 -->
 ```qb64
 n& = 1
-Bump n&
-PRINT "After Bump n&, n& ="; n&
-Bump (n&)
-PRINT "After Bump (n&), n& ="; n&
-Greet "Ney", 2
+CALL Bump(n&)
+PRINT "After CALL Bump(n&), n& ="; n&
+CALL Bump((n&))
+PRINT "After CALL Bump((n&)), n& ="; n&
+CALL Greet("Ney", 2)
 END
 
 SUB Bump (x AS LONG)
@@ -110,8 +115,8 @@ END SUB
 Output:
 
 ```text
-After Bump n&, n& = 2 
-After Bump (n&), n& = 2 
+After CALL Bump(n&), n& = 2 
+After CALL Bump((n&)), n& = 2 
 Hello, Ney
 Hello, Ney
 

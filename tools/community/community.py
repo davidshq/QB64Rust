@@ -56,6 +56,9 @@ class ToolError(Exception):
 
 @dataclass
 class Repo:
+    """A repository of the manifest: its name, URL, pinned commit and license, its submodules' URLs
+    and commits, and the repository its includes are read from."""
+
     name: str
     url: str
     commit: str
@@ -65,6 +68,8 @@ class Repo:
 
 
 def safe_relative(path: str) -> bool:
+    """Whether the path is relative and stays inside the clone: no drive, no backslash, no empty,
+    `.`, `..` or `.git` part."""
     parts = path.replace("\\", "/").split("/")
     return bool(path) and "\\" not in path and not path.startswith("/") and ":" not in path and all(
         p not in ("", ".", "..") and p.lower() != ".git" for p in parts
@@ -72,6 +77,8 @@ def safe_relative(path: str) -> bool:
 
 
 def load_manifest(path: Path = MANIFEST) -> list[Repo]:
+    """The repositories of the manifest; raises ToolError on a bad name, commit, submodule, URL or
+    include root."""
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     repos: list[Repo] = []
     for entry in data.get("repo", []):
@@ -108,6 +115,8 @@ def load_manifest(path: Path = MANIFEST) -> list[Repo]:
 
 
 def select(repos: list[Repo], only: list[str] | None) -> list[Repo]:
+    """The repositories named in `only`, or all of them when it is empty; raises ToolError for a
+    name the manifest lacks."""
     if not only:
         return repos
     known = {r.name for r in repos}
@@ -118,6 +127,8 @@ def select(repos: list[Repo], only: list[str] | None) -> list[Repo]:
 
 
 def community_root(arg: str | None) -> Path:
+    """The folder of the clones: the argument, else QB64RUST_COMMUNITY, else ../community beside the
+    repo."""
     if arg:
         return Path(arg)
     env = os.environ.get("QB64RUST_COMMUNITY")
@@ -148,6 +159,8 @@ def sanitize(text: str, clone: Path | None, limit: int = ERROR_LIMIT) -> str:
 
 
 def git_version(text: str | None = None) -> tuple[int, ...]:
+    """The version of git, from `git --version` or the given text; raises ToolError when it cannot
+    be read."""
     if text is None:
         try:
             text = subprocess.run(["git", "--version"], capture_output=True, text=True, check=True).stdout
@@ -160,6 +173,7 @@ def git_version(text: str | None = None) -> tuple[int, ...]:
 
 
 def require_git(text: str | None = None) -> None:
+    """Raises ToolError when git is older than MIN_GIT."""
     v = git_version(text)
     if v < MIN_GIT:
         need = ".".join(str(n) for n in MIN_GIT)
@@ -171,6 +185,8 @@ class Git:
     closed (design D8). `allow_file` is for the tests, whose remotes are local folders."""
 
     def __init__(self, hooks_dir: Path, allow_file: bool = False):
+        """The hardened options and environment of every command, with `hooks_dir` made as an empty
+        hooks folder."""
         hooks_dir.mkdir(parents=True, exist_ok=True)
         self.options = [
             "-c", "core.symlinks=false",
@@ -183,9 +199,11 @@ class Git:
         self.env = dict(os.environ, GIT_LFS_SKIP_SMUDGE="1", GIT_TERMINAL_PROMPT="0")
 
     def command(self, *args: str, cwd: Path | None = None) -> list[str]:
+        """The full git command line, run in `cwd` when given."""
         return ["git", *self.options, *(["-C", str(cwd)] if cwd else []), *args]
 
     def run(self, *args: str, cwd: Path | None = None, binary: bool = False):
+        """The output of a git command, as bytes when `binary`; raises ToolError when it fails."""
         r = subprocess.run(self.command(*args, cwd=cwd), capture_output=True, env=self.env)
         if r.returncode != 0:
             err = r.stderr.decode("utf-8", "replace").strip().splitlines()
@@ -193,10 +211,12 @@ class Git:
         return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
     def ok(self, *args: str, cwd: Path | None = None) -> bool:
+        """Whether a git command succeeds."""
         return subprocess.run(self.command(*args, cwd=cwd), capture_output=True, env=self.env).returncode == 0
 
 
 def head_of(git: Git, folder: Path) -> str | None:
+    """The commit checked out in the clone, or None when it is no clone."""
     if not (folder / ".git").exists():
         return None
     try:
@@ -230,6 +250,7 @@ def checkout_pin(git: Git, folder: Path, url: str, commit: str) -> str:
 
 
 def fetch_repo(git: Git, repo: Repo, root: Path) -> str:
+    """Checks out the repository and its submodules at their pins; returns what was done."""
     dest = root / repo.name
     try:
         action = checkout_pin(git, dest, repo.url, repo.commit)
@@ -265,6 +286,7 @@ def write_heads(git: Git, repos: list[Repo], root: Path) -> str:
 
 
 def read_heads(root: Path) -> dict[str, str]:
+    """The commits of heads.txt, by clone, or none when there is no such file."""
     p = root / HEADS
     if not p.is_file():
         return {}
@@ -277,6 +299,8 @@ def read_heads(root: Path) -> dict[str, str]:
 
 
 def cmd_fetch(args, repos: list[Repo]) -> int:
+    """The `fetch` command: checks out each chosen repository at its pin and writes heads.txt.
+    Returns 1 when one failed."""
     require_git()
     root = community_root(args.root)
     root.mkdir(parents=True, exist_ok=True)
@@ -318,6 +342,7 @@ def clone_problem(git: Git, repo: Repo, root: Path, heads: dict[str, str]) -> st
 
 
 def require_clones(git: Git, repos: list[Repo], root: Path) -> None:
+    """Raises ToolError for the first clone that is not at its pin."""
     heads = read_heads(root)
     for r in repos:
         why = clone_problem(git, r, root, heads)
@@ -347,6 +372,8 @@ def list_programs(clone: Path) -> tuple[list[str], int]:
 
 
 def first_error(rc: int, out: str, err: str) -> str | None:
+    """The first error line of a check's output, or its first line or exit code when it failed
+    without one. None when it passed."""
     lines = [ln for ln in (err + "\n" + out).splitlines() if ln.strip()]
     for ln in lines:
         if ": error:" in ln or ln.startswith("error:"):
@@ -357,6 +384,7 @@ def first_error(rc: int, out: str, err: str) -> str | None:
 
 
 def read_head_of_file(path: Path, limit: int = 1 << 20) -> str:
+    """The start of the file, at most `limit` bytes, as text; empty when it cannot be read."""
     try:
         with open(path, "rb") as f:
             return f.read(limit).decode("utf-8", "replace")
@@ -393,6 +421,8 @@ def check_program(qb: list[str], clone: Path, rel: str, include: Path | None, sc
 
 
 def run_checks(qb: list[str], repos: list[Repo], root: Path, jobs: int, timeout: float) -> list[dict]:
+    """Checks every program of the clones, side by side in `jobs` threads; returns one result for
+    each."""
     work = []  # (repo, rel)
     skipped = 0
     for r in repos:
@@ -429,18 +459,23 @@ def run_checks(qb: list[str], repos: list[Repo], root: Path, jobs: int, timeout:
 
 
 def read_list(path: Path) -> list[str]:
+    """The lines of the list that are not blank, or none when there is no such file."""
     if not path.is_file():
         return []
     return [ln.strip() for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
 def write_list(path: Path, lines: set[str]) -> None:
+    """Writes the lines, sorted, one per line."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(f"{ln}\n" for ln in sorted(lines)), encoding="utf-8", newline="\n")
 
 
 @dataclass
 class Verdict:
+    """The result of a check held to the pass list: the listed programs that failed or are missing,
+    the new passes, and the counts."""
+
     regressions: list[dict]
     missing: list[str]
     new_passes: list[str]
@@ -449,10 +484,12 @@ class Verdict:
 
     @property
     def ok(self) -> bool:
+        """Whether no listed program failed or is missing."""
         return not self.regressions and not self.missing
 
 
 def judge(results: list[dict], listed: list[str], names: set[str]) -> Verdict:
+    """The verdict on the results, for the listed programs of the named repositories."""
     by_program = {r["program"]: r for r in results}
     in_scope = [p for p in listed if p.split("/", 1)[0] in names]
     regressions = [by_program[p] for p in in_scope if p in by_program and not by_program[p]["passed"]]
@@ -464,6 +501,7 @@ def judge(results: list[dict], listed: list[str], names: set[str]) -> Verdict:
 
 
 def report(v: Verdict, total_listed: int) -> None:
+    """Prints the failures, missing programs and new passes, and the counts."""
     for r in v.regressions:
         print(f"FAIL {clean(r['program'])}: {r['error']}")
     for p in v.missing:
@@ -482,6 +520,9 @@ def report(v: Verdict, total_listed: int) -> None:
 
 
 def cmd_check(args, repos: list[Repo]) -> int:
+    """The `check` command: checks the programs of the chosen clones (or reads earlier results),
+    holds them to the pass list, and with `--update-list` adds the new passes. Returns 1 when a
+    listed program fails or is missing."""
     chosen = select(repos, args.only)
     results_path = Path(args.results)
     list_path = Path(args.list)
@@ -527,6 +568,8 @@ RISKY_FOLDERS = {".vscode", ".devcontainer"}
 
 
 def odd_windows_name(path: str) -> bool:
+    """Whether a part of the path is `..`, a name Windows reserves, ends in a dot or space, or holds
+    a character Windows forbids."""
     for part in path.split("/"):
         if part == ".." or RESERVED.match(part) or part.endswith((".", " ")) or any(c in part for c in ':*?"<>|\\'):
             return True
@@ -534,6 +577,9 @@ def odd_windows_name(path: str) -> bool:
 
 
 def audit_repo(git: Git, repo: Repo, root: Path, since: str | None = None, big: int = BIG_FILE) -> list[tuple[str, str]]:
+    """The files of a clone a person should read before trusting its pin, as (category, detail):
+    programs and scripts, symlinks, submodules, large files, odd names and folders that can run
+    commands."""
     dest = root / repo.name
     have = head_of(git, dest)
     if have != repo.commit:
@@ -588,6 +634,8 @@ def audit_repo(git: Git, repo: Repo, root: Path, since: str | None = None, big: 
 
 
 def cmd_audit(args, repos: list[Repo]) -> int:
+    """The `audit` command: prints the audit of each chosen clone; returns 1 when a clone is not at
+    its pin."""
     require_git()
     root = community_root(args.root)
     git = Git(root / ".no-hooks")
@@ -609,6 +657,7 @@ def cmd_audit(args, repos: list[Repo]) -> int:
 
 
 def cmd_heads(args, repos: list[Repo]) -> int:
+    """The `heads` command: writes heads.txt and prints it."""
     root = community_root(args.root)
     sys.stdout.write(write_heads(Git(root / ".no-hooks"), repos, root))
     return 0
@@ -618,6 +667,7 @@ def cmd_heads(args, repos: list[Repo]) -> int:
 
 
 def parser() -> argparse.ArgumentParser:
+    """The command-line parser and its subcommands."""
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--root", help="the folder of the clones (default: QB64RUST_COMMUNITY, or ../community)")
     p.add_argument("--manifest", default=str(MANIFEST), help="the manifest (default: tests/community/repos.toml)")
@@ -644,6 +694,7 @@ COMMANDS = {"fetch": cmd_fetch, "audit": cmd_audit, "check": cmd_check, "heads":
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Runs the subcommand on the manifest's repositories; returns 2 on a ToolError."""
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="replace")
     args = parser().parse_args(argv)

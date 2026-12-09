@@ -44,14 +44,22 @@ impl Checker<'_> {
                 return Err(self.error(a.node().span(), "a SUB has no type"));
             }
             if suffix.is_some() {
-                return Err(self.suffix_and_as(a));
+                // Spec `language/collections`, "A suffix and AS". QB64pe rejects the clause itself ("Expected )",
+                // `verification\v85_a6`), so `DIM`'s wording of [`Self::suffix_and_as`] would be a wrong note.
+                let msg = "a FUNCTION's type is given by a suffix on its name or by `AS`, not both";
+                return Err(self.error(a.node().span(), msg));
             }
-            match self.type_of(a)? {
-                t @ Ty::Enum(_) => ProcKind::Function(t),
-                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => {
-                    let msg = "a FUNCTION's type after `AS` other than an enum";
-                    return Err(self.unsupported(a.node().span(), msg));
-                }
+            let collections = self
+                .file_extensions(a.node().span().file)
+                .is_on(qb64rust_base::extensions::Feature::Collections);
+            let t = self.type_of(a)?;
+            // An enum, or any type with `COLLECTIONS` on (spec `language/collections`, "A FUNCTION's result written
+            // with AS"; design D10 of `lists-and-maps`).
+            if collections || matches!(t, Ty::Enum(_)) {
+                ProcKind::Function(t)
+            } else {
+                let msg = "a FUNCTION's type after `AS` other than an enum";
+                return Err(self.unsupported(a.node().span(), msg));
             }
         } else if function {
             ProcKind::Function(suffix.unwrap_or_else(|| self.default_ty(&name)))
@@ -256,8 +264,16 @@ impl Checker<'_> {
             // Nor is a procedure's name in use there: raylib-64's `SetTextureWrap (…, BYVAL wrap AS LONG)` beside
             // raymath's `FUNCTION Wrap!` (measured, `verification\v79_b1`).
             let external = self.prog.proc(id).external.is_some();
+            if external && crate::owns_heap(&self.prog.types, ty) {
+                // Design D4 of `lists-and-maps`: a library's procedure takes no list or map.
+                return Err(self.error(
+                    param.node().span(),
+                    "a `DECLARE LIBRARY` parameter cannot be a list or a map",
+                ));
+            }
             if !external {
                 self.reserved(name_tok, &name, suffix)?;
+                self.record_name_taken(name_tok, &name, ty)?;
             }
             if (!external && self.procs_by_name.contains_key(&name)) || scope.vars.contains_key(&(name.clone(), ty)) {
                 return Err(self.in_use(name_tok));
@@ -278,8 +294,14 @@ impl Checker<'_> {
         }
         if let ProcKind::Function(ty) = self.prog.proc(id).kind {
             let name = self.prog.proc(id).name.clone();
-            let v = self.new_var(name, ty, Storage::Result(id));
+            let v = self.new_var(name.clone(), ty, Storage::Result(id));
             self.prog.procs[id.0 as usize].result = Some(v);
+            // A record, list or map result is a variable of the FUNCTION by its name, so `Pair.Add a` and
+            // `Origin.x = 3` reach it (design D10 of `lists-and-maps`).
+            if let Ty::User(_) | crate::collection_types!() = ty {
+                scope.vars.insert((name.clone(), ty), v);
+                scope.plain.insert(name, ty);
+            }
         }
         self.param_scopes[id.0 as usize] = scope;
         Ok(())
@@ -427,6 +449,32 @@ impl Checker<'_> {
     }
 
     /// `CALL s(...)` or `s ...`: a SUB call, or a built-in statement (not supported yet).
+    /// Where the extension `CALLPARENS` is on, a call without `CALL` takes its arguments in one pair of
+    /// parentheses (spec `language/procedures`, "A call without parentheses where they are required"; design 6 of
+    /// `call-parens`). The error shows the call as it is to be written when the arguments could be read.
+    pub(super) fn call_needs_parens(&mut self, stmt: ast::CallStmt, shown: &str) -> R<()> {
+        let node = stmt.node();
+        let Some(list) = stmt.arg_list() else {
+            return Ok(());
+        };
+        if stmt.call_keyword().is_some()
+            || stmt.paren_args()
+            || !self
+                .file_extensions(node.span().file)
+                .is_on(qb64rust_base::extensions::Feature::CallParens)
+        {
+            return Ok(());
+        }
+        let msg = match stmt.unparsed_args() {
+            Some(_) => format!("a call takes its arguments in parentheses: `{shown}(…)`"),
+            None => {
+                let args = show_bytes(self.text(list.node().span()));
+                format!("a call takes its arguments in parentheses: `{shown}({})`", args.trim())
+            }
+        };
+        Err(self.error(node.span(), msg))
+    }
+
     pub(super) fn call_stmt(&mut self, stmt: ast::CallStmt) -> R<()> {
         let node = stmt.node();
         let name_tok = self.need(stmt.name(), node.span())?;
@@ -465,6 +513,10 @@ impl Checker<'_> {
             return Err(self.error(name_tok.span, msg));
         }
         self.gl_routine_named(&name, suffix, false, name_tok)?;
+        // A list's or a map's operation, before a SUB of the dotted name (design D6 of `lists-and-maps`).
+        if let Some(named) = self.coll_op_named(name_tok, &name, suffix)? {
+            return self.coll_op_stmt(stmt, named);
+        }
         // The statements of memory blocks written inline (design D4 of `m3-mem`): `_MEMGET` is read as a call.
         // Measured: after `CALL` each is "Command not implemented" (`verification\v32_x90`–`x92`).
         if suffix.is_none() && matches!(name.as_str(), "_MEMGET" | "_MEMPUT" | "_MEMFILL") {
@@ -523,6 +575,7 @@ impl Checker<'_> {
             None if plain.is_some() => self.plain_stmt(stmt, plain.expect("checked")),
             Some((p, _)) if self.broken.contains(&p) => self.not_broken(p),
             Some((p, ProcKind::Sub)) if suffix.is_none() => {
+                self.call_needs_parens(stmt, &shown)?;
                 if let Some(bad) = stmt.unparsed_args() {
                     let span = bad.span();
                     let msg = format!("cannot read the arguments of `{shown}`; expected expressions separated by `,`");
@@ -582,12 +635,19 @@ impl Checker<'_> {
                 let msg = format!("`{shown}` is no statement: `{name}` does not take this suffix");
                 Err(self.error(name_tok.span, msg))
             }
-            _ if is_keyword(name.as_bytes()) || find_any(name.as_bytes()).next().is_some() => {
+            _ if self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).next().is_some() => {
                 Err(self.unsupported(name_tok.span, format!("`{shown}`")))
             }
             // `ENUM Hue` in a file where `ENUM` is no word (design D6 of `extensions-switch-enum`).
             _ if (name == "ENUM" || name == "_ENUM") && suffix.is_none() && stmt.call_keyword().is_none() => {
                 Err(self.enum_word_off(name_tok, &name))
+            }
+            // `IMPORT Words` in a file where `MODULES` is off or spelled the other way (design D2 of `modules`).
+            _ if suffix.is_none()
+                && stmt.call_keyword().is_none()
+                && ["MODULE", "EXPORT", "IMPORT"].contains(&name.strip_prefix('_').unwrap_or(&name)) =>
+            {
+                Err(self.module_word_off(name_tok, &name))
             }
             // An OpenGL routine in a program without `SUB _GL`, or a `_GL…` name that is none (design D3 of
             // `m4-sub-gl`): the old compiler's "Syntax error".
@@ -818,6 +878,10 @@ impl Checker<'_> {
             args.push(self.type_arg(node, pty)?);
             return Ok(());
         }
+        if let crate::collection_types!() = pty {
+            args.push(self.coll_arg(node, pty)?);
+            return Ok(());
+        }
         // A parameter of an enum takes a value of that enum only (spec `language/enums`, "An argument of another
         // enum"); its variable, element or member is passed by reference as a `LONG`'s is.
         let e = match pty {
@@ -826,6 +890,7 @@ impl Checker<'_> {
                 self.enum_value(e, id)?
             }
             crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self.expr(node)?,
+            crate::collection_types!() => unreachable!("a list or map argument is passed above"),
         };
         // The old compiler words a FUNCTION's "... required for function" and a SUB's "... for sub"
         // (`verification\v44_x56`), so the two are told apart for the note after the error.
@@ -863,6 +928,18 @@ impl Checker<'_> {
             {
                 let msg = "an element of a `_BIT` array cannot be passed to a `_BIT` parameter of its width";
                 return Err(self.error(e.span, msg));
+            }
+            // A `STRING * n` member of an item to a `STRING` parameter: its copy in and back, cut and padded, is not
+            // built. Its slot cannot be passed as a variable's is, in parentheses or not (below).
+            if place.has_item() && matches!(ty, Ty::FixedStr(_)) {
+                let msg = "a `STRING * n` member of a list's or map's item as an argument";
+                return Err(self.unsupported(e.span, msg));
+            }
+            // An item passed by reference is copied in and back (design D8 of `lists-and-maps`). Its slot cannot
+            // be passed itself: the procedure may add to the list and so move its items.
+            if !parenthesized && place.has_item() {
+                args.push(Arg::Item(place.clone()));
+                return Ok(());
             }
             match (parenthesized, place) {
                 (false, _) => {
@@ -954,6 +1031,21 @@ impl Checker<'_> {
             && let Some(inner) = p.inner()
             && let Some(place) = self.whole_place(inner)?
         {
+            // An item in parentheses is a copy, not stored back (spec `language/collections`, "An item as an
+            // argument"): there is no variable to stand for, as there is for a record variable.
+            if place.has_item() && self.prog.place_ty(&place) == pty {
+                let made = to_u32(self.prog.vars.len());
+                let kind = ExprKind::Load(place);
+                return Ok(Arg::Temp(
+                    Expr {
+                        span,
+                        ty: pty,
+                        qb: pty,
+                        kind,
+                    },
+                    made,
+                ));
+            }
             // A place of another type in parentheses is no value of the type, as without them.
             let msg = if self.prog.place_ty(&place) == pty {
                 format!("{required}, which cannot stand in parentheses")
@@ -963,6 +1055,8 @@ impl Checker<'_> {
             return Err(self.error(span, msg));
         }
         match self.whole_place(node)? {
+            // A record item is copied in and back (design D8 of `lists-and-maps`), as in [`Self::arg`].
+            Some(place) if place.has_item() && self.prog.place_ty(&place) == pty => Ok(Arg::Item(place)),
             Some(place) if self.prog.place_ty(&place) == pty => Ok(Arg::Ref(place)),
             Some(_) => Err(self.error(span, required)),
             None => {
@@ -1026,6 +1120,7 @@ impl Checker<'_> {
                 count,
                 span,
                 passed: true,
+                op: None,
             });
             return Ok(Arg::Array(array));
         }
@@ -1035,9 +1130,11 @@ impl Checker<'_> {
                 return Err(self.error(span, "an array argument cannot stand in parentheses"));
             }
             ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {
@@ -1072,6 +1169,7 @@ impl Checker<'_> {
                 count,
                 span,
                 passed: true,
+                op: None,
             },
             None => {
                 if !matches!(self.prog.var(array).storage, Storage::Param(_)) {
@@ -1141,6 +1239,17 @@ impl Checker<'_> {
         let nodes = self.present_args(args)?;
         let args = self.args(p, t, &nodes, span)?;
         self.stmt.names.push((SymbolKind::Proc(p), t.span));
+        if let Ty::User(_) | crate::collection_types!() = ty
+            && self.whole_result != Some(span)
+        {
+            // Design D10 of `lists-and-maps`: such a result is taken whole only by [`Self::value_or_result`].
+            let shown = show_bytes(self.text(span));
+            let msg = format!(
+                "`{shown}` gives a new `{}`: store it in a variable first (`x = {shown}`)",
+                self.prog.type_name(ty)
+            );
+            return Err(self.error(span, msg));
+        }
         Ok(Expr {
             span,
             ty: ty.held_value(),
@@ -1212,6 +1321,8 @@ enum ArrayKind {
     FixedStr(u32),
     User(crate::TypeId),
     Enum(crate::EnumId),
+    /// A list or a map: the same type (design D3 of `lists-and-maps`).
+    Coll(Ty),
 }
 
 fn array_kind(t: Ty, pointer_bytes: u32) -> ArrayKind {
@@ -1224,6 +1335,7 @@ fn array_kind(t: Ty, pointer_bytes: u32) -> ArrayKind {
         Ty::FixedStr(n) => ArrayKind::FixedStr(n),
         Ty::User(id) => ArrayKind::User(id),
         Ty::Enum(id) => ArrayKind::Enum(id),
+        crate::collection_types!() => ArrayKind::Coll(t),
         Ty::I8 | Ty::U8 => ArrayKind::Int(8),
         Ty::I16 | Ty::U16 => ArrayKind::Int(16),
         Ty::I32 | Ty::U32 => ArrayKind::Int(32),

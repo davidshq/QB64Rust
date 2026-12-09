@@ -84,6 +84,7 @@ fn proto_ty(t: Ty) -> &'static str {
     match t {
         Ty::Str => "char*",
         Ty::User(_) => "void*",
+        qb64rust_ir::collection_types!() => unreachable!("a list or a map in `DECLARE LIBRARY` (`check`)"),
         Ty::UOff => "ptrszint",
         Ty::I8
         | Ty::U8
@@ -425,7 +426,9 @@ impl Emitter<'_> {
                     }
                     Arg::Ref(place) if is_qbs(ty) => format!("(char*)({})->chr", self.place_ref(place)),
                     Arg::Temp(v, _) if is_qbs(ty) => format!("(char*)({})->chr", self.value(v)),
-                    Arg::Ref(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Null | Arg::Array(_) => self.arg(a, param),
+                    Arg::Ref(_) | Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Null | Arg::Array(_) => {
+                        self.arg(a, param)
+                    }
                 }
             })
             .collect();

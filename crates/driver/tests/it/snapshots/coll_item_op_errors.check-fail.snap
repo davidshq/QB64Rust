@@ -1,0 +1,20 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_item_op_errors.bas:15:9: error: `Count` is an operation of a list, which gives no place to store into
+coll_item_op_errors.bas:16:9: error: `Push` is no operation of a list; a list has Add, Insert, Remove, Clear, Count, Find, Has, Sort, Reverse, ToArray and FromArray
+coll_item_op_errors.bas:17:11: error: `age` is a member, not an operation: expected `=` after it
+coll_item_op_errors.bas:18:9: error: `Count` gives a value: use it in an expression, as in `PRINT grid[0].Count`
+coll_item_op_errors.bas:19:9: error: `Find` gives a value: use it in an expression, as in `PRINT grid[0].Find`
+coll_item_op_errors.bas:20:13: error: `Clear` gives no value: it is a statement
+coll_item_op_errors.bas:21:10: error: only a `LIST OF LONG` can be stored or passed here
+coll_item_op_errors.bas:22:12: error: an item of `TYPE PERSON` takes only a value of its `TYPE`
+coll_item_op_errors.bas:23:10: error: a `LIST OF LONG` cannot take a `LIST OF LIST OF INTEGER`: the two types must be the same
+coll_item_op_errors.bas:24:13: error: cannot store a string in a number variable
+coll_item_op_errors.bas:24:13: note: QB64pe: Illegal string-number conversion
+coll_item_op_errors.bas:25:11: error: `ADD` is not a member of `TYPE PERSON` (`Add`)
+coll_item_op_errors.bas:26:15: error: cannot store a string in a number variable
+coll_item_op_errors.bas:26:15: note: QB64pe: Illegal string-number conversion
+coll_item_op_errors.bas:32:6: error: not supported yet: a `STRING * n` member of a list's or map's item as an argument
+coll_item_op_errors.bas:33:6: error: not supported yet: a `STRING * n` member of a list's or map's item as an argument

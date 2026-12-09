@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_undeclared.bas:5:5: error: variable `n` (SINGLE) is not declared (`OPTION _EXPLICIT`)
+mod/words_undeclared.bas:5:5: note: QB64pe: Variable 'n' (SINGLE) not defined

@@ -21,6 +21,8 @@ PROGRAM = re.compile(r"\(([^:() ]+):arm64\+")
 
 
 def main() -> int:
+    """Prints each distinct data race of the tsan folder once, with how many reports and programs
+    name it, and the count of thread leaks."""
     if len(sys.argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2

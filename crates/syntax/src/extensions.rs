@@ -56,10 +56,19 @@ mod tests {
         let off = Extensions::OFF;
         let plain = off.with(Feature::Enum, Some(Spelling::Plain));
         assert_eq!(read_line(b"$EXTENSIONS:ENUM", off), Ok(plain));
-        assert_eq!(read_line(b"$extensions: qb64rust, !enum", off), Ok(off));
+        assert_eq!(
+            read_line(
+                b"$extensions: qb64rust, !enum, !modules, !collections, !callparens",
+                off
+            ),
+            Ok(off)
+        );
         assert_eq!(read_line(b"$EXTENSIONS : ENUM", off), Ok(plain));
         let err = read_line(b"$EXTENSIONS:ENUMS", off).unwrap_err();
-        assert!(err.contains("`ENUMS`") && err.contains("ENUM, QB64RUST"), "{err}");
+        assert!(
+            err.contains("`ENUMS`") && err.contains("ENUM, MODULES, COLLECTIONS, CALLPARENS, QB64RUST"),
+            "{err}"
+        );
         assert!(read_line(b"$EXTENSIONS:", off).is_err());
         assert!(read_line(b"$EXTENSIONS:   ", off).is_err());
         assert!(read_line(b"$EXTENSIONS", off).is_err());
@@ -83,7 +92,10 @@ mod tests {
         let none: Vec<String> = Vec::new();
         assert_eq!(parsed("PRINT 1\n"), (off, none.clone()));
         assert_eq!(parsed("$EXTENSIONS:ENUM\nPRINT 1\n"), (plain, none.clone()));
-        assert_eq!(parsed("$EXTENSIONS: qb64rust, !enum\n"), (off, none.clone()));
+        assert_eq!(
+            parsed("$EXTENSIONS: qb64rust, !enum, !modules, !collections, !callparens\n"),
+            (off, none.clone())
+        );
         assert_eq!(parsed("$EXTENSIONS:!ENUM\n$EXTENSIONS:ENUM\n"), (plain, none.clone()));
         assert_eq!(
             parsed("' a comment\n\n$CONSOLE\nREM another\n$EXTENSIONS:ENUM\nPRINT 1\n"),
@@ -106,7 +118,10 @@ mod tests {
         assert_eq!(parsed("$IF 1 THEN\n$EXTENSIONS:ENUM\n$END IF\n").0, plain);
         let (set, errors) = parsed("$EXTENSIONS:ENUMS\n");
         assert_eq!(set, off);
-        assert_eq!(errors, ["unknown extension `ENUMS`; the extensions are ENUM, QB64RUST"]);
+        assert_eq!(
+            errors,
+            ["unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, QB64RUST"]
+        );
         assert_eq!(parsed("$EXTENSIONS:\n").1.len(), 1);
         // A metacommand after a colon is no metacommand.
         assert_eq!(parsed("PRINT 1: $EXTENSIONS:ENUM\n").0, off);

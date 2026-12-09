@@ -49,6 +49,13 @@ With the language extension `ENUM`, `FOR EACH c IN Hue … NEXT` runs its body o
 the block's order ([`ENUM`](enum.md)).
 <!-- src: language/enums "A loop over all members"; verification\v81_e2_for_each -->
 
+With the language extension `COLLECTIONS`, `FOR EACH x IN names … NEXT` runs its body once for each item of a
+list, and `FOR EACH k IN ages … NEXT` once for each key of a map, in the order the keys were added. After `IN`
+may stand a variable, a member, an element, an item, a list literal, `ages.Keys` or `ages.Values`, or a
+FUNCTION's list result, which is called once. The loop goes over the items the list held when it began, and the
+variable holds a copy of each ([`LIST`](list.md), [`MAP`](map.md)).
+<!-- src: language/collections "FOR EACH over a list or a map"; verification\v85_e8_for_each; verification\v85_f1_function_results -->
+
 ## Errors
 
 These are compile errors:
@@ -63,6 +70,10 @@ These are compile errors:
 - A `NEXT` naming another loop's variable, as `NEXT i, j` for loops of `i` and `j` in that order: "`NEXT i` does not
   close `FOR j`".
   <!-- src: language/control-flow "NEXT variables" -->
+- In `FOR EACH` over a list or a map, a variable of a type the items or keys do not convert to, as a `SINGLE`
+  for a list of strings: "`i` is a `SINGLE`, and the items of `names` are `STRING`: the variable of `FOR EACH`
+  takes each one". Something that is no enum, list or map after `IN`, and a whole array, are errors too.
+  <!-- src: language/collections "FOR EACH over a list or a map"; tests\frontend\coll_for_each_errors.bas -->
 
 ## Availability
 

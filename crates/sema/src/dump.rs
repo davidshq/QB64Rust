@@ -138,6 +138,7 @@ fn place_text(p: &Program, place: &Place) -> String {
             let m = &p.member(p.place_ty(base), *member).name;
             format!("{}.{m}", place_text(p, base))
         }
+        Place::Item { base, .. } => format!("{}[…]", place_text(p, base)),
     }
 }
 
@@ -214,9 +215,10 @@ fn args(p: &Program, args: &[Arg], depth: usize, out: &mut String) {
     let pad = "  ".repeat(depth);
     for a in args {
         match a {
-            Arg::Ref(place) => {
+            Arg::Ref(place) | Arg::Item(place) => {
                 let t = ty(p, p.place_ty(place));
-                writeln!(out, "{pad}ref {} : {t}", place_text(p, place)).unwrap();
+                let how = if matches!(a, Arg::Item(_)) { "item" } else { "ref" };
+                writeln!(out, "{pad}{how} {} : {t}", place_text(p, place)).unwrap();
                 indexes(p, place, depth + 1, out);
             }
             Arg::Temp(e, _) => {
@@ -293,6 +295,27 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                 heading(out, &format!("into {} : {t}", reference_text(p, target)));
                 for i in target.indexes() {
                     expr(p, i, d + 2, out);
+                }
+            }
+            StmtKind::ListArray { place, to_array, array } => {
+                let op = if *to_array { "ToArray" } else { "FromArray" };
+                line(
+                    out,
+                    &format!("CollOp {op} {} {}()", place_text(p, place), p.var(*array).name),
+                );
+                if place.has_element() || place.has_item() {
+                    heading(out, "Index");
+                    indexes(p, place, d + 2, out);
+                }
+            }
+            StmtKind::CollOp { place, op, args } => {
+                line(out, &format!("CollOp {op:?} {}", place_text(p, place)));
+                if place.has_element() || place.has_item() {
+                    heading(out, "Index");
+                    indexes(p, place, d + 2, out);
+                }
+                for a in args {
+                    expr(p, a, d + 1, out);
                 }
             }
             StmtKind::MemPut { block, offset, value } => {
@@ -828,6 +851,11 @@ fn ty(p: &Program, t: Ty) -> String {
         Ty::FixedStr(n) => format!("Str*{n}"),
         Ty::User(id) => format!("T:{}", p.user_type(id).name),
         Ty::Enum(id) => format!("E:{}", p.enum_of(id).name),
+        Ty::List(id) => format!("List<{}>", ty(p, p.list_item(id))),
+        Ty::Map(id) => {
+            let (k, v) = p.map_types(id);
+            format!("Map<{},{}>", ty(p, k), ty(p, v))
+        }
     }
 }
 
@@ -849,6 +877,10 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
         }
         ExprKind::Load(place @ Place::Member { .. }) => {
             writeln!(out, "{pad}Member {} : {types}", place_text(p, place)).unwrap();
+            indexes(p, place, depth + 1, out);
+        }
+        ExprKind::Load(place @ Place::Item { .. }) => {
+            writeln!(out, "{pad}Item {} : {types}", place_text(p, place)).unwrap();
             indexes(p, place, depth + 1, out);
         }
         ExprKind::Bound { upper, array, dim } => {
@@ -940,6 +972,21 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
         ExprKind::CallProc { proc, args: a } => {
             writeln!(out, "{pad}CallProc {} : {types}", p.proc(*proc).name).unwrap();
             args(p, a, depth + 1, out);
+        }
+        ExprKind::CollOp { place, op, args: a } => {
+            writeln!(out, "{pad}CollOp {op:?} {} : {types}", place_text(p, place)).unwrap();
+            for i in place.indexes() {
+                expr(p, i, depth + 1, out);
+            }
+            for e in a {
+                expr(p, e, depth + 1, out);
+            }
+        }
+        ExprKind::ListLit { items, .. } => {
+            writeln!(out, "{pad}ListLit : {types}").unwrap();
+            for e in items {
+                expr(p, e, depth + 1, out);
+            }
         }
     }
 }

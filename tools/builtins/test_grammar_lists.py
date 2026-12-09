@@ -11,6 +11,7 @@ TAIL = r")(?![\w.$%&!#~`])"
 
 
 def pattern(name: str, words: list[str]) -> dict:
+    """A keyword pattern of the grammar that matches the given words."""
     return {"name": name, "match": r"(?i)(?<![\w.])(?:" + "|".join(words) + TAIL}
 
 
@@ -62,6 +63,7 @@ TABLE = {
 
 
 def words(g: dict, name: str) -> list[str]:
+    """The words of the grammar's pattern `name`, or of the label's lookahead for "label"."""
     if name == "label":
         return gl.words_of(g["repository"]["label"]["patterns"][1]["match"])
     (p,) = [p for p in g["repository"]["keywords"]["patterns"] if p["name"] == name]

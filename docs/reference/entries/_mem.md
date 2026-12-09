@@ -103,6 +103,10 @@ when its array is redimensioned or erased.
   <!-- src: language/mem-blocks "The _MEM type" -->
 - `_MEM` of a variable-length string is the compile error "_MEM cannot reference variable-length strings".
   <!-- src: language/mem-blocks "A block of a reference" -->
+- `_MEM` of a list or a map (language extension `COLLECTIONS`), or of a `TYPE` value with one in it, is a compile
+  error: "`_MEM` cannot take a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no fixed
+  address".
+  <!-- src: language/collections "A collection in a TYPE"; language/collections "What a list or a map is refused for"; tests\frontend\coll_type_member_errors.bas -->
 - `_MEM(5, 4)`, whose address is not an `_OFFSET` value, is the compile error "Expected _MEM(_OFFSET-value,...)".
   <!-- src: language/mem-blocks "A block of an address" -->
 - A negative size, `_MEM(o, -1)`, raises error 301, "Invalid size", which ends the program even under `ON ERROR`.

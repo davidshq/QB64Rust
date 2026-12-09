@@ -33,11 +33,34 @@ skill `release`, `.claude\skills\release\SKILL.md`.
        that new work still follows, a reference that describes the code as it is now.
      - What moves: a step or phase that is done, an answered question, a finished review's findings and its
        record of what was built, a survey or measurement that only served a step now done.
+     - **An answer moves only after the live text says it** (user, 2026-12-09). Before an answered question
+       or a finished step goes to the archive, write what it decided into the part of the document it shapes
+       (the design, the plan, the order of steps). The archive keeps the question and its history; the live
+       document must still say what the reader needs. A line that only says "answered, moved to the archive"
+       is not enough.
+       *Why:* on 2026-12-09 Claude moved questions 3 and 4 of `studies\50` §7 to the archive and left only
+       such a line, so the study no longer said that `IMPORT` stands beside `$USELIBRARY` or that
+       dependencies come after modules (user: "We need to know the info").
      - A `TODO.md` item that is done is still removed, not archived, as a `TODO.md` says at its top; its
        record is the commit.
 
      *Why:* only what is relevant should be out and about, and everything else in the archive (user,
      2026-11-13). One file, because a file per finished document multiplied the files (user, 2026-11-27).
+   - **A document describes things as they are now; updates are worked in, not appended** (user, 2026-12-09).
+     - When a fact changes, rewrite the sentence or row that states it so it says what is true today. Do
+       not leave the old text and add "since then", "as of <date>", "built since", "what happened" or
+       "Done, as of" beside it.
+     - What is no longer true or no longer open moves to the archive (the bullet above), not into a
+       history paragraph in the live document.
+     - Dates are fine where they help the reader, such as when something was measured, built or decided
+       (user, 2026-12-09). What is not wanted is the wordy narration of change around them.
+     - Exception: where the history is the subject, such as a reference page showing how a word changed
+       across versions. Then it is a table or section of its own, never prose scattered through the text.
+     - This holds in every document, in this repo and the game repos.
+
+     *Why:* on 2026-12-09 Claude brought studies `48`, `50` to `62` up to date by adding "since then" and
+     "as of 2026-12-09" notes through the prose, instead of correcting it and archiving what was done (user:
+     "you should be integrating updates into the docs, not saying 'since then we've done this'").
    - **The paperwork around a change goes at the merge cadence, not per change** (`studies\35` §3 item 3, user,
      2026-10-18). The end of a change asks the user nothing about the behaviours it kept QB64pe's way: each is a row
      in `SOMEDAY.md`'s "QB64pe behaviours to review" and stays silent until the user asks for them. Reviews, and

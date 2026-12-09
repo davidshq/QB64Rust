@@ -185,6 +185,8 @@ KEYS = {"g06_message_box": "text x\n"}
 # in the order of the game's lines (PLACES); the letter is the first letter of the menu's title at the
 # menu's crsr: (place 14; ASC of the title and a CHR$(0), so an empty title gives 0), 0 elsewhere.
 def announce(place: int, letter: str = "0") -> str:
+    """The BASIC statements that announce a wait: its place in byte &H4F1, a letter in &H4F2, and
+    one more in the count of waits in &H4F0."""
     return (
         f"DEF SEG = 0: POKE 1265, {place}: POKE 1266, {letter}: "
         "POKE 1264, (PEEK(1264) + 1) AND 255: DEF SEG"
@@ -329,6 +331,8 @@ def finish(name: str) -> None:
 
 
 def main() -> int:
+    """Writes each cut program and each edited copy of the game into tests/corpus/screen/, or with
+    `--check` exits 1 when a file would change."""
     global CHECK
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file would change")

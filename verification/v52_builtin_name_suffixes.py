@@ -32,6 +32,7 @@ SUFFIXES = ["$", "%", "!", "#", "%%", "&&", "##", "~%", "~&", "~%%", "~&&", "`"]
 
 
 def forms(seen):
+    """Each name with each suffix that v15 did not measure, in lower case."""
     out = []
     for name, musthave in sorted(seen.items()):
         low = name.lower()
@@ -43,6 +44,7 @@ def forms(seen):
 
 
 def value(form: str) -> str:
+    """The BASIC value the program assigns to the form: a string, -1 for a `_BIT` suffix, else 5."""
     if form.endswith("$"):
         return '"a"'
     if form.endswith("`"):
@@ -51,6 +53,7 @@ def value(form: str) -> str:
 
 
 def expected(form: str) -> str:
+    """What the program prints when the form became a variable."""
     return value(form).strip('"')
 
 
@@ -62,6 +65,8 @@ def classify(form: str, printed: str) -> str:
 
 
 def measure(job):
+    """Compiles and runs the program of one form in its job's folder; returns the line for the log
+    and the form's result."""
     i, form, scratch = job
     folder = scratch / f"j{i % 64}"
     folder.mkdir(parents=True, exist_ok=True)
@@ -82,6 +87,8 @@ def spurious(line: str) -> bool:
 
 
 def main():
+    """Measures every form, side by side with `--jobs`, or reads the log of an earlier run with
+    `--from-log`, and writes the results file."""
     if sys.argv[1] == "--from-log":
         # In the order of the forms: a form measured again comes later in the log, and its last line counts.
         by_form = from_log(Path(sys.argv[2]), classify)

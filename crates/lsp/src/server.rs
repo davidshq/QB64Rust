@@ -2061,6 +2061,10 @@ impl Server {
                 .map(|p| {
                     position(p.text_document_position_params.position).and_then(|(ix, (file, at))| {
                         let (id, _) = ix.index.entry_near(file, at)?;
+                        // An operation of a list or a map has no definition: its first use is no declaration.
+                        if ix.index.entries[id].kind == crate::index::EntryKind::Operation {
+                            return None;
+                        }
                         let span = ix.index.entries[id].def;
                         let uri = ix.analysis.info(span.file).uri.clone();
                         Some(GotoDefinitionResponse::Scalar(Location::new(
@@ -2272,14 +2276,35 @@ fn matches_query(name: &str, query: &str) -> bool {
     query.chars().all(|q| name.any(|c| c == q))
 }
 
-/// The start of the error that names the `$EXTENSIONS` line a file needs (`sema` `enum_word_off`), and what stands
-/// before the line in it.
+/// The start of the error that names the `$EXTENSIONS` line a file needs (`sema` `enum_word_off` and
+/// `module_word_off`), and what stands before the line in it.
 const EXTENSION_OFF: &str = "is a language extension of QB64Rust, which this file does not turn on";
 const EXTENSION_LINE: &str = "add the line `";
 
+/// Whether `line`, a `$EXTENSIONS` line inserted at the top of `text`, leaves its features on after the file's own
+/// `$EXTENSIONS` lines. A later `$EXTENSIONS:!ENUM` turns `ENUM` off again, and the inserted line changes nothing.
+fn stays_on(text: &str, line: &str) -> bool {
+    use qb64rust_base::extensions::Extensions;
+    use qb64rust_syntax::extensions::{is_extensions_line, read_line};
+    let Ok(added) = read_line(line.as_bytes(), Extensions::OFF) else {
+        return false;
+    };
+    let mut set = added;
+    for l in text.lines() {
+        let l = l.trim().as_bytes();
+        if is_extensions_line(l)
+            && let Ok(after) = read_line(l, set)
+        {
+            set = after;
+        }
+    }
+    set.bits() & added.bits() == added.bits()
+}
+
 /// The quick fixes of the request's diagnostics (`CodeActionParams`): for each error of [`EXTENSION_OFF`], an action
 /// that inserts the line it names at the top of the document, with the document's line end (`text`, CR LF when it
-/// has one). Diagnostics of the same line are fixed once.
+/// has one). Diagnostics of the same line are fixed once, and none is offered when a later `$EXTENSIONS` line of
+/// the document turns the feature off again ([`stays_on`]).
 fn quick_fixes(params: &Value, text: &str) -> Vec<Value> {
     let Ok(p) = serde_json::from_value::<lsp_types::CodeActionParams>(params.clone()) else {
         return Vec::new();
@@ -2299,7 +2324,7 @@ fn quick_fixes(params: &Value, text: &str) -> Vec<Value> {
         else {
             continue;
         };
-        if lines.contains(&line) {
+        if lines.contains(&line) || !stays_on(text, &line) {
             continue;
         }
         let edit = TextEdit::new(

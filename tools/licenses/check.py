@@ -19,6 +19,7 @@ VENDOR_NAMES = {"vendor", "vendored", "third_party", "third-party", "external"}
 
 
 def repository_files(root):
+    """The repository's files, tracked or new and not ignored, as git lists them."""
     result = subprocess.run(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
         cwd=root, capture_output=True, check=True,
@@ -27,10 +28,12 @@ def repository_files(root):
 
 
 def covered(path, roots):
+    """Whether the path is one of the roots or lies under one."""
     return any(path == r or path.startswith(r + "/") for r in roots)
 
 
 def normalized(data):
+    """The bytes with CR LF line endings turned into LF."""
     return data.replace(b"\r\n", b"\n")
 
 
@@ -68,9 +71,11 @@ class TarPackage:
         self.members = {m.name: m for m in tar.getmembers() if m.isfile()}
 
     def namelist(self):
+        """The names of the archive's files."""
         return list(self.members)
 
     def read(self, name):
+        """The bytes of one file of the archive."""
         return self.tar.extractfile(self.members[name]).read()
 
 
@@ -81,6 +86,9 @@ def zip_top(package):
 
 
 def check(root, files, components, package=None, layout=VSIX):
+    """The problems of the inventory: components missing a field, paths and files it names that are
+    missing or empty, SOURCE.md and vendored files it does not list, and with a package, notices the
+    package lacks or holds with other text."""
     problems = []
     provenance = set()
     roots = []
@@ -124,6 +132,8 @@ def check(root, files, components, package=None, layout=VSIX):
 
 
 def main(argv=None):
+    """Checks the inventory, and the given VSIX, zip or tar download with it; prints the problems
+    and returns 1 when there are any."""
     parser = argparse.ArgumentParser(description=__doc__)
     which = parser.add_mutually_exclusive_group()
     which.add_argument("--vsix", type=pathlib.Path)

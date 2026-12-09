@@ -955,6 +955,9 @@ Module['locateFile'] = (path, prefix) =>\n\
 /// The page of a window program on the wasm target (OpenSpec change `wasm-window`): a canvas the program draws in,
 /// with the id `canvas` that libqb's full screen names, and a status line while the page loads. A `Module` set
 /// before the page's own script, as the browser test launcher sets one, is kept: the page only adds what it lacks.
+/// The canvas's CSS limits scale it down to a smaller browser window, keeping its shape, since a canvas sized by
+/// its own width and height keeps its ratio under `max-width` and `max-height`. The mouse stays right: Emscripten
+/// scales a position by the canvas's width over its width on the page (`Browser.calculateMouseCoords`).
 const WASM_PAGE: &str = r#"<!doctype html>
 <html lang="en">
 <head>
@@ -964,7 +967,7 @@ const WASM_PAGE: &str = r#"<!doctype html>
 <style>
 html, body { margin: 0; height: 100%; background: #000; }
 body { display: flex; align-items: center; justify-content: center; }
-canvas { display: block; outline: none; }
+canvas { display: block; outline: none; max-width: 100vw; max-height: 100vh; }
 #qb64rust-status { position: fixed; left: 0; right: 0; bottom: 0; padding: 4px; color: #ccc; font: 14px sans-serif; text-align: center; }
 </style>
 </head>
@@ -2899,6 +2902,9 @@ mod tests {
         assert!(page.contains("<title>game</title>"), "{page}");
         assert!(page.contains("<script src=\"game.js\"></script>"), "{page}");
         assert!(page.contains("<canvas id=\"canvas\""), "{page}");
+        // The canvas fits the browser window, keeping its shape (spec `compiler/wasm-target`, "The canvas fits the
+        // browser window").
+        assert!(page.contains("max-width: 100vw; max-height: 100vh;"), "{page}");
         assert!(page.contains("var Module = window.Module || {};"), "{page}");
         // A page built with `-o` has no step for a host without the headers (spec `compiler/wasm-target`, "A page
         // on a host without the headers").

@@ -212,8 +212,8 @@ throughout. On most days the OpenSpec change files alone are as large as the com
   run it? didn'tm you just run it? if you did it as long as it was a good rujn we don't need to do ikt againb.
   also, **why did you not follow the rule? what do we need to do to make you follow iut?**" Answer: another
   expert panel, more rules.
-- 10-17 19:05, during `_OPENCLIENT`/`$EMBED`, after two `status?`: "**wtf? come onm? how trhe fuyck is this
-  happening? you are still running so many fucking tests?**"
+- 10-17 19:05, during `_OPENCLIENT`/`$EMBED`, after two `status?`: "**come on? how is this
+  happening? you are still running so many tests?**"
 - 10-17 20:44: "how would a professional dev team do this? I feel like we need a way that we can keep
   developing while tests run?" → a study on professional practice → worktrees for merge runs.
 - 10-17 21:32: test runs open windows and make the machine "somewhat less than usable" → a VM/sandbox
@@ -294,7 +294,7 @@ throughout. On most days the OpenSpec change files alone are as large as the com
   "what is the call-site check" asked again (first asked 10-17).
 - 10-27 20:54: "is there something we should do with libqb so this isn't the case in the futue? **it seems stupid
   that every change to libqb causes this much work?**" / "we can expect a LOT MORE libqb edits in the future".
-- 10-28 13:11 to 13:14: Claude deletes files instead of `git mv`; the user, angrily: "fuckijng git mv makes
+- 10-28 13:11 to 13:14: Claude deletes files instead of `git mv`; the user: "git mv makes
   sense. fix yourself." (Now an exception in Human Rule 1.)
 
 ### 2026-10-28 to 10-31: M7 Linux, WSL detours, and the test complaint at its peak
@@ -320,10 +320,9 @@ throughout. On most days the OpenSpec change files alone are as large as the com
 - 10-30 14:46 to 22:33: a Windows Sandbox change so that desktop built-ins can run (`desktop-sandbox`).
 - 10-30 17:48: "Which someday.md items are low-hangign fruit" → 10-31 15:30: "**are you running all the dam tests
   againa nd if so, why?**"
-- 10-30 23:46, on Fable: "**wtf are we running 25m?** have the panel weigh in, I feel like youa re still running
-  a fuck load of testrs all the fucking time! we can't have these many trests every time something changes!!!!"
-  23:50: "You have been fucking this up repeatedly and repeatedly offering solutions and then repeatedlys till
-  fucking things up. look at your history". (Result: the `REACH` table in `close.py`, a libqb edit naming its
+- 10-30 23:46, on Fable: "**why are we running 25m?** have the panel weigh in, I feel like youa re still running
+  a load of testrs all the time! we can't have these many trests every time something changes!!!!"
+  23:50: "You have been messing this up repeatedly and repeatedly offering solutions and then repeatedly still messing things up. look at your history". (Result: the `REACH` table in `close.py`, a libqb edit naming its
   built-ins, "a step the plan prints as a comment is not run".) 00:32: "I'm still not confident … do a full study
   of the test suite as it is, as it has been, as it should be" → `study\40`.
 - 10-31 15:46: this review. 15:50, in another session: "I think the code may be causing issues with the

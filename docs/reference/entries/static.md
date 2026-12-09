@@ -72,7 +72,7 @@ Supported. The one program that uses it compiles (a call-site program, an exampl
 <!-- begin generated: example:static_1 -->
 ```qb64
 FOR i = 1 TO 3
-    Visit
+    CALL Visit
 NEXT i
 END
 

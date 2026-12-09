@@ -39,6 +39,8 @@ def split(path: Path) -> dict[str, list[str]]:
 
 
 def main() -> int:
+    """Runs the runner once for each suite of the slice with the wasm platform; returns 0 when all
+    pass, else the first failing run's exit code."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--qb64", type=Path, default=RELEASE)
     ap.add_argument("--jobs", type=int, default=4)

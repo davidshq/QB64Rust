@@ -1,0 +1,15 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Hello
+COMMON SHARED total AS LONG
+DATA 1, 2
+SUB Hello
+    DIM n AS LONG
+    ON ERROR GOTO handler
+    READ n
+    RESTORE
+    CHAIN "next.bas"
+    EXIT SUB
+handler:
+    RESUME NEXT
+END SUB

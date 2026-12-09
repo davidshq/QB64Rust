@@ -1,0 +1,5 @@
+$EXTENSIONS:MODULES
+MODULE Shapes
+EXPORT Tidy
+IMPORT Words FROM "words_alias.bas"
+IMPORT Tidy FROM Words

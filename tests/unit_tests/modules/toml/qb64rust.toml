@@ -1,0 +1,3 @@
+# Modules on for every file of this folder: the test file imports with no $EXTENSIONS line of its own.
+[extensions]
+modules = true

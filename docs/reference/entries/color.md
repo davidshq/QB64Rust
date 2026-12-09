@@ -20,7 +20,7 @@ The colors each mode takes, and what the background sets:
 
 | Mode | Foreground | Background |
 |---|---|---|
-| 0 | 0 to 31; 16 to 31 blink | 0 to 15, kept as `background AND 7`: `COLOR , 12` gives 4 |
+| 0 | 0 to 31; 16 to 31 blink | 0 to 15, kept as `background AND 7`: `COLOR , 12` gives 4. After `_BLINK OFF`, 8 to 15 are bright backgrounds |
 | 1 | 0 to 15: sets entry 0, the background, to that CGA color | any number: an odd one picks the palette cyan, magenta and white, an even one green, red and brown |
 | 2 | 0 and 1 | 0 to 15: sets entry 0 to that CGA color |
 | 7 and 8 | 0 to 15 | 0 to 15: sets entry 0 to that CGA color |
@@ -47,6 +47,11 @@ argument changes a palette entry.
 From QuickBASIC 4.5: `COLOR` in `SCREEN 2` and `SCREEN 11`, and a background in `SCREEN 12` and `SCREEN 13`, raise
 error 5 there. QB64Rust raises nothing, as QB64pe (`DIVERGENCES-QB45.md` Q-065).
 <!-- src: Q-065; verification\qb45\q45_screen_color_width -->
+
+From QB64pe: in `SCREEN 0` with `_BLINK OFF`, `COLOR 7, 12` gives background 4 there, and a bright background
+needs a foreground of 16 to 31. QB64Rust takes 8 to 15 as bright backgrounds, as later QB64pe does
+(`DIVERGENCES-QB64PE.md` D-093).
+<!-- src: D-093; verification\v87_a1_blink_off_bright_background -->
 
 ## Availability
 

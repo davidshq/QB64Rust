@@ -100,7 +100,17 @@ impl Checker<'_> {
     /// (`check\constants.rs`, `const_stmt`).
     fn auto_value(&mut self, index: usize) -> Computed {
         let c = &AUTO_CONSTANTS[index];
-        let suffix = match c.suffix {
+        // The file's `$IF 32BIT` gives the pointer's size and limits where a pointer is 4 bytes (the wasm target);
+        // the table holds the 64-bit branch.
+        let narrow = match (self.prog.pointer_bytes(), c.name) {
+            (4, "_SIZE_OF_OFFSET") => Some(("", "4")),
+            (4, "_OFFSET_MIN") => Some(("&", "-2147483648")),
+            (4, "_OFFSET_MAX") => Some(("&", "2147483647")),
+            (4, "_UOFFSET_MIN") => Some(("~&", "0")),
+            (4, "_UOFFSET_MAX") => Some(("~&", "4294967295")),
+            _ => None,
+        };
+        let suffix = match narrow.map_or(c.suffix, |(suffix, _)| suffix) {
             "" => None,
             s => match literal::suffix_type(s.as_bytes()) {
                 Some(Ok(ty)) => Some(ty),
@@ -116,7 +126,7 @@ impl Checker<'_> {
             // The file's `$IF WIN` gives CR LF on Windows only, and LF on every other platform; the table holds
             // the Windows branch.
             (_, "_STR_NAT_EOL") if self.prog.platform != qb64rust_base::Platform::Windows => auto_text("_STR_LF"),
-            _ => c.value,
+            _ => narrow.map_or(c.value, |(_, value)| value),
         };
         let value = self.auto_expr(index, text)?;
         let value = consteval::reread(value, true).map_err(reason)?;

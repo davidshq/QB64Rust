@@ -1,0 +1,16 @@
+ 3  5  7 
+ 5 
+ 0  1 y
+y
+ 2 firsty
+ 2  1.5 -2.25  1D+300 
+after the empty list: error 9 at 47 
+
+ error 9 at 53 
+count 2 
+ 0  1  10  20 
+ 0  1 AnnBob 2 
+Ann
+ 3 Cy||
+Cy
+exit=0

@@ -58,6 +58,7 @@ class Inventory(unittest.TestCase):
             self.assertEqual(licenses.check(self.root, self.files, self.components, package), [])
 
     def zip_package(self, entries):
+        """An in-memory zip holding the given files."""
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as package:
             for name, text in entries.items():

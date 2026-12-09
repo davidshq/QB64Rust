@@ -15,7 +15,6 @@ use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::{find_any, find_function_form};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast;
-use qb64rust_syntax::is_keyword;
 use qb64rust_syntax::tree::Tok;
 
 impl Checker<'_> {
@@ -39,7 +38,7 @@ impl Checker<'_> {
             }
             if !matches!(suffix, None | Some(Ty::I32))
                 && !name.starts_with('_')
-                && (is_keyword(name.as_bytes()) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
+                && (self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
             {
                 // Unlike a variable's, a constant's name is looked up without its suffix: a keyword, or a built-in
                 // without a required suffix, is taken whatever the suffix (`qb64pe.bas` 2651–2692; measured,
@@ -48,7 +47,7 @@ impl Checker<'_> {
             }
             self.reserved(name_tok, &name, suffix)?;
             consteval::take_fallback();
-            let (ty, value) = match self.enum_const(value_node, suffix)? {
+            let (ty, value) = match self.enum_const(value_node, suffix.map(|_| name_tok))? {
                 Some(member) => member,
                 None => {
                     let value = self.const_value(value_node)?;
@@ -242,8 +241,13 @@ impl Checker<'_> {
     }
 
     /// The type and value of a `CONST` whose value is an enum's member, `CONST Default = Hue.Green` (spec
-    /// `language/enums`, "What may be done with an enum value"); `None` for any other value.
-    fn enum_const(&mut self, node: ast::Expr, suffix: Option<Ty>) -> R<Option<(Ty, Value)>> {
+    /// `language/enums`, "What may be done with an enum value"); `None` for any other value. `suffixed` is the
+    /// `CONST`'s name when it has a type suffix: the error goes on the name that has the suffix, as in a statement.
+    fn enum_const(&mut self, node: ast::Expr, suffixed: Option<Tok>) -> R<Option<(Ty, Value)>> {
+        let no_suffix = |c: &mut Self, t: Tok| {
+            let shown = show_bytes(c.text(t.span));
+            c.error(t.span, format!("a constant of an enum has no type suffix: `{shown}`"))
+        };
         let mut inner = node;
         while let ast::Expr::Paren(p) = inner {
             inner = self.need(p.inner(), node.node().span())?;
@@ -263,15 +267,18 @@ impl Checker<'_> {
             if !matches!(ty, Ty::Enum(_)) {
                 return Ok(None);
             }
-            if suffix.is_some() || own_suffix.is_some() {
-                return Err(self.error(node.node().span(), "a constant of an enum has no type suffix"));
+            if own_suffix.is_some() {
+                return Err(no_suffix(self, t));
+            }
+            if let Some(name) = suffixed {
+                return Err(no_suffix(self, name));
             }
             self.stmt.names.push((SymbolKind::Const(id), t.span));
             return Ok(Some((ty, value)));
         };
         let e = member?;
-        if suffix.is_some() {
-            return Err(self.error(node.node().span(), "a constant of an enum has no type suffix"));
+        if let Some(name) = suffixed {
+            return Err(no_suffix(self, name));
         }
         let ExprKind::Int(v) = e.kind else {
             unreachable!("a member is an integer literal");
@@ -388,6 +395,13 @@ impl Checker<'_> {
                     // Measured: a variable is an error (`v17_e_err_const_var`). Another name may be a constant
                     // of an auto-included file (`$COLOR`), or one whose `CONST` was not supported.
                     (None, _) if self.is_variable_name(&name) => {
+                        // Spec `language/collections`, "What a list or a map is refused for": the error names the type.
+                        let ty = self.lookup_var(name.clone(), None).map(|v| self.prog.var(v).ty);
+                        if let Some(ty @ (Ty::List(_) | Ty::Map(_))) = ty {
+                            let ty_name = self.prog.type_name(ty);
+                            let msg = format!("`{shown}` is a `{ty_name}` variable, and a `CONST` takes no variable");
+                            return Err(self.error(t.span, msg));
+                        }
                         Err(self.error(t.span, format!("`{shown}` is a variable, not a constant")))
                     }
                     // A built-in function's name is no constant's (measured, `verification\v43_x40`: `CONST c =
@@ -462,6 +476,8 @@ impl Checker<'_> {
             }
             ast::Expr::Bin(bin) => self.const_binary(bin),
             ast::Expr::Field(f) => Err(self.field(f)),
+            ast::Expr::Item(_) => Err(self.error(span, "a `CONST`'s value is known when compiling: no list's item")),
+            ast::Expr::List(_) => Err(self.error(span, "a `CONST` cannot be a list")),
         }
     }
 

@@ -1,0 +1,5 @@
+
+Unknown type
+Caused by (or after):DIM M AS MAP OF STRING TO LONG
+LINE 5:DIM m AS MAP OF STRING TO LONG
+exit=1

@@ -53,7 +53,12 @@ pub(crate) fn metacommand(p: &mut Parser) -> bool {
                 p.inc.once.insert(p.file);
             }
             if library::is_use_library(&line) {
-                p.use_library(text, span);
+                if p.module_line.is_some() {
+                    // OpenSpec change `modules`, design D9: the library's names would be the module's.
+                    p.error_at(span, "modules do not support `$USELIBRARY` yet");
+                } else {
+                    p.use_library(text, span);
+                }
             }
             if crate::extensions::is_extensions_line(&line) {
                 p.extensions_line(text, span);
@@ -126,7 +131,13 @@ pub(crate) fn meta_comment(p: &mut Parser) {
     p.bump();
     p.finish_node();
     if let Some(name) = include {
-        p.include(&name, span);
+        if p.module_line.is_some() {
+            // OpenSpec change `modules`, design D9: whether the included names are the module's hidden ones is
+            // not decided yet. The file is not read.
+            p.error_at(span, "modules do not support `$INCLUDE` yet");
+        } else {
+            p.include(&name, span);
+        }
     }
 }
 

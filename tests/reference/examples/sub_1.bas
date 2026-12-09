@@ -1,10 +1,10 @@
 $CONSOLE:ONLY
 n& = 1
-Bump n&
-PRINT "After Bump n&, n& ="; n&
-Bump (n&)
-PRINT "After Bump (n&), n& ="; n&
-Greet "Ney", 2
+CALL Bump(n&)
+PRINT "After CALL Bump(n&), n& ="; n&
+CALL Bump((n&))
+PRINT "After CALL Bump((n&)), n& ="; n&
+CALL Greet("Ney", 2)
 END
 
 SUB Bump (x AS LONG)

@@ -1,0 +1,1 @@
+D-085  # collections: judged by diverged/v85_d8_list_values.out.txt, reviewed against spec language/collections (no twin: QB64 cannot assign a whole array, nor pass one as a copy)

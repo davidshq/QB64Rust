@@ -125,6 +125,33 @@ impl Fmt<'_> {
                 let words: Vec<&[u8]> = n.child_tokens().map(|t| self.tok(t)).collect();
                 l.text(&self.kw2(&words.join(&b'\r')));
             }
+            // `grid[0][i + 1]` and `["a", "b"]` (spec `compiler/format`, "Layout of items and list literals"): no
+            // blank before `[`, after it or before `]`; one after a literal's comma.
+            ItemExpr | ListLit => {
+                for c in n.children() {
+                    match c {
+                        Element::Token(t) if t.kind == LBracket => {
+                            if n.kind() == ItemExpr {
+                                l.sp2();
+                            }
+                            l.text(b"[").sp2();
+                        }
+                        Element::Token(t) if t.kind == RBracket => {
+                            if l.last() == Some(crate::apply::SP) {
+                                l.set_last(crate::apply::SP2);
+                            } else if l.last() != Some(crate::apply::SP2) {
+                                l.sp2();
+                            }
+                            l.text(b"]");
+                        }
+                        Element::Token(t) if t.kind == Comma => {
+                            l.sp2().text(b",").sp();
+                        }
+                        Element::Token(_) => {}
+                        Element::Node(c) => self.expr_into(c, l, drops),
+                    }
+                }
+            }
             _ => {
                 l.text(&self.trimmed(n));
             }

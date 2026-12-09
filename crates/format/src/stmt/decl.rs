@@ -27,6 +27,7 @@ impl Fmt<'_> {
             TypeField => self.type_field(n),
             EnumHeader => self.enum_header(n),
             EnumMember => self.enum_member(n),
+            ModuleStmt | ExportStmt | ImportStmt => self.module_line(n),
             DataStmt => self.data(n),
             ReadStmt | EraseStmt => self.listed(n),
             OptionStmt => self.option(n),
@@ -258,6 +259,21 @@ impl Fmt<'_> {
     /// `AS type`: a user type as its `TYPE` line spells it, a built-in type's words through `SCase2$`, `STRING * n`.
     pub(crate) fn as_clause(&self, n: Node<'_>) -> Lay {
         let mut l = Lay(self.kw("AS"));
+        // A list or map type (OpenSpec change `lists-and-maps`): each word in turn, a `TYPE`'s or an enum's name as
+        // its symbol spells it, any other in the keyword style.
+        if let Some(c) = n.child_nodes().find(|c| c.kind() == CollType) {
+            for t in c.tokens().into_iter().filter(|t| !t.kind.is_trivia()) {
+                let user = self.program.symbols.at(t.span.file, t.span.start).is_some_and(|id| {
+                    matches!(
+                        self.program.symbols.get(id).kind,
+                        SymbolKind::Type(_) | SymbolKind::Enum(_)
+                    )
+                });
+                let text = if user { self.name(t) } else { self.kw2(self.tok(t)) };
+                l.sp().text(&text);
+            }
+            return l;
+        }
         let toks = self.toks(n);
         let words: Vec<Tok> = toks
             .iter()
@@ -371,6 +387,10 @@ impl Fmt<'_> {
                 }
                 Element::Node(c) if c.kind() == ParamList => {
                     l.sp().append(&self.params(c));
+                }
+                // A FUNCTION's result written with `AS` (`ENUM` or `COLLECTIONS` on).
+                Element::Node(c) if c.kind() == AsClause => {
+                    l.sp().append(&self.as_clause(c));
                 }
                 Element::Node(c) => {
                     l.then(&self.expr(c));
@@ -487,6 +507,54 @@ impl Fmt<'_> {
                 l.text(&self.kw_tok(t));
             } else {
                 l.sp().text(self.tok(t));
+            }
+        }
+        l
+    }
+
+    /// `MODULE name`, `EXPORT a, b` and `IMPORT …` (OpenSpec change `modules`, design D11; spec `compiler/format`,
+    /// "Layout of MODULE, EXPORT and IMPORT lines"): the statement's word and the `AS` and `FROM` of an `IMPORT` in
+    /// the keyword style, each name as its symbol spells it ("Module names spelled as declared"), a comma glued to
+    /// the name before it and one blank after it, a file's path as written.
+    fn module_line(&self, n: Node<'_>) -> Lay {
+        let mut l = Lay::new();
+        let word = |l: &mut Lay, t: Tok, keyword: bool| {
+            if !l.is_empty() {
+                l.sp();
+            }
+            match t.kind {
+                Comma => {
+                    l.pop();
+                    l.sp2().text(b",");
+                }
+                _ if keyword => {
+                    l.text(&self.kw_tok(t));
+                }
+                Ident => {
+                    l.text(&self.name(t));
+                }
+                _ => {
+                    l.text(self.tok(t));
+                }
+            }
+        };
+        for e in self.elems(n) {
+            match e {
+                Element::Token(t) => {
+                    let first = l.is_empty();
+                    word(&mut l, t, first);
+                }
+                // `AS alias` and `FROM name`: their first word is a keyword.
+                Element::Node(c) if matches!(c.kind(), ImportAlias | ImportFrom) => {
+                    for (i, t) in self.toks(c).into_iter().enumerate() {
+                        word(&mut l, t, i == 0);
+                    }
+                }
+                Element::Node(c) => {
+                    for t in self.toks(c) {
+                        word(&mut l, t, false);
+                    }
+                }
             }
         }
         l

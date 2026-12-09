@@ -1,0 +1,35 @@
+ 1  31 
+ 0 -1 
+readerr 9 erl 10 
+same line
+err 9 erl 20 
+n 1 
+ 0  1 
+err 9 erl 30 
+count 1 
+Bob 41  2 Cy 7 
+ 2 
+roundedminus 2 
+g 0 -1 
+ba 3 
+ab
+ 4 abk39k40 40  40 
+ 0 
+ 2 avocado
+err 9 erl 40 
+has 0  1 
+ 2  1 
+side 7 
+count 3  7 
+ 3  4 
+ 1  4 
+ 2 
+ 2 
+ 4  2 
+ 21 Rex 3 
+ 9  3 
+err 9 erl 60 
+has 0  21 
+err 9 erl 70 
+has 0 
+exit=0

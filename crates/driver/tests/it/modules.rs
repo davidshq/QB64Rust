@@ -1,0 +1,382 @@
+//! Modules (OpenSpec change `modules`; spec `language/modules`): finding a module's file, import cycles, and a
+//! module file built as a program. Each test writes its files into a temporary folder.
+
+use crate::support::{self, COMPILER_LIMIT, run};
+use qb64rust_base::extensions::Extensions;
+use qb64rust_base::fixes::Fixes;
+use qb64rust_driver::{FileLoader, Frontend, frontend_at};
+use std::path::Path;
+use std::process::Command;
+
+const ON: &str = "$EXTENSIONS:MODULES\n";
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+/// The front end of `main` (a path under `dir`, as written), with `project` as the project's folder when given.
+fn front(dir: &Path, main: &str, project: Option<&Path>) -> Frontend {
+    let path = dir.join(main);
+    let root = dir.join("no-compiler-root");
+    frontend_at(
+        qb64rust_base::Platform::host(),
+        main,
+        std::fs::read(&path).unwrap(),
+        |file| {
+            let loader = FileLoader::new(&root, file, &path);
+            Box::new(match project {
+                Some(p) => loader.with_project(p, None, Extensions::OFF),
+                None => loader,
+            })
+        },
+        None,
+        Fixes::OFF,
+    )
+}
+
+fn messages(fe: &Frontend) -> Vec<String> {
+    fe.diagnostics.list().iter().map(|d| d.message.clone()).collect()
+}
+
+/// The modules the program imports: each one's name as declared and its file's name as shown.
+fn modules(fe: &Frontend) -> Vec<(String, String)> {
+    fe.parsed
+        .modules
+        .iter()
+        .map(|m| (m.name.clone(), fe.map.file(m.file).name.replace('\\', "/")))
+        .collect()
+}
+
+/// A module file of the name, with nothing else in it.
+fn module(name: &str) -> String {
+    format!("{ON}MODULE {name}\n")
+}
+
+/// A module's SUB called with parentheses where `CALLPARENS` is on (spec `language/procedures`, "A SUB call with
+/// parentheses", scenario "A module's SUB"), and the old form refused there with the form to write. The module
+/// itself has the extension off: its own calls keep the old form.
+#[test]
+fn a_module_sub_with_parentheses() {
+    let d = tempfile::tempdir().unwrap();
+    let words = format!(
+        "{ON}MODULE Words\nEXPORT Show\nSUB Show (a AS LONG, b AS LONG)\n    Twice a + b\nEND SUB\n\
+         SUB Twice (n AS LONG)\n    PRINT 2 * n\nEND SUB\n"
+    );
+    write(&d.path().join("words.bas"), &words);
+    let on = "$EXTENSIONS:MODULES, CALLPARENS\nIMPORT Words\n";
+    write(
+        &d.path().join("main.bas"),
+        &format!("{on}Words.Show(3, 4)\nCALL Words.Show(1, 2)\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+    write(&d.path().join("main.bas"), &format!("{on}Words.Show 3, 4\n"));
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        ["a call takes its arguments in parentheses: `Words.Show(3, 4)`"]
+    );
+}
+
+/// "Beside the importing file": `Words.BAS`, letter case ignored.
+#[test]
+fn beside_the_importing_file() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Words\n"));
+    write(&d.path().join("Words.BAS"), &module("Words"));
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        modules(&fe),
+        [("Words".to_string(), "Words.BAS".to_string())],
+        "{:?}",
+        messages(&fe)
+    );
+}
+
+/// "In the project's folder": `src\main.bas` imports `Words`, which stands beside the settings file only.
+#[test]
+fn in_the_project_folder() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("src/main.bas"), &format!("{ON}IMPORT Words\n"));
+    write(&d.path().join("words.bas"), &module("Words"));
+    let fe = front(d.path(), "src/main.bas", Some(d.path()));
+    let found = modules(&fe);
+    assert_eq!(found.len(), 1, "{:?}", messages(&fe));
+    assert!(found[0].1.ends_with("words.bas"), "{found:?}");
+    // Without the project's folder the file is not found, and the error names the folder searched.
+    let fe = front(d.path(), "src/main.bas", None);
+    assert!(fe.parsed.modules.is_empty());
+    let all = messages(&fe).join("\n");
+    assert!(
+        all.contains("no file `words.bas` for the module `Words`: looked in `src`"),
+        "{all}"
+    );
+}
+
+/// "A named file": `FROM "lib/words.bas"`, from the importing file's folder.
+#[test]
+fn a_named_file() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words FROM \"lib/words.bas\"\n"),
+    );
+    write(&d.path().join("lib/words.bas"), &module("Words"));
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        modules(&fe),
+        [("Words".to_string(), "lib/words.bas".to_string())],
+        "{:?}",
+        messages(&fe)
+    );
+    // A file that is not there.
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words FROM \"nope.bas\"\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert!(
+        messages(&fe).contains(&"no file `nope.bas`".to_string()),
+        "{:?}",
+        messages(&fe)
+    );
+}
+
+/// "Not found": the error names the file and each folder searched, the project's too.
+#[test]
+fn not_found() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("src/main.bas"), &format!("{ON}IMPORT Words\n"));
+    let fe = front(d.path(), "src/main.bas", Some(d.path()));
+    let all = messages(&fe).join("\n");
+    let project = d.path().display().to_string();
+    assert!(
+        all.contains(&format!(
+            "no file `words.bas` for the module `Words`: looked in `src`, `{project}`"
+        )),
+        "{all}"
+    );
+}
+
+/// "Another module's name" and "Not a module".
+#[test]
+fn a_file_that_is_another_module_or_none() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words FROM \"text.bas\"\n"),
+    );
+    write(&d.path().join("text.bas"), &module("Text"));
+    let fe = front(d.path(), "main.bas", None);
+    let all = messages(&fe).join("\n");
+    assert!(all.contains("`text.bas` is the module `Text`, not `Words`"), "{all}");
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Words\n"));
+    write(&d.path().join("words.bas"), "PRINT 1\n");
+    let fe = front(d.path(), "main.bas", None);
+    let all = messages(&fe).join("\n");
+    assert!(
+        all.contains("`words.bas` is not a module: its first statement is not `MODULE Words`"),
+        "{all}"
+    );
+}
+
+/// "Two files that match", on a file system that tells letter case apart.
+#[cfg(target_os = "linux")]
+#[test]
+fn two_files_that_match() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Words\n"));
+    write(&d.path().join("words.bas"), &module("Words"));
+    write(&d.path().join("Words.bas"), &module("Words"));
+    let fe = front(d.path(), "main.bas", None);
+    let all = messages(&fe).join("\n");
+    assert!(
+        all.contains("two files could be the module `Words`: `Words.bas` and `words.bas`"),
+        "{all}"
+    );
+}
+
+/// "The same module twice" in one file.
+#[test]
+fn the_same_module_twice() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Words\nIMPORT words\n"));
+    write(&d.path().join("words.bas"), &module("Words"));
+    let fe = front(d.path(), "main.bas", None);
+    let all = messages(&fe).join("\n");
+    assert!(all.contains("`words` is imported already, at line 2"), "{all}");
+}
+
+/// "No import cycle": two modules that import each other, and a module that imports itself.
+#[test]
+fn no_import_cycle() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Player\n"));
+    write(
+        &d.path().join("player.bas"),
+        &format!("{ON}MODULE Player\nIMPORT Enemy\n"),
+    );
+    write(
+        &d.path().join("enemy.bas"),
+        &format!("{ON}MODULE Enemy\nIMPORT Player\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    let all = messages(&fe).join("\n");
+    assert!(
+        all.contains(
+            "`Player` imports `Enemy`, which imports `Player`: two modules cannot import each other; move what they \
+             share into a module of its own"
+        ),
+        "{all}"
+    );
+    write(
+        &d.path().join("player.bas"),
+        &format!("{ON}MODULE Player\nIMPORT Player\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert!(
+        messages(&fe).contains(&"`Player` imports itself".to_string()),
+        "{:?}",
+        messages(&fe)
+    );
+}
+
+/// "A module file is not a program": the build fails at the `MODULE` line, and no executable is written.
+#[test]
+fn a_module_file_is_not_a_program() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("words.bas"), &module("Words"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
+    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
+    let o = run(
+        cmd.current_dir(d.path()).arg("words.bas"),
+        None,
+        COMPILER_LIMIT,
+        "compiler",
+    );
+    #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
+    let out = String::from_utf8_lossy(&o.stdout).to_string();
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    assert!(
+        out.contains("words.bas:2:1: error: `words.bas` is a module, not a program: a program `IMPORT`s it"),
+        "{out}"
+    );
+    assert!(!d.path().join(format!("words{}", std::env::consts::EXE_SUFFIX)).exists());
+}
+
+/// "Name length": a FUNCTION with a name of 40 characters, called as `Words.` and that name; and "Used from an
+/// included file": `lib.bm`, included by the file that imports `Words`, calls it too.
+#[test]
+fn long_name_and_included_file() {
+    let d = tempfile::tempdir().unwrap();
+    let long = "A".repeat(40);
+    write(
+        &d.path().join("words.bas"),
+        &format!("{ON}MODULE Words\nEXPORT {long}\nFUNCTION {long}$\n    {long}$ = \"x\"\nEND FUNCTION\n"),
+    );
+    write(
+        &d.path().join("lib.bm"),
+        &format!("{ON}SUB Show\n    PRINT Words.{long}$\nEND SUB\n"),
+    );
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Words\nPRINT Words.{long}$\nShow\n'$INCLUDE:'lib.bm'\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert!(messages(&fe).is_empty(), "{:?}", messages(&fe));
+}
+
+/// "A module's name clashes only with a name that can stand before a dot", inside the module: no name of it starts
+/// with its own name and a dot.
+#[test]
+fn own_name_inside_the_module() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("words.bas"),
+        &format!("{ON}MODULE Words\nDIM SHARED words.count AS LONG\n"),
+    );
+    write(&d.path().join("main.bas"), &format!("{ON}IMPORT Words\n"));
+    let fe = front(d.path(), "main.bas", None);
+    let want = "`words.count` has the name of this module, `Words`; rename this name";
+    assert!(messages(&fe).iter().any(|m| m == want), "{:?}", messages(&fe));
+}
+
+/// A module file `words.bas` that exports `Tidy`, `Pad` and `Count` and hides `Strip`, and `lists.bas` that exports
+/// `Count`.
+fn bare_modules(dir: &Path) {
+    write(
+        &dir.join("words.bas"),
+        &format!(
+            "{ON}MODULE Words\nEXPORT Tidy, Pad, Count\nCONST Count = 1\nFUNCTION Strip$ (s AS STRING)\n    Strip$ = s\nEND \
+             FUNCTION\nFUNCTION Tidy$ (s AS STRING)\n    Tidy$ = Strip$(s)\nEND FUNCTION\nFUNCTION Pad$ (s AS STRING)\n    \
+             Pad$ = s\nEND FUNCTION\n"
+        ),
+    );
+    write(
+        &dir.join("lists.bas"),
+        &format!("{ON}MODULE Lists\nEXPORT Count\nCONST Count = 2\n"),
+    );
+}
+
+/// "A bare FUNCTION" and "A bare name of a module not imported whole": `Tidy$` bare, `Words.Pad$` qualified.
+#[test]
+fn bare_names() {
+    let d = tempfile::tempdir().unwrap();
+    bare_modules(d.path());
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Tidy FROM Words\nPRINT Tidy$(\"a\"); Words.Pad$(\"b\"); Words.Tidy$(\"c\")\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert!(messages(&fe).is_empty(), "{:?}", messages(&fe));
+}
+
+/// The errors of "Names imported bare": "The program's own name", "Two modules with one name", and a name the module
+/// does not export.
+#[test]
+fn bare_name_errors() {
+    let d = tempfile::tempdir().unwrap();
+    bare_modules(d.path());
+    write(
+        &d.path().join("main.bas"),
+        &format!(
+            "{ON}IMPORT Tidy, Strip FROM Words\nIMPORT Count FROM Lists\nPRINT Tidy$(\"a\")\nFUNCTION Tidy$ (s AS \
+             STRING)\n    Tidy$ = s\nEND FUNCTION\n"
+        ),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    let all = messages(&fe);
+    for want in [
+        "`Tidy` is defined in this file already, by `FUNCTION Tidy$` at line 5",
+        "`Words` does not export `Strip`",
+    ] {
+        assert!(all.iter().any(|m| m == want), "{want}: {all:?}");
+    }
+    write(
+        &d.path().join("main.bas"),
+        &format!("{ON}IMPORT Count FROM Words\nIMPORT Count FROM Lists\nPRINT Count\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    let all = messages(&fe);
+    let want = "`Count` is imported from `Words` already";
+    assert!(all.iter().any(|m| m == want), "{want}: {all:?}");
+}
+
+/// "The group turns modules on" (spec `compiler/extensions`): `$EXTENSIONS:QB64RUST` in the program, and the module
+/// turns `MODULES` on by its own line.
+#[test]
+fn the_group_turns_modules_on() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("words.bas"),
+        &format!("{ON}MODULE Words\nEXPORT Hello\nSUB Hello\n    PRINT \"hi\"\nEND SUB\n"),
+    );
+    write(
+        &d.path().join("main.bas"),
+        "$EXTENSIONS:QB64RUST\nIMPORT Words\nWords.Hello\n",
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+    assert_eq!(modules(&fe).len(), 1);
+}

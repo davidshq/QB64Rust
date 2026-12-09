@@ -158,6 +158,7 @@ class Results(unittest.TestCase):
             self.addCleanup(patcher.stop)
 
     def write(self, summary: dict | None = None, **run) -> None:
+        """Writes a results file of a full corpus run with the given summary and run fields."""
         record = {
             "version": rlt.RUN_RECORD_VERSION,
             "selection": {},
@@ -212,6 +213,8 @@ class Strict(unittest.TestCase):
     """`--strict` (the merge's `counts` step, tools/check/steps.py): a block left as it is fails the run."""
 
     def run_main(self, *argv: str) -> int:
+        """Runs `counts.main` on a README whose only block cannot be written; returns its exit
+        code."""
         with tempfile.TemporaryDirectory() as d:
             readme = Path(d) / "README.md"
             readme.write_text("<!-- counts:x -->\n<!-- /counts:x -->\n", encoding="utf-8")

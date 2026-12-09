@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+module_off_errors.bas:4:1: error: `IMPORT` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:MODULES` before its first statement
+module_off_errors.bas:4:1: note: QB64pe: Syntax error
+module_off_errors.bas:5:1: error: `MODULE` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:MODULES` before its first statement
+module_off_errors.bas:5:1: note: QB64pe: Syntax error
+module_off_errors.bas:6:1: error: `EXPORT` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:MODULES` before its first statement
+module_off_errors.bas:6:1: note: QB64pe: Syntax error
+module_off_errors.bas:7:1: error: `_IMPORT` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:_MODULES` before its first statement

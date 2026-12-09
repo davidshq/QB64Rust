@@ -1,0 +1,20 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"DIM names AS LIST OF STRING\\n\")"
+---
+SourceFile 0..28
+  DimStmt 0..27
+    Ident DIM
+    Whitespace  
+    DimItem 4..27
+      Ident names
+      Whitespace  
+      AsClause 10..27
+        Ident AS
+        Whitespace  
+        Ident LIST
+        Whitespace  
+        Ident OF
+        Whitespace  
+        Ident STRING
+  Newline \x0A

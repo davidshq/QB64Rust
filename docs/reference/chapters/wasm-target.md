@@ -49,6 +49,11 @@ run the program's threads. It cannot be opened from the disk: `qb64rust serve` s
 ("Putting a game on the web").
 <!-- src: compiler/wasm-target "A window program runs in a page"; read: crates\driver\src\build.rs; crates\driver\src\compile.rs; crates\driver\tests\it\cli.rs -->
 
+The canvas shows at the program's screen size when the browser window has room for it. In a smaller window the
+page scales it down to fit, keeping its shape, so a 1280 by 960 game shows whole on a laptop. The program's
+screen size does not change, and the mouse still points at the same pixels.
+<!-- src: compiler/wasm-target "The canvas fits the browser window"; read: crates\driver\src\build.rs -->
+
 A `$CONSOLE` program's console output goes to the browser's console. libqb's own messages, such as an unhandled
 error's "Continue?", are the page's dialogs. `_FULLSCREEN` asks for the browser's full screen; asked outside a key
 press or a click, the browser grants it at the next one.
@@ -168,8 +173,10 @@ table names for it, so a new built-in of a part is covered too.
 ## A pointer is 4 bytes
 
 A pointer has 4 bytes in WebAssembly and 8 on Windows and Linux. On this target `_OFFSET` and
-`_UNSIGNED _OFFSET` take 4 bytes and hold 32-bit values, and `LEN` of one is 4.
-<!-- src: compiler/wasm-target "A pointer is 4 bytes on this target"; verification\v73_a_type_layout -->
+`_UNSIGNED _OFFSET` take 4 bytes and hold 32-bit values, and `LEN` of one is 4. The auto-included constants
+follow: `_SIZE_OF_OFFSET` is 4, `_OFFSET_MIN` and `_OFFSET_MAX` are -2147483648 and 2147483647, of type `LONG`,
+and `_UOFFSET_MIN` and `_UOFFSET_MAX` are 0 and 4294967295, of type `_UNSIGNED LONG`.
+<!-- src: compiler/wasm-target "A pointer is 4 bytes on this target"; verification\v73_a_type_layout; read: crates\driver\tests\it\wasm_target.rs -->
 
 In a `TYPE`, an `_OFFSET` member and a variable-length `STRING` member take 4 bytes each. A `TYPE` of a LONG, an
 `_OFFSET` and a `STRING * 2` is 10 bytes here and 14 on Windows. `_MEM` takes 40 bytes, where Windows and Linux

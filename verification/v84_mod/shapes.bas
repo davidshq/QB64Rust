@@ -1,0 +1,13 @@
+$EXTENSIONS:MODULES, ENUM
+MODULE Shapes
+EXPORT Sides, Pt, Hue, size
+CONST Sides = 4
+TYPE Pt
+    x AS LONG
+    w AS LONG
+END TYPE
+ENUM Hue
+    Red
+    Green
+END ENUM
+DIM SHARED size AS Pt

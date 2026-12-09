@@ -4,6 +4,38 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## 0.6.0
+
+- **Modules, the second language extension.** With `$EXTENSIONS:MODULES`, a file that starts with `MODULE Words`
+  is a module: its names are its own, and its `EXPORT` line says which ones other files may use. A program
+  writes `IMPORT Words` and calls `Words.Tidy$`, or imports names bare with `IMPORT Tidy FROM Words`. The
+  module's file is found beside the importing file or in the project's folder. A module's top-level statements
+  run before the main program. A module may declare C functions with `DECLARE LIBRARY`. Some statements, such as
+  `GOTO` at the top level, `DATA` and `ON ERROR`, are not supported in a module yet. The reference chapter
+  "Modules" has the rules. A test file of `qb64rust test` may import modules too.
+- **Lists and maps, the extension `COLLECTIONS`.** With `$EXTENSIONS:COLLECTIONS`, `DIM names AS LIST OF STRING`
+  declares a list that grows and shrinks, with items in square brackets (`names[0]`) and operations after a dot
+  (`names.Add "Ann"`, `names.Count`, `names.Sort`, `names.Find`). `DIM ages AS MAP OF STRING TO LONG` declares a
+  map, which keeps its keys in the order they were added. A list literal `["Ann", "Bob"]` builds a list.
+  `FOR EACH` runs over a list's items or a map's keys. A list or a map is a value: `b = a` copies it. They may be
+  items of each other, members of a `TYPE`, elements of an array and the result of a FUNCTION. An index or key
+  that is not there raises error 9. The reference chapter "Lists and maps" has the rules.
+- **The extensions `MODULES` and `COLLECTIONS` are in the group `QB64RUST`**, so the edition `next` turns them
+  on, as it does `ENUM`.
+- **Bright backgrounds in `SCREEN 0` after `_BLINK OFF`.** `COLOR 7, 12` now gives a bright red background, and
+  `_BACKGROUNDCOLOR` gives 12. Before, only the low 3 bits were kept, so the background was 4. With `_BLINK ON`
+  nothing changes. This is QB64pe's own later fix, taken as it is (`DIVERGENCES-QB64PE.md` D-093).
+- **SUB calls with parentheses, the extension `CALLPARENS`, and `next` gains it.** With `$EXTENSIONS:CALLPARENS`,
+  a SUB is called as `Show(3, 4)`, with no `CALL`, and a list's operation as `names.Add("Ann")`. The parentheses
+  belong to the call, so `Bump(n)` passes `n` itself and the SUB can change it; `Bump((n))` passes a copy. Built-in
+  statements keep their forms. The extension is in the group `QB64RUST`, so the edition `next` turns it on.
+  **BREAKING for a project in `next`:** a call written `Show 3, 4` no longer compiles, and the error shows the
+  line to write. A line `Bump(n)` or `Bump (n)` that passed a copy now passes `n` itself. A project that keeps
+  its old calls writes `callparens = false` in its `[extensions]` table. To move it, keep that line, run
+  `qb64rust -y -f:CallParens=true` on each file, then remove the line: the new rewrite `CallParens` (`call-parens`
+  under `[format]`) writes every call in the new form and keeps what each passes, so `Bump (n)` becomes
+  `Bump((n))`. The reference chapter "Procedures" has the rules.
+
 ## 0.5.0
 
 - **Editions: `edition = "next"` for the modern language.** `edition` under `[project]` in `qb64rust.toml` names

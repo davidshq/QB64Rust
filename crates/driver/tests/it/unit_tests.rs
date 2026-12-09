@@ -158,6 +158,34 @@ fn the_fixes_of_the_test_files_folder() {
     assert_ne!(result_word(&out, "fixes/toml/resume_test.bas:TestWhile"), "ok", "{out}");
 }
 
+/// "A test file imports modules": the settings file turns modules on in `modules/toml`, the test file's own
+/// `$EXTENSIONS` line in `modules/line`; names imported bare work in a file the test file includes.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_test_file_imports_modules() {
+    let o = qb64rust_test(&["modules/toml", "modules/line/words_test.bas"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{out}");
+    assert!(out.ends_with("3 passed, 0 failed, 0 errors, 0 timed out\n"), "{out}");
+}
+
+/// "An error in an import line": the message names the test file's line 3 and the column of `Nope`. A front end's
+/// error stops the build before the toolchain, so the clone is not needed.
+#[test]
+fn an_error_in_an_import_line() {
+    let o = qb64rust_test(&["modules/line/bad_test.bas"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    let test = "modules/line/bad_test.bas:TestNothing";
+    assert_eq!(result_word(&out, test), "ERROR", "{out}");
+    let d = details(&out, "ERROR", test);
+    assert!(
+        d.contains("bad_test.bas:3:11: error: `Words` does not export `Nope`"),
+        "{d}"
+    );
+    assert!(!d.contains("test-entry"), "{d}");
+}
+
 /// A folder holding `fixes/toml/resume_test.bas` beside a `qb64rust.toml` that has an error on its line 2.
 fn beside_a_bad_settings_file() -> tempfile::TempDir {
     let dir = tempfile::Builder::new()
@@ -237,6 +265,30 @@ fn the_edition_declares_the_variables_of_a_test() {
     assert_eq!(result_word(&out, "x_test.bas:TestX"), "ERROR", "{out}");
     let d = details(&out, "ERROR", "x_test.bas:TestX");
     assert!(d.contains("x_test.bas:2:"), "{d}");
+}
+
+/// In a project of the edition `next`, the extension `CALLPARENS` is on in a test file: an assertion called
+/// without parentheses is an error that shows the call to write (task 4.1 of `call-parens`). The library itself,
+/// whose calls are written with `CALL`, reports nothing. The front end stops the build, so the clone is not needed.
+#[test]
+fn an_assertion_without_parentheses_in_the_next_edition() {
+    let dir = tempfile::Builder::new()
+        .prefix("qb64rust-unit-callparens-")
+        .tempdir()
+        .unwrap();
+    std::fs::write(dir.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n").unwrap();
+    let test = "SUB TestSum\n    DIM n AS LONG\n    n = 2 + 3\n    AssertEqualInt(5, n, \"sum\")\n    \
+                AssertEqualInt 5, n, \"sum\"\nEND SUB\n";
+    std::fs::write(dir.path().join("sum_test.bas"), test).unwrap();
+    let o = qb64rust_test_in(dir.path(), &["sum_test.bas"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    let d = details(&out, "ERROR", "sum_test.bas:TestSum");
+    assert!(
+        d.contains("sum_test.bas:5:") && d.contains("`AssertEqualInt(5, n, \"sum\")`"),
+        "{d}"
+    );
+    assert!(!d.contains("sum_test.bas:4:") && !d.contains("qbtest"), "{d}");
 }
 
 // Running a test.
@@ -627,7 +679,7 @@ fn the_old_compiler_builds_the_same_protocol() {
     let found = discover::tests_of("judge_test.bas", source);
     std::fs::write(
         dir.join("entry.bas"),
-        entry::entry_point("judge_test.bas", &found.tests),
+        entry::entry_point("judge_test.bas", &found.tests, &entry::Imports::default()),
     )
     .unwrap();
 

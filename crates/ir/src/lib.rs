@@ -108,11 +108,14 @@ use qb64rust_base::{FileId, Span};
 /// The [`Ty`] variants nothing produces yet, and those no value of reaches the IR yet, as patterns, and the reasons
 /// their arms give; the numeric variants as patterns, with `_BIT` and without it.
 pub use qb64rust_sema::{
-    BIT_VALUE_UNREACHABLE, PLACE_ONLY_UNREACHABLE, numeric_types, numeric_value_types, place_only_types,
+    BIT_VALUE_UNREACHABLE, PLACE_ONLY_UNREACHABLE, collection_types, numeric_types, numeric_value_types,
+    place_only_types,
 };
 /// Types, operators and conversion kinds are `sema`'s (`studies\archive\20` §3.4): integers by width, floats by width
 /// (`F80` is extended precision), strings, user types. They name no C type, so the IR stays ABI-neutral.
-pub use qb64rust_sema::{BinOp, ConvKind as Conv, EnumId, EnumOp, Member, MemberId, Ty, TypeId, UnOp, UserType};
+pub use qb64rust_sema::{
+    BinOp, CollOp, ConvKind as Conv, EnumId, EnumOp, ListId, MapId, Member, MemberId, Ty, TypeId, UnOp, UserType,
+};
 
 /// An item of the program's data: its text, and whether it was written in quotes (the runtime reads a quoted
 /// item's text as it is, and takes an unquoted one as a number where a number is read).
@@ -143,9 +146,9 @@ pub use qb64rust_sema::{LogLevel, ProcKind, Resize, RuntimePart};
 /// Where a `PRINT` goes and the values of a `PRINT USING` are `sema`'s too.
 pub use qb64rust_sema::{PrintTo, UsingValue};
 /// The size of a numeric or user type in memory (the layout of a `TYPE`, `LEN` of a place), and whether a type
-/// holds a `STRING` of its own, which has no such size, or owns dynamic member arrays. `mem_type` is the type
-/// `_MEM` at a pointer's size, whose size the generated C++ checks against libqb's block.
-pub use qb64rust_sema::{holds_strings, mem_type, owns_desc, size_of};
+/// holds a `STRING` of its own, which has no such size, owns dynamic member arrays, or holds a list or a map.
+/// `mem_type` is the type `_MEM` at a pointer's size, whose size the generated C++ checks against libqb's block.
+pub use qb64rust_sema::{holds_strings, mem_type, owns_desc, owns_heap, size_of};
 
 /// The table entry of a built-in: its identity in the IR (never a libqb name).
 pub use qb64rust_builtins::BuiltinId;
@@ -317,6 +320,10 @@ impl Facts for Expr {
             ExprKind::MemAt { .. } => true,
             // A block never set, freed, or a region beyond it.
             ExprKind::MemRead { .. } => true,
+            // A list's index, and memory running out (design D7 of `lists-and-maps`).
+            ExprKind::CollOp { .. } => true,
+            // Memory running out as an item is added.
+            ExprKind::ListLit { .. } => true,
         }
     }
 
@@ -348,6 +355,8 @@ impl Facts for Expr {
                 }
                 ExprKind::MemAt { offset, size } => offset.uses_strings(p) || size.uses_strings(p),
                 ExprKind::MemRead { block, offset, .. } => block.uses_strings(p) || offset.uses_strings(p),
+                ExprKind::CollOp { place, args, .. } => place.uses_strings(p) || args.iter().any(|a| a.uses_strings(p)),
+                ExprKind::ListLit { items, .. } => items.iter().any(|a| a.uses_strings(p)),
             }
     }
 }
@@ -369,6 +378,8 @@ impl Facts for Arg {
     fn may_raise(&self) -> bool {
         match self {
             Arg::Ref(place) => Facts::may_raise(place),
+            // A missing index or key raises error 9, on the way in and on the way back.
+            Arg::Item(_) => true,
             Arg::Temp(v, _) | Arg::Value(v) => v.may_raise(),
             Arg::Array(array) => array.may_raise(),
             Arg::Null => false,
@@ -383,6 +394,8 @@ impl Facts for Arg {
                 place.uses_strings(p)
                     || (!matches!(place, Place::Var(_)) && matches!(p.place_ty(place), Ty::FixedStr(_)))
             }
+            // A string item's copy is a `qbs` of its own, freed after the call.
+            Arg::Item(place) => place.uses_strings(p),
             Arg::Temp(v, _) | Arg::Value(v) => v.uses_strings(p),
             Arg::Array(array) => array.indexes().iter().any(|v| v.uses_strings(p)),
             Arg::Null => false,
@@ -639,6 +652,16 @@ pub enum Op {
         offset: Expr,
         value: MemValue,
     },
+    /// An operation of a list or a map as a statement (design D6 of `lists-and-maps`): the place's indexes and
+    /// the arguments in order, then the operation unless an error is pending. Always may raise (design D7).
+    CollOp { place: Place, op: CollOp, args: Vec<Expr> },
+    /// `list.ToArray a()` (`to_array`) or `list.FromArray a()`: the place's indexes, then the copy unless an error
+    /// is pending (`sema`'s `StmtKind::ListArray`). `array` is an array variable of one dimension. May raise.
+    ListArray {
+        place: Place,
+        to_array: bool,
+        array: ArrayRef,
+    },
     /// Fill bytes of a memory block with a value's bytes, repeated (`_MEMFILL`): a [`MemValue::Str`] is evaluated
     /// first, then the offset and the count (both `_OFFSET`s); a typed value is an argument of the runtime's call
     /// beside them, evaluated after them, as the old compiler's Windows build does (the crate documentation). The
@@ -806,7 +829,9 @@ impl Op {
             | Op::ArrayCopy { .. }
             | Op::MemGet { .. }
             | Op::MemPut { .. }
-            | Op::MemFill { .. } => true,
+            | Op::MemFill { .. }
+            | Op::CollOp { .. }
+            | Op::ListArray { .. } => true,
             Op::Assign { place, value } => place.may_raise() || value.may_raise(),
             Op::CopyWhole { from, to } => from.may_raise() || to.may_raise(),
             Op::AssignAll(stores) => stores.iter().any(|(_, v)| v.may_raise()),
@@ -886,7 +911,7 @@ impl Op {
                 // The bytes of a whole value: a block a built-in gives, or a user type read by `_MEMGET`.
                 Ty::User(_) => vec![Store::Bulk(Target::Place(place))],
                 // An enum never reaches the IR (the lowering makes it `LONG`); its arm stands beside `LONG`'s.
-                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
+                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | collection_types!() => {
                     vec![Store::ByName(Target::Place(place))]
                 }
             },
@@ -902,6 +927,18 @@ impl Op {
                 Reference::Array(array) => vec![Store::Bulk(Target::Array(array))],
             },
             Op::CopyWhole { to, .. } => vec![Store::Whole(to)],
+            // The list's or map's items change: counted, with the count read again after (design D14 of
+            // `lists-and-maps`).
+            Op::CollOp { place, .. } => vec![Store::Bulk(Target::Place(place))],
+            Op::ListArray {
+                place, to_array, array, ..
+            } => {
+                if *to_array {
+                    vec![Store::Bulk(Target::Array(array))]
+                } else {
+                    vec![Store::Bulk(Target::Place(place))]
+                }
+            }
             Op::Call { proc, args } => {
                 if p.proc(*proc).external.is_some() {
                     vec![Store::Address]
@@ -1043,6 +1080,10 @@ pub struct Program {
     /// The enums, for the tables of [`ExprKind::EnumLookup`] (design D8 of `extensions-switch-enum`). A value of
     /// one is a `LONG` here.
     pub enums: Vec<qb64rust_sema::Enum>,
+    /// The item type of each list type, by its `ListId` (design D3 of `lists-and-maps`); an enum's is `LONG`.
+    pub lists: Vec<Ty>,
+    /// The key type and the item type of each map type, by its `MapId`.
+    pub maps: Vec<(Ty, Ty)>,
     /// The program's data: the items of every `DATA` statement, in the order [`Op::Read`] takes them. How they are
     /// stored in the executable is the emitter's.
     pub data: Vec<DataItem>,
@@ -1124,6 +1165,18 @@ impl Program {
             Place::Var(v) => self.var(*v).ty,
             Place::Element { array, .. } => self.array_ty(array),
             Place::Member { base, member } => self.member(self.place_ty(base), *member).ty,
+            Place::Item { base, .. } => self.item_ty(self.place_ty(base)),
+        }
+    }
+
+    /// The item type of a list, or the value type of a map.
+    pub fn item_ty(&self, coll: Ty) -> Ty {
+        match coll {
+            Ty::List(id) => self.lists[id.0 as usize],
+            Ty::Map(id) => self.maps[id.0 as usize].1,
+            t @ (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
+                panic!("an item of a place of type {t:?}")
+            }
         }
     }
 

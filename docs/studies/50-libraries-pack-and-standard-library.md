@@ -8,8 +8,9 @@ Written 2026-11-15, in answer to the user's questions:
 - "Take a look at these as well": Steve McNeill's QB64-Phoenix-Edition-Toolbox, grymmjack's QB64_GJ_LIB, the
   official Libraries Pack and a740g's Toolbox64.
 
-It is a review, so it stays active until the user has answered §7 (`CLAUDE.md` working rule 7). Nothing here is
-decided. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
+It is a review. The user answered §7 on 2026-12-06 (`DECISIONS.md`): §6.4 step 1 is built after modules, and
+`IMPORT` is added as the module's form beside `$USELIBRARY` and `$INCLUDE`. Modules and `IMPORT` are built (the
+extension `MODULES`); step 1 is the next change in this area (`STATUS.md`). It stays active until that is built. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
 found, both fixed, and the answered question 5 moved to `archive\50-libraries-pack-and-standard-library-completed.md`
 on 2026-11-29.
 
@@ -94,8 +95,8 @@ None of the three uses `$USELIBRARY`. Each is a folder of include files that a p
   - `Debug/Test.bi`: the test framework the pack ships as Catch.
   - Also audio (a MIDI player, an OPL3 synthesizer), graphics (fonts, a small GUI, ANSI) and GIF playback, with
     third-party C and C++ under `external\` (Catch2, RtMidi, stb, microui, nuklear, tiny-AES).
-- **Our results**: 8 of its 9 programs compile since 2026-11-22, when a bug of QB64Rust was fixed: a SUB and a
-  FUNCTION of one name in a `DECLARE LIBRARY` block (`DECISIONS.md`). The one left, `Audio/MIDIPlayer.bas`, fails
+- **Our results**: 8 of its 9 programs compile, among them those with a SUB and a FUNCTION of one name in a
+  `DECLARE LIBRARY` block (a bug fixed 2026-11-22, `DECISIONS.md`). The one left, `Audio/MIDIPlayer.bas`, fails
   with QB64pe too ("File ../IO/File.bas not found").
 - **Four other projects of the corpus use it, each at another commit**: `vga-font-editor` at `7133ae5`,
   `spaceshooter2k` at `04f1e36`, `particle-life` at `04eeaa9` and `mplayer64` at `21e26d0`. A submodule is how a
@@ -204,7 +205,8 @@ And three conventions stand in for what the language lacks:
 ### 6.3 What a better way needs
 
 - **`$USELIBRARY` and `$INCLUDE` keep working exactly as now.** A program QB64pe 4.7.0 accepts behaves the same
-  (`DECISIONS.md` 2026-11-11).
+  (`DECISIONS.md` 2026-11-11). Beside them, `IMPORT` names a module, behind the extension `MODULES` (user,
+  `DECISIONS.md` 2026-12-06).
 - **Libraries per project, declared and pinned.** For instance a `[dependencies]` table in `qb64rust.toml`, as
   `studies\48` §4.5 and `studies\43` (Tools item 5) suggest:
 
@@ -231,6 +233,8 @@ And three conventions stand in for what the language lacks:
 - **Optional, later: private names.** For instance a `PRIVATE` SUB or variable that the program cannot see, which
   is what Toolbox64's `__` prefix means by convention. Full namespaces would remove prefixes altogether, but
   `studies\48` §4.3 names them the riskiest item, since name resolution holds most of QB64pe's measured behaviors.
+  Modules give both, behind the extension `MODULES`: a module file's names are hidden unless its
+  `EXPORT` list names them, and the program writes them `Module.Name` (`openspec\specs\language\modules\spec.md`).
 - **Optional: unused SUBs left out of the build.** The lint `unused-procedure` already finds them. Leaving them out
   of the C++ would make Steve McNeill's `$LET` tags unnecessary and shorten builds of large libraries such as
   QB64_GJ_LIB.
@@ -244,20 +248,21 @@ And three conventions stand in for what the language lacks:
 
 1. **`[dependencies]` with both kinds, a lock file and `qb64rust fetch`.** No new syntax, no extensions switch. It
    touches only programs whose `qb64rust.toml` declares dependencies. It needs an OpenSpec change (working rule 11:
-   a new mechanism, across the driver, the settings and the extension).
+   a new mechanism, across the driver, the settings and the extension). It is the next change in this area, built
+   after modules (user, `DECISIONS.md` 2026-12-06).
 2. **The editor's part**: completion, hover and an "add library" command.
 3. **One file per library**, behind the extensions switch, and unused SUBs left out.
-4. **Private names**, after the namespaces question of `studies\48` is answered.
+4. **Private names**: built as modules, behind the extension `MODULES`.
 
 ## 7. Questions for the user
 
 1. **The standard library:** moved to `studies\52` §4, question 1 (2026-11-16).
 2. **Others' code:** moved to `studies\52` §4, question 2 (2026-11-16).
-3. **Libraries:** build §6.4 step 1 (dependencies per project, pinned, of both kinds) as the next OpenSpec change in
-   this area?
-4. **The syntax:** keep `$USELIBRARY` and `$INCLUDE` as the ways to name a library, or add a new statement under
-   the extensions switch (for instance `IMPORT json`)? The recommendation is to keep them, since a new word adds a
-   second way to do one thing, and to revisit this with namespaces.
+3. and 4. **Answered** (user, `DECISIONS.md` 2026-12-06), and moved to the archive file. Their answers are part of
+   the design: §6.4 step 1 is the next change, after modules, and `IMPORT` stands beside `$USELIBRARY` and
+   `$INCLUDE` (§6.3).
+
+No question is open.
 
 ## 8. The panel's view
 
@@ -281,5 +286,5 @@ And three conventions stand in for what the language lacks:
 - **A newcomer from Python or JavaScript**: copying folders into the compiler's install folder, or learning git
   submodules, is a surprise; `npm install` and `pip install` taught them otherwise.
 
-**Recommendation:** answer §7. Then propose §6.4 step 1 as an OpenSpec change. The standard library's
+**Recommendation:** propose §6.4 step 1 as an OpenSpec change. The standard library's
 recommendation is in `studies\52` §5.

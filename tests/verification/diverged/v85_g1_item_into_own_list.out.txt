@@ -1,0 +1,7 @@
+list of strings, Insert: 201  0 
+list of records, Add: 201  0 
+list of lists, Add: 201  0 
+map of strings, a new key: 201  0 
+map of records, a new key: 201  0 
+map of lists, a new key: 201  0 
+exit=0

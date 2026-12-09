@@ -1,0 +1,17 @@
+ 2 y
+ 3  0 
+ 8 
+hello Ann
+ 2  2 ca
+pq 1 
+ 2 st
+ 3  7 
+Di 2 Di
+h
+ 3 
+Ed 2 
+Hal Hal!Hal!
+ 5  0 
+ 3  2  1 
+after the loop 0  0 
+exit=0

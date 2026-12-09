@@ -11,7 +11,7 @@ $EXTENSIONS:item[, item]...
 
 ## Behavior
 
-An item is a feature's name (`ENUM`) or a group's (`QB64RUST`, every extension of QB64Rust's own), with `!` before
+An item is a feature's name (`ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`) or a group's (`QB64RUST`, every extension of QB64Rust's own), with `!` before
 it to turn it off: `$EXTENSIONS: QB64RUST, !ENUM`. Letter case is ignored. A file may have several lines, applied in
 order, and the last item that names a feature decides.
 <!-- src: compiler/extensions "The $EXTENSIONS line"; compiler/extensions "Named features and groups" -->
@@ -26,6 +26,8 @@ but what a file declares with one, such as an enum, may be used in every file of
 
 `_ENUM` turns the feature on with its words spelled with an underscore (`_ENUM`, `_ENUMNAME$`, `_ENUMVALID`), and
 leaves the plain words free as names. A program that already uses `enum` as a variable keeps it this way.
+`COLLECTIONS` and `CALLPARENS` reserve no word, so they have no underscore spelling: `_COLLECTIONS` is an
+unknown name.
 <!-- src: compiler/extensions "The plain spelling and the underscore spelling" -->
 
 `qb64rust.toml` may set a default for every file of its folder in an `[extensions]` table; a file's lines go over it
@@ -36,7 +38,7 @@ for each feature they name. `qb64rust --list-extensions` lists the features and 
 
 These are compile errors at the line:
 
-- A name that is no feature and no group: "unknown extension `ENUMS`; the extensions are ENUM, QB64RUST".
+- A name that is no feature and no group: "unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, QB64RUST".
   <!-- src: compiler/extensions "A bad $EXTENSIONS line" -->
 - A line with no item, or an empty item.
   <!-- src: compiler/extensions "A bad $EXTENSIONS line" -->

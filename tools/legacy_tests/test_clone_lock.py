@@ -27,6 +27,8 @@ class Lock(unittest.TestCase):
         self.addCleanup(lambda: [fh.close() for fh in self.held])
 
     def take(self, shared: bool):
+        """Takes the lock, shared or not, and keeps its handle to close at the end; None when
+        another holder excludes it."""
         fh = clone_lock.lock_file(self.path, shared=shared)
         if fh is not None:
             self.held.append(fh)

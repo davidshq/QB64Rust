@@ -69,7 +69,8 @@ words SHALL be `_ENUM`, `_ENUMNAME$` and `_ENUMVALID`, and the plain ones SHALL 
 Each member SHALL have a whole-number value that fits a `LONG`. A member without `=` SHALL have the value 0
 when it is the first member, and else the value of the member before it plus 1. A value after `=` SHALL be
 a constant expression of numbers, operators and the bare names of earlier members of its block. A value
-with a fraction, out of a `LONG`'s range, or of another form SHALL be a compile error; none is rounded.
+with a fraction, out of a `LONG`'s range, or of another form SHALL be a compile error; none is rounded. A
+division by zero, and a whole value too large to compute, SHALL each be reported as such, not as a fraction.
 
 #### Scenario: Counting on after a value
 - **WHEN** a block holds `Red`, `Green`, `Blue = 10`, `Violet`
@@ -90,6 +91,11 @@ with a fraction, out of a `LONG`'s range, or of another form SHALL be a compile 
 #### Scenario: One past the largest value
 - **WHEN** a block holds `None`, `Big = 2147483647` and then `Bigger`
 - **THEN** the compile fails at the line of `Bigger`
+
+#### Scenario: A division by zero, and a value too large
+- **WHEN** a block holds `ByZero = 1 / 0`, and another `Huge = 1E20`
+- **THEN** the first error says "a member's value divides by zero", and the second "a member's value is too
+  large", not that the value is no whole number
 
 ### Requirement: Every value once, and a member for zero
 Two members of one enum SHALL NOT have the same value, and one member SHALL have the value 0, since a new
@@ -364,6 +370,12 @@ places that take one are named in this spec: `CLNG`, `ENUMNAME$` and `PRINT`.
 #### Scenario: A constant of a constant
 - **WHEN** a program holds `CONST Default = Hue.Green`, `CONST Other = Default` and `PRINT ENUMNAME$(Other)`
 - **THEN** the program compiles, `Other` is a value of `Hue`, and the line prints `Green`
+
+#### Scenario: A constant of an enum with a suffix
+- **WHEN** a program holds `CONST Default = Hue.Green`, and a line is `CONST Other = Default%`, `CONST Other% =
+  Default`, `CONST Other% = Hue.Red` or `c = Default%`
+- **THEN** the compile fails with "a constant of an enum has no type suffix", at the name that has the suffix
+  and naming it
 
 ### Requirement: A value of another type is refused
 A value of another enum or a number where an enum is expected, and an enum value where a number or a string

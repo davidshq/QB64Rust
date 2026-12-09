@@ -59,6 +59,10 @@ The array of the graphics form is numeric, static or dynamic, or an array parame
 - Two action words, as `PUT (1, 2), a, PSET XOR`, or `_CLIP` after the action word are a compile error: "this `PUT`
   statement matches none of its forms".
   <!-- src: language/screen-output "Forms of graphics GET and PUT" -->
+- A list or a map (language extension `COLLECTIONS`), or a `TYPE` value with one in it, is a compile error that
+  names the member: "`PUT` of a `TEAM` value: its member `MEMBERS` is a `LIST OF STRING`, which has no bytes to
+  write".
+  <!-- src: language/collections "A collection in a TYPE"; language/collections "What a list or a map is refused for"; tests\frontend\coll_type_member_errors.bas -->
 - A `_BIT` array is a compile error: "`PUT` of a `_BIT` variable".
   <!-- src: language/screen-output "Forms of graphics GET and PUT"; verification\v66_a18_put_bit_array -->
 

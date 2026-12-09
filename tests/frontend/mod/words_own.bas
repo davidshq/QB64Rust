@@ -1,0 +1,9 @@
+$EXTENSIONS:MODULES
+MODULE Words
+EXPORT Tidy
+FUNCTION Tidy$ (s AS STRING)
+    Tidy$ = LEFT$(s, Limit)
+END FUNCTION
+SUB Other
+    Note
+END SUB

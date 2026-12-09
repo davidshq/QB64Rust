@@ -119,6 +119,8 @@ def check_vsix(names, manifest):
 
 
 def main(argv=None):
+    """Checks the release tag with `--tag`, and the .vsix and its license inventory when one is
+    given; prints the problems and returns 1 when there are any."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("vsix", nargs="?", type=pathlib.Path)
     parser.add_argument("--tag")

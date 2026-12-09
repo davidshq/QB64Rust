@@ -62,8 +62,8 @@ SELECT CASE i
         IF i > 4 THEN EXIT SELECT
         PRINT "not printed"
 END SELECT
-Check 0
-Check 2
+CALL Check(0)
+CALL Check(2)
 END
 
 SUB Check (v)

@@ -1,0 +1,5 @@
+
+Syntax error - Reference: Show a AS LONG, b AS LONG
+Caused by (or after):SHOW ( 3 , 4 )
+LINE 5:Show(3, 4)
+exit=1

@@ -1031,6 +1031,41 @@ fn quick_fix_adds_the_extensions_line() {
     assert_eq!(edit["range"]["start"], json!({ "line": 0, "character": 0 }));
     assert_eq!(edit["newText"], "$EXTENSIONS:ENUM\r\n");
     assert_eq!(fixes[0]["diagnostics"][0]["message"], message);
+    // A later `$EXTENSIONS:!ENUM` turns `ENUM` off again: a line at the top would change nothing, so no fix.
+    let off = uri(dir.path(), "off.bas");
+    c.open(&off, "' game\r\n$EXTENSIONS:!ENUM\r\nENUM Hue\r\nRed\r\nEND ENUM\r\n");
+    let params = json!({
+        "textDocument": { "uri": off },
+        "range": range,
+        "context": { "diagnostics": [{ "range": range, "message": message, "source": "qb64rust" }] },
+    });
+    let actions = c.request("textDocument/codeAction", params).response_result.unwrap();
+    assert!(
+        !actions.as_array().unwrap().iter().any(|a| a["kind"] == "quickfix"),
+        "{actions}"
+    );
+    // Another feature turned off leaves the fix: `$EXTENSIONS:!MODULES` does not undo `$EXTENSIONS:ENUM`.
+    let other_off = uri(dir.path(), "other_off.bas");
+    c.open(
+        &other_off,
+        "' game\r\n$EXTENSIONS:!MODULES\r\nENUM Hue\r\nRed\r\nEND ENUM\r\n",
+    );
+    let params = json!({
+        "textDocument": { "uri": other_off },
+        "range": range,
+        "context": { "diagnostics": [{ "range": range, "message": message, "source": "qb64rust" }] },
+    });
+    let actions = c.request("textDocument/codeAction", params).response_result.unwrap();
+    assert_eq!(
+        actions
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|a| a["kind"] == "quickfix")
+            .count(),
+        1,
+        "{actions}"
+    );
     c.shutdown().unwrap();
 }
 

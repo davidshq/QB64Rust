@@ -4,8 +4,9 @@
 2026-12-03 by the OpenSpec change `guide-cookbook`: 28 recipes in `docs\guide\cookbook\`, their programs in
 `tests\guide\recipes\`, checked by `reference.py`. The tutorial, step 2, was built on 2026-12-03 by the OpenSpec
 change `guide-tutorial`: 10 chapters in `docs\guide\tutorial\` to a maze game, their 20 programs in
-`tests\guide\tutorial\`. The topic guides, step 3, are still to do: §9 proposes which ones, and its two
-questions are not answered.
+`tests\guide\tutorial\`. The topic guides, step 3, are not begun: §9 lists them, and guides 1 to 5 and 10 are
+the OpenSpec change `guide-topics`. After it, the tutorial and the cookbook are rewritten for the `next` edition
+where that fits (`STATUS.md`).
 Started 2026-12-03, when the user decided that the language reference
 stays a description of the language, and asked for a study of a separate guide for advice and how-to material
 (`studies\58` §6 question 1).
@@ -20,7 +21,7 @@ programs kept right, and in what order should it be written?
 | `docs\QUICKSTART.md` | Installs the extension or the compiler, then writes, builds, runs, fixes and debugs a first program |
 | `docs\MANUAL.md` | The compiler on its own: its options, projects, the settings file, a game in a browser, warnings, tests, coverage, recorded values, the call stack |
 | `vscode\README.md` | The VS Code extension |
-| `docs\reference\` | One page per word, a chapter per area, the appendices, the two "Coming from" pages and, since 2026-12-03, a glossary of BASIC terms |
+| `docs\reference\` | One page per word, a chapter per area, the appendices, the two "Coming from" pages and a glossary of BASIC terms |
 | `docs\PORTING-PDS.md`, `DIVERGENCES-QB45.md`, `DIVERGENCES-QB64PE.md` | Moving an old program here |
 
 `..\qb64rust-website`'s `build.py` builds the site from these files of a QB64Rust checkout. Nothing is written in
@@ -154,8 +155,10 @@ new to programming).
 
 ## 9. Which topic guides
 
-I wrote this proposal on 2026-12-03. The user asked for it to be recorded and not built yet. Nothing here is
-decided.
+I proposed guides 1 to 6 on 2026-12-03 and guides 7 to 12 on 2026-12-08. The user chose on 2026-12-08
+(`DECISIONS.md`): guides 1 to 5 and 10 are the OpenSpec change `guide-topics`, with guide 8 inside guide 5.
+Guides 6, 7, 9, 11 and 12 wait for a later change. The panel's views, the recommendations and the questions are
+in `archive\59-guide-completed.md`.
 
 The reference already has a chapter per area (`images`, `sound`, `file-io`, `keyboard`, `mouse`, `device-input`,
 `external-libraries` and more), and those give the rules. So a topic guide does not describe an area again. It
@@ -168,39 +171,27 @@ covers something a reader builds that crosses several areas, and holds the advic
 | 2 | Keyboard, mouse and controllers | Which of `INKEY$`, `_KEYHIT` and `_KEYDOWN` to use when, the mouse loop, a game controller, one input layer for all three | Three reference chapters and no page that says which to choose |
 | 3 | Sound and music | Effects against music, playing a sound over itself, volume, `PLAY` in the background, freeing, what differs in a browser | The two sound recipes stop at "play one file" |
 | 4 | Saving and loading data | Text, binary or record files and when to use each, a save-game format, a settings file, a missing or damaged file | The home for the B, G, R, A byte-order advice |
-| 5 | Growing a program | SUBs and types as a program grows, `$INCLUDE`, `OPTION _EXPLICIT`, a project file, lints, tests | Nothing stands between the tutorial's one-file game and `MANUAL.md` |
-| 6 | Putting a game in a browser | From a working desktop game to a page: what to change in the loop, files, sound and keys | Only this compiler has it. `MANUAL.md` gives the options but not the way through |
+| 5 | Growing a program | SUBs and types as a program grows, `$INCLUDE`, `OPTION _EXPLICIT`, the project file and its `edition = "next"`, modules (guide 8), lints, tests | Nothing stands between the tutorial's one-file game and `MANUAL.md` |
+| 6 | Putting a game in a browser | What to change in a desktop game's loop, files, sound and keys. Installing, building, `qb64rust serve` and the hosts are in `MANUAL.md` ("A game in a browser") and the chapter `wasm-target.md` | Only this compiler has it. Those pages give the steps but not the changes to the game |
+| 7 | Lists and maps | Which of an array, a list and a map to use, items in square brackets, `FOR EACH`, a list is copied on assignment, counting words | The chapter `collections.md` gives the rules, and no page says when to choose which |
+| 8 | Splitting a program into modules | When a file should be a module, what to export, the ways to import, moving an `$INCLUDE` file to a module. Part of guide 5 | Civil War Strategy's trial is a worked case |
+| 9 | Moving a program to the `next` edition | What `next` turns on, declaring every variable, the fixes that change what a program does, keeping a name that an extension takes | A new project gets `next`, and an old program fails at each undeclared variable |
+| 10 | Finding a bug | The debugger in VS Code, recording the values of variables, the call stack of a run-time error, lints, tests, which lines ran | `QUICKSTART.md` and `MANUAL.md` describe each tool alone. No page starts from a program that goes wrong |
+| 11 | Building a bigger game | A title screen, play and game over as states, movement by time and not by frame, collisions, a tile map that scrolls | It crosses guides 1 to 4. The tutorial's game moves a tile per key and has no clock |
+| 12 | Text screens | Menus, boxes and forms in `SCREEN 0` | For people who grew up on BASIC |
 
-Left out or held back:
+How the guides are written (user, 2026-12-08): each teaches with small programs that stand alone, and the
+guides on pictures, saving, growing a program and finding a bug end with a section that applies the idea to Gem
+Hunt. The programs are written for the `next` edition and are not recorded with QB64pe first; this replaces
+§4's "recorded with `qb64pe.exe`" for new programs. They use modules and the other new features, and call a SUB
+as `Show(3, 4)` (the extension `CALLPARENS`). The rule for a reviewed recording is design 4 of `guide-topics`.
 
-- **Libraries and calling C**: wait. Three open questions in `STATUS.md` (libraries per project, a standard
-  library, libraries of other languages) would change what it says.
-- **Text screens** (menus, boxes and forms in `SCREEN 0`): a possible seventh guide, for people who grew up on
-  BASIC. Built only if the user wants it.
+Left out or waiting:
+
+- **Libraries, dependencies and calling C**: until dependencies per project are built (the `[dependencies]`
+  table and `qb64rust fetch`).
+- **Text and Unicode**: after the three stages of Unicode strings (`studies\62` §7), which change what it says.
 - **Moving an old program here**: `PORTING-PDS.md` and the two "Coming from" pages already cover it.
+- **The network**: its programs run only in the suites VM, and few readers need it.
 - **The QB64pe wiki's Windows subjects** (the registry, printer settings, e-mail, an SQL client, screen savers,
   icons): a small audience, Windows only, and they cannot be run as tests.
-
-The panel, with the roles of §7:
-
-- **Pragmatic engineer.** Build guides 1 to 4 first. They are what a game maker meets right after the tutorial.
-- **QB64 engineer.** Guides 1 and 2 are the questions people ask. Hardware images go in guide 1 only as a short
-  closing section.
-- **Compiler/languages engineer.** A fact a guide needs and the reference lacks goes into the reference first
-  (§3). Guide 2 will likely find some.
-- **Rust engineer.** No Rust is needed.
-- **Test engineer.** Guides 1, 2, 3 and 6 need a window, a device or a browser. Keep each to two or three
-  programs, compared by their screen where possible, and mark the rest as shown but not run (§4).
-- **Technical writer.** Each guide opens with what the reader will build and ends with links to the reference
-  chapters. One page each.
-- **Teacher of beginners.** Continue Gem Hunt in guides 1 to 4: pictures for its tiles, a sound for a gem, a
-  saved game. A reader who finished the tutorial then has a next step.
-
-**Recommended:** guides 1 to 5 as one OpenSpec change, guide 6 after it, and the libraries guide when its
-questions are answered.
-
-Questions for the user:
-
-1. Is this the list? Should text screens be added, or anything dropped?
-2. Should guides 1 to 4 continue Gem Hunt, or each use small programs of its own? Continuing gives a tutorial
-   reader a next step. A reader who skipped the tutorial would have to learn the game first.

@@ -223,3 +223,16 @@ same report as JSON and `--var <name>` for the entries of one name.
 #### Scenario: Records of another program
 - **WHEN** a record names a source whose text differs from the one the tool reads
 - **THEN** the tool stops with a message naming the file, and reports nothing
+
+### Requirement: A list or a map
+A value-trace build SHALL record a store into an item of a list or map, when the item is a number or a `STRING`,
+under one entry for all the items, named after the list with `[]` (`NAMES[]`). After each statement that changes
+a list or map (an operation, a copy of the whole list, a call it is passed to, a copy of a record that holds one) it
+SHALL record the count under an entry of type `LONG` named after the list with `.COUNT`. An operation SHALL also be
+counted as an `untraced` line with its name. A store into a place inside an item, and an item passed by reference,
+SHALL be counted as an `untraced` line `item`. The list and counter a `FOR EACH` makes SHALL have no entry.
+
+#### Scenario: Items and a count
+- **WHEN** `names` is a `LIST OF STRING`, `names.Add "a"` and `names.Add "b"` run, then `names[1] = "c"`
+- **THEN** the entry `NAMES.COUNT` holds 1 and 2, the entry `NAMES[]` holds `"c"`, and two `untraced` lines `ADD`
+  name `NAMES`

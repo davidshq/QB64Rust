@@ -5,15 +5,22 @@
 /// What a type is, as its text in the symbol file spells it.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Kind {
-    Integer { size: u64, signed: bool },
+    Integer {
+        size: u64,
+        signed: bool,
+    },
     Single,
     Double,
     Float,
-    Offset { signed: bool },
+    Offset {
+        signed: bool,
+    },
     String,
     Fixed(u64),
     Bit,
     Mem,
+    /// A `LIST OF …` or `MAP OF … TO …`: shown by its count, with no children.
+    Collection,
     User(String),
 }
 
@@ -40,6 +47,7 @@ impl Kind {
             "STRING" => Kind::String,
             "_MEM" => Kind::Mem,
             r if r == "_BIT" || r.starts_with("_BIT ") || r.starts_with("_BIT*") => Kind::Bit,
+            r if r.starts_with("LIST OF ") || r.starts_with("MAP OF ") => Kind::Collection,
             r => match r.strip_prefix("STRING").map(str::trim_start) {
                 Some(n) if n.starts_with('*') => n[1..].trim().parse().map_or(Kind::User(ty.into()), Kind::Fixed),
                 _ => Kind::User(ty.to_string()),
@@ -56,7 +64,7 @@ impl Kind {
             Kind::Double | Kind::Offset { .. } => Some(8),
             Kind::Float => Some(16),
             Kind::Fixed(n) => Some(*n),
-            Kind::String | Kind::Bit | Kind::Mem | Kind::User(_) => None,
+            Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::User(_) => None,
         }
     }
 
@@ -266,7 +274,7 @@ pub fn show(kind: &Kind, bytes: &[u8], radix: Radix) -> Option<String> {
         Kind::Double => show_double(bytes),
         Kind::Float => show_float80(bytes),
         Kind::Fixed(n) => show_string(&bytes[..usize::try_from(*n).ok()?]),
-        Kind::String | Kind::Bit | Kind::Mem | Kind::User(_) => return None,
+        Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::User(_) => return None,
     })
 }
 
@@ -365,6 +373,8 @@ mod tests {
         assert_eq!(Kind::of("_UNSIGNED _BIT"), Kind::Bit);
         assert_eq!(Kind::of("_MEM"), Kind::Mem);
         assert_eq!(Kind::of("PT"), Kind::User("PT".into()));
+        assert_eq!(Kind::of("LIST OF STRING"), Kind::Collection);
+        assert_eq!(Kind::of("MAP OF STRING TO LIST OF LONG"), Kind::Collection);
         assert_eq!(Kind::of("_UNSIGNED _OFFSET"), Kind::Offset { signed: false });
     }
 

@@ -436,7 +436,10 @@ pub fn show_bytes(bytes: &[u8]) -> String {
 
 /// A procedure's name as a call stack shows it, the same in a runtime error's message and in the debugger:
 /// `SUB show` or `FUNCTION twice&`, the name as its header line `line` declares it. When the line does not start
-/// with the keyword, or is not known, the name is `name` (the compiler's: upper case, no suffix).
+/// with the keyword, or is not known, the name is `name` (the compiler's: upper case, no suffix). A module's
+/// procedure has more parts in `name` than in its header (`Words.TIDY` for `FUNCTION Tidy$`): the parts in front
+/// are taken from `name`, which spells the module as its `MODULE` line does (`FUNCTION Words.Tidy$`; OpenSpec
+/// change `modules`, design D4).
 pub fn declared_procedure_name(function: bool, name: &str, line: Option<&str>) -> String {
     let keyword = if function { "FUNCTION" } else { "SUB" };
     let declared = line.and_then(|text| {
@@ -452,7 +455,17 @@ pub fn declared_procedure_name(function: bool, name: &str, line: Option<&str>) -
             .collect();
         (!name.is_empty()).then_some(name)
     });
-    format!("{keyword} {}", declared.unwrap_or_else(|| name.to_string()))
+    let shown = match declared {
+        Some(d) => {
+            let extra = name.split('.').count().saturating_sub(d.split('.').count());
+            match name.match_indices('.').nth(extra.wrapping_sub(1)) {
+                Some((dot, _)) if extra > 0 => format!("{}{d}", &name[..=dot]),
+                _ => d,
+            }
+        }
+        None => name.to_string(),
+    };
+    format!("{keyword} {shown}")
 }
 
 /// A JSON string: `s` quoted, with `"`, `\` and the control characters escaped (the debug symbol file, the JSON
@@ -483,6 +496,13 @@ mod tests {
         assert_eq!(name(false, "TWICE", None), "SUB TWICE");
         assert_eq!(name(false, "TWICE", Some("DECLARE SUB twice")), "SUB TWICE");
         assert_eq!(name(true, "TWICE", Some("FUNCTION twice& (n&)")), "FUNCTION twice&");
+        // A module's procedure: its module's name as the `MODULE` line spells it, then the header's.
+        assert_eq!(
+            name(true, "Words.TIDY", Some("FUNCTION Tidy$ (s$)")),
+            "FUNCTION Words.Tidy$"
+        );
+        assert_eq!(name(false, "Words.A.B", Some("SUB a.b")), "SUB Words.a.b");
+        assert_eq!(name(false, "A.B", Some("SUB a.b")), "SUB a.b");
     }
 
     /// Only the lint warnings `off` names go; a warning without a code and the errors stay, with their count.

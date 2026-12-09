@@ -62,6 +62,7 @@ fn fuzz_dictionary() -> String {
         ]);
     }
     words.extend(["EACH", "ENUMNAME$", "ENUMVALID"].map(str::to_string));
+    words.extend(["MODULE", "EXPORT", "IMPORT", "_MODULE", "_EXPORT", "_IMPORT", "FROM"].map(str::to_string));
     words.retain(|w| !w.is_empty());
     words.sort();
     words.dedup();

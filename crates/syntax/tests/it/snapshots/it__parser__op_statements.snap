@@ -1,0 +1,139 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:COLLECTIONS\\ngrid[0].Add 5\\nrows(1).Add 5\\ngrid[1].Insert (0), 5\\ngrid.Add [1, 2]\\n\\\n         grid[0].Clear\\nt(1).m[0].Add 5\\na(1).b(2) = 3\\n\")"
+---
+SourceFile 0..134
+  MetaStmt 0..23
+    Metacommand $EXTENSIONS:COLLECTIONS
+  Newline \x0A
+  OpStmt 24..37
+    FieldExpr 24..35
+      ItemExpr 24..31
+        NameRef 24..28
+          Ident grid
+        LBracket [
+        Literal 29..30
+          Number 0
+        RBracket ]
+      Dot .
+      Ident Add
+    Whitespace  
+    ArgList 36..37
+      Literal 36..37
+        Number 5
+  Newline \x0A
+  OpStmt 38..51
+    FieldExpr 38..49
+      CallExpr 38..45
+        NameRef 38..42
+          Ident rows
+        ArgList 42..45
+          LParen (
+          Literal 43..44
+            Number 1
+          RParen )
+      Dot .
+      Ident Add
+    Whitespace  
+    ArgList 50..51
+      Literal 50..51
+        Number 5
+  Newline \x0A
+  OpStmt 52..73
+    FieldExpr 52..66
+      ItemExpr 52..59
+        NameRef 52..56
+          Ident grid
+        LBracket [
+        Literal 57..58
+          Number 1
+        RBracket ]
+      Dot .
+      Ident Insert
+    Whitespace  
+    ArgList 67..73
+      ParenExpr 67..70
+        LParen (
+        Literal 68..69
+          Number 0
+        RParen )
+      Comma ,
+      Whitespace  
+      Literal 72..73
+        Number 5
+  Newline \x0A
+  CallStmt 74..89
+    NameRef 74..82
+      Ident grid.Add
+    Whitespace  
+    ArgList 83..89
+      ListLit 83..89
+        LBracket [
+        Literal 84..85
+          Number 1
+        Comma ,
+        Whitespace  
+        Literal 87..88
+          Number 2
+        RBracket ]
+  Newline \x0A
+  OpStmt 90..103
+    FieldExpr 90..103
+      ItemExpr 90..97
+        NameRef 90..94
+          Ident grid
+        LBracket [
+        Literal 95..96
+          Number 0
+        RBracket ]
+      Dot .
+      Ident Clear
+  Newline \x0A
+  OpStmt 104..119
+    FieldExpr 104..117
+      ItemExpr 104..113
+        FieldExpr 104..110
+          CallExpr 104..108
+            NameRef 104..105
+              Ident t
+            ArgList 105..108
+              LParen (
+              Literal 106..107
+                Number 1
+              RParen )
+          Dot .
+          Ident m
+        LBracket [
+        Literal 111..112
+          Number 0
+        RBracket ]
+      Dot .
+      Ident Add
+    Whitespace  
+    ArgList 118..119
+      Literal 118..119
+        Number 5
+  Newline \x0A
+  AssignStmt 120..133
+    FieldExpr 120..129
+      CallExpr 120..124
+        NameRef 120..121
+          Ident a
+        ArgList 121..124
+          LParen (
+          Literal 122..123
+            Number 1
+          RParen )
+      Dot .
+      Ident b
+      ArgList 126..129
+        LParen (
+        Literal 127..128
+          Number 2
+        RParen )
+    Whitespace  
+    Eq =
+    Whitespace  
+    Literal 132..133
+      Number 3
+  Newline \x0A

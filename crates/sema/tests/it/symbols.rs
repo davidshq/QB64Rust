@@ -188,6 +188,8 @@ fn declared_symbols() {
                 SymbolKind::Member(t, m) => format!("Member {}", p.user_type(t).members[m.0 as usize].name),
                 SymbolKind::Enum(e) => format!("Enum {}", p.enum_of(e).name),
                 SymbolKind::EnumMember(e, m) => format!("EnumMember {}", p.enum_of(e).members[m as usize].name),
+                SymbolKind::Module(i) => format!("Module {}", p.module_names[i as usize].name),
+                SymbolKind::CollOp(op, _) => format!("CollOp {op:?}"),
             };
             let how = if p.symbols.is_declared(id) {
                 "declared"

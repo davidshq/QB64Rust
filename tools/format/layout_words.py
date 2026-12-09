@@ -85,6 +85,7 @@ def strip_comment(line: str) -> str:
 
 
 def read_sources(clone: Path) -> list[tuple[str, str]]:
+    """The path and text of each .bas, .bi and .bm file under the clone's source/ folder."""
     source = clone / "source"
     if not source.is_dir():
         raise WordsError(f"no QB64pe sources at {source}")
@@ -93,6 +94,7 @@ def read_sources(clone: Path) -> list[tuple[str, str]]:
 
 
 def render(table: dict[str, str]) -> str:
+    """The Rust file of the table of keyword spellings."""
     rows = "".join(f'    ("{k}", "{v}"),\n' for k, v in sorted(table.items()))
     return (
         "//! The keyword spellings of QB64pe's layout: every word of an `SCase$(\"...\")` or `SCase2$(\"...\")`\n"
@@ -106,6 +108,8 @@ def render(table: dict[str, str]) -> str:
 
 
 def main() -> int:
+    """Writes the table of keyword spellings from the clone's sources, or with `--check` exits 1
+    when it would change."""
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--check", action="store_true", help="compare, write nothing")
     ap.add_argument("--clone", type=Path, default=CLONE, help="the QB64pe reference clone (default: %(default)s)")

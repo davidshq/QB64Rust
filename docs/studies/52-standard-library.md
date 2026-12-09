@@ -6,8 +6,10 @@ perhaps to a standard library? Most modern languages have standard libraries rig
 
 It lists what QB64 programs need and the language does not give them (§2), and the ways to provide it (§3).
 `studies\50` keeps the four library collections themselves (§1–§3 there) and the better way to use libraries
-(§6 there). It is a review, so it stays active until the user has answered §4 (`CLAUDE.md` working rule 7).
-Nothing here is decided.
+(§6 there). It is a review. The user answered §4 on 2026-12-06
+(`DECISIONS.md`): the standard library is a set of modules shipped with the compiler and written fresh, so it
+does not compile with QB64pe, and process capture is a module's function. Others' libraries are fetched as a
+project's dependencies only. It stays active until the library is begun.
 
 **Sources.**
 - **The four collections**, as `studies\50` §1–§3 describes them: the QB64-PE Libraries Pack, a740g's Toolbox64,
@@ -33,7 +35,7 @@ the same gaps.
 | Need | Where it is today | Does QB64Rust have it? | Verdict |
 |---|---|---|---|
 | Run a command and capture its stdout, stderr and exit code | Pack: SpriggsySpriggs/PipeCom (Windows and POSIX) | No. `SHELL` cannot capture output, and on Windows it opens a console window (`CLAUDE.md` working rule 6 has the cost of that) | **Standard** |
-| Lists, maps, sets, queues, stacks | Pack: a740g/QBDS. Toolbox64: `DS/HashTable` (over C++ `unordered_map`). GJ_LIB: `ARR`, `DICT` | No. Arrays and `REDIM _PRESERVE` only. `studies\48` §4.2 plans lists and maps in the language | **Standard**, as a language feature |
+| Lists, maps, sets, queues, stacks | Pack: a740g/QBDS. Toolbox64: `DS/HashTable` (over C++ `unordered_map`). GJ_LIB: `ARR`, `DICT` | Lists and maps, yes: `LIST OF` and `MAP OF`, behind the extension `COLLECTIONS`. No sets, queues or stacks | **Standard**, as a language feature; lists and maps built |
 | JSON parse and write | Pack: MattKilgore/QB64pe-Json | No | **Standard** |
 | Dates and times: parts, formatting, timestamps | Pack: RhoSigma/QB-Time (`strftime`). Steve's Toolbox: Date Library | `DATE$`, `TIME$` and `TIMER` only | **Standard** |
 | Formatting numbers and text | Pack: RhoSigma/QB-StdIo (`printf`). Toolbox64: `Core/String` | `PRINT USING`. `studies\48` §4.2 plans string interpolation | **Standard**, as formatting |
@@ -41,7 +43,7 @@ the same gaps.
 | Command-line arguments by name | Toolbox64: `CLI/Args` | `COMMAND$` and `_COMMANDCOUNT`, with no option parsing | **Standard** |
 | File paths: name, folder, extension | Toolbox64: `FS/Pathname` | No | **Standard** |
 | Read or write a whole file at once | Toolbox64: `IO/File` | No | **Standard** |
-| Sorting | Toolbox64: `Algo/Sort` | No | **Standard** |
+| Sorting | Toolbox64: `Algo/Sort` | Partly: `list.Sort` on a list of numbers, strings or enum values (`COLLECTIONS`); nothing for arrays | **Standard** |
 | SHA-256 | Pack: RhoSigma/Sha2-Hash | `_MD5$`, `_CRC32` and `_ADLER32`, but no SHA | **Standard** |
 | INI files | Pack: FellippeHeitor/IniManager. Toolbox64: `Config/Ini` | No | **Standard**, maybe |
 | A debug print of any value | GJ_LIB: `DUMP` | The debugger (M5), not a print | Maybe |
@@ -75,13 +77,18 @@ the same gaps.
 These can be combined: option 1 for lists, maps and process capture; option 2 for the rest; option 3 for what
 others have and we do not write. Option 3 would use the dependencies per project of `studies\50` §6.
 
+**The form chosen** (user, `DECISIONS.md` 2026-12-06):
+- The standard library is a set of modules (`IMPORT`, the extension `MODULES`), shipped with the compiler. It is
+  option 2 in module form, and it need not compile with QB64pe.
+- Process capture is a function of one of these modules, not a built-in word.
+- Lists and maps are the one part built into the language, as the extension `COLLECTIONS`.
+- Everything in it is written fresh here. Others' libraries are not shipped in a release or adapted into it.
+  They are fetched only when a project's `[dependencies]` names them (`studies\50` §6.4 step 1).
+
 ## 4. Questions for the user
 
-1. **The standard library:** should QB64Rust have one, and in which of §3's forms? The recommendation is all three
-   in combination: built-in words for process capture, lists and maps; our own BASIC library for JSON, INI files,
-   dates, strings, paths, arguments and sorting; others' libraries fetched for the rest.
-2. **Others' code:** may QB64Rust ship or fetch libraries of these collections (MIT, MIT-0 and public domain), or
-   should everything in a standard library be written fresh? `CLAUDE.md` working rule 3 covers none of them.
+None is open. The two questions are in `archive\52-standard-library-completed.md`; their answers are §3's form
+chosen.
 
 ## 5. The panel's view
 
@@ -95,5 +102,5 @@ others have and we do not write. Option 3 would use the dependencies per project
 - **A newcomer from Python or JavaScript**, added because a standard library is mostly for them: JSON, maps,
   string helpers and process capture are what they look for in the first week.
 
-**Recommendation:** answer §4. Then add one `SOMEDAY.md` row for each standard item of §2 (process capture first,
-among the extension words).
+**Recommendation:** add one `SOMEDAY.md` row for each standard item of §2, as a module of the standard library,
+process capture first.

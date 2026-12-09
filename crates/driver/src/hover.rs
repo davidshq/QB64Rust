@@ -41,7 +41,11 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 enums.insert(e, i);
                 enum_names.insert(e, text(s.def));
             }
-            SymbolKind::Label(_) | SymbolKind::Const(_) | SymbolKind::EnumMember(..) => {}
+            SymbolKind::Label(_)
+            | SymbolKind::Const(_)
+            | SymbolKind::EnumMember(..)
+            | SymbolKind::Module(_)
+            | SymbolKind::CollOp(..) => {}
         }
     }
     let enum_name = |e: EnumId| enum_names.get(&e).cloned().unwrap_or_else(|| p.enum_of(e).name.clone());
@@ -83,15 +87,27 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
             _ => None,
         })
         .collect();
+    // The module of each module file, by its `MODULE` line (OpenSpec change `modules`): a name declared there
+    // belongs to that module, not to the main module.
+    let module_files: HashMap<FileId, String> = p
+        .module_names
+        .iter()
+        .filter(|n| !n.alias)
+        .map(|n| (n.file, format!("module `{}`", n.name)))
+        .collect();
     for (_, s) in p.symbols.iter() {
         let name = text(s.def);
+        let module = module_files
+            .get(&s.def.file)
+            .filter(|_| !matches!(s.kind, SymbolKind::Module(_)));
+        let main_module = module.cloned().unwrap_or_else(|| "the main module".to_string());
         let (kind, detail, scope, shared, user_type) = match s.kind {
             SymbolKind::Var(v) => {
                 let var = p.var(v);
                 let shape = if var.is_array() { "()" } else { "" };
                 let (scope, place) = match var.storage {
-                    Storage::Main if p.shared.contains(&v) => (None, "Shared by the main module.".to_string()),
-                    Storage::Main => (None, "In the main module.".to_string()),
+                    Storage::Main if p.shared.contains(&v) => (None, format!("Shared by {main_module}.")),
+                    Storage::Main => (None, format!("In {main_module}.")),
                     Storage::Static(q) => (Some(q), format!("Static in {}.", in_proc(q))),
                     Storage::Local(q) => (Some(q), format!("Local to {}.", in_proc(q))),
                     Storage::Param(q) => (Some(q), format!("Parameter of {}.", in_proc(q))),
@@ -108,7 +124,10 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 )
             }
             SymbolKind::Proc(q) => {
-                let detail = format!("```qb64\n{}\n```", header(p, q, &name, &vars, &ty_name));
+                let mut detail = format!("```qb64\n{}\n```", header(p, q, &name, &vars, &ty_name));
+                if let Some(m) = module {
+                    write!(detail, "\nIn {m}.").unwrap();
+                }
                 (EntryKind::Procedure, detail, None, false, None)
             }
             SymbolKind::Label(l) => {
@@ -118,7 +137,7 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 } else {
                     ("Label", ":")
                 };
-                let place = label.proc.map_or("the main module".to_string(), in_proc);
+                let place = label.proc.map_or(main_module, in_proc);
                 let detail = format!("```qb64\n{name}{colon}\n```\n{what} in {place}.");
                 (EntryKind::Label, detail, label.proc.map(|q| q.0 as usize), false, None)
             }
@@ -131,7 +150,7 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                     Value::Float(r, _) => r.lo.to_g19(),
                     Value::Str(b) => format!("\"{}\"", show_bytes(b)),
                 };
-                let place = c.proc.map_or("the main module".to_string(), in_proc);
+                let place = c.proc.map_or(main_module, in_proc);
                 let detail = format!(
                     "```qb64\nCONST {name} = {value}\n```\nConstant, `{}`, in {place}.",
                     c.ty.qb_name()
@@ -182,6 +201,47 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 );
                 (EntryKind::EnumMember, detail, None, false, enums.get(&e).copied())
             }
+            // Spec `editor/language-server`, "Modules in hover, definition and references": a module's file and its
+            // exports (OpenSpec change `modules`).
+            SymbolKind::Module(i) => {
+                let n = &p.module_names[i as usize];
+                let path = &map.file(n.file).name;
+                let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+                let line = if n.alias {
+                    format!("IMPORT {} AS {name}", n.module)
+                } else {
+                    format!("MODULE {name}")
+                };
+                let exports: Vec<String> = n.exports.iter().map(|e| format!("`{e}`")).collect();
+                let exports = if exports.is_empty() {
+                    "It exports nothing.".to_string()
+                } else {
+                    format!("It exports {}.", exports.join(", "))
+                };
+                let detail = format!("```qb64\n{line}\n```\nThe module of `{file}`. {exports}");
+                (EntryKind::Module, detail, None, false, None)
+            }
+            // Its form with the types of the place's items and keys, and what it does (spec `editor/language-server`,
+            // "Collections in hover").
+            SymbolKind::CollOp(op, ty) => {
+                use qb64rust_builtins::collections::{Owner, find_op, op_name};
+                let (owner, key, item) = match ty {
+                    Ty::List(id) => (Owner::List, None, p.list_item(id)),
+                    Ty::Map(id) => {
+                        let (k, v) = p.map_types(id);
+                        (Owner::Map, Some(k), v)
+                    }
+                    _ => unreachable!("an operation's place is a list or a map"),
+                };
+                let row = find_op(owner, op_name(op)).expect("each operation has a row of its owner");
+                let typed = |word: &str, t: Ty| format!("{word} AS {}", ty_name(t));
+                let mut form = row.form.replacen("value", &typed("value", item), 1);
+                if let Some(k) = key {
+                    form = form.replacen("key", &typed("key", k), 1);
+                }
+                let detail = format!("```qb64\n{form}\n```\n{}", row.doc);
+                (EntryKind::Operation, detail, None, false, None)
+            }
         };
         let ty = match s.kind {
             SymbolKind::Var(v) => {
@@ -201,7 +261,11 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 }
             }
             SymbolKind::EnumMember(e, _) => enum_name(e),
-            SymbolKind::Label(_) | SymbolKind::Type(_) | SymbolKind::Enum(_) => String::new(),
+            SymbolKind::Label(_)
+            | SymbolKind::Type(_)
+            | SymbolKind::Enum(_)
+            | SymbolKind::Module(_)
+            | SymbolKind::CollOp(..) => String::new(),
         };
         entries.push(Entry {
             kind,
@@ -245,6 +309,38 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
         .filter_map(|(v, dims)| Some((*var_entries.get(v)?, *enums.get(&(*dims.first()?)?)?)))
         .collect();
     index.enum_arrays.sort_unstable();
+    // Each module's name and alias, with the entries of the names its `EXPORT` lines give (design D10 of `modules`).
+    for (i, (_, s)) in p.symbols.iter().enumerate() {
+        let SymbolKind::Module(m) = s.kind else {
+            continue;
+        };
+        let n = &p.module_names[m as usize];
+        let exported: Vec<String> = n.exports.iter().map(|e| e.to_ascii_uppercase()).collect();
+        let exports = index
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| {
+                let top = match e.kind {
+                    EntryKind::Procedure | EntryKind::Type | EntryKind::Enum => true,
+                    EntryKind::Variable | EntryKind::Constant => e.scope.is_none(),
+                    _ => false,
+                };
+                let bare = e
+                    .name
+                    .split(['$', '%', '&', '!', '#', '~', '`'])
+                    .next()
+                    .unwrap_or_default();
+                top && e.def.file == n.file && exported.contains(&bare.to_ascii_uppercase())
+            })
+            .map(|(j, _)| j)
+            .collect();
+        index.modules.push(qb64rust_lsp::index::ModuleEntry {
+            entry: i,
+            file: n.file,
+            exports,
+        });
+    }
     index
 }
 

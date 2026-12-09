@@ -34,6 +34,10 @@ An element whose index is out of range raises error 9. After it, the exchange is
 element, as in QB64pe.
 <!-- src: language/builtin-statements "SWAP" -->
 
+With the language extension `COLLECTIONS`, two lists of the same type may be swapped: each then holds the other's
+items ([`LIST`](list.md)). A list's item cannot be swapped; assign it through a variable instead.
+<!-- src: language/collections "What a list or a map is refused for"; language/collections "An item is not every statement's target"; verification\v85_d8_list_values -->
+
 ## Errors
 
 These are compile errors:

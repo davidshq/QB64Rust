@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+module_two_lines_errors.bas:4:1: error: `module_two_lines_errors.bas` is a module, not a program: a program `IMPORT`s it, and that program is built
+module_two_lines_errors.bas:5:1: error: a file is one module: it has a `MODULE` line already, at line 4

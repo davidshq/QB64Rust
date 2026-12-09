@@ -405,7 +405,7 @@ impl Emitter<'_> {
                 );
                 let copy = |new_at: &str, old_at: &str| -> Vec<String> {
                     let at = |block: &str, i: &str, offset| format!("((char*)({block})+{i}*{size}+{offset})");
-                    if self.owns_desc(t) {
+                    if self.owns_desc(t) || matches!(t, qb64rust_ir::collection_types!()) {
                         let text = self.clone_value(t, &at(new, new_at, 0), &at(old, old_at, 0));
                         return text.lines().map(str::to_string).collect();
                     }
@@ -594,7 +594,9 @@ impl Emitter<'_> {
             out.push(each.into());
             self.copy_owner(t, &at("dst"), &at("src"), None, out);
             out.push("}".into());
-        } else if self.holds_strings(t) {
+        } else if self.holds_strings(t) || matches!(t, qb64rust_ir::collection_types!()) {
+            // A list or a map: each element a copy of its own (spec `language/collections`, "An array of
+            // collections").
             out.push(each.into());
             push_lines(out, &self.clone_value(t, &at("dst"), &at("src")));
             out.push("}".into());
@@ -605,6 +607,7 @@ impl Emitter<'_> {
                 Ty::Bit { width, .. } => format!("({width}/8+1)"),
                 Ty::FixedStr(_) => size.to_string(),
                 numeric_value_types!() | Ty::Enum(_) | Ty::Str | Ty::User(_) => format!("({size})"),
+                qb64rust_ir::collection_types!() => unreachable!("an array of lists or maps is copied above"),
             };
             out.push(format!(
                 "if (whole_arr_total>(18446744073709551615ull/(uint64){element})) error(257);"

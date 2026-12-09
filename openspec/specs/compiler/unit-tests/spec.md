@@ -49,6 +49,16 @@ test file's folder.
 - **WHEN** `qb64rust.toml` beside the test file turns `resume-after-block` on
 - **THEN** the test program is built with that fix on, as `qb64rust -x` of the test file would be
 
+#### Scenario: A test file imports modules
+- **WHEN** `qb64rust.toml` beside a test file turns `modules` on, and the test file starts with `IMPORT Words` and
+  `IMPORT Tidy FROM Words`, and a file it includes calls `Tidy$`
+- **THEN** the test file builds and its tests run, as `qb64rust -x` of the test file would build it: the `IMPORT`
+  lines at the head of the test file are the program's imports, and cover the files the test file includes
+
+#### Scenario: An error in an import line
+- **WHEN** line 3 of a test file is `   IMPORT Nope FROM Words`, and `Words` exports no `Nope`
+- **THEN** every test of that file is a build error, with the diagnostic naming the test file, line 3 and column 11
+
 #### Scenario: A compile error
 - **WHEN** a test file has a compile error on its line 4
 - **THEN** every test of that file is reported as a build error, with the diagnostic naming the test file and line

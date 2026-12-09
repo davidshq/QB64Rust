@@ -1551,6 +1551,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "export": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
  "field": {
   "programs": 14,
   "ok": 14,
@@ -1634,6 +1640,12 @@
   "rejected": []
  },
  "imp": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "import": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],
@@ -1743,6 +1755,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "list": {
+  "programs": 2,
+  "ok": 2,
+  "unsupported": [],
+  "rejected": []
+ },
  "loc": {
   "programs": 4,
   "ok": 4,
@@ -1792,6 +1810,12 @@
   "rejected": []
  },
  "ltrim-str": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "map": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],
@@ -1970,6 +1994,12 @@
   "rejected": []
  },
  "mod": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "module": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],

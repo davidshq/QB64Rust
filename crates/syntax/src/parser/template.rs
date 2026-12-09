@@ -266,7 +266,7 @@ impl Parser<'_, '_> {
             }
             n = match self.nth(n)? {
                 Number | StringLit => n + 1,
-                LParen => self.skip_parens(n)?,
+                LParen | LBracket => self.skip_parens(n)?,
                 Ident if !self.ends_at(n) && !super::expr::reserved_in_expr(self, n) => {
                     if self.nth(n + 1) == Some(LParen) {
                         self.skip_parens(n + 1)?
@@ -276,10 +276,18 @@ impl Parser<'_, '_> {
                 }
                 _ => return None,
             };
-            while self.nth(n) == Some(Dot) && self.nth(n + 1) == Some(Ident) {
-                n += 2;
-                if self.nth(n) == Some(LParen) {
+            // Members and items, in any order (`p.v(1)`, `names[0]`, `people[2].name`; design D5 of
+            // `lists-and-maps`): the expression parser reads the brackets, and refuses them where the feature is off.
+            loop {
+                if self.nth(n) == Some(LBracket) {
                     n = self.skip_parens(n)?;
+                } else if self.nth(n) == Some(Dot) && self.nth(n + 1) == Some(Ident) {
+                    n += 2;
+                    if self.nth(n) == Some(LParen) {
+                        n = self.skip_parens(n)?;
+                    }
+                } else {
+                    break;
                 }
             }
             if !super::expr::binary_at(self, n) {

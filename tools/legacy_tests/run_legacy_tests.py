@@ -893,6 +893,8 @@ class CompilerCopies:
     copies, or remake them under the first."""
 
     def __init__(self, qb_root: Path, folder: Path, count: int, wait: bool):
+        """Takes the folder's lock and makes the `count` copies, or keeps those that match the
+        clone. Raises CopiesInUse when another run holds the folder."""
         self._lock = lock_folder(
             folder, wait, f"waiting for another run to leave the copies in {folder}"
         )
@@ -1902,6 +1904,12 @@ def data_files(folder: Path) -> bytes | None:
     return h.digest()
 
 
+def only_sources(folder: Path) -> bool:
+    """Whether every file of a <name>.files folder is a BASIC source (.bas, .bi, .bm), which the compile reads
+    (a module, an included file), so that it may stand beside .norun or .err."""
+    return all(p.suffix.lower() in (".bas", ".bi", ".bm") for p in folder.rglob("*") if p.is_file())
+
+
 def script_of(bas: Path) -> tuple[Path, str] | None:
     """For the test of a script, <name>.<script>.bas (no such file), the program <name>.bas and the
     script's name; None for a program."""
@@ -1943,6 +1951,8 @@ class SharedBuilds:
         self.done: dict[Path, tuple] = {}
 
     def get(self, folder: Path, build):
+        """The build of the folder: made by `build()` for the first caller, which the others wait
+        for."""
         with self.lock:
             lock = self.locks.setdefault(folder, threading.Lock())
         with lock:
@@ -2075,9 +2085,10 @@ def corpus_test(
     keys_file = tdir / f"{name}.keys"
     if keys_file.is_file() and not screen:
         return fail("expected", ".keys without .screen: only a screen program is given keys")
-    # <name>.files: the data files the program reads, copied beside it before it is compiled.
+    # <name>.files: the data files the program reads, copied beside it before it is compiled. Only BASIC sources
+    # (an included file, a module) may stand beside .norun or .err: the compile reads them.
     files_dir = tdir / f"{prog}.files"
-    if files_dir.is_dir() and (norun or err_file.is_file()):
+    if files_dir.is_dir() and (norun or err_file.is_file()) and not only_sources(files_dir):
         return fail("expected", f".files beside {present[0]}: a program with data files runs")
     exitcode_file = tdir / f"{name}.exitcode"
     if exitcode_file.is_file() and (norun or err_file.is_file()):
@@ -3162,6 +3173,7 @@ def repo_relative(path: Path) -> str:
 
 
 def file_sha256(path: Path) -> str:
+    """The SHA-256 of the file, as hex digits."""
     h = hashlib.sha256()
     with path.open("rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):

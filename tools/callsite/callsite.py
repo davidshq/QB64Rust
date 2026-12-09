@@ -107,6 +107,7 @@ WORK = re.compile(r'"[^"\n]*?qb64rust-callsite-[A-Za-z0-9_]+(?:\\\\|/)(?:\d+(?:\
 
 
 def tokenize(text: str) -> list[str]:
+    """Splits C++ text into its tokens."""
     return TOKEN.findall(text)
 
 
@@ -147,6 +148,7 @@ def parse(tokens: list[str]) -> list:
 
 
 def split_args(items: list) -> list[list]:
+    """Splits a group's items into its arguments at the top-level commas."""
     args: list[list] = [[]]
     for it in items:
         if it == ",":
@@ -166,6 +168,7 @@ def is_simple(items: list) -> bool:
 
 
 def is_cast(node) -> bool:
+    """Whether the node is a C-style cast: a group, not a call, of type names only."""
     return (
         isinstance(node, Group)
         and not node.call
@@ -234,6 +237,7 @@ def norm_seq(items: list, whole_arg: bool) -> list:
 
 
 def flatten(items: list) -> list[str]:
+    """The tokens of a tree again, with each group's parentheses put back."""
     out: list[str] = []
     for it in items:
         if isinstance(it, Group):
@@ -362,6 +366,7 @@ def extract(fragment: str, line: int, name: str) -> list[str]:
 
 
 def last_line(text: str) -> str:
+    """The last line of the text that is not blank, or "no output"."""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     return lines[-1] if lines else "no output"
 
@@ -403,6 +408,8 @@ OLD_SIDE = threading.Lock()
 
 
 def old_cpp(qb_root: Path, work: Path, name: str) -> tuple[str | None, str]:
+    """The C++ that `qb64pe.exe` writes for the program (its main0.txt), or None and the reason it
+    rejected the program."""
     with OLD_SIDE:
         clear_temp(qb_root)
         r = subprocess.run(
@@ -423,6 +430,7 @@ def old_cpp(qb_root: Path, work: Path, name: str) -> tuple[str | None, str]:
 
 
 def new_cpp(qb64rust: Path, work: Path, name: str) -> tuple[str | None, str]:
+    """The C++ that qb64rust writes for the program (its main0.txt), or None and its first error."""
     r = subprocess.run(
         [str(qb64rust), "-z", name, "-o", str(work / (name + ".exe"))],
         cwd=work,
@@ -471,6 +479,7 @@ def place_files(path: Path, work: Path) -> list[Path]:
 
 
 def remove_files(copied: list[Path]) -> None:
+    """Removes the files and folders `place_files` copied beside a program."""
     for p in copied:
         if p.is_dir():
             shutil.rmtree(p, ignore_errors=True)
@@ -676,6 +685,8 @@ def seeded(lines: list[str]) -> list[tuple[str, list[str]]]:
 
 
 def self_test() -> int:
+    """Checks the normalizer on the recorded pairs, and that seeded mistakes and distinct pairs are
+    still reported; returns 1 when a check fails."""
     failures = []
     kinds: set[str] = set()
     for what, old, new in PAIRS:
@@ -802,6 +813,8 @@ def self_test() -> int:
 
 
 def main() -> int:
+    """Compiles each program with both compilers and compares the libqb calls they write; see the
+    options for what it runs."""
     ap = argparse.ArgumentParser(
         description="Compare the libqb calls both compilers write for one statement."
     )

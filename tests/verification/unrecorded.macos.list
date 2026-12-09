@@ -25,7 +25,7 @@ v39_a_handles	varies: the sound device's sample rate (48000 on the runner); know
 v39_b_new_mem	varies: the sound device's sample rate (48000 on the runner); known.list
 v39_c_files_raw_midi	varies: a raw sound on the runner ends without error 75; known.linux.list
 v46_a_play_v0	timing: a PLAY's position read once more or less (40 against 41)
-v82_l1_sound_tick	timing: 999 tenths against 1000
+v82_l1_sound_tick	timing: 999 tenths against 1000, when the program printed tenths (whole seconds since 2026-12-08; not recorded again on macOS)
 v59_g_readback	the window: QB64pe's macOS build reads back a viewport of 640 by 400, this compiler 512 by 320, as on Windows; not traced
 v56_a5_type_string_member	QB64pe crashes on both platforms; the runner writes a signal on Unix as exit=127, Windows' access violation as 139; known.list (D-037)
 v63_c2_memnew_zero_two	QB64pe frees a block twice on both platforms; Apple's C library prints nothing where glibc does; known.list

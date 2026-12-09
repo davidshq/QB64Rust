@@ -41,6 +41,9 @@ DIM fixed AS STRING * Default
 TYPE Row
     cells(Default) AS LONG
 END TYPE
+TYPE Marks
+    marks(Hue.Red) AS LONG
+END TYPE
 ' CALL ABSOLUTE's argument
 CALL ABSOLUTE(Hue.Red, 0)
 

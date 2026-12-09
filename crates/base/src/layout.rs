@@ -32,6 +32,9 @@ pub struct Settings {
     pub one_statement_per_line: bool,
     /// `BlockIf`, not QB64pe's: a single-line `IF` written as a block.
     pub block_if: bool,
+    /// `CallParens`, not QB64pe's: each SUB call written with its arguments in parentheses and no `CALL`, as the
+    /// extension `CALLPARENS` reads it (OpenSpec change `call-parens`, design 7).
+    pub call_parens: bool,
     // `KeywordCapitals` and `KeywordLowercase` as given (`tmpKwCap`, `tmpKwLow`): the style follows from both.
     capitals: Option<bool>,
     lowercase: Option<bool>,
@@ -51,6 +54,7 @@ pub struct Overrides {
     pub keywords: Option<KeywordStyle>,
     pub one_statement_per_line: Option<bool>,
     pub block_if: Option<bool>,
+    pub call_parens: Option<bool>,
 }
 
 /// What the rewrites `OneStatementPerLine` and `BlockIf` can do to one source line, from its tree alone (OpenSpec
@@ -75,6 +79,7 @@ impl Default for Settings {
             keywords: KeywordStyle::Camel,
             one_statement_per_line: false,
             block_if: false,
+            call_parens: false,
             capitals: None,
             lowercase: None,
             keywords_before: None,
@@ -102,6 +107,7 @@ impl Settings {
             "autolayout" => self.auto_layout = boolean(name, value)?,
             "onestatementperline" => self.one_statement_per_line = boolean(name, value)?,
             "blockif" => self.block_if = boolean(name, value)?,
+            "callparens" => self.call_parens = boolean(name, value)?,
             "keywordcapitals" => {
                 self.capitals = Some(boolean(name, value)?);
                 self.keyword_style();
@@ -126,6 +132,7 @@ impl Settings {
         self.keywords = o.keywords.unwrap_or(self.keywords);
         self.one_statement_per_line = o.one_statement_per_line.unwrap_or(self.one_statement_per_line);
         self.block_if = o.block_if.unwrap_or(self.block_if);
+        self.call_parens = o.call_parens.unwrap_or(self.call_parens);
         self.capitals = None;
         self.lowercase = None;
         self.keywords_before = None;
@@ -138,6 +145,7 @@ impl Settings {
         let on: Vec<&str> = [
             (self.one_statement_per_line, "`OneStatementPerLine`"),
             (self.block_if, "`BlockIf`"),
+            (self.call_parens, "`CallParens`"),
         ]
         .into_iter()
         .filter_map(|(b, n)| b.then_some(n))

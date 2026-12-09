@@ -3,6 +3,7 @@
 //! Only data lives here. Which built-ins the compiler supports, and how each is typed and lowered, is decided by
 //! `sema` and `ir`; in the first slice that is `INSTR` alone.
 
+pub mod collections;
 pub mod passing;
 pub mod template;
 

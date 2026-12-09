@@ -91,10 +91,12 @@ def run_command(channel: str, target: str, seconds: int, jobs: int, sanitizer: s
 
 
 def build_command(channel: str, sanitizer: str) -> list[str]:
+    """The command that builds the fuzz targets with the toolchain and sanitizer."""
     return ["cargo", f"+{channel}", "fuzz", "build", "--sanitizer", sanitizer]
 
 
 def tmin_command(channel: str, target: str, artifact: str, sanitizer: str) -> list[str]:
+    """The command that shrinks one failing input of a target, within the time and memory limits."""
     return [
         "cargo",
         f"+{channel}",
@@ -157,6 +159,8 @@ def set_aside(root: Path, paths: list[Path]) -> None:
 
 
 def cmin_command(channel: str, target: str, sanitizer: str) -> list[str]:
+    """The command that shrinks the kept corpus of a target to the inputs that still add
+    coverage."""
     return [
         "cargo",
         f"+{channel}",
@@ -288,6 +292,8 @@ def run_bounded(cmd: list[str], seconds: float, **kwargs) -> int | None:
 
 
 def on_windows(argv: list[str]) -> int:
+    """Syncs the Linux copy of the tree and runs this script there under WSL; returns its exit
+    code."""
     tree = str(ROOT)
     if run(["wsl", "--cd", tree, "-e", "bash", "tools/linux/sync.sh"]).returncode != 0:
         print("fuzz.py: the sync of the Linux copy failed", file=sys.stderr)
@@ -296,6 +302,8 @@ def on_windows(argv: list[str]) -> int:
 
 
 def write_dictionary(root: Path) -> bool:
+    """Writes the fuzz dictionary under `root`; prints why and returns False when it could not be
+    written."""
     path = root / DICT
     path.parent.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, QB64RUST_FUZZ_DICT=str(path))
@@ -437,6 +445,8 @@ def fuzz_one(
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Fuzzes a target (or all) for the given minutes, or with `--clean` shrinks a target's kept
+    corpus. On Windows it runs in the Linux copy under WSL."""
     argv = sys.argv[1:] if argv is None else argv
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("target", nargs="?", choices=(*TARGETS, "all"))

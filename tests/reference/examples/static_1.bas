@@ -1,6 +1,6 @@
 $CONSOLE:ONLY
 FOR i = 1 TO 3
-    Visit
+    CALL Visit
 NEXT i
 END
 

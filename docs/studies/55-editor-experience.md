@@ -33,20 +33,22 @@ not checked.
 
 These are read from the extension's code and manual, not from watching a beginner. No beginner has used it yet.
 
-1. **Nothing is visible.** The extension adds no icon, no view and no page. Its seven commands are in the Command
-   Palette under "QB64". One small run button shows at the top right of the editor, and only when a `.bas` file
-   is open.
-2. **An empty start.** After the install nothing happens until a `.bas` file is opened. "QB64: New Project" is a
-   palette command that asks for a folder and writes a `main.bas` and a `qb64rust.toml`. QBasic started with an
-   empty editor and a cursor.
+1. **Nothing is visible.** The extension adds no icon, no view, no walkthrough and no page. Its 12 commands are
+   in the Command Palette under "QB64". One small run button shows at the top right of the editor, and only when
+   a `.bas` file is open.
+2. **An empty start.** After the install nothing happens until a `.bas` file is opened. Two palette commands make
+   a project: "QB64: New Project" asks for a folder and writes a `main.bas` and a `qb64rust.toml`, and "QB64: Set
+   Up Project" (or `qb64rust init`) writes a folder's `qb64rust.toml` from up to three questions. QBasic started
+   with an empty editor and a cursor.
 3. **The first run surprises.** The first build shows a dialog that offers a 190 MB download, and then builds the
    runtime for about 40 seconds. What is happening is told only in the "QB64" output channel.
 4. **F5 does not mean "run".** F5 builds with `--debug` and starts a debug session. VS Code then shows its debug
    toolbar and may switch the side bar. In the QB64pe IDE the menu item is "Start  F5".
-5. **No help.** A hover on `_CLAMP` shows `_CLAMP(value, minimum, maximum)` and no word of what it does. F1 does
-   nothing for BASIC. Yet `docs\reference` holds 401 keyword pages and 39 chapters of our own, and
-   `tests\reference\examples` holds 333 example programs with their recorded output. None of it ships in the
-   extension.
+5. **Help is a step away.** A hover on `_CLAMP` shows `_CLAMP(value, minimum, maximum)` and a link to its
+   reference page, but no word of what it does. Shift+F1 and the right-click menu open the word's page on the
+   project's website; F1 is VS Code's Command Palette. `docs\reference` holds 401 keyword pages and 39 chapters
+   of our own, and `tests\reference\examples` holds 333 example programs with their recorded output. None of it
+   ships in the extension.
 6. **No examples** to open, run and change.
 7. **"Is my program right?" has no one place.** The old IDE prints "OK" under the editor, or the error. Here the
    answer is a count in the status bar and a list in the Problems panel.
@@ -183,8 +185,8 @@ to, the OpenSpec change `editor-side-panel`, was set aside on 2026-11-26 as the 
 
 5. **The home page (mockup 4): later, or never?** The panel: not now. Ask again after a beginner has tried the
    walkthrough.
-6. **Running beside the code (mockup 5): measure it after `wasm-publish`?** The panel: yes, an hour's
-   measurement, then decide with question 5 of `studies\51`.
+6. **Running beside the code (mockup 5): measure it now?** `wasm-publish` is built, so nothing blocks the
+   measurement. The panel: yes, an hour's measurement, then decide with question 5 of `studies\51`.
 7. **A simpler VS Code?** Should the project offer a profile that hides what a BASIC beginner does not need? The
    panel: later, after checking what a profile can carry.
 8. **Who tries it?** The panel's test engineer asks for one person new to it, watched for ten minutes, before
@@ -203,9 +205,9 @@ to, the OpenSpec change `editor-side-panel`, was set aside on 2026-11-26 as the 
 ## 9. The compiler's messages for twenty beginner's mistakes
 
 Each program is two or three lines with one mistake, checked with `qb64rust -q -z` (the release build of
-2026-11-25). The message is as the compiler prints it, after the line and column. A message marked *poor* would
-puzzle a beginner; this list is the input of a later change of the wording (`SOMEDAY.md`, group
-`beginner-messages`). Nothing here is changed yet.
+2026-11-25; rows 1, 13, 15 and 17 checked again with the build of 2026-12-08). The message is as the compiler
+prints it, after the line and column. A message marked *poor* would puzzle a beginner; this list is the input of
+a later change of the wording (`SOMEDAY.md`, group `beginner-messages`). Nothing here is changed yet.
 
 | # | Mistake | The program | The message |
 |---|---|---|---|

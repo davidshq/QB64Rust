@@ -45,6 +45,8 @@ NO_ROL = {"bt": "Unsupported integral type size", "ubt": "Unsupported integral t
 
 
 def main() -> int:
+    """Writes the program of every pair, reads the types from the C++ the old compiler writes for
+    it, and writes v30_result_types.txt."""
     qb = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parents[1] / "QB64pe"
     names = dict(TYPES)
     lines = ["$CONSOLE:ONLY"] + [f"DIM {n} AS {t}" for n, t in TYPES]

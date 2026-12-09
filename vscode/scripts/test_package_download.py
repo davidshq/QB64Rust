@@ -34,6 +34,7 @@ class FakeBundle(unittest.TestCase):
             path.write_text(text, newline="\n")
 
     def write(self):
+        """Writes the download of version 0.2.0 from the fake bundle and repo."""
         return pz.write(self.out, "0.2.0", self.bundle, self.repo)
 
     def test_layout(self):
@@ -60,6 +61,7 @@ class FakeBundle(unittest.TestCase):
         self.assertEqual(pz.check_names(path.name, set(names)), [])
 
     def linux_bundle(self):
+        """Makes the fake bundle a Linux one, its binary without `.exe`."""
         (self.bundle / "bin" / "qb64rust.exe").rename(self.bundle / "bin" / "qb64rust")
 
     def test_linux_layout(self):

@@ -1,0 +1,10 @@
+# In SCREEN 0 with _BLINK OFF, COLOR takes a background of 8 to 15 as a bright background
+# (DIVERGENCES-QB64PE.md D-093; QB64pe's commit 6e5b92657, pull request 806).
+# This file: a printed character gets its attribute from the helper of d093-a.
+file: internal/c/libqb.cpp
+builtins: _BLINK COLOR
+--- old
+        im->offset[((((im->cursor_y - 1) * im->width + im->cursor_x - 1)) << 1) + 1] = (color & 0xF) + background_color * 16 + (color & 16) * 8;
+--- new
+        im->offset[((((im->cursor_y - 1) * im->width + im->cursor_x - 1)) << 1) + 1] = screen0_color_attribute(color, background_color);
+--- end

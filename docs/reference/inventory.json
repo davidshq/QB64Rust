@@ -1335,6 +1335,18 @@
    "area": "Math and number functions"
   },
   {
+   "word": "EXPORT",
+   "kinds": [
+    "statement"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "export",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
+  },
+  {
    "word": "FIELD",
    "kinds": [
     "keyword"
@@ -1420,6 +1432,18 @@
    "page": "freefile",
    "batch": 12,
    "area": "Files"
+  },
+  {
+   "word": "FROM",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "grammar"
+   ],
+   "page": "import",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
   },
   {
    "word": "FUNCTION",
@@ -1525,6 +1549,18 @@
    "page": "imp",
    "batch": 2,
    "area": "Types, literals, operators, conversions"
+  },
+  {
+   "word": "IMPORT",
+   "kinds": [
+    "statement"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "import",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
   },
   {
    "word": "INKEY$",
@@ -1790,11 +1826,12 @@
    "sources": [
     "builtins",
     "keywords.rs",
-    "words.rs"
+    "words.rs",
+    "grammar"
    ],
-   "page": "key",
-   "batch": 17,
-   "area": "Events and timers"
+   "page": "list",
+   "batch": 6,
+   "area": "Arrays and TYPE"
   },
   {
    "word": "LOC",
@@ -1938,6 +1975,19 @@
    "area": "Strings"
   },
   {
+   "word": "MAP",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "grammar",
+    "words.toml"
+   ],
+   "page": "map",
+   "batch": 6,
+   "area": "Arrays and TYPE"
+  },
+  {
    "word": "MID$",
    "kinds": [
     "statement",
@@ -2059,6 +2109,18 @@
    "page": "mod",
    "batch": 2,
    "area": "Types, literals, operators, conversions"
+  },
+  {
+   "word": "MODULE",
+   "kinds": [
+    "statement"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "module",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
   },
   {
    "word": "NAME",
@@ -4636,6 +4698,18 @@
    "area": "Events and timers"
   },
   {
+   "word": "_FROM",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "grammar"
+   ],
+   "page": "import",
+   "batch": 20,
+   "area": "Window, clipboard, system, date and time"
+  },
+  {
    "word": "_FULLPATH$",
    "kinds": [
     "function"
@@ -6901,7 +6975,10 @@
   "ENUM",
   "ENUMNAME$",
   "ENUMVALID",
+  "EXPORT",
+  "IMPORT",
   "LINE INPUT",
+  "MODULE",
   "ON ERROR",
   "PEN",
   "PRINT USING",

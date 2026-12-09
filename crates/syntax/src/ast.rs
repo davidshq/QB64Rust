@@ -52,7 +52,10 @@ node_wrapper!(
     DimStmt,
     DimItem,
     AsClause,
+    CollType,
+    CollPart,
     AssignStmt,
+    OpStmt,
     EndStmt,
     SystemStmt,
     ProcDef,
@@ -124,6 +127,12 @@ node_wrapper!(
     FieldName,
     FieldMarker,
     ArrayBounds,
+    ModuleStmt,
+    ExportStmt,
+    ImportStmt,
+    ImportItem,
+    ImportAlias,
+    ImportFrom,
     EnumBlock,
     EnumHeader,
     EnumMember,
@@ -138,6 +147,8 @@ node_wrapper!(
     CallExpr,
     ArgList,
     FieldExpr,
+    ItemExpr,
+    ListLit,
     ParenExpr,
     PrefixExpr,
     BinExpr,
@@ -779,6 +790,12 @@ impl<'a> CallStmt<'a> {
         child(self.0, ArgList::cast)
     }
 
+    /// Whether the argument list has parentheses of its own: after `CALL`, and without it in the form
+    /// `Show(3, 4)` of the extension `CALLPARENS`. In `Bump (n)` of the old form the parentheses are the argument's.
+    pub fn paren_args(self) -> bool {
+        self.arg_list().is_some_and(ArgList::has_parens)
+    }
+
     /// Arguments the parser did not read as expressions: those without `CALL` that do not parse, and those of a
     /// built-in statement with a template after `CALL` (no diagnostic was reported).
     pub fn unparsed_args(self) -> Option<Node<'a>> {
@@ -1403,6 +1420,61 @@ impl TypeHeader<'_> {
     }
 }
 
+impl ModuleStmt<'_> {
+    /// The module's name, after `MODULE`.
+    pub fn name(self) -> Option<Tok> {
+        words(self.0).nth(1)
+    }
+}
+
+impl<'a> ExportStmt<'a> {
+    /// The exported names, after `EXPORT`.
+    pub fn names(self) -> impl Iterator<Item = Tok> + 'a {
+        words(self.0).skip(1)
+    }
+}
+
+impl<'a> ImportStmt<'a> {
+    /// The names before `AS` or `FROM`: the module's name in `IMPORT Words`, the names brought in bare in
+    /// `IMPORT a, b FROM Words`.
+    pub fn items(self) -> impl Iterator<Item = Tok> + 'a {
+        self.0
+            .child_nodes()
+            .filter_map(ImportItem::cast)
+            .filter_map(|i| words(i.0).next())
+    }
+
+    /// The token after the first `FROM`, if any.
+    fn after_from(self) -> Option<Tok> {
+        let from = child(self.0, ImportFrom::cast)?;
+        from.0.child_tokens().filter(|t| !t.kind.is_trivia()).nth(1)
+    }
+
+    /// The module the line names: the name after `FROM` in `IMPORT a, b FROM Words`, else the line's one item.
+    pub fn module(self) -> Option<Tok> {
+        match self.after_from() {
+            Some(t) if t.kind == Ident => Some(t),
+            _ => self.items().next(),
+        }
+    }
+
+    /// Whether the line brings names in bare (`IMPORT a, b FROM Words`).
+    pub fn is_bare(self) -> bool {
+        self.after_from().is_some_and(|t| t.kind == Ident)
+    }
+
+    /// The alias after `AS`, if any.
+    pub fn alias(self) -> Option<Tok> {
+        let alias = child(self.0, ImportAlias::cast)?;
+        words(alias.0).nth(1)
+    }
+
+    /// The module's file after `FROM`, a string token with its quotes, if any.
+    pub fn path(self) -> Option<Tok> {
+        self.after_from().filter(|t| t.kind == StringLit)
+    }
+}
+
 impl<'a> EnumBlock<'a> {
     pub fn header(self) -> Option<EnumHeader<'a>> {
         child(self.0, EnumHeader::cast)
@@ -1447,6 +1519,12 @@ impl<'a> ForEachHeader<'a> {
     /// The enum's name, after `IN`.
     pub fn enum_name(self) -> Option<NameRef<'a>> {
         self.0.child_nodes().filter_map(NameRef::cast).nth(1)
+    }
+
+    /// What the loop goes over, after `IN`: an enum's name, or with `COLLECTIONS` on any expression (design D9 of
+    /// `lists-and-maps`).
+    pub fn source(self) -> Option<Expr<'a>> {
+        self.0.child_nodes().filter_map(Expr::cast).nth(1)
     }
 }
 
@@ -1645,6 +1723,53 @@ impl<'a> AsClause<'a> {
     pub fn size(self) -> Option<Tok> {
         self.0.child_tokens().skip_while(|t| t.kind != Star).nth(1)
     }
+
+    /// The list or map type after `AS`, in a file with `COLLECTIONS` on (`AS LIST OF STRING`).
+    pub fn coll_type(self) -> Option<CollType<'a>> {
+        child(self.0, CollType::cast)
+    }
+}
+
+impl<'a> CollType<'a> {
+    /// Whether the type is a map (`MAP OF … TO …`): it has a key and an item. Else it is a list. A `MAP OF x` with
+    /// no `TO` has one part and a parse error, and reads as a list here.
+    pub fn is_map(self) -> bool {
+        self.0.child_nodes().filter_map(CollPart::cast).count() == 2
+    }
+
+    /// The key's type of a map: its first part. `None` for a list.
+    pub fn key(self) -> Option<CollPart<'a>> {
+        if !self.is_map() {
+            return None;
+        }
+        self.0.child_nodes().find_map(CollPart::cast)
+    }
+
+    /// The items' type: a list's only part, a map's second.
+    pub fn item(self) -> Option<CollPart<'a>> {
+        let skip = usize::from(self.is_map());
+        self.0.child_nodes().filter_map(CollPart::cast).nth(skip)
+    }
+}
+
+impl<'a> CollPart<'a> {
+    /// A nested list or map type (`LIST OF LIST OF LONG`).
+    pub fn coll_type(self) -> Option<CollType<'a>> {
+        child(self.0, CollType::cast)
+    }
+
+    /// The type words, when the part is no nested type (`STRING`, or `_UNSIGNED` `LONG`).
+    pub fn type_words(self) -> impl Iterator<Item = Tok> + 'a {
+        self.0
+            .child_tokens()
+            .take_while(|t| t.kind != Star)
+            .filter(|t| t.kind == Ident)
+    }
+
+    /// The size after `*` (`4` in `LIST OF STRING * 4`, which `sema` refuses).
+    pub fn size(self) -> Option<Tok> {
+        self.0.child_tokens().skip_while(|t| t.kind != Star).nth(1)
+    }
 }
 
 impl<'a> AssignStmt<'a> {
@@ -1669,6 +1794,18 @@ impl<'a> AssignStmt<'a> {
     }
 }
 
+impl<'a> OpStmt<'a> {
+    /// The place and the operation, a `FieldExpr` (`grid[0].Add`).
+    pub fn target(self) -> Option<FieldExpr<'a>> {
+        child(self.0, FieldExpr::cast)
+    }
+
+    /// The arguments after the operation's name; `None` when there are none.
+    pub fn arg_list(self) -> Option<ArgList<'a>> {
+        child(self.0, ArgList::cast)
+    }
+}
+
 /// An expression node of any kind.
 #[derive(Clone, Copy, Debug)]
 pub enum Expr<'a> {
@@ -1676,6 +1813,8 @@ pub enum Expr<'a> {
     NameRef(NameRef<'a>),
     Call(CallExpr<'a>),
     Field(FieldExpr<'a>),
+    Item(ItemExpr<'a>),
+    List(ListLit<'a>),
     Paren(ParenExpr<'a>),
     Prefix(PrefixExpr<'a>),
     Bin(BinExpr<'a>),
@@ -1688,6 +1827,8 @@ impl<'a> Expr<'a> {
             SyntaxKind::NameRef => Expr::NameRef(NameRef(node)),
             SyntaxKind::CallExpr => Expr::Call(CallExpr(node)),
             SyntaxKind::FieldExpr => Expr::Field(FieldExpr(node)),
+            SyntaxKind::ItemExpr => Expr::Item(ItemExpr(node)),
+            SyntaxKind::ListLit => Expr::List(ListLit(node)),
             SyntaxKind::ParenExpr => Expr::Paren(ParenExpr(node)),
             SyntaxKind::PrefixExpr => Expr::Prefix(PrefixExpr(node)),
             SyntaxKind::BinExpr => Expr::Bin(BinExpr(node)),
@@ -1701,6 +1842,8 @@ impl<'a> Expr<'a> {
             Expr::NameRef(x) => x.0,
             Expr::Call(x) => x.0,
             Expr::Field(x) => x.0,
+            Expr::Item(x) => x.0,
+            Expr::List(x) => x.0,
             Expr::Paren(x) => x.0,
             Expr::Prefix(x) => x.0,
             Expr::Bin(x) => x.0,
@@ -1737,6 +1880,18 @@ impl<'a> CallExpr<'a> {
 }
 
 impl<'a> ArgList<'a> {
+    /// Whether the list has parentheses of its own (`f(a, b)`, `CALL s(a)`), which a statement's arguments
+    /// written after its name do not have (`s (a), b`: the parentheses are the first argument's).
+    pub fn has_parens(self) -> bool {
+        let first = self
+            .0
+            .children()
+            .find(|e| e.as_token().is_none_or(|t| !t.kind.is_trivia()));
+        first
+            .and_then(|e| e.as_token())
+            .is_some_and(|t| t.kind == SyntaxKind::LParen)
+    }
+
     /// One entry per argument position, `None` where the argument is left out (`f(a, , b)` gives three, the
     /// second `None`); `()` gives none.
     pub fn args(self) -> Vec<Option<Expr<'a>>> {
@@ -1782,9 +1937,43 @@ impl<'a> FieldExpr<'a> {
         self.0.child_tokens().find(|t| t.kind == Ident)
     }
 
+    /// The `.` token.
+    pub fn dot(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == Dot)
+    }
+
     /// The index of an array member (`(2)` in `a(1).b(2)`).
     pub fn arg_list(self) -> Option<ArgList<'a>> {
         child(self.0, ArgList::cast)
+    }
+}
+
+impl<'a> ItemExpr<'a> {
+    /// The expression whose item is taken (`grid[0]` in `grid[0][1]`).
+    pub fn base(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
+    }
+
+    /// The index or key between the brackets.
+    pub fn key(self) -> Option<Expr<'a>> {
+        self.0.child_nodes().filter_map(Expr::cast).nth(1)
+    }
+
+    /// The `[` token.
+    pub fn open(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == LBracket)
+    }
+}
+
+impl<'a> ListLit<'a> {
+    /// The values between the brackets, in order.
+    pub fn items(self) -> impl Iterator<Item = Expr<'a>> {
+        self.0.child_nodes().filter_map(Expr::cast)
+    }
+
+    /// The `[` token.
+    pub fn open(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == LBracket)
     }
 }
 

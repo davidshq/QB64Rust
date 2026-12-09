@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_array_errors.bas:11:11: error: `ToArray` gives the array new bounds, so `s()` must be dynamic: declare it with `REDIM`
+coll_array_errors.bas:12:13: error: `d()` is an array of a `DOUBLE`, and the list's items are a `LONG`
+coll_array_errors.bas:13:11: error: `ToArray` takes an array of one dimension; `two()` has 2
+coll_array_errors.bas:14:13: error: `FromArray` takes a whole array, written with empty parentheses: `FromArray a()`
+coll_array_errors.bas:15:1: error: `ToArray` is written `ToArray a()`
+coll_array_errors.bas:16:1: error: `ToArray` is written `ToArray a()`
+coll_array_errors.bas:17:13: error: `FromArray` takes a whole array, written with empty parentheses: `FromArray a()`
+coll_array_errors.bas:22:15: error: `ToArray` takes an array of one dimension; `x` has 2

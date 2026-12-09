@@ -29,6 +29,12 @@ pub(crate) fn name_len(text: &[u8]) -> usize {
     text.iter().position(|&c| is_suffix_byte(c)).unwrap_or(text.len())
 }
 
+/// Whether a name as written is a built-in statement's, which the rewrite `CallParens` leaves as it is. A SUB may
+/// take a built-in function's name (`abs -2.5`, `tests\corpus\slice\s24_proc_names`), as the parser reads it.
+pub(crate) fn builtin_stmt_name(written: &[u8]) -> bool {
+    qb64rust_builtins::find_any(&written[..name_len(written)]).any(|b| b.kind != qb64rust_builtins::Kind::Function)
+}
+
 impl<'a> Fmt<'a> {
     pub fn style(&self) -> KeywordStyle {
         self.settings.keywords
@@ -127,7 +133,10 @@ impl<'a> Fmt<'a> {
         // In an incomplete program a variable made by its first use is written as read: its first use here may not
         // be its first use in the whole program (design D3 of `include-file-program`).
         if !self.complete {
-            syms.retain(|&(_, id)| self.program.symbols.is_declared(id));
+            syms.retain(|&(_, id)| {
+                self.program.symbols.is_declared(id)
+                    || matches!(self.program.symbols.get(id).kind, SymbolKind::CollOp(..))
+            });
         }
         // An OpenGL routine is a procedure to `sema` with its first call as the definition; the old compiler spells it
         // as it registers it.
@@ -152,6 +161,11 @@ impl<'a> Fmt<'a> {
         for &(span, id) in &syms {
             let sym = self.program.symbols.get(id);
             let mut def = self.text(sym.def);
+            // An operation of a list or a map as the reference spells it (design D13 of `lists-and-maps`); no line
+            // defines it.
+            if let SymbolKind::CollOp(op, _) = sym.kind {
+                def = qb64rust_builtins::collections::op_name(op).as_bytes();
+            }
             // A FUNCTION's result inside its body is the function's name (`id.cn`): its header's spelling.
             if let SymbolKind::Var(v) = sym.kind
                 && let qb64rust_sema::Storage::Result(q) = self.program.var(v).storage
@@ -171,13 +185,28 @@ impl<'a> Fmt<'a> {
                     qb64rust_sema::Ty::User(u) if self.program.user_type(u).name == qb64rust_sema::MEM_TYPE),
                 _ => false,
             };
+            // A module's name used from another file (`Words.Hello`, defined `Hello`; OpenSpec change `modules`) has
+            // more parts than its definition: the definition spells the last parts. A part takes a spelling of the
+            // same letters only.
+            let shift = ref_parts.len().saturating_sub(def_parts.len());
+            let same = |k: usize, at: u32, len: u32| {
+                def_parts.get(k).copied().filter(|&(d_at, d_len)| {
+                    let d = &def[d_at as usize..(d_at + d_len) as usize];
+                    let r = &text[(at - t.span.start) as usize..(at + len - t.span.start) as usize];
+                    d.eq_ignore_ascii_case(r)
+                })
+            };
             for (k, &(at, len)) in ref_parts.iter().enumerate() {
                 if at < t.span.start || at + len > t.span.end {
                     continue;
                 }
                 let from = (at - t.span.start) as usize;
-                match def_parts.get(k) {
-                    Some(&(d_at, d_len)) => {
+                let def_part = match def_parts.get(k) {
+                    Some(_) => same(k, at, len).or_else(|| k.checked_sub(shift).and_then(|j| same(j, at, len))),
+                    None => k.checked_sub(shift).and_then(|j| same(j, at, len)),
+                };
+                match def_part.or(def_parts.get(k).copied().filter(|_| shift == 0)) {
+                    Some((d_at, d_len)) => {
                         edits.push((from, len as usize, def[d_at as usize..(d_at + d_len) as usize].to_vec()));
                     }
                     None if mem => {

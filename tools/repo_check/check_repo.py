@@ -98,6 +98,7 @@ CODE_PAGE_437 = [
 
 
 def git(*args: str, stdin: bytes = b"", cwd: str | None = None) -> bytes:
+    """The stdout of a git command; raises when git fails."""
     return subprocess.run(
         ["git", *args], input=stdin, cwd=cwd, check=True, capture_output=True
     ).stdout
@@ -113,10 +114,12 @@ def unchecked_text(root: str, paths: list[str]) -> set[str]:
 
 
 def third_party(path: str) -> bool:
+    """Whether the path is third-party code that is not checked."""
     return any(fnmatch.fnmatch(path, g) for g in THIRD_PARTY) and path not in THIRD_PARTY_CHECKED
 
 
 def allowed(path: str, line: bytes) -> bool:
+    """Whether the line of the file is a listed exception."""
     return any(fnmatch.fnmatch(path, f) and text in line for f, text in ALLOWED)
 
 
@@ -133,6 +136,8 @@ def control_bytes(data: bytes) -> list[tuple[int, int]]:
 
 
 def main() -> int:
+    """Checks the tracked files (and new ones with `--untracked`) for private paths and control
+    bytes; prints the findings and returns 1 when there are any."""
     root = git("rev-parse", "--show-toplevel").decode().strip()
     listing = ["ls-files", "-z"]
     if "--untracked" in sys.argv[1:]:

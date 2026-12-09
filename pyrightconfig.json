@@ -1,0 +1,9 @@
+{
+  // Pyright and basedpyright in any editor (Zed reads this; VS Code's Pylance has the same lists in
+  // .vscode/settings.json). Only the folders that hold Python, so the server does not walk target/ (200k+ files)
+  // and node_modules.
+  "include": ["tools", "verification", "vscode/scripts"],
+  "exclude": ["**/node_modules", "**/__pycache__", "**/.*"],
+  // The folders tools import from by `sys.path.insert` at run time, which the server does not follow.
+  "extraPaths": ["tools/legacy_tests", "tools/hooks", "tools/coverage"]
+}

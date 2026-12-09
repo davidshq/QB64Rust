@@ -12,7 +12,7 @@ name [argument [, argument]...]
 ## Behavior
 
 `CALL name(args)` and `name args` both call the SUB with the arguments.
-<!-- src: language/procedures "Calls"; tests\reference\examples\call_1 -->
+<!-- src: language/procedures "Calls" -->
 
 The parentheses of `CALL` belong to the statement, so a variable written plainly inside them is still passed by
 reference: `CALL bump(n)` changes `n`, as `bump n` does.
@@ -24,6 +24,11 @@ leave `n` as it was.
 
 A built-in statement may follow `CALL` too: `CALL SWAP(s, t)`.
 <!-- src: language/builtin-statements "A statement with a template after CALL" -->
+
+With the language extension `CALLPARENS`, which the edition `next` turns on, `Show(1, 2)` without `CALL` means
+what `CALL Show(1, 2)` means, and `Show 1, 2` is an error. `CALL` keeps its meaning there, so a file included by
+programs with the extension on and off can use it ([Procedures](../chapters/procedures.md#calls-with-parentheses)).
+<!-- src: language/procedures "A SUB call with parentheses"; language/procedures "A call without parentheses where they are required" -->
 
 ## Errors
 
@@ -45,7 +50,7 @@ Supported. All 114 programs that use it compile (call-site programs, examples an
 <!-- begin generated: example:call_1 -->
 ```qb64
 CALL Show(1, 2)
-Show 3, 4
+CALL Show(3, 4)
 END
 
 SUB Show (a AS INTEGER, b AS INTEGER)

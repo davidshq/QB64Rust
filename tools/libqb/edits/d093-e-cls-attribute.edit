@@ -1,0 +1,10 @@
+# In SCREEN 0 with _BLINK OFF, COLOR takes a background of 8 to 15 as a bright background
+# (DIVERGENCES-QB64PE.md D-093; QB64pe's commit 6e5b92657, pull request 806).
+# This file: CLS fills the screen with the attribute from the helper of d093-a.
+file: internal/c/libqb.cpp
+builtins: _BLINK COLOR CLS
+--- old
+        clearvalue = (write_page->color & 0xF) + (use_color & 7) * 16 + (write_page->color & 16) * 8;
+--- new
+        clearvalue = screen0_color_attribute(write_page->color, use_color);
+--- end

@@ -161,6 +161,18 @@ impl Checker<'_> {
     fn reference(&mut self, node: ast::Expr, word: &str) -> R<Reference> {
         let span = node.node().span();
         match self.reference_or_value(node, word)? {
+            Named::Ref(of) if crate::owns_heap(&self.prog.types, self.reference_ty(&of)) => {
+                // Design D3 of `lists-and-maps`: a list's items are not at a fixed place.
+                let msg = self.heap_error(word, self.reference_ty(&of), "has no fixed address");
+                Err(self.error(span, msg))
+            }
+            Named::Ref(Reference::Place(p)) if p.has_item() => {
+                // Design D11 of `lists-and-maps`: an item moves when its list changes.
+                Err(self.error(span, format!("`{word}` cannot take a list's item")))
+            }
+            Named::Ref(Reference::Array(a)) if a.has_item() => {
+                Err(self.error(span, format!("`{word}` cannot take a list's item")))
+            }
             Named::Ref(of) => Ok(of),
             Named::Value(_) => Err(self.error(span, format!("`{word}` needs a variable, an element or an array"))),
         }
@@ -205,7 +217,9 @@ impl Checker<'_> {
             }
             ast::Expr::Call(_)
             | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
             | ast::Expr::Literal(_)
+            | ast::Expr::List(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {}
@@ -233,6 +247,8 @@ impl Checker<'_> {
             | ExprKind::MemAt { .. }
             | ExprKind::AddressOf(_)
             | ExprKind::MemRead { .. }
+            | ExprKind::CollOp { .. }
+            | ExprKind::ListLit { .. }
             | ExprKind::ArrayBytes(_) => Ok(Named::Value(e)),
         }
     }
@@ -306,6 +322,8 @@ impl Checker<'_> {
             Reference::Place(Place::Var(_) | Place::Element { .. }) | Reference::Array(ArrayRef::Var(_)) => {
                 return None;
             }
+            // Refused by [`Checker::reference`].
+            Reference::Place(Place::Item { .. }) => return Some("a list's item"),
         };
         if through_member_array(base) {
             return Some("a place reached through an element of a member array");
@@ -527,7 +545,7 @@ impl Checker<'_> {
         if numeric && a.size().is_none() {
             return self.type_of(a);
         }
-        if text == "STRING" || text == "_BIT" || self.user_type_of(&text).is_some() {
+        if text == "STRING" || text == "_BIT" || a.coll_type().is_some() || self.user_type_of(&text).is_some() {
             return Err(self.error(at, format!("`{word}` needs a numeric type after `AS`")));
         }
         Err(self.error(at, format!("`{text}` is no type")))
@@ -544,6 +562,11 @@ impl Checker<'_> {
         let root = self.prog.var(of.root()).ty;
         if matches!(ty, Ty::Bit { .. }) || matches!(root, Ty::Bit { .. }) {
             return Err(self.error(at, format!("`{word}` cannot take a `_BIT` variable or element")));
+        }
+        if crate::owns_heap(&self.prog.types, ty) {
+            // Design D3 of `lists-and-maps`.
+            let msg = self.heap_error(word, ty, "has no fixed address");
+            return Err(self.error(at, msg));
         }
         match (of, ty) {
             (Reference::Array(_), Ty::Str) => {
@@ -628,6 +651,7 @@ impl Checker<'_> {
             Ty::Bit { signed: true, .. } => Ty::I64,
             Ty::Bit { signed: false, .. } => Ty::U64,
             crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => ty,
+            crate::collection_types!() => unreachable!("`bytes_type` gives a number type"),
         };
         let value = if make {
             if e.ty == Ty::Str {
@@ -757,6 +781,6 @@ fn through_member_array(p: &Place) -> bool {
             array: ArrayRef::Member { .. },
             ..
         } => true,
-        Place::Member { base, .. } => through_member_array(base),
+        Place::Member { base, .. } | Place::Item { base, .. } => through_member_array(base),
     }
 }

@@ -35,6 +35,10 @@ array of another type than a `DIM SHARED cells(3) AS LONG` array ("a new local a
 with a suffix (`DIM SHARED marks%(3)`) gets none, since the plain name never meant it.
 <!-- src: compiler/lints "Local hiding a shared variable" -->
 
+In a module (language extension `MODULES`), `SHARED` reaches the module's own top-level variables, never
+the main program's ([`MODULE`](module.md)).
+<!-- src: language/modules "A module's own variables"; language/modules "A module sees only its own names"; verification\v84_d3_module_variables -->
+
 ## Errors
 
 These are compile errors:
@@ -58,8 +62,8 @@ Supported. All 2 programs that use it compile (call-site programs, examples and 
 DIM SHARED turn AS INTEGER
 DIM gold AS LONG
 gold = 500
-NextTurn
-NextTurn
+CALL NextTurn
+CALL NextTurn
 PRINT "After two turns: turn ="; turn; "and gold ="; gold
 END
 

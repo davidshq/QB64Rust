@@ -1,0 +1,14 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_jumps.bas:5:1: error: modules do not support labels at the top level yet
+mod/words_jumps.bas:6:1: error: modules do not support line numbers at the top level yet
+mod/words_jumps.bas:7:1: error: modules do not support `GOTO` at the top level yet
+mod/words_jumps.bas:8:1: error: modules do not support `GOSUB` at the top level yet
+mod/words_jumps.bas:9:1: error: modules do not support `RETURN` at the top level yet
+mod/words_jumps.bas:10:1: error: modules do not support `ON … GOTO` and `ON … GOSUB` at the top level yet
+mod/words_jumps.bas:11:1: error: modules do not support `ON … GOTO` and `ON … GOSUB` at the top level yet
+mod/words_jumps.bas:12:1: error: modules do not support `END` at the top level yet
+mod/words_jumps.bas:13:1: error: modules do not support `SYSTEM` at the top level yet
+mod/words_jumps.bas:14:1: error: modules do not support `STOP` at the top level yet

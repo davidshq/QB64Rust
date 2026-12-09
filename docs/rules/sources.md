@@ -16,7 +16,7 @@ Part of the project rules. `CLAUDE.md` imports this file; the numbers are its wo
     *Why:* on 2026-11-13 Claude advised building a scenario menu in `pretzel-wargames` because the Civil War
     Strategy port "changes as little as possible" and "decided to keep `ALTMAP.BAT`". Both were Claude's own
     words: a README sentence and a study's recommendation. Claude had read a copy of 2026-11-10, while the
-    port had been under modernization since 2026-11-11 (user: "You write shit and then assume its fact").
+    port had been under modernization since 2026-11-11 (user: "You write stuff and then assume its fact").
 
 17. **Check outside facts that a recommendation rests on; do not rely on memory alone** (user, 2026-11-16).
     - This covers claims about other languages, libraries, tools, standards and their history, when they

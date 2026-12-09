@@ -108,7 +108,7 @@ PDS 7.1 features": `REDIM PRESERVE` (becomes `REDIM _PRESERVE`), `CHDRIVE`, the 
   QB64Rust both take a bare `CURDIR$` for a string variable, which is always `""` (measured 2026-11-05). The
   World War 2 port built and passed its scripts with it, and a review found it later: the PBM Drive menu
   showed a blank entry. A clean build does not show that every PDS name was replaced. Search the source for
-  each PDS-only name in `SOMEDAY.md`'s list. Since 2026-11-26 `qb64rust -w` warns at each bare `CURDIR$`,
+  each PDS-only name in `SOMEDAY.md`'s list. `qb64rust -w` warns at each bare `CURDIR$`,
   `DIR$`, `STACK` and `SAVEPOINT` (the lint `pds-function`); QB64pe still says nothing.
 - **Data files are found beside the executable.** Build the program into the folder that holds its data
   files, or it starts and finds nothing. Do not overwrite the original DOS `.EXE` if the folder has one.
@@ -239,8 +239,8 @@ keys file plays the PDS build and both QB64 builds.
 
 ## 5. What the port found in QB64Rust
 
-- `ON LOCAL ERROR GOTO` got "not supported yet", which suggested QB64pe has it. It does not. Since 2026-11-05
-  it is a plain error that says to use `ON ERROR GOTO` with the handler in the main module, and
+- `ON LOCAL ERROR GOTO` got "not supported yet", which suggested QB64pe has it. It does not. The message is
+  now a plain error that says to use `ON ERROR GOTO` with the handler in the main module, and
   `ON ERROR GOTO 0` before the SUB ends (`verification\v17_d_err_on_local_error_sub` and `_main`).
 - `Interrupt 51, regs, regs` is rejected as a statement, where QB64pe accepts it.
 - A named `COMMON` block is rejected by both compilers. QB64Rust's message is the clearer one.

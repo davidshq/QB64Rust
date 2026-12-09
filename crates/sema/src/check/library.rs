@@ -362,7 +362,12 @@ impl<'a> Checker<'a> {
                             !self.gl_consts.contains(&c) && self.prog.consts[c.0 as usize].value == Value::Int(0)
                         })
             }),
-            ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Prefix(_) | ast::Expr::Bin(_) => false,
+            ast::Expr::Call(_)
+            | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Prefix(_)
+            | ast::Expr::Bin(_) => false,
         }
     }
 }

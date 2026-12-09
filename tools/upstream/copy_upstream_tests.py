@@ -78,16 +78,20 @@ def check(clone: pathlib.Path) -> int:
 
 
 def git(clone, *args):
+    """The stdout of a git command in the clone; raises when git fails."""
     return subprocess.run(
         ["git", "-C", str(clone), *args], check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
 def wanted(path):
+    """Whether the file is one of the text files taken, by its extension."""
     return path.suffix.lower() in EXTENSIONS
 
 
 def main():
+    """Copies QB64pe's compile tests and the files of ROOT_FILES from the clone, or with `--check`
+    checks the files of ROOT_FILES."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("clone", nargs="?", default=str(REPO.parent / "QB64pe"))
     ap.add_argument(

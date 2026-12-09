@@ -205,9 +205,10 @@ the line SHALL be written as read.
 
 ### Requirement: Format table of the settings file
 `-y` SHALL read the `[format]` table of the first `qb64rust.toml` found in the folder of the file it formats or a
-folder above it. The table SHALL hold `auto-indent`, `indent-subs`, `auto-layout`, `one-statement-per-line` and
-`block-if` (each `true` or `false`), `indent-size` (an integer from 1 to 64) and `keyword-case` (`"camel"`,
-`"upper"` or `"lower"`). A key that is absent SHALL leave its setting as it was given otherwise.
+folder above it. The table SHALL hold `auto-indent`, `indent-subs`, `auto-layout`, `one-statement-per-line`,
+`block-if` and `call-parens` (each `true` or `false`), `indent-size` (an integer from 1 to 64) and
+`keyword-case` (`"camel"`, `"upper"` or `"lower"`). A key that is absent SHALL leave its setting as it was given
+otherwise.
 
 #### Scenario: Capitals for the project
 - **WHEN** `qb64rust.toml` beside `p.bas` holds `[format]` and `keyword-case = "upper"`, and `p.bas` is `print 1`
@@ -229,6 +230,10 @@ folder above it. The table SHALL hold `auto-indent`, `indent-subs`, `auto-layout
 #### Scenario: The command line turns a rewrite off
 - **WHEN** the table holds `one-statement-per-line = true` and `-f:OneStatementPerLine=false` is given
 - **THEN** `x = 0: y = 0` stays one line
+
+#### Scenario: Calls rewritten for the project
+- **WHEN** the table holds `call-parens = true` and `p.bas` holds `Show 3, 4`
+- **THEN** `qb64rust -y p.bas -o out.bas` writes `Show(3, 4)`
 
 ### Requirement: Order of layout settings
 A layout setting SHALL take its value from the highest of these that gives it: a `-f:` setting, then the
@@ -535,3 +540,121 @@ qualified name.
 #### Scenario: A use spelled as declared
 - **WHEN** the block declares `ENUM Hue` with the member `Red`, and a later line is `c = hue.RED`
 - **THEN** the line is written `c = Hue.Red`
+
+### Requirement: Layout of MODULE, EXPORT and IMPORT lines
+In a file with `MODULES` or `_MODULES` on (spec `compiler/extensions`), the words `MODULE`, `EXPORT`,
+`IMPORT`, `AS` and `FROM` of these statements SHALL follow the keyword settings, written `Module`, `Export`,
+`Import`, `As` and `From` in CamelCase. A comma in a list SHALL be followed by one blank. The lines SHALL
+stand at the left margin.
+
+#### Scenario: A module's head with the defaults
+- **WHEN** a module file holds `module words`, `export tidy,pad` and `import lists as l` with leading blanks,
+  and is formatted with no setting
+- **THEN** the lines are `Module words`, `Export tidy, pad` and `Import lists As l`, each at the left margin
+
+#### Scenario: Bare names and a file
+- **WHEN** a program holds `import tidy , pad from words` and `import words from "lib/words.bas"`
+- **THEN** the lines are `Import tidy, pad From words` and `Import words From "lib/words.bas"`
+
+#### Scenario: The feature is off
+- **WHEN** a file with no `$EXTENSIONS` line holds `import = 3`
+- **THEN** `import` is written as the variable's name, not as a keyword
+
+### Requirement: Module names spelled as declared
+A module's name SHALL be spelled as its `MODULE` line spells it, in every `IMPORT` line and before the dot
+of every qualified name. An exported name SHALL be spelled as its module declares it, after the dot and in a
+bare import. An alias SHALL be spelled as its `IMPORT` line spells it.
+
+#### Scenario: A qualified call
+- **WHEN** `words.bas` holds `MODULE Words` and `FUNCTION Tidy$`, and a program holds `import words` and
+  `print WORDS.tidy$(a$)`
+- **THEN** the program's lines are written `Import Words` and `Print Words.Tidy$(a$)`
+
+### Requirement: Layout of a list or map type
+In a file with `COLLECTIONS` on (spec `compiler/extensions`), the words `LIST`, `MAP`, `OF` and `TO` of a
+type after `AS` SHALL follow the keyword settings, written `List`, `Map`, `Of` and `To` in CamelCase, with
+one blank between the words. Where the words are names, they SHALL be written as names.
+
+#### Scenario: A declaration with the defaults
+- **WHEN** a file holds `dim ages as map  of string to long` and is formatted with no setting
+- **THEN** the line is `Dim ages As Map Of String To Long`
+
+#### Scenario: A FUNCTION's result
+- **WHEN** a file holds `function pair (a as string) as list of string`
+- **THEN** the line is `Function pair (a As String) As List Of String`
+
+#### Scenario: A variable named map
+- **WHEN** the file also holds `of = 3` and `Dim Map(5) As Integer`
+- **THEN** `of` and `Map` are written as the names' declarations spell them, not as keywords
+
+### Requirement: Layout of items and list literals
+An item's square brackets SHALL stand with no blank before `[`, after `[` or before `]`. In a list
+literal, a comma SHALL be followed by one blank, and no blank SHALL stand after `[` or before `]`.
+
+#### Scenario: An item and a literal
+- **WHEN** a file with `COLLECTIONS` on holds `x = grid [ 0 ] [i+1]` and `names = [ "a" ,"b" ]`
+- **THEN** the lines are `x = grid[0][i + 1]` and `names = ["a", "b"]`
+
+### Requirement: Operations spelled as the language names them
+An operation after a list or map place SHALL be written in the spelling the language reference gives it:
+`Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`, `Sort`, `Reverse`, `ToArray`, `FromArray`, `Keys`
+and `Values`. The place before the dot SHALL be spelled as its declaration spells it.
+
+#### Scenario: An operation in another case
+- **WHEN** `Names` is declared a list, and a file holds `names.ADD "x"` and `n = NAMES.count`
+- **THEN** the lines are `Names.Add "x"` and `n = Names.Count`
+
+#### Scenario: A record's member of the same name
+- **WHEN** `TYPE Box` has a member `count`, `b` is a `Box`, and a file holds `b.COUNT = 1`
+- **THEN** the line is `b.count = 1`: the member's spelling, not the operation's
+
+### Requirement: A call's layout where CALLPARENS is on
+In a file where the language extension `CALLPARENS` is on, `-y` SHALL write a SUB call, and an operation of a
+list or a map written as a statement, with no blank between the name and the opening parenthesis, and SHALL
+keep the parentheses. In a file where it is off, a call SHALL be laid out as before.
+
+#### Scenario: A blank is removed
+- **WHEN** a file with `CALLPARENS` on holds `show (3,4)` and `SUB Show` is declared with that spelling
+- **THEN** `-y` writes `Show(3, 4)`
+
+#### Scenario: The extension off
+- **WHEN** a file with `CALLPARENS` off holds `bump(n)`
+- **THEN** `-y` writes `Bump (n)`, as `qb64pe -y` does
+
+### Requirement: Calls rewritten with parentheses
+`-y` SHALL take the setting `CallParens`, a boolean read as the other settings are, false by default. With it
+true, `-y` SHALL write each SUB call, and each operation statement of a list or a map, in the form `CALLPARENS`
+asks for, so that the output, compiled with `CALLPARENS` on, does what the input does. An argument that was a
+copy because it stood in parentheses SHALL get a second pair, and `-y` SHALL print one line for each such call,
+with its file and line.
+
+#### Scenario: A file of old calls
+- **WHEN** `p.bas` holds `Show 3, 4`, `Bump n` and `CALL Show(1, 2)`, and is formatted with `-f:CallParens=true`
+- **THEN** the output holds `Show(3, 4)`, `Bump(n)` and `Show(1, 2)`
+
+#### Scenario: A copy stays a copy
+- **WHEN** `p.bas` holds `Bump (n)` and is formatted with `-f:CallParens=true`
+- **THEN** the output holds `Bump((n))`, and `-y` prints a line that names `p.bas` and the call's line
+
+#### Scenario: The output does what the input does
+- **WHEN** a program with no `$EXTENSIONS` line is formatted with `-f:CallParens=true`
+- **THEN** the C++ of the output, compiled with `CALLPARENS` on, equals the C++ of the input
+
+### Requirement: What the CallParens rewrite leaves as it is
+The rewrite SHALL NOT change a built-in statement or a call with no argument. It SHALL read each call as the
+file's own setting reads it: in a file where `CALLPARENS` is on, a call that already has its arguments in one
+pair of parentheses is in the new form and SHALL be left as it is.
+
+#### Scenario: A project already in the next edition
+- **WHEN** a project's edition is `next`, its `p.bas` holds `Show 3, 4`, its `[extensions]` table holds
+  `callparens = false` so that the file compiles, and `p.bas` is formatted with `-f:CallParens=true`
+- **THEN** the output holds `Show(3, 4)`, and compiles once that key is removed
+
+#### Scenario: A file already rewritten
+- **WHEN** a file with `CALLPARENS` on holds `Bump(n)` and `Bump (n)`, and is formatted with
+  `-f:CallParens=true`
+- **THEN** the output holds `Bump(n)` twice
+
+#### Scenario: A built-in statement
+- **WHEN** `p.bas` holds `LOCATE 1, 2` and `KILL f$` and is formatted with `-f:CallParens=true`
+- **THEN** both lines are written as without the setting

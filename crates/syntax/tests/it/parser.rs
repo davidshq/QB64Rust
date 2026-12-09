@@ -818,3 +818,313 @@ fn block_left_open_by_an_included_file() {
         &[("for.bi", "FOR k = 1 TO 2\n")]
     ));
 }
+
+/// The list and map types after `AS` (design D2 of `lists-and-maps`; spec `language/collections`, "The LIST and
+/// MAP types"): a list and a map, nested types, an unsigned item type, and a `TYPE` member.
+#[test]
+fn collection_types() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nDIM names AS LIST OF STRING, ages AS MAP OF STRING TO LONG\n\
+         DIM grid AS LIST OF LIST OF LONG\nDIM index AS MAP OF STRING TO LIST OF STRING\n\
+         DIM sizes AS LIST OF _UNSIGNED LONG\nTYPE t\n    tags AS LIST OF STRING\nEND TYPE\n\
+         DIM k AS MAP OF LIST OF LONG TO STRING\n"
+    ));
+}
+
+/// The accessors of a list or map type: a map's key and item, and an item that is itself a list.
+#[test]
+fn collection_type_accessors() {
+    use qb64rust_syntax::ast::{DimStmt, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\nDIM a AS MAP OF STRING TO LIST OF LONG, b AS LIST OF STRING * 4\n";
+    let program = parse_one(src.as_bytes());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let dim = root.statements().find_map(DimStmt::cast).unwrap();
+    let text = |t: qb64rust_syntax::tree::Tok| &src[t.span.start as usize..t.span.end as usize];
+    let mut items = dim.items();
+    let map = items.next().unwrap().as_clause().unwrap().coll_type().unwrap();
+    assert!(map.is_map());
+    let key: Vec<_> = map.key().unwrap().type_words().map(text).collect();
+    assert_eq!(key, ["STRING"]);
+    let inner = map.item().unwrap().coll_type().unwrap();
+    assert!(!inner.is_map() && inner.key().is_none());
+    let long: Vec<_> = inner.item().unwrap().type_words().map(text).collect();
+    assert_eq!(long, ["LONG"]);
+    let list = items.next().unwrap().as_clause().unwrap().coll_type().unwrap();
+    assert!(!list.is_map());
+    let part = list.item().unwrap();
+    assert!(part.coll_type().is_none());
+    assert_eq!(part.size().map(text), Some("4"));
+}
+
+/// The type clause's errors: a map with no `TO`, a type missing after `OF`, and the leading form, refused with
+/// the form to write. `AS LIST STRING` parses as plain words; `sema` gives its error.
+#[test]
+fn collection_type_errors() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nDIM ages AS MAP OF STRING\nDIM a AS LIST OF\nDIM AS LIST OF STRING b\n\
+         DIM names AS LIST STRING\n"
+    ));
+}
+
+/// `MAP` and `OF` are ordinary names with the feature on, and with it off `AS LIST OF STRING` is a run of plain
+/// words as before (spec `language/collections`, "LIST, MAP and OF are not reserved"). `LIST` as a name is
+/// tested in `tests\frontend\coll_list_*`.
+#[test]
+fn collection_words_are_names() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nDIM map(40, 40) AS INTEGER\nof = 1\nTYPE Map\n    x AS LONG\nEND TYPE\n\
+         DIM a AS Map\n"
+    ));
+    insta::assert_snapshot!(tree("DIM names AS LIST OF STRING\n"));
+}
+
+/// Items in square brackets after any operand, mixed with members, and an item as an assignment's target
+/// (design D5 of `lists-and-maps`; spec `language/collections`, "A list's items by index").
+#[test]
+fn collection_items() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nPRINT names[0]\nPRINT grid[0][1]\nPRINT rows(1)[0]\nPRINT people[2].name\n\
+         names[0] = x\npeople[i + 1].age = 3\n"
+    ));
+}
+
+/// A statement that starts with an item or an element and ends in an operation, an `OpStmt` (design D6 of
+/// `lists-and-maps`): the parentheses or a literal right after the operation's name are its first argument, and an
+/// assignment through the same path stays an `AssignStmt`.
+#[test]
+fn op_statements() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\ngrid[0].Add 5\nrows(1).Add 5\ngrid[1].Insert (0), 5\ngrid.Add [1, 2]\n\
+         grid[0].Clear\nt(1).m[0].Add 5\na(1).b(2) = 3\n"
+    ));
+}
+
+/// The accessors of an `OpStmt`: its target and its arguments.
+#[test]
+fn op_statement_accessors() {
+    use qb64rust_syntax::ast::{OpStmt, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\nrows(1).Insert (0), x + 1\n";
+    let program = parse_one(src.as_bytes());
+    assert!(program.main().diagnostics.list().is_empty());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let op = root.statements().find_map(OpStmt::cast).unwrap();
+    let text = |n: qb64rust_syntax::tree::Node| &src[n.span().start as usize..n.span().end as usize];
+    let target = op.target().unwrap();
+    assert_eq!(text(target.node()), "rows(1).Insert");
+    assert!(target.arg_list().is_none());
+    let args: Vec<&str> = op
+        .arg_list()
+        .unwrap()
+        .args()
+        .iter()
+        .map(|a| text(a.unwrap().node()))
+        .collect();
+    assert_eq!(args, ["(0)", "x + 1"]);
+}
+
+/// `rows(1).Add 5` with the feature off stays what it was: a call statement, which `sema` reports.
+#[test]
+fn op_statement_off() {
+    let program = parse_one(b"rows(1).Add 5\n");
+    assert!(program.main().diagnostics.list().is_empty());
+    let root = qb64rust_syntax::ast::SourceFile::cast(program.main().root()).unwrap();
+    assert!(
+        root.statements()
+            .any(|s| qb64rust_syntax::ast::CallStmt::cast(s).is_some())
+    );
+}
+
+/// The accessors of an item: its base and its key.
+#[test]
+fn collection_item_accessors() {
+    use qb64rust_syntax::ast::{AssignStmt, Expr, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\ngrid[0][i + 1] = 2\n";
+    let program = parse_one(src.as_bytes());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let assign = root.statements().find_map(AssignStmt::cast).unwrap();
+    let text = |n: qb64rust_syntax::tree::Node| &src[n.span().start as usize..n.span().end as usize];
+    let Some(Expr::Item(outer)) = assign.target() else {
+        panic!("not an item");
+    };
+    assert_eq!(text(outer.key().unwrap().node()), "i + 1");
+    let Some(Expr::Item(inner)) = outer.base() else {
+        panic!("not an item");
+    };
+    assert_eq!(text(inner.base().unwrap().node()), "grid");
+    assert_eq!(text(inner.key().unwrap().node()), "0");
+    assert!(inner.open().is_some());
+}
+
+/// List literals (design D16 of `lists-and-maps`): empty, one value, nested, and as a SUB's argument.
+#[test]
+fn list_literals() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:COLLECTIONS\nx = []\nx = [1]\nx = [[1], [2, 3]]\nShow [4, 5]\n"
+    ));
+}
+
+/// A list literal's values, by its accessor; a map literal is an error at its `:` (design D16).
+#[test]
+fn list_literal_items_and_map_literal() {
+    use qb64rust_syntax::ast::{AssignStmt, Expr, SourceFile};
+    let src = "$EXTENSIONS:COLLECTIONS\nx = [a, b + 1]\n";
+    let program = parse_one(src.as_bytes());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let assign = root.statements().find_map(AssignStmt::cast).unwrap();
+    let text = |n: qb64rust_syntax::tree::Node| &src[n.span().start as usize..n.span().end as usize];
+    let Some(Expr::List(l)) = assign.value() else {
+        panic!("not a list literal");
+    };
+    let items: Vec<&str> = l.items().map(|e| text(e.node())).collect();
+    assert_eq!(items, ["a", "b + 1"]);
+    assert!(l.open().is_some());
+
+    let src = "$EXTENSIONS:COLLECTIONS\nx = [\"a\": 1]\n";
+    let program = parse_one(src.as_bytes());
+    let errors = program.main().diagnostics.list();
+    let at = u32::try_from(src.find(':').unwrap()).unwrap();
+    let at = u32::try_from(src[at as usize + 1..].find(':').unwrap()).unwrap() + at + 1;
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.span.start == at && e.message.contains("map literal")),
+        "{errors:?}"
+    );
+}
+
+/// With `COLLECTIONS` on, `FOR EACH` takes an expression after `IN`, by its accessor `source` (design D9); with only
+/// `ENUM` on, a name, and a name is still the enum's name.
+#[test]
+fn for_each_sources() {
+    use qb64rust_syntax::ast::{ForBlock, SourceFile};
+    for (src, want) in [
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN names: NEXT\n", "names"),
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN grid[0]: NEXT\n", "grid[0]"),
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN ages.Keys: NEXT\n", "ages.Keys"),
+        (
+            "$EXTENSIONS:COLLECTIONS\nFOR EACH n IN Pair(\"x\", \"y\"): NEXT\n",
+            "Pair(\"x\", \"y\")",
+        ),
+        ("$EXTENSIONS:COLLECTIONS\nFOR EACH n IN [3, 1, 2]: NEXT\n", "[3, 1, 2]"),
+        ("$EXTENSIONS:ENUM\nFOR EACH c IN Hue: NEXT\n", "Hue"),
+    ] {
+        let program = parse_one(src.as_bytes());
+        assert!(program.main().diagnostics.list().is_empty(), "{src}");
+        let root = SourceFile::cast(program.main().root()).unwrap();
+        let block = root.statements().find_map(ForBlock::cast).unwrap();
+        let h = block.each_header().unwrap();
+        let s = h.source().unwrap().node().span();
+        assert_eq!(&src[s.start as usize..s.end as usize], want);
+        let var = h.var().unwrap().node().span();
+        assert_eq!(
+            &src[var.start as usize..var.end as usize],
+            if want == "Hue" { "c" } else { "n" }
+        );
+    }
+}
+
+/// Each form of `collection_items` with the feature off is an error at its `[` that names the switch (spec
+/// `language/collections`, "Brackets with the feature off").
+#[test]
+fn collection_items_off() {
+    for line in [
+        "PRINT names[0]",
+        "PRINT grid[0][1]",
+        "PRINT rows(1)[0]",
+        "PRINT people[2].name",
+        "names[0] = x",
+        "x = [1, 2]",
+        "grid[0].Add 5",
+    ] {
+        let src = format!("{line}\n");
+        let program = parse_one(src.as_bytes());
+        let errors = program.main().diagnostics.list();
+        let at = u32::try_from(src.find('[').unwrap()).unwrap();
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.span.start == at && e.message.contains("$EXTENSIONS:COLLECTIONS")),
+            "{line}: {errors:?}"
+        );
+    }
+}
+
+/// In a single-line `IF`, the type words of an `AS` clause stop at `ELSE`: QB64pe compiles `IF x THEN REDIM a(0) AS
+/// LONG ELSE y = 2` (`verification\v85_d6` in its first form, 2026-12-07). Also with a size, and in a list's type.
+#[test]
+fn an_as_clause_stops_at_the_else_of_a_single_line_if() {
+    for line in [
+        "IF x THEN REDIM a(0) AS LONG ELSE y = 2",
+        "IF x THEN DIM b AS _UNSIGNED LONG ELSE y = 2",
+        "IF x THEN DIM s AS STRING * 4 ELSE y = 2",
+        "IF x THEN DIM AS LONG c ELSE y = 2",
+        "$EXTENSIONS:COLLECTIONS\nIF x THEN DIM l AS LIST OF LONG ELSE y = 2",
+    ] {
+        let out = tree(&format!("{line}\n"));
+        assert!(!out.contains("error"), "{line}:\n{out}");
+        assert_eq!(out.matches("LineBranch").count(), 2, "{line}:\n{out}");
+        assert_eq!(out.matches("AssignStmt").count(), 1, "{line}:\n{out}");
+    }
+}
+
+/// Which call statements of `src` have an argument list with parentheses of its own, one entry per `CallStmt`
+/// at the top level, and whether the file parsed without an error.
+fn paren_calls(src: &str) -> (Vec<bool>, bool) {
+    use qb64rust_syntax::ast::{CallStmt, SourceFile};
+    let program = parse_one(src.as_bytes());
+    let p = program.main();
+    let root = SourceFile::cast(p.root()).unwrap();
+    let calls = root
+        .statements()
+        .filter_map(CallStmt::cast)
+        .map(CallStmt::paren_args)
+        .collect();
+    (calls, !p.diagnostics.has_errors())
+}
+
+/// A SUB call with parentheses where the extension `CALLPARENS` is on (design 5 of `call-parens`; spec
+/// `language/procedures`, "A SUB call with parentheses"): the parentheses are the call's when they close at the
+/// end of the statement. `Show (3), 4` and `Bump (n) + 1` stay calls of the old form, for `sema` to refuse, and a
+/// name of the built-in table keeps its forms. With the feature off nothing is read the new way.
+#[test]
+fn calls_with_parentheses() {
+    let body = "Show(3, 4)\nShow (3, 4)\nRefresh()\nShow (3), 4\nBump (n) + 1\nBump(n): x = 1\nBump (n)\n\
+                Refresh\nKILL (f$)\n_DELAY (1)\nCALL Show(3, 4)\n";
+    let on = format!("$EXTENSIONS:CALLPARENS\n{body}");
+    assert_eq!(
+        paren_calls(&on),
+        (
+            vec![true, true, true, false, false, true, true, false, false, false, true],
+            true
+        )
+    );
+    // Off: only `CALL` has the list in parentheses, and `Show(3, 4)` is kept in an `Error` node for `sema`.
+    let (off, _) = paren_calls(body);
+    assert_eq!(
+        off,
+        [
+            false, false, false, false, false, false, false, false, false, false, true
+        ]
+    );
+    // An operation through an item (`OpStmt`).
+    let op = |src: &str| {
+        use qb64rust_syntax::ast::{OpStmt, SourceFile};
+        let program = parse_one(src.as_bytes());
+        let root = SourceFile::cast(program.main().root()).unwrap();
+        let lists: Vec<bool> = root
+            .statements()
+            .filter_map(OpStmt::cast)
+            .map(|s| s.arg_list().is_some_and(|l| l.has_parens()))
+            .collect();
+        lists
+    };
+    let ops = "grid[0].Add(5)\ngrid[0].Add 5\ngrid[1].Insert (0), 5\ngrid[0].Clear()\n";
+    assert_eq!(
+        op(&format!("$EXTENSIONS:COLLECTIONS, CALLPARENS\n{ops}")),
+        [true, false, false, true]
+    );
+    assert_eq!(
+        op(&format!("$EXTENSIONS:COLLECTIONS\n{ops}"))[..3],
+        [false, false, false]
+    );
+}

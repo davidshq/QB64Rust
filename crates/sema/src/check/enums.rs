@@ -60,6 +60,7 @@ impl<'a> Checker<'a> {
                 format!("an enum cannot be named `{written}`: `{upper}` is a built-in"),
             ));
         }
+        self.module_name_taken(name_tok, &upper, true)?;
         if let Some(&other) = self.enums_by_name.get(&upper) {
             let line = self.line(self.prog.enum_of(other).span);
             return Err(self.error(
@@ -235,7 +236,10 @@ impl<'a> Checker<'a> {
                             .replace(['d', 'D'], "E")
                             .parse()
                             .map_err(|_| FORM.to_string())?;
-                        if f.fract() != 0.0 || !f.is_finite() || f.abs() > 9.0e15 {
+                        if !f.is_finite() || f.abs() > 9.0e15 {
+                            return Err("a member's value is too large".to_string());
+                        }
+                        if f.fract() != 0.0 {
                             return Err(fraction(self));
                         }
                         #[expect(
@@ -288,14 +292,14 @@ impl<'a> Checker<'a> {
                     (SyntaxKind::Plus, _) => l + r,
                     (SyntaxKind::Minus, _) => l - r,
                     (SyntaxKind::Star, _) => l * r,
+                    (SyntaxKind::Slash | SyntaxKind::Backslash, _) | (_, "MOD") if r == 0 => {
+                        return Err("a member's value divides by zero".to_string());
+                    }
                     (SyntaxKind::Slash, _) => {
-                        if r == 0 || l % r != 0 {
+                        if l % r != 0 {
                             return Err(fraction(self));
                         }
                         l / r
-                    }
-                    (SyntaxKind::Backslash, _) | (_, "MOD") if r == 0 => {
-                        return Err("a member's value divides by zero".to_string());
                     }
                     (SyntaxKind::Backslash, _) => l / r,
                     (_, "MOD") => l % r,
@@ -317,7 +321,9 @@ impl<'a> Checker<'a> {
                     _ => return Err(FORM.to_string()),
                 }
             }
-            ast::Expr::Call(_) | ast::Expr::Field(_) => return Err(FORM.to_string()),
+            ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
+                return Err(FORM.to_string());
+            }
         };
         i64::try_from(v).map_err(|_| "a member's value is too large".to_string())
     }
@@ -326,7 +332,9 @@ impl<'a> Checker<'a> {
     /// its members (spec `language/enums`, "Members are named with the enum's name"). `None` for any other name.
     pub(super) fn enum_member_use(&mut self, t: Tok) -> Option<R<Expr>> {
         let word = self.text(t.span).to_vec();
-        let dot = word.iter().position(|&b| b == b'.')?;
+        // An enum of an imported module is named with the module's: `Shapes.Hue.Red`.
+        let skip = self.module_prefix_len(&word);
+        let dot = skip + word[skip..].iter().position(|&b| b == b'.')?;
         let id = self.enum_named(&show_bytes(&word[..dot]).to_ascii_uppercase())?;
         let rest = show_bytes(&word[dot + 1..]);
         let found = self
@@ -353,10 +361,22 @@ impl<'a> Checker<'a> {
         })
     }
 
+    /// Whether `word` is named with an enum's name, `Hue.Red`, with no error made and the member not looked at:
+    /// pass 1 lets it through as a bound that may be constant, and pass 2 reads it ([`Self::enum_member_use`]).
+    pub(super) fn names_an_enum(&self, word: &[u8]) -> bool {
+        let skip = self.module_prefix_len(word);
+        word[skip..].iter().position(|&b| b == b'.').is_some_and(|d| {
+            self.enum_named(&show_bytes(&word[..skip + d]).to_ascii_uppercase())
+                .is_some()
+        })
+    }
+
     /// Records the two references of `Hue.Red` at `span`: the enum before the dot, the member after it (design D9
     /// of `extensions-switch-enum`).
     pub(super) fn enum_member_names(&mut self, id: EnumId, member: u32, span: Span) {
-        let dot = self.text(span).iter().position(|&b| b == b'.').unwrap_or(0);
+        let text = self.text(span);
+        let skip = self.module_prefix_len(text);
+        let dot = text[skip..].iter().position(|&b| b == b'.').map_or(0, |d| d + skip);
         let dot = qb64rust_base::to_u32(dot);
         let before = Span::new(span.file, span.start, span.start + dot);
         let after = Span::new(span.file, span.start + dot + 1, span.end);
@@ -389,6 +409,7 @@ impl<'a> Checker<'a> {
                 ));
             }
         }
+        self.module_name_taken(t, name, false)?;
         let head = name.split('.').next().unwrap_or(name);
         let Some(id) = self.enum_named(head) else {
             return Ok(());
@@ -421,6 +442,12 @@ impl<'a> Checker<'a> {
             .map_or(Extensions::OFF, |t| t.extensions)
     }
 
+    /// Whether `name` is a reserved word where `span` stands, by its file's extensions
+    /// ([`qb64rust_syntax::is_keyword_in`]: `LIST` is a name where `COLLECTIONS` is on).
+    pub(super) fn keyword_at(&self, name: &str, span: qb64rust_base::Span) -> bool {
+        qb64rust_syntax::is_keyword_in(name.as_bytes(), self.file_extensions(span.file))
+    }
+
     /// The error of a statement `ENUM name` or `_ENUM name` in a file where that word is none (spec
     /// `language/enums`, "ENUM where it is no word of the language"): it names the `$EXTENSIONS` line that turns
     /// the word on, or the word the file's spelling has.
@@ -443,8 +470,8 @@ impl<'a> Checker<'a> {
     }
 
     /// Records the enum an `AS` clause names as a reference of its symbol, at the clause's type word.
-    pub(super) fn enum_type_reference(&mut self, a: ast::AsClause) {
-        if let Some(t) = a.type_words().next() {
+    pub(super) fn enum_type_reference(&mut self, words: &[qb64rust_syntax::tree::Tok]) {
+        if let Some(&t) = words.first() {
             let upper = show_bytes(self.text(t.span)).to_ascii_uppercase();
             if let Some(id) = self.enum_named(&upper) {
                 self.stmt.names.push((crate::SymbolKind::Enum(id), t.span));

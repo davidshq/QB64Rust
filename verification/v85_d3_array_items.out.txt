@@ -1,0 +1,14 @@
+AnnBea
+read [err 9 erl 10 
+same line
+err 9 erl 20 
+same line 6 
+err 9 erl 30 
+count 2 
+err 9 erl 40 
+same line 5  6 
+err 9 erl 50 
+count 2 
+rounded 8  8 
+next line
+exit=0

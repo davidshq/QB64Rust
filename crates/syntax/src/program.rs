@@ -61,6 +61,13 @@ pub struct ParsedProgram {
     pub library_after_main: Vec<TreeId>,
     /// The trees of the libraries' `IncAtBottom` files, in order, parsed after those and before `afterlastline.bm`.
     pub library_bottom: Vec<TreeId>,
+    /// The modules the program imports, directly or through other modules (OpenSpec change `modules`, design D3),
+    /// each parsed once as a tree of its own after the main file and its includes.
+    pub modules: Vec<crate::modules::ModuleTree>,
+    /// The order the modules' top-level statements run in, before the main program's (indices into `modules`).
+    pub module_order: Vec<usize>,
+    /// (tree, offset of an `IMPORT` statement) -> the module it imports, for the lines that found one.
+    pub imports: HashMap<(TreeId, u32), usize>,
 }
 
 /// A library a `$USELIBRARY` line registered (design D7 of `m4-builtins-remaining`), kept across the rounds of a
@@ -171,6 +178,23 @@ pub trait Loader {
     /// from the working directory: a `$USELIBRARY` file is named by its path under the compiler root.
     fn folders(&self) -> std::collections::HashMap<FileId, std::path::PathBuf> {
         std::collections::HashMap::new()
+    }
+
+    /// Finds and reads the file of the module `name` that the file `from` imports, and adds it to the map (OpenSpec
+    /// change `modules`, design D3). With `path` (the text after `FROM`, without its quotes), the file is that path
+    /// from `from`'s folder. Without it, the file named `<name>.bas`, letter case ignored, first in `from`'s folder,
+    /// then in the project's folder. A loader with no disk finds none.
+    fn load_module(
+        &mut self,
+        _map: &mut SourceMap,
+        _from: FileId,
+        name: &str,
+        _path: Option<&[u8]>,
+    ) -> Result<FileId, crate::modules::ModuleLoadError> {
+        Err(crate::modules::ModuleLoadError::NotFound {
+            file: format!("{}.bas", name.to_ascii_lowercase()),
+            searched: Vec::new(),
+        })
     }
 
     /// The encoding a settings file gives the main file `main` (OpenSpec change `utf8-source`, design D2), which
@@ -358,6 +382,7 @@ fn parse_round(
     }
     let (tree, mut pp, _) = crate::parser::parse_tree_with(id, main, &bytes, pp, &mut inc, false, Vec::new());
     inc.trees[0] = Some(tree);
+    let modules = crate::modules::load_modules(&mut inc, flags);
     // After the main module: `aftermain.bas` (an `END`), then the libraries' after-main files in order (1755–1761);
     // then their bottom files in order (1776–1780), before `afterlastline.bm`.
     let after_mains: Vec<FileId> = inc.libraries.iter().filter_map(|l| l.after_main).collect();
@@ -435,6 +460,9 @@ fn parse_round(
             after_main,
             library_after_main,
             library_bottom,
+            modules: modules.modules,
+            module_order: modules.order,
+            imports: modules.imports,
         },
         settings,
         flag_named,

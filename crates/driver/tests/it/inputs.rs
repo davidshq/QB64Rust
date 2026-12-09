@@ -1406,6 +1406,46 @@ fn network_programs_are_marked() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// A verification program of `pass.list` with a `$EXTENSIONS` line is judged by its `diverged\` output and names
+/// D-085 in its `divergences\` sidecar: QB64pe rejects the line, so its recording can never be the expected result
+/// (`DIVERGENCES-QB64PE.md` D-085). `v85_a1` failed a run on 2026-12-08 without them.
+#[test]
+fn extension_programs_are_judged_by_their_diverged_output() {
+    let lists = repo().join("tests/verification");
+    #[expect(clippy::disallowed_methods, reason = "a list of names, not BASIC source")]
+    let pass = std::fs::read_to_string(lists.join("pass.list")).unwrap();
+    let pass: std::collections::HashSet<&str> = pass.lines().map(str::trim).collect();
+    let mut problems = Vec::new();
+    for bas in files(&repo().join("verification"), &["bas"]) {
+        let name = bas.file_stem().unwrap().to_string_lossy().into_owned();
+        if !pass.contains(name.as_str()) {
+            continue;
+        }
+        let source = std::fs::read(&bas).unwrap();
+        let extension_line = source.split(|&b| b == b'\n').any(|line| {
+            let line = line.trim_ascii();
+            let line = line.strip_prefix(b"'").map_or(line, <[u8]>::trim_ascii);
+            line.len() > 11 && line[..11].eq_ignore_ascii_case(b"$EXTENSIONS")
+        });
+        if !extension_line {
+            continue;
+        }
+        if !lists.join(format!("diverged/{name}.out.txt")).is_file() {
+            problems.push(format!(
+                "{name}: has a `$EXTENSIONS` line and no diverged\\{name}.out.txt"
+            ));
+        }
+        #[expect(clippy::disallowed_methods, reason = "a list of row ids, not BASIC source")]
+        let rows = std::fs::read_to_string(lists.join(format!("divergences/{name}.divergences"))).unwrap_or_default();
+        if !rows.lines().any(|l| l.starts_with("D-085")) {
+            problems.push(format!(
+                "{name}: has a `$EXTENSIONS` line and its divergences\\{name}.divergences does not name D-085"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
 #[test]
 fn coverage_words() {
     let code = code_only(b"PRINT err; Chr$(1) ' LEN(x)\nx$ = \"INSTR(\"\nREM LEFT$(a, 1)\nERROR 5: e = errx\n");

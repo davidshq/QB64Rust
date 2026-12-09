@@ -1,0 +1,11 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+mod/words_whole.bas:4:1: error: modules do not support `COMMON` yet
+mod/words_whole.bas:5:1: error: modules do not support `DATA` yet
+mod/words_whole.bas:8:5: error: modules do not support `ON ERROR` yet
+mod/words_whole.bas:9:5: error: modules do not support `READ` yet
+mod/words_whole.bas:10:5: error: modules do not support `RESTORE` yet
+mod/words_whole.bas:11:5: error: modules do not support `CHAIN` yet
+mod/words_whole.bas:14:5: error: modules do not support `RESUME` yet

@@ -1,0 +1,15 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_op_errors.bas:15:7: error: `Push` is no operation of a list; a list has Add, Insert, Remove, Clear, Count, Find, Has, Sort, Reverse, ToArray and FromArray
+coll_op_errors.bas:16:6: error: `Add` is no operation of a map; a map has Has, Remove, Clear, Count, Keys and Values
+coll_op_errors.bas:17:1: error: `Insert` is written `Insert index, value`
+coll_op_errors.bas:18:11: error: `Clear` gives no value: it is a statement
+coll_op_errors.bas:19:11: error: cannot store a number in a string variable
+coll_op_errors.bas:19:11: note: QB64pe: Illegal string-number conversion
+coll_op_errors.bas:20:14: error: `Has` compares items, and records cannot be compared
+coll_op_errors.bas:21:6: error: `Sort` compares items, and lists cannot be compared
+coll_op_errors.bas:22:7: error: `Count` gives a value: use it in an expression, as in `PRINT names.Count`
+coll_op_errors.bas:23:7: error: `Count` is an operation: it cannot be assigned to
+coll_op_errors.bas:24:12: error: `Clear` is an operation: it is written without `CALL`

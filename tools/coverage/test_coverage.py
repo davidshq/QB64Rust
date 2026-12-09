@@ -49,12 +49,15 @@ class Fixture(unittest.TestCase):
         return path
 
     def merged(self, *paths: Path) -> cov.Coverage:
+        """The counts files merged into the coverage of the fixture's program."""
         c = cov.Coverage(self.main)
         for p in paths:
             c.add(p)
         return c
 
     def run_main(self, *argv: str) -> tuple[int, str, str]:
+        """Runs `main` on the fixture's program and list; returns its exit code, stdout and
+        stderr."""
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             rc = cov.main([*argv, "--program", str(self.main), "--unreached", str(self.list)])

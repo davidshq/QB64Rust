@@ -36,10 +36,13 @@ POWERS = [("2", "0.5"), ("10", "0.3125"), ("20", "0.25"), ("1.5", "-2.5"), ("3.7
 
 
 def text(v):
+    """The value with 60 significant digits, in fixed notation and without spaces."""
     return mpmath.nstr(v, 60, strip_zeros=False, min_fixed=-10**9, max_fixed=10**9).replace(" ", "")
 
 
 def main():
+    """Writes `crates/sema/src/mpmath_values.rs` from mpmath, or with `--check` only reports whether
+    it would change."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when the file would change")
     extract_builtins.CHECK = parser.parse_args().check

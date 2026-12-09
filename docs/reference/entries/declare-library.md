@@ -80,6 +80,11 @@ the name is "name already in use". In a plain or `STATIC` block that names a lib
 a compile error, since each would get a C prototype of its own. A header or a `CUSTOMTYPE` block avoids that.
 <!-- src: language/external-libraries "A library procedure and a program procedure of one name" -->
 
+A module (language extension `MODULES`) may hold a block. Its procedures are the module's names, hidden
+unless its `EXPORT` list names them, and a path in the block is read from the module file's folder. The C
+function called is the same as in the main program ([`MODULE`](module.md)).
+<!-- src: language/modules "A C library in a module"; verification\v84_e1_exported_c_function; verification\v84_e4_c_function_in_two_modules -->
+
 ## Errors
 
 - A library that is not found, a `DYNAMIC` or `CUSTOMTYPE` block with no name, a name without quotes, and two names in
@@ -88,6 +93,9 @@ a compile error, since each would get a C prototype of its own. A header or a `C
 - A `STRING` parameter with `BYVAL`, an array parameter, a `STRING * n` parameter, `AS type` after a FUNCTION, a
   suffix on a SUB and `BYVAL` outside a library are compile errors with QB64pe's reasons.
   <!-- src: language/external-libraries "Rejected declarations" -->
+- A list parameter (language extension `COLLECTIONS`): "a `DECLARE LIBRARY` parameter cannot be a list or a map".
+  C has no list to take ([`LIST`](list.md)).
+  <!-- src: language/collections "A collection as an argument" -->
 - A FUNCTION with no parameters called with `()`, a FUNCTION used as a statement, a `CONST` value or an assignment's
   target, and a SUB used as a value are compile errors.
   <!-- src: language/external-libraries "Rejected uses of a library procedure" -->

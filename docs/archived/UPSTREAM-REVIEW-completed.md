@@ -4,6 +4,32 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## 2026-12-09: `c2bf9d357` to `80161e090` (14 commits)
+
+Read for the merge of branch `modules`, from `..\QB64pe-latest` pulled that day.
+
+### The runtime (libqb) and the language
+
+| Commit | What it does | Result |
+|---|---|---|
+| `0d1573c81` | `libqb_thread_start` asks for at least 8 MB of stack for each thread on POSIX, the program's thread included, and keeps the default when it is larger. Before, macOS gave 512 KB, and a recursion of a small SUB ran out between 2,000 and 3,000 levels. Pull request 828, with the test `tests/compile_tests/stack/deep_recursion` | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of the stack on macOS |
+| `c20d3fdb9` | Restores DPI scaling and resizing on Windows and X11: no scaling to the monitor on X11, a WGL surface of its own on Windows, the last frame drawn again when the window is damaged or only its framebuffer is resized, and STRETCH and SMOOTH no longer scaled twice. Pull request 785 | Wanted: `SOMEDAY.md`, the display-scale row; it fixes pull request 786, so it is taken with it |
+| `b89f79e67` | QB64pe's version becomes 4.8.0, in `version.bas` and in the user agent of `_OPENCLIENT("HTTP:…")` | Not relevant: QB64pe's own version. The parity target stays 4.7.0, and our user agent says `QB64-PE/4.7.0` |
+
+### QB64pe's compiler, IDE, build and tests
+
+| Commit | What it does | Result |
+|---|---|---|
+| `d0cf23dfd` | In `source/emit/split_units.bas`, a local `k$` that clobbered the IDE's shared `K$` is renamed | Not relevant: QB64pe's own compiler |
+| `f966053ba` | Notes, indentation and capitalization in the IDE, the compiler and `source/utilities` | Not relevant: QB64pe's own source, no change of behavior |
+| `656869e27` | The s-buffer utility used by QB64pe's source is marked incompatible with the original and trimmed | Not relevant: QB64pe's own source |
+| `6ea376a0a` | The IDE's export for Discord gets the right ANSI colors | Not relevant: QB64pe's IDE |
+| `80161e090` | Automatic update of `internal/source`, QB64pe's compiler translated to C++ | Not relevant: QB64pe's own build |
+
+6 merge commits change nothing of their own: `1f20c0182` (pull request 831), `0ea934b3e` (pull request 785),
+`be7256f15` (pull request 828), and `352f3a92a`, `5962e9310`, `c28430a47` (QB64pe's `main` into the branches of
+pull requests 785 and 828).
+
 ## 2026-12-06: `35f943174` to `c2bf9d357` (6 commits)
 
 Read for the merge of branch `after-pr-30`, from `..\QB64pe-latest` pulled that day.

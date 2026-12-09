@@ -83,6 +83,8 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   `m4-coverage-review`, design D7), and the pass lists are judged from them (`--check-list`): the counters
   change no value. A run with `--full-states` cannot stand for a run of a pass list.
 - `<name>.files`, a folder beside a program that runs: the data files it reads (a picture loaded with `BLOAD`).
+  Beside `.norun` or `.err` it may hold only BASIC sources (`.bas`, `.bi`, `.bm`), which the compile reads: a
+  module, an included file.
   Everything in it, folders too, is copied into the program's folder before the compile and again before each
   run (the folder is emptied between the two runs of `--record`, and a run may have changed a file), with either
   compiler. Beside an `.err` or a `.norun` it is an error in the test. `.gitattributes` stores the files byte
@@ -211,7 +213,8 @@ python -m unittest discover -s tools/legacy_tests -p "test_*.py"
   stand-in for the compiler and for the program: equal and different output, each kind of `.err` result with the
   old and the new compiler, `.norun`, `.stdin`, `.normalize`, a known failure without an expected file, a failed
   or timed-out run, `--record` with equal runs, with differing runs and with a rejection, and the data files of
-  `<name>.files` copied for a run and for a recording, and refused beside `.err` or `.norun`;
+  `<name>.files` copied for a run and for a recording, and refused beside `.err` or `.norun` unless they are
+  all BASIC sources;
 - `--pass-cache`: a program that passed is neither built nor run; the same build inputs from another executable
   are one key; other build inputs, source, expected file, input file, screen state or data file (changed, added,
   renamed, gone) run it; a failure, a `--record` run, an `uncached` program and an `.external` one are not

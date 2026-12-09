@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+module_export_below_errors.bas:4:1: error: `module_export_below_errors.bas` is a module, not a program: a program `IMPORT`s it, and that program is built
+module_export_below_errors.bas:6:1: error: the `EXPORT` list stands at the top of the module, below its `MODULE` line and before its other statements

@@ -1235,6 +1235,14 @@ fn format(o: &Options, input: &Path, name: &str, bytes: Vec<u8>) -> Result<ExitC
     let complete = qb64rust_driver::format_complete(&fe.diagnostics, Some(main));
     let text = qb64rust_driver::format_program_file(&fe, file, &settings, complete);
     std::fs::write(out, text).map_err(|e| format!("writing {}: {e}", out.display()))?;
+    // The calls the rewrite `CallParens` keeps as copies with a second pair of parentheses (spec `compiler/format`,
+    // "Calls rewritten with parentheses").
+    if settings.call_parens && complete {
+        let shown = &fe.map.file(file).name;
+        for line in qb64rust_format::call_parens_copies(&fe.map, &fe.parsed, file) {
+            eprintln!("note: {shown}:{line}: an argument in parentheses is a copy; it is written with a second pair");
+        }
+    }
     Ok(ExitCode::SUCCESS)
 }
 

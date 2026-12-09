@@ -2,10 +2,22 @@
 
 Written 2026-12-04, at the user's request ("write joint study"). It is the study that the `SOMEDAY.md` row of
 2026-11-29 asked for: one design for modules, Unicode strings and collections before any of the three is
-built. It changes no code. It is active until the user has answered section 10.
+built. It changes no code. It stays active until Unicode strings are built.
 
-**What is decided, and by whom.** Section 1 lists the user's rulings this study builds on. Everything else
-here is Claude's proposal. A sentence that says "recommended" is not a decision.
+Modules (the extension `MODULES`) and lists and maps (`COLLECTIONS`) are built. Their designs, sections 8 and
+10 (answered by the user on 2026-12-06), and the panel's view are in
+`archive\62-modules-strings-collections-completed.md`. What stays here is the design of Unicode strings and
+the parts it shares with the other two.
+
+**Decided** (user, 2026-12-06, `DECISIONS.md`): every recommendation below that section 10 asked about. A list
+and a map are values (5.1). Strings stay one type of bytes, with UTF-8 literals and character functions (5.2).
+A program has one encoding at run time, chosen in the settings file or the main file, with code page 437 as
+the default (5.2). New functions go into standard modules, and only what needs syntax becomes a word (5.5).
+The order is that of section 7. The rest of 5.2 (the warning at `CHR$`, invalid UTF-8, the three stages) is
+still Claude's proposal.
+
+**What is decided, and by whom.** Section 1 lists the user's rulings this study builds on, and the paragraph
+above those on its own design. Everything else here is Claude's proposal. A sentence that says "recommended" is not a decision.
 
 **Sources.** The project's state comes from the files each section names. What other languages do comes from
 their own documentation, listed in section 11. Those pages were read through search extracts, not in full.
@@ -35,9 +47,8 @@ their own documentation, listed in section 11. Those pages were read through sea
   community already uses.
 - **New functions go into modules, not into reserved words,** once modules exist. A `Text` module can hold
   the Unicode helpers. Only what needs syntax becomes a word of the language.
-- **Build order:** modules, then lists and maps, then strings in three stages. String interpolation does not
-  depend on any of them.
-- **Ten questions for the user** are in section 10.
+- **Build order:** modules, then lists and maps (both built), then strings in three stages. String
+  interpolation does not depend on any of them.
 
 ## 1. What is already decided
 
@@ -62,6 +73,8 @@ their own documentation, listed in section 11. Those pages were read through sea
   (`studies\50` §6.1).
 - A dot is legal inside a name. `Words.Tidy` is one name, unless a record variable `Words` is visible, and
   then it is a field access. `verification\v83` measured what goes wrong when both exist.
+- Under the extension `MODULES`, a module file hides every name its `EXPORT` list does not name, and another
+  file reaches the rest as `Words.Tidy` after `IMPORT Words` (spec `language/modules`).
 
 **Strings.**
 - A string is a length and a run of bytes: `struct qbs` in `libqb\internal\c\libqb\include\qbs.h`, with
@@ -80,9 +93,11 @@ their own documentation, listed in section 11. Those pages were read through sea
 - A record is a value. `q = p` copies every member (`docs\reference\entries\type.md`).
 - A `TYPE` member may be a number, a `STRING` of any length, a `STRING * n`, an earlier user type, or an
   array with constant bounds. Below `$UNSTABLE:TYPEFIELDS` a member array may be `_DYNAMIC` and resized.
+- A list and a map (extension `COLLECTIONS`) are values: `b = a` copies every item (spec
+  `language/collections`).
 - An array is not a value. It cannot be assigned as a whole, and a FUNCTION cannot return one.
-- A FUNCTION cannot return a record either (`docs\reference\entries\function.md`, "A user type as the
-  result"). Its result type comes from its name's suffix or the default type.
+- A FUNCTION's result type comes from its name's suffix or the default type. Under `COLLECTIONS` it may be
+  written with `AS`, for any type a variable may have, a record or a list among them.
 - A variable passed to a SUB is passed by reference.
 - Nothing can be null, and no value is reached through a reference the program holds. Image and sound
   handles are numbers the program must free itself.
@@ -93,8 +108,8 @@ their own documentation, listed in section 11. Those pages were read through sea
   project made by `qb64rust init` has it on.
 - A file's setting does not pass to the files it includes. What a file declares with a feature on can be
   used from every file. A new form needs the feature in the file that writes it.
-- `ENUM` is the one feature built. It is a type of its own in the checker, with a small C++ helper at run
-  time, and `FOR EACH c IN Hue` loops over its members.
+- The features built are `ENUM`, `MODULES`, `COLLECTIONS` and `CALLPARENS`. `edition = "next"` turns them all
+  on. `FOR EACH` loops over an enum's members, a list's items and a map's keys.
 
 **Tests without QB64pe.** The `ENUM` change's design (D12) set the pattern. QB64pe records each program
 once, as rejected. Our output is reviewed by hand and kept in `tests\verification\diverged\`. Every refusal
@@ -169,7 +184,7 @@ The QBJS row comes from our fork's own sources: `..\qbjs\tools\qb2js.bas` lines 
 
 ### 5.1 The joining rule: everything is a value
 
-**Recommended.** A list and a map are values, as a string and a record are. `b = a` gives `b` its own copy.
+**Decided** (user, `DECISIONS.md` 2026-12-06), and built. A list and a map are values, as a string and a record are. `b = a` gives `b` its own copy.
 Nothing can be null. No two variables name the same list.
 
 - **Why:** it is the rule BASIC already has, so there is one rule and not two. A reader of `b = a` knows
@@ -195,7 +210,7 @@ Nothing can be null. No two variables name the same list.
 3. **`STRING` itself changes** in a file with the feature on. A string would then mean two things in one
    program.
 
-**Recommended: option 1.**
+**Chosen: option 1** (user, `DECISIONS.md` 2026-12-06).
 
 - `STRING` holds binary data in every old program. `LEN`, `MID$`, `ASC`, `GET`, `PUT` and `_MEM` must keep
   counting bytes, in every file.
@@ -221,8 +236,8 @@ Nothing can be null. No two variables name the same list.
 The screen, the keyboard and the console belong to the whole program. If one file prints code page 437
 bytes and another UTF-8 bytes, the screen cannot know which is which. So the program chooses once.
 
-- **Recommended:** the project's settings file or the main file chooses `utf-8` or `cp437`. Code page 437
-  stays the default, so an old program is not affected.
+- **Decided** (user, `DECISIONS.md` 2026-12-06): the project's settings file or the main file chooses
+  `utf-8` or `cp437`. Code page 437 stays the default, so an old program is not affected.
 - In a UTF-8 program, the literals of every file are stored as UTF-8. A file declared code page 437 has its
   literals converted when it is compiled. Each file's encoding is already known (spec
   `compiler/source-encoding`), so this is a table lookup.
@@ -242,126 +257,11 @@ bytes and another UTF-8 bytes, the screen cannot know which is which. So the pro
    not read for this study. If so, this stage changes the screen's memory, which old programs read with
    `SCREEN()` and `PEEK`.
 
-### 5.3 Lists and maps
+### 5.3 Lists and maps, and 5.4 Modules
 
-**Recommended form.**
-
-```text
-DIM names AS LIST OF STRING
-DIM ages AS MAP OF STRING TO LONG
-```
-
-- **Two built-in types, not a way to write new ones.** Generics that a user writes stay out, as
-  `studies\48` §4.4 advises.
-- **The element type is checked.** Adding a number to a `LIST OF STRING` is a compile error.
-- **An element may be any type** that a variable may have: a number, a string, a record, an enum, or another
-  list or map. With values, a list of lists needs no extra rule.
-- **A map's key** is a string, an integer or an enum. Strings compare byte for byte.
-- **A map keeps insertion order.** `FOR EACH` gives the keys in the order they were first added. Python
-  guarantees this [P2], and Go leaves the order unspecified [G3]. With insertion order a program prints the
-  same on every run, which our recorded tests need.
-- **A missing key or index is a run-time error,** as an array subscript out of range is. A program asks
-  first, with a "has" operation. Returning 0 or an empty string instead would hide typing mistakes in keys.
-- **In a record.** A `TYPE` member may be a list or a map. Such a record cannot be written with `PUT` or
-  read through `_MEM`, which is a compile error.
-- **Arrays stay.** A list does not replace `DIM a(10)`. Two functions convert a list to an array and back.
-- **At run time** a list and a map are a thin layer over C++'s containers, as `studies\50` §8 and
-  `studies\52` §5 say. The wasm target builds the same C++, so it gets them with no work of its own.
-
-**The operations: a dot, or words?** A list needs add, insert, remove, count, find and sort.
-
-- **With a dot:** `names.Add "Ann"`, `n = names.Count`.
-- **With words:** `LISTADD names, "Ann"`, `n = LISTCOUNT(names)`. Each is a new reserved word.
-
-**Recommended: the dot.** It reserves no words. It is what the editor completes after a dot. It is the form
-that "methods on a `TYPE`" will need (`studies\48` §4.2), so the two features share one mechanism. The dot's
-meaning is settled in section 5.5.
-
-**The first index.** An array's default lower bound is 0. `MID$` counts a string's bytes from 1. A list must
-choose. Recommended: 0, as arrays have it, so that copying between an array and a list keeps each index.
-`FOR EACH` is the usual way to walk a list, so the index matters less than it does for arrays.
-
-### 5.4 Modules
-
-**Recommended form.** The file `words.bas`:
-
-```text
-MODULE Words
-EXPORT Tidy, Pad, Rec
-
-TYPE Rec
-    text AS STRING
-END TYPE
-
-DIM count AS LONG                  ' the module's own, hidden
-
-FUNCTION Tidy$ (s AS STRING)
-    count = count + 1
-    Tidy$ = Strip$(s)
-END FUNCTION
-
-FUNCTION Pad$ (s AS STRING, n AS LONG)
-    Pad$ = LEFT$(s + SPACE$(n), n)
-END FUNCTION
-
-FUNCTION Strip$ (s AS STRING)      ' not exported: hidden
-    Strip$ = LTRIM$(RTRIM$(s))
-END FUNCTION
-```
-
-And a program:
-
-```text
-IMPORT Words
-DIM r AS Words.Rec
-PRINT Words.Tidy$("  a  ")
-```
-
-The points, one by one:
-
-1. **A module is a file.** `MODULE Words` is its first statement and covers the whole file. There is no
-   `END MODULE`, and no module inside a module. Python does the same [P3]. A block form would allow several
-   modules in one file, and a single-file program with modules inside it. It can be added later, and
-   question 6 asks about it.
-2. **`EXPORT` lists what the module offers,** near the top. Everything else is hidden. A reader, a reviewer
-   or an agent sees the interface in one place and can skip the body, which is the verdict of
-   `..\language-history\chapters\05-modules-and-large-programs.md`. It is also the form QBJS has. The other
-   choice is `PUBLIC` on each declaration, as VB.NET has [V2] and True BASIC has.
-3. **What can be exported:** a SUB, a FUNCTION, a `CONST`, a `TYPE` and an `ENUM`.
-4. **A module's variables are never exported.** `DIM count AS LONG` at the module's top level is the
-   module's own. It lives as long as the program, and replaces `DIM SHARED` for a module's state. Other
-   files reach it only through the module's procedures. VB.NET makes a module's variables private by
-   default [V2]; here there is no way to open them.
-5. **A module has no statements of its own.** Its top level holds declarations only. So there is no question
-   of which module's code runs first. A module that needs setting up exports an `Init` SUB, and the program
-   calls it.
-6. **`IMPORT Words` finds the file,** first beside the importing file, then in the project's folder, then
-   in the project's dependencies (`studies\50` §6.3). `IMPORT Words FROM "lib/words.bas"` names the file, as
-   QBJS writes it.
-7. **A name from another module is always written with it:** `Words.Tidy`. A reader sees where each name
-   comes from. `IMPORT Words AS W` gives a shorter name. Importing a name bare is left out of the first
-   version. This answers question 2 of chapter 5.
-8. **A module sees only its own names, its imports and the built-ins.** It does not see the program's
-   global names. So a module can be read, checked and completed in the editor alone. That is what the
-   `SOMEDAY.md` row "Modules in place of textual `$INCLUDE`" asks for.
-9. **Two modules may not import each other.** With no module-level code this would be harmless to build.
-   It is refused because a pair of modules that need each other is one module. The rule can be loosened
-   later without breaking a program, and not the other way round.
-10. **Variables must be declared** in a module file (user, 2026-12-04).
-11. **The name limit is per part.** `Words` and `Tidy` may each have 40 characters.
-12. **Old files.** A file without the feature cannot write `IMPORT`. It can still call into a module if
-    another file hands it the value, by the switch's own rule: a new form needs the feature in the file that
-    writes it. A module file may `$INCLUDE` an old `.bi` or `.bm` file. Whether the included names then
-    become the module's hidden names is question 7: it would wrap an old library in a module without editing
-    it, and it needs a prototype first.
-13. **The switch.** The feature is `MODULES`, with the words `MODULE`, `IMPORT` and `EXPORT`, and the
-    underscore spellings `_MODULE`, `_IMPORT` and `_EXPORT`. A module file has its own `$EXTENSIONS` set, as
-    any file has. The importer's features do not pass to it.
-14. **A variable and a module may not share a name where both are visible.** `verification\v83` shows what
-    QB64pe does with the same clash in dotted names: two unclear errors, and one case with no error at all.
-    Here it is one compile error that names both.
-15. **The program is still compiled whole.** Separate compilation of each module is not part of the first
-    version. A module's interface is designed so that it can come later.
+Built. Their designs, with what the build changed, are in
+`archive\62-modules-strings-collections-completed.md`; the merged specs `language/collections` and
+`language/modules` describe them as they are.
 
 ### 5.5 Where the three meet
 
@@ -372,16 +272,17 @@ The points, one by one:
 3. an imported module's name: an exported name;
 4. in a file without `MODULES`, QB64pe's rule as measured: a plain name with a dot in it.
 
-Point 14 of section 5.4 makes cases 1 and 3 never both apply.
+Cases 1 and 3 never both apply: a name clashes with an imported module's when a dot can follow it (spec
+`language/modules`).
 
-**`FOR EACH`.** One statement, four things to loop over: an enum's members (built), a list's items, a map's
-keys, and a string's characters.
+**`FOR EACH`.** One statement, four things to loop over: an enum's members, a list's items and a map's keys
+(all built), and a string's characters.
 
-**A FUNCTION's result.** A module's functions must return lists, maps and records. So the design needs
-`FUNCTION Split (s AS STRING, sep AS STRING) AS LIST OF STRING`, a result type written with `AS`. Recommended
-as part of the collections feature, with a record as a result allowed in the same change.
+**A FUNCTION's result.** A module's functions must return lists, maps and records. The collections feature
+built this: `FUNCTION Split (s AS STRING, sep AS STRING) AS LIST OF STRING`, a result type written with `AS`,
+a record among them.
 
-**Words or modules.** Recommended as a standing rule: what needs syntax is a word of the language, and what
+**Words or modules.** A standing rule (user, `DECISIONS.md` 2026-12-06): what needs syntax is a word of the language, and what
 is a function goes into a standard module. `LIST`, `MAP`, `MODULE` and `FOR EACH` need syntax.
 `Text.Count(s$)`, a JSON reader and a date formatter do not. Each reserved word can clash with a name in
 someone's program, and a module's member cannot.
@@ -421,41 +322,23 @@ with a scenario for every rule. The reference gets a page per word and a chapter
 
 ## 7. The order to build in
 
-1. **Modules.** They depend on neither of the others. They decide where every later function lives.
-2. **Lists and maps,** with a FUNCTION's result written with `AS`. Maps come after lists in the same change
-   or the next.
-3. **Strings, stage 1:** UTF-8 literals, the `Text` module, `FOR EACH` over characters, and the program's
+This order is the user's (`DECISIONS.md` 2026-12-06).
+
+1. **Modules.** Built.
+2. **Lists and maps,** with a FUNCTION's result written with `AS`. Built.
+3. **Strings, stage 1,** the next OpenSpec change: UTF-8 literals, the `Text` module, `FOR EACH` over characters, and the program's
    encoding setting.
 4. **Strings, stage 2:** `PRINT` on a graphics screen.
 5. **Strings, stage 3:** the text screen, after its code is read and the cost is known.
 
 Each step is an OpenSpec change. String interpolation, default and `BYVAL` parameters, methods on a `TYPE`
-and `TRY`/`CATCH` are not part of this design. Methods should come after collections, since they reuse the
-dot. Interpolation can be built at any time.
-
-The known bug `v83_c4` in `STATUS.md` should be fixed before step 1. It is in the code that reads a dotted
-name, which step 1 changes.
-
-## 8. What this answers elsewhere
-
-| Open question | What this design suggests |
-|---|---|
-| `STATUS.md` 1, `studies\50` §7 question 3: are dependencies in `qb64rust.toml` the next change for libraries? | They can be built before or after modules, since they add no syntax. `IMPORT` searches them (section 5.4 point 6) |
-| `studies\50` §7 question 4: keep `$USELIBRARY` and `$INCLUDE`, or add `IMPORT`? | Both. The old two keep working, and `IMPORT` is the module's form |
-| `STATUS.md` 2, `studies\52` §4 question 1: a standard library, and in which form? | Modules shipped with the compiler, and words only where syntax is needed (section 5.5) |
-| `studies\52` §4 question 2: may others' code be shipped or fetched? | Not touched. It is still the user's call |
-| `STATUS.md` 3, `studies\53` §8 | Not touched, except that `IMPORT` keeps a form free for it |
-| `..\language-history\chapters\05` questions 1 and 2 | One file with an `EXPORT` list. Always `Module.Name` |
-| `..\basic-renaissance\01-basic-revival.md` §9 question 3 | This study is that design study, for three of its twelve features |
+and `TRY`/`CATCH` are not part of this design. Methods reuse the dot, which collections now use too.
+Interpolation can be built at any time.
 
 ## 9. What is not known
 
-To read or measure before the OpenSpec change it belongs to:
+To read or measure before the strings stage it belongs to.
 
-- **How `sema`'s scopes take a module's scope.** Not read. It decides whether modules are a layer above the
-  resolver, as the panel hopes, or a change inside it.
-- **Whether the language server can stay off `sema`.** `crates\README.md` says `lsp` never depends on
-  `sema`. Completion after `Words.` needs the module's export list, which the parser can give.
 - **The text screen's cells in libqb.** Not read. Stage 3 of strings depends on it.
 - **The console.** What a `$CONSOLE:ONLY` program's UTF-8 output looks like in a Windows console was not
   measured.
@@ -464,57 +347,10 @@ To read or measure before the OpenSpec change it belongs to:
   to a record with a list in it.
 - **The keyboard.** Whether `INKEY$` and `_KEYHIT` already give code points was not checked.
 - **QBJS's `Import`** was read for its form only. What it does with a module's own state was not read.
-- **The cost of copying.** No list exists to time. If copies prove slow, sharing until a change is the
+- **The cost of copying.** A list's copy was not timed. If copies prove slow, sharing until a change is the
   known answer [S2].
 - **Not checked in other languages' documents:** whether Go refuses import cycles, Python's convention for
   private names, and the map order of Swift.
-
-## 10. The panel's view, and the questions
-
-**The panel.**
-
-- **Pragmatic engineer:** agrees with the order. Modules first gives every later feature a place to put its
-  functions. Wants stage 3 of strings treated as optional until someone needs `SCREEN 0` in Japanese.
-- **QB64 engineer:** the default stays code page 437 and no old program changes. Worried about the UTF-8
-  program that includes an old library full of `CHR$(196)`. Wants the warning, and a converter later.
-- **Compiler and languages engineer:** values everywhere is the decision that keeps the other answers
-  simple. Wants the dot's order (section 5.5) written into the spec before any feature is built, since all
-  three touch it.
-- **Rust engineer:** lists and maps over C++ containers are small. Modules are the large change: the parser,
-  the checker, the emitter's names, the formatter, the language server and the debugger. A whole-program
-  compile keeps it bounded.
-- **Test engineer:** the twins in plain QB64 are the most valuable part of section 6. Insertion order for
-  maps is needed for recorded outputs. Every refusal needs its program.
-- **Library author** (added because modules are for people who publish code): wants real hiding, types in
-  modules, and an `EXPORT` list that the editor shows. Accepts that QB64pe users are lost until the export
-  to plain QB64 exists.
-- **A newcomer from Python or JavaScript** (added because these features are aimed at them): expects
-  `names.Add`, `FOR EACH` and `IMPORT`. Will be surprised that `b = a` copies a list, and that `LEN("é")` is
-  2. Both need a clear paragraph in the guide.
-- **A teacher of beginners** (added because Unicode was their condition in
-  `..\basic-renaissance\01-basic-revival.md` §9): stage 2 is what a classroom needs. A student's name must
-  print.
-
-**The panel recommends** the design as written, with the dot's order specified first.
-
-**Questions for the user.** Each has the recommendation in parentheses.
-
-1. **Is everything a value?** A list and a map are copied on assignment and can never be null. (Yes.)
-2. **Strings:** one type of bytes with UTF-8 literals and character functions, or a second type for text?
-   (One type.)
-3. **One encoding per program at run time,** chosen in the settings file or the main file, with code page
-   437 as the default? (Yes.)
-4. **Collections' operations with a dot** (`names.Add "Ann"`), or as new words? (The dot.)
-5. **A list's first index:** 0 or 1? (0, as an array's default.)
-6. **A module is a whole file** that starts with `MODULE Name`, with no block form in the first version?
-   (Yes.)
-7. **`EXPORT` list near the top, or `PUBLIC` on each declaration?** And may a module file `$INCLUDE` an old
-   library to wrap it? (`EXPORT`, as QBJS has. The wrapping after a prototype.)
-8. **The strict rules of the first version:** names always written `Module.Name`, no exported variables, no
-   module-level statements, no two modules importing each other? (Yes to all four. Each can be loosened
-   later.)
-9. **New functions go into standard modules, and only syntax becomes a word?** (Yes.)
-10. **The order of section 7:** modules, lists and maps, then strings in stages? (Yes.)
 
 ## 11. Sources
 

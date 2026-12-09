@@ -125,6 +125,7 @@ def kept(name: str) -> bool:
 
 
 def human(n: int) -> str:
+    """A byte count in B, KB, MB, GB or TB."""
     for unit in ("B", "KB", "MB", "GB"):
         if n < 1024:
             return f"{n:.0f} {unit}"
@@ -133,6 +134,7 @@ def human(n: int) -> str:
 
 
 def tree_size(p: Path) -> int:
+    """The size in bytes of a file, or of all files under a folder."""
     total = 0
     if p.is_file():
         return p.stat().st_size
@@ -158,6 +160,8 @@ def newest_mtime(p: Path) -> float:
 
 
 def remove(p: Path, dry: bool) -> int:
+    """Removes a file or folder (or only measures it when `dry`); returns its size, or 0 when a file
+    could not be removed."""
     size = tree_size(p)
     if not dry:
         if p.is_dir():
@@ -171,6 +175,7 @@ def remove(p: Path, dry: bool) -> int:
 
 
 def current_hash(target: Path) -> str | None:
+    """The SHA-256 of the release compiler, or None when there is none."""
     exe = target / "release" / EXE
     if not exe.is_file():
         return None
@@ -182,6 +187,8 @@ def current_hash(target: Path) -> str | None:
 
 
 def clean_test_bin(target: Path, dry: bool, out: list[str]) -> int:
+    """Removes the old copies of the compiler in target/test-bin, keeping the copy of the current
+    release build and the newest one."""
     folder = target / "test-bin"
     if not folder.is_dir():
         return 0
@@ -203,6 +210,7 @@ def clean_test_bin(target: Path, dry: bool, out: list[str]) -> int:
 
 
 def clean_results(target: Path, dry: bool, out: list[str], now: float) -> int:
+    """Removes the result folders older than KEEP_DAYS days."""
     freed = n = 0
     for d in target.iterdir():
         if (
@@ -218,6 +226,8 @@ def clean_results(target: Path, dry: bool, out: list[str], now: float) -> int:
 
 
 def sweep_root(target: Path, dry: bool, out: list[str]) -> int:
+    """Moves the loose files at the top of target/ into a dated folder under target/scratch; frees
+    nothing by itself."""
     files = [
         f
         for f in target.iterdir()
@@ -243,6 +253,7 @@ def sweep_root(target: Path, dry: bool, out: list[str]) -> int:
 
 
 def clean_scratch(target: Path, dry: bool, out: list[str], now: float) -> int:
+    """Removes the entries of target/scratch older than KEEP_DAYS days, except its hooks folder."""
     folder = target / "scratch"
     if not folder.is_dir():
         return 0
@@ -258,6 +269,8 @@ def clean_scratch(target: Path, dry: bool, out: list[str], now: float) -> int:
 
 
 def prune_caches(target: Path, dry: bool, out: list[str]) -> int:
+    """Prunes the build caches to the runner's size limit; does nothing when the runner cannot be
+    imported."""
     gb = cache_limit_gb()
     try:
         from run_legacy_tests import prune_build_cache
@@ -313,6 +326,8 @@ def remove_unless_running(p: Path, dry: bool) -> int | None:
 
 
 def clean_sessions(target: Path, dry: bool, out: list[str], now: float) -> int:
+    """Removes the session build folders (target/claude-*) older than SESSION_DAYS days, unless a
+    program in one is running."""
     freed = n = busy = 0
     for d in target.iterdir():
         if not d.is_dir() or not d.name.startswith(SESSION_PREFIX):
@@ -365,6 +380,7 @@ def remove_superseded(target: Path, dry: bool, out: list[str]) -> int:
 
 
 def report_copies(target: Path, out: list[str]) -> None:
+    """Reports the copies of QB64pe in target/qb64pe-copies, which are kept."""
     folder = target / "qb64pe-copies"
     if folder.is_dir():
         copies = [d for d in folder.iterdir() if d.is_dir()]
@@ -375,6 +391,8 @@ def report_copies(target: Path, out: list[str]) -> None:
 
 
 def run(target: Path, dry: bool, now: float | None = None) -> tuple[int, list[str]]:
+    """Runs every clean-up step on target/; returns the bytes freed (or that would be freed when
+    `dry`) and the lines to print."""
     now = time.time() if now is None else now
     out: list[str] = []
     if not target.is_dir():
@@ -412,6 +430,7 @@ def auto(target: Path, now: float | None = None) -> str | None:
 
 
 def main(argv: list[str]) -> int:
+    """Cleans target/, or with `--auto` only when the last clean-up was a day ago or more."""
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

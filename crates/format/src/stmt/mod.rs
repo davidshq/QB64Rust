@@ -98,6 +98,7 @@ impl Fmt<'_> {
             PrintStmt | LprintStmt => Some(self.print(n)),
             BuiltinStmt => self.builtin_stmt(n),
             CallStmt => self.call_stmt(n),
+            OpStmt => self.op_stmt(n),
             MetaStmt => self.meta(n),
             MetaCommentStmt => Some(Lay::new()),
             LabelDef => Some(self.label_def(n)),

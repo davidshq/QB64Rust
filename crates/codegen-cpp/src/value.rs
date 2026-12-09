@@ -21,17 +21,33 @@ return (uint64)a|((uint64)b&(a<0?~0ull:0ull));\n}\n";
 impl Emitter<'_> {
     /// Arguments of a call of `proc`: a place's own pointer (cast to the parameter's type when the place has the same
     /// width and the other signedness, as the old compiler passes it), a string temporary as it is, a numeric copy
-    /// in a new `passN`, or a whole array's descriptor.
+    /// in a new `passN`, or a whole array's descriptor. With them, what stores the items passed back after the call
+    /// (design D8 of `lists-and-maps`), to run after it in order.
     /// Not for a library procedure: its calls are `library_call`'s.
-    pub(crate) fn args(&mut self, proc: ProcId, args: &[Arg]) -> String {
+    pub(crate) fn args(&mut self, proc: ProcId, args: &[Arg]) -> (String, Vec<String>) {
         let params = self.p.proc(proc).params.clone();
+        let outer = std::mem::take(&mut self.item_backs);
         let parts: Vec<String> = args.iter().zip(params).map(|(a, param)| self.arg(a, param)).collect();
-        parts.join(",")
+        let backs = std::mem::replace(&mut self.item_backs, outer);
+        (parts.join(","), backs)
     }
 
     /// One argument of a call, to parameter `param`.
     pub(crate) fn arg(&mut self, a: &Arg, param: VarId) -> String {
         match a {
+            // A list or map: its own pointer, or a copy made for the call (design D8 of `lists-and-maps`).
+            Arg::Ref(place) if matches!(self.p.place_ty(place), qb64rust_ir::collection_types!()) => {
+                self.coll_ptr(place)
+            }
+            Arg::Temp(v, _) if matches!(v.ty, qb64rust_ir::collection_types!()) => self.coll_temp(v),
+            Arg::Item(place) => self.item_arg(place, param, true),
+            // A record item in parentheses: a copy that is not stored back.
+            Arg::Temp(v, _) if matches!(v.ty, Ty::User(_)) => {
+                let ExprKind::Load(place) = &v.kind else {
+                    unreachable!("a record argument in parentheses is an item")
+                };
+                self.item_arg(place, param, false)
+            }
             Arg::Ref(place) => {
                 let (from, to) = (self.p.place_ty(place), self.p.var(param).ty);
                 let r = self.place_ref(place);
@@ -238,7 +254,14 @@ impl Emitter<'_> {
                     Ty::I8 | Ty::U8 | Ty::I16 | Ty::U16 | Ty::I32 | Ty::Enum(_) => Some("qbr_cast_f_i32"),
                     Ty::U32 | Ty::I64 | Ty::Off => Some("qbr_cast_f_i64"),
                     Ty::U64 | Ty::UOff => Some("qbr_cast_f_u64"),
-                    Ty::F32 | Ty::F64 | Ty::F80 | Ty::Bit { .. } | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => None,
+                    Ty::F32
+                    | Ty::F64
+                    | Ty::F80
+                    | Ty::Bit { .. }
+                    | Ty::Str
+                    | Ty::FixedStr(_)
+                    | Ty::User(_)
+                    | qb64rust_ir::collection_types!() => None,
                 };
                 let float = matches!(from.ty, Ty::F32 | Ty::F64 | Ty::F80);
                 match (how, v.ty, cast) {
@@ -282,6 +305,8 @@ impl Emitter<'_> {
                 }
             }
             ExprKind::EnumLookup { id, op, arg } => self.enum_lookup(*id, *op, arg),
+            ExprKind::CollOp { place, op, args } => self.coll_op_value(place, *op, args),
+            ExprKind::ListLit { .. } => self.coll_value(v),
             ExprKind::Unary { op, operand } => {
                 let x = self.value(operand);
                 match op {
@@ -334,12 +359,27 @@ impl Emitter<'_> {
                 self.library_call(*proc, args)
             }
             ExprKind::CallProc { proc, args } => {
-                let a = self.args(*proc, args);
+                let (a, backs) = self.args(*proc, args);
                 self.trace_call(*proc, args);
                 if let Some(c) = &mut self.call_trace {
                     c.called = true;
                 }
-                format!("{}({a})", proc_name(self.p.proc(*proc)))
+                let call = format!("{}({a})", proc_name(self.p.proc(*proc)));
+                if backs.is_empty() {
+                    call
+                } else {
+                    // An item passed: the result is held while the items are stored back.
+                    self.pass += 1;
+                    let r = format!("pass{}", self.pass);
+                    // A record result is the block the FUNCTION made (`store_result` in `stmt.rs`).
+                    let ty = if matches!(v.ty, Ty::User(_)) {
+                        "void*".to_string()
+                    } else {
+                        c_type(v.ty).to_string()
+                    };
+                    self.pass_decls.push(format!("{ty} {r};\n"));
+                    format!("({r}={call},{},{r})", backs.join(","))
+                }
             }
         }
     }
