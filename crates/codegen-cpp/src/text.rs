@@ -32,42 +32,69 @@ pub(crate) fn runtime(p: &Program, used: bool) -> String {
     format!("static const int32 qbr_text_utf8={utf8};\n{RUNTIME}")
 }
 
+/// The line that tells libqb a program's strings hold UTF-8, so that its screen reads characters (OpenSpec change
+/// `utf8-screen`, design D1): a static initializer that runs before `main`. A code page 437 program gets nothing,
+/// so its C++ is the same as before.
+pub(crate) fn screen_flag(p: &Program) -> &'static str {
+    if p.strings == StringEncoding::Utf8 {
+        "extern int32 qb64rust_strings_utf8;\nstatic const int32 qb64rust_strings_set=(qb64rust_strings_utf8=1);\n"
+    } else {
+        ""
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::RUNTIME;
 
-    /// The table of code points in `text_rt.h` is the one of `cp437.rs`, byte by byte, and so are its symbols.
-    #[test]
-    fn the_table_is_the_one_of_cp437() {
-        let start = RUNTIME.find("qbr_cp437[256] = {").unwrap();
-        let body = &RUNTIME[start..];
-        let body = &body[body.find('{').unwrap() + 1..body.find("};").unwrap()];
-        let table: Vec<u32> = body
-            .split(',')
+    /// The numbers between the `{` after `head` in `src` and the next `};`.
+    fn table_after(src: &str, head: &str) -> Vec<u32> {
+        let body = &src[src.find(head).unwrap()..];
+        let body = &body[body.find("= {").unwrap() + 3..body.find("};").unwrap()];
+        body.split([',', '{', '}'])
             .map(str::trim)
             .filter(|t| !t.is_empty())
             .map(|t| t.parse().unwrap())
-            .collect();
-        assert_eq!(table.len(), 256);
-        for (b, &cp) in table.iter().enumerate() {
-            let b = u8::try_from(b).unwrap();
+            .collect()
+    }
+
+    /// Asserts that `table` holds the code points of the bytes from `first` to 255, and `symbols` the pairs of code
+    /// point and byte of the bytes 1 to 31 and 127, as `cp437.rs` gives them.
+    fn assert_cp437(table: &[u32], first: u8, symbols: &[u32]) {
+        assert_eq!(table.len(), 256 - usize::from(first));
+        for (b, &cp) in (first..=255).zip(table) {
             assert_eq!(cp, u32::from(qb64rust_base::cp437::char_of(b)), "byte {b}");
         }
-        let start = RUNTIME.find("qbr_cp437_symbols[32][2] = {").unwrap();
-        let body = &RUNTIME[start..];
-        let body = &body[body.find("= {").unwrap() + 3..body.find("};").unwrap()];
-        let pairs: Vec<(u32, u8)> = body
-            .split('}')
-            .filter_map(|t| t.split_once('{').map(|(_, p)| p))
-            .map(|p| {
-                let (c, b) = p.split_once(',').unwrap();
-                (c.trim().parse().unwrap(), b.trim().parse().unwrap())
-            })
-            .collect();
-        assert_eq!(pairs.len(), 32);
-        for (cp, b) in pairs {
-            let c = char::from_u32(cp).unwrap();
+        assert_eq!(symbols.len(), 64);
+        for pair in symbols.chunks(2) {
+            let c = char::from_u32(pair[0]).unwrap();
+            let b = u8::try_from(pair[1]).unwrap();
             assert_eq!(qb64rust_base::cp437::byte_of(c), Some(b), "{c}");
         }
+    }
+
+    /// `text_rt.h` keeps no table of its own: it reads libqb's.
+    #[test]
+    fn the_helpers_read_libqbs_table() {
+        assert!(RUNTIME.contains("#include \"qb64rust-utf8.h\""));
+        assert!(!RUNTIME.contains("qbr_cp437"));
+    }
+
+    /// The table that libqb's screen and `text_rt.h` read (`libqb\internal\c\libqb\src\qb64rust-utf8.cpp`,
+    /// OpenSpec change `utf8-screen`, design D2) is the one of `cp437.rs` for the bytes 128 to 255, and so are its
+    /// symbols.
+    #[test]
+    #[expect(clippy::disallowed_methods, reason = "a C++ file of libqb, ASCII, not BASIC source")]
+    fn the_libqb_table_is_the_one_of_cp437() {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../libqb/internal/c/libqb/src/qb64rust-utf8.cpp"
+        );
+        let src = std::fs::read_to_string(path).unwrap();
+        assert_cp437(
+            &table_after(&src, "qb64rust_cp437_high[128]"),
+            128,
+            &table_after(&src, "qb64rust_cp437_symbols[32][2]"),
+        );
     }
 }

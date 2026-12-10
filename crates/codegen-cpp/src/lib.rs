@@ -391,6 +391,8 @@ fn emit_all(
     global.push_str(&enums::tables(p, &e.enums_used));
     // Also last: the characters of strings are read while the bodies are emitted (OpenSpec change `utf8-strings`).
     global.push_str(&text::runtime(p, e.text_used || p.helpers.contains(&"text")));
+    // A UTF-8 program's screen reads characters (OpenSpec change `utf8-screen`, design D1).
+    global.push_str(text::screen_flag(p));
     // Also last: the statements are numbered while the bodies are emitted.
     if let Some(c) = &e.coverage {
         global.push_str(&c.table());

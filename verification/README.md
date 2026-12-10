@@ -932,6 +932,11 @@ block, which ends the program.
   the byte 196. `d3`: the byte 0x82 read from a file becomes the 2 bytes of `é`. `d4`: a module's
   `FUNCTION Left$`, called as `Words.Left$`, while `LEFT$` alone stays the built-in
   (`verification\v88_inc\words.bas`).
+- `v89*`: Unicode strings on the screen, stages 2 and 3 (2026-12-09, OpenSpec change `utf8-screen`). `a`: the
+  same three characters, `é─ñ`, printed on a screen by a UTF-8 program and by its code page 437 twin, which
+  QB64pe records. `a2`: the twin in `SCREEN 0`, `CHR$(130); CHR$(196); CHR$(164)`: the cursor ends at column
+  4, and `SCREEN()` reads 130, 196 and 164. `a4`: the twin in `SCREEN 12`: the same column and cells, and a
+  weighted sum of each cell's pixels (30675, 7260, 32970).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

@@ -4614,3 +4614,13 @@ v88_d1_text_utf8
 v88_d2_text_cp437
 v88_d3_text_data_file
 v88_d4_builtin_name
+v89_a1_text_screen
+v89_a2_text_screen_twin
+v89_a3_graphics_screen
+v89_a4_graphics_screen_twin
+v89_b1_text_cells
+v89_b2_cp437_bytes
+v89_b3_builtin_font_outside
+v89_b4_widths
+v89_b5_invalid_bytes_screen
+v89_b6_full_row_twin
