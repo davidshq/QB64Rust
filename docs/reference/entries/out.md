@@ -19,7 +19,7 @@ From the built-in table (`tools\builtins\builtins.json`).
 <!-- src: language/conventional-memory "INP, OUT and WAIT"; verification\v58_s01_ports_window -->
 
 Any other port does nothing, a port out of range included: `OUT 70000, 1` raises no error.
-<!-- src: read: libqb\internal\c\libqb.cpp:12829-12840; tests\reference\examples\out_1 -->
+<!-- src: read: libqb\internal\c\libqb.cpp:1429-1440; tests\reference\examples\out_1 -->
 
 ## Errors
 

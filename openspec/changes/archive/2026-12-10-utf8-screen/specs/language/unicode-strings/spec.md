@@ -105,7 +105,8 @@ no code page 437 byte is drawn as `?`.
 ### Requirement: A loaded font draws the character's own glyph
 On a graphics screen or an image whose font was loaded with `_LOADFONT`, a UTF-8 program's character SHALL be
 drawn with the font's glyph for its code point. The table that `_MAPUNICODE` changes SHALL NOT be used. A
-byte that is no character SHALL be drawn as the code point 65533.
+byte that is no character SHALL be drawn as the code point 65533. The bytes 1 to 31 and 127 that reach the
+screen SHALL be drawn and measured as the symbols code page 437 shows for them, as a built-in font draws them.
 
 #### Scenario: A character outside code page 437
 - **WHEN** a UTF-8 program loads `arial.ttf`, chooses it with `_FONT`, and holds `PRINT "Ž";` and
@@ -116,6 +117,11 @@ byte that is no character SHALL be drawn as the code point 65533.
 - **WHEN** a UTF-8 program prints `"é"` with `cour.ttf` at size 16, and a code page 437 program prints
   `CHR$(130)` with the same font at the same place
 - **THEN** the pixels are the same in both
+
+#### Scenario: The symbols of the bytes 1 to 31 and 127
+- **WHEN** a UTF-8 program prints `CHR$(1) + CHR$(3) + CHR$(127)` with `cour.ttf` at size 16, by `PRINT` and by
+  `_PRINTSTRING`, and a code page 437 program prints the same bytes with the same font at the same places
+- **THEN** the pixels, `POS(0)` and `_PRINTWIDTH` are the same in both
 
 #### Scenario: _PRINTSTRING
 - **WHEN** a UTF-8 program with `arial.ttf` chosen holds `_PRINTSTRING (0, 0), "Žé"`

@@ -37,6 +37,13 @@ A `,` moves to the next print zone. In a file and in a window a zone is 14 colum
 `PRINT #n` writes the same text to file `n`.
 <!-- src: language/file-io "PRINT to a file"; verification\v22_b_print -->
 
+In a program whose strings are UTF-8 (`$STRINGS:UTF8`), `PRINT` on a screen reads a string as characters. Each
+takes one column, and a text screen stores it as its code page 437 byte, or 63 (`?`) for a character that code
+page 437 lacks: `PRINT "é─";` stores 130 and 196 and leaves the cursor at column 3, and `PRINT "日本"` stores 63
+and 63. An item that fits in
+the row's columns, counted in characters, stays on the row. `PRINT #n` writes the string's bytes.
+<!-- src: verification\v89_b1_text_cells; verification\v89_a1_text_screen; verification\v89_b4_widths; verification\v88_b4_text_file -->
+
 ## Differences
 
 On the console, a `,` moves to 10-column zones on Windows, and on Linux it prints one space, as in QB64pe. In a file

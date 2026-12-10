@@ -1,8 +1,9 @@
 # $STRINGS
 
 `$STRINGS:UTF8` makes every string of the program hold UTF-8 text; `$STRINGS:CP437`, the default, keeps code page
-437 text. A screen still draws each byte of a string as its code page 437 character, so a UTF-8 program shows `é`
-as two characters on a `SCREEN`.
+437 text. A UTF-8 program's screen reads its strings as characters. A text screen and a built-in font draw each
+one as its code page 437 character, or `?` for one that code page 437 lacks. A font loaded with `_LOADFONT`
+draws every character it has.
 
 ## Syntax
 
@@ -13,10 +14,16 @@ $STRINGS:CP437
 
 ## Behavior
 
-`PRINT` and every other statement that draws text on a screen draw each byte of a string as its code page 437
-character, in every program. A UTF-8 program's characters above 127 are not drawn as themselves on a screen. What
-a `$CONSOLE` program prints to a redirected output, and what a program writes to a file, are the string's bytes.
-<!-- src: language/unicode-strings "The screen draws bytes"; language/unicode-strings "A program's output holds the string's bytes"; language/unicode-strings "A text file holds the string's bytes" -->
+In a UTF-8 program, `PRINT` on a text screen stores each character as its code page 437 byte, or 63 (`?`) for a
+character code page 437 lacks and for a byte that is no character. Each character takes one column:
+`PRINT "é─";` stores 130 and 196 and leaves the cursor at column 3. A built-in font on a graphics screen draws the
+glyph of that same byte, and a font loaded with `_LOADFONT` the character's own glyph. In a code page 437
+program each byte is one character, as before.
+<!-- src: verification\v89_b1_text_cells; verification\v89_a1_text_screen; verification\v89_a3_graphics_screen; verification\v89_b2_cp437_bytes; verification\v89_b5_invalid_bytes_screen; verification\v89_c1_loaded_font_outside -->
+
+What a `$CONSOLE` program prints to a redirected output, and what a program writes to a file, are the string's
+bytes.
+<!-- src: language/unicode-strings "A program's output holds the string's bytes"; language/unicode-strings "A text file holds the string's bytes" -->
 
 The line chooses for the whole program, once. It stands in the main file, before its first statement: only blank
 lines, comments and other metacommands may stand above it, an `$INCLUDE` line among them. It covers every file of

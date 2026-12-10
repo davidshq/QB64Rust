@@ -381,6 +381,8 @@ class Cost(unittest.TestCase):
                 "doc",
                 "slice",
                 "reference",
+                # It asks the built compiler for the toolchain, so it needs `build`.
+                "libqb-unit",
             },
         )
         self.assertIsNone(self.repo.planned()["slice"])

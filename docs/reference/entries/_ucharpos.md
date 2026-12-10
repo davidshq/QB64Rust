@@ -21,7 +21,11 @@ When the array has room, one more element gets the position where the text ends:
 element. Elements past the array's end are not written. `utfencoding` and `font` are read as by
 [`_UPRINTSTRING`](_uprintstring.md): `"AéB"` in UTF-8 with encoding 8 is 3 characters, at 0, 8
 and 16. An empty text gives 0.
-<!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1442-1470 -->
+<!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1457-1491 -->
+
+In a program whose strings are UTF-8 (`$STRINGS:UTF8`), `utfencoding` left out is 8: `_UCHARPOS("é日", p())` is
+2, and with encoding 0 it is 5, one for each byte.
+<!-- src: verification\v89_d1_uprintstring_utf8 -->
 
 ## Errors
 

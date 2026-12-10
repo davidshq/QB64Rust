@@ -8,7 +8,7 @@ runs go in, and the tests that keep the entry point's own cost from growing.
 
 ### Requirement: Three layers behind one command
 The project SHALL have one command, `check`, with three forms. `check quick` SHALL run the formatting check,
-the lints, the workspace's Rust tests, the tests of the Python tools and the slice list. `check full` SHALL run
+the lints, the workspace's Rust tests, the tests of the Python tools, libqb's C++ unit tests and the slice list. `check full` SHALL run
 every suite the project has, the Linux and sandbox families included. `check <path-or-name>` SHALL run only the
 tests of the named crate, folder, suite, list or program, with one syntax for every suite.
 
@@ -234,7 +234,7 @@ step SHALL run on the host. `--where host` or `--where vm` SHALL choose the plac
 
 #### Scenario: A host-only step
 - **WHEN** `check quick --where vm` runs
-- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check` and `ruff` run on the
+- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check`, `libqb-unit` and `ruff` run on the
   host, and `slice` runs in the VM
 
 ### Requirement: The place by default

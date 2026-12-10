@@ -6,7 +6,7 @@ text takes.
 ## Syntax
 
 ```text
-_PRINTSTRING (x, y), text$[, image]
+_PRINTSTRING [STEP](x, y), text$[, image]
 width = _PRINTWIDTH(text$[, image])
 ```
 
@@ -19,6 +19,18 @@ font 16.
 On a text image, such as `SCREEN 0`, `_PRINTWIDTH` gives the text's length in characters, its `LEN`:
 `_PRINTWIDTH("Hello there")` is 11.
 <!-- src: verification\v82_r1_mode_effects -->
+
+In a program whose strings are UTF-8 (`$STRINGS:UTF8`), `_PRINTSTRING` and `_PRINTWIDTH` read the string as
+characters. A font loaded with `_LOADFONT` draws each character's own glyph, and `_PRINTWIDTH("Žé")` is the sum
+of the two glyphs' widths. A built-in font draws a character's code page 437 glyph, and `?` for a character that
+code page 437 lacks, such as `日`. `_PRINTWIDTH` counts characters: `_PRINTWIDTH("日本é")` is 3 in `SCREEN 0`,
+and `_PRINTWIDTH("éé")` is 16 in `SCREEN 12`.
+<!-- src: verification\v89_c4_printstring_width; verification\v89_c2_loaded_font_accent; verification\v89_c5_printstring_builtin; verification\v89_b4_widths -->
+
+With `STEP`, the point counts from the image's last point, as in `PSET STEP`: after `PSET (100, 0)`,
+`_PRINTSTRING STEP(4, 4), t$` draws from (104, 4). The last point is set by the drawing statements and by
+`_PRINTSTRING` itself. QB64pe draws from (4, 4), the offset itself (`DIVERGENCES-QB64PE.md` D-096).
+<!-- src: verification\v90_a1_printstring_step; read: libqb\internal\c\libqb-cpp\fonts.cpp:39-50 -->
 
 Left out, the image is `_DEST` ([Handles](../chapters/images.md#handles)).
 <!-- src: verification\v82_n1_image_handles -->

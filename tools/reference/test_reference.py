@@ -343,8 +343,16 @@ class Sources(unittest.TestCase):
     def test_a_file_with_or_without_bas(self):
         """A file with or without bas."""
         self.assertIsNone(self.check("verification\\v20_c_string_edges"))
-        self.assertIsNone(self.check("read: libqb\\internal\\c\\libqb.cpp:8701-8766"))
+        self.assertIsNone(self.check("read: libqb\\internal\\c\\libqb.cpp:490-509"))
         self.assertIn("no file", self.check("verification\\v99_nothing"))
+
+    def test_a_line_range_inside_the_file(self):
+        """A cited line range must lie inside the file: one past its end means the code moved."""
+        self.assertIsNone(self.check("read: libqb\\internal\\c\\libqb.cpp:1"))
+        self.assertIn("which has", self.check("read: libqb\\internal\\c\\libqb.cpp:999990-999999"))
+        self.assertIn("which has", self.check("read: libqb\\internal\\c\\libqb.cpp:999999"))
+        self.assertIn("bad line range", self.check("read: libqb\\internal\\c\\libqb.cpp:20-10"))
+        self.assertIn("bad line range", self.check("read: libqb\\internal\\c\\libqb.cpp:0-5"))
 
     def test_a_row(self):
         """A row."""

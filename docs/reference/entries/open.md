@@ -18,7 +18,7 @@ OPEN mode$, [#]filenumber, name$[, recordlength]
 - `recordlength`: the length of a record of a `RANDOM` file, 128 when left out or -1. It may be above 32767:
   `LEN = 40000` makes records of 40000 bytes. In the other modes it is checked and then ignored; there is no
   buffer size to set.
-  <!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb.cpp:13196-13204 -->
+  <!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb-cpp\files.cpp:209-217 -->
 
 ## Behavior
 
@@ -35,7 +35,7 @@ A file opened `FOR INPUT` that does not exist raises error 53.
 In a `RANDOM` file, `PUT` of a variable-length string writes its length first: 2 bytes for up to 32767
 characters, 8 bytes for more. So `"abcdefgh"` needs a record of 10 bytes. `GET` reads the length back.
 A string that does not fit its record raises error 59, "Bad record length".
-<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb.cpp:15438-15464 -->
+<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb-cpp\get-put.cpp:480-506 -->
 
 `OPEN "SCRN:"`, in any letter case, `FOR OUTPUT` or `FOR APPEND`, sends `PRINT #` and `WRITE #` to the
 screen, as `PRINT`. `SEEK` of it gives 0, and `LOC`, `LOF` and `EOF` raise error 5.

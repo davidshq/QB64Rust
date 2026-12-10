@@ -38,7 +38,7 @@ included, and a new 32-bit image's background color is `&HFF000000`, an opaque b
 With the mode left out, the image takes from `_DEST` its mode, its palette, its font, its colors (`COLOR`), its
 clear color (`_CLEARCOLOR`), its blend state and its print mode (`_PRINTMODE`). With a mode given, it takes none of
 them: a 256-color image made under `SCREEN 13` has the default palette and the 8 by 16 font.
-<!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb.cpp:17513-17557 -->
+<!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb-cpp\image-api.cpp:1-45 -->
 
 The font of a new image is 8 by 8 pixels in modes 1, 2, 7, 8 and 13, 8 by 14 in modes 9 and 10, and 8 by 16 in
 modes 0, 11, 12, 256 and 32. So a graphics image has its height in pixels divided by the font's height in text
@@ -48,7 +48,7 @@ rows.
 ## Errors
 
 - A width or height below 1, or a mode not in the list above, raises error 5, "Illegal function call".
-  <!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb.cpp:17513-17537 -->
+  <!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb-cpp\image-api.cpp:1-25 -->
 - A form QB64pe rejects is a compile error, for example:
   - `n = _NEWIMAGE(1)`: "`_NEWIMAGE` takes 2 or 3 arguments".
   - `n = _NEWIMAGE(1, 2, 3, 4)`: "`_NEWIMAGE` takes 2 or 3 arguments".

@@ -22,7 +22,7 @@ The upstream tests run it; what it reads is the desktop's, so it is not compared
 
 On Linux `_SCREENIMAGE` does not read the desktop. It gives a new 32-bit image of the desktop's size, whose pixels
 are all 0, transparent black. QB64pe's Linux build does the same.
-<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb.cpp:22390-22393 -->
+<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb-cpp\screen-capture.cpp:94-97 -->
 
 ## Availability
 

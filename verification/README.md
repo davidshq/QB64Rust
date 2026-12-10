@@ -737,7 +737,8 @@ and the handle left out, a text image's size, its errors; `_COPYIMAGE`'s modes, 
 a hidden window: `SCREEN`'s pages, what a change of mode clears, the color switch, the color flag of the
 function `SCREEN` on a text and a graphics screen, and `LOCATE`'s cursor arguments. `k1`: `_UPRINTWIDTH`,
 `_UPRINTSTRING` and `_UCHARPOS` with each encoding, a byte order mark, invalid text, the clipping width, fonts,
-an image argument, and `_DEST` left on that image after an error.
+an image argument, and `_DEST` after an error with an image argument: QB64pe leaves it on that image, and this
+compiler puts it back (D-095, judged by its `diverged\` output).
 `h1` and `k1` also have a `.linux.out.txt` from QB64pe's Linux build (2026-12-06). In `h1`, a record `PUT`
 through `#1` is not yet in the file when `#9` reads it, so the bytes read are zeros, as on macOS. In `k1`,
 `_UPRINTWIDTH` gives 8 for `"A" + CHR$(&HC3)` as UTF-8 and 16 for an odd number of UTF-16 bytes, where
@@ -937,6 +938,32 @@ block, which ends the program.
   QB64pe records. `a2`: the twin in `SCREEN 0`, `CHR$(130); CHR$(196); CHR$(164)`: the cursor ends at column
   4, and `SCREEN()` reads 130, 196 and 164. `a4`: the twin in `SCREEN 12`: the same column and cells, and a
   weighted sum of each cell's pixels (30675, 7260, 32970).
+  `b1`: a UTF-8 program's `PRINT` in `SCREEN 0`: the cursor moves one column a character, `CHR$(13)` still
+  starts a row, `é─` is stored as 130 and 196, `日本` as 63 and 63, the lone byte 195 as 63, and `☺` as the
+  byte 1, which does not act. `b2`: a code page 437 program's `CHR$(195) + CHR$(169)` still fills two cells,
+  195 and 169. `b3`: in `SCREEN 12`, `日` draws the same pixels as `?`. `b4`: `_PRINTWIDTH` counts
+  characters (1 for `é` and 3 for `日本é` in `SCREEN 0`, 16 for `éé` in `SCREEN 12`), and 79 letters and `é`
+  fill row 1, with `é` at column 80. `b5`: each row of `v88_c4_invalid_bytes` printed in `SCREEN 0`: the
+  cursor's move and the cells equal `Text.Count` and `Text.Utf8ToCp437$` of the same bytes. `b6`: the code page
+  437 side of a full row, which QB64pe records: 79 letters and `CHR$(130)` keep the byte at column 80 with
+  `CSRLIN` 2; 79 letters and the two bytes 195 and 169 move both to row 2.
+  `c1`–`c6`: fonts in `SCREEN 12`; all but `c5` load Windows' `arial.ttf` or `cour.ttf` and are skipped on
+  Linux and macOS. `c1`: with Arial 20, `Ž` moves the cursor by its `_UPRINTWIDTH` (12 pixels) and is not drawn
+  as `?`; the lone byte 195 draws the same pixels as U+FFFD, 15 pixels wide and not `?`. `c2`: `é` with Courier
+  New 16 by `PRINT` and `_PRINTSTRING`; its twin `c3`, which QB64pe records, prints `CHR$(130)`: both give column
+  11 and the same pixels. `c4`: `_PRINTSTRING` of `Žé` with Arial draws 23 pixels, `_PRINTWIDTH("Žé")` and the
+  sum of each. `c5`: `_PRINTSTRING` with the built-in font draws `é` as `PRINT` does and `日` as `?`. `c6`:
+  after `_MAPUNICODE 9731 TO 65`, `PRINT "A"` with Arial still draws `A`. `c7`: the bytes 1, 3 and 127 with
+  Courier New 16 by `PRINT` and `_PRINTSTRING` draw code page 437's symbols; its twin `c8`, which QB64pe
+  records, gives column 31, `_PRINTWIDTH` 30 and the same pixels.
+  `d1`: in a UTF-8 program `_UPRINTWIDTH` and `_UCHARPOS` read UTF-8 with no encoding given (`é` is 8 pixels,
+  16 with encoding 0; `"a" + CHR$(195)` is 16), and `_UPRINTSTRING` with the built-in font draws `日` and U+FFFD
+  as blank cells and `é` as code page 437's `Θ` (byte 233). `d2`: the code page 437 side, which QB64pe records:
+  the bytes 195 and 169 are 16 pixels, and with encoding 8 `"a" + CHR$(195)` is 0 pixels and draws nothing.
+- `v90*`: libqb's own bugs, fixed (2026-12-10). `a1`: `_PRINTSTRING STEP(x, y)` without an image counts from
+  the destination's last point (D-096): 104, 4 after `PSET (100, 0)` and `STEP(4, 4)`, and 30, 60 after
+  `_PRINTSTRING (10, 60)` and `STEP(20, 0)`. QB64pe draws at the offset itself, outside the area measured, so
+  its recording gives -1 -1 for both. The form without `STEP` is unchanged (200, 120).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

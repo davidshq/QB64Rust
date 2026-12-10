@@ -26,7 +26,7 @@ A LONG.
 With no handle they give the size of `_DEST` ([Handles](../chapters/images.md#handles)). But on Windows, while
 `_SOURCE` is the console, they give the size of the console's window, also while `_DEST` is an image: 120 by 30 in
 the example's run.
-<!-- src: tests\reference\examples\_width_1; verification\v82_n1_image_handles; read: libqb\internal\c\libqb.cpp:18034-18046 -->
+<!-- src: tests\reference\examples\_width_1; verification\v82_n1_image_handles; read: libqb\internal\c\libqb-cpp\image-api.cpp:518-530 -->
 
 ## Errors
 

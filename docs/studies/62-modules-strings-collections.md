@@ -2,7 +2,8 @@
 
 Written 2026-12-04, at the user's request ("write joint study"). It is the study that the `SOMEDAY.md` row of
 2026-11-29 asked for: one design for modules, Unicode strings and collections before any of the three is
-built. It changes no code. It stays active until stages 2 and 3 of Unicode strings are built.
+built. It changes no code. It stays active until the keyboard, a Windows console's code page and UTF-8 strings
+in the `next` edition are built, the change that follows `utf8-screen`.
 
 Modules (the extension `MODULES`) and lists and maps (`COLLECTIONS`) are built. Their designs, sections 8 and
 10 (answered by the user on 2026-12-06), and the panel's view are in
@@ -16,7 +17,8 @@ the default (5.2). New functions go into standard modules, and only what needs s
 The order is that of section 7. Stage 1 of strings is built, as the OpenSpec change `utf8-strings`, whose eight
 open points the user settled on 2026-12-09 (`DECISIONS.md`): they decide the warning at `CHR$` and invalid UTF-8
 of 5.2, and replace the feature `UTF8` of section 6. Its build added two more of the user's rulings (5.2). Stages
-2 and 3 are still Claude's proposal.
+2 and 3 are built as one OpenSpec change, `utf8-screen`, with the user's rulings of 2026-12-09 on what each
+screen does with a character it cannot hold (5.2).
 
 **What is decided, and by whom.** Section 1 lists the user's rulings this study builds on, and the paragraph
 above those on its own design. Everything else here is Claude's proposal. A sentence that says "recommended" is not a decision.
@@ -27,8 +29,8 @@ their own documentation, listed in section 11. Those pages were read through sea
 **Limits.**
 - The compiler's `sema` crate was not read for this study. Claims about how much work a part is are
   estimates, not measurements.
-- libqb's screen and console code was not read. Section 9 lists what must be read or measured before each
-  OpenSpec change.
+- libqb's screen and console code was not read for this study. The OpenSpec change `utf8-screen` read the
+  screen's (its design, "Context"). Section 9 lists what must be read or measured before each OpenSpec change.
 - No program was written or run for this study, except the family `verification\v83` of the same day.
 
 ## Summary
@@ -49,8 +51,8 @@ their own documentation, listed in section 11. Those pages were read through sea
   community already uses.
 - **New functions go into modules, not into reserved words,** once modules exist. A `Text` module can hold
   the Unicode helpers. Only what needs syntax becomes a word of the language.
-- **Build order:** modules, then lists and maps, then strings in three stages. The first three steps are
-  built; stage 2 of strings is next. String interpolation does not depend on any of them.
+- **Build order:** modules, then lists and maps, then strings in three stages. All five steps are built; the
+  keyboard, the console and the `next` edition come next. String interpolation does not depend on any of them.
 
 ## 1. What is already decided
 
@@ -248,8 +250,8 @@ bytes and another UTF-8 bytes, the screen cannot know which is which. So the pro
 
 - **Decided** (user, `DECISIONS.md` 2026-12-06 and 2026-12-09): the project's settings file
   (`strings = "utf-8"` under `[project]`) or the main file (`$STRINGS:UTF8`) chooses. Code page 437 stays the
-  default, so an old program is not affected. The `next` edition does not choose UTF-8 strings until the
-  screen draws them.
+  default, so an old program is not affected. The `next` edition chooses UTF-8 strings as the last step of the
+  change that follows `utf8-screen`, after the keyboard and the console (`DECISIONS.md` 2026-12-09).
 - In a UTF-8 program, the literals of every file are stored as UTF-8. A file declared code page 437 has its
   literals converted when it is compiled. A file that declares nothing is UTF-8 when it is in the project's
   folder, and code page 437 outside it (`utf8-strings` design D2).
@@ -263,11 +265,12 @@ bytes and another UTF-8 bytes, the screen cannot know which is which. So the pro
 **Three stages.** Each is useful alone.
 
 1. Literals, the `Text` module, `FOR EACH`, and UTF-8 text files. No change to the screen. Built.
-2. `PRINT` on a graphics screen draws UTF-8 text in a UTF-8 program. `_UPRINTSTRING` already holds the
-   drawing code.
-3. `PRINT` on a text screen, `SCREEN 0`. Its cells are believed to hold one byte per character. That was
-   not read for this study. If so, this stage changes the screen's memory, which old programs read with
-   `SCREEN()` and `PEEK`.
+2. `PRINT` on a graphics screen reads a UTF-8 program's text as characters. A font loaded with `_LOADFONT`
+   draws each character's own glyph. A built-in font draws code page 437's glyphs, and `?` for any other
+   character (user, 2026-12-09). Built, in `utf8-screen`.
+3. `PRINT` on a text screen, `SCREEN 0`. A cell stays one character byte and one attribute byte, so a
+   character is stored as its code page 437 byte, and as `?` when code page 437 lacks it (user, 2026-12-09).
+   `SCREEN()`, `PEEK` and `_MEMIMAGE(0)` work as before. Built, in `utf8-screen`.
 
 ### 5.3 Lists and maps, and 5.4 Modules
 
@@ -341,8 +344,10 @@ This order is the user's (`DECISIONS.md` 2026-12-06).
 2. **Lists and maps,** with a FUNCTION's result written with `AS`. Built.
 3. **Strings, stage 1,** the OpenSpec change `utf8-strings`: UTF-8 literals, the `Text` module, `FOR EACH`
    over characters, and the program's choice of strings. Built.
-4. **Strings, stage 2:** `PRINT` on a graphics screen. Next.
-5. **Strings, stage 3:** the text screen, after its code is read and the cost is known.
+4. **Strings, stages 2 and 3:** `PRINT` on a graphics screen and on the text screen, one OpenSpec change,
+   `utf8-screen` (user, 2026-12-09). Built.
+5. **The keyboard, a Windows console's code page and UTF-8 strings in the `next` edition,** one change, with
+   the edition last (user, `DECISIONS.md` 2026-12-09). Next.
 
 Each step is an OpenSpec change. String interpolation, default and `BYVAL` parameters, methods on a `TYPE`
 and `TRY`/`CATCH` are not part of this design. Methods reuse the dot, which collections now use too.
@@ -352,7 +357,6 @@ Interpolation can be built at any time.
 
 To read or measure before the strings stage it belongs to.
 
-- **The text screen's cells in libqb.** Not read. Stage 3 of strings depends on it.
 - **File names** with characters outside ASCII were not measured on either platform.
 - **`PUT` of a record with a `STRING` member of any length.** Not looked up. It is the nearest thing today
   to a record with a list in it.

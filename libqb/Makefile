@@ -503,7 +503,8 @@ endif
 
 QBLIB := $(PATH_INTERNAL_C)/$(QBLIB_NAME).o
 
-$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp
+# libqb.cpp includes the files of libqb-cpp/ (QB64Rust: libqb.cpp split by subject), so a change to one rebuilds it.
+$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp)
 	$(CXX) $(CXXFLAGS) $< -c -o $@
 
 ifeq ($(OS),win)

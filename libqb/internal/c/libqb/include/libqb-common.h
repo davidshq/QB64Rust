@@ -9,7 +9,6 @@
  * QB64_UNIX: Is this a Unix-flavoured system?
  *
  * QB64_BACKSLASH_FILESYSTEM: Does this system use \ for file paths (as opposed to /)?
- * QB64_MICROSOFT: Are we compiling with Visual Studio?
  * QB64_GCC: Are we compiling with gcc?
  * QB64_MINGW: Are we compiling with MinGW, specifically? (Set in addition to QB64_GCC)
  *
@@ -31,13 +30,8 @@
 #    endif
 
 #    define QB64_BACKSLASH_FILESYSTEM
-#    ifdef _MSC_VER
-// Do we even support non-mingw compilers on Windows?
-#        define QB64_MICROSOFT
-#    else
-#        define QB64_GCC
-#        define QB64_MINGW
-#    endif
+#    define QB64_GCC
+#    define QB64_MINGW
 #elif defined(__APPLE__)
 #    define QB64_MACOSX
 #    define QB64_UNIX

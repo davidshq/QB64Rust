@@ -29,7 +29,7 @@ libqb's files are changed in place, as this project's own code (OpenSpec change 
 
 ## 3. Drawing
 
-- [ ] 3.1 `qbs_print`, and `printchr` for a text page and a built-in font, and `makefit` on a text page
+- [x] 3.1 `qbs_print`, and `printchr` for a text page and a built-in font, and `makefit` on a text page
   (design D3, D4, D5). Edit the pages `print.md`, `screen.md` (the function) and `meta-strings.md`, and the
   chapter `unicode-strings.md`, whose first lines now say what a screen draws. Verify: family programs with
   reviewed outputs for every scenario of "Text on a screen is read as characters", "The text screen stores
@@ -41,7 +41,11 @@ libqb's files are changed in place, as this project's own code (OpenSpec change 
   sequences of `v88_c4_invalid_bytes`; the reviewed output of `v88_b5_screen_bytes` changed to the new
   cells; `tests\corpus\screen` and `tests\corpus\slice` screen programs named one by one on the host (a
   few), the whole screen corpus in task 5.2.
-- [ ] 3.2 A loaded font: `printchr`'s two calls and `chrwidth`, then `sub__printstring` and
+  Built: the libqb code came in with commit `e4a7d132`, and the family programs `v89_a*` and `v89_b*` and the
+  page edits with the next commit. The pages cite the `v89` programs, since the new requirements are not in
+  the merged spec yet; the archive adds them. On the host on 2026-12-10, the screen programs `c01`, `c16`, `d01`,
+  `d17`, `f01`, `f02` and `m12` and the slice program `s67` passed with their recordings.
+- [x] 3.2 A loaded font: `printchr`'s two calls and `chrwidth`, then `sub__printstring` and
   `func__printwidth` (design D4, D5). Edit the pages `_printstring.md` and `_fontwidth.md`
   (both describe `_PRINTWIDTH`, which has no page of its own) and `_mapunicode.md` (it does not apply to a
   UTF-8 program's `PRINT`), and the chapter `fonts.md`. Verify:
@@ -49,19 +53,27 @@ libqb's files are changed in place, as this project's own code (OpenSpec change 
   scenario of "A loaded font draws the character's own glyph"; the twin with `cour.ttf` prints the same
   pixel sum built both ways; what Arial draws for the code point 65533 is in the family's output and its
   README line; `f02_loaded_fonts` passes with its recording unchanged.
-- [ ] 3.3 `_UPRINTSTRING`, `_UPRINTWIDTH` and `_UCHARPOS` (design D6). Edit the pages
+  Built: the programs `v89_c1` to `v89_c6`. The font programs are on `tests\verification\known.linux.list`
+  with the reason `windows:`, as `v31_d_fonts` and `v82_f1_loadfont_options` are, in place of an `.external`
+  sidecar: in the verification suite that list is what skips a program on Linux and macOS.
+- [x] 3.3 `_UPRINTSTRING`, `_UPRINTWIDTH` and `_UCHARPOS` (design D6). Edit the pages
   `_uprintstring.md` and `_ucharpos.md`, which cover the three. Verify:
   family programs with reviewed outputs for every scenario of "_UPRINTSTRING reads UTF-8 when no encoding
   is given", and one that records what `_UPRINTSTRING` of `日` draws with a built-in font; a code page 437
   program with encoding 8 and an invalid byte still draws nothing, as QB64pe's recording of it says.
+  Built: `v89_d1` and `v89_d2`. With a built-in font, `_UPRINTSTRING` draws `日` as a blank cell and `é` as
+  code page 437's `Θ`, as QB64pe's code does for any code point (design D6).
 
 ## 4. The other builds and the records
 
-- [ ] 4.1 One family program built with `--coverage`, and one built for the wasm target and run under
+- [x] 4.1 One family program built with `--coverage`, and one built for the wasm target and run under
   Node (design D9). Verify: each prints the program's reviewed output; the wasm run joins the wasm slice
   or `known.wasm.list` with its reason. The font programs join `known.linux.list` and `known.macos.list`
   only if the sidecar does not already skip them there.
-- [ ] 4.2 Records. `DIVERGENCES-QB64PE.md`: the row D-094 says what a UTF-8 program's screen draws.
+  Built: `v89_b4_widths` passed with `--coverage`; `v89_b1`, `v89_b4`, `v89_a3` and `v89_d1` passed for the
+  wasm target under Node, and `v89_b1_text_cells` joined `tests\wasm\slice.list`. The font programs are on
+  `known.linux.list` (task 3.2), which the macOS run reads too.
+- [x] 4.2 Records. `DIVERGENCES-QB64PE.md`: the row D-094 says what a UTF-8 program's screen draws.
   `SOMEDAY.md`: the row "Unicode strings on the screen" is removed; new rows for a Unicode bitmap font, characters two cells wide and combining marks, and
   `PRINT USING` fields that count characters; the keyboard row gains that `INPUT` echoes `?`.
   `studies\62` §5.2, §7 and §9 brought up to date in place (the text screen's cells are read; stages 2 and
@@ -72,12 +84,15 @@ libqb's files are changed in place, as this project's own code (OpenSpec change 
 
 ## 5. Close
 
-- [ ] 5.1 Run `just quick` on the host. Verify: its log shows no failure that also fails alone; say what
+- [x] 5.1 Run `just quick` on the host. Verify: its log shows no failure that also fails alone; say what
   ran and what stood.
-- [ ] 5.2 In the suites VM, run the new family, the screen corpus and the step `reference-examples`. Say
+- [x] 5.2 In the suites VM, run the new family, the screen corpus and the step `reference-examples`. Say
   first how long: libqb's objects are rebuilt once there, then the screen corpus is the long part. This
   size because every screen program runs the edited `qbs_print` and `printchr`. Verify: no failure that
   also fails alone.
+  Run 2026-12-10: in the suites VM, the step `slice` (500 of 500, the whole screen corpus among them, 1,041 s)
+  and `reference-examples` (344 of 344, 692 s). `check` takes no group of verification programs to the VM, so
+  the 21 `v89` programs ran on the host, where all passed.
 
 ## Workflow follow-up
 

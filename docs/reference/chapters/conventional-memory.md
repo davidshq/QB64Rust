@@ -26,16 +26,16 @@ parameter whose address is taken.
 In `SCREEN 0` the text is at segment `&HB800`, as on a PC's color text screen. Each cell is two bytes, the character
 and then its color (`COLOR 14, 1` gives `&H1E`), row by row from the top left: in 80 columns, row 2 column 3 is at
 offset 164. A `POKE` there changes what `SCREEN(row, column)` and `SCREEN(row, column, 1)` give.
-<!-- src: verification\v82_s2_screen_memory; tests\corpus\screen\d20_bload_text_memory; read: libqb\internal\c\libqb.cpp:7309-7340 -->
+<!-- src: verification\v82_s2_screen_memory; tests\corpus\screen\d20_bload_text_memory; read: libqb\internal\c\libqb-cpp\screen.cpp:909-940 -->
 
 The pages of `SCREEN 0` follow each other there: 4096 bytes apart in 80 by 25, 2048 in 40 by 25, and one page's
 size otherwise (8000 bytes in 80 by 50). Up to 8 pages are there, at most 64 KB in all.
-<!-- src: verification\v82_s2_screen_memory; read: libqb\internal\c\libqb.cpp:7309-7340 -->
+<!-- src: verification\v82_s2_screen_memory; read: libqb\internal\c\libqb-cpp\screen.cpp:909-940 -->
 
 In `SCREEN 13` the pixels are at segment `&HA000`, one byte each, 320 to a row: `PEEK(320)` is the color of the
 pixel at (0, 1), and a `POKE` there draws. The other graphics modes keep their pixels elsewhere: in `SCREEN 12`, a
 `PSET` changes nothing at `&HA000`.
-<!-- src: verification\v82_s2_screen_memory; read: libqb\internal\c\libqb.cpp:7013 -->
+<!-- src: verification\v82_s2_screen_memory; read: libqb\internal\c\libqb-cpp\screen.cpp:613 -->
 
 ## Ports and machine code
 

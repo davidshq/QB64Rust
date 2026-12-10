@@ -342,11 +342,7 @@ static noprompt_mode noprompt_setting() {
             cached = NOPROMPT_UNSET;
         else if (*value == 'Y' || *value == 'y')
             cached = NOPROMPT_STOP;
-#if defined(_MSC_VER) || defined(__DMC__)
-        else if (_stricmp(value, "continue") == 0)
-#else
         else if (strcasecmp(value, "continue") == 0)
-#endif
             cached = NOPROMPT_CONTINUE;
         else
             cached = NOPROMPT_UNSET;

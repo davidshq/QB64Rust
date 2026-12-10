@@ -47,7 +47,7 @@ pub(crate) fn screen_flag(p: &Program) -> &'static str {
 mod tests {
     use super::RUNTIME;
 
-    /// The numbers between the `{` after `head` in `src` and the next `};`.
+    /// The numbers between the `= {` after `head` in `src` and the next `};`.
     fn table_after(src: &str, head: &str) -> Vec<u32> {
         let body = &src[src.find(head).unwrap()..];
         let body = &body[body.find("= {").unwrap() + 3..body.find("};").unwrap()];

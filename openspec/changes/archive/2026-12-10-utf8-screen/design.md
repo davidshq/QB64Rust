@@ -129,10 +129,13 @@ is 1 there.
 
 - **A text page:** the cell gets `qb64rust_cp437_of(character)`.
 - **A built-in font:** `character = qb64rust_cp437_of(character)` before the glyph is looked up.
-- **A loaded font:** `FontRenderTextUTF32(font[f], (char32_t *)&character, 1, ...)` in place of
+- **A loaded font:** `FontRenderTextUTF32` of `qb64rust_font_code(character)` in place of
   `FontRenderTextASCII`, in both of its calls. The mask `character &= 255` for a font without the `UNICODE`
-  option is skipped.
-- **`chrwidth`:** `FontPrintWidthUTF32` for one code point.
+  option is skipped. `qb64rust_font_code` (in `qb64rust-utf8.cpp`) gives the code page 437 symbol for 1 to 31
+  and 127, such as U+263A for 1, and any other code point itself. `FontRenderTextASCII` turned those bytes
+  into their symbols, so without it a UTF-8 program's `CHR$(1)` drew the font's glyph for U+0001 where a
+  built-in font draws `☺` (`verification\v89_c7_loaded_font_symbols` and its twin `v89_c8`).
+- **`chrwidth`:** `FontPrintWidthUTF32` for one code point, through `qb64rust_font_code` too.
 
 `printchr` is also declared in `qbx.cpp` for generated code; no generated code calls it with a byte above
 127 in a UTF-8 program, since the compiler writes no call of it.
@@ -142,7 +145,8 @@ is 1 there.
 - **A helper in `qb64rust-utf8.cpp`,** `qb64rust_utf8_to_utf32(const uint8_t *s, int32_t len,
   std::u32string &out)`, fills a buffer with the code points through D2's decoder.
 - **`sub__printstring`** on a graphics page: with a loaded font it calls `FontRenderTextUTF32` on the
-  buffer in place of `FontRenderTextASCII` on the bytes. With a built-in font its loop runs over the buffer
+  buffer in place of `FontRenderTextASCII` on the bytes. The buffer goes through `qb64rust_font_code`
+  first (D4), and so does `func__printwidth`'s. With a built-in font its loop runs over the buffer
   and takes `qb64rust_cp437_of` of each. On a text page it already calls `qbs_print`.
 - **`func__printwidth`:** the buffer's length on a text page; the length times the width for a fixed-width
   font; `FontPrintWidthUTF32` on the buffer otherwise.
@@ -154,12 +158,13 @@ is 1 there.
 In `font.cpp`, in each of the three functions:
 
 - where no encoding is passed, `utf_encoding` is 8 when the flag is set, and 0 otherwise;
-- for encoding 8 with the flag set, the code points come from `qb64rust_utf8_to_utf32`, not from
-  `Unicode::ConvertUTF8`, through `Unicode::SetString`. So invalid bytes draw as U+FFFD, where a code page
+- for encoding 8 with the flag set, the code points come from `qb64rust_utf8_to_utf32`, into a buffer of the
+  function's own, not from `Unicode::ConvertUTF8`. So invalid bytes draw as U+FFFD, where a code page
   437 program's encoding 8 still draws nothing for a string with one invalid byte, as QB64pe's does.
 
-What these functions draw with a built-in font for a code point outside code page 437 was not read. It is
-not changed here; task 3.3 records what `日` draws there.
+With a built-in font, `_UPRINTSTRING` draws a code point by its number, as QB64pe does: one above 255 as a
+blank cell, and one from 128 to 255 with the glyph of that code page 437 byte, so `é` (233) draws as `Θ`. It
+is not changed here (`verification\v89_d1_uprintstring_utf8`).
 
 ### D7. What is left as bytes
 

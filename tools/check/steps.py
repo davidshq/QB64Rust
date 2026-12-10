@@ -335,6 +335,16 @@ STEPS: tuple[Step, ...] = (
         )
         + ("!tools/**/*.md",),
     ),
+    # libqb's C++ unit tests (tests/libqb/, QB64pe's tests/c): each test program built with the libqb sources it
+    # tests and run. A few seconds; it runs when those sources or the tests change.
+    Step(
+        "libqb-unit",
+        QUICK,
+        ("python", "tools/libqb/unit_tests.py", "--qb64", EXE),
+        ("tests/libqb/**", "libqb/internal/c/libqb/**", "tools/libqb/unit_tests.py"),
+        needs=("build",),
+        external=("toolchain",),
+    ),
     # Ruff's lint and format check of the repository's Python, at a pinned version, so that a new release with new
     # default rules does not fail a run by itself. `uvx` fetches that version once and keeps it in uv's cache.
     Step(

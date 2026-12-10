@@ -36,16 +36,16 @@ whose opposite corners are the two points, and `BF` fills that box.
 
 The second point becomes the last point drawn, so the next `LINE -(x, y)` or `STEP` starts from there. A chain of
 `LINE -(x, y)` statements draws joined lines.
-<!-- src: read: libqb\internal\c\libqb.cpp:8716-8733; tests\corpus\screen\d06_pset_line; tests\corpus\screen\g04_ironclad -->
+<!-- src: read: libqb\internal\c\libqb-cpp\drawing.cpp:466-483; tests\corpus\screen\d06_pset_line; tests\corpus\screen\g04_ironclad -->
 
 `STEP` before the first point counts from the last point drawn. `STEP` before the second point counts from the
 first point of the same `LINE`.
-<!-- src: read: libqb\internal\c\libqb.cpp:8716-8733; tests\corpus\screen\d06_pset_line -->
+<!-- src: read: libqb\internal\c\libqb-cpp\drawing.cpp:466-483; tests\corpus\screen\d06_pset_line -->
 
 A style draws the line, or each side of a box, as a dash pattern. The first pixel takes the mask's top bit
 (`&H8000`), the next pixel the bit below it, and so on, starting again after 16 pixels. A pixel is drawn where its
 bit is 1 and left as it was where it is 0. `BF` takes no style: the box is filled solid.
-<!-- src: read: libqb\internal\c\libqb.cpp:8639-8689; read: libqb\internal\c\libqb.cpp:8758-8764; tests\corpus\screen\d06_pset_line -->
+<!-- src: read: libqb\internal\c\libqb-cpp\drawing.cpp:389-439; read: libqb\internal\c\libqb-cpp\drawing.cpp:508-514; tests\corpus\screen\d06_pset_line -->
 
 Points outside the screen or image are allowed: only the part inside is drawn.
 <!-- src: tests\corpus\screen\d06_pset_line -->
@@ -66,7 +66,7 @@ form.
 <!-- src: verification\v27_x03_line_no_second_point -->
 
 At run time, `LINE` on a text screen (`SCREEN 0`) raises error 5, "Illegal function call".
-<!-- src: tests\corpus\screen\d14_errors; read: libqb\internal\c\libqb.cpp:8704-8707 -->
+<!-- src: tests\corpus\screen\d14_errors; read: libqb\internal\c\libqb-cpp\drawing.cpp:454-457 -->
 
 ## Differences
 

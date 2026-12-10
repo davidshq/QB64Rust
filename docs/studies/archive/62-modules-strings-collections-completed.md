@@ -9,6 +9,22 @@ design of Unicode strings. Read only when needed (`CLAUDE.md` working rule 7).
 
 ## 5. The design
 
+### 5.2 Strings: stages 2 and 3 as proposed
+
+Moved here on 2026-12-10, when the OpenSpec change `utf8-screen` built both stages. The study proposed:
+
+2. `PRINT` on a graphics screen draws UTF-8 text in a UTF-8 program. `_UPRINTSTRING` already holds the
+   drawing code.
+3. `PRINT` on a text screen, `SCREEN 0`. Its cells are believed to hold one byte per character. That was
+   not read for this study. If so, this stage changes the screen's memory, which old programs read with
+   `SCREEN()` and `PEEK`.
+
+What came of it: the cells were read and hold one character byte and one attribute byte. The user chose on
+2026-12-09 to keep them so, storing a character's code page 437 byte or `?`, and to draw `?` with a built-in
+font, rather than widen the cells or ship a Unicode bitmap font (`DECISIONS.md`). `_UPRINTSTRING`'s drawing
+code was not reused: `PRINT` and `_PRINTSTRING` call libqb's font renderer with code points instead
+(`utf8-screen` design D4, D5).
+
 ### 5.3 Lists and maps
 
 **Recommended form.**
@@ -162,6 +178,10 @@ change or the next.
 The known bug `v83_c4` in `STATUS.md` was to be fixed before step 1, since it is in the code that reads a dotted
 name. It was fixed with modules (`afc64c23`).
 
+Steps 4 and 5 as written, before the user joined them into one change on 2026-12-09: **Strings, stage 2:**
+`PRINT` on a graphics screen. **Strings, stage 3:** the text screen, after its code is read and the cost is
+known. Both were built in `utf8-screen`.
+
 ## 9. What is not known
 
 Two items that belonged to modules, settled in the `modules` change's `design.md`:
@@ -176,6 +196,11 @@ One item of strings' stage 1, measured in the `utf8-strings` change (task 1.3):
 - **The console** was measured on 2026-12-09 (`verification\v88_a5_console_bytes`): a `$CONSOLE:ONLY`
   program's UTF-8 bytes reach redirected output as they are, and a Windows console whose code page is 437
   shows `é` as `├⌐`, with either compiler. Setting the console's code page is a `SOMEDAY.md` row.
+
+One item of strings' stage 3, read in the `utf8-screen` change (design, "Context"):
+
+- **The text screen's cells in libqb.** Each cell is two bytes, a character and an attribute, written by
+  `printchr`. So a cell holds a code page 437 byte, and a character outside code page 437 is stored as `?`.
 
 ## 10. The panel's view, and the questions
 

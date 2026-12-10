@@ -16,7 +16,7 @@ outside alone.
 
 With the border left out, the fill color is the border: `PAINT (5, 5), 9` inside a box of 9 fills it. A start on a
 pixel of the border paints nothing. `STEP` makes the point relative to the last one drawn.
-<!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb.cpp:9304-9316 -->
+<!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb-cpp\drawing.cpp:1048-1060 -->
 
 A string in place of the color is a tile, repeated over the area. Its columns follow `x MOD` its width and its rows
 `y MOD` the number of rows. How the bytes make pixels depends on the mode:
@@ -27,12 +27,12 @@ A string in place of the color is a tile, repeated over the area. Its columns fo
 | 1 | One byte, 4 pixels of two bits each, the high bits at the left |
 | 13 | One byte, the color of every pixel of the row |
 | 7 to 12, 256 and 32 | Four bytes, 8 pixels, one byte per bit plane: the first gives bit 0 of each pixel's color, the fourth bit 3. A last row that is short is filled with zeros |
-<!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb.cpp:9475-9526 -->
+<!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb-cpp\drawing.cpp:1219-1270 -->
 
 ## Errors
 
 - An empty tile string, and `PAINT` on a text screen, raise error 5, "Illegal function call".
-  <!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb.cpp:9546-9558 -->
+  <!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb-cpp\drawing.cpp:1290-1302 -->
 - A form QB64pe rejects is a compile error, for example:
   - `PAINT (1, 2), 3, t`: "argument 4 of `PAINT` needs a number".
   - `PAINT (1, 2), 3, 4, 5`: "argument 5 of `PAINT` needs a string".

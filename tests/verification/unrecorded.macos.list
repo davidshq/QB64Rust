@@ -1,7 +1,7 @@
 # The verification programs whose QB64pe macOS result is not recorded (OpenSpec change m8-macos, task 6.3; the user,
-# 2026-12-05). QB64pe's build on Apple silicon prints something else than on Windows and Linux. For 16 of them this
+# 2026-12-05). QB64pe's build on Apple silicon prints something else than on Windows and Linux. For 17 of them this
 # compiler on macOS gives the result it is judged by there, the Linux file, else the shared one, and a
-# .macos.out.txt would make it fail. The other 8 are known failures for a reason of their own, named in their line
+# .macos.out.txt would make it fail. The other 7 are known failures for a reason of their own, named in their line
 # (known.list, known.linux.list). <name><TAB><cause>, as known.list. tools/legacy_tests/run_legacy_tests.py --record --platform macos writes
 # nothing for these; the record runs of 2026-12-05 are where each cause was read (verification/README.md, "macOS
 # recordings").
@@ -28,4 +28,4 @@ v46_a_play_v0	timing: a PLAY's position read once more or less (40 against 41)
 v82_l1_sound_tick	timing: 999 tenths against 1000, when the program printed tenths (whole seconds since 2026-12-08; not recorded again on macOS)
 v59_g_readback	the window: QB64pe's macOS build reads back a viewport of 640 by 400, this compiler 512 by 320, as on Windows; not traced
 v56_a5_type_string_member	QB64pe crashes on both platforms; the runner writes a signal on Unix as exit=127, Windows' access violation as 139; known.list (D-037)
-v63_c2_memnew_zero_two	QB64pe frees a block twice on both platforms; Apple's C library prints nothing where glibc does; known.list
+v63_c2_memnew_zero_two	QB64pe frees a block twice on both platforms; Apple's C library prints nothing where glibc does; judged by its diverged file (D-050)

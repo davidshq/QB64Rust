@@ -98,7 +98,7 @@ separated by `;`:
 |---|---|---|
 | A spec requirement | `language/builtin-functions "Names and arity"` | The spec has a requirement of that heading |
 | A recorded program, without `.bas` | `verification\v20_c_string_edges` | The file exists |
-| Code read, not measured | `read: libqb\internal\c\libqb.cpp:8701-8766` | The file exists |
+| Code read, not measured | `read: libqb\internal\c\libqb.cpp:490-509` | The file exists, and has the lines, so a range past its end (code moved away) fails; a range inside it is not compared with the code |
 | A divergence row | `D-012`, `Q-037` | The row exists |
 
 Only `language/*` specs and `compiler/pipeline`, `compiler/fixes` and `compiler/lints` are about the language;

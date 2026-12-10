@@ -17,7 +17,12 @@ After `_MAPUNICODE 9731 TO 65`, `_MAPUNICODE(65)` is 9731.
 The table starts as code page 437 ([Code page 437](../appendix-cp437.md)), and libqb holds no other code page. A
 program that needs another one sets it one character at a time, with `_MAPUNICODE code TO char` for each byte
 that differs, from its own data.
-<!-- src: verification\v82_p1_mapunicode_table; read: libqb\internal\c\libqb.cpp:497-516 -->
+<!-- src: verification\v82_p1_mapunicode_table; read: libqb\internal\c\libqb.cpp:490-509 -->
+
+In a program whose strings are UTF-8 (`$STRINGS:UTF8`), the table does not change what `PRINT`, `_PRINTSTRING`
+and `_PRINTWIDTH` draw. A font loaded with `_LOADFONT` draws each character's own code point, so `PRINT "A"`
+still draws `A` after `_MAPUNICODE 9731 TO 65`. `_MAPUNICODE(65)` still gives 9731.
+<!-- src: verification\v89_c6_mapunicode_utf8 -->
 
 ## Errors
 

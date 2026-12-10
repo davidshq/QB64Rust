@@ -23,7 +23,7 @@ A port libqb does not emulate returns at once.
 ## Errors
 
 - A port above 65535 or below -65536 raises error 6.
-  <!-- src: read: libqb\internal\c\libqb.cpp:16399-16412; tests\reference\examples\wait_1 -->
+  <!-- src: read: libqb\internal\c\libqb.cpp:1925-1938; tests\reference\examples\wait_1 -->
 - `WAIT` with one argument, with four or none, and `WAIT` as a function, are compile errors.
   <!-- src: verification\v58_x18_wait_one_arg; verification\v58_x19_wait_four_args; verification\v58_x20_wait_bare; verification\v58_x99_wait_fn -->
 

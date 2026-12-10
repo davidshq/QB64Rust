@@ -28,7 +28,7 @@ Any other port gives 0.
 ## Errors
 
 - A port above 65535 or below -65536 raises error 6.
-  <!-- src: language/conventional-memory "INP, OUT and WAIT"; read: libqb\internal\c\libqb.cpp:16331-16336; tests\reference\examples\inp_1 -->
+  <!-- src: language/conventional-memory "INP, OUT and WAIT"; read: libqb\internal\c\libqb.cpp:1857-1862; tests\reference\examples\inp_1 -->
 - `INP` with no port, a string or two arguments, and `INP` as a statement, are compile errors.
   <!-- src: verification\v58_x12_inp_bare; verification\v58_x13_inp_string; verification\v58_x14_inp_two_args; verification\v58_x96_inp_statement -->
 

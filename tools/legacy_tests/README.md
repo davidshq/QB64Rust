@@ -585,5 +585,6 @@ Notes:
 - Deliberate differences from the bash runners: `.err` and `.license` comparisons ignore CR characters;
   `.output` comparison treats CRLF as LF (bare CR still counts); each compile and run has a timeout, and on a
   timeout the whole process tree is killed (`taskkill /T`); known failures do not fail the run.
-- Not re-implemented: `add_prefix_test.sh` (one converter test), `dist_tests.sh` and `run_c_tests.sh`
-  (`studies\05` §5.4–5.6).
+- Not re-implemented: `add_prefix_test.sh` (one converter test) and `dist_tests.sh` (`studies\05` §5.4–5.6).
+  `run_c_tests.sh`'s buffer test runs as the `check` step `libqb-unit` (`tools\libqb\unit_tests.py`); its HTTP
+  test, which downloads `www.example.com` and compares the page, is not taken.

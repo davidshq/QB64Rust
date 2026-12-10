@@ -1,8 +1,9 @@
 # Unicode strings
 
-`LEN` counts bytes, in every program: `LEN("é")` is 2 when the program's strings are UTF-8. A screen draws bytes:
-`PRINT "é"` on a `SCREEN` shows the two code page 437 characters of its two bytes, `├⌐`. Within those two limits a
-program may hold, read and write text in any language.
+`LEN` counts bytes, in every program: `LEN("é")` is 2 when the program's strings are UTF-8. A text screen and a
+built-in font draw code page 437: `PRINT "é"` shows `é`, but `PRINT "日"` shows `?`. A font loaded with
+`_LOADFONT` on a graphics screen draws every character it has. Within those limits a program may hold, read and
+write text in any language.
 
 A string is a length and a run of bytes. A program chooses, once, what those bytes are: code page 437 text, the
 default and what QB64pe's strings hold, or UTF-8 text. The pages of this area:
@@ -13,7 +14,7 @@ default and what QB64pe's strings hold, or UTF-8 text. The pages of this area:
 `$STRINGS:UTF8` in the main file, before its first statement, makes the program's strings UTF-8. Without it, the
 `strings` key of the `[project]` table of `qb64rust.toml` decides, as `strings = "utf-8"`. With neither, the
 strings are code page 437, and the program is built exactly as before. No edition chooses UTF-8 strings yet,
-`next` included, since a screen still draws bytes.
+`next` included, since the keyboard and a console window do not read and show UTF-8 yet.
 <!-- src: language/unicode-strings "A program's strings hold one encoding"; language/unicode-strings "The $STRINGS line"; language/unicode-strings "The project's strings key" -->
 
 The choice covers every file of the program. A `$STRINGS` line in an included file or a module is an error: the
@@ -83,5 +84,20 @@ redirected output is the string's bytes.
 <!-- src: language/unicode-strings "A text file holds the string's bytes"; language/unicode-strings "A program's output holds the string's bytes"; verification\v88_b4_text_file; verification\v88_b6_console_output -->
 
 A console window shows the bytes in its own code page. On a Windows whose console code page is 437, a UTF-8
-program's `é` shows as `├⌐` there, as it does on a screen.
-<!-- src: verification\v88_a5_console_bytes; verification\v88_b5_screen_bytes -->
+program's `é` shows as `├⌐` there.
+<!-- src: verification\v88_a5_console_bytes -->
+
+A screen reads a UTF-8 program's strings as characters. On a text screen, `PRINT` stores each character in its
+cell as its code page 437 byte, or 63 (`?`) for a character code page 437 lacks and for a byte that is no
+character, and moves the cursor one column a character. `PRINT "é─"` stores 130 and 196, what a code page 437
+program's `PRINT CHR$(130); CHR$(196)` stores, so `SCREEN()` reads the same cells in both. A built-in
+font on a graphics screen draws the glyph of that byte, and `_PRINTWIDTH` counts characters. A code page 437
+program draws each byte, as before.
+<!-- src: verification\v88_b5_screen_bytes; verification\v89_a1_text_screen; verification\v89_a2_text_screen_twin; verification\v89_a3_graphics_screen; verification\v89_b1_text_cells; verification\v89_b2_cp437_bytes; verification\v89_b3_builtin_font_outside; verification\v89_b4_widths -->
+
+A font loaded with `_LOADFONT` draws each character's own glyph, with `PRINT` and `_PRINTSTRING` alike, and the
+cursor moves by the glyph's width. A byte that is no character draws as U+FFFD. The bytes 1 to 31 and 127 draw
+as code page 437's symbols, as with a built-in font: `CHR$(1)` is `☺`. `_MAPUNICODE` does not change what it
+draws. `_UPRINTSTRING`, `_UPRINTWIDTH` and `_UCHARPOS` read UTF-8 when no encoding is given
+([_UPRINTSTRING](../entries/_uprintstring.md)).
+<!-- src: verification\v89_c1_loaded_font_outside; verification\v89_c2_loaded_font_accent; verification\v89_c3_loaded_font_accent_twin; verification\v89_c4_printstring_width; verification\v89_c6_mapunicode_utf8; verification\v89_c7_loaded_font_symbols; verification\v89_c8_loaded_font_symbols_twin; verification\v89_d1_uprintstring_utf8 -->

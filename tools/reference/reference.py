@@ -2035,14 +2035,39 @@ def check_src(item: str, requirements: set[tuple[str, str]], rows: set[str]) -> 
         if (m.group(1), m.group(2)) in requirements:
             return None
         return f'no requirement "{m.group(2)}" in spec {m.group(1)}'
-    m = re.fullmatch(r"(?:read: )?([A-Za-z0-9_.\\/$-]+?)(?::\d+(?:-\d+)?)?", item)
+    m = re.fullmatch(r"(?:read: )?([A-Za-z0-9_.\\/$-]+?)(?::(\d+)(?:-(\d+))?)?", item)
     if m:
         path = Path(m.group(1).replace("\\", "/"))
         for candidate in (path, path.with_name(path.name + ".bas")):
             if (REPO / candidate).exists():
-                return None
+                if not m.group(2):
+                    return None
+                start = int(m.group(2))
+                return check_line_range(
+                    REPO / candidate, m.group(1), start, int(m.group(3) or start)
+                )
         return f"no file {m.group(1)}"
     return f"cannot read the source `{item}`"
+
+
+@functools.cache
+def line_count(path: Path) -> int:
+    """The number of lines of a file, read once per run."""
+    with path.open("rb") as f:
+        return len(f.read().splitlines())
+
+
+def check_line_range(path: Path, name: str, start: int, end: int) -> str | None:
+    """None when the lines start to end of a cited file exist, else why not.
+
+    A range past the file's end means the code moved since the page cited it (the split of `libqb.cpp`,
+    2026-12-10). A range still inside the file may point at moved code too; only reading it shows that.
+    """
+    if start < 1 or end < start:
+        return f"bad line range {start}-{end} of {name}"
+    if end > line_count(path):
+        return f"lines {start}-{end} of {name}, which has {line_count(path)}"
+    return None
 
 
 # The words of a built-in's form that a hand-written syntax must keep: QB64's own (`_SMOOTH`, `_CLIP`) and `STEP`.

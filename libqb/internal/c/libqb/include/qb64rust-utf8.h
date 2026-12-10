@@ -26,5 +26,9 @@ int32_t qb64rust_cp437_byte(uint32_t cp);
 // The code page 437 byte of the code point cp, or 63 ('?') for one that has none.
 int32_t qb64rust_cp437_of(uint32_t cp);
 
+// The code point a loaded font draws for the code point cp: for 1 to 31 and 127 the symbol code page 437 shows
+// for that byte (U+263A for 1), as a built-in font draws it; any other cp itself.
+uint32_t qb64rust_font_code(uint32_t cp);
+
 // The code points of the len bytes at s, read as UTF-8 by qb64rust_utf8_next, into out.
 void qb64rust_utf8_to_utf32(const uint8_t *s, int32_t len, std::u32string &out);

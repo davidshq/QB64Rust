@@ -25,16 +25,16 @@ the destination, `_DEST`: so it is for `_WIDTH`, `_HEIGHT`, `_PIXELSIZE`, `_RED`
 `_RGB`, `_DEFAULTCOLOR`, `_FONT`, `_BLEND`, `_CLEARCOLOR` and `_PRINTSTRING`. `_FONTWIDTH` and `_FONTHEIGHT`
 take a font, not an image; left out, it is the font of `_DEST`. `POINT` reads the source, `_SOURCE`, and
 `_COPYPALETTE` copies from `_SOURCE` to `_DEST`.
-<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb.cpp:18312-18345 -->
+<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb-cpp\image-api.cpp:796-829 -->
 
 One exception: on Windows, while `_SOURCE` is the console, `_WIDTH` and `_HEIGHT` with no handle give the size of
 the console's window.
-<!-- src: read: libqb\internal\c\libqb.cpp:18034-18046; tests\reference\examples\_width_1 -->
+<!-- src: read: libqb\internal\c\libqb-cpp\image-api.cpp:518-530; tests\reference\examples\_width_1 -->
 
 A handle of 0 or more is a page of the screen, not an image: 0 is page 0, the screen of a program that has one
 page. `_RED(1, 0)` reads the screen's palette, and after `_DEST 0`, `_DEST` gives the screen's own handle, a
 negative number like an image's. A page that does not exist yet is made when a handle names it.
-<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb.cpp:6813-6840; read: libqb\internal\c\libqb.cpp:19240-19256 -->
+<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb-cpp\screen.cpp:413-440; read: libqb\internal\c\libqb-cpp\colors.cpp:191-207 -->
 
 A freed handle raises error 258 in each of these words, and in `_DEST`, `_SOURCE`, `_PUTIMAGE` and `_FREEIMAGE`.
 `_DEST` and `_SOURCE` then stay as they were.

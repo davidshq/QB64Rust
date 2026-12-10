@@ -87,6 +87,15 @@ int32_t qb64rust_cp437_of(uint32_t cp) {
     return b < 0 ? 63 : b;
 }
 
+uint32_t qb64rust_font_code(uint32_t cp) {
+    if (cp >= 32 && cp != 127)
+        return cp;
+    for (int32_t k = 0; k < 32; k++)
+        if (qb64rust_cp437_symbols[k][1] == cp)
+            return qb64rust_cp437_symbols[k][0];
+    return cp;
+}
+
 void qb64rust_utf8_to_utf32(const uint8_t *s, int32_t len, std::u32string &out) {
     out.clear();
     int32_t step;

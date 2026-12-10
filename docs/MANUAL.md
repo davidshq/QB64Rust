@@ -474,10 +474,20 @@ make the program's strings UTF-8: a line `$STRINGS:UTF8` at the top of the main 
 statement, or `strings = "utf-8"` under `[project]` in `qb64rust.toml`. Every file of the program then gives
 UTF-8 strings, and a source file in the project's folder that declares no encoding is read as UTF-8.
 
-Two things stay as they were. `LEN`, `MID$`, `LEFT$`, `ASC` and every other built-in count bytes, so `LEN("é")`
-is 2. And a screen or a console window draws each byte as one code page 437 character, so `PRINT "é"` shows
-`├⌐` there. Text read from a file and written to one keeps its bytes, so a UTF-8 program reads and writes UTF-8
-text files.
+`LEN`, `MID$`, `LEFT$`, `ASC` and every other built-in still count bytes, so `LEN("é")` is 2. A screen reads
+the string as characters, one cursor position each. A text screen such as `SCREEN 0`, and a graphics screen in
+a built-in font, show code page 437's characters, and `?` for any other: `PRINT "é─"` shows `é─`, and
+`PRINT "日本"` shows `??`. A font loaded with `_LOADFONT` draws every character it has:
+
+```basic
+$STRINGS:UTF8
+SCREEN _NEWIMAGE(400, 100, 32)
+_FONT _LOADFONT("arial.ttf", 20)
+PRINT "Žluťoučký kůň"
+```
+
+A console window still shows each byte as one code page 437 character, so `PRINT "é"` shows `├⌐` there. Text
+read from a file and written to one keeps its bytes, so a UTF-8 program reads and writes UTF-8 text files.
 
 The standard module `Text` works by characters. It ships inside the compiler: `IMPORT Text` needs no file. With
 the language extension `COLLECTIONS`, `FOR EACH c IN s$` gives each character's code point:

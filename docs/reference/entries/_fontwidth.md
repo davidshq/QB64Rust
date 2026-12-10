@@ -20,6 +20,11 @@ Left out, the font is that of `_DEST` ([Handles](../chapters/images.md#handles))
 A font that is not of fixed width gives a `_FONTWIDTH` of 0.
 <!-- src: language/fonts "Forms of the font built-ins" -->
 
+In a program whose strings are UTF-8 (`$STRINGS:UTF8`), a text in a font of fixed width is `_FONTWIDTH` times its
+number of characters wide, not its number of bytes: `_PRINTWIDTH("éé")` is 16 in font 16, though `LEN("éé")` is
+4.
+<!-- src: verification\v89_b4_widths -->
+
 ## Availability
 
 <!-- begin generated: availability -->

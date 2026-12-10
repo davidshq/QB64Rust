@@ -1836,6 +1836,7 @@ v32_d28_redim
 v32_d30_memnew_negative
 v32_d31_free_image_block
 v32_d32_freed_image
+v32_d33_free_zero_size
 v32_d34_lock_of_the_body
 v32_x01_accepted
 v32_x02_mem_member_of_result
@@ -4120,6 +4121,7 @@ v62_h1_cast_variables
 v63_a6_line_input_crlf
 v63_b5_bload_bsave_last_bytes
 v63_c1_memnew_zero_first
+v63_c2_memnew_zero_two
 v63_c3_memnew_zero_between
 v63_c4_memnew_zero_twice
 v63_f1_bit_numbers_constant
@@ -4624,3 +4626,14 @@ v89_b3_builtin_font_outside
 v89_b4_widths
 v89_b5_invalid_bytes_screen
 v89_b6_full_row_twin
+v89_c1_loaded_font_outside
+v89_c2_loaded_font_accent
+v89_c3_loaded_font_accent_twin
+v89_c4_printstring_width
+v89_c5_printstring_builtin
+v89_c6_mapunicode_utf8
+v89_c7_loaded_font_symbols
+v89_c8_loaded_font_symbols_twin
+v89_d1_uprintstring_utf8
+v89_d2_uprintstring_cp437
+v90_a1_printstring_step

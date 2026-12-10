@@ -17,7 +17,7 @@ Closing a number that is not open is no error.
 <!-- src: language/file-io "OPEN and CLOSE"; tests\reference\examples\close_1 -->
 
 `CLOSE handle` also closes a handle of the network: a connection, a host or an HTTP handle.
-<!-- src: read: libqb\internal\c\libqb.cpp:13271-13310 -->
+<!-- src: read: libqb\internal\c\libqb-cpp\files.cpp:284-323 -->
 
 `RESET` closes every file too.
 <!-- src: language/builtin-functions "The old compiler's stubs" -->

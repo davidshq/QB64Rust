@@ -30,7 +30,7 @@ With no argument they count the device selected by the last `_DEVICEINPUT(n)`: a
 
 The keyboard and the mouse are devices 1 and 2 from the start: `_LASTBUTTON(1)` gives 512 before any call of
 `_DEVICES`.
-<!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb.cpp:26176-26195 -->
+<!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb.cpp:4520-4539 -->
 
 A program that uses it is built with libqb's device-input part, as QB64pe builds it.
 <!-- src: language/device-input "The device-input runtime part" -->

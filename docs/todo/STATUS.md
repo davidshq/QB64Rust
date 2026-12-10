@@ -30,9 +30,9 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
   libqb is edited directly; the edit files and `copy_libqb.py` are gone; a program's pass key takes the
   compiled libqb it links; `tools\libqb\same.py` says whether a libqb step is a pure move. Built but for one
   `verification` run in the suites VM; then it is archived. The cleanup that follows is in `TODO.md`.
-- **Unicode strings, stages 2 and 3: the OpenSpec change `utf8-screen`**, the text screen and a graphics
-  screen in one change (`DECISIONS.md` 2026-12-09). A second change follows for the keyboard, a Windows
-  console's code page and UTF-8 strings in the `next` edition, with the edition last.
+- **Unicode strings, the keyboard, the console and the edition**: one change after `utf8-screen`, for the
+  keyboard, a Windows console's code page and UTF-8 strings in the `next` edition, with the edition last
+  (`DECISIONS.md` 2026-12-09).
 - **The guide's topic guides** (`studies\59` §9) come after the cookbook and the tutorial. Six of them are
   proposed as the OpenSpec change `guide-topics`, written for the `next` edition, not built. Its programs
   call a SUB as `Show(3, 4)`, which compiles in `next` since the OpenSpec change `call-parens` (the extension
@@ -68,8 +68,7 @@ the community program `Demo_05_moving_over_fullscreen_animated_background.bas` a
 
 ## Known bugs
 
-- `verification\v32_d33_free_zero_size` frees a block twice, as libqb does, so whether it crashes depends on
-  the heap. Whether to fix it is not decided.
+None open.
 
 ### Not being fixed
 

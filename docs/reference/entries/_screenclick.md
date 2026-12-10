@@ -37,7 +37,7 @@ It clicks with the real mouse, so it runs only in the sandbox family, in the tes
 ## Differences
 
 On Linux `_SCREENCLICK` does nothing and raises no error. QB64pe's Linux build does the same.
-<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:22397 -->
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb-cpp\screen-capture.cpp:101 -->
 
 ## Availability
 

@@ -145,6 +145,17 @@ changing direction, design or scope.**
     *Why:* the editor's Pylint kept flagging missing docstrings (`missing-module-docstring`,
     `missing-class-docstring`, `missing-function-docstring`) in new code, for example in the website's
     `tests\test_build.py`.
+22. **Where this project's own runtime code goes** (user, 2026-12-10).
+    - Code that libqb's own functions call goes in libqb, in files named `qb64rust-*`, never into QB64pe's
+      files. Example: the UTF-8 decoder `qb64rust-utf8.cpp`, which the screen code calls.
+    - Code that only generated programs call goes in `crates\codegen-cpp\src\<feature>_rt.h`, which the code
+      generator writes into a program only when the program uses the feature. Examples: `enum_rt.h`,
+      `collections_rt.h`, `text_rt.h`.
+    - Code both need goes in libqb, and the `_rt.h` header calls it, as `text_rt.h` calls the decoder. Never
+      two copies.
+
+    *Why:* a program that does not use a feature then gets none of its code, and a change to an `_rt.h` header
+    leaves libqb's objects, and so every other program's pass key, as they were.
 
 ## Project decisions
 

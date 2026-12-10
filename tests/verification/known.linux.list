@@ -38,3 +38,10 @@ v82_f1_loadfont_options	windows: loads Windows' own fonts (cour.ttf, arial.ttf, 
 v82_g1_open_com_options	windows: on Linux libqb opens no COM port, so each name it takes becomes an ordinary file of that name in the folder (read in gfs.cpp, not run)
 v82_l1_sound_tick	varies: ALSA's null device plays nothing, so the queue's length changes from run to run; QB64pe's build crashed recording it (SIGSEGV, 2026-12-06)
 v82_s5_folders	windows: on Linux a known folder that is not there falls back to another (read in filesystem.cpp, FS_GetKnownDirectory), so which names give the desktop's path depends on the machine (not measured with QB64pe's Linux build)
+v89_c1_loaded_font_outside	windows: loads Windows' own font arial.ttf from its font folder
+v89_c2_loaded_font_accent	windows: loads Windows' own font cour.ttf from its font folder
+v89_c3_loaded_font_accent_twin	windows: loads Windows' own font cour.ttf from its font folder
+v89_c4_printstring_width	windows: loads Windows' own font arial.ttf from its font folder
+v89_c6_mapunicode_utf8	windows: loads Windows' own font arial.ttf from its font folder
+v89_c7_loaded_font_symbols	windows: loads Windows' own font cour.ttf from its font folder
+v89_c8_loaded_font_symbols_twin	windows: loads Windows' own font cour.ttf from its font folder

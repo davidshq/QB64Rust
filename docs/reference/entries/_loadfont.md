@@ -30,7 +30,7 @@ The options string holds words, in any letter case, anywhere in it:
 | `DONTBLEND` | Draw the text without anti-aliasing: every pixel is the text's color or the background's |
 | `UNICODE` | Take the text's codes as Unicode code points, not as code page 437 |
 | `MEMORY` | The first argument holds the font file's bytes, not a file name |
-<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb.cpp:18702-18732; read: libqb\internal\c\parts\video\font\font.cpp:678-701 -->
+<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb-cpp\fonts.cpp:366-396; read: libqb\internal\c\parts\video\font\font.cpp:678-701 -->
 
 Other words, such as `BOLD`, `ITALIC` and `UNDERLINE`, are ignored: the text keeps the same width.
 <!-- src: verification\v82_f1_loadfont_options -->
@@ -41,7 +41,7 @@ fonts (`.fon`) all load.
 <!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\parts\video\font\font.cpp:651-660 -->
 
 `_FREEFONT` of a built-in font raises error 258, and of a font an image uses error 5.
-<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb.cpp:18963-18988 -->
+<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb-cpp\fonts.cpp:627-652 -->
 
 ## Errors
 

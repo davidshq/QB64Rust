@@ -1,0 +1,18 @@
+# libqb's C++ unit tests
+
+`tools\libqb\unit_tests.py` builds each test program here with the libqb sources it tests, and runs it. It is the
+`check` step `libqb-unit`.
+
+| File | What it is |
+|---|---|
+| `test.h`, `test.cpp` | The test harness |
+| `buffer.cpp` | The tests of libqb's `buffer.cpp` |
+
+## Source and license
+
+These files are QB64pe's `tests/c` at commit `16f629784e` (`github.com/QB64-Phoenix-Edition/QB64pe`), the same
+commit `libqb\` began from (`libqb\SOURCE.md`). They were taken on 2026-12-10 unchanged. They are under QB64pe's MIT
+license; its notice is `libqb\licenses\license_qb64.txt`.
+
+QB64pe's `tests/c/http.cpp` is not taken. It downloads `www.example.com` and compares the page byte for byte, so it
+fails whenever the network or that page changes.

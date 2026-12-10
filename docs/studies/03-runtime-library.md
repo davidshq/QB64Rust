@@ -485,6 +485,10 @@ Header-only runtime: `rounding.h` (`qbr*`, `func_cint/clng/csng/cdbl/round`), `q
 
 ### 7.2 What is still in `libqb.cpp` (approximate line ranges)
 
+The line ranges are those of QB64pe's file. In this repo, 18 of these groups are files of their own under
+`libqb\internal\c\libqb-cpp\`, which `libqb.cpp` includes where they stood (2026-12-10); `libqb.cpp` keeps the
+includes and globals, `selectfont`, `DEF SEG`/`PEEK`/`POKE`, `lineclip`, the smaller statements and `main`.
+
 | Range | ~Lines | Group |
 |---|---|---|
 | 1-700 | 700 | Includes, globals, hardware image creation, modal lock, CP437 table, `convert_unicode` |
@@ -523,7 +527,7 @@ Header-only runtime: `rounding.h` (`qbr*`, `func_cint/clng/csng/cdbl/round`), `q
 | 25717-25806 | 90 | `_READFILE$`, `_WRITEFILE`, scaled size, cygwin pipe |
 | 25807-26276 | 470 | `main`, `MAIN_LOOP` |
 | 26278-27042 | 765 | `display()` |
-| 27043-27119 | 75 | dead SDL comment, `GLUT_EXIT_FUNC` |
+| 27043-27119 | 75 | `GLUT_EXIT_FUNC` |
 
 ### 7.3 Entry-point count
 
@@ -551,7 +555,7 @@ Calling-convention facts a rewrite must note: optional arguments are passed with
 
 ### 8.1 OS/compiler macros (`libqb-common.h:19-58`)
 
-`QB64_WINDOWS`, `QB64_LINUX`, `QB64_MACOSX`, `QB64_UNIX`, `QB64_BACKSLASH_FILESYSTEM`, `QB64_MICROSOFT` (MSVC; effectively unsupported), `QB64_GCC`, `QB64_MINGW`, `QB64_32`/`QB64_64`, `QB64_NOT_X86`, `QB64_ARM`. Any other OS is a hard `#error`. `_WIN32_WINNT` 0x0600 (Vista+).
+`QB64_WINDOWS`, `QB64_LINUX`, `QB64_MACOSX`, `QB64_UNIX`, `QB64_BACKSLASH_FILESYSTEM`, `QB64_GCC`, `QB64_MINGW`, `QB64_32`/`QB64_64`, `QB64_NOT_X86`, `QB64_ARM`. Any other OS is a hard `#error`. `_WIN32_WINNT` 0x0600 (Vista+).
 
 ### 8.2 How differences are handled
 
@@ -659,7 +663,7 @@ The list describes QB64pe's libqb. Where this repo's copy differs, the item says
 13. **`MAIN_LOOP` uses `Sleep(15)+Sleep(1)`** for pacing; on Windows timer granularity makes the "32 fps" nominal. The emulated retrace bit is a 1 ms pulse per 16 ms.
 14. **printf-dependent float formatting** and `long double` width differences across compilers (MinGW vs MSVC vs ARM).
 15. **Winsock 1.1, IPv4-oriented, hand-rolled non-blocking sockets**; `_CONNECTIONADDRESS$` depends on BASIC-side helper functions linked into every program.
-16. Leftover code and outdated comments: SDL remnants (`27044-27114`), unused scancode table, `generic_put/get` "largely redundant" (`12941`), `array_ok` "kept to compile legacy versions", "FreeGLUT" naming over GLFW, `GLFW_TODO` markers (maximise/minimise handling, console terminal emulator hook).
+16. Leftover code and outdated comments: SDL remnants (`27044-27114`), unused scancode table, `generic_put/get` "largely redundant" (`12941`), `array_ok` "kept to compile legacy versions", "FreeGLUT" naming over GLFW, `GLFW_TODO` markers (maximise/minimise handling, console terminal emulator hook). This repo's copy no longer has the SDL remnants, `array_ok` or the branches for Microsoft's compiler (`QB64_MICROSOFT`, `_MSC_VER`), removed on 2026-12-10.
 17. `list` implementation leaks old blocks by design (`qblist.h:19-21`), and thread safety covers add/remove but not `list_get` vs growth.
 18. Type aliases as macros (`#define int32 int32_t`, `os.h`) leak into every including file and conflict with Windows headers (`common.h:44-48`).
 

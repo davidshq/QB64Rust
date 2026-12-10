@@ -32,7 +32,7 @@ It types with the real keyboard, so it runs only in the sandbox family, in the t
 ## Differences
 
 On Linux `_SCREENPRINT` types nothing and raises no error. QB64pe's Linux build does the same.
-<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:22858 -->
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb-cpp\screen-capture.cpp:562 -->
 
 ## Availability
 
