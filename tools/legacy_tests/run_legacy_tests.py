@@ -1868,25 +1868,6 @@ def pass_key(build: bytes, parts: list[bytes | None]) -> str:
     return h.hexdigest()
 
 
-def libqb_digest(libqb: Path) -> bytes:
-    """libqb's copy by content: every file a build reads (the Makefile, qbx.cpp, libqb's sources and headers), not
-    those builds write (written_by_builds), by path and bytes."""
-    h = hashlib.sha256()
-    internal_c = libqb / "internal" / "c"
-    for dirpath, dirnames, filenames in os.walk(libqb):
-        dirnames[:] = sorted(d for d in dirnames if d != "c_compiler")
-        folder = Path(dirpath)
-        inside = folder == internal_c or internal_c in folder.parents
-        parts = folder.relative_to(internal_c).parts if inside else ()
-        for f in sorted(filenames):
-            if inside and written_by_builds(parts, f):
-                continue
-            framed(
-                h, (folder / f).relative_to(libqb).as_posix().encode(), (folder / f).read_bytes()
-            )
-    return h.digest()
-
-
 def toolchain_stamp(qb64: Path) -> bytes:
     """The C++ toolchain the compiler builds with (`qb64rust toolchain path`): its folder and its executables'
     names, sizes and times (the files are hundreds of megabytes; a new release changes them all)."""
@@ -1910,36 +1891,38 @@ def toolchain_stamp(qb64: Path) -> bytes:
 # that changes none of these leaves it. The runner's bytes are not in the key, since then each of its edits
 # would make every program of every suite build and run again. A pass served by mistake is still caught at the
 # merge, whose runs go without the pass cache.
-RUNNER_PASS_VERSION = b"runner 1"
+# 2: the key takes the compiled libqb the program links, not libqb's sources (design D6 of own-libqb).
+RUNNER_PASS_VERSION = b"runner 2"
 
 
 @functools.cache
 def run_inputs(qb64: Path) -> bytes:
-    """What every program's pass key takes, read once per run: libqb's copy by content (the one the compiler
-    builds against: QB64RUST_LIBQB_ROOT, else this repository's libqb\\, as the runner's copy of the compiler has
-    none beside it), the toolchain, and RUNNER_PASS_VERSION."""
-    libqb = Path(
-        os.environ.get("QB64RUST_LIBQB_ROOT") or Path(__file__).resolve().parents[2] / "libqb"
-    )
+    """What every program's pass key takes, read once per run: the toolchain and RUNNER_PASS_VERSION. libqb is in
+    each program's build_inputs, by the objects it links."""
     h = hashlib.sha256()
-    framed(h, libqb_digest(libqb), toolchain_stamp(qb64), RUNNER_PASS_VERSION)
+    framed(h, toolchain_stamp(qb64), RUNNER_PASS_VERSION)
     return h.digest()
+
+
+HEX_KEY = re.compile(rb"[0-9a-f]{32}")
 
 
 def build_inputs(qb64: Path, compile_cmd: list[str], cwd: Path, out: Path) -> bytes | None:
     """What the build of a program reads, without building it: the compile command run with
-    `--print-build-inputs` (the program's half of the driver's build key: its C++, its make flags, its resource,
-    embedded and library files), and run_inputs. None when there is none: a program the compiler rejects, one whose
-    executable holds its build time (`uncached`), or the old compiler."""
+    `--print-build-inputs`, whose last two lines are the program's half of the driver's build key (its C++, its
+    make flags, its resource, embedded and library files) and the libqb half (the bytes of the libqb objects and
+    archives it links, of the libqb headers its qbx.cpp includes, and of the makefiles; design D6 of own-libqb),
+    and run_inputs. None when there is none: a program the compiler rejects, one whose executable holds its build
+    time (`uncached`), or the old compiler."""
     if is_old_compiler(qb64):
         return None
     rc, timed_out = run_proc([*compile_cmd, "--print-build-inputs"], cwd, out, COMPILE_TIMEOUT)
     if timed_out or rc != 0:
         return None
-    lines = out.read_bytes().split()
-    if not lines or lines[-1] == b"uncached":
+    words = out.read_bytes().split()
+    if len(words) < 2 or not all(HEX_KEY.fullmatch(w) for w in words[-2:]):
         return None
-    return lines[-1] + run_inputs(qb64)
+    return words[-2] + words[-1] + run_inputs(qb64)
 
 
 def data_files(folder: Path) -> bytes | None:

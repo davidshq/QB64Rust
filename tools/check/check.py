@@ -19,7 +19,7 @@ minute (by the steps' last times) goes to the background, its report in target/c
 refuses a command or holds a session: `check` runs tests, it gates nothing.
 
 A change a step can be narrowed for runs only its programs (`narrow`): a suite's new or changed programs and the
-ones added to its list, or, for an edit of libqb whose edit files all name their built-ins (`builtins:`), the
+ones added to its list, or, for a change of libqb alone run with `--builtins "<names>"`, the
 programs whose coverage records hold those built-ins (target/coverage/merge/*.txt, written at a merge). In the
 quick layer the full layer's program suites run when, and only when, a change narrows to their programs.
 """
@@ -73,7 +73,6 @@ FULL_CLEAN = ("crates", "libqb", "tests")
 # bin/bash.exe first: it is Git's launcher, which puts Git's usr/bin on the PATH. usr/bin/bash.exe started from a
 # PATH without it, as from PowerShell, finds no `basename` or `tr` (tools/linux/copy.sh).
 GIT_BASH = ("bin/bash.exe", "usr/bin/bash.exe")
-EDIT_BUILTINS = re.compile(r"^builtins:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 
 # Where a step runs (OpenSpec change vm-suites, design D9): on the host, or in the suites VM (tools/winvm/README.md,
 # "The suites VM"), which only a step marked `vm` may.
@@ -455,24 +454,12 @@ def program_files_only(step: Step, changed: list[str], root: Path) -> set[str] |
     return progs
 
 
-def libqb_builtins(root: Path, changed: list[str]) -> set[str] | None:
-    """The built-ins a libqb edit changes, when the change is libqb's alone and every edit file it changes or
-    adds names them (`builtins:`); None otherwise."""
-    if not changed or not all(f.startswith(("libqb/", "tools/libqb/edits/")) for f in changed):
+def libqb_builtins(changed: list[str], builtins: tuple[str, ...]) -> set[str] | None:
+    """The built-ins a libqb change reaches, as `--builtins` names them, when the change is libqb's alone; None
+    otherwise, or when the option names none."""
+    if not builtins or not changed or not all(f.startswith("libqb/") for f in changed):
         return None
-    edits = [f for f in changed if f.startswith("tools/libqb/edits/")]
-    if not edits:
-        return None
-    names: set[str] = set()
-    for f in edits:
-        p = root / f
-        if not p.is_file():
-            return None
-        m = EDIT_BUILTINS.search(p.read_text(encoding="utf-8", errors="replace"))
-        if not m:
-            return None
-        names.update(m.group(1).split())
-    return names
+    return set(builtins)
 
 
 def programs_holding(root: Path, builtins: set[str]) -> set[str] | None:
@@ -605,13 +592,15 @@ def make_plan(
     asked: tuple[str, ...] = (),
     merge: bool = False,
     where: str = HOST,
+    builtins: tuple[str, ...] = (),
 ) -> Plan:
     """Which steps of the layer (or the named ones) run, which stand, and which the quick layer leaves to the full
     one, with why. `names` must hold the steps the named ones need (with_needs): a step's fingerprint takes theirs,
     so that it is the same whether the step was named or run in its layer. A step in `asked` runs even when it
     stands; the others by the usual rule. `merge` (and the merge layer): a step stands only on a pass of an earlier
     merge with the same fingerprint (design D3 of check-rejudge). `where`: VM puts the steps that may run in the
-    suites VM there (`place_of`), which their fingerprints hold."""
+    suites VM there (`place_of`), which their fingerprints hold. `builtins` (`--builtins`): the built-ins a
+    libqb change reaches, which narrow the quick layer's program steps (`narrowed`)."""
     external.cache_clear()
     files = repo_files(root)
     hashes = Hashes(root)
@@ -702,7 +691,7 @@ def make_plan(
             else "changed: its command, a step it needs or an input outside the repository"
         )
         only, how = (
-            narrowed(step, root, changed, record, inputs)
+            narrowed(step, root, changed, record, inputs, builtins)
             if changed and step.suite and layer == QUICK
             else (None, None)
         )
@@ -724,12 +713,17 @@ def make_plan(
 
 
 def narrowed(
-    step: Step, root: Path, changed: list[str], record: dict, inputs: Inputs
+    step: Step,
+    root: Path,
+    changed: list[str],
+    record: dict,
+    inputs: Inputs,
+    builtins: tuple[str, ...] = (),
 ) -> tuple[list[str] | None, str | None]:
     """The list entries a change narrows the step to and how ("files" or "coverage"), or (None, None) when it
     cannot be narrowed: the programs whose files changed, the entries added to its list, and the programs of the
-    rows of its side lists that changed; for a libqb edit naming its built-ins, the programs the coverage records
-    of the last merge show running them."""
+    rows of its side lists that changed; for a libqb change run with `--builtins`, the programs the coverage
+    records of the last merge show running those built-ins."""
     old = record.get("lists", {})
     added = set(inputs.lists.get(step.program_list, [])) - set(old.get(step.program_list, []))
     for side in step.side_lists:
@@ -739,11 +733,11 @@ def narrowed(
     if programs is not None:
         return sorted(select(step, root, programs | added, None)), "files"
     own_lists = {step.program_list, *step.side_lists}
-    builtins = libqb_builtins(
-        root, [f for f in changed if program_of(step, f, root) is None and f not in own_lists]
+    names = libqb_builtins(
+        [f for f in changed if program_of(step, f, root) is None and f not in own_lists], builtins
     )
-    if builtins:
-        held = programs_holding(root, builtins)
+    if names:
+        held = programs_holding(root, names)
         if held is not None:
             extra = program_files_only(
                 step, [f for f in changed if program_of(step, f, root) is not None], root
@@ -1933,6 +1927,12 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         "merge, the host otherwise)",
     )
     ap.add_argument(
+        "--builtins",
+        default="",
+        help='quick: the built-ins a change of libqb alone reaches ("PRINT _PRINTSTRING"); the program steps run '
+        "only the programs whose coverage records of the last merge hold them",
+    )
+    ap.add_argument(
         "--uncommitted",
         action="store_true",
         help="full: run on uncommitted changes rather than refuse (do not edit crates/, libqb/ or tests/ meanwhile)",
@@ -1991,7 +1991,13 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
                 root, FULL, a.force, [s.name for s in STEPS if s.first], merge=True, where=where
             )
             print_plan(writers)
-        plan = make_plan(root, a.what, a.force, where=where)
+        builtins = tuple(a.builtins.split())
+        if builtins and a.what == QUICK and not sorted((root / COUNTS).glob("*.txt")):
+            print(
+                f"--builtins ignored: no coverage records in {COUNTS} (written by `check merge`)",
+                flush=True,
+            )
+        plan = make_plan(root, a.what, a.force, where=where, builtins=builtins)
     else:
         repos = community_repos(root, a.what)
         if isinstance(repos, str):

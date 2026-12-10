@@ -1,9 +1,0 @@
-# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
-# atomic-tsan-flags-a-error-handle-h-include.edit.
-# This file: sleep_break, as keyboard.cpp declares it.
-file: internal/c/libqb/src/keyboard.cpp
---- old
-extern int32_t sleep_break;
---- new
-extern std::atomic<int32_t> sleep_break;
---- end

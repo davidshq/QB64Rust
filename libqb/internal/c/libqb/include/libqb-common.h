@@ -17,8 +17,8 @@
  * QB64_64: A 64bit system (assumes all Macs are 64 bit)
  */
 #if defined(__EMSCRIPTEN__)
-// qb64rust's wasm target: a Unix system with no window, sound or shell. Not QB64_LINUX, so that no code for X11,
-// ALSA or /proc is taken by accident; a place that needs Linux's branch says so with QB64_EMSCRIPTEN.
+// QB64Rust: the wasm target (wasm-console, D4): a Unix system with no window, sound or shell. Not QB64_LINUX, so
+// that no code for X11, ALSA or /proc is taken by accident; a place that needs Linux's branch says so with QB64_EMSCRIPTEN.
 #    define QB64_EMSCRIPTEN
 #    define QB64_UNIX
 #    define QB64_GCC
@@ -78,6 +78,10 @@ template <typename T, size_t N> static inline constexpr size_t _countof(T const 
 #    else
 #        define _countof(Array_) (sizeof(Array_) / sizeof(Array_[0]))
 #    endif
+#endif
+
+#ifdef __cplusplus
+#    include "qb64rust-utf8.h"
 #endif
 
 #endif

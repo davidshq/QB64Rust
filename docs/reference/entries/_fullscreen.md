@@ -26,7 +26,7 @@ It changes the real display, so it runs with its effect read back only in the sa
 
 In a page of the [wasm target](../chapters/wasm-target.md) it asks the browser for the full screen of the page's
 canvas. Asked outside a key press or a click, the browser grants it at the next one.
-<!-- src: compiler/wasm-target "Full screen in a page"; tools\libqb\edits\wasm-window-h-glut-fullscreen.edit -->
+<!-- src: compiler/wasm-target "Full screen in a page"; libqb\internal\c\libqb\src\glut-emu.cpp -->
 
 ## Errors
 

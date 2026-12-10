@@ -9,7 +9,8 @@
 //! (`events.rs`, `mainerr.txt`; design D5).
 //!
 //! The run-time part is `call_trace_rt.h`, C++ that goes into the program after the tables [`Sites::table`] writes.
-//! Its hook is the one libqb's report of an error calls (`tools\libqb\edits\call-trace-*.edit`, design D6).
+//! Its hook is the one libqb's report of an error calls (`critical_error_message` and `fix_error` in
+//! `libqb\internal\c\libqb\src\error_handle.cpp`, design D6).
 
 use crate::names::c_string;
 use qb64rust_base::FileId;

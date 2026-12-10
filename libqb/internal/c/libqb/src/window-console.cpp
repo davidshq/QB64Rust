@@ -6,6 +6,8 @@
 #    include <windows.h>
 #endif
 
+// QB64Rust: the wasm target (wasm-console, D4): glut-emu.cpp is not linked in a console program, so these answer for it:
+// no lock key is set or toggled, and _UPTIME counts from when the program loaded.
 #ifdef QB64_EMSCRIPTEN
 #    include "glut-emu.h"
 #    include <chrono>

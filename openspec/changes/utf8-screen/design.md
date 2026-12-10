@@ -65,7 +65,7 @@ pixels with the built-in glyphs. Neither is changed.
   No existing recording or snapshot changes.
 - One rule for a byte that is no character, on every path that draws text.
 - One lookup from a code point to a code page 437 byte, the same one `Text.Utf8ToCp437$` uses.
-- Every libqb change is an edit file, so `copy_libqb.py --check` still holds the copy to its commit.
+- Every libqb change is made in place and named in `DIVERGENCES-QB64PE.md` D-094, function by function (D8).
 
 **Non-Goals:**
 
@@ -93,9 +93,9 @@ toolchain download.
 
 The flag, the decoder and the code page 437 table are in a file of this project, not in QB64pe's
 `libqb.cpp`: `libqb\internal\c\libqb\src\qb64rust-utf8.cpp` with its header
-`libqb\internal\c\libqb\include\qb64rust-utf8.h`. `copy_libqb.py` copies them from `tools\libqb\own\`
-under the same paths (user, 2026-12-09: code of ours that patches no QB64pe function goes in files of
-our own). An edit file adds the object to `libqb\build.mk`, and `libqb-common.h` includes the header:
+`libqb\internal\c\libqb\include\qb64rust-utf8.h` (user, 2026-12-09: code of ours that patches no QB64pe
+function goes in files of our own). `libqb\build.mk` builds the object, and `libqb-common.h` includes the
+header:
 
 - `uint32_t qb64rust_utf8_next(const uint8_t *s, int32_t len, int32_t i, int32_t *step)`: the code point at
   byte `i` and the bytes it takes. A byte that starts no sequence, a sequence cut short, an encoding longer
@@ -172,13 +172,14 @@ not changed here; task 3.3 records what `日` draws there.
 - **The console:** bytes to standard output, as spec `language/unicode-strings`, "A program's output holds
   the string's bytes", says.
 
-### D8. The edit files
+### D8. The places changed in libqb
 
-One edit file per place, named `utf8-screen-a-…` to keep their order, each with a header that names
-`DIVERGENCES-QB64PE.md` D-094 and its `builtins:` line: `build.mk`'s line for `qb64rust-utf8.o`; the
-include in `libqb-common.h`; `qbs_print`; `printchr` (text cell, built-in font, the two calls for a loaded
-font); `chrwidth`; `sub__printstring`; `func__printwidth`; `makefit`; the three functions of `font.cpp`.
-`copy_libqb.py` applies them, copies the own files of D2, and writes `libqb\SOURCE.md`. The copy the extension bundles
+Each place is changed in `libqb\` directly (OpenSpec change `own-libqb`), and `DIVERGENCES-QB64PE.md` D-094
+names each function and its file: `build.mk`'s line for `qb64rust-utf8.o`; the include in `libqb-common.h`;
+`qbs_print`; `printchr` (text cell, built-in font, the two calls for a loaded font); `chrwidth`;
+`sub__printstring`; `func__printwidth`; `makefit`; the three functions of `font.cpp`. A check of these
+changes is narrowed with `check quick --builtins "PRINT _PRINTSTRING _PRINTWIDTH _UPRINTSTRING"`, in place of
+the edit files' `builtins:` lines. The copy the extension bundles
 (`vscode\bundle\libqb`) is not edited by hand: `vscode\scripts\stage_bundle.py` copies libqb's tracked files
 (`git ls-files libqb`) into it when a package is made, and writes `bundle\libqb.id`, a hash of them, so the
 extension prepares a fresh copy of the edited files.

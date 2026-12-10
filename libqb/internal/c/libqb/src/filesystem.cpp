@@ -22,7 +22,8 @@
 #else
 #    include <sys/statvfs.h>
 #    ifdef QB64_EMSCRIPTEN
-// getenv, realpath and free: glibc's headers above bring them in, Emscripten's do not.
+// QB64Rust: the wasm target (wasm-console, D4): getenv, realpath and free: glibc's headers above bring them in,
+// Emscripten's do not.
 #        include <cstdlib>
 #    endif
 #endif

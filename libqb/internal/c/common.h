@@ -34,6 +34,8 @@
 #            include <GL/glext.h>
 #            include <GL/glu.h>
 #        endif
+// QB64Rust: the wasm target (wasm-window): Emscripten's GL emulation runs libqb's OpenGL 1 on WebGL, which takes no GL_BGRA
+// textures and has no GLU: BGRA uploads become RGBA, and earlier GL errors are cleared before an upload.
 #        ifdef QB64_EMSCRIPTEN
 #            include <cstdint>
 #            include <cstdlib>

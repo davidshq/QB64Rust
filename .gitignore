@@ -25,6 +25,8 @@ __pycache__/
 /libqb/objects.stamp
 # The lock of those objects when no QB64RUST_OBJECTS_LOCK is set (m6-compiler-download)
 /libqb/objects.lock
+# The libqb halves of pass keys the driver remembers (design D6 of own-libqb)
+/libqb/inputs.memo*
 
 # Compiled verification programs
 /verification/*.exe

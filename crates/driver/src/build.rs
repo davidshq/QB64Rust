@@ -670,11 +670,275 @@ fn build_key(roots: &Roots, build: &Path, settings: &Settings) -> String {
 }
 
 /// The program's half of [`build_key`]: what `make` reads that the program decides (the fragments, the settings,
-/// the resource, embedded and library files), without the copy of libqb and the toolchain. The test runner keys
-/// its pass cache on it, adding libqb's copy by content and the toolchain once per run (`--print-build-inputs`,
-/// design D1 of `testing-reset`).
+/// the resource, embedded and library files), without libqb and the toolchain. The test runner keys its pass cache
+/// on it, with the libqb half [`libqb_inputs_key`] and the toolchain's stamp (`--print-build-inputs`, design D1 of
+/// `testing-reset`, D6 of `own-libqb`).
 pub fn program_inputs_key(roots: &Roots, build: &Path, settings: &Settings) -> String {
     format!("{:032x}", program_inputs(roots, build, settings).0)
+}
+
+/// The goal `make` runs for [`libqb_inputs_key`]: it builds the libqb objects and archives a build with these
+/// flags links, as the build would, then prints their names and the makefiles read, and writes the libqb headers
+/// that the program's `qbx.cpp` includes to `<build>/qbx.d` (the compiler's `-MM`).
+fn libqb_inputs_makefile(libqb: &Path, deps: &Path) -> String {
+    format!(
+        "# Written by qb64rust: what a build with these flags takes from libqb (design D6 of own-libqb).\n\
+         qb64rust-libqb-inputs: $(QBLIB) $(EXE_LIBS)\n\
+         \t$(info qb64rust-libqb-objects: $(QBLIB) $(EXE_LIBS))\n\
+         \t$(info qb64rust-libqb-makefiles: $(MAKEFILE_LIST))\n\
+         \t$(CXX) $(CXXFLAGS) -I{}/internal/c -MM $(QB_QBX_SRC) -MF {}\n",
+        slash(libqb),
+        slash(deps)
+    )
+}
+
+/// The libqb half of a program's pass key (design D6 of `own-libqb`): the bytes of the libqb objects and archives
+/// its link takes for its make flags, of `qbx.cpp` and the libqb headers it includes for them, and of the
+/// makefiles. The objects are built first when missing, under the objects' lock, as the program's build would.
+/// A comment or a move in libqb that leaves every object the same leaves the key the same; the toolchain is in the
+/// objects, and the test runner adds its stamp too.
+pub fn libqb_inputs_key(roots: &Roots, build: &Path, settings: &Settings) -> Result<String, BuildError> {
+    let c = build.join("c");
+    std::fs::create_dir_all(&c).map_err(|e| e.to_string())?;
+    std::fs::copy(roots.libqb.join("internal/c/qbx.cpp"), c.join("qbx.cpp"))
+        .map_err(|e| format!("copying qbx.cpp: {e}"))?;
+    let platform = roots.platform();
+    let linked = build.join("program").with_extension(platform.exe_extension());
+    let mut cmd = make_command(roots, build, &linked, settings);
+    let stamp = objects_stamp_of(roots);
+    let memo_key = libqb_memo_key(roots, build, &cmd, &stamp);
+    if let Some(key) = libqb_memo_get(&roots.libqb, &memo_key) {
+        return Ok(key);
+    }
+    let key = libqb_inputs_key_made(roots, build, &mut cmd, &stamp)?;
+    libqb_memo_put(&roots.libqb, &memo_key, &key);
+    Ok(key)
+}
+
+/// The file at the top of a copy of libqb that remembers [`libqb_inputs_key`]'s last keys (git-ignored): one line
+/// `<memo key> <libqb key>` each, newest last, at most [`LIBQB_MEMO_LINES`].
+pub const LIBQB_MEMO: &str = "inputs.memo";
+const LIBQB_MEMO_LINES: usize = 64;
+
+/// What [`libqb_inputs_key`] remembers its key by: the size and time of every file of the copy (as the old build key
+/// stamped them, [`sources`]), how its objects are built ([`objects_stamp`]), and the `make` arguments that are not
+/// one program's own files, and the files the program's generated C++ includes from elsewhere
+/// ([`foreign_includes`]), since the headers `-MM` lists follow them. While none changes, the objects, makefiles and
+/// headers are those of the last time, so the key is too; any change computes it again from the objects.
+fn libqb_memo_key(roots: &Roots, build: &Path, cmd: &Command, objects: &str) -> String {
+    let mut h = Fnv128::new();
+    h.write(b"qb64rust libqb memo 2\0");
+    h.write(objects.as_bytes());
+    for name in foreign_includes(&build.join("temp")) {
+        h.write(b"include\0");
+        h.write(name.as_bytes());
+        h.write(b"\0");
+    }
+    for arg in cmd.get_args() {
+        let arg = arg.to_string_lossy();
+        if !["EXE=", "QB_QBX_SRC=", "PATH_INTERNAL_TEMP=", "CXXLIBS_EXTRA="]
+            .iter()
+            .any(|p| arg.starts_with(p))
+        {
+            h.write(arg.as_bytes());
+            h.write(b"\0");
+        }
+    }
+    let mut stamps = Vec::new();
+    source_stamps(&roots.libqb, &roots.libqb, &mut stamps);
+    stamps.sort();
+    for s in &stamps {
+        h.write(s.as_bytes());
+        h.write(b"\0");
+    }
+    format!("{:032x}", h.0)
+}
+
+/// The names in the `#include "..."` lines of the generated files in `temp` (`*.txt`) that name no file of `temp`
+/// itself (an absolute name never does), sorted and once each: a libqb header such as `qb64rust-utf8.h`, or a `DECLARE LIBRARY` header. Which of
+/// them a program includes differs from program to program with the same make flags.
+fn foreign_includes(temp: &Path) -> Vec<String> {
+    let mut names = Vec::new();
+    let Ok(d) = std::fs::read_dir(temp) else {
+        return names;
+    };
+    for e in d.flatten() {
+        let p = e.path();
+        if p.extension().is_none_or(|x| x != "txt") {
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(&p) else {
+            continue;
+        };
+        for line in bytes.split(|&b| b == b'\n') {
+            let Some(rest) = line.trim_ascii_start().strip_prefix(b"#include \"") else {
+                continue;
+            };
+            let Some(end) = rest.iter().position(|&b| b == b'"') else {
+                continue;
+            };
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "a file name in the generated C++, compared as text"
+            )]
+            let name = String::from_utf8_lossy(&rest[..end]).into_owned();
+            // An absolute name (a `DECLARE LIBRARY` header) is never one of `temp`'s files, even when it exists.
+            if !(Path::new(&name).is_relative() && temp.join(&name).is_file()) {
+                names.push(name);
+            }
+        }
+    }
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// `<path> <size> <modified>` of each file [`sources`] lists, from the directory listing's own metadata, which on
+/// Windows needs no call per file.
+fn source_stamps(base: &Path, dir: &Path, out: &mut Vec<String>) {
+    let Ok(d) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let c = base.join("internal").join("c");
+    for e in d.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let Ok(m) = e.metadata() else {
+            continue;
+        };
+        if m.is_dir() {
+            source_stamps(base, &e.path(), out);
+        } else if !(dir == base && (name == OBJECTS_LOCK || name == OBJECTS_STAMP || name.starts_with(LIBQB_MEMO)))
+            && !written_by_builds(dir == c, &name)
+        {
+            let modified = m
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_nanos());
+            let p = e.path();
+            let rel = p.strip_prefix(base).unwrap_or(&p).to_string_lossy().replace('\\', "/");
+            out.push(format!("{rel} {} {modified}", m.len()));
+        }
+    }
+}
+
+/// The key remembered under `memo_key`, if any.
+fn libqb_memo_get(libqb: &Path, memo_key: &str) -> Option<String> {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the memo is ASCII the driver writes; another file is a miss"
+    )]
+    let text = std::fs::read_to_string(libqb.join(LIBQB_MEMO)).ok()?;
+    text.lines()
+        .rev()
+        .find_map(|l| l.strip_prefix(memo_key)?.strip_prefix(' '))
+        .map(str::to_string)
+}
+
+/// Remembers `key` under `memo_key`, written under a name of its own and renamed so that a reader never sees half a
+/// file. A failure (another build renaming at the same time) only loses the entry.
+fn libqb_memo_put(libqb: &Path, memo_key: &str, key: &str) {
+    let path = libqb.join(LIBQB_MEMO);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the memo is ASCII the driver writes; another file starts it again"
+    )]
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<&str> = old.lines().filter(|l| !l.starts_with(memo_key)).collect();
+    let new = format!("{memo_key} {key}");
+    lines.push(&new);
+    let start = lines.len().saturating_sub(LIBQB_MEMO_LINES);
+    let part = libqb.join(format!("{LIBQB_MEMO}.{}.tmp", std::process::id()));
+    if std::fs::write(&part, lines[start..].join("\n") + "\n").is_ok() && std::fs::rename(&part, &path).is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+}
+
+/// [`libqb_inputs_key`] computed from the objects: built first when missing, under the objects' lock.
+fn libqb_inputs_key_made(roots: &Roots, build: &Path, cmd: &mut Command, stamp: &str) -> Result<String, BuildError> {
+    let platform = roots.platform();
+    let _objects = lock_objects(cmd, build, &roots.libqb, stamp, platform == Platform::Wasm)?;
+    let deps = build.join("qbx.d");
+    let _ = std::fs::remove_file(&deps);
+    let mk = build.join("libqb-inputs.mk");
+    std::fs::write(&mk, libqb_inputs_makefile(&roots.libqb, &deps))
+        .map_err(|e| format!("writing {}: {e}", mk.display()))?;
+    cmd.args(["-f", "Makefile", "-f"])
+        .arg(slash(&mk))
+        .arg("qb64rust-libqb-inputs");
+    let out = cmd
+        .output()
+        .map_err(|e| format!("running {}: {e}", cmd.get_program().to_string_lossy()))?;
+    #[expect(clippy::disallowed_methods, reason = "make's own output, names of files")]
+    let stdout = String::from_utf8_lossy(&out.stdout).into_owned();
+    if !out.status.success() || !deps.is_file() {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the C++ toolchain's messages, shown as they are"
+        )]
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        return Err(BuildError::Toolchain {
+            status: out.status.code(),
+            folder: build.to_path_buf(),
+            output: format!("{stdout}{stderr}"),
+        });
+    }
+    let listed = |prefix: &str| -> Vec<String> {
+        stdout
+            .lines()
+            .find_map(|l| l.strip_prefix(prefix))
+            .map(|rest| rest.split_whitespace().map(str::to_string).collect())
+            .unwrap_or_default()
+    };
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the compiler's list of file names, read as text"
+    )]
+    let deps_text = std::fs::read_to_string(&deps).map_err(|e| format!("reading {}: {e}", deps.display()))?;
+    let mut h = Fnv128::new();
+    h.write(b"qb64rust libqb inputs 1\0");
+    // libqb's `qbx.cpp`: the `-MM` list names the build folder's copy of it, which `libqb_file` leaves out.
+    h.file(&roots.libqb.join("internal/c/qbx.cpp"), "internal/c/qbx.cpp");
+    for (what, names) in [
+        ("objects", listed("qb64rust-libqb-objects:")),
+        ("makefiles", listed("qb64rust-libqb-makefiles:")),
+        ("headers", dependency_list(&deps_text)),
+    ] {
+        h.write(what.as_bytes());
+        h.write(b"\0");
+        let mut files: Vec<(String, PathBuf)> = names.iter().filter_map(|n| libqb_file(&roots.libqb, n)).collect();
+        files.sort();
+        files.dedup();
+        for (name, path) in &files {
+            h.file(path, name);
+        }
+    }
+    Ok(format!("{:032x}", h.0))
+}
+
+/// The files of a `-MM` dependency list (`target: a b \` and more lines), without the target. A space in a name is
+/// written `\ `.
+fn dependency_list(text: &str) -> Vec<String> {
+    let joined = text.replace("\\\r\n", " ").replace("\\\n", " ").replace("\\ ", "\u{1}");
+    joined
+        .split_whitespace()
+        .filter(|w| !w.ends_with(':'))
+        .map(|w| w.replace('\u{1}', " "))
+        .collect()
+}
+
+/// A name `make` or the compiler gave, as the libqb file it names: its path relative to `libqb` with `/`, and its
+/// full path; `None` for a file outside `libqb` (the program's own, in its build folder) or one that is not there.
+fn libqb_file(libqb: &Path, name: &str) -> Option<(String, PathBuf)> {
+    let path = if Path::new(name).is_absolute() {
+        PathBuf::from(name)
+    } else {
+        libqb.join(name)
+    };
+    let full = path.canonicalize().ok()?;
+    let root = libqb.canonicalize().ok()?;
+    let rel = full.strip_prefix(&root).ok()?;
+    Some((slash(rel), full))
 }
 
 fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
@@ -899,20 +1163,35 @@ fn toolchain_stamps(toolchain: &Found) -> Vec<String> {
 /// The flags of every C and C++ object on macOS (design D7 of `m8-macos`): no fused multiply-add.
 pub const MACOS_FP_FLAGS: &str = "-ffp-contract=off";
 
+/// The flags of every C and C++ object on Windows (design D6 of `own-libqb`): no time stamp in the object's COFF
+/// header, which llvm-mingw's clang otherwise fills with the time of the compile. The same code then gives the same
+/// bytes, so the pass cache can key on libqb's objects. The stamp serves only the incremental mode of Microsoft's
+/// `link.exe`, which no build uses; the linked executable keeps its own time stamp.
+pub const WINDOWS_REPRO_FLAGS: &str = "-mno-incremental-linker-compatible";
+
 /// What the copy's libqb objects are built with: no flags of the driver (design D1 of `libqb-object-flags`, as
-/// `qb64pe.exe` builds them without `-f:` settings), but [`MACOS_FP_FLAGS`] on macOS, and the toolchain, by the size
-/// and time of each of its executables. Change the first line when what libqb's objects are built with changes.
+/// `qb64pe.exe` builds them without `-f:` settings), but [`MACOS_FP_FLAGS`] on macOS and [`WINDOWS_REPRO_FLAGS`] on
+/// Windows, and the toolchain, by the size and time of each of its executables. Change the first line when what
+/// libqb's objects are built with changes.
 fn objects_stamp(toolchain: &Found) -> String {
-    let mut text = if toolchain.platform == Platform::MacOs {
-        format!("qb64rust libqb objects 1: {MACOS_FP_FLAGS}\n")
-    } else {
-        String::from("qb64rust libqb objects 1: no extra flags\n")
+    let mut text = match toolchain.platform {
+        Platform::MacOs => format!("qb64rust libqb objects 1: {MACOS_FP_FLAGS}\n"),
+        Platform::Windows => format!("qb64rust libqb objects 1: {WINDOWS_REPRO_FLAGS}\n"),
+        _ => String::from("qb64rust libqb objects 1: no extra flags\n"),
     };
     for s in &toolchain_stamps(toolchain) {
         text.push_str(s);
         text.push('\n');
     }
     text
+}
+
+/// [`objects_stamp`] of the build's copy, or the wasm tree's.
+fn objects_stamp_of(roots: &Roots) -> String {
+    match roots.platform() {
+        Platform::Wasm => wasm_objects_stamp(),
+        Platform::Windows | Platform::Linux | Platform::MacOs => objects_stamp(&roots.toolchain),
+    }
 }
 
 /// The linked `.js` of a wasm build with the folder cut from each file its include comments name, or `None` when
@@ -1395,7 +1674,7 @@ fn sources(base: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
         let name = e.file_name().to_string_lossy().into_owned();
         if p.is_dir() {
             sources(base, &p, out);
-        } else if !(dir == base && (name == OBJECTS_LOCK || name == OBJECTS_STAMP))
+        } else if !(dir == base && (name == OBJECTS_LOCK || name == OBJECTS_STAMP || name.starts_with(LIBQB_MEMO)))
             && !written_by_builds(dir == c, &name)
             && let Ok(rel) = p.strip_prefix(base)
         {
@@ -1583,25 +1862,19 @@ fn toolchain_make_args(toolchain: &Found) -> Vec<String> {
         args.push(format!("CXXFLAGS_EXTRA={MACOS_FP_FLAGS}"));
         args.push(format!("CFLAGS_EXTRA={MACOS_FP_FLAGS}"));
     }
+    if toolchain.platform == Platform::Windows {
+        args.push(format!("CXXFLAGS_EXTRA={WINDOWS_REPRO_FLAGS}"));
+        args.push(format!("CFLAGS_EXTRA={WINDOWS_REPRO_FLAGS}"));
+    }
     args
 }
 
-fn build_with_make(
-    roots: &Roots,
-    build: &Path,
-    exe: &Path,
-    quiet: bool,
-    settings: &Settings,
-) -> Result<(), BuildError> {
-    let c = build.join("c");
-    std::fs::create_dir_all(&c).map_err(|e| e.to_string())?;
-    std::fs::copy(roots.libqb.join("internal/c/qbx.cpp"), c.join("qbx.cpp"))
-        .map_err(|e| format!("copying qbx.cpp: {e}"))?;
-    let _ = std::fs::remove_file(c.join("qbx.o"));
-    let _ = std::fs::remove_file(exe);
+/// The `make` command of a build, before its makefiles and goal: `make -C <copy>` with the platform, its toolchain,
+/// the program's make flags, where the program's files are, its libraries, and whether to strip. `linked` is the
+/// executable `make` links.
+fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings) -> Command {
     let platform = roots.platform();
-    let linked = build.join("program").with_extension(platform.exe_extension());
-    let _ = std::fs::remove_file(&linked);
+    let c = build.join("c");
     let make = roots.toolchain.tool(Tool::Make);
     let mut cmd = Command::new(&make);
     cmd.arg("-C").arg(&roots.libqb).arg("-j3");
@@ -1649,32 +1922,54 @@ fn build_with_make(
         .iter()
         .filter(|f| platform != Platform::Wasm || **f != ICON_RC_FLAG);
     cmd.args(flags)
-        .arg(format!("EXE={}", slash(&linked)))
+        .arg(format!("EXE={}", slash(linked)))
         .arg(format!("QB_QBX_SRC={}/qbx.cpp", slash(&c)))
         .arg(format!("PATH_INTERNAL_TEMP={}", slash(&build.join("temp"))));
     let libs = libs_extra(roots.old_compiler(), settings);
     if !libs.is_empty() {
         cmd.arg(format!("CXXLIBS_EXTRA={libs}"));
     }
+    cmd
+}
+
+/// As `qb64pe` passes it for `StripDebugSymbols=false` (`qb64pe.bas` 13767), and for `--debug`: the `Makefile`
+/// neither strips nor writes the `.sym` file. A wasm build is never stripped ([`make_command`] passes it there).
+fn strip_arg(platform: Platform, settings: &Settings) -> Option<&'static str> {
+    ((settings.debug || settings.keep_symbols) && platform != Platform::Wasm).then_some("STRIP_SYMBOLS=n")
+}
+
+fn build_with_make(
+    roots: &Roots,
+    build: &Path,
+    exe: &Path,
+    quiet: bool,
+    settings: &Settings,
+) -> Result<(), BuildError> {
+    let c = build.join("c");
+    std::fs::create_dir_all(&c).map_err(|e| e.to_string())?;
+    std::fs::copy(roots.libqb.join("internal/c/qbx.cpp"), c.join("qbx.cpp"))
+        .map_err(|e| format!("copying qbx.cpp: {e}"))?;
+    let _ = std::fs::remove_file(c.join("qbx.o"));
+    let _ = std::fs::remove_file(exe);
+    let platform = roots.platform();
+    let linked = build.join("program").with_extension(platform.exe_extension());
+    let _ = std::fs::remove_file(&linked);
+    let make = roots.toolchain.tool(Tool::Make);
+    let mut cmd = make_command(roots, build, &linked, settings);
     // After the dependencies, as `qb64pe` adds it (`qb64pe.bas` 13772); the `Makefile` names the file after `EXE`.
     let linked_license = license_path(&linked);
     if settings.license {
         let _ = std::fs::remove_file(&linked_license);
         cmd.arg("GENERATE_LICENSE=y");
     }
-    // As `qb64pe` passes it for `StripDebugSymbols=false` (`qb64pe.bas` 13767): the `Makefile` neither strips nor
-    // writes the `.sym` file.
-    if (settings.debug || settings.keep_symbols) && platform != Platform::Wasm {
-        cmd.arg("STRIP_SYMBOLS=n");
+    if let Some(arg) = strip_arg(platform, settings) {
+        cmd.arg(arg);
     }
     if !quiet {
         println!("building {}", exe.display());
     }
     // Held until `make` has ended: shared while the copy's objects are only read, alone while they are built.
-    let stamp = match platform {
-        Platform::Wasm => wasm_objects_stamp(),
-        Platform::Windows | Platform::Linux | Platform::MacOs => objects_stamp(&roots.toolchain),
-    };
+    let stamp = objects_stamp_of(roots);
     let _objects = lock_objects(&cmd, build, &roots.libqb, &stamp, platform == Platform::Wasm)?;
     let program_mk = build.join("program.mk");
     let mut mk = program_makefile(
@@ -1812,7 +2107,8 @@ mod tests {
     use super::*;
 
     /// The make line's platform and toolchain (design D3 and D7 of `m8-macos`): on macOS `OS=osx`, Apple's tools from
-    /// the folders `xcrun` named, no `OBJCOPY`, and no fused multiply-add; Windows and Linux as before.
+    /// the folders `xcrun` named, no `OBJCOPY`, and no fused multiply-add; on Windows objects without a time stamp
+    /// (design D6 of `own-libqb`); Linux as before.
     #[test]
     fn make_line_of_each_platform() {
         let windows = Found::in_folder(PathBuf::from("C:/tc"), Source::Option, Platform::Windows);
@@ -1826,6 +2122,8 @@ mod tests {
                 "CXX=C:\\tc\\bin\\c++.exe",
                 "OBJCOPY=C:\\tc\\bin\\objcopy.exe",
                 "WINDRES=C:\\tc\\bin\\windres.exe",
+                "CXXFLAGS_EXTRA=-mno-incremental-linker-compatible",
+                "CFLAGS_EXTRA=-mno-incremental-linker-compatible",
             ]
         );
         let linux = Found::in_folder(PathBuf::from("/opt/tc"), Source::Option, Platform::Linux);
@@ -2125,6 +2423,60 @@ mod tests {
             std::fs::create_dir_all(d).unwrap();
         }
         roots
+    }
+
+    /// `--debug` and `StripDebugSymbols=false` keep the executable's symbols on every desktop platform; a plain
+    /// build is stripped, and a wasm build has `STRIP_SYMBOLS=n` from [`make_command`] already.
+    #[test]
+    fn debug_and_keep_symbols_are_not_stripped() {
+        let debug = Settings {
+            debug: true,
+            ..Settings::default()
+        };
+        let keep = Settings {
+            keep_symbols: true,
+            ..Settings::default()
+        };
+        for platform in [Platform::Windows, Platform::Linux, Platform::MacOs] {
+            assert_eq!(strip_arg(platform, &debug), Some("STRIP_SYMBOLS=n"));
+            assert_eq!(strip_arg(platform, &keep), Some("STRIP_SYMBOLS=n"));
+            assert_eq!(strip_arg(platform, &Settings::default()), None);
+        }
+        assert_eq!(strip_arg(Platform::Wasm, &debug), None);
+    }
+
+    /// The generated files' includes of files outside `temp` are in the libqb memo's key, and so is an absolute
+    /// name of a file that exists; `temp`'s own files by their relative names and the non-`.txt` files are not.
+    #[test]
+    fn foreign_includes_are_the_ones_outside_temp() {
+        let d = tempfile::tempdir().unwrap();
+        let temp = d.path();
+        let absolute = slash(&temp.join("main0.txt"));
+        std::fs::write(
+            temp.join("main.txt"),
+            format!("#include \"main0.txt\"\n  #include \"qb64rust-utf8.h\"\n#include \"{absolute}\"\n"),
+        )
+        .unwrap();
+        std::fs::write(
+            temp.join("main0.txt"),
+            "#include \"qb64rust-utf8.h\"\n#include \"lib/x.h\"\nint a;\n",
+        )
+        .unwrap();
+        std::fs::write(temp.join("other.cpp"), "#include \"not-read.h\"\n").unwrap();
+        assert_eq!(
+            foreign_includes(temp),
+            [absolute.as_str(), "lib/x.h", "qb64rust-utf8.h"]
+        );
+    }
+
+    /// A `-MM` list: the target goes, the continued lines join, and a name with a space keeps it.
+    #[test]
+    fn dependency_list_reads_the_compilers_make_rule() {
+        let text = "qbx.o: \\\r\n  b/c/qbx.cpp \\\n  l/internal/c/common.h internal/c/a\\ b.h\n";
+        assert_eq!(
+            dependency_list(text),
+            ["b/c/qbx.cpp", "l/internal/c/common.h", "internal/c/a b.h"]
+        );
     }
 
     /// The QB64pe folder, when there is one, is the old compiler's folder; else the include root.

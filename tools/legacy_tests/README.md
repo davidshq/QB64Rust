@@ -116,8 +116,11 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   that passed is remembered by a hash of what its build reads and every file its run and comparison read (design
   D1 of the OpenSpec change `testing-reset`). What the build reads: the compile command run with
   `--print-build-inputs` (the driver's own key of the program's part of the build: its C++ fragments, its make
-  flags, its resource, embedded and library files), libqb's copy by content, the C++ toolchain's executables, and
-  the runner's `RUNNER_PASS_VERSION`, the last three read once per run (`run_inputs`). That constant is raised by
+  flags, its resource, embedded and library files, then on a second line the libqb half: the bytes of the libqb
+  objects and archives the program links, of the libqb headers its `qbx.cpp` includes, and of libqb's makefiles,
+  design D6 of `own-libqb`), the C++ toolchain's executables, and the runner's `RUNNER_PASS_VERSION`, the last two
+  read once per run (`run_inputs`). A comment or a move in libqb that leaves every object the same serves the
+  program from the cache. That constant is raised by
   a change to how a program is built, run or judged; other edits of the runner leave the passes standing. What
   the run reads: the source, `.output`, `.screen`, `.keys`, `.stdin`, `.normalize`, `.exitcode`, `.noprompt`, `.divergences`, and each
   file of `.files` by its path and bytes. The key is looked up before the build: when it is the same the program
@@ -219,7 +222,8 @@ python -m unittest discover -s tools/legacy_tests -p "test_*.py"
 - `--pass-cache`: a program that passed is neither built nor run; the same build inputs from another executable
   are one key; other build inputs, source, expected file, input file, screen state or data file (changed, added,
   renamed, gone) run it; a failure, a `--record` run, an `uncached` program and an `.external` one are not
-  remembered; libqb's copy is taken by content without what builds write, the toolchain by its executables; the
+  remembered; the build inputs take both halves the compiler prints, and none without both; the toolchain is
+  taken by its executables; the
   start order (failures, new programs, then the longest first) and the times file;
 - every outcome of one screen program, the stand-in writing the state file the environment names: equal and
   different state, no state, a state left by an earlier run, the keys file passed on, `.screen` beside `.err` or

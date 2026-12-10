@@ -976,13 +976,15 @@ class Tools:
         """Answers one call of run_proc: a query of the build inputs, a compile, or a run of the
         built program. Returns (exit code, timed out)."""
         if "--print-build-inputs" in args:
-            # The program's build inputs (design D1 of testing-reset): `inputs`, else as many as there are
-            # executables, so a test of "another executable" is one of another build.
+            # The program's build inputs (design D1 of testing-reset): from `inputs`, else as many as there are
+            # executables, so a test of "another executable" is one of another build; then the libqb half (design
+            # D6 of own-libqb). `uncached` alone as it is.
             self.printed += 1
+            seed = self.inputs if self.inputs is not None else self.exe_bytes
             key = (
-                self.inputs
-                if self.inputs is not None
-                else hashlib.sha256(self.exe_bytes).hexdigest().encode()
+                seed
+                if seed == b"uncached"
+                else hashlib.sha256(seed).hexdigest()[:32].encode() + b"\n" + b"0" * 32
             )
             stdout_path.write_bytes(key + b"\n" if self.rc == 0 else self.compile_out)
             return self.rc, False
@@ -1593,24 +1595,30 @@ class StartOrder(unittest.TestCase):
 
 
 class RunInputs(unittest.TestCase):
-    """What every pass key takes once per run (design D1 of testing-reset): libqb's copy by content, without the
-    files builds write, and the toolchain's executables."""
+    """What every pass key takes once per run (design D1 of testing-reset): the toolchain's executables. libqb is in
+    each program's build inputs (design D6 of own-libqb)."""
 
-    def test_libqb_by_content_without_what_builds_write(self):
-        """Libqb by content without what builds write."""
+    def test_build_inputs_take_both_halves(self):
+        """The program's half and the libqb half are both in the build inputs; anything else is none."""
         with tempfile.TemporaryDirectory() as d:
-            libqb = Path(d)
-            (libqb / "internal" / "c" / "parts").mkdir(parents=True)
-            (libqb / "Makefile").write_bytes(b"all:\n")
-            (libqb / "internal" / "c" / "qbx.cpp").write_bytes(b"one")
-            first = rlt.libqb_digest(libqb)
-            # An object or a qbx<N>.cpp a build writes changes nothing; nor does a new modification time.
-            (libqb / "internal" / "c" / "parts" / "a.o").write_bytes(b"obj")
-            (libqb / "internal" / "c" / "qbx2.cpp").write_bytes(b"x")
-            os.utime(libqb / "Makefile", (1, 1))
-            self.assertEqual(rlt.libqb_digest(libqb), first)
-            (libqb / "internal" / "c" / "qbx.cpp").write_bytes(b"two")
-            self.assertNotEqual(rlt.libqb_digest(libqb), first)
+            out = Path(d) / "inputs.txt"
+
+            def inputs(printed: bytes) -> bytes | None:
+                """build_inputs of a compiler that printed `printed`."""
+                out.write_bytes(printed)
+                with (
+                    mock.patch.object(rlt, "run_proc", return_value=(0, False)),
+                    mock.patch.object(rlt, "run_inputs", return_value=b"R"),
+                    mock.patch.object(rlt, "is_old_compiler", return_value=False),
+                ):
+                    return rlt.build_inputs(Path("qb64rust.exe"), [], Path(d), out)
+
+            a, b = b"a" * 32, b"b" * 32
+            self.assertEqual(inputs(a + b"\n" + b + b"\n"), a + b + b"R")
+            self.assertNotEqual(inputs(a + b"\n" + a + b"\n"), inputs(a + b"\n" + b + b"\n"))
+            self.assertIsNone(inputs(b"uncached\n"))
+            # One half alone is the format of an older compiler: no key, so nothing is served.
+            self.assertIsNone(inputs(a + b"\n"))
 
     def test_a_changed_toolchain_executable_is_another_stamp(self):
         """A changed toolchain executable is another stamp."""

@@ -65,10 +65,10 @@ None.
 ## Impact
 
 - libqb: six places of `internal\c\libqb.cpp` (`qbs_print`, `printchr`, `chrwidth`, `sub__printstring`,
-  `func__printwidth`, `makefit`) and three of `internal\c\parts\video\font\font.cpp`, each through an edit
-  file under `tools\libqb\edits\`. The flag, the decoder of UTF-8 and the code page 437 table are in a
-  libqb file of this project's own, `src\qb64rust-utf8.cpp`, copied from `tools\libqb\own\`, which
-  `copy_libqb.py` learns to copy. libqb's objects are built again once on each machine.
+  `func__printwidth`, `makefit`) and three of `internal\c\parts\video\font\font.cpp`, changed in place
+  (OpenSpec change `own-libqb`). The flag, the decoder of UTF-8 and the code page 437 table are in a
+  libqb file of this project's own, `src\qb64rust-utf8.cpp`. libqb's objects are built again once on each
+  machine.
 - `crates\codegen-cpp`: a UTF-8 program sets libqb's flag before its first statement. `text_rt.h` calls
   the same decoder and table and drops its own.
 - No change to `crates\syntax`, `crates\sema` or `crates\ir`.

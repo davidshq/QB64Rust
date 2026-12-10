@@ -57,8 +57,8 @@ LISTS_RUST = BUILT + (
     "crates/driver/tests/it/inputs.rs",
     "crates/driver/tests/it/support/**",
 )
-# libqb's copy and its edits: what every built program links.
-LIBQB = ("libqb/**", "tools/libqb/edits/**")
+# libqb, this project's runtime: what every built program links.
+LIBQB = ("libqb/**",)
 # The runner and what it runs programs with.
 RUNNER_FILES = ("tools/legacy_tests/*.py", "tools/legacy_tests/*.txt", "tools/screen/**")
 # The files the Rust tests read outside crates/ (the integration tests' reads, crates/*/tests), but not the
@@ -143,7 +143,7 @@ class Step:
     vm_limit_floor: int = 0
 
 
-# What a wasm step reads: the release build, libqb's copy and its edits, the runner and wasm_slice.py, the browser
+# What a wasm step reads: the release build, libqb, the runner and wasm_slice.py, the browser
 # launcher, the lists, and the verification programs with their recordings.
 WASM_READS = (
     BUILT
@@ -321,21 +321,19 @@ STEPS: tuple[Step, ...] = (
         QUICK,
         ("python", "tools/check/tool_tests.py", "--only", "check"),
         # check.py and its tests read these folders' files: the runner and its lists, the coverage records'
-        # reader, the libqb tool, and the scripts of the Linux, sandbox and VM steps.
-        # Not their documents, nor the libqb edits, whose format the tests hold with edits of their own.
+        # reader, and the scripts of the Linux, sandbox and VM steps. Not their documents.
         tuple(
             f"tools/{folder}/**"
             for folder in (
                 "check",
                 "coverage",
                 "legacy_tests",
-                "libqb",
                 "linux",
                 "sandbox",
                 "winvm",
             )
         )
-        + ("!tools/**/*.md", "!tools/libqb/edits/**"),
+        + ("!tools/**/*.md",),
     ),
     # Ruff's lint and format check of the repository's Python, at a pinned version, so that a new release with new
     # default rules does not fail a run by itself. `uvx` fetches that version once and keeps it in uv's cache.
@@ -344,13 +342,6 @@ STEPS: tuple[Step, ...] = (
         QUICK,
         f"uvx ruff@{RUFF} check . && uvx ruff@{RUFF} format --check .",
         ("**/*.py", "ruff.toml", "!docs/studies/archive/**"),
-    ),
-    Step(
-        "libqb-copy",
-        QUICK,
-        ("python", "tools/libqb/copy_libqb.py", "--check"),
-        LIBQB + ("tools/libqb/*.py",),
-        external=("clone",),
     ),
     # The language reference's pages against their sources, and which forms of each page's words compile
     # (tools/reference/README.md; OpenSpec change language-reference). Not every file a page's `src:` names is an

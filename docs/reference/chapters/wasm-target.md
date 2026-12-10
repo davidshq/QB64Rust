@@ -66,14 +66,14 @@ game played with keys alone gets its sound at its first such key.
 `BEEP` plays a 900 Hz tone for half a second, as QB64pe's does on the desktop, and the program waits that half
 second. Before the browser lets the page's sound start, it plays nothing and still waits. Under Node, `BEEP` only
 waits.
-<!-- src: compiler/wasm-target "BEEP on this target"; read: tools\libqb\edits\wasm-beep-b-sub-beep.edit -->
+<!-- src: compiler/wasm-target "BEEP on this target"; read: libqb\internal\c\parts\gui\gui.cpp -->
 
 The keys the player presses over the page reach the program, as on the desktop. F1 to F4, F6 to F10, the arrows,
 PgUp, PgDn, Home and End go to the program only: the page stops the browser acting on them.
 F5, F11 and F12, and any key held with Ctrl, Alt or Meta, are left to the browser, so the player can still
 reload, leave the tab and close it. A key the browser keeps for itself, such as Ctrl+W, never reaches the
 program. `_WINDOWHASFOCUS` is always true in a page.
-<!-- src: compiler/wasm-target "Keys pressed over a page"; compiler/wasm-target "Keys the browser would act on"; read: crates\driver\src\build.rs; tools\libqb\edits\wasm-window-u-glut-focus.edit -->
+<!-- src: compiler/wasm-target "Keys pressed over a page"; compiler/wasm-target "Keys the browser would act on"; read: crates\driver\src\build.rs; libqb\internal\c\libqb\src\glut-emu.cpp -->
 
 A page has only the files it ships: those that `[build]` `copy` of the settings file `qb64rust.toml` copies into
 the output folder, as `copy = ["CWS.CFG", "graphics"]` (a folder with all its files). A build without `-o` packs
@@ -199,7 +199,7 @@ variable in place of the number 8.
 On this target `$IF WASM` and `$IF 32BIT` are true, and `$IF WIN`, `WINDOWS`, `LINUX`, `MAC`, `MACOSX` and
 `64BIT` false. On Windows and Linux `WASM` is not defined, so `$IF WASM` is false there. `_OS$` is
 `[WASM][32BIT]`.
-<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:400-427; tools\libqb\edits\wasm-os-name.edit -->
+<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:400-427; libqb\internal\c\libqb.cpp -->
 
 ## How a program behaves
 

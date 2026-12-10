@@ -58,10 +58,11 @@ SHALL be judged by what was recorded:
 ### Requirement: Selecting and caching the compare
 The compare SHALL take program names, `--glob`, `--list <file>` (one program name per line, `#` comments
 allowed), `--jobs`, `--build-cache` and `--pass-cache` as the corpus suite does. A program passed before SHALL
-not be built or run again while the C++ the compiler writes for it, libqb's sources and edits, the C++
-toolchain, the runner, its source, its recorded files and its sidecars are all unchanged; the executable's bytes
-SHALL NOT be part of the key. A program on `known.list` as `varies` SHALL never be served from the cache.
-`--check-list` SHALL judge a list from the last full compare (`results-verification.json`).
+not be built or run again while the C++ the compiler writes for it, the compiled libqb it links (as the corpus
+suite's pass cache takes it), the C++ toolchain, the runner, its source, its recorded files and its sidecars are
+all unchanged; the executable's bytes SHALL NOT be part of the key. A program on `known.list` as `varies` SHALL
+never be served from the cache. `--check-list` SHALL judge a list from the last full compare
+(`results-verification.json`).
 
 #### Scenario: Pass cache
 - **WHEN** a program passed and is compared again with `--pass-cache` and nothing it reads has changed
@@ -73,8 +74,8 @@ SHALL NOT be part of the key. A program on `known.list` as `varies` SHALL never 
 - **THEN** every program whose C++ is unchanged is reported as passed before
 
 #### Scenario: libqb edited
-- **WHEN** a file of libqb's copy or its edits changes
-- **THEN** the next run with `--pass-cache` builds and runs every program again
+- **WHEN** a file of libqb changes so that a libqb object the program links compiles to different bytes
+- **THEN** the next run with `--pass-cache` builds and runs that program again
 
 ### Requirement: Divergences and normalisation of a compared program
 A run of the compare SHALL name a fresh trace file in `QB64RUST_DIVERGENCES`. A row of `DIVERGENCES-QB64PE.md` that

@@ -102,9 +102,9 @@ Included files (`'$INCLUDE:'file'`) are looked up in the including file's folder
 root: the folder of `qb64rust.exe`, or `--include-root <dir>` (the old compiler's rule; never the working
 directory). The tier-2 runner passes `--include-root tests\upstream\root`.
 
-Building an executable uses this repo's copy of libqb (`libqb\`: QB64pe's `Makefile`, `qbx.cpp` and libqb at the
-reference commit, `libqb\SOURCE.md`; written and checked by `tools\libqb\copy_libqb.py`) with a C++ toolchain. The
-copy: `--libqb-root <dir>`, else the environment variable `QB64RUST_LIBQB_ROOT`, else `libqb\` beside the
+Building an executable uses this repo's libqb (`libqb\`: the `Makefile`, `qbx.cpp` and libqb, derived from
+QB64pe's at the reference commit and edited here, `libqb\SOURCE.md`) with a C++ toolchain. The
+libqb: `--libqb-root <dir>`, else the environment variable `QB64RUST_LIBQB_ROOT`, else `libqb\` beside the
 executable (as the compiler download unpacks it, `MANUAL.md`), else `libqb\` of this repository.
 The toolchain (`driver\src\toolchain.rs`, spec `compiler/toolchain`): `--toolchain-root <dir>`, else
 `QB64RUST_TOOLCHAIN_ROOT`, else the `internal\c\c_compiler` of a QB64pe folder given by `--qb64pe-root` or

@@ -173,8 +173,9 @@ ifeq ($(OS),osx)
 	DEBUG_PATH_FLAGS := -fdebug-compilation-dir=.
 endif
 
-# qb64rust's wasm target: Emscripten's compilers, named by the caller, with the host's OS for commands and paths. The
-# objects and libraries are those of a Unix system with no window.
+# QB64Rust: the wasm target (wasm-console, D4): Emscripten's compilers, named by the caller. It keeps the host's
+# commands and paths and takes a Unix system's objects (threading-posix.cpp, logging/unix), none of the Windows or
+# Linux ones.
 ifeq ($(WASM),y)
 	win :=
 	lnx :=
@@ -480,8 +481,9 @@ ifeq ($(OS),win)
 	endif
 endif
 
-# qb64rust's wasm target: no -m32 or -m64, threads everywhere, none of the host's libraries, no icon resource, and
-# the link flags of a program run by Node, or of a window program run in a browser page.
+# QB64Rust: the wasm target's flags (wasm-console D4, wasm-window): no -m32/-m64, -pthread everywhere, no host
+# libraries or icon; a console program links as for Node, a window program as for a page (Emscripten's GLFW,
+# WebGL 2), with WebAssembly's own exceptions and setjmp, so that _LOADIMAGE and FreeType work.
 ifeq ($(WASM),y)
 	CXXFLAGS := $(filter-out -m32 -m64 -no-pie -D_GLFW_%,$(CXXFLAGS)) -pthread -fwasm-exceptions
 	CFLAGS := $(filter-out -m32 -m64 -no-pie,$(CFLAGS)) -pthread -sSUPPORT_LONGJMP=wasm

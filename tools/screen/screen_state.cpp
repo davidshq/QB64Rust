@@ -37,7 +37,7 @@ extern int32_t environment_2d__screen_x2, environment_2d__screen_y2;
 extern int32_t *fontwidth, *fontheight;
 
 // The program's reads of its input so far: INKEY$ (and INPUT's wait for each key), _KEYHIT, _KEYDOWN, _MOUSEINPUT
-// and SLEEP. QB64Rust's libqb defines it from 1 (tools/libqb/edits/screen-input-reads-a-keyboard.edit). This weak
+// and SLEEP. QB64Rust's libqb defines it from 1 (libqb's keyboard.cpp). This weak
 // definition of 0 stands when the libqb is QB64pe's, which does not count.
 __attribute__((weak)) std::atomic<uint64_t> qb64rust_input_reads{0};
 

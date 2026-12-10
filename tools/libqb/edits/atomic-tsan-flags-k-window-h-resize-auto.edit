@@ -1,9 +1,0 @@
-# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
-# atomic-tsan-flags-a-error-handle-h-include.edit.
-# This file: resize_auto, as window.h declares it, which _RESIZE sets while the window's frame reads it.
-file: internal/c/libqb/include/window.h
---- old
-extern int32_t resize_auto;
---- new
-extern std::atomic<int32_t> resize_auto;
---- end

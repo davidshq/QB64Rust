@@ -26,8 +26,13 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
 - **Unicode strings, stage 1: the OpenSpec change `utf8-strings`** (`studies\62` §7) is built: UTF-8
   strings, `FOR EACH` over a string, the standard module `Text` and two lints. Its specs are synced into
   `openspec\specs\`; it waits for the user's review, then it is archived.
-- **Unicode strings, stage 2: `PRINT` on a graphics screen** (`studies\62` §5.2 and §7), as an OpenSpec change
-  after stage 1. Stage 3, the text screen, after it.
+- **libqb as this project's code: the OpenSpec change `own-libqb`** (option C, `DECISIONS.md` 2026-12-09).
+  libqb is edited directly; the edit files and `copy_libqb.py` are gone; a program's pass key takes the
+  compiled libqb it links; `tools\libqb\same.py` says whether a libqb step is a pure move. Built but for one
+  `verification` run in the suites VM; then it is archived. The cleanup that follows is in `TODO.md`.
+- **Unicode strings, stages 2 and 3: the OpenSpec change `utf8-screen`**, the text screen and a graphics
+  screen in one change (`DECISIONS.md` 2026-12-09). A second change follows for the keyboard, a Windows
+  console's code page and UTF-8 strings in the `next` edition, with the edition last.
 - **The guide's topic guides** (`studies\59` §9) come after the cookbook and the tutorial. Six of them are
   proposed as the OpenSpec change `guide-topics`, written for the `next` edition, not built. Its programs
   call a SUB as `Show(3, 4)`, which compiles in `next` since the OpenSpec change `call-parens` (the extension

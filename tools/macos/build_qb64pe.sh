@@ -36,9 +36,9 @@ fi
 git clone --quiet --no-checkout "$clone" "$scratch"
 cd "$scratch"
 git -c advice.detachedHead=false checkout --quiet "$commit"
-# The one edit of this project's libqb that the recordings need on a runner: without it, no window opens there
-# (DIVERGENCES-QB64PE.md D-086). Only that edit: the others would change what QB64pe prints.
-python3 "$here/tools/macos/apply_edits.py" . "$here/tools/libqb/edits/d086-macos-software-renderer.edit"
+# The one change of this project's libqb that the recordings need on a runner: without it, no window opens there
+# (DIVERGENCES-QB64PE.md D-086). Only that change: the others would change what QB64pe prints.
+git apply "$here/tools/macos/d086-macos-software-renderer.patch"
 
 make OS=osx BUILD_QB64=y -j3 >build.log 2>&1 || { tail -40 build.log >&2; exit 1; }
 [[ -x qb64pe ]] || { echo "no qb64pe was built (build.log)" >&2; exit 1; }

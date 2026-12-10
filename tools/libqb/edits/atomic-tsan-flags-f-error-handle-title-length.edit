@@ -1,9 +1,0 @@
-# Atomic thread flags found by ThreadSanitizer (OpenSpec change m8-macos, task 6.5): see
-# atomic-tsan-flags-a-error-handle-h-include.edit.
-# This file: new_error read once for snprintf, whose variable arguments take no std::atomic.
-file: internal/c/libqb/src/error_handle.cpp
---- old
-        len = snprintf(errtitle, 0, FIXERRMSG_TITLE, (!prevent_handling ? FIXERRMSG_UNHAND : FIXERRMSG_CRIT), new_error, binary_name->chr);
---- new
-        len = snprintf(errtitle, 0, FIXERRMSG_TITLE, (!prevent_handling ? FIXERRMSG_UNHAND : FIXERRMSG_CRIT), new_error.load(), binary_name->chr);
---- end

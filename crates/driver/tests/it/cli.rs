@@ -1435,27 +1435,125 @@ fn generate_cpp_only() {
     assert!(!d.join(default_exe("p")).exists());
 }
 
-/// `--print-build-inputs` (design D1 of `testing-reset`): the program's half of the build's key as the last line, 32
-/// hex digits, the same for the same program and another for another; `uncached` for a program whose executable holds
-/// its build time; never an executable. The test runner's pass cache reads that last line
-/// (`tools/legacy_tests/run_legacy_tests.py`, `build_inputs`): a change of the format turns the cache off unseen.
+/// `--print-build-inputs` (design D1 of `testing-reset`, D6 of `own-libqb`): the program's half of the build's key
+/// and then the libqb half as the last two lines, 32 hex digits each; the program's half the same for the same
+/// program and another for another; `uncached` alone for a program whose executable holds its build time; never an
+/// executable. The test runner's pass cache reads those two lines (`tools/legacy_tests/run_legacy_tests.py`,
+/// `build_inputs`): a change of the format turns the cache off unseen.
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn print_build_inputs() {
     let d = scratch("inputs");
-    let key = |src: &str| {
+    let keys = |src: &str| {
         std::fs::write(d.join("p.bas"), src).unwrap();
         let o = qb64rust(&d, &["--print-build-inputs", "p.bas"]);
         assert!(o.status.success(), "{}", stdout(&o));
         assert!(!d.join(default_exe("p")).exists());
+        let out = stdout(&o);
+        let lines: Vec<&str> = out.lines().collect();
+        lines[lines.len().saturating_sub(2)..].join(" ")
+    };
+    let first = keys(SLICE_PROGRAM);
+    for key in first.split(' ') {
+        assert_eq!(key.len(), 32, "{first}");
+        assert!(key.bytes().all(|b| b.is_ascii_hexdigit()), "{first}");
+    }
+    assert_eq!(first, keys(SLICE_PROGRAM));
+    let other = keys("$CONSOLE:ONLY\nPRINT 2\nEND\n");
+    assert_ne!(first.split(' ').next(), other.split(' ').next());
+    std::fs::write(d.join("p.bas"), "$CONSOLE:ONLY\nPRINT _COMPILEDATE$\nEND\n").unwrap();
+    let o = qb64rust(&d, &["--print-build-inputs", "p.bas"]);
+    assert_eq!(stdout(&o).lines().last(), Some("uncached"), "{}", stdout(&o));
+}
+
+/// The libqb half of `--print-build-inputs` follows the bytes of the libqb objects a program links, of the headers its
+/// `qbx.cpp` includes and of the makefiles, not libqb's sources (design D6 of `own-libqb`). A small libqb of the test's
+/// own, with the `Makefile` variables the driver reads, built with the clone's toolchain: a comment in `libqb.cpp`
+/// leaves the key; a changed constant there, a comment in a header `qbx.cpp` includes, one in `qbx.cpp` itself and a
+/// changed `Makefile` change it; a changed audio source changes the key of a program that plays sound only.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn print_build_inputs_follows_the_compiled_libqb() {
+    let d = scratch("libqb-inputs");
+    let libqb = d.join("libqb");
+    let c = libqb.join("internal").join("c");
+    let files = [
+        (
+            "Makefile",
+            "ifeq ($(OS),win)\nSHELL := cmd\nendif\n\
+             CXXFLAGS := $(CXXFLAGS_EXTRA)\n\
+             QBLIB := internal/c/libqb_make_$(if $(DEP_AUDIO_MINIAUDIO),1,0).o\n\
+             EXE_LIBS := internal/c/libqb/src/a.o\n\
+             ifeq ($(DEP_AUDIO_MINIAUDIO),y)\nEXE_LIBS += internal/c/parts/audio/audio.a\nendif\n\
+             internal/c/libqb_make_%.o: internal/c/libqb.cpp\n\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\
+             %.o: %.cpp\n\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\
+             internal/c/parts/audio/audio.a: internal/c/parts/audio/audio.o\n\t$(AR) rcs $@ $<\n",
+        ),
+        (
+            "internal/c/qbx.cpp",
+            "#include \"common.h\"\nint main() { return f(); }\n",
+        ),
+        ("internal/c/common.h", "int f();\n"),
+        ("internal/c/libqb.cpp", "int f() { return 1; }\n"),
+        ("internal/c/libqb/src/a.cpp", "int a() { return 2; }\n"),
+        ("internal/c/parts/audio/audio.cpp", "int s() { return 3; }\n"),
+    ];
+    for (name, text) in files {
+        let p = libqb.join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    let root = libqb.to_str().unwrap().to_string();
+    let key = |name: &str, src: &str| {
+        std::fs::write(d.join(name), src).unwrap();
+        let o = qb64rust(&d, &["--print-build-inputs", "--libqb-root", &root, name]);
+        assert!(o.status.success(), "{}", stdout(&o));
         stdout(&o).lines().last().unwrap_or_default().to_string()
     };
-    let first = key(SLICE_PROGRAM);
-    assert_eq!(first.len(), 32, "{first}");
-    assert!(first.bytes().all(|b| b.is_ascii_hexdigit()), "{first}");
-    assert_eq!(first, key(SLICE_PROGRAM));
-    assert_ne!(first, key("$CONSOLE:ONLY\nPRINT 2\nEND\n"));
-    assert_eq!(key("$CONSOLE:ONLY\nPRINT _COMPILEDATE$\nEND\n"), "uncached");
+    let keys = || {
+        (
+            key("plain.bas", "$CONSOLE:ONLY\nPRINT 1\nEND\n"),
+            key("sound.bas", "$CONSOLE:ONLY\nSOUND 440, 1\nEND\n"),
+        )
+    };
+    // mingw32-make compares times in whole seconds: a source written in the second its object was built looks older.
+    let later = || std::thread::sleep(std::time::Duration::from_millis(1100));
+    let write = |name: &str, text: &str| {
+        later();
+        std::fs::write(libqb.join(name), text).unwrap();
+    };
+    let append = |name: &str, text: &str| {
+        later();
+        let p = libqb.join(name);
+        let mut all = std::fs::read(&p).unwrap();
+        all.extend_from_slice(text.as_bytes());
+        std::fs::write(&p, all).unwrap();
+    };
+    let first = keys();
+    assert_eq!(first.0.len(), 32, "{first:?}");
+    assert_ne!(first.0, first.1, "the sound program links the audio archive");
+    assert!(c.join("parts/audio/audio.a").is_file());
+    append("internal/c/libqb.cpp", "// a comment\n");
+    assert_eq!(keys(), first, "a comment leaves every object the same");
+    write("internal/c/libqb.cpp", "int f() { return 7; }\n// a comment\n");
+    let constant = keys();
+    assert!(constant.0 != first.0 && constant.1 != first.1, "a changed constant");
+    append("internal/c/common.h", "// a comment\n");
+    let header = keys();
+    assert!(
+        header.0 != constant.0 && header.1 != constant.1,
+        "a header qbx.cpp includes"
+    );
+    append("internal/c/qbx.cpp", "// a comment\n");
+    let qbx = keys();
+    assert!(qbx.0 != header.0 && qbx.1 != header.1, "qbx.cpp itself");
+    append("Makefile", "# a comment\n");
+    let makefile = keys();
+    assert!(makefile.0 != qbx.0 && makefile.1 != qbx.1, "the Makefile");
+    write("internal/c/parts/audio/audio.cpp", "int s() { return 4; }\n");
+    let audio = keys();
+    assert_eq!(audio.0, makefile.0, "the plain program links no audio");
+    assert_ne!(audio.1, makefile.1, "the sound program does");
 }
 
 #[test]

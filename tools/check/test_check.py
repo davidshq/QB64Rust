@@ -10,6 +10,7 @@ input), so they assert the plan of the real steps (steps.py) without running any
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import dataclasses
 import io
@@ -47,8 +48,6 @@ TREE = {
     "crates/sema/src/lib.rs": "fn a() {}\n",
     "crates/driver/tests/it/inputs.rs": "",
     "libqb/internal/c/qbx.cpp": "int x;\n",
-    "tools/libqb/copy_libqb.py": "",
-    "tools/libqb/edits/d1-sound.edit": "file: internal/c/libqb.cpp\nbuiltins: SOUND\n",
     "tools/legacy_tests/run_legacy_tests.py": "",
     "tools/check/check.py": "",
     "tests/corpus/slice.list": "g/p1\ng/p2\n",
@@ -157,14 +156,17 @@ class FakeRepo:
         """Why each step of the layer's plan runs, by its name."""
         return {p.step.name: p.reason for p in check.make_plan(self.root, layer, force).run}
 
-    def planned(self, layer: str = QUICK, force: bool = False) -> dict[str, list[str] | None]:
+    def planned(
+        self, layer: str = QUICK, force: bool = False, builtins: tuple[str, ...] = ()
+    ) -> dict[str, list[str] | None]:
         """The steps of the layer's plan, each with its narrowed list entries or None for the whole
         step."""
-        return {p.step.name: p.only for p in check.make_plan(self.root, layer, force).run}
+        plan = check.make_plan(self.root, layer, force, builtins=builtins)
+        return {p.step.name: p.only for p in plan.run}
 
-    def run_plan(self, layer: str = QUICK) -> None:
+    def run_plan(self, layer: str = QUICK, builtins: tuple[str, ...] = ()) -> None:
         """Every planned step passes, recorded as run_step records it, without running anything."""
-        for p in check.make_plan(self.root, layer).run:
+        for p in check.make_plan(self.root, layer, builtins=builtins).run:
             p.step = steps.Step(
                 p.step.name, p.step.layer, (sys.executable, "-c", "pass"), p.step.inputs
             )
@@ -403,18 +405,14 @@ class Cost(unittest.TestCase):
             set(self.repo.planned()), {"fmt", "clippy", "clippy-linux", "nextest", "lists", "doc"}
         )
 
-    def test_a_libqb_edit_naming_built_ins_plans_their_programs(self):
-        """A libqb edit naming built ins plans their programs."""
+    def test_a_libqb_change_with_builtins_plans_their_programs(self):
+        """A libqb change run with --builtins plans the programs that run those built-ins."""
         self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
-        self.repo.write(
-            "tools/libqb/edits/d1-sound.edit", "file: internal/c/libqb.cpp\nbuiltins: SOUND\n# v2\n"
-        )
         self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
         self.assertEqual(
-            self.repo.planned(),
+            self.repo.planned(builtins=("SOUND",)),
             {
                 "nextest": None,
-                "libqb-copy": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],
                 "verification": ["v3"],
@@ -434,10 +432,7 @@ class Cost(unittest.TestCase):
         """A pass narrowed by coverage stands for quick not full."""
         self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
         self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
-        self.repo.write(
-            "tools/libqb/edits/d1-sound.edit", "file: internal/c/libqb.cpp\nbuiltins: SOUND\n# v2\n"
-        )
-        self.repo.run_plan()
+        self.repo.run_plan(builtins=("SOUND",))
         self.assertEqual(check.read_record(self.repo.root, "verification")["narrowed"], "coverage")
         self.assertEqual(self.repo.planned(), {})
         # A narrowing by files on top keeps the mark; only a whole run takes it away.
@@ -451,13 +446,41 @@ class Cost(unittest.TestCase):
         self.assertNotIn("narrowed", check.read_record(self.repo.root, "verification"))
         self.assertEqual(self.repo.planned(FULL), {})
 
-    def test_a_libqb_edit_without_built_ins_plans_the_whole_slice(self):
-        """A libqb edit without built ins plans the whole slice."""
+    def test_a_libqb_change_without_builtins_plans_the_whole_slice(self):
+        """A libqb change without --builtins plans the whole slice, and leaves verification to full."""
         self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
-        self.repo.write("tools/libqb/edits/d2-x.edit", "file: internal/c/libqb.cpp\n")
+        self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
         got = self.repo.planned()
         self.assertIsNone(got["slice"])
         self.assertNotIn("verification", got)
+
+    def test_builtins_do_not_narrow_a_change_beside_libqb(self):
+        """--builtins narrows nothing when files outside libqb changed too."""
+        self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
+        self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
+        self.repo.write("tools/legacy_tests/run_legacy_tests.py", "# changed\n")
+        got = self.repo.planned(builtins=("SOUND",))
+        self.assertIsNone(got["slice"])
+
+    def test_builtins_without_coverage_records_are_ignored_and_said(self):
+        """--builtins with no coverage records plans the whole slice, and `check quick` says it is ignored."""
+        self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
+        self.assertIsNone(self.repo.planned(builtins=("SOUND",))["slice"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            check.run_asked(
+                argparse.Namespace(
+                    what=QUICK,
+                    plan=True,
+                    force=False,
+                    where=None,
+                    uncommitted=False,
+                    builtins="SOUND",
+                ),
+                [],
+                self.repo.root,
+            )
+        self.assertIn("--builtins ignored: no coverage records", out.getvalue())
 
     def test_the_tools_plan_their_tests_alone(self):
         """The tools plan their tests alone."""
@@ -476,7 +499,7 @@ class Cost(unittest.TestCase):
 
     def test_a_folder_check_reads_plans_both(self):
         """A folder check reads plans both."""
-        self.repo.write("tools/libqb/copy_libqb.py", "# changed\n")
+        self.repo.write("tools/coverage/coverage.py", "# changed\n")
         got = self.repo.planned()
         self.assertIn("tools", got)
         self.assertIn("tools-check", got)

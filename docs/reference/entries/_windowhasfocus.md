@@ -27,7 +27,7 @@ window with `_SCREENCLICK`, it is -1.
 
 In a page on the wasm target it is always -1: the browser does not tell the page's window when it gains or loses
 the focus ([The wasm target](../chapters/wasm-target.md)).
-<!-- src: compiler/wasm-target "Keys pressed over a page"; read: tools\libqb\edits\wasm-window-u-glut-focus.edit -->
+<!-- src: compiler/wasm-target "Keys pressed over a page"; read: libqb\internal\c\libqb\src\glut-emu.cpp -->
 
 ## Errors
 

@@ -2,8 +2,8 @@
 
 Standing rules: AGENTS.md. As in `utf8-strings`, a UTF-8 program has no `qb64pe.exe` output: it is judged
 by a reviewed output of our own, printed as numbers, and where one can be written by a twin (design D9).
-Every libqb change is an edit file under `tools\libqb\edits\`, applied by `tools\libqb\copy_libqb.py`
-(design D8).
+libqb's files are changed in place, as this project's own code (OpenSpec change `own-libqb`), and
+`DIVERGENCES-QB64PE.md` D-094 names each function changed (design D8).
 
 ## 1. Before the code
 

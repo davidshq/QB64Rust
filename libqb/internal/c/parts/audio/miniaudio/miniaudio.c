@@ -5,6 +5,8 @@
 #ifdef __APPLE__
 #    define MA_NO_RUNTIME_LINKING
 #endif
+// QB64Rust: the wasm target (wasm-window): Web Audio's objects exist only on the page's main thread, and libqb starts sound
+// from a worker, so each EM_ASM block of the Web Audio backend runs on the main thread (MAIN_THREAD_EM_ASM).
 #if defined(__EMSCRIPTEN__) && defined(__EMSCRIPTEN_PTHREADS__)
 #    include <emscripten/emscripten.h>
 #    undef EM_ASM

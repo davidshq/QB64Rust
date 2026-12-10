@@ -8,6 +8,7 @@ FOO_MIDI_SRCS := \
 	PSPlayer.cpp \
 	TSFPlayer.cpp
 
+# QB64Rust: with WASM=y on a Windows host, the VST instrument player (Windows code) is left out, as on Linux.
 ifeq ($(OS)$(WASM),win)
 	FOO_MIDI_SRCS += VSTiPlayer.cpp
 endif

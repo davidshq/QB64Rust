@@ -23,7 +23,8 @@ pub struct CompileOptions {
     /// `-z`.
     pub cpp_only: bool,
     /// `--print-build-inputs` (with `cpp_only`): everything a build writes before `make`, then the program's half
-    /// of the build's key printed in place of the build (design D1 of `testing-reset`).
+    /// of the build's key printed in place of the build (design D1 of `testing-reset`), and on a second line the
+    /// libqb half, from the libqb objects the build links (design D6 of `own-libqb`).
     pub print_build_inputs: bool,
     /// `--dump <stage>`, other than `tokens`.
     pub dump: Option<String>,
@@ -303,8 +304,9 @@ pub fn compile_exe(
     let qb64pe = build::find_root(o.root.as_deref())?;
     let toolchain = toolchain::find(platform, o.toolchain_root.as_deref(), o.root.as_deref())?;
     let mut libqb = build::find_libqb(o.libqb_root.as_deref())?;
-    // A wasm build builds in a tree of its own, made current from the copy first (design D3 of `wasm-console`).
-    if emsdk.is_some() && !o.print_build_inputs {
+    // A wasm build builds in a tree of its own, made current from the copy first (design D3 of `wasm-console`);
+    // so does `--print-build-inputs`, whose libqb half is that tree's objects.
+    if emsdk.is_some() {
         let tree = build::wasm_libqb(&libqb)?;
         build::sync_wasm_libqb(&libqb, &tree)?;
         libqb = tree;
@@ -334,12 +336,14 @@ pub fn compile_exe(
     build::write_embedded(&build_dir, &used_embedded_files(&fe, input, include_root)?)?;
     if o.print_build_inputs {
         // A program whose executable holds its build time is built each time: it has no key to print.
-        let key = if settings.uncached {
-            "uncached".to_string()
-        } else {
-            build::program_inputs_key(&roots, &build_dir, &settings)
-        };
-        out(&format!("{key}\n"));
+        if settings.uncached {
+            out("uncached\n");
+            return Ok(true);
+        }
+        let key = build::program_inputs_key(&roots, &build_dir, &settings);
+        // The libqb half on a line of its own (design D6 of `own-libqb`): the objects the link takes, built first.
+        let libqb_key = build::libqb_inputs_key(&roots, &build_dir, &settings).map_err(|e| e.to_string())?;
+        out(&format!("{key}\n{libqb_key}\n"));
         return Ok(true);
     }
     if let Err(e) = build::build(&roots, &build_dir, &script, o.quiet, &settings) {

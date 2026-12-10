@@ -33,6 +33,7 @@ PATH_PATTERNS = [
 ALLOWED = [
     ("AGENTS.md", rb"o full local paths"),  # "No" or "no": the rule's line may start either way
     ("tools/repo_check/check_repo.py", rb""),
+    ("tools/repo_check/test_check_repo.py", rb""),
     ("*", rb"does\\not\\exist"),
     ("*", rb"does/not/exist"),
     ("*", rb"/home/runner/"),
@@ -70,13 +71,15 @@ ALLOWED = [
     # The printer's folder inside each Windows Sandbox, not the host's (tools/sandbox/README.md, "The printer").
     ("tools/sandbox/*", rb"C:\print"),
     ("openspec/*sandbox-printer-dialogs/*", rb"C:\print"),
+    # libqb's text from QB64pe and curl (checked since OpenSpec change own-libqb): example paths in comments, a
+    # made-up debug file name, and a format string the drive pattern takes for a path. None is private.
+    ("libqb/internal/c/libqb/src/filesystem.cpp", rb"%USERPROFILE%\AppData\Local\Temp"),
+    ("libqb/internal/c/libqb/src/filesystem.cpp", rb"(i.e. C:/Windows/*.* or /usr/lib/* etc.)"),
+    ("libqb/internal/c/libqb/src/graphics.cpp", rb'"c:\\qb64\\20c.txt"'),
+    ("libqb/internal/c/parts/network/http/curl/lib/curlx/fopen.c", rb"C:\foo\bar"),
+    ("libqb/internal/c/parts/network/http/curl/lib/curlx/fopen.c", rb"\\server\c$\longpath"),
+    ("libqb/internal/c/parts/network/http/curl/lib/http.c", rb'"%.*s:\r\n"'),
 ]
-
-# Third-party copies held byte for byte to an upstream commit by their own check, not checked here (rule 2 is about
-# what this project writes): QB64pe's libqb (tools/libqb/copy_libqb.py --check; design D6 of libqb-copy). The
-# SOURCE.md this project writes there is checked.
-THIRD_PARTY = ["libqb/*"]
-THIRD_PARTY_CHECKED = ["libqb/SOURCE.md"]
 
 BINARY_SUFFIXES = (".bin", ".exe", ".png", ".ico", ".7z", ".zip", ".vsix")
 
@@ -115,11 +118,6 @@ def unchecked_text(root: str, paths: list[str]) -> set[str]:
     return {p.decode() for p, _, v in triples if v == b"unset"}
 
 
-def third_party(path: str) -> bool:
-    """Whether the path is third-party code that is not checked."""
-    return any(fnmatch.fnmatch(path, g) for g in THIRD_PARTY) and path not in THIRD_PARTY_CHECKED
-
-
 def allowed(path: str, line: bytes) -> bool:
     """Whether the line of the file is a listed exception."""
     return any(fnmatch.fnmatch(path, f) and text in line for f, text in ALLOWED)
@@ -137,6 +135,22 @@ def control_bytes(data: bytes) -> list[tuple[int, int]]:
     return found
 
 
+def file_findings(path: str, data: bytes, not_text: bool) -> list[str]:
+    """The findings in one file's bytes: private paths, and control bytes unless the file is marked -text
+    (`not_text`), recorded output, code page 437 on purpose or binary."""
+    findings = []
+    for n, line in enumerate(data.split(b"\n"), 1):
+        for pattern, what in PATH_PATTERNS:
+            if pattern.search(line) and not allowed(path, line):
+                findings.append(f"{path}:{n}: {what}")
+    recorded = any(fnmatch.fnmatch(path, g) for g in RECORDED)
+    if not_text or recorded or path in CODE_PAGE_437 or path.endswith(BINARY_SUFFIXES):
+        return findings
+    for n, b in control_bytes(data):
+        findings.append(f"{path}:{n}: control byte 0x{b:02X}")
+    return findings
+
+
 def main() -> int:
     """Checks the tracked files (and new ones with `--untracked`) for private paths and control
     bytes; prints the findings and returns 1 when there are any."""
@@ -145,7 +159,7 @@ def main() -> int:
     if "--untracked" in sys.argv[1:]:
         # Also new files not yet staged (and not ignored), to check them before staging (AGENTS.md rule 2).
         listing += ["--cached", "--others", "--exclude-standard"]
-    paths = [p for p in git(*listing, cwd=root).decode().split("\0") if p and not third_party(p)]
+    paths = [p for p in git(*listing, cwd=root).decode().split("\0") if p]
     skip_bytes = unchecked_text(root, paths) if paths else set()
     findings = []
     for path in paths:
@@ -154,20 +168,7 @@ def main() -> int:
                 data = f.read()
         except FileNotFoundError:
             continue  # deleted in the working tree
-        for n, line in enumerate(data.split(b"\n"), 1):
-            for pattern, what in PATH_PATTERNS:
-                if pattern.search(line) and not allowed(path, line):
-                    findings.append(f"{path}:{n}: {what}")
-        recorded = any(fnmatch.fnmatch(path, g) for g in RECORDED)
-        if (
-            path in skip_bytes
-            or recorded
-            or path in CODE_PAGE_437
-            or path.endswith(BINARY_SUFFIXES)
-        ):
-            continue
-        for n, b in control_bytes(data):
-            findings.append(f"{path}:{n}: control byte 0x{b:02X}")
+        findings += file_findings(path, data, path in skip_bytes)
     for f in findings:
         print(f)
     print(f"{len(paths)} files checked, {len(findings)} findings")

@@ -29,7 +29,7 @@ Windows x64, Linux x64 and macOS on Apple silicon; the words are QB64pe's, read 
 
 A program built with `--target wasm` gives `[WASM][32BIT]` ([The wasm target](../chapters/wasm-target.md)).
 QB64pe has no such target.
-<!-- src: compiler/wasm-target "The target's name in a program"; tools\libqb\edits\wasm-os-name.edit; crates\driver\tests\it\cli.rs -->
+<!-- src: compiler/wasm-target "The target's name in a program"; libqb\internal\c\libqb.cpp; crates\driver\tests\it\cli.rs -->
 
 ## Errors
 

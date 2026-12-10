@@ -67,8 +67,8 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
   the clean-up of the Enter path; `INPUT$` reads standard input when it is not a console and raises 62 at its end;
   `END` waits for a key only when `GetConsoleMode` succeeds on the input (the null device is a character device,
   so `GetFileType` cannot tell). On Linux and macOS QB64pe's `END` already ends at `EOF`.
-- **Here:** `DIVERGENCES-QB64PE.md` D-048; the edits `tools/libqb/edits/d048-console-eof-input.edit`,
-  `d048-console-eof-input-string.edit`, `d048-console-eof-end.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-048; libqb's `qbs_input`, `func_input` and `sub_end`
+  (`libqb/internal/c/libqb.cpp`).
 - **Sent:** not yet.
 
 ## `BLOAD` and `BSAVE` run past the block of conventional memory
@@ -80,8 +80,8 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Where:** `internal/c/libqb.cpp`, `sub_bload` (before `fh.read`) and `sub_bsave` (before the file is opened).
 - **Fix:** compare the destination's offset in `cmem` plus the length with `sizeof(cmem)` and raise error 5
   before reading or writing anything.
-- **Here:** `DIVERGENCES-QB64PE.md` D-049; the edits `tools/libqb/edits/d049-bload-past-block.edit`,
-  `d049-bsave-past-block.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-049; libqb's `sub_bload` and `sub_bsave`
+  (`libqb/internal/c/libqb.cpp`).
 - **Sent:** not yet.
 
 ## Division by zero cannot be trapped
@@ -94,7 +94,7 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
   (no text for 11); `internal/c/qbx.cpp`, `division_by_zero_handler`.
 - **Fix:** drop 11 from the critical switch and give it its text; keep the SIGFPE handler fatal through a function
   of its own (returning from it would run the faulting division again).
-- **Here:** `DIVERGENCES-QB64PE.md` D-052; the edits `tools/libqb/edits/d052-*.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-052; libqb's `error` and `error_code_to_text` (`error_handle.cpp`) and `division_by_zero_handler` (`qbx.cpp`).
 - **Sent:** not yet.
 
 ## A bit number or shift count of 64 or more is undefined
@@ -104,7 +104,7 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
   Measured in this repo: `verification\v58_f09_bits`, `v63_f1`.
 - **Where:** `internal/c/libqb/include/bitops.h`.
 - **Fix:** `b1 & 63` in the six functions, as `func__rol` and `func__ror` already mask.
-- **Here:** `DIVERGENCES-QB64PE.md` D-053; the edit `tools/libqb/edits/d053-bit-numbers-modulo-64.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-053; libqb's bit functions in `libqb/internal/c/libqb/include/bitops.h`.
 - **Sent:** not yet.
 
 ## A program ended by a runtime error exits with code 0
@@ -118,7 +118,7 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Fix:** `exit_code = 1` before `end()` in `fix_error`'s "no" path, and `libqb_exit(1)` in
   `exit_after_fatal_error`. A program that goes on after the error (`QB64PE_NOPROMPT=continue`, "yes") keeps the
   code its end gives.
-- **Here:** `DIVERGENCES-QB64PE.md` D-012; the edits `tools/libqb/edits/d012-error-exit-code*.edit` (which also
+- **Here:** `DIVERGENCES-QB64PE.md` D-012; libqb's `exit_after_fatal_error` and `fix_error` (`libqb/internal/c/libqb/src/error_handle.cpp`) (which also
   write this project's run-time trace, a part not to offer).
 - **Sent:** not yet.
 
@@ -134,7 +134,7 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Fix:** scale by `func__desktopwidth()` and `func__desktopheight()` (GLFW's video mode), keeping the rectangle
   where they are 0 (a `$CONSOLE:ONLY` program). The cause is the multiplication, which QB64pe's `acf8ade9c`
   removed after the reference commit; that may fix this too (not measured, `DIVERGENCES-QB64PE.md` D-079).
-- **Here:** `DIVERGENCES-QB64PE.md` D-056; the edit `tools/libqb/edits/d056-screenclick-display-scale.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-056; libqb's `sub__screenclick` (`libqb/internal/c/libqb.cpp`).
 - **Sent:** not yet.
 
 ## Strings of more than 4 GB together crash
@@ -149,8 +149,8 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
   strings. `qbs_sp * 2` in the same function wraps once the strings end past 2 GB.
 - **Fix:** `size_t` for both, as issue 278 proposes, and error 512 ("Out of memory") in `qbs_concat` when the new
   size would not fit in a `size_t`, which can happen in a 32-bit build.
-- **Here:** `DIVERGENCES-QB64PE.md` D-066; the edits `tools/libqb/edits/d066-string-pool-size.edit` and
-  `d066-string-pool-growth.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-066; libqb's `qbs_free_descriptor` and
+  `qbs_concat` (`libqb/internal/c/libqb/src/qbs.cpp`).
 - **Sent:** not yet.
 
 ## A concatenation past 2 GB crashes
@@ -166,8 +166,8 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Fix:** add the lengths in 64 bits and raise error 5 when the sum is past `INT32_MAX`, as QB 4.5 raises 5 for a
   string past its own limit. Raise error 5 in `qbs_new` for a negative size, for any other caller. In
   `func__readfile`, read the length with `_ftelli64` (Windows) or `ftello`, and raise error 75 for a file too long.
-- **Here:** `DIVERGENCES-QB64PE.md` D-067; the edits `tools/libqb/edits/d067-string-add-too-long.edit`,
-  `d067-string-new-negative.edit` and `d067-readfile-too-long.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-067; libqb's `qbs_add` and `qbs_new`
+  (`libqb/internal/c/libqb/src/qbs.cpp`) and `func__readfile` (`libqb/internal/c/libqb.cpp`).
 - **Sent:** not yet.
 
 ## `REDIM` without `AS` of a `TYPE` array makes a second array
@@ -195,8 +195,8 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
   when the output goes to a file or a pipe.
 - **Fix:** ask the cursor through the handle of `stdout`, and when that is no console count the columns
   `qbs_print` has written since the last line end.
-- **Here:** `DIVERGENCES-QB64PE.md` D-011; the edits `tools/libqb/edits/d011-a-console-comma-column.edit`,
-  `d011-b-console-comma-zones.edit` and `d011-c-console-comma-count.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-011; libqb's `tab` and `qbs_print`
+  (`libqb/internal/c/libqb.cpp`).
 - **Sent:** not yet.
 
 ## No window on a Mac without an accelerated OpenGL renderer
@@ -209,7 +209,7 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
   is always the first attribute (line 202 at the reference commit), and a `nil` pixel format is an error (line
   306). GLFW's own code; glfw issue 2570 reports the same on GitHub's runners.
 - **Fix:** when no pixel format is found, ask again with the attributes after the first.
-- **Here:** `DIVERGENCES-QB64PE.md` D-086; the edit `tools/libqb/edits/d086-macos-software-renderer.edit`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-086; libqb's `_glfwCreateContextNSGL` (`libqb/internal/c/parts/core/glfw/src/nsgl_context.m`).
 - **Sent:** not yet. Better sent to GLFW, from which QB64pe would take it.
 
 ## Other candidates
