@@ -38,6 +38,9 @@ pub struct CompileOptions {
     pub include_root: PathBuf,
     pub keep_build: bool,
     pub coverage: bool,
+    /// `--libqb-coverage`: built in the coverage tree of libqb with clang's coverage (OpenSpec change
+    /// `libqb-coverage`, design D2). Windows only.
+    pub libqb_coverage: bool,
     /// `--trace-values`: a record call at each store into a variable (OpenSpec change `value-trace`).
     pub trace: bool,
     /// A call stack in a runtime error's message (OpenSpec change `call-trace`): `--call-trace`, `[build]`
@@ -121,6 +124,11 @@ pub fn build_settings(settings: &[String]) -> Result<build::Settings, String> {
 /// the platforms that are, and what works anyway.
 pub const UNSUPPORTED_HOST: &str = "building an executable needs Windows x64, Linux x64 or macOS on Apple silicon \
                                     (arm64); checking (-z, --dump, -y, lsp) works here";
+
+/// The message of `--libqb-coverage` on another platform than Windows (spec `testing/coverage`, "A coverage build
+/// of libqb").
+pub const LIBQB_COVERAGE_WINDOWS_ONLY: &str =
+    "--libqb-coverage is Windows only: it needs the llvm-mingw toolchain's coverage tools";
 
 /// The executable an earlier build left, and its debug symbol file with it, so that a file beside the executable is
 /// never an older build's (spec `compiler/debug-info`). For the wasm target the `.wasm` file beside the `.js` goes
@@ -294,6 +302,10 @@ pub fn compile_exe(
     if !Platform::host_is_supported() {
         return Err(UNSUPPORTED_HOST.into());
     }
+    // Counting needs llvm-mingw's clang and its profile runtime (design D1 of `libqb-coverage`).
+    if o.libqb_coverage && platform != Platform::Windows {
+        return Err(LIBQB_COVERAGE_WINDOWS_ONLY.into());
+    }
     // The SDK of a wasm build first: without it nothing else of the build is looked for (spec `compiler/toolchain`,
     // "The Emscripten SDK").
     let emsdk = match platform {
@@ -308,7 +320,13 @@ pub fn compile_exe(
     // so does `--print-build-inputs`, whose libqb half is that tree's objects.
     if emsdk.is_some() {
         let tree = build::wasm_libqb(&libqb)?;
-        build::sync_wasm_libqb(&libqb, &tree)?;
+        build::sync_libqb_copy(&libqb, &tree)?;
+        libqb = tree;
+    }
+    // So does a `--libqb-coverage` build, whose objects count (design D2 of `libqb-coverage`).
+    if o.libqb_coverage {
+        let tree = build::coverage_libqb(&libqb)?;
+        build::sync_libqb_copy(&libqb, &tree)?;
         libqb = tree;
     }
     let roots = build::Roots {
@@ -316,6 +334,7 @@ pub fn compile_exe(
         toolchain,
         include: include_root.clone(),
         libqb,
+        libqb_coverage: o.libqb_coverage,
         emsdk,
     };
     build::write_fragments(&build_dir, &fragments).map_err(|e| e.to_string())?;

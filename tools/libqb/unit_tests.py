@@ -44,8 +44,10 @@ def compiler(qb64: Path, toolchain: Path | None) -> list[str]:
         return ["g++", "-std=gnu++20", "-pthread"]
     if toolchain is None:
         try:
-            out = subprocess.run([str(qb64), "toolchain", "path"], capture_output=True, text=True)
-        except OSError as e:
+            out = subprocess.run(
+                [str(qb64), "toolchain", "path"], capture_output=True, text=True, timeout=60
+            )
+        except (OSError, subprocess.TimeoutExpired) as e:
             raise Failed(f"cannot run {qb64}: {e}") from e
         lines = out.stdout.splitlines()
         if out.returncode != 0 or not lines:

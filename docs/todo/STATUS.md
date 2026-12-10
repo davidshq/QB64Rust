@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-12-09, on branch `modules`.
+Updated 2026-12-10, on branch `utf8-strings`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -23,13 +23,11 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
 
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `80161e090`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **Unicode strings, stage 1: the OpenSpec change `utf8-strings`** (`studies\62` §7) is built: UTF-8
-  strings, `FOR EACH` over a string, the standard module `Text` and two lints. Its specs are synced into
-  `openspec\specs\`; it waits for the user's review, then it is archived.
-- **libqb as this project's code: the OpenSpec change `own-libqb`** (option C, `DECISIONS.md` 2026-12-09).
-  libqb is edited directly; the edit files and `copy_libqb.py` are gone; a program's pass key takes the
-  compiled libqb it links; `tools\libqb\same.py` says whether a libqb step is a pure move. Built but for one
-  `verification` run in the suites VM; then it is archived. The cleanup that follows is in `TODO.md`.
+- **libqb's coverage: the OpenSpec change `libqb-coverage`**, being built. A coverage build of libqb and a
+  `check` step, `libqb-coverage`, that runs the three whole suites in the VM and reports which of libqb's
+  lines, branches and functions they reach. It is step 1 of libqb's tests; unit tests where it shows gaps,
+  then sanitizers and fuzzing, follow as changes of their own. The libqb cleanup in `TODO.md` waits for its
+  first report.
 - **Unicode strings, the keyboard, the console and the edition**: one change after `utf8-screen`, for the
   keyboard, a Windows console's code page and UTF-8 strings in the `next` edition, with the edition last
   (`DECISIONS.md` 2026-12-09).

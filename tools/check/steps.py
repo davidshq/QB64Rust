@@ -785,6 +785,13 @@ STEPS: tuple[Step, ...] = (
 
 _BY_NAME = {s.name: s for s in STEPS}
 _WORDING = BUILT + ("tools/diagnostics/**", "tests/**", "verification/**", "!verification/*.exe")
+# What the libqb-coverage steps read: the inputs of the merge's three whole suites, and the coverage tools.
+_LIBQB_COVERAGE_READS = tuple(
+    dict.fromkeys(
+        sum((_BY_NAME["slice" if name == "corpus" else name].inputs for name, _, _ in WHOLE), ())
+        + ("tools/coverage/**",)
+    )
+)
 
 # The merge's own steps (the merge set of the old tools/close/close.py, git history). In `check merge` none stands:
 # it runs every step again. A step named alone (`check counts`) follows the rule of a named step, and the steps it
@@ -842,6 +849,47 @@ STEPS += (
             after_failure=True,
         )
         for name, suite, path in WHOLE
+    ),
+    # libqb's coverage (OpenSpec change libqb-coverage): the merge's three whole suites again, built against a copy
+    # of libqb compiled for clang's coverage, and the report of which of libqb's own lines, branches and functions
+    # they ran. In no layer (NAMED): about as long as the merge's whole suites, so it is run when asked for.
+    Step(
+        "libqb-coverage",
+        NAMED,
+        ("python", "tools/coverage/libqb_coverage.py", "--run", "--qb64", EXE),
+        _LIBQB_COVERAGE_READS,
+        needs=("build",),
+        external=("toolchain", "clone"),
+        vm=True,
+        outputs=(
+            "tests/libqb/coverage.md",
+            "target/coverage/libqb/report.txt",
+            "target/coverage/libqb/records",
+        ),
+        vm_first=V37_LIBS,
+        vm_limit_floor=8 * 3600,
+    ),
+    # The programs named in tests/libqb/coverage-rerun.list (`<suite> <program>` per line), with no summary: a
+    # check of what a change can touch. The list is empty in the repository; an empty list runs nothing.
+    Step(
+        "libqb-coverage-rerun",
+        NAMED,
+        (
+            "python",
+            "tools/coverage/libqb_coverage.py",
+            "--run",
+            "--list",
+            "tests/libqb/coverage-rerun.list",
+            "--qb64",
+            EXE,
+        ),
+        _LIBQB_COVERAGE_READS + ("tests/libqb/coverage-rerun.list",),
+        needs=("build",),
+        external=("toolchain", "clone"),
+        vm=True,
+        outputs=("target/coverage/libqb/report.txt", "target/coverage/libqb/records"),
+        vm_first=V37_LIBS,
+        vm_limit_floor=2 * 3600,
     ),
     Step(
         "builtins",

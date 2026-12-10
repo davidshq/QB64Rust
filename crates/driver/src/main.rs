@@ -3,7 +3,7 @@
 //! `qb64rust [-x] [-q] [-m] [-w] [-z|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>]
 //! [--dump tokens|tree|typed|ir|cpp|debug-info]
 //! [--toolchain-root <dir>] [--qb64pe-root <dir>] [--libqb-root <dir>] [--include-root <dir>] [--keep-build]
-//! [--coverage] [--trace-values] [--debug] [--call-trace|--no-call-trace] [--fixes on|off] [--fix <name>=on|off]...
+//! [--coverage] [--libqb-coverage] [--trace-values] [--debug] [--call-trace|--no-call-trace] [--fixes on|off] [--fix <name>=on|off]...
 //! [--target host|wasm]`
 //!
 //! `--target wasm` (experimental) builds a `$CONSOLE:ONLY` program to `<name>.js` and `<name>.wasm` for Node (spec
@@ -54,8 +54,8 @@ use std::sync::Mutex;
 
 const USAGE: &str = "usage: qb64rust [-x|-c] [-q] [-m] [-w] [-e] [-p] [-z|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>] \
 [--dump tokens|tree|typed|ir|cpp|debug-info] [--toolchain-root <dir>] [--qb64pe-root <dir>] [--libqb-root <dir>] \
-[--include-root <dir>] [--keep-build] [--coverage] [--trace-values] [--debug] [--call-trace|--no-call-trace] \
-[--edition next|qb64pe] [--fixes on|off] [--fix <name>=on|off]... [--lints on|off] [--lint <code>=on|off]... [--no-settings] \
+[--include-root <dir>] [--keep-build] [--coverage] [--libqb-coverage] [--trace-values] [--debug] \
+[--call-trace|--no-call-trace] [--edition next|qb64pe] [--fixes on|off] [--fix <name>=on|off]... [--lints on|off] [--lint <code>=on|off]... [--no-settings] \
 [--target host|wasm] [--emsdk-root <dir>]\n\
        (--target wasm is experimental: a $CONSOLE:ONLY program built to <name>.js and <name>.wasm, run by node)\n\
        qb64rust -y [-q] [-m] [-w] [-f:<layout setting>=<value>]... [--format-default <layout setting>=<value>]... \
@@ -152,6 +152,10 @@ struct Options {
     /// `--coverage`: a counter at each statement, written at exit to the file `QB64RUST_COVERAGE` names (design D1
     /// of `cws-whole-game`). The fragments differ, so the build cache's key does too.
     coverage: bool,
+    /// `--libqb-coverage`: libqb, the program and the link built with clang's coverage in a copy of libqb of their
+    /// own; the counts are written at exit to the file `LLVM_PROFILE_FILE` names (OpenSpec change
+    /// `libqb-coverage`). Windows only.
+    libqb_coverage: bool,
     /// `--trace-values`: a record call at each store into a variable; at exit the values are written to the file
     /// `QB64RUST_TRACE` names (OpenSpec change `value-trace`). The fragments differ, so the build cache's key does
     /// too.
@@ -233,6 +237,7 @@ fn check_wasm_options(o: &Options) -> Result<(), String> {
     for (given, option, what) in [
         (o.debug, "--debug", "debug builds are"),
         (o.coverage, "--coverage", "coverage builds are"),
+        (o.libqb_coverage, "--libqb-coverage", "libqb coverage builds are"),
         (o.trace, "--trace-values", "value-trace builds are"),
     ] {
         if given {
@@ -318,6 +323,7 @@ fn parse_args() -> Result<Options, String> {
             "--include-root" => o.include_root = Some(PathBuf::from(value("--include-root")?)),
             "--keep-build" => o.keep_build = true,
             "--coverage" => o.coverage = true,
+            "--libqb-coverage" => o.libqb_coverage = true,
             "--trace-values" => o.trace = true,
             "--debug" => o.debug = true,
             "--call-trace" => o.call_trace = Some(true),
@@ -384,6 +390,7 @@ fn parse_args() -> Result<Options, String> {
             || o.dump.is_some()
             || o.debug
             || o.coverage
+            || o.libqb_coverage
             || o.trace
             || o.call_trace.is_some()
             || o.purge)
@@ -1379,6 +1386,7 @@ fn run() -> Result<ExitCode, String> {
         include_root: include_root.clone(),
         keep_build: o.keep_build,
         coverage: o.coverage,
+        libqb_coverage: o.libqb_coverage,
         trace: o.trace,
         call_trace: build.call_trace(o.call_trace, o.debug),
         debug: o.debug,

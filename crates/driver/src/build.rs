@@ -29,8 +29,12 @@ pub struct Roots {
     /// The include root (spec `compiler/cli`), which takes the QB64pe folder's place when there is none (design D5
     /// of `m6-toolchain`).
     pub include: PathBuf,
-    /// The copy of libqb `make` runs in: `libqb\`, or for the wasm target the tree [`sync_wasm_libqb`] keeps.
+    /// The copy of libqb `make` runs in: `libqb\`, or a tree [`sync_libqb_copy`] keeps: the wasm target's, or the
+    /// coverage build's.
     pub libqb: PathBuf,
+    /// `--libqb-coverage`: libqb, the program and the link are built with [`LIBQB_COVERAGE_FLAGS`], in the coverage
+    /// copy (OpenSpec change `libqb-coverage`, design D2). Windows only.
+    pub libqb_coverage: bool,
     /// The Emscripten SDK of a build for the wasm target; `None` for a desktop build (design D2 of `wasm-console`).
     pub emsdk: Option<crate::toolchain::Emsdk>,
 }
@@ -655,6 +659,12 @@ pub const CACHE_ENV: &str = "QB64RUST_BUILD_CACHE";
 /// toolchain's executables are those of its `bin` ([`toolchain_stamps`]).
 fn build_key(roots: &Roots, build: &Path, settings: &Settings) -> String {
     let mut h = program_inputs(roots, build, settings);
+    // The coverage tree's files have the names, sizes and times of `libqb`'s (`sync_libqb_copy`), so without this a
+    // coverage build and an ordinary one would share a key (design D2 of `libqb-coverage`). Ordinary keys are as
+    // they were.
+    if roots.libqb_coverage {
+        h.write(b"libqb coverage\0");
+    }
     h.file(&roots.libqb.join("internal/c/qbx.cpp"), "qbx.cpp");
     h.file(&roots.libqb.join("Makefile"), "Makefile");
     let c = roots.libqb.join("internal/c");
@@ -857,7 +867,8 @@ fn libqb_memo_put(libqb: &Path, memo_key: &str, key: &str) {
 /// [`libqb_inputs_key`] computed from the objects: built first when missing, under the objects' lock.
 fn libqb_inputs_key_made(roots: &Roots, build: &Path, cmd: &mut Command, stamp: &str) -> Result<String, BuildError> {
     let platform = roots.platform();
-    let _objects = lock_objects(cmd, build, &roots.libqb, stamp, platform == Platform::Wasm)?;
+    let own_lock = platform == Platform::Wasm || roots.libqb_coverage;
+    let _objects = lock_objects(cmd, build, &roots.libqb, stamp, own_lock)?;
     let deps = build.join("qbx.d");
     let _ = std::fs::remove_file(&deps);
     let mk = build.join("libqb-inputs.mk");
@@ -1171,14 +1182,18 @@ pub const WINDOWS_REPRO_FLAGS: &str = "-mno-incremental-linker-compatible";
 
 /// What the copy's libqb objects are built with: no flags of the driver (design D1 of `libqb-object-flags`, as
 /// `qb64pe.exe` builds them without `-f:` settings), but [`MACOS_FP_FLAGS`] on macOS and [`WINDOWS_REPRO_FLAGS`] on
-/// Windows, and the toolchain, by the size and time of each of its executables. Change the first line when what
-/// libqb's objects are built with changes.
-fn objects_stamp(toolchain: &Found) -> String {
+/// Windows, with [`LIBQB_COVERAGE_FLAGS`] after them in the coverage tree (`coverage`), and the toolchain, by the
+/// size and time of each of its executables. Change the first line when what libqb's objects are built with changes.
+fn objects_stamp(toolchain: &Found, coverage: bool) -> String {
     let mut text = match toolchain.platform {
-        Platform::MacOs => format!("qb64rust libqb objects 1: {MACOS_FP_FLAGS}\n"),
-        Platform::Windows => format!("qb64rust libqb objects 1: {WINDOWS_REPRO_FLAGS}\n"),
-        _ => String::from("qb64rust libqb objects 1: no extra flags\n"),
+        Platform::MacOs => format!("qb64rust libqb objects 1: {MACOS_FP_FLAGS}"),
+        Platform::Windows => format!("qb64rust libqb objects 1: {WINDOWS_REPRO_FLAGS}"),
+        _ => String::from("qb64rust libqb objects 1: no extra flags"),
     };
+    if coverage {
+        text.push_str(&format!(" {LIBQB_COVERAGE_FLAGS}"));
+    }
+    text.push('\n');
     for s in &toolchain_stamps(toolchain) {
         text.push_str(s);
         text.push('\n');
@@ -1190,7 +1205,7 @@ fn objects_stamp(toolchain: &Found) -> String {
 fn objects_stamp_of(roots: &Roots) -> String {
     match roots.platform() {
         Platform::Wasm => wasm_objects_stamp(),
-        Platform::Windows | Platform::Linux | Platform::MacOs => objects_stamp(&roots.toolchain),
+        Platform::Windows | Platform::Linux | Platform::MacOs => objects_stamp(&roots.toolchain, roots.libqb_coverage),
     }
 }
 
@@ -1598,32 +1613,76 @@ pub fn wasm_libqb(libqb: &Path) -> Result<PathBuf, String> {
 
 /// [`wasm_libqb`] with the variable's value `env` and the toolchain's home `home`.
 pub fn wasm_libqb_in(libqb: &Path, env: Option<&Path>, home: Option<&Path>) -> Result<PathBuf, String> {
+    copy_tree_in(libqb, env, home, "wasm/libqb", LIBQB_WASM_ENV, "the wasm build")
+}
+
+/// The variable naming the tree a `--libqb-coverage` build builds libqb in (design D2 of `libqb-coverage`).
+pub const LIBQB_COVERAGE_ENV: &str = "QB64RUST_LIBQB_COVERAGE_ROOT";
+
+/// The flags of every object and of the link of a `--libqb-coverage` build: clang's source-based coverage, which
+/// writes the counts of each region of code that ran when the program exits (design D1 of `libqb-coverage`).
+pub const LIBQB_COVERAGE_FLAGS: &str = "-fprofile-instr-generate -fcoverage-mapping";
+
+/// The tree a `--libqb-coverage` build builds libqb in, never `libqb` itself, for the reason of [`wasm_libqb`]:
+/// [`LIBQB_COVERAGE_ENV`] when set, else `target/libqb-coverage` of the checkout, else `libqb-coverage` under the
+/// toolchain's home (design D2 of `libqb-coverage`).
+pub fn coverage_libqb(libqb: &Path) -> Result<PathBuf, String> {
+    let env = std::env::var_os(LIBQB_COVERAGE_ENV)
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from);
+    coverage_libqb_in(libqb, env.as_deref(), crate::toolchain::home().as_deref())
+}
+
+/// [`coverage_libqb`] with the variable's value `env` and the toolchain's home `home`.
+pub fn coverage_libqb_in(libqb: &Path, env: Option<&Path>, home: Option<&Path>) -> Result<PathBuf, String> {
+    copy_tree_in(
+        libqb,
+        env,
+        home,
+        "libqb-coverage",
+        LIBQB_COVERAGE_ENV,
+        "the coverage build",
+    )
+}
+
+/// A tree of its own for a build of libqb: `env` when set, else `target/<name>` of the checkout when `libqb` is a
+/// checkout's (it has `../Cargo.toml`), else `<name>` under the toolchain's home `home`. `var` and `what` name the
+/// variable and the build in the message when there is none.
+fn copy_tree_in(
+    libqb: &Path,
+    env: Option<&Path>,
+    home: Option<&Path>,
+    name: &str,
+    var: &str,
+    what: &str,
+) -> Result<PathBuf, String> {
     let tree = match (env, libqb.parent()) {
         (Some(dir), _) => dir.to_path_buf(),
-        (None, Some(checkout)) if checkout.join("Cargo.toml").is_file() => checkout.join("target/wasm/libqb"),
+        (None, Some(checkout)) if checkout.join("Cargo.toml").is_file() => checkout.join("target").join(name),
         (None, _) => home
-            .map(|h| h.join("wasm").join("libqb"))
-            .ok_or_else(|| format!("no folder for the wasm build of libqb: set {LIBQB_WASM_ENV}"))?,
+            .map(|h| h.join(name))
+            .ok_or_else(|| format!("no folder for {what} of libqb: set {var}"))?,
     };
     Ok(std::path::absolute(&tree).unwrap_or(tree))
 }
 
-/// What [`sync_wasm_libqb`] changed.
+/// What [`sync_libqb_copy`] changed.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Synced {
     pub copied: usize,
     pub removed: usize,
 }
 
-/// Makes the sources of the wasm tree `tree` those of `libqb` (design D3 of `wasm-console`): each source file of
+/// Makes the sources of the tree `tree`, the wasm build's or the coverage build's, those of `libqb` (design D3 of
+/// `wasm-console`, D2 of `libqb-coverage`): each source file of
 /// `libqb` whose size or modification time differs from the tree's is copied, with its time; each source file of the
 /// tree that `libqb` no longer has is removed. Files that builds write ([`written_by_builds`]), the objects' stamp and
 /// the lock are left alone, and nothing of `libqb` is written. Holds the tree's own [`OBJECTS_LOCK`] alone meanwhile,
 /// so a build that reads the tree never sees half a copy. Only ever writes the tree.
-pub fn sync_wasm_libqb(libqb: &Path, tree: &Path) -> Result<Synced, String> {
+pub fn sync_libqb_copy(libqb: &Path, tree: &Path) -> Result<Synced, String> {
     std::fs::create_dir_all(tree).map_err(|e| format!("creating {}: {e}", tree.display()))?;
     let path = tree.join(OBJECTS_LOCK);
-    let err = |e: std::io::Error| format!("locking the wasm libqb tree ({}): {e}", path.display());
+    let err = |e: std::io::Error| format!("locking the copy of libqb ({}): {e}", path.display());
     let lock = open_lock_file(&path).map_err(err)?;
     lock.lock().map_err(err)?;
     let mut wanted = Vec::new();
@@ -1734,8 +1793,8 @@ fn private_word(host: Platform) -> &'static str {
 /// current ([`refresh_objects`], alone). Then holds it shared when `make -q` says the copy's objects for these flags
 /// are up to date, so the build only reads them, and otherwise alone, so that one build at a time writes them. The
 /// returned file holds the lock until it is dropped. `make` is `cmd` before its goal; `stamp` is [`objects_stamp`].
-/// The wasm tree always takes its own lock, the one [`sync_wasm_libqb`] takes (`own_lock`): every wasm build uses
-/// that one tree.
+/// The wasm tree and the coverage tree always take their own lock, the one [`sync_libqb_copy`] takes (`own_lock`):
+/// every wasm build uses that one tree, and every coverage build the other.
 fn lock_objects(
     make: &Command,
     build: &Path,
@@ -1824,7 +1883,7 @@ fn extra_link_args(folder: &Path, extra: &str) -> String {
 /// Linux with `/` and no `windres`. On macOS Apple's tools as `xcrun` named them, and no `OBJCOPY`, since the
 /// `Makefile` strips with the linker's `-s` there (design D3 of `m8-macos`); and no fused multiply-add, in libqb as in
 /// the program, so that `a * b + c` rounds twice as it does on x86-64 (design D7 of `m8-macos`).
-fn toolchain_make_args(toolchain: &Found) -> Vec<String> {
+fn toolchain_make_args(toolchain: &Found, coverage: bool) -> Vec<String> {
     let (os, tools): (&str, &[(&str, Tool)]) = match toolchain.platform {
         Platform::Windows => (
             "OS=win",
@@ -1863,8 +1922,14 @@ fn toolchain_make_args(toolchain: &Found) -> Vec<String> {
         args.push(format!("CFLAGS_EXTRA={MACOS_FP_FLAGS}"));
     }
     if toolchain.platform == Platform::Windows {
-        args.push(format!("CXXFLAGS_EXTRA={WINDOWS_REPRO_FLAGS}"));
-        args.push(format!("CFLAGS_EXTRA={WINDOWS_REPRO_FLAGS}"));
+        // A coverage build counts in libqb, the program and the link alike (design D1 of `libqb-coverage`).
+        let flags = if coverage {
+            format!("{WINDOWS_REPRO_FLAGS} {LIBQB_COVERAGE_FLAGS}")
+        } else {
+            WINDOWS_REPRO_FLAGS.to_string()
+        };
+        args.push(format!("CXXFLAGS_EXTRA={flags}"));
+        args.push(format!("CFLAGS_EXTRA={flags}"));
     }
     args
 }
@@ -1880,7 +1945,7 @@ fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings)
     cmd.arg("-C").arg(&roots.libqb).arg("-j3");
     match platform {
         Platform::Windows | Platform::Linux | Platform::MacOs => {
-            cmd.args(toolchain_make_args(&roots.toolchain));
+            cmd.args(toolchain_make_args(&roots.toolchain, roots.libqb_coverage));
             // The SDK, which `clang++` started by its own path does not find by itself; a `SDKROOT` the user set
             // stays.
             if platform == Platform::MacOs
@@ -1970,7 +2035,8 @@ fn build_with_make(
     }
     // Held until `make` has ended: shared while the copy's objects are only read, alone while they are built.
     let stamp = objects_stamp_of(roots);
-    let _objects = lock_objects(&cmd, build, &roots.libqb, &stamp, platform == Platform::Wasm)?;
+    let own_lock = platform == Platform::Wasm || roots.libqb_coverage;
+    let _objects = lock_objects(&cmd, build, &roots.libqb, &stamp, own_lock)?;
     let program_mk = build.join("program.mk");
     let mut mk = program_makefile(
         platform,
@@ -2113,7 +2179,7 @@ mod tests {
     fn make_line_of_each_platform() {
         let windows = Found::in_folder(PathBuf::from("C:/tc"), Source::Option, Platform::Windows);
         assert_eq!(
-            toolchain_make_args(&windows),
+            toolchain_make_args(&windows, false),
             [
                 "OS=win",
                 "BITS=64",
@@ -2126,9 +2192,18 @@ mod tests {
                 "CFLAGS_EXTRA=-mno-incremental-linker-compatible",
             ]
         );
+        // A coverage build: the coverage flags after the platform's (design D1 of `libqb-coverage`).
+        let counted = toolchain_make_args(&windows, true);
+        assert_eq!(
+            counted[counted.len() - 2..],
+            [
+                "CXXFLAGS_EXTRA=-mno-incremental-linker-compatible -fprofile-instr-generate -fcoverage-mapping",
+                "CFLAGS_EXTRA=-mno-incremental-linker-compatible -fprofile-instr-generate -fcoverage-mapping",
+            ]
+        );
         let linux = Found::in_folder(PathBuf::from("/opt/tc"), Source::Option, Platform::Linux);
         assert_eq!(
-            toolchain_make_args(&linux),
+            toolchain_make_args(&linux, false),
             [
                 "OS=lnx",
                 "BITS=64",
@@ -2152,7 +2227,7 @@ mod tests {
         };
         let at = |name: &str| slash(&xcode.join(name));
         assert_eq!(
-            toolchain_make_args(&macos),
+            toolchain_make_args(&macos, false),
             [
                 "OS=osx".to_string(),
                 "BITS=64".to_string(),
@@ -2233,6 +2308,51 @@ mod tests {
         assert_ne!(off, key(Fixes::ALL));
         assert_ne!(off, key(Fixes::OFF.with(Fix::CheckingOnService, true)));
         assert_ne!(key(Fixes::ALL), key(Fixes::ALL.with(Fix::ResumeAfterBlock, false)));
+    }
+
+    /// A coverage build and an ordinary one of the same program never share a key, though the coverage tree's files
+    /// have the names, sizes and times of `libqb`'s; an ordinary key is the one it was before (design D2 of
+    /// `libqb-coverage`).
+    #[test]
+    fn build_key_follows_libqb_coverage() {
+        let d = tempfile::tempdir().unwrap();
+        let ordinary = two_roots(d.path());
+        let coverage = Roots {
+            libqb_coverage: true,
+            ..two_roots(d.path())
+        };
+        let plain = Settings::default();
+        let key = build_key(&ordinary, d.path(), &plain);
+        assert_eq!(key, build_key(&ordinary, d.path(), &plain));
+        assert_ne!(key, build_key(&coverage, d.path(), &plain));
+        // The ordinary key is the one before the coverage build: no marker when the build does not count.
+        let mut h = program_inputs(&ordinary, d.path(), &plain);
+        h.file(&ordinary.libqb.join("internal/c/qbx.cpp"), "qbx.cpp");
+        h.file(&ordinary.libqb.join("Makefile"), "Makefile");
+        let c = ordinary.libqb.join("internal/c");
+        let mut stamps = Vec::new();
+        stamp_tree(&c, &c, &mut stamps);
+        stamps.extend(toolchain_stamps(&ordinary.toolchain));
+        stamps.sort();
+        for s in &stamps {
+            h.write(s.as_bytes());
+            h.write(b"\0");
+        }
+        assert_eq!(key, format!("{:032x}", h.0));
+    }
+
+    /// The coverage tree's objects have a stamp of their own, naming the coverage flags, so objects built without
+    /// them are never taken for its own (design D2 of `libqb-coverage`).
+    #[test]
+    fn objects_stamp_of_the_coverage_tree() {
+        let windows = Found::in_folder(PathBuf::from("C:/tc"), Source::Option, Platform::Windows);
+        let ordinary = objects_stamp(&windows, false);
+        let coverage = objects_stamp(&windows, true);
+        assert!(ordinary.starts_with("qb64rust libqb objects 1: -mno-incremental-linker-compatible\n"));
+        assert!(coverage.starts_with(&format!(
+            "qb64rust libqb objects 1: -mno-incremental-linker-compatible {LIBQB_COVERAGE_FLAGS}\n"
+        )));
+        assert_ne!(ordinary, coverage);
     }
 
     /// The `[extensions]` default is in the key (spec `compiler/extensions`, "Extensions and the build cache").
@@ -2406,6 +2526,7 @@ mod tests {
             include: p.to_path_buf(),
             emsdk: None,
             libqb: p.to_path_buf(),
+            libqb_coverage: false,
         }
     }
 
@@ -2418,6 +2539,7 @@ mod tests {
             include: base.join("include"),
             emsdk: None,
             libqb: base.join("libqb"),
+            libqb_coverage: false,
         };
         for d in [&roots.toolchain.folder, &roots.include, &roots.libqb] {
             std::fs::create_dir_all(d).unwrap();
@@ -2540,7 +2662,7 @@ mod tests {
         write_all(&built);
         write_all(&sources);
         // Objects of an earlier driver (no stamp): removed, the sources kept, the stamp written.
-        let want = objects_stamp(&roots.toolchain);
+        let want = objects_stamp(&roots.toolchain, false);
         assert!(want.contains("\nbin/gcc.exe 1 "), "{want}");
         refresh_objects(&roots.libqb, &want).unwrap();
         assert!(built.iter().all(|p| !p.exists()));
@@ -2552,7 +2674,7 @@ mod tests {
         assert!(built.iter().all(|p| p.is_file()));
         // Another toolchain: removed again.
         std::fs::write(bin.join("gcc.exe"), "22").unwrap();
-        let other = objects_stamp(&roots.toolchain);
+        let other = objects_stamp(&roots.toolchain, false);
         assert_ne!(want, other);
         refresh_objects(&roots.libqb, &other).unwrap();
         assert!(built.iter().all(|p| !p.exists()));
@@ -3395,7 +3517,32 @@ mod tests {
         assert!(wasm_libqb_in(&unpacked, None, None).is_err());
     }
 
-    /// `sync_wasm_libqb`: a changed source is copied, a removed one removed, an object of the tree kept, and a second
+    /// The coverage tree of design D2 of `libqb-coverage`, found as the wasm tree is.
+    #[test]
+    fn coverage_libqb_tree() {
+        let d = tempfile::tempdir().unwrap();
+        let checkout = d.path().join("repo");
+        std::fs::create_dir_all(checkout.join("libqb")).unwrap();
+        std::fs::write(checkout.join("Cargo.toml"), "").unwrap();
+        let libqb = checkout.join("libqb");
+        let env = d.path().join("c");
+        assert_eq!(coverage_libqb_in(&libqb, Some(&env), None).unwrap(), env);
+        assert_eq!(
+            coverage_libqb_in(&libqb, None, None).unwrap(),
+            checkout.join("target/libqb-coverage")
+        );
+        let unpacked = d.path().join("download/libqb");
+        std::fs::create_dir_all(&unpacked).unwrap();
+        let home = d.path().join("home");
+        assert_eq!(
+            coverage_libqb_in(&unpacked, None, Some(&home)).unwrap(),
+            home.join("libqb-coverage")
+        );
+        let err = coverage_libqb_in(&unpacked, None, None).unwrap_err();
+        assert!(err.contains(LIBQB_COVERAGE_ENV), "{err}");
+    }
+
+    /// `sync_libqb_copy`: a changed source is copied, a removed one removed, an object of the tree kept, and a second
     /// sync copies nothing. `libqb` itself gets no new file.
     #[test]
     fn wasm_libqb_sync() {
@@ -3415,7 +3562,7 @@ mod tests {
             v.len()
         };
         assert_eq!(
-            sync_wasm_libqb(&libqb, &tree).unwrap(),
+            sync_libqb_copy(&libqb, &tree).unwrap(),
             Synced { copied: 3, removed: 0 }
         );
         assert!(tree.join("internal/c/libqb/src/qbs.cpp").is_file());
@@ -3425,7 +3572,7 @@ mod tests {
         std::fs::write(c.join("libqb/src/qbs.cpp"), "// qbs, edited\n").unwrap();
         std::fs::remove_file(c.join("qbx.cpp")).unwrap();
         assert_eq!(
-            sync_wasm_libqb(&libqb, &tree).unwrap(),
+            sync_libqb_copy(&libqb, &tree).unwrap(),
             Synced { copied: 1, removed: 1 }
         );
         assert_eq!(
@@ -3437,7 +3584,7 @@ mod tests {
             std::fs::read(tree.join("internal/c/libqb/src/qbs.o")).unwrap(),
             b"wasm object"
         );
-        assert_eq!(sync_wasm_libqb(&libqb, &tree).unwrap(), Synced::default());
+        assert_eq!(sync_libqb_copy(&libqb, &tree).unwrap(), Synced::default());
         // Nothing was written into `libqb`: one source fewer, the same object and stamp.
         let mut after = Vec::new();
         sources(&libqb, &libqb, &mut after);

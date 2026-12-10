@@ -31,6 +31,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import mask
 import run_legacy_tests as rlt
 
 # The tests are written for Windows' rules: those of Linux pass platform="linux" (or --platform linux) themselves.
@@ -912,6 +913,14 @@ class CheckList(unittest.TestCase):
         self.assertEqual((failures, passed), ([], 0))
         self.assertTrue(any("--trace-values" in p for p in problems), problems)
 
+    def test_a_run_with_libqb_coverage_does_not_stand_for_the_list(self):
+        # A libqb coverage build links another build of libqb (OpenSpec change libqb-coverage).
+        """A run with libqb coverage does not stand for the list."""
+        ok = {"a": ("PASS", "output", ""), "b": ("PASS", "output", "")}
+        problems, failures, passed = self.check(self.data(ok, libqb_coverage=True))
+        self.assertEqual((failures, passed), ([], 0))
+        self.assertTrue(any("--libqb-coverage" in p for p in problems), problems)
+
     def test_a_run_with_call_trace_does_not_stand_for_the_list(self):
         # A call-trace build's output is compared with its blocks cut out (OpenSpec change call-trace).
         """A run with call trace does not stand for the list."""
@@ -945,9 +954,12 @@ class Tools:
         log=None,
         inputs=None,
         values=None,
+        libqb_raw=None,
     ):
         """What the fake compiler and program do: the compiler's exit code and output, each run's
         output, exit code and files, and what was called."""
+        # What each run writes as its raw libqb counts (the file LLVM_PROFILE_FILE names, %p as 123).
+        self.libqb_raw = libqb_raw
         self.exe_bytes = exe_bytes
         self.inputs = inputs
         self.printed = 0
@@ -1009,6 +1021,8 @@ class Tools:
             Path(env["QB64RUST_COVERAGE"]).write_bytes(self.counts)
         if self.values is not None and "QB64RUST_TRACE" in (env or {}):
             Path(env["QB64RUST_TRACE"]).write_bytes(self.values)
+        if self.libqb_raw is not None and "LLVM_PROFILE_FILE" in (env or {}):
+            Path(env["LLVM_PROFILE_FILE"].replace("%p", "123")).write_bytes(self.libqb_raw)
         if self.log is not None and "QB64PE_LOG_FILE_PATH" in (env or {}):
             with open(env["QB64PE_LOG_FILE_PATH"], "ab") as f:
                 f.write(self.log(cwd) if callable(self.log) else self.log)
@@ -1712,6 +1726,118 @@ class CompilePassCache(unittest.TestCase):
         self.assertEqual(r.status, "FAIL")
         r, ran = self.go()
         self.assertEqual((r.status, r.detail, ran), ("PASS", "", 1))
+
+
+class LibqbCoverageRuns(unittest.TestCase):
+    """--libqb-coverage with the compile suite (OpenSpec change libqb-coverage, design D3): each run's raw
+    counts become one record in the file, with llvm-profdata and llvm-cov stood in for."""
+
+    LCOV = (
+        "SF:{root}/internal/c/libqb.cpp\nFN:3,_Z1fv\nFNDA:1,_Z1fv\nDA:3,1\nDA:4,0\nend_of_record\n"
+    )
+
+    def setUp(self):
+        """A program of a made-up category, its results folder and the records file."""
+        self.tmp = tempfile.TemporaryDirectory()
+        base = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.category = base / "tests" / "no-such-category-here"
+        self.category.mkdir(parents=True)
+        self.results = base / "results"
+        self.results.mkdir()
+        self.bas = self.category / "p.bas"
+        self.bas.write_bytes(b"PRINT 1\n")
+        (self.category / "p.output").write_bytes(b"1\n")
+        self.root = base / "copy"
+        self.lc = rlt.LibqbCoverage(
+            base / "records.txt", self.root, Path("profdata"), Path("cov"), set()
+        )
+        self.calls: list[list[str]] = []
+
+    def fake_run(self, cmd, **_):
+        """llvm-profdata writes nothing here; llvm-cov prints LCOV for the copy."""
+        self.calls.append([str(c) for c in cmd])
+        return SimpleNamespace(stdout=self.LCOV.format(root=self.root.as_posix()), returncode=0)
+
+    def go(self, tools):
+        """Runs `compile_test` with --libqb-coverage; returns the result and the records written."""
+        args = SimpleNamespace(qb64=Path("qb64rust.exe"), pass_cache=None, libqb_coverage=self.lc)
+        with (
+            mock.patch.object(rlt, "run_proc", tools),
+            mock.patch.object(rlt.subprocess, "run", self.fake_run),
+        ):
+            r = rlt.compile_test(self.bas, args, self.results, self.results, "windows")
+        lines = (
+            self.lc.out.read_text(encoding="utf-8").splitlines() if self.lc.out.is_file() else []
+        )
+        return r, [rlt.json.loads(line) for line in lines]
+
+    def test_a_run_gives_one_record_and_its_raw_files_go(self):
+        """The compile line asks for the build; the run's counts become a record; the raw file is removed."""
+        tools = Tools(runs=[b"1\n"], libqb_raw=b"raw")
+        r, records = self.go(tools)
+        self.assertEqual(r.status, "PASS", r.detail)
+        self.assertIn("--libqb-coverage", tools.compile_cmd)
+        self.assertTrue(tools.run_envs[0]["LLVM_PROFILE_FILE"].endswith("-libqb-%p.profraw"))
+        self.assertEqual([c[1] for c in self.calls], ["merge", "export"])
+        self.assertEqual(len(records), 1)
+        self.assertTrue(records[0]["counts"])
+        self.assertEqual(records[0]["files"]["internal/c/libqb.cpp"]["lines"], [3])
+        self.assertEqual(list(self.results.glob("*.profraw")), [])
+
+    def test_a_program_that_starts_another(self):
+        """A program that starts a second process (SHELL): both processes' raw files go into the run's one
+        record, through one llvm-profdata merge."""
+        tools = Tools(runs=[b"1\n"], libqb_raw=b"raw")
+
+        def with_child(*a, **k):
+            """The fake program's run, and a child process that writes its own raw file (%p as 456)."""
+            got = tools(*a, **k)
+            env = k.get("env") or {}
+            if "LLVM_PROFILE_FILE" in env:
+                Path(env["LLVM_PROFILE_FILE"].replace("%p", "456")).write_bytes(b"child")
+            return got
+
+        r, records = self.go(with_child)
+        self.assertEqual(r.status, "PASS", r.detail)
+        merge = next(c for c in self.calls if c[1] == "merge")
+        self.assertEqual(
+            sorted(Path(c).name.rsplit("-", 1)[1] for c in merge if c.endswith(".profraw")),
+            ["123.profraw", "456.profraw"],
+        )
+        self.assertEqual(len(records), 1)
+        self.assertTrue(records[0]["counts"])
+        self.assertEqual(list(self.results.glob("*.profraw")), [])
+
+    def test_a_run_without_counts_says_so(self):
+        """A run that wrote no counts gives a record saying so, and nothing is converted."""
+        r, records = self.go(Tools(runs=[b"1\n"]))
+        self.assertEqual(r.status, "PASS", r.detail)
+        self.assertEqual(self.calls, [])
+        self.assertEqual(
+            records,
+            [{"program": "no-such-category-here-p", "counts": False, "why": "no counts written"}],
+        )
+
+    def test_a_run_cut_short(self):
+        """A run stopped at its timeout gives a record of a timeout, and fails as it would anyway."""
+        r, records = self.go(Tools(runs=[b"1\n"], run_times_out=True))
+        self.assertEqual((r.status, r.stage), ("FAIL", "run"))
+        self.assertEqual(records[0]["why"], "timeout")
+
+    def test_a_tool_that_does_not_start(self):
+        """A coverage tool that cannot start gives a record saying why; the run's result and raw files are as ever."""
+
+        def no_tool(cmd, **_):
+            """The tool is missing."""
+            raise FileNotFoundError(2, "No such file", str(cmd[0]))
+
+        self.fake_run = no_tool  # type: ignore[method-assign]
+        r, records = self.go(Tools(runs=[b"1\n"], libqb_raw=b"raw"))
+        self.assertEqual(r.status, "PASS", r.detail)
+        self.assertFalse(records[0]["counts"])
+        self.assertTrue(records[0]["why"].startswith("counts not read: "), records[0]["why"])
+        self.assertEqual(list(self.results.glob("*.profraw")), [])
 
 
 class PassCache(CorpusFixture):
@@ -2548,14 +2674,14 @@ class VerificationCompare(VerificationFixture):
         """The folders short spelling is masked too."""
         folder = self.results / "verification-long-name"
         folder.mkdir()
-        short = rlt.short_path(folder)
+        short = mask.short_path(folder)
         if short is None:
             self.skipTest("no 8.3 names on this volume")
         self.assertNotEqual(short.lower(), str(folder).lower())
         sep = chr(92)
         text = f"{short}{sep}v58_fil{sep}\nx {folder}{sep}y\n".encode()
         want = f"<verification>{sep}v58_fil{sep}\nx <verification>{sep}y\n".encode()
-        self.assertEqual(rlt.mask_folder(text, folder), want)
+        self.assertEqual(mask.mask_folder(text, folder), want)
 
     def test_the_run_folder_is_masked(self):
         """The run folder is masked."""

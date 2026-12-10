@@ -82,6 +82,11 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   runs must be those of `tests\never_run.list` (`AGENTS.md` working rule 6; OpenSpec change
   `m4-coverage-review`, design D7), and the pass lists are judged from them (`--check-list`): the counters
   change no value. A run with `--full-states` cannot stand for a run of a pass list.
+- `--libqb-coverage <file>` (qb64rust on Windows, `--suite corpus`, `verification` or `compile`, not with
+  `--record` or `--pass-cache`): each program is built with `--libqb-coverage`, against a copy of libqb compiled
+  for clang's coverage, and after each run one record of the libqb lines, branches and functions it ran is
+  appended to `<file>` (`tools\coverage\README.md`, "libqb's coverage"). Such a run cannot stand for a run of a
+  pass list.
 - `<name>.files`, a folder beside a program that runs: the data files it reads (a picture loaded with `BLOAD`).
   Beside `.norun` or `.err` it may hold only BASIC sources (`.bas`, `.bi`, `.bm`), which the compile reads: a
   module, an included file.

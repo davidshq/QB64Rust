@@ -1346,7 +1346,16 @@ class WasmSteps(unittest.TestCase):
 
     def test_the_slice_in_full_and_the_family_only_when_named(self):
         """The slice in full and the family only when named."""
-        self.assertEqual(NAMED_STEPS, {"wasm-verification", "wasm-rerun", "community-partial"})
+        self.assertEqual(
+            NAMED_STEPS,
+            {
+                "wasm-verification",
+                "wasm-rerun",
+                "community-partial",
+                "libqb-coverage",
+                "libqb-coverage-rerun",
+            },
+        )
         self.assertEqual(steps.BY_NAME["wasm-slice"].layer, FULL)
         self.assertFalse(steps.BY_NAME["wasm-slice"].vm)
         family = steps.BY_NAME["wasm-verification"]
@@ -1410,7 +1419,12 @@ class WasmSteps(unittest.TestCase):
             with (
                 mock.patch.dict(os.environ, {}, clear=False),
                 mock.patch.object(
-                    check.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0)
+                    check.subprocess,
+                    "run",
+                    # git's answers: the commit, and a clean tree.
+                    lambda *a, **k: SimpleNamespace(
+                        returncode=0, stdout="abc1234\n" if "rev-parse" in a[0] else ""
+                    ),
                 ),
             ):
                 os.environ.pop(check.EMSDK_ENV, None)
@@ -1422,6 +1436,8 @@ class WasmSteps(unittest.TestCase):
         self.assertIn("wasm", job["command"])
         self.assertEqual(job["env"][check.EMSDK_ENV], str(Path(d) / "emsdk"))
         self.assertEqual(job["limit"], 6 * 3600)
+        # The VM's copy of the tree has no .git: the job names the host's commit (libqb_coverage.py's summary).
+        self.assertEqual(job["env"]["QB64RUST_TREE_COMMIT"], "abc1234")
 
     def test_without_the_sdk_not_run_and_a_failure_only_in_a_merge(self):
         # Scenarios "A full run on a machine without the SDK" and "A merge without the SDK".
@@ -1445,6 +1461,30 @@ class WasmSteps(unittest.TestCase):
                     self.assertEqual(check.execute(root, plan, False), want, merge)
                 self.assertIn("wasm-slice", out.getvalue())
                 self.assertIn("not run: no Emscripten SDK", out.getvalue())
+
+
+class LibqbCoverageSteps(unittest.TestCase):
+    """The libqb-coverage steps (OpenSpec change libqb-coverage, design D5)."""
+
+    def test_they_run_in_the_vm_on_what_the_whole_suites_read(self):
+        """Both run in the VM, read the whole suites' inputs and the coverage tools, and bring the report back."""
+        for name in ("libqb-coverage", "libqb-coverage-rerun"):
+            s = steps.BY_NAME[name]
+            self.assertTrue(s.vm, name)
+            self.assertEqual(s.layer, steps.NAMED, name)
+            self.assertEqual(s.vm_first, steps.V37_LIBS, name)
+            for whole in ("corpus-whole", "upstream-whole", "verification-whole"):
+                self.assertTrue(set(steps.BY_NAME[whole].inputs) <= set(s.inputs), (name, whole))
+            self.assertIn("tools/coverage/**", s.inputs, name)
+            self.assertIn("target/coverage/libqb/report.txt", s.outputs, name)
+        whole = steps.BY_NAME["libqb-coverage"]
+        self.assertNotIn("--list", whole.command)
+        self.assertIn("tests/libqb/coverage.md", whole.outputs)
+        rerun = steps.BY_NAME["libqb-coverage-rerun"]
+        self.assertEqual(
+            rerun.command[rerun.command.index("--list") + 1], "tests/libqb/coverage-rerun.list"
+        )
+        self.assertNotIn("tests/libqb/coverage.md", rerun.outputs)
 
 
 class VmSteps(unittest.TestCase):
@@ -1477,6 +1517,8 @@ class VmSteps(unittest.TestCase):
                 "verification-whole",
                 "wasm-verification",
                 "wasm-rerun",
+                "libqb-coverage",
+                "libqb-coverage-rerun",
             },
         )
         for s in vm:

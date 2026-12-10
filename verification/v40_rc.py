@@ -24,14 +24,7 @@ OUT = HERE / "v40_rc"
 
 sys.path.insert(0, str(REPO / "tools" / "legacy_tests"))
 from clone_lock import lock_clone  # pylint: disable=wrong-import-position,import-error
-
-
-def scrub(text: str) -> str:
-    """The text with the folder of this script, in either kind of slash, written as
-    <verification>."""
-    for form in (str(HERE), str(HERE).replace("\\", "/")):
-        text = text.replace(form, "<verification>").replace(form.lower(), "<verification>")
-    return text
+from mask import mask_folder  # pylint: disable=wrong-import-position,import-error
 
 
 def record(bas: Path) -> None:
@@ -50,7 +43,8 @@ def record(bas: Path) -> None:
     )
     name = bas.stem
     (OUT / f"{name}.z.txt").write_text(
-        scrub(run.stdout + run.stderr) + f"exit={run.returncode}\n", newline="\n"
+        mask_folder((run.stdout + run.stderr).encode(), HERE).decode() + f"exit={run.returncode}\n",
+        newline="\n",
     )
     found = {"icon.rc": TEMP / "icon.rc", "manifest.h": TEMP / "manifest.h"}
     manifests = sorted(TEMP.glob("*.manifest"))

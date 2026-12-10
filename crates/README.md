@@ -62,6 +62,7 @@ target\release\qb64rust.exe -x prog.bas -o prog.exe        # compile (needs ..\Q
 target\release\qb64rust.exe -z prog.bas                    # write the C++ fragments only, print their folder (kept)
 target\release\qb64rust.exe --dump typed prog.bas          # tokens | tree | typed | ir | cpp | debug-info
 target\release\qb64rust.exe -x --coverage prog.bas         # count each statement run (QB64RUST_COVERAGE=<file>)
+target\release\qb64rust.exe -x --libqb-coverage prog.bas   # count libqb's code run (LLVM_PROFILE_FILE=<file>; Windows)
 target\release\qb64rust.exe -x --trace-values prog.bas     # record each variable's values (QB64RUST_TRACE=<file>)
 target\release\qb64rust.exe -x --debug prog.bas            # a build for a debugger, with prog.exe.debug.json
 target\release\qb64rust.exe -y prog.bas -o out.bas         # lay the file out as qb64pe -y does (-f:AutoIndent=... etc.)
@@ -148,6 +149,12 @@ and count (unrun ones included). Statements at one position share an entry; the 
 block (`Stmt::own`) have none. Without the option the C++ is unchanged; with it the fragments differ, so the build
 cache keeps the two builds apart. `--dump cpp --coverage` shows that C++. The records are read by
 `tools\coverage\coverage.py`.
+
+`--libqb-coverage` (`build.rs`, OpenSpec change `libqb-coverage`) builds libqb, the program and the link with
+clang's source-based coverage, Windows only. It builds in a copy of libqb of its own, `target\libqb-coverage\`
+(or `QB64RUST_LIBQB_COVERAGE_ROOT`), kept current from `libqb\` as the wasm tree is, so the objects of `libqb\`
+are never rebuilt for it. At exit the program writes its counts to the file `LLVM_PROFILE_FILE` names (`%p` in
+the name gives each process a file of its own). The build key differs from an ordinary build's.
 
 `--trace-values` (`codegen-cpp\src\trace.rs`, OpenSpec change `value-trace`) builds a program that records the
 value each store leaves in a variable. An entry is a scalar variable, an array (all its elements together) or a

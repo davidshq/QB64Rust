@@ -78,15 +78,16 @@ class Copy(unittest.TestCase):
         day_ago = time.time() - compiler_copy.KEEP_SECONDS - 60
         os.utime(copy.parent, (day_ago, day_ago))
         seen = []
-        real = compiler_copy.sha256_of
+        real = compiler_copy.file_sha256
 
-        def sha256_of(path):
+        def file_sha256(path):
+            """The real hash, noting the copy folder's time when the copy is read."""
             if path == copy:
                 seen.append(copy.parent.stat().st_mtime)
             return real(path)
 
-        compiler_copy.sha256_of = sha256_of
-        self.addCleanup(setattr, compiler_copy, "sha256_of", real)
+        compiler_copy.file_sha256 = file_sha256
+        self.addCleanup(setattr, compiler_copy, "file_sha256", real)
         again, _ = compiler_copy.run_copy(self.exe, self.bin)
         self.assertEqual(again, copy)
         self.assertGreater(seen[0], day_ago + 60)

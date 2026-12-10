@@ -18,11 +18,12 @@ one still running cannot be removed on Windows and is left for a later run.
 from __future__ import annotations
 
 import errno
-import hashlib
 import os
 import shutil
 import time
 from pathlib import Path
+
+from digest import file_sha256
 
 REPO = Path(__file__).resolve().parents[2]
 TEST_BIN = REPO / "target" / "test-bin"
@@ -32,15 +33,6 @@ RELEASE = REPO / "target" / "release" / ("qb64rust.exe" if os.name == "nt" else 
 KEEP_SECONDS = 24 * 3600
 # The first word of the header line (header, read_header).
 HEADER = "[compiler]"
-
-
-def sha256_of(path: Path) -> str:
-    """The SHA-256 of the file, as hex digits."""
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def prune(folder: Path, keep: str, now: float | None = None) -> None:
@@ -62,7 +54,7 @@ def prune(folder: Path, keep: str, now: float | None = None) -> None:
 def run_copy(exe: Path, folder: Path = TEST_BIN) -> tuple[Path, str]:
     """The copy of exe to compile with, made if it is not there yet, and exe's SHA-256. The copy is
     written under a name of its own and renamed, so a run beside this one never runs half a file."""
-    digest = sha256_of(exe)
+    digest = file_sha256(exe)
     name = digest[:16]
     target = folder / name / exe.name
     # The folder's time is its last use (prune). It is set before the copy is looked at, so that the
@@ -74,7 +66,7 @@ def run_copy(exe: Path, folder: Path = TEST_BIN) -> tuple[Path, str]:
         except FileNotFoundError:
             pass
         try:
-            if not (target.is_file() and sha256_of(target) == digest):
+            if not (target.is_file() and file_sha256(target) == digest):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 part = target.with_name(f"{exe.name}.{os.getpid()}.part")
                 shutil.copy2(exe, part)
@@ -83,7 +75,7 @@ def run_copy(exe: Path, folder: Path = TEST_BIN) -> tuple[Path, str]:
                 except OSError:
                     # Another run renamed its copy first and is running it: that copy is the same bytes.
                     part.unlink(missing_ok=True)
-                    if not (target.is_file() and sha256_of(target) == digest):
+                    if not (target.is_file() and file_sha256(target) == digest):
                         raise
             os.utime(target.parent)
         except FileNotFoundError:

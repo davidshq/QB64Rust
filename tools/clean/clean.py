@@ -37,7 +37,6 @@ it never ran, and target/ reached 84 GB.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import shutil
 import sys
@@ -105,6 +104,7 @@ AUTO_STAMP = Path("check") / "clean.stamp"
 AUTO_SECONDS = 86400
 
 sys.path.insert(0, str(ROOT / "tools" / "legacy_tests"))
+from digest import file_sha256  # pylint: disable=wrong-import-position,import-error
 
 
 def cache_limit_gb() -> float | None:
@@ -177,13 +177,7 @@ def remove(p: Path, dry: bool) -> int:
 def current_hash(target: Path) -> str | None:
     """The SHA-256 of the release compiler, or None when there is none."""
     exe = target / "release" / EXE
-    if not exe.is_file():
-        return None
-    h = hashlib.sha256()
-    with exe.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    return file_sha256(exe) if exe.is_file() else None
 
 
 def clean_test_bin(target: Path, dry: bool, out: list[str]) -> int:

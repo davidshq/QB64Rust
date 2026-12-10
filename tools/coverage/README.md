@@ -7,11 +7,17 @@ change `cws-whole-game`, design D1 and D2; spec `testing/coverage`).
 `builtin_runs.py` reports which built-ins the test runs reach, from the names in the same counts, and holds them
 to `tests\never_run.list` (OpenSpec change `m4-coverage-review`; below, "The built-ins reached").
 
+`libqb_coverage.py` reports which of libqb's own lines, branches and functions the test suites run, from clang's
+source-based coverage of libqb (OpenSpec change `libqb-coverage`; below, "libqb's coverage"). `libqb_lcov.py`
+holds its parts that the test runner shares.
+
 ```
 python tools/coverage/coverage.py --check                  # run every script of g12_game with coverage, then check
 python tools/coverage/coverage.py --check <counts>...      # check counts made earlier
 python tools/coverage/coverage.py <counts>...              # merge and report, no check
 python tools/coverage/builtin_runs.py [--check] <counts>... # the built-ins run and not run; with the list's check
+python tools/coverage/libqb_coverage.py --run [--list <file>] # run the suites with libqb's coverage, then report
+python tools/coverage/libqb_coverage.py <records>...        # report on records made earlier
 python -m unittest discover -s tools/coverage -p "test_*.py"   # their own tests
 ```
 
@@ -115,3 +121,32 @@ record names, listed or not, as one held only where no statement is counted (a `
 the text of `crates\sema\src\builtins.rs` (`--table`), one row per line, a form tier 1 holds. Tier 1 holds the same list to the built-ins `sema` compiles and wants a
 call-site program for each (`crates\driver\tests\it\inputs.rs`). It runs at a merge into `main`, on the counts of the
 three full suites (`AGENTS.md` working rule 6).
+
+## libqb's coverage
+
+This measures libqb, the C++ runtime, not the BASIC program. Windows only: it needs the llvm-mingw toolchain's
+`llvm-profdata`, `llvm-cov` and `llvm-cxxfilt`.
+
+- **The build.** `qb64rust --libqb-coverage` builds a program against a copy of libqb compiled with clang's
+  `-fprofile-instr-generate -fcoverage-mapping` (`crates\README.md`). The copy is `target\libqb-coverage\`, or
+  the folder `QB64RUST_LIBQB_COVERAGE_ROOT` names, kept current from `libqb\` as the wasm copy is. An ordinary
+  build never uses it, and its build keys stay as they were. Only libqb is counted, not the program's own code.
+- **The runs.** The test runner's `--libqb-coverage <file>` (`tools\legacy_tests\README.md`; corpus, compile and
+  verification) builds every program that way and runs it with `LLVM_PROFILE_FILE` set. After each run it turns
+  the counts into lcov (`llvm-profdata merge`, `llvm-cov export`) and appends one record to the file: the lines,
+  branches and functions of libqb that ran, by file under `internal/c/`. The format is in `libqb_lcov.py`'s
+  docstring. A run that wrote no counts (killed by its timeout, or a crash) gives a record that says so.
+- **What is counted.** libqb's own code, and QB64pe's code under `parts\` (such as `parts\video\font\font.cpp`).
+  The libraries of other projects are left out: the folders and files of `libqb_lcov.THIRD_PARTY`, taken from
+  `libqb\licenses\README.md`. A test checks that each of them exists.
+- **The report.** `libqb_coverage.py` merges the records. A line, branch or function counts as run when any
+  record has it run. `target\coverage\libqb\report.txt` gives each file's totals, its functions no run reached
+  (demangled), and its lines not run as ranges.
+- **The summary.** A whole run (`--run` without `--list`) also writes `tests\libqb\coverage.md`, which is
+  committed: the commit, the runs, and one row per file of lines, branches and functions run. How much ran never
+  fails the tool. It fails when a suite's run failed or a record cannot be read; the summary then names the suites
+  that failed, since their counts may be partial (`--failed <suite>` when it is written again from the records).
+- **The `check` steps.** `libqb-coverage` runs the corpus, compile and verification suites whole, the merge's
+  three, in the suites VM: `just check libqb-coverage --where vm`. `libqb-coverage-rerun` runs only the programs
+  of `tests\libqb\coverage-rerun.list`, one `<suite> <program>` per line, and writes no summary. Both run only
+  when named (`tools\check\README.md`).

@@ -992,6 +992,22 @@ ALLOW_NETWORK = {"QB64RUST_ALLOW_NETWORK": "1"}
 ALLOW_CLIPBOARD = {"QB64RUST_ALLOW_CLIPBOARD": "1"}
 
 
+def tree_commit(root: Path) -> dict[str, str]:
+    """The tree's commit for a VM step, whose copy of the tree has no .git: `QB64RUST_TREE_COMMIT`, the short
+    commit with ` + changes` when the tree differs from it, untracked files included, since the VM's copy holds them
+    (tools/coverage/libqb_coverage.py names it in its summary; OpenSpec change libqb-coverage)."""
+    head = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--short", "HEAD"], capture_output=True, text=True
+    )
+    if head.returncode != 0 or not head.stdout.strip():
+        return {}
+    status = subprocess.run(
+        ["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True
+    )
+    dirty = status.returncode != 0 or bool(status.stdout.strip())
+    return {"QB64RUST_TREE_COMMIT": head.stdout.strip() + (" + changes" if dirty else "")}
+
+
 def passed_seconds(record: dict | None) -> float:
     """The time of a step's last whole pass, from its record: `passed_seconds`, or for a record written before that
     field, its `seconds` when it passed. 0 when unknown."""
@@ -1044,6 +1060,7 @@ def run_in_vm(p: Planned, root: Path, cmd: list[str], out, vm: SuitesVM | None) 
             **NO_BUILD_CACHE,
             **ALLOW_NETWORK,
             **ALLOW_CLIPBOARD,
+            **tree_commit(root),
         },
         "copy": copy,
         "outputs": list(p.step.outputs),

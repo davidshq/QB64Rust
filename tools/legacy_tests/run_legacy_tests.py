@@ -63,6 +63,13 @@ The corpus suite (tests/corpus of this repo, recorded with the old compiler; no 
     (QB64RUST_COVERAGE, a file in the results folder) are appended to <file> once it has passed
     or failed, one record per run (tools/coverage); not with --record or --pass-cache. The
     verification and compile suites take it too (OpenSpec change m4-coverage-review)
+  * --libqb-coverage <file> (qb64rust, Windows): every program is built with --libqb-coverage, in
+    the copy of libqb at QB64RUST_LIBQB_COVERAGE_ROOT (target/libqb-coverage unless set), and each
+    run's counts of libqb's code (LLVM_PROFILE_FILE, files in the results folder) are turned by
+    the toolchain's llvm-profdata and llvm-cov into one record, appended to <file>
+    (tools/coverage/libqb_lcov.py); a run that wrote none gives a record that says so. Corpus,
+    verification and compile; not with --record or --pass-cache; combines with --coverage. Such
+    a run does not stand for a run of a pass list (OpenSpec change libqb-coverage)
   * --trace-values <file> (qb64rust): every program is built with --trace-values and each run's
     record of its variables' values (QB64RUST_TRACE, a file in the results folder) is appended
     to <file>, as --coverage appends the counts; the two combine. A program must give the
@@ -223,7 +230,12 @@ from clone_lock import (
     name_objects_lock,
 )
 from compiler_copy import header, run_copy
-from digest import framed
+from digest import file_sha256, framed
+from mask import mask_folder
+
+# The records of --libqb-coverage, shared with the report (tools/coverage/libqb_coverage.py).
+sys.path.append(str(Path(__file__).resolve().parents[1] / "coverage"))
+import libqb_lcov  # pylint: disable=wrong-import-position,import-error
 
 COMPILE_TIMEOUT = 900  # seconds; first compiles build libqb for each feature set
 RUN_TIMEOUT = 120
@@ -605,6 +617,16 @@ class Result:
     stage: str = ""  # stage that failed
     detail: str = ""
     seconds: float = 0.0
+
+    def timed(self, t0: float) -> Result:
+        """The result, with its seconds counted from t0 (time.time() when the test began)."""
+        self.seconds = round(time.time() - t0, 1)
+        return self
+
+    def end(self, t0: float, status: str = "PASS", stage: str = "", detail: str = "") -> Result:
+        """The result, with its status, stage and detail set and its seconds counted from t0."""
+        self.status, self.stage, self.detail = status, stage, detail
+        return self.timed(t0)
 
 
 def strip_trailing_newlines(data: bytes) -> bytes:
@@ -1139,8 +1161,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
             remembered = pass_cache / pass_key(build, parts)
             if remembered.is_file():
                 r.detail = PASSED_BEFORE
-                r.seconds = round(time.time() - t0, 1)
-                return r
+                return r.timed(t0)
     rc, timed_out = run_proc(cmd, cwd, compile_out, COMPILE_TIMEOUT)
     if is_old_compiler(args.qb64):
         copy_if_exists(
@@ -1149,9 +1170,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
         )
 
     def fail(stage, detail=""):
-        r.status, r.stage, r.detail = "FAIL", stage, detail
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.end(t0, "FAIL", stage, detail)
 
     if timed_out:
         return fail("compile", "timeout")
@@ -1167,8 +1186,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
                 return fail("error result", why)
         elif norm_text(err_file.read_bytes()) != norm_text(compile_out.read_bytes()):
             return fail("error result", "compiler output differs from .err")
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.timed(t0)
 
     if rc != 0:
         return fail("compile", f"exit code {rc}")
@@ -1182,8 +1200,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
         ) != strip_trailing_newlines(got).replace(b"\r", b""):
             return fail("license", "generated license text differs")
     if kind == "compile-only":
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.timed(t0)
 
     run_out = results / f"{category}-{name}-run-output.txt"
     env = run_env(noprompt, results / f"{category}-{name}-log.txt")
@@ -1202,6 +1219,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
             merge_stderr=True,
         )
     append_counts(args, counts, timed_out)
+    append_libqb_counts(args, counts, exe, f"{category}-{name}", timed_out)
     if timed_out:
         return fail("run", "timeout")
     want = wanted_exit_code(0, trace)
@@ -1216,8 +1234,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
     if remembered:
         remembered.parent.mkdir(parents=True, exist_ok=True)
         remembered.touch()
-    r.seconds = round(time.time() - t0, 1)
-    return r
+    return r.timed(t0)
 
 
 def jobs_problem(jobs: int, suite: str, record: bool, qb64: Path, qb_root: Path) -> str | None:
@@ -1290,11 +1307,10 @@ def qbasic_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         copy_if_exists(qb_root / "internal" / "temp" / "compilelog.txt", log)
     else:
         log.unlink(missing_ok=True)  # a log of an earlier qb64pe run
-    r.seconds = round(time.time() - t0, 1)
     if timed_out or rc != 0:
         r.status, r.stage = "FAIL", "compile"
         r.detail = "timeout" if timed_out else f"exit code {rc}"
-    return r
+    return r.timed(t0)
 
 
 def addprefix_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
@@ -1306,9 +1322,7 @@ def addprefix_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
     t0 = time.time()
 
     def fail(stage: str, detail: str) -> Result:
-        r.status, r.stage, r.detail = "FAIL", stage, detail
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.end(t0, "FAIL", stage, detail)
 
     # Only qb64pe builds in the clone's internal/temp; another compiler's run copies no log of it.
     old = is_old_compiler(args.qb64)
@@ -1353,8 +1367,7 @@ def addprefix_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
     want = strip_trailing_newlines((cases / "addprefix.output").read_bytes())
     if strip_trailing_newlines(converted.read_bytes()) != want:
         return fail("result", "converted file differs from addprefix.output")
-    r.seconds = round(time.time() - t0, 1)
-    return r
+    return r.timed(t0)
 
 
 def addprefix_sources(qb_root: Path) -> list[Path]:
@@ -1403,8 +1416,7 @@ def format_tests(bas: Path, args, results: Path, qb_root: Path) -> list[Result]:
             r.status, r.stage, r.detail = "FAIL", "result", f"expected file {variant} missing"
         elif norm_text((tdir / variant).read_bytes()) != norm_text(output.read_bytes()):
             r.status, r.stage, r.detail = "FAIL", "result", "formatted output differs from expected"
-        r.seconds = round(time.time() - t0, 1)
-        out.append(r)
+        out.append(r.timed(t0))
     return out
 
 
@@ -1580,9 +1592,7 @@ def format_corpus_test(
     t0 = time.time()
 
     def finish(status="PASS", stage="", detail=""):
-        r.status, r.stage, r.detail = status, stage, detail
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.end(t0, status, stage, detail)
 
     if not src.is_file():
         return finish("FAIL", "expected", f"no source for the recording: {repo_relative(src)}")
@@ -1872,9 +1882,13 @@ def toolchain_stamp(qb64: Path) -> bytes:
     """The C++ toolchain the compiler builds with (`qb64rust toolchain path`): its folder and its executables'
     names, sizes and times (the files are hundreds of megabytes; a new release changes them all)."""
     try:
-        out = subprocess.run([str(qb64), "toolchain", "path"], capture_output=True, text=True)
+        out = subprocess.run(
+            [str(qb64), "toolchain", "path"], capture_output=True, text=True, timeout=60
+        )
     except OSError:
         return b"toolchain: the compiler did not start"
+    except subprocess.TimeoutExpired:
+        return b"toolchain: the compiler did not answer"
     lines = out.stdout.splitlines()
     folder = Path(lines[0].strip()) if out.returncode == 0 and lines else None
     stamps = [f"toolchain {folder}"]
@@ -2004,6 +2018,8 @@ def instrument_flags(args) -> list[str]:
     flags = []
     if getattr(args, "coverage", None):
         flags.append("--coverage")
+    if getattr(args, "libqb_coverage", None):
+        flags.append("--libqb-coverage")
     if getattr(args, "trace_values", None):
         flags.append("--trace-values")
     if getattr(args, "call_trace", False):
@@ -2049,6 +2065,11 @@ def coverage_env(args, env: dict, counts: Path) -> None:
     if getattr(args, "trace_values", None):
         values_file(counts).unlink(missing_ok=True)
         env["QB64RUST_TRACE"] = str(values_file(counts))
+    if getattr(args, "libqb_coverage", None):
+        for raw in libqb_raw_files(counts):
+            raw.unlink(missing_ok=True)
+        # %p: each process of the run, a program and any it starts, writes a file of its own.
+        env["LLVM_PROFILE_FILE"] = str(counts.with_name(libqb_raw_stem(counts) + "%p.profraw"))
 
 
 def append_counts(args, counts: Path, timed_out: bool) -> None:
@@ -2062,6 +2083,112 @@ def append_counts(args, counts: Path, timed_out: bool) -> None:
         if to and record.is_file() and not timed_out:
             with COVERAGE_LOCK, open(to, "ab") as f:
                 f.write(record.read_bytes())
+
+
+@dataclass
+class LibqbCoverage:
+    """What --libqb-coverage needs, found once per run of the runner (OpenSpec change libqb-coverage)."""
+
+    out: Path
+    """The records file."""
+    root: Path
+    """The copy of libqb the coverage builds build in, which the lcov's paths are cut from."""
+    profdata: Path
+    """The toolchain's llvm-profdata."""
+    cov: Path
+    """The toolchain's llvm-cov."""
+    seen: set[str]
+    """The sets of counted lines already written to `out` by this run (libqb_lcov.record)."""
+
+
+# Seconds the conversion of one run's counts may take: about 1 s measured (design D3 of libqb-coverage).
+LIBQB_CONVERT_TIMEOUT = 300
+
+
+def libqb_raw_stem(counts: Path) -> str:
+    """The start of the names of a run's raw libqb counts files, beside its --coverage counts file."""
+    return counts.name.removesuffix("-coverage.txt") + "-libqb-"
+
+
+def libqb_raw_files(counts: Path) -> list[Path]:
+    """The raw libqb counts files a run wrote, one per process."""
+    return sorted(counts.parent.glob(glob.escape(libqb_raw_stem(counts)) + "*.profraw"))
+
+
+def libqb_coverage_setup(qb64: Path, out: Path) -> LibqbCoverage | str:
+    """The tools and the copy of libqb of a --libqb-coverage run, or why it cannot run. Sets
+    QB64RUST_LIBQB_COVERAGE_ROOT for the compiler, so that the copy is the one the lcov is read against."""
+    try:
+        found = subprocess.run(
+            [str(qb64), "toolchain", "path"], capture_output=True, text=True, timeout=60
+        )
+    except OSError as e:
+        return f"--libqb-coverage: the compiler did not start: {e}"
+    except subprocess.TimeoutExpired:
+        return "--libqb-coverage: the compiler did not answer"
+    lines = found.stdout.splitlines()
+    if found.returncode != 0 or not lines:
+        return f"--libqb-coverage: no toolchain: {found.stdout}{found.stderr}".strip()
+    bin_dir = Path(lines[0].strip()) / "bin"
+    profdata, cov = bin_dir / "llvm-profdata.exe", bin_dir / "llvm-cov.exe"
+    for tool in (profdata, cov):
+        if not tool.is_file():
+            return f"--libqb-coverage: the toolchain has no {tool.name}"
+    root = Path(
+        os.environ.get("QB64RUST_LIBQB_COVERAGE_ROOT") or REPO / "target" / "libqb-coverage"
+    )
+    root = root.resolve()
+    os.environ["QB64RUST_LIBQB_COVERAGE_ROOT"] = str(root)
+    return LibqbCoverage(out.resolve(), root, profdata, cov, set())
+
+
+def append_libqb_counts(args, counts: Path, exe: Path, program: str, timed_out: bool) -> None:
+    """With --libqb-coverage, turns a run's raw libqb counts into one record (libqb_lcov) and appends it
+    to the records file; a run that wrote none, or whose counts cannot be read, gives a record saying
+    why. The raw files are removed."""
+    lc: LibqbCoverage | None = getattr(args, "libqb_coverage", None)
+    if not lc:
+        return
+    raws = libqb_raw_files(counts)
+    files = None
+    if not raws:
+        why = "timeout" if timed_out else "no counts written"
+    else:
+        profdata = counts.with_name(libqb_raw_stem(counts) + "merged.profdata")
+        try:
+            subprocess.run(
+                [str(lc.profdata), "merge", "-sparse", *map(str, raws), "-o", str(profdata)],
+                capture_output=True,
+                check=True,
+                timeout=LIBQB_CONVERT_TIMEOUT,
+            )
+            lcov = subprocess.run(
+                [str(lc.cov), "export", "-format=lcov", f"-instr-profile={profdata}", str(exe)],
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=LIBQB_CONVERT_TIMEOUT,
+            )
+            files = libqb_lcov.parse_lcov(lcov.stdout, str(lc.root))
+        except subprocess.CalledProcessError as e:
+            why = f"counts not read: {Path(e.cmd[0]).name} exit code {e.returncode}"
+        except subprocess.TimeoutExpired as e:
+            why = f"counts not read: {Path(e.cmd[0]).name} took more than {LIBQB_CONVERT_TIMEOUT} s"
+        except libqb_lcov.RecordError as e:
+            why = f"counts not read: {e}"
+        except OSError as e:
+            # A tool that did not start, or a file it could not write: a record, not a lost run.
+            why = f"counts not read: {e}"
+        finally:
+            for p in (*raws, profdata):
+                p.unlink(missing_ok=True)
+    with COVERAGE_LOCK:
+        if files is not None:
+            rec = libqb_lcov.record(program, files, lc.seen)
+        else:
+            rec = libqb_lcov.no_counts_record(program, why)
+        with open(lc.out, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(rec, separators=(",", ":")) + "\n")
 
 
 def corpus_test(
@@ -2093,9 +2220,7 @@ def corpus_test(
     t0 = time.time()
 
     def finish(status="PASS", stage="", detail=""):
-        r.status, r.stage, r.detail = status, stage, detail
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.end(t0, status, stage, detail)
 
     def fail(stage, detail=""):
         return finish("FAIL", stage, detail)
@@ -2358,6 +2483,7 @@ def corpus_test(
             stdin_path=stdin_copy if os.name != "nt" or wasm else None,
         )
         append_counts(args, counts, timed_out)
+        append_libqb_counts(args, counts, exe, f"{key}-run{run}", timed_out)
         if timed_out:
             return fail("run", "timeout")
         # A recording takes any code (two runs must agree); a check wants the .exitcode's, or 0, or 1 for a
@@ -2510,9 +2636,7 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
     finally:
         remove_placed(placed)
     if timed_out:
-        r.status, r.stage, r.detail = "FAIL", "compile", "timeout; nothing recorded"
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.end(t0, "FAIL", "compile", "timeout; nothing recorded")
 
     changes = (
         []
@@ -2560,14 +2684,12 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         cause = unrecorded.get(f"verification:{name}")
         if cause is not None:
             r.detail = f"not recorded on macOS ({MACOS_UNRECORDED}: {cause})"
-            r.seconds = round(time.time() - t0, 1)
-            return r
+            return r.timed(t0)
         changes.append(
             write_platform_expected(tdir / f"{name}.out.txt", out, platform=platform_of(args))
         )
         r.detail = "; ".join(c for c in changes if c)
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.timed(t0)
     changes.append(write_recorded(tdir / f"{name}.out.txt", out))
     # <name>.log.txt: only for a program that logged entries of its own.
     log_file = tdir / f"{name}.log.txt"
@@ -2577,8 +2699,7 @@ def verification_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         log_file.unlink()
         changes.append(f"removed {log_file.name}")
     r.detail = "; ".join(c for c in changes if c)
-    r.seconds = round(time.time() - t0, 1)
-    return r
+    return r.timed(t0)
 
 
 NOT_COMPILED = b"(not compiled)\n"
@@ -2727,37 +2848,6 @@ def remove_placed(placed: list[Path]) -> None:
                 p.rmdir()
         else:
             p.unlink(missing_ok=True)
-
-
-def short_path(folder: Path) -> str | None:
-    """The folder's 8.3 spelling on Windows (VERIFI~1 for verification), which FILES prints; None when it has
-    none or is the same, or outside Windows."""
-    if os.name != "nt":
-        return None
-    import ctypes  # pylint: disable=import-outside-toplevel
-
-    buf = ctypes.create_unicode_buffer(1024)
-    n = ctypes.windll.kernel32.GetShortPathNameW(str(folder), buf, len(buf))
-    if n == 0 or n >= len(buf):
-        return None
-    short = buf.value
-    return None if short.lower() == str(folder).lower() else short
-
-
-def mask_folder(data: bytes, folder: Path) -> bytes:
-    """data with every spelling of folder (either slash, any letter case, its 8.3 form) replaced by
-    <verification>.
-
-    The compiler names an included file by its full path, and a program may print its own (FILES prints the
-    8.3 form, verification/v58_s02_files); no local path goes into the repo (AGENTS.md, rule 2), and a compare
-    runs in another folder."""
-    for spelling in filter(None, (str(folder), short_path(folder))):
-        pattern = re.compile(
-            rb"[\\/]+".join(re.escape(p.encode()) for p in re.split(r"[\\/]+", spelling)),
-            re.IGNORECASE,
-        )
-        data = pattern.sub(b"<verification>", data)
-    return data
 
 
 def verification_text(
@@ -2966,9 +3056,7 @@ def verification_compare(
     t0 = time.time()
 
     def finish(status="PASS", stage="", detail=""):
-        r.status, r.stage, r.detail = status, stage, detail
-        r.seconds = round(time.time() - t0, 1)
-        return r
+        return r.end(t0, status, stage, detail)
 
     def fail(stage, detail=""):
         return finish("FAIL", stage, detail)
@@ -3152,6 +3240,7 @@ def verification_compare(
         creationflags=run_flags,
     )
     append_counts(args, counts, timed_out)
+    append_libqb_counts(args, counts, exe, tag, timed_out)
     actual = verification_text(
         platform_neutral(without_call_stacks(args, run_out.read_bytes()), platform_of(args)),
         rc,
@@ -3237,15 +3326,6 @@ def repo_relative(path: Path) -> str:
         return rel.as_posix() if rel.parts.count("..") <= 1 else path.name
     except ValueError:  # different drive
         return path.name
-
-
-def file_sha256(path: Path) -> str:
-    """The SHA-256 of the file, as hex digits."""
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 # tools/clean/clean.py prunes to the same limit (user, 2026-12-01: 10 GB).
@@ -3479,6 +3559,9 @@ def check_list(
     # of the build the lists are about.
     if run.get("trace_values"):
         problems.append("a run with --trace-values cannot stand for a run of the list")
+    # A libqb coverage build links another build of libqb (OpenSpec change libqb-coverage).
+    if run.get("libqb_coverage"):
+        problems.append("a run with --libqb-coverage cannot stand for a run of the list")
     # The same for a call-trace build (OpenSpec change call-trace): its output is compared with a
     # block cut out.
     if run.get("call_trace"):
@@ -4151,6 +4234,14 @@ def main() -> int:
         "--coverage and append the counts of each run to FILE (tools/coverage)",
     )
     ap.add_argument(
+        "--libqb-coverage",
+        type=Path,
+        metavar="FILE",
+        help="corpus, verification or compile with qb64rust on Windows, not with --record or "
+        "--pass-cache: build each program with --libqb-coverage and append a record of the libqb "
+        "code each run ran to FILE (tools/coverage/libqb_lcov.py)",
+    )
+    ap.add_argument(
         "--trace-values",
         type=Path,
         metavar="FILE",
@@ -4192,6 +4283,19 @@ def main() -> int:
         print(
             "--coverage applies to --suite corpus, verification or compile without --record or "
             "--pass-cache",
+            file=sys.stderr,
+        )
+        return 2
+    if args.libqb_coverage and (
+        args.suite not in ("corpus", "verification", "compile")
+        or args.record
+        or args.pass_cache
+        or args.platform != "windows"
+        or os.name != "nt"
+    ):
+        print(
+            "--libqb-coverage applies to --suite corpus, verification or compile on Windows, without "
+            "--record or --pass-cache",
             file=sys.stderr,
         )
         return 2
@@ -4364,6 +4468,15 @@ def main() -> int:
             print("--coverage applies to qb64rust only", file=sys.stderr)
             return 2
         args.coverage = args.coverage.resolve()
+    if args.libqb_coverage:
+        if is_old_compiler(args.qb64):
+            print("--libqb-coverage applies to qb64rust only", file=sys.stderr)
+            return 2
+        found = libqb_coverage_setup(args.qb64, args.libqb_coverage)
+        if isinstance(found, str):
+            print(found, file=sys.stderr)
+            return 2
+        args.libqb_coverage = found
     if args.trace_values:
         if is_old_compiler(args.qb64):
             print("--trace-values applies to qb64rust only", file=sys.stderr)
@@ -4683,6 +4796,7 @@ def main() -> int:
         "coverage": bool(args.coverage),
         # Only when given, so that the record of any other run is as before.
         **({"trace_values": True} if args.trace_values else {}),
+        **({"libqb_coverage": True} if args.libqb_coverage else {}),
         **({"call_trace": True} if args.call_trace else {}),
         "full_states": args.full_states,
         "compiler_sha256": file_sha256(args.qb64),

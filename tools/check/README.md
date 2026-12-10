@@ -65,7 +65,7 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-coverage`, `libqb-coverage-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
 `tools`, `tools-check`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 
@@ -127,6 +127,13 @@ restore per run, however many VM steps.
   the SDK there (`suites.ps1 -Emsdk`), about 2.2 GB, again only when the SDK changed; the SDK must be beside the
   tree, so that the guest has it at the same path. Without the SDK, either step is reported "not run" with the
   reason, and fails only in a merge.
+- `libqb-coverage` measures which of libqb's own lines, branches and functions the tests run (OpenSpec change
+  `libqb-coverage`, `tools\coverage\README.md`). It runs the merge's three whole suites again, built against a
+  copy of libqb compiled for clang's coverage, and writes `tests\libqb\coverage.md` and
+  `target\coverage\libqb\report.txt`. It runs only when named: `just check libqb-coverage --where vm`.
+  `libqb-coverage-rerun` runs only the programs named in `tests\libqb\coverage-rerun.list` (`<suite> <program>`
+  per line), with no summary; the list is empty in the repository. The VM's copy of the tree has no `.git`, so
+  every VM job names the host's commit in `QB64RUST_TREE_COMMIT`, which the summary shows.
 - **What comes back to the host**: each step's `outputs` in `steps.py`, its results file (`results-partial.json` or
   `results-<suite>.json`), and the files of the programs that did not pass in it, but no executable; for the
   whole suites, their coverage record `target\coverage\merge\<name>.txt` too. The steps after them, such as
