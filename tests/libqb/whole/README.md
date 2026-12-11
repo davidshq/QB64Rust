@@ -17,13 +17,15 @@ program by hand:
 They are written for libqb's cleanup (`TODO.md`): the code they test may move into units of its own only once they
 cover it (user, 2026-12-10). They test what the functions do, not where they are, so the same tests pass before and
 after a move. Where a value can be measured, it was recorded from `qb64pe.exe` (the parity target) from the same
-statement in BASIC; each header says so.
+statement in BASIC; each header says so. What they run of the file each is written for is in
+`..\unit-coverage.md` (the `check` step `libqb-unit-coverage`).
 
 | File | What it tests |
 |---|---|
 | `check.h` | The checks the headers share: `CHECK_TEXT`, `CHECK_INT`, the error a call left (`take_error`), and the summary |
 | `print_using.bas`, `.h` | `PRINT USING` (`print-using.cpp`): 70 formats with numbers of each type and strings, 12 that raise an error, and a call made while an error is pending |
-| `x86_emulator.bas`, `.h` | The x86 emulator behind `CALL ABSOLUTE` (`x86-emulator.cpp`, `call_absolute`): each kind of instruction it runs, every 16-bit and 32-bit addressing form for each operand size, the segment prefixes and registers, the arguments and the stack it is given |
+| `x86_emulator.bas`, `.h` | The x86 emulator behind `CALL ABSOLUTE` (`libqb\src\x86-emulator.cpp`, `call_absolute`): each kind of instruction it runs, every 16-bit and 32-bit addressing form for each operand size, the segment prefixes and registers, the arguments and the stack it is given |
+| `x86_emulator_exit.bas`, `.h` | The emulator ending the program: code that runs into a zero byte ends it with the byte at `cmem[0]` as its exit status. The call does not return, so the program passes by that exit status, 37, and prints no summary line (`EXIT_STATUS` in `unit_tests.py`) |
 | `network.bas`, `network_stub.bas`, `network.h` | The network code (`network.cpp`), with libqb's sockets and without: bad info strings, handles that are not open, a refused connection, and a loopback host and client that send text both ways |
 
 The loopback checks listen on a port, and a program that listens makes Windows Defender Firewall ask the user

@@ -105,6 +105,25 @@ class SummaryTest(unittest.TestCase):
         text = rep.summary(m, "1234abc", ("corpus", "verification"))
         self.assertIn("counts may be partial: corpus, verification.", text)
 
+    def test_the_unit_tests_summary_has_only_the_tested_files(self):
+        """The unit tests' summary has a row for each file a test program is written for, and no other."""
+        m = merged_of(
+            file_record("unit/print_using", PRINT_USING, [1, 2], [1]),
+            file_record("unit/print_using", "internal/c/libqb.cpp", [1, 2, 3], [1]),
+        )
+        tested = {PRINT_USING: ["print_using"], "internal/c/libqb-cpp/network.cpp": ["a", "b"]}
+        text = rep.unit_summary(m, "1234abc", tested, network=False)
+        self.assertIn("Commit `1234abc`; 2 test programs, 0 of them without counts.", text)
+        self.assertIn(f"| `{PRINT_USING}` | `print_using` | 1 / 2 (50.0%) | - | - |", text)
+        # A tested file no record names has a row that shows nothing ran.
+        self.assertIn("| `internal/c/libqb-cpp/network.cpp` | `a`, `b` | - | - | - |", text)
+        self.assertNotIn("libqb.cpp", text)
+        self.assertIn("loopback checks did not run", text)
+        self.assertNotIn("partial", text)
+        failed = rep.unit_summary(m, "1234abc", tested, network=True, failed=True)
+        self.assertIn("loopback checks ran.", failed)
+        self.assertIn("A test failed, so the counts may be partial.", failed)
+
     def test_ranges(self):
         """Line numbers become ranges."""
         self.assertEqual(rep.ranges([9, 3, 4, 5, 11, 12]), "3-5, 9, 11-12")

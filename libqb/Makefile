@@ -504,8 +504,11 @@ endif
 QBLIB := $(PATH_INTERNAL_C)/$(QBLIB_NAME).o
 
 # libqb.cpp includes the files of libqb-cpp/ (QB64Rust: libqb.cpp split by subject), so a change to one rebuilds it.
-$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp)
+# It and the x86 emulator share the CPU of x86-emulator.h, so a change to that header rebuilds both.
+$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h
 	$(CXX) $(CXXFLAGS) $< -c -o $@
+
+$(PATH_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
 
 ifeq ($(OS),win)
 CLEAN_LIST += $(ICON_OBJ)

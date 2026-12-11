@@ -1,168 +1,23 @@
 // x86 Virtual CMEM emulation
 // Note: x86 CPU emulation is still experimental and is not available in QB64 yet.
-struct cpu_struct {
-    // al,ah,ax,eax (unsigned & signed)
-    union {
-        struct {
-            union {
-                uint8 al;
-                int8 al_signed;
-            };
 
-            union {
-                uint8 ah;
-                int8 ah_signed;
-            };
-        };
+#include "libqb-common.h"
 
-        uint16 ax;
-        int16 ax_signed;
-        uint32 eax;
-        int32 eax_signed;
-    };
+#include "x86-emulator.h"
 
-    // bl,bh,bx,ebx (unsigned & signed)
-    union {
-        struct {
-            union {
-                uint8 bl;
-                int8 bl_signed;
-            };
+#include "cmem.h"
+#include "gui.h"
+#include "qbs.h"
 
-            union {
-                uint8 bh;
-                int8 bh_signed;
-            };
-        };
+#include <cstdint>
+#include <cstdlib>
 
-        uint16 bx;
-        int16 bx_signed;
-        uint32 ebx;
-        int32 ebx_signed;
-    };
-
-    // cl,ch,cx,ecx (unsigned & signed)
-    union {
-        struct {
-            union {
-                uint8 cl;
-                int8 cl_signed;
-            };
-
-            union {
-                uint8 ch;
-                int8 ch_signed;
-            };
-        };
-
-        uint16 cx;
-        int16 cx_signed;
-        uint32 ecx;
-        int32 ecx_signed;
-    };
-
-    // dl,dh,dx,edx (unsigned & signed)
-    union {
-        struct {
-            union {
-                uint8 dl;
-                int8 dl_signed;
-            };
-
-            union {
-                uint8 dh;
-                int8 dh_signed;
-            };
-        };
-
-        uint16 dx;
-        int16 dx_signed;
-        uint32 edx;
-        int32 edx_signed;
-    };
-
-    // si,esi (unsigned & signed)
-    union {
-        uint16 si;
-        int16 si_signed;
-        uint32 esi;
-        int32 esi_signed;
-    };
-
-    // di,edi (unsigned & signed)
-    union {
-        uint16 di;
-        int16 di_signed;
-        uint32 edi;
-        int32 edi_signed;
-    };
-
-    // bp,ebp (unsigned & signed)
-    union {
-        uint16 bp;
-        int16 bp_signed;
-        uint32 ebp;
-        int32 ebp_signed;
-    };
-
-    // sp,esp (unsigned & signed)
-    union {
-        uint16 sp;
-        int16 sp_signed;
-        uint32 esp;
-        int32 esp_signed;
-    };
-
-    // cs,ss,ds,es,fs,gs (unsigned & signed)
-    union {
-        uint16 cs;
-        uint16 cs_signed;
-    };
-
-    union {
-        uint16 ss;
-        uint16 ss_signed;
-    };
-
-    union {
-        uint16 ds;
-        uint16 ds_signed;
-    };
-
-    union {
-        uint16 es;
-        uint16 es_signed;
-    };
-
-    union {
-        uint16 fs;
-        uint16 fs_signed;
-    };
-
-    union {
-        uint16 gs;
-        uint16 gs_signed;
-    };
-
-    // ip,eip (unsigned & signed)
-    union {
-        uint16 ip;
-        uint16 ip_signed;
-        uint32 eip;
-        uint32 eip_signed;
-    };
-
-    // flags
-    uint8 overflow_flag;
-    uint8 direction_flag;
-    uint8 interrupt_flag;
-    uint8 trap_flag;
-    uint8 sign_flag;
-    uint8 zero_flag;
-    uint8 auxiliary_flag;
-    uint8 parity_flag;
-    uint8 carry_flag;
-};
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int8 = int8_t;
+using int32 = int32_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
 
 cpu_struct cpu;
 
@@ -1130,15 +985,3 @@ done:
 
     exit(cmem[0]);
 }
-
-std::atomic<int32> screen_last_valid = 0;
-uint8 *screen_last = (uint8 *)malloc(1);
-uint32 screen_last_size = 1;
-
-std::atomic<int32> lock_display = 0;
-std::atomic<int32> lock_display_required = 0;
-
-// cost delay, made obsolete by managing thread priorities (consider removal)
-#define cost_limit 10000
-#define cost_delay 0
-uint32 cost = 0;

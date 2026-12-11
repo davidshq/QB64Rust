@@ -18,6 +18,7 @@ python tools/coverage/coverage.py <counts>...              # merge and report, n
 python tools/coverage/builtin_runs.py [--check] <counts>... # the built-ins run and not run; with the list's check
 python tools/coverage/libqb_coverage.py --run [--list <file>] # run the suites with libqb's coverage, then report
 python tools/coverage/libqb_coverage.py <records>...        # report on records made earlier
+python tools/coverage/libqb_coverage.py --unit              # run libqb's unit tests with coverage, then report
 python -m unittest discover -s tools/coverage -p "test_*.py"   # their own tests
 ```
 
@@ -150,3 +151,11 @@ This measures libqb, the C++ runtime, not the BASIC program. Windows only: it ne
   three, in the suites VM: `just check libqb-coverage --where vm`. `libqb-coverage-rerun` runs only the programs
   of `tests\libqb\coverage-rerun.list`, one `<suite> <program>` per line, and writes no summary. Both run only
   when named (`tools\check\README.md`).
+- **The unit tests.** `libqb_coverage.py --unit` (the `check` step `libqb-unit-coverage`) measures libqb's unit
+  tests alone. It runs `tools\libqb\unit_tests.py --libqb-coverage`, which builds each test program to count
+  libqb's code and writes one record per program, named `unit/<name>`. The report is
+  `target\coverage\libqb-unit\report.txt`. The summary `tests\libqb\unit-coverage.md`, which is committed, has
+  one row for each libqb file a test program is written for (`WHOLE_PROGRAMS` and `PROGRAMS` in
+  `unit_tests.py`): its test programs and what they run of it. A file gets no row for code the tests only pass
+  through, and the suites' counts are not in it. libqb's cleanup reads it: a file moves only when its row shows
+  that its tests cover it (`docs\todo\TODO.md`).

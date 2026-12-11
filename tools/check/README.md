@@ -65,7 +65,7 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-unit`, `libqb-coverage`, `libqb-coverage-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-unit`, `libqb-coverage`, `libqb-coverage-rerun`, `libqb-unit-coverage`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
 `tools`, `tools-check`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 
@@ -134,6 +134,11 @@ restore per run, however many VM steps.
   `libqb-coverage-rerun` runs only the programs named in `tests\libqb\coverage-rerun.list` (`<suite> <program>`
   per line), with no summary; the list is empty in the repository. The VM's copy of the tree has no `.git`, so
   every VM job names the host's commit in `QB64RUST_TREE_COMMIT`, which the summary shows.
+- `libqb-unit-coverage` measures what libqb's unit tests run of the files they are written for
+  (`tools\coverage\README.md`). It builds the tests of `libqb-unit` to count libqb's code, runs them, and writes
+  `tests\libqb\unit-coverage.md` and `target\coverage\libqb-unit\report.txt`. It runs only when named:
+  `just check libqb-unit-coverage`, about a minute on the host, or with `--where vm`, where the network tests'
+  loopback checks run too.
 - **What comes back to the host**: each step's `outputs` in `steps.py`, its results file (`results-partial.json` or
   `results-<suite>.json`), and the files of the programs that did not pass in it, but no executable; for the
   whole suites, their coverage record `target\coverage\merge\<name>.txt` too. The steps after them, such as

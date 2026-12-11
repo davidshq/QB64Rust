@@ -1355,6 +1355,7 @@ class WasmSteps(unittest.TestCase):
                 "community-partial",
                 "libqb-coverage",
                 "libqb-coverage-rerun",
+                "libqb-unit-coverage",
             },
         )
         self.assertEqual(steps.BY_NAME["wasm-slice"].layer, FULL)
@@ -1487,6 +1488,16 @@ class LibqbCoverageSteps(unittest.TestCase):
         )
         self.assertNotIn("tests/libqb/coverage.md", rerun.outputs)
 
+    def test_the_unit_tests_coverage_reads_what_the_unit_tests_read(self):
+        """libqb-unit-coverage runs only when named, on the unit tests' inputs, and brings its summary back."""
+        s = steps.BY_NAME["libqb-unit-coverage"]
+        self.assertTrue(s.vm)
+        self.assertEqual(s.layer, steps.NAMED)
+        self.assertIn("--unit", s.command)
+        self.assertTrue(set(steps.BY_NAME["libqb-unit"].inputs) <= set(s.inputs))
+        self.assertIn("tools/coverage/**", s.inputs)
+        self.assertIn("tests/libqb/unit-coverage.md", s.outputs)
+
 
 class VmSteps(unittest.TestCase):
     """steps.py's marks for the suites VM (OpenSpec change vm-suites, design D8, D9)."""
@@ -1521,6 +1532,7 @@ class VmSteps(unittest.TestCase):
                 "libqb-unit",
                 "libqb-coverage",
                 "libqb-coverage-rerun",
+                "libqb-unit-coverage",
             },
         )
         for s in vm:

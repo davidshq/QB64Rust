@@ -8,6 +8,8 @@
 | `test.h`, `test.cpp` | The test harness |
 | `buffer.cpp` | The tests of libqb's `buffer.cpp` |
 | `whole\` | Tests that link the whole libqb, built by the compiler as BASIC programs: `PRINT USING`, the x86 emulator, the network code (`whole\README.md`) |
+| `unit-coverage.md` | What these tests run of the libqb file each is written for, written by the `check` step `libqb-unit-coverage` (`tools\coverage\README.md`) |
+| `coverage.md` | What the corpus, verification and upstream suites run of libqb, written by the `check` step `libqb-coverage` |
 
 ## Source and license
 

@@ -19,6 +19,7 @@ Paths start at internal/c/, relative to the copy of libqb, so no folder of the m
 
 import hashlib
 import json
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -134,6 +135,34 @@ def parse_lcov(text: str, root: str) -> dict[str, FileCounts]:
         except ValueError as e:
             raise RecordError(f"cannot read the lcov line `{line}`: {e}") from e
     return files
+
+
+def counts_of_run(
+    profdata_tool: Path, cov_tool: Path, raws: list[Path], exe: Path, root: str, timeout: int
+) -> dict[str, FileCounts]:
+    """What one run of `exe` ran of libqb's own files, from the raw counts files its processes wrote.
+
+    Merges them with llvm-profdata into a file beside the first, removed again, and reads llvm-cov's lcov
+    export. Raises what subprocess raises for a tool that fails, takes more than `timeout` seconds or does not
+    start, and RecordError for lcov that cannot be read."""
+    profdata = raws[0].with_suffix(".profdata")
+    try:
+        subprocess.run(
+            [str(profdata_tool), "merge", "-sparse", *map(str, raws), "-o", str(profdata)],
+            capture_output=True,
+            check=True,
+            timeout=timeout,
+        )
+        lcov = subprocess.run(
+            [str(cov_tool), "export", "-format=lcov", f"-instr-profile={profdata}", str(exe)],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=timeout,
+        )
+    finally:
+        profdata.unlink(missing_ok=True)
+    return parse_lcov(lcov.stdout, root)
 
 
 def set_of(counts: FileCounts) -> dict:

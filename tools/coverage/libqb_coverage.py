@@ -3,6 +3,7 @@
     python tools/coverage/libqb_coverage.py <records>... [--out <folder>] [--summary <file>] [--failed <suite>]...
         [--qb64 <exe>]
     python tools/coverage/libqb_coverage.py --run [--list <file>] [--qb64 <exe>]
+    python tools/coverage/libqb_coverage.py --unit [--qb64 <exe>]
 
 With --run (the `check` steps libqb-coverage and libqb-coverage-rerun), it first runs the corpus, compile
 (upstream) and verification suites whole with --libqb-coverage, one after another, into
@@ -11,6 +12,11 @@ With --list, only the programs the file names, one per line as `<suite> <program
 --list takes it), and no summary; a list with no program runs nothing. The exit status is then 1 when a suite's
 run failed, also when the report and the summary were written; the summary names the suites that failed, since
 their counts may be partial. --failed names them when the summary is written again from the records.
+
+With --unit (the `check` step libqb-unit-coverage), it runs libqb's unit tests instead (tools/libqb/unit_tests.py
+--libqb-coverage) into target/coverage/libqb-unit/, and writes the summary tests/libqb/unit-coverage.md: one row
+for each libqb file that a test program is written for, with what those programs run of it. The suites' counts
+are not in it. The exit status is 1 when a test failed.
 
 Merges the records the test runner wrote with --libqb-coverage (tools/coverage/libqb_lcov.py; OpenSpec change
 libqb-coverage, design D4). A line, branch or function counts as run when any record has it run; what a file
@@ -30,8 +36,15 @@ from pathlib import Path
 
 import libqb_lcov as lc
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "libqb"))
+import unit_tests  # pylint: disable=wrong-import-position,import-error
+
 REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "target" / "coverage" / "libqb"
+# The unit tests' report and records, apart from the suites'.
+UNIT_OUT = REPO / "target" / "coverage" / "libqb-unit"
+UNIT_SUMMARY = REPO / "tests" / "libqb" / "unit-coverage.md"
+UNIT_TESTS = REPO / "tools" / "libqb" / "unit_tests.py"
 RELEASE = REPO / "target" / "release" / ("qb64rust.exe" if sys.platform == "win32" else "qb64rust")
 RUNNER = REPO / "tools" / "legacy_tests" / "run_legacy_tests.py"
 SUMMARY = REPO / "tests" / "libqb" / "coverage.md"
@@ -119,6 +132,60 @@ def report(merged: lc.Merged, demangle=lambda names: names) -> str:
     return "\n".join(out)
 
 
+def row(name: str, f: lc.FileCounts) -> tuple[str, tuple[int, ...]]:
+    """A summary's row for one file, starting with `name`, and its six counts: run and counted lines, branches
+    and functions."""
+    names = {fn for _, fn in f.functions}
+    counts = (
+        len(f.lines_run & f.lines),
+        len(f.lines),
+        len(f.branches_run & f.branches),
+        len(f.branches),
+        len(f.functions_run & names),
+        len(names),
+    )
+    text = (
+        f"| {name} | {share(counts[0], counts[1])} | {share(counts[2], counts[3])} "
+        f"| {share(counts[4], counts[5])} |"
+    )
+    return text, counts
+
+
+def unit_summary(
+    merged: lc.Merged,
+    commit: str,
+    tested: dict[str, list[str]],
+    network: bool,
+    failed: bool = False,
+) -> str:
+    """The summary of the unit tests' coverage to commit: one row for each libqb file in `tested`, with the test
+    programs written for it. `network` says whether the network tests' loopback checks ran."""
+    loopback = (
+        "The network tests' loopback checks ran."
+        if network
+        else "The network tests' loopback checks did not run: they run only in the suites VM."
+    )
+    out = [
+        "# libqb's coverage by its unit tests",
+        "",
+        "Written by `tools\\coverage\\libqb_coverage.py --unit` from the `check` step `libqb-unit-coverage`: which",
+        "lines, branches and functions of each libqb file its unit tests run on Windows (`tests\\libqb\\README.md`).",
+        "Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not",
+        "edit by hand.",
+        "",
+        f"Commit `{commit}`; {merged.runs} test programs, {len(merged.without_counts)} of them without counts.",
+        loopback,
+        "",
+        *(["**A test failed, so the counts may be partial.**", ""] if failed else []),
+        "| File | Test programs | Lines | Branches | Functions |",
+        "|---|---|---|---|---|",
+    ]
+    for rel in sorted(tested):
+        programs = ", ".join(f"`{p}`" for p in tested[rel])
+        out.append(row(f"`{rel}` | {programs}", merged.files.get(rel, lc.FileCounts()))[0])
+    return "\n".join(out) + "\n"
+
+
 def summary(merged: lc.Merged, commit: str, failed: tuple[str, ...] = ()) -> str:
     """The summary to commit: the commit, the runs, the suites whose run failed, one row per file and the totals."""
     files = own_files(merged)
@@ -146,21 +213,9 @@ def summary(merged: lc.Merged, commit: str, failed: tuple[str, ...] = ()) -> str
     ]
     totals = [0, 0, 0, 0, 0, 0]
     for rel in sorted(files):
-        f = files[rel]
-        names = {name for _, name in f.functions}
-        counts = (
-            len(f.lines_run & f.lines),
-            len(f.lines),
-            len(f.branches_run & f.branches),
-            len(f.branches),
-            len(f.functions_run & names),
-            len(names),
-        )
+        text, counts = row(f"`{rel}`", files[rel])
         totals = [t + c for t, c in zip(totals, counts, strict=True)]
-        out.append(
-            f"| `{rel}` | {share(counts[0], counts[1])} | {share(counts[2], counts[3])} "
-            f"| {share(counts[4], counts[5])} |"
-        )
+        out.append(text)
     out.append(
         f"| all | {share(totals[0], totals[1])} | {share(totals[2], totals[3])} | {share(totals[4], totals[5])} |"
     )
@@ -245,6 +300,32 @@ def run_suites(
     return files, tuple(failed)
 
 
+def run_unit(qb64: Path) -> int:
+    """Runs libqb's unit tests with --libqb-coverage, and writes their report and their summary. The exit status
+    is 1 when a test failed or a record cannot be read."""
+    records = UNIT_OUT / "records" / "unit.txt"
+    cmd = [sys.executable, str(UNIT_TESTS), "--qb64", str(qb64), "--libqb-coverage", str(records)]
+    status = subprocess.run(cmd, cwd=REPO).returncode
+    if status == 2 or not records.is_file():
+        return 1
+    try:
+        merged = lc.read_records([records])
+    except (OSError, lc.RecordError) as e:
+        print(f"libqb_coverage: {e}", file=sys.stderr)
+        return 1
+    text = report(merged, demangler(qb64))
+    (UNIT_OUT / "report.txt").write_text(text, encoding="utf-8", newline="\n")
+    network = os.environ.get("QB64RUST_ALLOW_NETWORK") == "1"
+    UNIT_SUMMARY.write_text(
+        unit_summary(merged, commit_of(), unit_tests.tested_files(), network, status != 0),
+        encoding="utf-8",
+        newline="\n",
+    )
+    print(text.split("\n", 1)[0])
+    print(f"report: {UNIT_OUT / 'report.txt'}")
+    return 1 if status else 0
+
+
 def main() -> int:
     """Runs the suites when asked, merges the records and writes the report, and the summary when asked."""
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -272,7 +353,14 @@ def main() -> int:
         default=[],
         help="without --run: a suite whose run failed, for the summary (records of an earlier --run)",
     )
+    ap.add_argument(
+        "--unit", action="store_true", help="run libqb's unit tests with --libqb-coverage"
+    )
     args = ap.parse_args()
+    if args.unit:
+        if args.run or args.records or args.list or args.failed or args.summary:
+            ap.error("--unit takes only --qb64")
+        return run_unit(args.qb64)
     if args.run == bool(args.records) or (args.list and not args.run) or (args.failed and args.run):
         ap.error("give records files (with --failed or not), or --run (with --list or not)")
     failed: tuple[str, ...] = tuple(args.failed)

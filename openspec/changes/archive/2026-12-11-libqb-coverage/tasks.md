@@ -48,6 +48,6 @@ Standing rules: AGENTS.md. No libqb source changes, unless task 3.1 finds that w
 - [x] 3.3 Say how long the run will take, then run `check libqb-coverage --where vm`. Verify: the step passes,
   `tests\libqb\coverage.md` is written, and its numbers are read and checked against two files by hand (one
   high, one low) in the per-line report.
-- [ ] 3.4 Update `tools\coverage\README.md`, `docs\LAYOUT.md` (the new tool, the copy under `target\`, the
+- [x] 3.4 Update `tools\coverage\README.md`, `docs\LAYOUT.md` (the new tool, the copy under `target\`, the
   summary), add a `DECISIONS.md` row for the step and the committed summary, and update `STATUS.md`'s "Next".
   Verify: `just quick` in the background.

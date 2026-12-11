@@ -338,14 +338,21 @@ STEPS: tuple[Step, ...] = (
     # libqb's C++ unit tests (tests/libqb/): QB64pe's tests/c, each built with the libqb sources it tests, and the
     # tests of tests/libqb/whole/, built by the compiler against the whole libqb. About 20 s on the host; it runs
     # when libqb, the compiler or the tests change. The loopback checks of whole/network listen, so they run only
-    # in the VM: in `just full` and `just merge`, or with --where vm.
+    # in the VM: in `just full` and `just merge`, or with --where vm. The documents of tests/libqb/ are no input:
+    # the coverage steps write two of them. unit_tests.py imports libqb_lcov.py.
     Step(
         "libqb-unit",
         QUICK,
         ("python", "tools/libqb/unit_tests.py", "--qb64", EXE),
         BUILT
         + LIBQB
-        + ("tests/libqb/**", "tools/libqb/unit_tests.py", "tools/legacy_tests/press_any_key.py"),
+        + (
+            "tests/libqb/**",
+            "!tests/libqb/**/*.md",
+            "tools/libqb/unit_tests.py",
+            "tools/coverage/libqb_lcov.py",
+            "tools/legacy_tests/press_any_key.py",
+        ),
         needs=("build",),
         external=("toolchain",),
         vm=True,
@@ -895,6 +902,23 @@ STEPS += (
         outputs=("target/coverage/libqb/report.txt", "target/coverage/libqb/records"),
         vm_first=V37_LIBS,
         vm_limit_floor=2 * 3600,
+    ),
+    # What libqb's unit tests run of the files they are written for: the tests of `libqb-unit` again, built to
+    # count libqb's code, and the summary tests/libqb/unit-coverage.md. In no layer (NAMED). About a minute on the
+    # host once libqb's coverage objects are built; in the VM the network tests' loopback checks run too.
+    Step(
+        "libqb-unit-coverage",
+        NAMED,
+        ("python", "tools/coverage/libqb_coverage.py", "--unit", "--qb64", EXE),
+        _BY_NAME["libqb-unit"].inputs + ("tools/coverage/**",),
+        needs=("build",),
+        external=("toolchain",),
+        vm=True,
+        outputs=(
+            "tests/libqb/unit-coverage.md",
+            "target/coverage/libqb-unit/report.txt",
+            "target/coverage/libqb-unit/records",
+        ),
     ),
     Step(
         "builtins",

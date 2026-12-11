@@ -34,6 +34,14 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      result: say so when handing it over.
      *Why:* on 2026-12-10 Claude left `STATUS.md`'s edit until the `libqb-coverage` run ended, though only
      its numbers needed the run (user: "can't we do the docs while the tests run?").
+   - **Measure the unit tests' coverage of libqb now and then, with the short step only** (user, 2026-12-11).
+     - When a batch of new libqb unit tests is written, run `check libqb-unit-coverage` on the host. That is
+       about a minute once libqb's coverage objects are built. A batch is a new test program in
+       `tests\libqb\whole\`, or several new checks for one file. Run it also before a file of libqb moves.
+     - Report what changed in `tests\libqb\unit-coverage.md`, and hand the file over with the tests.
+     - Never start `libqb-coverage` (the three whole suites, 94 minutes in the VM) for this. Run it only
+       when the user asks.
+     - Not while `just full` or `just merge` runs (the rule above).
    - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
      whole verification family, or more than about 20 programs, by `check` or by calling
      `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so

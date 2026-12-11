@@ -829,13 +829,13 @@ int32 sndqueue_first = 0;
 int32 sndqueue_wait = -1;
 int32 sndqueue_played = 0;
 
-void call_int(int32 i);
+#include "x86-emulator.h"
 
 uint32 frame = 0;
 
 extern uint8 cmem[1114099]; // 16*65535+65535+3 (enough for highest referencable dword in conv memory)
 
-#include "libqb-cpp/x86-emulator.cpp"
+#include "libqb-cpp/display-state.cpp"
 
 int64 build_int64(uint32 val2, uint32 val1) {
     static int64 val;

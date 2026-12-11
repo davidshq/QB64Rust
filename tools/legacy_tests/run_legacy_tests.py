@@ -2154,22 +2154,10 @@ def append_libqb_counts(args, counts: Path, exe: Path, program: str, timed_out: 
     if not raws:
         why = "timeout" if timed_out else "no counts written"
     else:
-        profdata = counts.with_name(libqb_raw_stem(counts) + "merged.profdata")
         try:
-            subprocess.run(
-                [str(lc.profdata), "merge", "-sparse", *map(str, raws), "-o", str(profdata)],
-                capture_output=True,
-                check=True,
-                timeout=LIBQB_CONVERT_TIMEOUT,
+            files = libqb_lcov.counts_of_run(
+                lc.profdata, lc.cov, raws, exe, str(lc.root), LIBQB_CONVERT_TIMEOUT
             )
-            lcov = subprocess.run(
-                [str(lc.cov), "export", "-format=lcov", f"-instr-profile={profdata}", str(exe)],
-                capture_output=True,
-                text=True,
-                check=True,
-                timeout=LIBQB_CONVERT_TIMEOUT,
-            )
-            files = libqb_lcov.parse_lcov(lcov.stdout, str(lc.root))
         except subprocess.CalledProcessError as e:
             why = f"counts not read: {Path(e.cmd[0]).name} exit code {e.returncode}"
         except subprocess.TimeoutExpired as e:
@@ -2180,7 +2168,7 @@ def append_libqb_counts(args, counts: Path, exe: Path, program: str, timed_out: 
             # A tool that did not start, or a file it could not write: a record, not a lost run.
             why = f"counts not read: {e}"
         finally:
-            for p in (*raws, profdata):
+            for p in raws:
                 p.unlink(missing_ok=True)
     with COVERAGE_LOCK:
         if files is not None:

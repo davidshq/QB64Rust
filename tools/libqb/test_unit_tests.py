@@ -56,12 +56,33 @@ class WholeTest(unittest.TestCase):
             ],
         )
 
+    def test_a_coverage_build_asks_the_compiler_for_it(self):
+        """With coverage, the compiler is given --libqb-coverage."""
+        cmd = unit_tests.whole_build_command(Path("qb.exe"), "network", Path("o.exe"), True)
+        self.assertEqual(cmd[:3], ["qb.exe", "-x", "--libqb-coverage"])
+
+    def test_the_tested_files_exist(self):
+        """Each test program names a libqb file that exists; the two network programs share theirs."""
+        tested = unit_tests.tested_files()
+        for rel in tested:
+            self.assertTrue((unit_tests.REPO / "libqb" / rel).is_file(), rel)
+        self.assertEqual(tested["internal/c/libqb/src/buffer.cpp"], ["buffer"])
+        self.assertEqual(tested["internal/c/libqb-cpp/network.cpp"], ["network", "network_stub"])
+
     def test_status_0_without_the_summary_line_fails(self):
         """A whole-libqb program that ends early with status 0, printing no summary, does not pass."""
         self.assertFalse(unit_tests.passed(0, "network: with the sockets\n", whole=True))
         self.assertFalse(unit_tests.passed(0, "print_using: 9 checks, 1 failed\n", whole=True))
         self.assertTrue(unit_tests.passed(0, "x\nprint_using: 169 checks, 0 failed\n", whole=True))
         self.assertFalse(unit_tests.passed(1, "print_using: 169 checks, 0 failed\n", whole=True))
+
+    def test_a_program_libqb_ends_passes_by_its_exit_status(self):
+        """A program that tests libqb ending it passes with that exit status and no summary line, and only so."""
+        self.assertTrue(unit_tests.passed(37, "", whole=True, ends=37))
+        self.assertFalse(unit_tests.passed(0, "x: 1 checks, 0 failed\n", whole=True, ends=37))
+        self.assertFalse(unit_tests.passed(1, "", whole=True, ends=37))
+        for name in unit_tests.EXIT_STATUS:
+            self.assertIn(name, unit_tests.WHOLE_PROGRAMS)
 
     def test_a_single_file_test_needs_only_status_0(self):
         """QB64pe's harness prints no summary line of ours, so status 0 is enough for it."""
