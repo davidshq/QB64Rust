@@ -123,9 +123,11 @@ variant's functions are counted and no second export is needed; names are demang
 
 ### D5. A step on request, and a committed summary
 
-The step `libqb-coverage` runs in the suites VM (`--where vm`, as large runs do) and is in no layer. A run takes
-about as long as the three whole suites of a merge, plus D3's ten minutes, so it runs when someone wants the
-answer: before a batch of the libqb cleanup, or when unit tests are planned.
+The step `libqb-coverage` runs in the suites VM (`--where vm`, as large runs do) and is in no layer. Its first
+run, on 2026-12-10, took 94 minutes: 28 for the corpus, 11 for the upstream suite, 53 for verification, and 2
+to start the VM and copy the tree in. Each program took about 1.7 times as long as in an ordinary run, and the
+pass cache does not apply, so every program runs. So it runs when someone wants the answer: before a batch of
+the libqb cleanup, or when unit tests are planned.
 
 `tests\libqb\coverage.md` is committed so that a session can read the answer without a run. It holds only the
 summary: the commit, the number of runs and of runs without counts, and one row per file. The per-line report

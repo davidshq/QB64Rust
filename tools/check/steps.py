@@ -335,15 +335,20 @@ STEPS: tuple[Step, ...] = (
         )
         + ("!tools/**/*.md",),
     ),
-    # libqb's C++ unit tests (tests/libqb/, QB64pe's tests/c): each test program built with the libqb sources it
-    # tests and run. A few seconds; it runs when those sources or the tests change.
+    # libqb's C++ unit tests (tests/libqb/): QB64pe's tests/c, each built with the libqb sources it tests, and the
+    # tests of tests/libqb/whole/, built by the compiler against the whole libqb. About 20 s on the host; it runs
+    # when libqb, the compiler or the tests change. The loopback checks of whole/network listen, so they run only
+    # in the VM: in `just full` and `just merge`, or with --where vm.
     Step(
         "libqb-unit",
         QUICK,
         ("python", "tools/libqb/unit_tests.py", "--qb64", EXE),
-        ("tests/libqb/**", "libqb/internal/c/libqb/**", "tools/libqb/unit_tests.py"),
+        BUILT
+        + LIBQB
+        + ("tests/libqb/**", "tools/libqb/unit_tests.py", "tools/legacy_tests/press_any_key.py"),
         needs=("build",),
         external=("toolchain",),
+        vm=True,
     ),
     # Ruff's lint and format check of the repository's Python, at a pinned version, so that a new release with new
     # default rules does not fail a run by itself. `uvx` fetches that version once and keeps it in uv's cache.
@@ -852,7 +857,7 @@ STEPS += (
     ),
     # libqb's coverage (OpenSpec change libqb-coverage): the merge's three whole suites again, built against a copy
     # of libqb compiled for clang's coverage, and the report of which of libqb's own lines, branches and functions
-    # they ran. In no layer (NAMED): about as long as the merge's whole suites, so it is run when asked for.
+    # they ran. In no layer (NAMED): 94 minutes in the VM on 2026-12-10, so it is run when asked for.
     Step(
         "libqb-coverage",
         NAMED,

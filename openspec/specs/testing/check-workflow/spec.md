@@ -150,7 +150,7 @@ leaves the path as it was. It SHALL delete the files renamed before whose progra
 The tests of `check` SHALL assert the set of steps it plans for standard changes: a change of documents alone plans
 no step; a change of a suite's list or recordings plans that suite's new or changed programs only; a change under
 one crate plans the quick layer and nothing else; a change of libqb run with `--builtins` plans the programs that
-run those built-ins and the lints and Rust tests; a change to a Python tool outside `tools/check` and the folders
+run those built-ins, the lints and Rust tests, and libqb's unit tests; a change to a Python tool outside `tools/check` and the folders
 `check`'s tests read plans the Python tools' tests without `check`'s own. A change that makes any of these plan more
 SHALL fail a test.
 
@@ -234,8 +234,8 @@ step SHALL run on the host. `--where host` or `--where vm` SHALL choose the plac
 
 #### Scenario: A host-only step
 - **WHEN** `check quick --where vm` runs
-- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check`, `libqb-unit` and `ruff` run on the
-  host, and `slice` runs in the VM
+- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check` and `ruff` run on the
+  host, and `slice` and `libqb-unit` run in the VM
 
 ### Requirement: The place by default
 Without `--where`, `check quick` and a step or program named alone SHALL run on the host, and `check full` and

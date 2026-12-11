@@ -65,7 +65,7 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-coverage`, `libqb-coverage-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-unit`, `libqb-coverage`, `libqb-coverage-rerun`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
 `tools`, `tools-check`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 

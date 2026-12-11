@@ -1,5 +1,6 @@
 """Tests of unit_tests.py that need no toolchain: what each test program is built from."""
 
+import os
 import unittest
 from pathlib import Path
 
@@ -35,6 +36,60 @@ class BuildCommandTest(unittest.TestCase):
                 self.assertTrue((unit_tests.REPO / unit_tests.TESTS / f"{name}.cpp").is_file())
                 for s in sources:
                     self.assertTrue((unit_tests.REPO / s).is_file(), s)
+
+
+class WholeTest(unittest.TestCase):
+    """The test programs that link the whole libqb."""
+
+    def test_builds_the_basic_program_without_settings(self):
+        """The compiler builds the program's .bas to the given executable, ignoring any qb64rust.toml."""
+        cmd = unit_tests.whole_build_command(Path("qb.exe"), "network", Path("out/network.exe"))
+        self.assertEqual(
+            cmd,
+            [
+                "qb.exe",
+                "-x",
+                "tests/libqb/whole/network.bas",
+                "-o",
+                str(Path("out/network.exe")),
+                "--no-settings",
+            ],
+        )
+
+    def test_status_0_without_the_summary_line_fails(self):
+        """A whole-libqb program that ends early with status 0, printing no summary, does not pass."""
+        self.assertFalse(unit_tests.passed(0, "network: with the sockets\n", whole=True))
+        self.assertFalse(unit_tests.passed(0, "print_using: 9 checks, 1 failed\n", whole=True))
+        self.assertTrue(unit_tests.passed(0, "x\nprint_using: 169 checks, 0 failed\n", whole=True))
+        self.assertFalse(unit_tests.passed(1, "print_using: 169 checks, 0 failed\n", whole=True))
+
+    def test_a_single_file_test_needs_only_status_0(self):
+        """QB64pe's harness prints no summary line of ours, so status 0 is enough for it."""
+        self.assertTrue(unit_tests.passed(0, "==== Result: PASS ====\n", whole=False))
+
+    def test_runs_on_a_hidden_desktop_on_windows(self):
+        """On Windows a whole-libqb program runs through press_any_key.py on a hidden desktop, with no keys."""
+        cmd = unit_tests.run_command(Path("out/t.exe"), hidden=True)
+        if os.name == "nt":
+            self.assertEqual(cmd[1], str(unit_tests.REPO / unit_tests.PRESS_ANY_KEY))
+            self.assertEqual(cmd[2:4], ["--hidden-desktop", "--no-keys"])
+        self.assertEqual(cmd[-1], str(Path("out/t.exe").resolve()))
+        self.assertEqual(unit_tests.run_command(Path("out/t.exe"), hidden=False), [cmd[-1]])
+
+    def test_the_list_and_the_folder_agree(self):
+        """Every .bas in tests/libqb/whole/ is run, and every program run has its .bas."""
+        folder = unit_tests.REPO / unit_tests.WHOLE
+        on_disk = sorted(p.stem for p in folder.glob("*.bas"))
+        self.assertEqual(sorted(unit_tests.WHOLE_PROGRAMS), on_disk)
+
+    def test_each_program_declares_a_header_that_exists(self):
+        """Each program's DECLARE LIBRARY names a header beside it."""
+        folder = unit_tests.REPO / unit_tests.WHOLE
+        for name in unit_tests.WHOLE_PROGRAMS:
+            with self.subTest(name=name):
+                text = (folder / f"{name}.bas").read_text()
+                header = text.split('DECLARE LIBRARY "', 1)[1].split('"', 1)[0]
+                self.assertTrue((folder / f"{header}.h").is_file(), header)
 
 
 if __name__ == "__main__":

@@ -415,6 +415,7 @@ class Cost(unittest.TestCase):
             self.repo.planned(builtins=("SOUND",)),
             {
                 "nextest": None,
+                "libqb-unit": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],
                 "verification": ["v3"],
@@ -1517,6 +1518,7 @@ class VmSteps(unittest.TestCase):
                 "verification-whole",
                 "wasm-verification",
                 "wasm-rerun",
+                "libqb-unit",
                 "libqb-coverage",
                 "libqb-coverage-rerun",
             },
@@ -1768,11 +1770,12 @@ class VmPlace(unittest.TestCase):
         self.assertEqual({p.step.name: p.inputs.fingerprint for p in hosted.run}, before)
         self.assertTrue(all(p.where == check.HOST for p in hosted.run))
 
-    def test_quick_where_vm_puts_only_the_slice_in_the_vm(self):
-        """Quick where vm puts only the slice in the vm."""
+    def test_quick_where_vm_puts_only_the_slice_and_libqb_unit_in_the_vm(self):
+        """Quick where vm puts only the slice and libqb's unit tests in the vm."""
         plan = check.make_plan(self.repo.root, QUICK, where=check.VM)
         got = {p.step.name: p.where for p in plan.run}
         self.assertEqual(got.pop("slice"), check.VM)
+        self.assertEqual(got.pop("libqb-unit"), check.VM)
         self.assertTrue(
             {"fmt", "build", "clippy", "nextest", "lists", "doc", "tools", "tools-check"}
             <= set(got)

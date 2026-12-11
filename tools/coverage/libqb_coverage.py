@@ -124,7 +124,10 @@ def summary(merged: lc.Merged, commit: str, failed: tuple[str, ...] = ()) -> str
     files = own_files(merged)
     # A suite that failed may have stopped short, so its counts may be partial: the summary says so.
     failed_line = (
-        [f"**The run of these suites failed, so their counts may be partial: {', '.join(failed)}.**", ""]
+        [
+            f"**The run of these suites failed, so their counts may be partial: {', '.join(failed)}.**",
+            "",
+        ]
         if failed
         else []
     )

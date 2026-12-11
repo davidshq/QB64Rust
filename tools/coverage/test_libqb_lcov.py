@@ -147,7 +147,9 @@ class RecordTest(unittest.TestCase):
         in_order = lc.merge(lines_of(first, second))
         reversed_ = lc.merge(lines_of(second, first))
         self.assertEqual(in_order.files, reversed_.files)
-        self.assertEqual(reversed_.files["internal/c/libqb-cpp/print-using.cpp"].lines_run, {1, 2, 3})
+        self.assertEqual(
+            reversed_.files["internal/c/libqb-cpp/print-using.cpp"].lines_run, {1, 2, 3}
+        )
 
     def test_a_set_in_no_record(self):
         """A record that names a set no record holds cannot be read."""

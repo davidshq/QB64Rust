@@ -7,10 +7,11 @@
 |---|---|
 | `test.h`, `test.cpp` | The test harness |
 | `buffer.cpp` | The tests of libqb's `buffer.cpp` |
+| `whole\` | Tests that link the whole libqb, built by the compiler as BASIC programs: `PRINT USING`, the x86 emulator, the network code (`whole\README.md`) |
 
 ## Source and license
 
-These files are QB64pe's `tests/c` at commit `16f629784e` (`github.com/QB64-Phoenix-Edition/QB64pe`), the same
+`test.h`, `test.cpp` and `buffer.cpp` are QB64pe's `tests/c` at commit `16f629784e` (`github.com/QB64-Phoenix-Edition/QB64pe`), the same
 commit `libqb\` began from (`libqb\SOURCE.md`). They were taken on 2026-12-10 unchanged. They are under QB64pe's MIT
 license; its notice is `libqb\licenses\license_qb64.txt`.
 

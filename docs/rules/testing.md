@@ -20,6 +20,20 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      it has not run, and run it when the merge has ended.
      *Why:* on 2026-12-09 two runs of `just quick` beside a merge doubled `verification-whole` (1,421 s to
      2,870 s) and failed it and `community` on timeouts.
+   - **A run does not stop the work beside it**. While a run goes on, keep working: documents, records, the
+     next task's code and its `cargo test -p`. Wait only for two things:
+     - **What reads the result**: the numbers the run reports, a task's "Verify", and the host runs that the
+       rule above on `just full` and `just merge` holds back.
+     - **The files a run still reads or writes.** A run on the host (`just quick`, `cargo test`) reads the
+       working tree as it goes, so do not edit the files it builds or reads until it ends, and start no
+       cargo build beside it. Other files are free. A run in the suites VM reads its own copy of the tree
+       once "the tree copied in" is logged, but copies its outputs back when it ends (`outputs` in
+       `tools\check\steps.py`): only those files wait. A run in a worktree never touches this checkout.
+
+     Say which steps wait on the run and why. A file edited after the run read it is not covered by its
+     result: say so when handing it over.
+     *Why:* on 2026-12-10 Claude left `STATUS.md`'s edit until the `libqb-coverage` run ended, though only
+     its numbers needed the run (user: "can't we do the docs while the tests run?").
    - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
      whole verification family, or more than about 20 programs, by `check` or by calling
      `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so

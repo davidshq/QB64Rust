@@ -58,7 +58,7 @@ None.
   `tools\check\test_check.py`.
 - **Documents:** `tools\coverage\README.md`, `tools\check\README.md`, `docs\LAYOUT.md`, `crates\README.md`
   (the option, in the test commands), and the new `tests\libqb\coverage.md`.
-- **Machine time:** one run of the step is the three whole suites of a merge plus about 1 second per run to
-  turn its counts into a record, in the VM. It runs only when asked.
+- **Machine time:** one run of the step is the three whole suites, every program run, in the VM: 94 minutes
+  on 2026-12-10. It runs only when asked.
 - No change to programs, to the generated C++ or to the language reference: the coverage build is a test
   tool, and no BASIC word changes.
