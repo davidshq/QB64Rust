@@ -742,6 +742,16 @@ icon, of a library file or of a header a block names, SHALL NOT share a cached e
   so a change to one of these objects leaves its pass key as it was. File `GET` and `PUT` (`GET #`, `PUT #`)
   need none of them. A program that uses the printer links `putimage.o` too, since `_PRINTIMAGE` calls it
 
+#### Scenario: More parts the old compiler links into every program
+- **WHEN** a program has a `_MAPTRIANGLE`, a `_DEPTHBUFFER` or an HSB color function (`_HSB32`, `_HSBA32`,
+  `_HUE32`, `_SATURATION32`, `_BRIGHTNESS32`); an `_ARRAYCOPY`; a conversion between a number and its bytes
+  (`MKI$`, `MKL$`, `MKS$`, `MKD$`, `_MK$`, `CVI`, `CVL`, `CVS`, `CVD`, `_CV`, `MKSMBF$`, `MKDMBF$`, `CVSMBF`,
+  `CVDMBF`); a `HEX$`, `OCT$` or `_BIN$`; a `_TOSTR$`; or an `ENVIRON`, `ENVIRON$` or `_ENVIRONCOUNT`
+- **THEN** it is built with `DEP_GRAPHICS=y`, `DEP_ARRAY_COPY=y`, `DEP_MK_CV=y`, `DEP_HEX_OCT_BIN=y`,
+  `DEP_TOSTR=y` or `DEP_ENVIRON=y`, after the flags of the scenario above, and links `graphics.o`,
+  `array-copy.o`, `qbs_mk_cv.o`, `hexoctbin.o`, `qbs__tostr.o` or `environ.o`; a program without them links none
+  of them. `buffer.o` is linked only with `DEP_HTTP=y`, since only `qb_http.o` uses it
+
 #### Scenario: An icon in the executable
 - **WHEN** a program with `$EXEICON:'./game.ico'` is built
 - **THEN** the executable holds the images of `game.ico` as its icon resource, as the old compiler's does

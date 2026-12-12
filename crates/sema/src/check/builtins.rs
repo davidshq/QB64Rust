@@ -132,6 +132,11 @@ impl Checker<'_> {
             | Rule::Rotate => {}
         }
         self.runtime_part(s.id, name, span)?;
+        // The code generator calls `hexoctbin.cpp`'s `func_hex`, `func_oct` and `func__bin` itself, not through the
+        // table's callname.
+        if let Rule::Radix(_) = s.rule {
+            self.settings.runtime_parts.insert(crate::RuntimePart::HexOctBin);
+        }
         if matches!(name, "_COMPILEDATE$" | "_COMPILETIME$") {
             self.settings.compile_stamp = true;
         }

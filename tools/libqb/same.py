@@ -33,7 +33,8 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 PROGRAM = Path("tests/corpus/slice/s01_literals.bas")
 # The features a program can ask for (crates/driver/src/build.rs, make_flags), all on; not those that need files a
-# program writes (DEP_ICON_RC, DEP_EMBED), nor DEP_CONSOLE_ONLY, which takes the window's code out.
+# program writes (DEP_ICON_RC, DEP_EMBED), nor DEP_CONSOLE_ONLY, which takes the window's code out. Every flag of
+# the driver's OWN_PARTS is here (test_same.py checks it).
 FEATURES = [
     "DEP_GL=y",
     "DEP_IMAGE_CODEC=y",
@@ -53,6 +54,12 @@ FEATURES = [
     "DEP_GRAPHICS_GET_PUT=y",
     "DEP_PUTIMAGE=y",
     "DEP_COLORS=y",
+    "DEP_GRAPHICS=y",
+    "DEP_ARRAY_COPY=y",
+    "DEP_MK_CV=y",
+    "DEP_HEX_OCT_BIN=y",
+    "DEP_TOSTR=y",
+    "DEP_ENVIRON=y",
 ]
 FIXED = ["-E", "-P", "-D__LINE__=0", '-D__FILE__="libqb"', "-Wno-builtin-macro-redefined"]
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".m", ".mm")

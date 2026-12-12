@@ -30,8 +30,8 @@ How an item is built and removed:
   run `tools\reference\shift_citations.py` before the commit: it compares with `HEAD` and moves the
   citations by the lines that changed above them (written at the user's request, 2026-12-11). A file not
   yet covered gets its tests in `tests\libqb\whole\` before it moves. A unit that only some programs use is
-  linked only into them, by a flag of its own (`DEP_PRINT_USING`, `DEP_CALL_ABSOLUTE`, `DEP_DRAW`, `DEP_GRAPHICS_GET_PUT`,
-  `DEP_PUTIMAGE`, `DEP_COLORS`, as `DEP_SOCKETS`), so
+  linked only into them, by a flag of its own (the driver's `OWN_PARTS`: `DEP_PRINT_USING`, `DEP_DRAW`,
+  `DEP_COLORS`, `DEP_HEX_OCT_BIN` and eight more, as `DEP_SOCKETS`), so
   that a change to it leaves the other programs' pass keys as they were. The move and the flag are made in
   one change, so that the pass keys change once (user, 2026-12-12). A file gets a flag only
   where nothing every program links calls it: search libqb for callers of each of its functions. Then move the 30 lines that test a `DEPENDENCY_*` flag out of the rest, so that most of libqb

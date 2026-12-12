@@ -1,9 +1,6 @@
 
 libqb-objs-y += $(PATH_LIBQB)/src/threading.o
-libqb-objs-y += $(PATH_LIBQB)/src/array-copy.o
-libqb-objs-y += $(PATH_LIBQB)/src/buffer.o
 libqb-objs-y += $(PATH_LIBQB)/src/command.o
-libqb-objs-y += $(PATH_LIBQB)/src/environ.o
 libqb-objs-y += $(PATH_LIBQB)/src/file-fields.o
 libqb-objs-y += $(PATH_LIBQB)/src/filepath.o
 libqb-objs-y += $(PATH_LIBQB)/src/filesystem.o
@@ -11,7 +8,6 @@ libqb-objs-y += $(PATH_LIBQB)/src/datetime.o
 libqb-objs-y += $(PATH_LIBQB)/src/error_handle.o
 libqb-objs-y += $(PATH_LIBQB)/src/gfs.o
 libqb-objs-y += $(PATH_LIBQB)/src/qblist.o
-libqb-objs-y += $(PATH_LIBQB)/src/hexoctbin.o
 libqb-objs-y += $(PATH_LIBQB)/src/keyboard.o
 libqb-objs-y += $(PATH_LIBQB)/src/mouse.o
 libqb-objs-y += $(PATH_LIBQB)/src/console.o
@@ -20,25 +16,30 @@ libqb-objs-y += $(PATH_LIBQB)/src/memblock.o
 libqb-objs-y += $(PATH_LIBQB)/src/shell.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs_str.o
-libqb-objs-y += $(PATH_LIBQB)/src/qbs__tostr.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs_cmem.o
-libqb-objs-y += $(PATH_LIBQB)/src/qbs_mk_cv.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs_val.o
 libqb-objs-y += $(PATH_LIBQB)/src/string_functions.o
 libqb-objs-y += $(PATH_LIBQB)/src/qb64rust-utf8.o
 # Linked only into a program that uses them (QB64Rust), so that a change to one keeps the pass key of every other
-# program: the x86 emulator for CALL ABSOLUTE, PRINT USING, DRAW, graphics GET and PUT, and the color functions
-# (_RGB, _RED, ...). Nothing in the rest of libqb calls any of them.
+# program: the x86 emulator for CALL ABSOLUTE, PRINT USING, DRAW, graphics GET and PUT, the color functions
+# (_RGB, _RED, ...), _MAPTRIANGLE with the HSB functions, array copy, MKI$ and CVI and their family, HEX$ and its
+# family, _TOSTR$ and ENVIRON. Nothing in the rest of libqb calls any of them. The driver's OWN_PARTS
+# (crates\driver\src\build.rs) names each flag.
 libqb-objs-$(DEP_CALL_ABSOLUTE) += $(PATH_LIBQB)/src/x86-emulator.o
 libqb-objs-$(DEP_PRINT_USING) += $(PATH_LIBQB)/src/print-using.o
 libqb-objs-$(DEP_DRAW) += $(PATH_LIBQB)/src/draw.o
 libqb-objs-$(DEP_GRAPHICS_GET_PUT) += $(PATH_LIBQB)/src/graphics-get-put.o
 libqb-objs-$(DEP_COLORS) += $(PATH_LIBQB)/src/colors.o
+libqb-objs-$(DEP_GRAPHICS) += $(PATH_LIBQB)/src/graphics.o
+libqb-objs-$(DEP_ARRAY_COPY) += $(PATH_LIBQB)/src/array-copy.o
+libqb-objs-$(DEP_MK_CV) += $(PATH_LIBQB)/src/qbs_mk_cv.o
+libqb-objs-$(DEP_HEX_OCT_BIN) += $(PATH_LIBQB)/src/hexoctbin.o
+libqb-objs-$(DEP_TOSTR) += $(PATH_LIBQB)/src/qbs__tostr.o
+libqb-objs-$(DEP_ENVIRON) += $(PATH_LIBQB)/src/environ.o
 # _PUTIMAGE, which the printer's _PRINTIMAGE calls too.
 ifneq ($(filter y,$(DEP_PUTIMAGE) $(DEP_PRINTER)),)
 libqb-objs-y += $(PATH_LIBQB)/src/putimage.o
 endif
-libqb-objs-y += $(PATH_LIBQB)/src/graphics.o
 libqb-objs-y += $(PATH_LIBQB)/src/images.o
 libqb-objs-y += $(PATH_LIBQB)/src/fonts.o
 libqb-objs-y += $(PATH_LIBQB)/src/image-api.o
@@ -68,6 +69,8 @@ libqb-objs-$(win) += $(PATH_LIBQB)/src/logging/mingw/symbol.o
 libqb-objs-$(unix) += $(PATH_LIBQB)/src/logging/unix/symbol.o
 
 libqb-objs-$(DEP_HTTP) += $(PATH_LIBQB)/src/qb_http.o
+# The byte buffer, which only qb_http.o uses (QB64Rust).
+libqb-objs-$(DEP_HTTP) += $(PATH_LIBQB)/src/buffer.o
 libqb-objs-y$(DEP_HTTP) += $(PATH_LIBQB)/src/qb_http-stub.o
 
 # The network code is one source built two ways: with the sockets for a program that uses a network word, and

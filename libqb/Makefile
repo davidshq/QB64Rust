@@ -347,13 +347,13 @@ else
 	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
+# QB64Rust: DEPENDENCY_IMAGE_CODEC and DEPENDENCY_SOCKETS name no variant of libqb.cpp's object, since nothing
+# libqb.cpp compiles tests them (the image codecs are in image.a, the network code in network.o). libqb.cpp must not
+# test them again: its object is built once per name, so a test would take the flag of the first program built.
 ifneq ($(filter y,$(DEP_SCREENIMAGE) $(DEP_IMAGE_CODEC)),)
 	CXXFLAGS += -DDEPENDENCY_IMAGE_CODEC
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 
 	LICENSE_IN_USE += stb_image nanosvg qoi stb_image_write hqx mmpx sxbr
-else
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_CONSOLE_ONLY)),)
@@ -365,10 +365,8 @@ endif
 
 ifneq ($(filter y,$(DEP_SOCKETS)),)
 	CXXFLAGS += -DDEPENDENCY_SOCKETS
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 else
 	CXXFLAGS += -DDEPENDENCY_NO_SOCKETS
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_PRINTER)),)

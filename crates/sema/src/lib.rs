@@ -2361,6 +2361,23 @@ pub enum RuntimePart {
     /// `_RGB`, `_RGBA`, `_ALPHA`, `_RED`, `_GREEN` and `_BLUE` (`colors.cpp`), linked only when a program has one,
     /// as [`RuntimePart::PrintUsing`] is. `_RGB32` is inline in `graphics.h` and needs no part.
     Colors,
+    /// `_MAPTRIANGLE`, `_DEPTHBUFFER` and the HSB color functions (`_HSB32`, `_HUE32`, ...; `graphics.cpp`),
+    /// linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Graphics,
+    /// Copying a whole array or a range of one (`ArrayCopy`; `array-copy.cpp`), linked only when a program has
+    /// one, as [`RuntimePart::PrintUsing`] is.
+    ArrayCopy,
+    /// The bytes of a number as a string and back (`MKI$`, `CVI`, `_MK$`, `_CV`, `MKSMBF$`, ...;
+    /// `qbs_mk_cv.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    NumberBytes,
+    /// `HEX$`, `OCT$` and `_BIN$` (`hexoctbin.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is.
+    HexOctBin,
+    /// `_TOSTR$` (`qbs__tostr.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    ToStr,
+    /// `ENVIRON`, `ENVIRON$` and `_ENVIRONCOUNT` (`environ.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is.
+    Environ,
 }
 
 impl RuntimePart {
@@ -2374,6 +2391,11 @@ impl RuntimePart {
             "func__rgb" | "func__rgba" | "func__alpha" | "func__red" | "func__green" | "func__blue" => {
                 Some(RuntimePart::Colors)
             }
+            "sub__maptriangle" | "sub__depthbuffer" | "func__hsb32" | "func__hsba32" | "func__hue32"
+            | "func__sat32" | "func__bri32" => Some(RuntimePart::Graphics),
+            "func_mksmbf" | "func_mkdmbf" | "func_cvsmbf" | "func_cvdmbf" => Some(RuntimePart::NumberBytes),
+            "qbs__tostr" => Some(RuntimePart::ToStr),
+            "func_environ" | "sub_environ" | "func__environcount" => Some(RuntimePart::Environ),
             _ => None,
         }
     }

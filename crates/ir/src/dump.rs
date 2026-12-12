@@ -66,6 +66,12 @@ fn settings(s: &Settings) -> String {
                 RuntimePart::GraphicsGetPut => "graphics get put",
                 RuntimePart::PutImage => "putimage",
                 RuntimePart::Colors => "colors",
+                RuntimePart::Graphics => "graphics",
+                RuntimePart::ArrayCopy => "array copy",
+                RuntimePart::NumberBytes => "number bytes",
+                RuntimePart::HexOctBin => "hex oct bin",
+                RuntimePart::ToStr => "tostr",
+                RuntimePart::Environ => "environ",
             })
             .collect();
         parts.push(format!("runtime parts: {}", names.join(", ")));

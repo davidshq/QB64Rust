@@ -5,6 +5,7 @@ g++ on PATH. Without one they are skipped, but for the test of a missing toolcha
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -168,6 +169,19 @@ class Same(unittest.TestCase):
         if os.name != "nt":
             self.skipTest("the toolchain folder is read on Windows only")
         self.assertEqual(self.run_same(Path(self.tmp.name) / "none")[0], 2)
+
+
+class Features(unittest.TestCase):
+    """same.py's list of features against the driver's."""
+
+    def test_every_flag_of_own_parts_is_a_feature(self):
+        """Each flag of the driver's OWN_PARTS is in FEATURES, so that same.py builds every part of libqb."""
+        text = (same.REPO / "crates" / "driver" / "src" / "build.rs").read_text(encoding="utf-8")
+        table = re.search(r"pub const OWN_PARTS\b.*?\n\};", text, re.DOTALL)
+        self.assertIsNotNone(table, "OWN_PARTS in crates/driver/src/build.rs")
+        flags = re.findall(r'"(DEP_[A-Z0-9_]+=y)"', table.group(0))
+        self.assertTrue(flags, "no flags read from OWN_PARTS")
+        self.assertEqual([f for f in flags if f not in same.FEATURES], [])
 
 
 class MissingToolchain(unittest.TestCase):

@@ -48,7 +48,7 @@ These are compile errors:
 
 On Linux the program compiles and runs, but the executable carries no version information. libqb's `Makefile`
 links it into the executable only on Windows. QB64pe's Linux build does the same.
-<!-- src: read: libqb\Makefile:389-393 -->
+<!-- src: read: libqb\Makefile:387-391 -->
 
 ## Availability
 

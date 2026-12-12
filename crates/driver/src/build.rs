@@ -441,26 +441,35 @@ pub fn make_flags(s: &qb64rust_ir::Settings) -> Vec<&'static str> {
         flags.push("DEP_AUDIO_MINIAUDIO=y");
     }
     // Ours, after the old compiler's: the parts it links into every program.
-    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::PrintUsing) {
-        flags.push("DEP_PRINT_USING=y");
-    }
-    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::CallAbsolute) {
-        flags.push("DEP_CALL_ABSOLUTE=y");
-    }
-    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::Draw) {
-        flags.push("DEP_DRAW=y");
-    }
-    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::GraphicsGetPut) {
-        flags.push("DEP_GRAPHICS_GET_PUT=y");
-    }
-    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::PutImage) {
-        flags.push("DEP_PUTIMAGE=y");
-    }
-    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::Colors) {
-        flags.push("DEP_COLORS=y");
+    for (part, flag) in OWN_PARTS {
+        if s.runtime_parts.contains(&part) {
+            flags.push(flag);
+        }
     }
     flags
 }
+
+/// The parts of libqb that the old compiler links into every program and a build here links only into a program
+/// that uses them, each with its make flag, in the order the flags are passed. `libqb\internal\c\libqb\build.mk`
+/// links each part's object only with its flag, so that a change to it leaves the other programs' pass keys as they
+/// were.
+pub const OWN_PARTS: [(qb64rust_ir::RuntimePart, &str); 12] = {
+    use qb64rust_ir::RuntimePart as P;
+    [
+        (P::PrintUsing, "DEP_PRINT_USING=y"),
+        (P::CallAbsolute, "DEP_CALL_ABSOLUTE=y"),
+        (P::Draw, "DEP_DRAW=y"),
+        (P::GraphicsGetPut, "DEP_GRAPHICS_GET_PUT=y"),
+        (P::PutImage, "DEP_PUTIMAGE=y"),
+        (P::Colors, "DEP_COLORS=y"),
+        (P::Graphics, "DEP_GRAPHICS=y"),
+        (P::ArrayCopy, "DEP_ARRAY_COPY=y"),
+        (P::NumberBytes, "DEP_MK_CV=y"),
+        (P::HexOctBin, "DEP_HEX_OCT_BIN=y"),
+        (P::ToStr, "DEP_TOSTR=y"),
+        (P::Environ, "DEP_ENVIRON=y"),
+    ]
+};
 
 /// What the `-f:` settings and the program ask of a build.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -3323,7 +3332,7 @@ mod tests {
 
     /// The device-input part stands after `DEP_FONT=y` and before `DEP_ZLIB=y`, as the old compiler orders them
     /// (`qb64pe.bas` 13714; design D4 of `m4-devices-continue-paths`). Its build of `console_only/devices` links
-    /// the same libqb variant (`libqb_make_00100001.o`) and `game_controller.a`.
+    /// the same libqb variant (`libqb_make_010001.o`) and `game_controller.a`.
     #[test]
     fn make_flags_of_the_device_input_part() {
         use qb64rust_ir::RuntimePart::{DataProcessing, DeviceInput, Font};
@@ -3338,9 +3347,8 @@ mod tests {
         assert_eq!(make_flags(&s), ["DEP_FONT=y", "DEP_DEVICEINPUT=y", "DEP_ZLIB=y"]);
     }
 
-    /// `PRINT USING`, the x86 emulator, `DRAW`, graphics `GET` and `PUT`, `_PUTIMAGE` and the color functions are
-    /// ours to leave out, so their flags
-    /// stand after all of the old compiler's; a program without them asks for none.
+    /// The parts of [`OWN_PARTS`] (`PRINT USING`, the x86 emulator, `DRAW`, ...) are ours to leave out, so their
+    /// flags stand after all of the old compiler's, in that table's order; a program without them asks for none.
     #[test]
     fn make_flags_of_print_using_and_call_absolute() {
         use qb64rust_ir::RuntimePart::{Audio, CallAbsolute, Colors, Draw, GraphicsGetPut, PrintUsing, PutImage};
@@ -3356,6 +3364,22 @@ mod tests {
         let mut s = program_settings(false, true, false);
         s.runtime_parts.extend([GraphicsGetPut, Draw]);
         assert_eq!(make_flags(&s), ["DEP_DRAW=y", "DEP_GRAPHICS_GET_PUT=y"]);
+        use qb64rust_ir::RuntimePart::{ArrayCopy, Environ, Graphics, HexOctBin, NumberBytes, ToStr};
+        let mut s = program_settings(false, true, false);
+        s.runtime_parts
+            .extend([Environ, ToStr, HexOctBin, NumberBytes, ArrayCopy, Graphics, Colors]);
+        assert_eq!(
+            make_flags(&s),
+            [
+                "DEP_COLORS=y",
+                "DEP_GRAPHICS=y",
+                "DEP_ARRAY_COPY=y",
+                "DEP_MK_CV=y",
+                "DEP_HEX_OCT_BIN=y",
+                "DEP_TOSTR=y",
+                "DEP_ENVIRON=y"
+            ]
+        );
         let mut s = program_settings(true, false, false);
         s.runtime_parts.insert(PrintUsing);
         assert_eq!(

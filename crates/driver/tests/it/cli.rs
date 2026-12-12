@@ -3313,6 +3313,97 @@ fn only_used_embedded_files_are_built_in() {
     assert_eq!(stdout(&ran).replace("\r\n", "\n"), "none\n");
 }
 
+/// Each part of libqb that a program links only when it uses it (`OWN_PARTS`) holds exactly the built-ins whose
+/// C entry point asks for it: every built-in of the table whose callname the part's object defines maps to that
+/// part (`RuntimePart::of_callname`), and every callname that maps to a part is defined in its object. Otherwise a
+/// program using only that built-in would not link. One program asks for every part, so that `make` builds each
+/// part's object; it is built, not run. The object of each flag is read from `build.mk`.
+#[test]
+fn own_parts_hold_the_builtins_that_ask_for_them() {
+    use qb64rust_driver::build::OWN_PARTS;
+    let d = scratch("own-parts");
+    std::fs::write(
+        d.join("p.bas"),
+        "$CONSOLE:ONLY\nDIM a(0) AS INTEGER, b(0) AS INTEGER\nIF 0 THEN CALL ABSOLUTE(0)\n\
+         IF 0 THEN PRINT USING \"#\"; 0\nIF 0 THEN DRAW \"\"\nIF 0 THEN GET (0, 0)-(0, 0), a()\nIF 0 THEN _PUTIMAGE\n\
+         IF 0 THEN c~& = _RGB(0, 0, 0)\nIF 0 THEN c~& = _HSB32(0, 0, 0)\nIF 0 THEN _ARRAYCOPY a() TO b()\n\
+         IF 0 THEN s$ = MKI$(0)\nIF 0 THEN s$ = HEX$(a(0))\nIF 0 THEN s$ = _TOSTR$(0)\n\
+         IF 0 THEN s$ = ENVIRON$(\"A\")\nSYSTEM\n",
+    )
+    .unwrap();
+    // The program asks for every part and no other, so that each object read below is this build's, not one an
+    // earlier build left behind.
+    let o = qb64rust(&d, &["p.bas", "--dump", "ir"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let dump = stdout(&o);
+    let parts = dump
+        .lines()
+        .find_map(|l| l.split_once("runtime parts: ").map(|(_, p)| p.split(", ").count()))
+        .unwrap_or(0);
+    assert_eq!(
+        parts,
+        OWN_PARTS.len(),
+        "the program's parts: {}",
+        dump.lines().next().unwrap_or("")
+    );
+    let exe = d.join(default_exe("p"));
+    let o = qb64rust_build(&d, &["-q", "-c", "p.bas", "-o", exe.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let src = support::repo().join("libqb/internal/c/libqb");
+    #[expect(clippy::disallowed_methods, reason = "a makefile of this repo, read as text")]
+    let mk = std::fs::read_to_string(src.join("build.mk")).unwrap();
+    let lines: Vec<&str> = mk.lines().collect();
+    let nm = support::toolchain("nm.exe");
+    let mut objects = Vec::new();
+    for (part, flag) in OWN_PARTS {
+        let name = flag.trim_end_matches("=y");
+        let var = format!("$({name})");
+        // The object is named on the line that tests the flag or on the next one.
+        let object = lines
+            .iter()
+            .position(|l| l.contains(&var))
+            .and_then(|i| {
+                lines[i..(i + 2).min(lines.len())].iter().find_map(|l| {
+                    let at = l.find("/src/")? + "/src/".len();
+                    let len = l[at..].find(".o")?;
+                    Some(l[at..at + len].to_string())
+                })
+            })
+            .unwrap_or_else(|| panic!("no object of {name} in build.mk"));
+        let path = src.join("src").join(format!("{object}.o"));
+        let out = run(
+            Command::new(&nm).args(["-C", "-g", "--defined-only"]).arg(&path),
+            None,
+            COMPILER_LIMIT,
+            "nm",
+        );
+        assert!(out.status.success(), "nm {}: {}", path.display(), stdout(&out));
+        // `<address> <type> <name>(<parameters>)`: the name before its parameters and template arguments.
+        let names: std::collections::BTreeSet<String> = stdout(&out)
+            .lines()
+            .filter_map(|l| l.splitn(3, ' ').nth(2))
+            .map(|n| n.split(['(', '<']).next().unwrap_or(n).trim().to_string())
+            .collect();
+        objects.push((part, object, names));
+    }
+    for b in qb64rust_builtins::BUILTINS {
+        let mapped = qb64rust_ir::RuntimePart::of_callname(b.callname);
+        for (part, object, names) in &objects {
+            if names.contains(b.callname) {
+                assert_eq!(mapped, Some(*part), "`{}` ({}) is in {object}.o", b.name, b.callname);
+            }
+            if mapped == Some(*part) {
+                assert!(
+                    names.contains(b.callname),
+                    "`{}` ({}) is not in {object}.o",
+                    b.name,
+                    b.callname
+                );
+            }
+        }
+    }
+}
+
 /// Spec `language/console-and-window`, "Errors of $EXEICON", scenario "A missing file": an error at the line for
 /// every command that reports diagnostics, naming the file as written; no executable and nothing built.
 #[test]
