@@ -20,6 +20,8 @@ extern int32_t screen_hide;
 
 void window_update_for_frame(int32_t frame_width, int32_t frame_height);
 void window_update_environment_size();
+// QB64Rust: sub_end's step for a program's screen at END: a console program hides it (libqb-flags-out, D6).
+void window_end_program_screen();
 void GLUT_RESIZE_FUNC(int width, int height);
 void GLUT_DROPFILES_FUNC(int count, const char *paths[]);
 

@@ -70,6 +70,11 @@ void window_update_environment_size() {
     environment__window_height = display_y;
 }
 
+// QB64Rust: what sub_end's #ifdef DEPENDENCY_CONSOLE_ONLY did (libqb-flags-out, D6).
+void window_end_program_screen() {
+    screen_hide = 1;
+}
+
 void sub__fullscreen(int32_t method, int32_t passed) {
     int32_t x = 0;
     if (method == 0)

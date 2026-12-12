@@ -1,9 +1,7 @@
 void GLUT_IDLE_FUNC() {
 #ifdef QB64_MACOSX
-#    ifdef DEPENDENCY_DEVICEINPUT
     // must be in same thread as GLUT for OSX
     QB64_GAMEPAD_POLL();
-#    endif
 #endif
 
 #ifdef QB64_GUI
@@ -116,9 +114,7 @@ void sub__glrender(int32 method) {
 
 // displaycall is the window of time to update our display
 
-#    ifdef DEPENDENCY_GL
-extern void SUB__GL();
-#    endif
+#    include "qb64rust-sub-gl.h" // whether the program has SUB _GL, from qbx.cpp (QB64Rust)
 
 #    define GL_BGR 0x80E0
 #    define GL_BGRA 0x80E1
@@ -1240,10 +1236,10 @@ void GLUT_DISPLAY_REQUEST() {
         if (i == last_i) {
             if (full_screen_set == -1) {    // no pending full-screen changes
                 if (os_resize_event == 0) { // no resize events
-#    ifndef DEPENDENCY_GL // we aren't using SUB _GL
-                    in_GLUT_DISPLAY_REQUEST = 0;
-                    return;
-#    endif
+                    if (!qb64rust_has_sub_gl) { // we aren't using SUB _GL
+                        in_GLUT_DISPLAY_REQUEST = 0;
+                        return;
+                    }
                     if (displayorder_glrender == 0) {
                         in_GLUT_DISPLAY_REQUEST = 0;
                         return;
@@ -1290,8 +1286,7 @@ void GLUT_DISPLAY_REQUEST() {
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         } else {
 
-            if (level == displayorder_glrender) {
-#    ifdef DEPENDENCY_GL
+            if (level == displayorder_glrender && qb64rust_has_sub_gl) {
 
                 set_view(VIEW_MODE__RESET);
 
@@ -1309,12 +1304,11 @@ void GLUT_DISPLAY_REQUEST() {
                     Sleep(0);
                 }
                 sub_gl_called = 1;
-                SUB__GL();
+                qb64rust_call_sub_gl();
                 sub_gl_called = 0;
             abort_gl:;
                 display_lock_released = display_lock_confirmed;
 
-#    endif // DEPENDENCY_GL
             } // level==displayorder_glrender
 
             if (level == displayorder_screen) { // defaults to 1

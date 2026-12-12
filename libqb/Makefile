@@ -421,6 +421,8 @@ ifneq ($(filter y,$(DEP_DEVICEINPUT)),)
 
 	LICENSE_IN_USE += libstem_gamepad
 else
+	EXE_LIBS += $(QB_DEVICE_INPUT_STUB_OBJS)
+
 	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 

@@ -379,12 +379,10 @@ extern std::atomic<uint8> close_program;
 extern std::atomic<uint8> suspend_program;
 extern std::atomic<uint8> stop_program;
 
-#ifdef DEPENDENCY_GL
+// Without a SUB _GL nothing raises display_lock_request, so the count is read nowhere (QB64Rust).
 static std::atomic<int32> display_lock_modal_count{0};
-#endif
 
 void gui_modal_lock_begin() {
-#ifdef DEPENDENCY_GL
     display_lock_modal_count.fetch_add(1, std::memory_order_acq_rel);
 
     // If the render thread is already waiting for the QB thread to acknowledge
@@ -393,11 +391,9 @@ void gui_modal_lock_begin() {
     // this acknowledgement.
     if (display_lock_request > display_lock_confirmed)
         display_lock_confirmed = display_lock_request;
-#endif
 }
 
 void gui_modal_lock_end() {
-#ifdef DEPENDENCY_GL
     if (display_lock_modal_count.load(std::memory_order_acquire) > 0)
         display_lock_modal_count.fetch_sub(1, std::memory_order_acq_rel);
 
@@ -412,7 +408,6 @@ void gui_modal_lock_end() {
         while ((display_lock_released < display_lock_confirmed) && (!close_program) && (!suspend_program) && (!stop_program))
             Sleep(1);
     }
-#endif
 }
 
 // note: only to be used by user functions, not internal functions
@@ -3059,9 +3054,7 @@ void sub_end() {
     sub_close(NULL, 0);
     exit_blocked = 0; // allow exit via X-box or CTRL+BREAK
 
-#ifdef DEPENDENCY_CONSOLE_ONLY
-    screen_hide = 1;
-#endif
+    window_end_program_screen(); // QB64Rust: hides a console program's screen (libqb-flags-out, D6)
 
     if (!screen_hide) {
         // 1. set the display page as the destination page
@@ -4560,9 +4553,7 @@ int main(int argc, char *argv[]) {
 
     device_last = i;
 
-#ifdef DEPENDENCY_DEVICEINPUT
-    QB64_GAMEPAD_INIT();
-#endif
+    QB64_GAMEPAD_INIT(); // QB64Rust: a stub without DEP_DEVICEINPUT (libqb-flags-out, D5)
 
     libqb_http_init();
 
@@ -4590,10 +4581,8 @@ void MAIN_LOOP(void *unused) {
 
 main_loop:
 
-#ifdef DEPENDENCY_DEVICEINPUT
-#    ifndef QB64_MACOSX
+#ifndef QB64_MACOSX
     QB64_GAMEPAD_POLL();
-#    endif
 #endif
 
     if (lock_mainloop == 1) {
@@ -4730,10 +4719,8 @@ end_program:
 
     libqb_http_stop();
 
-// shutdown device interface
-#ifdef DEPENDENCY_DEVICEINPUT
+    // shutdown device interface
     QB64_GAMEPAD_SHUTDOWN();
-#endif
 
     libqb_exit(exit_code);
 }

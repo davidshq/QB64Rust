@@ -29,6 +29,7 @@
 #include "memblock.h"
 #include "mouse.h"
 #include "printer.h"
+#include "qb64rust-sub-gl.h"
 #include "qbmath.h"
 #include "qbs-mk-cv.h"
 #include "qbs.h"
@@ -500,6 +501,17 @@ inline uint16 varseg_dblock_check(uint8 *off) {
 
 #include "../temp/global.txt"
 #include "../temp/regsf.txt"
+
+// The renderer in libqb.cpp asks these whether to call SUB _GL (qb64rust-sub-gl.h, QB64Rust).
+#ifdef DEPENDENCY_GL
+extern const int32_t qb64rust_has_sub_gl = 1;
+void qb64rust_call_sub_gl() {
+    SUB__GL();
+}
+#else
+extern const int32_t qb64rust_has_sub_gl = 0;
+void qb64rust_call_sub_gl() {}
+#endif
 
 // set_dynamic_info is called immediately when
 // main() begins, to set global, static variables

@@ -19,7 +19,7 @@ last `_FULLSCREEN` is in effect, and 0 otherwise.
 <!-- src: language/builtin-statements "Supported built-in statements"; language/console-and-window "The window's display settings"; tests\sandbox\window_fullscreen -->
 
 `_FULLSCREEN` with no mode is `_FULLSCREEN _STRETCH`, and `OFF` is the same as `_OFF`.
-<!-- src: read: libqb\internal\c\libqb\src\window-gui.cpp:139-158 -->
+<!-- src: read: libqb\internal\c\libqb\src\window-gui.cpp:142-161 -->
 
 It changes the real display, so it runs with its effect read back only in the sandbox family, in the test VM.
 <!-- src: tests\sandbox\window_fullscreen; tests\corpus\screen\w01_window_builtins -->
