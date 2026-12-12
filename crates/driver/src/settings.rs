@@ -195,6 +195,7 @@ pub fn load_with(
         let d = edition.unwrap_or_default().defaults();
         let mut build = Build::without_settings(main);
         build.encoding = d.encoding;
+        build.strings = d.strings;
         build.extensions = d.extensions;
         build.explicit = d.explicit;
         let project = Project {
@@ -472,8 +473,8 @@ fn parse_all_with(bytes: &[u8], edition: Option<Edition>) -> Result<Parsed, (u32
             _ => return Err((at, "the value of `encoding` must be \"utf-8\" or \"cp437\"".to_string())),
         });
     }
-    // No edition sets it (design D2 of `utf8-strings`).
-    let mut strings = None;
+    // The `next` edition gives UTF-8 (OpenSpec change `utf8-input`, design D6).
+    let mut strings = defaults.strings;
     if let Some(value) = table("project")?.and_then(|t| t.get("strings")) {
         let at = line(value.span().start);
         strings = Some(match value.get_ref().as_str() {
@@ -949,7 +950,7 @@ mod tests {
     }
 
     /// `[project]` `strings` (spec `language/unicode-strings`, "The project's strings key" and "A program's strings
-    /// hold one encoding": no edition sets it).
+    /// hold one encoding": the `next` edition gives UTF-8, and the key goes over it).
     #[test]
     fn project_strings() {
         let strings = |text: &str| parse_all(text.as_bytes()).map(|p| p.strings);
@@ -962,7 +963,15 @@ mod tests {
             strings("[project]\nstrings = \"cp437\"\n"),
             Ok(Some(StringEncoding::Cp437))
         );
-        assert_eq!(strings("[project]\nedition = \"next\"\n"), Ok(None));
+        assert_eq!(
+            strings("[project]\nedition = \"next\"\n"),
+            Ok(Some(StringEncoding::Utf8))
+        );
+        assert_eq!(
+            strings("[project]\nedition = \"next\"\nstrings = \"cp437\"\n"),
+            Ok(Some(StringEncoding::Cp437))
+        );
+        assert_eq!(strings("[project]\nedition = \"qb64pe\"\n"), Ok(None));
         let bad = "the value of `strings` must be \"utf-8\" or \"cp437\"".to_string();
         assert_eq!(strings("[project]\nstrings = \"utf8\"\n"), Err((2, bad.clone())));
         assert_eq!(strings("[project]\nmain = \"m.bas\"\nstrings = true\n"), Err((3, bad)));
@@ -1023,6 +1032,7 @@ mod tests {
         assert_eq!(project.fixes, Fixes::ALL);
         assert!(build.explicit && build.extensions.is_on(Feature::Enum));
         assert_eq!(build.encoding, Some(SourceEncoding::Utf8));
+        assert_eq!(build.strings, Some(StringEncoding::Utf8));
         write(dir.path(), "qb64rust.toml", "[project]\nedition = \"next\"\n");
         let (project, build, _) = load(&main, true).unwrap();
         assert_eq!((project, build.explicit), (Project::default(), false));

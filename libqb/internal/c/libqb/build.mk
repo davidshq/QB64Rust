@@ -26,8 +26,10 @@ libqb-objs-y += $(PATH_LIBQB)/src/qbs_mk_cv.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs_val.o
 libqb-objs-y += $(PATH_LIBQB)/src/string_functions.o
 libqb-objs-y += $(PATH_LIBQB)/src/qb64rust-utf8.o
-libqb-objs-y += $(PATH_LIBQB)/src/x86-emulator.o
-libqb-objs-y += $(PATH_LIBQB)/src/print-using.o
+# Linked only into a program that uses them (QB64Rust), so that a change to one keeps the pass key of every other
+# program: the x86 emulator for CALL ABSOLUTE, and PRINT USING. Nothing in the rest of libqb calls either.
+libqb-objs-$(DEP_CALL_ABSOLUTE) += $(PATH_LIBQB)/src/x86-emulator.o
+libqb-objs-$(DEP_PRINT_USING) += $(PATH_LIBQB)/src/print-using.o
 libqb-objs-y += $(PATH_LIBQB)/src/graphics.o
 libqb-objs-y += $(PATH_LIBQB)/src/glut-emu.o
 libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-gui.o

@@ -35,8 +35,8 @@ fn ir(dir: &Path, args: &[&str]) -> (Option<i32>, String) {
     (o.status.code(), stdout(&o))
 }
 
-/// "The project's key", "The main file's line wins", "No settings file wanted" and "The next edition" of spec
-/// `language/unicode-strings`. The file is declared UTF-8, so that only the program's strings decide.
+/// "The project's key", "The main file's line wins", "No settings file wanted", "The next edition" and "The next
+/// edition with code page 437 strings" of spec `language/unicode-strings` (as OpenSpec change `utf8-input` changes it). The file is declared UTF-8, so that only the program's strings decide.
 #[test]
 fn the_key_the_line_and_the_edition() {
     let d = tempfile::tempdir().unwrap();
@@ -67,7 +67,18 @@ fn the_key_the_line_and_the_edition() {
     write(&d.path().join("qb64rust.toml"), b"[project]\nedition = \"next\"\n");
     let (code, out) = ir(d.path(), &["p.bas"]);
     assert_eq!(code, Some(0), "{out}");
-    assert!(out.contains(E_CP437), "the next edition: {out}");
+    assert!(out.contains(E_UTF8), "the next edition: {out}");
+
+    write(
+        &d.path().join("qb64rust.toml"),
+        b"[project]\nedition = \"next\"\nstrings = \"cp437\"\n",
+    );
+    let (code, out) = ir(d.path(), &["p.bas"]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(
+        out.contains(E_CP437),
+        "the next edition with code page 437 strings: {out}"
+    );
 }
 
 /// "A bad value" of spec `language/unicode-strings`: the file, the line and both values.

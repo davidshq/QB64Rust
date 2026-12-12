@@ -26,6 +26,11 @@ From the built-in table (`tools\builtins\builtins.json`).
 `_KEYDOWN(code)` is -1 while that key is held and 0 once it is lifted.
 <!-- src: language/keyboard "_KEYDOWN" -->
 
+The code is the one [`_KEYHIT`](_keyhit.md) gives when the key goes down: 97 for `a`, 19712 for the right arrow key.
+A key held down wrote one character to `INKEY$`'s buffer when it went down, `CHR$(0) + "M"` for the right arrow.
+<!-- src: tests\guide\topics\input-three-ways -->
+
+
 ## Errors
 
 - A code of 0 or less raises run-time error 5.

@@ -4,9 +4,10 @@
 2026-12-03 by the OpenSpec change `guide-cookbook`: 28 recipes in `docs\guide\cookbook\`, their programs in
 `tests\guide\recipes\`, checked by `reference.py`. The tutorial, step 2, was built on 2026-12-03 by the OpenSpec
 change `guide-tutorial`: 10 chapters in `docs\guide\tutorial\` to a maze game, their 20 programs in
-`tests\guide\tutorial\`. The topic guides, step 3, are not begun: §9 lists them, and guides 1 to 5 and 10 are
-the OpenSpec change `guide-topics`. After it, the tutorial and the cookbook are rewritten for the `next` edition
-where that fits (`STATUS.md`).
+`tests\guide\tutorial\`. The topic guides, step 3, are half built: guides 1 to 5 and 10 of §9 were built on
+2026-12-11 by the OpenSpec change `guide-topics`, six pages in `docs\guide\topics\`, their 24 programs in
+`tests\guide\topics\`. Guides 6, 7, 9, 11 and 12 wait. Next, the tutorial and the cookbook are rewritten for the
+`next` edition where that fits (`STATUS.md`).
 Started 2026-12-03, when the user decided that the language reference
 stays a description of the language, and asked for a study of a separate guide for advice and how-to material
 (`studies\58` §6 question 1).
@@ -157,7 +158,9 @@ new to programming).
 
 I proposed guides 1 to 6 on 2026-12-03 and guides 7 to 12 on 2026-12-08. The user chose on 2026-12-08
 (`DECISIONS.md`): guides 1 to 5 and 10 are the OpenSpec change `guide-topics`, with guide 8 inside guide 5.
-Guides 6, 7, 9, 11 and 12 wait for a later change. The panel's views, the recommendations and the questions are
+They are built (2026-12-11), as `docs\guide\topics\pictures-and-sprites.md`, `keyboard-mouse-controllers.md`,
+`sound-and-music.md`, `saving-and-loading.md`, `growing-a-program.md` and `finding-a-bug.md`. Guides 6, 7, 9, 11
+and 12 wait for a later change. The panel's views, the recommendations and the questions are
 in `archive\59-guide-completed.md`.
 
 The reference already has a chapter per area (`images`, `sound`, `file-io`, `keyboard`, `mouse`, `device-input`,

@@ -1120,6 +1120,12 @@ static inline void keyboard_push_keyhit_value(int32_t value, int64_t keyhitFlag)
     keyhit_buffer.Push(v);
 }
 
+// QB64Rust: in a UTF-8 program, the code point of the character typed for each entry of the BIOS buffer, or 0; the
+// entry at tail t is index (t - 30) / 2. qbs_inkey gives its UTF-8 bytes. keydown_unicode sets the pending code
+// point for the entry its key makes (OpenSpec change utf8-input, design D1).
+static uint32_t qb64rust_key_codepoint[16];
+static uint32_t qb64rust_key_pending = 0;
+
 static inline void keyboard_push_bios_keystroke(int32_t b1, int32_t b2) {
     int32_t head = cmem[kBiosKeyboardBufferHeadOffset];
     int32_t tail = cmem[kBiosKeyboardBufferTailOffset];
@@ -1129,8 +1135,11 @@ static inline void keyboard_push_bios_keystroke(int32_t b1, int32_t b2) {
     if (head != nextTail) { // fits in buffer
         cmem[kBiosKeyboardDataOffset + tail] = b1;
         cmem[kBiosKeyboardDataOffset + tail + 1] = b2;  // (scancode)
+        if (tail >= kBiosKeyboardBufferStart && tail < kBiosKeyboardBufferEndExclusive)
+            qb64rust_key_codepoint[(tail - kBiosKeyboardBufferStart) / 2] = qb64rust_key_pending;
         cmem[kBiosKeyboardBufferTailOffset] = nextTail; // fix tail location
     }
+    qb64rust_key_pending = 0;
 }
 
 static inline bool keyboard_try_translate_numpad_keyhit(uint32_t key, uint32_t *normalizedKey, int64_t *keyhitFlag) {
@@ -1304,6 +1313,22 @@ qbs *qbs_inkey() {
     auto tqbs = qbs_new(2, 1);
 
     if (cmem[0x41a] != cmem[0x41c]) {
+        // QB64Rust: a UTF-8 program's typed character, as its UTF-8 bytes (utf8-input, design D1)
+        if (cmem[0x41a] >= kBiosKeyboardBufferStart && cmem[0x41a] < kBiosKeyboardBufferEndExclusive) {
+            uint32_t &slot = qb64rust_key_codepoint[(cmem[0x41a] - kBiosKeyboardBufferStart) / 2];
+            uint32_t cp = slot;
+            slot = 0;
+            if (qb64rust_strings_utf8 && cp) {
+                uint8_t bytes[4];
+                int32_t n = qb64rust_utf8_put(cp, bytes);
+                tqbs = qbs_new(n, 1);
+                memcpy(tqbs->chr, bytes, n);
+                cmem[0x41a] += 2;
+                if (cmem[0x41a] == 62)
+                    cmem[0x41a] = 30;
+                return tqbs;
+            }
+        }
         tqbs->chr[0] = cmem[0x400 + cmem[0x41a]];
         tqbs->chr[1] = cmem[0x400 + cmem[0x41a] + 1];
 
@@ -1395,7 +1420,28 @@ static inline void scancodeup(uint8_t scancode) {
     port60h_buffer.Push(releaseCode);
 }
 
+static inline void keydown_unicode_cp437(uint32_t x);
+
+// QB64Rust: in a UTF-8 program a typed character above 127 reaches INKEY$ as itself. The entry its key makes gets
+// the code point; a character that makes no entry (one code page 437 lacks) gets an entry of '?' (utf8-input,
+// design D1).
 static inline void keydown_unicode(uint32_t x) {
+    if (!qb64rust_strings_utf8 || x <= 127) {
+        keydown_unicode_cp437(x);
+        return;
+    }
+    // A key QB64pe's path below turns into a code page 437 key makes its own entry, or none when ON KEY takes it.
+    bool cp437_key = unicode_to_cp437(x) || (x >= kFullwidthAsciiStart && x <= kFullwidthAsciiEnd) || x == kIdeographicSpace;
+    qb64rust_key_pending = x;
+    keydown_unicode_cp437(x);
+    if (!cp437_key && qb64rust_key_pending) {
+        keyboard_push_bios_keystroke('?', 0);
+        sleep_break = 1;
+    }
+    qb64rust_key_pending = 0;
+}
+
+static inline void keydown_unicode_cp437(uint32_t x) {
     keydown_glyph = 1;
 
     // note: UNICODE 0-127 map directly to ASCII 0-127
@@ -2161,7 +2207,9 @@ void GLUT_KEYBOARD_CHARACTER_FUNC(char32_t codepoint, int modifiers) {
     // it gets dropped from INKEY$. In that case, we MUST NOT clear the pending char key,
     // so that FlushPendingCharKey() can trigger the physical fallback (e.g. Alt + 4) on key release!
     bool willGoToInkey = false;
-    if (codepoint <= 127) {
+    if (qb64rust_strings_utf8) {
+        willGoToInkey = true; // QB64Rust: every character reaches INKEY$ in a UTF-8 program (utf8-input, design D1)
+    } else if (codepoint <= 127) {
         willGoToInkey = true;
     } else if (unicode_to_cp437(codepoint) != 0) {
         willGoToInkey = true;

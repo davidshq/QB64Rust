@@ -31,9 +31,9 @@ the program, whatever stands above it. Letter case is ignored.
 <!-- src: language/unicode-strings "The $STRINGS line" -->
 
 Without the line, the `strings` key of the `[project]` table of `qb64rust.toml` chooses, as `strings = "utf-8"` or
-`strings = "cp437"`; the line goes over the key. With neither, the strings are code page 437. No edition chooses
-UTF-8 strings, `next` included. `--no-settings` leaves the key unread.
-<!-- src: language/unicode-strings "A program's strings hold one encoding"; language/unicode-strings "The project's strings key" -->
+`strings = "cp437"`; the line goes over the key. With neither, the edition `next` chooses UTF-8, and any other
+project gets code page 437. `--no-settings` leaves the key unread.
+<!-- src: language/unicode-strings "A program's strings hold one encoding"; language/unicode-strings "The project's strings key"; crates\driver\tests\it\editions.rs -->
 
 In a UTF-8 program, a source file that declares no encoding is UTF-8 when it is in the project's folder: the
 settings file's folder, or the main file's when there is no settings file. A file outside it, such as an old

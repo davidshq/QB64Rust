@@ -1,0 +1,13 @@
+# Click the tile at column 0, row 0, then column 3, row 1, then the first again
+mouse 30 40
+press 1
+release 1
+mouse 120 70
+press 1
+release 1
+mouse 30 40
+press 1
+release 1
+# Move off the tiles, then the key that ends the program.
+mouse 250 150
+text q

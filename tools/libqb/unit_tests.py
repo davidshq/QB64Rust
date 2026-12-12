@@ -40,6 +40,7 @@ OUT = Path("target/libqb-tests")
 # Each test program: the libqb sources it is linked with, beside the harness test.cpp.
 PROGRAMS = {
     "buffer": [SRC / "buffer.cpp"],
+    "utf8": [SRC / "qb64rust-utf8.cpp"],
 }
 WHOLE = TESTS / "whole"
 # The test programs that link the whole libqb (tests/libqb/whole/README.md). network and network_stub run the same

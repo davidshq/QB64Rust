@@ -47,6 +47,8 @@ FEATURES = [
     "DEP_ZLIB=y",
     "DEP_CONSOLE=y",
     "DEP_AUDIO_MINIAUDIO=y",
+    "DEP_PRINT_USING=y",
+    "DEP_CALL_ABSOLUTE=y",
 ]
 FIXED = ["-E", "-P", "-D__LINE__=0", '-D__FILE__="libqb"', "-Wno-builtin-macro-redefined"]
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".m", ".mm")

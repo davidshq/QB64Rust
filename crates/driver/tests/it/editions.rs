@@ -162,6 +162,83 @@ fn guide_programs_compile_in_the_next_edition() {
     );
 }
 
+/// Every program of the guide's topic guides compiles in the edition `next` (design 7 of `guide-topics`), as the
+/// step `guide-topics` builds it: `--edition next --no-settings`, calls with parentheses and all. Each is copied to
+/// a folder of its own with the contents of its `.files` folder, as the runner copies them, so that the modules it
+/// imports are found. A program that does not run (`.norun`, such as a sound) is compiled too.
+#[test]
+fn guide_topic_programs_compile_in_the_next_edition() {
+    let topics = support::repo().join("tests").join("guide").join("topics");
+    let Ok(entries) = std::fs::read_dir(&topics) else {
+        return;
+    };
+    let mut programs: Vec<_> = entries
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.extension().is_some_and(|e| e == "bas"))
+        .collect();
+    programs.sort();
+    let failed: Vec<String> = programs
+        .iter()
+        .filter_map(|p| {
+            let d = tempfile::tempdir().unwrap();
+            let name = p.file_name().unwrap().to_str().unwrap();
+            std::fs::copy(p, d.path().join(name)).unwrap();
+            let files = p.with_extension("files");
+            if files.is_dir() {
+                copy_tree(&files, d.path());
+            }
+            let o = qb64rust(d.path(), &["--edition", "next", "--no-settings", "--dump", "ir", name]);
+            (!o.status.success()).then(|| format!("{name}:\n{}", text(&o)))
+        })
+        .collect();
+    assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Copies the tree `from` into `to`.
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let p = e.unwrap().path();
+        let dest = to.join(p.file_name().unwrap());
+        if p.is_dir() {
+            copy_tree(&p, &dest);
+        } else {
+            std::fs::copy(&p, &dest).unwrap();
+        }
+    }
+}
+
+/// "What the next edition turns on", "UTF-8 strings", and "Settings go over the edition", "The next edition with
+/// code page 437 strings" (OpenSpec change `utf8-input`, design D6). The lint `chr-above-127`, which only a UTF-8
+/// program gets, shows which strings the program has: in a `next` project, with `--edition next` and no settings
+/// file, and not with `strings = "cp437"` or `$STRINGS:CP437`.
+#[test]
+fn the_next_edition_has_utf8_strings() {
+    let d = tempfile::tempdir().unwrap();
+    let lint = "warning: `CHR$(196)`";
+    let warns = |args: &[&str]| {
+        let mut all = vec!["-w", "-z"];
+        all.extend_from_slice(args);
+        all.push("p.bas");
+        let o = qb64rust(d.path(), &all);
+        assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+        text(&o).contains(lint)
+    };
+    write(&d.path().join("p.bas"), "PRINT CHR$(196)\n");
+    assert!(!warns(&[]));
+    assert!(warns(&["--edition", "next"]));
+    write(&d.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n");
+    assert!(warns(&[]));
+    write(
+        &d.path().join("qb64rust.toml"),
+        "[project]\nedition = \"next\"\nstrings = \"cp437\"\n",
+    );
+    assert!(!warns(&[]));
+    write(&d.path().join("qb64rust.toml"), "[project]\nedition = \"next\"\n");
+    write(&d.path().join("p.bas"), "$STRINGS:CP437\nPRINT CHR$(196)\n");
+    assert!(!warns(&[]));
+}
+
 /// "Listing the editions": two lines, `next` first; with another argument it is a usage error.
 #[test]
 fn editions_list() {
@@ -172,7 +249,7 @@ fn editions_list() {
     let lines: Vec<&str> = out.lines().collect();
     assert_eq!(lines.len(), 2, "{out}");
     assert!(lines[0].starts_with("next "), "{out}");
-    for word in ["fix", "QB64RUST", "UTF-8", "OPTION _EXPLICIT"] {
+    for word in ["fix", "QB64RUST", "UTF-8 source", "UTF-8 strings", "OPTION _EXPLICIT"] {
         assert!(lines[0].contains(word), "{word}: {out}");
     }
     assert!(lines[1].starts_with("qb64pe "), "{out}");

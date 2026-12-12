@@ -3062,6 +3062,30 @@ fn screen_state_prompt_that_never_comes() {
     );
 }
 
+/// Spec `testing/screen-state`, scenario "A state after the program's next read" (OpenSpec change `guide-topics`):
+/// the program works for 0.3 s after the key before it draws its box, and announces nothing. The `read` step waits
+/// for the program's next read of its input after it took the key, so the `state` after it holds the box.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn screen_state_read_after_a_key() {
+    let d = scratch("read");
+    let exe = build_with_screen_state(
+        &d,
+        "SCREEN 13\nDO: k$ = INKEY$: LOOP WHILE k$ = \"\"\nt# = TIMER: DO: LOOP WHILE TIMER - t# < .3\n\
+         LINE (0, 0)-(9, 9), 4, BF\nDO: k$ = INKEY$: LOOP WHILE k$ = \"\"\nSYSTEM\n",
+    );
+    let run = run_screen_state(&d, &exe, Some("text x\nread\nstate\ntext y\n"), None);
+    assert_eq!(run.status.code(), Some(0), "{}", stdout(&run));
+    let text = std::fs::read(d.join("state.txt")).unwrap();
+    let second = text.windows(15).rposition(|w| w == b"screen-state 1\n").unwrap();
+    assert!(second > 0, "two states: {}", text.escape_ascii());
+    assert!(
+        text[..second].windows(10).any(|w| w == b"p 04*10 00"),
+        "the box in the state of `state`: {}",
+        text.escape_ascii()
+    );
+}
+
 /// Spec `testing/screen-state`, scenario "A wait no rule answers" (design D4 of `cws-whole-game`): during `play until
 /// 14:M` the program waits at place 9, for which the keys file has no rule; the run ends with exit code 125 and a
 /// last line in the state file that names the place and the line of the `play until`. The wait at place 7 before it

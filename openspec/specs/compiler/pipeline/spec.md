@@ -732,6 +732,12 @@ icon, of a library file or of a header a block names, SHALL NOT share a cached e
 - **THEN** it is built with the make flag the old compiler passes for the audio dependency, and a program
   without them is built without it
 
+#### Scenario: Parts the old compiler links into every program
+- **WHEN** a program has a `PRINT USING` (or `PRINT #` or `LPRINT` with `USING`), or a `CALL ABSOLUTE`
+- **THEN** it is built with `DEP_PRINT_USING=y` or `DEP_CALL_ABSOLUTE=y`, after the old compiler's flags, and
+  links `print-using.o` or the x86 emulator's `x86-emulator.o`; a program without them links neither, so a
+  change to either object leaves its pass key as it was
+
 #### Scenario: An icon in the executable
 - **WHEN** a program with `$EXEICON:'./game.ico'` is built
 - **THEN** the executable holds the images of `game.ico` as its icon resource, as the old compiler's does

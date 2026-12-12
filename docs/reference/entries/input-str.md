@@ -32,6 +32,11 @@ A STRING of `n` characters.
 what it read.
 <!-- src: language/console-and-window "Console input at the end of the input" -->
 
+In a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), `INPUT$(n)` from the keyboard waits for `n`
+keys and gives each typed character whole, so its result may be longer than `n` bytes: `INPUT$(2)` with `é` and
+`a` typed gives 3 bytes. From a file or redirected input it gives `n` bytes, in every program.
+<!-- src: tests\sandbox\utf8_line_input -->
+
 ## Errors
 
 - Reading past the end of a file raises run-time error 62. A negative count, a file not open, or one not open for

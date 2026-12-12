@@ -1,0 +1,5 @@
+# Gem Hunt settings
+volume=3
+name = Ann
+colour=blue
+this line has no equals sign

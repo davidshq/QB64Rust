@@ -15,7 +15,7 @@ the exit status, and never changes the program that is built.
 <!-- src: compiler/lints "When lints run" -->
 
 Each lint has a code. Five of QB64Rust's own twelve warn only about the file being compiled, not about a file it
-includes with `$INCLUDE`; `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127` and `hides-standard-module` are given for any file. QB64pe's four are given wherever QB64pe gives
+includes with `$INCLUDE` or a module it imports; `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127` and `hides-standard-module` are given for any file. QB64pe's four are given wherever QB64pe gives
 them, included files too.
 <!-- src: compiler/lints "Codes"; compiler/lints "Only the file being compiled" -->
 

@@ -212,6 +212,8 @@ when it has errors.
   who has never programmed, and ends with a maze game you wrote yourself.
 - **Find out how to do something.** The [cookbook](guide/README.md) has short programs for common tasks: reading
   input, files, a window, pictures, a game loop, sound, random numbers.
+- **Learn one area.** The [topic guides](guide/README.md#topic-guides) each explain one area of making a game:
+  pictures, the keyboard, mouse and controllers, sound, saving, growing a program, and finding a bug.
 - **Check the differences.** The few places where a program behaves differently than with QB64pe are listed in
   [DIVERGENCES-QB64PE.md](divergences/DIVERGENCES-QB64PE.md).
 - **Report a problem.** Open an issue at

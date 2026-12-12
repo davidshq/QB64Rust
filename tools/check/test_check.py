@@ -1526,6 +1526,7 @@ class VmSteps(unittest.TestCase):
                 "differential",
                 "reference-examples",
                 "guide-recipes",
+                "guide-topics",
                 "nofold",
                 "coverage",
                 "community",

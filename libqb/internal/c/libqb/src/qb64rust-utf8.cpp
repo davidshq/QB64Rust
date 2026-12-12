@@ -1,5 +1,12 @@
 // QB64Rust's own file, not QB64pe's. See qb64rust-utf8.h.
+#include "libqb-common.h"
+
 #include "qb64rust-utf8.h"
+#include <cstdio>
+
+#ifdef QB64_WINDOWS
+#    include <windows.h>
+#endif
 
 int32_t qb64rust_strings_utf8 = 0;
 
@@ -101,4 +108,77 @@ void qb64rust_utf8_to_utf32(const uint8_t *s, int32_t len, std::u32string &out) 
     int32_t step;
     for (int32_t i = 0; i < len; i += step)
         out.push_back((char32_t)qb64rust_utf8_next(s, len, i, &step));
+}
+
+int32_t qb64rust_utf8_put(uint32_t cp, uint8_t *out) {
+    if ((cp >= 0xD800 && cp <= 0xDFFF) || cp > 0x10FFFF)
+        cp = 65533;
+    if (cp < 0x80) {
+        out[0] = (uint8_t)cp;
+        return 1;
+    }
+    if (cp < 0x800) {
+        out[0] = (uint8_t)(0xC0 | (cp >> 6));
+        out[1] = (uint8_t)(0x80 | (cp & 0x3F));
+        return 2;
+    }
+    if (cp < 0x10000) {
+        out[0] = (uint8_t)(0xE0 | (cp >> 12));
+        out[1] = (uint8_t)(0x80 | ((cp >> 6) & 0x3F));
+        out[2] = (uint8_t)(0x80 | (cp & 0x3F));
+        return 3;
+    }
+    out[0] = (uint8_t)(0xF0 | (cp >> 18));
+    out[1] = (uint8_t)(0x80 | ((cp >> 12) & 0x3F));
+    out[2] = (uint8_t)(0x80 | ((cp >> 6) & 0x3F));
+    out[3] = (uint8_t)(0x80 | (cp & 0x3F));
+    return 4;
+}
+
+void qb64rust_utf16_to_utf8(const uint16_t *s, int32_t len, std::string &out) {
+    uint8_t bytes[4];
+    for (int32_t i = 0; i < len; i++) {
+        uint32_t cp = s[i];
+        if (cp == 13 && i + 1 < len && s[i + 1] == 10)
+            continue; // "\r\n" is "\n"
+        if (cp >= 0xD800 && cp <= 0xDBFF && i + 1 < len && s[i + 1] >= 0xDC00 && s[i + 1] <= 0xDFFF) {
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (s[i + 1] - 0xDC00);
+            i++;
+        }
+        int32_t n = qb64rust_utf8_put(cp, bytes); // a surrogate alone is 65533
+        out.append((const char *)bytes, n);
+    }
+}
+
+int qb64rust_stdin_getc() {
+#ifdef QB64_WINDOWS
+    static std::string pending; // the bytes of the line read last, not yet given
+    static size_t next = 0;
+    static bool ended = false; // once the input has ended, it stays ended, as fgetc's end-of-file flag does
+    DWORD mode;
+    HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+    if (qb64rust_strings_utf8 && GetConsoleMode(in, &mode)) {
+        while (next >= pending.size()) {
+            pending.clear();
+            next = 0;
+            if (ended)
+                return EOF;
+            uint16_t units[1024];
+            DWORD got = 0;
+            if (!ReadConsoleW(in, units, 1024, &got, NULL) || got == 0) {
+                ended = true;
+                return EOF;
+            }
+            qb64rust_utf16_to_utf8(units, (int32_t)got, pending);
+            if (!pending.empty() && pending[0] == 26) {
+                // Ctrl+Z alone ends the input, as fgetc's text mode does; the rest of its line is not given
+                pending.clear();
+                ended = true;
+                return EOF;
+            }
+        }
+        return (uint8_t)pending[next++];
+    }
+#endif
+    return fgetc(stdin);
 }

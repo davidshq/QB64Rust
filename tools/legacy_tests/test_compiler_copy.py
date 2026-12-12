@@ -124,6 +124,12 @@ class Copy(unittest.TestCase):
         self.assertEqual(compiler_copy.read_header(text), ("ab" * 32, 1760000000.25))
         self.assertIsNone(compiler_copy.read_header("[1/2] PASS a\n"))
         self.assertIsNone(compiler_copy.read_header("[compiler] x sha256\n"))
+        # A run of --edition next says so, and is read the same way.
+        line = compiler_copy.header("qb64rust.exe", "ab" * 32, 1760000000.25, "next")
+        self.assertTrue(
+            line.endswith("started 1760000000.250 edition next, no settings file"), line
+        )
+        self.assertEqual(compiler_copy.read_header(line), ("ab" * 32, 1760000000.25))
 
 
 if __name__ == "__main__":

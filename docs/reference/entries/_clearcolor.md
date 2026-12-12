@@ -18,6 +18,12 @@ After `_CLEARCOLOR 0, img&`, `_CLEARCOLOR(img&)` is 0.
 Left out, the handle is `_DEST` ([Handles](../chapters/images.md#handles)).
 <!-- src: verification\v82_n1_image_handles -->
 
+On a 32-bit image, `_CLEARCOLOR` changes the pixels once: each pixel of that color, whatever its alpha, gets an
+alpha of 0. A pixel of the color drawn afterwards stays opaque. `_PUTIMAGE` then leaves those pixels out only
+where it blends (`_BLEND`); with blending off it copies them, transparent, over the destination. The function
+gives 0 on a 32-bit image, and `_NONE` does nothing there.
+<!-- src: tests\reference\examples\_clearcolor_2; tests\reference\examples\_blend_2; read: libqb\internal\c\libqb-cpp\image-api.cpp:388-406; read: libqb\internal\c\libqb-cpp\image-api.cpp:647-650 -->
+
 A text image takes a clear color too, of any value; `_NONE` sets it back to -1. On a palette image a color above
 255 raises error 5.
 <!-- src: verification\v82_r1_mode_effects -->
@@ -33,7 +39,7 @@ A text image takes a clear color too, of any value; `_NONE` sets it back to -1. 
 ## Availability
 
 <!-- begin generated: availability -->
-Supported. All 14 programs that use it compile (call-site programs, examples and probes).
+Supported. All 15 programs that use it compile (call-site programs, examples and probes).
 <!-- end generated -->
 
 ## Example
@@ -50,6 +56,29 @@ Output:
 
 ```text
 The clear color is 0 
+
+Press any key to continue
+```
+<!-- end generated -->
+
+<!-- begin generated: example:_clearcolor_2 -->
+```qb64
+DIM img AS LONG
+img = _NEWIMAGE(2, 1, 32)
+_DEST img
+PSET (0, 0), _RGB32(255, 0, 255)
+_CLEARCOLOR _RGB32(255, 0, 255), img
+PSET (1, 0), _RGB32(255, 0, 255)
+_SOURCE img
+_DEST _CONSOLE
+PRINT HEX$(POINT(0, 0)); " "; HEX$(POINT(1, 0)); _CLEARCOLOR(img)
+END
+```
+
+Output:
+
+```text
+FF00FF FFFF00FF 0 
 
 Press any key to continue
 ```

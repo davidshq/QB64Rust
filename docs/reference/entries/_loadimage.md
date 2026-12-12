@@ -31,6 +31,10 @@ A LONG handle, or -1.
 A file that cannot be loaded gives -1, with no error.
 <!-- src: tests\reference\examples\_loadimage_1 -->
 
+The error comes later, where the program uses the -1: `_PUTIMAGE` from it raises error 258, "Invalid handle",
+which does not name the file. So check the result before using it: a picture that loaded has a handle below -1.
+<!-- src: tests\reference\examples\_loadimage_2 -->
+
 The modes:
 
 | Mode | The image |
@@ -72,7 +76,7 @@ loads back at its size and colors, except JPEG and GIF, whose colors can change 
 ## Availability
 
 <!-- begin generated: availability -->
-Supported. All 11 programs that use it compile (call-site programs, examples and probes).
+Supported. All 12 programs that use it compile (call-site programs, examples and probes).
 <!-- end generated -->
 
 ## Example
@@ -90,6 +94,27 @@ Output:
 A file that cannot be loaded gives-1 
 
 Press any key to continue
+```
+<!-- end generated -->
+
+<!-- begin generated: example:_loadimage_2 -->
+```qb64
+DIM img AS LONG, pic AS LONG
+img = _NEWIMAGE(8, 8, 32)
+pic = _LOADIMAGE("missing.png", 32)
+PRINT "The handle is"; pic
+_PUTIMAGE (0, 0), pic, img
+PRINT "Not reached"
+END
+```
+
+Output:
+
+```text
+The handle is-1 
+
+Runtime error: Line: 6 (in main module)
+Invalid handle
 ```
 <!-- end generated -->
 

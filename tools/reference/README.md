@@ -153,6 +153,34 @@ headings "The whole program", "Try it yourself" and "New words". On top of a rec
 - when the index lists a chapter out of order or not at all, or a program of `tests\guide\tutorial\` is shown in
   no chapter.
 
+A topic guide (OpenSpec change `guide-topics`) is a page `docs\guide\topics\<name>.md` that teaches one area in
+steps: a title, a first paragraph that says what the reader will build, sections that each add one step, and a
+last heading "In the reference" that links to the reference's chapters. Its programs are
+`tests\guide\topics\<name>.bas`, written for the edition `next` and judged by `qb64rust`'s own recordings
+(`tests\guide\README.md`). A page shows a program in `<!-- begin generated: topic:<name> -->` and
+`<!-- end generated -->`. `render` writes the program, the source files and the `qb64rust.toml` of its `.files`
+folder, and its output, or the screen it leaves and its keys, compared with "its reviewed recording".
+
+A page shows what a tool prints in `<!-- begin generated: transcript:<name> -->` and `<!-- end generated -->`.
+`render` writes the commands of `tests\guide\topics\<name>.cmd`, each after a `>` prompt, then the text of
+`<name>.transcript`, in one `text` block. A line of the `.cmd` that starts with `#` steers the transcripts' test
+and is not shown. The test, `crates\driver\tests\it\guide_transcripts.rs`, runs the commands and compares; its
+first comment says how.
+
+A paragraph of advice may stand in any section of any page of the guide. It begins with `**Tip.**` and ends with
+a `src:` comment, as a paragraph under "Tips" does. On top of a recipe page's rules, `--check` fails:
+
+- when a paragraph that begins with `**Tip.**` has no source, or a source that does not exist;
+- when a topic guide's last heading is not "In the reference", or that section links to no chapter of
+  `docs\reference\chapters\`;
+- when a `qb64` block in the page's own text holds a line that is not in one of its programs, in the same order
+  (leading blanks aside). The source files of a program's `.files` folder count as programs too, so the text may
+  quote a `SUB` of a module;
+- when a `topic:` block names no program, or a `transcript:` block no `.cmd` or `.transcript`;
+- when a program or a transcript of `tests\guide\topics\` is shown on no page, or a `.transcript` has no `.cmd`
+  (or the other way round);
+- when the index does not list a topic guide.
+
 ## What is generated
 
 `render` writes the blocks between `<!-- begin generated: … -->` and `<!-- end generated -->` (`syntax`,

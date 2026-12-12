@@ -21,6 +21,28 @@ chapter adds one idea and ends with a program that runs, and the tests run every
 10. [Mazes and a best score](tutorial/10-levels-and-a-best-score.md): three mazes, and a file that keeps the best
     counts.
 
+## Topic guides
+
+For someone who has finished the tutorial, or who knows BASIC and wants one area explained. Each guide covers one
+area of making a game, in several steps, and ends by adding it to Gem Hunt. Read the tutorial to learn to
+program, a topic guide to learn an area, and a recipe for one task.
+
+The topic guides' programs are written for the edition `next`, as a new project is; the tutorial and the
+cookbook are written in the language QB64pe takes ([Editions](../reference/chapters/editions.md)).
+
+- [Pictures and sprites](topics/pictures-and-sprites.md): tiles from one picture file, transparent pixels, a
+  background on an image of its own, and Gem Hunt drawn with pictures.
+- [Keyboard, mouse and controllers](topics/keyboard-mouse-controllers.md): what `INKEY$`, `_KEYHIT` and `_KEYDOWN`
+  each give, keys held down, clicks, a game controller, and one `FUNCTION` that asks all three which way to go.
+- [Sound and music](topics/sound-and-music.md): a sound for an event, music that loops under the game, and a tune
+  with `PLAY` that plays while the game goes on.
+- [Saving and loading data](topics/saving-and-loading.md): settings in a text file, a saved game in a binary file,
+  best scores in a random file, a file that is damaged or old, and Gem Hunt that saves.
+- [Growing a program](topics/growing-a-program.md): SUBs that take parameters, records in place of arrays side by
+  side, a project file, modules, the warnings, a first unit test, and Gem Hunt in three files.
+- [Finding a bug](topics/finding-a-bug.md): the compiler's message, a wrong answer, the warnings, `_ASSERT`, the call
+  stack of a runtime error, the debugger, and a unit test that finds a bug planted in Gem Hunt.
+
 ## The cookbook
 
 Short recipes, one task each. Every recipe is a complete program: the tests compile and run it, and compare its

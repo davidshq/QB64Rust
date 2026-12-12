@@ -958,6 +958,31 @@ void sub__screenprint(qbs *txt) {
 
     for (i = 0; i < txt->len; i++) {
         c = txt->chr[i];
+        // QB64Rust: a UTF-8 program's character above 127 is typed as Unicode key events, one per UTF-16 unit
+        // (utf8-input, design D5)
+        if (qb64rust_strings_utf8 && c >= 128) {
+            int32_t step;
+            uint32_t cp = qb64rust_utf8_next(txt->chr, txt->len, i, &step);
+            i += step - 1;
+            uint16_t units[2];
+            int32_t count = 1;
+            units[0] = (uint16_t)cp;
+            if (cp >= 0x10000) {
+                units[0] = (uint16_t)(0xD800 + ((cp - 0x10000) >> 10));
+                units[1] = (uint16_t)(0xDC00 + ((cp - 0x10000) & 0x3FF));
+                count = 2;
+            }
+            for (int32_t u = 0; u < count; u++) {
+                ZeroMemory(&input, sizeof(INPUT));
+                input.type = INPUT_KEYBOARD;
+                input.ki.wScan = units[u];
+                input.ki.dwFlags = KEYEVENTF_UNICODE;
+                SendInput(1, &input, sizeof(INPUT));
+                input.ki.dwFlags = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+                SendInput(1, &input, sizeof(INPUT));
+            }
+            goto special_character;
+        }
         // custom characters
         if (c == 9) {
             ZeroMemory(&input, sizeof(INPUT));

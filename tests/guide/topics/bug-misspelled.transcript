@@ -1,0 +1,3 @@
+misspelled.bas:16:13: error: variable `totl` (SINGLE) is not declared (`OPTION _EXPLICIT`)
+misspelled.bas:16:13: note: QB64pe: Variable 'totl' (SINGLE) not defined
+1 error

@@ -732,6 +732,7 @@ impl Checker<'_> {
             return Err(self.error(offset.span, "the offset of `CALL ABSOLUTE` is a number"));
         }
         let offset = self.store(offset, Ty::U16)?;
+        self.settings.runtime_parts.insert(crate::RuntimePart::CallAbsolute);
         self.push(node, StmtKind::CallAbsolute { args, offset });
         Ok(())
     }

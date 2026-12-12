@@ -14,6 +14,11 @@ _PUTIMAGE [[STEP](dx1, dy1)[-[STEP](dx2, dy2)]][, source][, destination][, [STEP
 stretches it to fill that rectangle.
 <!-- src: language/images "Drawing between images"; tests\reference\examples\_putimage_1 -->
 
+With a source rectangle and only a destination point, the rectangle is copied at its own size, its top left at
+the point: `_PUTIMAGE (x, y), sheet&, , (64, 0)-(95, 31)` draws the 32 by 32 tile that starts at x = 64 of
+`sheet&`. This is how one tile of a sheet of tiles is drawn.
+<!-- src: tests\guide\topics\sprites-sheet -->
+
 Where the source or destination is left out, `_SOURCE` and `_DEST` are used. The result is scaled, mirrored or clipped
 as libqb does.
 <!-- src: language/images "Drawing between images" -->

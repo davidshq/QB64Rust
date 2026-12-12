@@ -96,8 +96,8 @@
   "rejected": []
  },
  "_blend": {
-  "programs": 12,
-  "ok": 12,
+  "programs": 13,
+  "ok": 13,
   "unsupported": [],
   "rejected": []
  },
@@ -144,8 +144,8 @@
   "rejected": []
  },
  "_clearcolor": {
-  "programs": 14,
-  "ok": 14,
+  "programs": 15,
+  "ok": 15,
   "unsupported": [],
   "rejected": []
  },
@@ -564,8 +564,8 @@
   "rejected": []
  },
  "_loadimage": {
-  "programs": 11,
-  "ok": 11,
+  "programs": 12,
+  "ok": 12,
   "unsupported": [],
   "rejected": []
  },
@@ -882,8 +882,8 @@
   "rejected": []
  },
  "_rgb32": {
-  "programs": 15,
-  "ok": 15,
+  "programs": 16,
+  "ok": 16,
   "unsupported": [],
   "rejected": []
  },

@@ -76,8 +76,12 @@ RUST_TEST_READS = (
     "tests/upstream/compile_tests/**/*.bas",
     "tests/corpus/**/*.bas",
     "tests/corpus/*.list",
-    # editions::guide_programs_compile_in_the_next_edition (OpenSpec change edition-next, design D9).
+    # editions::guide_programs_compile_in_the_next_edition (OpenSpec change edition-next, design D9), and its test of
+    # the topic programs with their `.files` folders.
     "tests/guide/**/*.bas",
+    # guide_transcripts: the topic guides' transcripts, and the files their commands run beside (OpenSpec change
+    # guide-topics, design 5).
+    "tests/guide/topics/**",
     "tests/*.list",
     "verification/v15_builtin_names.txt",
     "verification/v19_proc_names.txt",
@@ -631,6 +635,31 @@ STEPS: tuple[Step, ...] = (
         external=("toolchain",),
         vm=True,
         outputs=results("results-partial", "target/legacy-tests-guide"),
+    ),
+    # The guide's topic programs, written for the edition `next` and judged by qb64rust's own recordings, each read
+    # before it was accepted (tests/guide/README.md; OpenSpec change guide-topics, design 4). A step of its own, not
+    # a second run of `guide-recipes`: a step is one command, and these build with `--edition next`.
+    Step(
+        "guide-topics",
+        FULL,
+        runner(
+            "corpus",
+            "--corpus-root",
+            "tests/guide",
+            "--edition",
+            "next",
+            *CACHES,
+            "--results",
+            "target/legacy-tests-guide-topics",
+            "--pass-list",
+            "--list",
+            "tests/guide/topics/pass.list",
+        ),
+        BUILT + LIBQB + RUNNER_FILES + ("tests/guide/topics/**", "tests/upstream/root/**"),
+        needs=("build",),
+        external=("toolchain",),
+        vm=True,
+        outputs=results("results-partial", "target/legacy-tests-guide-topics"),
     ),
     Step(
         "nofold",

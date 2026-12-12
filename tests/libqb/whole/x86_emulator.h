@@ -1,5 +1,5 @@
-// Tests of the x86 emulator behind CALL ABSOLUTE (libqb/internal/c/libqb/src/x86-emulator.cpp, cpu_call, and
-// call_absolute in libqb.cpp). Each test writes 16-bit 8086 machine code into cmem and runs it with call_absolute, as
+// Tests of the x86 emulator behind CALL ABSOLUTE (libqb/internal/c/libqb/src/x86-emulator.cpp, cpu_call and
+// call_absolute). Each test writes 16-bit 8086 machine code into cmem and runs it with call_absolute, as
 // a program's CALL ABSOLUTE does, then reads what it wrote. The expected values are the 8086's own meaning of the
 // instructions. The emulator knows only MOV, PUSH, POP, far RET and INT; any other opcode shows an alert and ends the
 // program, so no test uses one.

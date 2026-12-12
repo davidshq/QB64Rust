@@ -54,7 +54,8 @@ Not run: QB64pe rejects a file with a `$EXTENSIONS` line (DIVERGENCES-QB64PE.md 
 
 A SUB, a FUNCTION, a `CONST`, a `TYPE`, an `ENUM`, a `DIM SHARED` variable of the module's top level, and a
 procedure of its `DECLARE LIBRARY` block. A type that an export names is exported too. An exported variable is one
-variable for the whole program, which another file reads, sets and passes to a SUB.
+variable for the whole program, which another file reads, sets and passes to a SUB, from its top level or from its
+procedures.
 <!-- src: language/modules "The EXPORT list"; language/modules "An export's types are exported too"; language/modules "An exported variable"; language/modules "A C library in a module" -->
 
 With the language extension `COLLECTIONS`, an exported FUNCTION may return a list or a map, and an exported

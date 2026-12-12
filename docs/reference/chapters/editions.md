@@ -2,10 +2,10 @@
 
 An edition names the language a project is written in. `edition = "qb64pe"`, the default, is QB64pe 4.7.0's
 language, so a program builds and runs as with QB64pe. `edition = "next"` is the modern language: it turns on the
-fixes, the language extensions, UTF-8 source and declared variables at once. A new project gets `next`.
+fixes, the language extensions, UTF-8 source, UTF-8 strings and declared variables at once. A new project gets `next`.
 
 The pages of this area: [OPTION](../entries/option.md), [$EXTENSIONS](../entries/meta-extensions.md),
-[$ENCODING](../entries/meta-encoding.md). The chapters [Fixes](fixes.md) and
+[$ENCODING](../entries/meta-encoding.md), [$STRINGS](../entries/meta-strings.md). The chapters [Fixes](fixes.md) and
 [Language extensions](extensions.md) say what the edition turns on.
 
 ## Choosing an edition
@@ -30,6 +30,7 @@ edition = "next"
 | [Fixes](fixes.md) | none | every fix |
 | [Language extensions](extensions.md) | none | the group `QB64RUST` |
 | Source files | code page 437 | UTF-8 |
+| [Strings](unicode-strings.md) | code page 437 | UTF-8 |
 | Declared variables | no | yes |
 <!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition" -->
 
@@ -44,8 +45,9 @@ In the edition `qb64pe`, a program compiles to the same C++ as with no settings 
 ## Settings that go over the edition
 
 An edition only sets defaults. The file's own keys go over it for what they name: the `[fixes]` and
-`[extensions]` tables, `encoding`, and `explicit = true` or `false` under `[project]`, which turns declared
-variables on or off by itself. A file's own `$EXTENSIONS` and `'$ENCODING` lines go over both.
+`[extensions]` tables, `encoding`, `strings`, and `explicit = true` or `false` under `[project]`, which turns
+declared variables on or off by itself. A file's own `$EXTENSIONS` and `'$ENCODING` lines, and the main file's
+`$STRINGS` line, go over both.
 <!-- src: compiler/editions "Settings go over the edition"; compiler/fixes "Default off"; compiler/extensions "Extensions table of the settings file" -->
 
 ```toml
@@ -85,3 +87,9 @@ a copy before. A project that keeps the old calls turns the extension off in its
 (`callparens = false`). To move a project, keep that line while the formatter's rewrite `CallParens` runs on each
 file (`qb64rust -y -f:CallParens=true`), then remove it ([Procedures](procedures.md#calls-with-parentheses)).
 <!-- src: compiler/extensions "Named features and groups"; language/procedures "The parentheses of a call are not part of its argument"; compiler/format "Calls rewritten with parentheses" -->
+
+UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
+character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint
+`chr-above-127`), and `strings = "cp437"` under `[project]` keeps code page 437 strings
+([Unicode strings](unicode-strings.md)).
+<!-- src: compiler/editions "What the next edition turns on"; compiler/lints "CHR$ of a byte above 127 in a UTF-8 program"; crates\driver\tests\it\editions.rs -->

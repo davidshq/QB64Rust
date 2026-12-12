@@ -93,6 +93,11 @@ impl Namespaces {
         self.slots.len() - 1
     }
 
+    /// Whether `name` (in capitals) stands for an imported module before a dot in the namespace being checked.
+    pub(super) fn is_alias(&self, name: &str) -> bool {
+        self.aliases[self.cur].contains_key(name)
+    }
+
     /// Whether the module being checked exports `name` (in capitals, no suffix); false in the program's namespace.
     pub(super) fn module_exports(&self, name: &str) -> bool {
         self.cur != self.program() && self.exports[self.cur].contains_key(name)
@@ -334,6 +339,18 @@ impl Checker<'_> {
             .iter()
             .filter_map(|(k, &t)| Some((q(k)?, t)))
             .collect();
+        // An exported variable is `DIM SHARED`, so a procedure of the importing file sees it too: there the type
+        // that its `DIM SHARED … AS` gave the plain name is looked up in these tables.
+        let shared_plain: Vec<_> = from
+            .dim_shared_plain
+            .iter()
+            .filter_map(|(k, &t)| Some((q(k)?, t)))
+            .collect();
+        let shared_array_plain: Vec<_> = from
+            .dim_shared_array_plain
+            .iter()
+            .filter_map(|(k, &t)| Some((q(k)?, t)))
+            .collect();
         self.procs_by_name.extend(procs);
         self.types_by_name.extend(types);
         self.enums_by_name.extend(enums);
@@ -342,6 +359,8 @@ impl Checker<'_> {
         self.main.plain.extend(plain);
         self.main.arrays.extend(arrays);
         self.main.array_plain.extend(array_plain);
+        self.dim_shared_plain.extend(shared_plain);
+        self.dim_shared_array_plain.extend(shared_array_plain);
     }
 
     /// Reads the `EXPORT` lines of each module (design D6): a name exported twice is an error at its second mention.

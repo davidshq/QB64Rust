@@ -240,6 +240,16 @@ def programs(glob: str | None, family: Path = FAMILY) -> list[Path]:
     return out
 
 
+def qb64pe_rejects(src: Path) -> bool:
+    """Whether QB64pe rejects the program: it has a `$STRINGS` or `$EXTENSIONS` line (DIVERGENCES-QB64PE.md D-094,
+    D-085). Its recording is a reviewed output of QB64Rust's, which a recording run leaves as it is."""
+    for line in src.read_text(encoding="utf-8", errors="replace").splitlines():
+        word = line.strip().upper()
+        if word.startswith(("$STRINGS", "$EXTENSIONS")):
+            return True
+    return False
+
+
 def build_new(compiler: Path, src: Path, out: Path, log: Path) -> bool:
     """Builds src with qb64rust --coverage, the fixes off as every suite builds (spec testing/verification-suite)."""
     cmd = [
@@ -920,6 +930,13 @@ def run_family(a: argparse.Namespace) -> int:
             flush=True,
         )
     progs = programs(a.glob)
+    if a.record:
+        for src in [p for p in progs if qb64pe_rejects(p)]:
+            print(
+                f"{src.stem}: skipped: QB64pe rejects it; its recording is reviewed by hand",
+                flush=True,
+            )
+            progs.remove(src)
     if not progs:
         print(f"sandbox: no program of {FAMILY.relative_to(REPO)} matches", file=sys.stderr)
         return 2

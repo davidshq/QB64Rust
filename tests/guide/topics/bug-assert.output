@@ -1,0 +1,4 @@
+count is 6, but there are 5 games
+
+Runtime error: Line: 21 (in main module)
+_ASSERT failed (check console for description)

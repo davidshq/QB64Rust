@@ -60,6 +60,8 @@ fn settings(s: &Settings) -> String {
                 RuntimePart::Sockets => "sockets",
                 RuntimePart::Embed => "embedded files",
                 RuntimePart::DeviceInput => "deviceinput",
+                RuntimePart::PrintUsing => "print using",
+                RuntimePart::CallAbsolute => "call absolute",
             })
             .collect();
         parts.push(format!("runtime parts: {}", names.join(", ")));

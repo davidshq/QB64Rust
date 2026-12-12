@@ -2732,6 +2732,27 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
             }
         }
         x = 0;
+        if (qb64rust_strings_utf8) {
+            // QB64Rust: n counts keys, and a typed character is taken whole (utf8-input, design D3)
+            std::string keys;
+            while (x < n) {
+                str2 = qbs_inkey();
+                if (str2->len) {
+                    keys.append((const char *)str2->chr, str2->chr[0] >= 192 ? str2->len : 1);
+                    x++;
+                }
+                qbs_free(str2);
+                if (stop_program)
+                    break;
+                if (x < n) {
+                    evnt(0); // check for new events
+                    Sleep(10);
+                }
+            }
+            str = qbs_new((int32)keys.size(), 1);
+            memcpy(str->chr, keys.data(), keys.size());
+            return str;
+        }
     waitforinput:
         str2 = qbs_inkey();
         if (str2->len) {
@@ -2880,26 +2901,14 @@ int32 func_freefile() {
     return gfs_fileno_freefile();
 }
 
-extern uint16 call_absolute_offsets[256];
-
-void call_absolute(int32 args, uint16 offset) {
-    memset(&cpu, 0, sizeof(cpu_struct)); // flush cpu
-    cpu.cs = ((defseg - cmem) >> 4);
-    cpu.ip = offset;
-    cpu.ss = 0xFFFF;
-    cpu.sp = 0; // sp "loops" to <65536 after first push
-    cpu.ds = 80;
-    // push (near) arg offsets
-    static int32 i;
-    for (i = 0; i < args; i++) {
-        cpu.sp -= 2;
-        *(uint16 *)(cmem + cpu.ss * 16 + cpu.sp) = call_absolute_offsets[i];
-    }
-    // push ret segment, then push ret offset (both 0xFFFF to return control to QB64)
-    cpu.sp -= 4;
-    *(uint32 *)(cmem + cpu.ss * 16 + cpu.sp) = 0xFFFFFFFF;
-    cpu_call();
-}
+// The CPU that CALL INTERRUPT below and the x86 emulator share, and its register tables (x86-emulator.h). They are
+// here, and call_absolute is in x86-emulator.cpp, so that a program without CALL ABSOLUTE links without the emulator
+// (DEP_CALL_ABSOLUTE).
+cpu_struct cpu;
+uint8 *reg8[8];
+uint16 *reg16[8];
+uint32 *reg32[8];
+uint16 *segreg[8];
 
 void call_int(int32 i) {
 
@@ -4205,6 +4214,12 @@ int main(int argc, char *argv[]) {
     if (!isValidCygwinPipe(STDOUT_FILENO) && AttachConsole(ATTACH_PARENT_PROCESS)) {
         freopen("CONOUT$", "w", stdout);
         freopen("CONOUT$", "w", stderr);
+    }
+    // QB64Rust: a UTF-8 program's console shows UTF-8, and gets its code page back at the end (utf8-input, design D4)
+    static UINT qb64rust_console_cp;
+    if (qb64rust_strings_utf8 && (qb64rust_console_cp = GetConsoleOutputCP()) != 0 && qb64rust_console_cp != CP_UTF8) {
+        SetConsoleOutputCP(CP_UTF8);
+        atexit([] { SetConsoleOutputCP(qb64rust_console_cp); });
     }
 #endif
 

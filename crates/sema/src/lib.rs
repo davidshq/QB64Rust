@@ -2343,6 +2343,13 @@ pub enum RuntimePart {
     /// Game controllers, the keyboard and the mouse as devices (`_DEVICES`, `STICK`, `STRIG`, `ON STRIG`; the
     /// old compiler's `DEPENDENCY_DEVICEINPUT`).
     DeviceInput,
+    /// `PRINT USING`'s formatting (`print-using.cpp`), for `PRINT`, `PRINT #` and `LPRINT` with `USING`. The old
+    /// compiler links it into every program; here a program links it only when it uses it, so that a change to it
+    /// leaves the other programs' pass keys as they were.
+    PrintUsing,
+    /// The x86 emulator behind `CALL ABSOLUTE` (`x86-emulator.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is.
+    CallAbsolute,
 }
 
 impl RuntimePart {

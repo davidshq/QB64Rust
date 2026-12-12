@@ -684,12 +684,18 @@ def include_root_args(qb64: Path) -> list[str]:
     return [] if is_old_compiler(qb64) else ["--include-root", str(INCLUDE_ROOT)]
 
 
-def fixes_args(qb64: Path) -> list[str]:
+def fixes_args(args) -> list[str]:
     """`--fixes off --no-settings` for the new compiler, in every command that compiles or lays out a program, so
     that a qb64rust.toml in the tree or above it changes no result (spec testing/verification-suite, "Suites build
     with the fixes off"; OpenSpec change fixes-switch, design D4, and project-settings, design D4). qb64pe has no
-    such option."""
-    return [] if is_old_compiler(qb64) else ["--fixes", "off", "--no-settings"]
+    such option. With `--edition`, `--edition <name> --no-settings` instead, so that the edition's fixes stay on:
+    the guide's topic programs are written for the edition `next` (OpenSpec change guide-topics, design 4)."""
+    if is_old_compiler(args.qb64):
+        return []
+    edition = getattr(args, "edition", None)
+    if edition:
+        return ["--edition", edition, "--no-settings"]
+    return ["--fixes", "off", "--no-settings"]
 
 
 # The new compiler's last line after errors in the program (spec compiler/cli): "1 error",
@@ -1133,7 +1139,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
         "-m",
         "-x",
         *include_root_args(args.qb64),
-        *fixes_args(args.qb64),
+        *fixes_args(args),
         *instrument_flags(args),
     ]
     if (tdir / f"{name}.compile-from-base").is_file():
@@ -1296,7 +1302,7 @@ def qbasic_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         [
             str(args.qb64),
             "-x",
-            *fixes_args(args.qb64),
+            *fixes_args(args),
             str(bas.relative_to(qb_root)),
             "-o",
             str(exe),
@@ -1337,7 +1343,7 @@ def addprefix_test(bas: Path, args, results: Path, qb_root: Path) -> Result:
         [
             str(args.qb64),
             "-x",
-            *fixes_args(args.qb64),
+            *fixes_args(args),
             str(bas.relative_to(qb_root)),
             "-o",
             str(exe),
@@ -1400,7 +1406,7 @@ def format_tests(bas: Path, args, results: Path, qb_root: Path) -> list[Result]:
                 str(args.qb64),
                 "-y",
                 "-m",
-                *fixes_args(args.qb64),
+                *fixes_args(args),
                 *flags,
                 f"{name}.bas",
                 "-o",
@@ -1646,7 +1652,7 @@ def format_corpus_test(
             str(args.qb64),
             "-y",
             "-m",
-            *fixes_args(args.qb64),
+            *fixes_args(args),
             *flags,
             src.name,
             "-o",
@@ -2273,7 +2279,7 @@ def corpus_test(
             "-x",
             *target_args(platform),
             *include_root_args(args.qb64),
-            *fixes_args(args.qb64),
+            *fixes_args(args),
             src.name,
             "-o",
             str(out),
@@ -3108,7 +3114,7 @@ def verification_compare(
         "-q",
         "-m",
         *target_args(platform),
-        *(["--fixes", "on", "--no-settings"] if fixed else fixes_args(args.qb64)),
+        *(["--fixes", "on", "--no-settings"] if fixed else fixes_args(args)),
         *coverage_flag,
         *root_args,
         bas.name,
@@ -4134,6 +4140,12 @@ def main() -> int:
         help="corpus: build with -f:OptimizeCppProgram=true (the -O2 report)",
     )
     ap.add_argument(
+        "--edition",
+        choices=("next",),
+        help="with qb64rust: build every program in this edition, with its fixes on, in place of "
+        "--fixes off (the guide's topic programs, tests/guide/README.md)",
+    )
+    ap.add_argument(
         "--compile-tests",
         type=Path,
         help="compile suite's test folder (default: <qb-root>/tests/compile_tests, as "
@@ -4476,6 +4488,9 @@ def main() -> int:
     if args.call_trace and is_old_compiler(args.qb64):
         print("--call-trace applies to qb64rust only", file=sys.stderr)
         return 2
+    if args.edition and is_old_compiler(args.qb64):
+        print("--edition applies to qb64rust only", file=sys.stderr)
+        return 2
     args.build_cache = build_cache_given(args.build_cache)
     if args.build_cache:
         if is_old_compiler(args.qb64):
@@ -4651,7 +4666,7 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 1
-        print(header(repo_relative(named), digest, started), flush=True)
+        print(header(repo_relative(named), digest, started, args.edition), flush=True)
     for suite, results, tests in selected:
         run_one = functools.partial(
             run_suite_test,

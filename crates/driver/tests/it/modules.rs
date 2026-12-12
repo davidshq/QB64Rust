@@ -79,6 +79,31 @@ fn a_module_sub_with_parentheses() {
     );
 }
 
+/// "An exported variable", scenarios "Read in a procedure" and "A member of an exported record": a SUB of the
+/// main file and a SUB of another module read `Game.score` and `Game.player.moves`, and the main file's top level
+/// sets them. Found by the guide's `grow-gem-hunt` (OpenSpec change `guide-topics`): both were "not declared".
+#[test]
+fn an_exported_variable_in_a_procedure() {
+    let d = tempfile::tempdir().unwrap();
+    let game = format!(
+        "{ON}MODULE Game\nEXPORT score, Rec, player\nTYPE Rec\n    moves AS INTEGER\nEND TYPE\n\
+         DIM SHARED score AS INTEGER\nDIM SHARED player AS Rec\n"
+    );
+    write(&d.path().join("game.bas"), &game);
+    let board = format!(
+        "{ON}MODULE Board\nIMPORT Game\nEXPORT Show\nSUB Show\n    PRINT Game.score; Game.player.moves\nEND SUB\n"
+    );
+    write(&d.path().join("board.bas"), &board);
+    let main = format!(
+        "{ON}IMPORT Game\nIMPORT Board\nOPTION _EXPLICIT\nGame.score = 5\nGame.player.moves = Game.score + 1\n\
+         Board.Show\nShow\nSUB Show\n    Game.player.moves = Game.player.moves + Game.score\n    \
+         PRINT Game.player.moves\nEND SUB\n"
+    );
+    write(&d.path().join("main.bas"), &main);
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+}
+
 /// "Beside the importing file": `Words.BAS`, letter case ignored.
 #[test]
 fn beside_the_importing_file() {

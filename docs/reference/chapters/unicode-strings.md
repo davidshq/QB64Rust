@@ -13,9 +13,9 @@ default and what QB64pe's strings hold, or UTF-8 text. The pages of this area:
 
 `$STRINGS:UTF8` in the main file, before its first statement, makes the program's strings UTF-8. Without it, the
 `strings` key of the `[project]` table of `qb64rust.toml` decides, as `strings = "utf-8"`. With neither, the
-strings are code page 437, and the program is built exactly as before. No edition chooses UTF-8 strings yet,
-`next` included, since the keyboard and a console window do not read and show UTF-8 yet.
-<!-- src: language/unicode-strings "A program's strings hold one encoding"; language/unicode-strings "The $STRINGS line"; language/unicode-strings "The project's strings key" -->
+strings are code page 437, and the program is built exactly as before, unless the project's edition is `next`,
+which chooses UTF-8 strings. `strings = "cp437"` or `$STRINGS:CP437` keeps code page 437 in a `next` project.
+<!-- src: language/unicode-strings "A program's strings hold one encoding"; language/unicode-strings "The $STRINGS line"; language/unicode-strings "The project's strings key"; crates\driver\tests\it\editions.rs -->
 
 The choice covers every file of the program. A `$STRINGS` line in an included file or a module is an error: the
 main file chooses.
@@ -83,9 +83,17 @@ and writes UTF-8 text files with `OPEN`, `PRINT #` and `LINE INPUT #`, and what 
 redirected output is the string's bytes.
 <!-- src: language/unicode-strings "A text file holds the string's bytes"; language/unicode-strings "A program's output holds the string's bytes"; verification\v88_b4_text_file; verification\v88_b6_console_output -->
 
-A console window shows the bytes in its own code page. On a Windows whose console code page is 437, a UTF-8
-program's `é` shows as `├⌐` there.
-<!-- src: verification\v88_a5_console_bytes -->
+A console window shows the bytes in its own code page. On Windows a UTF-8 program sets its console's output code
+page to UTF-8, 65001, before its first statement, and puts the old one back when it ends, so `PRINT "é"` shows
+`é`. A code page 437 program leaves the console as it is: there the two bytes of `é` show as `├⌐` in code page
+437.
+<!-- src: language/unicode-strings "A program's output holds the string's bytes"; tests\sandbox\utf8_console_cp; tests\sandbox\console_cp; verification\v88_a5_console_bytes -->
+
+Typed text reaches a UTF-8 program as UTF-8. `INKEY$` gives a typed character's bytes in one call, any
+character. `INPUT` and `LINE INPUT` store typed characters and remove a whole character on backspace, and
+`INPUT$(n)` from the keyboard counts keys, not bytes. In a console on Windows, typed text is read as UTF-16 and
+converted. `_KEYHIT` and `_KEYDOWN` give key codes, as before.
+<!-- src: tests\sandbox\utf8_inkey; tests\sandbox\utf8_line_input; tests\libqb\utf8.cpp -->
 
 A screen reads a UTF-8 program's strings as characters. On a text screen, `PRINT` stores each character in its
 cell as its code page 437 byte, or 63 (`?`) for a character code page 437 lacks and for a byte that is no

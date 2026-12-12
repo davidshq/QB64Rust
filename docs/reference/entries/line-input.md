@@ -30,6 +30,15 @@ destination, as under `$CONSOLE:ONLY`, with no `_SOURCE _CONSOLE`. `LINE INPUT (
 parentheses, reads into `a$`.
 <!-- src: language/console-and-window "Console input in a $CONSOLE program"; language/console-and-window "INPUT into a place in parentheses"; verification\v57_p07_line_input -->
 
+In a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), `LINE INPUT` in a window takes each typed
+character and stores its UTF-8 bytes: `José` typed gives a string of 5 bytes. The echo is drawn as `PRINT` draws
+it, so on a text screen the cell of `é` holds 130. Backspace removes the whole last character.
+<!-- src: tests\sandbox\utf8_line_input -->
+
+On Windows, `LINE INPUT` in a UTF-8 program reading a console gives the typed text as UTF-8, on every version of
+Windows: it reads the console as UTF-16 and converts it.
+<!-- src: tests\libqb\utf8.cpp; read: libqb\internal\c\libqb\src\qb64rust-utf8.cpp -->
+
 `LINE INPUT #n` reads a line of file `n`.
 <!-- src: language/file-io "INPUT and LINE INPUT from a file" -->
 

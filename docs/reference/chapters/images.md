@@ -43,8 +43,8 @@ A freed handle raises error 258 in each of these words, and in `_DEST`, `_SOURCE
 ## Between images
 
 `_PUTIMAGE` copies a rectangle of one image onto another, scaled to the rectangle given. `_CLEARCOLOR` and `_SETALPHA`
-make colors transparent, and `_BLEND` decides whether alpha blends.
-<!-- src: language/images "Drawing between images"; language/images "Transparency, blending and palettes"; tests\reference\examples\_putimage_1 -->
+make colors transparent, and `_BLEND` decides whether alpha blends: `_PUTIMAGE` blends only when both images do.
+<!-- src: language/images "Drawing between images"; language/images "Transparency, blending and palettes"; tests\reference\examples\_putimage_1; tests\reference\examples\_blend_2 -->
 
 `_LOADIMAGE` and `_SAVEIMAGE` read and write image files.
 <!-- src: language/images "Loading and saving images" -->

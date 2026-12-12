@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 
 // libqb.cpp's short names of the types (os.h), which this code is written with.
 using int8 = int8_t;
@@ -19,16 +20,14 @@ using uint8 = uint8_t;
 using uint16 = uint16_t;
 using uint32 = uint32_t;
 
-cpu_struct cpu;
+// libqb.cpp defines the CPU and its register tables (x86-emulator.h) and DEF SEG's segment; the program's qbx.cpp
+// the argument offsets.
+extern uint8 *defseg;
+extern uint16 call_absolute_offsets[256];
 
 uint8 *ip;
 uint8 *seg;    // default segment (DS unless overridden)
 uint8 *seg_bp; // the segment bp will be accessed from (SS unless overridden)
-
-uint8 *reg8[8];
-uint16 *reg16[8];
-uint32 *reg32[8];
-uint16 *segreg[8];
 
 int32_t emu_a32;
 int32_t emu_b32; // size of data to read/write in bits is 32
@@ -984,4 +983,25 @@ done:
         goto next_opcode;
 
     exit(cmem[0]);
+}
+
+// CALL ABSOLUTE (moved from libqb.cpp, unchanged): the only caller of cpu_call, so a program links this unit only
+// when it has a CALL ABSOLUTE (DEP_CALL_ABSOLUTE).
+void call_absolute(int32 args, uint16 offset) {
+    memset(&cpu, 0, sizeof(cpu_struct)); // flush cpu
+    cpu.cs = ((defseg - cmem) >> 4);
+    cpu.ip = offset;
+    cpu.ss = 0xFFFF;
+    cpu.sp = 0; // sp "loops" to <65536 after first push
+    cpu.ds = 80;
+    // push (near) arg offsets
+    static int32 i;
+    for (i = 0; i < args; i++) {
+        cpu.sp -= 2;
+        *(uint16 *)(cmem + cpu.ss * 16 + cpu.sp) = call_absolute_offsets[i];
+    }
+    // push ret segment, then push ret offset (both 0xFFFF to return control to QB64)
+    cpu.sp -= 4;
+    *(uint32 *)(cmem + cpu.ss * 16 + cpu.sp) = 0xFFFFFFFF;
+    cpu_call();
 }

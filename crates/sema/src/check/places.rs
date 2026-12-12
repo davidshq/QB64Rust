@@ -1920,7 +1920,7 @@ impl Checker<'_> {
     /// [`Self::dotted`] without its last step: the member the name reaches, which may be a member array named
     /// as a whole.
     pub(super) fn dotted_any(&mut self, t: Tok, name: &str, suffix: Option<Ty>) -> R<Option<Place>> {
-        let Some(dot) = name.find('.') else {
+        let Some(dot) = self.head_end(name) else {
             return Ok(None);
         };
         let (head, path) = (&name[..dot], &name[dot + 1..]);
@@ -1944,7 +1944,20 @@ impl Checker<'_> {
         unreachable!("`user_head` holds for `{head}` only by a `TYPE` variable or array")
     }
 
-    /// Whether `head`, the part of a dotted name before its first dot, names a `TYPE` variable or array where the
+    /// Where the head of the dotted name `name` (in capitals) ends: at its first dot, or at its second when the part
+    /// before the first stands for an imported module. In `Maze.player.moves` the head is `MAZE.PLAYER`, the
+    /// variable the module `Maze` exports, and `moves` its member. `None` when the name has no dot.
+    pub(super) fn head_end(&self, name: &str) -> Option<usize> {
+        let dot = name.find('.')?;
+        if self.namespaces.is_alias(&name[..dot])
+            && let Some(next) = name[dot + 1..].find('.')
+        {
+            return Some(dot + 1 + next);
+        }
+        Some(dot)
+    }
+
+    /// Whether `head`, the head of a dotted name ([`Self::head_end`]), names a `TYPE` variable or array where the
     /// name stands. When it does not, the dotted name is a plain variable's ([`Self::dotted_any`],
     /// [`Self::plain_spelled`]), also in a procedure beside a main-module `TYPE` variable it does not share: a
     /// variable of the procedure's own, of the default type (measured, `verification\v52_x65`, `x66`; QB64pe's
@@ -2112,7 +2125,7 @@ impl Checker<'_> {
         let Some((name, suffix, t)) = self.spelled_name(f)? else {
             return Ok(None);
         };
-        let head = &name[..name.find('.').expect("a spelled name has a dot")];
+        let head = &name[..self.head_end(&name).expect("a spelled name has a dot")];
         if self.user_head(head) {
             return Ok(None);
         }
@@ -2138,7 +2151,7 @@ impl Checker<'_> {
         let Some((name, suffix, t)) = self.spelled_name(f)? else {
             return Ok(None);
         };
-        let head = &name[..name.find('.').expect("a spelled name has a dot")];
+        let head = &name[..self.head_end(&name).expect("a spelled name has a dot")];
         if self.user_head(head) {
             return Ok(None);
         }

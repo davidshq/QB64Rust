@@ -255,8 +255,23 @@ const struct {
 };
 
 struct Step {
-    enum { Press, Wait, Repeat, Prompt, State, Digest, MouseMove, MouseDown, MouseUp, Wheel, Rule, PlayUntil, Hold, Lift }
-        kind;
+    enum {
+        Press,
+        Wait,
+        Repeat,
+        Prompt,
+        Read,
+        State,
+        Digest,
+        MouseMove,
+        MouseDown,
+        MouseUp,
+        Wheel,
+        Rule,
+        PlayUntil,
+        Hold,
+        Lift
+    } kind;
     uint32_t value; // a key code, milliseconds, the line of a `prompt` or `play until`, or a mouse button
     // The pixel of a `mouse` step; the steps of a `wheel` in y; the place of a `rule` or `play until` in x and its
     // letter in y (-1: any letter).
@@ -326,7 +341,7 @@ bool read_place(const std::string &s, int32_t &place, int32_t &letter) {
     return read_int(s.substr(0, colon), false, place) && place <= 255;
 }
 
-// The steps of a keys file, one per line: "text <characters>", "key <name>", "wait <ms>", "prompt", "state",
+// The steps of a keys file, one per line: "text <characters>", "key <name>", "wait <ms>", "prompt", "read", "state",
 // "digest", the mouse steps "mouse <x> <y>" (a move to pixel x, y of the window's content), "press <button>" and
 // "release <button>" (1 left, 2 right, 3 middle, at the last position), "wheel <n>" (n steps, negative up), the
 // steps by places "rule <place> <keys>" and "play until <place>", a block "repeat <n>" … "end" (its steps n times),
@@ -427,6 +442,8 @@ int read_steps(const std::string &script, std::vector<Step> &steps) {
             steps.push_back(s);
         } else if (line == "prompt") {
             steps.push_back({Step::Prompt, (uint32_t)n});
+        } else if (line == "read") {
+            steps.push_back({Step::Read, (uint32_t)n});
         } else if (line == "state") {
             steps.push_back({Step::State, 0});
         } else {
@@ -542,6 +559,27 @@ void prompt(const char *keys, uint32_t line, uint8_t expected, uint32_t limit_ms
     }
 }
 
+// A `read` step: once the program has taken every key given so far from its buffer, its next read of its input.
+// Everything the program draws in answer to those keys is drawn by then, with no announcement in the program (the
+// guide's Gem Hunt; OpenSpec change guide-topics). INKEY$ counts its read before it takes a key, so the read that
+// took the last key is counted when the buffer is seen empty. Only QB64Rust's libqb counts reads.
+void next_read(const char *keys, uint32_t line, uint32_t limit_ms) {
+    if (qb64rust_input_reads.load() == 0)
+        stop(125, keys, line, "`read` needs QB64Rust's libqb, which counts the program's reads");
+    const auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(limit_ms);
+    while (cmem[0x41a] != cmem[0x41c]) {
+        if (std::chrono::steady_clock::now() > until)
+            stop(124, keys, line, "the program did not take its keys in time");
+        sleep_ms(1);
+    }
+    const uint64_t taken = qb64rust_input_reads.load();
+    while (qb64rust_input_reads.load() == taken) {
+        if (std::chrono::steady_clock::now() > until)
+            stop(124, keys, line, "no read in time");
+        sleep_ms(1);
+    }
+}
+
 // Whether libqb has drawn a frame of the displayed page at the page's own size, which is when it sets how a pixel
 // of the window maps to the screen. Before that `_MOUSEX` and `_MOUSEY` give -1 (libqb's screen size is still 0) or
 // map by the size of the screen before the last `SCREEN`: a program that reads its events right after `SCREEN`
@@ -650,6 +688,8 @@ void feed(std::vector<Step> steps, std::string keys) {
             sleep_ms(s.value);
         } else if (s.kind == Step::Prompt) {
             prompt(keys.c_str(), s.value, ++prompts, limit_ms);
+        } else if (s.kind == Step::Read) {
+            next_read(keys.c_str(), s.value, limit_ms);
         } else if (s.kind == Step::State) {
             write_state();
         } else if (s.kind == Step::Digest) {

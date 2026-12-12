@@ -23,7 +23,7 @@ the error summary, and never changing the exit status or the executable. A lint 
 ### Requirement: Only the file being compiled
 A warning of `used-once`, `unused-procedure`, `unused-label`, `hides-shared` or `unreachable` SHALL be given
 only when the place it points to is in the file being compiled, not in a file that file includes with
-`$INCLUDE`. The place of each lint is named in its own requirement. QB64pe's warnings SHALL be given wherever
+`$INCLUDE` or in a module it imports. The place of each lint is named in its own requirement. QB64pe's warnings SHALL be given wherever
 QB64pe gives them, included files too. `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`
 and `hides-standard-module` SHALL be given for any file of the program.
 

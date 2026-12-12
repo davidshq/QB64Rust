@@ -202,6 +202,12 @@ One item of strings' stage 3, read in the `utf8-screen` change (design, "Context
 - **The text screen's cells in libqb.** Each cell is two bytes, a character and an attribute, written by
   `printchr`. So a cell holds a code page 437 byte, and a character outside code page 437 is stored as `?`.
 
+One item of the last step, read in the `utf8-input` change (design, "Context"):
+
+- **The keyboard.** QB64pe's `INKEY$` reads a BIOS buffer of a byte and a scancode per key. A typed character
+  that code page 437 has is stored as its byte, and any other reaches only `_KEYHIT`, as its code point with
+  the flag `UC` (1073741824). So `INKEY$` gave no code points; `utf8-input` keeps a code point beside each entry.
+
 ## 10. The panel's view, and the questions
 
 **The panel.**

@@ -82,6 +82,21 @@ class Normalisation(unittest.TestCase):
         self.assertEqual(rlt.include_root_args(Path("qb64pe.exe")), [])
         self.assertEqual(rlt.include_root_args(Path("qb64rust.exe"))[0], "--include-root")
 
+    def test_the_fixes_off_or_an_edition(self):
+        """The new compiler builds with the fixes off, or in the edition --edition names with its fixes on."""
+        new, old = Path("qb64rust.exe"), Path("qb64pe.exe")
+        self.assertEqual(
+            rlt.fixes_args(SimpleNamespace(qb64=new, edition=None)),
+            ["--fixes", "off", "--no-settings"],
+        )
+        self.assertEqual(
+            rlt.fixes_args(SimpleNamespace(qb64=new, edition="next")),
+            ["--edition", "next", "--no-settings"],
+        )
+        self.assertEqual(rlt.fixes_args(SimpleNamespace(qb64=old, edition="next")), [])
+        # The runner's other callers make a namespace with no edition.
+        self.assertEqual(rlt.fixes_args(SimpleNamespace(qb64=new))[:2], ["--fixes", "off"])
+
 
 class Rejection(unittest.TestCase):
     """new_compiler_rejection: "" when a failed compile counts as rejecting the program."""

@@ -2,9 +2,9 @@
 //! project is written in, named by `edition` under `[project]` in `qb64rust.toml`. An edition only sets defaults:
 //! the project's `[fixes]`, `[extensions]`, `encoding` and `explicit` keys go over it.
 
-use crate::SourceEncoding;
 use crate::extensions::{Extensions, Group};
 use crate::fixes::Fixes;
+use crate::{SourceEncoding, StringEncoding};
 
 /// One edition. Its name never changes once released.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -23,6 +23,9 @@ pub struct EditionDefaults {
     pub extensions: Extensions,
     /// `None`: code page 437, unless a file says otherwise.
     pub encoding: Option<SourceEncoding>,
+    /// What the program's strings hold. `None`: code page 437, unless the project's `strings` key or the main file's
+    /// `$STRINGS` line says otherwise (OpenSpec change `utf8-input`, design D6).
+    pub strings: Option<StringEncoding>,
     /// The whole program is checked as if it began with `OPTION _EXPLICIT`.
     pub explicit: bool,
 }
@@ -33,7 +36,7 @@ pub const EDITIONS: [(Edition, &str, &str); 2] = [
     (
         Edition::Next,
         "next",
-        "the modern language: every fix, the extensions of QB64RUST, UTF-8 source, and declared variables \
+        "the modern language: every fix, the extensions of QB64RUST, UTF-8 source, UTF-8 strings, and declared variables \
          (OPTION _EXPLICIT)",
     ),
     (
@@ -69,12 +72,14 @@ impl Edition {
                 fixes: Fixes::OFF,
                 extensions: Extensions::OFF,
                 encoding: None,
+                strings: None,
                 explicit: false,
             },
             Edition::Next => EditionDefaults {
                 fixes: Fixes::ALL,
                 extensions: Extensions::OFF.with_group(Group::Qb64Rust, true),
                 encoding: Some(SourceEncoding::Utf8),
+                strings: Some(StringEncoding::Utf8),
                 explicit: true,
             },
         }
@@ -107,11 +112,13 @@ mod tests {
             assert!(next.extensions.is_on(f));
         }
         assert_eq!(next.encoding, Some(SourceEncoding::Utf8));
+        assert_eq!(next.strings, Some(StringEncoding::Utf8));
         assert!(next.explicit);
         let old = Edition::Qb64pe.defaults();
         assert_eq!(old.fixes, Fixes::OFF);
         assert_eq!(old.extensions, Extensions::OFF);
         assert_eq!(old.encoding, None);
+        assert_eq!(old.strings, None);
         assert!(!old.explicit);
     }
 }

@@ -6,6 +6,7 @@ The pure functions are tested alone. The page check and the overlap check run on
 target/scratch, with the module's folders pointed there; the inventory and the sources are the repository's own.
 """
 
+import os
 import pathlib
 import shutil
 import sys
@@ -560,7 +561,11 @@ class Guide(unittest.TestCase):
             "# Guide\n\n- [Say hello](cookbook/say-hello.md)\n"
         )
         self.patch = mock.patch.multiple(
-            r, GUIDE=base / "guide", RECIPES=base / "recipes", TUTORIAL=base / "tutorial"
+            r,
+            GUIDE=base / "guide",
+            RECIPES=base / "recipes",
+            TUTORIAL=base / "tutorial",
+            TOPICS=base / "topics",
         )
         self.patch.start()
         self.reqs = r.source_requirements()
@@ -696,7 +701,11 @@ class Tutorial(unittest.TestCase):
         (self.progs / "c02-count.output").write_bytes(b" 1\r\n 2\r\n 3\r\n")
         self.index("01-first.md", "02-count.md")
         self.patch = mock.patch.multiple(
-            r, GUIDE=base / "guide", RECIPES=base / "recipes", TUTORIAL=base / "tutorial"
+            r,
+            GUIDE=base / "guide",
+            RECIPES=base / "recipes",
+            TUTORIAL=base / "tutorial",
+            TOPICS=base / "topics",
         )
         self.patch.start()
         self.reqs = r.source_requirements()
@@ -836,6 +845,187 @@ class Tutorial(unittest.TestCase):
         )
         self.assertTrue(any("tutorial program c01-none has no program" in p for p in found), found)
         self.assertTrue(any("has no heading 'Try it yourself'" in p for p in found), found)
+
+
+class Topics(unittest.TestCase):
+    """The topic guides' check (OpenSpec change guide-topics), on one guide written for the test."""
+
+    def setUp(self):
+        """Prepare a topic guide with a program split into a module, and a transcript."""
+        scratch = r.REPO / "target" / "scratch"
+        scratch.mkdir(parents=True, exist_ok=True)
+        self.tmp = pathlib.Path(tempfile.mkdtemp(prefix="topics-tests-", dir=scratch))
+        base = self.tmp.relative_to(r.REPO)
+        self.pages = self.tmp / "guide" / "topics"
+        self.pages.mkdir(parents=True)
+        self.progs = self.tmp / "topics"
+        self.progs.mkdir()
+        (self.tmp / "recipes").mkdir()
+        (self.progs / "walk.bas").write_text(
+            "$CONSOLE:ONLY\nIMPORT maze\nPRINT maze.CanWalk(1)\nEND\n"
+        )
+        (self.progs / "walk.output").write_bytes(b"-1\r\n")
+        files = self.progs / "walk.files"
+        files.mkdir()
+        (files / "maze.bas").write_text(
+            "MODULE maze\nEXPORT CanWalk\nFUNCTION CanWalk (x AS LONG)\n    CanWalk = x > 0\nEND FUNCTION\n"
+        )
+        (files / "qb64rust.toml").write_text('[project]\nedition = "next"\n')
+        (self.progs / "walk-test.cmd").write_text("# builds\nqb64rust test walk.bas\n")
+        (self.progs / "walk-test.transcript").write_text("1 test passed\n")
+        (self.tmp / "guide" / "README.md").write_text("# Guide\n\n- [Walking](topics/walking.md)\n")
+        self.patch = mock.patch.multiple(
+            r,
+            GUIDE=base / "guide",
+            RECIPES=base / "recipes",
+            TUTORIAL=base / "tutorial",
+            TOPICS=base / "topics",
+        )
+        self.patch.start()
+        self.reqs = r.source_requirements()
+        chapter = os.path.relpath(r.REPO / r.CHAPTERS / "modules.md", self.pages).replace("\\", "/")
+        self.good = (
+            "# Walking\n\nThe reader builds a maze that a player walks.\n\n"
+            "## A module\n\nThe function that says where the player may walk:\n\n"
+            "```qb64\nFUNCTION CanWalk (x AS LONG)\nEND FUNCTION\n```\n\n"
+            "<!-- begin generated: topic:walk -->\n<!-- end generated -->\n\n"
+            "**Tip.** Keep the maze's rules in one module.\n"
+            "<!-- src: verification\\v20_c_string_edges -->\n\n"
+            "## A test\n\n<!-- begin generated: transcript:walk-test -->\n<!-- end generated -->\n\n"
+            f"## In the reference\n\n- [Modules]({chapter})\n"
+        )
+
+    def tearDown(self):
+        """Remove what setUp made."""
+        self.patch.stop()
+        shutil.rmtree(self.tmp)
+
+    def problems(self, text=None, render=True):
+        """Writes the topic guide, rendered first unless `render` is False, and returns the guide's problems."""
+        text = self.good if text is None else text
+        path = self.pages / "walking.md"
+        path.write_text(r.refresh_guide_page(text) if render else text, encoding="utf-8")
+        return r.check_guide(self.reqs, set())
+
+    def page(self):
+        """The topic guide's text as written."""
+        return (self.pages / "walking.md").read_text(encoding="utf-8")
+
+    def test_a_good_topic_guide_shows_its_program_modules_and_transcript(self):
+        """A good topic guide shows its program, its module, its project file and its transcript."""
+        self.assertEqual(self.problems(), [])
+        text = self.page()
+        self.assertIn("PRINT maze.CanWalk(1)", text)
+        self.assertNotIn("$CONSOLE:ONLY", text)
+        self.assertIn("The file `maze.bas`:", text)
+        self.assertIn(
+            'The file `qb64rust.toml`:\n\n```toml\n[project]\nedition = "next"\n```', text
+        )
+        self.assertIn("Output:\n\n```text\n-1\n```", text)
+        # The `.cmd` file's `# builds` line steers the transcripts' test and is not shown.
+        self.assertIn("```text\n> qb64rust test walk.bas\n1 test passed\n```", text)
+        self.assertNotIn("# builds", text)
+
+    def test_a_window_program_is_compared_with_its_reviewed_recording(self):
+        """A topic guide's window program names its reviewed recording, not QB64pe's."""
+        (self.progs / "walk.output").write_bytes(b"")
+        (self.progs / "walk.screen").write_text("screen-state 1\n")
+        (self.progs / "walk.keys").write_text("key esc\n")
+        self.problems()
+        self.assertIn(
+            "compares the screen it leaves with its reviewed recording, after it presses `esc`.",
+            self.page(),
+        )
+
+    def test_a_script_with_mouse_steps_is_named_not_listed(self):
+        """A window program whose keys file holds mouse steps names the file instead of listing presses."""
+        (self.progs / "walk.output").write_bytes(b"")
+        (self.progs / "walk.screen").write_text("screen-state 1\n")
+        (self.progs / "walk.keys").write_text("mouse 30 40\npress 1\nrelease 1\nread\ntext q\n")
+        self.problems()
+        self.assertIn("after the steps of its script, `walk.keys`.", self.page())
+
+    def test_a_quoted_sub_the_program_no_longer_holds(self):
+        """A quoted SUB of a module that has since changed a line."""
+        found = self.problems(
+            self.good.replace("CanWalk (x AS LONG)\nEND", "CanWalk (y AS LONG)\nEND")
+        )
+        self.assertTrue(
+            any("walking.md: quoted code" in p and "CanWalk (y AS LONG)" in p for p in found), found
+        )
+
+    def test_a_tip_without_a_source(self):
+        """A paragraph that begins with **Tip.** and names no source."""
+        found = self.problems(
+            self.good.replace("<!-- src: verification\\v20_c_string_edges -->\n", "")
+        )
+        self.assertTrue(
+            any(
+                "walking.md" in p and "names no source" in p and "**Tip.** Keep" in p for p in found
+            ),
+            found,
+        )
+
+    def test_a_topic_guide_without_its_last_heading(self):
+        """A topic guide without the heading "In the reference", or one with no link to a chapter."""
+        found = self.problems(self.good.replace("## In the reference", "## Read more"))
+        self.assertTrue(
+            any("walking.md: has no last heading 'In the reference'" in p for p in found), found
+        )
+        found = self.problems(
+            self.good.split("## In the reference")[0] + "## In the reference\n\nNone.\n"
+        )
+        self.assertTrue(any("links to no chapter" in p for p in found), found)
+
+    def test_a_topic_guide_not_listed(self):
+        """A topic guide the index does not link to."""
+        (self.tmp / "guide" / "README.md").write_text("# Guide\n\nNo topics yet.\n")
+        found = self.problems()
+        self.assertTrue(any("walking.md: not listed in" in p for p in found), found)
+
+    def test_a_topic_program_no_page_shows(self):
+        """A program of the topics folder that no page embeds."""
+        (self.progs / "old.bas").write_text("PRINT 1\n")
+        found = self.problems()
+        self.assertTrue(any("old.bas: no topic guide shows it" in p for p in found), found)
+
+    def test_a_stale_topic_block(self):
+        """A topic program edited after render, and a block that names no program."""
+        self.problems()
+        (self.progs / "walk.files" / "maze.bas").write_text("MODULE maze\n")
+        found = r.check_guide(self.reqs, set())
+        self.assertTrue(any("out of date" in p for p in found), found)
+        found = self.problems(self.good.replace("topic:walk", "topic:none"))
+        self.assertTrue(any("topic program none has no program" in p for p in found), found)
+
+    def test_a_stale_transcript_block(self):
+        """A transcript recorded again after render."""
+        self.problems()
+        (self.progs / "walk-test.transcript").write_text("2 tests passed\n")
+        found = r.check_guide(self.reqs, set())
+        self.assertTrue(any("out of date" in p for p in found), found)
+
+    def test_a_transcript_with_no_cmd(self):
+        """A transcript whose commands are missing, and a block that names no transcript."""
+        (self.progs / "walk-test.cmd").unlink()
+        found = self.problems()
+        self.assertTrue(
+            any("walk-test.transcript: has no walk-test.cmd" in p for p in found), found
+        )
+        self.assertTrue(
+            any("transcript walk-test has no file walk-test.cmd" in p for p in found), found
+        )
+
+    def test_a_transcript_no_page_shows(self):
+        """A transcript that no page embeds."""
+        found = self.problems(
+            self.good.replace(
+                "<!-- begin generated: transcript:walk-test -->\n<!-- end generated -->\n", ""
+            )
+        )
+        self.assertTrue(
+            any("walk-test.transcript: no topic guide shows it" in p for p in found), found
+        )
 
 
 class HelpTable(unittest.TestCase):

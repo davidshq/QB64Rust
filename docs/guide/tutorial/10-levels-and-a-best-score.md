@@ -397,6 +397,9 @@ The program runs in a window. The test compares the screen it leaves with QB64pe
 
 You have written a whole game. Some ways to go on:
 
+- Take Gem Hunt further with the topic guides: draw it with
+  [pictures](../topics/pictures-and-sprites.md), let it [save a game](../topics/saving-and-loading.md),
+  [split it into files](../topics/growing-a-program.md), and [find a bug](../topics/finding-a-bug.md) in it.
 - Make it move on its own, with a loop that draws 60 times a second:
   [Run a game loop at a steady speed](../cookbook/steady-game-loop.md) and
   [Move a sprite without flicker](../cookbook/move-a-sprite.md).

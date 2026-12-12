@@ -1,0 +1,93 @@
+# The title screen.
+key space
+# Maze 1: every gem, then the door, in 79 moves, as in c10-gem-hunt.
+key right
+key right
+key right
+key right
+# The maze after four moves, with its gems and its door shut.
+read
+state
+key down
+key down
+key left
+key left
+key right
+key right
+key up
+key up
+key left
+key left
+key left
+key left
+key down
+key down
+key down
+key down
+key right
+key right
+key right
+key right
+key down
+key down
+key right
+key right
+key right
+key right
+key down
+key down
+key left
+key left
+key left
+key left
+key left
+key left
+key up
+key up
+key left
+key left
+key right
+key right
+key down
+key down
+key right
+key right
+key right
+key right
+key right
+key right
+key up
+key up
+key up
+key up
+key up
+key up
+key right
+key right
+key down
+key down
+key up
+key up
+key left
+key left
+key down
+key down
+key down
+key down
+key down
+key down
+key right
+key right
+key up
+key up
+key right
+key right
+key down
+# The maze once the program has taken the last move.
+read
+state
+# A key after it, then Esc gives up in maze 2.
+key space
+key esc
+# Play again? No.
+text n

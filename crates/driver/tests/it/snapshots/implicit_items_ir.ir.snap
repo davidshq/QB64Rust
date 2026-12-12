@@ -2,7 +2,7 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-Settings: console, no window
+Settings: console, no window, runtime parts: print using
 Data 0: 1
 Data 1: 2
 Data 2: 3

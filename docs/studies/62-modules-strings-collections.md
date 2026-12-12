@@ -2,8 +2,8 @@
 
 Written 2026-12-04, at the user's request ("write joint study"). It is the study that the `SOMEDAY.md` row of
 2026-11-29 asked for: one design for modules, Unicode strings and collections before any of the three is
-built. It changes no code. It stays active until the keyboard, a Windows console's code page and UTF-8 strings
-in the `next` edition are built, the change that follows `utf8-screen`.
+built. It changes no code. Its last step, the keyboard, a Windows console's code page and UTF-8 strings in the
+`next` edition, is built as the OpenSpec change `utf8-input`; the study moves to the archive with that change.
 
 Modules (the extension `MODULES`) and lists and maps (`COLLECTIONS`) are built. Their designs, sections 8 and
 10 (answered by the user on 2026-12-06), and the panel's view are in
@@ -51,8 +51,8 @@ their own documentation, listed in section 11. Those pages were read through sea
   community already uses.
 - **New functions go into modules, not into reserved words,** once modules exist. A `Text` module can hold
   the Unicode helpers. Only what needs syntax becomes a word of the language.
-- **Build order:** modules, then lists and maps, then strings in three stages. All five steps are built; the
-  keyboard, the console and the `next` edition come next. String interpolation does not depend on any of them.
+- **Build order:** modules, then lists and maps, then strings in three stages, then the keyboard, the console
+  and the `next` edition. All are built. String interpolation does not depend on any of them.
 
 ## 1. What is already decided
 
@@ -250,8 +250,10 @@ bytes and another UTF-8 bytes, the screen cannot know which is which. So the pro
 
 - **Decided** (user, `DECISIONS.md` 2026-12-06 and 2026-12-09): the project's settings file
   (`strings = "utf-8"` under `[project]`) or the main file (`$STRINGS:UTF8`) chooses. Code page 437 stays the
-  default, so an old program is not affected. The `next` edition chooses UTF-8 strings as the last step of the
-  change that follows `utf8-screen`, after the keyboard and the console (`DECISIONS.md` 2026-12-09).
+  default, so an old program is not affected. The `next` edition chooses UTF-8 strings (OpenSpec change
+  `utf8-input`; `DECISIONS.md` 2026-12-09 and 2026-12-11).
+- Typed text reaches a UTF-8 program as UTF-8: `INKEY$` gives a character's bytes in one call, and `INPUT$(n)`
+  from the keyboard counts keys (user, 2026-12-11). On Windows the console shows UTF-8 for the run.
 - In a UTF-8 program, the literals of every file are stored as UTF-8. A file declared code page 437 has its
   literals converted when it is compiled. A file that declares nothing is UTF-8 when it is in the project's
   folder, and code page 437 outside it (`utf8-strings` design D2).
@@ -347,7 +349,7 @@ This order is the user's (`DECISIONS.md` 2026-12-06).
 4. **Strings, stages 2 and 3:** `PRINT` on a graphics screen and on the text screen, one OpenSpec change,
    `utf8-screen` (user, 2026-12-09). Built.
 5. **The keyboard, a Windows console's code page and UTF-8 strings in the `next` edition,** one change, with
-   the edition last (user, `DECISIONS.md` 2026-12-09). Next.
+   the edition last (user, `DECISIONS.md` 2026-12-09), `utf8-input`. Built.
 
 Each step is an OpenSpec change. String interpolation, default and `BYVAL` parameters, methods on a `TYPE`
 and `TRY`/`CATCH` are not part of this design. Methods reuse the dot, which collections now use too.
@@ -360,7 +362,6 @@ To read or measure before the strings stage it belongs to.
 - **File names** with characters outside ASCII were not measured on either platform.
 - **`PUT` of a record with a `STRING` member of any length.** Not looked up. It is the nearest thing today
   to a record with a list in it.
-- **The keyboard.** Whether `INKEY$` and `_KEYHIT` already give code points was not checked.
 - **QBJS's `Import`** was read for its form only. What it does with a module's own state was not read.
 - **The cost of copying.** A list's copy was not timed. If copies prove slow, sharing until a change is the
   known answer [S2].

@@ -32,3 +32,16 @@ uint32_t qb64rust_font_code(uint32_t cp);
 
 // The code points of the len bytes at s, read as UTF-8 by qb64rust_utf8_next, into out.
 void qb64rust_utf8_to_utf32(const uint8_t *s, int32_t len, std::u32string &out);
+
+// Writes the UTF-8 bytes of the code point cp to out (room for 4) and gives their number, 1 to 4. A surrogate and
+// a number above 1114111 are written as 65533 (OpenSpec change utf8-input, design D1).
+int32_t qb64rust_utf8_put(uint32_t cp, uint8_t *out);
+
+// The UTF-8 of the len UTF-16 units at s, appended to out, with each "\r\n" as "\n". A surrogate pair is one code
+// point; a surrogate alone is 65533 (utf8-input, design D4).
+void qb64rust_utf16_to_utf8(const uint16_t *s, int32_t len, std::string &out);
+
+// The next byte of standard input, or EOF. In a UTF-8 program on Windows whose standard input is a console, the
+// typed text is read as UTF-16 with ReadConsoleW and given as UTF-8; otherwise it is fgetc(stdin)
+// (utf8-input, design D4).
+int qb64rust_stdin_getc();

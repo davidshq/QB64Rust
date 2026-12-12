@@ -268,7 +268,9 @@ when another import brings in the same name.
 
 ### Requirement: An exported variable
 An exported variable SHALL be one variable for the whole program. Another file SHALL read it, set it, and
-pass it to a SUB, which then changes it, as a variable of its own.
+pass it to a SUB, which then changes it, as a variable of its own. It SHALL do so from its top level and from
+its procedures, and a module that imports the module SHALL do the same. A member of an exported variable of a
+`TYPE` SHALL be written after the variable's qualified name.
 
 #### Scenario: Set from the program
 - **WHEN** module `Game` exports `DIM SHARED score AS LONG` and a SUB `Show` that prints `score`, and a program holds
@@ -279,6 +281,16 @@ pass it to a SUB, which then changes it, as a variable of its own.
 - **WHEN** a program holds `SUB Bump (n AS LONG): n = n + 1: END SUB` and calls `Bump Game.score` after
   `Game.score = 5`, then `PRINT Game.score`
 - **THEN** it prints ` 6`
+
+#### Scenario: Read in a procedure
+- **WHEN** module `Game` exports `DIM SHARED score AS INTEGER`, and a SUB of the program and a SUB of module
+  `Board`, which imports `Game`, each print `Game.score`, under `OPTION _EXPLICIT`
+- **THEN** the program compiles, and each prints the value the program set
+
+#### Scenario: A member of an exported record
+- **WHEN** module `Game` exports `TYPE Rec` with a member `moves` and `DIM SHARED player AS Rec`, and a program
+  holds `Game.player.moves = 6` and `PRINT Game.player.moves`
+- **THEN** the program prints ` 6`
 
 ### Requirement: A module's own variables
 A variable declared at a module's top level SHALL live as long as the program. The module's procedures SHALL

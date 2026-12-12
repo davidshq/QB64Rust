@@ -486,8 +486,10 @@ _FONT _LOADFONT("arial.ttf", 20)
 PRINT "Žluťoučký kůň"
 ```
 
-A console window still shows each byte as one code page 437 character, so `PRINT "é"` shows `├⌐` there. Text
-read from a file and written to one keeps its bytes, so a UTF-8 program reads and writes UTF-8 text files.
+On Windows a UTF-8 program sets its console to UTF-8 for the run, so `PRINT "é"` shows `é` there. Typed text
+arrives as UTF-8: `INKEY$` gives a typed character's bytes in one call, and `INPUT` stores what was typed. Text
+read from a file and written to one keeps its bytes, so a UTF-8 program reads and writes UTF-8 text files. The
+edition `next` chooses UTF-8 strings; `strings = "cp437"` keeps code page 437.
 
 The standard module `Text` works by characters. It ships inside the compiler: `IMPORT Text` needs no file. With
 the language extension `COLLECTIONS`, `FOR EACH c IN s$` gives each character's code point:
@@ -553,8 +555,8 @@ Some cases are left out on purpose:
   written out. A SUB that computes the variable through its parameter does not count, so that variable is still
   reported.
 
-These warnings are given only for the file you compile, not for the files it includes with `$INCLUDE`. A
-library file usually has routines a program does not use.
+These warnings are given only for the file you compile, not for the files it includes with `$INCLUDE` or the
+modules it imports. A library file usually has routines a program does not use.
 
 `-w` also gives the warnings QB64pe's `-w` gives, in its words and at its lines, included files too:
 

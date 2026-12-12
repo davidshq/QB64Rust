@@ -16,6 +16,7 @@ examples/_base64encode-str_1
 examples/_bin-str_1
 examples/_bit_1
 examples/_blend_1
+examples/_blend_2
 examples/_blink_1
 examples/_button_1
 examples/_byte_1
@@ -23,6 +24,7 @@ examples/_cast_1
 examples/_ceil_1
 examples/_clamp_1
 examples/_clearcolor_1
+examples/_clearcolor_2
 examples/_commandcount_1
 examples/_compiledate-str_1
 examples/_compilerversion-str_1
@@ -75,6 +77,7 @@ examples/_keyhit_1
 examples/_lastbutton_1
 examples/_limit_1
 examples/_loadimage_1
+examples/_loadimage_2
 examples/_loginfo_1
 examples/_logminlevel_1
 examples/_maptriangle_1
@@ -116,6 +119,7 @@ examples/_readfile-str_1
 examples/_red32_1
 examples/_red_1
 examples/_rgb32_1
+examples/_rgb32_2
 examples/_rgb_1
 examples/_rol_1
 examples/_round_1

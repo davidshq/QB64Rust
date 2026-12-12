@@ -19,7 +19,9 @@ How an item is built and removed:
   (`read: libqb\internal\c\libqb.cpp:454-473`), so after a move that adds or removes lines of a cited file,
   run `tools\reference\shift_citations.py` before the commit: it compares with `HEAD` and moves the
   citations by the lines that changed above them (written at the user's request, 2026-12-11). A file not
-  yet covered gets its tests in `tests\libqb\whole\` before it moves. Then: make more of those files units
+  yet covered gets its tests in `tests\libqb\whole\` before it moves. A unit that only some programs use is
+  linked only into them, by a flag of its own (`DEP_PRINT_USING`, `DEP_CALL_ABSOLUTE`, as `DEP_SOCKETS`), so
+  that a change to it leaves the other programs' pass keys as they were. Then: make more of those files units
   of their own, and move the 30 lines that test a `DEPENDENCY_*` flag out of the rest, so that most of libqb
   is built once and not per program's flags. After that: the 892 `static` locals,
   the 628 `goto`s and the shared globals of `studies\03` §9.2. Check each step with `tools\libqb\same.py` (and `--linux` for code under

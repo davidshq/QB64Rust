@@ -93,11 +93,13 @@ def run_copy(exe: Path, folder: Path = TEST_BIN) -> tuple[Path, str]:
     return target, digest
 
 
-def header(original: str, digest: str, started: float) -> str:
+def header(original: str, digest: str, started: float, edition: str | None = None) -> str:
     """The first line of a run's log: the compiler as named, its hash and when the run started, and that every
     program is built with the fixes off and no settings file (`--fixes off --no-settings`, spec
-    testing/verification-suite; OpenSpec change fixes-switch, design D4, and project-settings, design D4)."""
-    return f"{HEADER} {original} sha256 {digest} started {started:.3f} fixes off, no settings file"
+    testing/verification-suite; OpenSpec change fixes-switch, design D4, and project-settings, design D4), or in
+    the edition `--edition` names (OpenSpec change guide-topics, design 4)."""
+    how = f"edition {edition}" if edition else "fixes off"
+    return f"{HEADER} {original} sha256 {digest} started {started:.3f} {how}, no settings file"
 
 
 def read_header(text: str) -> tuple[str, float] | None:

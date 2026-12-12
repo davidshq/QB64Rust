@@ -37,6 +37,9 @@ GUIDE = Path("docs/guide")
 RECIPES = Path("tests/guide/recipes")
 # The guide's tutorial (OpenSpec change guide-tutorial): each chapter's programs.
 TUTORIAL = Path("tests/guide/tutorial")
+# The guide's topic guides (OpenSpec change guide-topics): their programs, written for the edition `next`, and
+# their transcripts.
+TOPICS = Path("tests/guide/topics")
 # Each page's first sentence and each word's page, for the language server's hover.
 HELP_TABLE = Path("crates/lsp/src/help_table.rs")
 AVAILABILITY = Path("tests/reference/availability.json")
@@ -705,9 +708,12 @@ def screen_text(screen: Path) -> list[str] | None:
     return [r for i, r in enumerate(rows) if r or i == 0 or rows[i - 1]]
 
 
-def example_block(ex_id: str, folder: Path | None = None, show_screen: bool = False) -> str:
+def example_block(
+    ex_id: str, folder: Path | None = None, show_screen: bool = False, against: str = "QB64pe's"
+) -> str:
     """A program shown on a page: the reference's example `ex_id`, or the program of that name in `folder` (a
-    recipe of the guide). With `show_screen`, a program whose recorded screen is a text page shows that text."""
+    recipe of the guide). With `show_screen`, a program whose recorded screen is a text page shows that text.
+    `against` names the recording a window is compared with: QB64pe's, or a topic guide's reviewed one."""
     folder = folder or EXAMPLES
     bas = REPO / folder / f"{ex_id}.bas"
     if not bas.is_file():
@@ -720,9 +726,13 @@ def example_block(ex_id: str, folder: Path | None = None, show_screen: bool = Fa
     files = bas.with_suffix(".files")
     if files.is_dir():
         for f in sorted(files.rglob("*")):
-            if f.suffix.lower() in (".bi", ".bm", ".bas"):
+            # A project file (a topic guide's program split into modules) is shown too.
+            lang = "toml" if f.name == "qb64rust.toml" else "qb64"
+            if f.suffix.lower() in (".bi", ".bm", ".bas") or lang == "toml":
                 text = f.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
-                out += f"\nThe file `{f.relative_to(files).as_posix()}`:\n\n```qb64\n{text}\n```\n"
+                out += (
+                    f"\nThe file `{f.relative_to(files).as_posix()}`:\n\n```{lang}\n{text}\n```\n"
+                )
     output = bas.with_suffix(".output")
     text = (
         output.read_bytes().decode("cp437").replace("\r\n", "\n").rstrip("\n")
@@ -737,19 +747,24 @@ def example_block(ex_id: str, folder: Path | None = None, show_screen: bool = Fa
     if output.is_file() and not text and rows:
         # A chapter of the tutorial: the window's text at the end, typed answers and all.
         out += (
-            "\nThe test types the program's keys, and compares the window it leaves with QB64pe's. At the end the"
-            " window shows:\n\n```text\n" + "\n".join(rows) + "\n```\n"
+            f"\nThe test types the program's keys, and compares the window it leaves with {against}. At the end"
+            " the window shows:\n\n```text\n" + "\n".join(rows) + "\n```\n"
         )
     elif output.is_file() and not text and bas.with_suffix(".screen").is_file():
         # A program with a window (a recipe of the guide): its recording is the screen it leaves.
         out += (
-            "\nThe program runs in a window. The test compares the screen it leaves with QB64pe's"
+            f"\nThe program runs in a window. The test compares the screen it leaves with {against}"
         )
         keys = bas.with_suffix(".keys")
         if keys.is_file():
-            steps = [s.strip() for s in keys.read_text(encoding="utf-8").splitlines()]
-            steps = [s.split(" ", 1)[1] for s in steps if s and not s.startswith("#") and " " in s]
-            if show_screen and len(steps) > 12:
+            lines = [s.strip() for s in keys.read_text(encoding="utf-8").splitlines()]
+            lines = [s for s in lines if s and not s.startswith("#")]
+            steps = [s.split(" ", 1)[1] for s in lines if " " in s]
+            kinds = {s.split(" ", 1)[0] for s in lines} - {"read", "state", "prompt", "digest"}
+            if not kinds <= {"key", "text"}:
+                # Keys held down or the mouse (a topic guide): the page says what the script does.
+                out += f", after the steps of its script, `{keys.name}`"
+            elif show_screen and len(steps) > 12:
                 # A chapter's game played to its end: too many keys to list.
                 out += f", after the {len(steps)} keys of its script, `{keys.name}`"
             else:
@@ -2230,6 +2245,15 @@ CHAPTER_PAGE = re.compile(r"^\d\d-[a-z0-9-]+\.md$")
 CHAPTER_HEADINGS = ("The whole program", "Try it yourself", "New words")
 # A word listed under "New words" as a link to its page: [`WORD`](...).
 LINKED_SPAN = re.compile(r"\[(`[^`\n]+`)\]\([^)\s]+\)")
+# The topic guides (OpenSpec change guide-topics): pages `docs/guide/topics/<name>.md`, each showing its programs
+# from tests/guide/topics/ in `topic:<name>` blocks, and what a tool prints in `transcript:<name>` blocks. A
+# paragraph of advice begins with `**Tip.**` and names its source, in any section.
+TOPIC_BLOCK = re.compile(r"<!-- begin generated: topic:([^ ]+) -->")
+TRANSCRIPT_BLOCK = re.compile(r"<!-- begin generated: transcript:([^ ]+) -->")
+TIP_MARK = "**Tip.**"
+TOPIC_LAST_HEADING = "In the reference"
+# What a topic guide's recording is compared with: qb64rust's own, read before it was accepted.
+TOPIC_AGAINST = "its reviewed recording"
 
 
 def guide_files() -> list[Path]:
@@ -2242,17 +2266,42 @@ def refresh_guide_page(text: str) -> str:
     """A page of the guide with each recipe's program written again."""
 
     def one(m: re.Match) -> str:
+        """One generated block, written again from the program or transcript it names."""
         name = m.group(1)
         if name.startswith("recipe:"):
             body = example_block(name.split(":", 1)[1], RECIPES)
         elif name.startswith("tutorial:"):
             body = example_block(name.split(":", 1)[1], TUTORIAL, show_screen=True)
+        elif name.startswith("topic:"):
+            body = example_block(
+                name.split(":", 1)[1], TOPICS, show_screen=True, against=TOPIC_AGAINST
+            )
+        elif name.startswith("transcript:"):
+            body = transcript_block(name.split(":", 1)[1])
         else:
             body = f"(no generated text for `{name}` in the guide)"
         return f"<!-- begin generated: {name} -->\n{body.rstrip()}\n{END_MARK}"
 
     pattern = re.compile(BEGIN.pattern + r".*?" + re.escape(END_MARK), re.DOTALL)
     return pattern.sub(one, text)
+
+
+def transcript_block(name: str) -> str:
+    """What a tool prints, shown on a topic guide: the commands of `<name>.cmd`, each after a `>` prompt, then the
+    text of `<name>.transcript`, in one text block. A `.cmd` line that starts with `#` steers the transcripts' test
+    (`crates/driver/tests/it/guide_transcripts.rs`) and is not shown."""
+    cmd = REPO / TOPICS / f"{name}.cmd"
+    got = REPO / TOPICS / f"{name}.transcript"
+    if not cmd.is_file() or not got.is_file():
+        return f"Missing transcript `{rel(TOPICS / (name + '.transcript'))}` or its `.cmd`."
+    commands = [
+        c.strip()
+        for c in cmd.read_text(encoding="utf-8").splitlines()
+        if c.strip() and not c.strip().startswith("#")
+    ]
+    text = got.read_text(encoding="utf-8").replace("\r\n", "\n").rstrip("\n")
+    lines = [f"> {c}" for c in commands] + ([text] if text else [])
+    return "```text\n" + "\n".join(lines) + "\n```\n"
 
 
 def dead_links(path: Path, text: str) -> list[str]:
@@ -2282,9 +2331,23 @@ def check_guide_page(path: Path, requirements, rows) -> list[str]:
     for prog in TUTORIAL_BLOCK.findall(text):
         if not (REPO / TUTORIAL / f"{prog}.bas").is_file():
             problems.append(f"{name}: tutorial program {prog} has no program")
-    for h, body in sections(text)[1:]:
+    for prog in TOPIC_BLOCK.findall(text):
+        if not (REPO / TOPICS / f"{prog}.bas").is_file():
+            problems.append(f"{name}: topic program {prog} has no program")
+    for t in TRANSCRIPT_BLOCK.findall(text):
+        for ext in (".cmd", ".transcript"):
+            if not (REPO / TOPICS / f"{t}{ext}").is_file():
+                problems.append(f"{name}: transcript {t} has no file {t}{ext}")
+    for h, body in sections(text):
         if h in GUIDE_SOURCED:
             problems += source_problems(name, h, body, requirements, rows)
+        else:
+            # A paragraph of advice in any other section: it begins with **Tip.** and names its source.
+            tips = [b for b in blocks(body) if b.startswith(TIP_MARK)]
+            if tips:
+                problems += source_problems(
+                    name, h or "the title", "\n\n".join(tips), requirements, rows
+                )
     problems += [f"{name}: link to {t} leads nowhere" for t in dead_links(path, text)]
     return problems
 
@@ -2302,16 +2365,18 @@ def check_guide(requirements, rows) -> list[str]:
             problems.append(f"{rel(RECIPES / bas.name)}: no page of the guide shows it")
     chapters = chapter_pages()
     problems += check_tutorial(chapters)
+    topics = topic_pages()
+    problems += check_topics(topics)
     cookbook = [p for p in pages if p.parent == REPO / GUIDE / "cookbook"]
     index = REPO / GUIDE / "README.md"
-    if (cookbook or chapters) and not index.is_file():
+    if (cookbook or chapters or topics) and not index.is_file():
         problems.append(f"{rel(GUIDE / 'README.md')}: missing")
-    elif cookbook or chapters:
+    elif cookbook or chapters or topics:
         links = [
             (index.parent / t.split("#")[0]).resolve()
             for t in re.findall(r"\]\(([^)\s]+)\)", index.read_text("utf-8"))
         ]
-        for page in cookbook + chapters:
+        for page in cookbook + chapters + topics:
             if page.resolve() not in links:
                 problems.append(
                     f"{rel(page.relative_to(REPO))}: not listed in {rel(GUIDE / 'README.md')}"
@@ -2346,6 +2411,96 @@ def program_lines(bas: Path) -> list[str]:
     return [line.strip() for line in lines]
 
 
+def quoted_code_problems(name: str, text: str, held: list[list[str]]) -> list[str]:
+    """Each fenced `qb64` block of page `name` outside a generated block whose lines, leading blanks aside, are
+    not all found in order in one of the `held` programs (each a list of lines, as `program_lines` gives)."""
+    problems = []
+    prose = re.sub(BEGIN.pattern + r".*?" + re.escape(END_MARK), "", text, flags=re.DOTALL)
+    for fence in re.findall(r"```qb64\n(.*?)```", prose, flags=re.DOTALL):
+        quoted = [line.strip() for line in fence.split("\n") if line.strip()]
+        if not quoted:
+            continue
+        best = None
+        for lines in held:
+            j = 0
+            for line in lines:
+                if j < len(quoted) and line == quoted[j]:
+                    j += 1
+            best = j if best is None else max(best, j)
+        if best is None or best < len(quoted):
+            problems.append(
+                f"{name}: quoted code that no program of the page holds: {quoted[best or 0]!r}"
+            )
+    return problems
+
+
+def topic_pages() -> list[Path]:
+    """The topic guides' pages, `docs/guide/topics/*.md`."""
+    root = REPO / GUIDE / "topics"
+    return sorted(root.glob("*.md")) if root.is_dir() else []
+
+
+def topic_sources(bas: Path) -> list[Path]:
+    """A topic guide's program and the source files of its `.files` folder (the modules it imports, its test
+    file), each of which the page's text may quote."""
+    files = bas.with_suffix(".files")
+    extra = (
+        sorted(f for f in files.rglob("*") if f.suffix.lower() in (".bas", ".bi", ".bm"))
+        if files.is_dir()
+        else []
+    )
+    return [bas] + extra
+
+
+def check_topics(pages: list[Path]) -> list[str]:
+    """What a topic guide needs beyond a recipe page's rules: a last heading "In the reference" that links to a
+    chapter of the reference; code quoted in its text that its programs hold; and every program and transcript
+    of tests/guide/topics/ shown by a page."""
+    problems = []
+    shown: set[str] = set()
+    shown_transcripts: set[str] = set()
+    chapters_dir = (REPO / CHAPTERS).resolve()
+    for page in pages:
+        name = rel(page.relative_to(REPO))
+        text = page.read_text(encoding="utf-8")
+        progs = TOPIC_BLOCK.findall(text)
+        shown |= set(progs)
+        shown_transcripts |= set(TRANSCRIPT_BLOCK.findall(text))
+        parts = sections(text)
+        if len(parts) < 2 or parts[-1][0] != TOPIC_LAST_HEADING:
+            problems.append(f"{name}: has no last heading {TOPIC_LAST_HEADING!r}")
+        else:
+            targets = [
+                (page.parent / t.split("#")[0]).resolve()
+                for t in re.findall(r"\]\(([^)\s]+)\)", parts[-1][1])
+            ]
+            if not any(t.parent == chapters_dir for t in targets):
+                problems.append(
+                    f"{name}: {TOPIC_LAST_HEADING!r} links to no chapter of the reference"
+                )
+        held = [
+            program_lines(f)
+            for p in progs
+            if (REPO / TOPICS / f"{p}.bas").is_file()
+            for f in topic_sources(REPO / TOPICS / f"{p}.bas")
+        ]
+        problems += quoted_code_problems(name, text, held)
+    root = REPO / TOPICS
+    if root.is_dir():
+        for bas in sorted(root.glob("*.bas")):
+            if bas.stem not in shown:
+                problems.append(f"{rel(TOPICS / bas.name)}: no topic guide shows it")
+        for t in sorted(root.glob("*.transcript")):
+            if not t.with_suffix(".cmd").is_file():
+                problems.append(f"{rel(TOPICS / t.name)}: has no {t.stem}.cmd")
+            if t.stem not in shown_transcripts:
+                problems.append(f"{rel(TOPICS / t.name)}: no topic guide shows it")
+        for c in sorted(root.glob("*.cmd")):
+            if not c.with_suffix(".transcript").is_file():
+                problems.append(f"{rel(TOPICS / c.name)}: has no {c.stem}.transcript")
+    return problems
+
+
 def check_tutorial(chapters: list[Path]) -> list[str]:
     """What a chapter needs beyond a recipe page's rules: its headings; code quoted in its text that its programs
     hold; words of the language used only once a chapter has introduced them; links to the chapters before and
@@ -2364,23 +2519,9 @@ def check_tutorial(chapters: list[Path]) -> list[str]:
                 problems.append(f"{name}: has no heading {h!r}")
         # Code quoted in the text: its lines, in order, in one of the programs the page shows.
         files = [REPO / TUTORIAL / f"{p}.bas" for p in progs]
-        held = [program_lines(bas) for bas in files if bas.is_file()]
-        prose = re.sub(BEGIN.pattern + r".*?" + re.escape(END_MARK), "", text, flags=re.DOTALL)
-        for fence in re.findall(r"```qb64\n(.*?)```", prose, flags=re.DOTALL):
-            quoted = [line.strip() for line in fence.split("\n") if line.strip()]
-            if not quoted:
-                continue
-            best = None
-            for lines in held:
-                j = 0
-                for line in lines:
-                    if j < len(quoted) and line == quoted[j]:
-                        j += 1
-                best = j if best is None else max(best, j)
-            if best is None or best < len(quoted):
-                problems.append(
-                    f"{name}: quoted code that no program of the page holds: {quoted[best or 0]!r}"
-                )
+        problems += quoted_code_problems(
+            name, text, [program_lines(bas) for bas in files if bas.is_file()]
+        )
         # Words of the language, in the order the chapters introduce them.
         # Only a word whose code span is a link to its page counts as introduced.
         linked = " ".join(LINKED_SPAN.findall(parts.get("New words", "")))
@@ -2569,6 +2710,8 @@ def overlap(wiki: Path, prose_words: int = 10, code_lines: int = 6) -> list[str]
                 f"{name}: shares {prose_words} words with wiki {owner[s]}: {' '.join(s)}"
             )
     progs = [sorted((REPO / folder).glob("*.bas")) for folder in (EXAMPLES, RECIPES, TUTORIAL)]
+    # A topic guide's programs, with the modules and test files of their `.files` folders.
+    progs.append(sorted((REPO / TOPICS).rglob("*.bas")))
     for bas in [b for group in progs for b in group]:
         lines = norm_code(bas.read_text(encoding="utf-8").splitlines())
         for i in range(len(lines) - code_lines + 1):

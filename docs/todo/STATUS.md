@@ -34,13 +34,14 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
   the unit tests run of the files they are written for. The cleanup's first three moves are made: the x86 emulator is
   the unit `libqb\src\x86-emulator.cpp`, `PRINT USING` the unit `libqb\src\print-using.cpp`, and the network
   code the unit `libqb\src\network.cpp`. The other 16 files of `libqb-cpp\` have no unit tests yet.
-- **Unicode strings, the keyboard, the console and the edition**: one change after `utf8-screen`, for the
-  keyboard, a Windows console's code page and UTF-8 strings in the `next` edition, with the edition last
-  (`DECISIONS.md` 2026-12-09).
-- **The guide's topic guides** (`studies\59` §9) come after the cookbook and the tutorial. Six of them are
-  proposed as the OpenSpec change `guide-topics`, written for the `next` edition, not built. Its programs
-  call a SUB as `Show(3, 4)`, which compiles in `next` since the OpenSpec change `call-parens` (the extension
-  `CALLPARENS`, built 2026-12-08). The step `format-rewrites` now also checks the rewrite
+- **The keyboard, the console and the edition for Unicode strings: the OpenSpec change `utf8-input`**, built
+  2026-12-11 on branch `utf8-strings`. Typed text reaches a UTF-8 program as UTF-8, a Windows console shows
+  UTF-8, and `next` chooses UTF-8 strings. To archive with its delta specs once reviewed; `studies\62` moves to
+  the archive with it.
+- **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
+  for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
+  done. Left: the user's review and the archive.
+  The step `format-rewrites` now also checks the rewrite
   `CallParens` on its 1,182 programs: 641 s on the host on 2026-12-08, against 303 s at the last merge. The website's `main`
   on GitHub holds the cookbook's and the tutorial's build (`fac6745`). Its branch `earlier-docs`, not committed,
   keeps a copy of the documentation of release 0.5.0 (`DECISIONS.md` 2026-12-08).
@@ -72,7 +73,11 @@ the community program `Demo_05_moving_over_fullscreen_animated_background.bas` a
 
 ## Known bugs
 
-None open.
+- `PRINT` onto an image smaller than one character, such as `_NEWIMAGE(4, 4, 32)` made `_DEST`, crashes the
+  program now and then: about 1 run in 6, with a segmentation fault, or with heap corruption (0xC0000374) and
+  others. QB64pe 4.7.0 does the same: built with `qb64pe.exe`, a program of this kind crashed in 6 of 10 runs. It
+  is in libqb, so both compilers share it. Found on 2026-12-11 while writing `tests\reference\examples\_blend_2`; not
+  yet looked into.
 
 ### Not being fixed
 

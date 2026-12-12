@@ -13,11 +13,17 @@ are released together under one version number.
   characters: `PRINT`, `_PRINTSTRING` and `_PRINTWIDTH` take one position a character. A text screen and a
   built-in font show code page 437's characters, and `?` for any other; a font loaded with `_LOADFONT` draws
   every character it has. `_UPRINTSTRING`, `_UPRINTWIDTH` and `_UCHARPOS` read UTF-8 when no encoding is given.
-  A console window still shows each byte as a code page 437 character, and the keyboard still gives code page
-  437 bytes. Without the line or the key, a program is built exactly as before. With
+  Typed text arrives as UTF-8: `INKEY$` gives a typed character's bytes in one call, any character;
+  `INPUT` and `LINE INPUT` take typed characters, and backspace removes a whole one; `INPUT$(n)` from the
+  keyboard counts keys. On Windows the console shows UTF-8 for the run, and console input is read as UTF-8 on
+  every version of Windows. `_SCREENPRINT` types any character. Without the line or the key, a program is built
+  exactly as before. With
   `COLLECTIONS`, `FOR EACH c IN s$` gives each character's code point, in a code page 437 program too. The
   reference chapter "Unicode strings" has the rules. A test file of `qb64rust test` may have its own `$STRINGS`
   line.
+- **Breaking: the edition `next` chooses UTF-8 strings.** In a project with `edition = "next"`, `LEN("é")` is
+  now 2, and `CHR$(196)` is one byte, no character by itself, where it drew a box line. `qb64rust -w` names each
+  `CHR$` above 127, and `strings = "cp437"` under `[project]` keeps code page 437 strings.
 - **The standard module `Text`**, the first module that ships inside the compiler: `IMPORT Text` needs no file.
   Its eleven functions count, cut and convert by characters: `Text.Count`, `Text.Left$`, `Text.Right$`,
   `Text.Mid$`, `Text.Char$`, `Text.Code`, `Text.Codes`, `Text.FromCodes$`, `Text.Valid`, `Text.Cp437ToUtf8$` and
@@ -31,6 +37,16 @@ are released together under one version number.
 - **Two fixes in the runtime.** `_PRINTSTRING STEP(x, y)` draws from the last point, as `PSET STEP` does; it drew
   at (x, y) itself. `_UPRINTSTRING` with an image argument that raises an error leaves `_DEST` where it was; it
   left it on that image.
+- **Two fixes in modules.** A module's exported variable now works inside a SUB or FUNCTION of the file that
+  imports it, and inside another module that imports it. Before, `Game.score` there was "not declared" under
+  `OPTION _EXPLICIT`, and without it a new variable of its own, so the SUB read 0. A member of an exported
+  record, `Game.player.moves`, now works too; it had the same faults everywhere.
+- **Six topic guides, the third part of the guide.** Each explains one area of making a game in several steps:
+  pictures and sprites, the keyboard, mouse and controllers, sound and music, saving and loading data, growing a
+  program into modules with a first unit test, and finding a bug. Four of them end by adding their area to the
+  tutorial's Gem Hunt. Their programs are written for the edition `next`, with lists, maps, enums and modules
+  where those fit, and the tests judge them by reviewed recordings of qb64rust's own; what a command prints is
+  shown in transcripts that the tests compare too (`docs\guide\topics\`).
 
 ## 0.6.0
 

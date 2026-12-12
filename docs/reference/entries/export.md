@@ -25,7 +25,8 @@ it is used as any name is.
 <!-- src: language/modules "What a module hides"; verification\v84_b3_hidden_used_inside -->
 
 An exported variable is one variable for the whole program: another file reads it, sets it and passes it to a
-SUB, which changes it.
+SUB, which changes it. It does so from its top level and from its procedures. A member of an exported record
+follows the variable's name, as in `Game.player.moves`.
 <!-- src: language/modules "An exported variable"; verification\v84_c4_exported_variable -->
 
 The types an export names are exported too: an exported procedure or variable names no `TYPE` or `ENUM` of the

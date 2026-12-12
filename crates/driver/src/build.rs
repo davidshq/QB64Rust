@@ -440,6 +440,13 @@ pub fn make_flags(s: &qb64rust_ir::Settings) -> Vec<&'static str> {
     if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::Audio) {
         flags.push("DEP_AUDIO_MINIAUDIO=y");
     }
+    // Ours, after the old compiler's: the parts it links into every program.
+    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::PrintUsing) {
+        flags.push("DEP_PRINT_USING=y");
+    }
+    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::CallAbsolute) {
+        flags.push("DEP_CALL_ABSOLUTE=y");
+    }
     flags
 }
 
@@ -3317,6 +3324,25 @@ mod tests {
         let mut s = program_settings(false, true, false);
         s.runtime_parts.extend([DeviceInput, Font, DataProcessing]);
         assert_eq!(make_flags(&s), ["DEP_FONT=y", "DEP_DEVICEINPUT=y", "DEP_ZLIB=y"]);
+    }
+
+    /// `PRINT USING` and the x86 emulator are ours to leave out, so their flags stand after all of the old
+    /// compiler's; a program without them asks for neither.
+    #[test]
+    fn make_flags_of_print_using_and_call_absolute() {
+        use qb64rust_ir::RuntimePart::{Audio, CallAbsolute, PrintUsing};
+        let mut s = program_settings(true, false, false);
+        s.runtime_parts.insert(PrintUsing);
+        assert_eq!(
+            make_flags(&s),
+            ["DEP_CONSOLE_ONLY=y", "DEP_CONSOLE=y", "DEP_PRINT_USING=y"]
+        );
+        let mut s = program_settings(false, true, false);
+        s.runtime_parts.extend([CallAbsolute, PrintUsing, Audio]);
+        assert_eq!(
+            make_flags(&s),
+            ["DEP_AUDIO_MINIAUDIO=y", "DEP_PRINT_USING=y", "DEP_CALL_ABSOLUTE=y"]
+        );
     }
 
     /// The embed part stands after `DEP_ZLIB=y` and before `DEP_CONSOLE=y`, as the old compiler orders them

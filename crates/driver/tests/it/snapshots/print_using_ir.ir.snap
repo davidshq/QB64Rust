@@ -1,9 +1,8 @@
 ---
 source: crates/driver/tests/it/frontend.rs
-assertion_line: 108
 expression: snap
 ---
-Settings: console, no window, runtime parts: printer
+Settings: console, no window, runtime parts: printer, print using
 Stmt line 2
   SelectConsole
 Stmt line 10 may_raise

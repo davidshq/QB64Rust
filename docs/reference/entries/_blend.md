@@ -24,6 +24,11 @@ Only a 32-bit image can blend. The statement `_BLEND` on a palette or a text ima
 `_DONTBLEND` there does nothing and the function gives 0.
 <!-- src: verification\v82_r1_mode_effects -->
 
+`_PUTIMAGE` blends only when both images blend, the source and the destination. When either does not, it copies
+the source's pixels as they are, alpha included: a half-transparent white put on blue stays `&H80FFFFFF`, where
+blending would give `&HFF7F7FFE`.
+<!-- src: tests\reference\examples\_blend_2 -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:
@@ -37,7 +42,7 @@ Only a 32-bit image can blend. The statement `_BLEND` on a palette or a text ima
 ## Availability
 
 <!-- begin generated: availability -->
-Supported. All 12 programs that use it compile (call-site programs, examples and probes).
+Supported. All 13 programs that use it compile (call-site programs, examples and probes).
 <!-- end generated -->
 
 ## Example
@@ -59,6 +64,41 @@ Output:
 Blending is on:-1 
 After _DONTBLEND: 0 
 After _BLEND:-1 
+
+Press any key to continue
+```
+<!-- end generated -->
+
+<!-- begin generated: example:_blend_2 -->
+```qb64
+DIM spot AS LONG, bg AS LONG, s AS LONG, d AS LONG
+PRINT "source blends, destination blends, pixel"
+spot = _NEWIMAGE(1, 1, 32)
+_DONTBLEND spot
+_DEST spot: CLS , _RGBA32(255, 255, 255, 128)
+bg = _NEWIMAGE(1, 1, 32)
+_SOURCE bg
+FOR s = 0 TO 1
+    FOR d = 0 TO 1
+        IF s THEN _BLEND spot ELSE _DONTBLEND spot
+        IF d THEN _BLEND bg ELSE _DONTBLEND bg
+        _DEST bg: CLS , _RGB32(0, 0, 255)
+        _PUTIMAGE (0, 0), spot, bg
+        _DEST _CONSOLE
+        PRINT s; d; HEX$(POINT(0, 0))
+    NEXT
+NEXT
+END
+```
+
+Output:
+
+```text
+source blends, destination blends, pixel
+ 0  0 80FFFFFF
+ 0  1 80FFFFFF
+ 1  0 80FFFFFF
+ 1  1 FF7F7FFE
 
 Press any key to continue
 ```

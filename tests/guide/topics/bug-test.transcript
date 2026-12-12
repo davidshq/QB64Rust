@@ -1,0 +1,26 @@
+ok      maze_test.bas:TestLoadFindsThePlayer (0.20 s)
+ok      maze_test.bas:TestAWallStopsThePlayer (0.12 s)
+FAIL    maze_test.bas:TestAWallAboveStopsThePlayer (0.13 s)
+ERROR   maze_test.bas:TestTheDoorIsShutWhileGemsAreLeft (0.13 s)
+FAIL    maze_test.bas:TestAGemIsPickedUp (0.12 s)
+
+--- FAIL maze_test.bas:TestAWallAboveStopsThePlayer
+the wall at row 5, column 4 stops the player: expected 6, got 5
+  in the SUB at maze_test.bas:19
+its folder is kept: <temp>\qb64rust-test\…\tests\TestAWallAboveStopsThePlayer\temp
+
+--- ERROR maze_test.bas:TestTheDoorIsShutWhileGemsAreLeft
+Subscript out of range
+  at maze.bas:87
+output:
+  
+  Runtime error: Line: 87 (in maze.bas)
+  Subscript out of range
+its folder is kept: <temp>\qb64rust-test\…\tests\TestTheDoorIsShutWhileGemsAreLeft\temp
+
+--- FAIL maze_test.bas:TestAGemIsPickedUp
+moves: expected 8, got 6
+  in the SUB at maze_test.bas:38
+its folder is kept: <temp>\qb64rust-test\…\tests\TestAGemIsPickedUp\temp
+
+2 passed, 2 failed, 1 errors, 0 timed out

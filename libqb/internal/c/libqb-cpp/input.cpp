@@ -994,7 +994,7 @@ qbs_input_wait_for_key:
 
         if (write_page->console) {
             qbs_set(key, qbs_new_txt(""));
-            chr = fgetc(stdin);
+            chr = qb64rust_stdin_getc(); // QB64Rust: UTF-8 from a Windows console (utf8-input, design D4)
             if (chr != EOF) {
                 if (chr == '\n')
                     chr = 13;
@@ -1034,7 +1034,8 @@ qbs_input_wait_for_key:
     }
     if (stop_program)
         return;
-    if (key->len != 1)
+    // QB64Rust: a UTF-8 program's typed character is a key of 2 to 4 bytes (utf8-input, design D2)
+    if (key->len != 1 && !(qb64rust_strings_utf8 && key->len > 1 && key->chr[0] >= 192))
         goto qbs_input_wait_for_key;
 
     // remove box cursor
@@ -1133,6 +1134,14 @@ qbs_input_wait_for_key:
         if (!inpstr->len)
             goto qbs_input_invalidinput;
         inpstr->len--;
+        // QB64Rust: in a window, a UTF-8 program's backspace removes the whole last character (utf8-input, design D2)
+        if (qb64rust_strings_utf8 && !write_page->console) {
+            i = inpstr->len;
+            while (i > 0 && (inpstr->chr[i] & 0xC0) == 0x80 && inpstr->len - i < 3)
+                i--;
+            if (inpstr->chr[i] >= 192)
+                inpstr->len = i;
+        }
         i2 = func__dest();                      // backup current dest
         sub_pcopy(dest_image, dest_image_temp); // copy original background to temp
         // write characters to temp
@@ -1140,9 +1149,17 @@ qbs_input_wait_for_key:
         write_page->cursor_x = dest_image_cursor_x;
         write_page->cursor_y = dest_image_cursor_y;
         write_page->holding_cursor = dest_image_holding_cursor;
-        for (i = 0; i < inpstr->len; i++) {
-            key->chr[0] = inpstr->chr[i];
-            qbs_print(key, 0);
+        if (qb64rust_strings_utf8) {
+            // one character at a time, as the loop below prints one byte at a time
+            for (i = 0; i < inpstr->len; i += i3) {
+                qb64rust_utf8_next(inpstr->chr, inpstr->len, i, &i3);
+                qbs_print(qbs_new_txt_len((char *)inpstr->chr + i, i3), 0);
+            }
+        } else {
+            for (i = 0; i < inpstr->len; i++) {
+                key->chr[0] = inpstr->chr[i];
+                qbs_print(key, 0);
+            }
         }
         sub__dest(i2);
         // copy temp to dest

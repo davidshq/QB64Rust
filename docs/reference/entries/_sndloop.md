@@ -17,6 +17,11 @@ From the built-in table (`tools\builtins\builtins.json`).
 After `_SNDLOOP`, `_SNDPLAYING` is -1 and `_SNDPAUSED` 0.
 <!-- src: language/sound "Playing and its state"; tests\corpus\slice\s127_sound_handles; tests\reference\examples\_sndloop_1 -->
 
+A paused sound goes on from where it was, and loops. So `_SNDLOOP` is the way to go on with paused music that
+should keep looping: `_SNDPLAY` goes on from the same place but turns the looping off. After `_SNDSTOP` the sound
+is at its beginning, so `_SNDSTOP` and then `_SNDLOOP` starts it again from there.
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3036-3056; read: libqb\internal\c\parts\audio\audio.cpp:3165-3183; tests\reference\examples\_sndstop_1 -->
+
 A handle that is not open, 0 and negative numbers included, does nothing, with no error.
 <!-- src: language/sound "A handle that is not open"; tests\corpus\slice\s127_sound_handles -->
 

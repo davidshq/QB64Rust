@@ -30,10 +30,15 @@ Each part takes 0 to 255. A value outside is clipped: `_RGB32(300, -5, 128)` is 
 `&HFF020202`.
 <!-- src: verification\v82_q1_color_ranges -->
 
+Kept in a `LONG`, a color with an alpha of 128 or more becomes a negative number: opaque red is -65536. `POINT` of
+a pixel of that color gives the `_UNSIGNED LONG` 4294901760, so it is not equal to the `LONG`. Keep a color in an
+`_UNSIGNED LONG`.
+<!-- src: tests\reference\examples\_rgb32_2 -->
+
 ## Availability
 
 <!-- begin generated: availability -->
-Supported. All 15 programs that use it compile (call-site programs, examples and probes).
+Supported. All 16 programs that use it compile (call-site programs, examples and probes).
 <!-- end generated -->
 
 ## Example
@@ -53,6 +58,30 @@ Output:
 FFFF8000
 40FF8000
 FF050505
+
+Press any key to continue
+```
+<!-- end generated -->
+
+<!-- begin generated: example:_rgb32_2 -->
+```qb64
+DIM img AS LONG, signed AS LONG, unsigned AS _UNSIGNED LONG
+img = _NEWIMAGE(4, 4, 32)
+_DEST img: _SOURCE img
+PSET (1, 1), _RGB32(255, 0, 0)
+_DEST _CONSOLE
+signed = _RGB32(255, 0, 0)
+unsigned = _RGB32(255, 0, 0)
+PRINT signed; unsigned
+PRINT POINT(1, 1) = signed; POINT(1, 1) = unsigned
+END
+```
+
+Output:
+
+```text
+-65536  4294901760 
+ 0 -1 
 
 Press any key to continue
 ```

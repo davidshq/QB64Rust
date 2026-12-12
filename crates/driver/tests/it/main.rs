@@ -12,6 +12,7 @@ mod format_oracle;
 mod format_server;
 mod frontend;
 mod fuzz_regressions;
+mod guide_transcripts;
 mod inputs;
 mod language_features;
 mod modules;

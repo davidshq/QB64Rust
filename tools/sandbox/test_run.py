@@ -69,6 +69,23 @@ class Folder(unittest.TestCase):
             (d / "out.txt").write_bytes(out.encode("latin-1"))
 
 
+class TestQb64peRejects(Folder):
+    """Tests of qb64pe_rejects."""
+
+    def test_strings_and_extensions_lines(self):
+        """A $STRINGS or $EXTENSIONS line, in any letter case and after a comment, marks the program; others do not."""
+        cases = {
+            "utf8": "' typed text\n$STRINGS:UTF8\nPRINT 1\n",
+            "ext": "  $extensions:collections\n",
+            "plain": '\' $STRINGS in a comment\nPRINT "$STRINGS"\n',
+        }
+        for name, text in cases.items():
+            (self.family / f"{name}.bas").write_text(text, encoding="utf-8")
+        self.assertTrue(run.qb64pe_rejects(self.family / "utf8.bas"))
+        self.assertTrue(run.qb64pe_rejects(self.family / "ext.bas"))
+        self.assertFalse(run.qb64pe_rejects(self.family / "plain.bas"))
+
+
 class TestWsb(unittest.TestCase):
     """Tests of wsb."""
 
