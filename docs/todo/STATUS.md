@@ -26,6 +26,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `80161e090`
   (`docs\todo\UPSTREAM-REVIEW.md`).
+- **A program without a window links no window code: the OpenSpec change `console-without-window`.** All
+  tasks are done but one: the next `just merge` builds every console-only program against the new link
+  (task 5.2). Left after it: the user's review and the archive.
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
   functions. The lowest, beside the font stub `stub_font.cpp` (0%), are `screen-capture.cpp` (14.3% of lines),
@@ -96,11 +99,6 @@ the community program `Demo_05_moving_over_fullscreen_animated_background.bas` a
   32767 bytes) past the record: `sub_get2` (`file-get-put.cpp`) checks the room left with the static `x2`,
   which is never set, instead of `x`. The extra bytes come from past the record's buffer and vary between runs.
   Found on 2026-12-12 while writing `tests\libqb\whole\file_get_put`, which checks only the bytes in the record.
-- `_MOUSEHIDE`, `_MOUSESHOW`, `_MOUSECURSOR`, `_MOUSEHIDDEN` and `_MOUSEDISABLED` may do nothing in a program
-  with a window, if a `$CONSOLE:ONLY` program was built first after `mouse.cpp` changed. `libqb\src\mouse.cpp`
-  (QB64pe's file) tests `DEPENDENCY_CONSOLE_ONLY`, but its object is built once and kept for every program,
-  since `make` compares only the files' times. Found by reading the build on 2026-12-12, not run; the copy of
-  libqb here has the window version. QB64pe's `Makefile` builds it the same way.
 
 ### Not being fixed
 

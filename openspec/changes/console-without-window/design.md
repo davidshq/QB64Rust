@@ -137,8 +137,9 @@ with `OPTIONAL_GLUT`, which returns at once in a console program. So the answers
 `0` (`QB_FALSE`) from the two functions. `sub__mouseshow` and `sub__mousecursor` test `is_error_pending()` before
 the block, so that stays the same too. `mouse.o` is then one object for every program, which fixes the known bug.
 
-A new check keeps it so. It fails when a file of `libqb\src\` that `build.mk` links into every program, not per
-flag, tests a `DEPENDENCY_` macro. `network.cpp` is allowed, because `build.mk` builds it two ways under two names.
+A new check keeps it so. It fails when the source of any object `build.mk` names, linked into every program or by
+a flag, tests a `DEPENDENCY_` macro: each is built once under its name. `network.cpp` is allowed, because
+`build.mk` builds it two ways under two names.
 The check goes in `tools\libqb\test_same.py`, beside the check of `FEATURES`, since both read `build.mk` and the
 driver as text.
 

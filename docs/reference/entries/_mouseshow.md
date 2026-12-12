@@ -19,19 +19,19 @@ From the built-in table (`tools\builtins\builtins.json`).
 `_MOUSESHOW` takes a shape's name, in any case: `"DEFAULT"` or `"ARROW"`, `"LINK"`, `"TEXT"`, `"CROSSHAIR"`,
 `"VERTICAL"`, `"HORIZONTAL"`, `"TOPLEFT_BOTTOMRIGHT"`, `"TOPRIGHT_BOTTOMLEFT"`, `"WAIT"` or `"CYCLE"`, and a few other
 names libqb takes.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:90-135 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:89-129 -->
 
 The cursor is outside the screen's state, so the tests run these statements but do not compare their effect. A program
 goes on after them as QB64pe's does.
 <!-- src: language/mouse "Mouse built-ins that no test runs"; tests\corpus\screen\w01_window_builtins -->
 
 In a `$CONSOLE:ONLY` program they do nothing.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:77-135 -->
+<!-- src: verification\v92_a3_mouse_words; read: libqb\internal\c\libqb\src\mouse.cpp:80-129 -->
 
 ## Errors
 
 - Another shape's name raises error 5 in a program with a window.
-  <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:128-130 -->
+  <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:126-128 -->
 - `_MOUSESHOW "a", "b"` and `_MOUSEHIDE _SHOW` are compile errors.
   <!-- src: verification\v26_x81_mouseshow_two; verification\v26_x83_mousehide_word -->
 

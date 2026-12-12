@@ -25,7 +25,7 @@ known in advance.
 
 In a `$CONSOLE:ONLY` program, or while `_SOURCE` is the console, it reads the console's mouse instead, which a program
 with no console input leaves at 0.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:176-186; tests\reference\examples\_mousemovementx_1 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:155-165; tests\reference\examples\_mousemovementx_1 -->
 
 ## Errors
 

@@ -50,7 +50,10 @@ libqb-objs-y += $(PATH_LIBQB)/src/input.o
 libqb-objs-y += $(PATH_LIBQB)/src/text-output.o
 libqb-objs-y += $(PATH_LIBQB)/src/files.o
 libqb-objs-y += $(PATH_LIBQB)/src/screen.o
-libqb-objs-y += $(PATH_LIBQB)/src/glut-emu.o
+# A program without a window links stand-ins for the window functions the rest of libqb names, and no GLFW
+# (QB64Rust, OpenSpec change console-without-window).
+libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/glut-emu.o
+libqb-objs-$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/qb64rust-glut-console.o
 libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-gui.o
 libqb-objs-$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-console.o
 

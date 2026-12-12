@@ -968,6 +968,14 @@ block, which ends the program.
   `WIDTH #n, columns` on a file raises error 5 every time, also for a file number that is not open, and
   `PRINT #` never wraps (`DIVERGENCES-QB45.md` Q-067). QB 4.5 and PDS 7.1 set the line width instead:
   `qb45\q45_width_file`, the same steps.
+- `v92*`: what a `$CONSOLE:ONLY` program answers through libqb's window code, which it never opens (OpenSpec
+  change `console-without-window`, 2026-12-12). `a1`: `_CAPSLOCK`, `_NUMLOCK` and `_SCROLLLOCK` are 0, and
+  `_TOGGLE` and `ON` change nothing and raise no error. `a2`: after `DEF SEG = 0`, `PEEK(&H417)`, `&H418` and
+  `&H497` are 0, also after `_CAPSLOCK _TOGGLE`. `a3`: `_MOUSEHIDE`, `_MOUSESHOW` with and without a style,
+  `_MOUSEMOVE 1, 1` and `_MOUSECURSOR 0` do nothing and raise no error; `_MOUSEHIDDEN`, `_MOUSEDISABLED` and
+  `_MOUSEINPUT` stay 0. `a4`: `_UPTIME` is under 60 at start, and grows by 0.4 to 2 over `_DELAY 0.5`. `a5`: 100
+  waits of `_DELAY 0.001` take under 0.6 seconds, as QB64pe's start-up sets the Windows timer to 1 ms. `a6`: the
+  thread's DPI awareness is 2, per-monitor, in its version 2. `a5` and `a6` are Windows only.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

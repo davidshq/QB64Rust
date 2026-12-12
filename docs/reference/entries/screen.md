@@ -35,14 +35,14 @@ The modes, as each leaves the screen:
 
 A change of mode clears the screen and discards every page but the new page 0. `SCREEN` with the mode already
 in use changes nothing, so what is drawn stays.
-<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:506-574 -->
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:507-575 -->
 
 `activepage` is the page that drawing and `PRINT` go to, and the one read from, and `visualpage` the page shown.
 `SCREEN 13, , 1, 0` draws on page 1 while page 0 stays on view. A visual page left out is the active page. Every
 mode has as many pages as a program names: page 200 is made when first named, of page 0's size and mode, and
 sharing page 0's palette. Each page keeps what is drawn on it until the mode changes. A page below 0 raises
 error 5.
-<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:454-484; read: libqb\internal\c\libqb\src\screen.cpp:544-570 -->
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:455-485; read: libqb\internal\c\libqb\src\screen.cpp:545-571 -->
 
 `colorswitch` is taken and ignored: `SCREEN 1, 0` and `SCREEN 1, 1` give the same colors.
 <!-- src: verification\v82_j1_screen_pages -->

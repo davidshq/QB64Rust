@@ -457,8 +457,13 @@ ifneq ($(filter y,$(DEP_HTTP)),)
 	LICENSE_IN_USE += libcurl
 endif
 
-EXE_LIBS += $(QB_CORE_LIB)
+# QB64Rust: a program without a window links no GLFW (console-without-window).
+ifeq ($(filter y,$(DEP_CONSOLE_ONLY)),)
+	EXE_LIBS += $(QB_CORE_LIB)
+endif
 
+# QB64Rust: kept for a program without a window too, though it links no GLFW, so that its license file stays the
+# one QB64pe writes (the compile suite compares them).
 LICENSE_IN_USE += glfw
 
 ifeq ($(OS),win)
@@ -486,7 +491,7 @@ ifeq ($(WASM),y)
 	CXXFLAGS := $(filter-out -m32 -m64 -no-pie -D_GLFW_%,$(CXXFLAGS)) -pthread -fwasm-exceptions
 	CFLAGS := $(filter-out -m32 -m64 -no-pie,$(CFLAGS)) -pthread -sSUPPORT_LONGJMP=wasm
 	ifneq ($(filter y,$(DEP_CONSOLE_ONLY)),)
-		EXE_LIBS := $(filter-out %/glut-emu.o %/core.a %/clipboard.a,$(EXE_LIBS))
+		EXE_LIBS := $(filter-out %/clipboard.a,$(EXE_LIBS))
 		CXXLIBS := $(CXXLIBS_EXTRA) -pthread -sPTHREAD_POOL_SIZE=4 -sNODERAWFS -sEXIT_RUNTIME -sALLOW_MEMORY_GROWTH -sENVIRONMENT=node -fwasm-exceptions
 	else
 		EXE_LIBS := $(filter-out %/core.a %/clipboard.a,$(EXE_LIBS)) $(GLAD_OBJS)

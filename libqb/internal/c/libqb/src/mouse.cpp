@@ -74,24 +74,22 @@ static int32_t MouseCanonicalToDeviceButtonIndex(int32_t buttonNumber) {
     return buttonNumber - 1;
 }
 
+// QB64Rust: no DEPENDENCY_CONSOLE_ONLY branches in the pointer words (OpenSpec change console-without-window, D4).
+// This object is built once for every program, so such a branch took the flag of the first program built. In a
+// console program OPTIONAL_GLUT returns at once, which gives the answers the branches gave.
 void sub__mousehide(int32_t disable) {
-#ifndef DEPENDENCY_CONSOLE_ONLY
     OPTIONAL_GLUT();
     if (disable == 2) {
         GLUTEmu_MouseSetCursorMode(GLUTEnum_MouseCursorMode::Disabled);
     } else {
         GLUTEmu_MouseSetCursorMode(GLUTEnum_MouseCursorMode::Hidden);
     }
-#else
-    (void)disable;
-#endif
 }
 
 void sub__mouseshow(qbs *qbsStyle, int32_t passed) {
     if (is_error_pending())
         return;
 
-#ifndef DEPENDENCY_CONSOLE_ONLY
     OPTIONAL_GLUT();
 
     // GLFW_TODO: We should extend sub__mouseshow to accept a parameter to show/hide the cursor instead of always showing it
@@ -128,17 +126,12 @@ void sub__mouseshow(qbs *qbsStyle, int32_t passed) {
     } else {
         error(QB_ERROR_ILLEGAL_FUNCTION_CALL);
     }
-#else
-    (void)qbsStyle;
-    (void)passed;
-#endif
 }
 
 void sub__mousecursor(int32_t imageHandle, int32_t hotspotX, int32_t hotspotY, int32_t passed) {
     if (is_error_pending())
         return;
 
-#ifndef DEPENDENCY_CONSOLE_ONLY
     OPTIONAL_GLUT();
 
     if (!(passed & 1)) {
@@ -147,30 +140,16 @@ void sub__mousecursor(int32_t imageHandle, int32_t hotspotX, int32_t hotspotY, i
     }
 
     GLUTEmu_MouseSetCustomCursor(imageHandle, hotspotX, hotspotY);
-#else
-    (void)imageHandle;
-    (void)hotspotX;
-    (void)hotspotY;
-    (void)passed;
-#endif
 }
 
 int32_t func__mousehidden() {
-#ifndef DEPENDENCY_CONSOLE_ONLY
     OPTIONAL_GLUT(QB_FALSE);
     return QB_BOOL(GLUTEmu_MouseGetCursorMode() == GLUTEnum_MouseCursorMode::Hidden);
-#else
-    return QB_FALSE;
-#endif
 }
 
 int32_t func__mousedisabled() {
-#ifndef DEPENDENCY_CONSOLE_ONLY
     OPTIONAL_GLUT(QB_FALSE);
     return QB_BOOL(GLUTEmu_MouseGetCursorMode() == GLUTEnum_MouseCursorMode::Disabled);
-#else
-    return QB_FALSE;
-#endif
 }
 
 double func__mousemovementx() {

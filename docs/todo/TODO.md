@@ -35,8 +35,7 @@ How an item is built and removed:
   that a change to it leaves the other programs' pass keys as they were. The move and the flag are made in
   one change, so that the pass keys change once (user, 2026-12-12). A file gets a flag only
   where nothing every program links calls it: search libqb for callers of each of its functions. Then move the 30 lines that test a `DEPENDENCY_*` flag out of the rest, so that most of libqb
-  is built once and not per program's flags. `libqb\src\mouse.cpp` needs it first: it tests
-  `DEPENDENCY_CONSOLE_ONLY` in an object built once (`STATUS.md`, known bugs). After that: the 892 `static` locals,
+  is built once and not per program's flags. After that: the 892 `static` locals,
   the 628 `goto`s and the shared globals of `studies\03` §9.2. Check each step with `tools\libqb\same.py` (and `--linux` for code under
   a platform's `#ifdef`): a pure move needs no program runs. Do moves in batches of about five to ten, with one
   `just quick` per batch (user, 2026-12-09). A move into a new `.cpp` is never a pure move, since the order of

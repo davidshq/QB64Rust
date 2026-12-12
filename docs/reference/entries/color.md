@@ -30,11 +30,11 @@ The colors each mode takes, and what the background sets:
 | 12 | 0 to 15 | 0 to 15 |
 | 13 and a 256-color image | 0 to 255 | 0 to 255 |
 | a 32-bit image | any color | any color |
-<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:183-420 -->
+<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:184-421 -->
 
 A color outside raises error 5. In modes 1, 2 and 7 to 10, `_BACKGROUNDCOLOR` stays 0, since the background
 argument changes a palette entry.
-<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:183-420 -->
+<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:184-421 -->
 
 ## Errors
 

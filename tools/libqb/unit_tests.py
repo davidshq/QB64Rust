@@ -67,6 +67,7 @@ WHOLE_PROGRAMS = {
     "files": "internal/c/libqb/src/files.cpp",
     "screen": "internal/c/libqb/src/screen.cpp",
     "hardware_rendering": "internal/c/libqb-cpp/hardware-rendering.cpp",
+    "glut_console": "internal/c/libqb/src/qb64rust-glut-console.cpp",
 }
 # What a build with --libqb-coverage adds to the C++ compiler's flags: clang's source-based coverage.
 COVERAGE_FLAGS = ["-fprofile-instr-generate", "-fcoverage-mapping"]

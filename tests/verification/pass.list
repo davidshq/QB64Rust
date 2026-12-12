@@ -4638,3 +4638,9 @@ v89_d1_uprintstring_utf8
 v89_d2_uprintstring_cp437
 v90_a1_printstring_step
 v91_a1_width_file
+v92_a1_lock_keys
+v92_a2_bios_keyboard
+v92_a3_mouse_words
+v92_a4_uptime
+v92_a5_short_waits
+v92_a6_dpi_awareness

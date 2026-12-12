@@ -137,6 +137,54 @@ fn a_build_changes_nothing_git_sees() {
     assert_eq!(before, (status(&clone, "."), status(&repo, "libqb")));
 }
 
+/// The symbol file a build of `source` keeps (`prog.exe.qb64rust\temp\program.exe.sym`), built with `make` and
+/// `--keep-build`, not from the build cache.
+#[cfg(windows)]
+fn kept_symbols(name: &str, source: &str) -> Vec<u8> {
+    let d = scratch(name);
+    std::fs::write(d.join("prog.bas"), source).unwrap();
+    let o = run(
+        compiler().current_dir(&d).env_remove("QB64RUST_BUILD_CACHE").args([
+            "-q",
+            "--keep-build",
+            "prog.bas",
+            "-o",
+            "prog.exe",
+        ]),
+        None,
+        COMPILER_LIMIT,
+        "compiler",
+    );
+    assert!(o.status.success(), "{}", stdout(&o));
+    std::fs::read(d.join("prog.exe.qb64rust/temp/program.exe.sym")).unwrap()
+}
+
+/// Whether the symbol file `sym` names a GLFW function.
+#[cfg(windows)]
+fn names_glfw(sym: &[u8]) -> bool {
+    sym.windows(4).any(|w| w == b"glfw")
+}
+
+/// A program without a window links neither `glut-emu.o` nor GLFW (spec `compiler/pipeline`, scenario "A console
+/// program's link"; OpenSpec change `console-without-window`, design D6).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_console_program_links_no_glfw() {
+    let sym = kept_symbols("console-link", "$CONSOLE:ONLY\nPRINT \"hi\"\n");
+    assert!(!names_glfw(&sym), "a console program's symbols name GLFW");
+}
+
+/// A window program still links `glut-emu.o` and GLFW (spec `compiler/pipeline`, scenario "A window program's
+/// link").
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_window_program_links_glfw() {
+    let sym = kept_symbols("window-link", "PRINT \"hi\"\nSYSTEM\n");
+    assert!(names_glfw(&sym), "a window program's symbols name no GLFW function");
+}
+
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn compile_suites_settings() {

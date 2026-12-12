@@ -184,6 +184,98 @@ class Features(unittest.TestCase):
         self.assertEqual([f for f in flags if f not in same.FEATURES], [])
 
 
+# A source built under more than one name, once per value of its flag (build.mk), so it may test the flag.
+BUILT_PER_FLAG = {"network.cpp"}
+OBJECT_LINE = re.compile(r"^\S+\s*\+=\s*\$\(PATH_LIBQB\)/src/(\S+)\.o\s*$")
+# A rule that builds an object from a source of another name, as network-stub.o from network.cpp.
+OWN_RULE = re.compile(r"^\$\(PATH_LIBQB\)/src/(\S+)\.o:\s*\$\(PATH_LIBQB\)/src/(\S+\.cpp)\b")
+DEPENDENCY_TEST = re.compile(r"^\s*#\s*(?:if|ifdef|ifndef|elif)\b.*\bDEPENDENCY_\w+")
+
+
+def object_sources(build_mk: str) -> list[str]:
+    """The sources under libqb's src folder of every object build.mk names, linked into every program or by a flag."""
+    rules = {
+        m.group(1): m.group(2)
+        for line in build_mk.splitlines()
+        if (m := OWN_RULE.match(line.strip()))
+    }
+    sources = []
+    for line in build_mk.splitlines():
+        if m := OBJECT_LINE.match(line.strip()):
+            source = rules.get(m.group(1), m.group(1) + ".cpp")
+            if source not in sources:
+                sources.append(source)
+    return sources
+
+
+def dependency_tests(src: Path, sources: list[str]) -> list[str]:
+    """`<source>:<line>` of each preprocessor test of a DEPENDENCY_ macro in those sources, but BUILT_PER_FLAG.
+
+    A name with a make variable, such as `threading-$(PLATFORM).cpp`, stands for every file it can be."""
+    found = []
+    for name in sources:
+        if name in BUILT_PER_FLAG:
+            continue
+        paths = sorted(src.glob(re.sub(r"\$\([^)]*\)", "*", name)))
+        if not paths:
+            raise FileNotFoundError(src / name)
+        for path in paths:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            rel = path.relative_to(src).as_posix()
+            found += [
+                f"{rel}:{n}"
+                for n, line in enumerate(text.splitlines(), 1)
+                if DEPENDENCY_TEST.match(line)
+            ]
+    return found
+
+
+class OneObjectPerName(unittest.TestCase):
+    """An object of libqb's src folder is built once under its name and kept for every program that links it, so
+    its source must not test a flag (console-without-window D4)."""
+
+    def test_no_source_built_once_tests_a_dependency_flag(self):
+        """No source of build.mk's objects tests a DEPENDENCY_ macro, but one built per flag: it would take the first
+        build's."""
+        libqb = same.REPO / "libqb" / "internal" / "c" / "libqb"
+        sources = object_sources((libqb / "build.mk").read_text(encoding="utf-8"))
+        for name in ("mouse.cpp", "glut-emu.cpp", "window-console.cpp", "network.cpp"):
+            self.assertIn(name, sources)
+        self.assertNotIn("network-stub.cpp", sources)
+        self.assertEqual(dependency_tests(libqb / "src", sources), [])
+
+    def test_a_flag_test_is_found_and_a_source_built_per_flag_is_not_read(self):
+        """A made-up build.mk: a source with an #ifdef is named, linked into every program or by a flag; network.cpp,
+        built under two names, is skipped."""
+        build_mk = (
+            "libqb-objs-y += $(PATH_LIBQB)/src/a.o\n"
+            "libqb-objs-$(win) += $(PATH_LIBQB)/src/b.o\n"
+            "libqb-objs-$(DEP_X) += $(PATH_LIBQB)/src/c.o\n"
+            "libqb-objs-$(DEP_SOCKETS) += $(PATH_LIBQB)/src/network.o\n"
+            "libqb-objs-y$(DEP_SOCKETS) += $(PATH_LIBQB)/src/network-stub.o\n"
+            "$(PATH_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/src/network.cpp\n"
+        )
+        self.assertEqual(object_sources(build_mk), ["a.cpp", "b.cpp", "c.cpp", "network.cpp"])
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d)
+            (src / "a.cpp").write_text(
+                "int a;\n#ifndef DEPENDENCY_CONSOLE_ONLY\nint b;\n#endif\n", encoding="utf-8"
+            )
+            (src / "b.cpp").write_text(
+                "// DEPENDENCY_CONSOLE_ONLY in a comment\n#if defined(QB64_WINDOWS)\n#endif\n",
+                encoding="utf-8",
+            )
+            (src / "c.cpp").write_text(
+                "#if defined(DEPENDENCY_GL) && 1\n#endif\n", encoding="utf-8"
+            )
+            (src / "network.cpp").write_text(
+                "#ifdef DEPENDENCY_SOCKETS\n#endif\n", encoding="utf-8"
+            )
+            self.assertEqual(
+                dependency_tests(src, object_sources(build_mk)), ["a.cpp:2", "c.cpp:1"]
+            )
+
+
 class MissingToolchain(unittest.TestCase):
     """The error status without any toolchain."""
 

@@ -26,11 +26,11 @@ The entries and colors each mode takes:
 | 0 and 9 | 0 to 15 | 0 to 63, the EGA colors |
 | 1, 7 and 8 | 0 to 15 | 0 to 15, the CGA colors |
 | 2 | 0 and 1 | 0 to 15, the CGA colors |
-<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:56-181 -->
+<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:57-182 -->
 
 An entry or a color outside raises error 5, and so does `PALETTE` on a 32-bit image. Only the low 8 bits of the
 entry count, as in QuickBASIC: `PALETTE 256, 1` sets entry 0 and `PALETTE -1, 1` entry 255.
-<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:56-181 -->
+<!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:57-182 -->
 
 `PALETTE USING` takes the colors from the elements of an array, from the element named or the first. The array
 needs an element for each entry, and in modes 11 to 13 and a 256-color image it must be LONG; otherwise it raises

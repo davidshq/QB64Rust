@@ -5,6 +5,7 @@
 #include "libqb-common.h"
 
 #include "cmem.h"
+#include "datetime.h" // Sleep, outside Windows
 #include "error_handle.h"
 #include "graphics.h"
 #include "qb64rust-screen0.h" // screen0_color_attribute
