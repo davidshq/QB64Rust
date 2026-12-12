@@ -1,3 +1,49 @@
+// INPUT: qbs_input reads a line from the keyboard (or standard input on the console) into the variables generated code
+// lists in qbs_input_variableoffsets and qbs_input_variabletypes, checking each value as it is typed; hexoct2uint64
+// reads its &H, &O and &B numbers. Generated code calls both (their declarations are in qbx.cpp), and libqb.cpp's
+// RANDOMIZE calls qbs_input.
+
+#include "libqb-common.h"
+
+#include "datetime.h"
+#include "error_handle.h"
+#include "font.h"
+#include "graphics.h"
+#include "keyboard.h"
+#include "qb64rust-utf8.h"
+#include "qbs.h"
+
+#include <atomic>
+#include <cinttypes>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#ifdef QB64_WINDOWS
+#    include <windows.h> // Sleep
+#endif
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint32 = uint32_t;
+using uint64 = uint64_t;
+
+// The flags of a variable's type, as common.h defines them for generated code.
+#define ISSTRING 1073741824
+#define ISFLOAT 536870912
+#define ISUNSIGNED 268435456
+#define ISOFFSETINBITS 16777216
+
+extern std::atomic<int32> autodisplay;
+extern std::atomic<uint8> stop_program;
+extern uint64 hexoct2uint64_value;                   // text-output.cpp
+void pset(int32 x, int32 y, uint32 col);             // images.cpp
+uint32 point(int32 x, int32 y);                      // drawing.cpp
+void sub_pcopy(int32 src, int32 dst);                // screen.cpp
+
 int32 hexoct2uint64(qbs *h) {
     // returns 0 = failed
     //         1 = HEX value (default if unspecified)
@@ -1182,12 +1228,3 @@ qbs_input_wait_for_key:
     goto qbs_input_next;
 
 } // qbs_input
-
-int32 unsupported_port_accessed = 0;
-
-int32 H3C7_palette_register_read_index = 0;
-int32 H3C8_palette_register_index = 0;
-int32 H3C9_next = 0;
-int32 H3C9_read_next = 0;
-
-int32 H3C0_blink_enable = 1;

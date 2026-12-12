@@ -1,3 +1,38 @@
+// DRAW: sub_draw runs a string of drawing commands, and draw_num reads one number of it.
+// Generated code calls sub_draw (its declaration is in qbx.cpp).
+
+#include "libqb-common.h"
+
+#include "cmem.h"
+#include "error_handle.h"
+#include "graphics.h"
+#include "qbs.h"
+#include "rounding.h"
+
+#include <cmath>
+#include <cstdint>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int8 = int8_t;
+using int16 = int16_t;
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
+using uint64 = uint64_t;
+
+// libqb.cpp's line and PAINT (libqb-cpp/drawing.cpp), which DRAW draws with.
+void fast_line(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col);
+void sub_paint(float x, float y, uint32 fillcol, uint32 bordercol, qbs *backgroundstr, int32 passed);
+
+int32 sub_draw_i;
+uint8 *sub_draw_cp;
+int32 sub_draw_len;
+
+int32 draw_num_invalid;
+int32 draw_num_undefined;
+
 double draw_num() {
     static int32 c, dp, vptr, x, offset;
     static double d, dp_mult, sgn;

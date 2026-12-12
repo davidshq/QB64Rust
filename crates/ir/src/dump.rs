@@ -62,6 +62,10 @@ fn settings(s: &Settings) -> String {
                 RuntimePart::DeviceInput => "deviceinput",
                 RuntimePart::PrintUsing => "print using",
                 RuntimePart::CallAbsolute => "call absolute",
+                RuntimePart::Draw => "draw",
+                RuntimePart::GraphicsGetPut => "graphics get put",
+                RuntimePart::PutImage => "putimage",
+                RuntimePart::Colors => "colors",
             })
             .collect();
         parts.push(format!("runtime parts: {}", names.join(", ")));

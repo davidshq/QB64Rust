@@ -63,6 +63,13 @@ struct img_struct {
 #define IMG_SCREEN 2  // img is linked to other screen pages
 #define IMG_FREEMEM 4 // if set, it means memory must be freed
 
+// The number of entries the image table (img) and its list of freed indexes (fimg) grow by.
+#define IMG_BUFFERSIZE 4096
+
+// new_hardware_img's flags.
+#define NEW_HARDWARE_IMG__BUFFER_CONTENT 1
+#define NEW_HARDWARE_IMG__DUPLICATE_PROVIDED_BUFFER 2
+
 // used by HSB/RGB color conversion routines
 struct hsb_color {
     double h; // [0,360] hue
@@ -245,6 +252,8 @@ int32_t func__display();
 int32_t func__newimage(int32_t x, int32_t y, int32_t bpp, int32_t passed);
 int32_t func__copyimage(int32_t i, int32_t mode, int32_t passed);
 void sub__freeimage(int32_t i, int32_t passed);
+void sub__putimage(double f_dx1, double f_dy1, double f_dx2, double f_dy2, int32_t src, int32_t dst, double f_sx1, double f_sy1, double f_sx2,
+                   double f_sy2, int32_t passed);
 int32_t func__dest();
 void sub__dest(int32_t i);
 int32_t func__source();

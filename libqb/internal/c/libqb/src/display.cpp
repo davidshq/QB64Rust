@@ -1,3 +1,54 @@
+// display(), which builds the frame of the display page that the window shows. libqb.cpp's main loop calls it, and
+// so does _DISPLAY.
+
+#include "libqb-common.h"
+
+#include "datetime.h"
+#include "display-frame.h"
+#include "font.h"
+#include "graphics.h"
+#include "gui.h"
+
+#include <atomic>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+#ifdef QB64_WINDOWS
+#    include <windows.h> // Sleep
+#endif
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint32 = uint32_t;
+
+// libqb.cpp's state that this code shares.
+extern display_frame_struct display_frame[3];
+extern int64 display_frame_order_next;
+extern int64 last_hardware_display_frame_order;
+extern int32 H3C0_blink_enable;
+extern std::atomic<int32> autodisplay;
+extern std::atomic<int32> display_called;
+extern std::atomic<int32> lock_display;
+extern std::atomic<int32> screen_last_valid;
+extern uint8 *screen_last;
+extern uint32 screen_last_size;
+extern uint16_t codepage437_to_unicode16[];
+extern int32 conversion_required;
+extern uint32 *display_surface_offset;
+extern int32 displayorder_screen;
+extern int32 force_display_update;
+extern uint32 frame;
+extern uint8 *pixeldata;
+extern int32 pixeldatasize;
+extern uint32 paldata[256];
+extern uint32 pal_mode10[2][9];
+extern int32 screen_hide;
+extern int32 x_monitor, y_monitor;
+void swap_paldata_BGRA_with_RGBA();
+
 // display updates the visual page onto the visible window/monitor
 void display() {
 

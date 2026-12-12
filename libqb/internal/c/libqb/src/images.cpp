@@ -1,3 +1,44 @@
+// The image table: making, reverting and freeing images (imgnew, imgframe, imgrevert, newimg, freeimg), their
+// palettes, pset, the blend tables, the pages in use, the built-in fonts' pixels, and the removal of hardware
+// commands already rendered.
+
+#include "libqb-common.h"
+
+#include "error_handle.h"
+#include "graphics.h"
+#include "memblock.h"
+#include "qblist.h"
+#include "rounding.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
+
+// libqb.cpp's state that this code shares.
+extern int32 nimg;
+extern uint32 *fimg;
+extern int32 nfimg;
+extern int32 lastfimg;
+extern uint32 palette_64[64];
+extern uint8 *cblend;
+extern uint8 *ablend;
+extern uint8 *ablend127;
+extern uint8 *ablend128;
+extern list *hardware_img_handles;
+extern list *hardware_graphics_command_handles;
+extern int64 display_frame_order_next;
+extern int32 first_hardware_command;
+extern int32 last_hardware_command_added;
+extern int32 last_hardware_command_rendered;
+extern int32 next_hardware_command_to_remove;
+
 // to save 16MB of RAM, software blend tables are only allocated if a 32-bit image is created
 void init_blend() {
     uint8 *cp;

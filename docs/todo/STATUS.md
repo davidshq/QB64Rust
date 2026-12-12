@@ -17,7 +17,10 @@ on, and Unicode strings with the standard module `Text`. No milestone is open.
 
 A question left open is put again at the next merge into `main`.
 
-Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
+- `studies\63` §6: which of the features that would simplify Civil War Strategy to build, and in which order,
+  and whether to write a study of the typed index (2026-12-12).
+
+The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
 ## Next
 
@@ -31,13 +34,12 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
   per file of which of libqb's lines, branches and functions they reach. It is step 1 of libqb's tests; unit
   tests where the summary shows gaps, then sanitizers and fuzzing, follow as changes of their own. The libqb
   cleanup in `TODO.md` can use it. The step `libqb-unit-coverage` writes `tests\libqb\unit-coverage.md`: what
-  the unit tests run of the files they are written for. The cleanup's first three moves are made: the x86 emulator is
-  the unit `libqb\src\x86-emulator.cpp`, `PRINT USING` the unit `libqb\src\print-using.cpp`, and the network
-  code the unit `libqb\src\network.cpp`. The other 16 files of `libqb-cpp\` have no unit tests yet.
-- **The keyboard, the console and the edition for Unicode strings: the OpenSpec change `utf8-input`**, built
-  2026-12-11 on branch `utf8-strings`. Typed text reaches a UTF-8 program as UTF-8, a Windows console shows
-  UTF-8, and `next` chooses UTF-8 strings. To archive with its delta specs once reviewed; `studies\62` moves to
-  the archive with it.
+  the unit tests run of the files they are written for. Seventeen parts of `libqb.cpp` are units of their own,
+  each after its tests in `tests\libqb\whole\`. Seven have a flag and link only into the programs that use them:
+  the x86 emulator, `PRINT USING`, `DRAW`, graphics `GET` and `PUT`, `_PUTIMAGE`, the color functions and the
+  network code. Ten link into every program: images, fonts, the image functions, the display, drawing, file
+  `GET` and `PUT`, `INPUT`, text output, files and `SCREEN`. `hardware-rendering.cpp` and
+  `screen-capture.cpp` stay in `libqb-cpp\`, since they test the program's flags (`TODO.md`).
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
   done. Left: the user's review and the archive.
@@ -78,6 +80,27 @@ the community program `Demo_05_moving_over_fullscreen_animated_background.bas` a
   others. QB64pe 4.7.0 does the same: built with `qb64pe.exe`, a program of this kind crashed in 6 of 10 runs. It
   is in libqb, so both compilers share it. Found on 2026-12-11 while writing `tests\reference\examples\_blend_2`; not
   yet looked into.
+- `_RED`, `_GREEN` and `_BLUE` of a color above 255 on a text image, screen page 0 included, read past the
+  image's palette of 256 entries: a text image's mask is 65535, but its palette has 256 colors. QB64pe 4.7.0
+  does the same, since the code is libqb's: built with `qb64pe.exe`, `_RED(65535, img)` on a `_NEWIMAGE(8, 8, 0)`
+  crashed, and `_GREEN(65535, 0)` and `_BLUE(65535, 0)` gave 32 and 78. Found on 2026-12-12 while writing
+  `tests\libqb\whole\colors`, which does not ask these; not yet looked into.
+- `PAINT` with a tile string of more than 64 bytes writes past the tile's array: `sub_paint` (`drawing.cpp`)
+  copies the tile into `static uint8 tile[8][64]` without checking its length. A 65-byte tile in `SCREEN 2`
+  crashed `qb64pe.exe` (2026-12-12). Found while writing `tests\libqb\whole\drawing`, which does not ask it.
+- `INPUT` of an `&H`, `&O` or `&B` number into an `_INTEGER64` compares it with `max`, a local that only the
+  branch for 32 bits and less sets (`qbs_input`, `input.cpp`). So the limit is whatever the stack held:
+  `qb64pe.exe` accepted up to 44 bits, QB64Rust up to `&HF`, and the digits after it are refused as typed.
+  Found on 2026-12-12 while writing `tests\libqb\whole\input`, which does not ask it.
+- File `GET` of a variable-length string from a `RANDOM` record reads up to 2 bytes (8 for a string over
+  32767 bytes) past the record: `sub_get2` (`file-get-put.cpp`) checks the room left with the static `x2`,
+  which is never set, instead of `x`. The extra bytes come from past the record's buffer and vary between runs.
+  Found on 2026-12-12 while writing `tests\libqb\whole\file_get_put`, which checks only the bytes in the record.
+- `_MOUSEHIDE`, `_MOUSESHOW`, `_MOUSECURSOR`, `_MOUSEHIDDEN` and `_MOUSEDISABLED` may do nothing in a program
+  with a window, if a `$CONSOLE:ONLY` program was built first after `mouse.cpp` changed. `libqb\src\mouse.cpp`
+  (QB64pe's file) tests `DEPENDENCY_CONSOLE_ONLY`, but its object is built once and kept for every program,
+  since `make` compares only the files' times. Found by reading the build on 2026-12-12, not run; the copy of
+  libqb here has the window version. QB64pe's `Makefile` builds it the same way.
 
 ### Not being fixed
 

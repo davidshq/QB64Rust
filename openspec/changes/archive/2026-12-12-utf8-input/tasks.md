@@ -55,5 +55,9 @@ our own. libqb's files are changed in place, and `DIVERGENCES-QB64PE.md` D-094 n
 
 ## 5. Close
 
-- [ ] 5.1 Run `just quick` on the host. Verify: no failure that also fails alone; say what ran and what
+- [x] 5.1 Run `just quick` on the host. Verify: no failure that also fails alone; say what ran and what
   stood.
+  Run 2026-12-11: `slice` 500 of 500, `libqb-unit`, `reference`, `build`, `lists`, `clippy`, `doc` passed. Four
+  steps failed on this change and were fixed and passed when run again: `strings::the_key_the_line_and_the_edition`
+  (it asserted the old `next`), `fmt`, `ruff` and `citations` (line numbers shifted by the libqb edits). Three
+  other failures were another change's work in the same tree (the `PRINT USING` linking and `guide-topics`).

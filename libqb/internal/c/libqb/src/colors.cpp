@@ -1,3 +1,18 @@
+// _RGB, _RGBA, _ALPHA, _RED, _GREEN and _BLUE, and matchcol, the nearest palette color they search for. Generated
+// code calls them (their declarations are in qbx.cpp).
+
+#include "libqb-common.h"
+
+#include "error_handle.h"
+#include "graphics.h"
+
+#include <cstdint>
+#include <cstdlib>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using uint32 = uint32_t;
+
 uint32 matchcol(int32 r, int32 g, int32 b) {
     static int32 v, v2, n, n2, best, c;
     static int32 *p;

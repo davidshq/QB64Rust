@@ -30,7 +30,7 @@ and `_PRINTWIDTH("éé")` is 16 in `SCREEN 12`.
 With `STEP`, the point counts from the image's last point, as in `PSET STEP`: after `PSET (100, 0)`,
 `_PRINTSTRING STEP(4, 4), t$` draws from (104, 4). The last point is set by the drawing statements and by
 `_PRINTSTRING` itself. QB64pe draws from (4, 4), the offset itself (`DIVERGENCES-QB64PE.md` D-096).
-<!-- src: verification\v90_a1_printstring_step; read: libqb\internal\c\libqb-cpp\fonts.cpp:39-50 -->
+<!-- src: verification\v90_a1_printstring_step; read: libqb\internal\c\libqb\src\fonts.cpp:82-93 -->
 
 Left out, the image is `_DEST` ([Handles](../chapters/images.md#handles)).
 <!-- src: verification\v82_n1_image_handles -->

@@ -125,6 +125,12 @@ Studies whose questions are all answered and whose outcomes are built or are `SO
 |---|---|---|
 | `58-wiki-against-reference.md` | The QB64pe wiki against our language reference (2026-12-02): the pages we lack, the kinds of missing information, the pairs read side by side, the panel's view and the user's three answers. Its finished parts are in `58-wiki-against-reference-completed.md` | The reference's pages and appendices, and its glossary `docs\reference\glossary.md`; `DECISIONS.md` 2026-12-03; the guide in `studies\59` |
 
+## Archived 2026-12-12
+
+| File | Content | Where its outcome lives |
+|---|---|---|
+| `62-modules-strings-collections.md` | One design for modules, Unicode strings and collections (2026-12-04): values, one string type of bytes, one encoding per program, `LIST OF` and `MAP OF`, modules as files, and the order to build them in | Built as the OpenSpec changes `modules`, `lists-and-maps`, `utf8-strings`, `utf8-screen` and `utf8-input`; the decisions in `DECISIONS.md` 2026-12-04 to 2026-12-11; the open points of §9 in `docs\todo\someday\language.md` |
+
 ## Closed records
 
 | File | Content (`study\00`'s document map until 2026-10-18) |

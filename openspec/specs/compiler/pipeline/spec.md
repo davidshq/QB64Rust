@@ -733,10 +733,14 @@ icon, of a library file or of a header a block names, SHALL NOT share a cached e
   without them is built without it
 
 #### Scenario: Parts the old compiler links into every program
-- **WHEN** a program has a `PRINT USING` (or `PRINT #` or `LPRINT` with `USING`), or a `CALL ABSOLUTE`
-- **THEN** it is built with `DEP_PRINT_USING=y` or `DEP_CALL_ABSOLUTE=y`, after the old compiler's flags, and
-  links `print-using.o` or the x86 emulator's `x86-emulator.o`; a program without them links neither, so a
-  change to either object leaves its pass key as it was
+- **WHEN** a program has a `PRINT USING` (or `PRINT #` or `LPRINT` with `USING`), a `CALL ABSOLUTE`, a `DRAW`,
+  a graphics `GET` or `PUT`, a `_PUTIMAGE`, or one of `_RGB`, `_RGBA`, `_ALPHA`, `_RED`, `_GREEN` and `_BLUE`
+- **THEN** it is built with `DEP_PRINT_USING=y`, `DEP_CALL_ABSOLUTE=y`, `DEP_DRAW=y`, `DEP_GRAPHICS_GET_PUT=y`,
+  `DEP_PUTIMAGE=y` or `DEP_COLORS=y`, after the old compiler's flags, and links `print-using.o`, the x86
+  emulator's `x86-emulator.o`, `draw.o`, `graphics-get-put.o`, `putimage.o` or `colors.o`; a program without
+  them links none of them,
+  so a change to one of these objects leaves its pass key as it was. File `GET` and `PUT` (`GET #`, `PUT #`)
+  need none of them. A program that uses the printer links `putimage.o` too, since `_PRINTIMAGE` calls it
 
 #### Scenario: An icon in the executable
 - **WHEN** a program with `$EXEICON:'./game.ico'` is built

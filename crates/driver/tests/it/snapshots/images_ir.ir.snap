@@ -2,7 +2,7 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-Settings: window, runtime parts: image codec
+Settings: window, runtime parts: image codec, putimage
 Stmt line 10 may_raise
   Assign IMG:I32 = CallBuiltin _LOADIMAGE:I32 [Some(Const "a.bmp"), Some(Const 32:I32), None]
 Stmt line 11 may_raise

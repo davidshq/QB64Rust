@@ -37,7 +37,7 @@ With no variable, `GET #n, record` reads the record into the buffer that `FIELD`
 On a network handle, from `_OPENCLIENT` or `_OPENCONNECTION`, `GET` never waits, and the position is ignored.
 A variable-length string takes everything that has arrived, which may be nothing. A number or a fixed-length
 string reads only when enough bytes have arrived. Otherwise it is left as it was and `EOF` becomes -1.
-<!-- src: tests\corpus\slice\s141_tcp_loopback; read: libqb\internal\c\libqb-cpp\get-put.cpp:7-55; read: libqb\internal\c\libqb-cpp\get-put.cpp:152-202 -->
+<!-- src: tests\corpus\slice\s141_tcp_loopback; read: libqb\internal\c\libqb\src\file-get-put.cpp:39-87; read: libqb\internal\c\libqb\src\file-get-put.cpp:184-234 -->
 
 The graphics form copies the rectangle of the image into the array, for `PUT` to draw. In a 256-color image the
 bytes start with the width in bits and the height, two bytes each, then one byte per pixel. A rectangle 3 pixels wide

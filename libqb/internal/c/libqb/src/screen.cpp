@@ -1,3 +1,58 @@
+// The screen statements: SCREEN (qbg_screen), COLOR (qbg_sub_color), PALETTE (qbg_palette), PCOPY and WIDTH
+// (qbsub_width), with defaultcolors and validatepage. Generated code calls them (their declarations are in qbx.cpp),
+// and so do libqb.cpp, text-output.cpp and input.cpp; validatepage is called across libqb.
+
+#include "libqb-common.h"
+
+#include "cmem.h"
+#include "error_handle.h"
+#include "graphics.h"
+#include "qb64rust-screen0.h" // screen0_color_attribute
+#include "rounding.h"
+
+#include <atomic>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+#ifdef QB64_WINDOWS
+#    include <windows.h> // the console's size, Sleep
+#endif
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using uint8 = uint8_t;
+using uint32 = uint32_t;
+
+// libqb.cpp's display state and image table.
+extern std::atomic<int32> autodisplay;
+extern std::atomic<int32> lock_display;
+extern std::atomic<int32> lock_display_required;
+extern std::atomic<int32> screen_last_valid;
+extern uint32 display_page_index;
+extern uint32 write_page_index;
+extern uint32 read_page_index;
+extern uint32 frame;
+extern int32 pages;
+extern uint32 pal[256];
+extern uint32 palette_64[64];
+extern int32 sub_screen_width_in_characters;
+extern int32 sub_screen_height_in_characters;
+extern int32 sub_screen_font;
+extern int32 sub_screen_keep_page0;
+extern int32 width8050switch;
+extern int32 width_lprint;
+extern int32 key_display_redraw;
+void key_update();
+int32 selectfont(int32 f, img_struct *im);
+
+// images.cpp.
+void restorepalette(img_struct *im);
+int32 freeimg(uint32 i);
+void imgrevert(int32 i);
+int32 imgframe(uint8 *o, int32 x, int32 y, int32 bpp);
+int32 imgnew(int32 x, int32 y, int32 bpp);
+
 void qbg_palette(uint32 attribute, uint32 col, int32 passed) {
     static int32 r, g, b;
     if (is_error_pending())
@@ -123,20 +178,6 @@ void qbg_palette(uint32 attribute, uint32 col, int32 passed) {
 error:
     error(5);
     return;
-}
-
-// SCREEN 0 attribute byte: bit 7 is blink with _BLINK ON, but the fourth
-// background-color bit with _BLINK OFF. Preserve the QB45-style COLOR
-// foreground bit 4 in either mode; when blinking is off, also accept
-// background bit 3 directly (the two encodings are combined with OR).
-extern int32 H3C0_blink_enable;
-
-static inline uint8 screen0_color_attribute(uint32 foreground, uint32 background) {
-    uint32 attribute = (foreground & 0x0F) | ((background & 0x07) << 4);
-    attribute |= (foreground & 0x10) << 3; // Legacy blink / bright background.
-    if (!H3C0_blink_enable)
-        attribute |= (background & 0x08) << 4; // New direct bright background.
-    return (uint8)attribute;
 }
 
 void qbg_sub_color(uint32 col1, uint32 col2, uint32 bordercolor, int32 i, int32 passed) {

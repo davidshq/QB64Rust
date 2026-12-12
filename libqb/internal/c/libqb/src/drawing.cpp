@@ -1,3 +1,42 @@
+// The drawing statements: LINE, CIRCLE, PAINT, POINT, PSET and PRESET, and the drawing functions the rest of libqb
+// calls (pset_and_clip, qb32_boxfill, fast_boxfill, fast_line, point). Generated code calls the statements (their
+// declarations are in qbx.cpp).
+
+#include "libqb-common.h"
+
+#include "error_handle.h"
+#include "graphics.h"
+#include "qbs.h"
+#include "rounding.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
+
+// libqb.cpp's state and functions that this code shares.
+extern uint8 *cblend;
+extern uint8 *ablend;
+extern uint8 *ablend127;
+extern uint8 *ablend128;
+extern int32 qbg_text_only;
+extern int32 qbg_width;
+extern int32 qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2;
+extern uint8 *qbg_active_page_offset;
+extern int32 lineclip_draw;
+extern int32 lineclip_x1, lineclip_y1, lineclip_x2, lineclip_y2;
+extern int32 lineclip_skippixels;
+void lineclip(int32 x1, int32 y1, int32 x2, int32 y2, int32 xmin, int32 ymin, int32 xmax, int32 ymax);
+uint32 rotateLeft(uint32 word, uint32 shift);
+void pset(int32 x, int32 y, uint32 col); // images.cpp
+
 void pset_and_clip(int32 x, int32 y, uint32 col) {
 
     if ((x >= write_page->view_x1) && (x <= write_page->view_x2) && (y >= write_page->view_y1) && (y <= write_page->view_y2)) {

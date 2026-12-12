@@ -1,3 +1,46 @@
+// The font statements: _PRINTSTRING, _PRINTWIDTH, _LOADFONT, _FONT, _FONTWIDTH, _FONTHEIGHT, _FREEFONT and
+// _PRINTMODE. Generated code calls them (their declarations are in qbx.cpp), and libqb.cpp calls sub__font and
+// func__printwidth.
+
+#include "libqb-common.h"
+
+#include "datetime.h"
+#include "error_handle.h"
+#include "filepath.h"
+#include "font.h"
+#include "graphics.h"
+#include "image.h"
+#include "qb64rust-utf8.h"
+#include "qbs.h"
+#include "rounding.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <cstdint>
+#include <cstdlib>
+#include <string>
+
+#ifdef QB64_WINDOWS
+#    include <windows.h> // Sleep
+#endif
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using uint8 = uint8_t;
+using uint32 = uint32_t;
+
+// libqb.cpp's state and functions that this code shares.
+extern int32 pages;
+extern std::atomic<int32> autodisplay;
+extern std::atomic<int32> lock_display;
+extern std::atomic<int32> lock_display_required;
+extern std::atomic<int32> screen_last_valid;
+extern uint32 write_page_index;
+int32 func_csrlin();
+void qbg_sub_locate(int32 row, int32 column, int32 cursor, int32 start, int32 stop, int32 passed);
+void pset_and_clip(int32 x, int32 y, uint32 col);
+
 void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
     if (is_error_pending())
         return;

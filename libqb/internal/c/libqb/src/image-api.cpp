@@ -1,3 +1,45 @@
+// The image statements: _NEWIMAGE, _COPYIMAGE, _FREEIMAGE, _SOURCE, _DEST, _DISPLAY, _BLEND, _DONTBLEND,
+// _CLEARCOLOR, _SETALPHA, _WIDTH, _HEIGHT, _PIXELSIZE, _DEFAULTCOLOR, _BACKGROUNDCOLOR, _PALETTECOLOR and
+// _COPYPALETTE. Generated code calls them (their declarations are in qbx.cpp), and so does the rest of libqb.
+
+#include "libqb-common.h"
+
+#include "error_handle.h"
+#include "graphics.h"
+#include "qblist.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <utility>
+
+#ifdef QB64_WINDOWS
+#    include <windows.h> // the console's size
+#endif
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using uint8 = uint8_t;
+using uint32 = uint32_t;
+
+// libqb.cpp's state and functions that this code shares.
+extern int32 HARDWARE_IMG_HANDLE_OFFSET;
+extern int32 console_image;
+extern uint32 display_page_index;
+extern uint32 write_page_index;
+extern uint32 read_page_index;
+extern list *hardware_graphics_command_handles;
+extern int64_t display_frame_order_next;
+extern int32 first_hardware_command;
+extern int32 last_hardware_command_added;
+int32 new_hardware_img(int32 x, int32 y, uint32 *pixels, int32 flags);
+hardware_img_struct *get_hardware_img(int32 handle);
+int32 get_hardware_img_index(int32 handle);
+uint32 newimg();
+int32 freeimg(uint32 i);
+int32 imgnew(int32 x, int32 y, int32 bpp);
+void sub__font(int32 f, int32 i, int32 passed);
+
 int32_t func__newimage(int32_t x, int32_t y, int32_t bpp, int32_t passed) {
     static int32 i;
     if (is_error_pending())

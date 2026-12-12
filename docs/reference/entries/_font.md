@@ -24,11 +24,11 @@ The built-in fonts 8, 14 and 16 need no font file.
 The built-in fonts 9, 15 and 17 are 8, 14 and 16 at double width. They work on a text screen only: on a
 graphics image `_FONT 9` raises error 5. `_FONTWIDTH` and `_FONTHEIGHT` take only 8, 14, 16 and a loaded font:
 `_FONTWIDTH(9)` raises error 258.
-<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb.cpp:4296-4310; read: libqb\internal\c\libqb-cpp\fonts.cpp:483-496; read: libqb\internal\c\libqb-cpp\fonts.cpp:549-574 -->
+<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb.cpp:4365-4379; read: libqb\internal\c\libqb\src\fonts.cpp:526-539; read: libqb\internal\c\libqb\src\fonts.cpp:592-617 -->
 
 A text screen takes a loaded font only if it was loaded with `MONOSPACE`, or with `AUTOMONO` from a font of fixed
 width. Another loaded font raises error 5 there.
-<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb-cpp\fonts.cpp:498-502 -->
+<!-- src: verification\v82_f1_loadfont_options; read: libqb\internal\c\libqb\src\fonts.cpp:541-545 -->
 
 ## Errors
 

@@ -1,3 +1,47 @@
+// Files: OPEN (and its GW-BASIC form), CLOSE, PRINT # and WRITE # (sub_file_print), INPUT # and LINE INPUT #'s
+// reading of items and numbers, READ's reading of DATA, and generic_get and generic_put. Generated code calls them
+// (their declarations are in qbx.cpp), and libqb.cpp calls sub_close, generic_get, generic_put, file_input_chr and
+// file_input_skip1310.
+
+#include "libqb-common.h"
+
+#include "connections.h"
+#include "error_handle.h"
+#include "font.h"
+#include "gfs.h"
+#include "graphics.h"
+#include "qb_http.h"
+#include "qblist.h"
+#include "qbs.h"
+#include "rounding.h"
+
+#include <cinttypes>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int16 = int16_t;
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
+using uint64 = uint64_t;
+using ptrszint = intptr_t;
+
+// The flags of a variable's type, as common.h defines them for generated code.
+#define ISFLOAT 536870912
+#define ISUNSIGNED 268435456
+
+extern int32 vwatch;                           // libqb.cpp: the debugger's watch
+int64 build_int64(uint32 val2, uint32 val1);   // libqb.cpp
+uint64 build_uint64(uint32 val2, uint32 val1); // libqb.cpp
+void newline();                                // text-output.cpp
+void tab();                                    // text-output.cpp
+
 int32 generic_put(int32 i, int32 offset, uint8 *cp, int32 bytes) {
     // note: generic_put & generic_get have been made largely redundant by gfs_read & gfs_write
     //      offset is a byte-offset from base 0 (-1=current pos)

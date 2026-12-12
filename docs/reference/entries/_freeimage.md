@@ -14,7 +14,7 @@ After `_FREEIMAGE img&`, the handle names no image: `_WIDTH(img&)` raises error 
 <!-- src: language/images "Image handles"; tests\reference\examples\_freeimage_1 -->
 
 Freeing the image that is `_DEST` or `_SOURCE` makes the screen's visible page the destination or the source.
-<!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb-cpp\image-api.cpp:167-181 -->
+<!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb\src\image-api.cpp:209-223 -->
 
 ## Errors
 
@@ -22,7 +22,7 @@ Freeing the image that is `_DEST` or `_SOURCE` makes the screen's visible page t
   <!-- src: language/images "Image handles"; tests\reference\examples\_freeimage_1; verification\v82_s1_argument_errors -->
 - A page of the screen raises error 5, "Illegal function call": a handle of 0 or more, `_DISPLAY`, and an image
   made the screen by `SCREEN handle` while it is the screen. After another `SCREEN` the image can be freed.
-  <!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb-cpp\image-api.cpp:118-174 -->
+  <!-- src: verification\v82_s1_argument_errors; read: libqb\internal\c\libqb\src\image-api.cpp:160-216 -->
 
 ## Availability
 

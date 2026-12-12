@@ -27,10 +27,28 @@ libqb-objs-y += $(PATH_LIBQB)/src/qbs_val.o
 libqb-objs-y += $(PATH_LIBQB)/src/string_functions.o
 libqb-objs-y += $(PATH_LIBQB)/src/qb64rust-utf8.o
 # Linked only into a program that uses them (QB64Rust), so that a change to one keeps the pass key of every other
-# program: the x86 emulator for CALL ABSOLUTE, and PRINT USING. Nothing in the rest of libqb calls either.
+# program: the x86 emulator for CALL ABSOLUTE, PRINT USING, DRAW, graphics GET and PUT, and the color functions
+# (_RGB, _RED, ...). Nothing in the rest of libqb calls any of them.
 libqb-objs-$(DEP_CALL_ABSOLUTE) += $(PATH_LIBQB)/src/x86-emulator.o
 libqb-objs-$(DEP_PRINT_USING) += $(PATH_LIBQB)/src/print-using.o
+libqb-objs-$(DEP_DRAW) += $(PATH_LIBQB)/src/draw.o
+libqb-objs-$(DEP_GRAPHICS_GET_PUT) += $(PATH_LIBQB)/src/graphics-get-put.o
+libqb-objs-$(DEP_COLORS) += $(PATH_LIBQB)/src/colors.o
+# _PUTIMAGE, which the printer's _PRINTIMAGE calls too.
+ifneq ($(filter y,$(DEP_PUTIMAGE) $(DEP_PRINTER)),)
+libqb-objs-y += $(PATH_LIBQB)/src/putimage.o
+endif
 libqb-objs-y += $(PATH_LIBQB)/src/graphics.o
+libqb-objs-y += $(PATH_LIBQB)/src/images.o
+libqb-objs-y += $(PATH_LIBQB)/src/fonts.o
+libqb-objs-y += $(PATH_LIBQB)/src/image-api.o
+libqb-objs-y += $(PATH_LIBQB)/src/display.o
+libqb-objs-y += $(PATH_LIBQB)/src/drawing.o
+libqb-objs-y += $(PATH_LIBQB)/src/file-get-put.o
+libqb-objs-y += $(PATH_LIBQB)/src/input.o
+libqb-objs-y += $(PATH_LIBQB)/src/text-output.o
+libqb-objs-y += $(PATH_LIBQB)/src/files.o
+libqb-objs-y += $(PATH_LIBQB)/src/screen.o
 libqb-objs-y += $(PATH_LIBQB)/src/glut-emu.o
 libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-gui.o
 libqb-objs-$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-console.o

@@ -1,3 +1,38 @@
+// _PUTIMAGE: sub__putimage copies part of an image onto another, stretched, mirrored or clipped as asked.
+// Generated code calls it (its declaration is in qbx.cpp), and so does _PRINTIMAGE with the printer.
+
+#include "libqb-common.h"
+
+#include "error_handle.h"
+#include "font.h"
+#include "graphics.h"
+#include "qblist.h"
+#include "rounding.h"
+
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
+
+// libqb.cpp's image table and its hardware images and commands, as graphics.cpp declares them.
+extern int32 nextimg;
+extern list *hardware_img_handles;
+extern int32_t HARDWARE_IMG_HANDLE_OFFSET;
+extern list *hardware_graphics_command_handles;
+extern int64_t display_frame_order_next;
+extern int32_t last_hardware_command_added;
+extern int32_t first_hardware_command;
+extern uint8_t *cblend;
+extern uint8_t *ablend;
+extern uint8_t *ablend127;
+extern uint8_t *ablend128;
+
 void sub__putimage(double f_dx1, double f_dy1, double f_dx2, double f_dy2, int32 src, int32 dst, double f_sx1, double f_sy1, double f_sx2, double f_sy2,
                    int32 passed) {
 

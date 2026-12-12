@@ -1,9 +1,8 @@
 ---
 source: crates/driver/tests/it/frontend.rs
-assertion_line: 108
 expression: snap
 ---
-Settings: console, no window
+Settings: console, no window, runtime parts: graphics get put
 Array A:I32 static (1 To 4)
 Array E:Str static (0 To 3)
 Array FX:Str*4 static (0 To 2)

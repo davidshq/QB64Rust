@@ -1,3 +1,62 @@
+// Text output: PRINT (qbs_print, tab, printchr, newline, makefit), LPRINT's text (qbs_lprint), _CONTROLCHR, LOCATE,
+// CLS, VIEW PRINT, VIEW and WINDOW. Generated code calls them (their declarations are in qbx.cpp), and so do
+// libqb.cpp, input.cpp, files.cpp, fonts.cpp, console.cpp and filesystem.cpp.
+
+#include "libqb-common.h"
+
+#include "audio.h"
+#include "cmem.h"
+#include "datetime.h"
+#include "error_handle.h"
+#include "font.h"
+#include "graphics.h"
+#include "printer.h"
+#include "qb64rust-screen0.h"
+#include "qb64rust-utf8.h"
+#include "qbs.h"
+#include "rounding.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <iostream>
+
+#ifdef QB64_WINDOWS
+#    include <io.h>      // _get_osfhandle
+#    include <windows.h> // the console's cursor, Sleep
+#endif
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
+using uint64 = uint64_t;
+
+// LPRINT's state (libqb.cpp).
+extern int32 lprint;
+extern int32 lpos;
+extern int32 width_lprint;
+extern int32 lprint_image;
+extern double lprint_last;
+extern int32 lprint_buffered;
+extern int32 lprint_locked;
+
+extern qbs *singlespace;
+extern float qbg_x, qbg_y;
+extern int32 pages;
+extern int32 key_display_redraw; // the KEY line
+void key_update();
+extern int32 width8050switch; // LOCATE past row 25 may switch to WIDTH 80, 50
+void qbsub_width(int32 option, int32 value1, int32 value2, int32 value3, int32 value4, int32 passed); // screen.cpp
+void fast_boxfill(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col); // drawing.cpp
+void qb32_boxfill(float x1f, float y1f, float x2f, float y2f, uint32 col); // drawing.cpp
+void pset(int32 x, int32 y, uint32 col);                               // images.cpp
+void sub__font(int32 f, int32 i, int32 passed);                        // fonts.cpp
+void qbg_sub_color(uint32 col1, uint32 col2, uint32 bordercolor, int32 i, int32 passed); // screen.cpp
+
 void printchr(int32 character) {
     static uint32 x, x2, y, y2, w, h, z, z2, z3, a, a2, a3, color, background_color, f;
     static uint32 *lp;

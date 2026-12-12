@@ -156,6 +156,12 @@ changing direction, design or scope.**
 
     *Why:* a program that does not use a feature then gets none of its code, and a change to an `_rt.h` header
     leaves libqb's objects, and so every other program's pass key, as they were.
+23. **A review is of the repo the conversation is working in** (user, 2026-12-12). "Review changes" and
+    the like mean the changes of the repo the session has been working in. A file the editor shows as
+    open or selected is attached by the editor on its own, and does not say which repo to review. When
+    in doubt, ask. This holds in every repo.
+    *Why:* on 2026-12-12, after work on Civil War Strategy, Claude reviewed QB64Rust's staged changes
+    because a QB64Rust file was open in the editor.
 
 ## Project decisions
 

@@ -19,6 +19,7 @@
 #include "compression.h"
 #include "console.h"
 #include "datetime.h"
+#include "display-frame.h"
 #include "encoding.h"
 #include "error_handle.h"
 #include "event.h"
@@ -97,21 +98,8 @@ int32 auto_fps = 0;  // set to 1 to make QB64 auto-adjust fps based on load
 int32 sub_gl_called = 0;
 int32 dont_call_sub_gl = 0;
 
-struct display_frame_struct {
-    int32 state;
-    int64 order;
-    uint32 *bgra;
-    int32 w;
-    int32 h;
-    int32 bytes; // w*h*4
-};
-
 display_frame_struct display_frame[3];
 int64 display_frame_order_next = 1;
-#define DISPLAY_FRAME_STATE__EMPTY 1
-#define DISPLAY_FRAME_STATE__BUILDING 2
-#define DISPLAY_FRAME_STATE__READY 3
-#define DISPLAY_FRAME_STATE__DISPLAYING 4
 
 // when a new software frame is not required by display(), hardware content may exist,
 // and if it does then this variable is used to determine to highest order index to render
@@ -146,8 +134,6 @@ int32 SOFTWARE_IMG_HANDLE_MIN = -8388608;
 int32 HARDWARE_IMG_HANDLE_OFFSET = -16777216; // added to all hardware image handles to avoid collision
 // the lowest integer value a single precision number can exactly represent,
 // because users put handles in SINGLEs
-#define NEW_HARDWARE_IMG__BUFFER_CONTENT 1
-#define NEW_HARDWARE_IMG__DUPLICATE_PROVIDED_BUFFER 2
 
 // Common
 int32 requestedKeyboardOverlayImage = 0;
@@ -738,7 +724,6 @@ uint32 palette_64[64];
 int32 pages = 1;
 int32 *page = (int32 *)calloc(1, 4);
 
-#define IMG_BUFFERSIZE 4096
 img_struct *img = (img_struct *)malloc(IMG_BUFFERSIZE * sizeof(img_struct));
 int32 nimg = IMG_BUFFERSIZE;
 int32 nextimg = 0;
@@ -752,9 +737,20 @@ uint8 *ablend = NULL;
 uint8 *ablend127;
 uint8 *ablend128;
 
-#include "libqb-cpp/images.cpp"
-
-#include "libqb-cpp/putimage.cpp"
+// The image table's functions and the pages in use (libqb/src/images.cpp).
+extern uint32 display_page_index;
+extern uint32 write_page_index;
+extern uint32 read_page_index;
+extern uint32 *display_surface_offset;
+void init_blend();
+void restorepalette(img_struct *im);
+void pset(int32 x, int32 y, uint32 col);
+uint32 newimg();
+int32 freeimg(uint32 i);
+void imgrevert(int32 i);
+int32 imgframe(uint8 *o, int32 x, int32 y, int32 bpp);
+int32 imgnew(int32 x, int32 y, int32 bpp);
+void sub__font(int32 f, int32 i, int32 passed); // forward def
 
 int32 selectfont(int32 f, img_struct *im) {
     im->font = f;
@@ -794,7 +790,18 @@ uint32 frame = 0;
 
 extern uint8 cmem[1114099]; // 16*65535+65535+3 (enough for highest referencable dword in conv memory)
 
-#include "libqb-cpp/display-state.cpp"
+// The last screen drawn and the display lock.
+std::atomic<int32> screen_last_valid = 0;
+uint8 *screen_last = (uint8 *)malloc(1);
+uint32 screen_last_size = 1;
+
+std::atomic<int32> lock_display = 0;
+std::atomic<int32> lock_display_required = 0;
+
+// cost delay, made obsolete by managing thread priorities (consider removal)
+#define cost_limit 10000
+#define cost_delay 0
+uint32 cost = 0;
 
 int64 build_int64(uint32 val2, uint32 val1) {
     static int64 val;
@@ -1360,13 +1367,52 @@ singlepoint:
     return;
 }
 
-#include "libqb-cpp/screen.cpp"
+// The screen statements (libqb/src/screen.cpp).
+void qbg_palette(uint32 attribute, uint32 col, int32 passed);
+void qbg_sub_color(uint32 col1, uint32 col2, uint32 bordercolor, int32 i, int32 passed);
+void qbg_screen(int32 mode, int32 color_switch, int32 active_page, int32 visual_page, int32 refresh, int32 passed);
+void sub_pcopy(int32 src, int32 dst);
+void qbsub_width(int32 option, int32 value1, int32 value2, int32 value3, int32 value4, int32 passed);
 
-#include "libqb-cpp/drawing.cpp"
+// The drawing statements and functions (libqb/src/drawing.cpp).
+void pset_and_clip(int32 x, int32 y, uint32 col);
+void qb32_boxfill(float x1f, float y1f, float x2f, float y2f, uint32 col);
+void fast_boxfill(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col);
+void fast_line(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col);
+void qb32_line(float x1f, float y1f, float x2f, float y2f, uint32 col, uint32 style);
+void sub_line(float x1, float y1, float x2, float y2, uint32 col, int32 bf, uint32 style, int32 passed);
+void sub_paint(float x, float y, uint32 fillcol, uint32 bordercol, qbs *backgroundstr, int32 passed);
+void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *backgroundstr, int32 passed);
+void sub_circle(double x, double y, double r, uint32 col, double start, double end, double aspect, int32 passed);
+uint32 point(int32 x, int32 y);
+double func_point(float x, float y, int32 passed);
+void sub_pset(float x, float y, uint32 col, int32 passed);
+void sub_preset(float x, float y, uint32 col, int32 passed);
 
-#include "libqb-cpp/text-output.cpp"
+// Text output (libqb/src/text-output.cpp).
+void newline();
+void tab();
+void qbs_lprint(qbs *str, int32 finish_on_new_line);
+extern int32 no_control_characters;
+void qbg_sub_view_print(int32_t topline, int32_t bottomline, int32_t passed);
+void qbg_sub_window(float x1, float y1, float x2, float y2, int32_t passed);
+void sub_cls(int32_t method, uint32_t use_color, int32_t passed);
+void qbg_sub_locate(int32 row, int32 column, int32 cursor, int32 start, int32 stop, int32 passed);
+extern uint64 hexoct2uint64_value;
 
-#include "libqb-cpp/input.cpp"
+// INPUT (libqb/src/input.cpp), and the lists of its variables (qbx.cpp).
+void qbs_input(int32 numvariables, uint8 newline);
+extern void *qbs_input_variableoffsets[257];
+extern int32 qbs_input_variabletypes[257];
+
+int32 unsupported_port_accessed = 0;
+
+int32 H3C7_palette_register_read_index = 0;
+int32 H3C8_palette_register_index = 0;
+int32 H3C9_next = 0;
+int32 H3C9_read_next = 0;
+
+int32 H3C0_blink_enable = 1;
 
 void sub__blink(int32 onoff) {
     if (onoff == 1)
@@ -1519,7 +1565,13 @@ void sub__fps(double fps, int32 passed) {
     }
 }
 
-#include "libqb-cpp/files.cpp"
+// Files (libqb/src/files.cpp).
+int32 generic_put(int32 i, int32 offset, uint8 *cp, int32 bytes);
+int32 generic_get(int32 i, int32 offset, uint8 *cp, int32 bytes);
+void sub_close(int32 i2, int32 passed);
+int32 file_input_chr(int32 i);
+void file_input_skip1310(int32 i, int32 c);
+extern uint8 sub_file_print_spaces[32];
 
 void *byte_element(uint64 offset, int32 length) {
     if (length < 0)
@@ -1655,7 +1707,11 @@ void call_interruptx(int32 intno, void *inregs, void *outregs) {
     return;
 }
 
-#include "libqb-cpp/get-put.cpp"
+// File GET and PUT (libqb/src/file-get-put.cpp).
+void sub_get(int32 i, int64 offset, void *element, int32 passed);
+void sub_get2(int32 i, int64 offset, qbs *str, int32 passed);
+void sub_put(int32 i, int64 offset, void *element, int32 passed);
+void sub_put2(int32 i, int64 offset, void *element, int32 passed);
 
 int32 func_csrlin() {
 #ifdef QB64_WINDOWS // Windows console CSRLIN support
@@ -2972,11 +3028,33 @@ void call_int(int32 i) {
 
 // Creating/destroying an image surface:
 
-#include "libqb-cpp/image-api.cpp"
+// The image statements (libqb/src/image-api.cpp).
+void freeallimages();
+void sub__blend(int32 i, int32 passed);
+void sub__dontblend(int32 i, int32 passed);
+void sub__clearcolor(uint32 c, int32 i, int32 passed);
+void sub__setalpha(int32 a, uint32 c, uint32 c2, int32 i, int32 passed);
+int32 func__width(int32 i, int32 passed);
+int32 func__height(int32 i, int32 passed);
+int32 func__pixelsize(int32 i, int32 passed);
+int32 func__clearcolor(int32 i, int32 passed);
+int32 func__blend(int32 i, int32 passed);
+uint32 func__defaultcolor(int32 i, int32 passed);
+uint32 func__backgroundcolor(int32 i, int32 passed);
+uint32 func__palettecolor(int32 n, int32 i, int32 passed);
+void sub__palettecolor(int32 n, uint32 c, int32 i, int32 passed);
+void sub__copypalette(int32 i, int32 i2, int32 passed);
 
-#include "libqb-cpp/fonts.cpp"
-
-#include "libqb-cpp/colors.cpp"
+// The font statements (libqb/src/fonts.cpp).
+void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed);
+int32_t func__printwidth(qbs *text, int32_t screenhandle, int32_t passed);
+int32_t func__loadfont(const qbs *qbsFileName, int32_t size, const qbs *qbsRequirements, int32_t font_index, int32_t passed);
+int32 func__fontwidth(int32 f, int32 passed);
+int32 func__fontheight(int32 f, int32 passed);
+int32 func__font(int32 i, int32 passed);
+void sub__freefont(int32 f);
+void sub__printmode(int32 mode, int32 i, int32 passed);
+int32 func__printmode(int32 i, int32 passed);
 
 void sub_end() {
 
@@ -3157,15 +3235,6 @@ void sub__display() {
     }
     display();
 }
-
-int32 sub_draw_i;
-uint8 *sub_draw_cp;
-int32 sub_draw_len;
-
-int32 draw_num_invalid;
-int32 draw_num_undefined;
-
-#include "libqb-cpp/draw.cpp"
 
 int32 func__exit() {
     exit_blocked = 1;
@@ -4694,7 +4763,6 @@ void swap_paldata_BGRA_with_RGBA() {
     }
 }
 
-#include "libqb-cpp/display.cpp"
 
 void GLUT_EXIT_FUNC() {
     GLUTEmu_WindowSetShouldClose(false);

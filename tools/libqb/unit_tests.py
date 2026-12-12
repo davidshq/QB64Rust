@@ -52,6 +52,21 @@ WHOLE_PROGRAMS = {
     "x86_emulator_exit": "internal/c/libqb/src/x86-emulator.cpp",
     "network": "internal/c/libqb/src/network.cpp",
     "network_stub": "internal/c/libqb/src/network.cpp",
+    "draw": "internal/c/libqb/src/draw.cpp",
+    "graphics_get_put": "internal/c/libqb/src/graphics-get-put.cpp",
+    "putimage": "internal/c/libqb/src/putimage.cpp",
+    "colors": "internal/c/libqb/src/colors.cpp",
+    "images": "internal/c/libqb/src/images.cpp",
+    "fonts": "internal/c/libqb/src/fonts.cpp",
+    "image_api": "internal/c/libqb/src/image-api.cpp",
+    "display": "internal/c/libqb/src/display.cpp",
+    "drawing": "internal/c/libqb/src/drawing.cpp",
+    "file_get_put": "internal/c/libqb/src/file-get-put.cpp",
+    "input": "internal/c/libqb/src/input.cpp",
+    "text_output": "internal/c/libqb/src/text-output.cpp",
+    "files": "internal/c/libqb/src/files.cpp",
+    "screen": "internal/c/libqb/src/screen.cpp",
+    "hardware_rendering": "internal/c/libqb-cpp/hardware-rendering.cpp",
 }
 # What a build with --libqb-coverage adds to the C++ compiler's flags: clang's source-based coverage.
 COVERAGE_FLAGS = ["-fprofile-instr-generate", "-fcoverage-mapping"]

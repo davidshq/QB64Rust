@@ -2350,9 +2350,34 @@ pub enum RuntimePart {
     /// The x86 emulator behind `CALL ABSOLUTE` (`x86-emulator.cpp`), linked only when a program has one, as
     /// [`RuntimePart::PrintUsing`] is.
     CallAbsolute,
+    /// `DRAW` (`draw.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Draw,
+    /// Graphics `GET` and `PUT` (`graphics-get-put.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is. File `GET` and `PUT` stay in the code every program links.
+    GraphicsGetPut,
+    /// `_PUTIMAGE` (`putimage.cpp`), linked only when a program has one or uses the printer, whose `_PRINTIMAGE`
+    /// calls it, as [`RuntimePart::PrintUsing`] is.
+    PutImage,
+    /// `_RGB`, `_RGBA`, `_ALPHA`, `_RED`, `_GREEN` and `_BLUE` (`colors.cpp`), linked only when a program has one,
+    /// as [`RuntimePart::PrintUsing`] is. `_RGB32` is inline in `graphics.h` and needs no part.
+    Colors,
 }
 
 impl RuntimePart {
+    /// The part of ours that holds a built-in's C entry point (the table's `callname`); `None` for a built-in in
+    /// the code every program links.
+    pub fn of_callname(callname: &str) -> Option<RuntimePart> {
+        match callname {
+            "sub_draw" => Some(RuntimePart::Draw),
+            "sub_graphics_get" | "sub_graphics_put" => Some(RuntimePart::GraphicsGetPut),
+            "sub__putimage" => Some(RuntimePart::PutImage),
+            "func__rgb" | "func__rgba" | "func__alpha" | "func__red" | "func__green" | "func__blue" => {
+                Some(RuntimePart::Colors)
+            }
+            _ => None,
+        }
+    }
+
     /// The part a built-in's `dependency` in the table names; `None` for one no build provides yet.
     pub fn of_dependency(name: &str) -> Option<RuntimePart> {
         match name {

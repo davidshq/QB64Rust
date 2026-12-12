@@ -342,6 +342,9 @@ impl Checker<'_> {
     /// Records the optional part of the runtime a built-in needs (the table's `dependency`; design D3 of
     /// `m2-console-screenhide`). A part no build provides yet makes the built-in "not supported yet".
     fn runtime_part(&mut self, id: qb64rust_builtins::BuiltinId, name: &str, span: Span) -> R<()> {
+        if let Some(part) = crate::RuntimePart::of_callname(id.get().callname) {
+            self.settings.runtime_parts.insert(part);
+        }
         let Some(dependency) = id.get().dependency else {
             return Ok(());
         };

@@ -447,6 +447,18 @@ pub fn make_flags(s: &qb64rust_ir::Settings) -> Vec<&'static str> {
     if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::CallAbsolute) {
         flags.push("DEP_CALL_ABSOLUTE=y");
     }
+    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::Draw) {
+        flags.push("DEP_DRAW=y");
+    }
+    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::GraphicsGetPut) {
+        flags.push("DEP_GRAPHICS_GET_PUT=y");
+    }
+    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::PutImage) {
+        flags.push("DEP_PUTIMAGE=y");
+    }
+    if s.runtime_parts.contains(&qb64rust_ir::RuntimePart::Colors) {
+        flags.push("DEP_COLORS=y");
+    }
     flags
 }
 
@@ -3326,11 +3338,24 @@ mod tests {
         assert_eq!(make_flags(&s), ["DEP_FONT=y", "DEP_DEVICEINPUT=y", "DEP_ZLIB=y"]);
     }
 
-    /// `PRINT USING` and the x86 emulator are ours to leave out, so their flags stand after all of the old
-    /// compiler's; a program without them asks for neither.
+    /// `PRINT USING`, the x86 emulator, `DRAW`, graphics `GET` and `PUT`, `_PUTIMAGE` and the color functions are
+    /// ours to leave out, so their flags
+    /// stand after all of the old compiler's; a program without them asks for none.
     #[test]
     fn make_flags_of_print_using_and_call_absolute() {
-        use qb64rust_ir::RuntimePart::{Audio, CallAbsolute, PrintUsing};
+        use qb64rust_ir::RuntimePart::{Audio, CallAbsolute, Colors, Draw, GraphicsGetPut, PrintUsing, PutImage};
+        let mut s = program_settings(false, true, false);
+        s.runtime_parts.extend([PutImage, GraphicsGetPut]);
+        assert_eq!(make_flags(&s), ["DEP_GRAPHICS_GET_PUT=y", "DEP_PUTIMAGE=y"]);
+        let mut s = program_settings(false, true, false);
+        s.runtime_parts.extend([Colors, PutImage]);
+        assert_eq!(make_flags(&s), ["DEP_PUTIMAGE=y", "DEP_COLORS=y"]);
+        let mut s = program_settings(false, true, false);
+        s.runtime_parts.extend([Draw, Audio]);
+        assert_eq!(make_flags(&s), ["DEP_AUDIO_MINIAUDIO=y", "DEP_DRAW=y"]);
+        let mut s = program_settings(false, true, false);
+        s.runtime_parts.extend([GraphicsGetPut, Draw]);
+        assert_eq!(make_flags(&s), ["DEP_DRAW=y", "DEP_GRAPHICS_GET_PUT=y"]);
         let mut s = program_settings(true, false, false);
         s.runtime_parts.insert(PrintUsing);
         assert_eq!(

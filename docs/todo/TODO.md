@@ -8,22 +8,35 @@ How an item is built and removed:
 
 - **Clean up libqb now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** libqb is
   edited directly since the OpenSpec change `own-libqb`. The cleanup is mechanical first: remove what cannot
-  affect a program, and move code without changing it (user, 2026-12-10). `libqb.cpp` includes the 16 files
-  of `libqb\internal\c\libqb-cpp\` as one unit. **The moves wait on unit tests** (user, 2026-12-10): a file
+  affect a program, and move code without changing it (user, 2026-12-10). `libqb.cpp` includes the 2 files
+  left in `libqb\internal\c\libqb-cpp\` as one unit. **The moves wait on unit tests** (user, 2026-12-10): a file
   becomes a unit of its own, or its code otherwise moves, only after good unit tests in `tests\libqb\` cover
   it, aimed at the gaps that `tests\libqb\coverage.md` shows. `tests\libqb\unit-coverage.md` shows what a
-  file's tests run of it. Three files are units of their own (2026-12-11): the x86 emulator
-  (`libqb\src\x86-emulator.cpp`), `PRINT USING` (`libqb\src\print-using.cpp`) and the network code
+  file's tests run of it. Seven parts are units of their own with a flag: the x86 emulator
+  (`libqb\src\x86-emulator.cpp`), `PRINT USING` (`libqb\src\print-using.cpp`), `DRAW`
+  (`libqb\src\draw.cpp`, 2026-12-12), graphics `GET` and `PUT` (`libqb\src\graphics-get-put.cpp`,
+  2026-12-12, split from file `GET` and `PUT`), `_PUTIMAGE`
+  (`libqb\src\putimage.cpp`, 2026-12-12), the color functions (`libqb\src\colors.cpp`, 2026-12-12) and the
+  network code
   (`libqb\src\network.cpp`, built with the sockets or without; `libqb\include\connections.h` holds the
-  handle and stream records it shares with `libqb.cpp`). Reference pages cite lines of libqb's files
+  handle and stream records it shares with `libqb.cpp`). Ten more are units every program links
+  (2026-12-12): `images.cpp`, `fonts.cpp`, `image-api.cpp`, `display.cpp`, `drawing.cpp`,
+  `file-get-put.cpp`, `input.cpp`, `text-output.cpp`, `files.cpp` and `screen.cpp`. `hardware-rendering.cpp`
+  and `screen-capture.cpp` stay in `libqb-cpp\`: they test the program's flags (`QB64_GUI`,
+  `DEPENDENCY_GL`, `DEPENDENCY_SCREENIMAGE`, `DEPENDENCY_PRINTER`), and an object of `libqb\src\` is built
+  once for every program. They can move only as one object per set of flags, or once the flags are out of
+  them (below). Reference pages cite lines of libqb's files
   (`read: libqb\internal\c\libqb.cpp:454-473`), so after a move that adds or removes lines of a cited file,
   run `tools\reference\shift_citations.py` before the commit: it compares with `HEAD` and moves the
   citations by the lines that changed above them (written at the user's request, 2026-12-11). A file not
   yet covered gets its tests in `tests\libqb\whole\` before it moves. A unit that only some programs use is
-  linked only into them, by a flag of its own (`DEP_PRINT_USING`, `DEP_CALL_ABSOLUTE`, as `DEP_SOCKETS`), so
-  that a change to it leaves the other programs' pass keys as they were. Then: make more of those files units
-  of their own, and move the 30 lines that test a `DEPENDENCY_*` flag out of the rest, so that most of libqb
-  is built once and not per program's flags. After that: the 892 `static` locals,
+  linked only into them, by a flag of its own (`DEP_PRINT_USING`, `DEP_CALL_ABSOLUTE`, `DEP_DRAW`, `DEP_GRAPHICS_GET_PUT`,
+  `DEP_PUTIMAGE`, `DEP_COLORS`, as `DEP_SOCKETS`), so
+  that a change to it leaves the other programs' pass keys as they were. The move and the flag are made in
+  one change, so that the pass keys change once (user, 2026-12-12). A file gets a flag only
+  where nothing every program links calls it: search libqb for callers of each of its functions. Then move the 30 lines that test a `DEPENDENCY_*` flag out of the rest, so that most of libqb
+  is built once and not per program's flags. `libqb\src\mouse.cpp` needs it first: it tests
+  `DEPENDENCY_CONSOLE_ONLY` in an object built once (`STATUS.md`, known bugs). After that: the 892 `static` locals,
   the 628 `goto`s and the shared globals of `studies\03` §9.2. Check each step with `tools\libqb\same.py` (and `--linux` for code under
   a platform's `#ifdef`): a pure move needs no program runs. Do moves in batches of about five to ten, with one
   `just quick` per batch (user, 2026-12-09). A move into a new `.cpp` is never a pure move, since the order of
