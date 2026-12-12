@@ -453,7 +453,7 @@ pub fn make_flags(s: &qb64rust_ir::Settings) -> Vec<&'static str> {
 /// that uses them, each with its make flag, in the order the flags are passed. `libqb\internal\c\libqb\build.mk`
 /// links each part's object only with its flag, so that a change to it leaves the other programs' pass keys as they
 /// were.
-pub const OWN_PARTS: [(qb64rust_ir::RuntimePart, &str); 12] = {
+pub const OWN_PARTS: [(qb64rust_ir::RuntimePart, &str); 14] = {
     use qb64rust_ir::RuntimePart as P;
     [
         (P::PrintUsing, "DEP_PRINT_USING=y"),
@@ -468,6 +468,8 @@ pub const OWN_PARTS: [(qb64rust_ir::RuntimePart, &str); 12] = {
         (P::HexOctBin, "DEP_HEX_OCT_BIN=y"),
         (P::ToStr, "DEP_TOSTR=y"),
         (P::Environ, "DEP_ENVIRON=y"),
+        (P::Shell, "DEP_SHELL=y"),
+        (P::Input, "DEP_INPUT=y"),
     ]
 };
 

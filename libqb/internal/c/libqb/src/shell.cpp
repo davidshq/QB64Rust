@@ -18,7 +18,7 @@
 #include "shell.h"
 #include "window.h"
 
-std::atomic<int32_t> shell_call_in_progress = 0;
+// shell_call_in_progress (shell.h) is defined in libqb.cpp, whose main loop reads it (QB64Rust).
 
 #ifdef QB64_WINDOWS
 static int32_t cmd_available = -1;

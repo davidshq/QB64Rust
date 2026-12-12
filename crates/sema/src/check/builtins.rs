@@ -1444,6 +1444,17 @@ impl Checker<'_> {
         if form.id.get().callname == "sub__echo" {
             self.settings.echoes.push(node.span());
         }
+        // `CHAIN` starts the chained program with `SHELL` on Windows (`qbx.cpp`, `sub_chain`), and `RANDOMIZE`
+        // without a seed asks for one with `INPUT`'s code (`sub_randomize_prompt`, which the code generator calls).
+        match form.id.get().callname {
+            "sub_chain" => {
+                self.settings.runtime_parts.insert(crate::RuntimePart::Shell);
+            }
+            "sub_randomize" if args.iter().all(|a| matches!(a, StmtArg::Absent)) => {
+                self.settings.runtime_parts.insert(crate::RuntimePart::Input);
+            }
+            _ => {}
+        }
         // `LOCK #1, TO 4`: the old compiler takes `TO` for the first record's name ("Name already in use (TO)",
         // measured, `verification\v30_x50`); the template alone would take the record as left out.
         if matches!(form.id.get().callname, "sub_lock" | "sub_unlock")

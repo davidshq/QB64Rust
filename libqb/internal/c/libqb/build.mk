@@ -13,7 +13,6 @@ libqb-objs-y += $(PATH_LIBQB)/src/mouse.o
 libqb-objs-y += $(PATH_LIBQB)/src/console.o
 libqb-objs-y += $(PATH_LIBQB)/src/key-events.o
 libqb-objs-y += $(PATH_LIBQB)/src/memblock.o
-libqb-objs-y += $(PATH_LIBQB)/src/shell.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs_str.o
 libqb-objs-y += $(PATH_LIBQB)/src/qbs_cmem.o
@@ -23,7 +22,7 @@ libqb-objs-y += $(PATH_LIBQB)/src/qb64rust-utf8.o
 # Linked only into a program that uses them (QB64Rust), so that a change to one keeps the pass key of every other
 # program: the x86 emulator for CALL ABSOLUTE, PRINT USING, DRAW, graphics GET and PUT, the color functions
 # (_RGB, _RED, ...), _MAPTRIANGLE with the HSB functions, array copy, MKI$ and CVI and their family, HEX$ and its
-# family, _TOSTR$ and ENVIRON. Nothing in the rest of libqb calls any of them. The driver's OWN_PARTS
+# family, _TOSTR$, ENVIRON, SHELL and console INPUT. Nothing in the rest of libqb calls any of them. The driver's OWN_PARTS
 # (crates\driver\src\build.rs) names each flag.
 libqb-objs-$(DEP_CALL_ABSOLUTE) += $(PATH_LIBQB)/src/x86-emulator.o
 libqb-objs-$(DEP_PRINT_USING) += $(PATH_LIBQB)/src/print-using.o
@@ -36,6 +35,10 @@ libqb-objs-$(DEP_MK_CV) += $(PATH_LIBQB)/src/qbs_mk_cv.o
 libqb-objs-$(DEP_HEX_OCT_BIN) += $(PATH_LIBQB)/src/hexoctbin.o
 libqb-objs-$(DEP_TOSTR) += $(PATH_LIBQB)/src/qbs__tostr.o
 libqb-objs-$(DEP_ENVIRON) += $(PATH_LIBQB)/src/environ.o
+# SHELL and _SHELLHIDE, and CHAIN, which runs the chained program with SHELL on Windows (qbx.cpp).
+libqb-objs-$(DEP_SHELL) += $(PATH_LIBQB)/src/shell.o
+# Console INPUT and LINE INPUT, and RANDOMIZE without a seed, which asks for one.
+libqb-objs-$(DEP_INPUT) += $(PATH_LIBQB)/src/input.o
 # _PUTIMAGE, which the printer's _PRINTIMAGE calls too.
 ifneq ($(filter y,$(DEP_PUTIMAGE) $(DEP_PRINTER)),)
 libqb-objs-y += $(PATH_LIBQB)/src/putimage.o
@@ -46,7 +49,6 @@ libqb-objs-y += $(PATH_LIBQB)/src/image-api.o
 libqb-objs-y += $(PATH_LIBQB)/src/display.o
 libqb-objs-y += $(PATH_LIBQB)/src/drawing.o
 libqb-objs-y += $(PATH_LIBQB)/src/file-get-put.o
-libqb-objs-y += $(PATH_LIBQB)/src/input.o
 libqb-objs-y += $(PATH_LIBQB)/src/text-output.o
 libqb-objs-y += $(PATH_LIBQB)/src/files.o
 libqb-objs-y += $(PATH_LIBQB)/src/screen.o

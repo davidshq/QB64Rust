@@ -2,7 +2,7 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-Settings: window, runtime parts: icon, audio, graphics get put
+Settings: window, runtime parts: icon, audio, graphics get put, shell
 Array A:I16 static (1 To 100)
 Stmt line 7 may_raise
   Builtin SCREEN [Value(Const 12:I32), Absent, Absent, Absent, Absent, Absent]

@@ -192,6 +192,7 @@ extern int32 hexoct2uint64(qbs *h);
 extern void qbs_input(int32 numvariables, uint8 newline);
 extern void sub_out(int32 port, int32 data);
 extern void sub_randomize(double seed, int32 passed);
+extern void sub_randomize_prompt(); // RANDOMIZE without a seed (libqb/src/input.cpp, QB64Rust)
 extern float func_rnd(float n, int32 passed);
 // following are declared below to allow for inlining
 // extern double func_abs(double d);
@@ -597,7 +598,9 @@ void sub_chain(qbs *f) {
     if (is_error_pending())
         return;
 
-#ifdef QB64_WINDOWS
+// The chained program is started with SHELL (shell.o), which the Makefile marks with DEPENDENCY_SHELL for a program
+// with CHAIN or SHELL; a program without either never calls sub_chain, and links no shell.o (QB64Rust).
+#if defined(QB64_WINDOWS) && defined(DEPENDENCY_SHELL)
 
     // run program
     static qbs *str = NULL;
@@ -888,6 +891,12 @@ run_failed:
     sub_kill(str); // remove tmp file (chain specific)
     error(53);
     return; // file not found
+
+#elif defined(QB64_WINDOWS)
+
+    // CHAIN without DEPENDENCY_SHELL: the build lost the Makefile's define. Fail loudly instead of returning as if
+    // nothing were to run (QB64Rust).
+    error(5);
 
 #endif
 }

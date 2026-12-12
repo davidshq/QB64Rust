@@ -752,6 +752,15 @@ icon, of a library file or of a header a block names, SHALL NOT share a cached e
   `array-copy.o`, `qbs_mk_cv.o`, `hexoctbin.o`, `qbs__tostr.o` or `environ.o`; a program without them links none
   of them. `buffer.o` is linked only with `DEP_HTTP=y`, since only `qb_http.o` uses it
 
+#### Scenario: SHELL and console INPUT
+- **WHEN** a program has a `SHELL`, a `_SHELLHIDE` or a `CHAIN`; or a console `INPUT`, a console `LINE INPUT` or
+  a `RANDOMIZE` without a seed
+- **THEN** it is built with `DEP_SHELL=y` or `DEP_INPUT=y`, after the flags of the scenarios above, and links
+  `shell.o` or `input.o`; a program without them links neither. `CHAIN` starts the chained program with `SHELL`
+  on Windows, so `qbx.cpp` compiles that code only with `DEP_SHELL=y`. A `RANDOMIZE` without a seed calls
+  `sub_randomize_prompt` in `input.o`, which asks for the seed as `sub_randomize` did; `INPUT #` from a file
+  needs neither
+
 #### Scenario: An icon in the executable
 - **WHEN** a program with `$EXEICON:'./game.ico'` is built
 - **THEN** the executable holds the images of `game.ico` as its icon resource, as the old compiler's does
@@ -923,3 +932,23 @@ Comments, strings, `DATA`, metacommand lines and a `$IF` branch not taken SHALL 
 - **WHEN** a program assigns `a.b`, declares a `CONST a.b` or a `SUB a.b`, where `a` and `b` have 30 characters
   each
 - **THEN** the compile fails with an error at the name (`verification\v66_e13`, `e17`, `e18`)
+
+### Requirement: A program without a window links no window code
+A program without a window (`$CONSOLE:ONLY`) SHALL link neither libqb's window emulation nor GLFW and GLAD. In
+their place it SHALL link this project's console stand-ins for the window functions the rest of libqb names. A
+change to the window emulation or to GLFW SHALL leave the pass key of every program without a window as it was.
+Every object of libqb that both kinds of program link SHALL be one object, built the same way for both.
+
+#### Scenario: A console program's link
+- **WHEN** a program with `$CONSOLE:ONLY` and `PRINT "hi"` is built
+- **THEN** its link takes no `glut-emu.o` and no `core.a`, and the executable holds no GLFW function
+
+#### Scenario: A window program's link
+- **WHEN** a program with no console metacommand and `PRINT "hi"` is built
+- **THEN** its link takes `glut-emu.o` and `core.a`, as before
+
+#### Scenario: A console program built first
+- **WHEN** `mouse.cpp` has changed, a program with `$CONSOLE:ONLY` is built, and then a window program with
+  `_MOUSEHIDE` and `PRINT _MOUSEHIDDEN` is built and run
+- **THEN** the window program prints what it prints when it is built first, and what `qb64pe.exe`'s build of it
+  prints

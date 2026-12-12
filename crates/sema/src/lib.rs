@@ -2378,6 +2378,12 @@ pub enum RuntimePart {
     /// `ENVIRON`, `ENVIRON$` and `_ENVIRONCOUNT` (`environ.cpp`), linked only when a program has one, as
     /// [`RuntimePart::PrintUsing`] is.
     Environ,
+    /// `SHELL` and `_SHELLHIDE` (`shell.cpp`), and `CHAIN`, which starts the chained program with `SHELL` on
+    /// Windows (`qbx.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Shell,
+    /// Console `INPUT` and `LINE INPUT` (`qbs_input`, `input.cpp`), and `RANDOMIZE` without a seed, which asks for
+    /// one (`sub_randomize_prompt`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Input,
 }
 
 impl RuntimePart {
@@ -2396,6 +2402,7 @@ impl RuntimePart {
             "func_mksmbf" | "func_mkdmbf" | "func_cvsmbf" | "func_cvdmbf" => Some(RuntimePart::NumberBytes),
             "qbs__tostr" => Some(RuntimePart::ToStr),
             "func_environ" | "sub_environ" | "func__environcount" => Some(RuntimePart::Environ),
+            "func_shell" | "func__shellhide" | "sub_shell" | "sub_shell2" | "sub_shell3" => Some(RuntimePart::Shell),
             _ => None,
         }
     }

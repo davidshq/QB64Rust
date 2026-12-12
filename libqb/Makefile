@@ -527,9 +527,16 @@ EXE_OBJS := $(QBLIB) $(EXE_OBJS)
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) $< -c -o $@
 
+# QB64Rust: qbx.cpp compiles CHAIN's call of SHELL only for a program that links shell.o (DEP_SHELL, build.mk).
+# Only qbx.cpp is told: it is compiled for each program, while libqb's objects are built once for every program.
+# Target-specific and not indented: a tab-indented line here would be read as a line of the %.o rule's recipe.
+ifneq ($(filter y,$(DEP_SHELL)),)
+$(QB_QBX_OBJ): QBX_CXXFLAGS += -DDEPENDENCY_SHELL
+endif
+
 # qbx produces thousands of warnings due to passing NULL for every unused parameter
 $(QB_QBX_OBJ): $(QB_QBX_SRC)
-	$(CXX) $(CXXFLAGS) $< -c -o $@
+	$(CXX) $(CXXFLAGS) $(QBX_CXXFLAGS) $< -c -o $@
 
 $(PATH_INTERNAL_TEMP)/embedded.o: $(PATH_INTERNAL_TEMP)/embedded.cpp
 	$(CXX) $(CXXFLAGS) $< -c -o $@

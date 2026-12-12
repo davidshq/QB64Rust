@@ -26,9 +26,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `80161e090`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **A program without a window links no window code: the OpenSpec change `console-without-window`.** All
-  tasks are done but one: the next `just merge` builds every console-only program against the new link
-  (task 5.2). Left after it: the user's review and the archive.
+- **A program without a window links no window code: the OpenSpec change `console-without-window`**,
+  archived 2026-12-12 with one task open: the next `just merge` builds every console-only program against
+  the new link (task 5.2). Verify there: no program fails that passed before.
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
   functions. The lowest, beside the font stub `stub_font.cpp` (0%), are `screen-capture.cpp` (14.3% of lines),
@@ -38,10 +38,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   tests where the summary shows gaps, then sanitizers and fuzzing, follow as changes of their own. The libqb
   cleanup in `TODO.md` can use it. The step `libqb-unit-coverage` writes `tests\libqb\unit-coverage.md`: what
   the unit tests run of the files they are written for. Seventeen parts of `libqb.cpp` are units of their own,
-  each after its tests in `tests\libqb\whole\`. Seven have a flag and link only into the programs that use them:
-  the x86 emulator, `PRINT USING`, `DRAW`, graphics `GET` and `PUT`, `_PUTIMAGE`, the color functions and the
-  network code. Ten link into every program: images, fonts, the image functions, the display, drawing, file
-  `GET` and `PUT`, `INPUT`, text output, files and `SCREEN`. `hardware-rendering.cpp` and
+  each after its tests in `tests\libqb\whole\`. Eight have a flag and link only into the programs that use them:
+  the x86 emulator, `PRINT USING`, `DRAW`, graphics `GET` and `PUT`, `_PUTIMAGE`, the color functions, the
+  network code and `INPUT`. Nine link into every program: images, fonts, the image functions, the display,
+  drawing, file `GET` and `PUT`, text output, files and `SCREEN`. `hardware-rendering.cpp` and
   `screen-capture.cpp` stay in `libqb-cpp\`, since they test the program's flags (`TODO.md`).
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are

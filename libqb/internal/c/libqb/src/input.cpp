@@ -1,7 +1,7 @@
 // INPUT: qbs_input reads a line from the keyboard (or standard input on the console) into the variables generated code
 // lists in qbs_input_variableoffsets and qbs_input_variabletypes, checking each value as it is typed; hexoct2uint64
-// reads its &H, &O and &B numbers. Generated code calls both (their declarations are in qbx.cpp), and libqb.cpp's
-// RANDOMIZE calls qbs_input.
+// reads its &H, &O and &B numbers. Generated code calls both (their declarations are in qbx.cpp), and
+// sub_randomize_prompt, at the end, for RANDOMIZE without a seed.
 
 #include "libqb-common.h"
 
@@ -1228,3 +1228,21 @@ qbs_input_wait_for_key:
     goto qbs_input_next;
 
 } // qbs_input
+
+// RANDOMIZE without a seed: asks for one on the screen and seeds RND with it (QB64Rust: moved here from libqb.cpp's
+// sub_randomize, so that a program without INPUT or such a RANDOMIZE links none of this file). Generated code calls
+// it in place of sub_randomize(NULL,0).
+extern uint32 rnd_seed; // libqb.cpp
+
+void sub_randomize_prompt() {
+    if (is_error_pending())
+        return;
+
+    qbs_print(qbs_new_txt("Random-number seed (-32768 to 32767)? "), 0);
+    static int16_t integerseed;
+    qbs_input_variabletypes[1] = 16; // id.t=16 'a signed 16 bit integer
+    qbs_input_variableoffsets[1] = &integerseed;
+    qbs_input(1, 1);
+    // rnd_seed = (m And &hffff) Shl 8 Or (rnd_seed And &hff) 'nb. as in sub_randomize
+    rnd_seed = ((integerseed & 0xffff) << 8) | (rnd_seed & 0xff);
+}

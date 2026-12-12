@@ -1,9 +1,8 @@
 ---
 source: crates/driver/tests/it/frontend.rs
-assertion_line: 107
 expression: snap
 ---
-Settings: console, no window, runtime parts: environ
+Settings: console, no window, runtime parts: environ, shell
 Stmt line 2
   SelectConsole
 Stmt line 8 may_raise

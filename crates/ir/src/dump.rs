@@ -72,6 +72,8 @@ fn settings(s: &Settings) -> String {
                 RuntimePart::HexOctBin => "hex oct bin",
                 RuntimePart::ToStr => "tostr",
                 RuntimePart::Environ => "environ",
+                RuntimePart::Shell => "shell",
+                RuntimePart::Input => "input",
             })
             .collect();
         parts.push(format!("runtime parts: {}", names.join(", ")));

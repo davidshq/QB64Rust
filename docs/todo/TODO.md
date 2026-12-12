@@ -19,9 +19,10 @@ How an item is built and removed:
   (`libqb\src\putimage.cpp`, 2026-12-12), the color functions (`libqb\src\colors.cpp`, 2026-12-12) and the
   network code
   (`libqb\src\network.cpp`, built with the sockets or without; `libqb\include\connections.h` holds the
-  handle and stream records it shares with `libqb.cpp`). Ten more are units every program links
+  handle and stream records it shares with `libqb.cpp`). `input.cpp` has a flag too, as has `shell.cpp`
+  (2026-12-12). Nine more are units every program links
   (2026-12-12): `images.cpp`, `fonts.cpp`, `image-api.cpp`, `display.cpp`, `drawing.cpp`,
-  `file-get-put.cpp`, `input.cpp`, `text-output.cpp`, `files.cpp` and `screen.cpp`. `hardware-rendering.cpp`
+  `file-get-put.cpp`, `text-output.cpp`, `files.cpp` and `screen.cpp`. `hardware-rendering.cpp`
   and `screen-capture.cpp` stay in `libqb-cpp\`: they test the program's flags (`QB64_GUI`,
   `DEPENDENCY_GL`, `DEPENDENCY_SCREENIMAGE`, `DEPENDENCY_PRINTER`), and an object of `libqb\src\` is built
   once for every program. They can move only as one object per set of flags, or once the flags are out of
@@ -31,7 +32,7 @@ How an item is built and removed:
   citations by the lines that changed above them (written at the user's request, 2026-12-11). A file not
   yet covered gets its tests in `tests\libqb\whole\` before it moves. A unit that only some programs use is
   linked only into them, by a flag of its own (the driver's `OWN_PARTS`: `DEP_PRINT_USING`, `DEP_DRAW`,
-  `DEP_COLORS`, `DEP_HEX_OCT_BIN` and eight more, as `DEP_SOCKETS`), so
+  `DEP_COLORS`, `DEP_HEX_OCT_BIN`, `DEP_SHELL`, `DEP_INPUT` and eight more, as `DEP_SOCKETS`), so
   that a change to it leaves the other programs' pass keys as they were. The move and the flag are made in
   one change, so that the pass keys change once (user, 2026-12-12). A file gets a flag only
   where nothing every program links calls it: search libqb for callers of each of its functions. Then move the 30 lines that test a `DEPENDENCY_*` flag out of the rest, so that most of libqb

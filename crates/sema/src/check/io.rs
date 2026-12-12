@@ -371,6 +371,8 @@ impl Checker<'_> {
         let semicolon = prompt
             .separator
             .is_some_and(|t| t.kind == qb64rust_syntax::SyntaxKind::Semicolon);
+        // The code generator hands the targets to `qbs_input` (`input.cpp`).
+        self.settings.runtime_parts.insert(crate::RuntimePart::Input);
         Ok(InputSource::Console {
             question: !line && (text.is_none() || semicolon),
             prompt: text,

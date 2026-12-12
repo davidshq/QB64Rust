@@ -60,6 +60,8 @@ FEATURES = [
     "DEP_HEX_OCT_BIN=y",
     "DEP_TOSTR=y",
     "DEP_ENVIRON=y",
+    "DEP_SHELL=y",
+    "DEP_INPUT=y",
 ]
 FIXED = ["-E", "-P", "-D__LINE__=0", '-D__FILE__="libqb"', "-Wno-builtin-macro-redefined"]
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".m", ".mm")

@@ -491,6 +491,10 @@ int64 device_event_index = 0;
 
 std::atomic<int32> lock_mainloop = 0; // 0=unlocked, 1=lock requested, 2=locked
 
+// Set by libqb/src/shell.cpp while a SHELL runs, read by the main loop below. Defined here, not in shell.cpp, so that
+// a program without SHELL or CHAIN links no shell.o (QB64Rust).
+std::atomic<int32_t> shell_call_in_progress = 0;
+
 int32 lpos = 1;
 int32 width_lprint = 80;
 
@@ -1400,11 +1404,6 @@ void sub_cls(int32_t method, uint32_t use_color, int32_t passed);
 void qbg_sub_locate(int32 row, int32 column, int32 cursor, int32 start, int32 stop, int32 passed);
 extern uint64 hexoct2uint64_value;
 
-// INPUT (libqb/src/input.cpp), and the lists of its variables (qbx.cpp).
-void qbs_input(int32 numvariables, uint8 newline);
-extern void *qbs_input_variableoffsets[257];
-extern int32 qbs_input_variabletypes[257];
-
 int32 unsupported_port_accessed = 0;
 
 int32 H3C7_palette_register_read_index = 0;
@@ -1514,14 +1513,8 @@ void sub_randomize(double seed, int32 passed) {
         return;
     }
 
-    qbs_print(qbs_new_txt("Random-number seed (-32768 to 32767)? "), 0);
-    static int16 integerseed;
-    qbs_input_variabletypes[1] = 16; // id.t=16 'a signed 16 bit integer
-    qbs_input_variableoffsets[1] = &integerseed;
-    qbs_input(1, 1);
-    // rnd_seed = (m And &hffff) Shl 8 Or (rnd_seed And &hff) 'nb. same as above
-    rnd_seed = ((integerseed & 0xffff) << 8) | (rnd_seed & 0xff);
-    return;
+    // Without a seed (passed == 0), generated code calls sub_randomize_prompt (libqb/src/input.cpp) instead, which
+    // asks for one (QB64Rust).
 }
 
 float func_rnd(float n, int32 passed) {

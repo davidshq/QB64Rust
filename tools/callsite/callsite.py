@@ -278,12 +278,16 @@ WHOLE_INDEX = re.compile(
 )
 RUN_CONSOLE = ["qbr_diverged(46);", "sub__dest(func__console());", "sub__source(func__console());"]
 CAST_HELPERS = {"qbr_cast_f_i32", "qbr_cast_f_i64", "qbr_cast_f_u64"}
+# Rule 10: a whole line that calls a part of libqb the new compiler split out of a function every program links, and
+# the old compiler's line for it: RANDOMIZE without a seed asks for one in input.cpp, not in libqb.cpp's sub_randomize.
+SPLIT_CALLS = {"sub_randomize_prompt();": "sub_randomize(NULL,0);"}
 
 
 def fix_code(kept: list[str]) -> list[str]:
-    """Rule 9 on a statement's lines (but the _CAST helpers, which `normalise` drops as tokens)."""
+    """Rules 9 and 10 on a statement's lines (but the _CAST helpers, which `normalise` drops as tokens)."""
     out: list[str] = []
     for ln in kept:
+        ln = SPLIT_CALLS.get(ln, ln)
         m = WHOLE_GUARD.match(ln)
         if m:
             ln = m.group(2)
@@ -739,6 +743,11 @@ def self_test() -> int:
     for other in (["d=func_sec(e);"], ["d=func_coth(f);"]):
         if normalise(other) == normalise(["d=qbr_coth(e);"]):
             failures.append(f"qbr_coth(e) and {other[0]} compare equal")
+    # Rule 10: the split call is the old call, and only as a whole line.
+    if normalise(["sub_randomize_prompt();"]) != normalise(["sub_randomize(NULL,0);"]):
+        failures.append("sub_randomize_prompt() and sub_randomize(NULL,0) compare unequal")
+    if normalise(["sub_randomize_prompt();"]) == normalise(["sub_randomize(NULL,1);"]):
+        failures.append("sub_randomize_prompt() and sub_randomize(NULL,1) compare equal")
     # Rule 8: the scratch folder, from any run, and only at the start of a string literal.
     a = 'sub__loginfo("<tmp>\\\\qb64rust-callsite-ab_1\\\\p.bas", "Main QB64 Code", 4, s);'
     b = 'sub__loginfo("<tmp>\\\\qb64rust-callsite-cd_2\\\\p.bas", "Main QB64 Code", 4, s);'

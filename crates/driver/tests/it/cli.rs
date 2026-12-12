@@ -3376,7 +3376,7 @@ fn own_parts_hold_the_builtins_that_ask_for_them() {
          IF 0 THEN PRINT USING \"#\"; 0\nIF 0 THEN DRAW \"\"\nIF 0 THEN GET (0, 0)-(0, 0), a()\nIF 0 THEN _PUTIMAGE\n\
          IF 0 THEN c~& = _RGB(0, 0, 0)\nIF 0 THEN c~& = _HSB32(0, 0, 0)\nIF 0 THEN _ARRAYCOPY a() TO b()\n\
          IF 0 THEN s$ = MKI$(0)\nIF 0 THEN s$ = HEX$(a(0))\nIF 0 THEN s$ = _TOSTR$(0)\n\
-         IF 0 THEN s$ = ENVIRON$(\"A\")\nSYSTEM\n",
+         IF 0 THEN s$ = ENVIRON$(\"A\")\nIF 0 THEN SHELL \"\"\nIF 0 THEN INPUT s$\nSYSTEM\n",
     )
     .unwrap();
     // The program asks for every part and no other, so that each object read below is this build's, not one an
@@ -3450,6 +3450,42 @@ fn own_parts_hold_the_builtins_that_ask_for_them() {
             }
         }
     }
+}
+
+/// `CHAIN` starts the chained program with `SHELL` on Windows, which `qbx.cpp` compiles only when the `Makefile`
+/// passes `DEPENDENCY_SHELL` (spec `compiler/pipeline`, scenario "SHELL and console INPUT"). Without the define
+/// `sub_chain` would compile to nothing, and `CHAIN` would return without running anything: the kept `qbx.o` must
+/// call `sub_shell`.
+#[test]
+#[cfg(windows)]
+fn chain_compiles_its_shell_call() {
+    let d = scratch("chain-shell");
+    std::fs::write(d.join("p.bas"), "$CONSOLE:ONLY\nIF 0 THEN CHAIN \"x\"\nSYSTEM\n").unwrap();
+    // Not from the build cache, which would leave no `qbx.o` in the kept build folder.
+    let o = run(
+        compiler().current_dir(&d).env_remove("QB64RUST_BUILD_CACHE").args([
+            "-q",
+            "-x",
+            "p.bas",
+            "-o",
+            "p.exe",
+            "--keep-build",
+        ]),
+        None,
+        COMPILER_LIMIT,
+        "compiler",
+    );
+    assert!(o.status.success(), "{}", stdout(&o));
+    let out = run(
+        Command::new(support::toolchain("nm.exe"))
+            .args(["-C", "-u"])
+            .arg(d.join("p.exe.qb64rust/c/qbx.o")),
+        None,
+        COMPILER_LIMIT,
+        "nm",
+    );
+    assert!(out.status.success(), "{}", stdout(&out));
+    assert!(stdout(&out).contains("sub_shell("), "qbx.o does not call sub_shell");
 }
 
 /// Spec `language/console-and-window`, "Errors of $EXEICON", scenario "A missing file": an error at the line for

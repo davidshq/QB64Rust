@@ -1,9 +1,8 @@
 ---
 source: crates/driver/tests/it/frontend.rs
-assertion_line: 107
 expression: snap
 ---
-Settings: console, no window
+Settings: console, no window, runtime parts: input
 Array A:I32 static (0 To 3)
 Stmt line 2
   SelectConsole
