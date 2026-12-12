@@ -505,10 +505,12 @@ QBLIB := $(PATH_INTERNAL_C)/$(QBLIB_NAME).o
 
 # libqb.cpp includes the files of libqb-cpp/ (QB64Rust: libqb.cpp split by subject), so a change to one rebuilds it.
 # It and the x86 emulator share the CPU of x86-emulator.h, so a change to that header rebuilds both.
-$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h
+# It and the network code share the records of connections.h in the same way.
+$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h $(PATH_LIBQB)/include/connections.h
 	$(CXX) $(CXXFLAGS) $< -c -o $@
 
 $(PATH_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
+$(PATH_LIBQB)/src/network.o $(PATH_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h
 
 ifeq ($(OS),win)
 CLEAN_LIST += $(ICON_OBJ)

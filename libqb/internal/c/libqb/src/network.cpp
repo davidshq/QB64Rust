@@ -1,3 +1,63 @@
+// The network code: TCP/IP sockets (tcp_*), the connections and streams behind a program's negative handles, and
+// _OPENCLIENT, _OPENHOST, _OPENCONNECTION, _CONNECTED and _CONNECTIONADDRESS. Generated code calls the func__*
+// functions (their declarations are in qbx.cpp); libqb.cpp calls what connections.h declares.
+//
+// It is built two ways (build.mk): network.o with the sockets (DEPENDENCY_SOCKETS), for a program that uses a
+// network word, and network-stub.o without them, where every open fails.
+//
+// Referenced: http://johnnie.jerrata.com/winsocktutorial/
+// Much of the unix sockets code based on http://beej.us/guide/bgnet/
+
+#include "libqb-common.h"
+
+#ifdef QB64_WINDOWS
+// winsock2.h must be included before windows.h
+#    include <winsock2.h>
+
+#    include <windows.h>
+#else
+#    include <fcntl.h>
+#    include <netdb.h>
+#    include <sys/socket.h>
+#    include <sys/types.h>
+#    include <unistd.h>
+#endif
+
+#include "connections.h"
+#include "error_handle.h"
+#include "qb_http.h"
+#include "qblist.h"
+#include "qbs.h"
+#include "rounding.h"
+
+#include <cerrno>
+#include <cinttypes>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int8 = int8_t;
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint16 = uint16_t;
+using uint32 = uint32_t;
+using ptrszint = intptr_t;
+
+// The handle of the debugger's connection, -1 while a program may open it; generated code defines it.
+extern int32 vwatch;
+
+// BASIC functions of afterlastline.bm, compiled into the program: _WHATISMYIP only when it has the sockets.
+extern qbs *FUNC__DECODEURL(qbs *_FUNC__DECODEURL_STRING__URL);
+extern qbs *FUNC__WHATISMYIP();
+
+#ifdef QB64_WINDOWS
+WSADATA wsaData;
+WORD sockVersion;
+#endif
+
 void tcp_init() {
     static int32 init = 0;
     if (!init) {
@@ -299,17 +359,6 @@ void tcp_out(void *connection, void *offset, ptrszint bytes) {
 #else
 #endif
 }
-
-struct connection_struct {
-    int8 in_use;   // 0=not being used, 1=in use
-    int8 protocol; // 1=TCP/IP
-    int8 type;     // 1=client, 2=host(listening), 3=host's connection from a client
-    ptrszint stream;
-    ptrszint handle;
-    void *connection;
-    //---------------------------------
-    int32 port;
-};
 
 list *connection_handles = NULL;
 

@@ -63,8 +63,8 @@ skill `release`, `.claude\skills\release\SKILL.md`.
      "you should be integrating updates into the docs, not saying 'since then we've done this'").
    - **The paperwork around a change goes at the merge cadence, not per change** (`studies\35` §3 item 3, user,
      2026-10-18). The end of a change asks the user nothing about the behaviours it kept QB64pe's way: each is a row
-     in `SOMEDAY.md`'s "QB64pe behaviours to review" and stays silent until the user asks for them. Reviews, and
-     the edits of `STATUS.md` beyond its "Next" and known bugs, come once per merge into
+     in "QB64pe behaviours to review" (`docs\todo\someday\qb64pe-behaviors.md`) and stays silent until the
+     user asks for them. Reviews, and the edits of `STATUS.md` beyond its "Next" and known bugs, come once per merge into
      `main`. `studies\00` §5 takes no new facts: a fact measured from now on lives in its family's recorded output,
      with the family's line in `verification\README.md` saying what it shows; a change's `design.md` names the
      programs it rests on. *Why:* every change ended with rulings to ask for, and `studies\00` §5 had grown to about

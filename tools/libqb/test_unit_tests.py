@@ -67,7 +67,7 @@ class WholeTest(unittest.TestCase):
         for rel in tested:
             self.assertTrue((unit_tests.REPO / "libqb" / rel).is_file(), rel)
         self.assertEqual(tested["internal/c/libqb/src/buffer.cpp"], ["buffer"])
-        self.assertEqual(tested["internal/c/libqb-cpp/network.cpp"], ["network", "network_stub"])
+        self.assertEqual(tested["internal/c/libqb/src/network.cpp"], ["network", "network_stub"])
 
     def test_status_0_without_the_summary_line_fails(self):
         """A whole-libqb program that ends early with status 0, printing no summary, does not pass."""

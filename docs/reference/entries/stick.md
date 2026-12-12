@@ -29,7 +29,7 @@ With no game controller attached, `STICK(0)`, `STICK(1)` and `STICK(2, 1)` are 1
 <!-- src: language/device-input "STICK and STRIG"; verification\v47_b_devices; tests\reference\examples\stick_1 -->
 
 Otherwise it scales the axis's last value, from -1 to 1, to 1 to 254. A value within 0.01 of 0 gives 127.
-<!-- src: read: libqb\internal\c\libqb.cpp:3978-4023 -->
+<!-- src: read: libqb\internal\c\libqb.cpp:3923-3968 -->
 
 A program that uses it is built with libqb's device-input part, as QB64pe builds it.
 <!-- src: language/device-input "The device-input runtime part" -->

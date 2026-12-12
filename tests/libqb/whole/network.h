@@ -1,4 +1,4 @@
-// Tests of the network code (libqb/internal/c/libqb-cpp/network.cpp): _OPENCLIENT, _OPENHOST, _OPENCONNECTION,
+// Tests of the network code (libqb/internal/c/libqb/src/network.cpp): _OPENCLIENT, _OPENHOST, _OPENCONNECTION,
 // _CONNECTED and _CONNECTIONADDRESS, and PUT and GET on a connection. network.bas builds them with the sockets
 // (DEPENDENCY_SOCKETS) and network_stub.bas without, so both sides of the file's #ifdefs are run.
 //
@@ -41,12 +41,43 @@ void bad_arguments() {
     check_open("host: an address", func__openhost, "TCP/IP:1:2", 0, 5);
     check_open("host: port 70000", func__openhost, "TCP/IP:70000", 0, 0);
     check_open("host: port -1", func__openhost, "TCP/IP:-1", 0, 0);
+    check_open("client: empty", func__openclient, "", 0, 5);
+    check_open("client: four parts", func__openclient, "TCP/IP:1:2:3", 0, 5);
+    check_open("client: QB64IDE", func__openclient, "QB64IDE:1:127.0.0.1", 0, 5);
+    check_open("client: port 70000", func__openclient, "TCP/IP:70000:127.0.0.1", 0, 0);
+    check_open("client: port -1", func__openclient, "TCP/IP:-1:127.0.0.1", 0, 0);
+}
+
+// HTTP in a program without $UNSTABLE:HTTP, as both test programs are: a URL fails with 0, with the "HTTP:" before
+// it or alone, and "HTTP" with no colon raises error 5. A host takes no URL. Recorded from qb64pe.exe on 2026-12-11,
+// as the five checks above and the host name below.
+void http_without_the_library() {
+    check_open("http: no colon", func__openclient, "HTTP", 0, 5);
+    check_open("https: no colon", func__openclient, "https", 0, 5);
+    check_open("http: prefix and URL", func__openclient, "HTTP:http://127.0.0.1:1/", 0, 0);
+    check_open("http: URL alone", func__openclient, "http://127.0.0.1:1/", 0, 0);
+    check_open("http: host", func__openhost, "HTTP:http://127.0.0.1:1/", 0, 5);
+}
+
+// A call made while an error is pending does nothing and gives 0 or "", and the error stays.
+void pending_error() {
+    qbs *info = string_of("TCP/IP:1:127.0.0.1");
+    error(5);
+    CHECK_INT("pending error: openclient", func__openclient(info), 0);
+    CHECK_INT("pending error: openhost", func__openhost(info), 0);
+    CHECK_INT("pending error: openconnection", func__openconnection(-5), 0);
+    CHECK_INT("pending error: connected", func__connected(-5), 0);
+    CHECK_TEXT("pending error: address", text(func__connectionaddress(-5)), "");
+    CHECK_INT("pending error: error", take_error(), 5);
+    qbs_free(info);
 }
 
 // A connection that nothing listens for fails with 0 and no error; "tcp/ip" may be in lower case. Port 1 on the
 // loopback address is refused at once (about 2 s on Windows, which tries again).
 void refused_connection() {
     check_open("client: refused", func__openclient, "tcp/ip:1:127.0.0.1", 0, 0);
+    // A name that cannot be a host's: the lookup fails at once.
+    check_open("client: no such host", func__openclient, "TCP/IP:80:no such host", 0, 0);
 }
 
 // Handles that are not open: _OPENCONNECTION raises 258, _CONNECTED and _CONNECTIONADDRESS raise 52.
@@ -100,6 +131,13 @@ void loopback() {
         return;
     }
     CHECK_INT("loopback: host connected", func__connected(host), -1);
+    // The address of a host ends in _WHATISMYIP$, which asks a web service and gives "" without $UNSTABLE:HTTP.
+    CHECK_TEXT("loopback: host address", text(func__connectionaddress(host)),
+               std::string("TCP/IP:") + port + ":127.0.0.1");
+    info = string_of(std::string("TCP/IP:") + port);
+    CHECK_INT("loopback: a second host on the port", func__openhost(info), 0);
+    qbs_free(info);
+    CHECK_INT("loopback: a second host on the port: error", take_error(), 0);
 
     info = string_of(std::string("TCP/IP:") + port + ":127.0.0.1");
     int32_t client = func__openclient(info);
@@ -125,6 +163,8 @@ void loopback() {
         return;
     }
     CHECK_INT("loopback: no second connection", func__openconnection(host), 0);
+    CHECK_INT("loopback: openconnection of a client", func__openconnection(client), 0);
+    CHECK_INT("loopback: openconnection of a client: error", take_error(), 258);
 
     CHECK_INT("loopback: client connected", func__connected(client), -1);
     CHECK_INT("loopback: connection connected", func__connected(connection), -1);
@@ -135,8 +175,21 @@ void loopback() {
     CHECK_INT("loopback: connection address ends :127.0.0.1",
               address.size() >= 10 && address.compare(address.size() - 10, 10, ":127.0.0.1") == 0, 1);
 
+    qbs *nothing = qbs_new(0, 0);
+    sub_get2(connection, 0, nothing, 0);
+    CHECK_TEXT("loopback: a read with nothing sent", text(nothing), "");
+    qbs_free(nothing);
+    CHECK_INT("loopback: still connected after it", func__connected(connection), -1);
+
     put_text(client, "hello");
     CHECK_TEXT("loopback: client to host", get_text(connection, 5), "hello");
+    // More than the 1024 bytes a stream's buffer starts with, all arrived before the first read, so it must grow.
+    std::string longer;
+    for (int i = 0; i < 5000; i++)
+        longer += (char)('a' + i % 26);
+    put_text(client, longer);
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    CHECK_TEXT("loopback: 5000 bytes", get_text(connection, longer.size()), longer);
     std::string bytes("a\0b\xff", 4);
     put_text(connection, bytes);
     CHECK_TEXT("loopback: host to client, any byte", get_text(client, 4), bytes);
@@ -153,6 +206,13 @@ void loopback() {
     }
     qbs_free(ignored);
     CHECK_INT("loopback: connection after the client closed", connected, 0);
+    // Sends to the closed client fail inside libqb; the program sees no error.
+    for (int tries = 0; tries < 5; tries++) {
+        put_text(connection, "late");
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+    }
+    CHECK_INT("loopback: sends after the client closed: error", take_error(), 0);
+    CHECK_INT("loopback: sends after the client closed: connected", func__connected(connection), 0);
     sub_close(connection, 1);
     sub_close(host, 1);
     CHECK_INT("loopback: close errors", take_error(), 0);
@@ -170,6 +230,8 @@ int32_t network_tests() {
     using namespace network_test;
     printf("network: %s the sockets\n", sockets ? "with" : "without");
     bad_arguments();
+    http_without_the_library();
+    pending_error();
     handles_not_open();
     if (sockets) {
         refused_connection();

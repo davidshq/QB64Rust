@@ -1441,6 +1441,16 @@ class OpenGLLinks(CorpusFixture):
             os.path.samefile(folder / "libgallium_wgl.dll", self.mesa / "libgallium_wgl.dll")
         )
 
+    def test_nothing_beside_a_wasm_build(self):
+        """Nothing beside a build of the wasm target, whose page would carry the DLLs into its file system."""
+        folder = Path(self.tmp.name) / "page"
+        folder.mkdir()
+        exe = rlt.exe_path(folder, "p", rlt.WASM)
+        exe.write_bytes(b"")
+        with mock.patch.dict(os.environ, {rlt.OPENGL_DIR_VAR: str(self.mesa)}):
+            rlt.link_opengl(exe)
+        self.assertEqual(sorted(p.name for p in folder.iterdir()), ["p.js"])
+
     def test_no_build_cache_in_the_vm(self):
         """No build cache in the vm."""
         cache = Path("target/build-cache")
@@ -4366,7 +4376,7 @@ class WasmCorpus(CorpusFixture):
         self.assertEqual(Path(run[2]).name, "p.html")
         self.assertIn("p.html", tools.run_files[0])
 
-        # Where browser.mjs finds no Chrome (the suites VM), the page is built and skipped, not run and failed.
+        # Where browser.mjs finds no Chrome or Edge, the page is built and skipped, not run and failed.
         tools.run_cmds.clear()
         with (
             mock.patch.object(rlt, "wasm_node", lambda: NODE),
@@ -4560,9 +4570,9 @@ class WasmOptions(unittest.TestCase):
             lst.write_text("upstream/x\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not verification/<name> or corpus"):
                 wasm_slice.split(lst)
-        # The repository's list reads, and holds at most 25 programs.
+        # The repository's list reads, and holds at most 35 programs.
         names = wasm_slice.split(rlt.REPO / "tests" / "wasm" / "slice.list")
-        self.assertLessEqual(sum(len(v) for v in names.values()), 25)
+        self.assertLessEqual(sum(len(v) for v in names.values()), 35)
 
     def test_other_suites_are_refused(self):
         """Other suites are refused."""

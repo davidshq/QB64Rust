@@ -25,7 +25,7 @@ The words, in this order: the system, `[WINDOWS]` or `[LINUX]`; on macOS `[MACOS
 `[32BIT]` or `[64BIT]`; then `[ARM]` on an ARM processor. So a program built on 64-bit Linux gives
 `[LINUX][64BIT]`, and one built on a Mac with Apple silicon `[MACOSX][LINUX][64BIT][ARM]`. QB64Rust builds for
 Windows x64, Linux x64 and macOS on Apple silicon; the words are QB64pe's, read in libqb.
-<!-- src: verification\v49_c_md5_os; read: libqb\internal\c\libqb.cpp:3566-3597 -->
+<!-- src: verification\v49_c_md5_os; read: libqb\internal\c\libqb.cpp:3511-3542 -->
 
 A program built with `--target wasm` gives `[WASM][32BIT]` ([The wasm target](../chapters/wasm-target.md)).
 QB64pe has no such target.

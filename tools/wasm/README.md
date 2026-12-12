@@ -73,7 +73,13 @@ Node's standard library only.
 
 ## Where it may run
 
-On the host, also for a large run such as the whole `screen\` corpus (`AGENTS.md` working rule 6; user,
-2026-11-21): it opens no window and no port. The suites VM has no Chrome, so a wasm run there builds each window
-program and skips it, with the detail `BROWSER_SKIP` of `run_legacy_tests.py`. The runner asks
-`browser.mjs --find-chrome` once a run whether a Chrome is found.
+A large run goes to the suites VM, as every large run does (`AGENTS.md` working rule 6; user, 2026-12-11); on
+the host stay a few pages and `check wasm-slice`. It opens no window and no port either way. In the suites VM it
+runs the VM's Microsoft Edge (version 152), which comes with Windows 11 and never updates there, since the VM has
+no network; 8 window programs passed there on 2026-12-11. The runner asks
+`browser.mjs --find-chrome` once a run whether a Chrome or Edge is found, and where neither is, it builds each
+window program and skips it, with the detail `BROWSER_SKIP` of `run_legacy_tests.py`.
+- **Nothing else beside the page.** The launcher writes every other file of the page's folder into the page, so a
+  large file there delays the program's start. The runner puts Mesa's DLLs (`QB64RUST_OPENGL_DIR`, 59 MB) beside
+  desktop programs only: beside a page they made each start about 15 s later on the host, and in the VM, with 8
+  programs at once, past the runner's 60 s limit.

@@ -19,7 +19,7 @@ In a binary file a position is a byte from 1; in a random file a record number f
 <!-- src: language/record-files "The position in a binary file"; language/record-files "Records of a random file" -->
 
 `SEEK(n)` of the screen, opened as `OPEN "SCRN:"`, gives 0, as it has no position.
-<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb.cpp:2592-2604 -->
+<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb.cpp:2551-2563 -->
 
 ## Availability
 

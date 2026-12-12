@@ -964,6 +964,10 @@ block, which ends the program.
   the destination's last point (D-096): 104, 4 after `PSET (100, 0)` and `STEP(4, 4)`, and 30, 60 after
   `_PRINTSTRING (10, 60)` and `STEP(20, 0)`. QB64pe draws at the offset itself, outside the area measured, so
   its recording gives -1 -1 for both. The form without `STEP` is unchanged (200, 120).
+- `v91*`: QuickBASIC 4.5 behaviors that QB64pe lacks, recorded as QB64pe has them (2026-12-11). `a1`:
+  `WIDTH #n, columns` on a file raises error 5 every time, also for a file number that is not open, and
+  `PRINT #` never wraps (`DIVERGENCES-QB45.md` Q-067). QB 4.5 and PDS 7.1 set the line width instead:
+  `qb45\q45_width_file`, the same steps.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

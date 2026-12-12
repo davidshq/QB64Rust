@@ -27,6 +27,7 @@ libqb-objs-y += $(PATH_LIBQB)/src/qbs_val.o
 libqb-objs-y += $(PATH_LIBQB)/src/string_functions.o
 libqb-objs-y += $(PATH_LIBQB)/src/qb64rust-utf8.o
 libqb-objs-y += $(PATH_LIBQB)/src/x86-emulator.o
+libqb-objs-y += $(PATH_LIBQB)/src/print-using.o
 libqb-objs-y += $(PATH_LIBQB)/src/graphics.o
 libqb-objs-y += $(PATH_LIBQB)/src/glut-emu.o
 libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-gui.o
@@ -48,6 +49,14 @@ libqb-objs-$(unix) += $(PATH_LIBQB)/src/logging/unix/symbol.o
 
 libqb-objs-$(DEP_HTTP) += $(PATH_LIBQB)/src/qb_http.o
 libqb-objs-y$(DEP_HTTP) += $(PATH_LIBQB)/src/qb_http-stub.o
+
+# The network code is one source built two ways: with the sockets for a program that uses a network word, and
+# without them (QB64Rust).
+libqb-objs-$(DEP_SOCKETS) += $(PATH_LIBQB)/src/network.o
+libqb-objs-y$(DEP_SOCKETS) += $(PATH_LIBQB)/src/network-stub.o
+
+$(PATH_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/src/network.cpp
+	$(CXX) -O3 $(CXXFLAGS) -Wall -Wextra $< -c -o $@
 
 libqb-objs-y += $(PATH_LIBQB)/src/threading-$(PLATFORM).o
 

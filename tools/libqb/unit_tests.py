@@ -46,11 +46,11 @@ WHOLE = TESTS / "whole"
 # tests with libqb's sockets and without them. Each names the libqb file it tests, relative to libqb/, which the
 # summary of the unit tests' coverage gives a row (tools/coverage/libqb_coverage.py --unit).
 WHOLE_PROGRAMS = {
-    "print_using": "internal/c/libqb-cpp/print-using.cpp",
+    "print_using": "internal/c/libqb/src/print-using.cpp",
     "x86_emulator": "internal/c/libqb/src/x86-emulator.cpp",
     "x86_emulator_exit": "internal/c/libqb/src/x86-emulator.cpp",
-    "network": "internal/c/libqb-cpp/network.cpp",
-    "network_stub": "internal/c/libqb-cpp/network.cpp",
+    "network": "internal/c/libqb/src/network.cpp",
+    "network_stub": "internal/c/libqb/src/network.cpp",
 }
 # What a build with --libqb-coverage adds to the C++ compiler's flags: clang's source-based coverage.
 COVERAGE_FLAGS = ["-fprofile-instr-generate", "-fcoverage-mapping"]

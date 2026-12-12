@@ -31,9 +31,9 @@ Nothing. The questions of `studies\50`, `52`, `53` and `62` were answered on 202
   per file of which of libqb's lines, branches and functions they reach. It is step 1 of libqb's tests; unit
   tests where the summary shows gaps, then sanitizers and fuzzing, follow as changes of their own. The libqb
   cleanup in `TODO.md` can use it. The step `libqb-unit-coverage` writes `tests\libqb\unit-coverage.md`: what
-  the unit tests run of the files they are written for. The cleanup's first move is made: the x86 emulator is
-  the unit `libqb\src\x86-emulator.cpp`. `PRINT USING` and the network code are next; the network tests'
-  coverage must first be measured in the VM, where their loopback checks run.
+  the unit tests run of the files they are written for. The cleanup's first three moves are made: the x86 emulator is
+  the unit `libqb\src\x86-emulator.cpp`, `PRINT USING` the unit `libqb\src\print-using.cpp`, and the network
+  code the unit `libqb\src\network.cpp`. The other 16 files of `libqb-cpp\` have no unit tests yet.
 - **Unicode strings, the keyboard, the console and the edition**: one change after `utf8-screen`, for the
   keyboard, a Windows console's code page and UTF-8 strings in the `next` edition, with the edition last
   (`DECISIONS.md` 2026-12-09).

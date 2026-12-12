@@ -62,7 +62,7 @@ With a color flag other than 0, on a text screen, the result is the cell's attri
 background, and `a \ 128` the blinking. On a graphics screen the function finds the character by its pixels in
 the 8-by-8, 8-by-14 or 8-by-16 font, and the color flag gives the color of its first lit pixel. A blank cell
 gives 32, and color 1.
-<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:2194-2280 -->
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:2153-2239 -->
 
 ## Errors
 

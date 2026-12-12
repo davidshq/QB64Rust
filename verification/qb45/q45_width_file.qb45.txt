@@ -1,0 +1,17 @@
+1. width 10
+2. width 255
+3. width 0
+[error 5 ]
+4. width 256, in a variable (a literal 256 is BC's compile error Math overflow)
+[error 5 ]
+5. width of a closed file number
+[error 52 ]
+6. F.TXT:
+[ABCDEFGHIJKLMNOPQRSTUVWXYZ]
+[abcdefghij]
+[klmno]
+[ 12345 ]
+[ 67890 ]
+[ 11111 ]
+[ABCDEFGHIJKLMNOPQRSTUVWXYZ]
+end

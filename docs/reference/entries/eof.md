@@ -38,7 +38,7 @@ On a network handle, `EOF` follows the last `GET`. On a TCP/IP connection it is 
 fixed-length string found fewer bytes than it needs, and 0 after any other `GET`. On an HTTP handle it is -1
 after such a short `GET` and 0 after one that read. After a `GET` of a variable-length string, it is -1 only once
 the response has arrived in full and all of it has been read.
-<!-- src: read: libqb\internal\c\libqb.cpp:2453-2497 -->
+<!-- src: read: libqb\internal\c\libqb.cpp:2412-2456 -->
 
 ## Availability
 

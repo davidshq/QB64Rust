@@ -392,6 +392,15 @@ STEPS: tuple[Step, ...] = (
         ),
         needs=("build",),
     ),
+    # The line numbers the reference's pages cite, against the cited files' changes since HEAD: it fails when lines
+    # were added or removed above a citation and tools/reference/shift_citations.py has not moved it
+    # (tools/reference/README.md, "When cited lines move"). The pages cite files under libqb/ and crates/ only.
+    Step(
+        "citations",
+        QUICK,
+        ("python", "tools/reference/shift_citations.py", "--check"),
+        ("docs/reference/**", "libqb/**", "crates/**", "tools/reference/shift_citations.py"),
+    ),
     Step(
         "slice",
         QUICK,
@@ -737,9 +746,9 @@ STEPS: tuple[Step, ...] = (
         external=("toolchain",),
     ),
     # The wasm target (OpenSpec change wasm-console, design D8; spec testing/check-workflow, "The wasm steps"): the
-    # slice list on the host, about 90 s; and the whole family, every console program of tests/verification, in no
-    # layer (NAMED). Both need the Emscripten SDK (`external("emsdk")`): without it they are not run, and fail only
-    # in a merge (check.py, `emsdk_missing`).
+    # slice list on the host, 225 s on 2026-12-11 with its 9 window programs; and the whole family, every program
+    # of tests/verification, in no layer (NAMED). Both need the Emscripten SDK (`external("emsdk")`): without it
+    # they are not run, and fail only in a merge (check.py, `emsdk_missing`).
     Step(
         "wasm-slice",
         FULL,

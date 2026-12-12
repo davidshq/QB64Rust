@@ -234,8 +234,8 @@ step SHALL run on the host. `--where host` or `--where vm` SHALL choose the plac
 
 #### Scenario: A host-only step
 - **WHEN** `check quick --where vm` runs
-- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check` and `ruff` run on the
-  host, and `slice` and `libqb-unit` run in the VM
+- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check`, `ruff` and
+  `citations` run on the host, and `slice` and `libqb-unit` run in the VM
 
 ### Requirement: The place by default
 Without `--where`, `check quick` and a step or program named alone SHALL run on the host, and `check full` and

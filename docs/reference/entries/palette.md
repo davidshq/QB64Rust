@@ -36,7 +36,7 @@ entry count, as in QuickBASIC: `PALETTE 256, 1` sets entry 0 and `PALETTE -1, 1`
 needs an element for each entry, and in modes 11 to 13 and a 256-color image it must be LONG; otherwise it raises
 error 5. An element of -1 leaves its entry as it was. An element below -1 raises error 5, after the entries
 before it are set.
-<!-- src: language/screen-output "PALETTE USING"; verification\v82_q1_color_ranges; read: libqb\internal\c\libqb.cpp:3933-3974 -->
+<!-- src: language/screen-output "PALETTE USING"; verification\v82_q1_color_ranges; read: libqb\internal\c\libqb.cpp:3878-3919 -->
 
 ## Errors
 

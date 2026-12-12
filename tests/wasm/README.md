@@ -1,10 +1,10 @@
 # The wasm slice list
 
-`slice.list` names 24 console programs that run for the wasm target (OpenSpec change `wasm-console`; spec
-`testing/golden-corpus`, "The wasm slice list"). They are the short run on the host after a change that can touch
-the wasm build: the compiler's crates, libqb's copy and its edits, the runner. The whole family runs in the suites VM
-(`check wasm-verification --where vm`). The VM has no Chrome, so there a window program is built and skipped; its
-browser run goes on the host (`tools\wasm\README.md`).
+`slice.list` names 34 programs that run for the wasm target, 25 console programs and 9 window programs (OpenSpec
+change `wasm-console`; spec `testing/golden-corpus`, "The wasm slice list"). They are the short run on the host
+after a change that can touch the wasm build: the compiler's crates, libqb's copy and its edits, the runner. The whole family runs in the suites VM
+(`check wasm-verification --where vm`). There a window program runs in the VM's Microsoft Edge
+(`tools\wasm\README.md`).
 
 `rerun.list` is for a run between the two: `check wasm-rerun --where vm` runs the verification programs it names,
 one name per line, for the wasm platform in the VM. It is empty in the repository. Fill it in the working tree
@@ -24,8 +24,12 @@ spec names, and the programs that cover each:
 | `TIMER` | `v22_d_random`, `v59_a5_console_only` |
 | `ON TIMER` | corpus `slice/s134_events_timer` |
 | Unicode strings | `v88_c1_for_each_chars` (`FOR EACH` over a string's characters), `v88_d1_text_utf8` (the standard module `Text`); OpenSpec change `utf8-strings` |
+| Unicode strings on the screen | `v89_b1_text_cells` |
+| Window programs in a page | `v53_b_colours`, `v76_a1_title_readback` (a shown screen), `v31_b_images`, `v31_d_fonts`, `v82_j1_screen_pages`, `v82_b2_draw_aspect`; judged by their screen state: corpus `screen/c02_screen12_shapes`, `screen/c04_image_dest`, `screen/c05_inkey_keys` (keys) |
 
-None opens a window or a network port: the target builds console programs only and rejects the network words.
+A window program runs in a headless browser (`tools\wasm\README.md`), so none opens a window on the screen. None
+opens a network port: the target rejects the network words. No program of the slice plays sound in a page: the
+only screen program that does is `screen/g12_game`, a whole game, too long for the slice.
 
 ## Running it
 

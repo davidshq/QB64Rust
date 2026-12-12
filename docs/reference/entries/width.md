@@ -1,7 +1,7 @@
 # WIDTH
 
-`WIDTH` sets the number of text columns and rows of the screen, as `WIDTH 40` or `WIDTH 80, 25`. With a file number it
-sets the line width of a file.
+`WIDTH` sets the number of text columns and rows of the screen, as `WIDTH 40` or `WIDTH 80, 25`. With a file number,
+`WIDTH #n, columns`, it raises error 5, as in QB64pe.
 
 ## Syntax
 
@@ -45,6 +45,9 @@ destination `_CONSOLE` on Windows, resizes its window, and its third and fourth 
 - A column or row count of 0 raises error 5, "Illegal function call", as does a size no font of the mode fits
   (above).
   <!-- src: verification\v82_s8_width_modes -->
+- `WIDTH #n, columns` raises error 5 for every file number and width, also for a file number that is not open.
+  The file's lines are not wrapped. QB64pe's `qbsub_width` has no code for this form.
+  <!-- src: verification\v91_a1_width_file; read: libqb\internal\c\libqb-cpp\screen.cpp:1826-1840 -->
 - A form QB64pe rejects is a compile error, for example:
   - `WIDTH 80, 50, 1, 2, 3`: "this `WIDTH` statement matches none of its forms".
   - `WIDTH t`: "argument 1 of `WIDTH` needs a number".
@@ -59,6 +62,10 @@ Q-035).
 From QuickBASIC 4.5: in `SCREEN 0`, columns other than 40 or 80 raise error 5 there. QB64Rust gives the screen that
 many columns, as QB64pe (`DIVERGENCES-QB45.md` Q-066).
 <!-- src: Q-066; verification\qb45\q45_screen_color_width -->
+
+From QuickBASIC 4.5: `WIDTH #n, columns` sets the file's line width there, and `PRINT #` starts a new line before
+an item that would pass it. QB64Rust raises error 5, as QB64pe (`DIVERGENCES-QB45.md` Q-067).
+<!-- src: Q-067; verification\qb45\q45_width_file -->
 
 On Linux, `WIDTH` does not resize the terminal. In a `$CONSOLE:ONLY` program, `WIDTH 100, 40` makes a new text
 screen of 100 by 40 the destination instead, and that screen is never shown. So what the program prints next is

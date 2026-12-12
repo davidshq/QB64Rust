@@ -158,7 +158,7 @@ and not run, where a line or branch counts as run when any record has it run. It
 record runs, by file. It SHALL count the records that wrote no counts and name their programs.
 
 #### Scenario: Two programs merged
-- **WHEN** one program's record runs line 10 of `libqb-cpp/print-using.cpp` and another's runs line 11
+- **WHEN** one program's record runs line 10 of `libqb/src/print-using.cpp` and another's runs line 11
 - **THEN** the report gives both lines as run
 
 #### Scenario: Third-party code left out

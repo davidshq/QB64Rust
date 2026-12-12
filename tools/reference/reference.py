@@ -65,7 +65,8 @@ DIVERGENCES = (
     Path("docs/divergences/DIVERGENCES-QB64PE.md"),
     Path("docs/divergences/DIVERGENCES-QB45.md"),
 )
-SOMEDAY = Path("docs/todo/SOMEDAY.md")
+SOMEDAY_DIR = Path("docs/todo/someday")
+SOMEDAY_DEFERRED = SOMEDAY_DIR / "qb64pe-features.md"
 VERIFICATION_README = Path("verification/README.md")
 # The recorded programs searched for a word, by folder (recursively for the corpus).
 PROGRAM_DIRS = (
@@ -555,9 +556,16 @@ def evidence(word: str, limit: int = 40) -> str:
         ]
         out.append(f"\n## {path.name}: {len(rows)} rows")
         out.extend(r[:600] for r in rows)
-    rows = [r for r in table_rows(SOMEDAY, "| P") if word in code_words(r)]
-    out.append(f"\n## {SOMEDAY.name} rows: {len(rows)}")
-    out.extend(r[:400] for r in rows)
+    found = 0
+    for path in sorted((REPO / SOMEDAY_DIR).glob("*.md")):
+        path = path.relative_to(REPO)
+        rows = [r for r in table_rows(path, "| P") if word in code_words(r)]
+        if rows:
+            found += len(rows)
+            out.append(f"\n## someday/{path.name} rows: {len(rows)}")
+            out.extend(r[:400] for r in rows)
+    if not found:
+        out.append("\n## someday rows: 0")
 
     if w is not None:
         examples = sorted((REPO / EXAMPLES).glob(f"{w.page}_*.bas"))
@@ -1419,11 +1427,13 @@ def metacommands_md(words: dict[str, Word]) -> str:
 
 
 def deferred_rows() -> list[tuple[str, str]]:
-    """(group, form) of each row of `SOMEDAY.md`'s "Deferred QB64pe features"."""
-    text = read(REPO / SOMEDAY)
+    """(group, form) of each row of "Deferred QB64pe features" in `someday\\qb64pe-features.md`."""
+    text = read(SOMEDAY_DEFERRED)
     body = text[text.index("## Deferred QB64pe features") :]
     body = body[len("## Deferred QB64pe features") :]
-    body = body[: body.index("\n## ")]
+    end = body.find("\n## ")
+    if end >= 0:
+        body = body[:end]
     rows = []
     for line in body.splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -1431,14 +1441,14 @@ def deferred_rows() -> list[tuple[str, str]]:
             len(cells) >= 3
             and cells[2]
             and cells[0] != "Priority"
-            and not set(cells[0]) <= set("-")
+            and not (cells[0] and set(cells[0]) <= set("-"))
         ):
             rows.append((cells[1], cells[2]))
     return rows
 
 
 def unsupported_md(words: dict[str, Word]) -> str:
-    """The appendix of what is not supported yet, from SOMEDAY.md's deferred rows."""
+    """The appendix of what is not supported yet, from the someday list's deferred rows."""
     rows = deferred_rows()
     out = [
         "# What is not supported yet",
@@ -1446,8 +1456,8 @@ def unsupported_md(words: dict[str, Word]) -> str:
         GENERATED_NOTE,
         "",
         'The forms QB64pe accepts that QB64Rust still rejects with "not supported yet", and the forms it builds',
-        'that no test runs, from `docs/todo/SOMEDAY.md` ("Deferred QB64pe features", where each row says why it',
-        f"waits). {len(rows)} rows.",
+        'that no test runs, from `docs/todo/someday/qb64pe-features.md` ("Deferred QB64pe features", where each',
+        f"row says why it waits). {len(rows)} rows.",
         "",
         "| Group | Form |",
         "|---|---|",

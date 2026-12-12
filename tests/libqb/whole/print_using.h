@@ -1,4 +1,4 @@
-// Tests of PRINT USING (libqb/internal/c/libqb-cpp/print-using.cpp): print_using and print_using_single, _double,
+// Tests of PRINT USING (libqb/internal/c/libqb/src/print-using.cpp): print_using and print_using_single, _double,
 // _float, _integer64 and _uinteger64, called as generated code calls them. Each case's text was recorded from
 // qb64pe.exe (the parity target, 16f629784e) on 2026-12-10, from the same PRINT USING statement in BASIC.
 

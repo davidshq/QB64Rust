@@ -3,12 +3,12 @@
 <!-- Written by tools/reference/reference.py render; do not edit. -->
 
 The forms QB64pe accepts that QB64Rust still rejects with "not supported yet", and the forms it builds
-that no test runs, from `docs/todo/SOMEDAY.md` ("Deferred QB64pe features", where each row says why it
-waits). 33 rows.
+that no test runs, from `docs/todo/someday/qb64pe-features.md` ("Deferred QB64pe features", where each
+row says why it waits). 46 rows.
 
 | Group | Form |
 |---|---|
-|  | `WIDTH #n, columns` and `SCREEN …, _MANUALDISPLAY n` are compiled, and no test runs them (`WIDTH LPRINT` runs in `tests\sandbox\lprint_page`) |
+|  | `SCREEN …, _MANUALDISPLAY n` is compiled, and no test runs it |
 | sleep | `_LIMIT`, `_DELAY` and `SLEEP` are run by one screen program with small values; how long they wait is not checked |
 | sleep | `SLEEP` with no time in a screen program |
 | graphics-get-put | Graphics `GET` and `PUT` of a `TYPE` that holds a `STRING` |
@@ -41,6 +41,19 @@ waits). 33 rows.
 | type-order | A `TYPE` whose member array bounds name a `CONST`, used above its block by `LEN` (`DIM e AS late: PRINT LEN(e)` above `TYPE late`) |
 | bit-dblock | A `_BIT` scalar of the main module in a program whose only use of `dblock` is a slot `passN` (a value to `CALL ABSOLUTE`, or to a parameter whose address is taken): compiled, the `_BIT` scalar left out of `dblock` |
 | long-names | A word of more than 40 characters in a metacommand line other than a `$LET` name (a `$IF` condition: `$IF abcdefghijabcdefghijabcdefghijabcdefghijk = 1 THEN`) |
+| community | A string element or member in parentheses as an argument (`f((a$(1)))`, `f((r.s))`) |
+| community | A `STATIC` variable in a procedure beside a `DIM SHARED` one of the same name |
+| community | A `TYPE` named like a keyword or built-in (`TYPE swap`, `TYPE time`) |
+| community | `IF a THEN` followed by many spaces and a second `IF b THEN …` on one line: "`IF` without `END IF` before the end of the single-line `IF`" |
+| community | `SHARED mascot$, stadium$` inside a SUB, when the main module declares the names: "name already in use" |
+| community | "name already in use" for a variable of an InForm-PE module (`keyList` at `InForm\InFormPropertyGrid.bm` line 1073, in the `Duck Shoot` example and in MPlayer64's copy) and for `clicks` in p5js.bas's `mousebuttons.bas` |
+| upstream | `_SEAMLESS` in `CIRCLE` and `LINE`, added by QB64pe after the reference: `CIRCLE …, _SEAMLESS` plots every pixel whose distance from the center rounds to the radius, so circles one radius apart leave no gaps. `LINE (x1, y1)-(x2, y2), c, _SEAMLESS` (in the place of `B` or `BF`) also plots the corner pixel at each diagonal step |
+| upstream | `_FILELEN(file$)`, `_GETATTR(path$)` and `_FILEDATETIME$(file$)`, added by QB64pe after the reference: a file's size, its attributes, and its time of last change |
+| upstream | A FUNCTION that returns a user type, added by QB64pe after the reference: `FUNCTION MakePair (n AS LONG) AS PairData`, its result assigned to a variable of the type, and a member read straight from a call (`MakeOwner(740).items(2).textValue`). A FUNCTION that returns a `_MEM` is covered too. Recursion takes less stack, and `LBOUND` or `UBOUND` of a member of a call is an error |
+| upstream | A whole member array as a buffer or a list of values, added by QB64pe after the reference (its issue 818, with `$UNSTABLE:TYPEFIELDS`): `GET #` and `PUT #` of `owner.members()`, graphics `GET` and `PUT`, `PALETTE USING`, `CALL INTERRUPT`, and `INPUT #`, `PRINT #` and `WRITE #` of a whole array (`INPUT #fh, box.liveNums()`). A member array of variable-length strings, or of a type with `_DYNAMIC` member arrays, is an error as a raw buffer |
+| upstream, declare-library | Checked `DECLARE SUB` and `DECLARE FUNCTION` lines, added by QB64pe after the reference: a line whose parameter or result types differ from the procedure's own line is an error, and so is `AS ANY` without a BASIC `SUB` or `FUNCTION` of that name, even when the line is never called ("AS ANY requires a matching BASIC SUB or FUNCTION (legacy external libraries are not supported)"). Where the procedure takes `AS LONG`, an `INTEGER` array passed through `AS ANY` is "Incorrect array type passed to sub" |
+| upstream, fonts | FreeType 2.15.0 and PSF fonts, from QB64pe after the reference: `_LOADFONT` reads PSF bitmap fonts, and `_UPRINTSTRING` with a built-in font draws a character above 127 as its code page 437 glyph, or `?` when code page 437 lacks it. The reference draws the glyph at the code point's number up to 255 and a blank above (QB64pe issue 679, in the row of open issues below). The same commit keeps the last mouse move in the console's input queue on Windows |
+| upstream, macos | A deep recursion on macOS ends with "Out of stack space" after 2,000 to 3,000 levels of a small SUB. libqb starts the program's thread with the default attributes of a POSIX thread: 512 KB on macOS, of which `libqb_check_stack` keeps 256 KB in reserve. Windows gives about 768 KB and Linux about 7.75 MB. QB64pe now asks for at least 8 MB on every POSIX platform, and keeps the default when it is larger |
 
 ## Other limits, the same as QB64pe's
 

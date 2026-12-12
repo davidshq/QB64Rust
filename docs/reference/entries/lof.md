@@ -27,12 +27,12 @@ An `_INTEGER64`.
 
 Of a handle from `_OPENCLIENT` or `_OPENCONNECTION`, `LOF` gives the bytes received and not yet read. Of an HTTP
 handle it gives the length the server's `Content-Length` header states, or -1 when the response has none.
-<!-- src: read: libqb\internal\c\libqb.cpp:2393-2427 -->
+<!-- src: read: libqb\internal\c\libqb.cpp:2352-2386 -->
 
 ## Errors
 
 - A number that is not open, as `LOF(7)` with no file 7, raises error 52. So does the handle of a host.
-  <!-- src: verification\v82_s9_pairs_80; read: libqb\internal\c\libqb.cpp:2393-2427 -->
+  <!-- src: verification\v82_s9_pairs_80; read: libqb\internal\c\libqb.cpp:2352-2386 -->
 
 ## Availability
 

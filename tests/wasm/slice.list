@@ -1,5 +1,5 @@
-# The wasm slice list (OpenSpec change wasm-console; spec testing/golden-corpus, "The wasm slice list"): console
-# programs of the verification and corpus suites that run for the wasm target on the host. One per line, as
+# The wasm slice list (OpenSpec change wasm-console; spec testing/golden-corpus, "The wasm slice list"): programs
+# of the verification and corpus suites that run for the wasm target on the host. One per line, as
 # verification/<name> or corpus/<group>/<name>; tests/wasm/README.md says how to run it.
 # Numbers of each type
 verification/v20_h_select
@@ -36,3 +36,14 @@ verification/v88_c1_for_each_chars
 verification/v88_d1_text_utf8
 # Unicode strings on the screen: the text screen's cells
 verification/v89_b1_text_cells
+# Window programs, run in a headless browser's page: a shown screen, colors, images, fonts, pages, DRAW
+verification/v53_b_colours
+verification/v76_a1_title_readback
+verification/v31_b_images
+verification/v31_d_fonts
+verification/v82_j1_screen_pages
+verification/v82_b2_draw_aspect
+# Window programs judged by their screen state: graphics, drawing to an image, keys read by INKEY$
+corpus/screen/c02_screen12_shapes
+corpus/screen/c04_image_dest
+corpus/screen/c05_inkey_keys

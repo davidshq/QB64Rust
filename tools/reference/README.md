@@ -61,7 +61,7 @@ A page's file name is the word in lower case, a leading `$` written `meta-` and 
 1. Run `evidence <WORD>` for each word of the page and read the whole pack. It holds the word's entries in the
    built-in table, every requirement of the language specs that names it (the most specific first), the recorded
    programs that use it with each family's line from `verification\README.md`, its call-site programs, and the
-   rows of the two divergence registers and of `SOMEDAY.md` that name it.
+   rows of the two divergence registers and of the someday list (`docs\todo\someday\`) that name it.
 2. Open the recorded programs the page will rest on: the `.bas`, its `.out.txt` or `.output`, and for a
    rejection its `.compile.txt`. Compile a rejected program with `qb64rust -z --no-settings <file> -o <scratch>`
    to get QB64Rust's own message: the page gives that one, not QB64pe's.
@@ -160,8 +160,8 @@ headings "The whole program", "Try it yourself" and "New words". On top of a rec
 `docs\reference\README.md`, `inventory.json` and the appendices of `docs\reference\`: `appendix-constants.md`
 (from `builtins.json`), `appendix-errors.md` (from libqb's `error_handle.cpp`, and the calls of `error(n)` in
 libqb and `crates\codegen-cpp`, which say which errors only `ERROR n` raises), `appendix-reserved.md` (from
-`keywords.rs`), `appendix-metacommands.md` (from the inventory), `appendix-unsupported.md` (from `SOMEDAY.md`,
-"Deferred QB64pe features", and `words.toml`'s `linux_less`, the words that do less on Linux), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
+`keywords.rs`), `appendix-metacommands.md` (from the inventory), `appendix-unsupported.md` (from
+`docs\todo\someday\qb64pe-features.md`, "Deferred QB64pe features", and `words.toml`'s `linux_less`, the words that do less on Linux), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
 end's `c_type`), `appendix-keys.md` (from libqb's `keyboard.h` and `keyboard.cpp`) and `appendix-cp437.md` (from
 the output of `verification\v82_p1_mapunicode_table`). The table `opengl` takes what each routine does from
 `gl_summaries.toml`, written by hand, and links each to Microsoft's page of it.
@@ -198,7 +198,30 @@ found. A recording that `qb64rust` does not match, a spec that says the opposite
 difference that no divergence row records is not fixed in the batch: it is a line in the report, a `SOMEDAY.md`
 row where it is a compiler matter, and the page says what the compiler does today.
 
+## When cited lines move
+
+A page cites code by line: `read: libqb\internal\c\libqb.cpp:454-473`. When a change adds or removes lines of a
+cited file above a citation, run this before the commit:
+
+    python tools\reference\shift_citations.py
+
+It compares each cited file at `HEAD` (`--base <rev>` for another commit) with the working tree's, and rewrites
+the citations in the pages' `src:` comments. A renamed file gets its new name. It prints each citation it
+rewrites. Two notes need a reader:
+
+- "read it again": lines inside the cited range changed. The range was kept around them.
+- "not moved": the file is gone, or the range's first or last line was removed. The citation is left as it was.
+
+A citation is moved only while it is as `HEAD` left it; one edited by hand is taken to cite the working tree. A
+run that rewrites keeps a record, `target\reference\citations.json`: the pages it rewrote and the cited files as
+they were. So when more lines change before the commit, the next run moves those pages by the new changes only.
+The record counts only at the `HEAD` it was made at.
+
+A second run with nothing new changes nothing. `--check` writes no page and no record, and exits with 1 when a
+citation would move; it is the `check` step `citations`, in the quick layer. Then run `reference.py --check`,
+which holds every cited range to exist.
+
 ## Tests
 
-`test_reference.py`, in the `tools` step of `check`. The page check and the overlap check run on pages written
+`test_shift_citations.py` for the script above, and `test_reference.py`, in the `tools` step of `check`. The page check and the overlap check run on pages written
 under `target\scratch`.

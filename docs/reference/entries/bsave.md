@@ -23,12 +23,12 @@ From the built-in table (`tools\builtins\builtins.json`).
 
 The header is the byte 253, then the segment, the offset and the length, two bytes each with the low byte first.
 A length of 65536 bytes, the most `BSAVE` takes, is written as 0.
-<!-- src: read: libqb\internal\c\libqb.cpp:2282-2331 -->
+<!-- src: read: libqb\internal\c\libqb.cpp:2241-2290 -->
 
 ## Errors
 
 - An offset or a length outside -65536 to 65536 raises error 6, and a file that cannot be made raises error 64.
-  <!-- src: read: libqb\internal\c\libqb.cpp:2282-2331 -->
+  <!-- src: read: libqb\internal\c\libqb.cpp:2241-2290 -->
 - A block that runs past the end of libqb's conventional memory raises error 5, and nothing is written.
   <!-- src: language/conventional-memory "BLOAD and BSAVE past the block"; D-049 -->
 

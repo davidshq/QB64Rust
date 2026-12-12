@@ -658,18 +658,3 @@ udlr:
     prefix_n = 0;
     goto nextchar;
 }
-
-// Referenced: http://johnnie.jerrata.com/winsocktutorial/
-// Much of the unix sockets code based on http://beej.us/guide/bgnet/
-#ifdef QB64_WINDOWS
-// winsock2.h must be included before windows.h
-WSADATA wsaData;
-WORD sockVersion;
-#else
-#    include <netdb.h>
-#    include <sys/socket.h>
-#    include <sys/types.h>
-#endif
-
-#define NETWORK_ERROR -1
-#define NETWORK_OK 0

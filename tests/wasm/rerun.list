@@ -1,10 +1,2 @@
 # The verification programs that `check wasm-rerun --where vm` runs for the wasm platform, one name per line.
 # Empty in the repository. Fill it in the working tree for one run, and do not commit the names.
-v53_b_colours
-v57_o01_point_last
-v76_a1_title_readback
-v31_b_images
-v31_d_fonts
-v82_s6_newimage_paint
-v82_j1_screen_pages
-v82_b2_draw_aspect

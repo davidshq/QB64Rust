@@ -391,10 +391,11 @@ def wasm_node() -> Path:
     return found[0]
 
 
-# The detail of a window program of the wasm target that was built but not run, where browser.mjs finds no Chrome.
+# The detail of a window program of the wasm target that was built but not run, where browser.mjs finds no Chrome
+# or Edge.
 BROWSER_SKIP = (
-    "not run: a window program of the wasm target runs in Chrome (tools/wasm/browser.mjs), and none is found here. "
-    "The suites VM has no Chrome; browser runs go on the host (AGENTS.md working rule 6)"
+    "not run: a window program of the wasm target runs in Chrome or Edge (tools/wasm/browser.mjs), and neither is "
+    "found here"
 )
 
 
@@ -1057,9 +1058,11 @@ def build_cache_given(folder: Path | None) -> Path | None:
 def link_opengl(exe: Path) -> None:
     """With QB64RUST_OPENGL_DIR set, puts Mesa's two DLLs beside exe, where Windows looks first for a DLL a program
     loads. Hard links, so that thousands of programs take no space and no time; a copy when the folder is on
-    another volume. A DLL already there is kept. Call it after the folder is reset and before the program starts."""
+    another volume. A DLL already there is kept. Call it after the folder is reset and before the program starts.
+    Nothing for a build of the wasm target (<name>.js), which loads no DLL: tools/wasm/browser.mjs writes every file
+    of a page's folder into the page, and the 59 MB of Mesa's DLL made each page start 15 s or more later."""
     folder = os.environ.get(OPENGL_DIR_VAR)
-    if not folder:
+    if not folder or exe.suffix == ".js":
         return
     for name in OPENGL_DLLS:
         target = exe.parent / name

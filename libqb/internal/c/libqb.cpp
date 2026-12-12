@@ -118,46 +118,10 @@ int64 display_frame_order_next = 1;
 int64 last_rendered_hardware_display_frame_order = 0;
 int64 last_hardware_display_frame_order = 0;
 
-enum class special_handle_type {
-    Invalid,
-    Stream,
-    Host,
-    Http,
-};
-
-// Special Handle system
-//---------------------
-// Purpose: Manage handles to custom QB64 interfaces alongside the standard QB file handle indexing
-// Method:  Uses negative values for custom interface handles
-struct special_handle_struct {
-    special_handle_type type;
-    // an index or pointer to the type's object
-    //
-    // Http streams use this as an EOF flag
-    ptrszint index;
-};
+// The special handles and their streams, which the network code (libqb/src/network.cpp) shares.
+#include "connections.h"
 
 list *special_handles = NULL;
-
-enum class stream_type {
-    Tcp,
-};
-
-// Stream system
-//-------------
-// Purpose: Unify access to the input and/or output of streamed data
-struct stream_struct {
-    uint8 *in;
-    ptrszint in_size;  // current size in bytes
-    ptrszint in_limit; // size before reallocation of buffer is required
-    int8 eof;          // user attempted to read past end of stream
-    // Note: 'out' is unrequired because data can be sent directly to the interface
-    //-----------------------------------------
-    stream_type type;
-
-    ptrszint index; // an index or pointer to the type's object
-};
-
 list *stream_handles = NULL;
 
 void stream_free(stream_struct *st) {
@@ -165,11 +129,6 @@ void stream_free(stream_struct *st) {
         free(st->in);
     list_remove(stream_handles, list_get_index(stream_handles, st));
 }
-
-void stream_update(stream_struct *stream);
-void stream_out(stream_struct *st, void *offset, ptrszint bytes);
-
-void connection_close(ptrszint i);
 
 RENDER_STATE_GLOBAL render_state;
 RENDER_STATE_DEST dest_render_state0;
@@ -3079,18 +3038,6 @@ void sub_end() {
     exit(0); //<-- should never happen
 }
 
-uint8 pu_dig[1024]; // digits (left justified)
-int32 pu_ndig;      // number of digits
-int32 pu_dp;        // decimal place modifier
-// note: if dp=0, the number is an integer and can be read as is
-//      if dp=1 the number is itself*10
-//      if dp=-1 the number is itself/10
-int32 pu_neg;
-uint8 pu_buf[1024];     // a buffer for preprocessing
-uint8 pu_exp_char = 69; //"E"
-
-#include "libqb-cpp/print-using.cpp"
-
 void sub_run_init() {
     // Reset ON KEY trapping
     // note: KEY bar F-key bindings are not affected
@@ -3210,8 +3157,6 @@ int32 draw_num_invalid;
 int32 draw_num_undefined;
 
 #include "libqb-cpp/draw.cpp"
-
-#include "libqb-cpp/network.cpp"
 
 int32 func__exit() {
     exit_blocked = 1;

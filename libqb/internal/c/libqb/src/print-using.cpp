@@ -1,3 +1,33 @@
+// PRINT USING: print_using writes one field of a format, and print_using_<type> give it a number's digits.
+// Generated code calls them (their declarations are in qbx.cpp).
+
+#include "libqb-common.h"
+
+#include "error_handle.h"
+#include "qbs.h"
+
+#include <cinttypes>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+// libqb.cpp's short names of the types (os.h), which this code is written with.
+using int32 = int32_t;
+using int64 = int64_t;
+using uint8 = uint8_t;
+using uint64 = uint64_t;
+
+uint8 pu_dig[1024]; // digits (left justified)
+int32 pu_ndig;      // number of digits
+int32 pu_dp;        // decimal place modifier
+// note: if dp=0, the number is an integer and can be read as is
+//      if dp=1 the number is itself*10
+//      if dp=-1 the number is itself/10
+int32 pu_neg;
+uint8 pu_buf[1024];     // a buffer for preprocessing
+uint8 pu_exp_char = 69; //"E"
+
 int32 print_using(qbs *f, int32 s2, qbs *dest, qbs *pu_str) {
     // type: 1=numeric, 2=string
     if (is_error_pending())

@@ -489,7 +489,7 @@ the suite's `known.linux.list`. Every line's reason SHALL start with one of: `ta
 
 #### Scenario: No Chrome
 - **WHEN** a window program is built for `--platform wasm` where `tools\wasm\browser.mjs --find-chrome` finds no
-  Chrome, as in the suites VM
+  Chrome or Edge
 - **THEN** it is built, then counted as SKIP with the runner's `BROWSER_SKIP` detail, not run and not a failure
 
 #### Scenario: A reason outside the set
@@ -501,14 +501,15 @@ the suite's `known.linux.list`. Every line's reason SHALL start with one of: `ta
 - **THEN** the run reports it as a new pass, as for the other known lists
 
 ### Requirement: The wasm slice list
-`tests\wasm\slice.list` SHALL name at most 25 programs of the corpus and verification suites that together
+`tests\wasm\slice.list` SHALL name at most 35 programs of the corpus and verification suites that together
 cover: printing numbers of each type, strings, a file read and written, standard input, `ON ERROR`, a run-time
-error's exit status, `TIMER` or `_LIMIT`, and `ON TIMER`. Every program on it SHALL pass with
-`--platform wasm`.
+error's exit status, `TIMER` or `_LIMIT`, `ON TIMER`, and window programs run in a page: graphics, images,
+fonts and keys. Every program on it SHALL pass with `--platform wasm`.
 
 #### Scenario: The list on the host
 - **WHEN** the list is run with `--platform wasm` on a Windows host with the SDK
-- **THEN** every program passes, and no window opens and no network port is opened
+- **THEN** every program passes, each window program in a headless browser; no window opens on the screen and
+  no network port is opened
 
 ### Requirement: The runner on macOS
 `run_legacy_tests.py` SHALL run its corpus, compile, upstream and verification suites on macOS with the new

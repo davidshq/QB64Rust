@@ -12,7 +12,7 @@ must open and read each of those files before it starts, since their rules hold 
 **The project's documents are in `docs\`**, all but `README.md` and this file. 
 
 A document named without a folder (`STATUS.md`, `DECISIONS.md`, `SOMEDAY.md`, …), here or anywhere in the repo, is the one in `docs\`
-or in one of its two folders: `docs\todo\` (`STATUS.md`, `TODO.md`, `TODO-HUMAN.md`, `SOMEDAY.md`, `UPSTREAM.md`,
+or in one of its two folders: `docs\todo\` (`STATUS.md`, `TODO.md`, `TODO-HUMAN.md`, `SOMEDAY.md`, `NOT-DOING.md`, `UPSTREAM.md`,
 `UPSTREAM-REVIEW.md`) and `docs\divergences\` (`DIVERGENCES-QB64PE.md`, `DIVERGENCES-QB45.md`).
 In the same way, `studies\` (as in `studies\00` or `studies\archive\31`) is `docs\studies\`.
 

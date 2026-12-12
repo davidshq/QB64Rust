@@ -381,30 +381,35 @@ class Cost(unittest.TestCase):
                 "doc",
                 "slice",
                 "reference",
+                # The reference cites lines of crates/.
+                "citations",
                 # It asks the built compiler for the toolchain, so it needs `build`.
                 "libqb-unit",
             },
         )
         self.assertIsNone(self.repo.planned()["slice"])
 
-    def test_a_reference_page_plans_only_the_reference_check(self):
-        """A reference page plans only the reference check."""
+    def test_a_reference_page_plans_only_the_reference_checks(self):
+        """A reference page plans only the reference check and the check of its citations."""
         self.repo.write("docs/reference/entries/left-str.md", "# LEFT$\n")
-        self.assertEqual(self.repo.planned(), {"reference": None})
+        self.assertEqual(self.repo.planned(), {"reference": None, "citations": None})
 
     def test_a_change_of_a_crates_tests_plans_no_build_no_lists_and_no_programs(self):
         """A change of a crates tests plans no build no lists and no programs."""
         self.repo.write("crates/sema/tests/it/symbols.rs", "#[test]\nfn t() {}\n")
         self.repo.write("crates/driver/tests/it/cli.rs", "#[test]\nfn t() {}\n")
+        # `citations` too, since the reference cites lines of crates' tests; it takes a few seconds.
         self.assertEqual(
-            set(self.repo.planned()), {"fmt", "clippy", "clippy-linux", "nextest", "doc"}
+            set(self.repo.planned()),
+            {"fmt", "clippy", "clippy-linux", "nextest", "doc", "citations"},
         )
 
     def test_a_change_of_inputs_rs_plans_lists(self):
         """A change of inputs rs plans lists."""
         self.repo.write("crates/driver/tests/it/inputs.rs", "#[test]\nfn t() {}\n")
         self.assertEqual(
-            set(self.repo.planned()), {"fmt", "clippy", "clippy-linux", "nextest", "lists", "doc"}
+            set(self.repo.planned()),
+            {"fmt", "clippy", "clippy-linux", "nextest", "lists", "doc", "citations"},
         )
 
     def test_a_libqb_change_with_builtins_plans_their_programs(self):
@@ -416,6 +421,7 @@ class Cost(unittest.TestCase):
             {
                 "nextest": None,
                 "libqb-unit": None,
+                "citations": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],
                 "verification": ["v3"],

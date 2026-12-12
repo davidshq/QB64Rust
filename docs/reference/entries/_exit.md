@@ -29,7 +29,7 @@ program.
 The value is a set of bits: 1 when the window's close button was clicked, or Alt+F4 pressed on Windows; 2 when
 Ctrl+Break was pressed; 3 when both happened. A call that gives a value other than 0 clears it, so the next call
 gives 0 until another request comes.
-<!-- src: read: libqb\internal\c\libqb.cpp:3216-3223; libqb\internal\c\libqb\src\keyboard.cpp:1528-1550; libqb\internal\c\libqb.cpp:4739-4742 -->
+<!-- src: read: libqb\internal\c\libqb.cpp:3161-3168; libqb\internal\c\libqb\src\keyboard.cpp:1528-1550; libqb\internal\c\libqb.cpp:4684-4687 -->
 
 ## Errors
 
