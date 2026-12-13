@@ -6,6 +6,15 @@ How an item is built and removed:
 - A small item needs no OpenSpec change (`AGENTS.md` working rule 11 says what "small" means and what a direct
   change still records). It is built directly, and its row is removed when it is built.
 
+- **Invalid UTF-8 with encoding 8 gives the same result on every platform (user, 2026-12-13, after 0.7.0).**
+  In a code page 437 program, `_UPRINTWIDTH("a" + CHR$(195), 8)` is 0 on Windows and 8 on Linux. QB64pe's
+  `ConvertUTF8` in `libqb\internal\c\libqb\include\unicode.h` calls `std::wstring_convert::from_bytes`: libc++
+  (llvm-mingw, Windows) throws on the lone lead byte at the end and the result is cleared, while libstdc++ (GCC,
+  Linux) returns the complete characters before it. By working rule 8, take one value: clear the result when
+  `converted()` is not the whole length, so every platform gives 0 as QB64pe's Windows recording does. Then a
+  `DIVERGENCES-QB64PE.md` row, and `v89_d2_uprintstring_cp437` leaves `tests\verification\known.linux.list`.
+  It changes a libqb header, so it waited for the release's `just merge` to end.
+
 - **Clean up libqb now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** libqb is
   edited directly since the OpenSpec change `own-libqb`. The cleanup is mechanical first: remove what cannot
   affect a program, and move code without changing it (user, 2026-12-10). `libqb.cpp` includes the 1 file
