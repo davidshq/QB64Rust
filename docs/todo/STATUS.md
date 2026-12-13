@@ -1,16 +1,14 @@
 # Status and next steps
 
-Updated 2026-12-13, on branch `utf8-strings`.
+Updated 2026-12-13, on branch `remove-qodana`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 41 (`c6cc1af8`, branch `modules`) is the last merge into `main`, released as 0.6.0 (tag
-`v0.6.0`): modules behind the `MODULES` extension, lists and maps behind `COLLECTIONS`, and calls of a SUB with
-parentheses behind `CALLPARENS`, which the edition `next` turns on. Branch `utf8-strings` follows it and brings
-release 0.7.0: UTF-8 strings with the standard module `Text`, chosen by the edition `next`; typed text as UTF-8;
+Pull request 42 (`bae2cc5a`, branch `utf8-strings`) is the last merge into `main`, released as 0.7.0 (tag
+`v0.7.0`): UTF-8 strings with the standard module `Text`, chosen by the edition `next`; typed text as UTF-8;
 the six topic guides; and libqb as this project's own code, split into units linked only where a program uses
 them and built in `build\`. No milestone is open.
 
@@ -27,9 +25,6 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **A program without a window links no window code: the OpenSpec change `console-without-window`**,
-  archived 2026-12-12 with one task open: the next `just merge` builds every console-only program against
-  the new link (task 5.2). Verify there: no program fails that passed before.
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
   functions. The lowest, beside the font stub `stub_font.cpp` (0%), are `screen-capture.cpp` (14.3% of lines),
@@ -44,14 +39,12 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   network code and `INPUT`. Nine link into every program: images, fonts, the image functions, the display,
   drawing, file `GET` and `PUT`, text output, files and `SCREEN`. Only `screen-capture.cpp`, with
   `_SCREENCLICK` and `_SCREENPRINT`, stays in `libqb-cpp\` (`TODO.md`).
-- **`libqb.cpp` is one object for every program: the OpenSpec change `libqb-flags-out`**, archived
-  2026-12-13 with one task open: the next `just merge` runs the suites in the VM (task 5.3), which includes
-  the icon, printer, screen image, `SUB _GL` and screen programs of steps 2 to 4. Verify there: no program
-  fails that passed before.
-- **libqb's objects are built in `libqb\build\`: the OpenSpec change `libqb-build-folder`**, archived
-  2026-12-13. One folder per
-  way of building (platform, the driver's flags, toolchain), so nothing is written among the sources. The
-  wasm and coverage builds no longer copy libqb's sources. The release's `just merge` is its large run.
+- **The window tests of libqb in the VM.** `tests\libqb\whole\icon_window` and `hardware_rendering_window`
+  pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
+  `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge.
+- **Timeouts in the VM during a merge.** `community` (120 s for one program's `-z`) and `libqb-unit` (120 s for
+  a build) time out on programs that take seconds alone, while WSL and the host run beside them. A different set
+  each run. The time limits or the merge's parallel steps need a look.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
   done. Left: the user's review and the archive.
@@ -67,23 +60,25 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Numbers at the last full runs
 
-Pull request 41 (2026-12-09): `just merge` at `5b8342d9`, with the whole suites in the suites VM. Three steps
-failed on one timeout each under parallel load, and each program or test passed alone: `v82_q2_locate_modes`,
-the community program `Demo_05_moving_over_fullscreen_animated_background.bas` and `unit_tests::a_timeout`.
+Pull request 42 (2026-12-13): `just merge` at `2c31b99f`, with the whole suites in the suites VM, then again at
+`93e4e69a` for its fixes. The release was made before the second run ended (user, 2026-12-13). Open at the
+release: `community` and `libqb-unit` timed out in the VM under parallel load (three community programs, each of
+which translates in 2 to 6 s alone on the host; the build of the `buffer` test). The window tests
+`icon_window` and `hardware_rendering_window` failed in the VM on their first run there, and were not run again.
 
 | Run | Result |
 |---|---|
-| Tests (nextest), fmt, clippy, doc | 1100 pass (189 skipped), clean |
-| CLI tests that build | 165 pass, 1 timeout that passes alone (in the VM, 1188 s); `format-rewrites` (1 test, on the host) 780 s |
+| Tests (nextest), fmt, clippy, doc | 1144 pass (204 skipped), clean |
+| CLI tests that build | 179 pass (in the VM, 578 s); `format-rewrites` (1 test, on the host) 996 s |
 | Full corpus | 520 pass, 7 known failures, none failing |
 | `slice.list` judged from it / without folding | 500 of 500 / 500 of 500 |
-| Full upstream | 401 pass, 3 known failures (`const/math_funcs` D-031, `noprompt-continue-fatal` D-052, `http/read_example`); `pass.list` 401 of 401 |
-| Full verification | 4603 pass, 57 known failures, none failing; `pass.list` 4593 of 4593 |
+| Full upstream | 401 pass, 3 known failures; `pass.list` 401 of 401 |
+| Full verification | 4657 pass, 55 known failures, none failing; `pass.list` 4647 of 4647 (52 min in the VM) |
 | qbasic / differential / call-site check | 143 of 143 / 65 of 65 / 2650 of 2650 equal |
-| Format corpus / language reference's examples | 1344 of 1344 / 344 of 344 |
-| Community programs | 4143 checked, 3224 pass (pass list 3225); 1 regression, a timeout that passes alone |
-| Built-ins, coverage of Civil War Strategy's scripts, sandbox | pass (375 of 390 built-ins run); 10 of 10; 23 of 23 |
-| Linux: tier 1 / corpus / upstream / verification | 1103 pass (160 ignored) / 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4566 pass, 70 known, 24 skipped |
+| Format corpus / language reference's examples | 1344 of 1344 / 348 of 348 |
+| Community programs | 4143 checked, 3224 and 3222 pass (pass list 3225); timeouts only, each passing alone |
+| Built-ins, sandbox | 376 of 390 built-ins run, `_MOUSEMOVE`'s row removed; pass (programs ended after 337 s) |
+| Linux: corpus / upstream / verification | 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4608 pass, 69 known, 33 skipped, and `v89_d2` known since |
 
 ## Known bugs
 
