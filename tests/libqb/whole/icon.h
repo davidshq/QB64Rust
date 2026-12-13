@@ -1,4 +1,4 @@
-// Tests of _ICON (sub__icon, libqb/internal/c/libqb.cpp) in a program without a window (icon.bas) and with one
+// Tests of _ICON (sub__icon, libqb/internal/c/libqb/src/icon.cpp) in a program without a window (icon.bas) and with one
 // (icon_window.bas): handles that are not images, a freed image, a text image, a 32-bit image, and a call made
 // while an error is pending. Without a window the statement does nothing. With one, 0 and -1 give the program's
 // own icon back; any other negative handle is read as an image, so one that is not (freed, or never made) is error

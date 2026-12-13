@@ -8,6 +8,24 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
    run will take (user, 2026-12-06). `just merge` needs no `just full` before it: it runs every step of `full`
    again, so the commit a merge tests gets `merge` alone (user, 2026-12-09). Read a run's output from its log;
    never start a run again to read it.
+   - **Large runs go once, at the end of a change, not at each step** (user, 2026-12-12).
+     - Within one OpenSpec change, or one branch's series of commits, a large run happens once, in the last
+       step. A large run means a whole suite, a run in the suites VM, or `check full`.
+     - A step is checked with fast checks aimed at what it changed: `cargo test -p`, the unit tests of the
+       code it touched, a CLI test, `llvm-nm`, a few named programs on the host where safe, and `just quick`
+       before handover.
+     - A large run comes earlier only when one of these holds:
+       1. The next step depends on a result that only that run can show.
+       2. The step changes what a program does, not just where code lives, and the fast checks cannot see
+          the change.
+       3. The user asks.
+     - When writing a change's tasks, put the large run only in the last group. Each earlier step's check
+       lists the fast checks.
+     - Before proposing a large run mid-change, say which of 1 to 3 holds. If none does, don't propose it.
+
+     *Why:* on 2026-12-12 Claude proposed a 24-minute verification run in the VM after step 3 of
+     `libqb-flags-out`, a move of unchanged code. Its unit tests and link tests had already passed, and step 5
+     ran `check full` anyway (user: "it feels silly to run it multiple times during a single spec").
    - **A failure that passes when run again alone, and did not crash, needs nothing** (user, 2026-12-08): the
      runner already forgives it, so listing or troubleshooting it only costs the user's time. Claude does not list
      it as flaky, propose troubleshooting it, or add it to a known list; it is reported in one line with the run's

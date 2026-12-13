@@ -3180,26 +3180,6 @@ run_exit:
     exit(99); //<--this line should never actually be executed
 }
 
-#ifdef DEPENDENCY_ICON
-void sub__icon(int32 handle_icon, int32 handle_window_icon, int32 passed) {
-    if (is_error_pending()) {
-        return;
-    }
-
-#    ifndef DEPENDENCY_CONSOLE_ONLY
-    if ((passed & 1) && (passed & 2)) {
-        GLUTEmu_WindowSetIcon(handle_icon, handle_window_icon);
-    } else if (passed & 1) {
-        GLUTEmu_WindowSetIcon(handle_icon, 0);
-    } else if (passed & 2) {
-        GLUTEmu_WindowSetIcon(0, handle_window_icon);
-    } else {
-        GLUTEmu_WindowSetIcon(0, 0);
-    }
-#    endif // DEPENDENCY_CONSOLE_ONLY
-} // sub__icon
-#endif // DEPENDENCY_ICON
-
 int32 func__autodisplay() {
     return QB_BOOL(autodisplay);
 }

@@ -1,6 +1,6 @@
-// Tests of _PRINTIMAGE (sub__printimage, libqb/internal/c/libqb-cpp/screen-capture.cpp): the printer code, built
-// with DEPENDENCY_PRINTER (printimage.bas), and the stub a program without LPRINT or _PRINTIMAGE links
-// (printimage_stub.bas). Only handles that are not images are passed: a valid one would open the default printer.
+// Tests of _PRINTIMAGE (sub__printimage): the printer code, libqb/internal/c/libqb/src/printimage.cpp, built
+// with DEPENDENCY_PRINTER (printimage.bas), and the stub printimage-stub.cpp, which a program without LPRINT or
+// _PRINTIMAGE links (printimage_stub.bas). Only handles that are not images are passed: a valid one would open the default printer.
 // Every value was recorded from qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a
 // header built with it.
 

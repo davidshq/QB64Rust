@@ -1,4 +1,4 @@
-// Tests of _SCREENIMAGE (func__screenimage, libqb/internal/c/libqb-cpp/screen-capture.cpp): the size of the image
+// Tests of _SCREENIMAGE (func__screenimage, libqb/internal/c/libqb/src/screenimage.cpp): the size of the image
 // it returns with and without coordinates, the clipping of coordinates outside the desktop, the destination left as
 // it was, and freeing the image. Sizes are written relative to the whole desktop's, W by H, so that they do not
 // depend on the screen the test runs on; the pixels are not compared. Every value was recorded from qb64pe.exe (the

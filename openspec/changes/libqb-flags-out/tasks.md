@@ -43,18 +43,15 @@ tests first, with values recorded from `qb64pe.exe`, and they pass before the mo
   desktop, freeing the handle) and `icon` (the error for a bad handle, in a console and a window program), each
   value recorded from `qb64pe.exe` (design D8). Add them to `tools\libqb\unit_tests.py`. Verify: `check
   libqb-unit` passes before any move; `check libqb-unit-coverage` reports what they run.
-- [ ] 3.2 Move `sub__printimage` into `libqb\src\printimage.cpp` and its stub into `printimage-stub.cpp`,
+- [x] 3.2 Move `sub__printimage` into `libqb\src\printimage.cpp` and its stub into `printimage-stub.cpp`,
   `func__screenimage` into `libqb\src\screenimage.cpp`, and `sub__icon` into `libqb\src\icon.cpp`, their code
   unchanged with includes in front (design D4). Link them in `build.mk` by `DEP_PRINTER`, `DEP_SCREENIMAGE` and
   `DEP_ICON`. Add `GLUTEmu_WindowSetIcon`, doing nothing, to `qb64rust-glut-console.cpp`, and drop
   `sub__icon`'s `#ifndef DEPENDENCY_CONSOLE_ONLY`. Verify: the tests of 3.1 pass and run the same lines
   (`check libqb-unit-coverage`); a `PRINT "hi"` program links none of the three objects and the printer stub
-  (`llvm-nm`); the icon programs `v26_x78_icon_three`, `v26_x79_icon_string`, `v26_x97_screenicon_arg`,
-  `v29_e16_not_an_icon`, `v29_e26_with_icon_statement`, `v40_f_with_icon`, `v47_e01_icon_root`,
-  `v76_b1_icon_freed` and `v76_b2_icon_screenhide`, and the printer and screen image programs
-  `v30_x13_lprint_forms`, `v31_x01_accepted`, `v31_x81` to `v31_x84`, `v61_m_lprint`, `v61_m_lpos`,
-  `v82_a1_windows_words_console` and `v82_a2_windows_words_window`, pass in the suites VM.
-- [ ] 3.3 Run `shift_citations.py`, and edit `docs\reference\entries\_printimage.md`, `_screenimage.md` and
+  (`llvm-nm`). The icon, printer and screen image programs run in 5.3 (`docs\rules\testing.md`, large runs
+  at the end of a change).
+- [x] 3.3 Run `shift_citations.py`, and edit `docs\reference\entries\_printimage.md`, `_screenimage.md` and
   `lprint.md` to cite the new files. Write the spec scenarios "LPRINT without a printer part" and "Parts
   reached only from a program's own words" into tests: a CLI test in `crates\driver\tests\it\cli.rs` that builds
   the two programs and reads their links. Record the step in `DECISIONS.md` and update `TODO.md`. Verify: the
@@ -69,8 +66,8 @@ tests first, with values recorded from `qb64pe.exe`, and they pass before the mo
   `libqb\src\hardware-rendering.cpp`, code unchanged, with what they share with `libqb.cpp` in a header of
   `libqb\include\` (design D2). Build it twice in `build.mk`, as `network.cpp` is, chosen by
   `DEP_CONSOLE_ONLY`. Add both objects to `tools\libqb\unit_tests.py`'s list of files. Verify: the tests of 4.1
-  and `glut_console` pass and run the same lines; `libqb.cpp` no longer includes `libqb-cpp\hardware-rendering.cpp`;
-  the corpus's screen programs pass (`check slice`).
+  and `glut_console` pass and run the same lines; `libqb.cpp` no longer includes `libqb-cpp\hardware-rendering.cpp`.
+  The corpus's screen programs run in 5.3.
 - [ ] 4.3 Run `shift_citations.py`, edit `_displayorder.md` and `_glrender.md` to cite the new file, and
   record the step in `DECISIONS.md`. Verify: `check reference` and `check citations` pass.
 
@@ -87,8 +84,9 @@ tests first, with values recorded from `qb64pe.exe`, and they pass before the mo
   `PRINT "hi"` program and then a window program with `SUB _GL`, `LPRINT`, `_ICON`, `_SCREENIMAGE` and
   `_DEVICES` compiles `libqb.cpp` once (the spec scenario "Two programs with different features", as a CLI test).
 - [ ] 5.3 Run the verification families, the corpus and the upstream suite in the suites VM (`check full`
-  in a worktree of the commit). Say how long it will take before starting it. Verify: no program fails that
-  passed before.
+  in a worktree of the commit). Say how long it will take before starting it. This is the change's one large
+  run: it also stands for the program checks of 3.2 (the icon, printer and screen image programs) and 4.2 (the
+  corpus's screen programs). Verify: no program fails that passed before.
 - [ ] 5.4 Merge the delta spec into `openspec\specs\compiler\pipeline\spec.md`, record the change in
   `DECISIONS.md`, update the libqb item of `TODO.md` (item 5 done; `libqb-cpp\` keeps `screen-capture.cpp` with
   `_SCREENCLICK` and `_SCREENPRINT`, design D7) and `STATUS.md`'s "Next". Verify: `openspec validate

@@ -83,6 +83,9 @@ const qb64rust_console_process console_process;
 // Only the window's close button calls it.
 void GLUTEmu_WindowSetShouldClose(bool) {}
 
+// _ICON (icon.cpp) calls it. No window has an icon to set, so nothing is done, as QB64pe's console build did.
+void GLUTEmu_WindowSetIcon(int32_t, int32_t) {}
+
 // No window, so never focused.
 bool GLUTEmu_WindowIsFocused() {
     return false;

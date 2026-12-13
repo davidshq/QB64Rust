@@ -22,11 +22,12 @@ How an item is built and removed:
   handle and stream records it shares with `libqb.cpp`). `input.cpp` has a flag too, as has `shell.cpp`
   (2026-12-12). Nine more are units every program links
   (2026-12-12): `images.cpp`, `fonts.cpp`, `image-api.cpp`, `display.cpp`, `drawing.cpp`,
-  `file-get-put.cpp`, `text-output.cpp`, `files.cpp` and `screen.cpp`. `hardware-rendering.cpp`
-  and `screen-capture.cpp` stay in `libqb-cpp\`: they test the program's flags (`QB64_GUI`,
-  `DEPENDENCY_GL`, `DEPENDENCY_SCREENIMAGE`, `DEPENDENCY_PRINTER`), and an object of `libqb\src\` is built
-  once for every program. They can move only as one object per set of flags, or once the flags are out of
-  them (below). Reference pages cite lines of libqb's files
+  `file-get-put.cpp`, `text-output.cpp`, `files.cpp` and `screen.cpp`. `_SCREENIMAGE` and `_ICON` are
+  units linked only where used (`screenimage.cpp`, `icon.cpp`), and `_PRINTIMAGE` is `printimage.cpp` or
+  `printimage-stub.cpp`, chosen by `DEP_PRINTER` (2026-12-12, OpenSpec change `libqb-flags-out`).
+  `screen-capture.cpp` stays in `libqb-cpp\` with `_SCREENCLICK` and `_SCREENPRINT`, which test no flag.
+  `hardware-rendering.cpp` stays there too: it tests the program's flags (`QB64_GUI`), and an object of
+  `libqb\src\` is built once for every program. It moves in the same change, as one source built two ways. Reference pages cite lines of libqb's files
   (`read: libqb\internal\c\libqb.cpp:454-473`), so after a move that adds or removes lines of a cited file,
   run `tools\reference\shift_citations.py` before the commit: it compares with `HEAD` and moves the
   citations by the lines that changed above them (written at the user's request, 2026-12-11). A file not

@@ -185,6 +185,43 @@ fn a_window_program_links_glfw() {
     assert!(names_glfw(&sym), "a window program's symbols name no GLFW function");
 }
 
+/// Whether the symbol file `sym` holds `name`.
+#[cfg(windows)]
+fn names(sym: &[u8], name: &str) -> bool {
+    sym.windows(name.len()).any(|w| w == name.as_bytes())
+}
+
+/// A program without `LPRINT`, `_PRINTIMAGE`, `_SCREENIMAGE` and `_ICON` links the printer's stub
+/// (`printimage-stub.o`) and neither the printer code nor the screen image and icon objects (spec
+/// `compiler/pipeline`, scenarios "LPRINT without a printer part" and "Parts reached only from a program's own
+/// words"; OpenSpec change `libqb-flags-out`, design D4).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_program_without_the_words_links_no_printer_screen_image_or_icon() {
+    let sym = kept_symbols("no-printer-link", "PRINT \"hi\"\nSYSTEM\n");
+    assert!(names(&sym, "sub__printimage"), "the printer's stub is not linked");
+    assert!(!names(&sym, "GetDefaultPrinterA"), "the printer code is linked");
+    assert!(!names(&sym, "func__screenimage"), "the screen image object is linked");
+    assert!(!names(&sym, "sub__icon"), "the icon object is linked");
+}
+
+/// A program with `LPRINT`, `_SCREENIMAGE` and `_ICON` links the printer code and the screen image and icon
+/// objects: the counterpart of the test above, which shows its symbol names are the right ones.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_program_with_the_words_links_the_printer_screen_image_and_icon() {
+    let source = "IF 0 THEN LPRINT \"x\"\nIF 0 THEN i& = _SCREENIMAGE\nIF 0 THEN _ICON\nSYSTEM\n";
+    let sym = kept_symbols("printer-link", source);
+    assert!(names(&sym, "GetDefaultPrinterA"), "the printer code is not linked");
+    assert!(
+        names(&sym, "func__screenimage"),
+        "the screen image object is not linked"
+    );
+    assert!(names(&sym, "sub__icon"), "the icon object is not linked");
+}
+
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn compile_suites_settings() {

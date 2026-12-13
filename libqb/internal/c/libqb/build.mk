@@ -39,6 +39,12 @@ libqb-objs-$(DEP_ENVIRON) += $(PATH_LIBQB)/src/environ.o
 libqb-objs-$(DEP_SHELL) += $(PATH_LIBQB)/src/shell.o
 # Console INPUT and LINE INPUT, and RANDOMIZE without a seed, which asks for one.
 libqb-objs-$(DEP_INPUT) += $(PATH_LIBQB)/src/input.o
+# _SCREENIMAGE and _ICON, which only generated code calls, and _PRINTIMAGE, which LPRINT calls in every program:
+# the printer with DEP_PRINTER, a stub that does nothing without it (QB64Rust, OpenSpec change libqb-flags-out).
+libqb-objs-$(DEP_SCREENIMAGE) += $(PATH_LIBQB)/src/screenimage.o
+libqb-objs-$(DEP_ICON) += $(PATH_LIBQB)/src/icon.o
+libqb-objs-$(DEP_PRINTER) += $(PATH_LIBQB)/src/printimage.o
+libqb-objs-y$(DEP_PRINTER) += $(PATH_LIBQB)/src/printimage-stub.o
 # _PUTIMAGE, which the printer's _PRINTIMAGE calls too.
 ifneq ($(filter y,$(DEP_PUTIMAGE) $(DEP_PRINTER)),)
 libqb-objs-y += $(PATH_LIBQB)/src/putimage.o
