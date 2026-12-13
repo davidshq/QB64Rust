@@ -3334,7 +3334,7 @@ mod tests {
 
     /// The device-input part stands after `DEP_FONT=y` and before `DEP_ZLIB=y`, as the old compiler orders them
     /// (`qb64pe.bas` 13714; design D4 of `m4-devices-continue-paths`). Its build of `console_only/devices` links
-    /// the same libqb variant (`libqb_make_010001.o`) and `game_controller.a`.
+    /// `game_controller.a`.
     #[test]
     fn make_flags_of_the_device_input_part() {
         use qb64rust_ir::RuntimePart::{DataProcessing, DeviceInput, Font};

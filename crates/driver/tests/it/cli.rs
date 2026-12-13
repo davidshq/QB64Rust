@@ -222,6 +222,36 @@ fn a_program_with_the_words_links_the_printer_screen_image_and_icon() {
     assert!(names(&sym, "sub__icon"), "the icon object is not linked");
 }
 
+/// A console program and then a window program with every feature that once named a variant of `libqb.cpp`'s object
+/// take the same object, `libqb_make.o`, and the second build does not compile it again (spec `compiler/pipeline`,
+/// scenario "Two programs with different features"; OpenSpec change `libqb-flags-out`, design D1).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn programs_with_different_features_take_one_libqb_object() {
+    let libqb = qb64rust_driver::build::find_libqb(None).expect("the copy of libqb");
+    let object = libqb.join("internal/c/libqb_make.o");
+    let built = || {
+        std::fs::metadata(&object)
+            .and_then(|m| m.modified())
+            .expect("libqb.cpp's object")
+    };
+    kept_symbols("one-object-console", "$CONSOLE:ONLY\nPRINT \"hi\"\n");
+    let first = built();
+    let source = "IF 0 THEN LPRINT \"x\"\nIF 0 THEN i& = _SCREENIMAGE\nIF 0 THEN _ICON\nd& = _DEVICES\nSYSTEM\n\
+                  SUB _GL\nEND SUB\n";
+    let sym = kept_symbols("one-object-window", source);
+    assert!(
+        names(&sym, "GetDefaultPrinterA"),
+        "the window program does not link the printer code"
+    );
+    assert!(
+        names(&sym, "QB64_GAMEPAD_INIT"),
+        "the window program does not link the game controller"
+    );
+    assert_eq!(built(), first, "the second build compiled libqb.cpp again");
+}
+
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn compile_suites_settings() {

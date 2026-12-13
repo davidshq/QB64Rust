@@ -39,8 +39,9 @@ How an item is built and removed:
   `DEP_COLORS`, `DEP_HEX_OCT_BIN`, `DEP_SHELL`, `DEP_INPUT` and eight more, as `DEP_SOCKETS`), so
   that a change to it leaves the other programs' pass keys as they were. The move and the flag are made in
   one change, so that the pass keys change once (user, 2026-12-12). A file gets a flag only
-  where nothing every program links calls it: search libqb for callers of each of its functions. Then move the 30 lines that test a `DEPENDENCY_*` flag out of the rest, so that most of libqb
-  is built once and not per program's flags. After that: the 892 `static` locals,
+  where nothing every program links calls it: search libqb for callers of each of its functions. `libqb.cpp`
+  is one object for every program, `libqb_make.o`, and tests no flag (2026-12-12, `libqb-flags-out`); the
+  `check` step `libqb-flags-out` fails if a test of a `DEPENDENCY_*` macro comes back. Next: the 892 `static` locals,
   the 628 `goto`s and the shared globals of `studies\03` §9.2. Check each step with `tools\libqb\same.py` (and `--linux` for code under
   a platform's `#ifdef`): a pure move needs no program runs. Do moves in batches of about five to ten, with one
   `just quick` per batch (user, 2026-12-09). A move into a new `.cpp` is never a pure move, since the order of

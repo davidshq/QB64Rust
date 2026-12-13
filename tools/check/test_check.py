@@ -383,8 +383,9 @@ class Cost(unittest.TestCase):
                 "reference",
                 # The reference cites lines of crates/.
                 "citations",
-                # It asks the built compiler for the toolchain, so it needs `build`.
+                # They ask the built compiler for the toolchain, so they need `build`.
                 "libqb-unit",
+                "libqb-flags-out",
             },
         )
         self.assertIsNone(self.repo.planned()["slice"])
@@ -421,6 +422,7 @@ class Cost(unittest.TestCase):
             {
                 "nextest": None,
                 "libqb-unit": None,
+                "libqb-flags-out": None,
                 "citations": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],

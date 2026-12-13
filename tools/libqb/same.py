@@ -14,8 +14,18 @@ units than need it, never fewer. `qbx.cpp` is preprocessed with the generated fi
 tests/corpus/slice/s01_literals.bas.
 
 Prints "same", or each unit that differs with its first differing line. Exit status 0 for same, 1 for different,
-2 for an error (no toolchain, a unit that does not preprocess). A check by hand while working; neither `check` nor
-the pass cache uses it.
+2 for an error (no toolchain, a unit that does not preprocess). This mode is a check by hand while working; neither
+`check` nor the pass cache uses it.
+
+    python tools/libqb/same.py --flags-out [--toolchain <folder>] [--qb64 <exe>]
+
+Whether `libqb.cpp`, one object for every program, depends on a program's flags (OpenSpec change libqb-flags-out,
+design D1). It preprocesses the working tree's `libqb.cpp` with every flag of FEATURES and DEP_CONSOLE_ONLY, and
+with none, each time with the `-DDEPENDENCY_` macros that the Makefile's CXXFLAGS hold for those flags, and with
+`QB64_GUI` defined in both (GUI_PINNED). Only the text of libqb's own files is compared, by the line markers:
+system headers, such as the `winspool.h` that `common.h` includes for DEPENDENCY_PRINTER, are left out. Prints
+"same", or the file and line of the first difference; an error when either text holds no line of libqb's own
+files. The `check` step `libqb-flags-out` runs this mode.
 """
 
 import argparse
@@ -63,6 +73,17 @@ FEATURES = [
     "DEP_SHELL=y",
     "DEP_INPUT=y",
 ]
+# --flags-out: the flags of the variants libqb.cpp's object had, all on, DEP_CONSOLE_ONLY too.
+FLAGS_ON = [*FEATURES, "DEP_CONSOLE_ONLY=y"]
+# With every flag, QB64_GUI is still defined as common.h defines it without DEPENDENCY_CONSOLE_ONLY, as libqb.cpp's
+# one object is built. Otherwise common.h's own choice (GLAD and GL, windows.h, `int64`) would differ, which is no
+# test in libqb.cpp; a test of DEPENDENCY_CONSOLE_ONLY anywhere else is still found.
+GUI_PINNED = "-DQB64_GUI="
+# Asks make for the command of libqb.cpp's object, and prints the DEPENDENCY_ macros of CXXFLAGS.
+FLAGS_MK = (
+    "$(info qb64rust-flags $(filter -DDEPENDENCY_%,$(CXXFLAGS)))\nqb64rust-flags-out: $(QBLIB)\n"
+)
+LINE_MARKER = re.compile(r'^#\s*(\d+)\s+"((?:[^"\\]|\\.)*)"')
 FIXED = ["-E", "-P", "-D__LINE__=0", '-D__FILE__="libqb"', "-Wno-builtin-macro-redefined"]
 SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".m", ".mm")
 INCLUDE = re.compile(rb'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.MULTILINE)
@@ -179,8 +200,13 @@ def commands(
     )
     if out.returncode != 0:
         raise Failed(f"make -n in {tree}: {out.stdout}{out.stderr}".strip())
+    return units_of(out.stdout, tree, build)
+
+
+def units_of(text: str, tree: Path, build: Path) -> dict[str, list[str]]:
+    """The compile commands of `make -n` output, by unit (see `commands`)."""
     units = {}
-    for line in out.stdout.splitlines():
+    for line in text.splitlines():
         words = [w.strip('"') for w in shlex.split(line, posix=False)]
         if "-c" not in words or "-o" not in words:
             continue
@@ -197,6 +223,90 @@ def commands(
             cmd.append(f"-I{(tree / 'internal' / 'c').as_posix()}")
         units[unit] = cmd
     return units
+
+
+def libqb_command(make: list[str], tree: Path, features: list[str], work: Path) -> list[str]:
+    """The command of `libqb.cpp`'s object for a program with `features`, with that program's DEPENDENCY_ macros
+    put in: the command from `make -n -B`, its own DEPENDENCY_ macros (if any) replaced by those of CXXFLAGS."""
+    mk = work / "flags.mk"
+    mk.write_text(FLAGS_MK)
+    build = work / "flags-program"
+    out = subprocess.run(
+        [
+            *make[:1],
+            "-n",
+            "-B",
+            "-C",
+            str(tree),
+            *make[1:],
+            *features,
+            f"EXE={(build / 'program.exe').as_posix()}",
+            f"QB_QBX_SRC={(build / 'c' / 'qbx.cpp').as_posix()}",
+            f"PATH_INTERNAL_TEMP={(build / 'temp').as_posix()}",
+            "-f",
+            "Makefile",
+            "-f",
+            mk.as_posix(),
+            "qb64rust-flags-out",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if out.returncode != 0:
+        raise Failed(f"make -n in {tree}: {out.stdout}{out.stderr}".strip())
+    flags = next(
+        (line.split()[1:] for line in out.stdout.splitlines() if line.startswith("qb64rust-flags")),
+        None,
+    )
+    cmd = units_of(out.stdout, tree, build).get("internal/c/libqb.cpp")
+    if flags is None or cmd is None:
+        raise Failed(f"make -n in {tree} named no command for libqb.cpp:\n{out.stdout}".strip())
+    return [w for w in cmd if not w.startswith("-DDEPENDENCY_")] + flags
+
+
+def own_lines(text: str, tree: Path) -> list[tuple[str, int, str]]:
+    """The non-blank lines of preprocessed text that come from files of libqb's `tree`, not system headers, as
+    (file relative to the tree, line, text), read from the line markers."""
+    root = tree.resolve()
+    lines = []
+    name, number, own = "", 0, False
+    for line in text.splitlines():
+        if m := LINE_MARKER.match(line):
+            path = Path(re.sub(r"\\(.)", r"\1", m.group(2)))
+            path = (path if path.is_absolute() else tree / path).resolve()
+            own = root in path.parents
+            name = path.relative_to(root).as_posix() if own else ""
+            number = int(m.group(1))
+            continue
+        if own and line.strip():
+            lines.append((name, number, line.rstrip()))
+        number += 1
+    return lines
+
+
+def flags_out(tree: Path, make: list[str], work: Path) -> str | None:
+    """Where `libqb.cpp`'s text first differs between every flag and none, as `<file>:<line>: …`; None when it is
+    the same."""
+    texts = []
+    for label, features, extra in (("on", FLAGS_ON, [GUI_PINNED]), ("off", [], [])):
+        out = work / f"libqb-flags-{label}.i"
+        cmd = libqb_command(make, tree, features, work) + extra
+        run = subprocess.run([*cmd, "-E", "-o", str(out)], cwd=tree, capture_output=True, text=True)
+        if run.returncode != 0:
+            raise Failed(f"preprocessing in {tree}: {' '.join(cmd)}\n{run.stderr.strip()}")
+        texts.append(own_lines(out.read_text(encoding="utf-8", errors="replace"), tree))
+    on, off = texts
+    if not on or not off:
+        # No line markers matched the tree: comparing nothing would pass.
+        raise Failed(f"preprocessing in {tree}: no line of libqb's own files in the text")
+    for a, b in zip(on, off):
+        if a != b:
+            return f"{a[0]}:{a[1]}: with every flag {a[2][:120]!r}, with none {b[0]}:{b[1]} {b[2][:120]!r}"
+    if len(on) == len(off):
+        return None
+    longer, label = (on, "every flag") if len(on) > len(off) else (off, "none")
+    name, number, line = longer[min(len(on), len(off))]
+    return f"{name}:{number}: only with {label}: {line[:120]!r}"
 
 
 def unit_name(source: str, tree: Path, build: Path) -> str:
@@ -371,6 +481,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--git", type=Path, help="the repository git reads (default: the tree's own)"
     )
+    parser.add_argument(
+        "--flags-out",
+        action="store_true",
+        help="check instead that libqb.cpp's text is the same with every program flag and with none",
+    )
     parser.add_argument("--repo", type=Path, default=REPO, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.linux:
@@ -388,6 +503,12 @@ def main(argv: list[str] | None = None) -> int:
             )
         make = make_args(args.toolchain or toolchain_folder(qb64))
         work.mkdir(parents=True, exist_ok=True)
+        if args.flags_out:
+            difference = flags_out(args.repo / "libqb", make, work)
+            print(
+                f"libqb.cpp depends on the program's flags: {difference}" if difference else "same"
+            )
+            return 1 if difference else 0
         git_dir = args.git or args.repo
         base = base_tree(git_dir, args.base, work)
         temp = program_temp(qb64, work)

@@ -41,8 +41,12 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   each after its tests in `tests\libqb\whole\`. Eight have a flag and link only into the programs that use them:
   the x86 emulator, `PRINT USING`, `DRAW`, graphics `GET` and `PUT`, `_PUTIMAGE`, the color functions, the
   network code and `INPUT`. Nine link into every program: images, fonts, the image functions, the display,
-  drawing, file `GET` and `PUT`, text output, files and `SCREEN`. `hardware-rendering.cpp` and
-  `screen-capture.cpp` stay in `libqb-cpp\`, since they test the program's flags (`TODO.md`).
+  drawing, file `GET` and `PUT`, text output, files and `SCREEN`. Only `screen-capture.cpp`, with
+  `_SCREENCLICK` and `_SCREENPRINT`, stays in `libqb-cpp\` (`TODO.md`).
+- **`libqb.cpp` is one object for every program: the OpenSpec change `libqb-flags-out`**, archived
+  2026-12-13 with one task open: the next `just merge` runs the suites in the VM (task 5.3), which includes
+  the icon, printer, screen image, `SUB _GL` and screen programs of steps 2 to 4. Verify there: no program
+  fails that passed before.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
   done. Left: the user's review and the archive.

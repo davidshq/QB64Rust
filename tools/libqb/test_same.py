@@ -102,7 +102,7 @@ class Same(unittest.TestCase):
         self.assertIn(old, text)
         p.write_text(text.replace(old, new))
 
-    def run_same(self, toolchain: Path = CLONE_TOOLCHAIN) -> tuple[int, str]:
+    def run_same(self, toolchain: Path = CLONE_TOOLCHAIN, *extra: str) -> tuple[int, str]:
         """same.py's exit status and output on the test's repository."""
         out = []
         with (
@@ -112,9 +112,44 @@ class Same(unittest.TestCase):
             ),
         ):
             status = same.main(
-                ["--repo", str(self.repo), "--toolchain", str(toolchain), "--qb64", sys.executable]
+                [
+                    "--repo",
+                    str(self.repo),
+                    "--toolchain",
+                    str(toolchain),
+                    "--qb64",
+                    sys.executable,
+                    *extra,
+                ]
             )
         return status, "\n".join(out)
+
+    def test_flags_out_without_a_flag_test_is_same(self):
+        """--flags-out: libqb.cpp that tests no DEPENDENCY_ macro is the same with every flag and with none, though
+        the Makefile gives it -DDEPENDENCY_GL with DEP_GL."""
+        self.assertEqual(self.run_same(CLONE_TOOLCHAIN, "--flags-out"), (0, "same"))
+
+    def test_flags_out_names_the_line_of_a_flag_test(self):
+        """--flags-out: a test of DEPENDENCY_GL added to libqb.cpp fails, naming the file and the line of the code
+        it keeps (the spec scenario "A flag tested again")."""
+        self.edit(
+            "libqb/internal/c/libqb.cpp",
+            "int k() { return 5; }\n",
+            "int k() { return 5; }\n#ifdef DEPENDENCY_GL\nint gl() { return 1; }\n#endif\n",
+        )
+        status, out = self.run_same(CLONE_TOOLCHAIN, "--flags-out")
+        self.assertEqual(status, 1)
+        self.assertIn("internal/c/libqb.cpp:7: only with every flag: 'int gl() { return 1; }'", out)
+
+    def test_flags_out_ignores_the_flags_in_a_system_header_choice(self):
+        """--flags-out: common.h may include a system header by a flag (as winspool.h by DEPENDENCY_PRINTER): only
+        libqb's own text is compared."""
+        self.edit(
+            "libqb/internal/c/common.h",
+            "// common\n",
+            "// common\n#ifdef DEPENDENCY_GL\n#include <stddef.h>\n#endif\n",
+        )
+        self.assertEqual(self.run_same(CLONE_TOOLCHAIN, "--flags-out"), (0, "same"))
 
     def test_nothing_changed_is_same(self):
         """The tree as committed is the same."""

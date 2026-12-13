@@ -336,20 +336,18 @@ include $(PATH_INTERNAL_C)/parts/os/clipboard/build.mk
 
 .PHONY: all clean
 
-QBLIB_NAME := libqb_make_
+# QB64Rust: libqb.cpp is one object for every program (OpenSpec change libqb-flags-out, design D1), not one per
+# set of six flags (libqb_make_<digits>.o): its rule below takes the DEPENDENCY_ macros out of its command, and the
+# check step libqb-flags-out (tools/libqb/same.py --flags-out) fails if its text depends on them. The flags below
+# still reach qbx.cpp and the objects of libqb/src. The wildcard also cleans the old variants.
+QBLIB_NAME := libqb_make
 
 CLEAN_LIST += $(wildcard $(PATH_INTERNAL_C)/$(QBLIB_NAME)*.o)
 
 ifneq ($(filter y,$(DEP_GL)),)
 	CXXFLAGS += -DDEPENDENCY_GL
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
-else
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
-# QB64Rust: DEPENDENCY_IMAGE_CODEC and DEPENDENCY_SOCKETS name no variant of libqb.cpp's object, since nothing
-# libqb.cpp compiles tests them (the image codecs are in image.a, the network code in network.o). libqb.cpp must not
-# test them again: its object is built once per name, so a test would take the flag of the first program built.
 ifneq ($(filter y,$(DEP_SCREENIMAGE) $(DEP_IMAGE_CODEC)),)
 	CXXFLAGS += -DDEPENDENCY_IMAGE_CODEC
 
@@ -358,9 +356,6 @@ endif
 
 ifneq ($(filter y,$(DEP_CONSOLE_ONLY)),)
 	CXXFLAGS += -DDEPENDENCY_CONSOLE_ONLY
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
-else
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_SOCKETS)),)
@@ -371,18 +366,14 @@ endif
 
 ifneq ($(filter y,$(DEP_PRINTER)),)
 	CXXFLAGS += -DDEPENDENCY_PRINTER
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 else
 	CXXFLAGS += -DDEPENDENCY_NO_PRINTER
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_ICON_RC) $(DEP_ICON)),)
 	CXXFLAGS += -DDEPENDENCY_ICON
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 else
 	CXXFLAGS += -DDEPENDENCY_NO_ICON
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_ICON_RC)),)
@@ -393,12 +384,10 @@ endif
 
 ifneq ($(filter y,$(DEP_SCREENIMAGE)),)
 	CXXFLAGS += -DDEPENDENCY_SCREENIMAGE
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 
 	LICENSE_IN_USE += clip
 else
 	CXXFLAGS += -DDEPENDENCY_NO_SCREENIMAGE
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_FONT)),)
@@ -417,13 +406,9 @@ ifneq ($(filter y,$(DEP_DEVICEINPUT)),)
 		CXXLIBS += -lxinput -ldinput8 -ldxguid -lwbemuuid -loleaut32
 	endif
 
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
-
 	LICENSE_IN_USE += libstem_gamepad
 else
 	EXE_LIBS += $(QB_DEVICE_INPUT_STUB_OBJS)
-
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_AUDIO_MINIAUDIO)),)
@@ -513,7 +498,7 @@ QBLIB := $(PATH_INTERNAL_C)/$(QBLIB_NAME).o
 # It and the network code share the records of connections.h in the same way, and it and the hardware renderer
 # the state of qb64rust-hardware-rendering.h.
 $(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h $(PATH_LIBQB)/include/connections.h $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h
-	$(CXX) $(CXXFLAGS) $< -c -o $@
+	$(CXX) $(filter-out -DDEPENDENCY_%,$(CXXFLAGS)) $< -c -o $@
 
 $(PATH_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
 $(PATH_LIBQB)/src/network.o $(PATH_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h

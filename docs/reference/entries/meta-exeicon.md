@@ -38,7 +38,7 @@ the program writes it: "the file `./nothere.ico` of `$EXEICON` is not found" (`D
 On Linux the program compiles and runs, but the icon is not used. libqb's `Makefile` links the icon into the
 executable only on Windows, and the window shows QB64pe's default icon. So a file that is no icon is not an error
 there. QB64pe's Linux build does the same.
-<!-- src: verification\v29_e16_not_an_icon; read: libqb\Makefile:387-391; read: libqb\internal\c\libqb\src\glut-emu.cpp:2072-2076 -->
+<!-- src: verification\v29_e16_not_an_icon; read: libqb\Makefile:378-382; read: libqb\internal\c\libqb\src\glut-emu.cpp:2072-2076 -->
 
 ## Availability
 

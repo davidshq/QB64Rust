@@ -67,7 +67,13 @@ defaults: `QB64_GUI` on, and `DEPENDENCY_PRINTER`, `DEPENDENCY_ICON`, `DEPENDENC
 `FEATURES` and once with none, and fails if the two outputs differ. A `DEPENDENCY_` test added later then
 makes `just quick` fail: a new `check` step runs the mode whenever `libqb.cpp` or a header it includes
 changes. The spec scenario "A flag tested again" asks the check to name the file and
-line: the mode prints the first differing line of the preprocessed text with the `#line` marker before it.
+line: the mode keeps the line markers and prints the file and line of the first difference.
+
+"Every flag" includes `DEP_CONSOLE_ONLY`, but with `QB64_GUI` defined on the command line, as `common.h` defines it
+for the one object. Without that, `common.h`'s own choice of headers (GLAD and GL, `windows.h`, and the `int64`
+macro, which changes every use of it) would make the texts differ, though `libqb.cpp` tests nothing. Only the
+text of libqb's own files is compared: system headers that `common.h` chooses by a flag, such as `winspool.h`,
+are left out.
 
 *Alternative:* keep the digits and only stop testing the flags. Then nothing stops a new test from coming
 back, and the variants stay. Rejected.

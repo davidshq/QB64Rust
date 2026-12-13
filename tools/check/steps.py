@@ -361,6 +361,17 @@ STEPS: tuple[Step, ...] = (
         external=("toolchain",),
         vm=True,
     ),
+    # libqb.cpp is one object for every program, so its text must not depend on a program's flags: same.py
+    # preprocesses it with every flag and with none (OpenSpec change libqb-flags-out, design D1). A few seconds; the
+    # compiler only names the toolchain. Its inputs are all of libqb, since libqb.cpp includes headers across it.
+    Step(
+        "libqb-flags-out",
+        QUICK,
+        ("python", "tools/libqb/same.py", "--flags-out", "--qb64", EXE),
+        BUILT + LIBQB + ("tools/libqb/same.py",),
+        needs=("build",),
+        external=("toolchain",),
+    ),
     # Ruff's lint and format check of the repository's Python, at a pinned version, so that a new release with new
     # default rules does not fail a run by itself. `uvx` fetches that version once and keeps it in uv's cache.
     Step(
