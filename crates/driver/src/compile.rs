@@ -38,8 +38,8 @@ pub struct CompileOptions {
     pub include_root: PathBuf,
     pub keep_build: bool,
     pub coverage: bool,
-    /// `--libqb-coverage`: built in the coverage tree of libqb with clang's coverage (OpenSpec change
-    /// `libqb-coverage`, design D2). Windows only.
+    /// `--libqb-coverage`: built with clang's coverage, libqb into a folder of objects of its own (OpenSpec change
+    /// `libqb-coverage`, design D2; `libqb-build-folder`, design D4). Windows only.
     pub libqb_coverage: bool,
     /// `--trace-values`: a record call at each store into a variable (OpenSpec change `value-trace`).
     pub trace: bool,
@@ -315,20 +315,9 @@ pub fn compile_exe(
     // A named folder that is not QB64pe's is reported before the toolchain is looked for.
     let qb64pe = build::find_root(o.root.as_deref())?;
     let toolchain = toolchain::find(platform, o.toolchain_root.as_deref(), o.root.as_deref())?;
-    let mut libqb = build::find_libqb(o.libqb_root.as_deref())?;
-    // A wasm build builds in a tree of its own, made current from the copy first (design D3 of `wasm-console`);
-    // so does `--print-build-inputs`, whose libqb half is that tree's objects.
-    if emsdk.is_some() {
-        let tree = build::wasm_libqb(&libqb)?;
-        build::sync_libqb_copy(&libqb, &tree)?;
-        libqb = tree;
-    }
-    // So does a `--libqb-coverage` build, whose objects count (design D2 of `libqb-coverage`).
-    if o.libqb_coverage {
-        let tree = build::coverage_libqb(&libqb)?;
-        build::sync_libqb_copy(&libqb, &tree)?;
-        libqb = tree;
-    }
+    // A wasm build and a `--libqb-coverage` build read the copy's own sources and build into folders of objects of
+    // their own (design D4 of `libqb-build-folder`).
+    let libqb = build::find_libqb(o.libqb_root.as_deref())?;
     let roots = build::Roots {
         qb64pe,
         toolchain,

@@ -13,28 +13,28 @@ CURL_SRCS := $(wildcard $(PATH_INTERNAL_C)/parts/network/http/curl/lib/*.c \
 
 CURL_INCLUDES := -I$(PATH_INTERNAL_C)/parts/network/http/curl/include
 
-CURL_OBJS := $(CURL_SRCS:.c=.o)
+CURL_OBJS := $(patsubst $(PATH_INTERNAL_C)/%.c,$(OBJ_C)/%.o,$(CURL_SRCS))
 
-CURL_LIB := $(PATH_INTERNAL_C)/parts/network/http/libcurl.a
+CURL_LIB := $(OBJ_C)/parts/network/http/libcurl.a
 
 CURL_CFLAGS := -DBUILDING_LIBCURL -DCURL_STATICLIB -DHTTP_ONLY -DUSE_SCHANNEL -DUSE_WINDOWS_SSPI
 
-$(PATH_INTERNAL_C)/parts/network/http/curl/lib/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/%.c
+$(OBJ_C)/parts/network/http/curl/lib/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/%.c
 	$(CC) -O3 $(CFLAGS) $(CURL_INCLUDES) $(CURL_CFLAGS) -w $< -c -o $@
 
-$(PATH_INTERNAL_C)/parts/network/http/curl/lib/curlx/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/curlx/%.c
+$(OBJ_C)/parts/network/http/curl/lib/curlx/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/curlx/%.c
 	$(CC) -O3 $(CFLAGS) $(CURL_INCLUDES) $(CURL_CFLAGS) -w $< -c -o $@
 
-$(PATH_INTERNAL_C)/parts/network/http/curl/lib/vauth/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vauth/%.c
+$(OBJ_C)/parts/network/http/curl/lib/vauth/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vauth/%.c
 	$(CC) -O3 $(CFLAGS) $(CURL_INCLUDES) $(CURL_CFLAGS) -w $< -c -o $@
 
-$(PATH_INTERNAL_C)/parts/network/http/curl/lib/vquic/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vquic/%.c
+$(OBJ_C)/parts/network/http/curl/lib/vquic/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vquic/%.c
 	$(CC) -O3 $(CFLAGS) $(CURL_INCLUDES) $(CURL_CFLAGS) -w $< -c -o $@
 
-$(PATH_INTERNAL_C)/parts/network/http/curl/lib/vssh/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vssh/%.c
+$(OBJ_C)/parts/network/http/curl/lib/vssh/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vssh/%.c
 	$(CC) -O3 $(CFLAGS) $(CURL_INCLUDES) $(CURL_CFLAGS) -w $< -c -o $@
 
-$(PATH_INTERNAL_C)/parts/network/http/curl/lib/vtls/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vtls/%.c
+$(OBJ_C)/parts/network/http/curl/lib/vtls/%.o: $(PATH_INTERNAL_C)/parts/network/http/curl/lib/vtls/%.c
 	$(CC) -O3 $(CFLAGS) $(CURL_INCLUDES) $(CURL_CFLAGS) -w $< -c -o $@
 
 $(CURL_LIB): $(CURL_OBJS)

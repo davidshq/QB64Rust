@@ -175,9 +175,12 @@ QB64pe reference clone nor this repo's copy of libqb, and the driver SHALL build
 driver's flags (`-fwrapv`, `-O2` for `OptimizeCppProgram`, `-g` for a debug build) SHALL reach the program's own
 objects only; libqb's objects SHALL be built with none of them, whatever build makes them. The executable SHALL be
 stripped of its symbols unless the build is a debug build or `StripDebugSymbols=false` was given, as `qb64pe`
-strips. The libqb objects a build needs SHALL be written into the copy's git-ignored places, never into the
-clone, and a copy whose objects were built by another toolchain or with other flags of the driver SHALL have them
-built again. A build SHALL NOT change any tracked file of the reference clone or of the copy.
+strips. The libqb objects and archives a build needs SHALL be written into a folder of the copy's git-ignored
+`build` folder, one folder for each way of building them: the target platform, the driver's flags for libqb's
+objects, and the toolchain. A build SHALL write nothing under the copy's `internal` folder, and nothing into the
+clone. Objects built by another toolchain or with other flags of the driver SHALL be in another folder, and SHALL
+stay there for a build that uses that toolchain and those flags again. A build SHALL NOT change any tracked file
+of the reference clone or of the copy.
 
 #### Scenario: Reference clone unchanged
 - **WHEN** a slice program is built
@@ -187,6 +190,11 @@ built again. A build SHALL NOT change any tracked file of the reference clone or
 - **WHEN** a slice program is built for the first time after the copy is checked out, so that libqb's objects
   are built
 - **THEN** `git status --porcelain libqb` in this repo prints nothing
+
+#### Scenario: Nothing written among the sources
+- **WHEN** a copy with no objects builds a console program and a window program
+- **THEN** every file the builds wrote in the copy is under its `build` folder, and its `internal` folder holds the
+  same files as before
 
 #### Scenario: Same output as the old compiler
 - **WHEN** a program in `tests/corpus/slice.list` is compiled by `qb64rust` and run by the corpus runner
@@ -201,10 +209,24 @@ built again. A build SHALL NOT change any tracked file of the reference clone or
 - **THEN** `qbx.cpp` is compiled with `-g -fwrapv` and libqb's sources without either, and a later plain build
   reuses those objects
 
+#### Scenario: Other flags and back
+- **WHEN** a program is built, then built with `--libqb-coverage`, then built again as the first time
+- **THEN** the second build builds libqb's objects in a folder of their own, and the third build compiles none of
+  libqb's sources
+
 #### Scenario: Objects of an earlier build
-- **WHEN** the copy holds libqb objects built before its stamp was written, or by another toolchain, and a program
-  is built
-- **THEN** those objects are removed and built again, and the copy's stamp names the toolchain
+- **WHEN** the copy holds libqb objects built by another toolchain, and a program is built
+- **THEN** libqb's objects are built in another folder, and the other toolchain's folder is left as it was
+
+#### Scenario: Objects left among the sources by an earlier version
+- **WHEN** the copy's `internal/c` holds `.o`, `.a` or `.tmp` files that an earlier version of the compiler built
+  there, and a program is built
+- **THEN** those files are removed, the copy's sources stay, and the program's objects are in the `build` folder
+
+#### Scenario: A folder not used for a long time
+- **WHEN** a build makes a new folder of objects, and another folder was last used by a build more than 30 days
+  before and no build is using it
+- **THEN** the other folder is removed
 
 ### Requirement: libqb is this project's code, derived from QB64pe
 This repo SHALL hold the runtime libqb under `libqb\`: a `Makefile`, `internal\c` (without the toolchain),

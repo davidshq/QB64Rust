@@ -29,11 +29,12 @@ pub struct Roots {
     /// The include root (spec `compiler/cli`), which takes the QB64pe folder's place when there is none (design D5
     /// of `m6-toolchain`).
     pub include: PathBuf,
-    /// The copy of libqb `make` runs in: `libqb\`, or a tree [`sync_libqb_copy`] keeps: the wasm target's, or the
-    /// coverage build's.
+    /// The copy of libqb `make` runs in, `libqb\`; its objects go into a folder of its `build` folder
+    /// ([`ObjectsFolder`]).
     pub libqb: PathBuf,
-    /// `--libqb-coverage`: libqb, the program and the link are built with [`LIBQB_COVERAGE_FLAGS`], in the coverage
-    /// copy (OpenSpec change `libqb-coverage`, design D2). Windows only.
+    /// `--libqb-coverage`: libqb, the program and the link are built with [`LIBQB_COVERAGE_FLAGS`], libqb into a
+    /// folder of objects of its own (OpenSpec change `libqb-coverage`, design D2; `libqb-build-folder`, design D4).
+    /// Windows only.
     pub libqb_coverage: bool,
     /// The Emscripten SDK of a build for the wasm target; `None` for a desktop build (design D2 of `wasm-console`).
     pub emsdk: Option<crate::toolchain::Emsdk>,
@@ -689,9 +690,8 @@ pub const CACHE_ENV: &str = "QB64RUST_BUILD_CACHE";
 /// toolchain's executables are those of its `bin` ([`toolchain_stamps`]).
 fn build_key(roots: &Roots, build: &Path, settings: &Settings) -> String {
     let mut h = program_inputs(roots, build, settings);
-    // The coverage tree's files have the names, sizes and times of `libqb`'s (`sync_libqb_copy`), so without this a
-    // coverage build and an ordinary one would share a key (design D2 of `libqb-coverage`). Ordinary keys are as
-    // they were.
+    // A coverage build reads the same sources as an ordinary one, so without this the two would share a key (design
+    // D2 of `libqb-coverage`). Ordinary keys are as they were.
     if roots.libqb_coverage {
         h.write(b"libqb coverage\0");
     }
@@ -744,18 +744,18 @@ pub fn libqb_inputs_key(roots: &Roots, build: &Path, settings: &Settings) -> Res
         .map_err(|e| format!("copying qbx.cpp: {e}"))?;
     let platform = roots.platform();
     let linked = build.join("program").with_extension(platform.exe_extension());
-    let mut cmd = make_command(roots, build, &linked, settings);
-    let stamp = objects_stamp_of(roots);
-    let memo_key = libqb_memo_key(roots, build, &cmd, &stamp);
+    let folder = objects_folder(roots);
+    let mut cmd = make_command(roots, build, &linked, settings, &folder);
+    let memo_key = libqb_memo_key(roots, build, &cmd, &folder.stamp);
     if let Some(key) = libqb_memo_get(&roots.libqb, &memo_key) {
         return Ok(key);
     }
-    let key = libqb_inputs_key_made(roots, build, &mut cmd, &stamp)?;
+    let key = libqb_inputs_key_made(roots, build, &mut cmd, &folder)?;
     libqb_memo_put(&roots.libqb, &memo_key, &key);
     Ok(key)
 }
 
-/// The file at the top of a copy of libqb that remembers [`libqb_inputs_key`]'s last keys (git-ignored): one line
+/// The file in the copy's [`BUILD_FOLDER`] that remembers [`libqb_inputs_key`]'s last keys: one line
 /// `<memo key> <libqb key>` each, newest last, at most [`LIBQB_MEMO_LINES`].
 pub const LIBQB_MEMO: &str = "inputs.memo";
 const LIBQB_MEMO_LINES: usize = 64;
@@ -846,7 +846,9 @@ fn source_stamps(base: &Path, dir: &Path, out: &mut Vec<String>) {
             continue;
         };
         if m.is_dir() {
-            source_stamps(base, &e.path(), out);
+            if !(dir == base && name == BUILD_FOLDER) {
+                source_stamps(base, &e.path(), out);
+            }
         } else if !(dir == base && (name == OBJECTS_LOCK || name == OBJECTS_STAMP || name.starts_with(LIBQB_MEMO)))
             && !written_by_builds(dir == c, &name)
         {
@@ -868,7 +870,7 @@ fn libqb_memo_get(libqb: &Path, memo_key: &str) -> Option<String> {
         clippy::disallowed_methods,
         reason = "the memo is ASCII the driver writes; another file is a miss"
     )]
-    let text = std::fs::read_to_string(libqb.join(LIBQB_MEMO)).ok()?;
+    let text = std::fs::read_to_string(libqb.join(BUILD_FOLDER).join(LIBQB_MEMO)).ok()?;
     text.lines()
         .rev()
         .find_map(|l| l.strip_prefix(memo_key)?.strip_prefix(' '))
@@ -878,7 +880,7 @@ fn libqb_memo_get(libqb: &Path, memo_key: &str) -> Option<String> {
 /// Remembers `key` under `memo_key`, written under a name of its own and renamed so that a reader never sees half a
 /// file. A failure (another build renaming at the same time) only loses the entry.
 fn libqb_memo_put(libqb: &Path, memo_key: &str, key: &str) {
-    let path = libqb.join(LIBQB_MEMO);
+    let path = libqb.join(BUILD_FOLDER).join(LIBQB_MEMO);
     #[expect(
         clippy::disallowed_methods,
         reason = "the memo is ASCII the driver writes; another file starts it again"
@@ -888,17 +890,22 @@ fn libqb_memo_put(libqb: &Path, memo_key: &str, key: &str) {
     let new = format!("{memo_key} {key}");
     lines.push(&new);
     let start = lines.len().saturating_sub(LIBQB_MEMO_LINES);
-    let part = libqb.join(format!("{LIBQB_MEMO}.{}.tmp", std::process::id()));
+    let part = libqb
+        .join(BUILD_FOLDER)
+        .join(format!("{LIBQB_MEMO}.{}.tmp", std::process::id()));
     if std::fs::write(&part, lines[start..].join("\n") + "\n").is_ok() && std::fs::rename(&part, &path).is_err() {
         let _ = std::fs::remove_file(&part);
     }
 }
 
 /// [`libqb_inputs_key`] computed from the objects: built first when missing, under the objects' lock.
-fn libqb_inputs_key_made(roots: &Roots, build: &Path, cmd: &mut Command, stamp: &str) -> Result<String, BuildError> {
-    let platform = roots.platform();
-    let own_lock = platform == Platform::Wasm || roots.libqb_coverage;
-    let _objects = lock_objects(cmd, build, &roots.libqb, stamp, own_lock)?;
+fn libqb_inputs_key_made(
+    roots: &Roots,
+    build: &Path,
+    cmd: &mut Command,
+    folder: &ObjectsFolder,
+) -> Result<String, BuildError> {
+    let _objects = lock_objects(cmd, build, &roots.libqb, folder)?;
     let deps = build.join("qbx.d");
     let _ = std::fs::remove_file(&deps);
     let mk = build.join("libqb-inputs.mk");
@@ -947,7 +954,10 @@ fn libqb_inputs_key_made(roots: &Roots, build: &Path, cmd: &mut Command, stamp: 
     ] {
         h.write(what.as_bytes());
         h.write(b"\0");
-        let mut files: Vec<(String, PathBuf)> = names.iter().filter_map(|n| libqb_file(&roots.libqb, n)).collect();
+        let mut files: Vec<(String, PathBuf)> = names
+            .iter()
+            .filter_map(|n| libqb_file(&roots.libqb, &folder.path, n))
+            .collect();
         files.sort();
         files.dedup();
         for (name, path) in &files {
@@ -970,13 +980,22 @@ fn dependency_list(text: &str) -> Vec<String> {
 
 /// A name `make` or the compiler gave, as the libqb file it names: its path relative to `libqb` with `/`, and its
 /// full path; `None` for a file outside `libqb` (the program's own, in its build folder) or one that is not there.
-fn libqb_file(libqb: &Path, name: &str) -> Option<(String, PathBuf)> {
+/// An object or archive of the folder of objects `objects` is named `objects/<its path in the folder>`, so that the
+/// name does not depend on the folder's key (design D5 of `libqb-build-folder`).
+fn libqb_file(libqb: &Path, objects: &Path, name: &str) -> Option<(String, PathBuf)> {
     let path = if Path::new(name).is_absolute() {
         PathBuf::from(name)
     } else {
         libqb.join(name)
     };
     let full = path.canonicalize().ok()?;
+    if let Some(rel) = objects
+        .canonicalize()
+        .ok()
+        .and_then(|o| full.strip_prefix(o).ok().map(slash))
+    {
+        return Some((format!("objects/{rel}"), full));
+    }
     let root = libqb.canonicalize().ok()?;
     let rel = full.strip_prefix(&root).ok()?;
     Some((slash(rel), full))
@@ -985,8 +1004,9 @@ fn libqb_file(libqb: &Path, name: &str) -> Option<(String, PathBuf)> {
 fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
     let mut h = Fnv128::new();
     // The version stands for `build_with_make`'s fixed arguments: change it when they change.
-    // 8: the deterministic build (`program_makefile`).
-    h.write(b"qb64rust build cache 8\0");
+    // 8: the deterministic build (`program_makefile`). 9: libqb's objects in a folder of their own (OpenSpec change
+    // `libqb-build-folder`).
+    h.write(b"qb64rust build cache 9\0");
     // A Linux build's key has its platform as a line, so a cache shared by both never gives one the other's
     // executable (design D2 of `m7-linux`); a Windows key is as before.
     if roots.platform() != Platform::Windows {
@@ -1159,8 +1179,8 @@ impl Fnv128 {
 /// [`OBJECTS_LOCK`] is taken.
 pub const OBJECTS_LOCK_ENV: &str = "QB64RUST_OBJECTS_LOCK";
 
-/// The lock file at the top of a copy of libqb, taken when [`OBJECTS_LOCK_ENV`] is not set, so that two builds
-/// started at once (a downloaded compiler run by a build script) do not build the copy's objects together; git-ignored.
+/// The lock file in a folder of objects ([`ObjectsFolder`]), taken when [`OBJECTS_LOCK_ENV`] is not set, so that two
+/// builds started at once (a downloaded compiler run by a build script) do not build its objects together.
 pub const OBJECTS_LOCK: &str = "objects.lock";
 
 /// Opens the lock file at `path` for [`std::fs::File::lock`] or [`std::fs::File::lock_shared`]: created when
@@ -1179,8 +1199,53 @@ pub(crate) fn open_lock_file(path: &Path) -> std::io::Result<std::fs::File> {
 const OBJECTS_MAKEFILE: &str = "# Written by qb64rust: what a build with these flags takes from the copy of libqb.\n\
                                 qb64rust-objects: $(QBLIB) $(EXE_LIBS)\n";
 
-/// The file at the top of a copy of libqb that says how its objects were built ([`objects_stamp`]); git-ignored.
+/// The file in a folder of objects ([`ObjectsFolder`]) that says how they were built ([`objects_stamp`]). Its time
+/// says when a build last used the folder ([`remove_unused_folders`]). Before OpenSpec change `libqb-build-folder` it
+/// stood at the top of the copy.
 pub const OBJECTS_STAMP: &str = "objects.stamp";
+
+/// The git-ignored folder of a copy of libqb that holds everything its builds write: a folder of objects for each way
+/// of building them ([`ObjectsFolder`]) and the memo of pass keys ([`LIBQB_MEMO`]). Nothing a build writes goes under
+/// the copy's `internal` folder (design D1 of `libqb-build-folder`).
+pub const BUILD_FOLDER: &str = "build";
+
+/// How long a folder of objects no build has used is kept (design D3 of `libqb-build-folder`).
+const UNUSED_FOLDER_DAYS: u64 = 30;
+
+/// A folder of libqb objects and archives, `<copy>/build/<key>/` (design D1 of `libqb-build-folder`): its layout
+/// mirrors the copy's `internal/c`, and `<key>` is the platform's name, `-coverage` for a coverage build, and 16 hex
+/// digits of a hash of [`objects_stamp`], so that another toolchain or other flags of the driver build into another
+/// folder and leave this one as it is.
+pub(crate) struct ObjectsFolder {
+    /// The folder.
+    pub path: PathBuf,
+    /// How its objects are built ([`objects_stamp`]), written into it as [`OBJECTS_STAMP`].
+    pub stamp: String,
+}
+
+impl ObjectsFolder {
+    /// The folder `make` writes the objects of the copy's `internal/c` into (the `Makefile`'s `OBJ_C`).
+    fn obj_c(&self) -> PathBuf {
+        self.path.join("internal").join("c")
+    }
+}
+
+/// The folder of objects of a build ([`ObjectsFolder`]).
+pub(crate) fn objects_folder(roots: &Roots) -> ObjectsFolder {
+    let stamp = objects_stamp_of(roots);
+    let mut h = Fnv128::new();
+    h.write(stamp.as_bytes());
+    let kind = if roots.libqb_coverage { "-coverage" } else { "" };
+    let name = format!(
+        "{}{kind}-{:016x}",
+        roots.platform().name().to_lowercase(),
+        (h.0 >> 64) as u64
+    );
+    ObjectsFolder {
+        path: roots.libqb.join(BUILD_FOLDER).join(name),
+        stamp,
+    }
+}
 
 /// The stamps of the toolchain's executables: the files of its `bin`, by their names relative to the toolchain; of a
 /// system toolchain, whose folder is `/usr/bin` and too big to stamp whole, the programs a build runs, by their own
@@ -1212,7 +1277,7 @@ pub const WINDOWS_REPRO_FLAGS: &str = "-mno-incremental-linker-compatible";
 
 /// What the copy's libqb objects are built with: no flags of the driver (design D1 of `libqb-object-flags`, as
 /// `qb64pe.exe` builds them without `-f:` settings), but [`MACOS_FP_FLAGS`] on macOS and [`WINDOWS_REPRO_FLAGS`] on
-/// Windows, with [`LIBQB_COVERAGE_FLAGS`] after them in the coverage tree (`coverage`), and the toolchain, by the
+/// Windows, with [`LIBQB_COVERAGE_FLAGS`] after them for a coverage build (`coverage`), and the toolchain, by the
 /// size and time of each of its executables. Change the first line when what libqb's objects are built with changes.
 fn objects_stamp(toolchain: &Found, coverage: bool) -> String {
     let mut text = match toolchain.platform {
@@ -1231,7 +1296,7 @@ fn objects_stamp(toolchain: &Found, coverage: bool) -> String {
     text
 }
 
-/// [`objects_stamp`] of the build's copy, or the wasm tree's.
+/// [`objects_stamp`] of the build, or of a wasm build.
 fn objects_stamp_of(roots: &Roots) -> String {
     match roots.platform() {
         Platform::Wasm => wasm_objects_stamp(),
@@ -1555,35 +1620,152 @@ fn wasm_objects_stamp() -> String {
     )
 }
 
-/// Whether the copy's objects were built as `want` says ([`objects_stamp`]).
-fn objects_current(libqb: &Path, want: &str) -> bool {
-    std::fs::read(libqb.join(OBJECTS_STAMP)).is_ok_and(|s| s == want.as_bytes())
+/// Whether the folder's objects were built as its stamp says. A folder whose stamp differs (two stamps with one
+/// hash) is emptied and built again by [`refresh_objects`].
+fn objects_current(folder: &ObjectsFolder) -> bool {
+    std::fs::read(folder.path.join(OBJECTS_STAMP)).is_ok_and(|s| s == folder.stamp.as_bytes())
 }
 
-/// Makes the copy's objects those of `want` (design D2 of `libqb-object-flags`): unless its stamp says so already,
-/// removes every file a build wrote under the copy's `internal/c` ([`written_by_builds`]), so that `make` builds them
-/// again, and writes the stamp. Called holding the objects' lock alone, when there is one.
-fn refresh_objects(libqb: &Path, want: &str) -> Result<(), String> {
-    if objects_current(libqb, want) {
+/// The message when the copy cannot be written to (a download unpacked under `Program Files`; design D3 of
+/// `m6-compiler-download`).
+fn cannot_write(libqb: &Path, e: &std::io::Error) -> String {
+    format!(
+        "cannot write into the copy of libqb at {} (libqb's objects are built there): {e}; unpack qb64rust where \
+         you can write, or give a copy in such a folder with --libqb-root <dir>",
+        libqb.display()
+    )
+}
+
+/// Makes `folder` ready for its first build (design D1, D3 and D6 of `libqb-build-folder`): unless its stamp says
+/// so already, empties it but for its lock, removes what an earlier version of the compiler wrote among the copy's
+/// sources ([`remove_legacy_objects`]), writes the stamp, and removes the folders no build has used for
+/// [`UNUSED_FOLDER_DAYS`] days. Called holding the objects' lock alone, when there is one.
+fn refresh_objects(libqb: &Path, folder: &ObjectsFolder) -> Result<(), String> {
+    if objects_current(folder) {
         return Ok(());
     }
-    let c = libqb.join("internal/c");
-    remove_built(&c, &c)?;
-    // The first write into the copy when its objects are to be built: a folder that cannot be written to (a download
-    // unpacked under `Program Files`) fails here, with what to do (design D3 of `m6-compiler-download`).
-    std::fs::write(libqb.join(OBJECTS_STAMP), want).map_err(|e| {
-        format!(
-            "cannot write into the copy of libqb at {} (libqb's objects are built there): {e}; unpack qb64rust where \
-             you can write, or give a copy in such a folder with --libqb-root <dir>",
-            libqb.display()
-        )
-    })
+    std::fs::create_dir_all(&folder.path).map_err(|e| cannot_write(libqb, &e))?;
+    empty_but_lock(&folder.path)?;
+    remove_legacy_objects(libqb)?;
+    std::fs::write(folder.path.join(OBJECTS_STAMP), &folder.stamp).map_err(|e| cannot_write(libqb, &e))?;
+    remove_unused_folders(&libqb.join(BUILD_FOLDER), &folder.path, std::time::SystemTime::now());
+    Ok(())
 }
 
-/// `-p` (spec `compiler/cli`): removes the libqb objects every build of the copy `libqb` wrote, so that the next
-/// build makes them again, as `qb64pe -p` runs libqb's `make clean`. Holds the objects' lock alone meanwhile
-/// ([`OBJECTS_LOCK_ENV`], else the copy's [`OBJECTS_LOCK`]), so a build at the same time never links half of them.
-/// The stamp goes first: a purge cut short leaves objects that the next build sees as not current and rebuilds.
+/// Removes everything in `dir` but its [`OBJECTS_LOCK`], which the caller may hold.
+fn empty_but_lock(dir: &Path) -> Result<(), String> {
+    let Ok(d) = std::fs::read_dir(dir) else {
+        return Ok(());
+    };
+    for e in d.flatten() {
+        let p = e.path();
+        let gone = if e.file_name() == OBJECTS_LOCK {
+            Ok(())
+        } else if p.is_dir() {
+            std::fs::remove_dir_all(&p)
+        } else {
+            std::fs::remove_file(&p)
+        };
+        gone.map_err(|e| format!("removing {}: {e}", p.display()))?;
+    }
+    Ok(())
+}
+
+/// Removes what a build wrote in the copy before OpenSpec change `libqb-build-folder` (its design D6): the objects,
+/// archives and `.tmp` files under `internal/c` ([`written_by_builds`]), and the stamp and memo at the copy's top.
+/// The old lock at the top goes when no one holds it.
+fn remove_legacy_objects(libqb: &Path) -> Result<(), String> {
+    let c = libqb.join("internal/c");
+    remove_built(&c, &c)?;
+    let Ok(d) = std::fs::read_dir(libqb) else {
+        return Ok(());
+    };
+    for e in d.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name == OBJECTS_STAMP || name.starts_with(LIBQB_MEMO) {
+            remove_if_there(&e.path())?;
+        } else if name == OBJECTS_LOCK {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    Ok(())
+}
+
+/// Removes the file `p`; one already gone counts as removed. Two builds that each make a new folder of objects
+/// remove the leftovers of an earlier version at the same time, each under its own folder's lock, so one may find a
+/// file the other has just removed.
+fn remove_if_there(p: &Path) -> Result<(), String> {
+    match std::fs::remove_file(p) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("removing {}: {e}", p.display())),
+        _ => Ok(()),
+    }
+}
+
+/// Removes each folder of `build` but `keep` whose stamp no build has touched for [`UNUSED_FOLDER_DAYS`] days at
+/// `now` and whose lock no build holds (design D3 of `libqb-build-folder`). Best effort: a folder that cannot be
+/// removed stays for the next time.
+fn remove_unused_folders(build: &Path, keep: &Path, now: std::time::SystemTime) {
+    let Ok(d) = std::fs::read_dir(build) else {
+        return;
+    };
+    let limit = std::time::Duration::from_secs(UNUSED_FOLDER_DAYS * 24 * 3600);
+    for e in d.flatten() {
+        let p = e.path();
+        if p == keep || !p.is_dir() {
+            continue;
+        }
+        let used = std::fs::metadata(p.join(OBJECTS_STAMP))
+            .or_else(|_| std::fs::metadata(&p))
+            .and_then(|m| m.modified());
+        if !used.is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > limit)) {
+            continue;
+        }
+        let Ok(lock) = open_lock_file(&p.join(OBJECTS_LOCK)) else {
+            continue;
+        };
+        if lock.try_lock().is_err() {
+            continue;
+        }
+        // The lock file is open here, which Windows does not let a removal of it pass: the rest first.
+        let emptied = empty_but_lock(&p);
+        drop(lock);
+        if emptied.is_ok() {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+}
+
+/// Touches the folder's stamp, so that its time says a build used it ([`remove_unused_folders`]). Best effort.
+fn touch_stamp(folder: &ObjectsFolder) {
+    if let Ok(f) = std::fs::File::options()
+        .write(true)
+        .open(folder.path.join(OBJECTS_STAMP))
+    {
+        let _ = f.set_modified(std::time::SystemTime::now());
+    }
+}
+
+/// Creates the folders of `folder` that mirror the copy's `internal/c` (design D2 of `libqb-build-folder`): `make`
+/// writes an object into the folder that mirrors its source's and does not create it.
+fn create_object_folders(libqb: &Path, folder: &ObjectsFolder) -> Result<(), String> {
+    fn walk(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for e in std::fs::read_dir(from)?.flatten() {
+            let name = e.file_name();
+            if e.file_type().is_ok_and(|t| t.is_dir()) && name != "c_compiler" && name != "temp" {
+                walk(&e.path(), &to.join(&name))?;
+            }
+        }
+        Ok(())
+    }
+    walk(&libqb.join("internal/c"), &folder.obj_c()).map_err(|e| cannot_write(libqb, &e))
+}
+
+/// `-p` (spec `compiler/cli`): removes the copy's [`BUILD_FOLDER`], with every folder of objects in it, and what an
+/// earlier version of the compiler wrote among its sources ([`remove_legacy_objects`]), so that the next build
+/// makes them again, as `qb64pe -p` runs libqb's `make clean`. Holds [`OBJECTS_LOCK_ENV`] alone meanwhile when it is
+/// set, and each folder's own lock alone while it removes that folder, so a build at the same time never links
+/// half of them. The stamp goes first: a purge cut short leaves a folder that the next build empties and rebuilds.
 /// A QB64pe folder (one with `source/qb64pe.bas`, such as the reference clone) is refused: it is not a copy, and
 /// the clone is read-only.
 pub fn purge_objects(libqb: &Path) -> Result<(), String> {
@@ -1593,19 +1775,41 @@ pub fn purge_objects(libqb: &Path) -> Result<(), String> {
             libqb.display()
         ));
     }
-    let path = std::env::var_os(OBJECTS_LOCK_ENV).map_or_else(|| libqb.join(OBJECTS_LOCK), PathBuf::from);
-    let err = |e: std::io::Error| format!("locking the libqb objects ({}): {e}", path.display());
-    let lock = open_lock_file(&path).map_err(err)?;
-    lock.lock().map_err(err)?;
-    let stamp = libqb.join(OBJECTS_STAMP);
-    match std::fs::remove_file(&stamp) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            return Err(format!("removing {}: {e}", stamp.display()));
+    let lock_err = |path: &Path, e: std::io::Error| format!("locking the libqb objects ({}): {e}", path.display());
+    let _all = match std::env::var_os(OBJECTS_LOCK_ENV) {
+        Some(path) => {
+            let path = PathBuf::from(path);
+            let lock = open_lock_file(&path).map_err(|e| lock_err(&path, e))?;
+            lock.lock().map_err(|e| lock_err(&path, e))?;
+            Some(lock)
         }
-        _ => {}
+        None => None,
+    };
+    let build = libqb.join(BUILD_FOLDER);
+    if let Ok(d) = std::fs::read_dir(&build) {
+        for e in d.flatten() {
+            let p = e.path();
+            if !p.is_dir() {
+                std::fs::remove_file(&p).map_err(|e| format!("removing {}: {e}", p.display()))?;
+                continue;
+            }
+            let path = p.join(OBJECTS_LOCK);
+            let lock = open_lock_file(&path).map_err(|e| lock_err(&path, e))?;
+            lock.lock().map_err(|e| lock_err(&path, e))?;
+            let stamp = p.join(OBJECTS_STAMP);
+            match std::fs::remove_file(&stamp) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                    return Err(format!("removing {}: {e}", stamp.display()));
+                }
+                _ => {}
+            }
+            empty_but_lock(&p)?;
+            drop(lock);
+            std::fs::remove_dir_all(&p).map_err(|e| format!("removing {}: {e}", p.display()))?;
+        }
+        std::fs::remove_dir(&build).map_err(|e| format!("removing {}: {e}", build.display()))?;
     }
-    let c = libqb.join("internal/c");
-    remove_built(&c, &c)
+    remove_legacy_objects(libqb)
 }
 
 /// Removes the files under `dir` that builds write ([`written_by_builds`]), outside `c_compiler` and `temp`.
@@ -1621,156 +1825,15 @@ fn remove_built(base: &Path, dir: &Path) -> Result<(), String> {
                 remove_built(base, &p)?;
             }
         } else if written_by_builds(dir == base, &name.to_string_lossy()) {
-            std::fs::remove_file(&p).map_err(|e| format!("removing {}: {e}", p.display()))?;
+            remove_if_there(&p)?;
         }
     }
     Ok(())
 }
 
-/// The variable naming the tree a wasm build builds libqb in (design D3 of `wasm-console`).
-pub const LIBQB_WASM_ENV: &str = "QB64RUST_LIBQB_WASM_ROOT";
-
-/// The tree a wasm build builds libqb in, never `libqb` itself (design D3 of `wasm-console`): an object has one
-/// name per source, so a wasm build there would replace the desktop objects, and each switch of target would build
-/// libqb again. [`LIBQB_WASM_ENV`] when set, else `target/wasm/libqb` of the checkout when `libqb` is a checkout's
-/// (it has `../Cargo.toml`), else `wasm/libqb` under the toolchain's home.
-pub fn wasm_libqb(libqb: &Path) -> Result<PathBuf, String> {
-    let env = std::env::var_os(LIBQB_WASM_ENV)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from);
-    wasm_libqb_in(libqb, env.as_deref(), crate::toolchain::home().as_deref())
-}
-
-/// [`wasm_libqb`] with the variable's value `env` and the toolchain's home `home`.
-pub fn wasm_libqb_in(libqb: &Path, env: Option<&Path>, home: Option<&Path>) -> Result<PathBuf, String> {
-    copy_tree_in(libqb, env, home, "wasm/libqb", LIBQB_WASM_ENV, "the wasm build")
-}
-
-/// The variable naming the tree a `--libqb-coverage` build builds libqb in (design D2 of `libqb-coverage`).
-pub const LIBQB_COVERAGE_ENV: &str = "QB64RUST_LIBQB_COVERAGE_ROOT";
-
 /// The flags of every object and of the link of a `--libqb-coverage` build: clang's source-based coverage, which
 /// writes the counts of each region of code that ran when the program exits (design D1 of `libqb-coverage`).
 pub const LIBQB_COVERAGE_FLAGS: &str = "-fprofile-instr-generate -fcoverage-mapping";
-
-/// The tree a `--libqb-coverage` build builds libqb in, never `libqb` itself, for the reason of [`wasm_libqb`]:
-/// [`LIBQB_COVERAGE_ENV`] when set, else `target/libqb-coverage` of the checkout, else `libqb-coverage` under the
-/// toolchain's home (design D2 of `libqb-coverage`).
-pub fn coverage_libqb(libqb: &Path) -> Result<PathBuf, String> {
-    let env = std::env::var_os(LIBQB_COVERAGE_ENV)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from);
-    coverage_libqb_in(libqb, env.as_deref(), crate::toolchain::home().as_deref())
-}
-
-/// [`coverage_libqb`] with the variable's value `env` and the toolchain's home `home`.
-pub fn coverage_libqb_in(libqb: &Path, env: Option<&Path>, home: Option<&Path>) -> Result<PathBuf, String> {
-    copy_tree_in(
-        libqb,
-        env,
-        home,
-        "libqb-coverage",
-        LIBQB_COVERAGE_ENV,
-        "the coverage build",
-    )
-}
-
-/// A tree of its own for a build of libqb: `env` when set, else `target/<name>` of the checkout when `libqb` is a
-/// checkout's (it has `../Cargo.toml`), else `<name>` under the toolchain's home `home`. `var` and `what` name the
-/// variable and the build in the message when there is none.
-fn copy_tree_in(
-    libqb: &Path,
-    env: Option<&Path>,
-    home: Option<&Path>,
-    name: &str,
-    var: &str,
-    what: &str,
-) -> Result<PathBuf, String> {
-    let tree = match (env, libqb.parent()) {
-        (Some(dir), _) => dir.to_path_buf(),
-        (None, Some(checkout)) if checkout.join("Cargo.toml").is_file() => checkout.join("target").join(name),
-        (None, _) => home
-            .map(|h| h.join(name))
-            .ok_or_else(|| format!("no folder for {what} of libqb: set {var}"))?,
-    };
-    Ok(std::path::absolute(&tree).unwrap_or(tree))
-}
-
-/// What [`sync_libqb_copy`] changed.
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Synced {
-    pub copied: usize,
-    pub removed: usize,
-}
-
-/// Makes the sources of the tree `tree`, the wasm build's or the coverage build's, those of `libqb` (design D3 of
-/// `wasm-console`, D2 of `libqb-coverage`): each source file of
-/// `libqb` whose size or modification time differs from the tree's is copied, with its time; each source file of the
-/// tree that `libqb` no longer has is removed. Files that builds write ([`written_by_builds`]), the objects' stamp and
-/// the lock are left alone, and nothing of `libqb` is written. Holds the tree's own [`OBJECTS_LOCK`] alone meanwhile,
-/// so a build that reads the tree never sees half a copy. Only ever writes the tree.
-pub fn sync_libqb_copy(libqb: &Path, tree: &Path) -> Result<Synced, String> {
-    std::fs::create_dir_all(tree).map_err(|e| format!("creating {}: {e}", tree.display()))?;
-    let path = tree.join(OBJECTS_LOCK);
-    let err = |e: std::io::Error| format!("locking the copy of libqb ({}): {e}", path.display());
-    let lock = open_lock_file(&path).map_err(err)?;
-    lock.lock().map_err(err)?;
-    let mut wanted = Vec::new();
-    sources(libqb, libqb, &mut wanted);
-    let mut synced = Synced::default();
-    for rel in &wanted {
-        let (from, to) = (libqb.join(rel), tree.join(rel));
-        let (Ok(a), b) = (std::fs::metadata(&from), std::fs::metadata(&to).ok()) else {
-            continue;
-        };
-        if b.is_some_and(|b| b.len() == a.len() && b.modified().ok() == a.modified().ok()) {
-            continue;
-        }
-        if let Some(dir) = to.parent() {
-            std::fs::create_dir_all(dir).map_err(|e| format!("creating {}: {e}", dir.display()))?;
-        }
-        std::fs::copy(&from, &to).map_err(|e| format!("copying {} to {}: {e}", from.display(), to.display()))?;
-        if let Ok(t) = a.modified() {
-            let f = std::fs::File::options()
-                .write(true)
-                .open(&to)
-                .map_err(|e| format!("opening {}: {e}", to.display()))?;
-            f.set_modified(t)
-                .map_err(|e| format!("setting the time of {}: {e}", to.display()))?;
-        }
-        synced.copied += 1;
-    }
-    let wanted: std::collections::HashSet<PathBuf> = wanted.into_iter().collect();
-    let mut have = Vec::new();
-    sources(tree, tree, &mut have);
-    for rel in have.iter().filter(|r| !wanted.contains(*r)) {
-        let p = tree.join(rel);
-        std::fs::remove_file(&p).map_err(|e| format!("removing {}: {e}", p.display()))?;
-        synced.removed += 1;
-    }
-    Ok(synced)
-}
-
-/// The source files under `dir` of a libqb tree `base`, relative to it: all but the objects' stamp and lock at its
-/// top and the files under `internal/c` that builds write ([`written_by_builds`]).
-fn sources(base: &Path, dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(d) = std::fs::read_dir(dir) else {
-        return;
-    };
-    let c = base.join("internal").join("c");
-    for e in d.flatten() {
-        let p = e.path();
-        let name = e.file_name().to_string_lossy().into_owned();
-        if p.is_dir() {
-            sources(base, &p, out);
-        } else if !(dir == base && (name == OBJECTS_LOCK || name == OBJECTS_STAMP || name.starts_with(LIBQB_MEMO)))
-            && !written_by_builds(dir == c, &name)
-            && let Ok(rel) = p.strip_prefix(base)
-        {
-            out.push(rel.to_path_buf());
-        }
-    }
-}
 
 /// The makefile read after the copy's `Makefile` that gives the driver's flags to the program's own objects only
 /// (design D1 of `libqb-object-flags`): `-fwrapv` (LONG and `_INTEGER64` overflow wraps, `DIVERGENCES-QB64PE.md` D-001,
@@ -1819,54 +1882,58 @@ fn private_word(host: Platform) -> &'static str {
     if host == Platform::MacOs { "" } else { "private " }
 }
 
-/// Takes the objects' lock ([`OBJECTS_LOCK_ENV`], else the copy's [`OBJECTS_LOCK`]) and makes the copy's objects
-/// current ([`refresh_objects`], alone). Then holds it shared when `make -q` says the copy's objects for these flags
-/// are up to date, so the build only reads them, and otherwise alone, so that one build at a time writes them. The
-/// returned file holds the lock until it is dropped. `make` is `cmd` before its goal; `stamp` is [`objects_stamp`].
-/// The wasm tree and the coverage tree always take their own lock, the one [`sync_libqb_copy`] takes (`own_lock`):
-/// every wasm build uses that one tree, and every coverage build the other.
+/// Takes the objects' lock ([`OBJECTS_LOCK_ENV`], else the folder's own [`OBJECTS_LOCK`]) and makes the folder of
+/// objects ready ([`refresh_objects`], alone). Then holds it shared when `make -q` says the folder's objects for
+/// these flags are up to date, so the build only reads them, and otherwise alone, so that one build at a time writes
+/// them. The returned file holds the lock until it is dropped. `make` is `cmd` before its goal.
 fn lock_objects(
     make: &Command,
     build: &Path,
     libqb: &Path,
-    stamp: &str,
-    own_lock: bool,
+    folder: &ObjectsFolder,
 ) -> Result<Option<std::fs::File>, String> {
-    match std::env::var_os(OBJECTS_LOCK_ENV).filter(|_| !own_lock) {
-        Some(path) => lock_objects_at(make, build, libqb, stamp, &PathBuf::from(path), false),
-        None => lock_objects_at(make, build, libqb, stamp, &libqb.join(OBJECTS_LOCK), true),
+    match std::env::var_os(OBJECTS_LOCK_ENV) {
+        Some(path) => lock_objects_at(make, build, libqb, folder, &PathBuf::from(path), false),
+        None => lock_objects_at(make, build, libqb, folder, &folder.path.join(OBJECTS_LOCK), true),
     }
 }
 
-/// [`lock_objects`] with the lock file `path`; `own` when it is the copy's own. The copy's own lock that cannot be
-/// opened (a copy in a folder that cannot be written to) is done without, as before it existed: objects already
+/// [`lock_objects`] with the lock file `path`; `own` when it is the folder's own. The folder's own lock that cannot
+/// be opened (a copy in a folder that cannot be written to) is done without, as before it existed: objects already
 /// built are used as they are, and building them fails with [`refresh_objects`]'s message.
 fn lock_objects_at(
     make: &Command,
     build: &Path,
     libqb: &Path,
-    stamp: &str,
+    folder: &ObjectsFolder,
     path: &Path,
     own: bool,
 ) -> Result<Option<std::fs::File>, String> {
     let err = |e: std::io::Error| format!("locking the libqb objects ({}): {e}", path.display());
-    let file = match open_lock_file(path) {
+    // The folder first, since its own lock is in it.
+    let made = std::fs::create_dir_all(&folder.path);
+    let file = match made.and_then(|()| open_lock_file(path)) {
         Ok(file) => file,
         Err(_) if own => {
-            refresh_objects(libqb, stamp)?;
+            refresh_objects(libqb, folder)?;
+            create_object_folders(libqb, folder)?;
             return Ok(None);
         }
+        Err(e) if !folder.path.is_dir() => return Err(cannot_write(libqb, &e)),
         Err(e) => return Err(err(e)),
     };
     file.lock_shared().map_err(err)?;
-    if !objects_current(libqb, stamp) {
-        // Alone, and checked again: another build may have refreshed them meanwhile. The objects are then built by
+    if !objects_current(folder) {
+        // Alone, and checked again: another build may have made it ready meanwhile. The objects are then built by
         // this build, still alone.
         file.unlock().map_err(err)?;
         file.lock().map_err(err)?;
-        refresh_objects(libqb, stamp)?;
+        refresh_objects(libqb, folder)?;
+        create_object_folders(libqb, folder)?;
         return Ok(Some(file));
     }
+    touch_stamp(folder);
+    create_object_folders(libqb, folder)?;
     let makefile = build.join("objects.mk");
     std::fs::write(&makefile, OBJECTS_MAKEFILE).map_err(|e| format!("writing {}: {e}", makefile.display()))?;
     let mut check = Command::new(make.get_program());
@@ -1967,7 +2034,7 @@ fn toolchain_make_args(toolchain: &Found, coverage: bool) -> Vec<String> {
 /// The `make` command of a build, before its makefiles and goal: `make -C <copy>` with the platform, its toolchain,
 /// the program's make flags, where the program's files are, its libraries, and whether to strip. `linked` is the
 /// executable `make` links.
-fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings) -> Command {
+fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings, folder: &ObjectsFolder) -> Command {
     let platform = roots.platform();
     let c = build.join("c");
     let make = roots.toolchain.tool(Tool::Make);
@@ -2019,7 +2086,13 @@ fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings)
     cmd.args(flags)
         .arg(format!("EXE={}", slash(linked)))
         .arg(format!("QB_QBX_SRC={}/qbx.cpp", slash(&c)))
-        .arg(format!("PATH_INTERNAL_TEMP={}", slash(&build.join("temp"))));
+        .arg(format!("PATH_INTERNAL_TEMP={}", slash(&build.join("temp"))))
+        // Relative to the copy, which `make -C` makes the current folder: `make` splits a path at its spaces, and the
+        // copy's own path may have one (the extension's storage under a user's folder); the folder's own name has none.
+        .arg(format!(
+            "OBJ_C={}",
+            slash(folder.obj_c().strip_prefix(&roots.libqb).unwrap_or(&folder.obj_c()))
+        ));
     let libs = libs_extra(roots.old_compiler(), settings);
     if !libs.is_empty() {
         cmd.arg(format!("CXXLIBS_EXTRA={libs}"));
@@ -2050,7 +2123,8 @@ fn build_with_make(
     let linked = build.join("program").with_extension(platform.exe_extension());
     let _ = std::fs::remove_file(&linked);
     let make = roots.toolchain.tool(Tool::Make);
-    let mut cmd = make_command(roots, build, &linked, settings);
+    let folder = objects_folder(roots);
+    let mut cmd = make_command(roots, build, &linked, settings, &folder);
     // After the dependencies, as `qb64pe` adds it (`qb64pe.bas` 13772); the `Makefile` names the file after `EXE`.
     let linked_license = license_path(&linked);
     if settings.license {
@@ -2063,10 +2137,8 @@ fn build_with_make(
     if !quiet {
         println!("building {}", exe.display());
     }
-    // Held until `make` has ended: shared while the copy's objects are only read, alone while they are built.
-    let stamp = objects_stamp_of(roots);
-    let own_lock = platform == Platform::Wasm || roots.libqb_coverage;
-    let _objects = lock_objects(&cmd, build, &roots.libqb, &stamp, own_lock)?;
+    // Held until `make` has ended: shared while the folder's objects are only read, alone while they are built.
+    let _objects = lock_objects(&cmd, build, &roots.libqb, &folder)?;
     let program_mk = build.join("program.mk");
     let mut mk = program_makefile(
         platform,
@@ -2340,9 +2412,8 @@ mod tests {
         assert_ne!(key(Fixes::ALL), key(Fixes::ALL.with(Fix::ResumeAfterBlock, false)));
     }
 
-    /// A coverage build and an ordinary one of the same program never share a key, though the coverage tree's files
-    /// have the names, sizes and times of `libqb`'s; an ordinary key is the one it was before (design D2 of
-    /// `libqb-coverage`).
+    /// A coverage build and an ordinary one of the same program never share a key, though they read the same
+    /// sources; an ordinary key is the one it was before (design D2 of `libqb-coverage`).
     #[test]
     fn build_key_follows_libqb_coverage() {
         let d = tempfile::tempdir().unwrap();
@@ -2371,7 +2442,7 @@ mod tests {
         assert_eq!(key, format!("{:032x}", h.0));
     }
 
-    /// The coverage tree's objects have a stamp of their own, naming the coverage flags, so objects built without
+    /// A coverage build's objects have a stamp of their own, naming the coverage flags, so objects built without
     /// them are never taken for its own (design D2 of `libqb-coverage`).
     #[test]
     fn objects_stamp_of_the_coverage_tree() {
@@ -2503,14 +2574,19 @@ mod tests {
         assert!(err.contains(&wrong.display().to_string()), "{err}");
     }
 
-    /// A copy whose folder cannot be written to (here `objects.stamp` is a folder, so its write fails): the error
-    /// names the folder and `--libqb-root` (spec `compiler/cli`, "A copy that cannot be written to").
+    /// A copy whose folder cannot be written to (here the build folder is a file, so the folder of objects cannot be
+    /// made): the error names the copy and `--libqb-root` (spec `compiler/cli`, "A copy that cannot be written to").
     #[test]
     fn unwritable_copy_says_what_to_do() {
         let d = tempfile::tempdir().unwrap();
         let libqb = d.path().join("libqb");
-        std::fs::create_dir_all(libqb.join(OBJECTS_STAMP)).unwrap();
-        let err = refresh_objects(&libqb, "stamp").unwrap_err();
+        std::fs::create_dir_all(&libqb).unwrap();
+        std::fs::write(libqb.join(BUILD_FOLDER), "a file").unwrap();
+        let folder = ObjectsFolder {
+            path: libqb.join(BUILD_FOLDER).join("windows-0"),
+            stamp: "stamp".into(),
+        };
+        let err = refresh_objects(&libqb, &folder).unwrap_err();
         assert!(
             err.contains(&libqb.display().to_string())
                 && err.contains("libqb's objects are built there")
@@ -2519,33 +2595,39 @@ mod tests {
         );
     }
 
-    /// Without `QB64RUST_OBJECTS_LOCK`, a build takes the copy's own `objects.lock` while it makes the objects
-    /// current; a copy where that file cannot be opened is done without a lock, as before (design D3 of
-    /// `m6-compiler-download`, the review's finding 1). `make` is never run: the objects are not current here.
+    /// Without `QB64RUST_OBJECTS_LOCK`, a build takes its folder's own `objects.lock` while it makes the folder ready;
+    /// a folder where that file cannot be opened is done without a lock, as before (design D3 of
+    /// `m6-compiler-download`, the review's finding 1). `make` is never run: the folder is new here.
     #[test]
-    fn the_copys_own_objects_lock() {
+    fn the_folders_own_objects_lock() {
         let d = tempfile::tempdir().unwrap();
+        let folder_of = |libqb: &Path| ObjectsFolder {
+            path: libqb.join(BUILD_FOLDER).join("windows-0"),
+            stamp: "stamp".into(),
+        };
         let libqb = d.path().join("libqb");
-        std::fs::create_dir_all(libqb.join("internal/c")).unwrap();
+        std::fs::create_dir_all(libqb.join("internal/c/libqb")).unwrap();
+        let folder = folder_of(&libqb);
         let make = Command::new("no-such-make");
-        let own = libqb.join(OBJECTS_LOCK);
-        let held = lock_objects_at(&make, d.path(), &libqb, "stamp", &own, true).unwrap();
+        let own = folder.path.join(OBJECTS_LOCK);
+        let held = lock_objects_at(&make, d.path(), &libqb, &folder, &own, true).unwrap();
         assert!(held.is_some() && own.is_file());
-        assert!(objects_current(&libqb, "stamp"));
+        assert!(objects_current(&folder) && folder.obj_c().join("libqb").is_dir());
         drop(held);
-        // The lock file cannot be opened (here it is a folder): no lock, and the objects made current all the same.
+        // The lock file cannot be opened (here it is a folder): no lock, and the folder made ready all the same.
         let other = d.path().join("other");
         std::fs::create_dir_all(other.join("internal/c")).unwrap();
-        std::fs::create_dir_all(other.join(OBJECTS_LOCK)).unwrap();
-        let lock = other.join(OBJECTS_LOCK);
+        let folder = folder_of(&other);
+        let lock = folder.path.join(OBJECTS_LOCK);
+        std::fs::create_dir_all(&lock).unwrap();
         assert!(
-            lock_objects_at(&make, d.path(), &other, "stamp", &lock, true)
+            lock_objects_at(&make, d.path(), &other, &folder, &lock, true)
                 .unwrap()
                 .is_none()
         );
-        assert!(objects_current(&other, "stamp"));
+        assert!(objects_current(&folder));
         // The runner's lock that cannot be opened is an error, as before.
-        assert!(lock_objects_at(&make, d.path(), &other, "stamp", &lock, false).is_err());
+        assert!(lock_objects_at(&make, d.path(), &other, &folder, &lock, false).is_err());
     }
 
     /// One folder as every root, for the tests of what the key takes from the build itself.
@@ -2667,47 +2749,163 @@ mod tests {
         );
     }
 
-    /// A copy's libqb objects built without the stamp, or under another toolchain, are removed once; libqb's sources
-    /// are kept (design D2 of `libqb-object-flags`).
+    /// Another toolchain or the coverage flags give another folder of objects, named for the platform and kind, under
+    /// the copy's build folder; the same ones give the same folder (design D1 of `libqb-build-folder`).
     #[test]
-    fn objects_built_otherwise_are_removed_once() {
+    fn each_way_of_building_has_its_folder() {
         let d = tempfile::tempdir().unwrap();
-        let roots = two_roots(d.path());
-        let c = roots.libqb.join("internal/c");
+        let mut roots = two_roots(d.path());
         let bin = roots.toolchain.folder.join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         std::fs::write(bin.join("gcc.exe"), "1").unwrap();
-        let built = [
+        let first = objects_folder(&roots);
+        assert!(first.stamp.contains("\nbin/gcc.exe 1 "), "{}", first.stamp);
+        assert_eq!(first.path.parent(), Some(roots.libqb.join(BUILD_FOLDER).as_path()));
+        let name = first.path.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(
+            name.starts_with("windows-") && name.len() == "windows-".len() + 16,
+            "{name}"
+        );
+        assert_eq!(objects_folder(&roots).path, first.path);
+        assert_eq!(first.obj_c(), first.path.join("internal").join("c"));
+        roots.libqb_coverage = true;
+        let coverage = objects_folder(&roots);
+        assert!(
+            coverage
+                .path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("windows-coverage-")
+        );
+        roots.libqb_coverage = false;
+        std::fs::write(bin.join("gcc.exe"), "22").unwrap();
+        let other = objects_folder(&roots);
+        assert_ne!(other.path, first.path);
+        assert_ne!(other.stamp, first.stamp);
+    }
+
+    /// A new folder of objects: the objects an earlier version left among the copy's sources and its stamp and memo
+    /// at the top go, the sources stay, the stamp is written, and a second refresh leaves the folder's objects as
+    /// they are (design D6 of `libqb-build-folder`). Another toolchain's folder is not touched.
+    #[test]
+    fn a_new_folder_removes_the_objects_among_the_sources() {
+        let d = tempfile::tempdir().unwrap();
+        let roots = two_roots(d.path());
+        let c = roots.libqb.join("internal/c");
+        let legacy = [
             c.join("libqb_make_000.o"),
             c.join("libqb/src/qbs.o"),
             c.join("parts/a/b.a"),
+            roots.libqb.join(OBJECTS_STAMP),
+            roots.libqb.join(LIBQB_MEMO),
         ];
-        let sources = [c.join("qbx.cpp"), c.join("libqb/src/qbs.cpp")];
+        let sources = [
+            c.join("qbx.cpp"),
+            c.join("libqb/src/qbs.cpp"),
+            roots.libqb.join("Makefile"),
+        ];
         let write_all = |files: &[PathBuf]| {
             for p in files {
                 std::fs::create_dir_all(p.parent().unwrap()).unwrap();
                 std::fs::write(p, "1").unwrap();
             }
         };
-        write_all(&built);
+        write_all(&legacy);
         write_all(&sources);
-        // Objects of an earlier driver (no stamp): removed, the sources kept, the stamp written.
-        let want = objects_stamp(&roots.toolchain, false);
-        assert!(want.contains("\nbin/gcc.exe 1 "), "{want}");
-        refresh_objects(&roots.libqb, &want).unwrap();
-        assert!(built.iter().all(|p| !p.exists()));
+        let other = roots.libqb.join(BUILD_FOLDER).join("windows-other");
+        write_all(&[other.join(OBJECTS_STAMP), other.join("internal/c/libqb/src/qbs.o")]);
+        let folder = objects_folder(&roots);
+        refresh_objects(&roots.libqb, &folder).unwrap();
+        assert!(legacy.iter().all(|p| !p.exists()));
         assert!(sources.iter().all(|p| p.is_file()));
-        assert!(objects_current(&roots.libqb, &want));
-        // Built again under the stamp: kept.
-        write_all(&built);
-        refresh_objects(&roots.libqb, &want).unwrap();
-        assert!(built.iter().all(|p| p.is_file()));
-        // Another toolchain: removed again.
-        std::fs::write(bin.join("gcc.exe"), "22").unwrap();
-        let other = objects_stamp(&roots.toolchain, false);
-        assert_ne!(want, other);
-        refresh_objects(&roots.libqb, &other).unwrap();
-        assert!(built.iter().all(|p| !p.exists()));
+        assert!(objects_current(&folder));
+        assert!(other.join("internal/c/libqb/src/qbs.o").is_file());
+        create_object_folders(&roots.libqb, &folder).unwrap();
+        assert!(folder.obj_c().join("libqb/src").is_dir() && folder.obj_c().join("parts/a").is_dir());
+        let object = folder.obj_c().join("libqb/src/qbs.o");
+        std::fs::write(&object, "1").unwrap();
+        refresh_objects(&roots.libqb, &folder).unwrap();
+        assert!(object.is_file());
+        // A folder whose stamp is another's (two stamps with one hash): emptied, and the stamp written.
+        std::fs::write(folder.path.join(OBJECTS_STAMP), "another").unwrap();
+        refresh_objects(&roots.libqb, &folder).unwrap();
+        assert!(!object.exists() && objects_current(&folder));
+    }
+
+    /// A leftover another build has just removed is no error, so two builds making new folders at once both go on;
+    /// a file that cannot be removed still is (design D6 of `libqb-build-folder`).
+    #[test]
+    fn a_leftover_already_gone_is_no_error() {
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("libqb_make_000.o");
+        std::fs::write(&file, "1").unwrap();
+        remove_if_there(&file).unwrap();
+        assert!(!file.exists());
+        remove_if_there(&file).unwrap();
+        // A folder by that name: `remove_file` fails, and not because it is gone.
+        std::fs::create_dir_all(&file).unwrap();
+        assert!(remove_if_there(&file).is_err());
+    }
+
+    /// A folder of objects no build has used for 30 days goes when a new folder is made, unless a build holds its
+    /// lock; a recent one stays (design D3 of `libqb-build-folder`).
+    #[test]
+    fn unused_folders_are_removed() {
+        let d = tempfile::tempdir().unwrap();
+        let build = d.path().join(BUILD_FOLDER);
+        let make = |name: &str| {
+            let p = build.join(name);
+            std::fs::create_dir_all(p.join("internal/c")).unwrap();
+            std::fs::write(p.join("internal/c/x.o"), "1").unwrap();
+            std::fs::write(p.join(OBJECTS_STAMP), "s").unwrap();
+            p
+        };
+        let (keep, old, held, recent) = (make("keep"), make("old"), make("held"), make("recent"));
+        let lock = open_lock_file(&held.join(OBJECTS_LOCK)).unwrap();
+        lock.lock().unwrap();
+        // 31 days from now, the stamps just written are 31 days old; `keep` is the new folder.
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(31 * 24 * 3600);
+        std::fs::File::options()
+            .write(true)
+            .open(recent.join(OBJECTS_STAMP))
+            .unwrap()
+            .set_modified(later)
+            .unwrap();
+        remove_unused_folders(&build, &keep, later);
+        assert!(!old.exists());
+        assert!(keep.join("internal/c/x.o").is_file());
+        assert!(held.join("internal/c/x.o").is_file());
+        assert!(recent.join("internal/c/x.o").is_file());
+    }
+
+    /// The pass key names an object of the folder by its path in the folder, so the name does not hold the folder's
+    /// key, and a source of the copy by its path in the copy (design D5 of `libqb-build-folder`).
+    #[test]
+    fn the_pass_key_names_an_object_by_its_path_in_the_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let libqb = d.path().join("libqb");
+        let folder = libqb.join(BUILD_FOLDER).join("windows-0123");
+        let object = folder.join("internal/c/libqb/src/qbs.o");
+        let header = libqb.join("internal/c/libqb/include/qbs.h");
+        for p in [&object, &header] {
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, "1").unwrap();
+        }
+        let name = |n: &str| libqb_file(&libqb, &folder, n).map(|(name, _)| name);
+        assert_eq!(
+            name("build/windows-0123/internal/c/libqb/src/qbs.o").as_deref(),
+            Some("objects/internal/c/libqb/src/qbs.o")
+        );
+        assert_eq!(
+            name(&slash(&object)).as_deref(),
+            Some("objects/internal/c/libqb/src/qbs.o")
+        );
+        assert_eq!(
+            name("internal/c/libqb/include/qbs.h").as_deref(),
+            Some("internal/c/libqb/include/qbs.h")
+        );
+        assert_eq!(name(&slash(&d.path().join("elsewhere.o"))), None);
     }
 
     #[test]
@@ -2885,8 +3083,9 @@ mod tests {
         assert!(!written_by_builds(false, "qbx2.cpp"));
     }
 
-    /// `-p` removes the stamp and what builds wrote under `internal/c`, and keeps the sources, the toolchain's
-    /// folder and anything outside `internal/c`.
+    /// `-p` removes the copy's build folder with its folders of objects and its memo, and what an earlier version
+    /// wrote under `internal/c` and at the top, and keeps the sources, the toolchain's folder and the rest (spec
+    /// `compiler/cli`, "qb64pe's -p").
     #[test]
     fn purge_objects_removes_what_builds_wrote() {
         let d = tempfile::tempdir().unwrap();
@@ -2909,8 +3108,18 @@ mod tests {
             std::fs::write(f, b"x").unwrap();
         }
         std::fs::write(libqb.join(OBJECTS_STAMP), b"stamp").unwrap();
+        std::fs::write(libqb.join(LIBQB_MEMO), b"memo").unwrap();
+        let build = libqb.join(BUILD_FOLDER);
+        for key in ["windows-1", "wasm-2"] {
+            let obj = build.join(key).join("internal/c/libqb/src");
+            std::fs::create_dir_all(&obj).unwrap();
+            std::fs::write(obj.join("qbs.o"), b"x").unwrap();
+            std::fs::write(build.join(key).join(OBJECTS_STAMP), b"stamp").unwrap();
+        }
+        std::fs::write(build.join(LIBQB_MEMO), b"memo").unwrap();
         purge_objects(libqb).unwrap();
-        assert!(!libqb.join(OBJECTS_STAMP).exists());
+        assert!(!build.exists());
+        assert!(!libqb.join(OBJECTS_STAMP).exists() && !libqb.join(LIBQB_MEMO).exists());
         for f in &built {
             assert!(!f.exists(), "{}", f.display());
         }
@@ -3568,105 +3777,5 @@ mod tests {
         assert_eq!(list[1]["hash"], "cbf29ce484222325");
         assert_eq!(&rest[end + 1..], b"abc");
         assert!(wasm_data(&[("x".to_string(), dir.path().join("missing"))]).is_err());
-    }
-
-    /// The wasm tree of design D3 of `wasm-console`: the variable, else the checkout's `target`, else the home.
-    #[test]
-    fn wasm_libqb_tree() {
-        let d = tempfile::tempdir().unwrap();
-        let checkout = d.path().join("repo");
-        std::fs::create_dir_all(checkout.join("libqb")).unwrap();
-        std::fs::write(checkout.join("Cargo.toml"), "").unwrap();
-        let libqb = checkout.join("libqb");
-        let env = d.path().join("w");
-        assert_eq!(wasm_libqb_in(&libqb, Some(&env), None).unwrap(), env);
-        assert_eq!(
-            wasm_libqb_in(&libqb, None, None).unwrap(),
-            checkout.join("target/wasm/libqb")
-        );
-        let unpacked = d.path().join("download/libqb");
-        std::fs::create_dir_all(&unpacked).unwrap();
-        let home = d.path().join("home");
-        assert_eq!(
-            wasm_libqb_in(&unpacked, None, Some(&home)).unwrap(),
-            home.join("wasm/libqb")
-        );
-        assert!(wasm_libqb_in(&unpacked, None, None).is_err());
-    }
-
-    /// The coverage tree of design D2 of `libqb-coverage`, found as the wasm tree is.
-    #[test]
-    fn coverage_libqb_tree() {
-        let d = tempfile::tempdir().unwrap();
-        let checkout = d.path().join("repo");
-        std::fs::create_dir_all(checkout.join("libqb")).unwrap();
-        std::fs::write(checkout.join("Cargo.toml"), "").unwrap();
-        let libqb = checkout.join("libqb");
-        let env = d.path().join("c");
-        assert_eq!(coverage_libqb_in(&libqb, Some(&env), None).unwrap(), env);
-        assert_eq!(
-            coverage_libqb_in(&libqb, None, None).unwrap(),
-            checkout.join("target/libqb-coverage")
-        );
-        let unpacked = d.path().join("download/libqb");
-        std::fs::create_dir_all(&unpacked).unwrap();
-        let home = d.path().join("home");
-        assert_eq!(
-            coverage_libqb_in(&unpacked, None, Some(&home)).unwrap(),
-            home.join("libqb-coverage")
-        );
-        let err = coverage_libqb_in(&unpacked, None, None).unwrap_err();
-        assert!(err.contains(LIBQB_COVERAGE_ENV), "{err}");
-    }
-
-    /// `sync_libqb_copy`: a changed source is copied, a removed one removed, an object of the tree kept, and a second
-    /// sync copies nothing. `libqb` itself gets no new file.
-    #[test]
-    fn wasm_libqb_sync() {
-        let d = tempfile::tempdir().unwrap();
-        let (libqb, tree) = (d.path().join("libqb"), d.path().join("tree"));
-        let c = libqb.join("internal/c");
-        std::fs::create_dir_all(c.join("libqb/src")).unwrap();
-        std::fs::write(libqb.join("Makefile"), "all:\n").unwrap();
-        std::fs::write(c.join("qbx.cpp"), "// qbx\n").unwrap();
-        std::fs::write(c.join("libqb/src/qbs.cpp"), "// qbs\n").unwrap();
-        // Written by a desktop build: never copied.
-        std::fs::write(c.join("libqb/src/qbs.o"), "object").unwrap();
-        std::fs::write(libqb.join(OBJECTS_STAMP), "desktop").unwrap();
-        let before = {
-            let mut v = Vec::new();
-            sources(&libqb, &libqb, &mut v);
-            v.len()
-        };
-        assert_eq!(
-            sync_libqb_copy(&libqb, &tree).unwrap(),
-            Synced { copied: 3, removed: 0 }
-        );
-        assert!(tree.join("internal/c/libqb/src/qbs.cpp").is_file());
-        assert!(!tree.join("internal/c/libqb/src/qbs.o").exists() && !tree.join(OBJECTS_STAMP).exists());
-        // A wasm object in the tree, a source changed, one removed.
-        std::fs::write(tree.join("internal/c/libqb/src/qbs.o"), "wasm object").unwrap();
-        std::fs::write(c.join("libqb/src/qbs.cpp"), "// qbs, edited\n").unwrap();
-        std::fs::remove_file(c.join("qbx.cpp")).unwrap();
-        assert_eq!(
-            sync_libqb_copy(&libqb, &tree).unwrap(),
-            Synced { copied: 1, removed: 1 }
-        );
-        assert_eq!(
-            std::fs::read(tree.join("internal/c/libqb/src/qbs.cpp")).unwrap(),
-            b"// qbs, edited\n"
-        );
-        assert!(!tree.join("internal/c/qbx.cpp").exists());
-        assert_eq!(
-            std::fs::read(tree.join("internal/c/libqb/src/qbs.o")).unwrap(),
-            b"wasm object"
-        );
-        assert_eq!(sync_libqb_copy(&libqb, &tree).unwrap(), Synced::default());
-        // Nothing was written into `libqb`: one source fewer, the same object and stamp.
-        let mut after = Vec::new();
-        sources(&libqb, &libqb, &mut after);
-        assert_eq!(after.len(), before - 1);
-        assert!(!libqb.join(OBJECTS_LOCK).exists());
-        assert_eq!(std::fs::read(c.join("libqb/src/qbs.o")).unwrap(), b"object");
     }
 }

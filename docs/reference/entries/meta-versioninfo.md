@@ -26,7 +26,7 @@ takes the numbers of its number key as text.
 
 `CompanyName`, `ProductName` and `FileDescription` also go into the executable's manifest, which asks Windows for
 version 6 of its common controls.
-<!-- src: read: crates\driver\src\build.rs:268-300 -->
+<!-- src: read: crates\driver\src\build.rs:269-301 -->
 
 ## Errors
 
@@ -48,7 +48,7 @@ These are compile errors:
 
 On Linux the program compiles and runs, but the executable carries no version information. libqb's `Makefile`
 links it into the executable only on Windows. QB64pe's Linux build does the same.
-<!-- src: read: libqb\Makefile:378-382 -->
+<!-- src: read: libqb\Makefile:384-388 -->
 
 ## Availability
 

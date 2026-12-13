@@ -61,6 +61,10 @@ class Clean(unittest.TestCase):
         touch(self.target / "pass-cache" / "abc", "")
         touch(self.target / "pass-cache-2" / "def", "", mtime=OLD)
         touch(self.target / "check" / "slice.json", mtime=OLD)
+        # The old copies of libqb's sources go; the rest of target/wasm stays.
+        touch(self.target / "wasm" / "libqb" / "libqb.cpp", "")
+        touch(self.target / "wasm" / "s01.js", "")
+        touch(self.target / "libqb-coverage" / "libqb.cpp", "")
 
     def tearDown(self):
         """Remove what setUp made."""
@@ -94,6 +98,9 @@ class Clean(unittest.TestCase):
         self.assertFalse((self.target / "pass-cache").exists())
         self.assertTrue((self.target / "pass-cache-2" / "def").is_file())
         self.assertTrue((self.target / "check" / "slice.json").is_file())
+        self.assertFalse((self.target / "wasm" / "libqb").exists())
+        self.assertTrue((self.target / "wasm" / "s01.js").is_file())
+        self.assertFalse((self.target / "libqb-coverage").exists())
 
     def test_no_target(self):
         """No target."""

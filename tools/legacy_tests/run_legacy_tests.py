@@ -63,8 +63,8 @@ The corpus suite (tests/corpus of this repo, recorded with the old compiler; no 
     (QB64RUST_COVERAGE, a file in the results folder) are appended to <file> once it has passed
     or failed, one record per run (tools/coverage); not with --record or --pass-cache. The
     verification and compile suites take it too (OpenSpec change m4-coverage-review)
-  * --libqb-coverage <file> (qb64rust, Windows): every program is built with --libqb-coverage, in
-    the copy of libqb at QB64RUST_LIBQB_COVERAGE_ROOT (target/libqb-coverage unless set), and each
+  * --libqb-coverage <file> (qb64rust, Windows): every program is built with --libqb-coverage,
+    libqb into a folder of objects of its own in libqb/build (OpenSpec change libqb-build-folder), and each
     run's counts of libqb's code (LLVM_PROFILE_FILE, files in the results folder) are turned by
     the toolchain's llvm-profdata and llvm-cov into one record, appended to <file>
     (tools/coverage/libqb_lcov.py); a run that wrote none gives a record that says so. Corpus,
@@ -2125,8 +2125,9 @@ def libqb_raw_files(counts: Path) -> list[Path]:
 
 
 def libqb_coverage_setup(qb64: Path, out: Path) -> LibqbCoverage | str:
-    """The tools and the copy of libqb of a --libqb-coverage run, or why it cannot run. Sets
-    QB64RUST_LIBQB_COVERAGE_ROOT for the compiler, so that the copy is the one the lcov is read against."""
+    """The tools and the copy of libqb of a --libqb-coverage run, or why it cannot run. The copy is the
+    one the compiler builds from, libqb/ unless QB64RUST_LIBQB_ROOT names another; its coverage objects go
+    into a folder of their own (OpenSpec change libqb-build-folder, design D4)."""
     try:
         found = subprocess.run(
             [str(qb64), "toolchain", "path"], capture_output=True, text=True, timeout=60
@@ -2143,11 +2144,7 @@ def libqb_coverage_setup(qb64: Path, out: Path) -> LibqbCoverage | str:
     for tool in (profdata, cov):
         if not tool.is_file():
             return f"--libqb-coverage: the toolchain has no {tool.name}"
-    root = Path(
-        os.environ.get("QB64RUST_LIBQB_COVERAGE_ROOT") or REPO / "target" / "libqb-coverage"
-    )
-    root = root.resolve()
-    os.environ["QB64RUST_LIBQB_COVERAGE_ROOT"] = str(root)
+    root = Path(os.environ.get("QB64RUST_LIBQB_ROOT") or REPO / "libqb").resolve()
     return LibqbCoverage(out.resolve(), root, profdata, cov, set())
 
 

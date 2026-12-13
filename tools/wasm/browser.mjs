@@ -170,7 +170,6 @@ if (!webFolder) collect(folder, "");
 const TOOL_VARIABLES = new Set([
   "QB64RUST_CHROME",
   "QB64RUST_EMSDK_ROOT",
-  "QB64RUST_LIBQB_WASM_ROOT",
   "QB64RUST_ALLOW_NETWORK",
   "QB64RUST_BROWSER_LOG",
 ]);

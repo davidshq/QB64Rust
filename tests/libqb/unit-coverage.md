@@ -5,14 +5,14 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `f6b488d8 + changes`; 29 test programs, 0 of them without counts.
+Commit `af44e416 + changes`; 29 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
 |---|---|---|---|---|
 | `internal/c/libqb/src/buffer.cpp` | `buffer` | 51 / 55 (92.7%) | 11 / 12 (91.7%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/colors.cpp` | `colors` | 298 / 298 (100.0%) | 164 / 172 (95.3%) | 8 / 8 (100.0%) |
-| `internal/c/libqb/src/display.cpp` | `display` | 530 / 582 (91.1%) | 241 / 276 (87.3%) | 1 / 1 (100.0%) |
+| `internal/c/libqb/src/display.cpp` | `display` | 535 / 582 (91.9%) | 245 / 276 (88.8%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/draw.cpp` | `draw` | 554 / 554 (100.0%) | 229 / 242 (94.6%) | 2 / 2 (100.0%) |
 | `internal/c/libqb/src/drawing.cpp` | `drawing` | 1474 / 1542 (95.6%) | 628 / 694 (90.5%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/file-get-put.cpp` | `file_get_put` | 336 / 434 (77.4%) | 137 / 180 (76.1%) | 4 / 4 (100.0%) |

@@ -76,26 +76,26 @@ GLAD_SRCS := $(PATH_INTERNAL_C)/parts/core/glad/src/gl.c
 
 CORE_INCLUDE := -I$(PATH_INTERNAL_C)/parts/core/glad/include -I$(PATH_INTERNAL_C)/parts/core/glfw/include
 
-GLFW_OBJS := $(patsubst %.c,$(PATH_INTERNAL_C)/parts/core/glfw/src/%.o,$(GLFW_SRCS))
+GLFW_OBJS := $(patsubst %.c,$(OBJ_C)/parts/core/glfw/src/%.o,$(GLFW_SRCS))
 
 ifeq ($(OS),osx)
-	GLFW_OBJS += $(patsubst %.m,$(PATH_INTERNAL_C)/parts/core/glfw/src/%.o,$(GLFW_OSX_SRCS))
+	GLFW_OBJS += $(patsubst %.m,$(OBJ_C)/parts/core/glfw/src/%.o,$(GLFW_OSX_SRCS))
 endif
 
-GLAD_OBJS := $(GLAD_SRCS:.c=.o)
+GLAD_OBJS := $(patsubst $(PATH_INTERNAL_C)/%.c,$(OBJ_C)/%.o,$(GLAD_SRCS))
 
 #GLAD_DEFS :=
 
-CORE_LIB := $(PATH_INTERNAL_C)/parts/core/core.a
+CORE_LIB := $(OBJ_C)/parts/core/core.a
 
-$(PATH_INTERNAL_C)/parts/core/glad/src/%.o: $(PATH_INTERNAL_C)/parts/core/glad/src/%.c
+$(OBJ_C)/parts/core/glad/src/%.o: $(PATH_INTERNAL_C)/parts/core/glad/src/%.c
 	$(CC) -O3 $(CFLAGS) $(CORE_INCLUDE) $(GLAD_DEFS) -w $< -c -o $@
 
-$(PATH_INTERNAL_C)/parts/core/glfw/src/%.o: $(PATH_INTERNAL_C)/parts/core/glfw/src/%.c
+$(OBJ_C)/parts/core/glfw/src/%.o: $(PATH_INTERNAL_C)/parts/core/glfw/src/%.c
 	$(CC) -O3 $(CFLAGS) $(CORE_INCLUDE) $(GLFW_DEFS) -w $< -c -o $@
 
 ifeq ($(OS),osx)
-$(PATH_INTERNAL_C)/parts/core/glfw/src/%.o: $(PATH_INTERNAL_C)/parts/core/glfw/src/%.m
+$(OBJ_C)/parts/core/glfw/src/%.o: $(PATH_INTERNAL_C)/parts/core/glfw/src/%.m
 	$(CC) -O3 $(CFLAGS) $(CORE_INCLUDE) $(GLFW_DEFS) -w $< -c -o $@
 endif
 

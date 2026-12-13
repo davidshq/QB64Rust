@@ -29,26 +29,26 @@ endif
 
 CLIPBOARD_SRCS := clipboard.cpp
 
-CLIP_OBJS := $(patsubst %.cpp,$(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.o,$(CLIP_SRCS))
+CLIP_OBJS := $(patsubst %.cpp,$(OBJ_C)/parts/os/clipboard/clip/%.o,$(CLIP_SRCS))
 
 ifeq ($(OS),osx)
-CLIP_OBJS += $(patsubst %.mm,$(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.o,$(CLIP_OSX_SRCS))
+CLIP_OBJS += $(patsubst %.mm,$(OBJ_C)/parts/os/clipboard/clip/%.o,$(CLIP_OSX_SRCS))
 endif
 
-CLIPBOARD_OBJS := $(patsubst %.cpp,$(PATH_INTERNAL_C)/parts/os/clipboard/%.o,$(CLIPBOARD_SRCS))
+CLIPBOARD_OBJS := $(patsubst %.cpp,$(OBJ_C)/parts/os/clipboard/%.o,$(CLIPBOARD_SRCS))
 
-$(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.o: $(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.cpp
+$(OBJ_C)/parts/os/clipboard/clip/%.o: $(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.cpp
 	$(CXX) -O2 $(CXXFLAGS) $(CLIP_DEFS) -w $< -c -o $@
 
 ifeq ($(OS),osx)
-$(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.o: $(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.mm
+$(OBJ_C)/parts/os/clipboard/clip/%.o: $(PATH_INTERNAL_C)/parts/os/clipboard/clip/%.mm
 	$(CXX) -O2 $(CXXFLAGS) $(CLIP_DEFS) -w $< -c -o $@
 endif
 
-$(PATH_INTERNAL_C)/parts/os/clipboard/%.o: $(PATH_INTERNAL_C)/parts/os/clipboard/%.cpp
+$(OBJ_C)/parts/os/clipboard/%.o: $(PATH_INTERNAL_C)/parts/os/clipboard/%.cpp
 	$(CXX) -O2 $(CXXFLAGS) $(CLIP_DEFS) -Wall -Wextra $< -c -o $@
 
-CLIPBOARD_LIB := $(PATH_INTERNAL_C)/parts/os/clipboard/clipboard.a
+CLIPBOARD_LIB := $(OBJ_C)/parts/os/clipboard/clipboard.a
 
 $(CLIPBOARD_LIB): $(CLIP_OBJS) $(CLIPBOARD_OBJS)
 	$(AR) rcs $@ $(CLIP_OBJS) $(CLIPBOARD_OBJS)

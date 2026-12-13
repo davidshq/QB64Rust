@@ -20,7 +20,9 @@ A reference elsewhere to "`SOMEDAY.md`" and a section name means that section in
 The first column of each table is the row's priority from the user, P1 (highest) to P5 (lowest), given from
 2026-11-07. An empty cell means no priority has been given yet. A priority marked "(Claude)" is a suggestion
 by Claude as the pragmatic engineer (2026-12-11, asked for by the user), not the user's: the user confirms one
-by deleting the mark, or changes it.
+by deleting the mark, or changes it. A priority of "On demand" means the row does not wait to be built: it is
+built only when a real program needs it or a user asks for it (Claude's proposal, accepted by the user on
+2026-12-13). Such a row stays listed so that the form is known when it is met.
 
 The second column names a group: rows that touch the same subject and are best built together, as one change.
 The same name stands in each row of a group, in any table of any file; a row of two groups names both.

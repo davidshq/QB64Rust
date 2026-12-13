@@ -19,7 +19,9 @@ What it does, in order:
    BUILD_CACHE_LIMIT_GB (10 GB), by its prune_build_cache (least recently used first). Before that limit
    existed, one cache reached 154 GB.
 6. target/pass-cache/, the pass cache keyed on the executable: removed (superseded by target/pass-cache-2;
-   OpenSpec change testing-reset). target/pass-cache-2/ and target/check/ stay.
+   OpenSpec change testing-reset). target/pass-cache-2/ and target/check/ stay. Also removed: the copies of
+   libqb's sources that the wasm and coverage builds used, target/wasm/libqb/ and target/libqb-coverage/
+   (their objects now go in libqb/build/: OpenSpec change libqb-build-folder).
 7. target/claude-*/: the build folders sessions make so as not to lock target/debug (AGENTS.md, rule 6).
    One not written to for SESSION_DAYS days is removed, unless a program in it is running.
 8. Any other folder directly under target/ that is not in PROTECTED and not cargo's own: removed when not
@@ -49,7 +51,8 @@ TARGET = ROOT / "target"
 KEEP_DAYS = 7
 SESSION_DAYS = 2
 RESULT_PREFIXES = ("legacy-tests", "full-", "t2-", "t-results", "fs-results")
-SUPERSEDED = ("pass-cache",)
+# Paths under target/ that no tool reads any more, removed whatever their age.
+SUPERSEDED = ("pass-cache", "wasm/libqb", "libqb-coverage")
 ROOT_KEEP = {"CACHEDIR.TAG", ".rustc_info.json", ".cargo-lock"}
 EXE = "qb64rust.exe" if os.name == "nt" else "qb64rust"
 SESSION_PREFIX = "claude-"
@@ -366,7 +369,9 @@ def clean_unknown(target: Path, dry: bool, out: list[str], now: float) -> int:
 def remove_superseded(target: Path, dry: bool, out: list[str]) -> int:
     """The caches no tool reads any more: target/pass-cache, keyed on the executable (its successor,
     target/pass-cache-2, keys on the build's inputs: design D1 of the OpenSpec change testing-reset). The pass
-    caches in use and target/check/ (tools/check's results) stay."""
+    caches in use and target/check/ (tools/check's results) stay. Also the copies of libqb's sources that the
+    wasm and coverage builds used, target/wasm/libqb and target/libqb-coverage (OpenSpec change
+    libqb-build-folder)."""
     freed = 0
     for name in SUPERSEDED:
         folder = target / name

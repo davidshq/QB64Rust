@@ -221,9 +221,9 @@ class Features(unittest.TestCase):
 
 # A source built under more than one name, once per value of its flag (build.mk), so it may test the flag.
 BUILT_PER_FLAG = {"network.cpp"}
-OBJECT_LINE = re.compile(r"^\S+\s*\+=\s*\$\(PATH_LIBQB\)/src/(\S+)\.o\s*$")
+OBJECT_LINE = re.compile(r"^\S+\s*\+=\s*\$\(OBJ_LIBQB\)/src/(\S+)\.o\s*$")
 # A rule that builds an object from a source of another name, as network-stub.o from network.cpp.
-OWN_RULE = re.compile(r"^\$\(PATH_LIBQB\)/src/(\S+)\.o:\s*\$\(PATH_LIBQB\)/src/(\S+\.cpp)\b")
+OWN_RULE = re.compile(r"^\$\(OBJ_LIBQB\)/src/(\S+)\.o:\s*\$\(PATH_LIBQB\)/src/(\S+\.cpp)\b")
 DEPENDENCY_TEST = re.compile(r"^\s*#\s*(?:if|ifdef|ifndef|elif)\b.*\bDEPENDENCY_\w+")
 
 
@@ -283,12 +283,12 @@ class OneObjectPerName(unittest.TestCase):
         """A made-up build.mk: a source with an #ifdef is named, linked into every program or by a flag; network.cpp,
         built under two names, is skipped."""
         build_mk = (
-            "libqb-objs-y += $(PATH_LIBQB)/src/a.o\n"
-            "libqb-objs-$(win) += $(PATH_LIBQB)/src/b.o\n"
-            "libqb-objs-$(DEP_X) += $(PATH_LIBQB)/src/c.o\n"
-            "libqb-objs-$(DEP_SOCKETS) += $(PATH_LIBQB)/src/network.o\n"
-            "libqb-objs-y$(DEP_SOCKETS) += $(PATH_LIBQB)/src/network-stub.o\n"
-            "$(PATH_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/src/network.cpp\n"
+            "libqb-objs-y += $(OBJ_LIBQB)/src/a.o\n"
+            "libqb-objs-$(win) += $(OBJ_LIBQB)/src/b.o\n"
+            "libqb-objs-$(DEP_X) += $(OBJ_LIBQB)/src/c.o\n"
+            "libqb-objs-$(DEP_SOCKETS) += $(OBJ_LIBQB)/src/network.o\n"
+            "libqb-objs-y$(DEP_SOCKETS) += $(OBJ_LIBQB)/src/network-stub.o\n"
+            "$(OBJ_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/src/network.cpp\n"
         )
         self.assertEqual(object_sources(build_mk), ["a.cpp", "b.cpp", "c.cpp", "network.cpp"])
         with tempfile.TemporaryDirectory() as d:

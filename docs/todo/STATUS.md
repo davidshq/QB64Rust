@@ -33,7 +33,7 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
   functions. The lowest, beside the font stub `stub_font.cpp` (0%), are `screen-capture.cpp` (14.3% of lines),
   `x86-emulator.cpp` (15.1%) and `clipboard.cpp` (18.1%). The `check` step `libqb-coverage` (`--where vm`, in no layer) runs the three whole
-  suites against a copy of libqb compiled for clang's coverage. It writes `tests\libqb\coverage.md`, a summary
+  suites against libqb compiled for clang's coverage. It writes `tests\libqb\coverage.md`, a summary
   per file of which of libqb's lines, branches and functions they reach. It is step 1 of libqb's tests; unit
   tests where the summary shows gaps, then sanitizers and fuzzing, follow as changes of their own. The libqb
   cleanup in `TODO.md` can use it. The step `libqb-unit-coverage` writes `tests\libqb\unit-coverage.md`: what
@@ -47,6 +47,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   2026-12-13 with one task open: the next `just merge` runs the suites in the VM (task 5.3), which includes
   the icon, printer, screen image, `SUB _GL` and screen programs of steps 2 to 4. Verify there: no program
   fails that passed before.
+- **libqb's objects are built in `libqb\build\`: the OpenSpec change `libqb-build-folder`**, archived
+  2026-12-13. One folder per
+  way of building (platform, the driver's flags, toolchain), so nothing is written among the sources. The
+  wasm and coverage builds no longer copy libqb's sources. The release's `just merge` is its large run.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
   done. Left: the user's review and the archive.

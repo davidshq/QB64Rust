@@ -128,10 +128,10 @@ three full suites (`AGENTS.md` working rule 6).
 This measures libqb, the C++ runtime, not the BASIC program. Windows only: it needs the llvm-mingw toolchain's
 `llvm-profdata`, `llvm-cov` and `llvm-cxxfilt`.
 
-- **The build.** `qb64rust --libqb-coverage` builds a program against a copy of libqb compiled with clang's
-  `-fprofile-instr-generate -fcoverage-mapping` (`crates\README.md`). The copy is `target\libqb-coverage\`, or
-  the folder `QB64RUST_LIBQB_COVERAGE_ROOT` names, kept current from `libqb\` as the wasm copy is. An ordinary
-  build never uses it, and its build keys stay as they were. Only libqb is counted, not the program's own code.
+- **The build.** `qb64rust --libqb-coverage` builds a program against libqb compiled with clang's
+  `-fprofile-instr-generate -fcoverage-mapping` (`crates\README.md`). Those objects go in a folder of their
+  own, `libqb\build\windows-coverage-<key>\`, beside the ordinary build's. An ordinary build never uses
+  them, and its build keys stay as they were. Only libqb is counted, not the program's own code.
 - **The runs.** The test runner's `--libqb-coverage <file>` (`tools\legacy_tests\README.md`; corpus, compile and
   verification) builds every program that way and runs it with `LLVM_PROFILE_FILE` set. After each run it turns
   the counts into lcov (`llvm-profdata merge`, `llvm-cov export`) and appends one record to the file: the lines,

@@ -36,7 +36,7 @@ Node's standard library only.
 - **A page that never starts.** When `--for` runs out, the launcher prints the page's status line as `the page
   says: ...`: the reason a web folder's page gives when it cannot start, or `Loading...`.
 - **Variables.** Each `QB64_*`, `QB64PE_*` and `QB64RUST_*` variable of this process is the program's (but the
-  tools' own: `QB64RUST_CHROME`, `QB64RUST_EMSDK_ROOT`, `QB64RUST_LIBQB_WASM_ROOT`,
+  tools' own: `QB64RUST_CHROME`, `QB64RUST_EMSDK_ROOT`,
   `QB64RUST_ALLOW_NETWORK`, `QB64RUST_BROWSER_LOG`). One whose value is an absolute path names a file of the
   page instead, written from the host's file first if it exists. When the program ends, the page's file is written to the host's if it
   changed. So `tools\screen`'s keys and screen state (`QB64_SCREEN_KEYS`, `QB64_SCREEN_STATE`), the prompt

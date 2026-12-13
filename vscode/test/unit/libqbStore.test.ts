@@ -2,7 +2,7 @@ import * as assert from "assert";
 import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
-import { copyVersion, libqbFolder, objectsLock, prepareLibqb, removeOtherVersions } from "../../src/compiler/libqbStore";
+import { copyVersion, hasObjects, libqbFolder, objectsLock, prepareLibqb, removeOtherVersions } from "../../src/compiler/libqbStore";
 
 // Spec editor/packaging, "libqb objects outside the extension folder".
 describe("libqbStore", () => {
@@ -32,9 +32,21 @@ describe("libqbStore", () => {
 
     it("reuses a complete copy, with the objects a build wrote in it", async () => {
         const target = await prepareLibqb(source, storage, "0.2.0");
-        fs.writeFileSync(path.join(target, "internal", "c", "libqb_make_000.o"), "obj");
+        const objects = path.join(target, "build", "windows-0123", "internal", "c");
+        fs.mkdirSync(objects, { recursive: true });
+        fs.writeFileSync(path.join(objects, "libqb_make_000.o"), "obj");
         assert.strictEqual(await prepareLibqb(source, storage, "0.2.0"), target);
-        assert.ok(fs.existsSync(path.join(target, "internal", "c", "libqb_make_000.o")));
+        assert.ok(fs.existsSync(path.join(objects, "libqb_make_000.o")));
+    });
+
+    it("sees objects only once a build folder holds its stamp", async () => {
+        const target = await prepareLibqb(source, storage, "0.2.0");
+        assert.strictEqual(hasObjects(target), false);
+        const folder = path.join(target, "build", "windows-0123");
+        fs.mkdirSync(folder, { recursive: true });
+        assert.strictEqual(hasObjects(target), false);
+        fs.writeFileSync(path.join(folder, "objects.stamp"), "windows");
+        assert.strictEqual(hasObjects(target), true);
     });
 
     it("makes an interrupted copy again", async () => {

@@ -151,9 +151,8 @@ cache keeps the two builds apart. `--dump cpp --coverage` shows that C++. The re
 `tools\coverage\coverage.py`.
 
 `--libqb-coverage` (`build.rs`, OpenSpec change `libqb-coverage`) builds libqb, the program and the link with
-clang's source-based coverage, Windows only. It builds in a copy of libqb of its own, `target\libqb-coverage\`
-(or `QB64RUST_LIBQB_COVERAGE_ROOT`), kept current from `libqb\` as the wasm tree is, so the objects of `libqb\`
-are never rebuilt for it. At exit the program writes its counts to the file `LLVM_PROFILE_FILE` names (`%p` in
+clang's source-based coverage, Windows only. Its objects go in a build folder of their own, `libqb\build\windows-coverage-<key>\`, so
+the ordinary build's objects are never rebuilt for it. At exit the program writes its counts to the file `LLVM_PROFILE_FILE` names (`%p` in
 the name gives each process a file of its own). The build key differs from an ordinary build's.
 
 `--trace-values` (`codegen-cpp\src\trace.rs`, OpenSpec change `value-trace`) builds a program that records the

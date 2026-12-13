@@ -13,22 +13,22 @@ endif
 
 GAMECONTROLLER_SRCS := game_controller.cpp
 
-GAMEPAD_OBJS := $(patsubst %.c,$(PATH_INTERNAL_C)/parts/input/game_controller/libstem_gamepad/%.o,$(GAMEPAD_SRCS))
+GAMEPAD_OBJS := $(patsubst %.c,$(OBJ_C)/parts/input/game_controller/libstem_gamepad/%.o,$(GAMEPAD_SRCS))
 
-GAMECONTROLLER_OBJS := $(patsubst %.cpp,$(PATH_INTERNAL_C)/parts/input/game_controller/%.o,$(GAMECONTROLLER_SRCS))
+GAMECONTROLLER_OBJS := $(patsubst %.cpp,$(OBJ_C)/parts/input/game_controller/%.o,$(GAMECONTROLLER_SRCS))
 
-$(PATH_INTERNAL_C)/parts/input/game_controller/libstem_gamepad/%.o: $(PATH_INTERNAL_C)/parts/input/game_controller/libstem_gamepad/%.c
+$(OBJ_C)/parts/input/game_controller/libstem_gamepad/%.o: $(PATH_INTERNAL_C)/parts/input/game_controller/libstem_gamepad/%.c
 	$(CC) -O2 $(CFLAGS) -Wall $< -c -o $@
 
-$(PATH_INTERNAL_C)/parts/input/game_controller/%.o: $(PATH_INTERNAL_C)/parts/input/game_controller/%.cpp
+$(OBJ_C)/parts/input/game_controller/%.o: $(PATH_INTERNAL_C)/parts/input/game_controller/%.cpp
 	$(CXX) -O2 $(CXXFLAGS) -Wall $< -c -o $@
 
-QB_DEVICE_INPUT_LIB := $(PATH_INTERNAL_C)/parts/input/game_controller/game_controller.a
+QB_DEVICE_INPUT_LIB := $(OBJ_C)/parts/input/game_controller/game_controller.a
 
 $(QB_DEVICE_INPUT_LIB): $(GAMEPAD_OBJS) $(GAMECONTROLLER_OBJS)
 	$(AR) rcs $@ $(GAMEPAD_OBJS) $(GAMECONTROLLER_OBJS)
 
 # QB64Rust: the calls libqb.cpp makes, doing nothing, for a program without DEP_DEVICEINPUT (libqb-flags-out, D5).
-QB_DEVICE_INPUT_STUB_OBJS := $(PATH_INTERNAL_C)/parts/input/game_controller/game_controller-stub.o
+QB_DEVICE_INPUT_STUB_OBJS := $(OBJ_C)/parts/input/game_controller/game_controller-stub.o
 
 CLEAN_LIST += $(QB_DEVICE_INPUT_LIB) $(GAMEPAD_OBJS) $(GAMECONTROLLER_OBJS) $(QB_DEVICE_INPUT_STUB_OBJS)

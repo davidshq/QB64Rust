@@ -222,21 +222,37 @@ fn a_program_with_the_words_links_the_printer_screen_image_and_icon() {
     assert!(names(&sym, "sub__icon"), "the icon object is not linked");
 }
 
+/// The `internal/c` of the copy's folder of objects for an ordinary desktop build (OpenSpec change
+/// `libqb-build-folder`): not a wasm or coverage build's, and the newest that holds `libqb_make.o`, if an earlier
+/// toolchain left another.
+fn desktop_objects(libqb: &Path) -> PathBuf {
+    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    std::fs::read_dir(libqb.join(qb64rust_driver::build::BUILD_FOLDER))
+        .expect("the copy's build folder")
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            !name.starts_with("wasm-") && !name.contains("-coverage-")
+        })
+        .map(|e| e.path().join("internal").join("c"))
+        .filter(|c| c.join("libqb_make.o").is_file())
+        .max_by_key(|c| modified(&c.join("libqb_make.o")))
+        .expect("a folder of objects with libqb.cpp's object")
+}
+
 /// A console program and then a window program with every feature that once named a variant of `libqb.cpp`'s object
 /// take the same object, `libqb_make.o`, and the second build does not compile it again (spec `compiler/pipeline`,
-/// scenario "Two programs with different features"; OpenSpec change `libqb-flags-out`, design D1).
+/// scenario "Two programs with different features"; OpenSpec change `libqb-flags-out`, design D1). The object is in
+/// the copy's folder of objects for Windows (`desktop_objects`).
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 #[cfg(windows)]
 fn programs_with_different_features_take_one_libqb_object() {
     let libqb = qb64rust_driver::build::find_libqb(None).expect("the copy of libqb");
-    let object = libqb.join("internal/c/libqb_make.o");
-    let built = || {
-        std::fs::metadata(&object)
-            .and_then(|m| m.modified())
-            .expect("libqb.cpp's object")
-    };
+    let modified = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
     kept_symbols("one-object-console", "$CONSOLE:ONLY\nPRINT \"hi\"\n");
+    let object = desktop_objects(&libqb).join("libqb_make.o");
+    let built = || modified(&object).expect("libqb.cpp's object");
     let first = built();
     let source = "IF 0 THEN LPRINT \"x\"\nIF 0 THEN i& = _SCREENIMAGE\nIF 0 THEN _ICON\nd& = _DEVICES\nSYSTEM\n\
                   SUB _GL\nEND SUB\n";
@@ -250,6 +266,108 @@ fn programs_with_different_features_take_one_libqb_object() {
         "the window program does not link the game controller"
     );
     assert_eq!(built(), first, "the second build compiled libqb.cpp again");
+}
+
+/// The files under `dir`, relative to it with `/`, sorted.
+fn files_under(dir: &Path) -> Vec<String> {
+    fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                out.push(p.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
+}
+
+/// A copy of libqb with no objects in `dir`: this repo's `libqb` without its `build` folder and without any
+/// `.o`, `.a` or `.tmp` file.
+fn fresh_libqb_copy(dir: &Path) -> PathBuf {
+    /// Copies `from` into `to`, leaving out what builds write: `.o`, `.a` and `.tmp` files.
+    fn copy_sources(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap() {
+            let e = e.unwrap();
+            let path = e.path();
+            if e.file_type().unwrap().is_dir() {
+                copy_sources(&path, &to.join(e.file_name()));
+            } else if !matches!(path.extension().and_then(|x| x.to_str()), Some("o" | "a" | "tmp")) {
+                std::fs::copy(&path, to.join(e.file_name())).unwrap();
+            }
+        }
+    }
+    // Not `git ls-files`: the Linux copy of the tree (tools/linux/sync.sh) has no `.git`.
+    let libqb = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libqb");
+    let copy = dir.join("libqb");
+    for e in std::fs::read_dir(&libqb).unwrap() {
+        let e = e.unwrap();
+        let name = e.file_name();
+        if name == qb64rust_driver::build::BUILD_FOLDER {
+            continue;
+        }
+        if e.file_type().unwrap().is_dir() {
+            copy_sources(&e.path(), &copy.join(&name));
+        } else {
+            std::fs::create_dir_all(&copy).unwrap();
+            std::fs::copy(e.path(), copy.join(&name)).unwrap();
+        }
+    }
+    copy
+}
+
+/// A build writes nothing among the sources of the copy of libqb: on a copy with no objects, a `$CONSOLE:ONLY`
+/// program and a window program that names the parts only some programs link (HTTP, the audio extras, the image
+/// decoders, FreeType, the game controller, the clipboard, zlib) leave the copy's `internal` folder as it was, and
+/// their objects are in a folder of the copy's `build` folder (spec `compiler/pipeline`, "Nothing written among the
+/// sources"; OpenSpec change `libqb-build-folder`). The programs are built, never run: nothing opens a connection.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_build_writes_nothing_among_the_sources() {
+    let d = scratch("nothing-among-sources");
+    let libqb = fresh_libqb_copy(&d);
+    let internal = libqb.join("internal");
+    let before = files_under(&internal);
+    let root = libqb.to_str().unwrap();
+    let programs = [
+        ("console.bas", "$CONSOLE:ONLY\nPRINT \"hi\"\n"),
+        (
+            "parts.bas",
+            "h& = _OPENCLIENT(\"HTTP:http://no-such-host.invalid/\")\ns& = _SNDOPEN(\"x.mid\")\n\
+             i& = _LOADIMAGE(\"x.png\")\nf& = _LOADFONT(\"x.ttf\", 16)\nd& = _DEVICES\nc$ = _CLIPBOARD$\n\
+             z$ = _INFLATE$(_DEFLATE$(\"x\"))\n",
+        ),
+    ];
+    for (name, source) in programs {
+        std::fs::write(d.join(name), source).unwrap();
+        let o = qb64rust_build(&d, &["-q", "--libqb-root", root, "-x", name]);
+        assert!(o.status.success(), "{name}: {}", stdout(&o));
+    }
+    assert_eq!(files_under(&internal), before, "a build wrote among the copy's sources");
+    let objects: Vec<String> = files_under(&libqb.join("build"))
+        .into_iter()
+        .filter(|f| f.ends_with(".o") || f.ends_with(".a"))
+        .collect();
+    // On Windows libqb builds curl into `libcurl.a`; elsewhere it links the system's curl, and only its own
+    // HTTP code is built.
+    let http = if cfg!(windows) {
+        "/internal/c/parts/network/http/libcurl.a"
+    } else {
+        "/internal/c/libqb/src/qb_http.o"
+    };
+    for part in [
+        "/internal/c/libqb_make.o",
+        http,
+        "/internal/c/parts/audio/audio.a",
+        "/internal/c/parts/video/font/freetype/freetype.a",
+    ] {
+        assert!(objects.iter().any(|f| f.ends_with(part)), "no {part} in {objects:?}");
+    }
 }
 
 #[test]
@@ -1896,8 +2014,9 @@ fn qb64pe_e() {
     assert!(d.join("laid_out.bas").exists());
 }
 
-/// `-p` removes the libqb objects builds wrote in the copy of libqb, then goes on with the rest of the command line;
-/// alone it does only that (spec `compiler/cli`, scenario "qb64pe's -p"). A scratch copy stands for the copy.
+/// `-p` removes the copy's build folder, with its two folders of objects, and the objects an earlier version wrote
+/// under `internal/c`, then goes on with the rest of the command line; alone it does only that (spec `compiler/cli`,
+/// scenario "qb64pe's -p"). A scratch copy stands for the copy.
 #[test]
 fn qb64pe_p() {
     let d = scratch("p");
@@ -1908,14 +2027,21 @@ fn qb64pe_p() {
     // `qbx.cpp` is what makes a folder a copy of libqb.
     let source = c.join("qbx.cpp");
     let stamp = libqb.join("objects.stamp");
+    let build = libqb.join("build");
     let root = libqb.to_str().unwrap();
     std::fs::write(&object, b"x").unwrap();
     std::fs::write(&source, b"x").unwrap();
     std::fs::write(&stamp, b"x").unwrap();
+    for key in ["windows-0123", "wasm-4567"] {
+        let src = build.join(key).join("internal").join("c").join("libqb").join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("qbs.o"), b"x").unwrap();
+        std::fs::write(build.join(key).join("objects.stamp"), b"x").unwrap();
+    }
     let o = qb64rust(&d, &["-p", "--libqb-root", root]);
     assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
     assert!(stdout(&o).contains("removed the built libqb objects"), "{}", stdout(&o));
-    assert!(!object.exists() && !stamp.exists() && source.exists());
+    assert!(!object.exists() && !stamp.exists() && !build.exists() && source.exists());
     // With a file: the purge, then the compile; `-q` prints nothing of the purge.
     std::fs::write(&object, b"x").unwrap();
     std::fs::write(d.join("p.bas"), "PRINT 1\n").unwrap();
@@ -3469,6 +3595,7 @@ fn own_parts_hold_the_builtins_that_ask_for_them() {
     let mk = std::fs::read_to_string(src.join("build.mk")).unwrap();
     let lines: Vec<&str> = mk.lines().collect();
     let nm = support::toolchain("nm.exe");
+    let built = desktop_objects(&support::repo().join("libqb"));
     let mut objects = Vec::new();
     for (part, flag) in OWN_PARTS {
         let name = flag.trim_end_matches("=y");
@@ -3485,7 +3612,7 @@ fn own_parts_hold_the_builtins_that_ask_for_them() {
                 })
             })
             .unwrap_or_else(|| panic!("no object of {name} in build.mk"));
-        let path = src.join("src").join(format!("{object}.o"));
+        let path = built.join("libqb").join("src").join(format!("{object}.o"));
         let out = run(
             Command::new(&nm).args(["-C", "-g", "--defined-only"]).arg(&path),
             None,

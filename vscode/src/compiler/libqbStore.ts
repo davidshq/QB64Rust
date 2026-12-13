@@ -34,6 +34,19 @@ export function objectsLock(storage: string, version: string): string {
     return path.join(storage, `${PREFIX}${version}.lock`);
 }
 
+/**
+ * Whether a build has already made objects in this copy of libqb: some folder of `build\` (one per way of
+ * building, OpenSpec change libqb-build-folder) holds an `objects.stamp`. False before the first build, which
+ * takes minutes.
+ */
+export function hasObjects(libqb: string): boolean {
+    try {
+        return fs.readdirSync(path.join(libqb, "build")).some((n) => fs.existsSync(path.join(libqb, "build", n, "objects.stamp")));
+    } catch {
+        return false;
+    }
+}
+
 function isComplete(folder: string): boolean {
     return fs.existsSync(path.join(folder, COMPLETE));
 }

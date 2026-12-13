@@ -14,10 +14,11 @@ name for `-x`, since there is no IDE window to build in. `-s` and `-s:<setting>[
 settings, SHALL be an error that names `-f:<setting>=<value>`. `-e` SHALL check the program as if it began with
 `OPTION _EXPLICIT`, as `qb64pe -e` does: its included files too, `_EXPLICIT_` and `_EXPLICITARRAY_` set from the
 first round, an `OPTION _EXPLICIT` of the program's own no error, and the same with `-z` and `-y`. `-p` SHALL first
-remove the libqb objects that builds wrote in the copy of libqb, and its stamp, holding the objects' lock alone,
-as `qb64pe -p` runs libqb's `make clean`; then the rest of the command line SHALL run, and `-p` with no input file
-SHALL end there with exit status 0. `-p` SHALL refuse a QB64pe folder (one with `source/qb64pe.bas`, such as the
-reference clone), removing nothing;
+remove the copy of libqb's `build` folder, with every folder of objects in it, and the objects that an earlier
+version of the compiler wrote under the copy's `internal/c`, holding each folder's lock alone while it removes
+that folder, as `qb64pe -p` runs libqb's `make clean`; then the rest of the command line SHALL run, and `-p` with
+no input file SHALL end there with exit status 0. `-p` SHALL refuse a QB64pe folder (one with
+`source/qb64pe.bas`, such as the reference clone), removing nothing;
 `-q` SHALL suppress progress output. `-f:OptimizeCppProgram=true|false` SHALL build the C++ with or without
 optimisation as `qb64pe` does; `-f:ExtraLinkerFlags=<value>` SHALL add the value to the end of the link command as
 `qb64pe` does; `-f:StripDebugSymbols=true|false` SHALL strip or not strip the executable's symbols as `qb64pe`
@@ -46,9 +47,9 @@ and 1 otherwise; on failure no executable SHALL be left at the output path.
 - **THEN** the exit status is 0
 
 #### Scenario: qb64pe's -p
-- **WHEN** `qb64rust -p --libqb-root <copy>` runs
-- **THEN** the copy's `.o`, `.a` and `.tmp` files under `internal/c` and its `objects.stamp` are gone, its sources
-  stay, and the exit status is 0
+- **WHEN** `qb64rust -p --libqb-root <copy>` runs on a copy with two folders of objects in its `build` folder,
+  and `.o`, `.a` and `.tmp` files under `internal/c` from an earlier version
+- **THEN** the copy's `build` folder and those files are gone, its sources stay, and the exit status is 0
 - **WHEN** `qb64rust -p -z p.bas` runs
 - **THEN** the objects are removed and then `p.bas` is compiled as without `-p`
 - **WHEN** `qb64rust -p --libqb-root <qb64pe>` runs on a folder with `source/qb64pe.bas`

@@ -291,6 +291,12 @@ ifeq ($(STRIP_SYMBOLS),n)
 endif
 endif
 
+# QB64Rust: where libqb's objects and archives go (OpenSpec change libqb-build-folder). The driver gives a folder of
+# libqb's build folder that mirrors internal/c, one per way of building them; without it they go beside their
+# sources, as in QB64pe. Sources keep their paths.
+OBJ_C ?= $(PATH_INTERNAL_C)
+OBJ_LIBQB := $(OBJ_C)/libqb
+
 QB_QBX_SRC := $(PATH_INTERNAL_C)/qbx$(TEMP_ID).cpp
 QB_QBX_OBJ := $(patsubst %.cpp,%.o,$(QB_QBX_SRC))
 
@@ -342,7 +348,7 @@ include $(PATH_INTERNAL_C)/parts/os/clipboard/build.mk
 # still reach qbx.cpp and the objects of libqb/src. The wildcard also cleans the old variants.
 QBLIB_NAME := libqb_make
 
-CLEAN_LIST += $(wildcard $(PATH_INTERNAL_C)/$(QBLIB_NAME)*.o)
+CLEAN_LIST += $(wildcard $(OBJ_C)/$(QBLIB_NAME)*.o)
 
 ifneq ($(filter y,$(DEP_GL)),)
 	CXXFLAGS += -DDEPENDENCY_GL
@@ -491,7 +497,7 @@ ifneq ($(filter y,$(DEP_EMBED)),)
 	EXE_OBJS += $(PATH_INTERNAL_TEMP)/embedded.o
 endif
 
-QBLIB := $(PATH_INTERNAL_C)/$(QBLIB_NAME).o
+QBLIB := $(OBJ_C)/$(QBLIB_NAME).o
 
 # libqb.cpp includes the files of libqb-cpp/ (QB64Rust: libqb.cpp split by subject), so a change to one rebuilds it.
 # It and the x86 emulator share the CPU of x86-emulator.h, so a change to that header rebuilds both.
@@ -500,9 +506,9 @@ QBLIB := $(PATH_INTERNAL_C)/$(QBLIB_NAME).o
 $(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h $(PATH_LIBQB)/include/connections.h $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h
 	$(CXX) $(filter-out -DDEPENDENCY_%,$(CXXFLAGS)) $< -c -o $@
 
-$(PATH_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
-$(PATH_LIBQB)/src/network.o $(PATH_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h
-$(PATH_LIBQB)/src/hardware-rendering.o $(PATH_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h
+$(OBJ_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
+$(OBJ_LIBQB)/src/network.o $(OBJ_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h
+$(OBJ_LIBQB)/src/hardware-rendering.o $(OBJ_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h
 
 ifeq ($(OS),win)
 CLEAN_LIST += $(ICON_OBJ)
@@ -512,6 +518,9 @@ endif
 
 # QBLIB has to go first to ensure correct linking
 EXE_OBJS := $(QBLIB) $(EXE_OBJS)
+
+$(OBJ_C)/%.o: $(PATH_INTERNAL_C)/%.cpp
+	$(CXX) $(CXXFLAGS) $< -c -o $@
 
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) $< -c -o $@

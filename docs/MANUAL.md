@@ -24,7 +24,7 @@ a chapter per area of the language, and tables of the run-time errors and the re
 ## Setting it up
 
 1. Unpack the zip into a folder **you can write to**, such as a folder in your Documents or `C:\qb64rust`. The
-   compiler builds libqb's objects inside its own `libqb` folder the first time you compile, so a folder under
+   compiler builds libqb's objects inside its own `libqb\build` folder the first time you compile, so a folder under
    `Program Files` does not work. In such a folder the first build stops with a message that says so.
 2. Open a command prompt in the unpacked folder and run:
 

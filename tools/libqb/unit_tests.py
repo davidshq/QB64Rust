@@ -108,7 +108,7 @@ class Coverage:
     records: Path
     """The records file."""
     root: Path
-    """The copy of libqb the compiler's coverage builds build in, which a whole-libqb program's lcov names."""
+    """The copy of libqb the compiler's coverage builds build from, which a whole-libqb program's lcov names."""
     profdata: Path
     """The toolchain's llvm-profdata."""
     cov: Path
@@ -142,19 +142,16 @@ def toolchain_of(qb64: Path) -> Path:
 
 
 def coverage_setup(toolchain: Path, records: Path) -> Coverage:
-    """The tools and the copy of libqb of a --libqb-coverage run; the records file is removed. Sets
-    QB64RUST_LIBQB_COVERAGE_ROOT for the compiler, so that the copy is the one the lcov is read against."""
+    """The tools and the copy of libqb of a --libqb-coverage run; the records file is removed. The copy is the
+    one the compiler builds from, libqb/ unless QB64RUST_LIBQB_ROOT names another; its coverage objects go into a
+    folder of their own (OpenSpec change libqb-build-folder, design D4)."""
     if os.name != "nt":
         raise Failed("--libqb-coverage is for Windows only")
     profdata, cov = (toolchain / "bin" / f"{tool}.exe" for tool in ("llvm-profdata", "llvm-cov"))
     for tool in (profdata, cov):
         if not tool.is_file():
             raise Failed(f"--libqb-coverage: the toolchain has no {tool.name}")
-    root = Path(
-        os.environ.get("QB64RUST_LIBQB_COVERAGE_ROOT") or REPO / "target" / "libqb-coverage"
-    )
-    root = root.resolve()
-    os.environ["QB64RUST_LIBQB_COVERAGE_ROOT"] = str(root)
+    root = Path(os.environ.get("QB64RUST_LIBQB_ROOT") or REPO / "libqb").resolve()
     records = records.resolve()
     records.parent.mkdir(parents=True, exist_ok=True)
     records.unlink(missing_ok=True)
