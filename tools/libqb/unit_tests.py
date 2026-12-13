@@ -268,7 +268,9 @@ def build_and_run(
         # %p: each process of the run writes a file of its own.
         env = {**os.environ, "LLVM_PROFILE_FILE": str(out.resolve() / f"{stem}-%p.profraw")}
     try:
-        built = subprocess.run(build, capture_output=True, text=True, timeout=build_timeout)
+        built = subprocess.run(
+            build, capture_output=True, encoding="utf-8", errors="replace", timeout=build_timeout
+        )
     except subprocess.TimeoutExpired:
         print(f"{name}: the build took more than {build_timeout} s")
         return False
@@ -280,7 +282,9 @@ def build_and_run(
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
+        # UTF-8 whatever the machine's code page: the utf8 test prints UTF-8, which cp1252 cannot decode.
+        encoding="utf-8",
+        errors="replace",
         cwd=out,
         env=env,
     )
@@ -323,6 +327,8 @@ def main() -> int:
         help="build the tests to count the libqb code they run, and write one record per run to FILE",
     )
     args = parser.parse_args()
+    # A test's output may hold characters the console's code page lacks: print them as `?`, not as a crash.
+    sys.stdout.reconfigure(errors="replace")
     os.chdir(REPO)
     coverage = None
     try:

@@ -15,6 +15,15 @@ How an item is built and removed:
   `DIVERGENCES-QB64PE.md` row, and `v89_d2_uprintstring_cp437` leaves `tests\verification\known.linux.list`.
   It changes a libqb header, so it waited for the release's `just merge` to end.
 
+- **A `$STRINGS` line in an `$IF` branch that is not taken is refused too (user, 2026-12-13, after 0.7.0).**
+  Design D2 of `utf8-strings` refuses a `$STRINGS` line between `$IF` and `$END IF`, but the parser refuses it
+  only in a branch that is taken (`strings_line` in `crates\syntax\src\parser\meta.rs`). In one not taken, such as
+  `$IF LINUX THEN` on Windows, the line gets no error. The program's strings are right all the same: the scan
+  before the parse (`crates\syntax\src\strings.rs`) passes over every `$IF` block. Found by the release's merge,
+  where `tests\frontend\strings_in_if_errors.bas` with `$IF WIN` published nothing on Linux; the test now uses a
+  branch taken everywhere. Refuse the line in every branch, and add a `check-fail` test with a branch not taken.
+  It changes the compiler, and so every pass key, so it waited for the release's `just merge` to end.
+
 - **Clean up libqb now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** libqb is
   edited directly since the OpenSpec change `own-libqb`. The cleanup is mechanical first: remove what cannot
   affect a program, and move code without changing it (user, 2026-12-10). `libqb.cpp` includes the 1 file
