@@ -3,6 +3,14 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
+## 0.7.0
+
+- **Unicode strings and the standard module `Text`.** A program whose strings are UTF-8 (`$STRINGS:UTF8`, or
+  `strings = "utf-8"` in `qb64rust.toml`) is checked as it is built, so `PRINT "日"` is no error there. After
+  `Text.`, completion offers the module's functions, and hover and signature help show them. Signature help now
+  works for a call of any module's procedure, as `Words.Tidy$(`. Go to definition into `Text` opens nothing,
+  since the module ships inside the compiler, and its names cannot be renamed.
+
 ## 0.6.0
 
 - **Modules.** In a file that turns the extension on with `$EXTENSIONS:MODULES`, `MODULE`, `EXPORT` and `IMPORT`
@@ -13,11 +21,6 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
   After a list or a map and a dot, completion offers its operations, each with its form; hover on an operation
   shows its form with the item's type. Renaming a list renames each `names.Add` and `names[0]`; an operation
   cannot be renamed. Format Document writes the operations as the reference spells them (`names.Add`).
-- **Unicode strings and the standard module `Text`.** A program whose strings are UTF-8 (`$STRINGS:UTF8`, or
-  `strings = "utf-8"` in `qb64rust.toml`) is checked as it is built, so `PRINT "日"` is no error there. After
-  `Text.`, completion offers the module's functions, and hover and signature help show them. Signature help now
-  works for a call of any module's procedure, as `Words.Tidy$(`. Go to definition into `Text` opens nothing,
-  since the module ships inside the compiler, and its names cannot be renamed.
 
 ## 0.5.0
 

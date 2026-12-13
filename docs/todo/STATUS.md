@@ -1,17 +1,18 @@
 # Status and next steps
 
-Updated 2026-12-10, on branch `utf8-strings`.
+Updated 2026-12-13, on branch `utf8-strings`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 40 (`1930e1df`, branch `after-pr-30`) is the last merge into `main`, released as 0.5.0 (tag
-`v0.5.0`): editions, macOS on Apple silicon, the cookbook and the tutorial, and the first language extension,
-`ENUM`. Branch `modules` follows it and brings release 0.6.0: modules behind the `MODULES` extension, lists and
-maps behind `COLLECTIONS`, calls of a SUB with parentheses behind `CALLPARENS`, which the edition `next` turns
-on, and Unicode strings with the standard module `Text`. No milestone is open.
+Pull request 41 (`c6cc1af8`, branch `modules`) is the last merge into `main`, released as 0.6.0 (tag
+`v0.6.0`): modules behind the `MODULES` extension, lists and maps behind `COLLECTIONS`, and calls of a SUB with
+parentheses behind `CALLPARENS`, which the edition `next` turns on. Branch `utf8-strings` follows it and brings
+release 0.7.0: UTF-8 strings with the standard module `Text`, chosen by the edition `next`; typed text as UTF-8;
+the six topic guides; and libqb as this project's own code, split into units linked only where a program uses
+them and built in `build\`. No milestone is open.
 
 ## Waiting on the user
 
@@ -24,7 +25,7 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
-- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `80161e090`
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **A program without a window links no window code: the OpenSpec change `console-without-window`**,
   archived 2026-12-12 with one task open: the next `just merge` builds every console-only program against

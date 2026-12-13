@@ -4,7 +4,7 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
-## Unreleased
+## 0.7.0
 
 - **Unicode strings.** `$STRINGS:UTF8` at the top of the main file, or `strings = "utf-8"` under `[project]` in
   `qb64rust.toml`, makes the program's strings UTF-8, so a string may hold text in any language. A source file
@@ -34,9 +34,27 @@ are released together under one version number.
 - **Two new lints.** `chr-above-127` warns of `CHR$` of a number from 128 to 255 in a UTF-8 program, where that
   byte is no character, and names the `Text.Char$` of its code page 437 character. `hides-standard-module` warns
   when `IMPORT Text` finds a file of the project's own instead of the standard module.
-- **Two fixes in the runtime.** `_PRINTSTRING STEP(x, y)` draws from the last point, as `PSET STEP` does; it drew
+- **Six fixes in the runtime.** `_PRINTSTRING STEP(x, y)` draws from the last point, as `PSET STEP` does; it drew
   at (x, y) itself. `_UPRINTSTRING` with an image argument that raises an error leaves `_DEST` where it was; it
-  left it on that image.
+  left it on that image. Four fixes stop libqb reading or writing past a buffer:
+  - `PAINT` with a tile of more than 64 rows paints each row as given. In `SCREEN 1` a row went into the next
+    column, and in `SCREEN 2` and 7 to 12 it wrote past an array, which crashed QB64pe.
+  - `GET` of a variable-length string whose length word says more than the `RANDOM` record holds raises error
+    59, "Bad record length", as `PUT` of that string does. Before, it read bytes past the record.
+  - `INPUT` of an `&H`, `&O` or `&B` number into an `_INTEGER64` takes every digit up to 64 bits. Before, the
+    limit was whatever the stack held.
+  - A hardware image with a size the graphics driver refuses, such as 4 by 3, no longer writes a pixel past its
+    texture buffer.
+- **libqb is built once and linked by parts.** libqb's objects go into a build folder in libqb's copy, one for
+  each toolchain and set of flags. A build with another toolchain or with coverage keeps the other folder, where
+  before it deleted every object and built them all again. A folder no build has used for 30 days is removed.
+  `libqb.cpp` is compiled once for every program, not once for each set of features a program uses. A program
+  links only the parts of libqb it uses: 14 parts, among them `PRINT USING`, `DRAW`, graphics `GET` and `PUT`,
+  `_PUTIMAGE`, `SHELL` and the x86 emulator of `CALL ABSOLUTE`, come only with a statement that needs them. A
+  `$CONSOLE:ONLY` program
+  links no window code. On macOS such a program no longer shows a Dock icon. The first build after the update
+  removes the objects an earlier version left beside libqb's sources and builds libqb again, which takes a few
+  minutes.
 - **Two fixes in modules.** A module's exported variable now works inside a SUB or FUNCTION of the file that
   imports it, and inside another module that imports it. Before, `Game.score` there was "not declared" under
   `OPTION _EXPLICIT`, and without it a new variable of its own, so the SUB read 0. A member of an exported
