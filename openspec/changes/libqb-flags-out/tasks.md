@@ -25,7 +25,7 @@ tests first, with values recorded from `qb64pe.exe`, and they pass before the mo
 
 ## 2. SUB _GL from qbx.cpp
 
-- [ ] 2.1 Write the header `libqb\include\qb64rust-sub-gl.h` declaring `qb64rust_has_sub_gl` and
+- [x] 2.1 Write the header `libqb\include\qb64rust-sub-gl.h` declaring `qb64rust_has_sub_gl` and
   `qb64rust_call_sub_gl`, define both in `qbx.cpp` under `#ifdef DEPENDENCY_GL` and its `#else` (design D3), and
   replace the three `DEPENDENCY_GL` tests of `hardware-rendering.cpp` with tests of the value. Remove the
   `#ifdef DEPENDENCY_GL` around `display_lock_modal_count` and the modal-lock functions in `libqb.cpp`. Verify:
@@ -38,7 +38,7 @@ tests first, with values recorded from `qb64pe.exe`, and they pass before the mo
 
 ## 3. The printer, the screen image and the icon
 
-- [ ] 3.1 Write `tests\libqb\whole\printimage` (the stub, and error 258 for a freed or unknown image with the
+- [x] 3.1 Write `tests\libqb\whole\printimage` (the stub, and error 258 for a freed or unknown image with the
   printer code), `screenimage` (the size of the image with and without coordinates, clipping outside the
   desktop, freeing the handle) and `icon` (the error for a bad handle, in a console and a window program), each
   value recorded from `qb64pe.exe` (design D8). Add them to `tools\libqb\unit_tests.py`. Verify: `check

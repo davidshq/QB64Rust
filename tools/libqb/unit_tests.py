@@ -68,6 +68,11 @@ WHOLE_PROGRAMS = {
     "screen": "internal/c/libqb/src/screen.cpp",
     "hardware_rendering": "internal/c/libqb-cpp/hardware-rendering.cpp",
     "glut_console": "internal/c/libqb/src/qb64rust-glut-console.cpp",
+    "printimage": "internal/c/libqb-cpp/screen-capture.cpp",
+    "printimage_stub": "internal/c/libqb-cpp/screen-capture.cpp",
+    "screenimage": "internal/c/libqb-cpp/screen-capture.cpp",
+    "icon": "internal/c/libqb.cpp",
+    "icon_window": "internal/c/libqb.cpp",
 }
 # What a build with --libqb-coverage adds to the C++ compiler's flags: clang's source-based coverage.
 COVERAGE_FLAGS = ["-fprofile-instr-generate", "-fcoverage-mapping"]

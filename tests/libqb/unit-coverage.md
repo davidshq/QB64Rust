@@ -5,15 +5,17 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `54f81349 + changes`; 23 test programs, 0 of them without counts.
+Commit `05cf7339 + changes`; 28 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
 |---|---|---|---|---|
-| `internal/c/libqb-cpp/hardware-rendering.cpp` | `hardware_rendering` | 52 / 55 (94.5%) | 50 / 56 (89.3%) | 3 / 3 (100.0%) |
+| `internal/c/libqb-cpp/hardware-rendering.cpp` | `hardware_rendering` | 485 / 1207 (40.2%) | 193 / 512 (37.7%) | 17 / 24 (70.8%) |
+| `internal/c/libqb-cpp/screen-capture.cpp` | `printimage`, `printimage_stub`, `screenimage` | 107 / 436 (24.5%) | 22 / 112 (19.6%) | 2 / 4 (50.0%) |
+| `internal/c/libqb.cpp` | `icon`, `icon_window` | 886 / 3307 (26.8%) | 250 / 1414 (17.7%) | 32 / 103 (31.1%) |
 | `internal/c/libqb/src/buffer.cpp` | `buffer` | 51 / 55 (92.7%) | 11 / 12 (91.7%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/colors.cpp` | `colors` | 298 / 298 (100.0%) | 164 / 172 (95.3%) | 8 / 8 (100.0%) |
-| `internal/c/libqb/src/display.cpp` | `display` | 533 / 582 (91.6%) | 241 / 276 (87.3%) | 1 / 1 (100.0%) |
+| `internal/c/libqb/src/display.cpp` | `display` | 534 / 582 (91.8%) | 243 / 276 (88.0%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/draw.cpp` | `draw` | 554 / 554 (100.0%) | 229 / 242 (94.6%) | 2 / 2 (100.0%) |
 | `internal/c/libqb/src/drawing.cpp` | `drawing` | 1474 / 1542 (95.6%) | 628 / 694 (90.5%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/file-get-put.cpp` | `file_get_put` | 336 / 434 (77.4%) | 137 / 180 (76.1%) | 4 / 4 (100.0%) |
@@ -22,7 +24,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/graphics-get-put.cpp` | `graphics_get_put` | 534 / 534 (100.0%) | 324 / 334 (97.0%) | 2 / 2 (100.0%) |
 | `internal/c/libqb/src/image-api.cpp` | `image_api` | 746 / 770 (96.9%) | 364 / 376 (96.8%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/images.cpp` | `images` | 451 / 486 (92.8%) | 157 / 170 (92.4%) | 9 / 9 (100.0%) |
-| `internal/c/libqb/src/input.cpp` | `input` | 905 / 983 (92.1%) | 520 / 606 (85.8%) | 2 / 2 (100.0%) |
+| `internal/c/libqb/src/input.cpp` | `input` | 905 / 993 (91.1%) | 520 / 608 (85.5%) | 2 / 3 (66.7%) |
 | `internal/c/libqb/src/network.cpp` | `network`, `network_stub` | 207 / 555 (37.3%) | 90 / 210 (42.9%) | 9 / 17 (52.9%) |
 | `internal/c/libqb/src/print-using.cpp` | `print_using` | 664 / 748 (88.8%) | 324 / 386 (83.9%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/putimage.cpp` | `putimage` | 1328 / 1408 (94.3%) | 590 / 660 (89.4%) | 1 / 1 (100.0%) |
