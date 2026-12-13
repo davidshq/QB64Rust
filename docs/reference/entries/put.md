@@ -39,7 +39,7 @@ two bytes of length and its characters, or eight bytes of length above 32767 cha
 
 On a TCP/IP handle, from `_OPENCLIENT` or `_OPENCONNECTION`, `PUT` sends the variable's bytes, with no length
 for a string, and ignores the position. On an HTTP handle and a host's handle it raises error 52.
-<!-- src: tests\corpus\slice\s141_tcp_loopback; read: libqb\internal\c\libqb\src\file-get-put.cpp:367-391 -->
+<!-- src: tests\corpus\slice\s141_tcp_loopback; read: libqb\internal\c\libqb\src\file-get-put.cpp:369-393 -->
 
 With no variable, `PUT #n, record` writes the record buffer that `FIELD` names.
 <!-- src: language/record-files "GET and PUT with no variable" -->

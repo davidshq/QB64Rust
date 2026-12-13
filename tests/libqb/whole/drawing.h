@@ -2,7 +2,8 @@
 // CIRCLE (arcs, pies, aspects), PAINT (colors and tiles), POINT, PSET and PRESET, called as generated code calls
 // them, on images of 64 by 48 pixels in each graphics mode, plain, in a view, in a view with a window and in a
 // window. Each compares the error, a sum of the image's pixels and the last point. Every value was recorded from
-// qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a header built with it.
+// qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a header built with it, except
+// check_long_tiles, QB64Rust's own.
 
 #include "check.h"
 
@@ -6378,9 +6379,44 @@ void check_cases() {
     }
 }
 
+// QB64Rust's own: a tile of more than 64 rows paints each of its rows, then starts again. A row is a byte in modes
+// 1, 2 and 13 and four bytes in the others. Each row is 0x5A bytes but row 64, 0xFF bytes, so the pixel at column
+// 0 differs there. QB64pe kept the tile in an array of 8 columns of 64 rows: a longer tile overlapped the next
+// column, and in modes 2 and 7 to 12 wrote past the array. Not mode 32: a tile there is written a byte per pixel
+// into pixels of 4 bytes, as in QB64pe, so column 0's pixels are not the tile's.
+void check_long_tiles() {
+    const int32_t modes[][2] = {{1, 1}, {2, 1}, {13, 1}, {7, 4}, {12, 4}, {256, 4}};
+    const int32_t row_counts[] = {64, 65, 200};
+    for (const auto &m : modes) {
+        for (int32_t rows : row_counts) {
+            int32_t old = func__dest(), old_source = func__source();
+            int32_t h = func__newimage(64, 210, m[0], 1);
+            sub__dest(h);
+            sub__source(h);
+            uint32 C1, C2, C3;
+            colors_of(m[0], C1, C2, C3);
+            (void)C1;
+            (void)C3;
+            std::string t;
+            for (int32_t r = 0; r < rows; r++)
+                t += std::string(m[1], r == 64 ? '\xFF' : '\x5A');
+            sub_paint(20, 20, qbs_new_txt_len(t.data(), (int32_t)t.size()), C2, NULL, 6);
+            std::string what = "mode " + std::to_string(m[0]) + ", a tile of " + std::to_string(rows) + " rows";
+            CHECK_INT((what + ": error").c_str(), libqb_test::take_error(), 0LL);
+            double first = func_point(0, 0, 1);
+            CHECK_INT((what + ": row 64 differs from row 0").c_str(), func_point(0, 64, 1) != first, rows > 64 ? 1LL : 0LL);
+            CHECK_INT((what + ": the row after the last is row 0").c_str(), func_point(0, rows, 1) == first, 1LL);
+            sub__dest(old);
+            sub__source(old_source);
+            sub__freeimage(h, 1);
+        }
+    }
+}
+
 } // namespace drawing_test
 
 int32_t drawing_tests() {
     drawing_test::check_cases();
+    drawing_test::check_long_tiles();
     return libqb_test::finish("drawing");
 }

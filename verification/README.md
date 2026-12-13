@@ -964,6 +964,13 @@ block, which ends the program.
   the destination's last point (D-096): 104, 4 after `PSET (100, 0)` and `STEP(4, 4)`, and 30, 60 after
   `_PRINTSTRING (10, 60)` and `STEP(20, 0)`. QB64pe draws at the offset itself, outside the area measured, so
   its recording gives -1 -1 for both. The form without `STEP` is unchanged (200, 120).
+  `a2` to `a4` (2026-12-13), each judged by its `diverged\` output. `a2`: `GET` of a string whose length word
+  says 9 in a record of 10 is error 59 and leaves the string as it was (D-099); QB64pe reads one byte past the
+  record, no error, length 9. `a3`: `INPUT` of `&H`, `&O` and `&B` numbers into `_INTEGER64` and `_UNSIGNED
+  _INTEGER64` from its `.stdin` takes up to 64 bits (D-100); QB64pe's limit came from the stack, 44 bits in the
+  recording. `a4`: `PAINT` with a tile of 200 rows in `SCREEN 13` gives the same in both; with 65 rows in `SCREEN
+  1`, row 64 is 3 3 3 3, where QB64pe's array of 64 rows gives 1 1 1 3 (D-098). QB 4.5 raises error 5 for any
+  tile over 64 bytes: `qb45\q45_paint_long_tile` (`DIVERGENCES-QB45.md` Q-068).
 - `v91*`: QuickBASIC 4.5 behaviors that QB64pe lacks, recorded as QB64pe has them (2026-12-11). `a1`:
   `WIDTH #n, columns` on a file raises error 5 every time, also for a file number that is not open, and
   `PRINT #` never wraps (`DIVERGENCES-QB45.md` Q-067). QB 4.5 and PDS 7.1 set the line width instead:

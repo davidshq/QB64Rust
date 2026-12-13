@@ -1,7 +1,8 @@
 // Tests of file GET and PUT (libqb/internal/c/libqb/src/file-get-put.cpp): sub_get, sub_get2, sub_put and sub_put2,
 // called as generated code calls them, on RANDOM and BINARY files in the working folder, files opened for INPUT, for
 // reading only and for writing only, files not open and special handles not there. Every value was recorded from
-// qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a header built with it.
+// qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a header built with it, except the
+// lines marked as QB64Rust's own.
 
 #include "check.h"
 
@@ -166,10 +167,11 @@ void check_random() {
     close_file(1); write_file(std::string("\011\000abcdefgh", 10) + std::string("\013\000abcdefghij", 12));
     CHECK_INT("open a file of length words", open_file(1, 1, 0, 10), 0LL);
     sub_get2(1, 1, g, 1);
-    CHECK_INT("a length of 9 in a record of 10: error", take_error(), 0LL);
-    // It reads 9 bytes, one past the record's buffer (sub_get2 compares with x2, never set, a known bug): the last byte is whatever follows the buffer, so only the length and the first 8 are checked.
-    CHECK_INT("a length of 9 in a record of 10: length", g->len, 9LL);
-    CHECK_TEXT("a length of 9 in a record of 10", text_of(g).substr(0, 8), "abcdefgh");
+    // QB64Rust's own: error 59, as for PUT of 9 bytes. QB64pe compared with x2, never set, and read 9 bytes, one
+    // past the record's buffer.
+    CHECK_INT("a length of 9 in a record of 10: error", take_error(), 59LL);
+    CHECK_INT("a length of 9: the position is put back", (int64_t)func_seek(1), 1LL);
+    CHECK_INT("a length of 9: the string keeps its length", g->len, 0LL);
     sub_get2(1, 2, g, 1);
     CHECK_INT("a length of 11: error", take_error(), 59LL);
     CHECK_INT("the position after it", (int64_t)func_seek(1), 2LL);

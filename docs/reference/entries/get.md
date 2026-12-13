@@ -53,6 +53,10 @@ The array of the graphics form is numeric, static or dynamic, or an array parame
 - It raises error 52 for a file that is not open, 54 for one open for input, output or append, 63 for a position of 0
   or below, and 75 for a file open with `ACCESS WRITE`.
   <!-- src: language/record-files "Run-time errors of GET and PUT" -->
+- A variable-length string whose stored length is more than its random record holds, such as 9 in a record of 10,
+  raises error 59 and keeps its value. QB64pe reads past the record instead (`DIVERGENCES-QB64PE.md` D-099).
+  <!-- src: language/record-files "Run-time errors of GET and PUT"; verification\v90_a2_get_length_past_record -->
+
 - In the graphics form, a value too small for the rectangle raises error 5.
   <!-- src: language/screen-output "Forms of graphics GET and PUT"; verification\v56_d_get_put_kinds -->
 - A literal in the array's place, as `GET (1, 2)-(3, 4), 5`, is a compile error: "`GET` needs an array here". One

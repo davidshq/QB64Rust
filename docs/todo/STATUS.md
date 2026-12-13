@@ -96,22 +96,11 @@ the community program `Demo_05_moving_over_fullscreen_animated_background.bas` a
   does the same, since the code is libqb's: built with `qb64pe.exe`, `_RED(65535, img)` on a `_NEWIMAGE(8, 8, 0)`
   crashed, and `_GREEN(65535, 0)` and `_BLUE(65535, 0)` gave 32 and 78. Found on 2026-12-12 while writing
   `tests\libqb\whole\colors`, which does not ask these; not yet looked into.
-- `PAINT` with a tile string of more than 64 bytes writes past the tile's array: `sub_paint` (`drawing.cpp`)
-  copies the tile into `static uint8 tile[8][64]` without checking its length. A 65-byte tile in `SCREEN 2`
-  crashed `qb64pe.exe` (2026-12-12). Found while writing `tests\libqb\whole\drawing`, which does not ask it.
-- `INPUT` of an `&H`, `&O` or `&B` number into an `_INTEGER64` compares it with `max`, a local that only the
-  branch for 32 bits and less sets (`qbs_input`, `input.cpp`). So the limit is whatever the stack held:
-  `qb64pe.exe` accepted up to 44 bits, QB64Rust up to `&HF`, and the digits after it are refused as typed.
-  Found on 2026-12-12 while writing `tests\libqb\whole\input`, which does not ask it.
-- File `GET` of a variable-length string from a `RANDOM` record reads up to 2 bytes (8 for a string over
-  32767 bytes) past the record: `sub_get2` (`file-get-put.cpp`) checks the room left with the static `x2`,
-  which is never set, instead of `x`. The extra bytes come from past the record's buffer and vary between runs.
-  Found on 2026-12-12 while writing `tests\libqb\whole\file_get_put`, which checks only the bytes in the record.
-- `NPO2_texture_generate` (`libqb.cpp`, the window build) writes one pixel past its buffer for an image whose
-  width is a power of two and whose height is not, such as 4 by 3, when the buffer is exactly the size of the
-  result. It repeats the bottom row with one pixel more, for a right-hand column the image does not have.
-  QB64pe's code is the same. It runs only when the graphics driver refuses a texture of that size. Found on
-  2026-12-12 while writing `tests\libqb\whole\hardware_rendering`, which grows the buffer first.
+- `PAINT` with a tile on a 32-bit image writes each pixel as one byte: `sub_paint` (`drawing.cpp`) stores the
+  tile's palette index (0 to 15) through `qbg_active_page_offset`, a byte pointer, so it fills the wrong bytes
+  of the wrong pixels. The code is QB64pe's, and `tests\libqb\whole\drawing.h` records its mode 32 tile scenes
+  from `qb64pe.exe`, so a fix changes what those give. Found on 2026-12-13 while writing that file's
+  `check_long_tiles`, which leaves mode 32 out.
 
 ### Not being fixed
 

@@ -474,6 +474,9 @@ qbs_input_sep_arg_done:
                 }
 
                 // check for hex/oct/bin
+                // QB64Rust: max is set here; QB64pe compared with the max of the branch above, which a 64-bit
+                // variable never runs, so the limit was whatever the stack held. hexoct2uint64 refuses more than 64 bits.
+                max = 0xFFFFFFFFFFFFFFFFull;
                 if ((i3 = hexoct2uint64(qbs_input_arguements[argn]))) {
                     hexvalue = hexoct2uint64_value;
                     if (hexvalue > max) {

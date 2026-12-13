@@ -33,6 +33,11 @@ So a decimal point typed into an integer field is dropped: `2.5` gives 25. A num
 `1d3`.
 <!-- src: verification\v22_e_input -->
 
+`&H`, `&O` and `&B` take as many digits as the variable's bits hold, 64 for an `_INTEGER64`, and drop the rest:
+`&HFFFFFFFFFFFFFFFF` is -1 in an `_INTEGER64`. QB64pe's limit for 64 bits came from the stack, 44 bits in its
+recording (`DIVERGENCES-QB64PE.md` D-100).
+<!-- src: verification\v90_a3_input_hex_integer64; read: libqb\internal\c\libqb\src\input.cpp:476-500 -->
+
 A `;` right after `INPUT` keeps the output on the same line after the answer.
 <!-- src: language/builtin-statements "Console INPUT and LINE INPUT" -->
 

@@ -342,7 +342,9 @@ void sub_get2(int32 i, int64 offset, qbs *str, int32 passed) {
     }
 
     // can record_length cannot fit the required string data?
-    if ((gfs->record_length - x2) < l) {
+    // QB64Rust: the room left is after the length's x bytes; QB64pe subtracted x2, which is never set, so it read
+    // up to 2 bytes (8 for a long string) past the record.
+    if ((gfs->record_length - x) < l) {
         // restore seek to original location
         if (offset != -1) {
             e = gfs_setpos(i, offset);

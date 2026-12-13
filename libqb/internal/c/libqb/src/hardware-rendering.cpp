@@ -111,8 +111,10 @@ uint32 *NPO2_texture_generate(int32 *px, int32 *py, uint32 *pixels) {
         }
     }
     // bottom row + 1 pixel for corner
+    // QB64Rust: the corner only when the column above was added; with ox == nx it lay past the row, and past the
+    // buffer when oy + 1 == ny.
     if (oy != ny) {
-        for (int x = 0; x < (ox + 1); x++) {
+        for (int x = 0; x < (ox != nx ? ox + 1 : ox); x++) {
             NPO2_buffer[nx * oy + x] = NPO2_buffer[nx * oy + x - nx];
         }
     }

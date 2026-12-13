@@ -5,12 +5,11 @@
 // image, and with a window NPO2_texture_generate. The idle function is called only without a window: with one it
 // belongs to the window's thread. What calls OpenGL needs that thread too and is left to the programs that draw.
 // Every value was recorded from qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a
-// header built with it.
+// header built with it, except the lines marked as QB64Rust's own.
 //
-// NPO2_texture_generate is not asked for an image whose width is already a power of two and whose height is not
-// (4 by 3, say) while its buffer is exactly the size of the result: it then writes one pixel past the buffer, as it
-// extends the bottom row by one pixel for a corner that does not exist. The checks run 5 by 3 first, so that the
-// buffer is larger by then.
+// For an image whose width is already a power of two and whose height is not (4 by 3, say), QB64pe's
+// NPO2_texture_generate wrote one pixel past a buffer exactly the size of the result, for a corner that does not
+// exist. Ours does not; the last checks give it such a buffer.
 
 #include "check.h"
 #include "qblist.h"
@@ -41,6 +40,8 @@ void sub__freeimage(int32_t i, int32_t passed);
 #ifndef DEPENDENCY_CONSOLE_ONLY
 // Only a program with a window has it.
 uint32 *NPO2_texture_generate(int32 *px, int32 *py, uint32 *pixels);
+extern uint32 *NPO2_buffer;
+extern int32 NPO2_buffer_size_in_pixels;
 #endif
 
 namespace hardware_rendering_help {
@@ -207,6 +208,13 @@ void check_npo2() {
     CHECK_TEXT("3 by 3", npo2(3, 3), "4x4 new: 1 2 3 3 | 4 5 6 6 | 7 8 9 9 | 7 8 9 9");
     CHECK_TEXT("1 by 1", npo2(1, 1), "1x1 same: 1");
     CHECK_TEXT("1 by 5", npo2(1, 5), "1x8 new: 1 | 2 | 3 | 4 | 5 | 5");
+    // QB64Rust's own: 4 by 3 into a buffer of exactly 16 pixels writes nothing past it. QB64pe wrote the 17th
+    // pixel, a corner of a column the image does not have. The buffer is made one pixel longer to hold a mark.
+    NPO2_buffer = (uint32 *)realloc(NPO2_buffer, 17 * 4);
+    NPO2_buffer_size_in_pixels = 16;
+    NPO2_buffer[16] = 0xDEADBEEF;
+    CHECK_TEXT("4 by 3, exact buffer", npo2(4, 3), "4x4 new: 1 2 3 4 | 5 6 7 8 | 9 10 11 12 | 9 10 11 12");
+    CHECK_INT("4 by 3, pixel past the buffer", (int64_t)NPO2_buffer[16], (int64_t)0xDEADBEEF);
 }
 #endif
 

@@ -1340,7 +1340,10 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
         return;
     }
 
-    static uint8 tile[8][64];
+    // QB64Rust: the tile is sx columns of sy rows, column by column, in a buffer as large as it. QB64pe had
+    // tile[8][64], so a tile of more than 64 rows overlapped the next column, and in modes 2 and 7 to 12 wrote past it.
+    static uint8 *tile = NULL;
+    static int64_t tile_size = 0;
     static int32 sx, sy;
     void (*getptsize)(const qbs *pt, int32 *sx, int32 *sy) = getptsize_4bpp;
     uint32 (*getptcol)(const qbs *pt, int32 x, int32 y) = getptcol_4bpp;
@@ -1368,9 +1371,19 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     }
 
     getptsize(fillstr, &sx, &sy);
+    int64_t tile_needed = (int64_t)sx * sy;
+    if (tile_needed > tile_size) {
+        uint8 *grown = (uint8 *)realloc(tile, (size_t)tile_needed);
+        if (!grown) {
+            error(7);
+            return;
+        }
+        tile = grown;
+        tile_size = tile_needed;
+    }
     for (int x = 0; x < sx; ++x)
         for (int y = 0; y < sy; ++y)
-            tile[x][y] = getptcol(fillstr, x, y);
+            tile[(int64_t)x * sy + y] = getptcol(fillstr, x, y);
 
     bordercol &= write_page->mask;
 
@@ -1428,7 +1441,7 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     a_t[0] = 15;
 
     a_n = 1;
-    qbg_active_page_offset[iy * qbg_width + ix] = tile[ix % sx][iy % sy];
+    qbg_active_page_offset[iy * qbg_width + ix] = tile[(int64_t)(ix % sx) * sy + iy % sy];
     done[iy * qbg_width + ix] = 1;
 
     // Each index maps to a direction, in the order:
@@ -1473,7 +1486,7 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
                         if ((borderColorProvided && qbg_active_page_offset[offset] != bordercol) ||
                             (!borderColorProvided && qbg_active_page_offset[offset] == startingColor)) {
 
-                            qbg_active_page_offset[offset] = tile[x2 % sx][y2 % sy];
+                            qbg_active_page_offset[offset] = tile[(int64_t)(x2 % sx) * sy + y2 % sy];
                             b_t[b_n] = dirCheckMap[k];
                             b_x[b_n] = x2;
                             b_y[b_n] = y2;

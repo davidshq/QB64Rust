@@ -150,8 +150,9 @@ back by that length.
 ### Requirement: Run-time errors of GET and PUT
 `GET` and `PUT` SHALL raise the runtime's errors: 52 for a file that is not open; 54 for a file open for input,
 output or append, and for the form with no variable on a binary file; 63 for a position of 0 or below; 59 for a
-value longer than the record of a random file; 75 for a `PUT` to a file open with `ACCESS READ` and a `GET` from
-one with `ACCESS WRITE`.
+value longer than the record of a random file, and for a `GET` of a variable-length string whose stored length is
+longer than the record holds after it; 75 for a `PUT` to a file open with `ACCESS READ` and a `GET` from one with
+`ACCESS WRITE`.
 
 #### Scenario: Position zero
 - **WHEN** `PUT #1, 0, c` runs under a handler that prints `ERR` and resumes next
@@ -160,6 +161,11 @@ one with `ACCESS WRITE`.
 #### Scenario: A value longer than the record
 - **WHEN** a random file has `LEN = 4` and `PUT #1, 1, d#` runs under a handler that prints `ERR`
 - **THEN** the handler prints 59 and nothing is written
+
+#### Scenario: A stored length longer than the record
+- **WHEN** a random file has `LEN = 10`, its first record holds the length 9 in its first two bytes, and
+  `GET #1, 1, s$` runs under a handler that prints `ERR`
+- **THEN** the handler prints 59 and `s$` keeps its value (`DIVERGENCES-QB64PE.md` D-099)
 
 #### Scenario: A sequential file
 - **WHEN** `GET #1, , c` runs with file 1 open `FOR OUTPUT` under a handler that prints `ERR`

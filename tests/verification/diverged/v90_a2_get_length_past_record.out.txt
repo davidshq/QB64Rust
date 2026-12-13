@@ -1,0 +1,4 @@
+length 8: error 0 length 8 abcdefgh
+length 9: error 59 length 6 before
+position after it: 1 
+exit=0

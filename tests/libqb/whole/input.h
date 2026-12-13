@@ -600,7 +600,6 @@ void check_ulong() {
 
 void check_int64() {
     // INPUT of one INT64 from the console's standard input (each line ends with a newline).
-    // Not &H, &O or &B with a value: INPUT compares it with a max it never sets for a 64-bit variable, so the result depends on the stack (a known bug, in QB64pe too).
     CHECK_TEXT("INT64 '0'", input_console("0\n", K_INT64), "e0 0 left3");
     CHECK_TEXT("INT64 '1'", input_console("1\n", K_INT64), "e0 1 left3");
     CHECK_TEXT("INT64 '-1'", input_console("-1\n", K_INT64), "e0 -1 left3");
@@ -647,11 +646,19 @@ void check_int64() {
     CHECK_TEXT("INT64 '.5'", input_console(".5\n", K_INT64), "e0 5 left3");
     CHECK_TEXT("INT64 '00042'", input_console("00042\n", K_INT64), "e0 0 left3");
     CHECK_TEXT("INT64 '-0'", input_console("-0\n", K_INT64), "e0 0 left3");
+    // QB64Rust's own: &H, &O and &B up to 64 bits. QB64pe compared them with a max it never set for a 64-bit
+    // variable, so its limit was whatever the stack held.
+    CHECK_TEXT("INT64 '&HFF'", input_console("&HFF\n", K_INT64), "e0 255 left3");
+    CHECK_TEXT("INT64 '&H7FFFFFFFFFFFFFFF'", input_console("&H7FFFFFFFFFFFFFFF\n", K_INT64), "e0 9223372036854775807 left3");
+    CHECK_TEXT("INT64 '&HFFFFFFFFFFFFFFFF'", input_console("&HFFFFFFFFFFFFFFFF\n", K_INT64), "e0 -1 left3");
+    CHECK_TEXT("INT64 '&H1FFFFFFFFFFFFFFFF'", input_console("&H1FFFFFFFFFFFFFFFF\n", K_INT64), "e0 2305843009213693951 left3");
+    CHECK_TEXT("INT64 '&O1777777777777777777777'", input_console("&O1777777777777777777777\n", K_INT64), "e0 -1 left3");
+    CHECK_TEXT("INT64 '&B' and 64 ones", input_console("&B" + std::string(64, '1') + "\n", K_INT64), "e0 -1 left3");
+    CHECK_TEXT("INT64 '&B' and 65 ones", input_console("&B" + std::string(65, '1') + "\n", K_INT64), "e0 -1 left3");
 }
 
 void check_uint64() {
     // INPUT of one UINT64 from the console's standard input (each line ends with a newline).
-    // Not &H, &O or &B with a value: INPUT compares it with a max it never sets for a 64-bit variable, so the result depends on the stack (a known bug, in QB64pe too).
     CHECK_TEXT("UINT64 '0'", input_console("0\n", K_UINT64), "e0 0 left3");
     CHECK_TEXT("UINT64 '1'", input_console("1\n", K_UINT64), "e0 1 left3");
     CHECK_TEXT("UINT64 '-1'", input_console("-1\n", K_UINT64), "e0 1 left3");
@@ -698,6 +705,12 @@ void check_uint64() {
     CHECK_TEXT("UINT64 '.5'", input_console(".5\n", K_UINT64), "e0 5 left3");
     CHECK_TEXT("UINT64 '00042'", input_console("00042\n", K_UINT64), "e0 0 left3");
     CHECK_TEXT("UINT64 '-0'", input_console("-0\n", K_UINT64), "e0 0 left3");
+    // QB64Rust's own: &H, &O and &B up to 64 bits, as for INT64.
+    CHECK_TEXT("UINT64 '&HFF'", input_console("&HFF\n", K_UINT64), "e0 255 left3");
+    CHECK_TEXT("UINT64 '&HFFFFFFFFFFFFFFFF'", input_console("&HFFFFFFFFFFFFFFFF\n", K_UINT64), "e0 18446744073709551615 left3");
+    CHECK_TEXT("UINT64 '&H1FFFFFFFFFFFFFFFF'", input_console("&H1FFFFFFFFFFFFFFFF\n", K_UINT64), "e0 2305843009213693951 left3");
+    CHECK_TEXT("UINT64 '&O1777777777777777777777'", input_console("&O1777777777777777777777\n", K_UINT64), "e0 18446744073709551615 left3");
+    CHECK_TEXT("UINT64 '&B' and 64 ones", input_console("&B" + std::string(64, '1') + "\n", K_UINT64), "e0 18446744073709551615 left3");
 }
 
 void check_single() {
@@ -1021,6 +1034,9 @@ void check_keys() {
     CHECK_TEXT("a line wraps", input_keys(0, "wwwww\r", K_STRING, 1, 78), "e0 \"wwwww\" x1 y3 [                                                                             www|ww]");
     CHECK_TEXT("a line wraps, then backspace", input_keys(0, "wwwww\b\b\b\r", K_STRING, 1, 78), "e0 \"ww\" x1 y2 [                                                                             ww|]");
     CHECK_TEXT("a number wraps", input_keys(13, "123456\r", K_LONG, 1, 38), "e0 123456 x1 y3");
+    // QB64Rust's own: &H typed into an INT64 and a UINT64 takes every digit up to 64 bits (QB64pe: as the stack held).
+    CHECK_TEXT("mode 0 INT64 '&HFFFFFFFFFFF\\r'", input_keys(0, "&HFFFFFFFFFFF\r", K_INT64), "e0 17592186044415 x1 y2 [&HFFFFFFFFFFF|]");
+    CHECK_TEXT("mode 0 UINT64 '&H123456789AB\\r'", input_keys(0, "&H123456789AB\r", K_UINT64), "e0 1250999896491 x1 y2 [&H123456789AB|]");
 }
 
 void check_hexoct() {

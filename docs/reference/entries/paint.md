@@ -29,6 +29,12 @@ A string in place of the color is a tile, repeated over the area. Its columns fo
 | 7 to 12, 256 and 32 | Four bytes, 8 pixels, one byte per bit plane: the first gives bit 0 of each pixel's color, the fourth bit 3. A last row that is short is filled with zeros |
 <!-- src: verification\v82_s6_newimage_paint; read: libqb\internal\c\libqb\src\drawing.cpp:1258-1309 -->
 
+A tile may have any number of rows, each painted as given. QB64pe kept 64 rows per column, so a longer tile
+overlapped the next column or wrote past its array (`DIVERGENCES-QB64PE.md` D-098). QuickBASIC 4.5 raises error 5
+for a tile of more than 64 bytes (`DIVERGENCES-QB45.md` Q-068).
+<!-- src: verification\v90_a4_paint_long_tile; verification\qb45\q45_paint_long_tile -->
+
+
 ## Errors
 
 - An empty tile string, and `PAINT` on a text screen, raise error 5, "Illegal function call".

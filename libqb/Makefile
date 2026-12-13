@@ -502,13 +502,14 @@ QBLIB := $(OBJ_C)/$(QBLIB_NAME).o
 # libqb.cpp includes the files of libqb-cpp/ (QB64Rust: libqb.cpp split by subject), so a change to one rebuilds it.
 # It and the x86 emulator share the CPU of x86-emulator.h, so a change to that header rebuilds both.
 # It and the network code share the records of connections.h in the same way, and it and the hardware renderer
-# the state of qb64rust-hardware-rendering.h.
-$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h $(PATH_LIBQB)/include/connections.h $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h
+# the state of qb64rust-hardware-rendering.h. It, the display and the hardware renderer share display-frame.h.
+$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h $(PATH_LIBQB)/include/connections.h $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h $(PATH_LIBQB)/include/display-frame.h
 	$(CXX) $(filter-out -DDEPENDENCY_%,$(CXXFLAGS)) $< -c -o $@
 
 $(OBJ_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
 $(OBJ_LIBQB)/src/network.o $(OBJ_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h
-$(OBJ_LIBQB)/src/hardware-rendering.o $(OBJ_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h
+$(OBJ_LIBQB)/src/hardware-rendering.o $(OBJ_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h $(PATH_LIBQB)/include/display-frame.h
+$(OBJ_LIBQB)/src/display.o: $(PATH_LIBQB)/include/display-frame.h
 
 ifeq ($(OS),win)
 CLEAN_LIST += $(ICON_OBJ)

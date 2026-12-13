@@ -29,8 +29,7 @@ How an item is built and removed:
   The hardware renderer is `libqb\src\hardware-rendering.cpp`, one source built two ways by
   `DEP_CONSOLE_ONLY`, with `libqb\include\qb64rust-hardware-rendering.h`, the state it shares with
   `libqb.cpp` (2026-12-12, `libqb-flags-out`). A header that a unit shares with `libqb.cpp` is a
-  prerequisite of both in `libqb\Makefile`, as `connections.h` is; `display-frame.h` is not yet, so an edit
-  of it does not rebuild `display.o`. Reference pages cite lines of libqb's files
+  prerequisite of both in `libqb\Makefile`, as `connections.h` and `display-frame.h` are. Reference pages cite lines of libqb's files
   (`read: libqb\internal\c\libqb.cpp:454-473`), so after a move that adds or removes lines of a cited file,
   run `tools\reference\shift_citations.py` before the commit: it compares with `HEAD` and moves the
   citations by the lines that changed above them (written at the user's request, 2026-12-11). A file not

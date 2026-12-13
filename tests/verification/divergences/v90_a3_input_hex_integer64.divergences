@@ -1,0 +1,1 @@
+D-100  # INPUT of &H, &O and &B into _INTEGER64 takes 64 bits: judged by diverged/v90_a3_input_hex_integer64.out.txt
