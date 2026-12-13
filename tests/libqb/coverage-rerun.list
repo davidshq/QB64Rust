@@ -1,0 +1,3 @@
+# The programs `check libqb-coverage-rerun` runs with libqb's coverage (tools/coverage/libqb_coverage.py --list):
+# one per line as `<suite> <program>`, the suite one of corpus, compile, verification, and the program as the
+# test runner's --list takes it. Empty in the repository; a run fills it in the working tree.

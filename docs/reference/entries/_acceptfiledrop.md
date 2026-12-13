@@ -33,7 +33,7 @@ Only a user can drop a file, so no test does.
 On Linux the words work as on Windows: after `_ACCEPTFILEDROP ON`, `_ACCEPTFILEDROP` gives -1, and after
 `_ACCEPTFILEDROP OFF` it gives 0. libqb takes the dropped files from GLFW on both systems. No test drops a file on
 Linux either.
-<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb\src\window-gui.cpp:366-400; read: libqb\internal\c\libqb\src\glut-emu.cpp:1611-1626 -->
+<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb\src\window-gui.cpp:369-403; read: libqb\internal\c\libqb\src\glut-emu.cpp:1611-1626 -->
 
 ## Availability
 

@@ -91,6 +91,15 @@ pub enum SourceEncoding {
     Utf8,
 }
 
+/// What a program's strings hold, chosen once for the whole program (OpenSpec change `utf8-strings`, design D2):
+/// code page 437 text, the default and what QB64pe's strings hold, or UTF-8 text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum StringEncoding {
+    #[default]
+    Cp437,
+    Utf8,
+}
+
 impl SourceFile {
     /// Panics if `bytes` is longer than [`MAX_SOURCE_LEN`].
     pub fn new(name: impl Into<String>, bytes: Vec<u8>) -> SourceFile {
@@ -161,11 +170,23 @@ fn line_starts(bytes: &[u8]) -> Vec<u32> {
 #[derive(Default)]
 pub struct SourceMap {
     files: Vec<SourceFile>,
+    /// What the program's strings hold, set before the parse (OpenSpec change `utf8-strings`, design D2).
+    strings: StringEncoding,
 }
 
 impl SourceMap {
     pub fn new() -> SourceMap {
         SourceMap::default()
+    }
+
+    /// What the program's strings hold; code page 437 until [`SourceMap::set_strings`] says otherwise.
+    pub fn strings(&self) -> StringEncoding {
+        self.strings
+    }
+
+    /// Sets [`SourceMap::strings`].
+    pub fn set_strings(&mut self, strings: StringEncoding) {
+        self.strings = strings;
     }
 
     pub fn add(&mut self, name: impl Into<String>, bytes: Vec<u8>) -> FileId {

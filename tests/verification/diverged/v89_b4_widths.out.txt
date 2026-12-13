@@ -1,0 +1,5 @@
+length and width: 2  1 
+text screen: 3 
+full row: 2  130  32 
+SCREEN 12: 16 
+exit=0

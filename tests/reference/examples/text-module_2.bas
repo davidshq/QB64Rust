@@ -1,0 +1,8 @@
+$STRINGS:UTF8
+$CONSOLE:ONLY
+$EXTENSIONS:MODULES
+IMPORT Text
+DIM word AS STRING
+word = "日本語"
+PRINT Text.Left$(word, 2); "|"; LEFT$(word, 3)
+END

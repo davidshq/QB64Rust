@@ -1,0 +1,9 @@
+building bug-stack.exe
+bug-stack.exe
+Game 1 took 88 moves
+Game 6 took
+Runtime error: Line: 18 (in main module)
+Subscript out of range
+Call stack:
+  SUB ShowGame (bug-stack.bas:18)
+  Main module (bug-stack.bas:13)

@@ -16,7 +16,7 @@ hyphens. For example `parse-unclosed-paren-in-data.bas`.
 1. Copy the minimized input that `just fuzz` printed (under `fuzz\artifacts\<target>\`) here under its new name.
 2. Run `cargo test -p qb64rust-driver --test it fuzz_regressions` and see it fail.
 3. Fix the bug in its crate, in the same commit as the file, and see the test pass.
-4. Read the file before staging it: it must hold nothing private (`CLAUDE.md` rule 2), which
+4. Read the file before staging it: it must hold nothing private (`AGENTS.md` rule 2), which
    `tools\repo_check\check_repo.py` also checks.
 
 An input that failed by taking more than 10 seconds is added only once it is fixed. The test only requires that

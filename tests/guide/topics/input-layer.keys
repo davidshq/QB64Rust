@@ -1,0 +1,14 @@
+# Three steps with the arrow keys.
+key right
+key right
+key down
+read
+# A click on the tile below the player, then two on the tile two to the right of it.
+mouse 80 104
+press 1
+release 1
+mouse 144 104
+press 1
+release 1
+press 1
+release 1

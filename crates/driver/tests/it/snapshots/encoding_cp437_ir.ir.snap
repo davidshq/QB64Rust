@@ -2,7 +2,7 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-Settings: window
+Settings: window, runtime parts: input
 Data 0: caf\x82
 Data 1: "na\x8Bve"
 Stmt line 5

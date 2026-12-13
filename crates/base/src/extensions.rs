@@ -36,7 +36,8 @@ pub const FEATURES: [(Feature, &str, bool, &str); 4] = [
         Feature::Collections,
         "COLLECTIONS",
         false,
-        "LIST OF and MAP OF: lists and maps, their items in square brackets and their operations after a dot",
+        "LIST OF and MAP OF: lists and maps, their items in square brackets and their operations after a dot, and \
+         FOR EACH over a string's characters",
     ),
     (
         Feature::CallParens,

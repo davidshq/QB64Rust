@@ -178,9 +178,7 @@ class Trace:
                         value.count += int(parts[2])
                     else:
                         site = (file_of(parts[3], k), int(parts[4]))
-                        entry.values[key] = Value(
-                            parts[5], int(parts[2]), *site, length, digest
-                        )
+                        entry.values[key] = Value(parts[5], int(parts[2]), *site, length, digest)
                 elif parts[0] == "alias" and len(parts) == 8:
                     key = (file_of(parts[1], k), int(parts[2]), *parts[4:])
                     count(self.aliases, key, int(parts[3]))

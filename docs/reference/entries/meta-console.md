@@ -23,6 +23,11 @@ With `$CONSOLE`, output still goes to the window until `_DEST _CONSOLE` makes th
 and `_CONSOLE` then both give -10.
 <!-- src: language/console-and-window "$CONSOLE:ONLY"; tests\reference\examples\meta-console_1 -->
 
+On Windows, a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)) sets its console's output code page
+to UTF-8, 65001, before its first statement, and puts the old code page back when it ends. So the console shows
+the program's text. A code page 437 program leaves the console's code page as it found it.
+<!-- src: tests\sandbox\utf8_console_cp; tests\sandbox\console_cp -->
+
 The `$IF` flag `_CONSOLE_` is 1 with `$CONSOLE` and 2 with `$CONSOLE:ONLY` alone.
 <!-- src: compiler/pipeline "Precompiler flags" -->
 

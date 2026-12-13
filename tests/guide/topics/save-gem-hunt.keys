@@ -1,0 +1,62 @@
+# The title screen offers the saved game: C goes on with it.
+read
+state
+text c
+# The rest of maze 1 from the saved game, which was saved after 30 of the 79 moves.
+key down
+key down
+key left
+key left
+key left
+key left
+key left
+key left
+key up
+key up
+key left
+key left
+key right
+key right
+key down
+key down
+key right
+key right
+key right
+key right
+key right
+key right
+key up
+key up
+key up
+key up
+key up
+key up
+key right
+key right
+key down
+key down
+key up
+key up
+key left
+key left
+key down
+key down
+key down
+key down
+key down
+key down
+key right
+key right
+key up
+key up
+key right
+key right
+key down
+# The maze once the program has taken the last move: the count goes on from the saved one.
+read
+state
+# Maze 2: save at its start, give up, and do not play again.
+key space
+text s
+key esc
+text n

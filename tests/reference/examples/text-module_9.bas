@@ -1,0 +1,6 @@
+$STRINGS:UTF8
+$CONSOLE:ONLY
+$EXTENSIONS:MODULES
+IMPORT Text
+PRINT Text.Valid("日"); Text.Valid(LEFT$("日", 2))
+END

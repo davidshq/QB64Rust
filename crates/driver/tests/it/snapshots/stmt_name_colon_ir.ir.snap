@@ -1,9 +1,8 @@
 ---
 source: crates/driver/tests/it/frontend.rs
-assertion_line: 107
 expression: snap
 ---
-Settings: window
+Settings: window, runtime parts: shell, input
 Stmt line 7 may_raise
   Builtin CLS [Absent, Absent, Absent]
 Stmt line 7

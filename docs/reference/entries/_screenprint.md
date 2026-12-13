@@ -18,6 +18,11 @@ From the built-in table (`tools\builtins\builtins.json`).
 and runs `_SCREENPRINT "abc" + CHR$(13)` reads the four codes 97, 98, 99 and 13 back with `INKEY$`.
 <!-- src: language/console-and-window "Dialogs and the window's place are compiled"; tests\sandbox\screenprint_inkey -->
 
+On Windows, in a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), it types each character of the
+text, any character, as a Unicode key event: `_SCREENPRINT "é東"` is read back by `INKEY$` as `"é"` and then
+`"東"`. In a code page 437 program it types each byte through the keyboard layout, as in QB64pe.
+<!-- src: tests\sandbox\utf8_inkey; tests\sandbox\screenprint_inkey -->
+
 It types with the real keyboard, so it runs only in the sandbox family, in the test VM, not on the host.
 <!-- src: language/console-and-window "Dialogs and the window's place are compiled" -->
 
@@ -32,7 +37,7 @@ It types with the real keyboard, so it runs only in the sandbox family, in the t
 ## Differences
 
 On Linux `_SCREENPRINT` types nothing and raises no error. QB64pe's Linux build does the same.
-<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:22858 -->
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb-cpp\screen-capture.cpp:462 -->
 
 ## Availability
 

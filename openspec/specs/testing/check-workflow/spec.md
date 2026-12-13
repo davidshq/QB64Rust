@@ -8,7 +8,7 @@ runs go in, and the tests that keep the entry point's own cost from growing.
 
 ### Requirement: Three layers behind one command
 The project SHALL have one command, `check`, with three forms. `check quick` SHALL run the formatting check,
-the lints, the workspace's Rust tests, the tests of the Python tools and the slice list. `check full` SHALL run
+the lints, the workspace's Rust tests, the tests of the Python tools, libqb's C++ unit tests and the slice list. `check full` SHALL run
 every suite the project has, the Linux and sandbox families included. `check <path-or-name>` SHALL run only the
 tests of the named crate, folder, suite, list or program, with one syntax for every suite.
 
@@ -149,8 +149,8 @@ leaves the path as it was. It SHALL delete the files renamed before whose progra
 ### Requirement: The cost of a check is held by tests
 The tests of `check` SHALL assert the set of steps it plans for standard changes: a change of documents alone plans
 no step; a change of a suite's list or recordings plans that suite's new or changed programs only; a change under
-one crate plans the quick layer and nothing else; an edit of libqb naming its built-ins plans the programs that
-run those built-ins and the lints and Rust tests; a change to a Python tool outside `tools/check` and the folders
+one crate plans the quick layer and nothing else; a change of libqb run with `--builtins` plans the programs that
+run those built-ins, the lints and Rust tests, and libqb's unit tests; a change to a Python tool outside `tools/check` and the folders
 `check`'s tests read plans the Python tools' tests without `check`'s own. A change that makes any of these plan more
 SHALL fail a test.
 
@@ -165,6 +165,21 @@ SHALL fail a test.
 #### Scenario: Recordings only
 - **WHEN** the working tree adds verification programs and their recordings and changes the two lists
 - **THEN** `check quick` plans the compare of the new programs and the list check, and nothing else
+
+### Requirement: A libqb change narrowed to its built-ins
+`check quick --builtins "<names>"` SHALL run, of the program suites, only the programs whose coverage records
+of the last merge hold one of the named built-ins, when every change since the steps' last pass is under
+`libqb/`. Without the option, or when other files changed too, a libqb change SHALL run the whole slice. With no
+coverage records to read, the option SHALL be ignored and `check` SHALL say so.
+
+#### Scenario: A fix to PRINT
+- **WHEN** only `libqb/internal/c/libqb.cpp` changed and `check quick --builtins PRINT` runs
+- **THEN** the slice step runs the slice programs whose coverage records hold `PRINT`, and no others
+
+#### Scenario: No option
+- **WHEN** only `libqb/internal/c/libqb.cpp` changed and `check quick` runs
+- **THEN** the slice step runs every program of the slice list, and the pass cache serves those whose key is
+  unchanged
 
 ### Requirement: One Linux copy per source tree
 The Linux steps SHALL run in a WSL copy that follows one Windows source tree, named from that tree's folder, so
@@ -219,8 +234,8 @@ step SHALL run on the host. `--where host` or `--where vm` SHALL choose the plac
 
 #### Scenario: A host-only step
 - **WHEN** `check quick --where vm` runs
-- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools` and `tools-check` run on the
-  host, and `slice` runs in the VM
+- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check`, `ruff` and
+  `citations` run on the host, and `slice` and `libqb-unit` run in the VM
 
 ### Requirement: The place by default
 Without `--where`, `check quick` and a step or program named alone SHALL run on the host, and `check full` and

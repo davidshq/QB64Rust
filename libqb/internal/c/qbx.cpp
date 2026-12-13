@@ -29,6 +29,7 @@
 #include "memblock.h"
 #include "mouse.h"
 #include "printer.h"
+#include "qb64rust-sub-gl.h"
 #include "qbmath.h"
 #include "qbs-mk-cv.h"
 #include "qbs.h"
@@ -192,6 +193,7 @@ extern int32 hexoct2uint64(qbs *h);
 extern void qbs_input(int32 numvariables, uint8 newline);
 extern void sub_out(int32 port, int32 data);
 extern void sub_randomize(double seed, int32 passed);
+extern void sub_randomize_prompt(); // RANDOMIZE without a seed (libqb/src/input.cpp, QB64Rust)
 extern float func_rnd(float n, int32 passed);
 // following are declared below to allow for inlining
 // extern double func_abs(double d);
@@ -500,6 +502,17 @@ inline uint16 varseg_dblock_check(uint8 *off) {
 #include "../temp/global.txt"
 #include "../temp/regsf.txt"
 
+// The renderer in libqb.cpp asks these whether to call SUB _GL (qb64rust-sub-gl.h, QB64Rust).
+#ifdef DEPENDENCY_GL
+extern const int32_t qb64rust_has_sub_gl = 1;
+void qb64rust_call_sub_gl() {
+    SUB__GL();
+}
+#else
+extern const int32_t qb64rust_has_sub_gl = 0;
+void qb64rust_call_sub_gl() {}
+#endif
+
 // set_dynamic_info is called immediately when
 // main() begins, to set global, static variables
 // controlling app init
@@ -597,7 +610,9 @@ void sub_chain(qbs *f) {
     if (is_error_pending())
         return;
 
-#ifdef QB64_WINDOWS
+// The chained program is started with SHELL (shell.o), which the Makefile marks with DEPENDENCY_SHELL for a program
+// with CHAIN or SHELL; a program without either never calls sub_chain, and links no shell.o (QB64Rust).
+#if defined(QB64_WINDOWS) && defined(DEPENDENCY_SHELL)
 
     // run program
     static qbs *str = NULL;
@@ -888,6 +903,12 @@ run_failed:
     sub_kill(str); // remove tmp file (chain specific)
     error(53);
     return; // file not found
+
+#elif defined(QB64_WINDOWS)
+
+    // CHAIN without DEPENDENCY_SHELL: the build lost the Makefile's define. Fail loudly instead of returning as if
+    // nothing were to run (QB64Rust).
+    error(5);
 
 #endif
 }

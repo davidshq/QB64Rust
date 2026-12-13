@@ -175,9 +175,12 @@ QB64pe reference clone nor this repo's copy of libqb, and the driver SHALL build
 driver's flags (`-fwrapv`, `-O2` for `OptimizeCppProgram`, `-g` for a debug build) SHALL reach the program's own
 objects only; libqb's objects SHALL be built with none of them, whatever build makes them. The executable SHALL be
 stripped of its symbols unless the build is a debug build or `StripDebugSymbols=false` was given, as `qb64pe`
-strips. The libqb objects a build needs SHALL be written into the copy's git-ignored places, never into the
-clone, and a copy whose objects were built by another toolchain or with other flags of the driver SHALL have them
-built again. A build SHALL NOT change any tracked file of the reference clone or of the copy.
+strips. The libqb objects and archives a build needs SHALL be written into a folder of the copy's git-ignored
+`build` folder, one folder for each way of building them: the target platform, the driver's flags for libqb's
+objects, and the toolchain. A build SHALL write nothing under the copy's `internal` folder, and nothing into the
+clone. Objects built by another toolchain or with other flags of the driver SHALL be in another folder, and SHALL
+stay there for a build that uses that toolchain and those flags again. A build SHALL NOT change any tracked file
+of the reference clone or of the copy.
 
 #### Scenario: Reference clone unchanged
 - **WHEN** a slice program is built
@@ -187,6 +190,11 @@ built again. A build SHALL NOT change any tracked file of the reference clone or
 - **WHEN** a slice program is built for the first time after the copy is checked out, so that libqb's objects
   are built
 - **THEN** `git status --porcelain libqb` in this repo prints nothing
+
+#### Scenario: Nothing written among the sources
+- **WHEN** a copy with no objects builds a console program and a window program
+- **THEN** every file the builds wrote in the copy is under its `build` folder, and its `internal` folder holds the
+  same files as before
 
 #### Scenario: Same output as the old compiler
 - **WHEN** a program in `tests/corpus/slice.list` is compiled by `qb64rust` and run by the corpus runner
@@ -201,34 +209,38 @@ built again. A build SHALL NOT change any tracked file of the reference clone or
 - **THEN** `qbx.cpp` is compiled with `-g -fwrapv` and libqb's sources without either, and a later plain build
   reuses those objects
 
+#### Scenario: Other flags and back
+- **WHEN** a program is built, then built with `--libqb-coverage`, then built again as the first time
+- **THEN** the second build builds libqb's objects in a folder of their own, and the third build compiles none of
+  libqb's sources
+
 #### Scenario: Objects of an earlier build
-- **WHEN** the copy holds libqb objects built before its stamp was written, or by another toolchain, and a program
-  is built
-- **THEN** those objects are removed and built again, and the copy's stamp names the toolchain
+- **WHEN** the copy holds libqb objects built by another toolchain, and a program is built
+- **THEN** libqb's objects are built in another folder, and the other toolchain's folder is left as it was
 
-### Requirement: The copy of libqb equals the reference commit
-This repo SHALL hold a copy of QB64pe's `Makefile`, `internal\c` (without the toolchain), `licenses` and
-`COPYING.txt`, each file byte for byte as at the commit its `SOURCE.md` names, which SHALL be the reference
-clone's commit, but for the copy's own edits. Each edit SHALL be a file of `tools\libqb\edits` that names its
-target file and the exact lines it replaces, and `SOURCE.md` SHALL list the edits. A tool SHALL write the copy from
-the clone and its edits and SHALL say, with `--check`, which files differ from the commit's with the edits applied,
-are missing or are extra; an edit whose lines do not occur exactly once in its target SHALL stop the tool.
+#### Scenario: Objects left among the sources by an earlier version
+- **WHEN** the copy's `internal/c` holds `.o`, `.a` or `.tmp` files that an earlier version of the compiler built
+  there, and a program is built
+- **THEN** those files are removed, the copy's sources stay, and the program's objects are in the `build` folder
 
-#### Scenario: A file edited by hand
-- **WHEN** a file of the copy is edited and the check is run
-- **THEN** it exits with status 1 and names the file
+#### Scenario: A folder not used for a long time
+- **WHEN** a build makes a new folder of objects, and another folder was last used by a build more than 30 days
+  before and no build is using it
+- **THEN** the other folder is removed
 
-#### Scenario: The copy as written
-- **WHEN** the copy has just been written by the tool and the check is run
-- **THEN** it exits with status 0
+### Requirement: libqb is this project's code, derived from QB64pe
+This repo SHALL hold the runtime libqb under `libqb\`: a `Makefile`, `internal\c` (without the toolchain),
+`licenses` and `COPYING.txt`, derived from QB64pe at commit `16f629784e`. Its files SHALL be edited in
+place. `libqb\SOURCE.md` SHALL name that commit and QB64pe's MIT license. The functions and data that the
+generated C++ and `qbx.cpp` use SHALL keep their names and signatures unless the compiler changes with them.
 
-#### Scenario: An edit of the copy
-- **WHEN** an edit file names a file of the copy and lines it holds once, and the tool writes the copy
-- **THEN** that file holds the edit's new lines, `SOURCE.md` names the edit, and the check exits with status 0
+#### Scenario: A change to libqb
+- **WHEN** a file under `libqb\` is edited and the build and suites pass
+- **THEN** no tool reports the file as differing from QB64pe
 
-#### Scenario: An edit that does not fit
-- **WHEN** an edit's old lines do not occur in its target, or occur twice
-- **THEN** the tool stops with status 1 and writes nothing
+#### Scenario: Where libqb came from
+- **WHEN** `libqb\SOURCE.md` is read
+- **THEN** it names QB64pe's commit `16f629784e` and QB64pe's MIT license (`COPYING.txt`)
 
 ### Requirement: Symbol table
 `sema` SHALL record every variable (including parameters and function results), procedure and label as a symbol
@@ -742,6 +754,35 @@ icon, of a library file or of a header a block names, SHALL NOT share a cached e
 - **THEN** it is built with the make flag the old compiler passes for the audio dependency, and a program
   without them is built without it
 
+#### Scenario: Parts the old compiler links into every program
+- **WHEN** a program has a `PRINT USING` (or `PRINT #` or `LPRINT` with `USING`), a `CALL ABSOLUTE`, a `DRAW`,
+  a graphics `GET` or `PUT`, a `_PUTIMAGE`, or one of `_RGB`, `_RGBA`, `_ALPHA`, `_RED`, `_GREEN` and `_BLUE`
+- **THEN** it is built with `DEP_PRINT_USING=y`, `DEP_CALL_ABSOLUTE=y`, `DEP_DRAW=y`, `DEP_GRAPHICS_GET_PUT=y`,
+  `DEP_PUTIMAGE=y` or `DEP_COLORS=y`, after the old compiler's flags, and links `print-using.o`, the x86
+  emulator's `x86-emulator.o`, `draw.o`, `graphics-get-put.o`, `putimage.o` or `colors.o`; a program without
+  them links none of them,
+  so a change to one of these objects leaves its pass key as it was. File `GET` and `PUT` (`GET #`, `PUT #`)
+  need none of them. A program that uses the printer links `putimage.o` too, since `_PRINTIMAGE` calls it
+
+#### Scenario: More parts the old compiler links into every program
+- **WHEN** a program has a `_MAPTRIANGLE`, a `_DEPTHBUFFER` or an HSB color function (`_HSB32`, `_HSBA32`,
+  `_HUE32`, `_SATURATION32`, `_BRIGHTNESS32`); an `_ARRAYCOPY`; a conversion between a number and its bytes
+  (`MKI$`, `MKL$`, `MKS$`, `MKD$`, `_MK$`, `CVI`, `CVL`, `CVS`, `CVD`, `_CV`, `MKSMBF$`, `MKDMBF$`, `CVSMBF`,
+  `CVDMBF`); a `HEX$`, `OCT$` or `_BIN$`; a `_TOSTR$`; or an `ENVIRON`, `ENVIRON$` or `_ENVIRONCOUNT`
+- **THEN** it is built with `DEP_GRAPHICS=y`, `DEP_ARRAY_COPY=y`, `DEP_MK_CV=y`, `DEP_HEX_OCT_BIN=y`,
+  `DEP_TOSTR=y` or `DEP_ENVIRON=y`, after the flags of the scenario above, and links `graphics.o`,
+  `array-copy.o`, `qbs_mk_cv.o`, `hexoctbin.o`, `qbs__tostr.o` or `environ.o`; a program without them links none
+  of them. `buffer.o` is linked only with `DEP_HTTP=y`, since only `qb_http.o` uses it
+
+#### Scenario: SHELL and console INPUT
+- **WHEN** a program has a `SHELL`, a `_SHELLHIDE` or a `CHAIN`; or a console `INPUT`, a console `LINE INPUT` or
+  a `RANDOMIZE` without a seed
+- **THEN** it is built with `DEP_SHELL=y` or `DEP_INPUT=y`, after the flags of the scenarios above, and links
+  `shell.o` or `input.o`; a program without them links neither. `CHAIN` starts the chained program with `SHELL`
+  on Windows, so `qbx.cpp` compiles that code only with `DEP_SHELL=y`. A `RANDOMIZE` without a seed calls
+  `sub_randomize_prompt` in `input.o`, which asks for the seed as `sub_randomize` did; `INPUT #` from a file
+  needs neither
+
 #### Scenario: An icon in the executable
 - **WHEN** a program with `$EXEICON:'./game.ico'` is built
 - **THEN** the executable holds the images of `game.ico` as its icon resource, as the old compiler's does
@@ -913,3 +954,51 @@ Comments, strings, `DATA`, metacommand lines and a `$IF` branch not taken SHALL 
 - **WHEN** a program assigns `a.b`, declares a `CONST a.b` or a `SUB a.b`, where `a` and `b` have 30 characters
   each
 - **THEN** the compile fails with an error at the name (`verification\v66_e13`, `e17`, `e18`)
+
+### Requirement: A program without a window links no window code
+A program without a window (`$CONSOLE:ONLY`) SHALL link neither libqb's window emulation nor GLFW and GLAD. In
+their place it SHALL link this project's console stand-ins for the window functions the rest of libqb names. A
+change to the window emulation or to GLFW SHALL leave the pass key of every program without a window as it was.
+Every object of libqb that both kinds of program link SHALL be one object, built the same way for both.
+
+#### Scenario: A console program's link
+- **WHEN** a program with `$CONSOLE:ONLY` and `PRINT "hi"` is built
+- **THEN** its link takes no `glut-emu.o` and no `core.a`, and the executable holds no GLFW function
+
+#### Scenario: A window program's link
+- **WHEN** a program with no console metacommand and `PRINT "hi"` is built
+- **THEN** its link takes `glut-emu.o` and `core.a`, as before
+
+#### Scenario: A console program built first
+- **WHEN** `mouse.cpp` has changed, a program with `$CONSOLE:ONLY` is built, and then a window program with
+  `_MOUSEHIDE` and `PRINT _MOUSEHIDDEN` is built and run
+- **THEN** the window program prints what it prints when it is built first, and what `qb64pe.exe`'s build of it
+  prints
+
+### Requirement: libqb.cpp is one object for every program
+`libqb.cpp`, with the files it includes, SHALL be compiled into one object that every program links. None of
+its code SHALL depend on a program's flags: such code SHALL be an object linked by its flag, one of a pair the
+flag chooses, or code compiled for each program. A program SHALL behave as it did when `libqb.cpp` was compiled
+for its flags.
+
+#### Scenario: Two programs with different features
+- **WHEN** a program with `$CONSOLE:ONLY` and `PRINT "hi"` is built, and then a window program with `SUB _GL`,
+  `LPRINT`, `_ICON`, `_SCREENIMAGE` and `_DEVICES` is built
+- **THEN** both links take the same object of `libqb.cpp`, and it is compiled only once
+
+#### Scenario: A flag tested again
+- **WHEN** a line testing a `DEPENDENCY_` macro is added to `libqb.cpp`
+- **THEN** a check of the build reports it, naming the file and line
+
+#### Scenario: SUB _GL still runs
+- **WHEN** a window program with a `SUB _GL` that counts its calls runs for a second, and a window program
+  without one runs beside it
+- **THEN** the first program's `SUB _GL` is called, and the second program renders its screen as before
+
+#### Scenario: LPRINT without a printer part
+- **WHEN** a program without `LPRINT` or `_PRINTIMAGE` is built
+- **THEN** it links the printer's stub and not the printer code, and it builds and runs as before
+
+#### Scenario: Parts reached only from a program's own words
+- **WHEN** a program without `_SCREENIMAGE` and without `_ICON` is built
+- **THEN** its link takes neither the screen image object nor the icon object

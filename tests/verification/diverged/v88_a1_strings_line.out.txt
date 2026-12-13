@@ -1,0 +1,2 @@
+after the line
+exit=0

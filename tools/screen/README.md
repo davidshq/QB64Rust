@@ -92,6 +92,7 @@ One step per line; `#` starts a comment.
 | `lift <name>` | The held key goes up |
 | `wait <ms>` | A pause |
 | `prompt` | Wait until the program announces its next wait for a key (below) |
+| `read` | Wait until the program has taken every key given so far from `INKEY$`'s buffer, then for its next read of its input (`INKEY$`, `_KEYHIT`, `_KEYDOWN`, `_MOUSEINPUT`, `SLEEP`). A program that reads keys only with `_KEYHIT` or `_KEYDOWN` never empties that buffer, so there the step ends the run with exit code 124 unless the program empties it too (`DO WHILE INKEY$ <> "": LOOP`, as `input-layer` does). It has then drawn what it draws in answer to those keys, so a `state` after it needs no announcement in the program. Only with QB64Rust's libqb, which counts the reads; with QB64pe's the run ends with exit code 125. The guide's topic programs use it (OpenSpec change `guide-topics`) |
 | `state` | Write the state of the screen now, before the state at exit |
 | `digest` | Write a hash of the state now (above) |
 | `rule <place>[:<letter>] <keys>` | From now on, a wait at that place (and letter) that `play until` meets is answered by these keys: `key <name>` parts, then at most one `text <characters>` part, as `key down key enter` or `text ay`. It replaces an earlier rule for the same place and letter |
@@ -147,8 +148,8 @@ DEF SEG = 0: POKE 1264, (PEEK(1264) + 1) AND 255: DEF SEG
 The k-th `prompt` of the keys file waits for the k-th announcement; the program then has drawn everything it draws
 before that read, so a `state` right after a `prompt` is the screen the player sees. With QB64Rust's libqb the
 `prompt` then also waits for the program's next read of its input: `INKEY$` (which `INPUT`, `LINE INPUT` and
-`INPUT$` call for each key), `_KEYHIT`, `_KEYDOWN`, `_MOUSEINPUT` or `SLEEP` (the edits
-`tools\libqb\edits\screen-input-reads-*.edit`). So what the read itself shows is in the state too: `INPUT` turns
+`INPUT$` call for each key), `_KEYHIT`, `_KEYDOWN`, `_MOUSEINPUT` or `SLEEP` (libqb's
+`keyboard.cpp`, `mouse.cpp` and `sub_sleep` in `libqb.cpp`). So what the read itself shows is in the state too: `INPUT` turns
 the text cursor on before its first read. Without this wait a page of the wasm target took the state before that
 (`tests\corpus\screen\c18_input_cursor`). A read of another kind is waited for at most 1 s; the state is then
 taken as before. Put a `prompt` before **every**

@@ -86,6 +86,7 @@ def read_state(text: str) -> tuple[dict[str, str], dict[str, dict]]:
 
 def png(width: int, height: int, rgb_rows: list[bytes]) -> bytes:
     """An 8-bit RGB PNG file of the rows of pixels."""
+
     def chunk(tag: bytes, data: bytes) -> bytes:
         return (
             struct.pack(">I", len(data))

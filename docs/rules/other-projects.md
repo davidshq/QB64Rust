@@ -1,6 +1,6 @@
 # Rules: code from other projects
 
-Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number.
+Part of the project rules. `AGENTS.md` imports this file; the number is its working rule's number.
 
 3. **Code from other projects.** Three tiers:
    - **`qb64pe-vscode` (community extension): reference only, nothing copied.** No code, grammar, snippets,

@@ -279,7 +279,8 @@ static void qbr_trc_write() {
         return;
     fprintf(f, "trace 1\n");
     for (int32 i = 0; i < QBR_TRC_FILES; i++)
-        fprintf(f, "file\t%d\t%s\n", (int)i, qbr_trc_files[i]);
+        if (*qbr_trc_files[i])
+            fprintf(f, "file\t%d\t%s\n", (int)i, qbr_trc_files[i]);
     for (int32 e = 0; e < QBR_TRC_ENTRIES; e++) {
         const qbr_trc_entry &t = qbr_trc_e[e];
         if (!t.stores && !t.after_calls)

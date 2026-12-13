@@ -88,8 +88,10 @@ def corpus_membership() -> list[str]:
             ]
         )
     return [
-        f"`slice.list` names **{len(slice_list)}** tests (a program, or a script of a screen program: "
-        "`<name>.<script>.keys`). By folder:",
+        (
+            f"`slice.list` names **{len(slice_list)}** tests (a program, or a script of a screen program: "
+            "`<name>.<script>.keys`). By folder:"
+        ),
         "",
         *table(
             [
@@ -148,7 +150,9 @@ def verification_membership() -> list[str]:
     # A <name>.linux.out.txt or <name>.macos.out.txt is the same program's output on Linux or macOS, not another
     # program.
     outputs = (VERIFICATION / "diverged").glob("*.out.txt")
-    diverged = len([p for p in outputs if not p.name.endswith((".linux.out.txt", ".macos.out.txt"))])
+    diverged = len(
+        [p for p in outputs if not p.name.endswith((".linux.out.txt", ".macos.out.txt"))]
+    )
     if diverged:
         lines += [
             "",
@@ -191,8 +195,10 @@ def format_membership() -> list[str]:
         programs = len(list_names(listed)) if listed.is_file() else 0
         lines += [
             "",
-            f"Under the other settings: **{recorded}** recordings of {programs} listed programs, "
-            f"{len(variants)} variants.",
+            (
+                f"Under the other settings: **{recorded}** recordings of {programs} listed programs, "
+                f"{len(variants)} variants."
+            ),
         ]
     return lines
 

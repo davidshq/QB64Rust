@@ -45,7 +45,9 @@ Forms = list[tuple[str, str]]
 
 def keywords() -> list[str]:
     """The reserved words of the parser and the names of the built-in table, in capitals, from the compiler."""
-    run = subprocess.run([str(QB64RUST), "--old-wording-words"], capture_output=True, check=True, timeout=60)
+    run = subprocess.run(
+        [str(QB64RUST), "--old-wording-words"], capture_output=True, check=True, timeout=60
+    )
     return run.stdout.decode("utf-8").split()
 
 
@@ -65,7 +67,9 @@ def patterns(messages: list[str]) -> list[tuple[str, list[Forms]]]:
     out = []
     for line in run.stdout.decode("utf-8").splitlines():
         got = json.loads(line)
-        out.append((got["key"], [[(code, text) for code, text in value] for value in got["values"]]))
+        out.append(
+            (got["key"], [[(code, text) for code, text in value] for value in got["values"]])
+        )
     if len(out) != len(messages):
         raise RuntimeError(f"{len(messages)} messages, {len(out)} keys")
     return out
@@ -138,7 +142,11 @@ def one_program(old: str, pattern: str, keywords: frozenset[str]) -> bool:
     carried = set(words.findall(pattern))
     if any(w not in carried for w in words.findall(rest)) or re.search(r"\d", words.sub("", rest)):
         return True
-    names = [w for w in re.findall(r"(?<![A-Za-z0-9_$])[A-Z_][A-Z0-9_$]+(?![A-Za-z0-9_$])", rest) if w not in keywords]
+    names = [
+        w
+        for w in re.findall(r"(?<![A-Za-z0-9_$])[A-Z_][A-Z0-9_$]+(?![A-Za-z0-9_$])", rest)
+        if w not in keywords
+    ]
     return any(w not in pattern.upper() for w in names)
 
 
@@ -147,7 +155,7 @@ def recorded() -> list[tuple[Path, str, int, list[str]]]:
     out = []
     for txt in sorted((ROOT / "verification").glob("*.compile.txt")):
         text = txt.read_text(encoding="latin-1")
-        if re.search(r"^exit=0\s*$", text, re.M):
+        if re.search(r"^exit=0\s*$", text, re.MULTILINE):
             continue
         bas = txt.with_name(txt.name[: -len(".compile.txt")] + ".bas")
         got = old_message(text)
@@ -161,7 +169,9 @@ def recorded() -> list[tuple[Path, str, int, list[str]]]:
     for err in sorted((up / "compile_tests").rglob("*.err")):
         got = old_message(err.read_text(encoding="latin-1"))
         if err.with_suffix(".bas").is_file() and got:
-            out.append((err.with_suffix(".bas"), got[0], got[1], ["--include-root", str(up / "root")]))
+            out.append(
+                (err.with_suffix(".bas"), got[0], got[1], ["--include-root", str(up / "root")])
+            )
     return out
 
 

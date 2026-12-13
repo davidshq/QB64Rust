@@ -19,7 +19,7 @@ minute (by the steps' last times) goes to the background, its report in target/c
 refuses a command or holds a session: `check` runs tests, it gates nothing.
 
 A change a step can be narrowed for runs only its programs (`narrow`): a suite's new or changed programs and the
-ones added to its list, or, for an edit of libqb whose edit files all name their built-ins (`builtins:`), the
+ones added to its list, or, for a change of libqb alone run with `--builtins "<names>"`, the
 programs whose coverage records hold those built-ins (target/coverage/merge/*.txt, written at a merge). In the
 quick layer the full layer's program suites run when, and only when, a change narrows to their programs.
 """
@@ -38,12 +38,12 @@ import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from steps import (  # noqa: E402
+from steps import (
     BY_NAME,
     COUNTS,
     EXE,
@@ -73,7 +73,6 @@ FULL_CLEAN = ("crates", "libqb", "tests")
 # bin/bash.exe first: it is Git's launcher, which puts Git's usr/bin on the PATH. usr/bin/bash.exe started from a
 # PATH without it, as from PowerShell, finds no `basename` or `tr` (tools/linux/copy.sh).
 GIT_BASH = ("bin/bash.exe", "usr/bin/bash.exe")
-EDIT_BUILTINS = re.compile(r"^builtins:[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 
 # Where a step runs (OpenSpec change vm-suites, design D9): on the host, or in the suites VM (tools/winvm/README.md,
 # "The suites VM"), which only a step marked `vm` may.
@@ -92,7 +91,17 @@ VM_LIMIT_FLOOR = 3600
 # How much longer than a step's limit step.ps1 may take as a whole: the copies in and out, the session, the cleanup.
 VM_STEP_SLACK = 600
 # The CLI tests' binary as check.py builds it for the VM (design D9): cargo's command and the target's name.
-CLI_BUILD = ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "--no-run", "--message-format=json")
+CLI_BUILD = (
+    "cargo",
+    "test",
+    "-p",
+    "qb64rust-driver",
+    "--locked",
+    "--test",
+    "it",
+    "--no-run",
+    "--message-format=json",
+)
 CLI_TARGET = "it"
 CLI_DIR = "crates/driver"
 # The debug build that the CLI tests' binary runs (CARGO_BIN_EXE_qb64rust), copied into the VM beside it.
@@ -219,7 +228,9 @@ def toolchain_dir(root: Path) -> Path | None:
     if env:
         return Path(env)
     home = os.environ.get("QB64RUST_TOOLCHAIN_HOME") or (
-        os.path.join(os.environ["LOCALAPPDATA"], "qb64rust", "toolchain") if os.environ.get("LOCALAPPDATA") else ""
+        os.path.join(os.environ["LOCALAPPDATA"], "qb64rust", "toolchain")
+        if os.environ.get("LOCALAPPDATA")
+        else ""
     )
     if home and Path(home).is_dir():
         return Path(home)
@@ -227,7 +238,7 @@ def toolchain_dir(root: Path) -> Path | None:
     return clone if clone.is_dir() else None
 
 
-@lru_cache(maxsize=None)
+@cache
 def external(name: str, root: Path) -> str:
     """The fingerprint of an input outside the repository: the toolchain by its executables' names, sizes and
     times; the reference clone by its commit and its uncommitted changes; the community clones by their commits."""
@@ -243,14 +254,22 @@ def external(name: str, root: Path) -> str:
         return f"toolchain: {d.as_posix()}\n" + "\n".join(stamps)
     if name == "clone":
         clone = root.parent / "QB64pe"
-        r = subprocess.run(["git", "-C", str(clone), "rev-parse", "HEAD"], capture_output=True, text=True)
-        s = subprocess.run(["git", "-C", str(clone), "status", "--porcelain"], capture_output=True, text=True)
+        r = subprocess.run(
+            ["git", "-C", str(clone), "rev-parse", "HEAD"], capture_output=True, text=True
+        )
+        s = subprocess.run(
+            ["git", "-C", str(clone), "status", "--porcelain"], capture_output=True, text=True
+        )
         return f"clone: {r.stdout.strip() or 'none'}\n{s.stdout}"
     if name == "emsdk":
         # The Emscripten SDK of the wasm steps: its folder and its release (emscripten-version.txt).
         sdk = emsdk_root(root)
         version = sdk / "upstream" / "emscripten" / "emscripten-version.txt"
-        text = version.read_text(encoding="utf-8", errors="replace").strip() if version.is_file() else "none"
+        text = (
+            version.read_text(encoding="utf-8", errors="replace").strip()
+            if version.is_file()
+            else "none"
+        )
         return f"emsdk: {sdk.as_posix()} {text}"
     if name == "community":
         # The commit each community clone is at, from the heads.txt that `community.py fetch` writes
@@ -318,7 +337,12 @@ def place_of(step: Step, where: str) -> str:
 
 
 def inputs_of(
-    step: Step, root: Path, files: list[str], hashes: Hashes, done: dict[str, Inputs], place: str = HOST
+    step: Step,
+    root: Path,
+    files: list[str],
+    hashes: Hashes,
+    done: dict[str, Inputs],
+    place: str = HOST,
 ) -> Inputs:
     """A step's fingerprint: its command, every input file by path and hash, its external inputs, the fingerprints
     of the steps it needs, and its place when that is the VM (design D10: a pass in one place never stands for the
@@ -386,7 +410,11 @@ def program_of(step: Step, path: str, root: Path) -> str | None:
             # cp437_all_bytes.bin for all: the runner's verification_support), or a program's deleted file.
             stem = parts[1].split(".")[0]
             return stem if (root / "verification" / f"{stem}.bas").is_file() else None
-        if len(parts) == 4 and parts[:2] == ["tests", "verification"] and parts[2] in ("normalize", "divergences", "fixed"):
+        if (
+            len(parts) == 4
+            and parts[:2] == ["tests", "verification"]
+            and parts[2] in ("normalize", "divergences", "fixed")
+        ):
             return parts[3].split(".")[0]
         return None
     if step.suite == "corpus" and parts[:2] == ["tests", "corpus"] and len(parts) >= 4:
@@ -395,12 +423,20 @@ def program_of(step: Step, path: str, root: Path) -> str | None:
             if parts[i - 1].endswith(".files"):
                 return "/".join(parts[2 : i - 1] + [parts[i - 1][: -len(".files")]])
         return "/".join(parts[2:-1] + [parts[-1].split(".")[0]])
-    if step.suite == "compile" and parts[:3] == ["tests", "upstream", "compile_tests"] and len(parts) == 5:
+    if (
+        step.suite == "compile"
+        and parts[:3] == ["tests", "upstream", "compile_tests"]
+        and len(parts) == 5
+    ):
         # Every file of a category's folder is an input of each of its programs (the runner's data_files).
         return parts[3] + "/*"
-    if step.suite == "compile" and parts[:2] == ["tests", "upstream"] and len(parts) == 5:
-        if parts[2] in ("external", "divergences"):
-            return f"{parts[3]}/{parts[4].split('.')[0]}"
+    if (
+        step.suite == "compile"
+        and parts[:2] == ["tests", "upstream"]
+        and len(parts) == 5
+        and parts[2] in ("external", "divergences")
+    ):
+        return f"{parts[3]}/{parts[4].split('.')[0]}"
     return None
 
 
@@ -418,24 +454,12 @@ def program_files_only(step: Step, changed: list[str], root: Path) -> set[str] |
     return progs
 
 
-def libqb_builtins(root: Path, changed: list[str]) -> set[str] | None:
-    """The built-ins a libqb edit changes, when the change is libqb's alone and every edit file it changes or
-    adds names them (`builtins:`); None otherwise."""
-    if not changed or not all(f.startswith(("libqb/", "tools/libqb/edits/")) for f in changed):
+def libqb_builtins(changed: list[str], builtins: tuple[str, ...]) -> set[str] | None:
+    """The built-ins a libqb change reaches, as `--builtins` names them, when the change is libqb's alone; None
+    otherwise, or when the option names none."""
+    if not builtins or not changed or not all(f.startswith("libqb/") for f in changed):
         return None
-    edits = [f for f in changed if f.startswith("tools/libqb/edits/")]
-    if not edits:
-        return None
-    names: set[str] = set()
-    for f in edits:
-        p = root / f
-        if not p.is_file():
-            return None
-        m = EDIT_BUILTINS.search(p.read_text(encoding="utf-8", errors="replace"))
-        if not m:
-            return None
-        names.update(m.group(1).split())
-    return names
+    return set(builtins)
 
 
 def programs_holding(root: Path, builtins: set[str]) -> set[str] | None:
@@ -464,14 +488,17 @@ def select(step: Step, root: Path, programs: set[str] | None, held: set[str] | N
     for e in entries:
         stem = e.split("/")[-1]
         group = "/".join(e.split("/")[:-1])
-        if programs is not None and (
-            e in programs
-            or f"{group}/*" in programs
-            # A script's test (<name>.<script>) is its program's.
-            or ("/".join(filter(None, [group, stem.split(".")[0]])) in programs)
+        if (
+            programs is not None
+            and (
+                e in programs
+                or f"{group}/*" in programs
+                # A script's test (<name>.<script>) is its program's.
+                or ("/".join(filter(None, [group, stem.split(".")[0]])) in programs)
+            )
+            or held is not None
+            and f"{stem.split('.')[0]}.bas" in held
         ):
-            out.append(e)
-        elif held is not None and f"{stem.split('.')[0]}.bas" in held:
             out.append(e)
     return out
 
@@ -565,13 +592,15 @@ def make_plan(
     asked: tuple[str, ...] = (),
     merge: bool = False,
     where: str = HOST,
+    builtins: tuple[str, ...] = (),
 ) -> Plan:
     """Which steps of the layer (or the named ones) run, which stand, and which the quick layer leaves to the full
     one, with why. `names` must hold the steps the named ones need (with_needs): a step's fingerprint takes theirs,
     so that it is the same whether the step was named or run in its layer. A step in `asked` runs even when it
     stands; the others by the usual rule. `merge` (and the merge layer): a step stands only on a pass of an earlier
     merge with the same fingerprint (design D3 of check-rejudge). `where`: VM puts the steps that may run in the
-    suites VM there (`place_of`), which their fingerprints hold."""
+    suites VM there (`place_of`), which their fingerprints hold. `builtins` (`--builtins`): the built-ins a
+    libqb change reaches, which narrow the quick layer's program steps (`narrowed`)."""
     external.cache_clear()
     files = repo_files(root)
     hashes = Hashes(root)
@@ -583,13 +612,16 @@ def make_plan(
         # A result of the merge describes the merge's commit alone: only an earlier merge's pass stands. The writers
         # (`first`) are a plan of their own, run before this one is made (`main`), so that every fingerprint here
         # is of the files they wrote.
-        wanted = [s for s in STEPS if s.name not in MERGE_REPLACES and not s.first and s.layer != NAMED]
+        wanted = [
+            s for s in STEPS if s.name not in MERGE_REPLACES and not s.first and s.layer != NAMED
+        ]
         merge = True
     else:
         wanted = [
             s
             for s in STEPS
-            if s.layer == QUICK or (s.layer == FULL and (layer == FULL or s.suite in ("compile", "verification")))
+            if s.layer == QUICK
+            or (s.layer == FULL and (layer == FULL or s.suite in ("compile", "verification")))
         ]
     for step in wanted:
         inputs = inputs_of(step, root, files, hashes, done, place_of(step, where))
@@ -610,9 +642,14 @@ def make_plan(
                 plan.run.append(Planned(step, inputs, REJUDGE_REASON, rejudge=True, merge=True))
             else:
                 usual = bool(
-                    step.forced is not None and record and record.get("merge") and record.get("result") == "pass"
+                    step.forced is not None
+                    and record
+                    and record.get("merge")
+                    and record.get("result") == "pass"
                 )
-                reason = merge_reason(record, inputs) + ("; its usual form: an earlier merge's passed" if usual else "")
+                reason = merge_reason(record, inputs) + (
+                    "; its usual form: an earlier merge's passed" if usual else ""
+                )
                 plan.run.append(Planned(step, inputs, reason, merge=True, usual=usual))
             continue
         if can_rejudge(step, record, inputs):
@@ -623,9 +660,15 @@ def make_plan(
             continue
         guessed = bool(record and record.get("narrowed") == "coverage")
         if guessed and layer == FULL and record.get("result") == "pass":
-            plan.run.append(Planned(step, inputs, "its last pass ran only the programs of the coverage records"))
+            plan.run.append(
+                Planned(step, inputs, "its last pass ran only the programs of the coverage records")
+            )
             continue
-        if record and record.get("result") == "pass" and record.get("fingerprint") == inputs.fingerprint:
+        if (
+            record
+            and record.get("result") == "pass"
+            and record.get("fingerprint") == inputs.fingerprint
+        ):
             plan.standing.append((step, record))
             continue
         quick_only = layer == QUICK and step.layer == FULL and not names
@@ -642,9 +685,15 @@ def make_plan(
                 plan.run.append(Planned(step, inputs, "failed last time"))
             continue
         changed = changed_files(record.get("files", {}), inputs.files)
-        reason = f"changed: {describe(changed)}" if changed else "changed: its command, a step it needs or an input outside the repository"
+        reason = (
+            f"changed: {describe(changed)}"
+            if changed
+            else "changed: its command, a step it needs or an input outside the repository"
+        )
         only, how = (
-            narrowed(step, root, changed, record, inputs) if changed and step.suite and layer == QUICK else (None, None)
+            narrowed(step, root, changed, record, inputs, builtins)
+            if changed and step.suite and layer == QUICK
+            else (None, None)
         )
         # A narrowed run on top of a guessed one is still a guess: the mark goes when the step next runs whole.
         mark = "coverage" if only is not None and (how == "coverage" or guessed) else None
@@ -652,7 +701,9 @@ def make_plan(
             plan.left.append((step, reason))
         elif only == []:
             # Nothing of the list is reached: the result stands for the new fingerprint.
-            plan.run.append(Planned(step, inputs, reason + " (no program of its list reached)", [], mark))
+            plan.run.append(
+                Planned(step, inputs, reason + " (no program of its list reached)", [], mark)
+            )
         else:
             plan.run.append(Planned(step, inputs, reason, only, mark))
     for p in plan.run:
@@ -662,12 +713,17 @@ def make_plan(
 
 
 def narrowed(
-    step: Step, root: Path, changed: list[str], record: dict, inputs: Inputs
+    step: Step,
+    root: Path,
+    changed: list[str],
+    record: dict,
+    inputs: Inputs,
+    builtins: tuple[str, ...] = (),
 ) -> tuple[list[str] | None, str | None]:
     """The list entries a change narrows the step to and how ("files" or "coverage"), or (None, None) when it
     cannot be narrowed: the programs whose files changed, the entries added to its list, and the programs of the
-    rows of its side lists that changed; for a libqb edit naming its built-ins, the programs the coverage records
-    of the last merge show running them."""
+    rows of its side lists that changed; for a libqb change run with `--builtins`, the programs the coverage
+    records of the last merge show running those built-ins."""
     old = record.get("lists", {})
     added = set(inputs.lists.get(step.program_list, [])) - set(old.get(step.program_list, []))
     for side in step.side_lists:
@@ -677,11 +733,15 @@ def narrowed(
     if programs is not None:
         return sorted(select(step, root, programs | added, None)), "files"
     own_lists = {step.program_list, *step.side_lists}
-    builtins = libqb_builtins(root, [f for f in changed if program_of(step, f, root) is None and f not in own_lists])
-    if builtins:
-        held = programs_holding(root, builtins)
+    names = libqb_builtins(
+        [f for f in changed if program_of(step, f, root) is None and f not in own_lists], builtins
+    )
+    if names:
+        held = programs_holding(root, names)
         if held is not None:
-            extra = program_files_only(step, [f for f in changed if program_of(step, f, root) is not None], root)
+            extra = program_files_only(
+                step, [f for f in changed if program_of(step, f, root) is not None], root
+            )
             return sorted(select(step, root, (extra or set()) | added, held)), "coverage"
     return None, None
 
@@ -715,7 +775,9 @@ def order(planned: list[Planned], root: Path) -> list[Planned]:
 def have_nextest() -> bool:
     """Whether `cargo nextest` is installed."""
     try:
-        return subprocess.run(["cargo", "nextest", "--version"], capture_output=True).returncode == 0
+        return (
+            subprocess.run(["cargo", "nextest", "--version"], capture_output=True).returncode == 0
+        )
     except OSError:
         return False
 
@@ -754,14 +816,16 @@ def command_of(p: Planned, root: Path, force: bool, nextest: bool) -> tuple[list
     return args, note
 
 
-@lru_cache(maxsize=None)
+@cache
 def bash() -> str | None:
     """Git's bash on Windows (found from `git --exec-path`, <git>/mingw64/libexec/git-core), else None: the PATH's
     `bash` there may be WSL's. `bash` elsewhere."""
     if os.name != "nt":
         return "bash"
     try:
-        exec_path = subprocess.run(["git", "--exec-path"], capture_output=True, text=True).stdout.strip()
+        exec_path = subprocess.run(
+            ["git", "--exec-path"], capture_output=True, text=True
+        ).stdout.strip()
     except OSError:
         exec_path = ""
     parents = Path(exec_path).parents if exec_path else []
@@ -778,7 +842,15 @@ def bash() -> str | None:
 
 def powershell(root: Path, script: str, *args: str) -> list[str]:
     """A script of tools/winvm with `args`, under Windows PowerShell, as tools/sandbox/run.py starts run.ps1."""
-    return ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(root / script), *args]
+    return [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(root / script),
+        *args,
+    ]
 
 
 def last_line(text: str) -> str:
@@ -796,7 +868,11 @@ def vm_refusal(root: Path) -> str | None:
         return "a CI run"
     try:
         r = subprocess.run(
-            powershell(root, SUITES_PS1, "-Check"), cwd=root, capture_output=True, text=True, timeout=VM_CHECK_SECONDS
+            powershell(root, SUITES_PS1, "-Check"),
+            cwd=root,
+            capture_output=True,
+            text=True,
+            timeout=VM_CHECK_SECONDS,
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         return f"{SUITES_PS1} -Check did not run: {e}"
@@ -811,7 +887,9 @@ class SuitesVM:
     step, turned off (`-Stop`) after the last one and at the end of the run whatever happened. A refusal known when
     the run was planned, or a failed start, fails every VM step with its reason."""
 
-    def __init__(self, root: Path, refusal: str | None = None, community: bool = False, emsdk: bool = False):
+    def __init__(
+        self, root: Path, refusal: str | None = None, community: bool = False, emsdk: bool = False
+    ):
         """The VM of a run, not yet started. `refusal` fails every VM step; `community` and `emsdk`
         say what `-Start` copies in besides the tree."""
         self.root = root
@@ -852,7 +930,9 @@ class SuitesVM:
             if line.strip():
                 print(f"  {line.rstrip()}", flush=True)
         if code != 0:
-            self.refusal = (last_line(out).removeprefix("suites-vm: refused: ") or f"-Start: exit {code}")
+            self.refusal = (
+                last_line(out).removeprefix("suites-vm: refused: ") or f"-Start: exit {code}"
+            )
             self.stop()
             return self.refusal
         self.started = True
@@ -865,13 +945,19 @@ class SuitesVM:
         self.tried = self.started = False
         try:
             r = subprocess.run(
-                powershell(self.root, SUITES_PS1, "-Stop"), cwd=self.root, capture_output=True, text=True,
+                powershell(self.root, SUITES_PS1, "-Stop"),
+                cwd=self.root,
+                capture_output=True,
+                text=True,
                 timeout=VM_CHECK_SECONDS,
             )
             said = last_line(r.stdout + r.stderr).removeprefix("suites-vm: ")
             print(f"suites VM: {said or 'turned off'}", flush=True)
         except (OSError, subprocess.TimeoutExpired) as e:
-            print(f"suites VM: {SUITES_PS1} -Stop did not run ({e}); the VM may still be on", flush=True)
+            print(
+                f"suites VM: {SUITES_PS1} -Stop did not run ({e}); the VM may still be on",
+                flush=True,
+            )
 
 
 def cli_binary(root: Path, out) -> str | None:
@@ -885,7 +971,10 @@ def cli_binary(root: Path, out) -> str | None:
             msg = json.loads(line)
         except ValueError:
             continue
-        if msg.get("reason") == "compiler-artifact" and msg.get("target", {}).get("name") == CLI_TARGET:
+        if (
+            msg.get("reason") == "compiler-artifact"
+            and msg.get("target", {}).get("name") == CLI_TARGET
+        ):
             found = msg.get("executable") or found
     if r.returncode != 0 or not found:
         return None
@@ -896,11 +985,27 @@ def cli_binary(root: Path, out) -> str | None:
 # (coverage.py), and the pass cache serves what passed while the rest builds cold.
 NO_BUILD_CACHE = {"QB64RUST_NO_BUILD_CACHE": "1"}
 # Also set in every VM step: the runner skips network programs on a Windows host, where Windows Defender Firewall
-# asks the user about a program that opens a port (CLAUDE.md working rule 6, 2026-11-05). The VM asks no one.
+# asks the user about a program that opens a port (AGENTS.md working rule 6, 2026-11-05). The VM asks no one.
 ALLOW_NETWORK = {"QB64RUST_ALLOW_NETWORK": "1"}
 # And the clipboard programs, which the runner skips on a Windows host so that they do not overwrite the user's
 # clipboard (DECISIONS.md 2026-11-07). No one uses the VM's clipboard.
 ALLOW_CLIPBOARD = {"QB64RUST_ALLOW_CLIPBOARD": "1"}
+
+
+def tree_commit(root: Path) -> dict[str, str]:
+    """The tree's commit for a VM step, whose copy of the tree has no .git: `QB64RUST_TREE_COMMIT`, the short
+    commit with ` + changes` when the tree differs from it, untracked files included, since the VM's copy holds them
+    (tools/coverage/libqb_coverage.py names it in its summary; OpenSpec change libqb-coverage)."""
+    head = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--short", "HEAD"], capture_output=True, text=True
+    )
+    if head.returncode != 0 or not head.stdout.strip():
+        return {}
+    status = subprocess.run(
+        ["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True
+    )
+    dirty = status.returncode != 0 or bool(status.stdout.strip())
+    return {"QB64RUST_TREE_COMMIT": head.stdout.strip() + (" + changes" if dirty else "")}
 
 
 def passed_seconds(record: dict | None) -> float:
@@ -937,7 +1042,9 @@ def run_in_vm(p: Planned, root: Path, cmd: list[str], out, vm: SuitesVM | None) 
         binary = cli_binary(root, out)
         if binary is None:
             return 1, "the CLI tests' binary was not built"
-        cmd, cwd = [binary, "--ignored"], CLI_DIR
+        # The test binary takes the arguments after cargo's `--`: `--ignored` and the `--skip` of the formatter's
+        # rewrites, which has a step of its own and starves the tests with deadlines beside it.
+        cmd, cwd = [binary, *cmd[cmd.index("--") + 1 :]], CLI_DIR
         copy += [binary, CLI_COMPILER]
     # A file under target\ that the command names, such as a narrowed run's list (target/check/lists): git ignores
     # target\, so the tree's copy in the VM has none.
@@ -947,7 +1054,14 @@ def run_in_vm(p: Planned, root: Path, cmd: list[str], out, vm: SuitesVM | None) 
         "command": list(cmd),
         "first": list(p.step.vm_first) if p.step.vm_first else None,
         "cwd": cwd,
-        "env": {**p.step.env, **emsdk_env(p.step, root), **NO_BUILD_CACHE, **ALLOW_NETWORK, **ALLOW_CLIPBOARD},
+        "env": {
+            **p.step.env,
+            **emsdk_env(p.step, root),
+            **NO_BUILD_CACHE,
+            **ALLOW_NETWORK,
+            **ALLOW_CLIPBOARD,
+            **tree_commit(root),
+        },
         "copy": copy,
         "outputs": list(p.step.outputs),
         "clears": list(p.step.clears),
@@ -968,7 +1082,9 @@ def run_in_vm(p: Planned, root: Path, cmd: list[str], out, vm: SuitesVM | None) 
         ).returncode
     except subprocess.TimeoutExpired:
         # step.ps1 stops the step at its limit itself; this is for Hyper-V's cmdlets hanging around it.
-        out.write(f"\nstep.ps1 did not end within {job['limit'] + VM_STEP_SLACK} s; it was stopped\n".encode())
+        out.write(
+            f"\nstep.ps1 did not end within {job['limit'] + VM_STEP_SLACK} s; it was stopped\n".encode()
+        )
         return 1, f"in the suites VM; step.ps1 hung past {job['limit'] + VM_STEP_SLACK} s"
     return rc, "in the suites VM"
 
@@ -987,7 +1103,9 @@ def toolchain_path(root: Path) -> str:
     if not exe.is_file():
         return ""
     try:
-        return subprocess.run([str(exe), "toolchain", "path"], capture_output=True, text=True, timeout=60).stdout
+        return subprocess.run(
+            [str(exe), "toolchain", "path"], capture_output=True, text=True, timeout=60
+        ).stdout
     except (OSError, subprocess.TimeoutExpired):
         return ""
 
@@ -1098,7 +1216,9 @@ def emsdk_env(step: Step, root: Path) -> dict[str, str]:
     return {EMSDK_ENV: str(emsdk_root(root))} if "emsdk" in step.external else {}
 
 
-def run_step(p: Planned, root: Path, force: bool, nextest: bool, vm: SuitesVM | None = None) -> dict:
+def run_step(
+    p: Planned, root: Path, force: bool, nextest: bool, vm: SuitesVM | None = None
+) -> dict:
     """Runs one planned step on the host or in the VM, writes its log and record, and returns the
     record."""
     logs = state(root) / "logs"
@@ -1127,12 +1247,16 @@ def run_step(p: Planned, root: Path, force: bool, nextest: bool, vm: SuitesVM | 
                 out.write(f"$ {cmd if isinstance(cmd, str) else ' '.join(cmd)}\n".encode())
                 out.flush()
                 if shell is None:
-                    out.write(b"Git's bash not found (from `git --exec-path`): the step is a bash line\n")
+                    out.write(
+                        b"Git's bash not found (from `git --exec-path`): the step is a bash line\n"
+                    )
                     rc, note = 1, "Git's bash not found"
                 else:
                     argv = [shell, "-c", cmd] if isinstance(cmd, str) else cmd
                     free_running_builds_for(cmd, root, out)
-                    rc = subprocess.run(argv, cwd=root, stdout=out, stderr=subprocess.STDOUT, env=env).returncode
+                    rc = subprocess.run(
+                        argv, cwd=root, stdout=out, stderr=subprocess.STDOUT, env=env
+                    ).returncode
     record = {
         "fingerprint": p.inputs.fingerprint,
         "run_fingerprint": p.inputs.run,
@@ -1159,7 +1283,11 @@ def run_step(p: Planned, root: Path, force: bool, nextest: bool, vm: SuitesVM | 
     previous = read_record(root, p.step.name)
     whole_pass = rc == 0 and p.only is None and not p.rejudge
     record["passed_seconds"] = record["seconds"] if whole_pass else passed_seconds(previous)
-    in_vm_time = record["seconds"] if whole_pass and p.where == VM else (previous or {}).get("vm_passed_seconds")
+    in_vm_time = (
+        record["seconds"]
+        if whole_pass and p.where == VM
+        else (previous or {}).get("vm_passed_seconds")
+    )
     if in_vm_time:
         record["vm_passed_seconds"] = in_vm_time
     write_record(root, p.step.name, record)
@@ -1223,11 +1351,15 @@ def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
     try:
         for p in steps_in_order:
             # A step that reads what its needs wrote runs after a failed one, not after one that did not run.
-            broken = [n for n in p.step.needs if n in (skipped if p.step.after_failure else failed_names)]
+            broken = [
+                n for n in p.step.needs if n in (skipped if p.step.after_failure else failed_names)
+            ]
             missing = emsdk_missing(p.step, root)
             if broken:
                 # Run on an older build, its result would say nothing of this one: not run, not recorded.
-                why = ", ".join(f"{n} {'did not run' if n in skipped else 'failed'}" for n in broken)
+                why = ", ".join(
+                    f"{n} {'did not run' if n in skipped else 'failed'}" for n in broken
+                )
                 print(f"  SKIP    {p.step.name:<18} not run: {why}", flush=True)
                 failed += 1
                 failed_names.add(p.step.name)
@@ -1243,7 +1375,12 @@ def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
                     failed += 1
                     failed_names.add(p.step.name)
             else:
-                builds_here = p.where == HOST and "toolchain" in p.step.external and p.only != [] and not p.rejudge
+                builds_here = (
+                    p.where == HOST
+                    and "toolchain" in p.step.external
+                    and p.only != []
+                    and not p.rejudge
+                )
                 if builds_here and not told_toolchain:
                     told_toolchain = True
                     note = toolchain_note(root)
@@ -1254,7 +1391,9 @@ def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
                 ran[p.step.name] = [r["result"], r["seconds"]]
                 tag = "PASS" if r["result"] == "pass" else "FAIL"
                 note = f"  ({r['note']})" if r["note"] else ""
-                print(f"  {tag}    {p.step.name:<18} {r['seconds']:g}s  {r['log']}{note}", flush=True)
+                print(
+                    f"  {tag}    {p.step.name:<18} {r['seconds']:g}s  {r['log']}{note}", flush=True
+                )
                 if r["result"] != "pass":
                     failed += 1
                     failed_names.add(p.step.name)
@@ -1281,7 +1420,12 @@ def history_path(root: Path) -> Path:
 
 
 def log_history(
-    root: Path, what: str, ran: dict[str, list], plan: Plan | None, seconds: float, kept: dict[str, str] | None = None
+    root: Path,
+    what: str,
+    ran: dict[str, list],
+    plan: Plan | None,
+    seconds: float,
+    kept: dict[str, str] | None = None,
 ) -> None:
     """One line per `check` run in target/check/history.jsonl: what was asked, each step run with its result and
     seconds, the steps that stood and those left to `full`, the wall time, and the kept copy of each failed step's
@@ -1356,7 +1500,9 @@ def history(root: Path, days: int) -> int:
 def estimate(root: Path, plan: Plan) -> float:
     """The seconds the plan's steps took last time, with a default for a step that never ran."""
     return sum(
-        float((read_record(root, p.step.name) or {}).get("seconds", UNKNOWN_SECONDS)) for p in plan.run if p.only != []
+        float((read_record(root, p.step.name) or {}).get("seconds", UNKNOWN_SECONDS))
+        for p in plan.run
+        if p.only != []
     )
 
 
@@ -1368,7 +1514,13 @@ def to_background(root: Path, argv: list[str]) -> int:
     out = log.open("wb")
     # The run in the background holds the lock this one took (`take_lock`).
     env = {**os.environ, HANDED_LOCK: "1"}
-    kw: dict = {"cwd": root, "stdout": out, "stderr": subprocess.STDOUT, "stdin": subprocess.DEVNULL, "env": env}
+    kw: dict = {
+        "cwd": root,
+        "stdout": out,
+        "stderr": subprocess.STDOUT,
+        "stdin": subprocess.DEVNULL,
+        "env": env,
+    }
     if os.name == "nt":
         # A console of its own that is never shown, which every program the run starts shares. With no console at
         # all (DETACHED_PROCESS), Windows opened a new window for each console program a step started.
@@ -1377,7 +1529,9 @@ def to_background(root: Path, argv: list[str]) -> int:
         kw["start_new_session"] = True
     child = subprocess.Popen([sys.executable, str(Path(__file__).resolve()), *argv, "--wait"], **kw)
     hand_lock(root, child.pid)
-    print(f"running in the background; report: {log.relative_to(root).as_posix()} (`check status` for each step)")
+    print(
+        f"running in the background; report: {log.relative_to(root).as_posix()} (`check status` for each step)"
+    )
     return 0
 
 
@@ -1402,7 +1556,9 @@ def process_started(pid: int) -> float | None:
         kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         kernel.OpenProcess.restype = wintypes.HANDLE
         kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
-        kernel.GetProcessTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(wintypes.FILETIME)] * 4
+        kernel.GetProcessTimes.argtypes = [wintypes.HANDLE] + [
+            ctypes.POINTER(wintypes.FILETIME)
+        ] * 4
         kernel.CloseHandle.argtypes = [wintypes.HANDLE]
         handle = kernel.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
         if not handle:
@@ -1410,7 +1566,9 @@ def process_started(pid: int) -> float | None:
             return 0.0 if ctypes.get_last_error() == 5 else None
         try:
             code = wintypes.DWORD()
-            if not kernel.GetExitCodeProcess(handle, ctypes.byref(code)) or code.value != 259:  # STILL_ACTIVE
+            if (
+                not kernel.GetExitCodeProcess(handle, ctypes.byref(code)) or code.value != 259
+            ):  # STILL_ACTIVE
                 return None
             times = [wintypes.FILETIME() for _ in range(4)]
             if not kernel.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
@@ -1445,7 +1603,11 @@ def lock_holder(root: Path) -> dict | None:
         held = json.loads(text)
         pid, written = int(held["pid"]), float(held["written"])
     except (ValueError, KeyError, TypeError):
-        return {"pid": "?", "what": "?", "started": time.time() - age} if age < FRESH_LOCK_SECONDS else None
+        return (
+            {"pid": "?", "what": "?", "started": time.time() - age}
+            if age < FRESH_LOCK_SECONDS
+            else None
+        )
     started = process_started(pid)
     if started is None or started > written + 1:
         return None
@@ -1516,7 +1678,9 @@ def take_lock(root: Path, what: str) -> str | None:
             print(f"note: {name} was left by a run that ended; taken over")
         else:
             try:
-                os.link(aside, lock)  # fails when a third run has taken the lock meanwhile; that one holds it
+                os.link(
+                    aside, lock
+                )  # fails when a third run has taken the lock meanwhile; that one holds it
             except OSError:
                 pass
             aside.unlink()
@@ -1553,10 +1717,42 @@ def release_lock(root: Path) -> None:
         pass
 
 
+def worktrees(root: Path) -> list[Path]:
+    """The folders of the repository's worktrees, the checkout's too (`git worktree list`)."""
+    r = subprocess.run(
+        ["git", "-C", str(root), "worktree", "list", "--porcelain"], capture_output=True, text=True
+    )
+    return [
+        Path(ln[len("worktree ") :]) for ln in r.stdout.splitlines() if ln.startswith("worktree ")
+    ]
+
+
+def other_runs(root: Path) -> list[str]:
+    """A note for each run going in another worktree of the repository. It is a warning, not a refusal: the suites
+    VM and WSL share the host's cores, so a run here slows that one and its programs may miss their timeouts
+    (docs/rules/testing.md rule 6, 2026-12-09), but the user may want both."""
+    notes = []
+    here = root.resolve()
+    for tree in worktrees(root):
+        if tree.resolve() == here:
+            continue
+        held = lock_holder(tree)
+        if held is not None:
+            started = f", started {when(float(held['started']))}" if "started" in held else ""
+            notes.append(
+                f"note: `check {held.get('what', '?')}` is running in the worktree {tree.name} (process "
+                f"{held['pid']}{started}): this run slows it, and its programs may miss their timeouts"
+            )
+    return notes
+
+
 def dirty(root: Path) -> list[str]:
     """The files of FULL_CLEAN that differ from what git has."""
     out = subprocess.run(
-        ["git", "status", "--porcelain", "--", *FULL_CLEAN], cwd=root, capture_output=True, text=True
+        ["git", "status", "--porcelain", "--", *FULL_CLEAN],
+        cwd=root,
+        capture_output=True,
+        text=True,
     ).stdout
     return [line[3:] for line in out.splitlines() if line.strip()]
 
@@ -1679,7 +1875,9 @@ def step_of_target(target: str) -> str | None:
     if t in SUITE_FOLDERS:
         return SUITE_FOLDERS[t]
     for s in STEPS:
-        if s.program_list == t or (isinstance(s.command, tuple) and t.endswith(".list") and t in s.command):
+        if s.program_list == t or (
+            isinstance(s.command, tuple) and t.endswith(".list") and t in s.command
+        ):
             return s.name
     return None
 
@@ -1698,17 +1896,23 @@ def status(root: Path) -> int:
             continue
         where = r.get("where", HOST)
         standing = any(s.name == step.name for s, _ in plans.get(where, plans[HOST]).standing)
-        state_word = "standing" if standing else ("FAILED" if r.get("result") != "pass" else "to run")
+        state_word = (
+            "standing" if standing else ("FAILED" if r.get("result") != "pass" else "to run")
+        )
         print(
             f"  {state_word:<9} {step.name:<18} {r['result']}{in_vm_word(where)} {when(r['started'])}, "
             f"{r['seconds']:g}s  {r['log']}"
         )
     lock = state(root) / "run.log"
     if lock.is_file():
-        print(f"last background report: {lock.relative_to(root).as_posix()}, {when(lock.stat().st_mtime)}")
+        print(
+            f"last background report: {lock.relative_to(root).as_posix()}, {when(lock.stat().st_mtime)}"
+        )
     held = lock_holder(root)
     if held:
-        print(f"running now: `check {held.get('what', '?')}`, process {held['pid']}, started {when(held['started'])}")
+        print(
+            f"running now: `check {held.get('what', '?')}`, process {held['pid']}, started {when(held['started'])}"
+        )
     return 0
 
 
@@ -1716,19 +1920,34 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     """Runs what the command line asks for: a layer, a step or a target, or `status` or `history`.
     Takes the lock so that one run goes at a time."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument(
-        "what", help="quick, full, merge, status, history, or a step, crate folder, suite folder, list or program"
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    ap.add_argument("--force", action="store_true", help="run again what stands, without the pass cache")
+    ap.add_argument(
+        "what",
+        help="quick, full, merge, status, history, or a step, crate folder, suite folder, list or program",
+    )
+    ap.add_argument(
+        "--force", action="store_true", help="run again what stands, without the pass cache"
+    )
     ap.add_argument("--plan", action="store_true", help="print the plan, run nothing")
-    ap.add_argument("--wait", action="store_true", help="run in the foreground however long it takes")
-    ap.add_argument("--days", type=int, default=14, help="history: how many of the last days with runs to show")
+    ap.add_argument(
+        "--wait", action="store_true", help="run in the foreground however long it takes"
+    )
+    ap.add_argument(
+        "--days", type=int, default=14, help="history: how many of the last days with runs to show"
+    )
     ap.add_argument(
         "--where",
         choices=(HOST, VM),
         help="where the steps that run programs run: the host, or the suites VM (default: the VM for full and "
         "merge, the host otherwise)",
+    )
+    ap.add_argument(
+        "--builtins",
+        default="",
+        help='quick: the built-ins a change of libqb alone reaches ("PRINT _PRINTSTRING"); the program steps run '
+        "only the programs whose coverage records of the last merge hold them",
     )
     ap.add_argument(
         "--uncommitted",
@@ -1750,6 +1969,8 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
     if refused:
         print(refused)
         return 2
+    for note in other_runs(root):
+        print(note, flush=True)
     try:
         return run_asked(a, argv, root)
     finally:
@@ -1783,9 +2004,17 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
                 return 2
         where, refusal = choose_place(root, a.what, a.where)
         if a.what == MERGE:
-            writers = make_plan(root, FULL, a.force, [s.name for s in STEPS if s.first], merge=True, where=where)
+            writers = make_plan(
+                root, FULL, a.force, [s.name for s in STEPS if s.first], merge=True, where=where
+            )
             print_plan(writers)
-        plan = make_plan(root, a.what, a.force, where=where)
+        builtins = tuple(a.builtins.split())
+        if builtins and a.what == QUICK and not sorted((root / COUNTS).glob("*.txt")):
+            print(
+                f"--builtins ignored: no coverage records in {COUNTS} (written by `check merge`)",
+                flush=True,
+            )
+        plan = make_plan(root, a.what, a.force, where=where, builtins=builtins)
     else:
         repos = community_repos(root, a.what)
         if isinstance(repos, str):
@@ -1799,7 +2028,9 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
                 return 2
             cmd, _ = got
             if a.where == VM:
-                print(f"note: a program named alone runs on the host; for the VM name its step with --where {VM}")
+                print(
+                    f"note: a program named alone runs on the host; for the VM name its step with --where {VM}"
+                )
             if RUNNER in cmd:
                 # A program runs on what its suite's step needs, unless they stand.
                 first = make_plan(root, FULL, a.force, with_needs(program_needs(cmd)))
@@ -1811,7 +2042,9 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
             free_running_builds_for(cmd, root, None)
             rc = subprocess.run(cmd, cwd=root).returncode
             took = time.time() - started
-            log_history(root, a.what, {a.what: ["pass" if rc == 0 else "fail", round(took, 1)]}, None, took)
+            log_history(
+                root, a.what, {a.what: ["pass" if rc == 0 else "fail", round(took, 1)]}, None, took
+            )
             return rc
         # Asked for by name, a step runs even when it stands (its pass cache serves what is unchanged); the steps
         # it needs run first unless they stand.
@@ -1847,13 +2080,19 @@ def tidy(root: Path, rc: int) -> int:
     if root.resolve() != ROOT:
         return rc
     try:
-        subprocess.run([sys.executable, str(root / "tools" / "clean" / "clean.py"), "--auto"], cwd=root, check=False)
+        subprocess.run(
+            [sys.executable, str(root / "tools" / "clean" / "clean.py"), "--auto"],
+            cwd=root,
+            check=False,
+        )
     except OSError as e:
         print(f"clean-up of target/ not run: {e}")
     return rc
 
 
-def choose_place(root: Path, what: str, asked: str | None, has_vm_steps: bool = True) -> tuple[str, str | None]:
+def choose_place(
+    root: Path, what: str, asked: str | None, has_vm_steps: bool = True
+) -> tuple[str, str | None]:
     """Where the run's steps that may run in the VM go, and why the VM cannot be used when it was asked for (design
     D9): `--where` as given, else the VM for `full` and `merge` and the host otherwise. When the VM was not asked
     for but is the default and cannot be used, the host, with one line saying why."""
@@ -1864,9 +2103,15 @@ def choose_place(root: Path, what: str, asked: str | None, has_vm_steps: bool = 
     if why is None:
         return VM, None
     if asked == VM:
-        print(f"the suites VM cannot be used: {why}; the steps that run programs fail (`--where {VM}`)", flush=True)
+        print(
+            f"the suites VM cannot be used: {why}; the steps that run programs fail (`--where {VM}`)",
+            flush=True,
+        )
         return VM, why
-    print(f"the suites VM cannot be used ({why}); the steps that run programs run on the host", flush=True)
+    print(
+        f"the suites VM cannot be used ({why}); the steps that run programs run on the host",
+        flush=True,
+    )
     return HOST, None
 
 

@@ -1,0 +1,12 @@
+With no file:
+  volume = 8
+  fullscreen = no
+  name = Player
+From settings.txt:
+  volume = 3
+  fullscreen = no
+  name = Ann
+After the volume was changed to 5 and saved:
+  volume = 5
+  fullscreen = no
+  name = Ann

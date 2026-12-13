@@ -346,6 +346,8 @@ impl Checker<'_> {
             ranges,
             starts,
         };
+        // The code generator calls `array-copy.cpp`'s `qb64_array_copy_*` itself.
+        self.settings.runtime_parts.insert(crate::RuntimePart::ArrayCopy);
         self.push(stmt.node(), kind);
         Ok(())
     }

@@ -105,6 +105,8 @@ pub struct FileLoader {
     project_folder: Option<PathBuf>,
     /// Canonical path -> the text read in place of the file's own ([`FileLoader::with_text`]).
     texts: HashMap<PathBuf, Vec<u8>>,
+    /// The settings file's `strings` key ([`FileLoader::with_strings`]).
+    strings: Option<qb64rust_base::StringEncoding>,
 }
 
 impl FileLoader {
@@ -118,7 +120,16 @@ impl FileLoader {
             project: None,
             project_folder: None,
             texts: HashMap::new(),
+            strings: None,
         }
+    }
+
+    /// The loader for a program whose settings file's `[project]` `strings` key is `strings` (OpenSpec change
+    /// `utf8-strings`, design D2). The main file's `$STRINGS` line goes over it.
+    #[must_use]
+    pub fn with_strings(mut self, strings: Option<qb64rust_base::StringEncoding>) -> FileLoader {
+        self.strings = strings;
+        self
     }
 
     /// The loader that reads `bytes` as the text of the file at `path`, wherever a program includes it. The test
@@ -152,6 +163,7 @@ impl FileLoader {
                     encoding,
                     extensions,
                     explicit: false,
+                    strings: None,
                 })
             })
             .flatten();
@@ -262,6 +274,40 @@ impl Loader for FileLoader {
         self.dirs
             .get(&main)
             .map_or(Extensions::OFF, |dir| self.defaults_in(dir).1)
+    }
+
+    fn project_strings(&self) -> Option<qb64rust_base::StringEncoding> {
+        self.strings
+    }
+
+    fn use_strings(&mut self, _map: &mut SourceMap, main: FileId, strings: qb64rust_base::StringEncoding) {
+        if strings != qb64rust_base::StringEncoding::Utf8 {
+            return;
+        }
+        match &mut self.project {
+            Some(defaults) => {
+                defaults.encoding.get_or_insert(SourceEncoding::Utf8);
+            }
+            None => {
+                let folder = self
+                    .project_folder
+                    .clone()
+                    .or_else(|| self.dirs.get(&main).cloned())
+                    .unwrap_or_default();
+                let folder = if folder.as_os_str().is_empty() {
+                    PathBuf::from(".")
+                } else {
+                    folder
+                };
+                self.project = std::fs::canonicalize(folder).ok().map(|folder| qb64rust_lsp::Defaults {
+                    folder,
+                    encoding: Some(SourceEncoding::Utf8),
+                    extensions: Extensions::OFF,
+                    explicit: false,
+                    strings: None,
+                });
+            }
+        }
     }
 }
 
@@ -885,7 +931,9 @@ pub fn log_folder(dir: &Path) -> String {
 
 /// Each file of the program by its index, for a coverage record: its path relative to the main file's folder (an
 /// included file found elsewhere, in the compiler root, as it was found), with `/` between folders, and the FNV-1a
-/// 64 hash of its bytes as 16 hex digits, which `tools\coverage\coverage.py` checks against the file it reads.
+/// 64 hash of its bytes as 16 hex digits, which `tools\coverage\coverage.py` checks against the file it reads. A
+/// standard module's file, which no disk holds, has an empty path and hash, and a record leaves it out (design D6
+/// of `utf8-strings`).
 pub fn coverage_files(fe: &Frontend) -> Vec<(String, String)> {
     let main_dir = Path::new(&fe.map.file(fe.file).name)
         .parent()
@@ -893,6 +941,9 @@ pub fn coverage_files(fe: &Frontend) -> Vec<(String, String)> {
     fe.map
         .files()
         .map(|(_, f)| {
+            if qb64rust_builtins::standard_module_file(&f.name).is_some() {
+                return (String::new(), String::new());
+            }
             let name = Path::new(&f.name);
             let rel = name.strip_prefix(&main_dir).unwrap_or(name);
             (

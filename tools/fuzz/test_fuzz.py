@@ -38,7 +38,10 @@ INFO: exiting: 0 time: 24s
 
 
 class Commands(unittest.TestCase):
+    """Tests of commands."""
+
     def test_flags_hold_the_spec_limits(self):
+        """Flags hold the spec limits."""
         flags = fuzz.libfuzzer_flags(600, 1)
         self.assertIn("-max_total_time=600", flags)
         self.assertIn("-max_len=16384", flags)
@@ -48,10 +51,12 @@ class Commands(unittest.TestCase):
         self.assertFalse(any(f.startswith("-fork") for f in flags))
 
     def test_more_than_one_job_forks(self):
+        """More than one job forks."""
         self.assertIn("-fork=4", fuzz.libfuzzer_flags(60, 4))
         self.assertFalse(any(f.startswith("-jobs") for f in fuzz.libfuzzer_flags(60, 4)))
 
     def test_fork_mode_stops_at_any_first_failure(self):
+        """Fork mode stops at any first failure."""
         flags = fuzz.libfuzzer_flags(60, 2)
         for flag in ("-ignore_crashes=0", "-ignore_timeouts=0", "-ignore_ooms=0"):
             self.assertIn(flag, flags)
@@ -59,6 +64,7 @@ class Commands(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "process groups are Linux's")
     def test_run_bounded_stops_the_command_and_its_children(self):
+        """Run bounded stops the command and its children."""
         t0 = time.time()
         # A shell whose child sleeps: both must go.
         self.assertIsNone(fuzz.run_bounded(["sh", "-c", "sleep 30; true"], 0.5))
@@ -66,6 +72,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(fuzz.run_bounded(["sh", "-c", "exit 3"], 10), 3)
 
     def test_run_command_for_each_target(self):
+        """Run command for each target."""
         for target in fuzz.TARGETS:
             cmd = fuzz.run_command("nightly-x", target, 60, 2, "none")
             self.assertEqual(cmd[:9], [
@@ -76,6 +83,7 @@ class Commands(unittest.TestCase):
             self.assertEqual(cmd[10:], fuzz.libfuzzer_flags(60, 2))
 
     def test_tmin_and_cmin(self):
+        """Tmin and cmin."""
         tmin = fuzz.tmin_command("n", "parse", "fuzz/artifacts/parse/crash-1", "none")
         self.assertEqual(
             tmin[2:8],
@@ -88,9 +96,11 @@ class Commands(unittest.TestCase):
         )
 
     def test_nightly_is_read_from_the_fuzz_toolchain_file(self):
+        """Nightly is read from the fuzz toolchain file."""
         self.assertTrue(fuzz.nightly().startswith("nightly-"))
 
     def test_wsl_command_runs_this_script_in_the_copy(self):
+        """Wsl command runs this script in the copy."""
         cmd = fuzz.wsl_command("C:/tree", ["parse", "1", "--jobs", "2"])
         self.assertEqual(cmd[:6], ["wsl", "--cd", "C:/tree", "-e", "bash", "-lc"])
         self.assertIn('cd "$(linux_copy "$tree")"', cmd[6])
@@ -98,22 +108,29 @@ class Commands(unittest.TestCase):
 
 
 class Summary(unittest.TestCase):
+    """Tests of summary."""
+
     def test_inputs_from_final_stats(self):
+        """Inputs from final stats."""
         self.assertEqual(fuzz.inputs_tried(ONE_JOB), 7234)
 
     def test_inputs_from_fork_status_lines(self):
+        """Inputs from fork status lines."""
         self.assertEqual(fuzz.inputs_tried(FORK), 9181)
 
     def test_inputs_unknown(self):
+        """Inputs unknown."""
         self.assertIsNone(fuzz.inputs_tried("error: could not compile\n"))
 
     def test_clean_line(self):
+        """Clean line."""
         self.assertEqual(
             fuzz.summary_line("parse", 600.0, 7234, []),
             "fuzz parse: 10.0 min, 7234 inputs, no failure",
         )
 
     def test_line_with_a_finding(self):
+        """Line with a finding."""
         line = fuzz.summary_line(
             "compile", 90.0, None, ["fuzz/artifacts/compile/minimized-from-ab"]
         )
@@ -124,11 +141,15 @@ class Summary(unittest.TestCase):
 
 
 class Files(unittest.TestCase):
+    """Tests of files."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.tmp.cleanup()
 
     def write(self, rel: str, size: int) -> Path:
@@ -139,6 +160,7 @@ class Files(unittest.TestCase):
         return p
 
     def test_seeds_are_small_corpus_programs_and_regressions(self):
+        """Seeds are small corpus programs and regressions."""
         self.write("tests/corpus/slice/a.bas", 100)
         self.write("tests/corpus/screen/B.BAS", fuzz.MAX_LEN)
         self.write("tests/corpus/screen/big.bas", fuzz.MAX_LEN + 1)
@@ -159,6 +181,7 @@ class Files(unittest.TestCase):
         self.assertIn("tests__corpus__slice__a.bas", copied)
 
     def test_new_artifacts_leave_out_old_ones_and_tmin_output(self):
+        """New artifacts leave out old ones and tmin output."""
         old = self.write("fuzz/artifacts/parse/crash-old", 3)
         past = time.time() - 100
         os.utime(old, (past, past))
@@ -169,6 +192,7 @@ class Files(unittest.TestCase):
         self.assertEqual(fuzz.new_artifacts(self.root, "server", since), [])
 
     def test_smallest_is_tmin_output_or_the_artifact(self):
+        """Smallest is tmin output or the artifact."""
         since = time.time() - 10
         crash = self.write("fuzz/artifacts/parse/crash-a", 30)
         self.assertEqual(fuzz.smallest(self.root, "parse", crash, since), crash)
@@ -181,15 +205,18 @@ class FalseTimeouts(unittest.TestCase):
     """A timeout that does not come back when its input runs alone (the WSL clock, 2026-11-30)."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
         self.folder = self.root / "fuzz" / "artifacts" / "server"
         self.folder.mkdir(parents=True)
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.tmp.cleanup()
 
     def test_replay_runs_the_input_alone_with_the_limits(self):
+        """Replay runs the input alone with the limits."""
         cmd = fuzz.replay_command("nightly", "server", "fuzz/artifacts/server/timeout-a", "none")
         self.assertEqual(
             cmd[:8],
@@ -209,6 +236,7 @@ class FalseTimeouts(unittest.TestCase):
         self.assertFalse(any(f.startswith(("-max_total_time", "-fork")) for f in cmd))
 
     def test_only_timeouts_that_pass_alone_are_false(self):
+        """Only timeouts that pass alone are false."""
         slow = self.folder / "timeout-slow"
         clock = self.folder / "timeout-clock"
         crash = self.folder / "crash-a"
@@ -216,6 +244,7 @@ class FalseTimeouts(unittest.TestCase):
         self.assertEqual(false, [clock])
 
     def test_restart_only_when_every_input_is_false_and_time_is_left(self):
+        """Restart only when every input is false and time is left."""
         a, b = self.folder / "timeout-a", self.folder / "crash-b"
         self.assertTrue(fuzz.restart_after([a], [a], 0, 600))
         self.assertFalse(fuzz.restart_after([a, b], [a], 0, 600))
@@ -224,6 +253,7 @@ class FalseTimeouts(unittest.TestCase):
         self.assertFalse(fuzz.restart_after([], [], 0, 600))
 
     def test_false_timeouts_leave_the_artifacts(self):
+        """False timeouts leave the artifacts."""
         p = self.folder / "timeout-a"
         p.write_bytes(b"x")
         fuzz.set_aside(self.root, [p])
@@ -233,11 +263,15 @@ class FalseTimeouts(unittest.TestCase):
 
 
 class Arguments(unittest.TestCase):
+    """Tests of arguments."""
+
     def test_target_and_minutes_are_needed(self):
+        """Target and minutes are needed."""
         with self.assertRaises(SystemExit):
             fuzz.main(["parse"])
 
     def test_unknown_target(self):
+        """Unknown target."""
         with self.assertRaises(SystemExit):
             fuzz.main(["lexer", "1"])
 

@@ -1,0 +1,1 @@
+D-050  # a block of _MEMNEW(0) owns no memory, so _MEMFREE frees it once: judged by diverged/v32_d33_free_zero_size.out.txt

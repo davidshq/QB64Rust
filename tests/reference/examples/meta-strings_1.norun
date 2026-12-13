@@ -1,0 +1,1 @@
+QB64pe rejects a file with a `$STRINGS` line (DIVERGENCES-QB64PE.md D-094), so this example has no recording; it is built, not run. A UTF-8 program is run in verification\v88_b1_utf8_literals and the other programs of the v88 family.

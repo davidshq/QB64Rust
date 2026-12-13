@@ -1,9 +1,8 @@
 ---
 source: crates/driver/tests/it/frontend.rs
-assertion_line: 107
 expression: snap
 ---
-Settings: window
+Settings: window, runtime parts: draw
 Stmt line 10 may_raise
   Builtin PSET [Absent, Value(Const 1:I16), Value(Const 2:I16), Absent]
 Stmt line 11 may_raise

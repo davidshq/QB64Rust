@@ -61,7 +61,7 @@ A page's file name is the word in lower case, a leading `$` written `meta-` and 
 1. Run `evidence <WORD>` for each word of the page and read the whole pack. It holds the word's entries in the
    built-in table, every requirement of the language specs that names it (the most specific first), the recorded
    programs that use it with each family's line from `verification\README.md`, its call-site programs, and the
-   rows of the two divergence registers and of `SOMEDAY.md` that name it.
+   rows of the two divergence registers and of the someday list (`docs\todo\someday\`) that name it.
 2. Open the recorded programs the page will rest on: the `.bas`, its `.out.txt` or `.output`, and for a
    rejection its `.compile.txt`. Compile a rejected program with `qb64rust -z --no-settings <file> -o <scratch>`
    to get QB64Rust's own message: the page gives that one, not QB64pe's.
@@ -98,7 +98,7 @@ separated by `;`:
 |---|---|---|
 | A spec requirement | `language/builtin-functions "Names and arity"` | The spec has a requirement of that heading |
 | A recorded program, without `.bas` | `verification\v20_c_string_edges` | The file exists |
-| Code read, not measured | `read: libqb\internal\c\libqb.cpp:8701-8766` | The file exists |
+| Code read, not measured | `read: libqb\internal\c\libqb.cpp:490-509` | The file exists, and has the lines, so a range past its end (code moved away) fails; a range inside it is not compared with the code |
 | A divergence row | `D-012`, `Q-037` | The row exists |
 
 Only `language/*` specs and `compiler/pipeline`, `compiler/fixes` and `compiler/lints` are about the language;
@@ -153,6 +153,34 @@ headings "The whole program", "Try it yourself" and "New words". On top of a rec
 - when the index lists a chapter out of order or not at all, or a program of `tests\guide\tutorial\` is shown in
   no chapter.
 
+A topic guide (OpenSpec change `guide-topics`) is a page `docs\guide\topics\<name>.md` that teaches one area in
+steps: a title, a first paragraph that says what the reader will build, sections that each add one step, and a
+last heading "In the reference" that links to the reference's chapters. Its programs are
+`tests\guide\topics\<name>.bas`, written for the edition `next` and judged by `qb64rust`'s own recordings
+(`tests\guide\README.md`). A page shows a program in `<!-- begin generated: topic:<name> -->` and
+`<!-- end generated -->`. `render` writes the program, the source files and the `qb64rust.toml` of its `.files`
+folder, and its output, or the screen it leaves and its keys, compared with "its reviewed recording".
+
+A page shows what a tool prints in `<!-- begin generated: transcript:<name> -->` and `<!-- end generated -->`.
+`render` writes the commands of `tests\guide\topics\<name>.cmd`, each after a `>` prompt, then the text of
+`<name>.transcript`, in one `text` block. A line of the `.cmd` that starts with `#` steers the transcripts' test
+and is not shown. The test, `crates\driver\tests\it\guide_transcripts.rs`, runs the commands and compares; its
+first comment says how.
+
+A paragraph of advice may stand in any section of any page of the guide. It begins with `**Tip.**` and ends with
+a `src:` comment, as a paragraph under "Tips" does. On top of a recipe page's rules, `--check` fails:
+
+- when a paragraph that begins with `**Tip.**` has no source, or a source that does not exist;
+- when a topic guide's last heading is not "In the reference", or that section links to no chapter of
+  `docs\reference\chapters\`;
+- when a `qb64` block in the page's own text holds a line that is not in one of its programs, in the same order
+  (leading blanks aside). The source files of a program's `.files` folder count as programs too, so the text may
+  quote a `SUB` of a module;
+- when a `topic:` block names no program, or a `transcript:` block no `.cmd` or `.transcript`;
+- when a program or a transcript of `tests\guide\topics\` is shown on no page, or a `.transcript` has no `.cmd`
+  (or the other way round);
+- when the index does not list a topic guide.
+
 ## What is generated
 
 `render` writes the blocks between `<!-- begin generated: … -->` and `<!-- end generated -->` (`syntax`,
@@ -160,8 +188,8 @@ headings "The whole program", "Try it yourself" and "New words". On top of a rec
 `docs\reference\README.md`, `inventory.json` and the appendices of `docs\reference\`: `appendix-constants.md`
 (from `builtins.json`), `appendix-errors.md` (from libqb's `error_handle.cpp`, and the calls of `error(n)` in
 libqb and `crates\codegen-cpp`, which say which errors only `ERROR n` raises), `appendix-reserved.md` (from
-`keywords.rs`), `appendix-metacommands.md` (from the inventory), `appendix-unsupported.md` (from `SOMEDAY.md`,
-"Deferred QB64pe features", and `words.toml`'s `linux_less`, the words that do less on Linux), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
+`keywords.rs`), `appendix-metacommands.md` (from the inventory), `appendix-unsupported.md` (from
+`docs\todo\someday\qb64pe-features.md`, "Deferred QB64pe features", and `words.toml`'s `linux_less`, the words that do less on Linux), `appendix-types.md` (from the output of `verification\v82_o1_types` and the C++ back
 end's `c_type`), `appendix-keys.md` (from libqb's `keyboard.h` and `keyboard.cpp`) and `appendix-cp437.md` (from
 the output of `verification\v82_p1_mapunicode_table`). The table `opengl` takes what each routine does from
 `gl_summaries.toml`, written by hand, and links each to Microsoft's page of it.
@@ -198,7 +226,30 @@ found. A recording that `qb64rust` does not match, a spec that says the opposite
 difference that no divergence row records is not fixed in the batch: it is a line in the report, a `SOMEDAY.md`
 row where it is a compiler matter, and the page says what the compiler does today.
 
+## When cited lines move
+
+A page cites code by line: `read: libqb\internal\c\libqb.cpp:454-473`. When a change adds or removes lines of a
+cited file above a citation, run this before the commit:
+
+    python tools\reference\shift_citations.py
+
+It compares each cited file at `HEAD` (`--base <rev>` for another commit) with the working tree's, and rewrites
+the citations in the pages' `src:` comments. A renamed file gets its new name. It prints each citation it
+rewrites. Two notes need a reader:
+
+- "read it again": lines inside the cited range changed. The range was kept around them.
+- "not moved": the file is gone, or the range's first or last line was removed. The citation is left as it was.
+
+A citation is moved only while it is as `HEAD` left it; one edited by hand is taken to cite the working tree. A
+run that rewrites keeps a record, `target\reference\citations.json`: the pages it rewrote and the cited files as
+they were. So when more lines change before the commit, the next run moves those pages by the new changes only.
+The record counts only at the `HEAD` it was made at.
+
+A second run with nothing new changes nothing. `--check` writes no page and no record, and exits with 1 when a
+citation would move; it is the `check` step `citations`, in the quick layer. Then run `reference.py --check`,
+which holds every cited range to exist.
+
 ## Tests
 
-`test_reference.py`, in the `tools` step of `check`. The page check and the overlap check run on pages written
+`test_shift_citations.py` for the script above, and `test_reference.py`, in the `tools` step of `check`. The page check and the overlap check run on pages written
 under `target\scratch`.

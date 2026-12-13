@@ -940,7 +940,7 @@ int32_t func__UPrintWidth(const qbs *text, int32_t utf_encoding, int32_t qb64_fh
             return 0;
         }
     } else {
-        utf_encoding = 0;
+        utf_encoding = qb64rust_strings_utf8 ? 8 : 0; // a UTF-8 program's text (utf8-screen, design D6)
     }
 
     // Check if a valid font handle was passed
@@ -956,6 +956,7 @@ int32_t func__UPrintWidth(const qbs *text, int32_t utf_encoding, int32_t qb64_fh
     // Convert the string to UTF-32 if needed
     char32_t const *str32 = nullptr;
     size_t codepoints = 0;
+    static std::u32string chars; // a UTF-8 program's encoding 8, by the decoder of qb64rust-utf8.cpp
 
     switch (utf_encoding) {
     case 32: // UTF-32: no conversion needed
@@ -970,6 +971,12 @@ int32_t func__UPrintWidth(const qbs *text, int32_t utf_encoding, int32_t qb64_fh
         break;
 
     case 8: // UTF-8: conversion required
+        if (qb64rust_strings_utf8) {
+            qb64rust_utf8_to_utf32(text->chr, text->len, chars);
+            codepoints = chars.size();
+            str32 = chars.data();
+            break;
+        }
         codepoints = utf32.ConvertUTF8(text->chr, text->len);
         if (codepoints)
             str32 = utf32.GetString().data();
@@ -1058,7 +1065,7 @@ void sub__UPrintString(int32_t start_x, int32_t start_y, const qbs *text, int32_
             return;
         }
     } else {
-        utf_encoding = 0;
+        utf_encoding = qb64rust_strings_utf8 ? 8 : 0; // a UTF-8 program's text (utf8-screen, design D6)
     }
 
     int32_t old_dst_img;
@@ -1068,11 +1075,12 @@ void sub__UPrintString(int32_t start_x, int32_t start_y, const qbs *text, int32_
         sub__dest(dst_img);
     }
 
-    // Check if we are in text mode and generate an error if we are
+    // Check if we are in text mode and generate an error if we are. _DEST is put back first: sub__dest does nothing
+    // while an error is pending (QB64Rust, DIVERGENCES-QB64PE.md D-095, verification/v82_k1_uprint_arguments).
     if (write_page->text) {
-        error(QB_ERROR_ILLEGAL_FUNCTION_CALL);
         if (passed & 8)
             sub__dest(old_dst_img);
+        error(QB_ERROR_ILLEGAL_FUNCTION_CALL);
         return;
     }
 
@@ -1081,9 +1089,9 @@ void sub__UPrintString(int32_t start_x, int32_t start_y, const qbs *text, int32_
     // Check if a valid font handle was passed
     if (passed & 4) {
         if (!IS_VALID_QB64_FONT_HANDLE(qb64_fh)) {
-            error(QB_ERROR_INVALID_HANDLE);
             if (passed & 8)
                 sub__dest(old_dst_img);
+            error(QB_ERROR_INVALID_HANDLE);
             return;
         }
     } else {
@@ -1093,6 +1101,7 @@ void sub__UPrintString(int32_t start_x, int32_t start_y, const qbs *text, int32_
     // Convert the string to UTF-32 if needed
     char32_t const *str32 = nullptr;
     size_t codepoints = 0;
+    static std::u32string chars; // a UTF-8 program's encoding 8, by the decoder of qb64rust-utf8.cpp
 
     switch (utf_encoding) {
     case 32: // UTF-32: no conversion needed
@@ -1110,6 +1119,12 @@ void sub__UPrintString(int32_t start_x, int32_t start_y, const qbs *text, int32_
 
     case 8: // UTF-8: conversion required
         // image_log_trace("UTF-8 string. Converting to UTF32");
+        if (qb64rust_strings_utf8) {
+            qb64rust_utf8_to_utf32(text->chr, text->len, chars);
+            codepoints = chars.size();
+            str32 = chars.data();
+            break;
+        }
         codepoints = utf32.ConvertUTF8(text->chr, text->len);
         if (codepoints)
             str32 = utf32.GetString().data();
@@ -1398,7 +1413,7 @@ int32_t func__UCharPos(const qbs *text, void *arr, int32_t utf_encoding, int32_t
             return 0;
         }
     } else {
-        utf_encoding = 0;
+        utf_encoding = qb64rust_strings_utf8 ? 8 : 0; // a UTF-8 program's text (utf8-screen, design D6)
     }
 
     // Check if a valid font handle was passed
@@ -1414,6 +1429,7 @@ int32_t func__UCharPos(const qbs *text, void *arr, int32_t utf_encoding, int32_t
     // Convert the string to UTF-32 if needed
     char32_t const *str32 = nullptr;
     size_t codepoints = 0;
+    static std::u32string chars; // a UTF-8 program's encoding 8, by the decoder of qb64rust-utf8.cpp
 
     switch (utf_encoding) {
     case 32: // UTF-32: no conversion needed
@@ -1428,6 +1444,12 @@ int32_t func__UCharPos(const qbs *text, void *arr, int32_t utf_encoding, int32_t
         break;
 
     case 8: // UTF-8: conversion required
+        if (qb64rust_strings_utf8) {
+            qb64rust_utf8_to_utf32(text->chr, text->len, chars);
+            codepoints = chars.size();
+            str32 = chars.data();
+            break;
+        }
         codepoints = utf32.ConvertUTF8(text->chr, text->len);
         if (codepoints)
             str32 = utf32.GetString().data();

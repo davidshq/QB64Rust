@@ -23,7 +23,8 @@ pub struct CompileOptions {
     /// `-z`.
     pub cpp_only: bool,
     /// `--print-build-inputs` (with `cpp_only`): everything a build writes before `make`, then the program's half
-    /// of the build's key printed in place of the build (design D1 of `testing-reset`).
+    /// of the build's key printed in place of the build (design D1 of `testing-reset`), and on a second line the
+    /// libqb half, from the libqb objects the build links (design D6 of `own-libqb`).
     pub print_build_inputs: bool,
     /// `--dump <stage>`, other than `tokens`.
     pub dump: Option<String>,
@@ -37,6 +38,9 @@ pub struct CompileOptions {
     pub include_root: PathBuf,
     pub keep_build: bool,
     pub coverage: bool,
+    /// `--libqb-coverage`: built with clang's coverage, libqb into a folder of objects of its own (OpenSpec change
+    /// `libqb-coverage`, design D2; `libqb-build-folder`, design D4). Windows only.
+    pub libqb_coverage: bool,
     /// `--trace-values`: a record call at each store into a variable (OpenSpec change `value-trace`).
     pub trace: bool,
     /// A call stack in a runtime error's message (OpenSpec change `call-trace`): `--call-trace`, `[build]`
@@ -120,6 +124,11 @@ pub fn build_settings(settings: &[String]) -> Result<build::Settings, String> {
 /// the platforms that are, and what works anyway.
 pub const UNSUPPORTED_HOST: &str = "building an executable needs Windows x64, Linux x64 or macOS on Apple silicon \
                                     (arm64); checking (-z, --dump, -y, lsp) works here";
+
+/// The message of `--libqb-coverage` on another platform than Windows (spec `testing/coverage`, "A coverage build
+/// of libqb").
+pub const LIBQB_COVERAGE_WINDOWS_ONLY: &str =
+    "--libqb-coverage is Windows only: it needs the llvm-mingw toolchain's coverage tools";
 
 /// The executable an earlier build left, and its debug symbol file with it, so that a file beside the executable is
 /// never an older build's (spec `compiler/debug-info`). For the wasm target the `.wasm` file beside the `.js` goes
@@ -230,6 +239,7 @@ pub fn compile_exe(
     settings.debug = o.debug;
     settings.fixes = o.fixes;
     settings.extensions = o.extensions;
+    settings.strings = fe.map.strings();
     for lib in &resolved.libraries {
         settings.libraries.extend(lib.files.iter().cloned());
         settings.link_options.extend(lib.link_options.iter().cloned());
@@ -292,6 +302,10 @@ pub fn compile_exe(
     if !Platform::host_is_supported() {
         return Err(UNSUPPORTED_HOST.into());
     }
+    // Counting needs llvm-mingw's clang and its profile runtime (design D1 of `libqb-coverage`).
+    if o.libqb_coverage && platform != Platform::Windows {
+        return Err(LIBQB_COVERAGE_WINDOWS_ONLY.into());
+    }
     // The SDK of a wasm build first: without it nothing else of the build is looked for (spec `compiler/toolchain`,
     // "The Emscripten SDK").
     let emsdk = match platform {
@@ -301,18 +315,15 @@ pub fn compile_exe(
     // A named folder that is not QB64pe's is reported before the toolchain is looked for.
     let qb64pe = build::find_root(o.root.as_deref())?;
     let toolchain = toolchain::find(platform, o.toolchain_root.as_deref(), o.root.as_deref())?;
-    let mut libqb = build::find_libqb(o.libqb_root.as_deref())?;
-    // A wasm build builds in a tree of its own, made current from the copy first (design D3 of `wasm-console`).
-    if emsdk.is_some() && !o.print_build_inputs {
-        let tree = build::wasm_libqb(&libqb)?;
-        build::sync_wasm_libqb(&libqb, &tree)?;
-        libqb = tree;
-    }
+    // A wasm build and a `--libqb-coverage` build read the copy's own sources and build into folders of objects of
+    // their own (design D4 of `libqb-build-folder`).
+    let libqb = build::find_libqb(o.libqb_root.as_deref())?;
     let roots = build::Roots {
         qb64pe,
         toolchain,
         include: include_root.clone(),
         libqb,
+        libqb_coverage: o.libqb_coverage,
         emsdk,
     };
     build::write_fragments(&build_dir, &fragments).map_err(|e| e.to_string())?;
@@ -333,12 +344,14 @@ pub fn compile_exe(
     build::write_embedded(&build_dir, &used_embedded_files(&fe, input, include_root)?)?;
     if o.print_build_inputs {
         // A program whose executable holds its build time is built each time: it has no key to print.
-        let key = if settings.uncached {
-            "uncached".to_string()
-        } else {
-            build::program_inputs_key(&roots, &build_dir, &settings)
-        };
-        out(&format!("{key}\n"));
+        if settings.uncached {
+            out("uncached\n");
+            return Ok(true);
+        }
+        let key = build::program_inputs_key(&roots, &build_dir, &settings);
+        // The libqb half on a line of its own (design D6 of `own-libqb`): the objects the link takes, built first.
+        let libqb_key = build::libqb_inputs_key(&roots, &build_dir, &settings).map_err(|e| e.to_string())?;
+        out(&format!("{key}\n{libqb_key}\n"));
         return Ok(true);
     }
     if let Err(e) = build::build(&roots, &build_dir, &script, o.quiet, &settings) {

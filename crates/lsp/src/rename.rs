@@ -137,6 +137,12 @@ pub fn plan_entry(ix: &Indexed, target: usize, new_name: &str, root: &Path) -> R
         under(key, &internal) || (under(key, &root_key) && !main_dir.as_deref().is_some_and(|d| under(key, d)))
     };
     for use_ in entry.uses() {
+        if let Some(m) = ix.analysis.standard_module(use_.file) {
+            return Err(format!(
+                "`{}` is a name of the standard module `{}`, which is part of the compiler",
+                entry.name, m.name
+            ));
+        }
         if own(&ix.analysis.info(use_.file).key) {
             let name = file_name(ix, use_.file);
             return Err(format!(

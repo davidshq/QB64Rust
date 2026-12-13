@@ -1,0 +1,38 @@
+00: 1 | 0 | same
+7F: 1 | 127 | same
+C2 80: 1 | 63 | same
+DF BF: 1 | 63 | same
+E0 A0 80: 1 | 63 | same
+EF BF BF: 1 | 63 | same
+F0 90 80 80: 1 | 63 | same
+F4 8F BF BF: 1 | 63 | same
+ED 9F BF: 1 | 63 | same
+EE 80 80: 1 | 63 | same
+80: 1 | 63 | same
+BF: 1 | 63 | same
+C0 80: 2 | 63 63 | same
+C1 BF: 2 | 63 63 | same
+F5 80 80 80: 4 | 63 63 63 63 | same
+F8 88 80 80 80: 5 | 63 63 63 63 63 | same
+FE: 1 | 63 | same
+FF: 1 | 63 | same
+E0 80 80: 3 | 63 63 63 | same
+E0 9F BF: 3 | 63 63 63 | same
+F0 80 80 80: 4 | 63 63 63 63 | same
+F0 8F BF BF: 4 | 63 63 63 63 | same
+ED A0 80: 3 | 63 63 63 | same
+ED BF BF: 3 | 63 63 63 | same
+F4 90 80 80: 4 | 63 63 63 63 | same
+F7 BF BF BF: 4 | 63 63 63 63 | same
+C3: 1 | 63 | same
+E6 97: 2 | 63 63 | same
+F0 9F 98: 3 | 63 63 63 | same
+E6 97 41: 3 | 63 63 65 | same
+F0 9F 41: 3 | 63 63 65 | same
+C3 C3 A9: 2 | 63 130 | same
+E2 E2 94 80: 2 | 63 196 | same
+C3 A9: 1 | 130 | same
+E2 94 80: 1 | 196 | same
+E2 98 BA: 1 | 1 | same
+EF BF BD: 1 | 63 | same
+exit=0

@@ -33,6 +33,11 @@ So a decimal point typed into an integer field is dropped: `2.5` gives 25. A num
 `1d3`.
 <!-- src: verification\v22_e_input -->
 
+`&H`, `&O` and `&B` take as many digits as the variable's bits hold, 64 for an `_INTEGER64`, and drop the rest:
+`&HFFFFFFFFFFFFFFFF` is -1 in an `_INTEGER64`. QB64pe's limit for 64 bits came from the stack, 44 bits in its
+recording (`DIVERGENCES-QB64PE.md` D-100).
+<!-- src: verification\v90_a3_input_hex_integer64; read: libqb\internal\c\libqb\src\input.cpp:476-500 -->
+
 A `;` right after `INPUT` keeps the output on the same line after the answer.
 <!-- src: language/builtin-statements "Console INPUT and LINE INPUT" -->
 
@@ -43,6 +48,15 @@ variables are then 0 or empty.
 In a program with `$CONSOLE` and a window, `INPUT` reads the console's input while the console is the destination,
 with the same prompts and echo as under `$CONSOLE:ONLY`. It needs no `_SOURCE _CONSOLE`.
 <!-- src: language/console-and-window "Console input in a $CONSOLE program" -->
+
+In a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), `INPUT` in a window takes each typed
+character, stores its UTF-8 bytes and echoes it as `PRINT` draws it. Backspace removes the whole last character.
+A character that cannot be part of the value, such as `é` typed into a number, is removed as it is typed.
+<!-- src: tests\sandbox\utf8_line_input -->
+
+On Windows, `INPUT` in a UTF-8 program reading a console gives the typed text as UTF-8, on every version of
+Windows: it reads the console as UTF-16 and converts it.
+<!-- src: tests\libqb\utf8.cpp; read: libqb\internal\c\libqb\src\qb64rust-utf8.cpp -->
 
 `INPUT (a)`, with the variable in parentheses, reads into `a`.
 <!-- src: language/console-and-window "INPUT into a place in parentheses"; verification\v57_p06_input -->

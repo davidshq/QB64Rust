@@ -76,7 +76,8 @@ std::string libqb_log_get_stacktrace(bool qb64_only) {
     };
 
 #ifdef QB64_EMSCRIPTEN
-    // WebAssembly has no unwinder to walk the stack with (_Unwind_GetIP is undefined): the trace is empty.
+    // QB64Rust: the wasm target (wasm-console, D4): WebAssembly has no unwinder to walk the stack with
+    // (_Unwind_GetIP is undefined): the trace is empty.
     (void)handler;
 #else
     _Unwind_Backtrace(&handler, &state);

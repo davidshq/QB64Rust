@@ -1,24 +1,73 @@
 # Rules: testing
 
-Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number.
+Part of the project rules. `AGENTS.md` imports this file; the number is its working rule's number.
 
 6. **Testing.** Run `cargo test -p <crate>` on what you touched while working. Run `just quick` in the background
    before handing over files to stage, and say what ran, what stood and why. `just full` runs in a worktree of the
    commit, and `just merge` there before a merge into `main`; Claude starts both, after saying how long the
-   run will take (user, 2026-12-06). Read a run's output from its log; never start a run again to read it.
+   run will take (user, 2026-12-06). `just merge` needs no `just full` before it: it runs every step of `full`
+   again, so the commit a merge tests gets `merge` alone (user, 2026-12-09). Read a run's output from its log;
+   never start a run again to read it.
+   - **Large runs go once, at the end of a change, not at each step** (user, 2026-12-12).
+     - Within one OpenSpec change, or one branch's series of commits, a large run happens once, in the last
+       step. A large run means a whole suite, a run in the suites VM, or `check full`.
+     - A step is checked with fast checks aimed at what it changed: `cargo test -p`, the unit tests of the
+       code it touched, a CLI test, `llvm-nm`, a few named programs on the host where safe, and `just quick`
+       before handover.
+     - A large run comes earlier only when one of these holds:
+       1. The next step depends on a result that only that run can show.
+       2. The step changes what a program does, not just where code lives, and the fast checks cannot see
+          the change.
+       3. The user asks.
+     - When writing a change's tasks, put the large run only in the last group. Each earlier step's check
+       lists the fast checks.
+     - Before proposing a large run mid-change, say which of 1 to 3 holds. If none does, don't propose it.
+
+     *Why:* on 2026-12-12 Claude proposed a 24-minute verification run in the VM after step 3 of
+     `libqb-flags-out`, a move of unchanged code. Its unit tests and link tests had already passed, and step 5
+     ran `check full` anyway (user: "it feels silly to run it multiple times during a single spec").
    - **A failure that passes when run again alone, and did not crash, needs nothing** (user, 2026-12-08): the
      runner already forgives it, so listing or troubleshooting it only costs the user's time. Claude does not list
      it as flaky, propose troubleshooting it, or add it to a known list; it is reported in one line with the run's
      result. What still needs attention: a failure that also fails alone, a crash (even one that passes alone),
      and a failure that makes the run fail.
+   - **While `just full` or `just merge` runs, runs on the host stay small** (user, 2026-12-09): `cargo test -p`,
+     one tool's unit tests, or one program. No `just quick`. The suites VM and WSL share the host's 8 cores, and
+     a run beside them makes their programs miss their timeouts. A `check` started meanwhile prints a note
+     naming the run in the other worktree. Files are then handed over to stage without `just quick`: say that
+     it has not run, and run it when the merge has ended.
+     *Why:* on 2026-12-09 two runs of `just quick` beside a merge doubled `verification-whole` (1,421 s to
+     2,870 s) and failed it and `community` on timeouts.
+   - **A run does not stop the work beside it**. While a run goes on, keep working: documents, records, the
+     next task's code and its `cargo test -p`. Wait only for two things:
+     - **What reads the result**: the numbers the run reports, a task's "Verify", and the host runs that the
+       rule above on `just full` and `just merge` holds back.
+     - **The files a run still reads or writes.** A run on the host (`just quick`, `cargo test`) reads the
+       working tree as it goes, so do not edit the files it builds or reads until it ends, and start no
+       cargo build beside it. Other files are free. A run in the suites VM reads its own copy of the tree
+       once "the tree copied in" is logged, but copies its outputs back when it ends (`outputs` in
+       `tools\check\steps.py`): only those files wait. A run in a worktree never touches this checkout.
+
+     Say which steps wait on the run and why. A file edited after the run read it is not covered by its
+     result: say so when handing it over.
+     *Why:* on 2026-12-10 Claude left `STATUS.md`'s edit until the `libqb-coverage` run ended, though only
+     its numbers needed the run (user: "can't we do the docs while the tests run?").
+   - **Measure the unit tests' coverage of libqb now and then, with the short step only** (user, 2026-12-11).
+     - When a batch of new libqb unit tests is written, run `check libqb-unit-coverage` on the host. That is
+       about a minute once libqb's coverage objects are built. A batch is a new test program in
+       `tests\libqb\whole\`, or several new checks for one file. Run it also before a file of libqb moves.
+     - Report what changed in `tests\libqb\unit-coverage.md`, and hand the file over with the tests.
+     - Never start `libqb-coverage` (the three whole suites, 94 minutes in the VM) for this. Run it only
+       when the user asks.
+     - Not while `just full` or `just merge` runs (the rule above).
    - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
      whole verification family, or more than about 20 programs, by `check` or by calling
      `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so
      that `suites.ps1` takes it to `qb64rust-suites`. A step named alone without `--where vm` runs on the host.
      If the run cannot be done there (an option `check` does not pass, such as `--trace-values`), ask the user
      first. On the host stay `cargo test -p`, `just quick` and a few programs named one by one.
-     One exception: runs in a browser of the wasm target (`tools\wasm\browser.mjs`) may be large on the host,
-     since the VM has no Chrome and the launcher opens no window and no port (user, 2026-11-21).
+     Runs in a browser of the wasm target (`tools\wasm\browser.mjs`) follow this rule too: the suites VM runs a
+     page in its Microsoft Edge (user, 2026-12-11).
    - **Never run a program on the host that can make Windows ask the user something.** This covers network
      programs: one that opens a port makes Windows Defender Firewall ask for permission, and every new build is a
      new executable, so it asks again. These are the programs whose `.external` sidecar starts with `network:`
@@ -56,7 +105,9 @@ Part of the project rules. `CLAUDE.md` imports this file; the number is its work
      like that as extensions are added. Such a program is judged by its `diverged\` output, never by
      QB64pe's recording. When one fails with "the old compiler rejected it", its `diverged\` output or its
      D-085 sidecar is missing: add them, and do not report the rejection as a bug or a divergence to
-     decide. `inputs::extension_programs_are_judged_by_their_diverged_output` checks the verification
+     decide. The same holds for a program with a `$STRINGS` line, which QB64pe also rejects, with a D-094
+     sidecar (OpenSpec change `utf8-strings`).
+     `inputs::extension_programs_are_judged_by_their_diverged_output` checks the verification
      programs of `pass.list`.
      *Why:* on 2026-12-08 Claude reported `v85_a1_extensions_collections` as a failure needing a decision
      (user: "we know QB64pe rejects extensions: collections, you should know better").

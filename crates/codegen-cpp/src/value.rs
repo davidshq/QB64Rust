@@ -305,6 +305,7 @@ impl Emitter<'_> {
                 }
             }
             ExprKind::EnumLookup { id, op, arg } => self.enum_lookup(*id, *op, arg),
+            ExprKind::Text { op, text, at } => self.text_op(*op, text, at.as_deref()),
             ExprKind::CollOp { place, op, args } => self.coll_op_value(place, *op, args),
             ExprKind::ListLit { .. } => self.coll_value(v),
             ExprKind::Unary { op, operand } => {

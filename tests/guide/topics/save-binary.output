@@ -1,0 +1,5 @@
+The file holds 16 bytes: 4 for the version and 12 for the game.
+Version 1, maze 2, row 5, column 7, moves 41
+The color: FFFFD200
+Its bytes: 01 00 00 00 02 00 05 00 07 00 29 00 00 D2 FF FF 
+The color's four bytes: 00 D2 FF FF, that is blue, green, red, alpha

@@ -944,6 +944,13 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
             writeln!(out, "{pad}EnumLookup {op:?} {} : {types}", p.enum_of(*id).name).unwrap();
             expr(p, arg, depth + 1, out);
         }
+        ExprKind::Text { op, text, at } => {
+            writeln!(out, "{pad}Text {op:?} : {types}").unwrap();
+            expr(p, text, depth + 1, out);
+            if let Some(at) = at {
+                expr(p, at, depth + 1, out);
+            }
+        }
         ExprKind::Concat(a, b) => {
             writeln!(out, "{pad}Concat : {types}").unwrap();
             expr(p, a, depth + 1, out);

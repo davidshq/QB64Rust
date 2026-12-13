@@ -98,6 +98,7 @@ impl Emitter<'_> {
             | ExprKind::Unary { .. }
             | ExprKind::Concat(..)
             | ExprKind::EnumLookup { .. }
+            | ExprKind::Text { .. }
             | ExprKind::StrCompare { .. }
             | ExprKind::Choice { .. }
             | ExprKind::Call { .. }

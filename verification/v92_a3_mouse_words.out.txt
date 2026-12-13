@@ -1,0 +1,8 @@
+1. start 0  0  0 
+2. hide 0  0  0 
+3. show 0  0  0 
+4. show crosshair 0  0  0 
+5. move 0  0  0 
+6. cursor 0  0  0 
+7. input 0  0 
+exit=0

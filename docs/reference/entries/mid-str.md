@@ -1,7 +1,8 @@
 # MID$
 
 `MID$` gives part of a string: `MID$("Austerlitz", 4, 3)` is `"ter"`. As a statement, `MID$(s$, start) = t$`
-overwrites bytes of a string variable in place.
+overwrites bytes of a string variable in place. Its positions count bytes, also in a program whose strings are
+UTF-8 ([`$STRINGS`](meta-strings.md)): `Text.Mid$` counts characters.
 
 ## Syntax
 

@@ -21,7 +21,7 @@ The text goes onto a page-sized image, which is sent to the default printer as o
 form feed (`LPRINT CHR$(12);`), 10 seconds after the last `LPRINT`, and when the program ends. A comma does not
 move to the next print zone on the printer, as it does on the screen: `LPRINT "a", "b"` prints `ab`. That is
 QB64pe's behavior, and this compiler's. `WIDTH LPRINT n` wraps the lines at `n` characters.
-<!-- src: tests\sandbox\lprint_page; read: libqb\internal\c\libqb.cpp:10762-10766; read: libqb\internal\c\libqb.cpp:26284; read: libqb\internal\c\libqb.cpp:26359 -->
+<!-- src: tests\sandbox\lprint_page; read: libqb\internal\c\libqb\src\text-output.cpp:699-703; read: libqb\internal\c\libqb.cpp:4383; read: libqb\internal\c\libqb.cpp:4458 -->
 
 `LPOS(n)` gives the column the next `LPRINT` prints at: 8 after `LPRINT "pending";`, and 1 after a whole line.
 <!-- src: language/builtin-functions "System information functions"; tests\sandbox\lprint_page -->
@@ -34,7 +34,7 @@ printer, and compares each printed page with QB64pe's (`tests\sandbox\lprint_pag
 
 On Linux `LPRINT` prints nothing and raises no error: libqb sends a page to a printer only on Windows. QB64pe's
 Linux build does the same.
-<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb.cpp:23477-23574 -->
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb\src\printimage.cpp:28-123 -->
 
 ## Availability
 

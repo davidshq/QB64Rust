@@ -9,7 +9,6 @@
  * QB64_UNIX: Is this a Unix-flavoured system?
  *
  * QB64_BACKSLASH_FILESYSTEM: Does this system use \ for file paths (as opposed to /)?
- * QB64_MICROSOFT: Are we compiling with Visual Studio?
  * QB64_GCC: Are we compiling with gcc?
  * QB64_MINGW: Are we compiling with MinGW, specifically? (Set in addition to QB64_GCC)
  *
@@ -17,8 +16,8 @@
  * QB64_64: A 64bit system (assumes all Macs are 64 bit)
  */
 #if defined(__EMSCRIPTEN__)
-// qb64rust's wasm target: a Unix system with no window, sound or shell. Not QB64_LINUX, so that no code for X11,
-// ALSA or /proc is taken by accident; a place that needs Linux's branch says so with QB64_EMSCRIPTEN.
+// QB64Rust: the wasm target (wasm-console, D4): a Unix system with no window, sound or shell. Not QB64_LINUX, so
+// that no code for X11, ALSA or /proc is taken by accident; a place that needs Linux's branch says so with QB64_EMSCRIPTEN.
 #    define QB64_EMSCRIPTEN
 #    define QB64_UNIX
 #    define QB64_GCC
@@ -31,13 +30,8 @@
 #    endif
 
 #    define QB64_BACKSLASH_FILESYSTEM
-#    ifdef _MSC_VER
-// Do we even support non-mingw compilers on Windows?
-#        define QB64_MICROSOFT
-#    else
-#        define QB64_GCC
-#        define QB64_MINGW
-#    endif
+#    define QB64_GCC
+#    define QB64_MINGW
 #elif defined(__APPLE__)
 #    define QB64_MACOSX
 #    define QB64_UNIX
@@ -78,6 +72,10 @@ template <typename T, size_t N> static inline constexpr size_t _countof(T const 
 #    else
 #        define _countof(Array_) (sizeof(Array_) / sizeof(Array_[0]))
 #    endif
+#endif
+
+#ifdef __cplusplus
+#    include "qb64rust-utf8.h"
 #endif
 
 #endif

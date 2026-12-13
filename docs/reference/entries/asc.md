@@ -1,6 +1,8 @@
 # ASC
 
 `ASC` gives the code of a byte of a string: `ASC("A")` is 65. As a statement, `ASC(s$, i) = n` sets that byte.
+In a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), `ASC("é")` is 195, the first of its two
+bytes: `Text.Code` gives a character's code point.
 
 ## Syntax
 

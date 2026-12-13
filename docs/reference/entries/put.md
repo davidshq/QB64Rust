@@ -24,6 +24,12 @@ PUT [STEP](x, y), array[, [_CLIP] [PSET|PRESET|AND|OR|XOR][, color]]
 from the first. A variable-length string writes its characters.
 <!-- src: language/record-files "What a variable reads and writes"; tests\reference\examples\put_1 -->
 
+A number's bytes come lowest first. A LONG of 1 is `01 00 00 00`, and a 32-bit color `&HFFFFD200` in an
+`_UNSIGNED LONG` is `00 D2 FF FF`: blue, green, red, then alpha. The members of a `TYPE` follow each other with no
+gap between them.
+<!-- src: tests\guide\topics\save-binary -->
+
+
 In a binary file, a `PUT` past the end fills the gap with zero bytes.
 <!-- src: language/record-files "The position in a binary file" -->
 
@@ -33,7 +39,7 @@ two bytes of length and its characters, or eight bytes of length above 32767 cha
 
 On a TCP/IP handle, from `_OPENCLIENT` or `_OPENCONNECTION`, `PUT` sends the variable's bytes, with no length
 for a string, and ignores the position. On an HTTP handle and a host's handle it raises error 52.
-<!-- src: tests\corpus\slice\s141_tcp_loopback; read: libqb\internal\c\libqb.cpp:15293-15317 -->
+<!-- src: tests\corpus\slice\s141_tcp_loopback; read: libqb\internal\c\libqb\src\file-get-put.cpp:369-393 -->
 
 With no variable, `PUT #n, record` writes the record buffer that `FIELD` names.
 <!-- src: language/record-files "GET and PUT with no variable" -->

@@ -162,7 +162,7 @@ PDS 7.1 features": `REDIM PRESERVE` (becomes `REDIM _PRESERVE`), `CHDRIVE`, the 
   Battleset's editor read a name back from the screen that `FILES` had drawn, padded, and could not load any
   scenario with a name shorter than 8 characters. Trim such names before opening them.
 - **A `SHELL` shows a console window, even from a program on a hidden desktop.** Scripts that run on the host
-  must not reach a `SHELL` (`CLAUDE.md` working rule 6). Civil War Battleset's battles end in
+  must not reach a `SHELL` (`AGENTS.md` working rule 6). Civil War Battleset's battles end in
   `SHELL "copy ..."`, and its first script runs flashed a window at the user for about two and a half hours.
   Under a script, do the copy or rename in BASIC instead, in a hook that does nothing otherwise.
 - **Git may have changed a data file's line ends long before the port.** With `* text=auto`, git stores text

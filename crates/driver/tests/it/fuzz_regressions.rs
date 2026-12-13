@@ -63,6 +63,8 @@ fn fuzz_dictionary() -> String {
     }
     words.extend(["EACH", "ENUMNAME$", "ENUMVALID"].map(str::to_string));
     words.extend(["MODULE", "EXPORT", "IMPORT", "_MODULE", "_EXPORT", "_IMPORT", "FROM"].map(str::to_string));
+    // What a program's strings hold (OpenSpec change `utf8-strings`, design D9).
+    words.extend(["$STRINGS:UTF8", "$STRINGS:CP437"].map(str::to_string));
     words.retain(|w| !w.is_empty());
     words.sort();
     words.dedup();
@@ -99,6 +101,7 @@ fn fuzz_dictionary_has_keywords_builtins_and_metacommands() {
         "\"$INCLUDE\"\n",
         "\"LEFT$\"\n",
         "\"$EXTENSIONS:ENUM\"\n",
+        "\"$STRINGS:UTF8\"\n",
     ] {
         assert!(dict.contains(word), "the fuzz dictionary has no line {word:?}");
     }

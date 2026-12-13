@@ -23,7 +23,7 @@ When this was written, nothing here was built or measured. The parts that are bu
 `archive\51-web-and-mobile-targets-completed.md`, under the same headings: §2 to §4, §5.2, §5.3, §5.5, §5.6,
 §6.1, §6.2, §6.4, the rows W0 to W2 of §8, questions 1 to 4 of §10 and the SDK measurements of "Still open".
 A section number missing here is there.
-On 2026-11-16 the statements first marked "general knowledge" were checked in sources (`CLAUDE.md` working
+On 2026-11-16 the statements first marked "general knowledge" were checked in sources (`AGENTS.md` working
 rule 17). Those that no source confirmed are marked "unchecked", each with the reason.
 
 ## 1. Summary
@@ -264,7 +264,7 @@ Read from the game's repo (2026-11-15).
 
 So for Civil War Strategy the work in this repo is the web target plus a key bar, the keyboard for `INPUT`, and
 storage for saves. The work in the game's repo is tappable menus, a key list, and optionally `_LIMIT` and
-autosave. The game's part belongs in its own `TODO.md` (`CLAUDE.md` working rule 2), once the user decides.
+autosave. The game's part belongs in its own `TODO.md` (`AGENTS.md` working rule 2), once the user decides.
 
 ## 8. Order of work
 
@@ -280,7 +280,7 @@ The steps W0 to W2 are built (M9, closed 2026-11-28); their rows are in the arch
 
 ## 9. The panel
 
-Roles: the five of `CLAUDE.md` working rule 4, plus a **web platform engineer**, for hosting, threads and
+Roles: the five of `AGENTS.md` working rule 4, plus a **web platform engineer**, for hosting, threads and
 WebGL, and a **mobile engineer**, for phones, input and stores. Both topics are outside the usual five.
 
 - **Pragmatic engineer:** W0 first, then look at its numbers. It reuses everything, costs little and tells us

@@ -10,6 +10,7 @@ input), so they assert the plan of the real steps (steps.py) without running any
 
 from __future__ import annotations
 
+import argparse
 import contextlib
 import dataclasses
 import io
@@ -29,9 +30,9 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import check  # noqa: E402
-import steps  # noqa: E402
-from steps import FULL, MERGE, QUICK  # noqa: E402
+import check
+import steps
+from steps import FULL, MERGE, QUICK
 
 REPO = HERE.parents[1]
 
@@ -47,8 +48,6 @@ TREE = {
     "crates/sema/src/lib.rs": "fn a() {}\n",
     "crates/driver/tests/it/inputs.rs": "",
     "libqb/internal/c/qbx.cpp": "int x;\n",
-    "tools/libqb/copy_libqb.py": "",
-    "tools/libqb/edits/d1-sound.edit": "file: internal/c/libqb.cpp\nbuiltins: SOUND\n",
     "tools/legacy_tests/run_legacy_tests.py": "",
     "tools/check/check.py": "",
     "tests/corpus/slice.list": "g/p1\ng/p2\n",
@@ -94,6 +93,7 @@ class FakeRepo:
     passes and plan runs without running any step."""
 
     def __init__(self):
+        """Write TREE and a .gitignore into a new folder and make it a git repository."""
         self.tmp = tempfile.TemporaryDirectory()
         # A folder of its own inside the temporary one, so that no reference clone is found beside it.
         self.root = Path(self.tmp.name) / "repo"
@@ -130,7 +130,9 @@ class FakeRepo:
 
     def pass_merge(self, failed: tuple[str, ...] = ()) -> None:
         """Every step of a merge recorded as that merge records it, passed but for `failed`."""
-        writers = check.make_plan(self.root, FULL, True, [s.name for s in steps.STEPS if s.first], merge=True)
+        writers = check.make_plan(
+            self.root, FULL, True, [s.name for s in steps.STEPS if s.first], merge=True
+        )
         for p in writers.run + check.make_plan(self.root, MERGE).run:
             check.write_record(
                 self.root,
@@ -154,15 +156,20 @@ class FakeRepo:
         """Why each step of the layer's plan runs, by its name."""
         return {p.step.name: p.reason for p in check.make_plan(self.root, layer, force).run}
 
-    def planned(self, layer: str = QUICK, force: bool = False) -> dict[str, list[str] | None]:
+    def planned(
+        self, layer: str = QUICK, force: bool = False, builtins: tuple[str, ...] = ()
+    ) -> dict[str, list[str] | None]:
         """The steps of the layer's plan, each with its narrowed list entries or None for the whole
         step."""
-        return {p.step.name: p.only for p in check.make_plan(self.root, layer, force).run}
+        plan = check.make_plan(self.root, layer, force, builtins=builtins)
+        return {p.step.name: p.only for p in plan.run}
 
-    def run_plan(self, layer: str = QUICK) -> None:
+    def run_plan(self, layer: str = QUICK, builtins: tuple[str, ...] = ()) -> None:
         """Every planned step passes, recorded as run_step records it, without running anything."""
-        for p in check.make_plan(self.root, layer).run:
-            p.step = steps.Step(p.step.name, p.step.layer, (sys.executable, "-c", "pass"), p.step.inputs)
+        for p in check.make_plan(self.root, layer, builtins=builtins).run:
+            p.step = steps.Step(
+                p.step.name, p.step.layer, (sys.executable, "-c", "pass"), p.step.inputs
+            )
             check.run_step(p, self.root, False, True)
 
     def close(self):
@@ -171,7 +178,10 @@ class FakeRepo:
 
 
 class Globs(unittest.TestCase):
+    """Tests of globs."""
+
     def test_star_stays_in_a_folder(self):
+        """Star stays in a folder."""
         self.assertTrue(check.glob_regex("tests/*.list").match("tests/a.list"))
         self.assertFalse(check.glob_regex("tests/*.list").match("tests/x/a.list"))
         self.assertTrue(check.glob_regex("crates/**").match("crates/a/b/c.rs"))
@@ -179,9 +189,11 @@ class Globs(unittest.TestCase):
         self.assertTrue(check.glob_regex("tests/corpus/**/*.bas").match("tests/corpus/g/h/a.bas"))
 
     def test_a_negative_glob_takes_back(self):
+        """A negative glob takes back."""
         files = sorted(["verification/a.bas", "verification/a.exe", "x/a.exe"])
         self.assertEqual(
-            check.matching(("verification/**", "!verification/*.exe"), files), ["verification/a.bas"]
+            check.matching(("verification/**", "!verification/*.exe"), files),
+            ["verification/a.bas"],
         )
 
 
@@ -190,17 +202,22 @@ class RealSteps(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        """Prepare what the tests of this class share."""
         cls.files = check.repo_files(REPO)
 
     def test_every_glob_takes_a_file(self):
+        """Every glob takes a file."""
         for step in steps.STEPS:
             for g in step.inputs:
                 if g.startswith("!"):
                     continue
                 with self.subTest(step=step.name, glob=g):
-                    self.assertTrue(check.matching((g,), self.files), f"{step.name}: {g} matches no file")
+                    self.assertTrue(
+                        check.matching((g,), self.files), f"{step.name}: {g} matches no file"
+                    )
 
     def test_the_two_tools_steps_run_every_tools_tests_once(self):
+        """The two tools steps run every tools tests once."""
         import tool_tests  # pylint: disable=import-outside-toplevel
 
         everything = tool_tests.folders()
@@ -216,17 +233,20 @@ class RealSteps(unittest.TestCase):
 
     def test_the_sandbox_step_takes_the_vm_scripts(self):
         # The family runs in the test VM: a change of its runner runs the step again.
+        """The sandbox step takes the vm scripts."""
         inputs = steps.BY_NAME["sandbox"].inputs
         self.assertIn("tools/winvm/**", inputs)
         self.assertTrue(check.matching(("tools/winvm/**",), ["tools/winvm/run.ps1"]))
 
     def test_the_v37_libraries_are_built_before_the_verification_programs(self):
         # The quick layer runs the verification programs a change reaches, so it builds them too.
+        """The v37 libraries are built before the verification programs."""
         self.assertIn("v37-libs", steps.BY_NAME["verification"].needs)
         self.assertIn("v37-libs", steps.BY_NAME["verification-whole"].needs)
         self.assertEqual(steps.BY_NAME["v37-libs"].layer, QUICK)
 
     def test_names_are_unique_and_needs_exist(self):
+        """Names are unique and needs exist."""
         self.assertEqual(len(steps.BY_NAME), len(steps.STEPS))
         for step in steps.STEPS:
             for need in step.needs:
@@ -234,6 +254,7 @@ class RealSteps(unittest.TestCase):
                 self.assertLess(steps.STEPS.index(steps.BY_NAME[need]), steps.STEPS.index(step))
 
     def test_every_file_a_suite_reads_is_an_input_of_its_step(self):
+        """Every file a suite reads is an input of its step."""
         exe = REPO / steps.EXE
         if not exe.is_file():
             self.skipTest("no release build")
@@ -244,24 +265,41 @@ class RealSteps(unittest.TestCase):
         ):
             with self.subTest(step=step):
                 out = subprocess.run(
-                    [sys.executable, steps.RUNNER, "--suite", suite, "--qb64", str(exe), "--list", lst, "--list-only"],
+                    [
+                        sys.executable,
+                        steps.RUNNER,
+                        "--suite",
+                        suite,
+                        "--qb64",
+                        str(exe),
+                        "--list",
+                        lst,
+                        "--list-only",
+                    ],
                     cwd=REPO,
                     capture_output=True,
                     text=True,
                     check=True,
                 ).stdout.split()
                 taken = set(check.matching(steps.BY_NAME[step].inputs, sorted(out)))
-                self.assertEqual([p for p in out if p not in taken], [], f"read by {suite}, not inputs of {step}")
+                self.assertEqual(
+                    [p for p in out if p not in taken], [], f"read by {suite}, not inputs of {step}"
+                )
 
 
 class Standing(unittest.TestCase):
+    """Tests of standing."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.repo = FakeRepo()
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.repo.close()
 
     def test_nothing_changed_stands_and_a_commit_changes_nothing(self):
+        """Nothing changed stands and a commit changes nothing."""
         self.repo.pass_all()
         self.assertEqual(self.repo.planned(FULL), {})
         git(self.repo.root, "add", "-A")
@@ -269,6 +307,7 @@ class Standing(unittest.TestCase):
         self.assertEqual(self.repo.planned(FULL), {})
 
     def test_an_input_change_runs_again_and_says_which(self):
+        """An input change runs again and says which."""
         self.repo.pass_all()
         self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
         plan = check.make_plan(self.repo.root, QUICK)
@@ -276,6 +315,7 @@ class Standing(unittest.TestCase):
         self.assertIn("crates/sema/src/lib.rs", fmt.reason)
 
     def test_a_failure_never_stands(self):
+        """A failure never stands."""
         self.repo.pass_all()
         r = check.read_record(self.repo.root, "fmt")
         r["result"] = "fail"
@@ -283,6 +323,7 @@ class Standing(unittest.TestCase):
         self.assertIn("fmt", self.repo.planned())
 
     def test_force_runs_everything(self):
+        """Force runs everything."""
         self.repo.pass_all()
         self.assertEqual(
             set(self.repo.planned(FULL, force=True)),
@@ -290,6 +331,7 @@ class Standing(unittest.TestCase):
         )
 
     def test_a_run_records_its_result(self):
+        """A run records its result."""
         plan = check.make_plan(self.repo.root, QUICK)
         p = next(p for p in plan.run if p.step.name == "fmt")
         p.step = steps.Step("fmt", QUICK, (sys.executable, "-c", "pass"), p.step.inputs)
@@ -302,18 +344,22 @@ class Cost(unittest.TestCase):
     """What a standard change plans (spec testing/check-workflow); a change that plans more fails here."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.repo = FakeRepo()
         self.repo.pass_all()
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.repo.close()
 
     def test_documents_only_plan_nothing(self):
+        """Documents only plan nothing."""
         self.repo.write("docs/STATUS.md", "changed\n")
         self.repo.write("docs/NEW.md", "new\n")
         self.assertEqual(self.repo.planned(), {})
 
     def test_recordings_plan_their_programs_and_the_list_check(self):
+        """Recordings plan their programs and the list check."""
         self.repo.write("verification/v2.bas", "PRINT 2\n")
         self.repo.write("verification/v2.out.txt", " 2\n")
         self.repo.write("tests/verification/pass.list", "v1\nv2\nv3\n")
@@ -321,37 +367,72 @@ class Cost(unittest.TestCase):
         self.assertEqual(self.repo.planned(), {"lists": None, "verification": ["v2", "v3"]})
 
     def test_a_crate_change_plans_the_quick_layer(self):
+        """A crate change plans the quick layer."""
         self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
         self.assertEqual(
             set(self.repo.planned()),
-            {"fmt", "build", "clippy", "clippy-linux", "nextest", "lists", "doc", "slice", "reference"},
+            {
+                "fmt",
+                "build",
+                "clippy",
+                "clippy-linux",
+                "nextest",
+                "lists",
+                "doc",
+                "slice",
+                "reference",
+                # The reference cites lines of crates/.
+                "citations",
+                # They ask the built compiler for the toolchain, so they need `build`.
+                "libqb-unit",
+                "libqb-flags-out",
+            },
         )
         self.assertIsNone(self.repo.planned()["slice"])
 
-    def test_a_reference_page_plans_only_the_reference_check(self):
+    def test_a_reference_page_plans_only_the_reference_checks(self):
+        """A reference page plans only the reference check and the check of its citations."""
         self.repo.write("docs/reference/entries/left-str.md", "# LEFT$\n")
-        self.assertEqual(self.repo.planned(), {"reference": None})
+        self.assertEqual(self.repo.planned(), {"reference": None, "citations": None})
 
     def test_a_change_of_a_crates_tests_plans_no_build_no_lists_and_no_programs(self):
+        """A change of a crates tests plans no build no lists and no programs."""
         self.repo.write("crates/sema/tests/it/symbols.rs", "#[test]\nfn t() {}\n")
         self.repo.write("crates/driver/tests/it/cli.rs", "#[test]\nfn t() {}\n")
-        self.assertEqual(set(self.repo.planned()), {"fmt", "clippy", "clippy-linux", "nextest", "doc"})
+        # `citations` too, since the reference cites lines of crates' tests; it takes a few seconds.
+        self.assertEqual(
+            set(self.repo.planned()),
+            {"fmt", "clippy", "clippy-linux", "nextest", "doc", "citations"},
+        )
 
     def test_a_change_of_inputs_rs_plans_lists(self):
+        """A change of inputs rs plans lists."""
         self.repo.write("crates/driver/tests/it/inputs.rs", "#[test]\nfn t() {}\n")
-        self.assertEqual(set(self.repo.planned()), {"fmt", "clippy", "clippy-linux", "nextest", "lists", "doc"})
+        self.assertEqual(
+            set(self.repo.planned()),
+            {"fmt", "clippy", "clippy-linux", "nextest", "lists", "doc", "citations"},
+        )
 
-    def test_a_libqb_edit_naming_built_ins_plans_their_programs(self):
+    def test_a_libqb_change_with_builtins_plans_their_programs(self):
+        """A libqb change run with --builtins plans the programs that run those built-ins."""
         self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
-        self.repo.write("tools/libqb/edits/d1-sound.edit", "file: internal/c/libqb.cpp\nbuiltins: SOUND\n# v2\n")
         self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
         self.assertEqual(
-            self.repo.planned(),
-            {"nextest": None, "libqb-copy": None, "slice": ["g/p2"], "upstream": ["c/u1"], "verification": ["v3"]},
+            self.repo.planned(builtins=("SOUND",)),
+            {
+                "nextest": None,
+                "libqb-unit": None,
+                "libqb-flags-out": None,
+                "citations": None,
+                "slice": ["g/p2"],
+                "upstream": ["c/u1"],
+                "verification": ["v3"],
+            },
         )
 
     def test_a_support_file_of_several_programs_is_not_narrowed(self):
         # v1_inc.bi is no program's own file: the whole list, left to `full`, never a pass of no program.
+        """A support file of several programs is not narrowed."""
         self.repo.write("verification/v1_inc.bi", "x = 2\n")
         plan = check.make_plan(self.repo.root, QUICK)
         self.assertNotIn("verification", {p.step.name for p in plan.run})
@@ -359,10 +440,10 @@ class Cost(unittest.TestCase):
         self.assertIsNone(self.repo.planned(FULL)["verification"])
 
     def test_a_pass_narrowed_by_coverage_stands_for_quick_not_full(self):
+        """A pass narrowed by coverage stands for quick not full."""
         self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
         self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
-        self.repo.write("tools/libqb/edits/d1-sound.edit", "file: internal/c/libqb.cpp\nbuiltins: SOUND\n# v2\n")
-        self.repo.run_plan()
+        self.repo.run_plan(builtins=("SOUND",))
         self.assertEqual(check.read_record(self.repo.root, "verification")["narrowed"], "coverage")
         self.assertEqual(self.repo.planned(), {})
         # A narrowing by files on top keeps the mark; only a whole run takes it away.
@@ -376,34 +457,75 @@ class Cost(unittest.TestCase):
         self.assertNotIn("narrowed", check.read_record(self.repo.root, "verification"))
         self.assertEqual(self.repo.planned(FULL), {})
 
-    def test_a_libqb_edit_without_built_ins_plans_the_whole_slice(self):
+    def test_a_libqb_change_without_builtins_plans_the_whole_slice(self):
+        """A libqb change without --builtins plans the whole slice, and leaves verification to full."""
         self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
-        self.repo.write("tools/libqb/edits/d2-x.edit", "file: internal/c/libqb.cpp\n")
+        self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
         got = self.repo.planned()
         self.assertIsNone(got["slice"])
         self.assertNotIn("verification", got)
 
+    def test_builtins_do_not_narrow_a_change_beside_libqb(self):
+        """--builtins narrows nothing when files outside libqb changed too."""
+        self.repo.write(check.COUNTS + "/verification.txt", COUNTS)
+        self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
+        self.repo.write("tools/legacy_tests/run_legacy_tests.py", "# changed\n")
+        got = self.repo.planned(builtins=("SOUND",))
+        self.assertIsNone(got["slice"])
+
+    def test_builtins_without_coverage_records_are_ignored_and_said(self):
+        """--builtins with no coverage records plans the whole slice, and `check quick` says it is ignored."""
+        self.repo.write("libqb/internal/c/qbx.cpp", "int y;\n")
+        self.assertIsNone(self.repo.planned(builtins=("SOUND",))["slice"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            check.run_asked(
+                argparse.Namespace(
+                    what=QUICK,
+                    plan=True,
+                    force=False,
+                    where=None,
+                    uncommitted=False,
+                    builtins="SOUND",
+                ),
+                [],
+                self.repo.root,
+            )
+        self.assertIn("--builtins ignored: no coverage records", out.getvalue())
+
     def test_the_tools_plan_their_tests_alone(self):
+        """The tools plan their tests alone."""
         self.repo.write("tools/check/check.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools-check": None})
+        self.assertEqual(self.repo.planned(), {"tools-check": None, "ruff": None})
 
     def test_another_tool_does_not_plan_checks_own_tests(self):
+        """Another tool does not plan checks own tests."""
         self.repo.write("tools/diagnostics/old_wording.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools": None})
+        self.assertEqual(self.repo.planned(), {"tools": None, "ruff": None})
+
+    def test_a_python_file_outside_tools_plans_ruff(self):
+        """A python file outside tools plans ruff."""
+        self.repo.write("verification/v61_members.py", "# changed\n")
+        self.assertIn("ruff", self.repo.planned())
 
     def test_a_folder_check_reads_plans_both(self):
-        self.repo.write("tools/libqb/copy_libqb.py", "# changed\n")
+        """A folder check reads plans both."""
+        self.repo.write("tools/coverage/coverage.py", "# changed\n")
         got = self.repo.planned()
         self.assertIn("tools", got)
         self.assertIn("tools-check", got)
 
     def test_the_runner_of_the_tools_tests_plans_both(self):
+        """The runner of the tools tests plans both."""
         self.repo.write("tools/check/tool_tests.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools": None, "tools-check": None})
+        self.assertEqual(self.repo.planned(), {"tools": None, "tools-check": None, "ruff": None})
 
 
 class Full(unittest.TestCase):
+    """Tests of full."""
+
     def test_full_refuses_uncommitted_changes(self):
+        """Full refuses uncommitted changes."""
         repo = FakeRepo()
         try:
             self.assertEqual(check.main(["full"], root=repo.root), 2)
@@ -411,22 +533,32 @@ class Full(unittest.TestCase):
             repo.close()
 
     def test_full_runs_on_uncommitted_changes_when_asked_and_says_so(self):
+        """Full runs on uncommitted changes when asked and says so."""
         repo = FakeRepo()
         try:
             planned = []
             out = io.StringIO()
-            with mock.patch.object(check, "no_clone", lambda root: None), mock.patch.object(
-                check, "choose_place", lambda root, what, asked, *a: (check.HOST, None)
-            ), mock.patch.object(
-                check, "execute", lambda root, plan, force, what="": planned.append(plan) or 0
-            ), contextlib.redirect_stdout(out):
+            with (
+                mock.patch.object(check, "no_clone", lambda root: None),
+                mock.patch.object(
+                    check, "choose_place", lambda root, what, asked, *a: (check.HOST, None)
+                ),
+                mock.patch.object(
+                    check, "execute", lambda root, plan, force, what="": planned.append(plan) or 0
+                ),
+                contextlib.redirect_stdout(out),
+            ):
                 self.assertEqual(check.main(["full", "--wait"], root=repo.root), 2)
                 self.assertEqual(planned, [])
                 self.assertEqual(check.main(["full", "--uncommitted", "--wait"], root=repo.root), 0)
-                self.assertEqual(check.main(["merge", "--uncommitted", "--wait"], root=repo.root), 2)
+                self.assertEqual(
+                    check.main(["merge", "--uncommitted", "--wait"], root=repo.root), 2
+                )
             self.assertEqual(len(planned), 1)
             self.assertEqual(out.getvalue().count("running on uncommitted changes"), 1)
-            self.assertIn("--uncommitted applies to `check full` only: a merge's results", out.getvalue())
+            self.assertIn(
+                "--uncommitted applies to `check full` only: a merge's results", out.getvalue()
+            )
             # Elsewhere the refusal gives no merge's reason.
             quick = io.StringIO()
             with contextlib.redirect_stdout(quick):
@@ -436,10 +568,14 @@ class Full(unittest.TestCase):
             repo.close()
 
     def test_full_refuses_a_tree_without_the_reference_clone_beside_it(self):
+        """Full refuses a tree without the reference clone beside it."""
         repo = FakeRepo()
         try:
             self.assertIn("worktree goes beside the checkout", check.no_clone(repo.root))
-            with mock.patch.object(check, "dirty", lambda root: []), mock.patch.object(check, "execute") as run:
+            with (
+                mock.patch.object(check, "dirty", lambda root: []),
+                mock.patch.object(check, "execute") as run,
+            ):
                 self.assertEqual(check.main(["full", "--wait"], root=repo.root), 2)
             run.assert_not_called()
             # A clone beside the tree is found. Made here, not read from the real checkout's parent: a CI runner
@@ -450,16 +586,26 @@ class Full(unittest.TestCase):
             repo.close()
 
     def test_order_failures_first_then_longest_with_needs(self):
+        """Order failures first then longest with needs."""
         repo = FakeRepo()
         try:
-            for name, result, seconds in (("fmt", "pass", 1), ("clippy", "pass", 50), ("slice", "fail", 5)):
-                check.write_record(repo.root, name, {"result": result, "seconds": seconds, "started": 0})
+            for name, result, seconds in (
+                ("fmt", "pass", 1),
+                ("clippy", "pass", 50),
+                ("slice", "fail", 5),
+            ):
+                check.write_record(
+                    repo.root, name, {"result": result, "seconds": seconds, "started": 0}
+                )
             plan = check.make_plan(repo.root, QUICK, force=True)
             names = [p.step.name for p in check.order(plan.run, repo.root)]
             self.assertLess(names.index("build"), names.index("slice"))
             self.assertLess(names.index("slice"), names.index("clippy"))
             self.assertLess(names.index("clippy"), names.index("fmt"))
-            full = [p.step.name for p in check.order(check.make_plan(repo.root, FULL, force=True).run, repo.root)]
+            full = [
+                p.step.name
+                for p in check.order(check.make_plan(repo.root, FULL, force=True).run, repo.root)
+            ]
             self.assertEqual(full[-1], "sandbox")
         finally:
             repo.close()
@@ -469,26 +615,36 @@ class Merge(unittest.TestCase):
     """The merge into main: every step again but those its whole suites stand for, and its own."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.repo = FakeRepo()
         self.repo.pass_all()
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.repo.close()
 
     def test_merge_runs_everything_again_but_the_lists_its_whole_suites_stand_for(self):
         # The writers are a plan of their own, run before this one is made (check.main).
+        """Merge runs everything again but the lists its whole suites stand for."""
         writers = {s.name for s in steps.STEPS if s.first}
         self.assertEqual(writers, {"update-lists", "wording"})
         got = self.repo.planned(MERGE)
-        self.assertEqual(set(got), {s.name for s in steps.STEPS} - steps.MERGE_REPLACES - writers - NAMED_STEPS)
+        self.assertEqual(
+            set(got), {s.name for s in steps.STEPS} - steps.MERGE_REPLACES - writers - NAMED_STEPS
+        )
         self.assertTrue(all(only is None for only in got.values()))
-        self.assertFalse({s.name for s in steps.STEPS if s.layer == MERGE} & set(self.repo.planned(FULL, force=True)))
+        self.assertFalse(
+            {s.name for s in steps.STEPS if s.layer == MERGE}
+            & set(self.repo.planned(FULL, force=True))
+        )
 
     def test_merge_refuses_uncommitted_changes(self):
+        """Merge refuses uncommitted changes."""
         self.assertEqual(check.main(["merge"], root=self.repo.root), 2)
 
     def test_merge_plans_after_the_writers_wrote(self):
         # Every fingerprint of the merge's plan is of the files the writers wrote, not of those before them.
+        """Merge plans after the writers wrote."""
         ran = []
 
         def execute(root, plan, force, what=""):
@@ -503,12 +659,19 @@ class Merge(unittest.TestCase):
         def make_plan(root, layer, *a, **kw):
             plan = real(root, layer, *a, **kw)
             if layer == MERGE:
-                planned.append(next(p for p in plan.run if p.step.name == "fmt").inputs.files["crates/sema/src/lib.rs"])
+                planned.append(
+                    next(p for p in plan.run if p.step.name == "fmt").inputs.files[
+                        "crates/sema/src/lib.rs"
+                    ]
+                )
             return plan
 
-        with mock.patch.object(check, "dirty", lambda root: []), mock.patch.object(
-            check, "no_clone", lambda root: None
-        ), mock.patch.object(check, "execute", execute), mock.patch.object(check, "make_plan", make_plan):
+        with (
+            mock.patch.object(check, "dirty", lambda root: []),
+            mock.patch.object(check, "no_clone", lambda root: None),
+            mock.patch.object(check, "execute", execute),
+            mock.patch.object(check, "make_plan", make_plan),
+        ):
             self.assertEqual(check.main(["merge", "--wait"], root=self.repo.root), 0)
         self.assertEqual([w for w, _ in ran], ["merge: the writers", "merge"])
         self.assertEqual(sorted(ran[0][1]), ["update-lists", "wording"])
@@ -516,11 +679,16 @@ class Merge(unittest.TestCase):
         self.assertEqual(planned[-1], check.Hashes(self.repo.root).of("crates/sema/src/lib.rs"))
 
     def test_the_pass_lists_hold_no_known_failure(self):
+        """The pass lists hold no known failure."""
         for name in ("slice", "upstream", "verification", "differential", "nofold"):
             self.assertIn("--pass-list", steps.BY_NAME[name].command, name)
 
     def test_merge_order_readers_after_the_whole_suites(self):
-        names = [p.step.name for p in check.order(check.make_plan(self.repo.root, MERGE).run, self.repo.root)]
+        """Merge order readers after the whole suites."""
+        names = [
+            p.step.name
+            for p in check.order(check.make_plan(self.repo.root, MERGE).run, self.repo.root)
+        ]
         self.assertEqual(names[-1], "sandbox")
         for name, _, _ in steps.WHOLE:
             self.assertLess(names.index("build"), names.index(f"{name}-whole"))
@@ -529,6 +697,7 @@ class Merge(unittest.TestCase):
 
     def test_a_merge_again_lets_the_earlier_merges_passes_stand(self):
         # OpenSpec change check-rejudge, design D3: a pass of an earlier merge with the same fingerprint stands.
+        """A merge again lets the earlier merges passes stand."""
         self.repo.pass_merge(failed=("upstream-whole",))
         # Nothing changed: the failed suite runs again (a failure may be the machine's); its readers stand.
         self.assertEqual(self.repo.plan_reasons(MERGE), {"upstream-whole": "failed last time"})
@@ -536,6 +705,7 @@ class Merge(unittest.TestCase):
     def test_just_merge_again_lets_the_earlier_merges_passes_stand(self):
         # Through check.main, not make_plan alone: until 2026-11-13 main forced every merge, so that nothing stood
         # and each `just merge` after a fix ran all its steps again.
+        """Just merge again lets the earlier merges passes stand."""
         self.repo.pass_merge(failed=("upstream-whole",))
         ran = {}
 
@@ -543,24 +713,32 @@ class Merge(unittest.TestCase):
             ran[what] = [p.step.name for p in plan.run]
             return 0
 
-        with mock.patch.object(check, "dirty", lambda root: []), mock.patch.object(
-            check, "no_clone", lambda root: None
-        ), mock.patch.object(check, "execute", execute):
+        with (
+            mock.patch.object(check, "dirty", lambda root: []),
+            mock.patch.object(check, "no_clone", lambda root: None),
+            mock.patch.object(check, "execute", execute),
+        ):
             self.assertEqual(check.main(["merge", "--wait"], root=self.repo.root), 0)
         self.assertEqual(ran.get("merge"), ["upstream-whole"])
         self.assertNotIn("merge: the writers", ran, "the writers' passes stand too")
 
     def test_the_count_blocks_a_merge_writes_leave_its_passes_standing(self):
+        """The count blocks a merge writes leave its passes standing."""
         self.repo.pass_merge()
-        self.repo.write("tests/corpus/README.md", "<!-- counts:corpus-results -->\nnew\n<!-- /counts:corpus-results -->\n")
+        self.repo.write(
+            "tests/corpus/README.md",
+            "<!-- counts:corpus-results -->\nnew\n<!-- /counts:corpus-results -->\n",
+        )
         self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"counts"})
 
     def test_the_families_notes_are_an_input_of_reference_alone(self):
+        """The families notes are an input of reference alone."""
         self.repo.pass_merge()
         self.repo.write("verification/README.md", "- `v99*`: a new family.\n")
         self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"reference"})
 
     def test_a_merge_again_after_a_known_list_fix_re_judges(self):
+        """A merge again after a known list fix re judges."""
         self.repo.pass_merge(failed=("upstream-whole", "linux-verification"))
         self.repo.write("tools/legacy_tests/known_failures.txt", "compile_tests:c/u1  D-052\n")
         self.repo.write("tests/verification/known.linux.list", "v3\tvaries\n")
@@ -580,8 +758,14 @@ class Merge(unittest.TestCase):
     def test_the_sync_checks_by_content_at_the_first_merge_and_under_force_only(self):
         # design D6: after an earlier merge's sync passed, the copy follows git; the first merge and --force check
         # every file by content.
+        """The sync checks by content at the first merge and under force only."""
+
         def sync(force: bool = False) -> str:
-            p = next(p for p in check.make_plan(self.repo.root, MERGE, force).run if p.step.name == "linux-sync")
+            p = next(
+                p
+                for p in check.make_plan(self.repo.root, MERGE, force).run
+                if p.step.name == "linux-sync"
+            )
             return check.command_of(p, self.repo.root, True, True)[0]
 
         self.repo.write("tests/verification/known.linux.list", "v3\tvaries\n")
@@ -593,19 +777,26 @@ class Merge(unittest.TestCase):
 
     def test_a_pass_outside_a_merge_does_not_stand_for_one(self):
         # pass_all records `check full`'s passes: none stands for a merge.
+        """A pass outside a merge does not stand for one."""
         self.assertEqual(self.repo.plan_reasons(MERGE)["build"], "no pass of an earlier merge")
 
     def test_force_still_runs_every_step_of_the_merge(self):
+        """Force still runs every step of the merge."""
         self.repo.pass_merge()
         self.repo.write("tools/legacy_tests/known_failures.txt", "compile_tests:c/u1  D-052\n")
         got = self.repo.plan_reasons(MERGE, force=True)
         self.assertEqual(
-            set(got), {s.name for s in steps.STEPS} - steps.MERGE_REPLACES - {"update-lists", "wording"} - NAMED_STEPS
+            set(got),
+            {s.name for s in steps.STEPS}
+            - steps.MERGE_REPLACES
+            - {"update-lists", "wording"}
+            - NAMED_STEPS,
         )
         self.assertNotIn(check.REJUDGE_REASON, got.values())
 
     def test_a_str_step_runs_in_gits_bash(self):
         # `pwd -W` is Git's bash's alone: WSL's bash.exe, which Windows finds first in System32, has no -W.
+        """A str step runs in gits bash."""
         if os.name != "nt":
             self.skipTest("Windows only")
         out = subprocess.run([check.bash(), "-c", "pwd -W"], capture_output=True, text=True)
@@ -617,10 +808,12 @@ class Rejudge(unittest.TestCase):
     check-rejudge, design D2)."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.repo = FakeRepo()
         self.repo.pass_merge(failed=("upstream-whole",))
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.repo.close()
 
     def named(self, name: str) -> dict[str, check.Planned]:
@@ -629,6 +822,7 @@ class Rejudge(unittest.TestCase):
         return {p.step.name: p for p in plan.run}
 
     def test_a_known_list_row_after_a_failure_plans_a_re_judge(self):
+        """A known list row after a failure plans a re judge."""
         self.repo.write("tools/legacy_tests/known_failures.txt", "compile_tests:c/u1  D-052\n")
         got = self.named("upstream-whole")
         self.assertEqual(list(got), ["upstream-whole"])
@@ -640,21 +834,34 @@ class Rejudge(unittest.TestCase):
         self.assertEqual(note, "re-judged: no program ran")
 
     def test_a_list_row_and_a_crate_change_plan_a_run(self):
+        """A list row and a crate change plan a run."""
         self.repo.write("tools/legacy_tests/known_failures.txt", "compile_tests:c/u1  D-052\n")
         self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
         got = self.named("upstream-whole")
         self.assertFalse(got["upstream-whole"].rejudge)
 
     def test_a_re_judge_is_recorded_as_one(self):
+        """A re judge is recorded as one."""
         self.repo.write("tools/legacy_tests/known_failures.txt", "compile_tests:c/u1  D-052\n")
         p = self.named("upstream-whole")["upstream-whole"]
-        p.step = steps.Step(p.step.name, p.step.layer, p.step.command, p.step.inputs, rejudge=(sys.executable, "-c", "pass"))
+        p.step = steps.Step(
+            p.step.name,
+            p.step.layer,
+            p.step.command,
+            p.step.inputs,
+            rejudge=(sys.executable, "-c", "pass"),
+        )
         r = check.run_step(p, self.repo.root, False, True)
-        self.assertEqual((r["result"], r["rejudged"], r["run_fingerprint"]), ("pass", True, p.inputs.run))
+        self.assertEqual(
+            (r["result"], r["rejudged"], r["run_fingerprint"]), ("pass", True, p.inputs.run)
+        )
         # It now stands: nothing changed since.
-        self.assertFalse(check.can_rejudge(p.step, check.read_record(self.repo.root, "upstream-whole"), p.inputs))
+        self.assertFalse(
+            check.can_rejudge(p.step, check.read_record(self.repo.root, "upstream-whole"), p.inputs)
+        )
 
     def test_the_judge_lists_name_every_list_the_runner_reads(self):
+        """The judge lists name every list the runner reads."""
         sys.path.insert(0, str(REPO / "tools" / "legacy_tests"))
         import run_legacy_tests as rlt
 
@@ -673,9 +880,11 @@ class Named(unittest.TestCase):
     """A step asked for by name (`check slice`): its needs first, its fingerprint the same as in its layer."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.repo = FakeRepo()
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.repo.close()
 
     def named(self, name: str) -> check.Plan:
@@ -683,11 +892,15 @@ class Named(unittest.TestCase):
         return check.make_plan(self.repo.root, FULL, False, check.with_needs([name]), asked=(name,))
 
     def test_the_fingerprint_is_the_layers(self):
+        """The fingerprint is the layers."""
         named = next(p for p in self.named("slice").run if p.step.name == "slice")
-        layer = next(p for p in check.make_plan(self.repo.root, QUICK).run if p.step.name == "slice")
+        layer = next(
+            p for p in check.make_plan(self.repo.root, QUICK).run if p.step.name == "slice"
+        )
         self.assertEqual(named.inputs.fingerprint, layer.inputs.fingerprint)
 
     def test_its_needs_run_first_unless_they_stand(self):
+        """Its needs run first unless they stand."""
         self.assertEqual(check.with_needs(["slice"]), ["build", "slice"])
         self.assertEqual([p.step.name for p in self.named("slice").run], ["build", "slice"])
         self.repo.pass_all()
@@ -697,7 +910,10 @@ class Named(unittest.TestCase):
 
 
 class Execute(unittest.TestCase):
+    """Tests of execute."""
+
     def test_a_step_whose_need_failed_is_not_run_nor_recorded(self):
+        """A step whose need failed is not run nor recorded."""
         repo = FakeRepo()
         try:
             plan = check.make_plan(repo.root, QUICK)
@@ -705,7 +921,11 @@ class Execute(unittest.TestCase):
             for p in plan.run:
                 code = "raise SystemExit(1)" if p.step.name == "build" else "pass"
                 p.step = steps.Step(
-                    p.step.name, QUICK, (sys.executable, "-c", code), p.step.inputs, needs=p.step.needs
+                    p.step.name,
+                    QUICK,
+                    (sys.executable, "-c", code),
+                    p.step.inputs,
+                    needs=p.step.needs,
                 )
             self.assertEqual(check.execute(repo.root, plan, False), 1)
             self.assertEqual(check.read_record(repo.root, "build")["result"], "fail")
@@ -716,6 +936,7 @@ class Execute(unittest.TestCase):
     def test_a_reader_of_a_failed_need_runs_and_of_a_skipped_one_does_not(self):
         # corpus-list reads the whole suite's results: it runs after a whole suite with a failure, not after a
         # whole suite that did not run (its build failed).
+        """A reader of a failed need runs and of a skipped one does not."""
         repo = FakeRepo()
         try:
             for failing, want in (("corpus-whole", "pass"), ("build", None)):
@@ -738,6 +959,7 @@ class Execute(unittest.TestCase):
             repo.close()
 
     def test_a_bash_line_without_gits_bash_fails_and_says_so(self):
+        """A bash line without gits bash fails and says so."""
         repo = FakeRepo()
         try:
             plan = check.make_plan(repo.root, FULL, True, ["linux-sync"])
@@ -750,6 +972,7 @@ class Execute(unittest.TestCase):
     def test_the_sync_checks_by_content_only_when_forced(self):
         # linux-sync's usual form lets rsync compare sizes and times (one copy per tree, design D2 of
         # linux-sync-per-tree); --force and the merge, which forces every step, ask for the exact copy.
+        """The sync checks by content only when forced."""
         repo = FakeRepo()
         try:
             plan = check.make_plan(repo.root, FULL, True, ["linux-sync"])
@@ -765,37 +988,56 @@ class Execute(unittest.TestCase):
     def test_the_linux_steps_run_in_the_trees_own_copy(self):
         # No step names a copy itself: each runs through tools/linux/run.sh, which takes the copy from the tree it is
         # run from (copy.sh), so a worktree's steps never run in the checkout's copy.
+        """The linux steps run in the trees own copy."""
         for s in steps.STEPS:
             if s.name.startswith("linux-") and s.name != "linux-sync":
                 self.assertTrue(s.command.startswith(steps.IN_COPY), s.name)
                 self.assertNotIn("~/qb64rust", s.command, s.name)
                 for script in steps.LINUX_SCRIPTS:
-                    self.assertTrue(check.matching(s.inputs, [script]) == [script], (s.name, script))
+                    self.assertTrue(
+                        check.matching(s.inputs, [script]) == [script], (s.name, script)
+                    )
 
     def test_the_copy_is_named_from_the_trees_folder(self):
+        """The copy is named from the trees folder."""
         sh = check.bash()
         if sh is None:
             self.skipTest("Git's bash not found")
         rule = REPO / "tools/linux/copy.sh"
-        for tree, want in (("/x/QB64Rust", "qb64rust"), ("/x/QB64Rust-full", "qb64rust-full"), ("/x/Q/", "q")):
+        for tree, want in (
+            ("/x/QB64Rust", "qb64rust"),
+            ("/x/QB64Rust-full", "qb64rust-full"),
+            ("/x/Q/", "q"),
+        ):
             out = subprocess.run(
-                [sh, "-c", f"HOME=/h; source '{rule.as_posix()}' && linux_copy '{tree}'"], capture_output=True, text=True
+                [sh, "-c", f"HOME=/h; source '{rule.as_posix()}' && linux_copy '{tree}'"],
+                capture_output=True,
+                text=True,
             )
             self.assertEqual(out.stdout.strip(), f"/h/{want}", (tree, out.stderr))
 
     def test_each_run_adds_a_line_to_the_history(self):
+        """Each run adds a line to the history."""
         repo = FakeRepo()
         try:
             repo.pass_all()
-            repo.write("tools/check/check.py", "# changed\n")
+            # Not a .py file, which would plan `ruff` too.
+            repo.write("tools/check/notes.txt", "changed\n")
             plan = check.make_plan(repo.root, QUICK)
             name = plan.run[0].step.name
             self.assertEqual(name, "tools-check")
-            plan.run[0].step = steps.Step(name, QUICK, (sys.executable, "-c", "pass"), plan.run[0].step.inputs)
+            plan.run[0].step = steps.Step(
+                name, QUICK, (sys.executable, "-c", "pass"), plan.run[0].step.inputs
+            )
             self.assertEqual(check.execute(repo.root, plan, False, "quick"), 0)
-            self.assertEqual(check.main(["quick"], root=repo.root), 0)  # nothing to run: a line all the same
+            self.assertEqual(
+                check.main(["quick"], root=repo.root), 0
+            )  # nothing to run: a line all the same
             first, second = check.read_history(repo.root)
-            self.assertEqual((first["what"], list(first["ran"]), first["ran"][name][0]), ("quick", [name], "pass"))
+            self.assertEqual(
+                (first["what"], list(first["ran"]), first["ran"][name][0]),
+                ("quick", [name], "pass"),
+            )
             self.assertIn("fmt", first["standing"])
             self.assertEqual(second["ran"], {})
             self.assertEqual(check.history(repo.root, 14), 0)
@@ -803,10 +1045,12 @@ class Execute(unittest.TestCase):
             repo.close()
 
     def test_a_failed_steps_log_is_kept_and_named_in_the_history(self):
+        """A failed steps log is kept and named in the history."""
         repo = FakeRepo()
         try:
             repo.pass_all()
-            repo.write("tools/check/check.py", "# changed\n")
+            # Not a .py file, which would plan `ruff` too.
+            repo.write("tools/check/notes.txt", "changed\n")
             plan = check.make_plan(repo.root, QUICK)
             name = plan.run[0].step.name
             fail = (sys.executable, "-c", "print('broken: p1'); raise SystemExit(1)")
@@ -820,6 +1064,7 @@ class Execute(unittest.TestCase):
             repo.close()
 
     def test_only_the_last_failed_logs_of_a_step_are_kept(self):
+        """Only the last failed logs of a step are kept."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
             logs = root / "target/check/logs"
@@ -827,7 +1072,9 @@ class Execute(unittest.TestCase):
             log = logs / "clippy.log"
             log.write_text("now\n", encoding="utf-8")
             for i in range(check.KEPT_FAILED_LOGS + 2):
-                (logs / "failed" / f"clippy-2026-01-0{i + 1}_000000.log").write_text("old\n", encoding="utf-8")
+                (logs / "failed" / f"clippy-2026-01-0{i + 1}_000000.log").write_text(
+                    "old\n", encoding="utf-8"
+                )
             other = logs / "failed" / "clippy-linux-2026-01-01_000000.log"
             other.write_text("other step\n", encoding="utf-8")
             kept = check.keep_failed_log(root, "clippy", log)
@@ -841,10 +1088,12 @@ class OneRunAtATime(unittest.TestCase):
     """The lock target/check/run.lock (2026-11-18)."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.repo = FakeRepo()
         self.repo.pass_all()
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.repo.close()
 
     def hold(self, pid: int, written: float | None = None) -> None:
@@ -852,9 +1101,12 @@ class OneRunAtATime(unittest.TestCase):
         lock = check.lock_path(self.repo.root)
         lock.parent.mkdir(parents=True, exist_ok=True)
         t = time.time() if written is None else written
-        lock.write_text(json.dumps({"pid": pid, "what": "full", "started": t, "written": t}), encoding="utf-8")
+        lock.write_text(
+            json.dumps({"pid": pid, "what": "full", "started": t, "written": t}), encoding="utf-8"
+        )
 
     def test_a_second_run_refuses_while_one_runs(self):
+        """A second run refuses while one runs."""
         self.hold(os.getpid())
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -867,6 +1119,7 @@ class OneRunAtATime(unittest.TestCase):
             self.assertEqual(check.main(["quick", "--plan"], root=self.repo.root), 0)
 
     def test_a_lock_left_by_a_run_that_ended_is_taken_over_and_released(self):
+        """A lock left by a run that ended is taken over and released."""
         ended = subprocess.Popen([sys.executable, "-c", "pass"])
         ended.wait()
         self.hold(ended.pid)
@@ -877,6 +1130,7 @@ class OneRunAtATime(unittest.TestCase):
         self.assertFalse(check.lock_path(self.repo.root).is_file())
 
     def test_a_lock_being_written_is_held_and_an_old_unreadable_one_is_not(self):
+        """A lock being written is held and an old unreadable one is not."""
         lock = check.lock_path(self.repo.root)
         lock.parent.mkdir(parents=True, exist_ok=True)
         lock.write_text("", encoding="utf-8")  # created, not yet written
@@ -893,11 +1147,14 @@ class OneRunAtATime(unittest.TestCase):
 
     def test_a_stale_lock_replaced_meanwhile_is_put_back(self):
         # Between reading the stale lock and moving it aside, another run took it over: its lock stays.
+        """A stale lock replaced meanwhile is put back."""
         ended = subprocess.Popen([sys.executable, "-c", "pass"])
         ended.wait()
         self.hold(ended.pid)
         lock = check.lock_path(self.repo.root)
-        theirs = json.dumps({"pid": os.getpid(), "what": "full", "started": time.time(), "written": time.time()})
+        theirs = json.dumps(
+            {"pid": os.getpid(), "what": "full", "started": time.time(), "written": time.time()}
+        )
         real_replace = os.replace
 
         def replace(src, dst):
@@ -913,6 +1170,7 @@ class OneRunAtATime(unittest.TestCase):
         self.assertEqual(list(lock.parent.glob("run.lock.*")), [])
 
     def test_a_holder_whose_start_cannot_be_read_is_held_with_a_hint(self):
+        """A holder whose start cannot be read is held with a hint."""
         self.hold(4242)
         with mock.patch.object(check, "process_started", lambda pid: 0.0):
             refused = check.take_lock(self.repo.root, "quick")
@@ -920,6 +1178,7 @@ class OneRunAtATime(unittest.TestCase):
         self.assertIn("delete target/check/run.lock", refused or "")
 
     def test_a_stale_lock_busy_for_a_moment_is_still_taken_over(self):
+        """A stale lock busy for a moment is still taken over."""
         ended = subprocess.Popen([sys.executable, "-c", "pass"])
         ended.wait()
         self.hold(ended.pid)
@@ -932,17 +1191,49 @@ class OneRunAtATime(unittest.TestCase):
                 raise PermissionError("in use")
             return real_replace(src, dst)
 
-        with mock.patch.object(check.os, "replace", replace), contextlib.redirect_stdout(io.StringIO()):
+        with (
+            mock.patch.object(check.os, "replace", replace),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             self.assertIsNone(check.take_lock(self.repo.root, "quick"))
         self.assertEqual(json.loads(lock.read_text(encoding="utf-8"))["pid"], os.getpid())
 
+    def test_a_run_in_another_worktree_is_named_not_refused(self):
+        """A run in another worktree is named not refused."""
+        other = Path(self.repo.tmp.name) / "repo-full"
+        lock = check.lock_path(other)
+        lock.parent.mkdir(parents=True)
+        t = time.time()
+        lock.write_text(
+            json.dumps({"pid": os.getpid(), "what": "merge", "started": t, "written": t}),
+            encoding="utf-8",
+        )
+        with mock.patch.object(check, "worktrees", lambda root: [self.repo.root, other]):
+            notes = check.other_runs(self.repo.root)
+            self.assertEqual(len(notes), 1)
+            self.assertIn("`check merge` is running in the worktree repo-full", notes[0])
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                check.main(["quick", "--wait"], root=self.repo.root)
+            self.assertIn("is running in the worktree repo-full", out.getvalue())
+            # A lock whose process has ended is no run.
+            ended = subprocess.Popen([sys.executable, "-c", "pass"])
+            ended.wait()
+            lock.write_text(
+                json.dumps({"pid": ended.pid, "what": "merge", "started": t, "written": t}),
+                encoding="utf-8",
+            )
+            self.assertEqual(check.other_runs(self.repo.root), [])
+
     def test_a_process_id_that_started_after_the_lock_is_not_its_run(self):
+        """A process id that started after the lock is not its run."""
         self.hold(os.getpid(), written=time.time() - 3600 * 24 * 365)
         if os.name != "nt":
             self.skipTest("the start time is read on Windows only")
         self.assertIsNone(check.lock_holder(self.repo.root))
 
     def test_the_run_in_the_background_holds_the_handed_lock(self):
+        """The run in the background holds the handed lock."""
         self.hold(os.getpid())
         with mock.patch.dict(os.environ, {check.HANDED_LOCK: "1"}):
             self.assertIsNone(check.take_lock(self.repo.root, "quick"))
@@ -959,6 +1250,7 @@ class CommunityStep(unittest.TestCase):
     """The step `community` and its external input (OpenSpec change community-programs, design D6)."""
 
     def test_the_step_rests_on_the_build_the_tool_the_manifest_and_the_clones(self):
+        """The step rests on the build the tool the manifest and the clones."""
         s = steps.BY_NAME["community"]
         self.assertEqual(s.layer, FULL)
         self.assertTrue(s.vm)
@@ -970,6 +1262,7 @@ class CommunityStep(unittest.TestCase):
         self.assertIsInstance(s.command, tuple)
 
     def test_the_external_input_follows_the_clones_heads(self):
+        """The external input follows the clones heads."""
         check.external.cache_clear()
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "tree"
@@ -989,6 +1282,7 @@ class CommunityStep(unittest.TestCase):
         self.assertIn("a" * 40, first)
 
     def test_only_a_run_with_the_step_asks_the_vm_to_copy_the_clones(self):
+        """Only a run with the step asks the vm to copy the clones."""
         seen = []
 
         def fake_run(cmd, **kw):
@@ -998,21 +1292,28 @@ class CommunityStep(unittest.TestCase):
         for community in (False, True):
             seen.clear()
             vm = check.SuitesVM(REPO, community=community)
-            with mock.patch.object(check.subprocess, "run", fake_run), contextlib.redirect_stdout(io.StringIO()):
+            with (
+                mock.patch.object(check.subprocess, "run", fake_run),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
                 self.assertIsNone(vm.start())
                 vm.stop()
             self.assertEqual("-Community" in seen[0], community, seen[0])
 
     def test_the_partial_step_runs_only_when_named_and_keeps_its_own_results(self):
+        """The partial step runs only when named and keeps its own results."""
         whole, part = steps.BY_NAME["community"], steps.BY_NAME["community-partial"]
         self.assertEqual(part.layer, steps.NAMED)
         self.assertTrue(part.vm)
         # The same inputs, so it reads what the whole step reads; its own results file, so results.json stays.
-        self.assertEqual((part.inputs, part.needs, part.external), (whole.inputs, whole.needs, whole.external))
+        self.assertEqual(
+            (part.inputs, part.needs, part.external), (whole.inputs, whole.needs, whole.external)
+        )
         self.assertEqual(part.outputs, ("target/community/results-partial.json",))
         self.assertEqual(part.command[part.command.index("--results") + 1], part.outputs[0])
 
     def test_a_community_target_names_repositories_of_the_manifest(self):
+        """A community target names repositories of the manifest."""
         self.assertIsNone(check.community_repos(REPO, "community"))
         self.assertIsNone(check.community_repos(REPO, "crates/sema"))
         self.assertEqual(check.community_repos(REPO, "community/draw"), ["draw"])
@@ -1026,12 +1327,16 @@ class CommunityStep(unittest.TestCase):
         self.assertNotIn("draw", why)
 
     def test_the_partial_command_takes_one_only_per_repository(self):
+        """The partial command takes one only per repository."""
         step = steps.BY_NAME["community-partial"]
-        p = check.Planned(step, check.Inputs("f", {}), "asked", extra=("--only", "draw", "--only", "gx"))
+        p = check.Planned(
+            step, check.Inputs("f", {}), "asked", extra=("--only", "draw", "--only", "gx")
+        )
         cmd, _ = check.command_of(p, REPO, False, True)
         self.assertEqual(cmd, [*step.command, "--only", "draw", "--only", "gx"])
 
     def test_the_environment_names_another_place(self):
+        """The environment names another place."""
         check.external.cache_clear()
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "heads.txt").write_text("x " + "c" * 40 + "\n")
@@ -1049,7 +1354,18 @@ class WasmSteps(unittest.TestCase):
     """The wasm steps (OpenSpec change wasm-console, design D8; spec testing/check-workflow)."""
 
     def test_the_slice_in_full_and_the_family_only_when_named(self):
-        self.assertEqual(NAMED_STEPS, {"wasm-verification", "wasm-rerun", "community-partial"})
+        """The slice in full and the family only when named."""
+        self.assertEqual(
+            NAMED_STEPS,
+            {
+                "wasm-verification",
+                "wasm-rerun",
+                "community-partial",
+                "libqb-coverage",
+                "libqb-coverage-rerun",
+                "libqb-unit-coverage",
+            },
+        )
         self.assertEqual(steps.BY_NAME["wasm-slice"].layer, FULL)
         self.assertFalse(steps.BY_NAME["wasm-slice"].vm)
         family = steps.BY_NAME["wasm-verification"]
@@ -1069,17 +1385,21 @@ class WasmSteps(unittest.TestCase):
             self.assertIn("libqb/**", steps.BY_NAME[s].inputs, s)
 
     def test_the_vm_limit_of_the_family_is_its_floor(self):
+        """The vm limit of the family is its floor."""
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(check.vm_limit(Path(d), "wasm-verification"), 6 * 3600)
             self.assertEqual(check.vm_limit(Path(d), "wasm-slice"), check.VM_LIMIT_FLOOR)
 
     def test_the_sdk_is_found_beside_the_checkout_or_by_the_variable(self):
+        """The sdk is found beside the checkout or by the variable."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "tree"
             with mock.patch.dict(os.environ, {}, clear=False):
                 os.environ.pop(check.EMSDK_ENV, None)
                 self.assertEqual(check.emsdk_root(root), Path(d) / "emsdk")
-                self.assertIn("no Emscripten SDK", check.emsdk_missing(steps.BY_NAME["wasm-slice"], root))
+                self.assertIn(
+                    "no Emscripten SDK", check.emsdk_missing(steps.BY_NAME["wasm-slice"], root)
+                )
                 self.assertIsNone(check.emsdk_missing(steps.BY_NAME["fmt"], root))
                 version = Path(d) / "emsdk" / "upstream" / "emscripten" / "emscripten-version.txt"
                 version.parent.mkdir(parents=True)
@@ -1089,7 +1409,8 @@ class WasmSteps(unittest.TestCase):
                 self.assertIn("7.0.0", check.external("emsdk", root))
                 check.external.cache_clear()
                 self.assertEqual(
-                    check.emsdk_env(steps.BY_NAME["wasm-slice"], root), {check.EMSDK_ENV: str(Path(d) / "emsdk")}
+                    check.emsdk_env(steps.BY_NAME["wasm-slice"], root),
+                    {check.EMSDK_ENV: str(Path(d) / "emsdk")},
                 )
                 self.assertEqual(check.emsdk_env(steps.BY_NAME["fmt"], root), {})
             with mock.patch.dict(os.environ, {check.EMSDK_ENV: str(Path(d) / "other")}):
@@ -1098,25 +1419,39 @@ class WasmSteps(unittest.TestCase):
     def test_the_vm_job_has_the_command_and_the_sdk(self):
         # Scenario "The whole family goes to the VM": step.ps1's job holds the runner's line for the wasm platform
         # and QB64RUST_EMSDK_ROOT at the path the VM has the SDK at, the host's.
+        """The vm job has the command and the sdk."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "tree"
             root.mkdir()
             step = steps.BY_NAME["wasm-verification"]
             p = check.Planned(step, check.Inputs("f", {}), "asked", where=check.VM)
             vm = SimpleNamespace(start=lambda: None)
-            with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(
-                check.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0)
+            with (
+                mock.patch.dict(os.environ, {}, clear=False),
+                mock.patch.object(
+                    check.subprocess,
+                    "run",
+                    # git's answers: the commit, and a clean tree.
+                    lambda *a, **k: SimpleNamespace(
+                        returncode=0, stdout="abc1234\n" if "rev-parse" in a[0] else ""
+                    ),
+                ),
             ):
                 os.environ.pop(check.EMSDK_ENV, None)
                 check.run_in_vm(p, root, list(step.command), io.BytesIO(), vm)
-            job = json.loads((check.state(root) / "vm" / "wasm-verification.json").read_text(encoding="utf-8"))
+            job = json.loads(
+                (check.state(root) / "vm" / "wasm-verification.json").read_text(encoding="utf-8")
+            )
         self.assertEqual(job["command"], list(step.command))
         self.assertIn("wasm", job["command"])
         self.assertEqual(job["env"][check.EMSDK_ENV], str(Path(d) / "emsdk"))
         self.assertEqual(job["limit"], 6 * 3600)
+        # The VM's copy of the tree has no .git: the job names the host's commit (libqb_coverage.py's summary).
+        self.assertEqual(job["env"]["QB64RUST_TREE_COMMIT"], "abc1234")
 
     def test_without_the_sdk_not_run_and_a_failure_only_in_a_merge(self):
         # Scenarios "A full run on a machine without the SDK" and "A merge without the SDK".
+        """Without the sdk not run and a failure only in a merge."""
         with tempfile.TemporaryDirectory() as d:
             root = Path(d) / "tree"
             (root / "target").mkdir(parents=True)
@@ -1125,41 +1460,110 @@ class WasmSteps(unittest.TestCase):
             for merge, want in ((False, 0), (True, 1)):
                 plan = check.Plan([check.Planned(step, inputs, "changed", merge=merge)], [], [])
                 out = io.StringIO()
-                with mock.patch.dict(os.environ, {check.EMSDK_ENV: str(Path(d) / "none")}), mock.patch.object(
-                    check, "run_step", lambda *a, **k: self.fail("a step without its SDK ran")
-                ), mock.patch.object(check, "log_history", lambda *a, **k: None), contextlib.redirect_stdout(out):
+                with (
+                    mock.patch.dict(os.environ, {check.EMSDK_ENV: str(Path(d) / "none")}),
+                    mock.patch.object(
+                        check, "run_step", lambda *a, **k: self.fail("a step without its SDK ran")
+                    ),
+                    mock.patch.object(check, "log_history", lambda *a, **k: None),
+                    contextlib.redirect_stdout(out),
+                ):
                     self.assertEqual(check.execute(root, plan, False), want, merge)
                 self.assertIn("wasm-slice", out.getvalue())
                 self.assertIn("not run: no Emscripten SDK", out.getvalue())
+
+
+class LibqbCoverageSteps(unittest.TestCase):
+    """The libqb-coverage steps (OpenSpec change libqb-coverage, design D5)."""
+
+    def test_they_run_in_the_vm_on_what_the_whole_suites_read(self):
+        """Both run in the VM, read the whole suites' inputs and the coverage tools, and bring the report back."""
+        for name in ("libqb-coverage", "libqb-coverage-rerun"):
+            s = steps.BY_NAME[name]
+            self.assertTrue(s.vm, name)
+            self.assertEqual(s.layer, steps.NAMED, name)
+            self.assertEqual(s.vm_first, steps.V37_LIBS, name)
+            for whole in ("corpus-whole", "upstream-whole", "verification-whole"):
+                self.assertTrue(set(steps.BY_NAME[whole].inputs) <= set(s.inputs), (name, whole))
+            self.assertIn("tools/coverage/**", s.inputs, name)
+            self.assertIn("target/coverage/libqb/report.txt", s.outputs, name)
+        whole = steps.BY_NAME["libqb-coverage"]
+        self.assertNotIn("--list", whole.command)
+        self.assertIn("tests/libqb/coverage.md", whole.outputs)
+        rerun = steps.BY_NAME["libqb-coverage-rerun"]
+        self.assertEqual(
+            rerun.command[rerun.command.index("--list") + 1], "tests/libqb/coverage-rerun.list"
+        )
+        self.assertNotIn("tests/libqb/coverage.md", rerun.outputs)
+
+    def test_the_unit_tests_coverage_reads_what_the_unit_tests_read(self):
+        """libqb-unit-coverage runs only when named, on the unit tests' inputs, and brings its summary back."""
+        s = steps.BY_NAME["libqb-unit-coverage"]
+        self.assertTrue(s.vm)
+        self.assertEqual(s.layer, steps.NAMED)
+        self.assertIn("--unit", s.command)
+        self.assertTrue(set(steps.BY_NAME["libqb-unit"].inputs) <= set(s.inputs))
+        self.assertIn("tools/coverage/**", s.inputs)
+        self.assertIn("tests/libqb/unit-coverage.md", s.outputs)
 
 
 class VmSteps(unittest.TestCase):
     """steps.py's marks for the suites VM (OpenSpec change vm-suites, design D8, D9)."""
 
     def test_each_vm_step_is_a_list_and_a_runner_step_names_its_results_file(self):
+        """Each vm step is a list and a runner step names its results file."""
         vm = [s for s in steps.STEPS if s.vm]
         self.assertEqual(
             {s.name for s in vm},
             {
-                "slice", "upstream", "verification", "callsite", "cli", "qbasic", "addprefix", "format",
-                "format-corpus", "differential", "reference-examples", "guide-recipes", "nofold", "coverage", "community",
-                "community-partial", "corpus-whole", "upstream-whole", "verification-whole", "wasm-verification",
+                "slice",
+                "upstream",
+                "verification",
+                "callsite",
+                "cli",
+                "qbasic",
+                "addprefix",
+                "format",
+                "format-corpus",
+                "differential",
+                "reference-examples",
+                "guide-recipes",
+                "guide-topics",
+                "nofold",
+                "coverage",
+                "community",
+                "community-partial",
+                "corpus-whole",
+                "upstream-whole",
+                "verification-whole",
+                "wasm-verification",
                 "wasm-rerun",
+                "libqb-unit",
+                "libqb-coverage",
+                "libqb-coverage-rerun",
+                "libqb-unit-coverage",
             },
         )
         for s in vm:
             self.assertIsInstance(s.command, tuple, s.name)
             if steps.RUNNER not in s.command:
                 continue
-            folder = s.command[s.command.index("--results") + 1] if "--results" in s.command else steps.RESULTS
+            folder = (
+                s.command[s.command.index("--results") + 1]
+                if "--results" in s.command
+                else steps.RESULTS
+            )
             named = [o for o in s.outputs if o.endswith(".json")]
             self.assertEqual(len(named), 1, s.name)
             self.assertTrue(named[0].startswith(folder + "/results-"), (s.name, named))
             partial = "--list" in s.command or "--glob" in s.command
             self.assertEqual(named[0].endswith("/results-partial.json"), partial, s.name)
-        self.assertEqual(steps.BY_NAME["coverage"].outputs, ("target/coverage/runs/results-partial.json",))
+        self.assertEqual(
+            steps.BY_NAME["coverage"].outputs, ("target/coverage/runs/results-partial.json",)
+        )
 
     def test_the_whole_suites_are_lists_that_clear_their_counts(self):
+        """The whole suites are lists that clear their counts."""
         for name, suite, _ in steps.WHOLE:
             s = steps.BY_NAME[f"{name}-whole"]
             counts = f"{steps.COUNTS}/{name}.txt"
@@ -1172,6 +1576,7 @@ class VmSteps(unittest.TestCase):
         self.assertEqual(steps.BY_NAME["verification"].vm_first, steps.V37_LIBS)
 
     def test_a_cleared_record_goes_before_a_run_on_the_host(self):
+        """A cleared record goes before a run on the host."""
         repo = FakeRepo()
         try:
             counts = repo.root / steps.COUNTS / "corpus.txt"
@@ -1208,6 +1613,7 @@ class VmPlace(unittest.TestCase):
     D6, D9, D10, D11)."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.repo = FakeRepo()
         base = Path(self.repo.tmp.name)
         self.fake = base / "fake_vm.py"
@@ -1215,7 +1621,11 @@ class VmPlace(unittest.TestCase):
         self.calls = base / "calls.txt"
         patches = (
             mock.patch.dict(os.environ, {"FAKE_VM_LOG": str(self.calls)}),
-            mock.patch.object(check, "powershell", lambda root, script, *a: [sys.executable, str(self.fake), script, *a]),
+            mock.patch.object(
+                check,
+                "powershell",
+                lambda root, script, *a: [sys.executable, str(self.fake), script, *a],
+            ),
             mock.patch.object(check, "toolchain_path", lambda root: ""),
         )
         for p in patches:
@@ -1223,6 +1633,7 @@ class VmPlace(unittest.TestCase):
             self.addCleanup(p.stop)
 
     def tearDown(self):
+        """Remove what setUp made."""
         self.repo.close()
 
     def log(self) -> list[str]:
@@ -1239,41 +1650,74 @@ class VmPlace(unittest.TestCase):
         return plan
 
     def test_three_steps_restore_the_vm_once_and_it_is_off_after_a_failing_last_one(self):
+        """Three steps restore the vm once and it is off after a failing last one."""
         plan = self.plan_of(
-            ["build", "slice", "verification", "differential"], codes={"verification": "raise SystemExit(1)"}
+            ["build", "slice", "verification", "differential"],
+            codes={"verification": "raise SystemExit(1)"},
         )
         # verification last of the three in the order: the longest by its last time.
-        check.write_record(self.repo.root, "verification", {"result": "pass", "seconds": 999, "started": 0})
+        check.write_record(
+            self.repo.root, "verification", {"result": "pass", "seconds": 999, "started": 0}
+        )
         check.write_record(self.repo.root, "slice", {"result": "pass", "seconds": 5, "started": 0})
-        check.write_record(self.repo.root, "differential", {"result": "pass", "seconds": 6, "started": 0})
-        with mock.patch.object(check, "order", lambda run, root: sorted(run, key=lambda p: p.step.name == "verification")):
+        check.write_record(
+            self.repo.root, "differential", {"result": "pass", "seconds": 6, "started": 0}
+        )
+        with mock.patch.object(
+            check,
+            "order",
+            lambda run, root: sorted(run, key=lambda p: p.step.name == "verification"),
+        ):
             self.assertEqual(check.execute(self.repo.root, plan, True), 1)
-        self.assertEqual(self.log(), ["suites -Start -Tree", "step -Tree -Job", "step -Tree -Job", "step -Tree -Job", "suites -Stop"])
-        got = {n: check.read_record(self.repo.root, n) for n in ("build", "slice", "verification", "differential")}
-        self.assertEqual({n: (r["result"], r["where"]) for n, r in got.items()}, {
-            "build": ("pass", "host"),
-            "slice": ("pass", "vm"),
-            "verification": ("fail", "vm"),
-            "differential": ("pass", "vm"),
-        })
+        self.assertEqual(
+            self.log(),
+            [
+                "suites -Start -Tree",
+                "step -Tree -Job",
+                "step -Tree -Job",
+                "step -Tree -Job",
+                "suites -Stop",
+            ],
+        )
+        got = {
+            n: check.read_record(self.repo.root, n)
+            for n in ("build", "slice", "verification", "differential")
+        }
+        self.assertEqual(
+            {n: (r["result"], r["where"]) for n, r in got.items()},
+            {
+                "build": ("pass", "host"),
+                "slice": ("pass", "vm"),
+                "verification": ("fail", "vm"),
+                "differential": ("pass", "vm"),
+            },
+        )
 
     def test_a_failed_start_fails_the_vm_steps_and_turns_the_vm_off(self):
+        """A failed start fails the vm steps and turns the vm off."""
         plan = self.plan_of(["build", "slice", "differential"])
         with mock.patch.dict(os.environ, {"FAKE_VM_EXIT_SUITES": "1"}):
             self.assertEqual(check.execute(self.repo.root, plan, True), 1)
         self.assertEqual(self.log(), ["suites -Start -Tree", "suites -Stop"])
         self.assertEqual(check.read_record(self.repo.root, "build")["result"], "pass")
         for name in ("slice", "differential"):
-            self.assertIn("the suites VM cannot be used", check.read_record(self.repo.root, name)["note"])
+            self.assertIn(
+                "the suites VM cannot be used", check.read_record(self.repo.root, name)["note"]
+            )
 
     def test_without_hyper_v_a_full_run_falls_back_to_the_host_saying_so_once(self):
+        """Without hyper v a full run falls back to the host saying so once."""
         why = "Hyper-V cannot be used: the module Hyper-V was not loaded"
         out = io.StringIO()
-        with mock.patch.object(check, "dirty", lambda root: []), mock.patch.object(
-            check, "no_clone", lambda root: None
-        ), mock.patch.object(check, "vm_refusal", lambda root: why), mock.patch.object(
-            check, "execute", lambda root, plan, force, what="": self.planned.append(plan) or 0
-        ), contextlib.redirect_stdout(out):
+        with (
+            mock.patch.object(check, "dirty", lambda root: []),
+            mock.patch.object(check, "no_clone", lambda root: None),
+            mock.patch.object(check, "vm_refusal", lambda root: why),
+            mock.patch.object(
+                check, "execute", lambda root, plan, force, what="": self.planned.append(plan) or 0
+            ),
+            contextlib.redirect_stdout(out),
+        ):
             self.planned = []
             self.assertEqual(check.main(["full", "--wait"], root=self.repo.root), 0)
         self.assertEqual(out.getvalue().count("the suites VM cannot be used"), 1)
@@ -1282,12 +1726,18 @@ class VmPlace(unittest.TestCase):
         self.assertIsNone(self.planned[0].vm_refusal)
 
     def test_the_vm_asked_for_but_missing_fails_its_steps_and_the_host_steps_run(self):
+        """The vm asked for but missing fails its steps and the host steps run."""
         why = "there is no VM named qb64rust-suites: make it with tools\\winvm\\create.ps1 -Shape Suites"
         out = io.StringIO()
-        with mock.patch.object(check, "dirty", lambda root: []), mock.patch.object(
-            check, "no_clone", lambda root: None
-        ), mock.patch.object(check, "vm_refusal", lambda root: why), contextlib.redirect_stdout(out):
-            self.assertEqual(check.main(["full", "--where", "vm", "--plan"], root=self.repo.root), 0)
+        with (
+            mock.patch.object(check, "dirty", lambda root: []),
+            mock.patch.object(check, "no_clone", lambda root: None),
+            mock.patch.object(check, "vm_refusal", lambda root: why),
+            contextlib.redirect_stdout(out),
+        ):
+            self.assertEqual(
+                check.main(["full", "--where", "vm", "--plan"], root=self.repo.root), 0
+            )
         self.assertIn("the steps that run programs fail", out.getvalue())
         plan = self.plan_of(["build", "slice"])
         plan.vm_refusal = why
@@ -1299,15 +1749,19 @@ class VmPlace(unittest.TestCase):
         self.assertIn("create.ps1", slice_["note"])
 
     def test_a_host_pass_does_not_stand_for_a_vm_run(self):
+        """A host pass does not stand for a vm run."""
         self.repo.pass_all()
         host = check.make_plan(self.repo.root, FULL)
         self.assertEqual(host.run, [])
         vm = check.make_plan(self.repo.root, FULL, where=check.VM)
         planned = {p.step.name: p.where for p in vm.run}
-        self.assertEqual(planned, {s.name: check.VM for s in steps.STEPS if s.vm and s.layer in (QUICK, FULL)})
+        self.assertEqual(
+            planned, {s.name: check.VM for s in steps.STEPS if s.vm and s.layer in (QUICK, FULL)}
+        )
         self.assertIn("build", {s.name for s, _ in vm.standing})
 
     def test_the_status_of_a_step_says_its_pass_was_in_the_vm(self):
+        """The status of a step says its pass was in the vm."""
         plan = self.plan_of(["build", "slice"])
         check.execute(self.repo.root, plan, True)
         out = io.StringIO()
@@ -1319,59 +1773,94 @@ class VmPlace(unittest.TestCase):
         self.assertNotIn("in the VM", build)
 
     def test_quick_plans_as_before_and_asks_nothing_of_the_vm(self):
+        """Quick plans as before and asks nothing of the vm."""
+
         def no_vm(root):
             raise AssertionError("quick must not look for the VM")
 
-        before = {p.step.name: p.inputs.fingerprint for p in check.make_plan(self.repo.root, QUICK).run}
-        with mock.patch.object(check, "vm_refusal", no_vm), contextlib.redirect_stdout(io.StringIO()):
+        before = {
+            p.step.name: p.inputs.fingerprint for p in check.make_plan(self.repo.root, QUICK).run
+        }
+        with (
+            mock.patch.object(check, "vm_refusal", no_vm),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             self.assertEqual(check.main(["quick", "--plan"], root=self.repo.root), 0)
         self.assertEqual(check.choose_place(self.repo.root, QUICK, None), (check.HOST, None))
         hosted = check.make_plan(self.repo.root, QUICK, where=check.HOST)
         self.assertEqual({p.step.name: p.inputs.fingerprint for p in hosted.run}, before)
         self.assertTrue(all(p.where == check.HOST for p in hosted.run))
 
-    def test_quick_where_vm_puts_only_the_slice_in_the_vm(self):
+    def test_quick_where_vm_puts_only_the_slice_and_libqb_unit_in_the_vm(self):
+        """Quick where vm puts only the slice and libqb's unit tests in the vm."""
         plan = check.make_plan(self.repo.root, QUICK, where=check.VM)
         got = {p.step.name: p.where for p in plan.run}
         self.assertEqual(got.pop("slice"), check.VM)
-        self.assertTrue({"fmt", "build", "clippy", "nextest", "lists", "doc", "tools", "tools-check"} <= set(got))
+        self.assertEqual(got.pop("libqb-unit"), check.VM)
+        self.assertTrue(
+            {"fmt", "build", "clippy", "nextest", "lists", "doc", "tools", "tools-check"}
+            <= set(got)
+        )
         self.assertEqual(set(got.values()), {check.HOST})
 
     def test_the_clones_toolchain_on_the_host_is_one_line_of_the_report(self):
-        for second, want in (("clone: the toolchain of the QB64pe clone next to the repository", 1), ("installed: x", 0)):
+        """The clones toolchain on the host is one line of the report."""
+        for second, want in (
+            ("clone: the toolchain of the QB64pe clone next to the repository", 1),
+            ("installed: x", 0),
+        ):
             plan = self.plan_of(["build", "slice", "upstream"], where=check.HOST)
             out = io.StringIO()
-            with mock.patch.object(check, "toolchain_path", lambda root: f"somewhere\n{second}\n"), contextlib.redirect_stdout(out):
+            with (
+                mock.patch.object(
+                    check, "toolchain_path", lambda root, second=second: f"somewhere\n{second}\n"
+                ),
+                contextlib.redirect_stdout(out),
+            ):
                 self.assertEqual(check.execute(self.repo.root, plan, True), 0)
             self.assertEqual(out.getvalue().count("qb64rust toolchain install"), want, second)
 
     def test_the_cli_tests_in_the_vm_run_the_binary_built_on_the_host(self):
+        """The cli tests in the vm run the binary built on the host."""
         plan = check.make_plan(self.repo.root, FULL, True, ["cli"], where=check.VM)
         p = plan.run[0]
         binary = "target/debug/deps/it-0123.exe"
-        with mock.patch.object(check, "cli_binary", lambda root, out: binary), mock.patch.object(
-            check, "vm_limit", lambda root, name: 1800
+        with (
+            mock.patch.object(check, "cli_binary", lambda root, out: binary),
+            mock.patch.object(check, "vm_limit", lambda root, name: 1800),
         ):
             vm = check.SuitesVM(self.repo.root)
             with open(self.repo.root / "log.txt", "wb") as out:
                 check.run_in_vm(p, self.repo.root, list(p.step.command), out, vm)
             vm.stop()
-        job = json.loads((check.state(self.repo.root) / "vm" / "cli.json").read_text(encoding="utf-8"))
-        self.assertEqual((job["command"], job["cwd"]), ([binary, "--ignored"], "crates/driver"))
+        job = json.loads(
+            (check.state(self.repo.root) / "vm" / "cli.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(
+            (job["command"], job["cwd"]),
+            ([binary, "--ignored", "--skip", steps.REWRITES], "crates/driver"),
+        )
         self.assertIn(binary, job["copy"])
         self.assertIn(check.CLI_COMPILER, job["copy"])
 
     def test_a_vm_step_keeps_no_build_cache_and_gets_its_outputs_and_first_command(self):
+        """A vm step keeps no build cache and gets its outputs and first command."""
         plan = check.make_plan(self.repo.root, FULL, True, ["verification"], where=check.VM)
         p = plan.run[0]
         vm = check.SuitesVM(self.repo.root)
         with open(self.repo.root / "log.txt", "wb") as out:
             check.run_in_vm(p, self.repo.root, list(p.step.command), out, vm)
         vm.stop()
-        job = json.loads((check.state(self.repo.root) / "vm" / "verification.json").read_text(encoding="utf-8"))
+        job = json.loads(
+            (check.state(self.repo.root) / "vm" / "verification.json").read_text(encoding="utf-8")
+        )
         self.assertEqual(
             job["env"],
-            {"QB64RUST_NO_BUILD_CACHE": "1", "QB64RUST_ALLOW_NETWORK": "1", "QB64RUST_ALLOW_CLIPBOARD": "1"},
+            {
+                "QB64RUST_NO_BUILD_CACHE": "1",
+                "QB64RUST_ALLOW_NETWORK": "1",
+                "QB64RUST_ALLOW_CLIPBOARD": "1",
+            },
         )
         self.assertIn("--pass-cache", job["command"])
         self.assertEqual(job["outputs"], list(p.step.outputs))
@@ -1379,6 +1868,7 @@ class VmPlace(unittest.TestCase):
         self.assertGreaterEqual(job["limit"], check.VM_LIMIT_FLOOR)
 
     def test_a_narrowed_list_goes_into_the_vm_with_the_step(self):
+        """A narrowed list goes into the vm with the step."""
         plan = check.make_plan(self.repo.root, FULL, True, ["slice"], where=check.VM)
         p = plan.run[0]
         p.only = ["g/p1"]
@@ -1387,10 +1877,13 @@ class VmPlace(unittest.TestCase):
         with open(self.repo.root / "log.txt", "wb") as out:
             check.run_in_vm(p, self.repo.root, cmd, out, vm)
         vm.stop()
-        job = json.loads((check.state(self.repo.root) / "vm" / "slice.json").read_text(encoding="utf-8"))
+        job = json.loads(
+            (check.state(self.repo.root) / "vm" / "slice.json").read_text(encoding="utf-8")
+        )
         self.assertIn("target/check/lists/slice.list", job["copy"])
 
     def test_a_whole_suite_that_brings_nothing_back_leaves_no_old_counts_or_results(self):
+        """A whole suite that brings nothing back leaves no old counts or results."""
         counts = f"{steps.COUNTS}/corpus.txt"
         results = f"{steps.RESULTS}/results-corpus.json"
         for rel in (counts, results):
@@ -1403,7 +1896,10 @@ class VmPlace(unittest.TestCase):
         self.assertFalse((self.repo.root / results).exists())
 
     def test_a_quick_failure_does_not_cut_the_next_limit(self):
-        check.write_record(self.repo.root, "slice", {"result": "pass", "seconds": 2000, "started": 0})
+        """A quick failure does not cut the next limit."""
+        check.write_record(
+            self.repo.root, "slice", {"result": "pass", "seconds": 2000, "started": 0}
+        )
         self.assertEqual(check.vm_limit(self.repo.root, "slice"), 6000)
         plan = self.plan_of(["slice"], codes={"slice": "raise SystemExit(1)"})
         self.assertEqual(check.execute(self.repo.root, plan, True), 1)
@@ -1411,17 +1907,23 @@ class VmPlace(unittest.TestCase):
         self.assertEqual((record["result"], record["passed_seconds"]), ("fail", 2000))
         self.assertEqual(check.vm_limit(self.repo.root, "slice"), 6000)
         # A record of before the field: its time counts only when it passed.
-        check.write_record(self.repo.root, "slice", {"result": "fail", "seconds": 5000, "started": 0})
+        check.write_record(
+            self.repo.root, "slice", {"result": "fail", "seconds": 5000, "started": 0}
+        )
         self.assertEqual(check.vm_limit(self.repo.root, "slice"), check.VM_LIMIT_FLOOR)
 
     def test_the_limit_follows_the_last_whole_pass_in_the_vm(self):
+        """The limit follows the last whole pass in the vm."""
+
         def run(where, only=None, code="pass", seconds=None):
             plan = self.plan_of(["slice"], where=where, codes={"slice": code})
             plan.run[0].only = only
             # The step's start at 0 and every later reading at `seconds`, so that its time is that.
             clock = itertools.chain([0.0], itertools.repeat(float(seconds or 0)))
             with mock.patch.object(check.time, "time", lambda: next(clock)):
-                check.run_step(plan.run[0], self.repo.root, True, True, check.SuitesVM(self.repo.root))
+                check.run_step(
+                    plan.run[0], self.repo.root, True, True, check.SuitesVM(self.repo.root)
+                )
             return check.read_record(self.repo.root, "slice")
 
         # A whole pass records its own time, in the VM also as the VM's.
@@ -1432,27 +1934,40 @@ class VmPlace(unittest.TestCase):
         self.assertEqual((r["passed_seconds"], r["vm_passed_seconds"]), (100, 2000))
         self.assertEqual(check.vm_limit(self.repo.root, "slice"), 6000)
         # A narrowed pass and a failure keep the earlier times.
-        for r in (run(check.VM, only=["g/p1"], seconds=5), run(check.VM, code="raise SystemExit(1)", seconds=2)):
+        for r in (
+            run(check.VM, only=["g/p1"], seconds=5),
+            run(check.VM, code="raise SystemExit(1)", seconds=2),
+        ):
             self.assertEqual((r["passed_seconds"], r["vm_passed_seconds"]), (100, 2000))
         # Never passed in the VM: the last whole pass anywhere.
-        check.write_record(self.repo.root, "slice", {"result": "pass", "seconds": 1500, "passed_seconds": 1500})
+        check.write_record(
+            self.repo.root, "slice", {"result": "pass", "seconds": 1500, "passed_seconds": 1500}
+        )
         self.assertEqual(check.vm_limit(self.repo.root, "slice"), 4500)
 
     def test_a_hung_step_ps1_is_stopped_and_fails_the_step(self):
+        """A hung step ps1 is stopped and fails the step."""
         plan = self.plan_of(["slice"])
-        with mock.patch.dict(os.environ, {"FAKE_VM_HANG": "30"}), mock.patch.object(
-            check, "vm_limit", lambda root, name: 0
-        ), mock.patch.object(check, "VM_STEP_SLACK", 2):
+        with (
+            mock.patch.dict(os.environ, {"FAKE_VM_HANG": "30"}),
+            mock.patch.object(check, "vm_limit", lambda root, name: 0),
+            mock.patch.object(check, "VM_STEP_SLACK", 2),
+        ):
             self.assertEqual(check.execute(self.repo.root, plan, True), 1)
         record = check.read_record(self.repo.root, "slice")
         self.assertIn("hung", record["note"])
         self.assertEqual(self.log()[-1], "suites -Stop")
 
     def test_the_vm_fingerprint_takes_only_the_winvm_files_of_a_step(self):
+        """The vm fingerprint takes only the winvm files of a step."""
+
         def fingerprint():
-            return {p.step.name: p.inputs.fingerprint for p in check.make_plan(
-                self.repo.root, FULL, True, ["build", "slice"], where=check.VM
-            ).run}["slice"]
+            return {
+                p.step.name: p.inputs.fingerprint
+                for p in check.make_plan(
+                    self.repo.root, FULL, True, ["build", "slice"], where=check.VM
+                ).run
+            }["slice"]
 
         others = ("README.md", "create.ps1", "run.ps1", "test_outputs.py")
         for rel in ("step.ps1",) + others:
@@ -1466,7 +1981,10 @@ class VmPlace(unittest.TestCase):
 
 
 class GitBash(unittest.TestCase):
+    """Tests of git bash."""
+
     def setUp(self):
+        """Prepare what each test of this class uses."""
         check.bash.cache_clear()
         self.addCleanup(check.bash.cache_clear)
 
@@ -1479,34 +1997,48 @@ class GitBash(unittest.TestCase):
                 (top / rel).write_bytes(b"")
             exec_path = top / "mingw64" / "libexec" / "git-core"
             git = subprocess.CompletedProcess([], 0, stdout=f"{exec_path}\n")
-            with mock.patch.object(check.os, "name", "nt"), mock.patch.object(check.subprocess, "run", return_value=git):
+            with (
+                mock.patch.object(check.os, "name", "nt"),
+                mock.patch.object(check.subprocess, "run", return_value=git),
+            ):
                 got = check.bash()
             return None if got is None else Path(got).relative_to(top).as_posix()
 
     def test_the_launcher_comes_first(self):
         # bin/bash.exe puts Git's usr/bin on the PATH. usr/bin/bash.exe started from PowerShell finds no
         # `basename` or `tr`, and tools/linux/copy.sh fails.
+        """The launcher comes first."""
         self.assertEqual(self.found(["bin/bash.exe", "usr/bin/bash.exe"]), "bin/bash.exe")
 
     def test_usr_bin_when_there_is_no_launcher(self):
+        """Usr bin when there is no launcher."""
         self.assertEqual(self.found(["usr/bin/bash.exe"]), "usr/bin/bash.exe")
 
     def test_none_when_git_has_no_bash(self):
+        """None when git has no bash."""
         self.assertIsNone(self.found([]))
 
 
 class Background(unittest.TestCase):
+    """Tests of background."""
+
     @unittest.skipUnless(os.name == "nt", "the console flags are Windows'")
     def test_the_background_run_has_a_hidden_console(self):
         # With no console (DETACHED_PROCESS), each console program a step starts opened a window of its own.
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(check.subprocess, "Popen") as popen:
+        """The background run has a hidden console."""
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(check.subprocess, "Popen") as popen,
+        ):
             popen.return_value.pid = 4242
             with contextlib.redirect_stdout(io.StringIO()):
                 check.to_background(Path(tmp), ["quick"])
             # Close the log the call opened, so that the folder can be removed.
             popen.call_args.kwargs["stdout"].close()
             # The run in the background holds the lock.
-            self.assertEqual(json.loads(check.lock_path(Path(tmp)).read_text(encoding="utf-8"))["pid"], 4242)
+            self.assertEqual(
+                json.loads(check.lock_path(Path(tmp)).read_text(encoding="utf-8"))["pid"], 4242
+            )
         flags = popen.call_args.kwargs["creationflags"]
         self.assertTrue(flags & subprocess.CREATE_NO_WINDOW)
         self.assertFalse(flags & subprocess.DETACHED_PROCESS)
@@ -1515,7 +2047,10 @@ class Background(unittest.TestCase):
 
 
 class Targets(unittest.TestCase):
+    """Tests of targets."""
+
     def test_a_program_by_name(self):
+        """A program by name."""
         repo = FakeRepo()
         try:
             self.assertEqual(check.find_program(repo.root, "v1"), ("verification", ["v1"]))
@@ -1527,10 +2062,16 @@ class Targets(unittest.TestCase):
 
     def test_a_program_runs_after_what_its_suites_step_needs(self):
         # A verification program links the v37 libraries, which a fresh worktree does not have.
-        self.assertEqual(check.program_needs(list(steps.runner("verification", "v1"))), ["build", "v37-libs"])
-        self.assertEqual(check.program_needs(list(steps.runner("corpus", "--list", "g/p1"))), ["build"])
+        """A program runs after what its suites step needs."""
+        self.assertEqual(
+            check.program_needs(list(steps.runner("verification", "v1"))), ["build", "v37-libs"]
+        )
+        self.assertEqual(
+            check.program_needs(list(steps.runner("corpus", "--list", "g/p1"))), ["build"]
+        )
 
     def test_without_nextest_the_tests_run_under_cargo_test_and_it_says_so(self):
+        """Without nextest the tests run under cargo test and it says so."""
         repo = FakeRepo()
         try:
             plan = check.make_plan(repo.root, QUICK)
@@ -1538,20 +2079,26 @@ class Targets(unittest.TestCase):
             cmd, note = check.command_of(p, repo.root, False, nextest=False)
             self.assertEqual(cmd, list(steps.FALLBACK["nextest"]))
             self.assertIn(check.INSTALL["nextest"], note)
-            self.assertEqual(check.command_of(p, repo.root, False, nextest=True)[0], list(p.step.command))
+            self.assertEqual(
+                check.command_of(p, repo.root, False, nextest=True)[0], list(p.step.command)
+            )
         finally:
             repo.close()
 
     def test_a_crate_folder_runs_that_crate(self):
+        """A crate folder runs that crate."""
         repo = FakeRepo()
         try:
             cmd, _ = check.target_command(repo.root, "crates/sema", False)
             self.assertIn("qb64rust-sema", cmd)
-            self.assertIn("not a crate folder", check.target_command(repo.root, "crates/none", False))
+            self.assertIn(
+                "not a crate folder", check.target_command(repo.root, "crates/none", False)
+            )
         finally:
             repo.close()
 
     def test_folders_and_lists_name_steps(self):
+        """Folders and lists name steps."""
         self.assertEqual(check.step_of_target("tests/corpus/slice.list"), "slice")
         self.assertEqual(check.step_of_target("verification"), "verification")
         self.assertEqual(check.step_of_target("tests\\upstream\\"), "upstream")
@@ -1563,8 +2110,12 @@ class Targets(unittest.TestCase):
 def running(exe: Path):
     """`exe`, a copy of the compiler, running as `qb64rust lsp`, which waits for its input: Windows then holds the
     file as for any running program (it renames it, but neither writes nor deletes it)."""
-    child = subprocess.Popen([str(exe), "lsp"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
-                             stderr=subprocess.DEVNULL)
+    child = subprocess.Popen(
+        [str(exe), "lsp"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         deadline = time.time() + 10
         while not check.in_use(exe) and time.time() < deadline and child.poll() is None:
@@ -1591,11 +2142,14 @@ def released(exe: Path, seconds: float = 10) -> bool:
 
 
 @unittest.skipUnless(os.name == "nt", "only Windows keeps a running executable from being replaced")
-@unittest.skipUnless(RELEASE.is_file(), "needs the release build, run as a program that holds its file")
+@unittest.skipUnless(
+    RELEASE.is_file(), "needs the release build, run as a program that holds its file"
+)
 class RunningBuilds(unittest.TestCase):
     """An executable of target/debug or target/release held by a running program is moved aside before cargo runs."""
 
     def setUp(self):
+        """Prepare what each test of this class uses."""
         self.root = Path(tempfile.mkdtemp())
         debug = self.root / "target" / "debug"
         debug.mkdir(parents=True)
@@ -1603,13 +2157,16 @@ class RunningBuilds(unittest.TestCase):
         shutil.copyfile(RELEASE, self.exe)
 
     def tearDown(self):
+        """Remove what setUp made."""
         shutil.rmtree(self.root, ignore_errors=True)
 
     def test_a_free_executable_stays(self):
+        """A free executable stays."""
         self.assertEqual(check.free_running_builds(self.root), [])
         self.assertTrue(self.exe.is_file())
 
     def test_a_running_executable_is_moved_aside_and_a_new_one_can_be_written(self):
+        """A running executable is moved aside and a new one can be written."""
         with running(self.exe):
             self.assertTrue(check.in_use(self.exe))
             moved = check.free_running_builds(self.root)
@@ -1630,6 +2187,7 @@ class RunningBuilds(unittest.TestCase):
         self.assertEqual(self.exe.read_bytes(), b"new build")
 
     def test_only_a_cargo_command_frees_and_the_log_names_the_file(self):
+        """Only a cargo command frees and the log names the file."""
         log = io.BytesIO()
         with running(self.exe):
             check.free_running_builds_for(["python", "x.py"], self.root, log)
@@ -1644,19 +2202,27 @@ class Tidy(unittest.TestCase):
     """The daily clean-up after a run (tools/clean/clean.py --auto)."""
 
     def test_leaves_other_trees_alone_and_keeps_the_result(self):
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(check.subprocess, "run") as run:
+        """Leaves other trees alone and keeps the result."""
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            mock.patch.object(check.subprocess, "run") as run,
+        ):
             self.assertEqual(check.tidy(Path(tmp), 1), 1)
             run.assert_not_called()
 
     def test_runs_clean_in_its_own_tree(self):
+        """Runs clean in its own tree."""
         with mock.patch.object(check.subprocess, "run") as run:
             self.assertEqual(check.tidy(check.ROOT, 0), 0)
         cmd = run.call_args.args[0]
         self.assertEqual(cmd[1:], [str(check.ROOT / "tools" / "clean" / "clean.py"), "--auto"])
 
     def test_a_failed_clean_up_keeps_the_result(self):
-        with mock.patch.object(check.subprocess, "run", side_effect=OSError("no python")), \
-                contextlib.redirect_stdout(io.StringIO()):
+        """A failed clean up keeps the result."""
+        with (
+            mock.patch.object(check.subprocess, "run", side_effect=OSError("no python")),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
             self.assertEqual(check.tidy(check.ROOT, 3), 3)
 
 

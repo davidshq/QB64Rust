@@ -106,7 +106,7 @@ for (let i = 0; i < args.length; i++) {
   } else page = args[i];
 }
 // --find-chrome: prints the Chrome a run would use and exits 0, or exits 2 when there is none. The test runner
-// asks this once, so that where there is no Chrome (the suites VM) it skips a window program instead of failing it.
+// asks this once, so that where there is no Chrome or Edge it skips a window program instead of failing it.
 if (page === false) {
   const found = findChrome();
   if (found) console.log(found);
@@ -151,7 +151,7 @@ function findChrome() {
 }
 const chrome = findChrome();
 if (!chrome) {
-  console.error("browser.mjs: no Chrome found; name one with --chrome or QB64RUST_CHROME");
+  console.error("browser.mjs: no Chrome or Edge found; name one with --chrome or QB64RUST_CHROME");
   process.exit(2);
 }
 
@@ -170,7 +170,6 @@ if (!webFolder) collect(folder, "");
 const TOOL_VARIABLES = new Set([
   "QB64RUST_CHROME",
   "QB64RUST_EMSDK_ROOT",
-  "QB64RUST_LIBQB_WASM_ROOT",
   "QB64RUST_ALLOW_NETWORK",
   "QB64RUST_BROWSER_LOG",
 ]);

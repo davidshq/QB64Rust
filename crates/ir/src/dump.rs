@@ -60,6 +60,20 @@ fn settings(s: &Settings) -> String {
                 RuntimePart::Sockets => "sockets",
                 RuntimePart::Embed => "embedded files",
                 RuntimePart::DeviceInput => "deviceinput",
+                RuntimePart::PrintUsing => "print using",
+                RuntimePart::CallAbsolute => "call absolute",
+                RuntimePart::Draw => "draw",
+                RuntimePart::GraphicsGetPut => "graphics get put",
+                RuntimePart::PutImage => "putimage",
+                RuntimePart::Colors => "colors",
+                RuntimePart::Graphics => "graphics",
+                RuntimePart::ArrayCopy => "array copy",
+                RuntimePart::NumberBytes => "number bytes",
+                RuntimePart::HexOctBin => "hex oct bin",
+                RuntimePart::ToStr => "tostr",
+                RuntimePart::Environ => "environ",
+                RuntimePart::Shell => "shell",
+                RuntimePart::Input => "input",
             })
             .collect();
         parts.push(format!("runtime parts: {}", names.join(", ")));
@@ -743,6 +757,10 @@ fn val(p: &Program, v: &Expr) -> String {
         }
         ExprKind::Unary { op, operand } => format!("{op:?}:{}({})", ty(p, v.ty), val(p, operand)),
         ExprKind::EnumLookup { id, op, arg } => format!("Enum{op:?}[{}]:{}({})", id.0, ty(p, v.ty), val(p, arg)),
+        ExprKind::Text { op, text, at } => match at {
+            Some(at) => format!("Text{op:?}:{}({}, {})", ty(p, v.ty), val(p, text), val(p, at)),
+            None => format!("Text{op:?}:{}({})", ty(p, v.ty), val(p, text)),
+        },
         ExprKind::CollOp { place, op, args } => {
             let args: Vec<String> = args.iter().map(|a| val(p, a)).collect();
             format!("{}.{op:?}:{}({})", place_text(p, place), ty(p, v.ty), args.join(", "))

@@ -17,14 +17,9 @@ __pycache__/
 # qb64rust's build folders, next to the executable (`<exe>.qb64rust/`; `-z` and `--keep-build` leave them)
 *.qb64rust/
 
-# The libqb objects builds write in the copy of libqb (design D1 of libqb-copy)
-/libqb/**/*.o
-/libqb/**/*.a
-/libqb/**/*.tmp
-# What those objects were built with (design D2 of libqb-object-flags)
-/libqb/objects.stamp
-# The lock of those objects when no QB64RUST_OBJECTS_LOCK is set (m6-compiler-download)
-/libqb/objects.lock
+# What builds write in libqb: one folder of objects per way of building, with its stamp and lock, and the
+# libqb halves of pass keys the driver remembers (OpenSpec change libqb-build-folder)
+/libqb/build/
 
 # Compiled verification programs
 /verification/*.exe
@@ -34,7 +29,7 @@ __pycache__/
 /verification/*.dll
 /verification/*.so
 
-# QB64pe wiki cache: no licence stated, local reference only (CLAUDE.md)
+# QB64pe wiki cache: no licence stated, local reference only (AGENTS.md)
 /tools/wiki/cache/
 
 # VS Code extension

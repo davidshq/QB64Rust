@@ -36,6 +36,12 @@ pub const NEVER_SET: &str = "never-set";
 pub const SINGLE_FRACTION: &str = "single-fraction";
 /// `DATE$ =` or `TIME$ =`, which QB 4.5 used to set the computer's clock and which QB64 builds to do nothing.
 pub const SETS_CLOCK: &str = "sets-clock";
+/// `CHR$` of a constant from 128 to 255 in a program whose strings are UTF-8, where that byte is no character by
+/// itself (OpenSpec change `utf8-strings`, design D7).
+pub const CHR_ABOVE_127: &str = "chr-above-127";
+/// An `IMPORT` that names no file and finds a file of the user's with the name of a standard module (OpenSpec
+/// change `utf8-strings`, design D6).
+pub const HIDES_STANDARD_MODULE: &str = "hides-standard-module";
 
 /// QB64pe's "Unused variable" (design D11).
 pub const UNUSED_VARIABLE: &str = "unused-variable";
@@ -58,6 +64,8 @@ pub const CODES: &[&str] = &[
     NEVER_SET,
     SINGLE_FRACTION,
     SETS_CLOCK,
+    CHR_ABOVE_127,
+    HIDES_STANDARD_MODULE,
     UNUSED_VARIABLE,
     EMPTY_SELECT,
     DUPLICATE_CONST,
@@ -89,11 +97,18 @@ pub(crate) fn run(prog: &Program, parsed: &ParsedProgram, map: &SourceMap, main:
     for (span, code, msg) in pds {
         diags.push(Diagnostic::lint(span, code, msg));
     }
+    // A module's `IMPORT` finds the user's file as the main file's does.
+    let mut hidden = Vec::new();
+    hides_standard_module(parsed, map, &mut hidden);
+    for (span, code, msg) in hidden {
+        diags.push(Diagnostic::lint(span, code, msg));
+    }
     // Both point at a value the program likely did not mean, wherever it stands: a game's own code may be all in
     // included files.
     let mut likely_bugs = never_set(prog, map, &inactive, &pds_vars, &set);
     likely_bugs.extend(single_fractions(prog, map));
     likely_bugs.extend(sets_clock(prog));
+    likely_bugs.extend(chr_above_127(prog));
     for (span, code, msg) in likely_bugs {
         diags.push(Diagnostic::lint(span, code, msg));
     }
@@ -145,6 +160,48 @@ fn undeclared_utf8(parsed: &ParsedProgram, map: &SourceMap) -> Vec<Lint> {
         ));
     }
     out
+}
+
+/// `hides-standard-module` (spec `compiler/lints`, "A file that hides a standard module"; design D6 of
+/// `utf8-strings`): each `IMPORT` with no file named whose module has a standard module's name and was found in a
+/// file of the user's, at the module's name. A bare line (`IMPORT Count FROM Text`) of a file whose whole line
+/// names the file (`IMPORT Text FROM "lib/text.bas"`) names a file too.
+fn hides_standard_module(parsed: &ParsedProgram, map: &SourceMap, out: &mut Vec<Lint>) {
+    use qb64rust_syntax::ast::ImportStmt;
+    for tree in &parsed.trees {
+        let lines: Vec<(Node<'_>, ImportStmt<'_>)> = (tree.root().child_nodes())
+            .filter_map(|n| ImportStmt::cast(n).map(|s| (n, s)))
+            .collect();
+        let named_file: HashSet<String> = (lines.iter())
+            .filter(|(_, s)| s.path().is_some())
+            .filter_map(|(_, s)| s.module())
+            .map(|m| written(map, m.span).to_ascii_uppercase())
+            .collect();
+        let mut seen = HashSet::new();
+        for (node, stmt) in &lines {
+            let Some(module) = stmt.module() else { continue };
+            let name = written(map, module.span);
+            let Some(standard) = qb64rust_syntax::modules::standard_module(&name) else {
+                continue;
+            };
+            if stmt.path().is_some() || named_file.contains(&name.to_ascii_uppercase()) {
+                continue;
+            }
+            let Some(&index) = parsed.imports.get(&node.key()) else {
+                continue;
+            };
+            let found = &map.file(parsed.modules[index].file).name;
+            if found == standard.file || !seen.insert(name.to_ascii_uppercase()) {
+                continue;
+            }
+            let msg = format!(
+                "`{name}` is the file `{found}`, so the standard module `{}` is not used: name the file with \
+                 `FROM` to say it is meant",
+                standard.name
+            );
+            out.push((module.span, HIDES_STANDARD_MODULE, msg));
+        }
+    }
 }
 
 /// The BASIC PDS 7.1 functions that a program can call with no argument, as written. PDS 7.1 reads each bare
@@ -316,6 +373,45 @@ fn sets_clock(prog: &Program) -> Vec<Lint> {
             };
             out.push((s.span, SETS_CLOCK, msg.to_string()));
         }
+    });
+    out.sort_by_key(|(at, _, _)| (at.file, at.start));
+    out
+}
+
+/// `chr-above-127` (spec `compiler/lints`, "CHR$ of a byte above 127 in a UTF-8 program"; design D7 of
+/// `utf8-strings`): in a program whose strings are UTF-8, each `CHR$` whose argument is a constant from 128 to
+/// 255, by number or by a `CONST`'s name, in any file. An old include file's box lines are the case it is for.
+fn chr_above_127(prog: &Program) -> Vec<Lint> {
+    let mut out = Vec::new();
+    if prog.strings != qb64rust_base::StringEncoding::Utf8 {
+        return out;
+    }
+    each_expr(prog, &mut |e| {
+        let ExprKind::Call { builtin, args } = &e.kind else {
+            return;
+        };
+        if !builtin.get().name.eq_ignore_ascii_case("chr") {
+            return;
+        }
+        let [
+            Some(Expr {
+                kind: ExprKind::Int(b @ 128..=255),
+                ..
+            }),
+        ] = &args[..]
+        else {
+            return;
+        };
+        let ch = qb64rust_base::cp437::char_of(u8::try_from(*b).unwrap_or(0));
+        let cp = u32::from(ch);
+        out.push((
+            e.span,
+            CHR_ABOVE_127,
+            format!(
+                "`CHR$({b})` is one byte, which is no character by itself in a UTF-8 string: in code page 437 it \
+                 is `{ch}`, U+{cp:04X}, which `Text.Char$({cp})` gives"
+            ),
+        ));
     });
     out.sort_by_key(|(at, _, _)| (at.file, at.start));
     out
@@ -574,6 +670,10 @@ fn expr_tree<'p>(e: &'p Expr, f: &mut impl FnMut(&'p Expr)) {
         ExprKind::Convert { from, .. }
         | ExprKind::Unary { operand: from, .. }
         | ExprKind::EnumLookup { arg: from, .. } => each(from),
+        ExprKind::Text { text, at, .. } => {
+            each(text);
+            at.as_deref().into_iter().for_each(each);
+        }
         ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
             each(lhs);
             each(rhs);

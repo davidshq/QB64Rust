@@ -1,0 +1,1 @@
+QB64pe rejects a file with a `$STRINGS` line (DIVERGENCES-QB64PE.md D-094), so this example has no recording; it is built, not run. The module Text is run in verification\v88_d1_text_utf8 and v88_d2_text_cp437.

@@ -79,9 +79,14 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   (`tools\coverage\README.md`). **At a merge into `main` the three full suites run with it**, each into its own
   file (`--coverage target\coverage\merge\corpus.txt`, `upstream.txt`, `verification.txt`), and
   `python tools\coverage\builtin_runs.py --check target\coverage\merge\*.txt` reads them: the built-ins no test
-  runs must be those of `tests\never_run.list` (`CLAUDE.md` working rule 6; OpenSpec change
+  runs must be those of `tests\never_run.list` (`AGENTS.md` working rule 6; OpenSpec change
   `m4-coverage-review`, design D7), and the pass lists are judged from them (`--check-list`): the counters
   change no value. A run with `--full-states` cannot stand for a run of a pass list.
+- `--libqb-coverage <file>` (qb64rust on Windows, `--suite corpus`, `verification` or `compile`, not with
+  `--record` or `--pass-cache`): each program is built with `--libqb-coverage`, against a copy of libqb compiled
+  for clang's coverage, and after each run one record of the libqb lines, branches and functions it ran is
+  appended to `<file>` (`tools\coverage\README.md`, "libqb's coverage"). Such a run cannot stand for a run of a
+  pass list.
 - `<name>.files`, a folder beside a program that runs: the data files it reads (a picture loaded with `BLOAD`).
   Beside `.norun` or `.err` it may hold only BASIC sources (`.bas`, `.bi`, `.bm`), which the compile reads: a
   module, an included file.
@@ -116,9 +121,13 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   that passed is remembered by a hash of what its build reads and every file its run and comparison read (design
   D1 of the OpenSpec change `testing-reset`). What the build reads: the compile command run with
   `--print-build-inputs` (the driver's own key of the program's part of the build: its C++ fragments, its make
-  flags, its resource, embedded and library files), libqb's copy by content, the C++ toolchain's executables, and
-  this runner's bytes, the last three read once per run (`run_inputs`). What the run reads: the source,
-  `.output`, `.screen`, `.keys`, `.stdin`, `.normalize`, `.exitcode`, `.noprompt`, `.divergences`, and each
+  flags, its resource, embedded and library files, then on a second line the libqb half: the bytes of the libqb
+  objects and archives the program links, of the libqb headers its `qbx.cpp` includes, and of libqb's makefiles,
+  design D6 of `own-libqb`), the C++ toolchain's executables, and the runner's `RUNNER_PASS_VERSION`, the last two
+  read once per run (`run_inputs`). A comment or a move in libqb that leaves every object the same serves the
+  program from the cache. That constant is raised by
+  a change to how a program is built, run or judged; other edits of the runner leave the passes standing. What
+  the run reads: the source, `.output`, `.screen`, `.keys`, `.stdin`, `.normalize`, `.exitcode`, `.noprompt`, `.divergences`, and each
   file of `.files` by its path and bytes. The key is looked up before the build: when it is the same the program
   is neither built nor run, and is reported `PASS` with "not run: passed before …"; a last line says how many.
   The executable is not in the key: it holds the path of its build folder, so the same build in another folder
@@ -218,7 +227,8 @@ python -m unittest discover -s tools/legacy_tests -p "test_*.py"
 - `--pass-cache`: a program that passed is neither built nor run; the same build inputs from another executable
   are one key; other build inputs, source, expected file, input file, screen state or data file (changed, added,
   renamed, gone) run it; a failure, a `--record` run, an `uncached` program and an `.external` one are not
-  remembered; libqb's copy is taken by content without what builds write, the toolchain by its executables; the
+  remembered; the build inputs take both halves the compiler prints, and none without both; the toolchain is
+  taken by its executables; the
   start order (failures, new programs, then the longest first) and the times file;
 - every outcome of one screen program, the stand-in writing the state file the environment names: equal and
   different state, no state, a state left by an earlier run, the keys file passed on, `.screen` beside `.err` or
@@ -414,7 +424,7 @@ the list would be: a full run, the same root, the same compiler build and runner
 It prints the failures, the runner's summary line and `<list>: n of m passed in results-<suite>.json`; exit code 0
 when all passed, 1 otherwise, 2 for a usage error. **Not seen:** an included file changed after the run, and
 the reference clone (its libqb and toolchain, which a corpus program is linked with) changed after it. At a
-change's close it stands for the slice list and the upstream pass list (`CLAUDE.md` working rule 6): the full suites
+change's close it stands for the slice list and the upstream pass list (`AGENTS.md` working rule 6): the full suites
 run those programs with the same options, so running the lists too ran 765 programs twice. Checked once on
 2026-10-16 (the build of `m3-sound-handles`): `slice.list` 440 of 440 and `pass.list` 325 of 325, the same programs
 as the list runs of that build passed; about a second each. The run without folding, the differential pass list
@@ -527,7 +537,7 @@ Notes:
   the folder it was built in, a path fixed at build time. A copy not used for a day is removed at the next
   run's start (about 10 MB each).
 - <a id="merge-runs-in-a-worktree"></a>**The runs at a merge into `main` in a worktree** (`studies\archive\34` §3 item 3,
-  optional). The full set at a merge (`CLAUDE.md` working rule 6, about an hour) may run in a second checkout
+  optional). The full set at a merge (`AGENTS.md` working rule 6, about an hour) may run in a second checkout
   of the merge commit, so that the next change goes on in this one:
 
   ```
@@ -542,7 +552,7 @@ Notes:
   `qb64pe` in either waits for the other's runs; `--build-cache` may name this checkout's
   `target\build-cache` to share its entries (a key holds every input, so a shared entry is never wrong). The
   worktree's `target\` is several GB; remove the worktree when its runs are read. Creating and removing one
-  stages nothing (`CLAUDE.md` rule 1).
+  stages nothing (`AGENTS.md` rule 1).
 - **`--jobs N` with `qb64pe`** (corpus suite only, not with `--record`) runs N programs at a time. The old
   compiler's answer is what gets recorded as truth, so nothing is shared between workers: each one compiles
   with a private copy of the compiler, `target\qb64pe-copies\w1` … `wN` (`--copies-dir` for another place).
@@ -580,5 +590,6 @@ Notes:
 - Deliberate differences from the bash runners: `.err` and `.license` comparisons ignore CR characters;
   `.output` comparison treats CRLF as LF (bare CR still counts); each compile and run has a timeout, and on a
   timeout the whole process tree is killed (`taskkill /T`); known failures do not fail the run.
-- Not re-implemented: `add_prefix_test.sh` (one converter test), `dist_tests.sh` and `run_c_tests.sh`
-  (`studies\05` §5.4–5.6).
+- Not re-implemented: `add_prefix_test.sh` (one converter test) and `dist_tests.sh` (`studies\05` §5.4–5.6).
+  `run_c_tests.sh`'s buffer test runs as the `check` step `libqb-unit` (`tools\libqb\unit_tests.py`); its HTTP
+  test, which downloads `www.example.com` and compares the page, is not taken.

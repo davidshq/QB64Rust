@@ -64,7 +64,8 @@ are needed inside: the executables need only system DLLs, and the script inside 
 1. Builds each program into `target\sandbox\run\bin\<name>.exe`: with a copy of `target\release\qb64rust.exe`
    (`tools\legacy_tests\compiler_copy.py`; the log's first line names its hash) and
    `--coverage --fixes off`, or under `--record` with the clone's `qb64pe.exe`, holding the clone's lock
-   (`tools\legacy_tests\clone_lock.py`). A program that does not build fails.
+   (`tools\legacy_tests\clone_lock.py`). A program that does not build fails. Under `--record`, a program with a
+   `$STRINGS` or `$EXTENSIONS` line, which QB64pe rejects, is skipped and keeps its reviewed recording.
 2. Writes `target\sandbox\run\sandbox.wsb`: that folder mapped read-write to `C:\run`, and networking, the
    clipboard, the printer, audio and video input not shared. The host's path is written there at run time only;
    nothing under `tests\` or `tools\` holds one.

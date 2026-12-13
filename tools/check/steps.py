@@ -28,7 +28,14 @@ RUNNER = "tools/legacy_tests/run_legacy_tests.py"
 EXE = "target/release/qb64rust.exe"
 # Every runner suite builds with the build cache and remembers passes; the pass cache's key is the program's build
 # inputs (design D1), so a hit neither builds nor runs.
-CACHES = ("--jobs", "8", "--build-cache", "target/build-cache", "--pass-cache", "target/pass-cache-2")
+CACHES = (
+    "--jobs",
+    "8",
+    "--build-cache",
+    "target/build-cache",
+    "--pass-cache",
+    "target/pass-cache-2",
+)
 
 # What `cargo` builds the compiler and its tests from.
 RUST = (
@@ -50,8 +57,8 @@ LISTS_RUST = BUILT + (
     "crates/driver/tests/it/inputs.rs",
     "crates/driver/tests/it/support/**",
 )
-# libqb's copy and its edits: what every built program links.
-LIBQB = ("libqb/**", "tools/libqb/edits/**")
+# libqb, this project's runtime: what every built program links.
+LIBQB = ("libqb/**",)
 # The runner and what it runs programs with.
 RUNNER_FILES = ("tools/legacy_tests/*.py", "tools/legacy_tests/*.txt", "tools/screen/**")
 # The files the Rust tests read outside crates/ (the integration tests' reads, crates/*/tests), but not the
@@ -69,8 +76,12 @@ RUST_TEST_READS = (
     "tests/upstream/compile_tests/**/*.bas",
     "tests/corpus/**/*.bas",
     "tests/corpus/*.list",
-    # editions::guide_programs_compile_in_the_next_edition (OpenSpec change edition-next, design D9).
+    # editions::guide_programs_compile_in_the_next_edition (OpenSpec change edition-next, design D9), and its test of
+    # the topic programs with their `.files` folders.
     "tests/guide/**/*.bas",
+    # guide_transcripts: the topic guides' transcripts, and the files their commands run beside (OpenSpec change
+    # guide-topics, design 5).
+    "tests/guide/topics/**",
     "tests/*.list",
     "verification/v15_builtin_names.txt",
     "verification/v19_proc_names.txt",
@@ -80,6 +91,9 @@ RUST_TEST_READS = (
 
 # What the Python tools' tests read in tools/.
 TOOL_FILES = ("tools/**/*.py", "tools/**/*.txt", "tools/**/*.json")
+# The version of ruff the `ruff` step runs. Raise it in a change of its own, with what its new rules find, and
+# turn off in `.pylintrc.toml` the pylint messages that its new rules repeat.
+RUFF = "0.17.6"
 
 
 @dataclass(frozen=True)
@@ -133,14 +147,19 @@ class Step:
     vm_limit_floor: int = 0
 
 
-# What a wasm step reads: the release build, libqb's copy and its edits, the runner and wasm_slice.py, the browser
+# What a wasm step reads: the release build, libqb, the runner and wasm_slice.py, the browser
 # launcher, the lists, and the verification programs with their recordings.
-WASM_READS = BUILT + LIBQB + RUNNER_FILES + (
-    "tools/wasm/**",
-    "tests/wasm/**",
-    "tests/verification/**",
-    "verification/**",
-    "!verification/*.exe",
+WASM_READS = (
+    BUILT
+    + LIBQB
+    + RUNNER_FILES
+    + (
+        "tools/wasm/**",
+        "tests/wasm/**",
+        "tests/verification/**",
+        "verification/**",
+        "!verification/*.exe",
+    )
 )
 # The wasm family's own results folder, so that its results-verification.json never stands for the Windows
 # family's, which the merge's lists are held to.
@@ -192,7 +211,9 @@ def whole(name: str, suite: str) -> tuple[str, ...]:
     """The command of a merge's whole suite: eight jobs, the build cache, and coverage counts
     written to the step's own file."""
     # The programs add to the counts file: the step clears it first (`clears`), so it holds this run's alone.
-    return runner(suite, "--jobs", "8", "--build-cache", "target/build-cache", "--coverage", counts_of(name))
+    return runner(
+        suite, "--jobs", "8", "--build-cache", "target/build-cache", "--coverage", counts_of(name)
+    )
 
 
 # The Linux steps run in WSL, in this tree's Linux copy (tools/linux/run.sh; one copy per source tree, named by
@@ -241,7 +262,12 @@ STEPS: tuple[Step, ...] = (
     Step("fmt", QUICK, ("cargo", "fmt", "--all", "--check"), RUST),
     Step("build", QUICK, ("cargo", "build", "--release"), BUILT),
     # Warnings fail the step, as in CI's `rust.yml`: the workspace's lints are at `warn`.
-    Step("clippy", QUICK, ("cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"), RUST),
+    Step(
+        "clippy",
+        QUICK,
+        ("cargo", "clippy", "--workspace", "--all-targets", "--", "-D", "warnings"),
+        RUST,
+    ),
     # The same lints for Linux, checked from Windows: code under `cfg(windows)` or `cfg(unix)` differs, so a
     # helper whose callers are all Windows-only is dead code there (CI's `linux` job found one, 2026-11-07).
     # A check only, with no linking, so no Linux C++ toolchain is needed. The target is in rust-toolchain.toml.
@@ -275,8 +301,14 @@ STEPS: tuple[Step, ...] = (
         ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "inputs::"),
         # The crates' sources, not their tests: a test file other than inputs.rs (and the binary's `main.rs` and
         # `support`, which it is built with) changes nothing inputs.rs computes. It reads the reference clone's
-        # qbasic test cases and sources too.
-        LISTS_RUST + ("tests/**", "verification/**", "!verification/*.exe"),
+        # qbasic test cases and sources too, and DIVERGENCES-QB64PE.md for the rows a `.divergences` sidecar names.
+        LISTS_RUST
+        + (
+            "tests/**",
+            "verification/**",
+            "!verification/*.exe",
+            "docs/divergences/DIVERGENCES-QB64PE.md",
+        ),
         external=("clone",),
     ),
     Step("doc", QUICK, ("cargo", "test", "--workspace", "--locked", "--doc"), RUST),
@@ -293,20 +325,60 @@ STEPS: tuple[Step, ...] = (
         QUICK,
         ("python", "tools/check/tool_tests.py", "--only", "check"),
         # check.py and its tests read these folders' files: the runner and its lists, the coverage records'
-        # reader, the libqb tool, and the scripts of the Linux, sandbox and VM steps.
-        # Not their documents, nor the libqb edits, whose format the tests hold with edits of their own.
+        # reader, and the scripts of the Linux, sandbox and VM steps. Not their documents.
         tuple(
             f"tools/{folder}/**"
-            for folder in ("check", "coverage", "legacy_tests", "libqb", "linux", "sandbox", "winvm")
+            for folder in (
+                "check",
+                "coverage",
+                "legacy_tests",
+                "linux",
+                "sandbox",
+                "winvm",
+            )
         )
-        + ("!tools/**/*.md", "!tools/libqb/edits/**"),
+        + ("!tools/**/*.md",),
     ),
+    # libqb's C++ unit tests (tests/libqb/): QB64pe's tests/c, each built with the libqb sources it tests, and the
+    # tests of tests/libqb/whole/, built by the compiler against the whole libqb. About 20 s on the host; it runs
+    # when libqb, the compiler or the tests change. The loopback checks of whole/network listen, so they run only
+    # in the VM: in `just full` and `just merge`, or with --where vm. The documents of tests/libqb/ are no input:
+    # the coverage steps write two of them. unit_tests.py imports libqb_lcov.py.
     Step(
-        "libqb-copy",
+        "libqb-unit",
         QUICK,
-        ("python", "tools/libqb/copy_libqb.py", "--check"),
-        LIBQB + ("tools/libqb/*.py",),
-        external=("clone",),
+        ("python", "tools/libqb/unit_tests.py", "--qb64", EXE),
+        BUILT
+        + LIBQB
+        + (
+            "tests/libqb/**",
+            "!tests/libqb/**/*.md",
+            "tools/libqb/unit_tests.py",
+            "tools/coverage/libqb_lcov.py",
+            "tools/legacy_tests/press_any_key.py",
+        ),
+        needs=("build",),
+        external=("toolchain",),
+        vm=True,
+    ),
+    # libqb.cpp is one object for every program, so its text must not depend on a program's flags: same.py
+    # preprocesses it with every flag and with none (OpenSpec change libqb-flags-out, design D1). A few seconds; the
+    # compiler only names the toolchain. Its inputs are all of libqb, since libqb.cpp includes headers across it.
+    Step(
+        "libqb-flags-out",
+        QUICK,
+        ("python", "tools/libqb/same.py", "--flags-out", "--qb64", EXE),
+        BUILT + LIBQB + ("tools/libqb/same.py",),
+        needs=("build",),
+        external=("toolchain",),
+    ),
+    # Ruff's lint and format check of the repository's Python, at a pinned version, so that a new release with new
+    # default rules does not fail a run by itself. `uvx` fetches that version once and keeps it in uv's cache.
+    Step(
+        "ruff",
+        QUICK,
+        f"uvx ruff@{RUFF} check . && uvx ruff@{RUFF} format --check .",
+        ("**/*.py", "ruff.toml", "!docs/studies/archive/**"),
     ),
     # The language reference's pages against their sources, and which forms of each page's words compile
     # (tools/reference/README.md; OpenSpec change language-reference). Not every file a page's `src:` names is an
@@ -334,6 +406,15 @@ STEPS: tuple[Step, ...] = (
             "vscode/syntaxes/qb64rust.tmLanguage.json",
         ),
         needs=("build",),
+    ),
+    # The line numbers the reference's pages cite, against the cited files' changes since HEAD: it fails when lines
+    # were added or removed above a citation and tools/reference/shift_citations.py has not moved it
+    # (tools/reference/README.md, "When cited lines move"). The pages cite files under libqb/ and crates/ only.
+    Step(
+        "citations",
+        QUICK,
+        ("python", "tools/reference/shift_citations.py", "--check"),
+        ("docs/reference/**", "libqb/**", "crates/**", "tools/reference/shift_citations.py"),
     ),
     Step(
         "slice",
@@ -375,7 +456,10 @@ STEPS: tuple[Step, ...] = (
         "verification",
         FULL,
         runner("verification", *CACHES, "--pass-list", "--list", "tests/verification/pass.list"),
-        BUILT + LIBQB + RUNNER_FILES + ("verification/**", "!verification/*.exe", "tests/verification/**"),
+        BUILT
+        + LIBQB
+        + RUNNER_FILES
+        + ("verification/**", "!verification/*.exe", "tests/verification/**"),
         needs=("build", "v37-libs"),
         external=("toolchain",),
         suite="verification",
@@ -389,7 +473,13 @@ STEPS: tuple[Step, ...] = (
         "callsite",
         FULL,
         ("python", "tools/callsite/callsite.py", "--jobs", "8", "--wait"),
-        BUILT + ("tools/callsite/**", "tools/legacy_tests/digest.py", "tests/callsite/**", "tests/upstream/root/**"),
+        BUILT
+        + (
+            "tools/callsite/**",
+            "tools/legacy_tests/digest.py",
+            "tests/callsite/**",
+            "tests/upstream/root/**",
+        ),
         needs=("build",),
         external=("clone",),
         vm=True,
@@ -400,8 +490,27 @@ STEPS: tuple[Step, ...] = (
     Step(
         "cli",
         FULL,
-        ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "--", "--ignored", "--skip", REWRITES),
-        RUST + LIBQB + ("verification/**", "!verification/*.exe", "tests/corpus/slice/**", "tests/upstream/root/**"),
+        (
+            "cargo",
+            "test",
+            "-p",
+            "qb64rust-driver",
+            "--locked",
+            "--test",
+            "it",
+            "--",
+            "--ignored",
+            "--skip",
+            REWRITES,
+        ),
+        RUST
+        + LIBQB
+        + (
+            "verification/**",
+            "!verification/*.exe",
+            "tests/corpus/slice/**",
+            "tests/upstream/root/**",
+        ),
         external=("toolchain", "clone"),
         alone=True,
         vm=True,
@@ -413,7 +522,19 @@ STEPS: tuple[Step, ...] = (
     Step(
         "format-rewrites",
         FULL,
-        ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "--", "--ignored", "--exact", REWRITES),
+        (
+            "cargo",
+            "test",
+            "-p",
+            "qb64rust-driver",
+            "--locked",
+            "--test",
+            "it",
+            "--",
+            "--ignored",
+            "--exact",
+            REWRITES,
+        ),
         RUST
         + (
             "tests/format/**",
@@ -526,6 +647,31 @@ STEPS: tuple[Step, ...] = (
         vm=True,
         outputs=results("results-partial", "target/legacy-tests-guide"),
     ),
+    # The guide's topic programs, written for the edition `next` and judged by qb64rust's own recordings, each read
+    # before it was accepted (tests/guide/README.md; OpenSpec change guide-topics, design 4). A step of its own, not
+    # a second run of `guide-recipes`: a step is one command, and these build with `--edition next`.
+    Step(
+        "guide-topics",
+        FULL,
+        runner(
+            "corpus",
+            "--corpus-root",
+            "tests/guide",
+            "--edition",
+            "next",
+            *CACHES,
+            "--results",
+            "target/legacy-tests-guide-topics",
+            "--pass-list",
+            "--list",
+            "tests/guide/topics/pass.list",
+        ),
+        BUILT + LIBQB + RUNNER_FILES + ("tests/guide/topics/**", "tests/upstream/root/**"),
+        needs=("build",),
+        external=("toolchain",),
+        vm=True,
+        outputs=results("results-partial", "target/legacy-tests-guide-topics"),
+    ),
     Step(
         "nofold",
         FULL,
@@ -552,7 +698,10 @@ STEPS: tuple[Step, ...] = (
         "coverage",
         FULL,
         ("python", "tools/coverage/coverage.py", "--check"),
-        BUILT + LIBQB + RUNNER_FILES + ("tools/coverage/**", "tests/corpus/screen/**", "tests/programs/**"),
+        BUILT
+        + LIBQB
+        + RUNNER_FILES
+        + ("tools/coverage/**", "tests/corpus/screen/**", "tests/programs/**"),
         needs=("build",),
         external=("toolchain",),
         vm=True,
@@ -574,12 +723,18 @@ STEPS: tuple[Step, ...] = (
     ),
     # The same over some repositories only, run as `check community/<name>[,<name>...]` (check.py,
     # `community_repos`), which adds one `--only` per name: what a change can touch, when a run of all of them would
-    # be far larger (CLAUDE.md working rule 4, a run's size). Its record and results are its own, so a pass never
+    # be far larger (AGENTS.md working rule 4, a run's size). Its record and results are its own, so a pass never
     # stands for `community`, and the whole run's results.json is left as it was.
     Step(
         "community-partial",
         NAMED,
-        ("python", "tools/community/community.py", "check", "--results", "target/community/results-partial.json"),
+        (
+            "python",
+            "tools/community/community.py",
+            "check",
+            "--results",
+            "target/community/results-partial.json",
+        ),
         BUILT + ("tests/community/**", "tools/community/**"),
         needs=("build",),
         external=("community",),
@@ -592,7 +747,10 @@ STEPS: tuple[Step, ...] = (
         "linux-sync",
         FULL,
         LINUX_SYNC,
-        RUST + LIBQB + RUNNER_FILES + ("tools/linux/**", "tests/**", "verification/**", "!verification/*.exe"),
+        RUST
+        + LIBQB
+        + RUNNER_FILES
+        + ("tools/linux/**", "tests/**", "verification/**", "!verification/*.exe"),
         forced=LINUX_SYNC + " --checksum",
     ),
     Step(
@@ -608,7 +766,10 @@ STEPS: tuple[Step, ...] = (
         IN_COPY + "'cargo build --release --locked && python3 "
         "tools/legacy_tests/run_legacy_tests.py --suite corpus --qb64 target/release/qb64rust --jobs 8 "
         "--build-cache target/build-cache --pass-cache target/pass-cache-2 --list tests/corpus/slice.list'",
-        BUILT + LIBQB + RUNNER_FILES + ("tools/linux/**", "tests/corpus/**", "tests/upstream/root/**"),
+        BUILT
+        + LIBQB
+        + RUNNER_FILES
+        + ("tools/linux/**", "tests/corpus/**", "tests/upstream/root/**"),
         needs=("linux-sync",),
     ),
     Step(
@@ -618,18 +779,29 @@ STEPS: tuple[Step, ...] = (
         # It runs in the test VM (tools/winvm), whose scripts are inputs too. Not alone: the VM takes no screen, and
         # the family passed there with the verification step loading the host to 88-100% (OpenSpec change
         # windows-vm, task 4.2). `--where sandbox`, run by hand, still wants the machine to itself.
-        BUILT + LIBQB + ("tools/sandbox/**", "tools/winvm/**", "tests/sandbox/**", "tests/never_run.list"),
+        BUILT
+        + LIBQB
+        + ("tools/sandbox/**", "tools/winvm/**", "tests/sandbox/**", "tests/never_run.list"),
         needs=("build",),
         external=("toolchain",),
     ),
     # The wasm target (OpenSpec change wasm-console, design D8; spec testing/check-workflow, "The wasm steps"): the
-    # slice list on the host, about 90 s; and the whole family, every console program of tests/verification, in no
-    # layer (NAMED). Both need the Emscripten SDK (`external("emsdk")`): without it they are not run, and fail only
-    # in a merge (check.py, `emsdk_missing`).
+    # slice list on the host, 225 s on 2026-12-11 with its 9 window programs; and the whole family, every program
+    # of tests/verification, in no layer (NAMED). Both need the Emscripten SDK (`external("emsdk")`): without it
+    # they are not run, and fail only in a merge (check.py, `emsdk_missing`).
     Step(
         "wasm-slice",
         FULL,
-        ("python", "tools/legacy_tests/wasm_slice.py", "--qb64", EXE, "--jobs", "4", "--results", WASM_RESULTS),
+        (
+            "python",
+            "tools/legacy_tests/wasm_slice.py",
+            "--qb64",
+            EXE,
+            "--jobs",
+            "4",
+            "--results",
+            WASM_RESULTS,
+        ),
         WASM_READS + ("tests/corpus/**", "!tests/corpus/**/*.exe"),
         needs=("build",),
         external=("toolchain", "emsdk"),
@@ -647,13 +819,20 @@ STEPS: tuple[Step, ...] = (
         vm_limit_floor=6 * 3600,
     ),
     # The programs named in tests/wasm/rerun.list, for the wasm platform in the VM: what a change can touch, or the
-    # failures of an earlier run, when the whole family is too large (CLAUDE.md working rule 4, a run's size). The
+    # failures of an earlier run, when the whole family is too large (AGENTS.md working rule 4, a run's size). The
     # list is empty in the repository; a run fills it in the working tree, and an empty list runs nothing.
     Step(
         "wasm-rerun",
         NAMED,
         runner(
-            "verification", "--platform", "wasm", *CACHES, "--results", WASM_RESULTS, "--list", "tests/wasm/rerun.list"
+            "verification",
+            "--platform",
+            "wasm",
+            *CACHES,
+            "--results",
+            WASM_RESULTS,
+            "--list",
+            "tests/wasm/rerun.list",
         ),
         WASM_READS,
         needs=("build",),
@@ -667,6 +846,13 @@ STEPS: tuple[Step, ...] = (
 
 _BY_NAME = {s.name: s for s in STEPS}
 _WORDING = BUILT + ("tools/diagnostics/**", "tests/**", "verification/**", "!verification/*.exe")
+# What the libqb-coverage steps read: the inputs of the merge's three whole suites, and the coverage tools.
+_LIBQB_COVERAGE_READS = tuple(
+    dict.fromkeys(
+        sum((_BY_NAME["slice" if name == "corpus" else name].inputs for name, _, _ in WHOLE), ())
+        + ("tools/coverage/**",)
+    )
+)
 
 # The merge's own steps (the merge set of the old tools/close/close.py, git history). In `check merge` none stands:
 # it runs every step again. A step named alone (`check counts`) follows the rule of a named step, and the steps it
@@ -690,7 +876,13 @@ STEPS += (
         _WORDING,
         first=True,
     ),
-    Step("wording-check", MERGE, ("python", "tools/diagnostics/old_wording.py", "--check"), _WORDING, needs=("build",)),
+    Step(
+        "wording-check",
+        MERGE,
+        ("python", "tools/diagnostics/old_wording.py", "--check"),
+        _WORDING,
+        needs=("build",),
+    ),
     *(
         Step(
             f"{name}-whole",
@@ -719,10 +911,73 @@ STEPS += (
         )
         for name, suite, path in WHOLE
     ),
+    # libqb's coverage (OpenSpec change libqb-coverage): the merge's three whole suites again, built against a copy
+    # of libqb compiled for clang's coverage, and the report of which of libqb's own lines, branches and functions
+    # they ran. In no layer (NAMED): 94 minutes in the VM on 2026-12-10, so it is run when asked for.
+    Step(
+        "libqb-coverage",
+        NAMED,
+        ("python", "tools/coverage/libqb_coverage.py", "--run", "--qb64", EXE),
+        _LIBQB_COVERAGE_READS,
+        needs=("build",),
+        external=("toolchain", "clone"),
+        vm=True,
+        outputs=(
+            "tests/libqb/coverage.md",
+            "target/coverage/libqb/report.txt",
+            "target/coverage/libqb/records",
+        ),
+        vm_first=V37_LIBS,
+        vm_limit_floor=8 * 3600,
+    ),
+    # The programs named in tests/libqb/coverage-rerun.list (`<suite> <program>` per line), with no summary: a
+    # check of what a change can touch. The list is empty in the repository; an empty list runs nothing.
+    Step(
+        "libqb-coverage-rerun",
+        NAMED,
+        (
+            "python",
+            "tools/coverage/libqb_coverage.py",
+            "--run",
+            "--list",
+            "tests/libqb/coverage-rerun.list",
+            "--qb64",
+            EXE,
+        ),
+        _LIBQB_COVERAGE_READS + ("tests/libqb/coverage-rerun.list",),
+        needs=("build",),
+        external=("toolchain", "clone"),
+        vm=True,
+        outputs=("target/coverage/libqb/report.txt", "target/coverage/libqb/records"),
+        vm_first=V37_LIBS,
+        vm_limit_floor=2 * 3600,
+    ),
+    # What libqb's unit tests run of the files they are written for: the tests of `libqb-unit` again, built to
+    # count libqb's code, and the summary tests/libqb/unit-coverage.md. In no layer (NAMED). About a minute on the
+    # host once libqb's coverage objects are built; in the VM the network tests' loopback checks run too.
+    Step(
+        "libqb-unit-coverage",
+        NAMED,
+        ("python", "tools/coverage/libqb_coverage.py", "--unit", "--qb64", EXE),
+        _BY_NAME["libqb-unit"].inputs + ("tools/coverage/**",),
+        needs=("build",),
+        external=("toolchain",),
+        vm=True,
+        outputs=(
+            "tests/libqb/unit-coverage.md",
+            "target/coverage/libqb-unit/report.txt",
+            "target/coverage/libqb-unit/records",
+        ),
+    ),
     Step(
         "builtins",
         MERGE,
-        ("python", "tools/coverage/builtin_runs.py", "--check", *(f"{COUNTS}/{name}.txt" for name, _, _ in WHOLE)),
+        (
+            "python",
+            "tools/coverage/builtin_runs.py",
+            "--check",
+            *(f"{COUNTS}/{name}.txt" for name, _, _ in WHOLE),
+        ),
         BUILT + ("tools/coverage/**",),
         needs=tuple(f"{name}-whole" for name, _, _ in WHOLE),
         after_failure=True,
@@ -776,7 +1031,11 @@ STEPS = tuple(
     replace(
         s,
         inputs=s.inputs
-        + tuple(g for g, reader in ((COUNT_BLOCKS, "counts"), (FAMILY_NOTES, "reference")) if s.name != reader),
+        + tuple(
+            g
+            for g, reader in ((COUNT_BLOCKS, "counts"), (FAMILY_NOTES, "reference"))
+            if s.name != reader
+        ),
     )
     for s in STEPS
 )

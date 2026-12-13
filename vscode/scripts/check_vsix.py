@@ -94,7 +94,12 @@ def release_notes(compiler, extension):
     """The release's notes: the version's section of the compiler's changelog, then of the extension's, then what
     the six assets are (design D8 of m6-compiler-download, D10 of m7-linux, D10 of m8-macos)."""
     return (
-        "## The compiler\n\n" + compiler + "\n## The VS Code extension\n\n" + extension + "\n" + ASSETS_PARAGRAPH
+        "## The compiler\n\n"
+        + compiler
+        + "\n## The VS Code extension\n\n"
+        + extension
+        + "\n"
+        + ASSETS_PARAGRAPH
     )
 
 
@@ -131,7 +136,9 @@ def main(argv=None):
     problems = []
     if args.tag is not None:
         version = json.loads(PACKAGE_JSON.read_text(encoding="utf-8"))["version"]
-        problems += check_tag(args.tag, version, cargo_version(CARGO_TOML.read_text(encoding="utf-8")))
+        problems += check_tag(
+            args.tag, version, cargo_version(CARGO_TOML.read_text(encoding="utf-8"))
+        )
         compiler = changelog_section(COMPILER_CHANGELOG.read_text(encoding="utf-8"), version)
         extension = changelog_section(CHANGELOG.read_text(encoding="utf-8"), version)
         if compiler is None:
@@ -146,11 +153,15 @@ def main(argv=None):
             manifest = z.read("extension.vsixmanifest").decode("utf-8")
         problems += check_vsix(names, manifest)
         # The shared inventory checks every runtime notice and its text in the actual archive.
-        result = subprocess.run([
-            sys.executable,
-            str(PACKAGE_JSON.parents[1] / "tools" / "licenses" / "check.py"),
-            "--vsix", str(args.vsix),
-        ], check=False)
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(PACKAGE_JSON.parents[1] / "tools" / "licenses" / "check.py"),
+                "--vsix",
+                str(args.vsix),
+            ],
+            check=False,
+        )
         if result.returncode:
             problems.append("repository/package license inventory check failed (see above)")
     for p in problems:

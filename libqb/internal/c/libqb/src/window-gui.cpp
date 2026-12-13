@@ -136,6 +136,9 @@ void window_update_environment_size() {
     environment__window_height = display_y;
 }
 
+// QB64Rust: a window program keeps its screen at END; the console object hides it (libqb-flags-out, D6).
+void window_end_program_screen() {}
+
 void sub__fullscreen(int32_t method, int32_t passed) {
     // ref: "[{_OFF|_STRETCH|_SQUAREPIXELS|OFF}][, _SMOOTH]"
     //          1      2           3        4         1

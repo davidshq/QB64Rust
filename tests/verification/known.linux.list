@@ -38,3 +38,13 @@ v82_f1_loadfont_options	windows: loads Windows' own fonts (cour.ttf, arial.ttf, 
 v82_g1_open_com_options	windows: on Linux libqb opens no COM port, so each name it takes becomes an ordinary file of that name in the folder (read in gfs.cpp, not run)
 v82_l1_sound_tick	varies: ALSA's null device plays nothing, so the queue's length changes from run to run; QB64pe's build crashed recording it (SIGSEGV, 2026-12-06)
 v82_s5_folders	windows: on Linux a known folder that is not there falls back to another (read in filesystem.cpp, FS_GetKnownDirectory), so which names give the desktop's path depends on the machine (not measured with QB64pe's Linux build)
+v89_c1_loaded_font_outside	windows: loads Windows' own font arial.ttf from its font folder
+v89_c2_loaded_font_accent	windows: loads Windows' own font cour.ttf from its font folder
+v89_c3_loaded_font_accent_twin	windows: loads Windows' own font cour.ttf from its font folder
+v89_c4_printstring_width	windows: loads Windows' own font arial.ttf from its font folder
+v89_c6_mapunicode_utf8	windows: loads Windows' own font arial.ttf from its font folder
+v89_c7_loaded_font_symbols	windows: loads Windows' own font cour.ttf from its font folder
+v89_c8_loaded_font_symbols_twin	windows: loads Windows' own font cour.ttf from its font folder
+v89_d2_uprintstring_cp437	library: QB64pe's ConvertUTF8 (unicode.h) keeps the complete characters of "a" + CHR$(195) under libstdc++, so _UPRINTWIDTH gives 8 and _UPRINTSTRING draws "a"; libc++ on Windows throws and gives 0 (measured in WSL with g++ 13.3 on 2026-12-13; QB64pe's Linux build not measured). To be fixed after 0.7.0 (TODO.md)
+v92_a5_short_waits	windows: measures the Windows timer's resolution, which QB64pe's start-up sets to 1 ms
+v92_a6_dpi_awareness	windows: asks user32 for the thread's DPI awareness by DECLARE DYNAMIC LIBRARY

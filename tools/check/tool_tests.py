@@ -33,7 +33,9 @@ def chosen(all_folders: list[Path], only: list[str], skip: list[str]) -> list[Pa
     names = {d.name for d in all_folders}
     unknown = sorted(set(only + skip) - names)
     if unknown:
-        raise SystemExit(f"tool_tests.py: no folder of tools/ with tests is named {', '.join(unknown)}")
+        raise SystemExit(
+            f"tool_tests.py: no folder of tools/ with tests is named {', '.join(unknown)}"
+        )
     if only:
         return [d for d in all_folders if d.name in only]
     return [d for d in all_folders if d.name not in skip]
@@ -58,11 +60,16 @@ def main(argv: list[str] | None = None) -> int:
             errors="replace",
         )
         last = [line for line in r.stderr.splitlines() if line.strip()][-1:] or ["?"]
-        print(f"{'ok  ' if r.returncode == 0 else 'FAIL'} {d.name:<14} {time.time() - t0:5.1f}s  {last[0]}", flush=True)
+        print(
+            f"{'ok  ' if r.returncode == 0 else 'FAIL'} {d.name:<14} {time.time() - t0:5.1f}s  {last[0]}",
+            flush=True,
+        )
         if r.returncode != 0:
             failed.append(d.name)
             sys.stdout.write(r.stderr)
-    print(f"{len(run) - len(failed)} folders passed, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
+    print(
+        f"{len(run) - len(failed)} folders passed, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}"
+    )
     return 1 if failed else 0
 
 

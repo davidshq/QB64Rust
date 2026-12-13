@@ -173,8 +173,9 @@ ifeq ($(OS),osx)
 	DEBUG_PATH_FLAGS := -fdebug-compilation-dir=.
 endif
 
-# qb64rust's wasm target: Emscripten's compilers, named by the caller, with the host's OS for commands and paths. The
-# objects and libraries are those of a Unix system with no window.
+# QB64Rust: the wasm target (wasm-console, D4): Emscripten's compilers, named by the caller. It keeps the host's
+# commands and paths and takes a Unix system's objects (threading-posix.cpp, logging/unix), none of the Windows or
+# Linux ones.
 ifeq ($(WASM),y)
 	win :=
 	lnx :=
@@ -290,6 +291,12 @@ ifeq ($(STRIP_SYMBOLS),n)
 endif
 endif
 
+# QB64Rust: where libqb's objects and archives go (OpenSpec change libqb-build-folder). The driver gives a folder of
+# libqb's build folder that mirrors internal/c, one per way of building them; without it they go beside their
+# sources, as in QB64pe. Sources keep their paths.
+OBJ_C ?= $(PATH_INTERNAL_C)
+OBJ_LIBQB := $(OBJ_C)/libqb
+
 QB_QBX_SRC := $(PATH_INTERNAL_C)/qbx$(TEMP_ID).cpp
 QB_QBX_OBJ := $(patsubst %.cpp,%.o,$(QB_QBX_SRC))
 
@@ -335,55 +342,44 @@ include $(PATH_INTERNAL_C)/parts/os/clipboard/build.mk
 
 .PHONY: all clean
 
-QBLIB_NAME := libqb_make_
+# QB64Rust: libqb.cpp is one object for every program (OpenSpec change libqb-flags-out, design D1), not one per
+# set of six flags (libqb_make_<digits>.o): its rule below takes the DEPENDENCY_ macros out of its command, and the
+# check step libqb-flags-out (tools/libqb/same.py --flags-out) fails if its text depends on them. The flags below
+# still reach qbx.cpp and the objects of libqb/src. The wildcard also cleans the old variants.
+QBLIB_NAME := libqb_make
 
-CLEAN_LIST += $(wildcard $(PATH_INTERNAL_C)/$(QBLIB_NAME)*.o)
+CLEAN_LIST += $(wildcard $(OBJ_C)/$(QBLIB_NAME)*.o)
 
 ifneq ($(filter y,$(DEP_GL)),)
 	CXXFLAGS += -DDEPENDENCY_GL
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
-else
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_SCREENIMAGE) $(DEP_IMAGE_CODEC)),)
 	CXXFLAGS += -DDEPENDENCY_IMAGE_CODEC
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 
 	LICENSE_IN_USE += stb_image nanosvg qoi stb_image_write hqx mmpx sxbr
-else
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_CONSOLE_ONLY)),)
 	CXXFLAGS += -DDEPENDENCY_CONSOLE_ONLY
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
-else
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_SOCKETS)),)
 	CXXFLAGS += -DDEPENDENCY_SOCKETS
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 else
 	CXXFLAGS += -DDEPENDENCY_NO_SOCKETS
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_PRINTER)),)
 	CXXFLAGS += -DDEPENDENCY_PRINTER
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 else
 	CXXFLAGS += -DDEPENDENCY_NO_PRINTER
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_ICON_RC) $(DEP_ICON)),)
 	CXXFLAGS += -DDEPENDENCY_ICON
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 else
 	CXXFLAGS += -DDEPENDENCY_NO_ICON
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_ICON_RC)),)
@@ -394,12 +390,10 @@ endif
 
 ifneq ($(filter y,$(DEP_SCREENIMAGE)),)
 	CXXFLAGS += -DDEPENDENCY_SCREENIMAGE
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
 
 	LICENSE_IN_USE += clip
 else
 	CXXFLAGS += -DDEPENDENCY_NO_SCREENIMAGE
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
 endif
 
 ifneq ($(filter y,$(DEP_FONT)),)
@@ -418,11 +412,9 @@ ifneq ($(filter y,$(DEP_DEVICEINPUT)),)
 		CXXLIBS += -lxinput -ldinput8 -ldxguid -lwbemuuid -loleaut32
 	endif
 
-	QBLIB_NAME := $(addsuffix 1,$(QBLIB_NAME))
-
 	LICENSE_IN_USE += libstem_gamepad
 else
-	QBLIB_NAME := $(addsuffix 0,$(QBLIB_NAME))
+	EXE_LIBS += $(QB_DEVICE_INPUT_STUB_OBJS)
 endif
 
 ifneq ($(filter y,$(DEP_AUDIO_MINIAUDIO)),)
@@ -458,8 +450,13 @@ ifneq ($(filter y,$(DEP_HTTP)),)
 	LICENSE_IN_USE += libcurl
 endif
 
-EXE_LIBS += $(QB_CORE_LIB)
+# QB64Rust: a program without a window links no GLFW (console-without-window).
+ifeq ($(filter y,$(DEP_CONSOLE_ONLY)),)
+	EXE_LIBS += $(QB_CORE_LIB)
+endif
 
+# QB64Rust: kept for a program without a window too, though it links no GLFW, so that its license file stays the
+# one QB64pe writes (the compile suite compares them).
 LICENSE_IN_USE += glfw
 
 ifeq ($(OS),win)
@@ -480,13 +477,14 @@ ifeq ($(OS),win)
 	endif
 endif
 
-# qb64rust's wasm target: no -m32 or -m64, threads everywhere, none of the host's libraries, no icon resource, and
-# the link flags of a program run by Node, or of a window program run in a browser page.
+# QB64Rust: the wasm target's flags (wasm-console D4, wasm-window): no -m32/-m64, -pthread everywhere, no host
+# libraries or icon; a console program links as for Node, a window program as for a page (Emscripten's GLFW,
+# WebGL 2), with WebAssembly's own exceptions and setjmp, so that _LOADIMAGE and FreeType work.
 ifeq ($(WASM),y)
 	CXXFLAGS := $(filter-out -m32 -m64 -no-pie -D_GLFW_%,$(CXXFLAGS)) -pthread -fwasm-exceptions
 	CFLAGS := $(filter-out -m32 -m64 -no-pie,$(CFLAGS)) -pthread -sSUPPORT_LONGJMP=wasm
 	ifneq ($(filter y,$(DEP_CONSOLE_ONLY)),)
-		EXE_LIBS := $(filter-out %/glut-emu.o %/core.a %/clipboard.a,$(EXE_LIBS))
+		EXE_LIBS := $(filter-out %/clipboard.a,$(EXE_LIBS))
 		CXXLIBS := $(CXXLIBS_EXTRA) -pthread -sPTHREAD_POOL_SIZE=4 -sNODERAWFS -sEXIT_RUNTIME -sALLOW_MEMORY_GROWTH -sENVIRONMENT=node -fwasm-exceptions
 	else
 		EXE_LIBS := $(filter-out %/core.a %/clipboard.a,$(EXE_LIBS)) $(GLAD_OBJS)
@@ -499,10 +497,19 @@ ifneq ($(filter y,$(DEP_EMBED)),)
 	EXE_OBJS += $(PATH_INTERNAL_TEMP)/embedded.o
 endif
 
-QBLIB := $(PATH_INTERNAL_C)/$(QBLIB_NAME).o
+QBLIB := $(OBJ_C)/$(QBLIB_NAME).o
 
-$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp
-	$(CXX) $(CXXFLAGS) $< -c -o $@
+# libqb.cpp includes the files of libqb-cpp/ (QB64Rust: libqb.cpp split by subject), so a change to one rebuilds it.
+# It and the x86 emulator share the CPU of x86-emulator.h, so a change to that header rebuilds both.
+# It and the network code share the records of connections.h in the same way, and it and the hardware renderer
+# the state of qb64rust-hardware-rendering.h. It, the display and the hardware renderer share display-frame.h.
+$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h $(PATH_LIBQB)/include/connections.h $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h $(PATH_LIBQB)/include/display-frame.h
+	$(CXX) $(filter-out -DDEPENDENCY_%,$(CXXFLAGS)) $< -c -o $@
+
+$(OBJ_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
+$(OBJ_LIBQB)/src/network.o $(OBJ_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h
+$(OBJ_LIBQB)/src/hardware-rendering.o $(OBJ_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h $(PATH_LIBQB)/include/display-frame.h
+$(OBJ_LIBQB)/src/display.o: $(PATH_LIBQB)/include/display-frame.h
 
 ifeq ($(OS),win)
 CLEAN_LIST += $(ICON_OBJ)
@@ -513,12 +520,22 @@ endif
 # QBLIB has to go first to ensure correct linking
 EXE_OBJS := $(QBLIB) $(EXE_OBJS)
 
+$(OBJ_C)/%.o: $(PATH_INTERNAL_C)/%.cpp
+	$(CXX) $(CXXFLAGS) $< -c -o $@
+
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) $< -c -o $@
 
+# QB64Rust: qbx.cpp compiles CHAIN's call of SHELL only for a program that links shell.o (DEP_SHELL, build.mk).
+# Only qbx.cpp is told: it is compiled for each program, while libqb's objects are built once for every program.
+# Target-specific and not indented: a tab-indented line here would be read as a line of the %.o rule's recipe.
+ifneq ($(filter y,$(DEP_SHELL)),)
+$(QB_QBX_OBJ): QBX_CXXFLAGS += -DDEPENDENCY_SHELL
+endif
+
 # qbx produces thousands of warnings due to passing NULL for every unused parameter
 $(QB_QBX_OBJ): $(QB_QBX_SRC)
-	$(CXX) $(CXXFLAGS) $< -c -o $@
+	$(CXX) $(CXXFLAGS) $(QBX_CXXFLAGS) $< -c -o $@
 
 $(PATH_INTERNAL_TEMP)/embedded.o: $(PATH_INTERNAL_TEMP)/embedded.cpp
 	$(CXX) $(CXXFLAGS) $< -c -o $@

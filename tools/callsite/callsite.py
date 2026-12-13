@@ -115,6 +115,7 @@ class Group:
     """A parenthesised token sequence. `call` is true when a name stands before it."""
 
     def __init__(self, items: list, call: bool) -> None:
+        """Hold the group's items and whether it is a call."""
         self.items = items
         self.call = call
 
@@ -277,12 +278,16 @@ WHOLE_INDEX = re.compile(
 )
 RUN_CONSOLE = ["qbr_diverged(46);", "sub__dest(func__console());", "sub__source(func__console());"]
 CAST_HELPERS = {"qbr_cast_f_i32", "qbr_cast_f_i64", "qbr_cast_f_u64"}
+# Rule 10: a whole line that calls a part of libqb the new compiler split out of a function every program links, and
+# the old compiler's line for it: RANDOMIZE without a seed asks for one in input.cpp, not in libqb.cpp's sub_randomize.
+SPLIT_CALLS = {"sub_randomize_prompt();": "sub_randomize(NULL,0);"}
 
 
 def fix_code(kept: list[str]) -> list[str]:
-    """Rule 9 on a statement's lines (but the _CAST helpers, which `normalise` drops as tokens)."""
+    """Rules 9 and 10 on a statement's lines (but the _CAST helpers, which `normalise` drops as tokens)."""
     out: list[str] = []
     for ln in kept:
+        ln = SPLIT_CALLS.get(ln, ln)
         m = WHOLE_GUARD.match(ln)
         if m:
             ln = m.group(2)
@@ -377,7 +382,9 @@ def cache_key(qb_root: Path, source: bytes, name: str) -> str:
     changes only when one of these does."""
     exe = (qb_root / "qb64pe.exe").stat()
     h = hashlib.sha256()
-    framed(h, b"callsite cache 1", name.encode(), source, f"{exe.st_size} {exe.st_mtime_ns}".encode())
+    framed(
+        h, b"callsite cache 1", name.encode(), source, f"{exe.st_size} {exe.st_mtime_ns}".encode()
+    )
     return h.hexdigest()
 
 
@@ -526,7 +533,9 @@ PAIRS = [
     # Rule 9: the code of the always-on fixes of fixes-switch.
     (
         "PUT #1, , a() (row 7)",
-        ["sub_put(1,NULL,byte_element((uint64)(&(((int32*)(__ARRAY_LONG_A[0]))[0])),4,byte_element_1),0);"],
+        [
+            "sub_put(1,NULL,byte_element((uint64)(&(((int32*)(__ARRAY_LONG_A[0]))[0])),4,byte_element_1),0);"
+        ],
         [
             (
                 "if (!(__ARRAY_LONG_A[2]&1)||(!__ARRAY_LONG_A[0])||(__ARRAY_LONG_A[0]==(ptrszint)nothingvalue))"
@@ -551,8 +560,10 @@ PAIRS = [
     ),
     (
         "PRINT _CAST(INTEGER, d) (row 16)",
-        ["qbs_set(tqbs,qbs_add(qbs_str(*__DOUBLE_D),qbs_new_txt(\" \")));"],
-        ["qbs_set(tqbs,qbs_add(qbs_str((int16)(((int16)(qbr_cast_f_i32(*__DOUBLE_D))))),qbs_new_txt(\" \")));"],
+        ['qbs_set(tqbs,qbs_add(qbs_str(*__DOUBLE_D),qbs_new_txt(" ")));'],
+        [
+            'qbs_set(tqbs,qbs_add(qbs_str((int16)(((int16)(qbr_cast_f_i32(*__DOUBLE_D))))),qbs_new_txt(" ")));'
+        ],
     ),
     (
         "KILL s + CHR$(d)",
@@ -601,12 +612,16 @@ PAIRS = [
     (
         "PUT (1, 2), a",
         [
-            "sub_graphics_put( 1 , 2 ,byte_element((uint64)(&(((int16*)(__ARRAY_INTEGER_A[0]))[0])),"
-            "((2*(__ARRAY_INTEGER_A[2]&1)*__ARRAY_INTEGER_A[5])-(2*(0))),byte_element_9),NULL,NULL,0);"
+            (
+                "sub_graphics_put( 1 , 2 ,byte_element((uint64)(&(((int16*)(__ARRAY_INTEGER_A[0]))[0])),"
+                "((2*(__ARRAY_INTEGER_A[2]&1)*__ARRAY_INTEGER_A[5])-(2*(0))),byte_element_9),NULL,NULL,0);"
+            )
         ],
         [
-            "sub_graphics_put(1,2,byte_element((uint64)(&(((int16*)(__ARRAY_INTEGER_A[0]))[0])),"
-            "((2*(__ARRAY_INTEGER_A[2]&1)*__ARRAY_INTEGER_A[5])-(2*(0))),byte_element_1),NULL,NULL,0);"
+            (
+                "sub_graphics_put(1,2,byte_element((uint64)(&(((int16*)(__ARRAY_INTEGER_A[0]))[0])),"
+                "((2*(__ARRAY_INTEGER_A[2]&1)*__ARRAY_INTEGER_A[5])-(2*(0))),byte_element_1),NULL,NULL,0);"
+            )
         ],
     ),
     (
@@ -728,6 +743,11 @@ def self_test() -> int:
     for other in (["d=func_sec(e);"], ["d=func_coth(f);"]):
         if normalise(other) == normalise(["d=qbr_coth(e);"]):
             failures.append(f"qbr_coth(e) and {other[0]} compare equal")
+    # Rule 10: the split call is the old call, and only as a whole line.
+    if normalise(["sub_randomize_prompt();"]) != normalise(["sub_randomize(NULL,0);"]):
+        failures.append("sub_randomize_prompt() and sub_randomize(NULL,0) compare unequal")
+    if normalise(["sub_randomize_prompt();"]) == normalise(["sub_randomize(NULL,1);"]):
+        failures.append("sub_randomize_prompt() and sub_randomize(NULL,1) compare equal")
     # Rule 8: the scratch folder, from any run, and only at the start of a string literal.
     a = 'sub__loginfo("<tmp>\\\\qb64rust-callsite-ab_1\\\\p.bas", "Main QB64 Code", 4, s);'
     b = 'sub__loginfo("<tmp>\\\\qb64rust-callsite-cd_2\\\\p.bas", "Main QB64 Code", 4, s);'
@@ -874,7 +894,9 @@ def main() -> int:
         qb64rust, digest = run_copy(named)
     except OSError as e:
         # The error's own text names the full path (module docstring: no local path is printed).
-        print(f"could not copy {shown} for the run: {e.strerror or type(e).__name__}", file=sys.stderr)
+        print(
+            f"could not copy {shown} for the run: {e.strerror or type(e).__name__}", file=sys.stderr
+        )
         return 1
     print(header(shown, digest, started), flush=True)
     counts = {"equal": 0, "differ": 0, "not compared": 0}

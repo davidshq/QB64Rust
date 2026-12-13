@@ -5,12 +5,12 @@ The new compiler, `qb64rust`. One crate per pipeline stage, so the layering is e
 
 | Crate | Package | What it holds |
 |---|---|---|
-| `base` | `qb64rust-base` | `FileId`, byte `Span`, `SourceMap` with the line index (CR LF, LF, lone CR), `Diagnostic`, the 100-error cap |
-| `syntax` | `qb64rust-syntax` | Byte lexer, lossless tree (green nodes + cursor; printing it gives back the file byte for byte), parser with one module per statement family (`parser\keywords.rs`: the reserved words; `parser\template.rs`: built-in statements read by their `specialformat` template; `parser\meta.rs`: metacommands, the preprocessor and included files), typed accessors over the tree (`ast.rs`: one wrapper per node kind, every child an `Option` or an iterator), the old compiler's rule for metacommands in comments (`meta.rs`), the preprocessor (`pp.rs`: `$IF`/`$LET` evaluated as the old compiler does); the program's trees (`program.rs`: one `Tree` per file per inclusion, `ParsedProgram`, the `Loader` for included files; a node's `key()` is its tree and offset) |
+| `base` | `qb64rust-base` | `FileId`, byte `Span`, `SourceMap` with the line index (CR LF, LF, lone CR), `Diagnostic`, the 100-error cap; the names and sets of the fixes (`fixes.rs`), the language extensions (`extensions.rs`) and the editions (`edition.rs`); code page 437 (`cp437.rs`) |
+| `syntax` | `qb64rust-syntax` | Byte lexer, lossless tree (green nodes + cursor; printing it gives back the file byte for byte), parser with one module per statement family (`parser\keywords.rs`: the reserved words; `parser\template.rs`: built-in statements read by their `specialformat` template; `parser\meta.rs`: metacommands, the preprocessor and included files), typed accessors over the tree (`ast.rs`: one wrapper per node kind, every child an `Option` or an iterator), the old compiler's rule for metacommands in comments (`meta.rs`), the preprocessor (`pp.rs`: `$IF`/`$LET` evaluated as the old compiler does); the program's trees (`program.rs`: one `Tree` per file per inclusion, `ParsedProgram`, the `Loader` for included files; a node's `key()` is its tree and offset); a file's `$EXTENSIONS` lines (`extensions.rs`) and encoding (`encoding.rs`); the module files a program imports (`modules.rs`, with `parser\module.rs` for `MODULE`, `EXPORT` and `IMPORT`) |
 | `builtins` | `qb64rust-builtins` | The built-in table, generated at build time from `tools\builtins\builtins.json`; the grammar of the `specialformat` templates (`template.rs`, checked for every template by `build.rs`); the names of QB64pe's auto-included files |
-| `sema` | `qb64rust-sema` | Procedure table, scopes (main, procedure, `STATIC`, `SHARED`), variables (a name plus a type), arrays, user types, places (variable, element, member), labels, constants (`CONST`, `consteval.rs`), literal typing, computation types, explicit conversions, by-reference or by-value arguments, integer constant folding; the typed tree; the symbol table (`symbols.rs`: definition and references of every variable, procedure, label and constant, `Symbols::at` for a position, `dump_symbols`) |
+| `sema` | `qb64rust-sema` | Procedure table, scopes (main, procedure, `STATIC`, `SHARED`), variables (a name plus a type), arrays, user types, places (variable, element, member), labels, constants (`CONST`, `consteval.rs`), literal typing, computation types, explicit conversions, by-reference or by-value arguments, integer constant folding; the typed tree; the symbol table (`symbols.rs`: definition and references of every variable, procedure, label and constant, `Symbols::at` for a position, `dump_symbols`); the checks of the language extensions in `check\` (`enums.rs`, `modules.rs`: each module's names, `collections.rs`: a list's or a map's operations) |
 | `ir` | `qb64rust-ir` | The ABI-neutral IR (no libqb names, no C types: procedures, storage classes, places and their store rules, handlers and `RESUME` as statement-level rules; values, places and arguments are `sema`'s typed tree) and its lowering from the typed tree; `validate` checks its structure |
-| `codegen-cpp` | `qb64rust-codegen-cpp` | IR to the fragments `qbx.cpp` includes (`global.txt`, `main0.txt`, ...): `lib.rs` the entry points and the fragment set, one module per concern adding the emitter's methods (`names.rs`: C types, identifiers, labels, literals, `#line`; `coverage.rs`: the counters of `--coverage`; `trace.rs` and `trace_rt.h`: the record calls of `--trace-values` and their run-time part; `debug.rs`: the debug symbol file of `--debug`; `decl.rs`: sizes, declarations, allocation, temporaries; `procs.rs`: procedures, bodies, labels, `retK.txt`; `stmt.rs`: operations and stores; `place.rs`: places; `value.rs`: values and procedure arguments; `builtins.rs`: built-in calls; `owner.rs`: values that own dynamic member arrays; `order.rs`: the order of the parts of one expression or call, the same on every platform, OpenSpec change `eval-order-left-to-right`) |
+| `codegen-cpp` | `qb64rust-codegen-cpp` | IR to the fragments `qbx.cpp` includes (`global.txt`, `main0.txt`, ...): `lib.rs` the entry points and the fragment set, one module per concern adding the emitter's methods (`names.rs`: C types, identifiers, labels, literals, `#line`; `coverage.rs`: the counters of `--coverage`; `trace.rs` and `trace_rt.h`: the record calls of `--trace-values` and their run-time part; `call_trace.rs` and `call_trace_rt.h`: the call stack of a call-trace build; `enums.rs` and `enum_rt.h`: an enum's lookup tables; `collections.rs` and `collections_rt.h`: lists and maps; `debug.rs`: the debug symbol file of `--debug`; `decl.rs`: sizes, declarations, allocation, temporaries; `procs.rs`: procedures, bodies, labels, `retK.txt`; `stmt.rs`: operations and stores; `place.rs`: places; `value.rs`: values and procedure arguments; `builtins.rs`: built-in calls; `owner.rs`: values that own dynamic member arrays; `order.rs`: the order of the parts of one expression or call, the same on every platform, OpenSpec change `eval-order-left-to-right`) |
 | `format` | `qb64rust-format` | The layout of a parsed and checked program, `qb64rust -y` (OpenSpec change `m5b-formatter`; spec `compiler/format`): the line pass with the indent level, labels, `:` and comments (`walk.rs`), the statements by family (`stmt\`: control flow, declarations, I/O, metacommands, SUB calls and built-in statements by their templates), expressions (`expr.rs`, `fixoperationorder$`'s layout and its sign rules), the spelling of keywords (`words.rs`, written by `tools\format\layout_words.py`), built-ins and names as the symbol table's definitions spell them (`fmt.rs`), and the last step, a port of `apply_layout_indent$` (`apply.rs`); the layout settings are `base`'s (`layout.rs`) |
 | `lsp` | `qb64rust-lsp` | The language server (`qb64rust lsp`, OpenSpec change `m2-language-server`): the message loop with debounce, a parse worker and cancellation (`server.rs`), one program's parse with included files from open documents first (`analysis.rs`), the encoding boundary (`encoding.rs`: tables generated from `iconv-lite` by `tools\encodings\gen_tables.js`, UTF-16 columns), `file:` URIs (`uri.rs`), the check (`qb64rust/check`: the whole front end, a function the driver passes to `serve`), formatting of a document or a range (the driver's formatter, passed beside the check as `Hooks`; settings from `initializationOptions.format` and `workspace/didChangeConfiguration`), and the features from the trees alone: diagnostics, document symbols (`symbols.rs`), folding ranges (`folding.rs`), go to definition for procedures and labels (`definition.rs`), include links (`links.rs`), and signature help from the text before the cursor (`signature.rs`) |
 | `dap` | `qb64rust-dap` | The debug adapter (`qb64rust dap`, OpenSpec change `m5-dap-proxy`): a proxy in front of the toolchain's `lldb-dap` that reads the debug symbol file and speaks BASIC; the framing (`wire.rs`), the loop with its `seq` maps and blocking internal requests (`proxy.rs`), the symbol file (`symbols.rs`), `launch` and stop on entry (`launch.rs`), its own breakpoints and the error stop (`breakpoints.rs`, texts in `errors.rs`), BASIC frames and the one thread (`stack.rs`), stepping by BASIC line (`step.rs`), variables read from memory (`vars.rs`, shown by `format.rs`), evaluate, set value, data breakpoints and set next line (`eval.rs`) |
@@ -62,6 +62,7 @@ target\release\qb64rust.exe -x prog.bas -o prog.exe        # compile (needs ..\Q
 target\release\qb64rust.exe -z prog.bas                    # write the C++ fragments only, print their folder (kept)
 target\release\qb64rust.exe --dump typed prog.bas          # tokens | tree | typed | ir | cpp | debug-info
 target\release\qb64rust.exe -x --coverage prog.bas         # count each statement run (QB64RUST_COVERAGE=<file>)
+target\release\qb64rust.exe -x --libqb-coverage prog.bas   # count libqb's code run (LLVM_PROFILE_FILE=<file>; Windows)
 target\release\qb64rust.exe -x --trace-values prog.bas     # record each variable's values (QB64RUST_TRACE=<file>)
 target\release\qb64rust.exe -x --debug prog.bas            # a build for a debugger, with prog.exe.debug.json
 target\release\qb64rust.exe -y prog.bas -o out.bas         # lay the file out as qb64pe -y does (-f:AutoIndent=... etc.)
@@ -102,9 +103,9 @@ Included files (`'$INCLUDE:'file'`) are looked up in the including file's folder
 root: the folder of `qb64rust.exe`, or `--include-root <dir>` (the old compiler's rule; never the working
 directory). The tier-2 runner passes `--include-root tests\upstream\root`.
 
-Building an executable uses this repo's copy of libqb (`libqb\`: QB64pe's `Makefile`, `qbx.cpp` and libqb at the
-reference commit, `libqb\SOURCE.md`; written and checked by `tools\libqb\copy_libqb.py`) with a C++ toolchain. The
-copy: `--libqb-root <dir>`, else the environment variable `QB64RUST_LIBQB_ROOT`, else `libqb\` beside the
+Building an executable uses this repo's libqb (`libqb\`: the `Makefile`, `qbx.cpp` and libqb, derived from
+QB64pe's at the reference commit and edited here, `libqb\SOURCE.md`) with a C++ toolchain. The
+libqb: `--libqb-root <dir>`, else the environment variable `QB64RUST_LIBQB_ROOT`, else `libqb\` beside the
 executable (as the compiler download unpacks it, `MANUAL.md`), else `libqb\` of this repository.
 The toolchain (`driver\src\toolchain.rs`, spec `compiler/toolchain`): `--toolchain-root <dir>`, else
 `QB64RUST_TOOLCHAIN_ROOT`, else the `internal\c\c_compiler` of a QB64pe folder given by `--qb64pe-root` or
@@ -148,6 +149,11 @@ and count (unrun ones included). Statements at one position share an entry; the 
 block (`Stmt::own`) have none. Without the option the C++ is unchanged; with it the fragments differ, so the build
 cache keeps the two builds apart. `--dump cpp --coverage` shows that C++. The records are read by
 `tools\coverage\coverage.py`.
+
+`--libqb-coverage` (`build.rs`, OpenSpec change `libqb-coverage`) builds libqb, the program and the link with
+clang's source-based coverage, Windows only. Its objects go in a build folder of their own, `libqb\build\windows-coverage-<key>\`, so
+the ordinary build's objects are never rebuilt for it. At exit the program writes its counts to the file `LLVM_PROFILE_FILE` names (`%p` in
+the name gives each process a file of its own). The build key differs from an ordinary build's.
 
 `--trace-values` (`codegen-cpp\src\trace.rs`, OpenSpec change `value-trace`) builds a program that records the
 value each store leaves in a variable. An entry is a scalar variable, an array (all its elements together) or a
@@ -249,20 +255,34 @@ catalogue this section held until 2026-10-16, with the code each feature lives i
 | Stages, preprocessor (`$IF`, `$LET`), included files, the build, the build cache | `compiler/pipeline` |
 | Command line, `-f:` settings, warnings, the demand report | `compiler/cli` |
 | The fixes switch: `qb64rust.toml`, `--fixes`, `--fix`, `--list-fixes` | `compiler/fixes` |
+| The extensions switch: `$EXTENSIONS`, the `[extensions]` table, `--list-extensions` | `compiler/extensions` |
+| The editions `qb64pe` and `next`: `[project]` `edition`, `--edition`, `--list-editions` | `compiler/editions` |
+| `qb64rust init`, which writes a folder's `qb64rust.toml` | `compiler/project-init` |
+| UTF-8 source files: `'$ENCODING`, the byte order mark, `qb64rust convert` | `compiler/source-encoding` |
+| Lint warnings and the `[lints]` table | `compiler/lints` |
 | `--debug` builds, the debug symbol file `<exe>.debug.json` | `compiler/debug-info` |
+| Call-trace and value-trace builds | `compiler/call-trace`, `compiler/value-trace` |
+| `--target wasm`, and `qb64rust serve` | `compiler/wasm-target`, `compiler/web-serve` |
 | `-y`, the layout settings, the format oracle | `compiler/format`, `testing/format-oracle` |
 | Console and window, `$CONSOLE`, `$SCREENHIDE`, `$EXEICON`, window built-ins | `language/console-and-window` |
 | Procedures, parameters, `SHARED`, `STATIC`, `COMMON` | `language/procedures` |
 | `ON ERROR`, `RESUME`, `ERROR`, `ERR`, `ERL` | `language/error-handling` |
 | Control flow, `SELECT CASE`, `ON … GOTO`/`GOSUB` | `language/control-flow` |
 | `CONST`, `OPTION _EXPLICIT`, the auto-included constants | `language/constants` |
+| `ENUM` (extension `ENUM`) | `language/enums` |
+| `MODULE`, `EXPORT`, `IMPORT` (extension `MODULES`) | `language/modules` |
+| `LIST OF`, `MAP OF`, `FOR EACH` (extension `COLLECTIONS`) | `language/collections` |
 | Numeric types, operators, literals, conversions | `language/numeric-semantics` |
+| The order in which the parts of an expression, call or statement are evaluated | `language/evaluation-order` |
+| `$CHECKING:OFF` and `$CHECKING:ON` | `language/run-time-checks` |
 | `DEFINT` … `DEFSTR`, `_DEFINE` | `language/default-types` |
 | Arrays, `TYPE`, member arrays, `_DYNAMIC` members, whole-array assignment | `language/arrays-and-types`, `language/unstable-features` |
 | `STRING * n` | `language/fixed-length-strings` |
 | Built-in functions and statements in general | `language/builtin-functions`, `language/builtin-statements` |
 | Files by number; `GET`/`PUT`, `FIELD`; `PRINT USING`; `DATA`/`READ` | `language/file-io`, `language/record-files`, `language/print-using`, `language/data-read` |
 | Screen, images, fonts, mouse | `language/screen-output`, `language/images`, `language/fonts`, `language/mouse` |
+| `_KEYHIT`, `_KEYDOWN`, `_KEYCLEAR`; devices, `STICK`, `STRIG` | `language/keyboard`, `language/device-input` |
+| `_LOGTRACE` … `_LOGERROR`, `_LOGMINLEVEL` | `language/logging` |
 | `SOUND`, `PLAY`, `BEEP`, the sound handles | `language/sound` |
 | `_MEM`; `DEF SEG`, `VARPTR`, `PEEK`/`POKE` | `language/mem-blocks`, `language/conventional-memory` |
 | `$ASSERTS`, `$DEBUG`; checksums, compression, base64 | `language/asserts-and-debug`, `language/data-processing` |
@@ -275,7 +295,8 @@ catalogue this section held until 2026-10-16, with the code each feature lives i
 
 Not listed, as they are not about what the compiler accepts: the VS Code extension's other specs
 (`editor/build-run`, `editor/compiler-diagnostics`, `editor/debug-launch`, `editor/formatting`,
-`editor/language-support`, `editor/new-project`) and the test
+`editor/language-support`, `editor/new-project`, `editor/packaging`, `editor/project-setup`,
+`editor/test-explorer`), the compiler download (`compiler/download`) and the test
 sets' (`testing/…`).
 
 Anything else gets a "not supported yet" error, never wrong code. **Every form the old compiler accepts parses**
@@ -318,7 +339,7 @@ panics on purpose, for the CLI test only.
 | 2 | `python tools\callsite\callsite.py --jobs 8` | The call-site check (`tools\callsite\README.md`): for each program of `tests\callsite`, the libqb call the new compiler writes for one built-in statement or function equals the old compiler's (`-z`, nothing built or run). The old compiler's C++ is kept per program in `target\callsite-cache`: with it filled the 2,650 programs take 32 to 42 s with `--jobs 8` (138 s with one job, 2026-10-31), and the old side of a program it lacks is written one at a time. Needs `qb64pe.exe` in the clone; also in CI. A new plain built-in comes in with a program here |
 | 2, at a merge into `main` | `python tools\diagnostics\old_wording.py`, then after a release build `--check` | The table of the old compiler's wording from recorded rejections, and every note on them equal to the recorded message (`tools\diagnostics\README.md`) |
 
-**When to run what** (`CLAUDE.md` working rule 6): `cargo test -p <crate>` while working; `just quick` before
+**When to run what** (`AGENTS.md` working rule 6): `cargo test -p <crate>` while working; `just quick` before
 handing over files to stage; `just full` in a worktree of the commit, and `just merge` there before a merge into `main`; `just check
 <target>` for one crate, suite, list or program (`tools\check\README.md`: the layers, what stands, the narrowing).
 A step's result stands while its inputs are unchanged, so a run repeats nothing a change did not reach; inside a
@@ -419,4 +440,4 @@ The policy (decided 2026-10-07):
   `thiserror`/`anyhow` (driver errors are messages), per-file test runners (`libtest-mimic`: the harnesses already
   name each failing file and share one run over all inputs).
 - `cargo-deny` comes with the first dependency that is not build- or dev-only (`studies\archive\21` item 7; added with the
-  language server, 2026-10-08); it also enforces working rule 3 of `CLAUDE.md` (no GPL code by way of a crate).
+  language server, 2026-10-08); it also enforces working rule 3 of `AGENTS.md` (no GPL code by way of a crate).

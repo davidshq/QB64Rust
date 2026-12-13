@@ -12,12 +12,12 @@ IMAGE_SRCS := \
 	tiny_webp/tiny_webp.cpp \
 	stb/stb_image.cpp
 
-IMAGE_OBJS := $(patsubst %.cpp,$(PATH_INTERNAL_C)/parts/video/image/%.o,$(IMAGE_SRCS))
+IMAGE_OBJS := $(patsubst %.cpp,$(OBJ_C)/parts/video/image/%.o,$(IMAGE_SRCS))
 
-$(PATH_INTERNAL_C)/parts/video/image/%.o: $(PATH_INTERNAL_C)/parts/video/image/%.cpp
+$(OBJ_C)/parts/video/image/%.o: $(PATH_INTERNAL_C)/parts/video/image/%.cpp
 	$(CXX) -O3 $(CXXFLAGS) -DDEPENDENCY_CONSOLE_ONLY -Wall $< -c -o $@
 
-IMAGE_LIB := $(PATH_INTERNAL_C)/parts/video/image/image.a
+IMAGE_LIB := $(OBJ_C)/parts/video/image/image.a
 
 $(IMAGE_LIB): $(IMAGE_OBJS)
 	$(AR) rcs $@ $(IMAGE_OBJS)

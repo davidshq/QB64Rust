@@ -2,7 +2,7 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-Settings: window
+Settings: window, runtime parts: graphics get put
 Array P(param):I16 passed, dimensions: 1
 Array A:I16 static (0 To 100)
 Array M:I32 static (1 To 10, 1 To 20)

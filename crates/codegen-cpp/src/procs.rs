@@ -151,6 +151,17 @@ impl<'a> Emitter<'a> {
     /// `mainK.txt`, `dataK.txt` and `freeK.txt` of procedure `i`, the K-th program procedure (a library procedure
     /// has none).
     pub(crate) fn procedure(&mut self, i: usize, proc: &'a Proc, k: usize) -> (String, String, String) {
+        // A standard module's procedure is the compiler's, as a built-in is (design D6 of `utf8-strings`): coverage
+        // counts none of its statements, the value trace records none of its values and the call trace pushes no
+        // frame for it, so no record names its file, which no disk holds.
+        if self.standard_files.contains(&proc.file)
+            && (self.trace.is_some() || self.coverage.is_some() || self.call_trace.is_some())
+        {
+            let taken = (self.trace.take(), self.coverage.take(), self.call_trace.take());
+            let out = self.procedure(i, proc, k);
+            (self.trace, self.coverage, self.call_trace) = taken;
+            return out;
+        }
         let (mut data, mut free) = (String::new(), String::new());
         let mine = |s: Storage| match s {
             Storage::Local(q) | Storage::Result(q) => q.0 as usize == i,
@@ -373,13 +384,15 @@ impl<'a> Emitter<'a> {
             // label or the `$CONSOLE:ONLY` switch (design D6 of `m4-builtins-remaining`; its C++ of
             // `verification\v58_e26`): `error_track_line(line,0,NULL);` in the main file, and in an included file
             // the main file's line, the file's line and its name, as `evnt` gets them.
-            if self.p.settings.error_location && !matches!(s.ops[..], [Op::SelectConsole]) {
+            let standard = self.standard_files.contains(&s.span.file);
+            if self.p.settings.error_location && !standard && !matches!(s.ops[..], [Op::SelectConsole]) {
                 count.push(format!(
                     "error_track_line({});",
                     self.track_args(file, s.line, s.include_line)
                 ));
             }
-            if !s.checked {
+            // A statement of a standard module is written alone too, with its index checks.
+            if !s.checked || standard {
                 body.splice(0..0, count);
                 // A `RUN` in a procedure this statement calls, in a CALL or in an expression, unwinds: a statement
                 // below `$CHECKING:OFF` has no event check, so its test stands after it ([`Emitter::unwind_test`]).

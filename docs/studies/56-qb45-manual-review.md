@@ -42,7 +42,7 @@ become a row.
 | 5 | Zero to a negative power: `z ^ m` with z = 0, m = -1 | Error 5, "Illegal function call" | Infinity, printed badly (row 22) | Measured |
 | 6 | `VAL("&HFFFF")` | -1, as the literal `&HFFFF` is | 65535. The literal `&HFFFF` is -1 in both | Measured |
 
-Rows 3 and 4 are values that come from the CPU. `CLAUDE.md` working rule 8 says not to copy such values bit for
+Rows 3 and 4 are values that come from the CPU. `AGENTS.md` working rule 8 says not to copy such values bit for
 bit; they would get a row only.
 
 ### 2.2 Strings

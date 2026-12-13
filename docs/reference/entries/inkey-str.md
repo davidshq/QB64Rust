@@ -22,6 +22,16 @@ A STRING: `""`, one character, or two for a key with no character, the first bei
 With no key waiting `INKEY$` gives `""`.
 <!-- src: language/screen-output "Functions that read the screen and the keyboard"; tests\reference\examples\inkey-str_1 -->
 
+In a program whose strings are UTF-8 ([`$STRINGS`](meta-strings.md)), a typed character comes in one call as its
+UTF-8 bytes, 1 to 4 of them: `é` gives 2 bytes, `東` and `€` 3. Every character the keyboard or an input method
+produces arrives, not only those of code page 437. A key with no character still gives `CHR$(0)` and its
+scancode. So test `ASC(k$) = 0` for such a key, not `LEN(k$) = 2`, which `é` matches too.
+<!-- src: tests\sandbox\utf8_inkey -->
+
+In a program whose strings are code page 437, a typed character code page 437 has comes as its byte, and any other
+is not given at all, as in QB64pe.
+<!-- src: tests\sandbox\screenprint_inkey; read: libqb\internal\c\libqb\src\keyboard.cpp:1444-1476 -->
+
 `INKEY$` is written without parentheses.
 <!-- src: language/screen-output "Functions that read the screen and the keyboard" -->
 

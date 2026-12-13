@@ -1,0 +1,5 @@
+# The topic guides' programs are written for the edition next, as a reader's new project is
+# (tests/guide/README.md). The test runner builds with --no-settings --edition next and reads no settings file;
+# this file is for the transcripts' commands and for the editor.
+[project]
+edition = "next"

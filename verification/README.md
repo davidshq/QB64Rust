@@ -2,10 +2,10 @@
 
 Small programs that measure what the old compiler (`qb64pe.exe` at the reference clone's commit) does, each
 recorded with its output. The facts the families up to `v45` establish are written in `studies\archive\00-synthesis-completed.md` §5, which takes no
-new facts since 2026-10-18 (`CLAUDE.md` working rule 7): a later family's facts are its recorded output, and its
+new facts since 2026-10-18 (`AGENTS.md` working rule 7): a later family's facts are its recorded output, and its
 line here says what it shows. This file
-is the catalogue of the families, moved here from `CLAUDE.md`'s layout table on 2026-10-16 (`studies\archive\30` §2).
-A new family, or new numbers in one, gets a line here, not in `CLAUDE.md`.
+is the catalogue of the families, moved here from `AGENTS.md`'s layout table on 2026-10-16 (`studies\archive\30` §2).
+A new family, or new numbers in one, gets a line here, not in `AGENTS.md`.
 
 The new compiler is compared against these recordings by the same runner (`--suite verification` with
 `qb64rust`); what it is held to, the pass list and the known differences, is in `tests\verification\` (change
@@ -152,7 +152,7 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   every kind of loop (through `IF` and `SELECT`, the innermost loop, in a SUB and a FUNCTION, the tests of `LOOP
   WHILE`/`UNTIL` still run), `v47_b_devices` the device functions, `STICK` and `STRIG` with no game controller (the
   keyboard and the mouse are devices 1 and 2 with libqb's fixed counts; the error 5 cases; nothing that counts
-  controllers, `CLAUDE.md` working rule 8), `v47_c_dot_blanks` blanks around a dot after a plain name (a member
+  controllers, `AGENTS.md` working rule 8), `v47_c_dot_blanks` blanks around a dot after a plain name (a member
   array's element and bounds, a by-reference argument, nested members, plain dotted names), `v47_e01`, `e02` a
   relative `$EXEICON` and `$EMBED` name found under the compiler's folder (each names its file in a `.root`
   sidecar, which the runner puts there for the compile, `tools\legacy_tests\README.md`; the files in
@@ -737,7 +737,8 @@ and the handle left out, a text image's size, its errors; `_COPYIMAGE`'s modes, 
 a hidden window: `SCREEN`'s pages, what a change of mode clears, the color switch, the color flag of the
 function `SCREEN` on a text and a graphics screen, and `LOCATE`'s cursor arguments. `k1`: `_UPRINTWIDTH`,
 `_UPRINTSTRING` and `_UCHARPOS` with each encoding, a byte order mark, invalid text, the clipping width, fonts,
-an image argument, and `_DEST` left on that image after an error.
+an image argument, and `_DEST` after an error with an image argument: QB64pe leaves it on that image, and this
+compiler puts it back (D-095, judged by its `diverged\` output).
 `h1` and `k1` also have a `.linux.out.txt` from QB64pe's Linux build (2026-12-06). In `h1`, a record `PUT`
 through `#1` is not yet in the file when `#9` reads it, so the bytes read are zeros, as on macOS. In `k1`,
 `_UPRINTWIDTH` gives 8 for `"A" + CHR$(&HC3)` as UTF-8 and 16 for an odd number of UTF-16 bytes, where
@@ -899,6 +900,89 @@ block, which ends the program.
   `_BACKGROUNDCOLOR` gives 4; the same after `CLS` (30 for `COLOR 14, 9`) and on the line a scroll clears (87
   for `COLOR 7, 13`). This compiler writes 199 and `_BACKGROUNDCOLOR` gives 12, then 158 after `CLS` and 215
   on the scrolled line. In both, `COLOR 20, 1` gives 148, and with `_BLINK ON` `COLOR 7, 12` gives 71.
+- `v88*`: Unicode strings, stage 1 (2026-12-09, OpenSpec change `utf8-strings`). `a`: what QB64pe does with
+  each new form, alone. `a1`: `$STRINGS:UTF8` on line 1, "Syntax error" at line 1. `a2`: `FOR EACH c IN s$`
+  over a string with no switch line, "Expected FOR name = start TO end" at the loop's line, as `v85_a5`.
+  `a3`: `IMPORT Text` with no `text.bas` anywhere, "Syntax error" at its line, as `v84_a4`. `a4`: a UTF-8
+  file with no `'$ENCODING` line holds `PRINT LEN("日")`; QB64pe reads the bytes as they are and prints ` 3`,
+  then the bytes 230, 151 and 165. QB64Rust passes it, since such a file is code page 437. `a5`: a
+  `$CONSOLE:ONLY` program prints the bytes 0xC3 0xA9; redirected, the recording holds the two bytes and a line
+  end. In a console window whose code page is 437 the same program shows `├⌐`, built by QB64pe or QB64Rust
+  (read from a hidden console's screen buffer on the host, 2026-12-09; the window is not part of the run).
+  `b`: UTF-8 programs, each judged by a reviewed output in `tests\verification\diverged\` (D-094). `b1`: the
+  literals and `DATA` items of a UTF-8 file that declares nothing, in the main file's folder: `LEN("日本")` 6,
+  `LEN("─")` 3 and `ASC` 226, `DATA café, "naïve"` 5 and 6 bytes, and `LEFT$`, `ASC`, `UCASE$`, `CHR$(196)`,
+  `INSTR` and `MID$` counting bytes; `b2`, its twin, writes the same bytes with `CHR$` and QB64pe prints the same.
+  `b3`: an include file declared code page 437 above the `$STRINGS` line: its byte 0xC4 is stored as the 3 bytes
+  of `─`, and its byte 0x03 stays. `b4`: `PRINT #1, "東京"` writes 6 bytes and CR LF, and `LINE INPUT #1` reads
+  the text back. `b5`: `PRINT "é"` in `SCREEN 0` puts the characters 195 and 169 on the screen. `b6`: `PRINT "é"`
+  to a redirected output writes 0xC3 0xA9, as `a5`.
+  `c`: `FOR EACH` over a string's characters, each judged by a reviewed output in `tests\verification\diverged\`
+  (D-094). `c1`: a UTF-8 program loops over `"Zü"` (90, 252), over a copy when the body changes the string,
+  not at all over `""`, once over a FUNCTION's result, and with each of the seven variable types; `EXIT FOR`
+  leaves the variable at that pass's character. `c2` and its twin `c3`, a code page 437 program in a UTF-8
+  file, both give 233 and 9472 for `"é─"`; in `c3` the smiling face is the byte 1, and `CHR$(3)` is 3.
+  `c4`: the table of invalid sequences, each byte of one giving 65533 (cut short, longer than needed, a
+  surrogate, above 1114111, a byte that starts none). `c5`: `$EXTENSIONS:QB64RUST` turns the loop on. `c6`:
+  `COLLECTIONS` alone leaves the strings code page 437, so `LEN("é")` is 1.
+  `d`: the standard module `Text`, each judged by a reviewed output in `tests\verification\diverged\` (D-094,
+  D-085). `d1`: every scenario of spec `library/text` in a UTF-8 program: `Text.Count("Zürich")` 6 where
+  `LEN` is 7, `Left$`, `Mid$` and `Right$` by whole characters, `Char$`, `Code`, `Codes` and `FromCodes$`,
+  `Valid`, and both conversions; each error 5 is raised at the caller's line. `d2`: the same scenarios
+  that name no encoding, in a code page 437 program, where `"é─"` is 2 characters and `Char$(9472)` is
+  the byte 196. `d3`: the byte 0x82 read from a file becomes the 2 bytes of `é`. `d4`: a module's
+  `FUNCTION Left$`, called as `Words.Left$`, while `LEFT$` alone stays the built-in
+  (`verification\v88_inc\words.bas`).
+- `v89*`: Unicode strings on the screen, stages 2 and 3 (2026-12-09, OpenSpec change `utf8-screen`). `a`: the
+  same three characters, `é─ñ`, printed on a screen by a UTF-8 program and by its code page 437 twin, which
+  QB64pe records. `a2`: the twin in `SCREEN 0`, `CHR$(130); CHR$(196); CHR$(164)`: the cursor ends at column
+  4, and `SCREEN()` reads 130, 196 and 164. `a4`: the twin in `SCREEN 12`: the same column and cells, and a
+  weighted sum of each cell's pixels (30675, 7260, 32970).
+  `b1`: a UTF-8 program's `PRINT` in `SCREEN 0`: the cursor moves one column a character, `CHR$(13)` still
+  starts a row, `é─` is stored as 130 and 196, `日本` as 63 and 63, the lone byte 195 as 63, and `☺` as the
+  byte 1, which does not act. `b2`: a code page 437 program's `CHR$(195) + CHR$(169)` still fills two cells,
+  195 and 169. `b3`: in `SCREEN 12`, `日` draws the same pixels as `?`. `b4`: `_PRINTWIDTH` counts
+  characters (1 for `é` and 3 for `日本é` in `SCREEN 0`, 16 for `éé` in `SCREEN 12`), and 79 letters and `é`
+  fill row 1, with `é` at column 80. `b5`: each row of `v88_c4_invalid_bytes` printed in `SCREEN 0`: the
+  cursor's move and the cells equal `Text.Count` and `Text.Utf8ToCp437$` of the same bytes. `b6`: the code page
+  437 side of a full row, which QB64pe records: 79 letters and `CHR$(130)` keep the byte at column 80 with
+  `CSRLIN` 2; 79 letters and the two bytes 195 and 169 move both to row 2.
+  `c1`–`c6`: fonts in `SCREEN 12`; all but `c5` load Windows' `arial.ttf` or `cour.ttf` and are skipped on
+  Linux and macOS. `c1`: with Arial 20, `Ž` moves the cursor by its `_UPRINTWIDTH` (12 pixels) and is not drawn
+  as `?`; the lone byte 195 draws the same pixels as U+FFFD, 15 pixels wide and not `?`. `c2`: `é` with Courier
+  New 16 by `PRINT` and `_PRINTSTRING`; its twin `c3`, which QB64pe records, prints `CHR$(130)`: both give column
+  11 and the same pixels. `c4`: `_PRINTSTRING` of `Žé` with Arial draws 23 pixels, `_PRINTWIDTH("Žé")` and the
+  sum of each. `c5`: `_PRINTSTRING` with the built-in font draws `é` as `PRINT` does and `日` as `?`. `c6`:
+  after `_MAPUNICODE 9731 TO 65`, `PRINT "A"` with Arial still draws `A`. `c7`: the bytes 1, 3 and 127 with
+  Courier New 16 by `PRINT` and `_PRINTSTRING` draw code page 437's symbols; its twin `c8`, which QB64pe
+  records, gives column 31, `_PRINTWIDTH` 30 and the same pixels.
+  `d1`: in a UTF-8 program `_UPRINTWIDTH` and `_UCHARPOS` read UTF-8 with no encoding given (`é` is 8 pixels,
+  16 with encoding 0; `"a" + CHR$(195)` is 16), and `_UPRINTSTRING` with the built-in font draws `日` and U+FFFD
+  as blank cells and `é` as code page 437's `Θ` (byte 233). `d2`: the code page 437 side, which QB64pe records:
+  the bytes 195 and 169 are 16 pixels, and with encoding 8 `"a" + CHR$(195)` is 0 pixels and draws nothing.
+- `v90*`: libqb's own bugs, fixed (2026-12-10). `a1`: `_PRINTSTRING STEP(x, y)` without an image counts from
+  the destination's last point (D-096): 104, 4 after `PSET (100, 0)` and `STEP(4, 4)`, and 30, 60 after
+  `_PRINTSTRING (10, 60)` and `STEP(20, 0)`. QB64pe draws at the offset itself, outside the area measured, so
+  its recording gives -1 -1 for both. The form without `STEP` is unchanged (200, 120).
+  `a2` to `a4` (2026-12-13), each judged by its `diverged\` output. `a2`: `GET` of a string whose length word
+  says 9 in a record of 10 is error 59 and leaves the string as it was (D-099); QB64pe reads one byte past the
+  record, no error, length 9. `a3`: `INPUT` of `&H`, `&O` and `&B` numbers into `_INTEGER64` and `_UNSIGNED
+  _INTEGER64` from its `.stdin` takes up to 64 bits (D-100); QB64pe's limit came from the stack, 44 bits in the
+  recording. `a4`: `PAINT` with a tile of 200 rows in `SCREEN 13` gives the same in both; with 65 rows in `SCREEN
+  1`, row 64 is 3 3 3 3, where QB64pe's array of 64 rows gives 1 1 1 3 (D-098). QB 4.5 raises error 5 for any
+  tile over 64 bytes: `qb45\q45_paint_long_tile` (`DIVERGENCES-QB45.md` Q-068).
+- `v91*`: QuickBASIC 4.5 behaviors that QB64pe lacks, recorded as QB64pe has them (2026-12-11). `a1`:
+  `WIDTH #n, columns` on a file raises error 5 every time, also for a file number that is not open, and
+  `PRINT #` never wraps (`DIVERGENCES-QB45.md` Q-067). QB 4.5 and PDS 7.1 set the line width instead:
+  `qb45\q45_width_file`, the same steps.
+- `v92*`: what a `$CONSOLE:ONLY` program answers through libqb's window code, which it never opens (OpenSpec
+  change `console-without-window`, 2026-12-12). `a1`: `_CAPSLOCK`, `_NUMLOCK` and `_SCROLLLOCK` are 0, and
+  `_TOGGLE` and `ON` change nothing and raise no error. `a2`: after `DEF SEG = 0`, `PEEK(&H417)`, `&H418` and
+  `&H497` are 0, also after `_CAPSLOCK _TOGGLE`. `a3`: `_MOUSEHIDE`, `_MOUSESHOW` with and without a style,
+  `_MOUSEMOVE 1, 1` and `_MOUSECURSOR 0` do nothing and raise no error; `_MOUSEHIDDEN`, `_MOUSEDISABLED` and
+  `_MOUSEINPUT` stay 0. `a4`: `_UPTIME` is under 60 at start, and grows by 0.4 to 2 over `_DELAY 0.5`. `a5`: 100
+  waits of `_DELAY 0.001` take under 0.6 seconds, as QB64pe's start-up sets the Windows timer to 1 ms. `a6`: the
+  thread's DPI awareness is 2, per-monitor, in its version 2. `a5` and `a6` are Windows only.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

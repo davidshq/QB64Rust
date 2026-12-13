@@ -6,25 +6,6 @@
 #    include <windows.h>
 #endif
 
-#ifdef QB64_EMSCRIPTEN
-#    include "glut-emu.h"
-#    include <chrono>
-// qb64rust's wasm target links no glut-emu.cpp: a console program has no window keyboard, so no lock key is set, as
-// OPTIONAL_GLUT answers for _CAPSLOCK, _NUMLOCK and _SCROLLLOCK in a desktop console program.
-bool GLUTEmu_KeyboardIsKeyModifierSet(GLUTEmu_KeyboardKeyModifier) {
-    return false;
-}
-// Nothing is toggled, as glut-emu.cpp does on Linux.
-bool GLUTEmu_KeyboardToggleLockKeyState(GLUTEmu_KeyboardKeyModifier) {
-    return false;
-}
-// _UPTIME: glfwGetTime counts from GLFW's start, near the program's; this counts from the program's load.
-static const auto qb64rust_wasm_start = std::chrono::steady_clock::now();
-double GLUTEmu_TimeGet() {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now() - qb64rust_wasm_start).count();
-}
-#endif
-
 // Most of these are stubs, but we could wire these up to to a library to do something useful in the future
 
 extern void sub__consoletitle(qbs *);
@@ -87,6 +68,11 @@ void window_update_for_frame(int32_t frame_width, int32_t frame_height) {
 void window_update_environment_size() {
     environment__window_width = display_x;
     environment__window_height = display_y;
+}
+
+// QB64Rust: what sub_end's #ifdef DEPENDENCY_CONSOLE_ONLY did (libqb-flags-out, D6).
+void window_end_program_screen() {
+    screen_hide = 1;
 }
 
 void sub__fullscreen(int32_t method, int32_t passed) {

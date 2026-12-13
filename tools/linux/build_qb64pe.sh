@@ -2,7 +2,7 @@
 # Build QB64pe's own compiler on Linux at the reference commit, in a scratch folder (openspec change m7-linux,
 # design D6). The result records the Linux sidecars (run_legacy_tests.py --record --platform linux --qb-root <scratch>).
 #
-# The reference clone is only read (CLAUDE.md working rule 2): it is cloned with `git clone --no-checkout` into the
+# The reference clone is only read (AGENTS.md working rule 2): it is cloned with `git clone --no-checkout` into the
 # scratch folder, which then checks out the commit `libqb/SOURCE.md` names and builds there, as QB64pe's
 # `setup_lnx.sh` does (`make OS=lnx BITS=64 BUILD_QB64=y`). Not QB64pe's Linux release archive: it is not shown
 # equal to the reference commit (m6-toolchain, design D1).

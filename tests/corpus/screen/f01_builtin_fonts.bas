@@ -1,6 +1,6 @@
 ' The built-in fonts and text drawn in graphics (m3-images-fonts-mouse, task 3.2; verification\v31_d_fonts): _FONT
 ' 8, 14 and 16 on the screen and on an image, _FONT, _FONTWIDTH, _FONTHEIGHT and _PRINTWIDTH of each, by handle
-' and of the destination; _PRINTSTRING at a point, after STEP, into an image and after CALL; the three print modes
+' and of the destination; _PRINTSTRING at a point, into an image and after CALL; the three print modes
 ' over a striped box, on the screen and on an image, and _PRINTMODE of each; _MAPUNICODE set and read.
 SCREEN _NEWIMAGE(320, 240, 256)
 DIM v(30) AS LONG
@@ -15,7 +15,9 @@ _FONT 16
 _PRINTSTRING (0, 26), "font 16"
 v(8) = _FONT: v(9) = _FONTWIDTH(8): v(10) = _FONTHEIGHT(14): v(11) = _FONTWIDTH(16)
 PSET (100, 0), 2
-_PRINTSTRING STEP(4, 4), "step"
+' QB64pe drew STEP(4, 4) here at (4, 4), the offset itself, and this screen was recorded so; this compiler
+' counts STEP from the last point (D-096, verification\v90_a1_printstring_step), so the point is given plainly.
+_PRINTSTRING (4, 4), "step"
 CALL _PRINTSTRING((160, 0), "call")
 ' The print modes over stripes: background filled, kept, or the background alone.
 FOR x = 0 TO 300 STEP 4

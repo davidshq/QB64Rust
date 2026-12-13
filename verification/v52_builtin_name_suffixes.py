@@ -83,7 +83,10 @@ def measure(job):
 
 def spurious(line: str) -> bool:
     """A line that a run side by side with other instances may give for any form (measured again)."""
-    return line.endswith(("(not built)", "(timed out)")) or "UNEXPECTED INTERNAL COMPILER ERROR" in line
+    return (
+        line.endswith(("(not built)", "(timed out)"))
+        or "UNEXPECTED INTERNAL COMPILER ERROR" in line
+    )
 
 
 def main():

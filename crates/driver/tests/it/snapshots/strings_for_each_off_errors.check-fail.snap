@@ -1,0 +1,7 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+strings_for_each_off_errors.bas:6:15: error: `s$` is a string: a `FOR EACH` over a string's characters is a language extension, which `$EXTENSIONS:COLLECTIONS` turns on
+strings_for_each_off_errors.bas:8:15: error: `t` is a string: a `FOR EACH` over a string's characters is a language extension, which `$EXTENSIONS:COLLECTIONS` turns on
+strings_for_each_off_errors.bas:10:15: error: `total` is no enum: `FOR EACH` loops over an enum's members

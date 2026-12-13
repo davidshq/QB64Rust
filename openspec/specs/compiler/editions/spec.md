@@ -24,8 +24,9 @@ error that names the file, the line and the known editions, and the program SHAL
 
 ### Requirement: What the next edition turns on
 `edition = "next"` SHALL set these defaults: every fix of spec `compiler/fixes` on, the extensions group
-`QB64RUST` on, the encoding `"utf-8"`, and declared variables on. With declared variables on, the whole program
-SHALL be checked as if its main file began with `OPTION _EXPLICIT`, as `qb64pe -e` checks it.
+`QB64RUST` on, the encoding `"utf-8"`, UTF-8 strings (spec `language/unicode-strings`), and declared variables
+on. With declared variables on, the whole program SHALL be checked as if its main file began with
+`OPTION _EXPLICIT`, as `qb64pe -e` checks it.
 
 #### Scenario: A fix and an extension
 - **WHEN** `qb64rust.toml` holds only `[project]` and `edition = "next"`, and `p.bas` uses an `ENUM` with no
@@ -40,6 +41,11 @@ SHALL be checked as if its main file began with `OPTION _EXPLICIT`, as `qb64pe -
 - **WHEN** the project's edition is `"next"` and `p.bas` includes `lib.bm`, which holds `y = 2` with no `DIM y`
 - **THEN** the compile fails at that line of `lib.bm`
 
+#### Scenario: UTF-8 strings
+- **WHEN** `qb64rust --edition next p.bas` runs with no settings file, and the UTF-8 `p.bas` holds
+  `DIM s AS STRING: s = "é": PRINT LEN(s)`
+- **THEN** the program prints ` 2`
+
 ### Requirement: The qb64pe edition
 `edition = "qb64pe"` SHALL set every fix off, every extension off, the encoding code page 437 and declared
 variables off. A program built so SHALL compile to the same C++ as with no settings file.
@@ -49,9 +55,10 @@ variables off. A program built so SHALL compile to the same C++ as with no setti
 - **THEN** `p.bas` builds, and its C++ is the same as with `--no-settings`
 
 ### Requirement: Settings go over the edition
-The edition SHALL only set defaults. A key of `[fixes]`, `[extensions]` or `encoding` in the same file SHALL go
-over the edition for what it names, as each one's own spec says, and so SHALL a file's `$EXTENSIONS` and
-`'$ENCODING` lines. `explicit = true|false` under `[project]` SHALL set declared variables on or off.
+The edition SHALL only set defaults. A key of `[fixes]`, `[extensions]`, `encoding` or `strings` in the same
+file SHALL go over the edition for what it names, as each one's own spec says, and so SHALL a file's
+`$EXTENSIONS` and `'$ENCODING` lines and the main file's `$STRINGS` line. `explicit = true|false` under
+`[project]` SHALL set declared variables on or off.
 
 #### Scenario: The next edition without one fix
 - **WHEN** the file holds `edition = "next"` under `[project]`, and `[fixes]` with `resume-after-block = false`
@@ -68,6 +75,10 @@ over the edition for what it names, as each one's own spec says, and so SHALL a 
 #### Scenario: A file of an old encoding in a next project
 - **WHEN** the project's edition is `"next"` and `old.bi` holds the line `'$ENCODING:CP437`
 - **THEN** `old.bi` is read as code page 437
+
+#### Scenario: The next edition with code page 437 strings
+- **WHEN** the file holds `edition = "next"` and `strings = "cp437"` under `[project]`
+- **THEN** the program's strings are code page 437
 
 ### Requirement: A bad explicit key
 A value of `explicit` that is not `true` or `false` SHALL be an error that names the file and the line, and the
@@ -101,7 +112,7 @@ exit with status 0.
 #### Scenario: The list
 - **WHEN** `qb64rust --list-editions` runs
 - **THEN** it prints two lines, beginning `next` and `qb64pe`, and the `next` line names the fixes, `QB64RUST`,
-  UTF-8 and declared variables
+  UTF-8 source, UTF-8 strings and declared variables
 
 ### Requirement: The language server uses the edition
 The language server SHALL check a document with the defaults of its project's edition, the same as a build of

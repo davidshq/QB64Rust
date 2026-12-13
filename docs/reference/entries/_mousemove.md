@@ -25,12 +25,12 @@ It moves the machine's real cursor, so it runs only in the sandbox family, in th
 
 The place is checked against the screen: a column and row from 1 to the screen's width and height, or a pixel inside
 the screen.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:188-232 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:167-211 -->
 
 ## Errors
 
 - A place outside the screen raises error 5.
-  <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:188-266 -->
+  <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:167-245 -->
 - `_MOUSEMOVE 10`, with one number, is a compile error.
   <!-- src: language/mouse "Forms of the mouse built-ins"; verification\v31_x17_mousemove_one -->
 

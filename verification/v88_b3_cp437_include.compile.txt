@@ -1,0 +1,5 @@
+
+Syntax error
+Caused by (or after):$ STRINGS
+LINE 2:$STRINGS:UTF8
+exit=1

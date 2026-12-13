@@ -304,6 +304,37 @@ fn definition_across_an_include_named_with_a_backslash() {
     assert_eq!(def_at(&a, 0, "hello"), Some(("lib.bm".into(), 0, 4)));
 }
 
+/// Signature help in a call of a module's procedure, by the module's name and by an alias (spec
+/// `editor/language-server`; OpenSpec change `utf8-strings`, task 5.2): the header in the module's file.
+#[test]
+fn signature_help_of_a_module_call() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(
+        dir.path().join("words.bas"),
+        "$EXTENSIONS:MODULES\nMODULE Words\nEXPORT Pad\nFUNCTION Pad$ (s AS STRING, n AS LONG)\nEND FUNCTION\n",
+    )
+    .unwrap();
+    let main = dir.path().join("main.bas");
+    for (import, before) in [
+        ("Words", "x$ = Words.Pad$(\"a\", "),
+        ("Words AS W", "x$ = W.Pad$(\"a\", "),
+    ] {
+        let text = format!("$EXTENSIONS:MODULES\nIMPORT {import}\n");
+        let a = parse_with(&main, text.as_bytes(), &[], dir.path());
+        let help = qb64rust_lsp::signature::signature_help(Some(&a), before).expect(before);
+        assert_eq!(
+            help.signatures[0].label, "FUNCTION Pad$ (s AS STRING, n AS LONG)",
+            "{before}"
+        );
+        assert_eq!(help.active_parameter, Some(1), "{before}");
+    }
+    // The standard module `Text`, which no folder holds.
+    let a = parse_with(&main, b"$EXTENSIONS:MODULES\nIMPORT Text\n", &[], dir.path());
+    let help = qb64rust_lsp::signature::signature_help(Some(&a), "PRINT Text.Left$(\"ab\", ").expect("Text");
+    assert_eq!(help.signatures[0].label, "FUNCTION Left$ (s AS STRING, n AS LONG)");
+    assert_eq!(help.active_parameter, Some(1));
+}
+
 /// A program's parse loads the module it imports, from an open document before the disk (OpenSpec change `modules`,
 /// design D10); a module file is a program of its own, with no module tree.
 #[test]

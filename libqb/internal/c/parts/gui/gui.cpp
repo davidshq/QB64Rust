@@ -14,11 +14,13 @@
 
 #include "graphics.h"
 #include "gui.h"
+// QB64Rust: the wasm target's BEEP (sub_beep below) waits out its half second with libqb's Sleep.
 #ifdef QB64_EMSCRIPTEN
 #    include "datetime.h"
 #endif
 #include "qbs.h"
 #include "tinyfiledialogs.h"
+// QB64Rust: the wasm target (wasm-window): EM_ASM for the page's dialogs in gui_alert below.
 #ifdef QB64_EMSCRIPTEN
 #    include <emscripten.h>
 #endif
@@ -381,6 +383,8 @@ qbs *func__guiSaveFileDialog(qbs *qbsTitle, qbs *qbsDefaultPathAndFile, qbs *qbs
 
 /// @brief Generates a 'beep' using OS APIs. This does not pull in the audio library.
 void sub_beep() {
+    // QB64Rust: the wasm target: tinyfd_beep calls popen, which Emscripten lacks, and the program stopped. BEEP plays the
+    // 900 Hz sine of half a second that tinyfd plays on the desktop, through the page's Web Audio; under Node it waits.
 #ifdef QB64_EMSCRIPTEN
     MAIN_THREAD_ASYNC_EM_ASM({
         if (typeof window === 'undefined')
@@ -419,6 +423,8 @@ int gui_alert(const char *message, const char *title, const char *type) {
     fprintf(stderr, "\nRuntime error: %s\n", message);
     fflush(stderr);
     gui_modal_guard modalGuard;
+    // QB64Rust: the wasm target (wasm-window): tinyfiledialogs has no browser backend (its console prompt crashed), so libqb's
+    // messages are the page's alert and confirm, run on the page's thread while the program's thread waits.
 #ifdef QB64_EMSCRIPTEN
     return MAIN_THREAD_EM_ASM_INT(
         {

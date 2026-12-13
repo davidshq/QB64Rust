@@ -23,6 +23,11 @@ Pressing and releasing `a` gives 97 and then -97. The codes and their order are 
 same keys.
 <!-- src: language/keyboard "_KEYHIT" -->
 
+A key with no character of its own gives 256 times the code of the second character `INKEY$` gives for it: the up
+arrow key, `CHR$(0) + "H"` in `INKEY$`, gives 18432 (72 * 256) and then -18432; the right arrow key, `"M"`,
+gives 19712. `_KEYDOWN` takes the same codes.
+<!-- src: tests\guide\topics\input-three-ways -->
+
 With nothing waiting `_KEYHIT` is 0.
 <!-- src: language/keyboard "_KEYHIT"; tests\reference\examples\_keyhit_1 -->
 

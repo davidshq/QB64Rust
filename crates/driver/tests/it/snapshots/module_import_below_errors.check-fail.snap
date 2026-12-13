@@ -3,4 +3,4 @@ source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
 module_import_below_errors.bas:5:1: error: `IMPORT` lines stand at the top of the file, before its other statements
-module_import_below_errors.bas:5:1: error: no file `words.bas` for the module `Words`: looked in `.`
+module_import_below_errors.bas:5:1: error: no file `words.bas` for the module `Words`: looked in `.`, and `Words` is no standard module

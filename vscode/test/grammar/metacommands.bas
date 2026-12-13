@@ -12,6 +12,8 @@ REM $STATIC
 '   ^^^^^^^ - comment
 $CONSOLE
 ' <-------- keyword.control.directive.metacommand.qb64rust
+$STRINGS:UTF8
+' <-------- keyword.control.directive.metacommand.qb64rust
 $If WIN Then
 ' <--- keyword.control.directive.metacommand.qb64rust
 ' plain comment

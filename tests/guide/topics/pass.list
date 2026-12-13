@@ -1,0 +1,28 @@
+# The topic guides' programs that the new compiler passes (tests/guide/README.md). Only grows.
+# One topics/<name> per line. Written for the edition next and judged by qb64rust's own recordings; run with:
+# run_legacy_tests.py --suite corpus --corpus-root tests/guide --edition next
+# --list tests/guide/topics/pass.list --qb64 target/release/qb64rust.exe
+topics/bug-assert
+topics/bug-average
+topics/bug-gem-hunt
+topics/bug-stack
+topics/grow-gem-hunt
+topics/grow-parameters
+topics/grow-type
+topics/input-controller
+topics/input-held-keys
+topics/input-layer
+topics/input-mouse
+topics/input-three-ways
+topics/save-binary
+topics/save-damaged
+topics/save-gem-hunt
+topics/save-records
+topics/save-settings
+topics/sound-effects
+topics/sound-music
+topics/sound-play-background
+topics/sprites-gem-hunt
+topics/sprites-layers
+topics/sprites-sheet
+topics/sprites-transparent

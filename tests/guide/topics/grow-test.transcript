@@ -1,0 +1,7 @@
+ok      maze_test.bas:TestLoadFindsThePlayer (0.22 s)
+ok      maze_test.bas:TestAWallStopsThePlayer (0.13 s)
+ok      maze_test.bas:TestAWallAboveStopsThePlayer (0.13 s)
+ok      maze_test.bas:TestTheDoorIsShutWhileGemsAreLeft (0.15 s)
+ok      maze_test.bas:TestAGemIsPickedUp (0.13 s)
+
+5 passed, 0 failed, 0 errors, 0 timed out

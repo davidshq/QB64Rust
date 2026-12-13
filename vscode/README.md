@@ -100,6 +100,7 @@ indent-size = 2          # 1 to 64
 # auto-indent, indent-subs and auto-layout take true or false
 one-statement-per-line = true   # x = 0: y = 0 becomes two lines
 block-if = true                 # IF a THEN x = 1 becomes a block IF
+call-parens = true              # Show 3, 4 becomes Show(3, 4)
 
 [lints]
 unused-label = false     # or all = false, then turn single lints on
@@ -114,11 +115,15 @@ and lines of a `$IF` branch that is not taken are left as they are. Nothing is r
 `auto-layout` is off, or while the program has an error. A rewrite moves statements to new line numbers, so
 `_ERRORLINE` and an error message that names a line give the new number.
 
+`call-parens`, also off by default, writes each call of a SUB with its arguments in parentheses and no `CALL`,
+the form the language extension `CALLPARENS` asks for. It does not turn the extension on; the compiler's manual,
+"The settings file", says how to move a project.
+
 A key in `[format]` overrides the matching `qb64rust.format.*` setting, so everyone who opens the project gets the
 same layout; a key that is not there leaves the setting as it is. This holds for the language server and for
 `qb64rust -y`, not for `qb64pe -y`, which does not read the file. An include file takes the file of its program.
 The lint codes are `used-once`, `unused-procedure`, `unused-label`, `hides-shared`, `unreachable`,
-`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
+`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`, `hides-standard-module`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
 in Problems. A mistake in the file (a misspelled key, a value of the wrong kind) stops Format Document with a message
 that names the file and the line, and shows in Problems on line 1 of the program at the next check.
 
@@ -273,6 +278,10 @@ such request after an edit (about a twentieth of a second on a program of 5,000 
   their files in the workspace folder.
 - **Quick fix** for the error of an extension a file does not turn on, such as `ENUM`: it adds the
   `$EXTENSIONS:ENUM` line at the top of the file.
+- **Modules and lists and maps**, in a file that turns on `MODULES` or `COLLECTIONS`: their lines get colors.
+  Hover, go to definition, find references and rename work across a program and its modules. Completion offers
+  what a module exports after its name and a dot, the modules beside the file after `IMPORT`, and a list's or a
+  map's operations after its name and a dot. A module file opened alone is checked on its own.
 - **Find All References** of a variable, constant, procedure, type, member or label, in every file of the program;
   a FUNCTION's include the assignments to its result.
   Two variables that differ by suffix (`a$`, `a%`), or that are local to different procedures, are kept apart.
@@ -386,6 +395,8 @@ workspaces (folders opened from a remote repository without a local copy, e.g. o
 | `qb64rust.format.indentSubs` | `true` | Indent the body of a `SUB` or `FUNCTION`. |
 | `qb64rust.format.autoLayout` | `true` | Space each statement and spell its keywords and names; off, only the indent changes. |
 | `qb64rust.format.keywordCase` | `"camel"` | Keyword case: `camel` (`Print`, `End If`), `upper` (`PRINT`) or `lower` (`print`). |
+| `qb64rust.format.oneStatementPerLine` | `false` | Put each statement of a line packed with colons on a line of its own (`one-statement-per-line` in `[format]`, above). Not a QB64pe setting. |
+| `qb64rust.format.blockIf` | `false` | Write a single-line `IF` as a block with `END IF` (`block-if` in `[format]`, above). Not a QB64pe setting. |
 
 The encoding default can be changed per language:
 

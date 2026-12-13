@@ -19,8 +19,10 @@ What it does, in order:
    BUILD_CACHE_LIMIT_GB (10 GB), by its prune_build_cache (least recently used first). Before that limit
    existed, one cache reached 154 GB.
 6. target/pass-cache/, the pass cache keyed on the executable: removed (superseded by target/pass-cache-2;
-   OpenSpec change testing-reset). target/pass-cache-2/ and target/check/ stay.
-7. target/claude-*/: the build folders sessions make so as not to lock target/debug (CLAUDE.md, rule 6).
+   OpenSpec change testing-reset). target/pass-cache-2/ and target/check/ stay. Also removed: the copies of
+   libqb's sources that the wasm and coverage builds used, target/wasm/libqb/ and target/libqb-coverage/
+   (their objects now go in libqb/build/: OpenSpec change libqb-build-folder).
+7. target/claude-*/: the build folders sessions make so as not to lock target/debug (AGENTS.md, rule 6).
    One not written to for SESSION_DAYS days is removed, unless a program in it is running.
 8. Any other folder directly under target/ that is not in PROTECTED and not cargo's own: removed when not
    written to for KEEP_DAYS days. These are one-off probes and result folders that nothing reads again.
@@ -37,7 +39,6 @@ it never ran, and target/ reached 84 GB.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import os
 import shutil
 import sys
@@ -50,7 +51,8 @@ TARGET = ROOT / "target"
 KEEP_DAYS = 7
 SESSION_DAYS = 2
 RESULT_PREFIXES = ("legacy-tests", "full-", "t2-", "t-results", "fs-results")
-SUPERSEDED = ("pass-cache",)
+# Paths under target/ that no tool reads any more, removed whatever their age.
+SUPERSEDED = ("pass-cache", "wasm/libqb", "libqb-coverage")
 ROOT_KEEP = {"CACHEDIR.TAG", ".rustc_info.json", ".cargo-lock"}
 EXE = "qb64rust.exe" if os.name == "nt" else "qb64rust"
 SESSION_PREFIX = "claude-"
@@ -72,6 +74,7 @@ PROTECTED = frozenset(
         "legacy-tests",
         "legacy-tests-differential",
         "legacy-tests-guide",
+        "legacy-tests-guide-topics",
         "legacy-tests-reference",
         "legacy-tests-nofold",
         # QB64pe: the copies a run uses, the clone, its build and the roots of the v58 and v70 programs
@@ -105,6 +108,7 @@ AUTO_STAMP = Path("check") / "clean.stamp"
 AUTO_SECONDS = 86400
 
 sys.path.insert(0, str(ROOT / "tools" / "legacy_tests"))
+from digest import file_sha256  # pylint: disable=wrong-import-position,import-error
 
 
 def cache_limit_gb() -> float | None:
@@ -177,13 +181,7 @@ def remove(p: Path, dry: bool) -> int:
 def current_hash(target: Path) -> str | None:
     """The SHA-256 of the release compiler, or None when there is none."""
     exe = target / "release" / EXE
-    if not exe.is_file():
-        return None
-    h = hashlib.sha256()
-    with exe.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+    return file_sha256(exe) if exe.is_file() else None
 
 
 def clean_test_bin(target: Path, dry: bool, out: list[str]) -> int:
@@ -341,7 +339,9 @@ def clean_sessions(target: Path, dry: bool, out: list[str], now: float) -> int:
         freed += got
         n += 1
     running = f", {busy} kept with a program running" if busy else ""
-    out.append(f"session build folders ({SESSION_PREFIX}*) older than {SESSION_DAYS} days: {n} removed{running}")
+    out.append(
+        f"session build folders ({SESSION_PREFIX}*) older than {SESSION_DAYS} days: {n} removed{running}"
+    )
     return freed
 
 
@@ -369,7 +369,9 @@ def clean_unknown(target: Path, dry: bool, out: list[str], now: float) -> int:
 def remove_superseded(target: Path, dry: bool, out: list[str]) -> int:
     """The caches no tool reads any more: target/pass-cache, keyed on the executable (its successor,
     target/pass-cache-2, keys on the build's inputs: design D1 of the OpenSpec change testing-reset). The pass
-    caches in use and target/check/ (tools/check's results) stay."""
+    caches in use and target/check/ (tools/check's results) stay. Also the copies of libqb's sources that the
+    wasm and coverage builds used, target/wasm/libqb and target/libqb-coverage (OpenSpec change
+    libqb-build-folder)."""
     freed = 0
     for name in SUPERSEDED:
         folder = target / name
@@ -423,7 +425,9 @@ def auto(target: Path, now: float | None = None) -> str | None:
     if not target.is_dir():
         return None
     stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.write_text(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)) + "\n", encoding="utf-8")
+    stamp.write_text(
+        time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now)) + "\n", encoding="utf-8"
+    )
     os.utime(stamp, (now, now))
     freed, _ = run(target, dry=False, now=now)
     return f"clean-up of target/ (once a day, tools/clean/clean.py): freed {human(freed)}"
@@ -435,7 +439,9 @@ def main(argv: list[str]) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--dry-run", action="store_true", help="print what would be done")
-    ap.add_argument("--auto", action="store_true", help="do it only if the last clean-up was a day ago or more")
+    ap.add_argument(
+        "--auto", action="store_true", help="do it only if the last clean-up was a day ago or more"
+    )
     ap.add_argument("--target", type=Path, default=TARGET, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
     if a.auto:

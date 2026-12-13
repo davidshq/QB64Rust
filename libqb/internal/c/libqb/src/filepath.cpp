@@ -70,11 +70,7 @@ bool filepath_has_extension(const char *path, const char *extension) {
     ext1 = extension;
     ext2 = filepath_get_extension(path);
 
-#if defined(_MSC_VER) || defined(__DMC__)
-    return _stricmp(ext1, ext2) == 0;
-#else
     return strcasecmp(ext1, ext2) == 0;
-#endif
 }
 
 /// @brief Changes the slashes in a file name / path to make it compatible with the OS

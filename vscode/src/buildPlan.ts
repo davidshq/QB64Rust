@@ -4,7 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import * as config from "./config";
-import { objectsLock, prepareLibqb } from "./compiler/libqbStore";
+import { hasObjects, objectsLock, prepareLibqb } from "./compiler/libqbStore";
 import * as qb64pe from "./compiler/qb64pe";
 import * as qb64rust from "./compiler/qb64rust";
 import { toolchainRoot } from "./compiler/toolchain";
@@ -189,13 +189,5 @@ export async function refuse(reason: string, setting?: string): Promise<void> {
     const choice = await (setting ? vscode.window.showErrorMessage(`QB64: ${reason}`, open) : vscode.window.showErrorMessage(`QB64: ${reason}`));
     if (setting && choice === open) {
         await vscode.commands.executeCommand("workbench.action.openSettings", setting);
-    }
-}
-
-function hasObjects(libqb: string): boolean {
-    try {
-        return fs.readdirSync(path.join(libqb, "internal", "c")).some((n) => n.endsWith(".o"));
-    } catch {
-        return false;
     }
 }

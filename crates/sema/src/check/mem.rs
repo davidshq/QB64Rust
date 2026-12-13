@@ -238,6 +238,7 @@ impl Checker<'_> {
             | ExprKind::Binary { .. }
             | ExprKind::Unary { .. }
             | ExprKind::EnumLookup { .. }
+            | ExprKind::Text { .. }
             | ExprKind::Concat(..)
             | ExprKind::StrCompare { .. }
             | ExprKind::Choice { .. }
@@ -646,6 +647,8 @@ impl Checker<'_> {
             },
         };
         let e = self.expr(node)?;
+        // The code generator calls `qbs_mk_cv.cpp`'s `<t>2string` and `string2<t>` itself.
+        self.settings.runtime_parts.insert(crate::RuntimePart::NumberBytes);
         // A `_BIT` is passed and read as an `_INTEGER64` (`qb64pe.bas` 21243, 21284).
         let held = match ty {
             Ty::Bit { signed: true, .. } => Ty::I64,

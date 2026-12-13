@@ -107,6 +107,9 @@ impl Checker<'_> {
     /// A `PRINT` or `LPRINT` statement: its items, and with a `USING` clause the items before it, the format and
     /// the values after it.
     fn print_like(&mut self, node: Node, to: PrintTo, usings: &[ast::UsingClause], parts: Vec<PrintPart>) -> R<()> {
+        if !usings.is_empty() {
+            self.settings.runtime_parts.insert(crate::RuntimePart::PrintUsing);
+        }
         let split = usings.first().map_or(u32::MAX, |u| u.node().span().start);
         let file = matches!(to, PrintTo::File(_));
         let mut items = Vec::new();
@@ -368,6 +371,8 @@ impl Checker<'_> {
         let semicolon = prompt
             .separator
             .is_some_and(|t| t.kind == qb64rust_syntax::SyntaxKind::Semicolon);
+        // The code generator hands the targets to `qbs_input` (`input.cpp`).
+        self.settings.runtime_parts.insert(crate::RuntimePart::Input);
         Ok(InputSource::Console {
             question: !line && (text.is_none() || semicolon),
             prompt: text,

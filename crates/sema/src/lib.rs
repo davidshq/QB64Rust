@@ -511,6 +511,19 @@ pub fn heap_member(types: &[UserType], t: Ty) -> Option<(String, Ty)> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TypeId(pub u32);
 
+/// What an [`ExprKind::Text`] asks of a string's characters (OpenSpec change `utf8-strings`, design D4). Each
+/// reads the string by the program's string encoding: in a UTF-8 program a character is what the bytes encode, a
+/// byte that is part of no character being one character, U+FFFD; in a code page 437 program each byte is one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TextOp {
+    /// The number of characters of the string, a `LONG`.
+    Count,
+    /// The code point of the character that starts at the byte position `at` (1 for the first byte), a `LONG`.
+    Code,
+    /// The number of bytes of the character that starts at `at`, a `LONG`.
+    Length,
+}
+
 /// What an [`ExprKind::EnumLookup`] asks of an enum's members (spec `language/enums`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum EnumOp {
@@ -1336,6 +1349,9 @@ impl Expr {
             ExprKind::Convert { from, .. }
             | ExprKind::Unary { operand: from, .. }
             | ExprKind::EnumLookup { arg: from, .. } => from.calls_procedure(),
+            ExprKind::Text { text, at, .. } => {
+                text.calls_procedure() || at.as_deref().is_some_and(Expr::calls_procedure)
+            }
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 lhs.calls_procedure() || rhs.calls_procedure()
             }
@@ -1442,6 +1458,14 @@ pub enum ExprKind {
         id: EnumId,
         op: EnumOp,
         arg: Box<Expr>,
+    },
+    /// A question about the characters of the string `text` (OpenSpec change `utf8-strings`, design D4): the
+    /// loop over a string's characters. `at` is the byte position of [`TextOp::Code`] and [`TextOp::Length`], a
+    /// `LONG`; none for [`TextOp::Count`]. Typed `LONG`; raises no error.
+    Text {
+        op: TextOp,
+        text: Box<Expr>,
+        at: Option<Box<Expr>>,
     },
     /// A comparison (`op` is one of the six) of two strings, byte by byte: -1 or 0, typed LONG.
     StrCompare {
@@ -2124,6 +2148,11 @@ pub struct Program {
     /// The platform the program is checked for. `sema` reads one thing from it, the size of a pointer
     /// ([`Program::pointer_bytes`], design D1 of `wasm-pointer-width`); what a platform lacks is `target.rs`.
     pub platform: qb64rust_base::Platform,
+    /// What the program's strings hold (OpenSpec change `utf8-strings`, design D2): the code generator reads it
+    /// for [`ExprKind::Text`].
+    pub strings: qb64rust_base::StringEncoding,
+    /// The helper headers of the standard modules the program imports, by name (design D6 of `utf8-strings`).
+    pub helpers: Vec<&'static str>,
 }
 
 /// A module's name or an alias of it, the symbol [`SymbolKind::Module`] (OpenSpec change `modules`, design D10).
@@ -2314,9 +2343,70 @@ pub enum RuntimePart {
     /// Game controllers, the keyboard and the mouse as devices (`_DEVICES`, `STICK`, `STRIG`, `ON STRIG`; the
     /// old compiler's `DEPENDENCY_DEVICEINPUT`).
     DeviceInput,
+    /// `PRINT USING`'s formatting (`print-using.cpp`), for `PRINT`, `PRINT #` and `LPRINT` with `USING`. The old
+    /// compiler links it into every program; here a program links it only when it uses it, so that a change to it
+    /// leaves the other programs' pass keys as they were.
+    PrintUsing,
+    /// The x86 emulator behind `CALL ABSOLUTE` (`x86-emulator.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is.
+    CallAbsolute,
+    /// `DRAW` (`draw.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Draw,
+    /// Graphics `GET` and `PUT` (`graphics-get-put.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is. File `GET` and `PUT` stay in the code every program links.
+    GraphicsGetPut,
+    /// `_PUTIMAGE` (`putimage.cpp`), linked only when a program has one or uses the printer, whose `_PRINTIMAGE`
+    /// calls it, as [`RuntimePart::PrintUsing`] is.
+    PutImage,
+    /// `_RGB`, `_RGBA`, `_ALPHA`, `_RED`, `_GREEN` and `_BLUE` (`colors.cpp`), linked only when a program has one,
+    /// as [`RuntimePart::PrintUsing`] is. `_RGB32` is inline in `graphics.h` and needs no part.
+    Colors,
+    /// `_MAPTRIANGLE`, `_DEPTHBUFFER` and the HSB color functions (`_HSB32`, `_HUE32`, ...; `graphics.cpp`),
+    /// linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Graphics,
+    /// Copying a whole array or a range of one (`ArrayCopy`; `array-copy.cpp`), linked only when a program has
+    /// one, as [`RuntimePart::PrintUsing`] is.
+    ArrayCopy,
+    /// The bytes of a number as a string and back (`MKI$`, `CVI`, `_MK$`, `_CV`, `MKSMBF$`, ...;
+    /// `qbs_mk_cv.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    NumberBytes,
+    /// `HEX$`, `OCT$` and `_BIN$` (`hexoctbin.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is.
+    HexOctBin,
+    /// `_TOSTR$` (`qbs__tostr.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    ToStr,
+    /// `ENVIRON`, `ENVIRON$` and `_ENVIRONCOUNT` (`environ.cpp`), linked only when a program has one, as
+    /// [`RuntimePart::PrintUsing`] is.
+    Environ,
+    /// `SHELL` and `_SHELLHIDE` (`shell.cpp`), and `CHAIN`, which starts the chained program with `SHELL` on
+    /// Windows (`qbx.cpp`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Shell,
+    /// Console `INPUT` and `LINE INPUT` (`qbs_input`, `input.cpp`), and `RANDOMIZE` without a seed, which asks for
+    /// one (`sub_randomize_prompt`), linked only when a program has one, as [`RuntimePart::PrintUsing`] is.
+    Input,
 }
 
 impl RuntimePart {
+    /// The part of ours that holds a built-in's C entry point (the table's `callname`); `None` for a built-in in
+    /// the code every program links.
+    pub fn of_callname(callname: &str) -> Option<RuntimePart> {
+        match callname {
+            "sub_draw" => Some(RuntimePart::Draw),
+            "sub_graphics_get" | "sub_graphics_put" => Some(RuntimePart::GraphicsGetPut),
+            "sub__putimage" => Some(RuntimePart::PutImage),
+            "func__rgb" | "func__rgba" | "func__alpha" | "func__red" | "func__green" | "func__blue" => {
+                Some(RuntimePart::Colors)
+            }
+            "sub__maptriangle" | "sub__depthbuffer" | "func__hsb32" | "func__hsba32" | "func__hue32"
+            | "func__sat32" | "func__bri32" => Some(RuntimePart::Graphics),
+            "func_mksmbf" | "func_mkdmbf" | "func_cvsmbf" | "func_cvdmbf" => Some(RuntimePart::NumberBytes),
+            "qbs__tostr" => Some(RuntimePart::ToStr),
+            "func_environ" | "sub_environ" | "func__environcount" => Some(RuntimePart::Environ),
+            "func_shell" | "func__shellhide" | "sub_shell" | "sub_shell2" | "sub_shell3" => Some(RuntimePart::Shell),
+            _ => None,
+        }
+    }
+
     /// The part a built-in's `dependency` in the table names; `None` for one no build provides yet.
     pub fn of_dependency(name: &str) -> Option<RuntimePart> {
         match name {

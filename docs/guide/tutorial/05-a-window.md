@@ -32,7 +32,7 @@ _PRINTSTRING (32, 96), "A wall, 32 pixels square."
 END
 ```
 
-The program runs in a window. The test compares the screen it leaves with QB64pe's, after it presses `space`.
+The program runs in a window. The test compares the screen it leaves with QB64pe's, after the steps of its script, `c05-window.keys`.
 <!-- end generated -->
 
 [`LINE`](../../reference/entries/line.md) draws from one corner, `(32, 32)`, to the opposite one, `(63, 63)`.
@@ -107,7 +107,7 @@ _PRINTSTRING (1 * TILE, 3 * TILE), "A wall, a gem and the player."
 END
 ```
 
-The program runs in a window. The test compares the screen it leaves with QB64pe's, after it presses `space`.
+The program runs in a window. The test compares the screen it leaves with QB64pe's, after the steps of its script, `c05-tiles.keys`.
 <!-- end generated -->
 
 ## Try it yourself

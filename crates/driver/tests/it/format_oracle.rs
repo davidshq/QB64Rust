@@ -848,6 +848,50 @@ fn collections_format_to_the_same_cpp() {
     assert!(checked >= 15, "only {checked} programs of lists and maps were found");
 }
 
+/// The programs of Unicode strings and the standard module `Text` (`verification\v88_*.bas` that compile),
+/// formatted with the defaults, compile to the C++ they compiled to before, line numbers masked (task 5.1 of
+/// OpenSpec change `utf8-strings`). QB64pe rejects them, so no recording of the oracle holds them.
+#[test]
+fn utf8_strings_format_to_the_same_cpp() {
+    let dir = repo().join("verification");
+    let root = repo().join("tests/upstream/root");
+    let mut names: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .filter(|p| {
+            let name = p.file_name().unwrap().to_string_lossy();
+            name.starts_with("v88_") && name.ends_with(".bas")
+        })
+        .collect();
+    names.sort();
+    let mut checked = 0;
+    let mut failures = Vec::new();
+    for path in names {
+        let display = path.to_string_lossy().into_owned();
+        let load = |b: Vec<u8>| frontend_with(&display, b, |file| Box::new(FileLoader::new(&root, file, &path)));
+        let fe = load(std::fs::read(&path).unwrap());
+        if fe.has_errors() {
+            continue;
+        }
+        let formatted = load(format_program(&fe, &Settings::default(), true));
+        let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+        if formatted.has_errors() {
+            failures.push(format!(
+                "{name}: the formatted text does not compile: {}",
+                first_error(&formatted)
+            ));
+        } else if cpp_dump(&fe) != cpp_dump(&formatted) {
+            failures.push(format!(
+                "{name}: {}",
+                first_line_changed(&cpp_dump(&fe), &cpp_dump(&formatted))
+            ));
+        }
+        checked += 1;
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(checked >= 15, "only {checked} programs of Unicode strings were found");
+}
+
 /// The rewritten forms measured with the old compiler (spec `testing/format-oracle`, "The rewritten forms measured
 /// with the old compiler"): each packed program `verification\v72_<form>.bas` formatted with both rewrites is the
 /// text of `v72_<form>_r.bas`, and with `BlockIf` alone that of `v72_<form>_b.bas` where there is one. QB64pe prints

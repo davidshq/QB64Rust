@@ -4,6 +4,31 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## 2026-12-13: `80161e090` to `c2b613582` (33 commits)
+
+Read for the merge of branch `utf8-strings`, from `..\QB64pe-latest` pulled that day.
+
+### The runtime (libqb) and the language
+
+| Commit | What it does | Result |
+|---|---|---|
+| `a7b5c6897` | QB64pe's `CONST` evaluator makes `/`, `\` and `MOD` by zero an error ("Division by zero"), also when the divisor only rounds to zero (`10 \ .5`, `10 MOD .5`, `10~&& \ .5`). Before, `1 / 0` gave 0. 16 tests under `tests/compile_tests/const` (pull request 832) | Same here: `1 / 0` in a `CONST` is a compile error since 2026-10-08 (`DIVERGENCES-QB64PE.md` D-007), and `\` and `MOD` round the divisor first (`as_i64` in `crates\sema\src\consteval.rs`), then refuse 0 |
+| `31e2965c4` | Ctrl+Pause in a window gives Ctrl+Break again: GLFW reports it as Pause with the Control modifier, and `GLUT_KEYBOARD_BUTTON_FUNC` now maps that to `QBVK_BREAK` before `TranslateKey` (pull request 836) | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of Ctrl+Break. Our `keyboard.cpp` has the reference's code, which sends Ctrl+Pause through `TranslateKey`; whether our build loses Ctrl+Break is not measured |
+| `ea8152d3a` | ICO and CUR files: the case of a masked 16-bit (565) image in `sg_curico.cpp` lacked its `break`, so it fell into the 24-bit case and decoded again (pull request 835) | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of masked ICO images. Our `sg_curico.cpp` has the same missing `break` |
+| `17354cdab` | `_SNDNEW` takes its frame count as a signed `LONG`, and a count of 0 or less returns 0 instead of trying to make a sound of 2^32 - n frames (pull request 833) | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of `_SNDNEW` |
+| `a7efd97cb`, `700e7bdcd`, `862e04139`, `40b19023e`, `9ab57744e`, `5fb61c387`, `b1c2e5b1f`, `327808ff4`, `2891bd363`, `0bc756e68`, `cd558e732`, `c136af21e` | New versions of the libraries under libqb: miniaudio 0.11.26, curl 8.24.0, stb_vorbis, stb_image and stb_image_write, nanosvg, miniz, clip, the Opal emulator of the RAD player, and WebP read and written by `sg_webp` in place of `tiny_webp`. QB64pe's image test pictures and 20 `.err` files changed with them (pull request 833) | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of the library updates |
+| `92c4b2271`, `84b0d2a1e`, `e3c782503`, `051b7be8d`, `59b991589` | More of the display-scale work: a window keeps its size between monitors of different DPI on Windows, `$RESIZE:STRETCH` and `SMOOTH` are not scaled twice on macOS, sharp bilinear scaling takes its factor from the DPI scale and keeps pixel widths even, and `_DESKTOPWIDTH` and `_DESKTOPHEIGHT` give the primary monitor in 96-DPI units on Windows and its desktop extent on Linux (pull requests 834, 837, 839) | Wanted: `SOMEDAY.md`, the display-scale row; they build on pull request 786, so they are taken with it. `59b991589` stands against D-079, where the window has the screen's size in pixels |
+
+### QB64pe's compiler, IDE, build and tests
+
+| Commit | What it does | Result |
+|---|---|---|
+| `75bc557b4`, `a0d628515` | Automatic updates of `internal/source`, QB64pe's compiler translated to C++ | Not relevant: QB64pe's own build |
+
+10 merge commits change nothing of their own: `c2b613582` (pull request 839), `4ffee9513` (837), `ef5f8be29`
+(836), `39b48b047` (832), `6c1f7411a` (834), `71bf87d8b` (833), and `731f5707b`, `124d6fdee`, `4e4c731f1`,
+`7824789c7` (QB64pe's `main` into the branches of pull requests 839, 832 and 833).
+
 ## 2026-12-09: `c2bf9d357` to `80161e090` (14 commits)
 
 Read for the merge of branch `modules`, from `..\QB64pe-latest` pulled that day.

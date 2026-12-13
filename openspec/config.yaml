@@ -22,12 +22,12 @@ schema: spec-driven
 rules:
   tasks:
     - >-
-      Do not restate the standing rules of CLAUDE.md (no subagents, nothing staged, backslashes through the
+      Do not restate the standing rules of AGENTS.md (no subagents, nothing staged, backslashes through the
       Edit and Write tools, check_repo.py, the test cadence of working rule 6) in the header or in tasks; write
-      at most one line: "Standing rules: CLAUDE.md." Name only what this change does differently.
+      at most one line: "Standing rules: AGENTS.md." Name only what this change does differently.
     - >-
       Record a decision in DECISIONS.md in the task where it happens. A new measured fact is the family's
-      recorded output and its line in verification\README.md (studies\00 section 5 takes no new facts, CLAUDE.md
+      recorded output and its line in verification\README.md (studies\00 section 5 takes no new facts, AGENTS.md
       working rule 7). STATUS.md's "Next" is updated in the closing task; the rest of STATUS.md
       at the merge into main, not per change. The counts of tests\*\README.md are written by tools\legacy_tests\counts.py at the merge into main,
       never by hand, and no "progress" paragraph is added to tests\upstream\README.md.
@@ -37,7 +37,7 @@ rules:
       the build and run instructions, and the test commands.
     - >-
       Name the language reference's pages (docs\reference\entries\, docs\reference\chapters\) that the change
-      makes wrong or that its new words need, in the task that changes the code (CLAUDE.md working rule 16).
+      makes wrong or that its new words need, in the task that changes the code (AGENTS.md working rule 16).
   design:
     - >-
       Say where the code of each decision lives (crate, module, function); since 2026-10-16 this is the only

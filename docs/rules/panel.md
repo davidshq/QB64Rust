@@ -1,6 +1,6 @@
 # Rules: the panel, and how effort is counted
 
-Part of the project rules. `CLAUDE.md` imports this file; the number is its working rule's number.
+Part of the project rules. `AGENTS.md` imports this file; the number is its working rule's number.
 
 4. **The panel, and how effort is counted.**
    - **"The panel"** means a review by these roles: a pragmatic engineer, a QB64 engineer, a compiler/languages

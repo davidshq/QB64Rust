@@ -3,3 +3,13 @@
 line-length = 100
 # Closed reviews, kept as they were (docs/studies/archive).
 extend-exclude = ["docs/studies/archive"]
+
+[lint]
+# Every public module, class, function and method has a docstring (AGENTS.md working rule 21).
+extend-select = ["D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"]
+ignore = [
+    # The tools read `returncode` themselves, or ignore a failure on purpose.
+    "PLW1510",
+    # Long word lists are written as one string and `.split()`, as in verification/v61_members.py.
+    "SIM905",
+]

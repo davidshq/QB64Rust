@@ -6,7 +6,7 @@
 # https://nodejs.org/dist/v24.22.3/SHASUMS256.txt (v24.22.3: LTS "Krypton", a security release of 2026-11-10).
 #
 # The Emscripten SDK of the wasm steps (OpenSpec change wasm-console, design D8) is not downloaded: it is installed by
-# hand with emsdk in ..\emsdk (CLAUDE.md, "Where things live"), and suites.ps1 -Emsdk copies that folder in. Its
+# hand with emsdk in ..\emsdk (AGENTS.md, "Where things live"), and suites.ps1 -Emsdk copies that folder in. Its
 # release must be this one, the driver's EMSDK_RELEASE (crates\driver\src\toolchain.rs).
 @{
     Emsdk = @{

@@ -1,6 +1,6 @@
 # Rules: writing style
 
-Part of the project rules. `CLAUDE.md` imports this file; the numbers are its working rules' numbers.
+Part of the project rules. `AGENTS.md` imports this file; the numbers are its working rules' numbers.
 
 9. **American English spelling in new text** (user, 2026-10-28): "license", "behavior", "color", "-ize". This
     covers new prose, comments, identifiers, messages and file names, and any line already being edited for

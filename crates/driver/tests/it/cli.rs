@@ -137,6 +137,239 @@ fn a_build_changes_nothing_git_sees() {
     assert_eq!(before, (status(&clone, "."), status(&repo, "libqb")));
 }
 
+/// The symbol file a build of `source` keeps (`prog.exe.qb64rust\temp\program.exe.sym`), built with `make` and
+/// `--keep-build`, not from the build cache.
+#[cfg(windows)]
+fn kept_symbols(name: &str, source: &str) -> Vec<u8> {
+    let d = scratch(name);
+    std::fs::write(d.join("prog.bas"), source).unwrap();
+    let o = run(
+        compiler().current_dir(&d).env_remove("QB64RUST_BUILD_CACHE").args([
+            "-q",
+            "--keep-build",
+            "prog.bas",
+            "-o",
+            "prog.exe",
+        ]),
+        None,
+        COMPILER_LIMIT,
+        "compiler",
+    );
+    assert!(o.status.success(), "{}", stdout(&o));
+    std::fs::read(d.join("prog.exe.qb64rust/temp/program.exe.sym")).unwrap()
+}
+
+/// Whether the symbol file `sym` names a GLFW function.
+#[cfg(windows)]
+fn names_glfw(sym: &[u8]) -> bool {
+    sym.windows(4).any(|w| w == b"glfw")
+}
+
+/// A program without a window links neither `glut-emu.o` nor GLFW (spec `compiler/pipeline`, scenario "A console
+/// program's link"; OpenSpec change `console-without-window`, design D6).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_console_program_links_no_glfw() {
+    let sym = kept_symbols("console-link", "$CONSOLE:ONLY\nPRINT \"hi\"\n");
+    assert!(!names_glfw(&sym), "a console program's symbols name GLFW");
+}
+
+/// A window program still links `glut-emu.o` and GLFW (spec `compiler/pipeline`, scenario "A window program's
+/// link").
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_window_program_links_glfw() {
+    let sym = kept_symbols("window-link", "PRINT \"hi\"\nSYSTEM\n");
+    assert!(names_glfw(&sym), "a window program's symbols name no GLFW function");
+}
+
+/// Whether the symbol file `sym` holds `name`.
+#[cfg(windows)]
+fn names(sym: &[u8], name: &str) -> bool {
+    sym.windows(name.len()).any(|w| w == name.as_bytes())
+}
+
+/// A program without `LPRINT`, `_PRINTIMAGE`, `_SCREENIMAGE` and `_ICON` links the printer's stub
+/// (`printimage-stub.o`) and neither the printer code nor the screen image and icon objects (spec
+/// `compiler/pipeline`, scenarios "LPRINT without a printer part" and "Parts reached only from a program's own
+/// words"; OpenSpec change `libqb-flags-out`, design D4).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_program_without_the_words_links_no_printer_screen_image_or_icon() {
+    let sym = kept_symbols("no-printer-link", "PRINT \"hi\"\nSYSTEM\n");
+    assert!(names(&sym, "sub__printimage"), "the printer's stub is not linked");
+    assert!(!names(&sym, "GetDefaultPrinterA"), "the printer code is linked");
+    assert!(!names(&sym, "func__screenimage"), "the screen image object is linked");
+    assert!(!names(&sym, "sub__icon"), "the icon object is linked");
+}
+
+/// A program with `LPRINT`, `_SCREENIMAGE` and `_ICON` links the printer code and the screen image and icon
+/// objects: the counterpart of the test above, which shows its symbol names are the right ones.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_program_with_the_words_links_the_printer_screen_image_and_icon() {
+    let source = "IF 0 THEN LPRINT \"x\"\nIF 0 THEN i& = _SCREENIMAGE\nIF 0 THEN _ICON\nSYSTEM\n";
+    let sym = kept_symbols("printer-link", source);
+    assert!(names(&sym, "GetDefaultPrinterA"), "the printer code is not linked");
+    assert!(
+        names(&sym, "func__screenimage"),
+        "the screen image object is not linked"
+    );
+    assert!(names(&sym, "sub__icon"), "the icon object is not linked");
+}
+
+/// The `internal/c` of the copy's folder of objects for an ordinary desktop build (OpenSpec change
+/// `libqb-build-folder`): not a wasm or coverage build's, and the newest that holds `libqb_make.o`, if an earlier
+/// toolchain left another.
+fn desktop_objects(libqb: &Path) -> PathBuf {
+    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    std::fs::read_dir(libqb.join(qb64rust_driver::build::BUILD_FOLDER))
+        .expect("the copy's build folder")
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            !name.starts_with("wasm-") && !name.contains("-coverage-")
+        })
+        .map(|e| e.path().join("internal").join("c"))
+        .filter(|c| c.join("libqb_make.o").is_file())
+        .max_by_key(|c| modified(&c.join("libqb_make.o")))
+        .expect("a folder of objects with libqb.cpp's object")
+}
+
+/// A console program and then a window program with every feature that once named a variant of `libqb.cpp`'s object
+/// take the same object, `libqb_make.o`, and the second build does not compile it again (spec `compiler/pipeline`,
+/// scenario "Two programs with different features"; OpenSpec change `libqb-flags-out`, design D1). The object is in
+/// the copy's folder of objects for Windows (`desktop_objects`).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn programs_with_different_features_take_one_libqb_object() {
+    let libqb = qb64rust_driver::build::find_libqb(None).expect("the copy of libqb");
+    let modified = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    kept_symbols("one-object-console", "$CONSOLE:ONLY\nPRINT \"hi\"\n");
+    let object = desktop_objects(&libqb).join("libqb_make.o");
+    let built = || modified(&object).expect("libqb.cpp's object");
+    let first = built();
+    let source = "IF 0 THEN LPRINT \"x\"\nIF 0 THEN i& = _SCREENIMAGE\nIF 0 THEN _ICON\nd& = _DEVICES\nSYSTEM\n\
+                  SUB _GL\nEND SUB\n";
+    let sym = kept_symbols("one-object-window", source);
+    assert!(
+        names(&sym, "GetDefaultPrinterA"),
+        "the window program does not link the printer code"
+    );
+    assert!(
+        names(&sym, "QB64_GAMEPAD_INIT"),
+        "the window program does not link the game controller"
+    );
+    assert_eq!(built(), first, "the second build compiled libqb.cpp again");
+}
+
+/// The files under `dir`, relative to it with `/`, sorted.
+fn files_under(dir: &Path) -> Vec<String> {
+    fn walk(base: &Path, dir: &Path, out: &mut Vec<String>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(base, &p, out);
+            } else {
+                out.push(p.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(dir, dir, &mut out);
+    out.sort();
+    out
+}
+
+/// A copy of libqb with no objects in `dir`: this repo's `libqb` without its `build` folder and without any
+/// `.o`, `.a` or `.tmp` file.
+fn fresh_libqb_copy(dir: &Path) -> PathBuf {
+    /// Copies `from` into `to`, leaving out what builds write: `.o`, `.a` and `.tmp` files.
+    fn copy_sources(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for e in std::fs::read_dir(from).unwrap() {
+            let e = e.unwrap();
+            let path = e.path();
+            if e.file_type().unwrap().is_dir() {
+                copy_sources(&path, &to.join(e.file_name()));
+            } else if !matches!(path.extension().and_then(|x| x.to_str()), Some("o" | "a" | "tmp")) {
+                std::fs::copy(&path, to.join(e.file_name())).unwrap();
+            }
+        }
+    }
+    // Not `git ls-files`: the Linux copy of the tree (tools/linux/sync.sh) has no `.git`.
+    let libqb = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libqb");
+    let copy = dir.join("libqb");
+    for e in std::fs::read_dir(&libqb).unwrap() {
+        let e = e.unwrap();
+        let name = e.file_name();
+        if name == qb64rust_driver::build::BUILD_FOLDER {
+            continue;
+        }
+        if e.file_type().unwrap().is_dir() {
+            copy_sources(&e.path(), &copy.join(&name));
+        } else {
+            std::fs::create_dir_all(&copy).unwrap();
+            std::fs::copy(e.path(), copy.join(&name)).unwrap();
+        }
+    }
+    copy
+}
+
+/// A build writes nothing among the sources of the copy of libqb: on a copy with no objects, a `$CONSOLE:ONLY`
+/// program and a window program that names the parts only some programs link (HTTP, the audio extras, the image
+/// decoders, FreeType, the game controller, the clipboard, zlib) leave the copy's `internal` folder as it was, and
+/// their objects are in a folder of the copy's `build` folder (spec `compiler/pipeline`, "Nothing written among the
+/// sources"; OpenSpec change `libqb-build-folder`). The programs are built, never run: nothing opens a connection.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_build_writes_nothing_among_the_sources() {
+    let d = scratch("nothing-among-sources");
+    let libqb = fresh_libqb_copy(&d);
+    let internal = libqb.join("internal");
+    let before = files_under(&internal);
+    let root = libqb.to_str().unwrap();
+    let programs = [
+        ("console.bas", "$CONSOLE:ONLY\nPRINT \"hi\"\n"),
+        (
+            "parts.bas",
+            "h& = _OPENCLIENT(\"HTTP:http://no-such-host.invalid/\")\ns& = _SNDOPEN(\"x.mid\")\n\
+             i& = _LOADIMAGE(\"x.png\")\nf& = _LOADFONT(\"x.ttf\", 16)\nd& = _DEVICES\nc$ = _CLIPBOARD$\n\
+             z$ = _INFLATE$(_DEFLATE$(\"x\"))\n",
+        ),
+    ];
+    for (name, source) in programs {
+        std::fs::write(d.join(name), source).unwrap();
+        let o = qb64rust_build(&d, &["-q", "--libqb-root", root, "-x", name]);
+        assert!(o.status.success(), "{name}: {}", stdout(&o));
+    }
+    assert_eq!(files_under(&internal), before, "a build wrote among the copy's sources");
+    let objects: Vec<String> = files_under(&libqb.join("build"))
+        .into_iter()
+        .filter(|f| f.ends_with(".o") || f.ends_with(".a"))
+        .collect();
+    // On Windows libqb builds curl into `libcurl.a`; elsewhere it links the system's curl, and only its own
+    // HTTP code is built.
+    let http = if cfg!(windows) {
+        "/internal/c/parts/network/http/libcurl.a"
+    } else {
+        "/internal/c/libqb/src/qb_http.o"
+    };
+    for part in [
+        "/internal/c/libqb_make.o",
+        http,
+        "/internal/c/parts/audio/audio.a",
+        "/internal/c/parts/video/font/freetype/freetype.a",
+    ] {
+        assert!(objects.iter().any(|f| f.ends_with(part)), "no {part} in {objects:?}");
+    }
+}
+
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn compile_suites_settings() {
@@ -243,6 +476,29 @@ fn debug_build_is_cached_apart() {
     // `editor/debug-adapter`, "A debug build can be debugged after its objects are gone").
     assert_eq!(build(true), !cfg!(target_os = "macos"), "a second debug build");
     assert!(build(false), "the plain build's entry is kept");
+}
+
+/// With a build cache, a build after `strings = "utf-8"` is added to the settings file is no hit for the first
+/// build's entry, though the program's C++ is the same (spec `language/unicode-strings`, "The key changed").
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_strings_key_is_in_the_build_cache_key() {
+    let d = scratch("strings-cache");
+    std::fs::write(d.join("p.bas"), SLICE_PROGRAM).unwrap();
+    let cache = d.join("cache");
+    let build = || {
+        let mut cmd = compiler();
+        cmd.current_dir(&d)
+            .env("QB64RUST_BUILD_CACHE", &cache)
+            .args(["-x", "p.bas", "-o", "p.exe"]);
+        let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o).contains("the same build is in")
+    };
+    assert!(!build(), "the first build");
+    assert!(build(), "the same build again");
+    std::fs::write(d.join("qb64rust.toml"), "[project]\nstrings = \"utf-8\"\n").unwrap();
+    assert!(!build(), "the key changed");
 }
 
 /// A build is deterministic (`DECISIONS.md` 2026-10-27): the same program built twice with no cache is the same bytes,
@@ -764,6 +1020,126 @@ fn collection_program_other_builds() {
     let mut lines = vec!["QBMAIN colls.bas:7:1".to_string(), "QBMAIN colls.bas:7:13".to_string()];
     lines.extend((8..=13).map(|l| format!("QBMAIN colls.bas:{l}:1")));
     assert_eq!(stops(&out), lines, "{out}");
+}
+
+/// The program of a UTF-8 program's `FOR EACH` over a string and of the standard module `Text`.
+const UTF8_STRINGS_PROGRAM: &str = "$STRINGS:UTF8\n$EXTENSIONS:COLLECTIONS, MODULES\n$CONSOLE:ONLY\nIMPORT Text\n\
+                                    DIM c AS LONG, n AS LONG\ns$ = \"a\u{e9}\"\nFOR EACH c IN s$\n    n = n + c\nNEXT\n\
+                                    PRINT n; Text.Count(s$); Text.Code(Text.Right$(s$, 1))\nPRINT Twice(s$)\nSYSTEM\n\
+                                    FUNCTION Twice (x AS STRING)\n    Twice = LEN(Text.Left$(x, 1)) * 2\nEND FUNCTION\n";
+
+/// A UTF-8 program with a `FOR EACH` over a string and calls of the standard module `Text` in the other builds
+/// (task 5.3 of `utf8-strings`, design D8). The loop is the list loop: statements over hidden variables, which
+/// have no trace entry. `Text` is the compiler's, as a built-in is: no coverage count, trace entry or call-trace
+/// frame of its own, and no record names its file. An error in it stops at the caller's line. A debug build steps
+/// over a `Text` call.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn utf8_strings_program_other_builds() {
+    let d = scratch("utf8-strings-builds");
+    std::fs::write(d.join("p.bas"), UTF8_STRINGS_PROGRAM).unwrap();
+    let exe = d.join("p.exe");
+    let want = " 330  2  233 \n 2 \n";
+    let counts = d.join("c.txt");
+    let build = |args: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(args);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{args:?}: {}", stdout(&o));
+    };
+    build(&["--coverage"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64RUST_COVERAGE", &counts),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), want);
+    let record = text(&std::fs::read(&counts).unwrap()).replace("\r\n", "\n");
+    let files: Vec<&str> = record.lines().filter(|l| l.starts_with("file\t")).collect();
+    assert_eq!(files.len(), 1, "{record}");
+    assert!(files[0].ends_with("\tp.bas"), "{record}");
+    for line in ["0\t8\t5\t2\t", "0\t14\t5\t1\tLEN"] {
+        assert!(record.lines().any(|l| l == line), "{line:?} in {record}");
+    }
+    assert!(!record.lines().any(|l| l.starts_with("1\t")), "{record}");
+    build(&["--trace-values"]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, want);
+    assert_eq!(
+        trace_entry(&record, "C", "LONG", "-"),
+        ["2 0 2 0 97 233", "1 0:7 97", "1 0:7 233"]
+    );
+    assert!(!record.contains("Text.") && !record.contains("text.bas"), "{record}");
+    // An error in `Text`, with the call stack.
+    std::fs::write(
+        d.join("p.bas"),
+        UTF8_STRINGS_PROGRAM.replace("Text.Left$(x, 1)", "Text.Left$(x, -1)"),
+    )
+    .unwrap();
+    build(&["--call-trace"]);
+    let r = run(
+        unattended(&exe).current_dir(&d).env("QB64PE_NOPROMPT", "continue"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    let err = text(&r.stderr).replace("\r\n", "\n");
+    assert!(
+        err.contains("Call stack:\n  FUNCTION Twice (p.bas:14)\n  Main module (p.bas:11)\n"),
+        "{err}"
+    );
+    let exe = debug_build(&d, "utf8", UTF8_STRINGS_PROGRAM);
+    let mut commands = vec!["breakpoint set -f utf8.bas -l 7", "run"];
+    commands.extend(["next"; 8]);
+    let out = support::lldb(&exe, &commands);
+    // The loop's first `next` goes to the `NEXT` line's test, then each of the two characters stops on lines 7
+    // (its code point stored), 8 and 9, and the loop's end on line 7 (its hidden copy released).
+    let lines = [7, 9, 7, 8, 9, 7, 8, 9, 7].map(|l| format!("QBMAIN utf8.bas:{l}:1"));
+    assert_eq!(stops(&out), lines, "{out}");
+}
+
+/// The UTF-8 program with `Text` built for the wasm target and run by Node (task 5.3 of `utf8-strings`, design D8)
+/// prints what the desktop build prints. Needs the Emscripten SDK; without it the test says so and passes.
+#[test]
+#[ignore = "builds with the Emscripten SDK (QB64RUST_EMSDK_ROOT) and the C++ toolchain"]
+fn utf8_strings_program_on_the_wasm_target() {
+    let sdk = match qb64rust_driver::toolchain::find_emsdk(None) {
+        Ok(sdk) => sdk,
+        Err(why) => {
+            eprintln!("skipped: no Emscripten SDK ({why})");
+            return;
+        }
+    };
+    let d = scratch("utf8-strings-wasm");
+    std::fs::write(d.join("p.bas"), UTF8_STRINGS_PROGRAM).unwrap();
+    let o = qb64rust_build(&d, &["-q", "-x", "--target", "wasm", "p.bas", "-o", "p.js"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let mut node = Command::new(&sdk.node);
+    node.current_dir(&d).arg(d.join("p.js"));
+    let r = run(&mut node, None, PROGRAM_LIMIT, "node");
+    assert_eq!(stdout(&r).replace("\r\n", "\n"), " 330  2  233 \n 2 \n");
+    assert_eq!(r.status.code(), Some(0));
+}
+
+/// The debug symbol file of a program that imports `Text` lists the program's procedures and not the module's
+/// (design D6 of `utf8-strings`): the debug adapter steps out of a function it does not list, as out of libqb, so a
+/// step into `Text.Count` goes on to the program's next line. Only the symbol file, so no clone is needed.
+#[test]
+fn debug_info_leaves_out_a_standard_module() {
+    let d = scratch("utf8-debug-info");
+    std::fs::write(d.join("p.bas"), UTF8_STRINGS_PROGRAM).unwrap();
+    let o = qb64rust(&d, &["--dump", "debug-info", "p.bas"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let json: serde_json::Value = serde_json::from_str(&stdout(&o)).expect("JSON");
+    let names: Vec<&str> = json["procedures"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["c_name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["FUNC_TWICE"]);
 }
 
 /// A module program built for the wasm target and run by Node (task 3.8 of `modules`, design D12) prints what the
@@ -1292,27 +1668,125 @@ fn generate_cpp_only() {
     assert!(!d.join(default_exe("p")).exists());
 }
 
-/// `--print-build-inputs` (design D1 of `testing-reset`): the program's half of the build's key as the last line, 32
-/// hex digits, the same for the same program and another for another; `uncached` for a program whose executable holds
-/// its build time; never an executable. The test runner's pass cache reads that last line
-/// (`tools/legacy_tests/run_legacy_tests.py`, `build_inputs`): a change of the format turns the cache off unseen.
+/// `--print-build-inputs` (design D1 of `testing-reset`, D6 of `own-libqb`): the program's half of the build's key
+/// and then the libqb half as the last two lines, 32 hex digits each; the program's half the same for the same
+/// program and another for another; `uncached` alone for a program whose executable holds its build time; never an
+/// executable. The test runner's pass cache reads those two lines (`tools/legacy_tests/run_legacy_tests.py`,
+/// `build_inputs`): a change of the format turns the cache off unseen.
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn print_build_inputs() {
     let d = scratch("inputs");
-    let key = |src: &str| {
+    let keys = |src: &str| {
         std::fs::write(d.join("p.bas"), src).unwrap();
         let o = qb64rust(&d, &["--print-build-inputs", "p.bas"]);
         assert!(o.status.success(), "{}", stdout(&o));
         assert!(!d.join(default_exe("p")).exists());
+        let out = stdout(&o);
+        let lines: Vec<&str> = out.lines().collect();
+        lines[lines.len().saturating_sub(2)..].join(" ")
+    };
+    let first = keys(SLICE_PROGRAM);
+    for key in first.split(' ') {
+        assert_eq!(key.len(), 32, "{first}");
+        assert!(key.bytes().all(|b| b.is_ascii_hexdigit()), "{first}");
+    }
+    assert_eq!(first, keys(SLICE_PROGRAM));
+    let other = keys("$CONSOLE:ONLY\nPRINT 2\nEND\n");
+    assert_ne!(first.split(' ').next(), other.split(' ').next());
+    std::fs::write(d.join("p.bas"), "$CONSOLE:ONLY\nPRINT _COMPILEDATE$\nEND\n").unwrap();
+    let o = qb64rust(&d, &["--print-build-inputs", "p.bas"]);
+    assert_eq!(stdout(&o).lines().last(), Some("uncached"), "{}", stdout(&o));
+}
+
+/// The libqb half of `--print-build-inputs` follows the bytes of the libqb objects a program links, of the headers its
+/// `qbx.cpp` includes and of the makefiles, not libqb's sources (design D6 of `own-libqb`). A small libqb of the test's
+/// own, with the `Makefile` variables the driver reads, built with the clone's toolchain: a comment in `libqb.cpp`
+/// leaves the key; a changed constant there, a comment in a header `qbx.cpp` includes, one in `qbx.cpp` itself and a
+/// changed `Makefile` change it; a changed audio source changes the key of a program that plays sound only.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn print_build_inputs_follows_the_compiled_libqb() {
+    let d = scratch("libqb-inputs");
+    let libqb = d.join("libqb");
+    let c = libqb.join("internal").join("c");
+    let files = [
+        (
+            "Makefile",
+            "ifeq ($(OS),win)\nSHELL := cmd\nendif\n\
+             CXXFLAGS := $(CXXFLAGS_EXTRA)\n\
+             QBLIB := internal/c/libqb_make_$(if $(DEP_AUDIO_MINIAUDIO),1,0).o\n\
+             EXE_LIBS := internal/c/libqb/src/a.o\n\
+             ifeq ($(DEP_AUDIO_MINIAUDIO),y)\nEXE_LIBS += internal/c/parts/audio/audio.a\nendif\n\
+             internal/c/libqb_make_%.o: internal/c/libqb.cpp\n\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\
+             %.o: %.cpp\n\t$(CXX) $(CXXFLAGS) -c $< -o $@\n\
+             internal/c/parts/audio/audio.a: internal/c/parts/audio/audio.o\n\t$(AR) rcs $@ $<\n",
+        ),
+        (
+            "internal/c/qbx.cpp",
+            "#include \"common.h\"\nint main() { return f(); }\n",
+        ),
+        ("internal/c/common.h", "int f();\n"),
+        ("internal/c/libqb.cpp", "int f() { return 1; }\n"),
+        ("internal/c/libqb/src/a.cpp", "int a() { return 2; }\n"),
+        ("internal/c/parts/audio/audio.cpp", "int s() { return 3; }\n"),
+    ];
+    for (name, text) in files {
+        let p = libqb.join(name);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    let root = libqb.to_str().unwrap().to_string();
+    let key = |name: &str, src: &str| {
+        std::fs::write(d.join(name), src).unwrap();
+        let o = qb64rust(&d, &["--print-build-inputs", "--libqb-root", &root, name]);
+        assert!(o.status.success(), "{}", stdout(&o));
         stdout(&o).lines().last().unwrap_or_default().to_string()
     };
-    let first = key(SLICE_PROGRAM);
-    assert_eq!(first.len(), 32, "{first}");
-    assert!(first.bytes().all(|b| b.is_ascii_hexdigit()), "{first}");
-    assert_eq!(first, key(SLICE_PROGRAM));
-    assert_ne!(first, key("$CONSOLE:ONLY\nPRINT 2\nEND\n"));
-    assert_eq!(key("$CONSOLE:ONLY\nPRINT _COMPILEDATE$\nEND\n"), "uncached");
+    let keys = || {
+        (
+            key("plain.bas", "$CONSOLE:ONLY\nPRINT 1\nEND\n"),
+            key("sound.bas", "$CONSOLE:ONLY\nSOUND 440, 1\nEND\n"),
+        )
+    };
+    // mingw32-make compares times in whole seconds: a source written in the second its object was built looks older.
+    let later = || std::thread::sleep(std::time::Duration::from_millis(1100));
+    let write = |name: &str, text: &str| {
+        later();
+        std::fs::write(libqb.join(name), text).unwrap();
+    };
+    let append = |name: &str, text: &str| {
+        later();
+        let p = libqb.join(name);
+        let mut all = std::fs::read(&p).unwrap();
+        all.extend_from_slice(text.as_bytes());
+        std::fs::write(&p, all).unwrap();
+    };
+    let first = keys();
+    assert_eq!(first.0.len(), 32, "{first:?}");
+    assert_ne!(first.0, first.1, "the sound program links the audio archive");
+    assert!(c.join("parts/audio/audio.a").is_file());
+    append("internal/c/libqb.cpp", "// a comment\n");
+    assert_eq!(keys(), first, "a comment leaves every object the same");
+    write("internal/c/libqb.cpp", "int f() { return 7; }\n// a comment\n");
+    let constant = keys();
+    assert!(constant.0 != first.0 && constant.1 != first.1, "a changed constant");
+    append("internal/c/common.h", "// a comment\n");
+    let header = keys();
+    assert!(
+        header.0 != constant.0 && header.1 != constant.1,
+        "a header qbx.cpp includes"
+    );
+    append("internal/c/qbx.cpp", "// a comment\n");
+    let qbx = keys();
+    assert!(qbx.0 != header.0 && qbx.1 != header.1, "qbx.cpp itself");
+    append("Makefile", "# a comment\n");
+    let makefile = keys();
+    assert!(makefile.0 != qbx.0 && makefile.1 != qbx.1, "the Makefile");
+    write("internal/c/parts/audio/audio.cpp", "int s() { return 4; }\n");
+    let audio = keys();
+    assert_eq!(audio.0, makefile.0, "the plain program links no audio");
+    assert_ne!(audio.1, makefile.1, "the sound program does");
 }
 
 #[test]
@@ -1540,8 +2014,9 @@ fn qb64pe_e() {
     assert!(d.join("laid_out.bas").exists());
 }
 
-/// `-p` removes the libqb objects builds wrote in the copy of libqb, then goes on with the rest of the command line;
-/// alone it does only that (spec `compiler/cli`, scenario "qb64pe's -p"). A scratch copy stands for the copy.
+/// `-p` removes the copy's build folder, with its two folders of objects, and the objects an earlier version wrote
+/// under `internal/c`, then goes on with the rest of the command line; alone it does only that (spec `compiler/cli`,
+/// scenario "qb64pe's -p"). A scratch copy stands for the copy.
 #[test]
 fn qb64pe_p() {
     let d = scratch("p");
@@ -1552,14 +2027,21 @@ fn qb64pe_p() {
     // `qbx.cpp` is what makes a folder a copy of libqb.
     let source = c.join("qbx.cpp");
     let stamp = libqb.join("objects.stamp");
+    let build = libqb.join("build");
     let root = libqb.to_str().unwrap();
     std::fs::write(&object, b"x").unwrap();
     std::fs::write(&source, b"x").unwrap();
     std::fs::write(&stamp, b"x").unwrap();
+    for key in ["windows-0123", "wasm-4567"] {
+        let src = build.join(key).join("internal").join("c").join("libqb").join("src");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("qbs.o"), b"x").unwrap();
+        std::fs::write(build.join(key).join("objects.stamp"), b"x").unwrap();
+    }
     let o = qb64rust(&d, &["-p", "--libqb-root", root]);
     assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
     assert!(stdout(&o).contains("removed the built libqb objects"), "{}", stdout(&o));
-    assert!(!object.exists() && !stamp.exists() && source.exists());
+    assert!(!object.exists() && !stamp.exists() && !build.exists() && source.exists());
     // With a file: the purge, then the compile; `-q` prints nothing of the purge.
     std::fs::write(&object, b"x").unwrap();
     std::fs::write(d.join("p.bas"), "PRINT 1\n").unwrap();
@@ -2821,6 +3303,30 @@ fn screen_state_prompt_that_never_comes() {
     );
 }
 
+/// Spec `testing/screen-state`, scenario "A state after the program's next read" (OpenSpec change `guide-topics`):
+/// the program works for 0.3 s after the key before it draws its box, and announces nothing. The `read` step waits
+/// for the program's next read of its input after it took the key, so the `state` after it holds the box.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn screen_state_read_after_a_key() {
+    let d = scratch("read");
+    let exe = build_with_screen_state(
+        &d,
+        "SCREEN 13\nDO: k$ = INKEY$: LOOP WHILE k$ = \"\"\nt# = TIMER: DO: LOOP WHILE TIMER - t# < .3\n\
+         LINE (0, 0)-(9, 9), 4, BF\nDO: k$ = INKEY$: LOOP WHILE k$ = \"\"\nSYSTEM\n",
+    );
+    let run = run_screen_state(&d, &exe, Some("text x\nread\nstate\ntext y\n"), None);
+    assert_eq!(run.status.code(), Some(0), "{}", stdout(&run));
+    let text = std::fs::read(d.join("state.txt")).unwrap();
+    let second = text.windows(15).rposition(|w| w == b"screen-state 1\n").unwrap();
+    assert!(second > 0, "two states: {}", text.escape_ascii());
+    assert!(
+        text[..second].windows(10).any(|w| w == b"p 04*10 00"),
+        "the box in the state of `state`: {}",
+        text.escape_ascii()
+    );
+}
+
 /// Spec `testing/screen-state`, scenario "A wait no rule answers" (design D4 of `cws-whole-game`): during `play until
 /// 14:M` the program waits at place 9, for which the keys file has no rule; the run ends with exit code 125 and a
 /// last line in the state file that names the place and the line of the `play until`. The wait at place 7 before it
@@ -3046,6 +3552,134 @@ fn only_used_embedded_files_are_built_in() {
     assert!(!d.join("p.exe.qb64rust/temp/embedded.cpp").exists());
     let ran = run(unattended(&exe).current_dir(&d), None, PROGRAM_LIMIT, "program");
     assert_eq!(stdout(&ran).replace("\r\n", "\n"), "none\n");
+}
+
+/// Each part of libqb that a program links only when it uses it (`OWN_PARTS`) holds exactly the built-ins whose
+/// C entry point asks for it: every built-in of the table whose callname the part's object defines maps to that
+/// part (`RuntimePart::of_callname`), and every callname that maps to a part is defined in its object. Otherwise a
+/// program using only that built-in would not link. One program asks for every part, so that `make` builds each
+/// part's object; it is built, not run. The object of each flag is read from `build.mk`.
+#[test]
+fn own_parts_hold_the_builtins_that_ask_for_them() {
+    use qb64rust_driver::build::OWN_PARTS;
+    let d = scratch("own-parts");
+    std::fs::write(
+        d.join("p.bas"),
+        "$CONSOLE:ONLY\nDIM a(0) AS INTEGER, b(0) AS INTEGER\nIF 0 THEN CALL ABSOLUTE(0)\n\
+         IF 0 THEN PRINT USING \"#\"; 0\nIF 0 THEN DRAW \"\"\nIF 0 THEN GET (0, 0)-(0, 0), a()\nIF 0 THEN _PUTIMAGE\n\
+         IF 0 THEN c~& = _RGB(0, 0, 0)\nIF 0 THEN c~& = _HSB32(0, 0, 0)\nIF 0 THEN _ARRAYCOPY a() TO b()\n\
+         IF 0 THEN s$ = MKI$(0)\nIF 0 THEN s$ = HEX$(a(0))\nIF 0 THEN s$ = _TOSTR$(0)\n\
+         IF 0 THEN s$ = ENVIRON$(\"A\")\nIF 0 THEN SHELL \"\"\nIF 0 THEN INPUT s$\nSYSTEM\n",
+    )
+    .unwrap();
+    // The program asks for every part and no other, so that each object read below is this build's, not one an
+    // earlier build left behind.
+    let o = qb64rust(&d, &["p.bas", "--dump", "ir"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let dump = stdout(&o);
+    let parts = dump
+        .lines()
+        .find_map(|l| l.split_once("runtime parts: ").map(|(_, p)| p.split(", ").count()))
+        .unwrap_or(0);
+    assert_eq!(
+        parts,
+        OWN_PARTS.len(),
+        "the program's parts: {}",
+        dump.lines().next().unwrap_or("")
+    );
+    let exe = d.join(default_exe("p"));
+    let o = qb64rust_build(&d, &["-q", "-c", "p.bas", "-o", exe.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let src = support::repo().join("libqb/internal/c/libqb");
+    #[expect(clippy::disallowed_methods, reason = "a makefile of this repo, read as text")]
+    let mk = std::fs::read_to_string(src.join("build.mk")).unwrap();
+    let lines: Vec<&str> = mk.lines().collect();
+    let nm = support::toolchain("nm.exe");
+    let built = desktop_objects(&support::repo().join("libqb"));
+    let mut objects = Vec::new();
+    for (part, flag) in OWN_PARTS {
+        let name = flag.trim_end_matches("=y");
+        let var = format!("$({name})");
+        // The object is named on the line that tests the flag or on the next one.
+        let object = lines
+            .iter()
+            .position(|l| l.contains(&var))
+            .and_then(|i| {
+                lines[i..(i + 2).min(lines.len())].iter().find_map(|l| {
+                    let at = l.find("/src/")? + "/src/".len();
+                    let len = l[at..].find(".o")?;
+                    Some(l[at..at + len].to_string())
+                })
+            })
+            .unwrap_or_else(|| panic!("no object of {name} in build.mk"));
+        let path = built.join("libqb").join("src").join(format!("{object}.o"));
+        let out = run(
+            Command::new(&nm).args(["-C", "-g", "--defined-only"]).arg(&path),
+            None,
+            COMPILER_LIMIT,
+            "nm",
+        );
+        assert!(out.status.success(), "nm {}: {}", path.display(), stdout(&out));
+        // `<address> <type> <name>(<parameters>)`: the name before its parameters and template arguments.
+        let names: std::collections::BTreeSet<String> = stdout(&out)
+            .lines()
+            .filter_map(|l| l.splitn(3, ' ').nth(2))
+            .map(|n| n.split(['(', '<']).next().unwrap_or(n).trim().to_string())
+            .collect();
+        objects.push((part, object, names));
+    }
+    for b in qb64rust_builtins::BUILTINS {
+        let mapped = qb64rust_ir::RuntimePart::of_callname(b.callname);
+        for (part, object, names) in &objects {
+            if names.contains(b.callname) {
+                assert_eq!(mapped, Some(*part), "`{}` ({}) is in {object}.o", b.name, b.callname);
+            }
+            if mapped == Some(*part) {
+                assert!(
+                    names.contains(b.callname),
+                    "`{}` ({}) is not in {object}.o",
+                    b.name,
+                    b.callname
+                );
+            }
+        }
+    }
+}
+
+/// `CHAIN` starts the chained program with `SHELL` on Windows, which `qbx.cpp` compiles only when the `Makefile`
+/// passes `DEPENDENCY_SHELL` (spec `compiler/pipeline`, scenario "SHELL and console INPUT"). Without the define
+/// `sub_chain` would compile to nothing, and `CHAIN` would return without running anything: the kept `qbx.o` must
+/// call `sub_shell`.
+#[test]
+#[cfg(windows)]
+fn chain_compiles_its_shell_call() {
+    let d = scratch("chain-shell");
+    std::fs::write(d.join("p.bas"), "$CONSOLE:ONLY\nIF 0 THEN CHAIN \"x\"\nSYSTEM\n").unwrap();
+    // Not from the build cache, which would leave no `qbx.o` in the kept build folder.
+    let o = run(
+        compiler().current_dir(&d).env_remove("QB64RUST_BUILD_CACHE").args([
+            "-q",
+            "-x",
+            "p.bas",
+            "-o",
+            "p.exe",
+            "--keep-build",
+        ]),
+        None,
+        COMPILER_LIMIT,
+        "compiler",
+    );
+    assert!(o.status.success(), "{}", stdout(&o));
+    let out = run(
+        Command::new(support::toolchain("nm.exe"))
+            .args(["-C", "-u"])
+            .arg(d.join("p.exe.qb64rust/c/qbx.o")),
+        None,
+        COMPILER_LIMIT,
+        "nm",
+    );
+    assert!(out.status.success(), "{}", stdout(&out));
+    assert!(stdout(&out).contains("sub_shell("), "qbx.o does not call sub_shell");
 }
 
 /// Spec `language/console-and-window`, "Errors of $EXEICON", scenario "A missing file": an error at the line for
@@ -4643,6 +5277,105 @@ fn chained_power_warning() {
     assert!(exe.is_file());
 }
 
+/// The lint `hides-standard-module` (spec `compiler/lints`, "A file that hides a standard module"; OpenSpec change
+/// `utf8-strings`): "A project's own text.bas" gives one warning at `Text` in the main file, and "A named file"
+/// none. "In a module": a module that imports `Text` the same way gets one too. The C++ only, so no clone is
+/// needed.
+#[test]
+fn hides_standard_module_lint() {
+    let d = scratch("hides-standard");
+    let on = "$CONSOLE:ONLY\n$EXTENSIONS:MODULES\n";
+    std::fs::write(d.join("text.bas"), "$EXTENSIONS:MODULES\nMODULE Text\n").unwrap();
+    std::fs::write(d.join("main.bas"), format!("{on}IMPORT Text\nSYSTEM\n")).unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "main.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert_eq!(
+        stdout(&o).lines().filter(|l| l.contains("warning")).collect::<Vec<_>>(),
+        [
+            "main.bas:3:8: warning: `Text` is the file `text.bas`, so the standard module `Text` is not used: name \
+          the file with `FROM` to say it is meant"
+        ],
+        "{}",
+        stdout(&o)
+    );
+    // Its code (spec `compiler/lints`, "Codes").
+    let o = qb64rust(&d, &["--report", "warnings", "main.bas"]);
+    assert!(
+        stdout(&o)
+            .lines()
+            .any(|l| l.split_whitespace().eq(["1", "1", "hides-standard-module"])),
+        "{}",
+        stdout(&o)
+    );
+
+    std::fs::create_dir(d.join("lib")).unwrap();
+    std::fs::rename(d.join("text.bas"), d.join("lib").join("text.bas")).unwrap();
+    std::fs::write(
+        d.join("named.bas"),
+        format!("{on}IMPORT Text FROM \"lib/text.bas\"\nSYSTEM\n"),
+    )
+    .unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "named.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert!(!stdout(&o).contains("warning"), "{}", stdout(&o));
+
+    // "In a module": `Words` imports `Text` with no file and finds `lib\text.bas` beside it, a warning in
+    // `words.bas` though it is not the file being compiled.
+    std::fs::write(
+        d.join("lib").join("words.bas"),
+        "$EXTENSIONS:MODULES\nMODULE Words\nIMPORT Text\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.join("user.bas"),
+        format!("{on}IMPORT Words FROM \"lib/words.bas\"\nSYSTEM\n"),
+    )
+    .unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "user.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    let out = stdout(&o);
+    let warnings: Vec<_> = out.lines().filter(|l| l.contains("warning")).collect();
+    assert_eq!(warnings.len(), 1, "{out}");
+    assert!(
+        warnings[0].contains("words.bas:3:8: warning: `Text` is the file "),
+        "{out}"
+    );
+}
+
+/// The lint `chr-above-127` (spec `compiler/lints`, "CHR$ of a byte above 127 in a UTF-8 program"; OpenSpec change
+/// `utf8-strings`): "A box line from an old include file" at line 4 of `box.bi`, "A constant by name", and none
+/// for "A value known only at run time" or in "A code page 437 program". The C++ only, so no clone is needed.
+#[test]
+fn chr_above_127_lint() {
+    let d = scratch("chr-above-127");
+    std::fs::write(
+        d.join("box.bi"),
+        "' box lines\nDIM bar AS STRING\n' a bar\nbar$ = STRING$(10, CHR$(196))\n",
+    )
+    .unwrap();
+    let program = "$CONSOLE:ONLY\n'$INCLUDE:'box.bi'\nCONST BLOCK = 219\nPRINT CHR$(BLOCK); CHR$(n); bar$\nSYSTEM\n";
+    std::fs::write(d.join("utf8.bas"), format!("$STRINGS:UTF8\n{program}")).unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "utf8.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    let out = stdout(&o);
+    let warnings: Vec<&str> = out.lines().filter(|l| l.contains("warning: `CHR$")).collect();
+    assert_eq!(
+        warnings,
+        [
+            "utf8.bas:5:7: warning: `CHR$(219)` is one byte, which is no character by itself in a UTF-8 string: in \
+             code page 437 it is `█`, U+2588, which `Text.Char$(9608)` gives",
+            "box.bi:4:20: warning: `CHR$(196)` is one byte, which is no character by itself in a UTF-8 string: in \
+             code page 437 it is `─`, U+2500, which `Text.Char$(9472)` gives",
+        ],
+        "{}",
+        stdout(&o)
+    );
+    std::fs::write(d.join("cp437.bas"), program).unwrap();
+    let o = qb64rust(&d, &["-w", "-z", "cp437.bas"]);
+    assert_eq!(o.status.code(), Some(0), "{}", stdout(&o));
+    assert!(!stdout(&o).contains("CHR$"), "{}", stdout(&o));
+}
+
 /// No warning for a parenthesised chain, with `-w` (the constants delta's scenario "Parenthesised chain"); the C++
 /// only, so no clone is needed.
 #[test]
@@ -6040,6 +6773,8 @@ fn report_warnings_counts_by_code() {
          0      0  never-set\n       \
          0      0  single-fraction\n       \
          0      0  sets-clock\n       \
+         0      0  chr-above-127\n       \
+         0      0  hides-standard-module\n       \
          0      0  unused-variable\n       \
          0      0  empty-select\n       \
          0      0  duplicate-const\n       \

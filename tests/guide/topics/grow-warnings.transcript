@@ -1,0 +1,4 @@
+settings from qb64rust.toml
+leftover.bas:138:10: warning: FUNCTION `CanWalk` is never called
+building leftover.exe
+leftover.exe

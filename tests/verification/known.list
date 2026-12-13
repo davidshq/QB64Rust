@@ -15,8 +15,6 @@ v45_x48	bug: "name already in use" of a SUB named as a $COLOR constant is report
 v56_a5_type_string_member	D-037
 v39_a_handles	varies: _SNDGETPOS and _SNDLEN of a raw sound depend on the sound device's sample rate (.1249886602163315 recorded at 44100, .125 at 48000 here, the old build's too; as v39_b_new_mem); and 9.'s _SNDPLAYING after _SNDPLAY depends on how long the program has run, since _SNDLIMIT's 1 is a time on the sound engine's clock (SOMEDAY.md, QB64pe behaviors to review)
 v46_a_play_v0	varies: PLAY(0) read while the background queue drains (line 193: 41 recorded, 40 here alone and with --jobs; the old build's gives 40 or 41)
-v32_d33_free_zero_size	D-050
-v63_c2_memnew_zero_two	D-050
 v66_a02_varseg_dynamic_owner	not supported yet
 v66_a04_varptrs_dynamic_owner	not supported yet
 v66_a06_varseg_mem	not supported yet

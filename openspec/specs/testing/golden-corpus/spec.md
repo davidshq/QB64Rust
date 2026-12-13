@@ -17,7 +17,7 @@ SHALL have a `SOURCE.md` naming where its programs came from, the source commit 
 
 #### Scenario: Program from QB64Fresh
 - **WHEN** a reader opens `tests/corpus/runtime_comparison/SOURCE.md`
-- **THEN** it names QB64Fresh's `tests/runtime_comparison/` at commit `85e6df8`, the MIT licence, `CLAUDE.md`
+- **THEN** it names QB64Fresh's `tests/runtime_comparison/` at commit `85e6df8`, the MIT licence, `AGENTS.md`
   working rule 3, and the files that were not copied
 
 #### Scenario: Programs are unchanged copies
@@ -84,7 +84,7 @@ comparing and before recording.
 
 ### Requirement: Recorded files hold no local data
 Recorded `.output` and `.err` files SHALL contain no absolute local paths, user names or host names
-(`CLAUDE.md` rule 2), and SHALL be stored byte-exact by git (`-text` in `.gitattributes`).
+(`AGENTS.md` rule 2), and SHALL be stored byte-exact by git (`-text` in `.gitattributes`).
 
 #### Scenario: Machine-dependent value
 - **WHEN** `212_environ_dollar` prints the length of `PATH`, which differs between machines
@@ -252,12 +252,36 @@ time. With one job the order SHALL NOT change.
 
 ### Requirement: The pass cache of the corpus suite
 With `--pass-cache`, a corpus program that passed before SHALL not be built or run again while the C++ the
-compiler writes for it, libqb's sources and edits, the C++ toolchain, the runner, its source, its expected files,
+compiler writes for it, the compiled libqb it links, the C++ toolchain, the runner, its source, its expected files,
 its sidecars and its `.files` folder are all unchanged; the executable's bytes SHALL NOT be part of the key.
 
 #### Scenario: Unchanged C++
 - **WHEN** a slice program passed with `--pass-cache` and the compiler is rebuilt without changing its C++
 - **THEN** the program is reported as passed before, neither built nor run
+
+#### Scenario: A libqb change that compiles to the same objects
+- **WHEN** a slice program passed with `--pass-cache`, then a comment in `libqb.cpp` changes and the list runs
+  again
+- **THEN** libqb's objects are built again, are the same bytes, and the program is reported as passed before
+
+### Requirement: The compiled libqb of a pass key
+The compiled libqb of a program's pass key SHALL be the bytes of the libqb objects and archives its link takes,
+built for its features with the run's toolchain, together with the content of `qbx.cpp`, every libqb header that
+`qbx.cpp` includes for those features, and libqb's makefiles. libqb's source files SHALL NOT be part of the key
+otherwise.
+
+#### Scenario: Code moved within libqb.cpp
+- **WHEN** an array is moved from `libqb.cpp` into a new header that only `libqb.cpp` includes, and no line of a
+  logging call or `assert` moves
+- **THEN** libqb's objects are the same bytes, and every program that passed before is served from the cache
+
+#### Scenario: A header that qbx.cpp includes
+- **WHEN** a comment changes in a libqb header that `qbx.cpp` includes
+- **THEN** every program whose features include that header runs again
+
+#### Scenario: A change of behavior
+- **WHEN** a constant in `libqb.cpp` changes
+- **THEN** libqb's object differs, and every program runs again
 
 ### Requirement: Programs the pass cache never serves
 A program with an `.external` sidecar beside its `.bas` (one line: why its result depends on the clock, a
@@ -278,7 +302,7 @@ that opens a port makes Windows Defender Firewall ask the user, and each new bui
 report such a program as SKIP, naming why. It SHALL run it when `QB64RUST_ALLOW_NETWORK=1` (set by `check` in the
 suites VM), when `CI=true`, and on Linux. `--check-list` and `--rejudge` SHALL count such a SKIP as neither a pass
 nor a failure. Every program of the corpus, `verification\` and the upstream copy that calls `_OPENHOST` or
-`_OPENCLIENT` SHALL have such a sidecar (`CLAUDE.md` working rule 6, 2026-11-05).
+`_OPENCLIENT` SHALL have such a sidecar (`AGENTS.md` working rule 6, 2026-11-05).
 
 #### Scenario: The slice list on the host
 - **WHEN** `just quick` runs the slice list on Windows
@@ -306,7 +330,7 @@ network program (`DECISIONS.md` 2026-11-07).
 
 ### Requirement: The pass cache in the compile suite
 `--pass-cache` SHALL work with the compile suite as with the corpus suite: a program that passed with the same
-C++ written by the compiler, libqb's sources and edits, the C++ toolchain, the runner, source, expected output,
+C++ written by the compiler, the same compiled libqb, the C++ toolchain, the runner, source, expected output,
 divergence sidecar and files of its folder SHALL be neither built nor run again; the executable's bytes SHALL NOT
 be part of the key.
 
@@ -465,7 +489,7 @@ the suite's `known.linux.list`. Every line's reason SHALL start with one of: `ta
 
 #### Scenario: No Chrome
 - **WHEN** a window program is built for `--platform wasm` where `tools\wasm\browser.mjs --find-chrome` finds no
-  Chrome, as in the suites VM
+  Chrome or Edge
 - **THEN** it is built, then counted as SKIP with the runner's `BROWSER_SKIP` detail, not run and not a failure
 
 #### Scenario: A reason outside the set
@@ -477,14 +501,15 @@ the suite's `known.linux.list`. Every line's reason SHALL start with one of: `ta
 - **THEN** the run reports it as a new pass, as for the other known lists
 
 ### Requirement: The wasm slice list
-`tests\wasm\slice.list` SHALL name at most 25 programs of the corpus and verification suites that together
+`tests\wasm\slice.list` SHALL name at most 35 programs of the corpus and verification suites that together
 cover: printing numbers of each type, strings, a file read and written, standard input, `ON ERROR`, a run-time
-error's exit status, `TIMER` or `_LIMIT`, and `ON TIMER`. Every program on it SHALL pass with
-`--platform wasm`.
+error's exit status, `TIMER` or `_LIMIT`, `ON TIMER`, and window programs run in a page: graphics, images,
+fonts and keys. Every program on it SHALL pass with `--platform wasm`.
 
 #### Scenario: The list on the host
 - **WHEN** the list is run with `--platform wasm` on a Windows host with the SDK
-- **THEN** every program passes, and no window opens and no network port is opened
+- **THEN** every program passes, each window program in a headless browser; no window opens on the screen and
+  no network port is opened
 
 ### Requirement: The runner on macOS
 `run_legacy_tests.py` SHALL run its corpus, compile, upstream and verification suites on macOS with the new

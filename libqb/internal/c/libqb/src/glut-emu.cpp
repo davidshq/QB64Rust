@@ -25,6 +25,8 @@
 #    include <X11/XKBlib.h>
 #    define GLFW_EXPOSE_NATIVE_X11
 #    define GLFW_EXPOSE_NATIVE_GLX
+// QB64Rust: the wasm target (wasm-window): exit() needs <cstdlib>, and the main loop and full screen need Emscripten's
+// headers.
 #elif defined(QB64_EMSCRIPTEN)
 #    include <cstdlib>
 #    include <emscripten.h>
@@ -455,6 +457,8 @@ class GLUTEmu {
             libqb_log_trace("Program exiting with code %d", exitCode);
             GLUTEmu::Instance().WindowSetCloseFunction(nullptr);
             GLUTEmu::Instance().WindowSetShouldClose(true);
+            // QB64Rust: the wasm target (wasm-window): the page's main loop keeps the runtime alive, so exit() would not run the atexit
+            // handlers or report the exit status; emscripten_force_exit ends it as exit() ends a desktop program.
 #ifdef QB64_EMSCRIPTEN
             emscripten_force_exit(exitCode);
 #else
@@ -516,6 +520,7 @@ class GLUTEmu {
                     libqb_log_trace("OpenGL version: %s", glGetString(GL_VERSION));
                     libqb_log_trace("OpenGL shading language version: %s", glGetString(GL_SHADING_LANGUAGE_VERSION));
 
+                    // QB64Rust: the wasm target (wasm-window): the browser draws when it paints, so there is no swap interval to set.
 #ifndef QB64_EMSCRIPTEN
                     glfwSwapInterval(1);
 #endif
@@ -645,6 +650,8 @@ class GLUTEmu {
                     });
 
                     // Set a hook into the keyboard button callback to enable some backward compatibility
+                    // QB64Rust: the wasm target (wasm-window): Emscripten's GLFW has no GLFW_LOCK_KEY_MODS mode (it prints an error); it reports
+                    // Caps Lock and Num Lock in a key's modifiers as the browser's event has them.
 #ifndef QB64_EMSCRIPTEN
                     glfwSetInputMode(window, GLFW_LOCK_KEY_MODS, GLFW_TRUE);
 #endif
@@ -721,6 +728,7 @@ class GLUTEmu {
         windowTitle = title;
         if (window != nullptr) {
             glfwSetWindowTitle(window, windowTitle.c_str());
+            // QB64Rust: the wasm target (wasm-window): Emscripten's GLFW has no glfwGetWindowTitle, so the title is the one just set.
 #ifndef QB64_EMSCRIPTEN
             windowTitle = glfwGetWindowTitle(window);
 #endif
@@ -798,6 +806,8 @@ class GLUTEmu {
     }
 
     void WindowFullscreen(bool fullscreen) {
+        // QB64Rust: the wasm target (wasm-window): Emscripten's GLFW aborts in glfwSetWindowMonitor, so _FULLSCREEN asks for the
+        // browser's full screen of the canvas, which the browser grants during a key press or click.
 #ifdef QB64_EMSCRIPTEN
         if (window != nullptr && fullscreen != isWindowFullscreen) {
             if (fullscreen) {
@@ -942,6 +952,8 @@ class GLUTEmu {
     }
 
     [[nodiscard]] bool WindowIsFocused() const {
+        // QB64Rust: the wasm target (wasm-window): Emscripten's GLFW never reports focus, and libqb dropped every key. A canvas
+        // gets keys only while the page has them, so the page's window counts as focused.
 #ifdef QB64_EMSCRIPTEN
         return true;
 #else
@@ -1139,6 +1151,7 @@ class GLUTEmu {
 #elif defined(QB64_MACOSX)
                 return reinterpret_cast<const void *>(glfwGetCocoaView(window));
 #elif defined(QB64_EMSCRIPTEN)
+                // QB64Rust: the wasm target (wasm-window): a browser has no native display handle, so _WINDOWHANDLE and the like give 0.
                 return nullptr;
 #else
                 return reinterpret_cast<const void *>(glfwGetX11Display());
@@ -1150,6 +1163,7 @@ class GLUTEmu {
 #elif defined(QB64_MACOSX)
                 return reinterpret_cast<const void *>(glfwGetNSGLContext(window));
 #elif defined(QB64_EMSCRIPTEN)
+                // QB64Rust: the wasm target (wasm-window): a browser has no native GL context handle.
                 return nullptr;
 #else
                 return reinterpret_cast<const void *>(glfwGetGLXContext(window));
@@ -1168,6 +1182,7 @@ class GLUTEmu {
 #elif defined(QB64_MACOSX)
                 return reinterpret_cast<const void *>(glfwGetCocoaWindow(window));
 #elif defined(QB64_EMSCRIPTEN)
+                // QB64Rust: the wasm target (wasm-window): a browser has no native window handle.
                 return nullptr;
 #else
                 return reinterpret_cast<const void *>(glfwGetX11Window(window));
@@ -1314,6 +1329,8 @@ class GLUTEmu {
         if (window != nullptr) {
             keyboardCharacterFunction = function;
 
+            // QB64Rust: the wasm target (wasm-window): Emscripten's GLFW aborts in glfwSetCharModsCallback, so a typed character comes
+            // through glfwSetCharCallback, with the modifier keys the key callback last saw.
 #ifdef QB64_EMSCRIPTEN
             glfwSetCharCallback(window, [](GLFWwindow *win, unsigned int codepoint) {
                 auto *instance = reinterpret_cast<GLUTEmu *>(glfwGetWindowUserPointer(win));
@@ -1381,6 +1398,7 @@ class GLUTEmu {
 
     const char *KeyboardGetKeyName(GLUTEmu_KeyboardKey key, int scancode) const {
         if (window != nullptr) {
+            // QB64Rust: the wasm target (wasm-window): Emscripten's GLFW aborts in glfwGetKeyName, so a key has no name there.
 #ifdef QB64_EMSCRIPTEN
             (void)key;
             (void)scancode;
@@ -1473,6 +1491,8 @@ class GLUTEmu {
 
     void MouseSetCursorMode(GLUTEnum_MouseCursorMode mode) {
         if (window != nullptr) {
+            // QB64Rust: the wasm target (wasm-window): Emscripten's GLFW has no hidden cursor (it prints an error), so _MOUSEHIDE and
+            // _MOUSESHOW hide and show the cursor over the page's canvas by its CSS.
 #ifdef QB64_EMSCRIPTEN
             MAIN_THREAD_EM_ASM(
                 {
@@ -1625,6 +1645,8 @@ class GLUTEmu {
         }
     }
 
+    // QB64Rust: the wasm target (wasm-window): the page's thread may not block, so the browser runs the main loop, one pass per
+    // frame it draws. A pass refreshes the window directly: the browser paces the frames, not GLUT_IDLE_FUNC's Sleep.
 #ifdef QB64_EMSCRIPTEN
     // One turn of the main loop, at each frame the browser draws.
     void MainLoopPass() {
@@ -2082,6 +2104,7 @@ class GLUTEmu {
         return false;
     }
 #elif defined(QB64_EMSCRIPTEN)
+    // QB64Rust: the wasm target (wasm-window): a page has no resource icons, so the default icon is used, as on Linux.
     bool WindowLoadResourceIconNative(int resourceId = 0) {
         (void)resourceId;
         return false;
@@ -2759,6 +2782,7 @@ void GLUTEmu_ProgramExit(int exitCode) {
         libqb_log_trace("Program exiting with code %d", exitCode);
         GLUTEmu::Instance().WindowSetCloseFunction(nullptr);
         GLUTEmu::Instance().WindowSetShouldClose(true);
+        // QB64Rust: the wasm target (wasm-window): as at the exit message above, for an exit asked on the page's main thread.
 #ifdef QB64_EMSCRIPTEN
         emscripten_force_exit(exitCode);
 #else

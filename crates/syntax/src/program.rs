@@ -209,6 +209,18 @@ pub trait Loader {
     fn main_extensions(&self, _main: FileId) -> qb64rust_base::extensions::Extensions {
         qb64rust_base::extensions::Extensions::OFF
     }
+
+    /// What a settings file's `strings` key says the program's strings hold (OpenSpec change `utf8-strings`, design
+    /// D2). The main file's `$STRINGS` line goes over it. None by default.
+    fn project_strings(&self) -> Option<qb64rust_base::StringEncoding> {
+        None
+    }
+
+    /// Told what the program's strings hold, before the parse and before [`Loader::main_encoding`] is asked. In a
+    /// UTF-8 program a loader gives the files in the project's folder UTF-8 when nothing else declares their
+    /// encoding (spec `compiler/source-encoding`, "A file's encoding", step 4). The project's folder is the settings
+    /// file's, or the main file's when there is none. Nothing by default.
+    fn use_strings(&mut self, _map: &mut SourceMap, _main: FileId, _strings: qb64rust_base::StringEncoding) {}
 }
 
 /// The file name an include statement gives, as the old compiler reads it: the name as written (taken as UTF-8; the
@@ -498,6 +510,13 @@ pub fn parse_settled_explicit(
     main: FileId,
     loader: &mut dyn Loader,
 ) -> ParsedProgram {
+    // What the program's strings hold: the main file's line, the settings file's key, code page 437 (design D2 of
+    // `utf8-strings`).
+    let strings = crate::strings::strings_line(&map.file(main).bytes)
+        .or_else(|| loader.project_strings())
+        .unwrap_or_default();
+    map.set_strings(strings);
+    loader.use_strings(map, main, strings);
     if let Some(encoding) = loader.main_encoding(main) {
         map.set_project_encoding(main, Some(encoding));
     }

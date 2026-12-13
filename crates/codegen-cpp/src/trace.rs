@@ -414,7 +414,14 @@ impl<'a> Entries<'a> {
             .trace
             .files
             .iter()
-            .map(|(path, hash)| format!("{hash}\t{path}"))
+            // A standard module's file has no path and is left out of the record.
+            .map(|(path, hash)| {
+                if path.is_empty() {
+                    String::new()
+                } else {
+                    format!("{hash}\t{path}")
+                }
+            })
             .collect();
         writeln!(out, "static const char *const qbr_trc_files[]={{{}}};", strings(files)).unwrap();
         for (name, list) in [("alias", &self.aliases), ("untraced", &self.untraced)] {

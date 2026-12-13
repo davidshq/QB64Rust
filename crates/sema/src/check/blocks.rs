@@ -27,6 +27,16 @@ enum EachOver {
         counter: crate::VarId,
         first: Box<StmtKind>,
     },
+    /// A string's characters (OpenSpec change `utf8-strings`, design D4): the store of the string into the hidden
+    /// string `hidden` and of 1 into the byte position `pos`, a `FOR` of `counter` from 1 to the number of
+    /// characters, and the statements that start each pass: the code point into the variable, the position moved
+    /// on.
+    Chars {
+        prelude: Vec<StmtKind>,
+        hidden: crate::VarId,
+        counter: crate::VarId,
+        first: Vec<StmtKind>,
+    },
 }
 
 impl<'a> Checker<'a> {
@@ -399,6 +409,72 @@ impl<'a> Checker<'a> {
                 self.push(b.node(), clear);
                 return;
             }
+            EachOver::Chars {
+                prelude,
+                hidden,
+                counter,
+                first,
+            } => {
+                // `hidden = <string>` and `pos = 1`, a `FOR` of the counter from 1 to the number of characters whose
+                // first statements store the code point and move the position on, then the hidden string emptied.
+                for kind in prelude {
+                    self.push(b.node(), kind);
+                }
+                for (i, kind) in first.into_iter().enumerate() {
+                    let stmt = Stmt {
+                        span,
+                        line: self.line(span),
+                        include_line: self.include_line(h.node()),
+                        checked: self.at.checking,
+                        kind,
+                    };
+                    body.insert(i, stmt);
+                }
+                let text = Expr {
+                    span,
+                    ty: Ty::Str,
+                    qb: Ty::Str,
+                    kind: ExprKind::Load(Place::Var(hidden)),
+                };
+                let count = Expr {
+                    span,
+                    ty: Ty::I32,
+                    qb: Ty::I32,
+                    kind: ExprKind::Text {
+                        op: crate::TextOp::Count,
+                        text: Box::new(text),
+                        at: None,
+                    },
+                };
+                let temp = for_temp(Ty::I32);
+                let kind = StmtKind::For {
+                    var: Place::Var(counter),
+                    temp,
+                    start: Expr {
+                        span,
+                        ty: Ty::I32,
+                        qb: Ty::I32,
+                        kind: ExprKind::Int(1),
+                    },
+                    end: count,
+                    step: None,
+                    body,
+                    end_line,
+                    end_at,
+                };
+                self.push(b.node(), kind);
+                let clear = StmtKind::Assign {
+                    place: Place::Var(hidden),
+                    value: Expr {
+                        span,
+                        ty: Ty::Str,
+                        qb: Ty::Str,
+                        kind: ExprKind::Str(Vec::new()),
+                    },
+                };
+                self.push(b.node(), clear);
+                return;
+            }
         };
         let storage = match self.cur {
             Some(p) => self.local_storage(p),
@@ -504,6 +580,18 @@ impl<'a> Checker<'a> {
             }
             let enum_tok = self.need(enum_tok, span)?;
             let shown = show_bytes(self.text(enum_tok.span));
+            // A string variable's name, found without making the variable (spec `language/unicode-strings`, "FOR
+            // EACH over a string where the feature is off").
+            let (name, suffix) = self.split_var_name(enum_tok)?;
+            if self.var_key(name, suffix).1.is_string() {
+                return Err(self.error(
+                    enum_tok.span,
+                    format!(
+                        "`{shown}` is a string: a `FOR EACH` over a string's characters is a language extension, \
+                         which `$EXTENSIONS:COLLECTIONS` turns on"
+                    ),
+                ));
+            }
             return Err(self.error(
                 enum_tok.span,
                 format!("`{shown}` is no enum: `FOR EACH` loops over an enum's members"),
@@ -555,6 +643,9 @@ impl<'a> Checker<'a> {
         let (var, t) = self.each_var(h)?;
         let var_ty = self.prog.place_ty(&var);
         let value = self.each_source(source, var_ty)?;
+        if value.ty == Ty::Str {
+            return self.for_each_chars(var, t, value);
+        }
         let span = value.span;
         let storage = match self.cur {
             Some(p) => self.local_storage(p),
@@ -664,6 +755,94 @@ impl<'a> Checker<'a> {
         ))
     }
 
+    /// `FOR EACH c IN s$` over a string's characters (spec `language/unicode-strings`, "FOR EACH over a string's
+    /// characters"; OpenSpec change `utf8-strings`, design D4). The string `text` is copied once into a hidden
+    /// string, which the loop reads at a hidden byte position: so a FUNCTION after `IN` is called once, and what the
+    /// body does to the string does not change the loop. The variable is a number that holds every code point.
+    fn for_each_chars(&mut self, var: Place, t: Tok, text: Expr) -> R<((Place, Tok), EachOver)> {
+        let span = text.span;
+        let var_ty = self.prog.place_ty(&var);
+        if !matches!(
+            var_ty,
+            Ty::I32 | Ty::U32 | Ty::I64 | Ty::U64 | Ty::F32 | Ty::F64 | Ty::F80
+        ) {
+            let shown = show_bytes(self.text(t.span));
+            let ty = self.prog.a_type_name(var_ty);
+            let msg = if var_ty.is_string() {
+                format!(
+                    "`{shown}` is {ty}: the variable of a `FOR EACH` over a string holds each character's code point, \
+                     a number; `Text.Char$` gives the character of a code point"
+                )
+            } else {
+                format!(
+                    "`{shown}` is {ty}: the variable of a `FOR EACH` over a string holds each character's code point, \
+                     which needs a `LONG` or a larger type"
+                )
+            };
+            return Err(self.error(t.span, msg));
+        }
+        let storage = match self.cur {
+            Some(p) => self.local_storage(p),
+            None => crate::Storage::Main,
+        };
+        let hidden = self.new_var(format!("0EACH{}", self.prog.vars.len()), Ty::Str, storage);
+        let pos = self.new_var(format!("0EACH{}", self.prog.vars.len()), Ty::I32, storage);
+        let counter = self.new_var(format!("0EACH{}", self.prog.vars.len()), Ty::I32, storage);
+        let i32_of = |kind| Expr {
+            span,
+            ty: Ty::I32,
+            qb: Ty::I32,
+            kind,
+        };
+        let op = |op| {
+            i32_of(ExprKind::Text {
+                op,
+                text: Box::new(Expr {
+                    span,
+                    ty: Ty::Str,
+                    qb: Ty::Str,
+                    kind: ExprKind::Load(Place::Var(hidden)),
+                }),
+                at: Some(Box::new(i32_of(ExprKind::Load(Place::Var(pos))))),
+            })
+        };
+        let prelude = vec![
+            StmtKind::Assign {
+                place: Place::Var(hidden),
+                value: text,
+            },
+            StmtKind::Assign {
+                place: Place::Var(pos),
+                value: i32_of(ExprKind::Int(1)),
+            },
+        ];
+        let code = self.store(op(crate::TextOp::Code), var_ty)?;
+        let next = i32_of(ExprKind::Binary {
+            op: BinOp::Add,
+            lhs: Box::new(i32_of(ExprKind::Load(Place::Var(pos)))),
+            rhs: Box::new(op(crate::TextOp::Length)),
+        });
+        let first = vec![
+            StmtKind::Assign {
+                place: var.clone(),
+                value: code,
+            },
+            StmtKind::Assign {
+                place: Place::Var(pos),
+                value: next,
+            },
+        ];
+        Ok((
+            (var, t),
+            EachOver::Chars {
+                prelude,
+                hidden,
+                counter,
+                first,
+            },
+        ))
+    }
+
     /// The list or map after `IN` of a `FOR EACH` whose variable is of type `var_ty`: a place, `Keys` or `Values`, or
     /// a literal, which is a list of `var_ty`. Anything else is the error that says what `FOR EACH` loops over.
     fn each_source(&mut self, node: ast::Expr, var_ty: Ty) -> R<Expr> {
@@ -680,8 +859,8 @@ impl<'a> Checker<'a> {
         if self.whole_array(inner).is_some() {
             let name = shown.trim_end_matches("()");
             let msg = format!(
-                "`{shown}` is an array: `FOR EACH` loops over an enum's members, a list's items or a map's keys, and \
-                 `FOR i = LBOUND({name}) TO UBOUND({name})` over an array"
+                "`{shown}` is an array: `FOR EACH` loops over an enum's members, a list's items, a map's keys or a \
+                 string's characters, and `FOR i = LBOUND({name}) TO UBOUND({name})` over an array"
             );
             return Err(self.error(span, msg));
         }
@@ -695,19 +874,33 @@ impl<'a> Checker<'a> {
                         kind: ExprKind::Load(place),
                     });
                 }
-                ty @ (crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => ty,
+                ty @ (Ty::Str | Ty::FixedStr(_)) => {
+                    let e = Expr {
+                        span,
+                        ty,
+                        qb: ty,
+                        kind: ExprKind::Load(place),
+                    };
+                    return self.store(e, Ty::Str);
+                }
+                ty @ (crate::numeric_types!() | Ty::Enum(_) | Ty::User(_)) => ty,
             },
             None => {
-                // A FUNCTION's list or map result (design D10 of `lists-and-maps`).
+                // A FUNCTION's list or map result (design D10 of `lists-and-maps`), or any string expression.
                 let e = self.value_or_result(inner)?;
                 if let crate::collection_types!() = e.ty {
                     return Ok(Expr { span, ..e });
+                }
+                if e.ty.is_string() {
+                    let e = Expr { span, ..e };
+                    return self.store(e, Ty::Str);
                 }
                 e.ty
             }
         };
         let msg = format!(
-            "`{shown}` is {}: `FOR EACH` loops over an enum's members, a list's items or a map's keys",
+            "`{shown}` is {}: `FOR EACH` loops over an enum's members, a list's items, a map's keys or a string's \
+             characters",
             self.prog.a_type_name(ty)
         );
         Err(self.error(span, msg))

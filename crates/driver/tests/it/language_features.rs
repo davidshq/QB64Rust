@@ -1242,6 +1242,96 @@ fn module_opened_alone() {
     c.shutdown();
 }
 
+/// The standard module `Text` in the editor (OpenSpec change `utf8-strings`, task 5.2), which no folder holds:
+/// completion after `Text.` gives its eleven exports and not its hidden `Bytes$`, hover on `Text.Count` names the
+/// function and its module, and signature help in `Text.Left$(` gives its parameters, as for a module of the user's.
+#[test]
+fn standard_module_features() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let main = dir.path().join("main.bas");
+    let text = "$EXTENSIONS:MODULES\nIMPORT Text\nn = Text.Count(\"ab\")\nPRINT Text.Left$(\"ab\", 1)\nPRINT Text.\n";
+    c.open(&main, text);
+    let h = c.hover(&main, text, "Count", 0).expect("a hover on the export");
+    assert!(h.contains("FUNCTION Count") && h.contains("In module `Text`"), "{h}");
+    // Go to definition has no file to open (a `SOMEDAY.md` row); references give only the program's own uses, and a
+    // rename is refused.
+    assert_eq!(c.definition(&main, text, "Count", 0), None);
+    assert_eq!(c.references(&main, text, "Count", 0, true), [p("main.bas", 2, 9)]);
+    let whole = "$EXTENSIONS:MODULES\nIMPORT Text\nn = Text.Count(\"ab\")\n";
+    c.change(&main, whole);
+    assert!(c.hover(&main, whole, "n", 0).is_some());
+    let (_, msg) = c.rename(&main, whole, "Count", 0, "Length").expect_err("refused");
+    assert_eq!(
+        msg,
+        "`Count` is a name of the standard module `Text`, which is part of the compiler"
+    );
+    c.change(&main, text);
+    let mut items = c.complete(&main, text, "Text.\n", 0, 5);
+    items.sort();
+    let labels: Vec<&str> = items.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Char$",
+            "Code",
+            "Codes",
+            "Count",
+            "Cp437ToUtf8$",
+            "FromCodes$",
+            "Left$",
+            "Mid$",
+            "Right$",
+            "Utf8ToCp437$",
+            "Valid"
+        ]
+    );
+    let (line, character) = position(text, "\"ab\", 1", 0, 6);
+    let params =
+        json!({ "textDocument": { "uri": from_path(&main) }, "position": { "line": line, "character": character } });
+    // Signature help answers at once from the last parse: the outline waits for it.
+    c.request(
+        "textDocument/documentSymbol",
+        json!({ "textDocument": { "uri": from_path(&main) } }),
+    );
+    let help = c.request("textDocument/signatureHelp", params).response_result.unwrap();
+    assert!(
+        help["signatures"][0]["label"].as_str().unwrap().contains("Left$"),
+        "{help}"
+    );
+    assert_eq!(help["activeParameter"], 1, "{help}");
+    c.shutdown();
+}
+
+/// Spec `language/unicode-strings`, "A character outside code page 437 in the editor": the check of a document whose
+/// settings file holds `strings = "utf-8"` gives no error for `PRINT "日"`; without the key it gives one.
+#[test]
+fn utf8_strings_in_the_editor() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("qb64rust.toml"), "[project]\nstrings = \"utf-8\"\n").unwrap();
+    let mut c = Client::start(dir.path());
+    let main = dir.path().join("main.bas");
+    c.notify(
+        "qb64rust/documentEncoding",
+        json!({ "uri": from_path(&main), "encoding": "utf8" }),
+    );
+    c.open(&main, "PRINT \"日\"\n");
+    let errors = checked_errors(&mut c, &main);
+    assert!(errors.is_empty(), "{errors:?}");
+    let other = dir.path().join("sub");
+    std::fs::create_dir(&other).unwrap();
+    std::fs::write(other.join("qb64rust.toml"), "[project]\n").unwrap();
+    let plain = other.join("plain.bas");
+    c.notify(
+        "qb64rust/documentEncoding",
+        json!({ "uri": from_path(&plain), "encoding": "utf8" }),
+    );
+    c.open(&plain, "'$ENCODING:UTF8\nPRINT \"日\"\n");
+    let errors = checked_errors(&mut c, &plain);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    c.shutdown();
+}
+
 /// "Renaming across modules" (OpenSpec change `modules`, spec `editor/language-server`).
 #[test]
 fn module_rename() {

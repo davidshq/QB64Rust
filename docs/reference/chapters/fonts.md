@@ -23,3 +23,9 @@ The pages of this area: [_LOADFONT](../entries/_loadfont.md), [_FONT](../entries
 `_UPRINTSTRING` draws Unicode text, `_UPRINTWIDTH` measures it and `_UCHARPOS` gives each character's place.
 `_MAPUNICODE` sets which code point an ASCII character shows.
 <!-- src: language/fonts "Unicode text and the print mode"; tests\reference\examples\_uprintstring_1 -->
+
+In a program whose strings are UTF-8 (`$STRINGS:UTF8`), `PRINT` and `_PRINTSTRING` draw Unicode text too. A font
+loaded with `_LOADFONT` draws each character's own glyph, so `PRINT "Ž"` with `arial.ttf` draws `Ž`, which code
+page 437 lacks. A built-in font draws code page 437's glyphs, and `?` for any other character.
+[Unicode strings](unicode-strings.md) says more.
+<!-- src: verification\v89_c1_loaded_font_outside; verification\v89_c2_loaded_font_accent; verification\v89_b3_builtin_font_outside -->

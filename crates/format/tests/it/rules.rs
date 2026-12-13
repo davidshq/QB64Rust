@@ -929,6 +929,15 @@ fn a_utf8_file_keeps_its_strings_and_comments() {
     assert_eq!(out, want.as_bytes());
 }
 
+/// OpenSpec change `utf8-strings`, design D8: a `$STRINGS` line is laid out as the other metacommand lines are, and
+/// a UTF-8 program's string keeps its bytes.
+#[test]
+fn a_strings_line_is_kept() {
+    let (out, errors) = format_utf8("$strings:utf8\nprint \"\u{65e5}\u{672c}\"\n");
+    assert!(!errors);
+    assert_eq!(out, "$strings:utf8\r\nPrint \"\u{65e5}\u{672c}\"\r\n".as_bytes());
+}
+
 /// A string with a character outside code page 437 is an error of the check, not of the parse, so the file is
 /// still formatted, and its bytes are kept.
 #[test]

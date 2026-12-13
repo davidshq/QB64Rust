@@ -1,8 +1,70 @@
-# Changelog
+# Changelog: the compiler
 
 What changed in the compiler `qb64rust`: the language it accepts, the programs it builds, its command line and
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
+
+## 0.7.0
+
+- **Unicode strings.** `$STRINGS:UTF8` at the top of the main file, or `strings = "utf-8"` under `[project]` in
+  `qb64rust.toml`, makes the program's strings UTF-8, so a string may hold text in any language. A source file
+  of the project that declares no encoding is then read as UTF-8, and an old include file saved as code page 437
+  joins without being rewritten. Built-ins still count bytes (`LEN("é")` is 2). A screen reads the string as
+  characters: `PRINT`, `_PRINTSTRING` and `_PRINTWIDTH` take one position a character. A text screen and a
+  built-in font show code page 437's characters, and `?` for any other; a font loaded with `_LOADFONT` draws
+  every character it has. `_UPRINTSTRING`, `_UPRINTWIDTH` and `_UCHARPOS` read UTF-8 when no encoding is given.
+  Typed text arrives as UTF-8: `INKEY$` gives a typed character's bytes in one call, any character;
+  `INPUT` and `LINE INPUT` take typed characters, and backspace removes a whole one; `INPUT$(n)` from the
+  keyboard counts keys. On Windows the console shows UTF-8 for the run, and console input is read as UTF-8 on
+  every version of Windows. `_SCREENPRINT` types any character. Without the line or the key, a program is built
+  exactly as before. With
+  `COLLECTIONS`, `FOR EACH c IN s$` gives each character's code point, in a code page 437 program too. The
+  reference chapter "Unicode strings" has the rules. A test file of `qb64rust test` may have its own `$STRINGS`
+  line.
+- **Breaking: the edition `next` chooses UTF-8 strings.** In a project with `edition = "next"`, `LEN("é")` is
+  now 2, and `CHR$(196)` is one byte, no character by itself, where it drew a box line. `qb64rust -w` names each
+  `CHR$` above 127, and `strings = "cp437"` under `[project]` keeps code page 437 strings.
+- **The standard module `Text`**, the first module that ships inside the compiler: `IMPORT Text` needs no file.
+  Its eleven functions count, cut and convert by characters: `Text.Count`, `Text.Left$`, `Text.Right$`,
+  `Text.Mid$`, `Text.Char$`, `Text.Code`, `Text.Codes`, `Text.FromCodes$`, `Text.Valid`, `Text.Cp437ToUtf8$` and
+  `Text.Utf8ToCp437$`. An error in one is raised at the caller's line, as a built-in's is, and coverage, the
+  traces and the debugger treat its code as a built-in's. A procedure a module exports may now have a built-in's
+  name, as `Text.Left$`; it is called only with the module's name. A project's own `text.bas` is imported in its
+  place. The reference chapter "The Text module" has the functions.
+- **Two new lints.** `chr-above-127` warns of `CHR$` of a number from 128 to 255 in a UTF-8 program, where that
+  byte is no character, and names the `Text.Char$` of its code page 437 character. `hides-standard-module` warns
+  when `IMPORT Text` finds a file of the project's own instead of the standard module.
+- **Six fixes in the runtime.** `_PRINTSTRING STEP(x, y)` draws from the last point, as `PSET STEP` does; it drew
+  at (x, y) itself. `_UPRINTSTRING` with an image argument that raises an error leaves `_DEST` where it was; it
+  left it on that image. Four fixes stop libqb reading or writing past a buffer:
+  - `PAINT` with a tile of more than 64 rows paints each row as given. In `SCREEN 1` a row went into the next
+    column, and in `SCREEN 2` and 7 to 12 it wrote past an array, which crashed QB64pe.
+  - `GET` of a variable-length string whose length word says more than the `RANDOM` record holds raises error
+    59, "Bad record length", as `PUT` of that string does. Before, it read bytes past the record.
+  - `INPUT` of an `&H`, `&O` or `&B` number into an `_INTEGER64` takes every digit up to 64 bits. Before, the
+    limit was whatever the stack held.
+  - A hardware image with a size the graphics driver refuses, such as 4 by 3, no longer writes a pixel past its
+    texture buffer.
+- **libqb is built once and linked by parts.** libqb's objects go into a build folder in libqb's copy, one for
+  each toolchain and set of flags. A build with another toolchain or with coverage keeps the other folder, where
+  before it deleted every object and built them all again. A folder no build has used for 30 days is removed.
+  `libqb.cpp` is compiled once for every program, not once for each set of features a program uses. A program
+  links only the parts of libqb it uses: 14 parts, among them `PRINT USING`, `DRAW`, graphics `GET` and `PUT`,
+  `_PUTIMAGE`, `SHELL` and the x86 emulator of `CALL ABSOLUTE`, come only with a statement that needs them. A
+  `$CONSOLE:ONLY` program
+  links no window code. On macOS such a program no longer shows a Dock icon. The first build after the update
+  removes the objects an earlier version left beside libqb's sources and builds libqb again, which takes a few
+  minutes.
+- **Two fixes in modules.** A module's exported variable now works inside a SUB or FUNCTION of the file that
+  imports it, and inside another module that imports it. Before, `Game.score` there was "not declared" under
+  `OPTION _EXPLICIT`, and without it a new variable of its own, so the SUB read 0. A member of an exported
+  record, `Game.player.moves`, now works too; it had the same faults everywhere.
+- **Six topic guides, the third part of the guide.** Each explains one area of making a game in several steps:
+  pictures and sprites, the keyboard, mouse and controllers, sound and music, saving and loading data, growing a
+  program into modules with a first unit test, and finding a bug. Four of them end by adding their area to the
+  tutorial's Gem Hunt. Their programs are written for the edition `next`, with lists, maps, enums and modules
+  where those fit, and the tests judge them by reviewed recordings of qb64rust's own; what a command prints is
+  shown in transcripts that the tests compare too (`docs\guide\topics\`).
 
 ## 0.6.0
 

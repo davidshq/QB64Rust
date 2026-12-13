@@ -445,7 +445,7 @@ if(!qbevent)break;evnt(46);}while(r);
 #line 47 "swap_mid_cpp.bas"
 do{
 #line 47 "swap_mid_cpp.bas"
-sub_randomize(NULL,0);
+sub_randomize_prompt();
 #line 47 "swap_mid_cpp.bas"
 if(!qbevent)break;evnt(47);}while(r);
 #line 48 "swap_mid_cpp.bas"

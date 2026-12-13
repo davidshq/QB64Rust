@@ -25,16 +25,16 @@ the destination, `_DEST`: so it is for `_WIDTH`, `_HEIGHT`, `_PIXELSIZE`, `_RED`
 `_RGB`, `_DEFAULTCOLOR`, `_FONT`, `_BLEND`, `_CLEARCOLOR` and `_PRINTSTRING`. `_FONTWIDTH` and `_FONTHEIGHT`
 take a font, not an image; left out, it is the font of `_DEST`. `POINT` reads the source, `_SOURCE`, and
 `_COPYPALETTE` copies from `_SOURCE` to `_DEST`.
-<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb.cpp:18312-18345 -->
+<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb\src\image-api.cpp:838-871 -->
 
 One exception: on Windows, while `_SOURCE` is the console, `_WIDTH` and `_HEIGHT` with no handle give the size of
 the console's window.
-<!-- src: read: libqb\internal\c\libqb.cpp:18034-18046; tests\reference\examples\_width_1 -->
+<!-- src: read: libqb\internal\c\libqb\src\image-api.cpp:560-572; tests\reference\examples\_width_1 -->
 
 A handle of 0 or more is a page of the screen, not an image: 0 is page 0, the screen of a program that has one
 page. `_RED(1, 0)` reads the screen's palette, and after `_DEST 0`, `_DEST` gives the screen's own handle, a
 negative number like an image's. A page that does not exist yet is made when a handle names it.
-<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb.cpp:6813-6840; read: libqb\internal\c\libqb.cpp:19240-19256 -->
+<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb\src\screen.cpp:455-482; read: libqb\internal\c\libqb\src\colors.cpp:206-222 -->
 
 A freed handle raises error 258 in each of these words, and in `_DEST`, `_SOURCE`, `_PUTIMAGE` and `_FREEIMAGE`.
 `_DEST` and `_SOURCE` then stay as they were.
@@ -43,8 +43,8 @@ A freed handle raises error 258 in each of these words, and in `_DEST`, `_SOURCE
 ## Between images
 
 `_PUTIMAGE` copies a rectangle of one image onto another, scaled to the rectangle given. `_CLEARCOLOR` and `_SETALPHA`
-make colors transparent, and `_BLEND` decides whether alpha blends.
-<!-- src: language/images "Drawing between images"; language/images "Transparency, blending and palettes"; tests\reference\examples\_putimage_1 -->
+make colors transparent, and `_BLEND` decides whether alpha blends: `_PUTIMAGE` blends only when both images do.
+<!-- src: language/images "Drawing between images"; language/images "Transparency, blending and palettes"; tests\reference\examples\_putimage_1; tests\reference\examples\_blend_2 -->
 
 `_LOADIMAGE` and `_SAVEIMAGE` read and write image files.
 <!-- src: language/images "Loading and saving images" -->

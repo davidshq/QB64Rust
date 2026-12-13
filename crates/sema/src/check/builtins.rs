@@ -132,6 +132,11 @@ impl Checker<'_> {
             | Rule::Rotate => {}
         }
         self.runtime_part(s.id, name, span)?;
+        // The code generator calls `hexoctbin.cpp`'s `func_hex`, `func_oct` and `func__bin` itself, not through the
+        // table's callname.
+        if let Rule::Radix(_) = s.rule {
+            self.settings.runtime_parts.insert(crate::RuntimePart::HexOctBin);
+        }
         if matches!(name, "_COMPILEDATE$" | "_COMPILETIME$") {
             self.settings.compile_stamp = true;
         }
@@ -342,6 +347,9 @@ impl Checker<'_> {
     /// Records the optional part of the runtime a built-in needs (the table's `dependency`; design D3 of
     /// `m2-console-screenhide`). A part no build provides yet makes the built-in "not supported yet".
     fn runtime_part(&mut self, id: qb64rust_builtins::BuiltinId, name: &str, span: Span) -> R<()> {
+        if let Some(part) = crate::RuntimePart::of_callname(id.get().callname) {
+            self.settings.runtime_parts.insert(part);
+        }
         let Some(dependency) = id.get().dependency else {
             return Ok(());
         };
@@ -1146,6 +1154,7 @@ impl Checker<'_> {
                 | ExprKind::Binary { .. }
                 | ExprKind::Unary { .. }
                 | ExprKind::EnumLookup { .. }
+                | ExprKind::Text { .. }
                 | ExprKind::Concat(..)
                 | ExprKind::StrCompare { .. }
                 | ExprKind::Choice { .. }
@@ -1434,6 +1443,17 @@ impl Checker<'_> {
         }
         if form.id.get().callname == "sub__echo" {
             self.settings.echoes.push(node.span());
+        }
+        // `CHAIN` starts the chained program with `SHELL` on Windows (`qbx.cpp`, `sub_chain`), and `RANDOMIZE`
+        // without a seed asks for one with `INPUT`'s code (`sub_randomize_prompt`, which the code generator calls).
+        match form.id.get().callname {
+            "sub_chain" => {
+                self.settings.runtime_parts.insert(crate::RuntimePart::Shell);
+            }
+            "sub_randomize" if args.iter().all(|a| matches!(a, StmtArg::Absent)) => {
+                self.settings.runtime_parts.insert(crate::RuntimePart::Input);
+            }
+            _ => {}
         }
         // `LOCK #1, TO 4`: the old compiler takes `TO` for the first record's name ("Name already in use (TO)",
         // measured, `verification\v30_x50`); the template alone would take the record as left out.

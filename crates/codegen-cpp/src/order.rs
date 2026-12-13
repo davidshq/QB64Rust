@@ -331,6 +331,8 @@ impl Ctx<'_> {
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => self.expr(from),
             // A lookup that fails raises error 5, as a built-in does.
             ExprKind::EnumLookup { arg, .. } => self.expr(arg).join(Class::RAISES),
+            // A helper that reads the string and raises nothing.
+            ExprKind::Text { text, at, .. } => all(&mut std::iter::once(&**text).chain(at.as_deref())),
             // It reads the list, and raises when memory runs out, as a built-in does (design D7 of `lists-and-maps`).
             ExprKind::CollOp { place, args, .. } => self
                 .place(place)
@@ -569,6 +571,12 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
         ExprKind::Choice { .. } | ExprKind::ListLit { .. } => {}
         ExprKind::Call { builtin, args } => call_parts(cx, *builtin, args, &mut parts),
         ExprKind::CallProc { args, .. } => arg_parts(cx, args, &mut parts),
+        ExprKind::Text { text, at, .. } => {
+            parts.push(expr_part(cx, text));
+            if let Some(at) = at {
+                parts.push(expr_part(cx, at));
+            }
+        }
         ExprKind::MemAt { offset, size } => {
             parts.push(expr_part(cx, offset));
             parts.push(expr_part(cx, size));

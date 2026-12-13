@@ -38,11 +38,18 @@ def png(rows):
     """An RGBA PNG; `rows` are lists of (r, g, b, a), top row first."""
 
     def chunk(kind, body):
-        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        return (
+            struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+        )
 
     raw = b"".join(b"\0" + b"".join(bytes(p) for p in r) for r in rows)
     ihdr = struct.pack(">IIBBBBB", W, H, 8, 6, 0, 0, 0)
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b"")
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", ihdr)
+        + chunk(b"IDAT", zlib.compress(raw, 9))
+        + chunk(b"IEND", b"")
+    )
 
 
 def files():
@@ -52,7 +59,15 @@ def files():
     p24 = bmp(24, [[c for x in range(W) for c in (255 - 16 * x, 20 * y, 16 * x)] for y in range(H)])
     alpha = png(
         [
-            [(255 if y < H // 2 else 0, 15 * x, 0 if y < H // 2 else 255, (0, 85, 170, 255)[x // 4]) for x in range(W)]
+            [
+                (
+                    255 if y < H // 2 else 0,
+                    15 * x,
+                    0 if y < H // 2 else 255,
+                    (0, 85, 170, 255)[x // 4],
+                )
+                for x in range(W)
+            ]
             for y in range(H)
         ]
     )
@@ -62,7 +77,11 @@ def files():
 def main():
     """Writes the image files into the given folder, or into i02_load_images.files by default."""
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "tests", "corpus", "screen", "i02_load_images.files")
+    out = (
+        sys.argv[1]
+        if len(sys.argv) > 1
+        else os.path.join(root, "tests", "corpus", "screen", "i02_load_images.files")
+    )
     os.makedirs(out, exist_ok=True)
     for name, data in files().items():
         with open(os.path.join(out, name), "wb") as f:

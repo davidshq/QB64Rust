@@ -574,6 +574,12 @@ impl<'p, 'd> Wasm<'p, 'd> {
             ExprKind::Convert { from, .. }
             | ExprKind::Unary { operand: from, .. }
             | ExprKind::EnumLookup { arg: from, .. } => self.expr(from),
+            ExprKind::Text { text, at, .. } => {
+                self.expr(text);
+                if let Some(at) = at {
+                    self.expr(at);
+                }
+            }
             ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
                 self.expr(lhs);
                 self.expr(rhs);

@@ -94,7 +94,13 @@ normalises them:
    `sub__source` of `func__console()`) dropped (row 14, D-046); a `_CAST` helper (`qbr_cast_f_i32`, `_i64`, `_u64`)
    as its argument (row 16, D-047). Each pattern is matched whole, so anything else about those calls is compared.
 
-Only rules 7 and 9 name the new compiler's own code. The two token lists must then be equal.
+10. **A call of a part of libqb split out of a function every program links is read as the old call**: the new
+   compiler writes `sub_randomize_prompt();` for `RANDOMIZE` without a seed, which the old compiler writes
+   `sub_randomize(NULL,0);`. The prompt moved from `libqb.cpp`'s `sub_randomize` to `input.cpp`, so that a
+   program without `INPUT` links none of `input.cpp` (2026-12-12). Each line is listed in `SPLIT_CALLS` and matched
+   whole.
+
+Only rules 7, 9 and 10 name the new compiler's own code. The two token lists must then be equal.
 
 Output: one line per program, `equal`, `differ` (with both token lists) or `not compared` (a compiler rejected the
 program; the reason is its first diagnostic), then a summary line. No local path is printed.

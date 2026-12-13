@@ -1,0 +1,7 @@
+cursor: 3
+control: 2 2
+accent, box line: 130 196 32
+outside: 63 63 32
+half: 63 98
+symbol: 1 120 3
+exit=0

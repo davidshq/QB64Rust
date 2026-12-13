@@ -174,6 +174,7 @@ CUTS = {
 }
 KEYS = {"g06_message_box": "text x\n"}
 
+
 # The whole game for a scripted game (OpenSpec change m3-scripted-game, design D1): every line of the
 # game byte for byte except the edits, each (line of the game, text the line must hold exactly once,
 # what that text becomes). The script stops when a line no longer holds its text. Line n of the copy
@@ -199,12 +200,12 @@ WAIT = 'DO WHILE INKEY$ = "": LOOP'
 # two endings of SUB events), 10 to 12 SUB maxx (the high scores, the commander's name, "Game Over"),
 # 13 a report, 14 the menu.
 PLACES = [662, 829, 1002, 1091, 2462, 2719, 3127, 3263, 3266, 3366, 3394, 3408, 3675, 4855]
-MENU_LETTER = 'ASC(mtx$(0) + CHR$(0))'
+MENU_LETTER = "ASC(mtx$(0) + CHR$(0))"
 COPIES = {
     "g12_game": (
         [
-            "Civil War Strategy played from a keys file (tools/screen/README.md, \"Prompts\"). Edits:",
-            "a fixed seed and silent sound (PLAY \"V0\": every PLAY and SOUND takes its time, unheard);",
+            'Civil War Strategy played from a keys file (tools/screen/README.md, "Prompts"). Edits:',
+            'a fixed seed and silent sound (PLAY "V0": every PLAY and SOUND takes its time, unheard);',
             "no _FULLSCREEN (a test does not take the screen); SUB TICK returns at once (its pauses",
             "only wait, and a key that came while one waits would be eaten); a fixed date in the",
             "history; and before each of the 14 places the game waits for a key, a line that writes",
@@ -334,8 +335,12 @@ def main() -> int:
     """Writes each cut program and each edited copy of the game into tests/corpus/screen/, or with
     `--check` exits 1 when a file would change."""
     global CHECK
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when a file would change")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--check", action="store_true", help="write nothing; exit 1 when a file would change"
+    )
     CHECK = parser.parse_args().check
     lines = GAME.read_bytes().replace(b"\r\n", b"\n").split(b"\n")
     for name, (covers, head, procedures) in CUTS.items():

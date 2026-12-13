@@ -56,7 +56,9 @@ jobs:
       # The same for the hook Claude Code runs (what it refuses) and the cleanup of target/.
       - run: python -m unittest discover -s tools/hooks -p "test_*.py"
       - run: python -m unittest discover -s tools/clean -p "test_*.py"
-      # The same for the copy of libqb with its edits (on a small git repository each test makes), the formatter's
+      # The same for the repository check's findings in one file (libqb's known lines among them).
+      - run: python -m unittest discover -s tools/repo_check -p "test_*.py"
+      # The same for libqb's pure-move check (on a small tree each test makes), the formatter's
       # keyword table (its test against the reference clone is skipped here), the copy of the upstream tests, and
       # the Windows Sandbox runner (no sandbox started).
       - run: python -m unittest discover -s tools/libqb -p "test_*.py"
@@ -117,7 +119,7 @@ jobs:
 
   # macOS on Apple silicon (OpenSpec change m8-macos, task 7.1): Apple's toolchain as xcrun names it (Xcode 16.4 on
   # this image, with lldb-dap), nothing installed. The runner has a desktop, and window programs open there through
-  # libqb's software-renderer fallback (tools\libqb\edits\d086-macos-software-renderer.edit). Tier 1 but formatting
+  # libqb's software-renderer fallback (DIVERGENCES-QB64PE.md D-086, in libqb's nsgl_context.m). Tier 1 but formatting
   # (the Windows job's, the same on every platform), the CLI tests that build, and the slice list judged by the
   # macOS recordings, else Linux's (design D6). The runner has 3 cores.
   macos:

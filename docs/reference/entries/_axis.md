@@ -24,6 +24,10 @@ They read the device selected by the last `_DEVICEINPUT(d)`; its axes count from
 `_LASTWHEEL`.
 <!-- src: language/device-input "The device functions"; verification\v47_b_devices -->
 
+A game controller's axis goes from -1 to 1: libqb clips a value outside to the nearer end.
+<!-- src: read: libqb\internal\c\parts\input\game_controller\game_controller.cpp:103-112 -->
+
+
 A program that uses it is built with libqb's device-input part, as QB64pe builds it.
 <!-- src: language/device-input "The device-input runtime part" -->
 

@@ -22,6 +22,12 @@ debugger.
   ([MANUAL.md](docs/MANUAL.md#testing-your-code), [vscode/README.md](vscode/README.md#tests)).
 - **Coverage builds** with `qb64rust --coverage`, which count how often each statement runs
   ([MANUAL.md](docs/MANUAL.md#measuring-which-lines-run)).
+- **Language extensions** that QB64pe does not have, each turned on by name or by the edition `next`: `ENUM`,
+  modules (`MODULES`), lists and maps (`COLLECTIONS`), and SUB calls with parentheses (`CALLPARENS`)
+  ([extensions](docs/reference/chapters/extensions.md), [editions](docs/reference/chapters/editions.md)).
+- **Games in a browser**, experimental: `qb64rust -x --target wasm` builds a window program for a web page, and
+  `qb64rust serve` shows it
+  ([MANUAL.md](docs/MANUAL.md#a-game-in-a-browser)).
 - **C++ toolchain download** on the first build, or with `qb64rust toolchain install`.
 - **Lists of every deliberate difference** from QB64pe ([DIVERGENCES-QB64PE.md](docs/divergences/DIVERGENCES-QB64PE.md)) and
   from QuickBASIC 4.5 ([DIVERGENCES-QB45.md](docs/divergences/DIVERGENCES-QB45.md)).
@@ -38,7 +44,8 @@ debugger.
   [DIVERGENCES-QB64PE.md](docs/divergences/DIVERGENCES-QB64PE.md). Differences from QuickBASIC 4.5 are in
   [DIVERGENCES-QB45.md](docs/divergences/DIVERGENCES-QB45.md).
 - The [language reference](docs/reference/README.md) has a page for every statement, function, keyword and
-  metacommand, each rule naming its source and each example a recorded test program.
+  metacommand, each rule naming its source and each example a recorded test program. The
+  [guide](docs/guide/README.md) beside it has a tutorial and a cookbook.
 - Current state and next steps: [STATUS.md](docs/todo/STATUS.md).
 
 ## Install
@@ -77,7 +84,7 @@ the tests are run.
 
 | File | What it holds |
 |---|---|
-| [ROADMAP-COMPLETED.md](docs/archived/ROADMAP-COMPLETED.md) | The project's purpose and its milestones: all closed but M8, macOS, which OpenSpec change `m8-macos` builds |
+| [ROADMAP-COMPLETED.md](docs/archived/ROADMAP-COMPLETED.md) | The project's purpose and its closed milestones. M8, macOS, was built by the OpenSpec change `m8-macos` and released in 0.5.0 |
 | [STATUS.md](docs/todo/STATUS.md) | Where the project is now and what comes next |
 | [DECISIONS.md](docs/DECISIONS.md) | Every project decision, dated |
 | [GLOSSARY.md](docs/GLOSSARY.md) | Plain-language definitions of the compiler terms used here |

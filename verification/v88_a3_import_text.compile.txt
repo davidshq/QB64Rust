@@ -1,0 +1,5 @@
+
+Syntax error
+Caused by (or after):IMPORT TEXT
+LINE 5:IMPORT Text
+exit=1

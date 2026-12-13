@@ -18,7 +18,7 @@ QB64pe's (`tests\sandbox\printimage_page`).
 ## Differences
 
 On Linux `_PRINTIMAGE` does nothing and raises no error. QB64pe's Linux build does the same.
-<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb.cpp:23477-23574 -->
+<!-- src: verification\v82_a2_windows_words_window; read: libqb\internal\c\libqb\src\printimage.cpp:28-123 -->
 
 ## Availability
 

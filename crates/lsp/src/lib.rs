@@ -93,6 +93,8 @@ pub struct Defaults {
     pub extensions: qb64rust_base::extensions::Extensions,
     /// Declared variables: the program is checked as if it began with `OPTION _EXPLICIT`.
     pub explicit: bool,
+    /// `[project]` `strings`, what the program's strings hold (OpenSpec change `utf8-strings`, design D2).
+    pub strings: Option<qb64rust_base::StringEncoding>,
 }
 
 /// The [`Defaults`] of the settings file nearest a main file on disk (`qb64rust_driver::settings::

@@ -418,6 +418,12 @@ impl Emitter<'_> {
         if plan.mask {
             c_args.push(mask.to_string());
         }
+        // `RANDOMIZE` without a seed asks for one in `input.cpp`, so that libqb's `sub_randomize`, which every
+        // program links, does not call `INPUT`'s code (sema asks for the part; `tools\callsite` reads the call as
+        // the old compiler's `sub_randomize(NULL,0);`).
+        if b.callname == "sub_randomize" && mask == 0 {
+            return "sub_randomize_prompt();".into();
+        }
         format!("{}({});", self.quickbasic_call(b.callname), c_args.join(","))
     }
 

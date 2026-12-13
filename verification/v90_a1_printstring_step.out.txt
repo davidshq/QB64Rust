@@ -1,0 +1,4 @@
+after PSET (100, 0), STEP(4, 4):-1 -1 
+after _PRINTSTRING (10, 60), STEP(20, 0):-1 -1 
+without STEP, (200, 120): 200  120 
+exit=0

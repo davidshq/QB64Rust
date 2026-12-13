@@ -1,0 +1,13 @@
+Three arrays:
+  gem 1 at row 4, column 4, worth 10
+  gem 2 at row 6, column 12, worth 20
+  gem 3 at row 8, column 2, worth 10
+One array of Gem:
+  at row 4, column 4, worth 10
+  at row 6, column 12, worth 20
+  at row 8, column 2, worth 10
+Found 2 gems:
+  at row 6, column 12, worth 20
+  at row 4, column 4, worth 10
+After one is spent, 1 is left:
+  at row 4, column 4, worth 10

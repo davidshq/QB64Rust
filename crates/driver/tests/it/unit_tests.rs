@@ -186,6 +186,31 @@ fn an_error_in_an_import_line() {
     assert!(!d.contains("test-entry"), "{d}");
 }
 
+/// A test file imports the standard module `Text`, which no folder holds (OpenSpec change `utf8-strings`, design
+/// D6): the runner's loader finds it, so a name it does not export is the error, at the test file's line 4.
+#[test]
+fn a_test_file_imports_a_standard_module() {
+    let o = qb64rust_test(&["modules/standard/bad_test.bas"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(1), "{out}");
+    let d = details(&out, "ERROR", "modules/standard/bad_test.bas:TestNothing");
+    assert!(
+        d.contains("bad_test.bas:4:11: error: `Text` does not export `Hidden`"),
+        "{d}"
+    );
+}
+
+/// The tests of the standard module `Text` pass: `modules/standard/text_test.bas`, a UTF-8 program whose
+/// `$STRINGS` line moves to the entry point, and `cp437_test.bas`, a code page 437 program.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_test_of_a_standard_module_passes() {
+    let o = qb64rust_test(&["modules/standard/text_test.bas", "modules/standard/cp437_test.bas"]);
+    let out = text(&o);
+    assert_eq!(o.status.code(), Some(0), "{out}");
+    assert!(out.ends_with("8 passed, 0 failed, 0 errors, 0 timed out\n"), "{out}");
+}
+
 /// A folder holding `fixes/toml/resume_test.bas` beside a `qb64rust.toml` that has an error on its line 2.
 fn beside_a_bad_settings_file() -> tempfile::TempDir {
     let dir = tempfile::Builder::new()

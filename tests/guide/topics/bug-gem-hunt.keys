@@ -1,0 +1,15 @@
+# The title screen.
+key space
+# Maze 1: down 4 and right 2, then up into the wall at row 5, column 4, which does not stop the player.
+key down
+key down
+key down
+key down
+key right
+key right
+key up
+read
+state
+# Give up, and do not play again.
+key esc
+text n

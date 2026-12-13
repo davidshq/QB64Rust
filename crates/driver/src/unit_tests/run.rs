@@ -221,7 +221,8 @@ fn build(file: &TestFile, o: &RunOptions) -> Result<PathBuf, String> {
                 id,
                 &main,
                 (&settings.root, settings.encoding, settings.extensions),
-            );
+            )
+            .with_strings(settings.strings);
             Box::new(if imports.lines.is_empty() {
                 loader
             } else {

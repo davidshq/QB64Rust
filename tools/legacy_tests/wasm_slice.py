@@ -20,7 +20,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-from compiler_copy import RELEASE  # noqa: E402  # pylint: disable=wrong-import-position
+from compiler_copy import RELEASE  # pylint: disable=wrong-import-position
+
 SUITES = ("verification", "corpus")
 
 
