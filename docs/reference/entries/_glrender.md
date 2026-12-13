@@ -20,7 +20,7 @@ The layer decides what shows where `SUB _GL` and the screen both draw.
 
 Each word sets an order of `_DISPLAYORDER`: `_BEHIND` is `_GLRENDER, _SOFTWARE, _HARDWARE, _HARDWARE1`; `_ONTOP`,
 the order a program starts with, is `_SOFTWARE, _HARDWARE, _GLRENDER, _HARDWARE1`; `_ONLY` is `_GLRENDER` alone.
-<!-- src: read: libqb\internal\c\libqb-cpp\hardware-rendering.cpp:45-108 -->
+<!-- src: read: libqb\internal\c\libqb\src\hardware-rendering.cpp:306-369 -->
 
 A window's state is outside what the tests compare, so no test checks what it shows; it compiles to QB64pe's call.
 <!-- src: language/console-and-window "The window's display settings"; verification\v58_s05_display_window -->

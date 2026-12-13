@@ -1,11 +1,28 @@
-// Tests of the part of hardware rendering (libqb/internal/c/libqb-cpp/hardware-rendering.cpp) that a program without a
-// window compiles: _DISPLAYORDER (every combination of its four arguments from 0 to 5), _GLRENDER and the idle
-// function. The OpenGL renderer itself is compiled only into programs with a window. Every value was recorded from
-// qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a header built with it.
+// Tests of hardware rendering (libqb/internal/c/libqb/src/hardware-rendering.cpp, built without a window and with
+// one) in a program without a window (hardware_rendering.bas) and with one
+// (hardware_rendering_window.bas): _DISPLAYORDER (every combination of its four arguments from 0 to 5), _GLRENDER,
+// new_hardware_img with a buffer of pixels (the stub without a window, the real one with one) and _FREEIMAGE of the
+// image, and with a window NPO2_texture_generate. The idle function is called only without a window: with one it
+// belongs to the window's thread. What calls OpenGL needs that thread too and is left to the programs that draw.
+// Every value was recorded from qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a
+// header built with it.
+//
+// NPO2_texture_generate is not asked for an image whose width is already a power of two and whose height is not
+// (4 by 3, say) while its buffer is exactly the size of the result: it then writes one pixel past the buffer, as it
+// extends the bottom row by one pixel for a corner that does not exist. The checks run 5 by 3 first, so that the
+// buffer is larger by then.
 
 #include "check.h"
+#include "qblist.h"
 
+#include <cstdlib>
 #include <string>
+
+// new_hardware_img's flags. Our graphics.h defines them; QB64pe's libqb.cpp defines them for itself only.
+#ifndef NEW_HARDWARE_IMG__BUFFER_CONTENT
+#    define NEW_HARDWARE_IMG__BUFFER_CONTENT 1
+#    define NEW_HARDWARE_IMG__DUPLICATE_PROVIDED_BUFFER 2
+#endif
 
 // What a console-only program compiles of hardware-rendering.cpp: _DISPLAYORDER, _GLRENDER and the idle function.
 void sub__displayorder(int32 method1, int32 method2, int32 method3, int32 method4);
@@ -15,6 +32,16 @@ extern int32 displayorder_screen;
 extern int32 displayorder_hardware;
 extern int32 displayorder_glrender;
 extern int32 displayorder_hardware1;
+// The hardware images, in both builds, and what _FREEIMAGE frees them with.
+int32 new_hardware_img(int32 x, int32 y, uint32 *pixels, int32 flags);
+hardware_img_struct *get_hardware_img(int32 handle);
+extern list *hardware_img_handles;
+extern int32 HARDWARE_IMG_HANDLE_OFFSET;
+void sub__freeimage(int32_t i, int32_t passed);
+#ifndef DEPENDENCY_CONSOLE_ONLY
+// Only a program with a window has it.
+uint32 *NPO2_texture_generate(int32 *px, int32 *py, uint32 *pixels);
+#endif
 
 namespace hardware_rendering_help {
 
@@ -47,6 +74,60 @@ inline std::string glrender(int32_t method) {
     return "e" + std::to_string(libqb_test::take_error()) + " " + order();
 }
 
+// A pixel buffer of w by h pixels holding 1, 2, 3 and so on, from malloc, as new_hardware_img may keep or free it.
+inline uint32 *pixels(int32_t w, int32_t h) {
+    uint32 *p = (uint32 *)malloc(w * h * 4);
+    for (int32_t i = 0; i < w * h; i++)
+        p[i] = i + 1;
+    return p;
+}
+
+// A hardware image's record: its size, its fields, and its buffer of pixels, which is "null", "kept" (the buffer
+// given), or "copy" with the copy's pixels.
+inline std::string image(int32_t handle, const uint32 *given) {
+    auto h = (hardware_img_struct *)list_get(hardware_img_handles, handle);
+    if (!h)
+        return "none";
+    std::string s = std::to_string(h->w) + "x" + std::to_string(h->h) + " texture " + std::to_string(h->texture_handle) +
+                    " context " + std::to_string(h->dest_context_handle) + " depth " +
+                    std::to_string(h->depthbuffer_handle) + " pending " + std::to_string(h->pending_commands) +
+                    " remove " + std::to_string(h->remove) + " alpha_off " + std::to_string(h->alpha_disabled) +
+                    " depth_mode " + std::to_string(h->depthbuffer_mode) + " valid " + std::to_string(h->valid) +
+                    " po2 " + std::to_string(h->source_state.PO2_fix) + " wrap " +
+                    std::to_string(h->source_state.texture_wrap) + " smooth " +
+                    std::to_string(h->source_state.smooth_stretched) + "," +
+                    std::to_string(h->source_state.smooth_shrunk) + " buffer ";
+    if (!h->software_pixel_buffer)
+        return s + "null";
+    if (h->software_pixel_buffer == given)
+        return s + "kept";
+    s += "copy";
+    for (int32_t i = 0; i < h->w * h->h; i++)
+        s += " " + std::to_string(h->software_pixel_buffer[i]);
+    return s;
+}
+
+#ifndef DEPENDENCY_CONSOLE_ONLY
+// NPO2_texture_generate on a w by h image of pixels 1, 2, 3 and so on: the size it gives, whether it gave the same
+// buffer back, and the pixels it wrote, row by row. Only the pixels it writes are shown: the image's own and one
+// more column and row where it widened or heightened the image; the rest of the buffer holds what was there before.
+inline std::string npo2(int32_t w, int32_t h) {
+    uint32 *p = pixels(w, h);
+    int32_t nx = w, ny = h;
+    uint32 *out = NPO2_texture_generate(&nx, &ny, p);
+    std::string s = std::to_string(nx) + "x" + std::to_string(ny) + (out == p ? " same" : " new");
+    int32_t cols = w < nx ? w + 1 : w;
+    int32_t rows = h < ny ? h + 1 : h;
+    for (int32_t y = 0; y < rows; y++) {
+        s += y ? " |" : ":";
+        for (int32_t x = 0; x < cols; x++)
+            s += " " + std::to_string(out[x + nx * y]);
+    }
+    free(p);
+    return s;
+}
+#endif
+
 } // namespace hardware_rendering_help
 using namespace hardware_rendering_help;
 
@@ -75,11 +156,59 @@ void check_glrender() {
     CHECK_TEXT("_GLRENDER 3", glrender(3), "e0 0001");
     CHECK_TEXT("_GLRENDER 4", glrender(4), "e0 1243");
     CHECK_TEXT("_GLRENDER -1", glrender(-1), "e0 1243");
-    // The idle function does nothing in a program without a window.
+#ifdef DEPENDENCY_CONSOLE_ONLY
+    // The idle function does nothing in a program without a window. With one it runs on the window's thread only.
     GLUT_IDLE_FUNC();
     CHECK_TEXT("after the idle function", order(), "1243");
+#endif
     sub__displayorder(1, 2, 4, 3);
 }
+
+// The record a new hardware image with a buffer of pixels gets, and its handle for _FREEIMAGE. Without a window the
+// stub keeps no pixels; with one the image keeps a copy, or the buffer itself.
+void check_new_hardware_img() {
+    const std::string fields = " texture 0 context 0 depth 0 pending 0 remove 0 alpha_off 0 depth_mode 1 valid 1 po2 0 "
+                               "wrap -1 smooth -1,-1 buffer ";
+#ifdef DEPENDENCY_CONSOLE_ONLY
+    const std::string copy = "null", given_back = "null";
+#else
+    const std::string copy = "copy 1 2 3 4 5 6", given_back = "kept";
+#endif
+    uint32 *given = pixels(3, 2);
+    int32_t copied = new_hardware_img(3, 2, given, NEW_HARDWARE_IMG__BUFFER_CONTENT | NEW_HARDWARE_IMG__DUPLICATE_PROVIDED_BUFFER);
+    CHECK_TEXT("a copy of the buffer", image(copied, given), "3x2" + fields + copy);
+    free(given);
+    given = pixels(2, 2);
+    int32_t kept = new_hardware_img(2, 2, given, NEW_HARDWARE_IMG__BUFFER_CONTENT);
+    CHECK_TEXT("the buffer given", image(kept, given), "2x2" + fields + given_back);
+    CHECK_INT("handles in turn", kept - copied, 1);
+
+    // The handle a program sees, and _FREEIMAGE on it: the image is no longer valid at once, and a second
+    // _FREEIMAGE of it is an error.
+    int32_t handle = kept + HARDWARE_IMG_HANDLE_OFFSET;
+    CHECK_INT("found by its handle", get_hardware_img(handle) != nullptr, 1);
+    sub__freeimage(handle, 1);
+    CHECK_INT("_FREEIMAGE", take_error(), 0);
+    CHECK_INT("not found after _FREEIMAGE", get_hardware_img(handle) != nullptr, 0);
+    sub__freeimage(handle, 1);
+    CHECK_INT("_FREEIMAGE again", take_error(), 258);
+    sub__freeimage(copied + HARDWARE_IMG_HANDLE_OFFSET, 1);
+    take_error();
+}
+
+#ifndef DEPENDENCY_CONSOLE_ONLY
+// NPO2_texture_generate: an image that is not a power of two each way is copied into the next sizes that are, with
+// its last column and row repeated once past its edge. 5 by 3 runs first (see the top of this file).
+void check_npo2() {
+    CHECK_TEXT("5 by 3", npo2(5, 3), "8x4 new: 1 2 3 4 5 5 | 6 7 8 9 10 10 | 11 12 13 14 15 15 | 11 12 13 14 15 15");
+    CHECK_TEXT("4 by 2", npo2(4, 2), "4x2 same: 1 2 3 4 | 5 6 7 8");
+    CHECK_TEXT("3 by 2", npo2(3, 2), "4x2 new: 1 2 3 3 | 4 5 6 6");
+    CHECK_TEXT("4 by 3", npo2(4, 3), "4x4 new: 1 2 3 4 | 5 6 7 8 | 9 10 11 12 | 9 10 11 12");
+    CHECK_TEXT("3 by 3", npo2(3, 3), "4x4 new: 1 2 3 3 | 4 5 6 6 | 7 8 9 9 | 7 8 9 9");
+    CHECK_TEXT("1 by 1", npo2(1, 1), "1x1 same: 1");
+    CHECK_TEXT("1 by 5", npo2(1, 5), "1x8 new: 1 | 2 | 3 | 4 | 5 | 5");
+}
+#endif
 
 } // namespace hardware_rendering_test
 
@@ -87,5 +216,11 @@ int32_t hardware_rendering_tests() {
     using namespace hardware_rendering_test;
     check_displayorder();
     check_glrender();
+    check_new_hardware_img();
+#ifdef DEPENDENCY_CONSOLE_ONLY
     return finish("hardware_rendering");
+#else
+    check_npo2();
+    return finish("hardware_rendering_window");
+#endif
 }

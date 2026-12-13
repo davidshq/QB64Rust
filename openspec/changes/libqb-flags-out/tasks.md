@@ -59,16 +59,16 @@ tests first, with values recorded from `qb64pe.exe`, and they pass before the mo
 
 ## 4. The hardware renderer
 
-- [ ] 4.1 Extend `tests\libqb\whole\hardware_rendering` to the window half's functions that need no window:
+- [x] 4.1 Extend `tests\libqb\whole\hardware_rendering` to the window half's functions that need no window:
   `new_hardware_img` and its family and `sub__displayorder` with the display-order variables (design D8), values
   recorded from `qb64pe.exe`. Verify: `check libqb-unit` passes before the move.
-- [ ] 4.2 Move `libqb-cpp\hardware-rendering.cpp` and `libqb.cpp`'s lines 141 to 371 into
+- [x] 4.2 Move `libqb-cpp\hardware-rendering.cpp` and `libqb.cpp`'s lines 141 to 371 into
   `libqb\src\hardware-rendering.cpp`, code unchanged, with what they share with `libqb.cpp` in a header of
   `libqb\include\` (design D2). Build it twice in `build.mk`, as `network.cpp` is, chosen by
   `DEP_CONSOLE_ONLY`. Add both objects to `tools\libqb\unit_tests.py`'s list of files. Verify: the tests of 4.1
   and `glut_console` pass and run the same lines; `libqb.cpp` no longer includes `libqb-cpp\hardware-rendering.cpp`.
   The corpus's screen programs run in 5.3.
-- [ ] 4.3 Run `shift_citations.py`, edit `_displayorder.md` and `_glrender.md` to cite the new file, and
+- [x] 4.3 Run `shift_citations.py`, edit `_displayorder.md` and `_glrender.md` to cite the new file, and
   record the step in `DECISIONS.md`. Verify: `check reference` and `check citations` pass.
 
 ## 5. One object of libqb.cpp

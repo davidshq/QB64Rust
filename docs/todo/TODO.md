@@ -8,7 +8,7 @@ How an item is built and removed:
 
 - **Clean up libqb now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** libqb is
   edited directly since the OpenSpec change `own-libqb`. The cleanup is mechanical first: remove what cannot
-  affect a program, and move code without changing it (user, 2026-12-10). `libqb.cpp` includes the 2 files
+  affect a program, and move code without changing it (user, 2026-12-10). `libqb.cpp` includes the 1 file
   left in `libqb\internal\c\libqb-cpp\` as one unit. **The moves wait on unit tests** (user, 2026-12-10): a file
   becomes a unit of its own, or its code otherwise moves, only after good unit tests in `tests\libqb\` cover
   it, aimed at the gaps that `tests\libqb\coverage.md` shows. `tests\libqb\unit-coverage.md` shows what a
@@ -26,8 +26,11 @@ How an item is built and removed:
   units linked only where used (`screenimage.cpp`, `icon.cpp`), and `_PRINTIMAGE` is `printimage.cpp` or
   `printimage-stub.cpp`, chosen by `DEP_PRINTER` (2026-12-12, OpenSpec change `libqb-flags-out`).
   `screen-capture.cpp` stays in `libqb-cpp\` with `_SCREENCLICK` and `_SCREENPRINT`, which test no flag.
-  `hardware-rendering.cpp` stays there too: it tests the program's flags (`QB64_GUI`), and an object of
-  `libqb\src\` is built once for every program. It moves in the same change, as one source built two ways. Reference pages cite lines of libqb's files
+  The hardware renderer is `libqb\src\hardware-rendering.cpp`, one source built two ways by
+  `DEP_CONSOLE_ONLY`, with `libqb\include\qb64rust-hardware-rendering.h`, the state it shares with
+  `libqb.cpp` (2026-12-12, `libqb-flags-out`). A header that a unit shares with `libqb.cpp` is a
+  prerequisite of both in `libqb\Makefile`, as `connections.h` is; `display-frame.h` is not yet, so an edit
+  of it does not rebuild `display.o`. Reference pages cite lines of libqb's files
   (`read: libqb\internal\c\libqb.cpp:454-473`), so after a move that adds or removes lines of a cited file,
   run `tools\reference\shift_citations.py` before the commit: it compares with `HEAD` and moves the
   citations by the lines that changed above them (written at the user's request, 2026-12-11). A file not

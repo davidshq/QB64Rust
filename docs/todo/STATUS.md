@@ -99,6 +99,11 @@ the community program `Demo_05_moving_over_fullscreen_animated_background.bas` a
   32767 bytes) past the record: `sub_get2` (`file-get-put.cpp`) checks the room left with the static `x2`,
   which is never set, instead of `x`. The extra bytes come from past the record's buffer and vary between runs.
   Found on 2026-12-12 while writing `tests\libqb\whole\file_get_put`, which checks only the bytes in the record.
+- `NPO2_texture_generate` (`libqb.cpp`, the window build) writes one pixel past its buffer for an image whose
+  width is a power of two and whose height is not, such as 4 by 3, when the buffer is exactly the size of the
+  result. It repeats the bottom row with one pixel more, for a right-hand column the image does not have.
+  QB64pe's code is the same. It runs only when the graphics driver refuses a texture of that size. Found on
+  2026-12-12 while writing `tests\libqb\whole\hardware_rendering`, which grows the buffer first.
 
 ### Not being fixed
 

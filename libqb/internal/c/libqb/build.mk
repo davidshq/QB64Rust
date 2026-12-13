@@ -64,6 +64,13 @@ libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/glut-emu.o
 libqb-objs-$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/qb64rust-glut-console.o
 libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-gui.o
 libqb-objs-$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/window-console.o
+# The hardware renderer is one source built two ways: with the OpenGL renderer for a program with a window, and with
+# the hardware images' stubs for a program without one (QB64Rust, OpenSpec change libqb-flags-out).
+libqb-objs-y$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/hardware-rendering.o
+libqb-objs-$(DEP_CONSOLE_ONLY) += $(PATH_LIBQB)/src/hardware-rendering-console.o
+
+$(PATH_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/src/hardware-rendering.cpp
+	$(CXX) -O3 $(CXXFLAGS) -DDEPENDENCY_CONSOLE_ONLY -Wall -Wextra $< -c -o $@
 
 libqb-objs-y += $(PATH_LIBQB)/src/logging/logging.o
 libqb-objs-y += $(PATH_LIBQB)/src/logging/qb64pe_symbol.o
