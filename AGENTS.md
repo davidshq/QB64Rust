@@ -139,6 +139,12 @@ changing direction, design or scope.**
     that comes for free may be mentioned as a plus. This holds in every repo (`DECISIONS.md`, 2026-12-08).
     *Why:* Claude kept pushing QB64pe compatibility for new work, for example in the form builder study (user:
     "you are annoying about this always pushing QB64pe compatibility for new functionality").
+    **Nor is the design of the edition `next` shaped by moving old programs over** (user, 2026-12-13). Design
+    `next` as the modern language should be. Never count "existing programs would have to change" as a cost
+    there, and never add a rule or a word to `next` only to ease the move. A tool that moves a program over
+    may be offered beside the design, not inside it.
+    *Why:* Claude proposed `BYVAL` and read-only parameters for `next` to protect programs written for
+    by-reference parameters (user: "I don't care about migration when we are doing next").
 21. **Python code gets docstrings** (user, 2026-12-09). Every Python module, class, function and method
     that Claude writes or edits gets a docstring: tests, nested helpers and names starting with `_`
     included. One line saying what it does is enough. This holds in every repo.

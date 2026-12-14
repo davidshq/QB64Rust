@@ -93,6 +93,11 @@ declared with its value, `DIM n AS LONG = 5`, and a `FOR` line may declare its c
 `FOR i AS INTEGER = 1 TO 3`. Both forms were errors before, so no project changes.
 <!-- src: compiler/extensions "Named features and groups"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter" -->
 
+The extension `OPASSIGN` joined `next` after release 0.7.0, through the group `QB64RUST`. A line may then add
+to a variable with `n += 1`, and subtract or multiply with `-=` and `*=`. These forms were errors before, so no
+project changes.
+<!-- src: compiler/extensions "Named features and groups"; language/compound-assignment "Compound assignment" -->
+
 UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
 character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint
 `chr-above-127`), and `strings = "cp437"` under `[project]` keeps code page 437 strings

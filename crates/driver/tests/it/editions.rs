@@ -138,6 +138,21 @@ fn the_next_edition_declares_with_a_value() {
     assert_eq!(code, Some(1), "{out}");
 }
 
+/// "The group turns compound assignment on" (OpenSpec change `compound-assign`): in the edition `next`, with no
+/// `$EXTENSIONS` line, `+=`, `-=` and `*=` compile. In the edition `qb64pe` the same file fails.
+#[test]
+fn the_next_edition_has_compound_assignment() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM n AS LONG = 3\nDIM a(2) AS INTEGER\nn += 2\na(1) -= n\nn *= 4\nPRINT n; a(1)\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
 /// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
 /// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
 /// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied

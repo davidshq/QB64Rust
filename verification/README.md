@@ -992,6 +992,18 @@ block, which ends the program.
   `DIM`'s line number as `ERL`, and the variable stays 0. `a3`: the value of an enum and of a list. `b1`:
   counters of `INTEGER`, `DOUBLE`, `_BYTE` and `_UNSIGNED LONG`, with `STEP`, three loops of `i`, nested loops,
   and a SUB whose loop of `i` leaves the module's loop of `i` as it was, all under `OPTION _EXPLICIT`.
+- `v94*`: compound assignment, the language extension `OPASSIGN` (OpenSpec change `compound-assign`,
+  2026-12-14). `a1`, `b1` and `c1` turn the extension on, so QB64pe rejects them, and each is judged by its
+  `diverged\` output. Each has a twin in the long form, `t = t + (v)`, that QB64pe records (`a2`, `b2`, `c2`),
+  and the two give the same output. `a1`: each operator on `_BYTE`, `_UNSIGNED _BYTE`, `INTEGER`, `LONG`,
+  `_INTEGER64`, `_UNSIGNED LONG`, `_BIT * 3`, `SINGLE`, `DOUBLE` and `_FLOAT`. A sum wraps as the long form's
+  store wraps (127 + 1 is -128). `INTEGER` 3 `*= 1.5` is 4 and 5 `*= 1.5` is 8. `+=` joins strings, and a
+  `STRING * 4` is cut to `ab  `. `b1`: an element, a member, a member array's element, a record element's
+  member and two dimensions. A FUNCTION in the index is called once, and the indexes come before the value.
+  With `i% = 1`, `a(i%) += Bump%(i%)` adds to `a(1)` though `Bump%` makes `i%` 2. A recursive FUNCTION in the
+  value keeps each call's index. Error 9 in the value or in the index has the statement's `ERL`. In the index,
+  the value is not evaluated. `c1`: an item of a list of numbers, of strings and of records, and of a map. Its
+  twin uses arrays.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

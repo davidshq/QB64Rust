@@ -8,6 +8,18 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      roles and say why). The panel is role-played inline; it is not a set of subagents (rule 1) (user,
      2026-10-03). **When a decision is put to the user, the panel's view comes with it**, unasked, with its
      recommendation (user: "always give the panel thoughts", 2026-10-26).
+   - **The languages a language feature is compared with** (user asked for functional languages among
+     them, 2026-12-14). A study or a panel that weighs a feature of the language looks at these, and at
+     others where the topic calls for them (Swift, Zig, SQL):
+     - Python, Go, Rust, C# and JavaScript or TypeScript, the set studies `48` and `64` used;
+     - F#, Elixir and Clojure, three functional languages: F# typed, in the ML family, its values immutable
+       unless declared `mutable`; Elixir dynamic, built on pattern matching; Clojure a Lisp whose
+       collections are immutable and share their structure. The user asked for Clojure; F# and Elixir are
+       Claude's choice, and the user may swap them (Haskell, OCaml, Elm);
+     - FreeBASIC (read only, nothing copied: working rule 3), Visual Basic .NET and True BASIC, BASIC's own
+       later forms.
+
+     Each fact about another language is checked in its own documentation (rule 17).
    - **Count effort in Claude's time, not a person's**, in the panel and everywhere else. When weighing whether
      something is worth doing (a recommendation, a plan, a panel review, "now or later"), estimate how long Claude
      takes to write and check it, not how long an engineer would. Work that is a day for a person is often minutes

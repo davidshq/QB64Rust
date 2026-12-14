@@ -1177,6 +1177,58 @@ fn dim_with_value() {
     assert!(!tree(copy).contains("DimValue"));
 }
 
+/// Compound assignment where the extension `OPASSIGN` is on (design 3 of `compound-assign`; spec
+/// `language/compound-assignment`): `+=`, `-=` and `*=` after each kind of target, with or without `LET`, keep
+/// both tokens in the `AssignStmt`. The two characters apart, and every form with the feature off, are not
+/// read the new way: with it off the parser asks only for `=`, as before the change. Such a line is then read
+/// as before (a SUB call, for most), and `sema` refuses it (`tests\frontend\opassign_off_errors.bas`).
+#[test]
+fn compound_assignment() {
+    use qb64rust_syntax::ast::{AssignStmt, SourceFile};
+    // Each line alone: the operator of its `AssignStmt` (if it is one), whether it has a target and a value,
+    // and whether the file parses without errors.
+    let parsed = |src: &str| -> (Option<Option<String>>, bool, bool) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let assign = root.statements().filter_map(AssignStmt::cast).last();
+        let op = assign.map(|a| {
+            a.op()
+                .map(|t| src[t.span.start as usize..t.span.end as usize].to_string())
+        });
+        let whole = assign.is_some_and(|a| a.target().is_some() && a.value().is_some());
+        (op, whole, !p.diagnostics.has_errors())
+    };
+    let lines = [
+        ("n += 1", "+"),
+        ("a(i) -= 2", "-"),
+        ("r.count *= 3", "*"),
+        ("names[0] += 1", "+"),
+        ("LET n += 1", "+"),
+        ("a(1).b(2) -= x * 2", "-"),
+        ("t(1).m[0] *= 2", "*"),
+        ("s$ += \"cd\"", "+"),
+    ];
+    for (line, op) in lines {
+        let on = format!("$EXTENSIONS:OPASSIGN, COLLECTIONS\n{line}\n");
+        assert_eq!(parsed(&on), (Some(Some(op.to_string())), true, true), "{line}");
+        tree(&on); // the tree keeps every byte
+        let off = format!("$EXTENSIONS:COLLECTIONS\n{line}\n");
+        assert!(parsed(&off).0.flatten().is_none(), "{line}");
+    }
+    // A plain assignment has no operator, with the feature on too.
+    assert_eq!(parsed("$EXTENSIONS:OPASSIGN\nn = 1\n"), (Some(None), true, true));
+    // The two characters apart are no operator.
+    assert!(parsed("$EXTENSIONS:OPASSIGN\nn + = 1\n").0.flatten().is_none());
+    // In a single-line IF, and after a colon.
+    let src = "$EXTENSIONS:OPASSIGN\nIF x THEN n += 1 ELSE n -= 1\nn = 0: n *= 2\n";
+    assert!(
+        !parse_one(src.as_bytes()).main().diagnostics.has_errors(),
+        "{}",
+        tree(src)
+    );
+}
+
 /// A `FOR` line that declares its counter where `DIMINIT` is on (design 6 of `declare-with-value`; spec
 /// `language/control-flow`, "A FOR line that declares its counter"). The header keeps its start, end and step.
 #[test]

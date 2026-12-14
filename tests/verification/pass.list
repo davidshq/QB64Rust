@@ -4653,3 +4653,9 @@ v93_a3_dim_enum_list
 v93_a4_dim_enum_list_twin
 v93_b1_for_counters
 v93_b2_for_counters_twin
+v94_a1_opassign_numbers
+v94_a2_opassign_numbers_twin
+v94_b1_opassign_targets
+v94_b2_opassign_targets_twin
+v94_c1_opassign_items
+v94_c2_opassign_items_twin

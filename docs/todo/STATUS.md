@@ -19,7 +19,9 @@ them and built in `build\`. No milestone is open.
 A question left open is put again at the next merge into `main`.
 
 - `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
-  order, and whether to write a study of the typed index (2026-12-12). Row 1 is built.
+  order, and whether to write a study of the typed index (2026-12-12). Rows 1 and 2 are built.
+- The OpenSpec change `string-interpolation` (`$"{n} items"`, `studies\63` §3 row 5): its design decisions 1
+  to 4 and 6, put to the user one at a time by its task 1.1 before any code (2026-12-13).
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
@@ -28,6 +30,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 - **Declarations with a value: the OpenSpec change `declare-with-value`**, built and archived 2026-12-13 on
   its branch. It adds the language extension `DIMINIT` (`DIM n AS LONG = 5`, `FOR i AS INTEGER = 1 TO 3`) to
   the edition `next`. Left: `check full` in the suites VM before its merge.
+- **Compound assignment: the OpenSpec change `compound-assign`**, built 2026-12-14 on the branch
+  `declare-with-value`. It adds the language extension `OPASSIGN` (`n += 1`, `a(i) -= 2`, `n *= 3`)
+  to the edition `next`; its specs are merged into `openspec\specs\`. Left: the user's review, the archive, and
+  `check full` with the branch's merge.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's two window unit tests fail in the suites VM.** At the 0.7.0 merge (2026-12-13), `libqb-unit`

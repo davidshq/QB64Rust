@@ -12,8 +12,13 @@ are released together under one version number.
   which is known only inside that loop, so two loops of one procedure may each declare `i`; a use of `i` after
   the loop is an error that names the `FOR` line. A value needs a written type (`DIM n = 5` is refused), and an
   array, `STATIC`, `REDIM`, `COMMON` and `SHARED` take no value.
-- **The edition `next` gained `DIMINIT`**, through the group `QB64RUST`. Nothing breaks: both forms were errors
-  before.
+- **Compound assignment**, behind the new extension `OPASSIGN`: `n += 1`, `n -= 1` and `n *= 2`. Each stores
+  what `n = n + (1)` stores, with the same types, conversions and errors. The target may be a variable, an
+  array element, a record's member or an item of a list or a map; its indexes and keys are evaluated once,
+  before the value, so `a(NextSlot%) += 1` calls `NextSlot%` once. A FUNCTION's own name is refused as the
+  target inside that FUNCTION.
+- **The edition `next` gained `DIMINIT` and `OPASSIGN`**, through the group `QB64RUST`. Nothing breaks: their
+  forms were errors before.
 
 ## 0.7.0
 

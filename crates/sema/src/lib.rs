@@ -1765,6 +1765,16 @@ pub enum StmtKind {
     /// number is evaluated before the indexes and a string after them (measured, `verification\v24_x313`,
     /// `x316`), and nothing is stored when an index is outside its bounds (`DIVERGENCES-QB64PE.md` D-004).
     Assign { place: Place, value: Expr },
+    /// A compound assignment whose target has an index or a key that is not a constant (`a(i) += 1`, extension
+    /// `OPASSIGN`; design 4 of `compound-assign`): each `pins` value, in order, is stored in its hidden variable,
+    /// every store made also after a raising value; then the [`StmtKind::Assign`] of `place`, whose indexes read
+    /// those variables, as does the read of the place in `value`. One statement, so an error is serviced and
+    /// resumed after all of it.
+    AssignPinned {
+        pins: Vec<(VarId, Expr)>,
+        place: Place,
+        value: Expr,
+    },
     /// `to = from` for two places of one user type (design D9 of `m2-defxxx-common-arrays`): every member is
     /// copied, a `STRING` member as a string of its own. The copy is not guarded (measured,
     /// `verification\v24_h_whole`, `v24_x210`): an index outside its bounds raises error 9 and the array's first

@@ -10,18 +10,18 @@ pub(crate) fn assign_stmt(p: &mut Parser) {
     if p.at_word("LET") {
         p.bump();
     }
-    if p.at(Ident) && p.nth(1) == Some(Eq) {
+    if p.at(Ident) && p.at_assign_op(1) {
         p.start_node(NameRef);
         p.bump();
         p.finish_node();
-        p.bump(); // =
+        assign_op(p);
         expr(p);
     } else if p.at(Ident) && p.nth(1) == Some(LParen) {
-        if indexed_target(p) && p.expect(Eq, "`=`") {
+        if indexed_target(p) && assign_op(p) {
             expr(p);
         }
     } else if p.at(Ident) && matches!(p.nth(1), Some(Dot | LBracket)) {
-        if dotted_target(p) && p.expect(Eq, "`=`") {
+        if dotted_target(p) && assign_op(p) {
             expr(p);
         }
     } else {
@@ -29,6 +29,17 @@ pub(crate) fn assign_stmt(p: &mut Parser) {
     }
     p.recover();
     p.finish_node();
+}
+
+/// The `=` of an assignment, or where `OPASSIGN` is on the `+=`, `-=` or `*=` of a compound one (design 3 of
+/// `compound-assign`): both tokens stay in the statement. Returns false after an error.
+fn assign_op(p: &mut Parser) -> bool {
+    if p.op_eq_at(0) {
+        p.bump();
+        p.bump();
+        return true;
+    }
+    p.expect(Eq, "`=`")
 }
 
 /// `grid[0].Add 5`, `rows(1).Insert 0, 5`: an operation through an item or an element, as an `OpStmt` (design D6 of

@@ -1,7 +1,7 @@
 # 63 — Language features that would simplify Civil War Strategy
 
-**Status:** a list for the user to decide on (2026-12-12). Row 1 of §3 is built (2026-12-13, at the user's
-request); the rest is not built or decided. The recommendations are Claude's.
+**Status:** a list for the user to decide on (2026-12-12). Rows 1 and 2 of §3 are built (2026-12-13 and
+2026-12-14, at the user's request); the rest is not built or decided. The recommendations are Claude's.
 
 **Question:** which functionality, added to QB64Rust or changed in it, would most simplify the code of Civil
 War Strategy (`..\civil-war-strategy`) and make it clearer to read?
@@ -46,7 +46,7 @@ so row 6 of §3 is the better answer.
 | # | Feature | Evidence in the game | Compiler work |
 |---|---|---|---|
 | 1 | **Declare with a value, and in the `FOR` line**: `DIM scale AS INTEGER = …`, `FOR army AS INTEGER = …` | 848 local `DIM` lines, 7.6% of the code. 201 declare a loop counter. 308 declare a variable that is first set by a plain assignment at the top level of its procedure. 55 procedures open with five or more; `load_game` has 19 | Built: the language extension `DIMINIT`, in the edition `next` (OpenSpec change `declare-with-value`, 2026-12-13) |
-| 2 | **`+=`, `-=`, `*=`** | 246 lines, many with a long target: `event_text_count(row) = event_text_count(row) + 1` | Front end. The target is evaluated once |
+| 2 | **`+=`, `-=`, `*=`** | 246 lines, many with a long target: `event_text_count(row) = event_text_count(row) + 1` | Built: the language extension `OPASSIGN`, in the edition `next`; the target is evaluated once (OpenSpec change `compound-assign`, 2026-12-14) |
 | 3 | **`RETURN value` in a FUNCTION** | 293 assignments to a FUNCTION's own name in 173 FUNCTIONs. 83 FUNCTIONs have more than one, and 27 assignments are followed at once by `EXIT FUNCTION` | Front end. It must be told apart from `RETURN label` |
 | 4 | **Default and `BYVAL` parameters, with a marker for a result parameter** | 80 SUBs give results through parameters, 30 of them two or more: `battle_fight` gives `winner`, `loser` and `rounds`. A call does not show which arguments change (friction record, section 5) | First in the order of `studies\48` §5 |
 | 5 | **String interpolation** | 276 lines join text with `+` or `;`. 18 write `LTRIM$(STR$(…))` | Second in the order of `studies\48` §5 |
@@ -138,7 +138,7 @@ IF a.order.owner = side THEN …
 
 ## 6. Questions for the user
 
-1. Are rows 2 and 3 wanted, and in which order beside the features of `studies\48` §5? Row 1 is built.
+1. Is row 3 wanted, and in which order beside the features of `studies\48` §5? Rows 1 and 2 are built.
 2. Is a study of the typed index (§4) wanted?
 3. Does the game turn on `CALLPARENS`, and make a side an enum? Both are the game's decisions, recorded in
    its repo.

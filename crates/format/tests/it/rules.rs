@@ -193,6 +193,20 @@ fn declarations_with_a_value() {
     );
 }
 
+/// A compound assignment (OpenSpec change `compound-assign`, design 7): one blank before the operator and one
+/// after its `=`, nothing between its two characters, for each kind of target and after `LET`.
+#[test]
+fn compound_assignments() {
+    assert_eq!(
+        format(
+            "$EXTENSIONS:OPASSIGN, COLLECTIONS\ndim names as list of long\nn+=1\na( i )  -=  2*n\nlet s$ +=\"x\"\n\
+             r.count*=3\nnames[0]+=1\nif n then n+=1 else n-=1\n"
+        ),
+        "$EXTENSIONS:OPASSIGN, COLLECTIONS\nDim names As List Of Long\nn += 1\na(i) -= 2 * n\nLet s$ += \"x\"\n\
+         r.count *= 3\nnames[0] += 1\nIf n Then n += 1 Else n -= 1\n"
+    );
+}
+
 /// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
 /// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
 /// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as

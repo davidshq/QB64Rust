@@ -1,7 +1,8 @@
 //! Assignment and the console and file statements (`qb64pe.bas` 12434-12450 `LET` and `assign` 17343; `xprint`
 //! 27708 and the file `PRINT #` 27260).
 //!
-//! - An assignment: the target, ` = `, the value; `Let` before it when written.
+//! - An assignment: the target, ` = `, the value; `Let` before it when written. A compound one (`OPASSIGN`): the
+//!   target, ` += `, the value.
 //! - `PRINT` (also written `?`): `Print`, then each item after a space with its separator glued to it (`a; b`), a
 //!   separator with no item after a space; a second `;` in a row is left out. `#n,` glued after `Print #`. `Using`,
 //!   its format and `;` glued.
@@ -9,16 +10,26 @@
 use crate::fmt::Fmt;
 use crate::lay::Lay;
 use qb64rust_syntax::SyntaxKind::*;
+use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::{Element, Node, Tok};
 
 impl Fmt<'_> {
     /// `[LET] target = value`.
     pub(crate) fn assign(&self, n: Node<'_>) -> Lay {
         let mut l = Lay::new();
+        // `+=`, `-=` or `*=` (extension `OPASSIGN`; design 7 of `compound-assign`): a blank before the operator, none
+        // between its two characters.
+        let op = ast::AssignStmt::cast(n).and_then(ast::AssignStmt::op);
         for e in self.elems(n) {
             match e {
                 Element::Token(t) if self.is_word(t, "LET") => {
                     l.text(&self.kw("LET"));
+                }
+                Element::Token(t) if Some(t) == op => {
+                    l.sp().text(self.tok(t));
+                }
+                Element::Token(t) if t.kind == Eq && op.is_some() => {
+                    l.text(b"=").sp();
                 }
                 Element::Token(t) if t.kind == Eq => {
                     l.sp().text(b"=").sp();

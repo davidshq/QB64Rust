@@ -233,6 +233,20 @@ impl<'a> Parser<'a, '_> {
         }
     }
 
+    /// Where `OPASSIGN` is on, the n-th token ahead is `+`, `-` or `*` and the token right after it, with no blank
+    /// between, is `=`: the operator of a compound assignment (design 3 of `compound-assign`).
+    fn op_eq_at(&self, n: usize) -> bool {
+        self.extensions.is_on(qb64rust_base::extensions::Feature::OpAssign)
+            && matches!(self.nth(n), Some(Plus | Minus | Star))
+            && self.nth(n + 1) == Some(Eq)
+            && self.nth_index(n + 1) == self.nth_index(n).map(|i| i + 1)
+    }
+
+    /// The n-th token ahead starts an assignment's operator: `=`, or a compound one ([`Self::op_eq_at`]).
+    fn at_assign_op(&self, n: usize) -> bool {
+        self.nth(n) == Some(Eq) || self.op_eq_at(n)
+    }
+
     /// The current token is an identifier spelled `word` (ASCII case ignored).
     fn at_word(&self, word: &str) -> bool {
         self.at(Ident) && self.nth_text(0).eq_ignore_ascii_case(word.as_bytes())
@@ -706,7 +720,7 @@ impl<'a> Parser<'a, '_> {
             return blocks::def_stmt(self);
         } else if self.at_word("DECLARE") {
             return proc::declare_stmt(self);
-        } else if self.nth(1) == Some(Eq) {
+        } else if self.at_assign_op(1) {
             // `import = 2` where the word is reserved: an assignment, whose name is the error.
         } else if self.at_module_word("MODULE") {
             module::module_stmt(self);
@@ -723,7 +737,7 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn simple_word_statement(&mut self) {
-        if self.nth(1) == Some(Eq)
+        if self.at_assign_op(1)
             && !keywords::is_keyword_in(name_part(self.nth_text(0)), self.extensions)
             && !self.at_word("END")
             && !self.at_word("SYSTEM")
@@ -814,7 +828,7 @@ impl<'a> Parser<'a, '_> {
             // A built-in statement read by its template (`template.rs`).
         } else if let Some(dot) = self.op_stmt_dot() {
             assign::op_stmt(self, dot)
-        } else if self.nth(1) == Some(Eq)
+        } else if self.at_assign_op(1)
             || (matches!(self.nth(1), Some(LParen | Dot | LBracket))
                 && self.parens_then_eq()
                 && !self.comma_outside_parens())
@@ -851,8 +865,10 @@ impl<'a> Parser<'a, '_> {
                     None => return false,
                 }
             }
+            if self.at_assign_op(n) {
+                return true;
+            }
             match self.nth(n) {
-                Some(Eq) => return true,
                 Some(Dot) if self.nth(n + 1) == Some(Ident) => n += 2,
                 _ => return false,
             }
@@ -877,7 +893,10 @@ impl<'a> Parser<'a, '_> {
                     // After a name, parentheses or brackets that the statement does not go on from are the
                     // operation's first argument (`grid[0].Insert (0), 5`, `grid.Add [1, 2]`); `a(1).b(2) = 3` and
                     // `t(1).m[0].Add 5` go on.
-                    if dot.is_some() && !matches!(self.nth(after), Some(Dot | LParen | LBracket | Eq)) {
+                    if dot.is_some()
+                        && !matches!(self.nth(after), Some(Dot | LParen | LBracket))
+                        && !self.at_assign_op(after)
+                    {
                         break;
                     }
                     n = after;
@@ -891,7 +910,7 @@ impl<'a> Parser<'a, '_> {
             }
         }
         // `a(1).b = 2` is an assignment.
-        dot.filter(|_| self.nth(n) != Some(Eq))
+        dot.filter(|_| !self.at_assign_op(n))
     }
 
     /// The statement has a `,` outside parentheses. Then `s (5 / 2) = 2, 0` is a SUB call with a comparison as

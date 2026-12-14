@@ -286,6 +286,13 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 self.place(place);
                 self.expr(value);
             }
+            StmtKind::AssignPinned { pins, place, value } => {
+                for (_, e) in pins {
+                    self.expr(e);
+                }
+                self.place(place);
+                self.expr(value);
+            }
             StmtKind::CopyWhole { from, to } => {
                 self.place(from);
                 self.place(to);

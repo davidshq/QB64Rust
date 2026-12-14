@@ -395,6 +395,19 @@ impl<'a> Lowerer<'a> {
                 return self.for_loop(s, parts, body, (*end_line, end_at.unwrap_or(s.span)));
             }
             sema::StmtKind::OnJump { value, gosub, targets } => return self.on_jump(s, value, *gosub, targets),
+            // A compound assignment with its indexes kept (design 4 of `compound-assign`): the stores of the hidden
+            // variables and the assignment are one statement.
+            sema::StmtKind::AssignPinned { pins, place, value } => {
+                let ops = vec![
+                    Op::AssignAll(pins.clone()),
+                    Op::Assign {
+                        place: place.clone(),
+                        value: value.clone(),
+                    },
+                ];
+                self.emit(s.span, s.line, ops);
+                return;
+            }
             sema::StmtKind::Select {
                 selector,
                 copied,

@@ -268,6 +268,7 @@ fn set_vars(prog: &Program) -> HashSet<VarId> {
     each_list(prog, &mut |list| {
         for s in list {
             if let StmtKind::Assign { place, .. }
+            | StmtKind::AssignPinned { place, .. }
             | StmtKind::CopyWhole { to: place, .. }
             | StmtKind::For { var: place, .. }
             | StmtKind::Lset { target: place, .. } = &s.kind
@@ -774,6 +775,11 @@ fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
             out.extend(place.indexes());
             out.push(value);
         }
+        StmtKind::AssignPinned { pins, place, value } => {
+            out.extend(pins.iter().map(|(_, e)| e));
+            out.extend(place.indexes());
+            out.push(value);
+        }
         StmtKind::CopyWhole { from, to } => {
             out.extend(from.indexes());
             out.extend(to.indexes());
@@ -1073,6 +1079,7 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::CollOp { .. }
                 | StmtKind::ListArray { .. }
                 | StmtKind::Assign { .. }
+                | StmtKind::AssignPinned { .. }
                 | StmtKind::CopyWhole { .. }
                 | StmtKind::Allocate { .. }
                 | StmtKind::Clear { .. }
@@ -1221,6 +1228,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::CollOp { .. }
         | StmtKind::ListArray { .. }
         | StmtKind::Assign { .. }
+        | StmtKind::AssignPinned { .. }
         | StmtKind::CopyWhole { .. }
         | StmtKind::Allocate { .. }
         | StmtKind::Clear { .. }

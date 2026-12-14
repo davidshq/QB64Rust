@@ -25,6 +25,10 @@ A whole-array assignment is deep: string elements and members are the target's o
 bounds, and the same array on both sides changes nothing.
 <!-- src: language/arrays-and-types "Whole-array assignment" -->
 
+Where the extension `OPASSIGN` is on, `LET` may also start a compound assignment, `LET n += 1`, which is the same
+as `n += 1` (chapter [Compound assignment](../chapters/compound-assignment.md)).
+<!-- src: language/compound-assignment "Compound assignment" -->
+
 ## Errors
 
 - A whole-array assignment raises error 9 and copies nothing when either array is not allocated, or when a dimension

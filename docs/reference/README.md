@@ -21,6 +21,7 @@ How each area of the language works as a whole.
 - [Built-in functions](chapters/builtin-functions.md)
 - [Built-in statements](chapters/builtin-statements.md)
 - [Lists and maps](chapters/collections.md)
+- [Compound assignment](chapters/compound-assignment.md)
 - [The console and the window](chapters/console-and-window.md)
 - [Constants](chapters/constants.md)
 - [Control flow](chapters/control-flow.md)

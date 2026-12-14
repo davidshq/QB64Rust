@@ -1811,6 +1811,15 @@ impl<'a> AssignStmt<'a> {
         let eq_end = self.0.child_tokens().find(|t| t.kind == Eq)?.span.end;
         expr_after(self.0, eq_end)
     }
+
+    /// The operator of a compound assignment (`+`, `-` or `*` of `n += 1`, extension `OPASSIGN`); `None` for a
+    /// plain assignment.
+    pub fn op(self) -> Option<Tok> {
+        self.0
+            .child_tokens()
+            .take_while(|t| t.kind != Eq)
+            .find(|t| matches!(t.kind, Plus | Minus | Star))
+    }
 }
 
 impl<'a> OpStmt<'a> {

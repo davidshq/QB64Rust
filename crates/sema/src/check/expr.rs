@@ -6,7 +6,7 @@ use super::{Checker, Failed, R};
 use crate::literal::{self, LitError, NumLit};
 use crate::{AddressWord, BinOp, ConvKind, Expr, ExprKind, Place, ProcId, ProcKind, Ty, UnOp};
 use qb64rust_base::fixes::Fix;
-use qb64rust_base::show_bytes;
+use qb64rust_base::{Span, show_bytes};
 use qb64rust_builtins::Written;
 use qb64rust_syntax::SyntaxKind::{self, Minus, Number};
 use qb64rust_syntax::ast;
@@ -290,6 +290,13 @@ impl Checker<'_> {
         } else {
             (self.expr(l)?, self.expr(r)?)
         };
+        self.binary_of(op, (span, op_tok.span), lhs, rhs)
+    }
+
+    /// The operation `op` on two checked operands, `span` the whole expression's and `op_at` the operator's: the
+    /// part of [`Self::binary`] after its operands, which a compound assignment shares (design 2 of
+    /// `compound-assign`).
+    pub(super) fn binary_of(&mut self, op: BinOp, (span, op_at): (Span, Span), lhs: Expr, rhs: Expr) -> R<Expr> {
         let typing = match op_typing(Op::Bin(op), (lhs.ty, lhs.qb), Some((rhs.ty, rhs.qb))) {
             Ok(Typed::Num(t)) => t,
             Ok(Typed::Concat) => {
@@ -313,7 +320,7 @@ impl Checker<'_> {
                 });
             }
             Err(TypeError::OnStrings) => {
-                return Err(self.error(op_tok.span, "this operator cannot be used on strings"));
+                return Err(self.error(op_at, "this operator cannot be used on strings"));
             }
             Err(TypeError::Mixed) => return Err(self.error(span, "cannot mix strings and numbers")),
             // Measured: "Operator '^' cannot be used with an _OFFSET" (`verification\v21_x28_offset_power`).

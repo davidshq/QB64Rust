@@ -64,7 +64,7 @@ impl Parser<'_, '_> {
                 return true;
             }
         }
-        if self.nth(1) == Some(Eq) {
+        if self.at_assign_op(1) {
             // `key = 1`: an assignment to a reserved name, which `sema` reports as such.
             return false;
         }

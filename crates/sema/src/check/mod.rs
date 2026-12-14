@@ -11,6 +11,7 @@ mod auto;
 mod blocks;
 mod builtins;
 mod collections;
+mod compound;
 mod constants;
 mod decl;
 mod embed;
@@ -2337,6 +2338,10 @@ impl Checker<'_> {
         let node = stmt.node();
         let target_node = self.need(stmt.target(), node.span())?;
         let value_node = self.need(stmt.value(), node.span())?;
+        if let Some(op) = stmt.op() {
+            // `n += 1` where `OPASSIGN` is on (OpenSpec change `compound-assign`).
+            return self.compound_assign(node, op, target_node, value_node);
+        }
         // Whole-array assignment (design D1 of `m3-whole-array-assign`): both sides written `name()` or as a member
         // chain ending in `()`, the source also in parentheses. One side a whole array `name()` and the other not
         // written so is the old compiler's guard (design D2), also with the value in parentheses (`n = (a())`,
