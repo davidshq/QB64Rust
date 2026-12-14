@@ -27,6 +27,10 @@ Left out, the image whose palette is read is `_DEST` ([Handles](../chapters/imag
 
 - A handle of no image, such as a freed one, raises error 258.
   <!-- src: verification\v82_n1_image_handles -->
+- In a palette image, a color past the image's last color raises error 5, "Illegal function call", and gives 0:
+  past 15 in a 16-color image, 255 in a 256-color one. On a text image, the console included, `_RED`, `_GREEN`
+  and `_BLUE` take 0 to 255, its palette's 256 entries; `_ALPHA` takes up to 65535.
+  <!-- src: tests\libqb\whole\colors.h; read: libqb\internal\c\libqb\src\colors.cpp:16-19 -->
 
 ## Differences
 
@@ -34,6 +38,10 @@ From QB64pe: in a `CONST`, `_RED`, `_GREEN` or `_BLUE` of a color above 255 in s
 0)`, reads past the palette, so its value changes from build to build. QB64Rust gives 0 (`DIVERGENCES-QB64PE.md`
 D-035).
 <!-- src: D-035 -->
+
+From QB64pe: at run time, `_RED`, `_GREEN` and `_BLUE` of a color from 256 to 65535 on a text image read past its
+palette, giving whatever lies there or crashing. QB64Rust raises error 5 (`DIVERGENCES-QB64PE.md` D-102).
+<!-- src: D-102 -->
 
 ## Availability
 

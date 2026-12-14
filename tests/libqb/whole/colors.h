@@ -4,9 +4,9 @@
 // and a freed image. Every value was recorded from qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, from
 // the same calls in BASIC run in the same order: the error each raised and the value it gave.
 //
-// Not asked: _RED, _GREEN and _BLUE of a color above 255 on a text image, the console (screen page 0) included,
-// which read past its palette of 256 entries (docs/todo/STATUS.md, known bugs); QB64pe crashed on
-// _RED(65535, img).
+// _RED, _GREEN and _BLUE of a color above 255 on a text image, the console (screen page 0) included, are
+// QB64Rust's own (check_text_palette): QB64pe read past the palette of 256 entries and crashed on _RED(65535, img)
+// (DIVERGENCES-QB64PE.md D-102), so check_all leaves them out.
 
 #include "check.h"
 
@@ -2490,11 +2490,43 @@ void check_pending_error() {
     sub__freeimage(img, 1);
 }
 
+// QB64Rust's own: on a text image, a new one and the console, _RED, _GREEN and _BLUE of a color above 255 raise
+// error 5 and give 0, since the palette has 256 entries (D-102). 255 is still read from the palette, and _ALPHA
+// still takes colors up to the mask, 65535.
+void check_text_palette() {
+    int32_t img = func__newimage(8, 8, 0, 1);
+    for (int32_t target : {img, 0}) {
+        for (int with_image = 1; with_image >= 0; with_image--) {
+            int32_t dest = func__dest();
+            if (!with_image)
+                sub__dest(target);
+            std::string at =
+                std::string(target ? "text image" : "console") + (with_image ? " with the image" : " as destination");
+            for (uint32_t col : {256u, 1000u, 65535u, 65536u, 4294967295u}) {
+                std::string c = at + ", " + std::to_string(col);
+                CHECK_INT(("_RED " + c).c_str(), func__red(col, target, with_image), 0);
+                CHECK_INT(("_RED " + c + ": error").c_str(), take_error(), 5);
+                CHECK_INT(("_GREEN " + c).c_str(), func__green(col, target, with_image), 0);
+                CHECK_INT(("_GREEN " + c + ": error").c_str(), take_error(), 5);
+                CHECK_INT(("_BLUE " + c).c_str(), func__blue(col, target, with_image), 0);
+                CHECK_INT(("_BLUE " + c + ": error").c_str(), take_error(), 5);
+            }
+            func__red(255, target, with_image);
+            CHECK_INT((at + ", _RED 255: error").c_str(), take_error(), 0);
+            CHECK_INT((at + ", _ALPHA 65535").c_str(), func__alpha(65535, target, with_image), 255);
+            CHECK_INT((at + ", _ALPHA 65535: error").c_str(), take_error(), 0);
+            sub__dest(dest);
+        }
+    }
+    sub__freeimage(img, 1);
+}
+
 } // namespace colors_test
 
 int32_t colors_tests() {
     using namespace colors_test;
     check_all();
     check_pending_error();
+    check_text_palette();
     return libqb_test::finish("colors");
 }

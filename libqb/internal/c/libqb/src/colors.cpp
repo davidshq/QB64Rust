@@ -13,6 +13,11 @@
 using int32 = int32_t;
 using uint32 = uint32_t;
 
+// The highest color index of an image's palette. A text image's mask is 65535, since a cell holds a
+// character and an attribute, but its palette has 256 entries, so _RED, _GREEN and _BLUE stop at 255
+// there (QB64pe read past the palette).
+static uint32 last_palette_color(const img_struct *im) { return im->text ? 255 : im->mask; }
+
 uint32 matchcol(int32 r, int32 g, int32 b) {
     static int32 v, v2, n, n2, best, c;
     static int32 *p;
@@ -224,7 +229,7 @@ int32 func__red(uint32 col, int32 i, int32 passed) {
         if (img[i].bytes_per_pixel == 4) {
             return col >> 16 & 0xFF;
         } else { //==4
-            if ((col < 0) || (col > (img[i].mask))) {
+            if ((col < 0) || (col > last_palette_color(&img[i]))) {
                 error(5);
                 return 0;
             }
@@ -234,7 +239,7 @@ int32 func__red(uint32 col, int32 i, int32 passed) {
         if (write_page->bytes_per_pixel == 4) {
             return col >> 16 & 0xFF;
         } else { //==4
-            if ((col < 0) || (col > (write_page->mask))) {
+            if ((col < 0) || (col > last_palette_color(write_page))) {
                 error(5);
                 return 0;
             }
@@ -264,7 +269,7 @@ int32 func__green(uint32 col, int32 i, int32 passed) {
         if (img[i].bytes_per_pixel == 4) {
             return col >> 8 & 0xFF;
         } else { //==4
-            if ((col < 0) || (col > (img[i].mask))) {
+            if ((col < 0) || (col > last_palette_color(&img[i]))) {
                 error(5);
                 return 0;
             }
@@ -274,7 +279,7 @@ int32 func__green(uint32 col, int32 i, int32 passed) {
         if (write_page->bytes_per_pixel == 4) {
             return col >> 8 & 0xFF;
         } else { //==4
-            if ((col < 0) || (col > (write_page->mask))) {
+            if ((col < 0) || (col > last_palette_color(write_page))) {
                 error(5);
                 return 0;
             }
@@ -304,7 +309,7 @@ int32 func__blue(uint32 col, int32 i, int32 passed) {
         if (img[i].bytes_per_pixel == 4) {
             return col & 0xFF;
         } else { //==4
-            if ((col < 0) || (col > (img[i].mask))) {
+            if ((col < 0) || (col > last_palette_color(&img[i]))) {
                 error(5);
                 return 0;
             }
@@ -314,7 +319,7 @@ int32 func__blue(uint32 col, int32 i, int32 passed) {
         if (write_page->bytes_per_pixel == 4) {
             return col & 0xFF;
         } else { //==4
-            if ((col < 0) || (col > (write_page->mask))) {
+            if ((col < 0) || (col > last_palette_color(write_page))) {
                 error(5);
                 return 0;
             }

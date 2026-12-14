@@ -57,6 +57,17 @@ void pset(int32 x, int32 y, uint32 col);                               // images
 void sub__font(int32 f, int32 i, int32 passed);                        // fonts.cpp
 void qbg_sub_color(uint32 col1, uint32 col2, uint32 bordercolor, int32 i, int32 passed); // screen.cpp
 
+// pset for a character's pixel: a pixel outside the image's buffer is dropped. pset does not clip, and on an
+// image smaller than one character, such as _NEWIMAGE(4, 4, 32), the glyph starts at x -8 and runs past the
+// buffer at both ends, which corrupted the heap (QB64pe does the same). A pixel inside the buffer is written
+// as before, even one that wraps onto another row. x and y are pset's int32 coordinates.
+static void print_pset(int32 x, int32 y, uint32 col) {
+    int64 at = (int64)y * write_page->width + x;
+    if (at < 0 || at >= (int64)write_page->width * write_page->height)
+        return;
+    pset(x, y, col);
+}
+
 void printchr(int32 character) {
     static uint32 x, x2, y, y2, w, h, z, z2, z3, a, a2, a3, color, background_color, f;
     static uint32 *lp;
@@ -115,9 +126,9 @@ void printchr(int32 character) {
                     cp = rt_data + y2 * w;
                     for (x2 = 0; x2 < w; x2++) {
                         if (*cp++)
-                            pset(x + x2, y + y2, color);
+                            print_pset(x + x2, y + y2, color);
                         else
-                            pset(x + x2, y + y2, background_color);
+                            print_pset(x + x2, y + y2, background_color);
                     }
                 }
                 break;
@@ -126,7 +137,7 @@ void printchr(int32 character) {
                     cp = rt_data + y2 * w;
                     for (x2 = 0; x2 < w; x2++) {
                         if (*cp++)
-                            pset(x + x2, y + y2, color);
+                            print_pset(x + x2, y + y2, color);
                     }
                 }
                 break;
@@ -135,7 +146,7 @@ void printchr(int32 character) {
                     cp = rt_data + y2 * w;
                     for (x2 = 0; x2 < w; x2++) {
                         if (!(*cp++))
-                            pset(x + x2, y + y2, background_color);
+                            print_pset(x + x2, y + y2, background_color);
                     }
                 }
                 break;
@@ -211,7 +222,7 @@ void printchr(int32 character) {
                     g4 = qbr_float_to_long(g3);
                     b4 = qbr_float_to_long(b3);
                     alpha4 = qbr_float_to_long(alpha3);
-                    pset(x + x2, y + y2, b4 + (g4 << 8) + (r4 << 16) + (alpha4 << 24));
+                    print_pset(x + x2, y + y2, b4 + (g4 << 8) + (r4 << 16) + (alpha4 << 24));
                 }
             }
             break;
@@ -221,7 +232,7 @@ void printchr(int32 character) {
                 for (x2 = 0; x2 < w; x2++) {
                     z3 = *cp++;
                     if (z3)
-                        pset(x + x2, y + y2, ((z3 * a) >> 8 << 24) + z);
+                        print_pset(x + x2, y + y2, ((z3 * a) >> 8 << 24) + z);
                 }
             }
             break;
@@ -231,7 +242,7 @@ void printchr(int32 character) {
                 for (x2 = 0; x2 < w; x2++) {
                     z3 = *cp++;
                     if (z3 != 255)
-                        pset(x + x2, y + y2, (((255 - z3) * a2) >> 8 << 24) + z2);
+                        print_pset(x + x2, y + y2, (((255 - z3) * a2) >> 8 << 24) + z2);
                 }
             }
             break;
@@ -256,9 +267,9 @@ void printchr(int32 character) {
         for (y2 = 0; y2 < h; y2++) {
             for (x2 = 0; x2 < 8; x2++) {
                 if (*cp++)
-                    pset(x + x2, y + y2, color);
+                    print_pset(x + x2, y + y2, color);
                 else
-                    pset(x + x2, y + y2, background_color);
+                    print_pset(x + x2, y + y2, background_color);
             }
         }
         break;
@@ -266,7 +277,7 @@ void printchr(int32 character) {
         for (y2 = 0; y2 < h; y2++) {
             for (x2 = 0; x2 < 8; x2++) {
                 if (*cp++)
-                    pset(x + x2, y + y2, color);
+                    print_pset(x + x2, y + y2, color);
             }
         }
         break;
@@ -274,7 +285,7 @@ void printchr(int32 character) {
         for (y2 = 0; y2 < h; y2++) {
             for (x2 = 0; x2 < 8; x2++) {
                 if (!(*cp++))
-                    pset(x + x2, y + y2, background_color);
+                    print_pset(x + x2, y + y2, background_color);
             }
         }
         break;
@@ -350,15 +361,22 @@ void newline() {
             memmove(write_page->offset + (write_page->top_row - 1) * write_page->bytes_per_pixel * write_page->width * fontheight[write_page->font],
                     write_page->offset + write_page->top_row * write_page->bytes_per_pixel * write_page->width * fontheight[write_page->font],
                     (write_page->bottom_row - write_page->top_row) * write_page->bytes_per_pixel * write_page->width * fontheight[write_page->font]);
-            // erase bottom line
+            // erase bottom line, as far as the end of the image: on an image smaller than one character the
+            // line is taller than the image
+            int32 line_start = (write_page->bottom_row - 1) * write_page->width * fontheight[write_page->font];
+            int32 line_pixels = write_page->width * fontheight[write_page->font];
+            int32 image_pixels = write_page->width * write_page->height;
+            if (line_start >= image_pixels)
+                line_pixels = 0;
+            else if (line_pixels > image_pixels - line_start)
+                line_pixels = image_pixels - line_start;
             if (write_page->bytes_per_pixel == 1) {
-                memset(write_page->offset + (write_page->bottom_row - 1) * write_page->width * fontheight[write_page->font], write_page->background_color,
-                       write_page->width * fontheight[write_page->font]);
+                memset(write_page->offset + line_start, write_page->background_color, line_pixels);
             } else {
                 // assume 32-bit
                 z2 = write_page->background_color;
-                lp = write_page->offset32 + (write_page->bottom_row - 1) * write_page->width * fontheight[write_page->font];
-                z = write_page->width * fontheight[write_page->font];
+                lp = write_page->offset32 + line_start;
+                z = line_pixels;
                 while (z--)
                     *lp++ = z2;
             }

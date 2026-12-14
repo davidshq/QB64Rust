@@ -30,9 +30,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   the edition `next`. Left: `check full` in the suites VM before its merge.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **A program without a window links no window code: the OpenSpec change `console-without-window`**,
-  archived 2026-12-12 with one task open: the next `just merge` builds every console-only program against
-  the new link (task 5.2). Verify there: no program fails that passed before.
+- **libqb's two window unit tests fail in the suites VM.** At the 0.7.0 merge (2026-12-13), `libqb-unit`
+  failed twice on `whole/hardware_rendering_window` and `whole/icon_window` with "Failed to initialize
+  window". Both pass on the host. The guest needs Mesa's OpenGL for a window (`tools\winvm\README.md`,
+  "OpenGL"), and `tools\libqb\unit_tests.py` may not give its programs that. Not yet looked into.
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
   functions. The lowest, beside the font stub `stub_font.cpp` (0%), are `screen-capture.cpp` (14.3% of lines),
@@ -47,14 +48,6 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   network code and `INPUT`. Nine link into every program: images, fonts, the image functions, the display,
   drawing, file `GET` and `PUT`, text output, files and `SCREEN`. Only `screen-capture.cpp`, with
   `_SCREENCLICK` and `_SCREENPRINT`, stays in `libqb-cpp\` (`TODO.md`).
-- **`libqb.cpp` is one object for every program: the OpenSpec change `libqb-flags-out`**, archived
-  2026-12-13 with one task open: the next `just merge` runs the suites in the VM (task 5.3), which includes
-  the icon, printer, screen image, `SUB _GL` and screen programs of steps 2 to 4. Verify there: no program
-  fails that passed before.
-- **libqb's objects are built in `libqb\build\`: the OpenSpec change `libqb-build-folder`**, archived
-  2026-12-13. One folder per
-  way of building (platform, the driver's flags, toolchain), so nothing is written among the sources. The
-  wasm and coverage builds no longer copy libqb's sources. The release's `just merge` is its large run.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
   done. Left: the user's review and the archive.
@@ -90,26 +83,13 @@ the community program `Demo_05_moving_over_fullscreen_animated_background.bas` a
 
 ## Known bugs
 
-- `PRINT` onto an image smaller than one character, such as `_NEWIMAGE(4, 4, 32)` made `_DEST`, crashes the
-  program now and then: about 1 run in 6, with a segmentation fault, or with heap corruption (0xC0000374) and
-  others. QB64pe 4.7.0 does the same: built with `qb64pe.exe`, a program of this kind crashed in 6 of 10 runs. It
-  is in libqb, so both compilers share it. Found on 2026-12-11 while writing `tests\reference\examples\_blend_2`; not
-  yet looked into.
-- `_RED`, `_GREEN` and `_BLUE` of a color above 255 on a text image, screen page 0 included, read past the
-  image's palette of 256 entries: a text image's mask is 65535, but its palette has 256 colors. QB64pe 4.7.0
-  does the same, since the code is libqb's: built with `qb64pe.exe`, `_RED(65535, img)` on a `_NEWIMAGE(8, 8, 0)`
-  crashed, and `_GREEN(65535, 0)` and `_BLUE(65535, 0)` gave 32 and 78. Found on 2026-12-12 while writing
-  `tests\libqb\whole\colors`, which does not ask these; not yet looked into.
-- `PAINT` with a tile on a 32-bit image writes each pixel as one byte: `sub_paint` (`drawing.cpp`) stores the
-  tile's palette index (0 to 15) through `qbg_active_page_offset`, a byte pointer, so it fills the wrong bytes
-  of the wrong pixels. The code is QB64pe's, and `tests\libqb\whole\drawing.h` records its mode 32 tile scenes
-  from `qb64pe.exe`, so a fix changes what those give. Found on 2026-12-13 while writing that file's
-  `check_long_tiles`, which leaves mode 32 out.
+None.
 
 ### Not being fixed
 
-The user decided on 2026-12-08 not to fix these (`DECISIONS-SMALL.md`). Each stays on
-`tests\verification\known.list`. The reasons are from Claude's evaluation of that day, which the user took.
+The user decided not to fix these (`DECISIONS-SMALL.md`): the first three on 2026-12-08, each staying on
+`tests\verification\known.list`, and the last on 2026-12-13. The reasons are from Claude's evaluations,
+which the user took.
 
 - `STATIC a(5, 5)` in a SUB beside a shared array `a` of one dimension compiles; QB64pe rejects it
   (`verification\v66_c22`). *Why not:* no program that QB64pe compiles is affected, and the local array
@@ -125,3 +105,8 @@ The user decided on 2026-12-08 not to fix these (`DECISIONS-SMALL.md`). Each sta
 
   *Why not:* no program that QB64pe compiles is affected, and QB64pe's two messages do not name a rule to
   copy. Look again if modules give such a dotted name a second meaning.
+- `PAINT` with a tile on a 32-bit image writes each pixel's tile index (0 to 15) as one byte into pixels of 4
+  bytes, so it fills the wrong bytes of the wrong pixels, as QB64pe does (`sub_paint`, `drawing.cpp`).
+  `tests\libqb\whole\drawing.h` records its mode 32 tile scenes from `qb64pe.exe`. *Why not:* the writes
+  stay inside the image and repeat every run, so no working program relies on it, and a fix would need a
+  run-time switch in libqb or would change old programs' output.
