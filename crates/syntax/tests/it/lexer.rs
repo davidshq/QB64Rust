@@ -52,6 +52,33 @@ fn data_text() {
     ));
 }
 
+/// An interpolated string's pieces (design 5 of `string-interpolation`), made in every file: text runs with
+/// `{{`, `}}` and `""` in them, braces, the code between them with its own string literal, an empty string,
+/// a lone `}`, and a nested string in braces. In braces `'`, `REM` and `DATA` start nothing, and a `:` starts no
+/// statement.
+#[test]
+fn interpolated_strings() {
+    insta::assert_snapshot!(dump_tokens(
+        b"PRINT $\"a{b}c\"; $\"{{x}}\"; $\"a\"\"b\"; $\"{f(\"q\")}\"; $\"\"\nx$ = $\"a}b{1 + c.d}\" + $\"{$\"{n}\"}\"\nPRINT $\"{a'b}\"; $\"{rem}{data}{a:$b}\"\n"
+    ));
+}
+
+/// What is no interpolated string: a `$` that ends a name, a `$` in a comment and after `REM`, a `$` that
+/// starts a statement, and `DATA` (its text is one token, as before).
+#[test]
+fn not_interpolated_strings() {
+    insta::assert_snapshot!(dump_tokens(
+        b"PRINT a$\"x\"\n'$\"x\"\nREM $\"x\"\n$\"x\"\nDATA $\"a{b}\", c\n"
+    ));
+}
+
+/// A line that ends inside an interpolated string, in its text or in braces, ends the string; the next line is
+/// ordinary code.
+#[test]
+fn interpolated_string_cut_by_the_line_end() {
+    insta::assert_snapshot!(dump_tokens(b"PRINT $\"a{b\nPRINT $\"a\r\nPRINT \"{x}\"\n"));
+}
+
 /// Every byte value 0x01-0xFF inside a string literal and inside a comment stays inside that one token.
 #[test]
 fn every_byte_in_string_and_comment() {

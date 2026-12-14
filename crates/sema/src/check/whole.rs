@@ -19,6 +19,7 @@ pub(super) fn written_whole(e: ast::Expr) -> bool {
         | ast::Expr::Item(_)
         | ast::Expr::Literal(_)
         | ast::Expr::List(_)
+        | ast::Expr::Interp(_)
         | ast::Expr::Paren(_)
         | ast::Expr::Prefix(_)
         | ast::Expr::Bin(_) => false,
@@ -89,6 +90,7 @@ impl Checker<'_> {
             | ast::Expr::Item(_)
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => unreachable!("a side written whole"),
@@ -221,6 +223,7 @@ impl Checker<'_> {
             ast::Expr::Item(_)
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => Ok(false),

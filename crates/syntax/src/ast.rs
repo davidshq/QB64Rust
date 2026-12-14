@@ -150,6 +150,10 @@ node_wrapper!(
     FieldExpr,
     ItemExpr,
     ListLit,
+    /// `$"…{expr}…"` (extension `INTERPOLATION`).
+    InterpString,
+    /// `{ expr }` of an `InterpString`.
+    InterpHole,
     ParenExpr,
     PrefixExpr,
     BinExpr,
@@ -1843,6 +1847,7 @@ pub enum Expr<'a> {
     Field(FieldExpr<'a>),
     Item(ItemExpr<'a>),
     List(ListLit<'a>),
+    Interp(InterpString<'a>),
     Paren(ParenExpr<'a>),
     Prefix(PrefixExpr<'a>),
     Bin(BinExpr<'a>),
@@ -1857,6 +1862,7 @@ impl<'a> Expr<'a> {
             SyntaxKind::FieldExpr => Expr::Field(FieldExpr(node)),
             SyntaxKind::ItemExpr => Expr::Item(ItemExpr(node)),
             SyntaxKind::ListLit => Expr::List(ListLit(node)),
+            SyntaxKind::InterpString => Expr::Interp(InterpString(node)),
             SyntaxKind::ParenExpr => Expr::Paren(ParenExpr(node)),
             SyntaxKind::PrefixExpr => Expr::Prefix(PrefixExpr(node)),
             SyntaxKind::BinExpr => Expr::Bin(BinExpr(node)),
@@ -1872,6 +1878,7 @@ impl<'a> Expr<'a> {
             Expr::Field(x) => x.0,
             Expr::Item(x) => x.0,
             Expr::List(x) => x.0,
+            Expr::Interp(x) => x.0,
             Expr::Paren(x) => x.0,
             Expr::Prefix(x) => x.0,
             Expr::Bin(x) => x.0,
@@ -1991,6 +1998,50 @@ impl<'a> ItemExpr<'a> {
     pub fn open(self) -> Option<Tok> {
         self.0.child_tokens().find(|t| t.kind == LBracket)
     }
+}
+
+/// One piece of an interpolated string, in order: a run of its text or the braces of an expression.
+#[derive(Clone, Copy, Debug)]
+pub enum InterpPart<'a> {
+    /// An `InterpText` token, as written: `{{`, `}}` and `""` not yet made single ([`interp_text_value`]).
+    Text(Tok),
+    /// `{ expr }`.
+    Hole(InterpHole<'a>),
+}
+
+impl<'a> InterpString<'a> {
+    /// The text pieces and the braces, in order (design 7 of `string-interpolation`).
+    pub fn parts(self) -> impl Iterator<Item = InterpPart<'a>> {
+        self.0.children().filter_map(|e| match e {
+            Element::Token(t) if t.kind == InterpText => Some(InterpPart::Text(t)),
+            Element::Node(n) => InterpHole::cast(n).map(InterpPart::Hole),
+            Element::Token(_) => None,
+        })
+    }
+}
+
+impl<'a> InterpHole<'a> {
+    /// The expression between the braces.
+    pub fn expr(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
+    }
+
+    /// The `{`.
+    pub fn open(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == LBrace)
+    }
+}
+
+/// The text an `InterpText` token stands for: its bytes with `{{`, `}}` and `""` made single.
+pub fn interp_text_value(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        out.push(raw[i]);
+        let doubled = matches!(raw[i], b'{' | b'}' | b'"') && raw.get(i + 1) == Some(&raw[i]);
+        i += if doubled { 2 } else { 1 };
+    }
+    out
 }
 
 impl<'a> ListLit<'a> {

@@ -4659,3 +4659,7 @@ v94_b1_opassign_targets
 v94_b2_opassign_targets_twin
 v94_c1_opassign_items
 v94_c2_opassign_items_twin
+v95_a1_interp_values
+v95_a2_interp_values_twin
+v95_b1_interp_utf8
+v95_b2_interp_utf8_twin

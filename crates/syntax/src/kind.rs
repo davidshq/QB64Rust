@@ -61,6 +61,17 @@ pub enum SyntaxKind {
     /// The items of a `DATA` statement, raw: everything after `DATA` and its blanks up to the line end or a `:`
     /// outside quotes (measured M2: `'` and `REM` are data there). The parser splits it into items.
     DataText,
+    /// `$"`: the start of an interpolated string (spec `language/string-interpolation`, design 5 of
+    /// `string-interpolation`). Made in every file; the parser refuses it where `INTERPOLATION` is off.
+    InterpStart,
+    /// A run of an interpolated string's text, with any `{{`, `}}` and `""` in it.
+    InterpText,
+    /// `{` that opens an expression in an interpolated string.
+    LBrace,
+    /// `}` that closes an expression in an interpolated string, or a lone `}` in its text (an error).
+    RBrace,
+    /// The `"` that closes an interpolated string. A string cut by the end of the line has none.
+    InterpEnd,
     /// A byte that starts no token (e.g. `@`, or 0x80–0xFF outside strings and comments).
     Unknown,
 
@@ -320,6 +331,11 @@ pub enum SyntaxKind {
     /// A list literal: `[ value, value ... ]` or `[]`, in a file with `COLLECTIONS` on (design D16 of
     /// `lists-and-maps`).
     ListLit,
+    /// `$"…{expr}…"`, in a file with `INTERPOLATION` on: `InterpStart`, then `InterpText` tokens and `InterpHole`
+    /// nodes in order, then `InterpEnd` unless the line cut it.
+    InterpString,
+    /// `{ expr }` of an `InterpString`; the `RBrace` is missing when the string ended first.
+    InterpHole,
     ParenExpr,
     PrefixExpr,
     BinExpr,

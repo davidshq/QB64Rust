@@ -1,0 +1,20 @@
+---
+source: crates/syntax/tests/it/lexer.rs
+expression: "dump_tokens(b\"PRINT $\\\"a{b\\nPRINT $\\\"a\\r\\nPRINT \\\"{x}\\\"\\n\")"
+---
+Ident 0..5 PRINT
+Whitespace 5..6  
+InterpStart 6..8 $"
+InterpText 8..9 a
+LBrace 9..10 {
+Ident 10..11 b
+Newline 11..12 \x0A
+Ident 12..17 PRINT
+Whitespace 17..18  
+InterpStart 18..20 $"
+InterpText 20..21 a
+Newline 21..23 \x0D\x0A
+Ident 23..28 PRINT
+Whitespace 28..29  
+StringLit 29..34 "{x}"
+Newline 34..35 \x0A

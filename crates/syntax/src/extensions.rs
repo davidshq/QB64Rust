@@ -58,7 +58,7 @@ mod tests {
         assert_eq!(read_line(b"$EXTENSIONS:ENUM", off), Ok(plain));
         assert_eq!(
             read_line(
-                b"$extensions: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign",
+                b"$extensions: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign, !interpolation",
                 off
             ),
             Ok(off)
@@ -67,7 +67,7 @@ mod tests {
         let err = read_line(b"$EXTENSIONS:ENUMS", off).unwrap_err();
         assert!(
             err.contains("`ENUMS`")
-                && err.contains("ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, QB64RUST"),
+                && err.contains("ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, QB64RUST"),
             "{err}"
         );
         assert!(read_line(b"$EXTENSIONS:", off).is_err());
@@ -94,7 +94,9 @@ mod tests {
         assert_eq!(parsed("PRINT 1\n"), (off, none.clone()));
         assert_eq!(parsed("$EXTENSIONS:ENUM\nPRINT 1\n"), (plain, none.clone()));
         assert_eq!(
-            parsed("$EXTENSIONS: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign\n"),
+            parsed(
+                "$EXTENSIONS: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign, !interpolation\n"
+            ),
             (off, none.clone())
         );
         assert_eq!(parsed("$EXTENSIONS:!ENUM\n$EXTENSIONS:ENUM\n"), (plain, none.clone()));
@@ -122,7 +124,7 @@ mod tests {
         assert_eq!(
             errors,
             [
-                "unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, QB64RUST"
+                "unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, QB64RUST"
             ]
         );
         assert_eq!(parsed("$EXTENSIONS:\n").1.len(), 1);

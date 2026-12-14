@@ -527,13 +527,18 @@ impl<'a> Parser<'a, '_> {
     fn rest_into_error_node(&mut self) {
         self.start_node(Error);
         let mut depth = 0i32;
+        // Interpolated strings open here: a `:` or `ELSE` in one is no end of the statement, as in a plain string
+        // before the change (design 7 of `string-interpolation`). The line end closes them all.
+        let mut interp = 0u32;
         while let Some(k) = self.current() {
             match k {
                 Newline | MetaComment => break,
-                Colon if depth <= 0 => break,
-                Ident if depth <= 0 && self.line_if > 0 && self.at_word("ELSE") => break,
+                Colon if depth <= 0 && interp == 0 => break,
+                Ident if depth <= 0 && interp == 0 && self.line_if > 0 && self.at_word("ELSE") => break,
                 LParen => depth += 1,
                 RParen => depth -= 1,
+                InterpStart => interp += 1,
+                InterpEnd => interp = interp.saturating_sub(1),
                 _ => {}
             }
             self.bump();

@@ -566,6 +566,7 @@ impl Checker<'_> {
             ast::Expr::Item(i) => self.item_place(i)?,
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {

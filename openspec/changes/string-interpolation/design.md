@@ -35,8 +35,8 @@ See `proposal.md` for the reasons. What the code does today, read on 2026-12-13:
 
 ## Decisions
 
-Decisions 1 to 4 and 6 are choices the user has not made. Each gives the panel's view and a recommendation,
-and task 1.1 puts them to the user before any code. The specs are written to the recommendations.
+The user decided 1 to 4 and 6 on 2026-12-14 (`DECISIONS.md`), each after the panel's view. Each took the
+recommendation, and decision 3 adds `""` for a quote, which the panel proposed when asked.
 
 ### 1. The form is `$"…{expression}…"`
 
@@ -51,7 +51,7 @@ and task 1.1 puts them to the user before any code. The specs are written to the
   from their places, which is the fault `PRINT USING` already has.
 
 Panel: the newcomer's view wants the `$"…"` form. The QB64 engineer notes that `a$"x"` must keep its
-meaning, which the rule "belongs to no name" gives. Recommendation: `$"…"`.
+meaning, which the rule "belongs to no name" gives. Decided: `$"…"`.
 
 ### 2. A number stands as `_TOSTR$` gives it
 
@@ -61,20 +61,34 @@ meaning, which the rule "belongs to no name" gives. Recommendation: `$"…"`.
   sentence it is never wanted.
 - *Alternative:* as `STR$` gives it, as `PRINT n` shows it. It matches the rest of BASIC and gives two blanks
   in `$"has {n} items"`.
-- *Open point:* `_TOSTR$` and `LTRIM$(STR$(…))` differ for some values. The reference says a `_FLOAT` shows
-  all its digits with a 0 before the point. Task 1.1 shows the user a table of both for each numeric type
-  before the answer, from programs run with `qb64rust`.
+- *Where the two differ* (measured with `qb64rust` on 2026-12-14): every integer type gives the same text
+  both ways. A fraction gets a 0 before the point (`0.5`, where `LTRIM$(STR$(…))` gives `.5`). A DOUBLE
+  `1D-08` stays `1D-08` (`.00000001`). A `_FLOAT` shows all its digits: `f = 0.1##` gives `0.1`, but
+  `f = 0.1#` gives `0.1000000000000000056`, the DOUBLE value it holds (`STR$` gives `.1` for both).
+- *No special case for `_FLOAT`:* `{v}` is `_TOSTR$(v)`, one rule. The long digits come from storing a
+  DOUBLE in a `_FLOAT`, and the text shows the value honestly.
 
-Panel: the pragmatic engineer and the newcomer's view want no blank. The QB64 engineer asks that the
-difference to `STR$` be on the reference's page. The test engineer asks for the scenario "Every numeric
-type". Recommendation: `_TOSTR$`.
+Panel: the pragmatic engineer and the newcomer's view want no blank, and `0.5` as Python and JavaScript print
+it. The QB64 engineer asks that the difference to `STR$` be on the reference's page. The test engineer asks
+for the scenario "Every numeric type" and for `0.1#` beside `0.1##` in a `_FLOAT`. Decided: `_TOSTR$`.
 
-### 3. Braces are doubled, and a lone closing brace is an error
+### 3. Braces and quotes are doubled, and a lone closing brace is an error
 
-`{{` and `}}`, as in Visual Basic and C#. A `}` alone is refused, so that a brace forgotten in an edit is
-found. A quote cannot stand in the text, as in any BASIC string; `CHR$(34)` in braces gives one.
+`{{` and `}}`, as in Visual Basic, C#, F# and Python. A `}` alone is refused, as in Python, so that a brace
+forgotten in an edit is found. `""` in the text gives one quote, as in Visual Basic .NET's strings. A
+backslash is plain text, so `$"C:\games\{f$}"` holds the path as written.
 
-Panel: no one against. Recommendation: as written.
+- *Why `""` now:* with the extension on, `PRINT $"a""b"` would otherwise be an interpolated `"a"` beside a
+  plain `"b"` and print `ab`. Giving `""` a meaning later would change that line. In a plain string `""`
+  still ends one string and starts the next.
+- *Not backslash escapes* (`\"`, `\n`): every language surveyed that escapes with a backslash needed a second,
+  raw string for paths (Python `r"…"`, C# `@"…"`, Go's backticks). `\n` and `\t` for all strings of `next`
+  are a row of `docs\todo\someday\language.md` (task 4.1).
+- *Not backticks as the delimiter:* the backtick is the `_BIT` type suffix (``flag` `` and ``n`4``), it looks like
+  the comment mark `'`, and markdown uses it for code. Of the languages surveyed that interpolate, only
+  JavaScript delimits with it.
+
+Panel: the error for a lone `}` says to write `}}`. Decided: doubled braces and quotes, a lone `}` refused.
 
 ### 4. No format in the braces yet
 
@@ -87,7 +101,7 @@ Panel: no one against. Recommendation: as written.
 - Until then: `$"{_TOSTR$(price, 4)}"`, or `PRINT USING`.
 
 Panel: the pragmatic engineer wants it left out. The game's maintainer, added because the game's lines are
-the evidence, notes that none of the 276 lines needs a format. Recommendation: left out, as a row of
+the evidence, notes that none of the 276 lines needs a format. Decided: left out, as a row of
 `docs\todo\someday\language.md` (task 4.1).
 
 ### 5. The lexer makes the pieces
@@ -95,7 +109,7 @@ the evidence, notes that none of the 276 lines needs a format. Recommendation: l
 The lexer reads an interpolated string as several tokens, in every file:
 
 - `InterpStart`: the `$` and the quote.
-- `InterpText`: a run of text, with any `{{` and `}}` in it.
+- `InterpText`: a run of text, with any `{{`, `}}` and `""` in it.
 - `LBrace` and `RBrace` around each expression, and between them the ordinary tokens of code. A string
   literal there is an ordinary `StringLit`, so `{STRING$(3, "*")}` works.
 - `InterpEnd`: the closing quote.
@@ -122,8 +136,8 @@ lexer.
 ### 6. The feature's name
 
 `INTERPOLATION`. A released name never changes (spec `compiler/extensions`). Others considered: `STRINTERP`
-(shorter, harder to read), `FSTRINGS` (Python's word). The panel has no strong view. Recommendation:
-`INTERPOLATION`.
+(shorter, harder to read), `FSTRINGS` (Python's word). C#, Visual Basic .NET, Swift and Scala call the
+feature "string interpolation". Decided: `INTERPOLATION`.
 
 `Feature::Interpolation` goes in `FEATURES` of `crates\base\src\extensions.rs` with `adds_words` false, in
 the group `QB64RUST`. It reserves no word, so it has no underscore spelling. Joining `next` needs a
@@ -144,13 +158,14 @@ the group `QB64RUST`. It reserves no word, so it has no underscore spelling. Joi
 
 In `crates\sema\src\check\expr.rs`, an `InterpString` becomes the joining, left to right, of:
 
-- each text piece as a string constant, with `{{` and `}}` made single;
+- each text piece as a string constant, with `{{`, `}}` and `""` made single;
 - each `STRING` expression as it is;
 - each numeric expression through the same code that checks a call of `_TOSTR$` with one argument;
 - any other type: the error of spec "The text of a value in an interpolated string".
 
-A string with no braces is one constant. Nothing changes below `sema`. `crates\sema\src\consteval.rs`
-refuses an interpolated string in a `CONST`.
+A string with no braces is one constant. Nothing changes below `sema`. The walk of a `CONST`'s value in
+`crates\sema\src\check\constants.rs` refuses an interpolated string. The parser refuses a `:` or a top-level
+`,` in braces, with a message that names `_TOSTR$` and `PRINT USING`.
 
 ### 9. The formatter and the editor
 

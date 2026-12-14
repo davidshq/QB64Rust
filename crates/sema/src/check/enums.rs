@@ -321,7 +321,11 @@ impl<'a> Checker<'a> {
                     _ => return Err(FORM.to_string()),
                 }
             }
-            ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
+            ast::Expr::Call(_)
+            | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_) => {
                 return Err(FORM.to_string());
             }
         };

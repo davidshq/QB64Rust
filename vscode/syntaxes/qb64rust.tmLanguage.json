@@ -4,6 +4,9 @@
   "scopeName": "source.qb64rust",
   "patterns": [
     {
+      "include": "#interp-string"
+    },
+    {
       "include": "#string"
     },
     {
@@ -38,6 +41,67 @@
     }
   ],
   "repository": {
+    "interp-string": {
+      "comment": "An interpolated string of the extension INTERPOLATION, as $\"{n} items\" (spec language/string-interpolation): \"\", {{ and }} stand for a quote and a brace, and each {expr} is code. The grammar does not read the $EXTENSIONS switch.",
+      "name": "string.quoted.double.interpolated.qb64rust",
+      "begin": "(?<![\\w.$%&!#~`])\\$\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.qb64rust"
+        }
+      },
+      "end": "\"(?!\")|$",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.qb64rust"
+        }
+      },
+      "patterns": [
+        {
+          "name": "constant.character.escape.qb64rust",
+          "match": "\"\"|\\{\\{|\\}\\}"
+        },
+        {
+          "name": "meta.embedded.expression.qb64rust",
+          "contentName": "source.qb64rust",
+          "begin": "\\{",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.embedded.begin.qb64rust"
+            }
+          },
+          "end": "\\}|$",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.embedded.end.qb64rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#interp-string"
+            },
+            {
+              "include": "#string"
+            },
+            {
+              "include": "#number"
+            },
+            {
+              "include": "#extension-keywords"
+            },
+            {
+              "include": "#keywords"
+            },
+            {
+              "include": "#suffixed-identifier"
+            },
+            {
+              "include": "#operator"
+            }
+          ]
+        }
+      ]
+    },
     "string": {
       "name": "string.quoted.double.qb64rust",
       "begin": "\"",

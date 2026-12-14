@@ -478,6 +478,11 @@ impl Checker<'_> {
             ast::Expr::Field(f) => Err(self.field(f)),
             ast::Expr::Item(_) => Err(self.error(span, "a `CONST`'s value is known when compiling: no list's item")),
             ast::Expr::List(_) => Err(self.error(span, "a `CONST` cannot be a list")),
+            // Spec `language/string-interpolation`; design 8 of `string-interpolation`.
+            ast::Expr::Interp(_) => Err(self.error(
+                span,
+                "a `CONST` cannot be an interpolated string: join plain strings with `+`, or use a variable",
+            )),
         }
     }
 

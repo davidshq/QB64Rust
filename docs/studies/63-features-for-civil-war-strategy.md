@@ -1,6 +1,6 @@
 # 63 — Language features that would simplify Civil War Strategy
 
-**Status:** a list for the user to decide on (2026-12-12). Rows 1 and 2 of §3 are built (2026-12-13 and
+**Status:** a list for the user to decide on (2026-12-12). Rows 1, 2 and 5 of §3 are built (2026-12-13 and
 2026-12-14, at the user's request); the rest is not built or decided. The recommendations are Claude's.
 
 **Question:** which functionality, added to QB64Rust or changed in it, would most simplify the code of Civil
@@ -49,7 +49,7 @@ so row 6 of §3 is the better answer.
 | 2 | **`+=`, `-=`, `*=`** | 246 lines, many with a long target: `event_text_count(row) = event_text_count(row) + 1` | Built: the language extension `OPASSIGN`, in the edition `next`; the target is evaluated once (OpenSpec change `compound-assign`, 2026-12-14) |
 | 3 | **`RETURN value` in a FUNCTION** | 293 assignments to a FUNCTION's own name in 173 FUNCTIONs. 83 FUNCTIONs have more than one, and 27 assignments are followed at once by `EXIT FUNCTION` | Front end. It must be told apart from `RETURN label` |
 | 4 | **Default and `BYVAL` parameters, with a marker for a result parameter** | 80 SUBs give results through parameters, 30 of them two or more: `battle_fight` gives `winner`, `loser` and `rounds`. A call does not show which arguments change (friction record, section 5) | First in the order of `studies\48` §5 |
-| 5 | **String interpolation** | 276 lines join text with `+` or `;`. 18 write `LTRIM$(STR$(…))` | Second in the order of `studies\48` §5 |
+| 5 | **String interpolation** | 276 lines join text with `+` or `;`. 18 write `LTRIM$(STR$(…))` | Built: the language extension `INTERPOLATION`, in the edition `next`; a number in braces stands as `_TOSTR$` gives it (OpenSpec change `string-interpolation`, 2026-12-14) |
 | 6 | **Fields by name, and defaults on `TYPE` fields** | 1,469 generated lines, the generators `tools\tuning\make_knobs.py` and `tools\theme\make_theme.py` (443 lines) and their tests (88 lines) | A `SOMEDAY.md` row ("A record's fields by name"), not designed; `studies\48` §7 |
 | 7 | **Modules that fit a program made of included files** | About 50 `$INCLUDE` lines, listed in `cws.bas` and again in `tests\rules_test.bas`. `tests\test_layers.py` (171 lines) checks by reading text what imports would check. 2 of the game's files are modules | Needs a design |
 
@@ -138,7 +138,7 @@ IF a.order.owner = side THEN …
 
 ## 6. Questions for the user
 
-1. Is row 3 wanted, and in which order beside the features of `studies\48` §5? Rows 1 and 2 are built.
+1. Is row 3 wanted, and in which order beside the features of `studies\48` §5? Rows 1, 2 and 5 are built.
 2. Is a study of the typed index (§4) wanted?
 3. Does the game turn on `CALLPARENS`, and make a side an enum? Both are the game's decisions, recorded in
    its repo.

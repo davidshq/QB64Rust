@@ -19,6 +19,7 @@ mod enums;
 mod events;
 mod expr;
 mod flow;
+mod interp;
 mod io;
 mod library;
 mod mem;
@@ -2406,6 +2407,7 @@ impl Checker<'_> {
             ast::Expr::Item(i) => self.item_place(i)?,
             e @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
@@ -2531,7 +2533,8 @@ impl Checker<'_> {
             | ast::Expr::Bin(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
-            | ast::Expr::List(_) => None,
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_) => None,
         };
         name.is_some_and(|t| self.word(t) == word)
     }

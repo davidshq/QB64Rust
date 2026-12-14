@@ -1,0 +1,25 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+line 6: Assign N:I32
+  Int 5 : I32
+line 7: Assign S:Str
+  Str "Ann" : Str
+line 8: Assign T:Str
+  Concat : Str
+    Concat : Str
+      Concat : Str
+        Var S : Str
+        Str " has " : Str
+      Call _TOSTR : Str
+        Convert Widen : I64
+          Binary Add : I32 (qb I64)
+            Var N : I32
+            Int 1 : I32
+        (absent)
+    Str " items {and} "more"" : Str
+line 9: Assign U:Str
+  Str "plain" : Str
+line 10: Assign V:Str
+  Str "" : Str

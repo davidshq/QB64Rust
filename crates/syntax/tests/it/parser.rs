@@ -1271,3 +1271,114 @@ fn for_with_declared_counter() {
     assert!(off.iter().all(|h| h.0.is_none()), "{off:?}");
     assert!(!ok);
 }
+
+/// Interpolated strings where `INTERPOLATION` is on (design 7 of `string-interpolation`; spec
+/// `language/string-interpolation`): an `InterpString` with its text tokens and an `InterpHole` per pair of
+/// braces, as an argument, beside `+` and nested in braces.
+#[test]
+fn interpolated_string_tree() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:INTERPOLATION\nPRINT $\"a{ n }b{{c}}\"; LEN($\"{f$(1)}\") + $\"\"\nx$ = $\"{$\"{y}\"}\" + \"z\"\n"
+    ));
+}
+
+/// The parts of an interpolated string in order, and the text a run stands for.
+#[test]
+fn interpolated_string_parts() {
+    use qb64rust_syntax::ast::{Expr, InterpPart, PrintStmt, SourceFile, interp_text_value};
+    let src = "$EXTENSIONS:INTERPOLATION\nPRINT $\"a{n}\"\"b{{{m}}}\"\n";
+    let program = parse_one(src.as_bytes());
+    let p = program.main();
+    assert!(!p.diagnostics.has_errors());
+    let root = SourceFile::cast(p.root()).unwrap();
+    let print = root.statements().find_map(PrintStmt::cast).unwrap();
+    let interp = print
+        .node()
+        .child_nodes()
+        .find_map(|n| match Expr::cast(n) {
+            Some(Expr::Interp(s)) => Some(s),
+            _ => None,
+        })
+        .unwrap();
+    let text = |s: qb64rust_base::Span| &src[s.start as usize..s.end as usize];
+    // The source is ASCII, so each byte of a text piece's value is one character.
+    let ascii = |v: Vec<u8>| v.into_iter().map(char::from).collect::<String>();
+    let parts: Vec<String> = interp
+        .parts()
+        .map(|part| match part {
+            InterpPart::Text(t) => format!("text {}", ascii(interp_text_value(text(t.span).as_bytes()))),
+            InterpPart::Hole(h) => format!("hole {}", text(h.expr().unwrap().node().span())),
+        })
+        .collect();
+    assert_eq!(parts, ["text a", "hole n", "text \"b{", "hole m", "text }"]);
+}
+
+/// The errors of an interpolated string: each message, and where it points (line 2, at the column given).
+#[test]
+fn interpolated_string_errors() {
+    let errors = |line: &str| -> Vec<String> {
+        let src = format!("$EXTENSIONS:INTERPOLATION\n{line}\n");
+        let mut map = SourceMap::new();
+        let file = map.add("t.bas", src.clone().into_bytes());
+        let program = parse_settled(&mut map, file, &mut NoLoader);
+        program
+            .main()
+            .diagnostics
+            .list()
+            .iter()
+            .map(|d| d.render(&map))
+            .collect()
+    };
+    let cases = [
+        ("PRINT $\"a{}b\"", "t.bas:2:10: error: empty braces"),
+        ("PRINT $\"a{n b\"", "t.bas:2:10: error: this `{` is not closed"),
+        (
+            "PRINT $\"a}b\"",
+            "t.bas:2:10: error: a `}` alone in an interpolated string: write `}}`",
+        ),
+        ("PRINT $\"total: {1 + }\"", "t.bas:2:21: error:"),
+        (
+            "PRINT $\"{x:0.00}\"",
+            "t.bas:2:11: error: a format or a width in braces is not available yet",
+        ),
+        (
+            "PRINT $\"{x,10}\"",
+            "t.bas:2:11: error: a format or a width in braces is not available yet",
+        ),
+        ("PRINT $\"{a b}\"", "t.bas:2:12: error: expected `}`"),
+        ("PRINT $\"abc", "error: the interpolated string is not closed"),
+        ("PRINT $\"a{b", "t.bas:2:10: error: this `{` is not closed"),
+    ];
+    for (line, want) in cases {
+        let got = errors(line);
+        assert!(got.len() == 1 && got[0].contains(want), "{line}: {got:?}");
+    }
+    // One error for the statement, and the next statement is read: a `:` in braces does not end it.
+    let got = errors("PRINT $\"{a:b}\": PRINT 1");
+    assert_eq!(got.len(), 1, "{got:?}");
+}
+
+/// With the feature off, `$"…"` is the error a `$` that belongs to no name got before, at the `$` alone, and
+/// the statement ends where it ended before: at the line end, not at a `:` in the string.
+#[test]
+fn interpolated_string_off() {
+    for src in [
+        "PRINT $\"n is {n}\"\n",
+        "PRINT $\"{a:b}\" ; 1\n",
+        "x = 1: PRINT $\"a\": PRINT 2\n",
+    ] {
+        let mut map = SourceMap::new();
+        let file = map.add("t.bas", src.as_bytes().to_vec());
+        let program = parse_settled(&mut map, file, &mut NoLoader);
+        let p = program.main();
+        assert_eq!(print(&p.green, src.as_bytes()), src.as_bytes());
+        let got: Vec<String> = p.diagnostics.list().iter().map(|d| d.render(&map)).collect();
+        assert_eq!(got.len(), 1, "{src}: {got:?}");
+        assert!(
+            got[0].contains(":1:7: error: expected an expression")
+                || got[0].contains(":1:14: error: expected an expression"),
+            "{src}: {got:?}"
+        );
+        assert!(!dump_tree(p.root(), src.as_bytes()).contains("InterpString"));
+    }
+}

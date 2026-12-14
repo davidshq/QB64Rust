@@ -17,6 +17,7 @@ pub fn tokenize(bytes: &[u8]) -> Vec<Token> {
         prev: None,
         member: false,
         data: false,
+        interp: Vec::new(),
     };
     let mut tokens = Vec::new();
     if bytes.starts_with(crate::encoding::BOM) {
@@ -34,7 +35,11 @@ pub fn tokenize(bytes: &[u8]) -> Vec<Token> {
             kind,
             len: qb64rust_base::to_u32(lexer.pos - start),
         });
-        if kind == Newline || kind == LineContinuation || kind == Colon {
+        if kind == Newline {
+            // The end of the line ends every interpolated string open on it (design 5 of `string-interpolation`).
+            lexer.interp.clear();
+        }
+        if kind == Newline || kind == LineContinuation || (kind == Colon && lexer.interp.is_empty()) {
             lexer.line_start = true;
         } else if !kind.is_trivia() {
             lexer.line_start = false;
@@ -71,6 +76,9 @@ struct Lexer<'a> {
     member: bool,
     /// After the word `DATA`: the next token that is not a blank is `DataText` (unless the statement ends there).
     data: bool,
+    /// The interpolated strings open here, innermost last (design 5 of `string-interpolation`): `true` while in
+    /// a string's text, `false` while in the braces of one of its expressions.
+    interp: Vec<bool>,
 }
 
 impl Lexer<'_> {
@@ -105,7 +113,53 @@ impl Lexer<'_> {
         }
     }
 
+    /// Inside the braces of an interpolated string, where `'`, `REM`, `DATA` and a line continuation start
+    /// nothing: the string's closing quote must stay a token of its own.
+    fn in_hole(&self) -> bool {
+        self.interp.last() == Some(&false)
+    }
+
+    /// The next token in an interpolated string's text: a run of text (`InterpText`, with any `{{`, `}}` and
+    /// `""`), `LBrace`, `RBrace` or `InterpEnd`. At the end of the line the string ends with no `InterpEnd`.
+    fn interp_text(&mut self) -> SyntaxKind {
+        let start = self.pos;
+        while let Some(c) = self.peek(0) {
+            match (c, self.peek(1)) {
+                (b'\r' | b'\n', _) => break,
+                (b'"', Some(b'"')) | (b'{', Some(b'{')) | (b'}', Some(b'}')) => self.pos += 2,
+                (b'"' | b'{' | b'}', _) => break,
+                _ => self.pos += 1,
+            }
+        }
+        if self.pos > start {
+            return InterpText;
+        }
+        self.pos += 1;
+        match self.bytes[start] {
+            b'"' => {
+                self.interp.pop();
+                InterpEnd
+            }
+            b'{' => {
+                if let Some(text) = self.interp.last_mut() {
+                    *text = false;
+                }
+                LBrace
+            }
+            b'}' => RBrace,
+            _ => {
+                // The line end: every string open on the line ends, and the line end is an ordinary token.
+                self.pos = start;
+                self.interp.clear();
+                self.next_kind()
+            }
+        }
+    }
+
     fn next_kind(&mut self) -> SyntaxKind {
+        if self.interp.last() == Some(&true) {
+            return self.interp_text();
+        }
         let b = self.bytes[self.pos];
         if self.data && !matches!(b, b' ' | b'\t') {
             self.data = false;
@@ -130,7 +184,7 @@ impl Lexer<'_> {
                 self.eat_newline();
                 Newline
             }
-            b'\'' => self.comment(self.pos),
+            b'\'' if !self.in_hole() => self.comment(self.pos),
             b'"' => {
                 self.pos += 1;
                 while let Some(c) = self.peek(0) {
@@ -148,7 +202,20 @@ impl Lexer<'_> {
                 self.skip_to_line_end();
                 Metacommand
             }
-            b'_' if self.is_continuation() => {
+            // `$"`: an interpolated string, where the `$` belongs to no name (a name's `$` is its suffix).
+            b'$' if self.peek(1) == Some(b'"') => {
+                self.pos += 2;
+                self.interp.push(true);
+                InterpStart
+            }
+            b'}' if self.in_hole() => {
+                self.pos += 1;
+                if let Some(text) = self.interp.last_mut() {
+                    *text = true;
+                }
+                RBrace
+            }
+            b'_' if self.is_continuation() && !self.in_hole() => {
                 self.pos += 1;
                 while matches!(self.peek(0), Some(b' ' | b'\t')) {
                     self.pos += 1;
@@ -206,6 +273,8 @@ impl Lexer<'_> {
         let start = self.pos;
         // A member name ends at the next dot, which is member access again (`a(1).b.c`).
         let member = self.prev == Some(Dot);
+        // In the braces of an interpolated string, `REM` and `DATA` start nothing.
+        let hole = self.in_hole();
         loop {
             while self.peek(0).is_some_and(is_ident_char) {
                 self.pos += 1;
@@ -225,12 +294,12 @@ impl Lexer<'_> {
             break;
         }
         // `REM` starts a comment that runs to the end of the line.
-        if !member && self.bytes[start..self.pos].eq_ignore_ascii_case(b"REM") {
+        if !member && !hole && self.bytes[start..self.pos].eq_ignore_ascii_case(b"REM") {
             return self.comment(start);
         }
         // `DATA` is reserved and never part of an expression, so it starts data mode wherever it stands (also
         // after `THEN`/`ELSE` of a single-line `IF`).
-        if !member && self.bytes[start..self.pos].eq_ignore_ascii_case(b"DATA") && !self.has_suffix() {
+        if !member && !hole && self.bytes[start..self.pos].eq_ignore_ascii_case(b"DATA") && !self.has_suffix() {
             self.data = true;
             return Ident;
         }

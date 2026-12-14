@@ -534,6 +534,31 @@ fn declared_counters_kept_apart() {
     c.shutdown();
 }
 
+/// A name in the braces of an interpolated string (OpenSpec change `string-interpolation`): its definition, its
+/// references and a rename reach it as they reach the same name outside the string.
+#[test]
+fn name_in_an_interpolated_string() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:INTERPOLATION\ncount = 3\nPRINT $\"{count} items, {count * 2} \"\"{{count}}\"\"\"\n";
+    c.open(&f, text);
+    assert_eq!(c.definition(&f, text, "count}", 0), Some(p("p.bas", 1, 0)));
+    let refs = c.references(&f, text, "count", 0, true);
+    assert_eq!(
+        refs,
+        [p("p.bas", 1, 0), p("p.bas", 2, 9), p("p.bas", 2, 24)],
+        "{refs:?}"
+    );
+    let edits = c.rename(&f, text, "count}", 0, "total").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.ends_with("PRINT $\"{total} items, {total * 2} \"\"{{count}}\"\"\"\n"),
+        "{renamed}"
+    );
+    c.shutdown();
+}
+
 /// "A FUNCTION and its result": the references of a FUNCTION, from its call or its result, are the header, the
 /// assignment and the call, as a rename edits them.
 #[test]

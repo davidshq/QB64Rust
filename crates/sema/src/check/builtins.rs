@@ -212,6 +212,24 @@ impl Checker<'_> {
         })
     }
 
+    /// `_TOSTR$(e)` of a number already checked, as a call with one argument is checked: the text of a number in
+    /// an interpolated string (design 8 of `string-interpolation`). `span` is the call's.
+    pub(super) fn tostr_of(&mut self, e: Expr, span: Span) -> R<Expr> {
+        let s = supported_builtin("_TOSTR", Some(Ty::Str)).expect("`_TOSTR$` is a supported built-in");
+        self.runtime_part(s.id, s.name, span)?;
+        let slots = slots(s);
+        let mut args = Vec::with_capacity(slots.len());
+        args.push(Some(self.slot_arg(s.rule, slots[0].0, 0, e, "`_TOSTR$`")?));
+        args.resize(slots.len(), None);
+        let (ty, qb) = result_types(s, &args, self.prog.pointer_bytes());
+        Ok(Expr {
+            span,
+            ty,
+            qb,
+            kind: ExprKind::Call { builtin: s.id, args },
+        })
+    }
+
     /// The argument of each slot of a call, `None` for a slot left out. Without a gap in the list, the optional
     /// slots are filled left to right by the arguments beyond the required ones. A gap (`_LOADIMAGE(f$, , r$)`)
     /// leaves out the slot in its place, where the template has that slot alone in brackets (`?[,[?][,?]]`) and an
@@ -457,6 +475,7 @@ impl Checker<'_> {
             ast::Expr::Field(f) => empty(f.arg_list()),
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Item(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Paren(_)
@@ -965,6 +984,7 @@ impl Checker<'_> {
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
@@ -1109,6 +1129,7 @@ impl Checker<'_> {
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
@@ -1236,6 +1257,7 @@ impl Checker<'_> {
             ast::Expr::Call(_)
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,

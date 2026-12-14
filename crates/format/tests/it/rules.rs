@@ -207,6 +207,23 @@ fn compound_assignments() {
     );
 }
 
+/// An interpolated string (OpenSpec change `string-interpolation`, design 9): its text as written, `{{`, `}}`
+/// and `""` included, and each expression in braces laid out as code, with no blank after `{` or before `}`;
+/// also a nested one and a string literal in braces. Formatting the result again changes nothing.
+#[test]
+fn interpolated_strings() {
+    let once = format(
+        "$EXTENSIONS:INTERPOLATION\nprint $\"a  { n+1 }b{{c}}\"\"q\"\"  {ucase$( s$ )}{ $\"{ x*2 }\" }\"; len($\"\")\n\
+         x$=$\"[{string$(3,\"*\")}]  \"+\"b\"\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:INTERPOLATION\nPrint $\"a  {n + 1}b{{c}}\"\"q\"\"  {UCase$(s$)}{$\"{x * 2}\"}\"; Len($\"\")\n\
+         x$ = $\"[{String$(3, \"*\")}]  \" + \"b\"\n"
+    );
+    assert_eq!(format(&once), once);
+}
+
 /// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
 /// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
 /// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as

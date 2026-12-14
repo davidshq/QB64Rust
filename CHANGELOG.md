@@ -17,8 +17,13 @@ are released together under one version number.
   array element, a record's member or an item of a list or a map; its indexes and keys are evaluated once,
   before the value, so `a(NextSlot%) += 1` calls `NextSlot%` once. A FUNCTION's own name is refused as the
   target inside that FUNCTION.
-- **The edition `next` gained `DIMINIT` and `OPASSIGN`**, through the group `QB64RUST`. Nothing breaks: their
-  forms were errors before.
+- **Interpolated strings**, behind the new extension `INTERPOLATION`: `$"Hello, {name$}! You have {n} items"`.
+  Each expression in braces stands in the text, a string as it is and a number as `_TOSTR$` gives it, with no
+  blank before it (`$"{n}"` is `5`, where `STR$(n)` is ` 5`). `{{` and `}}` give a brace and `""` a quote; a
+  backslash is plain text. An empty `{}`, an unclosed `{`, a lone `}` and a value that is no number and no
+  string are compile errors. A format in the braces (`{x:0.00}`) is not available yet.
+- **The edition `next` gained `DIMINIT`, `OPASSIGN` and `INTERPOLATION`**, through the group `QB64RUST`.
+  Nothing breaks: their forms were errors before.
 
 ## 0.7.0
 

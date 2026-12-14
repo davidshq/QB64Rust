@@ -19,8 +19,9 @@ Each extension is a feature with a name. A group names several features. `qb64ru
 | `CALLPARENS` | A SUB is called with its arguments in parentheses and no `CALL`: `Show(3, 4)`, `names.Add("Ann")`. The parentheses are the call's, so `Bump(n)` passes `n` itself; the form `Show 3, 4` is an error (chapter [Procedures](procedures.md#calls-with-parentheses)) |
 | `DIMINIT` | A variable declared with its value, `DIM n AS LONG = 5`, and a `FOR` counter declared in its loop's line, `FOR i AS INTEGER = 1 TO 3`, known only inside that loop (entries [DIM](../entries/dim.md) and [FOR](../entries/for.md)) |
 | `OPASSIGN` | The compound assignments `n += 1`, `n -= 1` and `n *= 2`, each of which stores what `n = n + (1)` stores, with the target's indexes evaluated once (chapter [Compound assignment](compound-assignment.md)) |
+| `INTERPOLATION` | Interpolated strings, `$"{n} items"`: each expression in braces stands in the text, a string as it is and a number as `_TOSTR$` gives it, with no blank before it (chapter [String interpolation](string-interpolation.md)) |
 | `QB64RUST` | The group of every extension of QB64Rust's own, which QB64pe does not have |
-<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement"; language/procedures "A SUB call with parentheses"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter"; language/compound-assignment "Compound assignment" -->
+<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement"; language/procedures "A SUB call with parentheses"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter"; language/compound-assignment "Compound assignment"; language/string-interpolation "An interpolated string" -->
 
 A feature that is off changes nothing: a program with no `$EXTENSIONS` line and no `[extensions]` table compiles as
 before, and its words are ordinary names.
@@ -57,7 +58,7 @@ words stay free.
 reserves `LIST`, which it uses only in `KEY LIST`, and `KEY LIST` still works there.
 <!-- src: D-092; verification\v85_c1_list_as_variable -->
 
-`CALLPARENS`, `DIMINIT` and `OPASSIGN` reserve no word either, so they have no underscore spelling.
+`CALLPARENS`, `DIMINIT`, `OPASSIGN` and `INTERPOLATION` reserve no word either, so they have no underscore spelling.
 <!-- src: compiler/extensions "A feature that reserves no word has one spelling" -->
 
 ## A file with an extension is no QB64pe program

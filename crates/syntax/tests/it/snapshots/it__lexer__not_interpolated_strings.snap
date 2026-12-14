@@ -1,0 +1,19 @@
+---
+source: crates/syntax/tests/it/lexer.rs
+expression: "dump_tokens(b\"PRINT a$\\\"x\\\"\\n'$\\\"x\\\"\\nREM $\\\"x\\\"\\n$\\\"x\\\"\\nDATA $\\\"a{b}\\\", c\\n\")"
+---
+Ident 0..5 PRINT
+Whitespace 5..6  
+Ident 6..8 a$
+StringLit 8..11 "x"
+Newline 11..12 \x0A
+MetaComment 12..17 '$"x"
+Newline 17..18 \x0A
+MetaComment 18..26 REM $"x"
+Newline 26..27 \x0A
+Metacommand 27..31 $"x"
+Newline 31..32 \x0A
+Ident 32..36 DATA
+Whitespace 36..37  
+DataText 37..47 $"a{b}", c
+Newline 47..48 \x0A

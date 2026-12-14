@@ -64,18 +64,27 @@ error at its braces.
 - **WHEN** such a file holds a variable of each numeric type and prints `$"{v}"` and `_TOSTR$(v)` for each
 - **THEN** the two texts are the same for each
 
+#### Scenario: A _FLOAT that holds a DOUBLE value
+- **WHEN** such a file holds `DIM f AS _FLOAT`, `f = 0.1##: PRINT $"{f}"` and `f = 0.1#: PRINT $"{f}"`
+- **THEN** it prints `0.1` and then `0.1000000000000000056`, as `_TOSTR$(f)` gives them
+
 #### Scenario: A record
 - **WHEN** such a file holds a variable `p` of a user type and `PRINT $"{p}"`
 - **THEN** the compile fails at `p`
 
-### Requirement: Braces in an interpolated string
-In the text of an interpolated string, `{{` SHALL give `{` and `}}` SHALL give `}`. An empty `{}`, a `{`
+### Requirement: Braces and quotes in an interpolated string
+In the text of an interpolated string, `{{` SHALL give `{`, `}}` SHALL give `}`, and `""` SHALL give one
+quote. A backslash SHALL be plain text. An empty `{}`, a `{`
 with no `}` before the end of the string, and a `}` that closes nothing SHALL each be a compile error at
 that brace. An error in an expression SHALL be reported at the expression's own place in the line.
 
 #### Scenario: Doubled braces
 - **WHEN** a file with `$EXTENSIONS:INTERPOLATION` holds `n = 1` and `PRINT $"{{{n}}} and {{n}}"`
 - **THEN** it prints `{1} and {n}`
+
+#### Scenario: A quote
+- **WHEN** such a file holds `n$ = "hi"` and `PRINT $"He said ""{n$}"" at C:\games"`
+- **THEN** it prints `He said "hi" at C:\games`
 
 #### Scenario: Empty braces
 - **WHEN** such a file holds `PRINT $"a{}b"`

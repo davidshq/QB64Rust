@@ -153,6 +153,20 @@ fn the_next_edition_has_compound_assignment() {
     assert_eq!(code, Some(1), "{out}");
 }
 
+/// "The group turns interpolated strings on" (OpenSpec change `string-interpolation`): in the edition `next`, with
+/// no `$EXTENSIONS` line, a `PRINT` of an interpolated string compiles, its number through `_TOSTR$`. In the
+/// edition `qb64pe` the same file fails.
+#[test]
+fn the_next_edition_has_interpolated_strings() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("p.bas"), "DIM n AS LONG = 3\nPRINT $\"{n} items\"\n");
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("_TOSTR"), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
 /// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
 /// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
 /// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied

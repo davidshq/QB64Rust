@@ -1004,6 +1004,17 @@ block, which ends the program.
   value keeps each call's index. Error 9 in the value or in the index has the statement's `ERL`. In the index,
   the value is not evaluated. `c1`: an item of a list of numbers, of strings and of records, and of a map. Its
   twin uses arrays.
+- `v95*`: interpolated strings, the language extension `INTERPOLATION` (OpenSpec change `string-interpolation`,
+  2026-12-14). `a1` and `b1` turn the extension on, so QB64pe rejects them, and each is judged by its
+  `diverged\` output. Each has a twin that joins the text with `+` and `_TOSTR$`, which QB64pe records (`a2`,
+  `b2`), and the two give the same output. `a1`: each integer type, `SINGLE` 0.5 as `0.5`, `DOUBLE` `1D-08`,
+  and a `_FLOAT` set from `0.1##` (`0.1`) and from `0.1#` (`0.1000000000000000056`). A string and a
+  `STRING * 4` stand as they are. Calls, operators and string literals in braces; `{{` and `}}`; `""` and a
+  backslash; no braces and an empty string; as an argument, beside `+`, and as `PRINT` items with `;`. A
+  comma is left out, as QB64pe's twin would write spaces forever (`DIVERGENCES-QB64PE.md` D-011). The braces
+  run left to right, and error 9 in braces has the statement's `ERL`. `b1`: a UTF-8 program
+  (`$STRINGS:UTF8`) with text beyond ASCII around the braces and in them; its twin writes those characters with
+  `CHR$`.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

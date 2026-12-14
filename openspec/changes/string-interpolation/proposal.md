@@ -16,7 +16,7 @@ newcomer misses it "in the first hour". The user asked for this change on 2026-1
     the result: `$"Railroad is carrying {army_name$(a)} to {city_name$(c)}"`.
   - A string value stands as it is. A number stands as `_TOSTR$` gives it, with no blank before it:
     `$"{n} items"` with 5 in `n` is `5 items`.
-  - `{{` and `}}` give one brace each.
+  - `{{` and `}}` give one brace each, and `""` gives one quote. A backslash is plain text.
   - An interpolated string is an expression. It stands wherever a string does: in `PRINT`, as an argument,
     joined to another string with `+`.
   - The `$` stands directly before the quote and belongs to no name. `PRINT a$"x"` keeps its meaning.

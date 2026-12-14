@@ -70,4 +70,6 @@ Press any key to continue
 
 ## See also
 
-[`VAL`](val.md), [`_TOSTR$`](_tostr-str.md), [`PRINT USING`](print-using.md), [`HEX$`](hex-str.md).
+[`VAL`](val.md), [`_TOSTR$`](_tostr-str.md), [`PRINT USING`](print-using.md), [`HEX$`](hex-str.md). An
+interpolated string, `$"{n} items"`, gives a number with no blank before it, as [`_TOSTR$`](_tostr-str.md) does
+([String interpolation](../chapters/string-interpolation.md)).

@@ -582,7 +582,7 @@ impl Checker<'_> {
                 || c.names_an_enum(word)
         };
         match node {
-            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Item(_) => false,
+            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Interp(_) | ast::Expr::Item(_) => false,
             ast::Expr::Paren(p) => p.inner().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Prefix(p) => p.operand().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Bin(b) => {
@@ -1293,9 +1293,12 @@ impl Checker<'_> {
                 }
                 _ => Spelling::Operator,
             },
-            ast::Expr::Bin(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
-                Spelling::Operator
-            }
+            ast::Expr::Bin(_)
+            | ast::Expr::Call(_)
+            | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_) => Spelling::Operator,
         }
     }
 
@@ -1902,6 +1905,7 @@ impl Checker<'_> {
             }
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
@@ -2085,6 +2089,7 @@ impl Checker<'_> {
                 }
                 ast::Expr::Literal(_)
                 | ast::Expr::List(_)
+                | ast::Expr::Interp(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -2213,6 +2218,7 @@ impl Checker<'_> {
             ast::Expr::Item(inner) => self.item_place(inner)?,
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {
@@ -2327,6 +2333,7 @@ impl Checker<'_> {
             ast::Expr::NameRef(_) => unreachable!("a member access on a plain name is spelled above"),
             other @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
@@ -2692,6 +2699,7 @@ impl Checker<'_> {
             ast::Expr::Item(i) => self.item_place(i).map(Some),
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => Ok(None),
@@ -2781,9 +2789,11 @@ impl Checker<'_> {
                     }
                 }
             }
-            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Bin(_) | ast::Expr::Item(_) => {
-                Some(format!("`{word}` takes an array, not a value"))
-            }
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
+            | ast::Expr::Bin(_)
+            | ast::Expr::Item(_) => Some(format!("`{word}` takes an array, not a value")),
             ast::Expr::NameRef(_) | ast::Expr::Field(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) => None,
         };
         Ok(match msg {
@@ -2825,6 +2835,7 @@ impl Checker<'_> {
             ast::Expr::Field(f) if f.arg_list().is_none() => self.plain_spelled(f)?,
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
@@ -2860,6 +2871,7 @@ impl Checker<'_> {
                 None,
                 other @ (ast::Expr::Literal(_)
                 | ast::Expr::List(_)
+                | ast::Expr::Interp(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -3069,9 +3081,12 @@ fn only_numbers(node: ast::Expr) -> bool {
         ast::Expr::Paren(p) => p.inner().is_some_and(only_numbers),
         ast::Expr::Prefix(p) => p.operand().is_some_and(only_numbers),
         ast::Expr::Bin(b) => b.lhs().is_some_and(only_numbers) && b.rhs().is_some_and(only_numbers),
-        ast::Expr::NameRef(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
-            false
-        }
+        ast::Expr::NameRef(_)
+        | ast::Expr::Call(_)
+        | ast::Expr::Field(_)
+        | ast::Expr::Item(_)
+        | ast::Expr::List(_)
+        | ast::Expr::Interp(_) => false,
     }
 }
 

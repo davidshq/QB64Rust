@@ -98,6 +98,11 @@ to a variable with `n += 1`, and subtract or multiply with `-=` and `*=`. These 
 project changes.
 <!-- src: compiler/extensions "Named features and groups"; language/compound-assignment "Compound assignment" -->
 
+The extension `INTERPOLATION` joined `next` after release 0.7.0, through the group `QB64RUST`. A string may
+then hold expressions in braces, `$"{n} items"` ([String interpolation](string-interpolation.md)). A `$` before
+a quote that belongs to no name was an error before, so no project changes.
+<!-- src: compiler/extensions "Named features and groups"; language/string-interpolation "An interpolated string" -->
+
 UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
 character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint
 `chr-above-127`), and `strings = "cp437"` under `[project]` keeps code page 437 strings

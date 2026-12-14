@@ -59,6 +59,7 @@ How each area of the language works as a whole.
 - [Run-time checks](chapters/run-time-checks.md)
 - [The screen](chapters/screen-output.md)
 - [Sound](chapters/sound.md)
+- [String interpolation](chapters/string-interpolation.md)
 - [The Text module](chapters/text-module.md)
 - [Unicode strings](chapters/unicode-strings.md)
 - [Unstable features](chapters/unstable-features.md)

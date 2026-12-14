@@ -156,6 +156,7 @@ impl Checker<'_> {
                     "a list literal needs a list to be stored in: assign it to a list variable first",
                 ))
             }
+            ast::Expr::Interp(s) => self.interp_string(s, span),
         }
     }
 
