@@ -122,6 +122,22 @@ fn the_edition_option() {
     assert!(out.contains("\"next\" or \"qb64pe\""), "{out}");
 }
 
+/// "The group turns declarations with a value on" (OpenSpec change `declare-with-value`): in the edition `next`,
+/// with no `$EXTENSIONS` line, a `DIM` with a value and a `FOR` line that declares its counter compile, and each
+/// declares its name for `OPTION _EXPLICIT`, which `next` turns on. In the edition `qb64pe` the same file fails.
+#[test]
+fn the_next_edition_declares_with_a_value() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM n AS LONG = 3\nFOR i AS INTEGER = 1 TO n\n    PRINT i * n\nNEXT\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
 /// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
 /// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
 /// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied

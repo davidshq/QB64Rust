@@ -725,6 +725,23 @@ struct Scope {
     arrays: HashMap<(String, Ty), VarId>,
     /// Element type of an array's plain name after `DIM name(…) AS type`.
     array_plain: HashMap<String, Ty>,
+    /// The counters declared by the `FOR` lines of the loops open here, outermost first (design 8 of
+    /// `declare-with-value`).
+    loops: Vec<LoopCounter>,
+    /// Each name a `FOR` line declared in a loop that has ended, with that `FOR`'s line: the name means nothing
+    /// outside such a loop (spec `language/control-flow`, "The scope of a declared FOR counter").
+    loop_names: HashMap<String, u32>,
+    /// How many loops here have declared each name and type in their `FOR` lines: the next such counter's
+    /// [`crate::Var::instance`].
+    loop_vars: HashMap<(String, Ty), u32>,
+}
+
+/// A counter declared in an open loop's `FOR` line.
+#[derive(Clone)]
+struct LoopCounter {
+    name: String,
+    ty: Ty,
+    line: u32,
 }
 
 /// An argument that is a place, kept for [`Checker::conventional_args`].
@@ -1465,6 +1482,7 @@ impl<'a> Checker<'a> {
             let array = VarId(to_u32(self.prog.vars.len()));
             self.prog.vars.push(Var {
                 conventional: false,
+                instance: 0,
                 implicit: false,
                 name: r.name.clone(),
                 ty: r.ty,
@@ -2389,8 +2407,15 @@ impl Checker<'_> {
                 return Err(self.error(e.node().span(), "cannot assign to this expression"));
             }
         };
+        self.assign_place(node, place, value_node, target_node.node().span())
+    }
+
+    /// The store of `value_node` into `place`, written at `target`, as the statement `node`: the part of
+    /// [`Self::assign`] after the place is known, which a `DIM` item with a value shares (design 7 of
+    /// `declare-with-value`).
+    pub(super) fn assign_place(&mut self, node: Node, place: Place, value_node: ast::Expr, target: Span) -> R<()> {
         let ty = self.prog.place_ty(&place);
-        self.read_only_member(&place, target_node.node().span())?;
+        self.read_only_member(&place, target)?;
         let read = self.names_word(value_node, "_MEMGET");
         if (self.prog.is_mem(ty) && self.gives_block(value_node)) || (matches!(ty, Ty::User(_)) && read) {
             // A built-in that gives a block, stored into a `_MEM` place: a copy of its 56 bytes (design D2 of
@@ -2438,7 +2463,7 @@ impl Checker<'_> {
             return Ok(());
         }
         let value = self.expr_or_enum(value_node)?;
-        let value = self.assigned(value, ty, target_node.node().span())?;
+        let value = self.assigned(value, ty, target)?;
         self.push(node, StmtKind::Assign { place, value });
         Ok(())
     }

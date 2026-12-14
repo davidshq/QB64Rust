@@ -4,6 +4,17 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## Unreleased
+
+- **A variable declared with its value, and a `FOR` counter declared in its loop**, behind the new extension
+  `DIMINIT`. `DIM n AS LONG = 5` declares `n` and assigns it 5 each time the line runs; each item of a list may
+  have its own value (`DIM a AS LONG = 1, b AS LONG = a + 1`). `FOR i AS INTEGER = 1 TO 3` declares its counter,
+  which is known only inside that loop, so two loops of one procedure may each declare `i`; a use of `i` after
+  the loop is an error that names the `FOR` line. A value needs a written type (`DIM n = 5` is refused), and an
+  array, `STATIC`, `REDIM`, `COMMON` and `SHARED` take no value.
+- **The edition `next` gained `DIMINIT`**, through the group `QB64RUST`. Nothing breaks: both forms were errors
+  before.
+
 ## 0.7.0
 
 - **Unicode strings.** `$STRINGS:UTF8` at the top of the main file, or `strings = "utf-8"` under `[project]` in

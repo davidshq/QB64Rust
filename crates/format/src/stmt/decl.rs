@@ -215,6 +215,13 @@ impl Fmt<'_> {
                 Element::Node(c) if c.kind() == AsClause => {
                     l.then(&self.as_clause(c));
                 }
+                // The value of `DIM n AS LONG = 5` (extension `DIMINIT`): blanks around its `=`, as an assignment's.
+                Element::Node(c) if c.kind() == DimValue => {
+                    l.then(&Lay::of(b"="));
+                    if let Some(v) = c.child_nodes().next() {
+                        l.then(&self.expr(v));
+                    }
+                }
                 Element::Node(c) if c.kind() == SpacedName => {
                     for t in c.child_tokens() {
                         l.text(&self.name(t));

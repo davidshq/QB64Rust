@@ -48,6 +48,10 @@ impl Fmt<'_> {
                 Element::Token(t) => {
                     l.then(&Lay::of(self.tok(t)));
                 }
+                // `FOR i AS INTEGER = …` (extension `DIMINIT`): the `AS` clause as in a `DIM`.
+                Element::Node(c) if c.kind() == AsClause => {
+                    l.then(&self.as_clause(c));
+                }
                 Element::Node(c) => {
                     l.then(&self.expr(c));
                 }

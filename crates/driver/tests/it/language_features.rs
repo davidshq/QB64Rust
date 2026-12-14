@@ -506,6 +506,34 @@ fn symbols_kept_apart() {
     c.shutdown();
 }
 
+/// A variable declared with its value, and two loops that declare a counter of the same name and type (OpenSpec
+/// change `declare-with-value`): each counter is its own symbol, so its definition, references and rename stay in
+/// its loop.
+#[test]
+fn declared_counters_kept_apart() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:DIMINIT\nDIM n AS LONG = 5\nFOR i AS INTEGER = 1 TO n\n    PRINT i\nNEXT\nFOR i AS INTEGER = 2 TO 3\n    PRINT i\nNEXT\n";
+    c.open(&f, text);
+    assert_eq!(c.definition(&f, text, "n\n", 0), Some(p("p.bas", 1, 4)));
+    let n = c.hover(&f, text, "n AS", 0).unwrap();
+    assert!(n.contains("n AS LONG"), "{n}");
+    assert_eq!(c.definition(&f, text, "i\n", 0), Some(p("p.bas", 2, 4)));
+    assert_eq!(c.definition(&f, text, "i\n", 1), Some(p("p.bas", 5, 4)));
+    let i = c.hover(&f, text, "i\n", 1).unwrap();
+    assert!(i.contains("i AS INTEGER"), "{i}");
+    let refs = c.references(&f, text, "i\n", 1, true);
+    assert_eq!(refs, [p("p.bas", 5, 4), p("p.bas", 6, 10)], "{refs:?}");
+    let edits = c.rename(&f, text, "i\n", 0, "army").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.contains("FOR army AS INTEGER = 1 TO n\n    PRINT army\n") && renamed.contains("FOR i AS INTEGER = 2"),
+        "{renamed}"
+    );
+    c.shutdown();
+}
+
 /// "A FUNCTION and its result": the references of a FUNCTION, from its call or its result, are the header, the
 /// assignment and the call, as a rename edits them.
 #[test]

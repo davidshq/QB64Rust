@@ -4647,3 +4647,9 @@ v92_a3_mouse_words
 v92_a4_uptime
 v92_a5_short_waits
 v92_a6_dpi_awareness
+v93_a1_dim_values
+v93_a2_dim_values_twin
+v93_a3_dim_enum_list
+v93_a4_dim_enum_list_twin
+v93_b1_for_counters
+v93_b2_for_counters_twin

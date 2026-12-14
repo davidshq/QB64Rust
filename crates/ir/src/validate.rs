@@ -1673,6 +1673,7 @@ mod tests {
             storage,
             shape: crate::Shape::Scalar,
             conventional: false,
+            instance: 0,
         }
     }
 

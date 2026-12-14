@@ -88,6 +88,11 @@ a copy before. A project that keeps the old calls turns the extension off in its
 file (`qb64rust -y -f:CallParens=true`), then remove it ([Procedures](procedures.md#calls-with-parentheses)).
 <!-- src: compiler/extensions "Named features and groups"; language/procedures "The parentheses of a call are not part of its argument"; compiler/format "Calls rewritten with parentheses" -->
 
+The extension `DIMINIT` joined `next` after release 0.7.0, through the group `QB64RUST`. A variable may then be
+declared with its value, `DIM n AS LONG = 5`, and a `FOR` line may declare its counter,
+`FOR i AS INTEGER = 1 TO 3`. Both forms were errors before, so no project changes.
+<!-- src: compiler/extensions "Named features and groups"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter" -->
+
 UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
 character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint
 `chr-above-127`), and `strings = "cp437"` under `[project]` keeps code page 437 strings

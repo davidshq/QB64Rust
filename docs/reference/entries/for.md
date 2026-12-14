@@ -10,6 +10,12 @@ FOR variable = start TO end [STEP step]
 NEXT [variable [, variable]...]
 ```
 
+With the language extension `DIMINIT`, the line may declare its counter:
+
+```text
+FOR name AS type = start TO end [STEP step]
+```
+
 ## Arguments
 
 - `variable`: a numeric variable, or a numeric member of a `TYPE` variable such as `r.v`.
@@ -45,6 +51,15 @@ A `FOR` may be opened in one file and closed by a `NEXT` in a file it includes.
 `EXIT FOR` leaves the loop, and `_CONTINUE` goes on with the next pass.
 <!-- src: language/control-flow "EXIT from loops"; language/control-flow "_CONTINUE" -->
 
+With the language extension `DIMINIT`, `FOR army AS INTEGER = 1 TO 3 … NEXT` declares its counter: a plain
+`INTEGER` variable that counts as declared under `OPTION _EXPLICIT`. The type is any a counter may have, and the
+name has no type suffix. The counter is known only from its `FOR` line to its `NEXT`. Each such loop has a
+variable of its own, so two loops one after the other may both declare `i`, with any types. A program that reads
+the counter after the loop, as after an `EXIT FOR`, declares it before the loop and writes `FOR i = …`. So
+does a program whose `GOSUB` routine, written outside the loop, reads the counter: "inside" means between the
+two lines in the file, not while the loop runs.
+<!-- src: language/control-flow "A FOR line that declares its counter"; language/control-flow "The scope of a declared FOR counter" -->
+
 With the language extension `ENUM`, `FOR EACH c IN Hue … NEXT` runs its body once for each member of an enum, in
 the block's order ([`ENUM`](enum.md)).
 <!-- src: language/enums "A loop over all members"; verification\v81_e2_for_each -->
@@ -73,6 +88,13 @@ These are compile errors:
   <!-- src: language/control-flow "FOR loops" -->
 - A number where the variable stands, as `FOR 5 = 1 TO 2`: "expected a variable after `FOR`".
   <!-- src: verification\v75_a2_for_number_variable -->
+- With `DIMINIT`, a declared counter used after its loop: "`i` is the counter of the `FOR` loop of line 2 and is
+  known only inside it". A `SHARED` of a module-level loop's counter in a SUB: "`i` is the counter of the main
+  module's `FOR` loop of line 2 and is known only inside it". A `FOR` line that declares a name already a variable there, including one in its own
+  start, end or step and the counter of a loop around it: "`i` is already a variable here: a `FOR` line declares
+  a new name, so drop `AS` to count in it". A `STRING` type, a type suffix, a dot or indexes on the name are
+  errors too.
+  <!-- src: language/control-flow "The scope of a declared FOR counter"; language/control-flow "Names a declared FOR counter cannot take"; tests\frontend\diminit_for_errors.bas -->
 - A `FOR` with no `NEXT`: "`FOR` without `NEXT`". A `NEXT` with no `FOR`: "`NEXT` without `FOR`".
   <!-- src: compiler/pipeline "Block structure" -->
 - A `NEXT` naming another loop's variable, as `NEXT i, j` for loops of `i` and `j` in that order: "`NEXT i` does not

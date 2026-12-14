@@ -230,6 +230,20 @@ pub(super) fn dim_item(p: &mut Parser) -> bool {
         ok = p.expect(Ident, "a member name after `.`") && (!p.at(LParen) || array_bounds(p));
     }
     let ok = ok && (!p.at_word("AS") || as_clause(p));
+    // `= value` where `DIMINIT` is on (design 6 of `declare-with-value`). It is read after every item, so that
+    // `sema` refuses it in `STATIC`, `REDIM`, `COMMON` and `SHARED` with a message of its own. Not in
+    // `_ARRAYCOPY`, which reads its sides as items too: there `=` stays a syntax error.
+    let value = p.at(Eq) && !p.array_copy && p.extensions.is_on(qb64rust_base::extensions::Feature::DimInit);
+    let ok = ok && (!value || dim_value(p));
+    p.finish_node();
+    ok
+}
+
+/// `= expression` at `=`, as a `DimValue`. False after an error.
+fn dim_value(p: &mut Parser) -> bool {
+    p.start_node(DimValue);
+    p.bump(); // =
+    let ok = expr(p);
     p.finish_node();
     ok
 }

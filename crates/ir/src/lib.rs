@@ -242,6 +242,10 @@ pub struct Var {
     /// elements a place there, where `DEF SEG` with `PEEK`, `POKE`, `BLOAD` and `BSAVE` reach them; everything
     /// else about the array is as for any array of its shape.
     pub conventional: bool,
+    /// Which of the variables of one name, type and procedure this is: 0, but for the counters of later loops
+    /// whose `FOR` lines declare the same name and type ([`sema::Var::instance`]). A backend keeps their names
+    /// apart.
+    pub instance: u32,
 }
 
 /// The variable's [`Shape`], asked through the variable.
@@ -1233,6 +1237,7 @@ mod tests {
             storage,
             shape,
             conventional: false,
+            instance: 0,
         }
     }
 

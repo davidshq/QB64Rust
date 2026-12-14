@@ -958,6 +958,12 @@ fn for_header_parts(p: &mut Parser) -> bool {
     if p.at(LParen) && !arg_list(p) {
         return false;
     }
+    // `FOR i AS INTEGER = …` where `DIMINIT` is on (design 6 of `declare-with-value`): the counter's type. It is
+    // read after indexes and a dotted name too, and `sema` refuses those with messages of their own.
+    if p.at_word("AS") && p.extensions.is_on(qb64rust_base::extensions::Feature::DimInit) && !super::decl::as_clause(p)
+    {
+        return false;
+    }
     if p.at(LBracket) {
         // Spec `language/collections`, "An item is not every statement's target" (design D11 of `lists-and-maps`).
         if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {

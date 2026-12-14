@@ -1,0 +1,6 @@
+ 3  .25 abc[xyz1][ab  ] 3  4  304 
+total 10 
+ 11  21  31 
+error 9 at 10 
+after 0 
+exit=0

@@ -983,6 +983,15 @@ block, which ends the program.
   `_MOUSEINPUT` stay 0. `a4`: `_UPTIME` is under 60 at start, and grows by 0.4 to 2 over `_DELAY 0.5`. `a5`: 100
   waits of `_DELAY 0.001` take under 0.6 seconds, as QB64pe's start-up sets the Windows timer to 1 ms. `a6`: the
   thread's DPI awareness is 2, per-monitor, in its version 2. `a5` and `a6` are Windows only.
+- `v93*`: declarations with a value, the language extension `DIMINIT` (OpenSpec change `declare-with-value`,
+  2026-12-13). `a1`, `a3` and `b1` turn the extension on, so QB64pe rejects them, and each is judged by its
+  `diverged\` output. Each has a twin in plain QB64 that QB64pe records (`a2`, `a4`, `b2`), and the two give the
+  same output. `a1`: `DIM i AS INTEGER = 2.7` is 3. A fixed-length string of 4 is cut to `xyz1` or padded to
+  `ab  `. A record is copied, and an item reads the item before it on the same line. `DIM SHARED` gives its
+  value to a SUB. A `DIM` in a loop assigns its value on each pass (11 21 31). Error 9 in a value has the
+  `DIM`'s line number as `ERL`, and the variable stays 0. `a3`: the value of an enum and of a list. `b1`:
+  counters of `INTEGER`, `DOUBLE`, `_BYTE` and `_UNSIGNED LONG`, with `STEP`, three loops of `i`, nested loops,
+  and a SUB whose loop of `i` leaves the module's loop of `i` as it was, all under `OPTION _EXPLICIT`.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

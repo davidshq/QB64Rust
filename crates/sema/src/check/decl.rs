@@ -667,6 +667,7 @@ impl Checker<'_> {
         let id = VarId(to_u32(self.prog.vars.len()));
         self.prog.vars.push(Var {
             conventional: false,
+            instance: 0,
             implicit: false,
             name,
             ty,
@@ -740,6 +741,34 @@ impl Checker<'_> {
         (name, ty)
     }
 
+    /// Whether a scalar variable of `name`, of any type, is visible here: one of the scope (a parameter, a local,
+    /// a name bound by `SHARED`, an open loop's counter), or in a procedure a main-module `DIM SHARED` one.
+    pub(super) fn name_is_a_variable(&mut self, name: &str) -> bool {
+        let in_proc = self.cur.is_some();
+        let scope = self.scope();
+        if scope.plain.contains_key(name) || scope.vars.keys().any(|(n, _)| n == name) {
+            return true;
+        }
+        in_proc
+            && (self.dim_shared_plain.contains_key(name)
+                || self
+                    .main
+                    .vars
+                    .iter()
+                    .any(|((n, _), v)| n == name && self.dim_shared.contains(v)))
+    }
+
+    /// The error for a name that a `FOR` line declared in a loop that has ended, used or declared below it (spec
+    /// `language/control-flow`, "The scope of a declared FOR counter").
+    pub(super) fn after_loop(&mut self, t: Tok, name: &str) -> R<()> {
+        if let Some(&line) = self.scope().loop_names.get(name) {
+            let shown = show_bytes(self.text(t.span));
+            let msg = format!("`{shown}` is the counter of the `FOR` loop of line {line} and is known only inside it");
+            return Err(self.error(t.span, msg));
+        }
+        Ok(())
+    }
+
     /// The variable of `key` in the current scope, or in a procedure a main-module `DIM SHARED` one.
     fn find_var(&mut self, key: &(String, Ty)) -> Option<VarId> {
         self.scope().vars.get(key).copied().or_else(|| {
@@ -764,6 +793,7 @@ impl Checker<'_> {
             None => {
                 // Beside an array typed by `DIM … AS` the plain scalar is a variable of its own, of the default type
                 // (measured, `verification\v48_a_scalar_array`, `v30_x67`, `v18_d_index_none`).
+                self.after_loop(t, &key.0)?;
                 self.reserved(t, &key.0, suffix)?;
                 self.result_head(t, &key.0)?;
                 if self.settings.explicit {
@@ -890,6 +920,15 @@ impl Checker<'_> {
         stmt: Node,
     ) -> R<()> {
         for item in items {
+            // A value only in `DIM` (spec `language/arrays-and-types`, "Where a DIM value is refused").
+            if let Some(v) = item.value() {
+                match by {
+                    Declarer::Dim => {}
+                    Declarer::Static => return Err(self.value_refused(v, "STATIC")),
+                    Declarer::Common => return Err(self.value_refused(v, "COMMON")),
+                    Declarer::Redim { .. } => return Err(self.value_refused(v, "REDIM")),
+                }
+            }
             // `REDIM t.v(0 TO 3)`, `REDIM a(1).m(0 TO 5)`: a member array.
             if let Declarer::Redim { mode } = by
                 && self.redim_member(item, mode, list_ty.is_some(), stmt)?
@@ -937,6 +976,10 @@ impl Checker<'_> {
                 return Err(self.unsupported(name_tok.span, msg));
             }
             let as_clause = item.as_clause();
+            if let Some(v) = item.value() {
+                let typed = suffix.is_some() || as_clause.is_some() || list_ty.is_some();
+                self.dim_value_allowed(item, v, name_tok, typed)?;
+            }
             let ty = match list_ty {
                 Some(t) => self.list_item_type(name_tok, suffix, as_clause, t)?,
                 None => match (suffix, as_clause) {
@@ -1022,6 +1065,7 @@ impl Checker<'_> {
                 let id = self.scope().vars[&(name.clone(), plain_ty)];
                 self.note_var_name(&name, storage, name_tok);
                 self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
+                self.dim_assign(stmt, id, item.value(), name_tok)?;
                 continue;
             }
             let key = (name.clone(), ty);
@@ -1041,6 +1085,7 @@ impl Checker<'_> {
                 );
                 return Err(self.unsupported(name_tok.span, msg));
             }
+            self.after_loop(name_tok, &name)?;
             self.reserved(name_tok, &name, suffix)?;
             self.record_name_taken(name_tok, &name, ty)?;
             // `hides-shared` (design D7 of `lints`): a local that the name of a `DIM SHARED` variable means in the
@@ -1072,8 +1117,45 @@ impl Checker<'_> {
             if shared {
                 self.dim_shared.insert(id);
             }
+            self.dim_assign(stmt, id, item.value(), name_tok)?;
         }
         Ok(())
+    }
+
+    /// The error for a value in a statement that takes none (`STATIC`, `REDIM`, `COMMON`, `SHARED`): spec
+    /// `language/arrays-and-types`, "Where a DIM value is refused".
+    pub(super) fn value_refused(&mut self, v: ast::DimValue, word: &str) -> Failed {
+        let msg = format!("`{word}` takes no value: only `DIM` declares a variable with its value");
+        self.error(v.node().span(), msg)
+    }
+
+    /// The errors of a `DIM` item's value (spec `language/arrays-and-types`, "Where a DIM value is refused"): on
+    /// an array, and on a name with no type written (`typed` is false). The second keeps `DIM n = 5` free for a
+    /// type taken from the value (design 3 of `declare-with-value`).
+    fn dim_value_allowed(&mut self, item: ast::DimItem, v: ast::DimValue, name: Tok, typed: bool) -> R<()> {
+        let span = v.node().span();
+        let shown = show_bytes(self.text(name.span));
+        if item.bounds().is_some() {
+            let msg = format!("the array `{shown}` cannot be given a value in its `DIM`: assign its elements below");
+            return Err(self.error(span, msg));
+        }
+        if !typed {
+            let msg = format!(
+                "`{shown}` has no type written: declare it `DIM {shown} AS type = value`, or with a type suffix"
+            );
+            return Err(self.error(span, msg));
+        }
+        Ok(())
+    }
+
+    /// The assignment of a `DIM` item's value to its new variable `id`, as `name = value` on the `DIM`'s line
+    /// would store it (design 7 of `declare-with-value`). Nothing without a value.
+    fn dim_assign(&mut self, stmt: Node, id: VarId, value: Option<ast::DimValue>, name: Tok) -> R<()> {
+        let Some(v) = value else {
+            return Ok(());
+        };
+        let e = self.need(v.expr(), v.node().span())?;
+        self.assign_place(stmt, Place::Var(id), e, name.span)
     }
 
     /// The type of a name in a list with the type before the names. Measured (`verification\v24_x227`–`x229`): a
@@ -1367,6 +1449,9 @@ impl Checker<'_> {
             None => None,
         };
         for item in stmt.items() {
+            if let Some(v) = item.value() {
+                return Err(self.value_refused(v, "SHARED"));
+            }
             let name_tok = self.need(item.name(), item.node().span())?;
             if let Some(b) = item.bounds().filter(|b| !b.ranges().is_empty()) {
                 // Measured: "Expected ()" (`verification\v24_x133`).
@@ -1396,6 +1481,8 @@ impl Checker<'_> {
                 self.shared_array(name_tok, name, ty, suffix.is_none() && typed)?;
                 continue;
             }
+            // A counter this procedure's own loop declared is known only inside that loop.
+            self.after_loop(name_tok, &name)?;
             let key = (name.clone(), ty);
             if self.local.vars.contains_key(&key) {
                 return Err(self.in_use(name_tok));
@@ -1410,6 +1497,16 @@ impl Checker<'_> {
             let id = match self.main.vars.get(&key) {
                 Some(&id) => id,
                 None => {
+                    // A main-module loop's declared counter is known only inside that loop, so `SHARED` cannot
+                    // reach it (spec `language/control-flow`, "The scope of a declared FOR counter").
+                    if let Some(&line) = self.main.loop_names.get(&name) {
+                        let shown = show_bytes(self.text(name_tok.span));
+                        let msg = format!(
+                            "`{shown}` is the counter of the main module's `FOR` loop of line {line} and is known only \
+                             inside it"
+                        );
+                        return Err(self.error(name_tok.span, msg));
+                    }
                     self.reserved(name_tok, &name, suffix)?;
                     if self.settings.explicit {
                         // In a module, a top-level variable of another type: `SHARED count` names a `SINGLE`.

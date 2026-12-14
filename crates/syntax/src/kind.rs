@@ -110,6 +110,9 @@ pub enum SyntaxKind {
     FormArg,
     DimStmt,
     DimItem,
+    /// `= value` at the end of a `DimItem`, in a file with the extension `DIMINIT` on (spec
+    /// `language/arrays-and-types`, "A DIM item with a value"; design 6 of `declare-with-value`).
+    DimValue,
     /// A declared name written with blanks around its dots (`DIM a . b`, `SUB a . b`): `Ident (Dot Ident)+`, which
     /// the old compiler reads as the name `a.b` (design D7 of `m4-names-implicit-arrays`).
     SpacedName,

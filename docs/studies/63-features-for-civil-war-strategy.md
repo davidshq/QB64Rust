@@ -1,7 +1,7 @@
 # 63 — Language features that would simplify Civil War Strategy
 
-**Status:** a list for the user to decide on (2026-12-12). Nothing is built or decided. The recommendations
-are Claude's.
+**Status:** a list for the user to decide on (2026-12-12). Row 1 of §3 is built (2026-12-13, at the user's
+request); the rest is not built or decided. The recommendations are Claude's.
 
 **Question:** which functionality, added to QB64Rust or changed in it, would most simplify the code of Civil
 War Strategy (`..\civil-war-strategy`) and make it clearer to read?
@@ -45,7 +45,7 @@ so row 6 of §3 is the better answer.
 
 | # | Feature | Evidence in the game | Compiler work |
 |---|---|---|---|
-| 1 | **Declare with a value, and in the `FOR` line**: `DIM scale AS INTEGER = …`, `FOR army AS INTEGER = …` | 848 local `DIM` lines, 7.6% of the code. 201 declare a loop counter. 308 declare a variable that is first set by a plain assignment at the top level of its procedure. 55 procedures open with five or more; `load_game` has 19 | Front end only |
+| 1 | **Declare with a value, and in the `FOR` line**: `DIM scale AS INTEGER = …`, `FOR army AS INTEGER = …` | 848 local `DIM` lines, 7.6% of the code. 201 declare a loop counter. 308 declare a variable that is first set by a plain assignment at the top level of its procedure. 55 procedures open with five or more; `load_game` has 19 | Built: the language extension `DIMINIT`, in the edition `next` (OpenSpec change `declare-with-value`, 2026-12-13) |
 | 2 | **`+=`, `-=`, `*=`** | 246 lines, many with a long target: `event_text_count(row) = event_text_count(row) + 1` | Front end. The target is evaluated once |
 | 3 | **`RETURN value` in a FUNCTION** | 293 assignments to a FUNCTION's own name in 173 FUNCTIONs. 83 FUNCTIONs have more than one, and 27 assignments are followed at once by `EXIT FUNCTION` | Front end. It must be told apart from `RETURN label` |
 | 4 | **Default and `BYVAL` parameters, with a marker for a result parameter** | 80 SUBs give results through parameters, 30 of them two or more: `battle_fight` gives `winner`, `loser` and `rounds`. A call does not show which arguments change (friction record, section 5) | First in the order of `studies\48` §5 |
@@ -59,7 +59,9 @@ Notes on the rows:
   read only, nothing copied) has `Var`, which takes its type from the value; `For … As datatype`, whose
   counter lives only in the loop; `Return expression`, "roughly equivalent to the `Function = expression :
   Exit Function` idiom"; and the operator `+=`.
-- **Row 1's open point** is whether a counter declared in the `FOR` line lives after `NEXT`.
+- **Row 1's counter lives only in its loop** (user, 2026-12-13). It is known from its `FOR` line to its
+  `NEXT`, each loop has its own, and a use after the loop is an error (design decision 4 of
+  `declare-with-value`).
 - **Row 6 is less than its line count suggests.** Nobody reads the generated files. The gain is one toolchain
   where there are two, and no generated diff of hundreds of lines when a knob is added.
 - **Row 7 rests on Claude's reading of the spec `language/modules`**, not on a trial. `IMPORT` stands only in
@@ -120,7 +122,7 @@ IF a.order.owner = side THEN …
   beside `GOSUB`.
 - **Compiler engineer:** rows 1 to 3 can be one OpenSpec change each. The typed index needs a study before
   anything is built.
-- **Rust engineer:** a declaration in the `FOR` line needs a scope rule (the open point of row 1).
+- **Rust engineer:** a declaration in the `FOR` line needs a scope rule (row 1's, now the loop).
 - **Test engineer:** none of these has a QB64pe recording, so each needs reviewed outputs. The game's 320 unit
   tests and its recorded screens are a good check of the rewrites.
 - **The game's maintainer**, added because the game's readers judge the result: the typed index helps most,
@@ -136,7 +138,7 @@ IF a.order.owner = side THEN …
 
 ## 6. Questions for the user
 
-1. Are rows 1 to 3 wanted, and in which order beside the features of `studies\48` §5?
+1. Are rows 2 and 3 wanted, and in which order beside the features of `studies\48` §5? Row 1 is built.
 2. Is a study of the typed index (§4) wanted?
 3. Does the game turn on `CALLPARENS`, and make a side an enum? Both are the game's decisions, recorded in
    its repo.

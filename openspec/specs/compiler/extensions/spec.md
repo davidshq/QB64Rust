@@ -9,9 +9,9 @@ QB64pe accepts.
 
 ### Requirement: Named features and groups
 Each language extension SHALL be a feature with a fixed name. A group SHALL be a fixed name for several
-features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS` and `CALLPARENS`; the one group
-SHALL be `QB64RUST`, which holds all four. A feature that is off SHALL change nothing: the file SHALL compile as
-with no switch at all.
+features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS` and `DIMINIT`;
+the one group SHALL be `QB64RUST`, which holds all five. A feature that is off SHALL change nothing: the file
+SHALL compile as with no switch at all.
 
 #### Scenario: Off is QB64pe's
 - **WHEN** a program of the corpus or the verification suite that has no `$EXTENSIONS` line is built with no
@@ -33,6 +33,10 @@ with no switch at all.
 
 #### Scenario: The group turns calls with parentheses on
 - **WHEN** a file holds `$EXTENSIONS:QB64RUST`, a `SUB Show` with two parameters, and the line `Show(3, 4)`
+- **THEN** the file compiles
+
+#### Scenario: The group turns declarations with a value on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then `DIM n AS LONG = 5`
 - **THEN** the file compiles
 
 #### Scenario: The group without one feature
@@ -192,8 +196,8 @@ with the plain words.
 - **THEN** the file compiles
 
 ### Requirement: A feature that reserves no word has one spelling
-A feature that reserves no word SHALL have no underscore spelling. `COLLECTIONS` and `CALLPARENS` are such
-features: the name of either with an underscore before it SHALL be the error of an unknown name.
+A feature that reserves no word SHALL have no underscore spelling. `COLLECTIONS`, `CALLPARENS` and `DIMINIT`
+are such features: the name of any of them with an underscore before it SHALL be the error of an unknown name.
 
 #### Scenario: The underscore name
 - **WHEN** a file holds `$EXTENSIONS:_COLLECTIONS`
@@ -201,6 +205,10 @@ features: the name of either with an underscore before it SHALL be the error of 
 
 #### Scenario: The underscore name of CALLPARENS
 - **WHEN** a file holds `$EXTENSIONS:_CALLPARENS`
+- **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
+
+#### Scenario: The underscore name of DIMINIT
+- **WHEN** a file holds `$EXTENSIONS:_DIMINIT`
 - **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
 
 #### Scenario: Beside a feature with the underscore spelling
@@ -214,8 +222,8 @@ underscore spelling, then one line per group, its name and the features it holds
 
 #### Scenario: The list
 - **WHEN** `qb64rust --list-extensions` is run
-- **THEN** it prints five lines, beginning `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS` and `QB64RUST`, the
-  first naming `_ENUM` and the second `_MODULES`, and exits with status 0
+- **THEN** it prints six lines, beginning `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT` and
+  `QB64RUST`, the first naming `_ENUM` and the second `_MODULES`, and exits with status 0
 
 ### Requirement: Extensions and the build cache
 A build reused from the build cache SHALL have been made with the same `[extensions]` defaults.

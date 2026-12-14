@@ -1128,3 +1128,94 @@ fn calls_with_parentheses() {
         [false, false, false]
     );
 }
+
+/// The values of the items of each `DIM`, `STATIC` and `SHARED` statement, one entry per item: whether it has a
+/// `DimValue` with an expression; and whether the file parsed with no error.
+fn dim_values(src: &str) -> (Vec<bool>, bool) {
+    use qb64rust_syntax::ast::{DimStmt, SharedStmt, SourceFile, StaticStmt};
+    let program = parse_one(src.as_bytes());
+    let p = program.main();
+    let root = SourceFile::cast(p.root()).unwrap();
+    let mut values = Vec::new();
+    for s in root.statements() {
+        let items: Vec<_> = if let Some(d) = DimStmt::cast(s) {
+            d.items().collect()
+        } else if let Some(d) = StaticStmt::cast(s) {
+            d.items().collect()
+        } else if let Some(d) = SharedStmt::cast(s) {
+            d.items().collect()
+        } else {
+            continue;
+        };
+        values.extend(items.iter().map(|i| i.value().is_some_and(|v| v.expr().is_some())));
+    }
+    (values, !p.diagnostics.has_errors())
+}
+
+/// A `DIM` item with a value where the extension `DIMINIT` is on (design 6 of `declare-with-value`; spec
+/// `language/arrays-and-types`, "A DIM item with a value"). The value is read after every item, `STATIC` too, for
+/// `sema` to refuse there. With the feature off nothing is read the new way, and the line is the old error.
+#[test]
+fn dim_with_value() {
+    let body = "DIM n AS LONG = 5\nDIM m% = 5\nDIM AS LONG a = 1, b = a + 1\nDIM s AS STRING * 4 = \"ab\"\n\
+                DIM SHARED t AS LONG = 1\nDIM u AS LONG\nSTATIC c AS LONG = 0\n";
+    let on = format!("$EXTENSIONS:DIMINIT\n{body}");
+    assert_eq!(
+        dim_values(&on),
+        (vec![true, true, true, true, true, true, false, true], true)
+    );
+    assert!(tree(&on).contains("DimValue"));
+    let (off, ok) = dim_values(body);
+    assert!(off.iter().all(|v| !v), "{off:?}");
+    assert!(!ok);
+    assert!(!tree(body).contains("DimValue"));
+    // A value that does not parse is an error.
+    assert!(!dim_values("$EXTENSIONS:DIMINIT\nDIM n AS LONG = \n").1);
+    // `_ARRAYCOPY` reads its sides as items, but takes no value: `=` stays a syntax error there.
+    let copy = "$EXTENSIONS:DIMINIT\n_ARRAYCOPY a() = 5 TO b()\n";
+    assert!(!dim_values(copy).1);
+    assert!(!tree(copy).contains("DimValue"));
+}
+
+/// A `FOR` line that declares its counter where `DIMINIT` is on (design 6 of `declare-with-value`; spec
+/// `language/control-flow`, "A FOR line that declares its counter"). The header keeps its start, end and step.
+#[test]
+fn for_with_declared_counter() {
+    use qb64rust_syntax::ast::{ForBlock, SourceFile};
+    type Header = (Option<String>, bool, bool, bool);
+    let headers = |src: &str| -> (Vec<Header>, bool) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let text = |t: qb64rust_syntax::tree::Tok| src[t.span.start as usize..t.span.end as usize].to_string();
+        let found = root
+            .statements()
+            .filter_map(ForBlock::cast)
+            .filter_map(|b| b.header())
+            .map(|h| {
+                let ty = h
+                    .as_clause()
+                    .map(|a| a.type_words().map(text).collect::<Vec<_>>().join(" "));
+                (ty, h.start().is_some(), h.end().is_some(), h.step().is_some())
+            })
+            .collect();
+        (found, !p.diagnostics.has_errors())
+    };
+    let body =
+        "FOR i AS INTEGER = 1 TO 3\nNEXT\nFOR j AS _UNSIGNED LONG = 1 TO 9 STEP 2\nNEXT j\nFOR k = 1 TO 2\nNEXT\n";
+    let on = format!("$EXTENSIONS:DIMINIT\n{body}");
+    assert_eq!(
+        headers(&on),
+        (
+            vec![
+                (Some("INTEGER".to_string()), true, true, false),
+                (Some("_UNSIGNED LONG".to_string()), true, true, true),
+                (None, true, true, false),
+            ],
+            true
+        )
+    );
+    let (off, ok) = headers(body);
+    assert!(off.iter().all(|h| h.0.is_none()), "{off:?}");
+    assert!(!ok);
+}

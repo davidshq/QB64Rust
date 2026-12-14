@@ -178,6 +178,21 @@ fn if_block_spacing_and_indent() {
     );
 }
 
+/// A `DIM` with a value and a `FOR` line that declares its counter (OpenSpec change `declare-with-value`, design
+/// 9): blanks around the value's `=`, as around an assignment's, and the counter's `AS` clause laid out as in a
+/// `DIM`.
+#[test]
+fn declarations_with_a_value() {
+    assert_eq!(
+        format(
+            "$EXTENSIONS:DIMINIT\ndim  n as long=5,s as string*4=\"ab\"\nDIM SHARED t AS DOUBLE   =  n*2\n\
+             for i as integer=1 to n step 2\nprint i\nnext\n"
+        ),
+        "$EXTENSIONS:DIMINIT\nDim n As Long = 5, s As String * 4 = \"ab\"\nDim Shared t As Double = n * 2\n\
+         For i As Integer = 1 To n Step 2\n    Print i\nNext\n"
+    );
+}
+
 /// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
 /// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
 /// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as

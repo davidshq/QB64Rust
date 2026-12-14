@@ -51,6 +51,7 @@ node_wrapper!(
     FormArg,
     DimStmt,
     DimItem,
+    DimValue,
     AsClause,
     CollType,
     CollPart,
@@ -1240,6 +1241,12 @@ impl<'a> ForHeader<'a> {
         child(self.0, ArgList::cast)
     }
 
+    /// The counter's type, where the line declares it (`FOR i AS INTEGER = …`, extension `DIMINIT`); `None`
+    /// without it.
+    pub fn as_clause(self) -> Option<AsClause<'a>> {
+        child(self.0, AsClause::cast)
+    }
+
     pub fn start(self) -> Option<Expr<'a>> {
         let eq = self.0.child_tokens().find(|t| t.kind == Eq)?;
         expr_after(self.0, eq.span.end)
@@ -1685,6 +1692,11 @@ impl<'a> DimItem<'a> {
         child(self.0, ArrayBounds::cast)
     }
 
+    /// The `= value` at the item's end, where the extension `DIMINIT` is on; `None` without it.
+    pub fn value(self) -> Option<DimValue<'a>> {
+        child(self.0, DimValue::cast)
+    }
+
     /// Whether the item names a member array (`REDIM a(1).m(5)`): its name is followed by `.member` parts.
     pub fn is_member_path(self) -> bool {
         self.0.child_tokens().any(|t| t.kind == SyntaxKind::Dot)
@@ -1706,6 +1718,13 @@ impl<'a> DimItem<'a> {
             }
         }
         out
+    }
+}
+
+impl<'a> DimValue<'a> {
+    /// The expression after `=`; `None` when it did not parse.
+    pub fn expr(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
     }
 }
 

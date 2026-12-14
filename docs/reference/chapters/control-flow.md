@@ -24,6 +24,10 @@ A `FOR` loop computes its start, limit and step once, and runs while the variabl
 from 5 to 1 does not run. Its test uses a type wider than the variable, as QB64pe's does.
 <!-- src: language/control-flow "FOR loops"; tests\reference\examples\for_1 -->
 
+With the language extension `DIMINIT`, `FOR i AS INTEGER = 1 TO 3` declares its counter, which is known only
+inside that loop.
+<!-- src: language/control-flow "A FOR line that declares its counter"; language/control-flow "The scope of a declared FOR counter" -->
+
 `EXIT FOR`, `EXIT DO` and `EXIT WHILE` leave the innermost loop of that kind; `_CONTINUE` goes on with the next pass
 of the innermost loop, its step and test included.
 <!-- src: language/control-flow "EXIT from loops"; language/control-flow "_CONTINUE" -->

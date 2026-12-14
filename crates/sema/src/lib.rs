@@ -926,6 +926,10 @@ pub struct Var {
     /// Made by its first use, not by a declaration (`DIM`, `REDIM`, `STATIC`, `SHARED`, `COMMON`, a parameter or a
     /// FUNCTION's result): a scalar or an array used without `DIM` (`used-once`, design D4 of `lints`).
     pub implicit: bool,
+    /// 0, but for the counter of the second and later loop of one procedure, or of the module level, whose `FOR` lines declare the same
+    /// name and type: 1, 2, … (design 8 of `declare-with-value`). Each loop has a variable of its own, and this
+    /// keeps their C++ names apart.
+    pub instance: u32,
 }
 
 /// The variable's [`Shape`], asked through the variable.

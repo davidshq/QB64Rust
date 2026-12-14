@@ -1055,6 +1055,7 @@ impl Checker<'_> {
         }
         self.prog.vars.push(Var {
             conventional: false,
+            instance: 0,
             implicit: false,
             name: name.clone(),
             ty,
@@ -1537,6 +1538,7 @@ impl Checker<'_> {
         let id = VarId(to_u32(self.prog.vars.len()));
         self.prog.vars.push(Var {
             conventional: false,
+            instance: 0,
             implicit: true,
             name: name.to_string(),
             ty,

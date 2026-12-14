@@ -1093,6 +1093,7 @@ mod tests {
             storage,
             shape,
             conventional: false,
+            instance: 0,
         };
         let array = || Shape::Static { bounds: vec![(0, 9)] };
         Program {

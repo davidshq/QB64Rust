@@ -15,11 +15,15 @@ pub enum Feature {
     /// A SUB is called as `Show(3, 4)`: the parentheses are the call's (spec `language/procedures`, "A SUB call
     /// with parentheses"). It reserves no word, so it has no underscore spelling.
     CallParens,
+    /// `DIM n AS LONG = 5` and `FOR i AS INTEGER = 1 TO 3`: a variable declared with its first value (spec
+    /// `language/arrays-and-types`, "A DIM item with a value"; `language/control-flow`, "A FOR line that declares
+    /// its counter"). It reserves no word, so it has no underscore spelling.
+    DimInit,
 }
 
 /// Every feature, in the order `qb64rust --list-extensions` prints them: the feature, its name, whether it adds
 /// words (and so has an underscore spelling), and a line on what it adds.
-pub const FEATURES: [(Feature, &str, bool, &str); 4] = [
+pub const FEATURES: [(Feature, &str, bool, &str); 5] = [
     (
         Feature::Enum,
         "ENUM",
@@ -45,6 +49,13 @@ pub const FEATURES: [(Feature, &str, bool, &str); 4] = [
         false,
         "a SUB is called with its arguments in parentheses and no CALL, as Show(3, 4)",
     ),
+    (
+        Feature::DimInit,
+        "DIMINIT",
+        false,
+        "a variable declared with its value, as DIM n AS LONG = 5, and a FOR counter declared in its loop, as \
+         FOR i AS INTEGER = 1 TO 3",
+    ),
 ];
 
 /// A name for several features.
@@ -63,6 +74,7 @@ pub const GROUPS: [(Group, &str, &[Feature]); 1] = [(
         Feature::Modules,
         Feature::Collections,
         Feature::CallParens,
+        Feature::DimInit,
     ],
 )];
 
@@ -111,6 +123,7 @@ impl Feature {
             Feature::Modules => 1,
             Feature::Collections => 2,
             Feature::CallParens => 3,
+            Feature::DimInit => 4,
         }
     }
 
@@ -249,12 +262,17 @@ mod tests {
         }
         assert_eq!(Feature::from_name("ENUMS"), None);
         assert_eq!(Feature::from_name("_ENUM"), None);
-        assert_eq!(known_names(), "ENUM, MODULES, COLLECTIONS, CALLPARENS, QB64RUST");
+        assert_eq!(
+            known_names(),
+            "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, QB64RUST"
+        );
         assert!(Feature::Enum.adds_words());
         assert!(Feature::Modules.adds_words());
         assert!(!Feature::Collections.adds_words());
         assert!(!Feature::CallParens.adds_words());
+        assert!(!Feature::DimInit.adds_words());
         assert_eq!(Feature::from_name("callparens"), Some(Feature::CallParens));
+        assert_eq!(Feature::from_name("diminit"), Some(Feature::DimInit));
         assert_eq!(Feature::from_name("modules"), Some(Feature::Modules));
         assert_eq!(Feature::from_name("MODULE"), None);
         assert_eq!(Feature::from_name("collections"), Some(Feature::Collections));
@@ -264,7 +282,8 @@ mod tests {
                 Feature::Enum,
                 Feature::Modules,
                 Feature::Collections,
-                Feature::CallParens
+                Feature::CallParens,
+                Feature::DimInit
             ]
         );
     }
@@ -284,7 +303,8 @@ mod tests {
         let both = plain.with(Feature::Modules, Some(Spelling::Plain));
         let all = both
             .with(Feature::Collections, Some(Spelling::Plain))
-            .with(Feature::CallParens, Some(Spelling::Plain));
+            .with(Feature::CallParens, Some(Spelling::Plain))
+            .with(Feature::DimInit, Some(Spelling::Plain));
         assert_eq!(off.with_group(Group::Qb64Rust, true), all);
         assert_eq!(under.with_group(Group::Qb64Rust, false), off);
         // A feature that adds no words is on with its plain spelling only.
@@ -309,7 +329,8 @@ mod tests {
         let group = plain
             .with(Feature::Modules, Some(Spelling::Plain))
             .with(Feature::Collections, Some(Spelling::Plain))
-            .with(Feature::CallParens, Some(Spelling::Plain));
+            .with(Feature::CallParens, Some(Spelling::Plain))
+            .with(Feature::DimInit, Some(Spelling::Plain));
         assert_eq!(off.apply("ENUM"), Ok(plain));
         assert_eq!(off.apply("  enum "), Ok(plain));
         assert_eq!(off.apply("_Enum"), Ok(under));
@@ -321,7 +342,8 @@ mod tests {
         let rest = off
             .with(Feature::Modules, Some(Spelling::Plain))
             .with(Feature::Collections, Some(Spelling::Plain))
-            .with(Feature::CallParens, Some(Spelling::Plain));
+            .with(Feature::CallParens, Some(Spelling::Plain))
+            .with(Feature::DimInit, Some(Spelling::Plain));
         assert_eq!(off.apply("qb64rust").and_then(|s| s.apply("!enum")), Ok(rest));
         // A feature that adds no words has no underscore name (spec `compiler/extensions`, "A feature that
         // reserves no word has one spelling").
@@ -333,6 +355,7 @@ mod tests {
             off.apply("_COLLECTIONS"),
             Err(ItemError::Unknown("_COLLECTIONS".into()))
         );
+        assert_eq!(off.apply("_DIMINIT"), Err(ItemError::Unknown("_DIMINIT".into())));
         assert_eq!(
             off.apply("_Modules"),
             Ok(off.with(Feature::Modules, Some(Spelling::Underscore)))

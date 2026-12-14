@@ -18,13 +18,16 @@ them and built in `build\`. No milestone is open.
 
 A question left open is put again at the next merge into `main`.
 
-- `studies\63` §6: which of the features that would simplify Civil War Strategy to build, and in which order,
-  and whether to write a study of the typed index (2026-12-12).
+- `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
+  order, and whether to write a study of the typed index (2026-12-12). Row 1 is built.
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
 ## Next
 
+- **Declarations with a value: the OpenSpec change `declare-with-value`**, built and archived 2026-12-13 on
+  its branch. It adds the language extension `DIMINIT` (`DIM n AS LONG = 5`, `FOR i AS INTEGER = 1 TO 3`) to
+  the edition `next`. Left: `check full` in the suites VM before its merge.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **A program without a window links no window code: the OpenSpec change `console-without-window`**,

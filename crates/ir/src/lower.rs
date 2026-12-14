@@ -49,6 +49,7 @@ pub fn lower(p: &sema::Program) -> Program {
             storage: storage(v.storage),
             shape: v.shape.clone(),
             conventional: v.conventional,
+            instance: v.instance,
         })
         .collect();
     // The main module first, so the temporaries are numbered in source order as far as possible.
@@ -1045,6 +1046,7 @@ impl<'a> Lowerer<'a> {
             storage,
             shape: crate::Shape::Scalar,
             conventional: false,
+            instance: 0,
         });
         VarId(to_u32(self.vars.len() - 1))
     }

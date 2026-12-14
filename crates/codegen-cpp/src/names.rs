@@ -108,7 +108,8 @@ fn label_name(b: &Body, l: LabelId) -> String {
 }
 
 /// `__<TYPE>_<NAME>` for a global variable; `_<SUB_P>_<TYPE>_<NAME>` for any variable of procedure P;
-/// `temp_<name>` for a temporary of the lowering (`for1.value` is `temp_for1_value`).
+/// `temp_<name>` for a temporary of the lowering (`for1.value` is `temp_for1_value`). A later loop's counter of
+/// the same name and type ends in `_for<n>`: a variable's name is in capitals, so the lower case is no name's.
 pub fn var_name(p: &Program, v: &Var) -> String {
     let scope = match v.storage {
         Storage::Global => String::new(),
@@ -116,7 +117,12 @@ pub fn var_name(p: &Program, v: &Var) -> String {
         Storage::Temp(_) => return format!("temp_{}", v.name.replace('.', "_")),
     };
     let array = if v.is_array() { "ARRAY_" } else { "" };
-    format!("_{scope}_{array}{}_{}", type_word(v.ty), c_ident(&v.name))
+    let instance = if v.instance > 0 {
+        format!("_for{}", v.instance)
+    } else {
+        String::new()
+    };
+    format!("_{scope}_{array}{}_{}{instance}", type_word(v.ty), c_ident(&v.name))
 }
 
 /// A C string literal for arbitrary bytes: printable ASCII as is, everything else (and `"`, `\`, `?`) as a
@@ -307,6 +313,7 @@ mod tests {
             storage,
             shape: qb64rust_ir::Shape::Scalar,
             conventional: false,
+            instance: 0,
         };
         let mut p = Program::default();
         for (name, kind) in [("BUMP", ProcKind::Sub), ("TWICE", ProcKind::Function(Ty::I32))] {

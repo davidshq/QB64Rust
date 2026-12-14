@@ -269,6 +269,27 @@ impl<'a> Checker<'a> {
         if let Some(h) = b.each_header() {
             return self.for_each_block(b, h, cur, skips);
         }
+        // A counter its `FOR` line declares is known from there to the `NEXT`, which names it (design 8 of
+        // `declare-with-value`).
+        let open = self.scope().loops.len();
+        self.for_loop(b, cur, skips);
+        self.close_loop_counters(open);
+    }
+
+    /// The counters declared by the `FOR` lines of the loops that end here, above the first `open` ones: their
+    /// names leave the scope, and a use of one below is an error that names its `FOR` line.
+    fn close_loop_counters(&mut self, open: usize) {
+        while self.scope().loops.len() > open {
+            let c = self.scope().loops.pop().expect("checked");
+            let scope = self.scope();
+            scope.vars.remove(&(c.name.clone(), c.ty));
+            scope.plain.remove(&c.name);
+            scope.loop_names.insert(c.name, c.line);
+        }
+    }
+
+    /// A `FOR` loop with its counter declared or not ([`Self::for_block`]).
+    fn for_loop(&mut self, b: ast::ForBlock<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
         let header = b.header();
         let parts = self.header(header.map(|h| h.node()), skips, |c| {
             c.for_header(header.expect("checked"))
@@ -912,8 +933,17 @@ impl<'a> Checker<'a> {
     fn for_header(&mut self, h: ast::ForHeader) -> R<((Place, Tok), Ty, Expr, Expr, Option<Expr>)> {
         let span = h.node().span();
         let name = self.need(h.var().and_then(|v| v.name()), span)?;
-        let var = self.for_var(name, h.var_args())?;
-        let temp = for_temp(self.prog.place_ty(&var));
+        // A counter the line declares is made after the three values are read, so that its name in one of them
+        // is a variable already there, which the declaration refuses (design 8 of `declare-with-value`).
+        let (var, ty) = match h.as_clause() {
+            Some(a) => (None, self.counter_type(name, h.var_args(), a)?),
+            None => {
+                let var = self.for_var(name, h.var_args())?;
+                let ty = self.prog.place_ty(&var);
+                (Some(var), ty)
+            }
+        };
+        let temp = for_temp(ty);
         let limit = |c: &mut Self, e: Option<ast::Expr>| -> R<Expr> {
             let node = c.need(e, span)?;
             let e = c.expr(node)?;
@@ -923,13 +953,93 @@ impl<'a> Checker<'a> {
             }
             c.store(e, temp)
         };
-        let start = limit(self, h.start())?;
-        let end = limit(self, h.end())?;
-        let step = match h.step() {
-            Some(s) => Some(limit(self, Some(s))?),
-            None => None,
+        let values = (|c: &mut Self| -> R<(Expr, Expr, Option<Expr>)> {
+            let start = limit(c, h.start())?;
+            let end = limit(c, h.end())?;
+            let step = match h.step() {
+                Some(s) => Some(limit(c, Some(s))?),
+                None => None,
+            };
+            Ok((start, end, step))
+        })(self);
+        // Declared even when a value failed, so that the body's uses of the counter are not errors of their own
+        // (the statement's first error is the one shown).
+        let var = match var {
+            Some(var) => var,
+            None => self.declare_counter(name, ty)?,
         };
+        let (start, end, step) = values?;
         Ok(((var, name), temp, start, end, step))
+    }
+
+    /// The type of a counter its `FOR` line declares (`FOR i AS INTEGER = …`): one a `FOR` counter may have, on a
+    /// plain name with no suffix, no dot and no indexes (spec `language/control-flow`, "A FOR line that declares
+    /// its counter").
+    fn counter_type(&mut self, t: Tok, args: Option<ast::ArgList>, a: ast::AsClause) -> R<Ty> {
+        let shown = show_bytes(self.text(t.span));
+        if let Some(args) = args {
+            let msg = format!("a counter declared in its `FOR` line is a plain variable, not `{shown}(…)`");
+            return Err(self.error(args.node().span(), msg));
+        }
+        let (name, suffix) = self.split_name(t)?;
+        if suffix.is_some() {
+            let msg = format!("a counter declared with `AS` takes no type suffix: `{shown}`");
+            return Err(self.error(t.span, msg));
+        }
+        if name.contains('.') {
+            let msg = format!("a counter declared in its `FOR` line has a name without a dot, not `{shown}`");
+            return Err(self.error(t.span, msg));
+        }
+        let ty = self.type_of(a)?;
+        // The types a plain `FOR` variable may have, below.
+        let refused = !matches!(ty, crate::numeric_value_types!());
+        if refused {
+            let msg = format!(
+                "a `FOR` counter is a number: `{}` cannot be its type",
+                self.prog.type_name(ty)
+            );
+            return Err(self.error(a.node().span(), msg));
+        }
+        Ok(ty)
+    }
+
+    /// The variable of a counter its `FOR` line declares, put in the scope until the loop's `NEXT` ([`Self::for_block`]
+    /// takes it out). Refused where the name is already a variable, a parameter, a constant or a procedure's
+    /// (spec `language/control-flow`, "Names a declared FOR counter cannot take"). Each loop has a variable of its
+    /// own; a later one of a name and type an earlier loop here declared is numbered after it
+    /// ([`crate::Var::instance`]), which keeps their C++ names apart.
+    fn declare_counter(&mut self, t: Tok, ty: Ty) -> R<Place> {
+        let shown = show_bytes(self.text(t.span));
+        let (name, _) = self.split_name(t)?;
+        if self.name_is_a_variable(&name) {
+            let msg = format!(
+                "`{shown}` is already a variable here: a `FOR` line declares a new name, so drop `AS` to count in it"
+            );
+            return Err(self.error(t.span, msg));
+        }
+        if self.procs_by_name.contains_key(&name)
+            || self.visible_const(&name).is_some()
+            || qb64rust_builtins::auto_constant(name.as_bytes()).is_some()
+        {
+            return Err(self.in_use(t));
+        }
+        let key = (name.clone(), ty);
+        let storage = match self.cur {
+            Some(p) => self.local_storage(p),
+            None => crate::Storage::Main,
+        };
+        let var = self.new_var(name.clone(), ty, storage);
+        let count = self.scope().loop_vars.entry(key.clone()).or_insert(0);
+        let instance = *count;
+        *count += 1;
+        self.prog.vars[var.0 as usize].instance = instance;
+        let line = self.line(t.span);
+        let scope = self.scope();
+        scope.vars.insert(key, var);
+        scope.plain.insert(name.clone(), ty);
+        scope.loops.push(super::LoopCounter { name, ty, line });
+        self.stmt.names.push((SymbolKind::Var(var), t.span));
+        Ok(Place::Var(var))
     }
 
     /// The `FOR` variable: a numeric scalar variable (measured, `v17_c_err_for_*`, `v17_c_for_array`), or a
