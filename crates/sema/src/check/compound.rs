@@ -191,6 +191,7 @@ fn is_constant(e: &Expr) -> bool {
         | ExprKind::AddressOf(_)
         | ExprKind::MemRead { .. }
         | ExprKind::ArrayBytes(_)
+        | ExprKind::Allocated(_)
         | ExprKind::CollOp { .. }
         | ExprKind::ListLit { .. } => false,
     }

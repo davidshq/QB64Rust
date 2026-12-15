@@ -251,7 +251,8 @@ impl Checker<'_> {
             | ExprKind::MemRead { .. }
             | ExprKind::CollOp { .. }
             | ExprKind::ListLit { .. }
-            | ExprKind::ArrayBytes(_) => Ok(Named::Value(e)),
+            | ExprKind::ArrayBytes(_)
+            | ExprKind::Allocated(_) => Ok(Named::Value(e)),
         }
     }
 

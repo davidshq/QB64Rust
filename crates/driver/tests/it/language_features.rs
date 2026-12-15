@@ -1604,6 +1604,52 @@ fn results_in_hover_and_signature_help() {
     c.shutdown();
 }
 
+/// `BYREF` in the editor (OpenSpec change `parameter-passing`, task 4.2): the hover of a SUB shows each parameter
+/// with its mark and a copied one by its own name, and the copy inside the SUB is its parameter; signature help
+/// shows the header with the mark; completion offers `BYREF` first for an argument whose parameter has it, not
+/// for one whose parameter has none, and not in a file with `PARAMS` off.
+#[test]
+fn byref_in_hover_signature_help_and_completion() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:PARAMS\nDIM n AS LONG, t AS STRING\nBump BYREF n, t\nBump BYREF n, t\n\
+                SUB Bump (BYREF k AS LONG, s AS STRING)\n    k = k + 1\n    s = \"x\"\nEND SUB\n";
+    c.open(&f, text);
+    let h = c.hover(&f, text, "Bump BYREF", 0).expect("a hover on the call");
+    assert_eq!(h, "```qb64\nSUB Bump (BYREF k AS LONG, s AS STRING)\n```");
+    let h = c.hover(&f, text, "s = ", 0).expect("a hover on the copy");
+    assert!(h.ends_with("Parameter of `SUB Bump`."), "{h}");
+    let (line, character) = position(text, "BYREF n, t", 1, 0);
+    let params =
+        json!({ "textDocument": { "uri": from_path(&f) }, "position": { "line": line, "character": character } });
+    c.request(
+        "textDocument/documentSymbol",
+        json!({ "textDocument": { "uri": from_path(&f) } }),
+    );
+    let help = c.request("textDocument/signatureHelp", params).response_result.unwrap();
+    assert_eq!(
+        help["signatures"][0]["label"].as_str(),
+        Some("SUB Bump (BYREF k AS LONG, s AS STRING)"),
+        "{help}"
+    );
+    let items = c.complete(&f, text, "BYREF n, t", 1, 0);
+    assert_eq!(items[0], ("BYREF".to_string(), KEYWORD), "{items:?}");
+    let items = c.complete(&f, text, "t\nSUB", 0, 0);
+    assert!(
+        !items.iter().any(|(l, _)| l == "BYREF"),
+        "the second parameter has no mark: {items:?}"
+    );
+    // A file with the extension off writes no `BYREF`, so none is offered there.
+    let g = dir.path().join("q.bas");
+    let text = "DIM n AS LONG\nBump n\nSUB Bump (k AS LONG)\nEND SUB\n";
+    c.open(&g, text);
+    assert!(c.hover(&g, text, "Bump n", 0).is_some());
+    let items = c.complete(&g, text, "n\nSUB", 0, 0);
+    assert!(!items.iter().any(|(l, _)| l == "BYREF"), "{items:?}");
+    c.shutdown();
+}
+
 /// The index of a FUNCTION whose second result fails (two results of one name, no parameters) builds: its hover
 /// claims no more hidden results than the FUNCTION has parameters (OpenSpec change `return-value`).
 #[test]

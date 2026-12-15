@@ -19,8 +19,8 @@ here counts that as a cost.
 ## 1. What the user decided
 
 Points 1 to 5 on 2026-12-13, points 6 to 13 and the second sentence of point 1 on 2026-12-14 (`DECISIONS.md`).
-Points 3, 6, 7, 8, 10 and 12 are built, in `RETURNVALUE`; points 1, 2 and 13 are not, and wait on
-`parameter-passing`. Points 4, 5, 9 and 11 keep what the language already does (the lint of point 11 is not
+Points 3, 6, 7, 8, 10 and 12 are built, in `RETURNVALUE`. Points 1, 2 and 13 are built in `PARAMS` (OpenSpec
+change `parameter-passing`). Points 4, 5, 9 and 11 keep what the language already does (the lint of point 11 is not
 built). A FUNCTION's several results may be of any type but `STRING * n`.
 
 1. Every argument is a copy, for every type: a number, a string, an array, a record, a list and a map. The
@@ -207,8 +207,10 @@ No question is open. These are not decided and not part of the two changes:
   writer copies first, as Clojure's collections share their structure ("Data Structures",
   `clojure.org/reference/data_structures`). It is as fast for a procedure that only reads, and no program
   can tell it from the copy at every call. The same would serve the copy on assignment of lists and maps.
-- Default values of parameters with arguments by name (C# and Python have both, Go and Rust neither).
-- A warning for a SUB that changes a parameter and forgets `BYREF`.
+- Default values of parameters with arguments by name (C# and Python have both, Go and Rust neither). A row
+  of `docs\todo\someday\language.md`.
+- A warning for a SUB that changes a parameter and forgets `BYREF`, and a lint for a call, in a file with
+  `PARAMS` on, of a procedure whose file has it off. Rows of `docs\todo\someday\tools.md`.
 - A tool that moves an old program over (`AGENTS.md` working rule 20: beside the design, not inside it).
 - Four rows that `return-value` left in `docs\todo\someday\language.md`: targets declared in the line that
   takes the results, leaving a result out, a group of values (a tuple), and a `TRY` block (§5).

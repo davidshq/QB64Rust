@@ -119,6 +119,16 @@ another expression, and a variable of another type, whose message SHALL name bot
 - **WHEN** such a file holds `Bump BYREF k%`, where `k%` is an `INTEGER`
 - **THEN** the compile fails at the argument, and the message names `INTEGER` and `LONG`
 
+### Requirement: A fixed-length string as a BYREF argument
+A `STRING * n` variable, element or member SHALL be accepted as the `BYREF` argument of a `STRING` parameter,
+one written `STRING * n` included, which is a `STRING`. The procedure's stores SHALL reach it cut and padded,
+as without the mark (`verification\v21_c_fixed_args`).
+
+#### Scenario: A fixed-length string
+- **WHEN** a file with `$EXTENSIONS:PARAMS` holds `SUB Five (BYREF s AS STRING * 5)` that stores
+  `"12345678"` in `s`, and the line `Five BYREF fx`, where `fx` is a `STRING * 5`
+- **THEN** `fx` is `12345` afterwards
+
 ### Requirement: The header and the call agree on BYREF
 Where `PARAMS` is on, an argument without `BYREF` for a parameter that has it SHALL be a compile error at
 the argument that names the parameter. An argument with `BYREF` for a parameter that has none SHALL be a

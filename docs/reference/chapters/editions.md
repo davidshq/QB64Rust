@@ -112,6 +112,14 @@ in place of `AS`. A project that keeps `GOSUB` turns the extension off in its `[
 (`returnvalue = false`).
 <!-- src: compiler/extensions "Named features and groups"; tests\frontend\returnvalue_gosub_errors.bas; tests\frontend\coll_returns_as_errors.bas -->
 
+The extension `PARAMS` joined `next` after release 0.7.0, through the group `QB64RUST`, and it breaks
+programs. Every argument of a SUB or FUNCTION defined in a file of the project is then a copy, so a procedure
+that changed its caller's variable through a parameter no longer does. The parameter and each argument that
+should share the variable take `BYREF`: `SUB Bump (BYREF n AS LONG)` and `Bump BYREF total&`
+([Procedures](procedures.md#copied-arguments-and-byref)). `BYVAL` in a SUB's or FUNCTION's header is an error.
+A project that keeps the old passing turns the extension off in its `[extensions]` table (`params = false`).
+<!-- src: compiler/extensions "Named features and groups"; tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
+
 UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
 character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint
 `chr-above-127`), and `strings = "cp437"` under `[project]` keeps code page 437 strings

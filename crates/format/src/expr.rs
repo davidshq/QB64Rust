@@ -126,6 +126,13 @@ impl Fmt<'_> {
                     }
                 }
             }
+            // `BYREF n` (design 6 of `parameter-passing`): the mark in the keyword style, one blank, the argument.
+            ByRefArg => {
+                l.text(&self.kw("BYREF")).sp();
+                for c in n.child_nodes() {
+                    self.expr_into(c, l, drops);
+                }
+            }
             TypeArg => {
                 let words: Vec<&[u8]> = n.child_tokens().map(|t| self.tok(t)).collect();
                 l.text(&self.kw2(&words.join(&b'\r')));

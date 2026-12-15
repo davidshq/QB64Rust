@@ -193,6 +193,26 @@ fn the_next_edition_has_return_values() {
     );
 }
 
+/// "The group turns PARAMS on" (OpenSpec change `parameter-passing`): in the edition `next`, with no `$EXTENSIONS`
+/// line, a SUB gets a copy of a plain argument and shares one marked `BYREF`; the IR shows the copy as a `Temp`
+/// and the shared one as a `Ref`. In the edition `qb64pe` the same file fails at `BYREF`.
+#[test]
+fn the_next_edition_has_params() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM a AS LONG, b AS LONG\nBoth(a, BYREF b)\nPRINT a; b\n\
+         SUB Both (x AS LONG, BYREF y AS LONG)\n    x = 1: y = 2\nEND SUB\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let o = qb64rust(d.path(), &["--edition", "next", "--dump", "ir", "p.bas"]);
+    let ir = text(&o);
+    assert!(ir.contains("Call BOTH [Temp(Var A:I32), Ref B:I32]"), "{ir}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
 /// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
 /// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
 /// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied

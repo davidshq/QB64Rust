@@ -1120,6 +1120,15 @@ pub struct Proc {
     /// A FUNCTION's results after the first, which are the last of `params`: hidden parameters passed by
     /// reference, each set by the FUNCTION's `RETURN a, b` (OpenSpec change `return-value`, design 7).
     pub hidden_results: usize,
+    /// The procedure's file has the extension `PARAMS` on: each argument whose parameter is not `BYREF` is a copy
+    /// (OpenSpec change `parameter-passing`, design 5 and 8).
+    pub copies: bool,
+    /// Per parameter written: whether it is `BYREF`. Shorter than `params` when the header has an error part way.
+    pub byref: Vec<bool>,
+    /// The parameters copied on entry (design 5 of `parameter-passing`): each the hidden parameter the caller's
+    /// value is passed to, and the variable of the parameter's name that the body uses, a local that the
+    /// procedure's first statements copy that value into.
+    pub copied: Vec<(VarId, VarId)>,
     pub stmts: Vec<Stmt>,
     /// The file and 1-based source line of the header, and of the closing `END SUB`/`END FUNCTION`, which may be in
     /// another file (an included file can close a procedure the including file opened, `include_cross_ok.bas`).
@@ -1350,7 +1359,8 @@ impl Expr {
                 word: AddressWord::VarSeg,
                 ..
             }
-            | ExprKind::ArrayBytes(_) => false,
+            | ExprKind::ArrayBytes(_)
+            | ExprKind::Allocated(_) => false,
             ExprKind::Load(place) => in_place(place),
             ExprKind::Bound { dim, .. } => dim.as_deref().is_some_and(Expr::calls_procedure),
             ExprKind::Block { index, .. } => index.iter().any(Expr::calls_procedure),
@@ -1542,6 +1552,10 @@ pub enum ExprKind {
     /// `LEN(a())` of an array variable (design D5 of `m4-names-arrays`): the bytes of all its elements, 0 while a
     /// dynamic array is not allocated, typed LONG. It reads the array's descriptor only and raises nothing.
     ArrayBytes(VarId),
+    /// Whether an array variable is allocated, -1 or 0, typed LONG (OpenSpec change `parameter-passing`): the
+    /// test before a copied array parameter is copied. Made by `sema` only, never from the program's text. It
+    /// reads the array's descriptor only and raises nothing.
+    Allocated(VarId),
     /// An operation of a list or a map that gives a value (`names.Count`, `names.Find("a")`; design D6 of
     /// `lists-and-maps`): `place` is of type `Ty::List` or `Ty::Map`, and each argument is already converted to
     /// its parameter's type (an index to `_INTEGER64`, a value to the item's type).

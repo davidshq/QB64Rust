@@ -1,0 +1,18 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+params_errors.bas:14:12: error: a `BYREF` argument is a variable, an array element, a member or a whole array: `5` is none
+params_errors.bas:15:12: error: a `BYREF` argument is a variable, an array element, a member or a whole array: `n& + 1` is none
+params_errors.bas:16:12: error: `k%` is `INTEGER` and the parameter `x` is `LONG`: a `BYREF` argument has the parameter's type
+params_errors.bas:17:6: error: the parameter `x` is `BYREF`: write `BYREF n&` to let the procedure change it
+params_errors.bas:18:6: error: the parameter `x` is not `BYREF`: write the argument without `BYREF`
+params_errors.bas:19:11: error: `BYREF` stands before an argument of a SUB or FUNCTION whose parameter is `BYREF`
+params_errors.bas:20:6: error: the parameter `a` is `BYREF`: write `BYREF v&()` to let the procedure change it
+params_errors.bas:21:12: error: this parameter takes a whole array, written `name()`
+params_errors.bas:22:6: error: the parameter `p` is `BYREF`, and `BYREF (q)` reads as an element of an array named `byref`: write `BYREF` before a variable, without parentheses
+params_errors.bas:23:6: error: the parameter `x` is `BYREF`, and `BYREF -1` reads as an expression with a variable named `byref`: write `BYREF` before a variable, without parentheses
+params_errors.bas:24:6: error: the parameter `x` is `BYREF`: write `BYREF byrefs&` to let the procedure change it
+params_errors.bas:25:6: error: the parameter `x` is `BYREF`: write `BYREF byref&` to let the procedure change it
+params_errors.bas:26:6: error: the parameter `p` is `BYREF`, and `BYREF(q)` reads as an element of an array named `byref`: write `BYREF` before a variable, without parentheses
+params_errors.bas:44:16: error: expected `,` or `)`

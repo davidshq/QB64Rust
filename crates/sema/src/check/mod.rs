@@ -10,6 +10,7 @@ mod arraycopy;
 mod auto;
 mod blocks;
 mod builtins;
+mod byref;
 mod collections;
 mod compound;
 mod constants;
@@ -183,6 +184,10 @@ fn check_once(
         consts_before: HashMap::new(),
         param_len: HashMap::new(),
         fixed_params: HashMap::new(),
+        param_shown: HashMap::new(),
+        byref_marks: HashMap::new(),
+        byref_taken: HashSet::new(),
+        clone_at: HashMap::new(),
         proc_defaults: HashMap::new(),
         implicit_names: HashSet::new(),
         type_bases: HashMap::new(),
@@ -216,6 +221,7 @@ fn check_once(
     let skips = Skips::new(program);
     for t in &program.trees {
         c.long_words(t.root());
+        c.collect_byref_marks(t.root());
     }
     // Measured: an `OPTION _EXPLICIT` in an included file applies to the whole program, also before the include
     // (`verification\v19_explicit_*`).
@@ -321,10 +327,12 @@ fn check_once(
         .count();
     c.prog.stmts[..module_stmts + lead].rotate_left(module_stmts);
     c.solve_dims();
+    c.clone_array_params();
     c.check_enum_array_resizes();
     c.prog.array_enums = c.array_enums.clone();
     c.conventional_args();
     c.run_copy_checks();
+    c.stray_byref_marks();
     // The program has a console by its precompiler flag too: the old compiler reads the flag, which stays set
     // when the metacommand that set it stands in a `$IF` branch the flag itself switches off (design D1 of
     // `m2-console-screenhide`; measured, `verification\v26_x26`, `x38`). "No window" comes from the lines that are
@@ -910,6 +918,17 @@ struct Checker<'a> {
     /// The `t$n` parameters by procedure, name and n: the name `t$n` in the body means the parameter (`t$` is
     /// another variable).
     fixed_params: HashMap<(ProcId, String, u32), VarId>,
+    /// Each parameter's name as its header writes it, for the messages about `BYREF` (OpenSpec change
+    /// `parameter-passing`).
+    param_shown: HashMap<VarId, String>,
+    /// Each argument marked `BYREF` (extension `PARAMS`), by its expression's span: the word `BYREF`. Read from
+    /// every tree before the passes; a call of a procedure takes the marks of its arguments ([`Self::byref_mark`]).
+    byref_marks: HashMap<Span, Tok>,
+    /// The marks a call took: any other is an error at the end ([`Self::stray_byref_marks`]).
+    byref_taken: HashSet<Span>,
+    /// The procedures that take an array as a copy, each with its header's span, line and checking, where
+    /// [`Checker::clone_array_params`] puts the copy after the bodies (OpenSpec change `parameter-passing`).
+    clone_at: HashMap<ProcId, (Span, crate::Track, bool)>,
     /// Per `ProcDef` and `DeclareLibraryBlock` node (by key): the table at its header.
     proc_defaults: HashMap<(TreeId, u32), [Ty; 27]>,
     /// The names met as `name(…)` or in `LBOUND`/`UBOUND` that name no array and for which none was made, with a
@@ -1515,6 +1534,9 @@ impl<'a> Checker<'a> {
         self.at.static_scope = self.static_procs.contains(&id);
         self.consts_local.clear();
         self.used_local.clear();
+        if let Some(h) = def.header() {
+            self.copy_params(id, h.node());
+        }
         while let Some(walk::Event::Branch(_)) = self.walk_to_end(cur, skips) {}
         self.cur = None;
     }

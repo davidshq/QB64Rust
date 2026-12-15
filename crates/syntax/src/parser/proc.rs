@@ -112,7 +112,10 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         }
     }
     if p.at(LParen) {
-        param_list_of(p, library, declare && !library);
+        // `BYREF` before a parameter of a SUB or FUNCTION where `PARAMS` is on (design 4 of `parameter-passing`); a
+        // `DECLARE` line may copy it from the header.
+        let byref = !library && p.extensions.is_on(qb64rust_base::extensions::Feature::Params);
+        param_list_of(p, library, declare && !library, byref);
     }
     if p.at_word("STATIC") && !library {
         p.bump();
@@ -126,10 +129,7 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         // LONG` builds, and its type is not checked against the FUNCTION's (`verification\v79_a1`). QB64_GJ_LIB's
         // `IMGADJ.BI` declares its FUNCTIONs this way.
         as_clause(p);
-    } else if p.at_word("AS")
-        && !library
-        && returns_on(p)
-    {
+    } else if p.at_word("AS") && !library && returns_on(p) {
         // `FUNCTION Mix (a AS Hue) AS Hue` where `ENUM`, `COLLECTIONS` or `RETURNVALUE` is on: read, so that `sema`
         // can name the form to write, `RETURNS Hue` (design 4 of `return-value`).
         as_clause(p);
@@ -177,7 +177,7 @@ fn result_list(p: &mut Parser) {
             p.error("each result needs a name and a type: `RETURNS (name AS type, name AS type)`");
             break;
         }
-        if !param(p, false) {
+        if !param(p, false, false) {
             break;
         }
         count += 1;
@@ -197,19 +197,19 @@ fn result_list(p: &mut Parser) {
 
 /// `(param, ...)`, at `(`.
 pub(super) fn param_list(p: &mut Parser, library: bool) {
-    param_list_of(p, library, false);
+    param_list_of(p, library, false, false);
 }
 
 /// [`param_list`]; in a `DECLARE SUB` or `FUNCTION` outside a library (`declare`), which the old compiler skips,
 /// an `AS type` after a stray comma is the clause of the parameter before it (`idx, AS LONG` in the Libraries
 /// Pack's `QB64pe-Json`; measured, `verification\v70_e1`), and a parameter may be `BYVAL`, as in QuickBASIC
-/// (`verification\v82_s4d`).
-fn param_list_of(p: &mut Parser, library: bool, declare: bool) {
+/// (`verification\v82_s4d`). With `byref`, a parameter may be `BYREF` (design 4 of `parameter-passing`).
+fn param_list_of(p: &mut Parser, library: bool, declare: bool, byref: bool) {
     p.start_node(ParamList);
     p.bump(); // (
     if !p.at(RParen) {
         loop {
-            if !param(p, library || declare) {
+            if !param(p, library || declare, byref) {
                 break;
             }
             if p.at(Comma) {
@@ -229,17 +229,17 @@ fn param_list_of(p: &mut Parser, library: bool, declare: bool) {
     p.finish_node();
 }
 
-/// `[BYVAL] name[suffix][()] [AS type]` (`BYVAL` only with `byval`). An array parameter's parentheses hold
-/// anything (`a(,)`, `a(1)`, `a(n + 1)`, `a(1 TO 5)`), none of which says anything: the old compiler skips every
-/// word up to the `)` (`qb64pe.bas` 2882–2904; measured, `verification/v24_x156`, `x157`, `x303`). Only a second
-/// `(` and the word `AS` are errors there (`x304`, `x305`). Returns false after an error.
-fn param(p: &mut Parser, byval: bool) -> bool {
+/// `[BYVAL|BYREF] name[suffix][()] [AS type]` (`BYVAL` only with `byval`, `BYREF` only with `byref`). An array
+/// parameter's parentheses hold anything (`a(,)`, `a(1)`, `a(n + 1)`, `a(1 TO 5)`), none of which says anything: the
+/// old compiler skips every word up to the `)` (`qb64pe.bas` 2882–2904; measured, `verification/v24_x156`, `x157`,
+/// `x303`). Only a second `(` and the word `AS` are errors there (`x304`, `x305`). Returns false after an error.
+fn param(p: &mut Parser, byval: bool, byref: bool) -> bool {
     if !p.at(Ident) {
         p.syntax_error("expected a parameter name");
         return false;
     }
     p.start_node(Param);
-    if byval && p.at_word("BYVAL") && p.nth(1) == Some(Ident) {
+    if p.nth(1) == Some(Ident) && ((byval && p.at_word("BYVAL")) || (byref && p.at_word("BYREF"))) {
         p.bump();
     }
     p.bump();

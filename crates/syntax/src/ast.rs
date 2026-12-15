@@ -161,6 +161,8 @@ node_wrapper!(
     PrefixExpr,
     BinExpr,
     TypeArg,
+    /// `BYREF <expr>` in an argument list (extension `PARAMS`).
+    ByRefArg,
 );
 
 /// The first child node that casts to `T`.
@@ -784,6 +786,13 @@ impl<'a> Param<'a> {
         let mut words = self.words();
         let first = words.next();
         words.next().and(first)
+    }
+
+    /// The `BYREF` word of a parameter of a SUB or FUNCTION in a file with `PARAMS` on (design 4 of
+    /// `parameter-passing`). The word before the name is read as `BYREF` only there, and as `BYVAL` only in a
+    /// `DECLARE LIBRARY` block or a `DECLARE` line, so this is [`Self::byval`]'s word under the other name.
+    pub fn byref(self) -> Option<Tok> {
+        self.byval()
     }
 
     /// The words before an array parameter's `(`: what stands between its parentheses is skipped, words included
@@ -1996,7 +2005,7 @@ impl<'a> ArgList<'a> {
     }
 
     /// One entry per argument position, `None` where the argument is left out (`f(a, , b)` gives three, the
-    /// second `None`); `()` gives none.
+    /// second `None`); `()` gives none. An argument marked `BYREF` is its expression ([`Self::byref_args`]).
     pub fn args(self) -> Vec<Option<Expr<'a>>> {
         let mut out = Vec::new();
         let mut cur = None;
@@ -2004,7 +2013,7 @@ impl<'a> ArgList<'a> {
         for e in self.0.children() {
             match e {
                 Element::Node(n) => {
-                    if let Some(x) = Expr::cast(n) {
+                    if let Some(x) = Expr::cast(n).or_else(|| ByRefArg::cast(n).and_then(ByRefArg::expr)) {
                         cur = Some(x);
                         any = true;
                     }
@@ -2026,6 +2035,23 @@ impl<'a> ArgList<'a> {
     /// position reads as a left-out argument in [`Self::args`].
     pub fn type_arg(self) -> Option<Node<'a>> {
         self.0.child_nodes().find(|n| n.kind() == SyntaxKind::TypeArg)
+    }
+
+    /// The arguments marked `BYREF` (extension `PARAMS`).
+    pub fn byref_args(self) -> impl Iterator<Item = ByRefArg<'a>> + 'a {
+        self.0.child_nodes().filter_map(ByRefArg::cast)
+    }
+}
+
+impl<'a> ByRefArg<'a> {
+    /// The word `BYREF`.
+    pub fn keyword(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == Ident)
+    }
+
+    /// The argument's expression.
+    pub fn expr(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
     }
 }
 

@@ -10,8 +10,8 @@ QB64pe accepts.
 ### Requirement: Named features and groups
 Each language extension SHALL be a feature with a fixed name. A group SHALL be a fixed name for several
 features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
-`OPASSIGN`, `INTERPOLATION` and `RETURNVALUE`; the one group SHALL be `QB64RUST`, which holds all eight. A
-feature that is off SHALL change nothing: the file SHALL compile as with no switch at all.
+`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS`; the one group SHALL be `QB64RUST`, which holds all
+nine. A feature that is off SHALL change nothing: the file SHALL compile as with no switch at all.
 
 #### Scenario: Off is QB64pe's
 - **WHEN** a program of the corpus or the verification suite that has no `$EXTENSIONS` line is built with no
@@ -50,6 +50,11 @@ feature that is off SHALL change nothing: the file SHALL compile as with no swit
 #### Scenario: The group turns RETURN with a value on
 - **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then a FUNCTION `Two%` whose body is
   `RETURN 2`
+- **THEN** the file compiles
+
+#### Scenario: The group turns copied arguments and BYREF on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then a SUB that begins
+  `SUB Bump (BYREF n AS LONG)`
 - **THEN** the file compiles
 
 #### Scenario: The group without one feature
@@ -210,8 +215,8 @@ with the plain words.
 
 ### Requirement: A feature that reserves no word has one spelling
 A feature that reserves no word SHALL have no underscore spelling. `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
-`OPASSIGN`, `INTERPOLATION` and `RETURNVALUE` are such features: the name of any of them with an underscore
-before it SHALL be the error of an unknown name.
+`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS` are such features: the name of any of them with an
+underscore before it SHALL be the error of an unknown name.
 
 #### Scenario: The underscore name
 - **WHEN** a file holds `$EXTENSIONS:_COLLECTIONS`
@@ -237,6 +242,10 @@ before it SHALL be the error of an unknown name.
 - **WHEN** a file holds `$EXTENSIONS:_RETURNVALUE`
 - **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
 
+#### Scenario: The underscore name of PARAMS
+- **WHEN** a file holds `$EXTENSIONS:_PARAMS`
+- **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
+
 #### Scenario: Beside a feature with the underscore spelling
 - **WHEN** a file holds `$EXTENSIONS:_ENUM, COLLECTIONS`, then `enum = 3`, then
   `DIM names AS LIST OF STRING`
@@ -248,9 +257,9 @@ underscore spelling, then one line per group, its name and the features it holds
 
 #### Scenario: The list
 - **WHEN** `qb64rust --list-extensions` is run
-- **THEN** it prints nine lines, beginning `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
-  `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `QB64RUST`, the first naming `_ENUM` and the second
-  `_MODULES`, and exits with status 0
+- **THEN** it prints ten lines, beginning `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
+  `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS` and `QB64RUST`, the first naming `_ENUM` and the
+  second `_MODULES`, and exits with status 0
 
 ### Requirement: Extensions and the build cache
 A build reused from the build cache SHALL have been made with the same `[extensions]` defaults.

@@ -245,6 +245,29 @@ fn return_values_and_results() {
     assert_eq!(format(&once), once);
 }
 
+/// `BYREF` before a parameter and before an argument (OpenSpec change `parameter-passing`, design 6): in the keyword
+/// style, with one blank after it, at a call with and without parentheses, `CALL` and a FUNCTION's call. A
+/// variable named `byref`, where the word is no marker, keeps its own spelling. Formatting again changes nothing.
+#[test]
+fn byref_parameters_and_arguments() {
+    let once = format(
+        "$EXTENSIONS:PARAMS\ndim n as long,a(3) as long\nbump   byref  n\ncall bump( BYREF n )\nx=twice(byref   n)\n\
+         fill byref a( ),2\nbyref=1\nprint byref\n\
+         sub bump(byref x as long)\nx=x+1\nend sub\n\
+         sub fill(ByRef v( ) as long,w as long)\nend sub\n\
+         function twice(BYREF k as long)\ntwice=k*2\nend function\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:PARAMS\nDim n As Long, a(3) As Long\nbump ByRef n\nCall bump(ByRef n)\nx = twice(ByRef n)\n\
+         fill ByRef a(), 2\nbyref = 1\nPrint byref\n\
+         Sub bump (ByRef x As Long)\n    x = x + 1\nEnd Sub\n\
+         Sub fill (ByRef v() As Long, w As Long)\nEnd Sub\n\
+         Function twice (ByRef k As Long)\n    twice = k * 2\nEnd Function\n"
+    );
+    assert_eq!(format(&once), once);
+}
+
 /// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
 /// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
 /// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as

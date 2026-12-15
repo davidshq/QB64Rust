@@ -1540,3 +1540,82 @@ fn results_and_targets() {
         Vec::<String>::new()
     );
 }
+
+/// `BYREF` before a parameter and before an argument, with `PARAMS` on and off (design 4 of
+/// `parameter-passing`). On, a header's parameter has the word, and an argument is a `ByRefArg` holding its
+/// expression. Off, nothing new is read: the tree and the errors are those of another name in its place.
+#[test]
+fn byref_markers() {
+    use qb64rust_syntax::ast::{ArgList, ProcDef, SourceFile};
+    // The marks of the first procedure's parameters, the arguments of every `ArgList` with the count marked, and
+    // the errors.
+    let read = |src: &str| -> (Vec<bool>, Vec<(usize, usize)>, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let params = root
+            .statements()
+            .find_map(ProcDef::cast)
+            .and_then(|d| d.header())
+            .map(|h| h.params().map(|x| x.byref().is_some()).collect())
+            .unwrap_or_default();
+        let mut lists = Vec::new();
+        let mut stack = vec![p.root()];
+        while let Some(n) = stack.pop() {
+            if let Some(l) = ArgList::cast(n) {
+                let given = l.args().iter().filter(|a| a.is_some()).count();
+                lists.push((given, l.byref_args().filter(|b| b.expr().is_some()).count()));
+            }
+            stack.extend(n.child_nodes());
+        }
+        lists.sort_unstable();
+        let errors = p.diagnostics.list().iter().map(|d| d.message.clone()).collect();
+        (params, lists, errors)
+    };
+    // Off, the tree is that of the same text with another name for `BYREF`.
+    let same_as_a_name = |src: &str| {
+        let (dump, errors) = dump_and_errors(src);
+        let (other, other_errors) = dump_and_errors(&src.replace("BYREF", "ZZREF"));
+        assert!(!dump.contains("ByRefArg"), "{src}");
+        assert_eq!(dump, other.replace("ZZREF", "BYREF"), "{src}");
+        assert_eq!(errors.len(), other_errors.len(), "{src}");
+    };
+    let headers: [(&str, &[bool]); 3] = [
+        ("SUB s (BYREF x AS LONG, y)", &[true, false]),
+        ("SUB s (BYREF a() AS LONG)", &[true]),
+        ("FUNCTION f& (n AS LONG, BYREF left AS LONG)", &[false, true]),
+    ];
+    for (header, want) in headers {
+        let word = if header.starts_with("SUB") { "SUB" } else { "FUNCTION" };
+        let body = format!("{header}\nEND {word}\n");
+        let (params, _, errors) = read(&format!("$EXTENSIONS:PARAMS\n{body}"));
+        assert_eq!((params.as_slice(), errors), (want, Vec::new()), "{header}");
+        let (_, _, errors) = read(&body);
+        assert_eq!(errors.len(), 1, "{header}: {errors:?}");
+        same_as_a_name(&body);
+    }
+    // `BYVAL` stays an error in a SUB's header where `PARAMS` is on.
+    let (_, _, errors) = read("$EXTENSIONS:PARAMS\nSUB s (BYVAL x AS LONG)\nEND SUB\n");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    // Each argument list: (arguments given, arguments marked). `s(BYREF n)` is a call with parentheses, which
+    // `CALLPARENS` reads.
+    // A word operator after `byref` makes it a variable: `s byref MOD 2` is one argument, unmarked.
+    let lines: [(&str, &[(usize, usize)]); 11] = [
+        ("s BYREF n, 2", &[(2, 1)]),
+        ("s BYREF 5", &[(1, 1)]),
+        ("s(BYREF n)", &[(1, 1)]),
+        ("CALL s(2, BYREF n)", &[(2, 1)]),
+        ("t = f(BYREF n)", &[(1, 1)]),
+        ("s BYREF a()", &[(0, 0), (1, 1)]),
+        ("s BYREF v(i), BYREF q.x", &[(1, 0), (2, 2)]),
+        ("s byref", &[(1, 0)]),
+        ("s byref MOD 2", &[(1, 0)]),
+        ("s 1, byref AND 3", &[(2, 0)]),
+        ("t = f(byref XOR 1)", &[(1, 0)]),
+    ];
+    for (line, want) in lines {
+        let (_, lists, errors) = read(&format!("$EXTENSIONS:PARAMS, CALLPARENS\n{line}\n"));
+        assert_eq!((lists.as_slice(), errors), (want, Vec::new()), "{line}");
+        same_as_a_name(&format!("{line}\n"));
+    }
+}

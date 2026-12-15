@@ -1,0 +1,8 @@
+error 9 at 10 
+after the SUB 0 
+error 9 at 20 
+error 9 at 30 
+after the copy
+in Bump
+ 1 
+exit=0

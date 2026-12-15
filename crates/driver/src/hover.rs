@@ -109,6 +109,11 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                     Storage::Main if p.shared.contains(&v) => (None, format!("Shared by {main_module}.")),
                     Storage::Main => (None, format!("In {main_module}.")),
                     Storage::Static(q) => (Some(q), format!("Static in {}.", in_proc(q))),
+                    // The copy a procedure takes of an argument is its parameter (OpenSpec change
+                    // `parameter-passing`, design 5).
+                    Storage::Local(q) if p.proc(q).copied.iter().any(|&(_, l)| l == v) => {
+                        (Some(q), format!("Parameter of {}.", in_proc(q)))
+                    }
                     Storage::Local(q) => (Some(q), format!("Local to {}.", in_proc(q))),
                     Storage::Param(q) => (Some(q), format!("Parameter of {}.", in_proc(q))),
                     Storage::Result(q) => (Some(q), format!("Result of {}.", in_proc(q))),
@@ -356,7 +361,21 @@ fn header(p: &Program, q: ProcId, name: &str, vars: &HashMap<VarId, String>, ty_
     };
     // A FUNCTION's results after the first end the parameters (OpenSpec change `return-value`).
     let (params, more) = proc.params.split_at(proc.params.len() - proc.hidden_results);
-    let params: Vec<String> = params.iter().map(|&v| typed(v)).collect();
+    // A copied parameter is shown as the variable of its name, and a shared one with its mark (OpenSpec change
+    // `parameter-passing`).
+    let params: Vec<String> = params
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| {
+            let v = proc.copied.iter().find(|&&(h, _)| h == v).map_or(v, |&(_, l)| l);
+            let mark = if proc.byref.get(i).copied().unwrap_or(false) {
+                "BYREF "
+            } else {
+                ""
+            };
+            format!("{mark}{}", typed(v))
+        })
+        .collect();
     let params = if params.is_empty() {
         String::new()
     } else {

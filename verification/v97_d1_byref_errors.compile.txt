@@ -1,0 +1,5 @@
+
+Syntax error - check your brackets
+Caused by (or after):
+LINE 23:SUB BUMP ( BYREF X AS LONG )
+exit=1

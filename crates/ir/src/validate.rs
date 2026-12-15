@@ -356,7 +356,8 @@ impl Validator<'_> {
                         | ExprKind::AddressOf(_)
                         | ExprKind::CollOp { .. }
                         | ExprKind::ListLit { .. }
-                        | ExprKind::ArrayBytes(_) => false,
+                        | ExprKind::ArrayBytes(_)
+                        | ExprKind::Allocated(_) => false,
                     };
                     let to = place_ty_checked(self.p, place);
                     if !built_in || to.is_some_and(|t| t != value.ty) {
@@ -1342,6 +1343,14 @@ impl Validator<'_> {
                     || crate::owns_desc(&self.p.types, a.ty);
                 if v.ty != Ty::I32 || unsized_ty {
                     self.problem(format!("{at}: the bytes of {} ({:?}) typed {:?}", a.name, a.ty, v.ty));
+                }
+            }
+            // Whether an array variable is allocated: a LONG, of any element type.
+            ExprKind::Allocated(array) => {
+                self.array_ref(&ArrayRef::Var(*array), owner, at, "an allocation test");
+                if v.ty != Ty::I32 {
+                    let name = &self.p.var(*array).name;
+                    self.problem(format!("{at}: the allocation test of {name} typed {:?}", v.ty));
                 }
             }
             // An array's bytes have no value: they stand only in a function's `Slot::Block` ([`Validator::bytes`]).

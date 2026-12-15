@@ -30,11 +30,18 @@ are released together under one version number.
 - **A FUNCTION's result written after its parameter list takes `RETURNS`** where `ENUM`, `COLLECTIONS` or
   `RETURNVALUE` is on: `FUNCTION Pair (a AS STRING) RETURNS LIST OF STRING`, `FUNCTION Mix (a AS Hue) RETURNS
   Hue`. **Breaking**: the form `AS type` there is now an error that names the form to write.
-- **The edition `next` gained `DIMINIT`, `OPASSIGN`, `INTERPOLATION` and `RETURNVALUE`**, through the group
-  `QB64RUST`. **Breaking**: with `RETURNVALUE`, `GOSUB`, `ON … GOSUB`, `RETURN` in the main module and the
-  `GOSUB` handlers of `ON TIMER`, `ON KEY` and `ON STRIG` are errors that say to write a SUB and call it. A
-  project that keeps them sets `returnvalue = false` under `[extensions]`. The other three break nothing:
-  their forms were errors before.
+- **Copied arguments and `BYREF`**, behind the new extension `PARAMS`. Every argument of a SUB or FUNCTION
+  defined in a file with it on is a copy: a number, a string, a record, a list, a map or a whole array.
+  `BYREF` before a parameter, and before the argument at every call, shares the caller's variable: `SUB Bump
+  (BYREF n AS LONG)`, `Bump BYREF total&`. A `BYREF` argument is a variable, an array element, a member or a
+  whole array of the parameter's exact type. A file with `PARAMS` off calls such a procedure without the
+  mark. `BYVAL` stays for `DECLARE LIBRARY` and is an error in a SUB's or FUNCTION's header.
+- **The edition `next` gained `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS`**, through
+  the group `QB64RUST`. **Breaking**: with `RETURNVALUE`, `GOSUB`, `ON … GOSUB`, `RETURN` in the main module
+  and the `GOSUB` handlers of `ON TIMER`, `ON KEY` and `ON STRIG` are errors that say to write a SUB and call
+  it. A project that keeps them sets `returnvalue = false` under `[extensions]`. With `PARAMS`, a procedure no
+  longer changes its caller's variable through a parameter without `BYREF`; a project that keeps the old
+  passing sets `params = false`. The other three break nothing: their forms were errors before.
 
 ## 0.7.0
 

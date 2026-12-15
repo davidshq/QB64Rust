@@ -4,9 +4,9 @@
 
 ### Requirement: Named features and groups
 Each language extension SHALL be a feature with a fixed name. A group SHALL be a fixed name for several
-features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT` and
-`PARAMS`; the one group SHALL be `QB64RUST`, which holds all six. A feature that is off SHALL change
-nothing: the file SHALL compile as with no switch at all.
+features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
+`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS`; the one group SHALL be `QB64RUST`, which holds all
+nine. A feature that is off SHALL change nothing: the file SHALL compile as with no switch at all.
 
 #### Scenario: Off is QB64pe's
 - **WHEN** a program of the corpus or the verification suite that has no `$EXTENSIONS` line is built with no
@@ -34,6 +34,19 @@ nothing: the file SHALL compile as with no switch at all.
 - **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then `DIM n AS LONG = 5`
 - **THEN** the file compiles
 
+#### Scenario: The group turns compound assignment on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then `n = 1: n += 1`
+- **THEN** the file compiles
+
+#### Scenario: The group turns interpolated strings on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then `n = 5: PRINT $"n is {n}"`
+- **THEN** the file compiles
+
+#### Scenario: The group turns RETURN with a value on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then a FUNCTION `Two%` whose body is
+  `RETURN 2`
+- **THEN** the file compiles
+
 #### Scenario: The group turns copied arguments and BYREF on
 - **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then a SUB that begins
   `SUB Bump (BYREF n AS LONG)`
@@ -44,9 +57,9 @@ nothing: the file SHALL compile as with no switch at all.
 - **THEN** the file compiles
 
 ### Requirement: A feature that reserves no word has one spelling
-A feature that reserves no word SHALL have no underscore spelling. `COLLECTIONS`, `CALLPARENS`, `DIMINIT` and
-`PARAMS` are such features: the name of any of them with an underscore before it SHALL be the error of an
-unknown name.
+A feature that reserves no word SHALL have no underscore spelling. `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
+`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS` are such features: the name of any of them with an
+underscore before it SHALL be the error of an unknown name.
 
 #### Scenario: The underscore name
 - **WHEN** a file holds `$EXTENSIONS:_COLLECTIONS`
@@ -58,6 +71,18 @@ unknown name.
 
 #### Scenario: The underscore name of DIMINIT
 - **WHEN** a file holds `$EXTENSIONS:_DIMINIT`
+- **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
+
+#### Scenario: The underscore name of OPASSIGN
+- **WHEN** a file holds `$EXTENSIONS:_OPASSIGN`
+- **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
+
+#### Scenario: The underscore name of INTERPOLATION
+- **WHEN** a file holds `$EXTENSIONS:_INTERPOLATION`
+- **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
+
+#### Scenario: The underscore name of RETURNVALUE
+- **WHEN** a file holds `$EXTENSIONS:_RETURNVALUE`
 - **THEN** the compile fails at that line with the error of "A bad $EXTENSIONS line" for an unknown name
 
 #### Scenario: The underscore name of PARAMS
@@ -75,5 +100,6 @@ underscore spelling, then one line per group, its name and the features it holds
 
 #### Scenario: The list
 - **WHEN** `qb64rust --list-extensions` is run
-- **THEN** it prints seven lines, beginning `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
-  `PARAMS` and `QB64RUST`, the first naming `_ENUM` and the second `_MODULES`, and exits with status 0
+- **THEN** it prints ten lines, beginning `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
+  `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS` and `QB64RUST`, the first naming `_ENUM` and the
+  second `_MODULES`, and exits with status 0

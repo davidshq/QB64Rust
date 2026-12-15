@@ -22,6 +22,11 @@ A variable in parentheses of its own is an expression, so the SUB gets a copy: `
 leave `n` as it was.
 <!-- src: verification\v82_s9_pairs_80 -->
 
+Where the SUB is defined in a file with the language extension `PARAMS` on, every argument is a copy, with or
+without parentheses, and an argument whose parameter is `BYREF` is written `BYREF n`: `CALL bump(BYREF n)`
+([BYREF](byref.md)).
+<!-- src: tests\frontend\params_ir.bas -->
+
 A built-in statement may follow `CALL` too: `CALL SWAP(s, t)`.
 <!-- src: language/builtin-statements "A statement with a template after CALL" -->
 

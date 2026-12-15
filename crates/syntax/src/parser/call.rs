@@ -8,7 +8,7 @@
 //! `Error` node inside the `ArgList` and no diagnostic is reported here; `sema` reports the statement.
 
 use super::Parser;
-use super::expr::{arg_list, expr};
+use super::expr::{arg_list, at_byref, expr};
 use crate::SyntaxKind::*;
 
 pub(crate) fn call_stmt(p: &mut Parser) {
@@ -79,13 +79,23 @@ pub(crate) fn call_stmt(p: &mut Parser) {
     p.finish_node();
 }
 
-/// Arguments without parentheses: expressions separated by commas, up to the end of the statement.
+/// Arguments without parentheses: expressions separated by commas, up to the end of the statement. Where `PARAMS`
+/// is on an argument may be `BYREF <expr>` (design 4 of `parameter-passing`).
 fn quiet_args(p: &mut Parser) {
     p.start_node(ArgList);
     p.quiet = true;
     p.quiet_failed = false;
     loop {
-        if !expr(p) {
+        let ok = if at_byref(p) {
+            p.start_node(ByRefArg);
+            p.bump(); // BYREF
+            let ok = expr(p);
+            p.finish_node();
+            ok
+        } else {
+            expr(p)
+        };
+        if !ok {
             break;
         }
         if p.at(Comma) {

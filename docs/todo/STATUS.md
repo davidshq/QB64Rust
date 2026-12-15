@@ -20,7 +20,7 @@ A question left open is put again at the next merge into `main`.
 
 - `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
   order, and whether to write a study of the typed index (2026-12-12). Rows 1, 2, 3 and 5 are built, and
-  the several results of row 4.
+  of row 4 the several results and `BYREF`; its default parameters are not.
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
@@ -44,7 +44,11 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   in a FUNCTION, several results (`RETURNS (q AS LONG, r AS LONG)`, `q, r = DivMod(17, 5)`), and `RETURNS`
   in place of the header's `AS`. `GOSUB` and its forms are off there. Its specs are not yet merged. Left:
   `check full`, the user's review, and the archive.
-- **Parameter passing: the OpenSpec change `parameter-passing`** (`studies\64`), proposed, not built.
+- **Parameter passing: the OpenSpec change `parameter-passing`** (`studies\64`), built and archived
+  2026-12-15 on the branch `declare-with-value`, its specs merged. It adds the language extension `PARAMS`
+  to the edition `next`: every argument of a SUB or FUNCTION is a copy, a whole array included, and `BYREF`
+  before the parameter and the argument shares the caller's variable (`Bump BYREF total&`). Left: `just
+  merge` with the branch.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run

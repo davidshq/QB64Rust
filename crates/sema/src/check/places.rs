@@ -3238,7 +3238,8 @@ fn constant(e: &Expr) -> Option<Num> {
         | ExprKind::Text { .. }
         | ExprKind::CollOp { .. }
         | ExprKind::ListLit { .. }
-        | ExprKind::ArrayBytes(_) => None,
+        | ExprKind::ArrayBytes(_)
+        | ExprKind::Allocated(_) => None,
         ExprKind::Unary { op, operand } => match (op, constant(operand)?) {
             (UnOp::Neg, Num::Float(f)) => Some(Num::Float(-f)),
             (op, Num::Int(i)) => Some(Num::Int(super::ops::fold_unary(*op, i, e.ty))),

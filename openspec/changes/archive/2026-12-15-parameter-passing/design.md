@@ -66,9 +66,10 @@ Two details follow from sharing a variable, and are not choices:
   on: `BYREF` followed by a name is the marker. `Param::byref()` in `crates\syntax\src\ast.rs` gives its
   token.
 - In an argument list, with or without parentheses (`crates\syntax\src\parser\call.rs` and `arg_list` in
-  `parser\expr.rs`), where the feature is on: `BYREF` followed by a name starts a new node kind `ByRefArg`
-  (`crates\syntax\src\kind.rs`) that holds the word and the argument's expression. Two names side by side
-  are no expression, so `BYREF n` was never one.
+  `parser\expr.rs`), where the feature is on: `BYREF` followed by a name, a number or a string starts a new node kind
+  `ByRefArg` (`crates\syntax\src\kind.rs`) that holds the word and the argument's expression. Two names side
+  by side are no expression, so `BYREF n` was never one. A number or a string after it is read so that sema
+  can say "a `BYREF` argument is a variable … `5` is none", where the parse would only fail.
 
 With the feature off nothing new is read, so the old errors come out unchanged.
 
@@ -77,19 +78,28 @@ With the feature off nothing new is read, so the old errors come out unchanged.
 - A procedure's parameter record in `crates\sema\src\lib.rs` gains whether it is `BYREF`, and the procedure
   whether its file has `PARAMS` on.
 - `one_arg` (`crates\sema\src\check\proc.rs`), for a procedure of a file with `PARAMS` on:
-  - a parameter without `BYREF`, a number or a string: the converted temporary copy that an expression gets
-    today;
-  - a parameter without `BYREF`, an array, a record, a list or a map: the caller's value is passed as it is
-    today, and the procedure copies it on entry (below);
+  - a parameter without `BYREF`, a number: the converted temporary copy that an expression gets today;
+  - a parameter without `BYREF`, a string, an array, a record, a list or a map: the caller's value is passed
+    as it is today, and the procedure copies it on entry (below). An item of a list or map is passed as a
+    temporary copy, with no copy back;
   - a `BYREF` parameter: the argument is checked to be a place of the parameter's type and passed as
-    `Arg::Ref`. The errors of the spec come from here.
-- **The copy on entry.** A new function `copied_params` in `check\proc.rs`: for each parameter without
-  `BYREF` that is an array, a record, a list or a map, the procedure begins with a hidden local of the
-  parameter's type and a copy into it, by the copies the IR has for assignment. The body's uses of the
-  parameter are uses of the local.
+    `Arg::Ref`, or as `Arg::Item` (copied in and back) for an item. The errors of the spec come from here
+    (`check\byref.rs`).
+- **The copy on entry.** `push_param` and `copy_params` in `check\proc.rs`: for each parameter without
+  `BYREF` that is a string, a record, a list or a map, the procedure takes the caller's value in a hidden
+  parameter named `<name>_in` and begins with a copy into a local of the parameter's name, by the copies the
+  IR has for assignment (`Assign`, or `CopyWhole` for a record). The body's uses of the parameter are uses of
+  the local. A string is copied here rather than by the caller, so that a `STRING * n` parameter keeps its
+  `LEN` rule and the caller's code stays as it is.
 - `crates\sema\src\check\modules.rs`: an exported procedure carries its markers.
-- Nothing changes below `sema`. Task 2.3 confirms that a hidden local array with the caller's bounds can be
-  made on entry with what the IR has; if not, that is the one addition.
+- **A whole array** goes to a hidden parameter `<name>_in` too, and the local of the parameter's name is a
+  dynamic array whose dimensions the hidden one's give (`DimFact::Same`, solved after the bodies). Its copy
+  is put at the start of the procedure only then, by `clone_array_params`: when the hidden array is
+  allocated, a `REDIM` of the local with the hidden one's `LBOUND` and `UBOUND` in each dimension, and a
+  `CopyArray`. An array that is not allocated stays so. The test is the one new expression below sema,
+  `ExprKind::Allocated`, which reads the descriptor's flags: `LEN(a())` cannot serve, as it is refused for
+  arrays of strings and records.
+- Nothing else changes below `sema`.
 
 ### 6. The formatter and the editor
 

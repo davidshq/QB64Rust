@@ -13,6 +13,8 @@ END SUB
 parameter:  name[suffix] [AS type]  |  name() [AS type]
 ```
 
+With the language extension `PARAMS`, a parameter may start with `BYREF`: `BYREF name AS type`.
+
 ## Behavior
 
 A SUB may be defined before or after the main module's code, and called from anywhere in the program. Procedures
@@ -43,6 +45,12 @@ An argument of another type is converted as an assignment converts it: 2.5 passe
 An array parameter takes a whole array, `a()`, by reference. A user-type parameter takes a variable, element or
 member of that type by reference.
 <!-- src: language/procedures "Array parameters"; language/procedures "User-type parameters" -->
+
+With the language extension `PARAMS`, which the edition `next` turns on, a SUB defined in the file gets a copy
+of each argument, a whole array included, so its stores change none of its caller's variables. A parameter written
+`BYREF n AS LONG` shares the caller's variable, and each call marks that argument too: `Bump BYREF total&`
+([BYREF](byref.md), [Procedures](../chapters/procedures.md#copied-arguments-and-byref)).
+<!-- src: tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
 
 Inside a SUB, a name means a parameter, a `STATIC` variable, a `SHARED` variable or a main-module `DIM SHARED`
 variable declared above the SUB, in that order; otherwise it is a local, new on each call. `STATIC` after the header

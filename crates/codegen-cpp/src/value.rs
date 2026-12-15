@@ -242,6 +242,8 @@ impl Emitter<'_> {
             ExprKind::MemRead { block, offset, of } => self.mem_read(block, offset, *of),
             ExprKind::AddressOf(of) => self.address_of(of),
             ExprKind::ArrayBytes(array) => self.len_whole(*array),
+            // The descriptor's flags: bit 1 is set while the array is allocated.
+            ExprKind::Allocated(array) => format!("((int32)((({})[2]&1)?-1:0))", self.name(*array)),
             ExprKind::MemAt { offset, size } => {
                 format!("func__mem_at_offset({},{})", self.value(offset), self.value(size))
             }

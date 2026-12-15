@@ -83,11 +83,51 @@ Where the extension is on, `GOSUB` and its forms are compile errors: a subroutin
 ## Arguments
 
 A variable written plainly, of exactly the parameter's type, is passed by reference: the procedure's stores change it.
-Anything else, a variable in parentheses included, is passed as a copy.
+Anything else, a variable in parentheses included, is passed as a copy. A procedure defined in a file with the
+extension `PARAMS` on takes copies instead ([Copied arguments and BYREF](#copied-arguments-and-byref)).
 <!-- src: language/procedures "Argument passing"; tests\reference\examples\sub_1 -->
 
 An array parameter `a()` takes a whole array, and a user-type parameter a place of that type, both by reference.
 <!-- src: language/procedures "Array parameters"; language/procedures "User-type parameters" -->
+
+## Copied arguments and BYREF
+
+With the language extension `PARAMS`, which the edition `next` turns on, a procedure gets a copy of each
+argument and cannot change its caller's variables. A procedure that should change one says so twice: `BYREF`
+before the parameter, and `BYREF` before the argument at each call ([BYREF](../entries/byref.md)).
+<!-- src: tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
+
+```qb64
+DIM total AS LONG, label AS STRING
+total = 5
+label = "count"
+Bump BYREF total, label
+PRINT label; total
+
+SUB Bump (BYREF n AS LONG, s AS STRING)
+    n = n + 1
+    s = UCASE$(s)
+END SUB
+```
+
+The program prints `count 6`: `total` is shared and changes, and `label` is copied and does not.
+<!-- src: tests\reference\examples\byref_1; tests\frontend\params_ir.bas -->
+
+The copy covers numbers, strings, records, lists, maps and whole arrays, and it is made at every call, a call
+of the procedure by itself included. Parentheses around an argument change nothing, since it is a copy anyway.
+A whole array arrives with the caller's bounds, and a `REDIM` of it inside changes only the copy; an array that
+is not allocated arrives not allocated.
+<!-- src: tests\frontend\params_ir.bas; verification\v97_e1_arrays.bas -->
+
+A `BYREF` argument is a variable, an array element, a record's member or a whole array, of the parameter's exact
+type. A number, an expression, a value in parentheses and a variable of another type are compile errors, and so
+are a missing mark and a mark where the parameter has none. `BYVAL` is no word of a SUB's or FUNCTION's header.
+<!-- src: tests\frontend\params_errors.bas -->
+
+The file that defines a procedure decides how its arguments are taken. A file with `PARAMS` off calls a
+procedure with `BYREF` parameters by writing a plain variable there; a file with it on calls a procedure of a
+file with it off as that file does.
+<!-- src: tests\frontend\params_off_errors.bas; crates\driver\tests\it\modules.rs -->
 
 ## Names inside a procedure
 

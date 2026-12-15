@@ -1031,6 +1031,22 @@ block, which ends the program.
   index skips that target, and `RESUME NEXT` goes on with the next. Error 11 in both of `RETURN`'s values is
   serviced once. Each has the statement's `ERL`. `d1`: a timer, a key and a joystick button handled by a SUB;
   the timer's SUB leaves by a bare `RETURN`.
+- `v97*`: copied arguments and `BYREF`, the language extension `PARAMS` (OpenSpec change `parameter-passing`,
+  2026-12-15). `a1`, `b1`, `c1`, `d1` and `e1` turn the extension on, so QB64pe rejects them, and each is judged
+  by its `diverged\` output. `a1`, `b1`, `d1` and `e1` have twins that QB64pe records (`a2`, `b2`, `d2`,
+  `e2`), and each pair prints the same. `a1`: a copy of each numeric type but `_BIT` (QB64pe's own C++ build fails for a `_BIT`
+  parameter), of an element and a member, of a string, a `STRING * 5` and a string element, and of a record
+  with a string and member arrays; a FUNCTION and a SUB that call themselves, and a `STATIC` SUB. Its twin
+  passes numbers in parentheses and strings and records through variables of their own: in QB64pe a string
+  variable is shared even in parentheses, and so is `s + ""`. `b1`: `BYREF` for each of those, for an element,
+  a member, a member array's element and a whole array, in a SUB and a FUNCTION; copies and `BYREF` in one
+  call, the same variable as both, `SWAP` of two `BYREF` parameters, and a `BYREF` parameter passed on. Its
+  twin writes no mark. `c1`, with `COLLECTIONS`: a list and a map copied and shared, items copied, `BYREF`
+  items copied in and back, and an item removed by the procedure, error 9 at the call's line. `d1`: error 9
+  in a `BYREF` element's index and a copied one's, with `RESUME NEXT`: the call is not made. `e1`: whole arrays
+  copied, of numbers, of strings in two dimensions, of records, of `STRING * 3` and a member array; a
+  `REDIM _PRESERVE` of the copy, an array not allocated, a SHARED array changed during the call, a FUNCTION,
+  a recursion where each level has its own copy, and a `BYREF` array. Its twin copies each array by hand into a local array.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

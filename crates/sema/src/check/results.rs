@@ -160,7 +160,10 @@ impl Checker<'_> {
         let mut call = call?;
         let ExprKind::CallProc { args, .. } = &mut call.kind else {
             // Without its hidden arguments the call would not match the FUNCTION's C++ signature.
-            return Err(self.error(value_span, "internal error: the call of a FUNCTION with several results"));
+            return Err(self.error(
+                value_span,
+                "internal error: the call of a FUNCTION with several results",
+            ));
         };
         args.extend(held[1..].iter().map(|&h| Arg::Ref(Place::Var(h))));
         self.push(

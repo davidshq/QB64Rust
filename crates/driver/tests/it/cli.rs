@@ -2090,7 +2090,7 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 9, "{out}");
+    assert_eq!(lines.len(), 10, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
     assert!(
         lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
@@ -2122,9 +2122,14 @@ fn extensions_list() {
         "{out}"
     );
     assert!(
-        lines[8].starts_with("QB64RUST ")
-            && lines[8]
-                .ends_with("ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE"),
+        lines[8].starts_with("PARAMS ") && !lines[8].contains("_PARAMS"),
+        "{out}"
+    );
+    assert!(
+        lines[9].starts_with("QB64RUST ")
+            && lines[9].ends_with(
+                "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS"
+            ),
         "{out}"
     );
     let o = qb64rust(&d, &["--list-extensions", "p.bas"]);

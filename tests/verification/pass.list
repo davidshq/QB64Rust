@@ -4670,3 +4670,12 @@ v96_b2_several_results_twin
 v96_c1_results_items_errors
 v96_d1_event_subs
 v96_d2_event_subs_twin
+v97_a1_copies
+v97_a2_copies_twin
+v97_b1_byref
+v97_b2_byref_twin
+v97_c1_collections
+v97_d1_byref_errors
+v97_d2_byref_errors_twin
+v97_e1_arrays
+v97_e2_arrays_twin

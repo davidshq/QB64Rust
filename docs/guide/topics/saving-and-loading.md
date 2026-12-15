@@ -23,7 +23,9 @@ Which kind of file to use:
 A settings file holds one `name=value` line for each setting. The program starts from its defaults, then takes each
 line of the file it knows. A setting the file lacks keeps its default, and so does every setting when there is no
 file at all. The settings are kept in a map, which finds a value by its name
-([Lists and maps](../../reference/chapters/collections.md)):
+([Lists and maps](../../reference/chapters/collections.md)). A SUB gets a copy of each argument, so `Defaults` and
+`LoadSettings` take the map with `BYREF`, in the header and at each call, to fill the caller's map
+([Procedures](../../reference/chapters/procedures.md#copied-arguments-and-byref)):
 
 <!-- begin generated: topic:save-settings -->
 ```qb64
@@ -31,26 +33,26 @@ file at all. The settings are kept in a map, which finds a value by its name
 ' and every setting when there is no file, keeps its default.
 DIM settings AS MAP OF STRING TO STRING
 
-Defaults(settings)
-LoadSettings(settings, "missing.txt")
+Defaults(BYREF settings)
+LoadSettings(BYREF settings, "missing.txt")
 PRINT "With no file:"
 ShowSettings(settings)
 
-Defaults(settings)
-LoadSettings(settings, "settings.txt")
+Defaults(BYREF settings)
+LoadSettings(BYREF settings, "settings.txt")
 PRINT "From settings.txt:"
 ShowSettings(settings)
 
 settings["volume"] = "5"
 SaveSettings(settings, "settings.txt")
-Defaults(settings)
-LoadSettings(settings, "settings.txt")
+Defaults(BYREF settings)
+LoadSettings(BYREF settings, "settings.txt")
 PRINT "After the volume was changed to 5 and saved:"
 ShowSettings(settings)
 SYSTEM
 
 ' Sets every setting to its default.
-SUB Defaults (settings AS MAP OF STRING TO STRING)
+SUB Defaults (BYREF settings AS MAP OF STRING TO STRING)
     settings.Clear()
     settings["volume"] = "8"
     settings["fullscreen"] = "no"
@@ -59,7 +61,7 @@ END SUB
 
 ' Reads the settings in file f, if it is there. A line is name=value; spaces around either are dropped. A line
 ' without =, a line that starts with #, and a name the game does not know are skipped.
-SUB LoadSettings (settings AS MAP OF STRING TO STRING, f AS STRING)
+SUB LoadSettings (BYREF settings AS MAP OF STRING TO STRING, f AS STRING)
     DIM h AS LONG
     DIM text AS STRING
     DIM equals AS LONG
@@ -342,7 +344,7 @@ SYSTEM
 ' Loads file f into game and says what came of it.
 SUB TryLoad (f AS STRING)
     DIM game AS SavedGame
-    IF LoadGame(f, game) THEN
+    IF LoadGame(f, BYREF game) THEN
         PRINT f; ": loaded, maze"; game.maze; "with"; game.moves; "moves"
     ELSE
         PRINT f; ": not loaded, a new game starts"
@@ -351,7 +353,7 @@ END SUB
 
 ' Reads file f into game. Gives true when it did, and false, with game left as it was, when the file is missing,
 ' too short, or of another version.
-FUNCTION LoadGame (f AS STRING, game AS SavedGame) RETURNS LONG
+FUNCTION LoadGame (f AS STRING, BYREF game AS SavedGame) RETURNS LONG
     DIM h AS LONG
     DIM version AS LONG
     IF NOT _FILEEXISTS(f) THEN EXIT FUNCTION
@@ -524,7 +526,7 @@ LoadBest()
 
 DO
     ' The title screen.
-    haveSave = LoadGame(saved)
+    haveSave = LoadGame(BYREF saved)
     CLS
     _PRINTSTRING (40, 48), "G E M   H U N T"
     _PRINTSTRING (40, 88), "Collect every gem, then leave by the door."
@@ -673,7 +675,7 @@ END SUB
 
 ' Reads the save file into game. Gives true when it did, and false when the file is missing, too short, or of
 ' another version.
-FUNCTION LoadGame (game AS SavedGame) RETURNS LONG
+FUNCTION LoadGame (BYREF game AS SavedGame) RETURNS LONG
     DIM h AS LONG
     DIM version AS LONG
     IF NOT _FILEEXISTS(SAVE_FILE) THEN EXIT FUNCTION

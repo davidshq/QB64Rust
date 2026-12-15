@@ -307,7 +307,7 @@ impl Facts for Expr {
             ExprKind::Bound { .. } => true,
             // The index checks on the way to the place; a segment is the array's and reads no element.
             ExprKind::Address { of, .. } => !of.indexes().is_empty(),
-            ExprKind::ArrayBytes(_) => false,
+            ExprKind::ArrayBytes(_) | ExprKind::Allocated(_) => false,
             // An element given is checked against the bounds.
             ExprKind::Block { index, .. } => !index.is_empty(),
             ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } => from.may_raise(),
@@ -341,7 +341,7 @@ impl Facts for Expr {
                 ExprKind::Bound { dim, .. } => dim.as_deref().is_some_and(|d| d.uses_strings(p)),
                 ExprKind::Block { index, .. } => index.iter().any(|i| i.uses_strings(p)),
                 ExprKind::Address { of, .. } => of.indexes().iter().any(|i| i.uses_strings(p)),
-                ExprKind::ArrayBytes(_) => false,
+                ExprKind::ArrayBytes(_) | ExprKind::Allocated(_) => false,
                 ExprKind::Convert { from, .. }
                 | ExprKind::Unary { operand: from, .. }
                 | ExprKind::EnumLookup { arg: from, .. } => from.uses_strings(p),

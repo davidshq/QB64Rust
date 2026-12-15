@@ -289,6 +289,35 @@ fn signatures_in(
     out
 }
 
+/// Whether the argument at the end of `before` is one whose parameter is `BYREF`: the innermost call of a SUB
+/// or FUNCTION of the program, defined in a file with `PARAMS` on, whose parameter at the argument's place is
+/// marked (OpenSpec change `parameter-passing`, design 6).
+pub(crate) fn byref_param_at(a: &Analysis, before: &str) -> bool {
+    let Some(call) = calls(before).into_iter().next() else {
+        return false;
+    };
+    let want = call.name.as_bytes();
+    let want = &want[..name_end(want)];
+    a.parsed
+        .trees
+        .iter()
+        .filter(|t| t.extensions.is_on(qb64rust_base::extensions::Feature::Params))
+        .any(|t| {
+            let mut headers = Vec::new();
+            collect_headers(t.root(), &mut headers);
+            headers.into_iter().any(|h| {
+                h.name().is_some_and(|n| {
+                    let written = a.map.text(n.span);
+                    written[..name_end(written)].eq_ignore_ascii_case(want)
+                }) && h
+                    .params()
+                    .nth(call.argument as usize)
+                    .and_then(|p| p.byref())
+                    .is_some_and(|w| a.map.text(w.span).eq_ignore_ascii_case(b"BYREF"))
+            })
+        })
+}
+
 fn collect_headers<'a>(node: Node<'a>, out: &mut Vec<ProcHeader<'a>>) {
     for n in node.child_nodes() {
         if let Some(p) = ProcDef::cast(n) {

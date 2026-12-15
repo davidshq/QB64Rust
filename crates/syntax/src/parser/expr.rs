@@ -569,8 +569,19 @@ fn type_arg(p: &mut Parser) -> bool {
     true
 }
 
+/// Whether an argument starts with the marker `BYREF` here: `PARAMS` is on, and the word is followed by a name
+/// (design 4 of `parameter-passing`), or by a literal, which `sema` then refuses as no variable. A name beside a
+/// name or a literal is no expression, so `BYREF n` was never one, and `s byref` alone still passes a variable of
+/// that name. A word operator after it is no name: `s byref MOD 2` passes a variable named `byref`.
+pub(super) fn at_byref(p: &Parser) -> bool {
+    p.extensions.is_on(qb64rust_base::extensions::Feature::Params)
+        && p.at_word("BYREF")
+        && matches!(p.nth(1), Some(Ident | Number | StringLit))
+        && !reserved_in_expr(p, 1)
+}
+
 /// `(` arguments separated by commas `)`, at the `(`. An argument may be left out (`f(a, , b)`, `f(, b)`); `()`
-/// is an empty list, not one omitted argument.
+/// is an empty list, not one omitted argument. Where `PARAMS` is on an argument may be `BYREF <expr>`.
 pub(super) fn arg_list(p: &mut Parser) -> bool {
     args_height(p, false).is_some()
 }
@@ -600,6 +611,21 @@ pub(super) fn args_height(p: &mut Parser, hash_file: bool) -> Option<u32> {
             let omitted = p.at(Comma) || p.at(RParen);
             if !omitted && type_arg(p) {
                 height = height.max(1);
+            } else if !omitted && at_byref(p) {
+                // The argument sits two levels below the `ArgList`, in its `ByRefArg`.
+                p.start_node(ByRefArg);
+                p.bump(); // BYREF
+                p.expr_nesting += 1;
+                let arg = expr_bp(p, 0);
+                p.expr_nesting -= 1;
+                p.finish_node();
+                match arg {
+                    Some(h) => height = height.max(h + 1),
+                    None => {
+                        ok = false;
+                        break;
+                    }
+                }
             } else if !omitted {
                 // The arguments sit one level below the `ArgList`.
                 p.expr_nesting += 1;

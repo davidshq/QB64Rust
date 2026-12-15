@@ -1171,6 +1171,7 @@ impl Checker<'_> {
                 | ExprKind::AddressOf(_)
                 | ExprKind::MemRead { .. }
                 | ExprKind::ArrayBytes(_)
+                | ExprKind::Allocated(_)
                 | ExprKind::Convert { .. }
                 | ExprKind::Binary { .. }
                 | ExprKind::Unary { .. }

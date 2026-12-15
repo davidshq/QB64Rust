@@ -1,0 +1,71 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+Settings: window
+Array W(local):Str dynamic, dimensions: 1
+Array W_in(param):Str passed, dimensions: 1
+Array W:Str static (1 To 3)
+Stmt line 14
+  Assign N:I32 = Const 1:I32
+Stmt line 14
+  Assign T:Str = Const "hi"
+Stmt line 15 may_raise
+  Call BUMP [Temp(Var N:I32)]
+Stmt line 16 may_raise
+  Call SHOUT [Ref T:Str]
+Stmt line 17 may_raise
+  Call MOVE [Ref Q:T:POINT]
+Stmt line 18 may_raise
+  Call FILL [Ref NUMS:List<I32>]
+Stmt line 19 may_raise
+  Call MOVE [Temp(Load PTS[Const 0:I64]:T:POINT)]
+Stmt line 20 may_raise
+  Call BOTH [Temp(Var N:I32), Ref N:I32]
+Stmt line 22 may_raise
+  Call TAG [Array W:Str]
+Sub BUMP lines 24-26
+  param X:I32
+Stmt line 25
+  Assign X(param):I32 = Add:I32(Var X(param):I32, Const 1:I32) wrap
+Sub SHOUT lines 28-30
+  local S:Str
+  param S_in:Str
+Stmt line 28
+  Assign S(local):Str = Var S_in(param):Str
+Stmt line 29 may_raise
+  Assign S(local):Str = CallBuiltin UCASE:Str [Some(Var S(local):Str)]
+Sub MOVE lines 32-34
+  local P:T:POINT
+  param P_in:T:POINT
+Stmt line 32
+  CopyWhole P(local):T:POINT <- P_in(param)
+Stmt line 33
+  Assign P(local).X:I32 = Add:I32(Load P(local).X:I32, Const 1:I32) wrap
+Sub FILL lines 36-38
+  local L:List<I32>
+  param L_in:List<I32>
+Stmt line 36
+  Assign L(local):List<I32> = Var L_in(param):List<I32>
+Stmt line 37 may_raise
+  CollOp L(local).Add(Const 7:I32)
+Sub TAG lines 40-42
+  local W:Str
+  param W_in():Str
+Stmt line 40
+  Branch Zero -> @0 Skip: Allocated W_in(param):I32
+Stmt line 40 may_raise
+  Allocate Redim W(local):Str
+    LBound W_in(param)(1):I64 To UBound W_in(param)(1):I64
+Stmt line 40 may_raise
+  CopyArray W_in(param) -> W(local):Str
+Label @0 line 40
+Stmt line 41 may_raise
+  Assign W(local)(Const 1:I64):Str = Const "x"
+Sub BOTH lines 44-46
+  param A:I32
+  param B:I32
+Stmt line 45
+  Assign A(param):I32 = Add:I32(Var A(param):I32, Const 1:I32) wrap
+Stmt line 45
+  Assign B(param):I32 = Add:I32(Var B(param):I32, Const 1:I32) wrap

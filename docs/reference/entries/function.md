@@ -40,6 +40,11 @@ A FUNCTION without parameters is called by its name alone. It may be called abov
 The parameters work as a SUB's do: a variable passed plainly with the parameter's type is passed by reference.
 <!-- src: language/procedures "Argument passing" -->
 
+With the language extension `PARAMS`, which the edition `next` turns on, a FUNCTION defined in the file gets a
+copy of each argument, a whole array included. A parameter written `BYREF x AS LONG` shares the caller's variable,
+and the call marks that argument too: `t = Bigger(BYREF n&)` ([BYREF](byref.md)).
+<!-- src: tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
+
 A FUNCTION's result is printed with its own type: `PRINT twice&(n)` prints a LONG.
 <!-- src: language/procedures "Calls" -->
 

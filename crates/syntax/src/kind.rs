@@ -333,6 +333,9 @@ pub enum SyntaxKind {
     ArgList,
     /// A type name as an argument of a built-in: `[_UNSIGNED] type` (`VAL(s, _UNSIGNED _INTEGER64)`).
     TypeArg,
+    /// `BYREF <expr>`: an argument marked to share the caller's variable, in an argument list of a file with
+    /// `PARAMS` on (design 4 of `parameter-passing`). It holds the word and the argument's expression.
+    ByRefArg,
     /// Member access after an index, call or other member: `<expr> . name [(args)]` (`a(1).b`, `a(1).b(2).c`).
     FieldExpr,
     /// An item of a list or a map: `<expr> [ index or key ]` (`names[0]`, `grid[0][1]`, `rows(1)[0]`), in a file

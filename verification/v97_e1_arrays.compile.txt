@@ -1,0 +1,5 @@
+
+Syntax error - check your brackets
+Caused by (or after):
+LINE 93:SUB SHARE ( BYREF A ( ) AS LONG )
+exit=1
