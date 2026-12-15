@@ -87,9 +87,12 @@ Standing rules: AGENTS.md. What this change does differently:
       behind the switch" there for string interpolation.
 - [x] 4.2 Mark row 5 of `studies\63` §3 as built, in the study's text, and the same in `studies\48` §4.2, §5
       and §6.2. Update `STATUS.md` "Next" and its "Waiting on the user" line for `studies\63`.
-- [ ] 4.3 Run `just quick` in the background and read its log. Say what ran and what stood. Then say how
+- [x] 4.3 Run `just quick` in the background and read its log. Say what ran and what stood. Then say how
       long `check full` in the suites VM takes and start it when the user agrees: the lexer's change reaches
       every program, which the fast checks cannot show (AGENTS.md working rule 6, case 2).
+      (Ran 2026-12-14: 20 steps passed, `verification` 4,672 of 4,672. Three failed, none from this change:
+      `libqb-unit` and `linux-tier1`, both fixed and passing when run again, and `wasm-slice`, whose browser
+      harness failed three programs with `EBUSY` that then passed alone.)
 
 ## Workflow follow-up
 

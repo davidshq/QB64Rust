@@ -32,6 +32,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import mask
+import mesa_dlls
 import run_legacy_tests as rlt
 
 # The tests are written for Windows' rules: those of Linux pass platform="linux" (or --platform linux) themselves.
@@ -1417,29 +1418,29 @@ class OpenGLLinks(CorpusFixture):
         super().setUp()
         self.mesa = Path(self.tmp.name) / "mesa"
         self.mesa.mkdir()
-        for name in rlt.OPENGL_DLLS:
+        for name in mesa_dlls.OPENGL_DLLS:
             (self.mesa / name).write_bytes(name.encode())
 
     def test_linked_beside_the_program_in_every_run(self):
         """Linked beside the program in every run."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
-        with mock.patch.dict(os.environ, {rlt.OPENGL_DIR_VAR: str(self.mesa)}):
+        with mock.patch.dict(os.environ, {mesa_dlls.OPENGL_DIR_VAR: str(self.mesa)}):
             r = self.run_test(tools, record=True)
         self.assertEqual(r.status, "PASS", r.detail)
         # Two runs to record, the folder reset between them.
         self.assertEqual(len(tools.run_files), 2)
         for files in tools.run_files:
-            self.assertTrue(set(rlt.OPENGL_DLLS) <= files, files)
+            self.assertTrue(set(mesa_dlls.OPENGL_DLLS) <= files, files)
 
     def test_nothing_without_the_variable(self):
         """Nothing without the variable."""
         self.sidecar("output", b"1\n")
         tools = Tools(runs=[b"1\n"])
         with mock.patch.dict(os.environ):
-            os.environ.pop(rlt.OPENGL_DIR_VAR, None)
+            os.environ.pop(mesa_dlls.OPENGL_DIR_VAR, None)
             self.assertEqual(self.run_test(tools).status, "PASS")
-        self.assertFalse(set(rlt.OPENGL_DLLS) & tools.run_files[0])
+        self.assertFalse(set(mesa_dlls.OPENGL_DLLS) & tools.run_files[0])
 
     def test_hard_links_and_one_already_there_kept(self):
         """Hard links and one already there kept."""
@@ -1448,9 +1449,9 @@ class OpenGLLinks(CorpusFixture):
         exe = folder / "p.exe"
         exe.write_bytes(b"")
         (folder / "opengl32.dll").write_bytes(b"its own")
-        with mock.patch.dict(os.environ, {rlt.OPENGL_DIR_VAR: str(self.mesa)}):
-            rlt.link_opengl(exe)
-            rlt.link_opengl(exe)
+        with mock.patch.dict(os.environ, {mesa_dlls.OPENGL_DIR_VAR: str(self.mesa)}):
+            mesa_dlls.link_opengl(exe)
+            mesa_dlls.link_opengl(exe)
         self.assertEqual((folder / "opengl32.dll").read_bytes(), b"its own")
         self.assertTrue(
             os.path.samefile(folder / "libgallium_wgl.dll", self.mesa / "libgallium_wgl.dll")
@@ -1462,8 +1463,8 @@ class OpenGLLinks(CorpusFixture):
         folder.mkdir()
         exe = rlt.exe_path(folder, "p", rlt.WASM)
         exe.write_bytes(b"")
-        with mock.patch.dict(os.environ, {rlt.OPENGL_DIR_VAR: str(self.mesa)}):
-            rlt.link_opengl(exe)
+        with mock.patch.dict(os.environ, {mesa_dlls.OPENGL_DIR_VAR: str(self.mesa)}):
+            mesa_dlls.link_opengl(exe)
         self.assertEqual(sorted(p.name for p in folder.iterdir()), ["p.js"])
 
     def test_no_build_cache_in_the_vm(self):

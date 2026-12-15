@@ -34,14 +34,12 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   `check full` with the branch's merge.
 - **Interpolated strings: the OpenSpec change `string-interpolation`**, built 2026-12-14 on the branch
   `declare-with-value`. It adds the language extension `INTERPOLATION` (`$"{n} items"`, a number as
-  `_TOSTR$` gives it) to the edition `next`; its specs are merged into `openspec\specs\`. Left: the user's
-  review, the archive, and `check full` with the branch's merge.
+  `_TOSTR$` gives it) to the edition `next`; its specs are merged into `openspec\specs\`, and `check full`
+  passed on 2026-12-14 but for `wasm-slice`. There four pages failed on `EBUSY`: another process held a
+  file of the page's folder for a moment. `tools\wasm\browser.mjs` now tries such a read again for about
+  6 s. Left: the user's review and the archive.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **libqb's two window unit tests fail in the suites VM.** At the 0.7.0 merge (2026-12-13), `libqb-unit`
-  failed twice on `whole/hardware_rendering_window` and `whole/icon_window` with "Failed to initialize
-  window". Both pass on the host. The guest needs Mesa's OpenGL for a window (`tools\winvm\README.md`,
-  "OpenGL"), and `tools\libqb\unit_tests.py` may not give its programs that. Not yet looked into.
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
   functions. The lowest, beside the font stub `stub_font.cpp` (0%), are `screen-capture.cpp` (14.3% of lines),

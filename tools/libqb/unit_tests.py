@@ -30,7 +30,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "coverage"))
+sys.path.append(str(Path(__file__).resolve().parents[1] / "legacy_tests"))
 import libqb_lcov  # pylint: disable=wrong-import-position,import-error
+from mesa_dlls import link_opengl  # pylint: disable=wrong-import-position,import-error
 
 REPO = Path(__file__).resolve().parents[2]
 TESTS = Path("tests/libqb")
@@ -268,19 +270,27 @@ def build_and_run(
         # %p: each process of the run writes a file of its own.
         env = {**os.environ, "LLVM_PROFILE_FILE": str(out.resolve() / f"{stem}-%p.profraw")}
     try:
-        built = subprocess.run(build, capture_output=True, text=True, timeout=build_timeout)
+        built = subprocess.run(
+            build, capture_output=True, encoding="utf-8", errors="replace", timeout=build_timeout
+        )
     except subprocess.TimeoutExpired:
         print(f"{name}: the build took more than {build_timeout} s")
         return False
     if built.returncode != 0:
         print(f"{name}: does not build\n{built.stdout}{built.stderr}")
         return False
+    # In the suites VM, Mesa's software OpenGL beside the program, as the test runner puts it beside each of its
+    # programs: Hyper-V's own OpenGL 1.1 cannot make a window ("Failed to initialize window").
+    link_opengl(exe)
     proc = subprocess.Popen(
         run_command(exe, whole),
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
+        # UTF-8, not the locale's encoding: the utf8 test prints UTF-8, and under the suites VM's Python 3.12 the
+        # locale's cp1252 failed on it, so the reader thread died and the run waited out its timeout.
+        encoding="utf-8",
+        errors="replace",
         cwd=out,
         env=env,
     )
@@ -309,6 +319,8 @@ def build_and_run(
 
 def main() -> int:
     """Builds and runs every test program; the exit status says whether all passed."""
+    # A test's output is printed as read; a character the console's encoding lacks is escaped, not an error.
+    sys.stdout.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--qb64",

@@ -232,6 +232,7 @@ from clone_lock import (
 from compiler_copy import header, run_copy
 from digest import file_sha256, framed
 from mask import mask_folder
+from mesa_dlls import link_opengl
 
 # The records of --libqb-coverage, shared with the report (tools/coverage/libqb_coverage.py).
 sys.path.append(str(Path(__file__).resolve().parents[1] / "coverage"))
@@ -1046,11 +1047,6 @@ def run_proc(
             return None, True
 
 
-# QB64RUST_OPENGL_DIR names a folder holding Mesa's software OpenGL, for a machine whose own OpenGL cannot make a
-# QB64 program's window: the suites VM, whose display is Hyper-V's synthetic adapter (OpenSpec change vm-suites,
-# design D7; tools/winvm/README.md). Unset, nothing is linked.
-OPENGL_DIR_VAR = "QB64RUST_OPENGL_DIR"
-OPENGL_DLLS = ("opengl32.dll", "libgallium_wgl.dll")
 # Set, --build-cache is ignored: the suites VM keeps none (vm-suites, design D4).
 NO_BUILD_CACHE_VAR = "QB64RUST_NO_BUILD_CACHE"
 
@@ -1059,28 +1055,6 @@ def build_cache_given(folder: Path | None) -> Path | None:
     """--build-cache, unless QB64RUST_NO_BUILD_CACHE is set: check.py sets it in its steps in the suites VM, and it
     reaches the runner also when a tool starts it with --build-cache (tools/coverage/coverage.py)."""
     return None if os.environ.get(NO_BUILD_CACHE_VAR) else folder
-
-
-def link_opengl(exe: Path) -> None:
-    """With QB64RUST_OPENGL_DIR set, puts Mesa's two DLLs beside exe, where Windows looks first for a DLL a program
-    loads. Hard links, so that thousands of programs take no space and no time; a copy when the folder is on
-    another volume. A DLL already there is kept. Call it after the folder is reset and before the program starts.
-    Nothing for a build of the wasm target (<name>.js), which loads no DLL: tools/wasm/browser.mjs writes every file
-    of a page's folder into the page, and the 59 MB of Mesa's DLL made each page start 15 s or more later."""
-    folder = os.environ.get(OPENGL_DIR_VAR)
-    if not folder or exe.suffix == ".js":
-        return
-    for name in OPENGL_DLLS:
-        target = exe.parent / name
-        if target.exists():
-            continue
-        source = Path(folder) / name
-        try:
-            os.link(source, target)
-        except FileExistsError:
-            pass  # another worker's program in the same folder
-        except OSError:
-            shutil.copyfile(source, target)
 
 
 # One lock per test folder: a compile test's executable runs in its folder, as the bash runners run

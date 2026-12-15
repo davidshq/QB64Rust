@@ -190,6 +190,11 @@ fn inactive_code(p: &mut Parser) {
                     nested.push(false);
                     Some(msg.to_string())
                 }
+                // Design D2 of `utf8-strings`: refused in either branch, so that a program is refused alike on
+                // every platform (`$IF WIN` takes its branch only on Windows).
+                (Directive::Other, _) if crate::strings::is_strings_line(&meta_line(p.nth_text(0))) => {
+                    Some(STRINGS_IN_IF.to_string())
+                }
                 (Directive::Let(_) | Directive::Error(_) | Directive::Other, _) => None,
             };
             if let Some(msg) = error {
@@ -203,6 +208,10 @@ fn inactive_code(p: &mut Parser) {
     p.eat_trivia();
     p.finish_node();
 }
+
+/// The error of a `$STRINGS` line between `$IF` and `$END IF`, in the branch taken or not.
+const STRINGS_IN_IF: &str = "a `$STRINGS` line cannot stand between `$IF` and `$END IF`: the program's strings are \
+                             chosen before the precompiler runs";
 
 /// The error of a nested `$IF`/`$ELSEIF` condition in an inactive branch, if any (its value does not matter).
 fn nested_condition_error(p: &Parser, cond: &[u8]) -> Option<String> {
@@ -296,11 +305,7 @@ impl Parser<'_, '_> {
             return;
         }
         if !self.pp_ifs.is_empty() {
-            self.error_at(
-                span,
-                "a `$STRINGS` line cannot stand between `$IF` and `$END IF`: the program's strings are chosen before \
-                 the precompiler runs",
-            );
+            self.error_at(span, STRINGS_IN_IF);
             return;
         }
         match crate::strings::read_line(text.trim_ascii()) {

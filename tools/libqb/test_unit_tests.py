@@ -1,8 +1,10 @@
 """Tests of unit_tests.py that need no toolchain: what each test program is built from."""
 
 import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import unit_tests
 
@@ -96,6 +98,44 @@ class WholeTest(unittest.TestCase):
             self.assertEqual(cmd[2:4], ["--hidden-desktop", "--no-keys"])
         self.assertEqual(cmd[-1], str(Path("out/t.exe").resolve()))
         self.assertEqual(unit_tests.run_command(Path("out/t.exe"), hidden=False), [cmd[-1]])
+
+    def test_mesa_stands_beside_the_program_before_it_starts(self):
+        """With QB64RUST_OPENGL_DIR set (the suites VM), Mesa's DLLs are beside the test program when it starts, as
+        the test runner puts them beside its programs; a window test fails without them there."""
+        with tempfile.TemporaryDirectory() as tmp:
+            mesa, out = Path(tmp) / "mesa", Path(tmp) / "out"
+            mesa.mkdir()
+            out.mkdir()
+            for dll in ("opengl32.dll", "libgallium_wgl.dll"):
+                (mesa / dll).write_bytes(dll.encode())
+            exe = out / "t.exe"
+            seen = []
+
+            class Proc:
+                """A program that ends at once, passing."""
+
+                returncode = 0
+
+                def communicate(self, timeout=None):
+                    """Its output: the summary line of a whole-libqb program."""
+                    del timeout
+                    return "t: 1 checks, 0 failed\n", None
+
+            def start(*args, **kwargs):
+                """Notes which of Mesa's DLLs stand beside the program as it starts."""
+                del args, kwargs
+                seen.extend(sorted(p.name for p in out.glob("*.dll")))
+                return Proc()
+
+            built = mock.Mock(returncode=0, stdout="", stderr="")
+            with (
+                mock.patch.dict(os.environ, {"QB64RUST_OPENGL_DIR": str(mesa)}),
+                mock.patch.object(unit_tests.subprocess, "run", return_value=built),
+                mock.patch.object(unit_tests.subprocess, "Popen", side_effect=start),
+                mock.patch("builtins.print"),
+            ):
+                self.assertTrue(unit_tests.build_and_run("t", ["build"], 60, exe, out, whole=True))
+            self.assertEqual(seen, ["libgallium_wgl.dll", "opengl32.dll"])
 
     def test_the_list_and_the_folder_agree(self):
         """Every .bas in tests/libqb/whole/ is run, and every program run has its .bas."""
