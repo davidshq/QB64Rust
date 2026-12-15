@@ -211,7 +211,7 @@ END SUB
 
 ' Reads the save file into game. Gives true when it did, and false when the file is missing, too short, or of
 ' another version.
-FUNCTION LoadGame (game AS SavedGame) AS LONG
+FUNCTION LoadGame (game AS SavedGame) RETURNS LONG
     DIM h AS LONG
     DIM version AS LONG
     IF NOT _FILEEXISTS(SAVE_FILE) THEN EXIT FUNCTION

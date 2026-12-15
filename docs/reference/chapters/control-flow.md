@@ -45,6 +45,12 @@ The program has one stack of pending `GOSUB`s. `RETURN` with none pending raises
 negative `n` raises error 5.
 <!-- src: language/control-flow "ON GOTO and ON GOSUB" -->
 
+With the language extension `RETURNVALUE`, which the edition `next` turns on, `GOSUB`, `ON n GOSUB` and `RETURN`
+in the main module are compile errors that say to write a SUB and call it. `RETURN` in a SUB or FUNCTION then
+leaves it, a FUNCTION's with its result ([Procedures](procedures.md#return-and-several-results)). `GOTO` and
+`ON n GOTO` are unchanged.
+<!-- src: tests\frontend\returnvalue_gosub_errors.bas; tests\frontend\returnvalue_check.bas -->
+
 ## Ending and starting again
 
 `END n` and `SYSTEM n` end the program with exit code `n`. `STOP` ends it as `SYSTEM` does.

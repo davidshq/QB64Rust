@@ -28,6 +28,7 @@ mod opengl;
 mod ops;
 mod places;
 mod proc;
+mod results;
 mod walk;
 mod whole;
 
@@ -204,6 +205,9 @@ fn check_once(
         call_args: Vec::new(),
         coll_hint: None,
         whole_result: None,
+        multi_results: HashMap::new(),
+        multi_call: None,
+        function_names: HashMap::new(),
         encodings: file_encodings(map, program),
         namespaces: modules::Namespaces::new(program),
     };
@@ -770,6 +774,15 @@ struct Checker<'a> {
     /// The span of the call whose record, list or map result is taken whole: the value of an assignment, an
     /// argument, the list after `IN` (design D10 of `lists-and-maps`). Any other such call is an error.
     whole_result: Option<Span>,
+    /// The types of the results of each FUNCTION with several results, in order (OpenSpec change `return-value`,
+    /// design 7). The first is the FUNCTION's own result; each further one is a hidden parameter the caller passes
+    /// by reference, after the parameters written.
+    multi_results: HashMap<ProcId, Vec<Ty>>,
+    /// The span of the call that a statement `a, b = call` takes the results of ([`Checker::multi_assign`]). Any
+    /// other call of a FUNCTION with several results is an error.
+    multi_call: Option<Span>,
+    /// Each FUNCTION's name as its header writes it, without its suffix, for the messages of `RETURN`.
+    function_names: HashMap<ProcId, String>,
     /// The encoding of each file of the program (OpenSpec change `utf8-source`, design D2).
     encodings: HashMap<FileId, FileEncoding>,
     map: &'a SourceMap,
@@ -1884,6 +1897,10 @@ impl Checker<'_> {
             self.gosub(s)
         } else if let Some(s) = ast::ReturnStmt::cast(node) {
             self.return_stmt(s)
+        } else if let Some(s) = ast::ProcReturnStmt::cast(node) {
+            self.proc_return(s)
+        } else if let Some(s) = ast::MultiAssignStmt::cast(node) {
+            self.multi_assign(s)
         } else if let Some(s) = ast::DataStmt::cast(node) {
             self.data(s)
         } else if let Some(s) = ast::ReadStmt::cast(node) {

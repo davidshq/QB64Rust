@@ -34,6 +34,6 @@ SUB Brush (h AS Hue)
     kept = last
 END SUB
 
-FUNCTION Mix (a AS Hue) AS Hue
+FUNCTION Mix (a AS Hue) RETURNS Hue
     IF a = Hue.Red THEN Mix = Hue.Green ELSE Mix = a
 END FUNCTION

@@ -39,6 +39,13 @@ impl Parser<'_, '_> {
 
 /// `GOTO`, `GOSUB` or `RETURN` (`kind` says which) and its target, at the word. `RETURN` may stand alone.
 pub(crate) fn jump_stmt(p: &mut Parser, kind: SyntaxKind) {
+    if kind == ReturnStmt
+        && p.extensions.is_on(qb64rust_base::extensions::Feature::ReturnValue)
+        && p.proc_body().is_some()
+    {
+        proc_return_stmt(p);
+        return;
+    }
     p.start_node(kind);
     p.bump(); // GOTO, GOSUB or RETURN
     // In a one-line IF, `ELSE` ends the statement, so a bare `RETURN` must not take it as its label
@@ -49,6 +56,21 @@ pub(crate) fn jump_stmt(p: &mut Parser, kind: SyntaxKind) {
             p.bump();
         } else {
             p.syntax_error("expected a label or line number");
+        }
+    }
+    p.recover();
+    p.finish_node();
+}
+
+/// `RETURN [value, ...]` in a SUB or FUNCTION of a file with `RETURNVALUE` on, at the word (design 6 of
+/// `return-value`): a `ProcReturnStmt` with zero or more expressions separated by commas. In a one-line `IF` the
+/// last one ends before `ELSE`. Whether the count fits the procedure is `sema`'s to say.
+fn proc_return_stmt(p: &mut Parser) {
+    p.start_node(ProcReturnStmt);
+    p.bump(); // RETURN
+    if !p.at_stmt_end() {
+        while super::expr::expr(p) && p.at(Comma) {
+            p.bump();
         }
     }
     p.recover();

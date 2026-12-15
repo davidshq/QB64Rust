@@ -14,10 +14,12 @@ with `CALL name(args)` or `name args`; a FUNCTION in an expression, and inside i
 result.
 <!-- src: language/procedures "Procedure definitions"; language/procedures "Calls"; tests\reference\examples\call_1 -->
 
-A FUNCTION's type is its name's suffix. With the language extension `COLLECTIONS` it may instead be written after
-the parameter list, as `FUNCTION Pair (a AS STRING, b AS STRING) AS LIST OF STRING`, with any type a variable may
-have, a `TYPE`, a list and a map included ([FUNCTION](../entries/function.md)).
-<!-- src: language/collections "A FUNCTION's result written with AS"; verification\v85_f1_function_results -->
+A FUNCTION's type is its name's suffix. With the language extension `COLLECTIONS` or `RETURNVALUE` it may instead
+be written after the parameter list with `RETURNS`, as `FUNCTION Pair (a AS STRING, b AS STRING) RETURNS LIST OF
+STRING`, with any type a variable may have, a `TYPE`, a list and a map included ([FUNCTION](../entries/function.md)).
+With `ENUM` alone, an enum is written there the same way, as `RETURNS Hue`. Where any of the three is on, `AS`
+after the parameter list is an error.
+<!-- src: language/collections "A FUNCTION's result written with RETURNS"; verification\v85_f1_function_results -->
 
 `DECLARE SUB` and `DECLARE FUNCTION` lines are accepted and change nothing; calls are checked against the definition.
 <!-- src: language/procedures "DECLARE lines" -->
@@ -48,6 +50,35 @@ that shows the line to write: "a call takes its arguments in parentheses: `Show(
 `CallParens` changes a file's calls to the new form and keeps what each passes: `Bump (n)`, a copy, becomes
 `Bump((n))`.
 <!-- src: language/procedures "A call without parentheses where they are required"; compiler/format "Calls rewritten with parentheses"; tests\frontend\callparens_old_form_errors -->
+
+## RETURN and several results
+
+With the language extension `RETURNVALUE`, which the edition `next` turns on, `RETURN` leaves a procedure. In a
+FUNCTION it gives the result first: `RETURN n * 2` does what `Twice = n * 2` and `EXIT FUNCTION` do. In a SUB a
+bare `RETURN` does what `EXIT SUB` does ([FUNCTION](../entries/function.md), [SUB](../entries/sub.md)).
+<!-- src: tests\frontend\returnvalue_check.bas -->
+
+A FUNCTION may name several results after `RETURNS`, each a variable of the FUNCTION, and give them all with
+`RETURN`:
+
+```qb64
+DIM q AS LONG, r AS LONG
+q, r = DivMod(17, 5)
+PRINT q; r
+
+FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)
+    RETURN a \ b, a MOD b
+END FUNCTION
+```
+
+The program prints ` 3  2`. Such a FUNCTION is called only by a statement that takes every result, as
+`q, r = DivMod(17, 5)`. The targets are stored from left to right. The first is a variable or a member; a further
+one may also be an element or an item.
+<!-- src: tests\frontend\returnvalue_check.bas; crates\driver\tests\it\modules.rs; crates\driver\tests\it\editions.rs -->
+
+Where the extension is on, `GOSUB` and its forms are compile errors: a subroutine is a SUB
+([GOSUB](../entries/gosub.md)).
+<!-- src: tests\frontend\returnvalue_gosub_errors.bas -->
 
 ## Arguments
 

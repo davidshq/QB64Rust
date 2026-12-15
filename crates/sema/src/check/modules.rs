@@ -775,7 +775,8 @@ impl Checker<'_> {
                 if t.kind != Ident {
                     coll = false;
                 }
-                after_as = word(b"AS") || coll && (word(b"OF") || word(b"TO"));
+                // A FUNCTION's result after `RETURNS` too (OpenSpec change `return-value`).
+                after_as = word(b"AS") || word(b"RETURNS") || coll && (word(b"OF") || word(b"TO"));
             }
         }
     }

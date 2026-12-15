@@ -167,6 +167,32 @@ fn the_next_edition_has_interpolated_strings() {
     assert_eq!(code, Some(1), "{out}");
 }
 
+/// "The group turns RETURNVALUE on" (OpenSpec change `return-value`): in the edition `next`, with no `$EXTENSIONS`
+/// line, a FUNCTION with one result and one with two compile, and a `GOSUB` fails with the message that says to
+/// write a SUB. In the edition `qb64pe` the file with results fails.
+#[test]
+fn the_next_edition_has_return_values() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM q AS LONG, r AS LONG\nq, r = DivMod(17, 5)\nPRINT Twice(q); r\n\
+         FUNCTION Twice (n AS LONG) RETURNS LONG\n    RETURN n * 2\nEND FUNCTION\n\
+         FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)\n    \
+         RETURN a \\ b, a MOD b\nEND FUNCTION\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+    write(&d.path().join("p.bas"), "GOSUB work\nEND\nwork:\nPRINT \"w\"\nRETURN\n");
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(
+        out.contains("p.bas:1:1: error: `GOSUB` is not available where `RETURNVALUE` is on: write a SUB and call it"),
+        "{out}"
+    );
+}
+
 /// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
 /// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
 /// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied

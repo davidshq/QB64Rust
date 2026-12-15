@@ -19,7 +19,8 @@ them and built in `build\`. No milestone is open.
 A question left open is put again at the next merge into `main`.
 
 - `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
-  order, and whether to write a study of the typed index (2026-12-12). Rows 1, 2 and 5 are built.
+  order, and whether to write a study of the typed index (2026-12-12). Rows 1, 2, 3 and 5 are built, and
+  the several results of row 4.
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
@@ -38,6 +39,12 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   passed on 2026-12-14 but for `wasm-slice`. There four pages failed on `EBUSY`: another process held a
   file of the page's folder for a moment. `tools\wasm\browser.mjs` now tries such a read again for about
   6 s. Left: the user's review and the archive.
+- **Return values: the OpenSpec change `return-value`**, built 2026-12-14 on the branch
+  `declare-with-value`. It adds the language extension `RETURNVALUE` to the edition `next`: `RETURN value`
+  in a FUNCTION, several results (`RETURNS (q AS LONG, r AS LONG)`, `q, r = DivMod(17, 5)`), and `RETURNS`
+  in place of the header's `AS`. `GOSUB` and its forms are off there. Its specs are not yet merged. Left:
+  `check full`, the user's review, and the archive.
+- **Parameter passing: the OpenSpec change `parameter-passing`** (`studies\64`), proposed, not built.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run

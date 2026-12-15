@@ -535,3 +535,36 @@ fn the_group_turns_modules_on() {
     assert_eq!(messages(&fe), Vec::<String>::new());
     assert_eq!(modules(&fe).len(), 1);
 }
+
+/// A module's FUNCTION with several results (OpenSpec change `return-value`): the main file takes both with
+/// `q&, r& = Words.DivMod(17, 5)`, and a call that takes one value is refused there too.
+#[test]
+fn a_module_function_with_two_results() {
+    let d = tempfile::tempdir().unwrap();
+    let on = "$EXTENSIONS:MODULES, RETURNVALUE\n";
+    write(
+        &d.path().join("words.bas"),
+        &format!(
+            "{on}MODULE Words\nEXPORT DivMod\nFUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, \
+             remainder AS LONG)\n    RETURN a \\ b, a MOD b\nEND FUNCTION\n"
+        ),
+    );
+    write(
+        &d.path().join("main.bas"),
+        &format!("{on}IMPORT Words\nq&, r& = Words.DivMod(17, 5)\nPRINT q&; r&\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+    write(
+        &d.path().join("main.bas"),
+        &format!("{on}IMPORT Words\nPRINT Words.DivMod(17, 5)\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        [
+            "`Words.DivMod` returns 2 values, so only a statement that takes them may call it, as `a, b = \
+             Words.DivMod(…)`"
+        ]
+    );
+}

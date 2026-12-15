@@ -14,7 +14,7 @@ use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::{Element, Node, Tok};
 
 impl Fmt<'_> {
-    /// `[LET] target = value`.
+    /// `[LET] target = value`, and `target, target = value` (`MultiAssignStmt`).
     pub(crate) fn assign(&self, n: Node<'_>) -> Lay {
         let mut l = Lay::new();
         // `+=`, `-=` or `*=` (extension `OPASSIGN`; design 7 of `compound-assign`): a blank before the operator, none
@@ -33,6 +33,10 @@ impl Fmt<'_> {
                 }
                 Element::Token(t) if t.kind == Eq => {
                     l.sp().text(b"=").sp();
+                }
+                // Between the targets of `q, r = DivMod(17, 5)` (OpenSpec change `return-value`, design 8).
+                Element::Token(t) if t.kind == Comma => {
+                    l.sp2().text(b",");
                 }
                 Element::Token(t) => {
                     l.then(&Lay::of(self.tok(t)));

@@ -1382,3 +1382,161 @@ fn interpolated_string_off() {
         assert!(!dump_tree(p.root(), src.as_bytes()).contains("InterpString"));
     }
 }
+
+/// The tree's dump and the rendered diagnostics of a file, its bytes printed back checked.
+fn dump_and_errors(src: &str) -> (String, Vec<String>) {
+    let mut map = SourceMap::new();
+    let file = map.add("t.bas", src.as_bytes().to_vec());
+    let program = parse_settled(&mut map, file, &mut NoLoader);
+    let p = program.main();
+    assert_eq!(print(&p.green, src.as_bytes()), src.as_bytes(), "round trip");
+    let errors = p.diagnostics.list().iter().map(|d| d.render(&map)).collect();
+    (dump_tree(p.root(), src.as_bytes()), errors)
+}
+
+/// `RETURN` in a SUB, a FUNCTION and the main module, with `RETURNVALUE` on and off (design 6 of `return-value`;
+/// spec `language/procedures`). On, in a procedure, it is a `ProcReturnStmt` holding its values; in the main
+/// module it stays a `ReturnStmt`, which `sema` refuses. Off, nothing new is read: no `ProcReturnStmt`, and
+/// `RETURN 5` is the `ReturnStmt` with a target it was, which `sema` refuses as before.
+#[test]
+fn return_with_values() {
+    use qb64rust_syntax::ast::{ProcDef, ProcReturnStmt, SourceFile};
+    // The value counts of the `ProcReturnStmt`s in the first procedure's body, nested `IF`s included.
+    let counts = |src: &str| -> (Vec<usize>, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let def = root.statements().find_map(ProcDef::cast).unwrap();
+        let mut found = Vec::new();
+        let mut stack: Vec<_> = def.body().collect();
+        while let Some(n) = stack.pop() {
+            if let Some(r) = ProcReturnStmt::cast(n) {
+                found.push(r.values().count());
+            }
+            stack.extend(n.child_nodes());
+        }
+        found.sort_unstable();
+        let errors = p.diagnostics.list().iter().map(|d| d.message.clone()).collect();
+        (found, errors)
+    };
+    let lines: [(&str, &[usize]); 6] = [
+        ("RETURN", &[0]),
+        ("RETURN 5", &[1]),
+        ("RETURN row", &[1]),
+        ("RETURN a + b", &[1]),
+        ("RETURN a, b", &[2]),
+        ("IF x THEN RETURN 1 ELSE RETURN 2", &[1, 1]),
+    ];
+    for word in ["SUB", "FUNCTION"] {
+        for (line, want) in lines {
+            let body = format!("{word} f\n    {line}\nEND {word}\n");
+            let on = format!("$EXTENSIONS:RETURNVALUE\n{body}");
+            assert_eq!(counts(&on), (want.to_vec(), Vec::new()), "{word}: {line}");
+            dump_and_errors(&on);
+            let (dump, _) = dump_and_errors(&body);
+            assert!(!dump.contains("ProcReturnStmt"), "{word}: {line}");
+        }
+    }
+    // Off, `RETURN 5` in a procedure is a `ReturnStmt` with its target, and `RETURN a + b` a syntax error after
+    // the target, as before.
+    let (dump, errors) = dump_and_errors("FUNCTION f\n    RETURN 5\nEND FUNCTION\n");
+    assert!(dump.contains("ReturnStmt") && errors.is_empty(), "{dump}");
+    let (_, errors) = dump_and_errors("FUNCTION f\n    RETURN a + b\nEND FUNCTION\n");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    // In the main module `RETURN` keeps its target, on and off.
+    for line in ["RETURN 100", "RETURN lab"] {
+        for head in ["$EXTENSIONS:RETURNVALUE\n", ""] {
+            let src = format!("{head}{line}\n");
+            let (dump, errors) = dump_and_errors(&src);
+            assert!(dump.contains("ReturnStmt") && !dump.contains("ProcReturnStmt"), "{src}");
+            assert!(errors.is_empty(), "{src}: {errors:?}");
+        }
+    }
+}
+
+/// `RETURNS` in a FUNCTION header, and a list of targets, with `RETURNVALUE` on and off (design 6 of
+/// `return-value`). On, the header holds a `ResultList` and `q, r = f(1)` is a `MultiAssignStmt`. A SUB call,
+/// `PRINT , x` and `LOCATE , 5` are read as before. Off, nothing new is read.
+#[test]
+fn results_and_targets() {
+    use qb64rust_syntax::ast::{MultiAssignStmt, ProcDef, SourceFile};
+    // The header's result count (0 without `RETURNS`, 1 for one type), and the errors.
+    let results = |src: &str| -> (usize, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let header = root
+            .statements()
+            .find_map(ProcDef::cast)
+            .and_then(|d| d.header())
+            .unwrap();
+        let n = header.result_list().map_or(0, |l| match l.single() {
+            Some(_) => 1,
+            None => l.results().count(),
+        });
+        (n, p.diagnostics.list().iter().map(|d| d.message.clone()).collect())
+    };
+    let headers = [
+        ("FUNCTION f RETURNS LONG", 1),
+        ("FUNCTION f (a) RETURNS STRING", 1),
+        ("FUNCTION f (a AS LONG) RETURNS (q AS LONG, r AS LONG)", 2),
+        ("FUNCTION f RETURNS (q AS LONG, w AS STRING, d AS DOUBLE)", 3),
+    ];
+    for (header, want) in headers {
+        let body = format!("{header}\nEND FUNCTION\n");
+        let on = format!("$EXTENSIONS:RETURNVALUE\n{body}");
+        assert_eq!(results(&on), (want, Vec::new()), "{header}");
+        let (dump, errors) = dump_and_errors(&body);
+        assert!(
+            !dump.contains("ResultList") && errors.len() == 1,
+            "{header}: {errors:?}"
+        );
+    }
+    // One type where only `COLLECTIONS` is on; a list needs `RETURNVALUE`.
+    assert_eq!(
+        results("$EXTENSIONS:COLLECTIONS\nFUNCTION f RETURNS LONG\nEND FUNCTION\n"),
+        (1, Vec::new())
+    );
+    let (_, errors) = results("$EXTENSIONS:COLLECTIONS\nFUNCTION f RETURNS (a AS LONG, b AS LONG)\nEND FUNCTION\n");
+    assert!(errors.len() == 1 && errors[0].contains("`RETURNVALUE`"), "{errors:?}");
+    // A result without a name, and a list of one.
+    let (_, errors) = results("$EXTENSIONS:RETURNVALUE\nFUNCTION f RETURNS (LONG, LONG)\nEND FUNCTION\n");
+    assert!(errors.len() == 1 && errors[0].contains("needs a name"), "{errors:?}");
+    let (_, errors) = results("$EXTENSIONS:RETURNVALUE\nFUNCTION f RETURNS (q AS LONG)\nEND FUNCTION\n");
+    assert!(errors.len() == 1 && errors[0].contains("`RETURNS type`"), "{errors:?}");
+    // `returns` is a name elsewhere.
+    let (dump, errors) = dump_and_errors("$EXTENSIONS:RETURNVALUE\nreturns = 1: PRINT returns\n");
+    assert!(errors.is_empty() && dump.contains("AssignStmt"), "{errors:?}");
+
+    // The targets of the statement read as a `MultiAssignStmt`, or `None`.
+    let targets = |src: &str| -> (Option<usize>, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let multi = root.statements().find_map(MultiAssignStmt::cast);
+        let n = multi.map(|m| {
+            assert!(m.value().is_some());
+            m.targets().count()
+        });
+        (n, p.diagnostics.list().iter().map(|d| d.message.clone()).collect())
+    };
+    let lines = [
+        ("q, r = f(1)", Some(2)),
+        ("p.x, v(1) = f(1)", Some(2)),
+        ("a, b, c = f(1)", Some(3)),
+        ("v(1), r = f(1)", None),
+        ("Show a, b", None),
+        ("PRINT , x", None),
+        ("LOCATE , 5", None),
+    ];
+    for (line, want) in lines {
+        let on = format!("$EXTENSIONS:RETURNVALUE\n{line}\n");
+        assert_eq!(targets(&on).0, want, "{line}");
+        let (dump, _) = dump_and_errors(&format!("{line}\n"));
+        assert!(!dump.contains("MultiAssignStmt"), "{line}");
+    }
+    assert_eq!(
+        targets("$EXTENSIONS:RETURNVALUE\nq, r = f(1)\n").1,
+        Vec::<String>::new()
+    );
+}

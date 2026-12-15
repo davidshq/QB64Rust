@@ -1,5 +1,5 @@
 ' TEST: check-fail
-' Spec language/collections, "A FUNCTION's result written with AS": "A suffix and AS"; "An operation is used on a
+' Spec language/collections, "A FUNCTION's result written with RETURNS": "A suffix and RETURNS"; "An operation is used on a
 ' place": "An operation on a result" (design D10 of lists-and-maps). Also a member and an item of a result, a
 ' dotted name after such a FUNCTION's name, which is no plain variable, a result read where no whole value is
 ' taken, and a record result passed to a SUB.
@@ -18,16 +18,16 @@ n = Origin + 1
 Move Origin
 SYSTEM
 
-FUNCTION Twice& (n AS LONG) AS LONG
+FUNCTION Twice& (n AS LONG) RETURNS LONG
     Twice& = n * 2
 END FUNCTION
 
-FUNCTION Pair (a AS STRING, b AS STRING) AS LIST OF STRING
+FUNCTION Pair (a AS STRING, b AS STRING) RETURNS LIST OF STRING
     Pair.Add a
     Pair.Add b
 END FUNCTION
 
-FUNCTION Origin AS Pt
+FUNCTION Origin RETURNS Pt
     Origin.x = 3
 END FUNCTION
 

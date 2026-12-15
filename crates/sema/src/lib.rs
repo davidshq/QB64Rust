@@ -1115,6 +1115,11 @@ pub struct Proc {
     pub params: Vec<VarId>,
     /// The FUNCTION's result variable.
     pub result: Option<VarId>,
+    /// A FUNCTION whose header gives its result after `RETURNS` (OpenSpec change `return-value`).
+    pub returns: bool,
+    /// A FUNCTION's results after the first, which are the last of `params`: hidden parameters passed by
+    /// reference, each set by the FUNCTION's `RETURN a, b` (OpenSpec change `return-value`, design 7).
+    pub hidden_results: usize,
     pub stmts: Vec<Stmt>,
     /// The file and 1-based source line of the header, and of the closing `END SUB`/`END FUNCTION`, which may be in
     /// another file (an included file can close a procedure the including file opened, `include_cross_ok.bas`).

@@ -22,8 +22,19 @@ are released together under one version number.
   blank before it (`$"{n}"` is `5`, where `STR$(n)` is ` 5`). `{{` and `}}` give a brace and `""` a quote; a
   backslash is plain text. An empty `{}`, an unclosed `{`, a lone `}` and a value that is no number and no
   string are compile errors. A format in the braces (`{x:0.00}`) is not available yet.
-- **The edition `next` gained `DIMINIT`, `OPASSIGN` and `INTERPOLATION`**, through the group `QB64RUST`.
-  Nothing breaks: their forms were errors before.
+- **RETURN with a value, and several results**, behind the new extension `RETURNVALUE`. In a FUNCTION,
+  `RETURN value` sets the result and leaves; in a SUB, a bare `RETURN` leaves. A FUNCTION may name several
+  results, `FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)`, gives them
+  with `RETURN a \ b, a MOD b`, and is called by a statement that takes them all, `q, r = DivMod(17, 5)`. Each
+  result is a variable of the FUNCTION under its name, of any type a variable may have but `STRING * n`.
+- **A FUNCTION's result written after its parameter list takes `RETURNS`** where `ENUM`, `COLLECTIONS` or
+  `RETURNVALUE` is on: `FUNCTION Pair (a AS STRING) RETURNS LIST OF STRING`, `FUNCTION Mix (a AS Hue) RETURNS
+  Hue`. **Breaking**: the form `AS type` there is now an error that names the form to write.
+- **The edition `next` gained `DIMINIT`, `OPASSIGN`, `INTERPOLATION` and `RETURNVALUE`**, through the group
+  `QB64RUST`. **Breaking**: with `RETURNVALUE`, `GOSUB`, `ON … GOSUB`, `RETURN` in the main module and the
+  `GOSUB` handlers of `ON TIMER`, `ON KEY` and `ON STRIG` are errors that say to write a SUB and call it. A
+  project that keeps them sets `returnvalue = false` under `[extensions]`. The other three break nothing:
+  their forms were errors before.
 
 ## 0.7.0
 

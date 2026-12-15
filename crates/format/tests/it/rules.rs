@@ -224,6 +224,27 @@ fn interpolated_strings() {
     assert_eq!(format(&once), once);
 }
 
+/// `RETURN` with values, a header with `RETURNS`, and the targets of several results (OpenSpec change
+/// `return-value`, design 8): `RETURNS` in the keyword style, the results laid out as a parameter list, one blank
+/// after each comma and none before it, and the names as declared: the first result as its own name, not the FUNCTION's. Formatting the result again changes nothing.
+#[test]
+fn return_values_and_results() {
+    let once = format(
+        "$EXTENSIONS:RETURNVALUE\nq&=0:r&=0\nq& ,r&=divmod( 17,5 )\nprint q&;r&\n\
+         function DIVMOD(a as long,b as long) returns ( quotient as long ,remainder as long )\n\
+         QUOTIENT=0\nif b=0 then return 0,0\nreturn a\\b ,a mod b\nend function\n\
+         function twice(n as long) returns long\nreturn n*2\nend function\nsub show\nreturn\nend sub\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:RETURNVALUE\nq& = 0: r& = 0\nq&, r& = DIVMOD(17, 5)\nPrint q&; r&\n\
+         Function DIVMOD (a As Long, b As Long) Returns (quotient As Long, remainder As Long)\n    \
+         quotient = 0\n    If b = 0 Then Return 0, 0\n    Return a \\ b, a Mod b\nEnd Function\n\
+         Function twice (n As Long) Returns Long\n    Return n * 2\nEnd Function\nSub show\n    Return\nEnd Sub\n"
+    );
+    assert_eq!(format(&once), once);
+}
+
 /// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
 /// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
 /// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as

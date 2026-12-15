@@ -344,19 +344,19 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
     index
 }
 
-/// A procedure's header: `SUB name (a AS LONG, b() AS STRING)`, a FUNCTION with its result type after.
+/// A procedure's header: `SUB name (a AS LONG, b() AS STRING)`, a FUNCTION with its result type after `AS` or
+/// `RETURNS` as its header has it, or with its named results.
 fn header(p: &Program, q: ProcId, name: &str, vars: &HashMap<VarId, String>, ty_name: &dyn Fn(Ty) -> String) -> String {
     let proc = p.proc(q);
-    let params: Vec<String> = proc
-        .params
-        .iter()
-        .map(|&v| {
-            let var = p.var(v);
-            let written = vars.get(&v).cloned().unwrap_or_else(|| var.name.clone());
-            let shape = if var.is_array() { "()" } else { "" };
-            format!("{written}{shape} AS {}", ty_name(var.ty))
-        })
-        .collect();
+    let typed = |v: VarId| {
+        let var = p.var(v);
+        let written = vars.get(&v).cloned().unwrap_or_else(|| var.name.clone());
+        let shape = if var.is_array() { "()" } else { "" };
+        format!("{written}{shape} AS {}", ty_name(var.ty))
+    };
+    // A FUNCTION's results after the first end the parameters (OpenSpec change `return-value`).
+    let (params, more) = proc.params.split_at(proc.params.len() - proc.hidden_results);
+    let params: Vec<String> = params.iter().map(|&v| typed(v)).collect();
     let params = if params.is_empty() {
         String::new()
     } else {
@@ -369,7 +369,15 @@ fn header(p: &Program, q: ProcId, name: &str, vars: &HashMap<VarId, String>, ty_
     };
     match proc.kind {
         ProcKind::Sub => format!("SUB {name}{params}{library}"),
-        ProcKind::Function(t) => format!("FUNCTION {name}{params} AS {}{library}", ty_name(t)),
+        // `RETURNS (quotient AS LONG, remainder AS LONG)`: each result's name and type.
+        ProcKind::Function(_) if !more.is_empty() => {
+            let results: Vec<String> = proc.result.into_iter().chain(more.iter().copied()).map(typed).collect();
+            format!("FUNCTION {name}{params} RETURNS ({}){library}", results.join(", "))
+        }
+        ProcKind::Function(t) => {
+            let word = if proc.returns { "RETURNS" } else { "AS" };
+            format!("FUNCTION {name}{params} {word} {}{library}", ty_name(t))
+        }
     }
 }
 

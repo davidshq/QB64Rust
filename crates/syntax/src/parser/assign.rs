@@ -31,6 +31,46 @@ pub(crate) fn assign_stmt(p: &mut Parser) {
     p.finish_node();
 }
 
+/// `target, target, ... = expression`, where `RETURNVALUE` is on (design 6 of `return-value`), at the first target's
+/// name. Each target is a name, an element, a member or an item, as an assignment's.
+pub(crate) fn multi_assign_stmt(p: &mut Parser) {
+    p.start_node(MultiAssignStmt);
+    let mut ok = true;
+    loop {
+        if !multi_target(p) {
+            ok = false;
+            break;
+        }
+        if !p.at(Comma) {
+            break;
+        }
+        p.bump();
+    }
+    if ok && p.expect(Eq, "`=`") {
+        expr(p);
+    }
+    p.recover();
+    p.finish_node();
+}
+
+/// One target of a [`multi_assign_stmt`]. Returns false after an error.
+fn multi_target(p: &mut Parser) -> bool {
+    if !p.at(Ident) {
+        p.syntax_error("expected a variable to take a result");
+        return false;
+    }
+    match p.nth(1) {
+        Some(LParen) => indexed_target(p),
+        Some(Dot | LBracket) => dotted_target(p),
+        _ => {
+            p.start_node(NameRef);
+            p.bump();
+            p.finish_node();
+            true
+        }
+    }
+}
+
 /// The `=` of an assignment, or where `OPASSIGN` is on the `+=`, `-=` or `*=` of a compound one (design 3 of
 /// `compound-assign`): both tokens stay in the statement. Returns false after an error.
 fn assign_op(p: &mut Parser) -> bool {

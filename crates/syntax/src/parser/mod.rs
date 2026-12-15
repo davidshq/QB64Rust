@@ -742,7 +742,9 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn simple_word_statement(&mut self) {
-        if self.at_assign_op(1)
+        if self.multi_assign_ahead() {
+            assign::multi_assign_stmt(self)
+        } else if self.at_assign_op(1)
             && !keywords::is_keyword_in(name_part(self.nth_text(0)), self.extensions)
             && !self.at_word("END")
             && !self.at_word("SYSTEM")
@@ -849,6 +851,36 @@ impl<'a> Parser<'a, '_> {
             // A SUB call without `CALL`, or a built-in statement (`CLS`); `sema` tells them apart.
             call::call_stmt(self)
         }
+    }
+
+    /// Where `RETURNVALUE` is on, the statement takes several results: it begins with a name that is no reserved
+    /// word and no built-in statement's, directly followed by a comma, and has an `=` outside parentheses (design
+    /// 6 of `return-value`). A call of a SUB cannot begin so, since its first argument is never left out.
+    fn multi_assign_ahead(&self) -> bool {
+        if !(self.extensions.is_on(qb64rust_base::extensions::Feature::ReturnValue)
+            && self.at(Ident)
+            && self.nth(1) == Some(Comma))
+        {
+            return false;
+        }
+        let text = self.nth_text(0);
+        if keywords::is_keyword_in(name_part(text), self.extensions)
+            || !qb64rust_builtins::statement_templates(text).is_empty()
+        {
+            return false;
+        }
+        let mut depth = 0i32;
+        let mut n = 2;
+        while !self.ends_at(n) {
+            match self.nth(n) {
+                Some(LParen | LBracket) => depth += 1,
+                Some(RParen | RBracket) => depth -= 1,
+                Some(Eq) if depth == 0 => return true,
+                _ => {}
+            }
+            n += 1;
+        }
+        false
     }
 
     /// The statement's word names a built-in statement written as an assignment (`TIME$ = t$`, `_CLIPBOARD$ =

@@ -909,7 +909,7 @@ fn enum_scenarios() {
                 ENUM Side\n    None\n    Union\nEND ENUM\nDIM s AS Side, n AS LONG, x AS Level\nDIM cash(Side) AS LONG\n\
                 x = Level.Low\ns = Side.Union\ns = Side(n)\nIF ENUMVALID(Side, n) THEN PRINT\n\
                 FOR EACH s IN Side: NEXT\nSELECT CASE s\n    CASE Side.None\n    CASE ELSE\nEND SELECT\n\
-                SUB Total (a(Side) AS LONG)\nEND SUB\nFUNCTION Other (y AS Side) AS Side\n    Other = y\nEND FUNCTION\n";
+                SUB Total (a(Side) AS LONG)\nEND SUB\nFUNCTION Other (y AS Side) RETURNS Side\n    Other = y\nEND FUNCTION\n";
     c.open(&f, text);
     // "Hover on a member" (here `Top = 32`) and on an enum.
     let top = c.hover(&f, text, "Top", 0).unwrap();
@@ -948,7 +948,7 @@ fn enum_scenarios() {
         "{renamed}"
     );
     assert!(
-        renamed.contains("FUNCTION Other (y AS Army) AS Army") && renamed.contains("s = Army.Union"),
+        renamed.contains("FUNCTION Other (y AS Army) RETURNS Army") && renamed.contains("s = Army.Union"),
         "{renamed}"
     );
     // The outline: each enum with its members.
@@ -1557,4 +1557,60 @@ fn collection_features() {
     let items = c.complete(&g, plain, "LONG", 0, 0);
     assert!(!items.iter().any(|(l, _)| l == "LIST OF" || l == "MAP OF"), "{items:?}");
     c.shutdown();
+}
+
+/// A FUNCTION with several results in the editor (OpenSpec change `return-value`, task 3.5): the hover shows its
+/// results by name after `RETURNS`, not as parameters; a FUNCTION with one result written with `RETURNS` shows
+/// that word; signature help in a call gives the written parameters only.
+#[test]
+fn results_in_hover_and_signature_help() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:RETURNVALUE\nq& = 0: r& = 0\nq&, r& = DivMod(17, 5)\nPRINT Twice(q&)\n\
+                FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)\n    \
+                RETURN a \\ b, a MOD b\nEND FUNCTION\nFUNCTION Twice (n AS LONG) RETURNS LONG\n    \
+                RETURN n * 2\nEND FUNCTION\n";
+    c.open(&f, text);
+    let h = c.hover(&f, text, "DivMod(17", 0).expect("a hover on the call");
+    assert_eq!(
+        h,
+        "```qb64\nFUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)\n```"
+    );
+    let h = c.hover(&f, text, "Twice(q", 0).expect("a hover on the call");
+    assert_eq!(h, "```qb64\nFUNCTION Twice (n AS LONG) RETURNS LONG\n```");
+    let (line, character) = position(text, "17, 5", 0, 4);
+    let params =
+        json!({ "textDocument": { "uri": from_path(&f) }, "position": { "line": line, "character": character } });
+    // Signature help answers at once from the last parse: the outline waits for it.
+    c.request(
+        "textDocument/documentSymbol",
+        json!({ "textDocument": { "uri": from_path(&f) } }),
+    );
+    let help = c.request("textDocument/signatureHelp", params).response_result.unwrap();
+    let label = help["signatures"][0]["label"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{help}"));
+    assert!(
+        label.starts_with("FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS ("),
+        "{help}"
+    );
+    assert_eq!(
+        help["signatures"][0]["parameters"].as_array().unwrap().len(),
+        2,
+        "{help}"
+    );
+    assert_eq!(help["activeParameter"], 1, "{help}");
+    c.shutdown();
+}
+
+/// The index of a FUNCTION whose second result fails (two results of one name, no parameters) builds: its hover
+/// claims no more hidden results than the FUNCTION has parameters (OpenSpec change `return-value`).
+#[test]
+fn index_of_failed_results() {
+    let name = "returnvalue_header_errors.bas";
+    let bytes = std::fs::read(repo().join("tests/frontend").join(name)).unwrap();
+    let fe = frontend(name, bytes);
+    let index = hover::symbol_index(&fe.map, &fe.program, &fe.diagnostics);
+    assert!(index.dump(&fe.map).contains("FUNCTION Dup"));
 }

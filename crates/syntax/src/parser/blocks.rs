@@ -241,6 +241,16 @@ impl Parser<'_, '_> {
         }
     }
 
+    /// The procedure whose body is being parsed: `Some(true)` in a FUNCTION, `Some(false)` in a SUB, `None` in the
+    /// main module (design 6 of `return-value`). A procedure opened in an including file counts.
+    pub(super) fn proc_body(&self) -> Option<bool> {
+        self.blocks
+            .iter()
+            .rev()
+            .find(|o| o.kind == Block::Proc)
+            .map(|o| o.function)
+    }
+
     /// A "not supported yet" mark at a statement other than the current one (a block's header).
     pub(super) fn block_unsupported(&mut self, span: Span, message: impl Into<String>) {
         if !self.quiet {

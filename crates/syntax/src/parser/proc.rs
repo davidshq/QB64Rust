@@ -119,6 +119,8 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
     } else if p.at_word("STATIC") {
         // Measured: "STATIC cannot be used in a library declaration" (`verification\v37_x12`).
         p.error("`STATIC` cannot stand after a declaration in `DECLARE LIBRARY`");
+    } else if p.at_word("RETURNS") && !library && returns_on(p) {
+        result_list(p);
     } else if p.at_word("AS") && declare && !library {
         // Measured: the old compiler skips a `DECLARE` outside a library, so `DECLARE FUNCTION f (x AS LONG) AS
         // LONG` builds, and its type is not checked against the FUNCTION's (`verification\v79_a1`). QB64_GJ_LIB's
@@ -126,14 +128,69 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         as_clause(p);
     } else if p.at_word("AS")
         && !library
-        && (p.enum_word().is_some() || p.extensions.is_on(qb64rust_base::extensions::Feature::Collections))
+        && returns_on(p)
     {
-        // `FUNCTION Mix (a AS Hue) AS Hue`, with the extension `ENUM` on (design D5 of `extensions-switch-enum`):
-        // `sema` takes an enum there and refuses any other type. With `COLLECTIONS` on, any type (design D10 of
-        // `lists-and-maps`).
+        // `FUNCTION Mix (a AS Hue) AS Hue` where `ENUM`, `COLLECTIONS` or `RETURNVALUE` is on: read, so that `sema`
+        // can name the form to write, `RETURNS Hue` (design 4 of `return-value`).
         as_clause(p);
     } else if p.at_word("AS") {
         p.error("a FUNCTION's type is given by a suffix on its name, not by `AS`");
+    }
+    p.finish_node();
+}
+
+/// Whether a FUNCTION header may end in `RETURNS`: `ENUM`, `COLLECTIONS` or `RETURNVALUE` is on (design 4 of
+/// `return-value`; `ENUM` by the user's ruling of 2026-12-14). Elsewhere `RETURNS` is a plain name.
+fn returns_on(p: &Parser) -> bool {
+    use qb64rust_base::extensions::Feature;
+    p.extensions.is_on(Feature::Enum)
+        || p.extensions.is_on(Feature::Collections)
+        || p.extensions.is_on(Feature::ReturnValue)
+}
+
+/// `RETURNS type`, or where `RETURNVALUE` is on `RETURNS (name AS type, ...)` with two or more results, at
+/// `RETURNS` (design 6 of `return-value`). One result is an `AsClause` whose first word is `RETURNS`, so its type
+/// is read as an `AS` clause's.
+fn result_list(p: &mut Parser) {
+    p.start_node(ResultList);
+    if p.nth(1) != Some(LParen) {
+        as_clause(p);
+        p.finish_node();
+        return;
+    }
+    if !p.extensions.is_on(qb64rust_base::extensions::Feature::ReturnValue) {
+        let span = p.current_span().cover(p.next_span(1));
+        p.error_at(span, "several results after `RETURNS` need the extension `RETURNVALUE`");
+        p.finish_node();
+        return;
+    }
+    let span = p.current_span();
+    p.bump(); // RETURNS
+    p.bump(); // (
+    let mut count = 0;
+    loop {
+        if !p.at(Ident) {
+            p.syntax_error("expected a result's name");
+            break;
+        }
+        if !p.nth_is_word(1, "AS") {
+            p.error("each result needs a name and a type: `RETURNS (name AS type, name AS type)`");
+            break;
+        }
+        if !param(p, false) {
+            break;
+        }
+        count += 1;
+        if !p.at(Comma) {
+            break;
+        }
+        p.bump();
+    }
+    if p.expect(RParen, "`,` or `)`") && count == 1 {
+        p.error_at(
+            span,
+            "one result is written `RETURNS type`; a list in parentheses holds two or more",
+        );
     }
     p.finish_node();
 }

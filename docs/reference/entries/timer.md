@@ -67,6 +67,10 @@ still running. A timer event ends a `SLEEP`.
   <!-- src: verification\v76_c1_timer_microseconds -->
 - A missing `)` before `GOSUB` is a compile error with the note "Expected )".
   <!-- src: language/events "An event handler without its closing parenthesis" -->
+- With the language extension `RETURNVALUE`, which the edition `next` turns on, a label as the handler is a
+  compile error: "`ON TIMER(…) GOSUB label`, the handler as a label, is not available where `RETURNVALUE` is on:
+  write a SUB and call it". A SUB as the handler, `ON TIMER(0.6) Tick`, works as before.
+  <!-- src: tests\frontend\returnvalue_gosub_errors.bas -->
 - `TIMER(1, 2)`, `TIMER("a")`, `TIMER()`, `TIMER = 1` and `TIMER` as a variable's name are compile errors.
   <!-- src: verification\v22_x124_timer_two_arguments; verification\v22_x126_timer_empty_parens; verification\v22_x127_timer_assign; verification\v22_x128_timer_dim -->
 

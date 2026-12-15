@@ -580,8 +580,8 @@ one blank between the words. Where the words are names, they SHALL be written as
 - **THEN** the line is `Dim ages As Map Of String To Long`
 
 #### Scenario: A FUNCTION's result
-- **WHEN** a file holds `function pair (a as string) as list of string`
-- **THEN** the line is `Function pair (a As String) As List Of String`
+- **WHEN** a file holds `function pair (a as string) returns list of string`
+- **THEN** the line is `Function pair (a As String) Returns List Of String`
 
 #### Scenario: A variable named map
 - **WHEN** the file also holds `of = 3` and `Dim Map(5) As Integer`

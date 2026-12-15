@@ -56,6 +56,7 @@ node_wrapper!(
     CollType,
     CollPart,
     AssignStmt,
+    MultiAssignStmt,
     OpStmt,
     EndStmt,
     SystemStmt,
@@ -63,6 +64,7 @@ node_wrapper!(
     ProcHeader,
     ParamList,
     Param,
+    ResultList,
     ProcEnd,
     CallStmt,
     ExitStmt,
@@ -78,6 +80,7 @@ node_wrapper!(
     GotoStmt,
     GosubStmt,
     ReturnStmt,
+    ProcReturnStmt,
     DataStmt,
     ReadStmt,
     RestoreStmt,
@@ -724,11 +727,43 @@ impl<'a> ProcHeader<'a> {
         child(self.0, AsClause::cast)
     }
 
+    /// `RETURNS type` or `RETURNS (name AS type, ...)` after a FUNCTION's parameters, in a file with
+    /// `COLLECTIONS` or `RETURNVALUE` on (design 6 of `return-value`).
+    pub fn result_list(self) -> Option<ResultList<'a>> {
+        child(self.0, ResultList::cast)
+    }
+
+    /// The clause that gives a FUNCTION's one result its type: `RETURNS type`, or the `AS type` that `sema`
+    /// refuses where `RETURNS` is the form.
+    pub fn result_type(self) -> Option<AsClause<'a>> {
+        self.result_as().or_else(|| self.result_list()?.single())
+    }
+
     /// The `STATIC` word after the header (`SUB s (x) STATIC`: every local is static).
     pub fn static_word(self) -> Option<Tok> {
         let last = self.0.child_tokens().filter(|t| t.kind != Newline).last()?;
         let after_name = self.0.child_tokens().count() > self.head_tokens();
         (after_name && last.kind == Ident && self.alias() != Some(last)).then_some(last)
+    }
+}
+
+impl<'a> ResultList<'a> {
+    /// The word `RETURNS`.
+    pub fn keyword(self) -> Option<Tok> {
+        self.0
+            .child_tokens()
+            .next()
+            .or_else(|| self.single()?.node().child_tokens().next())
+    }
+
+    /// The type of one result: an `AsClause` whose first word is `RETURNS`. `None` for a list in parentheses.
+    pub fn single(self) -> Option<AsClause<'a>> {
+        child(self.0, AsClause::cast)
+    }
+
+    /// The results of a list in parentheses, each a name and its `AS` clause; none for one result.
+    pub fn results(self) -> impl Iterator<Item = Param<'a>> + 'a {
+        self.0.child_nodes().filter_map(Param::cast)
     }
 }
 
@@ -930,6 +965,18 @@ impl<'a> OnJumpStmt<'a> {
 impl ReturnStmt<'_> {
     pub fn target(self) -> Option<Tok> {
         jump_target(self.0)
+    }
+}
+
+impl<'a> ProcReturnStmt<'a> {
+    /// The word `RETURN`.
+    pub fn keyword(self) -> Option<Tok> {
+        self.0.child_tokens().next()
+    }
+
+    /// The values after `RETURN`, in order; none for a bare `RETURN`.
+    pub fn values(self) -> impl Iterator<Item = Expr<'a>> + 'a {
+        self.0.child_nodes().filter_map(Expr::cast)
     }
 }
 
@@ -1823,6 +1870,27 @@ impl<'a> AssignStmt<'a> {
             .child_tokens()
             .take_while(|t| t.kind != Eq)
             .find(|t| matches!(t.kind, Plus | Minus | Star))
+    }
+}
+
+impl<'a> MultiAssignStmt<'a> {
+    /// The targets before `=`, in order.
+    pub fn targets(self) -> impl Iterator<Item = Expr<'a>> + 'a {
+        let eq_start = self
+            .0
+            .child_tokens()
+            .find(|t| t.kind == Eq)
+            .map_or(u32::MAX, |t| t.span.start);
+        self.0
+            .child_nodes()
+            .filter(move |n| n.offset < eq_start)
+            .filter_map(Expr::cast)
+    }
+
+    /// The expression after `=`: the call that gives the results.
+    pub fn value(self) -> Option<Expr<'a>> {
+        let eq_end = self.0.child_tokens().find(|t| t.kind == Eq)?.span.end;
+        expr_after(self.0, eq_end)
     }
 }
 

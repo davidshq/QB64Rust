@@ -54,8 +54,8 @@ fn a_declaration_with_the_defaults() {
 #[test]
 fn a_function_result() {
     assert_eq!(
-        format("function pair (a as string) as list of string\npair.add a\nend function\n"),
-        "Function pair (a As String) As List Of String\n    pair.Add a\nEnd Function\n"
+        format("function pair (a as string) returns list of string\npair.add a\nend function\n"),
+        "Function pair (a As String) Returns List Of String\n    pair.Add a\nEnd Function\n"
     );
 }
 

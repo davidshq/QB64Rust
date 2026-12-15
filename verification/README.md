@@ -1015,6 +1015,22 @@ block, which ends the program.
   run left to right, and error 9 in braces has the statement's `ERL`. `b1`: a UTF-8 program
   (`$STRINGS:UTF8`) with text beyond ASCII around the braces and in them; its twin writes those characters with
   `CHR$`.
+- `v96*`: `RETURN` with a value and several results, the language extension `RETURNVALUE` (OpenSpec change
+  `return-value`, 2026-12-14). `a1`, `b1`, `c1` and `d1` turn the extension on, so QB64pe rejects them, and each
+  is judged by its `diverged\` output. `a1`, `b1` and `d1` have twins that QB64pe records (`a2`, `b2`, `d2`),
+  and each pair prints the same. `a1`: one result of each type, converted as an assignment converts (`_BYTE`
+  100.5 is 100 and 300 is 44, `STRING * 3` cut and padded); `RETURN` in a `FOR` and a `DO` loop, in a
+  `SELECT CASE` and in a single-line `IF`, before `ELSE` too; two FUNCTIONs that call themselves; the name and
+  `EXIT FUNCTION` beside `RETURN`; a bare `RETURN` in a SUB. Its twin writes `name = value: EXIT FUNCTION` and
+  `EXIT SUB`. `b1`: two results, and three of mixed types; a record and a string as results; results set by
+  name, and `EXIT FUNCTION` that leaves the second at 0; `RETURN second, first` and `m, n = Swap(m, n)`;
+  targets that are a member, an element and an element's member. The order is the arguments, the call, the
+  values, then the targets' indexes. Its twin is a SUB whose last parameters take the results. `c1`, with
+  `COLLECTIONS`: a list as a result, and an item of a list and of a map as targets. Error 9 in an argument
+  passed by reference makes no call and stores 0 in each target, as one result does. Error 9 in a target's
+  index skips that target, and `RESUME NEXT` goes on with the next. Error 11 in both of `RETURN`'s values is
+  serviced once. Each has the statement's `ERL`. `d1`: a timer, a key and a joystick button handled by a SUB;
+  the timer's SUB leaves by a bare `RETURN`.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

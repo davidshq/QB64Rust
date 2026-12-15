@@ -49,6 +49,6 @@ SWAP c, d
 PRINT c; d
 SYSTEM
 
-FUNCTION Mix (a AS Hue) AS Hue
+FUNCTION Mix (a AS Hue) RETURNS Hue
     IF a = Hue.Red THEN Mix = Hue.Green ELSE Mix = Hue.Violet
 END FUNCTION

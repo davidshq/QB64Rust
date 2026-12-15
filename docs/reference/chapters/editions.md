@@ -103,6 +103,15 @@ then hold expressions in braces, `$"{n} items"` ([String interpolation](string-i
 a quote that belongs to no name was an error before, so no project changes.
 <!-- src: compiler/extensions "Named features and groups"; language/string-interpolation "An interpolated string" -->
 
+The extension `RETURNVALUE` joined `next` after release 0.7.0, through the group `QB64RUST`, and it breaks
+programs. `RETURN value` then gives a FUNCTION's result, a bare `RETURN` leaves a SUB, and a FUNCTION may have
+several results ([Procedures](procedures.md#return-and-several-results)). `GOSUB`, `ON … GOSUB`, the main
+module's `RETURN` and the `GOSUB` handlers of `ON TIMER`, `ON KEY` and `ON STRIG` no longer compile: each
+message says to write a SUB and call it. A FUNCTION's result written after the parameter list takes `RETURNS`
+in place of `AS`. A project that keeps `GOSUB` turns the extension off in its `[extensions]` table
+(`returnvalue = false`).
+<!-- src: compiler/extensions "Named features and groups"; tests\frontend\returnvalue_gosub_errors.bas; tests\frontend\coll_returns_as_errors.bas -->
+
 UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
 character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint
 `chr-above-127`), and `strings = "cp437"` under `[project]` keeps code page 437 strings

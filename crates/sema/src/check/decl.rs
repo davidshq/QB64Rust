@@ -850,6 +850,13 @@ impl Checker<'_> {
                 && cur == p
                 && suffix.is_none_or(|s| suffix_fits(s, ty))
             {
+                if self.multi_results.contains_key(&p) {
+                    // Spec `language/procedures`, "The results of a FUNCTION are its variables".
+                    let shown = show_bytes(self.text(t.span));
+                    let msg =
+                        format!("`{shown}` has several results: assign to their names, or give them all with `RETURN`");
+                    return Err(self.error(t.span, msg));
+                }
                 let v = proc.result.expect("a FUNCTION has a result variable");
                 self.stmt.names.push((SymbolKind::Var(v), t.span));
                 return Ok(v);

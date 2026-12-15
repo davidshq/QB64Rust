@@ -137,6 +137,9 @@ pub enum SyntaxKind {
     /// A key's or an item's type in a `CollType`: a nested `CollType`, or type words and `* size`.
     CollPart,
     AssignStmt,
+    /// `target, target, ... = expression`, in a file with `RETURNVALUE` on (design 6 of `return-value`): the
+    /// targets, each a `NameRef`, `CallExpr`, `FieldExpr` or `ItemExpr`, then `=` and the value.
+    MultiAssignStmt,
     /// `target.Operation [args]` where the target holds an index or an item (`grid[0].Add 5`, `rows(1).Add 5`),
     /// in a file with `COLLECTIONS` on (design D6 of `lists-and-maps`): the target, a `FieldExpr`, and an
     /// `ArgList` of the arguments when there are any.
@@ -152,6 +155,10 @@ pub enum SyntaxKind {
     ParamList,
     /// `name[suffix] [AS type]`
     Param,
+    /// `RETURNS type` or `RETURNS (name AS type, ...)` after a FUNCTION's parameters, in a file with `COLLECTIONS`
+    /// or `RETURNVALUE` on (design 6 of `return-value`): for one result an `AsClause` whose first word is
+    /// `RETURNS`; for several, `RETURNS`, `(`, a `Param` per result and `)`.
+    ResultList,
     /// `END SUB` / `END FUNCTION` closing a `ProcDef`.
     ProcEnd,
     /// `CALL name[(args)]` or `name [args]`. Without `CALL`, arguments the parser cannot read are kept in an
@@ -195,6 +202,9 @@ pub enum SyntaxKind {
     GosubStmt,
     /// `RETURN [label|number]`
     ReturnStmt,
+    /// `RETURN [value, ...]` in a SUB or FUNCTION of a file with `RETURNVALUE` on (design 6 of `return-value`):
+    /// the values, expressions separated by commas.
+    ProcReturnStmt,
     /// `DATA` and a `DataText` token (none for `DATA` alone).
     DataStmt,
     /// `READ target, ...`

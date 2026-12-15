@@ -53,6 +53,11 @@ keeps every local between calls.
 value the FUNCTION.
 <!-- src: language/procedures "Calls"; language/procedures "Procedure definitions"; verification\v70_a1_func_then_sub -->
 
+With the language extension `RETURNVALUE`, which the edition `next` turns on, a bare `RETURN` in a SUB returns
+as `EXIT SUB` does. It may stand in a loop or a single-line `IF`. A `GOSUB` in the SUB is then an error, so
+`RETURN` there always leaves the SUB ([`GOSUB`](gosub.md)).
+<!-- src: tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_gosub_errors.bas -->
+
 A line that is a SUB's name and a colon is a call of the SUB, unless a jump of the program names the word.
 <!-- src: language/control-flow "A SUB's name and a colon, with no jump to the name" -->
 
@@ -72,6 +77,9 @@ These are compile errors:
   <!-- src: language/procedures "Reserved names" -->
 - `EXIT SUB` in the main module: "`EXIT SUB` must be inside a SUB or FUNCTION".
   <!-- src: language/procedures "Calls" -->
+- With `RETURNVALUE`, `RETURN` with a value in a SUB: "a SUB returns no value: write `RETURN` alone, or make it a
+  FUNCTION". A SUB header with `RETURNS`: "a SUB returns no value".
+  <!-- src: tests\frontend\returnvalue_errors.bas; tests\frontend\returnvalue_header_errors.bas -->
 
 ## Differences
 

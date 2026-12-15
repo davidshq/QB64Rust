@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_returns_as_errors.bas:8:28: error: a FUNCTION's result is written `RETURNS LONG`, not `AS LONG`
+coll_returns_as_errors.bas:12:30: error: a FUNCTION's type is given by a suffix on its name or by `AS`, not both

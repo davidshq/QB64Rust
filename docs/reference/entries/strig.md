@@ -55,6 +55,10 @@ A program that uses it is built with libqb's device-input part, as QB64pe builds
 - A wrong `ON STRIG` form is a compile error: no number, three numbers, no `GOSUB` or SUB name, or a SUB whose
   argument is not an integer type.
   <!-- src: language/events "Joystick-button handlers"; verification\v47_x04; verification\v47_x09; verification\v47_x12 -->
+- With the language extension `RETURNVALUE`, which the edition `next` turns on, a label as the handler is a
+  compile error: "`ON STRIG(…) GOSUB label`, the handler as a label, is not available where `RETURNVALUE` is
+  on: write a SUB and call it". A SUB as the handler, `ON STRIG(0) Pressed`, works as before.
+  <!-- src: tests\frontend\returnvalue_gosub_errors.bas -->
 
 ## Availability
 

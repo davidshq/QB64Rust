@@ -215,6 +215,8 @@ impl<'a> Checker<'a> {
             kind,
             params: Vec::new(),
             result: None,
+            returns: false,
+            hidden_results: 0,
             stmts: Vec::new(),
             file: name_tok.span.file,
             line: self.line(name_tok.span),

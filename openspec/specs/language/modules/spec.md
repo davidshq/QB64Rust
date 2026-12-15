@@ -112,7 +112,7 @@ exported variable SHALL be able to be one.
 
 #### Scenario: An exported FUNCTION returns a list
 - **WHEN** module `Words` has `COLLECTIONS` on and exports
-  `FUNCTION Split (s AS STRING, sep AS STRING) AS LIST OF STRING`, and a program with `COLLECTIONS` on holds
+  `FUNCTION Split (s AS STRING, sep AS STRING) RETURNS LIST OF STRING`, and a program with `COLLECTIONS` on holds
   `parts = Words.Split("a,b", ",")` and `PRINT parts.Count`
 - **THEN** the program compiles and prints ` 2`
 

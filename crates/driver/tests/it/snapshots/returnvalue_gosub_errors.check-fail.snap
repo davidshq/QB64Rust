@@ -1,0 +1,13 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+returnvalue_gosub_errors.bas:7:1: error: `GOSUB` is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:8:1: error: `ON … GOSUB` is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:9:1: error: `ON TIMER(…) GOSUB label`, the handler as a label, is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:10:1: error: `ON KEY(…) GOSUB label`, the handler as a label, is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:11:1: error: `ON STRIG(…) GOSUB label`, the handler as a label, is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:15:1: error: `RETURN` in the main module, which returns from a `GOSUB`, is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:16:1: error: `RETURN` in the main module, which returns from a `GOSUB`, is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:17:4: error: `RETURN` in the main module, which returns from a `GOSUB`, is not available where `RETURNVALUE` is on: write a SUB and call it
+returnvalue_gosub_errors.bas:20:5: error: `GOSUB` is not available where `RETURNVALUE` is on: write a SUB and call it

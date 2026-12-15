@@ -1,0 +1,10 @@
+ 3  3 anncy
+ 3  2 
+ 2  1 
+error 9 at 10 
+after 10: 0  0 
+error 9 at 20 
+after 20: 17  19 
+error 11 at 30 
+after 30: 0  0 
+exit=0

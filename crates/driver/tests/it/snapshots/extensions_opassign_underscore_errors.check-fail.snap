@@ -2,4 +2,4 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-extensions_opassign_underscore_errors.bas:4:1: error: unknown extension `_OPASSIGN`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, QB64RUST
+extensions_opassign_underscore_errors.bas:4:1: error: unknown extension `_OPASSIGN`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, QB64RUST

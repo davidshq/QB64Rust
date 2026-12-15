@@ -100,44 +100,44 @@ SUB Take (l AS LIST OF STRING)
     l.Add "v"
 END SUB
 
-FUNCTION Pair (a AS STRING, b AS STRING) AS LIST OF STRING
+FUNCTION Pair (a AS STRING, b AS STRING) RETURNS LIST OF STRING
     calls = calls + 1
     Pair.Add a
     Pair.Add b
 END FUNCTION
 
-FUNCTION Origin AS Pt
+FUNCTION Origin RETURNS Pt
     Origin.x = 3
 END FUNCTION
 
-FUNCTION Twice (n AS LONG) AS LONG
+FUNCTION Twice (n AS LONG) RETURNS LONG
     Twice = n * 2
 END FUNCTION
 
-FUNCTION Greet (nm AS STRING) AS STRING
+FUNCTION Greet (nm AS STRING) RETURNS STRING
     Greet = "hello " + nm
 END FUNCTION
 
-FUNCTION Ages3 AS MAP OF STRING TO LONG
+FUNCTION Ages3 RETURNS MAP OF STRING TO LONG
     Ages3["Ann"] = 30
     Ages3["Bob"] = 41
     Ages3["Cy"] = 7
 END FUNCTION
 
-FUNCTION Make (nm AS STRING) AS Person
+FUNCTION Make (nm AS STRING) RETURNS Person
     Make.nm = nm
     Make.tags = ["new", nm]
     nm = nm + "!"
 END FUNCTION
 
-FUNCTION Upto (n AS LONG) AS LIST OF LONG
+FUNCTION Upto (n AS LONG) RETURNS LIST OF LONG
     FOR i = 1 TO 10
         IF i > n THEN EXIT FUNCTION
         Upto.Add i
     NEXT
 END FUNCTION
 
-FUNCTION Countdown (n AS LONG) AS LIST OF LONG
+FUNCTION Countdown (n AS LONG) RETURNS LIST OF LONG
     IF n = 0 THEN EXIT FUNCTION
     Countdown = Countdown(n - 1)
     Countdown.Insert 0, n

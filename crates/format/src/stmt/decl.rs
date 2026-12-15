@@ -265,7 +265,9 @@ impl Fmt<'_> {
 
     /// `AS type`: a user type as its `TYPE` line spells it, a built-in type's words through `SCase2$`, `STRING * n`.
     pub(crate) fn as_clause(&self, n: Node<'_>) -> Lay {
-        let mut l = Lay(self.kw("AS"));
+        // A FUNCTION's one result starts with `RETURNS` in place of `AS` (OpenSpec change `return-value`).
+        let returns = self.toks(n).first().is_some_and(|&t| self.is_word(t, "RETURNS"));
+        let mut l = Lay(self.kw(if returns { "RETURNS" } else { "AS" }));
         // A list or map type (OpenSpec change `lists-and-maps`): each word in turn, a `TYPE`'s or an enum's name as
         // its symbol spells it, any other in the keyword style.
         if let Some(c) = n.child_nodes().find(|c| c.kind() == CollType) {
@@ -399,8 +401,51 @@ impl Fmt<'_> {
                 Element::Node(c) if c.kind() == AsClause => {
                     l.sp().append(&self.as_clause(c));
                 }
+                // `RETURNS type` or `RETURNS (name AS type, ...)` (OpenSpec change `return-value`, design 8).
+                Element::Node(c) if c.kind() == ResultList => {
+                    l.sp().append(&self.result_list(c));
+                }
                 Element::Node(c) => {
                     l.then(&self.expr(c));
+                }
+            }
+        }
+        l
+    }
+
+    /// A FUNCTION's results after `RETURNS` (OpenSpec change `return-value`, design 8): one, as `RETURNS Long`, or
+    /// several in parentheses laid out as a parameter list, `RETURNS (quotient As Long, remainder As Long)`.
+    fn result_list(&self, n: Node<'_>) -> Lay {
+        let mut l = Lay::new();
+        let mut first = true;
+        for e in self.elems(n) {
+            match e {
+                Element::Node(c) if c.kind() == AsClause => {
+                    l.append(&self.as_clause(c));
+                }
+                Element::Token(t) if t.kind == Ident => {
+                    l.text(&self.kw("RETURNS"));
+                }
+                Element::Token(t) if t.kind == LParen => {
+                    l.sp().text(b"(");
+                }
+                Element::Token(t) if t.kind == RParen => {
+                    l.sp2().text(b")");
+                }
+                Element::Token(t) if t.kind == Comma => {
+                    l.sp2().text(b",");
+                }
+                Element::Token(t) => {
+                    l.then(&Lay::of(self.tok(t)));
+                }
+                Element::Node(p) => {
+                    if first {
+                        l.sp2();
+                    } else {
+                        l.sp();
+                    }
+                    first = false;
+                    l.append(&self.param(p));
                 }
             }
         }
