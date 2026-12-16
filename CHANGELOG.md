@@ -4,7 +4,7 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
-## Unreleased
+## 0.8.0
 
 - **A variable declared with its value, and a `FOR` counter declared in its loop**, behind the new extension
   `DIMINIT`. `DIM n AS LONG = 5` declares `n` and assigns it 5 each time the line runs; each item of a list may

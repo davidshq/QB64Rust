@@ -1,18 +1,19 @@
 # Status and next steps
 
-Updated 2026-12-13, on branch `utf8-strings`.
+Updated 2026-12-16, on branch `declare-with-value`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 41 (`c6cc1af8`, branch `modules`) is the last merge into `main`, released as 0.6.0 (tag
-`v0.6.0`): modules behind the `MODULES` extension, lists and maps behind `COLLECTIONS`, and calls of a SUB with
-parentheses behind `CALLPARENS`, which the edition `next` turns on. Branch `utf8-strings` follows it and brings
-release 0.7.0: UTF-8 strings with the standard module `Text`, chosen by the edition `next`; typed text as UTF-8;
-the six topic guides; and libqb as this project's own code, split into units linked only where a program uses
-them and built in `build\`. No milestone is open.
+Pull request 42 (`bae2cc5a`, branch `utf8-strings`) is the last release merged into `main`, as 0.7.0 (tag
+`v0.7.0`): UTF-8 strings with the standard module `Text`, the six topic guides, and libqb as this project's
+own code. Pull request 43 (`cba8d733`) removed Qodana after it. Branch `declare-with-value` follows and brings
+release 0.8.0: five language extensions that the edition `next` turns on, `DIMINIT` (`DIM n AS LONG = 5`, a
+`FOR` counter declared in its loop), `OPASSIGN` (`+=`, `-=`, `*=`), `INTERPOLATION` (`$"{n} items"`),
+`RETURNVALUE` (`RETURN value`, several results, `GOSUB` off) and `PARAMS` (copied arguments, `BYREF`), and
+two libqb overrun fixes (D-102, D-103). No milestone is open.
 
 ## Waiting on the user
 
@@ -26,30 +27,11 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
-- **Declarations with a value: the OpenSpec change `declare-with-value`**, built and archived 2026-12-13 on
-  its branch. It adds the language extension `DIMINIT` (`DIM n AS LONG = 5`, `FOR i AS INTEGER = 1 TO 3`) to
-  the edition `next`. Left: `check full` in the suites VM before its merge.
-- **Compound assignment: the OpenSpec change `compound-assign`**, built 2026-12-14 on the branch
-  `declare-with-value`. It adds the language extension `OPASSIGN` (`n += 1`, `a(i) -= 2`, `n *= 3`)
-  to the edition `next`; its specs are merged into `openspec\specs\`. Left: the user's review, the archive, and
-  `check full` with the branch's merge.
-- **Interpolated strings: the OpenSpec change `string-interpolation`**, built 2026-12-14 on the branch
-  `declare-with-value`. It adds the language extension `INTERPOLATION` (`$"{n} items"`, a number as
-  `_TOSTR$` gives it) to the edition `next`; its specs are merged into `openspec\specs\`, and `check full`
-  passed on 2026-12-14 but for `wasm-slice`. There four pages failed on `EBUSY`: another process held a
-  file of the page's folder for a moment. `tools\wasm\browser.mjs` now tries such a read again for about
-  6 s. Left: the user's review and the archive.
-- **Return values: the OpenSpec change `return-value`**, built 2026-12-14 on the branch
-  `declare-with-value`. It adds the language extension `RETURNVALUE` to the edition `next`: `RETURN value`
-  in a FUNCTION, several results (`RETURNS (q AS LONG, r AS LONG)`, `q, r = DivMod(17, 5)`), and `RETURNS`
-  in place of the header's `AS`. `GOSUB` and its forms are off there. Its specs are not yet merged. Left:
-  `check full`, the user's review, and the archive.
-- **Parameter passing: the OpenSpec change `parameter-passing`** (`studies\64`), built and archived
-  2026-12-15 on the branch `declare-with-value`, its specs merged. It adds the language extension `PARAMS`
-  to the edition `next`: every argument of a SUB or FUNCTION is a copy, a whole array included, and `BYREF`
-  before the parameter and the argument shares the caller's variable (`Bump BYREF total&`). Left: `just
-  merge` with the branch.
-- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
+- **Release 0.8.0: the merge of `declare-with-value` into `main`** (skill `release`). Its five OpenSpec
+  changes (`declare-with-value`, `compound-assign`, `string-interpolation`, `return-value`,
+  `parameter-passing`) are built and archived. Left: `just merge`, the pull request, the release candidate,
+  the merge, the tag and the website. The packaging did not change since v0.7.0, so no clean-machine check.
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
@@ -66,8 +48,7 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   drawing, file `GET` and `PUT`, text output, files and `SCREEN`. Only `screen-capture.cpp`, with
   `_SCREENCLICK` and `_SCREENPRINT`, stays in `libqb-cpp\` (`TODO.md`).
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
-  for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
-  done. Left: the user's review and the archive.
+  for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts, archived 2026-12-11.
   The step `format-rewrites` now also checks the rewrite
   `CallParens` on its 1,182 programs: 641 s on the host on 2026-12-08, against 303 s at the last merge. The website's `main`
   on GitHub holds the cookbook's and the tutorial's build (`fac6745`). Its branch `earlier-docs`, not committed,

@@ -4,6 +4,19 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## 2026-12-16: `c2b613582` to `9667a743b` (3 commits)
+
+Read for the merge of branch `declare-with-value`, from `..\QB64pe-latest` pulled that day.
+
+### The runtime (libqb) and the language
+
+| Commit | What it does | Result |
+|---|---|---|
+| `e4a1f9f0c` | Resizing a window by hand on Linux/X11 with manual `$RESIZE:ON` (no snapback, no automatic scaling, no fullscreen). While the window manager drags the window's edge and the button is held outside the client area (seen by `XQueryPointer`), `GLUTEmu` defers the frame's resize, and applies it once the button is released, through `qb64_apply_deferred_frame_resize` in `window-gui.cpp`. A resize the program asked for, maximize, minimize, restore, hide and fullscreen end the deferral. Its changes sit in the X11 refresh code (`QueueX11Refresh`) that pull request 785 added (pull request 841) | Wanted: `SOMEDAY.md`, the display-scale row. Our `glut-emu.cpp` lacks pull request 785's X11 refresh code, so it is taken with that work |
+| `4c40156b8` | Stubs of the two new X11 resize functions in `window-console.cpp`, since QB64pe links `glut-emu` into console-only programs too (pull request 841) | Wanted, with `e4a1f9f0c`. Our console programs link without the window code (`34b46925`), so whether the stubs are needed here is checked when it is taken |
+
+One merge commit changes nothing of its own: `9667a743b` (pull request 841).
+
 ## 2026-12-13: `80161e090` to `c2b613582` (33 commits)
 
 Read for the merge of branch `utf8-strings`, from `..\QB64pe-latest` pulled that day.
