@@ -202,7 +202,7 @@ the shortest form the dialect allows now.
 |---|---|---|
 | String interpolation or formatting | Built into Python, JavaScript and C#. Java and C++ use a format function | Built: `$"…{expr}…"`, the language extension `INTERPOLATION`. A number prints as `_TOSTR$` gives it, with no blank, where `STR$(5)` gives `" 5"` |
 | Records with named fields (`army.name`) | All five | Already there: `TYPE`, with variable-length string members. The port keeps parallel arrays instead |
-| References to records (`army.destination` is the city itself) | All five | Missing, and not among the seventeen features of section 4. The runtime has no heap lifetimes for it, the obstacle section 4.2 names for closures |
+| References to records (`army.destination` is the city itself) | All five | Missing, and not among the seventeen features of section 4. Decided for `next` as `REF TYPE` (`studies\65`), not built |
 | Methods or properties on types (`side.train_army`) | All five | Missing. Section 4.2 proposes sugar for a SUB or FUNCTION whose first parameter is the record |
 | Default parameters (leave the color out) | Python, JavaScript, C# and C++. Java uses overloads | Missing. Section 4.2 lists it with `BYVAL` |
 
@@ -222,8 +222,8 @@ references to records the index `a` stays.
 
 - It supports the order of section 5. Interpolation removes most of this line's length, and it is front-end
   work only.
-- It shows one feature section 4 did not weigh: references to records. Claude's view is to leave them out,
-  because of the runtime cost above. Nothing is decided.
+- It shows one feature section 4 did not weigh: references to records. They
+  are decided for `next` as `REF TYPE` (`studies\65`), not built.
 - Whether Civil War Strategy uses an extension is a decision for that port.
 
 ## 7. A second worked example: the tuning knobs

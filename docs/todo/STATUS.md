@@ -22,8 +22,6 @@ A question left open is put again at the next merge into `main`.
 - `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
   order (2026-12-12). Rows 1, 2, 3 and 5 are built, and of row 4 the several results and `BYREF`; its
   default parameters are not.
-- `studies\65` §6: whether `next` gets tables and typed indexes, in two steps, and four questions of their
-  form (2026-12-16).
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
@@ -33,6 +31,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   changes (`declare-with-value`, `compound-assign`, `string-interpolation`, `return-value`,
   `parameter-passing`) are built and archived. Left: `just merge`, the pull request, the release candidate,
   the merge, the tag and the website. The packaging did not change since v0.7.0, so no clean-machine check.
+- **`REF TYPE`, records shared by reference, for `next`** (`studies\65`; user, 2026-12-16): an OpenSpec change,
+  after release 0.8.0. Its first step is a prototype of counted references and the collector for circles.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
@@ -52,9 +52,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 - **The window tests of libqb in the VM.** `tests\libqb\whole\icon_window` and `hardware_rendering_window`
   pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
   `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge.
-- **Timeouts in the VM during a merge.** `community` (120 s for one program's `-z`) and `libqb-unit` (120 s for
-  a build) time out on programs that take seconds alone, while WSL and the host run beside them. A different set
-  each run. The time limits or the merge's parallel steps need a look.
+- **Timeouts in the VM during a merge.** `libqb-unit` (120 s for a build) times out on programs that take seconds
+  alone, while WSL and the host run beside them. A different set each run. The time limits or the merge's
+  parallel steps need a look. `community` checks such a program again alone.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts, archived 2026-12-11.
   The step `format-rewrites` now also checks the rewrite

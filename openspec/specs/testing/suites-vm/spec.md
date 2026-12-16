@@ -42,7 +42,7 @@ such as the QB64pe clone's.
 
 ### Requirement: Each test VM has its own credential
 Each test VM's test account SHALL have its own random password, kept on the host in a file of its own for that
-VM, encrypted for the user. Making one VM SHALL NOT replace the credential of another.
+VM, encrypted for the user. The password SHALL NOT expire. Making one VM SHALL NOT replace the credential of another.
 
 #### Scenario: The suites VM is made beside the desktop VM
 - **WHEN** the suites VM is made while the desktop VM exists

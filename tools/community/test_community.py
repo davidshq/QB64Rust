@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import community as c
 
 FAKE_QB = r"""
+import os
 import sys
 import time
 
@@ -28,6 +29,9 @@ args = sys.argv[1:]
 src = args[args.index("-z") + 1]
 text = open(src, encoding="utf-8", errors="replace").read()
 if "HANG" in text:
+    time.sleep(60)
+if "LATE" in text and not os.path.exists(src + ".seen"):
+    open(src + ".seen", "w").close()
     time.sleep(60)
 if "LONG" in text:
     sys.stderr.write("f.bas:1:1: error: " + "x" * 500 + "\n")
@@ -502,6 +506,21 @@ class CheckTests(Base):
         self.assertFalse(hung["passed"])
         self.assertEqual(hung["error"], "timed out")
         self.assertTrue(next(r for r in res if r["program"] == "a/ok.bas")["passed"])
+
+    def test_a_listed_program_that_timed_out_is_checked_again_alone(self):
+        """One that passes alone passes; one that hangs again fails; an unlisted one is not checked again."""
+        self.write("a", "late.bas", "LATE")
+        self.write("a", "other.bas", "LATE")
+        self.list.write_text("a/late.bas\n")
+        code, out = run_quiet(c.cmd_check, self.args(timeout=3.0), self.repos)
+        self.assertEqual(code, 0, out)
+        self.assertIn("a/late.bas timed out; alone: passes", out)
+        self.assertNotIn("a/other.bas timed out", out)
+        self.write("a", "hang.bas", "HANG")
+        self.list.write_text("a/hang.bas\n")
+        code, out = run_quiet(c.cmd_check, self.args(timeout=3.0), self.repos)
+        self.assertEqual(code, 1, out)
+        self.assertIn("FAIL a/hang.bas: timed out", out)
 
     def test_no_source_line_is_printed(self):
         """No source line is printed."""
