@@ -99,7 +99,7 @@ The game has 2,254 references to 214 parallel arrays. 98 lines index two deep, s
 `armies(a).size` is longer than `army_size(a)`, and copying a whole record changed which fields the game
 kept.
 
-The idea below is Claude's, written on 2026-12-12. It is in no other study and is not designed. In this game
+The idea below is Claude's, written on 2026-12-12. `studies\65` designs it as tables and typed indexes. In this game
 an entity is always a number that indexes a fixed table. So a typed index could serve as a reference, with
 no lifetimes on the heap, which is the obstacle `studies\48` §6.2 names for references to records:
 
@@ -139,6 +139,6 @@ IF a.order.owner = side THEN …
 ## 6. Questions for the user
 
 1. Is row 3 wanted, and in which order beside the features of `studies\48` §5? Rows 1, 2 and 5 are built.
-2. Is a study of the typed index (§4) wanted?
+2. Answered (user, 2026-12-16): the typed index is studied in `studies\65`, tables and typed indexes.
 3. Does the game turn on `CALLPARENS`, and make a side an enum? Both are the game's decisions, recorded in
    its repo.

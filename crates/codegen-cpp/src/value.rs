@@ -249,6 +249,10 @@ impl Emitter<'_> {
             }
             ExprKind::Convert { how, from } => {
                 let x = self.value(from);
+                // A temporary string of its own, its text copied now (`qbs_set` into a new temporary).
+                if *how == Conv::Copy {
+                    return format!("qbs_set(qbs_new(0,1),{x})");
+                }
                 // `_CAST` from a float to an integer type: what x86-64 gives a variable (`studies\39` row 16,
                 // `DIVERGENCES-QB64PE.md` D-047), where the old compiler's C++ cast is undefined out of range and g++
                 // folds a constant to another value (`verification\v62_h2`, `v49_x18`).

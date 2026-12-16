@@ -570,13 +570,14 @@ fn type_arg(p: &mut Parser) -> bool {
 }
 
 /// Whether an argument starts with the marker `BYREF` here: `PARAMS` is on, and the word is followed by a name
-/// (design 4 of `parameter-passing`), or by a literal, which `sema` then refuses as no variable. A name beside a
+/// (design 4 of `parameter-passing`), or by a literal, an interpolated string too, which `sema` then refuses as no
+/// variable. A name beside a
 /// name or a literal is no expression, so `BYREF n` was never one, and `s byref` alone still passes a variable of
 /// that name. A word operator after it is no name: `s byref MOD 2` passes a variable named `byref`.
 pub(super) fn at_byref(p: &Parser) -> bool {
     p.extensions.is_on(qb64rust_base::extensions::Feature::Params)
         && p.at_word("BYREF")
-        && matches!(p.nth(1), Some(Ident | Number | StringLit))
+        && matches!(p.nth(1), Some(Ident | Number | StringLit | InterpStart))
         && !reserved_in_expr(p, 1)
 }
 

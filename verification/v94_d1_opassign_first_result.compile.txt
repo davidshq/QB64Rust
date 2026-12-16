@@ -1,0 +1,5 @@
+
+Invalid name
+Caused by (or after):
+LINE 13:FUNCTION PAIR ( ) RETURNS ( FIRST AS LONG , SECOND AS LONG )
+exit=1

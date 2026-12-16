@@ -88,6 +88,11 @@ impl Namespaces {
         }
     }
 
+    /// The namespace being checked: a module's index, or [`Self::program`].
+    pub(super) fn current(&self) -> usize {
+        self.cur
+    }
+
     /// The program's namespace.
     pub(super) fn program(&self) -> usize {
         self.slots.len() - 1
@@ -765,7 +770,15 @@ impl Checker<'_> {
                 if t.kind == Ident && after_as {
                     let ty = show_bytes(self.text(t.span));
                     let upper = ty.to_ascii_uppercase();
-                    let own = self.types_by_name.contains_key(&upper) || self.enums_by_name.contains_key(&upper);
+                    // A type an `IMPORT` brings in, bare (`Rec`) or after the module's name (`A.Rec`), is the
+                    // other module's, which exports it (spec `language/modules`, "A parameter or result of an
+                    // imported module's type").
+                    let imported = self.namespaces.bare[m].contains_key(&upper)
+                        || upper
+                            .split_once('.')
+                            .is_some_and(|(module, _)| self.namespaces.aliases[m].contains_key(module));
+                    let own = !imported
+                        && (self.types_by_name.contains_key(&upper) || self.enums_by_name.contains_key(&upper));
                     if own && !self.namespaces.exports[m].contains_key(&upper) {
                         self.diags
                             .error(t.span, format!("`{ty}` must be exported because `{shown}` is"));

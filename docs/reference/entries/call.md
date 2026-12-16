@@ -15,7 +15,7 @@ name [argument [, argument]...]
 <!-- src: language/procedures "Calls" -->
 
 The parentheses of `CALL` belong to the statement, so a variable written plainly inside them is still passed by
-reference: `CALL bump(n)` changes `n`, as `bump n` does.
+reference: `CALL bump(n)` changes `n`, as `bump n` does, where the SUB's file has `PARAMS` off (below).
 <!-- src: language/procedures "Argument passing" -->
 
 A variable in parentheses of its own is an expression, so the SUB gets a copy: `CALL bump((n))` and `bump (n)`

@@ -17,3 +17,5 @@ diminit_for_errors.bas:34:7: error: `e` is the counter of the `FOR` loop of line
 diminit_for_errors.bas:37:9: error: `p` is already a variable here: a `FOR` line declares a new name, so drop `AS` to count in it
 diminit_for_errors.bas:43:12: error: `i` is the counter of the main module's `FOR` loop of line 5 and is known only inside it
 diminit_for_errors.bas:50:12: error: `k` is the counter of the `FOR` loop of line 48 and is known only inside it
+diminit_for_errors.bas:57:9: error: `c` is the counter of the `FOR` loop of line 55 and is known only inside it
+diminit_for_errors.bas:60:11: error: `d` is the counter of the `FOR` loop of line 58 and is known only inside it

@@ -34,7 +34,10 @@ a `DECLARE LIBRARY` block, and for the operations of a list or a map written as 
 <!-- src: language/procedures "A SUB call with parentheses"; language/procedures "Built-in statements keep their forms"; language/collections "An operation statement takes parentheses where CALLPARENS is on"; verification\v86_b1_call_forms -->
 
 The parentheses belong to the call, as after `CALL`, so `Bump(n)` changes `n`. With the extension off, the same
-line passes a copy, as in QB64pe, since the parentheses are then the argument's:
+line passes a copy, as in QB64pe, since the parentheses are then the argument's. The table is for a procedure
+whose file has `PARAMS` off. Where `PARAMS` is on, as in the edition `next`, every unmarked argument is a copy,
+and a procedure changes `n` only through `BYREF` on both the parameter and the argument
+([Copied arguments and BYREF](#copied-arguments-and-byref)):
 
 | Line | `CALLPARENS` off | `CALLPARENS` on |
 |---|---|---|

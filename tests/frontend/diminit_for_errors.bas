@@ -49,3 +49,13 @@ SUB Again
     NEXT
     SHARED k AS INTEGER
 END SUB
+
+' Nor can an array take the name after the loop, nor a `REDIM`.
+SUB Arrays
+    FOR c AS INTEGER = 1 TO 2
+    NEXT
+    DIM c(2) AS INTEGER
+    FOR d AS INTEGER = 1 TO 2
+    NEXT
+    REDIM d(2) AS INTEGER
+END SUB

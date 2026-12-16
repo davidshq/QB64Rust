@@ -47,6 +47,34 @@ wherever a `STRING` expression stands.
 - **WHEN** a file with no `$EXTENSIONS` line holds `PRINT $"n is {n}"`
 - **THEN** the compile fails at that line with the same error as before this change
 
+#### Scenario: An argument of a built-in statement
+- **WHEN** such a file holds `n = 2` and `_PRINTSTRING (1, 1), $"n is {n}"`
+- **THEN** it compiles, and the text `n is 2` stands at the top left of the screen
+
+### Requirement: An interpolated string is a value
+The text of each string in braces SHALL be taken where it stands, so a later pair of braces that changes the
+variable SHALL NOT change the text already taken. This SHALL hold for a variable, an element, a member and a
+built-in function that gives its argument back. An interpolated string SHALL be a value, never a variable: one
+pair of braces around a variable, `$"{s$}"`, SHALL be passed to a SUB or FUNCTION as a copy, and SHALL be no
+`BYREF` argument. A plain join with `+` SHALL keep QB64pe's order: in `s$ + Change$()`, `s$` is read after
+`Change$` runs.
+
+#### Scenario: A later pair of braces changes the variable
+- **WHEN** such a file holds `DIM SHARED s AS STRING`, a FUNCTION `Bang$` that sets `s` to `"B"` and gives `"!"`,
+  and the lines `s = "A"` and `PRINT $"{s}{Bang$}"`
+- **THEN** it prints `A!`
+
+#### Scenario: Passed to a SUB
+- **WHEN** such a file holds a SUB `Change (x AS STRING)` that sets `x` to `"changed"`, and the lines
+  `t$ = "keep"`, `Change $"{t$}"` and `PRINT t$`
+- **THEN** it prints `keep`
+
+#### Scenario: No BYREF argument
+- **WHEN** a file with `$EXTENSIONS:PARAMS, INTERPOLATION` holds a SUB `Mark (BYREF x AS STRING)` and the line
+  `Mark BYREF $"{s$}"`
+- **THEN** the compile fails at that line with the error that a `BYREF` argument is a variable, an element, a
+  member or a whole array
+
 ### Requirement: The text of a value in an interpolated string
 A `STRING` value SHALL stand as it is. A value of a numeric type SHALL stand as `_TOSTR$` with one argument
 gives it: no blank before it, and `-` before a negative number. A value of any other type SHALL be a compile

@@ -944,8 +944,9 @@ struct Checker<'a> {
     /// Per SUB or FUNCTION header (by key): the number of `TYPE` blocks above it in the file, the first of
     /// [`Self::type_blocks`] (design D5 of `m4-builtins-param-types`).
     types_above: HashMap<(TreeId, u32), usize>,
-    /// Per user type: the index of its block in [`Self::type_blocks`].
-    type_order: HashMap<TypeId, usize>,
+    /// Per user type: the namespace it is defined in, and the index of its block among that namespace's
+    /// [`Self::type_blocks`].
+    type_order: HashMap<TypeId, (usize, usize)>,
     /// The `TYPE` blocks (by key, with their type) with a member array whose bounds name a `CONST`: they are read
     /// when pass 2 reaches the block, below the constants above it ([`Self::type_block`]).
     type_const_bounds: HashMap<(TreeId, u32), TypeId>,

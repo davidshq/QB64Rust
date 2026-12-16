@@ -16,12 +16,15 @@ are released together under one version number.
   what `n = n + (1)` stores, with the same types, conversions and errors. The target may be a variable, an
   array element, a record's member or an item of a list or a map; its indexes and keys are evaluated once,
   before the value, so `a(NextSlot%) += 1` calls `NextSlot%` once. A FUNCTION's own name is refused as the
-  target inside that FUNCTION.
+  target inside that FUNCTION; a result named after `RETURNS` is not, the first one too.
 - **Interpolated strings**, behind the new extension `INTERPOLATION`: `$"Hello, {name$}! You have {n} items"`.
   Each expression in braces stands in the text, a string as it is and a number as `_TOSTR$` gives it, with no
   blank before it (`$"{n}"` is `5`, where `STR$(n)` is ` 5`). `{{` and `}}` give a brace and `""` a quote; a
   backslash is plain text. An empty `{}`, an unclosed `{`, a lone `}` and a value that is no number and no
-  string are compile errors. A format in the braces (`{x:0.00}`) is not available yet.
+  string are compile errors. A format in the braces (`{x:0.00}`) is not available yet. The text of each value
+  is taken where it stands, so a FUNCTION in later braces that changes the variable leaves the earlier text as
+  it was, and the string is always a value: passed to a SUB it is a copy, and `BYREF $"{s$}"` is an error. It
+  may be the argument of a built-in statement, as `_PRINTSTRING (1, 1), $"{n}"`.
 - **RETURN with a value, and several results**, behind the new extension `RETURNVALUE`. In a FUNCTION,
   `RETURN value` sets the result and leaves; in a SUB, a bare `RETURN` leaves. A FUNCTION may name several
   results, `FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)`, gives them
@@ -42,6 +45,9 @@ are released together under one version number.
   it. A project that keeps them sets `returnvalue = false` under `[extensions]`. With `PARAMS`, a procedure no
   longer changes its caller's variable through a parameter without `BYREF`; a project that keeps the old
   passing sets `params = false`. The other three break nothing: their forms were errors before.
+- **A module's procedure may take or give a `TYPE` of a module it imports**: `SUB Show (p AS Geom.Pt)`, or
+  `FUNCTION Make (x AS LONG) RETURNS Pt` after `IMPORT Pt FROM Geom`. Such a parameter could be refused as a type
+  "defined below" the SUB, and an exported procedure that named it asked for the type to be exported again.
 
 ## 0.7.0
 

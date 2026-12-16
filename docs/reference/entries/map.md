@@ -54,9 +54,10 @@ changes a member of a record value, in the map itself.
 <!-- src: language/collections "An item is a place"; verification\v85_e4_maps -->
 
 A map is a value, as a list is: `b = a` gives `b` its own copy of every key and value. A map passed to a parameter
-of the same type is passed by reference, and in parentheses as a copy. `SWAP` of two maps of one type swaps their
-contents.
-<!-- src: language/collections "A list and a map are values"; language/collections "A collection as an argument"; verification\v85_e4_maps -->
+of the same type is passed by reference, and in parentheses as a copy. Where the procedure's file has the
+extension `PARAMS` on, it always gets a copy, unless the parameter and the argument are both `BYREF`
+([BYREF](byref.md)). `SWAP` of two maps of one type swaps their contents.
+<!-- src: language/collections "A list and a map are values"; language/collections "A collection as an argument"; verification\v85_e4_maps; verification\v97_c1_collections -->
 
 A key the map does not hold raises error 9, "Subscript out of range", for a read, `Remove`, and an operation or a
 member through it: `index["b"].Add "bee"` adds no key. Under `RESUME NEXT` a read that failed gives 0, an empty

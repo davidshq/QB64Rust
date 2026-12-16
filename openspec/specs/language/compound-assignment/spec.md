@@ -88,6 +88,12 @@ that assignment's error.
 - **THEN** the compile fails at that line, and the message says to add to a variable and assign it to the
   name
 
+#### Scenario: A FUNCTION's first named result
+- **WHEN** a file with `$EXTENSIONS:OPASSIGN, RETURNVALUE` holds
+  `FUNCTION Pair () RETURNS (first AS LONG, second AS LONG)` with the lines `first = 1`, `second = 10`,
+  `first += 1` and `second += 1`, and `a&, b& = Pair()` and `PRINT a&; b&`
+- **THEN** it prints ` 2  11 `: the first result is a variable of the FUNCTION, as the second is
+
 #### Scenario: A constant
 - **WHEN** such a file holds `CONST Limit = 5` and `Limit += 1`
 - **THEN** the compile fails at that line with the error `Limit = Limit + 1` gives

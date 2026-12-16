@@ -1019,6 +1019,9 @@ impl Checker<'_> {
             if let Some(bounds) = item.bounds()
                 && (!bounds.ranges().is_empty() || matches!(by, Declarer::Static | Declarer::Common))
             {
+                // An array may not take the name of a counter known only inside its `FOR` loop, as a variable may not
+                // (spec language/control-flow, "Names a declared FOR counter cannot take").
+                self.after_loop(name_tok, &name)?;
                 self.declare_array(typed, bounds, (name_tok, name, suffix, ty), storage, shared, by, stmt)?;
                 continue;
             }

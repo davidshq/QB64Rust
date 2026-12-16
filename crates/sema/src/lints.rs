@@ -605,7 +605,7 @@ fn rounded_to_integer(e: &Expr) -> Option<&Expr> {
     match how {
         ConvKind::RoundEven => Some(from),
         ConvKind::Truncate => rounded_to_integer(from),
-        ConvKind::Widen | ConvKind::Nearest | ConvKind::Cast => None,
+        ConvKind::Widen | ConvKind::Nearest | ConvKind::Cast | ConvKind::Copy => None,
     }
 }
 

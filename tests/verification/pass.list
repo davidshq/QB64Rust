@@ -4659,10 +4659,13 @@ v94_b1_opassign_targets
 v94_b2_opassign_targets_twin
 v94_c1_opassign_items
 v94_c2_opassign_items_twin
+v94_d1_opassign_first_result
 v95_a1_interp_values
 v95_a2_interp_values_twin
 v95_b1_interp_utf8
 v95_b2_interp_utf8_twin
+v95_c1_interp_copies
+v95_c2_join_order
 v96_a1_return_value
 v96_a2_return_value_twin
 v96_b1_several_results
@@ -4670,6 +4673,7 @@ v96_b2_several_results_twin
 v96_c1_results_items_errors
 v96_d1_event_subs
 v96_d2_event_subs_twin
+v96_e1_imported_types
 v97_a1_copies
 v97_a2_copies_twin
 v97_b1_byref

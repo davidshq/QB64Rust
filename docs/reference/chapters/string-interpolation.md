@@ -30,6 +30,12 @@ PRINT $"{UCASE$(name$)} has {n + 1} next week"
 prints `Ann has 5 items` and `ANN has 6 next week`.
 <!-- src: language/string-interpolation "An interpolated string"; language/string-interpolation "The text of a value in an interpolated string" -->
 
+The text of each value is taken where it stands. If a FUNCTION in a later pair of braces changes a variable that
+an earlier pair showed, the earlier text stays: with `s = "A"`, `$"{s}{Bang$}"` is `A!` even when `Bang$` sets
+`s` to `"B"`. A plain `s + Bang$` reads `s` after the call, as in QB64pe, and gives `B!`. The string is a value,
+never a variable: `Change $"{t$}"` passes a copy, so the SUB cannot change `t$`, and `BYREF $"{t$}"` is an error.
+<!-- src: language/string-interpolation "An interpolated string is a value"; verification\v95_c1_interp_copies; verification\v95_c2_join_order; tests\frontend\interpolation_byref_errors.bas -->
+
 A string with no `$` keeps its braces: `"{n}"` is those three characters, with the extension on too. A `$` that
 ends a name is the name's: in `PRINT a$"x"` the string is a plain one.
 <!-- src: language/string-interpolation "What is not an interpolated string" -->

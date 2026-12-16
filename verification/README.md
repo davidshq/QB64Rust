@@ -1003,7 +1003,8 @@ block, which ends the program.
   With `i% = 1`, `a(i%) += Bump%(i%)` adds to `a(1)` though `Bump%` makes `i%` 2. A recursive FUNCTION in the
   value keeps each call's index. Error 9 in the value or in the index has the statement's `ERL`. In the index,
   the value is not evaluated. `c1`: an item of a list of numbers, of strings and of records, and of a map. Its
-  twin uses arrays.
+  twin uses arrays. `d1` (2026-12-16, with `RETURNVALUE`, no twin): `+=`, `*=` and `-=` on a FUNCTION's first
+  named result, a number and a string, as on its second.
 - `v95*`: interpolated strings, the language extension `INTERPOLATION` (OpenSpec change `string-interpolation`,
   2026-12-14). `a1` and `b1` turn the extension on, so QB64pe rejects them, and each is judged by its
   `diverged\` output. Each has a twin that joins the text with `+` and `_TOSTR$`, which QB64pe records (`a2`,
@@ -1014,7 +1015,11 @@ block, which ends the program.
   comma is left out, as QB64pe's twin would write spaces forever (`DIVERGENCES-QB64PE.md` D-011). The braces
   run left to right, and error 9 in braces has the statement's `ERL`. `b1`: a UTF-8 program
   (`$STRINGS:UTF8`) with text beyond ASCII around the braces and in them; its twin writes those characters with
-  `CHR$`.
+  `CHR$`. `c1` (2026-12-16, no twin): a string in braces is copied where it stands. A later pair of braces
+  whose FUNCTION changes the variable does not change the text already taken, for a variable, an element, a
+  member and `LTRIM$` that gives its argument back. An interpolated string passed to a SUB by reference does
+  not change the variable. A plain `s + Bang$` still reads `s` after the call changes it, as QB64pe does:
+  `c2`, which QB64pe records, prints `B!` for it, `A-!` for `s + "-" + Bang$` and `y|` for an element.
 - `v96*`: `RETURN` with a value and several results, the language extension `RETURNVALUE` (OpenSpec change
   `return-value`, 2026-12-14). `a1`, `b1`, `c1` and `d1` turn the extension on, so QB64pe rejects them, and each
   is judged by its `diverged\` output. `a1`, `b1` and `d1` have twins that QB64pe records (`a2`, `b2`, `d2`),
@@ -1030,7 +1035,9 @@ block, which ends the program.
   passed by reference makes no call and stores 0 in each target, as one result does. Error 9 in a target's
   index skips that target, and `RESUME NEXT` goes on with the next. Error 11 in both of `RETURN`'s values is
   serviced once. Each has the statement's `ERL`. `d1`: a timer, a key and a joystick button handled by a SUB;
-  the timer's SUB leaves by a bare `RETURN`.
+  the timer's SUB leaves by a bare `RETURN`. `e1` (2026-12-16, with `MODULES`, no twin): the module
+  `v96_mod\shapes.bas` exports procedures whose parameter or result has the type of the module it imports,
+  `v96_mod\geom.bas`, named `Geom.Pt` and through a bare import, without exporting the type.
 - `v97*`: copied arguments and `BYREF`, the language extension `PARAMS` (OpenSpec change `parameter-passing`,
   2026-12-15). `a1`, `b1`, `c1`, `d1` and `e1` turn the extension on, so QB64pe rejects them, and each is judged
   by its `diverged\` output. `a1`, `b1`, `d1` and `e1` have twins that QB64pe records (`a2`, `b2`, `d2`,

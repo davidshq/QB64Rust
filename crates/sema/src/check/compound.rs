@@ -93,8 +93,15 @@ impl Checker<'_> {
             return Ok(place);
         }
         let var = self.target(t)?;
+        // A named first result (`RETURNS (first AS LONG, …)`) shares the result variable, but its name reads the
+        // variable on the right of `=`: only the FUNCTION's own name is refused. The name is looked up in the
+        // namespace's table, since a module's FUNCTION is stored as `Module.NAME`; a result never has a
+        // procedure's name.
+        let own_name =
+            |c: &Self, cur| c.procs_by_name.get(&name) == Some(&cur) || c.proc_twins.get(&name) == Some(&cur);
         if let (Storage::Result(p), Some(cur)) = (self.prog.var(var).storage, self.cur)
             && p == cur
+            && own_name(self, cur)
         {
             let shown = show_bytes(self.text(t.span));
             let msg = format!(

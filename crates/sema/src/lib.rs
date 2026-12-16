@@ -1271,6 +1271,11 @@ pub enum ConvKind {
     /// zero (design D2 of `m4-builtins-param-types`). Never folded: a float constant out of the integer's range is
     /// undefined in C++, and the value is the one g++ gives, as in the old compiler.
     Cast,
+    /// A string's value as a temporary string of its own, its text taken where it stands: a string in braces of an
+    /// interpolated string (OpenSpec change `string-interpolation`, design 8). A later part that changes the
+    /// variable does not change the text taken, and it is a value, never the variable itself, so no procedure or
+    /// statement can change the variable through it. From a string of either kind to `STRING`.
+    Copy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

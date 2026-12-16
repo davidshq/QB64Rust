@@ -104,6 +104,22 @@ or an `ENUM` of the module that is not exported. An exported `TYPE` SHALL NOT ha
 - **THEN** the compile fails at `Rec` in the SUB's header with an error that says `Rec` must be exported
   because `Show` is
 
+### Requirement: A parameter or result of an imported module's type
+A SUB or FUNCTION of a module, exported or not, SHALL be able to take a parameter, and a FUNCTION to give a
+result, of a `TYPE` that a module it imports exports: named after that module (`Geom.Pt`) or brought in
+bare (`Pt`). The type SHALL count as defined above the procedure, and the module SHALL NOT have to export it,
+since the module it comes from does.
+
+#### Scenario: A parameter and a result of an imported type
+- **WHEN** module `Geom` exports `TYPE Pt`, module `Shapes` imports `Geom` and exports `SUB Show (p AS Geom.Pt)`
+  and `FUNCTION Make (x AS LONG) RETURNS Geom.Pt`, and a program imports both and holds `DIM p AS Geom.Pt`,
+  `p = Shapes.Make(5)` and `Shapes.Show p`
+- **THEN** it compiles, and `Show` prints the `x` that `Make` set
+
+#### Scenario: A type brought in bare
+- **WHEN** module `Shapes` also holds `IMPORT Pt FROM Geom` and exports `SUB ShowBare (p AS Pt)`
+- **THEN** it compiles, and `Shapes` does not export `Pt`
+
 ### Requirement: An export's list or map type
 The rule of "An export's types are exported too" SHALL cover the item type and the key type of a list or
 a map, at any depth: an exported SUB, FUNCTION, variable or `TYPE` SHALL NOT name a list or map of a `TYPE`

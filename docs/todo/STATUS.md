@@ -20,8 +20,10 @@ two libqb overrun fixes (D-102, D-103). No milestone is open.
 A question left open is put again at the next merge into `main`.
 
 - `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
-  order, and whether to write a study of the typed index (2026-12-12). Rows 1, 2, 3 and 5 are built, and
-  of row 4 the several results and `BYREF`; its default parameters are not.
+  order (2026-12-12). Rows 1, 2, 3 and 5 are built, and of row 4 the several results and `BYREF`; its
+  default parameters are not.
+- `studies\65` §6: whether `next` gets tables and typed indexes, in two steps, and four questions of their
+  form (2026-12-16).
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 

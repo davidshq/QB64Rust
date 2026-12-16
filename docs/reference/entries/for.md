@@ -88,8 +88,8 @@ These are compile errors:
   <!-- src: language/control-flow "FOR loops" -->
 - A number where the variable stands, as `FOR 5 = 1 TO 2`: "expected a variable after `FOR`".
   <!-- src: verification\v75_a2_for_number_variable -->
-- With `DIMINIT`, a declared counter used after its loop: "`i` is the counter of the `FOR` loop of line 2 and is
-  known only inside it". A `SHARED` of a module-level loop's counter in a SUB: "`i` is the counter of the main
+- With `DIMINIT`, a declared counter used after its loop, or its name given to a `DIM` or `REDIM` there, of a
+  variable or an array: "`i` is the counter of the `FOR` loop of line 2 and is known only inside it". A `SHARED` of a module-level loop's counter in a SUB: "`i` is the counter of the main
   module's `FOR` loop of line 2 and is known only inside it". A `FOR` line that declares a name already a variable there, including one in its own
   start, end or step and the counter of a loop around it: "`i` is already a variable here: a `FOR` line declares
   a new name, so drop `AS` to count in it". A `STRING` type, a type suffix, a dot or indexes on the name are

@@ -139,6 +139,10 @@ of the name in a SUB or FUNCTION, where the loop is at module level.
 - **WHEN** such a file holds `FOR i AS INTEGER = 1 TO 3: NEXT` on line 2 and `PRINT i` on line 3
 - **THEN** the compile fails at line 3 with an error that says `i` is known only inside the loop of line 2
 
+#### Scenario: An array of the counter's name after the loop
+- **WHEN** such a file holds `FOR i AS INTEGER = 1 TO 2: NEXT` on line 2 and `DIM i(2) AS INTEGER` on line 3
+- **THEN** the compile fails at line 3 with an error that says `i` is known only inside the loop of line 2
+
 #### Scenario: Loops in two procedures
 - **WHEN** such a file holds a loop `FOR i AS INTEGER = 1 TO 2` at module level that calls a SUB, and the SUB
   holds its own `FOR i AS INTEGER = 1 TO 3` and prints `i`

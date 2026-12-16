@@ -59,7 +59,8 @@ These are compile errors at the line:
 
 - Inside a FUNCTION, its own name as the target (`Total& += 1` in `FUNCTION Total&`). On the right of `=` the name
   calls the FUNCTION, so the long form would call it again. The message says to add to a variable and assign the
-  variable to the name.
+  variable to the name. A result named after `RETURNS` is a variable, not the name, and may be a target, the
+  first too (`first += 1`).
   <!-- src: language/compound-assignment "Where a compound assignment is refused" -->
 - A target that a plain assignment refuses, with that assignment's error: a constant, a whole array `a()`.
   <!-- src: language/compound-assignment "Where a compound assignment is refused" -->

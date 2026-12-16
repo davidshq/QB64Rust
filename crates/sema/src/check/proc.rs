@@ -238,11 +238,14 @@ impl Checker<'_> {
     /// `m4-builtins-param-types`; measured: "Illegal SUB/FUNCTION parameter" for a `TYPE` defined below the header,
     /// at the top level, in the procedure's own body or in a procedure below, for a scalar and an array parameter,
     /// called or not (`verification\v48_x12`, `x25`, `v49_x60`–`x65`); a `DECLARE` line changes nothing (`x64`).
+    /// A type of an imported module is defined before the module that imports it is read (spec
+    /// `language/modules`, "A parameter or result of an imported module's type").
     fn type_above(&mut self, above: Option<usize>, ty: Ty, span: Span) -> R<()> {
         let (Some(above), Ty::User(t)) = (above, ty) else {
             return Ok(());
         };
-        if self.type_order.get(&t).is_some_and(|&k| k >= above) {
+        let here = self.namespaces.current();
+        if self.type_order.get(&t).is_some_and(|&(ns, k)| ns == here && k >= above) {
             let msg = format!(
                 "the `TYPE {}` of a parameter must be defined above its SUB or FUNCTION",
                 self.prog.type_name(ty)

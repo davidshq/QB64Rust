@@ -9,7 +9,8 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
   `RETURNVALUE` and `PARAMS`; see the compiler's changelog). Interpolated strings `$"…{n}…"` are colored as
   strings with the code in braces colored as code, and go to definition and rename reach a name in the braces.
   A counter declared in `FOR i AS INTEGER = 1 TO 3` is a symbol of its own loop. Hover shows a FUNCTION's
-  `RETURNS`, and hover, signature help and completion show `BYREF` on a parameter.
+  `RETURNS`, and hover, signature help and completion show `BYREF` on a parameter. `LIST OF` and `MAP OF`
+  after `RETURNS` are colored as after `AS`.
 
 ## 0.7.0
 

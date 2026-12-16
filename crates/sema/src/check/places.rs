@@ -191,7 +191,7 @@ impl Checker<'_> {
             let marks = self.diags.unsupported_count();
             if let Ok(id) = self.declare_type(b) {
                 self.type_defs.insert(s.key());
-                self.type_order.insert(id, k);
+                self.type_order.insert(id, (self.namespaces.current(), k));
             } else {
                 if self.diags.unsupported_count() > marks {
                     // Pass 2 starts the follow-on rule when it reaches this block (design D10).
@@ -3225,7 +3225,9 @@ fn constant(e: &Expr) -> Option<Num> {
                 }
                 (ConvKind::Widen, Num::Float(f)) => Some(Num::Float(f)),
                 (ConvKind::Nearest, Num::Float(f)) => whole(f).then_some(Num::Float(f)),
-                (ConvKind::RoundEven, Num::Int(_)) | (ConvKind::Truncate, Num::Float(_)) | (ConvKind::Cast, _) => None,
+                (ConvKind::RoundEven, Num::Int(_))
+                | (ConvKind::Truncate, Num::Float(_))
+                | (ConvKind::Cast | ConvKind::Copy, _) => None,
             }
         }
         ExprKind::Address { .. }
