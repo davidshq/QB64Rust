@@ -47,6 +47,12 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   network code and `INPUT`. Nine link into every program: images, fonts, the image functions, the display,
   drawing, file `GET` and `PUT`, text output, files and `SCREEN`. Only `screen-capture.cpp`, with
   `_SCREENCLICK` and `_SCREENPRINT`, stays in `libqb-cpp\` (`TODO.md`).
+- **The window tests of libqb in the VM.** `tests\libqb\whole\icon_window` and `hardware_rendering_window`
+  pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
+  `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge.
+- **Timeouts in the VM during a merge.** `community` (120 s for one program's `-z`) and `libqb-unit` (120 s for
+  a build) time out on programs that take seconds alone, while WSL and the host run beside them. A different set
+  each run. The time limits or the merge's parallel steps need a look.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts, archived 2026-12-11.
   The step `format-rewrites` now also checks the rewrite
@@ -61,23 +67,25 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Numbers at the last full runs
 
-Pull request 41 (2026-12-09): `just merge` at `5b8342d9`, with the whole suites in the suites VM. Three steps
-failed on one timeout each under parallel load, and each program or test passed alone: `v82_q2_locate_modes`,
-the community program `Demo_05_moving_over_fullscreen_animated_background.bas` and `unit_tests::a_timeout`.
+Pull request 42 (2026-12-13): `just merge` at `2c31b99f`, with the whole suites in the suites VM, then again at
+`93e4e69a` for its fixes. The release was made before the second run ended (user, 2026-12-13). Open at the
+release: `community` and `libqb-unit` timed out in the VM under parallel load (three community programs, each of
+which translates in 2 to 6 s alone on the host; the build of the `buffer` test). The window tests
+`icon_window` and `hardware_rendering_window` failed in the VM on their first run there, and were not run again.
 
 | Run | Result |
 |---|---|
-| Tests (nextest), fmt, clippy, doc | 1100 pass (189 skipped), clean |
-| CLI tests that build | 165 pass, 1 timeout that passes alone (in the VM, 1188 s); `format-rewrites` (1 test, on the host) 780 s |
+| Tests (nextest), fmt, clippy, doc | 1144 pass (204 skipped), clean |
+| CLI tests that build | 179 pass (in the VM, 578 s); `format-rewrites` (1 test, on the host) 996 s |
 | Full corpus | 520 pass, 7 known failures, none failing |
 | `slice.list` judged from it / without folding | 500 of 500 / 500 of 500 |
-| Full upstream | 401 pass, 3 known failures (`const/math_funcs` D-031, `noprompt-continue-fatal` D-052, `http/read_example`); `pass.list` 401 of 401 |
-| Full verification | 4603 pass, 57 known failures, none failing; `pass.list` 4593 of 4593 |
+| Full upstream | 401 pass, 3 known failures; `pass.list` 401 of 401 |
+| Full verification | 4657 pass, 55 known failures, none failing; `pass.list` 4647 of 4647 (52 min in the VM) |
 | qbasic / differential / call-site check | 143 of 143 / 65 of 65 / 2650 of 2650 equal |
-| Format corpus / language reference's examples | 1344 of 1344 / 344 of 344 |
-| Community programs | 4143 checked, 3224 pass (pass list 3225); 1 regression, a timeout that passes alone |
-| Built-ins, coverage of Civil War Strategy's scripts, sandbox | pass (375 of 390 built-ins run); 10 of 10; 23 of 23 |
-| Linux: tier 1 / corpus / upstream / verification | 1103 pass (160 ignored) / 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4566 pass, 70 known, 24 skipped |
+| Format corpus / language reference's examples | 1344 of 1344 / 348 of 348 |
+| Community programs | 4143 checked, 3224 and 3222 pass (pass list 3225); timeouts only, each passing alone |
+| Built-ins, sandbox | 376 of 390 built-ins run, `_MOUSEMOVE`'s row removed; pass (programs ended after 337 s) |
+| Linux: corpus / upstream / verification | 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4608 pass, 69 known, 33 skipped, and `v89_d2` known since |
 
 ## Known bugs
 

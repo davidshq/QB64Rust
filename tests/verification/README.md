@@ -98,6 +98,6 @@ Of `pass.list`, 240 differ from QB64pe on purpose and are judged by their `diver
 <!-- /counts:verification-membership -->
 
 <!-- counts:verification-results -->
-Last full run: 2026-12-06, compiler build `92ec35a74eae`, folding on, `--jobs 8`, 23 min. Of 4584 programs: **4526 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 58 known failures (`target\legacy-tests\results-verification.json`).
-`pass.list` judged in it (`--check-list`): **4515 of 4515** pass.
+Last full run: 2026-12-13, compiler build `e9a208cc389d`, folding on, `--jobs 8`, 52 min. Of 4712 programs: **4657 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 55 known failures (`target\legacy-tests\results-verification.json`).
+`pass.list` judged in it (`--check-list`): **4647 of 4647** pass.
 <!-- /counts:verification-results -->

@@ -335,6 +335,8 @@ def main() -> int:
         help="build the tests to count the libqb code they run, and write one record per run to FILE",
     )
     args = parser.parse_args()
+    # A test's output may hold characters the console's code page lacks: print them as `?`, not as a crash.
+    sys.stdout.reconfigure(errors="replace")
     os.chdir(REPO)
     coverage = None
     try:
