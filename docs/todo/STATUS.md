@@ -31,6 +31,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 - **The next merge into `main` is run as `just merge --force`** (OpenSpec change `merge-pass-cache`, task 5.1).
   The pass cache is empty, so it takes about as long as a plain merge, fills the cache and sets the first date of
   an uncached run. The merge after it is the first to use the cache (task 5.2).
+- **After that merge, check the precompiled header** (archived OpenSpec change `qbx-precompiled-header`, task
+  4.1). The merge is its first run with Linux's g++, macOS's clang and the `--debug` builds of `cli`. Then count
+  the folders under `qbx-pch` in the folders of objects; a limit on them is added only if they pile up (its
+  design D5).
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
