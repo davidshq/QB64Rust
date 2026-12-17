@@ -91,6 +91,8 @@ const EXTENSION_WORDS: &[(&str, &str)] = &[
     ("_FROM", "_From"),
     ("_IMPORT", "_Import"),
     ("_MODULE", "_Module"),
+    // OpenSpec change `parameter-passing`, design 6: the mark before a parameter or an argument.
+    ("BYREF", "ByRef"),
 ];
 
 /// The spelling of a keyword word (one word of an `SCase$` literal) by its upper-case form; `None` for a word QB64pe's

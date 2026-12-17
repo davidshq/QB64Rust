@@ -18,7 +18,7 @@ DECLARE LIBRARY
 END DECLARE
 
 ' The number of characters of s.
-FUNCTION Count (s AS STRING) AS LONG
+FUNCTION Count (s AS STRING) RETURNS LONG
     Count = qbr_text_chars&(s, LEN(s))
 END FUNCTION
 
@@ -56,14 +56,14 @@ FUNCTION Char$ (cp AS LONG)
 END FUNCTION
 
 ' The code point of the first character of s; error 5 for an empty string, as ASC.
-FUNCTION Code (s AS STRING) AS LONG
+FUNCTION Code (s AS STRING) RETURNS LONG
     DIM stp AS LONG
     IF LEN(s) = 0 THEN ERROR 5: EXIT FUNCTION
     Code = qbr_text_next&(s, LEN(s), 1, stp)
 END FUNCTION
 
 ' The code points of the characters of s, in order.
-FUNCTION Codes (s AS STRING) AS LIST OF LONG
+FUNCTION Codes (s AS STRING) RETURNS LIST OF LONG
     DIM p AS LONG, stp AS LONG
     p = 1
     DO WHILE p <= LEN(s)
@@ -82,7 +82,7 @@ FUNCTION FromCodes$ (points AS LIST OF LONG)
 END FUNCTION
 
 ' -1 when every byte of s is part of a character, else 0.
-FUNCTION Valid (s AS STRING) AS LONG
+FUNCTION Valid (s AS STRING) RETURNS LONG
     Valid = qbr_text_valid&(s, LEN(s))
 END FUNCTION
 

@@ -15,15 +15,6 @@ How an item is built and removed:
   `DIVERGENCES-QB64PE.md` row, and `v89_d2_uprintstring_cp437` leaves `tests\verification\known.linux.list`.
   It changes a libqb header, so it waited for the release's `just merge` to end.
 
-- **A `$STRINGS` line in an `$IF` branch that is not taken is refused too (user, 2026-12-13, after 0.7.0).**
-  Design D2 of `utf8-strings` refuses a `$STRINGS` line between `$IF` and `$END IF`, but the parser refuses it
-  only in a branch that is taken (`strings_line` in `crates\syntax\src\parser\meta.rs`). In one not taken, such as
-  `$IF LINUX THEN` on Windows, the line gets no error. The program's strings are right all the same: the scan
-  before the parse (`crates\syntax\src\strings.rs`) passes over every `$IF` block. Found by the release's merge,
-  where `tests\frontend\strings_in_if_errors.bas` with `$IF WIN` published nothing on Linux; the test now uses a
-  branch taken everywhere. Refuse the line in every branch, and add a `check-fail` test with a branch not taken.
-  It changes the compiler, and so every pass key, so it waited for the release's `just merge` to end.
-
 - **`check` stops running steps that a change cannot reach (user, 2026-12-13; an OpenSpec change, first after
   0.7.0).** The rerun of the 0.7.0 merge took about an hour where 25 to 30 minutes would have done, for two causes
   in `tools\check`:

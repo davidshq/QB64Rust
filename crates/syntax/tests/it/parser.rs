@@ -1128,3 +1128,494 @@ fn calls_with_parentheses() {
         [false, false, false]
     );
 }
+
+/// The values of the items of each `DIM`, `STATIC` and `SHARED` statement, one entry per item: whether it has a
+/// `DimValue` with an expression; and whether the file parsed with no error.
+fn dim_values(src: &str) -> (Vec<bool>, bool) {
+    use qb64rust_syntax::ast::{DimStmt, SharedStmt, SourceFile, StaticStmt};
+    let program = parse_one(src.as_bytes());
+    let p = program.main();
+    let root = SourceFile::cast(p.root()).unwrap();
+    let mut values = Vec::new();
+    for s in root.statements() {
+        let items: Vec<_> = if let Some(d) = DimStmt::cast(s) {
+            d.items().collect()
+        } else if let Some(d) = StaticStmt::cast(s) {
+            d.items().collect()
+        } else if let Some(d) = SharedStmt::cast(s) {
+            d.items().collect()
+        } else {
+            continue;
+        };
+        values.extend(items.iter().map(|i| i.value().is_some_and(|v| v.expr().is_some())));
+    }
+    (values, !p.diagnostics.has_errors())
+}
+
+/// A `DIM` item with a value where the extension `DIMINIT` is on (design 6 of `declare-with-value`; spec
+/// `language/arrays-and-types`, "A DIM item with a value"). The value is read after every item, `STATIC` too, for
+/// `sema` to refuse there. With the feature off nothing is read the new way, and the line is the old error.
+#[test]
+fn dim_with_value() {
+    let body = "DIM n AS LONG = 5\nDIM m% = 5\nDIM AS LONG a = 1, b = a + 1\nDIM s AS STRING * 4 = \"ab\"\n\
+                DIM SHARED t AS LONG = 1\nDIM u AS LONG\nSTATIC c AS LONG = 0\n";
+    let on = format!("$EXTENSIONS:DIMINIT\n{body}");
+    assert_eq!(
+        dim_values(&on),
+        (vec![true, true, true, true, true, true, false, true], true)
+    );
+    assert!(tree(&on).contains("DimValue"));
+    let (off, ok) = dim_values(body);
+    assert!(off.iter().all(|v| !v), "{off:?}");
+    assert!(!ok);
+    assert!(!tree(body).contains("DimValue"));
+    // A value that does not parse is an error.
+    assert!(!dim_values("$EXTENSIONS:DIMINIT\nDIM n AS LONG = \n").1);
+    // `_ARRAYCOPY` reads its sides as items, but takes no value: `=` stays a syntax error there.
+    let copy = "$EXTENSIONS:DIMINIT\n_ARRAYCOPY a() = 5 TO b()\n";
+    assert!(!dim_values(copy).1);
+    assert!(!tree(copy).contains("DimValue"));
+}
+
+/// Compound assignment where the extension `OPASSIGN` is on (design 3 of `compound-assign`; spec
+/// `language/compound-assignment`): `+=`, `-=` and `*=` after each kind of target, with or without `LET`, keep
+/// both tokens in the `AssignStmt`. The two characters apart, and every form with the feature off, are not
+/// read the new way: with it off the parser asks only for `=`, as before the change. Such a line is then read
+/// as before (a SUB call, for most), and `sema` refuses it (`tests\frontend\opassign_off_errors.bas`).
+#[test]
+fn compound_assignment() {
+    use qb64rust_syntax::ast::{AssignStmt, SourceFile};
+    // Each line alone: the operator of its `AssignStmt` (if it is one), whether it has a target and a value,
+    // and whether the file parses without errors.
+    let parsed = |src: &str| -> (Option<Option<String>>, bool, bool) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let assign = root.statements().filter_map(AssignStmt::cast).last();
+        let op = assign.map(|a| {
+            a.op()
+                .map(|t| src[t.span.start as usize..t.span.end as usize].to_string())
+        });
+        let whole = assign.is_some_and(|a| a.target().is_some() && a.value().is_some());
+        (op, whole, !p.diagnostics.has_errors())
+    };
+    let lines = [
+        ("n += 1", "+"),
+        ("a(i) -= 2", "-"),
+        ("r.count *= 3", "*"),
+        ("names[0] += 1", "+"),
+        ("LET n += 1", "+"),
+        ("a(1).b(2) -= x * 2", "-"),
+        ("t(1).m[0] *= 2", "*"),
+        ("s$ += \"cd\"", "+"),
+    ];
+    for (line, op) in lines {
+        let on = format!("$EXTENSIONS:OPASSIGN, COLLECTIONS\n{line}\n");
+        assert_eq!(parsed(&on), (Some(Some(op.to_string())), true, true), "{line}");
+        tree(&on); // the tree keeps every byte
+        let off = format!("$EXTENSIONS:COLLECTIONS\n{line}\n");
+        assert!(parsed(&off).0.flatten().is_none(), "{line}");
+    }
+    // A plain assignment has no operator, with the feature on too.
+    assert_eq!(parsed("$EXTENSIONS:OPASSIGN\nn = 1\n"), (Some(None), true, true));
+    // The two characters apart are no operator.
+    assert!(parsed("$EXTENSIONS:OPASSIGN\nn + = 1\n").0.flatten().is_none());
+    // In a single-line IF, and after a colon.
+    let src = "$EXTENSIONS:OPASSIGN\nIF x THEN n += 1 ELSE n -= 1\nn = 0: n *= 2\n";
+    assert!(
+        !parse_one(src.as_bytes()).main().diagnostics.has_errors(),
+        "{}",
+        tree(src)
+    );
+}
+
+/// A `FOR` line that declares its counter where `DIMINIT` is on (design 6 of `declare-with-value`; spec
+/// `language/control-flow`, "A FOR line that declares its counter"). The header keeps its start, end and step.
+#[test]
+fn for_with_declared_counter() {
+    use qb64rust_syntax::ast::{ForBlock, SourceFile};
+    type Header = (Option<String>, bool, bool, bool);
+    let headers = |src: &str| -> (Vec<Header>, bool) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let text = |t: qb64rust_syntax::tree::Tok| src[t.span.start as usize..t.span.end as usize].to_string();
+        let found = root
+            .statements()
+            .filter_map(ForBlock::cast)
+            .filter_map(|b| b.header())
+            .map(|h| {
+                let ty = h
+                    .as_clause()
+                    .map(|a| a.type_words().map(text).collect::<Vec<_>>().join(" "));
+                (ty, h.start().is_some(), h.end().is_some(), h.step().is_some())
+            })
+            .collect();
+        (found, !p.diagnostics.has_errors())
+    };
+    let body =
+        "FOR i AS INTEGER = 1 TO 3\nNEXT\nFOR j AS _UNSIGNED LONG = 1 TO 9 STEP 2\nNEXT j\nFOR k = 1 TO 2\nNEXT\n";
+    let on = format!("$EXTENSIONS:DIMINIT\n{body}");
+    assert_eq!(
+        headers(&on),
+        (
+            vec![
+                (Some("INTEGER".to_string()), true, true, false),
+                (Some("_UNSIGNED LONG".to_string()), true, true, true),
+                (None, true, true, false),
+            ],
+            true
+        )
+    );
+    let (off, ok) = headers(body);
+    assert!(off.iter().all(|h| h.0.is_none()), "{off:?}");
+    assert!(!ok);
+}
+
+/// Interpolated strings where `INTERPOLATION` is on (design 7 of `string-interpolation`; spec
+/// `language/string-interpolation`): an `InterpString` with its text tokens and an `InterpHole` per pair of
+/// braces, as an argument, beside `+` and nested in braces.
+#[test]
+fn interpolated_string_tree() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:INTERPOLATION\nPRINT $\"a{ n }b{{c}}\"; LEN($\"{f$(1)}\") + $\"\"\nx$ = $\"{$\"{y}\"}\" + \"z\"\n"
+    ));
+}
+
+/// The parts of an interpolated string in order, and the text a run stands for.
+#[test]
+fn interpolated_string_parts() {
+    use qb64rust_syntax::ast::{Expr, InterpPart, PrintStmt, SourceFile, interp_text_value};
+    let src = "$EXTENSIONS:INTERPOLATION\nPRINT $\"a{n}\"\"b{{{m}}}\"\n";
+    let program = parse_one(src.as_bytes());
+    let p = program.main();
+    assert!(!p.diagnostics.has_errors());
+    let root = SourceFile::cast(p.root()).unwrap();
+    let print = root.statements().find_map(PrintStmt::cast).unwrap();
+    let interp = print
+        .node()
+        .child_nodes()
+        .find_map(|n| match Expr::cast(n) {
+            Some(Expr::Interp(s)) => Some(s),
+            _ => None,
+        })
+        .unwrap();
+    let text = |s: qb64rust_base::Span| &src[s.start as usize..s.end as usize];
+    // The source is ASCII, so each byte of a text piece's value is one character.
+    let ascii = |v: Vec<u8>| v.into_iter().map(char::from).collect::<String>();
+    let parts: Vec<String> = interp
+        .parts()
+        .map(|part| match part {
+            InterpPart::Text(t) => format!("text {}", ascii(interp_text_value(text(t.span).as_bytes()))),
+            InterpPart::Hole(h) => format!("hole {}", text(h.expr().unwrap().node().span())),
+        })
+        .collect();
+    assert_eq!(parts, ["text a", "hole n", "text \"b{", "hole m", "text }"]);
+}
+
+/// The errors of an interpolated string: each message, and where it points (line 2, at the column given).
+#[test]
+fn interpolated_string_errors() {
+    let errors = |line: &str| -> Vec<String> {
+        let src = format!("$EXTENSIONS:INTERPOLATION\n{line}\n");
+        let mut map = SourceMap::new();
+        let file = map.add("t.bas", src.clone().into_bytes());
+        let program = parse_settled(&mut map, file, &mut NoLoader);
+        program
+            .main()
+            .diagnostics
+            .list()
+            .iter()
+            .map(|d| d.render(&map))
+            .collect()
+    };
+    let cases = [
+        ("PRINT $\"a{}b\"", "t.bas:2:10: error: empty braces"),
+        ("PRINT $\"a{n b\"", "t.bas:2:10: error: this `{` is not closed"),
+        (
+            "PRINT $\"a}b\"",
+            "t.bas:2:10: error: a `}` alone in an interpolated string: write `}}`",
+        ),
+        ("PRINT $\"total: {1 + }\"", "t.bas:2:21: error:"),
+        (
+            "PRINT $\"{x:0.00}\"",
+            "t.bas:2:11: error: a format or a width in braces is not available yet",
+        ),
+        (
+            "PRINT $\"{x,10}\"",
+            "t.bas:2:11: error: a format or a width in braces is not available yet",
+        ),
+        ("PRINT $\"{a b}\"", "t.bas:2:12: error: expected `}`"),
+        ("PRINT $\"abc", "error: the interpolated string is not closed"),
+        ("PRINT $\"a{b", "t.bas:2:10: error: this `{` is not closed"),
+    ];
+    for (line, want) in cases {
+        let got = errors(line);
+        assert!(got.len() == 1 && got[0].contains(want), "{line}: {got:?}");
+    }
+    // One error for the statement, and the next statement is read: a `:` in braces does not end it.
+    let got = errors("PRINT $\"{a:b}\": PRINT 1");
+    assert_eq!(got.len(), 1, "{got:?}");
+}
+
+/// With the feature off, `$"…"` is the error a `$` that belongs to no name got before, at the `$` alone, and
+/// the statement ends where it ended before: at the line end, not at a `:` in the string.
+#[test]
+fn interpolated_string_off() {
+    for src in [
+        "PRINT $\"n is {n}\"\n",
+        "PRINT $\"{a:b}\" ; 1\n",
+        "x = 1: PRINT $\"a\": PRINT 2\n",
+    ] {
+        let mut map = SourceMap::new();
+        let file = map.add("t.bas", src.as_bytes().to_vec());
+        let program = parse_settled(&mut map, file, &mut NoLoader);
+        let p = program.main();
+        assert_eq!(print(&p.green, src.as_bytes()), src.as_bytes());
+        let got: Vec<String> = p.diagnostics.list().iter().map(|d| d.render(&map)).collect();
+        assert_eq!(got.len(), 1, "{src}: {got:?}");
+        assert!(
+            got[0].contains(":1:7: error: expected an expression")
+                || got[0].contains(":1:14: error: expected an expression"),
+            "{src}: {got:?}"
+        );
+        assert!(!dump_tree(p.root(), src.as_bytes()).contains("InterpString"));
+    }
+}
+
+/// The tree's dump and the rendered diagnostics of a file, its bytes printed back checked.
+fn dump_and_errors(src: &str) -> (String, Vec<String>) {
+    let mut map = SourceMap::new();
+    let file = map.add("t.bas", src.as_bytes().to_vec());
+    let program = parse_settled(&mut map, file, &mut NoLoader);
+    let p = program.main();
+    assert_eq!(print(&p.green, src.as_bytes()), src.as_bytes(), "round trip");
+    let errors = p.diagnostics.list().iter().map(|d| d.render(&map)).collect();
+    (dump_tree(p.root(), src.as_bytes()), errors)
+}
+
+/// `RETURN` in a SUB, a FUNCTION and the main module, with `RETURNVALUE` on and off (design 6 of `return-value`;
+/// spec `language/procedures`). On, in a procedure, it is a `ProcReturnStmt` holding its values; in the main
+/// module it stays a `ReturnStmt`, which `sema` refuses. Off, nothing new is read: no `ProcReturnStmt`, and
+/// `RETURN 5` is the `ReturnStmt` with a target it was, which `sema` refuses as before.
+#[test]
+fn return_with_values() {
+    use qb64rust_syntax::ast::{ProcDef, ProcReturnStmt, SourceFile};
+    // The value counts of the `ProcReturnStmt`s in the first procedure's body, nested `IF`s included.
+    let counts = |src: &str| -> (Vec<usize>, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let def = root.statements().find_map(ProcDef::cast).unwrap();
+        let mut found = Vec::new();
+        let mut stack: Vec<_> = def.body().collect();
+        while let Some(n) = stack.pop() {
+            if let Some(r) = ProcReturnStmt::cast(n) {
+                found.push(r.values().count());
+            }
+            stack.extend(n.child_nodes());
+        }
+        found.sort_unstable();
+        let errors = p.diagnostics.list().iter().map(|d| d.message.clone()).collect();
+        (found, errors)
+    };
+    let lines: [(&str, &[usize]); 6] = [
+        ("RETURN", &[0]),
+        ("RETURN 5", &[1]),
+        ("RETURN row", &[1]),
+        ("RETURN a + b", &[1]),
+        ("RETURN a, b", &[2]),
+        ("IF x THEN RETURN 1 ELSE RETURN 2", &[1, 1]),
+    ];
+    for word in ["SUB", "FUNCTION"] {
+        for (line, want) in lines {
+            let body = format!("{word} f\n    {line}\nEND {word}\n");
+            let on = format!("$EXTENSIONS:RETURNVALUE\n{body}");
+            assert_eq!(counts(&on), (want.to_vec(), Vec::new()), "{word}: {line}");
+            dump_and_errors(&on);
+            let (dump, _) = dump_and_errors(&body);
+            assert!(!dump.contains("ProcReturnStmt"), "{word}: {line}");
+        }
+    }
+    // Off, `RETURN 5` in a procedure is a `ReturnStmt` with its target, and `RETURN a + b` a syntax error after
+    // the target, as before.
+    let (dump, errors) = dump_and_errors("FUNCTION f\n    RETURN 5\nEND FUNCTION\n");
+    assert!(dump.contains("ReturnStmt") && errors.is_empty(), "{dump}");
+    let (_, errors) = dump_and_errors("FUNCTION f\n    RETURN a + b\nEND FUNCTION\n");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    // In the main module `RETURN` keeps its target, on and off.
+    for line in ["RETURN 100", "RETURN lab"] {
+        for head in ["$EXTENSIONS:RETURNVALUE\n", ""] {
+            let src = format!("{head}{line}\n");
+            let (dump, errors) = dump_and_errors(&src);
+            assert!(dump.contains("ReturnStmt") && !dump.contains("ProcReturnStmt"), "{src}");
+            assert!(errors.is_empty(), "{src}: {errors:?}");
+        }
+    }
+}
+
+/// `RETURNS` in a FUNCTION header, and a list of targets, with `RETURNVALUE` on and off (design 6 of
+/// `return-value`). On, the header holds a `ResultList` and `q, r = f(1)` is a `MultiAssignStmt`. A SUB call,
+/// `PRINT , x` and `LOCATE , 5` are read as before. Off, nothing new is read.
+#[test]
+fn results_and_targets() {
+    use qb64rust_syntax::ast::{MultiAssignStmt, ProcDef, SourceFile};
+    // The header's result count (0 without `RETURNS`, 1 for one type), and the errors.
+    let results = |src: &str| -> (usize, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let header = root
+            .statements()
+            .find_map(ProcDef::cast)
+            .and_then(|d| d.header())
+            .unwrap();
+        let n = header.result_list().map_or(0, |l| match l.single() {
+            Some(_) => 1,
+            None => l.results().count(),
+        });
+        (n, p.diagnostics.list().iter().map(|d| d.message.clone()).collect())
+    };
+    let headers = [
+        ("FUNCTION f RETURNS LONG", 1),
+        ("FUNCTION f (a) RETURNS STRING", 1),
+        ("FUNCTION f (a AS LONG) RETURNS (q AS LONG, r AS LONG)", 2),
+        ("FUNCTION f RETURNS (q AS LONG, w AS STRING, d AS DOUBLE)", 3),
+    ];
+    for (header, want) in headers {
+        let body = format!("{header}\nEND FUNCTION\n");
+        let on = format!("$EXTENSIONS:RETURNVALUE\n{body}");
+        assert_eq!(results(&on), (want, Vec::new()), "{header}");
+        let (dump, errors) = dump_and_errors(&body);
+        assert!(
+            !dump.contains("ResultList") && errors.len() == 1,
+            "{header}: {errors:?}"
+        );
+    }
+    // One type where only `COLLECTIONS` is on; a list needs `RETURNVALUE`.
+    assert_eq!(
+        results("$EXTENSIONS:COLLECTIONS\nFUNCTION f RETURNS LONG\nEND FUNCTION\n"),
+        (1, Vec::new())
+    );
+    let (_, errors) = results("$EXTENSIONS:COLLECTIONS\nFUNCTION f RETURNS (a AS LONG, b AS LONG)\nEND FUNCTION\n");
+    assert!(errors.len() == 1 && errors[0].contains("`RETURNVALUE`"), "{errors:?}");
+    // A result without a name, and a list of one.
+    let (_, errors) = results("$EXTENSIONS:RETURNVALUE\nFUNCTION f RETURNS (LONG, LONG)\nEND FUNCTION\n");
+    assert!(errors.len() == 1 && errors[0].contains("needs a name"), "{errors:?}");
+    let (_, errors) = results("$EXTENSIONS:RETURNVALUE\nFUNCTION f RETURNS (q AS LONG)\nEND FUNCTION\n");
+    assert!(errors.len() == 1 && errors[0].contains("`RETURNS type`"), "{errors:?}");
+    // `returns` is a name elsewhere.
+    let (dump, errors) = dump_and_errors("$EXTENSIONS:RETURNVALUE\nreturns = 1: PRINT returns\n");
+    assert!(errors.is_empty() && dump.contains("AssignStmt"), "{errors:?}");
+
+    // The targets of the statement read as a `MultiAssignStmt`, or `None`.
+    let targets = |src: &str| -> (Option<usize>, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let multi = root.statements().find_map(MultiAssignStmt::cast);
+        let n = multi.map(|m| {
+            assert!(m.value().is_some());
+            m.targets().count()
+        });
+        (n, p.diagnostics.list().iter().map(|d| d.message.clone()).collect())
+    };
+    let lines = [
+        ("q, r = f(1)", Some(2)),
+        ("p.x, v(1) = f(1)", Some(2)),
+        ("a, b, c = f(1)", Some(3)),
+        ("v(1), r = f(1)", None),
+        ("Show a, b", None),
+        ("PRINT , x", None),
+        ("LOCATE , 5", None),
+    ];
+    for (line, want) in lines {
+        let on = format!("$EXTENSIONS:RETURNVALUE\n{line}\n");
+        assert_eq!(targets(&on).0, want, "{line}");
+        let (dump, _) = dump_and_errors(&format!("{line}\n"));
+        assert!(!dump.contains("MultiAssignStmt"), "{line}");
+    }
+    assert_eq!(
+        targets("$EXTENSIONS:RETURNVALUE\nq, r = f(1)\n").1,
+        Vec::<String>::new()
+    );
+}
+
+/// `BYREF` before a parameter and before an argument, with `PARAMS` on and off (design 4 of
+/// `parameter-passing`). On, a header's parameter has the word, and an argument is a `ByRefArg` holding its
+/// expression. Off, nothing new is read: the tree and the errors are those of another name in its place.
+#[test]
+fn byref_markers() {
+    use qb64rust_syntax::ast::{ArgList, ProcDef, SourceFile};
+    // The marks of the first procedure's parameters, the arguments of every `ArgList` with the count marked, and
+    // the errors.
+    let read = |src: &str| -> (Vec<bool>, Vec<(usize, usize)>, Vec<String>) {
+        let program = parse_one(src.as_bytes());
+        let p = program.main();
+        let root = SourceFile::cast(p.root()).unwrap();
+        let params = root
+            .statements()
+            .find_map(ProcDef::cast)
+            .and_then(|d| d.header())
+            .map(|h| h.params().map(|x| x.byref().is_some()).collect())
+            .unwrap_or_default();
+        let mut lists = Vec::new();
+        let mut stack = vec![p.root()];
+        while let Some(n) = stack.pop() {
+            if let Some(l) = ArgList::cast(n) {
+                let given = l.args().iter().filter(|a| a.is_some()).count();
+                lists.push((given, l.byref_args().filter(|b| b.expr().is_some()).count()));
+            }
+            stack.extend(n.child_nodes());
+        }
+        lists.sort_unstable();
+        let errors = p.diagnostics.list().iter().map(|d| d.message.clone()).collect();
+        (params, lists, errors)
+    };
+    // Off, the tree is that of the same text with another name for `BYREF`.
+    let same_as_a_name = |src: &str| {
+        let (dump, errors) = dump_and_errors(src);
+        let (other, other_errors) = dump_and_errors(&src.replace("BYREF", "ZZREF"));
+        assert!(!dump.contains("ByRefArg"), "{src}");
+        assert_eq!(dump, other.replace("ZZREF", "BYREF"), "{src}");
+        assert_eq!(errors.len(), other_errors.len(), "{src}");
+    };
+    let headers: [(&str, &[bool]); 3] = [
+        ("SUB s (BYREF x AS LONG, y)", &[true, false]),
+        ("SUB s (BYREF a() AS LONG)", &[true]),
+        ("FUNCTION f& (n AS LONG, BYREF left AS LONG)", &[false, true]),
+    ];
+    for (header, want) in headers {
+        let word = if header.starts_with("SUB") { "SUB" } else { "FUNCTION" };
+        let body = format!("{header}\nEND {word}\n");
+        let (params, _, errors) = read(&format!("$EXTENSIONS:PARAMS\n{body}"));
+        assert_eq!((params.as_slice(), errors), (want, Vec::new()), "{header}");
+        let (_, _, errors) = read(&body);
+        assert_eq!(errors.len(), 1, "{header}: {errors:?}");
+        same_as_a_name(&body);
+    }
+    // `BYVAL` stays an error in a SUB's header where `PARAMS` is on.
+    let (_, _, errors) = read("$EXTENSIONS:PARAMS\nSUB s (BYVAL x AS LONG)\nEND SUB\n");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    // Each argument list: (arguments given, arguments marked). `s(BYREF n)` is a call with parentheses, which
+    // `CALLPARENS` reads.
+    // A word operator after `byref` makes it a variable: `s byref MOD 2` is one argument, unmarked.
+    let lines: [(&str, &[(usize, usize)]); 11] = [
+        ("s BYREF n, 2", &[(2, 1)]),
+        ("s BYREF 5", &[(1, 1)]),
+        ("s(BYREF n)", &[(1, 1)]),
+        ("CALL s(2, BYREF n)", &[(2, 1)]),
+        ("t = f(BYREF n)", &[(1, 1)]),
+        ("s BYREF a()", &[(0, 0), (1, 1)]),
+        ("s BYREF v(i), BYREF q.x", &[(1, 0), (2, 2)]),
+        ("s byref", &[(1, 0)]),
+        ("s byref MOD 2", &[(1, 0)]),
+        ("s 1, byref AND 3", &[(2, 0)]),
+        ("t = f(byref XOR 1)", &[(1, 0)]),
+    ];
+    for (line, want) in lines {
+        let (_, lists, errors) = read(&format!("$EXTENSIONS:PARAMS, CALLPARENS\n{line}\n"));
+        assert_eq!((lists.as_slice(), errors), (want, Vec::new()), "{line}");
+        same_as_a_name(&format!("{line}\n"));
+    }
+}

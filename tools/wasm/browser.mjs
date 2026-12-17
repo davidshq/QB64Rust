@@ -155,6 +155,20 @@ if (!chrome) {
   process.exit(2);
 }
 
+// A file read that Windows refuses for a moment is tried again for about 6 s. Another process (a virus scanner, on a
+// busy host) may hold a file just written open without sharing it: Node reports EBUSY, EPERM or EACCES. On
+// 2026-12-14 four pages of wasm-slice ended with EBUSY that way, and passed when run again.
+function readRetrying(path) {
+  for (let wait = 50; ; wait *= 2) {
+    try {
+      return readFileSync(path);
+    } catch (e) {
+      if (wait > 3200 || !["EBUSY", "EPERM", "EACCES"].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
+    }
+  }
+}
+
 // What the page's file system gets: every file of the folder but the page's own, and the files the variables name.
 const files = [];
 function collect(dir, prefix) {
@@ -162,7 +176,7 @@ function collect(dir, prefix) {
     const path = join(dir, name);
     const rel = prefix + name;
     if (statSync(path).isDirectory()) collect(path, rel + "/");
-    else if (!served.has(rel)) files.push([rel, readFileSync(path).toString("base64")]);
+    else if (!served.has(rel)) files.push([rel, readRetrying(path).toString("base64")]);
   }
 }
 if (!webFolder) collect(folder, "");
@@ -185,7 +199,7 @@ for (const [name, value] of [...programEnv, ...extraEnv]) {
     const inPage = `qb64rust-env/${name}`;
     let held = null;
     if (existsSync(value) && statSync(value).isFile()) {
-      held = readFileSync(value).toString("base64");
+      held = readRetrying(value).toString("base64");
       files.push([inPage, held]);
     }
     mapped.push([inPage, value, held]);
@@ -376,7 +390,7 @@ async function serve(params, sessionId) {
         requestId: params.requestId,
         responseCode: 200,
         responseHeaders: [...headers, { name: "Content-Type", value: types[extname(name)] || "application/octet-stream" }],
-        body: readFileSync(path).toString("base64"),
+        body: readRetrying(path).toString("base64"),
       },
       sessionId,
     );

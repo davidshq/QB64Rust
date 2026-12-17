@@ -730,6 +730,7 @@ fn val(p: &Program, v: &Expr) -> String {
         }
         ExprKind::Address { word, of } => format!("{word:?} {}:{}", place_text(p, of), ty(p, v.ty)),
         ExprKind::ArrayBytes(array) => format!("ArrayBytes {}:{}", var(p, *array), ty(p, v.ty)),
+        ExprKind::Allocated(array) => format!("Allocated {}:{}", var(p, *array), ty(p, v.ty)),
         ExprKind::MemOf { of, element, .. } => {
             let word = if *element { "MemElement" } else { "Mem" };
             format!("{word} {}:{}", reference_text(p, of), ty(p, v.ty))

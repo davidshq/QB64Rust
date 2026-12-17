@@ -258,6 +258,12 @@ its bugs come from a compiler without a parse tree, and its runtime keeps per-im
 Using QBJS itself as the playground is the same option with no work: it exists today. The visitor would be
 writing QBJS's dialect, not QB64pe's.
 
+qbjc (`jichu4n/qbjc`, TypeScript, Apache-2.0) is a second working example, for QBasic and QuickBASIC rather
+than QB64. Its playground at qbjc.dev has a Monaco editor, compiles in the page, and runs the program in
+xterm.js, a terminal emulator. It has no graphics, sound, file I/O or `ON ERROR`; its README says it runs just
+enough for `NIBBLES.BAS`. Its Monaco highlighter is a package of its own, `monaco-qb`, on npm. Read on
+2026-12-16 from its README and file list.
+
 What QBJS shows that any of the options should take:
 
 - **People want it.** QBJS is the QB64 community's playground, and QB64pe's IDE has a "QBJS Web Build" dialog
@@ -451,4 +457,6 @@ Questions 3 to 5 matter only if option A is among those chosen.
   a search result's summary).
 - QBJS: the fork `..\qbjs` at `266df99`, read 2026-12-04: `index.html` (the share dialog), `qbjs-ide.js`
   (`_shareProgram`).
+- qbjc: <https://github.com/jichu4n/qbjc>, its `README.md` and `monaco-qb\README.md`, read through `gh api`
+  on 2026-12-16. The playground itself was not opened.
 - This repo: `crates\ir\src\lib.rs`, `tests\wasm\README.md`, `tools\wasm\README.md`, `studies\51`, `SOMEDAY.md`.

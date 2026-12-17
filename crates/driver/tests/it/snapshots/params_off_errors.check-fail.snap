@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+params_off_errors.bas:6:12: error: cannot read the arguments of `Bump`; expected expressions separated by `,`
+params_off_errors.bas:8:17: error: expected `,` or `)`

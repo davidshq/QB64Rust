@@ -343,7 +343,7 @@ STEPS: tuple[Step, ...] = (
     # tests of tests/libqb/whole/, built by the compiler against the whole libqb. About 20 s on the host; it runs
     # when libqb, the compiler or the tests change. The loopback checks of whole/network listen, so they run only
     # in the VM: in `just full` and `just merge`, or with --where vm. The documents of tests/libqb/ are no input:
-    # the coverage steps write two of them. unit_tests.py imports libqb_lcov.py.
+    # the coverage steps write two of them. unit_tests.py imports libqb_lcov.py and mesa_dlls.py.
     Step(
         "libqb-unit",
         QUICK,
@@ -356,6 +356,7 @@ STEPS: tuple[Step, ...] = (
             "tools/libqb/unit_tests.py",
             "tools/coverage/libqb_lcov.py",
             "tools/legacy_tests/press_any_key.py",
+            "tools/legacy_tests/mesa_dlls.py",
         ),
         needs=("build",),
         external=("toolchain",),

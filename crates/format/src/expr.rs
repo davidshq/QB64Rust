@@ -31,7 +31,12 @@ impl Fmt<'_> {
             .tokens()
             .into_iter()
             .filter(|t| !t.kind.is_trivia() && t.kind != Newline)
-            .map(|t| (self.tok(t).to_ascii_uppercase(), t.span.start))
+            .map(|t| match t.kind {
+                // The pieces of an interpolated string stand between the operators on either side, so no rule
+                // reads across them (its text may be `+` or `-`).
+                InterpStart | InterpText | InterpEnd | LBrace | RBrace => (vec![0], t.span.start),
+                _ => (self.tok(t).to_ascii_uppercase(), t.span.start),
+            })
             .collect();
         let mut drops = HashSet::new();
         let is = |e: &(Vec<u8>, u32), w: &[u8]| e.0 == w;
@@ -121,6 +126,13 @@ impl Fmt<'_> {
                     }
                 }
             }
+            // `BYREF n` (design 6 of `parameter-passing`): the mark in the keyword style, one blank, the argument.
+            ByRefArg => {
+                l.text(&self.kw("BYREF")).sp();
+                for c in n.child_nodes() {
+                    self.expr_into(c, l, drops);
+                }
+            }
             TypeArg => {
                 let words: Vec<&[u8]> = n.child_tokens().map(|t| self.tok(t)).collect();
                 l.text(&self.kw2(&words.join(&b'\r')));
@@ -149,6 +161,33 @@ impl Fmt<'_> {
                         }
                         Element::Token(_) => {}
                         Element::Node(c) => self.expr_into(c, l, drops),
+                    }
+                }
+            }
+            // `$"…{expr}…"` (design 9 of `string-interpolation`): the string's own tokens as written, with nothing
+            // added between them, and each expression in braces laid out as code with no blank after `{` or before
+            // `}`. The braces stand inside the string's quotes, where the line's separators are kept as they are, so
+            // each one's layout is made final text here.
+            InterpString => {
+                for c in n.children() {
+                    match c {
+                        Element::Token(t) if t.kind.is_trivia() => {}
+                        Element::Token(t) => {
+                            l.text(self.tok(t));
+                        }
+                        Element::Node(hole) => {
+                            let mut inner = Lay::new();
+                            for h in hole.children() {
+                                match h {
+                                    Element::Token(t) if t.kind.is_trivia() => {}
+                                    Element::Token(t) => {
+                                        inner.text(self.tok(t));
+                                    }
+                                    Element::Node(e) => self.expr_into(e, &mut inner, drops),
+                                }
+                            }
+                            l.text(&final_text(&inner));
+                        }
                     }
                 }
             }
@@ -256,6 +295,14 @@ pub fn number(text: &[u8]) -> Vec<u8> {
         return digits.to_vec();
     }
     text.to_ascii_uppercase()
+}
+
+/// A layout as the line shows it: each `sp` a space and each `sp2` nothing.
+fn final_text(l: &Lay) -> Vec<u8> {
+    l.0.iter()
+        .filter(|&&c| c != crate::apply::SP2)
+        .map(|&c| if c == crate::apply::SP { b' ' } else { c })
+        .collect()
 }
 
 /// `isoperator` (`qb64pe.bas` 24518) of an element in capitals.

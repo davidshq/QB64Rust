@@ -506,6 +506,59 @@ fn symbols_kept_apart() {
     c.shutdown();
 }
 
+/// A variable declared with its value, and two loops that declare a counter of the same name and type (OpenSpec
+/// change `declare-with-value`): each counter is its own symbol, so its definition, references and rename stay in
+/// its loop.
+#[test]
+fn declared_counters_kept_apart() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:DIMINIT\nDIM n AS LONG = 5\nFOR i AS INTEGER = 1 TO n\n    PRINT i\nNEXT\nFOR i AS INTEGER = 2 TO 3\n    PRINT i\nNEXT\n";
+    c.open(&f, text);
+    assert_eq!(c.definition(&f, text, "n\n", 0), Some(p("p.bas", 1, 4)));
+    let n = c.hover(&f, text, "n AS", 0).unwrap();
+    assert!(n.contains("n AS LONG"), "{n}");
+    assert_eq!(c.definition(&f, text, "i\n", 0), Some(p("p.bas", 2, 4)));
+    assert_eq!(c.definition(&f, text, "i\n", 1), Some(p("p.bas", 5, 4)));
+    let i = c.hover(&f, text, "i\n", 1).unwrap();
+    assert!(i.contains("i AS INTEGER"), "{i}");
+    let refs = c.references(&f, text, "i\n", 1, true);
+    assert_eq!(refs, [p("p.bas", 5, 4), p("p.bas", 6, 10)], "{refs:?}");
+    let edits = c.rename(&f, text, "i\n", 0, "army").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.contains("FOR army AS INTEGER = 1 TO n\n    PRINT army\n") && renamed.contains("FOR i AS INTEGER = 2"),
+        "{renamed}"
+    );
+    c.shutdown();
+}
+
+/// A name in the braces of an interpolated string (OpenSpec change `string-interpolation`): its definition, its
+/// references and a rename reach it as they reach the same name outside the string.
+#[test]
+fn name_in_an_interpolated_string() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:INTERPOLATION\ncount = 3\nPRINT $\"{count} items, {count * 2} \"\"{{count}}\"\"\"\n";
+    c.open(&f, text);
+    assert_eq!(c.definition(&f, text, "count}", 0), Some(p("p.bas", 1, 0)));
+    let refs = c.references(&f, text, "count", 0, true);
+    assert_eq!(
+        refs,
+        [p("p.bas", 1, 0), p("p.bas", 2, 9), p("p.bas", 2, 24)],
+        "{refs:?}"
+    );
+    let edits = c.rename(&f, text, "count}", 0, "total").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.ends_with("PRINT $\"{total} items, {total * 2} \"\"{{count}}\"\"\"\n"),
+        "{renamed}"
+    );
+    c.shutdown();
+}
+
 /// "A FUNCTION and its result": the references of a FUNCTION, from its call or its result, are the header, the
 /// assignment and the call, as a rename edits them.
 #[test]
@@ -856,7 +909,7 @@ fn enum_scenarios() {
                 ENUM Side\n    None\n    Union\nEND ENUM\nDIM s AS Side, n AS LONG, x AS Level\nDIM cash(Side) AS LONG\n\
                 x = Level.Low\ns = Side.Union\ns = Side(n)\nIF ENUMVALID(Side, n) THEN PRINT\n\
                 FOR EACH s IN Side: NEXT\nSELECT CASE s\n    CASE Side.None\n    CASE ELSE\nEND SELECT\n\
-                SUB Total (a(Side) AS LONG)\nEND SUB\nFUNCTION Other (y AS Side) AS Side\n    Other = y\nEND FUNCTION\n";
+                SUB Total (a(Side) AS LONG)\nEND SUB\nFUNCTION Other (y AS Side) RETURNS Side\n    Other = y\nEND FUNCTION\n";
     c.open(&f, text);
     // "Hover on a member" (here `Top = 32`) and on an enum.
     let top = c.hover(&f, text, "Top", 0).unwrap();
@@ -895,7 +948,7 @@ fn enum_scenarios() {
         "{renamed}"
     );
     assert!(
-        renamed.contains("FUNCTION Other (y AS Army) AS Army") && renamed.contains("s = Army.Union"),
+        renamed.contains("FUNCTION Other (y AS Army) RETURNS Army") && renamed.contains("s = Army.Union"),
         "{renamed}"
     );
     // The outline: each enum with its members.
@@ -1504,4 +1557,106 @@ fn collection_features() {
     let items = c.complete(&g, plain, "LONG", 0, 0);
     assert!(!items.iter().any(|(l, _)| l == "LIST OF" || l == "MAP OF"), "{items:?}");
     c.shutdown();
+}
+
+/// A FUNCTION with several results in the editor (OpenSpec change `return-value`, task 3.5): the hover shows its
+/// results by name after `RETURNS`, not as parameters; a FUNCTION with one result written with `RETURNS` shows
+/// that word; signature help in a call gives the written parameters only.
+#[test]
+fn results_in_hover_and_signature_help() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:RETURNVALUE\nq& = 0: r& = 0\nq&, r& = DivMod(17, 5)\nPRINT Twice(q&)\n\
+                FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)\n    \
+                RETURN a \\ b, a MOD b\nEND FUNCTION\nFUNCTION Twice (n AS LONG) RETURNS LONG\n    \
+                RETURN n * 2\nEND FUNCTION\n";
+    c.open(&f, text);
+    let h = c.hover(&f, text, "DivMod(17", 0).expect("a hover on the call");
+    assert_eq!(
+        h,
+        "```qb64\nFUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)\n```"
+    );
+    let h = c.hover(&f, text, "Twice(q", 0).expect("a hover on the call");
+    assert_eq!(h, "```qb64\nFUNCTION Twice (n AS LONG) RETURNS LONG\n```");
+    let (line, character) = position(text, "17, 5", 0, 4);
+    let params =
+        json!({ "textDocument": { "uri": from_path(&f) }, "position": { "line": line, "character": character } });
+    // Signature help answers at once from the last parse: the outline waits for it.
+    c.request(
+        "textDocument/documentSymbol",
+        json!({ "textDocument": { "uri": from_path(&f) } }),
+    );
+    let help = c.request("textDocument/signatureHelp", params).response_result.unwrap();
+    let label = help["signatures"][0]["label"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{help}"));
+    assert!(
+        label.starts_with("FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS ("),
+        "{help}"
+    );
+    assert_eq!(
+        help["signatures"][0]["parameters"].as_array().unwrap().len(),
+        2,
+        "{help}"
+    );
+    assert_eq!(help["activeParameter"], 1, "{help}");
+    c.shutdown();
+}
+
+/// `BYREF` in the editor (OpenSpec change `parameter-passing`, task 4.2): the hover of a SUB shows each parameter
+/// with its mark and a copied one by its own name, and the copy inside the SUB is its parameter; signature help
+/// shows the header with the mark; completion offers `BYREF` first for an argument whose parameter has it, not
+/// for one whose parameter has none, and not in a file with `PARAMS` off.
+#[test]
+fn byref_in_hover_signature_help_and_completion() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:PARAMS\nDIM n AS LONG, t AS STRING\nBump BYREF n, t\nBump BYREF n, t\n\
+                SUB Bump (BYREF k AS LONG, s AS STRING)\n    k = k + 1\n    s = \"x\"\nEND SUB\n";
+    c.open(&f, text);
+    let h = c.hover(&f, text, "Bump BYREF", 0).expect("a hover on the call");
+    assert_eq!(h, "```qb64\nSUB Bump (BYREF k AS LONG, s AS STRING)\n```");
+    let h = c.hover(&f, text, "s = ", 0).expect("a hover on the copy");
+    assert!(h.ends_with("Parameter of `SUB Bump`."), "{h}");
+    let (line, character) = position(text, "BYREF n, t", 1, 0);
+    let params =
+        json!({ "textDocument": { "uri": from_path(&f) }, "position": { "line": line, "character": character } });
+    c.request(
+        "textDocument/documentSymbol",
+        json!({ "textDocument": { "uri": from_path(&f) } }),
+    );
+    let help = c.request("textDocument/signatureHelp", params).response_result.unwrap();
+    assert_eq!(
+        help["signatures"][0]["label"].as_str(),
+        Some("SUB Bump (BYREF k AS LONG, s AS STRING)"),
+        "{help}"
+    );
+    let items = c.complete(&f, text, "BYREF n, t", 1, 0);
+    assert_eq!(items[0], ("BYREF".to_string(), KEYWORD), "{items:?}");
+    let items = c.complete(&f, text, "t\nSUB", 0, 0);
+    assert!(
+        !items.iter().any(|(l, _)| l == "BYREF"),
+        "the second parameter has no mark: {items:?}"
+    );
+    // A file with the extension off writes no `BYREF`, so none is offered there.
+    let g = dir.path().join("q.bas");
+    let text = "DIM n AS LONG\nBump n\nSUB Bump (k AS LONG)\nEND SUB\n";
+    c.open(&g, text);
+    assert!(c.hover(&g, text, "Bump n", 0).is_some());
+    let items = c.complete(&g, text, "n\nSUB", 0, 0);
+    assert!(!items.iter().any(|(l, _)| l == "BYREF"), "{items:?}");
+    c.shutdown();
+}
+
+/// The index of a FUNCTION whose second result fails (two results of one name, no parameters) builds: its hover
+/// claims no more hidden results than the FUNCTION has parameters (OpenSpec change `return-value`).
+#[test]
+fn index_of_failed_results() {
+    let name = "returnvalue_header_errors.bas";
+    let bytes = std::fs::read(repo().join("tests/frontend").join(name)).unwrap();
+    let fe = frontend(name, bytes);
+    let index = hover::symbol_index(&fe.map, &fe.program, &fe.diagnostics);
+    assert!(index.dump(&fe.map).contains("FUNCTION Dup"));
 }

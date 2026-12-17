@@ -17,6 +17,11 @@ impl Checker<'_> {
         let span = node.span();
         let ev = self.need(s.event(), span)?;
         let word = self.word(ev);
+        if s.handler_words().first().is_some_and(|&g| self.word(g) == "GOSUB") {
+            // Spec `language/events`, "Event handlers where RETURNVALUE is on".
+            let what = format!("`ON {word}(…) GOSUB label`, the handler as a label,");
+            self.gosub_off(span, &what)?;
+        }
         match word.as_str() {
             "TIMER" | "KEY" => {}
             // With libqb's device-input part, set before the operands are read (`qb64pe.bas` 7535).

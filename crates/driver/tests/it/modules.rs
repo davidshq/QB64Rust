@@ -535,3 +535,108 @@ fn the_group_turns_modules_on() {
     assert_eq!(messages(&fe), Vec::<String>::new());
     assert_eq!(modules(&fe).len(), 1);
 }
+
+/// Procedures and calls in files with different settings (spec `language/procedures`, "Procedures and calls in
+/// files with different settings" and "A call from a file where PARAMS is off"; OpenSpec change
+/// `parameter-passing`, design 8): the file that defines a procedure decides how it takes its arguments. Each
+/// argument of the main file's calls is "ref" (the procedure works on the caller's variable), "copy" or "array".
+#[test]
+fn params_on_and_off_across_files() {
+    use qb64rust_sema::{Arg, StmtKind};
+    let passes = |fe: &Frontend| -> Vec<Vec<&'static str>> {
+        let calls = fe.program.stmts.iter().filter_map(|s| match &s.kind {
+            StmtKind::Call { args, .. } => Some(args),
+            _ => None,
+        });
+        calls
+            .map(|args| {
+                args.iter()
+                    .map(|a| match a {
+                        Arg::Ref(_) => "ref",
+                        Arg::Temp(..) => "copy",
+                        Arg::Array(_) => "array",
+                        _ => "other",
+                    })
+                    .collect()
+            })
+            .collect()
+    };
+    let d = tempfile::tempdir().unwrap();
+    let (words, main) = (d.path().join("words.bas"), d.path().join("main.bas"));
+    // "An old procedure called from a new file": it changes `n&`, as it always did.
+    write(
+        &words,
+        "$EXTENSIONS:MODULES\nMODULE Words\nEXPORT Bump\nSUB Bump (x AS LONG)\n    x = x + 1\nEND SUB\n",
+    );
+    write(
+        &main,
+        "$EXTENSIONS:MODULES, PARAMS\nIMPORT Words\nn& = 1\nWords.Bump n&\nPRINT n&\n",
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+    assert_eq!(passes(&fe), [["ref"]]);
+    // "A new procedure called from an old file": `Show` takes a copy, `Bump` and `Fill` the caller's variable,
+    // with a plain argument.
+    write(
+        &words,
+        "$EXTENSIONS:MODULES, PARAMS\nMODULE Words\nEXPORT Bump, Show, Fill\nSUB Bump (BYREF x AS LONG)\n    x = x + \
+         1\nEND SUB\nSUB Show (x AS LONG)\n    x = x + 1\nEND SUB\nSUB Fill (BYREF a() AS LONG)\n    a(1) = 7\nEND SUB\n",
+    );
+    write(
+        &main,
+        "$EXTENSIONS:MODULES\nIMPORT Words\nn& = 1\nWords.Show n&\nWords.Bump n&\nDIM v&(1 TO 3)\nWords.Fill v&()\n",
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+    assert_eq!(passes(&fe), [["copy"], ["ref"], ["array"]]);
+    // "An expression from an old file".
+    write(&main, "$EXTENSIONS:MODULES\nIMPORT Words\nWords.Bump n& + 1\n");
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        ["a `BYREF` argument is a variable, an array element, a member or a whole array: `n& + 1` is none"]
+    );
+    // A new file writes `BYREF` where the header has it, also for another file's procedure.
+    write(
+        &main,
+        "$EXTENSIONS:MODULES, PARAMS\nIMPORT Words\nWords.Bump BYREF n&\nWords.Bump n&\n",
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        ["the parameter `x` is `BYREF`: write `BYREF n&` to let the procedure change it"]
+    );
+}
+
+/// A module's FUNCTION with several results (OpenSpec change `return-value`): the main file takes both with
+/// `q&, r& = Words.DivMod(17, 5)`, and a call that takes one value is refused there too.
+#[test]
+fn a_module_function_with_two_results() {
+    let d = tempfile::tempdir().unwrap();
+    let on = "$EXTENSIONS:MODULES, RETURNVALUE\n";
+    write(
+        &d.path().join("words.bas"),
+        &format!(
+            "{on}MODULE Words\nEXPORT DivMod\nFUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, \
+             remainder AS LONG)\n    RETURN a \\ b, a MOD b\nEND FUNCTION\n"
+        ),
+    );
+    write(
+        &d.path().join("main.bas"),
+        &format!("{on}IMPORT Words\nq&, r& = Words.DivMod(17, 5)\nPRINT q&; r&\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+    write(
+        &d.path().join("main.bas"),
+        &format!("{on}IMPORT Words\nPRINT Words.DivMod(17, 5)\n"),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        [
+            "`Words.DivMod` returns 2 values, so only a statement that takes them may call it, as `a, b = \
+             Words.DivMod(…)`"
+        ]
+    );
+}

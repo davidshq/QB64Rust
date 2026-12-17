@@ -32,7 +32,7 @@ SYSTEM
 ' Loads file f into game and says what came of it.
 SUB TryLoad (f AS STRING)
     DIM game AS SavedGame
-    IF LoadGame(f, game) THEN
+    IF LoadGame(f, BYREF game) THEN
         PRINT f; ": loaded, maze"; game.maze; "with"; game.moves; "moves"
     ELSE
         PRINT f; ": not loaded, a new game starts"
@@ -41,7 +41,7 @@ END SUB
 
 ' Reads file f into game. Gives true when it did, and false, with game left as it was, when the file is missing,
 ' too short, or of another version.
-FUNCTION LoadGame (f AS STRING, game AS SavedGame) AS LONG
+FUNCTION LoadGame (f AS STRING, BYREF game AS SavedGame) RETURNS LONG
     DIM h AS LONG
     DIM version AS LONG
     IF NOT _FILEEXISTS(f) THEN EXIT FUNCTION

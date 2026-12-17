@@ -1,0 +1,17 @@
+ 101  102  103  104  105  106  107  108 
+ 1  2  3  4  5  6  7  8 
+ 3  5  7  10 
+ 1.5  2.5  3.5  9 
+ 21  31  20  30 
+ABC! FIXED! ANN! abc|fixed|ann
+ 6 abc|
+ 99 changed|FOUR-7 ONE
+ 30 rec|four 7 one
+ 99 changed|FOUR-7 ONE
+ 5 elem
+ 20  10 drowword
+ 0  1  2  3  4 
+abc+ 1 
+abc+ 2 
+abc
+exit=0

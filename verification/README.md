@@ -983,6 +983,77 @@ block, which ends the program.
   `_MOUSEINPUT` stay 0. `a4`: `_UPTIME` is under 60 at start, and grows by 0.4 to 2 over `_DELAY 0.5`. `a5`: 100
   waits of `_DELAY 0.001` take under 0.6 seconds, as QB64pe's start-up sets the Windows timer to 1 ms. `a6`: the
   thread's DPI awareness is 2, per-monitor, in its version 2. `a5` and `a6` are Windows only.
+- `v93*`: declarations with a value, the language extension `DIMINIT` (OpenSpec change `declare-with-value`,
+  2026-12-13). `a1`, `a3` and `b1` turn the extension on, so QB64pe rejects them, and each is judged by its
+  `diverged\` output. Each has a twin in plain QB64 that QB64pe records (`a2`, `a4`, `b2`), and the two give the
+  same output. `a1`: `DIM i AS INTEGER = 2.7` is 3. A fixed-length string of 4 is cut to `xyz1` or padded to
+  `ab  `. A record is copied, and an item reads the item before it on the same line. `DIM SHARED` gives its
+  value to a SUB. A `DIM` in a loop assigns its value on each pass (11 21 31). Error 9 in a value has the
+  `DIM`'s line number as `ERL`, and the variable stays 0. `a3`: the value of an enum and of a list. `b1`:
+  counters of `INTEGER`, `DOUBLE`, `_BYTE` and `_UNSIGNED LONG`, with `STEP`, three loops of `i`, nested loops,
+  and a SUB whose loop of `i` leaves the module's loop of `i` as it was, all under `OPTION _EXPLICIT`.
+- `v94*`: compound assignment, the language extension `OPASSIGN` (OpenSpec change `compound-assign`,
+  2026-12-14). `a1`, `b1` and `c1` turn the extension on, so QB64pe rejects them, and each is judged by its
+  `diverged\` output. Each has a twin in the long form, `t = t + (v)`, that QB64pe records (`a2`, `b2`, `c2`),
+  and the two give the same output. `a1`: each operator on `_BYTE`, `_UNSIGNED _BYTE`, `INTEGER`, `LONG`,
+  `_INTEGER64`, `_UNSIGNED LONG`, `_BIT * 3`, `SINGLE`, `DOUBLE` and `_FLOAT`. A sum wraps as the long form's
+  store wraps (127 + 1 is -128). `INTEGER` 3 `*= 1.5` is 4 and 5 `*= 1.5` is 8. `+=` joins strings, and a
+  `STRING * 4` is cut to `ab  `. `b1`: an element, a member, a member array's element, a record element's
+  member and two dimensions. A FUNCTION in the index is called once, and the indexes come before the value.
+  With `i% = 1`, `a(i%) += Bump%(i%)` adds to `a(1)` though `Bump%` makes `i%` 2. A recursive FUNCTION in the
+  value keeps each call's index. Error 9 in the value or in the index has the statement's `ERL`. In the index,
+  the value is not evaluated. `c1`: an item of a list of numbers, of strings and of records, and of a map. Its
+  twin uses arrays. `d1` (2026-12-16, with `RETURNVALUE`, no twin): `+=`, `*=` and `-=` on a FUNCTION's first
+  named result, a number and a string, as on its second.
+- `v95*`: interpolated strings, the language extension `INTERPOLATION` (OpenSpec change `string-interpolation`,
+  2026-12-14). `a1` and `b1` turn the extension on, so QB64pe rejects them, and each is judged by its
+  `diverged\` output. Each has a twin that joins the text with `+` and `_TOSTR$`, which QB64pe records (`a2`,
+  `b2`), and the two give the same output. `a1`: each integer type, `SINGLE` 0.5 as `0.5`, `DOUBLE` `1D-08`,
+  and a `_FLOAT` set from `0.1##` (`0.1`) and from `0.1#` (`0.1000000000000000056`). A string and a
+  `STRING * 4` stand as they are. Calls, operators and string literals in braces; `{{` and `}}`; `""` and a
+  backslash; no braces and an empty string; as an argument, beside `+`, and as `PRINT` items with `;`. A
+  comma is left out, as QB64pe's twin would write spaces forever (`DIVERGENCES-QB64PE.md` D-011). The braces
+  run left to right, and error 9 in braces has the statement's `ERL`. `b1`: a UTF-8 program
+  (`$STRINGS:UTF8`) with text beyond ASCII around the braces and in them; its twin writes those characters with
+  `CHR$`. `c1` (2026-12-16, no twin): a string in braces is copied where it stands. A later pair of braces
+  whose FUNCTION changes the variable does not change the text already taken, for a variable, an element, a
+  member and `LTRIM$` that gives its argument back. An interpolated string passed to a SUB by reference does
+  not change the variable. A plain `s + Bang$` still reads `s` after the call changes it, as QB64pe does:
+  `c2`, which QB64pe records, prints `B!` for it, `A-!` for `s + "-" + Bang$` and `y|` for an element.
+- `v96*`: `RETURN` with a value and several results, the language extension `RETURNVALUE` (OpenSpec change
+  `return-value`, 2026-12-14). `a1`, `b1`, `c1` and `d1` turn the extension on, so QB64pe rejects them, and each
+  is judged by its `diverged\` output. `a1`, `b1` and `d1` have twins that QB64pe records (`a2`, `b2`, `d2`),
+  and each pair prints the same. `a1`: one result of each type, converted as an assignment converts (`_BYTE`
+  100.5 is 100 and 300 is 44, `STRING * 3` cut and padded); `RETURN` in a `FOR` and a `DO` loop, in a
+  `SELECT CASE` and in a single-line `IF`, before `ELSE` too; two FUNCTIONs that call themselves; the name and
+  `EXIT FUNCTION` beside `RETURN`; a bare `RETURN` in a SUB. Its twin writes `name = value: EXIT FUNCTION` and
+  `EXIT SUB`. `b1`: two results, and three of mixed types; a record and a string as results; results set by
+  name, and `EXIT FUNCTION` that leaves the second at 0; `RETURN second, first` and `m, n = Swap(m, n)`;
+  targets that are a member, an element and an element's member. The order is the arguments, the call, the
+  values, then the targets' indexes. Its twin is a SUB whose last parameters take the results. `c1`, with
+  `COLLECTIONS`: a list as a result, and an item of a list and of a map as targets. Error 9 in an argument
+  passed by reference makes no call and stores 0 in each target, as one result does. Error 9 in a target's
+  index skips that target, and `RESUME NEXT` goes on with the next. Error 11 in both of `RETURN`'s values is
+  serviced once. Each has the statement's `ERL`. `d1`: a timer, a key and a joystick button handled by a SUB;
+  the timer's SUB leaves by a bare `RETURN`. `e1` (2026-12-16, with `MODULES`, no twin): the module
+  `v96_mod\shapes.bas` exports procedures whose parameter or result has the type of the module it imports,
+  `v96_mod\geom.bas`, named `Geom.Pt` and through a bare import, without exporting the type.
+- `v97*`: copied arguments and `BYREF`, the language extension `PARAMS` (OpenSpec change `parameter-passing`,
+  2026-12-15). `a1`, `b1`, `c1`, `d1` and `e1` turn the extension on, so QB64pe rejects them, and each is judged
+  by its `diverged\` output. `a1`, `b1`, `d1` and `e1` have twins that QB64pe records (`a2`, `b2`, `d2`,
+  `e2`), and each pair prints the same. `a1`: a copy of each numeric type but `_BIT` (QB64pe's own C++ build fails for a `_BIT`
+  parameter), of an element and a member, of a string, a `STRING * 5` and a string element, and of a record
+  with a string and member arrays; a FUNCTION and a SUB that call themselves, and a `STATIC` SUB. Its twin
+  passes numbers in parentheses and strings and records through variables of their own: in QB64pe a string
+  variable is shared even in parentheses, and so is `s + ""`. `b1`: `BYREF` for each of those, for an element,
+  a member, a member array's element and a whole array, in a SUB and a FUNCTION; copies and `BYREF` in one
+  call, the same variable as both, `SWAP` of two `BYREF` parameters, and a `BYREF` parameter passed on. Its
+  twin writes no mark. `c1`, with `COLLECTIONS`: a list and a map copied and shared, items copied, `BYREF`
+  items copied in and back, and an item removed by the procedure, error 9 at the call's line. `d1`: error 9
+  in a `BYREF` element's index and a copied one's, with `RESUME NEXT`: the call is not made. `e1`: whole arrays
+  copied, of numbers, of strings in two dimensions, of records, of `STRING * 3` and a member array; a
+  `REDIM _PRESERVE` of the copy, an array not allocated, a SHARED array changed during the call, a FUNCTION,
+  a recursion where each level has its own copy, and a `BYREF` array. Its twin copies each array by hand into a local array.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

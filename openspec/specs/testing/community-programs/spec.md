@@ -65,7 +65,8 @@ The check SHALL run `qb64rust -z` on every `.bas` file of every clone, with that
 record for each program whether it passed (no error) and its first error. It SHALL not use the network, build
 C++ or run a program. The first error SHALL be cut to 200 characters, with any path outside the clone replaced by
 `<path>`, and the check SHALL print no source line of a program. A program whose check takes more than 120 s SHALL
-be stopped and recorded as failing.
+be stopped and recorded as failing. A program on the pass list that was stopped so SHALL be checked once more,
+alone, after the others, and that result SHALL count. With more than 10 such programs none SHALL be checked again.
 
 #### Scenario: An include outside the clone
 - **WHEN** a program's `$INCLUDE` names a file outside its clone and that file has an error
@@ -74,6 +75,10 @@ be stopped and recorded as failing.
 #### Scenario: A program that hangs the front end
 - **WHEN** the check of one program has run for 120 s
 - **THEN** it is stopped and recorded as "timed out", and the other programs are checked
+
+#### Scenario: A listed program that is slow only beside others
+- **WHEN** a program on the pass list is stopped after 120 s, and passes when it is checked again alone
+- **THEN** it is recorded as passing, the output says that it timed out first, and the run does not fail for it
 
 #### Scenario: A program that includes a missing file
 - **WHEN** a clone's `.bas` file is a module that includes a file only its main program has

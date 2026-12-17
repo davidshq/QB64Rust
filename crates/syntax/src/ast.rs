@@ -51,10 +51,12 @@ node_wrapper!(
     FormArg,
     DimStmt,
     DimItem,
+    DimValue,
     AsClause,
     CollType,
     CollPart,
     AssignStmt,
+    MultiAssignStmt,
     OpStmt,
     EndStmt,
     SystemStmt,
@@ -62,6 +64,7 @@ node_wrapper!(
     ProcHeader,
     ParamList,
     Param,
+    ResultList,
     ProcEnd,
     CallStmt,
     ExitStmt,
@@ -77,6 +80,7 @@ node_wrapper!(
     GotoStmt,
     GosubStmt,
     ReturnStmt,
+    ProcReturnStmt,
     DataStmt,
     ReadStmt,
     RestoreStmt,
@@ -149,10 +153,16 @@ node_wrapper!(
     FieldExpr,
     ItemExpr,
     ListLit,
+    /// `$"…{expr}…"` (extension `INTERPOLATION`).
+    InterpString,
+    /// `{ expr }` of an `InterpString`.
+    InterpHole,
     ParenExpr,
     PrefixExpr,
     BinExpr,
     TypeArg,
+    /// `BYREF <expr>` in an argument list (extension `PARAMS`).
+    ByRefArg,
 );
 
 /// The first child node that casts to `T`.
@@ -719,11 +729,43 @@ impl<'a> ProcHeader<'a> {
         child(self.0, AsClause::cast)
     }
 
+    /// `RETURNS type` or `RETURNS (name AS type, ...)` after a FUNCTION's parameters, in a file with
+    /// `COLLECTIONS` or `RETURNVALUE` on (design 6 of `return-value`).
+    pub fn result_list(self) -> Option<ResultList<'a>> {
+        child(self.0, ResultList::cast)
+    }
+
+    /// The clause that gives a FUNCTION's one result its type: `RETURNS type`, or the `AS type` that `sema`
+    /// refuses where `RETURNS` is the form.
+    pub fn result_type(self) -> Option<AsClause<'a>> {
+        self.result_as().or_else(|| self.result_list()?.single())
+    }
+
     /// The `STATIC` word after the header (`SUB s (x) STATIC`: every local is static).
     pub fn static_word(self) -> Option<Tok> {
         let last = self.0.child_tokens().filter(|t| t.kind != Newline).last()?;
         let after_name = self.0.child_tokens().count() > self.head_tokens();
         (after_name && last.kind == Ident && self.alias() != Some(last)).then_some(last)
+    }
+}
+
+impl<'a> ResultList<'a> {
+    /// The word `RETURNS`.
+    pub fn keyword(self) -> Option<Tok> {
+        self.0
+            .child_tokens()
+            .next()
+            .or_else(|| self.single()?.node().child_tokens().next())
+    }
+
+    /// The type of one result: an `AsClause` whose first word is `RETURNS`. `None` for a list in parentheses.
+    pub fn single(self) -> Option<AsClause<'a>> {
+        child(self.0, AsClause::cast)
+    }
+
+    /// The results of a list in parentheses, each a name and its `AS` clause; none for one result.
+    pub fn results(self) -> impl Iterator<Item = Param<'a>> + 'a {
+        self.0.child_nodes().filter_map(Param::cast)
     }
 }
 
@@ -744,6 +786,13 @@ impl<'a> Param<'a> {
         let mut words = self.words();
         let first = words.next();
         words.next().and(first)
+    }
+
+    /// The `BYREF` word of a parameter of a SUB or FUNCTION in a file with `PARAMS` on (design 4 of
+    /// `parameter-passing`). The word before the name is read as `BYREF` only there, and as `BYVAL` only in a
+    /// `DECLARE LIBRARY` block or a `DECLARE` line, so this is [`Self::byval`]'s word under the other name.
+    pub fn byref(self) -> Option<Tok> {
+        self.byval()
     }
 
     /// The words before an array parameter's `(`: what stands between its parentheses is skipped, words included
@@ -925,6 +974,18 @@ impl<'a> OnJumpStmt<'a> {
 impl ReturnStmt<'_> {
     pub fn target(self) -> Option<Tok> {
         jump_target(self.0)
+    }
+}
+
+impl<'a> ProcReturnStmt<'a> {
+    /// The word `RETURN`.
+    pub fn keyword(self) -> Option<Tok> {
+        self.0.child_tokens().next()
+    }
+
+    /// The values after `RETURN`, in order; none for a bare `RETURN`.
+    pub fn values(self) -> impl Iterator<Item = Expr<'a>> + 'a {
+        self.0.child_nodes().filter_map(Expr::cast)
     }
 }
 
@@ -1238,6 +1299,12 @@ impl<'a> ForHeader<'a> {
     /// The indexes after the loop variable's name (`FOR r.m(i) = …`); `None` without them.
     pub fn var_args(self) -> Option<ArgList<'a>> {
         child(self.0, ArgList::cast)
+    }
+
+    /// The counter's type, where the line declares it (`FOR i AS INTEGER = …`, extension `DIMINIT`); `None`
+    /// without it.
+    pub fn as_clause(self) -> Option<AsClause<'a>> {
+        child(self.0, AsClause::cast)
     }
 
     pub fn start(self) -> Option<Expr<'a>> {
@@ -1685,6 +1752,11 @@ impl<'a> DimItem<'a> {
         child(self.0, ArrayBounds::cast)
     }
 
+    /// The `= value` at the item's end, where the extension `DIMINIT` is on; `None` without it.
+    pub fn value(self) -> Option<DimValue<'a>> {
+        child(self.0, DimValue::cast)
+    }
+
     /// Whether the item names a member array (`REDIM a(1).m(5)`): its name is followed by `.member` parts.
     pub fn is_member_path(self) -> bool {
         self.0.child_tokens().any(|t| t.kind == SyntaxKind::Dot)
@@ -1706,6 +1778,13 @@ impl<'a> DimItem<'a> {
             }
         }
         out
+    }
+}
+
+impl<'a> DimValue<'a> {
+    /// The expression after `=`; `None` when it did not parse.
+    pub fn expr(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
     }
 }
 
@@ -1792,6 +1871,36 @@ impl<'a> AssignStmt<'a> {
         let eq_end = self.0.child_tokens().find(|t| t.kind == Eq)?.span.end;
         expr_after(self.0, eq_end)
     }
+
+    /// The operator of a compound assignment (`+`, `-` or `*` of `n += 1`, extension `OPASSIGN`); `None` for a
+    /// plain assignment.
+    pub fn op(self) -> Option<Tok> {
+        self.0
+            .child_tokens()
+            .take_while(|t| t.kind != Eq)
+            .find(|t| matches!(t.kind, Plus | Minus | Star))
+    }
+}
+
+impl<'a> MultiAssignStmt<'a> {
+    /// The targets before `=`, in order.
+    pub fn targets(self) -> impl Iterator<Item = Expr<'a>> + 'a {
+        let eq_start = self
+            .0
+            .child_tokens()
+            .find(|t| t.kind == Eq)
+            .map_or(u32::MAX, |t| t.span.start);
+        self.0
+            .child_nodes()
+            .filter(move |n| n.offset < eq_start)
+            .filter_map(Expr::cast)
+    }
+
+    /// The expression after `=`: the call that gives the results.
+    pub fn value(self) -> Option<Expr<'a>> {
+        let eq_end = self.0.child_tokens().find(|t| t.kind == Eq)?.span.end;
+        expr_after(self.0, eq_end)
+    }
 }
 
 impl<'a> OpStmt<'a> {
@@ -1815,6 +1924,7 @@ pub enum Expr<'a> {
     Field(FieldExpr<'a>),
     Item(ItemExpr<'a>),
     List(ListLit<'a>),
+    Interp(InterpString<'a>),
     Paren(ParenExpr<'a>),
     Prefix(PrefixExpr<'a>),
     Bin(BinExpr<'a>),
@@ -1829,6 +1939,7 @@ impl<'a> Expr<'a> {
             SyntaxKind::FieldExpr => Expr::Field(FieldExpr(node)),
             SyntaxKind::ItemExpr => Expr::Item(ItemExpr(node)),
             SyntaxKind::ListLit => Expr::List(ListLit(node)),
+            SyntaxKind::InterpString => Expr::Interp(InterpString(node)),
             SyntaxKind::ParenExpr => Expr::Paren(ParenExpr(node)),
             SyntaxKind::PrefixExpr => Expr::Prefix(PrefixExpr(node)),
             SyntaxKind::BinExpr => Expr::Bin(BinExpr(node)),
@@ -1844,6 +1955,7 @@ impl<'a> Expr<'a> {
             Expr::Field(x) => x.0,
             Expr::Item(x) => x.0,
             Expr::List(x) => x.0,
+            Expr::Interp(x) => x.0,
             Expr::Paren(x) => x.0,
             Expr::Prefix(x) => x.0,
             Expr::Bin(x) => x.0,
@@ -1893,7 +2005,7 @@ impl<'a> ArgList<'a> {
     }
 
     /// One entry per argument position, `None` where the argument is left out (`f(a, , b)` gives three, the
-    /// second `None`); `()` gives none.
+    /// second `None`); `()` gives none. An argument marked `BYREF` is its expression ([`Self::byref_args`]).
     pub fn args(self) -> Vec<Option<Expr<'a>>> {
         let mut out = Vec::new();
         let mut cur = None;
@@ -1901,7 +2013,7 @@ impl<'a> ArgList<'a> {
         for e in self.0.children() {
             match e {
                 Element::Node(n) => {
-                    if let Some(x) = Expr::cast(n) {
+                    if let Some(x) = Expr::cast(n).or_else(|| ByRefArg::cast(n).and_then(ByRefArg::expr)) {
                         cur = Some(x);
                         any = true;
                     }
@@ -1923,6 +2035,23 @@ impl<'a> ArgList<'a> {
     /// position reads as a left-out argument in [`Self::args`].
     pub fn type_arg(self) -> Option<Node<'a>> {
         self.0.child_nodes().find(|n| n.kind() == SyntaxKind::TypeArg)
+    }
+
+    /// The arguments marked `BYREF` (extension `PARAMS`).
+    pub fn byref_args(self) -> impl Iterator<Item = ByRefArg<'a>> + 'a {
+        self.0.child_nodes().filter_map(ByRefArg::cast)
+    }
+}
+
+impl<'a> ByRefArg<'a> {
+    /// The word `BYREF`.
+    pub fn keyword(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == Ident)
+    }
+
+    /// The argument's expression.
+    pub fn expr(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
     }
 }
 
@@ -1963,6 +2092,50 @@ impl<'a> ItemExpr<'a> {
     pub fn open(self) -> Option<Tok> {
         self.0.child_tokens().find(|t| t.kind == LBracket)
     }
+}
+
+/// One piece of an interpolated string, in order: a run of its text or the braces of an expression.
+#[derive(Clone, Copy, Debug)]
+pub enum InterpPart<'a> {
+    /// An `InterpText` token, as written: `{{`, `}}` and `""` not yet made single ([`interp_text_value`]).
+    Text(Tok),
+    /// `{ expr }`.
+    Hole(InterpHole<'a>),
+}
+
+impl<'a> InterpString<'a> {
+    /// The text pieces and the braces, in order (design 7 of `string-interpolation`).
+    pub fn parts(self) -> impl Iterator<Item = InterpPart<'a>> {
+        self.0.children().filter_map(|e| match e {
+            Element::Token(t) if t.kind == InterpText => Some(InterpPart::Text(t)),
+            Element::Node(n) => InterpHole::cast(n).map(InterpPart::Hole),
+            Element::Token(_) => None,
+        })
+    }
+}
+
+impl<'a> InterpHole<'a> {
+    /// The expression between the braces.
+    pub fn expr(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
+    }
+
+    /// The `{`.
+    pub fn open(self) -> Option<Tok> {
+        self.0.child_tokens().find(|t| t.kind == LBrace)
+    }
+}
+
+/// The text an `InterpText` token stands for: its bytes with `{{`, `}}` and `""` made single.
+pub fn interp_text_value(raw: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        out.push(raw[i]);
+        let doubled = matches!(raw[i], b'{' | b'}' | b'"') && raw.get(i + 1) == Some(&raw[i]);
+        i += if doubled { 2 } else { 1 };
+    }
+    out
 }
 
 impl<'a> ListLit<'a> {

@@ -106,7 +106,8 @@ impl Emitter<'_> {
             | ExprKind::MemAt { .. }
             | ExprKind::AddressOf(_)
             | ExprKind::MemRead { .. }
-            | ExprKind::ArrayBytes(_) => {
+            | ExprKind::ArrayBytes(_)
+            | ExprKind::Allocated(_) => {
                 unreachable!("a list or map value of {:?} (`check::collections`)", v.kind)
             }
         }

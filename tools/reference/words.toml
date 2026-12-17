@@ -511,6 +511,8 @@ IMPORT = "statement"
 MAP = "keyword"
 # What a program's strings hold (OpenSpec change utf8-strings).
 "$STRINGS" = "metacommand"
+# The extension PARAMS (OpenSpec change parameter-passing): the mark of a shared parameter and argument.
+BYREF = "keyword"
 # Option words of one statement (PUT's _CLIP, SHELL's _DONTWAIT and _HIDE), listed so the index and the hover find them.
 _CLIP = "keyword"
 _DONTWAIT = "keyword"

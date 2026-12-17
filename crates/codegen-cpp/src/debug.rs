@@ -421,6 +421,7 @@ mod tests {
             storage,
             shape,
             conventional: false,
+            instance: 0,
         }
     }
 

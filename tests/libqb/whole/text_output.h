@@ -956,6 +956,52 @@ void check_utf8() {
     remove(capture_file());
 }
 
+// Prints onto an image of 4 by 4 pixels, smaller than one character, whose pixels are put in a buffer with 4096
+// guard bytes before and after it, and returns the error, the cursor and whether a guard byte changed. font is 0
+// for the image's own font, 8 or 16 for a built-in one, or 1 for Arial at 16 points.
+inline std::string print_on_tiny_image(int32_t mode, int32_t font) {
+    int32_t h = func__newimage(4, 4, mode, 1);
+    sub__dest(h);
+    if (font == 1)
+        use_font("arial.ttf", 16, "");
+    else if (font)
+        sub__font(font, 0, 0);
+    size_t size = (size_t)write_page->width * write_page->height * write_page->bytes_per_pixel;
+    const size_t guard = 4096;
+    std::string buffer(guard + size + guard, '\253');
+    memcpy(&buffer[guard], write_page->offset, size);
+    uint8_t *own = write_page->offset;
+    write_page->offset = (uint8_t *)&buffer[guard];
+    PL("Hello, world");
+    PL("12345");
+    P("abc");
+    write_page->offset = own;
+    bool guard_kept = buffer.find_first_not_of('\253') == guard &&
+                      buffer.find_first_not_of('\253', guard + size) == std::string::npos;
+    std::string s = "e" + std::to_string(take_error()) + " x" + std::to_string(write_page->cursor_x) + " y" +
+                    std::to_string(write_page->cursor_y) + (guard_kept ? " guard kept" : " guard overwritten");
+    sub__dest(console_page);
+    sub__freeimage(h, 1);
+    return s;
+}
+
+void check_tiny_images() {
+    // QB64Rust's own: PRINT onto an image smaller than one character writes nothing past the image's pixels. QB64pe
+    // drew the whole character and erased a whole text row when it scrolled, past the end of the buffer, and
+    // crashed now and then (DIVERGENCES-QB64PE.md D-103).
+    if (!console_page)
+        console_page = func__dest();
+    // An image narrower than a character has no columns, so the cursor stays at column 0. With a loaded font of
+    // varying width the cursor counts pixels.
+    CHECK_TEXT("tiny image: mode 32", print_on_tiny_image(32, 0), "e0 x0 y1 guard kept");
+    CHECK_TEXT("tiny image: mode 256", print_on_tiny_image(256, 0), "e0 x0 y1 guard kept");
+    CHECK_TEXT("tiny image: mode 13", print_on_tiny_image(13, 0), "e0 x0 y1 guard kept");
+    CHECK_TEXT("tiny image: mode 32, font 8", print_on_tiny_image(32, 8), "e0 x0 y1 guard kept");
+    CHECK_TEXT("tiny image: mode 256, font 16", print_on_tiny_image(256, 16), "e0 x0 y1 guard kept");
+    if (have_font_files())
+        CHECK_TEXT("tiny image: mode 32, a loaded font", print_on_tiny_image(32, 1), "e0 x4 y1 guard kept");
+}
+
 } // namespace text_output_test
 
 int32_t text_output_tests() {
@@ -969,5 +1015,6 @@ int32_t text_output_tests() {
     check_fonts();
     check_console();
     check_utf8();
+    check_tiny_images();
     return finish("text_output");
 }

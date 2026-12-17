@@ -34,6 +34,10 @@ When computing `n` raises an error, the jump uses the value left behind.
   <!-- src: language/control-flow "ON GOTO and ON GOSUB" -->
 - A label that does not exist in the body is a compile error: "label `nowhere` is not defined in the main module".
   <!-- src: language/control-flow "ON GOTO and ON GOSUB"; language/control-flow "Labels per body" -->
+- With the language extension `RETURNVALUE`, which the edition `next` turns on, `ON n GOSUB` is a compile error:
+  "`ON … GOSUB` is not available where `RETURNVALUE` is on: write a SUB and call it". `ON n GOTO` is unchanged;
+  a `SELECT CASE` that calls a SUB in each case does what `ON n GOSUB` did.
+  <!-- src: tests\frontend\returnvalue_gosub_errors.bas -->
 
 ## Differences
 

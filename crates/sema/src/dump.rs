@@ -443,6 +443,16 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                     }
                 }
             }
+            StmtKind::AssignPinned { pins, place, value } => {
+                line(out, "AssignPinned");
+                for (v, e) in pins {
+                    heading(out, &format!("Pin {}", var_name(p, *v)));
+                    expr(p, e, d + 2, out);
+                }
+                let t = ty(p, p.place_ty(place));
+                heading(out, &format!("Assign {}:{t}", place_text(p, place)));
+                expr(p, value, d + 2, out);
+            }
             StmtKind::Assign { place, value } => {
                 let t = ty(p, p.place_ty(place));
                 line(out, &format!("Assign {}:{t}", place_text(p, place)));
@@ -926,6 +936,9 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
         }
         ExprKind::ArrayBytes(array) => {
             writeln!(out, "{pad}ArrayBytes {} : {types}", var_name(p, *array)).unwrap();
+        }
+        ExprKind::Allocated(array) => {
+            writeln!(out, "{pad}Allocated {} : {types}", var_name(p, *array)).unwrap();
         }
         ExprKind::Convert { how, from } => {
             writeln!(out, "{pad}Convert {how:?} : {types}").unwrap();

@@ -83,7 +83,7 @@ tests first, with values recorded from `qb64pe.exe`, and they pass before the mo
   digits from `QBLIB_NAME`. Keep the `LICENSE_IN_USE` lines the flags feed. Verify: building a `$CONSOLE:ONLY`
   `PRINT "hi"` program and then a window program with `SUB _GL`, `LPRINT`, `_ICON`, `_SCREENIMAGE` and
   `_DEVICES` compiles `libqb.cpp` once (the spec scenario "Two programs with different features", as a CLI test).
-- [ ] 5.3 Run the verification families, the corpus and the upstream suite in the suites VM. The next
+- [x] 5.3 Run the verification families, the corpus and the upstream suite in the suites VM. The next
   `just merge` runs them, in place of a `check full` here (user, 2026-12-13: a merge comes soon and runs every
   step of `full` again). This is the change's one large run: it also stands for the program checks of 3.2 (the
   icon, printer and screen image programs) and 4.2 (the corpus's screen programs). Verify: no program fails that

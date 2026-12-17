@@ -289,10 +289,121 @@ fn primary(p: &mut Parser) -> Option<u32> {
             None
         }
         Some(LBracket) => list_literal(p),
+        Some(InterpStart) if p.extensions.is_on(qb64rust_base::extensions::Feature::Interpolation) => interp_string(p),
+        // With the feature off, the error a `$` that belongs to no name got before the change, at the `$` alone
+        // (design 7 of `string-interpolation`).
+        Some(InterpStart) => {
+            let at = p.current_span();
+            p.error_at(
+                qb64rust_base::Span::new(at.file, at.start, at.start + 1),
+                "expected an expression",
+            );
+            None
+        }
         _ => {
             p.syntax_error("expected an expression");
             None
         }
+    }
+}
+
+/// `$"…{expr}…"`, as an `InterpString` (design 7 of `string-interpolation`; spec `language/string-interpolation`):
+/// its text tokens and an `InterpHole` for each pair of braces. Every token of the string goes into the node,
+/// also after an error, so that a `:` in braces does not end the statement. Returns the height, or `None` after
+/// an error.
+fn interp_string(p: &mut Parser) -> Option<u32> {
+    p.start_node(InterpString);
+    p.bump(); // $"
+    let mut height = 0;
+    let mut ok = true;
+    loop {
+        match p.current() {
+            Some(InterpText) => p.bump(),
+            Some(InterpEnd) => {
+                p.bump();
+                break;
+            }
+            Some(LBrace) => match interp_hole(p) {
+                Some(h) => height = height.max(h),
+                None => ok = false,
+            },
+            Some(RBrace) => {
+                p.error("a `}` alone in an interpolated string: write `}}` for a brace");
+                p.bump();
+                ok = false;
+            }
+            _ => {
+                p.error("the interpolated string is not closed: end it with `\"` on the same line");
+                ok = false;
+                break;
+            }
+        }
+    }
+    p.finish_node();
+    ok.then_some(height + 1)
+}
+
+/// `{ expr }` of an interpolated string, as an `InterpHole`. Empty braces, a missing `}`, and a `:` or `,` after
+/// the expression (a format or a width, not available: design 4 of `string-interpolation`) are errors. After an
+/// error the rest of the braces goes into the node. Returns the expression's height, or `None` after an error.
+fn interp_hole(p: &mut Parser) -> Option<u32> {
+    p.start_node(InterpHole);
+    let brace = p.current_span();
+    p.bump(); // {
+    let mut result = None;
+    if p.at(RBrace) {
+        p.error_at(
+            brace,
+            "empty braces in an interpolated string: put an expression between them, or write `{{` for a brace",
+        );
+    } else if let Some(h) = expr_bp(p, 0) {
+        if p.at(RBrace) {
+            result = Some(h);
+        } else if p.at(Colon) || p.at(Comma) {
+            p.error(
+                "a format or a width in braces is not available yet: write `{_TOSTR$(x, digits)}`, or lay the \
+                 line out with `PRINT USING`",
+            );
+        } else if hole_closes_ahead(p) {
+            p.syntax_error("expected `}`");
+        } else {
+            p.error_at(brace, "this `{` is not closed: end the expression with `}`");
+        }
+    }
+    // The rest of the braces: up to the `}` that closes them, the end of the string, or the line end.
+    let mut depth = 0u32;
+    loop {
+        match p.current() {
+            None | Some(Newline) => break,
+            Some(InterpStart) => depth += 1,
+            Some(InterpEnd) if depth == 0 => break,
+            Some(InterpEnd) => depth -= 1,
+            Some(RBrace) if depth == 0 => {
+                p.bump();
+                break;
+            }
+            _ => {}
+        }
+        p.bump();
+    }
+    p.finish_node();
+    result
+}
+
+/// A `}` closes the open braces further on, before the end of the string and the line end.
+fn hole_closes_ahead(p: &Parser) -> bool {
+    let mut depth = 0u32;
+    let mut n = 0;
+    loop {
+        match p.nth(n) {
+            None | Some(Newline) => return false,
+            Some(InterpStart) => depth += 1,
+            Some(InterpEnd) if depth == 0 => return false,
+            Some(InterpEnd) => depth -= 1,
+            Some(RBrace) if depth == 0 => return true,
+            _ => {}
+        }
+        n += 1;
     }
 }
 
@@ -458,8 +569,20 @@ fn type_arg(p: &mut Parser) -> bool {
     true
 }
 
+/// Whether an argument starts with the marker `BYREF` here: `PARAMS` is on, and the word is followed by a name
+/// (design 4 of `parameter-passing`), or by a literal, an interpolated string too, which `sema` then refuses as no
+/// variable. A name beside a
+/// name or a literal is no expression, so `BYREF n` was never one, and `s byref` alone still passes a variable of
+/// that name. A word operator after it is no name: `s byref MOD 2` passes a variable named `byref`.
+pub(super) fn at_byref(p: &Parser) -> bool {
+    p.extensions.is_on(qb64rust_base::extensions::Feature::Params)
+        && p.at_word("BYREF")
+        && matches!(p.nth(1), Some(Ident | Number | StringLit | InterpStart))
+        && !reserved_in_expr(p, 1)
+}
+
 /// `(` arguments separated by commas `)`, at the `(`. An argument may be left out (`f(a, , b)`, `f(, b)`); `()`
-/// is an empty list, not one omitted argument.
+/// is an empty list, not one omitted argument. Where `PARAMS` is on an argument may be `BYREF <expr>`.
 pub(super) fn arg_list(p: &mut Parser) -> bool {
     args_height(p, false).is_some()
 }
@@ -489,6 +612,21 @@ pub(super) fn args_height(p: &mut Parser, hash_file: bool) -> Option<u32> {
             let omitted = p.at(Comma) || p.at(RParen);
             if !omitted && type_arg(p) {
                 height = height.max(1);
+            } else if !omitted && at_byref(p) {
+                // The argument sits two levels below the `ArgList`, in its `ByRefArg`.
+                p.start_node(ByRefArg);
+                p.bump(); // BYREF
+                p.expr_nesting += 1;
+                let arg = expr_bp(p, 0);
+                p.expr_nesting -= 1;
+                p.finish_node();
+                match arg {
+                    Some(h) => height = height.max(h + 1),
+                    None => {
+                        ok = false;
+                        break;
+                    }
+                }
             } else if !omitted {
                 // The arguments sit one level below the `ArgList`.
                 p.expr_nesting += 1;

@@ -191,7 +191,7 @@ impl Checker<'_> {
             let marks = self.diags.unsupported_count();
             if let Ok(id) = self.declare_type(b) {
                 self.type_defs.insert(s.key());
-                self.type_order.insert(id, k);
+                self.type_order.insert(id, (self.namespaces.current(), k));
             } else {
                 if self.diags.unsupported_count() > marks {
                     // Pass 2 starts the follow-on rule when it reaches this block (design D10).
@@ -582,7 +582,7 @@ impl Checker<'_> {
                 || c.names_an_enum(word)
         };
         match node {
-            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Item(_) => false,
+            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Interp(_) | ast::Expr::Item(_) => false,
             ast::Expr::Paren(p) => p.inner().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Prefix(p) => p.operand().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Bin(b) => {
@@ -1055,6 +1055,7 @@ impl Checker<'_> {
         }
         self.prog.vars.push(Var {
             conventional: false,
+            instance: 0,
             implicit: false,
             name: name.clone(),
             ty,
@@ -1292,9 +1293,12 @@ impl Checker<'_> {
                 }
                 _ => Spelling::Operator,
             },
-            ast::Expr::Bin(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
-                Spelling::Operator
-            }
+            ast::Expr::Bin(_)
+            | ast::Expr::Call(_)
+            | ast::Expr::Field(_)
+            | ast::Expr::Item(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_) => Spelling::Operator,
         }
     }
 
@@ -1537,6 +1541,7 @@ impl Checker<'_> {
         let id = VarId(to_u32(self.prog.vars.len()));
         self.prog.vars.push(Var {
             conventional: false,
+            instance: 0,
             implicit: true,
             name: name.to_string(),
             ty,
@@ -1900,6 +1905,7 @@ impl Checker<'_> {
             }
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
@@ -2083,6 +2089,7 @@ impl Checker<'_> {
                 }
                 ast::Expr::Literal(_)
                 | ast::Expr::List(_)
+                | ast::Expr::Interp(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -2211,6 +2218,7 @@ impl Checker<'_> {
             ast::Expr::Item(inner) => self.item_place(inner)?,
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {
@@ -2325,6 +2333,7 @@ impl Checker<'_> {
             ast::Expr::NameRef(_) => unreachable!("a member access on a plain name is spelled above"),
             other @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
@@ -2690,6 +2699,7 @@ impl Checker<'_> {
             ast::Expr::Item(i) => self.item_place(i).map(Some),
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => Ok(None),
@@ -2779,9 +2789,11 @@ impl Checker<'_> {
                     }
                 }
             }
-            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Bin(_) | ast::Expr::Item(_) => {
-                Some(format!("`{word}` takes an array, not a value"))
-            }
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
+            | ast::Expr::Bin(_)
+            | ast::Expr::Item(_) => Some(format!("`{word}` takes an array, not a value")),
             ast::Expr::NameRef(_) | ast::Expr::Field(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) => None,
         };
         Ok(match msg {
@@ -2823,6 +2835,7 @@ impl Checker<'_> {
             ast::Expr::Field(f) if f.arg_list().is_none() => self.plain_spelled(f)?,
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
@@ -2858,6 +2871,7 @@ impl Checker<'_> {
                 None,
                 other @ (ast::Expr::Literal(_)
                 | ast::Expr::List(_)
+                | ast::Expr::Interp(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -3067,9 +3081,12 @@ fn only_numbers(node: ast::Expr) -> bool {
         ast::Expr::Paren(p) => p.inner().is_some_and(only_numbers),
         ast::Expr::Prefix(p) => p.operand().is_some_and(only_numbers),
         ast::Expr::Bin(b) => b.lhs().is_some_and(only_numbers) && b.rhs().is_some_and(only_numbers),
-        ast::Expr::NameRef(_) | ast::Expr::Call(_) | ast::Expr::Field(_) | ast::Expr::Item(_) | ast::Expr::List(_) => {
-            false
-        }
+        ast::Expr::NameRef(_)
+        | ast::Expr::Call(_)
+        | ast::Expr::Field(_)
+        | ast::Expr::Item(_)
+        | ast::Expr::List(_)
+        | ast::Expr::Interp(_) => false,
     }
 }
 
@@ -3208,7 +3225,9 @@ fn constant(e: &Expr) -> Option<Num> {
                 }
                 (ConvKind::Widen, Num::Float(f)) => Some(Num::Float(f)),
                 (ConvKind::Nearest, Num::Float(f)) => whole(f).then_some(Num::Float(f)),
-                (ConvKind::RoundEven, Num::Int(_)) | (ConvKind::Truncate, Num::Float(_)) | (ConvKind::Cast, _) => None,
+                (ConvKind::RoundEven, Num::Int(_))
+                | (ConvKind::Truncate, Num::Float(_))
+                | (ConvKind::Cast | ConvKind::Copy, _) => None,
             }
         }
         ExprKind::Address { .. }
@@ -3221,7 +3240,8 @@ fn constant(e: &Expr) -> Option<Num> {
         | ExprKind::Text { .. }
         | ExprKind::CollOp { .. }
         | ExprKind::ListLit { .. }
-        | ExprKind::ArrayBytes(_) => None,
+        | ExprKind::ArrayBytes(_)
+        | ExprKind::Allocated(_) => None,
         ExprKind::Unary { op, operand } => match (op, constant(operand)?) {
             (UnOp::Neg, Num::Float(f)) => Some(Num::Float(-f)),
             (op, Num::Int(i)) => Some(Num::Int(super::ops::fold_unary(*op, i, e.ty))),

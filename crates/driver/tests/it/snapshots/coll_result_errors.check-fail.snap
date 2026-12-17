@@ -11,4 +11,4 @@ coll_result_errors.bas:15:15: error: an item or an operation is taken from a var
 coll_result_errors.bas:16:7: error: `Pair("x", "y")` gives a new `LIST OF STRING`: store it in a variable first (`x = Pair("x", "y")`)
 coll_result_errors.bas:17:5: error: `Origin` gives a new `PT`: store it in a variable first (`x = Origin`)
 coll_result_errors.bas:18:6: error: `Origin` gives a new `PT`: store it in a variable first (`x = Origin`)
-coll_result_errors.bas:21:29: error: a FUNCTION's type is given by a suffix on its name or by `AS`, not both
+coll_result_errors.bas:21:29: error: a FUNCTION's type is given by a suffix on its name or by `RETURNS`, not both

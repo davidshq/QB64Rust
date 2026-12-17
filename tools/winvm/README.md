@@ -101,6 +101,9 @@ the registry, for auto-logon. That is acceptable for a throwaway account in a VM
 password nor the file's path is ever in the repo. The repo's `unattend.xml` holds only the placeholder
 `@@PASSWORD@@`.
 
+`create.ps1` sets the password never to expire. Windows' default is 42 days. After that each login fails with "The
+credential is invalid", as `qb64rust-desktop`'s did on 2026-12-14.
+
 The base disk holds the same password. `create.ps1 -Iso` writes a new base and its credential file together.
 `-FromBase` reads the base's file, and refuses without it. Making one VM never replaces another VM's file.
 

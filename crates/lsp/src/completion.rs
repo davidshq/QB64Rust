@@ -30,6 +30,24 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
         if let Some(e) = expected_enum(ix, offset, before) {
             out.extend(enum_members(ix, e, true));
         }
+        // `BYREF` first, for an argument whose parameter has it, in a file that can write it (OpenSpec change
+        // `parameter-passing`, design 6).
+        let params_on = offset.is_some_and(|(file, _)| {
+            ix.analysis
+                .parsed
+                .trees
+                .iter()
+                .any(|t| t.file == file && t.extensions.is_on(qb64rust_base::extensions::Feature::Params))
+        });
+        if params_on && crate::signature::byref_param_at(&ix.analysis, before) {
+            seen.insert("BYREF".to_string());
+            out.push(CompletionItem {
+                label: "BYREF".to_string(),
+                kind: Some(CompletionItemKind::KEYWORD),
+                sort_text: Some("!BYREF".to_string()),
+                ..CompletionItem::default()
+            });
+        }
         let body = offset.and_then(|(file, o)| ix.index.body_at(file, o));
         for (i, e) in ix.index.entries.iter().enumerate() {
             // A member only after its variable's dot; a label only in its own body.

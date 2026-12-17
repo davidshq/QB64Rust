@@ -7,7 +7,7 @@ TYPE Pt
     x AS LONG
 END TYPE
 DIM SHARED seen AS LIST OF STRING
-FUNCTION Split (s AS STRING, sep AS STRING) AS LIST OF STRING
+FUNCTION Split (s AS STRING, sep AS STRING) RETURNS LIST OF STRING
     DIM start AS LONG, at AS LONG
     start = 1
     DO
@@ -19,7 +19,7 @@ FUNCTION Split (s AS STRING, sep AS STRING) AS LIST OF STRING
     Split.Add MID$(s, start)
     seen.Add s
 END FUNCTION
-FUNCTION Points (n AS LONG) AS LIST OF Pt
+FUNCTION Points (n AS LONG) RETURNS LIST OF Pt
     DIM p AS Pt, i AS LONG
     FOR i = 1 TO n
         p.x = i * 10

@@ -64,7 +64,7 @@ impl Parser<'_, '_> {
                 return true;
             }
         }
-        if self.nth(1) == Some(Eq) {
+        if self.at_assign_op(1) {
             // `key = 1`: an assignment to a reserved name, which `sema` reports as such.
             return false;
         }
@@ -266,6 +266,11 @@ impl Parser<'_, '_> {
             }
             n = match self.nth(n)? {
                 Number | StringLit => n + 1,
+                // An interpolated string, nested ones in its braces included (OpenSpec change
+                // `string-interpolation`); with the feature off the expression parser gives its error.
+                InterpStart if self.extensions.is_on(qb64rust_base::extensions::Feature::Interpolation) => {
+                    self.skip_interp(n)?
+                }
                 LParen | LBracket => self.skip_parens(n)?,
                 Ident if !self.ends_at(n) && !super::expr::reserved_in_expr(self, n) => {
                     if self.nth(n + 1) == Some(LParen) {
@@ -292,6 +297,26 @@ impl Parser<'_, '_> {
             }
             if !super::expr::binary_at(self, n) {
                 return Some(n);
+            }
+            n += 1;
+        }
+    }
+
+    /// The index after the end of the interpolated string whose `InterpStart` is significant index `n`: its
+    /// `InterpEnd`, past the strings nested in its braces. `None` when the line ends first.
+    fn skip_interp(&self, mut n: usize) -> Option<usize> {
+        let mut depth = 0u32;
+        loop {
+            match self.nth(n) {
+                Some(InterpStart) => depth += 1,
+                Some(InterpEnd) => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return Some(n + 1);
+                    }
+                }
+                None | Some(Newline) | Some(MetaComment) => return None,
+                _ => {}
             }
             n += 1;
         }

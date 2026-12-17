@@ -37,8 +37,8 @@ names nothing else of the program, also in a file with the extension off. It is 
 name. A member's name may be any other word, a reserved one too.
 <!-- src: language/enums "An enum belongs to the whole program"; language/enums "An enum is not named like a reserved word or a built-in" -->
 
-The enum is a type after `AS` in `DIM`, `REDIM`, `SHARED`, `STATIC`, `COMMON`, a parameter, a `TYPE` member and a
-`FUNCTION` header: `FUNCTION Mix (a AS Hue) AS Hue`. A value takes 4 bytes, and in a record or a file its bytes are a
+The enum is a type after `AS` in `DIM`, `REDIM`, `SHARED`, `STATIC`, `COMMON`, a parameter and a `TYPE` member,
+and after `RETURNS` in a `FUNCTION` header: `FUNCTION Mix (a AS Hue) RETURNS Hue`. A value takes 4 bytes, and in a record or a file its bytes are a
 `LONG`'s.
 <!-- src: language/enums "The enum is a type"; verification\v81_e1_enum_values_names; verification\v81_e5_enum_bytes -->
 

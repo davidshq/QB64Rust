@@ -226,7 +226,7 @@ compile errors. A value SHALL take 4 bytes, and its bytes in a record or a file 
 - **THEN** the compile fails at `Hue` with an error that says to pass `CLNG` of the value as a `LONG`
 
 #### Scenario: A FUNCTION that returns an enum
-- **WHEN** a program defines `FUNCTION Mix (a AS Hue) AS Hue` that sets `Mix = Hue.Green`, and holds
+- **WHEN** a program defines `FUNCTION Mix (a AS Hue) RETURNS Hue` that sets `Mix = Hue.Green`, and holds
   `c = Mix(Hue.Red)`
 - **THEN** the program compiles, and `c` holds `Hue.Green`
 

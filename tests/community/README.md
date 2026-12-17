@@ -36,6 +36,7 @@ python tools\community\community.py check [--only <name>] [--update-list] [--job
 - **`check`** runs `qb64rust -z` on every `.bas` file of the clones (the front end and the C++ writer; no C++
   build, nothing run). It writes `target\community\results.json` and prints each listed program that failed or is
   missing, and each program that passed and is not listed. `--update-list` adds the new passes to `pass.list`.
+  A listed program that runs past its 120 s is checked once more, alone, and that result counts.
 
 The step is `check community`. It runs in the suites VM by default (`check community --where vm`), since it is far
 more than 20 programs (`AGENTS.md` working rule 6). `check community/<name>[,<name>...] --where vm` checks only

@@ -58,6 +58,11 @@ variable for the whole program, which another file reads, sets and passes to a S
 procedures.
 <!-- src: language/modules "The EXPORT list"; language/modules "An export's types are exported too"; language/modules "An exported variable"; language/modules "A C library in a module" -->
 
+A procedure may take or give a `TYPE` of a module it imports, as `SUB Show (p AS Geom.Pt)` or, after
+`IMPORT Pt FROM Geom`, `SUB Show (p AS Pt)`. That type is the other module's, which exports it, so the module
+that uses it does not export it again.
+<!-- src: language/modules "A parameter or result of an imported module's type"; verification\v96_e1_imported_types; tests\frontend\module_imported_types_check.bas -->
+
 With the language extension `COLLECTIONS`, an exported FUNCTION may return a list or a map, and an exported
 variable may be one: `Words.seen.Add "x"` changes it. A `TYPE` or an `ENUM` that a list's or map's type names, at
 any depth, as `Rec` in `LIST OF Rec`, is exported too.

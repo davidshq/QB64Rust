@@ -61,6 +61,17 @@ pub enum SyntaxKind {
     /// The items of a `DATA` statement, raw: everything after `DATA` and its blanks up to the line end or a `:`
     /// outside quotes (measured M2: `'` and `REM` are data there). The parser splits it into items.
     DataText,
+    /// `$"`: the start of an interpolated string (spec `language/string-interpolation`, design 5 of
+    /// `string-interpolation`). Made in every file; the parser refuses it where `INTERPOLATION` is off.
+    InterpStart,
+    /// A run of an interpolated string's text, with any `{{`, `}}` and `""` in it.
+    InterpText,
+    /// `{` that opens an expression in an interpolated string.
+    LBrace,
+    /// `}` that closes an expression in an interpolated string, or a lone `}` in its text (an error).
+    RBrace,
+    /// The `"` that closes an interpolated string. A string cut by the end of the line has none.
+    InterpEnd,
     /// A byte that starts no token (e.g. `@`, or 0x80–0xFF outside strings and comments).
     Unknown,
 
@@ -110,6 +121,9 @@ pub enum SyntaxKind {
     FormArg,
     DimStmt,
     DimItem,
+    /// `= value` at the end of a `DimItem`, in a file with the extension `DIMINIT` on (spec
+    /// `language/arrays-and-types`, "A DIM item with a value"; design 6 of `declare-with-value`).
+    DimValue,
     /// A declared name written with blanks around its dots (`DIM a . b`, `SUB a . b`): `Ident (Dot Ident)+`, which
     /// the old compiler reads as the name `a.b` (design D7 of `m4-names-implicit-arrays`).
     SpacedName,
@@ -123,6 +137,9 @@ pub enum SyntaxKind {
     /// A key's or an item's type in a `CollType`: a nested `CollType`, or type words and `* size`.
     CollPart,
     AssignStmt,
+    /// `target, target, ... = expression`, in a file with `RETURNVALUE` on (design 6 of `return-value`): the
+    /// targets, each a `NameRef`, `CallExpr`, `FieldExpr` or `ItemExpr`, then `=` and the value.
+    MultiAssignStmt,
     /// `target.Operation [args]` where the target holds an index or an item (`grid[0].Add 5`, `rows(1).Add 5`),
     /// in a file with `COLLECTIONS` on (design D6 of `lists-and-maps`): the target, a `FieldExpr`, and an
     /// `ArgList` of the arguments when there are any.
@@ -138,6 +155,10 @@ pub enum SyntaxKind {
     ParamList,
     /// `name[suffix] [AS type]`
     Param,
+    /// `RETURNS type` or `RETURNS (name AS type, ...)` after a FUNCTION's parameters, in a file with `COLLECTIONS`
+    /// or `RETURNVALUE` on (design 6 of `return-value`): for one result an `AsClause` whose first word is
+    /// `RETURNS`; for several, `RETURNS`, `(`, a `Param` per result and `)`.
+    ResultList,
     /// `END SUB` / `END FUNCTION` closing a `ProcDef`.
     ProcEnd,
     /// `CALL name[(args)]` or `name [args]`. Without `CALL`, arguments the parser cannot read are kept in an
@@ -181,6 +202,9 @@ pub enum SyntaxKind {
     GosubStmt,
     /// `RETURN [label|number]`
     ReturnStmt,
+    /// `RETURN [value, ...]` in a SUB or FUNCTION of a file with `RETURNVALUE` on (design 6 of `return-value`):
+    /// the values, expressions separated by commas.
+    ProcReturnStmt,
     /// `DATA` and a `DataText` token (none for `DATA` alone).
     DataStmt,
     /// `READ target, ...`
@@ -309,6 +333,9 @@ pub enum SyntaxKind {
     ArgList,
     /// A type name as an argument of a built-in: `[_UNSIGNED] type` (`VAL(s, _UNSIGNED _INTEGER64)`).
     TypeArg,
+    /// `BYREF <expr>`: an argument marked to share the caller's variable, in an argument list of a file with
+    /// `PARAMS` on (design 4 of `parameter-passing`). It holds the word and the argument's expression.
+    ByRefArg,
     /// Member access after an index, call or other member: `<expr> . name [(args)]` (`a(1).b`, `a(1).b(2).c`).
     FieldExpr,
     /// An item of a list or a map: `<expr> [ index or key ]` (`names[0]`, `grid[0][1]`, `rows(1)[0]`), in a file
@@ -317,6 +344,11 @@ pub enum SyntaxKind {
     /// A list literal: `[ value, value ... ]` or `[]`, in a file with `COLLECTIONS` on (design D16 of
     /// `lists-and-maps`).
     ListLit,
+    /// `$"…{expr}…"`, in a file with `INTERPOLATION` on: `InterpStart`, then `InterpText` tokens and `InterpHole`
+    /// nodes in order, then `InterpEnd` unless the line cut it.
+    InterpString,
+    /// `{ expr }` of an `InterpString`; the `RBrace` is missing when the string ended first.
+    InterpHole,
     ParenExpr,
     PrefixExpr,
     BinExpr,

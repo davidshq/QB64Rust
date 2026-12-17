@@ -1,0 +1,5 @@
+
+Syntax error - closing bracket without opening bracket
+Caused by (or after):
+LINE 49:FUNCTION DIVMOD ( A AS LONG , B AS LONG ) RETURNS ( QUOTIENT AS LONG , REMAINDER AS LONG )
+exit=1

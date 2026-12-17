@@ -25,6 +25,17 @@ A whole-array assignment is deep: string elements and members are the target's o
 bounds, and the same array on both sides changes nothing.
 <!-- src: language/arrays-and-types "Whole-array assignment" -->
 
+Where the extension `OPASSIGN` is on, `LET` may also start a compound assignment, `LET n += 1`, which is the same
+as `n += 1` (chapter [Compound assignment](../chapters/compound-assignment.md)).
+<!-- src: language/compound-assignment "Compound assignment" -->
+
+Where the extension `RETURNVALUE` is on, a list of targets takes the results of a FUNCTION with several results:
+`q, r = DivMod(17, 5)`. The first target is a variable or a record's member; a further one may also be an array
+element or an item of a list or a map. Each is stored from its result, left to right, as an assignment stores it
+([Procedures](../chapters/procedures.md#return-and-several-results)). The list is written without `LET`:
+`LET q, r = …` is the error "expected `<name> = <expression>`".
+<!-- src: tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_errors.bas -->
+
 ## Errors
 
 - A whole-array assignment raises error 9 and copies nothing when either array is not allocated, or when a dimension

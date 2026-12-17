@@ -233,6 +233,20 @@ impl<'a> Parser<'a, '_> {
         }
     }
 
+    /// Where `OPASSIGN` is on, the n-th token ahead is `+`, `-` or `*` and the token right after it, with no blank
+    /// between, is `=`: the operator of a compound assignment (design 3 of `compound-assign`).
+    fn op_eq_at(&self, n: usize) -> bool {
+        self.extensions.is_on(qb64rust_base::extensions::Feature::OpAssign)
+            && matches!(self.nth(n), Some(Plus | Minus | Star))
+            && self.nth(n + 1) == Some(Eq)
+            && self.nth_index(n + 1) == self.nth_index(n).map(|i| i + 1)
+    }
+
+    /// The n-th token ahead starts an assignment's operator: `=`, or a compound one ([`Self::op_eq_at`]).
+    fn at_assign_op(&self, n: usize) -> bool {
+        self.nth(n) == Some(Eq) || self.op_eq_at(n)
+    }
+
     /// The current token is an identifier spelled `word` (ASCII case ignored).
     fn at_word(&self, word: &str) -> bool {
         self.at(Ident) && self.nth_text(0).eq_ignore_ascii_case(word.as_bytes())
@@ -513,13 +527,18 @@ impl<'a> Parser<'a, '_> {
     fn rest_into_error_node(&mut self) {
         self.start_node(Error);
         let mut depth = 0i32;
+        // Interpolated strings open here: a `:` or `ELSE` in one is no end of the statement, as in a plain string
+        // before the change (design 7 of `string-interpolation`). The line end closes them all.
+        let mut interp = 0u32;
         while let Some(k) = self.current() {
             match k {
                 Newline | MetaComment => break,
-                Colon if depth <= 0 => break,
-                Ident if depth <= 0 && self.line_if > 0 && self.at_word("ELSE") => break,
+                Colon if depth <= 0 && interp == 0 => break,
+                Ident if depth <= 0 && interp == 0 && self.line_if > 0 && self.at_word("ELSE") => break,
                 LParen => depth += 1,
                 RParen => depth -= 1,
+                InterpStart => interp += 1,
+                InterpEnd => interp = interp.saturating_sub(1),
                 _ => {}
             }
             self.bump();
@@ -706,7 +725,7 @@ impl<'a> Parser<'a, '_> {
             return blocks::def_stmt(self);
         } else if self.at_word("DECLARE") {
             return proc::declare_stmt(self);
-        } else if self.nth(1) == Some(Eq) {
+        } else if self.at_assign_op(1) {
             // `import = 2` where the word is reserved: an assignment, whose name is the error.
         } else if self.at_module_word("MODULE") {
             module::module_stmt(self);
@@ -723,7 +742,9 @@ impl<'a> Parser<'a, '_> {
     }
 
     fn simple_word_statement(&mut self) {
-        if self.nth(1) == Some(Eq)
+        if self.multi_assign_ahead() {
+            assign::multi_assign_stmt(self)
+        } else if self.at_assign_op(1)
             && !keywords::is_keyword_in(name_part(self.nth_text(0)), self.extensions)
             && !self.at_word("END")
             && !self.at_word("SYSTEM")
@@ -814,7 +835,7 @@ impl<'a> Parser<'a, '_> {
             // A built-in statement read by its template (`template.rs`).
         } else if let Some(dot) = self.op_stmt_dot() {
             assign::op_stmt(self, dot)
-        } else if self.nth(1) == Some(Eq)
+        } else if self.at_assign_op(1)
             || (matches!(self.nth(1), Some(LParen | Dot | LBracket))
                 && self.parens_then_eq()
                 && !self.comma_outside_parens())
@@ -830,6 +851,36 @@ impl<'a> Parser<'a, '_> {
             // A SUB call without `CALL`, or a built-in statement (`CLS`); `sema` tells them apart.
             call::call_stmt(self)
         }
+    }
+
+    /// Where `RETURNVALUE` is on, the statement takes several results: it begins with a name that is no reserved
+    /// word and no built-in statement's, directly followed by a comma, and has an `=` outside parentheses (design
+    /// 6 of `return-value`). A call of a SUB cannot begin so, since its first argument is never left out.
+    fn multi_assign_ahead(&self) -> bool {
+        if !(self.extensions.is_on(qb64rust_base::extensions::Feature::ReturnValue)
+            && self.at(Ident)
+            && self.nth(1) == Some(Comma))
+        {
+            return false;
+        }
+        let text = self.nth_text(0);
+        if keywords::is_keyword_in(name_part(text), self.extensions)
+            || !qb64rust_builtins::statement_templates(text).is_empty()
+        {
+            return false;
+        }
+        let mut depth = 0i32;
+        let mut n = 2;
+        while !self.ends_at(n) {
+            match self.nth(n) {
+                Some(LParen | LBracket) => depth += 1,
+                Some(RParen | RBracket) => depth -= 1,
+                Some(Eq) if depth == 0 => return true,
+                _ => {}
+            }
+            n += 1;
+        }
+        false
     }
 
     /// The statement's word names a built-in statement written as an assignment (`TIME$ = t$`, `_CLIPBOARD$ =
@@ -851,8 +902,10 @@ impl<'a> Parser<'a, '_> {
                     None => return false,
                 }
             }
+            if self.at_assign_op(n) {
+                return true;
+            }
             match self.nth(n) {
-                Some(Eq) => return true,
                 Some(Dot) if self.nth(n + 1) == Some(Ident) => n += 2,
                 _ => return false,
             }
@@ -877,7 +930,10 @@ impl<'a> Parser<'a, '_> {
                     // After a name, parentheses or brackets that the statement does not go on from are the
                     // operation's first argument (`grid[0].Insert (0), 5`, `grid.Add [1, 2]`); `a(1).b(2) = 3` and
                     // `t(1).m[0].Add 5` go on.
-                    if dot.is_some() && !matches!(self.nth(after), Some(Dot | LParen | LBracket | Eq)) {
+                    if dot.is_some()
+                        && !matches!(self.nth(after), Some(Dot | LParen | LBracket))
+                        && !self.at_assign_op(after)
+                    {
                         break;
                     }
                     n = after;
@@ -891,7 +947,7 @@ impl<'a> Parser<'a, '_> {
             }
         }
         // `a(1).b = 2` is an assignment.
-        dot.filter(|_| self.nth(n) != Some(Eq))
+        dot.filter(|_| !self.at_assign_op(n))
     }
 
     /// The statement has a `,` outside parentheses. Then `s (5 / 2) = 2, 0` is a SUB call with a comparison as

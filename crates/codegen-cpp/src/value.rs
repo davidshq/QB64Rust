@@ -242,11 +242,17 @@ impl Emitter<'_> {
             ExprKind::MemRead { block, offset, of } => self.mem_read(block, offset, *of),
             ExprKind::AddressOf(of) => self.address_of(of),
             ExprKind::ArrayBytes(array) => self.len_whole(*array),
+            // The descriptor's flags: bit 1 is set while the array is allocated.
+            ExprKind::Allocated(array) => format!("((int32)((({})[2]&1)?-1:0))", self.name(*array)),
             ExprKind::MemAt { offset, size } => {
                 format!("func__mem_at_offset({},{})", self.value(offset), self.value(size))
             }
             ExprKind::Convert { how, from } => {
                 let x = self.value(from);
+                // A temporary string of its own, its text copied now (`qbs_set` into a new temporary).
+                if *how == Conv::Copy {
+                    return format!("qbs_set(qbs_new(0,1),{x})");
+                }
                 // `_CAST` from a float to an integer type: what x86-64 gives a variable (`studies\39` row 16,
                 // `DIVERGENCES-QB64PE.md` D-047), where the old compiler's C++ cast is undefined out of range and g++
                 // folds a constant to another value (`verification\v62_h2`, `v49_x18`).

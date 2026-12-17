@@ -5,8 +5,8 @@ use super::{CallArg, Checker, DimFact, Failed, R, Scope};
 use crate::builtins::{StmtRule, stmt_lookup};
 use crate::literal;
 use crate::{AbsArg, AddressWord, Arg, ArrayRef, Expr, ExprKind, Place, Proc, ProcId, ProcKind, Shape, StmtKind};
+use crate::{Stmt, Var, VarId};
 use crate::{Storage, SymbolKind, Ty};
-use crate::{Var, VarId};
 use qb64rust_base::{FileId, Span, show_bytes, to_u32};
 use qb64rust_builtins::template::Item;
 use qb64rust_builtins::{Kind, find_any};
@@ -36,29 +36,66 @@ impl Checker<'_> {
             }
             None => self.split_name(name_tok)?,
         };
-        let kind = if let Some(a) = header.result_as() {
-            // `FUNCTION Mix (a AS Hue) AS Hue` (spec `language/enums`, "The enum is a type"); the parser takes the
-            // clause only with the extension on. QB64pe's later `FUNCTION … AS type` of other types is a
-            // `SOMEDAY.md` row.
+        let results: Vec<ast::Param> = header.result_list().map(|l| l.results().collect()).unwrap_or_default();
+        let mut multi = None;
+        let kind = if let Some(list) = header.result_list().filter(|_| !results.is_empty()) {
+            // `RETURNS (q AS LONG, r AS LONG)` (OpenSpec change `return-value`, design 7): the first result is the
+            // FUNCTION's own, the others hidden parameters ([`Self::declare_params`]).
+            if !function {
+                return Err(self.error(list.node().span(), "a SUB returns no value"));
+            }
+            if suffix.is_some() {
+                let msg = "a FUNCTION's type is given by a suffix on its name or by `RETURNS`, not both";
+                return Err(self.error(list.node().span(), msg));
+            }
+            let mut tys = Vec::with_capacity(results.len());
+            for r in &results {
+                let a = self.need(r.as_clause(), r.node().span())?;
+                let t = self.type_of(a)?;
+                if let Ty::FixedStr(_) = t {
+                    let msg = "a `STRING * n` result of a FUNCTION with several results";
+                    return Err(self.unsupported(a.node().span(), msg));
+                }
+                tys.push(t);
+            }
+            let first = tys[0];
+            multi = Some(tys);
+            ProcKind::Function(first)
+        } else if let Some(a) = header.result_type() {
+            // `FUNCTION Mix (a AS Hue) RETURNS Hue` (spec `language/enums`, "The enum is a type"), and
+            // `FUNCTION Twice (n AS LONG) RETURNS LONG` where `COLLECTIONS` or `RETURNVALUE` is on (design 4 of
+            // `return-value`). The parser takes the clause only with one of the three on, and the `AS` form is
+            // refused there.
+            let returns = a.node().first_token().is_some_and(|t| self.word(t) == "RETURNS");
+            let word = if returns { "RETURNS" } else { "AS" };
             if !function {
                 return Err(self.error(a.node().span(), "a SUB has no type"));
             }
             if suffix.is_some() {
-                // Spec `language/collections`, "A suffix and AS". QB64pe rejects the clause itself ("Expected )",
-                // `verification\v85_a6`), so `DIM`'s wording of [`Self::suffix_and_as`] would be a wrong note.
-                let msg = "a FUNCTION's type is given by a suffix on its name or by `AS`, not both";
+                // Spec `language/collections`, "A suffix and RETURNS". QB64pe rejects the clause itself ("Expected
+                // )", `verification\v85_a6`), so `DIM`'s wording of [`Self::suffix_and_as`] would be a wrong note.
+                let msg = format!("a FUNCTION's type is given by a suffix on its name or by `{word}`, not both");
                 return Err(self.error(a.node().span(), msg));
             }
-            let collections = self
-                .file_extensions(a.node().span().file)
-                .is_on(qb64rust_base::extensions::Feature::Collections);
+            let on = self.file_extensions(a.node().span().file);
+            let collections = on.is_on(qb64rust_base::extensions::Feature::Collections);
+            let return_value = on.is_on(qb64rust_base::extensions::Feature::ReturnValue);
+            let enums = on.is_on(qb64rust_base::extensions::Feature::Enum);
+            if !returns && (collections || return_value || enums) {
+                // Spec `language/collections`, "The old form"; spec `language/enums`, "The enum is a type".
+                let span = a.node().span();
+                let text = show_bytes(self.text(span));
+                let ty = text.split_once(char::is_whitespace).map_or("", |(_, t)| t.trim());
+                let msg = format!("a FUNCTION's result is written `RETURNS {ty}`, not `AS {ty}`");
+                return Err(self.error(span, msg));
+            }
             let t = self.type_of(a)?;
-            // An enum, or any type with `COLLECTIONS` on (spec `language/collections`, "A FUNCTION's result written
-            // with AS"; design D10 of `lists-and-maps`).
-            if collections || matches!(t, Ty::Enum(_)) {
+            // An enum, or any type with `COLLECTIONS` or `RETURNVALUE` on (spec `language/collections`, "A
+            // FUNCTION's result written with RETURNS"; design D10 of `lists-and-maps`).
+            if collections || return_value || matches!(t, Ty::Enum(_)) {
                 ProcKind::Function(t)
             } else {
-                let msg = "a FUNCTION's type after `AS` other than an enum";
+                let msg = format!("a FUNCTION's type after `{word}` other than an enum");
                 return Err(self.unsupported(a.node().span(), msg));
             }
         } else if function {
@@ -103,6 +140,19 @@ impl Checker<'_> {
             }
         }
         let id = self.new_proc(name.clone(), kind);
+        let returns = header
+            .result_type()
+            .is_some_and(|a| a.node().first_token().is_some_and(|t| self.word(t) == "RETURNS"));
+        // `hidden_results` counts the hidden parameters as [`Self::declare_results`] adds them, so that a header
+        // whose results fail part way never claims more than `params` holds.
+        self.prog.procs[id.0 as usize].returns = returns || multi.is_some();
+        if let Some(tys) = multi {
+            self.multi_results.insert(id, tys);
+        }
+        if function {
+            let raw = self.name_text(name_tok);
+            self.function_names.insert(id, show_bytes(&raw[..name_end(&raw)]));
+        }
         if !auto && self.module_builtin_name(&name) {
             self.builtin_named.insert(id);
         }
@@ -134,6 +184,11 @@ impl Checker<'_> {
             kind,
             params: Vec::new(),
             result: None,
+            returns: false,
+            hidden_results: 0,
+            copies: false,
+            byref: Vec::new(),
+            copied: Vec::new(),
             stmts: Vec::new(),
             file: FileId(0),
             line: 0,
@@ -183,11 +238,14 @@ impl Checker<'_> {
     /// `m4-builtins-param-types`; measured: "Illegal SUB/FUNCTION parameter" for a `TYPE` defined below the header,
     /// at the top level, in the procedure's own body or in a procedure below, for a scalar and an array parameter,
     /// called or not (`verification\v48_x12`, `x25`, `v49_x60`–`x65`); a `DECLARE` line changes nothing (`x64`).
+    /// A type of an imported module is defined before the module that imports it is read (spec
+    /// `language/modules`, "A parameter or result of an imported module's type").
     fn type_above(&mut self, above: Option<usize>, ty: Ty, span: Span) -> R<()> {
         let (Some(above), Ty::User(t)) = (above, ty) else {
             return Ok(());
         };
-        if self.type_order.get(&t).is_some_and(|&k| k >= above) {
+        let here = self.namespaces.current();
+        if self.type_order.get(&t).is_some_and(|&(ns, k)| ns == here && k >= above) {
             let msg = format!(
                 "the `TYPE {}` of a parameter must be defined above its SUB or FUNCTION",
                 self.prog.type_name(ty)
@@ -201,10 +259,20 @@ impl Checker<'_> {
     pub(super) fn declare_params(&mut self, header: ast::ProcHeader, id: ProcId) -> R<()> {
         let mut scope = Scope::default();
         let above = self.types_above.get(&header.node().key()).copied();
-        for param in header.params() {
+        // Where `PARAMS` is on, the procedure takes copies, and a parameter may be `BYREF` (design 5 of
+        // `parameter-passing`). In a `DECLARE LIBRARY` block the word before a name is `BYVAL`.
+        let copies = self.prog.proc(id).external.is_none()
+            && self
+                .file_extensions(header.node().span().file)
+                .is_on(qb64rust_base::extensions::Feature::Params);
+        let byref: Vec<bool> = header.params().map(|p| copies && p.byref().is_some()).collect();
+        let proc = &mut self.prog.procs[id.0 as usize];
+        proc.copies = copies;
+        proc.byref.clone_from(&byref);
+        for (param, &marked) in header.params().zip(&byref) {
             let name_tok = self.need(param.name(), param.node().span())?;
             if param.array_parens().is_some() {
-                self.declare_array_param(param, name_tok, id, above, &mut scope)?;
+                self.declare_array_param(param, (name_tok, marked), id, above, &mut scope)?;
                 continue;
             }
             if let Some((name, n)) = self.fixed_suffix(name_tok)? {
@@ -220,7 +288,7 @@ impl Checker<'_> {
                 let v = self.new_var(name, Ty::Str, Storage::Param(id));
                 self.fixed_params.insert(key, v);
                 self.param_len.insert(v, n);
-                self.prog.procs[id.0 as usize].params.push(v);
+                self.push_param(id, v, marked, name_tok);
                 self.stmt.names.push((SymbolKind::Var(v), name_tok.span));
                 continue;
             }
@@ -292,7 +360,7 @@ impl Checker<'_> {
             if let Some(n) = fixed {
                 self.param_len.insert(v, n);
             }
-            self.prog.procs[id.0 as usize].params.push(v);
+            self.push_param(id, v, marked, name_tok);
             self.stmt.names.push((SymbolKind::Var(v), name_tok.span));
         }
         if let ProcKind::Function(ty) = self.prog.proc(id).kind {
@@ -301,13 +369,71 @@ impl Checker<'_> {
             self.prog.procs[id.0 as usize].result = Some(v);
             // A record, list or map result is a variable of the FUNCTION by its name, so `Pair.Add a` and
             // `Origin.x = 3` reach it (design D10 of `lists-and-maps`).
-            if let Ty::User(_) | crate::collection_types!() = ty {
+            if let Ty::User(_) | crate::collection_types!() = ty
+                && !self.multi_results.contains_key(&id)
+            {
                 scope.vars.insert((name.clone(), ty), v);
                 scope.plain.insert(name, ty);
             }
         }
+        if let (Some(list), Some(tys)) = (header.result_list(), self.multi_results.get(&id).cloned()) {
+            self.declare_results(list, &tys, id, &mut scope)?;
+        }
         self.param_scopes[id.0 as usize] = scope;
         Ok(())
+    }
+
+    /// The results of a FUNCTION with several results as its variables (OpenSpec change `return-value`, design 7;
+    /// spec `language/procedures`, "The results of a FUNCTION are its variables"): the first is the FUNCTION's
+    /// result variable by its name, each further one a hidden parameter after those written, which the caller
+    /// passes by reference. A result's name may not be a parameter's.
+    fn declare_results(&mut self, list: ast::ResultList, tys: &[Ty], id: ProcId, scope: &mut Scope) -> R<()> {
+        let mut seen: Vec<String> = Vec::with_capacity(tys.len());
+        for (k, (r, &ty)) in list.results().zip(tys).enumerate() {
+            let name_tok = self.need(r.name(), r.node().span())?;
+            let (name, suffix) = self.split_name(name_tok)?;
+            if let (Some(_), Some(a)) = (suffix, r.as_clause()) {
+                return Err(self.suffix_and_as(a));
+            }
+            self.reserved(name_tok, &name, None)?;
+            self.record_name_taken(name_tok, &name, ty)?;
+            if seen.contains(&name) {
+                let shown = show_bytes(self.text(name_tok.span));
+                let msg = format!("`{shown}` names two results; each result needs a name of its own");
+                return Err(self.error(name_tok.span, msg));
+            }
+            seen.push(name.clone());
+            let taken = scope.vars.keys().any(|(n, _)| *n == name) || scope.arrays.keys().any(|(n, _)| *n == name);
+            if taken {
+                let shown = show_bytes(self.text(name_tok.span));
+                let msg = format!("`{shown}` is a parameter's name; a result needs a name of its own");
+                return Err(self.error(name_tok.span, msg));
+            }
+            if self.procs_by_name.contains_key(&name) {
+                return Err(self.in_use(name_tok));
+            }
+            let v = if k == 0 {
+                self.prog.proc(id).result.expect("a FUNCTION has a result variable")
+            } else {
+                let v = self.new_var(name.clone(), ty, Storage::Param(id));
+                let proc = &mut self.prog.procs[id.0 as usize];
+                proc.params.push(v);
+                proc.hidden_results += 1;
+                // `RETURN a, b` sets it without naming it; like the first result, it is never "Unused variable".
+                self.prog.not_reported_unused.insert(v);
+                v
+            };
+            scope.vars.insert((name.clone(), ty), v);
+            scope.plain.insert(name, ty);
+            self.stmt.names.push((SymbolKind::Var(v), name_tok.span));
+        }
+        Ok(())
+    }
+
+    /// How many hidden parameters procedure `p` has after those written: one per result after the first, for a
+    /// FUNCTION with several results.
+    pub(super) fn hidden_params(&self, p: ProcId) -> usize {
+        self.prog.proc(p).hidden_results
     }
 
     /// An array parameter, `name()` (design D6 of `m2-defxxx-common-arrays`; measured,
@@ -319,7 +445,7 @@ impl Checker<'_> {
     fn declare_array_param(
         &mut self,
         param: ast::Param,
-        name_tok: Tok,
+        (name_tok, marked): (Tok, bool),
         id: ProcId,
         above: Option<usize>,
         scope: &mut Scope,
@@ -359,6 +485,7 @@ impl Checker<'_> {
         let v = VarId(to_u32(self.prog.vars.len()));
         self.prog.vars.push(Var {
             conventional: false,
+            instance: 0,
             implicit: false,
             name: name.clone(),
             ty,
@@ -378,9 +505,160 @@ impl Checker<'_> {
         if as_clause.is_some() {
             scope.array_plain.insert(name, ty);
         }
-        self.prog.procs[id.0 as usize].params.push(v);
+        self.push_param(id, v, marked, name_tok);
         self.stmt.names.push((SymbolKind::Var(v), name_tok.span));
         Ok(())
+    }
+
+    /// Adds the variable `v` of a parameter (named `name_tok`, `BYREF` when `marked`) to procedure `id`'s
+    /// parameters. Where the procedure takes copies, a parameter without `BYREF` whose value a caller's variable
+    /// would share is copied on entry (design 5 of `parameter-passing`): a string, an array, a record, a list or
+    /// a map. The caller's value goes to a hidden parameter, and `v`, the variable the body names, becomes a local
+    /// that the procedure's first statements copy it into ([`Self::copy_params`], and for an array
+    /// [`Checker::clone_array_params`] once its number of dimensions is known). A number is copied by the call
+    /// itself ([`Self::one_arg`]).
+    fn push_param(&mut self, id: ProcId, v: VarId, marked: bool, name_tok: Tok) {
+        let shown = show_bytes(self.text(name_tok.span));
+        self.param_shown.insert(v, shown.clone());
+        let var = self.prog.var(v);
+        let shared = var.is_array() || matches!(var.ty, Ty::Str | Ty::User(_) | crate::collection_types!());
+        if !self.prog.proc(id).copies || marked || !shared {
+            self.prog.procs[id.0 as usize].params.push(v);
+            return;
+        }
+        // A lower-case letter is in no variable's name, so the hidden parameter's name is no other variable's.
+        let name = format!("{}_in", var.name);
+        let hidden = if var.is_array() {
+            // The local is a dynamic array of the parameter's: its number of dimensions is found from everything
+            // that names either, as a parameter's is.
+            let mut h = var.clone();
+            h.name = name;
+            h.storage = Storage::Param(id);
+            let hidden = VarId(to_u32(self.prog.vars.len()));
+            self.prog.vars.push(h);
+            if let Some(enums) = self.array_enums.get(&v).cloned() {
+                self.array_enums.insert(hidden, enums);
+            }
+            self.dims.dims_open.insert(v);
+            self.dims.dim_facts.push(DimFact::Same {
+                arg: hidden,
+                param: v,
+                shown,
+                span: name_tok.span,
+                copied: true,
+            });
+            hidden
+        } else {
+            self.new_var(name, var.ty, Storage::Param(id))
+        };
+        self.prog.vars[v.0 as usize].storage = Storage::Local(id);
+        let proc = &mut self.prog.procs[id.0 as usize];
+        proc.params.push(hidden);
+        proc.copied.push((hidden, v));
+    }
+
+    /// The procedure's first statements where it takes copies (design 5 of `parameter-passing`): each value a
+    /// caller passed to a hidden parameter, copied into the variable of the parameter's name, as `=` copies it.
+    /// They stand at the header's line.
+    pub(super) fn copy_params(&mut self, id: ProcId, header: Node) {
+        for (hidden, v) in self.prog.proc(id).copied.clone() {
+            if self.prog.var(v).is_array() {
+                // Made after the bodies, when the number of dimensions is known.
+                let track = self.track(header);
+                self.clone_at.insert(id, (header.span(), track, self.at.checking));
+                continue;
+            }
+            let ty = self.prog.var(v).ty;
+            let kind = if let Ty::User(_) = ty {
+                StmtKind::CopyWhole {
+                    from: Place::Var(hidden),
+                    to: Place::Var(v),
+                }
+            } else {
+                let value = Expr {
+                    span: header.span(),
+                    ty,
+                    qb: ty,
+                    kind: ExprKind::Load(Place::Var(hidden)),
+                };
+                StmtKind::Assign {
+                    place: Place::Var(v),
+                    value,
+                }
+            };
+            self.push(header, kind);
+        }
+    }
+
+    /// The copy of each array a procedure takes as a copy (design 5 of `parameter-passing`), made after the bodies
+    /// are checked, when its number of dimensions is known. It is the procedure's first statement, at the header's
+    /// line: when the array passed is allocated (`ExprKind::Allocated`), the local gets its bounds, as `REDIM`
+    /// gives them, and its elements, as `a() = a_in()` copies them. An array whose number of dimensions nothing
+    /// fixed is never allocated, so it needs no copy.
+    pub(super) fn clone_array_params(&mut self) {
+        let mut at: Vec<_> = self.clone_at.drain().collect();
+        at.sort_by_key(|(id, _)| id.0);
+        for (id, (span, track, checked)) in at {
+            let mut clones = Vec::new();
+            for (hidden, v) in self.prog.proc(id).copied.clone() {
+                let Some(dims) = self.prog.var(v).shape.dim_count() else {
+                    continue;
+                };
+                let stmt = |kind| Stmt {
+                    span,
+                    line: track.line,
+                    include_line: track.include_line,
+                    checked,
+                    kind,
+                };
+                let bound = |upper: bool, k: usize| Expr {
+                    span,
+                    ty: Ty::I64,
+                    qb: Ty::I64,
+                    kind: ExprKind::Bound {
+                        upper,
+                        array: ArrayRef::Var(hidden),
+                        dim: (k > 1).then(|| {
+                            Box::new(Expr {
+                                span,
+                                ty: Ty::I32,
+                                qb: Ty::I32,
+                                kind: ExprKind::Int(i64::try_from(k).expect("a few dimensions")),
+                            })
+                        }),
+                    },
+                };
+                let bounds = (1..=dims).map(|k| (bound(false, k), bound(true, k))).collect();
+                let allocate = stmt(StmtKind::Allocate {
+                    array: ArrayRef::Var(v),
+                    bounds,
+                    mode: crate::AllocMode::Redim,
+                    join: crate::Join::None,
+                });
+                let copy = stmt(StmtKind::CopyArray {
+                    from: ArrayRef::Var(hidden),
+                    to: ArrayRef::Var(v),
+                });
+                let cond = Expr {
+                    span,
+                    ty: Ty::I32,
+                    qb: Ty::I32,
+                    kind: ExprKind::Allocated(hidden),
+                };
+                clones.push(stmt(StmtKind::If {
+                    branches: vec![crate::Branch {
+                        cond,
+                        body: vec![allocate, copy],
+                        line: track.line,
+                        allocs: Vec::new(),
+                    }],
+                    else_: None,
+                    end_line: track.line,
+                }));
+            }
+            let stmts = &mut self.prog.procs[id.0 as usize].stmts;
+            stmts.splice(0..0, clones);
+        }
     }
 
     /// A name `t$n` (a fixed-length string's suffix): its name in upper case and n; `None` for any other name. n
@@ -760,7 +1038,9 @@ impl Checker<'_> {
         if self.bit_param(p) {
             return Err(self.in_use(name_tok));
         }
-        let params = self.prog.proc(p).params.clone();
+        let mut params = self.prog.proc(p).params.clone();
+        // The hidden parameters of further results are passed by [`Self::multi_assign`].
+        params.truncate(params.len() - self.hidden_params(p));
         let gl = self.is_gl_proc(p);
         if nodes.len() != params.len() {
             let n = params.len();
@@ -862,6 +1142,14 @@ impl Checker<'_> {
         byval: &[bool],
     ) -> R<()> {
         let pty = self.prog.var(param).ty;
+        if let Some(arg) = self.byref_marks_of((p, k), node, param)? {
+            args.push(arg);
+            return Ok(());
+        }
+        // Where the procedure's file has `PARAMS` on, an argument without `BYREF` is a copy (design 5 of
+        // `parameter-passing`): a number is copied by the call, any other value by the procedure on entry
+        // ([`Self::push_param`]); an item is passed as a copy that is not stored back.
+        let copies = self.prog.proc(p).copies;
         if self.prog.var(param).is_array() {
             args.push(self.array_arg(node, param)?);
             return Ok(());
@@ -879,11 +1167,13 @@ impl Checker<'_> {
             return Ok(());
         }
         if let Ty::User(_) = pty {
-            args.push(self.type_arg(node, pty)?);
+            let arg = self.type_arg(node, pty)?;
+            args.push(self.item_copy(arg, copies, node));
             return Ok(());
         }
         if let crate::collection_types!() = pty {
-            args.push(self.coll_arg(node, pty)?);
+            let arg = self.coll_arg(node, pty)?;
+            args.push(self.item_copy(arg, copies, node));
             return Ok(());
         }
         // A parameter of an enum takes a value of that enum only (spec `language/enums`, "An argument of another
@@ -919,7 +1209,21 @@ impl Checker<'_> {
         // A fixed-length string variable, element or member to a `STRING` parameter is passed by reference, also
         // in parentheses (measured, `v21_c_fixed_args`): the procedure's stores reach it cut and padded (design D6).
         let fixed = |t: Ty| pty == Ty::Str && matches!(t, Ty::FixedStr(_));
-        if let ExprKind::Load(place) = &e.kind
+        // Where the procedure takes copies, a string variable, element or member goes as it is, and the procedure
+        // copies it on entry ([`Self::push_param`]); a copy here too would copy it twice. The procedure reads what it
+        // was given only then. An item stays a copy: a list's items may move during the call.
+        if copies
+            && pty == Ty::Str
+            && let ExprKind::Load(place) = &e.kind
+            && let ty = self.prog.place_ty(place)
+            && (ty == Ty::Str || fixed(ty))
+            && !place.has_item()
+        {
+            args.push(Arg::Ref(place.clone()));
+            return Ok(());
+        }
+        if !copies
+            && let ExprKind::Load(place) = &e.kind
             && let ty = self.prog.place_ty(place)
             && (ty == pty || fixed(ty) || same_storage(ty, pty, self.prog.pointer_bytes()) || same_bits(ty, pty))
         {
@@ -978,6 +1282,22 @@ impl Checker<'_> {
         Ok(())
     }
 
+    /// An item passed to a procedure that takes copies (`copies`): a copy that is not stored back, as an item in
+    /// parentheses is (design D8 of `lists-and-maps`). Any other argument as it is.
+    fn item_copy(&self, arg: Arg, copies: bool, node: ast::Expr) -> Arg {
+        if !copies {
+            return arg;
+        }
+        let Arg::Item(place) = arg else {
+            return arg;
+        };
+        let made = to_u32(self.prog.vars.len());
+        let ty = self.prog.place_ty(&place);
+        let span = node.node().span();
+        let kind = ExprKind::Load(place);
+        Arg::Temp(Expr { span, ty, qb: ty, kind }, made)
+    }
+
     /// The argument for a `BYVAL` parameter of a library procedure, of type `pty` (design D1 of
     /// `m3-declare-library`; measured, `verification\v37_b`, `v37_c`, `x28`): the value converted as for an
     /// assignment, or `NULL` ([`Self::null_arg`]). A user type cannot be one: "User defined types in expressions are
@@ -1028,7 +1348,7 @@ impl Checker<'_> {
     ///   for sub".
     /// - A place in parentheses, `move (q)`, is "UNEXPECTED INTERNAL COMPILER ERROR!" in the old compiler: an
     ///   error here.
-    fn type_arg(&mut self, node: ast::Expr, pty: Ty) -> R<Arg> {
+    pub(super) fn type_arg(&mut self, node: ast::Expr, pty: Ty) -> R<Arg> {
         let span = node.node().span();
         let required = format!("this parameter takes a variable of `TYPE {}`", self.prog.type_name(pty));
         if let ast::Expr::Paren(p) = node
@@ -1099,7 +1419,7 @@ impl Checker<'_> {
     ///
     /// A whole member array is passed as a static array with its bounds (`t.v()`, `a(1).v()`; measured,
     /// `verification\v24_x200`, `x315`).
-    fn array_arg(&mut self, node: ast::Expr, param: VarId) -> R<Arg> {
+    pub(super) fn array_arg(&mut self, node: ast::Expr, param: VarId) -> R<Arg> {
         let span = node.node().span();
         if let Some((array, parens, t)) = self.member_array(node)? {
             let shown = show_bytes(self.text(t.span));
@@ -1135,6 +1455,7 @@ impl Checker<'_> {
             }
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
@@ -1240,11 +1561,23 @@ impl Checker<'_> {
                 return Err(self.error(list.node().span(), msg));
             }
         }
+        if let Some(results) = self.multi_results.get(&p)
+            && self.multi_call != Some(span)
+        {
+            // Spec `language/procedures`, "Where a call with several results may stand".
+            let n = results.len();
+            let shown = show_bytes(self.text(t.span));
+            let msg = format!(
+                "`{shown}` returns {n} values, so only a statement that takes them may call it, as `a, b = {shown}(…)`"
+            );
+            return Err(self.error(span, msg));
+        }
         let nodes = self.present_args(args)?;
         let args = self.args(p, t, &nodes, span)?;
         self.stmt.names.push((SymbolKind::Proc(p), t.span));
         if let Ty::User(_) | crate::collection_types!() = ty
             && self.whole_result != Some(span)
+            && self.multi_call != Some(span)
         {
             // Design D10 of `lists-and-maps`: such a result is taken whole only by [`Self::value_or_result`].
             let shown = show_bytes(self.text(span));

@@ -268,6 +268,7 @@ fn set_vars(prog: &Program) -> HashSet<VarId> {
     each_list(prog, &mut |list| {
         for s in list {
             if let StmtKind::Assign { place, .. }
+            | StmtKind::AssignPinned { place, .. }
             | StmtKind::CopyWhole { to: place, .. }
             | StmtKind::For { var: place, .. }
             | StmtKind::Lset { target: place, .. } = &s.kind
@@ -604,7 +605,7 @@ fn rounded_to_integer(e: &Expr) -> Option<&Expr> {
     match how {
         ConvKind::RoundEven => Some(from),
         ConvKind::Truncate => rounded_to_integer(from),
-        ConvKind::Widen | ConvKind::Nearest | ConvKind::Cast => None,
+        ConvKind::Widen | ConvKind::Nearest | ConvKind::Cast | ConvKind::Copy => None,
     }
 }
 
@@ -663,7 +664,8 @@ fn expr_tree<'p>(e: &'p Expr, f: &mut impl FnMut(&'p Expr)) {
     f(e);
     let mut each = |x: &'p Expr| expr_tree(x, &mut *f);
     match &e.kind {
-        ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_) | ExprKind::ArrayBytes(_) => {}
+        ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_) | ExprKind::ArrayBytes(_) | ExprKind::Allocated(_) => {
+        }
         ExprKind::Load(p) | ExprKind::Address { of: p, .. } => p.indexes().into_iter().for_each(each),
         ExprKind::Bound { array, dim, .. } => array.indexes().into_iter().chain(dim.as_deref()).for_each(each),
         ExprKind::Block { index, .. } => index.iter().for_each(each),
@@ -771,6 +773,11 @@ fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
         | StmtKind::Lset {
             target: place, value, ..
         } => {
+            out.extend(place.indexes());
+            out.push(value);
+        }
+        StmtKind::AssignPinned { pins, place, value } => {
+            out.extend(pins.iter().map(|(_, e)| e));
             out.extend(place.indexes());
             out.push(value);
         }
@@ -1073,6 +1080,7 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::CollOp { .. }
                 | StmtKind::ListArray { .. }
                 | StmtKind::Assign { .. }
+                | StmtKind::AssignPinned { .. }
                 | StmtKind::CopyWhole { .. }
                 | StmtKind::Allocate { .. }
                 | StmtKind::Clear { .. }
@@ -1221,6 +1229,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::CollOp { .. }
         | StmtKind::ListArray { .. }
         | StmtKind::Assign { .. }
+        | StmtKind::AssignPinned { .. }
         | StmtKind::CopyWhole { .. }
         | StmtKind::Allocate { .. }
         | StmtKind::Clear { .. }

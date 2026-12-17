@@ -376,6 +376,8 @@ try {
     $session = New-PSSession -VMName $name -Credential $credential
     try {
         Invoke-Command -Session $session { Stop-Service wuauserv -Force; Set-Service wuauserv -StartupType Disabled }
+        # Windows expires a local password after 42 days, and then refuses every PowerShell Direct session.
+        Invoke-Command -Session $session { Set-LocalUser -Name tester -PasswordNeverExpires $true }
 
         if ($suites) {
             # The runtime first: qb64rust.exe needs it to start.

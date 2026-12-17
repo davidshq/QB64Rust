@@ -88,6 +88,38 @@ a copy before. A project that keeps the old calls turns the extension off in its
 file (`qb64rust -y -f:CallParens=true`), then remove it ([Procedures](procedures.md#calls-with-parentheses)).
 <!-- src: compiler/extensions "Named features and groups"; language/procedures "The parentheses of a call are not part of its argument"; compiler/format "Calls rewritten with parentheses" -->
 
+The extension `DIMINIT` joined `next` after release 0.7.0, through the group `QB64RUST`. A variable may then be
+declared with its value, `DIM n AS LONG = 5`, and a `FOR` line may declare its counter,
+`FOR i AS INTEGER = 1 TO 3`. Both forms were errors before, so no project changes.
+<!-- src: compiler/extensions "Named features and groups"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter" -->
+
+The extension `OPASSIGN` joined `next` after release 0.7.0, through the group `QB64RUST`. A line may then add
+to a variable with `n += 1`, and subtract or multiply with `-=` and `*=`. These forms were errors before, so no
+project changes.
+<!-- src: compiler/extensions "Named features and groups"; language/compound-assignment "Compound assignment" -->
+
+The extension `INTERPOLATION` joined `next` after release 0.7.0, through the group `QB64RUST`. A string may
+then hold expressions in braces, `$"{n} items"` ([String interpolation](string-interpolation.md)). A `$` before
+a quote that belongs to no name was an error before, so no project changes.
+<!-- src: compiler/extensions "Named features and groups"; language/string-interpolation "An interpolated string" -->
+
+The extension `RETURNVALUE` joined `next` after release 0.7.0, through the group `QB64RUST`, and it breaks
+programs. `RETURN value` then gives a FUNCTION's result, a bare `RETURN` leaves a SUB, and a FUNCTION may have
+several results ([Procedures](procedures.md#return-and-several-results)). `GOSUB`, `ON … GOSUB`, the main
+module's `RETURN` and the `GOSUB` handlers of `ON TIMER`, `ON KEY` and `ON STRIG` no longer compile: each
+message says to write a SUB and call it. A FUNCTION's result written after the parameter list takes `RETURNS`
+in place of `AS`. A project that keeps `GOSUB` turns the extension off in its `[extensions]` table
+(`returnvalue = false`).
+<!-- src: compiler/extensions "Named features and groups"; tests\frontend\returnvalue_gosub_errors.bas; tests\frontend\coll_returns_as_errors.bas -->
+
+The extension `PARAMS` joined `next` after release 0.7.0, through the group `QB64RUST`, and it breaks
+programs. Every argument of a SUB or FUNCTION defined in a file of the project is then a copy, so a procedure
+that changed its caller's variable through a parameter no longer does. The parameter and each argument that
+should share the variable take `BYREF`: `SUB Bump (BYREF n AS LONG)` and `Bump BYREF total&`
+([Procedures](procedures.md#copied-arguments-and-byref)). `BYVAL` in a SUB's or FUNCTION's header is an error.
+A project that keeps the old passing turns the extension off in its `[extensions]` table (`params = false`).
+<!-- src: compiler/extensions "Named features and groups"; tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
+
 UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
 character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint
 `chr-above-127`), and `strings = "cp437"` under `[project]` keeps code page 437 strings

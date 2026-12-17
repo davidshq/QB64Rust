@@ -13,6 +13,8 @@ END SUB
 parameter:  name[suffix] [AS type]  |  name() [AS type]
 ```
 
+With the language extension `PARAMS`, a parameter may start with `BYREF`: `BYREF name AS type`.
+
 ## Behavior
 
 A SUB may be defined before or after the main module's code, and called from anywhere in the program. Procedures
@@ -44,6 +46,12 @@ An array parameter takes a whole array, `a()`, by reference. A user-type paramet
 member of that type by reference.
 <!-- src: language/procedures "Array parameters"; language/procedures "User-type parameters" -->
 
+With the language extension `PARAMS`, which the edition `next` turns on, a SUB defined in the file gets a copy
+of each argument, a whole array included, so its stores change none of its caller's variables. A parameter written
+`BYREF n AS LONG` shares the caller's variable, and each call marks that argument too: `Bump BYREF total&`
+([BYREF](byref.md), [Procedures](../chapters/procedures.md#copied-arguments-and-byref)).
+<!-- src: tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
+
 Inside a SUB, a name means a parameter, a `STATIC` variable, a `SHARED` variable or a main-module `DIM SHARED`
 variable declared above the SUB, in that order; otherwise it is a local, new on each call. `STATIC` after the header
 keeps every local between calls.
@@ -52,6 +60,11 @@ keeps every local between calls.
 `EXIT SUB` returns at once. A SUB and a FUNCTION may share a name: the name as a statement calls the SUB, and as a
 value the FUNCTION.
 <!-- src: language/procedures "Calls"; language/procedures "Procedure definitions"; verification\v70_a1_func_then_sub -->
+
+With the language extension `RETURNVALUE`, which the edition `next` turns on, a bare `RETURN` in a SUB returns
+as `EXIT SUB` does. It may stand in a loop or a single-line `IF`. A `GOSUB` in the SUB is then an error, so
+`RETURN` there always leaves the SUB ([`GOSUB`](gosub.md)).
+<!-- src: tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_gosub_errors.bas -->
 
 A line that is a SUB's name and a colon is a call of the SUB, unless a jump of the program names the word.
 <!-- src: language/control-flow "A SUB's name and a colon, with no jump to the name" -->
@@ -72,6 +85,9 @@ These are compile errors:
   <!-- src: language/procedures "Reserved names" -->
 - `EXIT SUB` in the main module: "`EXIT SUB` must be inside a SUB or FUNCTION".
   <!-- src: language/procedures "Calls" -->
+- With `RETURNVALUE`, `RETURN` with a value in a SUB: "a SUB returns no value: write `RETURN` alone, or make it a
+  FUNCTION". A SUB header with `RETURNS`: "a SUB returns no value".
+  <!-- src: tests\frontend\returnvalue_errors.bas; tests\frontend\returnvalue_header_errors.bas -->
 
 ## Differences
 

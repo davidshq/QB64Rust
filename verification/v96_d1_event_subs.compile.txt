@@ -1,0 +1,5 @@
+
+Syntax error
+Caused by (or after):$ EXTENSIONS
+LINE 7:$EXTENSIONS:RETURNVALUE
+exit=1

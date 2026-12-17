@@ -1,7 +1,7 @@
 # 63 — Language features that would simplify Civil War Strategy
 
-**Status:** a list for the user to decide on (2026-12-12). Nothing is built or decided. The recommendations
-are Claude's.
+**Status:** a list for the user to decide on (2026-12-12). Rows 1, 2, 3 and 5 of §3 are built, and the
+several results of row 4 (2026-12-13 and 2026-12-14, at the user's request); the rest is not built or decided. The recommendations are Claude's.
 
 **Question:** which functionality, added to QB64Rust or changed in it, would most simplify the code of Civil
 War Strategy (`..\civil-war-strategy`) and make it clearer to read?
@@ -45,11 +45,11 @@ so row 6 of §3 is the better answer.
 
 | # | Feature | Evidence in the game | Compiler work |
 |---|---|---|---|
-| 1 | **Declare with a value, and in the `FOR` line**: `DIM scale AS INTEGER = …`, `FOR army AS INTEGER = …` | 848 local `DIM` lines, 7.6% of the code. 201 declare a loop counter. 308 declare a variable that is first set by a plain assignment at the top level of its procedure. 55 procedures open with five or more; `load_game` has 19 | Front end only |
-| 2 | **`+=`, `-=`, `*=`** | 246 lines, many with a long target: `event_text_count(row) = event_text_count(row) + 1` | Front end. The target is evaluated once |
-| 3 | **`RETURN value` in a FUNCTION** | 293 assignments to a FUNCTION's own name in 173 FUNCTIONs. 83 FUNCTIONs have more than one, and 27 assignments are followed at once by `EXIT FUNCTION` | Front end. It must be told apart from `RETURN label` |
-| 4 | **Default and `BYVAL` parameters, with a marker for a result parameter** | 80 SUBs give results through parameters, 30 of them two or more: `battle_fight` gives `winner`, `loser` and `rounds`. A call does not show which arguments change (friction record, section 5) | First in the order of `studies\48` §5 |
-| 5 | **String interpolation** | 276 lines join text with `+` or `;`. 18 write `LTRIM$(STR$(…))` | Second in the order of `studies\48` §5 |
+| 1 | **Declare with a value, and in the `FOR` line**: `DIM scale AS INTEGER = …`, `FOR army AS INTEGER = …` | 848 local `DIM` lines, 7.6% of the code. 201 declare a loop counter. 308 declare a variable that is first set by a plain assignment at the top level of its procedure. 55 procedures open with five or more; `load_game` has 19 | Built: the language extension `DIMINIT`, in the edition `next` (OpenSpec change `declare-with-value`, 2026-12-13) |
+| 2 | **`+=`, `-=`, `*=`** | 246 lines, many with a long target: `event_text_count(row) = event_text_count(row) + 1` | Built: the language extension `OPASSIGN`, in the edition `next`; the target is evaluated once (OpenSpec change `compound-assign`, 2026-12-14) |
+| 3 | **`RETURN value` in a FUNCTION** | 293 assignments to a FUNCTION's own name in 173 FUNCTIONs. 83 FUNCTIONs have more than one, and 27 assignments are followed at once by `EXIT FUNCTION` | Built: the language extension `RETURNVALUE`, in the edition `next`, where `GOSUB` and `RETURN label` are off (OpenSpec change `return-value`, 2026-12-14) |
+| 4 | **Default and `BYVAL` parameters, with a marker for a result parameter** | 80 SUBs give results through parameters, 30 of them two or more: `battle_fight` gives `winner`, `loser` and `rounds`. A call does not show which arguments change (friction record, section 5) | Several results built: `RETURNS (winner AS …, loser AS …)` and `w, l = f(…)`, with `RETURNVALUE` (OpenSpec change `return-value`, 2026-12-14). Copied arguments and `BYREF` are built with `PARAMS` (OpenSpec change `parameter-passing`, 2026-12-15), so a call shows which arguments change: `Bump BYREF total&`. Defaults are not decided (`studies\64` §6) |
+| 5 | **String interpolation** | 276 lines join text with `+` or `;`. 18 write `LTRIM$(STR$(…))` | Built: the language extension `INTERPOLATION`, in the edition `next`; a number in braces stands as `_TOSTR$` gives it (OpenSpec change `string-interpolation`, 2026-12-14) |
 | 6 | **Fields by name, and defaults on `TYPE` fields** | 1,469 generated lines, the generators `tools\tuning\make_knobs.py` and `tools\theme\make_theme.py` (443 lines) and their tests (88 lines) | A `SOMEDAY.md` row ("A record's fields by name"), not designed; `studies\48` §7 |
 | 7 | **Modules that fit a program made of included files** | About 50 `$INCLUDE` lines, listed in `cws.bas` and again in `tests\rules_test.bas`. `tests\test_layers.py` (171 lines) checks by reading text what imports would check. 2 of the game's files are modules | Needs a design |
 
@@ -59,7 +59,9 @@ Notes on the rows:
   read only, nothing copied) has `Var`, which takes its type from the value; `For … As datatype`, whose
   counter lives only in the loop; `Return expression`, "roughly equivalent to the `Function = expression :
   Exit Function` idiom"; and the operator `+=`.
-- **Row 1's open point** is whether a counter declared in the `FOR` line lives after `NEXT`.
+- **Row 1's counter lives only in its loop** (user, 2026-12-13). It is known from its `FOR` line to its
+  `NEXT`, each loop has its own, and a use after the loop is an error (design decision 4 of
+  `declare-with-value`).
 - **Row 6 is less than its line count suggests.** Nobody reads the generated files. The gain is one toolchain
   where there are two, and no generated diff of hundreds of lines when a knob is added.
 - **Row 7 rests on Claude's reading of the spec `language/modules`**, not on a trial. `IMPORT` stands only in
@@ -97,9 +99,9 @@ The game has 2,254 references to 214 parallel arrays. 98 lines index two deep, s
 `armies(a).size` is longer than `army_size(a)`, and copying a whole record changed which fields the game
 kept.
 
-The idea below is Claude's, written on 2026-12-12. It is in no other study and is not designed. In this game
-an entity is always a number that indexes a fixed table. So a typed index could serve as a reference, with
-no lifetimes on the heap, which is the obstacle `studies\48` §6.2 names for references to records:
+The idea below is Claude's, written on 2026-12-12. `studies\65` studied it, and the user chose
+references between records instead (`REF TYPE`). In this game an entity is always a number that indexes a fixed table. So a typed index could
+serve as a reference, with nothing to free:
 
 ```basic
 DIM a AS Army              ' holds an army's number; 0 is none
@@ -120,7 +122,7 @@ IF a.order.owner = side THEN …
   beside `GOSUB`.
 - **Compiler engineer:** rows 1 to 3 can be one OpenSpec change each. The typed index needs a study before
   anything is built.
-- **Rust engineer:** a declaration in the `FOR` line needs a scope rule (the open point of row 1).
+- **Rust engineer:** a declaration in the `FOR` line needs a scope rule (row 1's, now the loop).
 - **Test engineer:** none of these has a QB64pe recording, so each needs reviewed outputs. The game's 320 unit
   tests and its recorded screens are a good check of the rewrites.
 - **The game's maintainer**, added because the game's readers judge the result: the typed index helps most,
@@ -136,7 +138,8 @@ IF a.order.owner = side THEN …
 
 ## 6. Questions for the user
 
-1. Are rows 1 to 3 wanted, and in which order beside the features of `studies\48` §5?
-2. Is a study of the typed index (§4) wanted?
+1. Is row 3 wanted, and in which order beside the features of `studies\48` §5? Rows 1, 2 and 5 are built.
+2. Answered (user, 2026-12-16): not the typed index but references between records, `REF TYPE`
+   (`studies\65` §8).
 3. Does the game turn on `CALLPARENS`, and make a side an enum? Both are the game's decisions, recorded in
    its repo.

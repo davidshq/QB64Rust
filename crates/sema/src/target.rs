@@ -286,6 +286,13 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 self.place(place);
                 self.expr(value);
             }
+            StmtKind::AssignPinned { pins, place, value } => {
+                for (_, e) in pins {
+                    self.expr(e);
+                }
+                self.place(place);
+                self.expr(value);
+            }
             StmtKind::CopyWhole { from, to } => {
                 self.place(from);
                 self.place(to);
@@ -561,7 +568,11 @@ impl<'p, 'd> Wasm<'p, 'd> {
 
     fn expr(&mut self, e: &Expr) {
         match &e.kind {
-            ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_) | ExprKind::ArrayBytes(_) => {}
+            ExprKind::Int(_)
+            | ExprKind::Float(_)
+            | ExprKind::Str(_)
+            | ExprKind::ArrayBytes(_)
+            | ExprKind::Allocated(_) => {}
             ExprKind::Load(place) => self.place(place),
             ExprKind::Bound { array, dim, .. } => {
                 self.array(array);

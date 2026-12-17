@@ -23,6 +23,8 @@ impl Fmt<'_> {
             BlockEnd | ProcEnd => self.closer(n),
             EndStmt | SystemStmt | StopStmt | ExitStmt | ContinueStmt => self.keyworded(n),
             GotoStmt | GosubStmt | ReturnStmt | ResumeStmt | RestoreStmt | RunStmt => self.jump(n),
+            // `RETURN [value, ...]` in a procedure (OpenSpec change `return-value`): the values are expressions.
+            ProcReturnStmt => self.jump(n),
             OnErrorStmt | OnJumpStmt => self.jump(n),
             ErrorStmt => self.keyworded(n),
             ImplicitGoto => Lay(self.label_ref_of(n)),
@@ -47,6 +49,10 @@ impl Fmt<'_> {
                 }
                 Element::Token(t) => {
                     l.then(&Lay::of(self.tok(t)));
+                }
+                // `FOR i AS INTEGER = …` (extension `DIMINIT`): the `AS` clause as in a `DIM`.
+                Element::Node(c) if c.kind() == AsClause => {
+                    l.then(&self.as_clause(c));
                 }
                 Element::Node(c) => {
                     l.then(&self.expr(c));

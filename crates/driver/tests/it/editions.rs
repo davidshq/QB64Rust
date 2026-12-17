@@ -122,6 +122,97 @@ fn the_edition_option() {
     assert!(out.contains("\"next\" or \"qb64pe\""), "{out}");
 }
 
+/// "The group turns declarations with a value on" (OpenSpec change `declare-with-value`): in the edition `next`,
+/// with no `$EXTENSIONS` line, a `DIM` with a value and a `FOR` line that declares its counter compile, and each
+/// declares its name for `OPTION _EXPLICIT`, which `next` turns on. In the edition `qb64pe` the same file fails.
+#[test]
+fn the_next_edition_declares_with_a_value() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM n AS LONG = 3\nFOR i AS INTEGER = 1 TO n\n    PRINT i * n\nNEXT\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
+/// "The group turns compound assignment on" (OpenSpec change `compound-assign`): in the edition `next`, with no
+/// `$EXTENSIONS` line, `+=`, `-=` and `*=` compile. In the edition `qb64pe` the same file fails.
+#[test]
+fn the_next_edition_has_compound_assignment() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM n AS LONG = 3\nDIM a(2) AS INTEGER\nn += 2\na(1) -= n\nn *= 4\nPRINT n; a(1)\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
+/// "The group turns interpolated strings on" (OpenSpec change `string-interpolation`): in the edition `next`, with
+/// no `$EXTENSIONS` line, a `PRINT` of an interpolated string compiles, its number through `_TOSTR$`. In the
+/// edition `qb64pe` the same file fails.
+#[test]
+fn the_next_edition_has_interpolated_strings() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("p.bas"), "DIM n AS LONG = 3\nPRINT $\"{n} items\"\n");
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(out.contains("_TOSTR"), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
+/// "The group turns RETURNVALUE on" (OpenSpec change `return-value`): in the edition `next`, with no `$EXTENSIONS`
+/// line, a FUNCTION with one result and one with two compile, and a `GOSUB` fails with the message that says to
+/// write a SUB. In the edition `qb64pe` the file with results fails.
+#[test]
+fn the_next_edition_has_return_values() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM q AS LONG, r AS LONG\nq, r = DivMod(17, 5)\nPRINT Twice(q); r\n\
+         FUNCTION Twice (n AS LONG) RETURNS LONG\n    RETURN n * 2\nEND FUNCTION\n\
+         FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)\n    \
+         RETURN a \\ b, a MOD b\nEND FUNCTION\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+    write(&d.path().join("p.bas"), "GOSUB work\nEND\nwork:\nPRINT \"w\"\nRETURN\n");
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(
+        out.contains("p.bas:1:1: error: `GOSUB` is not available where `RETURNVALUE` is on: write a SUB and call it"),
+        "{out}"
+    );
+}
+
+/// "The group turns PARAMS on" (OpenSpec change `parameter-passing`): in the edition `next`, with no `$EXTENSIONS`
+/// line, a SUB gets a copy of a plain argument and shares one marked `BYREF`; the IR shows the copy as a `Temp`
+/// and the shared one as a `Ref`. In the edition `qb64pe` the same file fails at `BYREF`.
+#[test]
+fn the_next_edition_has_params() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "DIM a AS LONG, b AS LONG\nBoth(a, BYREF b)\nPRINT a; b\n\
+         SUB Both (x AS LONG, BYREF y AS LONG)\n    x = 1: y = 2\nEND SUB\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let o = qb64rust(d.path(), &["--edition", "next", "--dump", "ir", "p.bas"]);
+    let ir = text(&o);
+    assert!(ir.contains("Call BOTH [Temp(Var A:I32), Ref B:I32]"), "{ir}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+}
+
 /// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
 /// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
 /// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied

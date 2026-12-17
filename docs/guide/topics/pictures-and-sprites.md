@@ -207,7 +207,7 @@ SYSTEM
 
 ' Makes an image of w by h pixels with the sky, the sun and the ground on it, and gives its handle. The image
 ' still exists after the FUNCTION returns: only _FREEIMAGE frees it.
-FUNCTION MakeBackground (w AS LONG, h AS LONG) AS LONG
+FUNCTION MakeBackground (w AS LONG, h AS LONG) RETURNS LONG
     DIM img AS LONG
     DIM old AS LONG
     DIM y AS LONG
@@ -226,7 +226,7 @@ END FUNCTION
 
 ' Makes a red ball of radius r on an image of its own, and gives its handle. The corners stay transparent, as in
 ' every new 32-bit image.
-FUNCTION MakeBall (r AS LONG) AS LONG
+FUNCTION MakeBall (r AS LONG) RETURNS LONG
     DIM img AS LONG
     DIM old AS LONG
     img = _NEWIMAGE(r * 2, r * 2, 32)

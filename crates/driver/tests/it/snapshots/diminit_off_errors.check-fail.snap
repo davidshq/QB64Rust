@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+diminit_off_errors.bas:4:15: error: not supported yet: operator `=` (expected the end of the statement)
+diminit_off_errors.bas:5:7: error: not supported yet: word `AS` (expected `=`)

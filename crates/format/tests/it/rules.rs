@@ -178,6 +178,96 @@ fn if_block_spacing_and_indent() {
     );
 }
 
+/// A `DIM` with a value and a `FOR` line that declares its counter (OpenSpec change `declare-with-value`, design
+/// 9): blanks around the value's `=`, as around an assignment's, and the counter's `AS` clause laid out as in a
+/// `DIM`.
+#[test]
+fn declarations_with_a_value() {
+    assert_eq!(
+        format(
+            "$EXTENSIONS:DIMINIT\ndim  n as long=5,s as string*4=\"ab\"\nDIM SHARED t AS DOUBLE   =  n*2\n\
+             for i as integer=1 to n step 2\nprint i\nnext\n"
+        ),
+        "$EXTENSIONS:DIMINIT\nDim n As Long = 5, s As String * 4 = \"ab\"\nDim Shared t As Double = n * 2\n\
+         For i As Integer = 1 To n Step 2\n    Print i\nNext\n"
+    );
+}
+
+/// A compound assignment (OpenSpec change `compound-assign`, design 7): one blank before the operator and one
+/// after its `=`, nothing between its two characters, for each kind of target and after `LET`.
+#[test]
+fn compound_assignments() {
+    assert_eq!(
+        format(
+            "$EXTENSIONS:OPASSIGN, COLLECTIONS\ndim names as list of long\nn+=1\na( i )  -=  2*n\nlet s$ +=\"x\"\n\
+             r.count*=3\nnames[0]+=1\nif n then n+=1 else n-=1\n"
+        ),
+        "$EXTENSIONS:OPASSIGN, COLLECTIONS\nDim names As List Of Long\nn += 1\na(i) -= 2 * n\nLet s$ += \"x\"\n\
+         r.count *= 3\nnames[0] += 1\nIf n Then n += 1 Else n -= 1\n"
+    );
+}
+
+/// An interpolated string (OpenSpec change `string-interpolation`, design 9): its text as written, `{{`, `}}`
+/// and `""` included, and each expression in braces laid out as code, with no blank after `{` or before `}`;
+/// also a nested one and a string literal in braces. Formatting the result again changes nothing.
+#[test]
+fn interpolated_strings() {
+    let once = format(
+        "$EXTENSIONS:INTERPOLATION\nprint $\"a  { n+1 }b{{c}}\"\"q\"\"  {ucase$( s$ )}{ $\"{ x*2 }\" }\"; len($\"\")\n\
+         x$=$\"[{string$(3,\"*\")}]  \"+\"b\"\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:INTERPOLATION\nPrint $\"a  {n + 1}b{{c}}\"\"q\"\"  {UCase$(s$)}{$\"{x * 2}\"}\"; Len($\"\")\n\
+         x$ = $\"[{String$(3, \"*\")}]  \" + \"b\"\n"
+    );
+    assert_eq!(format(&once), once);
+}
+
+/// `RETURN` with values, a header with `RETURNS`, and the targets of several results (OpenSpec change
+/// `return-value`, design 8): `RETURNS` in the keyword style, the results laid out as a parameter list, one blank
+/// after each comma and none before it, and the names as declared: the first result as its own name, not the FUNCTION's. Formatting the result again changes nothing.
+#[test]
+fn return_values_and_results() {
+    let once = format(
+        "$EXTENSIONS:RETURNVALUE\nq&=0:r&=0\nq& ,r&=divmod( 17,5 )\nprint q&;r&\n\
+         function DIVMOD(a as long,b as long) returns ( quotient as long ,remainder as long )\n\
+         QUOTIENT=0\nif b=0 then return 0,0\nreturn a\\b ,a mod b\nend function\n\
+         function twice(n as long) returns long\nreturn n*2\nend function\nsub show\nreturn\nend sub\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:RETURNVALUE\nq& = 0: r& = 0\nq&, r& = DIVMOD(17, 5)\nPrint q&; r&\n\
+         Function DIVMOD (a As Long, b As Long) Returns (quotient As Long, remainder As Long)\n    \
+         quotient = 0\n    If b = 0 Then Return 0, 0\n    Return a \\ b, a Mod b\nEnd Function\n\
+         Function twice (n As Long) Returns Long\n    Return n * 2\nEnd Function\nSub show\n    Return\nEnd Sub\n"
+    );
+    assert_eq!(format(&once), once);
+}
+
+/// `BYREF` before a parameter and before an argument (OpenSpec change `parameter-passing`, design 6): in the keyword
+/// style, with one blank after it, at a call with and without parentheses, `CALL` and a FUNCTION's call. A
+/// variable named `byref`, where the word is no marker, keeps its own spelling. Formatting again changes nothing.
+#[test]
+fn byref_parameters_and_arguments() {
+    let once = format(
+        "$EXTENSIONS:PARAMS\ndim n as long,a(3) as long\nbump   byref  n\ncall bump( BYREF n )\nx=twice(byref   n)\n\
+         fill byref a( ),2\nbyref=1\nprint byref\n\
+         sub bump(byref x as long)\nx=x+1\nend sub\n\
+         sub fill(ByRef v( ) as long,w as long)\nend sub\n\
+         function twice(BYREF k as long)\ntwice=k*2\nend function\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:PARAMS\nDim n As Long, a(3) As Long\nbump ByRef n\nCall bump(ByRef n)\nx = twice(ByRef n)\n\
+         fill ByRef a(), 2\nbyref = 1\nPrint byref\n\
+         Sub bump (ByRef x As Long)\n    x = x + 1\nEnd Sub\n\
+         Sub fill (ByRef v() As Long, w As Long)\nEnd Sub\n\
+         Function twice (ByRef k As Long)\n    twice = k * 2\nEnd Function\n"
+    );
+    assert_eq!(format(&once), once);
+}
+
 /// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
 /// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
 /// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as

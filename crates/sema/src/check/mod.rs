@@ -10,7 +10,9 @@ mod arraycopy;
 mod auto;
 mod blocks;
 mod builtins;
+mod byref;
 mod collections;
+mod compound;
 mod constants;
 mod decl;
 mod embed;
@@ -18,6 +20,7 @@ mod enums;
 mod events;
 mod expr;
 mod flow;
+mod interp;
 mod io;
 mod library;
 mod mem;
@@ -26,6 +29,7 @@ mod opengl;
 mod ops;
 mod places;
 mod proc;
+mod results;
 mod walk;
 mod whole;
 
@@ -180,6 +184,10 @@ fn check_once(
         consts_before: HashMap::new(),
         param_len: HashMap::new(),
         fixed_params: HashMap::new(),
+        param_shown: HashMap::new(),
+        byref_marks: HashMap::new(),
+        byref_taken: HashSet::new(),
+        clone_at: HashMap::new(),
         proc_defaults: HashMap::new(),
         implicit_names: HashSet::new(),
         type_bases: HashMap::new(),
@@ -202,6 +210,9 @@ fn check_once(
         call_args: Vec::new(),
         coll_hint: None,
         whole_result: None,
+        multi_results: HashMap::new(),
+        multi_call: None,
+        function_names: HashMap::new(),
         encodings: file_encodings(map, program),
         namespaces: modules::Namespaces::new(program),
     };
@@ -210,6 +221,7 @@ fn check_once(
     let skips = Skips::new(program);
     for t in &program.trees {
         c.long_words(t.root());
+        c.collect_byref_marks(t.root());
     }
     // Measured: an `OPTION _EXPLICIT` in an included file applies to the whole program, also before the include
     // (`verification\v19_explicit_*`).
@@ -315,10 +327,12 @@ fn check_once(
         .count();
     c.prog.stmts[..module_stmts + lead].rotate_left(module_stmts);
     c.solve_dims();
+    c.clone_array_params();
     c.check_enum_array_resizes();
     c.prog.array_enums = c.array_enums.clone();
     c.conventional_args();
     c.run_copy_checks();
+    c.stray_byref_marks();
     // The program has a console by its precompiler flag too: the old compiler reads the flag, which stays set
     // when the metacommand that set it stands in a `$IF` branch the flag itself switches off (design D1 of
     // `m2-console-screenhide`; measured, `verification\v26_x26`, `x38`). "No window" comes from the lines that are
@@ -725,6 +739,23 @@ struct Scope {
     arrays: HashMap<(String, Ty), VarId>,
     /// Element type of an array's plain name after `DIM name(…) AS type`.
     array_plain: HashMap<String, Ty>,
+    /// The counters declared by the `FOR` lines of the loops open here, outermost first (design 8 of
+    /// `declare-with-value`).
+    loops: Vec<LoopCounter>,
+    /// Each name a `FOR` line declared in a loop that has ended, with that `FOR`'s line: the name means nothing
+    /// outside such a loop (spec `language/control-flow`, "The scope of a declared FOR counter").
+    loop_names: HashMap<String, u32>,
+    /// How many loops here have declared each name and type in their `FOR` lines: the next such counter's
+    /// [`crate::Var::instance`].
+    loop_vars: HashMap<(String, Ty), u32>,
+}
+
+/// A counter declared in an open loop's `FOR` line.
+#[derive(Clone)]
+struct LoopCounter {
+    name: String,
+    ty: Ty,
+    line: u32,
 }
 
 /// An argument that is a place, kept for [`Checker::conventional_args`].
@@ -751,6 +782,15 @@ struct Checker<'a> {
     /// The span of the call whose record, list or map result is taken whole: the value of an assignment, an
     /// argument, the list after `IN` (design D10 of `lists-and-maps`). Any other such call is an error.
     whole_result: Option<Span>,
+    /// The types of the results of each FUNCTION with several results, in order (OpenSpec change `return-value`,
+    /// design 7). The first is the FUNCTION's own result; each further one is a hidden parameter the caller passes
+    /// by reference, after the parameters written.
+    multi_results: HashMap<ProcId, Vec<Ty>>,
+    /// The span of the call that a statement `a, b = call` takes the results of ([`Checker::multi_assign`]). Any
+    /// other call of a FUNCTION with several results is an error.
+    multi_call: Option<Span>,
+    /// Each FUNCTION's name as its header writes it, without its suffix, for the messages of `RETURN`.
+    function_names: HashMap<ProcId, String>,
     /// The encoding of each file of the program (OpenSpec change `utf8-source`, design D2).
     encodings: HashMap<FileId, FileEncoding>,
     map: &'a SourceMap,
@@ -878,6 +918,17 @@ struct Checker<'a> {
     /// The `t$n` parameters by procedure, name and n: the name `t$n` in the body means the parameter (`t$` is
     /// another variable).
     fixed_params: HashMap<(ProcId, String, u32), VarId>,
+    /// Each parameter's name as its header writes it, for the messages about `BYREF` (OpenSpec change
+    /// `parameter-passing`).
+    param_shown: HashMap<VarId, String>,
+    /// Each argument marked `BYREF` (extension `PARAMS`), by its expression's span: the word `BYREF`. Read from
+    /// every tree before the passes; a call of a procedure takes the marks of its arguments ([`Self::byref_mark`]).
+    byref_marks: HashMap<Span, Tok>,
+    /// The marks a call took: any other is an error at the end ([`Self::stray_byref_marks`]).
+    byref_taken: HashSet<Span>,
+    /// The procedures that take an array as a copy, each with its header's span, line and checking, where
+    /// [`Checker::clone_array_params`] puts the copy after the bodies (OpenSpec change `parameter-passing`).
+    clone_at: HashMap<ProcId, (Span, crate::Track, bool)>,
     /// Per `ProcDef` and `DeclareLibraryBlock` node (by key): the table at its header.
     proc_defaults: HashMap<(TreeId, u32), [Ty; 27]>,
     /// The names met as `name(…)` or in `LBOUND`/`UBOUND` that name no array and for which none was made, with a
@@ -893,8 +944,9 @@ struct Checker<'a> {
     /// Per SUB or FUNCTION header (by key): the number of `TYPE` blocks above it in the file, the first of
     /// [`Self::type_blocks`] (design D5 of `m4-builtins-param-types`).
     types_above: HashMap<(TreeId, u32), usize>,
-    /// Per user type: the index of its block in [`Self::type_blocks`].
-    type_order: HashMap<TypeId, usize>,
+    /// Per user type: the namespace it is defined in, and the index of its block among that namespace's
+    /// [`Self::type_blocks`].
+    type_order: HashMap<TypeId, (usize, usize)>,
     /// The `TYPE` blocks (by key, with their type) with a member array whose bounds name a `CONST`: they are read
     /// when pass 2 reaches the block, below the constants above it ([`Self::type_block`]).
     type_const_bounds: HashMap<(TreeId, u32), TypeId>,
@@ -1465,6 +1517,7 @@ impl<'a> Checker<'a> {
             let array = VarId(to_u32(self.prog.vars.len()));
             self.prog.vars.push(Var {
                 conventional: false,
+                instance: 0,
                 implicit: false,
                 name: r.name.clone(),
                 ty: r.ty,
@@ -1482,6 +1535,9 @@ impl<'a> Checker<'a> {
         self.at.static_scope = self.static_procs.contains(&id);
         self.consts_local.clear();
         self.used_local.clear();
+        if let Some(h) = def.header() {
+            self.copy_params(id, h.node());
+        }
         while let Some(walk::Event::Branch(_)) = self.walk_to_end(cur, skips) {}
         self.cur = None;
     }
@@ -1864,6 +1920,10 @@ impl Checker<'_> {
             self.gosub(s)
         } else if let Some(s) = ast::ReturnStmt::cast(node) {
             self.return_stmt(s)
+        } else if let Some(s) = ast::ProcReturnStmt::cast(node) {
+            self.proc_return(s)
+        } else if let Some(s) = ast::MultiAssignStmt::cast(node) {
+            self.multi_assign(s)
         } else if let Some(s) = ast::DataStmt::cast(node) {
             self.data(s)
         } else if let Some(s) = ast::ReadStmt::cast(node) {
@@ -2319,6 +2379,10 @@ impl Checker<'_> {
         let node = stmt.node();
         let target_node = self.need(stmt.target(), node.span())?;
         let value_node = self.need(stmt.value(), node.span())?;
+        if let Some(op) = stmt.op() {
+            // `n += 1` where `OPASSIGN` is on (OpenSpec change `compound-assign`).
+            return self.compound_assign(node, op, target_node, value_node);
+        }
         // Whole-array assignment (design D1 of `m3-whole-array-assign`): both sides written `name()` or as a member
         // chain ending in `()`, the source also in parentheses. One side a whole array `name()` and the other not
         // written so is the old compiler's guard (design D2), also with the value in parentheses (`n = (a())`,
@@ -2383,14 +2447,22 @@ impl Checker<'_> {
             ast::Expr::Item(i) => self.item_place(i)?,
             e @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
                 return Err(self.error(e.node().span(), "cannot assign to this expression"));
             }
         };
+        self.assign_place(node, place, value_node, target_node.node().span())
+    }
+
+    /// The store of `value_node` into `place`, written at `target`, as the statement `node`: the part of
+    /// [`Self::assign`] after the place is known, which a `DIM` item with a value shares (design 7 of
+    /// `declare-with-value`).
+    pub(super) fn assign_place(&mut self, node: Node, place: Place, value_node: ast::Expr, target: Span) -> R<()> {
         let ty = self.prog.place_ty(&place);
-        self.read_only_member(&place, target_node.node().span())?;
+        self.read_only_member(&place, target)?;
         let read = self.names_word(value_node, "_MEMGET");
         if (self.prog.is_mem(ty) && self.gives_block(value_node)) || (matches!(ty, Ty::User(_)) && read) {
             // A built-in that gives a block, stored into a `_MEM` place: a copy of its 56 bytes (design D2 of
@@ -2438,7 +2510,7 @@ impl Checker<'_> {
             return Ok(());
         }
         let value = self.expr_or_enum(value_node)?;
-        let value = self.assigned(value, ty, target_node.node().span())?;
+        let value = self.assigned(value, ty, target)?;
         self.push(node, StmtKind::Assign { place, value });
         Ok(())
     }
@@ -2501,7 +2573,8 @@ impl Checker<'_> {
             | ast::Expr::Bin(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
-            | ast::Expr::List(_) => None,
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_) => None,
         };
         name.is_some_and(|t| self.word(t) == word)
     }

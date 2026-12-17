@@ -4,6 +4,9 @@
   "scopeName": "source.qb64rust",
   "patterns": [
     {
+      "include": "#interp-string"
+    },
+    {
       "include": "#string"
     },
     {
@@ -38,6 +41,67 @@
     }
   ],
   "repository": {
+    "interp-string": {
+      "comment": "An interpolated string of the extension INTERPOLATION, as $\"{n} items\" (spec language/string-interpolation): \"\", {{ and }} stand for a quote and a brace, and each {expr} is code. The grammar does not read the $EXTENSIONS switch.",
+      "name": "string.quoted.double.interpolated.qb64rust",
+      "begin": "(?<![\\w.$%&!#~`])\\$\"",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.qb64rust"
+        }
+      },
+      "end": "\"(?!\")|$",
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.end.qb64rust"
+        }
+      },
+      "patterns": [
+        {
+          "name": "constant.character.escape.qb64rust",
+          "match": "\"\"|\\{\\{|\\}\\}"
+        },
+        {
+          "name": "meta.embedded.expression.qb64rust",
+          "contentName": "source.qb64rust",
+          "begin": "\\{",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.embedded.begin.qb64rust"
+            }
+          },
+          "end": "\\}|$",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.embedded.end.qb64rust"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#interp-string"
+            },
+            {
+              "include": "#string"
+            },
+            {
+              "include": "#number"
+            },
+            {
+              "include": "#extension-keywords"
+            },
+            {
+              "include": "#keywords"
+            },
+            {
+              "include": "#suffixed-identifier"
+            },
+            {
+              "include": "#operator"
+            }
+          ]
+        }
+      ]
+    },
     "string": {
       "name": "string.quoted.double.qb64rust",
       "begin": "\"",
@@ -179,8 +243,8 @@
           ]
         },
         {
-          "comment": "A list or map type of the language extension COLLECTIONS (OpenSpec change lists-and-maps): after AS, LIST OF and MAP OF are keywords, and so is each LIST OF and MAP OF after an OF or a TO of the type. A variable or array named list or map elsewhere is no keyword.",
-          "begin": "(?i)(?<![\\w.])(AS)\\s+(?=(?:LIST|MAP)\\s+OF(?![\\w.$%&!#~`]))",
+          "comment": "A list or map type of the language extension COLLECTIONS (OpenSpec change lists-and-maps): after AS, or after a FUNCTION's RETURNS (OpenSpec change return-value), LIST OF and MAP OF are keywords, and so is each LIST OF and MAP OF after an OF or a TO of the type. A variable or array named list or map elsewhere is no keyword.",
+          "begin": "(?i)(?<![\\w.])(AS|RETURNS)\\s+(?=(?:LIST|MAP)\\s+OF(?![\\w.$%&!#~`]))",
           "beginCaptures": {
             "1": {
               "name": "storage.modifier.qb64rust"

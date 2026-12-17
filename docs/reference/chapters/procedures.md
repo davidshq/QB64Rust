@@ -14,10 +14,12 @@ with `CALL name(args)` or `name args`; a FUNCTION in an expression, and inside i
 result.
 <!-- src: language/procedures "Procedure definitions"; language/procedures "Calls"; tests\reference\examples\call_1 -->
 
-A FUNCTION's type is its name's suffix. With the language extension `COLLECTIONS` it may instead be written after
-the parameter list, as `FUNCTION Pair (a AS STRING, b AS STRING) AS LIST OF STRING`, with any type a variable may
-have, a `TYPE`, a list and a map included ([FUNCTION](../entries/function.md)).
-<!-- src: language/collections "A FUNCTION's result written with AS"; verification\v85_f1_function_results -->
+A FUNCTION's type is its name's suffix. With the language extension `COLLECTIONS` or `RETURNVALUE` it may instead
+be written after the parameter list with `RETURNS`, as `FUNCTION Pair (a AS STRING, b AS STRING) RETURNS LIST OF
+STRING`, with any type a variable may have, a `TYPE`, a list and a map included ([FUNCTION](../entries/function.md)).
+With `ENUM` alone, an enum is written there the same way, as `RETURNS Hue`. Where any of the three is on, `AS`
+after the parameter list is an error.
+<!-- src: language/collections "A FUNCTION's result written with RETURNS"; verification\v85_f1_function_results -->
 
 `DECLARE SUB` and `DECLARE FUNCTION` lines are accepted and change nothing; calls are checked against the definition.
 <!-- src: language/procedures "DECLARE lines" -->
@@ -32,7 +34,10 @@ a `DECLARE LIBRARY` block, and for the operations of a list or a map written as 
 <!-- src: language/procedures "A SUB call with parentheses"; language/procedures "Built-in statements keep their forms"; language/collections "An operation statement takes parentheses where CALLPARENS is on"; verification\v86_b1_call_forms -->
 
 The parentheses belong to the call, as after `CALL`, so `Bump(n)` changes `n`. With the extension off, the same
-line passes a copy, as in QB64pe, since the parentheses are then the argument's:
+line passes a copy, as in QB64pe, since the parentheses are then the argument's. The table is for a procedure
+whose file has `PARAMS` off. Where `PARAMS` is on, as in the edition `next`, every unmarked argument is a copy,
+and a procedure changes `n` only through `BYREF` on both the parameter and the argument
+([Copied arguments and BYREF](#copied-arguments-and-byref)):
 
 | Line | `CALLPARENS` off | `CALLPARENS` on |
 |---|---|---|
@@ -49,14 +54,83 @@ that shows the line to write: "a call takes its arguments in parentheses: `Show(
 `Bump((n))`.
 <!-- src: language/procedures "A call without parentheses where they are required"; compiler/format "Calls rewritten with parentheses"; tests\frontend\callparens_old_form_errors -->
 
+## RETURN and several results
+
+With the language extension `RETURNVALUE`, which the edition `next` turns on, `RETURN` leaves a procedure. In a
+FUNCTION it gives the result first: `RETURN n * 2` does what `Twice = n * 2` and `EXIT FUNCTION` do. In a SUB a
+bare `RETURN` does what `EXIT SUB` does ([FUNCTION](../entries/function.md), [SUB](../entries/sub.md)).
+<!-- src: tests\frontend\returnvalue_check.bas -->
+
+A FUNCTION may name several results after `RETURNS`, each a variable of the FUNCTION, and give them all with
+`RETURN`:
+
+```qb64
+DIM q AS LONG, r AS LONG
+q, r = DivMod(17, 5)
+PRINT q; r
+
+FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)
+    RETURN a \ b, a MOD b
+END FUNCTION
+```
+
+The program prints ` 3  2`. Such a FUNCTION is called only by a statement that takes every result, as
+`q, r = DivMod(17, 5)`. The targets are stored from left to right. The first is a variable or a member; a further
+one may also be an element or an item.
+<!-- src: tests\frontend\returnvalue_check.bas; crates\driver\tests\it\modules.rs; crates\driver\tests\it\editions.rs -->
+
+Where the extension is on, `GOSUB` and its forms are compile errors: a subroutine is a SUB
+([GOSUB](../entries/gosub.md)).
+<!-- src: tests\frontend\returnvalue_gosub_errors.bas -->
+
 ## Arguments
 
 A variable written plainly, of exactly the parameter's type, is passed by reference: the procedure's stores change it.
-Anything else, a variable in parentheses included, is passed as a copy.
+Anything else, a variable in parentheses included, is passed as a copy. A procedure defined in a file with the
+extension `PARAMS` on takes copies instead ([Copied arguments and BYREF](#copied-arguments-and-byref)).
 <!-- src: language/procedures "Argument passing"; tests\reference\examples\sub_1 -->
 
 An array parameter `a()` takes a whole array, and a user-type parameter a place of that type, both by reference.
 <!-- src: language/procedures "Array parameters"; language/procedures "User-type parameters" -->
+
+## Copied arguments and BYREF
+
+With the language extension `PARAMS`, which the edition `next` turns on, a procedure gets a copy of each
+argument and cannot change its caller's variables. A procedure that should change one says so twice: `BYREF`
+before the parameter, and `BYREF` before the argument at each call ([BYREF](../entries/byref.md)).
+<!-- src: tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
+
+```qb64
+DIM total AS LONG, label AS STRING
+total = 5
+label = "count"
+Bump BYREF total, label
+PRINT label; total
+
+SUB Bump (BYREF n AS LONG, s AS STRING)
+    n = n + 1
+    s = UCASE$(s)
+END SUB
+```
+
+The program prints `count 6`: `total` is shared and changes, and `label` is copied and does not.
+<!-- src: tests\reference\examples\byref_1; tests\frontend\params_ir.bas -->
+
+The copy covers numbers, strings, records, lists, maps and whole arrays, and it is made at every call, a call
+of the procedure by itself included. Parentheses around an argument change nothing, since it is a copy anyway.
+A whole array arrives with the caller's bounds, and a `REDIM` of it inside changes only the copy; an array that
+is not allocated arrives not allocated.
+<!-- src: tests\frontend\params_ir.bas; verification\v97_e1_arrays.bas -->
+
+A `BYREF` argument is a variable, an array element, a record's member or a whole array, of the parameter's exact
+type. A number, an expression, a value in parentheses and a variable of another type are compile errors, and so
+are a missing mark and a mark where the parameter has none. `BYVAL` is no word of a SUB's or FUNCTION's header.
+<!-- src: tests\frontend\params_errors.bas -->
+
+The file that defines a procedure decides how its arguments are taken. A file with `PARAMS` off calls a
+procedure with `BYREF` parameters by writing a plain variable there; a file with it on calls a procedure of a
+file with it off as that file does.
+<!-- src: tests\frontend\params_off_errors.bas; crates\driver\tests\it\modules.rs -->
 
 ## Names inside a procedure
 

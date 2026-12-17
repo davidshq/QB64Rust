@@ -69,4 +69,5 @@ Press any key to continue
 
 ## See also
 
-[`STR$`](str-str.md), [`PRINT USING`](print-using.md).
+[`STR$`](str-str.md), [`PRINT USING`](print-using.md). An interpolated string, `$"{n} items"`, gives each
+number in its braces as `_TOSTR$` does ([String interpolation](../chapters/string-interpolation.md)).

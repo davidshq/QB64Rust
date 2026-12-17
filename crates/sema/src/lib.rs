@@ -926,6 +926,10 @@ pub struct Var {
     /// Made by its first use, not by a declaration (`DIM`, `REDIM`, `STATIC`, `SHARED`, `COMMON`, a parameter or a
     /// FUNCTION's result): a scalar or an array used without `DIM` (`used-once`, design D4 of `lints`).
     pub implicit: bool,
+    /// 0, but for the counter of the second and later loop of one procedure, or of the module level, whose `FOR` lines declare the same
+    /// name and type: 1, 2, … (design 8 of `declare-with-value`). Each loop has a variable of its own, and this
+    /// keeps their C++ names apart.
+    pub instance: u32,
 }
 
 /// The variable's [`Shape`], asked through the variable.
@@ -1111,6 +1115,20 @@ pub struct Proc {
     pub params: Vec<VarId>,
     /// The FUNCTION's result variable.
     pub result: Option<VarId>,
+    /// A FUNCTION whose header gives its result after `RETURNS` (OpenSpec change `return-value`).
+    pub returns: bool,
+    /// A FUNCTION's results after the first, which are the last of `params`: hidden parameters passed by
+    /// reference, each set by the FUNCTION's `RETURN a, b` (OpenSpec change `return-value`, design 7).
+    pub hidden_results: usize,
+    /// The procedure's file has the extension `PARAMS` on: each argument whose parameter is not `BYREF` is a copy
+    /// (OpenSpec change `parameter-passing`, design 5 and 8).
+    pub copies: bool,
+    /// Per parameter written: whether it is `BYREF`. Shorter than `params` when the header has an error part way.
+    pub byref: Vec<bool>,
+    /// The parameters copied on entry (design 5 of `parameter-passing`): each the hidden parameter the caller's
+    /// value is passed to, and the variable of the parameter's name that the body uses, a local that the
+    /// procedure's first statements copy that value into.
+    pub copied: Vec<(VarId, VarId)>,
     pub stmts: Vec<Stmt>,
     /// The file and 1-based source line of the header, and of the closing `END SUB`/`END FUNCTION`, which may be in
     /// another file (an included file can close a procedure the including file opened, `include_cross_ok.bas`).
@@ -1253,6 +1271,11 @@ pub enum ConvKind {
     /// zero (design D2 of `m4-builtins-param-types`). Never folded: a float constant out of the integer's range is
     /// undefined in C++, and the value is the one g++ gives, as in the old compiler.
     Cast,
+    /// A string's value as a temporary string of its own, its text taken where it stands: a string in braces of an
+    /// interpolated string (OpenSpec change `string-interpolation`, design 8). A later part that changes the
+    /// variable does not change the text taken, and it is a value, never the variable itself, so no procedure or
+    /// statement can change the variable through it. From a string of either kind to `STRING`.
+    Copy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1341,7 +1364,8 @@ impl Expr {
                 word: AddressWord::VarSeg,
                 ..
             }
-            | ExprKind::ArrayBytes(_) => false,
+            | ExprKind::ArrayBytes(_)
+            | ExprKind::Allocated(_) => false,
             ExprKind::Load(place) => in_place(place),
             ExprKind::Bound { dim, .. } => dim.as_deref().is_some_and(Expr::calls_procedure),
             ExprKind::Block { index, .. } => index.iter().any(Expr::calls_procedure),
@@ -1533,6 +1557,10 @@ pub enum ExprKind {
     /// `LEN(a())` of an array variable (design D5 of `m4-names-arrays`): the bytes of all its elements, 0 while a
     /// dynamic array is not allocated, typed LONG. It reads the array's descriptor only and raises nothing.
     ArrayBytes(VarId),
+    /// Whether an array variable is allocated, -1 or 0, typed LONG (OpenSpec change `parameter-passing`): the
+    /// test before a copied array parameter is copied. Made by `sema` only, never from the program's text. It
+    /// reads the array's descriptor only and raises nothing.
+    Allocated(VarId),
     /// An operation of a list or a map that gives a value (`names.Count`, `names.Find("a")`; design D6 of
     /// `lists-and-maps`): `place` is of type `Ty::List` or `Ty::Map`, and each argument is already converted to
     /// its parameter's type (an index to `_INTEGER64`, a value to the item's type).
@@ -1761,6 +1789,16 @@ pub enum StmtKind {
     /// number is evaluated before the indexes and a string after them (measured, `verification\v24_x313`,
     /// `x316`), and nothing is stored when an index is outside its bounds (`DIVERGENCES-QB64PE.md` D-004).
     Assign { place: Place, value: Expr },
+    /// A compound assignment whose target has an index or a key that is not a constant (`a(i) += 1`, extension
+    /// `OPASSIGN`; design 4 of `compound-assign`): each `pins` value, in order, is stored in its hidden variable,
+    /// every store made also after a raising value; then the [`StmtKind::Assign`] of `place`, whose indexes read
+    /// those variables, as does the read of the place in `value`. One statement, so an error is serviced and
+    /// resumed after all of it.
+    AssignPinned {
+        pins: Vec<(VarId, Expr)>,
+        place: Place,
+        value: Expr,
+    },
     /// `to = from` for two places of one user type (design D9 of `m2-defxxx-common-arrays`): every member is
     /// copied, a `STRING` member as a string of its own. The copy is not guarded (measured,
     /// `verification\v24_h_whole`, `v24_x210`): an index outside its bounds raises error 9 and the array's first

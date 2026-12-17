@@ -68,6 +68,14 @@ The type stands after the name: the form with the type before the names does not
 suffix, and an array of the same name may stand beside it.
 <!-- src: language/collections "The LIST and MAP types"; language/collections "A collection variable's name"; verification\v85_d1_list_storage -->
 
+With the language extension `DIMINIT`, a variable may be declared with its value: `DIM n AS LONG = 5`,
+`DIM t$ = "x"`, or `DIM AS LONG a = 1, b = a + 1`. The line declares the variable, then assigns the value as
+`n = 5` on that line would, with the same conversions and errors. The value is assigned again each time the
+line runs, so in a loop the variable starts each pass with it. The items are declared and assigned from left
+to right, so a value may use a variable to its left. A value needs a type written, as an `AS` clause or a
+suffix. A `FOR` line may declare its counter the same way ([`FOR`](for.md)).
+<!-- src: language/arrays-and-types "A DIM item with a value"; language/arrays-and-types "When and in which order DIM values are assigned" -->
+
 ## Errors
 
 These are compile errors:
@@ -85,6 +93,11 @@ These are compile errors:
   <!-- src: language/arrays-and-types "Static arrays" -->
 - A `DIM` of a constant's name: "name already in use".
   <!-- src: language/constants "CONST visibility" -->
+- With `DIMINIT`, a value on an array, as in `DIM a(3) AS LONG = 0`: "the array `a` cannot be given a value in
+  its `DIM`: assign its elements below". A value on a name with no type written, as in `DIM n = 5`: "`n` has no
+  type written: declare it `DIM n AS type = value`, or with a type suffix". A value in `STATIC`, `REDIM`,
+  `COMMON` or `SHARED`: "`STATIC` takes no value: only `DIM` declares a variable with its value".
+  <!-- src: language/arrays-and-types "Where a DIM value is refused" -->
 
 ## Differences
 

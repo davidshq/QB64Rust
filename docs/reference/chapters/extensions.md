@@ -17,8 +17,13 @@ Each extension is a feature with a name. A group names several features. `qb64ru
 | `MODULES` | Modules: `MODULE`, `EXPORT` and `IMPORT`, for a program in several files (chapter [Modules](modules.md)). Being built: the compiler takes them, and the formatter and the editor's language server do not know them yet |
 | `COLLECTIONS` | Lists and maps: `LIST OF` and `MAP OF` types, items in square brackets and operations after a dot; and `FOR EACH c IN s$` over a string's characters, whose code points it gives ([Unicode strings](unicode-strings.md)). Being built: a list's items can be read and replaced, and its operations `Add`, `Insert`, `Remove`, `Clear`, `Count`, `Find`, `Has`, `Sort`, `Reverse`, `ToArray` and `FromArray` work; a whole list can be assigned, passed, swapped and written as a literal (`[1, 2]`); a map can be declared but not used |
 | `CALLPARENS` | A SUB is called with its arguments in parentheses and no `CALL`: `Show(3, 4)`, `names.Add("Ann")`. The parentheses are the call's, so `Bump(n)` passes `n` itself; the form `Show 3, 4` is an error (chapter [Procedures](procedures.md#calls-with-parentheses)) |
+| `DIMINIT` | A variable declared with its value, `DIM n AS LONG = 5`, and a `FOR` counter declared in its loop's line, `FOR i AS INTEGER = 1 TO 3`, known only inside that loop (entries [DIM](../entries/dim.md) and [FOR](../entries/for.md)) |
+| `OPASSIGN` | The compound assignments `n += 1`, `n -= 1` and `n *= 2`, each of which stores what `n = n + (1)` stores, with the target's indexes evaluated once (chapter [Compound assignment](compound-assignment.md)) |
+| `INTERPOLATION` | Interpolated strings, `$"{n} items"`: each expression in braces stands in the text, a string as it is and a number as `_TOSTR$` gives it, with no blank before it (chapter [String interpolation](string-interpolation.md)) |
+| `RETURNVALUE` | `RETURN value` gives a FUNCTION's result and leaves it, and a bare `RETURN` leaves a SUB. A FUNCTION may have several named results, `RETURNS (quotient AS LONG, remainder AS LONG)`, given by `RETURN a, b` and taken by `q, r = DivMod(17, 5)`. `GOSUB`, `ON … GOSUB`, the main module's `RETURN` and a `GOSUB` handler of `ON TIMER`, `ON KEY` or `ON STRIG` are errors (chapter [Procedures](procedures.md#return-and-several-results)) |
+| `PARAMS` | Every argument of a SUB or FUNCTION defined in the file is a copy: numbers, strings, records, lists, maps and whole arrays. `BYREF` before a parameter, and before the argument at each call, shares the caller's variable: `SUB Fill (BYREF cities() AS STRING)`, `Fill BYREF cities()` (chapter [Procedures](procedures.md#copied-arguments-and-byref)) |
 | `QB64RUST` | The group of every extension of QB64Rust's own, which QB64pe does not have |
-<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement"; language/procedures "A SUB call with parentheses" -->
+<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement"; language/procedures "A SUB call with parentheses"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter"; language/compound-assignment "Compound assignment"; language/string-interpolation "An interpolated string"; tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_gosub_errors.bas; tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
 
 A feature that is off changes nothing: a program with no `$EXTENSIONS` line and no `[extensions]` table compiles as
 before, and its words are ordinary names.
@@ -55,7 +60,7 @@ words stay free.
 reserves `LIST`, which it uses only in `KEY LIST`, and `KEY LIST` still works there.
 <!-- src: D-092; verification\v85_c1_list_as_variable -->
 
-`CALLPARENS` reserves no word either, so it has no underscore spelling.
+`CALLPARENS`, `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS` reserve no word either, so they have no underscore spelling. `PARAMS` reads `BYREF` only before a parameter or an argument, and `byref` stays free as a name.
 <!-- src: compiler/extensions "A feature that reserves no word has one spelling" -->
 
 ## A file with an extension is no QB64pe program

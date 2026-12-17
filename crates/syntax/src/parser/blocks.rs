@@ -241,6 +241,16 @@ impl Parser<'_, '_> {
         }
     }
 
+    /// The procedure whose body is being parsed: `Some(true)` in a FUNCTION, `Some(false)` in a SUB, `None` in the
+    /// main module (design 6 of `return-value`). A procedure opened in an including file counts.
+    pub(super) fn proc_body(&self) -> Option<bool> {
+        self.blocks
+            .iter()
+            .rev()
+            .find(|o| o.kind == Block::Proc)
+            .map(|o| o.function)
+    }
+
     /// A "not supported yet" mark at a statement other than the current one (a block's header).
     pub(super) fn block_unsupported(&mut self, span: Span, message: impl Into<String>) {
         if !self.quiet {
@@ -956,6 +966,12 @@ fn for_header_parts(p: &mut Parser) -> bool {
     }
     name_ref(p);
     if p.at(LParen) && !arg_list(p) {
+        return false;
+    }
+    // `FOR i AS INTEGER = …` where `DIMINIT` is on (design 6 of `declare-with-value`): the counter's type. It is
+    // read after indexes and a dotted name too, and `sema` refuses those with messages of their own.
+    if p.at_word("AS") && p.extensions.is_on(qb64rust_base::extensions::Feature::DimInit) && !super::decl::as_clause(p)
+    {
         return false;
     }
     if p.at(LBracket) {

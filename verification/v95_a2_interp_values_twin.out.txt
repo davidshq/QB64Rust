@@ -1,0 +1,18 @@
+-5|250|-32768|123456|-9007199254740993|4000000000
+0.5|1D-08|0.1|0.1000000000000000056
+[word] [ab  ]
+1.5 4 WORD! lit -123 1.00000002
+{braces} and } alone {
+say "hi" C:\temp\n
+no braces
+[] 0 
+ 8 X123456Y
+<-32768>
+a12b
+mark 1 
+mark 2 
+mark 3 
+1 2 3
+error 9 at 10 
+[before 0 after]
+exit=0

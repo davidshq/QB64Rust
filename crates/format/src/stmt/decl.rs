@@ -215,6 +215,13 @@ impl Fmt<'_> {
                 Element::Node(c) if c.kind() == AsClause => {
                     l.then(&self.as_clause(c));
                 }
+                // The value of `DIM n AS LONG = 5` (extension `DIMINIT`): blanks around its `=`, as an assignment's.
+                Element::Node(c) if c.kind() == DimValue => {
+                    l.then(&Lay::of(b"="));
+                    if let Some(v) = c.child_nodes().next() {
+                        l.then(&self.expr(v));
+                    }
+                }
                 Element::Node(c) if c.kind() == SpacedName => {
                     for t in c.child_tokens() {
                         l.text(&self.name(t));
@@ -258,7 +265,9 @@ impl Fmt<'_> {
 
     /// `AS type`: a user type as its `TYPE` line spells it, a built-in type's words through `SCase2$`, `STRING * n`.
     pub(crate) fn as_clause(&self, n: Node<'_>) -> Lay {
-        let mut l = Lay(self.kw("AS"));
+        // A FUNCTION's one result starts with `RETURNS` in place of `AS` (OpenSpec change `return-value`).
+        let returns = self.toks(n).first().is_some_and(|&t| self.is_word(t, "RETURNS"));
+        let mut l = Lay(self.kw(if returns { "RETURNS" } else { "AS" }));
         // A list or map type (OpenSpec change `lists-and-maps`): each word in turn, a `TYPE`'s or an enum's name as
         // its symbol spells it, any other in the keyword style.
         if let Some(c) = n.child_nodes().find(|c| c.kind() == CollType) {
@@ -392,8 +401,51 @@ impl Fmt<'_> {
                 Element::Node(c) if c.kind() == AsClause => {
                     l.sp().append(&self.as_clause(c));
                 }
+                // `RETURNS type` or `RETURNS (name AS type, ...)` (OpenSpec change `return-value`, design 8).
+                Element::Node(c) if c.kind() == ResultList => {
+                    l.sp().append(&self.result_list(c));
+                }
                 Element::Node(c) => {
                     l.then(&self.expr(c));
+                }
+            }
+        }
+        l
+    }
+
+    /// A FUNCTION's results after `RETURNS` (OpenSpec change `return-value`, design 8): one, as `RETURNS Long`, or
+    /// several in parentheses laid out as a parameter list, `RETURNS (quotient As Long, remainder As Long)`.
+    fn result_list(&self, n: Node<'_>) -> Lay {
+        let mut l = Lay::new();
+        let mut first = true;
+        for e in self.elems(n) {
+            match e {
+                Element::Node(c) if c.kind() == AsClause => {
+                    l.append(&self.as_clause(c));
+                }
+                Element::Token(t) if t.kind == Ident => {
+                    l.text(&self.kw("RETURNS"));
+                }
+                Element::Token(t) if t.kind == LParen => {
+                    l.sp().text(b"(");
+                }
+                Element::Token(t) if t.kind == RParen => {
+                    l.sp2().text(b")");
+                }
+                Element::Token(t) if t.kind == Comma => {
+                    l.sp2().text(b",");
+                }
+                Element::Token(t) => {
+                    l.then(&Lay::of(self.tok(t)));
+                }
+                Element::Node(p) => {
+                    if first {
+                        l.sp2();
+                    } else {
+                        l.sp();
+                    }
+                    first = false;
+                    l.append(&self.param(p));
                 }
             }
         }
@@ -430,14 +482,20 @@ impl Fmt<'_> {
         l
     }
 
-    /// `[BYVAL] name[()] [AS type]`, the name as written.
+    /// `[BYVAL|BYREF] name[()] [AS type]`, the name as written. `BYREF` is a mark only before the name, so a
+    /// parameter named `byref` keeps its spelling.
     fn param(&self, n: Node<'_>) -> Lay {
         let mut l = Lay::new();
         let mut named = false;
-        for e in self.elems(n) {
+        let elems = self.elems(n);
+        for (i, &e) in elems.iter().enumerate() {
+            let before_name = matches!(elems.get(i + 1), Some(Element::Token(t)) if t.kind == Ident);
             match e {
                 Element::Token(t) if self.is_word(t, "BYVAL") && !named => {
                     l.then(&Lay(self.kw("BYVAL")));
+                }
+                Element::Token(t) if self.is_word(t, "BYREF") && !named && before_name => {
+                    l.then(&Lay(self.kw("BYREF")));
                 }
                 Element::Token(t) if t.kind == Ident && !named => {
                     named = true;

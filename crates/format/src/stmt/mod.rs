@@ -94,7 +94,7 @@ impl Fmt<'_> {
     /// The layout of a statement, `None` where QB64pe sets none.
     fn layout(&self, n: Node<'_>) -> Option<Lay> {
         match n.kind() {
-            AssignStmt => Some(self.assign(n)),
+            AssignStmt | MultiAssignStmt => Some(self.assign(n)),
             PrintStmt | LprintStmt => Some(self.print(n)),
             BuiltinStmt => self.builtin_stmt(n),
             CallStmt => self.call_stmt(n),

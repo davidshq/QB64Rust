@@ -472,9 +472,24 @@ impl<'a> Checker<'a> {
     /// `GOSUB label`, in any body (measured: a `GOSUB` in a SUB or FUNCTION works within it).
     pub(super) fn gosub(&mut self, s: ast::GosubStmt) -> R<()> {
         let node = s.node();
+        self.gosub_off(node.span(), "`GOSUB`")?;
         let t = self.need(s.target(), node.span())?;
         let l = self.jump_target(t, false)?;
         self.push(node, StmtKind::Gosub(l));
+        Ok(())
+    }
+
+    /// Where `RETURNVALUE` is on in the file of `span`, `GOSUB` and its forms (`what`) are a compile error that
+    /// says to write a SUB (spec `language/procedures`, "GOSUB is off where RETURNVALUE is on"; design 3 of
+    /// `return-value`).
+    pub(super) fn gosub_off(&mut self, span: Span, what: &str) -> R<()> {
+        if self
+            .file_extensions(span.file)
+            .is_on(qb64rust_base::extensions::Feature::ReturnValue)
+        {
+            let msg = format!("{what} is not available where `RETURNVALUE` is on: write a SUB and call it");
+            return Err(self.error(span, msg));
+        }
         Ok(())
     }
 
@@ -487,6 +502,9 @@ impl<'a> Checker<'a> {
         let n = self.need(s.value(), span)?;
         let kw = self.need(s.keyword(), span)?;
         let gosub = self.word(kw) == "GOSUB";
+        if gosub {
+            self.gosub_off(span, "`ON … GOSUB`")?;
+        }
         let e = self.expr(n)?;
         if e.ty == Ty::Str {
             // Measured: "Expected numeric expression" (`verification\v20_x18_on_string`).
@@ -516,6 +534,12 @@ impl<'a> Checker<'a> {
     /// `verification\v17_d_err_return_label_sub`).
     pub(super) fn return_stmt(&mut self, s: ast::ReturnStmt) -> R<()> {
         let node = s.node();
+        // Where `RETURNVALUE` is on, the parser reads `RETURN` in a procedure as a `ProcReturnStmt`: this one stands
+        // in the main module, where it would return from a `GOSUB`.
+        self.gosub_off(
+            node.span(),
+            "`RETURN` in the main module, which returns from a `GOSUB`,",
+        )?;
         let target = match s.target() {
             None => None,
             Some(t) if self.cur.is_some() => {

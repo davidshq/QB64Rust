@@ -3,26 +3,26 @@ $CONSOLE:ONLY
 ' and every setting when there is no file, keeps its default.
 DIM settings AS MAP OF STRING TO STRING
 
-Defaults(settings)
-LoadSettings(settings, "missing.txt")
+Defaults(BYREF settings)
+LoadSettings(BYREF settings, "missing.txt")
 PRINT "With no file:"
 ShowSettings(settings)
 
-Defaults(settings)
-LoadSettings(settings, "settings.txt")
+Defaults(BYREF settings)
+LoadSettings(BYREF settings, "settings.txt")
 PRINT "From settings.txt:"
 ShowSettings(settings)
 
 settings["volume"] = "5"
 SaveSettings(settings, "settings.txt")
-Defaults(settings)
-LoadSettings(settings, "settings.txt")
+Defaults(BYREF settings)
+LoadSettings(BYREF settings, "settings.txt")
 PRINT "After the volume was changed to 5 and saved:"
 ShowSettings(settings)
 SYSTEM
 
 ' Sets every setting to its default.
-SUB Defaults (settings AS MAP OF STRING TO STRING)
+SUB Defaults (BYREF settings AS MAP OF STRING TO STRING)
     settings.Clear()
     settings["volume"] = "8"
     settings["fullscreen"] = "no"
@@ -31,7 +31,7 @@ END SUB
 
 ' Reads the settings in file f, if it is there. A line is name=value; spaces around either are dropped. A line
 ' without =, a line that starts with #, and a name the game does not know are skipped.
-SUB LoadSettings (settings AS MAP OF STRING TO STRING, f AS STRING)
+SUB LoadSettings (BYREF settings AS MAP OF STRING TO STRING, f AS STRING)
     DIM h AS LONG
     DIM text AS STRING
     DIM equals AS LONG

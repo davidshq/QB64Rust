@@ -1,7 +1,7 @@
 ' TEST: check-fail
 $EXTENSIONS:ENUM
 ' Spec language/enums, "The enum is a type": `_UNSIGNED` before an enum, `* n` after it, an enum in `DECLARE
-' LIBRARY`, a FUNCTION's type after `AS` other than an enum, and a FOR variable of an enum.
+' LIBRARY`, a FUNCTION's type after `RETURNS` other than an enum or after `AS`, and a FOR variable of an enum.
 ENUM Hue
     Red
 END ENUM
@@ -13,6 +13,9 @@ END DECLARE
 DIM c AS Hue
 FOR c = 1 TO 2: NEXT
 
-FUNCTION Twice (n AS LONG) AS LONG
+FUNCTION Twice (n AS LONG) RETURNS LONG
     Twice = n * 2
+END FUNCTION
+
+FUNCTION Mix (a AS Hue) AS Hue
 END FUNCTION

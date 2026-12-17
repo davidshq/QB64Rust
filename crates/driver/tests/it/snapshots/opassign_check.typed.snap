@@ -1,0 +1,56 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+ARRAY B (param):I16 passed, 1 dimension
+ARRAY A:I16(0 TO 5)
+line 7: Assign N:I32
+  Int 1 : I32
+line 8: Assign N:I32
+  Binary Add : I32 (qb I64)
+    Var N : I32
+    Int 2 : I32
+line 9: Assign A(…):I16
+  Index
+    Int 2 : I64
+  Value
+    Convert Truncate : I16
+      Binary Sub : I32 (qb I64)
+        Convert Widen : I32
+          Element A(…) : I16
+            Int 2 : I64
+        Var N : I32
+line 10: AssignPinned
+  Pin 5OPASSIGN
+    Convert Widen : I64
+      Var I : I16
+  Assign A(…):I16
+    Convert Truncate : I16
+      Binary Mul : I32 (qb I64)
+        Convert Widen : I32
+          Element A(…) : I16
+            Var 5OPASSIGN : I64
+        Int 3 : I32
+line 11: Assign S:Str
+  Concat : Str
+    Var S : Str
+    Str "x" : Str
+SUB GROW
+  param B():I16
+  param J:I16
+  local 7OPASSIGN:I64
+line 14: AssignPinned
+  Pin 7OPASSIGN (local)
+    Convert Widen : I64
+      Binary Add : I32 (qb I64)
+        Convert Widen : I32
+          Var J (param) : I16
+        Int 1 : I32
+  Assign B (param)(…):I16
+    Convert Truncate : I16
+      Binary Add : I32 (qb I64)
+        Convert Widen : I32
+          Element B (param)(…) : I16
+            Var 7OPASSIGN (local) : I64
+        Convert Widen : I32
+          Var J (param) : I16

@@ -406,7 +406,7 @@ SYSTEM
 
 ' Gives the next way the player asked to walk, from the keyboard first, then the mouse, then the controller, or
 ' Direction.None when nothing more waits.
-FUNCTION WhichWay () AS Direction
+FUNCTION WhichWay () RETURNS Direction
     STATIC wasDown AS LONG
     STATIC wasPushed AS LONG
     DIM hit AS LONG
@@ -463,7 +463,7 @@ END FUNCTION
 
 ' Gives the way from the player toward the tile at column c, row r: across when it is further across than up or
 ' down, else up or down. Direction.None for the player's own tile.
-FUNCTION Toward (c AS LONG, r AS LONG) AS Direction
+FUNCTION Toward (c AS LONG, r AS LONG) RETURNS Direction
     DIM dc AS LONG
     DIM dr AS LONG
     dc = c - playerColumn

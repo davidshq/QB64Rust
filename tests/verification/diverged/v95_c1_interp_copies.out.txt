@@ -1,0 +1,9 @@
+A!
+A-A!B
+[A]!
+x|y
+m|n
+keep
+keep
+B!
+exit=0

@@ -109,6 +109,11 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                     Storage::Main if p.shared.contains(&v) => (None, format!("Shared by {main_module}.")),
                     Storage::Main => (None, format!("In {main_module}.")),
                     Storage::Static(q) => (Some(q), format!("Static in {}.", in_proc(q))),
+                    // The copy a procedure takes of an argument is its parameter (OpenSpec change
+                    // `parameter-passing`, design 5).
+                    Storage::Local(q) if p.proc(q).copied.iter().any(|&(_, l)| l == v) => {
+                        (Some(q), format!("Parameter of {}.", in_proc(q)))
+                    }
                     Storage::Local(q) => (Some(q), format!("Local to {}.", in_proc(q))),
                     Storage::Param(q) => (Some(q), format!("Parameter of {}.", in_proc(q))),
                     Storage::Result(q) => (Some(q), format!("Result of {}.", in_proc(q))),
@@ -344,17 +349,31 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
     index
 }
 
-/// A procedure's header: `SUB name (a AS LONG, b() AS STRING)`, a FUNCTION with its result type after.
+/// A procedure's header: `SUB name (a AS LONG, b() AS STRING)`, a FUNCTION with its result type after `AS` or
+/// `RETURNS` as its header has it, or with its named results.
 fn header(p: &Program, q: ProcId, name: &str, vars: &HashMap<VarId, String>, ty_name: &dyn Fn(Ty) -> String) -> String {
     let proc = p.proc(q);
-    let params: Vec<String> = proc
-        .params
+    let typed = |v: VarId| {
+        let var = p.var(v);
+        let written = vars.get(&v).cloned().unwrap_or_else(|| var.name.clone());
+        let shape = if var.is_array() { "()" } else { "" };
+        format!("{written}{shape} AS {}", ty_name(var.ty))
+    };
+    // A FUNCTION's results after the first end the parameters (OpenSpec change `return-value`).
+    let (params, more) = proc.params.split_at(proc.params.len() - proc.hidden_results);
+    // A copied parameter is shown as the variable of its name, and a shared one with its mark (OpenSpec change
+    // `parameter-passing`).
+    let params: Vec<String> = params
         .iter()
-        .map(|&v| {
-            let var = p.var(v);
-            let written = vars.get(&v).cloned().unwrap_or_else(|| var.name.clone());
-            let shape = if var.is_array() { "()" } else { "" };
-            format!("{written}{shape} AS {}", ty_name(var.ty))
+        .enumerate()
+        .map(|(i, &v)| {
+            let v = proc.copied.iter().find(|&&(h, _)| h == v).map_or(v, |&(_, l)| l);
+            let mark = if proc.byref.get(i).copied().unwrap_or(false) {
+                "BYREF "
+            } else {
+                ""
+            };
+            format!("{mark}{}", typed(v))
         })
         .collect();
     let params = if params.is_empty() {
@@ -369,7 +388,15 @@ fn header(p: &Program, q: ProcId, name: &str, vars: &HashMap<VarId, String>, ty_
     };
     match proc.kind {
         ProcKind::Sub => format!("SUB {name}{params}{library}"),
-        ProcKind::Function(t) => format!("FUNCTION {name}{params} AS {}{library}", ty_name(t)),
+        // `RETURNS (quotient AS LONG, remainder AS LONG)`: each result's name and type.
+        ProcKind::Function(_) if !more.is_empty() => {
+            let results: Vec<String> = proc.result.into_iter().chain(more.iter().copied()).map(typed).collect();
+            format!("FUNCTION {name}{params} RETURNS ({}){library}", results.join(", "))
+        }
+        ProcKind::Function(t) => {
+            let word = if proc.returns { "RETURNS" } else { "AS" };
+            format!("FUNCTION {name}{params} {word} {}{library}", ty_name(t))
+        }
     }
 }
 

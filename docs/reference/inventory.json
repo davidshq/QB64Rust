@@ -554,6 +554,18 @@
    "area": "Memory"
   },
   {
+   "word": "BYREF",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "byref",
+   "batch": 5,
+   "area": "Procedures"
+  },
+  {
    "word": "BYVAL",
    "kinds": [
     "keyword"
@@ -6981,6 +6993,7 @@
  ],
  "one_source": [
   "ABSOLUTE",
+  "BYREF",
   "COM",
   "DECLARE LIBRARY",
   "DEF SEG",

@@ -94,8 +94,8 @@ and the user's time to decide and review.
 
 | Feature | For | Against | Small form |
 |---|---|---|---|
-| Default and `BYVAL` parameters | Removes the hand copies that ports write today. `BYVAL` is already a `SOMEDAY.md` row (`pds-switch`) from the PDS 7.1 ports | How an argument is passed follows QB64pe's measured rules. By reference only for a plain variable of exactly the parameter's type, of the same width with the other signedness, or `_INTEGER64` to `_OFFSET`. A `_BIT` variable passes by reference only to a `_BIT` of its width, and a `_BIT` array element is a compile error there. Everything else is a copy (spec `language/procedures`, "Argument passing"; `verification\v21_b_passing`, `v67_c_signs`). `BYVAL` and defaults must fit beside these rules | Both, for BASIC procedures |
-| String interpolation | Much easier to read than `+` and `STR$`. Front-end work, if the checker lowers it to concatenation and a number-to-text call, which the IR already has | `STR$(5)` gives `" 5"` with a blank where the sign would be (`docs\reference\entries\str-str.md`), so the number format needs a ruling. `_TOSTR$` already gives the text with no blank (`_tostr-str.md`) | A marked literal that expands to concatenation |
+| Default and `BYVAL` parameters | Removes the hand copies that ports write today. `BYVAL` is already a `SOMEDAY.md` row (`pds-switch`) from the PDS 7.1 ports | How an argument is passed follows QB64pe's measured rules. By reference only for a plain variable of exactly the parameter's type, of the same width with the other signedness, or `_INTEGER64` to `_OFFSET`. A `_BIT` variable passes by reference only to a `_BIT` of its width, and a `_BIT` array element is a compile error there. Everything else is a copy (spec `language/procedures`, "Argument passing"; `verification\v21_b_passing`, `v67_c_signs`). With `PARAMS` (edition `next`, 2026-12-15) every argument is a copy and `BYREF` marks a shared one, so a BASIC procedure needs no `BYVAL`. Defaults are not built | Both, for BASIC procedures |
+| String interpolation | Much easier to read than `+` and `STR$`. Front-end work, if the checker lowers it to concatenation and a number-to-text call, which the IR already has | `STR$(5)` gives `" 5"` with a blank where the sign would be (`docs\reference\entries\str-str.md`), so the number format needs a ruling. `_TOSTR$` already gives the text with no blank (`_tostr-str.md`) | A marked literal that expands to concatenation. Built: `$"…{expr}…"`, the language extension `INTERPOLATION`, a number as `_TOSTR$` gives it (OpenSpec change `string-interpolation`, 2026-12-14) |
 | `TRY`/`CATCH` | `ON ERROR GOTO` is global and `RESUME` is hard to follow. A local handler is what every newcomer expects | It must coexist with `ON ERROR`, `RESUME NEXT` and `GOSUB` in the same program. This has the most correctness risk in this group. `ON ERROR`'s handler cannot serve as the model: the runtime runs a handler by calling `QBMAIN` again from the statement boundary (`crates\codegen-cpp\src\lib.rs`, the "Error handling" comment). So a handler lives in the main module, and a `CATCH` inside a SUB needs a lowering of its own. Claude's inference, not tried: test the error after each statement of the `TRY` block and jump | Catch runtime error codes only; no user exception types |
 | Methods on types | `player.Move 3` reads better than `MovePlayer player, 3`, and editor completion after the dot becomes useful | Invites requests for inheritance and interfaces, which cost far more. A dotted SUB name such as `player.Move` is legal QB64 today, so a method must be told apart from it. Lists and maps already read a variable's dot first, "as a record variable's member is" (spec `language/collections`, "An operation is named after a dot"), and a method would join that lookup. In the main module, a record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` still compiles, where QB64pe rejects it (`v83_c1`, a known bug not being fixed) | Sugar for a SUB whose first parameter is the record. No inheritance |
 | Procedures as values | Allows callbacks, a sort with a comparison function, and tables of handlers | Full closures capture variables, and a captured local would have to outlive its procedure. A procedure's locals live in an arena that its epilogue rewinds (`crates\codegen-cpp\src\lib.rs`, "Storage classes"). Values on the heap do exist now: a list or map is freed where a string is (`collections_rt.h`), but always with its variable | References to named SUBs and FUNCTIONs only; no captured variables |
@@ -153,7 +153,8 @@ and the user's time to decide and review.
   missed in the first hour; the rest much later.
 
 **Recommendation:** build in this order: default and `BYVAL` parameters, interpolation, methods, procedure
-references, `TRY`/`CATCH`. The order is the user's to choose (question 2 of `studies\47` section 8). One
+references, `TRY`/`CATCH`. Interpolation is built (2026-12-14). In place of `BYVAL`, `PARAMS` copies every
+argument and marks a shared one `BYREF` (2026-12-15); defaults are not built. The order is the user's to choose (question 2 of `studies\47` section 8). One
 place is already fixed: the foreign-object type of `studies\53` stage 3 comes last, after these (user,
 `DECISIONS.md` 2026-12-06).
 
@@ -199,9 +200,9 @@ the shortest form the dialect allows now.
 
 | Feature | Which of the five have it | In QB64Rust |
 |---|---|---|
-| String interpolation or formatting | Built into Python, JavaScript and C#. Java and C++ use a format function | Missing. Section 4.2 lists it as worth adding. The open point is how numbers print, because `STR$(5)` gives `" 5"` |
+| String interpolation or formatting | Built into Python, JavaScript and C#. Java and C++ use a format function | Built: `$"…{expr}…"`, the language extension `INTERPOLATION`. A number prints as `_TOSTR$` gives it, with no blank, where `STR$(5)` gives `" 5"` |
 | Records with named fields (`army.name`) | All five | Already there: `TYPE`, with variable-length string members. The port keeps parallel arrays instead |
-| References to records (`army.destination` is the city itself) | All five | Missing, and not among the seventeen features of section 4. The runtime has no heap lifetimes for it, the obstacle section 4.2 names for closures |
+| References to records (`army.destination` is the city itself) | All five | Missing, and not among the seventeen features of section 4. Decided for `next` as `REF TYPE` (`studies\65`), not built |
 | Methods or properties on types (`side.train_army`) | All five | Missing. Section 4.2 proposes sugar for a SUB or FUNCTION whose first parameter is the record |
 | Default parameters (leave the color out) | Python, JavaScript, C# and C++. Java uses overloads | Missing. Section 4.2 lists it with `BYVAL` |
 
@@ -221,8 +222,8 @@ references to records the index `a` stays.
 
 - It supports the order of section 5. Interpolation removes most of this line's length, and it is front-end
   work only.
-- It shows one feature section 4 did not weigh: references to records. Claude's view is to leave them out,
-  because of the runtime cost above. Nothing is decided.
+- It shows one feature section 4 did not weigh: references to records. They
+  are decided for `next` as `REF TYPE` (`studies\65`), not built.
 - Whether Civil War Strategy uses an extension is a decision for that port.
 
 ## 7. A second worked example: the tuning knobs

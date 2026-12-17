@@ -62,7 +62,7 @@ LoadBest()
 
 DO
     ' The title screen.
-    haveSave = LoadGame(saved)
+    haveSave = LoadGame(BYREF saved)
     CLS
     _PRINTSTRING (40, 48), "G E M   H U N T"
     _PRINTSTRING (40, 88), "Collect every gem, then leave by the door."
@@ -211,7 +211,7 @@ END SUB
 
 ' Reads the save file into game. Gives true when it did, and false when the file is missing, too short, or of
 ' another version.
-FUNCTION LoadGame (game AS SavedGame) AS LONG
+FUNCTION LoadGame (BYREF game AS SavedGame) RETURNS LONG
     DIM h AS LONG
     DIM version AS LONG
     IF NOT _FILEEXISTS(SAVE_FILE) THEN EXIT FUNCTION

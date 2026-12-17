@@ -854,7 +854,7 @@ bare name in a later member's value in its block, and for an enum from every pla
 
 #### Scenario: Every place an enum's name is written
 - **WHEN** a program holds `DIM s AS Side`, `DIM cash(Side) AS LONG`, `SUB Total (a(Side) AS LONG)`,
-  `FUNCTION Other (x AS Side) AS Side`, `s = Side.Union`, `s = Side(n)`, `ENUMVALID(Side, n)` and
+  `FUNCTION Other (x AS Side) RETURNS Side`, `s = Side.Union`, `s = Side(n)`, `ENUMVALID(Side, n)` and
   `FOR EACH s IN Side`
 - **THEN** find references on `Side` gives its block and each of these places, counting both in the
   `FUNCTION` line, and go to definition from any of them gives the block

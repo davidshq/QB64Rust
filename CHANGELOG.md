@@ -4,6 +4,51 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## 0.8.0
+
+- **A variable declared with its value, and a `FOR` counter declared in its loop**, behind the new extension
+  `DIMINIT`. `DIM n AS LONG = 5` declares `n` and assigns it 5 each time the line runs; each item of a list may
+  have its own value (`DIM a AS LONG = 1, b AS LONG = a + 1`). `FOR i AS INTEGER = 1 TO 3` declares its counter,
+  which is known only inside that loop, so two loops of one procedure may each declare `i`; a use of `i` after
+  the loop is an error that names the `FOR` line. A value needs a written type (`DIM n = 5` is refused), and an
+  array, `STATIC`, `REDIM`, `COMMON` and `SHARED` take no value.
+- **Compound assignment**, behind the new extension `OPASSIGN`: `n += 1`, `n -= 1` and `n *= 2`. Each stores
+  what `n = n + (1)` stores, with the same types, conversions and errors. The target may be a variable, an
+  array element, a record's member or an item of a list or a map; its indexes and keys are evaluated once,
+  before the value, so `a(NextSlot%) += 1` calls `NextSlot%` once. A FUNCTION's own name is refused as the
+  target inside that FUNCTION; a result named after `RETURNS` is not, the first one too.
+- **Interpolated strings**, behind the new extension `INTERPOLATION`: `$"Hello, {name$}! You have {n} items"`.
+  Each expression in braces stands in the text, a string as it is and a number as `_TOSTR$` gives it, with no
+  blank before it (`$"{n}"` is `5`, where `STR$(n)` is ` 5`). `{{` and `}}` give a brace and `""` a quote; a
+  backslash is plain text. An empty `{}`, an unclosed `{`, a lone `}` and a value that is no number and no
+  string are compile errors. A format in the braces (`{x:0.00}`) is not available yet. The text of each value
+  is taken where it stands, so a FUNCTION in later braces that changes the variable leaves the earlier text as
+  it was, and the string is always a value: passed to a SUB it is a copy, and `BYREF $"{s$}"` is an error. It
+  may be the argument of a built-in statement, as `_PRINTSTRING (1, 1), $"{n}"`.
+- **RETURN with a value, and several results**, behind the new extension `RETURNVALUE`. In a FUNCTION,
+  `RETURN value` sets the result and leaves; in a SUB, a bare `RETURN` leaves. A FUNCTION may name several
+  results, `FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)`, gives them
+  with `RETURN a \ b, a MOD b`, and is called by a statement that takes them all, `q, r = DivMod(17, 5)`. Each
+  result is a variable of the FUNCTION under its name, of any type a variable may have but `STRING * n`.
+- **A FUNCTION's result written after its parameter list takes `RETURNS`** where `ENUM`, `COLLECTIONS` or
+  `RETURNVALUE` is on: `FUNCTION Pair (a AS STRING) RETURNS LIST OF STRING`, `FUNCTION Mix (a AS Hue) RETURNS
+  Hue`. **Breaking**: the form `AS type` there is now an error that names the form to write.
+- **Copied arguments and `BYREF`**, behind the new extension `PARAMS`. Every argument of a SUB or FUNCTION
+  defined in a file with it on is a copy: a number, a string, a record, a list, a map or a whole array.
+  `BYREF` before a parameter, and before the argument at every call, shares the caller's variable: `SUB Bump
+  (BYREF n AS LONG)`, `Bump BYREF total&`. A `BYREF` argument is a variable, an array element, a member or a
+  whole array of the parameter's exact type. A file with `PARAMS` off calls such a procedure without the
+  mark. `BYVAL` stays for `DECLARE LIBRARY` and is an error in a SUB's or FUNCTION's header.
+- **The edition `next` gained `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS`**, through
+  the group `QB64RUST`. **Breaking**: with `RETURNVALUE`, `GOSUB`, `ON … GOSUB`, `RETURN` in the main module
+  and the `GOSUB` handlers of `ON TIMER`, `ON KEY` and `ON STRIG` are errors that say to write a SUB and call
+  it. A project that keeps them sets `returnvalue = false` under `[extensions]`. With `PARAMS`, a procedure no
+  longer changes its caller's variable through a parameter without `BYREF`; a project that keeps the old
+  passing sets `params = false`. The other three break nothing: their forms were errors before.
+- **A module's procedure may take or give a `TYPE` of a module it imports**: `SUB Show (p AS Geom.Pt)`, or
+  `FUNCTION Make (x AS LONG) RETURNS Pt` after `IMPORT Pt FROM Geom`. Such a parameter could be refused as a type
+  "defined below" the SUB, and an exported procedure that named it asked for the type to be exported again.
+
 ## 0.7.0
 
 - **Unicode strings.** `$STRINGS:UTF8` at the top of the main file, or `strings = "utf-8"` under `[project]` in

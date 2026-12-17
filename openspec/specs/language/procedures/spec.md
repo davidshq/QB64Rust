@@ -537,3 +537,359 @@ In a file where `CALLPARENS` is off, a SUB call SHALL be read as before this cha
 #### Scenario: Two arguments in parentheses, extension off
 - **WHEN** a file with `CALLPARENS` off holds `Show(3, 4)`
 - **THEN** the compile fails at that line, as before this change
+
+### Requirement: RETURN with a value in a FUNCTION
+In a file where the language extension `RETURNVALUE` is on, `RETURN expression` in a FUNCTION SHALL give the
+expression's value as the FUNCTION's result and leave the FUNCTION. The value SHALL be converted as an
+assignment to a variable of the result's type converts it. A `RETURN` with nothing after it in a FUNCTION
+SHALL be a compile error. `EXIT FUNCTION` and an assignment to the FUNCTION's name SHALL work as before.
+
+#### Scenario: Leaving a loop with the result
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds a FUNCTION `Find%` that runs `FOR i = 1 TO 5`, holds
+  `IF i = 3 THEN RETURN i` in the loop and `RETURN 0` after it, and the line `PRINT Find%`
+- **THEN** it prints ` 3`
+
+#### Scenario: A name or a number is a value
+- **WHEN** such a file holds a FUNCTION with a local variable `row` holding 7 and the line `RETURN row`, and
+  another with the line `RETURN 10`
+- **THEN** the first gives 7 and the second gives 10
+
+#### Scenario: In a one-line IF
+- **WHEN** such a file holds a FUNCTION with the line `IF x > 0 THEN RETURN 1 ELSE RETURN 2`
+- **THEN** it gives 1 for a positive `x` and 2 otherwise
+
+#### Scenario: The name and EXIT FUNCTION
+- **WHEN** such a file holds `FUNCTION Two%` with the lines `Two% = 2` and `EXIT FUNCTION`, and `PRINT Two%`
+- **THEN** it prints ` 2`, as before this change
+
+#### Scenario: A bare RETURN in a FUNCTION
+- **WHEN** such a file holds a FUNCTION with the line `RETURN`
+- **THEN** the compile fails at that line
+
+#### Scenario: With the extension off
+- **WHEN** a file with no `$EXTENSIONS` line holds a FUNCTION with the line `RETURN 5`
+- **THEN** the compile fails at that line with the same error as before this change
+
+### Requirement: A FUNCTION header with RETURNS
+Where `RETURNVALUE` or `COLLECTIONS` is on, a FUNCTION header MAY end in `RETURNS type` for one result, with
+any type a variable may have. Where `RETURNVALUE` is on, it MAY end in
+`RETURNS (name AS type, name AS type, …)` for two or more results. The FUNCTION's name SHALL then have no
+suffix. `RETURNS` SHALL stay free as a name elsewhere.
+
+#### Scenario: One result
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds `FUNCTION Greeting (n AS STRING) RETURNS STRING` with
+  the line `RETURN "Hello, " + n`, and `PRINT Greeting("Ann")`
+- **THEN** it prints `Hello, Ann`
+
+#### Scenario: Two results
+- **WHEN** such a file holds
+  `FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)` with the line
+  `RETURN a \ b, a MOD b`, and the lines `q& = 0: r& = 0`, `q&, r& = DivMod(17, 5)` and `PRINT q&; r&`
+- **THEN** it prints ` 3  2 `
+
+#### Scenario: A result without a name
+- **WHEN** such a file holds `FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (LONG, LONG)`
+- **THEN** the compile fails at the header, and the message says each result needs a name
+
+#### Scenario: One result where only COLLECTIONS is on
+- **WHEN** a file with `$EXTENSIONS:COLLECTIONS` holds `FUNCTION Twice (n AS LONG) RETURNS LONG` whose body
+  is `Twice = n * 2`, and `PRINT Twice(4)`
+- **THEN** it prints ` 8`
+
+#### Scenario: A variable named returns
+- **WHEN** such a file holds `returns = 1: PRINT returns`
+- **THEN** it compiles and prints ` 1`
+
+### Requirement: The results of a FUNCTION are its variables
+In a FUNCTION with several results, each result's name SHALL be a variable of the FUNCTION, of the result's
+type, that starts at 0, the empty string or the empty value. A FUNCTION that is left by `EXIT FUNCTION`, or
+reaches its end, SHALL give what those variables hold. A result's name that is also a parameter's name, and
+an assignment to such a FUNCTION's own name, SHALL each be a compile error.
+
+#### Scenario: Results assigned by name
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds
+  `FUNCTION DivMod (a AS LONG, b AS LONG) RETURNS (quotient AS LONG, remainder AS LONG)` with the lines
+  `quotient = a \ b` and `remainder = a MOD b`, and takes its results into `q&` and `r&` for `DivMod(17, 5)`
+- **THEN** `q&` holds 3 and `r&` holds 2
+
+#### Scenario: EXIT FUNCTION after one result is set
+- **WHEN** such a file holds a `DivMod` whose body is `quotient = 9` and `EXIT FUNCTION`, and takes its
+  results into `q&` and `r&`, which held 5 and 6
+- **THEN** `q&` holds 9 and `r&` holds 0
+
+#### Scenario: An assignment to the FUNCTION's name
+- **WHEN** such a file holds the `DivMod` above with the line `DivMod = 1`
+- **THEN** the compile fails at that line
+
+### Requirement: RETURN with several values
+In a FUNCTION with several results, `RETURN` SHALL give as many values as the header has results, separated
+by commas, each converted to its result's type, and leave the FUNCTION. All values SHALL be evaluated before
+any result is set. Another count of values SHALL be a compile error that names both counts.
+
+#### Scenario: Results of different types
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds
+  `FUNCTION Parse (s AS STRING) RETURNS (ok AS LONG, word AS STRING)` that returns `-1, UCASE$(s)`, and takes
+  the results into `ok&` and `w$` for `Parse("hi")`
+- **THEN** `ok&` holds -1 and `w$` holds `HI`
+
+#### Scenario: Too few values
+- **WHEN** such a file holds the `DivMod` above with the line `RETURN a \ b`
+- **THEN** the compile fails at that line, and the message says `DivMod` returns 2 values, not 1
+
+#### Scenario: Values that use the results
+- **WHEN** such a file holds a `DivMod` whose body is `quotient = 1`, `remainder = 2` and
+  `RETURN remainder, quotient`
+- **THEN** it gives 2 and 1
+
+### Requirement: Taking several results
+Where `RETURNVALUE` is on, a statement `target, target, … = call` SHALL call a FUNCTION with several results
+and store each result into the target at its place. The first target SHALL be a variable or a member of a
+record; a further target MAY also be an array element. The call SHALL be made first; then each target SHALL
+be stored, left to right, with the conversion of an assignment.
+
+#### Scenario: A value that goes round
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds
+  `FUNCTION Swap (a AS LONG, b AS LONG) RETURNS (first AS LONG, second AS LONG)` with `RETURN b, a`, and the
+  lines `m& = 1: n& = 2`, `m&, n& = Swap(m&, n&)` and `PRINT m&; n&`
+- **THEN** it prints ` 2  1 `
+
+#### Scenario: A member and an element as targets
+- **WHEN** such a file holds `p.x, v&(1) = DivMod(17, 5)`, where `p.x` is a `LONG`
+- **THEN** `p.x` holds 3 and `v&(1)` holds 2
+
+### Requirement: Where a call with several results may stand
+A FUNCTION with several results SHALL be called only as the right side of a statement that takes its
+results. A count of targets other than the count of results SHALL be a compile error that names both counts.
+Such a call inside an expression, or as a statement of its own, SHALL be a compile error at the call.
+
+#### Scenario: Too many targets
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` and the `DivMod` above holds `a&, b&, c& = DivMod(17, 5)`
+- **THEN** the compile fails at that line, and the message says `DivMod` returns 2 values, not 3
+
+#### Scenario: Inside an expression
+- **WHEN** such a file holds `PRINT DivMod(17, 5)` or `t& = DivMod(17, 5) + 1`
+- **THEN** the compile fails at the call
+
+### Requirement: RETURN leaves a SUB
+Where `RETURNVALUE` is on, a `RETURN` with nothing after it in a SUB SHALL leave the SUB. `RETURN` with a
+value in a SUB SHALL be a compile error that says a SUB returns none. `EXIT SUB` SHALL work as before.
+
+#### Scenario: Leaving a SUB
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds a SUB with `PRINT "a"`, `RETURN` and `PRINT "b"`, and
+  calls it
+- **THEN** it prints `a` only, and no error is raised
+
+#### Scenario: EXIT SUB
+- **WHEN** such a file holds a SUB with `PRINT "a"`, `EXIT SUB` and `PRINT "b"`, and calls it
+- **THEN** it prints `a` only
+
+#### Scenario: A value in a SUB
+- **WHEN** such a file holds a SUB with the line `RETURN 5`
+- **THEN** the compile fails at that line
+
+### Requirement: GOSUB is off where RETURNVALUE is on
+Where `RETURNVALUE` is on, each of these SHALL be a compile error whose message says to write a SUB and call
+it: `GOSUB`; `ON … GOSUB`; `RETURN` in the main module, bare or with a label or a line number; and the
+`GOSUB label` form of `ON TIMER`, `ON KEY` and `ON STRIG`. Those three statements SHALL take a SUB's name
+as before. `GOTO` and `ON … GOTO` SHALL work as before.
+
+#### Scenario: A GOSUB in the main module
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds `GOSUB work`, `END`, the label `work:`, `PRINT "w"`
+  and `RETURN`
+- **THEN** the compile fails at the `GOSUB` line
+
+#### Scenario: A GOSUB in a SUB
+- **WHEN** such a file holds a SUB with the line `GOSUB lab`
+- **THEN** the compile fails at that line
+
+#### Scenario: A timer with a label
+- **WHEN** such a file holds `ON TIMER(2) GOSUB tick`
+- **THEN** the compile fails at that line
+
+#### Scenario: A timer with a SUB
+- **WHEN** such a file holds `SUB Tick` and `ON TIMER(2) Tick`
+- **THEN** it compiles, and the timer runs `Tick` as before this change
+
+#### Scenario: GOTO
+- **WHEN** such a file holds `GOTO done`, `PRINT "skipped"` and the label `done:`
+- **THEN** it compiles and prints nothing
+
+#### Scenario: With the extension off
+- **WHEN** a file with no `$EXTENSIONS` line holds a SUB with `GOSUB lab`, `PRINT "done"`, `EXIT SUB`, the
+  label `lab:`, `PRINT "lab"` and `RETURN`
+- **THEN** it prints `lab` and then `done`, as before this change
+
+### Requirement: Arguments are copies where PARAMS is on
+A SUB or FUNCTION defined in a file where the language extension `PARAMS` is on SHALL get a copy of each
+argument whose parameter is written without `BYREF`. The argument SHALL be converted as for an assignment to
+the parameter's type. A store into the parameter SHALL change no variable of the caller. This SHALL hold for
+a parameter of every type: a number, a `STRING`, an array, a user type, a list and a map.
+
+#### Scenario: A number
+- **WHEN** a file with `$EXTENSIONS:PARAMS` holds `SUB Bump (x AS LONG)` with `x = x + 1: PRINT x`, and the
+  lines `n& = 1`, `Bump n&` and `PRINT n&`
+- **THEN** it prints ` 2` and then ` 1`
+
+#### Scenario: A string
+- **WHEN** such a file holds `SUB Shout (s AS STRING)` with `s = UCASE$(s): PRINT s`, and the lines
+  `t$ = "hi"`, `Shout t$` and `PRINT t$`
+- **THEN** it prints `HI` and then `hi`
+
+#### Scenario: An array
+- **WHEN** such a file holds `SUB Clear (a() AS LONG)` with `a(1) = 0: PRINT a(1)`, an array `v&()` with 7
+  in `v&(1)`, and the lines `Clear v&()` and `PRINT v&(1)`
+- **THEN** it prints ` 0` and then ` 7`
+
+#### Scenario: A record
+- **WHEN** such a file holds a `TYPE Point` with a member `x AS LONG`, `SUB Move (p AS Point)` with
+  `p.x = p.x + 1`, a variable `q` with 3 in `q.x`, and the lines `Move q` and `PRINT q.x`
+- **THEN** it prints ` 3`
+
+#### Scenario: A list
+- **WHEN** such a file, with `COLLECTIONS` on too, holds `SUB Fill (l AS LIST OF LONG)` with `l.Add 7`, and
+  the lines `Fill nums` and `PRINT nums.Count`
+- **THEN** it prints ` 0`
+
+#### Scenario: A FUNCTION
+- **WHEN** such a file holds `FUNCTION Depth% (n AS INTEGER)` that gives 0 for `n = 0` and otherwise
+  subtracts 1 from `n` and gives `1 + Depth%(n)`, and the lines `k% = 3`, `PRINT Depth%(k%)` and `PRINT k%`
+- **THEN** it prints ` 3` and then ` 3`
+
+#### Scenario: With the extension off
+- **WHEN** a file with no `$EXTENSIONS` line holds the `Bump` above and the lines `n& = 1`, `Bump n&` and
+  `PRINT n&`
+- **THEN** it prints ` 2` and then ` 2`, as before this change
+
+### Requirement: What copied arguments stand in place of
+For a procedure defined where `PARAMS` is on, "Arguments are copies where PARAMS is on" SHALL stand in place
+of "Argument passing", of the sharing in "Array parameters" and "User-type parameters", and of
+`language/collections`, "A collection as an argument". A procedure of a `DECLARE LIBRARY` block and a
+built-in statement or function SHALL take their arguments as before.
+
+#### Scenario: A built-in statement
+- **WHEN** a file with `$EXTENSIONS:PARAMS` holds `a = 1: b = 2`, `SWAP a, b` and `PRINT a; b`
+- **THEN** it prints ` 2  1 `, as before this change
+
+### Requirement: The copy is made at every call
+The copy of an argument SHALL be made at every call, also where the procedure's body stores nothing into the
+parameter. A change made to the caller's value during the call SHALL not show in the parameter. The copy of
+a string, an array, a user type, a list or a map given as a variable, an element or a member SHALL be made when
+the procedure starts, after every argument of the call is evaluated.
+
+#### Scenario: The caller's value changed during the call
+- **WHEN** a file with `$EXTENSIONS:PARAMS` holds `DIM SHARED g(1 TO 3) AS LONG` with 1 in `g(1)`,
+  `SUB Look (a() AS LONG)` that stores 9 into `g(1)` and then prints `a(1)`, and the line `Look g()`
+- **THEN** it prints ` 1`: the parameter is a copy taken at the call
+
+### Requirement: BYREF parameters and arguments
+Where `PARAMS` is on, a parameter of a SUB or FUNCTION MAY be written `BYREF name[suffix][()] [AS type]`. A
+call SHALL then write `BYREF` before that argument, and the procedure SHALL work on the caller's variable:
+a store into the parameter changes it. `BYVAL` in the header of a BASIC procedure SHALL stay a compile
+error.
+
+#### Scenario: A number
+- **WHEN** a file with `$EXTENSIONS:PARAMS` holds `SUB Bump (BYREF x AS LONG)` with `x = x + 1`, and the
+  lines `n& = 1`, `Bump BYREF n&` and `PRINT n&`
+- **THEN** it prints ` 2`
+
+#### Scenario: An array filled by a SUB
+- **WHEN** such a file holds `SUB Fill (BYREF a() AS LONG)` that stores 7 into `a(1)`, and the lines
+  `Fill BYREF v&()` and `PRINT v&(1)`
+- **THEN** it prints ` 7`
+
+#### Scenario: A record and a list
+- **WHEN** such a file, with `COLLECTIONS` on too, passes a record `q` to `SUB Move (BYREF p AS Point)` and
+  a list `nums` to `SUB Grow (BYREF l AS LIST OF LONG)`, each with `BYREF` at the call
+- **THEN** `q.x` is 1 higher and `nums.Count` is 1 higher afterwards
+
+#### Scenario: In a FUNCTION, with parentheses
+- **WHEN** such a file holds `FUNCTION Take% (BYREF left AS LONG)` that subtracts 1 from `left` and gives 1,
+  and the lines `n& = 5`, `t% = Take%(BYREF n&)` and `PRINT n&`
+- **THEN** it prints ` 4`
+
+#### Scenario: Beside copies
+- **WHEN** such a file holds `SUB Both (a AS LONG, BYREF b AS LONG)` that adds 1 to each, called as
+  `Both m&, BYREF n&` with 1 in each variable
+- **THEN** `m&` holds 1 and `n&` holds 2
+
+#### Scenario: BYVAL in a BASIC header
+- **WHEN** such a file holds `SUB Bump (BYVAL x AS LONG)`
+- **THEN** the compile fails at that line
+
+#### Scenario: With the extension off
+- **WHEN** a file with no `$EXTENSIONS` line holds `SUB Bump (BYREF x AS LONG)`
+- **THEN** the compile fails at that line with the same error as before this change
+
+### Requirement: What a BYREF argument may be
+A `BYREF` argument SHALL be a variable, an array element, a member of a record, or a whole array written
+with `()`, of the parameter's type. Any other argument SHALL be a compile error at the argument: a number or
+another expression, and a variable of another type, whose message SHALL name both types.
+
+#### Scenario: An element and a member
+- **WHEN** a file with `$EXTENSIONS:PARAMS` and `SUB Bump (BYREF x AS LONG)` that adds 1 to `x` holds
+  `Bump BYREF v&(2)` and `Bump BYREF q.x`, where `q.x` is a `LONG`
+- **THEN** each is 1 higher afterwards
+
+#### Scenario: A number as the argument
+- **WHEN** such a file holds `Bump BYREF 5`
+- **THEN** the compile fails at the argument
+
+#### Scenario: A variable of another type
+- **WHEN** such a file holds `Bump BYREF k%`, where `k%` is an `INTEGER`
+- **THEN** the compile fails at the argument, and the message names `INTEGER` and `LONG`
+
+### Requirement: A fixed-length string as a BYREF argument
+A `STRING * n` variable, element or member SHALL be accepted as the `BYREF` argument of a `STRING` parameter,
+one written `STRING * n` included, which is a `STRING`. The procedure's stores SHALL reach it cut and padded,
+as without the mark (`verification\v21_c_fixed_args`).
+
+#### Scenario: A fixed-length string
+- **WHEN** a file with `$EXTENSIONS:PARAMS` holds `SUB Five (BYREF s AS STRING * 5)` that stores
+  `"12345678"` in `s`, and the line `Five BYREF fx`, where `fx` is a `STRING * 5`
+- **THEN** `fx` is `12345` afterwards
+
+### Requirement: The header and the call agree on BYREF
+Where `PARAMS` is on, an argument without `BYREF` for a parameter that has it SHALL be a compile error at
+the argument that names the parameter. An argument with `BYREF` for a parameter that has none SHALL be a
+compile error at the marker.
+
+#### Scenario: The marker missing at the call
+- **WHEN** a file with `$EXTENSIONS:PARAMS` holds `SUB Bump (BYREF x AS LONG)` and the line `Bump n&`
+- **THEN** the compile fails at `n&`, and the message says the parameter `x` is `BYREF` and how to write
+  the call
+
+#### Scenario: The marker where the parameter has none
+- **WHEN** such a file holds `SUB Show (x AS LONG)` and the line `Show BYREF n&`
+- **THEN** the compile fails at `BYREF`
+
+### Requirement: Procedures and calls in files with different settings
+How a procedure takes its arguments SHALL be decided by the file that defines it. A file where `PARAMS` is
+on SHALL write `BYREF` at a call exactly where the procedure's header has it, also for a procedure of
+another file. A procedure defined in a file where `PARAMS` is off has no `BYREF` parameter, and SHALL take
+its arguments as before from every caller.
+
+#### Scenario: An old procedure called from a new file
+- **WHEN** a module file with `PARAMS` off exports `SUB Bump (x AS LONG)` that adds 1 to `x`, and a file
+  with `PARAMS` on imports it and holds `n& = 1`, `Bump n&` and `PRINT n&`
+- **THEN** it prints ` 2`: the procedure's own file decides
+
+### Requirement: A call from a file where PARAMS is off
+A file where `PARAMS` is off SHALL call a procedure with a `BYREF` parameter with a plain argument, which
+SHALL be a variable, an element, a member or a whole array written with `()`, of the parameter's type. Any
+other argument SHALL be the compile error of "What a BYREF argument may be". Its arguments for the
+procedure's other parameters SHALL be copies.
+
+#### Scenario: A new procedure called from an old file
+- **WHEN** a module file with `PARAMS` on exports `SUB Bump (BYREF x AS LONG)` and `SUB Show (x AS LONG)`
+  that each add 1 to `x`, and a file with `PARAMS` off imports it and holds `n& = 1`, `Show n&`, `Bump n&`
+  and `PRINT n&`
+- **THEN** it prints ` 2`: `Show` changed a copy, and `Bump` changed `n&`
+
+#### Scenario: An expression from an old file
+- **WHEN** a file with `PARAMS` off imports that `Bump` and holds `Bump n& + 1`
+- **THEN** the compile fails at the argument
+
+#### Scenario: A whole array from an old file
+- **WHEN** a module file with `PARAMS` on exports `SUB Fill (BYREF a() AS LONG)` that stores 7 into `a(1)`,
+  and a file with `PARAMS` off imports it and holds `Fill v&()` and `PRINT v&(1)`
+- **THEN** it prints ` 7`

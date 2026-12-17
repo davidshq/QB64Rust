@@ -35,6 +35,7 @@ RESULTS = ROOT / "target" / "community" / "results.json"
 EXE = ROOT / "target" / "release" / ("qb64rust.exe" if os.name == "nt" else "qb64rust")
 MIN_GIT = (2, 45, 1)  # the first release with the fix for CVE-2024-32002
 TIMEOUT = 120  # seconds for one program's check
+AGAIN_MOST = 10  # with more listed timeouts than this, none is checked again alone
 ERROR_LIMIT = 200  # characters of a recorded first error
 BIG_FILE = 10 * 1024 * 1024
 HEADS = "heads.txt"
@@ -450,10 +451,15 @@ def check_program(
 
 
 def run_checks(
-    qb: list[str], repos: list[Repo], root: Path, jobs: int, timeout: float
+    qb: list[str],
+    repos: list[Repo],
+    root: Path,
+    jobs: int,
+    timeout: float,
+    listed: frozenset[str] = frozenset(),
 ) -> list[dict]:
     """Checks every program of the clones, side by side in `jobs` threads; returns one result for
-    each."""
+    each. A `listed` program that timed out is checked once more, alone, and that result counts."""
     work = []  # (repo, rel)
     skipped = 0
     for r in repos:
@@ -466,10 +472,12 @@ def run_checks(
     scratch_root = Path(tempfile.mkdtemp(prefix="community-"))
     done = 0
 
-    def one(i: int) -> None:
+    def one(i: int, attempt: str = "") -> None:
         r, rel = work[i]
         include = root / r.include_root if r.include_root else None
-        scratch = scratch_root / str(i)
+        # A folder of its own for the second check: the first one's may still hold files that a compiler
+        # left running after the timeout keeps open, so its removal can fail.
+        scratch = scratch_root / f"{i}{attempt}"
         scratch.mkdir()
         res = check_program(qb, root / r.name, rel, include, scratch, timeout)
         res["program"] = f"{r.name}/{rel}"
@@ -484,6 +492,17 @@ def run_checks(
                 if done % 250 == 0:
                     print(f"  {done}/{len(work)} checked")
                     sys.stdout.flush()
+        late = [
+            i
+            for i, x in enumerate(results)
+            if x is not None and x["error"] == "timed out" and x["program"] in listed
+        ]
+        if len(late) <= AGAIN_MOST:
+            for i in late:
+                one(i, "-again")
+                res = results[i]
+                if res is not None:
+                    print(f"{clean(res['program'])} timed out; alone: {res['error'] or 'passes'}")
     finally:
         shutil.rmtree(scratch_root, ignore_errors=True)
     return [x for x in results if x is not None]
@@ -570,7 +589,8 @@ def cmd_check(args, repos: list[Repo]) -> int:
         require_clones(Git(root / ".no-hooks"), chosen, root)
         qb = args.qb64rust if isinstance(args.qb64rust, list) else [str(args.qb64rust)]
         started = time.monotonic()
-        results = run_checks(qb, chosen, root, args.jobs, args.timeout)
+        before = frozenset(read_list(list_path))
+        results = run_checks(qb, chosen, root, args.jobs, args.timeout, before)
         results_path.parent.mkdir(parents=True, exist_ok=True)
         doc = {
             "commits": {r.name: r.commit for r in chosen},

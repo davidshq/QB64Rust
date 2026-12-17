@@ -1,0 +1,80 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:INTERPOLATION\\nPRINT $\\\"a{ n }b{{c}}\\\"; LEN($\\\"{f$(1)}\\\") + $\\\"\\\"\\nx$ = $\\\"{$\\\"{y}\\\"}\\\" + \\\"z\\\"\\n\")"
+---
+SourceFile 0..94
+  MetaStmt 0..25
+    Metacommand $EXTENSIONS:INTERPOLATION
+  Newline \x0A
+  PrintStmt 26..70
+    Ident PRINT
+    Whitespace  
+    InterpString 32..47
+      InterpStart $"
+      InterpText a
+      InterpHole 35..40
+        LBrace {
+        Whitespace  
+        NameRef 37..38
+          Ident n
+        Whitespace  
+        RBrace }
+      InterpText b{{c}}
+      InterpEnd "
+    Semicolon ;
+    Whitespace  
+    BinExpr 49..70
+      CallExpr 49..64
+        NameRef 49..52
+          Ident LEN
+        ArgList 52..64
+          LParen (
+          InterpString 53..63
+            InterpStart $"
+            InterpHole 55..62
+              LBrace {
+              CallExpr 56..61
+                NameRef 56..58
+                  Ident f$
+                ArgList 58..61
+                  LParen (
+                  Literal 59..60
+                    Number 1
+                  RParen )
+              RBrace }
+            InterpEnd "
+          RParen )
+      Whitespace  
+      Plus +
+      Whitespace  
+      InterpString 67..70
+        InterpStart $"
+        InterpEnd "
+  Newline \x0A
+  AssignStmt 71..93
+    NameRef 71..73
+      Ident x$
+    Whitespace  
+    Eq =
+    Whitespace  
+    BinExpr 76..93
+      InterpString 76..87
+        InterpStart $"
+        InterpHole 78..86
+          LBrace {
+          InterpString 79..85
+            InterpStart $"
+            InterpHole 81..84
+              LBrace {
+              NameRef 82..83
+                Ident y
+              RBrace }
+            InterpEnd "
+          RBrace }
+        InterpEnd "
+      Whitespace  
+      Plus +
+      Whitespace  
+      Literal 90..93
+        StringLit "z"
+  Newline \x0A

@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+interpolation_byref_errors.bas:6:12: error: a `BYREF` argument is a variable, an array element, a member or a whole array: `$"{s$}"` is none
+interpolation_byref_errors.bas:7:12: error: a `BYREF` argument is a variable, an array element, a member or a whole array: `$"{s$}{s$}"` is none

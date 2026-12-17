@@ -60,14 +60,17 @@ that takes an array.
 `b = a` copies the list: `b` gets its own copy of every item, and a later `b.Add` leaves `a` as it was. This is how
 a string behaves, and not how a list behaves in Python or JavaScript, where both names would share one list. A list
 passed to a SUB is passed by reference, as a variable is, so the SUB changes the caller's list; in parentheses it
-is passed as a copy.
-<!-- src: language/collections "A list and a map are values"; language/collections "A collection as an argument" -->
+is passed as a copy. A SUB or FUNCTION defined in a file with the extension `PARAMS` on gets a copy always, so
+it changes the caller's list only through a `BYREF` parameter, as `SUB Fill (BYREF names AS LIST OF STRING)`
+called by `Fill BYREF names` ([Procedures](procedures.md#copied-arguments-and-byref)).
+<!-- src: language/collections "A list and a map are values"; language/collections "A collection as an argument"; tests\frontend\params_ir.bas -->
 
 An item passed to a SUB or FUNCTION, as in `CALL Older(people[0])`, is copied in and copied back: the procedure
 gets a copy, and when it returns the copy is stored into the same index or key. If the procedure removed that item,
 the copy back raises error 9 at the line of the call. An item in its own parentheses, `CALL Older((people[0]))`, is
-passed as a copy and is not copied back.
-<!-- src: language/collections "An item as an argument" -->
+passed as a copy and is not copied back. Where the procedure's file has `PARAMS` on, an item is passed as a copy
+and not copied back, and a `BYREF` item is copied in and back as above.
+<!-- src: language/collections "An item as an argument"; tests\frontend\params_ir.bas -->
 
 A list literal, `["Ann", "Bob"]`, builds a list where a list is expected: in an assignment, as an argument, and as
 the value of `Add` or `Insert`. Its values are converted to the item type of the list it goes to.
@@ -78,7 +81,7 @@ the value of `Add` or `Insert`. Its values are converted to the item type of the
 `ages["Ann"] = 30` stores a value under a key, adding the key when the map does not hold it. `ages["Ann"]` reads
 it, and a key the map does not hold raises error 9, so `ages.Has("Bob")` asks first. A map keeps its keys in the
 order they were first added, and `Keys` and `Values` give them as new lists in that order. A map is a value as a
-list is: `b = a` copies it, and a map passed to a SUB is passed by reference.
+list is: `b = a` copies it, and a map passed to a SUB is passed by reference, or as a copy where `PARAMS` is on.
 <!-- src: language/collections "A map's values by key"; language/collections "A map's operations"; language/collections "A map keeps the order its keys were added in"; language/collections "A list and a map are values" -->
 
 <!-- begin generated: example:map_1 -->

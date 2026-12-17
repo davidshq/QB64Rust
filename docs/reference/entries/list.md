@@ -78,14 +78,17 @@ list was empty.
 <!-- src: language/collections "FOR EACH over a list or a map"; verification\v85_e8_for_each; verification\v85_e9_for_each_twin -->
 
 A list passed to a parameter of the same type is passed by reference: the procedure changes the caller's list. A
-list in parentheses, or a literal, is passed as a copy.
-<!-- src: language/collections "A collection as an argument"; verification\v85_d8_list_values -->
+list in parentheses, or a literal, is passed as a copy. Where the procedure's file has the extension `PARAMS` on,
+as in the edition `next`, the procedure always gets a copy, and changes the caller's list only through `BYREF` on
+both the parameter and the argument: `SUB Fill (BYREF names AS LIST OF STRING)`, called as `Fill BYREF names`
+([BYREF](byref.md)).
+<!-- src: language/collections "A collection as an argument"; verification\v85_d8_list_values; verification\v97_c1_collections -->
 
-A FUNCTION may return a list: `FUNCTION Pair (a AS STRING, b AS STRING) AS LIST OF STRING`, whose body fills it
-with `Pair.Add a`. Each call gives a new list, which is assigned, passed as an argument or looped over with `FOR
+A FUNCTION may return a list: `FUNCTION Pair (a AS STRING, b AS STRING) RETURNS LIST OF STRING`, whose body
+fills it with `Pair.Add a`. Each call gives a new list, which is assigned, passed as an argument or looped over with `FOR
 EACH`; `Pair("x", "y").Count` is an error that says to store the list in a variable first
 ([`FUNCTION`](function.md)).
-<!-- src: language/collections "A FUNCTION's result written with AS"; language/collections "An operation is used on a place"; verification\v85_f1_function_results -->
+<!-- src: language/collections "A FUNCTION's result written with RETURNS"; language/collections "An operation is used on a place"; verification\v85_f1_function_results -->
 
 A list lives as long as its variable. One declared in a SUB or FUNCTION is empty at each call, unless it is
 `STATIC`. `SWAP` of two lists of one type swaps their items.

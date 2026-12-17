@@ -166,10 +166,19 @@ impl<'a> Fmt<'a> {
             if let SymbolKind::CollOp(op, _) = sym.kind {
                 def = qb64rust_builtins::collections::op_name(op).as_bytes();
             }
-            // A FUNCTION's result inside its body is the function's name (`id.cn`): its header's spelling.
+            // A FUNCTION's result inside its body is the function's name (`id.cn`): its header's spelling. A first
+            // result with a name of its own (`RETURNS (quotient AS LONG, …)`, OpenSpec change `return-value`) keeps
+            // its own.
             if let SymbolKind::Var(v) = sym.kind
                 && let qb64rust_sema::Storage::Result(q) = self.program.var(v).storage
                 && let Some((_, proc)) = self.program.symbols.iter().find(|(_, s)| s.kind == SymbolKind::Proc(q))
+                && {
+                    // The first part of the result's definition (`Make` of `Make.nm = nm`) against the header's name.
+                    let (d, p) = (self.text(sym.def), self.text(proc.def));
+                    let d = &d[..name_len(d)];
+                    let d = d.iter().position(|&c| c == b'.').map_or(d, |at| &d[..at]);
+                    d.eq_ignore_ascii_case(&p[..name_len(p)])
+                }
             {
                 def = self.text(proc.def);
             }

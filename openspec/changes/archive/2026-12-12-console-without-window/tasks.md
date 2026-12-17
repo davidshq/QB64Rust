@@ -63,7 +63,7 @@ Standing rules: AGENTS.md. This change differs in one way: the programs of group
 
 - [x] 5.1 Run `check libqb-unit-coverage` and report in `tests\libqb\unit-coverage.md` what moved. Verify: the
   file names `qb64rust-glut-console.cpp`.
-- [ ] 5.2 The next `just merge` builds every console-only program against the new link: its whole
+- [x] 5.2 The next `just merge` builds every console-only program against the new link: its whole
   verification and corpus suites (user, 2026-12-12: the pragmatic engineer's view, not a run of about two hours
   in the VM now). The wasm filter is covered by `check wasm-slice` (passed 2026-12-12, 105 s), not by
   `wasm-verification`. Verify: no program fails at the merge that passed before.

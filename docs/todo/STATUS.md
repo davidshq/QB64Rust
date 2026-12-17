@@ -1,29 +1,39 @@
 # Status and next steps
 
-Updated 2026-12-13, on branch `remove-qodana`.
+Updated 2026-12-16, on branch `declare-with-value`.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 42 (`bae2cc5a`, branch `utf8-strings`) is the last merge into `main`, released as 0.7.0 (tag
-`v0.7.0`): UTF-8 strings with the standard module `Text`, chosen by the edition `next`; typed text as UTF-8;
-the six topic guides; and libqb as this project's own code, split into units linked only where a program uses
-them and built in `build\`. No milestone is open.
+Pull request 42 (`bae2cc5a`, branch `utf8-strings`) is the last release merged into `main`, as 0.7.0 (tag
+`v0.7.0`): UTF-8 strings with the standard module `Text`, the six topic guides, and libqb as this project's
+own code. Pull request 43 (`cba8d733`) removed Qodana after it. Branch `declare-with-value` follows and brings
+release 0.8.0: five language extensions that the edition `next` turns on, `DIMINIT` (`DIM n AS LONG = 5`, a
+`FOR` counter declared in its loop), `OPASSIGN` (`+=`, `-=`, `*=`), `INTERPOLATION` (`$"{n} items"`),
+`RETURNVALUE` (`RETURN value`, several results, `GOSUB` off) and `PARAMS` (copied arguments, `BYREF`), and
+two libqb overrun fixes (D-102, D-103). No milestone is open.
 
 ## Waiting on the user
 
 A question left open is put again at the next merge into `main`.
 
-- `studies\63` §6: which of the features that would simplify Civil War Strategy to build, and in which order,
-  and whether to write a study of the typed index (2026-12-12).
+- `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
+  order (2026-12-12). Rows 1, 2, 3 and 5 are built, and of row 4 the several results and `BYREF`; its
+  default parameters are not.
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
 ## Next
 
-- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `c2b613582`
+- **Release 0.8.0: the merge of `declare-with-value` into `main`** (skill `release`). Its five OpenSpec
+  changes (`declare-with-value`, `compound-assign`, `string-interpolation`, `return-value`,
+  `parameter-passing`) are built and archived. `just merge` passed at `b095cdd2`, and the release candidate
+  built from it passed its checks. Left: the merge of pull request 44, the tag and the website. The packaging did not change since v0.7.0, so no clean-machine check.
+- **`REF TYPE`, records shared by reference, for `next`** (`studies\65`; user, 2026-12-16): an OpenSpec change,
+  after release 0.8.0. Its first step is a prototype of counted references and the collector for circles.
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
   (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
@@ -42,12 +52,11 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 - **The window tests of libqb in the VM.** `tests\libqb\whole\icon_window` and `hardware_rendering_window`
   pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
   `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge.
-- **Timeouts in the VM during a merge.** `community` (120 s for one program's `-z`) and `libqb-unit` (120 s for
-  a build) time out on programs that take seconds alone, while WSL and the host run beside them. A different set
-  each run. The time limits or the merge's parallel steps need a look.
+- **Timeouts in the VM during a merge.** `libqb-unit` (120 s for a build) times out on programs that take seconds
+  alone, while WSL and the host run beside them. A different set each run. The time limits or the merge's
+  parallel steps need a look. `community` checks such a program again alone.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
-  for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts. All 20 tasks are
-  done. Left: the user's review and the archive.
+  for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts, archived 2026-12-11.
   The step `format-rewrites` now also checks the rewrite
   `CallParens` on its 1,182 programs: 641 s on the host on 2026-12-08, against 303 s at the last merge. The website's `main`
   on GitHub holds the cookbook's and the tutorial's build (`fac6745`). Its branch `earlier-docs`, not committed,
@@ -60,48 +69,35 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Numbers at the last full runs
 
-Pull request 42 (2026-12-13): `just merge` at `2c31b99f`, with the whole suites in the suites VM, then again at
-`93e4e69a` for its fixes. The release was made before the second run ended (user, 2026-12-13). Open at the
-release: `community` and `libqb-unit` timed out in the VM under parallel load (three community programs, each of
-which translates in 2 to 6 s alone on the host; the build of the `buffer` test). The window tests
-`icon_window` and `hardware_rendering_window` failed in the VM on their first run there, and were not run again.
+Pull request 44 (2026-12-16): `just merge` at `b095cdd2`, with the whole suites in the suites VM, 2 h 56 min.
+45 steps passed and `v37-libs` stood. `sandbox` failed on `mousemove_readback`, which read 0, 0 after
+`_MOUSEMOVE` in a graphics screen; it passed alone, and `just merge` again ran only `sandbox`, which passed: 27 of 27. Programs that
+failed under load and passed alone: `v42_a_timer` (verification) and `k07_inkey_modifiers` (Linux corpus).
+The fix to the community check after `b095cdd2` was not run in a merge (user, 2026-12-16; `DECISIONS-SMALL.md`).
 
 | Run | Result |
 |---|---|
-| Tests (nextest), fmt, clippy, doc | 1144 pass (204 skipped), clean |
-| CLI tests that build | 179 pass (in the VM, 578 s); `format-rewrites` (1 test, on the host) 996 s |
+| Tests (nextest), fmt, clippy, doc | 1174 pass (204 skipped), clean |
+| CLI tests that build | 179 pass (in the VM, 469 s); `format-rewrites` (1 test, on the host) 958 s |
 | Full corpus | 520 pass, 7 known failures, none failing |
 | `slice.list` judged from it / without folding | 500 of 500 / 500 of 500 |
 | Full upstream | 401 pass, 3 known failures; `pass.list` 401 of 401 |
-| Full verification | 4657 pass, 55 known failures, none failing; `pass.list` 4647 of 4647 (52 min in the VM) |
+| Full verification | 4694 pass, 54 known failures, none failing; `pass.list` 4683 of 4683 (42 min in the VM) |
 | qbasic / differential / call-site check | 143 of 143 / 65 of 65 / 2650 of 2650 equal |
 | Format corpus / language reference's examples | 1344 of 1344 / 348 of 348 |
-| Community programs | 4143 checked, 3224 and 3222 pass (pass list 3225); timeouts only, each passing alone |
-| Built-ins, sandbox | 376 of 390 built-ins run, `_MOUSEMOVE`'s row removed; pass (programs ended after 337 s) |
-| Linux: corpus / upstream / verification | 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4608 pass, 69 known, 33 skipped, and `v89_d2` known since |
+| Community programs | 4143 checked, 3225 pass (pass list 3225), no regressions (27 min) |
+| Built-ins, sandbox | 376 of 390 built-ins run; sandbox 27 of 27 in the second run |
+| Linux: corpus / upstream / verification | 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4645 pass, 70 known, 33 skipped |
 
 ## Known bugs
 
-- `PRINT` onto an image smaller than one character, such as `_NEWIMAGE(4, 4, 32)` made `_DEST`, crashes the
-  program now and then: about 1 run in 6, with a segmentation fault, or with heap corruption (0xC0000374) and
-  others. QB64pe 4.7.0 does the same: built with `qb64pe.exe`, a program of this kind crashed in 6 of 10 runs. It
-  is in libqb, so both compilers share it. Found on 2026-12-11 while writing `tests\reference\examples\_blend_2`; not
-  yet looked into.
-- `_RED`, `_GREEN` and `_BLUE` of a color above 255 on a text image, screen page 0 included, read past the
-  image's palette of 256 entries: a text image's mask is 65535, but its palette has 256 colors. QB64pe 4.7.0
-  does the same, since the code is libqb's: built with `qb64pe.exe`, `_RED(65535, img)` on a `_NEWIMAGE(8, 8, 0)`
-  crashed, and `_GREEN(65535, 0)` and `_BLUE(65535, 0)` gave 32 and 78. Found on 2026-12-12 while writing
-  `tests\libqb\whole\colors`, which does not ask these; not yet looked into.
-- `PAINT` with a tile on a 32-bit image writes each pixel as one byte: `sub_paint` (`drawing.cpp`) stores the
-  tile's palette index (0 to 15) through `qbg_active_page_offset`, a byte pointer, so it fills the wrong bytes
-  of the wrong pixels. The code is QB64pe's, and `tests\libqb\whole\drawing.h` records its mode 32 tile scenes
-  from `qb64pe.exe`, so a fix changes what those give. Found on 2026-12-13 while writing that file's
-  `check_long_tiles`, which leaves mode 32 out.
+None.
 
 ### Not being fixed
 
-The user decided on 2026-12-08 not to fix these (`DECISIONS-SMALL.md`). Each stays on
-`tests\verification\known.list`. The reasons are from Claude's evaluation of that day, which the user took.
+The user decided not to fix these (`DECISIONS-SMALL.md`): the first three on 2026-12-08, each staying on
+`tests\verification\known.list`, and the last on 2026-12-13. The reasons are from Claude's evaluations,
+which the user took.
 
 - `STATIC a(5, 5)` in a SUB beside a shared array `a` of one dimension compiles; QB64pe rejects it
   (`verification\v66_c22`). *Why not:* no program that QB64pe compiles is affected, and the local array
@@ -117,3 +113,8 @@ The user decided on 2026-12-08 not to fix these (`DECISIONS-SMALL.md`). Each sta
 
   *Why not:* no program that QB64pe compiles is affected, and QB64pe's two messages do not name a rule to
   copy. Look again if modules give such a dotted name a second meaning.
+- `PAINT` with a tile on a 32-bit image writes each pixel's tile index (0 to 15) as one byte into pixels of 4
+  bytes, so it fills the wrong bytes of the wrong pixels, as QB64pe does (`sub_paint`, `drawing.cpp`).
+  `tests\libqb\whole\drawing.h` records its mode 32 tile scenes from `qb64pe.exe`. *Why not:* the writes
+  stay inside the image and repeat every run, so no working program relies on it, and a fix would need a
+  run-time switch in libqb or would change old programs' output.

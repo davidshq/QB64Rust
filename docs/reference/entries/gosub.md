@@ -30,6 +30,18 @@ stack.
 A bare `RETURN` may stand just before `ELSE` in a single-line `IF`: `IF a = 0 THEN RETURN ELSE PRINT "a"`.
 <!-- src: language/control-flow "GOSUB and RETURN"; verification\v17_d_return_before_else -->
 
+Where the extension `RETURNVALUE` is on, the subroutine is written as a SUB, and `GOSUB square` becomes a call:
+
+```qb64
+x = 3: Square x
+x = 5: Square x
+
+SUB Square (x AS SINGLE)
+    PRINT x; "squared is"; x * x
+END SUB
+```
+<!-- src: tests\frontend\returnvalue_gosub_errors.bas -->
+
 ## Errors
 
 - `RETURN` with no `GOSUB` pending raises run-time error 3. So does a `RETURN` in a
@@ -38,6 +50,12 @@ A bare `RETURN` may stand just before `ELSE` in a single-line `IF`: `IF a = 0 TH
 - `RETURN label` inside a SUB or FUNCTION is a compile error: "`RETURN` with a label or line number is not allowed
   in a SUB or FUNCTION".
   <!-- src: language/control-flow "GOSUB and RETURN" -->
+- With the language extension `RETURNVALUE`, which the edition `next` turns on, `GOSUB` is a compile error, in the
+  main module and in a procedure: "`GOSUB` is not available where `RETURNVALUE` is on: write a SUB and call it".
+  So is `RETURN` in the main module, bare or with a label. In a SUB or FUNCTION, `RETURN` then leaves the
+  procedure ([`SUB`](sub.md), [`FUNCTION`](function.md)). A project that keeps `GOSUB` turns the extension off
+  (`returnvalue = false` under `[extensions]` of `qb64rust.toml`).
+  <!-- src: tests\frontend\returnvalue_gosub_errors.bas; crates\driver\tests\it\editions.rs -->
 
 ## Differences
 

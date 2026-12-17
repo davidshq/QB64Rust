@@ -1,0 +1,10 @@
+$EXTENSIONS:MODULES, OPASSIGN, RETURNVALUE
+MODULE Count
+EXPORT Total, Pair
+FUNCTION Total&
+    Total& += 1
+END FUNCTION
+FUNCTION Pair () RETURNS (first AS LONG, second AS LONG)
+    first += 1
+    second += 1
+END FUNCTION

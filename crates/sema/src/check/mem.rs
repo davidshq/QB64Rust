@@ -220,6 +220,7 @@ impl Checker<'_> {
             | ast::Expr::Item(_)
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {}
@@ -250,7 +251,8 @@ impl Checker<'_> {
             | ExprKind::MemRead { .. }
             | ExprKind::CollOp { .. }
             | ExprKind::ListLit { .. }
-            | ExprKind::ArrayBytes(_) => Ok(Named::Value(e)),
+            | ExprKind::ArrayBytes(_)
+            | ExprKind::Allocated(_) => Ok(Named::Value(e)),
         }
     }
 

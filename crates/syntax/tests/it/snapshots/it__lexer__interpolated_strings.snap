@@ -1,0 +1,93 @@
+---
+source: crates/syntax/tests/it/lexer.rs
+expression: "dump_tokens(b\"PRINT $\\\"a{b}c\\\"; $\\\"{{x}}\\\"; $\\\"a\\\"\\\"b\\\"; $\\\"{f(\\\"q\\\")}\\\"; $\\\"\\\"\\nx$ = $\\\"a}b{1 + c.d}\\\" + $\\\"{$\\\"{n}\\\"}\\\"\\nPRINT $\\\"{a'b}\\\"; $\\\"{rem}{data}{a:$b}\\\"\\n\")"
+---
+Ident 0..5 PRINT
+Whitespace 5..6  
+InterpStart 6..8 $"
+InterpText 8..9 a
+LBrace 9..10 {
+Ident 10..11 b
+RBrace 11..12 }
+InterpText 12..13 c
+InterpEnd 13..14 "
+Semicolon 14..15 ;
+Whitespace 15..16  
+InterpStart 16..18 $"
+InterpText 18..23 {{x}}
+InterpEnd 23..24 "
+Semicolon 24..25 ;
+Whitespace 25..26  
+InterpStart 26..28 $"
+InterpText 28..32 a""b
+InterpEnd 32..33 "
+Semicolon 33..34 ;
+Whitespace 34..35  
+InterpStart 35..37 $"
+LBrace 37..38 {
+Ident 38..39 f
+LParen 39..40 (
+StringLit 40..43 "q"
+RParen 43..44 )
+RBrace 44..45 }
+InterpEnd 45..46 "
+Semicolon 46..47 ;
+Whitespace 47..48  
+InterpStart 48..50 $"
+InterpEnd 50..51 "
+Newline 51..52 \x0A
+Ident 52..54 x$
+Whitespace 54..55  
+Eq 55..56 =
+Whitespace 56..57  
+InterpStart 57..59 $"
+InterpText 59..60 a
+RBrace 60..61 }
+InterpText 61..62 b
+LBrace 62..63 {
+Number 63..64 1
+Whitespace 64..65  
+Plus 65..66 +
+Whitespace 66..67  
+Ident 67..70 c.d
+RBrace 70..71 }
+InterpEnd 71..72 "
+Whitespace 72..73  
+Plus 73..74 +
+Whitespace 74..75  
+InterpStart 75..77 $"
+LBrace 77..78 {
+InterpStart 78..80 $"
+LBrace 80..81 {
+Ident 81..82 n
+RBrace 82..83 }
+InterpEnd 83..84 "
+RBrace 84..85 }
+InterpEnd 85..86 "
+Newline 86..87 \x0A
+Ident 87..92 PRINT
+Whitespace 92..93  
+InterpStart 93..95 $"
+LBrace 95..96 {
+Ident 96..97 a
+Unknown 97..98 '
+Ident 98..99 b
+RBrace 99..100 }
+InterpEnd 100..101 "
+Semicolon 101..102 ;
+Whitespace 102..103  
+InterpStart 103..105 $"
+LBrace 105..106 {
+Ident 106..109 rem
+RBrace 109..110 }
+LBrace 110..111 {
+Ident 111..115 data
+RBrace 115..116 }
+LBrace 116..117 {
+Ident 117..118 a
+Colon 118..119 :
+Unknown 119..120 $
+Ident 120..121 b
+RBrace 121..122 }
+InterpEnd 122..123 "
+Newline 123..124 \x0A

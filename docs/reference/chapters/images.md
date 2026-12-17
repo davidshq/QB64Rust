@@ -34,7 +34,7 @@ the console's window.
 A handle of 0 or more is a page of the screen, not an image: 0 is page 0, the screen of a program that has one
 page. `_RED(1, 0)` reads the screen's palette, and after `_DEST 0`, `_DEST` gives the screen's own handle, a
 negative number like an image's. A page that does not exist yet is made when a handle names it.
-<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb\src\screen.cpp:455-482; read: libqb\internal\c\libqb\src\colors.cpp:206-222 -->
+<!-- src: verification\v82_n1_image_handles; read: libqb\internal\c\libqb\src\screen.cpp:455-482; read: libqb\internal\c\libqb\src\colors.cpp:211-227 -->
 
 A freed handle raises error 258 in each of these words, and in `_DEST`, `_SOURCE`, `_PUTIMAGE` and `_FREEIMAGE`.
 `_DEST` and `_SOURCE` then stay as they were.

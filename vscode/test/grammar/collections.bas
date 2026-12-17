@@ -15,8 +15,10 @@ Dim a As List Of Long, b As Map Of Long To Rec
 '        ^^^^^^^ keyword.control.qb64rust
 '                           ^^^^^^ keyword.control.qb64rust
 '                                          ^^^ - keyword.control.qb64rust
-Function Pair (a As String) As List Of String
-'                              ^^^^^^^ keyword.control.qb64rust
+Function Pair (a As String) Returns List Of String
+'                           ^^^^^^^ storage.modifier.qb64rust
+'                                   ^^^^^^^ keyword.control.qb64rust
+'                                           ^^^^^^ storage.type.qb64rust
 map(1, 2) = list + 1
 ' <--- - keyword.control.qb64rust
 '           ^^^^ - keyword.control.qb64rust

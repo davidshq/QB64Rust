@@ -59,6 +59,10 @@ reaches `INKEY$` instead.
   <!-- src: language/events "Rejected handler forms"; verification\v42_x15_key_free; verification\v42_x25_key_on_extra; verification\v42_x26_key_number_text -->
 - A missing `)` before `GOSUB` is a compile error with the note "Expected )".
   <!-- src: language/events "An event handler without its closing parenthesis" -->
+- With the language extension `RETURNVALUE`, which the edition `next` turns on, a label as the handler is a
+  compile error: "`ON KEY(…) GOSUB label`, the handler as a label, is not available where `RETURNVALUE` is on:
+  write a SUB and call it". A SUB as the handler, `ON KEY(1) Pressed`, works as before.
+  <!-- src: tests\frontend\returnvalue_gosub_errors.bas -->
 
 ## Availability
 

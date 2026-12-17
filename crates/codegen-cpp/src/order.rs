@@ -391,7 +391,7 @@ impl Ctx<'_> {
                 .join(self.expr(offset))
                 .join(Class::READS)
                 .join(Class::RAISES),
-            ExprKind::ArrayBytes(_) => Class::READS,
+            ExprKind::ArrayBytes(_) | ExprKind::Allocated(_) => Class::READS,
         }
     }
 
@@ -545,7 +545,8 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
         | ExprKind::EnumLookup { .. }
         | ExprKind::MemOf { .. }
         | ExprKind::AddressOf(_)
-        | ExprKind::ArrayBytes(_) => {}
+        | ExprKind::ArrayBytes(_)
+        | ExprKind::Allocated(_) => {}
         // `func_lbound(desc,dim,n)`: the dimension is the one part evaluated. A member array's bound is a constant,
         // or its dimension in a comma expression.
         ExprKind::Bound {
@@ -1093,6 +1094,7 @@ mod tests {
             storage,
             shape,
             conventional: false,
+            instance: 0,
         };
         let array = || Shape::Static { bounds: vec![(0, 9)] };
         Program {

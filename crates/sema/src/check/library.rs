@@ -215,6 +215,11 @@ impl<'a> Checker<'a> {
             kind,
             params: Vec::new(),
             result: None,
+            returns: false,
+            hidden_results: 0,
+            copies: false,
+            byref: Vec::new(),
+            copied: Vec::new(),
             stmts: Vec::new(),
             file: name_tok.span.file,
             line: self.line(name_tok.span),
@@ -366,6 +371,7 @@ impl<'a> Checker<'a> {
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => false,
         }
