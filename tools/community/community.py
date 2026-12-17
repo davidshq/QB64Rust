@@ -472,10 +472,12 @@ def run_checks(
     scratch_root = Path(tempfile.mkdtemp(prefix="community-"))
     done = 0
 
-    def one(i: int) -> None:
+    def one(i: int, attempt: str = "") -> None:
         r, rel = work[i]
         include = root / r.include_root if r.include_root else None
-        scratch = scratch_root / str(i)
+        # A folder of its own for the second check: the first one's may still hold files that a compiler
+        # left running after the timeout keeps open, so its removal can fail.
+        scratch = scratch_root / f"{i}{attempt}"
         scratch.mkdir()
         res = check_program(qb, root / r.name, rel, include, scratch, timeout)
         res["program"] = f"{r.name}/{rel}"
@@ -497,7 +499,7 @@ def run_checks(
         ]
         if len(late) <= AGAIN_MOST:
             for i in late:
-                one(i)
+                one(i, "-again")
                 res = results[i]
                 if res is not None:
                     print(f"{clean(res['program'])} timed out; alone: {res['error'] or 'passes'}")

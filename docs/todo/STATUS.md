@@ -29,8 +29,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 - **Release 0.8.0: the merge of `declare-with-value` into `main`** (skill `release`). Its five OpenSpec
   changes (`declare-with-value`, `compound-assign`, `string-interpolation`, `return-value`,
-  `parameter-passing`) are built and archived. Left: `just merge`, the pull request, the release candidate,
-  the merge, the tag and the website. The packaging did not change since v0.7.0, so no clean-machine check.
+  `parameter-passing`) are built and archived. `just merge` passed at `b095cdd2`, and the release candidate
+  built from it passed its checks. Left: the merge of pull request 44, the tag and the website. The packaging did not change since v0.7.0, so no clean-machine check.
 - **`REF TYPE`, records shared by reference, for `next`** (`studies\65`; user, 2026-12-16): an OpenSpec change,
   after release 0.8.0. Its first step is a prototype of counted references and the collector for circles.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
@@ -69,25 +69,25 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Numbers at the last full runs
 
-Pull request 42 (2026-12-13): `just merge` at `2c31b99f`, with the whole suites in the suites VM, then again at
-`93e4e69a` for its fixes. The release was made before the second run ended (user, 2026-12-13). Open at the
-release: `community` and `libqb-unit` timed out in the VM under parallel load (three community programs, each of
-which translates in 2 to 6 s alone on the host; the build of the `buffer` test). The window tests
-`icon_window` and `hardware_rendering_window` failed in the VM on their first run there, and were not run again.
+Pull request 44 (2026-12-16): `just merge` at `b095cdd2`, with the whole suites in the suites VM, 2 h 56 min.
+45 steps passed and `v37-libs` stood. `sandbox` failed on `mousemove_readback`, which read 0, 0 after
+`_MOUSEMOVE` in a graphics screen; it passed alone, and `just merge` again ran only `sandbox`, which passed: 27 of 27. Programs that
+failed under load and passed alone: `v42_a_timer` (verification) and `k07_inkey_modifiers` (Linux corpus).
+The fix to the community check after `b095cdd2` was not run in a merge (user, 2026-12-16; `DECISIONS-SMALL.md`).
 
 | Run | Result |
 |---|---|
-| Tests (nextest), fmt, clippy, doc | 1144 pass (204 skipped), clean |
-| CLI tests that build | 179 pass (in the VM, 578 s); `format-rewrites` (1 test, on the host) 996 s |
+| Tests (nextest), fmt, clippy, doc | 1174 pass (204 skipped), clean |
+| CLI tests that build | 179 pass (in the VM, 469 s); `format-rewrites` (1 test, on the host) 958 s |
 | Full corpus | 520 pass, 7 known failures, none failing |
 | `slice.list` judged from it / without folding | 500 of 500 / 500 of 500 |
 | Full upstream | 401 pass, 3 known failures; `pass.list` 401 of 401 |
-| Full verification | 4657 pass, 55 known failures, none failing; `pass.list` 4647 of 4647 (52 min in the VM) |
+| Full verification | 4694 pass, 54 known failures, none failing; `pass.list` 4683 of 4683 (42 min in the VM) |
 | qbasic / differential / call-site check | 143 of 143 / 65 of 65 / 2650 of 2650 equal |
 | Format corpus / language reference's examples | 1344 of 1344 / 348 of 348 |
-| Community programs | 4143 checked, 3224 and 3222 pass (pass list 3225); timeouts only, each passing alone |
-| Built-ins, sandbox | 376 of 390 built-ins run, `_MOUSEMOVE`'s row removed; pass (programs ended after 337 s) |
-| Linux: corpus / upstream / verification | 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4608 pass, 69 known, 33 skipped, and `v89_d2` known since |
+| Community programs | 4143 checked, 3225 pass (pass list 3225), no regressions (27 min) |
+| Built-ins, sandbox | 376 of 390 built-ins run; sandbox 27 of 27 in the second run |
+| Linux: corpus / upstream / verification | 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4645 pass, 70 known, 33 skipped |
 
 ## Known bugs
 

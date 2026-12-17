@@ -15,6 +15,7 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -521,6 +522,15 @@ class CheckTests(Base):
         code, out = run_quiet(c.cmd_check, self.args(timeout=3.0), self.repos)
         self.assertEqual(code, 1, out)
         self.assertIn("FAIL a/hang.bas: timed out", out)
+
+    def test_the_second_check_gets_a_folder_of_its_own(self):
+        """A first folder that could not be removed does not stop the second check."""
+        self.write("a", "late.bas", "LATE")
+        self.list.write_text("a/late.bas\n")
+        with mock.patch.object(c.shutil, "rmtree"):
+            code, out = run_quiet(c.cmd_check, self.args(timeout=3.0), self.repos)
+        self.assertEqual(code, 0, out)
+        self.assertIn("a/late.bas timed out; alone: passes", out)
 
     def test_no_source_line_is_printed(self):
         """No source line is printed."""

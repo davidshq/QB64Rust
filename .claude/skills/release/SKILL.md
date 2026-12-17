@@ -72,6 +72,14 @@ After the user commits and pushes:
    the permission prompt. Push.
 2. Open the pull request with `gh pr create --base main`. Its description says what the release brings
    (from the changelogs), the records of the merge, and the steps still to come. No Claude attribution.
+3. **The review comes before `just merge`** (user, 2026-12-16). Wait for the pull request's review
+   (CodeRabbit's, and any other the user asks for), and fix what it finds that is real. The user commits
+   the fixes and pushes. Only then is the code final for section 6. If no review has come an hour after
+   the pull request opened, ask the user whether to wait. Sections 2 and 3 can be done while the review
+   is awaited. The release candidate (5.1) waits for the final code, so that it need not be built again.
+
+   *Why:* for 0.8.0, `just merge` ran for 3¼ hours, and then the review's fixes changed the compiler, so
+   every step ran again for another 3¼ hours. None of the first run's three failures was in the code.
 
 ## 5. The release candidate and its files
 
@@ -101,8 +109,9 @@ Claude starts `just merge` in a worktree of the commit that will be tagged, afte
 take: read the durations of the last runs from `python tools/check/check.py status` (user, 2026-12-06). No
 `just full` comes before it (`docs\rules\testing.md`).
 
-**Start it as soon as the code is final**, once the version of section 1 is committed, and do sections 2
-to 5.2 while it runs (user, 2026-12-09). The clean-machine check (5.3) waits until the merge has ended: its
+**Start it as soon as the code is final**: the version of section 1 committed, and the review's fixes
+committed and pushed (section 4.3, user, 2026-12-16). Do what is left of sections 2 to 5.2 while it runs
+(user, 2026-12-09). The clean-machine check (5.3) waits until the merge has ended: its
 VMs would slow the merge, and its Windows Sandbox would make the merge's `sandbox` step refuse to start. Just before, run `just quick` in the background, read its result from
 `target\check\run.log`, and say what ran, what stood and why. None after: the merge runs every step of it,
 and a run on the host beside the merge makes the merge's programs miss their timeouts
