@@ -87,13 +87,15 @@ cache. Computing the key costs one more translation per program.
 
 ### D5. The last uncached run
 
-A step's record gets `uncached`, the start of its last pass with every program run. `run_step` sets it on a
-forced pass and carries it over otherwise, as it does `passed_seconds`. A function `uncached_line(root)` gives the
-oldest over the six whole suites. `check merge` prints it after the plan, and `status` at its end.
+A step's record gets `uncached`, the start of its last run of every program. `run_step` sets it when a forced
+run's log holds the line the runner prints at its end, and carries it over otherwise. A run with failures counts:
+their passes left the cache (D3), so the next merge runs them. A run cut short prints no such line. A function `uncached_line(root)` gives the
+oldest over the six whole suites. `check merge` prints it after the plan, and `status` at its end, in a tree where a merge ran: the dates are in that tree.
 
 The limit of 30 days is a constant, `UNCACHED_DAYS`. A toolchain upgrade needs no rule: it changes every key
 (D6). The skill `release` names the line. When a run is due, Claude proposes it for after the release, at a time
-the user does not need the machine, such as overnight.
+the user does not need the machine, such as overnight. When no whole suite has a date, no uncached run is on
+record, and the merge itself is run with `--force`.
 
 *Alternative:* `check merge` runs uncached by itself when due. Rejected: a run would take three hours instead of
 under two without anyone having chosen it.

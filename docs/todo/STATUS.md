@@ -1,19 +1,18 @@
 # Status and next steps
 
-Updated 2026-12-16, on branch `declare-with-value`.
+Updated 2026-12-16, after release 0.8.0.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 42 (`bae2cc5a`, branch `utf8-strings`) is the last release merged into `main`, as 0.7.0 (tag
-`v0.7.0`): UTF-8 strings with the standard module `Text`, the six topic guides, and libqb as this project's
-own code. Pull request 43 (`cba8d733`) removed Qodana after it. Branch `declare-with-value` follows and brings
-release 0.8.0: five language extensions that the edition `next` turns on, `DIMINIT` (`DIM n AS LONG = 5`, a
-`FOR` counter declared in its loop), `OPASSIGN` (`+=`, `-=`, `*=`), `INTERPOLATION` (`$"{n} items"`),
-`RETURNVALUE` (`RETURN value`, several results, `GOSUB` off) and `PARAMS` (copied arguments, `BYREF`), and
-two libqb overrun fixes (D-102, D-103). No milestone is open.
+Pull request 44 (`505ea5cf`, branch `declare-with-value`) is the last release merged into `main`, as 0.8.0
+(tag `v0.8.0`, 2026-12-16): five language extensions that the edition `next` turns on, `DIMINIT`
+(`DIM n AS LONG = 5`, a `FOR` counter declared in its loop), `OPASSIGN` (`+=`, `-=`, `*=`), `INTERPOLATION`
+(`$"{n} items"`), `RETURNVALUE` (`RETURN value`, several results, `GOSUB` off) and `PARAMS` (copied arguments,
+`BYREF`), and two libqb overrun fixes (D-102, D-103). The GitHub release has its six files, and the website was
+published at the tag. No milestone is open.
 
 ## Waiting on the user
 
@@ -27,12 +26,11 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
-- **Release 0.8.0: the merge of `declare-with-value` into `main`** (skill `release`). Its five OpenSpec
-  changes (`declare-with-value`, `compound-assign`, `string-interpolation`, `return-value`,
-  `parameter-passing`) are built and archived. `just merge` passed at `b095cdd2`, and the release candidate
-  built from it passed its checks. Left: the merge of pull request 44, the tag and the website. The packaging did not change since v0.7.0, so no clean-machine check.
-- **`REF TYPE`, records shared by reference, for `next`** (`studies\65`; user, 2026-12-16): an OpenSpec change,
-  after release 0.8.0. Its first step is a prototype of counted references and the collector for circles.
+- **`REF TYPE`, records shared by reference, for `next`** (`studies\65`; user, 2026-12-16): an OpenSpec change.
+  Its first step is a prototype of counted references and the collector for circles.
+- **The next merge into `main` is run as `just merge --force`** (OpenSpec change `merge-pass-cache`, task 5.1).
+  The pass cache is empty, so it takes about as long as a plain merge, fills the cache and sets the first date of
+  an uncached run. The merge after it is the first to use the cache (task 5.2).
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
@@ -53,8 +51,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
   `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge.
 - **Timeouts in the VM during a merge.** `libqb-unit` (120 s for a build) times out on programs that take seconds
-  alone, while WSL and the host run beside them. A different set each run. The time limits or the merge's
-  parallel steps need a look. `community` checks such a program again alone.
+  alone. A different set each run. The merge runs its steps one at a time, so no other step of it causes this. The
+  likely cause was Microsoft Defender's scanning in the VM, which skips our folders since 2026-12-16 (`studies\66`
+  §5.2): see at the next merge whether they end. `community` checks such a program again alone.
 - **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
   for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts, archived 2026-12-11.
   The step `format-rewrites` now also checks the rewrite

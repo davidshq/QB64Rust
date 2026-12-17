@@ -458,6 +458,19 @@ try {
             }
             Write-Host "The guest has $($found[0]), Node.js $($found[2]) and the installed toolchain."
 
+            # Defender skips the two folders the steps read and write (README.md, "What Defender skips in it"): the
+            # folder suites.ps1 mounts the cache disk at, which is this repository's parent, and tester's temp folder.
+            # Set only now that the VM has no network adapter again.
+            $mountFolder = Split-Path (Split-Path (Split-Path $PSScriptRoot))
+            $notSkipped = Invoke-Command -Session $session -ArgumentList $mountFolder {
+                param($mountFolder)
+                $folders = $mountFolder, "$env:LOCALAPPDATA\Temp"
+                Add-MpPreference -ExclusionPath $folders
+                $skipped = (Get-MpPreference).ExclusionPath
+                $folders | Where-Object { $skipped -notcontains $_ }
+            }
+            if ($notSkipped) { throw "the guest's Defender does not skip $($notSkipped -join ', ')" }
+
             # The cache disk (vm-suites design D4): made, formatted in the guest with Mesa copied to it, and
             # detached before the checkpoint. A hot-added disk is online at once on this Windows (task 1.2).
             Write-Host 'Making the cache disk...'

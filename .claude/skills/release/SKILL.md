@@ -109,6 +109,14 @@ Claude starts `just merge` in a worktree of the commit that will be tagged, afte
 take: read the durations of the last runs from `python tools/check/check.py status` (user, 2026-12-06). No
 `just full` comes before it (`docs\rules\testing.md`).
 
+The merge uses the pass cache: a program is built and run only when what its result rests on changed
+(OpenSpec change `merge-pass-cache`). `just merge` and `just status` print the date of the last uncached
+run. When that line says one is due (a whole suite with none, or more than 30 days ago), the merge still
+uses the cache. Claude proposes `just merge --force` for after the release, at a time the user does not
+need the machine, such as overnight: about 3 h 10 min on 2026-12-16. One exception: when the line says
+none for all six whole suites, no uncached run is on record, and the merge itself is run as
+`just merge --force`. At a first merge, that takes about as long as a plain one.
+
 **Start it as soon as the code is final**: the version of section 1 committed, and the review's fixes
 committed and pushed (section 4.3, user, 2026-12-16). Do what is left of sections 2 to 5.2 while it runs
 (user, 2026-12-09). The clean-machine check (5.3) waits until the merge has ended: its

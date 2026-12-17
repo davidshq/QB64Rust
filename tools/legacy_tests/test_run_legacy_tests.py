@@ -858,12 +858,19 @@ class CheckList(unittest.TestCase):
         self.assertEqual(failures[0], ("corpus:g/a", "run: differs"))
         self.assertIn("a pass list needs a pass", failures[1][1])
 
-    def test_a_program_the_pass_cache_kept_from_running_fails(self):
-        """A program the pass cache kept from running fails."""
-        data = self.data({"a": ("PASS", "output", rlt.PASSED_BEFORE), "b": ("PASS", "output", "")})
-        self.assertEqual(
-            self.check(data)[1], [("corpus:g/a", "not run in the full run (--pass-cache)")]
+    def test_a_program_the_pass_cache_served_counts_as_passed(self):
+        # A merge's whole suites run with the pass cache (OpenSpec change merge-pass-cache, design D4).
+        """A program the pass cache served counts as passed; a failure beside it still fails."""
+        data = self.data(
+            {"a": ("PASS", "output", rlt.PASSED_BEFORE), "b": ("PASS", "output", "")},
+            pass_cache=True,
         )
+        self.assertEqual(self.check(data), ([], [], 2))
+        data = self.data(
+            {"a": ("PASS", "output", rlt.PASSED_BEFORE), "b": ("FAIL", "output", "x")},
+            pass_cache=True,
+        )
+        self.assertEqual(self.check(data), ([], [("corpus:g/b", "run: x")], 1))
 
     def test_an_input_changed_after_the_run_started_fails(self):
         """An input changed after the run started fails."""
@@ -904,7 +911,7 @@ class CheckList(unittest.TestCase):
             ({"compiler_sha256": "0"}, "another build of the compiler"),
             ({"runner_sha256": "0"}, "the runner has changed"),
             ({"no_fold": True}, "QB64RUST_NO_FOLD=1"),
-            ({"pass_cache": True}, "--pass-cache"),
+            ({"record": True}, "--record"),
             ({"selection": {"list": "tests/corpus/slice.list"}}, "not a full run"),
             ({"suite": "compile"}, "not a full run"),
             ({"roots": {"corpus": "elsewhere"}}, "another root"),
@@ -1672,6 +1679,50 @@ class RunInputs(unittest.TestCase):
                 clang.write_bytes(b"22")
                 self.assertNotEqual(rlt.toolchain_stamp(Path("qb64rust.exe")), first)
 
+    def test_the_system_toolchain_is_stamped_by_its_versions(self):
+        # OpenSpec change merge-pass-cache, design D6: /usr/bin has no bin/ to list.
+        """A system toolchain's stamp takes its tools' versions; an upgraded g++ is another stamp."""
+        versions = {
+            "g++": "g++ (Debian 14.2.0-19) 14.2.0",
+            "make": "GNU Make 4.4.1",
+            "ldd": "ldd 2.41",
+        }
+
+        def run(cmd, **_):
+            """The compiler's `toolchain path`, or a tool's `--version`."""
+            if cmd[0] == "qb64rust":
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="/usr/bin\nsystem: x\n", stderr=""
+                )
+            return subprocess.CompletedProcess(
+                cmd, 0, stdout=versions[cmd[0]] + "\nmore\n", stderr=""
+            )
+
+        with (
+            mock.patch.object(rlt.subprocess, "run", side_effect=run),
+            mock.patch.object(rlt.sys, "platform", "linux"),
+        ):
+            first = rlt.toolchain_stamp(Path("qb64rust"))
+            versions["g++"] = "g++ (Debian 15.1.0-1) 15.1.0"
+            second = rlt.toolchain_stamp(Path("qb64rust"))
+        self.assertIn(b"g++: g++ (Debian 14.2.0-19) 14.2.0", first)
+        self.assertIn(b"ldd: ldd 2.41", first)
+        self.assertNotIn(b"more", first)
+        self.assertNotEqual(first, second)
+
+    def test_an_installed_toolchain_is_stamped_as_before(self):
+        """A toolchain with a bin/ folder is stamped by its executables alone; no tool is asked its version."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "bin").mkdir()
+            clang = Path(d) / "bin" / "clang.exe"
+            clang.write_bytes(b"1")
+            st = clang.stat()
+            done = subprocess.CompletedProcess([], 0, stdout=f"{d}\ninstalled: x\n", stderr="")
+            with mock.patch.object(rlt.subprocess, "run", return_value=done) as run:
+                stamp = rlt.toolchain_stamp(Path("qb64rust.exe"))
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(stamp, f"toolchain {d}\nclang.exe 1 {st.st_mtime_ns}".encode())
+
     def test_the_key_takes_the_build_inputs_and_the_parts(self):
         """The key takes the build inputs and the parts."""
         self.assertEqual(rlt.pass_key(b"a", [b"x"]), rlt.pass_key(b"a", [b"x"]))
@@ -1752,6 +1803,22 @@ class CompilePassCache(unittest.TestCase):
         self.assertEqual(r.status, "FAIL")
         r, ran = self.go()
         self.assertEqual((r.status, r.detail, ran), ("PASS", "", 1))
+
+    def test_coverage_with_the_pass_cache_serves_the_record(self):
+        # OpenSpec change merge-pass-cache, design D2, in the compile suite.
+        """With both options, a served program adds the record its pass was remembered with."""
+        first, second = Path(self.tmp.name) / "c1.txt", Path(self.tmp.name) / "c2.txt"
+        args = SimpleNamespace(qb64=Path("qb64rust.exe"), pass_cache=self.cache, coverage=first)
+        with mock.patch.object(rlt, "run_proc", Tools(runs=[b"1\n"], counts=b"one\n")):
+            self.assertEqual(
+                rlt.compile_test(self.bas, args, self.results, self.results, "windows").detail, ""
+            )
+        args.coverage = second
+        tools = Tools(runs=[b"wrong\n"], counts=b"x\n")
+        with mock.patch.object(rlt, "run_proc", tools):
+            r = rlt.compile_test(self.bas, args, self.results, self.results, "windows")
+        self.assertEqual((r.detail, len(tools.run_cmds)), (rlt.PASSED_BEFORE, 0))
+        self.assertEqual(second.read_bytes(), b"one\n")
 
 
 class LibqbCoverageRuns(unittest.TestCase):
@@ -2011,6 +2078,59 @@ class PassCache(CorpusFixture):
         tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
         self.run_test(tools)
         self.assertEqual(len(tools.run_cmds), 1)
+
+    def test_a_served_program_adds_the_coverage_record_of_its_pass(self):
+        # OpenSpec change merge-pass-cache, design D2: a run with the cache writes the same records.
+        """With --coverage a pass keeps its run's record, and a second run serving it writes the same record."""
+        first, second = Path(self.tmp.name) / "c1.txt", Path(self.tmp.name) / "c2.txt"
+        tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one", counts=b"coverage 2\nrecord\n")
+        self.assertEqual(self.go(tools, coverage=first).detail, "")
+        tools = Tools(runs=[b"wrong\n"], exe_bytes=b"exe one", counts=b"other\n")
+        r = self.go(tools, coverage=second)
+        self.assertEqual((r.status, r.detail, len(tools.run_cmds)), ("PASS", rlt.PASSED_BEFORE, 0))
+        self.assertEqual(second.read_bytes(), first.read_bytes())
+        self.assertEqual(second.read_bytes(), b"coverage 2\nrecord\n")
+        self.assertEqual(
+            [p.suffix for p in self.cache.iterdir()], [""], "no temporary file is left"
+        )
+
+    def test_a_pass_without_coverage_is_not_served_to_a_coverage_run(self):
+        """A pass of an ordinary build is not served to a coverage build, nor the other way round."""
+        self.passes_once()
+        counts = Path(self.tmp.name) / "c.txt"
+        tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one", counts=b"record\n")
+        self.assertEqual((self.go(tools, coverage=counts).detail, len(tools.run_cmds)), ("", 1))
+        self.assertEqual(len(list(self.cache.iterdir())), 2)
+        self.assertEqual(self.again()[1], 0)
+
+    def test_an_ordinary_key_is_the_one_it_was(self):
+        """Without --coverage the key takes no part more, so the passes of runs without it stay valid."""
+        plain = SimpleNamespace(coverage=None)
+        self.assertEqual(rlt.coverage_part(plain), [])
+        self.assertEqual(
+            rlt.pass_key(b"b", [b"x"] + rlt.coverage_part(plain)), rlt.pass_key(b"b", [b"x"])
+        )
+        self.passes_once()
+        self.assertEqual([p.read_bytes() for p in self.cache.iterdir()], [b""])
+
+    def test_a_refresh_serves_nothing_and_remembers_the_pass(self):
+        """--pass-cache-refresh runs a program that passed before, and a run with the cache then serves it."""
+        self.passes_once()
+        tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
+        self.assertEqual(
+            (self.go(tools, pass_cache_refresh=True).detail, len(tools.run_cmds)), ("", 1)
+        )
+        self.assertEqual(self.again()[1], 0)
+
+    def test_a_refresh_removes_the_pass_of_a_program_that_fails(self):
+        """A program that fails under --pass-cache-refresh loses its pass: a later run with the cache runs it."""
+        self.passes_once()
+        tools = Tools(runs=[b"2\n"], exe_bytes=b"exe one")
+        self.assert_fail(self.go(tools, pass_cache_refresh=True), "result")
+        self.assertEqual(list(self.cache.iterdir()), [])
+        r, runs = self.again(runs=[b"2\n"])
+        self.assertEqual(runs, 1)
+        self.assert_fail(r, "result")
 
 
 class ScreenProgram(CorpusFixture):
@@ -2827,6 +2947,20 @@ class VerificationCompare(VerificationFixture):
         # A changed support file runs it again.
         (self.root / "v99_y.bi").write_bytes(b"z")
         self.assert_fail(self.run_test(Tools(runs=[b"wrong\n"]), cache), "result")
+
+    def test_the_pass_cache_with_coverage(self):
+        # OpenSpec change merge-pass-cache, design D2, in the verification suite.
+        """With both options, a served program adds the record its pass was remembered with."""
+        cache = Path(self.tmp.name) / "passes"
+        first, second = Path(self.tmp.name) / "c1.txt", Path(self.tmp.name) / "c2.txt"
+        self.recorded(b"1\nexit=0\n")
+        self.assertEqual(
+            self.run_test(Tools(runs=[b"1\n"], counts=b"one\n"), cache, first).detail, ""
+        )
+        tools = Tools(runs=[b"wrong\n"], counts=b"x\n")
+        r = self.run_test(tools, cache, second)
+        self.assertEqual((r.detail, len(tools.run_cmds)), (rlt.PASSED_BEFORE, 0))
+        self.assertEqual(second.read_bytes(), b"one\n")
 
     def test_the_recorder_still_records_with_qb64pe(self):
         """The recorder still records with qb64pe."""

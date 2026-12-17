@@ -3,12 +3,12 @@
 
     python tools/check/check.py quick          # fmt, lints, the Rust tests, the tool tests, the slice list
     python tools/check/check.py full           # every suite; in a worktree of a commit (`git worktree add`)
-    python tools/check/check.py merge          # the merge into main: every step again, the whole suites, the
+    python tools/check/check.py merge          # the merge into main: the whole suites with the pass cache, the
                                                # lists, tables and records regenerated; in a worktree too
     python tools/check/check.py status         # each step: standing, to run, or failed, with its last run
     python tools/check/check.py history        # per day: runs, steps run and standing, wall time (--days N)
     python tools/check/check.py <target>       # a step, a crate folder, a suite folder or list, or one program
-    ... --force                                # run again what stands, without the pass cache
+    ... --force                                # run again what stands, and every program (pass cache refreshed)
     ... --plan                                 # print the plan and run nothing
     ... --wait                                 # stay in the foreground, however long the run
 
@@ -54,10 +54,22 @@ from steps import (
     MERGE_REPLACES,
     NAMED,
     QUICK,
+    REFRESH,
+    REFRESHED,
     RUNNER,
     STEPS,
+    WHOLE,
     Step,
 )
+
+# The step whose `forced` form a merge takes when no earlier merge's run of it passed in this tree (`Planned.exact`).
+EXACT_AT_FIRST_MERGE = "linux-sync"
+# The steps that run every program of a suite, whose last uncached runs `uncached_line` reports (OpenSpec change
+# merge-pass-cache, design D5), and the days after which it says that an uncached run is due.
+UNCACHED_STEPS = tuple(f"{name}-whole" for name, _, _ in WHOLE) + tuple(
+    f"linux-{name}" for name, _, _ in WHOLE
+)
+UNCACHED_DAYS = 30
 
 ROOT = Path(__file__).resolve().parents[2]
 # A plan expected to take longer than this many seconds goes to the background.
@@ -345,8 +357,9 @@ def inputs_of(
     place: str = HOST,
 ) -> Inputs:
     """A step's fingerprint: its command, every input file by path and hash, its external inputs, the fingerprints
-    of the steps it needs, and its place when that is the VM (design D10: a pass in one place never stands for the
-    other; the host adds nothing, so that the host's records from before the VM still stand)."""
+    of the steps it needs (not of those it only runs `after`), and its place when that is the VM (design D10: a pass
+    in one place never stands for the other; the host adds nothing, so that the host's records from before the VM
+    still stand)."""
     h = hashlib.sha256()
     run = hashlib.sha256()
     for x in (h, run):
@@ -520,9 +533,10 @@ class Planned:
     rejudge: bool = False
     # Planned by `check merge`: its record says so, and only such a pass stands for a later merge.
     merge: bool = False
-    # Run in its usual form under the merge, not its `forced` one: the Linux sync after an earlier merge's passed in
-    # this tree, whose copy was then checked by content and has followed git since (check-rejudge, design D6).
-    usual: bool = False
+    # Run in its `forced` form though the run is not forced: the Linux sync at a merge with no earlier merge's
+    # passed sync in this tree. After one, the copy was checked by content and has followed git since (check-rejudge,
+    # design D6; merge-pass-cache, design D1).
+    exact: bool = False
     # HOST or VM (design D9).
     where: str = HOST
     # Arguments added to the step's command: the `--only` of each repository of `check community/<names>`.
@@ -548,15 +562,20 @@ def describe(changed: list[str]) -> str:
     return ", ".join(changed[:SHOWN]) + more
 
 
+def before(step: Step) -> tuple[str, ...]:
+    """The steps a step runs after: those it needs and those it only runs `after`."""
+    return step.needs + step.after
+
+
 def with_needs(names: list[str]) -> list[str]:
-    """The named steps and every step they need, in the steps' order (a step's needs come before it)."""
+    """The named steps and every step they need or run after, in the steps' order (those come before it)."""
     wanted = set()
     todo = list(names)
     while todo:
         n = todo.pop()
         if n not in wanted:
             wanted.add(n)
-            todo.extend(BY_NAME[n].needs)
+            todo.extend(before(BY_NAME[n]))
     return [s.name for s in STEPS if s.name in wanted]
 
 
@@ -641,16 +660,13 @@ def make_plan(
             elif record and record.get("merge") and can_rejudge(step, record, inputs):
                 plan.run.append(Planned(step, inputs, REJUDGE_REASON, rejudge=True, merge=True))
             else:
-                usual = bool(
-                    step.forced is not None
-                    and record
-                    and record.get("merge")
-                    and record.get("result") == "pass"
+                exact = step.name == EXACT_AT_FIRST_MERGE and not (
+                    record and record.get("merge") and record.get("result") == "pass"
                 )
                 reason = merge_reason(record, inputs) + (
-                    "; its usual form: an earlier merge's passed" if usual else ""
+                    "; its exact form: no earlier merge's passed" if exact else ""
                 )
-                plan.run.append(Planned(step, inputs, reason, merge=True, usual=usual))
+                plan.run.append(Planned(step, inputs, reason, merge=True, exact=exact))
             continue
         if can_rejudge(step, record, inputs):
             plan.run.append(Planned(step, inputs, REJUDGE_REASON, rejudge=True))
@@ -759,7 +775,7 @@ def order(planned: list[Planned], root: Path) -> list[Planned]:
     out: list[Planned] = []
     while pending:
         for p in pending:
-            if all(n not in names or n in {q.step.name for q in out} for n in p.step.needs):
+            if all(n not in names or n in {q.step.name for q in out} for n in before(p.step)):
                 out.append(p)
                 pending.remove(p)
                 break
@@ -794,7 +810,7 @@ def command_of(p: Planned, root: Path, force: bool, nextest: bool) -> tuple[list
     cmd = step.command
     if p.rejudge and step.rejudge is not None:
         return step.rejudge, "re-judged: no program ran"
-    if force and step.forced is not None and not p.usual:
+    if step.forced is not None and (force or p.exact):
         cmd, note = step.forced, "forced: the exact form"
     if step.name in FALLBACK and not nextest:
         cmd = FALLBACK[step.name]
@@ -803,8 +819,11 @@ def command_of(p: Planned, root: Path, force: bool, nextest: bool) -> tuple[list
         return cmd, note
     args = list(cmd)
     if force and "--pass-cache" in args:
+        # Every program runs, and the cache keeps what this run found: a failure removes the program's pass, so that
+        # a later run with the cache cannot serve it (OpenSpec change merge-pass-cache, design D3).
         i = args.index("--pass-cache")
-        del args[i : i + 2]
+        args.insert(i + 2, REFRESH)
+        note = (note + "; " if note else "") + "every program run, the pass cache refreshed"
     if p.only is not None and "--list" in args:
         lst = state(root) / "lists" / f"{step.name}.list"
         lst.parent.mkdir(parents=True, exist_ok=True)
@@ -1225,6 +1244,7 @@ def run_step(
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f"{p.step.name}.log"
     started = time.time()
+    again: list[str] = []
     if p.only == []:
         log.write_text("nothing of the list reached by the change\n", encoding="utf-8")
         rc, note = 0, "no program reached"
@@ -1252,11 +1272,14 @@ def run_step(
                     )
                     rc, note = 1, "Git's bash not found"
                 else:
-                    argv = [shell, "-c", cmd] if isinstance(cmd, str) else cmd
-                    free_running_builds_for(cmd, root, out)
-                    rc = subprocess.run(
-                        argv, cwd=root, stdout=out, stderr=subprocess.STDOUT, env=env
-                    ).returncode
+                    rc = run_on_host(cmd, shell, root, out, env)
+        if rc != 0 and p.step.retry_failed and isinstance(cmd, list) and "--" in cmd:
+            names = failed_tests(log.read_text(encoding="utf-8", errors="replace"))
+            if 0 < len(names) <= p.step.retry_failed:
+                rc, again = run_again(p, root, cmd, names, log, env, vm, in_vm)
+                note = (f"{note}; " if note else "") + (
+                    f"{'passed' if rc == 0 else 'failed again'}; run again: {', '.join(again)}"
+                )
     record = {
         "fingerprint": p.inputs.fingerprint,
         "run_fingerprint": p.inputs.run,
@@ -1273,6 +1296,8 @@ def run_step(
     }
     if p.narrowed:
         record["narrowed"] = p.narrowed
+    if again:
+        record["run_again"] = again
     if rc != 0:
         kept = keep_failed_log(root, p.step.name, log)
         if kept:
@@ -1290,8 +1315,87 @@ def run_step(
     )
     if in_vm_time:
         record["vm_passed_seconds"] = in_vm_time
+    # The start of the step's last whole run with every program run, which only a forced run gives (`--force`
+    # refreshes the pass cache). It counts with failures too, whose passes left the cache, but not when it was cut
+    # short: the runner's line at the end tells. Any other run keeps the earlier date (design D5).
+    every_program = (
+        force and p.only is None and REFRESHED in log.read_text(encoding="utf-8", errors="replace")
+    )
+    uncached = started if every_program else (previous or {}).get("uncached")
+    if uncached:
+        record["uncached"] = uncached
     write_record(root, p.step.name, record)
     return record
+
+
+def uncached_line(root: Path, now: float | None = None) -> str:
+    """The line of `check merge` and `check status` on the last uncached run: the oldest of the whole suites' last
+    runs of every program, and that one is due when a suite has none or it is more than UNCACHED_DAYS old
+    (design D5). It changes nothing that is planned."""
+    now = time.time() if now is None else now
+    dates = {n: (read_record(root, n) or {}).get("uncached") for n in UNCACHED_STEPS}
+    due = "; an uncached run is due: `just merge --force`"
+    missing = [n for n, t in dates.items() if not t]
+    if missing:
+        return f"last uncached run: none for {describe(missing)}{due}"
+    oldest = min(dates, key=lambda n: dates[n])
+    days = (now - dates[oldest]) / 86400
+    return (
+        f"last uncached run: {when(dates[oldest])}, {days:.0f} days ago ({oldest})"
+        f"{due if days > UNCACHED_DAYS else ''}"
+    )
+
+
+def run_on_host(cmd: list[str] | str, shell: str, root: Path, out, env: dict[str, str]) -> int:
+    """Runs a step's command on the host, a str through bash, its output into the log `out`; returns the exit
+    code."""
+    argv = [shell, "-c", cmd] if isinstance(cmd, str) else cmd
+    free_running_builds_for(cmd, root, out)
+    return subprocess.run(argv, cwd=root, stdout=out, stderr=subprocess.STDOUT, env=env).returncode
+
+
+def failed_tests(log: str) -> list[str]:
+    """The tests that libtest names under the log's last `failures:` heading, the list at the end of its report;
+    none when there is no such heading (the binary crashed or was not built)."""
+    lines = log.splitlines()
+    heads = [i for i, line in enumerate(lines) if line.strip() == "failures:"]
+    if not heads:
+        return []
+    names = []
+    for line in lines[heads[-1] + 1 :]:
+        if line.startswith("    ") and line.strip():
+            names.append(line.strip())
+        elif line.strip() or names:
+            break
+    return names
+
+
+def run_again(
+    p: Planned,
+    root: Path,
+    cmd: list[str],
+    names: list[str],
+    log: Path,
+    env: dict[str, str],
+    vm: SuitesVM | None,
+    in_vm: bool,
+) -> tuple[int, list[str]]:
+    """Runs a step's failed tests once more, in the place the step ran, with its command up to `--` and then
+    `--ignored --exact` and their names (design D9). The output goes on in the step's log. Returns the exit code
+    and the names."""
+    again = [*cmd[: cmd.index("--") + 1], "--ignored", "--exact", *names]
+    with log.open("ab") as out:
+        out.write(
+            f"\ncheck: {len(names)} failed test(s) run once more: {', '.join(names)}\n".encode()
+        )
+        if in_vm:
+            # run_in_vm writes the command itself.
+            rc, _ = run_in_vm(p, root, again, out, vm)
+        else:
+            out.write(f"$ {' '.join(again)}\n".encode())
+            out.flush()
+            rc = run_on_host(again, "", root, out, env)
+    return rc, names
 
 
 def when(t: float) -> str:
@@ -1352,7 +1456,9 @@ def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
         for p in steps_in_order:
             # A step that reads what its needs wrote runs after a failed one, not after one that did not run.
             broken = [
-                n for n in p.step.needs if n in (skipped if p.step.after_failure else failed_names)
+                n
+                for n in before(p.step)
+                if n in (skipped if p.step.after_failure else failed_names)
             ]
             missing = emsdk_missing(p.step, root)
             if broken:
@@ -1913,6 +2019,9 @@ def status(root: Path) -> int:
         print(
             f"running now: `check {held.get('what', '?')}`, process {held['pid']}, started {when(held['started'])}"
         )
+    # Only in a tree where a merge ran: the dates are in that tree's records, so another has none to show.
+    if any((read_record(root, s.name) or {}).get("merge") for s in STEPS):
+        print(uncached_line(root))
     return 0
 
 
@@ -1928,7 +2037,9 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         help="quick, full, merge, status, history, or a step, crate folder, suite folder, list or program",
     )
     ap.add_argument(
-        "--force", action="store_true", help="run again what stands, without the pass cache"
+        "--force",
+        action="store_true",
+        help="run again what stands, and every program of a suite, refreshing the pass cache",
     )
     ap.add_argument("--plan", action="store_true", help="print the plan, run nothing")
     ap.add_argument(
@@ -2056,6 +2167,8 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
                 p.reason += f": {', '.join(repos)}"
     plan.vm_refusal = refusal
     print_plan(plan)
+    if a.what == MERGE:
+        print(uncached_line(root), flush=True)
     if a.plan:
         return 0
     if not plan.run:
@@ -2065,10 +2178,12 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
         return to_background(root, [x for x in argv if x != "--wait"])
     if a.what == MERGE:
         # The writers first, then the rest planned again: its fingerprints are of the files they wrote.
-        bad = execute(root, writers, True, "merge: the writers") if writers.run else 0
+        # Forced only under --force: a merge's suites use the pass cache, and the Linux sync's exact form is
+        # chosen by `Planned.exact` (OpenSpec change merge-pass-cache, design D1).
+        bad = execute(root, writers, a.force, "merge: the writers") if writers.run else 0
         plan = make_plan(root, MERGE, a.force, where=where)
         plan.vm_refusal = refusal
-        return tidy(root, execute(root, plan, True, a.what) or bad)
+        return tidy(root, execute(root, plan, a.force, a.what) or bad)
     return tidy(root, execute(root, plan, a.force, a.what))
 
 

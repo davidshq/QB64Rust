@@ -87,6 +87,18 @@ RUST_TEST_READS = (
     "verification/v19_proc_names.txt",
     "verification/v52_builtin_name_suffixes.txt",
 )
+# What inputs.rs reads besides its binary's sources: every program suite's files and recordings, and
+# DIVERGENCES-QB64PE.md for the rows a `.divergences` sidecar names. With the reference clone (`external`).
+LISTS_READS = (
+    "tests/**",
+    "verification/**",
+    "!verification/*.exe",
+    "docs/divergences/DIVERGENCES-QB64PE.md",
+)
+# The snapshots of the Rust tests. The steps that run only ignored tests (`cli`, `format-rewrites`) take them back:
+# no file of a snapshot's `source:` line holds an ignored test, which test_check.py holds (OpenSpec change
+# merge-pass-cache, design D8).
+SNAPSHOTS = "!crates/*/tests/it/snapshots/**"
 
 
 # What the Python tools' tests read in tools/.
@@ -108,6 +120,10 @@ class Step:
     inputs: tuple[str, ...]
     needs: tuple[str, ...] = ()
     external: tuple[str, ...] = ()
+    # Steps it runs after, and not after a failed one, as with `needs`, but whose fingerprints are not part of its
+    # own (OpenSpec change merge-pass-cache, design D7): the Linux sync, which copies what the step reads, so that
+    # a step whose own inputs did not change stands after a sync that ran for another step's file.
+    after: tuple[str, ...] = ()
     # A runner suite whose programs a change can be narrowed to (check.py, `narrow`): the runner's suite and the
     # list it runs.
     suite: str | None = None
@@ -123,9 +139,13 @@ class Step:
     # verdict (a whole suite with one failure still has results to hold the pass lists to).
     after_failure: bool = False
     env: dict[str, str] = field(default_factory=dict)
-    # The command under `--force` (and so at the merge, which forces every step), when it differs: the exact form
-    # of a step whose usual form trusts something a forced run does not (linux-sync's modification times).
+    # The command under `--force`, when it differs: the exact form of a step whose usual form trusts something a
+    # forced run does not (linux-sync's modification times, a Linux suite's pass cache). The merge takes the sync's
+    # exact form in a tree with no earlier merge's passed sync (check.py, `Planned.exact`).
     forced: str | None = None
+    # The most failed tests that run once more when the step fails, each named in its record (`cli`; OpenSpec change
+    # merge-pass-cache, design D9). The step's command must be `cargo test … -- …`, whose libtest names them.
+    retry_failed: int = 0
     # The command that judges the step's stored results again under today's known lists, without a run (a whole
     # suite's `--rejudge`; check.py, `can_rejudge`; OpenSpec change check-rejudge, design D2).
     rejudge: tuple[str, ...] | str | None = None
@@ -208,12 +228,12 @@ def counts_of(name: str) -> str:
 
 
 def whole(name: str, suite: str) -> tuple[str, ...]:
-    """The command of a merge's whole suite: eight jobs, the build cache, and coverage counts
+    """The command of a merge's whole suite: eight jobs, the build and pass caches, and coverage counts
     written to the step's own file."""
-    # The programs add to the counts file: the step clears it first (`clears`), so it holds this run's alone.
-    return runner(
-        suite, "--jobs", "8", "--build-cache", "target/build-cache", "--coverage", counts_of(name)
-    )
+    # The programs add to the counts file: the step clears it first (`clears`), so it holds this run's alone. A
+    # program the pass cache serves adds the record it was remembered with (OpenSpec change merge-pass-cache,
+    # design D2).
+    return runner(suite, *CACHES, "--coverage", counts_of(name))
 
 
 # The Linux steps run in WSL, in this tree's Linux copy (tools/linux/run.sh; one copy per source tree, named by
@@ -225,15 +245,32 @@ IN_COPY = 'wsl --cd "$(pwd -W)" -e bash tools/linux/run.sh '
 LINUX_SCRIPTS = ("tools/linux/copy.sh", "tools/linux/run.sh")
 
 
-def linux_whole(suite: str) -> str:
+# The pass cache of the Linux copy, and what its forced form adds: every program is run, the passes are remembered
+# and a failure's pass is removed (OpenSpec change merge-pass-cache, design D3).
+LINUX_PASS_CACHE = "--pass-cache target/pass-cache-2"
+REFRESH = "--pass-cache-refresh"
+# How the runner's line at the end of such a run starts, whether programs failed or not (run_legacy_tests.py).
+REFRESHED = f"{REFRESH}: every program of "
+
+
+def linux_whole(suite: str, refresh: bool = False) -> str:
     """The bash command of a whole suite in the Linux copy: it builds the compiler (and the v37
-    libraries for verification) first, then runs the suite."""
+    libraries for verification) first, then runs the suite with the pass cache, refreshed when asked."""
     # Each builds first, so that none runs an older build beside another's: cargo builds nothing when it is current.
     # The sync copies no git-ignored file, so the v37 programs' libraries are built in the copy.
     libs = "python3 verification/v37_lib/build_libs.py && " if suite == "verification" else ""
     return (
         f"{IN_COPY}'cargo build --release --locked && {libs}{linux_runner(suite)} --jobs 8 "
-        "--build-cache target/build-cache'"
+        f"--build-cache target/build-cache {LINUX_PASS_CACHE}{' ' + REFRESH if refresh else ''}'"
+    )
+
+
+def linux_slice(refresh: bool = False) -> str:
+    """The bash command of the slice list in the Linux copy, with the pass cache, refreshed when asked."""
+    return (
+        f"{IN_COPY}'cargo build --release --locked && {linux_runner('corpus')} --jobs 8 "
+        f"--build-cache target/build-cache {LINUX_PASS_CACHE}{' ' + REFRESH if refresh else ''} "
+        "--list tests/corpus/slice.list'"
     )
 
 
@@ -301,14 +338,8 @@ STEPS: tuple[Step, ...] = (
         ("cargo", "test", "-p", "qb64rust-driver", "--locked", "--test", "it", "inputs::"),
         # The crates' sources, not their tests: a test file other than inputs.rs (and the binary's `main.rs` and
         # `support`, which it is built with) changes nothing inputs.rs computes. It reads the reference clone's
-        # qbasic test cases and sources too, and DIVERGENCES-QB64PE.md for the rows a `.divergences` sidecar names.
-        LISTS_RUST
-        + (
-            "tests/**",
-            "verification/**",
-            "!verification/*.exe",
-            "docs/divergences/DIVERGENCES-QB64PE.md",
-        ),
+        # qbasic test cases and sources too (LISTS_READS).
+        LISTS_RUST + LISTS_READS,
         external=("clone",),
     ),
     Step("doc", QUICK, ("cargo", "test", "--workspace", "--locked", "--doc"), RUST),
@@ -511,10 +542,13 @@ STEPS: tuple[Step, ...] = (
             "!verification/*.exe",
             "tests/corpus/slice/**",
             "tests/upstream/root/**",
+            SNAPSHOTS,
         ),
         external=("toolchain", "clone"),
         alone=True,
         vm=True,
+        # Its tests that time or drive the debugger failed now and then under load, and passed alone (design D9).
+        retry_failed=3,
     ),
     # The C++ of the formatter's rewrites (format-statement-lines, design D9): a thread on every core for 375 s on the
     # host. Inside `cli` it starved the tests beside it, which have deadlines: in the suites VM a test of 120 s failed,
@@ -543,6 +577,7 @@ STEPS: tuple[Step, ...] = (
             "tests/upstream/compile_tests/**",
             "tests/snippets/**",
             "tests/programs/**",
+            SNAPSHOTS,
         ),
         alone=True,
     ),
@@ -742,8 +777,9 @@ STEPS: tuple[Step, ...] = (
         vm=True,
         outputs=("target/community/results-partial.json",),
     ),
-    # The copy gets the files git reports changed since the last sync; under --force (the merge) every file,
-    # compared by content (design D2).
+    # The copy gets the files git reports changed since the last sync; under --force, and at a tree's first merge,
+    # every file, compared by content (design D2). The Linux steps run after it (`after`), each by its own inputs,
+    # so its inputs must hold every input of theirs (test_check.py), or a step would read an old copy.
     Step(
         "linux-sync",
         FULL,
@@ -751,27 +787,34 @@ STEPS: tuple[Step, ...] = (
         RUST
         + LIBQB
         + RUNNER_FILES
-        + ("tools/linux/**", "tests/**", "verification/**", "!verification/*.exe"),
+        + (
+            "tools/linux/**",
+            "tests/**",
+            "verification/**",
+            "!verification/*.exe",
+            "docs/divergences/DIVERGENCES-QB64PE.md",
+        ),
         forced=LINUX_SYNC + " --checksum",
     ),
+    # The workspace's tests, inputs.rs's among them, so it reads what `lists` reads.
     Step(
         "linux-tier1",
         FULL,
         IN_COPY + "'cargo test --workspace --locked --no-fail-fast'",
-        RUST + RUST_TEST_READS + LIBQB + LINUX_SCRIPTS,
-        needs=("linux-sync",),
+        RUST + RUST_TEST_READS + LIBQB + LINUX_SCRIPTS + LISTS_READS,
+        external=("clone",),
+        after=("linux-sync",),
     ),
     Step(
         "linux-slice",
         FULL,
-        IN_COPY + "'cargo build --release --locked && python3 "
-        "tools/legacy_tests/run_legacy_tests.py --suite corpus --qb64 target/release/qb64rust --jobs 8 "
-        "--build-cache target/build-cache --pass-cache target/pass-cache-2 --list tests/corpus/slice.list'",
+        linux_slice(),
         BUILT
         + LIBQB
         + RUNNER_FILES
         + ("tools/linux/**", "tests/corpus/**", "tests/upstream/root/**"),
-        needs=("linux-sync",),
+        after=("linux-sync",),
+        forced=linux_slice(refresh=True),
     ),
     Step(
         "sandbox",
@@ -855,9 +898,9 @@ _LIBQB_COVERAGE_READS = tuple(
     )
 )
 
-# The merge's own steps (the merge set of the old tools/close/close.py, git history). In `check merge` none stands:
-# it runs every step again. A step named alone (`check counts`) follows the rule of a named step, and the steps it
-# needs may stand.
+# The merge's own steps (the merge set of the old tools/close/close.py, git history). In `check merge` a step stands
+# only on an earlier merge's pass. A step named alone (`check counts`) follows the rule of a named step, and the steps
+# it needs may stand.
 STEPS += (
     Step(
         "update-lists",
@@ -1014,7 +1057,8 @@ STEPS += (
             MERGE,
             linux_whole(suite),
             _BY_NAME["linux-slice"].inputs + _BY_NAME["slice" if name == "corpus" else name].inputs,
-            needs=("linux-sync",),
+            after=("linux-sync",),
+            forced=linux_whole(suite, refresh=True),
             rejudge=f"{IN_COPY}'{linux_runner(suite)} --rejudge'",
         )
         for name, suite, _ in WHOLE

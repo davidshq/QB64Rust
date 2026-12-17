@@ -7,11 +7,11 @@ through `just` (the `justfile` at the top of the repository) or as `python tools
 |---|---|
 | `just quick` | the quick layer: `fmt`, `build` (release), `clippy`, `clippy-linux` (the same lints for the Linux target, checked from Windows with no linking), `nextest` (the workspace's Rust tests), `lists` (`inputs.rs`: the lists and recordings), `doc`, `tools` (the Python tools' tests, `tool_tests.py`, all but `tools\check`'s), `tools-check` (`tools\check`'s own tests, about 80 s, run when `tools\check` or a folder its tests read changes), `libqb-unit` (libqb's C++ unit tests in `tests\libqb\`, built and run by `tools\libqb\unit_tests.py`), `libqb-flags-out` (that `libqb.cpp`, one object for every program, preprocesses to the same text with every program flag and with none: `tools\libqb\same.py --flags-out`, a few seconds), `ruff` (ruff's lint and format check of the repository's Python, at the version pinned in `steps.py`, run through `uvx`), `reference` (the language reference's pages against their sources, `tools\reference\README.md`), `citations` (the line numbers the pages cite, against the cited files' changes since `HEAD`: `tools\reference\shift_citations.py --check`, a few seconds), `v37-libs` (the libraries of the `v37` verification programs, `verification\v37_lib\build_libs.py`, git-ignored; `verification` needs it, so a fresh worktree builds them), `slice` (the slice list); and the upstream and verification lists narrowed to the programs a change reaches, when it reaches only programs |
 | `just full` | every step: the quick layer and the upstream and verification lists, the call-site check, the CLI tests that build (`--ignored`), the C++ of the formatter's rewrites, qbasic, addprefix, the format runs, the differential list, the language reference's examples, the slice without folding, the coverage check, the Linux family in WSL, the sandbox family last |
-| `just merge` | the merge into `main`, in a worktree of the merge commit: every step again without the pass cache (but what passed in an earlier merge with the same fingerprint, below), but the slice, upstream and verification lists and the Linux slice, which its whole suites stand for; and its own steps (`steps.py`, layer `merge`, from the old `close.py`'s merge set): the known lists and the old wording table regenerated first (`update-lists`, `wording`, a plan of their own, so that the rest is planned on the files they wrote), then the wording check, the three whole suites with `--coverage` (`target\coverage\merge\*.txt`, the records narrowing reads), the pass lists held to their results (`--check-list`), the built-ins' list (`builtins`), the two demand reports, the count blocks (`counts.py --strict`; these three and the `--check-list` runs run after a whole suite with a failure too, `after_failure`, since they read its results, not its verdict) and the Linux whole suites, after a `linux-sync --checksum` (the exact copy; a step's `forced` form, used by `--force` too) at the tree's first merge, and the usual sync from git's list once an earlier merge's sync passed (`check-rejudge` design D6). Files it rewrites are for the user to stage |
+| `just merge` | the merge into `main`, in a worktree of the merge commit: every step again with the pass cache (but what passed in an earlier merge with the same fingerprint, below), but the slice, upstream and verification lists and the Linux slice, which its whole suites stand for; and its own steps (`steps.py`, layer `merge`, from the old `close.py`'s merge set): the known lists and the old wording table regenerated first (`update-lists`, `wording`, a plan of their own, so that the rest is planned on the files they wrote), then the wording check, the three whole suites with `--coverage` (`target\coverage\merge\*.txt`, the records narrowing reads; a program the pass cache serves adds the record its pass was remembered with), the pass lists held to their results (`--check-list`), the built-ins' list (`builtins`), the two demand reports, the count blocks (`counts.py --strict`; these three and the `--check-list` runs run after a whole suite with a failure too, `after_failure`, since they read its results, not its verdict) and the Linux whole suites, after a `linux-sync --checksum` (the exact copy; a step's `forced` form, used by `--force` too) at the tree's first merge, and the usual sync from git's list once an earlier merge's sync passed (`check-rejudge` design D6). Files it rewrites are for the user to stage |
 | `just check <target>` | a step by name, after the steps it needs unless they stand (`build` before a list); a crate folder (`crates/sema`: that crate's tests); a suite folder or list (`verification`, `tests/corpus/slice.list`); one program by name (`v66_a01_varptr_dynamic_owner`, a corpus or upstream program's name), after the steps its suite's step needs (`build`; for a verification program `v37-libs` too) unless they stand; some community repositories (`community/draw,gx`, the step `community-partial`) |
 | `just status` | each step: standing, to run, or failed, with its last run and log |
 | `just history [days]` | per day (the last 14 with runs by default): the runs, the steps run and standing, the failures and the wall time; then the steps that took the most time. Every `check` run, one with nothing to run too, adds a line to `target\check\history.jsonl` |
-| `just force [quick\|full]` | the layer again, what stands too, without the pass cache |
+| `just force [quick\|full]` | the layer again, what stands too, and every program: the pass cache is refreshed (`--pass-cache-refresh`), not read |
 
 A step given as a string (the WSL steps, the merge's shell lines) runs in Git's bash, found from `git
 --exec-path`: on Windows `System32\bash.exe`, WSL's, comes first otherwise. `--plan` prints what would run;
@@ -48,9 +48,27 @@ tree while it runs: a step could then pass on files other than those its record 
 since a merge's results are to describe the merge commit.
 
 **After a fix to a failed `just merge`**, check out the fix's commit in the worktree and run `just merge` again: a
-step that passed in an earlier merge with the same fingerprint stands (only a merge's pass does: a pass of `full`
-or of one step may have used the pass cache), so only what the fix reaches runs. `just merge --force` runs every
-step (OpenSpec change `check-rejudge`, design D3; user, 2026-11-02).
+step that passed in an earlier merge with the same fingerprint stands (only a merge's pass does), so only what the
+fix reaches runs. `just merge --force` runs every step (OpenSpec change `check-rejudge`, design D3; user,
+2026-11-02).
+
+**The pass cache in a merge, and the uncached run** (OpenSpec change `merge-pass-cache`). A merge's whole suites
+and program lists use the runner's pass cache: every program is translated, and built and run only when something
+its result rests on changed (its C++, the libqb objects it links, the toolchain, its source and expected files).
+A program with an `.external` sidecar runs every time. `--force` runs every program and refreshes the cache: each
+pass is remembered again and the pass of a program that fails is removed, so that no later run serves it. Each
+whole suite's record keeps `uncached`, the start of its last such run. A run with failures counts, one cut short
+does not. `just merge`, and `just status` in a tree where a merge ran, print the oldest of those dates, and say
+that an uncached run is due when a suite has none or it is more than 30 days old (`UNCACHED_DAYS`). The line
+refuses nothing. Claude proposes the run, `just merge --force` (about 3 h 10 min on 2026-12-16), for after the
+release, at a time the user does not need the machine. When no whole suite has a date, no uncached run is on
+record, and the merge itself is run with `--force`.
+
+**A failed test of `cli` runs once more.** When `cli` fails and its log names at most three failed tests under
+libtest's last `failures:` heading, `check` runs them again in the same place, with `--ignored --exact` and their
+names, the output going on in the same log. The step passes when they pass. Its record (`run_again`) and its report
+line name them. More than three failures, or a log that names none (the binary crashed or was not built), fail the
+step with nothing run again (`steps.py`, `retry_failed`; design D9).
 
 **A re-judge instead of a run.** A whole suite (`corpus-whole`, `upstream-whole`, `verification-whole` and their
 `linux-` steps) whose inputs changed since its last run, passed or failed, only in the lists that mark failures
@@ -169,7 +187,10 @@ Each step records its result in `target\check\<step>.json` with a fingerprint: S
 the path and bytes of every file its inputs match (`steps.py`: globs over the repository, `!` taking back), the
 inputs outside the repository (`toolchain`: the C++ toolchain's executables; `clone`: the reference clone's commit
 and uncommitted changes; `community`: the commits of the community clones, from their `heads.txt`; `emsdk`: the
-Emscripten SDK's folder and release) and the fingerprints of the steps it needs. A passing result **stands** while its
+Emscripten SDK's folder and release) and the fingerprints of the steps it needs. A step runs after the steps it
+names in `after` too, and not when one failed, but their fingerprints are not part of its own: the Linux steps run
+after `linux-sync`, each by its own inputs, so a file only one of them reads runs that one. The sync's inputs must
+hold every input of theirs, which `test_check.py` holds. A passing result **stands** while its
 fingerprint is unchanged, whatever the commit, branch or working tree: committing changes nothing. A failure never
 stands. `--force` runs everything again. The hashes are remembered by size and time in `target\check\hashes.json`,
 so a plan reads only the files changed since the last; a plan of the quick layer takes about 2 s.
@@ -178,7 +199,13 @@ so a plan reads only the files changed since the last; a plan of the quick layer
 pass stand. `test_check.py` holds every glob to some file and each runner suite's step to every file its
 `--list-only` run names (`tools\legacy_tests\README.md`). The suites' `tests\*\README.md` files are an input of
 `counts` alone: it writes their count blocks at each merge, and as inputs of the other steps they changed the
-whole suites' fingerprints every time, so that no pass could stand at the next merge (2026-11-13).
+whole suites' fingerprints every time, so that no pass could stand at the next merge (2026-11-13). The snapshots of
+the Rust tests (`crates\*\tests\it\snapshots\`) are no input of `cli` and `format-rewrites`, which run only ignored
+tests: `test_check.py` reads each snapshot's `source:` line and fails when it is missing or names a file with an
+ignored test.
+
+Now and then, such as before a large release, run `just merge --force`: it also catches an input that the
+narrowed inputs above missed.
 
 ## Narrowing
 

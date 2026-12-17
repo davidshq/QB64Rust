@@ -167,6 +167,12 @@ memory: 4 GB at start, at least 2 GB, at most 24 GB, so that its checkpoint save
 Windows disk is a differencing disk whose parent is the base: it stores only what changed after its first boot.
 No network adapter, and its console is opened only in the basic session, as for the desktop VM.
 
+**What Defender skips in it.** The parent folder of the tree, where the cache disk is mounted, and `tester`'s temp
+folder, where programs' C++ is written; `C:\run` as in the desktop VM (user, 2026-12-16). It scans everything else.
+On 66 community programs this cut the checking from 60 s to 21 s (`studies\66` §5.2). `create.ps1` sets the
+first two, after the VM's network adapter is removed. The parent folder is that of the repository it is run from. The
+VM of 2026-11 got them by hand; its checkpoints from before are `ready-defender-scans` and `ready-skips-cache-disk`.
+
 **What it holds**, put in by `create.ps1 -Shape Suites` before the checkpoint:
 
 | What | Where in the VM | Pin |

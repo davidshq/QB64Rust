@@ -61,8 +61,9 @@ The corpus suite (tests/corpus of this repo, recorded with the old compiler; no 
     "screen" with their file named, as its states are not compared
   * --coverage <file> (qb64rust): every program is built with --coverage and each run's counts
     (QB64RUST_COVERAGE, a file in the results folder) are appended to <file> once it has passed
-    or failed, one record per run (tools/coverage); not with --record or --pass-cache. The
-    verification and compile suites take it too (OpenSpec change m4-coverage-review)
+    or failed, one record per run (tools/coverage); not with --record. The verification and
+    compile suites take it too (OpenSpec change m4-coverage-review). With --pass-cache a pass
+    keeps its record, which a program served from the cache adds (OpenSpec change merge-pass-cache)
   * --libqb-coverage <file> (qb64rust, Windows): every program is built with --libqb-coverage,
     libqb into a folder of objects of its own in libqb/build (OpenSpec change libqb-build-folder), and each
     run's counts of libqb's code (LLVM_PROFILE_FILE, files in the results folder) are turned by
@@ -1141,8 +1142,8 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
                 data_files(tdir),
                 license_file.read_bytes() if check_license else None,
             ]
-            remembered = pass_cache / pass_key(build, parts)
-            if remembered.is_file():
+            remembered = pass_cache / pass_key(build, parts + coverage_part(args))
+            if serve(args, remembered):
                 r.detail = PASSED_BEFORE
                 return r.timed(t0)
     rc, timed_out = run_proc(cmd, cwd, compile_out, COMPILE_TIMEOUT)
@@ -1153,6 +1154,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
         )
 
     def fail(stage, detail=""):
+        forget(args, remembered)
         return r.end(t0, "FAIL", stage, detail)
 
     if timed_out:
@@ -1214,9 +1216,7 @@ def compile_test(bas: Path, args, results: Path, qb_root: Path, os_tag: str) -> 
     odd = unexpected_rows(trace, allowed_rows(sidecar))
     if odd:
         return fail("divergences", "took " + ", ".join(odd) + " of DIVERGENCES-QB64PE.md")
-    if remembered:
-        remembered.parent.mkdir(parents=True, exist_ok=True)
-        remembered.touch()
+    remember(args, remembered, counts)
     return r.timed(t0)
 
 
@@ -1861,6 +1861,49 @@ def pass_key(build: bytes, parts: list[bytes | None]) -> str:
     return h.hexdigest()
 
 
+def coverage_part(args) -> list[bytes]:
+    """The part a pass key takes with --coverage, so that a coverage build and an ordinary build of one program
+    never share a pass; none without it, so that the ordinary keys stay as they were (OpenSpec change
+    merge-pass-cache, design D2)."""
+    return [b"coverage"] if getattr(args, "coverage", None) else []
+
+
+def serve(args, path: Path) -> bool:
+    """Serves a program's remembered pass, if there is one and the run is not under --pass-cache-refresh, which runs
+    every program (design D3). With --coverage its coverage record goes to the --coverage file in one append, as the
+    run's would. Returns whether it was served."""
+    if getattr(args, "pass_cache_refresh", False):
+        return False
+    try:
+        record = path.read_bytes()
+    except OSError:
+        return False
+    if record and getattr(args, "coverage", None):
+        with COVERAGE_LOCK, open(args.coverage, "ab") as f:
+            f.write(record)
+    return True
+
+
+def remember(args, path: Path | None, counts: Path) -> None:
+    """Remembers a program's pass: a file named by its key, holding the coverage record its run wrote (`counts`)
+    under --coverage, else empty. A run that wrote no record is remembered with none, which is what the --coverage
+    file got. Written to a temporary file and renamed, so that a run cut short leaves no half record."""
+    if path is None:
+        return
+    record = counts.read_bytes() if getattr(args, "coverage", None) and counts.is_file() else b""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+    tmp.write_bytes(record)
+    os.replace(tmp, path)
+
+
+def forget(args, path: Path | None) -> None:
+    """Under --pass-cache-refresh, removes the remembered pass of a program that did not pass, so that a later run
+    with the cache builds and runs it (design D3)."""
+    if path is not None and getattr(args, "pass_cache_refresh", False):
+        path.unlink(missing_ok=True)
+
+
 def toolchain_stamp(qb64: Path) -> bytes:
     """The C++ toolchain the compiler builds with (`qb64rust toolchain path`): its folder and its executables'
     names, sizes and times (the files are hundreds of megabytes; a new release changes them all)."""
@@ -1880,14 +1923,44 @@ def toolchain_stamp(qb64: Path) -> bytes:
             if p.is_file():
                 st = p.stat()
                 stamps.append(f"{p.name} {st.st_size} {st.st_mtime_ns}")
+    if len(lines) > 1 and lines[1].startswith("system:"):
+        # The system's toolchain is a folder such as /usr/bin with no bin/ of its own: its tools' versions stand
+        # for it, so that an upgrade of the compiler, make or the C library runs every program again (OpenSpec
+        # change merge-pass-cache, design D6).
+        stamps += system_tool_versions(
+            SYSTEM_TOOLS_MACOS if sys.platform == "darwin" else SYSTEM_TOOLS
+        )
     return "\n".join(stamps).encode()
+
+
+# The tools of a system toolchain whose versions are a part of the pass key: the C++ compiler, make and, on Linux,
+# the C library (`ldd --version` names glibc's).
+SYSTEM_TOOLS = ("g++", "make", "ldd")
+SYSTEM_TOOLS_MACOS = ("clang++", "make")
+
+
+def system_tool_versions(tools: tuple[str, ...]) -> list[str]:
+    """The first line each tool prints for `--version`, or why there is none."""
+    out = []
+    for tool in tools:
+        try:
+            r = subprocess.run([tool, "--version"], capture_output=True, text=True, timeout=60)
+        except OSError:
+            out.append(f"{tool}: did not start")
+            continue
+        except subprocess.TimeoutExpired:
+            out.append(f"{tool}: did not answer")
+            continue
+        first = (r.stdout or r.stderr).strip().splitlines()[:1]
+        out.append(f"{tool}: {first[0] if first else f'no version, exit code {r.returncode}'}")
+    return out
 
 
 # The runner's part of every program's pass key. Raise it with a change to how a program is built, run or judged
 # (a comparison, a normalization, a sidecar's meaning), so that no pass the old runner gave is served. An edit
 # that changes none of these leaves it. The runner's bytes are not in the key, since then each of its edits
-# would make every program of every suite build and run again. A pass served by mistake is still caught at the
-# merge, whose runs go without the pass cache.
+# would make every program of every suite build and run again. A pass served by mistake is still caught by the
+# uncached run, `just merge --force`, whose --pass-cache-refresh runs every program and removes a failure's pass.
 # 2: the key takes the compiled libqb the program links, not libqb's sources (design D6 of own-libqb).
 RUNNER_PASS_VERSION = b"runner 2"
 
@@ -2190,7 +2263,11 @@ def corpus_test(
     def finish(status="PASS", stage="", detail=""):
         return r.end(t0, status, stage, detail)
 
+    # The program's pass in the cache, once its key is known: a failure removes it under --pass-cache-refresh.
+    remembered: Path | None = None
+
     def fail(stage, detail=""):
+        forget(args, remembered)
         return finish("FAIL", stage, detail)
 
     # A known failure without an expected file (it hangs, or loops forever) cannot pass: compile it,
@@ -2292,7 +2369,6 @@ def corpus_test(
     # --pass-cache: a program that passed with these build inputs (design D1 of testing-reset), this source and
     # these expected and input files is neither built nor run again. Never with --record, which is what makes the
     # expected files; never for a program marked .external, one that does not run or the old compiler's.
-    remembered = None
     pass_cache = getattr(args, "pass_cache", None)
     if (
         pass_cache
@@ -2320,9 +2396,10 @@ def corpus_test(
                 Path(__file__).with_name("press_any_key.py").read_bytes()
                 if os.name == "nt"
                 else None,
+                *coverage_part(args),
             ]
             remembered = pass_cache / pass_key(build_in, parts)
-            if remembered.is_file():
+            if serve(args, remembered):
                 return passed(PASSED_BEFORE)
 
     # The tests of a program with scripts share one build in a run: in a folder of its own, from
@@ -2512,9 +2589,7 @@ def corpus_test(
         return fail("screen", f"--full-states: the states are in {state_out.name}, not compared")
     if screen and norm_output(screen_file.read_bytes()) != norm_output(states[0]):
         return fail("screen", "screen state differs from .screen")
-    if remembered:
-        remembered.parent.mkdir(parents=True, exist_ok=True)
-        remembered.touch()
+    remember(args, remembered, results / f"{key}-run1-coverage.txt")
     return passed()
 
 
@@ -3026,7 +3101,11 @@ def verification_compare(
     def finish(status="PASS", stage="", detail=""):
         return r.end(t0, status, stage, detail)
 
+    # The program's pass in the cache, once its key is known: a failure removes it under --pass-cache-refresh.
+    remembered: Path | None = None
+
     def fail(stage, detail=""):
+        forget(args, remembered)
         return finish("FAIL", stage, detail)
 
     if recorded is None:
@@ -3103,7 +3182,6 @@ def verification_compare(
     helper = Path(__file__).with_name("press_any_key.py")
     # --pass-cache: looked up before the build, from what the build reads (design D1 of testing-reset). Never for
     # a program the old compiler rejected (no build to key) or one marked .external.
-    remembered = None
     pass_cache = getattr(args, "pass_cache", None)
     if pass_cache and not rejected and not (root / f"{name}{EXTERNAL}").is_file():
         build = build_inputs(args.qb64, compile_cmd, work, results / f"{tag}-inputs.txt")
@@ -3121,10 +3199,11 @@ def verification_compare(
                 tree_digest([root / f for f in [root_folder(root, name)] if f]),
                 helper.read_bytes() if os.name == "nt" else None,
                 b"fixes on" if fixed else None,
+                # The compiler's --coverage, which keeps a coverage build's pass apart (coverage_part's role here).
                 " ".join(coverage_flag).encode() if coverage_flag else None,
             ]
             remembered = pass_cache / pass_key(build, parts)
-            if remembered.is_file():
+            if serve(args, remembered):
                 return passed(PASSED_BEFORE)
 
     rc, timed_out = run_proc(
@@ -3229,9 +3308,7 @@ def verification_compare(
     odd = unexpected_rows(trace, allowed_rows(divergences))
     if odd:
         return fail("divergences", "took " + ", ".join(odd) + " of DIVERGENCES-QB64PE.md")
-    if remembered:
-        remembered.parent.mkdir(parents=True, exist_ok=True)
-        remembered.touch()
+    remember(args, remembered, counts)
     return passed()
 
 
@@ -3494,10 +3571,11 @@ def check_list(
 ) -> tuple[list[str], list[tuple[str, str]], int]:
     """Judges a pass list from the results of a full run of its suite instead of running it again
     (--check-list, studies/archive/31 item 3). Returns (the run's problems, the failures as (key, why), the
-    number passed). A problem of the run (another compiler build or runner, another root, folding
-    or pass cache, a partial run, no run record) fails every program; so does a program with no
-    result, a known failure (a pass list needs a pass), any failure, or an input changed after the
-    run started."""
+    number passed). A problem of the run (another compiler build or runner, another root, folding,
+    a partial run, no run record) fails every program; so does a program with no result, a known
+    failure (a pass list needs a pass), any failure, or an input changed after the run started. A
+    program the pass cache served passed with the same build inputs and expected files, so it counts
+    as passed (OpenSpec change merge-pass-cache, design D4)."""
     run = data.get("run")
     if not isinstance(run, dict) or run.get("version") != RUN_RECORD_VERSION:
         return ["the results hold no run record of this runner: run the suite again"], [], 0
@@ -3518,10 +3596,9 @@ def check_list(
         problems.append(f"the run had QB64RUST_NO_FOLD={'1' if run.get('no_fold') else 'unset'}")
     # A run with --coverage stands for one (its counters change no value; the full suites at a merge
     # run with it, m4-coverage-review design D7).
-    if any(run.get(k) for k in ("pass_cache", "record", "cpp_opt", "full_states")):
+    if any(run.get(k) for k in ("record", "cpp_opt", "full_states")):
         problems.append(
-            "a run with --pass-cache, --record, --cpp-opt or --full-states cannot stand for a run "
-            "of the list"
+            "a run with --record, --cpp-opt or --full-states cannot stand for a run of the list"
         )
     # A run with --trace-values is a check of that build (OpenSpec change value-trace, task 2.6), not
     # of the build the lists are about.
@@ -3564,8 +3641,6 @@ def check_list(
             pass
         elif r["status"] != "PASS":
             failures.append((name, f"{r['stage']}: {r['detail']}"))
-        elif r["detail"] == PASSED_BEFORE:
-            failures.append((name, "not run in the full run (--pass-cache)"))
         elif why := fixed_failure(suite, bas, key, results):
             failures.append((name, why))
         else:
@@ -4204,8 +4279,9 @@ def main() -> int:
         "--coverage",
         type=Path,
         metavar="FILE",
-        help="corpus with qb64rust, not with --record or --pass-cache: build each program with "
-        "--coverage and append the counts of each run to FILE (tools/coverage)",
+        help="corpus, verification or compile with qb64rust, not with --record: build each program with "
+        "--coverage and append the counts of each run to FILE (tools/coverage); with --pass-cache a "
+        "program not run adds the counts its pass was remembered with",
     )
     ap.add_argument(
         "--libqb-coverage",
@@ -4234,11 +4310,21 @@ def main() -> int:
         "--pass-cache",
         type=Path,
         help="corpus, compile and a verification compare: a folder that remembers which programs passed, by "
-        "executable, source and expected files; such a program is compiled and built and "
-        "not run again. For work and a change's close; the runs at a merge into main go "
-        "without it: it would hide a result that depends on time or load. Not with --record",
+        "what their build reads, their source and their expected files; such a program is translated, and "
+        "neither built nor run again. With --coverage a pass keeps the run's coverage record, which a program "
+        "served from the folder adds to the --coverage file. A program marked .external always runs. "
+        "Not with --record",
+    )
+    ap.add_argument(
+        "--pass-cache-refresh",
+        action="store_true",
+        help="with --pass-cache: serve nothing from the folder, run every program, remember each pass and "
+        "remove the remembered pass of each program that fails (`check --force`)",
     )
     args = ap.parse_args()
+    if args.pass_cache_refresh and not args.pass_cache:
+        print("--pass-cache-refresh applies with --pass-cache", file=sys.stderr)
+        return 2
     if args.pass_cache and (args.suite not in ("corpus", "compile", "verification") or args.record):
         print(
             "--pass-cache applies to --suite corpus, compile or verification without --record",
@@ -4251,12 +4337,9 @@ def main() -> int:
     if args.full_states and (args.suite != "corpus" or args.record):
         print("--full-states applies to --suite corpus without --record", file=sys.stderr)
         return 2
-    if args.coverage and (
-        args.suite not in ("corpus", "verification", "compile") or args.record or args.pass_cache
-    ):
+    if args.coverage and (args.suite not in ("corpus", "verification", "compile") or args.record):
         print(
-            "--coverage applies to --suite corpus, verification or compile without --record or "
-            "--pass-cache",
+            "--coverage applies to --suite corpus, verification or compile without --record",
             file=sys.stderr,
         )
         return 2
@@ -4729,7 +4812,9 @@ def main() -> int:
         # SKIP only where a program was skipped (a Linux run, or a network program on a Windows host), so that
         # other summaries stay as they were.
         s[r.status] = s.get(r.status, 0) + 1
-    if args.pass_cache:
+    if args.pass_cache_refresh:
+        print(f"--pass-cache-refresh: every program of {len(all_results)} run, the cache refreshed")
+    elif args.pass_cache:
         kept = sum(1 for r in all_results if r.detail == PASSED_BEFORE)
         print(f"--pass-cache: {kept} of {len(all_results)} programs not run (passed before)")
     # A partial run must not overwrite the results of a fuller one.
@@ -4770,6 +4855,8 @@ def main() -> int:
         **({"platform": args.platform} if args.platform != "windows" else {}),
         "build_cache": bool(args.build_cache),
         "pass_cache": bool(args.pass_cache),
+        # Only when given, so that the record of any other run is as before.
+        **({"pass_cache_refresh": True} if args.pass_cache_refresh else {}),
         "coverage": bool(args.coverage),
         # Only when given, so that the record of any other run is as before.
         **({"trace_values": True} if args.trace_values else {}),

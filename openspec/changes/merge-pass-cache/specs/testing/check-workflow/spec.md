@@ -67,18 +67,22 @@ that uses the pass cache, on Windows and on Linux.
 ## ADDED Requirements
 
 ### Requirement: The date of the last uncached run
-`check` SHALL record, for each whole suite, when it last passed with every program run. `check merge` and `check
-status` SHALL print the oldest of those dates for the tree. When a whole suite has none, or its date is more than
+`check` SHALL record, for each whole suite, when it last ran every program to the end, with failures or without.
+`check merge`, and `check status` in a tree where a merge ran, SHALL print the oldest of those dates for the tree. When a whole suite has none, or its date is more than
 30 days old, the line SHALL say that an uncached run is due and name the command. It SHALL NOT refuse a run or
 change what is planned.
 
 #### Scenario: An uncached run is due
-- **WHEN** `check merge` starts and `linux-verification` last passed with every program run 34 days ago
+- **WHEN** `check merge` starts and `linux-verification` last ran every program 34 days ago
 - **THEN** a line gives that date, says an uncached run is due and names `just merge --force`, and the merge goes on
 
 #### Scenario: A merge that used the cache
 - **WHEN** `check merge` passes and served programs from the pass cache
 - **THEN** the dates are as they were before it
+
+#### Scenario: A forced merge with a failure
+- **WHEN** `check merge --force` runs every program of `corpus-whole` and one fails
+- **THEN** the step fails, its date is the start of that run, and the next merge runs the failed program again
 
 ### Requirement: A need that only orders steps
 A step MAY name a need that only orders it: it SHALL run after that need, and SHALL not run when the need failed,

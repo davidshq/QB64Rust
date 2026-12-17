@@ -74,9 +74,11 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
 - `--full-states <group>/<name>[.<script>]`: that test's `digest` steps write full states
   (`QB64_SCREEN_DIGEST_AS_STATE=1`) into its `-run1-screen.txt` in the results folder, to look at with
   `state_to_png.py` when a digest differs; the test then fails at stage `screen`, its states not compared.
-- `--coverage <file>` (qb64rust, `--suite corpus`, `verification` or `compile`, not with `--record` or
-  `--pass-cache`): each program is built with `--coverage`, and each run's counts are appended to `<file>`
-  (`tools\coverage\README.md`). **At a merge into `main` the three full suites run with it**, each into its own
+- `--coverage <file>` (qb64rust, `--suite corpus`, `verification` or `compile`, not with `--record`): each
+  program is built with `--coverage`, and each run's counts are appended to `<file>`
+  (`tools\coverage\README.md`). With `--pass-cache` a pass is remembered with its run's counts, and a program
+  served from the cache appends them, so the file holds the same records as a run of every program; a coverage
+  build and an ordinary build of one program never share a pass (OpenSpec change `merge-pass-cache`, design D2). **At a merge into `main` the three full suites run with it**, each into its own
   file (`--coverage target\coverage\merge\corpus.txt`, `upstream.txt`, `verification.txt`), and
   `python tools\coverage\builtin_runs.py --check target\coverage\merge\*.txt` reads them: the built-ins no test
   runs must be those of `tests\never_run.list` (`AGENTS.md` working rule 6; OpenSpec change
@@ -123,8 +125,9 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   `--print-build-inputs` (the driver's own key of the program's part of the build: its C++ fragments, its make
   flags, its resource, embedded and library files, then on a second line the libqb half: the bytes of the libqb
   objects and archives the program links, of the libqb headers its `qbx.cpp` includes, and of libqb's makefiles,
-  design D6 of `own-libqb`), the C++ toolchain's executables, and the runner's `RUNNER_PASS_VERSION`, the last two
-  read once per run (`run_inputs`). A comment or a move in libqb that leaves every object the same serves the
+  design D6 of `own-libqb`), the C++ toolchain's executables (for a system toolchain, as on Linux, the first line
+  of `g++ --version`, `make --version` and `ldd --version`; on macOS `clang++` and `make`), and the runner's
+  `RUNNER_PASS_VERSION`, the last two read once per run (`run_inputs`). A comment or a move in libqb that leaves every object the same serves the
   program from the cache. That constant is raised by
   a change to how a program is built, run or judged; other edits of the runner leave the passes standing. What
   the run reads: the source, `.output`, `.screen`, `.keys`, `.stdin`, `.normalize`, `.exitcode`, `.noprompt`, `.divergences`, and each
@@ -133,9 +136,11 @@ python tools\legacy_tests\run_legacy_tests.py --suite corpus --cpp-opt          
   The executable is not in the key: it holds the path of its build folder, so the same build in another folder
   is other bytes (measured 2026-10-31). A failure is never remembered; nor is a program that the compiler
   rejects, one whose executable holds its build time (`_COMPILEDATE$`, the driver prints `uncached`), or one
-  with an `.external` sidecar. **The runs at a merge into `main` go without it** (`just merge`): it
-  cannot see a result that depends on time or load, which is how `m10_screen_10` was found. With `qb64pe` it is
-  not used. The folder is safe to delete.
+  with an `.external` sidecar. **The runs at a merge into `main` use it too** (OpenSpec change
+  `merge-pass-cache`). It cannot see a result that depends on time or load, which is how `m10_screen_10` was
+  found, so `--pass-cache-refresh` (`just merge --force`, the uncached run, due every 30 days) serves nothing,
+  runs every program, remembers each pass again and removes the pass of each program that fails. With `qb64pe` it
+  is not used. The folder is safe to delete.
 - `<name>.external` (every suite with `--pass-cache`): one line, why the program's result depends on something
   outside its inputs: `desktop:` (a window, its screen state), `clipboard:` (it writes the system clipboard),
   `sound:`, `clock:` (timer events in real time), `network:`, `varies:`. The pass cache never serves it, so it
@@ -415,12 +420,13 @@ build or pass cache was used, the SHA-256 of the compiler and of this runner, an
 
 **A pass list judged from a full run** (`--check-list <list>`, corpus, compile and verification suites, `studies\archive\31` item 3): runs
 nothing, and judges every program of the list from the suite's last full summary, `results-<suite>.json`. Each
-listed program must have `PASS` there, run (not kept by `--pass-cache`); a known failure fails it (a pass list needs
+listed program must have `PASS` there, run or served by `--pass-cache`, which served it only on a pass with the
+same build inputs and expected files (OpenSpec change `merge-pass-cache`, design D4); a known failure fails it (a pass list needs
 a pass), as do a missing result and any file of the program (the `.bas`, every `<name>.*` beside it, its
 `<name>.files\`, a compile-suite sidecar, a verification program's two sidecars; not its `.exe`) changed after
 the run started. And the run must be the same as a run of
 the list would be: a full run, the same root, the same compiler build and runner (by hash), the same
-`QB64RUST_NO_FOLD`, and no `--pass-cache`, `--record` or `--cpp-opt`; a summary written before the `run` record fails.
+`QB64RUST_NO_FOLD`, and no `--record` or `--cpp-opt`; a summary written before the `run` record fails.
 It prints the failures, the runner's summary line and `<list>: n of m passed in results-<suite>.json`; exit code 0
 when all passed, 1 otherwise, 2 for a usage error. **Not seen:** an included file changed after the run, and
 the reference clone (its libqb and toolchain, which a corpus program is linked with) changed after it. At a
@@ -450,8 +456,8 @@ them; `--check` compares and
 writes nothing (exit code 1 when a block differs). Membership blocks come from the lists and the folders (the
 upstream "x of y": `pass.list` of the copy's programs less `deferred.list`). Result blocks come from the suite's
 last full summary and are written only when it is of the release build at `target\release\qb64rust.exe` and of
-this runner, a plain full run (no selection, folding on, no cache that skips a program); the pass list is judged
-in it as `--check-list` does. Otherwise the block is left as it is, with its own run's date and build, and the
+this runner, a plain full run (no selection, folding on); the pass list is judged in it as `--check-list` does.
+A run with the pass cache says how many programs it did not run. Otherwise the block is left as it is, with its own run's date and build, and the
 reason is printed. Run it at a change's close, after the full suites; tests: `test_counts.py`.
 
 Known failures: `known_failures.txt` lists tests (`<suite>:<test>  <reason>`) whose failure is reported as
