@@ -29,7 +29,7 @@ Variables listed in `COMMON` pass to the program chained to, as QB64pe passes th
 
 On Linux `CHAIN` does nothing: the program goes on at the next statement, with no error, even when the file is
 not there. QB64pe's Linux build does the same.
-<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\qbx.cpp:609-914 -->
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\qbx.cpp:571-876 -->
 
 ## Availability
 

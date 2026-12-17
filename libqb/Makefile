@@ -527,15 +527,33 @@ $(OBJ_C)/%.o: $(PATH_INTERNAL_C)/%.cpp
 	$(CXX) $(CXXFLAGS) $< -c -o $@
 
 # QB64Rust: qbx.cpp compiles CHAIN's call of SHELL only for a program that links shell.o (DEP_SHELL, build.mk).
-# Only qbx.cpp is told: it is compiled for each program, while libqb's objects are built once for every program.
-# Target-specific and not indented: a tab-indented line here would be read as a line of the %.o rule's recipe.
+# Only qbx.cpp and its precompiled header are told: QBX_CXXFLAGS is in their two recipes alone, while libqb's
+# objects are built once for every program. Not indented: a tab-indented line here would be read as a line of the
+# %.o rule's recipe.
 ifneq ($(filter y,$(DEP_SHELL)),)
-$(QB_QBX_OBJ): QBX_CXXFLAGS += -DDEPENDENCY_SHELL
+QBX_CXXFLAGS += -DDEPENDENCY_SHELL
+endif
+
+# QB64Rust: a precompiled header of the headers qbx.cpp includes first, libqb/include/qb64rust-qbx.h (OpenSpec
+# change qbx-precompiled-header). The driver gives QBX_PCH: a header in a folder of its own for each set of flags
+# that changes what those headers say, which includes qb64rust-qbx.h. g++ and clang both take QBX_PCH's .gch beside
+# it for `-include $(QBX_PCH)`. The .d file names the headers it was made from, so a changed header makes it again.
+# Without QBX_PCH (the wasm target), qbx.cpp is compiled as before.
+ifneq ($(QBX_PCH),)
+QBX_PCH_GCH := $(QBX_PCH).gch
+QBX_PCH_INCLUDE := -include $(QBX_PCH)
+
+$(QBX_PCH_GCH): $(QBX_PCH) $(PATH_LIBQB)/include/qb64rust-qbx.h
+	$(CXX) $(CXXFLAGS) $(QBX_CXXFLAGS) -x c++-header $< -MMD -MP -MT $@ -MF $@.d -o $@
+
+$(QB_QBX_OBJ): $(QBX_PCH_GCH)
+
+-include $(QBX_PCH_GCH).d
 endif
 
 # qbx produces thousands of warnings due to passing NULL for every unused parameter
 $(QB_QBX_OBJ): $(QB_QBX_SRC)
-	$(CXX) $(CXXFLAGS) $(QBX_CXXFLAGS) $< -c -o $@
+	$(CXX) $(CXXFLAGS) $(QBX_CXXFLAGS) $(QBX_PCH_INCLUDE) $< -c -o $@
 
 $(PATH_INTERNAL_TEMP)/embedded.o: $(PATH_INTERNAL_TEMP)/embedded.cpp
 	$(CXX) $(CXXFLAGS) $< -c -o $@
