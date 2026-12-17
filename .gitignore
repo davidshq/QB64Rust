@@ -50,3 +50,6 @@ desktop.ini
 *.log
 *.stackdump
 .idea
+
+# Docs not to be versioned
+/docs/excluded/

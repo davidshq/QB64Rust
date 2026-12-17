@@ -9,9 +9,10 @@ It lists what QB64 programs need and the language does not give them (§2), and 
 (§6 there). It is a review. The user answered §4 on 2026-12-06
 (`DECISIONS.md`): the standard library is a set of modules shipped with the compiler and written fresh, so it
 does not compile with QB64pe, and process capture is a module's function. Others' libraries are fetched as a
-project's dependencies only. It stays active until the library is begun. Its first module, `Text`, and the way
-a program finds a standard module (after the project's own folders) are planned in the OpenSpec change
-`utf8-strings` (`DECISIONS.md` 2026-12-09).
+project's dependencies only. Its first module, `Text`, is built (`docs\reference\chapters\text-module.md`): it
+counts, cuts and converts a string's characters. A program finds a standard module after the project's own
+folders. The modules for §2's other needs are not begun. `studies\68` compares the standard libraries of all the
+languages we look at, and its §6 gives the order to build ours in (user, `DECISIONS.md` 2026-12-17).
 
 **Sources.**
 - **The four collections**, as `studies\50` §1–§3 describes them: the QB64-PE Libraries Pack, a740g's Toolbox64,
@@ -40,16 +41,17 @@ the same gaps.
 | Lists, maps, sets, queues, stacks | Pack: a740g/QBDS. Toolbox64: `DS/HashTable` (over C++ `unordered_map`). GJ_LIB: `ARR`, `DICT` | Lists and maps, yes: `LIST OF` and `MAP OF`, behind the extension `COLLECTIONS`. No sets, queues or stacks | **Standard**, as a language feature; lists and maps built |
 | JSON parse and write | Pack: MattKilgore/QB64pe-Json | No | **Standard** |
 | Dates and times: parts, formatting, timestamps | Pack: RhoSigma/QB-Time (`strftime`). Steve's Toolbox: Date Library | `DATE$`, `TIME$` and `TIMER` only | **Standard** |
-| Formatting numbers and text | Pack: RhoSigma/QB-StdIo (`printf`). Toolbox64: `Core/String` | `PRINT USING`. `studies\48` §4.2 plans string interpolation | **Standard**, as formatting |
+| Formatting numbers and text | Pack: RhoSigma/QB-StdIo (`printf`). Toolbox64: `Core/String` | Partly: `PRINT USING`, and string interpolation (`$"{n} items"`, the extension `INTERPOLATION`) | **Standard**, as formatting |
 | String helpers: split, join, find, replace, trim | GJ_LIB: `STRINGS`. Toolbox64: `Core/String` | Partly: `INSTR`, `MID$`, `_TRIM$` | **Standard** |
 | Command-line arguments by name | Toolbox64: `CLI/Args` | `COMMAND$` and `_COMMANDCOUNT`, with no option parsing | **Standard** |
 | File paths: name, folder, extension | Toolbox64: `FS/Pathname` | No | **Standard** |
-| Read or write a whole file at once | Toolbox64: `IO/File` | No | **Standard** |
+| Read or write a whole file at once | Toolbox64: `IO/File` | Yes: `_READFILE$` and `_WRITEFILE` | Covered |
 | Sorting | Toolbox64: `Algo/Sort` | Partly: `list.Sort` on a list of numbers, strings or enum values (`COLLECTIONS`); nothing for arrays | **Standard** |
 | SHA-256 | Pack: RhoSigma/Sha2-Hash | `_MD5$`, `_CRC32` and `_ADLER32`, but no SHA | **Standard** |
+| Regular expressions | None of the four collections was searched for them | No | **Standard** (user, 2026-12-17), as our own engine in BASIC |
 | INI files | Pack: FellippeHeitor/IniManager. Toolbox64: `Config/Ini` | No | **Standard**, maybe |
 | A debug print of any value | GJ_LIB: `DUMP` | The debugger (M5), not a print | Maybe |
-| UTF-8 and code pages | Pack: RhoSigma/Charsets | Partly: `_UPRINTSTRING` and `_UCHARPOS` | Maybe, with `studies\48` §4.3's UTF-8 helpers |
+| UTF-8 and code pages | Pack: RhoSigma/Charsets | Yes for UTF-8: UTF-8 strings (`$STRINGS:UTF8`) and the module `Text`. Code pages other than 437: no | UTF-8 covered; code pages maybe |
 | Tests | Pack: a740g/Catch. Toolbox64: `Debug/Test` | Yes: `qb64rust test` and `qbtest.bi` (change `basic-unit-tests`) | Covered |
 | C `va_list` for C's `printf` family | Pack: RhoSigma/QB-StdArg, the base of QB-StdIo and QB-Time | Not needed if formatting is built in | Not by itself |
 | Filled and thick shapes | Steve's Toolbox: Draw Library | `LINE`, `CIRCLE`, `PAINT` | Too specialized |
@@ -86,6 +88,28 @@ others have and we do not write. Option 3 would use the dependencies per project
 - Lists and maps are the one part built into the language, as the extension `COLLECTIONS`.
 - Everything in it is written fresh here. Others' libraries are not shipped in a release or adapted into it.
   They are fetched only when a project's `[dependencies]` names them (`studies\50` §6.4 step 1).
+- It holds small things that many programs need. What is large, hard to keep secure, or built on other people's
+  code is a package that a project adds through `[dependencies]`: an HTTP server and SQLite, someday (user,
+  `DECISIONS.md` 2026-12-17).
+
+**How it is kept and updated** (user, `DECISIONS.md` 2026-12-17). The modules ship together and have versions of
+their own:
+- There is one module per subject. Each has its own folder, version, tests and changelog, all in this repo.
+- Every compiler release embeds a tested set of them, so `IMPORT` works offline with nothing to install.
+- Once `[dependencies]` is built, a project can pin a newer version of one module without a new compiler. Each
+  module states the oldest compiler it works with.
+- A module is plain BASIC where possible. Its C++ helper, such as `text_rt.h`, is part of the compiler, so a change
+  that needs a new helper waits for a compiler release.
+- A change to one module is tested with its own tests and the programs that import it. What is supported is the
+  shipped set, and a newer module on the current compiler, not every combination.
+
+Today `Text` is one file, `crates\builtins\src\text.bas`, with no version of its own.
+
+Other languages do it in three ways. Go's main library is tied to its release, with
+[`golang.org/x`](https://go.dev/wiki/X-Repositories) kept outside it under looser promises. Deno's
+[`@std`](https://deno.com/blog/std-on-jsr) is separate packages, each with its own version. Ruby ships its
+[default gems](https://docs.ruby-lang.org/en/master/standard_library_md.html) and lets each be updated alone, which
+is the closest to ours.
 
 ## 4. Questions for the user
 
@@ -104,5 +128,5 @@ chosen.
 - **A newcomer from Python or JavaScript**, added because a standard library is mostly for them: JSON, maps,
   string helpers and process capture are what they look for in the first week.
 
-**Recommendation:** add one `SOMEDAY.md` row for each standard item of §2, as a module of the standard library,
-process capture first.
+**Recommendation:** process capture first. The order and the rows are in `docs\todo\someday\language.md`, group
+`library`.

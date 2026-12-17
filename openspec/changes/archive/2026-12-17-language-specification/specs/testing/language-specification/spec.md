@@ -89,8 +89,9 @@ the program, the line where the grammar stopped or the parser's first error, and
 - **THEN** the grammar rejects it too
 
 ### Requirement: What the grammar's test leaves out
-The test SHALL leave out the code a `$IF` leaves out, metacommand lines, programs that include a file, and the
-inside of a library statement. It SHALL fail when fewer programs were compared, accepted or rejected than the
+The test SHALL leave out the code a `$IF` leaves out, metacommand lines, programs that include a file, programs
+whose `$EXTENSIONS` line spells `_ENUM` or `_MODULES` and so reserves other words than `next`, and the inside of a
+library statement. It SHALL fail when fewer programs were compared, accepted or rejected than the
 numbers it states.
 
 #### Scenario: A folder of programs is renamed
@@ -104,11 +105,16 @@ numbers it states.
 ### Requirement: Known differences
 A difference between the grammar and the parser that is meant SHALL be a line of one list. The line SHALL name the
 rule of the specification that states what the grammar cannot, or say that the rule's chapter is not written. The
-test SHALL fail on a line that no longer matches any difference.
+test SHALL fail on a line that no longer matches any difference, and on a line that says a chapter is not written
+when that chapter's file exists.
 
 #### Scenario: A limit of the parser
 - **WHEN** a program nests an expression deeper than the parser's limit, and the parser rejects it
-- **THEN** the list's line for it names `expr.form.5`, and the test passes
+- **THEN** the list's line for it names `expr.form.3`, and the test passes
+
+#### Scenario: A chapter is written
+- **WHEN** chapter 10 is written and a line of the list still says `chapter 10 not written`
+- **THEN** the test fails and names the line
 
 #### Scenario: A line left behind
 - **WHEN** the parser changes and a line of the list matches nothing

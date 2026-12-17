@@ -1397,7 +1397,7 @@ fn known_differences() -> Vec<Known> {
         assert!(
             parts.len() == 3 && (parts[0] == "grammar" || parts[0] == "parser") && rule(parts[2]),
             "grammar-differences.list line {line_no}: write `grammar|parser | what | rule`, where the rule is a \
-             name such as expr.form.5 or `chapter N not written`: {line}"
+             name such as expr.form.3 or `chapter N not written`: {line}"
         );
         out.push(Known {
             line: line_no,
