@@ -6,7 +6,7 @@ Nothing here is decided; §9 holds the questions.
 **Question:** what would it take to build a language specification for QB64Rust?
 
 **Answer:** mostly arranging what exists, and filling gaps that only show when a chapter is written. The
-specification should describe the edition `next`. A sample chapter, on expressions, is in §6. Writing it found five
+specification should describe the edition `next`. A sample chapter, on expressions, is now `docs\specification\07-expressions.md` (§6). Writing it found five
 rules that no requirement in `openspec\specs\` states, and eleven behaviors of `next` that deserve a ruling (§7).
 
 ## 1. Why, and for which language
@@ -114,7 +114,7 @@ The core, 14 chapters:
 | 4 | Types and values | `numeric-semantics`, `unicode-strings`, `fixed-length-strings`, `enums` |
 | 5 | Declarations and scope | `arrays-and-types`, `default-types`, `constants` |
 | 6 | Conversions | `numeric-semantics` |
-| 7 | Expressions (§6 here) | `numeric-semantics`, `evaluation-order`, `string-interpolation` |
+| 7 | Expressions (`07-expressions.md`) | `numeric-semantics`, `evaluation-order`, `string-interpolation` |
 | 8 | Constant expressions | `constants` |
 | 9 | Assignment | `compound-assignment`, `numeric-semantics` |
 | 10 | Control flow | `control-flow` |
@@ -131,170 +131,12 @@ implementation-defined behavior.
 
 ## 6. The sample chapter
 
-This is a draft of chapter 7 for the edition `next`, as the compiler behaves today. A rule marked **(Q*n*)** is one
-that §7 puts up for a ruling. A rule marked **(gap)** is stated by no requirement in `openspec\specs\`. Left for their
-own chapters: literals, names, calls, member access, lists and interpolated strings (syntax shown, meaning not), and
-operands of the types `_OFFSET` and `_BIT`.
-
----
-
-### 7. Expressions
-
-An expression computes a value. Every expression has a type, known when compiling.
-
-#### 7.1 Form
-
-**Syntax**
-
-```ebnf
-Expression     = Operand { BinaryOperator Operand } .
-Operand        = { PrefixOperator } Primary .
-PrefixOperator = "-" | "NOT" | "_NEGATE" .
-BinaryOperator = "^" | "*" | "/" | "\" | "MOD" | "+" | "-"
-               | "=" | "<>" | "<" | ">" | "<=" | ">="
-               | "AND" | "OR" | "XOR" | "EQV" | "IMP" | "_ANDALSO" | "_ORELSE" .
-Primary        = PrimaryStart { "." Name [ Arguments ] | "[" Expression "]" } .
-PrimaryStart   = Literal | InterpolatedString | ListLiteral
-               | Name [ Arguments ] | "(" Expression ")" .
-```
-
-**Legality rules**
-
-- `expr.form.1` There is no prefix `+`. `PRINT +5` and `5 * +3` are errors. **(gap, Q1)**
-- `expr.form.2` A `+` directly after a `+` or a `-` is allowed and has no effect: `5 + +3` is 8 and `5 - +3` is 2.
-  **(gap, Q1)**
-- `expr.form.3` Two `-` directly after a binary operator have no effect, whatever the operand's type: `5 * - -3` is
-  15, and `"a" + - -"b"` is `"ab"`. **(gap, Q2)**
-- `expr.form.4` `_NEGATE` may not directly follow `^`.
-
-**Not fixed**
-
-- `expr.form.5` An implementation may limit how deep an expression nests. QB64Rust's limit is 1,000 levels. A chain
-  such as `a + b + c` nests one level for each operator.
-
-#### 7.2 Precedence
-
-**Legality rules**
-
-- `expr.prec.1` The operators bind in this order, the tightest first. **(gap)**
-
-  | Level | Operators |
-  |---|---|
-  | 1 | `^` |
-  | 2 | prefix `-` |
-  | 3 | `*` `/` |
-  | 4 | `\` |
-  | 5 | `MOD` |
-  | 6 | `+` `-` |
-  | 7 | `=` `<>` `<` `>` `<=` `>=` |
-  | 8 | `NOT` |
-  | 9 | `_NEGATE` |
-  | 10 | `AND` |
-  | 11 | `OR` |
-  | 12 | `XOR` |
-  | 13 | `EQV` |
-  | 14 | `IMP` |
-  | 15 | `_ANDALSO` |
-  | 16 | `_ORELSE` |
-
-- `expr.prec.2` Binary operators of one level group from the left. `2 ^ 3 ^ 2` is `(2 ^ 3) ^ 2`, 64. `3 > 2 > 1` is
-  `(3 > 2) > 1`, 0.
-- `expr.prec.3` A prefix operator's operand reaches as far right as operators of its own level or tighter go, also
-  when the prefix operator stands to the right of a tighter binary operator. So `-2 ^ 2` is `-(2 ^ 2)`, -4, and
-  `2 * NOT 1 + 3` is `2 * (NOT (1 + 3))`, -10. **(gap)**
-- `expr.prec.4` Exception: a `-` that is the right operand of `^` takes only what follows up to the next operator
-  other than `^`, and so does a `NOT` after that `-`. `2 ^ -3 * 4` is `(2 ^ (-3)) * 4`, .5. `2 ^ -NOT 1 + 3` is
-  `(2 ^ (-(NOT 1))) + 3`, 7. **(gap)**
-
-#### 7.3 Types of operands
-
-**Legality rules**
-
-- `expr.type.1` With two strings, `+` joins them, and the six comparisons compare them. Every other operator with a
-  string operand is an error. So is a string with a number. **(gap for `+`)**
-- `expr.type.2` With numbers, the operator computes in one type, the *computing type*, to which both operands are
-  first converted:
-
-  | Operator | Operands | Computing type |
-  |---|---|---|
-  | `+` `-` `*` | both integers | `expr.type.3` |
-  | `+` `-` `*` | one or both floating-point | The widest floating-point type among them; an integer's width does not count **(gap, Q3)** |
-  | `/` | both integers | `_FLOAT` |
-  | `/` | one or both floating-point | The widest floating-point type among them |
-  | `^` | any | `_FLOAT` |
-  | `\` `MOD` `AND` `OR` `XOR` `_ANDALSO` `_ORELSE` | any | `expr.type.3`, with a floating-point operand first rounded to `_INTEGER64` |
-  | comparisons | both floating-point | The *narrower* of the two types **(Q4)** |
-  | comparisons | otherwise | As for `+` |
-
-- `expr.type.3` For two integers the computing type is the first of these that fits: `_UNSIGNED _INTEGER64` if either
-  operand has that type; `_INTEGER64` if either has that type; `_UNSIGNED LONG` if either has that type; else `LONG`.
-- `expr.type.4` `EQV` and `IMP` work as `AND` does, but first complement the left operand in its own width, or in 32
-  bits if it is narrower.
-- `expr.type.5` A prefix operator computes in its operand's type, or in `LONG` if that is an integer type of fewer
-  than 32 bits. `NOT` and `_NEGATE` first round a floating-point operand to `_INTEGER64`.
-- `expr.type.6` A comparison has the type `LONG`.
-- `expr.type.7` Every other operator with an integer result *reports* the type `_INTEGER64`, or `_UNSIGNED
-  _INTEGER64` when its operands are all unsigned and one has 64 bits. The reported type decides how the value prints
-  and what an operation around it gives, but not how wide the operation computes. **(Q5)**
-- `expr.type.8` The result of `^` reports the widest of its operands' types, where an integer of up to 16 bits counts
-  as `SINGLE`, one of 32 bits as `DOUBLE` and a wider one as `_FLOAT`.
-
-#### 7.4 Order of evaluation
-
-**Dynamic semantics**
-
-- `expr.order.1` The left operand is evaluated before the right one.
-- `expr.order.2` A number in a variable is read in that order: if `n` is 1 and `F` sets `n` to 10 and gives 0, then
-  `n + F` is 1.
-- `expr.order.3` A string in a variable is read when the strings are joined, after both operands are evaluated: if
-  `s` is `"old"` and `G` sets `s` to `"new"` and gives `""`, then `s + G` is `"new"`. **(Q6)**
-- `expr.order.4` The right operand of `_ANDALSO` is not evaluated when the left one is 0, nor that of `_ORELSE` when
-  the left one is not 0. The left one is rounded first, so `0.4 _ANDALSO F` does not call `F`.
-
-#### 7.5 Results
-
-**Dynamic semantics**
-
-- `expr.val.1` `+`, `-` and `*` on integers wrap in two's complement. No error is raised. With `x` a `LONG` holding
-  2147483647, `x + 1` is -2147483648. **(Q10)**
-- `expr.val.2` `\` divides and drops the fraction, so `-7 \ 2` is -3. `MOD` gives the remainder with the sign of the
-  left operand, so `-7 MOD 3` is -1.
-- `expr.val.3` A right operand of 0 raises error 11 in `\` and `MOD`. If the program goes on, the result is 0.
-- `expr.val.4` The smallest value of a signed computing type divided by -1 raises error 6 with `\`, and gives 0 with `MOD`.
-- `expr.val.5` `/` by 0 raises no error. It gives infinity with the sign of the left operand, and 0 / 0 gives NaN.
-  **(gap, Q7)**
-- `expr.val.6` `^` with a negative left operand and a right one that is not whole raises error 5. So does 0 to a
-  negative power.
-- `expr.val.7` Wherever a rule rounds, it rounds to the nearest integer, and a half to the even one.
-- `expr.val.8` `NOT`, `AND`, `OR`, `XOR`, `EQV` and `IMP` work on each bit. `a IMP b` is `(NOT a) OR b`.
-- `expr.val.9` A comparison, `_ANDALSO` and `_ORELSE` give -1 for true and 0 for false. `_NEGATE` gives -1 for 0, and
-  0 for any other value.
-- `expr.val.10` Strings compare byte by byte. A string that starts a longer one is the smaller.
-
-**Not fixed**
-
-- `expr.val.11` Where `expr.type.2` rounds a floating-point operand that is beyond the range of `_INTEGER64`, the
-  result is implementation-defined. On x86-64 Windows, with `d` at 1D+30, `d \ 1` gives -9223372036854775808 and
-  `d AND 1` gives 0. No error is raised. **(gap, Q8)**
-- `expr.val.12` The text `PRINT` writes for infinity and NaN is implementation-defined. Windows writes `inf` and
-  `-nan(ind)`.
-
-**Examples**
-
-```qb64
-PRINT 7 \ 2 * 2          ' 1: the same as 7 \ (2 * 2)
-PRINT NOT 1 = 2          ' -1: the same as NOT (1 = 2)
-PRINT 1 / 3              ' .3333333333333333
-PRINT "ab" < "abc"       ' -1
-```
-
----
-
-**How it was checked.** The rules come from the specs named in the table of contents, from `parser\expr.rs` and from
-`sema`'s `check\ops.rs`. Four scratch programs in the edition `next` and nine one-line programs were built with
-QB64Rust 0.8.0 on Windows on 2026-12-17. For 25 of the 27 lines of the first program the expected values were written
-before the run, and all 25 matched. The programs are not kept. The limit in `expr.form.5` was read in the
-code and not run. Nothing was run on Linux or the wasm target.
+The draft of chapter 7 that stood here moved to the specification, as `docs\specification\07-expressions.md`
+(OpenSpec change `language-specification`, 2026-12-17). There it has the parts of `01-notation.md`, a source and a
+test for each rule, and the open marks Q1 to Q10; Q11 belongs to chapter 9. The draft is in this file's history, at
+commit `c072497a`. The design of §5 as built is in `docs\specification\01-notation.md` and in the change's
+`design.md`: the grammar is one file, `grammar.md`, which the chapters quote, and a section's parts are *Syntax*,
+*Semantics*, *Exceptions*, *Not fixed*, *Examples* and *Remarks*.
 
 ## 7. What writing it showed
 

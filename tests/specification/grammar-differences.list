@@ -1,0 +1,29 @@
+# The differences between docs\specification\grammar.md and the parser that are meant (OpenSpec change
+# `language-specification`, design D6). crates\syntax\tests\it\grammar.rs reads this file.
+#
+# One line per kind of difference: `grammar | what | rule` where the grammar accepts and the parser reports an
+# error whose message holds `what`; `parser | what | rule` where the parser accepts and the grammar stops, in a
+# program whose path holds `what`. The rule is the specification's rule that states what the grammar cannot, or
+# `chapter N not written` until the chapter that will hold it is written. A difference that only a broken copy
+# shows gets a small program of its own in tests\specification\differences\, so that every seed meets its line.
+
+# A DATA item in quotes is followed by `,` or the end of the statement: the grammar reads the items as one token.
+grammar | after a quoted `DATA` item | chapter 9 not written
+# Where a module's lines stand in its file.
+grammar | must be the file's first statement | chapter 13 not written
+grammar | lines stand at the top of the file | chapter 13 not written
+grammar | list stands at the top of the module | chapter 13 not written
+grammar | a file is one module | chapter 13 not written
+grammar | stands in a module file | chapter 13 not written
+# `_CONTINUE` stands inside a loop.
+grammar | outside a `DO`, `FOR` or `WHILE` loop | chapter 10 not written
+# `EXIT DO`, `EXIT FOR` and the like stand inside their block.
+grammar | `EXIT | chapter 10 not written
+# A block that a single-line `IF` opens ends on its line.
+grammar | before the end of the single-line `IF` | chapter 10 not written
+# Outside a SUB or FUNCTION, `RETURN` takes a label, not values.
+grammar | expected a label or line number | chapter 11 not written
+# A block and a `$IF` may not cross.
+grammar | while the `$IF` | chapter 3 not written
+# ENUMNAME and ENUMVALID before `(` are left to `sema`, which reports them as reserved words.
+parser | enum_names_taken_errors | source.name.3

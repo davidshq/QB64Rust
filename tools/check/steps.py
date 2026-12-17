@@ -83,6 +83,10 @@ RUST_TEST_READS = (
     # guide-topics, design 5).
     "tests/guide/topics/**",
     "tests/*.list",
+    # grammar.rs: the grammar, the chapters' rule names, the list of known differences and its programs (OpenSpec
+    # change language-specification, designs D4 and D6).
+    "docs/specification/**",
+    "tests/specification/**",
     "verification/v15_builtin_names.txt",
     "verification/v19_proc_names.txt",
     "verification/v52_builtin_name_suffixes.txt",
@@ -448,6 +452,23 @@ STEPS: tuple[Step, ...] = (
         ("python", "tools/reference/shift_citations.py", "--check"),
         ("docs/reference/**", "libqb/**", "crates/**", "tools/reference/shift_citations.py"),
     ),
+    # The language specification's rules against their sources and tests, its chapters' grammar against grammar.md,
+    # and the form of its sections (tools/specification/README.md; OpenSpec change language-specification). It
+    # reads the divergence rows and the specs through reference.py. Not every file a rule's `src:` or `test:` names
+    # is an input, as for `reference`.
+    Step(
+        "specification",
+        QUICK,
+        ("python", "tools/specification/specification.py", "--check"),
+        (
+            "docs/specification/**",
+            "openspec/specs/**",
+            "docs/divergences/DIVERGENCES-QB64PE.md",
+            "docs/divergences/DIVERGENCES-QB45.md",
+            "tools/specification/**",
+            "tools/reference/reference.py",
+        ),
+    ),
     Step(
         "slice",
         QUICK,
@@ -793,6 +814,7 @@ STEPS: tuple[Step, ...] = (
             "verification/**",
             "!verification/*.exe",
             "docs/divergences/DIVERGENCES-QB64PE.md",
+            "docs/specification/**",
         ),
         forced=LINUX_SYNC + " --checksum",
     ),

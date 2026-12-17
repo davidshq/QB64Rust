@@ -6,7 +6,9 @@ fixes, the language extensions, UTF-8 source, UTF-8 strings and declared variabl
 
 The pages of this area: [OPTION](../entries/option.md), [$EXTENSIONS](../entries/meta-extensions.md),
 [$ENCODING](../entries/meta-encoding.md), [$STRINGS](../entries/meta-strings.md). The chapters [Fixes](fixes.md) and
-[Language extensions](extensions.md) say what the edition turns on.
+[Language extensions](extensions.md) say what the edition turns on. The
+[language specification](../../specification/README.md) describes the language of `next` on its own: its whole
+grammar, and numbered rules in the chapters written so far.
 
 ## Choosing an edition
 

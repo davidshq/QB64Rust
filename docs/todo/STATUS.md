@@ -26,6 +26,11 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
+- **The language specification for `next`: the user reads it** (OpenSpec change `language-specification`,
+  `studies\67`). `docs\specification\` holds three chapters (`01-notation.md`, `02-source-text.md`,
+  `07-expressions.md`) and `grammar.md`, the grammar of the whole core language, which a test holds to the parser
+  over 3,886 programs. The user then decides whether to write the other eleven chapters, whether to add
+  conformance programs, and how to rule on the open questions Q1 to Q11 of `studies\67` §7.
 - **`REF TYPE`, records shared by reference, for `next`** (`studies\65`; user, 2026-12-16): an OpenSpec change.
   Its first step is a prototype of counted references and the collector for circles.
 - **The next merge into `main` is run as `just merge --force`** (OpenSpec change `merge-pass-cache`, task 5.1).

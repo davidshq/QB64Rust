@@ -405,6 +405,18 @@ class Cost(unittest.TestCase):
             {"fmt", "clippy", "clippy-linux", "nextest", "doc", "citations"},
         )
 
+    def test_a_change_to_the_grammar_plans_nextest(self):
+        """A change to the specification's grammar plans nextest, which compares it with the parser, and the step
+        specification."""
+        self.repo.write("docs/specification/grammar.md", "# The grammar\n")
+        self.assertIn("nextest", self.repo.planned())
+        self.assertIn("specification", self.repo.planned())
+
+    def test_a_change_to_the_list_of_grammar_differences_plans_nextest(self):
+        """A change to the list of the grammar's known differences plans nextest."""
+        self.repo.write("tests/specification/grammar-differences.list", "# none\n")
+        self.assertIn("nextest", self.repo.planned())
+
     def test_a_change_of_inputs_rs_plans_lists(self):
         """A change of inputs rs plans lists."""
         self.repo.write("crates/driver/tests/it/inputs.rs", "#[test]\nfn t() {}\n")
