@@ -15,6 +15,18 @@ How an item is built and removed:
   `DIVERGENCES-QB64PE.md` row, and `v89_d2_uprintstring_cp437` leaves `tests\verification\known.linux.list`.
   It changes a libqb header, so it waited for the release's `just merge` to end.
 
+- **Graphics `GET` with 2 bits per pixel loses the end of a row whose width is no multiple of 4.** In
+  `sub_graphics_get` (`libqb\src\graphics-get-put.cpp`), the `SCREEN 1` path writes `col2` for the last,
+  partly filled byte of such a row, where it most likely should write `byte` shifted to the left. `col2` is set only by the
+  1-bit and 4-bit paths, so the byte stored is what the last such `GET` left, or 0. QB64pe does the same. Found by the
+  OpenSpec change `libqb-static-locals`, which kept `col2` `static` so that nothing changed. The fix needs a
+  verification program recorded from QB 4.5 and a `DIVERGENCES-QB64PE.md` row.
+  **The same path's array-size check is too small, so `GET` can write past the array.** It counts
+  `(w + 7) >> 3` bytes per row, where 2 bits per pixel need `(w * 2 + 7) >> 3`: a row of 320 pixels is checked
+  as 40 bytes and writes 80. `PUT` already checks the right size. With the fix, a `GET` into an array that is
+  too small gives error 5, which needs a `DIVERGENCES-QB64PE.md` row too. Found by reading the code, not yet
+  reproduced. Fix both in one change; the size check need not wait for the QB 4.5 recording.
+
 - **Clean up libqb now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** libqb is
   edited directly since the OpenSpec change `own-libqb`. The cleanup is mechanical first: remove what cannot
   affect a program, and move code without changing it (user, 2026-12-10). `libqb.cpp` includes the 1 file
@@ -49,8 +61,13 @@ How an item is built and removed:
   one change, so that the pass keys change once (user, 2026-12-12). A file gets a flag only
   where nothing every program links calls it: search libqb for callers of each of its functions. `libqb.cpp`
   is one object for every program, `libqb_make.o`, and tests no flag (2026-12-12, `libqb-flags-out`); the
-  `check` step `libqb-flags-out` fails if a test of a `DEPENDENCY_*` macro comes back. Next: the 892 `static` locals,
-  the 628 `goto`s and the shared globals of `studies\03` §9.2. Check each step with `tools\libqb\same.py` (and `--linux` for code under
+  `check` step `libqb-flags-out` fails if a test of a `DEPENDENCY_*` macro comes back. The files with unit tests have plain locals
+  for their `static` working variables (OpenSpec change `libqb-static-locals`), and the `check` step
+  `libqb-uninitialized` fails if libqb reads a local before setting it. Next: unit tests for the files left
+  with statics (`libqb.cpp`, `hardware-rendering.cpp`, `shell.cpp`, `network.cpp`, `hexoctbin.cpp`,
+  `keyboard.cpp`, `file-fields.cpp`, `gfs.cpp`, `screen-capture.cpp` and the small ones `studies\03` §9.2
+  item 2 names), and their conversion, as one change (user, 2026-12-17); then the `goto`s and the shared
+  globals of `studies\03` §9.2. Check each step with `tools\libqb\same.py` (and `--linux` for code under
   a platform's `#ifdef`): a pure move needs no program runs. Do moves in batches of about five to ten, with one
   `just quick` per batch (user, 2026-12-09). A move into a new `.cpp` is never a pure move, since the order of
   static setup and inlining may change. *Against:* what the runtime does is then held only by our suites, no

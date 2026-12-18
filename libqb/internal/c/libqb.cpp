@@ -324,7 +324,7 @@ int32 convert_unicode(int32 src_fmt, void *src_buf, int32 src_size, int32 dest_f
         dest_uint32p = (uint32 *)dest_buf;
     }
 
-    uint32 x; // scalar
+    uint32 x = 0; // scalar; set for each src_fmt the callers pass (1 and 32)
 
     while (src_size) {
 
@@ -1941,7 +1941,7 @@ uint32 func_screen(int32 y, int32 x, int32 returncol, int32 passed) {
     static uint8 chr[65536];
     static int32 x2, y2, x3, y3, i, i2, i3;
     static uint32 col, firstcol;
-    uint8 *cp;
+    uint8 *cp = NULL; // set below for fonts 8, 14 and 16; any other font returned before
 
     if (!passed)
         returncol = 0;

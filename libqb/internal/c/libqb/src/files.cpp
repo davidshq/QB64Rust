@@ -145,8 +145,9 @@ void sub_open(qbs *name, int32 type, int32 access, int32 sharing, int32 i, int64
     //  3
     //[{SHARED|LOCK READ WRITE|LOCK READ|LOCK WRITE}]{AS}[#]?[{LEN =}?]
     //  4                                                   5        6[1]
-    static int32 x;
-    static int32 g_access, g_restrictions, g_how;
+    int32 x;
+    // Set below for each type the compiler passes (1 to 5); the starting values are those of types 1 and 2.
+    int32 g_access = 3, g_restrictions = 0, g_how = 3;
 
     if (type == 0)
         type = 1;
@@ -243,7 +244,7 @@ void sub_open(qbs *name, int32 type, int32 access, int32 sharing, int32 i, int64
 
     gfs_fileno_use(i, x);
 
-    static gfs_file_struct *f;
+    gfs_file_struct *f;
     f = gfs_get_file_struct(x);
 
     f->type = type;
@@ -261,18 +262,18 @@ void sub_open(qbs *name, int32 type, int32 access, int32 sharing, int32 i, int64
     }
 
     if (type == 5) { // seek eof
-        static int64 x64;
+        int64 x64;
         x64 = gfs_lof(x);
         if (x64 > 0)
             gfs_setpos(x, x64); // not an error and not null length
     }
 
     if (type == 3) { // check if eof character, CHR$(26), is the first byte and set EOF accordingly
-        static int64 x64;
+        int64 x64;
         x64 = gfs_lof(x);
         if (x64) {
             // read first byte
-            static uint8 c;
+            uint8 c;
             auto e = gfs_read(x, -1, &c, 1);
             if (e) {
                 // if (e==-10) return -1;
@@ -297,7 +298,7 @@ void sub_open(qbs *name, int32 type, int32 access, int32 sharing, int32 i, int64
 void sub_open_gwbasic(qbs *typestr, int32 i, qbs *name, int64 record_length, int32 passed) {
     if (is_error_pending())
         return;
-    static int32 a, type;
+    int32 a, type;
     if (!typestr->len) {
         error(54);
         return;
@@ -335,8 +336,8 @@ void sub_close(int32 i2, int32 passed) {
         if (i2 < 0) { // special handle
             // determine which close procedure to call
             x = -(i2 + 1);
-            static stream_struct *st;
-            static special_handle_struct *sh;
+            stream_struct *st;
+            special_handle_struct *sh;
             sh = (special_handle_struct *)list_get(special_handles, x);
             if (!sh)
                 return;
@@ -390,7 +391,7 @@ int32 file_input_chr(int32 i) {
     // returns -1 if eof reached (error to be externally handled)
     // returns -2 for other errors (internally handled), the calling function should abort
 
-    static uint8 c;
+    uint8 c;
     auto e = gfs_read(i, -1, &c, 1);
     if (e) {
         if (e == -10)
@@ -425,7 +426,7 @@ int32 file_input_chr(int32 i) {
 void file_input_skip1310(int32 i, int32 c) {
     // assumes a character of value 13 or 10 has just been read (passed)
     // peeks next character and skips it too if it is a corresponding 13 or 10 pair
-    static int32 nextc;
+    int32 nextc;
     nextc = file_input_chr(i);
     if (nextc == -2)
         return;
@@ -484,8 +485,8 @@ uint8 sub_file_print_spaces[32];
 void sub_file_print(int32 i, qbs *str, int32 extraspace, int32 tab, int32 newline) {
     if (is_error_pending())
         return;
-    static int32 x, x2, x3, x4;
-    static int32 e;
+    int32 x;
+    int32 e;
 
     // tcp/ip?
     // note: spacing considerations such as 'extraspace' & 'tab' are ignored
@@ -498,7 +499,7 @@ void sub_file_print(int32 i, qbs *str, int32 extraspace, int32 tab, int32 newlin
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
 
     if (gfs->scrn == 1) {
@@ -538,8 +539,8 @@ void sub_file_print(int32 i, qbs *str, int32 extraspace, int32 tab, int32 newlin
     }
 
     // move column if carriage return found in content
-    static int32 stri, strl;
-    static uint8 c;
+    int32 stri, strl;
+    uint8 c;
     strl = str->len;
     for (stri = 0; stri < strl; stri++) {
         c = str->chr[stri];
@@ -552,7 +553,7 @@ void sub_file_print(int32 i, qbs *str, int32 extraspace, int32 tab, int32 newlin
     }
 
     // add extra spaces as needed
-    static int32 nspaces;
+    int32 nspaces;
     static int16 cr_lf = 13 + 10 * 256;
     nspaces = 0;
     if (extraspace) {
@@ -639,7 +640,7 @@ uint8 n_hex; // if 1, the digits are in hexadecimal and n_exp should be ignored
              //(consider revising variable name n_hex)
 
 int32 n_roundincrement() {
-    static int32 i, i2, i3;
+    int32 i;
     if (n_digits == 0)
         return 0;
     if (n_digits > (n_exp + 1)) { // numbers exist after the decimal point
@@ -656,10 +657,10 @@ int32 n_float() {
     // return value: Bit 0=successful
     // data
     static uint8 built[256];
-    static int64 value;
+    int64 value;
     uint64 uvalue;
-    static int32 i, i2, i3;
-    static uint8 *max;
+    int32 i, i2, i3;
+    uint8 *max;
     max = (uint8 *)range_float_max[0];
     n_float_value = 0;
     value = 0;
@@ -757,7 +758,7 @@ int32 n_float() {
     i = i + i2;
     built[i] = 0; // NULL terminate for sscanf
 
-    static double sscanf_fix;
+    static double sscanf_fix; // sscanf leaves it as it was when nothing parses: kept, as in QB64pe
     sscanf((char *)&built[0], "%lf", &sscanf_fix);
     n_float_value = sscanf_fix;
 
@@ -769,11 +770,11 @@ int64 n_int64_value;
 int32 n_int64() {
     // return value: Bit 0=successful
     // data
-    static int64 value;
+    int64 value;
     uint64 uvalue;
-    static int32 i, i2;
-    static uint8 *max;
-    static uint8 *neg_max;
+    int32 i, i2;
+    uint8 *max;
+    uint8 *neg_max;
     static int64 v0 = build_int64(0x80000000, 0x00000000);
     static int64 v1 = build_int64(0x7FFFFFFF, 0xFFFFFFFF);
     max = (uint8 *)range_int64_max[0];
@@ -886,10 +887,10 @@ uint64 n_uint64_value;
 int32 n_uint64() {
     // return value: Bit 0=successful
     // data
-    static int64 value;
+    int64 value;
     uint64 uvalue;
-    static int32 i, i2;
-    static uint8 *max;
+    int32 i, i2;
+    uint8 *max;
     static int64 v0 = build_uint64(0xFFFFFFFF, 0xFFFFFFFF);
     max = (uint8 *)range_uint64_max[0];
     n_uint64_value = 0;
@@ -995,12 +996,11 @@ int32 n_inputnumberfromdata(uint8 *data, ptrszint *data_offset, ptrszint data_si
     // note: when read fails the data_offset MUST be restored to its old position
 
     // data
-    static int32 i, i2;
-    static int32 step, c;
-    static int32 exponent_digits;
-    static uint8 negate_exponent;
-    static int64 exponent_value;
-    static int32 return_value;
+    int32 step, c;
+    int32 exponent_digits;
+    uint8 negate_exponent;
+    int64 exponent_value;
+    int32 return_value;
 
     return_value = 1; // overflow (default)
     step = 0;
@@ -1241,21 +1241,11 @@ int32 n_inputnumberfromfile(int32 fileno) {
     // 3=failed (no further errors)
 
     // data
-    static int32 i, i2;
-    static int32 step, c;
-    static int32 exponent_digits;
-    static uint8 negate_exponent;
-    static int64 exponent_value;
-    static int32 return_value;
-
-    // tcp/ip specific data
-    static qbs *str, *character;
-    int32 nextc, x, x2, x3, x4;
-    int32 i1;
-    int32 inspeechmarks;
-    static uint8 *ucbuf;
-    static uint32 ucbufsiz;
-    static int32 info;
+    int32 step, c;
+    int32 exponent_digits;
+    uint8 negate_exponent;
+    int64 exponent_value;
+    int32 return_value;
 
     if (fileno >= 0) {
         if (gfs_fileno_valid(fileno) != 1) {
@@ -1263,7 +1253,7 @@ int32 n_inputnumberfromfile(int32 fileno) {
             return 3;
         } // Bad file name or number
         fileno = gfs_get_fileno(fileno); // convert fileno to gfs index
-        static gfs_file_struct *gfs;
+        gfs_file_struct *gfs;
         gfs = gfs_get_file_struct(fileno);
         if (gfs->type != 3) {
             error(54);
@@ -1469,13 +1459,9 @@ void revert_input_check() {}
 void sub_file_input_string(int32 fileno, qbs *deststr) {
     if (is_error_pending())
         return;
-    static qbs *str, *character;
-    int32 c, nextc, x, x2, x3, x4;
-    int32 i, i1;
+    qbs *str, *character;
+    int32 c;
     int32 inspeechmarks;
-    static uint8 *ucbuf;
-    static uint32 ucbufsiz;
-    static int32 info;
 
     // tcp/ip?
     // note: spacing considerations are ignored
@@ -1489,7 +1475,7 @@ void sub_file_input_string(int32 fileno, qbs *deststr) {
     } // Bad file name or number
     fileno = gfs_get_fileno(fileno); // convert fileno to gfs index
 
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(fileno);
     if (gfs->type != 3) {
         error(54);
@@ -1577,7 +1563,7 @@ returnstr:
 int64 func_file_input_int64(int32 fileno) {
     if (is_error_pending())
         return 0;
-    static int32 i;
+    int32 i;
     i = n_inputnumberfromfile(fileno);
     if (i == 1) {
         error(6);
@@ -1598,7 +1584,7 @@ int64 func_file_input_int64(int32 fileno) {
 uint64 func_file_input_uint64(int32 fileno) {
     if (is_error_pending())
         return 0;
-    static int32 i;
+    int32 i;
     i = n_inputnumberfromfile(fileno);
     if (i == 1) {
         error(6);
@@ -1619,8 +1605,8 @@ uint64 func_file_input_uint64(int32 fileno) {
 void sub_read_string(uint8 *data, ptrszint *data_offset, ptrszint data_size, qbs *deststr) {
     if (is_error_pending())
         return;
-    static qbs *str, *character;
-    static int32 c, inspeechmarks;
+    qbs *str, *character;
+    int32 c, inspeechmarks;
     str = qbs_new(0, 0);
     character = qbs_new(1, 0);
     inspeechmarks = 0;
@@ -1676,10 +1662,10 @@ gotstr:
 long double func_read_float(uint8 *data, ptrszint *data_offset, ptrszint data_size, int32 typ) {
     if (is_error_pending())
         return 0;
-    static int32 i;
-    static int64 maxval, minval;
-    static int64 value;
-    static ptrszint old_data_offset;
+    int32 i;
+    int64 maxval, minval;
+    int64 value;
+    ptrszint old_data_offset;
     old_data_offset = *data_offset;
     i = n_inputnumberfromdata(data, data_offset, data_size);
 
@@ -1746,8 +1732,8 @@ overflow:
 int64 func_read_int64(uint8 *data, ptrszint *data_offset, ptrszint data_size) {
     if (is_error_pending())
         return 0;
-    static int32 i;
-    static ptrszint old_data_offset;
+    int32 i;
+    ptrszint old_data_offset;
     old_data_offset = *data_offset;
     i = n_inputnumberfromdata(data, data_offset, data_size);
     // return values:
@@ -1779,8 +1765,8 @@ overflow:
 uint64 func_read_uint64(uint8 *data, ptrszint *data_offset, ptrszint data_size) {
     if (is_error_pending())
         return 0;
-    static int32 i;
-    static ptrszint old_data_offset;
+    int32 i;
+    ptrszint old_data_offset;
     old_data_offset = *data_offset;
     i = n_inputnumberfromdata(data, data_offset, data_size);
     // return values:
@@ -1812,9 +1798,9 @@ overflow:
 long double func_file_input_float(int32 fileno, int32 typ) {
     if (is_error_pending())
         return 0;
-    static int32 i;
-    static int64 maxval, minval;
-    static int64 value;
+    int32 i;
+    int64 maxval, minval;
+    int64 value;
     i = n_inputnumberfromfile(fileno);
     if (i == 1) {
         error(6);

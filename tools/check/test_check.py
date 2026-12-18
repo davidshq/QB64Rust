@@ -386,6 +386,7 @@ class Cost(unittest.TestCase):
                 # They ask the built compiler for the toolchain, so they need `build`.
                 "libqb-unit",
                 "libqb-flags-out",
+                "libqb-uninitialized",
             },
         )
         self.assertIsNone(self.repo.planned()["slice"])
@@ -435,6 +436,7 @@ class Cost(unittest.TestCase):
                 "nextest": None,
                 "libqb-unit": None,
                 "libqb-flags-out": None,
+                "libqb-uninitialized": None,
                 "citations": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],

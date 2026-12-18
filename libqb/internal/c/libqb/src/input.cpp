@@ -49,10 +49,10 @@ int32 hexoct2uint64(qbs *h) {
     //         1 = HEX value (default if unspecified)
     //         2 = OCT value
     //         3 = BIN value
-    static int32 i, i2;
-    static uint64 result;
+    int32 i, i2;
+    uint64 result;
     result = 0;
-    static int32 type;
+    int32 type;
     type = 0;
     hexoct2uint64_value = 0;
     if (!h->len)
@@ -160,30 +160,30 @@ void qbs_input(int32 numvariables, uint8 newline) {
         return;
     int32 i, i2, i3, i4, i5, i6, chr;
 
-    static int32 autodisplay_backup;
+    int32 autodisplay_backup;
     autodisplay_backup = autodisplay;
     autodisplay = 1;
 
-    static int32 source_backup;
+    int32 source_backup;
     source_backup = func__source();
     sub__source(func__dest());
 
     // duplicate dest image so any changes can be reverted
-    static int32 dest_image, dest_image_temp, dest_image_holding_cursor;
+    int32 dest_image, dest_image_temp, dest_image_holding_cursor;
     dest_image = func__copyimage(func__dest(), NULL, NULL);
     if (dest_image == -1)
         error(516); // out of memory
     dest_image_temp = func__copyimage(func__dest(), NULL, NULL);
     if (dest_image_temp == -1)
         error(517); // out of memory
-    static int32 dest_image_cursor_x, dest_image_cursor_y;
+    int32 dest_image_cursor_x, dest_image_cursor_y;
     dest_image_cursor_x = write_page->cursor_x;
     dest_image_cursor_y = write_page->cursor_y;
     dest_image_holding_cursor = write_page->holding_cursor;
 
     uint32 qbs_tmp_base = qbs_tmp_list_nexti;
 
-    static int32 lineinput;
+    int32 lineinput;
     lineinput = 0;
     if (qbs_input_variabletypes[1] & ISSTRING) {
         if (qbs_input_variabletypes[1] & 512) {
@@ -577,10 +577,10 @@ qbs_input_sep_arg_done:
     // check ISFLOAT type?
     //[-]9999[.]9999[E/D][+/-]99999
     if (qbs_input_variabletypes[argn] & ISFLOAT) {
-        static int32 digits_before_point;
-        static int32 digits_after_point;
-        static int32 zeros_after_point;
-        static int32 neg_power;
+        int32 digits_before_point;
+        int32 digits_after_point;
+        int32 zeros_after_point;
+        int32 neg_power;
         digits_before_point = 0;
         digits_after_point = 0;
         neg_power = 0;
@@ -620,7 +620,7 @@ qbs_input_sep_arg_done:
             // nb. because VC6 didn't support...
             // error C2520: conversion from uint64 to double not implemented, use signed int64
             // I've implemented a work-around so correct values will be returned
-            static int64 transfer;
+            int64 transfer;
             transfer = 0x7FFFFFFF;
             transfer <<= 32;
             transfer |= 0xFFFFFFFF;
@@ -979,7 +979,7 @@ qbs_input_sep_arg_done:
             c->chr[0] = 0;
             qbs_set(qbs_input_arguements[argn], qbs_add(qbs_input_arguements[argn], c));
 
-            static double sscanf_fix;
+            static double sscanf_fix; // sscanf leaves it as it was when nothing parses: kept, as in QB64pe
             sscanf((char *)qbs_input_arguements[argn]->chr, "%lf", &sscanf_fix);
             *(long double *)qbs_input_variableoffsets[argn] = sscanf_fix;
         }
@@ -997,7 +997,7 @@ typechecked:;
 
 qbs_input_invalidinput:
 
-    static int32 showing_cursor;
+    int32 showing_cursor;
     showing_cursor = 0;
 
 qbs_input_wait_for_key:
@@ -1011,8 +1011,7 @@ qbs_input_wait_for_key:
         }
         if (i != showing_cursor) {
             showing_cursor ^= 1;
-            static int32 x, y, x2, y2, fx, fy, alpha, cw;
-            static uint32 c;
+            int32 x, y, x2, y2, fx, fy, alpha, cw;
             alpha = write_page->alpha_disabled;
             write_page->alpha_disabled = 1;
             fy = fontheight[write_page->font];
@@ -1091,8 +1090,7 @@ qbs_input_wait_for_key:
     if (!write_page->text) {
         if (showing_cursor) {
             showing_cursor = 0;
-            static int32 x, y, x2, y2, fx, fy, cw, alpha;
-            static uint32 c;
+            int32 x, y, x2, y2, fx, fy, cw, alpha;
             alpha = write_page->alpha_disabled;
             write_page->alpha_disabled = 1;
             fy = fontheight[write_page->font];

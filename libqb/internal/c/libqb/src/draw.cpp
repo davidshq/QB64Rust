@@ -34,8 +34,8 @@ int32 draw_num_invalid;
 int32 draw_num_undefined;
 
 double draw_num() {
-    static int32 c, dp, vptr, x, offset;
-    static double d, dp_mult, sgn;
+    int32 c, dp, vptr, offset;
+    double d, dp_mult = 0, sgn; // dp_mult is read only once dp is set, which sets it
 
     draw_num_invalid = 0;
     draw_num_undefined = 1;
@@ -228,16 +228,17 @@ void sub_draw(qbs *s) {
         DRAW "X"+ VARPTR$(commandstring$)
     */
 
-    static double r, ir, vx, vy, hx, hy, ex, ey, fx, fy, xx, yy, px, py, px2, py2, d, d2, sin_ta, cos_ta;
-    static int64 c64, c64b, c64c;
-    static uint32 col;
-    static int32 x, c, prefix_b, prefix_n, offset;
+    // r is 1 for a mode below 14 that has no ratio of its own; no page has one (modes 3 to 6 do not exist).
+    double r = 1, ir, vx, vy, hx, hy, ex, ey, fx, fy, xx, yy, px, py, px2, py2, d, sin_ta, cos_ta;
+    int64 c64, c64c;
+    uint32 col;
+    int32 x, c, prefix_b, prefix_n, offset;
     static uint8 *stack_s[8192];
     static uint16 stack_len[8192];
     static uint16 stack_i[8192];
-    static int32 stacksize;
-    static double draw_ta;
-    static double draw_scale;
+    int32 stacksize;
+    double draw_ta;
+    double draw_scale;
 
     if (write_page->text) {
         error(5);

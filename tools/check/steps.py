@@ -408,6 +408,17 @@ STEPS: tuple[Step, ...] = (
         needs=("build",),
         external=("toolchain",),
     ),
+    # libqb's own sources compiled with clang's warnings for a variable read before it is set, as errors
+    # (OpenSpec change libqb-static-locals, design D4). About 12 s on the host; the compiler only names the
+    # toolchain, and same.py gives each unit's flags.
+    Step(
+        "libqb-uninitialized",
+        QUICK,
+        ("python", "tools/libqb/uninitialized.py", "--qb64", EXE),
+        BUILT + LIBQB + ("tools/libqb/uninitialized.py", "tools/libqb/same.py"),
+        needs=("build",),
+        external=("toolchain",),
+    ),
     # Ruff's lint and format check of the repository's Python, at a pinned version, so that a new release with new
     # default rules does not fail a run by itself. `uvx` fetches that version once and keeps it in uv's cache.
     Step(

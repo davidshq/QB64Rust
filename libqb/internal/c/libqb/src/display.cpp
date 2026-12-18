@@ -53,16 +53,14 @@ void swap_paldata_BGRA_with_RGBA();
 void display() {
 
     // general variables
-    static int32 i, i2, i3, i4;
-    static uint8 c, c2, c3, c4;
-    static int32 x, x2, x3, x4;
-    static int32 y, y2, y3, y4;
-    static int32 z, z2, z3, z4;
-    static float f, f2, f3, f4;
-    static uint8 *cp, *cp2, *cp3, *cp4;
+    int32 i, i2, i3;
+    uint8 c, c2, c3 = 0; // c3 is read only with H3C0_blink_enable, which sets it
+    int32 x, x2, x3;
+    int32 y, y2, y3;
+    int32 z, z2;
     uint32 *pixel;
 
-    static uint8 BGRA_to_RGBA; // set to 1 to invert the output to RGBA
+    uint8 BGRA_to_RGBA; // set to 1 to invert the output to RGBA
     BGRA_to_RGBA = 0;          // default is 0 but 1 is fun
 
     if (lock_display == 1) {
@@ -78,10 +76,10 @@ void display() {
     if (lock_display == 0) {
 
         // Identify which display_frame to build
-        static int32 frame_i;
+        int32 frame_i;
         frame_i = -1;
         // use LOWEST order ready frame
-        static int64 lowest_order;
+        int64 lowest_order;
         lowest_order = display_frame_order_next;
         for (i = 0; i <= 2; i++) {
             if (display_frame[i].order < lowest_order && display_frame[i].state == DISPLAY_FRAME_STATE__READY) {
@@ -121,7 +119,7 @@ void display() {
             y *= 2;
         }
 
-        static int32 mode_square, mode_stretch;
+        int32 mode_square, mode_stretch;
 
         // find best fullscreen mode(s) (eg. square/"1:1", stretched)
         mode_square = -1;
@@ -145,22 +143,22 @@ void display() {
 
             static int32 show_flashing_last = 0;
             static int32 show_cursor_last = 0;
-            static int32 check_last;
-            static uint8 *cp, *cp2, *cp_last;
-            static uint32 *lp;
-            static int32 cx, cy;
+            int32 check_last;
+            uint8 *cp, *cp2 = NULL, *cp_last; // cp2: a text page's font is 32 or more, or 8, 9, 14, 15, 16 or 17
+            uint32 *lp;
+            int32 cx, cy;
             static int32 cx_last = -1, cy_last = -1;
-            static int32 show_cursor;
-            static int32 show_flashing;
-            static uint8 chr, col, chr_last, col_last;
-            static int32 qbg_y_offset;
+            int32 show_cursor;
+            int32 show_flashing;
+            uint8 chr, col, chr_last, col_last;
+            int32 qbg_y_offset;
 
-            static int32 f, f_pitch, f_width, f_height; // font info
+            int32 f, f_pitch, f_width, f_height; // font info
             f = display_page->font;
             f_width = fontwidth[f];
             f_height = fontheight[f];
 
-            static int32 content_changed;
+            int32 content_changed;
 
             check_last = screen_last_valid; // If set, modify the previous pixelbuffer's contents
             content_changed = 0;
@@ -241,7 +239,7 @@ void display() {
 
             // ################################ Setup new frame ################################
             {
-                static int32 new_size_bytes;
+                int32 new_size_bytes;
                 new_size_bytes = x_monitor * y_monitor * 4;
                 if (new_size_bytes > display_frame[frame_i].bytes) {
                     free(display_frame[frame_i].bgra);
@@ -259,7 +257,7 @@ void display() {
             if (check_last) {
                 // find the most recently published page to compare with
                 //(the most recent READY or DISPLAYING page)
-                static int64 highest_order;
+                int64 highest_order;
                 highest_order = 0;
                 i2 = -1;
                 for (i3 = 0; i3 <= 2; i3++) {
@@ -333,14 +331,14 @@ void display() {
 
                     if (f >= 32) { // custom font
 
-                        static uint32 chr_utf32;
+                        uint32 chr_utf32;
                         chr_utf32 = codepage437_to_unicode16[chr];
 
                         static uint8 *rt_data_last = NULL;
-                        static int32 render_option;
-                        static int32 ok;
-                        static uint8 *rt_data;
-                        static int32 rt_w, rt_h;
+                        int32 render_option;
+                        int32 ok;
+                        uint8 *rt_data = NULL; // freed by the next call, and stub_font.cpp does not set it
+                        int32 rt_w, rt_h;
                         render_option = 1;
                         if (rt_data_last)
                             free(rt_data_last);
@@ -405,11 +403,11 @@ void display() {
 
                     // draw cursor
                     if (display_page->cursor_show && show_cursor && (cx == x) && (cy == y)) {
-                        static int32 v1, v2;
-                        static uint8 from_bottom; // bottom is the 2nd bottom scanline in width ?x25
-                        static uint8 half_cursor; // if set, overrides all following values
-                        static uint8 size;        // if 0, no cursor is drawn, if 255, from begin to bottom
-                        static uint8 begin;       // only relevant if from_bottom was not specified
+                        int32 v1, v2;
+                        uint8 from_bottom; // bottom is the 2nd bottom scanline in width ?x25
+                        uint8 half_cursor; // if set, overrides all following values
+                        uint8 size;        // if 0, no cursor is drawn, if 255, from begin to bottom
+                        uint8 begin;       // only relevant if from_bottom was not specified
                         v1 = display_page->cursor_firstvalue;
                         v2 = display_page->cursor_lastvalue;
                         from_bottom = 0;
@@ -488,7 +486,7 @@ void display() {
                         begin = 2;
                         size = 255;
                     cursor_created:
-                        static int32 cw, ch;
+                        int32 cw, ch;
                         cw = fontwidth[display_page->font];
                         ch = fontheight[display_page->font];
                         if (half_cursor) {
@@ -582,7 +580,7 @@ void display() {
             if (!BGRA_to_RGBA) {
                 // find the most recently published page to compare with
                 //(the most recent READY or DISPLAYING page)
-                static int64 highest_order;
+                int64 highest_order;
                 highest_order = 0;
                 i2 = -1;
                 for (i3 = 0; i3 <= 2; i3++) {
@@ -640,7 +638,7 @@ void display() {
 
             // ################################ Setup new frame ################################
             {
-                static int32 new_size_bytes;
+                int32 new_size_bytes;
                 new_size_bytes = x_monitor * y_monitor * 4;
                 if (new_size_bytes > display_frame[frame_i].bytes) {
                     free(display_frame[frame_i].bgra);
@@ -654,12 +652,12 @@ void display() {
             if (!BGRA_to_RGBA) {
                 memcpy(display_frame[frame_i].bgra, display_page->offset, display_frame[frame_i].w * display_frame[frame_i].h * 4);
             } else {
-                static uint32 col;
-                static uint32 *src_pos;
-                static uint32 *dst_pos;
+                uint32 col;
+                uint32 *src_pos;
+                uint32 *dst_pos;
                 src_pos = (uint32 *)pixeldata;
                 dst_pos = display_frame[frame_i].bgra;
-                static int32 pixels;
+                int32 pixels;
                 pixels = display_frame[frame_i].w * display_frame[frame_i].h;
                 if (pixels > 0) {
                     while (pixels--) {
@@ -717,7 +715,7 @@ void display() {
 
         // ################################ Setup new frame ################################
         {
-            static int32 new_size_bytes;
+            int32 new_size_bytes;
             new_size_bytes = x_monitor * y_monitor * 4;
             if (new_size_bytes > display_frame[frame_i].bytes) {
                 free(display_frame[frame_i].bgra);
@@ -735,9 +733,8 @@ void display() {
 
         if (BGRA_to_RGBA)
             swap_paldata_BGRA_with_RGBA();
-        static uint8 *cp;
-        static uint32 *lp2;
-        static uint32 c;
+        uint8 *cp;
+        uint32 *lp2;
         cp = pixeldata;
         lp2 = display_surface_offset;
         x2 = display_page->width;

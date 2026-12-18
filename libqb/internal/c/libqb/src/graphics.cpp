@@ -227,7 +227,7 @@ void sub__depthbuffer(int32_t options, int32_t dst, int32_t passed) {
         return;
     }
 
-    int32_t new_mode;
+    int32_t new_mode = DEPTHBUFFER_MODE__ON; // options is 1 to 3 here: the statement has four forms, and 4 returned
     if (options == 1) {
         new_mode = DEPTHBUFFER_MODE__ON;
     }

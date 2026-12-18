@@ -33,8 +33,8 @@ void *byte_element(uint64 offset, int32 length, byte_element_struct *info); // l
 void sub_get(int32 i, int64 offset, void *element, int32 passed) {
     if (is_error_pending())
         return;
-    static byte_element_struct *ele;
-    static int32 x, x2;
+    byte_element_struct *ele;
+    int32 x, x2;
 
     if (i < 0) { // special handle?
         stream_struct *st;
@@ -92,7 +92,7 @@ void sub_get(int32 i, int64 offset, void *element, int32 passed) {
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (gfs->type > 2) {
         error(54);
@@ -132,7 +132,7 @@ void sub_get(int32 i, int64 offset, void *element, int32 passed) {
         }
     }
 
-    static int32 e;
+    int32 e;
 
     e = gfs_read(i, offset, (uint8 *)ele->offset, ele->length);
     if (e) {
@@ -180,7 +180,7 @@ void sub_get(int32 i, int64 offset, void *element, int32 passed) {
 void sub_get2(int32 i, int64 offset, qbs *str, int32 passed) {
     if (is_error_pending())
         return;
-    static int32 x, x2, x3, x4;
+    int32 x;
 
     if (i < 0) {          // special handle?
         if (str->fixed) { // following method is only for variable length strings
@@ -189,9 +189,9 @@ void sub_get2(int32 i, int64 offset, qbs *str, int32 passed) {
             return;
         }
         x = -(i + 1);
-        static stream_struct *st;
-        static qbs *tqbs;
-        static special_handle_struct *sh;
+        stream_struct *st;
+        qbs *tqbs;
+        special_handle_struct *sh;
         sh = (special_handle_struct *)list_get(special_handles, x);
         if (!sh) {
             error(52);
@@ -239,7 +239,7 @@ void sub_get2(int32 i, int64 offset, qbs *str, int32 passed) {
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (gfs->type > 2) {
         error(54);
@@ -272,10 +272,10 @@ void sub_get2(int32 i, int64 offset, qbs *str, int32 passed) {
         offset = -1;
     }
 
-    static int32 e;
+    int32 e;
 
-    static uint8 *data;
-    static uint64 l, bytes;
+    uint8 *data;
+    uint64 l, bytes;
     data = (uint8 *)malloc(gfs->record_length);
     e = gfs_read(i, offset, data, gfs->record_length); // read the whole record (including header & data)
     if (e) {
@@ -363,19 +363,19 @@ void sub_get2(int32 i, int64 offset, qbs *str, int32 passed) {
 void sub_put(int32 i, int64 offset, void *element, int32 passed) {
     if (is_error_pending())
         return;
-    static byte_element_struct *ele;
-    static int32 x, x2;
+    byte_element_struct *ele;
+    int32 x;
 
     if (i < 0) { // special handle?
         x = -(i + 1);
-        static special_handle_struct *sh;
+        special_handle_struct *sh;
         sh = (special_handle_struct *)list_get(special_handles, x);
         if (!sh) {
             error(52);
             return;
         }
 
-        static stream_struct *st;
+        stream_struct *st;
 
         switch (sh->type) {
         case special_handle_type::Stream:
@@ -397,7 +397,7 @@ void sub_put(int32 i, int64 offset, void *element, int32 passed) {
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (gfs->type > 2) {
         error(54);
@@ -437,7 +437,7 @@ void sub_put(int32 i, int64 offset, void *element, int32 passed) {
         }
     }
 
-    static int32 e;
+    int32 e;
 
     e = gfs_write(i, offset, (uint8 *)ele->offset, ele->length);
     if (e) {
@@ -481,9 +481,8 @@ void sub_put(int32 i, int64 offset, void *element, int32 passed) {
 void sub_put2(int32 i, int64 offset, void *element, int32 passed) {
     if (is_error_pending())
         return;
-    static byte_element_struct *ele;
-    static int32 x;
-    static uint8 *data;
+    byte_element_struct *ele;
+    uint8 *data;
 
     if (i < 0) {                             // special handle?
         sub_put(i, offset, element, passed); //(use standard put call)
@@ -495,7 +494,7 @@ void sub_put2(int32 i, int64 offset, void *element, int32 passed) {
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (gfs->type > 2) {
         error(54);
@@ -512,8 +511,8 @@ void sub_put2(int32 i, int64 offset, void *element, int32 passed) {
     }
 
     // RANDOM
-    static uint64 l;
-    static int64 lmask;
+    uint64 l;
+    int64 lmask;
     lmask = -1;
     lmask >>= 16;
     ele = (byte_element_struct *)element;

@@ -66,7 +66,7 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
     } else {
         i = write_page_index;
     }
-    static img_struct *im;
+    img_struct *im;
     im = &img[i];
     if (!text->len)
         goto printstring_exit;
@@ -93,7 +93,7 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
         im->y = y;
     }
     // Adjust co-ordinates for viewport?
-    static int32 x2, y2;
+    int32 x2, y2;
     if (im->clipping_or_scaling) {
         if (im->clipping_or_scaling == 2) {
             x2 = qbr_float_to_long(im->x * im->scaling_x + im->scaling_offset_x) + im->view_offset_x;
@@ -110,9 +110,9 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
     if (!text->len)
         goto printstring_exit;
 
-    static uint32 w, h, z, z2, z3, a, a2, a3, color, background_color, f;
-    static uint32 *lp;
-    static uint8 *cp;
+    uint32 w, h, z, z2, z3, a, a2, color, background_color, f;
+    uint8 *cp;
+    cp = NULL; // a graphics image's built-in font is 8, 14 or 16, each of which sets it below
 
     color = im->color;
     background_color = im->background_color;
@@ -135,9 +135,9 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
         if ((im->bytes_per_pixel == 1) || ((im->bytes_per_pixel == 4) && (im->alpha_disabled)) || (fontflags[f] & FONT_LOAD_DONTBLEND)) {
 
             // render character
-            static int32 ok;
-            static uint8 *rt_data;
-            static int32 rt_w, rt_h;
+            int32 ok;
+            uint8 *rt_data;
+            int32 rt_w, rt_h;
             if (qb64rust_strings_utf8)
                 ok = FontRenderTextUTF32(font[f], chars.data(), (int32_t)chars.size(), 1, &rt_data, &rt_w, &rt_h);
             else
@@ -192,9 +192,9 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
         z2 = background_color & 0xFFFFFF;
 
         // render character
-        static int32 ok;
-        static uint8 *rt_data;
-        static int32 rt_w, rt_h;
+        int32 ok;
+        uint8 *rt_data;
+        int32 rt_w, rt_h;
         if (qb64rust_strings_utf8)
             ok = FontRenderTextUTF32(font[f], chars.data(), (int32_t)chars.size(), 0, &rt_data, &rt_w, &rt_h);
         else
@@ -208,7 +208,7 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
         switch (im->print_mode) {
         case 3:
 
-            static float r1, g1, b1, alpha1, r2, g2, b2, alpha2;
+            float r1, g1, b1, alpha1, r2, g2, b2, alpha2;
             alpha1 = (color >> 24) & 255;
             r1 = (color >> 16) & 255;
             g1 = (color >> 8) & 255;
@@ -217,18 +217,18 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
             r2 = (background_color >> 16) & 255;
             g2 = (background_color >> 8) & 255;
             b2 = background_color & 255;
-            static float dr, dg, db, da;
+            float dr, dg, db, da;
 
             dr = r2 - r1;
             dg = g2 - g1;
             db = b2 - b1;
             da = alpha2 - alpha1;
-            static float cw; // color weight multiplier, avoids seeing black when transitioning from RGBA(?,?,?,255) to RGBA(0,0,0,0)
+            float cw; // color weight multiplier, avoids seeing black when transitioning from RGBA(?,?,?,255) to RGBA(0,0,0,0)
             if (alpha1)
                 cw = alpha2 / alpha1;
             else
                 cw = 100000;
-            static float d;
+            float d;
 
             for (y2 = 0; y2 < h; y2++) {
                 cp = rt_data + y2 * w;
@@ -237,7 +237,7 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
                     d = *cp++;
                     d = 255 - d;
                     d /= 255.0;
-                    static float r3, g3, b3, alpha3;
+                    float r3, g3, b3, alpha3;
                     alpha3 = alpha1 + da * d;
                     d *= cw;
                     if (d > 1.0)
@@ -245,7 +245,7 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
                     r3 = r1 + dr * d;
                     g3 = g1 + dg * d;
                     b3 = b1 + db * d;
-                    static int32 r4, g4, b4, alpha4;
+                    int32 r4, g4, b4, alpha4;
                     r4 = qbr_float_to_long(r3);
                     g4 = qbr_float_to_long(g3);
                     b4 = qbr_float_to_long(b3);
@@ -282,7 +282,7 @@ void sub__printstring(float x, float y, qbs *text, int32 i, int32 passed) {
     } // custom font
 
     // default fonts
-    static int32 character, character_c;
+    int32 character, character_c;
     for (character_c = 0; character_c < (qb64rust_strings_utf8 ? (int32)chars.size() : text->len); character_c++) {
         character = qb64rust_strings_utf8 ? qb64rust_cp437_of(chars[character_c]) : text->chr[character_c];
         if (im->font == 8)
@@ -504,7 +504,7 @@ got_font_index:
 void sub__font(int32 f, int32 i, int32 passed) {
     //_FONT "?[,?]"
     int32 i2 = 0; // no need for a static variable here, when we just init it to zero before ever using it.
-    static img_struct *im;
+    img_struct *im;
     if (is_error_pending())
         return;
     if (passed & 1) {
@@ -594,7 +594,7 @@ void sub__font(int32 f, int32 i, int32 passed) {
 }
 
 int32 func__fontwidth(int32 f, int32 passed) {
-    static int32 i2;
+    int32 i2;
     if (is_error_pending())
         return 0;
     if (passed) {
@@ -621,7 +621,7 @@ int32 func__fontwidth(int32 f, int32 passed) {
 }
 
 int32 func__fontheight(int32 f, int32 passed) {
-    static int32 i2;
+    int32 i2;
     if (is_error_pending())
         return 0;
     if (passed) {
@@ -674,7 +674,7 @@ int32 func__font(int32 i, int32 passed) {
 void sub__freefont(int32 f) {
     if (is_error_pending())
         return;
-    static int32 i, i2;
+    int32 i, i2;
     // validate f (cannot remove QBASIC built in fonts!)
     i2 = 0;
     if (f >= 32 && f <= lastfont) {

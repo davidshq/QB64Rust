@@ -69,10 +69,9 @@ static void print_pset(int32 x, int32 y, uint32 col) {
 }
 
 void printchr(int32 character) {
-    static uint32 x, x2, y, y2, w, h, z, z2, z3, a, a2, a3, color, background_color, f;
-    static uint32 *lp;
-    static uint8 *cp;
-    static img_struct *im;
+    uint32 x, x2, y, y2, w, h, z, z2, z3, a, a2, color, background_color, f;
+    uint8 *cp = NULL; // a graphics image's built-in font is 8, 14 or 16, each of which sets it below
+    img_struct *im;
 
     im = write_page;
     color = im->color;
@@ -107,9 +106,9 @@ void printchr(int32 character) {
         if ((im->bytes_per_pixel == 1) || ((im->bytes_per_pixel == 4) && (im->alpha_disabled)) || (fontflags[f] & FONT_LOAD_DONTBLEND)) {
 
             // render character
-            static int32 ok;
-            static uint8 *rt_data;
-            static int32 rt_w, rt_h;
+            int32 ok;
+            uint8 *rt_data;
+            int32 rt_w, rt_h;
             if (qb64rust_strings_utf8) {
                 char32_t cp32 = qb64rust_font_code(character);
                 ok = FontRenderTextUTF32(font[f], &cp32, 1, 1, &rt_data, &rt_w, &rt_h);
@@ -165,9 +164,9 @@ void printchr(int32 character) {
         z2 = background_color & 0xFFFFFF;
 
         // render character
-        static int32 ok;
-        static uint8 *rt_data;
-        static int32 rt_w, rt_h;
+        int32 ok;
+        uint8 *rt_data;
+        int32 rt_w, rt_h;
         if (qb64rust_strings_utf8) {
             char32_t cp32 = qb64rust_font_code(character);
             ok = FontRenderTextUTF32(font[f], &cp32, 1, 0, &rt_data, &rt_w, &rt_h);
@@ -181,7 +180,7 @@ void printchr(int32 character) {
         switch (im->print_mode) {
         case 3:
 
-            static float r1, g1, b1, alpha1, r2, g2, b2, alpha2;
+            float r1, g1, b1, alpha1, r2, g2, b2, alpha2;
             alpha1 = (color >> 24) & 255;
             r1 = (color >> 16) & 255;
             g1 = (color >> 8) & 255;
@@ -190,17 +189,17 @@ void printchr(int32 character) {
             r2 = (background_color >> 16) & 255;
             g2 = (background_color >> 8) & 255;
             b2 = background_color & 255;
-            static float dr, dg, db, da;
+            float dr, dg, db, da;
             dr = r2 - r1;
             dg = g2 - g1;
             db = b2 - b1;
             da = alpha2 - alpha1;
-            static float cw; // color weight multiplier, avoids seeing black when transitioning from RGBA(?,?,?,255) to RGBA(0,0,0,0)
+            float cw; // color weight multiplier, avoids seeing black when transitioning from RGBA(?,?,?,255) to RGBA(0,0,0,0)
             if (alpha1)
                 cw = alpha2 / alpha1;
             else
                 cw = 100000;
-            static float d;
+            float d;
 
             for (y2 = 0; y2 < h; y2++) {
                 cp = rt_data + y2 * w;
@@ -209,7 +208,7 @@ void printchr(int32 character) {
                     d = *cp++;
                     d = 255 - d;
                     d /= 255.0;
-                    static float r3, g3, b3, alpha3;
+                    float r3, g3, b3, alpha3;
                     alpha3 = alpha1 + da * d;
                     d *= cw;
                     if (d > 1.0)
@@ -217,7 +216,7 @@ void printchr(int32 character) {
                     r3 = r1 + dr * d;
                     g3 = g1 + dg * d;
                     b3 = b1 + db * d;
-                    static int32 r4, g4, b4, alpha4;
+                    int32 r4, g4, b4, alpha4;
                     r4 = qbr_float_to_long(r3);
                     g4 = qbr_float_to_long(g3);
                     b4 = qbr_float_to_long(b3);
@@ -324,9 +323,9 @@ int32_t chrwidth(uint32_t character) {
 }
 
 void newline() {
-    static uint32 *lp;
-    static uint16 *sp;
-    static int32 z, z2;
+    uint32 *lp;
+    uint16 *sp;
+    int32 z, z2;
 
     // move cursor to new line
     write_page->cursor_y++;
@@ -387,7 +386,7 @@ void newline() {
 } // newline
 
 void makefit(qbs *text) {
-    static int32 w, x, x2, x3;
+    int32 w, x;
     if (write_page->holding_cursor)
         return;
     if (write_page->cursor_x != 1) { // if already at left-most, nothing more can be done
@@ -432,7 +431,7 @@ static int32 qb64rust_console_pos() {
 #endif
 
 void tab() {
-    static int32 x, x2, w;
+    int32 x, x2, w;
 
     // tab() on a held-cursor only sets the cursor to the left hand position of the next line
     if (write_page->holding_cursor) {
@@ -564,9 +563,9 @@ int32 func__controlchr() {
 void qbs_print(qbs *str, int32_t finish_on_new_line) {
     if (is_error_pending())
         return;
-    int32 i, i2, entered_new_line, x, x2, y, y2, z, z2, w;
+    int32 i, i2, entered_new_line, x, x2, y, y2, z, z2, w = 0; // w is set and read only for a font of varying width
     entered_new_line = 0;
-    static uint32 character;
+    uint32 character;
 
     if (write_page->console) {
 #ifdef QB64_WINDOWS
@@ -868,8 +867,8 @@ void qbg_sub_window(float x1, float y1, float x2, float y2, int32_t passed) {
     //(passed&2)->SCREEN
     if (is_error_pending())
         return;
-    static float i;
-    static float old_x, old_y;
+    float i;
+    float old_x, old_y;
 
     if (write_page->text)
         goto qbg_sub_window_error;
@@ -994,7 +993,7 @@ void qbg_sub_view_print(int32_t topline, int32_t bottomline, int32_t passed) {
     if (is_error_pending())
         return;
 
-    static int32 maxrows;
+    int32 maxrows;
     maxrows = write_page->height;
     if (!write_page->text)
         maxrows /= fontheight[write_page->font];
@@ -1115,7 +1114,7 @@ void qbg_sub_view(int32 x1, int32 y1, int32 x2, int32 y2, int32 fillcolor, int32
     }
 
     if (passed & 8) { // bordercolor
-        static int32 bx, by;
+        int32 bx, by;
         by = write_page->view_y1 - 1;
         if ((by >= 0) && (by < write_page->height)) {
             for (bx = write_page->view_x1 - 1; bx <= write_page->view_x2; bx++) {
@@ -1159,7 +1158,7 @@ error:
 void qbg_sub_locate(int32 row, int32 column, int32 cursor, int32 start, int32 stop, int32 passed);
 
 void sub_clsDest(int32_t method, uint32_t use_color, int32_t dest, int32_t passed) {
-    int32 tempDest;
+    int32 tempDest = 0; // set and read only when passed & 4
     if (passed & 4) {
         tempDest = func__dest(); // get the old dest
         sub__dest(dest);         // set the new dest
@@ -1175,9 +1174,9 @@ void sub_clsDest(int32_t method, uint32_t use_color, int32_t dest, int32_t passe
 void sub_cls(int32_t method, uint32_t use_color, int32_t passed) {
     if (is_error_pending())
         return;
-    static int32 characters, i;
-    static uint16 *sp;
-    static uint16 clearvalue;
+    int32 characters, i;
+    uint16 *sp;
+    uint16 clearvalue = 0; // set and read only on a text page
 
     if (write_page->console) {
 #ifdef QB64_WINDOWS
@@ -1376,7 +1375,7 @@ error:
 }
 
 void qbg_sub_locate(int32 row, int32 column, int32 cursor, int32 start, int32 stop, int32 passed) {
-    static int32 h, w, i;
+    int32 h, w, i;
     if (is_error_pending())
         return;
 

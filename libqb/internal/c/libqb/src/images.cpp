@@ -100,7 +100,7 @@ img_struct *display_page = NULL;
 uint32 *display_surface_offset = 0;
 
 void restorepalette(img_struct *im) {
-    static uint32 *pal;
+    uint32 *pal;
     if (im->bytes_per_pixel == 4)
         return;
     pal = im->pal;
@@ -191,9 +191,9 @@ void restorepalette(img_struct *im) {
 } // restorepalette
 
 void pset(int32 x, int32 y, uint32 col) {
-    static uint8 *cp;
-    static uint32 *o32;
-    static uint32 destcol;
+    uint8 *cp;
+    uint32 *o32;
+    uint32 destcol;
     if (write_page->bytes_per_pixel == 1) {
         write_page->offset[y * write_page->width + x] = col & write_page->mask;
         return;
@@ -233,7 +233,7 @@ void pset(int32 x, int32 y, uint32 col) {
 
 // returns an index to free img structure
 uint32 newimg() {
-    static int32 i;
+    int32 i;
     if (lastfimg != -1) {
         i = fimg[lastfimg--];
         goto gotindex;
@@ -279,8 +279,8 @@ int32 freeimg(uint32 i) {
 }
 
 void imgrevert(int32 i) {
-    static int32 bpp;
-    static img_struct *im;
+    int32 bpp;
+    img_struct *im;
 
     im = &img[i];
     bpp = im->compatible_mode;
@@ -394,8 +394,8 @@ void imgrevert(int32 i) {
     if (bpp) { // graphics
         memset(im->offset, 0, im->width * im->height * im->bytes_per_pixel);
     } else { // text
-        static int32 i2, i3;
-        static uint16 *sp;
+        int32 i2, i3;
+        uint16 *sp;
         i3 = im->width * im->height;
         sp = (uint16 *)im->offset;
         for (i2 = 0; i2 < i3; i2++) {
@@ -406,8 +406,8 @@ void imgrevert(int32 i) {
 } // imgrevert
 
 int32 imgframe(uint8 *o, int32 x, int32 y, int32 bpp) {
-    static int32 i;
-    static img_struct *im;
+    int32 i;
+    img_struct *im;
     if (x <= 0 || y <= 0)
         return 0;
     i = newimg();
@@ -533,10 +533,9 @@ int32 imgframe(uint8 *o, int32 x, int32 y, int32 bpp) {
 }
 
 int32 imgnew(int32 x, int32 y, int32 bpp) {
-    static int32 i, i2, i3;
-    static img_struct *im;
-    static uint16 *sp;
-    static uint32 *lp;
+    int32 i, i2, i3;
+    img_struct *im;
+    uint16 *sp;
     i = imgframe(NULL, x, y, bpp);
     if (!i)
         return 0;
@@ -576,11 +575,11 @@ int32 imgnew(int32 x, int32 y, int32 bpp) {
 void sub__font(int32 f, int32 i, int32 passed); // forward def
 
 void flush_old_hardware_commands() {
-    static int32 old_command;
-    static int32 command_to_remove;
-    static hardware_graphics_command_struct *last_rendered_hgc;
-    static hardware_graphics_command_struct *old_hgc;
-    static hardware_graphics_command_struct *next_hgc;
+    int32 old_command;
+    int32 command_to_remove;
+    hardware_graphics_command_struct *last_rendered_hgc;
+    hardware_graphics_command_struct *old_hgc;
+    hardware_graphics_command_struct *next_hgc;
 
     if (next_hardware_command_to_remove && last_hardware_command_rendered) {
 
@@ -600,7 +599,7 @@ void flush_old_hardware_commands() {
         command_to_remove = old_command;
 
         if (old_hgc->command == HARDWARE_GRAPHICS_COMMAND__FREEIMAGE_REQUEST) {
-            static hardware_img_struct *himg;
+            hardware_img_struct *himg;
             himg = (hardware_img_struct *)list_get(hardware_img_handles, old_hgc->src_img);
             // add command to free image
             // create new command handle & structure

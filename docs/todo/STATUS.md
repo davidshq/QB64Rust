@@ -57,6 +57,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   network code and `INPUT`. Nine link into every program: images, fonts, the image functions, the display,
   drawing, file `GET` and `PUT`, text output, files and `SCREEN`. Only `screen-capture.cpp`, with
   `_SCREENCLICK` and `_SCREENPRINT`, stays in `libqb-cpp\` (`TODO.md`).
+- **libqb's `static` working variables: the OpenSpec change `libqb-static-locals`**, archived
+  2026-12-18. The 17 files with unit tests have plain locals, and the `check` step `libqb-uninitialized`
+  keeps libqb free of reads before a set. Its whole-suite run is the next merge
+  into `main`. The files without unit tests are the next change (`TODO.md`).
 - **The window tests of libqb in the VM.** `tests\libqb\whole\icon_window` and `hardware_rendering_window`
   pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
   `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge.

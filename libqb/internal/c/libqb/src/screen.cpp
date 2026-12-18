@@ -55,7 +55,7 @@ int32 imgframe(uint8 *o, int32 x, int32 y, int32 bpp);
 int32 imgnew(int32 x, int32 y, int32 bpp);
 
 void qbg_palette(uint32 attribute, uint32 col, int32 passed) {
-    static int32 r, g, b;
+    int32 r, g, b;
     if (is_error_pending())
         return;
     if (!passed) {
@@ -453,7 +453,7 @@ void defaultcolors() {
 
 // Note: Cannot be used to setup page 0, just to validate it
 void validatepage(int32_t n) {
-    static int32 i, i2;
+    int32 i, i2;
     // add new page indexes if necessary
     if (n >= pages) {
         i = n + 1;
@@ -493,9 +493,9 @@ void qbg_screen(int32 mode, int32 color_switch, int32 active_page, int32 visual_
             width8050switch = 0;
     }
 
-    static int32 i, i2, i3, x, y, f, p;
-    static img_struct *im;
-    static int32 prev_width_in_characters, prev_height_in_characters;
+    int32 i, i2, i3, x, y, f, p;
+    img_struct *im;
+    int32 prev_width_in_characters, prev_height_in_characters;
 
     static int32 last_active_page = 0; // used for active page settings migration
 
@@ -1026,7 +1026,7 @@ void qbg_screen(int32 mode, int32 color_switch, int32 active_page, int32 visual_
             // active page migration
             // note: transfers any screen settings which are maintained during a QBASIC active page switch
             if (last_active_page != active_page) {
-                static img_struct *old_page;
+                img_struct *old_page;
                 old_page = &img[page[last_active_page]];
                 // WINDOW settings
                 /*
@@ -1093,7 +1093,7 @@ error:
 void sub_pcopy(int32 src, int32 dst) {
     if (is_error_pending())
         return;
-    static img_struct *s, *d;
+    img_struct *s, *d;
     // validate
     if (src >= 0) {
         validatepage(src);
@@ -1137,7 +1137,7 @@ error:
 
 void qbsub_width(int32 option, int32 value1, int32 value2, int32 value3, int32 value4, int32 passed) {
     //[{#|LPRINT}][?],[?]
-    static int32 i, i2;
+    int32 i, i2;
 
     if (is_error_pending())
         return;
@@ -1146,11 +1146,11 @@ void qbsub_width(int32 option, int32 value1, int32 value2, int32 value3, int32 v
 
         width8050switch = 0;
 
-        static uint32 col, col2;
+        uint32 col, col2;
 
         // used to restore scaling after simple font changes
         // QBASIC/4.5/7.1: PMAP uses old scaling values after WIDTH change
-        static float window_x1, window_y1, window_x2, window_y2;
+        float window_x1, window_y1, window_x2, window_y2;
 
         // Specifics:
         // MODE 0: Changes the resolution based on the desired width
@@ -1167,7 +1167,7 @@ void qbsub_width(int32 option, int32 value1, int32 value2, int32 value3, int32 v
         //                  The resolution is changed using the currently selected font
         // note:
         // COLOR selection is kept, all other values are lost (if staying in same "mode")
-        static int32 f, f2, width, height;
+        int32 f, f2, width, height;
 
         width = value1;
         height = value2;
