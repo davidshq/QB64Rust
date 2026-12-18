@@ -23,3 +23,9 @@ How an item is built and removed:
      `hexoctbin.cpp`, `keyboard.cpp`, `file-fields.cpp`, `gfs.cpp`, `screen-capture.cpp` and a few small
      ones (`studies\03-runtime-library-qb64rust.md` §9.2 item 1).
   2. The `goto`s and the shared globals (the same list, items 2 and 3).
+
+- **A list operation at the start of a line, followed by a colon, is read as a label** (user, 2026-12-18). With
+  `COLLECTIONS` on, `cities.Clear: armies.Clear` is the label `cities.Clear` and then `armies.Clear`. The first
+  list is not cleared, and nothing says so. On a line of its own, `cities.Clear` works. Report it, with a lint or
+  a compile error (to be chosen), where the part before the dot is a declared list or map and the part after it
+  is one of its operations. A program without the extension stays as it is. Add a program in `tests\frontend\`.

@@ -16,11 +16,24 @@ What moved:
   reference page.
 - The web target of §5. It is built (W0 to W2, M9 closed on 2026-11-28; `studies\51`).
 - Question 3 of §8, answered on 2026-11-12.
+- Moved on 2026-12-18: the gaps of §4, §5 and §6 built by release 0.8.0 (Unicode strings, string
+  interpolation, copied arguments, comments in the hover, modules, lists and maps, WebAssembly and Apple
+  silicon), and the answered part of question 2 of §8.
+- Also on 2026-12-18: the two measurements and §4's "Where we lead". §1, "Where the project stands", was
+  deleted, since `README.md`, `MANUAL.md`, `DECISIONS.md` (2026-12-05) and `STATUS.md` say the same.
 
 **Written the same day, by another session:** `studies\44` (QB64 projects on GitHub, whose findings became the
 OpenSpec change `community-programs` and nine fixes measured by `verification\v70`). Where this review and
 study 44 overlap, study 44 has the measured figures and the detail. This one adds the comparison with QB64pe and
 FreeBASIC, and the order of the wins.
+
+Two measurements made for this review, on the host, release build at `ae2b5a2b`:
+
+| Measurement | Result |
+|---|---|
+| `qb64rust -z` of a two-line program (check and C++ only) | 0.05 s |
+| `qb64rust -x` of the same program, libqb's objects already built | 2.0 to 2.6 s |
+| The executable of that program | 2.5 MB |
 
 ## 2. The next big wins, in the recommended order
 
@@ -52,10 +65,28 @@ FreeBASIC, and the order of the wins.
   `TIMER` (pull request 798), window content scaling, mouse fixes, the s-buffer handle fix. Only the audio lock
   (D-062) and `_BIT` parameters were taken. There is no routine for reading upstream's new commits.
 
+## 4. Gaps against FreeBASIC
+
+- **`BYVAL` parameters for BASIC procedures.** Built in 0.8.0 in another form: `PARAMS` copies every argument,
+  and `BYREF` marks one that is shared (OpenSpec change `parameter-passing`).
+- **Where we lead.** QuickBASIC and QB64 fidelity measured against both compilers, built-in graphics, sound,
+  images and fonts, a program in a web page, and the editor, debugger, tests, coverage and lints.
+
 ## 5. Gaps against other modern BASICs
 
 - **A web target.** QBJS runs QB64-style programs in the browser, which is how hobby games get shared and
   shown now. We produce a desktop executable only.
+- **Unicode strings.** Ours were CP437 bytes, as QB64's. Built in 0.7.0: `$STRINGS:UTF8`, or the edition
+  `next`, makes a program's strings UTF-8 (OpenSpec changes `utf8-strings`, `utf8-screen` and `utf8-input`).
+- **Lists and maps.** Built in 0.6.0 (`COLLECTIONS`).
+
+## 6. Gaps against modern languages generally
+
+- **Editor:** doc comments in hover. The comment lines above a SUB or FUNCTION show in its hover (built
+  2026-12-03).
+- **Language:** modules (`MODULES`) and lists and maps (`COLLECTIONS`), built in 0.6.0, and string interpolation
+  (`INTERPOLATION`), built in 0.8.0.
+- **Portability:** WebAssembly (M9, closed 2026-11-28) and Apple silicon (OpenSpec change `m8-macos`).
 
 ## 7. The panel's view
 
@@ -80,5 +111,9 @@ PDS 7.1 table as the first case.
 ## 8. What the user decides
 
 1. Is "first outside users" the next milestone, in the order above? (Removed 2026-11-28, no answer recorded.)
+2. Are language extensions allowed behind a switch, PDS 7.1 first? Or is the dialect fixed at QB64pe's?
+   **Answered** but for the order: allowed, behind a switch (user, `DECISIONS.md` 2026-11-11), whose shape is
+   one per feature with groups, declared per file (user, `DECISIONS.md` 2026-11-18). The order of the extensions
+   not yet built stays in the active study.
 3. Should upstream's commits since `16f629784e` be reviewed as a routine, for example at each merge into `main`?
    **Answered:** yes, at each merge into `main` (user, `DECISIONS.md` 2026-11-12).
