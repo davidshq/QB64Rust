@@ -123,9 +123,9 @@ and the user's time to decide and review.
 - **Destructuring pattern matching.** It needs sum types first. `SELECT CASE` with ranges already covers what
   BASIC programs do.
 - **Threads or `async`.** libqb is not built for BASIC code that runs on several threads. Data races would be
-  a new class of bug that the debugger and tests cannot show well. The evidence: libqb has 892 `static` locals,
-  so its functions are not reentrant, and it shares state between its own threads without atomics (`studies\03`
-  §9.2, items 2 and 3). ThreadSanitizer found 65 distinct data races in libqb on macOS with today's threads
+  a new class of bug that the debugger and tests cannot show well. The evidence: about 480 lines of libqb
+  declare `static` working variables, so those functions are not reentrant, and its own threads share buffers
+  without a lock (`studies\03-runtime-library-qb64rust.md` §9.2, items 1 and 2). ThreadSanitizer found 65 distinct data races in libqb on macOS with today's threads
   alone (`DECISIONS.md` 2026-12-05).
 - **Macros that the user writes.** They defeat the formatter, the language server and line-level debugging.
   `$IF` and `$LET` are enough. This does not rule out code that the compiler writes for a narrow built-in,

@@ -29,10 +29,7 @@ void sub_graphics_get(float x1f, float y1f, float x2f, float y2f, void *element,
         return;
 
     int32 x1, y1, x2, y2, z, w, h, bits, x, y, bytes, sx, sy, x3, y3, z2;
-    uint32 col, off, col1, col3, col4, byte;
-    // The 2-bit GET writes col2 at the end of a row whose width is no multiple of 4, but only the 1-bit and 4-bit
-    // GETs set it: it keeps the value an earlier call left, as in QB64pe (DECISIONS.md 2026-12-17).
-    static uint32 col2;
+    uint32 col, off, col1, col2, col3, col4, byte;
 
     if (read_page->text) {
         error(5);
@@ -146,7 +143,7 @@ void sub_graphics_get(float x1f, float y1f, float x2f, float y2f, void *element,
 
     if (bits == 2) {
         mask &= 3;
-        z = (w + 7) >> 3;
+        z = (w * 2 + 7) >> 3; // QB64pe checks for half the bits (DIVERGENCES-QB64PE.md D-105)
         bytes = z * h + 4;
         if (bytes > ele->length) {
             error(5);
@@ -173,7 +170,7 @@ void sub_graphics_get(float x1f, float y1f, float x2f, float y2f, void *element,
                 off++;
             }
             if (x3 & 3)
-                *cp++ = col2;
+                *cp++ = byte << ((4 - (x3 & 3)) * 2); // the row's last pixels, in the high bits (D-104)
         }
         return;
     } // 2

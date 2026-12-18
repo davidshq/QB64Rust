@@ -43,20 +43,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   design D5).
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **libqb's coverage: the OpenSpec change `libqb-coverage`**, archived 2026-12-11. Its first whole run
-  (2026-12-10, 94 minutes) found 61.8% of libqb's own lines run, 56.0% of its branches and 51.3% of its
-  functions. The lowest, beside the font stub `stub_font.cpp` (0%), are `screen-capture.cpp` (14.3% of lines),
-  `x86-emulator.cpp` (15.1%) and `clipboard.cpp` (18.1%). The `check` step `libqb-coverage` (`--where vm`, in no layer) runs the three whole
-  suites against libqb compiled for clang's coverage. It writes `tests\libqb\coverage.md`, a summary
-  per file of which of libqb's lines, branches and functions they reach. It is step 1 of libqb's tests; unit
-  tests where the summary shows gaps, then sanitizers and fuzzing, follow as changes of their own. The libqb
-  cleanup in `TODO.md` can use it. The step `libqb-unit-coverage` writes `tests\libqb\unit-coverage.md`: what
-  the unit tests run of the files they are written for. Seventeen parts of `libqb.cpp` are units of their own,
-  each after its tests in `tests\libqb\whole\`. Eight have a flag and link only into the programs that use them:
-  the x86 emulator, `PRINT USING`, `DRAW`, graphics `GET` and `PUT`, `_PUTIMAGE`, the color functions, the
-  network code and `INPUT`. Nine link into every program: images, fonts, the image functions, the display,
-  drawing, file `GET` and `PUT`, text output, files and `SCREEN`. Only `screen-capture.cpp`, with
-  `_SCREENCLICK` and `_SCREENPRINT`, stays in `libqb-cpp\` (`TODO.md`).
+- **libqb's tests**: unit tests where `tests\libqb\coverage.md` shows gaps, then sanitizers and fuzzing, as
+  changes of their own. The libqb cleanup is in `TODO.md`, and its rules in `docs\LIBQB.md`.
 - **libqb's `static` working variables: the OpenSpec change `libqb-static-locals`**, archived
   2026-12-18. The 17 files with unit tests have plain locals, and the `check` step `libqb-uninitialized`
   keeps libqb free of reads before a set. Its whole-suite run is the next merge
@@ -68,12 +56,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   alone. A different set each run. The merge runs its steps one at a time, so no other step of it causes this. The
   likely cause was Microsoft Defender's scanning in the VM, which skips our folders since 2026-12-16 (`studies\66`
   §5.2): see at the next merge whether they end. `community` checks such a program again alone.
-- **The guide's topic guides** (`studies\59` §9): six are built by the OpenSpec change `guide-topics`, written
-  for the `next` edition, in `docs\guide\topics\` with 24 programs and 5 transcripts, archived 2026-12-11.
-  The step `format-rewrites` now also checks the rewrite
-  `CallParens` on its 1,182 programs: 641 s on the host on 2026-12-08, against 303 s at the last merge. The website's `main`
-  on GitHub holds the cookbook's and the tutorial's build (`fac6745`). Its branch `earlier-docs`, not committed,
-  keeps a copy of the documentation of release 0.5.0 (`DECISIONS.md` 2026-12-08).
+- **The website's branch `earlier-docs`**, which keeps a copy of the documentation of release 0.5.0
+  (`DECISIONS.md` 2026-12-08), is pushed but not merged into the website's `main`.
 - **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
   (user, 2026-12-08).
 - **Dependencies per project** (`studies\50` §6.4 step 1): a `[dependencies]` table in `qb64rust.toml`, a lock

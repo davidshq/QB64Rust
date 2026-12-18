@@ -971,6 +971,10 @@ block, which ends the program.
   recording. `a4`: `PAINT` with a tile of 200 rows in `SCREEN 13` gives the same in both; with 65 rows in `SCREEN
   1`, row 64 is 3 3 3 3, where QB64pe's array of 64 rows gives 1 1 1 3 (D-098). QB 4.5 raises error 5 for any
   tile over 64 bytes: `qb45\q45_paint_long_tile` (`DIVERGENCES-QB45.md` Q-068).
+  `a5` (2026-12-18), judged by its `diverged\` output: `GET` in `SCREEN 1` of rows 1 to 9 pixels wide stores each
+  row's last pixels (D-104), and `GET` of 16 pixels into an array of 6 bytes is error 5 (D-105), both as QB 4.5
+  does: `qb45\q45_get_screen1`. QB64pe ends the rows with `&HE0`, left by a `GET` in `SCREEN 2`, and writes 8
+  bytes into the 6.
 - `v91*`: QuickBASIC 4.5 behaviors that QB64pe lacks, recorded as QB64pe has them (2026-12-11). `a1`:
   `WIDTH #n, columns` on a file raises error 5 every time, also for a file number that is not open, and
   `PRINT #` never wraps (`DIVERGENCES-QB45.md` Q-067). QB 4.5 and PDS 7.1 set the line width instead:

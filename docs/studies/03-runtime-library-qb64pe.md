@@ -3,6 +3,10 @@
 Repo studied: `..\QB64pe` (HEAD `16f62978`, "Automatic update of ./internal/source", 2026-09-30). Read-only study.
 All paths below are relative to `internal\c\` unless stated. `libqb.cpp:N` means line N of `internal\c\libqb.cpp`.
 
+**This study describes QB64pe's libqb only.** Every size, line number and hazard is of QB64pe's files at
+`16f629784e`. This repo's own runtime, and what is left to do in it, is in `03-runtime-library-qb64rust.md`,
+which keeps the same section numbers.
+
 **Coverage honesty note.** 
 - Read in full: `qbx.cpp`, `common.h`, `os.h`, most `libqb\include\*.h`, `qbs.cpp` (1-420), `qbs_cmem.cpp`, `error_handle.cpp`, `main-thread-*.cpp`, `threading-windows.cpp`, `threading.cpp`, all `build.mk` files. 
 - `libqb.cpp` (27,119 lines): a complete function outline was extracted (all ~297 top-level definitions) and roughly 4,000 lines were read directly (startup/main loop, display pipeline head/tail, GL render request, image core, conventional memory, CPU/interrupt emulation, OUT/INP/WAIT, RND, OPEN, END/RUN, SLEEP, start of PRINT / PRINT USING / SCREEN / _PUTIMAGE). The bodies of the big drawing/printing/input routines (PAINT, CIRCLE, DRAW, GET/PUT, `qbs_input`, `print_using`, `printchr`, text-mode renderer middle, `sub__screenprint`, hardware_img_* internals) were **sampled, not read line by line**. 
@@ -485,9 +489,8 @@ Header-only runtime: `rounding.h` (`qbr*`, `func_cint/clng/csng/cdbl/round`), `q
 
 ### 7.2 What is still in `libqb.cpp` (approximate line ranges)
 
-The line ranges are those of QB64pe's file. In this repo, 18 of these groups are files of their own under
-`libqb\internal\c\libqb-cpp\`, which `libqb.cpp` includes where they stood (2026-12-10); `libqb.cpp` keeps the
-includes and globals, `selectfont`, `DEF SEG`/`PEEK`/`POKE`, `lineclip`, the smaller statements and `main`.
+The line ranges are those of QB64pe's file. Where each group is in this repo:
+`03-runtime-library-qb64rust.md` §7.2.
 
 | Range | ~Lines | Group |
 |---|---|---|
@@ -612,7 +615,7 @@ Net effect: the runtime is **recompiled per program** with a different macro set
 
 **Numeric**
 - **Rounding = x87 `fistp` round-half-to-even** everywhere a float becomes an integer (`qbr`, `qbr_float_to_long`, `qbr_double_to_long`, `rounding.h:48-90`). Used by CINT/CLNG, implicit assignment, graphics coordinates, palette maths. Range checks produce error 6 at exactly `±32767.5`-style thresholds (`rounding.h:127-216`).
-- **`_FLOAT` = 80-bit `long double`**; QBMAIN sets x87 precision control to extended (`fpu_reinit`). On non-x86 (ARM) `long double` semantics differ — existing behaviour is already platform-dependent. Decided for macOS on Apple silicon: `_FLOAT` is 64 bits there, as in QB64pe's own build (`DECISIONS.md` 2026-12-04).
+- **`_FLOAT` = 80-bit `long double`**; QBMAIN sets x87 precision control to extended (`fpu_reinit`). On non-x86 (ARM) `long double` semantics differ — existing behaviour is already platform-dependent.
 - `STR$`/PRINT number formatting (`qbs_str.cpp`): leading space for non-negative, SINGLE 7 significant digits, DOUBLE 16, switch to `E+nn`/`D+nn` exponent form by QB's rule `exponent <= 6 && exponent-digits >= -8` (`qbs_str.cpp:104`), at least two exponent digits, no leading zero before the decimal point (`.5`). Implemented by post-processing `sprintf("% .6E")` — result depends on the C library's rounding.
 - `VAL` (`qbs_val.cpp`): skips blanks/tabs anywhere, accepts `D/E/F` exponent letters, `&H/&O/&B`, stops at first invalid char.
 - **PRINT USING** (`libqb.cpp:19357-20246`): full QB mini-language (`#`, `.`, `,`, `+`, `-`, `$$`, `**`, `**$`, `^^^^`/`^^^^^`, `!`, `\ \`, `&`, `_` escape, `%` overflow prefix), digit-buffer algorithm with re-pass on rounding carry.
@@ -645,11 +648,9 @@ Net effect: the runtime is **recompiled per program** with a different macro set
 
 ### 9.2 Hazards and areas to improve
 
-The list describes QB64pe's libqb. Where this repo's copy differs, the item says so.
-
 1. **Error model without unwinding.** `error()` returns; every function must early-out; forgetting to means operating on bad state. Handled errors recurse into `QBMAIN` (`error_handle.cpp:430-431`) — unbounded native stack growth in programs that trap many errors.
-2. **`static` locals** (892 in `libqb.cpp`), an optimisation common when the code was written → functions are non-reentrant. A risk because `SUB _GL` and ON-event handlers do re-enter runtime functions (GL thread vs QBMAIN are serialised only by the display-lock handshake; timer GOSUBs re-enter on the same thread mid-`evnt`). In this repo's copy, the 17 files whose unit tests run them have plain locals instead (OpenSpec change `libqb-static-locals`, 2026-12-17). About 480 such statics remain, nearly all in `libqb.cpp` (171), `hardware-rendering.cpp` (64), `shell.cpp`, `network.cpp`, `hexoctbin.cpp`, `keyboard.cpp`, `file-fields.cpp`, `gfs.cpp` and `screen-capture.cpp`, which wait for their unit tests; the 120 with a starting value carry state on purpose and stay.
-3. **Unsynchronised shared state**: `lock_display`, `autodisplay`, `display_frame[].state`, `exit_ok`, `stop_program`, `qbevent`, `ontimer[]`, `img[]` (realloc'd on QBMAIN while `display()` reads `display_page`), palettes and page memory are all shared across threads without atomics. `display()` copies pixels while QBMAIN draws (tearing is accepted). Busy-wait spins (`Sleep(0)`, bare `while` in `stop_timers`). In this repo's copy, six flags that two threads share are `std::atomic`: `new_error`, `shell_call_in_progress`, `screen_last_valid`, `resize_auto`, `display_called` and `sleep_break` (`DECISIONS.md` 2026-12-05). `qbevent` stays plain, and the races on buffers and the display's frame hand-off are `SOMEDAY.md` rows.
+2. **`static` locals** (892 in `libqb.cpp`), an optimisation common when the code was written → functions are non-reentrant. A risk because `SUB _GL` and ON-event handlers do re-enter runtime functions (GL thread vs QBMAIN are serialised only by the display-lock handshake; timer GOSUBs re-enter on the same thread mid-`evnt`).
+3. **Unsynchronised shared state**: `lock_display`, `autodisplay`, `display_frame[].state`, `exit_ok`, `stop_program`, `qbevent`, `ontimer[]`, `img[]` (realloc'd on QBMAIN while `display()` reads `display_page`), palettes and page memory are all shared across threads without atomics. `display()` copies pixels while QBMAIN draws (tearing is accepted). Busy-wait spins (`Sleep(0)`, bare `while` in `stop_timers`).
 4. **Moving string heap**: any allocation may relocate all string data; code holding `chr` pointers across calls is a latent bug class. `qbs_add` aliasing rules are subtle. 32 bytes of slack per string; descriptors and old arenas are never returned to the OS. `uint32` heap offsets cap total string space at 4 GB and `len` at 2 GB.
 5. **Global mutable state** for most things (hundreds of globals shared via `extern` between `libqb.cpp`, `qbx.cpp` and modules; headers carry `REFACTOR_TODO`/`FIXME` notes, e.g. `graphics.h:220-242`, `cmem.h`, `qbs.h:92`).
 6. **Very large functions with `goto`** (628 gotos): `sub__putimage` 1,600 lines, `sub__maptriangle` ~2,600, `qbs_input` ~1,050, `display` ~750, `qbsub_width` ~750, `print_using` ~600, `qbg_screen` ~600, `keyboard_keydown` ~440. Near-duplicate code: `imgframe`/`imgrevert`, six SHELL variants, four PAINTs.
@@ -663,7 +664,7 @@ The list describes QB64pe's libqb. Where this repo's copy differs, the item says
 13. **`MAIN_LOOP` uses `Sleep(15)+Sleep(1)`** for pacing; on Windows timer granularity makes the "32 fps" nominal. The emulated retrace bit is a 1 ms pulse per 16 ms.
 14. **printf-dependent float formatting** and `long double` width differences across compilers (MinGW vs MSVC vs ARM).
 15. **Winsock 1.1, IPv4-oriented, hand-rolled non-blocking sockets**; `_CONNECTIONADDRESS$` depends on BASIC-side helper functions linked into every program.
-16. Leftover code and outdated comments: SDL remnants (`27044-27114`), unused scancode table, `generic_put/get` "largely redundant" (`12941`), `array_ok` "kept to compile legacy versions", "FreeGLUT" naming over GLFW, `GLFW_TODO` markers (maximise/minimise handling, console terminal emulator hook). This repo's copy no longer has the SDL remnants, `array_ok` or the branches for Microsoft's compiler (`QB64_MICROSOFT`, `_MSC_VER`), removed on 2026-12-10.
+16. Leftover code and outdated comments: SDL remnants (`27044-27114`), unused scancode table, `generic_put/get` "largely redundant" (`12941`), `array_ok` "kept to compile legacy versions", "FreeGLUT" naming over GLFW, `GLFW_TODO` markers (maximise/minimise handling, console terminal emulator hook).
 17. `list` implementation leaks old blocks by design (`qblist.h:19-21`), and thread safety covers add/remove but not `list_get` vs growth.
 18. Type aliases as macros (`#define int32 int32_t`, `os.h`) leak into every including file and conflict with Windows headers (`common.h:44-48`).
 

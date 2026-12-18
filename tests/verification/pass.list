@@ -4640,6 +4640,7 @@ v90_a1_printstring_step
 v90_a2_get_length_past_record
 v90_a3_input_hex_integer64
 v90_a4_paint_long_tile
+v90_a5_get_screen1
 v91_a1_width_file
 v92_a1_lock_keys
 v92_a2_bios_keyboard

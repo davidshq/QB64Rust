@@ -58,7 +58,7 @@ The array of the graphics form is numeric, static or dynamic, or an array parame
   <!-- src: language/record-files "Run-time errors of GET and PUT"; verification\v90_a2_get_length_past_record -->
 
 - In the graphics form, a value too small for the rectangle raises error 5.
-  <!-- src: language/screen-output "Forms of graphics GET and PUT"; verification\v56_d_get_put_kinds -->
+  <!-- src: language/screen-output "Forms of graphics GET and PUT"; verification\v56_d_get_put_kinds; verification\v90_a5_get_screen1 -->
 - A literal in the array's place, as `GET (1, 2)-(3, 4), 5`, is a compile error: "`GET` needs an array here". One
   point instead of two, as `GET (1, 2), a`, is a compile error too.
   <!-- src: language/screen-output "Forms of graphics GET and PUT" -->
@@ -81,6 +81,10 @@ The array of the graphics form is numeric, static or dynamic, or an array parame
 - `GET #f, , p()` into such an array that `ERASE` released raises error 9 there and then ends the program with "Out
   of memory". QB64Rust raises error 9 and reads nothing (D-021).
   <!-- src: D-021 -->
+- In `SCREEN 1` and `10`, QB64pe stores wrong pixels at the end of each row when the rectangle's width is no
+  multiple of 4, and can write past an array that is too small. QB64Rust stores the row's pixels and raises
+  error 5 (D-104, D-105).
+  <!-- src: D-104; D-105; verification\v90_a5_get_screen1 -->
 
 ## Availability
 

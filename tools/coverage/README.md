@@ -158,4 +158,4 @@ This measures libqb, the C++ runtime, not the BASIC program. Windows only: it ne
   one row for each libqb file a test program is written for (`WHOLE_PROGRAMS` and `PROGRAMS` in
   `unit_tests.py`): its test programs and what they run of it. A file gets no row for code the tests only pass
   through, and the suites' counts are not in it. libqb's cleanup reads it: a file moves only when its row shows
-  that its tests cover it (`docs\todo\TODO.md`).
+  that its tests cover it (`docs\LIBQB.md`).
