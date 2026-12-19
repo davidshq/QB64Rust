@@ -79,6 +79,57 @@ fn a_module_sub_with_parentheses() {
     );
 }
 
+/// A `REF TYPE` a module exports (OpenSpec change `ref-type`, design D3): named with the module's name and bare, made
+/// by the importing file, beside a type of the same name in that file. A type the module hides is the error at
+/// the export that needs it, and a file with `REFTYPES` off cannot use the type (spec `language/shared-records`,
+/// "Shared records with the feature off").
+#[test]
+fn a_shared_record_type_from_a_module() {
+    let d = tempfile::tempdir().unwrap();
+    let on = "$EXTENSIONS:MODULES, REFTYPES, DIMINIT\n";
+    let world = |exports: &str| {
+        format!(
+            "{on}MODULE World\nEXPORT {exports}\nREF TYPE City\n    n AS LONG\n    army AS Army OR NOTHING\nEND TYPE\n\
+             REF TYPE Army\n    men AS LONG\nEND TYPE\nDIM SHARED best AS City OR NOTHING\n\
+             SUB Show (c AS City)\n    PRINT c.n\nEND SUB\n"
+        )
+    };
+    let file = d.path().join("world.bas");
+    let main = d.path().join("main.bas");
+    write(&file, &world("City, Army, Show, best"));
+    write(
+        &main,
+        &format!(
+            "{on}IMPORT World\nIMPORT Show FROM World\nREF TYPE City\n    x AS LONG\nEND TYPE\n\
+             DIM mine AS City = NEW City(x = 1)\nPRINT mine.x\n\
+             DIM c AS World.City = NEW World.City(n = 2, army = NEW World.Army(men = 3))\nShow c\n\
+             World.best = c\nIF World.best <> NOTHING THEN PRINT World.best.n\n"
+        ),
+    );
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(messages(&fe), Vec::<String>::new());
+
+    write(
+        &main,
+        "$EXTENSIONS:MODULES\nIMPORT World\nDIM c AS World.City\nPRINT World.best.n\n",
+    );
+    let fe = front(d.path(), "main.bas", None);
+    let off = "`City` is a shared record type (`REF TYPE`), which this file does not turn on: add the line \
+               `$EXTENSIONS:REFTYPES` before its first statement";
+    assert_eq!(messages(&fe), [off, off]);
+
+    write(&file, &world("Show, best"));
+    write(&main, &format!("{on}IMPORT World\n"));
+    let fe = front(d.path(), "main.bas", None);
+    assert_eq!(
+        messages(&fe),
+        [
+            "`City` must be exported because `Show` is",
+            "`City` must be exported because `best` is"
+        ]
+    );
+}
+
 /// "An exported variable", scenarios "Read in a procedure" and "A member of an exported record": a SUB of the
 /// main file and a SUB of another module read `Game.score` and `Game.player.moves`, and the main file's top level
 /// sets them. Found by the guide's `grow-gem-hunt` (OpenSpec change `guide-topics`): both were "not declared".

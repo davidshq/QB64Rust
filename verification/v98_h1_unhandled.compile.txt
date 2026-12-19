@@ -1,0 +1,5 @@
+
+Illegal SUB/FUNCTION parameter
+Caused by (or after):
+LINE 14:SUB DISBAND ( C AS CITY )
+exit=1

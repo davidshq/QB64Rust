@@ -202,6 +202,10 @@ impl<'a> Emitter<'a> {
             if let Ty::User(_) = v.ty {
                 free.push_str(&self.free_value(v.ty, &format!("(char*){n}")));
             }
+            // A local reference: its count. A result's is the caller's.
+            if crate::refs::is_ref(v.ty) && !matches!(v.storage, Storage::Result(_)) {
+                free.push_str(&self.free_value(v.ty, &format!("(char*){n}")));
+            }
             // A local list or map, made anew at each call (spec `language/collections`, "The life of a collection").
             // A result is the caller's to free.
             if let t @ qb64rust_ir::collection_types!() = v.ty
@@ -318,7 +322,8 @@ impl<'a> Emitter<'a> {
             footer.push(match self.p.var(r).ty {
                 Ty::FixedStr(_) => "return tqbs;".to_string(),
                 Ty::Str => format!("qbs_maketmp({n});return {n};"),
-                numeric_types!() | Ty::Enum(_) => format!("return *{n};"),
+                // A reference with its count, which the caller's statement holds (design D7 of `ref-type`).
+                numeric_types!() | Ty::Enum(_) | qb64rust_ir::ref_types!() => format!("return *{n};"),
                 Ty::User(_) => "return qbr_result;".to_string(),
                 // The list or map itself, which the caller holds and frees (design D10 of `lists-and-maps`).
                 qb64rust_ir::collection_types!() => format!("return {n};"),

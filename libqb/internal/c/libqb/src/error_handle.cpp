@@ -214,6 +214,8 @@ static const char *error_code_to_text(int32_t errorcode) {
         case 74: return "Rename across disks";
         case 75: return "Path/File access error";
         case 76: return "Path not found";
+        // QB64Rust: a shared record's field through NOTHING (DIVERGENCES-QB64PE.md D-106)
+        case 91: return "Object variable not set";
         case 258: return "Invalid handle";
         case 300: return "Memory region out of range";
         case 301: return "Invalid size";

@@ -21,6 +21,8 @@ pub enum Kind {
     Mem,
     /// A `LIST OF …` or `MAP OF … TO …`: shown by its count, with no children.
     Collection,
+    /// `REF City OR NOTHING`, a reference to a shared record: shown by its type or as `NOTHING`, with no children.
+    Ref,
     User(String),
 }
 
@@ -48,6 +50,7 @@ impl Kind {
             "_MEM" => Kind::Mem,
             r if r == "_BIT" || r.starts_with("_BIT ") || r.starts_with("_BIT*") => Kind::Bit,
             r if r.starts_with("LIST OF ") || r.starts_with("MAP OF ") => Kind::Collection,
+            r if r.starts_with("REF ") => Kind::Ref,
             r => match r.strip_prefix("STRING").map(str::trim_start) {
                 Some(n) if n.starts_with('*') => n[1..].trim().parse().map_or(Kind::User(ty.into()), Kind::Fixed),
                 _ => Kind::User(ty.to_string()),
@@ -64,7 +67,7 @@ impl Kind {
             Kind::Double | Kind::Offset { .. } => Some(8),
             Kind::Float => Some(16),
             Kind::Fixed(n) => Some(*n),
-            Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::User(_) => None,
+            Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::Ref | Kind::User(_) => None,
         }
     }
 
@@ -274,7 +277,7 @@ pub fn show(kind: &Kind, bytes: &[u8], radix: Radix) -> Option<String> {
         Kind::Double => show_double(bytes),
         Kind::Float => show_float80(bytes),
         Kind::Fixed(n) => show_string(&bytes[..usize::try_from(*n).ok()?]),
-        Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::User(_) => return None,
+        Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::Ref | Kind::User(_) => return None,
     })
 }
 
@@ -375,6 +378,8 @@ mod tests {
         assert_eq!(Kind::of("PT"), Kind::User("PT".into()));
         assert_eq!(Kind::of("LIST OF STRING"), Kind::Collection);
         assert_eq!(Kind::of("MAP OF STRING TO LIST OF LONG"), Kind::Collection);
+        assert_eq!(Kind::of("REF City OR NOTHING"), Kind::Ref);
+        assert_eq!(Kind::of("LIST OF City"), Kind::Collection);
         assert_eq!(Kind::of("_UNSIGNED _OFFSET"), Kind::Offset { signed: false });
     }
 

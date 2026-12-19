@@ -244,6 +244,15 @@ fn primary(p: &mut Parser) -> Option<u32> {
             p.finish_node();
             ok.then(|| inner.unwrap_or(0) + 1)
         }
+        // `NEW name(…)` and `NOTHING` where `REFTYPES` is on (design D4 of `ref-type`).
+        Some(Ident) if p.nth_is_ref_word(0, "NEW") && p.nth(1) == Some(Ident) => new_expr(p),
+        Some(Ident) if p.nth_is_ref_word(0, "NOTHING") => {
+            p.start_node(NothingExpr);
+            p.allow_feature_word = true;
+            p.bump();
+            p.finish_node();
+            Some(1)
+        }
         Some(Ident) if !RESERVED_IN_EXPR.iter().any(|w| p.at_word(w)) => {
             // The old compiler sets `_SOCKETS_` when it compiles a call of either, wherever it stands (design D6
             // of `m3-network-embed`; measured, `verification\v44_c_flags`, `v44_x51`–`x53`).
@@ -305,6 +314,47 @@ fn primary(p: &mut Parser) -> Option<u32> {
             None
         }
     }
+}
+
+/// `NEW name [( field = expr, ... )]`, at `NEW` with a name after it, as a `NewExpr` (design D4 of `ref-type`). The
+/// fields are `NamedArg`s; `sema` checks that each names a field of the type. Returns the height, or `None` after an
+/// error.
+fn new_expr(p: &mut Parser) -> Option<u32> {
+    p.start_node(NewExpr);
+    p.allow_feature_word = true;
+    p.bump(); // NEW
+    p.bump(); // the type's name
+    let mut height = 1;
+    let mut ok = true;
+    if p.at(LParen) {
+        p.bump();
+        while ok && !p.at(RParen) {
+            if !(p.at(Ident) && p.nth(1) == Some(Eq)) {
+                p.syntax_error("expected `field = value`: a field of a new record is given by its name");
+                ok = false;
+                break;
+            }
+            p.start_node(NamedArg);
+            p.bump(); // the field's name
+            p.bump(); // =
+            p.expr_nesting += 1;
+            let value = expr_bp(p, 0);
+            p.expr_nesting -= 1;
+            p.finish_node();
+            match value {
+                Some(h) => height = height.max(h),
+                None => ok = false,
+            }
+            if ok && p.at(Comma) {
+                p.bump();
+            } else {
+                break;
+            }
+        }
+        ok = ok && p.expect(RParen, "`)`");
+    }
+    p.finish_node();
+    ok.then_some(height + 1)
 }
 
 /// `$"…{expr}…"`, as an `InterpString` (design 7 of `string-interpolation`; spec `language/string-interpolation`):

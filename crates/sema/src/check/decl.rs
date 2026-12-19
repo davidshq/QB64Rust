@@ -327,7 +327,12 @@ impl Checker<'_> {
                 return Err(self.error(item_span, "an item cannot be a `STRING * n`; use `STRING`"));
             }
             Ty::Bit { .. } => return Err(self.error(item_span, "an item cannot be a `_BIT`")),
-            crate::numeric_value_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => {}
+            crate::numeric_value_types!()
+            | Ty::Str
+            | Ty::User(_)
+            | Ty::Enum(_)
+            | crate::collection_types!()
+            | crate::ref_types!() => {}
         }
         if !c.is_map() {
             return Ok(Ty::List(self.intern_list(item)));
@@ -336,7 +341,7 @@ impl Checker<'_> {
         let key = self.coll_part_type(key_part, consts)?;
         let key_ok = match key {
             Ty::Str | Ty::Enum(_) => true,
-            Ty::Bit { .. } | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => false,
+            Ty::Bit { .. } | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() | crate::ref_types!() => false,
             t @ crate::numeric_value_types!() => t.is_int(),
         };
         if !key_ok {
@@ -431,6 +436,17 @@ impl Checker<'_> {
                 // Measured: "Type cannot be _UNSIGNED" (`v21_x07_unsigned_single`).
                 None => Err(self.error(span, format!("`{text}` cannot be `_UNSIGNED`"))),
             };
+        }
+        // A shared record type, `OR NOTHING` after it or not (spec `language/shared-records`).
+        if let Some(t) = self.ref_type_of(span, rest, toks) {
+            let t = t?;
+            if unsigned {
+                return Err(self.error(span, format!("`{text}` cannot be `_UNSIGNED`")));
+            }
+            if place == AsPlace::Define {
+                return Err(self.error(span, "a shared record type cannot stand in `_DEFINE`"));
+            }
+            return Ok(t);
         }
         if let Some(id) = self.enum_named(&text) {
             // An enum (spec `language/enums`, "The enum is a type").
@@ -1010,6 +1026,11 @@ impl Checker<'_> {
                 );
                 return Err(self.error(name_tok.span, msg));
             }
+            // Spec `language/shared-records`, "Where a shared record type may stand".
+            let array = item
+                .bounds()
+                .is_some_and(|b| !b.ranges().is_empty() || matches!(by, Declarer::Static | Declarer::Common));
+            self.ref_decl_allowed(name_tok, ty, array, item.value().is_some())?;
             // The type was written with `AS`, on the name or before the list: it types the plain name.
             let typed = as_clause.is_some() || list_ty.is_some();
             // With nothing between the parentheses, and in a `REDIM` without parentheses, the name is declared as

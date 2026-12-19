@@ -24,8 +24,9 @@ How an item is built and removed:
      ones (`studies\03-runtime-library-qb64rust.md` §9.2 item 1).
   2. The `goto`s and the shared globals (the same list, items 2 and 3).
 
-- **A list operation at the start of a line, followed by a colon, is read as a label** (user, 2026-12-18). With
-  `COLLECTIONS` on, `cities.Clear: armies.Clear` is the label `cities.Clear` and then `armies.Clear`. The first
-  list is not cleared, and nothing says so. On a line of its own, `cities.Clear` works. Report it, with a lint or
-  a compile error (to be chosen), where the part before the dot is a declared list or map and the part after it
-  is one of its operations. A program without the extension stays as it is. Add a program in `tests\frontend\`.
+- **A string item that a FUNCTION removes while the expression still uses it** (found 2026-12-18, in the review of
+  `ref-type`). In `PRINT l[0] + F$`, where `F$` runs `l.Clear`, the freed string is read and its text is lost. An
+  item of a map is read the same way. `Emitter::hold` in `crates\codegen-cpp\src\order.rs` holds the string itself,
+  not a copy. A string in a shared record is safe, since its record is kept (`value_kept` in `refs.rs`). But
+  `c.words[0] + F$`, where `F$` clears `c.words`, has the bug too. Hold a copy of such an item, and add a
+  verification program.

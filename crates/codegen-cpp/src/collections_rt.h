@@ -255,7 +255,8 @@ static void qbr_list_reverse(qbr_list *l) {
     }
 }
 
-// `to` made a copy of `from`, item by item: a deep copy.
+// `to` made a copy of `from`, item by item: a deep copy. Clearing `to` may free `from`, a list in a shared record that
+// only `to` refers to (`nodes = nodes[0].kids`), so nothing is read from it after that.
 static void qbr_list_copy(qbr_list *to, const qbr_list *from) {
     if (to == from)
         return;
@@ -265,9 +266,10 @@ static void qbr_list_copy(qbr_list *to, const qbr_list *from) {
         qbr_item_make(from->kind, items.data() + at);
         qbr_item_copy(from->kind, items.data() + at, from->items.data() + at);
     }
+    int64 count = from->count;
     qbr_list_clear(to);
     to->items.swap(items);
-    to->count = from->count;
+    to->count = count;
 }
 
 // `list.ToArray`: each item copied into the made element of the same index at `to`, which has as many.

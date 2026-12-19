@@ -3,6 +3,7 @@
 
 use crate::pp::{Feature, FeatureStates, MAX_ROUNDS, PpFlags, PpState, Round, settle_from};
 use crate::tree::{GreenNode, Node, TreeId};
+use qb64rust_base::edition::Strict;
 use qb64rust_base::{Diagnostic, Diagnostics, FileId, Platform, SourceMap, Span};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -35,6 +36,8 @@ pub struct ParsedProgram {
     /// these trees was read with at the first line. A feature may be set though the line that sets it is not in
     /// the trees (it stands in a `$IF` branch its own flag switches off).
     pub flags: PpFlags,
+    /// A named label that nothing uses is an error (the edition `next`; [`Strict`]).
+    pub used_labels: bool,
     /// (tree, offset of the metacommand token) of each `$IF` and `$ELSEIF` that names a flag where the old
     /// compiler's two passes see different values of it; `sema` marks them "not supported yet".
     pub passes_disagree: HashSet<(TreeId, u32)>,
@@ -463,6 +466,7 @@ fn parse_round(
                 .collect(),
             includes: inc.includes,
             flags,
+            used_labels: false,
             passes_disagree: inc.passes_disagree,
             cross_open: inc.cross_open,
             after_last_line,
@@ -497,15 +501,15 @@ pub fn parse_settled_on(
     main: FileId,
     loader: &mut dyn Loader,
 ) -> ParsedProgram {
-    parse_settled_explicit(platform, false, map, main, loader)
+    parse_settled_strict(platform, Strict::default(), map, main, loader)
 }
 
-/// [`parse_settled_on`], with `OPTION _EXPLICIT` forced when `explicit` (`qb64pe -e`): every round reads
+/// [`parse_settled_on`], with `OPTION _EXPLICIT` forced when `strict.explicit` (`qb64pe -e`): every round reads
 /// `_EXPLICIT_` and `_EXPLICITARRAY_` as set, and the program is checked as if it began with `OPTION _EXPLICIT`
 /// (measured with `qb64pe.exe -e`, 2026-11-04, the included files too).
-pub fn parse_settled_explicit(
+pub fn parse_settled_strict(
     platform: Platform,
-    explicit: bool,
+    strict: Strict,
     map: &mut SourceMap,
     main: FileId,
     loader: &mut dyn Loader,
@@ -528,7 +532,11 @@ pub fn parse_settled_explicit(
     let mut color_file = None;
     let mut after_main_file = None;
     let mut libraries = Vec::new();
-    let forced: &[(Feature, u8)] = if explicit { &[(Feature::Explicit, 1)] } else { &[] };
+    let forced: &[(Feature, u8)] = if strict.explicit {
+        &[(Feature::Explicit, 1)]
+    } else {
+        &[]
+    };
     match settle_from(FeatureStates::forcing(forced), MAX_ROUNDS, |flags| {
         parse_round(
             map,
@@ -543,6 +551,7 @@ pub fn parse_settled_explicit(
     }) {
         Ok((mut program, flags)) => {
             program.flags = flags.on(platform);
+            program.used_labels = strict.used_labels;
             program
         }
         Err(mut program) => {

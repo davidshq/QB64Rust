@@ -346,8 +346,9 @@ index outside its range SHALL raise error 9 and change nothing.
 ### Requirement: Asking a list
 `list.Count` SHALL give the number of items as a `LONG`. `list.Find(value)` SHALL give the index of the
 first item equal to the value, or -1. `list.Has(value)` SHALL give -1 when an item is equal to it, else 0.
-Two items SHALL be equal when `=` says so for their type. `Find` and `Has` SHALL be compile errors on a
-list whose items are records, lists or maps.
+Two items SHALL be equal when `=` says so for their type, so two shared records (spec
+`language/shared-records`) SHALL be equal when they are the same record. `Find` and `Has` SHALL be compile
+errors on a list whose items are records of a plain `TYPE`, lists or maps.
 
 #### Scenario: Find and Has
 - **WHEN** a list holds `"a"`, `"b"`, `"a"` and a program holds
@@ -361,6 +362,16 @@ list whose items are records, lists or maps.
 #### Scenario: A list of records
 - **WHEN** `people` is a `LIST OF Person` and a line is `PRINT people.Has(p)`
 - **THEN** the compile fails at `Has` with an error that says records cannot be compared
+
+#### Scenario: A list of shared records
+- **WHEN** `armies` is a `LIST OF Army` holding `lee` and not `grant`, and a line is
+  `PRINT armies.Find(lee); armies.Has(grant)`
+- **THEN** it prints ` 0  0`
+
+#### Scenario: Equal fields are not the same record
+- **WHEN** `armies` holds one army named `"Lee"`, and a program makes another with
+  `NEW Army(name = "Lee", …)` into `twin` and holds `PRINT armies.Has(twin)`
+- **THEN** it prints ` 0`
 
 ### Requirement: Sorting a list
 `list.Sort` SHALL order the items from smallest to largest: numbers by value, strings as `<` compares
@@ -638,7 +649,7 @@ elements it keeps with their items. A whole-array assignment SHALL copy each ele
 ### Requirement: What a list or a map is refused for
 A list or a map as a whole SHALL be a compile error in arithmetic, in a comparison, in `PRINT`, `WRITE`,
 `INPUT`, `READ`, `GET` and `PUT`, as a `CONST`, in `COMMON`, in `_MEM`, `VARPTR` and `LEN`, and as an
-argument of a built-in. The error SHALL name the type. `SWAP` of two variables of the same list or map
+argument of a built-in. So SHALL `_ARRAYCOPY` of an array of them. The error SHALL name the type. `SWAP` of two variables of the same list or map
 type SHALL be accepted.
 
 #### Scenario: PRINT of a list

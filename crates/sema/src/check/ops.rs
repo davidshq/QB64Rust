@@ -267,6 +267,7 @@ pub(super) fn promote(t: Ty) -> Ty {
         Ty::Bit { .. } => unreachable!("{BIT_VALUE_UNREACHABLE}"),
         Ty::User(_) => unreachable!("a whole `TYPE` value is never an operand"),
         crate::collection_types!() => unreachable!("a whole list or map is never an operand (`Checker::load`)"),
+        crate::ref_types!() => unreachable!("a reference is never an arithmetic operand (`Checker::load`)"),
         Ty::Enum(_) => unreachable!("an enum value is a `LONG` before it is an operand (`Checker::binary`)"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
@@ -441,7 +442,7 @@ pub(super) fn wrap(v: i64, ty: Ty) -> i64 {
         Ty::U32 => i64::from(v as u32),
         Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => v,
         Ty::Bit { .. } => wrap(v, ty.storage()),
-        Ty::F32 | Ty::F64 | Ty::F80 | Ty::Str | Ty::User(_) | crate::collection_types!() => {
+        Ty::F32 | Ty::F64 | Ty::F80 | Ty::Str | Ty::User(_) | crate::collection_types!() | crate::ref_types!() => {
             unreachable!("integer constant folded to {ty:?}")
         }
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
@@ -777,7 +778,8 @@ mod tests {
             | Ty::FixedStr(_)
             | Ty::User(_)
             | Ty::Enum(_)
-            | crate::collection_types!()) => {
+            | crate::collection_types!()
+            | crate::ref_types!()) => {
                 panic!("{other:?} is not printed")
             }
         }

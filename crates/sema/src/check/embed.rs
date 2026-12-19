@@ -219,6 +219,8 @@ impl Checker<'_> {
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,
         };

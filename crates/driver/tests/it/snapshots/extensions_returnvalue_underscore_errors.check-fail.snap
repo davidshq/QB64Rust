@@ -2,4 +2,4 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-extensions_returnvalue_underscore_errors.bas:4:1: error: unknown extension `_RETURNVALUE`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, QB64RUST
+extensions_returnvalue_underscore_errors.bas:4:1: error: unknown extension `_RETURNVALUE`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, REFTYPES, QB64RUST

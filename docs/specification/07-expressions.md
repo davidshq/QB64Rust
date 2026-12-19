@@ -10,7 +10,7 @@ those; their syntax is shown here.
 
 ### Syntax
 
-<!-- grammar: Expression Tail Operation Operand PowerOperand PrefixOperator BinaryOperator OtherOperator Primary ValueStart OtherStart Postfix Selector Arguments FileArguments Argument TypeArgument TypeWord ListLiteral InterpolatedString -->
+<!-- grammar: Expression Tail Operation Operand PowerOperand PrefixOperator BinaryOperator OtherOperator Primary ValueStart OtherStart NewRecord NewField Postfix Selector Arguments FileArguments Argument TypeArgument TypeWord ListLiteral InterpolatedString -->
 ```ebnf
 Expression     = Operand Tail .
 Tail           = { Operation } .
@@ -23,7 +23,10 @@ OtherOperator  = ( "+" | "-" ) { "+" } | "*" | "/" | "\" | "MOD" | "<>" | "<" | 
                | "AND" | "OR" | "XOR" | "EQV" | "IMP" | "_ANDALSO" | "_ORELSE" .
 Primary            = ( string | ValueStart | value_name [ Arguments ] ) Postfix .
 ValueStart         = ListLiteral | "(" Expression ")" | OtherStart .
-OtherStart         = number | InterpolatedString | "INPUT$" FileArguments | enum_function Arguments .
+OtherStart         = number | InterpolatedString | "INPUT$" FileArguments | enum_function Arguments
+                   | NewRecord | "NOTHING" .
+NewRecord          = "NEW" name [ "(" [ NewField { "," NewField } [ "," ] ] ")" ] .
+NewField           = name "=" Expression .
 Postfix            = { Selector } .
 Selector           = "." name [ Arguments ] | "[" Expression "]" .
 Arguments          = "(" [ Argument ] { "," [ Argument ] } ")" .

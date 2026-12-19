@@ -31,8 +31,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   `07-expressions.md`) and `grammar.md`, the grammar of the whole core language, which a test holds to the parser
   over 3,886 programs. The user then decides whether to write the other eleven chapters, whether to add
   conformance programs, and how to rule on the open questions Q1 to Q11 of `studies\67` §7.
-- **`REF TYPE`, records shared by reference, for `next`** (`studies\65`; user, 2026-12-16): an OpenSpec change.
-  Its first step is a prototype of counted references and the collector for circles.
+- **Shared records (`REF TYPE`) are built**: the extension `REFTYPES` of the edition `next`, archived OpenSpec
+  change `ref-type`. Its large run is the next merge's.
 - **The next merge into `main` is run as `just merge --force`** (archived OpenSpec change `merge-pass-cache`,
   task 5.1). The pass cache is empty, so it takes about as long as a plain merge, fills the cache and sets the first
   date of an uncached run. The merge after it is the first to use the cache: record its times of

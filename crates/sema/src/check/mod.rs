@@ -29,7 +29,9 @@ mod opengl;
 mod ops;
 mod places;
 mod proc;
+mod refs;
 mod results;
+mod tested;
 mod walk;
 mod whole;
 
@@ -90,8 +92,12 @@ pub fn check_with(map: &SourceMap, program: &ParsedProgram, fold: bool, fixes: F
             for kind in declared {
                 prog.symbols.mark_declared(kind);
             }
-            // The lints, once, on a program without errors (spec `compiler/lints`, design D1 of `lints`). The
-            // parser's errors are not in `diags`, so they are asked for too.
+            // The test before a dot, then the lints, each once and on a program without errors (design D9 of
+            // `ref-type`; spec `compiler/lints`, design D1 of `lints`). The parser's errors are not in `diags`, so
+            // they are asked for too.
+            if !diags.has_errors() && !program.diagnostics().has_errors() {
+                tested::run(&prog, map, &mut diags);
+            }
             if !diags.has_errors() && !program.diagnostics().has_errors() {
                 crate::lints::run(&prog, program, map, program.main().file, &mut diags);
             }
@@ -166,6 +172,8 @@ fn check_once(
         pp_drop: None,
         pp_ghosts: HashSet::new(),
         types_by_name: HashMap::new(),
+        refs_by_name: HashMap::new(),
+        ref_blocks: Vec::new(),
         enum_blocks: Vec::new(),
         enums_by_name: HashMap::new(),
         enum_defs: HashMap::new(),
@@ -429,8 +437,12 @@ fn declare_names_in<'a>(c: &mut Checker<'a>, top: &[Node<'a>], statements: &[Nod
     c.collect_block_settings(&mut cur, skips, &mut at_block);
     let enum_blocks = std::mem::take(&mut c.enum_blocks);
     c.declare_enums(&enum_blocks, skips);
+    // The names of the `REF TYPE` blocks before the `TYPE`s, their fields after (design D3 of `ref-type`).
+    let ref_blocks = std::mem::take(&mut c.ref_blocks);
+    let ref_ids = c.declare_ref_names(&ref_blocks, skips);
     let type_blocks = std::mem::take(&mut c.type_blocks);
     c.declare_types(&type_blocks, skips);
+    c.declare_ref_fields(&ref_blocks, &ref_ids);
     // The default types follow the file (design D2): the table as it stands at each procedure's header.
     for &stmt in top {
         c.collect_defaults(stmt, skips);
@@ -874,6 +886,10 @@ struct Checker<'a> {
     pp_ghosts: HashSet<String>,
     /// The user types by name.
     types_by_name: HashMap<String, TypeId>,
+    /// The shared record types by name, in capitals (design D3 of `ref-type`).
+    refs_by_name: HashMap<String, crate::RefId>,
+    /// Every `REF TYPE` block of the program in file order, as pass 1 lists them.
+    ref_blocks: Vec<ast::TypeBlock<'a>>,
     /// Every `ENUM` block of the program in file order, wherever it stands, as pass 1 lists them.
     enum_blocks: Vec<ast::EnumBlock<'a>>,
     /// The enums by name, in capitals (design D7 of `extensions-switch-enum`).
@@ -1627,6 +1643,10 @@ impl<'a> Checker<'a> {
         }
         if let Some(b) = ast::TypeBlock::cast(node) {
             self.block_seq.insert(node.key(), self.block_seq.len());
+            if b.header().is_some_and(|h| h.is_ref()) {
+                self.ref_blocks.push(b);
+                return;
+            }
             self.consts_above
                 .insert(node.key(), (self.const_names.len(), at.in_proc));
             self.type_blocks.push(b);
@@ -2422,7 +2442,7 @@ impl Checker<'_> {
                                 Place::Var(v)
                             }
                             None => {
-                                let value = self.expr_or_enum(value_node)?;
+                                let value = self.expr_or_ref(value_node)?;
                                 let var = self.target(t)?;
                                 let ty = self.prog.var(var).ty;
                                 let value = self.assigned(value, ty, t.span)?;
@@ -2448,6 +2468,8 @@ impl Checker<'_> {
             e @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
@@ -2509,7 +2531,7 @@ impl Checker<'_> {
             self.push(node, StmtKind::Assign { place, value });
             return Ok(());
         }
-        let value = self.expr_or_enum(value_node)?;
+        let value = self.expr_or_ref(value_node)?;
         let value = self.assigned(value, ty, target)?;
         self.push(node, StmtKind::Assign { place, value });
         Ok(())
@@ -2519,6 +2541,13 @@ impl Checker<'_> {
     /// taken only into a place of its own enum (spec `language/enums`, "A value of another type is refused").
     fn assigned(&mut self, value: crate::Expr, ty: Ty, target: Span) -> R<crate::Expr> {
         match (ty, value.qb) {
+            (Ty::Ref { .. }, _) => self.ref_value(value, ty),
+            (_, crate::ref_types!()) => {
+                let target = show_bytes(self.text(target));
+                let ty = self.prog.a_type_name(ty);
+                let shown = self.ref_shown(&value);
+                Err(self.error(value.span, format!("`{target}` is {ty}, and {shown}")))
+            }
             (Ty::Enum(id), _) => {
                 let value = self.enum_value(value, id)?;
                 self.store(value, Ty::I32)
@@ -2574,7 +2603,9 @@ impl Checker<'_> {
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
-            | ast::Expr::Interp(_) => None,
+            | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_) => None,
         };
         name.is_some_and(|t| self.word(t) == word)
     }

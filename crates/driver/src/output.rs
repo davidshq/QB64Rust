@@ -116,7 +116,7 @@ mod tests {
             encoding: None,
             strings: None,
             extensions: qb64rust_base::extensions::Extensions::OFF,
-            explicit: false,
+            strict: qb64rust_base::edition::Strict::default(),
         }
     }
 

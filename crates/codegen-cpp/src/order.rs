@@ -40,7 +40,10 @@ pub(crate) enum Raises {
     /// `LBOUND` and `UBOUND`). Two such parts give the same error and element 0 in either order (user, Q1,
     /// 2026-11-07).
     Index,
-    /// Any other error.
+    /// Only error 91, of a field read through `NOTHING` (OpenSpec change `ref-type`, design D8). Two such parts give
+    /// the same error and a zero field in either order.
+    Nothing,
+    /// Any other error, or more than one.
     Other,
 }
 
@@ -82,21 +85,33 @@ impl Class {
         reads: false,
     };
 
+    /// Error 91 of a record that is `NOTHING`.
+    const NOTHING: Class = Class {
+        state: false,
+        raises: Raises::Nothing,
+        reads: false,
+    };
+
     pub(crate) fn join(self, other: Class) -> Class {
         Class {
             state: self.state || other.state,
-            raises: self.raises.max(other.raises),
+            raises: match (self.raises, other.raises) {
+                (a, b) if a == b => a,
+                (Raises::No, r) | (r, Raises::No) => r,
+                _ => Raises::Other,
+            },
             reads: self.reads || other.reads,
         }
     }
 }
 
 /// Whether evaluating `a` and `b` in the other order could change what the program does (design D3): one
-/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks.
+/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks, or
+/// both only error 91.
 pub(crate) fn conflict(a: Class, b: Class) -> bool {
     let state = (a.state && b.reads) || (b.state && a.reads);
     let raises =
-        a.raises != Raises::No && b.raises != Raises::No && !(a.raises == Raises::Index && b.raises == Raises::Index);
+        a.raises != Raises::No && b.raises != Raises::No && (a.raises != b.raises || a.raises == Raises::Other);
     state || raises
 }
 
@@ -341,6 +356,11 @@ impl Ctx<'_> {
                 .join(Class::RAISES),
             // Its values in order, then each added, which raises when memory runs out.
             ExprKind::ListLit { items, .. } => all(&mut items.iter()).join(Class::RAISES),
+            ExprKind::Nothing => Class::CONSTANT,
+            // As a list literal.
+            ExprKind::New { fields, .. } => all(&mut fields.iter().map(|(_, v)| v)).join(Class::RAISES),
+            ExprKind::RefCompare { lhs, rhs, .. } => self.expr(lhs).join(self.expr(rhs)),
+            ExprKind::Record(from) => self.expr(from).join(Class::NOTHING),
             ExprKind::Binary { op, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
@@ -411,6 +431,7 @@ impl Ctx<'_> {
                 .join(self.expr(key))
                 .join(self.index())
                 .join(Class::READS),
+            Place::Field { record, .. } => self.expr(record).join(Class::NOTHING).join(Class::READS),
         }
     }
 
@@ -546,7 +567,9 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
         | ExprKind::MemOf { .. }
         | ExprKind::AddressOf(_)
         | ExprKind::ArrayBytes(_)
-        | ExprKind::Allocated(_) => {}
+        | ExprKind::Allocated(_)
+        | ExprKind::Nothing
+        | ExprKind::Record(_) => {}
         // `func_lbound(desc,dim,n)`: the dimension is the one part evaluated. A member array's bound is a constant,
         // or its dimension in a comma expression.
         ExprKind::Bound {
@@ -564,12 +587,16 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
             ..
         } => {}
         // The operators and `qb_safe_idiv`, `qb_safe_mod`, `pow2`; `qbs_add` and `qbs_equal` and their kin.
-        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
+        ExprKind::Binary { lhs, rhs, .. }
+        | ExprKind::Concat(lhs, rhs)
+        | ExprKind::StrCompare { lhs, rhs, .. }
+        | ExprKind::RefCompare { lhs, rhs, .. } => {
             parts.push(expr_part(cx, lhs));
             parts.push(expr_part(cx, rhs));
         }
-        // `?:` is ordered, and only one branch runs. A list literal is a comma expression, which runs in order.
-        ExprKind::Choice { .. } | ExprKind::ListLit { .. } => {}
+        // `?:` is ordered, and only one branch runs. A list literal and `NEW` are comma expressions, which run in
+        // order.
+        ExprKind::Choice { .. } | ExprKind::ListLit { .. } | ExprKind::New { .. } => {}
         ExprKind::Call { builtin, args } => call_parts(cx, *builtin, args, &mut parts),
         ExprKind::CallProc { args, .. } => arg_parts(cx, args, &mut parts),
         ExprKind::Text { text, at, .. } => {
@@ -714,9 +741,10 @@ pub(crate) fn op_group<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         // too; a number is one C++ assignment, whose value C++20 evaluates first on both platforms, and the indexes
         // in the target are a group of their own (`flat_index`). A string into a variable or a member of one:
         // `qbs_set(target,value)`.
-        // Into a list's item: separate statements of their own (`store_item`).
+        // Into a list's item, or a field of a shared record: separate statements of their own (`store_item`,
+        // `store_field`).
         Op::Assign { place, value } => {
-            if is_qbs(value.ty) && !place.has_element() && !place.has_item() {
+            if is_qbs(value.ty) && !place.has_element() && !place.has_item() && !place.in_record() {
                 parts.push(Part::Place(place));
                 parts.push(expr_part(cx, value));
             }
@@ -872,7 +900,12 @@ impl<'a> Emitter<'a> {
             }
             match *part {
                 Part::Expr(e) => {
-                    let text = self.value(e);
+                    // A list or a map is an argument: the copy made for the call (`coll_temp`).
+                    let text = if let qb64rust_ir::collection_types!() = e.ty {
+                        self.coll_temp(e)
+                    } else {
+                        self.value_kept(e)
+                    };
                     // A string of either kind is its `qbs*`.
                     let ty = if is_qbs(e.ty) { "qbs*" } else { c_type(e.ty) };
                     let name = self.seq_temp(ty);
@@ -897,8 +930,8 @@ impl<'a> Emitter<'a> {
                             HeldPlace::Flat(name)
                         }
                         Place::Var(_) => unreachable!("a variable is found without evaluating anything"),
-                        Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
-                            let bytes = self.bytes_of(place);
+                        Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
+                            let bytes = self.keeping(place.in_record(), |e| e.bytes_of(place));
                             let name = self.seq_temp("char*");
                             out.push(format!("{name}={bytes}"));
                             HeldPlace::Bytes(name)

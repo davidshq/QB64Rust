@@ -337,10 +337,13 @@ impl Checker<'_> {
             let external = self.prog.proc(id).external.is_some();
             if external && crate::owns_heap(&self.prog.types, ty) {
                 // Design D4 of `lists-and-maps`: a library's procedure takes no list or map.
-                return Err(self.error(
-                    param.node().span(),
-                    "a `DECLARE LIBRARY` parameter cannot be a list or a map",
-                ));
+                let msg = if matches!(ty, Ty::Ref { .. }) {
+                    "a `DECLARE LIBRARY` parameter cannot be a shared record: a reference has no meaning outside the \
+                     running program"
+                } else {
+                    "a `DECLARE LIBRARY` parameter cannot be a list or a map"
+                };
+                return Err(self.error(param.node().span(), msg));
             }
             if !external {
                 self.reserved(name_tok, &name, suffix)?;
@@ -930,6 +933,11 @@ impl Checker<'_> {
             {
                 Err(self.module_word_off(name_tok, &name))
             }
+            // `REF TYPE City` in a file where `REF` is no word (spec `language/shared-records`, "The REF TYPE
+            // block").
+            _ if (name == "REF" || name == "_REF") && suffix.is_none() && stmt.call_keyword().is_none() => {
+                Err(self.ref_word_off(name_tok, &name))
+            }
             // An OpenGL routine in a program without `SUB _GL`, or a `_GL…` name that is none (design D3 of
             // `m4-sub-gl`): the old compiler's "Syntax error".
             _ if self.is_gl_like(&name) => {
@@ -1176,6 +1184,11 @@ impl Checker<'_> {
             args.push(self.item_copy(arg, copies, node));
             return Ok(());
         }
+        if let crate::ref_types!() = pty {
+            let arg = self.ref_arg(node, pty, copies)?;
+            args.push(arg);
+            return Ok(());
+        }
         // A parameter of an enum takes a value of that enum only (spec `language/enums`, "An argument of another
         // enum"); its variable, element or member is passed by reference as a `LONG`'s is.
         let e = match pty {
@@ -1185,6 +1198,7 @@ impl Checker<'_> {
             }
             crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) => self.expr(node)?,
             crate::collection_types!() => unreachable!("a list or map argument is passed above"),
+            crate::ref_types!() => unreachable!("a reference is passed above"),
         };
         // The old compiler words a FUNCTION's "... required for function" and a SUB's "... for sub"
         // (`verification\v44_x56`), so the two are told apart for the note after the error.
@@ -1456,6 +1470,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
@@ -1658,7 +1674,7 @@ enum ArrayKind {
     FixedStr(u32),
     User(crate::TypeId),
     Enum(crate::EnumId),
-    /// A list or a map: the same type (design D3 of `lists-and-maps`).
+    /// A list, a map or a shared record type: the same type (design D3 of `lists-and-maps` and of `ref-type`).
     Coll(Ty),
 }
 
@@ -1672,7 +1688,7 @@ fn array_kind(t: Ty, pointer_bytes: u32) -> ArrayKind {
         Ty::FixedStr(n) => ArrayKind::FixedStr(n),
         Ty::User(id) => ArrayKind::User(id),
         Ty::Enum(id) => ArrayKind::Enum(id),
-        crate::collection_types!() => ArrayKind::Coll(t),
+        crate::collection_types!() | crate::ref_types!() => ArrayKind::Coll(t),
         Ty::I8 | Ty::U8 => ArrayKind::Int(8),
         Ty::I16 | Ty::U16 => ArrayKind::Int(16),
         Ty::I32 | Ty::U32 => ArrayKind::Int(32),

@@ -588,6 +588,8 @@ impl<'a> Checker<'a> {
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,
@@ -710,15 +712,16 @@ impl<'a> Checker<'a> {
                 };
                 (keys, key)
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | crate::ref_types!() => {
                 unreachable!("a list or a map after `IN`")
             }
         };
         let (var_shown, source_shown) = (show_bytes(self.text(t.span)), show_bytes(self.text(span)));
-        // A record, an enum, a list and a map take only their own type; numbers and strings convert as a store does.
-        let exact = |t: Ty| matches!(t, Ty::User(_) | Ty::Enum(_) | Ty::List(_) | Ty::Map(_));
+        // A record, an enum, a list, a map and a reference take only their own type; numbers and strings convert as
+        // a store does.
+        let exact = |t: Ty| matches!(t, Ty::User(_) | Ty::Enum(_) | Ty::List(_) | Ty::Map(_) | Ty::Ref { .. });
         let compatible = if exact(item) || exact(var_ty) {
-            item == var_ty
+            item.fits(var_ty)
         } else {
             item.is_string() == var_ty.is_string()
         };
@@ -752,7 +755,12 @@ impl<'a> Checker<'a> {
                 from: item_place,
                 to: var.clone(),
             },
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => {
+            crate::numeric_types!()
+            | Ty::Str
+            | Ty::FixedStr(_)
+            | Ty::Enum(_)
+            | crate::collection_types!()
+            | crate::ref_types!() => {
                 let load = Expr {
                     span,
                     ty: item,
@@ -905,7 +913,7 @@ impl<'a> Checker<'a> {
                     };
                     return self.store(e, Ty::Str);
                 }
-                ty @ (crate::numeric_types!() | Ty::Enum(_) | Ty::User(_)) => ty,
+                ty @ (crate::numeric_types!() | Ty::Enum(_) | Ty::User(_) | crate::ref_types!()) => ty,
             },
             None => {
                 // A FUNCTION's list or map result (design D10 of `lists-and-maps`), or any string expression.
@@ -1080,6 +1088,7 @@ impl<'a> Checker<'a> {
                     }
                     Ty::Enum(_) => Err(self.error(t.span, enum_for_variable(&shown))),
                     crate::collection_types!() => Err(self.error(t.span, coll_for_variable(&shown))),
+                    crate::ref_types!() => Err(self.error(t.span, ref_for_variable(&shown))),
                 };
             }
             return Err(self.error(args.node().span(), "a `FOR` variable cannot be an array element"));
@@ -1102,6 +1111,7 @@ impl<'a> Checker<'a> {
                 }
                 Ty::Enum(_) => Err(self.error(t.span, enum_for_variable(&shown))),
                 crate::collection_types!() => Err(self.error(t.span, coll_for_variable(&shown))),
+                crate::ref_types!() => Err(self.error(t.span, ref_for_variable(&shown))),
             };
         }
         if self.procs_by_name.contains_key(&name) {
@@ -1120,6 +1130,12 @@ impl<'a> Checker<'a> {
         }
         if let Ty::Enum(_) = self.prog.var(var).ty {
             return Err(self.error(t.span, enum_for_variable(&shown)));
+        }
+        if let crate::collection_types!() = self.prog.var(var).ty {
+            return Err(self.error(t.span, coll_for_variable(&shown)));
+        }
+        if let crate::ref_types!() = self.prog.var(var).ty {
+            return Err(self.error(t.span, ref_for_variable(&shown)));
         }
         if self.prog.var(var).ty.is_string() {
             return Err(self.error(
@@ -1417,6 +1433,10 @@ impl<'a> Checker<'a> {
             t @ (Ty::I64 | Ty::U64 | Ty::F32 | Ty::F64 | Ty::F80) => t,
             Ty::User(_) => unreachable!("a whole `TYPE` value is no value"),
             crate::collection_types!() => unreachable!("a whole list or map is no value here (`Checker::load`)"),
+            crate::ref_types!() => {
+                let msg = "`SELECT CASE` needs a number or a string, not a shared record";
+                return Err(self.error(e.span, msg));
+            }
             crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
             crate::Ty::Bit { .. } => unreachable!("`storage` gives no `_BIT`"),
         };
@@ -1527,6 +1547,11 @@ pub(super) fn coll_for_variable(shown: &str) -> String {
     format!("the `FOR` variable `{shown}` must be a number; `FOR EACH x IN {shown}` loops over a list's items")
 }
 
+/// The error for a `FOR` variable of a shared record type (spec `language/shared-records`).
+pub(super) fn ref_for_variable(shown: &str) -> String {
+    format!("the `FOR` variable `{shown}` must be a number, not a shared record")
+}
+
 /// The error for a `FOR` variable of an enum (spec `language/enums`, "A loop over all members").
 pub(super) fn enum_for_variable(shown: &str) -> String {
     format!(
@@ -1548,6 +1573,7 @@ fn for_temp(ty: Ty) -> Ty {
         Ty::User(_) => unreachable!("a `TYPE` variable as a `FOR` variable is rejected first"),
         Ty::Enum(_) => unreachable!("an enum variable as a `FOR` variable is rejected first"),
         crate::collection_types!() => unreachable!("a list or map as a `FOR` variable is rejected first"),
+        crate::ref_types!() => unreachable!("a reference as a `FOR` variable is rejected first"),
         crate::place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
         crate::Ty::Bit { .. } => unreachable!("a `_BIT` variable as a `FOR` variable is rejected first"),
     }

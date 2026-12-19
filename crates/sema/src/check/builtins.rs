@@ -24,7 +24,9 @@ pub(super) fn supported_builtin(name: &str, suffix: Option<Ty>) -> Option<Suppor
         None => lookup(name, false),
         Some(Ty::Str) => lookup(name, true),
         // No built-in is written with a number suffix.
-        Some(crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) | crate::collection_types!()) => None,
+        Some(
+            crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() | crate::ref_types!(),
+        ) => None,
         Some(crate::place_only_types!()) => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
 }
@@ -476,6 +478,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Item(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Paren(_)
@@ -690,7 +694,8 @@ impl Checker<'_> {
                         | Ty::Str
                         | Ty::User(_)
                         | Ty::Enum(_)
-                        | crate::collection_types!(),
+                        | crate::collection_types!()
+                        | crate::ref_types!(),
                     ) => {
                         unreachable!("`numeric_type` gives signed numeric types only")
                     }
@@ -985,6 +990,8 @@ impl Checker<'_> {
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
@@ -1016,7 +1023,11 @@ impl Checker<'_> {
         } else {
             self.graphics_place(node, name)?
         };
-        let root = self.prog.var(place.root()).ty;
+        let Some(root) = place.root() else {
+            // OpenSpec change `ref-type`.
+            return Err(self.unsupported(span, format!("a field of a shared record as the array of `{name}`")));
+        };
+        let root = self.prog.var(root).ty;
         if let Place::Element {
             array: crate::ArrayRef::Var(array),
             index,
@@ -1103,7 +1114,8 @@ impl Checker<'_> {
             | Ty::FixedStr(_)
             | Ty::User(_)
             | Ty::Enum(_)
-            | crate::collection_types!() => {
+            | crate::collection_types!()
+            | crate::ref_types!() => {
                 let msg = "`PALETTE USING` needs an array of `INTEGER` or `LONG`";
                 return Err(self.error(target.node().span(), msg));
             }
@@ -1130,6 +1142,8 @@ impl Checker<'_> {
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::Paren(_)
@@ -1183,6 +1197,10 @@ impl Checker<'_> {
                 | ExprKind::Call { .. }
                 | ExprKind::CollOp { .. }
                 | ExprKind::ListLit { .. }
+                | ExprKind::Nothing
+                | ExprKind::New { .. }
+                | ExprKind::RefCompare { .. }
+                | ExprKind::Record(_)
                 | ExprKind::CallProc { .. } => {
                     return Err(self.error(span, format!("`{name}` needs an array here")));
                 }
@@ -1259,6 +1277,8 @@ impl Checker<'_> {
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => None,

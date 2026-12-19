@@ -43,7 +43,8 @@ pub(crate) fn input_type_code(ty: Ty, place: &Place, pointer_bytes: u32) -> u32 
     let kind = match place {
         Place::Var(_) => VARIABLE,
         Place::Element { .. } => ELEMENT,
-        Place::Member { .. } => MEMBER,
+        // A field of a shared record is reached as a member is, by its address.
+        Place::Member { .. } | Place::Field { .. } => MEMBER,
         Place::Item { .. } => unreachable!("`INPUT` to a list's item (`check::io`)"),
     };
     let (bits, flags) = match ty {
@@ -62,7 +63,7 @@ pub(crate) fn input_type_code(ty: Ty, place: &Place, pointer_bytes: u32) -> u32 
         | Ty::U64
         | Ty::Off
         | Ty::UOff => (ty.stored_bits(pointer_bytes).expect("an integer type"), 0),
-        Ty::Str | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() => {
+        Ty::Str | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
             unreachable!("a numeric target, not {ty:?}")
         }
     };
@@ -240,7 +241,8 @@ impl Emitter<'_> {
                         | Ty::Str
                         | Ty::FixedStr(_)
                         | Ty::User(_)
-                        | qb64rust_ir::collection_types!() => {
+                        | qb64rust_ir::collection_types!()
+                        | qb64rust_ir::ref_types!() => {
                             unreachable!("a `PRINT USING` number formatted as {as_:?} (`validate`)")
                         }
                     };
@@ -515,7 +517,9 @@ impl Emitter<'_> {
                     )
                 }
                 Ty::User(_) => unreachable!("a `READ` target of a user type (`validate`)"),
-                qb64rust_ir::collection_types!() => unreachable!("a `READ` target of a list or a map (`check::io`)"),
+                qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
+                    unreachable!("a `READ` target of a list or a map (`check::io`)")
+                }
             };
             self.store(place, false, &mut |_| read.clone(), out);
         }
@@ -581,7 +585,7 @@ impl Emitter<'_> {
                     input_type_code(ty, place, self.p.pointer_bytes())
                 )
             }
-            Ty::Str | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() => {
+            Ty::Str | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
                 unreachable!("a numeric target, not {ty:?}")
             }
         }

@@ -39,10 +39,12 @@ TESTS = Path("tests/libqb")
 INCLUDE = Path("libqb/internal/c/libqb/include")
 SRC = Path("libqb/internal/c/libqb/src")
 OUT = Path("target/libqb-tests")
-# Each test program: the libqb sources it is linked with, beside the harness test.cpp.
+# Each test program: the libqb sources it is linked with, beside the harness test.cpp. A program with none tests a
+# header of the code generator's that it includes itself, such as ref_rt.cpp (OpenSpec change ref-type).
 PROGRAMS = {
     "buffer": [SRC / "buffer.cpp"],
     "utf8": [SRC / "qb64rust-utf8.cpp"],
+    "ref_rt": [],
 }
 WHOLE = TESTS / "whole"
 # The test programs that link the whole libqb (tests/libqb/whole/README.md). network and network_stub run the same
@@ -123,7 +125,8 @@ def tested_files() -> dict[str, list[str]]:
     """The libqb files the test programs test, relative to libqb/, each with the programs that test it."""
     out: dict[str, list[str]] = {}
     for name, sources in PROGRAMS.items():
-        out.setdefault(sources[0].relative_to("libqb").as_posix(), []).append(name)
+        if sources:
+            out.setdefault(sources[0].relative_to("libqb").as_posix(), []).append(name)
     for name, rel in WHOLE_PROGRAMS.items():
         out.setdefault(rel, []).append(name)
     return out

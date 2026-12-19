@@ -85,6 +85,8 @@ impl Emitter<'_> {
             format!("qbs_free(*(qbs**)({at}));\n")
         } else if let qb64rust_ir::collection_types!() = t {
             crate::collections::call(t, "free", &format!("*({}*)({at})", c_type(t)))
+        } else if crate::refs::is_ref(t) {
+            format!("qbr_ref_set((qbr_ref**)({at}),NULL);\n")
         } else if let Some(id) = self.owner(t) {
             format!("{}((char*)({at}));\n", udt_fn(id, "free"))
         } else {
@@ -102,6 +104,10 @@ impl Emitter<'_> {
             let c = c_type(t);
             let (to, from) = (format!("*({c}*)({to})"), format!("*({c}*)({from})"));
             return crate::collections::call(t, "copy", &format!("{to},{from}"));
+        }
+        // The same record, with one more count (spec `language/shared-records`, "Assignment shares the record").
+        if crate::refs::is_ref(t) {
+            return format!("qbr_ref_set((qbr_ref**)({to}),*(qbr_ref**)({from}));\n");
         }
         if let Some(id) = self.owner(t) {
             return format!("{}((char*)({to}),(char*)({from}));\n", udt_fn(id, "clone"));
@@ -235,7 +241,7 @@ impl Emitter<'_> {
                     "{}({slot},(ptrszint**)(copy_from+{here}));",
                     dyn_fn(id, i, "set")
                 )));
-            } else if let qb64rust_ir::collection_types!() = m.ty {
+            } else if let qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() = m.ty {
                 self.copy_colls(m, &here, depth, steps);
             } else if !m.bounds.is_empty() && (m.ty == Ty::Str || matches!(m.ty, Ty::User(_))) {
                 Self::loop_over(m.count(), size, &here, depth, steps, |item, steps| {
@@ -264,7 +270,7 @@ impl Emitter<'_> {
             if m.dynamic {
                 continue;
             }
-            if let qb64rust_ir::collection_types!() = m.ty {
+            if let qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() = m.ty {
                 self.copy_colls(m, &here, depth, steps);
             } else if !self.owns_desc(m.ty) {
                 steps.push(Step::ToFrom(bytes_copy(&here, self.member_size(m))));
@@ -278,7 +284,8 @@ impl Emitter<'_> {
         }
     }
 
-    /// A list or map member at `at` (also a member array of them), each copied deep into the target's own.
+    /// A list or map member at `at` (also a member array of them), each copied deep into the target's own; or a
+    /// reference, which then refers to the same record.
     fn copy_colls(&self, m: &Member, at: &str, depth: u32, steps: &mut Vec<Step>) {
         let copy = |item: &str| self.clone_value(m.ty, &format!("copy_to+{item}"), &format!("copy_from+{item}"));
         if m.bounds.is_empty() {

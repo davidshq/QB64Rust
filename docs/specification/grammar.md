@@ -31,7 +31,7 @@ type_suffix = "~%%" | "~&&" | "~%&" | "~`" { digit } | "%%" | "%&" | "~%" | "~&"
 A name is a word that the extensions of `next` do not reserve. `value_name` is a name that can stand as a value.
 
 ```ebnf
-name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT and IMPORT as a part between dots> .
+name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW and NOTHING as a part between dots> .
 value_name = <a name other than AND, ELSE, EQV, IMP, MOD, NOT, OR, THEN, TO, XOR, _ANDALSO, _NEGATE and _ORELSE> .
 ```
 
@@ -133,16 +133,20 @@ DeclaredName = name { "." name } .
 
 The words of a type are taken up to the end of the clause; chapter 4 says which words make a type. Where `LIST`
 or `MAP` is followed by `OF`, the type is a list or a map. Before a declaration's names, `_UNSIGNED` followed by a
-word is part of the type.
+word is part of the type. `NOTHING` stands only after `OR`, as in `City OR NOTHING`.
 
 ```ebnf
 Type           = CollectionType | WordType .
-WordType       = ( type_word { name } | ( "LIST" | "MAP" ) [ not_of { name } ] ) [ "*" ( number | name ) ] .
+WordType       = ( ( type_word | OrNothing ) { TypePart } | ( "LIST" | "MAP" ) [ ( not_of | OrNothing ) { TypePart } ] )
+                 [ "*" ( number | name ) ] .
+TypePart       = type_part | OrNothing .
+OrNothing      = "OR" [ "NOTHING" ] .
 LeadingType    = [ "_UNSIGNED" | "UNSIGNED" ] lead_word [ "*" ( number | name ) ] .
 CollectionType = "LIST" "OF" ElementType | "MAP" "OF" ElementType "TO" ElementType .
 ElementType    = CollectionType | WordType .
-type_word      = <a name other than LIST and MAP> .
-not_of         = <a name other than OF> .
+type_word      = <a name other than LIST, MAP and OR> .
+type_part      = <a name other than OR> .
+not_of         = <a name other than OF and OR> .
 lead_word      = <a name other than _UNSIGNED and UNSIGNED> .
 ```
 
@@ -179,7 +183,7 @@ option_token     = <any token but a line end, : or ELSE> .
 Records and enums are blocks of their own lines.
 
 ```ebnf
-TypeBlock  = "TYPE" name BlockSeparator { [ Field ] BlockSeparator } "END" "TYPE" .
+TypeBlock  = [ "REF" ] "TYPE" name BlockSeparator { [ Field ] BlockSeparator } "END" "TYPE" .
 Field      = [ Marker ] "AS" LeadingType FieldName { "," FieldName }
            | Marker field_name FieldTail FieldEnd
            | unmarked_name FieldTail FieldEnd
@@ -188,11 +192,12 @@ FieldEnd   = "AS" FieldType { Marker } .
 FieldName  = { Marker } listed_name FieldTail .
 FieldTail  = { Marker } [ Bounds { Marker } ] .
 FieldType  = CollectionType
-           | ( field_type_word { name } | ( "LIST" | "MAP" ) [ not_of { name } ] ) [ "*" ( number | name ) ] .
+           | ( ( field_type_word | OrNothing ) { TypePart } | ( "LIST" | "MAP" ) [ ( not_of | OrNothing ) { TypePart } ] )
+             [ "*" ( number | name ) ] .
 field_name = <a name other than AS> .
 unmarked_name   = <a name other than AS, _DYNAMIC and _STATIC> .
 listed_name     = <a name other than _DYNAMIC and _STATIC> .
-field_type_word = <a name other than LIST, MAP, _DYNAMIC and _STATIC> .
+field_type_word = <a name other than LIST, MAP, OR, _DYNAMIC and _STATIC> .
 Marker     = "_DYNAMIC" | "_STATIC" .
 EnumBlock  = "ENUM" name BlockSeparator { [ name [ "=" Expression ] ] BlockSeparator } "END" "ENUM" .
 BlockSeparator = ":" | newline .
@@ -219,7 +224,10 @@ OtherOperator  = ( "+" | "-" ) { "+" } | "*" | "/" | "\" | "MOD" | "<>" | "<" | 
 ```ebnf
 Primary            = ( string | ValueStart | value_name [ Arguments ] ) Postfix .
 ValueStart         = ListLiteral | "(" Expression ")" | OtherStart .
-OtherStart         = number | InterpolatedString | "INPUT$" FileArguments | enum_function Arguments .
+OtherStart         = number | InterpolatedString | "INPUT$" FileArguments | enum_function Arguments
+                   | NewRecord | "NOTHING" .
+NewRecord          = "NEW" name [ "(" [ NewField { "," NewField } [ "," ] ] ")" ] .
+NewField           = name "=" Expression .
 Postfix            = { Selector } .
 Selector           = "." name [ Arguments ] | "[" Expression "]" .
 Arguments          = "(" [ Argument ] { "," [ Argument ] } ")" .

@@ -275,7 +275,7 @@ impl Fmt<'_> {
                 let user = self.program.symbols.at(t.span.file, t.span.start).is_some_and(|id| {
                     matches!(
                         self.program.symbols.get(id).kind,
-                        SymbolKind::Type(_) | SymbolKind::Enum(_)
+                        SymbolKind::Type(_) | SymbolKind::RefType(_) | SymbolKind::Enum(_)
                     )
                 });
                 let text = if user { self.name(t) } else { self.kw2(self.tok(t)) };
@@ -297,11 +297,15 @@ impl Fmt<'_> {
             .is_some_and(|id| {
                 matches!(
                     self.program.symbols.get(id).kind,
-                    SymbolKind::Type(_) | SymbolKind::Enum(_)
+                    SymbolKind::Type(_) | SymbolKind::RefType(_) | SymbolKind::Enum(_)
                 )
             });
         if user {
             l.sp().text(&self.name(words[0]));
+            // `OR NOTHING` after a shared record type (design D11 of `ref-type`).
+            for &w in &words[1..] {
+                l.sp().text(&self.kw2(self.tok(w)));
+            }
             return l;
         }
         // The predefined `_MEM` is a user type of the old compiler, spelled as registered.
@@ -546,6 +550,14 @@ impl Fmt<'_> {
     /// `TYPE name`, the name as written (`getelement(ca$, 2)`).
     fn type_header(&self, n: Node<'_>) -> Lay {
         let mut l = Lay::new();
+        // `REF TYPE`: the word as the file spells it, `REF` or `_REF` (design D11 of `ref-type`).
+        if let Some(t) = n
+            .child_nodes()
+            .find(|c| c.kind() == RefMarker)
+            .and_then(|c| c.first_token())
+        {
+            l.text(&self.kw_tok(t)).sp();
+        }
         for (i, t) in self.toks(n).into_iter().enumerate() {
             if i == 0 {
                 l.text(&self.kw("TYPE"));

@@ -363,13 +363,19 @@ pub fn verify(old: &SymbolIndex, plan: &Plan, new: &SymbolIndex) -> Result<(), S
         if n.kind != e.kind || n.refs.len() != e.refs.len() || n.def.start != at {
             return Err(format!("{changed} (`{}` would mean something else)", e.name));
         }
-        // A variable or member of the renamed type or enum is typed by the new name, `Side` becoming `Army`, and an
-        // enum's member names its enum.
+        // A variable or member of the renamed type or enum is typed by the new name, `Side` becoming `Army` (and
+        // `LIST OF Side OR NOTHING` `LIST OF Army OR NOTHING`), and an enum's member names its enum.
         let target = &old.entries[plan.target];
         let typed_by_target = matches!(target.kind, EntryKind::Type | EntryKind::Enum) && {
-            let bare = |s: &str| s.strip_suffix("()").unwrap_or(s).to_ascii_uppercase();
+            let words = |s: &str| -> Vec<String> {
+                let s = s.strip_suffix("()").unwrap_or(s).to_ascii_uppercase();
+                s.split(' ').map(str::to_string).collect()
+            };
             let owner = target.name[..name_end(target.name.as_bytes())].to_ascii_uppercase();
-            bare(&e.ty) == owner && bare(&n.ty) == plan.new_name.to_ascii_uppercase()
+            let new_name = plan.new_name.to_ascii_uppercase();
+            let (was, is) = (words(&e.ty), words(&n.ty));
+            was.len() == is.len()
+                && (was.iter().zip(&is)).all(|(w, i)| w == i && *w != owner || *w == owner && *i == new_name)
         };
         if n.ty != e.ty && !typed_by_target {
             return Err(format!(

@@ -215,8 +215,8 @@ pub fn descriptor(p: &mut Proxy, addr: u64, dims: usize) -> Result<Option<(u64, 
 fn element(s: &Session, ty: &str) -> Option<(u64, MakeLoc)> {
     Some(match Kind::of(ty) {
         Kind::String => (s.symbols.layouts.pointer_size, Loc::QbsPtr),
-        // The slot of the list's or map's pointer.
-        Kind::Collection => (s.symbols.layouts.pointer_size, Loc::Bytes),
+        // The slot of the list's or map's pointer, or of the reference.
+        Kind::Collection | Kind::Ref => (s.symbols.layouts.pointer_size, Loc::Bytes),
         Kind::Float => (s.symbols.layouts.float_element_size, Loc::Bytes),
         Kind::User(name) => (s.symbols.type_named(&name)?.size, Loc::Bytes),
         Kind::Bit | Kind::Mem => return None,
@@ -259,6 +259,17 @@ pub fn shown(p: &mut Proxy, v: &Val, radix: Radix) -> Result<(String, bool), Str
         (Loc::Qbs(q), _) => string_text(p, *q).map(|t| (t, false)),
         (Loc::Bytes(_), Kind::User(name)) => Ok((name.clone(), true)),
         (Loc::Bytes(a), Kind::Collection) => collection_text(p, *a).map(|t| (t, false)),
+        // The slot holds the record's address, null for `NOTHING`.
+        (Loc::Bytes(a), Kind::Ref) => {
+            let ty = v.ty.strip_prefix("REF ").unwrap_or(&v.ty);
+            let name = ty.strip_suffix(" OR NOTHING").unwrap_or(ty);
+            let text = if read_u64(p, *a)? == 0 {
+                "NOTHING".into()
+            } else {
+                format!("{name} (a shared record)")
+            };
+            Ok((text, false))
+        }
         (Loc::Bytes(a), k) => {
             let size = k.size().ok_or_else(|| format!("no size for {}", v.ty))?;
             let bytes = read(p, *a, size)?;

@@ -1,0 +1,14 @@
+Cairo 7 [CAIR] 7 seven North 100 
+ 2 
+ 17  9 nine[AB  ]
+same
+no army
+ 2  3  40 
+ 17 Cairo
+ 3 
+Cairo II
+Paris 4 
+Cairo II 18 Rome 1 Oslo 1 
+ 5 
+ 70 
+exit=0

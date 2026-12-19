@@ -6,7 +6,7 @@
 //! layout settings.
 
 use crate::lints::Lints;
-pub use qb64rust_base::edition::Edition;
+pub use qb64rust_base::edition::{Edition, Strict};
 use qb64rust_base::extensions::{self, Extensions, Feature, Group, Spelling};
 use qb64rust_base::fixes::{Fix, Fixes};
 use qb64rust_base::layout::{KeywordStyle, Overrides};
@@ -72,8 +72,9 @@ pub struct Build {
     /// design D2).
     pub extensions: Extensions,
     /// Declared variables: `[project]` `explicit`, else the edition's (OpenSpec change `edition-next`, design D1).
-    /// The whole program is checked as if it began with `OPTION _EXPLICIT`.
-    pub explicit: bool,
+    /// The whole program is checked as if it began with `OPTION _EXPLICIT`. And whether an unused label is an error,
+    /// which the edition alone says.
+    pub strict: Strict,
 }
 
 /// One entry of `[build]` `copy`: a file or a folder that a build copies into the output folder.
@@ -112,7 +113,15 @@ impl Build {
             encoding: None,
             strings: None,
             extensions: Extensions::OFF,
-            explicit: false,
+            strict: Strict::default(),
+        }
+    }
+
+    /// What the program is held to, with the command line's `-e`.
+    pub fn strict_with(&self, explicit: bool) -> Strict {
+        Strict {
+            explicit: explicit || self.strict.explicit,
+            ..self.strict
         }
     }
 
@@ -164,8 +173,9 @@ struct Parsed {
     strings: Option<StringEncoding>,
     /// `[extensions]` (OpenSpec change `extensions-switch-enum`, design D2).
     extensions: Extensions,
-    /// `[project]` `explicit`, else the edition's (OpenSpec change `edition-next`, design D1).
-    explicit: bool,
+    /// `[project]` `explicit`, else the edition's (OpenSpec change `edition-next`, design D1), and the edition's unused
+    /// labels.
+    strict: Strict,
     build: BuildTable,
 }
 
@@ -197,7 +207,7 @@ pub fn load_with(
         build.encoding = d.encoding;
         build.strings = d.strings;
         build.extensions = d.extensions;
-        build.explicit = d.explicit;
+        build.strict = d.strict();
         let project = Project {
             fixes: d.fixes,
             ..Project::default()
@@ -219,7 +229,7 @@ pub fn load_with(
             build.encoding = parsed.encoding;
             build.strings = parsed.strings;
             build.extensions = parsed.extensions;
-            build.explicit = parsed.explicit;
+            build.strict = parsed.strict;
             Ok((parsed.project, build, Some(file)))
         }
         None => Ok(none()),
@@ -248,7 +258,7 @@ pub fn project_defaults(main: &Path) -> Option<qb64rust_lsp::Defaults> {
         folder: settings.parent()?.to_path_buf(),
         encoding: parsed.encoding,
         extensions: parsed.extensions,
-        explicit: parsed.explicit,
+        strict: parsed.strict,
         strings: parsed.strings,
     })
 }
@@ -516,7 +526,10 @@ fn parse_all_with(bytes: &[u8], edition: Option<Edition>) -> Result<Parsed, (u32
         encoding,
         strings,
         extensions,
-        explicit,
+        strict: Strict {
+            explicit,
+            ..defaults.strict()
+        },
         build,
     })
 }
@@ -897,7 +910,8 @@ mod tests {
             .with(Feature::OpAssign, coll)
             .with(Feature::Interpolation, coll)
             .with(Feature::ReturnValue, coll)
-            .with(Feature::Params, coll);
+            .with(Feature::Params, coll)
+            .with(Feature::RefTypes, Some(Spelling::Plain));
         assert_eq!(set(""), Ok(Extensions::OFF));
         assert_eq!(set("[extensions]\nenum = true\n"), Ok(plain));
         assert_eq!(set("[extensions]\nenum = false\n"), Ok(Extensions::OFF));
@@ -915,7 +929,8 @@ mod tests {
             .with(Feature::OpAssign, coll)
             .with(Feature::Interpolation, coll)
             .with(Feature::ReturnValue, coll)
-            .with(Feature::Params, coll);
+            .with(Feature::Params, coll)
+            .with(Feature::RefTypes, Some(Spelling::Plain));
         assert_eq!(set("[extensions]\nenum = false\nqb64rust = true\n"), Ok(rest));
         assert_eq!(set("[extensions]\nqb64rust = true\nenum = false\n"), Ok(rest));
         assert_eq!(set("[extensions]\nenum = \"underscore\"\n"), Ok(under));
@@ -923,7 +938,7 @@ mod tests {
             set("[extensions]\nenums = true\n"),
             Err((
                 2,
-                "unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `callparens`, `diminit`, `opassign`, `interpolation`, `returnvalue`, `params`, `qb64rust`".into()
+                "unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `callparens`, `diminit`, `opassign`, `interpolation`, `returnvalue`, `params`, `reftypes`, `qb64rust`".into()
             ))
         );
         // The names are written in lower case.
@@ -997,15 +1012,20 @@ mod tests {
         let p = |text: &str| parse_all(text.as_bytes()).unwrap();
         let old = p("");
         assert_eq!(
-            (old.project.fixes, old.extensions, old.encoding, old.explicit),
-            (Fixes::OFF, Extensions::OFF, None, false)
+            (old.project.fixes, old.extensions, old.encoding, old.strict),
+            (Fixes::OFF, Extensions::OFF, None, Strict::default())
         );
         assert_eq!(p("[project]\nedition = \"qb64pe\"\n"), old);
         let qb64rust = Extensions::OFF.with_group(Group::Qb64Rust, true);
         let next = p("[project]\nedition = \"next\"\n");
         assert_eq!(
-            (next.project.fixes, next.extensions, next.encoding, next.explicit),
-            (Fixes::ALL, qb64rust, Some(SourceEncoding::Utf8), true)
+            (next.project.fixes, next.extensions, next.encoding, next.strict),
+            (
+                Fixes::ALL,
+                qb64rust,
+                Some(SourceEncoding::Utf8),
+                Edition::Next.defaults().strict()
+            )
         );
         // Each table and key goes over the edition.
         let one_off = p("[project]\nedition = \"next\"\n[fixes]\nresume-after-block = false\n");
@@ -1016,12 +1036,12 @@ mod tests {
         assert!(!no_enum.extensions.is_on(Feature::Enum));
         let cp437 = p("[project]\nedition = \"next\"\nencoding = \"cp437\"\n");
         assert_eq!(cp437.encoding, Some(SourceEncoding::Cp437));
-        assert!(!p("[project]\nedition = \"next\"\nexplicit = false\n").explicit);
-        assert!(p("[project]\nexplicit = true\n").explicit);
+        assert!(!p("[project]\nedition = \"next\"\nexplicit = false\n").strict.explicit);
+        assert!(p("[project]\nexplicit = true\n").strict.explicit);
         // The command line's edition replaces the file's key, and the file's other keys still go over it.
         let cli = |text: &str, e| parse_all_with(text.as_bytes(), Some(e)).unwrap();
-        assert!(cli("", Edition::Next).explicit);
-        assert!(!cli("[project]\nedition = \"next\"\n", Edition::Qb64pe).explicit);
+        assert!(cli("", Edition::Next).strict.explicit);
+        assert!(!cli("[project]\nedition = \"next\"\n", Edition::Qb64pe).strict.explicit);
         assert_eq!(cli("[fixes]\nall = true\n", Edition::Qb64pe).project.fixes, Fixes::ALL);
         // Errors name the line.
         let e = |text: &str| parse_all(text.as_bytes()).unwrap_err();
@@ -1042,14 +1062,14 @@ mod tests {
         let main = write(dir.path(), "p.bas", "PRINT 1\n");
         let (project, build, _) = load_with(&main, true, Some(Edition::Next)).unwrap();
         assert_eq!(project.fixes, Fixes::ALL);
-        assert!(build.explicit && build.extensions.is_on(Feature::Enum));
+        assert!(build.strict.explicit && build.extensions.is_on(Feature::Enum));
         assert_eq!(build.encoding, Some(SourceEncoding::Utf8));
         assert_eq!(build.strings, Some(StringEncoding::Utf8));
         write(dir.path(), "qb64rust.toml", "[project]\nedition = \"next\"\n");
         let (project, build, _) = load(&main, true).unwrap();
-        assert_eq!((project, build.explicit), (Project::default(), false));
+        assert_eq!((project, build.strict.explicit), (Project::default(), false));
         let (project, build, _) = load(&main, false).unwrap();
-        assert_eq!((project.fixes, build.explicit), (Fixes::ALL, true));
+        assert_eq!((project.fixes, build.strict.explicit), (Fixes::ALL, true));
     }
 
     fn path(p: &str) -> Vec<String> {
@@ -1177,7 +1197,7 @@ mod tests {
                 encoding: None,
                 strings: None,
                 extensions: Extensions::OFF,
-                explicit: false,
+                strict: Strict::default(),
             },
             "no settings file"
         );

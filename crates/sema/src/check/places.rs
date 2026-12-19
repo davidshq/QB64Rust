@@ -32,6 +32,12 @@ pub(super) enum FieldUse {
     Place(Place),
 }
 
+/// What stands before a dot: a place, or a reference to a shared record that no place holds (a FUNCTION's result).
+enum Base {
+    Place(Place),
+    Record(Expr),
+}
+
 /// How an array bound is written: one number, one name (constant when it names a `CONST`), or anything else.
 enum Spelling {
     Number,
@@ -41,7 +47,7 @@ enum Spelling {
 
 /// The type words that name a built-in type, which a `TYPE` may not take as its name (not measured: "not supported
 /// yet").
-const TYPE_WORDS: &[&str] = &[
+pub(super) const TYPE_WORDS: &[&str] = &[
     "INTEGER",
     "LONG",
     "_INTEGER64",
@@ -240,6 +246,14 @@ impl Checker<'_> {
             // Measured: "Name already in use", wherever the two blocks stand (`verification\v48_x05`).
             return Err(self.in_use(name_tok));
         }
+        if let Some(&id) = self.refs_by_name.get(&name) {
+            // Spec `language/shared-records`, "The REF TYPE block": pass 1 reads the `REF TYPE` names first.
+            let line = self.line(self.prog.ref_type(id).span);
+            return Err(self.error(
+                name_tok.span,
+                format!("`{shown}` is also the name of the `REF TYPE` of line {line}: the two cannot share a name"),
+            ));
+        }
         if let Some(id) = self.enum_named(&name) {
             // The second of a `TYPE` and an `ENUM` of one name in file order (spec `language/enums`, "A TYPE of the
             // same name"); `declare_enums` refused an enum that came second.
@@ -418,7 +432,12 @@ impl Checker<'_> {
                         .iter()
                         .any(|m| self.waits_for_layout(m.ty))
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => false,
+            crate::numeric_types!()
+            | Ty::Str
+            | Ty::FixedStr(_)
+            | Ty::Enum(_)
+            | crate::collection_types!()
+            | crate::ref_types!() => false,
         }
     }
 
@@ -582,7 +601,12 @@ impl Checker<'_> {
                 || c.names_an_enum(word)
         };
         match node {
-            ast::Expr::Literal(_) | ast::Expr::List(_) | ast::Expr::Interp(_) | ast::Expr::Item(_) => false,
+            ast::Expr::Literal(_)
+            | ast::Expr::List(_)
+            | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
+            | ast::Expr::Item(_) => false,
             ast::Expr::Paren(p) => p.inner().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Prefix(p) => p.operand().is_some_and(|e| self.may_be_constant(e, above)),
             ast::Expr::Bin(b) => {
@@ -630,6 +654,12 @@ impl Checker<'_> {
         let text = words.join(" ");
         if let Some(t) = self.user_type_of(&text) {
             self.type_reference(&a.type_words().collect::<Vec<_>>(), t);
+            return Ok(t);
+        }
+        // A shared record type, which a member takes only `OR NOTHING` (spec `language/shared-records`).
+        if let Some(t) = self.ref_type_of(span, &words, &a.type_words().collect::<Vec<_>>()) {
+            let t = t?;
+            self.ref_member_allowed(span, t)?;
             return Ok(t);
         }
         let (unsigned, rest) = split_unsigned(&words);
@@ -1298,7 +1328,9 @@ impl Checker<'_> {
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
-            | ast::Expr::Interp(_) => Spelling::Operator,
+            | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_) => Spelling::Operator,
         }
     }
 
@@ -1805,7 +1837,7 @@ impl Checker<'_> {
     fn member_of(&self, place: &Place) -> Option<&Member> {
         match place {
             Place::Member { base, member } => Some(self.prog.member(self.prog.place_ty(base), *member)),
-            Place::Var(_) | Place::Element { .. } | Place::Item { .. } => None,
+            Place::Var(_) | Place::Element { .. } | Place::Item { .. } | Place::Field { .. } => None,
         }
     }
 
@@ -1906,6 +1938,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
@@ -1934,12 +1968,12 @@ impl Checker<'_> {
             return Ok(None);
         }
         if let Some(v) = self.lookup_var(head.to_string(), None)
-            && matches!(self.prog.var(v).ty, Ty::User(_))
+            && has_members(self.prog.var(v).ty)
         {
             self.stmt.names.push((SymbolKind::Var(v), t.span));
-            return self.members(Place::Var(v), path, suffix, t).map(Some);
+            return self.members(Base::Place(Place::Var(v)), path, suffix, t).map(Some);
         }
-        if matches!(self.array_key_ty(head, None), Ty::User(_)) && self.find_array(head, None).is_some() {
+        if has_members(self.array_key_ty(head, None)) && self.find_array(head, None).is_some() {
             // Measured: "Invalid expression" (`v18_h_member_of_scalar`).
             let shown = show_bytes(self.text(t.span));
             return Err(self.error(
@@ -1947,7 +1981,7 @@ impl Checker<'_> {
                 format!("`{shown}`: `{head}` is an array; a member needs an index"),
             ));
         }
-        unreachable!("`user_head` holds for `{head}` only by a `TYPE` variable or array")
+        unreachable!("`user_head` holds for `{head}` only by a variable or array whose type has members")
     }
 
     /// Where the head of the dotted name `name` (in capitals) ends: at its first dot, or at its second when the part
@@ -1963,18 +1997,18 @@ impl Checker<'_> {
         Some(dot)
     }
 
-    /// Whether `head`, the head of a dotted name ([`Self::head_end`]), names a `TYPE` variable or array where the
-    /// name stands. When it does not, the dotted name is a plain variable's ([`Self::dotted_any`],
+    /// Whether `head`, the head of a dotted name ([`Self::head_end`]), names a `TYPE` or `REF TYPE` variable or array
+    /// where the name stands. When it does not, the dotted name is a plain variable's ([`Self::dotted_any`],
     /// [`Self::plain_spelled`]), also in a procedure beside a main-module `TYPE` variable it does not share: a
     /// variable of the procedure's own, of the default type (measured, `verification\v52_x65`, `x66`; QB64pe's
     /// `const_eval.bas` reads `num.typ` so in `LogicalNot&`).
     pub(super) fn user_head(&mut self, head: &str) -> bool {
         self.lookup_var(head.to_string(), None)
-            .is_some_and(|v| matches!(self.prog.var(v).ty, Ty::User(_)))
-            || matches!(self.array_key_ty(head, None), Ty::User(_)) && self.find_array(head, None).is_some()
+            .is_some_and(|v| has_members(self.prog.var(v).ty))
+            || has_members(self.array_key_ty(head, None)) && self.find_array(head, None).is_some()
     }
 
-    /// Whether `name` is dotted and the part before its first dot is a `TYPE` variable of the procedure's own
+    /// Whether `name` is dotted and the part before its first dot is a `TYPE` or `REF TYPE` variable of the procedure's own
     /// (a parameter or a local, not a main-module variable bound by `SHARED`). Such a name is a member access
     /// before it is a call of a procedure of the dotted name (measured, `verification\v83_c4`). In the main
     /// module, and for a shared variable, the order is unchanged (`v83_c1` is a known bug of its own).
@@ -1989,25 +2023,50 @@ impl Checker<'_> {
         self.local
             .vars
             .get(&key)
-            .is_some_and(|&v| self.prog.var(v).storage != Storage::Main && matches!(self.prog.var(v).ty, Ty::User(_)))
+            .is_some_and(|&v| self.prog.var(v).storage != Storage::Main && has_members(self.prog.var(v).ty))
     }
 
     /// The members `path` (`b` or `b.c`, upper case) of `base`; `suffix` is on the last one, which must be its own
     /// type's (measured: another suffix is "Incorrect symbol after element name"). The last one may be a member
     /// array, which the caller gives its index ([`Self::member_element`]); one before it is the error of a member
     /// array without an index.
-    fn members(&mut self, mut base: Place, path: &str, suffix: Option<Ty>, t: Tok) -> R<Place> {
+    ///
+    /// The part after a reference is a field of its record (design D5 of `ref-type`), also in the middle of the path:
+    /// `c.army.supply`.
+    fn members(&mut self, mut base: Base, path: &str, suffix: Option<Ty>, t: Tok) -> R<Place> {
         let shown = show_bytes(self.text(t.span));
         // Where each member's name stands, for its symbol: the parts of the token's text after the name before the
         // first dot when the token holds it (`p.xpos`), else all of them (the member token of `a(1).m`).
         let parts = self.dotted_parts(t.span);
         let skip = parts.len().saturating_sub(path.split('.').count());
         for (k, seg) in path.split('.').enumerate() {
-            if let Some(m) = self.member_of(&base).filter(|m| m.is_array()) {
+            if let Base::Place(place) = &base
+                && let Some(m) = self.member_of(place).filter(|m| m.is_array())
+            {
                 let msg = format!("`{shown}`: an index is expected after the member array `{}`", m.name);
                 return Err(self.error(t.span, msg));
             }
-            let Ty::User(tid) = self.prog.place_ty(&base) else {
+            // What of the name stands before this part, for the errors of a reference read there.
+            let before = match parts.get(skip + k) {
+                Some(at) if skip + k > 0 => Span::new(at.file, t.span.start, at.start - 1),
+                _ => t.span,
+            };
+            let base_place = match base {
+                Base::Place(place) if !matches!(self.prog.place_ty(&place), crate::ref_types!()) => place,
+                reference @ (Base::Place(_) | Base::Record(_)) => {
+                    let record = match reference {
+                        Base::Record(record) => record,
+                        Base::Place(place) => self.load(place, before, Use::Any)?,
+                    };
+                    let field = self.field_of(&record, seg, (&shown, t), parts.get(skip + k).copied())?;
+                    base = Base::Place(Place::Field {
+                        record: Box::new(record),
+                        field,
+                    });
+                    continue;
+                }
+            };
+            let Ty::User(tid) = self.prog.place_ty(&base_place) else {
                 return Err(self.unsupported(t.span, format!("`{shown}`: a member of a value that is not a `TYPE`")));
             };
             let ut = self.prog.user_type(tid);
@@ -2021,14 +2080,17 @@ impl Checker<'_> {
             {
                 self.stmt.names.push((SymbolKind::Member(tid, MemberId(to_u32(i))), at));
             }
-            base = Place::Member {
-                base: Box::new(base),
+            base = Base::Place(Place::Member {
+                base: Box::new(base_place),
                 member: MemberId(to_u32(i)),
-            };
+            });
         }
+        let Base::Place(base) = base else {
+            unreachable!("a path has a part, which is a member or a field");
+        };
         if let Some(s) = suffix {
             let m = self.prog.place_ty(&base);
-            if let Ty::User(_) = m {
+            if has_members(m) {
                 return Err(self.unsupported(t.span, format!("a type suffix on a `TYPE` member: `{shown}`")));
             }
             // `$` on a fixed-length string member is that member; any other suffix is "Incorrect symbol after element
@@ -2090,6 +2152,8 @@ impl Checker<'_> {
                 ast::Expr::Literal(_)
                 | ast::Expr::List(_)
                 | ast::Expr::Interp(_)
+                | ast::Expr::New(_)
+                | ast::Expr::Nothing(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -2219,6 +2283,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {
@@ -2250,7 +2316,12 @@ impl Checker<'_> {
                     key: Box::new(key),
                 })
             }
-            t @ (crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
+            t @ (crate::numeric_types!()
+            | Ty::Str
+            | Ty::FixedStr(_)
+            | Ty::Enum(_)
+            | Ty::User(_)
+            | crate::ref_types!()) => {
                 // Spec `language/collections`, "Brackets on what is no list or map".
                 let shown = show_bytes(self.text(base_node.node().span()));
                 let ty = self.prog.type_name(t);
@@ -2286,30 +2357,42 @@ impl Checker<'_> {
             };
         }
         let base = self.field_base(f)?;
-        if let crate::collection_types!() = self.prog.place_ty(&base) {
-            return Err(self.op_no_place(f, &base));
+        if let Base::Place(place) = &base
+            && let crate::collection_types!() = self.prog.place_ty(place)
+        {
+            return Err(self.op_no_place(f, place));
         }
         self.member_of_base(f, base)
     }
 
     /// The member `f` names of the place `base`, which [`Self::field_base`] gave, and the member's token.
-    fn member_of_base(&mut self, f: ast::FieldExpr, base: Place) -> R<(Place, Tok)> {
+    fn member_of_base(&mut self, f: ast::FieldExpr, base: Base) -> R<(Place, Tok)> {
         let span = f.node().span();
-        if !matches!(self.prog.place_ty(&base), Ty::User(_)) {
+        if let Base::Place(place) = &base
+            && !has_members(self.prog.place_ty(place))
+        {
             // Measured: "Invalid expression" (`v18_h_member_of_numeric_element`).
             return Err(self.error(span, "only a value of a `TYPE` has members"));
         }
         let t = self.need(f.member(), span)?;
         let (path, suffix) = self.split_name(t)?;
+        // The reference before the dot is read there, not at the member's name.
+        let base = match base {
+            Base::Place(place) if matches!(self.prog.place_ty(&place), crate::ref_types!()) => {
+                let at = f.base().map_or(span, |b| b.node().span());
+                Base::Record(self.load(place, at, Use::Any)?)
+            }
+            base @ (Base::Place(_) | Base::Record(_)) => base,
+        };
         let place = self.members(base, &path, suffix, t)?;
         Ok((place, t))
     }
 
     /// The place a `FieldExpr` whose base is no plain name (`a(1).b`, `x.v(2).c`, `grid[0].Add`) takes a member or
-    /// an operation of.
-    fn field_base(&mut self, f: ast::FieldExpr) -> R<Place> {
+    /// an operation of; or a FUNCTION's reference to a shared record (`Capital(s).name`).
+    fn field_base(&mut self, f: ast::FieldExpr) -> R<Base> {
         let span = f.node().span();
-        Ok(match self.need(f.base(), span)? {
+        Ok(Base::Place(match self.need(f.base(), span)? {
             // A member of a block a built-in gives (`_MEMNEW(4).SIZE`): measured, "Invalid expression"
             // (`verification\v32_x02`, `x114`).
             ast::Expr::Call(c)
@@ -2327,6 +2410,7 @@ impl Checker<'_> {
                 let dot = self.need(f.dot(), span)?;
                 return Err(self.store_first(dot));
             }
+            node @ ast::Expr::Call(c) if self.gives_ref(c) => return Ok(Base::Record(self.expr_or_ref(node)?)),
             ast::Expr::Call(c) => self.call_place(c, Placing::Value)?,
             ast::Expr::Field(inner) => self.field_place(inner)?,
             ast::Expr::Item(item) => self.item_place(item)?,
@@ -2334,29 +2418,36 @@ impl Checker<'_> {
             other @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
                 return Err(self.unsupported(other.node().span(), "a member of this expression"));
             }
-        })
+        }))
     }
 
     /// Whether `c` calls a FUNCTION whose result is a record, a list or a map, and no array of its name.
     fn whole_result_call(&mut self, c: ast::CallExpr) -> bool {
-        let Some(t) = c.name() else { return false };
-        let Ok((name, suffix)) = self.split_name(t) else {
-            return false;
-        };
+        matches!(self.called_result(c), Some(Ty::User(_) | crate::collection_types!()))
+    }
+
+    /// Whether `c` calls a FUNCTION whose result refers to a shared record, and no array of its name.
+    fn gives_ref(&mut self, c: ast::CallExpr) -> bool {
+        matches!(self.called_result(c), Some(crate::ref_types!()))
+    }
+
+    /// The type of the result of the FUNCTION `c` calls; `None` when it names an array, a SUB or nothing yet.
+    fn called_result(&mut self, c: ast::CallExpr) -> Option<Ty> {
+        let (name, suffix) = self.split_name(c.name()?).ok()?;
         if self.find_array(&name, suffix).is_some() {
-            return false;
+            return None;
         }
-        self.procs_by_name.get(&name).is_some_and(|&p| {
-            matches!(
-                self.prog.proc(p).kind,
-                ProcKind::Function(Ty::User(_) | crate::collection_types!())
-            )
-        })
+        match self.prog.proc(self.proc_as(&name, false)?).kind {
+            ProcKind::Function(ty) => Some(ty),
+            ProcKind::Sub => None,
+        }
     }
 
     /// A `FieldExpr` read as a value or written as a statement (design D6 of `lists-and-maps`): the operation it
@@ -2367,11 +2458,14 @@ impl Checker<'_> {
         if self.spelled_name(f)?.is_some() {
             return Ok(FieldUse::Place(self.field_place(f)?));
         }
-        let base = self.field_base(f)?;
-        if let crate::collection_types!() = self.prog.place_ty(&base) {
-            let head = self.need(f.base(), span)?.node().span();
-            let t = self.need(f.member(), span)?;
-            return Ok(FieldUse::Op(self.coll_op_of(base, head, t)?));
+        let mut base = self.field_base(f)?;
+        if let Base::Place(place) = base {
+            if let crate::collection_types!() = self.prog.place_ty(&place) {
+                let head = self.need(f.base(), span)?.node().span();
+                let t = self.need(f.member(), span)?;
+                return Ok(FieldUse::Op(self.coll_op_of(place, head, t)?));
+            }
+            base = Base::Place(place);
         }
         let (place, t) = self.member_of_base(f, base)?;
         Ok(FieldUse::Place(self.member_element(
@@ -2435,11 +2529,11 @@ impl Checker<'_> {
         let mut bounds = None;
         for (k, &(t, parens)) in parts.iter().enumerate() {
             if k > 0 {
-                if !matches!(self.prog.place_ty(&place), Ty::User(_)) && !self.is_member_array(&place) {
+                if !has_members(self.prog.place_ty(&place)) && !self.is_member_array(&place) {
                     return Err(self.error(t.span, "only a value of a `TYPE` has members"));
                 }
                 let (path, suffix) = self.split_name(t)?;
-                place = self.members(place, &path, suffix, t)?;
+                place = self.members(Base::Place(place), &path, suffix, t)?;
             }
             let parens = parens.filter(|_| !(k == 0 && index_used));
             if k == last {
@@ -2498,7 +2592,9 @@ impl Checker<'_> {
             return Ok(false);
         };
         let shown = show_bytes(self.text(last_tok.span));
-        if self.waits_for_layout(self.prog.var(place.root()).ty) {
+        if let Some(root) = place.root()
+            && self.waits_for_layout(self.prog.var(root).ty)
+        {
             let msg = format!("`REDIM` of `{shown}` above its `TYPE` block, whose bounds name a `CONST`");
             return Err(self.unsupported(span, msg));
         }
@@ -2700,6 +2796,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => Ok(None),
@@ -2792,6 +2890,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Bin(_)
             | ast::Expr::Item(_) => Some(format!("`{word}` takes an array, not a value")),
             ast::Expr::NameRef(_) | ast::Expr::Field(_) | ast::Expr::Paren(_) | ast::Expr::Prefix(_) => None,
@@ -2836,6 +2936,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::NameRef(_)
             | ast::Expr::Call(_)
             | ast::Expr::Field(_)
@@ -2872,6 +2974,8 @@ impl Checker<'_> {
                 other @ (ast::Expr::Literal(_)
                 | ast::Expr::List(_)
                 | ast::Expr::Interp(_)
+                | ast::Expr::New(_)
+                | ast::Expr::Nothing(_)
                 | ast::Expr::Call(_)
                 | ast::Expr::Field(_)
                 | ast::Expr::Item(_)
@@ -3016,7 +3120,9 @@ impl Checker<'_> {
         }
         // A variable of a procedure is taken as one of the main module (design D1 of `qbasic-testcases`); a
         // parameter's arguments move there after every body is checked ([`Checker::conventional_args`]).
-        let root = place.root();
+        let Some(root) = place.root() else {
+            return Err(self.error(e.span, super::mem::record_address(name)));
+        };
         let v = self.prog.var(root);
         // A `TYPE` that holds a `STRING` is taken, its strings made where the old compiler leaves them out
         // (`DIVERGENCES-QB64PE.md` D-037; design D3 of `m4-left-marked`); one that owns a dynamic member array, and `_MEM`,
@@ -3071,7 +3177,13 @@ fn through_dynamic_member(prog: &Program, place: &Place) -> bool {
             ..
         } => prog.member(prog.place_ty(base), *member).dynamic || through_dynamic_member(prog, base),
         Place::Member { base, .. } | Place::Item { base, .. } => through_dynamic_member(prog, base),
+        Place::Field { .. } => false,
     }
+}
+
+/// Whether a dot after a value of type `t` takes a part of it: a `TYPE`'s member or a shared record's field.
+fn has_members(t: Ty) -> bool {
+    matches!(t, Ty::User(_) | Ty::Ref { .. })
 }
 
 /// Whether an expression is written with numbers alone: no name, no call ([`Checker::member_bounds`]).
@@ -3086,7 +3198,9 @@ fn only_numbers(node: ast::Expr) -> bool {
         | ast::Expr::Field(_)
         | ast::Expr::Item(_)
         | ast::Expr::List(_)
-        | ast::Expr::Interp(_) => false,
+        | ast::Expr::Interp(_)
+        | ast::Expr::New(_)
+        | ast::Expr::Nothing(_) => false,
     }
 }
 
@@ -3116,7 +3230,7 @@ fn layout_bytes(types: &[UserType], pointer_bytes: u32, t: Ty) -> u64 {
                 }
             })
             .sum(),
-        crate::numeric_types!() | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => {
+        crate::numeric_types!() | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() | crate::ref_types!() => {
             u64::from(crate::size_of(types, pointer_bytes, t))
         }
     }
@@ -3146,7 +3260,8 @@ pub(super) fn unsigned_of(t: Ty) -> Option<Ty> {
         | Ty::FixedStr(_)
         | Ty::User(_)
         | Ty::Enum(_)
-        | crate::collection_types!() => unreachable!("{t:?} is not a type `numeric_type` gives"),
+        | crate::collection_types!()
+        | crate::ref_types!() => unreachable!("{t:?} is not a type `numeric_type` gives"),
     }
 }
 
@@ -3240,6 +3355,10 @@ fn constant(e: &Expr) -> Option<Num> {
         | ExprKind::Text { .. }
         | ExprKind::CollOp { .. }
         | ExprKind::ListLit { .. }
+        | ExprKind::Nothing
+        | ExprKind::New { .. }
+        | ExprKind::RefCompare { .. }
+        | ExprKind::Record(_)
         | ExprKind::ArrayBytes(_)
         | ExprKind::Allocated(_) => None,
         ExprKind::Unary { op, operand } => match (op, constant(operand)?) {

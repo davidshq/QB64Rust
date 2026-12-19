@@ -42,6 +42,38 @@ element, with no bounds check. That is why `b%() = a%()`, with a suffix on both 
 is a compile error, as in QuickBASIC 4.5.
 <!-- src: language/arrays-and-types "A whole array as a value"; language/arrays-and-types "Whole-array assignment checks" -->
 
+## Shared records
+
+With the language extension `REFTYPES`, which the edition `next` turns on, a `REF TYPE` block defines a record that
+is shared and not copied. [`NEW`](../entries/new.md) makes one, and `b = a` makes both names refer to the same
+record. Records can then refer to each other, as a city to its army and the army to its city
+([REF TYPE](../entries/ref-type.md)).
+<!-- src: verification\v98_a1_share.bas; verification\v98_i1_game.bas -->
+
+```qb64
+REF TYPE City
+    cname AS STRING
+    army AS Army OR NOTHING
+END TYPE
+REF TYPE Army
+    supply AS LONG
+    location AS City
+END TYPE
+
+DIM cairo AS City = NEW City(cname = "Cairo")
+cairo.army = NEW Army(supply = 9, location = cairo)
+IF cairo.army <> NOTHING THEN cairo.army.supply -= 1
+```
+
+A place whose type says `OR NOTHING` may refer to no record. A field of it is used only where a test shows that
+there is one, and the compiler checks that ([NOTHING](../entries/nothing.md)). Use a `TYPE` for a plain value, such
+as a position, and a `REF TYPE` for a thing that several places refer to.
+<!-- src: tests\frontend\reftypes_test_check.bas; tests\frontend\reftypes_test_errors.bas -->
+
+A program never frees a record. It goes away when nothing in the program can reach it, also when records refer to
+each other in a circle.
+<!-- src: verification\v98_b1_circles.bas; tests\libqb\ref_rt.cpp -->
+
 ## Copying elements
 
 `_ARRAYCOPY` copies a range of elements from one array into another, as if every element were read before any is

@@ -349,6 +349,16 @@ pub enum SyntaxKind {
     InterpString,
     /// `{ expr }` of an `InterpString`; the `RBrace` is missing when the string ended first.
     InterpHole,
+    /// `NEW name [( field = expr, ... )]`, in a file with `REFTYPES` on (design D4 of `ref-type`): the word, the
+    /// type's name, and a `NamedArg` for each field given.
+    NewExpr,
+    /// `field = expr` inside a `NewExpr`'s parentheses.
+    NamedArg,
+    /// `NOTHING`, in a file with `REFTYPES` on: the reference to no record.
+    NothingExpr,
+    /// The word `REF` before `TYPE` in a `TypeHeader`, in a file with `REFTYPES` on: the block declares a shared
+    /// record type.
+    RefMarker,
     ParenExpr,
     PrefixExpr,
     BinExpr,

@@ -213,6 +213,105 @@ fn the_next_edition_has_params() {
     assert_eq!(code, Some(1), "{out}");
 }
 
+/// "The group turns shared records on" (OpenSpec change `ref-type`): in the edition `next`, with no `$EXTENSIONS`
+/// line, a `REF TYPE` is declared and used. `new` names a variable only with `reftypes = "underscore"`, and in the
+/// edition `qb64pe` the block fails.
+#[test]
+fn the_next_edition_has_shared_records() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "REF TYPE City\n    cname AS STRING\n    near AS City OR NOTHING\nEND TYPE\n\
+         DIM a AS City = NEW City(cname = \"Cairo\"), b AS City = a\nb.near = a\n\
+         IF a.near <> NOTHING THEN PRINT a.near.cname; a = b\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+    write(&d.path().join("p.bas"), "DIM new AS LONG\nnew = 3\nPRINT new\n");
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("`new` is a reserved word in this file"), "{out}");
+    let settings = "[project]\nedition = \"next\"\n[extensions]\nreftypes = \"underscore\"\n";
+    write(&d.path().join("qb64rust.toml"), settings);
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(0), "{out}");
+}
+
+/// In the edition `next` a named label that nothing uses is an error, in an included file too, and no key of the
+/// project turns it off; elsewhere it is the warning `unused-label` (user, 2026-12-18). A label in use, a line number
+/// and a label that only a skipped `$IF` branch names are none.
+#[test]
+fn an_unused_label_is_an_error_in_next() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p.bas");
+    let error = "error: label `done` is never used; the edition `next` takes no unused label";
+    write(&p, "PRINT 1\ndone:\nPRINT 2\n");
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains(&format!("p.bas:2:1: {error}")), "{out}");
+    let (code, out) = check(d.path(), &["-w"]);
+    assert_eq!(code, Some(0), "{out}");
+    assert!(
+        out.contains("p.bas:2:1: warning: label `done` is never used\n"),
+        "{out}"
+    );
+    let settings = "[project]\nedition = \"next\"\n[lints]\nunused-label = false\n";
+    write(&d.path().join("qb64rust.toml"), settings);
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains(error), "{out}");
+    // In an included file.
+    write(&d.path().join("lib.bm"), "SUB Show\n    done:\n    PRINT 3\nEND SUB\n");
+    write(&p, "Show()\n'$INCLUDE:'lib.bm'\n");
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(out.contains("lib.bm:2:5: ") && out.contains(error), "{out}");
+    // Labels in use, a line number, a SUB's call with a colon, and a label only a skipped branch names.
+    write(
+        &p,
+        "DIM n AS LONG\nON ERROR GOTO trouble\n10 again:\nn = n + 1\nShow: PRINT n\nIF n < 3 THEN GOTO again\n\
+         RESTORE numbers\nREAD n\n$IF LINUX AND MAC THEN\n    GOTO spare\n$END IF\nspare:\nEND\nnumbers:\nDATA 5\n\
+         trouble:\nRESUME NEXT\nSUB Show\n    PRINT \"s\"\nEND SUB\n",
+    );
+    let (code, out) = check(d.path(), &[]);
+    assert_eq!(code, Some(0), "{out}");
+}
+
+/// `cities.Clear: armies.Clear` is a label and a statement, so the first list is not cleared. The error in `next`, and
+/// the warning elsewhere, say so (user, 2026-12-18).
+#[test]
+fn a_list_operation_read_as_a_label() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "$EXTENSIONS:QB64RUST\nTYPE City\n    roads AS LIST OF LONG\nEND TYPE\n\
+         DIM a AS LIST OF LONG, m AS MAP OF LONG TO LONG, c AS City, n AS LONG\n\
+         a.Clear: m.Clear\nm.Clear: a.Clear\nc.roads.Clear: a.Clear\nn.Clear: a.Clear\na.Other: a.Clear\nPRINT n\n",
+    );
+    let says = |name: &str| {
+        format!(
+            "`{name}:` at the start of a line is a label, which is never used: write `{name}` on a line of its own, \
+             without the `:`"
+        )
+    };
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    let (_, warned) = check(d.path(), &["-w"]);
+    for (line, name) in [(6, "a.Clear"), (7, "m.Clear"), (8, "c.roads.Clear")] {
+        let text = says(name);
+        assert!(out.contains(&format!("p.bas:{line}:1: error: {text}")), "{out}");
+        assert!(warned.contains(&format!("p.bas:{line}:1: warning: {text}")), "{warned}");
+    }
+    for (line, name) in [(9, "n.Clear"), (10, "a.Other")] {
+        assert!(
+            out.contains(&format!("p.bas:{line}:1: error: label `{name}` is never used")),
+            "{out}"
+        );
+    }
+}
+
 /// Every program of the guide, cookbook and tutorial, compiles in a project of the edition `next` (design D9 of
 /// `edition-next`), with the extension `CALLPARENS` turned off: they are QB64pe programs, whose calls have no
 /// parentheses, until they are rewritten for `next` (design 10 of `call-parens`; user, 2026-12-08). Each is copied

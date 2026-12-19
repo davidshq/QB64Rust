@@ -133,6 +133,43 @@ impl Fmt<'_> {
                     self.expr_into(c, l, drops);
                 }
             }
+            // `NEW City(supply = 3)` (design D11 of `ref-type`): the word as the file spells it, in the keyword
+            // style, the type's name as its block spells it, and the fields laid out as a call's arguments.
+            NewExpr => {
+                let mut word = true;
+                for c in n.children() {
+                    match c {
+                        Element::Token(t) if t.kind == Ident && word => {
+                            word = false;
+                            l.text(&self.kw_tok(t)).sp();
+                        }
+                        Element::Token(t) if t.kind == Ident => {
+                            l.text(&self.name(t));
+                        }
+                        Element::Token(t) => self.arg_mark(t, l),
+                        Element::Node(c) => self.expr_into(c, l, drops),
+                    }
+                }
+            }
+            NamedArg => {
+                for c in n.children() {
+                    match c {
+                        Element::Token(t) if t.kind == Ident => {
+                            l.text(&self.name(t));
+                        }
+                        Element::Token(t) if t.kind == Eq => {
+                            l.sp().text(b"=").sp();
+                        }
+                        Element::Token(_) => {}
+                        Element::Node(c) => self.expr_into(c, l, drops),
+                    }
+                }
+            }
+            NothingExpr => {
+                for t in n.child_tokens().filter(|t| !t.kind.is_trivia()) {
+                    l.text(&self.kw_tok(t));
+                }
+            }
             TypeArg => {
                 let words: Vec<&[u8]> = n.child_tokens().map(|t| self.tok(t)).collect();
                 l.text(&self.kw2(&words.join(&b'\r')));
@@ -214,27 +251,34 @@ impl Fmt<'_> {
     fn args_into(&self, n: Node<'_>, l: &mut Lay, drops: &HashSet<u32>) {
         for c in n.children() {
             match c {
-                Element::Token(t) if t.kind == LParen => {
-                    l.sp2().text(b"(").sp2();
-                }
-                Element::Token(t) if t.kind == RParen => {
-                    if l.last() == Some(crate::apply::SP) {
-                        l.set_last(crate::apply::SP2);
-                    } else if l.last() != Some(crate::apply::SP2) {
-                        l.sp2();
-                    }
-                    l.text(b")");
-                }
-                Element::Token(t) if t.kind == Comma => {
-                    l.sp2().text(b",").sp();
-                }
                 // `INPUT$(n, #f)`: the `#` is an element of its own.
                 Element::Token(t) if t.kind == Hash => {
                     l.text(b"#").sp();
                 }
-                Element::Token(_) => {}
+                Element::Token(t) => self.arg_mark(t, l),
                 Element::Node(c) => self.expr_into(c, l, drops),
             }
+        }
+    }
+
+    /// A parenthesis or comma of an argument list ([`Self::args_into`]); any other token adds nothing.
+    fn arg_mark(&self, t: Tok, l: &mut Lay) {
+        match t.kind {
+            LParen => {
+                l.sp2().text(b"(").sp2();
+            }
+            RParen => {
+                if l.last() == Some(crate::apply::SP) {
+                    l.set_last(crate::apply::SP2);
+                } else if l.last() != Some(crate::apply::SP2) {
+                    l.sp2();
+                }
+                l.text(b")");
+            }
+            Comma => {
+                l.sp2().text(b",").sp();
+            }
+            _ => {}
         }
     }
 

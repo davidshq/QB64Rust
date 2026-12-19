@@ -2090,7 +2090,7 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 10, "{out}");
+    assert_eq!(lines.len(), 11, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
     assert!(
         lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
@@ -2126,9 +2126,14 @@ fn extensions_list() {
         "{out}"
     );
     assert!(
-        lines[9].starts_with("QB64RUST ")
-            && lines[9].ends_with(
-                "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS"
+        lines[9].starts_with("REFTYPES ") && lines[9].contains("_REFTYPES"),
+        "{out}"
+    );
+    assert!(
+        lines[10].starts_with("QB64RUST ")
+            && lines[10].ends_with(
+                "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, \
+                 REFTYPES"
             ),
         "{out}"
     );
@@ -6334,6 +6339,55 @@ fn dap_lists_and_maps() {
     };
     assert_eq!(ev(&mut dap, "names")["body"]["result"], "2 items");
     assert_eq!(ev(&mut dap, "t.members")["body"]["result"], "1 item");
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// A reference to a shared record in the variables view (OpenSpec change `ref-type`, design D11): its type, and
+/// whether it is `NOTHING`; of a variable, a parameter, an array's element and a record's member.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_shared_records() {
+    use serde_json::json;
+    let d = scratch("dap-refs");
+    let program = "$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\nREF TYPE City\n    n AS LONG\nEND TYPE\n\
+                   TYPE Order\n    dest AS City OR NOTHING\nEND TYPE\nDIM a AS City = NEW City(n = 4)\n\
+                   DIM b AS City OR NOTHING\nDIM o AS Order\nDIM q(2) AS City OR NOTHING\nq(1) = a\n\
+                   Show(a, b)\nPRINT a.n\nSYSTEM\nSUB Show (x AS City, y AS City OR NOTHING)\n    PRINT x.n\nEND SUB\n";
+    let exe = debug_build(&d, "refs", program);
+    let mut dap = dap_launch(&exe, &[], &[18], json!({}));
+    let (s, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("breakpoint", 18));
+    let frames = dap_frames(&mut dap, &s);
+    let scopes = dap.ok("scopes", json!({"frameId": frames[0].2}));
+    let own = dap_vars(&mut dap, &scopes["scopes"][0]["variablesReference"]);
+    let main = dap_vars(&mut dap, &scopes["scopes"][1]["variablesReference"]);
+    let city = "City (a shared record)";
+    assert_eq!(
+        own,
+        [
+            ("X".into(), city.into(), "REF City".into(), 0),
+            ("Y".into(), "NOTHING".into(), "REF City OR NOTHING".into(), 0)
+        ]
+    );
+    let get = |n: &str| {
+        main.iter()
+            .find(|v| v.0 == n)
+            .unwrap_or_else(|| panic!("{n}: {main:?}"))
+    };
+    assert_eq!((get("A").1.as_str(), get("A").3), (city, 0));
+    assert_eq!((get("B").1.as_str(), get("B").3), ("NOTHING", 0));
+    let (o, q) = (get("O").3, get("Q").3);
+    let dest = dap_vars(&mut dap, &json!(o));
+    assert_eq!(
+        dest,
+        [("DEST".into(), "NOTHING".into(), "REF City OR NOTHING".into(), 0)]
+    );
+    let items = dap_vars(&mut dap, &json!(q));
+    let items: Vec<&str> = items.iter().map(|v| v.1.as_str()).collect();
+    assert_eq!(items, ["NOTHING", city, "NOTHING"]);
     dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
     dap.event("exited");
     dap.ok("disconnect", json!({}));

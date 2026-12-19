@@ -1,6 +1,7 @@
 # 65 — References between records: the data model of `next`
 
-**Status:** answered (user, 2026-12-16): §8 holds the decisions. Not built; active until it is. The user
+**Status:** answered (user, 2026-12-16): §8 holds the decisions. Built as the language extension `REFTYPES`
+(OpenSpec change `ref-type`, 2026-12-18). The user
 asked for it ("do study", answering question 2 of `studies\63` §6), and chose to have it written around
 `REF TYPE` after weighing other forms (§6). The details of §3 and §5 are Claude's, for the OpenSpec change to
 settle.
@@ -311,16 +312,16 @@ circle at all, so the others are never searched.
 **The collector is part of the first release.** The game and the window tree are both made of circles, so counting
 alone would leak in exactly the programs this is for.
 
-**Not yet worked out, for the change's design:**
+**Settled by the change's design** (`openspec\changes\archive\2026-12-18-ref-type\design.md`, D1 and D6 to D8):
 
-- When the collector runs, and how long it may pause a game.
-- What happens to references in a SUB that `ON ERROR` with `RESUME label` leaves for good. A list's items there
-  are the model.
-- What a failed read gives under `ON ERROR` with `RESUME NEXT`, such as `cities[99]`. A list of numbers gives a zero
-  item, and a city has none. The same goes for a FUNCTION that ends without giving its city.
-- Freeing a very long chain of records without running out of stack.
-- The cost of counting in a tight loop. It has not been measured.
-- `RUN`, `CHAIN` and `CLEAR`, and `_MEM` of a record that holds a reference.
+- The collector runs when the number of records that can be in a circle has grown enough since its last run. Over
+  100,000 such records it takes 21.9 ms in a default build and 3.5 ms with `-O2`.
+- A SUB that `ON ERROR` with `RESUME label` leaves for good keeps its references, as it keeps its lists. What they
+  refer to is not freed.
+- A failed read under `RESUME NEXT`, such as `cities[99]`, gives `NOTHING`, and a later use raises error 91. A
+  FUNCTION that ends without giving its city raises error 91 at the call.
+- Records are freed through a list, so a chain of 1,000,000 does not use the stack.
+- `_MEM`, `PUT` and the like refuse a record that holds a reference.
 
 ## 6. Designs weighed and not proposed
 

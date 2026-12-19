@@ -117,7 +117,8 @@ mod tests {
             | Ty::FixedStr(_)
             | Ty::User(_)
             | Ty::Enum(_)
-            | crate::collection_types!() => panic!("no OpenGL type: {t:?}"),
+            | crate::collection_types!()
+            | crate::ref_types!() => panic!("no OpenGL type: {t:?}"),
         }
     }
 

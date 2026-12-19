@@ -90,9 +90,34 @@ pub enum Ty {
     List(ListId),
     /// `MAP OF keytype TO type` ([`Program::maps`]).
     Map(MapId),
+    /// A shared record type of `REF TYPE` ([`Program::refs`]), design D3 of `ref-type`: a reference to a record,
+    /// shared on assignment. `nothing` is true for `AS type OR NOTHING`. A value of `nothing: false` may stand
+    /// where one of `nothing: true` is expected, never the other way.
+    Ref {
+        id: RefId,
+        nothing: bool,
+    },
+    /// The type of the word `NOTHING` while checking: accepted where any `Ref { nothing: true }` is. The IR never
+    /// holds it; the lowering gives the null reference of the type expected.
+    Nothing,
 }
 
 impl Ty {
+    /// Whether a value of this type may stand, without a conversion, where one of type `to` is taken whole: the
+    /// same type, or a shared record type where the same type `OR NOTHING` is (design D3 of `ref-type`).
+    pub fn fits(self, to: Ty) -> bool {
+        match (self, to) {
+            (
+                Ty::Ref { id, nothing },
+                Ty::Ref {
+                    id: wanted,
+                    nothing: may_be_nothing,
+                },
+            ) => id == wanted && (may_be_nothing || !nothing),
+            _ => self == to,
+        }
+    }
+
     pub fn is_int(self) -> bool {
         self.int_bits().is_some()
     }
@@ -117,7 +142,7 @@ impl Ty {
             Ty::I64 | Ty::U64 | Ty::Off | Ty::UOff => Some(64),
             Ty::Bit { width, .. } => Some(if width <= 32 { 32 } else { 64 }),
             Ty::F32 | Ty::F64 | Ty::F80 | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => None,
-            crate::collection_types!() => None,
+            crate::collection_types!() | crate::ref_types!() => None,
         }
     }
 
@@ -144,7 +169,8 @@ impl Ty {
             | Ty::FixedStr(_)
             | Ty::User(_)
             | Ty::Enum(_)
-            | crate::collection_types!() => self.int_bits(),
+            | crate::collection_types!()
+            | crate::ref_types!() => self.int_bits(),
         }
     }
 
@@ -170,7 +196,8 @@ impl Ty {
             | Ty::FixedStr(_)
             | Ty::User(_)
             | Ty::Enum(_)
-            | crate::collection_types!() => false,
+            | crate::collection_types!()
+            | crate::ref_types!() => false,
         }
     }
 
@@ -195,7 +222,8 @@ impl Ty {
             | Ty::FixedStr(_)
             | Ty::User(_)
             | Ty::Enum(_)
-            | crate::collection_types!() => None,
+            | crate::collection_types!()
+            | crate::ref_types!() => None,
         }
     }
 
@@ -230,9 +258,12 @@ impl Ty {
             // An enum's value is held as a `LONG`; its expression is believed of the enum (design D7 of
             // `extensions-switch-enum`, as built).
             Ty::Enum(_) => Ty::I32,
-            crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => {
-                self
-            }
+            crate::numeric_value_types!()
+            | Ty::Str
+            | Ty::FixedStr(_)
+            | Ty::User(_)
+            | crate::collection_types!()
+            | crate::ref_types!() => self,
         }
     }
 
@@ -245,9 +276,12 @@ impl Ty {
     pub fn held_value(self) -> Ty {
         match self {
             Ty::FixedStr(_) => Ty::Str,
-            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => {
-                self.storage()
-            }
+            crate::numeric_types!()
+            | Ty::Str
+            | Ty::User(_)
+            | Ty::Enum(_)
+            | crate::collection_types!()
+            | crate::ref_types!() => self.storage(),
         }
     }
 
@@ -256,7 +290,12 @@ impl Ty {
     pub fn believed_value(self) -> Ty {
         match self {
             Ty::FixedStr(_) => Ty::Str,
-            crate::numeric_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => self,
+            crate::numeric_types!()
+            | Ty::Str
+            | Ty::User(_)
+            | Ty::Enum(_)
+            | crate::collection_types!()
+            | crate::ref_types!() => self,
         }
     }
 
@@ -276,7 +315,8 @@ impl Ty {
             | Ty::FixedStr(_)
             | Ty::User(_)
             | Ty::Enum(_)
-            | crate::collection_types!() => self,
+            | crate::collection_types!()
+            | crate::ref_types!() => self,
         }
     }
 
@@ -304,6 +344,8 @@ impl Ty {
             Ty::Enum(_) => "ENUM",
             Ty::List(_) => "LIST",
             Ty::Map(_) => "MAP",
+            Ty::Ref { .. } => "REF TYPE",
+            Ty::Nothing => "NOTHING",
         }
     }
 
@@ -353,7 +395,7 @@ impl Ty {
             Ty::F80 => "##".into(),
             Ty::Str => "$".into(),
             Ty::FixedStr(n) => format!("${n}"),
-            Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => String::new(),
+            Ty::User(_) | Ty::Enum(_) | crate::collection_types!() | crate::ref_types!() => String::new(),
         }
     }
 }
@@ -415,6 +457,15 @@ macro_rules! collection_types {
     };
 }
 
+/// A pattern of the two [`Ty`] variants of shared records: a reference, and `NOTHING` while checking (design D3 of
+/// `ref-type`).
+#[macro_export]
+macro_rules! ref_types {
+    () => {
+        $crate::Ty::Ref { .. } | $crate::Ty::Nothing
+    };
+}
+
 /// The kind of conversion of a numeric value from `from` to `to` (design D5 of `m2-numeric-types`): `Widen` where
 /// every value of `from` is one of `to` (an integer to a wider one that keeps its sign, a float to a wider float),
 /// `Truncate` from an integer to any other integer (the low bits, read with the target's signedness), `RoundEven` from
@@ -445,8 +496,9 @@ pub fn size_of(types: &[UserType], pointer_bytes: u32, t: Ty) -> u32 {
         Ty::I16 | Ty::U16 => 2,
         Ty::I32 | Ty::U32 | Ty::F32 | Ty::Enum(_) => 4,
         Ty::I64 | Ty::U64 | Ty::F64 => 8,
-        // A list or a map is one pointer in its place (design D3 of `lists-and-maps`).
-        Ty::Off | Ty::UOff | crate::collection_types!() => pointer_bytes,
+        // A list, a map or a reference is one pointer in its place (design D3 of `lists-and-maps` and of
+        // `ref-type`).
+        Ty::Off | Ty::UOff | crate::collection_types!() | crate::ref_types!() => pointer_bytes,
         Ty::F80 => 32,
         Ty::Bit { .. } => size_of(types, pointer_bytes, t.storage()),
         Ty::User(id) => types[id.0 as usize]
@@ -469,7 +521,12 @@ pub fn holds_strings(types: &[UserType], t: Ty) -> bool {
             .members
             .iter()
             .any(|m| m.ty == Ty::Str || holds_strings(types, m.ty)),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => false,
+        crate::numeric_types!()
+        | Ty::Str
+        | Ty::FixedStr(_)
+        | Ty::Enum(_)
+        | crate::collection_types!()
+        | crate::ref_types!() => false,
     }
 }
 
@@ -482,27 +539,33 @@ pub fn owns_desc(types: &[UserType], t: Ty) -> bool {
             .members
             .iter()
             .any(|m| m.dynamic || owns_desc(types, m.ty)),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => false,
+        crate::numeric_types!()
+        | Ty::Str
+        | Ty::FixedStr(_)
+        | Ty::Enum(_)
+        | crate::collection_types!()
+        | crate::ref_types!() => false,
     }
 }
 
-/// Whether a value of this type holds a list or a map (design D3 of `lists-and-maps`): the type is one, or a user
-/// type with a member that holds one, at any depth. Such a value is refused where a record's bytes are taken
-/// (`GET`, `PUT`, `LEN`, `_MEM`, `COMMON`, `FIELD`) and is made, freed and copied with its members.
+/// Whether a value of this type holds a list, a map or a reference (design D3 of `lists-and-maps` and of
+/// `ref-type`): the type is one, or a user type with a member that holds one, at any depth. Such a value is refused
+/// where a record's bytes are taken (`GET`, `PUT`, `LEN`, `_MEM`, `COMMON`, `FIELD`) and is made, freed and copied
+/// with its members.
 pub fn owns_heap(types: &[UserType], t: Ty) -> bool {
     match t {
-        crate::collection_types!() => true,
+        crate::collection_types!() | crate::ref_types!() => true,
         Ty::User(id) => types[id.0 as usize].members.iter().any(|m| owns_heap(types, m.ty)),
         crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
     }
 }
 
-/// The first member of the user type `t` that holds a list or a map, as a path of member names (`MEMBERS`,
-/// `T.MEMBERS`), with the list's or map's type. `None` when `t` is no user type or holds none.
+/// The first member of the user type `t` that holds a list, a map or a reference, as a path of member names
+/// (`MEMBERS`, `T.MEMBERS`), with its type. `None` when `t` is no user type or holds none.
 pub fn heap_member(types: &[UserType], t: Ty) -> Option<(String, Ty)> {
     let Ty::User(id) = t else { return None };
     types[id.0 as usize].members.iter().find_map(|m| match m.ty {
-        crate::collection_types!() => Some((m.name.clone(), m.ty)),
+        crate::collection_types!() | crate::ref_types!() => Some((m.name.clone(), m.ty)),
         Ty::User(_) => heap_member(types, m.ty).map(|(path, ty)| (format!("{}.{path}", m.name), ty)),
         crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => None,
     })
@@ -557,6 +620,41 @@ pub struct ListId(pub u32);
 /// A map type of the program, its index in [`Program::maps`]; interned as [`ListId`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MapId(pub u32);
+
+/// A shared record type of the program, its index in [`Program::refs`] (design D3 of `ref-type`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct RefId(pub u32);
+
+/// The index of a field in its shared record type's [`RefType::fields`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FieldId(pub u32);
+
+/// A `REF TYPE` block of the program (spec `language/shared-records`, "The REF TYPE block").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefType {
+    /// As its `REF TYPE` line spells it.
+    pub name: String,
+    /// In declaration order. A field is never an array.
+    pub fields: Vec<RefField>,
+    /// The type's name in its `REF TYPE` line.
+    pub span: Span,
+}
+
+impl RefType {
+    /// The index of the field named `name`, compared without letter case.
+    pub fn field(&self, name: &str) -> Option<usize> {
+        self.fields.iter().position(|f| f.name.eq_ignore_ascii_case(name))
+    }
+}
+
+/// A field of a [`RefType`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RefField {
+    /// As its line spells it; names are compared without letter case.
+    pub name: String,
+    /// Any type a variable may have.
+    pub ty: Ty,
+}
 
 /// An `ENUM` block (spec `language/enums`; design D7 of `extensions-switch-enum`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -969,10 +1067,10 @@ impl ArrayRef {
         }
     }
 
-    /// The variable the array is, or is part of.
-    pub fn root(&self) -> VarId {
+    /// The variable the array is, or is part of ([`Place::root`]).
+    pub fn root(&self) -> Option<VarId> {
         match self {
-            ArrayRef::Var(v) => *v,
+            ArrayRef::Var(v) => Some(*v),
             ArrayRef::Member { base, .. } => base.root(),
         }
     }
@@ -1000,6 +1098,14 @@ impl ArrayRef {
             ArrayRef::Member { base, .. } => base.has_item(),
         }
     }
+
+    /// Whether the array lies in a shared record ([`Place::in_record`]).
+    pub fn in_record(&self) -> bool {
+        match self {
+            ArrayRef::Var(_) => false,
+            ArrayRef::Member { base, .. } => base.in_record(),
+        }
+    }
 }
 
 /// Where a value is read from and stored to (design D5 of `m2-arrays-and-types`, D8 of
@@ -1019,6 +1125,10 @@ pub enum Place {
     /// An item of a place whose type is a list (design D5 of `lists-and-maps`): `key` is the index, converted to
     /// `_INTEGER64`. An index below 0 or at or above the count raises error 9.
     Item { base: Box<Place>, key: Box<Expr> },
+    /// A field of the shared record the value `record` refers to (design D5 of `ref-type`); `record` is of a type
+    /// [`Ty::Ref`]. A record that is `NOTHING` raises error 91. The place lies in the record, not in the variable
+    /// the reference was read from.
+    Field { record: Box<Expr>, field: FieldId },
 }
 
 impl Place {
@@ -1039,24 +1149,36 @@ impl Place {
     pub fn may_raise(&self) -> bool {
         match self {
             Place::Var(_) => false,
-            Place::Element { .. } | Place::Item { .. } => true,
+            Place::Element { .. } | Place::Item { .. } | Place::Field { .. } => true,
             Place::Member { base, .. } => base.may_raise(),
         }
     }
 
-    /// The variable the place is part of.
-    pub fn root(&self) -> VarId {
+    /// The variable the place is part of; none for a place in a shared record, which is no variable's.
+    pub fn root(&self) -> Option<VarId> {
         match self {
-            Place::Var(v) => *v,
+            Place::Var(v) => Some(*v),
             Place::Element { array, .. } => array.root(),
             Place::Member { base, .. } | Place::Item { base, .. } => base.root(),
+            Place::Field { .. } => None,
+        }
+    }
+
+    /// Whether the place lies in a shared record (`c.name`, `c.place.x`, `c.roads[0]`), which the program may stop
+    /// using at any time: its address is never given out.
+    pub fn in_record(&self) -> bool {
+        match self {
+            Place::Var(_) => false,
+            Place::Field { .. } => true,
+            Place::Element { array, .. } => array.in_record(),
+            Place::Member { base, .. } | Place::Item { base, .. } => base.in_record(),
         }
     }
 
     /// Whether an element lies on the way to the place (`a(i).m`, `a(i)`, `t.v(i)`).
     pub fn has_element(&self) -> bool {
         match self {
-            Place::Var(_) => false,
+            Place::Var(_) | Place::Field { .. } => false,
             Place::Element { .. } => true,
             Place::Member { base, .. } | Place::Item { base, .. } => base.has_element(),
         }
@@ -1064,17 +1186,19 @@ impl Place {
 
     /// Whether an item of a list or a map lies on the way to the place (`names[0]`, `people[0].age`,
     /// `rows(1)[0]`): it lives in the list's memory, which may move when the list changes (design D11 of
-    /// `lists-and-maps`).
+    /// `lists-and-maps`). A field of a record that an item refers to (`cities[0].name`) lies in the record, which
+    /// does not move.
     pub fn has_item(&self) -> bool {
         match self {
-            Place::Var(_) => false,
+            Place::Var(_) | Place::Field { .. } => false,
             Place::Item { .. } => true,
             Place::Element { array, .. } => array.has_item(),
             Place::Member { base, .. } => base.has_item(),
         }
     }
 
-    /// The indexes on the way to the place, outermost element first; a list's index among them.
+    /// The values evaluated on the way to the place, outermost first: the indexes, a list's among them, and the
+    /// reference a field is read through.
     pub fn indexes(&self) -> Vec<&Expr> {
         match self {
             Place::Var(_) => Vec::new(),
@@ -1089,6 +1213,7 @@ impl Place {
                 all.push(key);
                 all
             }
+            Place::Field { record, .. } => vec![record],
         }
     }
 
@@ -1238,8 +1363,8 @@ impl Arg {
     /// The variable a place or array argument is, or is part of; none for a value.
     pub fn root(&self) -> Option<VarId> {
         match self {
-            Arg::Ref(place) | Arg::Item(place) => Some(place.root()),
-            Arg::Array(array) => Some(array.root()),
+            Arg::Ref(place) | Arg::Item(place) => place.root(),
+            Arg::Array(array) => array.root(),
             Arg::Temp(..) | Arg::Value(_) | Arg::Null => None,
         }
     }
@@ -1390,6 +1515,10 @@ impl Expr {
             }
             ExprKind::CollOp { place, args, .. } => in_place(place) || args.iter().any(Expr::calls_procedure),
             ExprKind::ListLit { items, .. } => items.iter().any(Expr::calls_procedure),
+            ExprKind::Nothing => false,
+            ExprKind::New { fields, .. } => fields.iter().any(|(_, v)| v.calls_procedure()),
+            ExprKind::RefCompare { lhs, rhs, .. } => lhs.calls_procedure() || rhs.calls_procedure(),
+            ExprKind::Record(from) => from.calls_procedure(),
         }
     }
 }
@@ -1575,6 +1704,26 @@ pub enum ExprKind {
         list: ListId,
         items: Vec<Expr>,
     },
+    /// `NOTHING`, the reference to no record. Its type is [`Ty::Nothing`] until the place that takes it gives it
+    /// its own.
+    Nothing,
+    /// `NEW City(name = "Richmond")`: a new record of the shared type `id` and a reference to it. `fields` holds
+    /// the fields given, in the order written, each value converted to its field's type; any other field starts at
+    /// its zero value.
+    New {
+        id: RefId,
+        fields: Vec<(FieldId, Expr)>,
+    },
+    /// `=` or `<>` of two references, one of which may be `NOTHING`: whether they refer to the same record, -1 or
+    /// 0, typed LONG.
+    RefCompare {
+        op: BinOp,
+        lhs: Box<Expr>,
+        rhs: Box<Expr>,
+    },
+    /// A value of a type `OR NOTHING` where a record must be: a tested value, which the pass of design D9 of
+    /// `ref-type` checks. `NOTHING` raises error 91.
+    Record(Box<Expr>),
 }
 
 /// What `_MEMPUT` writes or `_MEMFILL` fills with (design D4 of `m3-mem`).
@@ -1598,8 +1747,8 @@ pub enum Reference {
 }
 
 impl Reference {
-    /// The variable the reference is, or is part of.
-    pub fn root(&self) -> VarId {
+    /// The variable the reference is, or is part of ([`Place::root`]).
+    pub fn root(&self) -> Option<VarId> {
         match self {
             Reference::Place(p) => p.root(),
             Reference::Array(a) => a.root(),
@@ -2155,6 +2304,8 @@ pub struct Program {
     pub lists: Vec<Ty>,
     /// The key type and the item type of each map type.
     pub maps: Vec<(Ty, Ty)>,
+    /// The shared record types, in source order (design D3 of `ref-type`).
+    pub refs: Vec<RefType>,
     /// Each `SELECT CASE` block over a value of an enum: its span and the enum, for the editor's completion (design
     /// D9 of `extensions-switch-enum`).
     pub enum_selects: Vec<(Span, EnumId)>,
@@ -2472,6 +2623,23 @@ impl Program {
         &self.types[id.0 as usize]
     }
 
+    /// A shared record type of the program (design D3 of `ref-type`).
+    pub fn ref_type(&self, id: RefId) -> &RefType {
+        &self.refs[id.0 as usize]
+    }
+
+    /// Whether a value of type `t` holds a reference to a shared record: the type is one, or a `TYPE`, a list or a
+    /// map that holds one, at any depth.
+    pub fn holds_ref(&self, t: Ty) -> bool {
+        match t {
+            crate::ref_types!() => true,
+            Ty::User(id) => self.user_type(id).members.iter().any(|m| self.holds_ref(m.ty)),
+            Ty::List(id) => self.holds_ref(self.list_item(id)),
+            Ty::Map(id) => self.holds_ref(self.map_types(id).1),
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => false,
+        }
+    }
+
     /// The size of a pointer in the built program, in bytes: 8 on Windows and Linux, 4 on the wasm target. It is
     /// what an `_OFFSET`, a `STRING` member's slot and a dynamic member array's slot take.
     pub fn pointer_bytes(&self) -> u32 {
@@ -2500,11 +2668,25 @@ impl Program {
             Place::Item { base, .. } => match self.place_ty(base) {
                 Ty::List(id) => self.list_item(id),
                 Ty::Map(id) => self.map_types(id).1,
-                t @ (crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
+                t @ (crate::numeric_types!()
+                | Ty::Str
+                | Ty::FixedStr(_)
+                | Ty::Enum(_)
+                | Ty::User(_)
+                | crate::ref_types!()) => {
                     panic!("an item of a place of type {t:?}")
                 }
             },
+            Place::Field { record, field } => self.field_ty(record.ty, *field),
         }
+    }
+
+    /// The type of the field `field` of the shared record type `t`.
+    pub fn field_ty(&self, t: Ty, field: FieldId) -> Ty {
+        let Ty::Ref { id, .. } = t else {
+            panic!("a field of a value of type {t:?}")
+        };
+        self.ref_type(id).fields[field.0 as usize].ty
     }
 
     /// The type of an array's elements.
@@ -2538,6 +2720,10 @@ impl Program {
                 let (k, v) = self.map_types(id);
                 format!("MAP OF {} TO {}", self.type_name(k), self.type_name(v))
             }
+            // `City`, `City OR NOTHING` (spec `language/shared-records`).
+            Ty::Ref { id, nothing: false } => self.ref_type(id).name.clone(),
+            Ty::Ref { id, nothing: true } => format!("{} OR NOTHING", self.ref_type(id).name),
+            Ty::Nothing => t.qb_name().to_string(),
         }
     }
 

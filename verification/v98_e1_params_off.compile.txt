@@ -1,0 +1,5 @@
+
+Illegal SUB/FUNCTION parameter
+Caused by (or after):
+LINE 28:SUB CHANGE ( S AS SIDE OR NOTHING )
+exit=1

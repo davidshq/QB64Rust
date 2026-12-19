@@ -135,6 +135,7 @@ pub fn for_sema(ty: Ty) -> Option<&'static NumTy> {
         Ty::F64 => "DOUBLE",
         Ty::F80 => "FLOAT",
         Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) | Ty::List(_) | Ty::Map(_) => return None,
+        Ty::Ref { .. } | Ty::Nothing => return None,
     };
     TYPES.iter().find(|t| t.key == key)
 }

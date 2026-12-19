@@ -641,6 +641,8 @@ fn ty(p: &Program, t: Ty) -> String {
             let (k, v) = p.maps[id.0 as usize];
             format!("Map<{},{}>", ty(p, k), ty(p, v))
         }
+        Ty::Ref { id, nothing } => format!("Ref<{}{}>", p.refs[id.0 as usize].name, if nothing { "?" } else { "" }),
+        Ty::Nothing => unreachable!("{}", crate::NOTHING_UNREACHABLE),
     }
 }
 
@@ -657,6 +659,7 @@ fn place_text(p: &Program, place: &Place) -> String {
             format!("{}.{m}", place_text(p, base))
         }
         Place::Item { base, key } => format!("{}[{}]", place_text(p, base), val(p, key)),
+        Place::Field { record, field } => format!("({}).{}", val(p, record), p.field(record.ty, *field).name),
     }
 }
 
@@ -770,6 +773,16 @@ fn val(p: &Program, v: &Expr) -> String {
             let items: Vec<String> = items.iter().map(|a| val(p, a)).collect();
             format!("List:{}[{}]", ty(p, v.ty), items.join(", "))
         }
+        ExprKind::Nothing => format!("Nothing:{}", ty(p, v.ty)),
+        ExprKind::New { fields, .. } => {
+            let fields: Vec<String> = fields
+                .iter()
+                .map(|(f, e)| format!("{} = {}", p.field(v.ty, *f).name, val(p, e)))
+                .collect();
+            format!("New:{}({})", ty(p, v.ty), fields.join(", "))
+        }
+        ExprKind::RefCompare { op, lhs, rhs } => format!("RefCompare {op:?}({}, {})", val(p, lhs), val(p, rhs)),
+        ExprKind::Record(from) => format!("Record:{}({})", ty(p, v.ty), val(p, from)),
         ExprKind::Concat(a, b) => format!("Concat({}, {})", val(p, a), val(p, b)),
         ExprKind::StrCompare { op, lhs, rhs } => format!("StrCompare {op:?}({}, {})", val(p, lhs), val(p, rhs)),
         ExprKind::Choice { condition, then, else_ } => format!(

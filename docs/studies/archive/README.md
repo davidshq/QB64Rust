@@ -133,6 +133,12 @@ Studies whose questions are all answered and whose outcomes are built or are `SO
 |---|---|---|
 | `62-modules-strings-collections.md` | One design for modules, Unicode strings and collections (2026-12-04): values, one string type of bytes, one encoding per program, `LIST OF` and `MAP OF`, modules as files, and the order to build them in | Built as the OpenSpec changes `modules`, `lists-and-maps`, `utf8-strings`, `utf8-screen` and `utf8-input`; the decisions in `DECISIONS.md` 2026-12-04 to 2026-12-11; the open points of §9 in `docs\todo\someday\language.md` |
 
+## Archived 2026-12-18
+
+| File | Content | Where its outcome lives |
+|---|---|---|
+| `65-references-between-records.md` | References between records, the data model of `next` (2026-12-16): Civil War Strategy's parallel arrays measured, what other languages do, the design of `REF TYPE`, three programs on paper, the designs not proposed, the panel's view and the user's three answers | Built as the OpenSpec change `ref-type`: the spec `language/shared-records`, the reference's pages `REF TYPE`, `NEW` and `NOTHING`, and `DECISIONS.md` 2026-12-16 and 2026-12-17. What was left out is in `someday\language.md` |
+
 ## Closed records
 
 | File | Content (`study\00`'s document map until 2026-10-18) |

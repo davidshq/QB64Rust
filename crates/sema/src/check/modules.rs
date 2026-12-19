@@ -21,6 +21,7 @@ use std::collections::{HashMap, HashSet};
 struct Defines<'n> {
     procs: &'n HashMap<String, ProcId>,
     types: &'n HashMap<String, TypeId>,
+    refs: &'n HashMap<String, crate::RefId>,
     enums: &'n HashMap<String, EnumId>,
     consts: &'n HashMap<String, ConstId>,
     main: &'n Scope,
@@ -32,6 +33,7 @@ pub(super) struct Names {
     procs_by_name: HashMap<String, ProcId>,
     proc_twins: HashMap<String, ProcId>,
     types_by_name: HashMap<String, TypeId>,
+    refs_by_name: HashMap<String, crate::RefId>,
     types_failed: HashSet<String>,
     enums_by_name: HashMap<String, EnumId>,
     consts_main: HashMap<String, ConstId>,
@@ -116,6 +118,7 @@ impl Checker<'_> {
         std::mem::swap(&mut self.procs_by_name, &mut n.procs_by_name);
         std::mem::swap(&mut self.proc_twins, &mut n.proc_twins);
         std::mem::swap(&mut self.types_by_name, &mut n.types_by_name);
+        std::mem::swap(&mut self.refs_by_name, &mut n.refs_by_name);
         std::mem::swap(&mut self.types_failed, &mut n.types_failed);
         std::mem::swap(&mut self.enums_by_name, &mut n.enums_by_name);
         std::mem::swap(&mut self.consts_main, &mut n.consts_main);
@@ -220,6 +223,7 @@ impl Checker<'_> {
                     let stored = Defines {
                         procs: &slot.procs_by_name,
                         types: &slot.types_by_name,
+                        refs: &slot.refs_by_name,
                         enums: &slot.enums_by_name,
                         consts: &slot.consts_main,
                         main: &slot.main,
@@ -319,6 +323,11 @@ impl Checker<'_> {
             .iter()
             .filter_map(|(k, &v)| Some((q(k)?, v)))
             .collect();
+        let refs: Vec<_> = from
+            .refs_by_name
+            .iter()
+            .filter_map(|(k, &v)| Some((q(k)?, v)))
+            .collect();
         let enums: Vec<_> = from
             .enums_by_name
             .iter()
@@ -358,6 +367,7 @@ impl Checker<'_> {
             .collect();
         self.procs_by_name.extend(procs);
         self.types_by_name.extend(types);
+        self.refs_by_name.extend(refs);
         self.enums_by_name.extend(enums);
         self.consts_main.extend(consts);
         self.main.vars.extend(vars);
@@ -391,14 +401,17 @@ impl Checker<'_> {
         }
     }
 
-    /// The symbol of `name` (in capitals, no suffix) in the tables `n`: a procedure, type, enum, constant, or a
-    /// variable of the top level (design D10).
+    /// The symbol of `name` (in capitals, no suffix) in the tables `n`: a procedure, type, shared record type,
+    /// enum, constant, or a variable of the top level (design D10).
     fn symbol_of(n: Defines<'_>, name: &str) -> Option<SymbolKind> {
         if let Some(&p) = n.procs.get(name) {
             return Some(SymbolKind::Proc(p));
         }
         if let Some(&t) = n.types.get(name) {
             return Some(SymbolKind::Type(t));
+        }
+        if let Some(&r) = n.refs.get(name) {
+            return Some(SymbolKind::RefType(r));
         }
         if let Some(&e) = n.enums.get(name) {
             return Some(SymbolKind::Enum(e));
@@ -469,6 +482,7 @@ impl Checker<'_> {
     fn defines(n: Defines<'_>, name: &str) -> (bool, Vec<VarId>) {
         let known = n.procs.contains_key(name)
             || n.types.contains_key(name)
+            || n.refs.contains_key(name)
             || n.enums.contains_key(name)
             || n.consts.contains_key(name);
         let vars = (n.main.vars.iter())
@@ -532,8 +546,8 @@ impl Checker<'_> {
                 }
             }
             // A list's or a map's own types, at any depth (spec `language/modules`, "An export's list or map
-            // type"): each the module's own and hidden is the error, once.
-            if let crate::collection_types!() = ty {
+            // type"), and a shared record type: each the module's own and hidden is the error, once.
+            if let crate::collection_types!() | crate::ref_types!() = ty {
                 let mut hidden = Vec::new();
                 self.hidden_in(m, ty, &mut hidden);
                 for (ty_name, spelled) in hidden {
@@ -545,8 +559,9 @@ impl Checker<'_> {
         }
     }
 
-    /// The names (in capitals) of the `TYPE`s and `ENUM`s of module `m` that it does not export and that the
-    /// list or map type `ty` holds, at any depth, each once; an enum's with its block's spelling.
+    /// The names (in capitals) of the `TYPE`s, `REF TYPE`s and `ENUM`s of module `m` that it does not export and
+    /// that the list or map type `ty` holds, at any depth, each once; an enum's and a `REF TYPE`'s with its
+    /// block's spelling.
     fn hidden_in(&self, m: usize, ty: Ty, out: &mut Vec<(String, Option<String>)>) {
         let (name, spelled) = match ty {
             Ty::List(id) => return self.hidden_in(m, self.prog.list_item(id), out),
@@ -571,7 +586,15 @@ impl Checker<'_> {
                 }
                 (name, Some(spelled))
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => return,
+            Ty::Ref { id, .. } => {
+                let spelled = self.prog.ref_type(id).name.clone();
+                let name = spelled.to_ascii_uppercase();
+                if self.refs_by_name.get(&name) != Some(&id) {
+                    return;
+                }
+                (name, Some(spelled))
+            }
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Nothing => return,
         };
         if !self.namespaces.exports[m].contains_key(&name) && !out.iter().any(|(n, _)| *n == name) {
             out.push((name, spelled));
@@ -728,6 +751,7 @@ impl Checker<'_> {
         Defines {
             procs: &self.procs_by_name,
             types: &self.types_by_name,
+            refs: &self.refs_by_name,
             enums: &self.enums_by_name,
             consts: &self.consts_main,
             main: &self.main,
@@ -778,7 +802,9 @@ impl Checker<'_> {
                             .split_once('.')
                             .is_some_and(|(module, _)| self.namespaces.aliases[m].contains_key(module));
                     let own = !imported
-                        && (self.types_by_name.contains_key(&upper) || self.enums_by_name.contains_key(&upper));
+                        && (self.types_by_name.contains_key(&upper)
+                            || self.refs_by_name.contains_key(&upper)
+                            || self.enums_by_name.contains_key(&upper));
                     if own && !self.namespaces.exports[m].contains_key(&upper) {
                         self.diags
                             .error(t.span, format!("`{ty}` must be exported because `{shown}` is"));
@@ -874,6 +900,7 @@ impl Checker<'_> {
                 let stored = Defines {
                     procs: &slot.procs_by_name,
                     types: &slot.types_by_name,
+                    refs: &slot.refs_by_name,
                     enums: &slot.enums_by_name,
                     consts: &slot.consts_main,
                     main: &slot.main,

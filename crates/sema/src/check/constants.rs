@@ -483,6 +483,10 @@ impl Checker<'_> {
                 span,
                 "a `CONST` cannot be an interpolated string: join plain strings with `+`, or use a variable",
             )),
+            // Spec `language/shared-records`.
+            ast::Expr::New(_) | ast::Expr::Nothing(_) => {
+                Err(self.error(span, "a `CONST` cannot be a shared record: use a variable"))
+            }
         }
     }
 

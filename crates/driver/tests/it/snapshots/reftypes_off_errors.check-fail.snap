@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+reftypes_off_errors.bas:4:1: error: `REF` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:REFTYPES` before its first statement
+reftypes_off_errors.bas:5:5: error: `cash` is no statement and no SUB
+reftypes_off_errors.bas:5:5: note: QB64pe: Syntax error
+reftypes_off_errors.bas:6:1: error: `END TYPE` without `TYPE`
+reftypes_off_errors.bas:7:1: error: `_REF` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:_REFTYPES` before its first statement
+reftypes_off_errors.bas:8:5: error: `men` is no statement and no SUB
+reftypes_off_errors.bas:8:5: note: QB64pe: Syntax error
+reftypes_off_errors.bas:9:1: error: `END TYPE` without `TYPE`

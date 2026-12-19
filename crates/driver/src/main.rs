@@ -46,7 +46,7 @@ use qb64rust_base::fixes::{FIXES, Fixes};
 use qb64rust_base::layout::{Overrides, Settings};
 use qb64rust_driver::fixes::CliFix;
 use qb64rust_driver::lints::{CliLint, Lints};
-use qb64rust_driver::{FileLoader, compile, fixes, frontend_explicit, lints, output, report, settings, toolchain};
+use qb64rust_driver::{FileLoader, compile, fixes, frontend_strict, lints, output, report, settings, toolchain};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -1203,9 +1203,9 @@ fn format(o: &Options, input: &Path, name: &str, bytes: Vec<u8>) -> Result<ExitC
     }
     // `-e` holds here too: `qb64pe -y -e` rejects a variable not declared (measured, 2026-11-04). Here the error is
     // printed and the file still written (D-064).
-    let mut fe = frontend_explicit(
+    let mut fe = frontend_strict(
         Platform::host(),
-        o.explicit || build.explicit,
+        build.strict_with(o.explicit),
         &name,
         bytes,
         |file| {
@@ -1392,7 +1392,7 @@ fn run() -> Result<ExitCode, String> {
         debug: o.debug,
         warnings: o.warnings,
         // `-e`, or declared variables from the settings file or the edition (design D3 of `edition-next`).
-        explicit: o.explicit || build.explicit,
+        strict: build.strict_with(o.explicit),
         settings: o.settings.clone(),
         fixes,
         extensions: build.extensions,

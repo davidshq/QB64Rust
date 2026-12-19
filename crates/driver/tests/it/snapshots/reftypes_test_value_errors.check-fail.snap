@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+reftypes_test_value_errors.bas:11:36: error: `cities(1)` may be `NOTHING` here, which has no fields: store it in a variable `x` declared `OR NOTHING`, and use that inside `IF x <> NOTHING THEN`
+reftypes_test_value_errors.bas:12:7: error: `Find(1)` may be `NOTHING` here, which has no fields: store it in a variable `x` declared `OR NOTHING`, and use that inside `IF x <> NOTHING THEN`
+reftypes_test_value_errors.bas:13:5: error: `Find(1)` may be `NOTHING` here, where a `City` is expected: store it in a variable `x` declared `OR NOTHING`, and use that inside `IF x <> NOTHING THEN`
+reftypes_test_value_errors.bas:19:11: error: `c.near` may be `NOTHING` here, which has no fields: use it inside `IF c.near <> NOTHING THEN`
+reftypes_test_value_errors.bas:28:12: error: `w` may be `NOTHING` here, where a `City` is expected: use it inside `IF w <> NOTHING THEN`

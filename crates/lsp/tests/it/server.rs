@@ -90,7 +90,10 @@ fn stand_in_project_encoding(main: &Path) -> Option<qb64rust_lsp::Defaults> {
         folder: settings.parent().unwrap().to_path_buf(),
         encoding,
         extensions,
-        explicit: has("explicit = true"),
+        strict: qb64rust_base::edition::Strict {
+            explicit: has("explicit = true"),
+            ..Default::default()
+        },
         strings: has("strings = \"utf-8\"").then_some(qb64rust_base::StringEncoding::Utf8),
     })
 }

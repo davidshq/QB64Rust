@@ -6,7 +6,7 @@ use crate::uri::{from_path, path_key, to_path};
 use lsp_types::{DiagnosticSeverity, Range, Uri};
 use qb64rust_base::{Diagnostic, FileId, MAX_SOURCE_LEN, Severity, SourceMap, Span};
 use qb64rust_syntax::program::Tree;
-use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_candidates, parse_settled_explicit};
+use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_candidates, parse_settled_strict};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -176,8 +176,8 @@ pub fn analyze(
             ..d
         })
     });
-    // Declared variables, for the whole program as a build gives them (design D4 of `edition-next`).
-    let explicit = project.as_ref().is_some_and(|d| d.explicit);
+    // Declared variables and used labels, for the whole program as a build gives them (design D4 of `edition-next`).
+    let strict = project.as_ref().map(|d| d.strict).unwrap_or_default();
     let mut loader = DocLoader {
         open,
         root,
@@ -196,7 +196,7 @@ pub fn analyze(
         path.as_deref(),
         main.encoding,
     );
-    let parsed = parse_settled_explicit(qb64rust_base::Platform::host(), explicit, &mut map, id, &mut loader);
+    let parsed = parse_settled_strict(qb64rust_base::Platform::host(), strict, &mut map, id, &mut loader);
     loader.record_builtins(&map, map.files().count());
     Analysis {
         map,
@@ -293,7 +293,7 @@ impl Loader for DocLoader<'_> {
                     folder,
                     encoding: Some(SourceEncoding::Utf8),
                     extensions: qb64rust_base::extensions::Extensions::OFF,
-                    explicit: false,
+                    strict: qb64rust_base::edition::Strict::default(),
                     // No settings file, so no `strings` key: the main file's line chose.
                     strings: None,
                 });

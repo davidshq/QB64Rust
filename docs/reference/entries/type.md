@@ -59,6 +59,11 @@ A module (language extension `MODULES`) may export a type, which another file na
 exported type has no member of a type the module hides ([`EXPORT`](export.md)).
 <!-- src: language/modules "A module's names from another file"; language/modules "An export's types are exported too"; verification\v84_c1_names_from_another_file -->
 
+With the language extension `REFTYPES`, a record that is shared and not copied has a block of its own,
+[`REF TYPE`](ref-type.md). A `TYPE`'s member may refer to such a record, `dest AS City OR NOTHING`: `q = p` then
+copies the reference, and both values refer to the same city.
+<!-- src: tests\frontend\reftypes_types_check.bas; verification\v98_b1_circles.bas -->
+
 ## Errors
 
 These are compile errors:

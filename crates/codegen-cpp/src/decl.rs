@@ -29,7 +29,9 @@ pub(crate) enum Part {
 pub(crate) fn is_qbs(t: Ty) -> bool {
     match t {
         Ty::Str | Ty::FixedStr(_) => true,
-        numeric_types!() | Ty::Enum(_) | Ty::User(_) | qb64rust_ir::collection_types!() => false,
+        numeric_types!() | Ty::Enum(_) | Ty::User(_) | qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
+            false
+        }
     }
 }
 
@@ -41,7 +43,7 @@ pub(crate) fn declare(v: &Var, n: &str) -> String {
     match v.ty {
         Ty::Str | Ty::FixedStr(_) => format!("qbs *{n}=NULL;\n"),
         Ty::User(_) => format!("void *{n}=NULL;\n"),
-        t @ (numeric_types!() | Ty::Enum(_)) => format!("{} *{n}=NULL;\n", c_type(t)),
+        t @ (numeric_types!() | Ty::Enum(_) | qb64rust_ir::ref_types!()) => format!("{} *{n}=NULL;\n", c_type(t)),
         // The pointer to the list or map (design D12 of `lists-and-maps`).
         t @ qb64rust_ir::collection_types!() => format!("{} {n}=NULL;\n", c_type(t)),
     }
@@ -171,11 +173,14 @@ impl Emitter<'_> {
         );
         out.push_str(&size_checks(self.p.pointer_bytes()));
         let (owner_protos, owner_defs) = self.owner_functions();
+        // Before everything that stores a reference.
+        out.push_str(self.refs_runtime());
         out.push_str(&owner_protos);
         // After the owner functions' prototypes, which a record's item kind calls, and before their definitions,
         // which name the kinds of a record's lists; before the variables, which it types.
         out.push_str(&self.collections_runtime());
         out.push_str(&owner_defs);
+        out.push_str(&self.ref_kinds());
         out.push_str(&self.per_program_var(declare));
         // Globals that qbx.cpp and libqb refer to. The first three follow the program's settings, as the old
         // compiler writes them (`qb64pe.bas` 13076–13092); `vwatch` stays 0, since no debugger code is written
@@ -208,9 +213,11 @@ impl Emitter<'_> {
         match t {
             Ty::Str => self.p.pointer_bytes(),
             Ty::User(id) => self.layout(id).1,
-            numeric_types!() | Ty::Enum(_) | Ty::FixedStr(_) | qb64rust_ir::collection_types!() => {
-                size_of(&self.p.types, self.p.pointer_bytes(), t)
-            }
+            numeric_types!()
+            | Ty::Enum(_)
+            | Ty::FixedStr(_)
+            | qb64rust_ir::collection_types!()
+            | qb64rust_ir::ref_types!() => size_of(&self.p.types, self.p.pointer_bytes(), t),
         }
     }
 
@@ -232,9 +239,9 @@ impl Emitter<'_> {
     }
 
     /// Whether a value of this type is made, released and copied with more than its bytes: it holds strings, is an
-    /// owner value, or is a list or a map.
+    /// owner value, or is a list, a map or a reference.
     pub(crate) fn has_life(&self, t: Ty) -> bool {
-        self.holds_strings(t) || self.owns_desc(t) || matches!(t, qb64rust_ir::collection_types!())
+        self.holds_strings(t) || self.owns_desc(t) || owns_heap(&self.p.types, t)
     }
 
     /// The offset of each member of a user type, in declaration order, and the type's size. A type is packed, its
@@ -276,7 +283,9 @@ impl Emitter<'_> {
                 .map(|m| self.file_size(m.ty) * m.count())
                 .sum(),
             numeric_types!() | Ty::Enum(_) | Ty::Str | Ty::FixedStr(_) => self.ty_size(t),
-            qb64rust_ir::collection_types!() => unreachable!("a list or a map in a file (`check`)"),
+            qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
+                unreachable!("a list or a map in a file (`check`)")
+            }
         }
     }
 
@@ -365,6 +374,9 @@ impl Emitter<'_> {
             ));
             return out;
         }
+        if crate::refs::is_ref(t) {
+            return self.free_value(t, base);
+        }
         if let Ty::User(id) = t
             && self.owns_desc(t)
         {
@@ -423,7 +435,8 @@ impl Emitter<'_> {
                 let strings = self.new_value(v.ty, &format!("(char*){n}"));
                 format!("if({n}==NULL){{\n{n}=(void*)mem_static_malloc({size});\nmemset({n},0,{size});\n{strings}}}\n")
             }
-            t @ (numeric_types!() | Ty::Enum(_)) => format!(
+            // A reference starts as `NOTHING`, the null pointer (design D6 of `ref-type`).
+            t @ (numeric_types!() | Ty::Enum(_) | qb64rust_ir::ref_types!()) => format!(
                 "if({n}==NULL){{\n{n}=({c}*)mem_static_malloc({size});\n*{n}=0;\n}}\n",
                 c = c_type(t),
                 size = self.ty_size(t)
@@ -511,7 +524,12 @@ impl Emitter<'_> {
         match t {
             Ty::Bit { width, .. } => format!("{count}*{width}/8+1"),
             // A list or a map: the pointer to it, made by `new_value` for each element.
-            numeric_value_types!() | Ty::Enum(_) | Ty::FixedStr(_) | Ty::User(_) | qb64rust_ir::collection_types!() => {
+            numeric_value_types!()
+            | Ty::Enum(_)
+            | Ty::FixedStr(_)
+            | Ty::User(_)
+            | qb64rust_ir::collection_types!()
+            | qb64rust_ir::ref_types!() => {
                 format!("{count}*{}", self.ty_size(t))
             }
             Ty::Str => unreachable!("a string array holds pointers"),
@@ -526,7 +544,7 @@ impl Emitter<'_> {
         match t {
             numeric_value_types!() | Ty::Enum(_) => true,
             Ty::FixedStr(_) | Ty::User(_) => self.p.vars.iter().any(|v| v.conventional && v.is_array() && v.ty == t),
-            Ty::Bit { .. } | Ty::Str | qb64rust_ir::collection_types!() => false,
+            Ty::Bit { .. } | Ty::Str | qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => false,
         }
     }
 
@@ -669,6 +687,7 @@ impl Emitter<'_> {
             numeric_types!() | Ty::Enum(_) => format!("*{n}=0;\n"),
             Ty::FixedStr(k) => format!("memset((void*)({n}->chr),0,{k});\n"),
             t @ qb64rust_ir::collection_types!() => crate::collections::call(t, "clear", n),
+            qb64rust_ir::ref_types!() => format!("qbr_ref_set({n},NULL);\n"),
         }
     }
 }

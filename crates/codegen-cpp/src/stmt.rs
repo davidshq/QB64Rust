@@ -4,6 +4,7 @@ use crate::Emitter;
 use crate::decl::{Part, dim_count, dim_slot, is_qbs};
 use crate::names::{c_type, escape_string, int_const, proc_name};
 use crate::place::fixed_at;
+use crate::refs::put;
 use crate::trace::Read;
 use qb64rust_ir::{
     ArrayRef, Event, EventHandler, Expr, ExprKind, Facts, LabelId, LogLevel, MemberId, OnError, Op, Place, PrintTo,
@@ -40,7 +41,18 @@ impl Emitter<'_> {
     /// One operation. `raised`: an earlier operation of the statement may have raised, so a jump checks for a
     /// pending error (design D9). An operation written as one call has the holds of its group as lines before it
     /// (`order.rs`).
+    ///
+    /// The references the operation holds ([`Emitter::ref_temp`]) are released after it.
     pub(crate) fn op(&mut self, op: &Op, raised: bool, out: &mut Vec<String>) {
+        self.op_held(op, raised, out);
+        if self.take_ref_temps() {
+            out.push("qbr_ref_temps_release(qbr_ref_base);".into());
+        }
+        out.append(&mut self.ref_colls);
+    }
+
+    /// [`Self::op`] with the holds of its group.
+    fn op_held(&mut self, op: &Op, raised: bool, out: &mut Vec<String>) {
         match crate::order::op_group(self.order_ctx(), op) {
             crate::order::OpGroup::Call(parts) => {
                 let holds = self.hold(&parts);
@@ -251,6 +263,13 @@ impl Emitter<'_> {
                 if cond.uses_strings(self.p) {
                     c = format!("qbs_cleanup(qbs_tmp_base,{c})");
                 }
+                if self.take_ref_temps() {
+                    c = format!("qbr_ref_temps_after(qbr_ref_base,{c})");
+                }
+                if !self.ref_colls.is_empty() {
+                    let frees = std::mem::take(&mut self.ref_colls).concat();
+                    c = format!("[&]{{auto qbr_c={c};{frees}return qbr_c;}}()");
+                }
                 let test = match when {
                     When::Zero => format!("!({c})"),
                     When::NonZero => format!("({c})"),
@@ -456,7 +475,12 @@ impl Emitter<'_> {
             return self.coll_assign(place, value, out);
         }
         let cleanup = value.uses_strings(self.p) || place.uses_strings(self.p);
-        self.store(place, is_qbs(value.ty), &mut |e| e.value(value), out);
+        if place.in_record() && !place.has_item() && !place.has_element() {
+            let quiet = !self.order_ctx().expr(value).state;
+            self.store_field(place, quiet, &mut |e| e.value(value), out);
+        } else {
+            self.store(place, is_qbs(value.ty), &mut |e| e.value(value), out);
+        }
         if cleanup {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
         }
@@ -485,8 +509,8 @@ impl Emitter<'_> {
     fn store_block(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
         let to = match place {
             Place::Var(v) => format!("(((char*){})+((0+0))+(0))", self.name(*v)),
-            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
-                format!("({}+(0))", self.bytes_of(place))
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
+                format!("({}+(0))", self.keeping(place.in_record(), |e| e.bytes_of(place)))
             }
         };
         let v = self.value(value);
@@ -527,7 +551,7 @@ impl Emitter<'_> {
                     continue;
                 }
                 let t = self.seq_temp(c_type(e.ty));
-                let v = self.value(e);
+                let v = self.value_kept(e);
                 out.push(format!("{t}={v};"));
                 self.hold_expr_as(e, t);
                 own.push(e);
@@ -544,29 +568,44 @@ impl Emitter<'_> {
             }
             return;
         }
+        // A place in a shared record: what leads to it is found once, not for each part of the copy.
+        let mut own = Vec::new();
+        for place in [to, from].into_iter().filter(|place| place.in_record()) {
+            for e in place.indexes() {
+                let t = self.seq_temp(c_type(e.ty));
+                let v = self.value_kept(e);
+                out.push(format!("{t}={v};"));
+                self.hold_expr_as(e, t);
+                own.push(e);
+            }
+        }
         self.copy_whole_found(from, to, out);
+        for e in own {
+            self.release_expr(e);
+        }
     }
 
     /// [`Self::copy_whole`] once the target and the value are known to be found.
     fn copy_whole_found(&mut self, from: &Place, to: &Place, out: &mut Vec<String>) {
         let ty = self.p.place_ty(to);
         let (to_at, from_at) = (self.store_at(to), self.bytes_of(from));
-        let (root, members) = crate::trace::path(to);
+        let path = crate::trace::path(to);
         // A value-trace build records each number and string of the target (design D1 of `value-trace`). A whole
         // `_MEM` is counted as a bulk store.
         let whole = self.p.is_mem(ty);
         if whole {
-            out.extend(self.trace_untraced("TYPE copy", Some((root, &members))));
+            out.extend(self.trace_untraced("TYPE copy", crate::trace::borrowed(&path)));
         }
-        let traced = self.trace.is_some() && !whole;
+        // A value in a shared record has no entry.
+        let traced = path.filter(|_| self.trace.is_some() && !whole);
         let inside = crate::trace::Inside::Stored("TYPE copy");
         if self.owns_desc(ty) {
             // The copy of an owner value finds the target anew for each part. Its last part leaves the address in a
             // variable, and the target is read through it, so an index in `to` is evaluated no more often.
-            let hold = traced.then(|| self.trace_temp("char *"));
-            let records = match &hold {
-                Some(hold) => self.trace_members((root, members), ty, hold, false, inside),
-                None => Vec::new(),
+            let hold = traced.is_some().then(|| self.trace_temp("char *"));
+            let records = match (&hold, traced) {
+                (Some(hold), Some(path)) => self.trace_members(path, ty, hold, false, inside),
+                _ => Vec::new(),
             };
             out.extend(hold.iter().map(|hold| format!("{hold}=NULL;")));
             self.copy_owner(ty, &to_at, &from_at, hold.as_deref(), out);
@@ -574,10 +613,9 @@ impl Emitter<'_> {
                 out.push(format!("if ({hold}){{{}}}", records.concat()));
             }
         } else {
-            let records = if traced {
-                self.trace_members((root, members), ty, "copy_to", false, inside)
-            } else {
-                Vec::new()
+            let records = match traced {
+                Some(path) => self.trace_members(path, ty, "copy_to", false, inside),
+                None => Vec::new(),
             };
             self.copy_parts(ty, &to_at, &from_at, records, out);
         }
@@ -654,6 +692,9 @@ impl Emitter<'_> {
         if place.has_item() {
             return self.store_item(place, string, value, out);
         }
+        if place.in_record() && !place.has_element() {
+            return self.store_field(place, false, value, out);
+        }
         match place {
             Place::Var(id) => {
                 let v = value(self);
@@ -662,7 +703,7 @@ impl Emitter<'_> {
                 } else if let Ty::Bit { width, signed } = self.p.var(*id).ty {
                     out.push(bit_store(&self.scalar(*id), &v, width, signed));
                 } else {
-                    out.push(format!("{}={v};", self.scalar(*id)));
+                    out.push(put(self.p.var(*id).ty, &self.scalar(*id), &v));
                 }
                 // A value-trace build records the value the variable holds now (design D1 of `value-trace`).
                 let stored = self.scalar(*id);
@@ -681,6 +722,9 @@ impl Emitter<'_> {
                     // A packed element: `setbits` keeps the low bits of the value, as a `_BIT` variable does.
                     let name = self.name(*array);
                     format!("setbits({width},(uint8*)({name}[0]),tmp_long,{v});")
+                } else if crate::refs::is_ref(self.p.var(*array).ty) {
+                    // The value first, as C++ finds it in an assignment: a FUNCTION in it may `REDIM` the array.
+                    format!("{{qbr_ref *set_v={v};qbr_ref_set(&({element}),set_v);}}")
                 } else if string {
                     format!("qbs_set({element},{v});")
                 } else {
@@ -700,11 +744,7 @@ impl Emitter<'_> {
             Place::Member { .. } => {
                 let v = value(self);
                 let member = self.load_place(place);
-                if string {
-                    out.push(format!("qbs_set({member},{v});"));
-                } else {
-                    out.push(format!("{member}={v};"));
-                }
+                out.push(put(self.p.place_ty(place), &member, &v));
                 // No index is on the way: the address evaluates nothing.
                 if self.trace.is_some() {
                     let at = self.bytes_of(place);
@@ -712,6 +752,7 @@ impl Emitter<'_> {
                 }
             }
             Place::Item { .. } => unreachable!("routed to `store_item` above"),
+            Place::Field { .. } => unreachable!("routed to `store_field` above"),
         }
     }
 
@@ -732,7 +773,7 @@ impl Emitter<'_> {
         let keys = place.indexes();
         for (k, e) in keys.iter().enumerate() {
             let t = format!("itm_k{}", k + 1);
-            let v = self.value(e);
+            let v = self.value_kept(e);
             out.push(format!("{} {t}={v};", c_type(e.ty)));
             self.hold_expr_as(e, t);
         }
@@ -753,11 +794,7 @@ impl Emitter<'_> {
             Some(_) => format!("*({}*)({})", c_type(ty), self.store_at(place)),
             None => self.load_place(place),
         };
-        let store = if string {
-            format!("qbs_set({target},itm_v);")
-        } else {
-            format!("{target}=itm_v;")
-        };
+        let store = put(ty, &target, "itm_v");
         // A value-trace build reads the item again through the same temporaries (design D14).
         let record = if crate::trace::traced_by_name(self.p, place) {
             self.trace_store(place, Read::Value(&target))
@@ -793,7 +830,11 @@ impl Emitter<'_> {
         let string = is_qbs(ty);
         out.push("{".into());
         if !string {
-            let v = value(self);
+            let mut v = value(self);
+            if crate::refs::is_ref(ty) {
+                // An index found after it may run a procedure.
+                v = self.ref_keep(&v);
+            }
             out.push(format!("{} mbr_value={v};", c_type(ty)));
         }
         out.push("int32 mbr_pending=is_error_pending();".into());
@@ -809,10 +850,8 @@ impl Emitter<'_> {
         let at = format!("((char*){root})+mbr_off");
         let store = if let Ty::FixedStr(k) = ty {
             format!("qbs_set({},mbr_value);", fixed_at(&format!("(uint8*)({at})"), k))
-        } else if string {
-            format!("qbs_set(*(qbs**)({at}),mbr_value);")
         } else {
-            format!("*({}*)({at})=mbr_value;", c_type(ty))
+            put(ty, &format!("*({}*)({at})", c_type(ty)), "mbr_value")
         };
         if string {
             // The value is the string itself, not a copy: what an index stored into a variable it reads is
@@ -917,6 +956,14 @@ impl Emitter<'_> {
                 root
             }
             Place::Item { .. } => unreachable!("a store into a list's item goes to `store_item`"),
+            // The record does not move, and is kept while the later indexes are found.
+            Place::Field { record, field } => {
+                let at = self.keeping(true, |e| e.field_bytes(record, *field));
+                self.pass += 1;
+                let root = format!("mbr_r{}", self.pass);
+                out.push(format!("char *{root}={at};"));
+                root
+            }
         }
     }
 }

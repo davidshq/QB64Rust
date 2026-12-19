@@ -119,6 +119,14 @@ the record or the array copies them. A record with a list in it has no fixed byt
 `_MEM` refuse it.
 <!-- src: language/collections "A collection in a TYPE"; language/collections "An array of collections" -->
 
+## Lists of shared records
+
+With the language extension `REFTYPES`, an item may be a shared record, `cities AS LIST OF City` with `City` a
+[`REF TYPE`](../entries/ref-type.md). The list holds references. `b = a` copies the list and not the cities, so both
+lists hold the same ones. `FOR EACH c IN cities` gives each city itself, and `cities.Find(c)` and `cities.Has(c)` look
+for that very record. `Sort` is refused, since records have no order.
+<!-- src: verification\v98_i1_game.bas; verification\v98_d1_ways_out.bas; tests\frontend\reftypes_out_errors.bas -->
+
 ## What a list is not
 
 A whole list is no number and no string: it cannot be printed, compared, read by `INPUT`, written to a file, or

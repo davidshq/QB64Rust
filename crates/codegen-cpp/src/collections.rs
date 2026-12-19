@@ -17,6 +17,8 @@ pub(crate) fn kind_name(t: Ty) -> String {
         Ty::List(id) => format!("qbr_kind_list{}", id.0),
         Ty::Map(id) => format!("qbr_kind_map{}", id.0),
         Ty::User(id) => format!("qbr_kind_udt{}", id.0),
+        Ty::Ref { id, .. } => format!("qbr_kind_ref{}", id.0),
+        Ty::Nothing => unreachable!("{}", qb64rust_ir::NOTHING_UNREACHABLE),
         t @ (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_)) => {
             format!("qbr_kind_{}", type_word(t).to_ascii_lowercase())
         }
@@ -31,7 +33,7 @@ pub(crate) fn new_of(p: &Program, t: Ty) -> String {
             let (k, v) = p.maps[id.0 as usize];
             format!("qbr_map_new(&{},&{})", kind_name(k), kind_name(v))
         }
-        numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+        numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | qb64rust_ir::ref_types!() => {
             unreachable!("a new list or map of {t:?}")
         }
     }
@@ -42,7 +44,7 @@ fn word(t: Ty) -> &'static str {
     match t {
         Ty::List(_) => "list",
         Ty::Map(_) => "map",
-        numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+        numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | qb64rust_ir::ref_types!() => {
             unreachable!("a list or map function of {t:?}")
         }
     }
@@ -81,7 +83,7 @@ impl Emitter<'_> {
                 format!("({})", parts.join(","))
             }
             // `map.Keys` and `map.Values`.
-            ExprKind::CollOp { place, op, args } => self.coll_op_value(place, *op, args),
+            ExprKind::CollOp { place, op, args } => self.coll_op_value(v.ty, place, *op, args),
             // A FUNCTION's result (design D10): a new list or map, held in a `passN` until the code runs again.
             ExprKind::CallProc { .. } => {
                 let n = self.coll_pass(v.ty);
@@ -107,7 +109,11 @@ impl Emitter<'_> {
             | ExprKind::AddressOf(_)
             | ExprKind::MemRead { .. }
             | ExprKind::ArrayBytes(_)
-            | ExprKind::Allocated(_) => {
+            | ExprKind::Allocated(_)
+            | ExprKind::Nothing
+            | ExprKind::New { .. }
+            | ExprKind::RefCompare { .. }
+            | ExprKind::Record(_) => {
                 unreachable!("a list or map value of {:?} (`check::collections`)", v.kind)
             }
         }
@@ -122,13 +128,14 @@ impl Emitter<'_> {
             (Ty::User(_), ExprKind::Load(place)) => Some(format!("(const char*){}", self.bytes_of(place))),
             (Ty::User(_), _) => unreachable!("a record item that is no place (`check::collections`)"),
             (Ty::List(_) | Ty::Map(_), _) => Some(format!("qbr_slot({})", self.coll_value(e))),
-            (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_), _) => None,
+            (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | qb64rust_ir::ref_types!(), _) => None,
         }
     }
 
     /// A `passN` of the body that holds a list or map of type `t`, made at its first use and held until the code
     /// that uses it runs again. A procedure frees it when it is left. The main module's is `static`, since a handler
-    /// enters `QBMAIN` again and its declarations with it, and lasts the whole run.
+    /// enters `QBMAIN` again and its declarations with it, and lasts the whole run. One that holds references is
+    /// freed as the operation ends, so that it keeps no record alive.
     fn coll_pass(&mut self, t: Ty) -> String {
         self.pass += 1;
         let n = format!("pass{}", self.pass);
@@ -138,12 +145,19 @@ impl Emitter<'_> {
             self.pass_decls.push(format!("{} {n}=NULL;\n", c_type(t)));
             self.pass_frees.push(call(t, "free", &n));
         }
+        if crate::refs::holds(self.p, t) {
+            self.ref_colls
+                .push(format!("{}{n}=NULL;", call(t, "free", &n).trim_end()));
+        }
         n
     }
 
     /// A copy of a list or map value for a call (design D8 of `lists-and-maps`), in a `passN` ([`Self::coll_pass`]).
-    /// A literal is already a list of its own.
+    /// A literal is already a list of its own. A copy its group holds (`order.rs`) is made already.
     pub(crate) fn coll_temp(&mut self, v: &Expr) -> String {
+        if let Some(held) = self.held_expr(v) {
+            return held;
+        }
         if let ExprKind::ListLit { .. } | ExprKind::CallProc { .. } = v.kind {
             return self.coll_value(v);
         }
@@ -168,7 +182,7 @@ impl Emitter<'_> {
                 continue;
             }
             let t = self.seq_temp(c_type(e.ty));
-            parts.push(format!("{t}={}", self.value(e)));
+            parts.push(format!("{t}={}", self.value_kept(e)));
             self.hold_expr_as(e, t);
             own.push(e);
         }
@@ -190,7 +204,9 @@ impl Emitter<'_> {
         parts.push(match ty {
             Ty::User(_) => format!("(void*){slot}"),
             Ty::Str | Ty::List(_) | Ty::Map(_) => format!("*({}*){slot}", c_type(ty)),
-            numeric_types!() | Ty::FixedStr(_) | Ty::Enum(_) => format!("({}*){slot}", c_type(self.p.var(param).ty)),
+            numeric_types!() | Ty::FixedStr(_) | Ty::Enum(_) | qb64rust_ir::ref_types!() => {
+                format!("({}*){slot}", c_type(self.p.var(param).ty))
+            }
         });
         format!("({})", parts.join(","))
     }
@@ -201,7 +217,9 @@ impl Emitter<'_> {
     /// found first, so a key is added only when it is found without an error.
     pub(crate) fn coll_assign(&mut self, place: &Place, value: &Expr, out: &mut Vec<String>) {
         if crate::place::map_item(self.p, place).is_some() {
-            let from = self.coll_value(value);
+            // A list in a shared record: a FUNCTION in the key, found after it, may let the record go.
+            let keep = place.calls_procedure();
+            let from = self.keeping(keep, |e| e.coll_value(value));
             let c = c_type(value.ty);
             out.push("{".into());
             out.push(format!("{c} asg_from={from};"));
@@ -212,7 +230,8 @@ impl Emitter<'_> {
             ));
             out.push("}".into());
         } else {
-            let to = self.coll_ptr(place);
+            // A list in a shared record: a FUNCTION in the value may let the record go.
+            let to = self.keeping(place.in_record(), |e| e.coll_ptr(place));
             let from = self.coll_value(value);
             out.push(format!("qbr_{}_copy({to},{from});", word(value.ty)));
             // A value-trace build records the count the copy gave (design D14).
@@ -224,8 +243,8 @@ impl Emitter<'_> {
     }
 
     /// An operation of a list or a map that gives a value (design D6 of `lists-and-maps`): a LONG, or for `Keys` and
-    /// `Values` a new list in a `passN` of its own, as a `qbr_list*`.
-    pub(crate) fn coll_op_value(&mut self, place: &Place, op: CollOp, args: &[Expr]) -> String {
+    /// `Values` a new list of type `ty` in a `passN` of its own, as a `qbr_list*`.
+    pub(crate) fn coll_op_value(&mut self, ty: Ty, place: &Place, op: CollOp, args: &[Expr]) -> String {
         let coll_ty = self.p.place_ty(place);
         if let Ty::Map(id) = coll_ty {
             let key = self.p.maps[id.0 as usize].0;
@@ -233,9 +252,8 @@ impl Emitter<'_> {
             return match (op, args) {
                 (CollOp::Count, []) => format!("((int32)qbr_map_count({m}))"),
                 (CollOp::Has, [k]) => format!("qbr_map_has_v<{}>({m},{})", c_type(key), self.value(k)),
-                // `coll_pass` needs only to know that the `passN` holds a list, whatever its item type.
                 (CollOp::Keys | CollOp::Values, []) => {
-                    let n = self.coll_pass(Ty::List(qb64rust_ir::ListId(0)));
+                    let n = self.coll_pass(ty);
                     format!("qbr_map_list(&{n},{m},{})", i32::from(op == CollOp::Values))
                 }
                 _ => unreachable!("{op:?} of a map with {} arguments as a value (`validate`)", args.len()),
@@ -267,7 +285,7 @@ impl Emitter<'_> {
         let keys = place.indexes();
         for (k, e) in keys.iter().enumerate() {
             let t = format!("col_k{}", k + 1);
-            let v = self.value(e);
+            let v = self.value_kept(e);
             out.push(format!("{} {t}={v};", c_type(e.ty)));
             self.hold_expr_as(e, t);
         }
@@ -417,7 +435,12 @@ impl Emitter<'_> {
                     "qbr_map_copy(*(qbr_map**)to,*(qbr_map*const*)from);\n".to_string(),
                 )
             }
-            t @ (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_))
+            t @ (numeric_types!()
+            | Ty::Str
+            | Ty::FixedStr(_)
+            | Ty::Enum(_)
+            | Ty::User(_)
+            | qb64rust_ir::ref_types!())
                 if t == Ty::Str || self.has_life(t) =>
             {
                 (
@@ -426,7 +449,7 @@ impl Emitter<'_> {
                     self.clone_value(t, "(char*)to", "(char*)from"),
                 )
             }
-            numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+            numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | qb64rust_ir::ref_types!() => {
                 (String::new(), String::new(), String::new())
             }
         };
@@ -454,6 +477,16 @@ impl Emitter<'_> {
             }
             // A record, a list and a map have no order (spec `language/collections`).
             Ty::User(_) | Ty::List(_) | Ty::Map(_) => "NULL".to_string(),
+            // Whether two items refer to the same record, for `Find` and `Has`. It is no order: `Sort` is refused.
+            qb64rust_ir::ref_types!() => {
+                writeln!(
+                    out,
+                    "static int32 {name}_compare(const void *a,const void *b){{\n\
+                     return *(qbr_ref*const*)a!=*(qbr_ref*const*)b;\n}}"
+                )
+                .unwrap();
+                format!("{name}_compare")
+            }
             Ty::FixedStr(_) => unreachable!("a `STRING * n` item (`check`)"),
         };
         writeln!(

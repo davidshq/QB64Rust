@@ -2023,7 +2023,19 @@
   "unsupported": [],
   "rejected": []
  },
+ "new": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
  "not": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "nothing": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],
@@ -2171,6 +2183,12 @@
   "rejected": []
  },
  "redim": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
+ "ref-type": {
   "programs": 1,
   "ok": 1,
   "unsupported": [],

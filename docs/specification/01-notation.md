@@ -100,11 +100,15 @@ names its edition in `qb64rust.toml`; the reference's chapter [Editions](../refe
   <!-- src: compiler/editions "What the next edition turns on" -->
   <!-- test: crates\driver\tests\it\editions.rs -->
 - `notation.edition.2` The group `QB64RUST` holds the features `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`,
-  `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS`.
+  `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS` and `REFTYPES`.
   <!-- src: compiler/extensions "Named features and groups" -->
   <!-- test: crates\driver\tests\it\extensions.rs -->
 - `notation.edition.3` With declared variables on, the program is checked as if its main file began with
   `OPTION _EXPLICIT`: a variable used before it is declared is an error, in an included file too.
+  <!-- src: compiler/editions "What the next edition turns on" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
+- `notation.edition.4` A named label that no statement names is an error, in an included file too. A line number
+  that nothing names is not.
   <!-- src: compiler/editions "What the next edition turns on" -->
   <!-- test: crates\driver\tests\it\editions.rs -->
 

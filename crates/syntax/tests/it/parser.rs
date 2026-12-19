@@ -1619,3 +1619,73 @@ fn byref_markers() {
         same_as_a_name(&format!("{line}\n"));
     }
 }
+
+/// The forms of shared records with `REFTYPES` on (design D4 of `ref-type`; spec `language/shared-records`): a
+/// `REF TYPE` block, a field `OR NOTHING`, `NEW` with and without named fields, and `NOTHING` as a value.
+#[test]
+fn shared_record_forms() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:REFTYPES, DIMINIT\nREF TYPE City\n    cash AS LONG\n    army AS Army OR NOTHING\nEND TYPE\n\
+         DIM c AS City = NEW City(cash = 5, army = NOTHING)\nc = NEW City\nIF c.army <> NOTHING THEN x = 1\n"
+    ));
+}
+
+/// The accessors of the new nodes: `TypeHeader::is_ref`, and `NEW`'s type name and named fields.
+#[test]
+fn shared_record_accessors() {
+    use qb64rust_syntax::ast::{AssignStmt, Expr, SourceFile, TypeBlock};
+    let src = "$EXTENSIONS:REFTYPES\nREF TYPE City\n    cash AS LONG\nEND TYPE\nTYPE Spot\n    x AS LONG\nEND TYPE\n\
+               c = NEW City(cash = 5 + 1, name = \"x\")\n";
+    let program = parse_one(src.as_bytes());
+    assert!(!program.main().diagnostics.has_errors());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let text = |t: qb64rust_syntax::tree::Tok| &src[t.span.start as usize..t.span.end as usize];
+    let refs: Vec<_> = root
+        .statements()
+        .filter_map(TypeBlock::cast)
+        .map(|b| {
+            let h = b.header().unwrap();
+            (h.is_ref(), h.name().map(text))
+        })
+        .collect();
+    assert_eq!(refs, [(true, Some("City")), (false, Some("Spot"))]);
+    let assign = root.statements().find_map(AssignStmt::cast).unwrap();
+    let Some(Expr::New(new)) = assign.value() else {
+        panic!("not a NEW");
+    };
+    assert_eq!(new.type_name().map(text), Some("City"));
+    let names: Vec<_> = new.args().map(|a| a.name().map(text)).collect();
+    assert_eq!(names, [Some("cash"), Some("name")]);
+}
+
+/// `_REF TYPE`, `_NEW` and `_NOTHING` under `_REFTYPES`, where the plain words stay names (spec
+/// `compiler/extensions`, "The underscore spelling of REFTYPES").
+#[test]
+fn shared_record_underscore_words() {
+    let out = tree(
+        "$EXTENSIONS:_REFTYPES\n_REF TYPE City\n    n AS LONG\nEND TYPE\nc = _NEW City\nd = _NOTHING\n\
+         new = 1\nnothing = 2\nref = 3\n",
+    );
+    assert!(!out.contains("error"), "{out}");
+    assert_eq!(out.matches("RefMarker").count(), 1, "{out}");
+    assert_eq!(out.matches("NewExpr").count(), 1, "{out}");
+    assert_eq!(out.matches("NothingExpr").count(), 1, "{out}");
+}
+
+/// With `REFTYPES` on, the plain words are reserved and the error names the underscore spelling; with it off,
+/// they are names and the trees have none of the new nodes.
+#[test]
+fn shared_record_words_off_and_reserved() {
+    let body = "new = 1\nnothing = 2\nref = 3\nx = nothing + new\n";
+    let off = tree(body);
+    assert!(!off.contains("error"), "{off}");
+    for kind in ["RefMarker", "NewExpr", "NothingExpr"] {
+        assert!(!off.contains(kind), "{off}");
+    }
+    let on = parse_one(format!("$EXTENSIONS:REFTYPES\n{body}").as_bytes());
+    let errors = on.main().diagnostics.list();
+    assert!(
+        errors.iter().any(|e| e.message.contains("$EXTENSIONS:_REFTYPES")),
+        "{errors:?}"
+    );
+}

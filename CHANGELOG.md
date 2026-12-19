@@ -4,6 +4,35 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## Unreleased
+
+- **Shared records**, behind the new extension `REFTYPES`. `REF TYPE City … END TYPE` defines a record that is
+  shared and not copied, and `NEW City(cname = "Cairo")` makes one. After `b = a` both names refer to the same
+  city, so records can refer to each other, as a city to its army and the army to its city. A place whose type
+  says `OR NOTHING` may refer to no record. The compiler takes a field of it only after a test such as
+  `IF c.army <> NOTHING THEN`, and a use that meets `NOTHING` at run time raises the new error 91, "Object
+  variable not set". `=` and `<>` ask whether two values are the same record. A program frees nothing: a record
+  goes when nothing can reach it, also when records refer to each other in a circle. Lists, maps, arrays, a
+  `TYPE`'s members, parameters and FUNCTION results may all hold references. `PRINT`, `PUT`, `LEN`, `_MEM` and
+  the like refuse them. The formatter, the editor's hover, completion and rename, and the debugger know them.
+- **The edition `next` gained `REFTYPES`**, through the group `QB64RUST`. **Breaking**: `REF`, `NEW` and
+  `NOTHING` can no longer name a variable or a procedure there. A project that uses one as a name sets
+  `reftypes = "underscore"` under `[extensions]`, which spells the words `_REF TYPE`, `_NEW` and `_NOTHING`, or
+  turns the extension off with `reftypes = false`.
+- **A label that nothing uses is an error in the edition `next`.** **Breaking** there: take the label out.
+  Outside `next` it stays the warning `unused-label`, shown with `-w`. Line numbers are free in both. No setting
+  turns the error off.
+- **A list operation read as a label is named as such.** `cities.Clear: armies.Clear` is the label
+  `cities.Clear` and one statement, so `cities` keeps its items. The message, an error in `next` and a warning
+  elsewhere, says to write `cities.Clear` on a line of its own.
+- **Error 91 has a message in every program**, "Object variable not set", where `ERROR 91` gave "Unprintable
+  error".
+- **A list or map copied for a call** no longer stops the compiler with an internal error when a later argument calls
+  a FUNCTION, as in `Show([1, 2], Count(x))`.
+- **`_ARRAYCOPY` of an array of lists or maps is a compile error.** It was accepted, and the program crashed.
+- **Renaming a `TYPE` in the editor** also works when the type is used in a list or a map, as `LIST OF City`. It
+  was refused.
+
 ## 0.8.0
 
 - **A variable declared with its value, and a `FOR` counter declared in its loop**, behind the new extension

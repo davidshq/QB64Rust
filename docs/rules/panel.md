@@ -16,12 +16,12 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
        unless declared `mutable`; Elixir dynamic, built on pattern matching; Clojure a Lisp whose
        collections are immutable and share their structure. The user asked for Clojure; F# and Elixir are
        Claude's choice, and the user may swap them (Haskell, OCaml, Elm);
-     - FreeBASIC (read only, nothing copied: working rule 3), Visual Basic .NET, True BASIC and Xojo, BASIC's
-       own later forms.
+     - FreeBASIC (read only, nothing copied: working rule 3), Visual Basic .NET, True BASIC, Xojo and
+       BlitzMax NG (user, 2026-12-18), BASIC's own later forms.
 
      **A second tier is considered each time, but used only where it adds something** (user, 2026-12-17):
      Swift, Dart, Julia, Ruby, Kotlin, Erlang, Zig, Mojo and Nim, and among the BASICs Visual Basic for
-     Applications.
+     Applications, and PureBasic, Gambas and BBC BASIC (user, 2026-12-18).
 
      **More languages to consider where the topic calls for them** (user, 2026-12-17): Gleam, Odin, MoonBit,
      Unison, Roc, Carbon, V, Pony and Crystal.

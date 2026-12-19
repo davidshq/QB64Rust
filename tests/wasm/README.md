@@ -1,6 +1,6 @@
 # The wasm slice list
 
-`slice.list` names 34 programs that run for the wasm target, 25 console programs and 9 window programs (OpenSpec
+`slice.list` names 35 programs that run for the wasm target, 26 console programs and 9 window programs (OpenSpec
 change `wasm-console`; spec `testing/golden-corpus`, "The wasm slice list"). They are the short run on the host
 after a change that can touch the wasm build: the compiler's crates, libqb's copy and its edits, the runner. The whole family runs in the suites VM
 (`check wasm-verification --where vm`). There a window program runs in the VM's Microsoft Edge
@@ -24,6 +24,7 @@ spec names, and the programs that cover each:
 | `TIMER` | `v22_d_random`, `v59_a5_console_only` |
 | `ON TIMER` | corpus `slice/s134_events_timer` |
 | Unicode strings | `v88_c1_for_each_chars` (`FOR EACH` over a string's characters), `v88_d1_text_utf8` (the standard module `Text`); OpenSpec change `utf8-strings` |
+| Shared records | `v98_i1_game` (sides, cities and armies that refer to each other); OpenSpec change `ref-type` |
 | Unicode strings on the screen | `v89_b1_text_cells` |
 | Window programs in a page | `v53_b_colours`, `v76_a1_title_readback` (a shown screen), `v31_b_images`, `v31_d_fonts`, `v82_j1_screen_pages`, `v82_b2_draw_aspect`; judged by their screen state: corpus `screen/c02_screen12_shapes`, `screen/c04_image_dest`, `screen/c05_inkey_keys` (keys) |
 

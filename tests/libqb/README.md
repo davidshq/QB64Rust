@@ -8,6 +8,7 @@
 | `test.h`, `test.cpp` | The test harness |
 | `buffer.cpp` | The tests of libqb's `buffer.cpp` |
 | `utf8.cpp` | This project's tests of `qb64rust-utf8.cpp`: the UTF-8 encoder and the UTF-16 to UTF-8 conversion of a UTF-8 program's console input (OpenSpec change `utf8-input`) |
+| `ref_rt.cpp` | This project's tests of the code generator's `crates\codegen-cpp\src\ref_rt.h`: counted references and the collector for circles of shared records, with records made by hand as the generated code makes them (OpenSpec change `ref-type`). It links no libqb source, and defines the few names of libqb the header takes |
 | `whole\` | Tests that link the whole libqb, built by the compiler as BASIC programs: `PRINT USING`, the x86 emulator, the network code (`whole\README.md`) |
 | `unit-coverage.md` | What these tests run of the libqb file each is written for, written by the `check` step `libqb-unit-coverage` (`tools\coverage\README.md`) |
 | `coverage.md` | What the corpus, verification and upstream suites run of libqb, written by the `check` step `libqb-coverage` |

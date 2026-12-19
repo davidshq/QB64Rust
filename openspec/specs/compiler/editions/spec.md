@@ -28,6 +28,11 @@ error that names the file, the line and the known editions, and the program SHAL
 on. With declared variables on, the whole program SHALL be checked as if its main file began with
 `OPTION _EXPLICIT`, as `qb64pe -e` checks it.
 
+In the edition `next`, each label that the lint `unused-label` reports (spec `compiler/lints`, "Unused
+label") SHALL be an error, in every file of the program, and the program SHALL NOT be built. The error SHALL
+be the lint's text followed by ``; the edition `next` takes no unused label``. No key of the settings file
+and no option SHALL turn it off.
+
 #### Scenario: A fix and an extension
 - **WHEN** `qb64rust.toml` holds only `[project]` and `edition = "next"`, and `p.bas` uses an `ENUM` with no
   `$EXTENSIONS` line
@@ -41,6 +46,15 @@ on. With declared variables on, the whole program SHALL be checked as if its mai
 - **WHEN** the project's edition is `"next"` and `p.bas` includes `lib.bm`, which holds `y = 2` with no `DIM y`
 - **THEN** the compile fails at that line of `lib.bm`
 
+#### Scenario: An unused label
+- **WHEN** the project's edition is `"next"` and line 2 of `p.bas` is `again:`, which nothing names
+- **THEN** the compile fails at line 2 with ``label `again` is never used; the edition `next` takes no unused
+  label``
+
+#### Scenario: An unused label with the lint off
+- **WHEN** `qb64rust.toml` also holds `[lints]` with `unused-label = false`
+- **THEN** the compile still fails
+
 #### Scenario: UTF-8 strings
 - **WHEN** `qb64rust --edition next p.bas` runs with no settings file, and the UTF-8 `p.bas` holds
   `DIM s AS STRING: s = "é": PRINT LEN(s)`
@@ -48,7 +62,7 @@ on. With declared variables on, the whole program SHALL be checked as if its mai
 
 ### Requirement: The qb64pe edition
 `edition = "qb64pe"` SHALL set every fix off, every extension off, the encoding code page 437 and declared
-variables off. A program built so SHALL compile to the same C++ as with no settings file.
+variables off, and an unused label SHALL stay a lint warning. A program built so SHALL compile to the same C++ as with no settings file.
 
 #### Scenario: Named explicitly
 - **WHEN** `qb64rust.toml` holds `[project]` and `edition = "qb64pe"`, and `p.bas` holds `x = 1`
@@ -112,7 +126,7 @@ exit with status 0.
 #### Scenario: The list
 - **WHEN** `qb64rust --list-editions` runs
 - **THEN** it prints two lines, beginning `next` and `qb64pe`, and the `next` line names the fixes, `QB64RUST`,
-  UTF-8 source, UTF-8 strings and declared variables
+  UTF-8 source, UTF-8 strings, declared variables and no unused labels
 
 ### Requirement: The language server uses the edition
 The language server SHALL check a document with the defaults of its project's edition, the same as a build of

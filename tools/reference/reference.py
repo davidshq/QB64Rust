@@ -1351,11 +1351,12 @@ FATAL_ERRORS = "300 to 315, and 256, 257, 259, 260, 261, 270, 271 and 502 to 518
 
 
 def raised_errors() -> set[int]:
-    """The error numbers libqb or the back end's C++ raise with `error(n)`, a number or a `QB_ERROR_` name."""
+    """The error numbers libqb or the back end's C++ raise with `error(n)` (`QBR_REF_ERROR(n)` in `ref_rt.h`), a
+    number or a `QB_ERROR_` name."""
     macros = {
         m: int(n) for m, n in re.findall(r"#define (QB_ERROR_\w+) (\d+)", read(REPO / ERROR_MACROS))
     }
-    call = re.compile(r"\berror\(\s*(QB_ERROR_\w+|\d+)\s*\)")
+    call = re.compile(r"\b(?:error|QBR_REF_ERROR)\(\s*(QB_ERROR_\w+|\d+)\s*\)")
     raised: set[int] = set()
     for root in ERROR_RAISERS:
         for p in sorted((REPO / root).rglob("*")):

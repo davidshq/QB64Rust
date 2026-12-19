@@ -127,7 +127,7 @@ After them: **the library**, which points at the reference's pages for files, th
 **appendix A**, the collected grammar; **appendix B**, where the edition `qb64pe` differs; and **appendix C**, every
 implementation-defined behavior.
 
-`REF TYPE` (`studies\65`) gets its section when it is built.
+`REF TYPE` (`studies\65`), which is built, gets its section in chapter 12. Its forms are in `grammar.md`.
 
 ## 6. The sample chapter
 

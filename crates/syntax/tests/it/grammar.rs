@@ -24,11 +24,12 @@
     reason = "grammar.md and the lists are UTF-8 documents, and a token's text is shown in messages"
 )]
 
+use qb64rust_base::edition::Strict;
 use qb64rust_base::extensions::{Extensions, Group};
 use qb64rust_base::{Platform, SourceEncoding, SourceMap};
 use qb64rust_syntax::SyntaxKind::{self, *};
 use qb64rust_syntax::tree::{Element, Node};
-use qb64rust_syntax::{NoLoader, ParsedProgram, parse_settled_explicit};
+use qb64rust_syntax::{NoLoader, ParsedProgram, parse_settled_strict};
 use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::path::{Path, PathBuf};
@@ -388,7 +389,7 @@ enum ByteDesc {
 /// Each description the grammar may use, by its words.
 fn description(text: &str) -> Option<Result<TokenDesc, ByteDesc>> {
     Some(match text {
-        "a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT and IMPORT as a part between dots" => {
+        "a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW and NOTHING as a part between dots" => {
             Ok(TokenDesc::Name)
         }
         "a name other than AND, ELSE, EQV, IMP, MOD, NOT, OR, THEN, TO, XOR, _ANDALSO, _NEGATE and _ORELSE" => {
@@ -840,7 +841,17 @@ fn sign_text(k: SyntaxKind) -> Option<&'static str> {
 
 /// The words of `next`'s extensions that no name may hold as a part between dots (the parser's
 /// `check_feature_word`).
-const FEATURE_WORDS: [&str; 6] = ["ENUM", "ENUMNAME", "ENUMVALID", "MODULE", "EXPORT", "IMPORT"];
+const FEATURE_WORDS: [&str; 9] = [
+    "ENUM",
+    "ENUMNAME",
+    "ENUMVALID",
+    "MODULE",
+    "EXPORT",
+    "IMPORT",
+    "REF",
+    "NEW",
+    "NOTHING",
+];
 
 /// A word's parts between dots, each without its type suffix, as the parser's `reserved_part` takes them.
 fn feature_part(upper: &str) -> bool {
@@ -1214,7 +1225,11 @@ impl Parsed {
         let file = map.add(name.to_string(), bytes.to_vec());
         map.set_project_extensions(file, Extensions::OFF.with_group(Group::Qb64Rust, true));
         map.set_project_encoding(file, Some(SourceEncoding::Utf8));
-        let program = parse_settled_explicit(Platform::Windows, true, &mut map, file, &mut NoLoader);
+        let strict = Strict {
+            explicit: true,
+            used_labels: true,
+        };
+        let program = parse_settled_strict(Platform::Windows, strict, &mut map, file, &mut NoLoader);
         Parsed {
             program,
             bytes: bytes.to_vec(),
@@ -1345,14 +1360,15 @@ fn programs() -> Vec<PathBuf> {
         }
     }
     out.sort();
-    // A program that includes a file, or that spells `ENUM` or `MODULES` with an underscore and so reserves other
+    // A program that includes a file, or that spells `ENUM`, `MODULES` or `REFTYPES` with an underscore and so reserves other
     // words than `next`, is left out.
     out.retain(|p| {
         let upper = String::from_utf8_lossy(&std::fs::read(p).unwrap()).to_ascii_uppercase();
         !upper.contains("$INCLUDE")
-            && !upper
-                .lines()
-                .any(|l| l.trim_start().starts_with("$EXTENSIONS") && (l.contains("_ENUM") || l.contains("_MODULES")))
+            && !upper.lines().any(|l| {
+                l.trim_start().starts_with("$EXTENSIONS")
+                    && (l.contains("_ENUM") || l.contains("_MODULES") || l.contains("_REFTYPES"))
+            })
     });
     out
 }

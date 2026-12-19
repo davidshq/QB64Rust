@@ -268,6 +268,37 @@ fn byref_parameters_and_arguments() {
     assert_eq!(format(&once), once);
 }
 
+/// Shared records (OpenSpec change `ref-type`, design D11): `REF`, `NEW`, `NOTHING` and `OR NOTHING` in the keyword
+/// style, in the file's spelling of them, `NEW`'s fields laid out as a call's arguments, and each type's and field's
+/// name as its block spells it. Formatting again changes nothing.
+#[test]
+fn shared_records() {
+    let once = format(
+        "$EXTENSIONS:COLLECTIONS, REFTYPES, DIMINIT\nref  type Side\ncash as long\nend type\n\
+         REF TYPE City\nowner as side\narmy as side  or nothing\nnear as list of CITY\nend type\n\
+         dim s as SIDE=new side( CASH=-5 )\ndim c as city=New city(Owner=s ,ARMY=NOTHING)\n\
+         dim e as side=new side\ndim n as city or Nothing\nn=C\nif C.Army<>nothing then print c.army.CASH\n\
+         sub show(c as City,d as city OR nothing)\nprint c.OWNER.cash\nend sub\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:COLLECTIONS, REFTYPES, DIMINIT\nRef Type Side\n    cash As Long\nEnd Type\n\
+         Ref Type City\n    owner As Side\n    army As Side Or Nothing\n    near As List Of City\nEnd Type\n\
+         Dim s As Side = New Side(cash = -5)\nDim c As City = New City(owner = s, army = Nothing)\n\
+         Dim e As Side = New Side\nDim n As City Or Nothing\nn = c\nIf c.army <> Nothing Then Print c.army.cash\n\
+         Sub show (c As City, d As City Or Nothing)\n    Print c.owner.cash\nEnd Sub\n"
+    );
+    assert_eq!(format(&once), once);
+    let under = format(
+        "$EXTENSIONS:_REFTYPES\n_ref type Box\nnew as long\nend type\ndim b as box or _nothing\nb=_new box(NEW=1)\n",
+    );
+    assert_eq!(
+        under,
+        "$EXTENSIONS:_REFTYPES\n_Ref Type Box\n    new As Long\nEnd Type\nDim b As Box Or _Nothing\n\
+         b = _New Box(new = 1)\n"
+    );
+}
+
 /// Spec `compiler/format`, "A call's layout where CALLPARENS is on": where the extension is on, a call keeps its
 /// parentheses with no blank before them, `Bump((n))` keeps both pairs, and a SUB with no parameters is written as
 /// typed. With the extension off, `bump (n)` keeps its blank, as `qb64pe -y` lays it out. A name is spelled as

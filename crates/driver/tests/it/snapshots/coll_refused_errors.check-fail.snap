@@ -24,3 +24,5 @@ coll_refused_errors.bas:31:7: error: `ages` is a `MAP OF STRING TO LONG`, which 
 coll_refused_errors.bas:32:4: error: `ages` is a `MAP OF STRING TO LONG`: a map cannot be compared, only its items can
 coll_refused_errors.bas:33:11: error: `ages` is a `MAP OF STRING TO LONG`, which has no length: its number of items is `.Count`
 coll_refused_errors.bas:34:5: error: `ages` is a `MAP OF STRING TO LONG`, which cannot be used here as a whole
+coll_refused_errors.bas:37:1: error: `_ARRAYCOPY` copies arrays of numbers, `_OFFSET` and strings, not of `LIST OF LONG`
+coll_refused_errors.bas:37:1: note: QB64pe: _ArrayCopy supports only byte-aligned numeric or fixed-length STRING arrays

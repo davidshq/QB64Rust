@@ -1,0 +1,5 @@
+
+Undefined type
+Caused by (or after):
+LINE 30:DEST AS CITY OR NOTHING
+exit=1

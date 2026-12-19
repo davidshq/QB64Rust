@@ -79,7 +79,7 @@ pub fn reach(v: &Var) -> Reach {
         Ty::User(_) => Reach::Bytes,
         numeric_value_types!() | Ty::Enum(_) | Ty::Bit { .. } => Reach::Pointer,
         // A C pointer to the `qbr_list` or `qbr_map`, which the debug adapter reads (design D13 of `lists-and-maps`).
-        qb64rust_ir::collection_types!() => Reach::Pointer,
+        qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => Reach::Pointer,
     }
 }
 
@@ -153,6 +153,17 @@ pub struct DebugInfo {
     pub layouts: String,
 }
 
+/// The type of a variable or member in the symbol file: [`type_name`], with `REF ` before a shared record type, which
+/// tells the debug adapter that the value is a reference, not a record of its bytes (design D11 of `ref-type`).
+fn shown_type(p: &Program, t: Ty) -> String {
+    let name = type_name(p, t);
+    if let qb64rust_ir::ref_types!() = t {
+        format!("REF {name}")
+    } else {
+        name
+    }
+}
+
 /// The QB name of a type as a program spells it (`sema`'s `Program::type_name`).
 pub(crate) fn type_name(p: &Program, t: Ty) -> String {
     match t {
@@ -166,6 +177,9 @@ pub(crate) fn type_name(p: &Program, t: Ty) -> String {
             let (k, v) = p.maps[id.0 as usize];
             format!("MAP OF {} TO {}", type_name(p, k), type_name(p, v))
         }
+        Ty::Ref { id, nothing: false } => p.refs[id.0 as usize].name.clone(),
+        Ty::Ref { id, nothing: true } => format!("{} OR NOTHING", p.refs[id.0 as usize].name),
+        Ty::Nothing => unreachable!("{}", qb64rust_ir::NOTHING_UNREACHABLE),
     }
 }
 
@@ -337,7 +351,7 @@ impl Emitter<'_> {
             var_index[i] = Some(variables.len());
             variables.push(DebugVar {
                 name: v.name.clone(),
-                ty: type_name(p, v.ty),
+                ty: shown_type(p, v.ty),
                 storage,
                 procedure,
                 shape,
@@ -361,7 +375,7 @@ impl Emitter<'_> {
                 let members = (t.members.iter().zip(offsets))
                     .map(|(m, offset)| DebugMember {
                         name: m.name.clone(),
-                        ty: type_name(p, m.ty),
+                        ty: shown_type(p, m.ty),
                         offset,
                         size: self.member_size(m),
                         bounds: m.bounds.clone(),

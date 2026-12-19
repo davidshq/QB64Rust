@@ -132,6 +132,11 @@ procedure with `BYREF` parameters by writing a plain variable there; a file with
 file with it off as that file does.
 <!-- src: tests\frontend\params_off_errors.bas; crates\driver\tests\it\modules.rs -->
 
+A [`REF TYPE`](../entries/ref-type.md) record passed to a procedure is the caller's record, with no mark: the copy is
+of the reference, so `c.cname = "Held"` inside changes the caller's city, and `c = other` does not change the
+caller's variable. `BYREF` lets the procedure do that too.
+<!-- src: verification\v98_a1_share.bas; verification\v98_c1_nothing.bas -->
+
 ## Names inside a procedure
 
 Inside a procedure a name is, in this order: a parameter, the FUNCTION's result, a `STATIC` variable, a `SHARED` one,
