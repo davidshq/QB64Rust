@@ -24,9 +24,23 @@ How an item is built and removed:
      ones (`studies\03-runtime-library-qb64rust.md` §9.2 item 1).
   2. The `goto`s and the shared globals (the same list, items 2 and 3).
 
-- **A string item that a FUNCTION removes while the expression still uses it** (found 2026-12-18, in the review of
-  `ref-type`). In `PRINT l[0] + F$`, where `F$` runs `l.Clear`, the freed string is read and its text is lost. An
-  item of a map is read the same way. `Emitter::hold` in `crates\codegen-cpp\src\order.rs` holds the string itself,
-  not a copy. A string in a shared record is safe, since its record is kept (`value_kept` in `refs.rs`). But
-  `c.words[0] + F$`, where `F$` clears `c.words`, has the bug too. Hold a copy of such an item, and add a
-  verification program.
+- **An array member of an item, passed to a SUB, when its list changes during the call** (found 2026-12-18). In
+  `CALL Cells(people[0].scores(), F(1))` the SUB gets the array's own memory. When `F`, or the SUB itself, adds to
+  `people` or clears it, that memory is freed and the SUB reads or writes it. Copy the array in and back, as an item
+  passed as an argument is (`item_arg` in `crates\codegen-cpp\src\collections.rs`), and add a verification program.
+
+- **`--trace-values` stops the compiler on a list stored into an item's member** (found 2026-12-19). With
+  `p AS LIST OF Person`, `p[0].kids = ["a"]` gives "internal compiler error: a member of a place of type List". Without
+  the option it builds. `path` in `crates\codegen-cpp\src\trace.rs` drops the item on the way, so the member is looked
+  up in the list's type.
+
+- **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 1.5 MB on Windows: the C++
+  library is 0.67 MB of it, the C library 0.43 MB, and libqb with the program 0.43 MB. In order:
+  1. Link with `--gc-sections` and compile libqb with `-ffunction-sections`, so that the linker drops what a
+     program does not reach. The first flag alone took that program from 1.51 MB to 1.06 MB, and it still ran. The
+     second is not measured. macOS's linker needs its own flag (`-dead_strip`). Check that nothing reached only
+     indirectly is dropped, and that stack traces and `--debug` builds still work. Every program's link changes,
+     so the next merge into `main` runs them all again.
+  2. Measure what is left, then decide whether to replace the C++ streams in libqb (`gfs.cpp`, `text-output.cpp`,
+     `logging.cpp`, `pe_symtab.cpp`). The C++ library's locale code, 312 KB, is the largest single piece, and
+     streams use it. `unicode.h` and `font.cpp` include `<locale>` too.

@@ -29,6 +29,11 @@ are released together under one version number.
   error".
 - **A list or map copied for a call** no longer stops the compiler with an internal error when a later argument calls
   a FUNCTION, as in `Show([1, 2], Count(x))`.
+- **An item that a FUNCTION removes while the statement still uses it** no longer reads freed memory. In
+  `PRINT names[0] + F$`, where `F$` clears `names`, the text was lost. In `grid[0][F(0)]`, where `F` replaces the
+  rows, the old row was read; now the item is found after `F` has run. The same holds for a list stored into an
+  item, as `grid[0] = [F(0)]`. A string such as `LEFT$(names[0], 9)` passed to a SUB that clears `names` also keeps
+  its text.
 - **`_ARRAYCOPY` of an array of lists or maps is a compile error.** It was accepted, and the program crashed.
 - **Renaming a `TYPE` in the editor** also works when the type is used in a list or a map, as `LIST OF City`. It
   was refused.

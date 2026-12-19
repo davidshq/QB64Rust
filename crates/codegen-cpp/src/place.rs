@@ -193,20 +193,22 @@ impl Emitter<'_> {
             Place::Element {
                 array: ArrayRef::Member { base, member },
                 index,
-            } if self.dynamic_member(base, *member).is_some() => self.dyn_element(base, *member, index),
+            } if self.dynamic_member(base, *member).is_some() => {
+                self.found_after(base.has_item(), base, index, |e| e.dyn_element(base, *member, index))
+            }
             Place::Element {
                 array: ArrayRef::Member { base, member },
                 index,
-            } => {
+            } => self.found_after(base.has_item(), base, index, |e| {
                 // The first element's address and the terms are operands of `+`: one group (`order.rs`).
-                let first = self.keeping_for(index, |e| e.member_array_at(base, *member));
-                let class = self.order_ctx().place(base);
-                let (holds, mut texts) = self.member_terms(Some((class, first)), base, *member, index);
+                let first = e.keeping_for(index, |e| e.member_array_at(base, *member));
+                let class = e.order_ctx().place(base);
+                let (holds, mut texts) = e.member_terms(Some((class, first)), base, *member, index);
                 let first = texts.remove(0);
                 let flat = texts.join("+");
-                let size = self.ty_size(self.p.member_of(base, *member).ty);
+                let size = e.ty_size(e.p.member_of(base, *member).ty);
                 sequenced(&holds, format!("({first}+(({flat})*{size}))"))
-            }
+            }),
             Place::Member { base, member } => {
                 let offset = self.member_offset(self.p.place_ty(base), *member);
                 format!("({}+{offset})", self.bytes_of(base))
@@ -214,15 +216,13 @@ impl Emitter<'_> {
             Place::Field { record, field } => self.field_bytes(record, *field),
             // The helper checks the index: error 9 and the kind's zero item outside it (design D7 of
             // `lists-and-maps`).
-            Place::Item { base, key } => {
-                let (first, coll) = self.item_coll(base, key);
-                let at = if let Ty::Map(_) = self.p.place_ty(base) {
-                    format!("qbr_map_at_v<{}>({coll},{})", c_type(key.ty), self.value(key))
+            Place::Item { base, key } => self.item_in(base, key, |e, coll| {
+                if let Ty::Map(_) = e.p.place_ty(base) {
+                    format!("qbr_map_at_v<{}>({coll},{})", c_type(key.ty), e.value(key))
                 } else {
-                    format!("qbr_list_at({coll},{})", self.value(key))
-                };
-                sequenced(&first, at)
-            }
+                    format!("qbr_list_at({coll},{})", e.value(key))
+                }
+            }),
         }
     }
 
@@ -231,23 +231,47 @@ impl Emitter<'_> {
     /// A place inside such an item (`m["a"].age`) is found as a read finds it: error 9 when the key is not there.
     pub(crate) fn store_at(&mut self, place: &Place) -> String {
         if let Some((base, key)) = map_item(self.p, place) {
-            let (first, coll) = self.item_coll(base, key);
-            let at = format!("qbr_map_put_v<{}>({coll},{})", c_type(key.ty), self.value(key));
-            return sequenced(&first, at);
+            return self.item_in(base, key, |e, coll| {
+                format!("qbr_map_put_v<{}>({coll},{})", c_type(key.ty), e.value(key))
+            });
         }
         self.bytes_of(place)
     }
 
-    /// The list or map that the item `key` of `base` is in, as [`Self::coll_ptr`], for a call that takes it and the
-    /// key. In a shared record, with a FUNCTION in the key that may let the record go: the record is kept, and the
-    /// list or map is found before the key, by the assignment given first (`order.rs`, [`sequenced`]).
-    fn item_coll(&mut self, base: &Place, key: &Expr) -> (Vec<String>, String) {
-        let coll = self.keeping_for(std::slice::from_ref(key), |e| e.coll_ptr(base));
-        if !(base.in_record() && key.calls_procedure()) {
-            return (Vec::new(), coll);
+    /// `call`, which is given the list or map `base` holds, as [`Self::coll_ptr`], and finds the item `key` of it. A
+    /// variable holds its list or map as long as it lives. Any other place may give it up while a FUNCTION in the
+    /// key runs, so it is found after the key ([`Self::found_after`]).
+    fn item_in(&mut self, base: &Place, key: &Expr, call: impl FnOnce(&mut Self, String) -> String) -> String {
+        let lasts = matches!(base, Place::Var(_));
+        self.found_after(!lasts, base, std::slice::from_ref(key), |e| {
+            let coll = e.coll_ptr(base);
+            call(e, coll)
+        })
+    }
+
+    /// `write`, which finds something through `base` and evaluates `index`. With `moves`, and a FUNCTION in `index`
+    /// that may remove or move what `base` leads to: the indexes on the way are held first and the way is checked,
+    /// then `index` is held, and `write` finds the place anew from them, as a store into an item does
+    /// (`stmt.rs`, `store_item`).
+    pub(crate) fn found_after(
+        &mut self,
+        moves: bool,
+        base: &Place,
+        index: &[Expr],
+        write: impl FnOnce(&mut Self) -> String,
+    ) -> String {
+        if !moves || !index.iter().any(|e| e.calls_procedure() && self.held_expr(e).is_none()) {
+            return write(self);
         }
-        let name = self.seq_temp(c_type(self.p.place_ty(base)));
-        (vec![format!("{name}={coll}")], name)
+        let mut own = Vec::new();
+        let mut first = self.hold_each(base.indexes(), &mut own);
+        first.push(format!("(void)({})", self.bytes_of(base)));
+        first.extend(self.hold_each(index, &mut own));
+        let text = write(self);
+        for e in own {
+            self.release_expr(e);
+        }
+        sequenced(&first, text)
     }
 
     /// The list or map a place of a list or map type holds, as a `qbr_list*` or `qbr_map*` expression: a variable

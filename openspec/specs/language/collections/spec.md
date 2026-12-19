@@ -512,7 +512,19 @@ that dotted name is looked up, as a record variable's member is.
 An item SHALL be usable as the place it holds: a record item's members, a list or map item's own items and
 operations, and a member that is a list or a map. An assignment through such a path SHALL change the item
 in the list or map, not a copy. A path SHALL be checked from left to right, and an index or key that is
-not there SHALL raise error 9.
+not there SHALL raise error 9. When a FUNCTION in an index, a key or an assigned value changes the lists or
+maps on the way, the item SHALL be found in them as they are after it. A string read from an item SHALL
+keep its text when a FUNCTION later in the statement, or the procedure it is passed to, removes the item.
+
+#### Scenario: A FUNCTION removes an item that the statement still uses
+- **WHEN** `names` holds `"Ann"`, `Wipe$` runs `names.Clear` and gives `"!"`, and a line is
+  `PRINT names[0] + Wipe$`
+- **THEN** it prints `Ann!`
+
+#### Scenario: A FUNCTION in an index replaces the list
+- **WHEN** `grid[0]` is `[1]`, `Renew(0)` replaces `grid` by one whose first row is `[2]` and gives 0, and a
+  line is `PRINT grid[0][Renew(0)]`
+- **THEN** it prints ` 2`
 
 #### Scenario: A member of a record item
 - **WHEN** `people` holds one `Person`, and a program holds `people[0].age = 40` and `PRINT people[0].age`

@@ -882,7 +882,10 @@ block, which ends the program.
   200 times as the list or map grows: every copy is whole. Before the fix the list's items moved to new memory
   before the item was copied, and `people.Add people[0]` crashed. `g2` (2026-12-18): a list or a map copied
   for a call, `Show((nums), Wipe(1))`, where a later argument's FUNCTION empties the original: the copy is made
-  first. Before the fix the compiler stopped with an internal error.
+  first. Before the fix the compiler stopped with an internal error. `g3` (2026-12-18): an item that a FUNCTION
+  removes while the statement still uses it. A string read before it keeps its text, `l[0] + Wipe$`. An index's
+  FUNCTION runs before the item is found, `g[0][Renew(0)]`, and so does an assigned list's,
+  `g[0] = [STR$(Renew(5))]`. Before the fix each used freed memory.
 - `v86*`: SUB calls with parentheses (2026-12-08, OpenSpec change `call-parens`). `a`: what QB64pe does, and
   the line that turns the extension on. `a1`: `$EXTENSIONS:CALLPARENS`, "Syntax error" at line 1; QB64Rust
   runs `Show(3, 4)` and prints ` 7`. `a2`: with no extension, `Show(3, 4)` is "Syntax error" at its line.

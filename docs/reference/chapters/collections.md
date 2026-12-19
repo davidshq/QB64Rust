@@ -111,7 +111,8 @@ Not run: QB64pe rejects a file with a $EXTENSIONS line (DIVERGENCES-QB64PE.md D-
 An item can be used as the variable it holds. `people[0].age = 40` changes a member of the record in the list,
 `grid[0].Add 5` adds to the first list of a list of lists, and `index["a"].Add "apple"` adds to the list stored
 under a key. The change goes into the list or map itself, not into a copy. Each index and key on the way is
-checked from left to right, and one that is not there raises error 9 and changes nothing.
+checked from left to right, and one that is not there raises error 9 and changes nothing. When a FUNCTION in an
+index, a key or the value assigned changes the list or map, the item is the one found after the FUNCTION has run.
 <!-- src: language/collections "An item is a place" -->
 
 A `TYPE` may have a list or a map as a member, and an array may hold lists or maps. Each starts empty, and copying

@@ -140,16 +140,22 @@ impl Emitter<'_> {
     }
 
     /// [`Self::value`], which must stay usable while a procedure runs: a reference is kept, and so is the shared
-    /// record that a string lies in, since the value is the string itself and not a copy.
+    /// record that a string lies in, since the value is the string itself and not a copy. A string in an item of a
+    /// list or a map is copied, since the procedure may remove the item.
     pub(crate) fn value_kept(&mut self, e: &Expr) -> String {
+        if let Some(held) = self.held_expr(e) {
+            return held;
+        }
         if crate::decl::is_qbs(e.ty) {
-            return self.keeping(true, |x| x.value(e));
+            let v = self.keeping(true, |x| x.value(e));
+            return if in_item(e) {
+                format!("qbs_set(qbs_new(0,1),{v})")
+            } else {
+                v
+            };
         }
         if !is_ref(e.ty) {
             return self.value(e);
-        }
-        if let Some(held) = self.held_expr(e) {
-            return held;
         }
         let v = self.value(e);
         // Held already: a record the statement makes.
@@ -387,6 +393,19 @@ impl Emitter<'_> {
         }
         out
     }
+}
+
+/// Whether the value of string expression `e` may be a string that lies in an item of a list or a map. libqb gives an
+/// operand or an argument back as it is when there is nothing to change (`a + ""`, `LEFT$` of the whole string), so
+/// any string in a concatenation or a built-in's arguments counts.
+pub(crate) fn in_item(e: &Expr) -> bool {
+    if let ExprKind::Choice { then: a, else_: b, .. } | ExprKind::Concat(a, b) = &e.kind {
+        return in_item(a) || in_item(b);
+    }
+    if let ExprKind::Call { args, .. } = &e.kind {
+        return args.iter().flatten().any(|a| crate::decl::is_qbs(a.ty) && in_item(a));
+    }
+    matches!(&e.kind, ExprKind::Load(place) if place.has_item())
 }
 
 /// The store of `v` into the C++ lvalue `target` of type `ty`: a reference counts the record.

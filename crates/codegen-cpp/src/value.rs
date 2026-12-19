@@ -66,6 +66,8 @@ impl Emitter<'_> {
                     format!("({}*)({r})", c_type(to))
                 }
             }
+            // One in an item is copied: the procedure may remove the item, or change its parameter.
+            Arg::Temp(v, _) if is_qbs(v.ty) && crate::refs::in_item(v) => self.value_kept(v),
             Arg::Temp(v, _) if is_qbs(v.ty) => self.value(v),
             // To a parameter in conventional memory: a slot there, as the old compiler's `passN` (design D2 of
             // `qbasic-testcases`; its C++ of `verification\v61_p4`).

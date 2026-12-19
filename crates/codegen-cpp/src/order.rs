@@ -23,6 +23,7 @@
 use crate::Emitter;
 use crate::decl::is_qbs;
 use crate::names::c_type;
+use crate::refs::in_item;
 use qb64rust_builtins::BuiltinId;
 use qb64rust_builtins::passing::plan;
 use qb64rust_ir::builtins::{Rule, Slot, StmtRule, find, slots, stmt_find};
@@ -616,7 +617,10 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
             }
             parts.push(expr_part(cx, offset));
         }
-        // `qbr_list_find_v<T>(list,value)`: the list's place, then the value.
+        // `qbr_list_find_v<T>(list,value)`: the list's place, then the value. With a FUNCTION in the value, the writer
+        // holds it and finds the list after it (`collections.rs`, `coll_op_value`).
+        ExprKind::CollOp { place, args, .. }
+            if !matches!(**place, Place::Var(_)) && args.iter().any(Expr::calls_procedure) => {}
         ExprKind::CollOp { place, args, .. } => {
             if !place.indexes().is_empty() {
                 parts.push(Part::Place(place));
@@ -894,7 +898,7 @@ impl<'a> Emitter<'a> {
         let cx = self.order_ctx();
         let classes: Vec<Class> = parts.iter().map(|part| part.class(cx)).collect();
         let mut out = Vec::new();
-        for (part, held) in parts.iter().zip(held(&classes)) {
+        for (k, (part, held)) in parts.iter().zip(held(&classes)).enumerate() {
             if !held {
                 continue;
             }
@@ -903,8 +907,12 @@ impl<'a> Emitter<'a> {
                     // A list or a map is an argument: the copy made for the call (`coll_temp`).
                     let text = if let qb64rust_ir::collection_types!() = e.ty {
                         self.coll_temp(e)
-                    } else {
+                    // A string in an item is copied whatever follows: the procedure it is passed to may remove the
+                    // item.
+                    } else if classes[k + 1..].iter().any(|c| c.state) || (is_qbs(e.ty) && in_item(e)) {
                         self.value_kept(e)
+                    } else {
+                        self.value(e)
                     };
                     // A string of either kind is its `qbs*`.
                     let ty = if is_qbs(e.ty) { "qbs*" } else { c_type(e.ty) };
@@ -993,6 +1001,26 @@ impl<'a> Emitter<'a> {
                 used: false,
             },
         );
+    }
+
+    /// Each of `exprs` that is not held yet into a temporary of its own, in order: the assignments. Those it holds
+    /// are added to `own`, for [`Self::release_expr`].
+    pub(crate) fn hold_each<'e>(
+        &mut self,
+        exprs: impl IntoIterator<Item = &'e Expr>,
+        own: &mut Vec<&'e Expr>,
+    ) -> Vec<String> {
+        let mut out = Vec::new();
+        for e in exprs {
+            if self.held_expr(e).is_some() {
+                continue;
+            }
+            let t = self.seq_temp(if is_qbs(e.ty) { "qbs*" } else { c_type(e.ty) });
+            out.push(format!("{t}={}", self.value_kept(e)));
+            self.hold_expr_as(e, t);
+            own.push(e);
+        }
+        out
     }
 
     /// Ends a hold of [`Self::hold_expr_as`].
