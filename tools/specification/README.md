@@ -15,7 +15,8 @@ python tools\specification\specification.py --check   # what check's step `speci
   `<!-- end grammar -->`. `render` writes there the productions named, as `docs\specification\grammar.md` holds
   them. The grammar has one home: edit `grammar.md`, then run `render`.
 - **The open marks.** A rule with `<!-- open: Q7 -->` gets `(open: Q7)` after its name, so that a reader sees it.
-- **The first page's lists**: which chapters are written, and the open rules.
+- **The first page's lists**: which chapters are written, the rules under Not fixed with their text (appendix C),
+  and the open rules.
 
 ## What `--check` finds
 
@@ -31,7 +32,11 @@ It fails, naming the file and the rule or the heading, when:
 - a section has a heading other than Syntax, Examples, Semantics, Exceptions, Not fixed and Remarks, or has them
   out of order;
 - a chapter's grammar, an open mark or a list of the first page is not what `render` would write;
+- the text of a page names a rule that no chapter holds;
 - a link leads nowhere.
+
+Appendix B, `docs\specification\appendix-qb64pe.md`, is written by hand. `--check` reads it for its links and the
+rules it names.
 
 It prints the number of rules, of rules without a test and of open rules.
 

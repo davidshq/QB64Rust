@@ -8,22 +8,22 @@
 # shows gets a small program of its own in tests\specification\differences\, so that every seed meets its line.
 
 # A DATA item in quotes is followed by `,` or the end of the statement: the grammar reads the items as one token.
-grammar | after a quoted `DATA` item | chapter 9 not written
+grammar | after a quoted `DATA` item | assign.data.3
 # Where a module's lines stand in its file.
-grammar | must be the file's first statement | chapter 13 not written
-grammar | lines stand at the top of the file | chapter 13 not written
-grammar | list stands at the top of the module | chapter 13 not written
-grammar | a file is one module | chapter 13 not written
-grammar | stands in a module file | chapter 13 not written
+grammar | must be the file's first statement | module.file.1
+grammar | lines stand at the top of the file | module.import.3
+grammar | list stands at the top of the module | module.export.2
+grammar | a file is one module | module.file.1
+grammar | stands in a module file | module.export.2
 # `_CONTINUE` stands inside a loop.
-grammar | outside a `DO`, `FOR` or `WHILE` loop | chapter 10 not written
+grammar | outside a `DO`, `FOR` or `WHILE` loop | flow.exit.2
 # `EXIT DO`, `EXIT FOR` and the like stand inside their block.
-grammar | `EXIT | chapter 10 not written
+grammar | `EXIT | flow.exit.1
 # A block that a single-line `IF` opens ends on its line.
-grammar | before the end of the single-line `IF` | chapter 10 not written
+grammar | before the end of the single-line `IF` | flow.if.5
 # Outside a SUB or FUNCTION, `RETURN` takes a label, not values.
-grammar | expected a label or line number | chapter 11 not written
+grammar | expected a label or line number | proc.result.7
 # A block and a `$IF` may not cross.
-grammar | while the `$IF` | chapter 3 not written
+grammar | while the `$IF` | meta.cond.4
 # ENUMNAME and ENUMVALID before `(` are left to `sema`, which reports them as reserved words.
 parser | enum_names_taken_errors | source.name.3

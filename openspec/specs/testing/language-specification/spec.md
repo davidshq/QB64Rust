@@ -18,8 +18,17 @@ to the language reference.
 - **THEN** the grammar names it as a library statement, and points to the reference's page for its form
 
 #### Scenario: A chapter that is not written
-- **WHEN** a reader opens the first page
-- **THEN** it shows that chapter 10, control flow, is planned and not written
+- **WHEN** a chapter of the plan has no file and a reader opens the first page
+- **THEN** it shows that the chapter is planned and not written
+
+### Requirement: The appendixes
+The first page SHALL list every rule that stands under Not fixed, with its text. `appendix-qb64pe.md` SHALL list where
+the edition `qb64pe` differs from the specification, each difference with the rule it differs from, and SHALL hold no
+rule of its own. `grammar.md` SHALL be the collected grammar.
+
+#### Scenario: A limit of the implementation
+- **WHEN** a chapter gains a rule under Not fixed and `render` runs
+- **THEN** the first page lists that rule's name, its chapter and its text
 
 ### Requirement: The form of a section
 A section of a chapter SHALL use only these headings, in this order, and leave out those it does not need: Syntax,
@@ -136,8 +145,8 @@ none. It SHALL print the number of rules, of rules without a test and of open ru
 
 ### Requirement: The check of the pages
 The same check SHALL fail, naming the file and the cause, when a heading is unknown or out of order, when a syntax
-shown in a chapter differs from the grammar, when a list on the first page differs from the chapters, or when a link
-leads nowhere.
+shown in a chapter differs from the grammar, when a list on the first page differs from the chapters, when the text of
+a chapter, the first page or the appendix names a rule that no chapter holds, or when a link leads nowhere.
 
 #### Scenario: An unknown heading
 - **WHEN** a section of chapter 7 has the heading "Legality rules"

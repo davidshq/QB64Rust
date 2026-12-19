@@ -26,11 +26,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
-- **The language specification for `next`: the user reads it** (OpenSpec change `language-specification`,
-  `studies\67`). `docs\specification\` holds three chapters (`01-notation.md`, `02-source-text.md`,
-  `07-expressions.md`) and `grammar.md`, the grammar of the whole core language, which a test holds to the parser
-  over 3,886 programs. The user then decides whether to write the other eleven chapters, whether to add
-  conformance programs, and how to rule on the open questions Q1 to Q11 of `studies\67` §7.
+- **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
+  2026-12-18). All of Q1 to Q38 are ruled, and none is built.
+  `docs\specification\` holds all 14 chapters, the grammar and the appendixes. An open rule describes what the
+  compiler does today. Conformance programs (`studies\67` §8 step 5) wait for the user's word.
 - **Shared records (`REF TYPE`) are built**: the extension `REFTYPES` of the edition `next`, archived OpenSpec
   change `ref-type`. Its large run is the next merge's.
 - **The next merge into `main` is run as `just merge --force`** (archived OpenSpec change `merge-pass-cache`,

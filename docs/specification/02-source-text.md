@@ -63,9 +63,9 @@ A line number and a label before a line's statements are named in chapter 10, wh
 
 ### Semantics
 
-- `source.comment.1` A comment starts at a `'` outside a string, or at the word `REM`, and runs to the end of the
-  line. `REM` starts one wherever it stands as a word of its own, also after a statement: `PRINT 1 REM done` prints
-  1. `REMARK` is a name, and so is `rem` after a dot.
+- `source.comment.1` A comment starts at a `'` outside a string and outside the items of a `DATA`, or at the word
+  `REM`, and runs to the end of the line. `REM` starts one wherever it stands as a word of its own, also after a
+  statement: `PRINT 1 REM done` prints 1. `REMARK` is a name, and so is `rem` after a dot.
   <!-- src: crates\syntax\src\lexer.rs -->
   <!-- test: crates\syntax\tests\it\lexer.rs -->
 - `source.comment.2` A comment may hold any character, and nothing of it reaches the program.
@@ -132,7 +132,8 @@ interp_end   = `"` .
 
 ### Remarks
 
-The type and the value of a number are in chapter 4, and what an interpolated string gives in chapter 7.
+The type and the value of a number are in chapter 4, and what an interpolated string gives in chapter 6. In a `DATA`
+statement the items have rules of their own (chapter 9).
 
 ## 2.5 Names
 

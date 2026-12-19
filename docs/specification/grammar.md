@@ -1,7 +1,7 @@
 # The grammar
 
 The syntax of the core language of the edition `next`, in the notation of chapter 1. The productions are grouped by
-the chapters of the specification, also those not written yet. A chapter shows the productions of its sections,
+the chapters of the specification. A chapter shows the productions of its sections,
 copied from here by `tools\specification\specification.py render`.
 
 `crates\syntax\tests\it\grammar.rs` reads this file and holds it to the compiler's parser: on the repository's

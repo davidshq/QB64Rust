@@ -4,7 +4,7 @@ An expression computes a value. Every expression has a type, known when compilin
 
 This chapter says how operators group, in which type they compute, in which order their operands are evaluated,
 and what they give. What a name, a call, a member, a list or an interpolated string gives is said in the chapters on
-those; their syntax is shown here.
+those, and an interpolated string in chapter 6; their syntax is shown here.
 
 ## 7.1 Form
 
@@ -277,6 +277,6 @@ PRINT -7 \ 2        ' -3
 ### Remarks
 
 The rules marked open describe what the compiler does today; their questions, Q1 to Q10, are in
-`docs\studies\67-language-specification.md` §7. Q11, a fraction stored in an integer, belongs to assignment
-(chapter 9). A ruling on Q3, Q4, Q5 or Q10 changes how numbers work in `next` as a whole; the study says that those
+`docs\studies\67-language-specification.md` §7. Q11, a fraction stored in an integer, belongs to
+conversions (`conv.num.1`). A ruling on Q3, Q4, Q5 or Q10 changes how numbers work in `next` as a whole; the study says that those
 need a study of their own.

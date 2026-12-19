@@ -57,12 +57,17 @@ CHAPTERS = (
 )
 
 # The headings a section may use, in this order (spec testing/language-specification, "The form of a section").
+# Appendix B, written by hand: it names rules, and holds none of its own.
+APPENDIX = "appendix-qb64pe.md"
+
 HEADINGS = ("Syntax", "Examples", "Semantics", "Exceptions", "Not fixed", "Remarks")
 # The headings under which no rule may stand.
 NO_RULES = ("Examples", "Remarks")
 
 RULE_ITEM = re.compile(r"^- `([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)`")
 RULE_NAME = re.compile(r"^([a-z]+)\.([a-z]+)\.([1-9][0-9]*)$")
+NAMED = re.compile(r"`([a-z]+)(\.[a-z]+\.[1-9][0-9]*)`")
+COMMENT = re.compile(r"\s*<!--.*?-->", re.DOTALL)
 OPEN_MARK = re.compile(r"^(- `[^`]+`)(?: \(open: [^)]*\))?")
 SRC = re.compile(r"<!-- src: (.*?) -->", re.DOTALL)
 TEST = re.compile(r"<!-- test: (.*?) -->", re.DOTALL)
@@ -206,8 +211,34 @@ def chapters_list(folder: Path) -> str:
             rows.append(f"| {c.number} | [{c.title}]({c.file}) | written |")
         else:
             rows.append(f"| {c.number} | {c.title} | planned, not written |")
-    rows.append("| | [The grammar](grammar.md) | the whole core language |")
+    rows.append("| A | [The grammar](grammar.md) | the whole core language |")
+    if (folder / APPENDIX).is_file():
+        rows.append(f"| B | [Where the edition `qb64pe` differs]({APPENDIX}) | written |")
+    rows.append("| C | What is not fixed | the list below |")
     return "\n".join(rows) + "\n"
+
+
+def not_fixed_list(rules: list[Rule]) -> str:
+    """The first page's list of the rules that stand under Not fixed, with their text (appendix C)."""
+    found = [r for r in rules if r.heading == "Not fixed"]
+    if not found:
+        return "Everything is fixed.\n"
+    out = []
+    for r in found:
+        text = OPEN_MARK.sub("", COMMENT.sub("", r.text), count=1)
+        out.append(f"- `{r.name}`, in [{r.file}]({r.file}): {' '.join(text.split())}\n")
+    return "".join(out)
+
+
+def unknown_names(name: str, text: str, rules: list[Rule]) -> list[str]:
+    """The rules that a page's text names and that no chapter holds."""
+    words = {c.word for c in CHAPTERS}
+    known = {r.name for r in rules}
+    return [
+        f"{name}: names rule {w}{rest}, which no chapter holds"
+        for w, rest in NAMED.findall(text)
+        if w in words and w + rest not in known
+    ]
 
 
 def open_list(rules: list[Rule]) -> str:
@@ -238,7 +269,7 @@ def refresh_chapter(text: str, prods: dict[str, str]) -> str:
 
 
 def refresh_readme(text: str, folder: Path, rules: list[Rule]) -> str:
-    """The first page with its two lists written."""
+    """The first page with its lists written."""
 
     def one(m: re.Match) -> str:
         """One generated list, written again."""
@@ -247,6 +278,8 @@ def refresh_readme(text: str, folder: Path, rules: list[Rule]) -> str:
             body = chapters_list(folder)
         elif kind == "open":
             body = open_list(rules)
+        elif kind == "notfixed":
+            body = not_fixed_list(rules)
         else:
             return m.group(0)
         return m.group(1) + body + m.group(4)
@@ -361,7 +394,7 @@ def check_pages(
     chapter_word = {c.file: c.word for c in CHAPTERS}
     rules: list[Rule] = []
     for name, text in pages.items():
-        if name == "README.md":
+        if name in ("README.md", APPENDIX):
             continue
         if name not in chapter_word:
             problems.append(f"{name}: no chapter of the plan has this file name")
@@ -384,13 +417,20 @@ def check_pages(
     problems += rule_problems(
         rules, retired_names(retired), chapter_word, requirements, rows, exists
     )
+    for name, text in pages.items():
+        problems += unknown_names(name, text, rules)
+    if APPENDIX in pages:
+        problems += [
+            f"{APPENDIX}: a link leads nowhere: {t}"
+            for t in reference.dead_links(folder / APPENDIX, pages[APPENDIX])
+        ]
     readme = pages.get("README.md")
     if readme is None:
         problems.append("README.md: missing")
     else:
         if refresh_readme(readme, folder, rules) != readme:
             problems.append(
-                "README.md: its list of chapters or of open rules is out of date (run render)"
+                "README.md: its list of chapters, of open rules or of what is not fixed is out of date (run render)"
             )
         problems += [
             f"README.md: a link leads nowhere: {t}"
@@ -409,10 +449,11 @@ def divergence_rows() -> set[str]:
 
 
 def read_pages(folder: Path) -> dict[str, str]:
-    """The first page and the written chapters, by file name."""
+    """The first page, the written chapters and appendix B, by file name."""
     pages = {p.name: p.read_text(encoding="utf-8") for p in chapter_files(folder)}
-    if (folder / "README.md").is_file():
-        pages["README.md"] = (folder / "README.md").read_text(encoding="utf-8")
+    for name in (APPENDIX, "README.md"):
+        if (folder / name).is_file():
+            pages[name] = (folder / name).read_text(encoding="utf-8")
     return pages
 
 

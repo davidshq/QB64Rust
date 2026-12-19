@@ -49,6 +49,13 @@ Operand    = number .
   <!-- test: none -->
   <!-- open: Q7 -->
 
+### Not fixed
+
+- `expr.form.3` How deep it nests is
+  implementation-defined.
+  <!-- src: D-001 -->
+  <!-- test: none -->
+
 ### Remarks
 
 Nothing here rules.
@@ -64,6 +71,7 @@ def readme_for(folder: pathlib.Path, chapter: str) -> str:
     rules = s.rules_of("07-expressions.md", chapter)
     text = "# Spec\n\n<!-- begin generated: chapters -->\n<!-- end generated -->\n\n"
     text += "<!-- begin generated: open -->\n<!-- end generated -->\n"
+    text += "<!-- begin generated: notfixed -->\n<!-- end generated -->\n"
     return s.refresh_readme(text, folder, rules)
 
 
@@ -98,7 +106,7 @@ class CheckTest(unittest.TestCase):
         """The chapter above has no problem; one rule has no test and one is open."""
         problems, rules = self.run_check()
         self.assertEqual(problems, [])
-        self.assertEqual([r.name for r in rules], ["expr.form.1", "expr.form.2"])
+        self.assertEqual([r.name for r in rules], ["expr.form.1", "expr.form.2", "expr.form.3"])
         self.assertEqual(rules[1].tests, ["none"])
         self.assertEqual(rules[1].open, "Q7")
 
@@ -194,8 +202,28 @@ class CheckTest(unittest.TestCase):
         """A first page whose lists do not match the chapters."""
         readme = readme_for(self.folder, CHAPTER).replace("expr.form.2", "expr.form.9")
         self.assertIn(
-            "README.md: its list of chapters or of open rules", self.problems(readme=readme)
+            "README.md: its list of chapters, of open rules", self.problems(readme=readme)
         )
+
+    def test_what_is_not_fixed_is_listed_with_its_text(self):
+        """The first page holds the text of a rule under Not fixed, on one line and without its comments."""
+        self.assertIn(
+            "- `expr.form.3`, in [07-expressions.md](07-expressions.md): "
+            "How deep it nests is implementation-defined.\n",
+            readme_for(self.folder, CHAPTER),
+        )
+
+    def test_a_rule_named_that_does_not_exist(self):
+        """A text that names a rule no chapter holds, in a chapter and in appendix B."""
+        bad = CHAPTER.replace("Nothing here rules.", "See `expr.form.1` and `expr.form.8`.")
+        self.assertIn("names rule expr.form.8, which no chapter holds", self.problems(bad))
+        (self.folder / s.APPENDIX).write_text("`expr.gone.1`, [x](gone.md)\n", encoding="utf-8")
+        pages = {"07-expressions.md": CHAPTER, "README.md": readme_for(self.folder, CHAPTER)}
+        pages[s.APPENDIX] = "`expr.gone.1`, [x](gone.md)\n"
+        problems, _ = s.check_pages(
+            pages, GRAMMAR, "", self.folder, REQUIREMENTS, ROWS, FILES.__contains__
+        )
+        self.assertEqual(len(problems), 2, problems)
 
     def test_a_dead_link(self):
         """A link to a file that is not there, in a chapter and on the first page."""

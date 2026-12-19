@@ -10,7 +10,8 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      recommendation (user: "always give the panel thoughts", 2026-10-26).
    - **The languages a language feature is compared with** (user asked for functional languages among
      them, 2026-12-14). A study or a panel that weighs a feature of the language looks at these first, and at
-     others where the topic calls for them (such as SQL):
+     others where the topic calls for them (such as SQL). Every comparison shows at least Go and Python beside
+     the BASICs, also a short one in a reply (user, 2026-12-18):
      - Python, Go, Rust, C# and JavaScript or TypeScript, the set studies `48` and `64` used;
      - F#, Elixir and Clojure, three functional languages: F# typed, in the ML family, its values immutable
        unless declared `mutable`; Elixir dynamic, built on pattern matching; Clojure a Lisp whose

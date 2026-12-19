@@ -1,7 +1,8 @@
 # 67. A language specification for QB64Rust
 
-**Status:** open (user, 2026-12-17: "yes, write it up as a study with the sample chapter"). Written by Claude.
-Nothing here is decided; §9 holds the questions.
+**Status:** open (user, 2026-12-17: "yes, write it up as a study with the sample chapter"). Written by Claude. The
+specification itself is written, all 14 chapters (user, 2026-12-18: "finish the language specification"). The
+questions of §7 are all ruled, those on numbers in `studies\69`. Step 5 of §8 waits for the user.
 
 **Question:** what would it take to build a language specification for QB64Rust?
 
@@ -127,13 +128,13 @@ After them: **the library**, which points at the reference's pages for files, th
 **appendix A**, the collected grammar; **appendix B**, where the edition `qb64pe` differs; and **appendix C**, every
 implementation-defined behavior.
 
-`REF TYPE` (`studies\65`), which is built, gets its section in chapter 12. Its forms are in `grammar.md`.
+`REF TYPE` (`studies\archive\65`) has its section in chapter 12, 12.7.
 
 ## 6. The sample chapter
 
 The draft of chapter 7 that stood here moved to the specification, as `docs\specification\07-expressions.md`
 (OpenSpec change `language-specification`, 2026-12-17). There it has the parts of `01-notation.md`, a source and a
-test for each rule, and the open marks Q1 to Q10; Q11 belongs to chapter 9. The draft is in this file's history, at
+test for each rule, and the open marks Q1 to Q10; Q11 belongs to chapter 6. The draft is in this file's history, at
 commit `c072497a`. The design of §5 as built is in `docs\specification\01-notation.md` and in the change's
 `design.md`: the grammar is one file, `grammar.md`, which the chapters quote, and a section's parts are *Syntax*,
 *Semantics*, *Exceptions*, *Not fixed*, *Examples* and *Remarks*.
@@ -152,15 +153,15 @@ each is a question of what a modern BASIC should do. They were weighed by Kemeny
 
 | | Behavior today | What BASIC's principles say | Advice |
 |---|---|---|---|
-| Q1 | `PRINT +5` is an error, but `5 + +3` is 8 | Both standards allow a sign, `+` or `-`, at the start of a numeric expression | Allow a prefix `+` on numbers everywhere |
-| Q2 | `"a" + - -"b"` is `"ab"` | Clear errors (rule 5). It can only be a slip | An error: `-` needs a number |
+| Q1 | `PRINT +5` is an error, but `5 + +3` is 8 | Both standards allow a sign, `+` or `-`, at the start of a numeric expression | Ruled (user, 2026-12-18): a prefix `+` is allowed on a number everywhere, and is an error on a string |
+| Q2 | `"a" + - -"b"` is `"ab"` | Clear errors (rule 5). It can only be a slip | Ruled (user, 2026-12-18): an error, since `-` needs a number |
 | Q3 | `LONG` + `SINGLE` computes in `SINGLE`: 16777217 + 0 in a `SINGLE` prints 1.677722E+07 | "A number is a number is a number" (rule 7). The user should not have to know how many bits a `SINGLE` keeps | Compute in `DOUBLE` whenever one operand is `SINGLE` or `DOUBLE`. `SINGLE` is then a way to store a number, not to compute |
 | Q4 | Two floating-point types compare at the narrower one. `s = 2.1` is true for a `SINGLE`, but so is `d = 2.1` for a `DOUBLE` holding 2.10000001. A `SINGLE` can equal two `DOUBLE`s that differ | Rule 7 wants `s = 2.1` true. A false "equal" is a silent wrong answer | Go's rule: a written number takes the type of what it is compared with, and two variables compare in `DOUBLE` |
 | Q5 | An operation computes in one type and reports another: `i ^ .5` prints 1.414214 and `(i + 0) ^ .5` prints 1.414213562373095, with `i` an `INTEGER` holding 2 | Rule 7, and "in all cases where there is a choice between simplicity and efficiency, simplicity is chosen" | One type for both, the wide one: `_INTEGER64` for integers, and `DOUBLE` for `^` |
 | Q6 | `n + F` reads `n` before `F` runs, `s + G` reads `s` after `G` runs | The standards leave the order open. Rule 1, easy to learn, favors one rule for both | Read both before. Interpolated strings already do |
-| Q7 | `1 \ 0` raises error 11, `1 / 0` gives infinity. 1D+308 * 10 prints `INF` | Both standards make these exceptions, and ECMA-55 says all exceptions "shall be reported". ECMA-116 ends the program | Raise error 11 for `/` by 0. Error 6 for a fraction too large is wanted too, but Python gives infinity there, and the check has a cost: measure it first |
-| Q8 | 1D+30 in `\`, or stored in an integer, gives a wrong number with no error | As Q7 | Raise error 6 |
-| Q9 | `2 ^ 3 ^ 2` is 64, and in a `CONST` 512. `2147483647 * 2` is -2, and in a `CONST` 4294967294 | Both standards say that `A^B^C` is `(A^B)^C` | Group from the left in both, as BASIC does: the `CONST` is wrong. A lint for a chain without parentheses, since Python and JavaScript read it the other way. With Q5, the second one is 4294967294 in both |
+| Q7 | `1 \ 0` raises error 11, `1 / 0` gives infinity. 1D+308 * 10 prints `INF` | Both standards make these exceptions, and ECMA-55 says all exceptions "shall be reported". ECMA-116 ends the program | Ruled (user, 2026-12-18): `/` by 0 raises error 11; measure its cost. Still open: error 6 for a fraction too large is wanted too, but Python gives infinity there, and the check has a cost: measure it first |
+| Q8 | 1D+30 in `\`, or stored in an integer, gives a wrong number with no error. So does 3D+9 stored in a `LONG` | As Q7 | Ruled (user, 2026-12-18): error 6 whenever a floating-point value does not fit the integer type it goes into; measure its cost |
+| Q9 | `2 ^ 3 ^ 2` is 64, and in a `CONST` 512. `2147483647 * 2` is -2, and in a `CONST` 4294967294 | Both standards say that `A^B^C` is `(A^B)^C` | Ruled (user, 2026-12-18): group from the left in both, as BASIC does, since the `CONST` is wrong. A lint for a chain without parentheses, since Python and JavaScript read it the other way. With Q5, the second one is 4294967294 in both |
 | Q10 | Integers wrap with no error: 300 * 300 in an `INTEGER` is 24464, and 3000000000 in a `LONG` is -1294967296 | As Q7: overflow is an exception in both standards | Raise error 6, and give wrapping a form of its own for the line that needs it (rule 3) |
 | Q11 | A fraction stored in an integer is rounded with no word: `n = 7 / 2` gives 4 and `n = 5 / 2` gives 2 | Two lines disagree. LESSONS.md says to avoid silent conversions. Rules 1 and 7 say a beginner should not have to convert by hand | A lint first, which names `CLNG`, `INT` and `\`. An error only if the study of numbers finds that it does not get in a beginner's way |
 
@@ -220,12 +221,64 @@ Four designs say something that the table does not:
 - *Large integers with a fraction* (Q3). A `DOUBLE` holds whole numbers exactly up to 2^53. Beyond that Python loses
   digits too.
 
-Q3, Q4, Q5, Q10, Q11, the width in Q9 and the second half of Q7 are one design, how numbers work in `next`. They need
-a study of their own, with measurements. Q1, Q2, Q6, Q8, `/` by 0 in Q7 and the grouping of `^` in Q9 can be decided
-without it.
+Q3, Q4, Q5, Q10, Q11, Q17, Q18, Q28, the width in Q9 and the second half of Q7 are one design, how numbers work in
+`next`. The user ruled on them in `studies\69`, whose rules replace the advice here.
 
-**So the specification is also a review of the design.** One chapter of 14 gave eleven questions. The others will not
-all give as many, but this chapter suggests that the user's rulings, not the writing, set the pace.
+**So the specification is also a review of the design.** One chapter of 14 gave eleven questions, and the other
+chapters 27.
+
+### The questions of the other chapters
+
+Each behavior below was seen by running a small program in `next`, on 2026-12-18. Other languages were not compared
+for these. The last column is Claude's advice, or the user's ruling where it says so. A question stays marked open in
+the chapters until the compiler does what was ruled.
+
+**A wrong result, or lost data, with no word about it.** These come first.
+
+| | Behavior today | Advice |
+|---|---|---|
+| Q23 | `SELECT CASE` rounds a fraction to the selector's type. With an `INTEGER` of 2, `CASE 1.6` matches and `CASE IS > 1.6` does not | Ruled (user, 2026-12-18): compare as `=` and `>` do elsewhere |
+| Q33 | `a(9) = p`, a whole record, where `a` ends at 3: error 9 is raised, and `a(0)` is overwritten | Ruled (user, 2026-12-18): store nothing, as for every other type |
+| Q36 | A statement that raises an error still stores. After `x = ASC("")`, `x` is 0, and its old value is gone | Ruled (user, 2026-12-18): abandon the statement where the error is raised, so `x` keeps its value. Design it and measure its cost first |
+| Q25 | A `FOR` rounds its step to an integer counter's type. `STEP 1.6` counts by 2, and `STEP .5` never ends. The limit is rounded too: `FOR i = 1 TO 7 / 2` runs to 4 | Ruled (user, 2026-12-18): with an integer counter, a step that is or could be a fraction is a compile error, whose message names `\`. The limit is not rounded, so that loop stops at 3. A step of 0 raises error 5 |
+| Q32 | An `_UNSIGNED LONG` array may be passed for a `LONG` array, and 4000000000 is then read as -294967296 | Ruled (user, 2026-12-18): a compile error, since the types differ |
+| Q17 | A fraction stored in an `INTEGER` is made a `SINGLE` first. 2.5000001 gives 2 there and 3 in a `LONG` | Round the value itself, once |
+| Q28 | `&HFFFF` is -1, and `&HFFFF&` is 65535 | A number written in hexadecimal is the number written: 65535. The suffix still chooses a type |
+| Q18 | `IF .4` is true, and `IF .4 OR 0` is not, since `OR` rounds its operands | Part of the study of numbers. Until then, a lint for a fraction in `AND`, `OR` and `NOT` |
+| Q34 | In `a(F) = b(G)`, with records that hold a string, `F` and `G` are called once per part of the record. An index that differs at each call splits the record over two elements | Ruled (user, 2026-12-18), with Q6, Q21 and Q24: each part of a statement is evaluated once, from left to right, and the store comes last. So each index is evaluated once |
+
+**Two rules where one would do.**
+
+| | Behavior today | Advice |
+|---|---|---|
+| Q6 | It also holds for arguments: in `s(t$, F)`, `t$` is read after `F` runs, and a number before | Ruled (user, 2026-12-18), the rule of Q34: each operand and argument is read where it stands, from left to right. A `BYREF` argument still passes the variable |
+| Q21 | `a(F) = G` evaluates `F` first; `a(F).n = G`, with `n` a number, evaluates `G` first; a string member, `F` first | Ruled (user, 2026-12-18), the rule of Q34: the indexes first, then the value, always |
+| Q24 | `SELECT CASE v` reads the variable `v` again at each `CASE`. Any other selector is evaluated once | Ruled (user, 2026-12-18), the rule of Q34: evaluate it once |
+| Q26 | After the last pass of a `FOR EACH`, the variable of an enum holds the last member. That of a list holds what the body left in it, though the spec `language/collections` says that the two are alike | Ruled (user, 2026-12-18): `FOR EACH n AS LONG IN items` may declare its variable, known only in the loop, as a `FOR` can. A variable declared before the loop holds what the body left in it, for an enum too |
+| Q37 | After an error in a block's header, `RESUME NEXT` goes on after an `IF`, `WHILE` or `DO`, but into the body of a `FOR` and the tests of a `SELECT` | Ruled (user, 2026-12-18): after the whole block, always, also after an error in a `CASE` test, which today runs that `CASE`. Designed with Q36 |
+| Q35 | `DIM a(5)` makes a static array, `DIM a(2 + 3)` a dynamic one. `REDIM` of a static one compiles and then raises error 10, and so does a second run of a dynamic `DIM` | Ruled (user, 2026-12-18): two types, told apart by the declaration. `DIM a(5)` and `DIM a(n)` are fixed, `DIM a()` is resizable and has no elements yet. `REDIM` only resizes an array declared with `DIM a()`; any other is a compile error. A procedure that resizes the caller's array says so in its header (the spelling is open). Resizing while an element is passed `BYREF` raises an error. Needs a design |
+| Q13 | In a loop, `DIM n AS LONG` keeps the value of the last pass, and `DIM n AS LONG = 0` does not | Ruled (user, 2026-12-18): a `DIM` that runs gives a new variable, at its first value |
+
+**What a program cannot say, or may say by mistake.**
+
+| | Behavior today | Advice |
+|---|---|---|
+| Q12 | A `$IF` takes a misspelled name, parentheses and `DEFINED(A)` without a word, and all are false | Ruled (user, 2026-12-18): errors. `name = DEFINED` still asks whether a name is set |
+| Q14 | `DIM a, b AS LONG` makes `a` a `SINGLE`, and a FUNCTION with no type gives one. `DEFINT` and its kin change this by the first letter | Ruled (user, 2026-12-18): a declaration names its type, by `AS` or a suffix, or is a compile error whose message shows the fix. `DEFINT` and the rest leave `next`. A type taken from the value, `DIM n = 5`, stays a separate idea (`someday\language.md`) |
+| Q15 | A `DIM` in a block declares its variable for the rest of the procedure, also when the block never runs | Ruled (user, 2026-12-18): known in its block only, like a counter that its `FOR` declares. Two separate blocks may use one name. A name of the surrounding code stays an error in a block |
+| Q16 | `STATIC n AS LONG = 5` is an error | Ruled (user, 2026-12-18): allow it. The value is a constant, assigned once when the program starts |
+| Q19 | An enum value in `$"{h}"` is an error, though `PRINT h` writes its name | Ruled (user, 2026-12-18): write its name there too |
+| Q20 | `CONST n AS LONG = 3` is not supported, nor are `_ANDALSO` and `_ORELSE` in a `CONST` | Ruled (user, 2026-12-18): support them |
+| Q22 | `a(1), x = F` is an error. Only a variable or a record's member may be the first target | Ruled (user, 2026-12-18): allow it. `a(1), x` could be a call without parentheses, and `next` has none |
+| Q27 | `GOTO` may jump into a loop or an `IF`. Into a `FOR` whose header has not run, the limit is 0 | Ruled (user, 2026-12-18): a compile error. A jump out of a block stays |
+| Q29 | `DECLARE SUB` is read over, also when it names no procedure or wrong parameters | Ruled (user, 2026-12-18): a compile error in `next`, where nothing needs it. `DECLARE LIBRARY` stays |
+| Q30 | A SUB and a FUNCTION may have one name | Ruled (user, 2026-12-18): a compile error |
+| Q31 | The `TYPE` of a parameter stands above the procedure. Everywhere else it may stand below | Ruled (user, 2026-12-18): allow it below |
+| Q38 | `ON TIMER(1) Tick 3` passes an argument without parentheses, the one call that does | Ruled (user, 2026-12-18): `ON TIMER(1) Tick(3)` only, as every call. It compiles today too |
+
+**What a few of these cost.** Q36 and Q37 change how every statement that may raise an error is compiled, so their
+effect on speed and on the size of the C++ is to be measured first. Q35 needs a check only for resizable arrays.
+The others are small changes in `crates\sema` and the code generator.
 
 ## 8. The order of work, and what it costs
 
@@ -239,6 +292,8 @@ all give as many, but this chapter suggests that the user's rulings, not the wri
 | 6 | The appendixes, and publishing on the website | |
 
 Steps 2 and 3 are an OpenSpec change (`AGENTS.md` working rule 11): they add a tool and a kind of test.
+
+Steps 2, 3, 4 and 6 are done, but for publishing on the website. Step 5 and the rulings of step 1 are not.
 
 **Claude's time:** a rough guess is a few hours for all six steps. Writing is the small part. Most of it is reading the
 sources, about 80,000 words for the core, and running programs to check rules.
@@ -263,14 +318,27 @@ It cannot find a sentence that has become wrong.
 - *Teacher of beginners* (added because a specification can be mistaken for a manual): it must say on its first page
   that it is not for learning, and link to the tutorial.
 
-**Recommendation:** steps 1 and 2, then decide on the rest.
+**On Q12 to Q38** (2026-12-18):
+
+- *Compiler and languages engineer:* take the first table as one change, since each row is a wrong answer. Q35 with Q13,
+  and Q36 with Q37, need a design each.
+- *QB64 engineer:* none of these touches the edition `qb64pe`. Each is a difference to add to appendix B.
+- *Test engineer:* rule before the conformance programs are written. A program for an open rule would hold the
+  compiler to what may change.
+- *Rust engineer:* Q23, Q24, Q32, Q33 and Q34 are places where the checker or the generator copies an order of QB64pe's
+  C++. `next` can drop that.
+- *Pragmatic engineer:* Q12, Q29, Q30 and Q31 are errors or permissions at compile time, and can go in at any time.
+- *Teacher of beginners:* Q14 first. `DIM a, b AS LONG` surprises everyone once.
+
+**Recommendation:** rule on Q23, Q33, Q36, Q25, Q32 and Q14 first. Then write the conformance programs for the rules
+that are not open.
 
 **Questions for the user:**
 
 1. Is a specification wanted, for the edition `next`, in the form of §6? `someday\tools.md` says of a grammar: "Not a
    standalone specification: no one has asked for one" (2026-11-13, after the panel's view). A yes replaces that.
 2. Way B of §5: written by hand beside `openspec\specs\`, and ruling for `next` where they disagree?
-3. Which of Q1 to Q11 should change in `next`? Each yes is a change to the compiler, separate from the specification.
+3. Which of Q1 to Q38 should change in `next`? Each yes is a change to the compiler, separate from the specification.
 4. Should how numbers work in `next` (the list at the end of §7) get its own study, aimed at no silent wrong answers
    and one kind of number as far as the user can see?
 5. The parts of a section: ECMA-55's, in place of the FLS's?

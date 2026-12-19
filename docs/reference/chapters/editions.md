@@ -8,8 +8,8 @@ label an error. A new project gets `next`.
 The pages of this area: [OPTION](../entries/option.md), [$EXTENSIONS](../entries/meta-extensions.md),
 [$ENCODING](../entries/meta-encoding.md), [$STRINGS](../entries/meta-strings.md). The chapters [Fixes](fixes.md) and
 [Language extensions](extensions.md) say what the edition turns on. The
-[language specification](../../specification/README.md) describes the language of `next` on its own: its whole
-grammar, and numbered rules in the chapters written so far.
+[language specification](../../specification/README.md) describes the language of `next` on its own, as a grammar and
+numbered rules.
 
 ## Choosing an edition
 
