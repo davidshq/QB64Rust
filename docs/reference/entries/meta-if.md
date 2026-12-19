@@ -45,7 +45,7 @@ A name in a condition is a name set by `$LET`, or one of these names that are al
 | `_QB64PE_` | -1 |
 | `WASM` | -1 on the wasm target (`--target wasm`); not set on Windows, Linux and macOS, so false there |
 | `VERSION` | `4.7.0`, the version of QB64pe the compiler follows |
-<!-- src: compiler/pipeline "Preprocessor"; compiler/wasm-target "The target's name in a program"; verification\v16_m6_conditions; read: crates\syntax\src\pp.rs:396-427 -->
+<!-- src: compiler/pipeline "Preprocessor"; compiler/wasm-target "The target's name in a program"; verification\v16_m6_conditions; read: crates\syntax\src\pp.rs:407-438 -->
 
 A name alone is true when it is set to a value other than 0. A name that no `$LET` sets is false, and so is a
 number 0. Names and values are compared without regard to letter case: `S = HELLO` is true after
@@ -59,11 +59,16 @@ and `name = UNDEFINED` when none has. `VERSION` is compared as a version, one nu
 
 The comparisons are worked out first. Then `AND`, `OR` and `XOR` are worked out from left to right, with no
 order among them.
-<!-- src: read: crates\syntax\src\pp.rs:641-713; verification\v16_m6_conditions -->
+<!-- src: read: crates\syntax\src\pp.rs:719-791; verification\v16_m6_conditions -->
 
 There are no parentheses: `$IF (A = 1) THEN` is false even when `A` is 1. `DEFINED(A)` is false too. Write
 `A = 1` and `A = DEFINED`.
 <!-- src: verification\v16_m6_parens; verification\v16_m6_defined_func -->
+
+In the edition `next` parentheses are a compile error. So is a name that no `$LET` above the line sets, which may be
+misspelled, but in `name = DEFINED`, `name = UNDEFINED` and `name <> UNDEFINED`. `WASM` may always be named. Only the
+conditions that are evaluated are checked, so a `$IF LEVEL > 3` may stand inside `$IF LEVEL = DEFINED`.
+<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 
 The precompiler flags `_CONSOLE_`, `_EXPLICIT_`, `_EXPLICITARRAY_`, `_ASSERTS_`, `_DEBUG_` and `_SOCKETS_` may be
 named too. Each has the value the whole program gives it, on every line, also above the line that sets it.
@@ -115,12 +120,12 @@ QB64pe does on Linux.
 On macOS, which is Apple silicon only, `LINUX`, `MAC`, `MACOSX` and `_ARM_` are all -1. QB64pe sets these names
 from its own `_OS$`, which is `[MACOSX][LINUX][64BIT][ARM]` there, so a program's `$IF LINUX` branch is compiled on
 a Mac too. Test `MAC` first to give macOS a branch of its own.
-<!-- src: read: crates\syntax\src\pp.rs:396-427 -->
+<!-- src: read: crates\syntax\src\pp.rs:407-438 -->
 
 QB64pe has no wasm target and no `WASM` name. On the wasm target `WIN`, `WINDOWS` and `LINUX` are all 0, and
 `32BIT` is -1. So a program's `$IF LINUX` branch, which may declare a `.so` library, is not compiled there. The
 name is `WASM` and not `WEB`, because QBJS sets `WEB` for code that only QBJS compiles.
-<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:400-427 -->
+<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:411-438 -->
 
 ## Availability
 

@@ -189,12 +189,11 @@ END SUB
 
 ### Semantics
 
-- `error.event.1` (open: Q38) `ON TIMER(seconds)`, `ON TIMER(n, seconds)`, `ON KEY(k)` and `ON STRIG(b)` name the SUB that runs when
-  the event happens. The SUB has no parameter, or one of an integer type. The argument for it follows its name, without
-  parentheses.
-  <!-- open: Q38 -->
-  <!-- src: language/events "Timer handlers"; language/events "Key handlers"; language/events "Joystick-button handlers"; language/events "Rejected handler forms" -->
-  <!-- test: verification\v96_d1_event_subs; tests\corpus\slice\s134_events_timer; tests\frontend\events_errors -->
+- `error.event.1` `ON TIMER(seconds)`, `ON TIMER(n, seconds)`, `ON KEY(k)` and `ON STRIG(b)` name the SUB that runs when
+  the event happens. The SUB has no parameter, or one of an integer type. The argument for it follows its name in
+  parentheses, as in `ON TIMER(1) Tick(3)`.
+  <!-- src: language/events "Timer handlers"; language/events "Key handlers"; language/events "Joystick-button handlers"; language/events "Rejected handler forms"; compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: verification\v96_d1_event_subs; tests\corpus\slice\s134_events_timer; tests\frontend\events_errors; crates\driver\tests\it\editions.rs -->
 - `error.event.2` A label in place of the SUB, after `GOSUB`, is an error. So are the events `PEN`, `COM` and `UEVENT`.
   <!-- src: language/events "Event handlers where RETURNVALUE is on"; language/events "Events the old compiler does not have" -->
   <!-- test: tests\frontend\returnvalue_gosub_errors; tests\frontend\events_errors -->

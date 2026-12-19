@@ -279,6 +279,118 @@ fn an_unused_label_is_an_error_in_next() {
     assert_eq!(code, Some(0), "{out}");
 }
 
+/// The older forms that `next` leaves out (spec `compiler/editions`, "Forms the next edition leaves out"; user,
+/// 2026-12-18): each program with the errors it gets in `next`, all of them and no others. In the edition `qb64pe` none
+/// of them is given.
+#[test]
+fn next_leaves_older_forms_out() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p.bas");
+    let cases: &[(&str, &[&str])] = &[
+        // Conditions of `$IF`.
+        (
+            "$IF DEBUG THEN\nPRINT 1\n$END IF\n$IF MODE > 3 THEN\n$END IF\n",
+            &[
+                "1:1: error: `DEBUG` has no value here: give it one above with `$LET DEBUG = 0`, or ask `DEBUG = DEFINED`",
+                "4:1: error: `MODE` has no value here: give it one above with `$LET MODE = 0`, or ask `MODE = DEFINED`",
+            ],
+        ),
+        (
+            "$LET A = 1\n$IF (A = 1) THEN\n$END IF\n$IF DEFINED(A) THEN\n$END IF\n",
+            &[
+                "2:1: error: a `$IF` condition has no parentheses: put one `$IF` inside the other",
+                "4:1: error: a `$IF` condition has no calls: to ask whether a name has a value, write `A = DEFINED`",
+            ],
+        ),
+        (
+            "$IF A = UNDEFINED THEN\n$ELSEIF B THEN\n$END IF\n$IF A <> UNDEFINED THEN\n$ELSEIF B THEN\n$END IF\n",
+            &["5:1: error: `B` has no value here: give it one above with `$LET B = 0`, or ask `B = DEFINED`"],
+        ),
+        // Declarations without a type. One such name gives no error where it is used.
+        (
+            "DIM a, b AS LONG\nPRINT a; b\nREDIM c(5)\nDIM d%, e AS LONG\nREDIM f(2) AS LONG\nREDIM f(5)\nSub1(1)\n\
+             SUB Sub1 (n)\n    STATIC k\n    PRINT n; k\nEND SUB\n",
+            &[
+                "1:5: error: `a` has no type: write one after it with `AS`, such as `AS LONG`",
+                "3:7: error: `c` has no type: write one after it with `AS`, such as `AS LONG`",
+                "8:11: error: `n` has no type: write one after it with `AS`, such as `AS LONG`",
+                "9:12: error: `k` has no type: write one after it with `AS`, such as `AS LONG`",
+            ],
+        ),
+        (
+            "DEFINT A-Z\n_DEFINE B AS LONG\nPRINT F(1); G&\nFUNCTION F (n AS LONG)\n    F = n\nEND FUNCTION\n\
+             FUNCTION G&\n    G = 2\nEND FUNCTION\n",
+            &[
+                "1:1: error: `DEFINT` gives a type by the first letter: write each declaration's type with `AS` instead",
+                "2:1: error: `_DEFINE` gives a type by the first letter: write each declaration's type with `AS` instead",
+                "4:10: error: the FUNCTION `F` has no type: write `RETURNS` and the type of its result at the end of \
+                 the line",
+            ],
+        ),
+        // Jumps into a block: a loop, the other part of an `IF`, a `CASE`, in a procedure.
+        (
+            "DIM i AS LONG\nIF i = 0 THEN GOTO inside\nFOR i = 1 TO 3\ninside:\nNEXT\nIF i = 0 THEN\n    GOTO other\n\
+             ELSE\n    other:\nEND IF\nON i GOTO a, b\nSELECT CASE i\n    CASE 1\n        a:\nEND SELECT\nb:\n\
+             IF i = 5 THEN 10\nDO\n10 PRINT i\nLOOP UNTIL i > 0\nShow()\nSUB Show\n    GOTO in\n    WHILE 1 = 0\n\
+             \x20       in:\n    WEND\nEND SUB\n",
+            &[
+                "2:20: error: `GOTO inside` jumps into the `FOR` on line 3: a jump may only leave a block",
+                "7:10: error: `GOTO other` jumps into the `ELSE` on line 8: a jump may only leave a block",
+                "11:11: error: `GOTO a` jumps into the `CASE` on line 13: a jump may only leave a block",
+                "17:15: error: `GOTO 10` jumps into the `DO` on line 18: a jump may only leave a block",
+                "23:10: error: `GOTO in` jumps into the `WHILE` on line 24: a jump may only leave a block",
+            ],
+        ),
+        (
+            "DECLARE SUB Show ()\nDECLARE FUNCTION F& ()\nPRINT F\nFUNCTION F&\n    F = 1\nEND FUNCTION\n",
+            &[
+                "1:1: error: `DECLARE SUB` is not needed: a SUB or FUNCTION is known in the whole program, so leave the \
+                 line out",
+                "2:1: error: `DECLARE FUNCTION` is not needed: a SUB or FUNCTION is known in the whole program, so \
+                 leave the line out",
+            ],
+        ),
+        (
+            "Show()\nPRINT Show\nSUB Show\nEND SUB\nFUNCTION Show&\n    Show = 1\nEND FUNCTION\n",
+            &["5:10: error: `Show&` is the name of the SUB on line 3 already: a SUB and a FUNCTION cannot share one"],
+        ),
+        (
+            "ON TIMER(1) Tick 3\nON KEY(1) Tick(3)\nSUB Tick (k AS LONG)\n    PRINT k\nEND SUB\n",
+            &["1:18: error: the argument of a call stands in parentheses: write `Tick(3)`"],
+        ),
+    ];
+    for (program, errors) in cases {
+        write(&p, program);
+        let (_, out) = check(d.path(), &["--edition", "next"]);
+        for e in *errors {
+            assert!(
+                out.contains(&format!("p.bas:{e} (the edition `next`)\n")),
+                "{e}\n{program}{out}"
+            );
+        }
+        assert_eq!(out.matches(": error: ").count(), errors.len(), "{program}{out}");
+        let (_, out) = check(d.path(), &["--edition", "qb64pe"]);
+        assert!(!out.contains("(the edition `next`)"), "{program}{out}");
+    }
+    // Two SUBs of one name keep the error of every edition.
+    write(&p, "Show()\nSUB Show\nEND SUB\nSUB Show\nEND SUB\n");
+    let (_, out) = check(d.path(), &["--edition", "next"]);
+    assert!(out.contains("p.bas:4:5: error: name already in use: `Show`"), "{out}");
+    // The forms that stay: jumps out of blocks and back inside one, a guarded name, a name that only the branch not
+    // taken evaluates, `WASM`, a text compared with, and QB64pe's own file of `$COLOR`.
+    write(
+        &p,
+        "$COLOR:32\n$LET MODE = FAST\n$IF A = DEFINED THEN\n$IF A > 3 THEN\n$END IF\n$ELSEIF WASM OR MODE = SLOW THEN\n\
+         $ELSEIF _CONSOLE_ = 0 THEN\n$ELSEIF B THEN\n$END IF\n\
+         DIM i AS LONG, j AS LONG\nFOR i = 1 TO 3\n    FOR j = 1 TO 3\n        IF j = 2 THEN GOTO nexti\n\
+         \x20       IF i = 3 THEN GOTO done\n    NEXT\n    nexti:\nNEXT\ndone:\nCOLOR Red\nShow(2)\n\
+         SUB Show (n AS LONG)\n    SHARED i AS LONG\n    again:\n    IF n > 0 THEN\n        n = n - 1\n\
+         \x20       GOTO again\n    END IF\n    PRINT i\nEND SUB\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(0), "{out}");
+}
+
 /// `cities.Clear: armies.Clear` is a label and a statement, so the first list is not cleared. The error in `next`, and
 /// the warning elsewhere, say so (user, 2026-12-18).
 #[test]

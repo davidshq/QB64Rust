@@ -99,6 +99,13 @@ impl Checker<'_> {
                 return Err(self.unsupported(a.node().span(), msg));
             }
         } else if function {
+            if suffix.is_none() {
+                let shown = show_bytes(self.text(name_tok.span));
+                let msg = format!(
+                    "the FUNCTION `{shown}` has no type: write `RETURNS` and the type of its result at the end of the line"
+                );
+                self.old_form(name_tok.span, &msg);
+            }
             ProcKind::Function(suffix.unwrap_or_else(|| self.default_ty(&name)))
         } else if suffix.is_some() {
             // Measured: "Type symbols after a SUB name are invalid" (`verification\v42_x56`, `v55_x46`, `x50`).
@@ -129,6 +136,7 @@ impl Checker<'_> {
         // library procedure beside a program one (`proc_as`).
         let first = self.procs_by_name.get(&name).copied();
         if let Some(other) = first {
+            self.one_name(name_tok, function, other);
             let o = self.prog.proc(other);
             let other_kind = matches!(o.kind, ProcKind::Sub) != matches!(kind, ProcKind::Sub);
             if !other_kind
@@ -173,6 +181,28 @@ impl Checker<'_> {
         self.prog.symbols.mark_declaring(name_tok.span);
         self.prog.symbols.mark_declared(SymbolKind::Proc(id));
         Ok(id)
+    }
+
+    /// The error for a SUB or FUNCTION named at `t` where `other` has the name already, if one is a SUB and the other a
+    /// FUNCTION and the edition `next` takes no such pair (spec `compiler/editions`, "Forms the next edition leaves
+    /// out"). Two of one kind are the caller's error in every edition.
+    pub(super) fn one_name(&mut self, t: Tok, function: bool, other: ProcId) {
+        let o = self.prog.proc(other);
+        let (kind, line) = match o.kind {
+            ProcKind::Sub if function => ("SUB", o.line),
+            ProcKind::Function(_) if !function => ("FUNCTION", o.line),
+            ProcKind::Sub | ProcKind::Function(_) => return,
+        };
+        let at = if line > 0 {
+            format!(" on line {line}")
+        } else {
+            String::new()
+        };
+        let msg = format!(
+            "`{}` is the name of the {kind}{at} already: a SUB and a FUNCTION cannot share one",
+            show_bytes(self.text(t.span))
+        );
+        self.old_form(t.span, &msg);
     }
 
     /// Enters a procedure of this name and kind, with no parameters or statements yet, and its scope of
@@ -303,7 +333,7 @@ impl Checker<'_> {
                 // Measured (`verification\v24_x33`): a parameter typed `STRING * n` by `_DEFINE` is one written
                 // `AS STRING * n`: a `STRING` whose `LEN` is n.
                 (None, None) => {
-                    let default = self.default_ty(&name);
+                    let default = self.untyped(name_tok, &name);
                     if let Ty::FixedStr(n) = default {
                         (fixed, key_ty) = (Some(n), Some(default));
                         Ty::Str
@@ -463,7 +493,7 @@ impl Checker<'_> {
         let ty = match (suffix, as_clause) {
             (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
             (Some(t), None) => t,
-            (None, None) => self.default_ty(&name),
+            (None, None) => self.untyped(name_tok, &name),
             (None, Some(a)) if self.unsigned_string(a) => {
                 // A scalar parameter cannot be one (`verification\v21_x42`); an array of them was not measured.
                 let span = a.node().span();

@@ -44,3 +44,10 @@ How an item is built and removed:
   2. Measure what is left, then decide whether to replace the C++ streams in libqb (`gfs.cpp`, `text-output.cpp`,
      `logging.cpp`, `pe_symtab.cpp`). The C++ library's locale code, 312 KB, is the largest single piece, and
      streams use it. `unicode.h` and `font.cpp` include `<locale>` too.
+
+- **In the edition `next`, refuse the other jumps into a block too** (user, 2026-12-19: "add to todo"). A `GOTO` into
+  a loop, a part of an `IF` or a `CASE` is an error there, but `ON ERROR GOTO label`, `RESUME label` and `RUN label`
+  still reach such a label. Into a `FOR` whose header has not run, the limit and the step are then not set. Give the
+  same error for them: `find_jumps_into` in `crates/sema/src/check/flow.rs` finds the jumps. With it change
+  `flow.jump.4` and retire `flow.jump.10` in the specification, and edit the spec `compiler/editions` ("Forms the next
+  edition leaves out"), the pages of the three words, and `CHANGELOG.md`.

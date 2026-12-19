@@ -19,6 +19,6 @@ SUB ShowGame (n AS INTEGER)
 END SUB
 
 ' The number of the last game: one too many, since it counts from 0.
-FUNCTION LastGame
+FUNCTION LastGame RETURNS INTEGER
     LastGame = GAMES + 1
 END FUNCTION

@@ -47,6 +47,10 @@ The default type is the type of variables, arrays, `FOR` variables, parameters a
 suffix and no `AS`. It does not type a `CONST`, which takes the type of its value.
 <!-- src: language/default-types "What a default type gives its type to"; verification\v24_a_decls -->
 
+In the edition `next` these statements are compile errors, and every declaration names its type
+([Editions](../chapters/editions.md#forms-that-next-leaves-out)).
+<!-- src: compiler/editions "Forms the next edition leaves out" -->
+
 ## Errors
 
 These are compile errors:

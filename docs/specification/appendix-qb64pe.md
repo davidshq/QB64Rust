@@ -34,7 +34,13 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | Chapter | In `qb64pe` | In `next` | Rules |
 |---|---|---|---|
 | 2 | `ENUM`, `ENUMNAME`, `ENUMVALID`, `MODULE`, `EXPORT`, `IMPORT`, `REF`, `NEW` and `NOTHING` are names | They are reserved. `LIST` is a name, and is reserved in `qb64pe` | `source.name.3` |
+| 3 | A `$IF` condition with parentheses or a name without a value: false | An error | `meta.cond.6`, `meta.cond.8` |
+| 5 | A declaration without a type, and `DEFINT` and the like, which set its type by the first letter | Errors | `decl.var.4`, `decl.def.1`, `proc.def.4` |
 | 10 | A label that nothing names | An error | `flow.jump.9` |
+| 10 | A `GOTO` into a block | An error | `flow.jump.4` |
+| 11 | `DECLARE SUB` and `DECLARE FUNCTION` | Errors. Nothing needs them | `proc.decl.1` |
+| 11 | A SUB and a FUNCTION of one name | An error | `proc.def.3` |
+| 14 | `ON TIMER(1) Tick 3` | An error. The argument stands in parentheses | `error.event.1` |
 | 10 | `GOSUB`, `ON n GOSUB`, and `RETURN` to go back from one | Errors. A SUB takes their place | `flow.jump.6` |
 | 10 | `RUN` in a procedure | An error | `flow.end.3` |
 | 11 | `Greet "Ann"`, a call without parentheses | An error | `proc.call.1` |

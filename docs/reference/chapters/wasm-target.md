@@ -199,7 +199,7 @@ variable in place of the number 8.
 On this target `$IF WASM` and `$IF 32BIT` are true, and `$IF WIN`, `WINDOWS`, `LINUX`, `MAC`, `MACOSX` and
 `64BIT` false. On Windows and Linux `WASM` is not defined, so `$IF WASM` is false there. `_OS$` is
 `[WASM][32BIT]`.
-<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:400-427; libqb\internal\c\libqb.cpp -->
+<!-- src: compiler/wasm-target "The target's name in a program"; read: crates\syntax\src\pp.rs:411-438; libqb\internal\c\libqb.cpp -->
 
 ## How a program behaves
 

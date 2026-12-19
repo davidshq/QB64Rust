@@ -46,8 +46,8 @@ END FUNCTION
   the main program.
   <!-- src: language/modules "A module sees only its own names" -->
   <!-- test: tests\frontend\module_own_names_errors; verification\v84_b1_module_program -->
-- `module.file.4` A module starts with the default type `SINGLE` and with `OPTION BASE 0`, whatever the file that imports it
-  holds. Its own statements for these hold in the module only.
+- `module.file.4` A module starts with `OPTION BASE 0`, whatever the file that imports it holds. Its own `OPTION BASE`
+  holds in the module only.
   <!-- src: language/modules "A module starts with the defaults" -->
   <!-- test: verification\v84_d4_module_defaults -->
 - `module.file.5` A module has no `$INCLUDE` and no metacommand that sets something for the whole program. At its top level

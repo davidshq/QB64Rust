@@ -25,6 +25,10 @@ The rules are those of `DEFINT`: from the statement on in the file, a later stat
 the same letter, and a suffix or `AS` wins. A `_DEFINE` after `DEFINT A-Z` changes only its own letters.
 <!-- src: language/default-types "_DEFINE"; verification\v24_a_define -->
 
+In the edition `next` a `_DEFINE` is a compile error, and every declaration names its type
+([Editions](../chapters/editions.md#forms-that-next-leaves-out)).
+<!-- src: compiler/editions "Forms the next edition leaves out" -->
+
 With `STRING * n`, each such name is a fixed-length string: after `_DEFINE a AS STRING * 5`, `a1 = "abcdefgh"`
 holds `abcde`.
 <!-- src: language/default-types "_DEFINE"; verification\v24_a_define; tests\reference\examples\_define_1 -->

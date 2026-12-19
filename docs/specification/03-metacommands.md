@@ -82,22 +82,22 @@ $END IF
   then `AND`, `OR` and `XOR` from left to right, with no order among the three. There is no `NOT`.
   <!-- src: crates\syntax\src\pp.rs -->
   <!-- test: verification\v16_m6_conditions; verification\v16_m6_not -->
-- `meta.cond.6` (open: Q12) A condition has no parentheses and no calls. They are not reported: `(A = 1)` and `DEFINED(A)` are
-  read as words that name nothing, and are false.
-  <!-- open: Q12 -->
-  <!-- src: crates\syntax\src\pp.rs -->
-  <!-- test: verification\v16_m6_parens; verification\v16_m6_defined_func -->
+- `meta.cond.6` A condition has no parentheses and no calls: `(A = 1)` and `DEFINED(A)` are errors.
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
 - `meta.cond.7` `$LET name = value` gives a name its value from that line on, in the order of the lines, across included
   files. The value is one number or one word. A later `$LET` of the name replaces it. Names and values are compared
   without regard to the case of letters.
   <!-- src: compiler/pipeline "Preprocessor"; crates\syntax\src\pp.rs -->
   <!-- test: verification\v16_m6_let_forms; verification\v16_m6_let_two_words; verification\v16_m7_let_reaches_main -->
-- `meta.cond.8` (open: Q12) A name that stands alone is true when its value is not 0. A name that has no value is false, and no
-  error.
-  <!-- open: Q12 -->
-  <!-- src: crates\syntax\src\pp.rs -->
-  <!-- test: verification\v16_m6_conditions -->
+- `meta.cond.8` A name that stands alone is true when its value is not 0. A name that has no value is an error, alone and
+  on the left of a comparison. A condition that is not evaluated gives no such error: one in a branch that is
+  skipped, or of an `$ELSEIF` after the branch that is taken. `WASM` is no error, and is false, where it has no
+  value.
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: verification\v16_m6_conditions; crates\driver\tests\it\editions.rs -->
 - `meta.cond.9` `name = DEFINED` is true when a `$LET` gave the name a value, and `name = UNDEFINED` when none did.
+  `name <> UNDEFINED` is the same as `name = DEFINED`.
   <!-- src: crates\syntax\src\pp.rs -->
   <!-- test: verification\v16_m6_conditions -->
 - `meta.cond.10` These names have a value from the start, -1 where the table says so and otherwise 0. A `$LET` does not

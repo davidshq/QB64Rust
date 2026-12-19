@@ -73,7 +73,7 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `expr.form.3`, in [07-expressions.md](07-expressions.md): An implementation may limit how deep an expression nests. QB64Rust's limit is 1,000 levels. A chain such as `a + b + c` nests one level for each operator.
 - `expr.val.11`, in [07-expressions.md](07-expressions.md): Where `expr.type.2` rounds a floating-point operand that is beyond the range of `_INTEGER64`, the result is implementation-defined. On x86-64 Windows, with `d` at 1D+30, `d \ 1` gives -9223372036854775808 and `d AND 1` gives 0. No error is raised.
 - `expr.val.12`, in [07-expressions.md](07-expressions.md): The text that `PRINT` writes for infinity and NaN is implementation-defined.
-- `flow.jump.8`, in [10-control-flow.md](10-control-flow.md): A jump into a `FOR` whose header has not run leaves the limit and the step at what an earlier run of that loop set. Without one, the result is implementation-defined.
+- `flow.jump.10`, in [10-control-flow.md](10-control-flow.md): Other statements than `GOTO` may go on at a label in a block: `ON ERROR GOTO`, `RESUME label` and `RUN label`. Where the block is a `FOR` whose header has not run, its limit and its step are then implementation-defined.
 - `flow.end.5`, in [10-control-flow.md](10-control-flow.md): How much of `n` an exit code keeps is implementation-defined: 32 bits on Windows, 8 on Linux and macOS.
 - `proc.def.8`, in [11-procedures.md](11-procedures.md): How deep calls may nest is implementation-defined. When the stack is full, the program ends with the message "Out of stack space".
 - `proc.decl.5`, in [11-procedures.md](11-procedures.md): What a C function does is undefined here. Where a library's file is looked for is implementation-defined; the reference's page [`DECLARE LIBRARY`](../reference/entries/declare-library.md) says where.
@@ -103,12 +103,7 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `conv.num.3` (open: Q10), in [06-conversions.md](06-conversions.md)
 - `expr.val.1` (open: Q10), in [07-expressions.md](07-expressions.md)
 - `conv.num.1` (open: Q11), in [06-conversions.md](06-conversions.md)
-- `meta.cond.6` (open: Q12), in [03-metacommands.md](03-metacommands.md)
-- `meta.cond.8` (open: Q12), in [03-metacommands.md](03-metacommands.md)
 - `decl.var.7` (open: Q13), in [05-declarations.md](05-declarations.md)
-- `decl.def.1` (open: Q14), in [05-declarations.md](05-declarations.md)
-- `decl.var.4` (open: Q14), in [05-declarations.md](05-declarations.md)
-- `proc.def.4` (open: Q14), in [11-procedures.md](11-procedures.md)
 - `decl.scope.1` (open: Q15), in [05-declarations.md](05-declarations.md)
 - `decl.var.6` (open: Q16), in [05-declarations.md](05-declarations.md)
 - `conv.num.2` (open: Q17), in [06-conversions.md](06-conversions.md)
@@ -123,11 +118,7 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `flow.for.3` (open: Q25), in [10-control-flow.md](10-control-flow.md)
 - `flow.for.7` (open: Q25), in [10-control-flow.md](10-control-flow.md)
 - `flow.each.4` (open: Q26), in [10-control-flow.md](10-control-flow.md)
-- `flow.jump.4` (open: Q27), in [10-control-flow.md](10-control-flow.md)
-- `flow.jump.8` (open: Q27), in [10-control-flow.md](10-control-flow.md)
 - `type.lit.3` (open: Q28), in [04-types.md](04-types.md)
-- `proc.decl.1` (open: Q29), in [11-procedures.md](11-procedures.md)
-- `proc.def.3` (open: Q30), in [11-procedures.md](11-procedures.md)
 - `proc.param.3` (open: Q31), in [11-procedures.md](11-procedures.md)
 - `proc.copy.5` (open: Q32), in [11-procedures.md](11-procedures.md)
 - `array.part.8` (open: Q33), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
@@ -139,5 +130,4 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `error.stmt.1` (open: Q36), in [14-run-time-errors.md](14-run-time-errors.md)
 - `error.stmt.2` (open: Q36), in [14-run-time-errors.md](14-run-time-errors.md)
 - `error.resume.6` (open: Q37), in [14-run-time-errors.md](14-run-time-errors.md)
-- `error.event.1` (open: Q38), in [14-run-time-errors.md](14-run-time-errors.md)
 <!-- end generated -->

@@ -60,6 +60,55 @@ and no option SHALL turn it off.
   `DIM s AS STRING: s = "é": PRINT LEN(s)`
 - **THEN** the program prints ` 2`
 
+### Requirement: Forms the next edition leaves out
+In the edition `next`, each of these SHALL be a compile error at the form, in every file of the program, whose
+message ends with ``(the edition `next`)``. No key of the settings file and no option SHALL turn them off. QB64pe's own
+files that the compiler adds to a program SHALL NOT be held to them.
+
+- A compiled `$IF` or `$ELSEIF` condition with a parenthesis, or with a name that has no value there. A name in
+  `name = DEFINED`, `name = UNDEFINED` and `name <> UNDEFINED`, the word after a comparison, and `WASM` SHALL need
+  no value.
+- A variable, array, parameter or FUNCTION declared without a type: with neither an `AS` clause (`RETURNS` for a
+  FUNCTION) nor a suffix on its name. `REDIM` and `COMMON` of a name that a declaration above typed with `AS`
+  SHALL be accepted.
+- `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR` and `_DEFINE`.
+- A `GOTO`, an `ON … GOTO` or a line number after `THEN` or `ELSE` whose target stands in a block that the jump is not
+  in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted.
+- `DECLARE SUB` and `DECLARE FUNCTION`. `DECLARE LIBRARY` SHALL be accepted.
+- A SUB and a FUNCTION of one name, a library's procedures among them.
+- The argument of an event's SUB without parentheses, `ON TIMER(1) Tick 3`.
+
+After such an error the check SHALL go on as if the form were accepted, so that one line gives no errors further
+down.
+
+#### Scenario: A name with no value in $IF
+- **WHEN** `p.bas` holds `$IF DEBUG THEN` with no `$LET DEBUG` above it
+- **THEN** the compile fails at that line, and the error says to write `$LET DEBUG = 0` or `DEBUG = DEFINED`
+
+#### Scenario: A guarded name
+- **WHEN** a `$IF LEVEL = DEFINED THEN` with no `$LET LEVEL` above it holds a `$IF LEVEL > 3 THEN`
+- **THEN** the program compiles
+
+#### Scenario: One type for two names
+- **WHEN** a line is `DIM a, b AS LONG`
+- **THEN** the compile fails at `a` only
+
+#### Scenario: A jump into a loop
+- **WHEN** a `GOTO inside` stands above a `FOR` whose body holds the label `inside`
+- **THEN** the compile fails at `inside` with an error that names the `FOR` and its line
+
+#### Scenario: A jump out of a loop
+- **WHEN** a `GOTO done` stands in a `FOR` and the label `done` below its `NEXT`
+- **THEN** the program compiles
+
+#### Scenario: A file of QB64pe's
+- **WHEN** a program of the edition `next` holds `$COLOR:32`, whose file QB64pe wrote
+- **THEN** it compiles
+
+#### Scenario: The edition qb64pe
+- **WHEN** a program with each of these forms is built in the edition `qb64pe`
+- **THEN** none of these errors is given
+
 ### Requirement: The qb64pe edition
 `edition = "qb64pe"` SHALL set every fix off, every extension off, the encoding code page 437 and declared
 variables off, and an unused label SHALL stay a lint warning. A program built so SHALL compile to the same C++ as with no settings file.
@@ -126,7 +175,7 @@ exit with status 0.
 #### Scenario: The list
 - **WHEN** `qb64rust --list-editions` runs
 - **THEN** it prints two lines, beginning `next` and `qb64pe`, and the `next` line names the fixes, `QB64RUST`,
-  UTF-8 source, UTF-8 strings, declared variables and no unused labels
+  UTF-8 source, UTF-8 strings, declared variables, a type for every declaration and no unused labels
 
 ### Requirement: The language server uses the edition
 The language server SHALL check a document with the defaults of its project's edition, the same as a build of

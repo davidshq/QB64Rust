@@ -27,7 +27,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 ## Next
 
 - **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
-  2026-12-18). All of Q1 to Q38 are ruled, and none is built.
+  2026-12-18). All of Q1 to Q38 are ruled. The compile errors of Q12, Q14, Q27, Q29, Q30 and Q38 are built (spec
+  `compiler/editions`, "Forms the next edition leaves out"). Next are the forms to allow: Q16, Q19, Q20, Q22 and Q31.
   `docs\specification\` holds all 14 chapters, the grammar and the appendixes. An open rule describes what the
   compiler does today. Conformance programs (`studies\67` §8 step 5) wait for the user's word.
 - **Shared records (`REF TYPE`) are built**: the extension `REFTYPES` of the edition `next`, archived OpenSpec

@@ -38,6 +38,8 @@ pub struct ParsedProgram {
     pub flags: PpFlags,
     /// A named label that nothing uses is an error (the edition `next`; [`Strict`]).
     pub used_labels: bool,
+    /// The older forms that the edition `next` leaves out are errors ([`Strict`]).
+    pub no_old_forms: bool,
     /// (tree, offset of the metacommand token) of each `$IF` and `$ELSEIF` that names a flag where the old
     /// compiler's two passes see different values of it; `sema` marks them "not supported yet".
     pub passes_disagree: HashSet<(TreeId, u32)>,
@@ -467,6 +469,7 @@ fn parse_round(
             includes: inc.includes,
             flags,
             used_labels: false,
+            no_old_forms: false,
             passes_disagree: inc.passes_disagree,
             cross_open: inc.cross_open,
             after_last_line,
@@ -542,7 +545,7 @@ pub fn parse_settled_strict(
             map,
             main,
             loader,
-            flags.on(platform),
+            flags.on(platform).strict_conditions(strict.no_old_forms),
             &mut auto,
             &mut color_file,
             &mut after_main_file,
@@ -552,6 +555,7 @@ pub fn parse_settled_strict(
         Ok((mut program, flags)) => {
             program.flags = flags.on(platform);
             program.used_labels = strict.used_labels;
+            program.no_old_forms = strict.no_old_forms;
             program
         }
         Err(mut program) => {

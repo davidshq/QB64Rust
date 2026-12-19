@@ -23,7 +23,7 @@ SUB SayHello (who AS STRING)
 END SUB
 
 ' Gives a number doubled.
-FUNCTION Twice (n AS INTEGER)
+FUNCTION Twice% (n AS INTEGER)
     Twice = n * 2
 END FUNCTION
 ```
@@ -44,8 +44,9 @@ Press any key to continue
 it. The second call runs the same lines again with `"Ada"`.
 
 [`FUNCTION`](../../reference/entries/function.md) is the same, but it gives back a value, as `LEN` and `UCASE$`
-do. Inside, assigning to the function's own name sets the value it gives: `Twice = n * 2`. A function that gives
-a string has a name ending in `$`, as `INKEY$` does.
+do. Inside, assigning to the function's own name sets the value it gives: `Twice = n * 2`. The `%` at the end of
+`Twice%` says that the value is an `INTEGER`. A function that gives a string has a name ending in `$`, as `INKEY$`
+does. The call may leave the `%` out.
 
 The `SUB`s and `FUNCTION`s go after the main program and its `DATA` lines. The program starts at the top, as
 always, and a `SUB` runs only when it is called.
@@ -87,7 +88,7 @@ CASE KEY_UP
 `MovePlayer` asks `CanWalk` whether the tile there can be walked on, and moves only if it can:
 
 ```qb64
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk% (r AS INTEGER, c AS INTEGER)
     CanWalk = tile(r, c) <> "#"
 END FUNCTION
 ```
@@ -222,7 +223,7 @@ FUNCTION WaitForKey$
 END FUNCTION
 
 ' True when the player may walk onto the tile at row r, column c.
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk% (r AS INTEGER, c AS INTEGER)
     CanWalk = tile(r, c) <> "#"
 END FUNCTION
 
@@ -241,7 +242,7 @@ The program runs in a window. The test compares the screen it leaves with QB64pe
 ## Try it yourself
 
 - Write a `SUB DrawStatus` that prints the line at the bottom of the window, and call it from `DrawMap`.
-- Add a `FUNCTION IsGem (r AS INTEGER, c AS INTEGER)` that is true when the tile is a gem.
+- Add a `FUNCTION IsGem% (r AS INTEGER, c AS INTEGER)` that is true when the tile is a gem.
 - Make the gems bigger. How many lines did you change?
 
 ## New words

@@ -29,7 +29,7 @@ Bound            = Expression [ "TO" Expression ] .
 DIM count AS LONG, title AS STRING
 DIM AS DOUBLE x, y
 DIM total AS LONG = 10, twice AS LONG = total * 2
-DIM a, b AS LONG    ' only b is a LONG: a is a SINGLE
+DIM a%, b AS LONG
 ```
 
 ### Semantics
@@ -46,11 +46,11 @@ DIM a, b AS LONG    ' only b is a LONG: a is a SINGLE
   after `DIM AS type` takes no suffix.
   <!-- src: language/arrays-and-types "DIM AS type lists"; crates\sema\src\check\mod.rs -->
   <!-- test: tests\frontend\dim_suffix; tests\frontend\dim_as_list_errors -->
-- `decl.var.4` (open: Q14) A name with neither `AS` nor a suffix has the default type of its first letter. That is `SINGLE`, unless a
-  statement of section 5.4 says otherwise.
-  <!-- open: Q14 -->
-  <!-- src: language/default-types "Default type by first letter"; language/default-types "What a default type gives its type to" -->
-  <!-- test: tests\frontend\deftype_typed; tests\corpus\slice\s50_deftype -->
+- `decl.var.4` A declared name has a type, from `AS` or from its suffix. A name with neither is an error: in
+  `DIM a, b AS LONG` the name `a` is. This holds for `DIM`, `REDIM`, `STATIC`, `SHARED`, `COMMON` and a parameter.
+  Exception: `REDIM` and `COMMON` of a name that a declaration above gave a type with `AS` need none.
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
 - `decl.var.5` A variable with a value, `DIM name AS type = value`, is declared and then assigned the value, as chapter 9
   assigns it. The items of one `DIM` are declared and assigned from left to right, so a value may use the items
   before it.
@@ -78,8 +78,8 @@ When an array's elements are made, and what a second run of its `DIM` does, is i
 ### Semantics
 
 - `decl.name.1` Names with different type suffixes are different variables: `x$`, `x%` and `x&` are three. A name
-  without a suffix is the variable declared with `AS`, or else the one of its default type. After `DIM x AS LONG`,
-  `x` and `x&` are one variable.
+  without a suffix is the variable declared with `AS`, or else the `SINGLE` one, `x!`. After `DIM x AS LONG`, `x` and
+  `x&` are one variable. After `DIM x%` alone, `x` is not declared.
   <!-- src: language/default-types "Default types apply from the statement on"; crates\sema\src\check\mod.rs -->
   <!-- test: verification\v17_f_explicit_suffix; tests\frontend\names_arrays_typed -->
 - `decl.name.2` A variable and an array may have one name. `a` is then the variable, and `a(1)` an element.
@@ -150,8 +150,7 @@ END SUB
   <!-- src: language/procedures "Procedure scopes"; language/arrays-and-types "COMMON" -->
   <!-- test: tests\corpus\slice\s58_common; tests\frontend\common_errors; tests\frontend\proc_scopes -->
 - `decl.scope.6` `SHARED name AS type` in a procedure shares that variable of the main module with this procedure alone.
-  The main module declares it above the procedure, with the same type. Without `AS` or a suffix the name has its
-  default type, as in a `DIM`.
+  The main module declares it above the procedure, with the same type.
   <!-- src: language/procedures "Procedure scopes" -->
   <!-- test: tests\frontend\explicit_declared; verification\v17_f_explicit_shared_other_type -->
 - `decl.scope.7` A procedure may declare a variable with the name of a shared one. The name is then its own variable.
@@ -181,20 +180,10 @@ option_token     = <any token but a line end, : or ELSE> .
 
 ### Semantics
 
-- `decl.def.1` (open: Q14) `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL` and `DEFSTR` set the default type of the names that start with the
-  letters given to `INTEGER`, `LONG`, `SINGLE`, `DOUBLE` and `STRING`. `_DEFINE letters AS type` sets any numeric type, `STRING`
-  or `STRING * n`.
-  <!-- open: Q14 -->
-  <!-- src: language/default-types "Default type by first letter"; language/default-types "_DEFINE" -->
-  <!-- test: tests\corpus\slice\s50_deftype; verification\v24_a_define -->
-- `decl.def.2` Such a statement holds for every line below it in the file, through procedures, whether or not it runs. A
-  later one for the same letter replaces it. It does not change a variable declared above it.
-  <!-- src: language/default-types "Default types apply from the statement on" -->
-  <!-- test: verification\v24_a_position; tests\corpus\slice\s50_deftype_procs -->
-- `decl.def.3` A letter's range may be written backwards. `_` is a letter for names that start with it, and comes after
-  Z.
-  <!-- src: language/default-types "Default type by first letter" -->
-  <!-- test: verification\v24_a_letters; verification\v24_a_underscore -->
+- `decl.def.1` `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR` and `_DEFINE` are errors: a declaration names its type
+  (`decl.var.4`).
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
 - `decl.def.4` `OPTION BASE 1` makes 1 the lower bound of the arrays declared below it whose bounds name none, and
   `OPTION BASE 0` makes it 0 again (chapter 12).
   <!-- src: language/arrays-and-types "OPTION BASE" -->

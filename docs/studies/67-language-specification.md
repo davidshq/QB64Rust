@@ -263,18 +263,18 @@ the chapters until the compiler does what was ruled.
 
 | | Behavior today | Advice |
 |---|---|---|
-| Q12 | A `$IF` takes a misspelled name, parentheses and `DEFINED(A)` without a word, and all are false | Ruled (user, 2026-12-18): errors. `name = DEFINED` still asks whether a name is set |
-| Q14 | `DIM a, b AS LONG` makes `a` a `SINGLE`, and a FUNCTION with no type gives one. `DEFINT` and its kin change this by the first letter | Ruled (user, 2026-12-18): a declaration names its type, by `AS` or a suffix, or is a compile error whose message shows the fix. `DEFINT` and the rest leave `next`. A type taken from the value, `DIM n = 5`, stays a separate idea (`someday\language.md`) |
+| Q12 | A `$IF` takes a misspelled name, parentheses and `DEFINED(A)` without a word, and all are false | Built. Ruled (user, 2026-12-18): errors. `name = DEFINED` still asks whether a name is set |
+| Q14 | `DIM a, b AS LONG` makes `a` a `SINGLE`, and a FUNCTION with no type gives one. `DEFINT` and its kin change this by the first letter | Built. Ruled (user, 2026-12-18): a declaration names its type, by `AS` or a suffix, or is a compile error whose message shows the fix. `DEFINT` and the rest leave `next`. A type taken from the value, `DIM n = 5`, stays a separate idea (`someday\language.md`) |
 | Q15 | A `DIM` in a block declares its variable for the rest of the procedure, also when the block never runs | Ruled (user, 2026-12-18): known in its block only, like a counter that its `FOR` declares. Two separate blocks may use one name. A name of the surrounding code stays an error in a block |
 | Q16 | `STATIC n AS LONG = 5` is an error | Ruled (user, 2026-12-18): allow it. The value is a constant, assigned once when the program starts |
 | Q19 | An enum value in `$"{h}"` is an error, though `PRINT h` writes its name | Ruled (user, 2026-12-18): write its name there too |
 | Q20 | `CONST n AS LONG = 3` is not supported, nor are `_ANDALSO` and `_ORELSE` in a `CONST` | Ruled (user, 2026-12-18): support them |
 | Q22 | `a(1), x = F` is an error. Only a variable or a record's member may be the first target | Ruled (user, 2026-12-18): allow it. `a(1), x` could be a call without parentheses, and `next` has none |
-| Q27 | `GOTO` may jump into a loop or an `IF`. Into a `FOR` whose header has not run, the limit is 0 | Ruled (user, 2026-12-18): a compile error. A jump out of a block stays |
-| Q29 | `DECLARE SUB` is read over, also when it names no procedure or wrong parameters | Ruled (user, 2026-12-18): a compile error in `next`, where nothing needs it. `DECLARE LIBRARY` stays |
-| Q30 | A SUB and a FUNCTION may have one name | Ruled (user, 2026-12-18): a compile error |
+| Q27 | `GOTO` may jump into a loop or an `IF`. Into a `FOR` whose header has not run, the limit is 0 | Built. Ruled (user, 2026-12-18): a compile error. A jump out of a block stays |
+| Q29 | `DECLARE SUB` is read over, also when it names no procedure or wrong parameters | Built. Ruled (user, 2026-12-18): a compile error in `next`, where nothing needs it. `DECLARE LIBRARY` stays |
+| Q30 | A SUB and a FUNCTION may have one name | Built. Ruled (user, 2026-12-18): a compile error |
 | Q31 | The `TYPE` of a parameter stands above the procedure. Everywhere else it may stand below | Ruled (user, 2026-12-18): allow it below |
-| Q38 | `ON TIMER(1) Tick 3` passes an argument without parentheses, the one call that does | Ruled (user, 2026-12-18): `ON TIMER(1) Tick(3)` only, as every call. It compiles today too |
+| Q38 | `ON TIMER(1) Tick 3` passes an argument without parentheses, the one call that does | Built. Ruled (user, 2026-12-18): `ON TIMER(1) Tick(3)` only, as every call. It compiles today too |
 
 **What a few of these cost.** Q36 and Q37 change how every statement that may raise an error is compiled, so their
 effect on speed and on the size of the C++ is to be measured first. Q35 needs a check only for resizable arrays.

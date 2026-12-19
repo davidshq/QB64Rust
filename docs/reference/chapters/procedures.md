@@ -22,7 +22,8 @@ after the parameter list is an error.
 <!-- src: language/collections "A FUNCTION's result written with RETURNS"; verification\v85_f1_function_results -->
 
 `DECLARE SUB` and `DECLARE FUNCTION` lines are accepted and change nothing; calls are checked against the definition.
-<!-- src: language/procedures "DECLARE lines" -->
+In the edition `next` they are compile errors.
+<!-- src: language/procedures "DECLARE lines"; compiler/editions "Forms the next edition leaves out" -->
 
 ## Calls with parentheses
 

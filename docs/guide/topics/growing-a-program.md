@@ -49,7 +49,7 @@ SUB Show (player AS STRING, count AS INTEGER)
 END SUB
 
 ' The moves for each gem found.
-FUNCTION PerGem (count AS INTEGER, gems AS INTEGER)
+FUNCTION PerGem (count AS INTEGER, gems AS INTEGER) RETURNS SINGLE
     PerGem = count / gems
 END FUNCTION
 ```
@@ -341,7 +341,7 @@ LOOP UNTIL k = "N"
 SYSTEM
 
 ' Plays one maze. Gives true when the player leaves by the door, and false when they give up with Esc.
-FUNCTION PlayMaze
+FUNCTION PlayMaze RETURNS INTEGER
     DIM k AS STRING
     DIM y AS INTEGER
     y = Maze.ROWS * Draw.TILE + 8
@@ -539,7 +539,7 @@ LOOP UNTIL k = "N"
 SYSTEM
 
 ' Plays one maze. Gives true when the player leaves by the door, and false when they give up with Esc.
-FUNCTION PlayMaze
+FUNCTION PlayMaze RETURNS INTEGER
     DIM k AS STRING
     DIM y AS INTEGER
     y = Maze.ROWS * Draw.TILE + 8
@@ -618,7 +618,7 @@ FUNCTION WaitForKey$
 END FUNCTION
 
 ' True when the player may walk onto the tile at row r, column c: not a wall, and not the door while it is shut.
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk (r AS INTEGER, c AS INTEGER) RETURNS INTEGER
     SELECT CASE tile(r, c)
         CASE "#"
             CanWalk = 0
@@ -718,7 +718,7 @@ FUNCTION TileAt$ (r AS INTEGER, c AS INTEGER)
 END FUNCTION
 
 ' True when the player may walk onto the tile at row r, column c: not a wall, and not the door while it is shut.
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk (r AS INTEGER, c AS INTEGER) RETURNS INTEGER
     SELECT CASE tile(r, c)
         CASE "#"
             CanWalk = 0

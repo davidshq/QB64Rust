@@ -30,6 +30,6 @@ SUB Show (player AS STRING, count AS INTEGER)
 END SUB
 
 ' The moves for each gem found.
-FUNCTION PerGem (count AS INTEGER, gems AS INTEGER)
+FUNCTION PerGem (count AS INTEGER, gems AS INTEGER) RETURNS SINGLE
     PerGem = count / gems
 END FUNCTION

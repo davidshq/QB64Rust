@@ -22,6 +22,13 @@ are released together under one version number.
 - **A label that nothing uses is an error in the edition `next`.** **Breaking** there: take the label out.
   Outside `next` it stays the warning `unused-label`, shown with `-w`. Line numbers are free in both. No setting
   turns the error off.
+- **The edition `next` leaves out older forms.** **Breaking** there: each is a compile error whose message shows what
+  to write. A declaration names its type: `DIM a, b AS LONG` is refused at `a`, and so are a parameter and a FUNCTION
+  without one, `DEFINT` and the like, and `_DEFINE`. `DECLARE SUB` and `DECLARE FUNCTION` lines are left out of a
+  program, while `DECLARE LIBRARY` stays. A `GOTO` may leave a block but not go into one. A SUB and a FUNCTION
+  cannot share a name. `ON TIMER(1) Tick 3` is written `ON TIMER(1) Tick(3)`. A `$IF` takes no parentheses and no name
+  that no `$LET` sets, but `$IF DEBUG = DEFINED` still asks. No setting turns these off. The edition `qb64pe` is as
+  it was.
 - **A list operation read as a label is named as such.** `cities.Clear: armies.Clear` is the label
   `cities.Clear` and one statement, so `cities` keeps its items. The message, an error in `next` and a warning
   elsewhere, says to write `cities.Clear` on a line of its own.

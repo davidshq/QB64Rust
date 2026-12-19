@@ -17,7 +17,7 @@ use qb64rust_syntax::SyntaxKind::{
 };
 use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::{Node, Tok};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 impl<'a> Checker<'a> {
     /// Enters the labels of every body: the main module's (`top`, the walk's statements) first, then those of each
@@ -37,6 +37,84 @@ impl<'a> Checker<'a> {
             };
             for &(_, stmt) in found.iter().filter(|(body, _)| *body == Some(Some(id))) {
                 self.declare_label_stmt(stmt, Some(id));
+            }
+        }
+        if self.settings.no_old_forms {
+            self.find_jumps_into(top, skips);
+        }
+    }
+
+    /// Finds each `GOTO` and `ON … GOTO` whose target stands in a block that the jump is not in (spec
+    /// `compiler/editions`, "Forms the next edition leaves out"), for [`Self::jump_target`] to report. Each part of
+    /// an `IF` and each `CASE` is a block of its own.
+    fn find_jumps_into(&mut self, top: &[Node<'a>], skips: &Skips) {
+        let mut cur = Cursor::new(self.program, skips, top.iter().copied());
+        let mut places = Places::default();
+        self.find_places(&mut cur, skips, &mut places);
+        for (t, body, path) in places.jumps {
+            let name = if t.kind == Number {
+                line_label_name(self.text(t.span)).map(|(name, _)| name)
+            } else {
+                Some(self.word(t))
+            };
+            let Some(label) = name.and_then(|name| self.labels_by_name.get(&(body, name))) else {
+                continue;
+            };
+            let Some(target) = places.labels.get(label) else {
+                continue;
+            };
+            let entered = target.iter().enumerate().find(|&(i, b)| path.get(i) != Some(b));
+            if let Some(first) = entered.and_then(|(_, &block)| places.blocks[block]) {
+                self.jumps_into
+                    .insert(t.span, (self.word(first), self.line(first.span)));
+            }
+        }
+    }
+
+    /// The blocks, labels and jumps the walk `cur` gives, for [`Self::find_jumps_into`].
+    fn find_places(&self, cur: &mut Cursor<'a, '_>, skips: &Skips, at: &mut Places) {
+        let mut drop = None;
+        while let Some(event) = cur.next() {
+            if self.pp_drop_event(&mut drop, event, cur) {
+                continue;
+            }
+            match event {
+                Event::Open(n) => {
+                    if let Some(def) = ast::ProcDef::cast(n) {
+                        at.body = self.proc_of_def.get(&def.node().key()).copied();
+                        // A procedure is no block of its labels: a jump does not cross its edge.
+                        at.open.push(None);
+                    } else {
+                        at.enter(n);
+                    }
+                }
+                Event::Branch(n) => {
+                    at.open.pop();
+                    at.enter(n);
+                }
+                Event::Close(..) => {
+                    if at.open.pop() == Some(None) {
+                        at.body = None;
+                    }
+                }
+                Event::Stmt(n) => {
+                    if let Some(inner) = line_if_statements(n) {
+                        at.enter(n);
+                        let mut sub = Cursor::new(self.program, skips, inner);
+                        self.find_places(&mut sub, skips, at);
+                        at.open.pop();
+                    } else if let Some(&label) = self.label_of_def.get(&n.key()) {
+                        at.labels.insert(label, at.path());
+                    } else if let Some(s) = ast::GotoStmt::cast(n) {
+                        at.jump(s.target());
+                    } else if let Some(s) = ast::ImplicitGoto::cast(n) {
+                        at.jump(s.number());
+                    } else if let Some(s) = ast::OnJumpStmt::cast(n) {
+                        for t in s.targets() {
+                            at.jump(t);
+                        }
+                    }
+                }
             }
         }
     }
@@ -448,6 +526,11 @@ impl<'a> Checker<'a> {
 
     /// The target of `GOTO` (`goto`), `GOSUB` or `RETURN`: a label or line number of the current body.
     fn jump_target(&mut self, t: Tok, goto: bool) -> R<LabelId> {
+        if goto && let Some((word, line)) = self.jumps_into.get(&t.span) {
+            let shown = show_bytes(self.text(t.span));
+            let msg = format!("`GOTO {shown}` jumps into the `{word}` on line {line}: a jump may only leave a block");
+            self.old_form(t.span, &msg);
+        }
         self.label_for(t, self.cur, goto)
     }
 
@@ -722,6 +805,36 @@ impl<'a> Checker<'a> {
         let code = self.store(e, Ty::I32)?;
         self.push(node, StmtKind::Error(code));
         Ok(())
+    }
+}
+
+/// What [`Checker::find_places`] gathers: the blocks by number, each with its first word, and the numbers of the
+/// blocks that each label and each jump stands in, from the outermost.
+#[derive(Default)]
+struct Places {
+    blocks: Vec<Option<Tok>>,
+    /// The blocks open in the walk; `None` for a procedure.
+    open: Vec<Option<usize>>,
+    body: Option<ProcId>,
+    labels: HashMap<LabelId, Vec<usize>>,
+    jumps: Vec<(Tok, Option<ProcId>, Vec<usize>)>,
+}
+
+impl Places {
+    /// The block, or the part of one, that `n` starts.
+    fn enter(&mut self, n: Node) {
+        self.open.push(Some(self.blocks.len()));
+        self.blocks.push(n.first_token());
+    }
+
+    fn path(&self) -> Vec<usize> {
+        self.open.iter().copied().flatten().collect()
+    }
+
+    fn jump(&mut self, target: Option<Tok>) {
+        if let Some(t) = target {
+            self.jumps.push((t, self.body, self.path()));
+        }
     }
 }
 

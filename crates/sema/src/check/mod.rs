@@ -151,6 +151,7 @@ fn check_once(
         dim_shared_plain: HashMap::new(),
         labels_by_name: HashMap::new(),
         label_of_def: HashMap::new(),
+        jumps_into: HashMap::new(),
         jump_words: HashSet::new(),
         doubt_words: HashSet::new(),
         sub_call_lines: HashMap::new(),
@@ -244,6 +245,7 @@ fn check_once(
     // switches off and so is not in the trees (measured, `verification\v26_x54`, `x55`; design D7 of
     // `m2-console-screenhide`).
     c.settings.explicit = has(b"_EXPLICIT") || program.flags.explicit();
+    c.settings.no_old_forms = program.no_old_forms;
     // Measured likewise for arrays (`verification\v24_x256`, `x257`): either option, above or below the use.
     c.settings.explicit_array = c.settings.explicit || has(b"_EXPLICITARRAY") || program.flags.explicit_array();
     // The main file's statements, and the same with every include statement followed by what it includes (pass 1
@@ -843,6 +845,9 @@ struct Checker<'a> {
     /// The labels by body (`None`: the main module) and name, and the label of each `LabelDef` node (by its key).
     labels_by_name: HashMap<(Option<ProcId>, String), LabelId>,
     label_of_def: HashMap<(TreeId, u32), LabelId>,
+    /// The targets of `GOTO` and `ON … GOTO` that stand in a block the jump is not in, each with the first word of
+    /// that block and its line ([`Checker::find_jumps_into`]). Filled only where the edition `next` is on.
+    jumps_into: HashMap<Span, (String, u32)>,
     /// The words the jumps of the whole program name as their targets, in upper case ([`Self::collect_jump_words`]).
     jump_words: HashSet<String>,
     /// The words on lines the parser could not read: one of them may be a jump's target.
@@ -1064,6 +1069,8 @@ struct Settings {
     /// `OPTION _EXPLICIT` or `OPTION _EXPLICITARRAY` stands somewhere in the program: an array used without
     /// `DIM` is an error.
     explicit_array: bool,
+    /// The older forms that the edition `next` leaves out are errors ([`Checker::old_form`]).
+    no_old_forms: bool,
     /// Integer constant folding is on (off for tests only, [`check_with`]).
     fold: bool,
     /// The fixes the program is built with (spec `compiler/fixes`).
@@ -1088,6 +1095,7 @@ impl Settings {
             runtime_parts: std::collections::BTreeSet::new(),
             explicit: false,
             explicit_array: false,
+            no_old_forms: false,
             fold,
             fixes,
         }
@@ -1333,6 +1341,21 @@ impl Checker<'_> {
     /// The words of the type an `AS` clause names, each as [`Self::word`] gives it (`_UNSIGNED`, `INTEGER`).
     fn as_words(&self, a: ast::AsClause) -> Vec<String> {
         a.type_words().map(|t| self.word(t)).collect()
+    }
+
+    /// Whether the older forms that the edition `next` leaves out are errors at `span` (spec `compiler/editions`,
+    /// "Forms the next edition leaves out"): in every file of the program, but not in QB64pe's own files, which the
+    /// compiler adds.
+    fn no_old_forms(&self, span: Span) -> bool {
+        self.settings.no_old_forms && self.auto_file != Some(span.file) && self.color_file != Some(span.file)
+    }
+
+    /// Reports `msg` for an older form at `span`, where the edition `next` leaves it out. The check goes on as if the
+    /// form were there, so that one such line gives no errors further down.
+    fn old_form(&mut self, span: Span, msg: &str) {
+        if self.no_old_forms(span) {
+            let _ = self.error(span, format!("{msg} (the edition `next`)"));
+        }
     }
 
     /// Whether `span` lies in QB64pe's file included after the last line (design D7 of `m3-network-embed`).
@@ -1902,6 +1925,18 @@ impl Checker<'_> {
             self.exit(node)
         } else if ast::ContinueStmt::cast(node).is_some() {
             self.push(node, StmtKind::Continue);
+            Ok(())
+        } else if let Some(d) = ast::DeclareStmt::cast(node)
+            && self.no_old_forms(node.span())
+        {
+            let word = d
+                .header()
+                .and_then(|h| h.keyword())
+                .map_or_else(String::new, |k| self.word(k));
+            let msg = format!(
+                "`DECLARE {word}` is not needed: a SUB or FUNCTION is known in the whole program, so leave the line out"
+            );
+            self.old_form(first_token_span(node), &msg);
             Ok(())
         } else if let Some(d) = ast::DeclareStmt::cast(node) {
             // Ignored, as by the old compiler: calls are checked against the definition (measured). Its name is a

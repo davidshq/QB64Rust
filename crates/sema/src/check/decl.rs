@@ -629,6 +629,16 @@ impl Checker<'_> {
         self.at.defaults[letter_slot(name.as_bytes().first().copied().unwrap_or(b'_'))]
     }
 
+    /// The type of a declared name written without a suffix or an `AS` clause: the default one, with an error where
+    /// the edition `next` asks each declaration for its type (spec `compiler/editions`, "Forms the next edition
+    /// leaves out").
+    pub(super) fn untyped(&mut self, t: Tok, name: &str) -> Ty {
+        let shown = show_bytes(self.text(t.span));
+        let msg = format!("`{shown}` has no type: write one after it with `AS`, such as `AS LONG`");
+        self.old_form(t.span, &msg);
+        self.default_ty(name)
+    }
+
     /// `DEFINT a-z, x` (and `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR`) and `_DEFINE a-z, x AS type`: from this line
     /// of the file on, whether or not the statement runs, a name beginning with one of the letters and written
     /// without a suffix or `AS` clause has this type. Measured (`verification\v24_a_*`, `v24_x01`–`x37`): a range
@@ -637,7 +647,12 @@ impl Checker<'_> {
     pub(super) fn def_type(&mut self, stmt: ast::DefTypeStmt) -> R<()> {
         let span = stmt.node().span();
         let keyword = self.need(stmt.keyword(), span)?;
-        let ty = match self.word(keyword).as_str() {
+        let word = self.word(keyword);
+        self.old_form(
+            keyword.span,
+            &format!("`{word}` gives a type by the first letter: write each declaration's type with `AS` instead"),
+        );
+        let ty = match word.as_str() {
             "DEFINT" => Ty::I16,
             "DEFLNG" => Ty::I32,
             "DEFSNG" => Ty::F32,
@@ -755,6 +770,11 @@ impl Checker<'_> {
             }
         };
         (name, ty)
+    }
+
+    /// Whether a declaration with `AS` gave the plain name a type here, as a variable or as an array.
+    fn has_plain_type(&mut self, name: &str) -> bool {
+        self.scope().plain.contains_key(name) || self.array_plain_ty(name).is_some()
     }
 
     /// Whether a scalar variable of `name`, of any type, is visible here: one of the scope (a parameter, a local,
@@ -1008,7 +1028,11 @@ impl Checker<'_> {
                 None => match (suffix, as_clause) {
                     (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
-                    (None, None) => self.default_ty(&name),
+                    // `REDIM a(9)` and `COMMON a` of a name that a declaration above gave its type.
+                    (None, None) if !matches!(by, Declarer::Dim | Declarer::Static) && self.has_plain_type(&name) => {
+                        self.default_ty(&name)
+                    }
+                    (None, None) => self.untyped(name_tok, &name),
                     (None, Some(a)) => self.type_of(a)?,
                 },
             };
@@ -1496,7 +1520,7 @@ impl Checker<'_> {
                 None => match (suffix, as_clause) {
                     (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
-                    (None, None) => self.default_ty(&name),
+                    (None, None) => self.untyped(name_tok, &name),
                     (None, Some(a)) => self.type_of_at(a, AsPlace::Shared)?,
                 },
             };

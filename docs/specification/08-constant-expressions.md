@@ -103,7 +103,6 @@ The compiler warns about two `^` in a row in a `CONST`, since the same line give
 
 ### Remarks
 
-Default types (section 5.4) do not change a constant's type.
 
 A bound may hold a constant expression and is then fixed when compiling (chapter 12). The length of a `STRING * n`
 is one number or one constant (chapter 4). An enum member's value has no functions (chapter 5).

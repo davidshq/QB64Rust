@@ -1335,7 +1335,7 @@ impl Checker<'_> {
     }
 
     /// The type an array's plain (suffix-less) name was given by a declaration with `AS` that is visible here.
-    fn array_plain_ty(&mut self, name: &str) -> Option<Ty> {
+    pub(super) fn array_plain_ty(&mut self, name: &str) -> Option<Ty> {
         let own = self.scope().array_plain.get(name).copied();
         let shared = if self.cur.is_some() {
             self.dim_shared_array_plain.get(name).copied()

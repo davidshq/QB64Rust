@@ -19,6 +19,10 @@ definition, not against the `DECLARE`: a `DECLARE` that disagrees with the defin
 does not exist, is not an error.
 <!-- src: language/procedures "DECLARE lines"; tests\reference\examples\declare_1 -->
 
+In the edition `next` a `DECLARE SUB` or `DECLARE FUNCTION` line is a compile error: a procedure is known in the whole
+program without it ([Editions](../chapters/editions.md#forms-that-next-leaves-out)).
+<!-- src: compiler/editions "Forms the next edition leaves out" -->
+
 `AS ANY` may stand for a parameter's type, as in QuickBASIC programs: `DECLARE SUB inner (z AS ANY)`.
 <!-- src: language/procedures "DECLARE lines"; verification\v61_p1_type_chain -->
 

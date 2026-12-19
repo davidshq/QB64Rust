@@ -4,4 +4,6 @@ A rule's name is never given to another rule, also after the rule is removed (ch
 is removed, its name goes here, with the change that removed it. `tools\specification\specification.py --check`
 fails when a chapter uses a name of this list.
 
-No name is retired yet.
+- `decl.def.2` and `decl.def.3`, on how long and for which letters a `DEFINT` holds: `next` has no `DEFINT`
+  (`DECISIONS.md` 2026-12-18, Q14).
+- `flow.jump.8`, on a `GOTO` into a `FOR`: it is an error (`DECISIONS.md` 2026-12-18, Q27).

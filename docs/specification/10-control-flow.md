@@ -311,11 +311,11 @@ IF tries < 3 THEN GOTO retry
 - `flow.jump.3` `GOTO` goes on at a label or a line number of the same body. Any other target is an error.
   <!-- src: language/control-flow "GOTO" -->
   <!-- test: tests\corpus\slice\s16_goto_gosub; verification\v17_d_err_goto_main_from_sub -->
-- `flow.jump.4` (open: Q27) A `GOTO` may go into a block, out of it and from one block into another. A jump into a loop runs the rest
-  of its body, and then the loop's `NEXT`, `LOOP` or `WEND` as if the loop had started.
-  <!-- open: Q27 -->
-  <!-- src: language/control-flow "GOTO" -->
-  <!-- test: tests\frontend\labels_in_blocks; verification\v17_c_jumps -->
+- `flow.jump.4` A `GOTO`, an `ON n GOTO` and a line number after `THEN` or `ELSE` may leave a block, and a loop too. They may
+  not go into one that they do not stand in. The parts of an `IF` and the `CASE` parts of a `SELECT` are blocks of
+  their own here, so a jump from one part into another is an error.
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: crates\driver\tests\it\editions.rs; verification\v17_c_jumps -->
 - `flow.jump.5` `ON n GOTO a, b, …` goes on at the first label when `n` is 1, at the second when it is 2, and so on. `n`
   is rounded as `expr.val.4` says. When it is 0 or more than the number of labels, the next statement runs.
   <!-- src: language/control-flow "ON GOTO and ON GOSUB" -->
@@ -332,9 +332,9 @@ IF tries < 3 THEN GOTO retry
 
 ### Not fixed
 
-- `flow.jump.8` (open: Q27) A jump into a `FOR` whose header has not run leaves the limit and the step at what an earlier run of that
-  loop set. Without one, the result is implementation-defined.
-  <!-- open: Q27 -->
+- `flow.jump.10` Other statements than `GOTO` may go on at a label in a block: `ON ERROR GOTO`, `RESUME label` and
+  `RUN label`. Where the block is a `FOR` whose header has not run, its limit and its step are then
+  implementation-defined.
   <!-- src: crates\sema\src\check\flow.rs -->
   <!-- test: none -->
 

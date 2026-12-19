@@ -45,17 +45,14 @@ END FUNCTION
   as if the procedures were not there.
   <!-- src: language/procedures "Procedure definitions" -->
   <!-- test: tests\corpus\slice\s24_proc_names; tests\frontend\proc_lowering -->
-- `proc.def.3` (open: Q30) No two SUBs have one name, and no two FUNCTIONs. A SUB and a FUNCTION may: the name is then the SUB as a
-  statement, and the FUNCTION in an expression.
-  <!-- open: Q30 -->
-  <!-- src: language/procedures "Procedure definitions" -->
-  <!-- test: verification\v70_a1_func_then_sub; tests\frontend\proc_errors -->
-- `proc.def.4` (open: Q14) A FUNCTION's result has the type that the header names after `RETURNS`, or that of the type suffix on its
-  name, and never both. With neither, it has the default type of the name's first letter (section 5.4). `AS` before the
-  result's type is an error in `next`. The type may be any that a variable has, and no array.
-  <!-- open: Q14 -->
-  <!-- src: language/procedures "A FUNCTION header with RETURNS"; language/collections "A FUNCTION's result written with RETURNS" -->
-  <!-- test: tests\frontend\coll_returns_as_errors; tests\frontend\returnvalue_header_errors; verification\v96_a1_return_value -->
+- `proc.def.3` No two procedures have one name, whether a SUB, a FUNCTION or a library's procedure.
+  <!-- src: language/procedures "Procedure definitions"; compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: tests\frontend\proc_errors; crates\driver\tests\it\editions.rs -->
+- `proc.def.4` A FUNCTION's result has the type that the header names after `RETURNS`, or that of the type suffix on its
+  name. Both together are an error, and so is neither. `AS` before the result's type is an error in `next`. The type
+  may be any that a variable has, and no array.
+  <!-- src: language/procedures "A FUNCTION header with RETURNS"; language/collections "A FUNCTION's result written with RETURNS"; compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: tests\frontend\coll_returns_as_errors; tests\frontend\returnvalue_header_errors; verification\v96_a1_return_value; crates\driver\tests\it\editions.rs -->
 - `proc.def.5` A FUNCTION with several results names each, with its type, in parentheses after `RETURNS`. The FUNCTION's
   own name then has no suffix.
   <!-- src: language/procedures "A FUNCTION header with RETURNS" -->
@@ -79,8 +76,8 @@ END FUNCTION
 
 ### Semantics
 
-- `proc.param.1` A parameter is a variable of the procedure. Its type comes from `AS`, from its suffix, or from its first
-  letter (section 5.4). Two parameters of one name and type are an error, and so is a `DIM` of a parameter.
+- `proc.param.1` A parameter is a variable of the procedure. Its type comes from `AS` or from its suffix, and one with
+  neither is an error. Two parameters of one name and type are an error, and so is a `DIM` of a parameter.
   <!-- src: language/procedures "Procedure definitions" -->
   <!-- test: tests\frontend\proc_errors; tests\frontend\proc_header_errors -->
 - `proc.param.2` `name()` is an array parameter. Anything between its parentheses is read over. Its number of dimensions is
@@ -278,11 +275,9 @@ fn_name            = <a name that starts with FN and is longer than FN> .
 
 ### Semantics
 
-- `proc.decl.1` (open: Q29) `DECLARE SUB` and `DECLARE FUNCTION` do nothing. A line that names no procedure of the program, or names
-  one with other parameters, is no error.
-  <!-- open: Q29 -->
-  <!-- src: language/procedures "DECLARE lines" -->
-  <!-- test: tests\frontend\decl_forms; verification\v70_e1_declare_stray_comma -->
+- `proc.decl.1` `DECLARE SUB` and `DECLARE FUNCTION` are errors. A procedure is known in the whole program without one.
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
 - `proc.decl.2` `DEF FN` is an error.
   <!-- src: crates\sema\src\check\walk.rs -->
   <!-- test: tests\frontend\unsupported -->

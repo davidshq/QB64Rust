@@ -10,6 +10,6 @@ SUB SayHello (who AS STRING)
 END SUB
 
 ' Gives a number doubled.
-FUNCTION Twice (n AS INTEGER)
+FUNCTION Twice% (n AS INTEGER)
     Twice = n * 2
 END FUNCTION

@@ -136,7 +136,7 @@ FUNCTION WaitForKey$
 END FUNCTION
 
 ' True when the player may walk onto the tile at row r, column c: not a wall, and not the door while it is shut.
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk% (r AS INTEGER, c AS INTEGER)
     SELECT CASE tile(r, c)
         CASE "#"
             CanWalk = 0

@@ -188,7 +188,7 @@ SUB ShowGame (n AS INTEGER)
 END SUB
 
 ' The number of the last game: one too many, since it counts from 0.
-FUNCTION LastGame
+FUNCTION LastGame RETURNS INTEGER
     LastGame = GAMES + 1
 END FUNCTION
 ```
@@ -366,7 +366,7 @@ LOOP UNTIL k = "N"
 SYSTEM
 
 ' Plays one maze. Gives true when the player leaves by the door, and false when they give up with Esc.
-FUNCTION PlayMaze
+FUNCTION PlayMaze RETURNS INTEGER
     DIM k AS STRING
     DIM y AS INTEGER
     y = Maze.ROWS * Draw.TILE + 8
@@ -591,7 +591,7 @@ FUNCTION TileAt$ (r AS INTEGER, c AS INTEGER)
 END FUNCTION
 
 ' True when the player may walk onto the tile at row r, column c: not a wall, and not the door while it is shut.
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk (r AS INTEGER, c AS INTEGER) RETURNS INTEGER
     SELECT CASE tile(c, r)
         CASE "#"
             CanWalk = 0
