@@ -393,7 +393,7 @@ void fix_error() {
         prevent_handling = 1;
     if (!error_goto_line || error_handling || prevent_handling) {
         // strip path from binary name
-        static int32_t i;
+        int32_t i;
         static qbs *binary_name = NULL;
         if (!binary_name)
             binary_name = qbs_new(0, 0);

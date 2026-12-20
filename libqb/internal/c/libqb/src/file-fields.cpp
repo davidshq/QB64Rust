@@ -20,8 +20,8 @@ void field_new(int32_t fileno) {
     if (is_error_pending())
         return;
     // validate file
-    static int32_t i;
-    static gfs_file_struct *gfs;
+    int32_t i;
+    gfs_file_struct *gfs;
     i = fileno;
     if (i < 0) {
         error(54);
@@ -48,8 +48,8 @@ void field_new(int32_t fileno) {
 void field_update(int32_t fileno) {
 
     // validate file
-    static int32_t i;
-    static gfs_file_struct *gfs;
+    int32_t i;
+    gfs_file_struct *gfs;
     i = fileno;
     if (i < 0) {
         exit(7701);
@@ -63,7 +63,7 @@ void field_update(int32_t fileno) {
         exit(7703);
     } // Bad file mode (note: must have RANDOM access)
 
-    static qbs *str;
+    qbs *str;
     for (i = 0; i < gfs->field_strings_n; i++) {
         str = gfs->field_strings[i];
         if (!str)
@@ -85,8 +85,8 @@ void field_update(int32_t fileno) {
 
 void lrset_field(qbs *str) {
     // validate file
-    static int32_t i;
-    static gfs_file_struct *gfs;
+    int32_t i;
+    gfs_file_struct *gfs;
     i = str->field->fileno;
     if (gfs_fileno_valid(i) != 1)
         goto remove;
@@ -120,8 +120,8 @@ remove:;
 void field_free(qbs *str) {
 
     // validate file
-    static int32_t i;
-    static gfs_file_struct *gfs;
+    int32_t i;
+    gfs_file_struct *gfs;
     i = str->field->fileno;
     if (gfs_fileno_valid(i) != 1)
         goto remove;
@@ -134,7 +134,7 @@ void field_free(qbs *str) {
         goto remove;
 
     // remove from string list
-    static qbs *str2;
+    qbs *str2;
     for (i = 0; i < gfs->field_strings_n; i++) {
         str2 = gfs->field_strings[i];
         if (str == str2) { // match found
@@ -164,8 +164,8 @@ void field_add(qbs *str, int64_t size) {
     }
 
     // revalidate file
-    static int32_t i;
-    static gfs_file_struct *gfs;
+    int32_t i;
+    gfs_file_struct *gfs;
     i = field_fileno;
     // TCP/IP exclusion (reason: multi-reading from same TCP/IP position would require a more complex implementation)
     if (i < 0) {
@@ -220,8 +220,8 @@ void field_get(int32_t fileno, int64_t offset, int32_t passed) {
         return;
 
     // validate file
-    static int32_t i;
-    static gfs_file_struct *gfs;
+    int32_t i;
+    gfs_file_struct *gfs;
     i = fileno;
     if (i < 0) {
         error(54);
@@ -254,7 +254,7 @@ void field_get(int32_t fileno, int64_t offset, int32_t passed) {
         offset = -1;
     }
 
-    static int32_t e;
+    int32_t e;
     e = gfs_read(i, offset, gfs->field_buffer, gfs->record_length);
     if (e) {
         if (e != -10) { // note: on eof, unread buffer area becomes NULL
@@ -287,8 +287,8 @@ void field_put(int32_t fileno, int64_t offset, int32_t passed) {
         return;
 
     // validate file
-    static int32_t i;
-    static gfs_file_struct *gfs;
+    int32_t i;
+    gfs_file_struct *gfs;
     i = fileno;
     if (i < 0) {
         error(54);
@@ -321,7 +321,7 @@ void field_put(int32_t fileno, int64_t offset, int32_t passed) {
         offset = -1;
     }
 
-    static int32_t e;
+    int32_t e;
     e = gfs_write(i, offset, gfs->field_buffer, gfs->record_length);
     if (e) {
         if (e == -2) {

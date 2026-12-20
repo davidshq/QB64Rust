@@ -36,7 +36,8 @@ other programs' pass keys as they were. The flags are in `OWN_PARTS` in `crates\
 
 A working variable inside a function is a plain local, not `static`. A `static` stays where it carries a value from
 one call to the next that a program can reach. The `check` step `libqb-uninitialized` fails if libqb reads a local
-before setting it. The files without unit tests still have their old `static` working variables (`TODO.md`).
+before setting it. `_SCREENCLICK` and `_SCREENPRINT` (`screen-capture.cpp`) and `CHAIN` (`qbx.cpp`) keep their
+old `static` working variables, since no unit test can run them.
 
 ## Checking a move
 

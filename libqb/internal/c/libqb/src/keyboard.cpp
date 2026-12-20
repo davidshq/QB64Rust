@@ -1514,8 +1514,8 @@ void keyboard_keyup(uint32_t x) {
     keyheld_remove(x);
 
     // identify and revert numpad specific key codes to non-numpad codes
-    static uint32_t x2;
-    static int64_t numpadkey;
+    uint32_t x2;
+    int64_t numpadkey;
     keyboard_try_translate_numpad_keyhit(x, &x2, &numpadkey);
 
     if (keyboard_keyup_mask_consume(x))
@@ -1554,7 +1554,7 @@ void keyboard_keydown(uint32_t x) {
     if (!x)
         x = QBK + QBK_CHR0;
 
-    static int32_t glyph;
+    int32_t glyph;
     glyph = keydown_glyph;
     keydown_glyph = 0;
 
@@ -1562,12 +1562,12 @@ void keyboard_keydown(uint32_t x) {
     s_forceNextKeydownAsAltGr = false;
 
     // INSERT lock emulation
-    static int32_t insert_held;
+    int32_t insert_held = 0; // used only for Insert, which sets it
     if (x == QBKC_INSERT)
         insert_held = keyheld(QBKC_INSERT);
 
     // SCROLL lock tracking
-    static int32_t scroll_lock_held;
+    int32_t scroll_lock_held = 0; // used only for Scroll Lock, which sets it
     if (x == (VK + QBVK_SCROLLLOCK))
         scroll_lock_held = keyheld(VK + QBVK_SCROLLLOCK);
 
@@ -1616,7 +1616,7 @@ void keyboard_keydown(uint32_t x) {
             if (fullscreen_allowedmode >= 0) { // fullscreen_allowedmode==-1 bypasses alt+enter allowing it to be user-trappable
                 libqb_log_trace("ALT+ENTER detected, attempting to change fullscreen mode");
 
-                static int32_t fs_mode, fs_smooth;
+                int32_t fs_mode, fs_smooth;
                 fs_mode = full_screen_set;
                 if (fs_mode == -1)
                     fs_mode = full_screen;
@@ -1706,14 +1706,14 @@ void keyboard_keydown(uint32_t x) {
     }
 
     // identify and revert numpad specific key codes to non-numpad codes
-    static uint32_t x2;
-    static int64_t numpadkey;
+    uint32_t x2;
+    int64_t numpadkey;
     keyboard_try_translate_numpad_keyhit(x, &x2, &numpadkey);
 
     // ON KEY trapping
     { // new scope
         static int32_t block_onkey = 0;
-        static int32_t f, scancode, extended, flags_mask;
+        int32_t f, scancode, extended, flags_mask;
         int32_t i, i2; // must not be static!
 
         // establish scancode (if any)
@@ -1865,14 +1865,14 @@ void keyboard_keydown(uint32_t x) {
     */
     keyboard_push_keyhit_value(static_cast<int32_t>(x2), numpadkey);
 
-    static int32_t shift, alt, ctrl, numlock;
+    int32_t shift, alt, ctrl, numlock;
     numlock = 0;
 
     if (x == QBK + QBK_CHR0)
         x = 0;
 
     if (x <= 255) {
-        static int32_t b1, b2, z, o;
+        int32_t b1, b2, z, o;
         b1 = x;
         if ((b2 = keyboard_scancode_get_scancode(x))) { // table entry exists
             // check for relevant table modifiers
@@ -1913,7 +1913,7 @@ void keyboard_keydown(uint32_t x) {
     }
 
     if (x <= 65535) {
-        static int32_t b1, b2, z, o, r;
+        int32_t b1, b2, z, o, r;
     numpadkey:
         b1 = 0;
         b2 = x >> 8;

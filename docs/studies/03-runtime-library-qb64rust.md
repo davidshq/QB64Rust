@@ -248,10 +248,8 @@ The size of `libqb.cpp` and its recompiling for each program (§7.2 and §8.3 th
 
 **Planned** (`TODO.md`, "Clean up libqb"):
 
-1. **`static` working variables.** About 480 lines in libqb still declare one without a starting value. The most are in
-   `libqb.cpp` (108), `network.cpp` (65), `hardware-rendering.cpp` (62), `qbx.cpp` (43) and `shell.cpp` (38). Such a
-   function cannot safely run twice at once, as when an `ON TIMER` handler runs while `SLEEP` waits. The files whose unit tests run
-   these variables have plain locals already (OpenSpec change `libqb-static-locals`).
+1. **`static` working variables**, only in `_SCREENCLICK`, `_SCREENPRINT` and `CHAIN`, which no unit test can run.
+   Everywhere else they are plain locals (`DECISIONS.md` 2026-12-17 and 2026-12-19), so this item is not planned.
 2. **Shared state.** Hundreds of globals are shared between `libqb.cpp`, `qbx.cpp` and the units. Some buffers are
    shared between threads without a lock: the text screen's memory, the frames `display()` hands to the window, the
    mouse's scaling values and the timer list. ThreadSanitizer found 65 races on macOS, and no suite fails from them
@@ -285,5 +283,5 @@ libqb is no longer QB64pe's code byte for byte, so our tests hold what it does:
 - the corpus, verification and QB64pe test suites, with their coverage in `coverage.md`.
 
 The least covered files by the unit tests are `printimage.cpp` (29% of lines), `network.cpp` (37%; its loopback checks
-run only in the suites VM) and `hardware-rendering.cpp` (43%). `libqb.cpp`, `shell.cpp`, `keyboard.cpp`, `gfs.cpp` and
-`screen-capture.cpp` have no unit tests of their own yet.
+run only in the suites VM), `error_handle.cpp` (40%), `keyboard.cpp` (45%) and `shell.cpp` (52%).
+`screen-capture.cpp` has no unit tests, and `qbx.cpp`, which is compiled into each program, has tests but no count.

@@ -43,7 +43,7 @@ field_check:
 }
 
 qbs *func_space(int32_t spaces) {
-    static qbs *tqbs;
+    qbs *tqbs;
     if (spaces < 0)
         spaces = 0;
     tqbs = qbs_new(spaces, 1);
@@ -53,7 +53,7 @@ qbs *func_space(int32_t spaces) {
 }
 
 qbs *func_string(int32_t characters, int32_t asciivalue) {
-    static qbs *tqbs;
+    qbs *tqbs;
     if (characters < 0)
         characters = 0;
     tqbs = qbs_new(characters, 1);
@@ -65,8 +65,8 @@ qbs *func_string(int32_t characters, int32_t asciivalue) {
 int32_t func_instr(int32_t start, qbs *str, qbs *substr, int32_t passed) {
     // QB64 difference: start can be 0 or negative
     // justification-start could be larger than the length of string to search in QBASIC
-    static uint8_t *limit, *base;
-    static uint8_t firstc;
+    uint8_t *limit, *base;
+    uint8_t firstc;
     if (!passed)
         start = 1;
     if (!str->len)
@@ -139,7 +139,7 @@ int32_t func__instrrev(int32_t start, qbs *str, qbs *substr, int32_t passed) {
 void sub_mid(qbs *dest, int32_t start, int32_t l, qbs *src, int32_t passed) {
     if (is_error_pending())
         return;
-    static int32_t src_offset;
+    int32_t src_offset;
     if (!passed)
         l = src->len;
     src_offset = 0;
@@ -171,7 +171,7 @@ void sub_mid(qbs *dest, int32_t start, int32_t l, qbs *src, int32_t passed) {
 }
 
 qbs *func_mid(qbs *str, int32_t start, int32_t l, int32_t passed) {
-    static qbs *tqbs;
+    qbs *tqbs;
     if (passed) {
         if (start < 1) {
             l = l - 1 + start;

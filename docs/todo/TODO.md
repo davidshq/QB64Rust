@@ -9,12 +9,8 @@ How an item is built and removed:
   worth keeping goes into the permanent document it belongs to (user, 2026-12-18).
 
 - **Clean up libqb, now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** The
-  rules for changing libqb and checking a move are in `docs\LIBQB.md`. What is left, in order:
-  1. Unit tests for the files left with `static` working variables, and their conversion to plain locals, as
-     one change (user, 2026-12-17): `libqb.cpp`, `hardware-rendering.cpp`, `shell.cpp`, `network.cpp`,
-     `hexoctbin.cpp`, `keyboard.cpp`, `file-fields.cpp`, `gfs.cpp`, `screen-capture.cpp` and a few small
-     ones (`studies\03-runtime-library-qb64rust.md` §9.2 item 1).
-  2. The `goto`s and the shared globals (the same list, items 2 and 3).
+  rules for changing libqb and checking a move are in `docs\LIBQB.md`. What is left: the `goto`s and the
+  shared globals (`studies\03-runtime-library-qb64rust.md` §9.2 items 2 and 3).
 
 - **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 1.5 MB on Windows: the C++
   library is 0.67 MB of it, the C library 0.43 MB, and libqb with the program 0.43 MB. In order:

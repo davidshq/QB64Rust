@@ -257,30 +257,32 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
     if (is_error_pending())
         return;
 
-    static int32_t dwidth, dheight, swidth, sheight, swidth2, sheight2;
-    static int32_t lhs, rhs, lhs1, lhs2, top, bottom, flats, flatg, final, tile, no_edge_overlap;
+    int32_t dwidth, dheight, swidth, sheight, swidth2, sheight2;
+    int32_t lhs, rhs, lhs1, lhs2, top, bottom, flats, final, tile, no_edge_overlap;
     flats = 0;
     final = 0;
     tile = 0;
     no_edge_overlap = 0;
-    static int32_t v, i, x, x1, x2, y, y1, y2, z, h, ti, lhsi, rhsi, d;
-    static int32_t g1x, g2x, g1tx, g2tx, g1ty, g2ty, g1xi, g2xi, g1txi, g2txi, g1tyi, g2tyi, tx, ty, txi, tyi, roff, loff;
-    static int64_t i64;
-    static img_struct *src, *dst;
-    static uint8_t *pixel_offset;
-    static uint32_t *pixel_offset32;
-    static uint8_t *dst_offset;
-    static uint32_t *dst_offset32;
-    static uint8_t *src_offset;
-    static uint32_t *src_offset32;
-    static uint32_t col, destcol;
-    static uint8_t *cp;
+    int32_t v, i, x, x1, x2, y, y1, y2, z, h, ti, d;
+    int32_t flatg = 0;          // set with the first flat side
+    int32_t lhsi = 1, rhsi = 1; // the search below always finds both
+    int32_t g1x, g2x, g1tx, g2tx, g1ty, g2ty, g1xi, g2xi, g1txi, g2txi, g1tyi, g2tyi, tx, ty, txi, tyi, roff, loff;
+    int64_t i64;
+    img_struct *src, *dst;
+    uint8_t *pixel_offset;
+    uint32_t *pixel_offset32;
+    uint8_t *dst_offset;
+    uint32_t *dst_offset32;
+    uint8_t *src_offset;
+    uint32_t *src_offset32;
+    uint32_t col, destcol;
+    uint8_t *cp;
 
     // hardware support
     // is source a hardware handle?
     if (si) {
 
-        static int32_t src, dst; // scope is a wonderful thing
+        int32_t src, dst; // scope is a wonderful thing
         src = si;
         dst = di;
         hardware_img_struct *src_himg = (hardware_img_struct *)list_get(hardware_img_handles, src - HARDWARE_IMG_HANDLE_OFFSET);
@@ -306,7 +308,7 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
                 dst = -dst;
             }
 
-            static int32_t use3d;
+            int32_t use3d;
             use3d = 0;
             if (passed & (4 + 8 + 16))
                 use3d = 1;
@@ -396,7 +398,7 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
     } // 3D not supported using software surfaces
 
     // recreate old calling convention
-    static int32_t passed_original;
+    int32_t passed_original;
     passed_original = passed;
     passed = 0;
     if (passed_original & 1)
@@ -408,7 +410,7 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
     if (passed_original & 64)
         passed += 8;
 
-    static int32_t dx1, dy1, dx2, dy2, dx3, dy3;
+    int32_t dx1, dy1, dx2, dy2, dx3, dy3;
     dx1 = qbr_float_to_long(fdx1);
     dy1 = qbr_float_to_long(fdy1);
     dx2 = qbr_float_to_long(fdx2);
@@ -481,7 +483,8 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
         int32_t ty;
     };
 
-    static PointType p[4], *p1, *p2, *tp, *tempp;
+    PointType p[4];
+    PointType *p1, *p2, *tp, *tempp;
 
     struct GradientType {
         int32_t x;
@@ -497,7 +500,8 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
         PointType *p2; // needed for clipping above screen
     };
 
-    static GradientType g[4], *tg, *g1, *g2, *g3, *tempg;
+    GradientType g[4];
+    GradientType *tg, *g1, *g2, *g3, *tempg;
     memset(&g, 0, sizeof(GradientType) * 4);
 
     /*
@@ -515,7 +519,7 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
         f.close();
     */
 
-    static int32_t limit, limit2, nlimit, nlimit2;
+    int32_t limit, limit2, nlimit, nlimit2;
 
     //----------------------------------------------------------------------------------------------------------------------------------------------------
 

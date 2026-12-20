@@ -1240,7 +1240,7 @@ void sub_randomize_prompt() {
         return;
 
     qbs_print(qbs_new_txt("Random-number seed (-32768 to 32767)? "), 0);
-    static int16_t integerseed;
+    int16_t integerseed;
     qbs_input_variabletypes[1] = 16; // id.t=16 'a signed 16 bit integer
     qbs_input_variableoffsets[1] = &integerseed;
     qbs_input(1, 1);

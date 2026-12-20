@@ -151,9 +151,9 @@ static void qbs_tmp_concat_list() {
 
 static void qbs_concat(uint32_t bytesrequired) {
     // this does not change indexing, only ->chr pointers and the location of their data
-    static uint32_t i;
-    static uint8_t *dest;
-    static qbs *tqbs;
+    uint32_t i;
+    uint8_t *dest;
+    qbs *tqbs;
     dest = (uint8_t *)qbs_data;
     if (qbs_list_nexti) {
         qbs_sp = 0;
@@ -173,7 +173,7 @@ static void qbs_concat(uint32_t bytesrequired) {
     }
 
     if (((qbs_sp * 2) + (bytesrequired + 32)) >= qbs_data_size) {
-        static uint8_t *oldbase;
+        uint8_t *oldbase;
         oldbase = qbs_data;
         if (qbs_data_size > (SIZE_MAX - bytesrequired) / 2)
             error(512); // the new size would not fit in a size_t
@@ -245,7 +245,7 @@ qbs *qbs_new_fixed(uint8_t *offset, uint32_t size, uint8_t tmp) {
 }
 
 qbs *qbs_new(int32_t size, uint8_t tmp) {
-    static qbs *newstr;
+    qbs *newstr;
     if (size < 0) { // a length past 2,147,483,647 that wrapped
         error(QB_ERROR_ILLEGAL_FUNCTION_CALL);
         size = 0;

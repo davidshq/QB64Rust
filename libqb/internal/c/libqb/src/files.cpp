@@ -55,13 +55,13 @@ int32 generic_put(int32 i, int32 offset, uint8 *cp, int32 bytes) {
         return 0;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (!gfs->write) {
         error(75);
         return 0;
     } // Path/file access error
-    static int32 e;
+    int32 e;
     e = gfs_write(i, offset, (uint8 *)cp, bytes);
     if (e) {
         if (e == -2) {
@@ -102,13 +102,13 @@ int32 generic_get(int32 i, int32 offset, uint8 *cp, int32 bytes) {
         return 0;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (!gfs->read) {
         error(75);
         return 0;
     } // Path/file access error
-    static int32 e;
+    int32 e;
     e = gfs_read(i, offset, (uint8 *)cp, bytes);
     generic_get_bytes_read = gfs_read_bytes();
     if (e) {

@@ -524,7 +524,7 @@ int32 func_lpos(int32 lpt) {
 }
 
 void qbs_lprint(qbs *str, int32 finish_on_new_line) {
-    static int32 old_dest;
+    int32 old_dest;
     while (lprint_locked)
         Sleep(64);
     lprint = 1;
