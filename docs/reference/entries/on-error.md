@@ -23,6 +23,10 @@ which stays active after the SUB returns. An error raised inside a SUB is handle
 inside the SUB.
 <!-- src: language/error-handling "Error handler"; language/error-handling "Errors raised inside procedures" -->
 
+In the edition `next` the label stands outside every block, since an error may come from any place: "`ON ERROR GOTO
+handler` jumps into the `FOR` on line 3: the label of an error handler stands outside every block".
+<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
+
 Without a handler, an error stops the program with QB64pe's message. Critical errors, such as running out of stack
 space, are never trapped.
 <!-- src: language/error-handling "Error handler" -->

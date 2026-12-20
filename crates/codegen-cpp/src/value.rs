@@ -82,6 +82,9 @@ impl Emitter<'_> {
                 format!("&({n}={})", self.value(v))
             }
             Arg::Array(ArrayRef::Var(a)) => self.name(*a),
+            // One in an item is copied in and back: the procedure may add to the list and so move its items, or
+            // remove the item.
+            Arg::Array(ArrayRef::Member { base, member }) if base.has_item() => self.item_array_arg(base, *member),
             // A dynamic member array is passed as its descriptor: a `REDIM` or `ERASE` in the procedure
             // changes the member (design D4 of `m3-typefields`).
             Arg::Array(ArrayRef::Member { base, member }) if self.dynamic_member(base, *member).is_some() => {
@@ -104,6 +107,12 @@ impl Emitter<'_> {
     /// part of once. In the procedure an `ERASE` of it clears and a `REDIM` raises error 10, as for any static
     /// array passed.
     pub(crate) fn member_array_arg(&mut self, base: &Place, member: MemberId) -> String {
+        let first = self.keeping(base.in_record(), |e| e.member_array_at(base, member));
+        self.member_array_desc(base, member, &first)
+    }
+
+    /// The descriptor of [`Self::member_array_arg`] over the block `first`, a C expression.
+    pub(crate) fn member_array_desc(&mut self, base: &Place, member: MemberId, first: &str) -> String {
         let dims = self.member_dims(base, member);
         let n = dims.len();
         // The block, an unused slot, the flags (allocated, static), an unused slot; four slots per dimension;
@@ -120,7 +129,6 @@ impl Emitter<'_> {
         let name = format!("pass{}", self.pass);
         self.pass_decls
             .push(format!("ptrszint {name}[{}]={{{}}};\n", slots.len(), slots.join(",")));
-        let first = self.keeping(base.in_record(), |e| e.member_array_at(base, member));
         format!("({name}[0]=(ptrszint)({first}),{name})")
     }
 

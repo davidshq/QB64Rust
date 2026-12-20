@@ -230,9 +230,14 @@ under one entry for all the items, named after the list with `[]` (`NAMES[]`). A
 a list or map (an operation, a copy of the whole list, a call it is passed to, a copy of a record that holds one) it
 SHALL record the count under an entry of type `LONG` named after the list with `.COUNT`. An operation SHALL also be
 counted as an `untraced` line with its name. A store into a place inside an item, and an item passed by reference,
-SHALL be counted as an `untraced` line `item`. The list and counter a `FOR EACH` makes SHALL have no entry.
+SHALL be counted as an `untraced` line `item` that names the list or map the item is in. The list and counter a
+`FOR EACH` makes SHALL have no entry.
 
 #### Scenario: Items and a count
 - **WHEN** `names` is a `LIST OF STRING`, `names.Add "a"` and `names.Add "b"` run, then `names[1] = "c"`
 - **THEN** the entry `NAMES.COUNT` holds 1 and 2, the entry `NAMES[]` holds `"c"`, and two `untraced` lines `ADD`
   name `NAMES`
+
+#### Scenario: A member of a record item
+- **WHEN** `p` is a `LIST OF Person` with one item, and `p[0].nm = "x"` and `p[0].kids = ["a"]` run
+- **THEN** each is counted as an `untraced` line `item` that names `P`, and no entry holds `"x"`

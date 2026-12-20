@@ -313,7 +313,8 @@ IF tries < 3 THEN GOTO retry
   <!-- test: tests\corpus\slice\s16_goto_gosub; verification\v17_d_err_goto_main_from_sub -->
 - `flow.jump.4` A `GOTO`, an `ON n GOTO` and a line number after `THEN` or `ELSE` may leave a block, and a loop too. They may
   not go into one that they do not stand in. The parts of an `IF` and the `CASE` parts of a `SELECT` are blocks of
-  their own here, so a jump from one part into another is an error.
+  their own here, so a jump from one part into another is an error. `RESUME label` follows the same rule. The label
+  of an `ON ERROR GOTO` and of a `RUN` stands in no block at all.
   <!-- src: compiler/editions "Forms the next edition leaves out" -->
   <!-- test: crates\driver\tests\it\editions.rs; verification\v17_c_jumps -->
 - `flow.jump.5` `ON n GOTO a, b, …` goes on at the first label when `n` is 1, at the second when it is 2, and so on. `n`
@@ -329,14 +330,6 @@ IF tries < 3 THEN GOTO retry
 - `flow.jump.7` `ON n GOTO` with a negative `n` raises error 5.
   <!-- src: language/control-flow "ON GOTO and ON GOSUB" -->
   <!-- test: tests\corpus\slice\s29_on_goto -->
-
-### Not fixed
-
-- `flow.jump.10` Other statements than `GOTO` may go on at a label in a block: `ON ERROR GOTO`, `RESUME label` and
-  `RUN label`. Where the block is a `FOR` whose header has not run, its limit and its step are then
-  implementation-defined.
-  <!-- src: crates\sema\src\check\flow.rs -->
-  <!-- test: none -->
 
 ## 10.8 The end of a program
 

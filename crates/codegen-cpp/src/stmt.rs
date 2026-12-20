@@ -595,9 +595,12 @@ impl Emitter<'_> {
         let whole = self.p.is_mem(ty);
         if whole {
             out.extend(self.trace_untraced("TYPE copy", crate::trace::borrowed(&path)));
+        } else if to.has_item() {
+            // A whole value stored into an item, or into a place inside one: counted on its list or map.
+            out.extend(self.trace_untraced("item", crate::trace::borrowed(&path)));
         }
-        // A value in a shared record has no entry.
-        let traced = path.filter(|_| self.trace.is_some() && !whole);
+        // A value in a shared record or in an item has no entry.
+        let traced = path.filter(|_| self.trace.is_some() && !whole && !to.has_item());
         let inside = crate::trace::Inside::Stored("TYPE copy");
         if self.owns_desc(ty) {
             // The copy of an owner value finds the target anew for each part. Its last part leaves the address in a

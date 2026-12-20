@@ -88,6 +88,45 @@ static void qbr_item_back(qbr_kind *k, char *to, char *from) {
     free(from);
 }
 
+// A member array of an item passed to a procedure: a copy of its `n` elements at `from`, each `size` bytes, in a
+// block of its own, over which the procedure gets an array. `k` is the elements' kind, NULL when they are only bytes.
+static char *qbr_items_dup(qbr_kind *k, int64 n, int64 size, const char *from) {
+    char *at = (char *)malloc(n * size);
+    if (!k) {
+        memcpy(at, from, n * size);
+        return at;
+    }
+    for (int64 i = 0; i < n; i++) {
+        qbr_item_make(k, at + i * size);
+        qbr_item_copy(k, at + i * size, from + i * size);
+    }
+    return at;
+}
+
+// After the call: the elements stored back at `to` (NULL when an error is pending: not stored), and the block freed.
+static void qbr_items_back(qbr_kind *k, int64 n, int64 size, char *to, char *from) {
+    if (!k && to)
+        memcpy(to, from, n * size);
+    for (int64 i = 0; k && i < n; i++) {
+        if (to)
+            qbr_item_copy(k, to + i * size, from + i * size);
+        qbr_item_free(k, from + i * size);
+    }
+    free(from);
+}
+
+// After a call that got a copy of a `_DYNAMIC` member array of an item, the descriptor `*from`: it takes the place
+// of the item's own at `to`, which `release` frees (NULL when an error is pending: the copy is freed).
+static void qbr_dyn_back(void (*release)(intptr_t *), intptr_t **to, intptr_t **from) {
+    if (to) {
+        release(*to);
+        *to = *from;
+    } else {
+        release(*from);
+    }
+    *from = NULL;
+}
+
 // A string's order: byte by byte, and a string that is the start of another comes first.
 static int32 qbr_str_compare(const void *a, const void *b) {
     qbs *x = *(qbs *const *)a, *y = *(qbs *const *)b;

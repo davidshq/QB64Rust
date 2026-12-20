@@ -25,7 +25,8 @@ are released together under one version number.
 - **The edition `next` leaves out older forms.** **Breaking** there: each is a compile error whose message shows what
   to write. A declaration names its type: `DIM a, b AS LONG` is refused at `a`, and so are a parameter and a FUNCTION
   without one, `DEFINT` and the like, and `_DEFINE`. `DECLARE SUB` and `DECLARE FUNCTION` lines are left out of a
-  program, while `DECLARE LIBRARY` stays. A `GOTO` may leave a block but not go into one. A SUB and a FUNCTION
+  program, while `DECLARE LIBRARY` stays. A `GOTO` and a `RESUME label` may leave a block but not go into one, and
+  the label of an `ON ERROR GOTO` or a `RUN` stands in no block. A SUB and a FUNCTION
   cannot share a name. `ON TIMER(1) Tick 3` is written `ON TIMER(1) Tick(3)`. A `$IF` takes no parentheses and no name
   that no `$LET` sets, but `$IF DEBUG = DEFINED` still asks. No setting turns these off. The edition `qb64pe` is as
   it was.
@@ -41,6 +42,19 @@ are released together under one version number.
   rows, the old row was read; now the item is found after `F` has run. The same holds for a list stored into an
   item, as `grid[0] = [F(0)]`. A string such as `LEFT$(names[0], 9)` passed to a SUB that clears `names` also keeps
   its text.
+- **A member array of an item passed to a SUB**, as in `Cells people[0].scores(), Grow(1)`, no longer reads or
+  writes freed memory when `Grow`, or the SUB itself, adds to `people` or clears it. The SUB gets a copy of the
+  array, which is stored back when the call returns, as for an item. If the item is gone by then, error 9 is
+  raised at the line of the call.
+- **`--trace-values` no longer stops the compiler** on a store into a member of a record item, such as
+  `p[0].age = 4` or `p[0].kids = ["a"]`. It gave "internal compiler error: a member of a place of type List". The
+  store is counted as an `untraced` line `item` under the list's name.
+- **`_UPRINTWIDTH` and `_UPRINTSTRING` with encoding 8 treat text that ends inside a UTF-8 character the same on
+  every platform**: the text is invalid, so the width is 0 and nothing is drawn. On Linux
+  `_UPRINTWIDTH("a" + CHR$(195), 8)` gave 8.
+- **`_LOADIMAGE` of an ICO or CUR file with 16 bits per pixel shows the file's colors.** The image was
+  read with the wrong bits for each color and decoded a second time as a 24-bit one, with red and blue
+  swapped. A 16-bit image with color masks of its own (`BI_BITFIELDS`) does not load.
 - **`_ARRAYCOPY` of an array of lists or maps is a compile error.** It was accepted, and the program crashed.
 - **Renaming a `TYPE` in the editor** also works when the type is used in a list or a map, as `LIST OF City`. It
   was refused.

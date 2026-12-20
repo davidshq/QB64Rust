@@ -64,7 +64,8 @@ An entry is one of:
 A list or map gets its `.COUNT` value after each statement that changes it: an operation such as `names.Add`, a
 copy of a whole list, a list passed by reference, and a copy of a record that holds one. An operation is also
 counted by statement, as an `untraced` line with its name (`ADD`, `REMOVE`). A store into an item of an item, or
-into a member of a record item, is an `untraced` line `item`, and so is an item passed by reference. A store into
+into a member of a record item, is an `untraced` line `item` that names the outer list or map, and so is an item
+or a member array of one passed by reference. A store into
 a shared record's field is one named `field`: the record has no name of its own.
 
 Names are in upper case and have no type suffix. The entry's type tells `A%` from `A$`. A variable of the same

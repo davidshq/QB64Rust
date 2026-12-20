@@ -30,7 +30,7 @@ the `DIVERGENCES-QB64PE.md` row and the commit.
 | `bad634063` | FreeType 2.15.0, PSF fonts, `_UPRINTSTRING` with a built-in font maps Unicode to code page 437, the console's last mouse move (pull request 826) | "Deferred QB64pe features", the row of FreeType 2.15.0 and PSF fonts | 2026-12-06 |
 | `0d1573c81` | The program's thread gets at least 8 MB of stack on POSIX, so a deep recursion on macOS no longer runs out at 2,000 to 3,000 levels (pull request 828) | "Deferred QB64pe features", the row of the stack on macOS | 2026-12-09 |
 | `c20d3fdb9` | Restores DPI scaling and resizing on Windows and X11 after pull request 786 (pull request 785) | The display-scale row, taken with pull request 786 | 2026-12-09 |
-| `ea8152d3a` | A masked 16-bit image in an ICO or CUR file decoded right: a missing `break` (pull request 835) | "Deferred QB64pe features", the row of masked ICO images | 2026-12-13 |
+| `ea8152d3a` | A masked 16-bit image in an ICO or CUR file decoded right: a missing `break` (pull request 835) | Built 2026-12-19: `DIVERGENCES-QB64PE.md` D-108 | 2026-12-13 |
 | `31e2965c4` | Ctrl+Pause in a window gives Ctrl+Break again (pull request 836) | "Deferred QB64pe features", the row of Ctrl+Break | 2026-12-13 |
 | `17354cdab` | `_SNDNEW` takes a signed frame count and returns 0 for 0 or less (pull request 833) | "Deferred QB64pe features", the row of `_SNDNEW` | 2026-12-13 |
 | `a7efd97cb`, `700e7bdcd`, `862e04139`, `40b19023e`, `9ab57744e`, `5fb61c387`, `b1c2e5b1f`, `327808ff4`, `2891bd363`, `0bc756e68`, `cd558e732`, `c136af21e` | New versions of miniaudio, curl, stb_vorbis, stb_image, nanosvg, miniz, clip, Opal and WebP (pull request 833) | "Deferred QB64pe features", the row of the library updates | 2026-12-13 |

@@ -553,7 +553,9 @@ keep its text when a FUNCTION later in the statement, or the procedure it is pas
 An item passed to a parameter of a SUB or FUNCTION of the program SHALL be copied into a temporary value,
 which the procedure gets by reference, and copied back into the same index or key when the call returns.
 When that index or key is no longer there, the copy back SHALL raise error 9. An item in parentheses SHALL
-be passed as a copy and not copied back.
+be passed as a copy and not copied back. A whole member array of an item passed to an array parameter
+(`people[0].scores()`) SHALL be passed the same way: the procedure gets a copy of its elements, and of the
+bounds of a `_DYNAMIC` member array, which is copied back when the call returns.
 
 #### Scenario: The SUB changes an item
 - **WHEN** `SUB Older (p AS Person)` holds `p.age = p.age + 1`, `people[0].age` is 40, and a program holds
@@ -568,6 +570,12 @@ be passed as a copy and not copied back.
 - **WHEN** `nums` is a shared list of one item, `SUB Drop (n AS LONG)` holds `nums.Clear`, and a program
   holds `Drop nums[0]`
 - **THEN** error 9 is raised at the line of the call
+
+#### Scenario: A member array of an item, while the list grows
+- **WHEN** `people[0].scores(1)` is 20, `SUB Cells (a() AS LONG, n AS LONG)` holds `a(1) = a(1) + n`, the
+  FUNCTION `Grow` adds 100 items to `people` and returns its argument, and a program holds
+  `Cells people[0].scores(), Grow(1)` and `PRINT people[0].scores(1)`
+- **THEN** it prints ` 21`
 
 ### Requirement: FOR EACH over a list or a map
 `FOR EACH variable IN place` SHALL run its body once for each item of a list in index order, or once for

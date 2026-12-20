@@ -1,0 +1,16 @@
+Cells: 0  2  10  21  30 
+1: 101  10  21  30  0 
+2: p! a text long enough to need storage of its own: q 102 p
+3: 5  5  55 
+Cells: 0  2  10  27  30 
+4: 27  20 
+5: 1  11  0 
+error 9 at line 54 
+6: after
+Wipe: 11  7 
+error 9 at line 58 
+7: 0 
+Narrow: 1  9 
+error 9 at line 61 
+8: 0 
+exit=0

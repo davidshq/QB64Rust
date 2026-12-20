@@ -4,7 +4,7 @@
 
 use crate::Emitter;
 use crate::names::{c_type, type_word};
-use qb64rust_ir::{AllocMode, CollOp, Expr, ExprKind, Facts, Place, Program, Ty, VarId, numeric_types};
+use qb64rust_ir::{AllocMode, CollOp, Expr, ExprKind, Facts, MemberId, Place, Program, Ty, VarId, numeric_types};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
@@ -199,6 +199,63 @@ impl Emitter<'_> {
                 format!("({}*){slot}", c_type(self.p.var(param).ty))
             }
         });
+        format!("({})", parts.join(","))
+    }
+
+    /// A whole member array of an item passed to an array parameter (spec `language/collections`, "An item as an
+    /// argument"): [`Self::item_arg`] for its elements. The keys on the way are held in temporaries, a copy of the
+    /// elements goes into a `passN` block, and the descriptor of [`Self::member_array_desc`] stands over that block.
+    /// What stores the elements back through the same keys after the call, and frees the block, goes to
+    /// `item_backs`. With a missing index or key the copy is of the zero item, and nothing is stored back.
+    ///
+    /// A `_DYNAMIC` member array is copied with its descriptor, which the procedure gets, so that a `REDIM` there
+    /// is stored back too.
+    pub(crate) fn item_array_arg(&mut self, base: &Place, member: MemberId) -> String {
+        if let Some((id, i)) = self.dynamic_member(base, member) {
+            let f = |what: &str| crate::owner::dyn_fn(id, i, what);
+            let mut own = Vec::new();
+            let mut parts = self.hold_each(base.indexes(), &mut own);
+            self.pass += 1;
+            let slot = format!("pass{}", self.pass);
+            self.pass_decls.push(format!("ptrszint *{slot}=NULL;\n"));
+            let from = self.dyn_slot(base, member);
+            parts.push(format!("{}(&{slot},(ptrszint**)({from}))", f("set")));
+            let to = self.dyn_slot(base, member);
+            let to = format!("is_error_pending()?NULL:qbr_item_to((const char*)({to}))");
+            self.item_backs
+                .push(format!("qbr_dyn_back({},(ptrszint**)({to}),&{slot})", f("free")));
+            for e in own {
+                self.release_expr(e);
+            }
+            parts.push(format!("{}((char*)&{slot})", f("desc")));
+            return format!("({})", parts.join(","));
+        }
+        let m = self.p.member_of(base, member);
+        let (ty, count) = (m.ty, m.count());
+        let size = self.ty_size(ty);
+        // The elements are made, copied and freed by their kind; those that are only bytes have none.
+        let kind = if ty == Ty::Str || self.has_life(ty) {
+            format!("&{}", kind_name(ty))
+        } else {
+            "NULL".to_string()
+        };
+        let mut own = Vec::new();
+        let mut parts = self.hold_each(base.indexes(), &mut own);
+        self.pass += 1;
+        let slot = format!("pass{}", self.pass);
+        self.pass_decls.push(format!("char *{slot};\n"));
+        let from = self.member_array_at(base, member);
+        parts.push(format!(
+            "{slot}=qbr_items_dup({kind},{count},{size},(const char*)({from}))"
+        ));
+        let to = self.member_array_at(base, member);
+        let to = format!("is_error_pending()?NULL:qbr_item_to((const char*)({to}))");
+        self.item_backs
+            .push(format!("qbr_items_back({kind},{count},{size},{to},{slot})"));
+        for e in own {
+            self.release_expr(e);
+        }
+        parts.push(self.member_array_desc(base, member, &slot));
         format!("({})", parts.join(","))
     }
 

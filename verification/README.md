@@ -885,7 +885,11 @@ block, which ends the program.
   first. Before the fix the compiler stopped with an internal error. `g3` (2026-12-18): an item that a FUNCTION
   removes while the statement still uses it. A string read before it keeps its text, `l[0] + Wipe$`. An index's
   FUNCTION runs before the item is found, `g[0][Renew(0)]`, and so does an assigned list's,
-  `g[0] = [STR$(Renew(5))]`. Before the fix each used freed memory.
+  `g[0] = [STR$(Renew(5))]`. Before the fix each used freed memory. `g4` (2026-12-19): a whole member array of
+  an item as an array argument, `Cells people[0].scores(), Grow(1)`: copied in and back, while a FUNCTION or the
+  SUB adds to the list; strings; a `_DYNAMIC` member array with a `REDIM` in the SUB; one in a map's item; error
+  9 at the call's line when the SUB removed the item, and for a missing index. Before the fix the SUB got the
+  item's own memory, which the list had freed.
 - `v86*`: SUB calls with parentheses (2026-12-08, OpenSpec change `call-parens`). `a`: what QB64pe does, and
   the line that turns the extension on. `a1`: `$EXTENSIONS:CALLPARENS`, "Syntax error" at line 1; QB64Rust
   runs `Show(3, 4)` and prints ` 7`. `a2`: with no extension, `Show(3, 4)` is "Syntax error" at its line.
@@ -980,6 +984,10 @@ block, which ends the program.
   row's last pixels (D-104), and `GET` of 16 pixels into an array of 6 bytes is error 5 (D-105), both as QB 4.5
   does: `qb45\q45_get_screen1`. QB64pe ends the rows with `&HE0`, left by a `GET` in `SCREEN 2`, and writes 8
   bytes into the 6.
+  `a6` (2026-12-19), judged by its `diverged\` output: `_LOADIMAGE` of an ICO file of 2 by 2 pixels with a mask,
+  at 16 bits per pixel and at 15, which the program writes. It prints blue, white, red with alpha 0 and green
+  (D-108). QB64pe reads 16 bits as 565, decodes those pixels a second time as 24-bit ones, and swaps red and
+  blue in both. A third file, marked `BI_BITFIELDS`, does not load.
 - `v91*`: QuickBASIC 4.5 behaviors that QB64pe lacks, recorded as QB64pe has them (2026-12-11). `a1`:
   `WIDTH #n, columns` on a file raises error 5 every time, also for a file number that is not open, and
   `PRINT #` never wraps (`DIVERGENCES-QB45.md` Q-067). QB 4.5 and PDS 7.1 set the line width instead:

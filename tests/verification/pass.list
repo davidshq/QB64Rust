@@ -4584,6 +4584,7 @@ v85_f3_module_collections
 v85_g1_item_into_own_list
 v85_g2_copied_list_args
 v85_g3_item_let_go
+v85_g4_item_array_args
 v86_a1_extensions_callparens
 v86_a2_two_in_parentheses
 v86_a3_one_in_parentheses
@@ -4643,6 +4644,7 @@ v90_a2_get_length_past_record
 v90_a3_input_hex_integer64
 v90_a4_paint_long_tile
 v90_a5_get_screen1
+v90_a6_ico_16bit
 v91_a1_width_file
 v92_a1_lock_keys
 v92_a2_bios_keyboard

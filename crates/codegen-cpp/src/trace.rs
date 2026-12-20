@@ -175,14 +175,17 @@ pub(crate) struct Entries<'a> {
 }
 
 /// The variable a place is, or is part of, and the members on the way to the place. An index is left out: all the
-/// elements of an array are one entry. `None` for a place in a shared record.
+/// elements of an array are one entry. A place inside an item of a list or map stands for that list or map: the
+/// path ends there. `None` for a place in a shared record.
 pub(crate) fn path(place: &Place) -> Option<(VarId, Vec<MemberId>)> {
     match place {
         Place::Var(v) => Some((*v, Vec::new())),
         Place::Element { array, .. } => array_path(array),
         Place::Member { base, member } => {
             let (root, mut members) = path(base)?;
-            members.push(*member);
+            if !base.has_item() {
+                members.push(*member);
+            }
             Some((root, members))
         }
         Place::Field { .. } => None,
@@ -197,7 +200,9 @@ pub(crate) fn array_path(array: &ArrayRef) -> Option<(VarId, Vec<MemberId>)> {
         ArrayRef::Var(v) => Some((*v, Vec::new())),
         ArrayRef::Member { base, member } => {
             let (root, mut members) = path(base)?;
-            members.push(*member);
+            if !base.has_item() {
+                members.push(*member);
+            }
             Some((root, members))
         }
     }
@@ -297,9 +302,13 @@ impl<'a> Entries<'a> {
     }
 
     /// The entry of a place: its variable's, its array's or its member path's. `None` for a place of a variable the
-    /// lowering made, and for one in a shared record.
+    /// lowering made, for one in a shared record, and for one inside an item, whose store is counted.
     pub(crate) fn entry(&mut self, p: &Program, place: &Place) -> Option<usize> {
         match place {
+            Place::Item { base, .. } if base.has_item() => None,
+            Place::Var(_) | Place::Element { .. } | Place::Member { .. } | Place::Field { .. } if place.has_item() => {
+                None
+            }
             Place::Item { base, .. } => {
                 let (root, members) = path(base)?;
                 self.entry_at(p, root, members, At::Items)
@@ -587,6 +596,10 @@ impl Emitter<'_> {
         let Some((root, members)) = path(place).filter(|(root, _)| self.trace.is_some() && !is_temp(p, *root)) else {
             return (given, Vec::new());
         };
+        // A place inside an item has no entry: its store is counted ([`Self::trace_untraced_op`]).
+        if place.has_item() && !traced_by_name(p, place) {
+            return (given, Vec::new());
+        }
         match (held, ty) {
             (Held::Qbs, _) => {
                 let t = self.trace_temp("qbs *");
@@ -832,6 +845,8 @@ impl Emitter<'_> {
         let ty = self.p.array_ty(array);
         let to = array_path(array);
         let read = match array {
+            // An array inside an item has no entry.
+            ArrayRef::Member { .. } if array.has_item() => None,
             ArrayRef::Var(v) => {
                 let name = self.name(*v);
                 // No element while the array is not allocated.
@@ -847,6 +862,7 @@ impl Emitter<'_> {
             ArrayRef::Member { .. } => None,
         };
         let text = read.and_then(|(block, count)| self.trace_elements(to.clone(), ty, (&block, "0", &count), what));
+        let what = if array.has_item() { "item" } else { what };
         text.unwrap_or_else(|| self.trace_untraced(what, borrowed(&to)).unwrap_or_default())
     }
 
@@ -961,11 +977,23 @@ impl Emitter<'_> {
         let mut lines = Vec::new();
         for (arg, &param) in args.iter().zip(&callee.params) {
             let way = match arg {
-                Arg::Ref(place) => path(place),
-                Arg::Array(array) => array_path(array),
-                // An item is passed as a copy in a block of its own and stored back after the call: counted.
-                Arg::Item(place) => {
+                Arg::Ref(place) if !place.has_item() => path(place),
+                Arg::Array(array) if !array.has_item() => array_path(array),
+                // An item is passed as a copy in a block of its own and stored back after the call: counted. So is
+                // a list or an array inside an item, which the procedure changes where it is.
+                Arg::Item(place) | Arg::Ref(place) => {
                     if let Some((root, members)) = path(place)
+                        && !is_temp(p, root)
+                    {
+                        let name = path_name(p, root, &members);
+                        let procedure = procedure_of(p, root);
+                        let t = self.trace.as_mut().expect("a value-trace build");
+                        lines.push(t.untraced(site, "item", Some((&name, procedure.as_deref()))));
+                    }
+                    continue;
+                }
+                Arg::Array(array) => {
+                    if let Some((root, members)) = array_path(array)
                         && !is_temp(p, root)
                     {
                         let name = path_name(p, root, &members);

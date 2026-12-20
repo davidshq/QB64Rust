@@ -37,7 +37,7 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 3 | A `$IF` condition with parentheses or a name without a value: false | An error | `meta.cond.6`, `meta.cond.8` |
 | 5 | A declaration without a type, and `DEFINT` and the like, which set its type by the first letter | Errors | `decl.var.4`, `decl.def.1`, `proc.def.4` |
 | 10 | A label that nothing names | An error | `flow.jump.9` |
-| 10 | A `GOTO` into a block | An error | `flow.jump.4` |
+| 10 | A `GOTO` or a `RESUME label` into a block, and an `ON ERROR GOTO` or a `RUN` to a label in one | An error | `flow.jump.4` |
 | 11 | `DECLARE SUB` and `DECLARE FUNCTION` | Errors. Nothing needs them | `proc.decl.1` |
 | 11 | A SUB and a FUNCTION of one name | An error | `proc.def.3` |
 | 14 | `ON TIMER(1) Tick 3` | An error. The argument stands in parentheses | `error.event.1` |

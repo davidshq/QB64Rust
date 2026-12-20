@@ -341,6 +341,20 @@ fn next_leaves_older_forms_out() {
                 "23:10: error: `GOTO in` jumps into the `WHILE` on line 24: a jump may only leave a block",
             ],
         ),
+        // The other jumps into a block. The label of `ON ERROR GOTO` and of `RUN` stands in no block at all; a
+        // `RESUME` may stay in its block (line 11) or leave it.
+        (
+            "DIM i AS LONG\nON ERROR GOTO handler\nFOR i = 1 TO 3\nhandler:\n    RESUME again\nNEXT\n\
+             ON ERROR GOTO fine\nDO\nagain:\n    RUN again\n    RESUME again\nLOOP UNTIL i > 0\nRUN fine\nEND\nfine:\n\
+             RESUME fine\n",
+            &[
+                "2:15: error: `ON ERROR GOTO handler` jumps into the `FOR` on line 3: the label of an error handler \
+                 stands outside every block",
+                "5:12: error: `RESUME again` jumps into the `DO` on line 8: a jump may only leave a block",
+                "10:9: error: `RUN again` jumps into the `DO` on line 8: the label of a `RUN` stands outside every \
+                 block",
+            ],
+        ),
         (
             "DECLARE SUB Show ()\nDECLARE FUNCTION F& ()\nPRINT F\nFUNCTION F&\n    F = 1\nEND FUNCTION\n",
             &[

@@ -21,6 +21,10 @@ makes the statement succeed.
 `RESUME NEXT` goes on with the statement after the one that raised the error. `RESUME label` goes on at the label.
 <!-- src: language/error-handling "Resume" -->
 
+In the edition `next`, `RESUME label` may leave a block and may not go into one, as a `GOTO`: "`RESUME again`
+jumps into the `DO` on line 8: a jump may only leave a block".
+<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
+
 Each form ends the handler and sets `ERR` back to 0. `ERL` and `_ERRORLINE` keep their values.
 <!-- src: language/error-handling "Resume"; language/error-handling "ERROR, ERR and ERL" -->
 

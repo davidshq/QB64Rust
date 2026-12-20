@@ -4043,6 +4043,32 @@ fn cpp_without_trace_values_has_no_record_call() {
     assert!(cpp.contains("static void qbr_trc_write()"), "{cpp}");
 }
 
+/// A store into a place inside an item of a list is counted as an `untraced` line `item` under the list's name
+/// (spec `compiler/value-trace`, "Lists and maps"): a member of a record item, a list or a record in it, the whole
+/// item, an element of its member array, a whole member array assigned, and a member array or a list of it passed
+/// to a procedure.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn trace_counts_stores_inside_an_item() {
+    let d = scratch("trace-item-members");
+    let program = "$EXTENSIONS:COLLECTIONS\n$CONSOLE:ONLY\nTYPE Pt\n    x AS LONG\nEND TYPE\nTYPE Person\n\
+                   \x20   nm AS STRING\n    kids AS LIST OF STRING\n    at AS Pt\n    scores(0 TO 2) AS LONG\nEND TYPE\n\
+                   DIM p AS LIST OF Person, one AS Person, q AS Pt, src(0 TO 2) AS LONG\np.Add one\n\
+                   p[0].kids = [\"a\"]\np[0].nm = \"x\"\np[0].kids.Add \"b\"\np[0].at.x = 5\np[0].at = q\n\
+                   p[0] = one\np[0].scores(1) = 7\np[0].scores() = src()\nFill p[0].scores()\nMore p[0].kids\n\
+                   PRINT p[0].kids.Count; p[0].nm; p[0].scores(2)\nSYSTEM\n\
+                   SUB Fill (a() AS LONG)\n    a(2) = 42\nEND SUB\n\
+                   SUB More (k AS LIST OF STRING)\n    k.Add \"z\"\nEND SUB\n";
+    let exe = build_traced(&d, program, &[]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, " 1  42 \n");
+    let mut want = vec!["0 13 1 ADD P -".to_string()];
+    want.extend((14..=23).map(|line| format!("0 {line} 1 {} P -", if line == 16 { "ADD" } else { "item" })));
+    want.push("0 30 1 ADD K MORE".to_string());
+    assert_eq!(trace_lines(&record, "untraced"), want);
+    assert_eq!(trace_lines(&record, "alias"), [""; 0]);
+}
+
 /// Builds `program` as `p.bas` in `d` with `--trace-values` and `args`; the executable.
 fn build_traced(d: &Path, program: &str, args: &[&str]) -> PathBuf {
     std::fs::write(d.join("p.bas"), program).unwrap();

@@ -20,8 +20,9 @@ are cleared too.
 <!-- src: language/control-flow "RUN"; verification\v57_r01_restart; verification\v57_r18_common_shared; verification\v57_r19_static_in_sub -->
 
 `RUN label` and `RUN linenumber` go on at that label or line number of the main module. `RUN` works the same from a
-SUB or FUNCTION, which it leaves first.
-<!-- src: language/control-flow "RUN"; language/control-flow "RUN leaves the active procedures first"; verification\v57_r04_label_sub; verification\v57_r06_restart_sub -->
+SUB or FUNCTION, which it leaves first. In the edition `next` the label stands outside every block: "`RUN again`
+jumps into the `DO` on line 8: the label of a `RUN` stands outside every block".
+<!-- src: language/control-flow "RUN"; language/control-flow "RUN leaves the active procedures first"; verification\v57_r04_label_sub; verification\v57_r06_restart_sub; compiler/editions "Forms the next edition leaves out" -->
 
 `RUN file$` starts the program `file$` names and ends this one. When the file cannot be started it raises error 53,
 and the program goes on after the `RUN`.

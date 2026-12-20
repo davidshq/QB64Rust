@@ -483,6 +483,13 @@ class CurIcoImage {
                 return;
             }
 
+            // Color masks (BI_BITFIELDS) would follow the header, and are not read
+            if (bmpInfoHeader.bitCount == 16 && bmpInfoHeader.compression != 0) {
+                image_log_warn("Unsupported compression of a 16bpp image: %u", bmpInfoHeader.compression);
+
+                return;
+            }
+
             // Allocate memory for the image
             *out_data = reinterpret_cast<uint32_t *>(malloc(width * height * sizeof(uint32_t)));
             if (!(*out_data)) {
@@ -559,8 +566,9 @@ class CurIcoImage {
                 MaskToAlpha(src, *out_data, width, height);
             } break;
 
-            case (1llu << 15): {
-                // This is a 15bpp (555 format) image
+            case (1llu << 15):
+            case (1llu << 16): {
+                // This is a 555 format image: an uncompressed one of 16bpp always is (DIVERGENCES-QB64PE.md D-108)
 
                 auto src = input.GetData();
                 auto dst = *out_data;
@@ -572,7 +580,7 @@ class CurIcoImage {
                         auto r = uint8_t(image_scale_5bits_to_8bits((pixel >> 10) & 0x1f));
                         auto g = uint8_t(image_scale_5bits_to_8bits((pixel >> 5) & 0x1f));
                         auto b = uint8_t(image_scale_5bits_to_8bits(pixel & 0x1f));
-                        *dst = image_make_bgra(r, g, b);
+                        *dst = image_make_bgra(b, g, r); // the caller takes red in the low byte
                         ++dst;
                     }
                     src += stride;
@@ -581,29 +589,6 @@ class CurIcoImage {
                 // Read and apply the mask
                 MaskToAlpha(src, *out_data, width, height);
             } break;
-
-            case (1llu << 16): {
-                // This is a 16bpp (565 format) image
-
-                auto src = input.GetData();
-                auto dst = *out_data;
-
-                for (auto y = 0; y < height; y++) {
-                    for (auto x = 0; x < width; x++) {
-                        auto index = x << 1;
-                        auto pixel = src[index] | (src[index + 1] << 8);
-                        auto r = uint8_t(image_scale_5bits_to_8bits((pixel >> 11) & 0x1f));
-                        auto g = uint8_t(image_scale_6bits_to_8bits((pixel >> 5) & 0x3f));
-                        auto b = uint8_t(image_scale_5bits_to_8bits(pixel & 0x1f));
-                        *dst = image_make_bgra(r, g, b);
-                        ++dst;
-                    }
-                    src += stride;
-                }
-
-                // Read and apply the mask
-                MaskToAlpha(src, *out_data, width, height);
-            }
 
             case (1llu << 24): {
                 // This is a 24bpp (888 format) image

@@ -543,6 +543,10 @@ fn arg_parts<'a>(cx: Ctx<'_>, args: &'a [Arg], parts: &mut Vec<Part<'a>>) {
             Arg::Item(place) => parts.extend(place.indexes().into_iter().map(|e| expr_part(cx, e))),
             Arg::Temp(v, _) => parts.push(expr_part(cx, v)),
             Arg::Value(v) => parts.push(expr_part(cx, crate::library::byval_value(v))),
+            // A member array of an item is found twice, as an item is (`item_array_arg`).
+            Arg::Array(ArrayRef::Member { base, .. }) if base.has_item() => {
+                parts.extend(base.indexes().into_iter().map(|e| expr_part(cx, e)));
+            }
             // A member array is found through its base place's bytes (`member_array_arg`, `dyn_slot`).
             Arg::Array(ArrayRef::Member { base, .. }) => parts.push(Part::Place(base)),
             Arg::Array(ArrayRef::Var(_)) | Arg::Null => {}

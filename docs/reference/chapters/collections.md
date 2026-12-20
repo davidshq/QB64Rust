@@ -69,7 +69,9 @@ An item passed to a SUB or FUNCTION, as in `CALL Older(people[0])`, is copied in
 gets a copy, and when it returns the copy is stored into the same index or key. If the procedure removed that item,
 the copy back raises error 9 at the line of the call. An item in its own parentheses, `CALL Older((people[0]))`, is
 passed as a copy and is not copied back. Where the procedure's file has `PARAMS` on, an item is passed as a copy
-and not copied back, and a `BYREF` item is copied in and back as above.
+and not copied back, and a `BYREF` item is copied in and back as above. A whole member array of an item, as in
+`CALL Cells(people[0].scores())`, is copied in and back in the same way. Passed twice in one call, the item or
+array gives each parameter a copy of its own, and the copy of the last one is what stays.
 <!-- src: language/collections "An item as an argument"; tests\frontend\params_ir.bas -->
 
 A list literal, `["Ann", "Bob"]`, builds a list where a list is expected: in an assignment, as an argument, and as

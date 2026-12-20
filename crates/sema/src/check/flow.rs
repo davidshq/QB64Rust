@@ -44,9 +44,10 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Finds each `GOTO` and `ON … GOTO` whose target stands in a block that the jump is not in (spec
-    /// `compiler/editions`, "Forms the next edition leaves out"), for [`Self::jump_target`] to report. Each part of
-    /// an `IF` and each `CASE` is a block of its own.
+    /// Finds each `GOTO`, `ON … GOTO` and `RESUME label` whose target stands in a block that the jump is not in
+    /// (spec `compiler/editions`, "Forms the next edition leaves out"), for [`Self::jump_into_block`] to report. Each
+    /// part of an `IF` and each `CASE` is a block of its own. The label of an `ON ERROR GOTO` and of a `RUN` is found
+    /// when it stands in any block: an error may come from anywhere, and `RUN` starts the program again.
     fn find_jumps_into(&mut self, top: &[Node<'a>], skips: &Skips) {
         let mut cur = Cursor::new(self.program, skips, top.iter().copied());
         let mut places = Places::default();
@@ -113,6 +114,17 @@ impl<'a> Checker<'a> {
                         for t in s.targets() {
                             at.jump(t);
                         }
+                    } else if let Some(s) = ast::ResumeStmt::cast(n) {
+                        at.jump(s.target());
+                    } else if let Some(s) = ast::OnErrorStmt::cast(n) {
+                        at.jump_from_anywhere(s.target());
+                    } else if let Some(s) = ast::RunStmt::cast(n) {
+                        // A name or a number alone may be a label; [`Self::run`] reports it only when it is one.
+                        at.jump_from_anywhere(match s.operand() {
+                            Some(ast::Expr::Literal(l)) => l.token(),
+                            Some(ast::Expr::NameRef(name)) => name.name(),
+                            Some(_) | None => None,
+                        });
                     }
                 }
             }
@@ -524,12 +536,20 @@ impl<'a> Checker<'a> {
         Ok(())
     }
 
+    /// Reports the jump `what` to the label at `t` when [`Self::find_jumps_into`] found that it goes into a block:
+    /// `rule` says what the edition `next` allows.
+    fn jump_into_block(&mut self, t: Tok, what: &str, rule: &str) {
+        if let Some((word, line)) = self.jumps_into.get(&t.span) {
+            let shown = show_bytes(self.text(t.span));
+            let msg = format!("`{what} {shown}` jumps into the `{word}` on line {line}: {rule}");
+            self.old_form(t.span, &msg);
+        }
+    }
+
     /// The target of `GOTO` (`goto`), `GOSUB` or `RETURN`: a label or line number of the current body.
     fn jump_target(&mut self, t: Tok, goto: bool) -> R<LabelId> {
-        if goto && let Some((word, line)) = self.jumps_into.get(&t.span) {
-            let shown = show_bytes(self.text(t.span));
-            let msg = format!("`GOTO {shown}` jumps into the `{word}` on line {line}: a jump may only leave a block");
-            self.old_form(t.span, &msg);
+        if goto {
+            self.jump_into_block(t, "GOTO", "a jump may only leave a block");
         }
         self.label_for(t, self.cur, goto)
     }
@@ -686,6 +706,11 @@ impl<'a> Checker<'a> {
                     return Err(self.error(t.span, msg));
                 }
             }
+            self.jump_into_block(
+                t,
+                "ON ERROR GOTO",
+                "the label of an error handler stands outside every block",
+            );
             Some(self.label_ref(t, None)?)
         };
         let handler = match handler {
@@ -724,7 +749,10 @@ impl<'a> Checker<'a> {
             None => Resume::Retry,
             Some(t) if self.is_zero(t) => Resume::Retry,
             Some(_) if is_next => Resume::Next,
-            Some(t) => Resume::To(self.label_ref(t, self.cur)?),
+            Some(t) => {
+                self.jump_into_block(t, "RESUME", "a jump may only leave a block");
+                Resume::To(self.label_ref(t, self.cur)?)
+            }
         };
         self.push(node, StmtKind::Resume(resume));
         Ok(())
@@ -780,6 +808,7 @@ impl<'a> Checker<'a> {
                 );
                 return Err(self.error(t.span, msg));
             }
+            self.jump_into_block(t, "RUN", "the label of a `RUN` stands outside every block");
             RunTarget::Label(self.label_ref(t, None)?)
         } else if let Some(e) = s.operand() {
             let file = self.expr(e)?;
@@ -834,6 +863,14 @@ impl Places {
     fn jump(&mut self, target: Option<Tok>) {
         if let Some(t) = target {
             self.jumps.push((t, self.body, self.path()));
+        }
+    }
+
+    /// A jump to a label of the main module that may come from any place: every block the label stands in is one
+    /// it goes into.
+    fn jump_from_anywhere(&mut self, target: Option<Tok>) {
+        if let Some(t) = target {
+            self.jumps.push((t, None, Vec::new()));
         }
     }
 }

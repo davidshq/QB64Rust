@@ -73,7 +73,9 @@ files that the compiler adds to a program SHALL NOT be held to them.
   SHALL be accepted.
 - `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR` and `_DEFINE`.
 - A `GOTO`, an `ON … GOTO` or a line number after `THEN` or `ELSE` whose target stands in a block that the jump is not
-  in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted.
+  in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted. `RESUME label` is
+  held to the same rule. `ON ERROR GOTO label` and `RUN label` whose label stands in any block SHALL be errors: an
+  error may come from any place, and `RUN` starts the program again.
 - `DECLARE SUB` and `DECLARE FUNCTION`. `DECLARE LIBRARY` SHALL be accepted.
 - A SUB and a FUNCTION of one name, a library's procedures among them.
 - The argument of an event's SUB without parentheses, `ON TIMER(1) Tick 3`.
@@ -99,6 +101,19 @@ down.
 
 #### Scenario: A jump out of a loop
 - **WHEN** a `GOTO done` stands in a `FOR` and the label `done` below its `NEXT`
+- **THEN** the program compiles
+
+#### Scenario: An error handler in a loop
+- **WHEN** `ON ERROR GOTO handler` stands above a `FOR` whose body holds the label `handler`
+- **THEN** the compile fails at `handler` in the `ON ERROR GOTO` line, with an error that names the `FOR` and its
+  line
+
+#### Scenario: RUN to a label of its own loop
+- **WHEN** a `DO` holds the label `again` and `RUN again`
+- **THEN** the compile fails at `again` in the `RUN` line
+
+#### Scenario: RESUME inside its block
+- **WHEN** a `DO` holds the label `again` and `RESUME again`
 - **THEN** the program compiles
 
 #### Scenario: A file of QB64pe's

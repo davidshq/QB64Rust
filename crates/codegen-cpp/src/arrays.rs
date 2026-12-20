@@ -681,7 +681,10 @@ impl Emitter<'_> {
         let path = crate::trace::array_path(to);
         let ty = self.p.array_ty(to);
         let block = ("whole_arr_dst[0]", "0", "whole_arr_total");
-        let records = if guarded {
+        // An array inside an item has no entry: the copy is counted on its list or map.
+        let records = if to.has_item() {
+            return self.trace_untraced("item", crate::trace::borrowed(&path));
+        } else if guarded {
             self.trace_elements(path.clone(), ty, block, &what)
         } else {
             self.trace_element_loop(path.clone(), ty, block, &what)
@@ -833,15 +836,17 @@ impl Emitter<'_> {
                 (_, false) => ("array_copy_dst_start", "array_copy_src[5]"),
             };
             let first = format!("({first})-array_copy_dst[4]");
-            let records = if entry.starts_with("1d_") {
+            // An array inside an item has no entry: the copy is counted on its list or map.
+            let records = if entry.starts_with("1d_") && !to.has_item() {
                 self.trace_elements(path.clone(), t, ("array_copy_dst[0]", &first, count), "_ARRAYCOPY")
             } else {
                 None
             };
+            let what = if to.has_item() { "item" } else { "_ARRAYCOPY" };
             match records {
                 Some(records) => format!("{{{call}{records}}}"),
                 None => {
-                    let counted = self.trace_untraced("_ARRAYCOPY", crate::trace::borrowed(&path));
+                    let counted = self.trace_untraced(what, crate::trace::borrowed(&path));
                     format!("{{{}{call}}}", counted.unwrap_or_default())
                 }
             }
