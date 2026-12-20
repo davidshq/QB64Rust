@@ -73,8 +73,7 @@ the same gaps.
    instance `$USELIBRARY:'qb64rust/json'`. This suits JSON, INI files, dates, strings, paths, arguments and
    sorting. Written to compile with QB64pe 4.7.0 too, a program that uses it stays portable. It is shipped with
    each release, so its version always matches the compiler's.
-3. **Ship or fetch others' libraries.** `SOMEDAY.md` has a row for the extension to download a pinned release of
-   the pack. All four collections are MIT, MIT-0 or public domain (Toolbox64's `external\` folder holds third-party
+3. **Ship or fetch others' libraries.** All four collections are MIT, MIT-0 or public domain (Toolbox64's `external\` folder holds third-party
    code under its own licenses). `AGENTS.md` working rule 3 names none of them, so taking other authors' code in
    is the user's call.
 
