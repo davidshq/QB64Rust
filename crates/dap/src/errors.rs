@@ -59,6 +59,7 @@ pub const TEXTS: &[(i64, &str)] = &[
     (74, "Rename across disks"),
     (75, "Path/File access error"),
     (76, "Path not found"),
+    (91, "Object variable not set"),
     (258, "Invalid handle"),
     (300, "Memory region out of range"),
     (301, "Invalid size"),

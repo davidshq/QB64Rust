@@ -604,9 +604,9 @@ int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t ho
     // restrictions - 1=others cannot read, 2=others cannot write, 3=others cannot read or write(exclusive access)
     // how - 1=create(if it doesn't exist), 2=create(if it doesn't exist) & truncate
     //      3=create(if it doesn't exist)+undefined access[get whatever access is available]
-    static int32_t i, x;
+    int32_t i, x;
     static qbs *filenamez = NULL;
-    static gfs_file_struct *f;
+    gfs_file_struct *f;
 
     if (!filenamez)
         filenamez = qbs_new(0, 0);
@@ -744,7 +744,7 @@ int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t ho
             gfs_free(i);
             return -8;
         } // device unavailable
-        static DCB cs;
+        DCB cs;
         ZeroMemory(&cs, sizeof(DCB));
         cs.DCBlength = sizeof(DCB);
         if (!GetCommState(f->win_handle, &cs)) {
@@ -752,7 +752,7 @@ int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t ho
             gfs_free(i);
             return -8;
         } // device unavailable
-        static COMMTIMEOUTS ct;
+        COMMTIMEOUTS ct;
         ZeroMemory(&ct, sizeof(COMMTIMEOUTS));
 
         cs.BaudRate = f->com_baud_rate;
@@ -867,7 +867,7 @@ undefined_retry:
 
     if (how == 2) {
         // truncate file if size is not 0
-        static DWORD GetFileSize_low, GetFileSize_high;
+        DWORD GetFileSize_low, GetFileSize_high;
         GetFileSize_low = GetFileSize(f->win_handle, &GetFileSize_high);
         if (GetFileSize_low || GetFileSize_high) {
             CloseHandle(f->win_handle);
@@ -905,7 +905,7 @@ int32_t gfs_setpos(int32_t i, int64_t position) {
     if (position < 0)
         return -4; // illegal function call
 
-    static gfs_file_struct *f;
+    gfs_file_struct *f;
     f = &gfs_file[i];
 
 #ifdef GFS_C
@@ -947,7 +947,7 @@ int32_t gfs_setpos(int32_t i, int64_t position) {
 int64_t gfs_getpos(int32_t i) {
     if (!gfs_validhandle(i))
         return -2; // invalid handle
-    static gfs_file_struct *f;
+    gfs_file_struct *f;
     f = &gfs_file[i];
     return f->pos;
 }
@@ -956,13 +956,13 @@ int32_t gfs_write(int32_t i, int64_t position, uint8_t *data, int64_t size) {
     if (!gfs_validhandle(i))
         return -2; // invalid handle
 
-    static gfs_file_struct *f;
+    gfs_file_struct *f;
     f = &gfs_file[i];
     if (!f->write)
         return -3; // bad file mode
     if (size < 0)
         return -4; // illegal function call
-    static int32_t x;
+    int32_t x;
     if (position != -1) {
         if ((x = gfs_setpos(i, position)))
             return x; //(pass on error)
@@ -979,8 +979,8 @@ int32_t gfs_write(int32_t i, int64_t position, uint8_t *data, int64_t size) {
 #endif
 
 #ifdef GFS_WINDOWS
-    static uint32_t size2;
-    static int64_t written = 0;
+    uint32_t size2;
+    int64_t written = 0; // WriteFile sets its low 32 bits only
     while (size) {
         if (size > 4294967295) {
             size2 = 4294967295;
@@ -1017,13 +1017,13 @@ int32_t gfs_read(int32_t i, int64_t position, uint8_t *data, int64_t size) {
     if (!gfs_validhandle(i))
         return -2; // invalid handle
 
-    static gfs_file_struct *f;
+    gfs_file_struct *f;
     f = &gfs_file[i];
     if (!f->read)
         return -3; // bad file mode
     if (size < 0)
         return -4; // illegal function call
-    static int32_t x;
+    int32_t x;
     if (position != -1) {
         if ((x = gfs_setpos(i, position)))
             return x; //(pass on error)
@@ -1035,7 +1035,7 @@ int32_t gfs_read(int32_t i, int64_t position, uint8_t *data, int64_t size) {
     if (f->file_handle->bad()) { // note: 'eof' also sets the 'fail' flag, so only the 'bad' flag is checked
         return -7;               // assume: permission denied
     }
-    static int64_t bytesread;
+    int64_t bytesread;
     bytesread = f->file_handle->gcount();
     gfs_read_bytes_value = bytesread;
     f->pos += bytesread;
@@ -1049,8 +1049,8 @@ int32_t gfs_read(int32_t i, int64_t position, uint8_t *data, int64_t size) {
 #endif
 
 #ifdef GFS_WINDOWS
-    static uint32_t size2;
-    static int64_t bytesread = 0;
+    uint32_t size2;
+    int64_t bytesread = 0; // ReadFile sets its low 32 bits only
     while (size) {
         if (size > 4294967295) {
             size2 = 4294967295;
@@ -1096,7 +1096,7 @@ int32_t gfs_eof_reached(int32_t i) {
 int32_t gfs_eof_passed(int32_t i) {
     if (!gfs_validhandle(i))
         return -2; // invalid handle
-    static gfs_file_struct *f;
+    gfs_file_struct *f;
     f = &gfs_file[i];
     if (f->eof_passed)
         return 1;

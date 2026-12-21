@@ -3,7 +3,7 @@
 //! `qb64rust [-x] [-q] [-m] [-w] [-z|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>]
 //! [--dump tokens|tree|typed|ir|cpp|debug-info]
 //! [--toolchain-root <dir>] [--qb64pe-root <dir>] [--libqb-root <dir>] [--include-root <dir>] [--keep-build]
-//! [--coverage] [--libqb-coverage] [--trace-values] [--debug] [--call-trace|--no-call-trace] [--fixes on|off] [--fix <name>=on|off]...
+//! [--coverage] [--libqb-coverage] [--trace-values] [--sanitize address] [--debug] [--call-trace|--no-call-trace] [--fixes on|off] [--fix <name>=on|off]...
 //! [--target host|wasm]`
 //!
 //! `--target wasm` (experimental) builds a `$CONSOLE:ONLY` program to `<name>.js` and `<name>.wasm` for Node (spec
@@ -46,7 +46,7 @@ use qb64rust_base::fixes::{FIXES, Fixes};
 use qb64rust_base::layout::{Overrides, Settings};
 use qb64rust_driver::fixes::CliFix;
 use qb64rust_driver::lints::{CliLint, Lints};
-use qb64rust_driver::{FileLoader, compile, fixes, frontend_explicit, lints, output, report, settings, toolchain};
+use qb64rust_driver::{FileLoader, compile, fixes, frontend_strict, lints, output, report, settings, toolchain};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -54,7 +54,7 @@ use std::sync::Mutex;
 
 const USAGE: &str = "usage: qb64rust [-x|-c] [-q] [-m] [-w] [-e] [-p] [-z|--print-build-inputs] [-f:<setting>=<value>]... <file.bas> [-o <exe>] \
 [--dump tokens|tree|typed|ir|cpp|debug-info] [--toolchain-root <dir>] [--qb64pe-root <dir>] [--libqb-root <dir>] \
-[--include-root <dir>] [--keep-build] [--coverage] [--libqb-coverage] [--trace-values] [--debug] \
+[--include-root <dir>] [--keep-build] [--coverage] [--libqb-coverage] [--trace-values] [--sanitize address] [--debug] \
 [--call-trace|--no-call-trace] [--edition next|qb64pe] [--fixes on|off] [--fix <name>=on|off]... [--lints on|off] [--lint <code>=on|off]... [--no-settings] \
 [--target host|wasm] [--emsdk-root <dir>]\n\
        (--target wasm is experimental: a $CONSOLE:ONLY program built to <name>.js and <name>.wasm, run by node)\n\
@@ -160,6 +160,9 @@ struct Options {
     /// `QB64RUST_TRACE` names (OpenSpec change `value-trace`). The fragments differ, so the build cache's key does
     /// too.
     trace: bool,
+    /// `--sanitize address`: the program's own C++ built and linked with AddressSanitizer (spec `compiler/cli`,
+    /// "Sanitizer build"). libqb's objects are the ones every build shares.
+    sanitize: bool,
     /// `--debug`: a build for a debugger (design D1 of `m5-debug-build-symbols`): `-g`, unstripped, never optimised,
     /// and the debug symbol file beside the executable.
     debug: bool,
@@ -239,6 +242,7 @@ fn check_wasm_options(o: &Options) -> Result<(), String> {
         (o.coverage, "--coverage", "coverage builds are"),
         (o.libqb_coverage, "--libqb-coverage", "libqb coverage builds are"),
         (o.trace, "--trace-values", "value-trace builds are"),
+        (o.sanitize, "--sanitize", "sanitizer builds are"),
     ] {
         if given {
             return Err(format!("{option}: {what} not available on the wasm target"));
@@ -325,6 +329,13 @@ fn parse_args() -> Result<Options, String> {
             "--coverage" => o.coverage = true,
             "--libqb-coverage" => o.libqb_coverage = true,
             "--trace-values" => o.trace = true,
+            "--sanitize" => {
+                let v = value("--sanitize")?.to_string_lossy().to_string();
+                if v != "address" {
+                    return Err(format!("--sanitize takes address, not `{v}`"));
+                }
+                o.sanitize = true;
+            }
             "--debug" => o.debug = true,
             "--call-trace" => o.call_trace = Some(true),
             "--no-call-trace" => o.call_trace = Some(false),
@@ -392,12 +403,13 @@ fn parse_args() -> Result<Options, String> {
             || o.coverage
             || o.libqb_coverage
             || o.trace
+            || o.sanitize
             || o.call_trace.is_some()
             || o.purge)
     {
         return Err(
             "--print-paths prints the paths of a build without -o; it takes only --target and \
-                    --no-settings, not -o, -y, -z, -p, --dump, --report, --debug, --coverage, --trace-values or \
+                    --no-settings, not -o, -y, -z, -p, --dump, --report, --debug, --coverage, --trace-values, --sanitize or \
                     --call-trace"
                 .into(),
         );
@@ -1203,9 +1215,9 @@ fn format(o: &Options, input: &Path, name: &str, bytes: Vec<u8>) -> Result<ExitC
     }
     // `-e` holds here too: `qb64pe -y -e` rejects a variable not declared (measured, 2026-11-04). Here the error is
     // printed and the file still written (D-064).
-    let mut fe = frontend_explicit(
+    let mut fe = frontend_strict(
         Platform::host(),
-        o.explicit || build.explicit,
+        build.strict_with(o.explicit),
         &name,
         bytes,
         |file| {
@@ -1388,11 +1400,12 @@ fn run() -> Result<ExitCode, String> {
         coverage: o.coverage,
         libqb_coverage: o.libqb_coverage,
         trace: o.trace,
+        sanitize: o.sanitize,
         call_trace: build.call_trace(o.call_trace, o.debug),
         debug: o.debug,
         warnings: o.warnings,
         // `-e`, or declared variables from the settings file or the edition (design D3 of `edition-next`).
-        explicit: o.explicit || build.explicit,
+        strict: build.strict_with(o.explicit),
         settings: o.settings.clone(),
         fixes,
         extensions: build.extensions,

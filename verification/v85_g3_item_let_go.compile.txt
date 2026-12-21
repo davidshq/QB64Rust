@@ -1,0 +1,5 @@
+
+Undefined type
+Caused by (or after):
+LINE 13:KIDS AS LIST OF STRING
+exit=1

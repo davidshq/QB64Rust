@@ -9,15 +9,25 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      2026-10-03). **When a decision is put to the user, the panel's view comes with it**, unasked, with its
      recommendation (user: "always give the panel thoughts", 2026-10-26).
    - **The languages a language feature is compared with** (user asked for functional languages among
-     them, 2026-12-14). A study or a panel that weighs a feature of the language looks at these, and at
-     others where the topic calls for them (Swift, Zig, SQL):
+     them, 2026-12-14). A study or a panel that weighs a feature of the language looks at these first, and at
+     others where the topic calls for them (such as SQL). Every comparison shows at least Go and Python beside
+     the BASICs, also a short one in a reply (user, 2026-12-18):
      - Python, Go, Rust, C# and JavaScript or TypeScript, the set studies `48` and `64` used;
      - F#, Elixir and Clojure, three functional languages: F# typed, in the ML family, its values immutable
        unless declared `mutable`; Elixir dynamic, built on pattern matching; Clojure a Lisp whose
        collections are immutable and share their structure. The user asked for Clojure; F# and Elixir are
        Claude's choice, and the user may swap them (Haskell, OCaml, Elm);
-     - FreeBASIC (read only, nothing copied: working rule 3), Visual Basic .NET and True BASIC, BASIC's own
-       later forms.
+     - FreeBASIC (read only, nothing copied: working rule 3), Visual Basic .NET, True BASIC, Xojo and
+       BlitzMax NG (user, 2026-12-18), BASIC's own later forms.
+
+     **A second tier is considered each time, but used only where it adds something** (user, 2026-12-17):
+     Swift, Dart, Julia, Ruby, Kotlin, Erlang, Zig, Mojo and Nim, and among the BASICs Visual Basic for
+     Applications, and PureBasic, Gambas and BBC BASIC (user, 2026-12-18).
+
+     **More languages to consider where the topic calls for them** (user, 2026-12-17): Gleam, Odin, MoonBit,
+     Unison, Roc, Carbon, V, Pony and Crystal.
+
+     What each language is: `..\language-history\LANGUAGES.md`.
 
      Each fact about another language is checked in its own documentation (rule 17).
    - **Count effort in Claude's time, not a person's**, in the panel and everywhere else. When weighing whether

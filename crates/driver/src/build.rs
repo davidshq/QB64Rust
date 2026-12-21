@@ -484,6 +484,9 @@ pub struct Settings {
     /// `--debug`: the program's own objects with `-g` and never `-O2`, the executable unstripped (design D1 of
     /// `m5-debug-build-symbols`).
     pub debug: bool,
+    /// `--sanitize address`: the program's own objects and the link with AddressSanitizer, with `-g` and unstripped
+    /// so that a report names lines ([`sanitize_makefile`]). libqb's objects are not built again.
+    pub sanitize: bool,
     /// `StripDebugSymbols=false`: the executable unstripped (`STRIP_SYMBOLS=n`), as `qb64pe` passes it, nothing more.
     pub keep_symbols: bool,
     /// `ExtraLinkerFlags`: added to the end of the link command (`CXXLIBS_EXTRA`), as `qb64pe` does. The test
@@ -1032,6 +1035,10 @@ fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
     h.write(&[u8::from(settings.optimize)]);
     h.write(&[u8::from(settings.debug)]);
     h.write(&[u8::from(settings.keep_symbols)]);
+    // Only when on, so that every other build's key is as it was.
+    if settings.sanitize {
+        h.write(b"sanitize address\0");
+    }
     h.write(&[u8::from(settings.license)]);
     h.write(settings.extra_link.as_bytes());
     h.write(b"\0");
@@ -1197,7 +1204,81 @@ pub(crate) fn open_lock_file(path: &Path) -> std::io::Result<std::fs::File> {
 /// The goal of the makefile [`lock_objects`] adds: everything `exe` takes from the copy (`QBLIB` and `EXE_LIBS`,
 /// the `Makefile`'s own names) and nothing of the program's own (`qbx.o`, the icon's object, the executable).
 const OBJECTS_MAKEFILE: &str = "# Written by qb64rust: what a build with these flags takes from the copy of libqb.\n\
-                                qb64rust-objects: $(QBLIB) $(EXE_LIBS)\n";
+                                qb64rust-objects: $(QBLIB) $(EXE_LIBS) $(QBX_PCH_GCH)\n";
+
+/// The make flags (`Settings::flags`, by their names) that make the `Makefile` add a macro to the flags of `qbx.cpp`,
+/// and so may change what the headers of `qb64rust-qbx.h` say. Each set of them gets a precompiled header of its own
+/// ([`qbx_pch_key`]). `pch_flags_are_the_ones_that_add_macros` checks the `Makefile` and every `build.mk` for others.
+const QBX_PCH_FLAGS: [&str; 12] = [
+    "DEP_AUDIO_MINIAUDIO",
+    "DEP_CONSOLE_ONLY",
+    "DEP_DEVICEINPUT",
+    "DEP_GL",
+    "DEP_HTTP",
+    "DEP_ICON",
+    "DEP_ICON_RC",
+    "DEP_IMAGE_CODEC",
+    "DEP_PRINTER",
+    "DEP_SCREENIMAGE",
+    "DEP_SHELL",
+    "DEP_SOCKETS",
+];
+
+/// Changed when the way the precompiled header is made changes, so that every build makes it again.
+const QBX_PCH_VERSION: &str = "qbx-pch 1";
+
+/// The header a precompiled header is made from, in its own folder ([`qbx_pch_header`]): the `Makefile` makes
+/// `<it>.gch` beside it, and compiles `qbx.cpp` with `-include <it>`.
+const QBX_PCH_HEADER: &str = "qbx-pch.h";
+
+/// What [`QBX_PCH_HEADER`] holds.
+const QBX_PCH_TEXT: &str = "// Written by qb64rust: the header its precompiled header is made from.\n\
+                            #include \"qb64rust-qbx.h\"\n";
+
+/// 16 hex digits that name a precompiled header of `qbx.cpp`'s headers (OpenSpec change `qbx-precompiled-header`):
+/// a hash of [`QBX_PCH_VERSION`], the program's makefile (`mk`, which holds `-O2` or `-g` and the other flags of
+/// `qbx.cpp`), and the flags among `flags` that add a macro ([`QBX_PCH_FLAGS`]), in order of name. The folder of
+/// objects it goes in already stands for the toolchain and libqb's own flags ([`objects_folder`]).
+fn qbx_pch_key(mk: &str, flags: &[&str]) -> String {
+    let mut chosen: Vec<&str> = flags
+        .iter()
+        .copied()
+        .filter(|f| QBX_PCH_FLAGS.contains(&f.split('=').next().unwrap_or(f)))
+        .collect();
+    chosen.sort_unstable();
+    let mut h = Fnv128::new();
+    h.write(QBX_PCH_VERSION.as_bytes());
+    h.write(b"\0");
+    h.write(mk.as_bytes());
+    for f in chosen {
+        h.write(b"\0");
+        h.write(f.as_bytes());
+    }
+    format!("{:016x}", (h.0 >> 64) as u64)
+}
+
+/// The [`QBX_PCH_HEADER`] of a build whose makefile is `mk`: `<OBJ_C>/qbx-pch/<key>/qbx-pch.h` ([`qbx_pch_key`]).
+fn qbx_pch_header(folder: &ObjectsFolder, mk: &str, flags: &[&str]) -> PathBuf {
+    folder
+        .obj_c()
+        .join("qbx-pch")
+        .join(qbx_pch_key(mk, flags))
+        .join(QBX_PCH_HEADER)
+}
+
+/// Writes `header` ([`QBX_PCH_TEXT`]) unless it is there, through a file beside it, so that a build at the same time
+/// never reads half of it. Called holding the objects' lock: a missing header makes `make -q` say the objects are
+/// out of date, so the lock is then held alone ([`lock_objects`]).
+fn write_qbx_pch_header(libqb: &Path, header: &Path) -> Result<(), String> {
+    if header.is_file() {
+        return Ok(());
+    }
+    let dir = header.parent().expect("the header is in a folder");
+    std::fs::create_dir_all(dir).map_err(|e| cannot_write(libqb, &e))?;
+    let part = header.with_extension("h.part");
+    std::fs::write(&part, QBX_PCH_TEXT).map_err(|e| cannot_write(libqb, &e))?;
+    std::fs::rename(&part, header).map_err(|e| cannot_write(libqb, &e))
+}
 
 /// The file in a folder of objects ([`ObjectsFolder`]) that says how they were built ([`objects_stamp`]). Its time
 /// says when a build last used the folder ([`remove_unused_folders`]). Before OpenSpec change `libqb-build-folder` it
@@ -1861,17 +1942,29 @@ fn program_makefile(platform: Platform, host: Platform, libqb: &Path, optimize: 
     match platform {
         Platform::Windows => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
-             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += {level}-fwrapv \
+             $(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += {level}-fwrapv \
              -mno-incremental-linker-compatible -I{}/internal/c\n\
              CXXLIBS += -Wl,--no-insert-timestamp\n",
             slash(libqb)
         ),
         Platform::Linux | Platform::Wasm | Platform::MacOs => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
-             $(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: {private}CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
+             $(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: {private}CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
             slash(libqb)
         ),
     }
+}
+
+/// What `--sanitize address` adds to the program's makefile ([`program_makefile`]): AddressSanitizer for the
+/// program's own objects, with `-g` and frame pointers so that a report names lines, and for the link, which brings
+/// the sanitizer's runtime. libqb's objects are the ones every build shares; the runtime still sees each `malloc`
+/// and `free` of theirs.
+fn sanitize_makefile(host: Platform) -> String {
+    format!(
+        "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: {}CXXFLAGS += -fsanitize=address \
+         -fno-omit-frame-pointer -g\nCXXLIBS += -fsanitize=address\n",
+        private_word(host)
+    )
 }
 
 /// `private ` before a target-specific variable, or nothing where `make` runs on macOS: Apple's `make` is GNU make
@@ -2103,7 +2196,8 @@ fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings,
 /// As `qb64pe` passes it for `StripDebugSymbols=false` (`qb64pe.bas` 13767), and for `--debug`: the `Makefile`
 /// neither strips nor writes the `.sym` file. A wasm build is never stripped ([`make_command`] passes it there).
 fn strip_arg(platform: Platform, settings: &Settings) -> Option<&'static str> {
-    ((settings.debug || settings.keep_symbols) && platform != Platform::Wasm).then_some("STRIP_SYMBOLS=n")
+    ((settings.debug || settings.keep_symbols || settings.sanitize) && platform != Platform::Wasm)
+        .then_some("STRIP_SYMBOLS=n")
 }
 
 fn build_with_make(
@@ -2137,9 +2231,6 @@ fn build_with_make(
     if !quiet {
         println!("building {}", exe.display());
     }
-    // Held until `make` has ended: shared while the folder's objects are only read, alone while they are built.
-    let _objects = lock_objects(&cmd, build, &roots.libqb, &folder)?;
-    let program_mk = build.join("program.mk");
     let mut mk = program_makefile(
         platform,
         Platform::host(),
@@ -2147,6 +2238,27 @@ fn build_with_make(
         settings.optimize,
         settings.debug,
     );
+    // Before the precompiled header is named: its key takes the makefile, so a sanitizer build gets a header of its
+    // own, which clang needs (it refuses a header made without the sanitizer).
+    if settings.sanitize {
+        mk.push_str(&sanitize_makefile(Platform::host()));
+    }
+    // The precompiled header of `qbx.cpp`'s headers, in the folder of objects (OpenSpec change
+    // `qbx-precompiled-header`). Relative to the copy, as `OBJ_C` is. Not on the wasm target, whose `qbx.cpp` is
+    // compiled as before.
+    let pch = (platform != Platform::Wasm).then(|| qbx_pch_header(&folder, &mk, &settings.flags));
+    if let Some(pch) = &pch {
+        cmd.arg(format!(
+            "QBX_PCH={}",
+            slash(pch.strip_prefix(&roots.libqb).unwrap_or(pch))
+        ));
+    }
+    // Held until `make` has ended: shared while the folder's objects are only read, alone while they are built.
+    let _objects = lock_objects(&cmd, build, &roots.libqb, &folder)?;
+    if let Some(pch) = &pch {
+        write_qbx_pch_header(&roots.libqb, pch)?;
+    }
+    let program_mk = build.join("program.mk");
     if platform == Platform::Wasm {
         let pre_js = build.join("wasm-pre.js");
         std::fs::write(&pre_js, WASM_PRE_JS).map_err(|e| format!("writing {}: {e}", pre_js.display()))?;
@@ -2679,6 +2791,36 @@ mod tests {
         assert_eq!(strip_arg(Platform::Wasm, &debug), None);
     }
 
+    /// `--sanitize address` (spec `compiler/cli`, "Sanitizer build"): the program's own objects and the link get
+    /// AddressSanitizer, the executable keeps its symbols, and the build has a key and a precompiled header of its
+    /// own. libqb's objects get nothing: the flags are on the program's targets alone.
+    #[test]
+    fn a_sanitizer_build_instruments_the_program_alone() {
+        let mk = sanitize_makefile(Platform::Windows);
+        assert_eq!(
+            mk,
+            "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fsanitize=address \
+             -fno-omit-frame-pointer -g\nCXXLIBS += -fsanitize=address\n"
+        );
+        // Apple's make has no `private` (`private_word`).
+        assert!(sanitize_makefile(Platform::MacOs).contains("embedded.o: CXXFLAGS += -fsanitize=address"));
+        let sanitize = Settings {
+            sanitize: true,
+            ..Settings::default()
+        };
+        for platform in [Platform::Windows, Platform::Linux, Platform::MacOs] {
+            assert_eq!(strip_arg(platform, &sanitize), Some("STRIP_SYMBOLS=n"));
+        }
+        let plain = program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), false, false);
+        assert_ne!(qbx_pch_key(&plain, &[]), qbx_pch_key(&format!("{plain}{mk}"), &[]));
+        let d = tempfile::tempdir().unwrap();
+        let roots = two_roots(d.path());
+        assert_ne!(
+            build_key(&roots, d.path(), &Settings::default()),
+            build_key(&roots, d.path(), &sanitize)
+        );
+    }
+
     /// The generated files' includes of files outside `temp` are in the libqb memo's key, and so is an absolute
     /// name of a file that exists; `temp`'s own files by their relative names and the non-`.txt` files are not.
     #[test]
@@ -2913,7 +3055,7 @@ mod tests {
         let mk = program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), false, false);
         assert!(
             mk.ends_with(
-                "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv \
+                "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv \
                  -mno-incremental-linker-compatible -Ix/libqb/internal/c\nCXXLIBS += -Wl,--no-insert-timestamp\n"
             ),
             "{mk}"
@@ -2922,14 +3064,135 @@ mod tests {
             program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), true, false)
                 .contains("private CXXFLAGS += -O2 -fwrapv ")
         );
-        let unix = "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
-        let apple = "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
+        let unix = "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
+        let apple =
+            "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
         let mk = |platform, host| program_makefile(platform, host, Path::new("x/libqb"), false, false);
         assert!(mk(Platform::Linux, Platform::Linux).ends_with(unix));
         assert!(mk(Platform::Wasm, Platform::Linux).ends_with(unix));
         // Apple's GNU make 3.81 has no `private`, for the wasm target too (task 8.4 of `m8-macos`).
         assert!(mk(Platform::MacOs, Platform::MacOs).ends_with(apple));
         assert!(mk(Platform::Wasm, Platform::MacOs).ends_with(apple));
+    }
+
+    /// The precompiled header's key: the same for the same makefile and macro flags in any order, whatever the
+    /// other flags; another for another makefile or another macro flag (OpenSpec change `qbx-precompiled-header`).
+    #[test]
+    fn qbx_pch_key_follows_the_makefile_and_the_macro_flags() {
+        let mk = program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), false, false);
+        let o2 = program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), true, false);
+        let key = qbx_pch_key(&mk, &["DEP_GL=y", "DEP_DRAW=y", "DEP_SOCKETS=y"]);
+        assert_eq!(key.len(), 16);
+        assert_eq!(key, qbx_pch_key(&mk, &["DEP_SOCKETS=y", "DEP_GL=y"]));
+        assert_eq!(key, qbx_pch_key(&mk, &["DEP_SOCKETS=y", "DEP_TOSTR=y", "DEP_GL=y"]));
+        assert_ne!(key, qbx_pch_key(&o2, &["DEP_GL=y", "DEP_SOCKETS=y"]));
+        assert_ne!(key, qbx_pch_key(&mk, &["DEP_GL=y"]));
+        for flag in QBX_PCH_FLAGS {
+            assert_ne!(
+                qbx_pch_key(&mk, &[]),
+                qbx_pch_key(&mk, &[&format!("{flag}=y")]),
+                "{flag}"
+            );
+        }
+        let folder = ObjectsFolder {
+            path: PathBuf::from("copy/build/windows-0"),
+            stamp: String::new(),
+        };
+        let header = qbx_pch_header(&folder, &mk, &["DEP_GL=y"]);
+        assert_eq!(
+            slash(&header),
+            format!(
+                "copy/build/windows-0/internal/c/qbx-pch/{}/qbx-pch.h",
+                qbx_pch_key(&mk, &["DEP_GL=y"])
+            )
+        );
+    }
+
+    /// The variables a line of a makefile assigns to whose names hold `FLAGS` (`CXXFLAGS += …`, `$(X): private
+    /// QBX_CXXFLAGS += …`), and the make flags (`DEP_*`) named on the line or in the conditionals around it.
+    fn flags_assignments(text: &str) -> Vec<(usize, String, Vec<String>)> {
+        /// The `DEP_*` names in `line`.
+        fn deps(line: &str) -> Vec<String> {
+            line.match_indices("DEP_")
+                .map(|(i, _)| {
+                    line[i..]
+                        .chars()
+                        .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                        .collect()
+                })
+                .collect()
+        }
+        let mut open: Vec<Vec<String>> = Vec::new();
+        let mut out = Vec::new();
+        for (n, raw) in text.lines().enumerate() {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            let word = line.split_whitespace().next().unwrap_or("");
+            match word {
+                "ifeq" | "ifneq" | "ifdef" | "ifndef" => open.push(deps(line)),
+                // `else ifneq …` shares the first condition's `endif`, so it takes its place.
+                "else" => {
+                    if let Some(top) = open.last_mut() {
+                        top.extend(deps(line));
+                    }
+                }
+                "endif" => {
+                    open.pop();
+                }
+                _ => {}
+            }
+            let Some(eq) = line.find('=') else { continue };
+            let left = line[..eq].trim_end_matches(['+', ':', '?']).trim_end();
+            let name = left.rsplit([' ', '\t', ':']).next().unwrap_or("").trim();
+            if name.contains("FLAGS") && !word.starts_with("if") {
+                let mut named: Vec<String> = open.iter().flatten().cloned().collect();
+                named.extend(deps(line));
+                out.push((n + 1, name.to_string(), named));
+            }
+        }
+        out
+    }
+
+    /// The make flags whose macros reach `qbx.cpp` are [`QBX_PCH_FLAGS`]: in the `Makefile` and every `build.mk`, a
+    /// variable of flags is changed under no other `DEP_*` flag. Another such flag would need a precompiled header
+    /// of its own, and without it in the key a build would use one made with the wrong macros, which clang does
+    /// without a word.
+    #[test]
+    fn pch_flags_are_the_ones_that_add_macros() {
+        let sample = "ifneq ($(filter y,$(DEP_GL)),)\n\tCXXFLAGS += -DDEPENDENCY_GL\nendif\n\
+                      ifneq ($(filter y,$(DEP_NEW)),)\n\tEXE_LIBS += x\n\tCXXFLAGS += -DNEW\nendif\n";
+        let found = flags_assignments(sample);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert_eq!(found[1], (6, "CXXFLAGS".to_string(), vec!["DEP_NEW".to_string()]));
+        let libqb = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libqb");
+        let mut files = vec![libqb.join("Makefile")];
+        fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(dir).expect("libqb's folder").flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, files);
+                } else if e.file_name() == "build.mk" {
+                    files.push(p);
+                }
+            }
+        }
+        walk(&libqb.join("internal/c"), &mut files);
+        assert!(files.len() > 5, "{files:?}");
+        let mut wrong = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for file in &files {
+            #[expect(clippy::disallowed_methods, reason = "libqb's makefiles, not BASIC source")]
+            let text = std::fs::read_to_string(file).expect("a makefile");
+            for (line, name, named) in flags_assignments(&text) {
+                seen.extend(named.iter().cloned());
+                for dep in named.iter().filter(|d| !QBX_PCH_FLAGS.contains(&d.as_str())) {
+                    wrong.push(format!("{}:{line}: {name} under {dep}", file.display()));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "add these flags to QBX_PCH_FLAGS: {wrong:#?}");
+        // The walk found the flags it guards: each of the list's adds a macro somewhere.
+        let listed: std::collections::BTreeSet<String> = QBX_PCH_FLAGS.iter().map(|f| f.to_string()).collect();
+        assert_eq!(seen, listed);
     }
 
     /// A debug build: `-g`, and never `-O2`, even with `OptimizeCppProgram` (design D1 of `m5-debug-build-symbols`).

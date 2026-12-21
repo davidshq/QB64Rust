@@ -1,43 +1,5 @@
-#include "common.h"
-
-#include "array-copy.h"
-#include "audio.h"
-#include "bitops.h"
-#include "clipboard.h"
-#include "command.h"
-#include "compression.h"
-#include "console.h"
-#include "datetime.h"
-#include "encoding.h"
-#include "environ.h"
-#include "error_handle.h"
-#include "event.h"
-#include "extended_math.h"
-#include "file-fields.h"
-#include "filepath.h"
-#include "filesystem.h"
-#include "font.h"
-#include "game_controller.h"
-#include "graphics.h"
-#include "gui.h"
-#include "hashing.h"
-#include "hexoctbin.h"
-#include "image.h"
-#include "key-events.h"
-#include "keyboard.h"
-#include "logging.h"
-#include "memblock.h"
-#include "mouse.h"
-#include "printer.h"
-#include "qb64rust-sub-gl.h"
-#include "qbmath.h"
-#include "qbs-mk-cv.h"
-#include "qbs.h"
-#include "rounding.h"
-#include "shell.h"
-#include "window.h"
-
-#include <atomic>
+// QB64Rust: the headers, in one file that a build precompiles (OpenSpec change qbx-precompiled-header).
+#include "qb64rust-qbx.h"
 
 extern void unlockvWatchHandle();
 extern int32 vWatchHandle();
@@ -401,7 +363,7 @@ inline void swap_longdouble(void *a, void *b) {
 }
 
 void swap_string(qbs *a, qbs *b) {
-    static qbs *c;
+    qbs *c;
     c = qbs_new(a->len, 0);
     memcpy(c->chr, a->chr, a->len);
     qbs_set(a, b);
@@ -410,23 +372,23 @@ void swap_string(qbs *a, qbs *b) {
 }
 
 void swap_block(void *a, void *b, uint32 bytes) {
-    static uint32 quads;
+    uint32 quads;
     quads = bytes >> 2;
-    static uint32 *a32, *b32;
+    uint32 *a32, *b32;
     a32 = (uint32 *)a;
     b32 = (uint32 *)b;
     while (quads--) {
-        static uint32 c;
+        uint32 c;
         c = *a32;
         *a32++ = *b32;
         *b32++ = c;
     }
     bytes &= 3;
-    static uint8 *a8, *b8;
+    uint8 *a8, *b8;
     a8 = (uint8 *)a32;
     b8 = (uint8 *)b32;
     while (bytes--) {
-        static uint8 c;
+        uint8 c;
         c = *a8;
         *a8++ = *b8;
         *b8++ = c;
@@ -436,7 +398,7 @@ void swap_block(void *a, void *b, uint32 bytes) {
 static std::atomic<bool> disableEvents = false;
 
 ptrszint check_lbound(ptrszint *array, int32 index, int32 num_indexes) {
-    static ptrszint ret;
+    ptrszint ret;
     disableEvents = true;
     ret = func_lbound((ptrszint *)(*array), index, num_indexes);
     clear_error();
@@ -445,7 +407,7 @@ ptrszint check_lbound(ptrszint *array, int32 index, int32 num_indexes) {
 }
 
 ptrszint check_ubound(ptrszint *array, int32 index, int32 num_indexes) {
-    static ptrszint ret;
+    ptrszint ret;
     disableEvents = true;
     ret = func_ubound((ptrszint *)(*array), index, num_indexes);
     clear_error();
@@ -521,7 +483,7 @@ void set_dynamic_info() {
 }
 
 void sub_clear(int32 ignore, int32 ignore2, int32 stack, int32 passed) {
-    static ptrszint tmp_long;
+    ptrszint tmp_long;
 // note: stack can be ignored
 #include "../temp/clear.txt"
     // reset DATA read offset
@@ -1006,15 +968,15 @@ qbs *func__device(int32 i, int32 passed) {
 }
 
 int32 func__deviceinput(int32 i, int32 passed) {
-    static device_struct *d;
-    static int32 retval;
+    device_struct *d;
+    int32 retval;
     retval = -1;
     device_selected = -1;
 
     if (!passed) {
         // find oldest event across all devices
-        static int32 i2;
-        static int64 index, lowest_index;
+        int32 i2;
+        int64 index, lowest_index = 0; // read only once i2 is set, and set with it
         i2 = -1;
         for (i = 1; i <= device_last; i++) {
             d = &devices[i];
@@ -1053,7 +1015,7 @@ int32 func__button(int32 i, int32 passed) {
         error(5);
         return 0;
     }
-    static device_struct *d;
+    device_struct *d;
     d = &devices[device_selected];
     if (!passed)
         i = 1;
@@ -1071,7 +1033,7 @@ int32 func__buttonchange(int32 i, int32 passed) {
         error(5);
         return 0;
     }
-    static device_struct *d;
+    device_struct *d;
     d = &devices[device_selected];
     if (!passed)
         i = 1;
@@ -1079,7 +1041,7 @@ int32 func__buttonchange(int32 i, int32 passed) {
         error(5);
         return 0;
     }
-    static int32 old_value, value;
+    int32 old_value, value;
     value = getDeviceEventButtonValue(d, 1, i - 1);
     old_value = getDeviceEventButtonValue(d, 0, i - 1);
     if (value > old_value)
@@ -1094,7 +1056,7 @@ double func__axis(int32 i, int32 passed) {
         error(5);
         return 0;
     }
-    static device_struct *d;
+    device_struct *d;
     d = &devices[device_selected];
     if (!passed)
         i = 1;
@@ -1110,7 +1072,7 @@ double func__wheel(int32 i, int32 passed) {
         error(5);
         return 0;
     }
-    static device_struct *d;
+    device_struct *d;
     d = &devices[device_selected];
     if (!passed)
         i = 1;
@@ -1126,7 +1088,7 @@ int32 func__lastbutton(int32 di, int32 passed) {
         di = device_selected;
     if (di < 1 || di > device_last)
         error(5);
-    static device_struct *d;
+    device_struct *d;
     d = &devices[di];
     return d->lastbutton;
 }
@@ -1136,7 +1098,7 @@ int32 func__lastaxis(int32 di, int32 passed) {
         di = device_selected;
     if (di < 1 || di > device_last)
         error(5);
-    static device_struct *d;
+    device_struct *d;
     d = &devices[di];
     return d->lastaxis;
 }
@@ -1146,7 +1108,7 @@ int32 func__lastwheel(int32 di, int32 passed) {
         di = device_selected;
     if (di < 1 || di > device_last)
         error(5);
-    static device_struct *d;
+    device_struct *d;
     d = &devices[di];
     return d->lastwheel;
 }
@@ -1175,7 +1137,7 @@ void onstrig_setup(int32 i, int32 controller, int32 controller_passed, uint32 id
             i -= 2;
         }
     }
-    static int32 button;
+    int32 button;
     button = (i >> 2) + 1;
     if (i & 1) {
         error(5);
@@ -1201,7 +1163,7 @@ void sub_strig(int32 i, int32 controller, int32 option, int32 passed) {
     //      Reference: http://www.antonis.de/qbebooks/gwbasman/strig.html
     //      QB64 makes STRIG ON/OFF/STOP change the checking status for all
     //      buttons
-    static int32 i1, i2;
+    int32 i1, i2;
     if (passed > 0) {
         if (i < 0 || i > 65535) {
             error(5);
@@ -1219,7 +1181,7 @@ void sub_strig(int32 i, int32 controller, int32 option, int32 passed) {
                 i -= 2;
             }
         }
-        static int32 button;
+        int32 button;
         button = (i >> 2) + 1;
         if (i & 1) {
             error(5);
@@ -1275,7 +1237,7 @@ void start_timers() {
 int32 func__freetimer() {
     if (is_error_pending())
         return 0;
-    static int32 i;
+    int32 i;
     if (ontimer_freelist_available) {
         i = ontimer_freelist[ontimer_freelist_available--];
     } else {
@@ -1380,8 +1342,8 @@ void sub_timer(int32 i, int32 option, int32 passed) {
 }
 
 void TIMERTHREAD(void *unused) {
-    static int32 i;
-    static double time_now = 100000;
+    int32 i;
+    double time_now;
     while (1) {
     quick_lock:
         if (ontimerthread_lock == 1)

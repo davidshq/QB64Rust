@@ -22,13 +22,19 @@ Claude may do with the index (stage, unstage, stash) only when the user allows i
     holds for every repo: this one, the game repos and `..\qbjs`.
     - The user stages and commits in the repo's main folder, never in a worktree.
     - Work Claude did in a worktree (such as `..\qbjs-wt\<name>`, made while another branch waited) is
-      brought into the main folder only after the branch before it is committed. Check out its branch
-      there, move the changes over with a plain `git apply` (never `-3` or `--index`, which stage), and
-      remove the worktree. Then say it is ready, and bring in the next one only after it is committed.
+      brought into the main folder only after the work before it is committed. Move the changes over with a
+      plain `git apply` (never `-3` or `--index`, which stage), and remove the worktree. Then say it is ready,
+      and bring in the next one only after it is committed.
+    - **It goes onto the branch the main folder is on, the one in progress that is not merged yet** (user,
+      2026-12-18). "On a separate worktree" does not ask for a separate branch: the worktree's own branch is
+      scaffolding, deleted once the work is over. A branch of its own is only for when the user asks, and for
+      `..\qbjs`, where each pull request needs one.
     - Before switching the main folder to another branch, check that no run is about to copy it.
       `tools\winvm\game.ps1` copies the game and each `-With` folder at the start of each run.
     - This is about handing work over. A worktree the user makes to test a commit (`just full`) is not
       affected.
 
     *Why:* on 2026-11-18 three QBJS fixes waited in three worktrees, where the user could not stage
-    and commit them one by one.
+    and commit them one by one. And on 2026-12-17 and 2026-12-18 `qbx-pch`, `libqb-statics` and `ref-type`
+    were each handed over on a branch of their own (user: "you should have been merging into the same
+    branch we've been working on").

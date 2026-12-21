@@ -1,0 +1,2 @@
+D-104  # GET in SCREEN 1 stores a row's last pixels: judged by diverged/v90_a5_get_screen1.out.txt
+D-105  # GET in SCREEN 1 into an array too small is error 5: judged by the same file

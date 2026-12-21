@@ -72,9 +72,9 @@ uint8_t qbs_str_buffer[32];
 uint8_t qbs_str_buffer2[32];
 
 qbs *qbs_str(float value) {
-    static qbs *tqbs;
+    qbs *tqbs;
     tqbs = qbs_new(16, 1);
-    static int32_t l, i, i2, i3, digits, exponent;
+    int32_t l, i, i2, i3, digits, exponent;
     l = sprintf((char *)&qbs_str_buffer, "% .6E", value);
     // IMPORTANT: assumed l==14
     if (l == 13) {
@@ -154,9 +154,9 @@ asdecimal:
 }
 
 qbs *qbs_str(double value) {
-    static qbs *tqbs;
+    qbs *tqbs;
     tqbs = qbs_new(32, 1);
-    static int32_t l, i, i2, i3, digits, exponent;
+    int32_t l, i, i2, i3, digits, exponent;
 
     l = sprintf((char *)&qbs_str_buffer, "% .15E", value);
     // IMPORTANT: assumed l==23

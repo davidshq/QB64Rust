@@ -10,8 +10,10 @@ QB64pe accepts.
 ### Requirement: Named features and groups
 Each language extension SHALL be a feature with a fixed name. A group SHALL be a fixed name for several
 features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
-`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE` and `PARAMS`; the one group SHALL be `QB64RUST`, which holds all
-nine. A feature that is off SHALL change nothing: the file SHALL compile as with no switch at all.
+`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS` and `REFTYPES`; the one group SHALL be `QB64RUST`, which
+holds all ten. `REFTYPES` SHALL add the words `REF`, `NEW` and `NOTHING`, so it has an underscore spelling
+(`_REFTYPES`: `_REF TYPE`, `_NEW` and `_NOTHING`). A feature that is off SHALL change nothing: the file SHALL
+compile as with no switch at all.
 
 #### Scenario: Off is QB64pe's
 - **WHEN** a program of the corpus or the verification suite that has no `$EXTENSIONS` line is built with no
@@ -56,6 +58,16 @@ nine. A feature that is off SHALL change nothing: the file SHALL compile as with
 - **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then a SUB that begins
   `SUB Bump (BYREF n AS LONG)`
 - **THEN** the file compiles
+
+#### Scenario: The group turns shared records on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then a block `REF TYPE Side` with a field
+  `name AS STRING`, closed by `END TYPE`
+- **THEN** the file compiles
+
+#### Scenario: The underscore spelling of REFTYPES
+- **WHEN** a file holds `$EXTENSIONS:_REFTYPES`, then `nothing = 3`, then a block `_REF TYPE Side` closed by
+  `END TYPE`, and `DIM s AS Side = _NEW Side`
+- **THEN** the file compiles: `nothing` is a variable
 
 #### Scenario: The group without one feature
 - **WHEN** a file holds `$EXTENSIONS:QB64RUST, !CALLPARENS` and the line `Show 3, 4`

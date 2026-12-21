@@ -22,7 +22,8 @@ after the parameter list is an error.
 <!-- src: language/collections "A FUNCTION's result written with RETURNS"; verification\v85_f1_function_results -->
 
 `DECLARE SUB` and `DECLARE FUNCTION` lines are accepted and change nothing; calls are checked against the definition.
-<!-- src: language/procedures "DECLARE lines" -->
+In the edition `next` they are compile errors.
+<!-- src: language/procedures "DECLARE lines"; compiler/editions "Forms the next edition leaves out" -->
 
 ## Calls with parentheses
 
@@ -131,6 +132,11 @@ The file that defines a procedure decides how its arguments are taken. A file wi
 procedure with `BYREF` parameters by writing a plain variable there; a file with it on calls a procedure of a
 file with it off as that file does.
 <!-- src: tests\frontend\params_off_errors.bas; crates\driver\tests\it\modules.rs -->
+
+A [`REF TYPE`](../entries/ref-type.md) record passed to a procedure is the caller's record, with no mark: the copy is
+of the reference, so `c.cname = "Held"` inside changes the caller's city, and `c = other` does not change the
+caller's variable. `BYREF` lets the procedure do that too.
+<!-- src: verification\v98_a1_share.bas; verification\v98_c1_nothing.bas -->
 
 ## Names inside a procedure
 

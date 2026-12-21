@@ -159,6 +159,7 @@ A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe t
 | `--call-trace`, `--no-call-trace` | A runtime error's message also lists the procedures that were running, with the line of each call; see [The call stack of a runtime error](#the-call-stack-of-a-runtime-error) |
 | `--coverage` | A build that counts how often each statement runs; see [Measuring which lines run](#measuring-which-lines-run) |
 | `--trace-values` | A build that records the values each variable takes; see [Recording the values of variables](#recording-the-values-of-variables) |
+| `--sanitize address` | A build whose own C++ runs under AddressSanitizer, which stops the program at a use of freed memory or a write past a block, in the compiler's generated code or in a `DECLARE LIBRARY` header. libqb itself is not instrumented. On Windows the toolchain's `bin` folder must be on `PATH` when the program runs. Tested on Windows only. Not with `--target wasm` |
 | `--include-root <dir>` | Where `$INCLUDE` files and `DECLARE LIBRARY` headers are looked for after the program's own folder (by default the folder of `qb64rust.exe`, as QB64pe looks in its own folder) |
 | `--toolchain-root <dir>` | The C++ toolchain to use instead of the installed one |
 | `--libqb-root <dir>` | Another copy of libqb, for example one in a folder you can write to |
@@ -215,7 +216,7 @@ Only the nearest one is read.
 `edition` in `[project]` names the language the program is written in, and sets the defaults of the tables below.
 `"qb64pe"`, the default, is QB64pe 4.7.0's language: no fix, no extension, code page 437. `"next"` is the modern
 language: every fix, the extensions of `QB64RUST`, UTF-8 source files, and declared variables, as if the program
-began with `OPTION _EXPLICIT`. What `next` turns on may grow with each release; the changelog says when. A table
+began with `OPTION _EXPLICIT`. A label that nothing uses is an error there. What `next` turns on may grow with each release; the changelog says when. A table
 or key of the file goes over the edition for what it names, and `explicit = true` or `false` turns declared
 variables on or off by itself. A project made by an earlier `qb64rust init` or "QB64: New Project" has `[fixes]`,
 `[extensions]` and `encoding` set one by one; `edition = "next"` may replace them. The language reference's chapter
@@ -525,7 +526,7 @@ stop a build and never change the program.
 |---|---|---|
 | `used-once` | A variable that no `DIM` or other declaration made, and whose name occurs only once in the whole program. It is often a misspelling | `total = 5` then `PRINT totl`: `` `totl` is used only once: is it misspelled? `` |
 | `unused-procedure` | A SUB or FUNCTION that nothing calls. A `DECLARE` line is not a call | ``SUB `Spare` is never called`` |
-| `unused-label` | A named label that no `GOTO`, `GOSUB`, `RESTORE`, `RESUME`, `ON ERROR` or event names. Line numbers are never reported | ``label `again` is never used`` |
+| `unused-label` | A named label that no `GOTO`, `GOSUB`, `RESTORE`, `RESUME`, `ON ERROR` or event names. Line numbers are never reported. In the edition `next` it is an error | ``label `again` is never used`` |
 | `hides-shared` | A `DIM` or `REDIM` in a SUB or FUNCTION that makes a new local variable or array, which the name of a `DIM SHARED` one then means in that procedure: of its type, or of another type under the plain name (`DIM score` beside `DIM SHARED score AS LONG`) | ``this `score` is a new local variable, which hides the `DIM SHARED` one of the main module`` |
 | `unreachable` | Statements after `GOTO`, `END`, `SYSTEM`, `STOP`, `EXIT`, `RETURN`, `RESUME` or `RUN`, with no label or line number before them. One warning for each such stretch | `this code is never run: no label follows the GOTO on line 8` |
 | `undeclared-utf8` | A file saved as UTF-8 that does not say so, with a character above 127 in a string. Its strings then hold the UTF-8 bytes, so `"─"` is three characters (see "UTF-8 source files"). Given for an included file too. One warning per file | ``this file looks like UTF-8 but is read as code page 437, so `─` is 3 characters in the program: …`` |

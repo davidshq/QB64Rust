@@ -114,7 +114,7 @@ FUNCTION WaitForKey$
 END FUNCTION
 
 ' True when the player may walk onto the tile at row r, column c.
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk% (r AS INTEGER, c AS INTEGER)
     CanWalk = tile(r, c) <> "#"
 END FUNCTION
 

@@ -1,0 +1,25 @@
+sides 0 
+circles before 10000 
+circles after 0 
+bounded-1 
+circles after 0 
+tree 40 
+root0
+root10 root1 root 
+dropped 40 
+collected 0 
+chain 1000000 
+ 1000000 
+chain gone 0 
+orders 1 -1 go
+ 1  0 
+ 0 
+held 2  2  1 go
+Bath
+ 0 
+arrays 8 
+ 7 
+ 6 -1 
+ 4 -1 
+ 0 -1 
+exit=0

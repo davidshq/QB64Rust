@@ -27,8 +27,8 @@ static int32_t cmd_ok() {
     static const char testCommandLine[] = "cmd.exe /c ver";
 
     if (cmd_available == -1) {
-        static STARTUPINFOA si;
-        static PROCESS_INFORMATION pi;
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
         ZeroMemory(&si, sizeof(si));
         si.cb = sizeof(si);
         ZeroMemory(&pi, sizeof(pi));
@@ -61,7 +61,7 @@ static int32_t cmd_ok() {
 
 static int32_t cmd_command(qbs *str2) {
     static qbs *str = NULL;
-    static int32_t s;
+    int32_t s;
     if (!str)
         str = qbs_new(0, 0);
     qbs_set(str, qbs_ucase(str2));
@@ -169,7 +169,7 @@ int64_t func_shell(qbs *str) {
     int64_t return_code = 0;
 
     // exit full screen mode if necessary
-    static int32_t full_screen_mode;
+    int32_t full_screen_mode;
     full_screen_mode = full_screen;
     if (full_screen_mode) {
         full_screen_set = 0;
@@ -184,7 +184,7 @@ int64_t func_shell(qbs *str) {
     static qbs *str2z = NULL;
 
 #ifdef QB64_WINDOWS
-    static int32_t use_console;
+    int32_t use_console;
     use_console = 0;
     if (console) {
         if (console_active) {
@@ -241,16 +241,16 @@ int64_t func_shell(qbs *str) {
             goto shell_complete;
         }
 
-        static STARTUPINFOA si;
-        static PROCESS_INFORMATION pi;
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
 
         if (cmd_ok()) {
 
-            static SHELLEXECUTEINFOA shi;
+            SHELLEXECUTEINFOA shi;
             static char cmd[10] = "cmd\0";
 
             // attempt to separate file name (if any) from parameters
-            static int32_t x, quotes;
+            int32_t x, quotes;
 
             qbs_set(str1, str);
             qbs_set(str2, qbs_new_txt(""));
@@ -455,7 +455,7 @@ int64_t func__shellhide(qbs *str) { // func _SHELLHIDE(...
     if (is_error_pending())
         return 1;
 
-    static int64_t return_code;
+    int64_t return_code;
     return_code = 0;
 
     static qbs *strz = NULL;
@@ -481,16 +481,16 @@ int64_t func__shellhide(qbs *str) { // func _SHELLHIDE(...
 
 #ifdef QB64_WINDOWS
 
-    static STARTUPINFOA si;
-    static PROCESS_INFORMATION pi;
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
 
     if (cmd_ok()) {
 
-        static SHELLEXECUTEINFOA shi;
+        SHELLEXECUTEINFOA shi;
         static char cmd[10] = "cmd\0";
 
         // attempt to separate file name (if any) from parameters
-        static int32_t x, quotes;
+        int32_t x, quotes;
 
         qbs_set(str1, str);
         qbs_set(str2, qbs_new_txt(""));
@@ -669,7 +669,7 @@ void sub_shell(qbs *str, int32_t passed) {
         return;
 
     // exit full screen mode if necessary
-    static int32_t full_screen_mode;
+    int32_t full_screen_mode;
     full_screen_mode = full_screen;
     if (full_screen_mode) {
         full_screen_set = 0;
@@ -684,7 +684,7 @@ void sub_shell(qbs *str, int32_t passed) {
     static qbs *str2z = NULL;
 
 #ifdef QB64_WINDOWS
-    static int32_t use_console;
+    int32_t use_console;
     use_console = 0;
     if (console) {
         if (console_active) {
@@ -744,16 +744,16 @@ void sub_shell(qbs *str, int32_t passed) {
             goto shell_complete;
         }
 
-        static STARTUPINFOA si;
-        static PROCESS_INFORMATION pi;
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
 
         if (cmd_ok()) {
 
-            static SHELLEXECUTEINFOA shi;
+            SHELLEXECUTEINFOA shi;
             static char cmd[10] = "cmd\0";
 
             // attempt to separate file name (if any) from parameters
-            static int32_t x, quotes;
+            int32_t x, quotes;
 
             qbs_set(str1, str);
             qbs_set(str2, qbs_new_txt(""));
@@ -980,16 +980,16 @@ void sub_shell2(qbs *str, int32_t passed) { // HIDE
 
 #ifdef QB64_WINDOWS
 
-    static STARTUPINFOA si;
-    static PROCESS_INFORMATION pi;
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
 
     if (cmd_ok()) {
 
-        static SHELLEXECUTEINFOA shi;
+        SHELLEXECUTEINFOA shi;
         static char cmd[10] = "cmd\0";
 
         // attempt to separate file name (if any) from parameters
-        static int32_t x, quotes;
+        int32_t x, quotes;
 
         qbs_set(str1, str);
         qbs_set(str2, qbs_new_txt(""));
@@ -1184,16 +1184,16 @@ void sub_shell3(qbs *str, int32_t passed) { //_DONTWAIT
 
 #ifdef QB64_WINDOWS
 
-    static STARTUPINFOA si;
-    static PROCESS_INFORMATION pi;
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
 
     if (cmd_ok()) {
 
-        static SHELLEXECUTEINFOA shi;
+        SHELLEXECUTEINFOA shi;
         static char cmd[10] = "cmd\0";
 
         // attempt to separate file name (if any) from parameters
-        static int32_t x, quotes;
+        int32_t x, quotes;
 
         // allow for launching of a console
         if (!(passed & 2)) {
@@ -1375,16 +1375,16 @@ void sub_shell4(qbs *str, int32_t passed) { //_DONTWAIT & _HIDE
 
 #ifdef QB64_WINDOWS
 
-    static STARTUPINFOA si;
-    static PROCESS_INFORMATION pi;
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
 
     if (cmd_ok()) {
 
-        static SHELLEXECUTEINFOA shi;
+        SHELLEXECUTEINFOA shi;
         static char cmd[10] = "cmd\0";
 
         // attempt to separate file name (if any) from parameters
-        static int32_t x, quotes;
+        int32_t x, quotes;
 
         qbs_set(str1, str);
         qbs_set(str2, qbs_new_txt(""));

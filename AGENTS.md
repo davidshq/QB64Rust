@@ -168,6 +168,15 @@ changing direction, design or scope.**
     in doubt, ask. This holds in every repo.
     *Why:* on 2026-12-12, after work on Civil War Strategy, Claude reviewed QB64Rust's staged changes
     because a QB64Rust file was open in the editor.
+24. **No talk of 1.0 until the user starts it** (user, 2026-12-20). Versions stay 0.x and go on as 0.10.0,
+    0.11.0 and so on; dozens more releases are expected before 1.0.0.
+    - Never propose, plan toward or promise 1.0.0: not at a release, nor in a study, `STATUS.md`, a
+      changelog, a README or the website.
+    - Never call the project stable or production-ready.
+    - 1.0.0 comes only after a review of its own, which the user starts.
+
+    *Why:* the user: "we should make super duper sure before releasing 1.0.0, I expect us to go through
+    dozens more releases, e.g. 0.50.0, etc. before we are ready for 1.0".
 
 ## Project decisions
 

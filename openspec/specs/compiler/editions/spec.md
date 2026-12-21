@@ -28,6 +28,11 @@ error that names the file, the line and the known editions, and the program SHAL
 on. With declared variables on, the whole program SHALL be checked as if its main file began with
 `OPTION _EXPLICIT`, as `qb64pe -e` checks it.
 
+In the edition `next`, each label that the lint `unused-label` reports (spec `compiler/lints`, "Unused
+label") SHALL be an error, in every file of the program, and the program SHALL NOT be built. The error SHALL
+be the lint's text followed by ``; the edition `next` takes no unused label``. No key of the settings file
+and no option SHALL turn it off.
+
 #### Scenario: A fix and an extension
 - **WHEN** `qb64rust.toml` holds only `[project]` and `edition = "next"`, and `p.bas` uses an `ENUM` with no
   `$EXTENSIONS` line
@@ -41,14 +46,87 @@ on. With declared variables on, the whole program SHALL be checked as if its mai
 - **WHEN** the project's edition is `"next"` and `p.bas` includes `lib.bm`, which holds `y = 2` with no `DIM y`
 - **THEN** the compile fails at that line of `lib.bm`
 
+#### Scenario: An unused label
+- **WHEN** the project's edition is `"next"` and line 2 of `p.bas` is `again:`, which nothing names
+- **THEN** the compile fails at line 2 with ``label `again` is never used; the edition `next` takes no unused
+  label``
+
+#### Scenario: An unused label with the lint off
+- **WHEN** `qb64rust.toml` also holds `[lints]` with `unused-label = false`
+- **THEN** the compile still fails
+
 #### Scenario: UTF-8 strings
 - **WHEN** `qb64rust --edition next p.bas` runs with no settings file, and the UTF-8 `p.bas` holds
   `DIM s AS STRING: s = "é": PRINT LEN(s)`
 - **THEN** the program prints ` 2`
 
+### Requirement: Forms the next edition leaves out
+In the edition `next`, each of these SHALL be a compile error at the form, in every file of the program, whose
+message ends with ``(the edition `next`)``. No key of the settings file and no option SHALL turn them off. QB64pe's own
+files that the compiler adds to a program SHALL NOT be held to them.
+
+- A compiled `$IF` or `$ELSEIF` condition with a parenthesis, or with a name that has no value there. A name in
+  `name = DEFINED`, `name = UNDEFINED` and `name <> UNDEFINED`, the word after a comparison, and `WASM` SHALL need
+  no value.
+- A variable, array, parameter or FUNCTION declared without a type: with neither an `AS` clause (`RETURNS` for a
+  FUNCTION) nor a suffix on its name. `REDIM` and `COMMON` of a name that a declaration above typed with `AS`
+  SHALL be accepted.
+- `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR` and `_DEFINE`.
+- A `GOTO`, an `ON … GOTO` or a line number after `THEN` or `ELSE` whose target stands in a block that the jump is not
+  in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted. `RESUME label` is
+  held to the same rule. `ON ERROR GOTO label` and `RUN label` whose label stands in any block SHALL be errors: an
+  error may come from any place, and `RUN` starts the program again.
+- `DECLARE SUB` and `DECLARE FUNCTION`. `DECLARE LIBRARY` SHALL be accepted.
+- A SUB and a FUNCTION of one name, a library's procedures among them.
+- The argument of an event's SUB without parentheses, `ON TIMER(1) Tick 3`.
+
+After such an error the check SHALL go on as if the form were accepted, so that one line gives no errors further
+down.
+
+#### Scenario: A name with no value in $IF
+- **WHEN** `p.bas` holds `$IF DEBUG THEN` with no `$LET DEBUG` above it
+- **THEN** the compile fails at that line, and the error says to write `$LET DEBUG = 0` or `DEBUG = DEFINED`
+
+#### Scenario: A guarded name
+- **WHEN** a `$IF LEVEL = DEFINED THEN` with no `$LET LEVEL` above it holds a `$IF LEVEL > 3 THEN`
+- **THEN** the program compiles
+
+#### Scenario: One type for two names
+- **WHEN** a line is `DIM a, b AS LONG`
+- **THEN** the compile fails at `a` only
+
+#### Scenario: A jump into a loop
+- **WHEN** a `GOTO inside` stands above a `FOR` whose body holds the label `inside`
+- **THEN** the compile fails at `inside` with an error that names the `FOR` and its line
+
+#### Scenario: A jump out of a loop
+- **WHEN** a `GOTO done` stands in a `FOR` and the label `done` below its `NEXT`
+- **THEN** the program compiles
+
+#### Scenario: An error handler in a loop
+- **WHEN** `ON ERROR GOTO handler` stands above a `FOR` whose body holds the label `handler`
+- **THEN** the compile fails at `handler` in the `ON ERROR GOTO` line, with an error that names the `FOR` and its
+  line
+
+#### Scenario: RUN to a label of its own loop
+- **WHEN** a `DO` holds the label `again` and `RUN again`
+- **THEN** the compile fails at `again` in the `RUN` line
+
+#### Scenario: RESUME inside its block
+- **WHEN** a `DO` holds the label `again` and `RESUME again`
+- **THEN** the program compiles
+
+#### Scenario: A file of QB64pe's
+- **WHEN** a program of the edition `next` holds `$COLOR:32`, whose file QB64pe wrote
+- **THEN** it compiles
+
+#### Scenario: The edition qb64pe
+- **WHEN** a program with each of these forms is built in the edition `qb64pe`
+- **THEN** none of these errors is given
+
 ### Requirement: The qb64pe edition
 `edition = "qb64pe"` SHALL set every fix off, every extension off, the encoding code page 437 and declared
-variables off. A program built so SHALL compile to the same C++ as with no settings file.
+variables off, and an unused label SHALL stay a lint warning. A program built so SHALL compile to the same C++ as with no settings file.
 
 #### Scenario: Named explicitly
 - **WHEN** `qb64rust.toml` holds `[project]` and `edition = "qb64pe"`, and `p.bas` holds `x = 1`
@@ -112,7 +190,7 @@ exit with status 0.
 #### Scenario: The list
 - **WHEN** `qb64rust --list-editions` runs
 - **THEN** it prints two lines, beginning `next` and `qb64pe`, and the `next` line names the fixes, `QB64RUST`,
-  UTF-8 source, UTF-8 strings and declared variables
+  UTF-8 source, UTF-8 strings, declared variables, a type for every declaration and no unused labels
 
 ### Requirement: The language server uses the edition
 The language server SHALL check a document with the defaults of its project's edition, the same as a build of

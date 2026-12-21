@@ -34,7 +34,7 @@ The commands, each in upper or lower case. `n` is a number, which may have a fra
 | `S n` | Set the scale: a unit is `n` / 4 pixels. `S4` is the start, 1 pixel per unit |
 | `X` + `VARPTR$(s$)` | Run the commands in `s$`, then go on |
 | `=` + `VARPTR$(v)` | In place of a number: the value of the numeric variable `v` |
-<!-- src: verification\v82_b1_draw_commands; read: libqb\internal\c\libqb\src\draw.cpp:36-182; read: libqb\internal\c\libqb\src\draw.cpp:363-695 -->
+<!-- src: verification\v82_b1_draw_commands; read: libqb\internal\c\libqb\src\draw.cpp:36-182; read: libqb\internal\c\libqb\src\draw.cpp:364-696 -->
 
 From (50, 50), `E10` ends at (60, 40), `M+10,-5` at (60, 45), `BM10,10` at (10, 10) with nothing drawn, and
 `N R10` draws to (60, 50) but ends at (50, 50). `S8 R10` draws 20 pixels and `R2.5` draws to (52, 50), the end
@@ -44,12 +44,12 @@ rounded. Blanks, tabs and `;` between commands are skipped.
 The color, the angle and the scale stay set for the next `DRAW` on that image. `CLS`, `VIEW` and a change of
 `SCREEN` set the angle and the scale back. A graphics statement with a color, such as `PSET (x, y), 9`, sets the
 color that `DRAW` uses next.
-<!-- src: verification\v82_b1_draw_commands; read: libqb\internal\c\libqb\src\text-output.cpp:1072-1073; read: libqb\internal\c\libqb\src\text-output.cpp:1215-1216; read: libqb\internal\c\libqb\src\drawing.cpp:1872 -->
+<!-- src: verification\v82_b1_draw_commands; read: libqb\internal\c\libqb\src\text-output.cpp:1071-1072; read: libqb\internal\c\libqb\src\text-output.cpp:1214-1215; read: libqb\internal\c\libqb\src\drawing.cpp:1873 -->
 
 In `SCREEN` 1 to 13 a turned move follows the mode's aspect ratio, as on a 4:3 monitor: `A1 R10` from (50, 50)
 ends at (50, 42) in `SCREEN 13`, at (50, 46) in `SCREEN 2`, and at (50, 40) in `SCREEN 12`. A move that is not
 turned is the same in every mode. On a 256-color or 32-bit image a unit is a pixel in every direction.
-<!-- src: verification\v82_b2_draw_aspect; read: libqb\internal\c\libqb\src\draw.cpp:250-274 -->
+<!-- src: verification\v82_b2_draw_aspect; read: libqb\internal\c\libqb\src\draw.cpp:251-275 -->
 
 ## Errors
 

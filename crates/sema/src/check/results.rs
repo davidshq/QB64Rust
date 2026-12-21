@@ -76,7 +76,7 @@ impl Checker<'_> {
             let mut stores = Vec::with_capacity(values.len());
             for (&value, &r) in values.iter().zip(&results) {
                 let ty = self.prog.var(r).ty;
-                let e = self.expr_or_enum(value)?;
+                let e = self.expr_or_ref(value)?;
                 let e = self.assigned(e, ty, value.node().span())?;
                 stores.push((self.hidden_var("RETURN", ty), e));
             }
@@ -123,6 +123,8 @@ impl Checker<'_> {
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {
@@ -173,10 +175,26 @@ impl Checker<'_> {
                 value: call,
             },
         );
-        for ((place, h), target) in places.into_iter().zip(held).zip(&targets) {
+        for ((place, &h), target) in places.into_iter().zip(&held).zip(&targets) {
             self.store_from(node, place, h, target.node().span())?;
         }
+        for h in held {
+            self.let_go(node, h)?;
+        }
         Ok(())
+    }
+
+    /// The statement that ends what the hidden variable `h` holds, once it is used, when it holds a reference to a
+    /// shared record at any depth: a hidden variable is none the program can reach, so it must not keep a record
+    /// (spec `language/shared-records`, "The life of a record"). Any other value it holds stays until it is next
+    /// set.
+    pub(super) fn let_go(&mut self, node: Node, h: VarId) -> R<()> {
+        let ty = self.prog.var(h).ty;
+        if !self.prog.holds_ref(ty) {
+            return Ok(());
+        }
+        let zero = self.hidden_var("ZERO", ty);
+        self.store_from(node, Place::Var(h), zero, node.span())
     }
 
     /// The place of one target of `a, b = call`: a variable, an element, a member or an item, as an assignment's.
@@ -207,6 +225,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => Err(self.error(span, "cannot assign to this expression")),
@@ -215,7 +235,7 @@ impl Checker<'_> {
 
     /// A new hidden variable of the current procedure, or of the main module, of type `ty`. Its name starts with
     /// a digit, so no BASIC name meets it; in a procedure it is new on each call.
-    fn hidden_var(&mut self, what: &str, ty: Ty) -> VarId {
+    pub(super) fn hidden_var(&mut self, what: &str, ty: Ty) -> VarId {
         let storage = match self.cur {
             Some(p) => Storage::Local(p),
             None => Storage::Main,
@@ -231,7 +251,7 @@ impl Checker<'_> {
         let from_ty = self.prog.var(from).ty;
         self.read_only_member(&place, target)?;
         match ty {
-            Ty::User(_) | crate::collection_types!() if from_ty != ty => {
+            Ty::User(_) | crate::collection_types!() | crate::ref_types!() if !from_ty.fits(ty) => {
                 let msg = format!(
                     "a value of `{}` is required here, not `{}`",
                     self.prog.type_name(ty),
@@ -253,7 +273,8 @@ impl Checker<'_> {
             | Ty::Str
             | crate::place_only_types!()
             | Ty::Enum(_)
-            | crate::collection_types!() => {
+            | crate::collection_types!()
+            | crate::ref_types!() => {
                 let value = Expr {
                     span: target,
                     ty: from_ty.held_value(),
@@ -261,8 +282,8 @@ impl Checker<'_> {
                     kind: ExprKind::Load(Place::Var(from)),
                 };
                 let value = match ty {
-                    // A copy of every item, as `coll_value` loads a whole list or map.
-                    crate::collection_types!() => Expr {
+                    // A copy of every item, as `coll_value` loads a whole list or map; or the reference.
+                    crate::collection_types!() | crate::ref_types!() => Expr {
                         ty: from_ty,
                         qb: from_ty,
                         ..value

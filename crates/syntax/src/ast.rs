@@ -157,6 +157,12 @@ node_wrapper!(
     InterpString,
     /// `{ expr }` of an `InterpString`.
     InterpHole,
+    /// `NEW name [( field = expr, ... )]` (extension `REFTYPES`).
+    NewExpr,
+    /// `field = expr` in a `NewExpr`.
+    NamedArg,
+    /// `NOTHING` (extension `REFTYPES`).
+    NothingExpr,
     ParenExpr,
     PrefixExpr,
     BinExpr,
@@ -1485,6 +1491,20 @@ impl TypeHeader<'_> {
     pub fn name(self) -> Option<Tok> {
         words(self.0).nth(1)
     }
+
+    /// Whether the header is `REF TYPE` (or `_REF TYPE`): a shared record type, in a file with `REFTYPES` on (design
+    /// D4 of `ref-type`). The word `REF` is in a `RefMarker` child, so [`Self::name`] reads past it.
+    pub fn is_ref(self) -> bool {
+        self.ref_word().is_some()
+    }
+
+    /// The word `REF` of a `REF TYPE` header.
+    pub fn ref_word(self) -> Option<Tok> {
+        self.0
+            .child_nodes()
+            .find(|n| n.kind() == SyntaxKind::RefMarker)
+            .and_then(|n| words(n).next())
+    }
 }
 
 impl ModuleStmt<'_> {
@@ -1925,6 +1945,8 @@ pub enum Expr<'a> {
     Item(ItemExpr<'a>),
     List(ListLit<'a>),
     Interp(InterpString<'a>),
+    New(NewExpr<'a>),
+    Nothing(NothingExpr<'a>),
     Paren(ParenExpr<'a>),
     Prefix(PrefixExpr<'a>),
     Bin(BinExpr<'a>),
@@ -1940,6 +1962,8 @@ impl<'a> Expr<'a> {
             SyntaxKind::ItemExpr => Expr::Item(ItemExpr(node)),
             SyntaxKind::ListLit => Expr::List(ListLit(node)),
             SyntaxKind::InterpString => Expr::Interp(InterpString(node)),
+            SyntaxKind::NewExpr => Expr::New(NewExpr(node)),
+            SyntaxKind::NothingExpr => Expr::Nothing(NothingExpr(node)),
             SyntaxKind::ParenExpr => Expr::Paren(ParenExpr(node)),
             SyntaxKind::PrefixExpr => Expr::Prefix(PrefixExpr(node)),
             SyntaxKind::BinExpr => Expr::Bin(BinExpr(node)),
@@ -1956,10 +1980,48 @@ impl<'a> Expr<'a> {
             Expr::Item(x) => x.0,
             Expr::List(x) => x.0,
             Expr::Interp(x) => x.0,
+            Expr::New(x) => x.0,
+            Expr::Nothing(x) => x.0,
             Expr::Paren(x) => x.0,
             Expr::Prefix(x) => x.0,
             Expr::Bin(x) => x.0,
         }
+    }
+}
+
+impl<'a> NewExpr<'a> {
+    /// The word `NEW` (or `_NEW`).
+    pub fn word(self) -> Option<Tok> {
+        words(self.0).next()
+    }
+
+    /// The type's name, after `NEW`.
+    pub fn type_name(self) -> Option<Tok> {
+        words(self.0).nth(1)
+    }
+
+    /// The fields given, in order.
+    pub fn args(self) -> impl Iterator<Item = NamedArg<'a>> + 'a {
+        self.0.child_nodes().filter_map(NamedArg::cast)
+    }
+}
+
+impl<'a> NamedArg<'a> {
+    /// The field's name.
+    pub fn name(self) -> Option<Tok> {
+        words(self.0).next()
+    }
+
+    /// The value after `=`.
+    pub fn value(self) -> Option<Expr<'a>> {
+        child(self.0, Expr::cast)
+    }
+}
+
+impl NothingExpr<'_> {
+    /// The word `NOTHING` (or `_NOTHING`).
+    pub fn word(self) -> Option<Tok> {
+        words(self.0).next()
     }
 }
 

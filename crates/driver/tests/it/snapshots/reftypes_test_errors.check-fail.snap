@@ -1,0 +1,26 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+reftypes_test_errors.bas:21:1: error: `c.army` may be `NOTHING` here, which has no fields: use it inside `IF c.army <> NOTHING THEN`
+reftypes_test_errors.bas:21:17: error: `c.army` may be `NOTHING` here, which has no fields: use it inside `IF c.army <> NOTHING THEN`
+reftypes_test_errors.bas:22:7: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:23:7: error: `o.dest` may be `NOTHING` here, which has no fields: use it inside `IF o.dest <> NOTHING THEN`
+reftypes_test_errors.bas:27:11: error: `c.army` may be `NOTHING` here, which has no fields: use it inside `IF c.army <> NOTHING THEN`
+reftypes_test_errors.bas:31:11: error: `c.army` may be `NOTHING` here, which has no fields: use it inside `IF c.army <> NOTHING THEN`
+reftypes_test_errors.bas:34:26: error: `c.army` may be `NOTHING` here, which has no fields: `AND` and `OR` are no test of it, since they always work out both sides; write `_ANDALSO` for `AND` (`_ORELSE` for `OR`), or one `IF` inside the other
+reftypes_test_errors.bas:35:19: error: `w` may be `NOTHING` here, which has no fields: `AND` and `OR` are no test of it, since they always work out both sides; write `_ANDALSO` for `AND` (`_ORELSE` for `OR`), or one `IF` inside the other
+reftypes_test_errors.bas:36:38: error: `w` may be `NOTHING` here, which has no fields: `AND` and `OR` are no test of it, since they always work out both sides; write `_ANDALSO` for `AND` (`_ORELSE` for `OR`), or one `IF` inside the other
+reftypes_test_errors.bas:38:27: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:39:47: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:41:7: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:45:15: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:46:13: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:51:11: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:57:7: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:61:11: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:67:11: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:72:11: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:75:5: error: `w` may be `NOTHING` here, where a `City` is expected: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:76:6: error: `w` may be `NOTHING` here, where a `City` is expected: use it inside `IF w <> NOTHING THEN`
+reftypes_test_errors.bas:86:7: error: `w` may be `NOTHING` here, which has no fields: use it inside `IF w <> NOTHING THEN`

@@ -67,7 +67,7 @@ void sub__memfree(void *mem) {
 }
 
 extern mem_block func__mem_at_offset(intptr_t offset, intptr_t size) {
-    static mem_block b;
+    mem_block b = {}; // sound is not set below
     new_mem_lock();
     mem_lock_tmp->type = 0; // unsecured
     b.lock_offset = (intptr_t)mem_lock_tmp;
@@ -88,7 +88,7 @@ extern mem_block func__mem_at_offset(intptr_t offset, intptr_t size) {
 }
 
 mem_block func__memnew(intptr_t bytes) {
-    static mem_block b;
+    mem_block b = {}; // sound is not set below
     new_mem_lock();
     b.lock_offset = (intptr_t)mem_lock_tmp;
     b.lock_id = mem_lock_id;
@@ -130,7 +130,7 @@ mem_block func__memnew(intptr_t bytes) {
 }
 
 int32_t func__memexists(void *void_blk) {
-    static mem_block *blk;
+    mem_block *blk;
     blk = (mem_block *)void_blk;
     if (((mem_block *)(blk))->lock_offset == 0)
         return 0;
@@ -159,7 +159,7 @@ void *func__memget(mem_block *blk, intptr_t off, intptr_t bytes) {
     return (void *)off;
 //------------------------------------------------------------
 fail:
-    static void *fail_buffer;
+    void *fail_buffer;
     fail_buffer = calloc(bytes, 1);
     if (!fail_buffer)
         error(518); // critical error: out of memory
@@ -171,7 +171,7 @@ void sub__memfill_nochecks(intptr_t doff, intptr_t dbytes, intptr_t soff, intptr
         memset((void *)doff, *(uint8_t *)soff, dbytes);
         return;
     }
-    static intptr_t si;
+    intptr_t si;
     si = 0;
     while (dbytes--) {
         *(int8_t *)(doff++) = *(int8_t *)(soff + si++);
@@ -321,7 +321,7 @@ void sub__memcopy(void *sblk, intptr_t soff, intptr_t bytes, void *dblk, intptr_
 }
 
 mem_block func__mem(intptr_t offset, intptr_t size, int32_t type, intptr_t elementsize, mem_lock *lock) {
-    static mem_block b;
+    mem_block b = {}; // sound is not set below
     b.lock_offset = (intptr_t)lock;
     b.lock_id = lock->id;
     b.offset = offset;

@@ -30,6 +30,10 @@ The result's type is given by the name's suffix, of any numeric type or `$`, or 
 name. `name$n` gives a string of exactly n bytes, cut or padded with spaces.
 <!-- src: language/procedures "Procedure definitions"; tests\reference\examples\function_1 -->
 
+In the edition `next` the type is written, by a suffix or by `RETURNS` (below): a FUNCTION with neither is a compile
+error, and so is one with the name of a SUB.
+<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
+
 Inside the FUNCTION, assigning to its name, with or without the suffix, sets the result. Any other use of the name is
 a call. A FUNCTION left before its result is set, by `EXIT FUNCTION` or its end, returns 0 or an empty string.
 <!-- src: language/procedures "Calls" -->

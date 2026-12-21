@@ -1,0 +1,38 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+reftypes_new_errors.bas:20:14: error: `gold` is no field of `Army`
+reftypes_new_errors.bas:21:39: error: the field `supply` is given twice
+reftypes_new_errors.bas:22:14: error: expected `field = value`: a field of a new record is given by its name
+reftypes_new_errors.bas:23:22: error: cannot store a number in a string variable
+reftypes_new_errors.bas:23:22: note: QB64pe: Illegal string-number conversion
+reftypes_new_errors.bas:24:23: error: cannot store a string in a number variable
+reftypes_new_errors.bas:24:23: note: QB64pe: Illegal string-number conversion
+reftypes_new_errors.bas:25:5: error: a `City` must have its `owner` from the start: give it in `NEW City(…)`
+reftypes_new_errors.bas:26:5: error: a `City` must have its `owner` from the start: give it in `NEW City(…)`
+reftypes_new_errors.bas:27:22: error: `c` refers to a `City`, where an `Army` is expected
+reftypes_new_errors.bas:28:22: error: `NOTHING` cannot stand here: a value of type `Army` always refers to a record; only one of `Army OR NOTHING` may be `NOTHING`
+reftypes_new_errors.bas:29:32: error: `5` is a number, where an `Army` is expected
+reftypes_new_errors.bas:30:33: error: `a` refers to an `Army`, which is no number and no string: name one of its fields, as in `a.title`
+reftypes_new_errors.bas:31:9: error: `Spot` is a `TYPE`, which `DIM` makes: `NEW` makes a record of a `REF TYPE`
+reftypes_new_errors.bas:32:9: error: no shared record type (`REF TYPE`) is named `Nowhere`
+reftypes_new_errors.bas:33:9: error: no shared record type (`REF TYPE`) is named `LONG`
+reftypes_new_errors.bas:34:5: error: `c` refers to a `City`, where an `Army` is expected
+reftypes_new_errors.bas:35:5: error: `NEW City(owner = a)` refers to a `City`, where an `Army` is expected
+reftypes_new_errors.bas:36:5: error: `5` is a number, where an `Army` is expected
+reftypes_new_errors.bas:37:5: error: `"x"` is a string, where an `Army` is expected
+reftypes_new_errors.bas:38:5: error: a whole `TYPE` value cannot be used here: `p`
+reftypes_new_errors.bas:39:5: error: `n` is a `LONG`, and `a` refers to an `Army`
+reftypes_new_errors.bas:40:5: error: `s` is a `STRING`, and `a` refers to an `Army`
+reftypes_new_errors.bas:41:5: error: `NOTHING` cannot stand here: a value of type `City` always refers to a record; only one of `City OR NOTHING` may be `NOTHING`
+reftypes_new_errors.bas:42:5: error: `a` refers to an `Army`, which is no number and no string: name one of its fields, as in `a.title`
+reftypes_new_errors.bas:43:7: error: `p.x` is a `LONG`, and `a` refers to an `Army`
+reftypes_new_errors.bas:44:5: error: `a` refers to an `Army`, which is no number and no string: name one of its fields, as in `a.title`
+reftypes_new_errors.bas:45:6: error: `a` refers to an `Army`, which is no number and no string: name one of its fields, as in `a.title`
+reftypes_new_errors.bas:46:4: error: `a` refers to an `Army`, which is no number and no string: name one of its fields, as in `a.title`
+reftypes_new_errors.bas:47:1: error: `GOLD` is no field of `Army` (`a.gold`)
+reftypes_new_errors.bas:48:1: error: not supported yet: `a.title.x`: a member of a value that is not a `TYPE`
+reftypes_new_errors.bas:49:1: error: `GOLD` is no field of `Army` (`c.owner.gold`)
+reftypes_new_errors.bas:50:1: error: `NEW` is a reserved word in this file, since the extension `REFTYPES` is on; to keep the name, write `$EXTENSIONS:_REFTYPES`
+reftypes_new_errors.bas:51:5: error: `n` is a `LONG`, and `NOTHING` refers to no record

@@ -83,6 +83,21 @@ COUNTS = "".join(
 )
 
 
+_GITHUB_ACTIONS = mock.patch.dict(os.environ)
+
+
+def setUpModule():
+    """Runs the tests as off GitHub's runner, also when CI runs them there: with GITHUB_ACTIONS set, check.py gives
+    every step the place `github`. The tests of that place set it themselves."""
+    _GITHUB_ACTIONS.start()
+    os.environ.pop("GITHUB_ACTIONS", None)
+
+
+def tearDownModule():
+    """Puts the environment back as setUpModule found it."""
+    _GITHUB_ACTIONS.stop()
+
+
 def git(root: Path, *args: str) -> None:
     """Runs a git command in the repo; raises when it fails."""
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
@@ -386,6 +401,7 @@ class Cost(unittest.TestCase):
                 # They ask the built compiler for the toolchain, so they need `build`.
                 "libqb-unit",
                 "libqb-flags-out",
+                "libqb-uninitialized",
             },
         )
         self.assertIsNone(self.repo.planned()["slice"])
@@ -405,6 +421,18 @@ class Cost(unittest.TestCase):
             {"fmt", "clippy", "clippy-linux", "nextest", "doc", "citations"},
         )
 
+    def test_a_change_to_the_grammar_plans_nextest(self):
+        """A change to the specification's grammar plans nextest, which compares it with the parser, and the step
+        specification."""
+        self.repo.write("docs/specification/grammar.md", "# The grammar\n")
+        self.assertIn("nextest", self.repo.planned())
+        self.assertIn("specification", self.repo.planned())
+
+    def test_a_change_to_the_list_of_grammar_differences_plans_nextest(self):
+        """A change to the list of the grammar's known differences plans nextest."""
+        self.repo.write("tests/specification/grammar-differences.list", "# none\n")
+        self.assertIn("nextest", self.repo.planned())
+
     def test_a_change_of_inputs_rs_plans_lists(self):
         """A change of inputs rs plans lists."""
         self.repo.write("crates/driver/tests/it/inputs.rs", "#[test]\nfn t() {}\n")
@@ -423,6 +451,7 @@ class Cost(unittest.TestCase):
                 "nextest": None,
                 "libqb-unit": None,
                 "libqb-flags-out": None,
+                "libqb-uninitialized": None,
                 "citations": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],
@@ -487,6 +516,7 @@ class Cost(unittest.TestCase):
                     where=None,
                     uncommitted=False,
                     builtins="SOUND",
+                    part=None,
                 ),
                 [],
                 self.repo.root,
@@ -642,6 +672,79 @@ class Merge(unittest.TestCase):
         """Merge refuses uncommitted changes."""
         self.assertEqual(check.main(["merge"], root=self.repo.root), 2)
 
+    def test_the_three_parts_hold_every_step_of_the_merge_but_the_linux_sync_once(self):
+        """The writers, Windows and Linux parts (merge-on-github, design D2) split the merge's steps between them:
+        each step but `linux-sync` in exactly one part, and the Linux steps on Linux."""
+        writers = check.make_plan(
+            self.repo.root, FULL, True, [s.name for s in steps.STEPS if s.first], merge=True
+        )
+        merge = {p.step.name for p in writers.run} | set(self.repo.planned(MERGE))
+        self.assertIn("linux-sync", merge)
+        parts = {
+            part: {
+                p.step.name
+                for p in check.keep_part(check.make_plan(self.repo.root, MERGE, True), part).run
+            }
+            | {
+                p.step.name
+                for p in check.keep_part(
+                    check.make_plan(
+                        self.repo.root,
+                        FULL,
+                        True,
+                        [s.name for s in steps.STEPS if s.first],
+                        merge=True,
+                    ),
+                    part,
+                ).run
+            }
+            for part in check.PARTS
+        }
+        for a, b in itertools.combinations(check.PARTS, 2):
+            self.assertFalse(parts[a] & parts[b], f"{a} and {b} share steps")
+        self.assertEqual(set().union(*parts.values()), merge - {"linux-sync"})
+        self.assertEqual(parts[check.WRITERS], {"update-lists", "wording"})
+        self.assertEqual(
+            parts[check.LINUX],
+            {"linux-tier1", "linux-corpus", "linux-upstream", "linux-verification"},
+        )
+        self.assertIn("clippy-linux", parts[check.WINDOWS])
+
+    def test_a_part_applies_to_the_merge_only(self):
+        """`--part` with another layer is refused."""
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(check.main(["full", "--part", "linux"], root=self.repo.root), 2)
+        self.assertIn("--part applies to `check merge` only", out.getvalue())
+
+    def test_each_part_runs_only_its_own_steps(self):
+        """The writers' part runs the writers and nothing after; the Windows and Linux parts run no writer."""
+        for part, want in (
+            (check.WRITERS, [("merge: the writers", ["update-lists", "wording"])]),
+            (check.LINUX, None),
+            (check.WINDOWS, None),
+        ):
+            ran = []
+
+            def execute(root, plan, force, what="", ran=ran):
+                """Records each plan run instead of running it."""
+                ran.append((what, [p.step.name for p in plan.run]))
+                return 0
+
+            with (
+                mock.patch.object(check, "dirty", lambda root: []),
+                mock.patch.object(check, "no_clone", lambda root: None),
+                mock.patch.object(check, "execute", execute),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(
+                    check.main(["merge", "--part", part, "--wait"], root=self.repo.root), 0
+                )
+            if want is not None:
+                self.assertEqual(ran, want)
+                continue
+            self.assertEqual([w for w, _ in ran], ["merge"])
+            self.assertEqual({check.part_of(steps.BY_NAME[n]) for n in ran[0][1]}, {part})
+
     def test_merge_plans_after_the_writers_wrote(self):
         # Every fingerprint of the merge's plan is of the files the writers wrote, not of those before them.
         """Merge plans after the writers wrote."""
@@ -766,7 +869,8 @@ class Merge(unittest.TestCase):
                 for p in check.make_plan(self.repo.root, MERGE, force).run
                 if p.step.name == "linux-sync"
             )
-            return check.command_of(p, self.repo.root, True, True)[0]
+            # A merge runs forced only under --force (merge-pass-cache, design D1).
+            return check.command_of(p, self.repo.root, force, True)[0]
 
         self.repo.write("tests/verification/known.linux.list", "v3\tvaries\n")
         self.assertIn("--checksum", sync(), "pass_all: no earlier merge")
@@ -971,7 +1075,7 @@ class Execute(unittest.TestCase):
 
     def test_the_sync_checks_by_content_only_when_forced(self):
         # linux-sync's usual form lets rsync compare sizes and times (one copy per tree, design D2 of
-        # linux-sync-per-tree); --force and the merge, which forces every step, ask for the exact copy.
+        # linux-sync-per-tree); --force, and a tree's first merge (`Planned.exact`), ask for the exact copy.
         """The sync checks by content only when forced."""
         repo = FakeRepo()
         try:
@@ -1530,6 +1634,7 @@ class VmSteps(unittest.TestCase):
                 "guide-recipes",
                 "guide-topics",
                 "nofold",
+                "sanitize",
                 "coverage",
                 "community",
                 "community-partial",
@@ -1556,7 +1661,7 @@ class VmSteps(unittest.TestCase):
             named = [o for o in s.outputs if o.endswith(".json")]
             self.assertEqual(len(named), 1, s.name)
             self.assertTrue(named[0].startswith(folder + "/results-"), (s.name, named))
-            partial = "--list" in s.command or "--glob" in s.command
+            partial = any(o in s.command for o in ("--list", "--glob", "--divergence"))
             self.assertEqual(named[0].endswith("/results-partial.json"), partial, s.name)
         self.assertEqual(
             steps.BY_NAME["coverage"].outputs, ("target/coverage/runs/results-partial.json",)
@@ -1759,6 +1864,93 @@ class VmPlace(unittest.TestCase):
             planned, {s.name: check.VM for s in steps.STEPS if s.vm and s.layer in (QUICK, FULL)}
         )
         self.assertIn("build", {s.name for s, _ in vm.standing})
+
+    def test_on_github_every_step_has_the_place_github(self):
+        """With GITHUB_ACTIONS set, the place is GitHub's runner, whatever `--where` asked, and every step has it."""
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            for asked in (None, check.HOST, check.VM):
+                self.assertEqual(
+                    check.choose_place(self.repo.root, MERGE, asked), (check.GITHUB, None)
+                )
+        self.assertEqual(self.log(), [], "the VM is never asked")
+        plan = check.make_plan(self.repo.root, FULL, True, where=check.GITHUB)
+        self.assertTrue(plan.run)
+        self.assertEqual({p.where for p in plan.run}, {check.GITHUB})
+
+    def test_a_pass_on_github_stands_only_on_github(self):
+        """A pass on the host or in the VM does not stand on GitHub's runner; a pass there stands for a later run
+        there, and not for the host or the VM."""
+        self.repo.pass_all()
+        github = check.make_plan(self.repo.root, FULL, where=check.GITHUB)
+        layer = {s.name for s in steps.STEPS if s.layer in (QUICK, FULL)}
+        self.assertEqual({p.step.name for p in github.run}, layer)
+        for p in github.run:
+            check.write_record(
+                self.repo.root,
+                p.step.name,
+                {"result": "pass", "fingerprint": p.inputs.fingerprint, "where": check.GITHUB},
+            )
+        self.assertEqual(check.make_plan(self.repo.root, FULL, where=check.GITHUB).run, [])
+        self.assertEqual({p.step.name for p in check.make_plan(self.repo.root, FULL).run}, layer)
+        self.assertTrue(
+            {s.name for s in steps.STEPS if s.vm and s.layer in (QUICK, FULL)}
+            <= {p.step.name for p in check.make_plan(self.repo.root, FULL, where=check.VM).run}
+        )
+
+    def test_a_program_step_on_github_runs_the_network_and_clipboard_programs(self):
+        """A step that runs in the VM elsewhere gets the VM's permissions on GitHub's runner; another step does not."""
+        code = (
+            "import os, sys; sys.exit(0 if os.environ.get('QB64RUST_ALLOW_NETWORK') == '1'"
+            " and os.environ.get('QB64RUST_ALLOW_CLIPBOARD') == '1' else 3)"
+        )
+        plan = self.plan_of(["slice"], where=check.GITHUB, codes={"slice": code})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check.execute(self.repo.root, plan, True), 0)
+        self.assertEqual(check.read_record(self.repo.root, "slice")["where"], check.GITHUB)
+        self.assertEqual(self.log(), [], "the VM is never started")
+        build = check.Planned(
+            dataclasses.replace(steps.BY_NAME["build"], command=(sys.executable, "-c", code)),
+            check.Inputs("f", {}),
+            "asked",
+        )
+        build.where = check.GITHUB
+        with mock.patch.dict(os.environ):
+            os.environ.pop("QB64RUST_ALLOW_NETWORK", None)
+            os.environ.pop("QB64RUST_ALLOW_CLIPBOARD", None)
+            self.assertEqual(check.run_step(build, self.repo.root, True, True)["result"], "fail")
+
+    def test_a_linux_step_on_github_runs_in_the_checkout_without_wsl(self):
+        """On GitHub's runner a Linux step's command, its forced form and its re-judge run under xvfb-run in the
+        checkout; on the host they keep the WSL prefix. A Windows step's command is the same in both places."""
+        for name in ("linux-tier1", "linux-corpus", "linux-upstream"):
+            step = steps.BY_NAME[name]
+            for force, rejudge in ((False, False), (True, False), (False, True)):
+                p = check.Planned(step, check.Inputs("f", {}), "asked", rejudge=rejudge)
+                if rejudge and step.rejudge is None:
+                    continue
+                host, _ = check.command_of(p, REPO, force, True)
+                p.where = check.GITHUB
+                github, _ = check.command_of(p, REPO, force, True)
+                self.assertTrue(host.startswith(steps.IN_COPY), host)
+                self.assertTrue(github.startswith(check.GITHUB_LINUX), github)
+                self.assertNotIn("wsl", github)
+                self.assertEqual(
+                    github[len(check.GITHUB_LINUX) :], host[len(steps.IN_COPY) :], name
+                )
+        corpus = check.Planned(steps.BY_NAME["corpus-whole"], check.Inputs("f", {}), "asked")
+        host, _ = check.command_of(corpus, REPO, False, True)
+        corpus.where = check.GITHUB
+        self.assertEqual(check.command_of(corpus, REPO, False, True)[0], host)
+
+    def test_the_sandbox_family_on_github_runs_on_the_runners_desktop(self):
+        """On GitHub's runner the sandbox step asks its runner for `--where here`; elsewhere for the test VM, its
+        default."""
+        p = check.Planned(steps.BY_NAME["sandbox"], check.Inputs("f", {}), "asked")
+        self.assertEqual(check.command_of(p, REPO, False, True)[0], list(p.step.command))
+        p.where = check.GITHUB
+        self.assertEqual(
+            check.command_of(p, REPO, False, True)[0], [*p.step.command, "--where", "here"]
+        )
 
     def test_the_status_of_a_step_says_its_pass_was_in_the_vm(self):
         """The status of a step says its pass was in the vm."""
@@ -2224,6 +2416,496 @@ class Tidy(unittest.TestCase):
             contextlib.redirect_stdout(io.StringIO()),
         ):
             self.assertEqual(check.tidy(check.ROOT, 3), 3)
+
+
+# libtest's report of a failed run, as `cargo test` prints it: the failures' output, then the list of their names.
+LIBTEST_FAILED = """running 3 tests
+test cli::a ... ok
+test cli::b ... FAILED
+
+failures:
+
+---- cli::b stdout ----
+thread 'cli::b' panicked at crates/driver/tests/it/cli.rs:10:5:
+    indented output of the test
+failures:
+not the list
+
+failures:
+{names}
+
+test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+"""
+
+
+def libtest_log(names: list[str]) -> str:
+    """LIBTEST_FAILED naming the tests `names`."""
+    return LIBTEST_FAILED.format(names="\n".join(f"    {n}" for n in names))
+
+
+def snapshot_problem(root: Path, rel: str) -> str | None:
+    """Why the snapshot `rel` may not leave the steps that run only ignored tests (steps.SNAPSHOTS), or None: its
+    `source:` line is missing, or names a file that holds an ignored test (merge-pass-cache, design D8)."""
+    head = (root / rel).read_text(encoding="utf-8", errors="replace").splitlines()[:6]
+    source = next(
+        (line.split(":", 1)[1].strip() for line in head if line.startswith("source:")), None
+    )
+    if not source:
+        return f"{rel}: no `source:` line"
+    path = root / source
+    if not path.is_file():
+        return f"{rel}: its source {source} is not there"
+    if "#[ignore" in path.read_text(encoding="utf-8", errors="replace"):
+        return f"{rel}: its source {source} holds an ignored test, which `cli` runs"
+    return None
+
+
+class StepsAChangeCannotReach(unittest.TestCase):
+    """A need that only orders steps, and the snapshots (OpenSpec change merge-pass-cache, designs D7 and D8)."""
+
+    @classmethod
+    def setUpClass(cls):
+        """The repository's files, which the tests of the real steps read."""
+        cls.files = check.repo_files(REPO)
+
+    def test_the_sync_takes_every_input_of_the_linux_steps(self):
+        """Each file a step run after the sync reads is an input of the sync, so it is copied before the step."""
+        sync = set(check.matching(steps.BY_NAME["linux-sync"].inputs, self.files))
+        after = [s for s in steps.STEPS if "linux-sync" in s.after]
+        self.assertEqual(
+            sorted(s.name for s in after),
+            sorted(
+                [
+                    "linux-tier1",
+                    "linux-slice",
+                    "linux-corpus",
+                    "linux-upstream",
+                    "linux-verification",
+                ]
+            ),
+        )
+        for s in after:
+            with self.subTest(step=s.name):
+                self.assertNotIn("linux-sync", s.needs)
+                missing = [f for f in check.matching(s.inputs, self.files) if f not in sync]
+                self.assertEqual(missing, [], f"read by {s.name}, not an input of linux-sync")
+
+    def test_linux_tier1_reads_what_lists_reads(self):
+        """linux-tier1 runs inputs.rs's tests, so the recordings and DIVERGENCES-QB64PE.md are its inputs."""
+        lists = set(check.matching(steps.BY_NAME["lists"].inputs, self.files))
+        tier1 = set(check.matching(steps.BY_NAME["linux-tier1"].inputs, self.files))
+        self.assertEqual(sorted(lists - tier1), [])
+        self.assertIn("clone", steps.BY_NAME["linux-tier1"].external)
+
+    def test_no_snapshot_is_read_by_an_ignored_test(self):
+        """Every snapshot names its test file, and none of those files holds an ignored test."""
+        snaps = [f for f in self.files if f.endswith(".snap")]
+        self.assertGreater(len(snaps), 600)
+        self.assertEqual(check.matching((steps.SNAPSHOTS[1:],), snaps), snaps)
+        self.assertEqual([p for f in snaps if (p := snapshot_problem(REPO, f))], [])
+        for name in ("cli", "format-rewrites"):
+            self.assertEqual(check.matching(steps.BY_NAME[name].inputs, snaps), [], name)
+        self.assertEqual(check.matching(steps.BY_NAME["nextest"].inputs, snaps), snaps)
+
+    def test_a_snapshot_of_cli_rs_or_without_a_source_is_refused(self):
+        """A snapshot whose source holds an ignored test, or that has no source line, is a problem."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "t").mkdir()
+            (root / "t" / "cli.rs").write_text("#[test]\n#[ignore]\nfn a() {}\n", encoding="utf-8")
+            (root / "t" / "frontend.rs").write_text("#[test]\nfn b() {}\n", encoding="utf-8")
+            for rel, text in (
+                ("a.snap", "---\nsource: t/cli.rs\nexpression: x\n---\n"),
+                ("b.snap", "---\nexpression: x\n---\n"),
+                ("c.snap", "---\nsource: t/frontend.rs\n---\n"),
+            ):
+                (root / rel).write_text(text, encoding="utf-8")
+            self.assertIn("ignored test", snapshot_problem(root, "a.snap"))
+            self.assertIn("no `source:` line", snapshot_problem(root, "b.snap"))
+            self.assertIsNone(snapshot_problem(root, "c.snap"))
+
+    def test_an_after_step_runs_after_its_need_and_not_after_a_failed_one(self):
+        """A step run `after` the sync comes after it in the order, and is skipped when the sync failed."""
+        repo = FakeRepo()
+        try:
+            self.assertEqual(check.with_needs(["linux-slice"]), ["linux-sync", "linux-slice"])
+            for sync_code, want in (("pass", "pass"), ("raise SystemExit(1)", None)):
+                shutil.rmtree(repo.root / "target", ignore_errors=True)
+                plan = check.make_plan(repo.root, FULL, False, check.with_needs(["linux-slice"]))
+                plan.run.reverse()
+                order = [p.step.name for p in check.order(plan.run, repo.root)]
+                self.assertEqual(order, ["linux-sync", "linux-slice"])
+                for p in plan.run:
+                    code = sync_code if p.step.name == "linux-sync" else "pass"
+                    p.step = dataclasses.replace(p.step, command=(sys.executable, "-c", code))
+                with contextlib.redirect_stdout(io.StringIO()):
+                    check.execute(repo.root, plan, False)
+                got = check.read_record(repo.root, "linux-slice")
+                self.assertEqual(got and got["result"], want, sync_code)
+        finally:
+            repo.close()
+
+    def test_an_after_step_keeps_its_fingerprint_when_only_the_syncs_changed(self):
+        """A file that the sync reads and the Linux slice does not runs the sync, and the slice stands."""
+        repo = FakeRepo()
+        try:
+            repo.pass_all()
+            before = {
+                p.step.name: p.inputs.fingerprint
+                for p in check.make_plan(repo.root, FULL, True).run
+            }
+            repo.write("tests/frontend/a.bas", "PRINT 2\n")
+            got = repo.plan_reasons(FULL)
+            self.assertIn("linux-sync", got)
+            self.assertNotIn("linux-slice", got)
+            after = {
+                p.step.name: p.inputs.fingerprint
+                for p in check.make_plan(repo.root, FULL, True).run
+            }
+            self.assertEqual(before["linux-slice"], after["linux-slice"])
+            self.assertNotEqual(before["linux-sync"], after["linux-sync"])
+        finally:
+            repo.close()
+
+    def test_the_change_set_of_the_0_7_0_rerun(self):
+        """A snapshot, a front end program and known.linux.list after a merge that failed on linux-verification:
+        the Linux verification is judged again, and the steps that read none of them stand (TODO.md, 2026-12-13)."""
+        repo = FakeRepo()
+        try:
+            repo.write(
+                "crates/driver/tests/it/snapshots/strings_in_if_errors.check-fail.snap", "a\n"
+            )
+            repo.write("tests/frontend/strings_in_if_errors.bas", "IF a$ THEN\n")
+            repo.pass_merge(failed=("linux-verification",))
+            self.assertEqual(repo.plan_reasons(MERGE), {"linux-verification": "failed last time"})
+            repo.write(
+                "crates/driver/tests/it/snapshots/strings_in_if_errors.check-fail.snap", "b\n"
+            )
+            repo.write("tests/frontend/strings_in_if_errors.bas", 'IF a$ = "" THEN\n')
+            repo.write("tests/verification/known.linux.list", "v3\tvaries\n")
+            got = repo.plan_reasons(MERGE)
+            self.assertEqual(got["linux-verification"], check.REJUDGE_REASON)
+            for name in ("nextest", "linux-sync", "linux-tier1"):
+                self.assertIn(name, got)
+            for name in ("cli", "format-rewrites", "linux-corpus", "linux-upstream", "linux-slice"):
+                self.assertNotIn(name, got)
+        finally:
+            repo.close()
+
+
+class MergeWithThePassCache(unittest.TestCase):
+    """The merge's suites use the pass cache; --force refreshes it; the date of the last uncached run (OpenSpec
+    change merge-pass-cache, designs D1, D3 and D5)."""
+
+    def setUp(self):
+        """A fake repository whose every step passed."""
+        self.repo = FakeRepo()
+        self.repo.pass_all()
+
+    def tearDown(self):
+        """Remove what setUp made."""
+        self.repo.close()
+
+    def test_a_merges_commands_keep_the_pass_cache_and_force_refreshes_it(self):
+        """In a merge, each command with the pass cache keeps it; under --force it is refreshed, not removed."""
+        planned = [
+            p
+            for p in check.make_plan(self.repo.root, MERGE).run
+            if not isinstance(p.step.command, str)
+        ]
+        cached = [p for p in planned if "--pass-cache" in p.step.command]
+        self.assertTrue({f"{n}-whole" for n, _, _ in steps.WHOLE} <= {p.step.name for p in cached})
+        for p in cached:
+            usual = check.command_of(p, self.repo.root, False, True)[0]
+            forced = check.command_of(p, self.repo.root, True, True)[0]
+            with self.subTest(step=p.step.name):
+                self.assertNotIn(steps.REFRESH, usual)
+                i = forced.index("--pass-cache")
+                self.assertEqual(forced[i : i + 3], usual[i : i + 2] + [steps.REFRESH])
+
+    def test_no_forced_command_serves_from_the_cache(self):
+        """Every step whose command uses the pass cache refreshes it when forced, the bash lines too."""
+        for step in steps.STEPS:
+            p = check.Planned(step, check.Inputs("", {}), "x")
+            cmd = check.command_of(p, self.repo.root, True, True)[0]
+            text = cmd if isinstance(cmd, str) else " ".join(cmd)
+            if "--pass-cache" in text:
+                with self.subTest(step=step.name):
+                    self.assertIn(steps.REFRESH, text)
+        for name in ("linux-slice", "linux-corpus", "linux-upstream", "linux-verification"):
+            self.assertIn("--pass-cache", steps.BY_NAME[name].command, name)
+            self.assertNotIn(steps.REFRESH, steps.BY_NAME[name].command, name)
+
+    def test_the_whole_suites_write_coverage_with_the_pass_cache(self):
+        """The merge's whole suites run with the pass cache and write their coverage records."""
+        for name, _, _ in steps.WHOLE:
+            cmd = steps.BY_NAME[f"{name}-whole"].command
+            self.assertIn("--pass-cache", cmd, name)
+            self.assertIn("--coverage", cmd, name)
+
+    def test_a_merge_runs_unforced_unless_asked(self):
+        """`check merge` executes its plans unforced; `check merge --force` forced."""
+        for argv, want in ((["merge", "--wait"], False), (["merge", "--wait", "--force"], True)):
+            forced = []
+
+            def execute(root, plan, force, what="", forced=forced):
+                """Record whether the plan ran forced."""
+                forced.append(force)
+                return 0
+
+            with (
+                mock.patch.object(check, "dirty", lambda root: []),
+                mock.patch.object(check, "no_clone", lambda root: None),
+                mock.patch.object(check, "execute", execute),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(check.main(argv, root=self.repo.root), 0)
+            self.assertEqual(set(forced), {want}, argv)
+
+    def record_uncached(self, days: dict[str, float | None], now: float) -> None:
+        """Records a pass of each whole suite, with its uncached date `days` before `now` (None: no date)."""
+        for name in check.UNCACHED_STEPS:
+            record = {"result": "pass", "started": 0, "seconds": 1, "log": "x"}
+            d = days.get(name, 1)
+            if d is not None:
+                record["uncached"] = now - d * 86400
+            check.write_record(self.repo.root, name, record)
+
+    def test_the_line_of_the_last_uncached_run(self):
+        """No date or one 34 days old says an uncached run is due; one 3 days old does not."""
+        now = time.time()
+        self.record_uncached({"linux-verification": None}, now)
+        line = check.uncached_line(self.repo.root, now)
+        self.assertIn("none for linux-verification", line)
+        self.assertIn("`just merge --force`", line)
+        self.record_uncached({"linux-verification": 34}, now)
+        line = check.uncached_line(self.repo.root, now)
+        self.assertIn("34 days ago (linux-verification)", line)
+        self.assertIn("is due", line)
+        self.record_uncached({"linux-verification": 3, "corpus-whole": 2}, now)
+        line = check.uncached_line(self.repo.root, now)
+        self.assertIn("3 days ago (linux-verification)", line)
+        self.assertNotIn("due", line)
+
+    def test_status_gives_the_line_only_where_a_merge_ran(self):
+        """`check status` says nothing of the uncached run in a tree without a merge's record."""
+        for merged in (False, True):
+            if merged:
+                self.repo.pass_merge()
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                check.status(self.repo.root)
+            self.assertEqual("last uncached run" in out.getvalue(), merged)
+
+    def test_the_runner_prints_the_line_that_ends_a_refreshed_run(self):
+        """The runner's source holds the text run_step looks for in the log."""
+        runner = REPO / "tools" / "legacy_tests" / "run_legacy_tests.py"
+        self.assertIn(f'print(f"{steps.REFRESHED}', runner.read_text(encoding="utf-8"))
+
+    def test_a_forced_run_to_the_end_sets_the_date_and_others_keep_it(self):
+        """run_step records `uncached` at a forced run of every program, failures or not, and keeps it at a cached
+        pass and at a forced run cut short."""
+        ended = f"print({steps.REFRESHED + '9 run'!r})"
+        p = next(
+            p
+            for p in check.make_plan(self.repo.root, FULL, True, ["corpus-whole"]).run
+            if p.step.name == "corpus-whole"
+        )
+
+        def run(force: bool, code: str = "pass") -> dict:
+            q = dataclasses.replace(
+                p,
+                step=dataclasses.replace(p.step, command=(sys.executable, "-c", code)),
+                where=check.HOST,
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                return check.run_step(q, self.repo.root, force, True)
+
+        self.assertNotIn("uncached", run(False))
+        self.assertNotIn("uncached", run(True, "raise SystemExit(1)"))
+        first = run(True, ended)
+        self.assertEqual(first["uncached"], first["started"])
+        self.assertEqual(run(False)["uncached"], first["uncached"])
+        self.assertEqual(run(True, "raise SystemExit(1)")["uncached"], first["uncached"])
+        failed = run(True, f"{ended}; raise SystemExit(1)")
+        self.assertEqual((failed["result"], failed["uncached"]), ("fail", failed["started"]))
+        self.assertGreater(failed["uncached"], first["uncached"])
+
+    def test_the_line_says_when_the_runner_changed_and_its_version_did_not(self):
+        """An uncached run records the runner's hash and RUNNER_PASS_VERSION. The line names the runner when its
+        file changed since and the version stayed; it says nothing when the version was raised, when the file is
+        as it was, or when no record holds the runner."""
+        now = time.time()
+        runner = steps.RUNNER
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 2"\n')
+        then = check.runner_state(self.repo.root)
+        self.assertEqual(then["version"], 'b"runner 2"')
+        self.record_uncached({}, now)
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 2"\n# judged another way\n')
+        self.assertNotIn("changed since", check.uncached_line(self.repo.root, now))
+        record = check.read_record(self.repo.root, "corpus-whole")
+        check.write_record(self.repo.root, "corpus-whole", record | {"uncached_runner": then})
+        line = check.uncached_line(self.repo.root, now)
+        self.assertIn(
+            'run_legacy_tests.py changed since, with RUNNER_PASS_VERSION still b"runner 2"', line
+        )
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 3"\n# judged another way\n')
+        self.assertNotIn("changed since", check.uncached_line(self.repo.root, now))
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 2"\n')
+        self.assertNotIn("changed since", check.uncached_line(self.repo.root, now))
+
+    def test_an_uncached_run_records_the_runner_and_a_cached_one_keeps_it(self):
+        """run_step records `uncached_runner` with `uncached`, and a later cached run keeps the earlier one."""
+        self.repo.write(steps.RUNNER, 'RUNNER_PASS_VERSION = b"runner 2"\n')
+        p = next(
+            p
+            for p in check.make_plan(self.repo.root, FULL, True, ["corpus-whole"]).run
+            if p.step.name == "corpus-whole"
+        )
+
+        def run(force: bool, code: str = "pass") -> dict:
+            """Runs the step with `code` as its command."""
+            q = dataclasses.replace(
+                p,
+                step=dataclasses.replace(p.step, command=(sys.executable, "-c", code)),
+                where=check.HOST,
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                return check.run_step(q, self.repo.root, force, True)
+
+        self.assertNotIn("uncached_runner", run(False))
+        first = run(True, f"print({steps.REFRESHED + '9 run'!r})")
+        self.assertEqual(first["uncached_runner"], check.runner_state(self.repo.root))
+        self.repo.write(steps.RUNNER, 'RUNNER_PASS_VERSION = b"runner 2"\n# edited\n')
+        self.assertEqual(run(False)["uncached_runner"], first["uncached_runner"])
+        # The runner as the run started is recorded, not as an edit during the run left it.
+        before = check.runner_state(self.repo.root)
+        edit = f"open({str(self.repo.root / steps.RUNNER)!r}, 'a').write('# during')"
+        during = run(True, f"{edit}; print({steps.REFRESHED + '9 run'!r})")
+        self.assertEqual(during["uncached_runner"], before)
+        self.assertNotEqual(check.runner_state(self.repo.root), before)
+
+
+class FailedTestsRunAgain(unittest.TestCase):
+    """A failed test of `cli` runs once more (OpenSpec change merge-pass-cache, design D9)."""
+
+    def setUp(self):
+        """A fake repository and a fake test binary: it prints libtest's report of `names` and fails; asked for
+        tests by `--exact`, it fails only when one is in `twice`."""
+        self.repo = FakeRepo()
+        self.binary = self.repo.root / "fake_tests.py"
+
+    def tearDown(self):
+        """Remove what setUp made."""
+        self.repo.close()
+
+    def run_cli(self, log: str, twice: tuple[str, ...] = (), code: int = 101) -> dict:
+        """Runs a step like `cli` whose first run prints `log` and exits with `code`, and returns its record."""
+        self.binary.write_text(
+            "import sys\n"
+            "args = sys.argv[sys.argv.index('--') + 1 :]\n"
+            "if '--exact' in args:\n"
+            "    print('running', args)\n"
+            f"    sys.exit(1 if set(args) & {set(twice)!r} else 0)\n"
+            f"print({log!r})\n"
+            f"sys.exit({code})\n",
+            encoding="utf-8",
+        )
+        step = steps.Step(
+            "cli",
+            FULL,
+            (sys.executable, str(self.binary), "--", "--ignored", "--skip", "x"),
+            (),
+            retry_failed=3,
+        )
+        p = check.Planned(step, check.Inputs("f", {}, {}, "r"), "x")
+        return check.run_step(p, self.repo.root, False, True)
+
+    def log_text(self) -> str:
+        """The text of the step's log."""
+        return (self.repo.root / "target" / "check" / "logs" / "cli.log").read_text(
+            encoding="utf-8"
+        )
+
+    def test_the_names_under_the_last_failures_heading(self):
+        """failed_tests reads the list at the end of libtest's report, not the earlier `failures:` section."""
+        self.assertEqual(
+            check.failed_tests(libtest_log(["cli::b", "cli::c"])), ["cli::b", "cli::c"]
+        )
+        self.assertEqual(check.failed_tests("error: could not compile\n"), [])
+
+    def test_one_failed_test_passes_when_run_again(self):
+        """The test runs again with --ignored --exact; the step passes, and its note and record name it."""
+        r = self.run_cli(libtest_log(["cli::b"]))
+        self.assertEqual(r["result"], "pass")
+        self.assertEqual(r["run_again"], ["cli::b"])
+        self.assertIn("passed; run again: cli::b", r["note"])
+        self.assertIn("--ignored --exact cli::b", self.log_text())
+        self.assertNotIn("kept", r)
+
+    def test_a_test_that_fails_twice_fails_the_step(self):
+        """A test that fails again fails the step, and the record names it."""
+        r = self.run_cli(libtest_log(["cli::b", "cli::c"]), twice=("cli::c",))
+        self.assertEqual(r["result"], "fail")
+        self.assertEqual(r["run_again"], ["cli::b", "cli::c"])
+        self.assertIn("failed again", r["note"])
+
+    def test_four_failures_or_none_named_run_nothing_again(self):
+        """More than three failed tests, or a log that names none, fail the step with nothing run again."""
+        for log in (
+            libtest_log(["cli::a", "cli::b", "cli::c", "cli::d"]),
+            "the test binary crashed",
+        ):
+            r = self.run_cli(log)
+            self.assertEqual(r["result"], "fail")
+            self.assertNotIn("run_again", r)
+            self.assertNotIn("run once more", self.log_text())
+
+    def test_a_step_without_retries_runs_nothing_again(self):
+        """Only a step with `retry_failed` runs its failed tests again: `cli` alone."""
+        self.assertEqual([s.name for s in steps.STEPS if s.retry_failed], ["cli"])
+        self.assertEqual(steps.BY_NAME["cli"].retry_failed, 3)
+
+
+class FetchedFromGitHub(unittest.TestCase):
+    """`check status`'s line on the merge fetched from GitHub by fetch_merge.py (OpenSpec change merge-on-github)."""
+
+    def setUp(self):
+        """A tree with the records of a fetched run of commit aaaa..., two steps passed and one failed."""
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.folder = self.root / "target" / "check" / "github"
+        self.folder.mkdir(parents=True)
+        run = {"run": "42", "headSha": "a" * 40, "conclusion": "failure"}
+        (self.folder / "run.json").write_text(json.dumps(run), encoding="utf-8")
+        for name, result in (("corpus-whole", "pass"), ("lists", "pass"), ("community", "fail")):
+            (self.folder / f"{name}.json").write_text(
+                json.dumps({"result": result}), encoding="utf-8"
+            )
+
+    def tearDown(self):
+        """Remove what setUp made."""
+        self._tmp.cleanup()
+
+    def test_a_run_of_this_commit_names_its_failed_steps(self):
+        """The run of HEAD says so and names the step that did not pass."""
+        self.assertEqual(
+            check.github_line(self.root, head="a" * 40),
+            "merge on GitHub: run 42 of this commit, failure; failed: community",
+        )
+
+    def test_a_run_of_another_commit_says_so(self):
+        """A run of another commit names that commit, so its passes are not taken for HEAD's."""
+        (self.folder / "community.json").write_text('{"result": "pass"}', encoding="utf-8")
+        self.assertEqual(
+            check.github_line(self.root, head="b" * 40),
+            "merge on GitHub: run 42 of commit aaaaaaaaaa, not this one, failure; all 3 steps passed",
+        )
+
+    def test_no_line_without_a_fetched_run(self):
+        """A tree where nothing was fetched gets no line."""
+        (self.folder / "run.json").unlink()
+        self.assertIsNone(check.github_line(self.root, head="a" * 40))
 
 
 if __name__ == "__main__":

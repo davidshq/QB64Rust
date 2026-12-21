@@ -77,7 +77,12 @@ SHALL be copied to the host's caches, or from them.
 
 #### Scenario: The community clones changed on the host
 - **WHEN** a community clone on the host is at another commit than its copy on the cache disk
-- **THEN** a run with the community step replaces the VM's copy of the community clones before that step runs
+- **THEN** a run with the community step replaces the VM's copy of that clone before that step runs, and leaves
+  the copies of the clones that did not change as they are
+
+#### Scenario: A community clone removed on the host
+- **WHEN** a clone on the cache disk is no longer in the host's `..\community\heads.txt`
+- **THEN** a run with the community step removes the VM's copy of it before that step runs
 
 ### Requirement: The tree is at the host's path in the VM
 The tree's copy SHALL be at the same absolute path in the VM as the tree on the host, with the clone at `..\QB64pe`

@@ -32,7 +32,7 @@ A file read `FOR INPUT` ends at the byte `CHR$(26)`, the old end-of-file mark. `
 to it, `EOF` is then -1, and a further read raises error 62, "Input past end of file". `INPUT$` past it raises
 error 62 too, and gives NUL bytes for the characters it could not read. One exception: when `CHR$(26)` is the
 file's first byte, `EOF` is 0 until the first read. `FOR BINARY` reads `CHR$(26)` as any other byte.
-<!-- src: verification\v82_h2_eof_chr26; read: libqb\internal\c\libqb\src\files.cpp:388-421 -->
+<!-- src: verification\v82_h2_eof_chr26; read: libqb\internal\c\libqb\src\files.cpp:389-422 -->
 
 On a network handle, `EOF` follows the last `GET`. On a TCP/IP connection it is -1 after a `GET` of a number or
 fixed-length string found fewer bytes than it needs, and 0 after any other `GET`. On an HTTP handle it is -1

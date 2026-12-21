@@ -1,7 +1,8 @@
 # Default types
 
 A name with no suffix and no `AS` clause takes its type from its first letter. `DEFINT` and its kin, and `_DEFINE`,
-set the type a letter gives; without them it is SINGLE.
+set the type a letter gives; without them it is SINGLE. The edition `next` has no default types: there every
+declaration names its type ([Editions](editions.md#forms-that-next-leaves-out)).
 
 The pages of this area: [DEFINT](../entries/defint.md), [_DEFINE](../entries/_define.md).
 

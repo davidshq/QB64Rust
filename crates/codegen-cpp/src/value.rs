@@ -37,9 +37,18 @@ impl Emitter<'_> {
         match a {
             // A list or map: its own pointer, or a copy made for the call (design D8 of `lists-and-maps`).
             Arg::Ref(place) if matches!(self.p.place_ty(place), qb64rust_ir::collection_types!()) => {
-                self.coll_ptr(place)
+                self.keeping(place.in_record(), |e| e.coll_ptr(place))
             }
             Arg::Temp(v, _) if matches!(v.ty, qb64rust_ir::collection_types!()) => self.coll_temp(v),
+            // A copy of a reference: the parameter's own place, which holds a count until the call is over (design
+            // D7 of `ref-type`).
+            Arg::Temp(v, _) if crate::refs::is_ref(v.ty) => {
+                self.pass += 1;
+                let n = format!("pass{}", self.pass);
+                self.pass_decls.push(format!("qbr_ref *{n}=NULL;\n"));
+                self.item_backs.push(format!("qbr_ref_set(&{n},NULL)"));
+                format!("(qbr_ref_set(&{n},{}),&{n})", self.value(v))
+            }
             Arg::Item(place) => self.item_arg(place, param, true),
             // A record item in parentheses: a copy that is not stored back.
             Arg::Temp(v, _) if matches!(v.ty, Ty::User(_)) => {
@@ -57,6 +66,8 @@ impl Emitter<'_> {
                     format!("({}*)({r})", c_type(to))
                 }
             }
+            // One in an item is copied: the procedure may remove the item, or change its parameter.
+            Arg::Temp(v, _) if is_qbs(v.ty) && crate::refs::in_item(v) => self.value_kept(v),
             Arg::Temp(v, _) if is_qbs(v.ty) => self.value(v),
             // To a parameter in conventional memory: a slot there, as the old compiler's `passN` (design D2 of
             // `qbasic-testcases`; its C++ of `verification\v61_p4`).
@@ -71,11 +82,14 @@ impl Emitter<'_> {
                 format!("&({n}={})", self.value(v))
             }
             Arg::Array(ArrayRef::Var(a)) => self.name(*a),
+            // One in an item is copied in and back: the procedure may add to the list and so move its items, or
+            // remove the item.
+            Arg::Array(ArrayRef::Member { base, member }) if base.has_item() => self.item_array_arg(base, *member),
             // A dynamic member array is passed as its descriptor: a `REDIM` or `ERASE` in the procedure
             // changes the member (design D4 of `m3-typefields`).
             Arg::Array(ArrayRef::Member { base, member }) if self.dynamic_member(base, *member).is_some() => {
                 let (id, m) = self.dynamic_member(base, *member).expect("a dynamic member array");
-                let slot = self.dyn_slot(base, *member);
+                let slot = self.keeping(base.in_record(), |e| e.dyn_slot(base, *member));
                 format!("{}({slot})", crate::owner::dyn_fn(id, m, "desc"))
             }
             Arg::Array(ArrayRef::Member { base, member }) => self.member_array_arg(base, *member),
@@ -93,6 +107,12 @@ impl Emitter<'_> {
     /// part of once. In the procedure an `ERASE` of it clears and a `REDIM` raises error 10, as for any static
     /// array passed.
     pub(crate) fn member_array_arg(&mut self, base: &Place, member: MemberId) -> String {
+        let first = self.keeping(base.in_record(), |e| e.member_array_at(base, member));
+        self.member_array_desc(base, member, &first)
+    }
+
+    /// The descriptor of [`Self::member_array_arg`] over the block `first`, a C expression.
+    pub(crate) fn member_array_desc(&mut self, base: &Place, member: MemberId, first: &str) -> String {
         let dims = self.member_dims(base, member);
         let n = dims.len();
         // The block, an unused slot, the flags (allocated, static), an unused slot; four slots per dimension;
@@ -109,7 +129,6 @@ impl Emitter<'_> {
         let name = format!("pass{}", self.pass);
         self.pass_decls
             .push(format!("ptrszint {name}[{}]={{{}}};\n", slots.len(), slots.join(",")));
-        let first = self.member_array_at(base, member);
         format!("({name}[0]=(ptrszint)({first}),{name})")
     }
 
@@ -267,7 +286,8 @@ impl Emitter<'_> {
                     | Ty::Str
                     | Ty::FixedStr(_)
                     | Ty::User(_)
-                    | qb64rust_ir::collection_types!() => None,
+                    | qb64rust_ir::collection_types!()
+                    | qb64rust_ir::ref_types!() => None,
                 };
                 let float = matches!(from.ty, Ty::F32 | Ty::F64 | Ty::F80);
                 match (how, v.ty, cast) {
@@ -312,8 +332,16 @@ impl Emitter<'_> {
             }
             ExprKind::EnumLookup { id, op, arg } => self.enum_lookup(*id, *op, arg),
             ExprKind::Text { op, text, at } => self.text_op(*op, text, at.as_deref()),
-            ExprKind::CollOp { place, op, args } => self.coll_op_value(place, *op, args),
+            ExprKind::CollOp { place, op, args } => self.coll_op_value(v.ty, place, *op, args),
             ExprKind::ListLit { .. } => self.coll_value(v),
+            ExprKind::Nothing => "((qbr_ref*)NULL)".to_string(),
+            ExprKind::New { id, fields } => self.new_ref(*id, fields),
+            // Whether the two refer to the same record; C's 1 turned into -1.
+            ExprKind::RefCompare { op, lhs, rhs } => {
+                let c = if *op == BinOp::Eq { "==" } else { "!=" };
+                format!("(-({}{c}{}))", self.value(lhs), self.value(rhs))
+            }
+            ExprKind::Record(from) => format!("qbr_ref_some({})", self.value(from)),
             ExprKind::Unary { op, operand } => {
                 let x = self.value(operand);
                 match op {
@@ -371,7 +399,15 @@ impl Emitter<'_> {
                 if let Some(c) = &mut self.call_trace {
                     c.called = true;
                 }
-                let call = format!("{}({a})", proc_name(self.p.proc(*proc)));
+                let mut call = format!("{}({a})", proc_name(self.p.proc(*proc)));
+                if let Ty::Ref { nothing, .. } = v.ty {
+                    // The record's count is the statement's. Error 91 for a FUNCTION that gave no record (spec
+                    // `language/shared-records`, "A failed read of a reference").
+                    call = self.ref_temp(&call);
+                    if !nothing {
+                        call = format!("qbr_ref_some({call})");
+                    }
+                }
                 if backs.is_empty() {
                     call
                 } else {

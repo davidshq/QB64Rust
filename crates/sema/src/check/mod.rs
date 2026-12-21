@@ -29,7 +29,9 @@ mod opengl;
 mod ops;
 mod places;
 mod proc;
+mod refs;
 mod results;
+mod tested;
 mod walk;
 mod whole;
 
@@ -90,8 +92,12 @@ pub fn check_with(map: &SourceMap, program: &ParsedProgram, fold: bool, fixes: F
             for kind in declared {
                 prog.symbols.mark_declared(kind);
             }
-            // The lints, once, on a program without errors (spec `compiler/lints`, design D1 of `lints`). The
-            // parser's errors are not in `diags`, so they are asked for too.
+            // The test before a dot, then the lints, each once and on a program without errors (design D9 of
+            // `ref-type`; spec `compiler/lints`, design D1 of `lints`). The parser's errors are not in `diags`, so
+            // they are asked for too.
+            if !diags.has_errors() && !program.diagnostics().has_errors() {
+                tested::run(&prog, map, &mut diags);
+            }
             if !diags.has_errors() && !program.diagnostics().has_errors() {
                 crate::lints::run(&prog, program, map, program.main().file, &mut diags);
             }
@@ -145,6 +151,7 @@ fn check_once(
         dim_shared_plain: HashMap::new(),
         labels_by_name: HashMap::new(),
         label_of_def: HashMap::new(),
+        jumps_into: HashMap::new(),
         jump_words: HashSet::new(),
         doubt_words: HashSet::new(),
         sub_call_lines: HashMap::new(),
@@ -166,6 +173,8 @@ fn check_once(
         pp_drop: None,
         pp_ghosts: HashSet::new(),
         types_by_name: HashMap::new(),
+        refs_by_name: HashMap::new(),
+        ref_blocks: Vec::new(),
         enum_blocks: Vec::new(),
         enums_by_name: HashMap::new(),
         enum_defs: HashMap::new(),
@@ -236,6 +245,7 @@ fn check_once(
     // switches off and so is not in the trees (measured, `verification\v26_x54`, `x55`; design D7 of
     // `m2-console-screenhide`).
     c.settings.explicit = has(b"_EXPLICIT") || program.flags.explicit();
+    c.settings.no_old_forms = program.no_old_forms;
     // Measured likewise for arrays (`verification\v24_x256`, `x257`): either option, above or below the use.
     c.settings.explicit_array = c.settings.explicit || has(b"_EXPLICITARRAY") || program.flags.explicit_array();
     // The main file's statements, and the same with every include statement followed by what it includes (pass 1
@@ -429,8 +439,12 @@ fn declare_names_in<'a>(c: &mut Checker<'a>, top: &[Node<'a>], statements: &[Nod
     c.collect_block_settings(&mut cur, skips, &mut at_block);
     let enum_blocks = std::mem::take(&mut c.enum_blocks);
     c.declare_enums(&enum_blocks, skips);
+    // The names of the `REF TYPE` blocks before the `TYPE`s, their fields after (design D3 of `ref-type`).
+    let ref_blocks = std::mem::take(&mut c.ref_blocks);
+    let ref_ids = c.declare_ref_names(&ref_blocks, skips);
     let type_blocks = std::mem::take(&mut c.type_blocks);
     c.declare_types(&type_blocks, skips);
+    c.declare_ref_fields(&ref_blocks, &ref_ids);
     // The default types follow the file (design D2): the table as it stands at each procedure's header.
     for &stmt in top {
         c.collect_defaults(stmt, skips);
@@ -831,6 +845,9 @@ struct Checker<'a> {
     /// The labels by body (`None`: the main module) and name, and the label of each `LabelDef` node (by its key).
     labels_by_name: HashMap<(Option<ProcId>, String), LabelId>,
     label_of_def: HashMap<(TreeId, u32), LabelId>,
+    /// The targets of `GOTO` and `ON … GOTO` that stand in a block the jump is not in, each with the first word of
+    /// that block and its line ([`Checker::find_jumps_into`]). Filled only where the edition `next` is on.
+    jumps_into: HashMap<Span, (String, u32)>,
     /// The words the jumps of the whole program name as their targets, in upper case ([`Self::collect_jump_words`]).
     jump_words: HashSet<String>,
     /// The words on lines the parser could not read: one of them may be a jump's target.
@@ -874,6 +891,10 @@ struct Checker<'a> {
     pp_ghosts: HashSet<String>,
     /// The user types by name.
     types_by_name: HashMap<String, TypeId>,
+    /// The shared record types by name, in capitals (design D3 of `ref-type`).
+    refs_by_name: HashMap<String, crate::RefId>,
+    /// Every `REF TYPE` block of the program in file order, as pass 1 lists them.
+    ref_blocks: Vec<ast::TypeBlock<'a>>,
     /// Every `ENUM` block of the program in file order, wherever it stands, as pass 1 lists them.
     enum_blocks: Vec<ast::EnumBlock<'a>>,
     /// The enums by name, in capitals (design D7 of `extensions-switch-enum`).
@@ -1048,6 +1069,8 @@ struct Settings {
     /// `OPTION _EXPLICIT` or `OPTION _EXPLICITARRAY` stands somewhere in the program: an array used without
     /// `DIM` is an error.
     explicit_array: bool,
+    /// The older forms that the edition `next` leaves out are errors ([`Checker::old_form`]).
+    no_old_forms: bool,
     /// Integer constant folding is on (off for tests only, [`check_with`]).
     fold: bool,
     /// The fixes the program is built with (spec `compiler/fixes`).
@@ -1072,6 +1095,7 @@ impl Settings {
             runtime_parts: std::collections::BTreeSet::new(),
             explicit: false,
             explicit_array: false,
+            no_old_forms: false,
             fold,
             fixes,
         }
@@ -1264,6 +1288,11 @@ impl Checker<'_> {
                 continue;
             }
             let bytes = &self.map.file(file).bytes;
+            // A binary file has its one error from the parser (spec `compiler/pipeline`, "A file saved in a binary
+            // form").
+            if qb64rust_syntax::binary::BinaryForm::of(bytes).is_some() {
+                continue;
+            }
             let skip = if bytes.starts_with(BOM) { BOM.len() } else { 0 };
             let Some(bad) = cp437::first_bad_utf8(&bytes[skip..]) else {
                 continue;
@@ -1317,6 +1346,21 @@ impl Checker<'_> {
     /// The words of the type an `AS` clause names, each as [`Self::word`] gives it (`_UNSIGNED`, `INTEGER`).
     fn as_words(&self, a: ast::AsClause) -> Vec<String> {
         a.type_words().map(|t| self.word(t)).collect()
+    }
+
+    /// Whether the older forms that the edition `next` leaves out are errors at `span` (spec `compiler/editions`,
+    /// "Forms the next edition leaves out"): in every file of the program, but not in QB64pe's own files, which the
+    /// compiler adds.
+    fn no_old_forms(&self, span: Span) -> bool {
+        self.settings.no_old_forms && self.auto_file != Some(span.file) && self.color_file != Some(span.file)
+    }
+
+    /// Reports `msg` for an older form at `span`, where the edition `next` leaves it out. The check goes on as if the
+    /// form were there, so that one such line gives no errors further down.
+    fn old_form(&mut self, span: Span, msg: &str) {
+        if self.no_old_forms(span) {
+            let _ = self.error(span, format!("{msg} (the edition `next`)"));
+        }
     }
 
     /// Whether `span` lies in QB64pe's file included after the last line (design D7 of `m3-network-embed`).
@@ -1627,6 +1671,10 @@ impl<'a> Checker<'a> {
         }
         if let Some(b) = ast::TypeBlock::cast(node) {
             self.block_seq.insert(node.key(), self.block_seq.len());
+            if b.header().is_some_and(|h| h.is_ref()) {
+                self.ref_blocks.push(b);
+                return;
+            }
             self.consts_above
                 .insert(node.key(), (self.const_names.len(), at.in_proc));
             self.type_blocks.push(b);
@@ -1882,6 +1930,18 @@ impl Checker<'_> {
             self.exit(node)
         } else if ast::ContinueStmt::cast(node).is_some() {
             self.push(node, StmtKind::Continue);
+            Ok(())
+        } else if let Some(d) = ast::DeclareStmt::cast(node)
+            && self.no_old_forms(node.span())
+        {
+            let word = d
+                .header()
+                .and_then(|h| h.keyword())
+                .map_or_else(String::new, |k| self.word(k));
+            let msg = format!(
+                "`DECLARE {word}` is not needed: a SUB or FUNCTION is known in the whole program, so leave the line out"
+            );
+            self.old_form(first_token_span(node), &msg);
             Ok(())
         } else if let Some(d) = ast::DeclareStmt::cast(node) {
             // Ignored, as by the old compiler: calls are checked against the definition (measured). Its name is a
@@ -2422,7 +2482,7 @@ impl Checker<'_> {
                                 Place::Var(v)
                             }
                             None => {
-                                let value = self.expr_or_enum(value_node)?;
+                                let value = self.expr_or_ref(value_node)?;
                                 let var = self.target(t)?;
                                 let ty = self.prog.var(var).ty;
                                 let value = self.assigned(value, ty, t.span)?;
@@ -2448,6 +2508,8 @@ impl Checker<'_> {
             e @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
@@ -2509,7 +2571,7 @@ impl Checker<'_> {
             self.push(node, StmtKind::Assign { place, value });
             return Ok(());
         }
-        let value = self.expr_or_enum(value_node)?;
+        let value = self.expr_or_ref(value_node)?;
         let value = self.assigned(value, ty, target)?;
         self.push(node, StmtKind::Assign { place, value });
         Ok(())
@@ -2519,6 +2581,13 @@ impl Checker<'_> {
     /// taken only into a place of its own enum (spec `language/enums`, "A value of another type is refused").
     fn assigned(&mut self, value: crate::Expr, ty: Ty, target: Span) -> R<crate::Expr> {
         match (ty, value.qb) {
+            (Ty::Ref { .. }, _) => self.ref_value(value, ty),
+            (_, crate::ref_types!()) => {
+                let target = show_bytes(self.text(target));
+                let ty = self.prog.a_type_name(ty);
+                let shown = self.ref_shown(&value);
+                Err(self.error(value.span, format!("`{target}` is {ty}, and {shown}")))
+            }
             (Ty::Enum(id), _) => {
                 let value = self.enum_value(value, id)?;
                 self.store(value, Ty::I32)
@@ -2574,7 +2643,9 @@ impl Checker<'_> {
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
-            | ast::Expr::Interp(_) => None,
+            | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_) => None,
         };
         name.is_some_and(|t| self.word(t) == word)
     }

@@ -21,6 +21,32 @@ byte offset; columns in diagnostics SHALL be 1-based byte columns.
   0xE2 0x94 0x80 and `"`
 - **THEN** it compiles, and the executable writes exactly those three bytes followed by the line end
 
+### Requirement: A file saved in a binary form
+A source file that starts with the byte 0xFC and holds a zero byte SHALL be taken as a file an old BASIC editor
+saved in its binary form, not as text. The compiler SHALL report it with one error at the file's first byte and
+SHALL report no other error from the file's bytes. The error SHALL name the form by the file's second byte and say
+how to save the file as text: 0x00 is QuickBASIC 4.5's, 0x02 is that of BASIC PDS 7.1's QBX, 0x08 is Visual Basic
+for DOS's, and any other byte is "an old BASIC editor's binary format". This holds for the main file and for an
+included file, in the compiler and the formatter, and in the language server for a document the editor opens as
+`cp437` (an editor that opens it as UTF-8 has already replaced the byte 0xFC). The file's tree SHALL hold the whole file
+as one token.
+
+The three numbers are those QB64pe's IDE tells the forms by (`BinaryFormatCheck`, `source\ide\ide_converters.bas`).
+
+#### Scenario: A QuickBASIC 4.5 binary file
+- **WHEN** a file whose first bytes are 0xFC 0x00 0x01 0x00 is compiled
+- **THEN** the only error is at line 1, column 1: "this file is in QuickBASIC 4.5's binary format, not text: open it
+  in QuickBASIC 4.5 and save it with File, Save As, "Text - Readable by Other Programs", or convert it with QB64pe's
+  `QB45BIN`", and no executable is produced
+
+#### Scenario: An included binary file
+- **WHEN** a program includes such a file with `'$INCLUDE`
+- **THEN** the one error names the included file, and the including file's own lines get no error
+
+#### Scenario: Text that starts with 0xFC
+- **WHEN** a file starts with 0xFC and holds no zero byte
+- **THEN** it is read as text
+
 ### Requirement: Lossless syntax tree
 The parser SHALL produce one tree per file of a program (the main file and each inclusion of a file), and the
 tokens of each tree, printed in order, SHALL reproduce that file byte for byte, including whitespace, comments,
@@ -1002,3 +1028,42 @@ for its flags.
 #### Scenario: Parts reached only from a program's own words
 - **WHEN** a program without `_SCREENIMAGE` and without `_ICON` is built
 - **THEN** its link takes neither the screen image object nor the icon object
+
+### Requirement: A precompiled header of qbx.cpp's headers
+A build for Windows, Linux or macOS SHALL compile `qbx.cpp` with a precompiled header of `qb64rust-qbx.h`, made
+once per folder of libqb objects, program flags and set of macro-adding make flags, and reused by every build with
+the same ones. The program's object SHALL be the same with it as without it. A wasm build SHALL use none.
+
+#### Scenario: Made once, then reused
+- **WHEN** a window program is built twice
+- **THEN** the first build makes the precompiled header, and the second compiles `qbx.cpp` with it and makes none
+
+#### Scenario: Other macros, another header
+- **WHEN** a window program and a `$CONSOLE:ONLY` program are built
+- **THEN** each build uses a precompiled header of its own
+
+#### Scenario: A changed header
+- **WHEN** a header the precompiled header was made from is changed, and a program is built
+- **THEN** the precompiled header is made again
+
+#### Scenario: Same object
+- **WHEN** `qbx.cpp` is compiled with make's own command, once with the precompiled header and once without
+- **THEN** the two objects are the same bytes
+
+#### Scenario: A new macro flag
+- **WHEN** the `Makefile` or a `build.mk` adds compiler flags under a `DEP_*` flag that is not in the key's list
+- **THEN** `cargo test -p qb64rust-driver` fails, naming the flag
+
+### Requirement: libqb reads no local variable before setting it
+Each of libqb's own sources (`libqb\internal\c\libqb\src\` and `libqb.cpp`) SHALL compile with clang's
+`-Wuninitialized`, `-Wsometimes-uninitialized` and `-Wconditional-uninitialized` and give none of those
+warnings. A check of the repository SHALL compile them so, with the flags each has in a build, and report each
+warning with its file and line.
+
+#### Scenario: A local read before it is set
+- **WHEN** a libqb function declares `int32 n;` and returns `n + 1` without setting it
+- **THEN** the check fails, naming the file and the line of the read
+
+#### Scenario: libqb as it is
+- **WHEN** the check runs on the repository's libqb
+- **THEN** it passes, and the build of every program uses the same compile flags as without it

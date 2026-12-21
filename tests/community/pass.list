@@ -916,6 +916,40 @@ pendulum/pendulum.bas
 pendulum/pendulumLevelEditor.bas
 qb64-3d-renderer/fast operational 3d engine.bas
 qb64-3d-renderer/full3dEngine.bas
+qb64-demos-by-waltersmind/30000 Particles/30000 Particles.bas
+qb64-demos-by-waltersmind/Background Refresh Demo/Background Refresh Demo.bas
+qb64-demos-by-waltersmind/Background Shifting in a Circle Motion.bas
+qb64-demos-by-waltersmind/Bad TV Reception (Complex2)/The Joyful Programmer's - Bad TV Reception (Complex2).bas
+qb64-demos-by-waltersmind/Balls within Balls.bas
+qb64-demos-by-waltersmind/BowDitch Curve - Lissajous Figure Pendulum v2.bas
+qb64-demos-by-waltersmind/BowDitch Curve - Lissajous Figure Pendulum v8.bas
+qb64-demos-by-waltersmind/Colorful Paint Droplets v1.bas
+qb64-demos-by-waltersmind/Dream State Clocks v1.bas
+qb64-demos-by-waltersmind/Full Color Animated LED Sign.bas
+qb64-demos-by-waltersmind/Hardware Text DEMO v1.bas
+qb64-demos-by-waltersmind/Hauntingly Dreamy Clock with Swinging Pendulum v3.bas
+qb64-demos-by-waltersmind/Luma Test #1/LUMA-TEST_v1.bas
+qb64-demos-by-waltersmind/Number of Buildings on Property in Monopoly.bas
+qb64-demos-by-waltersmind/Overlay Scrolling Text Over Background.bas
+qb64-demos-by-waltersmind/PUTIMAGE Test v1/PUTIMAGE Test v1.bas
+qb64-demos-by-waltersmind/QB64 Spirographs v1.bas
+qb64-demos-by-waltersmind/Radar Display.bas
+qb64-demos-by-waltersmind/Random Phone Number Creator v1.bas
+qb64-demos-by-waltersmind/Rotating Text Colors v2.bas
+qb64-demos-by-waltersmind/SINe 8 Pendulum 3.bas
+qb64-demos-by-waltersmind/Simple Clock.bas
+qb64-demos-by-waltersmind/Spinning RGB Wheel/Spinning-RGB-Wheel-v1.bas
+qb64-demos-by-waltersmind/Spinning Sun Ray DEMOS/The Joyful Programmer's Spinning Sun Rays v2.bas
+qb64-demos-by-waltersmind/Spinning Sun Ray DEMOS/The Joyful Programmer's Spinning Sun Rays.bas
+qb64-demos-by-waltersmind/Spiro Roses.bas
+qb64-demos-by-waltersmind/Swirl.bas
+qb64-demos-by-waltersmind/Swirl_2.bas
+qb64-demos-by-waltersmind/Triangle Colors Ver 2.bas
+qb64-demos-by-waltersmind/Triangle Colors.bas
+qb64-demos-by-waltersmind/Two Oscillators Animated 03.bas
+qb64-demos-by-waltersmind/Two Oscillators Animated 06.bas
+qb64-demos-by-waltersmind/UFO_In_Space_With_Tail3/UFO_In_Space_With_Tail3.bas
+qb64-demos-by-waltersmind/UFO_In_Space_With_Tail4/UFO_In_Space_With_Tail4.bas
 qb64-interpreter/nestdoloop.bas
 qb64-interpreter/samples/SHOWTIME.BAS
 qb64-interpreter/samples/doloop.bas
@@ -2628,6 +2662,7 @@ qbx/Samples/WEBRAY/WEBRAYHQ.BAS
 qbx/Samples/WEBRAY/WEBRAYX.BAS
 qbx/Samples/WORLDMAP.BAS
 qbx/Samples/XMASTREE.BAS
+qtrek.bas/qtrek.bas
 questforlubok/Quest For Lubok Ver. 1.89.1.BAS
 quickpakscientific/source/ACOS.BAS
 quickpakscientific/source/ACOSH.BAS

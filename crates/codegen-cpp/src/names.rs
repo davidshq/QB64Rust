@@ -28,6 +28,9 @@ pub fn c_type(t: Ty) -> &'static str {
         // A variable holds a pointer to its list or map (design D12 of `lists-and-maps`).
         Ty::List(_) => "qbr_list*",
         Ty::Map(_) => "qbr_map*",
+        // A reference, `NULL` for `NOTHING` (design D6 of `ref-type`).
+        Ty::Ref { .. } => "qbr_ref*",
+        Ty::Nothing => unreachable!("{}", qb64rust_ir::NOTHING_UNREACHABLE),
         Ty::User(_) => unreachable!("no value has a user type"),
         place_only_types!() => unreachable!("{PLACE_ONLY_UNREACHABLE}"),
     }
@@ -71,6 +74,8 @@ pub(crate) fn type_word(t: Ty) -> String {
         Ty::User(_) => "UDT".into(),
         Ty::List(_) => "LIST".into(),
         Ty::Map(_) => "MAP".into(),
+        Ty::Ref { .. } => "REF".into(),
+        Ty::Nothing => unreachable!("{}", qb64rust_ir::NOTHING_UNREACHABLE),
     }
 }
 

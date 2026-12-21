@@ -178,6 +178,11 @@ impl<'a> Checker<'a> {
             }
             ProcKind::Sub
         } else {
+            if suffix.is_none() {
+                let msg =
+                    format!("the FUNCTION `{shown}` has no type: write it as a suffix on its name, as in `{shown}&`");
+                self.old_form(name_tok.span, &msg);
+            }
             let ty = suffix.unwrap_or_else(|| self.default_ty(&name));
             if let Ty::FixedStr(_) = ty {
                 // A default type `STRING * n`: not measured.
@@ -194,6 +199,7 @@ impl<'a> Checker<'a> {
         self.reserved_proc(name_tok, &name, suffix, function)?;
         let mut twin = false;
         if let Some(&other) = self.procs_by_name.get(&name) {
+            self.one_name(name_tok, function, other);
             let other = self.prog.proc(other);
             if matches!(other.kind, ProcKind::Sub) != matches!(kind, ProcKind::Sub)
                 && !self.proc_twins.contains_key(&name)
@@ -372,6 +378,8 @@ impl<'a> Checker<'a> {
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => false,
         }

@@ -31,6 +31,11 @@ operand is first rounded half to even: `1.5 AND 3` is 2, and `2.5 AND 7` is 2.
 Both operands are always evaluated, also when the left one is 0. `_ANDALSO` skips the right operand instead.
 <!-- src: language/numeric-semantics "Logical operators"; verification\qb45\q45_and_short_circuit -->
 
+So `AND` does not protect its right operand. With the language extension `REFTYPES`,
+`IF c.army <> NOTHING AND c.army.supply > 0 THEN` is a compile error that says to write `_ANDALSO`
+([`NOTHING`](nothing.md)).
+<!-- src: tests\frontend\reftypes_test_errors.bas -->
+
 `AND` binds less tightly than the comparisons and `NOT`, and more tightly than `OR`, `XOR`, `EQV` and `IMP`:
 `6 AND 3 = 2` is `6 AND (3 = 2)`, which is 0, and `NOT 0 AND 1` is `(NOT 0) AND 1`, which is 1.
 <!-- src: verification\v17_g_precedence; read: crates\syntax\src\parser\expr.rs:12-62 -->

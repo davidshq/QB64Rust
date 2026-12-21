@@ -10,9 +10,9 @@
 #include "rounding.h"
 
 qbs *func__bin(int64_t value, int32_t neg_bits) {
-    static int32_t i, i2, i3, neg;
-    static int64_t value2;
-    static qbs *str;
+    int32_t i, i2, i3, neg;
+    int64_t value2;
+    qbs *str;
 
     str = qbs_new(64, 1);
 
@@ -74,9 +74,9 @@ qbs *func__bin(int64_t value, int32_t neg_bits) {
 //      it uses up to 64 bin digits before generating an "OVERFLOW" error
 // performs overflow check before calling func__bin
 qbs *func__bin_float(long double value) {
-    static qbs *str;
-    static int64_t ivalue;
-    static int64_t uivalue;
+    qbs *str;
+    int64_t ivalue;
+    int64_t uivalue;
     // ref: uint64 0-18446744073709551615
     //      int64 \969223372036854775808 to 9223372036854775807
     if ((value >= 9.223372036854776E18) || (value <= -9.223372036854776E18)) {
@@ -97,9 +97,9 @@ qbs *func__bin_float(long double value) {
 
 qbs *func_oct(int64_t value, int32_t neg_bits) {
 
-    static int32_t i, i2, i3, x, x2, neg;
-    static int64_t value2;
-    static qbs *str;
+    int32_t i, i2, i3, x, x2, neg;
+    int64_t value2;
+    qbs *str;
 
     str = qbs_new(22, 1);
 
@@ -174,9 +174,9 @@ qbs *func_oct(int64_t value, int32_t neg_bits) {
 //      it uses up to 22 oct digits before generating an "OVERFLOW" error
 // performs overflow check before calling func_oct
 qbs *func_oct_float(long double value) {
-    static qbs *str;
-    static int64_t ivalue;
-    static int64_t uivalue;
+    qbs *str;
+    int64_t ivalue;
+    int64_t uivalue;
     // ref: uint64 0-18446744073709551615
     //      int64 \969223372036854775808 to 9223372036854775807
     if ((value >= 9.223372036854776E18) || (value <= -9.223372036854776E18)) {
@@ -198,9 +198,9 @@ qbs *func_oct_float(long double value) {
 qbs *func_hex(int64_t value, int32_t neg_size) {
     // note: negative int64 values can be treated as positive uint64 values (and vise versa)
 
-    static int32_t i, i2, i3, x, neg;
-    static int64_t value2;
-    static qbs *str;
+    int32_t i, i2, i3, x, neg;
+    int64_t value2;
+    qbs *str;
 
     str = qbs_new(16, 1);
 
@@ -263,9 +263,9 @@ qbs *func_hex(int64_t value, int32_t neg_size) {
 //      it uses up to 16 hex digits before generating an "OVERFLOW" error
 // performs overflow check before calling func_hex
 qbs *func_hex_float(long double value) {
-    static qbs *str;
-    static int64_t ivalue;
-    static int64_t uivalue;
+    qbs *str;
+    int64_t ivalue;
+    int64_t uivalue;
     // ref: uint64 0-18446744073709551615
     //      int64 \969223372036854775808 to 9223372036854775807
     if ((value >= 9.223372036854776E18) || (value <= -9.223372036854776E18)) {

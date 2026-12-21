@@ -63,6 +63,7 @@ linux_less = ["$EXEICON", "$VERSIONINFO", "CHAIN", "LOCK", "UNLOCK", "LPRINT", "
 "language/arrays-and-types" = 6
 "language/enums" = 6
 "language/collections" = 6
+"language/shared-records" = 6
 "compiler/extensions" = 1
 "language/unstable-features" = 6
 "language/fixed-length-strings" = 7
@@ -267,6 +268,9 @@ OFF = 17
 # The type of the extension COLLECTIONS (OpenSpec change lists-and-maps); `KEY LIST` is on the page of KEY.
 LIST = 6
 MAP = 6
+"REF TYPE" = 6
+NEW = 6
+NOTHING = 6
 # 18: memory
 _MEMCOPY = 18
 # 19: libraries
@@ -513,6 +517,10 @@ MAP = "keyword"
 "$STRINGS" = "metacommand"
 # The extension PARAMS (OpenSpec change parameter-passing): the mark of a shared parameter and argument.
 BYREF = "keyword"
+# The extension REFTYPES (OpenSpec change ref-type): shared records.
+"REF TYPE" = "keyword"
+NEW = "keyword"
+NOTHING = "keyword"
 # Option words of one statement (PUT's _CLIP, SHELL's _DONTWAIT and _HIDE), listed so the index and the hover find them.
 _CLIP = "keyword"
 _DONTWAIT = "keyword"

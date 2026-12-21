@@ -1,0 +1,119 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:REFTYPES, DIMINIT\\nREF TYPE City\\n    cash AS LONG\\n    army AS Army OR NOTHING\\nEND TYPE\\n\\\n         DIM c AS City = NEW City(cash = 5, army = NOTHING)\\nc = NEW City\\nIF c.army <> NOTHING THEN x = 1\\n\")"
+---
+SourceFile 0..194
+  MetaStmt 0..29
+    Metacommand $EXTENSIONS:REFTYPES, DIMINIT
+  Newline \x0A
+  TypeBlock 30..98
+    TypeHeader 30..43
+      RefMarker 30..33
+        Ident REF
+      Whitespace  
+      Ident TYPE
+      Whitespace  
+      Ident City
+    Newline \x0A
+    Whitespace     
+    TypeField 48..60
+      FieldName 48..52
+        Ident cash
+      Whitespace  
+      AsClause 53..60
+        Ident AS
+        Whitespace  
+        Ident LONG
+    Newline \x0A
+    Whitespace     
+    TypeField 65..88
+      FieldName 65..69
+        Ident army
+      Whitespace  
+      AsClause 70..88
+        Ident AS
+        Whitespace  
+        Ident Army
+        Whitespace  
+        Ident OR
+        Whitespace  
+        Ident NOTHING
+    Newline \x0A
+    BlockEnd 89..97
+      Ident END
+      Whitespace  
+      Ident TYPE
+    Newline \x0A
+  DimStmt 98..148
+    Ident DIM
+    Whitespace  
+    DimItem 102..148
+      Ident c
+      Whitespace  
+      AsClause 104..111
+        Ident AS
+        Whitespace  
+        Ident City
+      Whitespace  
+      DimValue 112..148
+        Eq =
+        Whitespace  
+        NewExpr 114..148
+          Ident NEW
+          Whitespace  
+          Ident City
+          LParen (
+          NamedArg 123..131
+            Ident cash
+            Whitespace  
+            Eq =
+            Whitespace  
+            Literal 130..131
+              Number 5
+          Comma ,
+          Whitespace  
+          NamedArg 133..147
+            Ident army
+            Whitespace  
+            Eq =
+            Whitespace  
+            NothingExpr 140..147
+              Ident NOTHING
+          RParen )
+  Newline \x0A
+  AssignStmt 149..161
+    NameRef 149..150
+      Ident c
+    Whitespace  
+    Eq =
+    Whitespace  
+    NewExpr 153..161
+      Ident NEW
+      Whitespace  
+      Ident City
+  Newline \x0A
+  IfStmt 162..193
+    IfHeader 162..187
+      Ident IF
+      Whitespace  
+      BinExpr 165..182
+        NameRef 165..171
+          Ident c.army
+        Whitespace  
+        Ne <>
+        Whitespace  
+        NothingExpr 175..182
+          Ident NOTHING
+      Whitespace  
+      Ident THEN
+    Whitespace  
+    LineBranch 188..193
+      AssignStmt 188..193
+        NameRef 188..189
+          Ident x
+        Whitespace  
+        Eq =
+        Whitespace  
+        Literal 192..193
+          Number 1
+  Newline \x0A

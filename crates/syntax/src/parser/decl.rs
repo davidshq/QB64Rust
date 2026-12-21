@@ -407,6 +407,18 @@ pub(super) fn as_clause(p: &mut Parser) -> bool {
     as_clause_with(p, false)
 }
 
+/// Takes one word of a type after `AS`, at an `Ident`; returns whether it was `OR`. Where `REFTYPES` is on,
+/// `NOTHING` right after `OR` is a word of the type (`AS Army OR NOTHING`, design D4 of `ref-type`), not a
+/// reserved word used as a name; `sema` reads the words.
+pub(super) fn bump_type_word(p: &mut Parser, after_or: bool) -> bool {
+    if after_or && p.nth_is_ref_word(0, "NOTHING") {
+        p.allow_feature_word = true;
+    }
+    let or = p.at_word("OR");
+    p.bump();
+    or
+}
+
 /// [`as_clause`]; before the names (`leading`: `DIM AS LONG a, b`) the type is one word, or two after
 /// `_UNSIGNED`, and the names follow.
 fn as_clause_with(p: &mut Parser, leading: bool) -> bool {
@@ -433,8 +445,9 @@ fn as_clause_with(p: &mut Parser, leading: bool) -> bool {
         p.bump();
     }
     // The words stop at the `ELSE` of a single-line `IF` (`IF x THEN REDIM a(0) AS LONG ELSE y = 2`).
+    let mut after_or = false;
     while !leading && p.at(Ident) && !p.at_stmt_end() {
-        p.bump();
+        after_or = bump_type_word(p, after_or);
     }
     if ok && p.at(Star) {
         p.bump();

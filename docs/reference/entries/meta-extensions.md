@@ -38,7 +38,7 @@ for each feature they name. `qb64rust --list-extensions` lists the features and 
 
 These are compile errors at the line:
 
-- A name that is no feature and no group: "unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, QB64RUST".
+- A name that is no feature and no group: "unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, REFTYPES, QB64RUST".
   <!-- src: compiler/extensions "A bad $EXTENSIONS line" -->
 - A line with no item, or an empty item.
   <!-- src: compiler/extensions "A bad $EXTENSIONS line" -->

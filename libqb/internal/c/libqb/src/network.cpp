@@ -99,20 +99,20 @@ void *tcp_host_open(int64 port) {
     return NULL;
 #elif defined(QB64_WINDOWS)
     // Ref. from 'winsock.h': typedef u_int SOCKET;
-    static SOCKET listeningSocket;
+    SOCKET listeningSocket;
     listeningSocket = socket(AF_INET,      // Go over TCP/IP
                              SOCK_STREAM,  // This is a stream-oriented socket
                              IPPROTO_TCP); // Use TCP rather than UDP
     if (listeningSocket == INVALID_SOCKET)
         return NULL;
-    static SOCKADDR_IN serverInfo;
+    SOCKADDR_IN serverInfo = {}; // sin_zero is not set below
     serverInfo.sin_family = AF_INET;
     serverInfo.sin_addr.s_addr = INADDR_ANY; // Since this socket is listening for connections,
     // any local address will do
     serverInfo.sin_port = htons(port); // Convert integer port to network-byte order
     // and insert into the port field
     // Bind the socket to our local server address
-    static int nret;
+    int nret;
     nret = ::bind(listeningSocket, (LPSOCKADDR)&serverInfo, sizeof(struct sockaddr));
     if (nret == SOCKET_ERROR) {
         closesocket(listeningSocket);
@@ -124,11 +124,11 @@ void *tcp_host_open(int64 port) {
         closesocket(listeningSocket);
         return NULL;
     }
-    static u_long iMode;
+    u_long iMode;
     iMode = 1;
     ioctlsocket(listeningSocket, FIONBIO, &iMode);
 
-    static tcp_connection *connection;
+    tcp_connection *connection;
     connection = (tcp_connection *)calloc(sizeof(tcp_connection), 1);
     connection->socket = listeningSocket;
     connection->connected = -1;
@@ -185,22 +185,22 @@ void *tcp_client_open(uint8 *host, int64 port) {
 #if !defined(DEPENDENCY_SOCKETS)
     return NULL;
 #elif defined(QB64_WINDOWS)
-    static LPHOSTENT hostEntry;
+    LPHOSTENT hostEntry;
     hostEntry = gethostbyname((char *)host);
     if (!hostEntry)
         return NULL;
     // Ref. from 'winsock.h': typedef u_int SOCKET;
-    static SOCKET theSocket;
+    SOCKET theSocket;
     theSocket = socket(AF_INET,      // Go over TCP/IP
                        SOCK_STREAM,  // This is a stream-oriented socket
                        IPPROTO_TCP); // Use TCP rather than UDP
     if (theSocket == INVALID_SOCKET)
         return NULL;
-    static SOCKADDR_IN serverInfo;
+    SOCKADDR_IN serverInfo = {}; // sin_zero is not set below
     serverInfo.sin_family = AF_INET;
     serverInfo.sin_addr = *((LPIN_ADDR)*hostEntry->h_addr_list);
     serverInfo.sin_port = htons(port);
-    static int nret;
+    int nret;
     nret = connect(theSocket, (LPSOCKADDR)&serverInfo, sizeof(struct sockaddr));
     if (nret == SOCKET_ERROR) {
         closesocket(theSocket);
@@ -212,11 +212,11 @@ void *tcp_client_open(uint8 *host, int64 port) {
     // socket based on the numerical value of iMode.
     // If iMode = 0, blocking is enabled;
     // If iMode != 0, non-blocking mode is enabled.
-    static u_long iMode;
+    u_long iMode;
     iMode = 1;
     ioctlsocket(theSocket, FIONBIO, &iMode);
 
-    static tcp_connection *connection;
+    tcp_connection *connection;
     connection = (tcp_connection *)calloc(sizeof(tcp_connection), 1);
     connection->socket = theSocket;
     connection->port = port;
@@ -267,21 +267,21 @@ void *tcp_connection_open(void *host_tcp) {
 #if !defined(DEPENDENCY_SOCKETS)
     return NULL;
 #elif defined(QB64_WINDOWS)
-    static tcp_connection *host;
+    tcp_connection *host;
     host = (tcp_connection *)host_tcp;
-    static sockaddr sa;
-    static int sa_size;
+    sockaddr sa;
+    int sa_size;
     sa_size = sizeof(sa);
-    static SOCKET new_socket;
+    SOCKET new_socket;
     new_socket = accept(host->socket,
                         &sa,       // Optionally, address of a SOCKADDR_IN struct
                         &sa_size); //             sizeof ( struct SOCKADDR_IN )
     if (new_socket == INVALID_SOCKET)
         return NULL;
-    static u_long iMode;
+    u_long iMode;
     iMode = 1;
     ioctlsocket(new_socket, FIONBIO, &iMode);
-    static tcp_connection *connection;
+    tcp_connection *connection;
     connection = (tcp_connection *)calloc(sizeof(tcp_connection), 1);
     connection->socket = new_socket;
     // IPv4: port,port,ip,ip,ip,ip
@@ -364,7 +364,7 @@ list *connection_handles = NULL;
 
 void stream_out(stream_struct *st, void *offset, ptrszint bytes) {
     if (st->type == stream_type::Tcp) { // Network
-        static connection_struct *co;
+        connection_struct *co;
         co = (connection_struct *)st->index;
         if ((co->type == 1) || (co->type == 3)) { // client or host's connection from a client
 
@@ -379,11 +379,11 @@ void stream_update(stream_struct *stream) {
 #ifdef DEPENDENCY_SOCKETS
     // assume tcp
 
-    static connection_struct *connection;
+    connection_struct *connection;
     connection = (connection_struct *)(stream->index);
-    static tcp_connection *tcp;
+    tcp_connection *tcp;
     tcp = (tcp_connection *)(connection->connection);
-    static ptrszint bytes;
+    ptrszint bytes;
 
     if (!stream->in_limit) {
         stream->in = (uint8 *)malloc(1024);
@@ -422,9 +422,9 @@ expand_and_retry:
 void connection_close(ptrszint i) {
     // Note: 'i' is a positive integer 1 or greater
     //      'i' must be a valid handle
-    static connection_struct *cs;
-    static stream_struct *ss;
-    static special_handle_struct *sh;
+    connection_struct *cs;
+    stream_struct *ss;
+    special_handle_struct *sh;
     sh = (special_handle_struct *)list_get(special_handles, i);
 
     switch (sh->type) {
@@ -470,7 +470,7 @@ int32 connection_new(int32 method, qbs *info_in, int32 value) {
     //          0=failed to open
     //         >0=handle of successfully opened connection
 
-    static int32 i, x;
+    int32 i, x;
 
     // generic division of parts
     static qbs *info_part[10 + 1];
@@ -491,7 +491,7 @@ int32 connection_new(int32 method, qbs *info_in, int32 value) {
     } // first call
 
     // split info string
-    static int32 parts;
+    int32 parts;
     parts = 0;
     if ((method == 0) || (method == 1)) {
         qbs_set(info, info_in);
@@ -516,7 +516,8 @@ int32 connection_new(int32 method, qbs *info_in, int32 value) {
         qbs_set(info_part[parts], func_mid(info, i, NULL, NULL));
     } // split info string
 
-    static double d;
+    double d;
+    // Static: _OPENCONNECTION notes the port of the _OPENCLIENT or _OPENHOST before it, as in QB64pe.
     static int32 port;
 
     if ((method == 0) || (method == 1)) {
@@ -583,23 +584,23 @@ int32 connection_new(int32 method, qbs *info_in, int32 value) {
             if (parts != 3)
                 return -1;
 
-            static void *connection;
+            void *connection;
             qbs_set(str, qbs_add(info_part[3], strz));
             connection = tcp_client_open(str->chr, port);
             if (!connection)
                 return 0;
 
-            static int32 my_handle;
+            int32 my_handle;
             my_handle = list_add(special_handles);
-            static special_handle_struct *my_handle_struct;
+            special_handle_struct *my_handle_struct;
             my_handle_struct = (special_handle_struct *)list_get(special_handles, my_handle);
-            static int32 my_stream;
+            int32 my_stream;
             my_stream = list_add(stream_handles);
-            static stream_struct *my_stream_struct;
+            stream_struct *my_stream_struct;
             my_stream_struct = (stream_struct *)list_get(stream_handles, my_stream);
-            static int32 my_connection;
+            int32 my_connection;
             my_connection = list_add(connection_handles);
-            static connection_struct *my_connection_struct;
+            connection_struct *my_connection_struct;
             my_connection_struct = (connection_struct *)list_get(connection_handles, my_connection);
             my_handle_struct->type = special_handle_type::Stream;
             my_handle_struct->index = (ptrszint)my_stream_struct;
@@ -624,18 +625,18 @@ int32 connection_new(int32 method, qbs *info_in, int32 value) {
             if (parts != 2)
                 return -1;
 
-            static void *connection;
+            void *connection;
             connection = tcp_host_open(port);
             if (!connection)
                 return 0;
 
-            static int32 my_handle;
+            int32 my_handle;
             my_handle = list_add(special_handles);
-            static special_handle_struct *my_handle_struct;
+            special_handle_struct *my_handle_struct;
             my_handle_struct = (special_handle_struct *)list_get(special_handles, my_handle);
-            static int32 my_connection;
+            int32 my_connection;
             my_connection = list_add(connection_handles);
-            static connection_struct *my_connection_struct;
+            connection_struct *my_connection_struct;
             my_connection_struct = (connection_struct *)list_get(connection_handles, my_connection);
             my_handle_struct->type = special_handle_type::Host;
             my_handle_struct->index = (ptrszint)my_connection_struct;
@@ -648,30 +649,30 @@ int32 connection_new(int32 method, qbs *info_in, int32 value) {
     } // 0 or 1
 
     if (method == 2) { //_OPENCONNECTION
-        static special_handle_struct *sh;
+        special_handle_struct *sh;
         sh = (special_handle_struct *)list_get(special_handles, value);
         if (!sh)
             return -1;
         if (sh->type != special_handle_type::Host)
             return -1; // listening host?
-        static connection_struct *co;
+        connection_struct *co;
         co = (connection_struct *)sh->index;
-        static void *connection;
+        void *connection;
         connection = tcp_connection_open(co->connection);
         if (!connection)
             return 0;
 
-        static int32 my_handle;
+        int32 my_handle;
         my_handle = list_add(special_handles);
-        static special_handle_struct *my_handle_struct;
+        special_handle_struct *my_handle_struct;
         my_handle_struct = (special_handle_struct *)list_get(special_handles, my_handle);
-        static int32 my_stream;
+        int32 my_stream;
         my_stream = list_add(stream_handles);
-        static stream_struct *my_stream_struct;
+        stream_struct *my_stream_struct;
         my_stream_struct = (stream_struct *)list_get(stream_handles, my_stream);
-        static int32 my_connection;
+        int32 my_connection;
         my_connection = list_add(connection_handles);
-        static connection_struct *my_connection_struct;
+        connection_struct *my_connection_struct;
         my_connection_struct = (connection_struct *)list_get(connection_handles, my_connection);
         my_handle_struct->type = special_handle_type::Stream;
         my_handle_struct->index = (ptrszint)my_stream_struct;
@@ -699,7 +700,7 @@ int32 connection_new(int32 method, qbs *info_in, int32 value) {
 int32 func__openclient(qbs *info) {
     if (is_error_pending())
         return 0;
-    static int32 i;
+    int32 i;
     i = connection_new(0, info, NULL);
     if (i == -1) {
         error(5);
@@ -713,7 +714,7 @@ int32 func__openclient(qbs *info) {
 int32 func__openhost(qbs *info) {
     if (is_error_pending())
         return 0;
-    static int32 i;
+    int32 i;
     i = connection_new(1, info, NULL);
     if (i == -1) {
         error(5);
@@ -740,22 +741,21 @@ int32 func__openconnection(int32 i) {
 }
 
 qbs *func__connectionaddress(int32 i) {
-    static qbs *tqbs, *tqbs2, *str = NULL, *str2 = NULL;
-    static int32 x;
+    qbs *tqbs, *tqbs2;
+    static qbs *str = NULL;
+    int32 x;
     if (is_error_pending())
         goto error;
 
 #ifdef DEPENDENCY_SOCKETS
     if (!str)
         str = qbs_new(0, 0);
-    if (!str2)
-        str2 = qbs_new(0, 0);
 
     if (i < 0) {
         x = -(i + 1);
-        static connection_struct *cs;
-        static stream_struct *ss;
-        static special_handle_struct *sh;
+        connection_struct *cs;
+        stream_struct *ss;
+        special_handle_struct *sh;
         const char *url;
         sh = (special_handle_struct *)list_get(special_handles, x);
         if (!sh) {
@@ -767,12 +767,12 @@ qbs *func__connectionaddress(int32 i) {
         case special_handle_type::Stream:
             ss = (stream_struct *)sh->index;
             if (ss->type == stream_type::Tcp) { // network
-                static connection_struct *cs;
+                connection_struct *cs;
                 cs = (connection_struct *)ss->index;
                 if (cs->protocol == 1) {                  // TCP/IP
                     if (cs->type == 1 || cs->type == 3) { // 1=client, 2=host(listening), 3=host's connection from a client
 
-                        static tcp_connection *tcp;
+                        tcp_connection *tcp;
                         tcp = (tcp_connection *)cs->connection;
                         qbs_set(str, qbs_new_txt("TCP/IP:"));                      // network type
                         qbs_set(str, qbs_add(str, qbs_ltrim(qbs_str(tcp->port)))); // port
@@ -850,11 +850,11 @@ int32 func__connected(int32 i) {
     if (is_error_pending())
         return 0;
     if (i < 0) {
-        static int32 x;
+        int32 x;
         x = -(i + 1);
-        static stream_struct *ss;
-        static connection_struct *cs;
-        static special_handle_struct *sh;
+        stream_struct *ss;
+        connection_struct *cs;
+        special_handle_struct *sh;
         sh = (special_handle_struct *)list_get(special_handles, x);
         if (!sh)
             goto error;

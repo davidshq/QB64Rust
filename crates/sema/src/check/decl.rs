@@ -327,7 +327,12 @@ impl Checker<'_> {
                 return Err(self.error(item_span, "an item cannot be a `STRING * n`; use `STRING`"));
             }
             Ty::Bit { .. } => return Err(self.error(item_span, "an item cannot be a `_BIT`")),
-            crate::numeric_value_types!() | Ty::Str | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => {}
+            crate::numeric_value_types!()
+            | Ty::Str
+            | Ty::User(_)
+            | Ty::Enum(_)
+            | crate::collection_types!()
+            | crate::ref_types!() => {}
         }
         if !c.is_map() {
             return Ok(Ty::List(self.intern_list(item)));
@@ -336,7 +341,7 @@ impl Checker<'_> {
         let key = self.coll_part_type(key_part, consts)?;
         let key_ok = match key {
             Ty::Str | Ty::Enum(_) => true,
-            Ty::Bit { .. } | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => false,
+            Ty::Bit { .. } | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() | crate::ref_types!() => false,
             t @ crate::numeric_value_types!() => t.is_int(),
         };
         if !key_ok {
@@ -431,6 +436,17 @@ impl Checker<'_> {
                 // Measured: "Type cannot be _UNSIGNED" (`v21_x07_unsigned_single`).
                 None => Err(self.error(span, format!("`{text}` cannot be `_UNSIGNED`"))),
             };
+        }
+        // A shared record type, `OR NOTHING` after it or not (spec `language/shared-records`).
+        if let Some(t) = self.ref_type_of(span, rest, toks) {
+            let t = t?;
+            if unsigned {
+                return Err(self.error(span, format!("`{text}` cannot be `_UNSIGNED`")));
+            }
+            if place == AsPlace::Define {
+                return Err(self.error(span, "a shared record type cannot stand in `_DEFINE`"));
+            }
+            return Ok(t);
         }
         if let Some(id) = self.enum_named(&text) {
             // An enum (spec `language/enums`, "The enum is a type").
@@ -613,6 +629,16 @@ impl Checker<'_> {
         self.at.defaults[letter_slot(name.as_bytes().first().copied().unwrap_or(b'_'))]
     }
 
+    /// The type of a declared name written without a suffix or an `AS` clause: the default one, with an error where
+    /// the edition `next` asks each declaration for its type (spec `compiler/editions`, "Forms the next edition
+    /// leaves out").
+    pub(super) fn untyped(&mut self, t: Tok, name: &str) -> Ty {
+        let shown = show_bytes(self.text(t.span));
+        let msg = format!("`{shown}` has no type: write one after it with `AS`, such as `AS LONG`");
+        self.old_form(t.span, &msg);
+        self.default_ty(name)
+    }
+
     /// `DEFINT a-z, x` (and `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR`) and `_DEFINE a-z, x AS type`: from this line
     /// of the file on, whether or not the statement runs, a name beginning with one of the letters and written
     /// without a suffix or `AS` clause has this type. Measured (`verification\v24_a_*`, `v24_x01`–`x37`): a range
@@ -621,7 +647,12 @@ impl Checker<'_> {
     pub(super) fn def_type(&mut self, stmt: ast::DefTypeStmt) -> R<()> {
         let span = stmt.node().span();
         let keyword = self.need(stmt.keyword(), span)?;
-        let ty = match self.word(keyword).as_str() {
+        let word = self.word(keyword);
+        self.old_form(
+            keyword.span,
+            &format!("`{word}` gives a type by the first letter: write each declaration's type with `AS` instead"),
+        );
+        let ty = match word.as_str() {
             "DEFINT" => Ty::I16,
             "DEFLNG" => Ty::I32,
             "DEFSNG" => Ty::F32,
@@ -739,6 +770,11 @@ impl Checker<'_> {
             }
         };
         (name, ty)
+    }
+
+    /// Whether a declaration with `AS` gave the plain name a type here, as a variable or as an array.
+    fn has_plain_type(&mut self, name: &str) -> bool {
+        self.scope().plain.contains_key(name) || self.array_plain_ty(name).is_some()
     }
 
     /// Whether a scalar variable of `name`, of any type, is visible here: one of the scope (a parameter, a local,
@@ -992,7 +1028,11 @@ impl Checker<'_> {
                 None => match (suffix, as_clause) {
                     (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
-                    (None, None) => self.default_ty(&name),
+                    // `REDIM a(9)` and `COMMON a` of a name that a declaration above gave its type.
+                    (None, None) if !matches!(by, Declarer::Dim | Declarer::Static) && self.has_plain_type(&name) => {
+                        self.default_ty(&name)
+                    }
+                    (None, None) => self.untyped(name_tok, &name),
                     (None, Some(a)) => self.type_of(a)?,
                 },
             };
@@ -1010,6 +1050,11 @@ impl Checker<'_> {
                 );
                 return Err(self.error(name_tok.span, msg));
             }
+            // Spec `language/shared-records`, "Where a shared record type may stand".
+            let array = item
+                .bounds()
+                .is_some_and(|b| !b.ranges().is_empty() || matches!(by, Declarer::Static | Declarer::Common));
+            self.ref_decl_allowed(name_tok, ty, array, item.value().is_some())?;
             // The type was written with `AS`, on the name or before the list: it types the plain name.
             let typed = as_clause.is_some() || list_ty.is_some();
             // With nothing between the parentheses, and in a `REDIM` without parentheses, the name is declared as
@@ -1475,7 +1520,7 @@ impl Checker<'_> {
                 None => match (suffix, as_clause) {
                     (Some(_), Some(a)) => return Err(self.suffix_and_as(a)),
                     (Some(t), None) => t,
-                    (None, None) => self.default_ty(&name),
+                    (None, None) => self.untyped(name_tok, &name),
                     (None, Some(a)) => self.type_of_at(a, AsPlace::Shared)?,
                 },
             };

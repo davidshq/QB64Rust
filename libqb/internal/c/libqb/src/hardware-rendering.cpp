@@ -169,7 +169,7 @@ int32 new_hardware_img(int32 x, int32 y, uint32 *pixels, int32 flags) {
         hardware_img->texture_handle = new_texture_handle();
         glBindTexture(GL_TEXTURE_2D, hardware_img->texture_handle);
         // non-power of 2 dimensions fallback support
-        static int glerrorcode;
+        int glerrorcode;
         glerrorcode = glGetError(); // clear any previous errors
         if (force_NPO2_fix == 0)
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, x, y, 0, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
@@ -199,13 +199,13 @@ int32 new_hardware_img(int32 x, int32 y, uint32 *pixels, int32 flags) {
 }
 
 void hardware_img_buffer_to_texture(int32 handle) {
-    static hardware_img_struct *hardware_img;
+    hardware_img_struct *hardware_img;
     hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, handle);
     if (hardware_img->texture_handle == 0) {
         hardware_img->texture_handle = new_texture_handle();
         glBindTexture(GL_TEXTURE_2D, hardware_img->texture_handle);
         // non-power of 2 dimensions fallback support
-        static int glerrorcode;
+        int glerrorcode;
         glerrorcode = glGetError(); // clear any previous errors
         if (force_NPO2_fix == 0)
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, hardware_img->w, hardware_img->h, 0, GL_BGRA, GL_UNSIGNED_BYTE, hardware_img->software_pixel_buffer);
@@ -240,7 +240,7 @@ void hardware_img_requires_depthbuffer(hardware_img_struct *hardware_img) {
     if (hardware_img->depthbuffer_handle == 0) {
         // inspiration...
         // http://www.opengl.org/wiki/Framebuffer_Object_Examples#Color_texture.2C_Depth_texture
-        static GLuint depth_tex;
+        GLuint depth_tex;
         glGenTextures(1, &depth_tex);
         glBindTexture(GL_TEXTURE_2D, depth_tex);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -341,7 +341,7 @@ void sub__displayorder(int32 method1, int32 method2, int32 method3, int32 method
     displayorder_hardware = 0;
     displayorder_hardware1 = 0;
     displayorder_glrender = 0;
-    static int32 i, method;
+    int32 i, method = 0; // every pass of the loop sets it
     for (i = 1; i <= 4; i++) {
         if (i == 1)
             method = method1;
@@ -429,10 +429,10 @@ void prepare_environment_2d() { // called prior to rendering 2D content
 
     // precalculate critical dimensions, offsets & ratios
 
-    static int32 can_scale; // can the screen be scaled on the window
+    int32 can_scale; // can the screen be scaled on the window
     can_scale = 0;
-    static int32 need_square_pixels; // do we need square_pixels? if not we can
-                                     // stretch the screen
+    int32 need_square_pixels; // do we need square_pixels? if not we can
+                              // stretch the screen
     need_square_pixels = 0;
 
     environment_2d__screen_smooth = 0;
@@ -473,8 +473,8 @@ void prepare_environment_2d() { // called prior to rendering 2D content
     } else {
         // screen size does not match
         // calculate ratios
-        static float window_ratio;
-        static float screen_ratio;
+        float window_ratio;
+        float screen_ratio;
         window_ratio = (float)environment__window_width / (float)environment__window_height;
         screen_ratio = (float)environment_2d__screen_width / (float)environment_2d__screen_height;
         if (can_scale == 0) {
@@ -486,7 +486,7 @@ void prepare_environment_2d() { // called prior to rendering 2D content
             environment_2d__screen_y2 = environment_2d__screen_height - 1;
             goto cant_scale;
         }
-        static int32 use_letterbox;
+        int32 use_letterbox;
         use_letterbox = 0;
 
         if (need_square_pixels) {
@@ -504,14 +504,14 @@ void prepare_environment_2d() { // called prior to rendering 2D content
             environment_2d__screen_y2 = environment__window_height - 1;
         } else {
             //'letter-box' required
-            static int32 x1, y1, x2, y2, z;
+            int32 x1, y1, x2, y2, z;
 
             x1 = 0;
             y1 = 0;
             x2 = environment__window_width - 1;
             y2 = environment__window_height - 1;
 
-            static int64 window_ratio_numerator, screen_ratio_numerator;
+            int64 window_ratio_numerator, screen_ratio_numerator;
             window_ratio_numerator = (int64)environment__window_width * (int64)environment_2d__screen_height;
             screen_ratio_numerator = (int64)environment__window_height * (int64)environment_2d__screen_width;
 
@@ -576,7 +576,7 @@ environment_2d__window_rect_struct tmp_rect;
 environment_2d__window_rect_struct *environment_2d__screen_to_window_rect(int32 x1, int32 y1, int32 x2, int32 y2) {
     tmp_rect.x1 = qbr_float_to_long(((float)x1) * environment_2d__screen_x_scale) + environment_2d__screen_x1;
     tmp_rect.y1 = qbr_float_to_long(((float)y1) * environment_2d__screen_y_scale) + environment_2d__screen_y1;
-    static int32 w, h;
+    int32 w, h;
     w = abs(x2 - x1) + 1;
     h = abs(y2 - y1) + 1;
     // force round upwards to correct gaps when tiling
@@ -621,9 +621,9 @@ void hardware_buffer_flush() {
 }
 
 void set_smooth(int32 new_mode_shrunk, int32 new_mode_stretched) {
-    static int32 current_mode_shrunk;
+    int32 current_mode_shrunk;
     current_mode_shrunk = render_state.source->smooth_shrunk;
-    static int32 current_mode_stretched;
+    int32 current_mode_stretched;
     current_mode_stretched = render_state.source->smooth_stretched;
     if (new_mode_shrunk == current_mode_shrunk && new_mode_stretched == current_mode_stretched)
         return;
@@ -655,7 +655,7 @@ void set_smooth(int32 new_mode_shrunk, int32 new_mode_stretched) {
 }
 
 void set_texture_wrap(int32 new_mode) {
-    static int32 current_mode;
+    int32 current_mode;
     current_mode = render_state.source->texture_wrap;
     if (new_mode == current_mode)
         return;
@@ -672,7 +672,7 @@ void set_texture_wrap(int32 new_mode) {
 }
 
 void set_alpha(int32 new_mode) {
-    static int32 current_mode;
+    int32 current_mode;
     current_mode = render_state.use_alpha;
     if (new_mode == current_mode)
         return;
@@ -695,7 +695,7 @@ void set_alpha(int32 new_mode) {
 
 void set_depthbuffer(int32 new_mode) {
 
-    static int32 current_mode;
+    int32 current_mode;
     current_mode = render_state.depthbuffer_mode;
     if (new_mode == current_mode)
         return;
@@ -719,7 +719,7 @@ void set_depthbuffer(int32 new_mode) {
 }
 
 void set_cull_mode(int32 new_mode) {
-    static int32 current_mode;
+    int32 current_mode;
     current_mode = render_state.cull_mode;
     if (new_mode == current_mode)
         return;
@@ -742,7 +742,7 @@ void set_cull_mode(int32 new_mode) {
 
 void set_view(int32_t new_mode) { // set view can only be called after the correct
                                   // destination is chosen
-    static int32 current_mode;
+    int32 current_mode;
     current_mode = render_state.view_mode;
     if (new_mode == current_mode)
         return;
@@ -792,8 +792,8 @@ void set_view(int32_t new_mode) { // set view can only be called after the corre
         }
 
         if (render_state.dest_handle == 0) {
-            static int32 dst_w, dst_h;
-            static int32 vp_w, vp_h;
+            int32 dst_w, dst_h;
+            int32 vp_w, vp_h;
 
             dst_w = environment__window_width;
             dst_h = environment__window_height;
@@ -812,7 +812,7 @@ void set_view(int32_t new_mode) { // set view can only be called after the corre
             glViewport(0, 0, vp_w, vp_h);
 
         } else {
-            static hardware_img_struct *hardware_img;
+            hardware_img_struct *hardware_img;
             hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, render_state.dest_handle);
             glMatrixMode(GL_PROJECTION);
             glLoadIdentity();
@@ -834,8 +834,8 @@ void set_view(int32_t new_mode) { // set view can only be called after the corre
             glCullFace(GL_BACK);
         }
         if (render_state.dest_handle == 0) {
-            static int32 dst_w, dst_h;
-            static int32 vp_w, vp_h;
+            int32 dst_w, dst_h;
+            int32 vp_w, vp_h;
             dst_w = environment__window_width;
             dst_h = environment__window_height;
 
@@ -865,10 +865,10 @@ void set_view(int32_t new_mode) { // set view can only be called after the corre
             glLoadIdentity();
         } else {
 
-            static hardware_img_struct *hardware_img;
+            hardware_img_struct *hardware_img;
             hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, render_state.dest_handle);
 
-            static int32 dst_w, dst_h;
+            int32 dst_w, dst_h;
             dst_w = hardware_img->w;
             dst_h = hardware_img->h;
             glViewport(0, 0, (GLsizei)dst_w, (GLsizei)dst_h);
@@ -935,7 +935,7 @@ void set_render_dest(int32 new_handle) {
         return;
     }
     // 0=primary surface
-    static int32 current_handle;
+    int32 current_handle;
     current_handle = render_state.dest_handle;
     if (new_handle == current_handle)
         return;
@@ -946,7 +946,7 @@ void set_render_dest(int32 new_handle) {
             glBindFramebufferEXT(GL_FRAMEBUFFER, 0);
         render_state.dest = &dest_render_state0;
     } else {
-        static hardware_img_struct *hardware_img;
+        hardware_img_struct *hardware_img;
         hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, new_handle);
         // convert to regular texture first if necessary
         if (hardware_img->texture_handle == 0)
@@ -954,7 +954,7 @@ void set_render_dest(int32 new_handle) {
         // does it have a dest context/FBO? if not create one
         if (hardware_img->dest_context_handle == 0) {
 
-            static GLuint framebuffer_handle;
+            GLuint framebuffer_handle;
             framebuffer_handle = 0;
             glGenFramebuffersEXT(1, &framebuffer_handle);
             glBindFramebufferEXT(GL_FRAMEBUFFER, framebuffer_handle);
@@ -980,7 +980,7 @@ void hardware_img_put(int32 dst_x1, int32 dst_y1, int32 dst_x2, int32 dst_y2, in
         dst_img = 0; // both layers render to the primary context
 
     // ensure dst_x1/y1 represent top-left co-ordinate of destination
-    static int32 swap_tmp;
+    int32 swap_tmp;
     if (dst_x2 < dst_x1) {
         swap_tmp = dst_x2;
         dst_x2 = dst_x1;
@@ -1015,8 +1015,8 @@ void hardware_img_put(int32 dst_x1, int32 dst_y1, int32 dst_x2, int32 dst_y2, in
 
     set_render_source(src_img);
 
-    static hardware_img_struct *src_hardware_img;
-    static int32 src_h, src_w;
+    hardware_img_struct *src_hardware_img;
+    int32 src_h, src_w;
     src_hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, src_img);
     src_h = src_hardware_img->h;
     src_w = src_hardware_img->w;
@@ -1049,7 +1049,7 @@ void hardware_img_put(int32 dst_x1, int32 dst_y1, int32 dst_x2, int32 dst_y2, in
     }
 
     // calc source texture co-ordinates
-    static float x1f, y1f, x2f, y2f;
+    float x1f, y1f, x2f, y2f;
     if (src_x1 <= src_x2) {
         x1f = ((float)src_x1 + 0.01f) / (float)src_w;
         x2f = ((float)src_x2 + 0.99f) / (float)src_w;
@@ -1115,10 +1115,10 @@ void hardware_img_tri2d(float dst_x1, float dst_y1, float dst_x2, float dst_y2, 
     set_view(VIEW_MODE__2D);
 
     if (dst_img) {
-        static hardware_img_struct *dst_hardware_img;
+        hardware_img_struct *dst_hardware_img;
         dst_hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, dst_img);
 
-        static int32 dst_w, dst_h;
+        int32 dst_w, dst_h;
         dst_w = dst_hardware_img->w;
         dst_h = dst_hardware_img->h;
         // SEAMLESS adjustments:
@@ -1172,12 +1172,12 @@ void hardware_img_tri2d(float dst_x1, float dst_y1, float dst_x2, float dst_y2, 
             yr = ((float)ry2 - (float)ry1 + 1.0f) / ((float)ry2 - (float)ry1);
         }
         // apply multipliers so right-most and bottom-most rows will be filled
-        static int32 basex;
+        int32 basex;
         basex = rx1;
         dst_x1 = qbr_float_to_long(((float)(dst_x1 - rx1)) * xr + (float)basex);
         dst_x2 = qbr_float_to_long(((float)(dst_x2 - rx1)) * xr + (float)basex);
         dst_x3 = qbr_float_to_long(((float)(dst_x3 - rx1)) * xr + (float)basex);
-        static int32 basey;
+        int32 basey;
         basey = ry1;
         dst_y1 = qbr_float_to_long(((float)(dst_y1 - ry1)) * yr + (float)basey);
         dst_y2 = qbr_float_to_long(((float)(dst_y2 - ry1)) * yr + (float)basey);
@@ -1185,7 +1185,7 @@ void hardware_img_tri2d(float dst_x1, float dst_y1, float dst_x2, float dst_y2, 
 
     } else { // dest is 0
 
-        static int32 dst_w, dst_h;
+        int32 dst_w, dst_h;
         dst_w = environment__window_width;
         dst_h = environment__window_height;
         // SEAMLESS adjustments:
@@ -1239,12 +1239,12 @@ void hardware_img_tri2d(float dst_x1, float dst_y1, float dst_x2, float dst_y2, 
             yr = ((float)ry2 - (float)ry1 + 1.0f) / ((float)ry2 - (float)ry1);
         }
         // apply multipliers so right-most and bottom-most rows will be filled
-        static int32 basex;
+        int32 basex;
         basex = qbr_float_to_long(((float)(rx1)) * environment_2d__screen_x_scale + (float)environment_2d__screen_x1);
         dst_x1 = basex + qbr_float_to_long(((float)(dst_x1 - rx1)) * environment_2d__screen_x_scale * xr);
         dst_x2 = basex + qbr_float_to_long(((float)(dst_x2 - rx1)) * environment_2d__screen_x_scale * xr);
         dst_x3 = basex + qbr_float_to_long(((float)(dst_x3 - rx1)) * environment_2d__screen_x_scale * xr);
-        static int32 basey;
+        int32 basey;
         basey = qbr_float_to_long(((float)(ry1)) * environment_2d__screen_y_scale + (float)environment_2d__screen_y1);
         dst_y1 = basey + qbr_float_to_long(((float)(dst_y1 - ry1)) * environment_2d__screen_y_scale * yr);
         dst_y2 = basey + qbr_float_to_long(((float)(dst_y2 - ry1)) * environment_2d__screen_y_scale * yr);
@@ -1253,8 +1253,8 @@ void hardware_img_tri2d(float dst_x1, float dst_y1, float dst_x2, float dst_y2, 
 
     set_render_source(src_img);
 
-    static hardware_img_struct *src_hardware_img;
-    static int32 src_h, src_w;
+    hardware_img_struct *src_hardware_img;
+    int32 src_h, src_w;
     src_hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, src_img);
     src_h = src_hardware_img->h;
     src_w = src_hardware_img->w;
@@ -1289,7 +1289,7 @@ void hardware_img_tri2d(float dst_x1, float dst_y1, float dst_x2, float dst_y2, 
     }
 
     // calc source texture co-ordinates
-    static float x1f, y1f, x2f, y2f, x3f, y3f;
+    float x1f, y1f, x2f, y2f, x3f, y3f;
     x1f = ((float)src_x1 + 0.5f) / (float)src_w;
     x2f = ((float)src_x2 + 0.5f) / (float)src_w;
     x3f = ((float)src_x3 + 0.5f) / (float)src_w;
@@ -1346,7 +1346,7 @@ void hardware_img_tri3d(float dst_x1, float dst_y1, float dst_z1, float dst_x2, 
     set_view(VIEW_MODE__3D);
 
     if (dst_img) {
-        static hardware_img_struct *dst_hardware_img;
+        hardware_img_struct *dst_hardware_img;
         dst_hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, dst_img);
         hardware_img_requires_depthbuffer(dst_hardware_img);
     } else { // dest is 0
@@ -1354,8 +1354,8 @@ void hardware_img_tri3d(float dst_x1, float dst_y1, float dst_z1, float dst_x2, 
 
     set_render_source(src_img);
 
-    static hardware_img_struct *src_hardware_img;
-    static int32 src_h, src_w;
+    hardware_img_struct *src_hardware_img;
+    int32 src_h, src_w;
     src_hardware_img = (hardware_img_struct *)list_get(hardware_img_handles, src_img);
     src_h = src_hardware_img->h;
     src_w = src_hardware_img->w;
@@ -1402,7 +1402,7 @@ void hardware_img_tri3d(float dst_x1, float dst_y1, float dst_z1, float dst_x2, 
     }
 
     // calc source texture co-ordinates
-    static float x1f, y1f, x2f, y2f, x3f, y3f;
+    float x1f, y1f, x2f, y2f, x3f, y3f;
     x1f = ((float)src_x1 + 0.5f) / (float)src_w;
     x2f = ((float)src_x2 + 0.5f) / (float)src_w;
     x3f = ((float)src_x3 + 0.5f) / (float)src_w;
@@ -1450,11 +1450,10 @@ void GLUT_DISPLAY_REQUEST() {
     in_GLUT_DISPLAY_REQUEST = 1;
 
     // general use variables
-    static int32 i, i2, i3;
-    static int32 x, y, x2, y2;
+    int32 i, i2;
 
     // determine which software frame to display
-    static int32 last_i; // the last software frame displayed
+    int32 last_i; // the last software frame displayed
     last_i = -1;
     for (i2 = 0; i2 <= 2; i2++) {
         if (display_frame[i2].state == DISPLAY_FRAME_STATE__DISPLAYING) {
@@ -1462,7 +1461,7 @@ void GLUT_DISPLAY_REQUEST() {
         }
     }
     i = -1;
-    static int64 highest_order;
+    int64 highest_order;
     highest_order = 0;
     if (last_i != -1)
         highest_order = display_frame[last_i].order; // avoid any frames below the current one
@@ -1488,7 +1487,7 @@ void GLUT_DISPLAY_REQUEST() {
         display_frame[i].state = DISPLAY_FRAME_STATE__DISPLAYING;
     }
 
-    static int64 order;
+    int64 order;
     order = last_hardware_display_frame_order;
 
     static int32 first_command_prev_order = 0;
@@ -1535,15 +1534,13 @@ void GLUT_DISPLAY_REQUEST() {
 
     // need a few variables here
 
-    static int32 first_hardware_layer_rendered;
-    static int32 first_hardware_layer_command;
+    int32 first_hardware_layer_rendered;
+    int32 first_hardware_layer_command;
     first_hardware_layer_rendered = 0;
     first_hardware_layer_command = 0;
 
-    static int32 level;
+    int32 level;
     for (level = 0; level <= 5; level++) {
-
-        static int32 x1, y1, x2, y2;
 
         if (level == 0) {
             set_render_dest(0);
@@ -1584,7 +1581,7 @@ void GLUT_DISPLAY_REQUEST() {
                     software_screen_hardware_frame = new_hardware_img(display_frame[i].w, display_frame[i].h, display_frame[i].bgra, NULL);
                 }
 
-                static hardware_img_struct *f1;
+                hardware_img_struct *f1;
                 f1 = (hardware_img_struct *)list_get(hardware_img_handles, software_screen_hardware_frame);
                 if (software_screen_hardware_frame == 0) {
                     gui_alert("Invalid software_screen_hardware_frame!!");
@@ -1592,7 +1589,7 @@ void GLUT_DISPLAY_REQUEST() {
                 if (f1 == NULL)
                     gui_alert("Invalid software_screen_hardware_frame!");
 
-                static int32 use_alpha;
+                int32 use_alpha;
                 use_alpha = 0;
                 if (level > 1)
                     use_alpha = 1;
@@ -1606,15 +1603,15 @@ void GLUT_DISPLAY_REQUEST() {
 
             if (level == displayorder_hardware || level == displayorder_hardware1) {
 
-                static int32 dst;
+                int32 dst;
                 dst = 0;
                 if (level == displayorder_hardware1)
                     dst = -1;
 
-                static int32 command;
+                int32 command;
                 command = 0;
 
-                static int32 caller_flag;
+                int32 caller_flag;
                 caller_flag = 0;
 
                 if (first_hardware_layer_rendered == 0) {

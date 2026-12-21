@@ -880,7 +880,16 @@ block, which ends the program.
   EACH` over an exported FUNCTION's result. `g1` (2026-12-09): an item given to an operation of its own list
   or map, `names.Insert 0, names[k]`, `people.Add people[0]`, `grid.Add grid[0]` and `m[i] = m[0]`, each
   200 times as the list or map grows: every copy is whole. Before the fix the list's items moved to new memory
-  before the item was copied, and `people.Add people[0]` crashed.
+  before the item was copied, and `people.Add people[0]` crashed. `g2` (2026-12-18): a list or a map copied
+  for a call, `Show((nums), Wipe(1))`, where a later argument's FUNCTION empties the original: the copy is made
+  first. Before the fix the compiler stopped with an internal error. `g3` (2026-12-18): an item that a FUNCTION
+  removes while the statement still uses it. A string read before it keeps its text, `l[0] + Wipe$`. An index's
+  FUNCTION runs before the item is found, `g[0][Renew(0)]`, and so does an assigned list's,
+  `g[0] = [STR$(Renew(5))]`. Before the fix each used freed memory. `g4` (2026-12-19): a whole member array of
+  an item as an array argument, `Cells people[0].scores(), Grow(1)`: copied in and back, while a FUNCTION or the
+  SUB adds to the list; strings; a `_DYNAMIC` member array with a `REDIM` in the SUB; one in a map's item; error
+  9 at the call's line when the SUB removed the item, and for a missing index. Before the fix the SUB got the
+  item's own memory, which the list had freed.
 - `v86*`: SUB calls with parentheses (2026-12-08, OpenSpec change `call-parens`). `a`: what QB64pe does, and
   the line that turns the extension on. `a1`: `$EXTENSIONS:CALLPARENS`, "Syntax error" at line 1; QB64Rust
   runs `Show(3, 4)` and prints ` 7`. `a2`: with no extension, `Show(3, 4)` is "Syntax error" at its line.
@@ -971,6 +980,14 @@ block, which ends the program.
   recording. `a4`: `PAINT` with a tile of 200 rows in `SCREEN 13` gives the same in both; with 65 rows in `SCREEN
   1`, row 64 is 3 3 3 3, where QB64pe's array of 64 rows gives 1 1 1 3 (D-098). QB 4.5 raises error 5 for any
   tile over 64 bytes: `qb45\q45_paint_long_tile` (`DIVERGENCES-QB45.md` Q-068).
+  `a5` (2026-12-18), judged by its `diverged\` output: `GET` in `SCREEN 1` of rows 1 to 9 pixels wide stores each
+  row's last pixels (D-104), and `GET` of 16 pixels into an array of 6 bytes is error 5 (D-105), both as QB 4.5
+  does: `qb45\q45_get_screen1`. QB64pe ends the rows with `&HE0`, left by a `GET` in `SCREEN 2`, and writes 8
+  bytes into the 6.
+  `a6` (2026-12-19), judged by its `diverged\` output: `_LOADIMAGE` of an ICO file of 2 by 2 pixels with a mask,
+  at 16 bits per pixel and at 15, which the program writes. It prints blue, white, red with alpha 0 and green
+  (D-108). QB64pe reads 16 bits as 565, decodes those pixels a second time as 24-bit ones, and swaps red and
+  blue in both. A third file, marked `BI_BITFIELDS`, does not load.
 - `v91*`: QuickBASIC 4.5 behaviors that QB64pe lacks, recorded as QB64pe has them (2026-12-11). `a1`:
   `WIDTH #n, columns` on a file raises error 5 every time, also for a file number that is not open, and
   `PRINT #` never wraps (`DIVERGENCES-QB45.md` Q-067). QB 4.5 and PDS 7.1 set the line width instead:
@@ -1054,6 +1071,26 @@ block, which ends the program.
   copied, of numbers, of strings in two dimensions, of records, of `STRING * 3` and a member array; a
   `REDIM _PRESERVE` of the copy, an array not allocated, a SHARED array changed during the call, a FUNCTION,
   a recursion where each level has its own copy, and a `BYREF` array. Its twin copies each array by hand into a local array.
+- `v98*`: shared records, the language extension `REFTYPES` (OpenSpec change `ref-type`, 2026-12-18). Every
+  program turns the extension on, so QB64pe rejects it, and each is judged by its `diverged\` output. None has a
+  twin: QuickBASIC and QB64pe have no record that is shared. The header `v98_lib\refs.h` gives the number of
+  live records (`live_refs&`) and runs the collector (`collect`); neither is in the language. `a1`: `NEW` with
+  named fields, a field of each kind, two names of one record, a record changed by a SUB, a FUNCTION's result,
+  `FOR EACH` over a list. `b1`: circles through a field, a list, a map and a plain record; 100,000 of them made
+  and dropped, with the live count below a bound; a chain of 1,000,000 records; references in arrays, `REDIM`
+  and `ERASE`. `c1`: error 91 handled by `RESUME NEXT`, a list's index that is not there, a FUNCTION that gives no
+  record, `SWAP`, `READ` and `MID$` on fields, `BYREF`, and when a record is released. `d1`: the ways out of a SUB,
+  with the records that `RESUME label` keeps, `STATIC`, `CLEAR`, and lists and maps of records with `Find` and `Has`.
+  `e1`: `PARAMS` off. `f1`: records of a plain `TYPE` that hold references, in member arrays too, and several
+  results. `g1`: arrays of references, copied whole, erased, `STATIC` and of two dimensions. `h1`: error 91 with no handler.
+  `i1`: a game of sides, cities and armies, played for several turns and cleared, twice, with no record left. It
+  is also in the wasm slice. `j1`: a module that exports a `REF TYPE` (`v98_mod\world.bas`), and two modules with
+  types of one name (`v98_mod\other.bas`). `k1`: records let go while a statement still uses them, by
+  the copy of a list they hold (`nodes = nodes[0].kids`) and by a FUNCTION in an index, a key, an `_ARRAYCOPY`
+  range, a later argument or the rest of an expression; and the list of a map's `Values`, which keeps no record.
+- `v99*`: facts measured for the language reference (2026-12-18). `a1`: the first 16 palette entries of each
+  screen mode, and `CIRCLE`: the default aspect of each mode, what an aspect does to the width and height, the
+  direction of an arc, a negative angle's line to the center, and error 5 for an angle past 2 * pi.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

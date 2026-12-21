@@ -136,7 +136,10 @@ writes for each, and a program that uses them SHALL leave the screen the old com
 `GET [STEP](x1, y1)-[STEP](x2, y2), array` SHALL copy the rectangle of the screen into the array, and `PUT
 [STEP](x, y), array[, [_CLIP] [PSET|PRESET|AND|OR|XOR][, colour]]` SHALL draw it back, each in every form of its
 template as the runtime call the old compiler writes: the array given whole (`a`, `a()`) or from an element
-(`a(i)`), as the bytes from that element to the array's end.
+(`a(i)`), as the bytes from that element to the array's end. With 2 bits per pixel (`SCREEN 1` and `10`), a row
+whose width is no multiple of 4 SHALL end with a byte that holds its last pixels in the high bits, and an array
+too small for the rectangle SHALL raise error 5 and stay as it was, as in QB 4.5 (`DIVERGENCES-QB64PE.md` D-104,
+D-105).
 
 #### Scenario: Taken and put back
 - **WHEN** a screen program draws in `SCREEN 12`, takes a rectangle with `GET (10, 10)-(40, 30), a`, and draws it
@@ -152,6 +155,16 @@ template as the runtime call the old compiler writes: the array given whole (`a`
 - **WHEN** `g06_message_box`, cut from the game, takes the screen under a box, draws the box and puts the screen
   back
 - **THEN** the state of its screen is the one recorded with the old compiler
+
+#### Scenario: Rows of SCREEN 1 whose width is no multiple of 4
+- **WHEN** `verification\v90_a5_get_screen1` takes rectangles 1 to 9 pixels wide in `SCREEN 1`, after a `GET` in
+  `SCREEN 2`, and puts each back
+- **THEN** the arrays hold the bytes QB 4.5 stores (`verification\qb45\q45_get_screen1`), and every pixel comes
+  back
+
+#### Scenario: An array too small in SCREEN 1
+- **WHEN** the same program takes 16 pixels, which need 8 bytes, into an array of 6 bytes
+- **THEN** it raises error 5 and the array stays as it was
 
 ### Requirement: Forms of graphics GET and PUT
 The array of a graphics `GET` or `PUT` SHALL be numeric: static or dynamic, of the main module or a procedure, or

@@ -173,6 +173,7 @@ impl Checker<'_> {
             Named::Ref(Reference::Array(a)) if a.has_item() => {
                 Err(self.error(span, format!("`{word}` cannot take a list's item")))
             }
+            Named::Ref(of) if of.root().is_none() => Err(self.error(span, record_address(word))),
             Named::Ref(of) => Ok(of),
             Named::Value(_) => Err(self.error(span, format!("`{word}` needs a variable, an element or an array"))),
         }
@@ -221,6 +222,8 @@ impl Checker<'_> {
             | ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {}
@@ -251,6 +254,10 @@ impl Checker<'_> {
             | ExprKind::MemRead { .. }
             | ExprKind::CollOp { .. }
             | ExprKind::ListLit { .. }
+            | ExprKind::Nothing
+            | ExprKind::New { .. }
+            | ExprKind::RefCompare { .. }
+            | ExprKind::Record(_)
             | ExprKind::ArrayBytes(_)
             | ExprKind::Allocated(_) => Ok(Named::Value(e)),
         }
@@ -282,8 +289,8 @@ impl Checker<'_> {
     /// are of a user type.
     fn block_reference(&mut self, of: &Reference, word: &str, element: bool, at: Span) -> R<()> {
         let ty = self.reference_ty(of);
-        let root = self.prog.var(of.root()).ty;
-        if matches!(ty, Ty::Bit { .. }) || matches!(root, Ty::Bit { .. }) {
+        let root = of.root().map(|v| self.prog.var(v).ty);
+        if matches!(ty, Ty::Bit { .. }) || matches!(root, Some(Ty::Bit { .. })) {
             return Err(self.error(at, format!("`{word}` cannot take a `_BIT` variable or element")));
         }
         if ty == Ty::Str {
@@ -327,6 +334,7 @@ impl Checker<'_> {
             }
             // Refused by [`Checker::reference`].
             Reference::Place(Place::Item { .. }) => return Some("a list's item"),
+            Reference::Place(Place::Field { .. }) => return Some("a field of a shared record"),
         };
         if through_member_array(base) {
             return Some("a place reached through an element of a member array");
@@ -562,8 +570,8 @@ impl Checker<'_> {
     /// such a `TYPE`, another member of it and the paths [`Self::unmeasured_path`] names are not measured.
     pub(super) fn bytes_reference(&mut self, of: &Reference, word: &str, at: Span) -> R<()> {
         let ty = self.reference_ty(of);
-        let root = self.prog.var(of.root()).ty;
-        if matches!(ty, Ty::Bit { .. }) || matches!(root, Ty::Bit { .. }) {
+        let root = of.root().map(|v| self.prog.var(v).ty);
+        if matches!(ty, Ty::Bit { .. }) || matches!(root, Some(Ty::Bit { .. })) {
             return Err(self.error(at, format!("`{word}` cannot take a `_BIT` variable or element")));
         }
         if crate::owns_heap(&self.prog.types, ty) {
@@ -589,6 +597,10 @@ impl Checker<'_> {
             let msg = format!("`{word}` of a `TYPE {name}` value: a UDT with a `STRING` member has no fixed size");
             return Err(self.error(at, msg));
         }
+        let Some(root) = root else {
+            // OpenSpec change `ref-type`.
+            return Err(self.unsupported(at, format!("`{word}` of a field of a shared record")));
+        };
         if crate::holds_strings(&self.prog.types, root) {
             let msg = format!("`{word}` of a value of a `TYPE` with a `STRING` member");
             return Err(self.unsupported(at, msg));
@@ -656,7 +668,7 @@ impl Checker<'_> {
             Ty::Bit { signed: true, .. } => Ty::I64,
             Ty::Bit { signed: false, .. } => Ty::U64,
             crate::numeric_value_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) => ty,
-            crate::collection_types!() => unreachable!("`bytes_type` gives a number type"),
+            crate::collection_types!() | crate::ref_types!() => unreachable!("`bytes_type` gives a number type"),
         };
         let value = if make {
             if e.ty == Ty::Str {
@@ -787,5 +799,12 @@ fn through_member_array(p: &Place) -> bool {
             ..
         } => true,
         Place::Member { base, .. } | Place::Item { base, .. } => through_member_array(base),
+        Place::Field { .. } => false,
     }
+}
+
+/// The error of `word`, which gives out an address, at a place in a shared record (OpenSpec change `ref-type`): the
+/// record is freed once nothing refers to it, and an address does not count.
+pub(super) fn record_address(word: &str) -> String {
+    format!("`{word}` cannot take a field of a shared record: the record is freed when nothing refers to it any more")
 }

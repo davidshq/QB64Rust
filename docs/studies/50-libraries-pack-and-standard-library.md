@@ -227,6 +227,10 @@ And three conventions stand in for what the language lacks:
   - **A library root in the pack's layout** (`libraries\descriptors\…`, `libraries\includes\…`).
     `$USELIBRARY` looks in the project's dependencies first, then beside the compiler. Every library of the pack is
     then a dependency as it is, with no change by its authors.
+- **A newer version of a standard module** (user, `DECISIONS.md` 2026-12-17). A project can pin one, and `IMPORT`
+  then takes it instead of the one embedded in the compiler (`studies\52` §3). The change's design must settle
+  three points: `IMPORT` searches the dependencies before the standard modules, the lint `hides-standard-module`
+  stays silent for a pinned one, and its errors are still raised at the caller's line.
 - **Optional, behind the extensions switch: one file per library.** The compiler already reads the whole program,
   so it could place a single library file's parts itself: everything at the top except main-module code reached by
   a jump, which goes after the main module. Library authors would no longer split files by the pack's rules.

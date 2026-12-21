@@ -1,0 +1,11 @@
+# Retired rule names
+
+A rule's name is never given to another rule, also after the rule is removed (chapter 1, section 1.2). When a rule
+is removed, its name goes here, with the change that removed it. `tools\specification\specification.py --check`
+fails when a chapter uses a name of this list.
+
+- `decl.def.2` and `decl.def.3`, on how long and for which letters a `DEFINT` holds: `next` has no `DEFINT`
+  (`DECISIONS.md` 2026-12-18, Q14).
+- `flow.jump.8`, on a `GOTO` into a `FOR`: it is an error (`DECISIONS.md` 2026-12-18, Q27).
+- `flow.jump.10`, on `ON ERROR GOTO`, `RESUME label` and `RUN label` to a label in a block: they are errors, by
+  `flow.jump.4` (user, 2026-12-19).

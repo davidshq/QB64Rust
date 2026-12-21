@@ -6,11 +6,12 @@
 
 use crate::consteval::Value;
 use crate::{
-    AbsArg, Arg, BinOp, CaseItem, ConvKind, Event, Expr, ExprKind, Handler, InputSource, KeyForm, MemValue, Place,
-    PrintItem, PrintTo, ProcId, ProcKind, Program, RunTarget, Stmt, StmtArg, StmtKind, Storage, SymbolKind, Ty, UnOp,
-    UsingValue, VarId,
+    AbsArg, Arg, BinOp, CaseItem, ConvKind, Event, Expr, ExprKind, Handler, InputSource, KeyForm, LabelId, MemValue,
+    Place, PrintItem, PrintTo, ProcId, ProcKind, Program, RunTarget, Stmt, StmtArg, StmtKind, Storage, SymbolKind, Ty,
+    UnOp, UsingValue, VarId,
 };
 use qb64rust_base::{Diagnostic, Diagnostics, FileId, SourceMap, Span, show_bytes, to_u32};
+use qb64rust_builtins::collections::{Owner, find_op};
 use qb64rust_syntax::tree::Node;
 use qb64rust_syntax::{ParsedProgram, SyntaxKind};
 use std::collections::{HashMap, HashSet};
@@ -81,7 +82,19 @@ pub(crate) fn run(prog: &Program, parsed: &ParsedProgram, map: &SourceMap, main:
     let (pds, pds_vars) = pds_functions(prog, map, &set);
     used_once(prog, map, &inactive, &pds_vars, &mut ours);
     unused_procedures(prog, map, main, &inactive, &mut ours);
-    unused_labels(prog, map, &inactive, &mut ours);
+    let mut labels = Vec::new();
+    unused_labels(prog, map, &inactive, &mut labels);
+    // An error in the edition `next`, in every file of the program.
+    if parsed.used_labels {
+        for (span, _, msg) in labels {
+            diags.push(Diagnostic::error(
+                span,
+                format!("{msg}; the edition `next` takes no unused label"),
+            ));
+        }
+    } else {
+        ours.extend(labels);
+    }
     hides_shared(prog, map, &mut ours);
     unreachable(prog, map, main, &mut ours);
     // The main-file filter (design D3).
@@ -220,7 +233,7 @@ fn pds_function(map: &SourceMap, span: Span) -> Option<&'static str> {
 fn never_set_value(ty: Ty) -> Option<&'static str> {
     match ty {
         Ty::Str => Some("\"\""),
-        Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => None,
+        Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() | crate::ref_types!() => None,
         Ty::I8
         | Ty::U8
         | Ty::I16
@@ -260,9 +273,9 @@ fn set_vars(prog: &Program) -> HashSet<VarId> {
         if let ExprKind::CallProc { proc, args } = &e.kind {
             by_ref(*proc, args, &mut set);
         } else if let ExprKind::Address { of, .. } = &e.kind {
-            set.insert(of.root());
+            set.extend(of.root());
         } else if let ExprKind::MemOf { of, .. } | ExprKind::AddressOf(of) = &e.kind {
-            set.insert(of.root());
+            set.extend(of.root());
         }
     });
     each_list(prog, &mut |list| {
@@ -273,13 +286,13 @@ fn set_vars(prog: &Program) -> HashSet<VarId> {
             | StmtKind::For { var: place, .. }
             | StmtKind::Lset { target: place, .. } = &s.kind
             {
-                set.insert(place.root());
+                set.extend(place.root());
             } else if let StmtKind::Input { targets, .. } | StmtKind::Read(targets) = &s.kind {
-                set.extend(targets.iter().map(Place::root));
+                set.extend(targets.iter().filter_map(Place::root));
             } else if let StmtKind::Field { parts, .. } = &s.kind {
-                set.extend(parts.iter().map(|(p, _)| p.root()));
+                set.extend(parts.iter().filter_map(|(p, _)| p.root()));
             } else if let StmtKind::MemGet { target, .. } = &s.kind {
-                set.insert(target.root());
+                set.extend(target.root());
             } else if let StmtKind::Call { proc, args } = &s.kind {
                 by_ref(*proc, args, &mut set);
             } else if let StmtKind::Builtin { id, args } = &s.kind {
@@ -287,11 +300,11 @@ fn set_vars(prog: &Program) -> HashSet<VarId> {
                 let get = id.get().name.eq_ignore_ascii_case("GET");
                 for a in args {
                     if let StmtArg::Place(p) = a {
-                        set.insert(p.root());
+                        set.extend(p.root());
                     } else if let StmtArg::Bytes(p) = a
                         && get
                     {
-                        set.insert(p.root());
+                        set.extend(p.root());
                     }
                 }
             }
@@ -695,6 +708,13 @@ fn expr_tree<'p>(e: &'p Expr, f: &mut impl FnMut(&'p Expr)) {
         ExprKind::MemRead { block, offset, .. } => block.indexes().into_iter().chain([&**offset]).for_each(each),
         ExprKind::CollOp { place, args, .. } => place.indexes().into_iter().chain(args).for_each(each),
         ExprKind::ListLit { items, .. } => items.iter().for_each(each),
+        ExprKind::Nothing => {}
+        ExprKind::New { fields, .. } => fields.iter().for_each(|(_, v)| each(v)),
+        ExprKind::RefCompare { lhs, rhs, .. } => {
+            each(lhs);
+            each(rhs);
+        }
+        ExprKind::Record(from) => each(from),
     }
 }
 
@@ -714,7 +734,7 @@ fn arg_exprs(args: &[Arg]) -> Vec<&Expr> {
 
 /// Calls `f` on each expression a statement holds itself, not those of the statement lists inside it, which
 /// [`each_list`] gives: its values, conditions, arguments and the indexes of its places.
-fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
+pub(crate) fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
     let mut out: Vec<&'p Expr> = Vec::new();
     let print = |items: &'p [PrintItem], out: &mut Vec<&'p Expr>| {
         for item in items {
@@ -1034,7 +1054,7 @@ fn header_span(prog: &Program, map: &SourceMap, q: ProcId) -> Option<Span> {
 type Lint = (Span, &'static str, String);
 
 /// The name at `span` as written.
-fn written(map: &SourceMap, span: Span) -> String {
+pub(crate) fn written(map: &SourceMap, span: Span) -> String {
     show_bytes(map.text(span))
 }
 
@@ -1138,7 +1158,7 @@ fn used_once(prog: &Program, map: &SourceMap, inactive: &HashSet<String>, pds: &
             if let StmtKind::For { var: Place::Var(v), .. } = &s.kind {
                 exempt.insert(*v);
             } else if let StmtKind::Input { targets, .. } | StmtKind::Read(targets) = &s.kind {
-                exempt.extend(targets.iter().map(Place::root));
+                exempt.extend(targets.iter().filter_map(Place::root));
             }
         }
     });
@@ -1338,6 +1358,30 @@ fn unreachable(prog: &Program, map: &SourceMap, main: FileId, out: &mut Vec<Lint
     });
 }
 
+/// Whether a label has the form of an operation on a list or a map: `cities.Clear: armies.Clear` is the label
+/// `cities.Clear` and then a statement. The part before the first dot is a variable, and the last part an operation of
+/// its type, or of any list or map where the variable is a record.
+fn names_operation(prog: &Program, label: LabelId) -> bool {
+    let l = prog.label(label);
+    let Some((path, op)) = l.name.rsplit_once('.') else {
+        return false;
+    };
+    let (root, inside) = path.split_once('.').map_or((path, false), |(r, _)| (r, true));
+    let of = |owner| find_op(owner, op).is_some();
+    prog.vars.iter().any(|v| {
+        let seen = match v.storage {
+            Storage::Main => true,
+            Storage::Static(p) | Storage::Local(p) | Storage::Param(p) | Storage::Result(p) => l.proc == Some(p),
+        };
+        seen && v.name == root
+            && if inside {
+                matches!(v.ty, Ty::User(_) | Ty::Ref { .. }) && (of(Owner::List) || of(Owner::Map))
+            } else {
+                matches!(v.ty, Ty::List(_)) && of(Owner::List) || matches!(v.ty, Ty::Map(_)) && of(Owner::Map)
+            }
+    })
+}
+
 /// `unused-label` (design D6): a named label whose symbol has no use. A label is entered in pass 1, so its
 /// definition is the symbol's `def` and every use is a `ref`. Line numbers are never reported, nor a label named
 /// in a skipped `$IF` branch.
@@ -1348,7 +1392,15 @@ fn unused_labels(prog: &Program, map: &SourceMap, inactive: &HashSet<String>, ou
             && s.refs.is_empty()
             && !in_inactive(map, s.def, inactive)
         {
-            let msg = format!("label `{}` is never used", written(map, s.def));
+            let name = written(map, s.def);
+            let msg = if names_operation(prog, l) {
+                format!(
+                    "`{name}:` at the start of a line is a label, which is never used: write `{name}` on a line of its \
+                     own, without the `:`"
+                )
+            } else {
+                format!("label `{name}` is never used")
+            };
             out.push((s.def, UNUSED_LABEL, msg));
         }
     }

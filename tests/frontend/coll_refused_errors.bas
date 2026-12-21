@@ -32,3 +32,6 @@ PRINT ages
 IF ages = ages2 THEN PRINT "same"
 PRINT LEN(ages)
 z = ages * 2
+' An array of lists, whose bytes _ARRAYCOPY would copy.
+DIM la(3) AS LIST OF LONG, lb(3) AS LIST OF LONG
+_ARRAYCOPY la() TO lb()

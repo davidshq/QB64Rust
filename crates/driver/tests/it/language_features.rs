@@ -377,10 +377,10 @@ fn undeclared_variable_in_a_next_project() {
     let dir = tempfile::tempdir().unwrap();
     let p = dir.path().join("p.bas");
     let uri = from_path(&p);
-    let errors = |toml: &str| {
+    let errors_of = |toml: &str, program: &str| {
         std::fs::write(dir.path().join("qb64rust.toml"), toml).unwrap();
         let mut c = Client::start(root.path());
-        c.open(&p, "x = 1\nPRINT x\n");
+        c.open(&p, program);
         assert!(
             c.request("qb64rust/check", json!({ "uri": uri }))
                 .response_result
@@ -403,6 +403,7 @@ fn undeclared_variable_in_a_next_project() {
             .map(|d| d["message"].as_str().unwrap_or("").to_string())
             .collect::<Vec<_>>()
     };
+    let errors = |toml: &str| errors_of(toml, "x = 1\nPRINT x\n");
     let next = errors("[project]\nedition = \"next\"\n");
     assert!(
         next.iter().any(|m| m.contains("variable `x` (SINGLE) is not declared")),
@@ -410,6 +411,15 @@ fn undeclared_variable_in_a_next_project() {
     );
     let off = errors("[project]\nedition = \"next\"\nexplicit = false\n");
     assert!(off.is_empty(), "{off:?}");
+    // So is an unused label, whatever the table `[lints]` says.
+    let label = errors_of(
+        "[project]\nedition = \"next\"\n\n[lints]\nall = false\n",
+        "again:\nPRINT 1\n",
+    );
+    assert!(
+        label.iter().any(|m| m.starts_with("label `again` is never used")),
+        "{label:?}"
+    );
     // An edition this compiler does not know is the settings file's error, at its line.
     let bad = errors("[project]\nedition = \"2027\"\n");
     assert!(
@@ -1025,6 +1035,74 @@ fn enum_completion() {
     assert!(c.hover(&h, text, "y", 0).is_some());
     let items = c.complete(&h, text, "y", 0, 0);
     assert!(!items.iter().any(|(l, _)| l == "ENUM" || l == "_ENUM"), "{items:?}");
+    c.shutdown();
+}
+
+/// Shared records in the editor (OpenSpec change `ref-type`, design D11): the hover of a `REF TYPE`, of a `TYPE`
+/// beside it, of a field and of a variable; definition, references and rename of a field and of a type, `NEW`'s
+/// names among them; the fields offered inside `NEW Side(` and after a variable's dot, and the words.
+#[test]
+fn shared_records_in_the_editor() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:REFTYPES, COLLECTIONS, DIMINIT\nREF TYPE Side\n    cash AS LONG\n    ally AS Side OR NOTHING\nEND TYPE\n\
+                TYPE Spot\n    x AS LONG\nEND TYPE\nDIM s AS Side = NEW Side(cash = 5)\nDIM t AS Side OR NOTHING, l AS LIST OF Side\nDIM p AS Spot\n\
+                s.ally = NEW Side(cash = 7)\nPRINT s.cash; p.x\nt = s\n";
+    c.open(&f, text);
+    assert_eq!(
+        c.hover(&f, text, "Side", 0).unwrap(),
+        "```qb64\nREF TYPE Side\n    cash AS LONG\n    ally AS Side OR NOTHING\nEND TYPE\n```\n\
+         Shared record: after `b = a`, `a` and `b` refer to the same one."
+    );
+    assert_eq!(
+        c.hover(&f, text, "Spot", 0).unwrap(),
+        "```qb64\nTYPE Spot\n    x AS LONG\nEND TYPE\n```\nRecord, copied: `b = a` gives `b` a copy of its own."
+    );
+    let field = "```qb64\nSide.cash AS LONG\n```\nField of `REF TYPE Side`.";
+    assert_eq!(c.hover(&f, text, "cash = 5", 0).unwrap(), field);
+    let var = c.hover(&f, text, "t AS Side", 0).unwrap();
+    assert!(var.contains("t AS Side OR NOTHING"), "{var}");
+
+    assert_eq!(c.definition(&f, text, "cash; p", 0), Some(p("p.bas", 2, 4)));
+    let refs = c.references(&f, text, "cash", 0, true);
+    assert_eq!(
+        refs,
+        [
+            p("p.bas", 2, 4),
+            p("p.bas", 8, 25),
+            p("p.bas", 11, 18),
+            p("p.bas", 12, 8)
+        ],
+        "{refs:?}"
+    );
+    let edits = c.rename(&f, text, "cash", 0, "gold").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        renamed.contains("NEW Side(gold = 5)") && renamed.contains("PRINT s.gold; p.x"),
+        "{renamed}"
+    );
+    let edits = c.rename(&f, text, "Side", 0, "Army").unwrap();
+    let renamed = apply(text, &edits[0].1);
+    assert!(
+        !renamed.contains("Side") && renamed.contains("DIM s AS Army = NEW Army(cash = 5)"),
+        "{renamed}"
+    );
+
+    let fields = [("ally".to_string(), FIELD), ("cash".to_string(), FIELD)];
+    let mut items = c.complete(&f, text, "cash = 5", 0, 0);
+    items.sort();
+    assert_eq!(items, fields);
+    let mut items = c.complete(&f, text, "s.cash", 0, 2);
+    items.sort();
+    assert_eq!(items, fields);
+    let items = c.complete(&f, text, "t = s", 0, 4);
+    for word in ["REF TYPE", "NEW", "NOTHING"] {
+        assert!(
+            items.iter().any(|(l, k)| l == word && *k == KEYWORD),
+            "{word}: {items:?}"
+        );
+    }
     c.shutdown();
 }
 

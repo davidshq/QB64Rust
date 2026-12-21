@@ -143,6 +143,15 @@ impl Checker<'_> {
             return Err(self.unsupported(target.span, msg));
         }
         let params = p.params.clone();
+        if let Some(a) = s.argument()
+            && !matches!(a, ast::Expr::Paren(_))
+        {
+            let msg = format!(
+                "the argument of a call stands in parentheses: write `{shown}({})`",
+                show_bytes(self.text(a.node().span()))
+            );
+            self.old_form(a.node().span(), &msg);
+        }
         if params.len() > 1 {
             // Measured: "SUB requires more than one argument" (`v42_x24`).
             let msg = format!("the SUB `{shown}` of an event handler may have one parameter at most");

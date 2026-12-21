@@ -41,7 +41,7 @@ int32 imgnew(int32 x, int32 y, int32 bpp);
 void sub__font(int32 f, int32 i, int32 passed);
 
 int32_t func__newimage(int32_t x, int32_t y, int32_t bpp, int32_t passed) {
-    static int32 i;
+    int32 i;
     if (is_error_pending())
         return 0;
     if (x <= 0 || y <= 0) {
@@ -89,8 +89,8 @@ int32_t func__newimage(int32_t x, int32_t y, int32_t bpp, int32_t passed) {
 }
 
 int32_t func__copyimage(int32_t i, int32_t mode, int32_t passed) {
-    static int32 i2, bytes;
-    static img_struct *s, *d;
+    int32 i2, bytes;
+    img_struct *s, *d;
     if (is_error_pending())
         return 0;
     if (i >= 0) { // validate i
@@ -223,7 +223,7 @@ void sub__freeimage(int32_t i, int32_t passed) {
 }
 
 void freeallimages() {
-    static int32 i;
+    int32 i;
     // note: handles 0 & -1(1) are reserved
     for (i = 2; i < nextimg; i++) {
         if (img[i].valid && i != abs(console_image)) {
@@ -361,11 +361,8 @@ void sub__clearcolor(uint32 c, int32 i, int32 passed) {
     // id.specialformat = "[{_NONE}][?][,?]"
     if (is_error_pending())
         return;
-    static img_struct *im;
-    static int32 z;
-    static uint32 *lp, *last;
-    static uint8 b_max, b_min, g_max, g_min, r_max, r_min;
-    static uint8 *cp, *clast, v;
+    img_struct *im;
+    uint32 *lp, *last;
     if (passed & 4) {
         if (i >= 0) { // validate i
             validatepage(i);
@@ -456,11 +453,11 @@ void sub__clearcolor(uint32 c, int32 i, int32 passed) {
 //_IMGALPHA "?[,[?[{TO}?]][,?]]"
 void sub__setalpha(int32 a, uint32 c, uint32 c2, int32 i, int32 passed) {
     //-->                             1        4        2
-    static img_struct *im;
-    static int32 z;
-    static uint32 *lp, *last;
-    static uint8 b_max, b_min, g_max, g_min, r_max, r_min, a_max, a_min;
-    static uint8 *cp, *clast, v;
+    img_struct *im;
+    int32 z;
+    uint32 *lp, *last;
+    uint8 b_max, b_min, g_max, g_min, r_max, r_min, a_max, a_min;
+    uint8 *cp, *clast, v;
     if (is_error_pending())
         return;
     if (passed & 2) {

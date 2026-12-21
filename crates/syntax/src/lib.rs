@@ -1,6 +1,7 @@
 //! Byte lexer, lossless syntax tree and parser (design D2–D4).
 
 pub mod ast;
+pub mod binary;
 mod data;
 pub mod encoding;
 pub mod extensions;
@@ -19,7 +20,7 @@ pub use kind::SyntaxKind;
 pub use parser::keywords::{is_keyword, is_keyword_in, keywords};
 pub use program::{
     LoadError, Loader, NoLoader, ParsedProgram, Tree, UsedLibrary, include_candidates, include_name, parse_settled,
-    parse_settled_explicit, parse_settled_on,
+    parse_settled_on, parse_settled_strict,
 };
 
 use qb64rust_base::{SourceMap, show_bytes};

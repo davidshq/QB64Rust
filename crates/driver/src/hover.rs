@@ -6,7 +6,7 @@ use qb64rust_base::{Diagnostics, FileId, Severity, SourceMap, Span, show_bytes, 
 use qb64rust_lsp::index::{Body, Entry, EntryKind, FirstError, SymbolIndex};
 use qb64rust_sema::SymbolKind;
 use qb64rust_sema::consteval::Value;
-use qb64rust_sema::{EnumId, ProcId, ProcKind, Program, Storage, Ty, TypeId, VarId};
+use qb64rust_sema::{EnumId, ProcId, ProcKind, Program, RefId, Storage, Ty, TypeId, VarId};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -19,6 +19,8 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
     let mut types: HashMap<TypeId, usize> = HashMap::new();
     let mut type_names: HashMap<TypeId, String> = HashMap::new();
     let mut members: HashMap<(TypeId, u32), String> = HashMap::new();
+    // The shared record types: each one's entry.
+    let mut refs: HashMap<RefId, usize> = HashMap::new();
     // The enums: each one's entry and its name as its `ENUM` line writes it.
     let mut enums: HashMap<EnumId, usize> = HashMap::new();
     let mut enum_names: HashMap<EnumId, String> = HashMap::new();
@@ -37,12 +39,16 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
             SymbolKind::Member(t, m) => {
                 members.insert((t, m.0), text(s.def));
             }
+            SymbolKind::RefType(r) => {
+                refs.insert(r, i);
+            }
             SymbolKind::Enum(e) => {
                 enums.insert(e, i);
                 enum_names.insert(e, text(s.def));
             }
             SymbolKind::Label(_)
             | SymbolKind::Const(_)
+            | SymbolKind::Field(..)
             | SymbolKind::EnumMember(..)
             | SymbolKind::Module(_)
             | SymbolKind::CollOp(..) => {}
@@ -58,6 +64,7 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
     let type_of = |t: Ty| match t {
         Ty::User(id) => types.get(&id).copied(),
         Ty::Enum(id) => enums.get(&id).copied(),
+        Ty::Ref { id, .. } => refs.get(&id).copied(),
         _ => None,
     };
     // A user type as its `TYPE` line writes it, an enum as its `ENUM` line.
@@ -171,6 +178,10 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                     writeln!(block, "    {written}{shape} AS {}", ty_name(m.ty)).unwrap();
                 }
                 block.push_str("END TYPE\n```");
+                // Beside shared records, which look the same at `b = a`, the text says which kind this is.
+                if !p.refs.is_empty() {
+                    block.push_str("\nRecord, copied: `b = a` gives `b` a copy of its own.");
+                }
                 (EntryKind::Type, block, None, false, None)
             }
             SymbolKind::Member(t, m) => {
@@ -186,6 +197,21 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
                 );
                 // A member points at the type it belongs to; its own type is in its text.
                 (EntryKind::Member, detail, None, false, types.get(&t).copied())
+            }
+            // A shared record type shows its block, a field its type and its record's (design D11 of `ref-type`).
+            SymbolKind::RefType(r) => {
+                let mut block = format!("```qb64\nREF TYPE {name}\n");
+                for f in &p.ref_type(r).fields {
+                    writeln!(block, "    {} AS {}", f.name, ty_name(f.ty)).unwrap();
+                }
+                block.push_str("END TYPE\n```\nShared record: after `b = a`, `a` and `b` refer to the same one.");
+                (EntryKind::Type, block, None, false, None)
+            }
+            SymbolKind::Field(r, f) => {
+                let owner = &p.ref_type(r).name;
+                let ty = ty_name(p.ref_type(r).fields[f.0 as usize].ty);
+                let detail = format!("```qb64\n{owner}.{name} AS {ty}\n```\nField of `REF TYPE {owner}`.");
+                (EntryKind::Member, detail, None, false, refs.get(&r).copied())
             }
             // Spec `editor/language-server`, "Enums in hover, definition and references": an enum shows its members
             // with their values, a member its qualified name and value.
@@ -258,6 +284,7 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
             }
             SymbolKind::Const(c) => p.constant(c).ty.qb_name().to_string(),
             SymbolKind::Member(t, m) => ty_name(p.user_type(t).members[m.0 as usize].ty),
+            SymbolKind::Field(r, f) => ty_name(p.ref_type(r).fields[f.0 as usize].ty),
             SymbolKind::Proc(q) => {
                 proc_entries.insert(q, entries.len());
                 match p.proc(q).kind {
@@ -268,6 +295,7 @@ pub fn symbol_index(map: &SourceMap, p: &Program, diagnostics: &Diagnostics) -> 
             SymbolKind::EnumMember(e, _) => enum_name(e),
             SymbolKind::Label(_)
             | SymbolKind::Type(_)
+            | SymbolKind::RefType(_)
             | SymbolKind::Enum(_)
             | SymbolKind::Module(_)
             | SymbolKind::CollOp(..) => String::new(),

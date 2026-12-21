@@ -100,7 +100,7 @@ and the user's time to decide and review.
 | Methods on types | `player.Move 3` reads better than `MovePlayer player, 3`, and editor completion after the dot becomes useful | Invites requests for inheritance and interfaces, which cost far more. A dotted SUB name such as `player.Move` is legal QB64 today, so a method must be told apart from it. Lists and maps already read a variable's dot first, "as a record variable's member is" (spec `language/collections`, "An operation is named after a dot"), and a method would join that lookup. In the main module, a record `Words` with a field `Tidy` beside `FUNCTION Words.Tidy` still compiles, where QB64pe rejects it (`v83_c1`, a known bug not being fixed) | Sugar for a SUB whose first parameter is the record. No inheritance |
 | Procedures as values | Allows callbacks, a sort with a comparison function, and tables of handlers | Full closures capture variables, and a captured local would have to outlive its procedure. A procedure's locals live in an arena that its epilogue rewinds (`crates\codegen-cpp\src\lib.rs`, "Storage classes"). Values on the heap do exist now: a list or map is freed where a string is (`collections_rt.h`), but always with its variable | References to named SUBs and FUNCTIONs only; no captured variables |
 | Defaults on `TYPE` fields | Removes a SUB that sets each field by hand: `tuning_defaults` in Civil War Strategy is about 135 lines (section 7). FreeBASIC allows `field As type = value`, and VB.NET allows it on class fields | VB.NET refuses it on a `Structure` (error BC31049), the nearest thing to a `TYPE`. Rules are needed for `DIM`, `REDIM`, `ERASE`, records read from files, and arrays of records | `name AS type = constant` in a `TYPE` block, set wherever a record of that type is created |
-| Fields by name | Lets one loop read a settings file into a record. In Civil War Strategy, `tuning_set` and `tuning_changes$` are about 820 generated lines that this would replace (section 7) | No BASIC has it built in. VB.NET reaches it only through .NET reflection. A misspelled name is found only when the program runs | `_FIELDCOUNT`, `_FIELDNAME$`, and get or set a field by name. The compiler expands each into a `SELECT CASE` over the fields; nothing is looked up by reflection |
+| Fields by name | Lets one loop read a settings file into a record. In Civil War Strategy, `tuning_set` and `tuning_changes$` are about 820 generated lines that this would replace (section 7) | VB.NET reaches it only through .NET reflection, and BlitzMax NG through a reflection module. A misspelled name is found only when the program runs | `_FIELDCOUNT`, `_FIELDNAME$`, and get or set a field by name. The compiler expands each into a `SELECT CASE` over the fields; nothing is looked up by reflection |
 
 ### 4.3 Worth it, but gated on other work
 
@@ -123,9 +123,9 @@ and the user's time to decide and review.
 - **Destructuring pattern matching.** It needs sum types first. `SELECT CASE` with ranges already covers what
   BASIC programs do.
 - **Threads or `async`.** libqb is not built for BASIC code that runs on several threads. Data races would be
-  a new class of bug that the debugger and tests cannot show well. The evidence: libqb has 892 `static` locals,
-  so its functions are not reentrant, and it shares state between its own threads without atomics (`studies\03`
-  §9.2, items 2 and 3). ThreadSanitizer found 65 distinct data races in libqb on macOS with today's threads
+  a new class of bug that the debugger and tests cannot show well. The evidence: about 480 lines of libqb
+  declare `static` working variables, so those functions are not reentrant, and its own threads share buffers
+  without a lock (`studies\03-runtime-library-qb64rust.md` §9.2, items 1 and 2). ThreadSanitizer found 65 distinct data races in libqb on macOS with today's threads
   alone (`DECISIONS.md` 2026-12-05).
 - **Macros that the user writes.** They defeat the formatter, the language server and line-level debugging.
   `$IF` and `$LET` are enough. This does not rule out code that the compiler writes for a narrow built-in,
@@ -202,7 +202,7 @@ the shortest form the dialect allows now.
 |---|---|---|
 | String interpolation or formatting | Built into Python, JavaScript and C#. Java and C++ use a format function | Built: `$"…{expr}…"`, the language extension `INTERPOLATION`. A number prints as `_TOSTR$` gives it, with no blank, where `STR$(5)` gives `" 5"` |
 | Records with named fields (`army.name`) | All five | Already there: `TYPE`, with variable-length string members. The port keeps parallel arrays instead |
-| References to records (`army.destination` is the city itself) | All five | Missing, and not among the seventeen features of section 4. Decided for `next` as `REF TYPE` (`studies\65`), not built |
+| References to records (`army.destination` is the city itself) | All five | `REF TYPE`, the extension `REFTYPES`, in the edition `next` (`studies\65`) |
 | Methods or properties on types (`side.train_army`) | All five | Missing. Section 4.2 proposes sugar for a SUB or FUNCTION whose first parameter is the record |
 | Default parameters (leave the color out) | Python, JavaScript, C# and C++. Java uses overloads | Missing. Section 4.2 lists it with `BYVAL` |
 
@@ -223,7 +223,7 @@ references to records the index `a` stays.
 - It supports the order of section 5. Interpolation removes most of this line's length, and it is front-end
   work only.
 - It shows one feature section 4 did not weigh: references to records. They
-  are decided for `next` as `REF TYPE` (`studies\65`), not built.
+  are built for `next` as `REF TYPE` (`studies\65`).
 - Whether Civil War Strategy uses an extension is a decision for that port.
 
 ## 7. A second worked example: the tuning knobs

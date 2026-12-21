@@ -2159,6 +2159,18 @@
    "area": "Files"
   },
   {
+   "word": "NEW",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "new",
+   "batch": 6,
+   "area": "Arrays and TYPE"
+  },
+  {
    "word": "NEXT",
    "kinds": [
     "keyword"
@@ -2184,6 +2196,18 @@
    "page": "not",
    "batch": 2,
    "area": "Types, literals, operators, conversions"
+  },
+  {
+   "word": "NOTHING",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "nothing",
+   "batch": 6,
+   "area": "Arrays and TYPE"
   },
   {
    "word": "OCT$",
@@ -2531,6 +2555,18 @@
     "grammar"
    ],
    "page": "redim",
+   "batch": 6,
+   "area": "Arrays and TYPE"
+  },
+  {
+   "word": "REF TYPE",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "ref-type",
    "batch": 6,
    "area": "Arrays and TYPE"
   },
@@ -7004,9 +7040,12 @@
   "IMPORT",
   "LINE INPUT",
   "MODULE",
+  "NEW",
+  "NOTHING",
   "ON ERROR",
   "PEN",
   "PRINT USING",
+  "REF TYPE",
   "UEVENT",
   "VIEW PRINT",
   "_ARRAYCOPY",

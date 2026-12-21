@@ -29,6 +29,9 @@
 //!   - a procedure's entry: a procedure entered while an error is pending returns at once;
 //!   - [`Op::Jump`] and [`Op::Gosub`]: not taken while an error is pending;
 //!   - [`Op::Branch`] with [`OnError::Skip`]: not taken while an error is pending;
+//!   - a store into a field of a shared record ([`Place::Field`]), or into a member of one with no index on the way:
+//!     the record is found first; while an error is pending after it (91 for `NOTHING`) the value is not evaluated
+//!     and nothing is stored (OpenSpec change `ref-type`, design D8);
 //!   - a store into an element of an array variable ([`Place::Element`] of an [`ArrayRef::Var`]): its indexes are
 //!     evaluated first, left to right; while an error is pending after them the value is not evaluated and nothing
 //!     is stored.
@@ -109,13 +112,16 @@ use qb64rust_base::{FileId, Span};
 /// their arms give; the numeric variants as patterns, with `_BIT` and without it.
 pub use qb64rust_sema::{
     BIT_VALUE_UNREACHABLE, PLACE_ONLY_UNREACHABLE, collection_types, numeric_types, numeric_value_types,
-    place_only_types,
+    place_only_types, ref_types,
 };
+/// The reason in an `unreachable!` arm for [`Ty::Nothing`]: the lowering gives the null reference of the type
+/// expected (design D3 of `ref-type`).
+pub const NOTHING_UNREACHABLE: &str = "the IR never holds the type of `NOTHING`";
 /// Types, operators and conversion kinds are `sema`'s (`studies\archive\20` §3.4): integers by width, floats by width
 /// (`F80` is extended precision), strings, user types. They name no C type, so the IR stays ABI-neutral.
 pub use qb64rust_sema::{
-    BinOp, CollOp, ConvKind as Conv, EnumId, EnumOp, ListId, MapId, Member, MemberId, TextOp, Ty, TypeId, UnOp,
-    UserType,
+    BinOp, CollOp, ConvKind as Conv, EnumId, EnumOp, FieldId, ListId, MapId, Member, MemberId, RefField, RefId,
+    RefType, TextOp, Ty, TypeId, UnOp, UserType,
 };
 
 /// An item of the program's data: its text, and whether it was written in quotes (the runtime reads a quoted
@@ -330,6 +336,12 @@ impl Facts for Expr {
             ExprKind::CollOp { .. } => true,
             // Memory running out as an item is added.
             ExprKind::ListLit { .. } => true,
+            ExprKind::Nothing => false,
+            // Memory running out as the record is made.
+            ExprKind::New { .. } => true,
+            ExprKind::RefCompare { lhs, rhs, .. } => lhs.may_raise() || rhs.may_raise(),
+            // Error 91 for `NOTHING`.
+            ExprKind::Record(_) => true,
         }
     }
 
@@ -364,6 +376,13 @@ impl Facts for Expr {
                 ExprKind::MemRead { block, offset, .. } => block.uses_strings(p) || offset.uses_strings(p),
                 ExprKind::CollOp { place, args, .. } => place.uses_strings(p) || args.iter().any(|a| a.uses_strings(p)),
                 ExprKind::ListLit { items, .. } => items.iter().any(|a| a.uses_strings(p)),
+                ExprKind::Nothing => false,
+                // A `STRING * n` field is stored through a temporary fixed `qbs` over its bytes.
+                ExprKind::New { fields, .. } => fields
+                    .iter()
+                    .any(|(f, v)| v.uses_strings(p) || matches!(p.field(self.ty, *f).ty, Ty::FixedStr(_))),
+                ExprKind::RefCompare { lhs, rhs, .. } => lhs.uses_strings(p) || rhs.uses_strings(p),
+                ExprKind::Record(from) => from.uses_strings(p),
             }
     }
 }
@@ -918,7 +937,7 @@ impl Op {
                 // The bytes of a whole value: a block a built-in gives, or a user type read by `_MEMGET`.
                 Ty::User(_) => vec![Store::Bulk(Target::Place(place))],
                 // An enum never reaches the IR (the lowering makes it `LONG`); its arm stands beside `LONG`'s.
-                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | collection_types!() => {
+                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | collection_types!() | ref_types!() => {
                     vec![Store::ByName(Target::Place(place))]
                 }
             },
@@ -1091,6 +1110,8 @@ pub struct Program {
     pub lists: Vec<Ty>,
     /// The key type and the item type of each map type, by its `MapId`.
     pub maps: Vec<(Ty, Ty)>,
+    /// The shared record types, by their `RefId` (design D3 of `ref-type`); an enum's field is `LONG`.
+    pub refs: Vec<RefType>,
     /// The program's data: the items of every `DATA` statement, in the order [`Op::Read`] takes them. How they are
     /// stored in the executable is the emitter's.
     pub data: Vec<DataItem>,
@@ -1177,7 +1198,16 @@ impl Program {
             Place::Element { array, .. } => self.array_ty(array),
             Place::Member { base, member } => self.member(self.place_ty(base), *member).ty,
             Place::Item { base, .. } => self.item_ty(self.place_ty(base)),
+            Place::Field { record, field } => self.field(record.ty, *field).ty,
         }
+    }
+
+    /// The field `field` of the shared record type `t`.
+    pub fn field(&self, t: Ty, field: FieldId) -> &RefField {
+        let Ty::Ref { id, .. } = t else {
+            panic!("a field of a value of type {t:?}")
+        };
+        &self.refs[id.0 as usize].fields[field.0 as usize]
     }
 
     /// The item type of a list, or the value type of a map.
@@ -1185,7 +1215,7 @@ impl Program {
         match coll {
             Ty::List(id) => self.lists[id.0 as usize],
             Ty::Map(id) => self.maps[id.0 as usize].1,
-            t @ (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_)) => {
+            t @ (numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | ref_types!()) => {
                 panic!("an item of a place of type {t:?}")
             }
         }

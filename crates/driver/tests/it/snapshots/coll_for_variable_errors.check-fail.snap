@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+coll_for_variable_errors.bas:7:5: error: the `FOR` variable `names` must be a number; `FOR EACH x IN names` loops over a list's items
+coll_for_variable_errors.bas:9:5: error: the `FOR` variable `ages` must be a number; `FOR EACH x IN ages` loops over a list's items

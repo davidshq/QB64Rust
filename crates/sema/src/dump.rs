@@ -1,9 +1,9 @@
 //! `--dump typed`: one node per line, indented, with its type (FreeBASIC lesson L8: assertions on types).
 
 use crate::{
-    Arg, ArrayRef, CaseItem, ErrorHandler, Event, Expr, ExprKind, Handler, InputSource, KeyForm, MemValue, Place,
-    PrintItem, PrintTo, ProcKind, Program, Reference, Resume, Shape, StartBounds, Stmt, StmtArg, StmtKind, Storage, Ty,
-    UsingValue, VarId,
+    Arg, ArrayRef, CaseItem, ErrorHandler, Event, Expr, ExprKind, FieldId, Handler, InputSource, KeyForm, MemValue,
+    Place, PrintItem, PrintTo, ProcKind, Program, Reference, Resume, Shape, StartBounds, Stmt, StmtArg, StmtKind,
+    Storage, Ty, UsingValue, VarId,
 };
 
 use qb64rust_base::show_bytes;
@@ -128,7 +128,8 @@ fn var_name(p: &Program, id: VarId) -> String {
 }
 
 /// A place as text: `X`, `X(…)` for an element (its indexes are printed by [`indexes`]), `X()` for the first
-/// element of a whole array taken as a value, `P.M` for a member.
+/// element of a whole array taken as a value, `P.M` for a member, `(…).F` for a field of a shared record (the
+/// reference is printed as an index is).
 fn place_text(p: &Program, place: &Place) -> String {
     match place {
         Place::Var(v) => var_name(p, *v),
@@ -139,7 +140,16 @@ fn place_text(p: &Program, place: &Place) -> String {
             format!("{}.{m}", place_text(p, base))
         }
         Place::Item { base, .. } => format!("{}[…]", place_text(p, base)),
+        Place::Field { record, field } => format!("(…).{}", field_name(p, record.ty, *field)),
     }
+}
+
+/// The name of a field of the shared record type `t`, as its block spells it.
+fn field_name(p: &Program, t: Ty, field: FieldId) -> &str {
+    let Ty::Ref { id, .. } = t else {
+        unreachable!("a field of a value that is no reference")
+    };
+    &p.ref_type(id).fields[field.0 as usize].name
 }
 
 /// An array as text: `X`, or `P.M` for a member array.
@@ -866,6 +876,8 @@ fn ty(p: &Program, t: Ty) -> String {
             let (k, v) = p.map_types(id);
             format!("Map<{},{}>", ty(p, k), ty(p, v))
         }
+        Ty::Ref { id, nothing } => format!("Ref<{}{}>", p.ref_type(id).name, if nothing { "?" } else { "" }),
+        Ty::Nothing => "Nothing".into(),
     }
 }
 
@@ -891,6 +903,10 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
         }
         ExprKind::Load(place @ Place::Item { .. }) => {
             writeln!(out, "{pad}Item {} : {types}", place_text(p, place)).unwrap();
+            indexes(p, place, depth + 1, out);
+        }
+        ExprKind::Load(place @ Place::Field { .. }) => {
+            writeln!(out, "{pad}Field {} : {types}", place_text(p, place)).unwrap();
             indexes(p, place, depth + 1, out);
         }
         ExprKind::Bound { upper, array, dim } => {
@@ -1007,6 +1023,23 @@ fn expr(p: &Program, e: &Expr, depth: usize, out: &mut String) {
             for e in items {
                 expr(p, e, depth + 1, out);
             }
+        }
+        ExprKind::Nothing => writeln!(out, "{pad}Nothing : {types}").unwrap(),
+        ExprKind::New { fields, .. } => {
+            writeln!(out, "{pad}New : {types}").unwrap();
+            for (f, v) in fields {
+                writeln!(out, "{pad}  {} =", field_name(p, e.ty, *f)).unwrap();
+                expr(p, v, depth + 2, out);
+            }
+        }
+        ExprKind::RefCompare { op, lhs, rhs } => {
+            writeln!(out, "{pad}RefCompare {op:?} : {types}").unwrap();
+            expr(p, lhs, depth + 1, out);
+            expr(p, rhs, depth + 1, out);
+        }
+        ExprKind::Record(from) => {
+            writeln!(out, "{pad}Record : {types}").unwrap();
+            expr(p, from, depth + 1, out);
         }
     }
 }

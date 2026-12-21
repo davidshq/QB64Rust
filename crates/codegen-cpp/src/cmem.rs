@@ -10,6 +10,9 @@ use crate::Emitter;
 use crate::names::c_type;
 use qb64rust_ir::{AddressWord, ArrayRef, Place, Storage, Ty, Var, numeric_types};
 
+/// What a place whose address the program takes by name is: never a place in a shared record.
+pub(crate) const IN_VARIABLE: &str = "a place of a variable, not of a shared record (`check::mem`)";
+
 impl Emitter<'_> {
     /// Whether the program has a variable in `dblock`: a scalar in conventional memory, or an array of strings
     /// there, whose elements' descriptors lie in it. A `_BIT` scalar of the main module then lies there too.
@@ -62,7 +65,9 @@ impl Emitter<'_> {
                 self.ty_size(t),
                 c_type(t)
             ),
-            qb64rust_ir::collection_types!() => unreachable!("a list or a map in conventional memory (`check`)"),
+            qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
+                unreachable!("a list or a map in conventional memory (`check`)")
+            }
         }
     }
 
@@ -108,7 +113,7 @@ impl Emitter<'_> {
     /// `VARPTR$` of a parameter, as the old compiler's, assumes its variable is in `dblock` even when the
     /// argument lies in an array outside it (`verification\v61_p10`; a QB64pe behaviour to review in `SOMEDAY.md`).
     pub(crate) fn cmem_address(&mut self, word: AddressWord, of: &Place) -> String {
-        let root = of.root();
+        let root = of.root().expect(IN_VARIABLE);
         let v = self.p.var(root);
         let n = self.name(root);
         // A parameter that is no array may point into an array, outside `dblock`: libqb's checks give the offset
@@ -155,6 +160,7 @@ impl Emitter<'_> {
                         format!("((unsigned short)(((uint8*){n})-&cmem[1280]))")
                     }
                     (Place::Item { .. }, _) => unreachable!("the address of a list's item (`check::mem`)"),
+                    (Place::Field { .. }, _) => unreachable!("{IN_VARIABLE}"),
                 };
                 format!("func_varptr_helper({t},{offset})")
             }
@@ -200,7 +206,7 @@ impl Emitter<'_> {
         if let Some(held) = self.held_bytes_of(std::ptr::from_ref(place).cast()) {
             return held;
         }
-        let root = place.root();
+        let root = place.root().expect(IN_VARIABLE);
         let v = self.p.var(root);
         let (ty, n) = (v.ty, self.name(root));
         let once = place.calls_procedure();
@@ -285,6 +291,7 @@ impl Emitter<'_> {
                 (e, c + self.member_offset(self.p.place_ty(base), *member))
             }
             Place::Item { .. } => unreachable!("the offset of a list's item (`check::mem`)"),
+            Place::Field { .. } => unreachable!("{IN_VARIABLE}"),
         }
     }
 
@@ -300,7 +307,7 @@ impl Emitter<'_> {
                 let flat = self.flat_index(*a, index);
                 self.element_at(*a, &flat)
             }
-            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
                 unreachable!("a string of a member (`validate`)")
             }
         }
@@ -316,7 +323,9 @@ fn varptr_type(t: Ty, pointer_bytes: u32) -> u8 {
     let kind = match t {
         Ty::Str | Ty::FixedStr(_) => return 3,
         Ty::User(_) => return 0,
-        qb64rust_ir::collection_types!() => unreachable!("`VARPTR$` of a list or a map (`check`)"),
+        qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
+            unreachable!("`VARPTR$` of a list or a map (`check`)")
+        }
         // The old compiler adds the width's low 6 bits (`sourcetyp AND 63`).
         Ty::Bit { width, .. } => 64 + (width & 63),
         Ty::F32 => 4,

@@ -19,8 +19,8 @@ using uint32 = uint32_t;
 static uint32 last_palette_color(const img_struct *im) { return im->text ? 255 : im->mask; }
 
 uint32 matchcol(int32 r, int32 g, int32 b) {
-    static int32 v, v2, n, n2, best, c;
-    static int32 *p;
+    int32 v, v2, n, n2, best, c;
+    int32 *p;
     p = (int32 *)write_page->pal;
     if (write_page->text)
         n2 = 16;
@@ -42,8 +42,8 @@ uint32 matchcol(int32 r, int32 g, int32 b) {
 }
 
 uint32 matchcol(int32 r, int32 g, int32 b, int32 i) {
-    static int32 v, v2, n, n2, best, c;
-    static int32 *p;
+    int32 v, v2, n, n2, best, c;
+    int32 *p;
     p = (int32 *)img[i].pal;
     if (img[i].text)
         n2 = 16;

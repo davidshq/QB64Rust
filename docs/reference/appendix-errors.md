@@ -71,6 +71,7 @@ QuickBASIC's numbers that only `ERROR n` raises, which `ON ERROR` traps as any o
 | 74 | Rename across disks | only `ERROR n` |
 | 75 | Path/File access error | the runtime |
 | 76 | Path not found | the runtime |
+| 91 | Object variable not set | the runtime |
 | 258 | Invalid handle | the runtime |
 | 300 | Memory region out of range | the runtime |
 | 301 | Invalid size | the runtime |

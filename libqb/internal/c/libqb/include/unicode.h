@@ -46,6 +46,10 @@ class Unicode {
     [[nodiscard]] size_t ConvertUTF8(const uint8_t *str, size_t len) {
         try {
             string = convUTF8.from_bytes(reinterpret_cast<const char *>(str), reinterpret_cast<const char *>(str + len));
+            // A character cut off at the end: libc++ throws, libstdc++ returns the characters before it. One result
+            // on every platform, libc++'s (DIVERGENCES-QB64PE.md D-107).
+            if (convUTF8.converted() != len)
+                string.clear();
         } catch (...) {
             string.clear();
         }

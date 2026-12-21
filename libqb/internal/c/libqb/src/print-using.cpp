@@ -33,18 +33,18 @@ int32 print_using(qbs *f, int32 s2, qbs *dest, qbs *pu_str) {
     if (is_error_pending())
         return 0;
 
-    static int32 x, z, z2, z3, z4, ii;
+    int32 x, z, z2, z3, z4, ii;
     // x  - current format string read position
     // z - used as a temp variable for various calculations and loops
     // z2  - used for various calculations involving exponent digits
     // z3 - used as a temp variable for various calculations and loops
     // z4 - number of 0s between . and digits after point
     // ii  - used as a counter for writing the output
-    static uint8 c;
-    static int32 stage, len, chrsleft, type, s;
-    static int32 leading_plus, dollar_sign, asterisk_spaces, digits_before_point, commas;
-    static int32 decimal_point, digits_after_point, trailing_plus, exponent_digits, trailing_minus;
-    static int32 cant_fit, extra_sign_space, rounded, digits_and_commas_before_point, leading_zero;
+    uint8 c;
+    int32 stage, len, chrsleft, type, s;
+    int32 leading_plus, dollar_sign, asterisk_spaces, digits_before_point, commas;
+    int32 decimal_point, digits_after_point, trailing_plus, exponent_digits, trailing_minus;
+    int32 cant_fit, extra_sign_space, rounded, digits_and_commas_before_point, leading_zero;
     static qbs *qbs1 = NULL;
 
     if (qbs1 == NULL)
@@ -305,9 +305,10 @@ numeric_spacer:
         }
     }
 
-    static int32 buf_size; // buf_size is an estimation of size required
-    static uint8 *cp, *buf = NULL;
-    static int32 count;
+    int32 buf_size; // buf_size is an estimation of size required
+    uint8 *cp;
+    static uint8 *buf = NULL; // freed by the next call
+    int32 count;
     if (buf)
         free(buf);
     buf_size = 256; // 256 bytes to account for calc overflow (such as exponent digits)
@@ -551,7 +552,7 @@ numeric_spacer:
 
 invalid_numeric_format:
     // string format
-    static int32 string_size;
+    int32 string_size;
 
     x = s;
     if (x < len) {
@@ -657,9 +658,9 @@ int32 print_using_uinteger64(qbs *format, uint64 value, int32 start, qbs *output
 int32 print_using_single(qbs *format, float value, int32 start, qbs *output) {
     if (is_error_pending())
         return 0;
-    static int32 i, len, neg_exp;
-    static uint8 c;
-    static int64 exp;
+    int32 i, len, neg_exp;
+    uint8 c;
+    int64 exp;
     len = sprintf((char *)&pu_buf, "% .255E", value); // 256 character limit ([1].[255])
     pu_dp = 0;
     pu_ndig = 0;
@@ -739,9 +740,9 @@ getdigits3:
 int32 print_using_double(qbs *format, double value, int32 start, qbs *output) {
     if (is_error_pending())
         return 0;
-    static int32 i, len, neg_exp;
-    static uint8 c;
-    static int64 exp;
+    int32 i, len, neg_exp;
+    uint8 c;
+    int64 exp;
     len = sprintf((char *)&pu_buf, "% .255E", value); // 256 character limit ([1].[255])
     pu_dp = 0;
     pu_ndig = 0;
@@ -825,9 +826,9 @@ getdigits3:
 int32 print_using_float(qbs *format, long double value, int32 start, qbs *output) {
     if (is_error_pending())
         return 0;
-    static int32 i, len, neg_exp;
-    static uint8 c;
-    static int64 exp;
+    int32 i, len, neg_exp;
+    uint8 c;
+    int64 exp;
 #ifdef QB64_MINGW
     len = __mingw_sprintf((char *)&pu_buf, "% .255Lf", value); // 256 character limit ([1].[255])
 #else

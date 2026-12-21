@@ -25,7 +25,7 @@ tests of the named crate, folder, suite, list or program, with one syntax for ev
 - **THEN** only that crate's tests run
 
 ### Requirement: The merge into main
-`check merge` SHALL run, without the pass cache, every step of `check full` but the pass lists that its whole
+`check merge` SHALL run, with the pass cache, every step of `check full` but the pass lists that its whole
 suites stand for, and the steps of the merge: the known lists and the old wording table regenerated before the
 build, the wording held to its recordings, the corpus, compile and verification suites run whole with their
 coverage records written, each pass list held to its whole suite's results, the built-ins' list held to the
@@ -39,7 +39,13 @@ uncommitted changes under `crates/`, `libqb/` or `tests/`.
 #### Scenario: The coverage records are of the merge
 - **WHEN** `check merge` passes
 - **THEN** `target/coverage/merge` holds the records of the three whole suites of that commit, which `check
-  quick`'s libqb narrowing reads
+  quick`'s libqb narrowing reads, the records of the programs served from the pass cache included
+
+#### Scenario: A change that leaves most programs' C++ as it was
+- **WHEN** `check merge` passed, a fix under `crates/` changes the C++ of 3 programs of the verification suite, and
+  `check merge` runs at the fix's commit
+- **THEN** the whole verification suite is planned, those 3 programs and the `.external` ones are built and run,
+  and the others are reported as passed before
 
 #### Scenario: The exact copy
 - **WHEN** `check --force` runs the Linux sync, or `check merge` runs it in a tree with no passed sync of an earlier
@@ -60,7 +66,8 @@ uncommitted changes under `crates/`, `libqb/` or `tests/`.
 Each step SHALL record, with its result, a fingerprint of every input the step reads: the compiler binary, libqb's
 sources and edits, the toolchain, the runner, the lists and the files of the suite. The result SHALL stand while
 every input's fingerprint matches, whatever commit, branch or working-tree state the repository is in. A failed
-result SHALL never stand for a later run. `check --force` SHALL run every step again.
+result SHALL never stand for a later run. `check --force` SHALL run every step again, and every program of a step
+that uses the pass cache, on Windows and on Linux.
 
 #### Scenario: A commit changes nothing
 - **WHEN** every step of `check quick` passed, then the user commits, and `check quick` runs again
@@ -74,6 +81,10 @@ result SHALL never stand for a later run. `check --force` SHALL run every step a
 #### Scenario: A failure never stands
 - **WHEN** a step failed and `check quick` runs again with nothing changed
 - **THEN** the step runs again
+
+#### Scenario: A forced run on Linux
+- **WHEN** the Linux slice passed with the pass cache and `check full --force` runs with nothing changed
+- **THEN** every program of the Linux slice is built and run
 
 ### Requirement: Programs that cannot be cached
 A program whose result depends on the clock, a device, the network, sound or the desktop SHALL be marked so, and
@@ -326,3 +337,102 @@ the reason in one line, and SHALL NOT fail the run. In a `merge` run it SHALL fa
 #### Scenario: A merge without the SDK
 - **WHEN** `just merge` runs and the SDK is not found
 - **THEN** `wasm-slice` fails with the reason
+
+### Requirement: The date of the last uncached run
+`check` SHALL record, for each whole suite, when it last ran every program to the end, with failures or without.
+`check merge`, and `check status` in a tree where a merge ran, SHALL print the oldest of those dates for the tree. When a whole suite has none, or its date is more than
+30 days old, the line SHALL say that an uncached run is due and name the command. It SHALL NOT refuse a run or
+change what is planned.
+
+#### Scenario: An uncached run is due
+- **WHEN** `check merge` starts and `linux-verification` last ran every program 34 days ago
+- **THEN** a line gives that date, says an uncached run is due and names `just merge --force`, and the merge goes on
+
+#### Scenario: A merge that used the cache
+- **WHEN** `check merge` passes and served programs from the pass cache
+- **THEN** the dates are as they were before it
+
+#### Scenario: A forced merge with a failure
+- **WHEN** `check merge --force` runs every program of `corpus-whole` and one fails
+- **THEN** the step fails, its date is the start of that run, and the next merge runs the failed program again
+
+### Requirement: A word when the runner changed and its pass version did not
+`check` SHALL record, with the date of a whole suite's last uncached run, the hash of `run_legacy_tests.py` and
+the value of its `RUNNER_PASS_VERSION`. When the file differs from the one recorded and the version is the same,
+the line of the last uncached run SHALL say so, and say to raise the version if the change alters how a program is
+built, run or judged. It SHALL say nothing when the version was raised. It SHALL NOT refuse a run or change what
+is planned.
+
+#### Scenario: The runner was edited after the uncached run
+- **WHEN** `check merge` starts, and `run_legacy_tests.py` changed since `corpus-whole` last ran every program,
+  with `RUNNER_PASS_VERSION` as it was
+- **THEN** the line names the runner and the version, and the merge goes on with the pass cache
+
+#### Scenario: The version was raised
+- **WHEN** `check merge` starts after `RUNNER_PASS_VERSION` was raised
+- **THEN** the line says nothing of the runner, since no pass the old runner gave is served
+
+### Requirement: The sanitizer step
+The full layer SHALL have a step `sanitize` that runs, in the suites VM, every verification program whose
+`.divergences` sidecar names D-085, the programs that run with a language extension on, each built with
+`qb64rust --sanitize address`. The runner SHALL select them with `--divergence D-085`, so a new such program
+joins the step with no list to edit. A program SHALL give its expected output, and the step SHALL fail when
+AddressSanitizer reports anything, also for a program whose output was as expected. Each report SHALL be kept
+as a file `sanitizer.<process>` in the step's results folder, and the step's log SHALL name each with its
+error and hold its whole text, since the VM's copy of the file stays there. The step SHALL not use the pass
+cache, and its results SHALL not stand for a run of a pass list.
+
+#### Scenario: A list item is used after it was freed
+- **WHEN** the code generator writes C++ that reads a list item's memory after the list freed it, and a
+  program of the step runs that statement
+- **THEN** the step fails, and its log names the report file and `heap-use-after-free`
+
+#### Scenario: A new extension program
+- **WHEN** a verification program with a `$EXTENSIONS` line and its D-085 sidecar is added
+- **THEN** the next run of `sanitize` builds and runs it with no other edit
+
+### Requirement: A need that only orders steps
+A step MAY name a need that only orders it: it SHALL run after that need, and SHALL not run when the need failed,
+but the need's fingerprint SHALL NOT be part of its own. The Linux sync SHALL be such a need of every Linux step.
+A test SHALL hold each input of a Linux step to be an input of the sync, so that a changed file is copied before
+the step reads it.
+
+#### Scenario: A known list for Linux changed
+- **WHEN** a merge's only failure was `linux-verification`, and the fix changes
+  `tests/verification/known.linux.list` alone
+- **THEN** the next `check merge` runs the sync, re-judges `linux-verification`, and `linux-corpus` and
+  `linux-upstream` stand
+
+#### Scenario: A file the sync does not name
+- **WHEN** a file outside the sync's inputs is added to the inputs of `linux-tier1`
+- **THEN** a test of `check` fails, naming the step and the file
+
+### Requirement: A snapshot runs only the tests that read it
+A change of a snapshot of the Rust tests SHALL NOT plan a step that runs only ignored tests. A test SHALL fail
+when a snapshot's `source:` line is missing, or names a test file that holds an ignored test.
+
+#### Scenario: A snapshot of the front end's tests
+- **WHEN** only `crates/driver/tests/it/snapshots/strings_in_if_errors.check-fail.snap` changed after a merge passed
+- **THEN** the next `check merge` runs `nextest`, and `cli` and `format-rewrites` stand
+
+#### Scenario: A snapshot in a file with ignored tests
+- **WHEN** a snapshot is added whose `source:` line names `crates/driver/tests/it/cli.rs`
+- **THEN** a test of `check` fails and names the snapshot
+
+### Requirement: A failed test of the CLI step runs once more
+When the step `cli` fails with at most three failed tests named in its log, `check` SHALL run those tests
+once more, in the same place. The step SHALL pass when they pass, and its record and report line SHALL name
+them. It SHALL fail when one fails again, when more than three failed, or when its log names no failed test.
+
+#### Scenario: A debugger test that failed under load
+- **WHEN** `cli` fails in a merge on `cli::collection_program_other_builds` alone, and that test passes when
+  run again
+- **THEN** the step passes, and its report line names `cli::collection_program_other_builds` as run again
+
+#### Scenario: A test that fails twice
+- **WHEN** a failed test of `cli` fails again when run once more
+- **THEN** the step fails
+
+#### Scenario: Many failures
+- **WHEN** `cli` fails with four failed tests
+- **THEN** nothing runs again and the step fails

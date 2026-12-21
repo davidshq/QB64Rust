@@ -71,7 +71,7 @@ onto the browser well:
   `SUB _GL` is not available on the web (§5.5). Every other wait is on a worker.
 - The page also lists what threads cannot do: no POSIX signals and no `fork()`. libqb installs `SIGFPE` and
   `SIGSEGV` handlers in `QBMAIN` (`studies\03` §1.2). The division handler is only a backstop, because
-  `qb_safe_idiv` raises the error itself (`studies\03` §9.2 item 11). On the web the handlers are left out.
+  `qb_safe_idiv` raises the error itself (`studies\03-runtime-library-qb64pe.md` §9.2 item 11). On the web the handlers are left out.
 
 The cost is hosting: threads need two HTTP headers (§6.2).
 

@@ -214,6 +214,8 @@ static const char *error_code_to_text(int32_t errorcode) {
         case 74: return "Rename across disks";
         case 75: return "Path/File access error";
         case 76: return "Path not found";
+        // QB64Rust: a shared record's field through NOTHING (DIVERGENCES-QB64PE.md D-106)
+        case 91: return "Object variable not set";
         case 258: return "Invalid handle";
         case 300: return "Memory region out of range";
         case 301: return "Invalid size";
@@ -391,7 +393,7 @@ void fix_error() {
         prevent_handling = 1;
     if (!error_goto_line || error_handling || prevent_handling) {
         // strip path from binary name
-        static int32_t i;
+        int32_t i;
         static qbs *binary_name = NULL;
         if (!binary_name)
             binary_name = qbs_new(0, 0);

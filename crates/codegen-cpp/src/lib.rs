@@ -48,6 +48,7 @@ mod owner;
 mod place;
 mod procs;
 mod quickbasic_args;
+mod refs;
 mod stmt;
 mod text;
 mod trace;
@@ -198,6 +199,9 @@ fn emit_all(
         pass_decls: Vec::new(),
         pass_frees: Vec::new(),
         item_backs: Vec::new(),
+        ref_temps: false,
+        ref_colls: Vec::new(),
+        keep: false,
         held_exprs: HashMap::new(),
         held_places: HashMap::new(),
         held_bytes: HashMap::new(),
@@ -262,8 +266,8 @@ fn emit_all(
             } else if let t @ qb64rust_ir::collection_types!() = v.ty {
                 collections::call(t, "free", n)
             } else {
-                // The strings and dynamic member arrays a variable of a user type holds.
-                if let qb64rust_ir::Ty::User(_) = v.ty {
+                // The strings and dynamic member arrays a variable of a user type holds; a reference's count.
+                if let qb64rust_ir::Ty::User(_) | qb64rust_ir::ref_types!() = v.ty {
                     e.free_value(v.ty, &format!("(char*){n}"))
                 } else {
                     String::new()
@@ -457,6 +461,14 @@ struct Emitter<'a> {
     /// What stores the items passed to the call being written back after it (design D8 of `lists-and-maps`):
     /// [`Emitter::args`] gathers them from [`Emitter::arg`].
     item_backs: Vec<String>,
+    /// Whether the operation being written holds references until it ends ([`Emitter::ref_temp`], `refs.rs`).
+    ref_temps: bool,
+    /// The lists and maps of references that the operation being written holds ([`Emitter::coll_pass`]), each as what
+    /// frees it: their records are let go as the operation ends, as those of [`Emitter::ref_temps`] are.
+    ref_colls: Vec<String>,
+    /// Whether a shared record a place lies in is kept while the place is used ([`Emitter::keeping`]): the place is
+    /// passed to a procedure, or held while one runs.
+    keep: bool,
     /// The parts of the group being written that are held in a `seqN` temporary, by their address in the IR
     /// (`order.rs`): an expression's temporary, which [`Emitter::value`] gives for it, and a place's position, which
     /// `load_place`, `place_ref` and `bytes_of` start from.

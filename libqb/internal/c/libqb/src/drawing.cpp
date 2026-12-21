@@ -41,9 +41,9 @@ void pset_and_clip(int32 x, int32 y, uint32 col) {
 
     if ((x >= write_page->view_x1) && (x <= write_page->view_x2) && (y >= write_page->view_y1) && (y <= write_page->view_y2)) {
 
-        static uint8 *cp;
-        static uint32 *o32;
-        static uint32 destcol;
+        uint8 *cp;
+        uint32 *o32;
+        uint32 destcol;
         if (write_page->bytes_per_pixel == 1) {
             write_page->offset[y * write_page->width + x] = col & write_page->mask;
             return;
@@ -85,10 +85,10 @@ void pset_and_clip(int32 x, int32 y, uint32 col) {
 }
 
 void qb32_boxfill(float x1f, float y1f, float x2f, float y2f, uint32 col) {
-    static int32 x1, y1, x2, y2, i, width, img_width, x, y, d_width, a, a2, v1, v2, v3;
-    static uint8 *p, *cp, *cp2, *cp3;
-    static uint32 *lp, *lp_last, *lp_first;
-    static uint32 *doff32, destcol;
+    int32 x1, y1, x2, y2, i, width, img_width, x, y, d_width, a, a2;
+    uint8 *p, *cp, *cp2, *cp3;
+    uint32 *lp, *lp_last, *lp_first;
+    uint32 *doff32, destcol;
 
     // resolve coordinates
     if (write_page->clipping_or_scaling) {
@@ -242,10 +242,10 @@ void fast_boxfill(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col) {
     // actual coordinates passed
     // left->right, top->bottom order
     // on-screen
-    static int32 i, width, img_width, x, y, d_width, a, a2, v1, v2, v3;
-    static uint8 *p, *cp, *cp2, *cp3;
-    static uint32 *lp, *lp_last, *lp_first;
-    static uint32 *doff32, destcol;
+    int32 i, width, img_width, x, y, d_width, a, a2;
+    uint8 *p, *cp, *cp2, *cp3;
+    uint32 *lp, *lp_last, *lp_first;
+    uint32 *doff32, destcol;
 
     if (write_page->bytes_per_pixel == 1) {
         col &= write_page->mask;
@@ -340,8 +340,9 @@ void fast_boxfill(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col) {
 // ii. all references to style & lineclip_skippixels commented
 // iii. declaration of x1,y1,x2,y2,x1f,y1f changed, some declarations removed
 void fast_line(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col) {
-    static int32 l, l2, mi;
-    static float m, x1f, y1f;
+    // m and mi are set for a line of two or more pixels; one pixel adds them once after drawing, unused.
+    int32 l, l2, mi = 0;
+    float m = 0, x1f, y1f;
 
     lineclip(x1, y1, x2, y2, write_page->view_x1, write_page->view_y1, write_page->view_x2, write_page->view_y2);
 
@@ -400,8 +401,8 @@ void fast_line(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col) {
 }
 
 void qb32_line(float x1f, float y1f, float x2f, float y2f, uint32 col, uint32 style) {
-    static int32 x1, y1, x2, y2, l, l2, mi;
-    static float m;
+    int32 x1, y1, x2, y2, l, l2, mi = 0; // as in fast_line
+    float m = 0;
 
     // resolve coordinates
     if (write_page->clipping_or_scaling) {
@@ -573,15 +574,15 @@ void sub_paint32(float x, float y, uint32 fillcol, uint32 bordercol, int32 passe
     static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
     static uint8 *b_t = (uint8 *)malloc(65536);
     static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    static int32 ix, iy, i, t, x2, y2;
-    static uint32 offset;
-    static uint8 *cp;
-    static uint16 *sp;
+    int32 ix, iy, i, t, x2, y2;
+    uint32 offset;
+    uint8 *cp;
+    uint16 *sp;
     // overrides
     static int32 done_size = 640 * 480;
-    static uint32 *qbg_active_page_offset;                                      // override
-    static int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
-    static uint32 *doff32, destcol;
+    uint32 *qbg_active_page_offset;                                      // override
+    int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
+    uint32 *doff32, destcol;
 
     if ((passed & 2) == 0)
         fillcol = write_page->color;
@@ -864,14 +865,14 @@ void sub_paint32x(float x, float y, uint32 fillcol, uint32 bordercol, int32 pass
     static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
     static uint8 *b_t = (uint8 *)malloc(65536);
     static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    static int32 ix, iy, i, t, x2, y2;
-    static uint32 offset;
-    static uint8 *cp;
-    static uint16 *sp;
+    int32 ix, iy, i, t, x2, y2;
+    uint32 offset;
+    uint8 *cp;
+    uint16 *sp;
     // overrides
     static int32 done_size = 640 * 480;
-    static uint32 *qbg_active_page_offset;                                      // override
-    static int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
+    uint32 *qbg_active_page_offset;                                      // override
+    int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
 
     if ((passed & 2) == 0)
         fillcol = write_page->color;
@@ -1073,14 +1074,14 @@ void sub_paint(float x, float y, uint32 fillcol, uint32 bordercol, qbs *backgrou
     static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
     static uint8 *b_t = (uint8 *)malloc(65536);
     static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    static int32 ix, iy, i, t, x2, y2;
-    static uint32 offset;
-    static uint8 *cp;
-    static uint16 *sp;
+    int32 ix, iy, i, t, x2, y2;
+    uint32 offset;
+    uint8 *cp;
+    uint16 *sp;
     // overrides
     static int32 done_size = 640 * 480;
-    static uint8 *qbg_active_page_offset;                                       // override
-    static int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
+    uint8 *qbg_active_page_offset;                                       // override
+    int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
 
     if ((passed & 2) == 0)
         fillcol = write_page->color;
@@ -1320,10 +1321,10 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
     static uint8 *b_t = (uint8 *)malloc(65536);
     static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    static int32 ix, iy, i, t, x2, y2;
-    static uint32 offset;
-    static uint8 *cp;
-    static uint16 *sp;
+    int32 ix, iy, i, t, x2, y2;
+    uint32 offset;
+    uint8 *cp;
+    uint16 *sp;
     static int32 done_size = 640 * 480;
 
     if (qbg_text_only) {
@@ -1344,7 +1345,7 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     // tile[8][64], so a tile of more than 64 rows overlapped the next column, and in modes 2 and 7 to 12 wrote past it.
     static uint8 *tile = NULL;
     static int64_t tile_size = 0;
-    static int32 sx, sy;
+    int32 sx, sy;
     void (*getptsize)(const qbs *pt, int32 *sx, int32 *sy) = getptsize_4bpp;
     uint32 (*getptcol)(const qbs *pt, int32 x, int32 y) = getptcol_4bpp;
 
@@ -1528,23 +1529,23 @@ void sub_circle(double x, double y, double r, uint32 col, double start, double e
 
     // data
     static double pi = 3.1415926535897932, pi2 = 6.2831853071795865;
-    static int32 line_to_start, line_from_end;
-    static int32 ix, iy; // integer screen co-ordinates of circle's centre
-    static double xspan, yspan;
-    static double c; // circumference
-    static double px, py;
-    static double sinb, cosb; // second angle used in double-angle-formula
-    static int32 pixels;
-    static double tmp;
-    static int32 tmpi;
-    static int32 i;
-    static int32 exclusive;
-    static double arc1, arc2, arc3, arc4, arcinc;
-    static double px2, py2;
-    static int32 x2, y2;
-    static int32 x3, y3;
-    static int32 lastplotted_x2, lastplotted_y2;
-    static int32 lastchecked_x2, lastchecked_y2;
+    int32 line_to_start, line_from_end;
+    int32 ix, iy; // integer screen co-ordinates of circle's centre
+    double xspan, yspan;
+    double c; // circumference
+    double px, py;
+    double sinb, cosb; // second angle used in double-angle-formula
+    int32 pixels;
+    double tmp;
+    int32 tmpi;
+    int32 i;
+    int32 exclusive;
+    double arc1, arc2, arc3, arc4, arcinc;
+    double px2;
+    int32 x2, y2;
+    // The first point (i == 0) is plotted, which sets the four before any is compared.
+    int32 lastplotted_x2, lastplotted_y2 = 0;
+    int32 lastchecked_x2, lastchecked_y2 = 0;
 
     if (write_page->text) {
         error(5);
@@ -1786,7 +1787,7 @@ uint32 point(int32 x, int32 y) { // does not clip!
 }
 
 double func_point(float x, float y, int32 passed) {
-    static int32 x2, y2, i;
+    int32 x2, y2, i;
 
     if (!passed) {
         if (write_page->text) {
@@ -1854,7 +1855,7 @@ double func_point(float x, float y, int32 passed) {
 void sub_pset(float x, float y, uint32 col, int32 passed) {
     if (is_error_pending())
         return;
-    static int32 x2, y2;
+    int32 x2, y2;
     if (!write_page->compatible_mode) {
         error(5);
         return;

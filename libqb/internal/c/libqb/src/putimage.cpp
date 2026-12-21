@@ -42,17 +42,17 @@ void sub__putimage(double f_dx1, double f_dy1, double f_dx2, double f_dy2, int32
         2?     1              4?       8                                 512      128
     */
 
-    static int32 w, h, sskip, dskip, x, y, xx, yy, z, x2, y2, dbpp, sbpp;
-    static img_struct *s, *d;
-    static uint32 *soff32, *doff32, col, clearcol, destcol;
-    static uint8 *soff, *doff;
-    static uint8 *cp;
-    static int32 xdir, ydir, no_stretch, no_clip, no_reverse, flip, mirror;
-    static double mx, my, fx, fy, fsx1, fsy1, fsx2, fsy2, dv, dv2;
-    static int32 sx1, sy1, sx2, sy2, dx1, dy1, dx2, dy2;
-    static int32 sw, sh, dw, dh;
-    static uint32 *pal;
-    static uint32 *ulp;
+    int32 w, h, sskip, dskip, x, y, xx, yy, dbpp, sbpp;
+    img_struct *s, *d;
+    uint32 *soff32, *doff32, col, clearcol, destcol;
+    uint8 *soff, *doff;
+    uint8 *cp;
+    int32 xdir, no_stretch, no_clip, no_reverse, flip, mirror;
+    double mx, my, fx, fy, fsx1, fsy1, fsx2, fsy2;
+    int32 sx1, sy1, sx2, sy2, dx1, dy1, dx2, dy2;
+    int32 sw, sh, dw, dh;
+    uint32 *pal;
+    uint32 *ulp;
 
     no_stretch = 0;
     no_clip = 0;
@@ -60,7 +60,7 @@ void sub__putimage(double f_dx1, double f_dy1, double f_dx2, double f_dy2, int32
     flip = 0;
     mirror = 0;
 
-    static int32 use_hardware;
+    int32 use_hardware;
     static img_struct s_emu, d_emu; // used to emulate a source/dest image for calculation purposes
     use_hardware = 0;
 

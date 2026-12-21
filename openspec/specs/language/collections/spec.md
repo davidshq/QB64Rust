@@ -346,8 +346,9 @@ index outside its range SHALL raise error 9 and change nothing.
 ### Requirement: Asking a list
 `list.Count` SHALL give the number of items as a `LONG`. `list.Find(value)` SHALL give the index of the
 first item equal to the value, or -1. `list.Has(value)` SHALL give -1 when an item is equal to it, else 0.
-Two items SHALL be equal when `=` says so for their type. `Find` and `Has` SHALL be compile errors on a
-list whose items are records, lists or maps.
+Two items SHALL be equal when `=` says so for their type, so two shared records (spec
+`language/shared-records`) SHALL be equal when they are the same record. `Find` and `Has` SHALL be compile
+errors on a list whose items are records of a plain `TYPE`, lists or maps.
 
 #### Scenario: Find and Has
 - **WHEN** a list holds `"a"`, `"b"`, `"a"` and a program holds
@@ -361,6 +362,16 @@ list whose items are records, lists or maps.
 #### Scenario: A list of records
 - **WHEN** `people` is a `LIST OF Person` and a line is `PRINT people.Has(p)`
 - **THEN** the compile fails at `Has` with an error that says records cannot be compared
+
+#### Scenario: A list of shared records
+- **WHEN** `armies` is a `LIST OF Army` holding `lee` and not `grant`, and a line is
+  `PRINT armies.Find(lee); armies.Has(grant)`
+- **THEN** it prints ` 0  0`
+
+#### Scenario: Equal fields are not the same record
+- **WHEN** `armies` holds one army named `"Lee"`, and a program makes another with
+  `NEW Army(name = "Lee", …)` into `twin` and holds `PRINT armies.Has(twin)`
+- **THEN** it prints ` 0`
 
 ### Requirement: Sorting a list
 `list.Sort` SHALL order the items from smallest to largest: numbers by value, strings as `<` compares
@@ -501,7 +512,19 @@ that dotted name is looked up, as a record variable's member is.
 An item SHALL be usable as the place it holds: a record item's members, a list or map item's own items and
 operations, and a member that is a list or a map. An assignment through such a path SHALL change the item
 in the list or map, not a copy. A path SHALL be checked from left to right, and an index or key that is
-not there SHALL raise error 9.
+not there SHALL raise error 9. When a FUNCTION in an index, a key or an assigned value changes the lists or
+maps on the way, the item SHALL be found in them as they are after it. A string read from an item SHALL
+keep its text when a FUNCTION later in the statement, or the procedure it is passed to, removes the item.
+
+#### Scenario: A FUNCTION removes an item that the statement still uses
+- **WHEN** `names` holds `"Ann"`, `Wipe$` runs `names.Clear` and gives `"!"`, and a line is
+  `PRINT names[0] + Wipe$`
+- **THEN** it prints `Ann!`
+
+#### Scenario: A FUNCTION in an index replaces the list
+- **WHEN** `grid[0]` is `[1]`, `Renew(0)` replaces `grid` by one whose first row is `[2]` and gives 0, and a
+  line is `PRINT grid[0][Renew(0)]`
+- **THEN** it prints ` 2`
 
 #### Scenario: A member of a record item
 - **WHEN** `people` holds one `Person`, and a program holds `people[0].age = 40` and `PRINT people[0].age`
@@ -530,7 +553,9 @@ not there SHALL raise error 9.
 An item passed to a parameter of a SUB or FUNCTION of the program SHALL be copied into a temporary value,
 which the procedure gets by reference, and copied back into the same index or key when the call returns.
 When that index or key is no longer there, the copy back SHALL raise error 9. An item in parentheses SHALL
-be passed as a copy and not copied back.
+be passed as a copy and not copied back. A whole member array of an item passed to an array parameter
+(`people[0].scores()`) SHALL be passed the same way: the procedure gets a copy of its elements, and of the
+bounds of a `_DYNAMIC` member array, which is copied back when the call returns.
 
 #### Scenario: The SUB changes an item
 - **WHEN** `SUB Older (p AS Person)` holds `p.age = p.age + 1`, `people[0].age` is 40, and a program holds
@@ -545,6 +570,12 @@ be passed as a copy and not copied back.
 - **WHEN** `nums` is a shared list of one item, `SUB Drop (n AS LONG)` holds `nums.Clear`, and a program
   holds `Drop nums[0]`
 - **THEN** error 9 is raised at the line of the call
+
+#### Scenario: A member array of an item, while the list grows
+- **WHEN** `people[0].scores(1)` is 20, `SUB Cells (a() AS LONG, n AS LONG)` holds `a(1) = a(1) + n`, the
+  FUNCTION `Grow` adds 100 items to `people` and returns its argument, and a program holds
+  `Cells people[0].scores(), Grow(1)` and `PRINT people[0].scores(1)`
+- **THEN** it prints ` 21`
 
 ### Requirement: FOR EACH over a list or a map
 `FOR EACH variable IN place` SHALL run its body once for each item of a list in index order, or once for
@@ -638,7 +669,7 @@ elements it keeps with their items. A whole-array assignment SHALL copy each ele
 ### Requirement: What a list or a map is refused for
 A list or a map as a whole SHALL be a compile error in arithmetic, in a comparison, in `PRINT`, `WRITE`,
 `INPUT`, `READ`, `GET` and `PUT`, as a `CONST`, in `COMMON`, in `_MEM`, `VARPTR` and `LEN`, and as an
-argument of a built-in. The error SHALL name the type. `SWAP` of two variables of the same list or map
+argument of a built-in. So SHALL `_ARRAYCOPY` of an array of them. The error SHALL name the type. `SWAP` of two variables of the same list or map
 type SHALL be accepted.
 
 #### Scenario: PRINT of a list

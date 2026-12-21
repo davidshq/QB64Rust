@@ -99,6 +99,30 @@ fn a_code_page_437_file_in_a_utf8_project() {
     );
 }
 
+/// Spec `compiler/pipeline`, "A file saved in a binary form": in a UTF-8 project, and in the edition `next`, a
+/// binary file still gets its one error, not also one for its bytes that are not UTF-8.
+#[test]
+fn a_binary_file_in_a_utf8_project() {
+    let d = tempfile::tempdir().unwrap();
+    write(&d.path().join("qb64rust.toml"), b"[project]\nencoding = \"utf-8\"\n");
+    write(
+        &d.path().join("old.bas"),
+        &[0xFC, 0, 1, 0, 12, 0, 0x81, 0, 200, 201, 0, 0, b'A', 10],
+    );
+    write(&d.path().join("main.bas"), b"$CONSOLE:ONLY\n'$INCLUDE:'old.bas'\n");
+    for line in [
+        &["--dump", "ir", "main.bas"][..],
+        &["--dump", "ir", "old.bas"],
+        &["--no-settings", "--edition", "next", "--dump", "ir", "old.bas"],
+    ] {
+        let o = qb64rust(d.path(), line);
+        let out = stdout(&o);
+        assert_eq!(o.status.code(), Some(1), "{line:?}: {out}");
+        assert!(out.contains("QuickBASIC 4.5's binary format"), "{line:?}: {out}");
+        assert!(!out.contains("not UTF-8") && out.contains("1 error"), "{line:?}: {out}");
+    }
+}
+
 /// "A bad value": the compile fails at the key's line, naming both values.
 #[test]
 fn a_bad_encoding_value() {

@@ -103,7 +103,7 @@ DATA "#*......#...#*#"
 DATA "###############"
 
 ' Plays one maze. Gives true when the player leaves by the door, and false when they give up with Esc.
-FUNCTION PlayMaze
+FUNCTION PlayMaze%
     DIM k AS STRING
     DO
         DrawMaze
@@ -252,7 +252,7 @@ FUNCTION WaitForKey$
 END FUNCTION
 
 ' True when the player may walk onto the tile at row r, column c: not a wall, and not the door while it is shut.
-FUNCTION CanWalk (r AS INTEGER, c AS INTEGER)
+FUNCTION CanWalk% (r AS INTEGER, c AS INTEGER)
     SELECT CASE tile(r, c)
         CASE "#"
             CanWalk = 0

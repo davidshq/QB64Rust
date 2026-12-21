@@ -216,13 +216,9 @@ def full_run(suite: str) -> tuple[dict | None, str]:
         return None, f"{path.name} is not of the release build at target/release/qb64rust.exe"
     if run.get("runner_sha256") != rlt.file_sha256(Path(rlt.__file__).resolve()):
         return None, f"{path.name} is of another version of the runner"
-    if (
-        run.get("selection")
-        or run.get("no_fold")
-        or run.get("pass_cache")
-        or run.get("record")
-        or run.get("cpp_opt")
-    ):
+    # A run with the pass cache is one: a program it served passed with the same build inputs and expected files
+    # (OpenSpec change merge-pass-cache, design D4).
+    if run.get("selection") or run.get("no_fold") or run.get("record") or run.get("cpp_opt"):
         return None, f"{path.name} is not a plain full run"
     return data, ""
 
@@ -243,10 +239,15 @@ def results_block(suite: str, root: Path, pass_list: Path) -> tuple[list[str] | 
     day = time.strftime("%Y-%m-%d", time.localtime(run["ended"]))
     minutes = (run["ended"] - run["started"]) / 60
     known, failed = summary["KFAIL"], summary["FAIL"]
+    served = sum(1 for r in data.get("results", []) if r.get("detail") == rlt.PASSED_BEFORE)
+    # A refreshed run (`check --force`) ran every program, as a run without the cache does.
+    cached = run.get("pass_cache") and not run.get("pass_cache_refresh")
+    cache = f", pass cache ({served} not run, passed before)" if cached else ""
     lines = [
         (
             f"Last full run: {day}, compiler build `{run['compiler_sha256'][:12]}`, folding on, "
-            f"`--jobs {run['jobs']}`{', build cache' if run['build_cache'] else ''}, {minutes:.0f} min. "
+            f"`--jobs {run['jobs']}`{', build cache' if run['build_cache'] else ''}{cache}, "
+            f"{minutes:.0f} min. "
             f"Of {total} programs: **{summary['PASS']} pass**, {failed} "
             f"{'does' if failed == 1 else 'do'} not (a wrong result, "
             "or rejected or with only marked errors where the old compiler accepts the program), "

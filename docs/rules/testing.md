@@ -6,7 +6,12 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
    before handing over files to stage, and say what ran, what stood and why. `just full` runs in a worktree of the
    commit, and `just merge` there before a merge into `main`; Claude starts both, after saying how long the
    run will take (user, 2026-12-06). `just merge` needs no `just full` before it: it runs every step of `full`
-   again, so the commit a merge tests gets `merge` alone (user, 2026-12-09). Read a run's output from its log;
+   again, so the commit a merge tests gets `merge` alone (user, 2026-12-09). A merge uses the pass cache,
+   so it builds and runs only the programs a change can affect. The uncached run, `just merge --force`, is
+   due when `check` says so: a whole suite with none, or its last one more than 30 days old. Claude then
+   proposes it for after the release, at a time the user does not need the machine. When no whole suite has
+   a date, no uncached run is on record, and the merge itself is run with `--force` (OpenSpec change
+   `merge-pass-cache`). Read a run's output from its log;
    never start a run again to read it.
    - **Large runs go once, at the end of a change, not at each step** (user, 2026-12-12).
      - Within one OpenSpec change, or one branch's series of commits, a large run happens once, in the last
@@ -26,11 +31,31 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      *Why:* on 2026-12-12 Claude proposed a 24-minute verification run in the VM after step 3 of
      `libqb-flags-out`, a move of unchanged code. Its unit tests and link tests had already passed, and step 5
      ran `check full` anyway (user: "it feels silly to run it multiple times during a single spec").
+   - **No extra `just merge` or `just full`: a change's large run is the next one that happens anyway**
+     (user, 2026-12-16).
+     - `just merge` runs at a merge into `main`, and only then. A branch that is not being merged gets no
+       `merge` and no `full` of its own. Its large run is the next merge's, and its tasks say "at the next
+       merge into `main`", never "after the commit".
+     - Before proposing any large run, look at what ran last: the records in `target\check\` and a run in
+       another worktree. A run of that size that just ended is not repeated.
+     - A task Claude wrote is not a reason to run something (rule 15). Check it against these rules first.
+     - A change to the test tools is checked by their unit tests. Running a real step to watch the change
+       work (`check cli` with a scratch edit, a five-program run) is extra: propose it with its time, and
+       run it only if the user says yes.
+
+     *Why:* on 2026-12-16 Claude proposed `just merge --force` (3 h 10 min) for `merge-pass-cache` right
+     after a `just merge` had ended, on a branch not being merged, because its own task list said so. Before
+     that it ran a 15-minute `check cli` and a five-program run that the unit tests already covered (user:
+     "stop doing this stupid running tests too much").
    - **A failure that passes when run again alone, and did not crash, needs nothing** (user, 2026-12-08): the
      runner already forgives it, so listing or troubleshooting it only costs the user's time. Claude does not list
      it as flaky, propose troubleshooting it, or add it to a known list; it is reported in one line with the run's
      result. What still needs attention: a failure that also fails alone, a crash (even one that passes alone),
      and a failure that makes the run fail.
+   - **A merge can run on GitHub's runners instead** (user, 2026-12-20): the workflow `merge.yml`, started
+     and fetched as the skill `release` says in section 6, which asks GitHub or local first. A merge on
+     GitHub puts no limit on runs on the host, and the rule below does not apply to it (OpenSpec change
+     `merge-on-github`).
    - **While `just full` or `just merge` runs, runs on the host stay small** (user, 2026-12-09): `cargo test -p`,
      one tool's unit tests, or one program. No `just quick`. The suites VM and WSL share the host's 8 cores, and
      a run beside them makes their programs miss their timeouts. A `check` started meanwhile prints a note
@@ -68,6 +93,14 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      first. On the host stay `cargo test -p`, `just quick` and a few programs named one by one.
      Runs in a browser of the wasm target (`tools\wasm\browser.mjs`) follow this rule too: the suites VM runs a
      page in its Microsoft Edge (user, 2026-12-11).
+   - **A script of Claude's that runs beside a check is tried alone first, and never retries without a limit**
+     (written by Claude on 2026-12-16, after the user asked whether a rule was needed).
+     - It logs in to a test VM at most three times, 15 seconds apart. The VM locks its account for 10 minutes
+       after 10 failed logins, and the check uses the same account.
+     - When it fails, stop it and find out why before starting it again.
+
+     *Why:* on 2026-12-16 an untested script that watched the suites VM retried its login every second. The
+     check's own login was then refused ("The credential is invalid"), most likely because the account was locked.
    - **Never run a program on the host that can make Windows ask the user something.** This covers network
      programs: one that opens a port makes Windows Defender Firewall ask for permission, and every new build is a
      new executable, so it asks again. These are the programs whose `.external` sidecar starts with `network:`

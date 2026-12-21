@@ -2,11 +2,14 @@
 
 An edition names the language a project is written in. `edition = "qb64pe"`, the default, is QB64pe 4.7.0's
 language, so a program builds and runs as with QB64pe. `edition = "next"` is the modern language: it turns on the
-fixes, the language extensions, UTF-8 source, UTF-8 strings and declared variables at once. A new project gets `next`.
+fixes, the language extensions, UTF-8 source, UTF-8 strings and declared variables at once, and makes an unused
+label an error. A new project gets `next`.
 
 The pages of this area: [OPTION](../entries/option.md), [$EXTENSIONS](../entries/meta-extensions.md),
 [$ENCODING](../entries/meta-encoding.md), [$STRINGS](../entries/meta-strings.md). The chapters [Fixes](fixes.md) and
-[Language extensions](extensions.md) say what the edition turns on.
+[Language extensions](extensions.md) say what the edition turns on. The
+[language specification](../../specification/README.md) describes the language of `next` on its own, as a grammar and
+numbered rules.
 
 ## Choosing an edition
 
@@ -32,15 +35,43 @@ edition = "next"
 | Source files | code page 437 | UTF-8 |
 | [Strings](unicode-strings.md) | code page 437 | UTF-8 |
 | Declared variables | no | yes |
-<!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition" -->
+| A label that nothing uses | a [warning](lints.md) | an error |
+| The older forms [below](#forms-that-next-leaves-out) | yes | errors |
+<!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out" -->
 
 With declared variables, the whole program is checked as if its main file began with `OPTION _EXPLICIT`, as
 `qb64rust -e` checks it. A variable used without a declaration is a compile error, also in an included file, and
 the `$IF` flag `_EXPLICIT_` reads as set.
 <!-- src: compiler/editions "What the next edition turns on"; compiler/pipeline "Precompiler flags" -->
 
+A named label that no statement names is a compile error in `next`: "label `again` is never used; the edition
+`next` takes no unused label". Line numbers are free. The error finds a list operation that is read as a label:
+`cities.Clear: armies.Clear` is the label `cities.Clear` and one statement, so `cities` would keep its items. Write
+the two on lines of their own. No setting turns this error off.
+<!-- src: compiler/editions "What the next edition turns on"; compiler/lints "Unused label" -->
+
 In the edition `qb64pe`, a program compiles to the same C++ as with no settings file at all.
 <!-- src: compiler/editions "The qb64pe edition" -->
+
+## Forms that next leaves out
+
+Each of these is a compile error in `next`, in every file of the program, and no setting turns it off:
+
+| Form | Write instead |
+|---|---|
+| `DIM a, b AS LONG`, where `a` has no type; a parameter or a `REDIM`, `STATIC` or `SHARED` name without one | `DIM a AS LONG, b AS LONG`, or a suffix: `a&` |
+| `FUNCTION Half (x AS LONG)`, a result without a type | `FUNCTION Half (x AS LONG) RETURNS LONG` |
+| [`DEFINT`](../entries/defint.md) and the like, [`_DEFINE`](../entries/_define.md) | A type in each declaration |
+| [`DECLARE SUB`](../entries/declare.md), `DECLARE FUNCTION` | Nothing: leave the line out. `DECLARE LIBRARY` stays |
+| A [`GOTO`](../entries/goto.md) into a loop or another block, also from one part of an `IF` into another | A jump may leave a block |
+| A SUB and a FUNCTION of one name | Two names |
+| `ON TIMER(1) Tick 3` | `ON TIMER(1) Tick(3)` |
+| [`$IF`](../entries/meta-if.md) with parentheses, or with a name that no `$LET` sets above it | `$IF DEBUG = DEFINED THEN`, or `$LET DEBUG = 0` above it |
+<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
+
+A `REDIM` of an array whose type was given with `AS` above needs no type. QB64pe's color file, which `$COLOR` adds, is
+not held to these rules.
+<!-- src: compiler/editions "Forms the next edition leaves out" -->
 
 ## Settings that go over the edition
 
@@ -119,6 +150,21 @@ should share the variable take `BYREF`: `SUB Bump (BYREF n AS LONG)` and `Bump B
 ([Procedures](procedures.md#copied-arguments-and-byref)). `BYVAL` in a SUB's or FUNCTION's header is an error.
 A project that keeps the old passing turns the extension off in its `[extensions]` table (`params = false`).
 <!-- src: compiler/extensions "Named features and groups"; tests\frontend\params_ir.bas; tests\frontend\params_errors.bas -->
+
+The extension `REFTYPES` joined `next` after release 0.8.0, through the group `QB64RUST`, and it reserves three
+words. A `REF TYPE` block defines a record that is shared and not copied ([REF TYPE](../entries/ref-type.md)). `REF`,
+`NEW` and `NOTHING` can then no longer name a variable or a procedure. A project that uses one as a name sets
+`reftypes = "underscore"` in its `[extensions]` table, which spells the words with an underscore, or turns the extension off
+(`reftypes = false`).
+<!-- src: compiler/extensions "Named features and groups"; compiler/extensions "The plain spelling and the underscore spelling"; tests\frontend\reftypes_underscore_check.bas -->
+
+The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors after release 0.8.0, and a program that
+has one no longer compiles until it is written the other way.
+<!-- src: compiler/editions "Forms the next edition leaves out" -->
+
+An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the
+label out. `qb64rust -w` names them all in a program of the edition `qb64pe` (the lint `unused-label`).
+<!-- src: compiler/editions "What the next edition turns on"; compiler/lints "Unused label" -->
 
 UTF-8 strings joined `next` after release 0.6.0. `LEN("é")` is then 2, and `CHR$(196)` is one byte, no
 character by itself, where it drew a box line before. `qb64rust -w` names each `CHR$` above 127 (the lint

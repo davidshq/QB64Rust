@@ -335,7 +335,8 @@ pub fn constant_literal(v: i64, qb: Ty) -> NumLit {
         | Ty::Str
         | Ty::FixedStr(_)
         | Ty::User(_)
-        | crate::collection_types!() => qb,
+        | crate::collection_types!()
+        | crate::ref_types!() => qb,
         // A member's value is written as a `LONG`'s.
         Ty::Enum(_) => Ty::I32,
     };

@@ -4,6 +4,32 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## 2026-12-20: `9667a743b` to `a33d8e464` (17 commits)
+
+Read for the merge of branch `merge-pass-cache`, from `..\QB64pe-latest` pulled that day.
+
+### The runtime (libqb) and the language
+
+| Commit | What it does | Result |
+|---|---|---|
+| `553653ad3` | On Windows, a window larger than the desktop keeps the size the program asked for (the WGL surface extends the default maximum tracking size in `WM_GETMINMAXINFO`), and a DPI change the program causes is handled like one the user causes (pull request 842) | Wanted: `SOMEDAY.md`, the display-scale row. It changes `win-wgl-surface.h`, which came with pull request 785 and which our libqb lacks |
+| `3949bdf5b` | `_MOUSESHOW`: `"TOPLEFT_BOTTOMRIGHT"` and `"TOPRIGHT_BOTTOMLEFT"` no longer show each other's cursor, no style keeps the current cursor instead of resetting it to the arrow, and an unknown style raises error 5 without showing the cursor first. The rest of the commit replaces `toupper` with a new `ascii.h` in `_LOADFONT`, `_DIR$`, the logging and the GUI dialogs, with the same results in the C locale (pull request 844, issue 843) | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of `_MOUSESHOW` styles. Our `mouse.cpp` has the reference's code |
+| `8938fc860`, `8c14a4972`, `11c113c61` | `_SCREENMOVE _MIDDLE` right after `SCREEN` centers the new window size, not the old one: the center waits up to 500 ms for the frame to reach the window, on Windows, X11 and macOS. On macOS the window's outer frame is centered in the work area, and a Retina monitor's rectangle is no longer halved. `8c14a4972` adds the two new functions' stubs to `window-console.cpp` (pull request 845) | Wanted: `SOMEDAY.md`, the display-scale row. They build on pull request 841's X11 code, which our `glut-emu.cpp` lacks |
+| `4fdccfd22`, `4f5f0d5ee` | Sound files of 2 GB or more open and seek with 64-bit positions (`_fseeki64` on Windows, `fseeko` elsewhere), the MOD, MIDI, HVL and RAD decoders check a file's header before reading the whole file into memory (MOD, MIDI and HVL refuse a file over 2 GB), and `_SNDLEN` and `_SNDGETPOS` divide the 64-bit frame count by the sample rate as a `DOUBLE` instead of going through `float` seconds (pull request 847) | Wanted: `SOMEDAY.md`, "Deferred QB64pe features", the row of large sound files. Our `audio.cpp` and `framework.h` have the reference's `ftell` |
+| `b2dccd8c1` | QB64pe's version becomes 4.8.1, in `version.bas` and in the user agent of `_OPENCLIENT("HTTP:…")` | Not relevant: QB64pe's own version. Our user agent says `QB64-PE/4.7.0` |
+
+### QB64pe's compiler, IDE, build and tests
+
+| Commit | What it does | Result |
+|---|---|---|
+| `6e4b8de21` | The IDE's options menu: a shorter entry, reworded descriptions, and a new watchdog of the installation | Not relevant: QB64pe's IDE |
+| `cdeae8764` | The IDE's export links `_GL` words to the wiki and treats `?` as `PRINT` | Not relevant: QB64pe's IDE |
+| `70f732c45` | Automatic update of `internal/source`, QB64pe's compiler translated to C++ | Not relevant: QB64pe's own build |
+
+6 merge commits change nothing of their own: `a33d8e464` (pull request 847), `7dde1f14f` (QB64pe's `main`
+into its branch), `01ccb52c0` (849), `3edcc8abe` (845), `661d73ba8` (a pull request into 845's branch) and
+`1da550b93` (842).
+
 ## 2026-12-16: `c2b613582` to `9667a743b` (3 commits)
 
 Read for the merge of branch `declare-with-value`, from `..\QB64pe-latest` pulled that day.

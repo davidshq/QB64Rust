@@ -1,0 +1,75 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+reftypes_out_errors.bas:8:18: error: a `DECLARE LIBRARY` parameter cannot be a shared record: a reference has no meaning outside the running program
+reftypes_out_errors.bas:9:19: error: a `DECLARE LIBRARY` parameter cannot be a list or a map
+reftypes_out_errors.bas:10:38: error: expected the end of the statement
+reftypes_out_errors.bas:23:8: error: `COMMON` cannot take a `City OR NOTHING` value: a reference has no bytes to pass, and no meaning outside the running program
+reftypes_out_errors.bas:24:15: error: `COMMON` cannot take an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no bytes to pass: a reference has no meaning outside the running program
+reftypes_out_errors.bas:27:7: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:28:7: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:29:12: error: `l` is a `LIST OF City`, which is not printed whole: print its items with `FOR EACH`, as in `FOR EACH x IN l: PRINT x: NEXT`
+reftypes_out_errors.bas:30:11: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:31:19: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:32:8: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:33:7: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:34:11: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:35:7: error: `c` is a `City`, which cannot be a target of `INPUT`
+reftypes_out_errors.bas:36:11: error: `c` is a `City`, which cannot be a target of `INPUT`
+reftypes_out_errors.bas:37:12: error: `c` is a `City`, which cannot be a target of `LINE INPUT`
+reftypes_out_errors.bas:38:6: error: `c` is a `City`, which cannot be a target of `READ`
+reftypes_out_errors.bas:39:11: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:40:11: error: `GET` of an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no bytes to read or write: a reference has no meaning outside the running program
+reftypes_out_errors.bas:41:11: error: `GET` of a `City OR NOTHING` value: a reference has no bytes to read or write, and no meaning outside the running program
+reftypes_out_errors.bas:42:11: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:43:11: error: `PUT` of an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no bytes to read or write: a reference has no meaning outside the running program
+reftypes_out_errors.bas:44:11: error: `PUT` of a `PLAN` value: its member `O.DEST` is a `City OR NOTHING`, which has no bytes to read or write: a reference has no meaning outside the running program
+reftypes_out_errors.bas:45:11: error: `PUT` of an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no bytes to read or write: a reference has no meaning outside the running program
+reftypes_out_errors.bas:46:11: error: `l` is a `LIST OF City`, which cannot be used here as a whole
+reftypes_out_errors.bas:47:20: error: `a(0)` refers to a `City`, which is no number and no string: name one of its fields, as in `a(0).cname`
+reftypes_out_errors.bas:48:13: error: `a(0)` refers to a `City`, which is no number and no string: name one of its fields, as in `a(0).cname`
+reftypes_out_errors.bas:49:9: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:50:9: error: `LEN` of an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no fixed size: a reference has no meaning outside the running program
+reftypes_out_errors.bas:51:9: error: `LEN` of a `City OR NOTHING` value: a reference has no fixed size, and no meaning outside the running program
+reftypes_out_errors.bas:52:9: error: `a(1)` refers to a `City`, which is no number and no string: name one of its fields, as in `a(1).cname`
+reftypes_out_errors.bas:53:9: error: `l` is a `LIST OF City`, which has no length: its number of items is `.Count`
+reftypes_out_errors.bas:54:11: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:55:11: error: `_MEM` cannot take an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no fixed address: a reference has no meaning outside the running program
+reftypes_out_errors.bas:56:11: error: `_MEM` cannot take a `City OR NOTHING` value: a reference has no fixed address, and no meaning outside the running program
+reftypes_out_errors.bas:57:18: error: `a(0)` refers to a `City`, which is no number and no string: name one of its fields, as in `a(0).cname`
+reftypes_out_errors.bas:58:24: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:59:24: error: `_MEMPUT` cannot take an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no fixed address: a reference has no meaning outside the running program
+reftypes_out_errors.bas:60:24: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:61:28: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:62:28: error: `City` names no type
+reftypes_out_errors.bas:62:28: note: QB64pe: Invalid TYPE name
+reftypes_out_errors.bas:63:12: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:64:12: error: `a(0)` refers to a `City`, which is no number and no string: name one of its fields, as in `a(0).cname`
+reftypes_out_errors.bas:65:12: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:66:12: error: `VARPTR` cannot take an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no fixed address: a reference has no meaning outside the running program
+reftypes_out_errors.bas:67:13: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:68:10: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:69:13: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:70:13: error: `_OFFSET` cannot take an `ORDER` value: its member `DEST` is a `City OR NOTHING`, which has no fixed address: a reference has no meaning outside the running program
+reftypes_out_errors.bas:72:16: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:73:10: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:74:13: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:75:9: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:76:9: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:77:11: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:78:6: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:79:6: error: the `MID$` statement needs a string variable as its first argument
+reftypes_out_errors.bas:79:6: note: QB64pe: MID$ expects a string variable/array-element as its first argument
+reftypes_out_errors.bas:80:3: error: `Sort` puts items in order, and shared records have none
+reftypes_out_errors.bas:81:1: error: `_ARRAYCOPY` copies arrays of numbers, `_OFFSET` and strings, not of `City OR NOTHING`
+reftypes_out_errors.bas:81:1: note: QB64pe: _ArrayCopy supports only byte-aligned numeric or fixed-length STRING arrays
+reftypes_out_errors.bas:84:1: error: `BEEP` takes 0 arguments
+reftypes_out_errors.bas:84:1: note: QB64pe: SUB does not require any arguments
+reftypes_out_errors.bas:85:5: error: the `FOR` variable `c` must be a number, not a shared record
+reftypes_out_errors.bas:86:9: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:87:7: error: `c` is no declared array (`ERASE`)
+reftypes_out_errors.bas:87:7: note: QB64pe: Undefined array passed to ERASE
+reftypes_out_errors.bas:89:15: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:90:4: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`
+reftypes_out_errors.bas:91:8: error: `c` refers to a `City`, which is no number and no string: name one of its fields, as in `c.cname`

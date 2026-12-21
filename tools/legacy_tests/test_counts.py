@@ -209,7 +209,7 @@ class Results(unittest.TestCase):
             ({"version": 0}, "no run record"),
             ({"compiler_sha256": "0"}, "not of the release build"),
             ({"runner_sha256": "0"}, "another version of the runner"),
-            ({"pass_cache": True}, "not a plain full run"),
+            ({"record": True}, "not a plain full run"),
             ({"selection": {"glob": "s1*"}}, "not a plain full run"),
             ({"no_fold": True}, "not a plain full run"),
         ]:
@@ -235,6 +235,29 @@ class Results(unittest.TestCase):
                 self.assertEqual(why, "")
                 self.assertIn(want, lines[0])
                 self.assertIn(f"{kfail} known failure{'' if kfail == 1 else 's'} (", lines[0])
+
+    def test_a_run_with_the_pass_cache_is_written_with_the_programs_not_run(self):
+        # OpenSpec change merge-pass-cache, design D4: a merge's whole suites use the pass cache.
+        """A run that served programs from the pass cache is taken, and its block says how many it did not run."""
+        run = {"started": 0.0, "ended": 60.0, "jobs": 8, "build_cache": True, "pass_cache": True}
+        self.write({"PASS": 3, "FAIL": 0, "KFAIL": 0}, **run)
+        data = json.loads((self.dir / "results-corpus.json").read_text())
+        data["results"] = [
+            {"detail": rlt.PASSED_BEFORE},
+            {"detail": rlt.PASSED_BEFORE},
+            {"detail": ""},
+        ]
+        (self.dir / "results-corpus.json").write_text(json.dumps(data))
+        with (
+            mock.patch.object(rlt, "load_list", return_value=set()),
+            mock.patch.object(rlt, "check_list", return_value=([], [], 0)),
+        ):
+            lines, why = counts.results_block("corpus", self.dir, self.dir / "slice.list")
+            self.assertEqual(why, "")
+            self.assertIn(", build cache, pass cache (2 not run, passed before), 1 min.", lines[0])
+            self.write({"PASS": 3, "FAIL": 0, "KFAIL": 0}, **run, pass_cache_refresh=True)
+            lines, _ = counts.results_block("corpus", self.dir, self.dir / "slice.list")
+            self.assertNotIn("pass cache", lines[0])
 
 
 class Strict(unittest.TestCase):

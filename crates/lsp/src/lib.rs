@@ -91,8 +91,9 @@ pub struct Defaults {
     pub encoding: Option<qb64rust_base::SourceEncoding>,
     /// `[extensions]` (OpenSpec change `extensions-switch-enum`, design D2).
     pub extensions: qb64rust_base::extensions::Extensions,
-    /// Declared variables: the program is checked as if it began with `OPTION _EXPLICIT`.
-    pub explicit: bool,
+    /// Declared variables (the program is checked as if it began with `OPTION _EXPLICIT`), and whether an unused label is
+    /// an error.
+    pub strict: qb64rust_base::edition::Strict,
     /// `[project]` `strings`, what the program's strings hold (OpenSpec change `utf8-strings`, design D2).
     pub strings: Option<qb64rust_base::StringEncoding>,
 }

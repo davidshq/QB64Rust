@@ -1,0 +1,16 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+reftypes_compare_errors.bas:17:9: error: records have no order: `=` and `<>` ask whether two values refer to the same record
+reftypes_compare_errors.bas:18:9: error: records have no order: `=` and `<>` ask whether two values refer to the same record
+reftypes_compare_errors.bas:19:9: error: records have no order: `=` and `<>` ask whether two values refer to the same record
+reftypes_compare_errors.bas:20:9: error: records have no order: `=` and `<>` ask whether two values refer to the same record
+reftypes_compare_errors.bas:21:7: error: an `Army` and a `City` are never the same record
+reftypes_compare_errors.bas:22:7: error: `a` refers to an `Army`, which only another reference can equal
+reftypes_compare_errors.bas:23:7: error: `a` refers to an `Army`, which only another reference can equal
+reftypes_compare_errors.bas:24:7: error: `NOTHING` is compared with a value that may refer to a record
+reftypes_compare_errors.bas:25:7: error: `NOTHING` refers to no record, which only another reference can equal
+reftypes_compare_errors.bas:26:7: error: `c.roads` is a `LIST OF LONG`: a list cannot be compared, only its items can
+reftypes_compare_errors.bas:27:7: error: `a` refers to an `Army`, which is no number and no string: name one of its fields, as in `a.title`
+reftypes_compare_errors.bas:29:13: error: `a` refers to an `Army`, which is no number and no string: name one of its fields, as in `a.title`

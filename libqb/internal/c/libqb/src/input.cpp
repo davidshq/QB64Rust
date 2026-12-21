@@ -49,10 +49,10 @@ int32 hexoct2uint64(qbs *h) {
     //         1 = HEX value (default if unspecified)
     //         2 = OCT value
     //         3 = BIN value
-    static int32 i, i2;
-    static uint64 result;
+    int32 i, i2;
+    uint64 result;
     result = 0;
-    static int32 type;
+    int32 type;
     type = 0;
     hexoct2uint64_value = 0;
     if (!h->len)
@@ -139,68 +139,617 @@ int32 hexoct2uint64(qbs *h) {
     return 0;
 }
 
-// input method (complex, calls other qbs functions)
-const char *uint64_max[] = {"18446744073709551615"};
-const char *int64_max[] = {"9223372036854775807"};
-const char *int64_max_neg[] = {"9223372036854775808"};
-const char *single_max[] = {"3402823"};
-const char *single_max_neg[] = {"1401298"};
-const char *double_max[] = {"17976931"};
-const char *double_max_neg[] = {"4940656"};
-uint8 significant_digits[1024];
-int32 num_significant_digits;
+// The largest values INPUT takes, as digits. For a SINGLE and a DOUBLE: the first digits of the largest value, and of
+// the smallest above 0.
+static const char *const uint64_max = "18446744073709551615";
+static const char *const int64_max = "9223372036854775807";
+static const char *const int64_max_neg = "9223372036854775808";
+static const char *const single_max = "3402823";
+static const char *const single_min = "1401298";
+static const char *const double_max = "17976931";
+static const char *const double_min = "4940656";
+static uint8 significant_digits[8]; // a number's first digits: as many as double_max, the longest of the four
+static int32 num_significant_digits;
 
 extern void *qbs_input_variableoffsets[257];
 extern int32 qbs_input_variabletypes[257];
 qbs *qbs_input_arguements[257];
 int32 cursor_show_last;
 
+// The size in bits of INPUT's variable argn.
+static int32 variable_bits(int32 argn) { return qbs_input_variabletypes[argn] & 511; }
+
+// Adds a character 0 to the text typed for variable argn, so that sscanf can read it, and returns it.
+static const char *terminated_argument(int32 argn) {
+    qbs_set(qbs_input_arguements[argn], qbs_add(qbs_input_arguements[argn], qbs_new_txt_len("\0", 1)));
+    return (const char *)qbs_input_arguements[argn]->chr;
+}
+
+// Splits the line typed so far at its commas into qbs_input_arguements, without the quotes around a string (LINE INPUT
+// takes the line whole). Returns the number of the last argument, or 0 if the line cannot be right: more arguments
+// than variables, or characters after a closing quote.
+static int32 split_arguments(const qbs *line, int32 numvariables, bool lineinput) {
+    enum { unquoted, in_quotes, after_quotes } quotes = unquoted;
+    int32 argn = 1;
+    bool firstchr = true;
+    qbs_input_arguements[1]->len = 0;
+
+    for (int32 i = 0; i < line->len; i++) {
+        uint8 character = line->chr[i];
+        if (character == ',' && quotes != in_quotes && !lineinput) {
+            argn++;
+            if (argn > numvariables)
+                return 0;
+            quotes = unquoted;
+            firstchr = true;
+            qbs_input_arguements[argn]->len = 0;
+        } else if (character == '"' && firstchr && !lineinput) {
+            quotes = in_quotes;
+            firstchr = false;
+        } else if (character == '"' && quotes == in_quotes) {
+            quotes = after_quotes;
+        } else if (quotes == after_quotes) {
+            return 0;
+        } else {
+            // from a copy of the character: qbs_add may move the line's text
+            qbs_set(qbs_input_arguements[argn],
+                    qbs_add(qbs_input_arguements[argn], qbs_new_txt_len((const char *)&character, 1)));
+            firstchr = false;
+        }
+    }
+    return argn;
+}
+
+// The check_ functions below check the text typed so far for variable argn, and store its value in the variable. They
+// return false if the text can be no value of the variable's type, nor the start of one.
+
+static bool check_string(int32 argn) {
+    qbs *variable = (qbs *)qbs_input_variableoffsets[argn];
+    if (variable->fixed && qbs_input_arguements[argn]->len > variable->len)
+        return false;
+    qbs_set(variable, qbs_input_arguements[argn]);
+    return true;
+}
+
+// Finds value, that of an integer of at most 32 bits.
+static bool integer_value(int32 argn, int64 *value) {
+    const uint8 *cp = qbs_input_arguements[argn]->chr;
+    int32 l = qbs_input_arguements[argn]->len;
+    bool is_unsigned = qbs_input_variabletypes[argn] & ISUNSIGNED;
+    uint64 max = ((uint64)1 << variable_bits(argn)) - 1; // the largest unsigned value
+    *value = 0;
+    if (l == 0)
+        return true;
+
+    if (int32 base = hexoct2uint64(qbs_input_arguements[argn])) {
+        if (hexoct2uint64_value > max)
+            return false;
+        // no more digits than the largest value has
+        int32 bits_per_digit = base == 1 ? 4 : base == 2 ? 3 : 1;
+        int32 digits = 0;
+        for (uint64 rest = max; rest; rest >>= bits_per_digit)
+            digits++;
+        if (l > 2 + digits)
+            return false;
+        *value = hexoct2uint64_value;
+        return true;
+    }
+
+    int32 first = 0;
+    bool neg = false;
+    if (!is_unsigned) {
+        max >>= 1;
+        if (cp[0] == '-') {
+            if (l == 1)
+                return true;
+            first = 1;
+            neg = true;
+            max++;
+        }
+    }
+    // no digit may follow a leading 0
+    if (cp[first] == '0' && l > first + 1)
+        return false;
+    uint64 multiple = 1;
+    uint64 total = 0;
+    for (int32 i = l - 1; i >= first; i--) {
+        if (cp[i] < '0' || cp[i] > '9')
+            return false;
+        total += multiple * (cp[i] - '0');
+        if (total > max)
+            return false;
+        multiple *= 10;
+    }
+    *value = neg ? -total : total;
+    return true;
+}
+
+// An integer of at most 32 bits.
+static bool check_integer(int32 argn) {
+    int64 value;
+    if (!integer_value(argn, &value))
+        return false;
+    if ((qbs_input_variabletypes[argn] & ISOFFSETINBITS) == 0) // reg. numeric variable
+        memcpy(qbs_input_variableoffsets[argn], &value, variable_bits(argn) >> 3);
+    return true;
+}
+
+// An _INTEGER64: -9223372036854775808 to 9223372036854775807, or 0 to 18446744073709551615 if unsigned.
+static bool check_integer64(int32 argn) {
+    const uint8 *cp = qbs_input_arguements[argn]->chr;
+    int32 l = qbs_input_arguements[argn]->len;
+    bool is_unsigned = qbs_input_variabletypes[argn] & ISUNSIGNED;
+    if (l == 0) {
+        *(int64 *)qbs_input_variableoffsets[argn] = 0;
+        return true;
+    }
+
+    // QB64Rust: no limit is checked here, since hexoct2uint64 refuses more than 64 bits; QB64pe compared with a limit
+    // that only the smaller integers set, so it was whatever the stack held.
+    if (hexoct2uint64(qbs_input_arguements[argn])) {
+        *(uint64 *)qbs_input_variableoffsets[argn] = hexoct2uint64_value;
+        return true;
+    }
+
+    int32 first = 0;
+    const char *max = is_unsigned ? uint64_max : int64_max;
+    if (!is_unsigned && cp[0] == '-') {
+        if (l == 1) {
+            *(int64 *)qbs_input_variableoffsets[argn] = 0;
+            return true;
+        }
+        first = 1;
+        max = int64_max_neg;
+    }
+    // no digit may follow a leading 0
+    if (cp[first] == '0' && l > first + 1)
+        return false;
+    for (int32 i = first; i < l; i++) {
+        if (cp[i] < '0' || cp[i] > '9')
+            return false;
+    }
+    int32 digits = l - first;
+    int32 max_digits = (int32)strlen(max);
+    if (digits > max_digits || (digits == max_digits && memcmp(cp + first, max, digits) > 0))
+        return false;
+
+    if (is_unsigned)
+        sscanf(terminated_argument(argn), "%" SCNu64, (uint64_t *)qbs_input_variableoffsets[argn]);
+    else
+        sscanf(terminated_argument(argn), "%" SCNd64, (int64_t *)qbs_input_variableoffsets[argn]);
+    return true;
+}
+
+// What a number typed for a floating-point variable is made of, with its first digits in significant_digits.
+struct FloatParts {
+    int32 digits_before_point; // 0 for 0.????
+    int32 digits_after_point;
+    int32 zeros_after_point;
+    uint64 exponent; // a negative one wraps around; adding it to an int32 gives the right sum
+};
+
+static bool is_exponent_letter(uint8 character) {
+    return character == 'd' || character == 'D' || character == 'e' || character == 'E';
+}
+
+// Reads the exponent, whose letter is at cp[i] and which ends the text (l characters). Makes a D an E, which sscanf
+// needs.
+static bool scan_exponent(uint8 *cp, int32 l, int32 i, bool is_single, FloatParts *parts) {
+    if (cp[i] == 'd' || cp[i] == 'D') {
+        if (is_single)
+            return false;
+        cp[i] = 'E';
+    }
+    i++;
+    bool neg = i < l && cp[i] == '-';
+    if (i < l && (cp[i] == '-' || cp[i] == '+'))
+        i++;
+    if (i == l)
+        return true; // the digits are still to come
+    // no digit may follow a leading 0
+    if (cp[i] == '0' && l > i + 1)
+        return false;
+    uint64 multiple = 1;
+    uint64 value = 0;
+    for (int32 digit = l - 1; digit >= i; digit--) {
+        if (cp[digit] < '0' || cp[digit] > '9')
+            return false;
+        value += multiple * (cp[digit] - '0');
+        multiple *= 10;
+    }
+    parts->exponent = neg ? -value : value;
+    return true;
+}
+
+// Keeps the number's next digit, if it is one of the first that compare_digits needs.
+static void add_significant_digit(uint8 digit) {
+    if (num_significant_digits < (int32)sizeof(significant_digits))
+        significant_digits[num_significant_digits++] = digit;
+}
+
+// Reads the number at cp[first], l characters with what is before it: 9999[.]9999[E/D][+/-]99999
+static bool scan_float(uint8 *cp, int32 l, int32 first, bool is_single, FloatParts *parts) {
+    int32 i;
+    for (i = first; i < l && cp[i] != '.'; i++) {
+        if (is_exponent_letter(cp[i]))
+            return i > first && scan_exponent(cp, l, i, is_single, parts);
+        if (cp[i] < '0' || cp[i] > '9')
+            return false;
+        parts->digits_before_point++;
+        // nb. because leading 0 is handled differently, all digits are significant
+        add_significant_digit(cp[i]);
+    }
+    if (i == l)
+        return true;
+
+    int32 after_point = i + 1;
+    bool only_zeros = true;
+    for (i = after_point; i < l; i++) {
+        if (is_exponent_letter(cp[i]) && num_significant_digits)
+            return i > after_point && scan_exponent(cp, l, i, is_single, parts);
+        if (cp[i] < '0' || cp[i] > '9')
+            return false;
+        if (cp[i] != '0')
+            only_zeros = false;
+        if (only_zeros)
+            parts->zeros_after_point++;
+        parts->digits_after_point++;
+        if (num_significant_digits || cp[i] != '0')
+            add_significant_digit(cp[i]);
+    }
+    return true;
+}
+
+// The range and precision of SINGLE or DOUBLE. A position is that of a number's first digit other than 0: 1 for 1.0,
+// 2 for 12.0, 0 for 0.1, -1 for 0.01.
+struct FloatLimits {
+    int32 max_position;
+    const char *max_digits; // a number at max_position may not start with more than these
+    int32 min_position;
+    const char *min_digits; // a number at min_position may not start with less than these
+    int32 precision;        // the most digits a number with digits after its point may have
+};
+
+// QB:           +-3.402823 E+38 to +-1.401298 E-45
+// WIKIPEDIA:    +-3.4028234 E+38 to ?
+// OTHER SOURCE: +-3.402823466 E+38 to +-1.175494351 E-38
+static const FloatLimits single_limits = {39, single_max, -44, single_min, 8};
+
+// QB: Double (15-digit) precision +-1.7976931 D+308 to +-4.940656 D-324
+// WIKIPEDIA:    +-1.7976931348623157 D+308 to ???
+// OTHER SOURCE: +-1.7976931348623157 D+308 to +-2.2250738585072014E-308
+static const FloatLimits double_limits = {309, double_max, -323, double_min, 16};
+
+// Compares the number's first digits with those given, as memcmp does; only as many as both have.
+static int compare_digits(const char *digits) {
+    int32 count = (int32)strlen(digits);
+    if (count > num_significant_digits)
+        count = num_significant_digits;
+    return memcmp(significant_digits, digits, count);
+}
+
+static bool within_limits(FloatParts parts, const FloatLimits &limits) {
+    // special case->single 0 after point
+    if (parts.zeros_after_point == 1 && parts.digits_after_point == 1) {
+        parts.digits_after_point = 0;
+        parts.zeros_after_point = 0;
+    }
+    // QB64pe's limits: 43 zeros for a SINGLE, 322 for a DOUBLE
+    if (parts.zeros_after_point > -limits.min_position - 1)
+        return false; // cannot go any further without reversal by exponent
+    if (parts.digits_before_point == 0 && parts.digits_after_point == parts.zeros_after_point)
+        return true; // only 0's
+
+    // nb. this blocks typing a long number and then a negative exponent to validate it
+    int32 position = parts.digits_before_point ? parts.digits_before_point : -parts.zeros_after_point;
+    position = position + parts.exponent;
+    if (position > limits.max_position)
+        return false;
+    if (position == limits.max_position && compare_digits(limits.max_digits) > 0)
+        return false;
+
+    // check for pointless levels of precision (eg. 1.21351273512653625116212!)
+    if (parts.digits_after_point) {
+        int32 digits = parts.digits_before_point ? parts.digits_before_point + parts.digits_after_point
+                                                 : parts.digits_after_point - parts.zeros_after_point;
+        if (digits > limits.precision)
+            return false;
+    }
+
+    if (position < limits.min_position)
+        return false;
+    return position != limits.min_position || compare_digits(limits.min_digits) >= 0;
+}
+
+// Adds value to the floating-point variable argn.
+static void add_to_float(int32 argn, int64 value) {
+    if (variable_bits(argn) == 32)
+        *(float *)qbs_input_variableoffsets[argn] += value;
+    if (variable_bits(argn) == 64)
+        *(double *)qbs_input_variableoffsets[argn] += value;
+    if (variable_bits(argn) == 256)
+        *(long double *)qbs_input_variableoffsets[argn] += value;
+}
+
+// A SINGLE, DOUBLE or _FLOAT.
+static bool check_float(int32 argn) {
+    uint8 *cp = qbs_input_arguements[argn]->chr;
+    int32 l = qbs_input_arguements[argn]->len;
+    int32 bits = variable_bits(argn);
+    if (bits == 32)
+        *(float *)qbs_input_variableoffsets[argn] = 0;
+    if (bits == 64)
+        *(double *)qbs_input_variableoffsets[argn] = 0;
+    if (bits == 256)
+        *(long double *)qbs_input_variableoffsets[argn] = 0;
+    if (l == 0)
+        return true;
+
+    if (hexoct2uint64(qbs_input_arguements[argn])) {
+        // added in parts that a signed integer holds
+        uint64 rest = hexoct2uint64_value;
+        for (; rest > INT64_MAX; rest -= INT64_MAX)
+            add_to_float(argn, INT64_MAX);
+        add_to_float(argn, rest);
+        return true;
+    }
+
+    int32 first = cp[0] == '-' ? 1 : 0;
+    if (first == l)
+        return true;
+    // after a leading 0 only a decimal point is possible
+    // nb. of course, user could have typed D or E BUT there is no point
+    //    calculating 0 to the power of anything!
+    if (cp[first] == '0') {
+        first++;
+        if (first == l)
+            return true;
+        if (cp[first] != '.')
+            return false;
+    }
+
+    FloatParts parts = {};
+    num_significant_digits = 0;
+    if (!scan_float(cp, l, first, bits == 32, &parts))
+        return false;
+
+    if (bits == 32) {
+        if (!within_limits(parts, single_limits))
+            return false;
+        sscanf(terminated_argument(argn), "%f", (float *)qbs_input_variableoffsets[argn]);
+    }
+    if (bits == 64) {
+        if (!within_limits(parts, double_limits))
+            return false;
+        sscanf(terminated_argument(argn), "%lf", (double *)qbs_input_variableoffsets[argn]);
+    }
+    if (bits == 256) {
+        // at present, there is no defined limit for FLOAT type numbers, so no restrictions
+        // are applied!
+        static double sscanf_fix; // sscanf leaves it as it was when nothing parses: kept, as in QB64pe
+        sscanf(terminated_argument(argn), "%lf", &sscanf_fix);
+        *(long double *)qbs_input_variableoffsets[argn] = sscanf_fix;
+    }
+    return true;
+}
+
+// Checks the line typed so far, and stores the value of its last argument. Returns false if its last character must go.
+static bool check_line(const qbs *line, int32 numvariables, bool lineinput) {
+    int32 argn = split_arguments(line, numvariables, lineinput);
+    if (!argn)
+        return false;
+    // ASSUME LEADING & TRAILING SPACES REMOVED!
+    if (qbs_input_variabletypes[argn] & ISSTRING)
+        return check_string(argn);
+    if (qbs_input_variabletypes[argn] & ISFLOAT)
+        return check_float(argn);
+    if (variable_bits(argn) <= 32)
+        return check_integer(argn);
+    if (variable_bits(argn) == 64)
+        return check_integer64(argn);
+    return true; // uncheckable types are valid
+}
+
+// Draws the box cursor of a graphics page, or removes it: both invert its pixels.
+static void toggle_box_cursor() {
+    int32 alpha = write_page->alpha_disabled;
+    write_page->alpha_disabled = 1;
+    int32 fy = fontheight[write_page->font];
+    int32 fx = fontwidth[write_page->font];
+    if (!fx)
+        fx = 1;
+    int32 cw = fx;
+    if ((write_page->font >= 32) || (write_page->compatible_mode == 256) || (write_page->compatible_mode == 32))
+        cw = 1;
+    int32 y2 = (write_page->cursor_y - 1) * fy;
+    for (int32 y = 0; y < fy; y++) {
+        int32 x2 = (write_page->cursor_x - 1) * fx;
+        for (int32 x = 0; x < cw; x++) {
+            pset(x2, y2, point(x2, y2) ^ write_page->color);
+            x2++;
+        }
+        y2++;
+    }
+    write_page->alpha_disabled = alpha;
+}
+
+// What qbs_input holds while the user types.
+struct InputState {
+    qbs *line;     // the characters accepted so far
+    qbs *key;      // the key last pressed
+    int32 spaces;  // how many spaces of a tab are still to be added
+    uint32 qbs_tmp_base;
+    // a copy of the image INPUT began on, with its cursor, and one to draw on
+    int32 dest_image, dest_image_temp;
+    int32 cursor_x, cursor_y, holding_cursor;
+};
+
+enum class KeyWait { pressed, input_ended, program_stopped };
+
+// Waits for a key that is one character, with the box cursor flashing on a graphics page, and leaves it in state.key.
+static KeyWait wait_for_key(InputState &state) {
+    bool showing_cursor = false;
+    do {
+        if (!write_page->text) {
+            bool show = true;
+            if ((write_page->font >= 32) || (write_page->compatible_mode == 256) || (write_page->compatible_mode == 32))
+                show = !(GetTicks() & 512);
+            if (show != showing_cursor) {
+                showing_cursor = show;
+                toggle_box_cursor();
+            }
+        }
+
+        if (state.spaces) {
+            state.spaces--;
+            qbs_set(state.key, qbs_new_txt(" "));
+        } else {
+            if (write_page->console) {
+                int32 chr = qb64rust_stdin_getc(); // QB64Rust: UTF-8 from a Windows console (utf8-input, design D4)
+                if (chr == EOF && !state.line->len)
+                    return KeyWait::input_ended;
+                if (chr == '\n' || chr == EOF) // a last line without a newline is taken as ended
+                    chr = 13;
+                qbs_set(state.key, qbs_new_txt(" "));
+                state.key->chr[0] = chr;
+            } else {
+                Sleep(10);
+                qbs_set(state.key, qbs_inkey());
+            }
+            qbs_cleanup(state.qbs_tmp_base, 0);
+        }
+        if (stop_program)
+            return KeyWait::program_stopped;
+        // QB64Rust: a UTF-8 program's typed character is a key of 2 to 4 bytes (utf8-input, design D2)
+    } while (state.key->len != 1 && !(qb64rust_strings_utf8 && state.key->len > 1 && state.key->chr[0] >= 192));
+
+    if (!write_page->text && showing_cursor)
+        toggle_box_cursor();
+    return KeyWait::pressed;
+}
+
+// Takes the last character off the line, which has one, and draws the line again on the image INPUT began on.
+static void remove_last_character(InputState &state) {
+    qbs *line = state.line;
+    int32 i;
+    line->len--;
+    // QB64Rust: in a window, a UTF-8 program's backspace removes the whole last character (utf8-input, design D2)
+    if (qb64rust_strings_utf8 && !write_page->console) {
+        i = line->len;
+        while (i > 0 && (line->chr[i] & 0xC0) == 0x80 && line->len - i < 3)
+            i--;
+        if (line->chr[i] >= 192)
+            line->len = i;
+    }
+    int32 dest = func__dest();                          // backup current dest
+    sub_pcopy(state.dest_image, state.dest_image_temp); // copy original background to temp
+    // write characters to temp
+    sub__dest(state.dest_image_temp);
+    write_page->cursor_x = state.cursor_x;
+    write_page->cursor_y = state.cursor_y;
+    write_page->holding_cursor = state.holding_cursor;
+    if (qb64rust_strings_utf8) {
+        // one character at a time, as the loop below prints one byte at a time
+        int32 length;
+        for (i = 0; i < line->len; i += length) {
+            qb64rust_utf8_next(line->chr, line->len, i, &length);
+            qbs_print(qbs_new_txt_len((char *)line->chr + i, length), 0);
+        }
+    } else {
+        for (i = 0; i < line->len; i++) {
+            state.key->chr[0] = line->chr[i];
+            qbs_print(state.key, 0);
+        }
+    }
+    sub__dest(dest);
+    // copy temp to dest
+    sub_pcopy(state.dest_image_temp, dest);
+    // update cursor
+    write_page->cursor_x = img[-state.dest_image_temp].cursor_x;
+    write_page->cursor_y = img[-state.dest_image_temp].cursor_y;
+}
+
+// Lets the user type the line, until Enter.
+static KeyWait edit_line(InputState &state, int32 numvariables, bool lineinput) {
+    for (;;) {
+        while (!check_line(state.line, numvariables, lineinput))
+            remove_last_character(state);
+
+        KeyWait result = wait_for_key(state);
+        if (result != KeyWait::pressed)
+            return result;
+
+        switch (state.key->chr[0]) {
+        case 13:
+            return KeyWait::pressed;
+        case 7: // beep!
+            qbs_print(state.key, 0);
+            break;
+        case 8: // backspace
+            if (state.line->len)
+                remove_last_character(state);
+            break;
+        case 9: // tab
+            state.spaces = 8 - (state.line->len & 7);
+            break;
+        case 10: // linefeed
+        // other ASCII chars that cannot be printed
+        case 11:
+        case 12:
+        case 28:
+        case 29:
+        case 30:
+        case 31:
+            break;
+        default:
+            if (!write_page->console)
+                qbs_print(state.key, 0);
+            qbs_set(state.line, qbs_add(state.line, state.key));
+        }
+    }
+}
+
+// input method (complex, calls other qbs functions)
 void qbs_input(int32 numvariables, uint8 newline) {
     if (is_error_pending())
         return;
-    int32 i, i2, i3, i4, i5, i6, chr;
+    int32 i;
 
-    static int32 autodisplay_backup;
+    int32 autodisplay_backup;
     autodisplay_backup = autodisplay;
     autodisplay = 1;
 
-    static int32 source_backup;
+    int32 source_backup;
     source_backup = func__source();
     sub__source(func__dest());
 
     // duplicate dest image so any changes can be reverted
-    static int32 dest_image, dest_image_temp, dest_image_holding_cursor;
-    dest_image = func__copyimage(func__dest(), NULL, NULL);
-    if (dest_image == -1)
+    InputState state = {};
+    state.dest_image = func__copyimage(func__dest(), NULL, NULL);
+    if (state.dest_image == -1)
         error(516); // out of memory
-    dest_image_temp = func__copyimage(func__dest(), NULL, NULL);
-    if (dest_image_temp == -1)
+    state.dest_image_temp = func__copyimage(func__dest(), NULL, NULL);
+    if (state.dest_image_temp == -1)
         error(517); // out of memory
-    static int32 dest_image_cursor_x, dest_image_cursor_y;
-    dest_image_cursor_x = write_page->cursor_x;
-    dest_image_cursor_y = write_page->cursor_y;
-    dest_image_holding_cursor = write_page->holding_cursor;
+    state.cursor_x = write_page->cursor_x;
+    state.cursor_y = write_page->cursor_y;
+    state.holding_cursor = write_page->holding_cursor;
 
-    uint32 qbs_tmp_base = qbs_tmp_list_nexti;
+    state.qbs_tmp_base = qbs_tmp_list_nexti;
 
-    static int32 lineinput;
-    lineinput = 0;
+    bool lineinput = false;
     if (qbs_input_variabletypes[1] & ISSTRING) {
         if (qbs_input_variabletypes[1] & 512) {
             qbs_input_variabletypes[1] = -512;
-            lineinput = 1;
+            lineinput = true;
         }
     }
 
     cursor_show_last = write_page->cursor_show;
     write_page->cursor_show = 1;
 
-    int32 addspaces;
-    addspaces = 0;
-    qbs *inpstr = qbs_new(0, 0);  // not temp so must be freed
-    qbs *inpstr2 = qbs_new(0, 0); // not temp so must be freed
-    qbs *key = qbs_new(0, 0);     // not temp so must be freed
-    qbs *c = qbs_new(1, 0);       // not temp so must be freed
+    state.line = qbs_new(0, 0); // not temp so must be freed
+    state.key = qbs_new(0, 0);  // not temp so must be freed
 
     for (i = 1; i <= numvariables; i++)
         qbs_input_arguements[i] = qbs_new(0, 0);
@@ -224,1013 +773,32 @@ void qbs_input(int32 numvariables, uint8 newline) {
 
     } // i
 
-qbs_input_next:
-
-    int32 argn, firstchr, toomany;
-    toomany = 0;
-    argn = 1;
-    i = 0;
-    i2 = 0;
-    qbs_input_arguements[1]->len = 0;
-    firstchr = 1;
-qbs_input_sep_arg:
-
-    if (i < inpstr->len) {
-
-        if (inpstr->chr[i] == 44) { //","
-            if (i2 != 1) {          // not in the middle of a string
-                if (!lineinput) {
-                    i2 = 0;
-                    argn = argn + 1;
-                    if (argn > numvariables) {
-                        toomany = 1;
-                        goto qbs_input_sep_arg_done;
-                    }
-                    qbs_input_arguements[argn]->len = 0;
-                    firstchr = 1;
-                    goto qbs_input_next_arg;
-                }
-            }
-        }
-
-        if (inpstr->chr[i] == 34) { //"
-            if (firstchr) {
-                if (!lineinput) {
-                    i2 = 1; // requires closure
-                    firstchr = 0;
-                    goto qbs_input_next_arg;
-                }
-            }
-            if (i2 == 1) {
-                i2 = 2;
-                goto qbs_input_next_arg;
-            }
-        }
-
-        if (i2 == 2) {
-            goto backspace; // INVALID! Cannot have any characters after a closed "..."
-        }
-
-        c->chr[0] = inpstr->chr[i];
-        qbs_set(qbs_input_arguements[argn], qbs_add(qbs_input_arguements[argn], c));
-
-        firstchr = 0;
-    qbs_input_next_arg:;
-        i++;
-        goto qbs_input_sep_arg;
-    }
-qbs_input_sep_arg_done:
-    if (toomany)
-        goto backspace;
-
-    // validate current arguments
-    // ASSUME LEADING & TRAILING SPACES REMOVED!
-    uint8 valid;
-    uint8 neg;
-    int32 completewith;
-    int32 l;
-    uint8 *cp, *cp2;
-    uint64 max, max_neg, multiple, value;
-    uint64 hexvalue;
-
-    completewith = -1;
-    valid = 1;
-    l = qbs_input_arguements[argn]->len;
-    cp = qbs_input_arguements[argn]->chr;
-    neg = 0;
-
-    if ((qbs_input_variabletypes[argn] & ISSTRING) == 0) {
-        if ((qbs_input_variabletypes[argn] & ISFLOAT) == 0) {
-            if ((qbs_input_variabletypes[argn] & 511) <= 32) { // cannot handle INTEGER64 variables using this method!
-                int64 finalvalue;
-                // it's an integer variable!
-                finalvalue = 0;
-                if (l == 0) {
-                    completewith = 48;
-                    goto typechecked_integer;
-                }
-                // calculate max & max_neg (i4 used to store number of bits)
-                i4 = qbs_input_variabletypes[argn] & 511;
-                max = 1;
-                max <<= i4;
-                max--;
-
-                // check for hex/oct/bin
-                if ((i3 = hexoct2uint64(qbs_input_arguements[argn]))) {
-                    hexvalue = hexoct2uint64_value;
-                    if (hexvalue > max) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    // i. check max num of "digits" required to represent a value, if more exist cull excess
-                    // ii. set completewith value (if necessary)
-                    if (i3 == 1) {
-                        value = max;
-                        i = 0;
-                        for (i2 = 1; i2 <= 16; i2++) {
-                            if (value & 0xF)
-                                i = i2;
-                            value >>= 4;
-                        }
-                        if (l > (2 + i)) {
-                            valid = 0;
-                            goto typechecked;
-                        }
-                        if (l == 1)
-                            completewith = 72; //"H"
-                        if (l == 2)
-                            completewith = 48; //"0"
-                    }
-                    if (i3 == 2) {
-                        value = max;
-                        i = 0;
-                        for (i2 = 1; i2 <= 22; i2++) {
-                            if (value & 0x7)
-                                i = i2;
-                            value >>= 3;
-                        }
-                        if (l > (2 + i)) {
-                            valid = 0;
-                            goto typechecked;
-                        }
-                        if (l == 1)
-                            completewith = 79; //"O"
-                        if (l == 2)
-                            completewith = 48; //"0"
-                    }
-                    if (i3 == 3) {
-                        value = max;
-                        i = 0;
-                        for (i2 = 1; i2 <= 64; i2++) {
-                            if (value & 0x1)
-                                i = i2;
-                            value >>= 1;
-                        }
-                        if (l > (2 + i)) {
-                            valid = 0;
-                            goto typechecked;
-                        }
-                        if (l == 1)
-                            completewith = 66; //"B"
-                        if (l == 2)
-                            completewith = 48; //"0"
-                    }
-                    finalvalue = hexvalue;
-                    goto typechecked_integer;
-                }
-
-                // max currently contains the largest UNSIGNED value possible, adjust as necessary
-                if (qbs_input_variabletypes[argn] & ISUNSIGNED) {
-                    max_neg = 0;
-                } else {
-                    max >>= 1;
-                    max_neg = max + 1;
-                }
-                // check for - sign
-                i2 = 0;
-                if ((qbs_input_variabletypes[argn] & ISUNSIGNED) == 0) {
-                    if (cp[i2] == 45) { //"-"
-                        if (l == 1) {
-                            completewith = 48;
-                            goto typechecked_integer;
-                        }
-                        i2++;
-                        neg = 1;
-                    }
-                }
-                // after a leading 0 no other digits are possible, return an error if this is the case
-                if (cp[i2] == 48) {
-                    if (l > (i2 + 1)) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                }
-                // scan the "number"...
-                multiple = 1;
-                value = 0;
-                for (i = l - 1; i >= i2; i--) {
-                    i3 = cp[i] - 48;
-                    if ((i3 >= 0) && (i3 <= 9)) {
-                        value += multiple * i3;
-                        if (qbs_input_variabletypes[argn] & ISUNSIGNED) {
-                            if (value > max) {
-                                valid = 0;
-                                goto typechecked;
-                            }
-                        } else {
-                            if (neg) {
-                                if (value > max_neg) {
-                                    valid = 0;
-                                    goto typechecked;
-                                }
-                            } else {
-                                if (value > max) {
-                                    valid = 0;
-                                    goto typechecked;
-                                }
-                            }
-                        }
-                    } else {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    multiple *= 10;
-                } // next i
-                if (neg)
-                    finalvalue = -value;
-                else
-                    finalvalue = value;
-            typechecked_integer:
-                // set variable to finalvalue
-                if ((qbs_input_variabletypes[argn] & ISOFFSETINBITS) == 0) { // reg. numeric variable
-                    memcpy(qbs_input_variableoffsets[argn], &finalvalue, (qbs_input_variabletypes[argn] & 511) >> 3);
-                }
-                goto typechecked;
-            }
-        }
-    }
-
-    if (qbs_input_variabletypes[argn] & ISSTRING) {
-        if (((qbs *)qbs_input_variableoffsets[argn])->fixed) {
-            if (l > ((qbs *)qbs_input_variableoffsets[argn])->len) {
-                valid = 0;
-                goto typechecked;
-            }
-        }
-        qbs_set((qbs *)qbs_input_variableoffsets[argn], qbs_input_arguements[argn]);
-        goto typechecked;
-    }
-
-    // INTEGER64 type
-    // int64 range:          \969223372036854775808 to  9223372036854775807
-    // uint64 range: 0                    to 18446744073709551615
-    if ((qbs_input_variabletypes[argn] & ISSTRING) == 0) {
-        if ((qbs_input_variabletypes[argn] & ISFLOAT) == 0) {
-            if ((qbs_input_variabletypes[argn] & 511) == 64) {
-                if (l == 0) {
-                    completewith = 48;
-                    *(int64 *)qbs_input_variableoffsets[argn] = 0;
-                    goto typechecked;
-                }
-
-                // check for hex/oct/bin
-                // QB64Rust: max is set here; QB64pe compared with the max of the branch above, which a 64-bit
-                // variable never runs, so the limit was whatever the stack held. hexoct2uint64 refuses more than 64 bits.
-                max = 0xFFFFFFFFFFFFFFFFull;
-                if ((i3 = hexoct2uint64(qbs_input_arguements[argn]))) {
-                    hexvalue = hexoct2uint64_value;
-                    if (hexvalue > max) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    // set completewith value (if necessary)
-                    if (i3 == 1)
-                        if (l == 1)
-                            completewith = 72; //"H"
-                    if (i3 == 2)
-                        if (l == 1)
-                            completewith = 79; //"O"
-                    if (i3 == 3)
-                        if (l == 1)
-                            completewith = 66; //"B"
-                    if (l == 2)
-                        completewith = 48; //"0"
-                    *(uint64 *)qbs_input_variableoffsets[argn] = hexvalue;
-                    goto typechecked;
-                }
-
-                // check for - sign
-                i2 = 0;
-                if ((qbs_input_variabletypes[argn] & ISUNSIGNED) == 0) {
-                    if (cp[i2] == 45) { //"-"
-                        if (l == 1) {
-                            completewith = 48;
-                            *(int64 *)qbs_input_variableoffsets[argn] = 0;
-                            goto typechecked;
-                        }
-                        i2++;
-                        neg = 1;
-                    }
-                }
-                // after a leading 0 no other digits are possible, return an error if this is the case
-                if (cp[i2] == 48) {
-                    if (l > (i2 + 1)) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                }
-                // count how many digits are in the number
-                i4 = 0;
-                for (i = l - 1; i >= i2; i--) {
-                    i3 = cp[i] - 48;
-                    if ((i3 < 0) || (i3 > 9)) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    i4++;
-                } // i
-                if (qbs_input_variabletypes[argn] & ISUNSIGNED) {
-                    if (i4 < 20)
-                        goto typechecked_int64;
-                    if (i4 > 20) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-
-                    cp2 = (uint8 *)uint64_max[0];
-                } else {
-                    if (i4 < 19)
-                        goto typechecked_int64;
-                    if (i4 > 19) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    if (neg)
-                        cp2 = (uint8 *)int64_max_neg[0];
-                    else
-                        cp2 = (uint8 *)int64_max[0];
-                }
-                // number of digits valid, but exact value requires checking
-                cp = qbs_input_arguements[argn]->chr;
-                for (i = 0; i < i4; i++) {
-                    if (cp[i + i2] < cp2[i])
-                        goto typechecked_int64;
-                    if (cp[i + i2] > cp2[i]) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                }
-            typechecked_int64:
-                // add character 0 to end to make it a null terminated string
-                c->chr[0] = 0;
-                qbs_set(qbs_input_arguements[argn], qbs_add(qbs_input_arguements[argn], c));
-                if (qbs_input_variabletypes[argn] & ISUNSIGNED) {
-                    sscanf((char *)qbs_input_arguements[argn]->chr, "%" SCNu64, (uint64_t *)qbs_input_variableoffsets[argn]);
-                } else {
-                    sscanf((char *)qbs_input_arguements[argn]->chr, "%" SCNd64, (int64_t *)qbs_input_variableoffsets[argn]);
-                }
-                goto typechecked;
-            }
-        }
-    }
-
-    // check ISFLOAT type?
-    //[-]9999[.]9999[E/D][+/-]99999
-    if (qbs_input_variabletypes[argn] & ISFLOAT) {
-        static int32 digits_before_point;
-        static int32 digits_after_point;
-        static int32 zeros_after_point;
-        static int32 neg_power;
-        digits_before_point = 0;
-        digits_after_point = 0;
-        neg_power = 0;
-        value = 0;
-        zeros_after_point = 0;
-        num_significant_digits = 0;
-
-        // set variable to 0
-        if ((qbs_input_variabletypes[argn] & 511) == 32)
-            *(float *)qbs_input_variableoffsets[argn] = 0;
-        if ((qbs_input_variabletypes[argn] & 511) == 64)
-            *(double *)qbs_input_variableoffsets[argn] = 0;
-        if ((qbs_input_variabletypes[argn] & 511) == 256)
-            *(long double *)qbs_input_variableoffsets[argn] = 0;
-
-        // begin with a generic assessment, regardless of whether it is single, double or float
-        if (l == 0) {
-            completewith = 48;
-            goto typechecked;
-        }
-
-        // check for hex/oct/bin
-        if ((i3 = hexoct2uint64(qbs_input_arguements[argn]))) {
-            hexvalue = hexoct2uint64_value;
-            // set completewith value (if necessary)
-            if (i3 == 1)
-                if (l == 1)
-                    completewith = 72; //"H"
-            if (i3 == 2)
-                if (l == 1)
-                    completewith = 79; //"O"
-            if (i3 == 3)
-                if (l == 1)
-                    completewith = 66; //"B"
-            if (l == 2)
-                completewith = 48; //"0"
-            // nb. because VC6 didn't support...
-            // error C2520: conversion from uint64 to double not implemented, use signed int64
-            // I've implemented a work-around so correct values will be returned
-            static int64 transfer;
-            transfer = 0x7FFFFFFF;
-            transfer <<= 32;
-            transfer |= 0xFFFFFFFF;
-            while (hexvalue > transfer) {
-                hexvalue -= transfer;
-                if ((qbs_input_variabletypes[argn] & 511) == 32)
-                    *(float *)qbs_input_variableoffsets[argn] += transfer;
-                if ((qbs_input_variabletypes[argn] & 511) == 64)
-                    *(double *)qbs_input_variableoffsets[argn] += transfer;
-                if ((qbs_input_variabletypes[argn] & 511) == 256)
-                    *(long double *)qbs_input_variableoffsets[argn] += transfer;
-            }
-            transfer = hexvalue;
-            if ((qbs_input_variabletypes[argn] & 511) == 32)
-                *(float *)qbs_input_variableoffsets[argn] += transfer;
-            if ((qbs_input_variabletypes[argn] & 511) == 64)
-                *(double *)qbs_input_variableoffsets[argn] += transfer;
-            if ((qbs_input_variabletypes[argn] & 511) == 256)
-                *(long double *)qbs_input_variableoffsets[argn] += transfer;
-            goto typechecked;
-        }
-
-        // check for - sign
-        i2 = 0;
-        if (cp[i2] == 45) { //"-"
-            if (l == 1) {
-                completewith = 48;
-                goto typechecked;
-            }
-            i2++;
-            neg = 1;
-        }
-        // if it starts with 0, it may only have one leading 0
-        if (cp[i2] == 48) {
-            if (l > (i2 + 1)) {
-                i2++;
-                if (cp[i2] == 46)
-                    goto decimal_point;
-                valid = 0;
-                goto typechecked; // expected a decimal point
-                // nb. of course, user could have typed D or E BUT there is no point
-                //    calculating 0 to the power of anything!
-            } else
-                goto typechecked; // validate, as no other data is required
-        }
-        // scan digits before decimal place
-        for (i = i2; i < l; i++) {
-            i3 = cp[i];
-            if ((i3 == 68) || (i3 == (68 + 32)) || (i3 == 69) || (i3 == (69 + 32))) { // d,D,e,E?
-                if (i == i2) {
-                    valid = 0;
-                    goto typechecked;
-                } // cannot begin with d,D,e,E!
-                i2 = i;
-                goto exponent;
-            }
-            if (i3 == 46) {
-                i2 = i;
-                goto decimal_point;
-            } // nb. it can begin with a decimal point!
-            i3 -= 48;
-            if ((i3 < 0) || (i3 > 9)) {
-                valid = 0;
-                goto typechecked;
-            }
-            digits_before_point++;
-            // nb. because leading 0 is handled differently, all digits are significant
-            significant_digits[num_significant_digits] = i3 + 48;
-            num_significant_digits++;
-        }
-        goto assess_float;
-    ////////////////////////////////
-    decimal_point:;
-        i4 = 1;
-        if (i2 == (l - 1)) {
-            completewith = 48;
-            goto assess_float;
-        }
-        i2++;
-        for (i = i2; i < l; i++) {
-            i3 = cp[i];
-            if ((i3 == 68) || (i3 == (68 + 32)) || (i3 == 69) || (i3 == (69 + 32))) { // d,D,e,E?
-                if (num_significant_digits) {
-                    if (i == i2) {
-                        valid = 0;
-                        goto typechecked;
-                    } // cannot begin with d,D,e,E just after a decimal point!
-                    i2 = i;
-                    goto exponent;
-                }
-            }
-            i3 -= 48;
-            if ((i3 < 0) || (i3 > 9)) {
-                valid = 0;
-                goto typechecked;
-            }
-            if (i3)
-                i4 = 0;
-            if (i4)
-                zeros_after_point++;
-            digits_after_point++;
-            if ((num_significant_digits) || i3) {
-                significant_digits[num_significant_digits] = i3 + 48;
-                num_significant_digits++;
-            }
-        } // i
-        goto assess_float;
-    ////////////////////////////////
-    exponent:;
-
-        // ban d/D for SINGLE precision input
-        if ((qbs_input_variabletypes[argn] & 511) == 32) { // SINGLE
-            i3 = cp[i2];
-            if ((i3 == 68) || (i3 == (68 + 32))) { // d/D
-                valid = 0;
-                goto typechecked;
-            }
-        }
-        // correct "D" notation for c++ scanf
-        i3 = cp[i2];
-        if ((i3 == 68) || (i3 == (68 + 32))) { // d/D
-            cp[i2] = 69;                       //"E"
-        }
-        if (i2 == (l - 1)) {
-            completewith = 48;
-            goto assess_float;
-        }
-        i2++;
-        // check for optional + or -
-        i3 = cp[i2];
-        if (i3 == 45) { //"-"
-            if (i2 == (l - 1)) {
-                completewith = 48;
-                goto assess_float;
-            }
-            neg_power = 1;
-            i2++;
-        }
-        if (i3 == 43) { //"+"
-            if (i2 == (l - 1)) {
-                completewith = 48;
-                goto assess_float;
-            }
-            i2++;
-        }
-        // nothing valid after a leading 0
-        if (cp[i2] == 48) { // 0
-            if (l > (i2 + 1)) {
-                valid = 0;
-                goto typechecked;
-            }
-        }
-        multiple = 1;
-        value = 0;
-        for (i = l - 1; i >= i2; i--) {
-            i3 = cp[i] - 48;
-            if ((i3 >= 0) && (i3 <= 9)) {
-
-                value += multiple * i3;
-            } else {
-                valid = 0;
-                goto typechecked;
-            }
-            multiple *= 10;
-        } // i
-    //////////////////////////
-    assess_float:;
-        // nb. 0.???? means digits_before_point==0
-
-        if ((qbs_input_variabletypes[argn] & 511) == 32) { // SINGLE
-            // QB:           \B13.402823    E+38 to \B11.401298    E-45
-            // WIKIPEDIA:    \B13.4028234   E+38 to ?
-            // OTHER SOURCE: \B13.402823466 E+38 to \B11.175494351 E-38
-            if (neg_power)
-                value = -value;
-            // special case->single 0 after point
-            if ((zeros_after_point == 1) && (digits_after_point == 1)) {
-                digits_after_point = 0;
-                zeros_after_point = 0;
-            }
-            // upper overflow check
-            // i. check that value doesn't consist solely of 0's
-            if (zeros_after_point > 43) {
-                valid = 0;
-                goto typechecked;
-            } // cannot go any further without reversal by exponent
-            if ((digits_before_point == 0) && (digits_after_point == zeros_after_point))
-                goto nooverflow_float;
-            // ii. calculate the position of the first WHOLE digit (in i)
-            i = digits_before_point;
-            if (!i)
-                i = -zeros_after_point;
-            /*EXAMPLES:
-                1.0         i=1
-                12.0        i=2
-                0.1         i=0
-                0.01        i=-1
-            */
-            i = i + value; // apply exponent
-            if (i > 39) {
-                valid = 0;
-                goto typechecked;
-            }
-            // nb. the above blocks the ability to type a long-int32 number and use a neg exponent
-            //    to validate it
-            //********IMPORTANT: if i==39 then the first 7 digits MUST be scanned!!!
-            if (i == 39) {
-                cp2 = (uint8 *)single_max[0];
-                i2 = num_significant_digits;
-                if (i2 > 7)
-                    i2 = 7;
-                for (i3 = 0; i3 < i2; i3++) {
-                    if (significant_digits[i3] > *cp2) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    if (significant_digits[i3] < *cp2)
-                        break;
-                    cp2++;
-                }
-            }
-            // check for pointless levels of precision (eg. 1.21351273512653625116212!)
-            if (digits_after_point) {
-                if (digits_before_point) {
-                    if ((digits_after_point + digits_before_point) > 8) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                } else {
-                    if ((digits_after_point - zeros_after_point) > 8) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                }
-            }
-            // check for "under-flow"
-            if (i < -44) {
-                valid = 0;
-                goto typechecked;
-            }
-            //********IMPORTANT: if i==-44 then the first 7 digits MUST be scanned!!!
-            if (i == -44) {
-                cp2 = (uint8 *)single_max_neg[0];
-                i2 = num_significant_digits;
-                if (i2 > 7)
-                    i2 = 7;
-                for (i3 = 0; i3 < i2; i3++) {
-                    if (significant_digits[i3] < *cp2) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    if (significant_digits[i3] > *cp2)
-                        break;
-                    cp2++;
-                }
-            }
-        nooverflow_float:;
-            c->chr[0] = 0;
-            qbs_set(qbs_input_arguements[argn], qbs_add(qbs_input_arguements[argn], c));
-            sscanf((char *)qbs_input_arguements[argn]->chr, "%f", (float *)qbs_input_variableoffsets[argn]);
-            goto typechecked;
-        }
-
-        if ((qbs_input_variabletypes[argn] & 511) == 64) { // DOUBLE
-            // QB: Double (15-digit) precision \B11.7976931 D+308 to \B14.940656 D-324
-            // WIKIPEDIA:    \B11.7976931348623157 D+308 to ???
-            // OTHER SOURCE: \B11.7976931348623157 D+308 to \B12.2250738585072014E-308
-
-            if (neg_power)
-                value = -value;
-            // special case->single 0 after point
-            if ((zeros_after_point == 1) && (digits_after_point == 1)) {
-                digits_after_point = 0;
-                zeros_after_point = 0;
-            }
-            // upper overflow check
-            // i. check that value doesn't consist solely of 0's
-            if (zeros_after_point > 322) {
-                valid = 0;
-                goto typechecked;
-            } // cannot go any further without reversal by exponent
-            if ((digits_before_point == 0) && (digits_after_point == zeros_after_point))
-                goto nooverflow_double;
-            // ii. calculate the position of the first WHOLE digit (in i)
-            i = digits_before_point;
-            if (!i)
-                i = -zeros_after_point;
-            i = i + value; // apply exponent
-            if (i > 309) {
-                valid = 0;
-                goto typechecked;
-            }
-            // nb. the above blocks the ability to type a long-int32 number and use a neg exponent
-            //    to validate it
-            //********IMPORTANT: if i==309 then the first 8 digits MUST be scanned!!!
-            if (i == 309) {
-                cp2 = (uint8 *)double_max[0];
-                i2 = num_significant_digits;
-                if (i2 > 8)
-                    i2 = 8;
-                for (i3 = 0; i3 < i2; i3++) {
-                    if (significant_digits[i3] > *cp2) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    if (significant_digits[i3] < *cp2)
-                        break;
-                    cp2++;
-                }
-            }
-            // check for pointless levels of precision (eg. 1.21351273512653625116212!)
-            if (digits_after_point) {
-                if (digits_before_point) {
-                    if ((digits_after_point + digits_before_point) > 16) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                } else {
-                    if ((digits_after_point - zeros_after_point) > 16) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                }
-            }
-            // check for "under-flow"
-            if (i < -323) {
-                valid = 0;
-                goto typechecked;
-            }
-            //********IMPORTANT: if i==-323 then the first 7 digits MUST be scanned!!!
-            if (i == -323) {
-                cp2 = (uint8 *)double_max_neg[0];
-                i2 = num_significant_digits;
-                if (i2 > 7)
-                    i2 = 7;
-                for (i3 = 0; i3 < i2; i3++) {
-                    if (significant_digits[i3] < *cp2) {
-                        valid = 0;
-                        goto typechecked;
-                    }
-                    if (significant_digits[i3] > *cp2)
-                        break;
-                    cp2++;
-                }
-            }
-        nooverflow_double:;
-            c->chr[0] = 0;
-            qbs_set(qbs_input_arguements[argn], qbs_add(qbs_input_arguements[argn], c));
-            sscanf((char *)qbs_input_arguements[argn]->chr, "%lf", (double *)qbs_input_variableoffsets[argn]);
-            goto typechecked;
-        }
-
-        if ((qbs_input_variabletypes[argn] & 511) == 256) { // FLOAT
-            // at present, there is no defined limit for FLOAT type numbers, so no restrictions
-            // are applied!
-            c->chr[0] = 0;
-            qbs_set(qbs_input_arguements[argn], qbs_add(qbs_input_arguements[argn], c));
-
-            static double sscanf_fix;
-            sscanf((char *)qbs_input_arguements[argn]->chr, "%lf", &sscanf_fix);
-            *(long double *)qbs_input_variableoffsets[argn] = sscanf_fix;
-        }
-
-    } // ISFLOAT
-
-// undefined/uncheckable types fall through as valid!
-typechecked:;
-    if (!valid)
-        goto backspace;
-
-    qbs_set(inpstr2, inpstr);
-
-    // input a key
-
-qbs_input_invalidinput:
-
-    static int32 showing_cursor;
-    showing_cursor = 0;
-
-qbs_input_wait_for_key:
-
-    // toggle box cursor
-    if (!write_page->text) {
-        i = 1;
-        if ((write_page->font >= 32) || (write_page->compatible_mode == 256) || (write_page->compatible_mode == 32)) {
-            if (GetTicks() & 512)
-                i = 0;
-        }
-        if (i != showing_cursor) {
-            showing_cursor ^= 1;
-            static int32 x, y, x2, y2, fx, fy, alpha, cw;
-            static uint32 c;
-            alpha = write_page->alpha_disabled;
-            write_page->alpha_disabled = 1;
-            fy = fontheight[write_page->font];
-            fx = fontwidth[write_page->font];
-            if (!fx)
-                fx = 1;
-            cw = fx;
-            if ((write_page->font >= 32) || (write_page->compatible_mode == 256) || (write_page->compatible_mode == 32))
-                cw = 1;
-            y2 = (write_page->cursor_y - 1) * fy;
-            for (y = 0; y < fy; y++) {
-                x2 = (write_page->cursor_x - 1) * fx;
-                for (x = 0; x < cw; x++) {
-                    pset(x2, y2, point(x2, y2) ^ write_page->color);
-                    x2++;
-                }
-                y2++;
-            }
-            write_page->alpha_disabled = alpha;
-        }
-    } //! write_page->text
-
-    if (addspaces) {
-        addspaces--;
-        c->chr[0] = 32;
-        qbs_set(key, c);
-    } else {
-
-        if (write_page->console) {
-            qbs_set(key, qbs_new_txt(""));
-            chr = qb64rust_stdin_getc(); // QB64Rust: UTF-8 from a Windows console (utf8-input, design D4)
-            if (chr != EOF) {
-                if (chr == '\n')
-                    chr = 13;
-                qbs_set(key, qbs_new_txt(" "));
-                key->chr[0] = chr;
-            } else if (inpstr->len) {
-                // the last line had no newline: take it as ended
-                qbs_set(key, qbs_new_txt(" "));
-                key->chr[0] = 13;
-            } else {
-                // the input has ended: Input past end of file, and leave as the Enter path does
-                error(62);
-                for (i = 1; i <= numvariables; i++) {
-                    qbs_free(qbs_input_arguements[i]);
-                }
-                qbs_free(c);
-                qbs_free(inpstr);
-                qbs_free(inpstr2);
-                qbs_free(key);
-                write_page->cursor_show = cursor_show_last;
-                sub__freeimage(dest_image, 1);
-                sub__freeimage(dest_image_temp, 1);
-                if (autodisplay_backup == 0) {
-                    autodisplay = -1; // toggle request
-                    while (autodisplay)
-                        Sleep(1);
-                }
-                sub__source(source_backup);
-                return;
-            }
-        } else {
-            Sleep(10);
-            qbs_set(key, qbs_inkey());
-        }
-
-        qbs_cleanup(qbs_tmp_base, 0);
-    }
-    if (stop_program)
+    KeyWait result = edit_line(state, numvariables, lineinput);
+    if (result == KeyWait::program_stopped)
         return;
-    // QB64Rust: a UTF-8 program's typed character is a key of 2 to 4 bytes (utf8-input, design D2)
-    if (key->len != 1 && !(qb64rust_strings_utf8 && key->len > 1 && key->chr[0] >= 192))
-        goto qbs_input_wait_for_key;
+    if (result == KeyWait::input_ended)
+        error(62); // Input past end of file
+    else if (newline && !write_page->console)
+        qbs_print(qbs_new_txt(""), 1);
 
-    // remove box cursor
-    if (!write_page->text) {
-        if (showing_cursor) {
-            showing_cursor = 0;
-            static int32 x, y, x2, y2, fx, fy, cw, alpha;
-            static uint32 c;
-            alpha = write_page->alpha_disabled;
-            write_page->alpha_disabled = 1;
-            fy = fontheight[write_page->font];
-            fx = fontwidth[write_page->font];
-            if (!fx)
-                fx = 1;
-            cw = fx;
-            if ((write_page->font >= 32) || (write_page->compatible_mode == 256) || (write_page->compatible_mode == 32))
-                cw = 1;
-            y2 = (write_page->cursor_y - 1) * fy;
-            for (y = 0; y < fy; y++) {
-                x2 = (write_page->cursor_x - 1) * fx;
-                for (x = 0; x < cw; x++) {
-                    pset(x2, y2, point(x2, y2) ^ write_page->color);
-                    x2++;
-                }
-                y2++;
-            }
-            write_page->alpha_disabled = alpha;
-        }
-    } //! write_page->text
+    for (i = 1; i <= numvariables; i++)
+        qbs_free(qbs_input_arguements[i]);
+    qbs_free(state.line);
+    qbs_free(state.key);
 
-    // input should disallow certain characters
-    if (key->chr[0] == 7) {
-        qbs_print(key, 0);
-        goto qbs_input_next;
-    } // beep!
-    if (key->chr[0] == 10)
-        goto qbs_input_next; // linefeed
-    if (key->chr[0] == 9) {  // tab
-        i = 8 - (inpstr2->len & 7);
-        addspaces = i;
-        goto qbs_input_next;
-    }
-    // other ASCII chars that cannot be printed
-    if (key->chr[0] == 11)
-        goto qbs_input_next;
-    if (key->chr[0] == 12)
-        goto qbs_input_next;
-    if (key->chr[0] == 28)
-        goto qbs_input_next;
-    if (key->chr[0] == 29)
-        goto qbs_input_next;
-    if (key->chr[0] == 30)
-        goto qbs_input_next;
-    if (key->chr[0] == 31)
-        goto qbs_input_next;
+    write_page->cursor_show = cursor_show_last;
 
-    if (key->chr[0] == 13) {
-        // assume input is valid
+    sub__freeimage(state.dest_image, 1);
+    sub__freeimage(state.dest_image_temp, 1);
 
-        // autofinish (if necessary)
-
-        // assume all parts entered
-
-        for (i = 1; i <= numvariables; i++) {
-            qbs_free(qbs_input_arguements[i]);
-        }
-
-        if (newline) {
-            c->len = 0;
-            if (!write_page->console)
-                qbs_print(c, 1);
-        }
-        qbs_free(c);
-        qbs_free(inpstr);
-        qbs_free(inpstr2);
-        qbs_free(key);
-
-        write_page->cursor_show = cursor_show_last;
-
-        sub__freeimage(dest_image, 1);
-        sub__freeimage(dest_image_temp, 1);
-
-        if (autodisplay_backup == 0) {
-            autodisplay = -1; // toggle request
-            while (autodisplay)
-                Sleep(1);
-        }
-
-        sub__source(source_backup);
-
-        return;
+    if (autodisplay_backup == 0) {
+        autodisplay = -1; // toggle request
+        while (autodisplay)
+            Sleep(1);
     }
 
-    if (key->chr[0] == 8) { // backspace
-    backspace:
-        if (!inpstr->len)
-            goto qbs_input_invalidinput;
-        inpstr->len--;
-        // QB64Rust: in a window, a UTF-8 program's backspace removes the whole last character (utf8-input, design D2)
-        if (qb64rust_strings_utf8 && !write_page->console) {
-            i = inpstr->len;
-            while (i > 0 && (inpstr->chr[i] & 0xC0) == 0x80 && inpstr->len - i < 3)
-                i--;
-            if (inpstr->chr[i] >= 192)
-                inpstr->len = i;
-        }
-        i2 = func__dest();                      // backup current dest
-        sub_pcopy(dest_image, dest_image_temp); // copy original background to temp
-        // write characters to temp
-        sub__dest(dest_image_temp);
-        write_page->cursor_x = dest_image_cursor_x;
-        write_page->cursor_y = dest_image_cursor_y;
-        write_page->holding_cursor = dest_image_holding_cursor;
-        if (qb64rust_strings_utf8) {
-            // one character at a time, as the loop below prints one byte at a time
-            for (i = 0; i < inpstr->len; i += i3) {
-                qb64rust_utf8_next(inpstr->chr, inpstr->len, i, &i3);
-                qbs_print(qbs_new_txt_len((char *)inpstr->chr + i, i3), 0);
-            }
-        } else {
-            for (i = 0; i < inpstr->len; i++) {
-                key->chr[0] = inpstr->chr[i];
-                qbs_print(key, 0);
-            }
-        }
-        sub__dest(i2);
-        // copy temp to dest
-        sub_pcopy(dest_image_temp, i2);
-        // update cursor
-        write_page->cursor_x = img[-dest_image_temp].cursor_x;
-        write_page->cursor_y = img[-dest_image_temp].cursor_y;
-        goto qbs_input_next;
-    }
-
-    // affect inpstr2 with key
-    qbs_set(inpstr2, qbs_add(inpstr2, key));
-
-    // perform actual update
-    if (!write_page->console)
-        qbs_print(key, 0);
-
-    qbs_set(inpstr, inpstr2);
-
-    goto qbs_input_next;
-
-} // qbs_input
+    sub__source(source_backup);
+}
 
 // RANDOMIZE without a seed: asks for one on the screen and seeds RND with it (QB64Rust: moved here from libqb.cpp's
 // sub_randomize, so that a program without INPUT or such a RANDOMIZE links none of this file). Generated code calls
@@ -1242,7 +810,7 @@ void sub_randomize_prompt() {
         return;
 
     qbs_print(qbs_new_txt("Random-number seed (-32768 to 32767)? "), 0);
-    static int16_t integerseed;
+    int16_t integerseed;
     qbs_input_variabletypes[1] = 16; // id.t=16 'a signed 16 bit integer
     qbs_input_variableoffsets[1] = &integerseed;
     qbs_input(1, 1);

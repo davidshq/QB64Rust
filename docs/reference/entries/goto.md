@@ -29,6 +29,11 @@ digits with leading zeros dropped, or, with a point or a suffix, by its text as 
 The same label name in two bodies is two labels.
 <!-- src: language/control-flow "Labels per body" -->
 
+In the edition `next` a jump may leave a block and may not go into one, such as a loop, another part of an `IF` or
+another `CASE`: "`GOTO inside` jumps into the `FOR` on line 4: a jump may only leave a block". The same holds for
+`RESUME label`, and the label of an `ON ERROR GOTO` or a `RUN` stands in no block.
+<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
+
 ## Errors
 
 These are compile errors:

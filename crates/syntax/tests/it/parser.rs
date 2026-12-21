@@ -1619,3 +1619,119 @@ fn byref_markers() {
         same_as_a_name(&format!("{line}\n"));
     }
 }
+
+/// The forms of shared records with `REFTYPES` on (design D4 of `ref-type`; spec `language/shared-records`): a
+/// `REF TYPE` block, a field `OR NOTHING`, `NEW` with and without named fields, and `NOTHING` as a value.
+#[test]
+fn shared_record_forms() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:REFTYPES, DIMINIT\nREF TYPE City\n    cash AS LONG\n    army AS Army OR NOTHING\nEND TYPE\n\
+         DIM c AS City = NEW City(cash = 5, army = NOTHING)\nc = NEW City\nIF c.army <> NOTHING THEN x = 1\n"
+    ));
+}
+
+/// The accessors of the new nodes: `TypeHeader::is_ref`, and `NEW`'s type name and named fields.
+#[test]
+fn shared_record_accessors() {
+    use qb64rust_syntax::ast::{AssignStmt, Expr, SourceFile, TypeBlock};
+    let src = "$EXTENSIONS:REFTYPES\nREF TYPE City\n    cash AS LONG\nEND TYPE\nTYPE Spot\n    x AS LONG\nEND TYPE\n\
+               c = NEW City(cash = 5 + 1, name = \"x\")\n";
+    let program = parse_one(src.as_bytes());
+    assert!(!program.main().diagnostics.has_errors());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let text = |t: qb64rust_syntax::tree::Tok| &src[t.span.start as usize..t.span.end as usize];
+    let refs: Vec<_> = root
+        .statements()
+        .filter_map(TypeBlock::cast)
+        .map(|b| {
+            let h = b.header().unwrap();
+            (h.is_ref(), h.name().map(text))
+        })
+        .collect();
+    assert_eq!(refs, [(true, Some("City")), (false, Some("Spot"))]);
+    let assign = root.statements().find_map(AssignStmt::cast).unwrap();
+    let Some(Expr::New(new)) = assign.value() else {
+        panic!("not a NEW");
+    };
+    assert_eq!(new.type_name().map(text), Some("City"));
+    let names: Vec<_> = new.args().map(|a| a.name().map(text)).collect();
+    assert_eq!(names, [Some("cash"), Some("name")]);
+}
+
+/// `_REF TYPE`, `_NEW` and `_NOTHING` under `_REFTYPES`, where the plain words stay names (spec
+/// `compiler/extensions`, "The underscore spelling of REFTYPES").
+#[test]
+fn shared_record_underscore_words() {
+    let out = tree(
+        "$EXTENSIONS:_REFTYPES\n_REF TYPE City\n    n AS LONG\nEND TYPE\nc = _NEW City\nd = _NOTHING\n\
+         new = 1\nnothing = 2\nref = 3\n",
+    );
+    assert!(!out.contains("error"), "{out}");
+    assert_eq!(out.matches("RefMarker").count(), 1, "{out}");
+    assert_eq!(out.matches("NewExpr").count(), 1, "{out}");
+    assert_eq!(out.matches("NothingExpr").count(), 1, "{out}");
+}
+
+/// With `REFTYPES` on, the plain words are reserved and the error names the underscore spelling; with it off,
+/// they are names and the trees have none of the new nodes.
+#[test]
+fn shared_record_words_off_and_reserved() {
+    let body = "new = 1\nnothing = 2\nref = 3\nx = nothing + new\n";
+    let off = tree(body);
+    assert!(!off.contains("error"), "{off}");
+    for kind in ["RefMarker", "NewExpr", "NothingExpr"] {
+        assert!(!off.contains(kind), "{off}");
+    }
+    let on = parse_one(format!("$EXTENSIONS:REFTYPES\n{body}").as_bytes());
+    let errors = on.main().diagnostics.list();
+    assert!(
+        errors.iter().any(|e| e.message.contains("$EXTENSIONS:_REFTYPES")),
+        "{errors:?}"
+    );
+}
+
+/// A file saved by QuickBASIC 4.5 in its binary form: 0xFC, 0, and bytes that are no BASIC text.
+const QB45_BINARY: &[u8] = &[0xFC, 0, 1, 0, 12, 0, 0x81, 0, 200, 201, 0, 0, b'A', b'"', 10, 7];
+
+/// Spec `compiler/pipeline`, "A file saved in a binary form": one error at the file's start that names the form,
+/// and no parse error from the file's bytes. The tree still holds every byte.
+#[test]
+fn a_binary_file_gets_one_error() {
+    let p = parse_one(QB45_BINARY);
+    let errors = p.main().diagnostics.list();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].message.contains("QuickBASIC 4.5's binary format"),
+        "{errors:?}"
+    );
+    assert_eq!((errors[0].span.start, errors[0].span.end), (0, 0));
+    assert_eq!(p.main().root().span().end as usize, QB45_BINARY.len());
+    assert_eq!(p.main().root().child_nodes().count(), 0);
+}
+
+/// A loader that gives the binary file for every include.
+struct BinaryLoader;
+
+impl qb64rust_syntax::Loader for BinaryLoader {
+    fn load(
+        &mut self,
+        map: &mut SourceMap,
+        _from: qb64rust_base::FileId,
+        _path: &[u8],
+    ) -> Result<qb64rust_base::FileId, qb64rust_syntax::LoadError> {
+        Ok(map.add("old.bas", QB45_BINARY.to_vec()))
+    }
+}
+
+/// An included binary file is reported in its own tree, and the including file is parsed as it stands.
+#[test]
+fn an_included_binary_file_gets_one_error() {
+    let mut map = SourceMap::new();
+    let file = map.add("t.bas", b"PRINT 1\n'$INCLUDE:'old.bas'\nPRINT 2\n".to_vec());
+    let program = parse_settled(&mut map, file, &mut BinaryLoader);
+    assert!(program.main().diagnostics.list().is_empty());
+    let all = program.diagnostics();
+    assert_eq!(all.list().len(), 1, "{:?}", all.list());
+    assert_eq!(map.file(all.list()[0].span.file).name, "old.bas");
+    assert!(all.list()[0].message.contains("QuickBASIC 4.5's binary format"));
+}

@@ -54,7 +54,7 @@ LOOP UNTIL k = "N"
 SYSTEM
 
 ' Plays one maze. Gives true when the player leaves by the door, and false when they give up with Esc.
-FUNCTION PlayMaze
+FUNCTION PlayMaze RETURNS INTEGER
     DIM k AS STRING
     DIM y AS INTEGER
     y = Maze.ROWS * Draw.TILE + 8

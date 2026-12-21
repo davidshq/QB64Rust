@@ -1,0 +1,152 @@
+# 6. Conversions
+
+A conversion makes a value of one type into a value of another. Most are made without being written: where a value is
+stored, passed as an argument, used as an index or given back by a FUNCTION. This chapter says what each conversion
+gives. In which type an operator computes is in chapter 7.
+
+## 6.1 Where a value is converted
+
+### Semantics
+
+- `conv.where.1` A value is converted to the type of the place it is stored in: the target of an assignment, a parameter
+  without `BYREF`, a FUNCTION's result, an item of a list, a key or a value of a map, the counter of a `FOR`.
+  <!-- src: language/numeric-semantics "Storing into an integer variable"; language/procedures "Arguments are copies where PARAMS is on"; language/procedures "RETURN with a value in a FUNCTION" -->
+  <!-- test: tests\corpus\slice\s22_store_rules; verification\v97_a1_copies; verification\v96_a1_return_value -->
+- `conv.where.2` An index of an array or a list, a bound and the dimension of `LBOUND` and `UBOUND` are converted to
+  `_INTEGER64`.
+  <!-- src: language/arrays-and-types "Array elements"; language/arrays-and-types "LBOUND and UBOUND" -->
+  <!-- test: tests\corpus\slice\s20_arrays; verification\v85_d2_list_items -->
+- `conv.where.3` A number is converted to any other numeric type. Every other conversion between two types is an error:
+  between a string and a number, between an enum and anything else, between two record types, between two list or
+  map types.
+  <!-- src: language/numeric-semantics "Storing into an integer variable"; language/enums "A value of another type is refused"; language/arrays-and-types "Whole user-type values" -->
+  <!-- test: verification\v17_g_err_string_number; tests\frontend\enum_refuse_number_errors; tests\frontend\coll_value_errors -->
+
+### Remarks
+
+`VAL` makes a number of a string, and `STR$`, `_TOSTR$` and an interpolated string make text of a number.
+
+## 6.2 Between numeric types
+
+### Examples
+
+```qb64
+DIM i AS INTEGER, n AS LONG
+n = 2.5             ' 2
+n = 3.5             ' 4
+i = 70000           ' 4464
+n = 3000000000      ' -1294967296
+```
+
+### Semantics
+
+- `conv.num.1` (open: Q11) A floating-point value that is stored as an integer is rounded to the nearest whole number, and a half to
+  the even one. Nothing reports the lost fraction.
+  <!-- open: Q11 -->
+  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
+  <!-- test: tests\corpus\slice\s03_float_to_int; tests\frontend\store_integer; tests\differential\store\long.bas -->
+- `conv.num.2` (open: Q17) For a type of 16 bits or fewer, the value is made a `SINGLE` before it is rounded. 2.5000001 stored in an
+  `INTEGER` is 2, since the `SINGLE` nearest to it is 2.5, and stored in a `LONG` it is 3.
+  <!-- open: Q17 -->
+  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
+  <!-- test: tests\differential\store\integer.bas; tests\frontend\store_integer -->
+- `conv.num.3` (open: Q10) A whole number that is out of the range of an integer type keeps its lowest bits, as many as the type has.
+  No error is raised.
+  <!-- open: Q10 -->
+  <!-- src: language/numeric-semantics "Storing into an integer variable"; language/numeric-semantics "_BIT stores" -->
+  <!-- test: tests\corpus\slice\s02_integer_wrap; tests\corpus\slice\s22_store_rules; tests\differential\store\bit24.bas -->
+- `conv.num.4` (open: Q7) A value stored in a floating-point type is the nearest one that the type has, and of two equally near the
+  one whose last bit is 0. A value beyond the type's range becomes infinity, with its sign. No error is raised.
+  <!-- open: Q7 -->
+  <!-- src: crates\codegen-cpp\src\value.rs -->
+  <!-- test: tests\differential\store\single.bas; tests\differential\store\double.bas -->
+
+### Not fixed
+
+- `conv.num.5` (open: Q8) What a floating-point value beyond the range of `_INTEGER64` gives as an integer is
+  implementation-defined. On x86-64 Windows, 1D+30 gives 0 in a `LONG` and an `INTEGER`, and -9223372036854775808 in an
+  `_INTEGER64`.
+  <!-- open: Q8 -->
+  <!-- src: language/numeric-semantics "Storing into an integer variable" -->
+  <!-- test: tests\differential\store\int64.bas -->
+
+## 6.3 Conditions
+
+A condition is the expression after `IF`, `ELSEIF`, `WHILE` and `UNTIL`.
+
+### Examples
+
+```qb64
+IF .4 THEN PRINT "true"         ' true
+IF .4 OR 0 THEN PRINT "true"    ' nothing: OR rounds .4 to 0
+```
+
+### Semantics
+
+- `conv.cond.1` (open: Q18) A condition is a number. It is true when it is not 0, and is not rounded first: .4 is true.
+  <!-- open: Q18 -->
+  <!-- src: language/control-flow "IF" -->
+  <!-- test: tests\corpus\slice\s13_if; tests\frontend\blocks_typed_if -->
+- `conv.cond.2` A condition of any other type is an error: a string, an enum, a record, a list.
+  <!-- src: language/control-flow "IF"; language/enums "What may be done with an enum value" -->
+  <!-- test: verification\v17_c_err_if_string; verification\v17_c_err_while_string; tests\frontend\enum_refuse_other_errors -->
+
+## 6.4 Enums and numbers
+
+### Examples
+
+```qb64
+DIM h AS Hue, n AS LONG
+h = Hue(6)          ' Hue.Blue
+n = CLNG(h)         ' 6
+PRINT h             ' Blue
+```
+
+### Semantics
+
+- `conv.enum.1` `CLNG` gives an enum value's number. No other function takes one as a number.
+  <!-- src: language/enums "From an enum value to a number" -->
+  <!-- test: tests\frontend\enum_conversion_errors; verification\v81_e1_enum_values_names -->
+- `conv.enum.2` An enum's name with a number in parentheses gives the member with that value. The number has an integer
+  type: a floating-point one is an error. `ENUMVALID(Hue, n)` is -1 when there is such a member, and else 0.
+  <!-- src: language/enums "From a number to an enum value"; language/enums "Whether a number is a member's value" -->
+  <!-- test: verification\v81_e1_enum_values_names; verification\v81_e3_conversion_errors -->
+- `conv.enum.3` `PRINT` writes a member's name, without the enum's. `ENUMNAME$(h)` gives it as a string, and
+  `Hue(text)` gives the member whose name the string is, without regard to the case of letters.
+  <!-- src: language/enums "PRINT shows a member's name"; language/enums "A member's name as a string, and back" -->
+  <!-- test: verification\v81_e1_enum_values_names -->
+
+### Exceptions
+
+- `conv.enum.4` `Hue(n)` with a number that no member has, and `Hue(text)` with a string that is no member's name, raise
+  error 5. With a constant in the parentheses, each is an error when compiling instead.
+  <!-- src: language/enums "From a number to an enum value"; language/enums "A member's name as a string, and back" -->
+  <!-- test: verification\v81_e3_conversion_errors -->
+
+## 6.5 The text of an interpolated string
+
+### Examples
+
+```qb64
+DIM n AS LONG = 5
+PRINT $"{n} of {n * 2}"     ' 5 of 10
+```
+
+### Semantics
+
+- `conv.text.1` An interpolated string is a `STRING`: its text, with the text of each expression's value in the place of
+  its braces. A `STRING` value stands as it is. A number stands as `_TOSTR$` writes it, with no blank before it.
+  <!-- src: language/string-interpolation "An interpolated string"; language/string-interpolation "The text of a value in an interpolated string" -->
+  <!-- test: verification\v95_a1_interp_values -->
+- `conv.text.2` (open: Q19) A value of any other type in braces is an error: an enum, a record, a list, a map.
+  <!-- open: Q19 -->
+  <!-- src: language/string-interpolation "The text of a value in an interpolated string" -->
+  <!-- test: tests\frontend\interpolation_errors -->
+- `conv.text.3` The expressions are evaluated from left to right, and each value's text is taken before the next
+  expression is evaluated.
+  <!-- src: language/string-interpolation "An interpolated string is a value" -->
+  <!-- test: verification\v95_c1_interp_copies -->
+
+### Remarks
+
+Enums and interpolated strings are new in `next`. Numbers are converted as in the edition `qb64pe`.

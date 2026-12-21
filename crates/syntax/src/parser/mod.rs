@@ -105,6 +105,9 @@ pub(crate) fn parse_tree_with(
     for d in encoding_diags {
         p.diags.push(d);
     }
+    if let Some(form) = crate::binary::BinaryForm::of(bytes) {
+        p.diags.push(Diagnostic::error(Span::new(file, 0, 0), form.message()));
+    }
     p.source_file();
     // The blocks still open at the end: those the including file handed in and this file did not close, then
     // those opened here or in a file included here, which the including file may close (design D8 of
@@ -283,6 +286,21 @@ impl<'a> Parser<'a, '_> {
         self.extensions.is_on(qb64rust_base::extensions::Feature::Modules) && self.at_word(&self.module_word(word))
     }
 
+    /// `word` (`REF`, `NEW` or `NOTHING`) as this file spells it: with `_` before it under the underscore spelling
+    /// of `REFTYPES`.
+    fn ref_word(&self, word: &str) -> String {
+        use qb64rust_base::extensions::{Feature, Spelling};
+        match self.extensions.spelling(Feature::RefTypes) {
+            Some(Spelling::Underscore) => format!("_{word}"),
+            _ => word.to_string(),
+        }
+    }
+
+    /// The n-th token ahead is `word` (`REF`, `NEW` or `NOTHING`) in this file's spelling, with `REFTYPES` on.
+    fn nth_is_ref_word(&self, n: usize, word: &str) -> bool {
+        self.extensions.is_on(qb64rust_base::extensions::Feature::RefTypes) && self.nth_is_word(n, &self.ref_word(word))
+    }
+
     /// The current token is one of the three words of `MODULES` in this file's spelling.
     fn at_any_module_word(&self) -> bool {
         ["MODULE", "EXPORT", "IMPORT"].iter().any(|w| self.at_module_word(w))
@@ -375,6 +393,27 @@ impl<'a> Parser<'a, '_> {
                     format!(
                         "`{shown}` is a reserved word in this file, since the extension `MODULES` is on; to keep the \
                          name, write `$EXTENSIONS:_MODULES`"
+                    )
+                };
+                self.error(message);
+                return;
+            }
+        }
+        if let Some(spelling) = self.extensions.spelling(Feature::RefTypes) {
+            let under = spelling == Spelling::Underscore;
+            if reserved_part(text, &["REF", "NEW", "NOTHING"], under).is_some() {
+                if whole && std::mem::take(&mut self.allow_feature_word) {
+                    return;
+                }
+                let message = if under {
+                    format!(
+                        "`{shown}` is a reserved word in this file, since `$EXTENSIONS:_REFTYPES` turns shared \
+                         records on"
+                    )
+                } else {
+                    format!(
+                        "`{shown}` is a reserved word in this file, since the extension `REFTYPES` is on; to keep \
+                         the name, write `$EXTENSIONS:_REFTYPES`"
                     )
                 };
                 self.error(message);
@@ -680,10 +719,12 @@ impl<'a> Parser<'a, '_> {
             self.stray_closer(c);
             return false;
         }
+        let ref_type = self.nth_is_ref_word(0, "REF") && self.nth_is_word(1, "TYPE");
         let opens_block = ["IF", "FOR", "DO", "WHILE", "SELECT", "TYPE", "DEF", "DECLARE"]
             .iter()
             .any(|w| self.at_word(w))
-            || self.at_enum_word();
+            || self.at_enum_word()
+            || ref_type;
         if opens_block && self.blocks.len() >= blocks::MAX_DEPTH {
             // Each open block is a few frames of recursion; this keeps a pathological file from overflowing the
             // stack.
@@ -718,7 +759,7 @@ impl<'a> Parser<'a, '_> {
         } else if self.at_word("SELECT") {
             blocks::select_block(self);
             return true;
-        } else if self.at_word("TYPE") {
+        } else if self.at_word("TYPE") || ref_type {
             blocks::type_block(self);
             return true;
         } else if self.at_word("DEF") {

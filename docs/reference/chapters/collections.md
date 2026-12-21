@@ -69,7 +69,9 @@ An item passed to a SUB or FUNCTION, as in `CALL Older(people[0])`, is copied in
 gets a copy, and when it returns the copy is stored into the same index or key. If the procedure removed that item,
 the copy back raises error 9 at the line of the call. An item in its own parentheses, `CALL Older((people[0]))`, is
 passed as a copy and is not copied back. Where the procedure's file has `PARAMS` on, an item is passed as a copy
-and not copied back, and a `BYREF` item is copied in and back as above.
+and not copied back, and a `BYREF` item is copied in and back as above. A whole member array of an item, as in
+`CALL Cells(people[0].scores())`, is copied in and back in the same way. Passed twice in one call, the item or
+array gives each parameter a copy of its own, and the copy of the last one is what stays.
 <!-- src: language/collections "An item as an argument"; tests\frontend\params_ir.bas -->
 
 A list literal, `["Ann", "Bob"]`, builds a list where a list is expected: in an assignment, as an argument, and as
@@ -111,13 +113,22 @@ Not run: QB64pe rejects a file with a $EXTENSIONS line (DIVERGENCES-QB64PE.md D-
 An item can be used as the variable it holds. `people[0].age = 40` changes a member of the record in the list,
 `grid[0].Add 5` adds to the first list of a list of lists, and `index["a"].Add "apple"` adds to the list stored
 under a key. The change goes into the list or map itself, not into a copy. Each index and key on the way is
-checked from left to right, and one that is not there raises error 9 and changes nothing.
+checked from left to right, and one that is not there raises error 9 and changes nothing. When a FUNCTION in an
+index, a key or the value assigned changes the list or map, the item is the one found after the FUNCTION has run.
 <!-- src: language/collections "An item is a place" -->
 
 A `TYPE` may have a list or a map as a member, and an array may hold lists or maps. Each starts empty, and copying
 the record or the array copies them. A record with a list in it has no fixed bytes, so `GET`, `PUT`, `LEN` and
 `_MEM` refuse it.
 <!-- src: language/collections "A collection in a TYPE"; language/collections "An array of collections" -->
+
+## Lists of shared records
+
+With the language extension `REFTYPES`, an item may be a shared record, `cities AS LIST OF City` with `City` a
+[`REF TYPE`](../entries/ref-type.md). The list holds references. `b = a` copies the list and not the cities, so both
+lists hold the same ones. `FOR EACH c IN cities` gives each city itself, and `cities.Find(c)` and `cities.Has(c)` look
+for that very record. `Sort` is refused, since records have no order.
+<!-- src: verification\v98_i1_game.bas; verification\v98_d1_ways_out.bas; tests\frontend\reftypes_out_errors.bas -->
 
 ## What a list is not
 

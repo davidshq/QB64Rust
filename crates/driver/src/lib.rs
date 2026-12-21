@@ -16,13 +16,14 @@ pub mod settings;
 pub mod toolchain;
 pub mod unit_tests;
 
+use qb64rust_base::edition::Strict;
 use qb64rust_base::extensions::Extensions;
 use qb64rust_base::fixes::Fixes;
 use qb64rust_base::{Diagnostics, FileId, SourceEncoding, SourceMap};
 use qb64rust_sema::Program;
 use qb64rust_syntax::modules::ModuleLoadError;
 use qb64rust_syntax::{
-    LoadError, Loader, NoLoader, ParsedProgram, include_candidates, include_name, parse_settled_explicit,
+    LoadError, Loader, NoLoader, ParsedProgram, include_candidates, include_name, parse_settled_strict,
 };
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -162,7 +163,7 @@ impl FileLoader {
                     folder: std::fs::canonicalize(folder).ok()?,
                     encoding,
                     extensions,
-                    explicit: false,
+                    strict: Strict::default(),
                     strings: None,
                 })
             })
@@ -303,7 +304,7 @@ impl Loader for FileLoader {
                     folder,
                     encoding: Some(SourceEncoding::Utf8),
                     extensions: Extensions::OFF,
-                    explicit: false,
+                    strict: Strict::default(),
                     strings: None,
                 });
             }
@@ -363,14 +364,15 @@ pub fn frontend_at(
     disk: Option<(&Path, &Path)>,
     fixes: Fixes,
 ) -> Frontend {
-    frontend_explicit(platform, false, name, bytes, loader, disk, fixes)
+    frontend_strict(platform, Strict::default(), name, bytes, loader, disk, fixes)
 }
 
-/// [`frontend_at`], with `OPTION _EXPLICIT` forced when `explicit` (`-e`, spec `compiler/cli`): the program is
-/// checked as if it began with `OPTION _EXPLICIT`, its included files too.
-pub fn frontend_explicit(
+/// [`frontend_at`], with `OPTION _EXPLICIT` forced when `strict.explicit` (`-e`, spec `compiler/cli`): the program is
+/// checked as if it began with `OPTION _EXPLICIT`, its included files too. `strict.used_labels` makes an unused label an
+/// error (the edition `next`).
+pub fn frontend_strict(
     platform: qb64rust_base::Platform,
-    explicit: bool,
+    strict: Strict,
     name: &str,
     bytes: Vec<u8>,
     loader: impl FnOnce(FileId) -> Box<dyn Loader>,
@@ -380,7 +382,7 @@ pub fn frontend_explicit(
     let mut map = SourceMap::new();
     let file = map.add(name, bytes);
     let mut loader = loader(file);
-    let parsed = parse_settled_explicit(platform, explicit, &mut map, file, loader.as_mut());
+    let parsed = parse_settled_strict(platform, strict, &mut map, file, loader.as_mut());
     let (program, mut diagnostics) = check_program(&map, &parsed, disk, fixes);
     // Not when the `MODULE` line has an error of its own.
     if let Some(d) = module_as_main(&map, &parsed)
@@ -617,7 +619,13 @@ pub fn probe(kind: Probe, bytes: &[u8]) -> Result<Reached, &'static str> {
     let parse = || {
         let mut map = SourceMap::new();
         let file = map.add(NAME, bytes.to_vec());
-        let parsed = parse_settled_explicit(qb64rust_base::Platform::Windows, false, &mut map, file, &mut NoLoader);
+        let parsed = parse_settled_strict(
+            qb64rust_base::Platform::Windows,
+            Strict::default(),
+            &mut map,
+            file,
+            &mut NoLoader,
+        );
         (map, file, parsed)
     };
     match kind {

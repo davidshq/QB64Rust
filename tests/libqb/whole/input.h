@@ -19,6 +19,7 @@ extern int32 qbs_input_variabletypes[257];
 void qbs_input(int32 numvariables, uint8 newline);
 int32 hexoct2uint64(qbs *h);
 extern uint64 hexoct2uint64_value;
+extern uint32 rnd_seed; // RND's seed (libqb.cpp)
 int32 func__dest();
 void sub__dest(int32 i);
 int32 func__source();
@@ -846,6 +847,11 @@ void check_float() {
     CHECK_TEXT("FLOAT '&HFFFFFFFFFFFFFFFF'", input_console("&HFFFFFFFFFFFFFFFF\n", K_FLOAT), "e0 1.8446744073709552e+19/403EFFFFFFFFFFFFFFFF left3");
     CHECK_TEXT("FLOAT '&H8000000000000000'", input_console("&H8000000000000000\n", K_FLOAT), "e0 9.2233720368547758e+18/403E8000000000000000 left3");
     CHECK_TEXT("FLOAT '&H123456789'", input_console("&H123456789\n", K_FLOAT), "e0 4886718345/401F91A2B3C480000000 left3");
+    // QB64Rust's own: 1,500 digits before and after the point, where QB64pe's code writes past a buffer of 1,024.
+    std::string zeros(1499, '0');
+    CHECK_TEXT("FLOAT 1500 digits", input_console("1" + zeros + "\n", K_FLOAT), "e0 inf/7FFF8000000000000000 left3");
+    CHECK_TEXT("FLOAT 1500 digits E-1499", input_console("1" + zeros + "E-1499\n", K_FLOAT), "e0 1/3FFF8000000000000000 left3");
+    CHECK_TEXT("FLOAT 1500 digits after the point", input_console(".5" + zeros + "\n", K_FLOAT), "e0 0.5/3FFE8000000000000000 left3");
 }
 
 void check_string() {
@@ -1066,6 +1072,22 @@ void check_hexoct() {
     remove(stdin_file()); fputs("\n", stdout); fflush(stdout);
 }
 
+// RANDOMIZE without a seed: the seed typed fills the middle 16 bits of RND's seed, and its low byte stays.
+std::string randomize(const std::string &seed) {
+    feed(seed, 1);
+    rnd_seed = 0x555501AB;
+    sub_randomize_prompt();
+    return "e" + std::to_string(libqb_test::take_error()) + " " + std::to_string(rnd_seed);
+}
+
+void check_randomize() {
+    const std::string line(1, 10);
+    CHECK_TEXT("RANDOMIZE, 258 typed", randomize("258" + line), "e0 " + std::to_string(0x000102AB));
+    CHECK_TEXT("RANDOMIZE, -1 typed", randomize("-1" + line), "e0 " + std::to_string(0x00FFFFAB));
+    new_error = 5;
+    CHECK_TEXT("RANDOMIZE with an error pending", randomize("3" + line), "e5 " + std::to_string(0x555501AB));
+}
+
 } // namespace input_test
 
 int32_t input_tests() {
@@ -1086,6 +1108,7 @@ int32_t input_tests() {
     check_line();
     check_lists();
     check_keys();
+    check_randomize();
     check_hexoct();
     return finish("input");
 }

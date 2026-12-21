@@ -52,6 +52,8 @@ impl Checker<'_> {
             e @ (ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_)) => {
@@ -59,6 +61,13 @@ impl Checker<'_> {
             }
         };
         self.read_only_member(&place, target)?;
+        if let crate::ref_types!() = self.prog.place_ty(&place) {
+            let read = self.load(place, target, Use::Any)?;
+            return Err(self.ref_refused(&read));
+        }
+        if place.in_record() {
+            return self.compound_in_record(node, (op, op_tok), (place, target), value_node);
+        }
         let (place, pins) = self.pinned_place(place);
         let read = self.load(place.clone(), target, Use::Value)?;
         if matches!(read.qb, Ty::Enum(_)) {
@@ -75,6 +84,43 @@ impl Checker<'_> {
             StmtKind::AssignPinned { pins, place, value }
         };
         self.push(node, kind);
+        Ok(())
+    }
+
+    /// [`Self::compound_assign`] of a place in a shared record (`c.cash += 5`; OpenSpec change `ref-type`): the
+    /// record is found twice, for the read and for the store. Where nothing on the way to it and nothing in the
+    /// value can change it, the place is used twice as it is. Else its reference is held in a hidden variable, so
+    /// that both reach one record, and let go after the statement.
+    fn compound_in_record(
+        &mut self,
+        node: Node,
+        (op, op_tok): (BinOp, Tok),
+        (place, target): (Place, Span),
+        value_node: ast::Expr,
+    ) -> R<()> {
+        let rhs = self.expr(value_node)?;
+        let (place, pins) = if !rhs.calls_procedure() && is_steady_place(&place) {
+            (place, Vec::new())
+        } else {
+            self.pinned_place(place)
+        };
+        let held: Vec<VarId> = pins.iter().map(|&(v, _)| v).collect();
+        let read = self.load(place.clone(), target, Use::Value)?;
+        if matches!(read.qb, Ty::Enum(_)) {
+            return Err(self.enum_refused(&read));
+        }
+        let whole = Span::new(target.file, target.start, value_node.node().span().end);
+        let value = self.binary_of(op, (whole, op_tok.span), read, rhs)?;
+        let value = self.assigned(value, self.prog.place_ty(&place), target)?;
+        let kind = if pins.is_empty() {
+            StmtKind::Assign { place, value }
+        } else {
+            StmtKind::AssignPinned { pins, place, value }
+        };
+        self.push(node, kind);
+        for h in held {
+            self.let_go(node, h)?;
+        }
         Ok(())
     }
 
@@ -147,6 +193,10 @@ impl Checker<'_> {
                 let key = Box::new(self.pin_value(*key, pins));
                 Place::Item { base, key }
             }
+            Place::Field { record, field } => Place::Field {
+                record: Box::new(self.pin_value(*record, pins)),
+                field,
+            },
         }
     }
 
@@ -175,6 +225,37 @@ impl Checker<'_> {
     }
 }
 
+/// Whether finding the place twice, with nothing between that calls a procedure, finds one place and does nothing
+/// else: only variables, constants and arithmetic stand on the way to it.
+fn is_steady_place(place: &Place) -> bool {
+    match place {
+        Place::Var(_) => true,
+        Place::Element { array, index } => {
+            let base = match array {
+                ArrayRef::Var(_) => true,
+                ArrayRef::Member { base, .. } => is_steady_place(base),
+            };
+            base && index.iter().all(is_steady)
+        }
+        Place::Member { base, .. } => is_steady_place(base),
+        Place::Item { base, key } => is_steady_place(base) && is_steady(key),
+        Place::Field { record, .. } => is_steady(record),
+    }
+}
+
+/// [`is_steady_place`] of a value.
+fn is_steady(e: &Expr) -> bool {
+    if let ExprKind::Load(place) = &e.kind {
+        is_steady_place(place)
+    } else if let ExprKind::Convert { from, .. } | ExprKind::Unary { operand: from, .. } = &e.kind {
+        is_steady(from)
+    } else if let ExprKind::Binary { lhs, rhs, .. } = &e.kind {
+        is_steady(lhs) && is_steady(rhs)
+    } else {
+        is_constant(e)
+    }
+}
+
 /// A value that is the same each time it is evaluated and raises nothing: a literal, or a conversion of one.
 fn is_constant(e: &Expr) -> bool {
     match &e.kind {
@@ -200,6 +281,10 @@ fn is_constant(e: &Expr) -> bool {
         | ExprKind::ArrayBytes(_)
         | ExprKind::Allocated(_)
         | ExprKind::CollOp { .. }
-        | ExprKind::ListLit { .. } => false,
+        | ExprKind::ListLit { .. }
+        | ExprKind::Nothing
+        | ExprKind::New { .. }
+        | ExprKind::RefCompare { .. }
+        | ExprKind::Record(_) => false,
     }
 }

@@ -5,13 +5,13 @@ through `just` (the `justfile` at the top of the repository) or as `python tools
 
 | Command | Runs |
 |---|---|
-| `just quick` | the quick layer: `fmt`, `build` (release), `clippy`, `clippy-linux` (the same lints for the Linux target, checked from Windows with no linking), `nextest` (the workspace's Rust tests), `lists` (`inputs.rs`: the lists and recordings), `doc`, `tools` (the Python tools' tests, `tool_tests.py`, all but `tools\check`'s), `tools-check` (`tools\check`'s own tests, about 80 s, run when `tools\check` or a folder its tests read changes), `libqb-unit` (libqb's C++ unit tests in `tests\libqb\`, built and run by `tools\libqb\unit_tests.py`), `libqb-flags-out` (that `libqb.cpp`, one object for every program, preprocesses to the same text with every program flag and with none: `tools\libqb\same.py --flags-out`, a few seconds), `ruff` (ruff's lint and format check of the repository's Python, at the version pinned in `steps.py`, run through `uvx`), `reference` (the language reference's pages against their sources, `tools\reference\README.md`), `citations` (the line numbers the pages cite, against the cited files' changes since `HEAD`: `tools\reference\shift_citations.py --check`, a few seconds), `v37-libs` (the libraries of the `v37` verification programs, `verification\v37_lib\build_libs.py`, git-ignored; `verification` needs it, so a fresh worktree builds them), `slice` (the slice list); and the upstream and verification lists narrowed to the programs a change reaches, when it reaches only programs |
+| `just quick` | the quick layer: `fmt`, `build` (release), `clippy`, `clippy-linux` (the same lints for the Linux target, checked from Windows with no linking), `nextest` (the workspace's Rust tests), `lists` (`inputs.rs`: the lists and recordings), `doc`, `tools` (the Python tools' tests, `tool_tests.py`, all but `tools\check`'s), `tools-check` (`tools\check`'s own tests, about 80 s, run when `tools\check` or a folder its tests read changes), `libqb-unit` (libqb's C++ unit tests in `tests\libqb\`, built and run by `tools\libqb\unit_tests.py`), `libqb-flags-out` (that `libqb.cpp`, one object for every program, preprocesses to the same text with every program flag and with none: `tools\libqb\same.py --flags-out`, a few seconds), `libqb-uninitialized` (that libqb's own sources compile without clang's warnings for a variable read before it is set: `tools\libqb\uninitialized.py`, about 12 seconds), `ruff` (ruff's lint and format check of the repository's Python, at the version pinned in `steps.py`, run through `uvx`), `reference` (the language reference's pages against their sources, `tools\reference\README.md`), `citations` (the line numbers the pages cite, against the cited files' changes since `HEAD`: `tools\reference\shift_citations.py --check`, a few seconds), `v37-libs` (the libraries of the `v37` verification programs, `verification\v37_lib\build_libs.py`, git-ignored; `verification` needs it, so a fresh worktree builds them), `slice` (the slice list); and the upstream and verification lists narrowed to the programs a change reaches, when it reaches only programs |
 | `just full` | every step: the quick layer and the upstream and verification lists, the call-site check, the CLI tests that build (`--ignored`), the C++ of the formatter's rewrites, qbasic, addprefix, the format runs, the differential list, the language reference's examples, the slice without folding, the coverage check, the Linux family in WSL, the sandbox family last |
-| `just merge` | the merge into `main`, in a worktree of the merge commit: every step again without the pass cache (but what passed in an earlier merge with the same fingerprint, below), but the slice, upstream and verification lists and the Linux slice, which its whole suites stand for; and its own steps (`steps.py`, layer `merge`, from the old `close.py`'s merge set): the known lists and the old wording table regenerated first (`update-lists`, `wording`, a plan of their own, so that the rest is planned on the files they wrote), then the wording check, the three whole suites with `--coverage` (`target\coverage\merge\*.txt`, the records narrowing reads), the pass lists held to their results (`--check-list`), the built-ins' list (`builtins`), the two demand reports, the count blocks (`counts.py --strict`; these three and the `--check-list` runs run after a whole suite with a failure too, `after_failure`, since they read its results, not its verdict) and the Linux whole suites, after a `linux-sync --checksum` (the exact copy; a step's `forced` form, used by `--force` too) at the tree's first merge, and the usual sync from git's list once an earlier merge's sync passed (`check-rejudge` design D6). Files it rewrites are for the user to stage |
+| `just merge` | the merge into `main`, in a worktree of the merge commit: every step again with the pass cache (but what passed in an earlier merge with the same fingerprint, below), but the slice, upstream and verification lists and the Linux slice, which its whole suites stand for; and its own steps (`steps.py`, layer `merge`, from the old `close.py`'s merge set): the known lists and the old wording table regenerated first (`update-lists`, `wording`, a plan of their own, so that the rest is planned on the files they wrote), then the wording check, the three whole suites with `--coverage` (`target\coverage\merge\*.txt`, the records narrowing reads; a program the pass cache serves adds the record its pass was remembered with), the pass lists held to their results (`--check-list`), the built-ins' list (`builtins`), the two demand reports, the count blocks (`counts.py --strict`; these three and the `--check-list` runs run after a whole suite with a failure too, `after_failure`, since they read its results, not its verdict) and the Linux whole suites, after a `linux-sync --checksum` (the exact copy; a step's `forced` form, used by `--force` too) at the tree's first merge, and the usual sync from git's list once an earlier merge's sync passed (`check-rejudge` design D6). Files it rewrites are for the user to stage |
 | `just check <target>` | a step by name, after the steps it needs unless they stand (`build` before a list); a crate folder (`crates/sema`: that crate's tests); a suite folder or list (`verification`, `tests/corpus/slice.list`); one program by name (`v66_a01_varptr_dynamic_owner`, a corpus or upstream program's name), after the steps its suite's step needs (`build`; for a verification program `v37-libs` too) unless they stand; some community repositories (`community/draw,gx`, the step `community-partial`) |
 | `just status` | each step: standing, to run, or failed, with its last run and log |
 | `just history [days]` | per day (the last 14 with runs by default): the runs, the steps run and standing, the failures and the wall time; then the steps that took the most time. Every `check` run, one with nothing to run too, adds a line to `target\check\history.jsonl` |
-| `just force [quick\|full]` | the layer again, what stands too, without the pass cache |
+| `just force [quick\|full]` | the layer again, what stands too, and every program: the pass cache is refreshed (`--pass-cache-refresh`), not read |
 
 A step given as a string (the WSL steps, the merge's shell lines) runs in Git's bash, found from `git
 --exec-path`: on Windows `System32\bash.exe`, WSL's, comes first otherwise. `--plan` prints what would run;
@@ -48,9 +48,39 @@ tree while it runs: a step could then pass on files other than those its record 
 since a merge's results are to describe the merge commit.
 
 **After a fix to a failed `just merge`**, check out the fix's commit in the worktree and run `just merge` again: a
-step that passed in an earlier merge with the same fingerprint stands (only a merge's pass does: a pass of `full`
-or of one step may have used the pass cache), so only what the fix reaches runs. `just merge --force` runs every
-step (OpenSpec change `check-rejudge`, design D3; user, 2026-11-02).
+step that passed in an earlier merge with the same fingerprint stands (only a merge's pass does), so only what the
+fix reaches runs. `just merge --force` runs every step (OpenSpec change `check-rejudge`, design D3; user,
+2026-11-02).
+
+**The pass cache in a merge, and the uncached run** (OpenSpec change `merge-pass-cache`). A merge's whole suites
+and program lists use the runner's pass cache: every program is translated, and built and run only when something
+its result rests on changed (its C++, the libqb objects it links, the toolchain, its source and expected files).
+A program with an `.external` sidecar runs every time. `--force` runs every program and refreshes the cache: each
+pass is remembered again and the pass of a program that fails is removed, so that no later run serves it. Each
+whole suite's record keeps `uncached`, the start of its last such run. A run with failures counts, one cut short
+does not. `just merge`, and `just status` in a tree where a merge ran, print the oldest of those dates, and say
+that an uncached run is due when a suite has none or it is more than 30 days old (`UNCACHED_DAYS`). The record
+keeps the runner's hash and its `RUNNER_PASS_VERSION` with the date (`uncached_runner`). When
+`run_legacy_tests.py` changed since and the version is the same, the line says so: raise the version if the
+change alters how a program is built, run or judged. The line
+refuses nothing. Claude proposes the run, `just merge --force` (about 3 h 10 min on 2026-12-16), for after the
+release, at a time the user does not need the machine. When no whole suite has a date, no uncached run is on
+record, and the merge itself is run with `--force`.
+
+**The step `sanitize`** (spec `testing/check-workflow`, "The sanitizer step"). In the full layer, in the suites
+VM: the verification programs that run with a language extension on, each built with `qb64rust --sanitize
+address`, so the C++ the compiler writes for lists, maps, shared records and copied arguments runs under
+AddressSanitizer. The runner picks them with `--divergence D-085`, the row every such program's sidecar names: 96
+programs on 2026-12-20, 7 min 45 s in the VM with its start. A program must give its expected output, and any report fails
+the step. The step's log holds each report whole; its file, `sanitizer.<process>` in
+`target\legacy-tests-sanitize`, stays in the VM. libqb itself is not
+instrumented, and its log is off in such a run (`sanitizing` in `run_legacy_tests.py` says why).
+
+**A failed test of `cli` runs once more.** When `cli` fails and its log names at most three failed tests under
+libtest's last `failures:` heading, `check` runs them again in the same place, with `--ignored --exact` and their
+names, the output going on in the same log. The step passes when they pass. Its record (`run_again`) and its report
+line name them. More than three failures, or a log that names none (the binary crashed or was not built), fail the
+step with nothing run again (`steps.py`, `retry_failed`; design D9).
 
 **A re-judge instead of a run.** A whole suite (`corpus-whole`, `upstream-whole`, `verification-whole` and their
 `linux-` steps) whose inputs changed since its last run, passed or failed, only in the lists that mark failures
@@ -65,9 +95,9 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `guide-topics`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-unit`, `libqb-coverage`, `libqb-coverage-rerun`, `libqb-unit-coverage`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `guide-topics`, `nofold`, `sanitize`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-unit`, `libqb-coverage`, `libqb-coverage-rerun`, `libqb-unit-coverage`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
-`tools`, `tools-check`, `libqb-flags-out`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
+`tools`, `tools-check`, `libqb-flags-out`, `libqb-uninitialized`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 
 | Run | Where the `vm` steps go |
 |---|---|
@@ -102,9 +132,9 @@ restore per run, however many VM steps.
   `QB64RUST_ALLOW_CLIPBOARD=1`. On the host they would overwrite the user's clipboard (`DECISIONS.md` 2026-11-07).
 - `community` checks the front end over the community repositories (`tests\community\README.md`). Their pinned
   clones are in `..\community`, fetched on the host with `tools\community\community.py fetch`. A run with the step
-  also copies them to the VM (`suites.ps1 -Community`), again only when `heads.txt` changed. It fails when a
-  program on `tests\community\pass.list` fails, and it is a large run (`AGENTS.md` working rule 6), so it goes to
-  the VM.
+  also copies them to the VM (`suites.ps1 -Community`), only the clones whose lines in `heads.txt` changed. It
+  fails when a program on `tests\community\pass.list` fails, and it is a large run (`AGENTS.md` working rule 6),
+  so it goes to the VM.
 - `community-partial` is the same check over some repositories only, run as `check community/<name>[,<name>...]
   --where vm`: one `--only` per name, each a repository of `tests\community\repos.toml`. It runs only when named.
   Its results go to `target\community\results-partial.json`, so the whole run's `results.json` stays, and its
@@ -150,6 +180,19 @@ restore per run, however many VM steps.
 there, with the files of `tools\winvm\` that take part in a step: `suites.ps1`, `step.ps1` and `outputs.py`. So a pass on the host never stands for a run in the VM, and the other way
 round. `just status` says "in the VM" for such a pass.
 
+**On GitHub's runners** (OpenSpec change `merge-on-github`). When `GITHUB_ACTIONS` is set, every step has the
+place `github`, which a result records and its fingerprint holds, as the VM's does. There is no VM: the steps
+marked for the VM run on the runner with `QB64RUST_ALLOW_NETWORK=1`, the Linux steps run in the checkout under
+`xvfb-run` instead of WSL, and the sandbox family runs on the runner's own desktop (`tools\sandbox\run.py
+--where here`, refused anywhere else). `check merge --part writers|windows|linux` runs one of the three parts
+of the merge: the steps that write tracked files, the Windows steps, and the Linux steps. The workflow
+`.github\workflows\merge.yml` runs them as three jobs, started by hand (`gh workflow run merge.yml --ref
+<branch>`, `-f force=true` for an uncached run). `.github\actions\qb64pe\` fetches and builds the QB64pe clone.
+`python tools/check/fetch_merge.py <run id>` brings a run back into a checkout at the same commit: it applies
+the tracked files the merge changed with a plain `git apply`, staging nothing, and refuses a patch that holds
+a runner's path, account or host name. It puts the step records in `target\check\github\` and the coverage
+records in `target\coverage\merge\`. `just status` then prints a line on that run.
+
 **The toolchain on the host.** When a step on the host builds programs and `qb64rust toolchain path` names the QB64pe
 clone's toolchain, `qb64rust`'s fallback, the report has one line saying so, with `qb64rust toolchain install`.
 The run goes on: the two are the same release.
@@ -169,7 +212,10 @@ Each step records its result in `target\check\<step>.json` with a fingerprint: S
 the path and bytes of every file its inputs match (`steps.py`: globs over the repository, `!` taking back), the
 inputs outside the repository (`toolchain`: the C++ toolchain's executables; `clone`: the reference clone's commit
 and uncommitted changes; `community`: the commits of the community clones, from their `heads.txt`; `emsdk`: the
-Emscripten SDK's folder and release) and the fingerprints of the steps it needs. A passing result **stands** while its
+Emscripten SDK's folder and release) and the fingerprints of the steps it needs. A step runs after the steps it
+names in `after` too, and not when one failed, but their fingerprints are not part of its own: the Linux steps run
+after `linux-sync`, each by its own inputs, so a file only one of them reads runs that one. The sync's inputs must
+hold every input of theirs, which `test_check.py` holds. A passing result **stands** while its
 fingerprint is unchanged, whatever the commit, branch or working tree: committing changes nothing. A failure never
 stands. `--force` runs everything again. The hashes are remembered by size and time in `target\check\hashes.json`,
 so a plan reads only the files changed since the last; a plan of the quick layer takes about 2 s.
@@ -178,7 +224,13 @@ so a plan reads only the files changed since the last; a plan of the quick layer
 pass stand. `test_check.py` holds every glob to some file and each runner suite's step to every file its
 `--list-only` run names (`tools\legacy_tests\README.md`). The suites' `tests\*\README.md` files are an input of
 `counts` alone: it writes their count blocks at each merge, and as inputs of the other steps they changed the
-whole suites' fingerprints every time, so that no pass could stand at the next merge (2026-11-13).
+whole suites' fingerprints every time, so that no pass could stand at the next merge (2026-11-13). The snapshots of
+the Rust tests (`crates\*\tests\it\snapshots\`) are no input of `cli` and `format-rewrites`, which run only ignored
+tests: `test_check.py` reads each snapshot's `source:` line and fails when it is missing or names a file with an
+ignored test.
+
+Now and then, such as before a large release, run `just merge --force`: it also catches an input that the
+narrowed inputs above missed.
 
 ## Narrowing
 

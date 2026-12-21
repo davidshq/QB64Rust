@@ -24,6 +24,12 @@ pub enum SymbolKind {
     /// A member of a user type: defined by its name in the `TYPE` block, referenced by each access that names it
     /// (the part of a dotted name after its dot, or the name after `.` of `a(1).m`).
     Member(TypeId, MemberId),
+    /// A shared record type (OpenSpec change `ref-type`): defined by the name of its `REF TYPE` line, referenced by
+    /// each `AS` clause and each `NEW` that names it.
+    RefType(crate::RefId),
+    /// A field of a shared record type: defined by its name in the `REF TYPE` block, referenced by each dotted name
+    /// that reads or sets it and by its name in `NEW City(supply = 3)`.
+    Field(crate::RefId, crate::FieldId),
     /// An enum (design D9 of `extensions-switch-enum`): defined by the name of its `ENUM` line, referenced by every
     /// place its name is written (spec `editor/language-server`, "Every place an enum's name is written").
     Enum(crate::EnumId),
@@ -199,6 +205,7 @@ pub fn dump_symbols(p: &Program, map: &SourceMap) -> String {
                 write!(out, "Const {name} : {ty} = {value}{owner} def {}", pos(s.def)).unwrap();
             }
             SymbolKind::Type(t) => write!(out, "Type {} def {}", p.user_type(t).name, pos(s.def)).unwrap(),
+            SymbolKind::RefType(r) => write!(out, "RefType {} def {}", p.ref_type(r).name, pos(s.def)).unwrap(),
             SymbolKind::Enum(e) => write!(out, "Enum {} def {}", p.enum_of(e).name, pos(s.def)).unwrap(),
             SymbolKind::EnumMember(e, m) => {
                 let e = p.enum_of(e);
@@ -226,6 +233,12 @@ pub fn dump_symbols(p: &Program, map: &SourceMap) -> String {
                     pos(s.def)
                 )
                 .unwrap();
+            }
+            SymbolKind::Field(r, f) => {
+                let r = p.ref_type(r);
+                let field = &r.fields[f.0 as usize];
+                let ty = p.type_name(field.ty);
+                write!(out, "Field {}.{} : {ty} def {}", r.name, field.name, pos(s.def)).unwrap();
             }
             SymbolKind::Module(i) => {
                 let n = &p.module_names[i as usize];

@@ -16,6 +16,18 @@ pub enum Edition {
     Next,
 }
 
+/// What the whole program is held to beyond the language's own rules.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Strict {
+    /// The program is checked as if it began with `OPTION _EXPLICIT`.
+    pub explicit: bool,
+    /// A named label that nothing uses is an error, not the warning `unused-label`.
+    pub used_labels: bool,
+    /// The older forms of QB64pe that the edition `next` leaves out are errors (spec `compiler/editions`, "Forms the
+    /// next edition leaves out").
+    pub no_old_forms: bool,
+}
+
 /// What an edition sets before the project's own keys are read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EditionDefaults {
@@ -28,6 +40,10 @@ pub struct EditionDefaults {
     pub strings: Option<StringEncoding>,
     /// The whole program is checked as if it began with `OPTION _EXPLICIT`.
     pub explicit: bool,
+    /// A named label that nothing uses is an error ([`Strict`]). No key changes it.
+    pub used_labels: bool,
+    /// The older forms that `next` leaves out are errors ([`Strict`]). No key changes it.
+    pub no_old_forms: bool,
 }
 
 /// Every edition, in the order `qb64rust --list-editions` prints them, with its name and a line on what it turns
@@ -36,8 +52,8 @@ pub const EDITIONS: [(Edition, &str, &str); 2] = [
     (
         Edition::Next,
         "next",
-        "the modern language: every fix, the extensions of QB64RUST, UTF-8 source, UTF-8 strings, and declared variables \
-         (OPTION _EXPLICIT)",
+        "the modern language: every fix, the extensions of QB64RUST, UTF-8 source, UTF-8 strings, declared variables \
+         (OPTION _EXPLICIT), a type for every declaration, no unused labels and none of the older forms it leaves out",
     ),
     (
         Edition::Qb64pe,
@@ -45,6 +61,17 @@ pub const EDITIONS: [(Edition, &str, &str); 2] = [
         "QB64pe 4.7.0's language, the default: no fix, no extension, code page 437",
     ),
 ];
+
+impl EditionDefaults {
+    /// What the edition holds the program to.
+    pub fn strict(&self) -> Strict {
+        Strict {
+            explicit: self.explicit,
+            used_labels: self.used_labels,
+            no_old_forms: self.no_old_forms,
+        }
+    }
+}
 
 impl Edition {
     pub fn name(self) -> &'static str {
@@ -74,6 +101,8 @@ impl Edition {
                 encoding: None,
                 strings: None,
                 explicit: false,
+                used_labels: false,
+                no_old_forms: false,
             },
             Edition::Next => EditionDefaults {
                 fixes: Fixes::ALL,
@@ -81,6 +110,8 @@ impl Edition {
                 encoding: Some(SourceEncoding::Utf8),
                 strings: Some(StringEncoding::Utf8),
                 explicit: true,
+                used_labels: true,
+                no_old_forms: true,
             },
         }
     }
@@ -113,12 +144,12 @@ mod tests {
         }
         assert_eq!(next.encoding, Some(SourceEncoding::Utf8));
         assert_eq!(next.strings, Some(StringEncoding::Utf8));
-        assert!(next.explicit);
+        assert!(next.explicit && next.used_labels && next.no_old_forms);
         let old = Edition::Qb64pe.defaults();
         assert_eq!(old.fixes, Fixes::OFF);
         assert_eq!(old.extensions, Extensions::OFF);
         assert_eq!(old.encoding, None);
         assert_eq!(old.strings, None);
-        assert!(!old.explicit);
+        assert!(!old.explicit && !old.used_labels && !old.no_old_forms);
     }
 }

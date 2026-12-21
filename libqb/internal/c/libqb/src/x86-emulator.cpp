@@ -33,7 +33,7 @@ int32_t emu_a32;
 int32_t emu_b32; // size of data to read/write in bits is 32
 
 uint32 sib() {
-    static uint32 i; // sib byte
+    uint32 i; // sib byte
     i = *ip++;
     switch (i >> 6) {
     case 0:
@@ -56,7 +56,7 @@ uint32 sib() {
 uint32 sib_mod0() {
     // Note: Called when top 2 bits of rm byte before sib byte were 0, base register is ignored
     //      and replaced with an int32 following the sib byte
-    static uint32 i; // sib byte
+    uint32 i; // sib byte
     i = *ip++;
     if ((i & 7) == 5) {
         switch (i >> 6) {
@@ -93,7 +93,7 @@ uint32 sib_mod0() {
 }
 
 uint8 *rm8() {
-    static uint32 i; // r/m byte
+    uint32 i; // r/m byte
     i = *ip++;
     switch (i >> 6) {
     case 3:
@@ -278,7 +278,7 @@ uint8 *rm8() {
 }
 
 uint16 *rm16() {
-    static int32 i; // r/m byte
+    int32 i; // r/m byte
     i = *ip;
     switch (i >> 6) {
     case 3:
@@ -467,7 +467,7 @@ uint16 *rm16() {
 }
 
 uint32 *rm32() {
-    static int32 i; // r/m byte
+    int32 i; // r/m byte
     i = *ip;
     switch (i >> 6) {
     case 3:
@@ -673,13 +673,11 @@ uint8 *seg_gs_ptr;
 
 void cpu_call() {
 
-    static int32 i, i2, i3, x, x2, x3, y, y2, y3;
-    static uint8 b, b2, b3;
-    static uint8 *uint8p;
-    static uint16 *uint16p;
-    static uint32 *uint32p;
-    static uint8 *dseg;
-    static int32 r;
+    int32 i, i2;
+    uint8 *uint8p;
+    uint16 *uint16p;
+    uint32 *uint32p;
+    int32 r;
     ip = (uint8 *)&cmem[cpu.cs * 16 + cpu.ip];
 
     seg_es_ptr = (uint8 *)cmem + cpu.es * 16;
@@ -995,7 +993,7 @@ void call_absolute(int32 args, uint16 offset) {
     cpu.sp = 0; // sp "loops" to <65536 after first push
     cpu.ds = 80;
     // push (near) arg offsets
-    static int32 i;
+    int32 i;
     for (i = 0; i < args; i++) {
         cpu.sp -= 2;
         *(uint16 *)(cmem + cpu.ss * 16 + cpu.sp) = call_absolute_offsets[i];

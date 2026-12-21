@@ -45,6 +45,5 @@ v89_c4_printstring_width	windows: loads Windows' own font arial.ttf from its fon
 v89_c6_mapunicode_utf8	windows: loads Windows' own font arial.ttf from its font folder
 v89_c7_loaded_font_symbols	windows: loads Windows' own font cour.ttf from its font folder
 v89_c8_loaded_font_symbols_twin	windows: loads Windows' own font cour.ttf from its font folder
-v89_d2_uprintstring_cp437	library: QB64pe's ConvertUTF8 (unicode.h) keeps the complete characters of "a" + CHR$(195) under libstdc++, so _UPRINTWIDTH gives 8 and _UPRINTSTRING draws "a"; libc++ on Windows throws and gives 0 (measured in WSL with g++ 13.3 on 2026-12-13; QB64pe's Linux build not measured). To be fixed after 0.7.0 (TODO.md)
 v92_a5_short_waits	windows: measures the Windows timer's resolution, which QB64pe's start-up sets to 1 ms
 v92_a6_dpi_awareness	windows: asks user32 for the thread's DPI awareness by DECLARE DYNAMIC LIBRARY

@@ -82,9 +82,20 @@ const FEATURES: [Feature; 7] = [
 pub struct PpFlags {
     values: [u8; FEATURES.len()],
     platform: Platform,
+    /// A `$IF` condition with parentheses or a name without a value is an error (the edition `next`).
+    strict_conditions: bool,
 }
 
 impl PpFlags {
+    /// The same flags, with the conditions of the edition `next` or without.
+    #[must_use]
+    pub fn strict_conditions(self, on: bool) -> Self {
+        PpFlags {
+            strict_conditions: on,
+            ..self
+        }
+    }
+
     /// The same flags for a program compiled on `platform`.
     #[must_use]
     pub fn on(self, platform: Platform) -> Self {
@@ -506,6 +517,9 @@ impl PpState {
     /// `$IF cond THEN`: opens a level.
     pub fn open_if(&mut self, cond: &[u8]) -> Result<(), String> {
         let parent_skip = !self.active();
+        if !parent_skip {
+            self.strict_condition(cond)?;
+        }
         let result = self.eval(cond)?;
         let take = result && !parent_skip;
         self.levels.push(Level {
@@ -539,6 +553,9 @@ impl PpState {
         let take = if level.taken {
             false
         } else {
+            if !parent_skip {
+                self.strict_condition(cond)?;
+            }
             self.eval(cond)? && !parent_skip
         };
         let top = self.levels.last_mut().unwrap();
@@ -622,6 +639,67 @@ impl PpState {
         match self.defines[self.presets..].iter_mut().find(|(n, _)| *n == name) {
             Some(entry) => entry.1 = value,
             None => self.defines.push((name, value)),
+        }
+        Ok(())
+    }
+
+    /// Where the edition `next` is on, the error of a compiled condition that QB64pe reads as false without a word: one with
+    /// parentheses, or with a name that has no value here (spec `compiler/editions`, "Forms the next edition leaves
+    /// out"). `name = DEFINED`, `name = UNDEFINED` and `name <> UNDEFINED` ask about such a name and are none. `WASM`
+    /// has a value on the wasm target only, and is known on every one.
+    fn strict_condition(&self, text: &[u8]) -> Result<(), String> {
+        if !self.flags.strict_conditions {
+            return Ok(());
+        }
+        if let Some(open) = text.iter().position(|&b| b == b'(' || b == b')') {
+            let inner = text[open..]
+                .split(|&b| b == b'(' || b == b')')
+                .find(|w| !trim(w).is_empty());
+            return Err(match inner {
+                Some(name) if rtrim(&text[..open]).ends_with(b"DEFINED") => format!(
+                    "a `$IF` condition has no calls: to ask whether a name has a value, write `{} = DEFINED` (the \
+                     edition `next`)",
+                    show_bytes(trim(name))
+                ),
+                _ => "a `$IF` condition has no parentheses: put one `$IF` inside the other (the edition `next`)"
+                    .to_string(),
+            });
+        }
+        // The words and the comparison signs, in order.
+        let mut words: Vec<&[u8]> = Vec::new();
+        let mut at = 0;
+        while at < text.len() {
+            let sign = |b: u8| b"=<>".contains(&b);
+            let class = |b: u8| if b == b' ' { 0 } else { 1 + u8::from(sign(b)) };
+            let end = (at..text.len())
+                .find(|&i| class(text[i]) != class(text[at]))
+                .unwrap_or(text.len());
+            if class(text[at]) != 0 {
+                words.push(&text[at..end]);
+            }
+            at = end;
+        }
+        let is_sign = |w: Option<&&[u8]>| w.is_some_and(|w| b"=<>".contains(&w[0]));
+        for (i, &word) in words.iter().enumerate() {
+            let value = i > 0 && is_sign(words.get(i - 1));
+            if value
+                || is_sign(Some(&word))
+                || is_number(word)
+                || [b"AND".as_slice(), b"OR", b"XOR", b"WASM"].contains(&word)
+                || self.defines.iter().any(|(n, _)| n == word)
+            {
+                continue;
+            }
+            let asked = words.get(i + 1).zip(words.get(i + 2)).is_some_and(|(&sign, &v)| {
+                (sign == b"=" && v == b"DEFINED") || ((sign == b"=" || sign == b"<>") && v == b"UNDEFINED")
+            });
+            if !asked {
+                let name = show_bytes(word);
+                return Err(format!(
+                    "`{name}` has no value here: give it one above with `$LET {name} = 0`, or ask `{name} = DEFINED` \
+                     (the edition `next`)"
+                ));
+            }
         }
         Ok(())
     }

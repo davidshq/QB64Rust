@@ -858,12 +858,19 @@ class CheckList(unittest.TestCase):
         self.assertEqual(failures[0], ("corpus:g/a", "run: differs"))
         self.assertIn("a pass list needs a pass", failures[1][1])
 
-    def test_a_program_the_pass_cache_kept_from_running_fails(self):
-        """A program the pass cache kept from running fails."""
-        data = self.data({"a": ("PASS", "output", rlt.PASSED_BEFORE), "b": ("PASS", "output", "")})
-        self.assertEqual(
-            self.check(data)[1], [("corpus:g/a", "not run in the full run (--pass-cache)")]
+    def test_a_program_the_pass_cache_served_counts_as_passed(self):
+        # A merge's whole suites run with the pass cache (OpenSpec change merge-pass-cache, design D4).
+        """A program the pass cache served counts as passed; a failure beside it still fails."""
+        data = self.data(
+            {"a": ("PASS", "output", rlt.PASSED_BEFORE), "b": ("PASS", "output", "")},
+            pass_cache=True,
         )
+        self.assertEqual(self.check(data), ([], [], 2))
+        data = self.data(
+            {"a": ("PASS", "output", rlt.PASSED_BEFORE), "b": ("FAIL", "output", "x")},
+            pass_cache=True,
+        )
+        self.assertEqual(self.check(data), ([], [("corpus:g/b", "run: x")], 1))
 
     def test_an_input_changed_after_the_run_started_fails(self):
         """An input changed after the run started fails."""
@@ -904,7 +911,7 @@ class CheckList(unittest.TestCase):
             ({"compiler_sha256": "0"}, "another build of the compiler"),
             ({"runner_sha256": "0"}, "the runner has changed"),
             ({"no_fold": True}, "QB64RUST_NO_FOLD=1"),
-            ({"pass_cache": True}, "--pass-cache"),
+            ({"record": True}, "--record"),
             ({"selection": {"list": "tests/corpus/slice.list"}}, "not a full run"),
             ({"suite": "compile"}, "not a full run"),
             ({"roots": {"corpus": "elsewhere"}}, "another root"),
@@ -1672,6 +1679,50 @@ class RunInputs(unittest.TestCase):
                 clang.write_bytes(b"22")
                 self.assertNotEqual(rlt.toolchain_stamp(Path("qb64rust.exe")), first)
 
+    def test_the_system_toolchain_is_stamped_by_its_versions(self):
+        # OpenSpec change merge-pass-cache, design D6: /usr/bin has no bin/ to list.
+        """A system toolchain's stamp takes its tools' versions; an upgraded g++ is another stamp."""
+        versions = {
+            "g++": "g++ (Debian 14.2.0-19) 14.2.0",
+            "make": "GNU Make 4.4.1",
+            "ldd": "ldd 2.41",
+        }
+
+        def run(cmd, **_):
+            """The compiler's `toolchain path`, or a tool's `--version`."""
+            if cmd[0] == "qb64rust":
+                return subprocess.CompletedProcess(
+                    cmd, 0, stdout="/usr/bin\nsystem: x\n", stderr=""
+                )
+            return subprocess.CompletedProcess(
+                cmd, 0, stdout=versions[cmd[0]] + "\nmore\n", stderr=""
+            )
+
+        with (
+            mock.patch.object(rlt.subprocess, "run", side_effect=run),
+            mock.patch.object(rlt.sys, "platform", "linux"),
+        ):
+            first = rlt.toolchain_stamp(Path("qb64rust"))
+            versions["g++"] = "g++ (Debian 15.1.0-1) 15.1.0"
+            second = rlt.toolchain_stamp(Path("qb64rust"))
+        self.assertIn(b"g++: g++ (Debian 14.2.0-19) 14.2.0", first)
+        self.assertIn(b"ldd: ldd 2.41", first)
+        self.assertNotIn(b"more", first)
+        self.assertNotEqual(first, second)
+
+    def test_an_installed_toolchain_is_stamped_as_before(self):
+        """A toolchain with a bin/ folder is stamped by its executables alone; no tool is asked its version."""
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "bin").mkdir()
+            clang = Path(d) / "bin" / "clang.exe"
+            clang.write_bytes(b"1")
+            st = clang.stat()
+            done = subprocess.CompletedProcess([], 0, stdout=f"{d}\ninstalled: x\n", stderr="")
+            with mock.patch.object(rlt.subprocess, "run", return_value=done) as run:
+                stamp = rlt.toolchain_stamp(Path("qb64rust.exe"))
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(stamp, f"toolchain {d}\nclang.exe 1 {st.st_mtime_ns}".encode())
+
     def test_the_key_takes_the_build_inputs_and_the_parts(self):
         """The key takes the build inputs and the parts."""
         self.assertEqual(rlt.pass_key(b"a", [b"x"]), rlt.pass_key(b"a", [b"x"]))
@@ -1752,6 +1803,22 @@ class CompilePassCache(unittest.TestCase):
         self.assertEqual(r.status, "FAIL")
         r, ran = self.go()
         self.assertEqual((r.status, r.detail, ran), ("PASS", "", 1))
+
+    def test_coverage_with_the_pass_cache_serves_the_record(self):
+        # OpenSpec change merge-pass-cache, design D2, in the compile suite.
+        """With both options, a served program adds the record its pass was remembered with."""
+        first, second = Path(self.tmp.name) / "c1.txt", Path(self.tmp.name) / "c2.txt"
+        args = SimpleNamespace(qb64=Path("qb64rust.exe"), pass_cache=self.cache, coverage=first)
+        with mock.patch.object(rlt, "run_proc", Tools(runs=[b"1\n"], counts=b"one\n")):
+            self.assertEqual(
+                rlt.compile_test(self.bas, args, self.results, self.results, "windows").detail, ""
+            )
+        args.coverage = second
+        tools = Tools(runs=[b"wrong\n"], counts=b"x\n")
+        with mock.patch.object(rlt, "run_proc", tools):
+            r = rlt.compile_test(self.bas, args, self.results, self.results, "windows")
+        self.assertEqual((r.detail, len(tools.run_cmds)), (rlt.PASSED_BEFORE, 0))
+        self.assertEqual(second.read_bytes(), b"one\n")
 
 
 class LibqbCoverageRuns(unittest.TestCase):
@@ -2011,6 +2078,59 @@ class PassCache(CorpusFixture):
         tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
         self.run_test(tools)
         self.assertEqual(len(tools.run_cmds), 1)
+
+    def test_a_served_program_adds_the_coverage_record_of_its_pass(self):
+        # OpenSpec change merge-pass-cache, design D2: a run with the cache writes the same records.
+        """With --coverage a pass keeps its run's record, and a second run serving it writes the same record."""
+        first, second = Path(self.tmp.name) / "c1.txt", Path(self.tmp.name) / "c2.txt"
+        tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one", counts=b"coverage 2\nrecord\n")
+        self.assertEqual(self.go(tools, coverage=first).detail, "")
+        tools = Tools(runs=[b"wrong\n"], exe_bytes=b"exe one", counts=b"other\n")
+        r = self.go(tools, coverage=second)
+        self.assertEqual((r.status, r.detail, len(tools.run_cmds)), ("PASS", rlt.PASSED_BEFORE, 0))
+        self.assertEqual(second.read_bytes(), first.read_bytes())
+        self.assertEqual(second.read_bytes(), b"coverage 2\nrecord\n")
+        self.assertEqual(
+            [p.suffix for p in self.cache.iterdir()], [""], "no temporary file is left"
+        )
+
+    def test_a_pass_without_coverage_is_not_served_to_a_coverage_run(self):
+        """A pass of an ordinary build is not served to a coverage build, nor the other way round."""
+        self.passes_once()
+        counts = Path(self.tmp.name) / "c.txt"
+        tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one", counts=b"record\n")
+        self.assertEqual((self.go(tools, coverage=counts).detail, len(tools.run_cmds)), ("", 1))
+        self.assertEqual(len(list(self.cache.iterdir())), 2)
+        self.assertEqual(self.again()[1], 0)
+
+    def test_an_ordinary_key_is_the_one_it_was(self):
+        """Without --coverage the key takes no part more, so the passes of runs without it stay valid."""
+        plain = SimpleNamespace(coverage=None)
+        self.assertEqual(rlt.coverage_part(plain), [])
+        self.assertEqual(
+            rlt.pass_key(b"b", [b"x"] + rlt.coverage_part(plain)), rlt.pass_key(b"b", [b"x"])
+        )
+        self.passes_once()
+        self.assertEqual([p.read_bytes() for p in self.cache.iterdir()], [b""])
+
+    def test_a_refresh_serves_nothing_and_remembers_the_pass(self):
+        """--pass-cache-refresh runs a program that passed before, and a run with the cache then serves it."""
+        self.passes_once()
+        tools = Tools(runs=[b"1\n"], exe_bytes=b"exe one")
+        self.assertEqual(
+            (self.go(tools, pass_cache_refresh=True).detail, len(tools.run_cmds)), ("", 1)
+        )
+        self.assertEqual(self.again()[1], 0)
+
+    def test_a_refresh_removes_the_pass_of_a_program_that_fails(self):
+        """A program that fails under --pass-cache-refresh loses its pass: a later run with the cache runs it."""
+        self.passes_once()
+        tools = Tools(runs=[b"2\n"], exe_bytes=b"exe one")
+        self.assert_fail(self.go(tools, pass_cache_refresh=True), "result")
+        self.assertEqual(list(self.cache.iterdir()), [])
+        r, runs = self.again(runs=[b"2\n"])
+        self.assertEqual(runs, 1)
+        self.assert_fail(r, "result")
 
 
 class ScreenProgram(CorpusFixture):
@@ -2827,6 +2947,20 @@ class VerificationCompare(VerificationFixture):
         # A changed support file runs it again.
         (self.root / "v99_y.bi").write_bytes(b"z")
         self.assert_fail(self.run_test(Tools(runs=[b"wrong\n"]), cache), "result")
+
+    def test_the_pass_cache_with_coverage(self):
+        # OpenSpec change merge-pass-cache, design D2, in the verification suite.
+        """With both options, a served program adds the record its pass was remembered with."""
+        cache = Path(self.tmp.name) / "passes"
+        first, second = Path(self.tmp.name) / "c1.txt", Path(self.tmp.name) / "c2.txt"
+        self.recorded(b"1\nexit=0\n")
+        self.assertEqual(
+            self.run_test(Tools(runs=[b"1\n"], counts=b"one\n"), cache, first).detail, ""
+        )
+        tools = Tools(runs=[b"wrong\n"], counts=b"x\n")
+        r = self.run_test(tools, cache, second)
+        self.assertEqual((r.detail, len(tools.run_cmds)), (rlt.PASSED_BEFORE, 0))
+        self.assertEqual(second.read_bytes(), b"one\n")
 
     def test_the_recorder_still_records_with_qb64pe(self):
         """The recorder still records with qb64pe."""
@@ -4595,3 +4729,144 @@ class WasmOptions(unittest.TestCase):
         rc, err = self.main_with("--suite", "compile", "--platform", "wasm")
         self.assertEqual(rc, 2)
         self.assertIn("--platform wasm takes --suite corpus or verification", err)
+
+
+class Sanitizer(unittest.TestCase):
+    """--sanitize address and --divergence (spec testing/check-workflow, "The sanitizer step")."""
+
+    def main_with(self, *argv):
+        """Runs the runner's `main` with the arguments; returns its exit code and stderr."""
+        err = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["run_legacy_tests.py", *argv]),
+            mock.patch.object(sys, "stderr", err),
+        ):
+            return rlt.main(), err.getvalue()
+
+    def test_the_compile_line_takes_the_option(self):
+        """A --sanitize run builds each program with `--sanitize address`; any other run without it."""
+        self.assertEqual(
+            rlt.instrument_flags(SimpleNamespace(sanitize="address")), ["--sanitize", "address"]
+        )
+        self.assertEqual(rlt.instrument_flags(SimpleNamespace(sanitize=None)), [])
+
+    def test_the_environment_sends_reports_to_the_results_folder(self):
+        """The reports go to files in the results folder, earlier ones are removed, leaks are not looked for, and
+        the toolchain's tools come first on PATH."""
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d) / "results"
+            results.mkdir()
+            (results / f"{rlt.SANITIZER_LOG}.123").write_text("old", encoding="utf-8")
+            (results / "other.txt").write_text("kept", encoding="utf-8")
+            env = {"PATH": "before"}
+            rlt.sanitizer_setup(results, Path(d) / "bin", env)
+            self.assertEqual(sorted(p.name for p in results.iterdir()), ["other.txt"])
+            self.assertEqual(
+                env["ASAN_OPTIONS"], f"detect_leaks=0:log_path='{results / rlt.SANITIZER_LOG}'"
+            )
+            self.assertEqual(env["PATH"], f"{Path(d) / 'bin'}{os.pathsep}before")
+            env = {"PATH": "before"}
+            rlt.sanitizer_setup(results, None, env)
+            self.assertEqual(env["PATH"], "before")
+
+    def test_a_sanitizer_run_leaves_the_log_off(self):
+        """The environment of a --sanitize run does not turn libqb's log on; any other run's does."""
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log.txt"
+            ours = {"ASAN_OPTIONS": f"detect_leaks=0:log_path='{Path(d) / rlt.SANITIZER_LOG}'"}
+            with mock.patch.dict(os.environ, ours):
+                self.assertNotIn("QB64PE_LOG_HANDLERS", rlt.run_env("y", log))
+                env = rlt.program_env()
+                rlt.log_env(env, log)
+                self.assertNotIn("QB64PE_LOG_HANDLERS", env)
+            with mock.patch.dict(os.environ):
+                os.environ.pop("ASAN_OPTIONS", None)
+                self.assertEqual(rlt.run_env("y", log)["QB64PE_LOG_HANDLERS"], "file")
+                env = rlt.program_env()
+                rlt.log_env(env, log)
+                self.assertEqual(env["QB64PE_LOG_FILE_PATH"], str(log))
+
+    def test_each_report_is_a_line_and_its_text(self):
+        """A report file gives its name with the error it names, and its whole text; no file gives nothing."""
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d)
+            self.assertEqual(rlt.sanitizer_reports(results), [])
+            report = [
+                "=====",
+                "==7==ERROR: AddressSanitizer: heap-use-after-free on address 0x1",
+                "READ",
+            ]
+            (results / f"{rlt.SANITIZER_LOG}.7").write_text("\n".join(report), encoding="utf-8")
+            (results / f"{rlt.SANITIZER_LOG}.9").write_text("cut short", encoding="utf-8")
+            self.assertEqual(
+                rlt.sanitizer_reports(results),
+                [
+                    (
+                        f"{rlt.SANITIZER_LOG}.7: AddressSanitizer: heap-use-after-free on address 0x1",
+                        "\n".join(report),
+                    ),
+                    (f"{rlt.SANITIZER_LOG}.9: a report with no ERROR line", "cut short"),
+                ],
+            )
+
+    def test_the_options_that_do_not_combine_are_refused(self):
+        """--sanitize takes no --pass-cache; --divergence is the verification suite's."""
+        compiler = str(Path(sys.executable).with_name("qb64rust.exe"))
+        rc, err = self.main_with(
+            "--suite",
+            "verification",
+            "--qb64",
+            compiler,
+            "--sanitize",
+            "address",
+            "--pass-cache",
+            "x",
+        )
+        self.assertEqual(rc, 2)
+        self.assertIn("--sanitize applies to --suite corpus, verification or compile", err)
+        rc, err = self.main_with("--suite", "corpus", "--qb64", compiler, "--divergence", "D-085")
+        self.assertEqual(rc, 2)
+        self.assertIn("--divergence applies to --suite verification without --record", err)
+
+    def test_a_row_selects_the_programs_whose_sidecar_lists_it(self):
+        """divergence_rows reads the sidecar in tests/verification/divergences; a program without one has none."""
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "divergences"
+            folder.mkdir()
+            (folder / "p.divergences").write_text("D-085  # an extension", encoding="utf-8")
+            with mock.patch.object(rlt, "VERIFICATION_LISTS", Path(d)):
+                self.assertEqual(rlt.divergence_rows("p"), {"D-085"})
+                self.assertEqual(rlt.divergence_rows("q"), set())
+
+    @unittest.skipUnless(os.name == "nt", "the step runs on Windows")
+    def test_a_real_report_reaches_the_results_folder(self):
+        """A program built with the sanitizer that reads freed memory, run in the environment sanitizer_setup
+        gives, writes its report where sanitizer_reports finds it: ASAN_OPTIONS' quoted log_path holds, with a
+        drive's colon and a blank, and the runtime loads from the toolchain's bin. Without this the step could
+        pass a use of freed memory. A C program, so no BASIC build is needed."""
+        tools = rlt.toolchain_bin(rlt.REPO / "target" / "release" / "qb64rust.exe")
+        if tools is None:
+            self.skipTest("no release compiler or no installed toolchain")
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d) / "freed.c"
+            source.write_text(
+                "#include <stdlib.h>\nint main(void) {\n    int *volatile p = malloc(16);\n    p[1] = 7;\n"
+                "    free(p);\n    return p[1];\n}\n",
+                encoding="ascii",
+            )
+            exe = Path(d) / "freed.exe"
+            subprocess.run(
+                [str(tools / "clang.exe"), "-fsanitize=address", "-g", str(source), "-o", str(exe)],
+                check=True,
+                capture_output=True,
+                timeout=120,
+            )
+            results = Path(d) / "results folder"
+            env = {k: v for k, v in os.environ.items() if k != "ASAN_OPTIONS"}
+            rlt.sanitizer_setup(results, tools, env)
+            run = subprocess.run([str(exe)], env=env, capture_output=True, text=True, timeout=60)
+            self.assertNotEqual(run.returncode, 0)
+            reports = rlt.sanitizer_reports(results)
+            self.assertEqual(len(reports), 1, run.stderr)
+            self.assertIn("AddressSanitizer: heap-use-after-free", reports[0][0])
+            self.assertIn("freed.c:6", reports[0][1])

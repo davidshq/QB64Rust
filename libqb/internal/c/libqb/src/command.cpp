@@ -11,7 +11,7 @@ static char **func_command_array = NULL;
 static int32_t func_command_count = 0;
 
 qbs *func_command(int32_t index, int32_t passed) {
-    static qbs *tqbs;
+    qbs *tqbs;
     if (passed) { // Get specific parameter
         // If out of bounds or error getting cmdline args, return empty string.
         if (index >= func_command_count || index < 0 || func_command_array == NULL) {

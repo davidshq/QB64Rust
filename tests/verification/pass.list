@@ -4582,6 +4582,9 @@ v85_f1_function_results
 v85_f2_function_results_twin
 v85_f3_module_collections
 v85_g1_item_into_own_list
+v85_g2_copied_list_args
+v85_g3_item_let_go
+v85_g4_item_array_args
 v86_a1_extensions_callparens
 v86_a2_two_in_parentheses
 v86_a3_one_in_parentheses
@@ -4640,6 +4643,8 @@ v90_a1_printstring_step
 v90_a2_get_length_past_record
 v90_a3_input_hex_integer64
 v90_a4_paint_long_tile
+v90_a5_get_screen1
+v90_a6_ico_16bit
 v91_a1_width_file
 v92_a1_lock_keys
 v92_a2_bios_keyboard
@@ -4683,3 +4688,15 @@ v97_d1_byref_errors
 v97_d2_byref_errors_twin
 v97_e1_arrays
 v97_e2_arrays_twin
+v98_a1_share
+v98_b1_circles
+v98_c1_nothing
+v98_d1_ways_out
+v98_e1_params_off
+v98_f1_records
+v98_g1_arrays
+v98_h1_unhandled
+v98_i1_game
+v98_j1_modules
+v98_k1_let_go
+v99_a1_default_colors_and_circle

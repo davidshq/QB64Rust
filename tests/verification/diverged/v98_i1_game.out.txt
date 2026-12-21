@@ -1,0 +1,49 @@
+game 1 records 8 
+turn 1 
+Grant takes Vicksburg at 30 
+Johnston meets Grant at Vicksburg
+Johnston holds Memphis; South has 60
+Grant holds Vicksburg; North has 105
+turn 2 
+Grant meets Johnston at Memphis
+Johnston holds Corinth; South has 60
+Grant holds Vicksburg; North has 105
+Johnston starves
+turn 3 
+Grant holds Cairo; North has 105
+turn 4 
+Grant takes Corinth at 10 
+Grant holds Corinth; North has 110
+Grant starves
+moves 4 
+Cairo North Grant 2 -1 
+Corinth North
+Memphis South
+Vicksburg North
+ 111  2  4 
+cleared 0 
+game 2 records 8 
+turn 1 
+Grant takes Vicksburg at 30 
+Johnston meets Grant at Vicksburg
+Johnston holds Memphis; South has 60
+Grant holds Vicksburg; North has 105
+turn 2 
+Grant meets Johnston at Memphis
+Johnston holds Corinth; South has 60
+Grant holds Vicksburg; North has 105
+Johnston starves
+turn 3 
+Grant holds Cairo; North has 105
+turn 4 
+Grant takes Corinth at 10 
+Grant holds Corinth; North has 110
+Grant starves
+moves 4 
+Cairo North Grant 2 -1 
+Corinth North
+Memphis South
+Vicksburg North
+ 111  2  4 
+cleared 0 
+exit=0

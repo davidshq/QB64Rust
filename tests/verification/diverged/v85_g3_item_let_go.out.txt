@@ -1,0 +1,33 @@
+list: old item, long enough for a block!
+map: old value, long enough for a block!
+member: old name, long enough for a block!
+fixed: old !
+nested: old word, long enough for a block!
+chosen: old item, long enough for a block!
+built-in: old i
+compared:-1 
+with nothing: old item, long enough for a block!
+after nothing: old value, long enough for a block!
+whole LEFT$: old name, long enough for a block!
+trimmed: old word, long enough for a block!
+to a SUB: old item, long enough for a block
+to a SUB: old item, long enough for a block
+to a FUNCTION: old value, long enough for a block
+not changed: old item, long enough for a block
+to a SUB: old item, long enough for a block
+not changed: old item, long enough for a block
+list of lists: new word, long enough for a block
+map of lists: 2 
+member array: 2 
+list in a record: new word, long enough for a block
+array of lists: 2 
+Find: 0 
+store: stored 1 
+row: 5 1 
+member list: 6 3 
+element: 7  1 
+map row: 1  2 
+error 9  99 
+error 9  100 
+items added: 0 
+exit=0

@@ -26,6 +26,10 @@ pub(super) enum Use {
     /// A value where an enum's value may stand (design D7 of `extensions-switch-enum`): as [`Use::Value`], but an
     /// enum's value is no error. The caller checks it ([`Checker::enum_value`]).
     Enum,
+    /// A value where an enum's value or a reference to a shared record may stand (OpenSpec change `ref-type`): as
+    /// [`Use::Enum`], but a reference and `NOTHING` are no error either. The caller checks them
+    /// ([`Checker::ref_value`]).
+    Any,
 }
 
 impl Checker<'_> {
@@ -36,9 +40,13 @@ impl Checker<'_> {
     }
 
     /// [`Self::expr`] for a node used as `use_` says; every node inside it is a value. A value of an enum is refused
-    /// as a [`Use::Value`] (spec `language/enums`, "A value of another type is refused").
+    /// as a [`Use::Value`] (spec `language/enums`, "A value of another type is refused"), and a reference as any
+    /// but a [`Use::Any`].
     pub(super) fn expr_as(&mut self, node: ast::Expr, use_: Use) -> R<Expr> {
         let e = self.expr_of(node, use_)?;
+        if use_ != Use::Any && matches!(e.ty, crate::ref_types!()) {
+            return Err(self.ref_refused(&e));
+        }
         if use_ == Use::Value && matches!(e.qb, Ty::Enum(_)) {
             return Err(self.enum_refused(&e));
         }
@@ -124,8 +132,11 @@ impl Checker<'_> {
             }
             ast::Expr::Paren(paren) => {
                 let inner = self.need(paren.inner(), span)?;
-                // An enum's value in parentheses is one where the parentheses may hold one.
-                let inner_use = if use_ == Use::Enum { Use::Enum } else { Use::Value };
+                // An enum's value or a reference in parentheses is one where the parentheses may hold one.
+                let inner_use = match use_ {
+                    Use::Enum | Use::Any => use_,
+                    Use::Value | Use::Place | Use::Stored => Use::Value,
+                };
                 let mut e = self.expr_as(inner, inner_use)?;
                 e.span = span;
                 Ok(e)
@@ -157,6 +168,14 @@ impl Checker<'_> {
                 ))
             }
             ast::Expr::Interp(s) => self.interp_string(s, span),
+            ast::Expr::New(n) => self.new_record(n, span),
+            // Typed by the place that takes it ([`Self::ref_value`], [`Self::ref_compare`]).
+            ast::Expr::Nothing(_) => Ok(Expr {
+                span,
+                ty: Ty::Nothing,
+                qb: Ty::Nothing,
+                kind: ExprKind::Nothing,
+            }),
         }
     }
 
@@ -275,8 +294,11 @@ impl Checker<'_> {
             // Two values of one enum compare by the members' values (spec `language/enums`, "What may be done with
             // an enum value"); any other pairing with an enum's value is refused.
             let hint = super::collections::CollHint::Compare;
-            let lhs = self.with_coll_hint(l.node().span(), hint, |c| c.expr_or_enum(l))?;
-            let rhs = self.with_coll_hint(r.node().span(), hint, |c| c.expr_or_enum(r))?;
+            let lhs = self.with_coll_hint(l.node().span(), hint, |c| c.expr_or_ref(l))?;
+            let rhs = self.with_coll_hint(r.node().span(), hint, |c| c.expr_or_ref(r))?;
+            if let (crate::ref_types!(), _) | (_, crate::ref_types!()) = (lhs.ty, rhs.ty) {
+                return self.ref_compare(op, (span, op_tok.span), lhs, rhs);
+            }
             match (lhs.qb, rhs.qb) {
                 (Ty::Enum(id), _) => {
                     let rhs = self.enum_value(rhs, id)?;

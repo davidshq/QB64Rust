@@ -101,9 +101,20 @@ A named label that nothing names SHALL get the warning ``label `<name>` is never
 named by `GOTO`, `GOSUB`, `RETURN`, `ON … GOTO`, `ON … GOSUB`, `RESTORE`, `RESUME`, `ON ERROR GOTO`, `RUN` and the
 event statements, and by a line number after `THEN` or `ELSE`. A line number SHALL NOT get the warning.
 
+Where the label has the form of an operation on a list or a map variable, such as `cities.Clear`, the warning
+SHALL be ``` `cities.Clear:` at the start of a line is a label, which is never used: write `cities.Clear` on a
+line of its own, without the `:` ```.
+
+In the edition `next` the label is an error instead (spec `compiler/editions`, "What the next edition turns
+on").
+
 #### Scenario: A label nothing names
 - **WHEN** line 4 of a program is `again:` and no statement names `again`
 - **THEN** the warning ``label `again` is never used`` is given at line 4
+
+#### Scenario: A list operation read as a label
+- **WHEN** `cities` and `armies` are lists and a line is `cities.Clear: armies.Clear`
+- **THEN** the warning at `cities.Clear` says that it is a label, and to write it on a line of its own
 
 #### Scenario: A DATA label
 - **WHEN** a label is named only by `RESTORE`

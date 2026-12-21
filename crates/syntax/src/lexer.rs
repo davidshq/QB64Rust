@@ -10,6 +10,12 @@ pub struct Token {
 }
 
 pub fn tokenize(bytes: &[u8]) -> Vec<Token> {
+    if crate::binary::BinaryForm::of(bytes).is_some() {
+        return vec![Token {
+            kind: BinaryFile,
+            len: qb64rust_base::to_u32(bytes.len()),
+        }];
+    }
     let mut lexer = Lexer {
         bytes,
         pos: 0,

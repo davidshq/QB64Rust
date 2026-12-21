@@ -4,6 +4,71 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## 0.9.0
+
+- **Shared records**, behind the new extension `REFTYPES`. `REF TYPE City … END TYPE` defines a record that is
+  shared and not copied, and `NEW City(cname = "Cairo")` makes one. After `b = a` both names refer to the same
+  city, so records can refer to each other, as a city to its army and the army to its city. A place whose type
+  says `OR NOTHING` may refer to no record. The compiler takes a field of it only after a test such as
+  `IF c.army <> NOTHING THEN`, and a use that meets `NOTHING` at run time raises the new error 91, "Object
+  variable not set". `=` and `<>` ask whether two values are the same record. A program frees nothing: a record
+  goes when nothing can reach it, also when records refer to each other in a circle. Lists, maps, arrays, a
+  `TYPE`'s members, parameters and FUNCTION results may all hold references. `PRINT`, `PUT`, `LEN`, `_MEM` and
+  the like refuse them. The formatter, the editor's hover, completion and rename, and the debugger know them.
+- **The edition `next` gained `REFTYPES`**, through the group `QB64RUST`. **Breaking**: `REF`, `NEW` and
+  `NOTHING` can no longer name a variable or a procedure there. A project that uses one as a name sets
+  `reftypes = "underscore"` under `[extensions]`, which spells the words `_REF TYPE`, `_NEW` and `_NOTHING`, or
+  turns the extension off with `reftypes = false`.
+- **A label that nothing uses is an error in the edition `next`.** **Breaking** there: take the label out.
+  Outside `next` it stays the warning `unused-label`, shown with `-w`. Line numbers are free in both. No setting
+  turns the error off.
+- **The edition `next` leaves out older forms.** **Breaking** there: each is a compile error whose message shows what
+  to write. A declaration names its type: `DIM a, b AS LONG` is refused at `a`, and so are a parameter and a FUNCTION
+  without one, `DEFINT` and the like, and `_DEFINE`. `DECLARE SUB` and `DECLARE FUNCTION` lines are left out of a
+  program, while `DECLARE LIBRARY` stays. A `GOTO` and a `RESUME label` may leave a block but not go into one, and
+  the label of an `ON ERROR GOTO` or a `RUN` stands in no block. A SUB and a FUNCTION
+  cannot share a name. `ON TIMER(1) Tick 3` is written `ON TIMER(1) Tick(3)`. A `$IF` takes no parentheses and no name
+  that no `$LET` sets, but `$IF DEBUG = DEFINED` still asks. No setting turns these off. The edition `qb64pe` is as
+  it was.
+- **A list operation read as a label is named as such.** `cities.Clear: armies.Clear` is the label
+  `cities.Clear` and one statement, so `cities` keeps its items. The message, an error in `next` and a warning
+  elsewhere, says to write `cities.Clear` on a line of its own.
+- **Error 91 has a message in every program**, "Object variable not set", where `ERROR 91` gave "Unprintable
+  error".
+- **A list or map copied for a call** no longer stops the compiler with an internal error when a later argument calls
+  a FUNCTION, as in `Show([1, 2], Count(x))`.
+- **An item that a FUNCTION removes while the statement still uses it** no longer reads freed memory. In
+  `PRINT names[0] + F$`, where `F$` clears `names`, the text was lost. In `grid[0][F(0)]`, where `F` replaces the
+  rows, the old row was read; now the item is found after `F` has run. The same holds for a list stored into an
+  item, as `grid[0] = [F(0)]`. A string such as `LEFT$(names[0], 9)` passed to a SUB that clears `names` also keeps
+  its text.
+- **A member array of an item passed to a SUB**, as in `Cells people[0].scores(), Grow(1)`, no longer reads or
+  writes freed memory when `Grow`, or the SUB itself, adds to `people` or clears it. The SUB gets a copy of the
+  array, which is stored back when the call returns, as for an item. If the item is gone by then, error 9 is
+  raised at the line of the call.
+- **`--trace-values` no longer stops the compiler** on a store into a member of a record item, such as
+  `p[0].age = 4` or `p[0].kids = ["a"]`. It gave "internal compiler error: a member of a place of type List". The
+  store is counted as an `untraced` line `item` under the list's name.
+- **`qb64rust --sanitize address` builds a program whose own C++ runs under AddressSanitizer.** The program stops
+  with a report at a use of freed memory or a write past a block, in the code the compiler writes or in a
+  `DECLARE LIBRARY` header, and the report names the BASIC line. libqb itself is built as before. On Windows the
+  toolchain's `bin` folder must be on `PATH` when the program runs. Tested on Windows only. Not for the wasm
+  target.
+- **A file saved in QuickBASIC 4.5's binary format is one error** that says so and how to save it as text, where
+  it gave a page of parse errors. The same holds for BASIC PDS 7.1's QBX, Visual Basic for DOS, and any other file
+  that starts with the byte 0xFC and holds a zero byte, as the main file or an included one.
+- **`_UPRINTWIDTH` and `_UPRINTSTRING` with encoding 8 treat text that ends inside a UTF-8 character the same on
+  every platform**: the text is invalid, so the width is 0 and nothing is drawn. On Linux
+  `_UPRINTWIDTH("a" + CHR$(195), 8)` gave 8.
+- **`_LOADIMAGE` of an ICO or CUR file with 16 bits per pixel shows the file's colors.** The image was
+  read with the wrong bits for each color and decoded a second time as a 24-bit one, with red and blue
+  swapped. A 16-bit image with color masks of its own (`BI_BITFIELDS`) does not load.
+- **`INPUT` of a `_FLOAT` takes a number of more than 1,024 digits.** The program crashed with an access
+  violation, for example at 1,100 digits.
+- **`_ARRAYCOPY` of an array of lists or maps is a compile error.** It was accepted, and the program crashed.
+- **Renaming a `TYPE` in the editor** also works when the type is used in a list or a map, as `LIST OF City`. It
+  was refused.
+
 ## 0.8.0
 
 - **A variable declared with its value, and a `FOR` counter declared in its loop**, behind the new extension

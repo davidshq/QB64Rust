@@ -261,10 +261,12 @@ impl Checker<'_> {
             Ty::FixedStr(_) if fixed => Ok(place),
             // Measured: "Fixed length strings cannot be used in a FIELD statement" (`v30_x100`, `x107`, `x108`).
             Ty::FixedStr(_) => Err(self.error(span, format!("`{what}` cannot take a fixed-length string"))),
-            crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => Err(self.error(
-                span,
-                format!("`{what}` needs a string variable, not a number or a `TYPE` value"),
-            )),
+            crate::numeric_types!() | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() | crate::ref_types!() => {
+                Err(self.error(
+                    span,
+                    format!("`{what}` needs a string variable, not a number or a `TYPE` value"),
+                ))
+            }
         }
     }
 
@@ -522,10 +524,10 @@ impl Checker<'_> {
                 );
                 return Err(self.error(span, msg));
             }
-            crate::collection_types!() => {
+            crate::collection_types!() | crate::ref_types!() => {
                 let shown = show_bytes(self.text(span));
-                let ty_name = self.prog.type_name(ty);
-                let msg = format!("`{shown}` is a `{ty_name}`, which cannot be a target of `{what}`");
+                let ty_name = self.prog.a_type_name(ty);
+                let msg = format!("`{shown}` is {ty_name}, which cannot be a target of `{what}`");
                 return Err(self.error(span, msg));
             }
             crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) => {}
@@ -567,6 +569,8 @@ impl Checker<'_> {
             ast::Expr::Literal(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => {
@@ -669,6 +673,9 @@ impl Checker<'_> {
             // Two variables of one enum (spec `language/enums`, "What may be done with an enum value").
             (Ty::Enum(x), Ty::Enum(y)) => x == y,
             (Ty::Enum(_), _) | (_, Ty::Enum(_)) => false,
+            // Two references exchange which record they refer to; one that may be `NOTHING` and one that may not are no
+            // pair (spec `language/shared-records`, "A reference that may be NOTHING").
+            (crate::ref_types!(), _) | (_, crate::ref_types!()) => ta == tb,
             (x, y) if x.is_string() || y.is_string() => x.is_string() && y.is_string(),
             (x, y) => swap_class(x) == swap_class(y),
         };
@@ -803,7 +810,7 @@ fn swap_class(t: Ty) -> (u8, u32) {
         Ty::F64 => (2, 64),
         Ty::F80 => (2, 256),
         Ty::Bit { width, .. } => (3, u32::from(width)),
-        Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() => {
+        Ty::Str | Ty::FixedStr(_) | Ty::User(_) | Ty::Enum(_) | crate::collection_types!() | crate::ref_types!() => {
             unreachable!("a numeric type, not {t:?}")
         }
     }

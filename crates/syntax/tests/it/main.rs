@@ -2,5 +2,6 @@
 //! `testing/compiler-tests`, "One test binary per crate").
 
 mod corpus_roundtrip;
+mod grammar;
 mod lexer;
 mod parser;

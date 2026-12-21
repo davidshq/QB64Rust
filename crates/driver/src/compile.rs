@@ -6,7 +6,7 @@
 use crate::lints::Lints;
 use crate::{
     Frontend, Instrument, Resolved, build, cpp_errors, dump_cpp, dump_debug_info, dump_ir, emit_ir_debug, emit_ir_with,
-    exe_icon_path, frontend_explicit, library, log_folder, lower, toolchain, used_embedded_files,
+    exe_icon_path, frontend_strict, library, log_folder, lower, toolchain, used_embedded_files,
 };
 use qb64rust_base::Platform;
 use qb64rust_base::fixes::Fixes;
@@ -43,14 +43,16 @@ pub struct CompileOptions {
     pub libqb_coverage: bool,
     /// `--trace-values`: a record call at each store into a variable (OpenSpec change `value-trace`).
     pub trace: bool,
+    /// `--sanitize address`: the program's own C++ with AddressSanitizer (spec `compiler/cli`, "Sanitizer build").
+    pub sanitize: bool,
     /// A call stack in a runtime error's message (OpenSpec change `call-trace`): `--call-trace`, `[build]`
     /// `call_trace`, or `--debug`, as `settings::Build::call_trace` decides.
     pub call_trace: bool,
     pub debug: bool,
     /// `-w`.
     pub warnings: bool,
-    /// `-e`: `OPTION _EXPLICIT` forced, as `qb64pe -e` does.
-    pub explicit: bool,
+    /// `-e`, which forces `OPTION _EXPLICIT` as `qb64pe -e` does, and what the edition adds.
+    pub strict: qb64rust_base::edition::Strict,
     /// `-f:<setting>=<value>` as given, checked by [`build_settings`].
     pub settings: Vec<String>,
     /// The program's fixes.
@@ -160,9 +162,9 @@ pub fn compile_exe(
     let include_root = &o.include_root;
     let platform = o.platform();
     let remove_old = || remove_old(exe, platform);
-    let mut fe = frontend_explicit(
+    let mut fe = frontend_strict(
         platform,
-        o.explicit,
+        o.strict,
         name,
         bytes,
         loader,
@@ -237,6 +239,7 @@ pub fn compile_exe(
 
     let mut settings = build_settings(&o.settings).inspect_err(|_| remove_old())?;
     settings.debug = o.debug;
+    settings.sanitize = o.sanitize;
     settings.fixes = o.fixes;
     settings.extensions = o.extensions;
     settings.strings = fe.map.strings();

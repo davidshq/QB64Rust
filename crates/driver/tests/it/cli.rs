@@ -1919,7 +1919,79 @@ fn help() {
             "{word}: {out}"
         );
         assert!(out.contains("[--trace-values]"), "{word}: {out}");
+        assert!(out.contains("[--sanitize address]"), "{word}: {out}");
     }
+}
+
+/// `--sanitize` takes `address` alone (spec `compiler/cli`, "Sanitizer build", scenario "Another sanitizer").
+#[test]
+fn sanitize_takes_address_alone() {
+    let d = scratch("sanitize-word");
+    std::fs::write(d.join("p.bas"), "PRINT 1\n").unwrap();
+    let o = qb64rust(&d, &["-x", "--sanitize", "thread", "p.bas"]);
+    assert!(!o.status.success());
+    let said = format!("{}{}", stdout(&o), stderr(&o));
+    assert!(said.contains("--sanitize takes address, not `thread`"), "{said}");
+}
+
+/// A sanitizer build (spec `compiler/cli`, "Sanitizer build"): the program's own C++, here a library header's,
+/// reads memory it freed. The build with `--sanitize address` stops there with AddressSanitizer's report, which
+/// names the header's line; the build without it runs on. On Windows, where the toolchain brings the sanitizer's
+/// runtime, which the program loads from the toolchain's `bin`.
+#[test]
+#[cfg(windows)]
+#[ignore = "needs the QB64pe reference clone"]
+fn sanitizer_build_reports_freed_memory() {
+    let d = scratch("sanitize");
+    std::fs::write(
+        d.join("freed.h"),
+        "#include <stdlib.h>\nstatic int32 read_freed() {\n    int32 *volatile p = (int32 *)malloc(16);\n    \
+         p[1] = 7;\n    free(p);\n    return p[1];\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.join("p.bas"),
+        "$CONSOLE:ONLY\nDECLARE LIBRARY \"freed\"\n    FUNCTION read_freed& ()\nEND DECLARE\n\
+         PRINT \"before\"\nPRINT read_freed&\nPRINT \"after\"\nSYSTEM\n",
+    )
+    .unwrap();
+    let build = |exe: &Path, extra: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(extra);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{}", stdout(&o));
+    };
+    let plain = d.join("plain.exe");
+    build(&plain, &[]);
+    let r = run(unattended(&plain).current_dir(&d), None, PROGRAM_LIMIT, "program");
+    assert_eq!(r.status.code(), Some(0), "{}", stderr(&r));
+    assert!(stdout(&r).contains("after"), "{}", stdout(&r));
+
+    let exe = d.join("p.exe");
+    build(&exe, &["--sanitize", "address"]);
+    let mut path = vec![support::toolchain("")];
+    path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    let r = run(
+        unattended(&exe)
+            .current_dir(&d)
+            .env("PATH", std::env::join_paths(path).unwrap())
+            .env_remove("ASAN_OPTIONS"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_ne!(r.status.code(), Some(0));
+    assert!(
+        stdout(&r).contains("before") && !stdout(&r).contains("after"),
+        "{}",
+        stdout(&r)
+    );
+    let report = stderr(&r);
+    assert!(
+        report.contains("AddressSanitizer: heap-use-after-free") && report.contains("freed.h:6"),
+        "{report}"
+    );
 }
 
 /// `--version` with another argument is a usage error (spec `compiler/cli`, scenario "With other arguments").
@@ -2090,7 +2162,7 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 10, "{out}");
+    assert_eq!(lines.len(), 11, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
     assert!(
         lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
@@ -2126,9 +2198,14 @@ fn extensions_list() {
         "{out}"
     );
     assert!(
-        lines[9].starts_with("QB64RUST ")
-            && lines[9].ends_with(
-                "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS"
+        lines[9].starts_with("REFTYPES ") && lines[9].contains("_REFTYPES"),
+        "{out}"
+    );
+    assert!(
+        lines[10].starts_with("QB64RUST ")
+            && lines[10].ends_with(
+                "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, \
+                 REFTYPES"
             ),
         "{out}"
     );
@@ -4036,6 +4113,32 @@ fn cpp_without_trace_values_has_no_record_call() {
         "{cpp}"
     );
     assert!(cpp.contains("static void qbr_trc_write()"), "{cpp}");
+}
+
+/// A store into a place inside an item of a list is counted as an `untraced` line `item` under the list's name
+/// (spec `compiler/value-trace`, "Lists and maps"): a member of a record item, a list or a record in it, the whole
+/// item, an element of its member array, a whole member array assigned, and a member array or a list of it passed
+/// to a procedure.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn trace_counts_stores_inside_an_item() {
+    let d = scratch("trace-item-members");
+    let program = "$EXTENSIONS:COLLECTIONS\n$CONSOLE:ONLY\nTYPE Pt\n    x AS LONG\nEND TYPE\nTYPE Person\n\
+                   \x20   nm AS STRING\n    kids AS LIST OF STRING\n    at AS Pt\n    scores(0 TO 2) AS LONG\nEND TYPE\n\
+                   DIM p AS LIST OF Person, one AS Person, q AS Pt, src(0 TO 2) AS LONG\np.Add one\n\
+                   p[0].kids = [\"a\"]\np[0].nm = \"x\"\np[0].kids.Add \"b\"\np[0].at.x = 5\np[0].at = q\n\
+                   p[0] = one\np[0].scores(1) = 7\np[0].scores() = src()\nFill p[0].scores()\nMore p[0].kids\n\
+                   PRINT p[0].kids.Count; p[0].nm; p[0].scores(2)\nSYSTEM\n\
+                   SUB Fill (a() AS LONG)\n    a(2) = 42\nEND SUB\n\
+                   SUB More (k AS LIST OF STRING)\n    k.Add \"z\"\nEND SUB\n";
+    let exe = build_traced(&d, program, &[]);
+    let (out, record) = run_traced(&d, &exe, &[], None, 0);
+    assert_eq!(out, " 1  42 \n");
+    let mut want = vec!["0 13 1 ADD P -".to_string()];
+    want.extend((14..=23).map(|line| format!("0 {line} 1 {} P -", if line == 16 { "ADD" } else { "item" })));
+    want.push("0 30 1 ADD K MORE".to_string());
+    assert_eq!(trace_lines(&record, "untraced"), want);
+    assert_eq!(trace_lines(&record, "alias"), [""; 0]);
 }
 
 /// Builds `program` as `p.bas` in `d` with `--trace-values` and `args`; the executable.
@@ -6340,6 +6443,55 @@ fn dap_lists_and_maps() {
     assert_eq!(dap.finish().code(), Some(0));
 }
 
+/// A reference to a shared record in the variables view (OpenSpec change `ref-type`, design D11): its type, and
+/// whether it is `NOTHING`; of a variable, a parameter, an array's element and a record's member.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_shared_records() {
+    use serde_json::json;
+    let d = scratch("dap-refs");
+    let program = "$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\nREF TYPE City\n    n AS LONG\nEND TYPE\n\
+                   TYPE Order\n    dest AS City OR NOTHING\nEND TYPE\nDIM a AS City = NEW City(n = 4)\n\
+                   DIM b AS City OR NOTHING\nDIM o AS Order\nDIM q(2) AS City OR NOTHING\nq(1) = a\n\
+                   Show(a, b)\nPRINT a.n\nSYSTEM\nSUB Show (x AS City, y AS City OR NOTHING)\n    PRINT x.n\nEND SUB\n";
+    let exe = debug_build(&d, "refs", program);
+    let mut dap = dap_launch(&exe, &[], &[18], json!({}));
+    let (s, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("breakpoint", 18));
+    let frames = dap_frames(&mut dap, &s);
+    let scopes = dap.ok("scopes", json!({"frameId": frames[0].2}));
+    let own = dap_vars(&mut dap, &scopes["scopes"][0]["variablesReference"]);
+    let main = dap_vars(&mut dap, &scopes["scopes"][1]["variablesReference"]);
+    let city = "City (a shared record)";
+    assert_eq!(
+        own,
+        [
+            ("X".into(), city.into(), "REF City".into(), 0),
+            ("Y".into(), "NOTHING".into(), "REF City OR NOTHING".into(), 0)
+        ]
+    );
+    let get = |n: &str| {
+        main.iter()
+            .find(|v| v.0 == n)
+            .unwrap_or_else(|| panic!("{n}: {main:?}"))
+    };
+    assert_eq!((get("A").1.as_str(), get("A").3), (city, 0));
+    assert_eq!((get("B").1.as_str(), get("B").3), ("NOTHING", 0));
+    let (o, q) = (get("O").3, get("Q").3);
+    let dest = dap_vars(&mut dap, &json!(o));
+    assert_eq!(
+        dest,
+        [("DEST".into(), "NOTHING".into(), "REF City OR NOTHING".into(), 0)]
+    );
+    let items = dap_vars(&mut dap, &json!(q));
+    let items: Vec<&str> = items.iter().map(|v| v.1.as_str()).collect();
+    assert_eq!(items, ["NOTHING", city, "NOTHING"]);
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
 /// "Stepping by BASIC line": into a SUB, out of it, into a FUNCTION of an included file, and `next` past a
 /// handler's `RESUME`.
 #[test]
@@ -7356,6 +7508,26 @@ fn format_of_a_program_with_an_error() {
     assert!(!d.join("out.bas").exists(), "no output file");
 }
 
+/// The formatter writes nothing for a file saved in an old editor's binary form, also over the file itself (spec
+/// `compiler/pipeline`, "A file saved in a binary form").
+#[test]
+fn format_of_a_binary_file() {
+    let d = scratch("format-binary");
+    let binary: &[u8] = &[0xFC, 0, 1, 0, 12, 0, 0x81, 0, b'A', b'"', 10, 7];
+    std::fs::write(d.join("prog.bas"), binary).unwrap();
+    for out in ["out.bas", "prog.bas"] {
+        let o = qb64rust(&d, &["-y", "-q", "prog.bas", "-o", out]);
+        assert_eq!(o.status.code(), Some(1), "{out}");
+        let said = stdout(&o);
+        assert!(
+            said.contains("QuickBASIC 4.5's binary format") && said.contains("1 error"),
+            "{said}"
+        );
+    }
+    assert!(!d.join("out.bas").exists(), "no output file");
+    assert_eq!(std::fs::read(d.join("prog.bas")).unwrap(), binary);
+}
+
 /// An error of a later stage does not stop `-y` (spec `compiler/format`, "A SUB that is not defined"; design D1 of
 /// `include-file-program`): the error is printed, the file is written, and the exit status is 0.
 #[test]
@@ -8240,6 +8412,13 @@ fn target_wasm_refused_options() {
             "{option}"
         );
     }
+    let o = qb64rust(&d, &["-x", "--target", "wasm", "--sanitize", "address", "p.bas"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stdout(&o).contains("--sanitize: sanitizer builds are not available on the wasm target"),
+        "{}",
+        stdout(&o)
+    );
     let o = qb64rust(&d, &["test", "--target", "wasm", "."]);
     assert_eq!(o.status.code(), Some(1));
     assert!(

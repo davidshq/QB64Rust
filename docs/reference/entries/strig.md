@@ -49,7 +49,7 @@ A program that uses it is built with libqb's device-input part, as QB64pe builds
 - `n` outside 0 to 65535, or `controller` outside 1 to 65535, raises error 5: `STRIG(70000)` does.
   <!-- src: language/device-input "STICK and STRIG"; verification\v47_b_devices; tests\reference\examples\strig_1 -->
 - `ON STRIG` with an odd `n` raises error 5 when it runs, since "down now" is no event.
-  <!-- src: language/events "Joystick-button handlers"; read: libqb\internal\c\qbx.cpp:1158-1193; tests\corpus\slice\s149_devices_console -->
+  <!-- src: language/events "Joystick-button handlers"; read: libqb\internal\c\qbx.cpp:1120-1155; tests\corpus\slice\s149_devices_console -->
 - A string argument is a compile error, as is `STRIG(1) = 2` or `STRIG(1, 2, 3) ON`.
   <!-- src: language/device-input "Errors of the device functions"; verification\v47_x22; verification\v55_x04_strig_place; verification\v47_x19 -->
 - A wrong `ON STRIG` form is a compile error: no number, three numbers, no `GOSUB` or SUB name, or a SUB whose

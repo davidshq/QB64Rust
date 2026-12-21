@@ -23,8 +23,16 @@ debugger.
 - **Coverage builds** with `qb64rust --coverage`, which count how often each statement runs
   ([MANUAL.md](docs/MANUAL.md#measuring-which-lines-run)).
 - **Language extensions** that QB64pe does not have, each turned on by name or by the edition `next`: `ENUM`,
-  modules (`MODULES`), lists and maps (`COLLECTIONS`), and SUB calls with parentheses (`CALLPARENS`)
+  modules (`MODULES`), lists and maps (`COLLECTIONS`), SUB calls with parentheses (`CALLPARENS`), a variable
+  declared with its value (`DIMINIT`), `+=` (`OPASSIGN`), interpolated strings (`INTERPOLATION`), `RETURN` with
+  values (`RETURNVALUE`), and copied arguments with `BYREF` (`PARAMS`)
   ([extensions](docs/reference/chapters/extensions.md), [editions](docs/reference/chapters/editions.md)).
+- **Unicode strings**: UTF-8 source files and strings, turned on by a program or by the edition `next`
+  ([MANUAL.md](docs/MANUAL.md#unicode-strings)).
+- **Warnings about likely mistakes**, each of which can be turned off
+  ([MANUAL.md](docs/MANUAL.md#warnings-about-likely-mistakes)).
+- **Value tracing** with `qb64rust --trace-values`, which records the values each variable takes
+  ([MANUAL.md](docs/MANUAL.md#recording-the-values-of-variables)).
 - **Games in a browser**, experimental: `qb64rust -x --target wasm` builds a window program for a web page, and
   `qb64rust serve` shows it
   ([MANUAL.md](docs/MANUAL.md#a-game-in-a-browser)).

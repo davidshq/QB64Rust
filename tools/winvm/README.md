@@ -167,6 +167,12 @@ memory: 4 GB at start, at least 2 GB, at most 24 GB, so that its checkpoint save
 Windows disk is a differencing disk whose parent is the base: it stores only what changed after its first boot.
 No network adapter, and its console is opened only in the basic session, as for the desktop VM.
 
+**What Defender skips in it.** The parent folder of the tree, where the cache disk is mounted, and `tester`'s temp
+folder, where programs' C++ is written; `C:\run` as in the desktop VM (user, 2026-12-16). It scans everything else.
+On 66 community programs this cut the checking from 60 s to 21 s (`studies\66` §5.2). `create.ps1` sets the
+first two, after the VM's network adapter is removed. The parent folder is that of the repository it is run from. The
+VM of 2026-11 got them by hand; its checkpoints from before are `ready-defender-scans` and `ready-skips-cache-disk`.
+
 **What it holds**, put in by `create.ps1 -Shape Suites` before the checkpoint:
 
 | What | Where in the VM | Pin |
@@ -196,8 +202,8 @@ The VM has no Rust and no cargo. The host builds `qb64rust.exe` and the CLI test
 the checkpoint. `suites.ps1` attaches it after each restore and mounts it at the parent folder of the host's tree,
 so that the tree's copy is at the same path in the VM as on the host. It keeps, between runs, the copy of each tree
 run there with its `target\` (the runner's pass caches, no build cache), the QB64pe clone without `.git`, the
-community clones without `.git` (`<parent>\community`, copied only by a run with `-Community`, the step `community`),
-the Emscripten SDK (`<parent>\emsdk`, about 2.2 GB, copied only by a run with `-Emsdk <folder>`, the step
+community clones without `.git` (`<parent>\community`, copied only by a run with `-Community`, the step
+`community`, and then only the clones whose lines in `heads.txt` changed), the Emscripten SDK (`<parent>\emsdk`, about 2.2 GB, copied only by a run with `-Emsdk <folder>`, the step
 `wasm-verification`; the folder must be beside the tree and of the release `pins.psd1` names, OpenSpec change
 `wasm-console`), and `qb64rust-vm\` with Mesa and the stamps of what was copied. Nothing on it goes back to the host's caches.
 

@@ -28,8 +28,8 @@ void sub_graphics_get(float x1f, float y1f, float x2f, float y2f, void *element,
     if (is_error_pending())
         return;
 
-    static int32 x1, y1, x2, y2, z, w, h, bits, x, y, bytes, sx, sy, x3, y3, z2;
-    static uint32 col, off, col1, col2, col3, col4, byte;
+    int32 x1, y1, x2, y2, z, w, h, bits, x, y, bytes, sx, sy, x3, y3, z2;
+    uint32 col, off, col1, col2, col3, col4, byte;
 
     if (read_page->text) {
         error(5);
@@ -93,13 +93,13 @@ void sub_graphics_get(float x1f, float y1f, float x2f, float y2f, void *element,
         }
     }
 
-    static byte_element_struct *ele;
+    byte_element_struct *ele;
     ele = (byte_element_struct *)element;
-    static uint16 *dimensions;
+    uint16 *dimensions;
     dimensions = (uint16 *)(ele->offset);
-    static uint8 *cp, *cp1, *cp2, *cp3, *cp4;
+    uint8 *cp, *cp1, *cp2, *cp3, *cp4;
     cp = (uint8 *)(ele->offset + 4);
-    static uint32 *lp;
+    uint32 *lp;
     lp = (uint32 *)(ele->offset + 4);
 
     w = x2 - x1 + 1;
@@ -143,7 +143,7 @@ void sub_graphics_get(float x1f, float y1f, float x2f, float y2f, void *element,
 
     if (bits == 2) {
         mask &= 3;
-        z = (w + 7) >> 3;
+        z = (w * 2 + 7) >> 3; // QB64pe checks for half the bits (DIVERGENCES-QB64PE.md D-105)
         bytes = z * h + 4;
         if (bytes > ele->length) {
             error(5);
@@ -170,7 +170,7 @@ void sub_graphics_get(float x1f, float y1f, float x2f, float y2f, void *element,
                 off++;
             }
             if (x3 & 3)
-                *cp++ = col2;
+                *cp++ = byte << ((4 - (x3 & 3)) * 2); // the row's last pixels, in the high bits (D-104)
         }
         return;
     } // 2
@@ -291,7 +291,7 @@ void sub_graphics_put(float x1f, float y1f, void *element, int32 option, uint32 
     if (is_error_pending())
         return;
 
-    static int32 step, clip;
+    int32 step, clip;
     step = 0;
     clip = 0;
     if (passed & 1) {
@@ -303,8 +303,8 @@ void sub_graphics_put(float x1f, float y1f, void *element, int32 option, uint32 
         passed -= 2;
     }
 
-    static int32 x1, y1, x2, y2, z, w, h, bits, x, y, bytes, sx, sy, x3, y3, z2;
-    static uint32 col, off, col1, col2, col3, col4, byte, pixelmask;
+    int32 x1, y1, x2, y2, z, w, h, bits, x, y, bytes, sx, sy, x3, y3;
+    uint32 col, col1 = 0, col2 = 0, col3 = 0, col4 = 0, pixelmask; // each row's first pixel sets col1 to col4
 
     if (write_page->text) {
         error(5);
@@ -337,17 +337,17 @@ void sub_graphics_put(float x1f, float y1f, void *element, int32 option, uint32 
     sy = write_page->height;
     bits = write_page->bits_per_pixel;
 
-    static byte_element_struct *ele;
+    byte_element_struct *ele;
     ele = (byte_element_struct *)element;
-    static uint16 *dimensions;
+    uint16 *dimensions;
     dimensions = (uint16 *)(ele->offset);
-    static uint8 *cp, *cp1, *cp2, *cp3, *cp4;
+    uint8 *cp, *cp1, *cp2, *cp3, *cp4;
     cp = (uint8 *)(ele->offset + 4);
-    static uint32 *lp;
+    uint32 *lp;
     lp = (uint32 *)(ele->offset + 4);
 
-    static uint8 *offp;
-    static uint32 *off32p;
+    uint8 *offp;
+    uint32 *off32p;
 
     if (4 > ele->length) {
         error(5);

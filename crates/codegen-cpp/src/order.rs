@@ -23,6 +23,7 @@
 use crate::Emitter;
 use crate::decl::is_qbs;
 use crate::names::c_type;
+use crate::refs::in_item;
 use qb64rust_builtins::BuiltinId;
 use qb64rust_builtins::passing::plan;
 use qb64rust_ir::builtins::{Rule, Slot, StmtRule, find, slots, stmt_find};
@@ -40,7 +41,10 @@ pub(crate) enum Raises {
     /// `LBOUND` and `UBOUND`). Two such parts give the same error and element 0 in either order (user, Q1,
     /// 2026-11-07).
     Index,
-    /// Any other error.
+    /// Only error 91, of a field read through `NOTHING` (OpenSpec change `ref-type`, design D8). Two such parts give
+    /// the same error and a zero field in either order.
+    Nothing,
+    /// Any other error, or more than one.
     Other,
 }
 
@@ -82,21 +86,33 @@ impl Class {
         reads: false,
     };
 
+    /// Error 91 of a record that is `NOTHING`.
+    const NOTHING: Class = Class {
+        state: false,
+        raises: Raises::Nothing,
+        reads: false,
+    };
+
     pub(crate) fn join(self, other: Class) -> Class {
         Class {
             state: self.state || other.state,
-            raises: self.raises.max(other.raises),
+            raises: match (self.raises, other.raises) {
+                (a, b) if a == b => a,
+                (Raises::No, r) | (r, Raises::No) => r,
+                _ => Raises::Other,
+            },
             reads: self.reads || other.reads,
         }
     }
 }
 
 /// Whether evaluating `a` and `b` in the other order could change what the program does (design D3): one
-/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks.
+/// changes state and the other is not a constant, or both raise, unless both raise only error 9 from index checks, or
+/// both only error 91.
 pub(crate) fn conflict(a: Class, b: Class) -> bool {
     let state = (a.state && b.reads) || (b.state && a.reads);
     let raises =
-        a.raises != Raises::No && b.raises != Raises::No && !(a.raises == Raises::Index && b.raises == Raises::Index);
+        a.raises != Raises::No && b.raises != Raises::No && (a.raises != b.raises || a.raises == Raises::Other);
     state || raises
 }
 
@@ -341,6 +357,11 @@ impl Ctx<'_> {
                 .join(Class::RAISES),
             // Its values in order, then each added, which raises when memory runs out.
             ExprKind::ListLit { items, .. } => all(&mut items.iter()).join(Class::RAISES),
+            ExprKind::Nothing => Class::CONSTANT,
+            // As a list literal.
+            ExprKind::New { fields, .. } => all(&mut fields.iter().map(|(_, v)| v)).join(Class::RAISES),
+            ExprKind::RefCompare { lhs, rhs, .. } => self.expr(lhs).join(self.expr(rhs)),
+            ExprKind::Record(from) => self.expr(from).join(Class::NOTHING),
             ExprKind::Binary { op, lhs, rhs } => {
                 let own = match op {
                     BinOp::IDiv | BinOp::Mod | BinOp::Pow => Class::RAISES,
@@ -411,6 +432,7 @@ impl Ctx<'_> {
                 .join(self.expr(key))
                 .join(self.index())
                 .join(Class::READS),
+            Place::Field { record, .. } => self.expr(record).join(Class::NOTHING).join(Class::READS),
         }
     }
 
@@ -521,6 +543,10 @@ fn arg_parts<'a>(cx: Ctx<'_>, args: &'a [Arg], parts: &mut Vec<Part<'a>>) {
             Arg::Item(place) => parts.extend(place.indexes().into_iter().map(|e| expr_part(cx, e))),
             Arg::Temp(v, _) => parts.push(expr_part(cx, v)),
             Arg::Value(v) => parts.push(expr_part(cx, crate::library::byval_value(v))),
+            // A member array of an item is found twice, as an item is (`item_array_arg`).
+            Arg::Array(ArrayRef::Member { base, .. }) if base.has_item() => {
+                parts.extend(base.indexes().into_iter().map(|e| expr_part(cx, e)));
+            }
             // A member array is found through its base place's bytes (`member_array_arg`, `dyn_slot`).
             Arg::Array(ArrayRef::Member { base, .. }) => parts.push(Part::Place(base)),
             Arg::Array(ArrayRef::Var(_)) | Arg::Null => {}
@@ -546,7 +572,9 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
         | ExprKind::MemOf { .. }
         | ExprKind::AddressOf(_)
         | ExprKind::ArrayBytes(_)
-        | ExprKind::Allocated(_) => {}
+        | ExprKind::Allocated(_)
+        | ExprKind::Nothing
+        | ExprKind::Record(_) => {}
         // `func_lbound(desc,dim,n)`: the dimension is the one part evaluated. A member array's bound is a constant,
         // or its dimension in a comma expression.
         ExprKind::Bound {
@@ -564,12 +592,16 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
             ..
         } => {}
         // The operators and `qb_safe_idiv`, `qb_safe_mod`, `pow2`; `qbs_add` and `qbs_equal` and their kin.
-        ExprKind::Binary { lhs, rhs, .. } | ExprKind::Concat(lhs, rhs) | ExprKind::StrCompare { lhs, rhs, .. } => {
+        ExprKind::Binary { lhs, rhs, .. }
+        | ExprKind::Concat(lhs, rhs)
+        | ExprKind::StrCompare { lhs, rhs, .. }
+        | ExprKind::RefCompare { lhs, rhs, .. } => {
             parts.push(expr_part(cx, lhs));
             parts.push(expr_part(cx, rhs));
         }
-        // `?:` is ordered, and only one branch runs. A list literal is a comma expression, which runs in order.
-        ExprKind::Choice { .. } | ExprKind::ListLit { .. } => {}
+        // `?:` is ordered, and only one branch runs. A list literal and `NEW` are comma expressions, which run in
+        // order.
+        ExprKind::Choice { .. } | ExprKind::ListLit { .. } | ExprKind::New { .. } => {}
         ExprKind::Call { builtin, args } => call_parts(cx, *builtin, args, &mut parts),
         ExprKind::CallProc { args, .. } => arg_parts(cx, args, &mut parts),
         ExprKind::Text { text, at, .. } => {
@@ -589,7 +621,10 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
             }
             parts.push(expr_part(cx, offset));
         }
-        // `qbr_list_find_v<T>(list,value)`: the list's place, then the value.
+        // `qbr_list_find_v<T>(list,value)`: the list's place, then the value. With a FUNCTION in the value, the writer
+        // holds it and finds the list after it (`collections.rs`, `coll_op_value`).
+        ExprKind::CollOp { place, args, .. }
+            if !matches!(**place, Place::Var(_)) && args.iter().any(Expr::calls_procedure) => {}
         ExprKind::CollOp { place, args, .. } => {
             if !place.indexes().is_empty() {
                 parts.push(Part::Place(place));
@@ -714,9 +749,10 @@ pub(crate) fn op_group<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         // too; a number is one C++ assignment, whose value C++20 evaluates first on both platforms, and the indexes
         // in the target are a group of their own (`flat_index`). A string into a variable or a member of one:
         // `qbs_set(target,value)`.
-        // Into a list's item: separate statements of their own (`store_item`).
+        // Into a list's item, or a field of a shared record: separate statements of their own (`store_item`,
+        // `store_field`).
         Op::Assign { place, value } => {
-            if is_qbs(value.ty) && !place.has_element() && !place.has_item() {
+            if is_qbs(value.ty) && !place.has_element() && !place.has_item() && !place.in_record() {
                 parts.push(Part::Place(place));
                 parts.push(expr_part(cx, value));
             }
@@ -866,13 +902,22 @@ impl<'a> Emitter<'a> {
         let cx = self.order_ctx();
         let classes: Vec<Class> = parts.iter().map(|part| part.class(cx)).collect();
         let mut out = Vec::new();
-        for (part, held) in parts.iter().zip(held(&classes)) {
+        for (k, (part, held)) in parts.iter().zip(held(&classes)).enumerate() {
             if !held {
                 continue;
             }
             match *part {
                 Part::Expr(e) => {
-                    let text = self.value(e);
+                    // A list or a map is an argument: the copy made for the call (`coll_temp`).
+                    let text = if let qb64rust_ir::collection_types!() = e.ty {
+                        self.coll_temp(e)
+                    // A string in an item is copied whatever follows: the procedure it is passed to may remove the
+                    // item.
+                    } else if classes[k + 1..].iter().any(|c| c.state) || (is_qbs(e.ty) && in_item(e)) {
+                        self.value_kept(e)
+                    } else {
+                        self.value(e)
+                    };
                     // A string of either kind is its `qbs*`.
                     let ty = if is_qbs(e.ty) { "qbs*" } else { c_type(e.ty) };
                     let name = self.seq_temp(ty);
@@ -897,8 +942,8 @@ impl<'a> Emitter<'a> {
                             HeldPlace::Flat(name)
                         }
                         Place::Var(_) => unreachable!("a variable is found without evaluating anything"),
-                        Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
-                            let bytes = self.bytes_of(place);
+                        Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
+                            let bytes = self.keeping(place.in_record(), |e| e.bytes_of(place));
                             let name = self.seq_temp("char*");
                             out.push(format!("{name}={bytes}"));
                             HeldPlace::Bytes(name)
@@ -960,6 +1005,26 @@ impl<'a> Emitter<'a> {
                 used: false,
             },
         );
+    }
+
+    /// Each of `exprs` that is not held yet into a temporary of its own, in order: the assignments. Those it holds
+    /// are added to `own`, for [`Self::release_expr`].
+    pub(crate) fn hold_each<'e>(
+        &mut self,
+        exprs: impl IntoIterator<Item = &'e Expr>,
+        own: &mut Vec<&'e Expr>,
+    ) -> Vec<String> {
+        let mut out = Vec::new();
+        for e in exprs {
+            if self.held_expr(e).is_some() {
+                continue;
+            }
+            let t = self.seq_temp(if is_qbs(e.ty) { "qbs*" } else { c_type(e.ty) });
+            out.push(format!("{t}={}", self.value_kept(e)));
+            self.hold_expr_as(e, t);
+            own.push(e);
+        }
+        out
     }
 
     /// Ends a hold of [`Self::hold_expr_as`].

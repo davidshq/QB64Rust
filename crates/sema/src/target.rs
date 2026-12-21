@@ -612,6 +612,13 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 self.exprs(args);
             }
             ExprKind::ListLit { items, .. } => self.exprs(items),
+            ExprKind::Nothing => {}
+            ExprKind::New { fields, .. } => fields.iter().for_each(|(_, v)| self.expr(v)),
+            ExprKind::RefCompare { lhs, rhs, .. } => {
+                self.expr(lhs);
+                self.expr(rhs);
+            }
+            ExprKind::Record(from) => self.expr(from),
             ExprKind::MemOf { of, .. } | ExprKind::AddressOf(of) => self.reference(of),
             ExprKind::MemAt { offset, size } => {
                 self.expr(offset);

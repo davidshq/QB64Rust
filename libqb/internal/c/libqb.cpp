@@ -295,7 +295,7 @@ int32 convert_unicode(int32 src_fmt, void *src_buf, int32 src_size, int32 dest_f
         32=UTF32
     */
 
-    static int32 dest_size;
+    int32 dest_size;
     dest_size = 0;
 
     // setup source
@@ -324,7 +324,7 @@ int32 convert_unicode(int32 src_fmt, void *src_buf, int32 src_size, int32 dest_f
         dest_uint32p = (uint32 *)dest_buf;
     }
 
-    uint32 x; // scalar
+    uint32 x = 0; // scalar; set for each src_fmt the callers pass (1 and 32)
 
     while (src_size) {
 
@@ -572,7 +572,7 @@ std::atomic<int32> lock_display_required = 0;
 uint32 cost = 0;
 
 int64 build_int64(uint32 val2, uint32 val1) {
-    static int64 val;
+    int64 val;
     val = val2;
     val <<= 32;
     val |= val1;
@@ -580,7 +580,7 @@ int64 build_int64(uint32 val2, uint32 val1) {
 }
 
 uint64 build_uint64(uint32 val2, uint32 val1) {
-    static uint64 val;
+    uint64 val;
     val = val2;
     val <<= 32;
     val |= val1;
@@ -725,11 +725,11 @@ int32 cmem_dynamic_free_link = 0;
 uint32 cmem_dynamic_free_list[147136];
 
 uint8 *cmem_dynamic_malloc(uint32 size) {
-    static int32 i;
-    static uint8 *top;
-    static cmem_dynamic_link_type *link;
-    static cmem_dynamic_link_type *newlink;
-    static cmem_dynamic_link_type *prev_link;
+    int32 i;
+    uint8 *top;
+    cmem_dynamic_link_type *link;
+    cmem_dynamic_link_type *newlink;
+    cmem_dynamic_link_type *prev_link;
     if (size > 65536)
         error(505); //>64K
     // to avoid mismatches between offsets, all 0-byte blocks are given the special offset A000h (the top of the heap)
@@ -784,8 +784,8 @@ cmem_dynamic_make_new_link:
 }
 
 void cmem_dynamic_free(uint8 *block) {
-    static cmem_dynamic_link_type *link;
-    static cmem_dynamic_link_type *prev_link;
+    cmem_dynamic_link_type *link;
+    cmem_dynamic_link_type *prev_link;
     if (!cmem_dynamic_link_first)
         return;
     if (!block)
@@ -916,8 +916,8 @@ int32 lineclip_x1, lineclip_y1, lineclip_x2, lineclip_y2;
 int32 lineclip_skippixels; // the number of pixels from x1,y1 which won't be drawn
 
 void lineclip(int32 x1, int32 y1, int32 x2, int32 y2, int32 xmin, int32 ymin, int32 xmax, int32 ymax) {
-    static double mx, my, y, x, d;
-    static int32 xdis, ydis;
+    double mx, my, y, x;
+    int32 xdis, ydis;
     lineclip_skippixels = 0;
 
     if (x1 >= xmin) {
@@ -1257,7 +1257,7 @@ void sub_randomize(double seed, int32 passed) {
 
     if (passed == 3) { // USING
         // Dim As Uinteger m = cptr(Uinteger Ptr, @n)[1]
-        static uint32 m;
+        uint32 m;
         m = ((uint32 *)&seed)[1];
         // m Xor= (m Shr 16)
         m ^= (m >> 16);
@@ -1268,7 +1268,7 @@ void sub_randomize(double seed, int32 passed) {
 
     if (passed == 1) {
         // Dim As Uinteger m = cptr(Uinteger Ptr, @n)[1]
-        static uint32 m;
+        uint32 m;
         m = ((uint32 *)&seed)[1];
         // m Xor= (m Shr 16)
         m ^= (m >> 16);
@@ -1285,7 +1285,7 @@ float func_rnd(float n, int32 passed) {
     if (is_error_pending())
         return 0;
 
-    static uint32 m;
+    uint32 m;
     if (!passed)
         n = 1.0f;
     if (n != 0.0) {
@@ -1355,8 +1355,8 @@ void *byte_element(uint64 offset, int32 length, byte_element_struct *info) {
 void call_interrupt(int32 intno, void *inregs, void *outregs) {
     if (is_error_pending())
         return;
-    static byte_element_struct *ele;
-    static uint16 *sp;
+    byte_element_struct *ele;
+    uint16 *sp;
     /* reference
         TYPE RegType
         AX AS INTEGER
@@ -1408,8 +1408,8 @@ void call_interrupt(int32 intno, void *inregs, void *outregs) {
 void call_interruptx(int32 intno, void *inregs, void *outregs) {
     if (is_error_pending())
         return;
-    static byte_element_struct *ele;
-    static uint16 *sp;
+    byte_element_struct *ele;
+    uint16 *sp;
     /* reference
         TYPE RegTypeX
         AX AS INTEGER
@@ -1627,7 +1627,7 @@ ptrszint func_ubound(ptrszint *array, int32 index, int32 num_indexes) {
 }
 
 int32 func_inp(int32 port) {
-    static int32 value;
+    int32 value = 0; // set below: H3C9_read_next is 0, 1 or 2
     unsupported_port_accessed = 0;
     if ((port > 65535) || (port < -65536)) {
         error(6);
@@ -1702,7 +1702,7 @@ void sub_wait(int32 port, int32 andexpression, int32 xorexpression, int32 passed
     // 3. value^=andexpression
     // IMPORTANT: Wait returns immediately if given port is unsupported by QB64 so program
     //           can continue
-    static int32 value;
+    int32 value;
 
     // error & range checking
     if ((port > 65535) || (port < -65536)) {
@@ -1742,7 +1742,7 @@ qbs *func_tab(int32 pos) {
     if (is_error_pending())
         return qbs_new(0, 1);
 
-    static int32 tab_LPRINT_olddest;
+    int32 tab_LPRINT_olddest = 0; // used only with tab_LPRINT, which sets it
     if (tab_LPRINT) {
         if (!lprint_image)
             qbs_lprint(qbs_new(0, 1), 0); // send dummy data to init the LPRINT image
@@ -1752,9 +1752,9 @@ qbs *func_tab(int32 pos) {
 
     // returns a string to advance to the horizontal position "pos" on either
     // the current line or the next line.
-    static int32 w, div, cursor;
+    int32 w = 0, div = 1, cursor = 0; // set below: the caller's size is 1 or 2
 
-    static int32 cr_size;      // a local in case file is SCRN
+    int32 cr_size;             // a local in case file is SCRN
     cr_size = tab_spc_cr_size; // init to caller's value
     // calculate width in spaces & current position
     if (cr_size == 2) {
@@ -1763,7 +1763,7 @@ qbs *func_tab(int32 pos) {
         w = 2147483647;
         cursor = 1;
         // validate file
-        static int32 i;
+        int32 i;
         i = tab_fileno;
         if (i < 0)
             goto invalid_file; // TCP/IP unsupported
@@ -1794,7 +1794,7 @@ qbs *func_tab(int32 pos) {
         cursor = write_page->cursor_x;
     }
 
-    static qbs *tqbs;
+    qbs *tqbs;
     if ((pos < -32768) || (pos > 32767)) {
         if (tab_LPRINT)
             sub__dest(tab_LPRINT_olddest);
@@ -1806,7 +1806,7 @@ qbs *func_tab(int32 pos) {
         pos %= w;
     if (pos < 1)
         pos = 1;
-    static int32 size, spaces, cr;
+    int32 size, spaces, cr;
     size = 0;
     spaces = 0;
     cr = 0;
@@ -1843,7 +1843,7 @@ qbs *func_spc(int32 spaces) {
     if (is_error_pending())
         return qbs_new(0, 1);
 
-    static qbs *tqbs;
+    qbs *tqbs;
     if ((spaces < -32768) || (spaces > 32767)) {
         tqbs = qbs_new(0, 1);
         error(6);
@@ -1859,7 +1859,7 @@ qbs *func_spc(int32 spaces) {
         return tqbs;
     }
 
-    static int32 tab_LPRINT_olddest;
+    int32 tab_LPRINT_olddest = 0; // used only with tab_LPRINT, which sets it
     if (tab_LPRINT) {
         if (!lprint_image)
             qbs_lprint(qbs_new(0, 1), 0); // send dummy data to init the LPRINT image
@@ -1869,15 +1869,15 @@ qbs *func_spc(int32 spaces) {
 
     // for screens, spc adds that many spaces MOD screen_width_in_characters
     // if 2 rows are bridged, the top row's characters are not printed to, just the lower
-    static int32 x, x2;
+    int32 x, x2;
     // calc spaces remaining on current screen row & MOD
-    static int32 spaces_left_on_line;
+    int32 spaces_left_on_line;
     static qbs *onespace = NULL;
     if (!onespace) {
         onespace = qbs_new(1, 0);
         onespace->chr[0] = 32;
     }
-    static int32 onespace_width; // for variable width fonts
+    int32 onespace_width; // for variable width fonts
     if (write_page->text) {
         spaces_left_on_line = write_page->width - write_page->cursor_x + 1;
         spaces %= write_page->width; // MOD
@@ -1912,7 +1912,7 @@ qbs *func_spc(int32 spaces) {
 }
 
 float func_pmap(float val, int32 option) {
-    static int32 x, y;
+    int32 x, y;
     if (is_error_pending())
         return 0;
     if (!write_page->text) {
@@ -1939,9 +1939,9 @@ float func_pmap(float val, int32 option) {
 uint32 func_screen(int32 y, int32 x, int32 returncol, int32 passed) {
 
     static uint8 chr[65536];
-    static int32 x2, y2, x3, y3, i, i2, i3;
-    static uint32 col, firstcol;
-    uint8 *cp;
+    int32 x2, y2, x3, y3, i, i2, i3;
+    uint32 col, firstcol = 0; // firstcol is set at the first pixel that is not 0
+    uint8 *cp = NULL; // set below for fonts 8, 14 and 16; any other font returned before
 
     if (!passed)
         returncol = 0;
@@ -2063,7 +2063,7 @@ void sub_bsave(qbs *filename, int32 offset, int32 size) {
     if (!nullt)
         nullt = qbs_new(1, 0);
 
-    static int32 x;
+    int32 x;
     nullt->chr[0] = 0;
     if ((offset < -65536) || (offset > 65535)) {
         error(6);
@@ -2113,7 +2113,7 @@ void sub_bload(qbs *filename, int32 offset, int32 passed) {
     if (!nullt)
         nullt = qbs_new(1, 0);
 
-    static int32 x, file_seg, file_off, file_size;
+    int32 file_seg, file_off, file_size;
     nullt->chr[0] = 0;
     if (passed) {
         if ((offset < -65536) || (offset > 65535)) {
@@ -2163,10 +2163,10 @@ error:
 }
 
 int64 func_lof(int32 i) {
-    static int64 size;
+    int64 size;
 
     if (i < 0) { // special handle?
-        static special_handle_struct *sh;
+        special_handle_struct *sh;
         uint64_t length;
         int x = -(i + 1);
         int err;
@@ -2177,7 +2177,7 @@ int64 func_lof(int32 i) {
             return 0;
         }
 
-        static stream_struct *st;
+        stream_struct *st;
         switch (sh->type) {
         case special_handle_type::Stream:
             st = (stream_struct *)sh->index;
@@ -2223,18 +2223,18 @@ int64 func_lof(int32 i) {
 }
 
 int32 func_eof(int32 i) {
-    static int32 pos, lof, x;
+    int32 x;
 
     if (i < 0) { // special handle?
         x = -(i + 1);
-        static special_handle_struct *sh;
+        special_handle_struct *sh;
         sh = (special_handle_struct *)list_get(special_handles, x);
         if (!sh) {
             error(52);
             return 0;
         }
 
-        static stream_struct *st;
+        stream_struct *st;
         size_t length = 0;
 
         switch (sh->type) {
@@ -2274,7 +2274,7 @@ int32 func_eof(int32 i) {
         return 0;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (gfs->scrn) {
         error(5);
@@ -2325,7 +2325,7 @@ void sub_seek(int32 i, int64 pos) {
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (gfs->type == 1) { // RANDOM
         pos--;
@@ -2367,7 +2367,7 @@ int64 func_seek(int32 i) {
         return 0;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
     if (gfs->scrn)
         return 0;
@@ -2383,7 +2383,7 @@ int64 func_loc(int32 i) {
         return 0;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
 
     if (gfs->scrn) {
@@ -2392,9 +2392,9 @@ int64 func_loc(int32 i) {
     }
     if (gfs->com_port) {
 #ifdef QB64_WINDOWS
-        static COMSTAT c;
+        COMSTAT c;
         ZeroMemory(&c, sizeof(COMSTAT));
-        static DWORD ignore;
+        DWORD ignore;
         if (!ClearCommError(gfs->win_handle, &ignore, &c))
             return 0;
         return c.cbInQue; // bytes in COM input buffer
@@ -2414,8 +2414,8 @@ int64 func_loc(int32 i) {
 qbs *func_input(int32 n, int32 i, int32 passed) {
     if (is_error_pending())
         return qbs_new(0, 1);
-    static qbs *str, *str2;
-    static int32 x, c;
+    qbs *str, *str2;
+    int32 x, c;
     if (n < 0)
         str = qbs_new(0, 1);
     else
@@ -2427,7 +2427,7 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
             return str;
         } // Bad file name or number
         i = gfs_get_fileno(i); // convert fileno to gfs index
-        static gfs_file_struct *gfs;
+        gfs_file_struct *gfs;
         gfs = gfs_get_file_struct(i);
         if ((gfs->type < 2) || (gfs->type > 3)) {
             error(62);
@@ -2482,7 +2482,7 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
         //          Binary can read past CHR$(26)
         //          (simply call C's read statement and manage via .eof
         if (gfs->type == 2) {
-            static int32 e;
+            int32 e;
             e = gfs_read(i, -1, str->chr, n);
             if (e) {
                 if (e != -10) { // note: on eof, unread buffer area becomes NULL
@@ -2585,7 +2585,7 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
 }
 
 void file_line_input_string_character(int32 filehandle, qbs *deststr) {
-    static qbs *str, *character;
+    qbs *str, *character;
     int32 c, nextc;
     int32 inspeechmarks;
 
@@ -2693,7 +2693,7 @@ void sub_file_line_input_string(int32 fileno, qbs *deststr) {
         return;
     } // Bad file name or number
     filehandle = gfs_get_fileno(fileno); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(filehandle);
     if (!gfs->read) {
         error(75);
@@ -2829,7 +2829,7 @@ void sub_end() {
         // 1. set the display page as the destination page
         sub__dest(func__display());
         // 2. VIEW PRINT bottomline,bottomline
-        static int32 y;
+        int32 y;
         if (write_page->text) {
             y = write_page->height;
         } else {
@@ -2841,7 +2841,7 @@ void sub_end() {
         // 4. PRINT "Press any key to continue"
         qbs_print(qbs_new_txt("Press any key to continue"), 0);
         // 5. Clear any buffered keypresses
-        static uint32 qbs_tmp_base;
+        uint32 qbs_tmp_base;
         qbs_tmp_base = qbs_tmp_list_nexti;
         while (qbs_cleanup(qbs_tmp_base, qbs_notequal(qbs_inkey(), qbs_new_txt("")))) {
             Sleep(0);
@@ -2870,7 +2870,7 @@ void sub_end() {
             }
 #else
             std::cout << "\nPress enter to continue";
-            static int32 ignore;
+            int32 ignore;
             ignore = fgetc(stdin);
 #endif
         }
@@ -2973,7 +2973,7 @@ void sub__display() {
 
 int32 func__exit() {
     exit_blocked = 1;
-    static int32 x;
+    int32 x;
     x = exit_value;
     if (x)
         exit_value = 0;
@@ -2993,7 +2993,8 @@ void display_now() {
 }
 
 void chain_restorescreenstate(int32 i) {
-    static int32 i32, i32b, i32c, x, x2;
+    int32 i32 = 0; // generic_get sets nothing when the file cannot be read
+    int32 i32b, i32c, x;
     generic_get(i, -1, (uint8 *)&i32, 4);
 
     if (i32 == 256) {
@@ -3026,7 +3027,7 @@ void chain_restorescreenstate(int32 i) {
         generic_get(i, -1, (uint8 *)&i32, 4);
     }
 
-    static img_struct *ix;
+    img_struct *ix;
     static img_struct imgs;
 
     while (i32 == 260) {
@@ -3065,8 +3066,8 @@ void chain_restorescreenstate(int32 i) {
 }
 
 void chain_savescreenstate(int32 i) { // adds the screen state to file #i
-    static int32 i32, x, x2;
-    static img_struct *i0, *ix;
+    int32 i32, x, x2;
+    img_struct *i0, *ix;
     i0 = &img[page[0]];
 
     if ((i0->offset > cmem) && (i0->offset < (cmem + 1114099))) { // cmem?[need to maintain cmem state]
@@ -3173,7 +3174,7 @@ void sub_lock(int32 i, int64 start, int64 end, int32 passed) {
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
 
     // If the file has been opened for sequential input or output, LOCK and UNLOCK affect the entire file, regardless of the range specified by start& and end&.
@@ -3236,7 +3237,7 @@ void sub_unlock(int32 i, int64 start, int64 end, int32 passed) {
         return;
     } // Bad file name or number
     i = gfs_get_fileno(i); // convert fileno to gfs index
-    static gfs_file_struct *gfs;
+    gfs_file_struct *gfs;
     gfs = gfs_get_file_struct(i);
 
     // If the file has been opened for sequential input or output, LOCK and UNLOCK affect the entire file, regardless of the range specified by start& and end&.
@@ -3367,23 +3368,23 @@ void key_update() {
     }
 
     // use display page 0
-    static int32 olddest;
+    int32 olddest;
     olddest = func__dest();
     sub__dest(0);
-    static img_struct *i;
+    img_struct *i;
     i = write_page;
 
-    static int32 f, z, c, x2;
+    int32 f, z, x2;
 
     // locate bottom-left
     // get current status
-    static int32 cx, cy, holding, col1, col2;
+    int32 cx, cy, holding, col1, col2;
     cx = i->cursor_x;
     cy = i->cursor_y;
     holding = i->holding_cursor;
     col1 = i->color;
     col2 = i->background_color;
-    static int32 h, w;
+    int32 h, w;
     // calculate height & width in characters
     if (i->compatible_mode) {
         h = i->height / fontheight[i->font];
@@ -3423,7 +3424,7 @@ void key_update() {
     if (!key_display)
         goto no_key;
 
-    static int32 item_x, limit_x, row_limit, leeway_x;
+    int32 item_x, limit_x, row_limit, leeway_x;
     leeway_x = 0;
     if (i->compatible_mode) {
         if (fontwidth[i->font]) {
@@ -3464,7 +3465,7 @@ void key_update() {
         }
     }
 
-    static int32 final_chr, row_final_chr;
+    int32 final_chr, row_final_chr;
 
     row_final_chr = 0;
     for (f = 1; f <= 12; f++) {
@@ -3499,7 +3500,7 @@ void key_update() {
         }
 
         // text
-        static int32 fi;
+        int32 fi;
         fi = f;
         if (f > 10)
             fi = f - 11 + 30;
@@ -3519,7 +3520,7 @@ void key_update() {
         }
         z = 0;
         while (i->cursor_x < limit_x) {
-            static int32 c;
+            int32 c;
 
             if (z >= str->len) {
                 if (!onkey[fi].text)
@@ -3610,14 +3611,14 @@ void key_off() {
 }
 
 void key_list() {
-    static img_struct *i;
+    img_struct *i;
     i = write_page;
-    static int32 mono;
+    int32 mono;
     mono = 1;
     if (!fontwidth[i->font])
         if (func__printwidth(qbs_new_txt(" "), NULL, NULL) != func__printwidth(qbs_new_txt(")"), NULL, NULL))
             mono = 0;
-    static int32 f, fi;
+    int32 f, fi;
     static qbs *str = NULL;
     if (!str)
         str = qbs_new(0, 0);
@@ -3662,7 +3663,7 @@ void key_list() {
                 CHR$(13) is also turned into a space in KEY LIST, even if it is at the end
             */
             str->len = 1;
-            static int32 x, c;
+            int32 x, c;
             for (x = 0; x < onkey[fi].text->len; x++) {
                 c = onkey[fi].text->chr[x];
                 if ((c >= 7) && (c <= 13))
@@ -3692,15 +3693,15 @@ void sub_paletteusing(void *element, int32 bits) {
     // note: bits is either 16(INTEGER) or 32(LONG)
     if (is_error_pending())
         return;
-    static byte_element_struct *ele;
+    byte_element_struct *ele;
     ele = (byte_element_struct *)element;
-    static int16 *i16;
+    int16 *i16;
     i16 = (int16 *)ele->offset;
-    static int32 *i32;
+    int32 *i32;
     i32 = (int32 *)ele->offset;
     if (write_page->bits_per_pixel == 32)
         goto error;
-    static int32 last_color, i, c;
+    int32 last_color, i, c;
     last_color = write_page->mask;
     if (ele->length < ((bits / 8) * (last_color + 1)))
         goto error;
@@ -3752,9 +3753,9 @@ int32 func_stick(int32 i, int32 axis_group, int32 passed) {
         error(5);
         return 0;
     }
-    static int32 di, axis, i2, v;
-    static device_struct *d;
-    static double f;
+    int32 di, axis, i2, v;
+    device_struct *d;
+    double f;
     axis = (i & 1) + (axis_group - 1) * 2;
     i = i >> 1;
     i2 = 0;
@@ -3802,8 +3803,8 @@ int32 func_strig(int32 i, int32 controller, int32 passed) {
             i -= 2;
         }
     }
-    static int32 di, button, method, c, v;
-    static device_struct *d;
+    int32 di, button, method, c, v;
+    device_struct *d;
     button = (i >> 2) + 1;
     method = (i & 1) + 1; // 1=if pressed since last call, 2=currently down
     c = 1;
@@ -3839,14 +3840,15 @@ int32 func_strig(int32 i, int32 controller, int32 passed) {
 
 mem_block func__memimage(int32 i, int32 passed) {
 
-    static mem_block b;
+    mem_block b = {}; // sound is not set below
 
     if (is_error_pending())
         goto error;
 
+    // Static: without an image argument, the block names the image of the call before, as in QB64pe.
     static int image_handle;
 
-    static img_struct *im;
+    img_struct *im;
     if (passed) {
         if (i >= 0) {
             validatepage(i);
@@ -4029,13 +4031,8 @@ int main(int argc, char *argv[]) {
     XInitThreads();
 #endif
 
-    static int32 i, i2, i3, i4;
-    static uint8 c, c2, c3, c4;
-    static int32 x, x2, x3, x4;
-    static int32 y, y2, y3, y4;
-    static int32 z, z2, z3, z4;
-    static float f, f2, f3, f4;
-    static uint8 *cp, *cp2, *cp3, *cp4;
+    int32 i;
+    int32 x;
 
     /********** Render State **********/
     render_state.dest = NULL;
@@ -4184,7 +4181,7 @@ int main(int argc, char *argv[]) {
     static char *exepath = (char *)malloc(65536);
     GetModuleFileNameA(NULL, exepath, 65536);
     i = strlen(exepath);
-    for (i2 = i - 1; i2 >= 0; i2--) {
+    for (int32 i2 = i - 1; i2 >= 0; i2--) {
         x = exepath[i2];
         if ((x == 92) || (x == 47) || (x == 58)) {
             if (x == 58)
@@ -4383,7 +4380,7 @@ main_loop:
             if (std::fabs(func_timer(0.001, 1) - lprint_last) >= 10.0) { // 10 seconds elapsed since last LPRINT operation
                 sub__printimage(lprint_image);
                 lprint_buffered = 0;
-                static int32 old_dest;
+                int32 old_dest;
                 old_dest = func__dest();
                 sub__dest(lprint_image);
                 sub_cls(NULL, 15, 2);
@@ -4409,7 +4406,6 @@ main_loop:
 
     if (update == 0) {
 
-        static int32 scancode;
         static const uint8 QBVK_2_scancode[] = {
             0,  0,  0,  0,  0,   0,   0,  0,  14, 15, 0,  0,  0,  28, 0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  1,  0,  0,  0,   0,  57, 0,  0,  0,
             0,  0,  0,  40, 0,   0,   0,  0,  51, 12, 52, 53, 11, 2,  3,  4,  5,  6,  7,  8,  9,  10, 0,  39, 0,  13, 0,  0,  0,  0,  0,   0,  0,  0,  0,  0,
@@ -4476,10 +4472,10 @@ uint32 paldata[256];
 
 // note: temporarily swapping a source palette is far more efficient than converting the resulting image pixels
 void swap_paldata_BGRA_with_RGBA() {
-    static uint32 col;
-    static uint32 *pos;
+    uint32 col;
+    uint32 *pos;
     pos = (uint32 *)&paldata[0];
-    static int32 pixels;
+    int32 pixels;
     pixels = 256;
     while (pixels--) {
         col = *pos;

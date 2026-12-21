@@ -43,6 +43,10 @@ skill `release`, `.claude\skills\release\SKILL.md`.
        dependencies come after modules (user: "We need to know the info").
      - A `TODO.md` item that is done is still removed, not archived, as a `TODO.md` says at its top; its
        record is the commit.
+     - **The files in `docs\todo\` hold what is still to do, not what is done** (user, 2026-12-18). When
+       part of an item is built, that part leaves the item. What is worth keeping (how it works now, a
+       rule that later work follows) goes into the permanent document it belongs to, such as
+       `docs\LIBQB.md`, and the item points there.
 
      *Why:* only what is relevant should be out and about, and everything else in the archive (user,
      2026-11-13). One file, because a file per finished document multiplied the files (user, 2026-11-27).

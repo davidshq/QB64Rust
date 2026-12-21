@@ -23,6 +23,17 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
     if let Some(base) = dotted_base(before) {
         return ix.map_or_else(Vec::new, |ix| members(ix, offset, base, dotted_owner(before)));
     }
+    // A field's name inside `NEW City(` (design D11 of `ref-type`).
+    if let Some((ix, name)) = ix.zip(new_type(before))
+        && let Some(t) = ix.index.entries.iter().position(|e| {
+            e.kind == EntryKind::Type && e.detail.starts_with("```qb64\nREF TYPE ") && e.name.eq_ignore_ascii_case(name)
+        })
+    {
+        return (ix.index.entries.iter().enumerate())
+            .filter(|(_, e)| e.kind == EntryKind::Member && e.user_type == Some(t))
+            .map(|(i, _)| entry_item(ix, i))
+            .collect();
+    }
     let mut seen = HashSet::new();
     let mut out = Vec::new();
     if let Some(ix) = ix {
@@ -90,7 +101,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
     // The extensions' words, in the document's spelling, where it has the feature on (spec `editor/language-server`,
     // "Enums in completion" and "Modules in completion").
     use qb64rust_base::extensions::{Feature, Spelling};
-    let words: [(Feature, &[(&str, CompletionItemKind)]); 3] = [
+    let words: [(Feature, &[(&str, CompletionItemKind)]); 4] = [
         (
             Feature::Enum,
             &[
@@ -114,6 +125,14 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             &[
                 ("LIST OF", CompletionItemKind::KEYWORD),
                 ("MAP OF", CompletionItemKind::KEYWORD),
+            ],
+        ),
+        (
+            Feature::RefTypes,
+            &[
+                ("REF TYPE", CompletionItemKind::KEYWORD),
+                ("NEW", CompletionItemKind::KEYWORD),
+                ("NOTHING", CompletionItemKind::KEYWORD),
             ],
         ),
     ];
@@ -350,6 +369,42 @@ fn dotted_base(before: &str) -> Option<&str> {
     (start < dot && b[start].is_ascii_alphabetic()).then(|| &before[start..dot])
 }
 
+/// The type named by a `NEW` whose parentheses are open at the end of `before`, where a field's name is expected:
+/// `City` of `NEW City(` and of `NEW World.City(n = 1, ar`. `None` after a field's `=`.
+fn new_type(before: &str) -> Option<&str> {
+    // Where each open parenthesis or bracket stands, and the last comma or `=` inside it.
+    let mut open: Vec<(usize, u8)> = Vec::new();
+    let mut quoted = false;
+    for (i, c) in before.bytes().enumerate() {
+        match c {
+            b'"' => quoted = !quoted,
+            _ if quoted => {}
+            b'(' | b'[' => open.push((i, c)),
+            b')' | b']' => {
+                open.pop();
+            }
+            b',' | b'=' => {
+                if let Some(last) = open.last_mut() {
+                    last.1 = c;
+                }
+            }
+            _ => {}
+        }
+    }
+    let &(at, mark) = open.last()?;
+    if quoted || before.as_bytes()[at] != b'(' || mark == b'=' {
+        return None;
+    }
+    let mut words = before[..at].split_ascii_whitespace().rev();
+    let name = words.next()?;
+    let word = words
+        .next()?
+        .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .next()?;
+    (word.eq_ignore_ascii_case("NEW") || word.eq_ignore_ascii_case("_NEW"))
+        .then(|| name.rsplit('.').next().unwrap_or(name))
+}
+
 /// What stands before [`dotted_base`] and its dot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Owner<'a> {
@@ -533,6 +588,18 @@ mod tests {
         assert_eq!(dotted_base("x = 1."), None);
         assert_eq!(dotted_base("PRINT a"), None);
         assert_eq!(dotted_base("."), None);
+    }
+
+    #[test]
+    fn the_type_of_an_open_new() {
+        assert_eq!(new_type("DIM c AS City = NEW City("), Some("City"));
+        assert_eq!(new_type("c = _new World.City(a = f(1, 2), ar"), Some("City"));
+        assert_eq!(new_type("cities.Add(NEW City (a = 1, b = \"(=\", "), Some("City"));
+        assert_eq!(new_type("c = NEW City(a = "), None, "a value is expected");
+        assert_eq!(new_type("c = NEW City(a = f("), None);
+        assert_eq!(new_type("c = NEW City(a = 1)"), None);
+        assert_eq!(new_type("DIM renew City("), None);
+        assert_eq!(new_type("PRINT \"NEW City("), None);
     }
 
     #[test]

@@ -39,10 +39,12 @@ TESTS = Path("tests/libqb")
 INCLUDE = Path("libqb/internal/c/libqb/include")
 SRC = Path("libqb/internal/c/libqb/src")
 OUT = Path("target/libqb-tests")
-# Each test program: the libqb sources it is linked with, beside the harness test.cpp.
+# Each test program: the libqb sources it is linked with, beside the harness test.cpp. A program with none tests a
+# header of the code generator's that it includes itself, such as ref_rt.cpp (OpenSpec change ref-type).
 PROGRAMS = {
     "buffer": [SRC / "buffer.cpp"],
     "utf8": [SRC / "qb64rust-utf8.cpp"],
+    "ref_rt": [],
 }
 WHOLE = TESTS / "whole"
 # The test programs that link the whole libqb (tests/libqb/whole/README.md). network and network_stub run the same
@@ -76,6 +78,23 @@ WHOLE_PROGRAMS = {
     "screenimage": "internal/c/libqb/src/screenimage.cpp",
     "icon": "internal/c/libqb/src/icon.cpp",
     "icon_window": "internal/c/libqb/src/icon.cpp",
+    "hexoctbin": "internal/c/libqb/src/hexoctbin.cpp",
+    "qbs": "internal/c/libqb/src/qbs.cpp",
+    "qbs_str": "internal/c/libqb/src/qbs_str.cpp",
+    "string_functions": "internal/c/libqb/src/string_functions.cpp",
+    "command": "internal/c/libqb/src/command.cpp",
+    "datetime": "internal/c/libqb/src/datetime.cpp",
+    "memblock": "internal/c/libqb/src/memblock.cpp",
+    "gfs_calls": "internal/c/libqb/src/gfs.cpp",
+    "file_fields": "internal/c/libqb/src/file-fields.cpp",
+    "error_handle": "internal/c/libqb/src/error_handle.cpp",
+    "keyboard": "internal/c/libqb/src/keyboard.cpp",
+    "shell_calls": "internal/c/libqb/src/shell.cpp",
+    "maptriangle": "internal/c/libqb/src/graphics.cpp",
+    "hardware_drawing": "internal/c/libqb/src/hardware-rendering.cpp",
+    "libqb_core": "internal/c/libqb.cpp",
+    "libqb_end_window": "internal/c/libqb.cpp",
+    "qbx_calls": "internal/c/qbx.cpp",
 }
 # What a build with --libqb-coverage adds to the C++ compiler's flags: clang's source-based coverage.
 COVERAGE_FLAGS = ["-fprofile-instr-generate", "-fcoverage-mapping"]
@@ -93,7 +112,7 @@ WHOLE_BUILD_TIMEOUT = 900
 ALL_PASSED = re.compile(r"^\S+: \d+ checks, 0 failed$", re.MULTILINE)
 # The whole-libqb programs that test libqb ending the program itself: each passes with this exit status, which only
 # that end gives, and prints no summary line.
-EXIT_STATUS = {"x86_emulator_exit": 37}
+EXIT_STATUS = {"x86_emulator_exit": 37, "libqb_end_window": 37}
 # On Windows a whole-libqb program runs through this helper on a desktop that is never shown, as the runner runs
 # programs, so that a message box libqb opens on an error does not appear on the user's desktop.
 PRESS_ANY_KEY = Path("tools/legacy_tests/press_any_key.py")
@@ -123,7 +142,8 @@ def tested_files() -> dict[str, list[str]]:
     """The libqb files the test programs test, relative to libqb/, each with the programs that test it."""
     out: dict[str, list[str]] = {}
     for name, sources in PROGRAMS.items():
-        out.setdefault(sources[0].relative_to("libqb").as_posix(), []).append(name)
+        if sources:
+            out.setdefault(sources[0].relative_to("libqb").as_posix(), []).append(name)
     for name, rel in WHOLE_PROGRAMS.items():
         out.setdefault(rel, []).append(name)
     return out

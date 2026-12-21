@@ -5,7 +5,7 @@
 
 use super::places::FieldUse;
 use super::{Checker, R};
-use crate::{Arg, Expr, ExprKind, MemberId, Place, StmtKind, SymbolKind, Ty};
+use crate::{Arg, Expr, ExprKind, FieldId, MemberId, Place, StmtKind, SymbolKind, Ty};
 use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::collections::{CollOp, CollRow, Owner, Param, find_op, ops_of};
 use qb64rust_syntax::ast;
@@ -23,7 +23,8 @@ pub(super) struct Named {
 impl Checker<'_> {
     /// The operation the dotted name `t` names (`name` and `suffix` as split from it), when the part before its
     /// first dot is a visible list or map variable, or a record variable whose members lead to a list or map
-    /// (`team.members.Add`, design D4); `None` for any other name. A name after that dot that is no operation of
+    /// (`team.members.Add`, design D4), through references too (`c.owner.cities.Count`, OpenSpec change
+    /// `ref-type`); `None` for any other name. A name after that dot that is no operation of
     /// the list's or map's type is the error that lists its operations.
     pub(super) fn coll_op_named(&mut self, t: Tok, name: &str, suffix: Option<Ty>) -> R<Option<Named>> {
         // A variable an imported module exports is named with the module's name: `Words.seen.Add`.
@@ -63,7 +64,34 @@ impl Checker<'_> {
                     };
                     dot += 1 + next;
                 }
-                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => return Ok(None),
+                ty @ Ty::Ref { id, .. } => {
+                    let rest = &name[dot + 1..];
+                    let Some(next) = rest.find('.') else {
+                        return Ok(None);
+                    };
+                    let Some(i) = self.prog.ref_type(id).field(&rest[..next]) else {
+                        return Ok(None);
+                    };
+                    let field = FieldId(to_u32(i));
+                    names.push((
+                        SymbolKind::Field(id, field),
+                        Span::new(file, byte(dot + 1), byte(dot + 1 + next)),
+                    ));
+                    let record = Expr {
+                        span: Span::new(file, t.span.start, byte(dot)),
+                        ty,
+                        qb: ty,
+                        kind: ExprKind::Load(place),
+                    };
+                    place = Place::Field {
+                        record: Box::new(record),
+                        field,
+                    };
+                    dot += 1 + next;
+                }
+                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::Nothing => {
+                    return Ok(None);
+                }
             }
         }
         let head = Span::new(file, t.span.start, byte(dot));
@@ -85,7 +113,7 @@ impl Checker<'_> {
         let owner = match self.prog.place_ty(&place) {
             Ty::List(_) => Owner::List,
             Ty::Map(_) => Owner::Map,
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | crate::ref_types!() => {
                 unreachable!("an operation of a list or a map")
             }
         };
@@ -268,12 +296,16 @@ impl Checker<'_> {
         let item = match ty {
             Ty::List(id) => self.prog.lists[id.0 as usize],
             Ty::Map(id) => self.prog.maps[id.0 as usize].1,
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | crate::ref_types!() => {
                 unreachable!("an operation of a list or a map")
             }
         };
         // Spec `language/collections`, "Asking a list" and "Sorting a list". A map's `Has` compares keys, which
         // always have an order.
+        if row.owner == Owner::List && row.op == CollOp::Sort && matches!(item, Ty::Ref { .. }) {
+            let msg = "`Sort` puts items in order, and shared records have none";
+            return Err(self.error(named.at, msg));
+        }
         if row.owner == Owner::List && matches!(row.op, CollOp::Find | CollOp::Has | CollOp::Sort) && !comparable(item)
         {
             let what = if let Ty::User(_) = item {
@@ -315,10 +347,11 @@ impl Checker<'_> {
         Ok(out)
     }
 
-    /// A value stored as an item of type `item` (the value of `Add` and `Insert`, an item of a literal): a list or a
-    /// map of exactly that type, a record place of that `TYPE`, or any other value converted as an assignment to a
+    /// A value stored as an item of type `item` (the value of `Add` and `Insert`, an item of a literal, a field of a
+    /// `NEW`): a list or a map of exactly that type, a record place of that `TYPE`, or any other value converted as
+    /// an assignment to a
     /// variable of the item's type converts it. `target` is where the item's place is written, for an enum's error.
-    fn item_value(&mut self, node: ast::Expr, item: Ty, target: Span) -> R<Expr> {
+    pub(super) fn item_value(&mut self, node: ast::Expr, item: Ty, target: Span) -> R<Expr> {
         let span = node.node().span();
         match item {
             crate::collection_types!() => self.coll_value(node, item),
@@ -339,8 +372,8 @@ impl Checker<'_> {
                     }
                 }
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
-                let value = self.expr_or_enum(node)?;
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::ref_types!() => {
+                let value = self.expr_or_ref(node)?;
                 self.assigned(value, item, target)
             }
         }
@@ -385,6 +418,8 @@ impl Checker<'_> {
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
             | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_)
             | ast::Expr::Paren(_)
             | ast::Expr::Prefix(_)
             | ast::Expr::Bin(_) => Ok(None),
@@ -429,7 +464,12 @@ impl Checker<'_> {
                     "a `{wanted}` cannot take a `{}`: the two types must be the same",
                     self.prog.type_name(e.ty)
                 ),
-                crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                crate::numeric_types!()
+                | Ty::Str
+                | Ty::FixedStr(_)
+                | Ty::Enum(_)
+                | Ty::User(_)
+                | crate::ref_types!() => {
                     format!("only a `{wanted}` can be stored or passed here")
                 }
             };
@@ -449,7 +489,12 @@ impl Checker<'_> {
                         "a `{wanted}` cannot take a `{}`: the two types must be the same",
                         self.prog.type_name(other)
                     ),
-                    crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                    crate::numeric_types!()
+                    | Ty::Str
+                    | Ty::FixedStr(_)
+                    | Ty::Enum(_)
+                    | Ty::User(_)
+                    | crate::ref_types!() => {
                         format!("only a `{wanted}` can be stored or passed here")
                     }
                 };
@@ -466,7 +511,12 @@ impl Checker<'_> {
                         "a `{wanted}` cannot take a `{}`: the two types must be the same",
                         self.prog.type_name(e.ty)
                     ),
-                    crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+                    crate::numeric_types!()
+                    | Ty::Str
+                    | Ty::FixedStr(_)
+                    | Ty::Enum(_)
+                    | Ty::User(_)
+                    | crate::ref_types!() => {
                         format!("only a `{wanted}` can be stored or passed here")
                     }
                 };
@@ -509,7 +559,7 @@ impl Checker<'_> {
         let item = match self.prog.place_ty(&named.place) {
             Ty::List(id) => self.prog.lists[id.0 as usize],
             Ty::Map(id) => self.prog.maps[id.0 as usize].1,
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | crate::ref_types!() => {
                 unreachable!("an operation of a list or a map")
             }
         };
@@ -556,7 +606,7 @@ impl Checker<'_> {
                 let msg = "a map has no literal yet: store each key with `m[key] = value`";
                 return Err(self.error(at, msg));
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => {
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | crate::ref_types!() => {
                 unreachable!("a literal where a list or map is taken")
             }
         };
@@ -631,7 +681,17 @@ impl Checker<'_> {
     /// OF STRING`, which has …".
     pub(super) fn heap_why(&self, ty: Ty, has: &str) -> String {
         match crate::heap_member(&self.prog.types, ty) {
-            Some((path, held)) => format!("its member `{path}` is a `{}`, which {has}", self.prog.type_name(held)),
+            Some((path, held)) => {
+                let why = format!("its member `{path}` is {}, which {has}", self.prog.a_type_name(held));
+                if matches!(held, Ty::Ref { .. }) {
+                    format!("{why}: a reference has no meaning outside the running program")
+                } else {
+                    why
+                }
+            }
+            None if matches!(ty, Ty::Ref { .. }) => {
+                format!("a reference {has}, and no meaning outside the running program")
+            }
             None => format!("a list or a map {has}"),
         }
     }
@@ -644,7 +704,8 @@ impl Checker<'_> {
     }
 }
 
-/// Whether items of type `t` have `=` and `<`: a record, a list and a map have neither.
+/// Whether items of type `t` have `=`: a record of a `TYPE`, a list and a map do not. All that do but shared records
+/// have `<` too.
 fn comparable(t: Ty) -> bool {
     !matches!(t, Ty::User(_) | Ty::List(_) | Ty::Map(_))
 }

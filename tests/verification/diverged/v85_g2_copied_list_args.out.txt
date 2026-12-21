@@ -1,0 +1,10 @@
+variable 3  241 
+item 3  241 
+result 3  61 
+map 2  2  1 
+keys 2 ab 1 
+in a SUB 3  241 
+nested 105 
+loop 21  42  63 
+recursive 200 
+exit=0

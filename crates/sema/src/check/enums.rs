@@ -325,7 +325,9 @@ impl<'a> Checker<'a> {
             | ast::Expr::Field(_)
             | ast::Expr::Item(_)
             | ast::Expr::List(_)
-            | ast::Expr::Interp(_) => {
+            | ast::Expr::Interp(_)
+            | ast::Expr::New(_)
+            | ast::Expr::Nothing(_) => {
                 return Err(FORM.to_string());
             }
         };
@@ -920,6 +922,11 @@ impl<'a> Checker<'a> {
     /// [`Self::expr_as`] for a value that may be of an enum: [`Use::Enum`].
     pub(super) fn expr_or_enum(&mut self, node: ast::Expr) -> R<Expr> {
         self.expr_as(node, Use::Enum)
+    }
+
+    /// [`Self::expr_as`] for a value that may be of an enum or a reference to a shared record: [`Use::Any`].
+    pub(super) fn expr_or_ref(&mut self, node: ast::Expr) -> R<Expr> {
+        self.expr_as(node, Use::Any)
     }
 
     /// An expression of the member `member` of the enum `id`: a `LONG` literal believed of the enum.

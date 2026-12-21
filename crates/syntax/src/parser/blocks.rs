@@ -1179,14 +1179,24 @@ fn case_item(p: &mut Parser) -> bool {
 
 /// `TYPE name`, fields, `END TYPE`. Only fields, comments and metacommands may stand inside (measured M4: a
 /// statement there is an error). After such a statement, or at the end of the file, the block ends with an error
-/// and the rest is parsed as usual.
+/// and the rest is parsed as usual. In a file with `REFTYPES` on, `REF TYPE name` opens the same block, with `REF`
+/// in a `RefMarker` (design D4 of `ref-type`); it closes with `END TYPE` too.
 pub(crate) fn type_block(p: &mut Parser) {
     p.start_node(TypeBlock);
     let span = p.current_span();
     p.start_node(TypeHeader);
+    let is_ref = !p.at_word("TYPE");
+    if is_ref {
+        p.start_node(RefMarker);
+        p.allow_feature_word = true;
+        p.bump(); // REF
+        p.finish_node();
+    }
     p.bump(); // TYPE
     if p.at(Ident) {
         p.bump();
+    } else if is_ref {
+        p.syntax_error("expected a type name after `REF TYPE`");
     } else {
         p.syntax_error("expected a type name after `TYPE`");
     }
@@ -1366,8 +1376,9 @@ fn type_as_clause(p: &mut Parser, leading: bool) {
         }
         p.bump();
     } else {
+        let mut after_or = false;
         while p.at(Ident) && !at_field_marker(p) {
-            p.bump();
+            after_or = super::decl::bump_type_word(p, after_or);
         }
     }
     if p.at(Star) {

@@ -405,7 +405,7 @@ impl Emitter<'_> {
                 );
                 let copy = |new_at: &str, old_at: &str| -> Vec<String> {
                     let at = |block: &str, i: &str, offset| format!("((char*)({block})+{i}*{size}+{offset})");
-                    if self.owns_desc(t) || matches!(t, qb64rust_ir::collection_types!()) {
+                    if self.owns_desc(t) || matches!(t, qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!()) {
                         let text = self.clone_value(t, &at(new, new_at, 0), &at(old, old_at, 0));
                         return text.lines().map(str::to_string).collect();
                     }
@@ -594,7 +594,7 @@ impl Emitter<'_> {
             out.push(each.into());
             self.copy_owner(t, &at("dst"), &at("src"), None, out);
             out.push("}".into());
-        } else if self.holds_strings(t) || matches!(t, qb64rust_ir::collection_types!()) {
+        } else if self.holds_strings(t) || matches!(t, qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!()) {
             // A list or a map: each element a copy of its own (spec `language/collections`, "An array of
             // collections").
             out.push(each.into());
@@ -607,7 +607,9 @@ impl Emitter<'_> {
                 Ty::Bit { width, .. } => format!("({width}/8+1)"),
                 Ty::FixedStr(_) => size.to_string(),
                 numeric_value_types!() | Ty::Enum(_) | Ty::Str | Ty::User(_) => format!("({size})"),
-                qb64rust_ir::collection_types!() => unreachable!("an array of lists or maps is copied above"),
+                qb64rust_ir::collection_types!() | qb64rust_ir::ref_types!() => {
+                    unreachable!("an array of lists, maps or references is copied above")
+                }
             };
             out.push(format!(
                 "if (whole_arr_total>(18446744073709551615ull/(uint64){element})) error(257);"
@@ -679,14 +681,17 @@ impl Emitter<'_> {
         let path = crate::trace::array_path(to);
         let ty = self.p.array_ty(to);
         let block = ("whole_arr_dst[0]", "0", "whole_arr_total");
-        let records = if guarded {
+        // An array inside an item has no entry: the copy is counted on its list or map.
+        let records = if to.has_item() {
+            return self.trace_untraced("item", crate::trace::borrowed(&path));
+        } else if guarded {
             self.trace_elements(path.clone(), ty, block, &what)
         } else {
             self.trace_element_loop(path.clone(), ty, block, &what)
         };
         match records {
             Some(records) => Some(records),
-            None => self.trace_untraced(&what, Some((path.0, &path.1))),
+            None => self.trace_untraced(&what, crate::trace::borrowed(&path)),
         }
     }
 
@@ -831,15 +836,17 @@ impl Emitter<'_> {
                 (_, false) => ("array_copy_dst_start", "array_copy_src[5]"),
             };
             let first = format!("({first})-array_copy_dst[4]");
-            let records = if entry.starts_with("1d_") {
+            // An array inside an item has no entry: the copy is counted on its list or map.
+            let records = if entry.starts_with("1d_") && !to.has_item() {
                 self.trace_elements(path.clone(), t, ("array_copy_dst[0]", &first, count), "_ARRAYCOPY")
             } else {
                 None
             };
+            let what = if to.has_item() { "item" } else { "_ARRAYCOPY" };
             match records {
                 Some(records) => format!("{{{call}{records}}}"),
                 None => {
-                    let counted = self.trace_untraced("_ARRAYCOPY", Some((path.0, &path.1)));
+                    let counted = self.trace_untraced(what, crate::trace::borrowed(&path));
                     format!("{{{}{call}}}", counted.unwrap_or_default())
                 }
             }
@@ -882,7 +889,8 @@ impl Emitter<'_> {
             ArrayRef::Var(v) => self.name(*v),
             ArrayRef::Member { base, member } => match self.dynamic_member(base, *member) {
                 Some((id, m)) => {
-                    let slot = self.dyn_slot(base, *member);
+                    // In a shared record: a FUNCTION in a range, found after it, may let the record go.
+                    let slot = self.keeping(base.in_record(), |e| e.dyn_slot(base, *member));
                     format!("{}({slot})", dyn_fn(id, m, "desc"))
                 }
                 None => self.member_array_arg(base, *member),

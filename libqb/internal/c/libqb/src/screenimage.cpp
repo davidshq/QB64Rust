@@ -24,7 +24,8 @@ int32 func__screenimage(int32 x1, int32 y1, int32 x2, int32 y2, int32 passed) {
 #ifdef QB64_WINDOWS
 
     static int32 init = 0;
-    static int32 x, y, w, h;
+    static int32 x, y; // the desktop's size, read on the first call
+    int32 w, h;
 
     static HWND hwnd;
     static RECT rect;
@@ -41,7 +42,7 @@ int32 func__screenimage(int32 x1, int32 y1, int32 x2, int32 y2, int32 passed) {
 
     static HDC hdc2 = NULL;
     static HBITMAP bitmap;
-    static int32 bx, by;
+    static int32 bx, by; // the size of bitmap, kept with hdc2 between calls
 
     if (passed) {
         if (x1 < 0)
@@ -85,7 +86,6 @@ int32 func__screenimage(int32 x1, int32 y1, int32 x2, int32 y2, int32 passed) {
 
     BitBlt(hdc2, 0, 0, w, h, hdc, x1, y1, SRCCOPY);
 
-    static BITMAPFILEHEADER bmfHeader;
     static BITMAPINFOHEADER bi;
     bi.biSize = sizeof(BITMAPINFOHEADER);
     bi.biWidth = w;
@@ -100,7 +100,7 @@ int32 func__screenimage(int32 x1, int32 y1, int32 x2, int32 y2, int32 passed) {
     bi.biClrUsed = 0;
     bi.biClrImportant = 0;
 
-    static int32 i, i2;
+    int32 i, i2;
     i2 = func__dest();
     i = func__newimage(w, h, 32, 1);
     sub__dest(i);

@@ -1,0 +1,20 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+reftypes_types_errors.bas:6:10: error: the shared record types `City` and `Army` must refer to one another, so none of them can be made first: write `OR NOTHING` after the type of one of their fields, such as `army` of `City`
+reftypes_types_errors.bas:12:10: error: each `Node` must refer to another `Node`, so none can be made first: write `OR NOTHING` after the type of the field `next`
+reftypes_types_errors.bas:16:5: error: a field of a `REF TYPE` cannot be an array: use a `LIST OF LONG`
+reftypes_types_errors.bas:20:5: error: a second field `a`
+reftypes_types_errors.bas:23:7: error: a field of a `REF TYPE` cannot be a `_BIT`
+reftypes_types_errors.bas:25:10: error: `Side` is the name of the `REF TYPE` of line 15 already
+reftypes_types_errors.bas:28:10: error: `Hue` is the name of the enum of line 40 already
+reftypes_types_errors.bas:34:6: error: `Both` is also the name of the `REF TYPE` of line 31: the two cannot share a name
+reftypes_types_errors.bas:37:10: error: `Print` is a word of the language, which cannot name a `REF TYPE`
+reftypes_types_errors.bas:44:17: error: a `TYPE`'s member starts as `NOTHING`: write `AS City OR NOTHING`
+reftypes_types_errors.bas:47:5: error: `c` must refer to a record from the start: write `DIM c AS City = NEW City(…)`, or `DIM c AS City OR NOTHING`; a value in `DIM` needs `$EXTENSIONS:DIMINIT`
+reftypes_types_errors.bas:48:5: error: an array's elements start as `NOTHING`: write `AS City OR NOTHING`, or use a `LIST OF City`
+reftypes_types_errors.bas:49:7: error: `OR NOTHING` stands only after a shared record type (`REF TYPE`), not after `LONG`
+reftypes_types_errors.bas:50:17: error: a map's key is a `STRING`, an integer type or an enum, not `City`
+reftypes_types_errors.bas:52:5: error: the `FOR` variable `a` must be a number, not a shared record
+reftypes_types_errors.bas:54:7: error: `a` is an `Army OR NOTHING`, which cannot be a target of `INPUT`

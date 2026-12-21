@@ -1,0 +1,63 @@
+# The QB64pe reference clone beside the checkout, at ../QB64pe, where tools/check/check.py, the test runner and the
+# driver look for it (OpenSpec change merge-on-github, design D5). On Windows it also holds the 4.7.0 release's C++
+# toolchain in internal\c\c_compiler and qb64pe.exe built from the reference commit's sources, as rust.yml's tier2
+# job makes them; on Linux the sources alone, which the compile suite reads. Kept with actions/cache.
+name: QB64pe beside the checkout
+description: The reference clone at ../QB64pe; on Windows with the release's toolchain and qb64pe.exe built.
+
+runs:
+  using: composite
+  steps:
+    - name: Cache QB64pe
+      id: cache
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/qb64pe
+        key: qb64pe-merge-${{ runner.os }}-16f629784ebddd31ca45bd9b8a1b75a8d98ea338-2
+
+    - name: Get QB64pe (sources at the reference commit, toolchain of the release)
+      if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
+      shell: pwsh
+      working-directory: ${{ runner.temp }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+        QB64PE_COMMIT: 16f629784ebddd31ca45bd9b8a1b75a8d98ea338
+        QB64PE_TAG: v4.7.0-GLFW
+        QB64PE_ASSET: qb64pe_win-x64-4.7.0-GLFW.7z
+      run: |
+        gh release download $env:QB64PE_TAG -R QB64-Phoenix-Edition/QB64pe -p $env:QB64PE_ASSET
+        7z x -y $env:QB64PE_ASSET
+        Remove-Item $env:QB64PE_ASSET
+        Rename-Item qb64pe qb64pe-release
+        git init qb64pe
+        # QB64pe's .gitattributes says `* text=auto`, which checks text out with CRLF on Windows; the copy in
+        # tests/upstream keeps its LF bytes, and the driver's test upstream_copy_matches_the_clone compares them.
+        git -C qb64pe config core.eol lf
+        git -C qb64pe fetch --depth 1 https://github.com/QB64-Phoenix-Edition/QB64pe $env:QB64PE_COMMIT
+        git -C qb64pe checkout FETCH_HEAD
+        Move-Item qb64pe-release\internal\c\c_compiler qb64pe\internal\c\c_compiler
+        Remove-Item -Recurse -Force qb64pe-release
+        Push-Location qb64pe
+        & internal\c\c_compiler\bin\mingw32-make.exe -j4 OS=win BUILD_QB64=y
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Pop-Location
+
+    - name: Get QB64pe (sources at the reference commit)
+      if: steps.cache.outputs.cache-hit != 'true' && runner.os != 'Windows'
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        git init qb64pe
+        git -C qb64pe config core.eol lf
+        git -C qb64pe fetch --depth 1 https://github.com/QB64-Phoenix-Edition/QB64pe 16f629784ebddd31ca45bd9b8a1b75a8d98ea338
+        git -C qb64pe checkout FETCH_HEAD
+
+    - name: Put the clone beside the checkout
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: New-Item -ItemType Junction -Path ..\QB64pe -Target "$env:RUNNER_TEMP\qb64pe" | Out-Null
+
+    - name: Put the clone beside the checkout
+      if: runner.os != 'Windows'
+      shell: bash
+      run: ln -s "$RUNNER_TEMP/qb64pe" ../QB64pe

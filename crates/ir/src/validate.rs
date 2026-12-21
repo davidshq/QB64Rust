@@ -1,13 +1,13 @@
 //! Structural checks of a lowered program (design D8 of `m2-arrays-and-types`): what the emitter relies on and the
 //! types cannot say. Tier 1 runs it on every accepted input; the lowering runs it under `debug_assert!`.
 
-use crate::RunTarget;
 use crate::builtins::{Slot, StmtRule, StmtSlot, stmt_find, stmt_slots};
 use crate::{
     AbsArg, AddressWord, Arg, ArrayRef, Body, BuiltinId, Event, EventHandler, Expr, ExprKind, KeyForm, LabelId,
     MemValue, Member, MemberId, Op, Place, PrintItem, PrintTo, ProcId, ProcKind, Program, Reference, Resume, Shape,
     Source, StartBounds, StmtArg, Storage, Ty, UsingValue, Var, VarId,
 };
+use crate::{BinOp, FieldId, RunTarget};
 
 /// Every problem found, each as `<body>: <where>: <what>`; `Ok` when there is none.
 pub fn validate(p: &Program) -> Result<(), Vec<String>> {
@@ -157,9 +157,18 @@ fn place_ty_checked(p: &Program, place: &Place) -> Option<Ty> {
         Place::Item { base, .. } => match place_ty_checked(p, base)? {
             Ty::List(id) => p.lists.get(id.0 as usize).copied(),
             Ty::Map(id) => p.maps.get(id.0 as usize).map(|&(_, v)| v),
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) => None,
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | Ty::User(_) | crate::ref_types!() => {
+                None
+            }
         },
+        Place::Field { record, field } => field_checked(p, record.ty, *field),
     }
+}
+
+/// The type of the field `field` of the type `t`, `None` where `t` is no shared record type or has no such field.
+fn field_checked(p: &Program, t: Ty, field: FieldId) -> Option<Ty> {
+    let Ty::Ref { id, .. } = t else { return None };
+    Some(p.refs.get(id.0 as usize)?.fields.get(field.0 as usize)?.ty)
 }
 
 /// The member `member` of the place `base`, `None` where the place is of no user type or the type has no such
@@ -167,7 +176,12 @@ fn place_ty_checked(p: &Program, place: &Place) -> Option<Ty> {
 fn member_checked<'p>(p: &'p Program, base: &Place, member: MemberId) -> Option<&'p Member> {
     match place_ty_checked(p, base)? {
         Ty::User(t) => p.types.get(t.0 as usize)?.members.get(member.0 as usize),
-        crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::collection_types!() => None,
+        crate::numeric_types!()
+        | Ty::Str
+        | Ty::FixedStr(_)
+        | Ty::Enum(_)
+        | crate::collection_types!()
+        | crate::ref_types!() => None,
     }
 }
 
@@ -356,6 +370,10 @@ impl Validator<'_> {
                         | ExprKind::AddressOf(_)
                         | ExprKind::CollOp { .. }
                         | ExprKind::ListLit { .. }
+                        | ExprKind::Nothing
+                        | ExprKind::New { .. }
+                        | ExprKind::RefCompare { .. }
+                        | ExprKind::Record(_)
                         | ExprKind::ArrayBytes(_)
                         | ExprKind::Allocated(_) => false,
                     };
@@ -1005,7 +1023,10 @@ impl Validator<'_> {
                         self.problem(format!("{at}: slot {k} of {name} holds the bytes from a place"));
                     }
                     self.place(place, owner, at);
-                    let root = self.p.var(place.root()).ty;
+                    let Some(root) = place.root().map(|v| self.p.var(v).ty) else {
+                        self.problem(format!("{at}: the bytes from a field of a shared record"));
+                        continue;
+                    };
                     if let Some(t) = place_ty_checked(self.p, place)
                         && (matches!(t, Ty::Bit { .. })
                             || crate::holds_strings(&self.p.types, root)
@@ -1188,6 +1209,13 @@ impl Validator<'_> {
                 }
                 self.value(key, owner, at);
             }
+            // A field of a shared record (design D5 of `ref-type`): its base a reference to a record with the field.
+            Place::Field { record, field } => {
+                if field_checked(self.p, record.ty, *field).is_none() {
+                    self.problem(format!("{at}: field {} of a value of type {:?}", field.0, record.ty));
+                }
+                self.value(record, owner, at);
+            }
         }
     }
 
@@ -1313,7 +1341,11 @@ impl Validator<'_> {
             // `_INTEGER64`; `SADD` of a string, `VARSEG` of a variable or a whole array (it reads no element).
             ExprKind::Address { word, of } => {
                 self.place(of, owner, at);
-                let a = self.p.var(of.root());
+                let Some(root) = of.root() else {
+                    self.problem(format!("{at}: {} of a field of a shared record", word.name()));
+                    return;
+                };
+                let a = self.p.var(root);
                 if !a.conventional {
                     self.problem(format!(
                         "{at}: an address of {}, which is not in conventional memory",
@@ -1385,7 +1417,7 @@ impl Validator<'_> {
                         } else {
                             item.held_value()
                         };
-                        for e in items.iter().filter(|e| e.ty != held) {
+                        for e in items.iter().filter(|e| !e.ty.fits(held)) {
                             self.problem(format!("{at}: an item of a {item:?} list literal typed {:?}", e.ty));
                         }
                     }
@@ -1394,6 +1426,72 @@ impl Validator<'_> {
                 for e in items {
                     self.value(e, owner, at);
                 }
+            }
+            // The null reference, typed the reference it stands for.
+            ExprKind::Nothing => {
+                if !matches!(v.ty, Ty::Ref { nothing: true, .. }) {
+                    self.problem(format!("{at}: `NOTHING` typed {:?}", v.ty));
+                }
+            }
+            // A new record: each field once, its value the field's type, and every field that must refer to a record
+            // given.
+            ExprKind::New { id, fields } => {
+                let Some(ty) = self.p.refs.get(id.0 as usize) else {
+                    self.problem(format!(
+                        "{at}: a `NEW` of a shared record type the program does not have"
+                    ));
+                    return;
+                };
+                if v.ty
+                    != (Ty::Ref {
+                        id: *id,
+                        nothing: false,
+                    })
+                {
+                    self.problem(format!("{at}: a `NEW` of {} typed {:?}", ty.name, v.ty));
+                }
+                for (k, (f, e)) in fields.iter().enumerate() {
+                    let held = field_checked(self.p, v.ty, *f).map(|t| if let Ty::Enum(_) = t { Ty::I32 } else { t });
+                    if held.is_none_or(|t| !e.ty.fits(t.held_value())) {
+                        self.problem(format!(
+                            "{at}: field {} of a `NEW` of {} typed {:?}",
+                            f.0, ty.name, e.ty
+                        ));
+                    }
+                    if fields[..k].iter().any(|(g, _)| g == f) {
+                        self.problem(format!("{at}: field {} of a `NEW` of {} given twice", f.0, ty.name));
+                    }
+                    self.value(e, owner, at);
+                }
+                for (k, f) in ty.fields.iter().enumerate() {
+                    let given = fields.iter().any(|(g, _)| g.0 as usize == k);
+                    if matches!(f.ty, Ty::Ref { nothing: false, .. }) && !given {
+                        self.problem(format!("{at}: a `NEW` of {} without its {}", ty.name, f.name));
+                    }
+                }
+            }
+            // Two references of one shared record type; a LONG.
+            ExprKind::RefCompare { op, lhs, rhs } => {
+                let same = matches!((lhs.ty, rhs.ty), (Ty::Ref { id: a, .. }, Ty::Ref { id: b, .. }) if a == b);
+                if !same || v.ty != Ty::I32 || !matches!(op, BinOp::Eq | BinOp::Ne) {
+                    self.problem(format!(
+                        "{at}: {op:?} of {:?} and {:?} typed {:?}",
+                        lhs.ty, rhs.ty, v.ty
+                    ));
+                }
+                self.value(lhs, owner, at);
+                self.value(rhs, owner, at);
+            }
+            // A reference that may be `NOTHING` taken as one that is not.
+            ExprKind::Record(from) => {
+                let fits = matches!(
+                    (from.ty, v.ty),
+                    (Ty::Ref { id: a, nothing: true }, Ty::Ref { id: b, nothing: false }) if a == b
+                );
+                if !fits {
+                    self.problem(format!("{at}: a record of {:?} typed {:?}", from.ty, v.ty));
+                }
+                self.value(from, owner, at);
             }
             ExprKind::EnumLookup { id, arg, .. } => {
                 if self.p.enums.get(id.0 as usize).is_none() {
@@ -1739,6 +1837,7 @@ mod tests {
             enums: Vec::new(),
             lists: Vec::new(),
             maps: Vec::new(),
+            refs: Vec::new(),
             data: Vec::new(),
             start_allocations: Vec::new(),
             libraries: Vec::new(),
@@ -2489,6 +2588,135 @@ mod tests {
         p.vars[3].ty = Ty::User(crate::TypeId(1));
         p.procs[0].body.stmts.clear();
         p
+    }
+
+    /// [`program`] with `REF TYPE City` of `OWNER AS Side` and `ARMY AS Army OR NOTHING` and one of `N AS LONG`, and
+    /// the variable `H AS City OR NOTHING`.
+    fn shared_records() -> Program {
+        let mut p = program();
+        let reference = |id: u32, nothing: bool| Ty::Ref {
+            id: crate::RefId(id),
+            nothing,
+        };
+        let field = |name: &str, ty: Ty| crate::RefField { name: name.into(), ty };
+        let ty = |name: &str, fields| crate::RefType {
+            name: name.into(),
+            fields,
+            span: Span::new(FileId(0), 0, 0),
+        };
+        p.refs = vec![
+            ty(
+                "City",
+                vec![field("OWNER", reference(1, false)), field("ARMY", reference(1, true))],
+            ),
+            ty("Side", vec![field("N", Ty::I32)]),
+        ];
+        p.vars.push(var("H", Storage::Global));
+        p.vars[3].ty = reference(0, true);
+        p
+    }
+
+    /// Spec `language/shared-records` (OpenSpec change `ref-type`, task 3.1): `NEW`, a field's place, a comparison
+    /// and a tested reference as `sema` makes them pass, and each rule the emitter relies on is a problem when
+    /// broken.
+    #[test]
+    fn shared_record_operations() {
+        use crate::{BinOp, FieldId, RefId};
+        let city = |nothing| Ty::Ref { id: RefId(0), nothing };
+        let side = |nothing| Ty::Ref { id: RefId(1), nothing };
+        let new = |id: u32, ty: Ty, fields: Vec<(u32, Expr)>| {
+            let fields = fields.into_iter().map(|(f, e)| (FieldId(f), e)).collect();
+            expr(ty, ExprKind::New { id: RefId(id), fields })
+        };
+        let int = |n| expr(Ty::I32, ExprKind::Int(n));
+        let nothing = |ty| expr(ty, ExprKind::Nothing);
+        let a_side = || new(1, side(false), vec![(0, int(5))]);
+        let h = || expr(city(true), ExprKind::Load(Place::Var(VarId(3))));
+        let record = || expr(city(false), ExprKind::Record(Box::new(h())));
+        let field = |record: Expr, f: u32| Place::Field {
+            record: Box::new(record),
+            field: FieldId(f),
+        };
+        let compare = |op, lhs, rhs| {
+            expr(
+                Ty::I32,
+                ExprKind::RefCompare {
+                    op,
+                    lhs: Box::new(lhs),
+                    rhs: Box::new(rhs),
+                },
+            )
+        };
+        let set = |place, value| Op::Assign { place, value };
+        let owner = || field(record(), 0);
+        let found = |ops: Vec<Op>| {
+            let mut p = shared_records();
+            p.main.stmts[0].ops.extend(ops);
+            problems(&p)
+        };
+        let sound = vec![
+            set(
+                Place::Var(VarId(3)),
+                new(0, city(false), vec![(0, a_side()), (1, nothing(side(true)))]),
+            ),
+            set(owner(), a_side()),
+            set(
+                field(expr(side(false), ExprKind::Load(owner())), 0),
+                compare(BinOp::Ne, h(), nothing(city(true))),
+            ),
+        ];
+        assert_eq!(found(sound), Vec::<String>::new());
+
+        let at = "main: statement 0 (line 1)";
+        let raise = |e: Expr| found(vec![Op::Raise(e)]);
+        let n = || field(a_side(), 0);
+        let load = |ty, place| expr(ty, ExprKind::Load(place));
+        let contains = |found: Vec<String>, what: &str| {
+            assert!(found.iter().any(|p| *p == format!("{at}: {what}")), "{what}: {found:?}");
+        };
+        contains(
+            raise(load(Ty::I32, field(a_side(), 7))),
+            &format!("field 7 of a value of type {:?}", side(false)),
+        );
+        contains(raise(load(Ty::I32, field(int(1), 0))), "field 0 of a value of type I32");
+        let to_int = |e: Expr| compare(BinOp::Eq, e.clone(), e);
+        contains(
+            raise(to_int(new(0, city(false), vec![]))),
+            "a `NEW` of City without its OWNER",
+        );
+        contains(
+            raise(to_int(new(1, side(false), vec![(0, int(1)), (0, int(2))]))),
+            "field 0 of a `NEW` of Side given twice",
+        );
+        contains(
+            raise(to_int(new(0, city(false), vec![(0, nothing(side(true)))]))),
+            &format!("field 0 of a `NEW` of City typed {:?}", side(true)),
+        );
+        contains(
+            raise(to_int(new(0, side(false), vec![(0, a_side())]))),
+            &format!("a `NEW` of City typed {:?}", side(false)),
+        );
+        contains(
+            raise(to_int(new(9, city(false), vec![]))),
+            "a `NEW` of a shared record type the program does not have",
+        );
+        contains(
+            raise(to_int(nothing(city(false)))),
+            &format!("`NOTHING` typed {:?}", city(false)),
+        );
+        contains(
+            raise(compare(BinOp::Eq, h(), a_side())),
+            &format!("Eq of {:?} and {:?} typed I32", city(true), side(false)),
+        );
+        contains(
+            raise(compare(BinOp::Lt, h(), h())),
+            &format!("Lt of {:?} and {:?} typed I32", city(true), city(true)),
+        );
+        contains(
+            raise(to_int(expr(side(false), ExprKind::Record(Box::new(h()))))),
+            &format!("a record of {:?} typed {:?}", city(true), side(false)),
+        );
+        assert_eq!(raise(load(Ty::I32, n())), Vec::<String>::new());
     }
 
     /// [`user_types`] with a second member of the first type, the member array `V(0 TO 3)`.

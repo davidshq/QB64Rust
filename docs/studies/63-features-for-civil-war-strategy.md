@@ -100,7 +100,7 @@ The game has 2,254 references to 214 parallel arrays. 98 lines index two deep, s
 kept.
 
 The idea below is Claude's, written on 2026-12-12. `studies\65` studied it, and the user chose
-references between records instead (`REF TYPE`). In this game an entity is always a number that indexes a fixed table. So a typed index could
+references between records instead: `REF TYPE`, built as the extension `REFTYPES`. In this game an entity is always a number that indexes a fixed table. So a typed index could
 serve as a reference, with nothing to free:
 
 ```basic
@@ -140,6 +140,7 @@ IF a.order.owner = side THEN …
 
 1. Is row 3 wanted, and in which order beside the features of `studies\48` §5? Rows 1, 2 and 5 are built.
 2. Answered (user, 2026-12-16): not the typed index but references between records, `REF TYPE`
-   (`studies\65` §8).
+   (`studies\65` §8), which is built. Rows 6 and 7 of §3 can now be decided: a knobs' record can be one `REF TYPE`
+   that modules share. Whether the game moves to `REF TYPE` is the game's decision.
 3. Does the game turn on `CALLPARENS`, and make a side an enum? Both are the game's decisions, recorded in
    its repo.

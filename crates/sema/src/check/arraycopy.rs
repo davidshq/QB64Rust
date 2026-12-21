@@ -138,7 +138,12 @@ fn element_pair(p: &Program, s: &Side, d: &Side) -> Option<String> {
         return Some(other_types(p, s, d));
     }
     // "_ArrayCopy supports only byte-aligned numeric or fixed-length STRING arrays" (`x21`–`x24`, `x55`).
-    matches!(s.ty, Ty::User(_) | Ty::Bit { .. }).then(|| {
+    // A list, a map or a reference is no bytes that the runtime could copy: the two arrays would share it uncounted.
+    matches!(
+        s.ty,
+        Ty::User(_) | Ty::Bit { .. } | crate::collection_types!() | crate::ref_types!()
+    )
+    .then(|| {
         format!(
             "`_ARRAYCOPY` copies arrays of numbers, `_OFFSET` and strings, not of `{}`",
             p.type_name(s.ty)

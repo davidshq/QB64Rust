@@ -193,34 +193,36 @@ impl Emitter<'_> {
             Place::Element {
                 array: ArrayRef::Member { base, member },
                 index,
-            } if self.dynamic_member(base, *member).is_some() => self.dyn_element(base, *member, index),
+            } if self.dynamic_member(base, *member).is_some() => {
+                self.found_after(base.has_item(), base, index, |e| e.dyn_element(base, *member, index))
+            }
             Place::Element {
                 array: ArrayRef::Member { base, member },
                 index,
-            } => {
+            } => self.found_after(base.has_item(), base, index, |e| {
                 // The first element's address and the terms are operands of `+`: one group (`order.rs`).
-                let first = self.member_array_at(base, *member);
-                let class = self.order_ctx().place(base);
-                let (holds, mut texts) = self.member_terms(Some((class, first)), base, *member, index);
+                let first = e.keeping_for(index, |e| e.member_array_at(base, *member));
+                let class = e.order_ctx().place(base);
+                let (holds, mut texts) = e.member_terms(Some((class, first)), base, *member, index);
                 let first = texts.remove(0);
                 let flat = texts.join("+");
-                let size = self.ty_size(self.p.member_of(base, *member).ty);
+                let size = e.ty_size(e.p.member_of(base, *member).ty);
                 sequenced(&holds, format!("({first}+(({flat})*{size}))"))
-            }
+            }),
             Place::Member { base, member } => {
                 let offset = self.member_offset(self.p.place_ty(base), *member);
                 format!("({}+{offset})", self.bytes_of(base))
             }
+            Place::Field { record, field } => self.field_bytes(record, *field),
             // The helper checks the index: error 9 and the kind's zero item outside it (design D7 of
             // `lists-and-maps`).
-            Place::Item { base, key } => {
-                let coll = self.coll_ptr(base);
-                if let Ty::Map(_) = self.p.place_ty(base) {
-                    format!("qbr_map_at_v<{}>({coll},{})", c_type(key.ty), self.value(key))
+            Place::Item { base, key } => self.item_in(base, key, |e, coll| {
+                if let Ty::Map(_) = e.p.place_ty(base) {
+                    format!("qbr_map_at_v<{}>({coll},{})", c_type(key.ty), e.value(key))
                 } else {
-                    format!("qbr_list_at({coll},{})", self.value(key))
+                    format!("qbr_list_at({coll},{})", e.value(key))
                 }
-            }
+            }),
         }
     }
 
@@ -229,10 +231,47 @@ impl Emitter<'_> {
     /// A place inside such an item (`m["a"].age`) is found as a read finds it: error 9 when the key is not there.
     pub(crate) fn store_at(&mut self, place: &Place) -> String {
         if let Some((base, key)) = map_item(self.p, place) {
-            let coll = self.coll_ptr(base);
-            return format!("qbr_map_put_v<{}>({coll},{})", c_type(key.ty), self.value(key));
+            return self.item_in(base, key, |e, coll| {
+                format!("qbr_map_put_v<{}>({coll},{})", c_type(key.ty), e.value(key))
+            });
         }
         self.bytes_of(place)
+    }
+
+    /// `call`, which is given the list or map `base` holds, as [`Self::coll_ptr`], and finds the item `key` of it. A
+    /// variable holds its list or map as long as it lives. Any other place may give it up while a FUNCTION in the
+    /// key runs, so it is found after the key ([`Self::found_after`]).
+    fn item_in(&mut self, base: &Place, key: &Expr, call: impl FnOnce(&mut Self, String) -> String) -> String {
+        let lasts = matches!(base, Place::Var(_));
+        self.found_after(!lasts, base, std::slice::from_ref(key), |e| {
+            let coll = e.coll_ptr(base);
+            call(e, coll)
+        })
+    }
+
+    /// `write`, which finds something through `base` and evaluates `index`. With `moves`, and a FUNCTION in `index`
+    /// that may remove or move what `base` leads to: the indexes on the way are held first and the way is checked,
+    /// then `index` is held, and `write` finds the place anew from them, as a store into an item does
+    /// (`stmt.rs`, `store_item`).
+    pub(crate) fn found_after(
+        &mut self,
+        moves: bool,
+        base: &Place,
+        index: &[Expr],
+        write: impl FnOnce(&mut Self) -> String,
+    ) -> String {
+        if !moves || !index.iter().any(|e| e.calls_procedure() && self.held_expr(e).is_none()) {
+            return write(self);
+        }
+        let mut own = Vec::new();
+        let mut first = self.hold_each(base.indexes(), &mut own);
+        first.push(format!("(void)({})", self.bytes_of(base)));
+        first.extend(self.hold_each(index, &mut own));
+        let text = write(self);
+        for e in own {
+            self.release_expr(e);
+        }
+        sequenced(&first, text)
     }
 
     /// The list or map a place of a list or map type holds, as a `qbr_list*` or `qbr_map*` expression: a variable
@@ -259,7 +298,7 @@ impl Emitter<'_> {
     pub(crate) fn dyn_element_desc(&mut self, base: &Place, member: MemberId, index: &[Expr]) -> (String, String) {
         let (id, m) = self.dynamic_member(base, member).expect("a dynamic member array");
         let size = self.ty_size(self.p.member_of(base, member).ty);
-        let slot = self.dyn_slot(base, member);
+        let slot = self.keeping_for(index, |e| e.dyn_slot(base, member));
         self.pass += 1;
         let d = format!("pass{}", self.pass);
         self.pass_decls.push(format!("ptrszint *{d};\n"));
@@ -278,7 +317,7 @@ impl Emitter<'_> {
     pub(crate) fn mem_ref(&mut self, place: &Place) -> String {
         match place {
             Place::Var(v) => format!("(void*)( ((char*)({})) + ((0+0)) )", self.name(*v)),
-            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+            Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
                 format!("(void*)({})", self.bytes_of(place))
             }
         }
@@ -300,6 +339,7 @@ impl Emitter<'_> {
             }
             Place::Member { .. }
             | Place::Item { .. }
+            | Place::Field { .. }
             | Place::Element {
                 array: ArrayRef::Member { .. },
                 ..
@@ -315,12 +355,19 @@ impl Emitter<'_> {
 
     /// A place passed by reference: a pointer to it, or a string's own `qbs*`; found in argument order, as the old
     /// compiler passes them (`studies\02` §4.1).
+    ///
+    /// The shared record a place lies in is kept for the call ([`Emitter::keeping`]).
     pub(crate) fn place_ref(&mut self, place: &Place) -> String {
+        self.keeping(place.in_record(), |e| e.place_ref_of(place))
+    }
+
+    /// [`Self::place_ref`] itself.
+    fn place_ref_of(&mut self, place: &Place) -> String {
         // A place of a user type: its bytes (a variable's pointer is their address).
         if let Ty::User(_) = self.p.place_ty(place) {
             return match place {
                 Place::Var(id) => self.name(*id),
-                Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => {
+                Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
                     format!("((void*){})", self.bytes_of(place))
                 }
             };
@@ -342,6 +389,7 @@ impl Emitter<'_> {
             }
             Place::Member { .. }
             | Place::Item { .. }
+            | Place::Field { .. }
             | Place::Element {
                 array: ArrayRef::Member { .. },
                 ..
@@ -361,7 +409,7 @@ impl Emitter<'_> {
 pub(crate) fn map_item<'a>(p: &qb64rust_ir::Program, place: &'a Place) -> Option<(&'a Place, &'a Expr)> {
     match place {
         Place::Item { base, key } if matches!(p.place_ty(base), Ty::Map(_)) => Some((base, key)),
-        Place::Var(_) | Place::Element { .. } | Place::Member { .. } | Place::Item { .. } => None,
+        Place::Var(_) | Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => None,
     }
 }
 

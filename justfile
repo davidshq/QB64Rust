@@ -15,7 +15,7 @@ quick *flags:
 full *flags:
     python tools/check/check.py full {{flags}}
 
-# the merge into main: every step again, the whole suites, the lists, tables and records regenerated; in a worktree
+# the merge into main: the whole suites with the pass cache, the lists, tables and records regenerated; in a worktree
 merge *flags:
     python tools/check/check.py merge {{flags}}
 
@@ -31,7 +31,7 @@ status:
 history days="14":
     python tools/check/check.py history --days {{days}}
 
-# a layer again, what stands too, without the pass cache
+# a layer again, what stands too, and every program (the pass cache refreshed)
 force layer="quick":
     python tools/check/check.py {{layer}} --force
 

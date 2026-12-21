@@ -178,8 +178,8 @@ void sub_date(qbs *str) {
 qbs *func_date() {
     // mm-dd-yyyy
     // 0123456789
-    static time_t qb64_tm_val;
-    static tm *qb64_tm;
+    time_t qb64_tm_val;
+    tm *qb64_tm;
     // struct tm {
     //        int tm_sec;     /* seconds after the minute - [0,59] */
     //        int tm_min;     /* minutes after the hour - [0,59] */
@@ -191,8 +191,8 @@ qbs *func_date() {
     //        int tm_yday;    /* days since January 1 - [0,365] */
     //        int tm_isdst;   /* daylight savings time flag */
     //        };
-    static int32_t x, x2, i;
-    static qbs *str;
+    int32_t x, x2, i;
+    qbs *str;
     str = qbs_new(10, 1);
     str->chr[2] = 45;
     str->chr[5] = 45; //-
@@ -246,8 +246,8 @@ void sub_time(qbs *str) {
 qbs *func_time() {
     // 23:59:59 (hh:mm:ss)
     // 01234567
-    static time_t qb64_tm_val;
-    static tm *qb64_tm;
+    time_t qb64_tm_val;
+    tm *qb64_tm;
     // struct tm {
     //        int tm_sec;     /* seconds after the minute - [0,59] */
     //        int tm_min;     /* minutes after the hour - [0,59] */
@@ -259,8 +259,8 @@ qbs *func_time() {
     //        int tm_yday;    /* days since January 1 - [0,365] */
     //        int tm_isdst;   /* daylight savings time flag */
     //        };
-    static int32_t x, i;
-    static qbs *str;
+    int32_t x, i;
+    qbs *str;
     str = qbs_new(8, 1);
     str->chr[2] = 58;
     str->chr[5] = 58; //:

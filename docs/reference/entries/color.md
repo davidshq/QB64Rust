@@ -36,6 +36,25 @@ A color outside raises error 5. In modes 1, 2 and 7 to 10, `_BACKGROUNDCOLOR` st
 argument changes a palette entry.
 <!-- src: verification\v82_q1_color_ranges; read: libqb\internal\c\libqb\src\screen.cpp:184-421 -->
 
+The 16 default colors, with the names [`$COLOR:0`](meta-color.md) gives them:
+
+| Number | Name | Hex | Number | Name | Hex |
+|---|---|---|---|---|---|
+| 0 | `Black` | `#000000` | 8 | `Gray` | `#555555` |
+| 1 | `Blue` | `#0000AA` | 9 | `LightBlue` | `#5555FF` |
+| 2 | `Green` | `#00AA00` | 10 | `LightGreen` | `#55FF55` |
+| 3 | `Cyan` | `#00AAAA` | 11 | `LightCyan` | `#55FFFF` |
+| 4 | `Red` | `#AA0000` | 12 | `LightRed` | `#FF5555` |
+| 5 | `Magenta` | `#AA00AA` | 13 | `LightMagenta` | `#FF55FF` |
+| 6 | `Brown` | `#AA5500` | 14 | `Yellow` | `#FFFF55` |
+| 7 | `White` | `#AAAAAA` | 15 | `BrightWhite` | `#FFFFFF` |
+<!-- src: verification\v99_a1_default_colors_and_circle; verification\v45_b_color0 -->
+
+Modes 0, 7, 8, 9, 12 and 13 and a 256-color image start with these as entries 0 to 15. `SCREEN 1` starts with
+black, cyan, magenta and white (`#AAAAAA`) as entries 0 to 3, and modes 2 and 11 with black and `#FFFFFF`.
+`PALETTE` and `_PALETTECOLOR` change an entry.
+<!-- src: verification\v99_a1_default_colors_and_circle; verification\v82_q1_color_ranges; tests\reference\examples\_palettecolor_1 -->
+
 ## Errors
 
 - A form QB64pe rejects is a compile error, for example:

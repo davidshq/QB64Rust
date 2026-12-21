@@ -13,6 +13,17 @@ on:
         description: "Also run tier 2 (about 20 minutes)"
         type: boolean
         default: false
+      # Until merge.yml is on main, where `gh workflow run` looks for it: the merge on GitHub's runners, called
+      # from the branch's own merge.yml at this commit. The jobs below are then skipped (OpenSpec change
+      # merge-on-github).
+      merge:
+        description: "Run the merge instead (merge.yml)"
+        type: boolean
+        default: false
+      merge_force:
+        description: "With merge: every program again (check merge --force)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +32,14 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  merge:
+    if: inputs.merge
+    uses: ./.github/workflows/merge.yml
+    with:
+      force: ${{ inputs.merge_force }}
+
   test:
+    if: ${{ !inputs.merge }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -71,6 +89,7 @@ jobs:
   # Licences, advisories and sources of the dependencies (deny.toml; studies\archive\21 item 7). The action runs on Linux;
   # the dependency graph is the same on every platform.
   deny:
+    if: ${{ !inputs.merge }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -90,6 +109,7 @@ jobs:
   # compare with qb64pe.exe are Windows' (cfg(windows)). Sound programs run with ALSA's null device (the runner
   # sets ALSA_CONFIG_PATH to tools/linux/asound-null.conf).
   linux:
+    if: ${{ !inputs.merge }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -123,6 +143,7 @@ jobs:
   # (the Windows job's, the same on every platform), the CLI tests that build, and the slice list judged by the
   # macOS recordings, else Linux's (design D6). The runner has 3 cores.
   macos:
+    if: ${{ !inputs.merge }}
     runs-on: macos-15
     timeout-minutes: 60
     steps:
@@ -153,7 +174,7 @@ jobs:
   # Only when asked for in the run started by hand (the `tier2` box): the job takes about 20 minutes, and the
   # suites run locally under `just full` (user, DECISIONS.md 2026-10-12; the weekly run stopped 2026-10-28).
   tier2:
-    if: inputs.tier2
+    if: inputs.tier2 && !inputs.merge
     runs-on: windows-latest
     timeout-minutes: 45
     env:

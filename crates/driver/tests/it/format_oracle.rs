@@ -991,9 +991,9 @@ fn programs_with_errors_format_without_a_panic() {
     let load = |name: &str, bytes: Vec<u8>| {
         let main = dir.join(format!("{name}.bas"));
         let display = main.to_string_lossy().into_owned();
-        qb64rust_driver::frontend_explicit(
+        qb64rust_driver::frontend_strict(
             qb64rust_base::Platform::host(),
-            false,
+            qb64rust_base::edition::Strict::default(),
             &display,
             bytes,
             |file| Box::new(FileLoader::new(&root, file, &main)),

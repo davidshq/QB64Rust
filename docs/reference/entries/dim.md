@@ -76,6 +76,11 @@ to right, so a value may use a variable to its left. A value needs a type writte
 suffix. A `FOR` line may declare its counter the same way ([`FOR`](for.md)).
 <!-- src: language/arrays-and-types "A DIM item with a value"; language/arrays-and-types "When and in which order DIM values are assigned" -->
 
+With the language extension `REFTYPES`, a variable of a [`REF TYPE`](ref-type.md) is declared with its record,
+`DIM c AS City = NEW City(…)`, or as one that may hold none, `DIM c AS City OR NOTHING`, which starts as
+[`NOTHING`](nothing.md). An array of them is declared `DIM cities(40) AS City OR NOTHING`.
+<!-- src: tests\frontend\reftypes_types_check.bas; tests\frontend\reftypes_types_errors.bas -->
+
 ## Errors
 
 These are compile errors:

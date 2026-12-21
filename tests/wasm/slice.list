@@ -34,6 +34,8 @@ corpus/slice/s134_events_timer
 # Unicode strings: FOR EACH over a string's characters, and the standard module Text
 verification/v88_c1_for_each_chars
 verification/v88_d1_text_utf8
+# Shared records: references, circles freed by the collector
+verification/v98_i1_game
 # Unicode strings on the screen: the text screen's cells
 verification/v89_b1_text_cells
 # Window programs, run in a headless browser's page: a shown screen, colors, images, fonts, pages, DRAW

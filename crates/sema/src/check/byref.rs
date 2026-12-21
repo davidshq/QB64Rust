@@ -126,16 +126,18 @@ impl Checker<'_> {
                 }
                 Ok(arg)
             }
-            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => {
+            crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) | crate::ref_types!() => {
                 if let Some((_, t)) = self.whole_array(node) {
                     let shown = show_bytes(self.text(t.span));
                     let msg = format!("the whole array `{shown}()` cannot be passed to a parameter that is no array");
                     return Err(self.error(span, msg));
                 }
-                let e = if let Ty::Enum(_) = pty {
-                    self.expr_or_enum(node)?
-                } else {
-                    self.expr(node)?
+                let e = match pty {
+                    Ty::Enum(_) => self.expr_or_enum(node)?,
+                    crate::ref_types!() => self.expr_or_ref(node)?,
+                    crate::numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::User(_) | crate::collection_types!() => {
+                        self.expr(node)?
+                    }
                 };
                 let ExprKind::Load(place) = e.kind else {
                     return Err(self.not_a_place(span));
