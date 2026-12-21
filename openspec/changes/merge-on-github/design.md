@@ -56,7 +56,8 @@ for. It gets a `DECISIONS.md` row of its own (user, 2026-12-20).
 
 ### D1. The steps stay in `check`; the workflow only calls it
 
-The workflow's jobs call `python tools/check/check.py merge --part <name>`. The step list, the order, the
+The workflow's jobs call `python tools/check/check.py merge --part <name> --wait`. Without `--wait`, `check`
+starts the run in the background and returns, so the job ends at once (the first trial run, 2026-12-21). The step list, the order, the
 fingerprints and the pass cache stay in `tools\check\steps.py` and `check.py`. The alternative, the steps written
 out again in YAML as `rust.yml`'s `tier2` does, would be a second list to keep equal to the first.
 

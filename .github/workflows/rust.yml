@@ -335,12 +335,13 @@ jobs:
           Get-ChildItem mesa
 
       # check.py sees GITHUB_ACTIONS and runs the step here, not in a VM. The network programs run, as in the VM.
+      # `--wait`: without it check starts the run in the background and returns, and the job ends at once.
       - name: check corpus-whole
         env:
           QB64RUST_OPENGL_DIR: ${{ runner.temp }}\mesa
           GALLIUM_DRIVER: llvmpipe
           QB64RUST_ALLOW_NETWORK: "1"
-        run: python tools/check/check.py corpus-whole
+        run: python tools/check/check.py corpus-whole --wait
 
       - name: The caches' sizes
         if: always()
