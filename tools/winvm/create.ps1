@@ -57,11 +57,12 @@ $readyLimitMinutes = 60
 # Mesa's software OpenGL (llvmpipe), from the Windows builds of pal1000/mesa-dist-win, MIT license. The guest's only
 # display is Hyper-V's synthetic adapter, whose OpenGL 1.1 cannot make a QB64 program's window (windows-vm's
 # design.md, "Context", task 3.1). inside.ps1 puts these two DLLs beside each program; in the suites VM the tools
-# link them from the cache disk (vm-suites, design D7).
-$mesaVersion = '26.2.5'
-$mesaUrl = "https://github.com/pal1000/mesa-dist-win/releases/download/$mesaVersion/mesa3d-$mesaVersion-release-msvc.7z"
-$mesaSha256 = '997123ef4ce8896204ab912d5b54f19372c487ff9835bcefafa2fca23b8953c2'
-$mesaFiles = 'opengl32.dll', 'libgallium_wgl.dll'
+# link them from the cache disk (vm-suites, design D7). Pinned in pins.psd1, which the workflow merge.yml reads too.
+$mesaPin = (Import-PowerShellDataFile (Join-Path $PSScriptRoot 'pins.psd1')).Mesa
+$mesaVersion = $mesaPin.Version
+$mesaUrl = $mesaPin.Url
+$mesaSha256 = $mesaPin.Sha256
+$mesaFiles = $mesaPin.Dlls
 
 # The suites VM's two installers (vm-suites, tasks 1.1 and 2.3). qb64rust.exe and the CLI test binary are built for
 # MSVC and load VCRUNTIME140.dll, which a clean Windows does not have. Python: 3.15.2, the release the host's tools

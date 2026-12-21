@@ -83,6 +83,21 @@ COUNTS = "".join(
 )
 
 
+_GITHUB_ACTIONS = mock.patch.dict(os.environ)
+
+
+def setUpModule():
+    """Runs the tests as off GitHub's runner, also when CI runs them there: with GITHUB_ACTIONS set, check.py gives
+    every step the place `github`. The tests of that place set it themselves."""
+    _GITHUB_ACTIONS.start()
+    os.environ.pop("GITHUB_ACTIONS", None)
+
+
+def tearDownModule():
+    """Puts the environment back as setUpModule found it."""
+    _GITHUB_ACTIONS.stop()
+
+
 def git(root: Path, *args: str) -> None:
     """Runs a git command in the repo; raises when it fails."""
     subprocess.run(["git", *args], cwd=root, check=True, capture_output=True)
@@ -501,6 +516,7 @@ class Cost(unittest.TestCase):
                     where=None,
                     uncommitted=False,
                     builtins="SOUND",
+                    part=None,
                 ),
                 [],
                 self.repo.root,
@@ -655,6 +671,79 @@ class Merge(unittest.TestCase):
     def test_merge_refuses_uncommitted_changes(self):
         """Merge refuses uncommitted changes."""
         self.assertEqual(check.main(["merge"], root=self.repo.root), 2)
+
+    def test_the_three_parts_hold_every_step_of_the_merge_but_the_linux_sync_once(self):
+        """The writers, Windows and Linux parts (merge-on-github, design D2) split the merge's steps between them:
+        each step but `linux-sync` in exactly one part, and the Linux steps on Linux."""
+        writers = check.make_plan(
+            self.repo.root, FULL, True, [s.name for s in steps.STEPS if s.first], merge=True
+        )
+        merge = {p.step.name for p in writers.run} | set(self.repo.planned(MERGE))
+        self.assertIn("linux-sync", merge)
+        parts = {
+            part: {
+                p.step.name
+                for p in check.keep_part(check.make_plan(self.repo.root, MERGE, True), part).run
+            }
+            | {
+                p.step.name
+                for p in check.keep_part(
+                    check.make_plan(
+                        self.repo.root,
+                        FULL,
+                        True,
+                        [s.name for s in steps.STEPS if s.first],
+                        merge=True,
+                    ),
+                    part,
+                ).run
+            }
+            for part in check.PARTS
+        }
+        for a, b in itertools.combinations(check.PARTS, 2):
+            self.assertFalse(parts[a] & parts[b], f"{a} and {b} share steps")
+        self.assertEqual(set().union(*parts.values()), merge - {"linux-sync"})
+        self.assertEqual(parts[check.WRITERS], {"update-lists", "wording"})
+        self.assertEqual(
+            parts[check.LINUX],
+            {"linux-tier1", "linux-corpus", "linux-upstream", "linux-verification"},
+        )
+        self.assertIn("clippy-linux", parts[check.WINDOWS])
+
+    def test_a_part_applies_to_the_merge_only(self):
+        """`--part` with another layer is refused."""
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(check.main(["full", "--part", "linux"], root=self.repo.root), 2)
+        self.assertIn("--part applies to `check merge` only", out.getvalue())
+
+    def test_each_part_runs_only_its_own_steps(self):
+        """The writers' part runs the writers and nothing after; the Windows and Linux parts run no writer."""
+        for part, want in (
+            (check.WRITERS, [("merge: the writers", ["update-lists", "wording"])]),
+            (check.LINUX, None),
+            (check.WINDOWS, None),
+        ):
+            ran = []
+
+            def execute(root, plan, force, what="", ran=ran):
+                """Records each plan run instead of running it."""
+                ran.append((what, [p.step.name for p in plan.run]))
+                return 0
+
+            with (
+                mock.patch.object(check, "dirty", lambda root: []),
+                mock.patch.object(check, "no_clone", lambda root: None),
+                mock.patch.object(check, "execute", execute),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(
+                    check.main(["merge", "--part", part, "--wait"], root=self.repo.root), 0
+                )
+            if want is not None:
+                self.assertEqual(ran, want)
+                continue
+            self.assertEqual([w for w, _ in ran], ["merge"])
+            self.assertEqual({check.part_of(steps.BY_NAME[n]) for n in ran[0][1]}, {part})
 
     def test_merge_plans_after_the_writers_wrote(self):
         # Every fingerprint of the merge's plan is of the files the writers wrote, not of those before them.
@@ -1776,6 +1865,93 @@ class VmPlace(unittest.TestCase):
         )
         self.assertIn("build", {s.name for s, _ in vm.standing})
 
+    def test_on_github_every_step_has_the_place_github(self):
+        """With GITHUB_ACTIONS set, the place is GitHub's runner, whatever `--where` asked, and every step has it."""
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            for asked in (None, check.HOST, check.VM):
+                self.assertEqual(
+                    check.choose_place(self.repo.root, MERGE, asked), (check.GITHUB, None)
+                )
+        self.assertEqual(self.log(), [], "the VM is never asked")
+        plan = check.make_plan(self.repo.root, FULL, True, where=check.GITHUB)
+        self.assertTrue(plan.run)
+        self.assertEqual({p.where for p in plan.run}, {check.GITHUB})
+
+    def test_a_pass_on_github_stands_only_on_github(self):
+        """A pass on the host or in the VM does not stand on GitHub's runner; a pass there stands for a later run
+        there, and not for the host or the VM."""
+        self.repo.pass_all()
+        github = check.make_plan(self.repo.root, FULL, where=check.GITHUB)
+        layer = {s.name for s in steps.STEPS if s.layer in (QUICK, FULL)}
+        self.assertEqual({p.step.name for p in github.run}, layer)
+        for p in github.run:
+            check.write_record(
+                self.repo.root,
+                p.step.name,
+                {"result": "pass", "fingerprint": p.inputs.fingerprint, "where": check.GITHUB},
+            )
+        self.assertEqual(check.make_plan(self.repo.root, FULL, where=check.GITHUB).run, [])
+        self.assertEqual({p.step.name for p in check.make_plan(self.repo.root, FULL).run}, layer)
+        self.assertTrue(
+            {s.name for s in steps.STEPS if s.vm and s.layer in (QUICK, FULL)}
+            <= {p.step.name for p in check.make_plan(self.repo.root, FULL, where=check.VM).run}
+        )
+
+    def test_a_program_step_on_github_runs_the_network_and_clipboard_programs(self):
+        """A step that runs in the VM elsewhere gets the VM's permissions on GitHub's runner; another step does not."""
+        code = (
+            "import os, sys; sys.exit(0 if os.environ.get('QB64RUST_ALLOW_NETWORK') == '1'"
+            " and os.environ.get('QB64RUST_ALLOW_CLIPBOARD') == '1' else 3)"
+        )
+        plan = self.plan_of(["slice"], where=check.GITHUB, codes={"slice": code})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(check.execute(self.repo.root, plan, True), 0)
+        self.assertEqual(check.read_record(self.repo.root, "slice")["where"], check.GITHUB)
+        self.assertEqual(self.log(), [], "the VM is never started")
+        build = check.Planned(
+            dataclasses.replace(steps.BY_NAME["build"], command=(sys.executable, "-c", code)),
+            check.Inputs("f", {}),
+            "asked",
+        )
+        build.where = check.GITHUB
+        with mock.patch.dict(os.environ):
+            os.environ.pop("QB64RUST_ALLOW_NETWORK", None)
+            os.environ.pop("QB64RUST_ALLOW_CLIPBOARD", None)
+            self.assertEqual(check.run_step(build, self.repo.root, True, True)["result"], "fail")
+
+    def test_a_linux_step_on_github_runs_in_the_checkout_without_wsl(self):
+        """On GitHub's runner a Linux step's command, its forced form and its re-judge run under xvfb-run in the
+        checkout; on the host they keep the WSL prefix. A Windows step's command is the same in both places."""
+        for name in ("linux-tier1", "linux-corpus", "linux-upstream"):
+            step = steps.BY_NAME[name]
+            for force, rejudge in ((False, False), (True, False), (False, True)):
+                p = check.Planned(step, check.Inputs("f", {}), "asked", rejudge=rejudge)
+                if rejudge and step.rejudge is None:
+                    continue
+                host, _ = check.command_of(p, REPO, force, True)
+                p.where = check.GITHUB
+                github, _ = check.command_of(p, REPO, force, True)
+                self.assertTrue(host.startswith(steps.IN_COPY), host)
+                self.assertTrue(github.startswith(check.GITHUB_LINUX), github)
+                self.assertNotIn("wsl", github)
+                self.assertEqual(
+                    github[len(check.GITHUB_LINUX) :], host[len(steps.IN_COPY) :], name
+                )
+        corpus = check.Planned(steps.BY_NAME["corpus-whole"], check.Inputs("f", {}), "asked")
+        host, _ = check.command_of(corpus, REPO, False, True)
+        corpus.where = check.GITHUB
+        self.assertEqual(check.command_of(corpus, REPO, False, True)[0], host)
+
+    def test_the_sandbox_family_on_github_runs_on_the_runners_desktop(self):
+        """On GitHub's runner the sandbox step asks its runner for `--where here`; elsewhere for the test VM, its
+        default."""
+        p = check.Planned(steps.BY_NAME["sandbox"], check.Inputs("f", {}), "asked")
+        self.assertEqual(check.command_of(p, REPO, False, True)[0], list(p.step.command))
+        p.where = check.GITHUB
+        self.assertEqual(
+            check.command_of(p, REPO, False, True)[0], [*p.step.command, "--where", "here"]
+        )
+
     def test_the_status_of_a_step_says_its_pass_was_in_the_vm(self):
         """The status of a step says its pass was in the vm."""
         plan = self.plan_of(["build", "slice"])
@@ -2689,6 +2865,47 @@ class FailedTestsRunAgain(unittest.TestCase):
         """Only a step with `retry_failed` runs its failed tests again: `cli` alone."""
         self.assertEqual([s.name for s in steps.STEPS if s.retry_failed], ["cli"])
         self.assertEqual(steps.BY_NAME["cli"].retry_failed, 3)
+
+
+class FetchedFromGitHub(unittest.TestCase):
+    """`check status`'s line on the merge fetched from GitHub by fetch_merge.py (OpenSpec change merge-on-github)."""
+
+    def setUp(self):
+        """A tree with the records of a fetched run of commit aaaa..., two steps passed and one failed."""
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+        self.folder = self.root / "target" / "check" / "github"
+        self.folder.mkdir(parents=True)
+        run = {"run": "42", "headSha": "a" * 40, "conclusion": "failure"}
+        (self.folder / "run.json").write_text(json.dumps(run), encoding="utf-8")
+        for name, result in (("corpus-whole", "pass"), ("lists", "pass"), ("community", "fail")):
+            (self.folder / f"{name}.json").write_text(
+                json.dumps({"result": result}), encoding="utf-8"
+            )
+
+    def tearDown(self):
+        """Remove what setUp made."""
+        self._tmp.cleanup()
+
+    def test_a_run_of_this_commit_names_its_failed_steps(self):
+        """The run of HEAD says so and names the step that did not pass."""
+        self.assertEqual(
+            check.github_line(self.root, head="a" * 40),
+            "merge on GitHub: run 42 of this commit, failure; failed: community",
+        )
+
+    def test_a_run_of_another_commit_says_so(self):
+        """A run of another commit names that commit, so its passes are not taken for HEAD's."""
+        (self.folder / "community.json").write_text('{"result": "pass"}', encoding="utf-8")
+        self.assertEqual(
+            check.github_line(self.root, head="b" * 40),
+            "merge on GitHub: run 42 of commit aaaaaaaaaa, not this one, failure; all 3 steps passed",
+        )
+
+    def test_no_line_without_a_fetched_run(self):
+        """A tree where nothing was fetched gets no line."""
+        (self.folder / "run.json").unlink()
+        self.assertIsNone(check.github_line(self.root, head="a" * 40))
 
 
 if __name__ == "__main__":

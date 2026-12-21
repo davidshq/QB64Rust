@@ -49,6 +49,7 @@ from steps import (
     EXE,
     FALLBACK,
     FULL,
+    IN_COPY,
     JUDGE_LISTS,
     MERGE,
     MERGE_REPLACES,
@@ -91,6 +92,9 @@ GIT_BASH = ("bin/bash.exe", "usr/bin/bash.exe")
 # Where a step runs (OpenSpec change vm-suites, design D9): on the host, or in the suites VM (tools/winvm/README.md,
 # "The suites VM"), which only a step marked `vm` may.
 HOST, VM = "host", "vm"
+# GitHub's hosted runner (OpenSpec change merge-on-github, design D3): every step of a run there has this place, so
+# that a pass there never stands for the host or the VM, nor the other way. Chosen when GITHUB_ACTIONS is set.
+GITHUB = "github"
 SUITES_PS1 = "tools/winvm/suites.ps1"
 STEP_PS1 = "tools/winvm/step.ps1"
 # What a step in the VM is run through: inputs of each VM step besides its own. Only the files that take part in a
@@ -346,7 +350,10 @@ def list_entries(root: Path, rel: str) -> list[str]:
 
 
 def place_of(step: Step, where: str) -> str:
-    """Where a step of a run asking for `where` runs: in the VM only when it may (design D9)."""
+    """Where a step of a run asking for `where` runs: in the VM only when it may (design D9); every step on GitHub's
+    runner when the run is there."""
+    if where == GITHUB:
+        return GITHUB
     return VM if step.vm and where == VM else HOST
 
 
@@ -359,15 +366,15 @@ def inputs_of(
     place: str = HOST,
 ) -> Inputs:
     """A step's fingerprint: its command, every input file by path and hash, its external inputs, the fingerprints
-    of the steps it needs (not of those it only runs `after`), and its place when that is the VM (design D10: a pass
-    in one place never stands for the other; the host adds nothing, so that the host's records from before the VM
-    still stand)."""
+    of the steps it needs (not of those it only runs `after`), and its place when that is the VM or GitHub's runner
+    (design D10: a pass in one place never stands for another; the host adds nothing, so that the host's records from
+    before the VM still stand)."""
     h = hashlib.sha256()
     run = hashlib.sha256()
     for x in (h, run):
         x.update(repr((step.name, step.command, sorted(step.env.items()))).encode())
-        if place == VM:
-            x.update(b"where: vm\n")
+        if place in (VM, GITHUB):
+            x.update(f"where: {place}\n".encode())
     globs = step.inputs + (VM_INPUTS if place == VM else ())
     taken = {f: d for f in matching(globs, files) if (d := hashes.of(f)) is not None}
     judge = set(matching(JUDGE_LISTS, list(taken)))
@@ -556,6 +563,30 @@ class Plan:
     # Why the suites VM cannot be used, when the run asked for it with `--where vm`: its VM steps then fail with
     # this, and the host's run (design D9).
     vm_refusal: str | None = None
+
+
+# The parts of a merge on GitHub's runners, one job each (OpenSpec change merge-on-github, design D2): the writers
+# first, then the Windows steps and the Linux steps side by side, each on its own runner with its own checkout.
+WRITERS, WINDOWS, LINUX = "writers", "windows", "linux"
+PARTS = (WRITERS, WINDOWS, LINUX)
+
+
+def part_of(step: Step) -> str | None:
+    """The part of a merge a step belongs to (`--part`), or None for the Linux sync: the Linux part runs on Linux's
+    own checkout, which needs no copy."""
+    if step.first:
+        return WRITERS
+    if step.name == "linux-sync":
+        return None
+    return LINUX if step.name.startswith("linux-") else WINDOWS
+
+
+def keep_part(plan: Plan, part: str | None) -> Plan:
+    """The plan with only the steps of `part`, or the plan as it is when no part was asked for."""
+    if part is not None:
+        plan.run = [p for p in plan.run if part_of(p.step) == part]
+        plan.standing = [(s, r) for s, r in plan.standing if part_of(s) == part]
+    return plan
 
 
 def describe(changed: list[str]) -> str:
@@ -806,20 +837,41 @@ INSTALL = {
 }
 
 
+# On GitHub's Ubuntu runner the checkout is the Linux tree, with no WSL and no copy: a Linux step's command runs in it
+# on an X display of its own, as tools/linux/run.sh runs it in the copy (OpenSpec change merge-on-github, design D3).
+GITHUB_LINUX = 'QB64RUST_TREE="$PWD" xvfb-run -a bash -c '
+
+
+# The sandbox family's runner, which runs in the test VM unless told otherwise (tools/sandbox/run.py).
+SANDBOX_RUNNER = "tools/sandbox/run.py"
+
+
+def placed(cmd: list[str] | str, where: str) -> list[str] | str:
+    """A step's command for its place: on GitHub's runner a Linux step's command without the WSL prefix, and the
+    sandbox family on the runner's own desktop (`--where here`, design D4) in place of the test VM."""
+    if where != GITHUB:
+        return cmd
+    if isinstance(cmd, str):
+        return GITHUB_LINUX + cmd[len(IN_COPY) :] if cmd.startswith(IN_COPY) else cmd
+    if SANDBOX_RUNNER in cmd:
+        return [*cmd, "--where", "here"]
+    return cmd
+
+
 def command_of(p: Planned, root: Path, force: bool, nextest: bool) -> tuple[list[str] | str, str]:
     """The command of a planned step and a note on how it differs from the step's own."""
     step, note = p.step, ""
     cmd = step.command
     if p.rejudge and step.rejudge is not None:
-        return step.rejudge, "re-judged: no program ran"
+        return placed(step.rejudge, p.where), "re-judged: no program ran"
     if step.forced is not None and (force or p.exact):
         cmd, note = step.forced, "forced: the exact form"
     if step.name in FALLBACK and not nextest:
         cmd = FALLBACK[step.name]
         note = f"cargo-nextest not found, ran `cargo test` (install: {INSTALL['nextest']})"
     if isinstance(cmd, str):
-        return cmd, note
-    args = list(cmd)
+        return placed(cmd, p.where), note
+    args = list(placed(list(cmd), p.where))
     if force and "--pass-cache" in args:
         # Every program runs, and the cache keeps what this run found: a failure removes the program's pass, so that
         # a later run with the cache cannot serve it (OpenSpec change merge-pass-cache, design D3).
@@ -1255,6 +1307,9 @@ def run_step(
     else:
         cmd, note = command_of(p, root, force, nextest)
         env = {**os.environ, **p.step.env, **emsdk_env(p.step, root)}
+        if p.where == GITHUB and p.step.vm:
+            # As in the VM: GitHub's runner has no user whom a firewall question or a lost clipboard would reach.
+            env.update({**ALLOW_NETWORK, **ALLOW_CLIPBOARD})
         shell = bash() if isinstance(cmd, str) else ""
         # A re-judge reads the stored results on the host, wherever they were made.
         in_vm = p.where == VM and not p.rejudge
@@ -1443,8 +1498,8 @@ def when(t: float) -> str:
 
 
 def in_vm_word(where: str | None) -> str:
-    """The words " in the VM" for a step that ran there, else nothing."""
-    return " in the VM" if where == VM else ""
+    """The words " in the VM" or " on GitHub" for a step that ran there, else nothing."""
+    return {VM: " in the VM", GITHUB: " on GitHub"}.get(where or "", "")
 
 
 def print_plan(plan: Plan) -> None:
@@ -1521,7 +1576,7 @@ def execute(root: Path, plan: Plan, force: bool, what: str = "") -> int:
                     failed_names.add(p.step.name)
             else:
                 builds_here = (
-                    p.where == HOST
+                    p.where in (HOST, GITHUB)
                     and "toolchain" in p.step.external
                     and p.only != []
                     and not p.rejudge
@@ -2030,6 +2085,36 @@ def step_of_target(target: str) -> str | None:
 # --- The command line -------------------------------------------------------------------------------------------
 
 
+def github_line(root: Path, head: str | None = None) -> str | None:
+    """The line of `check status` on the merge last fetched from GitHub by tools/check/fetch_merge.py: its run, its
+    commit against the checkout's HEAD, and its steps that did not pass. None when no run was fetched."""
+    folder = state(root) / "github"
+    try:
+        run = json.loads((folder / "run.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if head is None:
+        r = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True
+        )
+        head = r.stdout.strip()
+    sha = run.get("headSha", "")
+    of = "this commit" if sha and sha == head else f"commit {sha[:10]}, not this one"
+    results = {}
+    for p in sorted(folder.glob("*.json")):
+        if p.name == "run.json":
+            continue
+        try:
+            results[p.stem] = json.loads(p.read_text(encoding="utf-8")).get("result")
+        except (OSError, ValueError):
+            results[p.stem] = None
+    failed = [n for n, r in results.items() if r != "pass"]
+    steps = f"failed: {', '.join(failed)}" if failed else f"all {len(results)} steps passed"
+    return (
+        f"merge on GitHub: run {run.get('run', '?')} of {of}, {run.get('conclusion', '?')}; {steps}"
+    )
+
+
 def status(root: Path) -> int:
     """Prints each step's last run, whether it still stands, and the run going on now."""
     # Each step judged in the place its last run was in.
@@ -2061,6 +2146,9 @@ def status(root: Path) -> int:
     # Only in a tree where a merge ran: the dates are in that tree's records, so another has none to show.
     if any((read_record(root, s.name) or {}).get("merge") for s in STEPS):
         print(uncached_line(root))
+    fetched = github_line(root)
+    if fetched:
+        print(fetched)
     return 0
 
 
@@ -2104,10 +2192,19 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         action="store_true",
         help="full: run on uncommitted changes rather than refuse (do not edit crates/, libqb/ or tests/ meanwhile)",
     )
+    ap.add_argument(
+        "--part",
+        choices=PARTS,
+        help="merge: only the writers, the Windows steps or the Linux steps, one job each of a merge on GitHub's "
+        "runners (.github/workflows/merge.yml)",
+    )
     a = ap.parse_args(argv)
     if a.uncommitted and a.what != FULL:
         why = ": a merge's results are to describe the merge commit" if a.what == MERGE else ""
         print(f"--uncommitted applies to `check {FULL}` only{why}")
+        return 2
+    if a.part and a.what != MERGE:
+        print(f"--part applies to `check {MERGE}` only")
         return 2
     if a.what == "status":
         return status(root)
@@ -2157,14 +2254,15 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
             writers = make_plan(
                 root, FULL, a.force, [s.name for s in STEPS if s.first], merge=True, where=where
             )
-            print_plan(writers)
+            # Another part's job applies the writers' changes from the writers' job (design D2).
+            print_plan(keep_part(writers, a.part))
         builtins = tuple(a.builtins.split())
         if builtins and a.what == QUICK and not sorted((root / COUNTS).glob("*.txt")):
             print(
                 f"--builtins ignored: no coverage records in {COUNTS} (written by `check merge`)",
                 flush=True,
             )
-        plan = make_plan(root, a.what, a.force, where=where, builtins=builtins)
+        plan = keep_part(make_plan(root, a.what, a.force, where=where, builtins=builtins), a.part)
     else:
         repos = community_repos(root, a.what)
         if isinstance(repos, str):
@@ -2210,6 +2308,11 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
         print(uncached_line(root), flush=True)
     if a.plan:
         return 0
+    if a.part == WRITERS:
+        # The writers' job runs the writers alone; the other parts' jobs plan the rest on its files.
+        return (
+            tidy(root, execute(root, writers, a.force, "merge: the writers")) if writers.run else 0
+        )
     if not plan.run:
         log_history(root, a.what, {}, plan, 0)
         return 0
@@ -2220,7 +2323,7 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
         # Forced only under --force: a merge's suites use the pass cache, and the Linux sync's exact form is
         # chosen by `Planned.exact` (OpenSpec change merge-pass-cache, design D1).
         bad = execute(root, writers, a.force, "merge: the writers") if writers.run else 0
-        plan = make_plan(root, MERGE, a.force, where=where)
+        plan = keep_part(make_plan(root, MERGE, a.force, where=where), a.part)
         plan.vm_refusal = refusal
         return tidy(root, execute(root, plan, a.force, a.what) or bad)
     return tidy(root, execute(root, plan, a.force, a.what))
@@ -2249,7 +2352,10 @@ def choose_place(
 ) -> tuple[str, str | None]:
     """Where the run's steps that may run in the VM go, and why the VM cannot be used when it was asked for (design
     D9): `--where` as given, else the VM for `full` and `merge` and the host otherwise. When the VM was not asked
-    for but is the default and cannot be used, the host, with one line saying why."""
+    for but is the default and cannot be used, the host, with one line saying why. On GitHub's runner, always the
+    place GITHUB."""
+    if os.environ.get("GITHUB_ACTIONS"):
+        return GITHUB, None
     where = asked or (VM if what in (FULL, MERGE) else HOST)
     if where != VM or not has_vm_steps:
         return where, None

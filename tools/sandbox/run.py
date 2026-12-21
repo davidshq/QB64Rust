@@ -85,7 +85,14 @@ VM_RUN = REPO / "tools" / "winvm" / "run.ps1"
 VM_DONE, VM_LIMIT, VM_REFUSED = 0, 1, 2
 # The limit of run.ps1 -Check and -Stop, in seconds: neither starts the VM.
 VM_CHECK_LIMIT = 60
-WHERE = ("vm", "sandbox")
+# `here`: on the desktop of the machine the runner runs on, which only GitHub's runner may be (OpenSpec change
+# merge-on-github, design D4): a machine thrown away after the job, with an interactive desktop and the PDF printer.
+HERE = "here"
+WHERE = ("vm", "sandbox", HERE)
+# The run's folder there: inside.ps1 works from C:\run.
+HERE_RUN = Path(INSIDE_FOLDER)
+# What the test VM's run.ps1 copies in, and so here_run too.
+RUN_ITEMS = ("bin", "list.txt", "timeout.txt", "inside.ps1", "answer.ps1", "answers")
 # The printed pages kept for a person to look at: a recording's under qb64pe\<name>\, a differing run's under
 # qb64rust\<name>\ (design D2 of sandbox-printer-dialogs). The results folder is emptied by the next run.
 PRINTS = REPO / "target" / "sandbox" / "prints"
@@ -408,17 +415,54 @@ def vm_run(run: Path, limit: int, runner=subprocess.run) -> int:
     return code if code in (VM_DONE, VM_LIMIT, VM_REFUSED) else VM_LIMIT
 
 
-def start_vm(names: list[str], timeout: int, limits: dict[str, int] | None = None) -> int:
-    """One run of `names` in the test VM, into RUN/results/ (emptied first): vm_run's exit."""
+def here_run(run: Path, limit: int, inside_run: Path = HERE_RUN, runner=subprocess.run) -> int:
+    """One run on this machine's own desktop, as run.ps1 does one in the VM: the run's files copied to `inside_run`,
+    inside.ps1 run there in this session (with Mesa's software OpenGL from QB64RUST_OPENGL_DIR, as in the VM), and
+    its results copied back to run/results. VM_DONE when inside.ps1 wrote results/done, else VM_LIMIT. No grant of
+    the printer: the job's account is an administrator."""
+    if inside_run.exists():
+        shutil.rmtree(inside_run)
+    inside_run.mkdir(parents=True)
+    for item in RUN_ITEMS:
+        src = run / item
+        if src.is_dir():
+            shutil.copytree(src, inside_run / item)
+        else:
+            shutil.copy2(src, inside_run / item)
+    opengl = os.environ.get("QB64RUST_OPENGL_DIR")
+    cmd = [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(inside_run / "inside.ps1"),
+        *(("-OpenGL", opengl) if opengl else ()),
+    ]
+    try:
+        runner(cmd, cwd=inside_run, check=False, timeout=limit)
+    except subprocess.TimeoutExpired:
+        print(f"here: inside.ps1 did not end within {limit} s", flush=True)
+    if (inside_run / "results").is_dir():
+        shutil.copytree(inside_run / "results", run / "results", dirs_exist_ok=True)
+    return VM_DONE if (run / "results" / "done").is_file() else VM_LIMIT
+
+
+def start_vm(
+    names: list[str], timeout: int, limits: dict[str, int] | None = None, here: bool = False
+) -> int:
+    """One run of `names` in the test VM, or on this desktop when `here`, into RUN/results/ (emptied first):
+    vm_run's or here_run's exit."""
     limits = limits or {}
     prepare(RUN, names, timeout, sandbox=False, limits=limits)
     # run.ps1 has its own limit for the VM's start; this one is the programs'.
     limit = run_limit(names, timeout, limits) + 60
-    print(f"starting the test VM: {len(names)} program(s), up to {limit} s for them", flush=True)
+    place = "the programs on this desktop" if here else "the test VM"
+    print(f"starting {place}: {len(names)} program(s), up to {limit} s for them", flush=True)
     started = time.monotonic()
-    code = vm_run(RUN, limit)
+    code = here_run(RUN, limit) if here else vm_run(RUN, limit)
     if code == VM_DONE:
-        print(f"the VM run ended after {time.monotonic() - started:.0f} s", flush=True)
+        print(f"the run ended after {time.monotonic() - started:.0f} s", flush=True)
     return code
 
 
@@ -860,7 +904,8 @@ def main(argv: list[str] | None = None) -> int:
         "--where",
         choices=WHERE,
         default="vm",
-        help="the test VM (default; tools/winvm/README.md) or Windows Sandbox",
+        help="the test VM (default; tools/winvm/README.md), Windows Sandbox, or here: this machine's own desktop, "
+        "which only GitHub's runner may be",
     )
     ap.add_argument(
         "--qb64", type=Path, default=EXE, help="the new compiler (default: %(default)s)"
@@ -869,6 +914,20 @@ def main(argv: list[str] | None = None) -> int:
         "--qb-root", type=Path, default=QB_ROOT, help="the reference clone (default: %(default)s)"
     )
     a = ap.parse_args(argv)
+
+    if a.where == HERE:
+        # Never on the user's desktop: the programs move the mouse, use the clipboard and print.
+        if not os.environ.get("GITHUB_ACTIONS"):
+            print(
+                "sandbox: refused: --where here runs the programs on this machine's own desktop, which only "
+                "GitHub's runner may do (GITHUB_ACTIONS is not set)",
+                file=sys.stderr,
+            )
+            return 2
+        if a.scale is not None:
+            print("sandbox: refused: --scale is for --where sandbox", file=sys.stderr)
+            return 2
+        return run_family(a)
 
     if a.where == "vm":
         # The VM's display is its own, at 100%: the host's scale is neither read nor changed (design D5).
@@ -912,8 +971,12 @@ def run_family(a: argparse.Namespace) -> int:
     """Builds the programs, runs them in the test VM or Windows Sandbox, judges them (or writes the
     recordings) and checks the coverage. Returns 2 when the run is refused, 1 when a program or the
     coverage check fails."""
-    in_vm = a.where == "vm"
-    if in_vm:
+    # Here runs as the VM does, on this machine's desktop in place of the VM's (here_run).
+    here = a.where == HERE
+    in_vm = a.where == "vm" or here
+    if here:
+        print("where: this machine's own desktop (GitHub's runner)", flush=True)
+    elif in_vm:
         # run.ps1 prints the refusal itself.
         if vm_check() != VM_DONE:
             return 2
@@ -982,12 +1045,13 @@ def run_family(a: argparse.Namespace) -> int:
     results = RUN / "results"
     retried: list[str] = []
     if names and in_vm:
-        code = start_vm(names, a.timeout, limits)
+        code = start_vm(names, a.timeout, limits, here)
         if code == VM_REFUSED:
             return 2
         if code == VM_LIMIT:
             have = [n for n in names if (results / n / "exit").is_file()]
-            print("sandbox: the run in the test VM did not finish", flush=True)
+            where = "on this desktop" if here else "in the test VM"
+            print(f"sandbox: the run {where} did not finish", flush=True)
             print(f"  with results: {', '.join(have) or 'none'}")
             print(f"  without: {', '.join(n for n in names if n not in have) or 'none'}")
             return 1
@@ -1000,11 +1064,12 @@ def run_family(a: argparse.Namespace) -> int:
             if first.exists():
                 shutil.rmtree(first)
             results.rename(first)
-            code = start_vm(retried, a.timeout, limits)
+            code = start_vm(retried, a.timeout, limits, here)
             if code == VM_REFUSED:
                 return 2
             if code == VM_LIMIT:
-                print("sandbox: the second run in the test VM did not finish", flush=True)
+                where = "on this desktop" if here else "in the test VM"
+                print(f"sandbox: the second run {where} did not finish", flush=True)
             # The other programs' results, and the first run's done, come back beside the second run's.
             for d in first.iterdir():
                 if d.name not in retried and not (results / d.name).exists():

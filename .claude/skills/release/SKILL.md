@@ -105,6 +105,24 @@ Skipped when the answer was "no new version". Otherwise (user, 2026-12-01):
 
 ## 6. `just merge`, then the merge
 
+**First ask where the merge runs: on GitHub or locally** (user, 2026-12-20). Ask in a plain message, not
+with the `AskUserQuestion` tool, which waits without a limit: "Run the merge on GitHub or locally? I start it
+on GitHub in 60 seconds unless you say otherwise", with how long each took last. Then wait 60 seconds with one
+timed command (`sleep 60`). With no answer, run it on GitHub.
+
+- **On GitHub.** The branch must be pushed, with the commit that will be tagged at its head. Start
+  `gh workflow run merge.yml --ref <branch>` (`-f force=true` for an uncached run; while `merge.yml` is not
+  on `main`, `gh workflow run rust.yml --ref <branch> -f merge=true [-f merge_force=true]`) and watch it with
+  `gh run watch <id>` in the background. When it has ended, fetch it in the repo's own checkout, at that
+  commit: `python tools/check/fetch_merge.py <id>`. That applies the tracked files the merge changed, staging
+  nothing, and puts the records in `target\check\github\`; `check status` prints their line. A merge on
+  GitHub puts no limit on runs on the host beside it.
+- **When GitHub cannot be used**, never start the local run on your own (user, 2026-12-20). This covers
+  a branch not pushed, `gh` failing, and a run that could not start or broke
+  off for a reason of GitHub's rather than a failed step. Say what failed and ask whether to run the merge
+  locally or to stop. Wait for the answer without a time limit.
+- **Locally**, as below: `just merge` in a worktree.
+
 Claude starts `just merge` in a worktree of the commit that will be tagged, after saying how long it will
 take: read the durations of the last runs from `python tools/check/check.py status` (user, 2026-12-06). No
 `just full` comes before it (`docs\rules\testing.md`).

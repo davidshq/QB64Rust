@@ -29,8 +29,19 @@ Facts about GitHub, each from its documentation on 2026-12-20:
 - A workflow started by hand must be in the default branch; `gh workflow run --ref <branch>` then runs the
   branch's version of the file (docs.github.com, "Manually running a workflow"; cli.github.com, `gh workflow run`).
 
-Not checked: how many cores and how much memory a standard Windows runner has, and whether its job runs on an
-interactive desktop. The trial measures both.
+GitHub's documentation does not say whether a Windows runner has a desktop or an OpenGL a window can use. The trial
+measured it (run 50704807232, `windows-latest`, 2026-12-21):
+
+- Windows Server 2025 Datacenter, 4 cores, 16 GB. The job runs in session 2, user-interactive, with Explorer
+  running: an interactive desktop. The display is "Microsoft Hyper-V Video", and `Set-DisplayResolution` set it to
+  1920 × 1080. The printer "Microsoft Print to PDF" is installed.
+- With Mesa's software OpenGL linked beside each program, as in the suites VM, `check corpus-whole` passed: 527
+  programs, 520 passed, 0 failed, and 7 known failures (D-011, D-052), the same as in every run. All 94 `screen/`
+  programs passed, and so did the network program `s141_tcp_loopback`. No program timed out.
+- It took 468 s with no pass cache, after a build of 125 s. In the suites VM the same step took 600 to 2,080 s in
+  the last four merges, with the pass cache.
+- Without Mesa, on 2026-10-16, every windowed program of the slice list timed out (run 38923356942): the runner's
+  own OpenGL cannot make a QB64 window, as in the VM.
 
 An earlier ruling this change meets: "CI is not a gate" (user, 2026-10-12, `DECISIONS.md`). That row is about
 runs on each push. This workflow starts only by hand, at a merge, and replaces a local run the rules already ask
@@ -76,9 +87,10 @@ own checkout, so the writers' files must reach it:
 
 `windows` builds the compiler a second time; `Swatinem/rust-cache` holds the build, as in `rust.yml`.
 
-If the trial shows that `windows` cannot end in 6 hours without a cache, the three whole suites become jobs of
-their own, and the steps that read their results (`*-list`, `builtins`, `counts`) a job after them. That is a
-change to `--part` only.
+The trial ran `corpus-whole` faster than the suites VM. The last four local merges took 2.9 to 3.5 hours with the
+Linux steps and the sandbox in them, so `windows` should end well inside its 6 hours. If a run shows otherwise, the
+three whole suites become jobs of their own, and the steps that read their results (`*-list`, `builtins`,
+`counts`) a job after them. That is a change to `--part` only.
 
 Code: `.github\workflows\merge.yml`; `check.py`, `main`.
 
@@ -98,11 +110,13 @@ Code: `check.py`, `vm_refusal` and where a step's place is chosen and recorded; 
 ### D4. The sandbox family on the runner's own desktop
 
 `tools\sandbox\run.py` gets `--where here`: the programs run on the desktop of the machine it is started on. It
-refuses unless `GITHUB_ACTIONS` is set, so that it can never run on the user's desktop. The family's two print
-programs need a printer; whether the runner has one the trial shows.
+refuses unless `GITHUB_ACTIONS` is set, so that it can never run on the user's desktop. The runner has the
+interactive desktop the family needs, and the printer its two print programs use, "Microsoft Print to PDF"
+(`tools\sandbox\README.md`, "The printer"). The job's account is an administrator, which `inside.ps1 -Grant` needs.
 
-If the runner has no interactive desktop, the family stays local: `check sandbox` in the desktop VM, 298 s on
-2026-12-02, with nothing on the screen. The release skill then names it as the one local step of a merge.
+If a program of the family fails there in a way the VM does not, the family stays local: `check sandbox` in the
+desktop VM, 298 s on 2026-12-02, with nothing on the screen. The release skill then names it as the one local step
+of a merge.
 
 Code: `tools\sandbox\run.py`.
 
@@ -127,9 +141,10 @@ are saved with `actions/cache` at the end of each job, also a failed one, under 
 restored by the newest key. The Linux job has its own.
 
 Merges are often more than 7 days apart, so the repository's cache retention is raised to 90 days in its settings
-(a step for the user, or `gh api` with the user's yes). A run that restores nothing is an uncached run, which
-`check` already handles and dates. If the caches exceed 10 GB, the build cache is dropped first: the pass cache
-is what saves the time.
+(done with `gh api` on 2026-12-20, with the user's yes). A run that restores nothing is an uncached run, which
+`check` already handles and dates. After `corpus-whole` alone the build cache held 827 MB and the pass cache less
+than 1 MB, so the three suites should fit in GitHub's 10 GB. If the caches exceed 10 GB, the build cache is
+dropped first: the pass cache is what saves the time.
 
 Code: `.github\workflows\merge.yml`.
 
@@ -163,22 +178,26 @@ section 6, before the run, Claude asks in a plain message: "Run the merge on Git
 GitHub in 60 seconds unless you say otherwise", with how long each takes. It then waits 60 seconds with one timed
 command and, if no answer came, starts the workflow. An answer of "locally" starts `just merge` in a worktree as
 today. The question is a message, not the `AskUserQuestion` tool, which waits without a limit. When GitHub cannot
-be used (the branch is not pushed, `gh` fails, the workflow is not on `main` yet), Claude never starts the local
+be used (the branch is not pushed, `gh` fails), Claude never starts the local
 run by itself. It reports what failed and asks whether to continue locally or to stop, and waits for the answer
 without a time limit (user, 2026-12-20). The same holds when the run on GitHub could not start or broke off for
 a reason that is GitHub's, not a failed step.
 
-The workflow must be on `main` before it can be started. So this change's own merge is checked locally, which
-`STATUS.md` already plans as `just merge --force`. The trial (task group 1) runs before that as a job added to
-`rust.yml` on this branch, since `rust.yml` is on `main` already.
+`gh workflow run` starts only a workflow whose file is on `main`. Until `merge.yml` is there, `rust.yml`, which
+is, calls it: `gh workflow run rust.yml --ref <branch> -f merge=true [-f merge_force=true]` runs the branch's
+`rust.yml`, whose job `merge` calls `./.github/workflows/merge.yml` (`on: workflow_call`), read at the same
+commit as the caller (docs.github.com, "Reuse workflows"). Its other jobs are then skipped. So this change's own
+merge already runs on GitHub, as `--force`, which `STATUS.md` planned for it (user, 2026-12-20: "I want it to
+happen now"). Once `merge.yml` is on `main`, the call in `rust.yml` may stay or go.
 
 ## Risks / Trade-offs
 
 - **A runner is not a clean Windows.** Its image holds compilers and SDKs, so a program could pass because of
   what the runner has. → The workflow puts only the pinned toolchain on `PATH` for the build steps. The release's
   clean-machine check stays.
-- **A slower machine may miss the programs' timeouts.** → The trial measures one whole suite. If programs time
-  out, the runner's timeouts get a factor under the place `github`, as a setting in one place.
+- **A slower machine may miss the programs' timeouts.** → No program timed out in the trial's `corpus-whole`, and
+  the runner was faster than the VM. If programs time out in the other suites, the runner's timeouts get a factor
+  under the place `github`, as a setting in one place.
 - **Software OpenGL on the runner may differ from the VM's.** → The same Mesa version from the same pin.
 - **A result on GitHub's Windows Server image differs from one on Windows 11.** → Recorded as its own place. A
   failure seen only there is looked at as any failure; no known list for GitHub is added before one is needed.
@@ -200,13 +219,5 @@ The workflow must be on `main` before it can be started. So this change's own me
 
 ## Open Questions
 
-Each is answered by the trial, task group 1.
-
-1. How long does `corpus-whole` take on a standard Windows runner, and how many programs miss their timeouts?
-2. Do window programs draw with Mesa there as in the VM?
-3. Do network programs run, or does a firewall question hold them?
-4. Does the runner have an interactive desktop and a printer, for the sandbox family (D4)?
-5. How large are the build cache and the pass cache after one suite?
-
-One question is the user's: should the uncached run that is due every 30 days also move to GitHub, or stay local
+The trial's five questions are answered in "Context". One question is the user's: should the uncached run that is due every 30 days also move to GitHub, or stay local
 as the comparison the test engineer asks for? The panel recommends local.

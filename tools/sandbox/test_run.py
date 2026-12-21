@@ -327,6 +327,23 @@ class TestWhere(unittest.TestCase):
         self.assertIn("--scale", err)
         self.assertIn("--where sandbox", err)
 
+    def test_here_is_refused_off_githubs_runner(self):
+        """--where here is refused where GITHUB_ACTIONS is not set, so that it never runs on the user's desktop."""
+        with mock.patch.dict(run.os.environ):
+            run.os.environ.pop("GITHUB_ACTIONS", None)
+            code, ran, err = self.main(["--where", run.HERE])
+        self.assertEqual((code, ran), (2, []))
+        self.assertIn("only GitHub's runner may do", err)
+
+    def test_here_on_githubs_runner(self):
+        """--where here runs the family on GitHub's runner, without reading the display scale; --scale is
+        refused there."""
+        with mock.patch.dict(run.os.environ, {"GITHUB_ACTIONS": "true"}):
+            self.assertEqual(self.main(["--where", run.HERE]), (0, [run.HERE], ""))
+            code, ran, err = self.main(["--where", run.HERE, "--scale", "125"])
+        self.assertEqual((code, ran), (2, []))
+        self.assertIn("--scale", err)
+
     def test_the_sandbox_when_asked(self):
         """The sandbox when asked."""
         with (
@@ -420,8 +437,9 @@ class TestVmRunner(unittest.TestCase):
 class TestMainInTheVm(Folder):
     """run_family with --where vm, run.ps1 stood in for by vm_check and vm_run."""
 
-    def main(self, vm_code: int, check: int = 0, results=None):
-        """`results` is one run's {name: (exit, out)}, or a list of them, one for each start of the VM."""
+    def main(self, vm_code: int, check: int = 0, results=None, argv=("--timeout", "5")):
+        """`results` is one run's {name: (exit, out)}, or a list of them, one for each start of the VM. With
+        `--where here` in argv, the same fake stands for here_run, and the VM's is never reached."""
         for n in ("a", "b"):
             (self.family / f"{n}.bas").write_text("", encoding="ascii")
             (self.family / f"{n}.out.txt").write_text("x\n", encoding="ascii")
@@ -440,11 +458,14 @@ class TestMainInTheVm(Folder):
                     self.result(name, code, out)
             return vm_code
 
+        here = run.HERE in argv
         patches = [
             mock.patch.object(run, "display_scale", _no_scale),
             mock.patch.object(run, "set_display_scale", _no_scale),
-            mock.patch.object(run, "vm_check", lambda: check),
-            mock.patch.object(run, "vm_run", vm_run),
+            mock.patch.object(run, "vm_check", _no_vm if here else lambda: check),
+            mock.patch.object(run, "vm_run", _no_vm if here else vm_run),
+            mock.patch.object(run, "here_run", vm_run if here else _no_vm),
+            mock.patch.dict(run.os.environ, {"GITHUB_ACTIONS": "true"} if here else {}),
             mock.patch.object(run, "programs", lambda glob: PROGRAMS(glob, self.family)),
             mock.patch.object(run, "RUN", self.root),
             mock.patch.object(
@@ -468,10 +489,33 @@ class TestMainInTheVm(Folder):
             p.start()
         try:
             with redirect_stdout(out):
-                code = run.main(["--timeout", "5"])
+                code = run.main(list(argv))
         finally:
             mock.patch.stopall()
         return code, runs, out.getvalue()
+
+    def test_a_run_here_runs_as_in_the_vm_on_this_desktop(self):
+        """--where here on GitHub's runner builds, runs on this desktop, retries a timeout and judges, as the VM
+        does, without asking for the VM."""
+        code, runs, out = self.main(
+            run.VM_DONE,
+            results=[{"a": ("0", "x\n"), "b": ("timeout", None)}, {"b": ("0", "x\n")}],
+            argv=("--where", run.HERE, "--timeout", "5"),
+        )
+        self.assertEqual(code, 0, out)
+        self.assertEqual(runs, [(self.root, 5 * 2 + 60), (self.root, 5 + 60)])
+        self.assertIn("where: this machine's own desktop", out)
+        self.assertIn("starting the programs on this desktop", out)
+        self.assertIn("sandbox: 2 pass, 0 fail", out)
+
+    def test_a_run_here_that_does_not_finish_says_where(self):
+        """A run here that does not finish names the programs and the place."""
+        code, _, out = self.main(
+            run.VM_LIMIT, results={"a": ("0", "x\n")}, argv=("--where", run.HERE)
+        )
+        self.assertEqual(code, 1)
+        self.assertIn("the run on this desktop did not finish", out)
+        self.assertIn("without: b", out)
 
     def test_a_run(self):
         """A run."""
@@ -527,6 +571,72 @@ class TestMainInTheVm(Folder):
         code, runs, out = self.main(run.VM_DONE, check=run.VM_REFUSED)
         self.assertEqual((code, runs), (2, []))
         self.assertFalse((self.root / "bin").exists(), out)
+
+
+class TestHereRunner(Folder):
+    """here_run: the run's files copied to the inside folder, inside.ps1 run there, the results copied back. No
+    PowerShell is started: a fake runner stands in."""
+
+    def setUp(self):
+        """A run folder as prepare and the build leave it, and an inside folder beside it."""
+        super().setUp()
+        self.run_dir = self.root / "run"
+        self.inside = self.root / "c_run"
+        (self.run_dir / "bin").mkdir(parents=True)
+        (self.run_dir / "bin" / "a.exe").write_bytes(b"MZ")
+        (self.run_dir / "answers").mkdir()
+        for name in ("list.txt", "timeout.txt", "inside.ps1", "answer.ps1"):
+            (self.run_dir / name).write_text(name, encoding="ascii")
+        (self.run_dir / "results").mkdir()
+        self.inside.mkdir()
+        (self.inside / "left-over").write_text("an earlier run's", encoding="ascii")
+
+    def runner(self, done: bool = True, hang: bool = False):
+        """A stand-in for subprocess.run that records its command and writes inside.ps1's results."""
+        self.calls: list[tuple[list[str], Path, int]] = []
+
+        def fake(cmd, cwd, check, timeout):
+            self.calls.append((cmd, cwd, timeout))
+            self.assertTrue((cwd / "bin" / "a.exe").is_file())
+            self.assertFalse((cwd / "left-over").exists())
+            (cwd / "results" / "a").mkdir(parents=True)
+            (cwd / "results" / "a" / "exit").write_text("0\n", encoding="ascii")
+            if done:
+                (cwd / "results" / "done").write_text("", encoding="ascii")
+            if hang:
+                raise run.subprocess.TimeoutExpired(cmd, timeout)
+
+        return fake
+
+    def test_a_run_comes_back(self):
+        """The results come back to the run folder, and Mesa's folder is passed as in the VM."""
+        with mock.patch.dict(run.os.environ, {"QB64RUST_OPENGL_DIR": "D:/mesa"}):
+            code = run.here_run(self.run_dir, 70, self.inside, self.runner())
+        self.assertEqual(code, run.VM_DONE)
+        cmd, cwd, timeout = self.calls[0]
+        self.assertEqual((cwd, timeout), (self.inside, 70))
+        self.assertEqual(cmd[-3:], [str(self.inside / "inside.ps1"), "-OpenGL", "D:/mesa"])
+        self.assertTrue((self.run_dir / "results" / "a" / "exit").is_file())
+        self.assertTrue((self.run_dir / "results" / "done").is_file())
+
+    def test_without_mesa_no_opengl_argument(self):
+        """Without QB64RUST_OPENGL_DIR, inside.ps1 gets no -OpenGL."""
+        with mock.patch.dict(run.os.environ):
+            run.os.environ.pop("QB64RUST_OPENGL_DIR", None)
+            run.here_run(self.run_dir, 70, self.inside, self.runner())
+        self.assertNotIn("-OpenGL", self.calls[0][0])
+
+    def test_no_done_is_the_limit(self):
+        """A run that wrote no results/done, or did not end, is VM_LIMIT, with what results it has."""
+        self.assertEqual(
+            run.here_run(self.run_dir, 70, self.inside, self.runner(done=False)), run.VM_LIMIT
+        )
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = run.here_run(self.run_dir, 70, self.inside, self.runner(done=False, hang=True))
+        self.assertEqual(code, run.VM_LIMIT)
+        self.assertIn("did not end within 70 s", out.getvalue())
+        self.assertTrue((self.run_dir / "results" / "a" / "exit").is_file())
 
 
 class TestPrepare(Folder):

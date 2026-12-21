@@ -1,0 +1,281 @@
+# The merge into main on GitHub's hosted runners (OpenSpec change merge-on-github), so that the development machine
+# stays free while it runs. The steps are check's: each job runs `tools/check/check.py merge --part <part>` (design
+# D1), and check gives every step on a runner the place `github` (D3). No Hyper-V VM: a runner is thrown away after
+# its job, so nothing reaches anyone's screen, clipboard or firewall (DECISIONS.md 2026-12-20).
+#
+# Started by hand only, by the skill `release`: gh workflow run merge.yml --ref <branch> [-f force=true]
+# Until this file is on main, where `gh workflow run` looks for it, rust.yml calls it instead:
+# gh workflow run rust.yml --ref <branch> -f merge=true [-f merge_force=true]
+# Fetched with: python tools/check/fetch_merge.py <run id>
+#
+# Jobs (design D2): `writers` runs the merge's writers (the known lists, the old wording table) and passes their
+# changes on as a patch; `windows` and `linux` then run side by side, each on the writers' files. `windows` passes on
+# merge.patch, every tracked file the merge changed, for the development machine.
+name: Merge
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run every program again, the pass cache refreshed (check merge --force)"
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      force:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One merge at a time on a branch: two would save their caches over each other.
+concurrency:
+  group: merge-${{ github.ref }}
+
+env:
+  CARGO_TERM_COLOR: always
+  FORCE: ${{ inputs.force && '--force' || '' }}
+
+jobs:
+  writers:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      # The runner's default (core.autocrlf true) would turn LF into CR LF; the tests see the bytes as committed.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: ./.github/actions/qb64pe
+
+      - name: check merge --part writers
+        run: |
+          $checkArgs = @('tools/check/check.py', 'merge', '--part', 'writers', '--wait')
+          if ($env:FORCE) { $checkArgs += $env:FORCE }
+          python @checkArgs
+
+      # git writes the file itself: PowerShell's Out-File would end its lines with CR LF and break the patch.
+      - name: The writers' changes
+        if: always()
+        run: git diff --binary HEAD --output="$env:RUNNER_TEMP/writers.patch"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: merge-writers
+          path: |
+            ${{ runner.temp }}/writers.patch
+            target/check/logs/
+            target/check/*.json
+
+  windows:
+    needs: writers
+    runs-on: windows-latest
+    timeout-minutes: 360
+    env:
+      GALLIUM_DRIVER: llvmpipe
+    steps:
+      - run: git config --global core.autocrlf false
+
+      # Set here, not in the job's env, which cannot name the runner's temporary folder.
+      - name: The folders outside the checkout
+        run: |
+          @(
+            # Mesa's software OpenGL, linked beside each program (tools/legacy_tests/mesa_dlls.py), as in the suites
+            # VM: the runner's display is Hyper-V's, whose OpenGL cannot make a QB64 program's window.
+            "QB64RUST_OPENGL_DIR=$env:RUNNER_TEMP\mesa"
+            # The pinned C++ toolchain and Emscripten SDK, installed by `qb64rust toolchain install` (design D5).
+            "QB64RUST_TOOLCHAIN_HOME=$env:RUNNER_TEMP\qb64rust-toolchain"
+            "QB64RUST_EMSDK_ROOT=$env:RUNNER_TEMP\qb64rust-toolchain\emsdk-7.0.0"
+            "QB64RUST_COMMUNITY=$env:RUNNER_TEMP\community"
+          ) | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+
+      # The writers' files, committed in this checkout only, so that check sees a clean tree (it refuses uncommitted
+      # changes under crates/, libqb/ and tests/).
+      - uses: actions/download-artifact@v7
+        with:
+          name: merge-writers
+          path: ${{ runner.temp }}/writers
+      - name: Apply the writers' changes
+        run: |
+          $patch = Get-ChildItem -Recurse "$env:RUNNER_TEMP/writers" -Filter writers.patch | Select-Object -First 1
+          if ($patch -and $patch.Length -gt 0) {
+            git apply --binary $patch.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            git -c user.name=merge -c user.email=merge@localhost commit -q -a -m "The merge's writers"
+          }
+
+      # The suites VM's display size, which the screen programs were judged at.
+      - name: Set the display to 1920 x 1080
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: ./.github/actions/qb64pe
+
+      - name: Get Mesa's software OpenGL
+        working-directory: ${{ runner.temp }}
+        run: |
+          $mesa = (Import-PowerShellDataFile "$env:GITHUB_WORKSPACE/tools/winvm/pins.psd1").Mesa
+          Invoke-WebRequest $mesa.Url -OutFile $mesa.File
+          $hash = (Get-FileHash $mesa.File -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $mesa.Sha256) { throw "Mesa's archive has SHA-256 $hash, not $($mesa.Sha256)" }
+          7z e -y $mesa.File ($mesa.Dlls | ForEach-Object { "x64/$_" }) -omesa
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Cache the toolchain and the Emscripten SDK
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}\qb64rust-toolchain
+          key: qb64rust-toolchain-${{ hashFiles('crates/driver/src/toolchain.rs') }}
+
+      - name: Install the toolchain and the Emscripten SDK
+        run: |
+          cargo build --release --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          target/release/qb64rust.exe toolchain install
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          target/release/qb64rust.exe toolchain install --target wasm
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # The community repositories at the commits of tests/community/repos.toml. Untrusted: check only reads their
+      # programs (`qb64rust -z`), never runs anything of them.
+      - name: Get the community repositories
+        run: |
+          python tools/community/community.py fetch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/community/community.py heads
+
+      # The pass cache, the build cache and check's records of the last merge here (design D6). A step stands only
+      # on an earlier merge's pass on GitHub with the same fingerprint.
+      - name: Restore the merge's caches
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            target/build-cache
+            target/pass-cache-2
+            target/check
+          key: merge-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: merge-${{ runner.os }}-
+
+      - name: check merge --part windows
+        run: |
+          $checkArgs = @('tools/check/check.py', 'merge', '--part', 'windows', '--wait')
+          if ($env:FORCE) { $checkArgs += $env:FORCE }
+          python @checkArgs
+
+      # Every tracked file the merge changed, the writers' included, for tools/check/fetch_merge.py.
+      - name: The merge's changes
+        if: always()
+        run: git diff --binary ${{ github.sha }} --output="$env:RUNNER_TEMP/merge.patch"
+
+      - name: Save the merge's caches
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            target/build-cache
+            target/pass-cache-2
+            target/check
+          key: merge-${{ runner.os }}-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: merge-windows
+          path: |
+            ${{ runner.temp }}/merge.patch
+            target/check/logs/
+            target/check/*.json
+            target/check/history.jsonl
+            target/coverage/merge/
+            target/legacy-tests/*.json
+
+  # The Linux steps (design D2 and D3): the three whole suites on Linux and the workspace's tests, in this checkout
+  # with no copy and no WSL, under xvfb-run. The packages are those of rust.yml's linux job.
+  linux:
+    needs: writers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: merge-writers
+          path: ${{ runner.temp }}/writers
+      - name: Apply the writers' changes
+        run: |
+          patch="$(find "$RUNNER_TEMP/writers" -name writers.patch | head -n 1)"
+          if [ -n "$patch" ] && [ -s "$patch" ]; then
+            git apply --binary "$patch"
+            git -c user.name=merge -c user.email=merge@localhost commit -q -a -m "The merge's writers"
+          fi
+
+      - name: Install the packages
+        run: |
+          wget -qO- https://apt.llvm.org/llvm-snapshot.gpg.key | sudo tee /etc/apt/trusted.gpg.d/apt.llvm.org.asc
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm-23.list
+          sudo apt-get update
+          sudo apt-get install -y build-essential libglu1-mesa-dev libasound2-dev libpng-dev libcurl4-openssl-dev libx11-dev libxcursor-dev libxrandr-dev libxinerama-dev libxi-dev lldb-23 xvfb
+
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: ./.github/actions/qb64pe
+
+      - name: Restore the merge's caches
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            target/build-cache
+            target/pass-cache-2
+            target/check
+          key: merge-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: merge-${{ runner.os }}-
+
+      - name: check merge --part linux
+        run: python3 tools/check/check.py merge --part linux --wait $FORCE
+
+      - name: Save the merge's caches
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            target/build-cache
+            target/pass-cache-2
+            target/check
+          key: merge-${{ runner.os }}-${{ github.run_id }}
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: merge-linux
+          path: |
+            target/check/logs/
+            target/check/*.json
+            target/check/history.jsonl
+          if-no-files-found: warn

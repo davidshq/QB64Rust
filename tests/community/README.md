@@ -1,9 +1,11 @@
 # Community programs
 
-Programs that people wrote and published for QB64pe, checked with QB64Rust's front end. The set is 69 GitHub
+Programs that people wrote and published for QB64pe, checked with QB64Rust's front end. The set is 70 GitHub
 repositories: 66 chosen in `studies\44` (the QB64-PE Museum, the Libraries Pack, DRAW, InForm-PE, the Lance Haffner
 games, HamCalc64 and others), and QB64_GJ_LIB and Steve McNeill's Toolbox, added from `studies\50` on 2026-11-16.
 qTrek's own repository was added on 2026-12-20 for its 2026 version; the Museum holds the 2014 one.
+Waltersmind's demos (QB64-Demos-by-Waltersmind) were added on 2026-12-20 for their `_GL`, hardware-image and
+`_MAPTRIANGLE` programs.
 The spec is `openspec\specs\testing\community-programs`.
 
 **No file of any of these repositories is kept here.** This folder holds only names and commits:

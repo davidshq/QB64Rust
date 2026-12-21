@@ -180,6 +180,19 @@ restore per run, however many VM steps.
 there, with the files of `tools\winvm\` that take part in a step: `suites.ps1`, `step.ps1` and `outputs.py`. So a pass on the host never stands for a run in the VM, and the other way
 round. `just status` says "in the VM" for such a pass.
 
+**On GitHub's runners** (OpenSpec change `merge-on-github`). When `GITHUB_ACTIONS` is set, every step has the
+place `github`, which a result records and its fingerprint holds, as the VM's does. There is no VM: the steps
+marked for the VM run on the runner with `QB64RUST_ALLOW_NETWORK=1`, the Linux steps run in the checkout under
+`xvfb-run` instead of WSL, and the sandbox family runs on the runner's own desktop (`tools\sandbox\run.py
+--where here`, refused anywhere else). `check merge --part writers|windows|linux` runs one of the three parts
+of the merge: the steps that write tracked files, the Windows steps, and the Linux steps. The workflow
+`.github\workflows\merge.yml` runs them as three jobs, started by hand (`gh workflow run merge.yml --ref
+<branch>`, `-f force=true` for an uncached run). `.github\actions\qb64pe\` fetches and builds the QB64pe clone.
+`python tools/check/fetch_merge.py <run id>` brings a run back into a checkout at the same commit: it applies
+the tracked files the merge changed with a plain `git apply`, staging nothing, and refuses a patch that holds
+a runner's path, account or host name. It puts the step records in `target\check\github\` and the coverage
+records in `target\coverage\merge\`. `just status` then prints a line on that run.
+
 **The toolchain on the host.** When a step on the host builds programs and `qb64rust toolchain path` names the QB64pe
 clone's toolchain, `qb64rust`'s fallback, the report has one line saying so, with `qb64rust toolchain install`.
 The run goes on: the two are the same release.

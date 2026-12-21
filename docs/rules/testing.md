@@ -52,6 +52,10 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      it as flaky, propose troubleshooting it, or add it to a known list; it is reported in one line with the run's
      result. What still needs attention: a failure that also fails alone, a crash (even one that passes alone),
      and a failure that makes the run fail.
+   - **A merge can run on GitHub's runners instead** (user, 2026-12-20): the workflow `merge.yml`, started
+     and fetched as the skill `release` says in section 6, which asks GitHub or local first. A merge on
+     GitHub puts no limit on runs on the host, and the rule below does not apply to it (OpenSpec change
+     `merge-on-github`).
    - **While `just full` or `just merge` runs, runs on the host stay small** (user, 2026-12-09): `cargo test -p`,
      one tool's unit tests, or one program. No `just quick`. The suites VM and WSL share the host's 8 cores, and
      a run beside them makes their programs miss their timeouts. A `check` started meanwhile prints a note

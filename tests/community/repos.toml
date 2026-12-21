@@ -441,3 +441,11 @@ name = "qtrek.bas"
 url = "https://github.com/strathausen/qtrek.bas"
 commit = "2b4177699406c02c952c4bcbe03e10a0c4f95013"
 license = "MIT"
+
+# Added 2026-12-20 (user). Waltersmind's demos of 2017-2018 (_GL, hardware images, _MAPTRIANGLE) and the
+# 373 KB Zombie Adventure. Its last commit; the repository has not changed since 2018.
+[[repo]]
+name = "qb64-demos-by-waltersmind"
+url = "https://github.com/TheJoyfulProgrammer/QB64-Demos-by-Waltersmind"
+commit = "db097abf0fe04a5b1850aad540b752e00fd99f8b"
+license = "MIT"

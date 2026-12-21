@@ -21,6 +21,11 @@ A question left open is put again at the next merge into `main`.
 - `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
   order (2026-12-12). Rows 1, 2, 3 and 5 are built, and of row 4 the several results and `BYREF`; its
   default parameters are not.
+- `studies\71` §9: four questions on databases (2026-12-20): the order (SQLite first, the others on request),
+  PDS's ISAM left out, SQLite's own module before a shared interface, and C code in `[dependencies]`.
+- `studies\72` §10: six questions on an IDE of our own (2026-12-20): whether to have one beside the VS Code
+  extension, which way to build it (the panel: native Rust on gpui first, a Tauri shell with a web user interface second), whether to build the
+  prototype now, where it lives, which system first, and what happens to the branch `editor-side-panel`.
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
@@ -37,6 +42,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   task 5.1). The pass cache is empty, so it takes about as long as a plain merge, fills the cache and sets the first
   date of an uncached run. The merge after it is the first to use the cache: record its times of
   `verification-whole` and `linux-verification`, and how many programs were not run (task 5.2).
+- **That merge runs on GitHub's runners** (OpenSpec change `merge-on-github`, task 6.1; user, 2026-12-20).
+  Until `merge.yml` is on `main`, `rust.yml` calls it: `gh workflow run rust.yml --ref <branch> -f merge=true
+  -f merge_force=true`. Record the GitHub run's time beside the local 3 h 10 min, and compare its failures with
+  the last local merge. A program that fails only on GitHub is put to the user.
 - **After that merge, check the precompiled header** (archived OpenSpec change `qbx-precompiled-header`, task
   4.1). The merge is its first run with Linux's g++, macOS's clang and the `--debug` builds of `cli`. Then count
   the folders under `qbx-pch` in the folders of objects; a limit on them is added only if they pile up (its
