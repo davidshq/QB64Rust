@@ -260,6 +260,30 @@ reversed. It is the user's row, so §10 question 1 asks.
    - Does it build and behave on Windows and on Linux? How large is it, and how fast does it open?
    - Can a help page, which is Markdown or HTML, be shown beside the code?
 
+   **What the prototype answered** (`..\qb64rust-ide`, OpenSpec change `prototype-window`, 2026-12-21). F
+   passes all four on Windows, and opens on Linux:
+   - **The server's features.** Diagnostics, completion, hover and go to definition come from `qb64rust lsp`
+     through code of ours: the editor has no client, only one trait per feature. A client of 580 lines over
+     pipes fills them (`lsp_client.rs` and `providers.rs`, tests included; the whole prototype is 1,800).
+     Rename and signature help have no trait in the editor, so they are not shown yet. Three things the
+     editor leaves to the client had to be written: filtering the server's completions by what was typed,
+     no completion in strings and comments, and the pairs it closes (its default closes `'`, which starts a
+     comment).
+   - **Colors.** Semantic tokens, from a stand-in tokenizer of ours until the server answers
+     `textDocument/semanticTokens`. The editor paints tokens and error underlines only for a language with a
+     Tree-sitter grammar, so `qb64` borrows the JSON grammar gpui-kit includes, with no highlights of its
+     own. A real BASIC grammar is not needed.
+   - **Windows and Linux, size and speed.** On Windows the exe is 28.4 MiB. Its window appears in about
+     350 ms (1.1 s the first time), and a clean release build takes 6 min 14 s. Typing at the end of a
+     5,085-line program was no slower than in a one-line program. On Linux (WSL, Ubuntu 24.04) it builds in
+     12 min 15 s, and the window opens and draws under WSLg. The server and a build were not tried on Linux.
+   - **Help beside the code.** Yes: the reference's Markdown page, shown by the editor library's own
+     Markdown view, in a pane that can be resized.
+
+   Found in our own server along the way: `qb64rust/helpPage` answers from the last parse, so F1 pressed in
+   the same moment as an edit can give the page of the word that stood there before; hover waits for the
+   current text.
+
    **If F fails one of these, build the prototype of D**: Tauri with CodeMirror 6 and with Monaco. It must
    answer whether each editor's language server client is good enough, whether a threaded web build runs in
    each system's web view, and how much of the extension's TypeScript is reused unchanged.

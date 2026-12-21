@@ -2533,6 +2533,11 @@ class VerificationFixture(unittest.TestCase):
         patch = mock.patch.object(rlt, "VERIFICATION_LISTS", self.lists)
         patch.start()
         self.addCleanup(patch.stop)
+        # The merge on GitHub sets it for the whole job; with it, Mesa's DLLs would land beside the program.
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop(mesa_dlls.OPENGL_DIR_VAR, None)
         rlt.support_items.cache_clear()
         self.addCleanup(rlt.support_items.cache_clear)
 

@@ -105,6 +105,9 @@ jobs:
         with:
           python-version: "3.15"
 
+      # The step ruff runs `uvx ruff@<version>`; the runner has no uv. setup-uv has no major-version tag (v10).
+      - uses: astral-sh/setup-uv@v10.4.2
+
       # The writers' files, committed in this checkout only, so that check sees a clean tree (it refuses uncommitted
       # changes under crates/, libqb/ and tests/).
       - uses: actions/download-artifact@v7
