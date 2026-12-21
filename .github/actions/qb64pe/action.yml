@@ -13,7 +13,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/qb64pe
-        key: qb64pe-merge-${{ runner.os }}-16f629784ebddd31ca45bd9b8a1b75a8d98ea338-1
+        key: qb64pe-merge-${{ runner.os }}-16f629784ebddd31ca45bd9b8a1b75a8d98ea338-2
 
     - name: Get QB64pe (sources at the reference commit, toolchain of the release)
       if: steps.cache.outputs.cache-hit != 'true' && runner.os == 'Windows'
@@ -30,6 +30,9 @@ runs:
         Remove-Item $env:QB64PE_ASSET
         Rename-Item qb64pe qb64pe-release
         git init qb64pe
+        # QB64pe's .gitattributes says `* text=auto`, which checks text out with CRLF on Windows; the copy in
+        # tests/upstream keeps its LF bytes, and the driver's test upstream_copy_matches_the_clone compares them.
+        git -C qb64pe config core.eol lf
         git -C qb64pe fetch --depth 1 https://github.com/QB64-Phoenix-Edition/QB64pe $env:QB64PE_COMMIT
         git -C qb64pe checkout FETCH_HEAD
         Move-Item qb64pe-release\internal\c\c_compiler qb64pe\internal\c\c_compiler
@@ -45,6 +48,7 @@ runs:
       working-directory: ${{ runner.temp }}
       run: |
         git init qb64pe
+        git -C qb64pe config core.eol lf
         git -C qb64pe fetch --depth 1 https://github.com/QB64-Phoenix-Edition/QB64pe 16f629784ebddd31ca45bd9b8a1b75a8d98ea338
         git -C qb64pe checkout FETCH_HEAD
 
