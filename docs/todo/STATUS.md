@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-12-16, after release 0.8.0.
+Updated 2026-12-20, at the merge of release 0.9.0.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -13,6 +13,10 @@ Pull request 44 (`505ea5cf`, branch `declare-with-value`) is the last release me
 (`$"{n} items"`), `RETURNVALUE` (`RETURN value`, several results, `GOSUB` off) and `PARAMS` (copied arguments,
 `BYREF`), and two libqb overrun fixes (D-102, D-103). The GitHub release has its six files, and the website was
 published at the tag. No milestone is open.
+
+The branch `merge-pass-cache` is being merged as 0.9.0 (`CHANGELOG.md`): shared records (`REF TYPE`, `NEW`,
+`NOTHING`), the edition `next` refusing older forms and unused labels, `qb64rust --sanitize address`, fixes
+for list and map items removed while in use, the pass cache in `just merge`, and the merge on GitHub's runners.
 
 ## Waiting on the user
 
@@ -50,7 +54,7 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   4.1). The merge is its first run with Linux's g++, macOS's clang and the `--debug` builds of `cli`. Then count
   the folders under `qbx-pch` in the folders of objects; a limit on them is added only if they pile up (its
   design D5).
-- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `9667a743b`
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a33d8e464`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's tests**: unit tests where `tests\libqb\coverage.md` shows gaps, then sanitizers and fuzzing, as
   changes of their own. The libqb cleanup is in `TODO.md`, and its rules in `docs\LIBQB.md`.

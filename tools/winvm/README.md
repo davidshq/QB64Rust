@@ -202,8 +202,8 @@ The VM has no Rust and no cargo. The host builds `qb64rust.exe` and the CLI test
 the checkpoint. `suites.ps1` attaches it after each restore and mounts it at the parent folder of the host's tree,
 so that the tree's copy is at the same path in the VM as on the host. It keeps, between runs, the copy of each tree
 run there with its `target\` (the runner's pass caches, no build cache), the QB64pe clone without `.git`, the
-community clones without `.git` (`<parent>\community`, copied only by a run with `-Community`, the step `community`),
-the Emscripten SDK (`<parent>\emsdk`, about 2.2 GB, copied only by a run with `-Emsdk <folder>`, the step
+community clones without `.git` (`<parent>\community`, copied only by a run with `-Community`, the step
+`community`, and then only the clones whose lines in `heads.txt` changed), the Emscripten SDK (`<parent>\emsdk`, about 2.2 GB, copied only by a run with `-Emsdk <folder>`, the step
 `wasm-verification`; the folder must be beside the tree and of the release `pins.psd1` names, OpenSpec change
 `wasm-console`), and `qb64rust-vm\` with Mesa and the stamps of what was copied. Nothing on it goes back to the host's caches.
 

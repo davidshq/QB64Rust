@@ -198,7 +198,7 @@ the time relative to today. They are from one Windows machine in use, and rounds
 - *Rust engineer:* the checks belong in one place, the store and the operator, not in each caller.
 - *Game programmer* (added, since games are what most QB64 programs are): the cost of rule 1 is fine. Rule 2 as written
   keeps `SINGLE` fast, which matters for positions and speeds in large arrays.
-- *Pragmatic engineer:* rule 4 is the one that may annoy. Build it, port a game's calculations, and look before 1.0.
+- *Pragmatic engineer:* rule 4 is the one that may annoy. Build it, port a game's calculations, and look again once it has been used.
 
 ## 7. What comes next
 

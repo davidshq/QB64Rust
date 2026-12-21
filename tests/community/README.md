@@ -151,4 +151,5 @@ that look like compiler gaps are rows of `SOMEDAY.md` with the source `community
 | `qb64_gj_lib` | 129 | 40 |
 | `qb64-phoenix-edition-toolbox` | 37 | 9 |
 | `qtrek.bas` | 1 | 1 |
-| **all 69** | **4144** | **3078** |
+| `qb64-demos-by-waltersmind` | 48 | 34 |
+| **all 70** | **4192** | **3112** |

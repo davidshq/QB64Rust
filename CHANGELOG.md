@@ -4,7 +4,7 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
-## Unreleased
+## 0.9.0
 
 - **Shared records**, behind the new extension `REFTYPES`. `REF TYPE City … END TYPE` defines a record that is
   shared and not copied, and `NEW City(cname = "Cairo")` makes one. After `b = a` both names refer to the same

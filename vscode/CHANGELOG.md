@@ -3,6 +3,13 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
+## 0.9.0
+
+- **The editor knows shared records** (`REF TYPE`, `NEW` and `NOTHING`, behind the new extension `REFTYPES`;
+  see the compiler's changelog). The formatter, hover, completion, rename and the debugger handle them.
+- **Renaming a `TYPE`** also works when the type is used in a list or a map, as `LIST OF City`. It was
+  refused.
+
 ## 0.8.0
 
 - **The editor knows the five new extensions of the edition `next`** (`DIMINIT`, `OPASSIGN`, `INTERPOLATION`,

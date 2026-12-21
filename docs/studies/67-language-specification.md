@@ -307,7 +307,7 @@ It cannot find a sentence that has become wrong.
 ## 9. The panel's view, and the questions
 
 - *Compiler and languages engineer:* yes, for `next`. The eleven questions are the proof: none of them shows in a test
-  that compares with QB64pe. Rule on them before 1.0, since each changes what programs print.
+  that compares with QB64pe. Rule on them before programs come to rely on them, since each changes what programs print.
 - *Test engineer:* yes, if steps 3 and 5 come with it. A specification with no conformance programs is one more
   document to drift.
 - *Rust engineer:* keep the grammar's test simple: a small EBNF reader in a test, not a parser generator.

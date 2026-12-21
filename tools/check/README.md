@@ -132,9 +132,9 @@ restore per run, however many VM steps.
   `QB64RUST_ALLOW_CLIPBOARD=1`. On the host they would overwrite the user's clipboard (`DECISIONS.md` 2026-11-07).
 - `community` checks the front end over the community repositories (`tests\community\README.md`). Their pinned
   clones are in `..\community`, fetched on the host with `tools\community\community.py fetch`. A run with the step
-  also copies them to the VM (`suites.ps1 -Community`), again only when `heads.txt` changed. It fails when a
-  program on `tests\community\pass.list` fails, and it is a large run (`AGENTS.md` working rule 6), so it goes to
-  the VM.
+  also copies them to the VM (`suites.ps1 -Community`), only the clones whose lines in `heads.txt` changed. It
+  fails when a program on `tests\community\pass.list` fails, and it is a large run (`AGENTS.md` working rule 6),
+  so it goes to the VM.
 - `community-partial` is the same check over some repositories only, run as `check community/<name>[,<name>...]
   --where vm`: one `--only` per name, each a repository of `tests\community\repos.toml`. It runs only when named.
   Its results go to `target\community\results-partial.json`, so the whole run's `results.json` stays, and its

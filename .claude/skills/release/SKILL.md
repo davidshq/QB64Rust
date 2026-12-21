@@ -19,7 +19,9 @@ is staged every time (`docs\rules\git.md` rule 13), and large runs go in the sui
 **First, before anything else** (user, 2026-11-30). Ask the user which version the merge brings, with the
 panel's view (`docs\rules\panel.md`): what the branch holds since the last tag (`git log v<last>..HEAD`,
 the "Unreleased" sections of `CHANGELOG.md` and `vscode\CHANGELOG.md`) and a recommendation. "No new
-version" is one of the answers; it skips sections 5 and 7 below.
+version" is one of the answers; it skips sections 5 and 7 below. Versions go on past 0.9 as 0.10.0, 0.11.0
+and so on; never propose 1.0.0, which waits for the user's word after a review of its own (user,
+2026-12-20; `AGENTS.md` working rule 24).
 
 Then, without being asked again, set the version:
 

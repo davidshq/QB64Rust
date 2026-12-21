@@ -45,6 +45,19 @@ function Refuse([string]$message) {
 }
 
 function Seconds([datetime]$since) { ((Get-Date) - $since).TotalSeconds }
+# The lines of a community heads.txt by repository: `<name> <HEAD>` and its `<name>/<path> <HEAD>` submodule lines.
+function Read-Heads($lines) {
+    $heads = [ordered]@{}
+    foreach ($line in $lines) {
+        if (-not $line) { continue }
+        $line = $line.Trim()
+        $parts = $line -split '\s+'
+        if ($parts.Count -ne 2) { continue }
+        $repo = ($parts[0] -split '/')[0]
+        if ($heads.Contains($repo)) { $heads[$repo] += "`n$line" } else { $heads[$repo] = $line }
+    }
+    $heads
+}
 
 $make = 'make it with tools\winvm\create.ps1 -Shape Suites (tools\winvm\README.md, "The suites VM"), or run ' +
     'check with --where host'
@@ -270,50 +283,78 @@ function Invoke-Start {
         Write-Host ("suites-vm: the clone copied in ({0:N0} s)" -f (Seconds $t))
     }
 
-    # The community clones, without any .git folder, when the commits in heads.txt differ from the copy's. Only a run
-    # with the step `community` copies them: they are several hundred MB (design D7). The guest keeps them at
-    # <parent>\community whatever the host's folder is called.
+    # The community clones, without any .git folder, one repository at a time: only those whose lines in heads.txt
+    # (its own commit and its submodules') differ from the copy's are sent, and those no longer on the host are
+    # removed (design D7). Only a run with the step `community` copies them: they are about 1 GB. The guest keeps
+    # them at <parent>\community whatever the host's folder is called.
     if ($Community) {
-        # Not Get-FileHash: under the check run, this script's PowerShell does not find that cmdlet (2026-11-13).
-        $headsBytes = [System.IO.File]::ReadAllBytes((Join-Path $communityHost 'heads.txt'))
-        $communityStamp = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($headsBytes)).Replace('-', '')
-        $guestCommunity = Invoke-Command -Session $session -ArgumentList "$parent\$own\community.stamp" {
-            param($p) if (Test-Path -LiteralPath $p) { (Get-Content -Raw -LiteralPath $p).Trim() } else { '' }
+        $hostHeads = Read-Heads ([IO.File]::ReadAllLines((Join-Path $communityHost 'heads.txt')))
+        # The guest's record is the heads.txt of its last copy, written once that copy has unpacked.
+        $guestLines = Invoke-Command -Session $session -ArgumentList "$parent\$own\community.heads", "$parent\$own\community.stamp", "$parent\community\heads.txt" {
+            param($record, $oldStamp, $oldHeads)
+            if (Test-Path -LiteralPath $record) { return [IO.File]::ReadAllLines($record) }
+            # A copy made by the whole-set version of this script: its stamp said the whole copy had unpacked.
+            if ((Test-Path -LiteralPath $oldStamp) -and (Test-Path -LiteralPath $oldHeads)) {
+                return [IO.File]::ReadAllLines($oldHeads)
+            }
+            @()
         }
-        if ($guestCommunity -ne $communityStamp) {
+        $guestHeads = Read-Heads @($guestLines)
+        $send = @($hostHeads.Keys | Where-Object { $guestHeads[$_] -ne $hostHeads[$_] } | Sort-Object)
+        $drop = @($guestHeads.Keys | Where-Object { -not $hostHeads.Contains($_) } | Sort-Object)
+        if ($send.Count -or $drop.Count) {
             $t = Get-Date
-            $archive = Join-Path $scratch 'community.tar'
             # An explicit list: no .git, and no file whose name is not plain ASCII. Windows' tar.exe crashes on
-            # emoji in names (DRAW's PLANS\TUTORIAL, 2026-11-09); none of those is a source file.
+            # emoji in names (DRAW's PLANS\TUTORIAL, 2026-11-09); none of those is a source file. heads.txt goes
+            # every time, so the guest's copy always names the commits it holds.
             $names = New-Object 'System.Collections.Generic.List[string]'
+            $names.Add('heads.txt')
             $skipped = 0
             $prefix = $communityHost.TrimEnd('\').Length + 1
-            foreach ($f in [IO.Directory]::EnumerateFiles($communityHost, '*', 'AllDirectories')) {
-                $rel = $f.Substring($prefix)
-                if ($rel -match '(^|\\)\.git(\\|$)') { continue }
-                if ($rel -cmatch '[^\x20-\x7E]') { $skipped++; continue }
-                $names.Add($rel.Replace('\', '/'))
+            foreach ($repo in $send) {
+                $repoHost = Join-Path $communityHost $repo
+                foreach ($f in [IO.Directory]::EnumerateFiles($repoHost, '*', 'AllDirectories')) {
+                    $rel = $f.Substring($prefix)
+                    if ($rel -match '(^|\\)\.git(\\|$)') { continue }
+                    if ($rel -cmatch '[^\x20-\x7E]') { $skipped++; continue }
+                    $names.Add($rel.Replace('\', '/'))
+                }
             }
             $communityList = Join-Path $scratch 'community.list'
             [IO.File]::WriteAllText($communityList, (($names -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
             if ($skipped) { Write-Host "suites-vm: $skipped community files with non-ASCII names left out" }
+            $archive = Join-Path $scratch 'community.tar'
             & "$env:SystemRoot\System32\tar.exe" -cf $archive -C $communityHost -T $communityList
             if ($LASTEXITCODE -ne 0) { throw "tar could not archive the community clones (exit $LASTEXITCODE)" }
             Copy-Item -ToSession $session -LiteralPath $archive -Destination "$parent\$own\community.tar"
+            Copy-Item -ToSession $session -LiteralPath (Join-Path $communityHost 'heads.txt') -Destination "$parent\$own\community.heads.new"
             Remove-Item -LiteralPath $archive
-            $code = Invoke-Command -Session $session -ArgumentList $parent, $own, $communityStamp {
-                param($parent, $own, $stamp)
+            # The repositories kept as they were: the guest's record is cut down to them before anything is removed,
+            # so a copy that stops halfway sends the others again next time.
+            $kept = @($guestHeads.Keys | Where-Object { $send -notcontains $_ -and $drop -notcontains $_ } |
+                ForEach-Object { $guestHeads[$_] })
+            $code = Invoke-Command -Session $session -ArgumentList $parent, $own, $send, $drop, $kept {
+                param($parent, $own, $send, $drop, $kept)
                 $dest = "$parent\community"
-                if (Test-Path -LiteralPath $dest) { Remove-Item -Recurse -Force -LiteralPath $dest }
                 New-Item -ItemType Directory -Force $dest | Out-Null
+                [IO.File]::WriteAllText("$parent\$own\community.heads", ((@($kept) -join "`n") + "`n"))
+                Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath "$parent\$own\community.stamp"
+                # A repository sent again replaces its old copy whole, so a file it dropped does not stay.
+                foreach ($repo in @($send) + @($drop)) {
+                    $p = Join-Path $dest $repo
+                    if (Test-Path -LiteralPath $p) { Remove-Item -Recurse -Force -LiteralPath $p }
+                }
                 & "$env:SystemRoot\System32\tar.exe" -xf "$parent\$own\community.tar" -C $dest
                 $code = $LASTEXITCODE
                 Remove-Item -LiteralPath "$parent\$own\community.tar"
-                if ($code -eq 0) { Set-Content -LiteralPath "$parent\$own\community.stamp" -Value $stamp }
+                if ($code -eq 0) {
+                    Move-Item -Force -LiteralPath "$parent\$own\community.heads.new" -Destination "$parent\$own\community.heads"
+                }
                 $code
             }
             if ($code -ne 0) { throw "tar could not unpack the community clones in the guest (exit $code)" }
-            Write-Host ("suites-vm: the community clones copied in ({0:N0} s)" -f (Seconds $t))
+            Write-Host ("suites-vm: community clones copied in: {0} sent, {1} removed, {2} as they were ({3:N0} s)" -f
+                $send.Count, $drop.Count, ($hostHeads.Count - $send.Count), (Seconds $t))
         }
     }
 
