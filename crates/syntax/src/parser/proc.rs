@@ -22,7 +22,7 @@ pub(crate) fn proc_def(p: &mut Parser) -> bool {
     p.start_node(ProcDef);
     let header_span = p.current_span().cover(p.next_span(1));
     let word = if p.at_word("SUB") { "SUB" } else { "FUNCTION" };
-    proc_header(p, false, false);
+    proc_header(p, false);
     p.header_end();
     p.push_block(Block::Proc, header_span);
     p.set_top(|o| o.function = word == "FUNCTION");
@@ -46,7 +46,7 @@ pub(crate) fn proc_def(p: &mut Parser) -> bool {
                 break true;
             }
             Stop::Closer(Closer::EndProc) => {
-                proc_end(p, word);
+                proc_end(p);
                 p.header_end();
                 break false;
             }
@@ -60,26 +60,20 @@ pub(crate) fn proc_def(p: &mut Parser) -> bool {
     nested
 }
 
-/// `END SUB` or `END FUNCTION`, closing a block opened by `word`.
-pub(super) fn proc_end(p: &mut Parser, word: &str) {
+/// `END SUB` or `END FUNCTION`, closing the open procedure. Either closes either: the old compiler accepts `END SUB`
+/// after a FUNCTION and `END FUNCTION` after a SUB (measured 2026-12-21; QuickPakPro's `PRO.BAS`). The edition
+/// `next` leaves the mismatch out, which `sema` reports.
+pub(super) fn proc_end(p: &mut Parser) {
     p.start_node(ProcEnd);
-    let span = p.current_span().cover(p.next_span(1));
     p.bump(); // END
-    if !p.at_word(word) {
-        let other = if word == "SUB" { "FUNCTION" } else { "SUB" };
-        p.error_at(
-            span,
-            format!("`END {other}` cannot close a {word}; expected `END {word}`"),
-        );
-    }
     p.bump(); // SUB or FUNCTION
     p.finish_node();
 }
 
 /// `SUB name [(params)]` or `FUNCTION name[suffix] [(params)]`, at `SUB` or `FUNCTION`. Inside `DECLARE LIBRARY`
-/// (`library`) the name may be followed by `ALIAS "c_name"` or `ALIAS c_name`, and parameters may be `BYVAL`. In a
-/// `DECLARE SUB` or `FUNCTION` outside a library (`declare`) a `CDECL` and an `ALIAS name` are taken and mean nothing.
-pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
+/// (`library`) the name may be followed by `ALIAS "c_name"` or `ALIAS c_name`, and parameters may be `BYVAL`. A
+/// `DECLARE SUB` or `FUNCTION` outside a library is read by [`declare_header`].
+pub(super) fn proc_header(p: &mut Parser, library: bool) {
     p.start_node(ProcHeader);
     p.bump(); // SUB or FUNCTION
     if !p.at(Ident) {
@@ -90,12 +84,6 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
     if !super::decl::declared_name(p) {
         p.bump();
     }
-    if declare && p.at_word("CDECL") {
-        // QuickBASIC's `DECLARE SUB name CDECL [ALIAS "x"] (...)`. Measured: the old compiler skips a `DECLARE` line
-        // outside a library, so it builds, and `CDECL` means nothing (`verification\v82_s4c`; `qb64pe.bas`
-        // 4443-5320).
-        p.bump();
-    }
     if library && p.at_word("ALIAS") {
         p.bump();
         if p.at(StringLit) || p.at(Ident) {
@@ -103,19 +91,11 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         } else {
             p.syntax_error("expected a name after `ALIAS`");
         }
-    } else if declare && p.at_word("ALIAS") {
-        // Measured: the old compiler accepts it, quoted, bare or empty, and ignores it with the line; the alias names
-        // nothing (design D11 of `m4-statements-metacommands`; `verification\v37_x08`, `v57_a01`–`a04`).
-        p.bump();
-        if p.at(StringLit) || p.at(Ident) {
-            p.bump();
-        }
     }
     if p.at(LParen) {
-        // `BYREF` before a parameter of a SUB or FUNCTION where `PARAMS` is on (design 4 of `parameter-passing`); a
-        // `DECLARE` line may copy it from the header.
+        // `BYREF` before a parameter of a SUB or FUNCTION where `PARAMS` is on (design 4 of `parameter-passing`).
         let byref = !library && p.extensions.is_on(qb64rust_base::extensions::Feature::Params);
-        param_list_of(p, library, declare && !library, byref);
+        param_list_of(p, library, byref);
     }
     if p.at_word("STATIC") && !library {
         p.bump();
@@ -124,11 +104,6 @@ pub(super) fn proc_header(p: &mut Parser, library: bool, declare: bool) {
         p.error("`STATIC` cannot stand after a declaration in `DECLARE LIBRARY`");
     } else if p.at_word("RETURNS") && !library && returns_on(p) {
         result_list(p);
-    } else if p.at_word("AS") && declare && !library {
-        // Measured: the old compiler skips a `DECLARE` outside a library, so `DECLARE FUNCTION f (x AS LONG) AS
-        // LONG` builds, and its type is not checked against the FUNCTION's (`verification\v79_a1`). QB64_GJ_LIB's
-        // `IMGADJ.BI` declares its FUNCTIONs this way.
-        as_clause(p);
     } else if p.at_word("AS") && !library && returns_on(p) {
         // `FUNCTION Mix (a AS Hue) AS Hue` where `ENUM`, `COLLECTIONS` or `RETURNVALUE` is on: read, so that `sema`
         // can name the form to write, `RETURNS Hue` (design 4 of `return-value`).
@@ -197,29 +172,20 @@ fn result_list(p: &mut Parser) {
 
 /// `(param, ...)`, at `(`.
 pub(super) fn param_list(p: &mut Parser, library: bool) {
-    param_list_of(p, library, false, false);
+    param_list_of(p, library, false);
 }
 
-/// [`param_list`]; in a `DECLARE SUB` or `FUNCTION` outside a library (`declare`), which the old compiler skips,
-/// an `AS type` after a stray comma is the clause of the parameter before it (`idx, AS LONG` in the Libraries
-/// Pack's `QB64pe-Json`; measured, `verification\v70_e1`), and a parameter may be `BYVAL`, as in QuickBASIC
-/// (`verification\v82_s4d`). With `byref`, a parameter may be `BYREF` (design 4 of `parameter-passing`).
-fn param_list_of(p: &mut Parser, library: bool, declare: bool, byref: bool) {
+/// [`param_list`]; with `byref`, a parameter may be `BYREF` (design 4 of `parameter-passing`).
+fn param_list_of(p: &mut Parser, library: bool, byref: bool) {
     p.start_node(ParamList);
     p.bump(); // (
     if !p.at(RParen) {
         loop {
-            if !param(p, library || declare, byref) {
+            if !param(p, library, byref) {
                 break;
             }
             if p.at(Comma) {
                 p.bump();
-                if declare && p.at_word("AS") && !as_clause(p) {
-                    break;
-                }
-                if declare && p.at(RParen) {
-                    break;
-                }
             } else {
                 break;
             }
@@ -328,8 +294,7 @@ pub(crate) fn declare_stmt(p: &mut Parser) -> bool {
     if p.nth_is_word(1, "SUB") || p.nth_is_word(1, "FUNCTION") {
         p.start_node(DeclareStmt);
         p.bump(); // DECLARE
-        proc_header(p, false, true);
-        p.recover();
+        declare_header(p);
         p.finish_node();
         false
     } else if p.nth_is_word(1, "LIBRARY")
@@ -347,6 +312,23 @@ pub(crate) fn declare_stmt(p: &mut Parser) -> bool {
         p.recover();
         false
     }
+}
+
+/// The header of a `DECLARE SUB` or `FUNCTION` outside a library, at `SUB` or `FUNCTION`: the word and the name, then
+/// the rest of the statement as it stands. The old compiler skips such a line whole, so nothing after the name is
+/// checked: QuickBASIC's `SEG`, `BYVAL`, `CDECL` and `ALIAS`, a type no `TYPE` names, unbalanced parentheses
+/// (measured 2026-12-21 with `qb64pe.exe -z`; `verification\v100_a2`). The name stays a use of the procedure, for the
+/// language server.
+fn declare_header(p: &mut Parser) {
+    p.start_node(ProcHeader);
+    p.bump(); // SUB or FUNCTION
+    if p.at(Ident) && !super::decl::declared_name(p) {
+        p.bump();
+    }
+    while !p.at_stmt_end() {
+        p.bump();
+    }
+    p.finish_node();
 }
 
 /// `DECLARE [CUSTOMTYPE|DYNAMIC|STATIC] LIBRARY ["name", ...]`, then procedure headers up to `END DECLARE`. Only
@@ -394,7 +376,7 @@ fn declare_library_block(p: &mut Parser) {
             break;
         }
         if p.at_proc_start() {
-            proc_header(p, true, false);
+            proc_header(p, true);
             p.header_end();
             continue;
         }

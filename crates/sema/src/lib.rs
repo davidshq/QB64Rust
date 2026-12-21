@@ -2294,6 +2294,10 @@ pub struct Program {
     /// program starts, after its own allocation (`Dim` mode, each pair a dimension's bounds; measured,
     /// `verification\v24_x272`, `v55_d1`–`d4`; design D4 of `m4-names-implicit-arrays`).
     pub start_allocations: Vec<(VarId, StartBounds)>,
+    /// The first value of each `STATIC` variable declared with one, `STATIC n AS LONG = 5` (Q16 of the
+    /// specification; spec `language/arrays-and-types`, "A STATIC item with a value"): a literal of the variable's
+    /// type, stored when the program starts, after the variable's allocation, and again by `CLEAR`.
+    pub start_values: Vec<(VarId, Expr)>,
     /// Every `CONST`, in source order.
     pub consts: Vec<Const>,
     /// The user types, in source order.

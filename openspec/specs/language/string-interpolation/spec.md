@@ -77,8 +77,9 @@ pair of braces around a variable, `$"{s$}"`, SHALL be passed to a SUB or FUNCTIO
 
 ### Requirement: The text of a value in an interpolated string
 A `STRING` value SHALL stand as it is. A value of a numeric type SHALL stand as `_TOSTR$` with one argument
-gives it: no blank before it, and `-` before a negative number. A value of any other type SHALL be a compile
-error at its braces.
+gives it: no blank before it, and `-` before a negative number. A value of an enum, where `ENUM` is on too, SHALL
+stand as `PRINT` writes it (spec `language/enums`): its member's name (Q19 of the language specification; user,
+2026-12-18). A value of any other type SHALL be a compile error at its braces.
 
 #### Scenario: A number
 - **WHEN** a file with `$EXTENSIONS:INTERPOLATION` holds `n = 5` and `PRINT $"{n} items"`
@@ -99,6 +100,11 @@ error at its braces.
 #### Scenario: A record
 - **WHEN** such a file holds a variable `p` of a user type and `PRINT $"{p}"`
 - **THEN** the compile fails at `p`
+
+#### Scenario: An enum's value
+- **WHEN** a file with `$EXTENSIONS:INTERPOLATION, ENUM` holds `ENUM Hue` with `Red` and `Blue`, `h = Hue.Blue` and
+  `PRINT $"{h} after {Hue.Red}"`
+- **THEN** it prints `Blue after Red` (`verification\v95_d1_interp_enum`)
 
 ### Requirement: Braces and quotes in an interpolated string
 In the text of an interpolated string, `{{` SHALL give `{`, `}}` SHALL give `}`, and `""` SHALL give one

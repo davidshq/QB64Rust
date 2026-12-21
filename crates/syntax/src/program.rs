@@ -40,6 +40,8 @@ pub struct ParsedProgram {
     pub used_labels: bool,
     /// The older forms that the edition `next` leaves out are errors ([`Strict`]).
     pub no_old_forms: bool,
+    /// The forms only the edition `next` allows ([`Strict`]).
+    pub next_forms: bool,
     /// (tree, offset of the metacommand token) of each `$IF` and `$ELSEIF` that names a flag where the old
     /// compiler's two passes see different values of it; `sema` marks them "not supported yet".
     pub passes_disagree: HashSet<(TreeId, u32)>,
@@ -470,6 +472,7 @@ fn parse_round(
             flags,
             used_labels: false,
             no_old_forms: false,
+            next_forms: false,
             passes_disagree: inc.passes_disagree,
             cross_open: inc.cross_open,
             after_last_line,
@@ -556,6 +559,7 @@ pub fn parse_settled_strict(
             program.flags = flags.on(platform);
             program.used_labels = strict.used_labels;
             program.no_old_forms = strict.no_old_forms;
+            program.next_forms = strict.next_forms;
             program
         }
         Err(mut program) => {

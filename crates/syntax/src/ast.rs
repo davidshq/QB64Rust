@@ -1103,6 +1103,11 @@ impl<'a> ConstItem<'a> {
     pub fn value(self) -> Option<Expr<'a>> {
         child(self.0, Expr::cast)
     }
+
+    /// `AS type` after the name, where `DIMINIT` is on.
+    pub fn as_clause(self) -> Option<AsClause<'a>> {
+        child(self.0, AsClause::cast)
+    }
 }
 
 impl OptionStmt<'_> {
@@ -2452,7 +2457,9 @@ mod tests {
         let root = SourceFile::cast(Node::root(&p.green, TreeId(0), FileId(0))).unwrap();
         let s: Vec<_> = root.statements().collect();
         let d = DeclareStmt::cast(s[0]).unwrap();
-        assert_eq!(d.header().unwrap().params().count(), 1);
+        // The old compiler skips what follows the name, so the parser does not read it as parameters.
+        assert_eq!(d.header().unwrap().params().count(), 0);
+        assert_eq!(d.header().unwrap().name().map(|t| t.span), Some(t(12, 13)));
         assert!(DimStmt::cast(s[1]).unwrap().shared().is_some());
         assert!(DimStmt::cast(s[2]).unwrap().shared().is_none());
         // `EXIT` starts at 37, `SUB` at 42.

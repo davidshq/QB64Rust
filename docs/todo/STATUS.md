@@ -1,22 +1,20 @@
 # Status and next steps
 
-Updated 2026-12-20, at the merge of release 0.9.0.
+Updated 2026-12-21, after the merge of release 0.9.0.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 44 (`505ea5cf`, branch `declare-with-value`) is the last release merged into `main`, as 0.8.0
-(tag `v0.8.0`, 2026-12-16): five language extensions that the edition `next` turns on, `DIMINIT`
-(`DIM n AS LONG = 5`, a `FOR` counter declared in its loop), `OPASSIGN` (`+=`, `-=`, `*=`), `INTERPOLATION`
-(`$"{n} items"`), `RETURNVALUE` (`RETURN value`, several results, `GOSUB` off) and `PARAMS` (copied arguments,
-`BYREF`), and two libqb overrun fixes (D-102, D-103). The GitHub release has its six files, and the website was
-published at the tag. No milestone is open.
+Pull request 46 (`4511b75e`, branch `merge-pass-cache`) is the last release merged into `main`, as 0.9.0
+(tag `v0.9.0`, 2026-12-21; `CHANGELOG.md`): shared records (`REF TYPE`, `NEW`, `NOTHING`), the edition `next`
+refusing older forms and unused labels, `qb64rust --sanitize address`, fixes for list and map items removed
+while in use, the pass cache in `just merge`, and the merge on GitHub's runners. The GitHub release has its six
+files. No milestone is open.
 
-The branch `merge-pass-cache` is being merged as 0.9.0 (`CHANGELOG.md`): shared records (`REF TYPE`, `NEW`,
-`NOTHING`), the edition `next` refusing older forms and unused labels, `qb64rust --sanitize address`, fixes
-for list and map items removed while in use, the pass cache in `just merge`, and the merge on GitHub's runners.
+The branch `merge-github-fixes` fixes three steps that failed only in the first merge on GitHub's runners
+(`openspec\changes\merge-on-github\tasks.md` task 6.1).
 
 ## Waiting on the user
 
@@ -27,9 +25,19 @@ A question left open is put again at the next merge into `main`.
   default parameters are not.
 - `studies\71` §9: four questions on databases (2026-12-20): the order (SQLite first, the others on request),
   PDS's ISAM left out, SQLite's own module before a shared interface, and C code in `[dependencies]`.
-- `studies\72` §10: six questions on an IDE of our own (2026-12-20): whether to have one beside the VS Code
-  extension, which way to build it (the panel: native Rust on gpui first, a Tauri shell with a web user interface second), whether to build the
-  prototype now, where it lives, which system first, and what happens to the branch `editor-side-panel`.
+- The IDE's study, `..\qb64rust-ide\docs\studies\01-the-ide.md` §11: twelve questions (2026-12-21): whether
+  its feature list is whole, its nine rules, the layout (mockups in `01-mockups\index.html`), a terminal,
+  the installer before the debugger, tidying each line, Git, which keys are the default, Run and debug as
+  one thing, an Immediate tab, who tries it, and its name. `studies\73`
+  points there.
+- `studies\74` §9: four questions on an MCP server, `qb64rust mcp` (2026-12-21): whether and when to build it,
+  whether it may send the reference's pages from inside the binary (the ruling of 2026-12-01 says "there is no
+  offline help"), `run` in the first step and `screen` in the second, and whether to tell grymmjack.
+- The programs that failed only on GitHub's runners in the first merge there (`merge-on-github` task 6.1):
+  `v40_g7_utf8_in_name`, four of `linux-verification`, the two printer programs of `sandbox`, and
+  `v31_b_images` of `wasm-slice`.
+- The precompiled headers pile up: 26 under `libqb\build\windows-…\internal\c\qbx-pch` (871 MB) since
+  2026-12-17. The design of `qbx-precompiled-header` (D5) adds a limit only then.
 
 The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (`DECISIONS.md`).
 
@@ -37,7 +45,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 - **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
   2026-12-18). All of Q1 to Q38 are ruled. The compile errors of Q12, Q14, Q27, Q29, Q30 and Q38 are built (spec
-  `compiler/editions`, "Forms the next edition leaves out"). Next are the forms to allow: Q16, Q19, Q20, Q22 and Q31.
+  `compiler/editions`, "Forms the next edition leaves out"), and so are the forms it allows of Q16, Q19, Q20, Q22
+  and Q31 ("Forms only the next edition allows"). The rulings left change what programs do or need a design.
   `docs\specification\` holds all 14 chapters, the grammar and the appendixes. An open rule describes what the
   compiler does today. Conformance programs (`studies\67` §8 step 5) wait for the user's word.
 - **Shared records (`REF TYPE`) are built**: the extension `REFTYPES` of the edition `next`, archived OpenSpec
@@ -47,13 +56,12 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   date of an uncached run. The merge after it is the first to use the cache: record its times of
   `verification-whole` and `linux-verification`, and how many programs were not run (task 5.2).
 - **That merge runs on GitHub's runners** (OpenSpec change `merge-on-github`, task 6.1; user, 2026-12-20).
-  Until `merge.yml` is on `main`, `rust.yml` calls it: `gh workflow run rust.yml --ref <branch> -f merge=true
-  -f merge_force=true`. Record the GitHub run's time beside the local 3 h 10 min, and compare its failures with
-  the last local merge. A program that fails only on GitHub is put to the user.
-- **After that merge, check the precompiled header** (archived OpenSpec change `qbx-precompiled-header`, task
-  4.1). The merge is its first run with Linux's g++, macOS's clang and the `--debug` builds of `cli`. Then count
-  the folders under `qbx-pch` in the folders of objects; a limit on them is added only if they pile up (its
-  design D5).
+  The first full run there (2026-12-21) took 1 h 43 min against the local 3 h 10 min, and failed 7 steps on
+  Windows and 1 on Linux that passed in the last local merge. Task 6.1 lists them. `tools`, `ruff` and `cli`
+  are fixed on `merge-github-fixes`; the programs that fail only there wait on the user (above).
+- **The precompiled header on macOS** (archived OpenSpec change `qbx-precompiled-header`, task 4.1). The merge
+  on GitHub built every program with Linux's g++ and the `--debug` builds of `cli`, but has no macOS part, so
+  macOS's clang has not built it yet.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a33d8e464`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's tests**: unit tests where `tests\libqb\coverage.md` shows gaps, then sanitizers and fuzzing, as

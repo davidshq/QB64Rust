@@ -30,11 +30,13 @@ as `n += 1` (chapter [Compound assignment](../chapters/compound-assignment.md)).
 <!-- src: language/compound-assignment "Compound assignment" -->
 
 Where the extension `RETURNVALUE` is on, a list of targets takes the results of a FUNCTION with several results:
-`q, r = DivMod(17, 5)`. The first target is a variable or a record's member; a further one may also be an array
-element or an item of a list or a map. Each is stored from its result, left to right, as an assignment stores it
+`q, r = DivMod(17, 5)`. A target is a variable, an array element, an item of a list or a map, or a record's
+member. Where `CALLPARENS` is off, the first target is a variable or a record's member, since `Show (1), x = 5`
+is then a call; where it is on too, as in the edition `next`, `a(1), r = DivMod(17, 5)` takes the results. Each
+is stored from its result, left to right, as an assignment stores it
 ([Procedures](../chapters/procedures.md#return-and-several-results)). The list is written without `LET`:
 `LET q, r = …` is the error "expected `<name> = <expression>`".
-<!-- src: tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_errors.bas -->
+<!-- src: tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_errors.bas; language/procedures "Taking several results" -->
 
 ## Errors
 

@@ -671,6 +671,31 @@ impl Emitter<'_> {
         }
     }
 
+    /// The stores of the `STATIC` variables' first values (`Program::start_values`, Q16 of the specification), in
+    /// the order they were declared: after the allocations in `maindata.txt`, and after the resets in `clear.txt`.
+    pub(crate) fn start_values(&self) -> String {
+        use qb64rust_ir::ExprKind;
+        let mut out = String::new();
+        for (id, value) in &self.p.start_values {
+            let n = crate::names::var_name(self.p, self.p.var(*id));
+            if let ExprKind::Int(i) = &value.kind {
+                out.push_str(&format!("*{n}={};\n", crate::names::int_const(*i, value.ty)));
+            } else if let ExprKind::Float(t) = &value.kind {
+                let suffix = if value.ty == Ty::F80 { "L" } else { "" };
+                out.push_str(&format!("*{n}=({t}{suffix});\n"));
+            } else if let ExprKind::Str(s) = &value.kind {
+                out.push_str(&format!(
+                    "qbs_set({n},qbs_new_txt_len({},{}));\n",
+                    crate::names::c_string(s),
+                    s.len()
+                ));
+            } else {
+                unreachable!("a start value is a literal (`validate`), not {:?}", value.kind);
+            }
+        }
+        out
+    }
+
     /// `clear.txt`: what `CLEAR` resets in a variable that lives as long as the program. A static array is
     /// cleared, a dynamic one released, as `ERASE` does (`qb64pe.bas` 12749–12756).
     pub(crate) fn clear(&self, v: &Var, n: &str) -> String {

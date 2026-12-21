@@ -314,6 +314,22 @@ constant whose name it is, whatever the suffix, with the constant's own value an
 - **WHEN** `const\const_replace` of the upstream tests is built and run
 - **THEN** its output is the recorded one
 
+### Requirement: A CONST with a type
+In a file where `DIMINIT` is on, a `CONST` item SHALL take a type after its name, `CONST total AS LONG = 3` (Q20 of the
+language specification; user, 2026-12-18). The type SHALL be read as a suffix on the name would be, and the constant
+SHALL be used without one. The type SHALL be a number type or `STRING`. These SHALL be compile errors: a name with a
+suffix and `AS`; `AS` with an enum or any other type, and `AS` before an enum's member, since a constant of an enum
+takes its type from the member; and a whole number that does not fit the type, which a suffix keeps as QB64pe does.
+
+#### Scenario: Typed as a suffix types
+- **WHEN** a file with `$EXTENSIONS:DIMINIT` holds `CONST total AS LONG = 3, small AS INTEGER = 2.5` and prints both
+- **THEN** it prints ` 3  2 `, as `CONST total& = 3, small% = 2.5` (`verification\v93_d1_const_types`, whose twin
+  QB64pe records)
+
+#### Scenario: A value that does not fit
+- **WHEN** such a file holds `CONST c AS INTEGER = 40000`
+- **THEN** the compile fails at the value with an error that it does not fit the `INTEGER` constant
+
 ### Requirement: Colour constants
 `$COLOR:0` and `$COLOR:32` SHALL give a program the constants of QB64pe's `color0.bi` or `color32.bi`, as if the
 file's lines stood above the program's first line, wherever the metacommand stands; both in one program SHALL be a

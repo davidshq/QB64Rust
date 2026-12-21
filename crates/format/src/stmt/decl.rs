@@ -330,7 +330,7 @@ impl Fmt<'_> {
         l
     }
 
-    /// `CONST name = value, ...`.
+    /// `CONST name [AS type] = value, ...`.
     fn constant(&self, n: Node<'_>) -> Lay {
         let mut l = Lay::new();
         for e in self.elems(n) {
@@ -351,6 +351,10 @@ impl Fmt<'_> {
                             }
                             Element::Token(t) => {
                                 item.text(&self.name(t));
+                            }
+                            // `CONST n AS LONG = 3` (language extension `DIMINIT`).
+                            Element::Node(a) if a.kind() == AsClause => {
+                                item.sp().append(&self.as_clause(a));
                             }
                             Element::Node(v) => {
                                 item.append(&self.expr(v));

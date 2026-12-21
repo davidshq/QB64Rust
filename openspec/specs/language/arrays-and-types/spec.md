@@ -987,9 +987,9 @@ left.
 
 ### Requirement: Where a DIM value is refused
 In a file where `DIMINIT` is on, these SHALL be compile errors at the value, each with a message that says
-why: a value on an array item (`DIM a(3) AS LONG = 0`); a value on an item with no `AS` clause and no type
-suffix (`DIM n = 5`), whose message says to write its type; and a value in a `STATIC`, `REDIM`, `COMMON` or
-`SHARED` statement.
+why: a value on an array item (`DIM a(3) AS LONG = 0`, and in a `STATIC` too); a value on an item with no `AS`
+clause and no type suffix (`DIM n = 5`), whose message says to write its type; and a value in a `REDIM`, `COMMON`
+or `SHARED` statement. A `STATIC` scalar takes a value (requirement "A STATIC item with a value").
 
 #### Scenario: An array
 - **WHEN** a file with `$EXTENSIONS:DIMINIT` holds `DIM a(3) AS LONG = 0`
@@ -999,9 +999,32 @@ suffix (`DIM n = 5`), whose message says to write its type; and a value in a `ST
 - **WHEN** such a file holds `DIM n = 5`
 - **THEN** the compile fails at the value with an error that says to write the type of `n`
 
-#### Scenario: STATIC
-- **WHEN** such a file holds a SUB with `STATIC calls AS LONG = 0`
-- **THEN** the compile fails at the value with an error that names `STATIC`
+#### Scenario: A STATIC array
+- **WHEN** such a file holds a SUB with `STATIC calls(2) AS LONG = 0`
+- **THEN** the compile fails at the value with an error that says an array cannot be given a value in its `STATIC`
+
+### Requirement: A STATIC item with a value
+In a file where `DIMINIT` is on, a scalar item of `STATIC` SHALL take a value, `STATIC calls AS LONG = 10` (Q16 of the
+language specification; user, 2026-12-18). The value SHALL be a constant expression, read as a `CONST`'s value is,
+and SHALL be stored once when the program starts, after the variable is made, and again by `CLEAR`. Running the
+`STATIC` line SHALL store nothing. The variable SHALL be a number, a string, a `STRING * n` (filled with spaces as
+an assignment fills it) or an enum, which takes one of its members; a variable of any other type with a value SHALL
+be a compile error. A whole number that does not fit the variable's type SHALL be a compile error, and a fraction
+SHALL be rounded half to even into a whole number type. A value that is no constant, such as a variable, SHALL be the
+error of such a value in a `CONST`.
+
+#### Scenario: Counting calls
+- **WHEN** a file with `$EXTENSIONS:DIMINIT` holds a SUB with `STATIC calls AS LONG = 10` and `calls = calls + 1:
+  PRINT calls`, called three times, then `CLEAR`, then called once more
+- **THEN** it prints 11, 12, 13 and 11 (`verification\v93_c1_static_values`, whose twin QB64pe records)
+
+#### Scenario: A value that does not fit
+- **WHEN** such a file holds `STATIC s AS INTEGER = 40000`
+- **THEN** the compile fails at the value with an error that it does not fit the `INTEGER` variable
+
+#### Scenario: A variable as the value
+- **WHEN** such a file holds `STATIC s AS LONG = v`, with `v` a variable
+- **THEN** the compile fails at `v` with an error that it is a variable, not a constant
 
 ### Requirement: Member arrays
 A `TYPE` member SHALL be declarable as an array with constant bounds, as `name(bounds) AS type` or in an

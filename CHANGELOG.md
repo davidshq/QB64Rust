@@ -4,6 +4,20 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## Unreleased
+
+- **`STATIC` takes a first value**, behind `DIMINIT`: `STATIC calls AS LONG = 0`. The value is a constant, stored
+  once when the program starts and again by `CLEAR`. A whole number that does not fit the type is an error.
+- **`CONST` takes a type**, behind `DIMINIT`: `CONST n AS LONG = 3`, read as `CONST n& = 3`.
+- **An enum's value in an interpolated string writes its member's name**, as `PRINT` does: `$"{h}"` gives `Blue`.
+- **An element or an item may be the first of several targets**: `a(1), r = DivMod(17, 5)`. This needs
+  `RETURNVALUE` and `CALLPARENS`, since without `CALLPARENS` the line is a call of `a`.
+- **In the edition `next`, a parameter's `TYPE` may be defined below its procedure**, and a `CONST` may use
+  `_ANDALSO`, `_ORELSE` and `_NEGATE`.
+- **Two forms QB64pe accepts now compile**: `END SUB` closing a FUNCTION or `END FUNCTION` closing a SUB, and a
+  `DECLARE SUB` or `DECLARE FUNCTION` line whose parameters QB64pe never reads, such as QuickBASIC's `SEG`. The
+  edition `next` refuses the mismatched `END`.
+
 ## 0.9.0
 
 - **Shared records**, behind the new extension `REFTYPES`. `REF TYPE City … END TYPE` defines a record that is

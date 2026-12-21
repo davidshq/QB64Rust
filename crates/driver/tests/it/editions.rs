@@ -365,6 +365,13 @@ fn next_leaves_older_forms_out() {
             ],
         ),
         (
+            "Show()\nPRINT F\nSUB Show\nEND FUNCTION\nFUNCTION F&\n    F = 1\nEND SUB\n",
+            &[
+                "4:1: error: `END FUNCTION` closes a SUB: write `END SUB`",
+                "7:1: error: `END SUB` closes a FUNCTION: write `END FUNCTION`",
+            ],
+        ),
+        (
             "Show()\nPRINT Show\nSUB Show\nEND SUB\nFUNCTION Show&\n    Show = 1\nEND FUNCTION\n",
             &["5:10: error: `Show&` is the name of the SUB on line 3 already: a SUB and a FUNCTION cannot share one"],
         ),
@@ -403,6 +410,89 @@ fn next_leaves_older_forms_out() {
     );
     let (code, out) = check(d.path(), &["--edition", "next"]);
     assert_eq!(code, Some(0), "{out}");
+}
+
+/// The forms that `next` allows and QB64pe refuses (spec `compiler/editions`, "Forms only the next edition allows";
+/// Q16, Q19, Q20, Q22 and Q31 of the specification; user, 2026-12-18): each program compiles in `next`, and in the
+/// edition `qb64pe` gives the error shown. What they store is in `verification\v93_c1`, `v93_d1`, `v95_d1` and
+/// `v96_f1`.
+#[test]
+fn next_allows_more_forms() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("p.bas");
+    let cases: &[(&str, &str)] = &[
+        // Q31: a parameter's `TYPE` below its procedure.
+        (
+            "Show()\nSUB Show\n    DIM q AS Pt\n    Place(q)\nEND SUB\nSUB Place (q AS Pt)\nEND SUB\nTYPE Pt\n    x AS LONG\nEND TYPE\n",
+            "6:12: error: the `TYPE PT` of a parameter must be defined above its SUB or FUNCTION",
+        ),
+        // Q20: `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST`, and a type after the name.
+        (
+            "CONST a = 1 _ANDALSO 2, b = 0 _ORELSE 0\nPRINT a; b\n",
+            "1:13: error: not supported yet: `_ANDALSO` and `_ORELSE` in a `CONST`",
+        ),
+        (
+            "CONST c = _NEGATE 0\nPRINT c\n",
+            "1:11: error: not supported yet: operator `_NEGATE` in a `CONST`",
+        ),
+        (
+            "CONST n AS LONG = 3\nPRINT n\n",
+            "1:9: error: not supported yet: word `AS` (expected `=`)",
+        ),
+        // Q16: `STATIC` with a value.
+        (
+            "Count()\nSUB Count\n    STATIC n AS LONG = 5\n    PRINT n\nEND SUB\n",
+            "3:22: error: not supported yet: operator `=`",
+        ),
+        // Q19: an enum's value in braces.
+        (
+            "ENUM Hue\n    Red\nEND ENUM\nDIM h AS Hue\nPRINT $\"{h}\"\n",
+            "1:1: error",
+        ),
+        // Q22: an element and an item as the first target.
+        (
+            "DIM a(2) AS LONG, r AS LONG\na(1), r = Two()\nPRINT a(1); r\n\
+             FUNCTION Two RETURNS (x AS LONG, y AS LONG)\n    RETURN 1, 2\nEND FUNCTION\n",
+            "2:1: error",
+        ),
+    ];
+    for (program, qb64pe_error) in cases {
+        write(&p, program);
+        let (code, out) = check(d.path(), &["--edition", "next"]);
+        assert_eq!(code, Some(0), "{program}{out}");
+        let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+        assert_eq!(code, Some(1), "{program}{out}");
+        assert!(
+            out.contains(&format!("p.bas:{qb64pe_error}")),
+            "{qb64pe_error}\n{program}{out}"
+        );
+    }
+    // The errors of the new forms in `next`, all of them and no others.
+    write(
+        &p,
+        "ENUM Hue\n    Red\nEND ENUM\nCONST a& AS LONG = 1\nCONST b AS Hue = Hue.Red\nCONST c AS INTEGER = 40000\n\
+         CONST d AS LONG = Hue.Red\nGo()\nSUB Go\n    DIM v AS LONG\n    STATIC s1 AS LONG = v\n\
+         \x20   STATIC s2 AS INTEGER = 40000\n    STATIC s3(2) AS LONG = 0\n    STATIC s4 AS Pt = 0\n\
+         \x20   STATIC s5 AS Hue = 0\n    STATIC s6 AS LONG = 1\n    STATIC s6 AS LONG = 2\n    PRINT v; s6\nEND SUB\n\
+         TYPE Pt\n    x AS LONG\nEND TYPE\n",
+    );
+    let (_, out) = check(d.path(), &["--edition", "next"]);
+    let errors = [
+        "4:10: error: `a&` has a type suffix, so it takes no `AS`",
+        "5:9: error: a constant of an enum takes its type from the member: leave out `AS`",
+        "6:22: error: the value does not fit the `INTEGER` constant",
+        "7:9: error: a constant of an enum takes no `AS`: `CONST name = Hue.Red`",
+        "11:25: error: `v` is a variable, not a constant",
+        "12:28: error: the value does not fit the `INTEGER` variable",
+        "13:26: error: the array `s3` cannot be given a value in its `STATIC`: assign its elements below",
+        "14:23: error: a `STATIC` variable of the type `PT` takes no value: assign it in the procedure",
+        "15:24: error: the first value of a `STATIC` enum variable is one of its members",
+        "17:12: error: name already in use: `s6`",
+    ];
+    for e in errors {
+        assert!(out.contains(&format!("p.bas:{e}\n")), "{e}\n{out}");
+    }
+    assert_eq!(out.matches(": error: ").count(), errors.len(), "{out}");
 }
 
 /// `cities.Clear: armies.Clear` is a label and a statement, so the first list is not cleared. The error in `next`, and

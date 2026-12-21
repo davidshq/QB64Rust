@@ -9,8 +9,7 @@ A procedure is a piece of a program with a name, variables of its own and parame
 
 <!-- grammar: Procedure ProcedureHeader Parameter ParameterName ParameterRest ModeAsName parameter_name array_mark Results Result -->
 ```ebnf
-Procedure          = "SUB" ProcedureHeader Separator Body "END" "SUB"
-                   | "FUNCTION" ProcedureHeader Separator Body "END" "FUNCTION" .
+Procedure          = ( "SUB" | "FUNCTION" ) ProcedureHeader Separator Body "END" ( "SUB" | "FUNCTION" ) .
 ProcedureHeader    = DeclaredName [ "(" [ Parameter { "," Parameter } ] ")" ] [ "STATIC" | Results ] .
 Parameter          = [ "BYREF" ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
 ParameterName      = parameter_name ParameterRest .
@@ -64,6 +63,9 @@ END FUNCTION
 - `proc.def.7` A procedure may call itself. Each call has its own parameters and variables.
   <!-- src: language/procedures "Procedure scopes" -->
   <!-- test: tests\corpus\slice\s09_functions -->
+- `proc.def.9` A SUB ends at `END SUB` and a FUNCTION at `END FUNCTION`. The `END` of the other kind is an error.
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
 
 ### Not fixed
 
@@ -84,10 +86,10 @@ END FUNCTION
   the one that the procedure uses it with, and that of every array passed to it.
   <!-- src: language/procedures "Array parameters" -->
   <!-- test: tests\frontend\array_params_errors; tests\frontend\array_params_parens_errors; tests\corpus\slice\s57_array_params -->
-- `proc.param.3` (open: Q31) The `TYPE` block of a record that a parameter has stands above the procedure in the file.
-  <!-- open: Q31 -->
-  <!-- src: language/procedures "User-type parameters" -->
-  <!-- test: tests\frontend\param_type_order_errors -->
+- `proc.param.3` The `TYPE` block of a record that a parameter has may stand anywhere in the file, below the procedure
+  too.
+  <!-- src: compiler/editions "Forms only the next edition allows" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
 - `proc.param.4` A parameter `STRING * n` is a `STRING` parameter. Its value is neither cut nor filled up.
   <!-- src: language/procedures "Procedure definitions" -->
   <!-- test: verification\v21_c_fixed_args; tests\frontend\fixed_param -->
@@ -256,12 +258,10 @@ END FUNCTION
 
 ### Syntax
 
-<!-- grammar: DeclareStatement DeclaredParameter DeclareLibrary LibraryProcedure LibraryParameter DefFn fn_name -->
+<!-- grammar: DeclareStatement option_token DeclareLibrary LibraryProcedure LibraryParameter DefFn fn_name -->
 ```ebnf
-DeclareStatement   = "DECLARE" ( "SUB" | "FUNCTION" ) name [ "CDECL" ] [ "ALIAS" [ string | name ] ]
-                     [ "(" [ DeclaredParameter { "," [ "AS" Type ] DeclaredParameter } [ "," [ "AS" Type ] ] ] ")" ]
-                     [ "STATIC" | Results ] .
-DeclaredParameter  = [ "BYVAL" | "BYREF" ] ParameterName | ( "BYVAL" | "BYREF" ) ModeAsName .
+DeclareStatement   = "DECLARE" ( "SUB" | "FUNCTION" ) { option_token } .
+option_token     = <any token but a line end, : or ELSE> .
 DeclareLibrary     = "DECLARE" [ "CUSTOMTYPE" | "DYNAMIC" | "STATIC" ] "LIBRARY" [ string { "," string } ]
                      BlockSeparator { [ LibraryProcedure ] BlockSeparator } "END" "DECLARE" .
 LibraryProcedure   = ( "SUB" | "FUNCTION" ) name [ "ALIAS" ( string | name ) ]

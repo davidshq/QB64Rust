@@ -136,12 +136,18 @@ function note(text) {
   process.stderr.write(`browser.mjs: ${text}\n`);
   if (logFile) appendFileSync(logFile, `${new Date().toISOString()} ${pageName}: ${text}\n`);
 }
+// An error on one line, with its call and file: a test runner shows only the first line of a differing output, and
+// on 2026-12-20 and 2026-12-21 that line said only "EBUSY: resource busy or locked".
+function oneLine(e) {
+  const where = e && (e.syscall || e.path) ? ` (${[e.syscall, e.path].filter(Boolean).join(" ")})` : "";
+  return `${String((e && e.stack) || e).split("\n").map((s) => s.trim()).join(" | ")}${where}`;
+}
 process.on("unhandledRejection", (e) => {
-  note(`unhandled: ${(e && e.stack) || e}`);
+  note(`unhandled: ${oneLine(e)}`);
   process.exit(1);
 });
 process.on("uncaughtException", (e) => {
-  note(`uncaught: ${(e && e.stack) || e}`);
+  note(`uncaught: ${oneLine(e)}`);
   process.exit(1);
 });
 

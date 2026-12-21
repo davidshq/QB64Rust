@@ -51,15 +51,28 @@ impl Checker<'_> {
     }
 
     /// The text of the value in one pair of braces (spec `language/string-interpolation`, "The text of a value in
-    /// an interpolated string"): a string as it is, a number through `_TOSTR$`, any other type an error at it. A
-    /// record, a whole array, a list, a map and an enum's value get the errors of a value of that kind.
+    /// an interpolated string"): a string as it is, a number through `_TOSTR$`, an enum's value as `PRINT` writes
+    /// it, its member's name or `Hue(99)` (Q19 of the specification), any other type an error at it. A record, a
+    /// whole array, a list and a map get the errors of a value of that kind.
     ///
     /// A string other than a literal is copied where it stands ([`ConvKind::Copy`]): a later pair of braces that
     /// changes the variable does not change the text already taken (`$"{s$}{Change$()}"`), and `$"{s$}"` is a
     /// value, never the variable `s$` passed by reference.
     fn interp_value(&mut self, node: ast::Expr) -> R<Expr> {
         let at = node.node().span();
-        let e = self.expr_as(node, Use::Value)?;
+        let e = self.expr_as(node, Use::Enum)?;
+        if let Ty::Enum(id) = e.qb {
+            return Ok(Expr {
+                span: e.span,
+                ty: Ty::Str,
+                qb: Ty::Str,
+                kind: ExprKind::EnumLookup {
+                    id,
+                    op: crate::EnumOp::Text,
+                    arg: Box::new(Expr { qb: Ty::I32, ..e }),
+                },
+            });
+        }
         if e.qb.is_string() {
             if matches!(e.kind, ExprKind::Str(_)) {
                 return Ok(e);

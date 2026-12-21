@@ -56,8 +56,8 @@ DIM a%, b AS LONG
   before it.
   <!-- src: language/arrays-and-types "A DIM item with a value"; language/arrays-and-types "When and in which order DIM values are assigned" -->
   <!-- test: verification\v93_a1_dim_values; tests\frontend\diminit_values_check -->
-- `decl.var.6` (open: Q16) An array takes no value in its `DIM`, and neither does an item of `REDIM`, `STATIC`, `SHARED` or `COMMON`.
-  <!-- open: Q16 -->
+- `decl.var.6` An array takes no value in its `DIM` or `STATIC`, and neither does an item of `REDIM`, `SHARED` or
+  `COMMON`. A `STATIC` value is in 5.3.
   <!-- src: language/arrays-and-types "Where a DIM value is refused" -->
   <!-- test: tests\frontend\diminit_value_errors -->
 - `decl.var.7` (open: Q13) A `DIM` without a value declares when compiling, and does nothing when it runs: in a loop, the variable
@@ -156,6 +156,12 @@ END SUB
 - `decl.scope.7` A procedure may declare a variable with the name of a shared one. The name is then its own variable.
   <!-- src: language/procedures "Procedure scopes" -->
   <!-- test: tests\frontend\proc_dim_shadow -->
+- `decl.scope.8` `STATIC name AS type = value` gives the variable a first value in place of its type's. The value is a
+  constant expression (chapter 8), stored once when the program starts, and again by `CLEAR`; running the `STATIC`
+  line stores nothing. The variable is a number, a string or an enum; an enum takes one of its members. A whole
+  number that does not fit the type is an error.
+  <!-- src: language/arrays-and-types "A STATIC item with a value" -->
+  <!-- test: verification\v93_c1_static_values; verification\v95_d1_interp_enum; crates\driver\tests\it\editions.rs -->
 
 ### Remarks
 
@@ -197,9 +203,10 @@ option_token     = <any token but a line end, : or ELSE> .
 
 ### Syntax
 
-<!-- grammar: ConstStatement -->
+<!-- grammar: ConstStatement ConstItem -->
 ```ebnf
-ConstStatement   = "CONST" name "=" ConstExpression { "," name "=" ConstExpression } .
+ConstStatement   = "CONST" ConstItem { "," ConstItem } .
+ConstItem        = name [ "AS" Type ] "=" ConstExpression .
 ```
 <!-- end grammar -->
 
@@ -219,6 +226,11 @@ ConstStatement   = "CONST" name "=" ConstExpression { "," name "=" ConstExpressi
 - `decl.const.4` A second `CONST` of a name in one body is an error, unless it gives the same value.
   <!-- src: language/constants "CONST visibility" -->
   <!-- test: verification\v17_e_const_redefine; verification\v17_e_const_redefine_same -->
+- `decl.const.5` `CONST name AS type = value` gives the constant the type, as a suffix on its name would. The type is a
+  number type or `STRING`, and the name then has no suffix. A whole number that does not fit the type is an error. A
+  constant of an enum takes its type from the member, and no `AS`.
+  <!-- src: language/constants "A CONST with a type" -->
+  <!-- test: verification\v93_d1_const_types; crates\driver\tests\it\editions.rs -->
 
 ### Remarks
 

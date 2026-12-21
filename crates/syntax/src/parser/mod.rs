@@ -895,13 +895,12 @@ impl<'a> Parser<'a, '_> {
     }
 
     /// Where `RETURNVALUE` is on, the statement takes several results: it begins with a name that is no reserved
-    /// word and no built-in statement's, directly followed by a comma, and has an `=` outside parentheses (design
-    /// 6 of `return-value`). A call of a SUB cannot begin so, since its first argument is never left out.
+    /// word and no built-in statement's, followed by a comma (where `CALLPARENS` is on, after its indexes, items and
+    /// members), and has an `=` outside parentheses (design 6 of `return-value`). A call of a SUB cannot begin so,
+    /// since its first argument is never left out, and where `CALLPARENS` is on its parentheses end the statement.
     fn multi_assign_ahead(&self) -> bool {
-        if !(self.extensions.is_on(qb64rust_base::extensions::Feature::ReturnValue)
-            && self.at(Ident)
-            && self.nth(1) == Some(Comma))
-        {
+        use qb64rust_base::extensions::Feature;
+        if !(self.extensions.is_on(Feature::ReturnValue) && self.at(Ident)) {
             return false;
         }
         let text = self.nth_text(0);
@@ -910,8 +909,26 @@ impl<'a> Parser<'a, '_> {
         {
             return false;
         }
+        // The first target is a name, and where `CALLPARENS` is on also an element, an item or a member of one,
+        // `a(1), x = F` (Q22 of the specification). Without `CALLPARENS`, `Show (1), x = 5` is a call.
+        let mut n = 1;
+        if self.extensions.is_on(Feature::CallParens) {
+            loop {
+                match self.nth(n) {
+                    Some(LParen | LBracket) => match self.skip_parens(n) {
+                        Some(after) => n = after,
+                        None => return false,
+                    },
+                    Some(Dot) if self.nth(n + 1) == Some(Ident) => n += 2,
+                    _ => break,
+                }
+            }
+        }
+        if self.nth(n) != Some(Comma) {
+            return false;
+        }
         let mut depth = 0i32;
-        let mut n = 2;
+        n += 1;
         while !self.ends_at(n) {
             match self.nth(n) {
                 Some(LParen | LBracket) => depth += 1,

@@ -15,6 +15,7 @@ every .bas file and holds the result to tests/community/pass.list.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 import os
 import re
@@ -58,7 +59,7 @@ class ToolError(Exception):
 @dataclass
 class Repo:
     """A repository of the manifest: its name, URL, pinned commit and license, its submodules' URLs
-    and commits, and the repository its includes are read from."""
+    and commits, the repository its includes are read from, and the files `check` leaves out."""
 
     name: str
     url: str
@@ -66,6 +67,14 @@ class Repo:
     license: str = ""
     submodules: dict[str, tuple[str, str]] = field(default_factory=dict)
     include_root: str = ""
+    # Pattern -> why: files written for another compiler or dialect, which `check` does not compile.
+    exclude: dict[str, str] = field(default_factory=dict)
+
+    def excluded_by(self, rel: str) -> str | None:
+        """The first `exclude` pattern that matches the program's path in the clone, or None. Case does not
+        count, and `*` also matches `/`."""
+        low = rel.lower()
+        return next((p for p in self.exclude if fnmatch.fnmatchcase(low, p.lower())), None)
 
 
 def safe_relative(path: str) -> bool:
@@ -103,6 +112,14 @@ def load_manifest(path: Path = MANIFEST) -> list[Repo]:
                     f"manifest: {name}: submodule {sub_path} needs a url and a full commit"
                 )
             subs[sub_path] = (sub["url"], sub["commit"])
+        exclude = entry.get("exclude", {})
+        if not isinstance(exclude, dict):
+            raise ToolError(f"manifest: {name}: exclude is a table of pattern = reason")
+        for pattern, why in exclude.items():
+            if not safe_relative(pattern) or not isinstance(why, str) or not why.strip():
+                raise ToolError(
+                    f"manifest: {name}: exclude {pattern!r} needs a path inside the clone and a reason"
+                )
         repos.append(
             Repo(
                 name,
@@ -111,6 +128,7 @@ def load_manifest(path: Path = MANIFEST) -> list[Repo]:
                 entry.get("license", ""),
                 subs,
                 entry.get("include_root", ""),
+                dict(exclude),
             )
         )
     for r in repos:
@@ -465,7 +483,15 @@ def run_checks(
     for r in repos:
         progs, skip = list_programs(root / r.name)
         skipped += skip
-        work += [(r, p) for p in progs]
+        left_out: dict[str, int] = dict.fromkeys(r.exclude, 0)
+        for p in progs:
+            pattern = r.excluded_by(p)
+            if pattern is None:
+                work.append((r, p))
+            else:
+                left_out[pattern] += 1
+        for pattern, n in left_out.items():
+            print(f"left out {n} programs of {r.name} matching {pattern!r}: {r.exclude[pattern]}")
     if skipped:
         print(f"left out {skipped} programs whose names hold control characters")
     results: list[dict | None] = [None] * len(work)

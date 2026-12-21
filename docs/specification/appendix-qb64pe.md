@@ -11,8 +11,11 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 2 | Interpolated strings, `+=`, `-=` and `*=` | `source.token.4`, `assign.op.1` |
 | 3 | `$EXTENSIONS` and `$STRINGS` lines. QB64Rust takes them in a `qb64pe` project too, QB64pe does not | `meta.set.3`, `meta.set.4` |
 | 4 | Enums, lists, maps and shared records | `type.comp.2`, `type.comp.3`, `type.comp.7` |
-| 5 | A value in a `DIM` | `decl.var.5` |
-| 9 | Several targets of one call | `assign.many.1` |
+| 5 | A value in a `DIM`, a first value in a `STATIC`, and a type after a constant's name | `decl.var.5`, `decl.scope.8`, `decl.const.5` |
+| 6 | An enum's value in an interpolated string | `conv.text.2` |
+| 8 | `_ANDALSO`, `_ORELSE` and `_NEGATE` in a constant expression | `const.form.3` |
+| 9 | Several targets of one call, the first of them an element or an item too | `assign.many.1`, `assign.many.3` |
+| 11 | A parameter whose `TYPE` stands below the procedure | `proc.param.3` |
 | 10 | `FOR EACH`, and a counter that its `FOR` declares | `flow.each.1`, `flow.for.8` |
 | 11 | `BYREF`, `RETURNS`, `RETURN` with a value, several results | `proc.copy.2`, `proc.def.4`, `proc.result.1` |
 | 13 | Modules | `module.file.1` |
@@ -40,6 +43,7 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 10 | A `GOTO` or a `RESUME label` into a block, and an `ON ERROR GOTO` or a `RUN` to a label in one | An error | `flow.jump.4` |
 | 11 | `DECLARE SUB` and `DECLARE FUNCTION` | Errors. Nothing needs them | `proc.decl.1` |
 | 11 | A SUB and a FUNCTION of one name | An error | `proc.def.3` |
+| 11 | `END SUB` closing a FUNCTION, `END FUNCTION` closing a SUB | An error | `proc.def.9` |
 | 14 | `ON TIMER(1) Tick 3` | An error. The argument stands in parentheses | `error.event.1` |
 | 10 | `GOSUB`, `ON n GOSUB`, and `RETURN` to go back from one | Errors. A SUB takes their place | `flow.jump.6` |
 | 10 | `RUN` in a procedure | An error | `flow.end.3` |

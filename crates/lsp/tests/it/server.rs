@@ -1020,6 +1020,13 @@ fn help_page_of_the_word_at_the_cursor() {
     );
     assert_eq!(page(&mut c, 0, 0), Value::Null, "a variable");
     assert_eq!(page(&mut c, 2, 3), Value::Null, "in a comment");
+    // Asked at once after an edit, before the parse that follows it: the word there now.
+    c.change(&u, 2, "x$ = LEFT$(\"ab\", 1)\r\nCLS\r\n");
+    assert_eq!(
+        page(&mut c, 1, 1),
+        json!({ "url": format!("{site}cls/") }),
+        "right after an edit"
+    );
     c.shutdown().unwrap();
 }
 

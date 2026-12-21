@@ -292,6 +292,12 @@ fn const_item(p: &mut Parser) -> bool {
     }
     p.start_node(ConstItem);
     p.bump();
+    // `CONST n AS LONG = 3` where `DIMINIT` is on (Q20 of the specification): the constant's type, which `sema`
+    // reads as it reads a suffix.
+    if p.at_word("AS") && p.extensions.is_on(qb64rust_base::extensions::Feature::DimInit) && !as_clause(p) {
+        p.finish_node();
+        return false;
+    }
     let ok = p.expect(Eq, "`=`") && expr(p);
     p.finish_node();
     ok

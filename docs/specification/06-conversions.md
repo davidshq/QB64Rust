@@ -138,10 +138,10 @@ PRINT $"{n} of {n * 2}"     ' 5 of 10
   its braces. A `STRING` value stands as it is. A number stands as `_TOSTR$` writes it, with no blank before it.
   <!-- src: language/string-interpolation "An interpolated string"; language/string-interpolation "The text of a value in an interpolated string" -->
   <!-- test: verification\v95_a1_interp_values -->
-- `conv.text.2` (open: Q19) A value of any other type in braces is an error: an enum, a record, a list, a map.
-  <!-- open: Q19 -->
+- `conv.text.2` An enum's value stands as `PRINT` writes it: its member's name. A value of any other type in braces is
+  an error: a record, a list, a map.
   <!-- src: language/string-interpolation "The text of a value in an interpolated string" -->
-  <!-- test: tests\frontend\interpolation_errors -->
+  <!-- test: verification\v95_d1_interp_enum; tests\frontend\interpolation_errors -->
 - `conv.text.3` The expressions are evaluated from left to right, and each value's text is taken before the next
   expression is evaluated.
   <!-- src: language/string-interpolation "An interpolated string is a value" -->

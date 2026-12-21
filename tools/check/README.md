@@ -47,6 +47,15 @@ says so in one line. Its results stand by the files' contents, as always, so nob
 tree while it runs: a step could then pass on files other than those its record names. `merge` refuses the switch,
 since a merge's results are to describe the merge commit.
 
+**`--keep-build`** runs on the last build that passed when the compiler's sources changed since, so that a check of
+something else does not wait on unfinished work in `crates\` (user, 2026-12-21). An example is a community
+manifest change while another session's code does not compile. The steps that need the build run, but their
+results are not recorded, since they tested that build and not the tree. The plan's `kept` line names the build's
+date and the files changed since. A passing build records the SHA-256 of `target\release\qb64rust.exe`, and a
+failed build keeps that pass in its record. The switch keeps only a binary with that hash: it refuses when there
+is no such pass or the binary was built since by something else. `full`, `merge`, `--force` and `check build`
+refuse it.
+
 **After a fix to a failed `just merge`**, check out the fix's commit in the worktree and run `just merge` again: a
 step that passed in an earlier merge with the same fingerprint stands (only a merge's pass does), so only what the
 fix reaches runs. `just merge --force` runs every step (OpenSpec change `check-rejudge`, design D3; user,

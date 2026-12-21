@@ -129,11 +129,10 @@ q, r = DivMod(17, 5)        ' 3 and 2
 - `assign.many.2` The call is made first. Then each target is evaluated and stored, from left to right.
   <!-- src: language/procedures "Taking several results" -->
   <!-- test: verification\v96_c1_results_items_errors; verification\v96_b1_several_results -->
-- `assign.many.3` (open: Q22) The first target is a variable or a member of a record in a variable. A later one may also be an element
-  of an array or an item of a list or a map. An element or an item as the first target is an error.
-  <!-- open: Q22 -->
+- `assign.many.3` Each target, the first one too, is a variable, an element of an array, an item of a list or a map,
+  or a member of a record in any of them.
   <!-- src: language/procedures "Taking several results" -->
-  <!-- test: tests\frontend\returnvalue_errors; verification\v96_c1_results_items_errors -->
+  <!-- test: verification\v96_f1_first_target; verification\v96_c1_results_items_errors -->
 
 ## 9.5 The program's data
 

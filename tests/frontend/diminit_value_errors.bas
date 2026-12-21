@@ -1,7 +1,8 @@
 ' TEST: check-fail
 ' Spec language/arrays-and-types, "Where a DIM value is refused" (OpenSpec change declare-with-value): a value on
-' an array, on a name with no type written, in COMMON, in REDIM, in STATIC and in SHARED; and a value of the
-' wrong kind, refused as the assignment would refuse it.
+' an array, also in STATIC, on a name with no type written, in COMMON, in REDIM and in SHARED; and a value of the
+' wrong kind, refused as the assignment would refuse it. A STATIC scalar takes a value (Q16 of the language
+' specification): verification\v93_c1_static_values.
 $EXTENSIONS:DIMINIT
 DIM a(3) AS LONG = 0
 DIM n = 5
@@ -11,7 +12,7 @@ DIM k AS LONG = "text"
 DIM SHARED g AS LONG
 
 SUB Count
-    STATIC calls AS LONG = 0
+    STATIC calls(2) AS LONG = 0
 END SUB
 
 SUB Uses

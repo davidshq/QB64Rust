@@ -269,11 +269,15 @@ impl Checker<'_> {
     /// at the top level, in the procedure's own body or in a procedure below, for a scalar and an array parameter,
     /// called or not (`verification\v48_x12`, `x25`, `v49_x60`–`x65`); a `DECLARE` line changes nothing (`x64`).
     /// A type of an imported module is defined before the module that imports it is read (spec
-    /// `language/modules`, "A parameter or result of an imported module's type").
+    /// `language/modules`, "A parameter or result of an imported module's type"). The edition `next` lifts the rule
+    /// (Q31 of the specification; spec `compiler/editions`, "Forms only the next edition allows").
     fn type_above(&mut self, above: Option<usize>, ty: Ty, span: Span) -> R<()> {
         let (Some(above), Ty::User(t)) = (above, ty) else {
             return Ok(());
         };
+        if self.settings.next_forms {
+            return Ok(());
+        }
         let here = self.namespaces.current();
         if self.type_order.get(&t).is_some_and(|&(ns, k)| ns == here && k >= above) {
             let msg = format!(

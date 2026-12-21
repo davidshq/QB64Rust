@@ -246,6 +246,7 @@ fn check_once(
     // `m2-console-screenhide`).
     c.settings.explicit = has(b"_EXPLICIT") || program.flags.explicit();
     c.settings.no_old_forms = program.no_old_forms;
+    c.settings.next_forms = program.next_forms;
     // Measured likewise for arrays (`verification\v24_x256`, `x257`): either option, above or below the use.
     c.settings.explicit_array = c.settings.explicit || has(b"_EXPLICITARRAY") || program.flags.explicit_array();
     // The main file's statements, and the same with every include statement followed by what it includes (pass 1
@@ -462,6 +463,7 @@ fn declare_names_in<'a>(c: &mut Checker<'a>, top: &[Node<'a>], statements: &[Nod
         let header = def.header().unwrap();
         c.at.defaults = c.defaults_at(def);
         let id = if skips.usable(header.node()) {
+            c.end_of_other_kind(def);
             c.stmt.stmt_error = false;
             let id = match c.hidden_names(header.node()) {
                 Ok(()) => c.declare_proc(header),
@@ -1071,6 +1073,9 @@ struct Settings {
     explicit_array: bool,
     /// The older forms that the edition `next` leaves out are errors ([`Checker::old_form`]).
     no_old_forms: bool,
+    /// The forms only the edition `next` allows: a parameter's `TYPE` below its procedure, and `_ANDALSO`, `_ORELSE`
+    /// and `_NEGATE` in a `CONST`.
+    next_forms: bool,
     /// Integer constant folding is on (off for tests only, [`check_with`]).
     fold: bool,
     /// The fixes the program is built with (spec `compiler/fixes`).
@@ -1096,6 +1101,7 @@ impl Settings {
             explicit: false,
             explicit_array: false,
             no_old_forms: false,
+            next_forms: false,
             fold,
             fixes,
         }
@@ -1360,6 +1366,25 @@ impl Checker<'_> {
     fn old_form(&mut self, span: Span, msg: &str) {
         if self.no_old_forms(span) {
             let _ = self.error(span, format!("{msg} (the edition `next`)"));
+        }
+    }
+
+    /// `END SUB` closing a FUNCTION, or `END FUNCTION` closing a SUB: accepted as by the old compiler (measured
+    /// 2026-12-21), an older form that the edition `next` leaves out.
+    fn end_of_other_kind(&mut self, def: ast::ProcDef) {
+        let (Some(opened), Some(end)) = (def.header().and_then(|h| h.keyword()), def.end()) else {
+            return;
+        };
+        let Some(closed) = end.keyword() else {
+            return;
+        };
+        let (opened, closed) = (
+            self.word(opened).to_ascii_uppercase(),
+            self.word(closed).to_ascii_uppercase(),
+        );
+        if opened != closed {
+            let msg = format!("`END {closed}` closes a {opened}: write `END {opened}`");
+            self.old_form(end.node().span(), &msg);
         }
     }
 

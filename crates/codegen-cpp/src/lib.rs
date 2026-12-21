@@ -255,7 +255,7 @@ fn emit_all(
     set("dyninfo.txt", dyninfo);
     // The libraries' headers and prototypes first: a program procedure's prototype names no type of theirs.
     set("regsf.txt", e.library_prototypes() + &e.prototypes());
-    set("clear.txt", e.per_program_var(|v, n| e.clear(v, n)));
+    set("clear.txt", e.per_program_var(|v, n| e.clear(v, n)) + &e.start_values());
     set(
         "mainfree.txt",
         e.per_program_var(|v, n| {
@@ -335,6 +335,7 @@ fn emit_all(
     // fragment; taken after everything above, which may make one.
     maindata.push_str(&e.with_slots(allocs));
     maindata.push_str(&added);
+    maindata.push_str(&e.start_values());
     maindata.push_str(&temps);
     for d in std::mem::take(&mut e.pass_decls) {
         maindata.push_str(&d);

@@ -69,6 +69,10 @@ as `EXIT SUB` does. It may stand in a loop or a single-line `IF`. A `GOSUB` in t
 A line that is a SUB's name and a colon is a call of the SUB, unless a jump of the program names the word.
 <!-- src: language/control-flow "A SUB's name and a colon, with no jump to the name" -->
 
+`END FUNCTION` may close a SUB, as in QB64pe, and the SUB works as its header says. In the edition `next` it is an
+error: "`END FUNCTION` closes a SUB: write `END SUB`".
+<!-- src: language/procedures "Procedure definitions"; compiler/editions "Forms the next edition leaves out"; verification\v100_a1_end_of_other_kind -->
+
 ## Errors
 
 These are compile errors:
@@ -96,8 +100,9 @@ QB64pe does (`DIVERGENCES-QB64PE.md` D-057).
 <!-- src: D-057 -->
 
 From QuickBASIC 4.5: a `STRING * n` parameter is "Fixed-length string illegal" there. QB64Rust accepts it, as QB64pe
-(`DIVERGENCES-QB45.md` Q-058).
-<!-- src: Q-058; verification\qb45\q45_compile_rules -->
+(`DIVERGENCES-QB45.md` Q-058). `END FUNCTION` closing a SUB is "END SUB/FUNCTION without SUB/FUNCTION" there;
+QB64Rust accepts it outside the edition `next`, as QB64pe (Q-070).
+<!-- src: Q-058; Q-070; verification\qb45\q45_compile_rules; verification\qb45\q45_end_and_declare_unchecked -->
 
 ## Availability
 

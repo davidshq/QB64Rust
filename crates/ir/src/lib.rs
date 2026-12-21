@@ -1120,6 +1120,9 @@ pub struct Program {
     /// `start_allocations`: `STATIC a(n)` beside a shared array of the name). The array is allocated already
     /// when it is static, and its program then ends at the start with error 10, before any handler is set.
     pub start_allocations: Vec<(VarId, StartBounds)>,
+    /// The first values of `STATIC` scalars (`sema`'s [`qb64rust_sema::Program`]'s `start_values`): each a literal,
+    /// stored when the program starts after the variable's allocation, and again where `CLEAR` resets it.
+    pub start_values: Vec<(VarId, Expr)>,
     /// The `DECLARE LIBRARY` blocks in file order; [`External::library`] indexes it. A `DYNAMIC` library is loaded,
     /// and each of its functions found, when the program starts: a library that cannot be loaded raises error
     /// 259, a function it does not hold error 260, before the first statement (measured, `verification\v37_j`).

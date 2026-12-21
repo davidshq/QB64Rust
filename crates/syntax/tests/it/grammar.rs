@@ -1229,6 +1229,7 @@ impl Parsed {
             explicit: true,
             used_labels: true,
             no_old_forms: true,
+            next_forms: true,
         };
         let program = parse_settled_strict(Platform::Windows, strict, &mut map, file, &mut NoLoader);
         Parsed {

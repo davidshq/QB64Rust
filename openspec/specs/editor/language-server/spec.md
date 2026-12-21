@@ -342,7 +342,8 @@ program. Lines outside the range SHALL NOT change. A line that a rewrite setting
 - **THEN** the answer replaces line 2 with `x = 0` and `y = 0`, and line 5 is unchanged
 
 ### Requirement: Semantic index until the next change
-Hover, references, rename, completion and definition beyond procedures and labels SHALL be answered from the
+Hover, the reference page of a word, references, rename, completion and definition beyond procedures and labels
+SHALL be answered from the
 program's whole front end, read as a check reads it (open documents first, then the disk). The server SHALL run the
 front end at most once per text of the program, at the first such request after a change, and SHALL answer a
 request for a text that changed before its answer with the `ContentModified` error.
@@ -397,8 +398,8 @@ word: the page is the word's own, or a code span of the sentence starts with the
 - **THEN** there is no hover
 
 ### Requirement: Reference page of a word
-The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the last parse
-of the document's program: `{ url }` with the address on the project's website of the language reference's page
+The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the program's
+index of its current text, as a hover is: `{ url }` with the address on the project's website of the language reference's page
 of the word at the position (or just before it), whether the page is the word's own or one that covers it beside
 another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a comment or a string.
 
@@ -409,6 +410,10 @@ another (`TO` on the page of `FOR`); null for a word with no page, and for a pos
 #### Scenario: A word in a comment
 - **WHEN** the position is on `CLS` in the line `' CLS`
 - **THEN** the answer is null
+
+#### Scenario: Right after an edit
+- **WHEN** a line is changed to `CLS` and the request comes before the parse that follows the edit
+- **THEN** the answer is the page of `CLS`, not of the word there before
 
 ### Requirement: Diagnostics while typing
 The initialization option `checkWhileTyping` SHALL be true when it is missing. When it is false, a parse after a

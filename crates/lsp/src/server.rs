@@ -1408,10 +1408,7 @@ impl Server {
                 self.workspace_symbols(req);
                 return;
             }
-            HELP_PAGE => {
-                serde_json::from_value::<TextDocumentPositionParams>(req.params.clone()).map(|p| p.text_document.uri)
-            }
-            HoverRequest::METHOD | References::METHOD | PrepareRenameRequest::METHOD | Rename::METHOD => {
+            HELP_PAGE | HoverRequest::METHOD | References::METHOD | PrepareRenameRequest::METHOD | Rename::METHOD => {
                 // Each names the document as a `TextDocumentPositionParams` does.
                 match serde_json::from_value::<lsp_types::TextDocumentPositionParams>(req.params.clone()) {
                     Ok(p) => {
@@ -2086,6 +2083,15 @@ impl Server {
                     })
                 })
                 .and_then(serde_json::to_value),
+            // From the index of the current text, as a hover is, so that F1 right after an edit names the word
+            // under the cursor now, not the word there at the last parse.
+            HELP_PAGE => serde_json::from_value::<TextDocumentPositionParams>(req.params.clone()).map(|p| {
+                let page = position(p.position).and_then(|(ix, (file, at))| {
+                    let (_, word) = hover::word_at(&ix.analysis, file, at)?;
+                    hover::help_page(&word)
+                });
+                page.map_or(Value::Null, |p| serde_json::json!({ "url": hover::page_url(p.name) }))
+            }),
             _ => unreachable!("only requests answered from an index come here"),
         };
         match result {
@@ -2246,17 +2252,6 @@ impl Server {
                 let mut actions = quick_fixes(&req.params, text);
                 actions.extend(file.map(|(a, f)| self.code_actions_in(a, f, &req)).unwrap_or_default());
                 Ok(Value::Array(actions))
-            }
-            HELP_PAGE => {
-                let page = serde_json::from_value::<TextDocumentPositionParams>(req.params.clone())
-                    .ok()
-                    .and_then(|p| {
-                        let (a, f) = file?;
-                        let at = a.info(f).columns.offset(a.map.file(f), p.position);
-                        let (_, word) = hover::word_at(a, f, at)?;
-                        hover::help_page(&word)
-                    });
-                Ok(page.map_or(Value::Null, |p| serde_json::json!({ "url": hover::page_url(p.name) })))
             }
             _ => unreachable!("only requests about a document are answered here"),
         };

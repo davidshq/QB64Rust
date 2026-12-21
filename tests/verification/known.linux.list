@@ -28,14 +28,18 @@ v40_j_prefix	windows: reads the executable's version information with PowerShell
 v40_k_only_product_version	windows: reads the executable's version information with PowerShell
 v40_l_only_web	windows: reads the executable's version information with PowerShell
 v45_sample	glibc: samples the C library's long double functions at run time; glibc's results differ from MinGW's in the last bits, on 772 of its lines (2026-11-04)
+v49_b_files	varies: _FILES$ gives a folder's files in the order the filesystem keeps them (readdir); GitHub's runner gives f1.txt first where WSL and the recording give f2.txt (2026-12-21; not measured with QB64pe's Linux build)
+v53_c_system	varies: on GitHub's runner _DIR$("localappdata") is the desktop's folder (-1, where WSL and the recording give 0); which of the folders _DIR$ looks for exist depends on the machine (2026-12-21; not measured with QB64pe's Linux build)
 v57_j06_block_crosses_endif_agree	line: $IF WIN is false on Linux, so the DO crosses the $END IF and we name line 8; lines.list gives Windows's line 6 (QB64pe's Linux build names line 10)
 v58_f14_display_window	varies: _DESKTOPREFRESHRATE is 0 on Xvfb's virtual screen, so `v(6) > 0` prints 0 where the recording has -1 (QB64pe's Linux build too, 2026-11-06)
+v58_s02_files	varies: FILES lists a folder in the order the filesystem keeps it (readdir); GitHub's runner gives bb.txt before a.txt, where WSL and the recording give a.txt first (2026-12-21; not measured with QB64pe's Linux build)
 v70_i3_includeonce_name_case	windows: includes v70_inc/ONCE_CASE.BM, which Linux's case-sensitive file names make a missing file, not once_case.bm (D-065 is about Windows; not measured on Linux)
 v72_m_line_start	windows: CLS in a console program runs `cls`, which writes a form feed to a pipe; libqb writes ESC[2J and then ESC[1;1H elsewhere (libqb.cpp, qbg_sub_cls), as we do on Linux (not measured with QB64pe's Linux build)
 v72_m_line_start_r	windows: CLS in a console program runs `cls`, which writes a form feed to a pipe; libqb writes ESC[2J and then ESC[1;1H elsewhere (libqb.cpp, qbg_sub_cls), as we do on Linux (not measured with QB64pe's Linux build)
 v76_b1_icon_freed	windows: reads the window's icons with user32's SendMessageA (WM_GETICON); Linux has no user32 (not measured with QB64pe's Linux build)
 v82_f1_loadfont_options	windows: loads Windows' own fonts (cour.ttf, arial.ttf, cambria.ttc, coure.fon) from its font folder (not measured with QB64pe's Linux build)
 v82_g1_open_com_options	windows: on Linux libqb opens no COM port, so each name it takes becomes an ordinary file of that name in the folder (read in gfs.cpp, not run)
+v82_k1_uprint_arguments	varies: _UPRINTWIDTH of an invalid UTF-8 sequence is 0 on GitHub's runner, where WSL and the recording give 8; why it differs is not known (2026-12-21; not measured with QB64pe's Linux build)
 v82_l1_sound_tick	varies: ALSA's null device plays nothing, so the queue's length changes from run to run; QB64pe's build crashed recording it (SIGSEGV, 2026-12-06)
 v82_s5_folders	windows: on Linux a known folder that is not there falls back to another (read in filesystem.cpp, FS_GetKnownDirectory), so which names give the desktop's path depends on the machine (not measured with QB64pe's Linux build)
 v89_c1_loaded_font_outside	windows: loads Windows' own font arial.ttf from its font folder

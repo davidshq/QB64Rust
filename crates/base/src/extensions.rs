@@ -16,8 +16,9 @@ pub enum Feature {
     /// with parentheses"). It reserves no word, so it has no underscore spelling.
     CallParens,
     /// `DIM n AS LONG = 5` and `FOR i AS INTEGER = 1 TO 3`: a variable declared with its first value (spec
-    /// `language/arrays-and-types`, "A DIM item with a value"; `language/control-flow`, "A FOR line that declares
-    /// its counter"). It reserves no word, so it has no underscore spelling.
+    /// `language/arrays-and-types`, "A DIM item with a value" and "A STATIC item with a value"; `language/control-flow`,
+    /// "A FOR line that declares its counter"), and `CONST n AS LONG = 3` (`language/constants`, "A CONST with a
+    /// type"). It reserves no word, so it has no underscore spelling.
     DimInit,
     /// `n += 1`, `n -= 1` and `n *= 2`: an assignment that names its target once (spec
     /// `language/compound-assignment`). It reserves no word, so it has no underscore spelling.
@@ -70,8 +71,8 @@ pub const FEATURES: [(Feature, &str, bool, &str); 10] = [
         Feature::DimInit,
         "DIMINIT",
         false,
-        "a variable declared with its value, as DIM n AS LONG = 5, and a FOR counter declared in its loop, as \
-         FOR i AS INTEGER = 1 TO 3",
+        "a variable declared with its value, as DIM n AS LONG = 5 or STATIC calls AS LONG = 0, a FOR counter \
+         declared in its loop, as FOR i AS INTEGER = 1 TO 3, and a CONST with a type, as CONST n AS LONG = 3",
     ),
     (
         Feature::OpAssign,

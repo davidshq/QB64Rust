@@ -41,11 +41,10 @@ CONST side = 9 ROOT 2       ' 3
   | Strings | `CHR$` `ASC` |
   | Colors | `_RGB` `_RGBA` `_RGB32` `_RGBA32` `_RED` `_GREEN` `_BLUE` `_ALPHA` `_RED32` `_GREEN32` `_BLUE32` `_ALPHA32` |
 
-- `const.form.3` (open: Q20) `_ANDALSO`, `_ORELSE` and `_NEGATE` are not supported in a constant expression, and
-  neither is a type after the name: `CONST n AS LONG = 3`.
-  <!-- open: Q20 -->
-  <!-- src: crates\sema\src\consteval.rs -->
-  <!-- test: tests\frontend\const_unsupported -->
+- `const.form.3` `_ANDALSO`, `_ORELSE` and `_NEGATE` give -1 or 0, as in a statement: each operand counts as a whole
+  number, a fraction rounded half to even. Both operands are evaluated. A type after a constant's name is in 5.5.
+  <!-- src: compiler/editions "Forms only the next edition allows" -->
+  <!-- test: crates\sema\src\consteval.rs; crates\driver\tests\it\editions.rs -->
 - `const.form.4` `a ROOT b` is the b-th root of a. `ROOT` is an operator only here.
   <!-- src: language/constants "Functions in a CONST" -->
   <!-- test: tests\corpus\slice\s143_const_funcs -->

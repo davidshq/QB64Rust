@@ -489,7 +489,7 @@ impl Parser<'_, '_> {
                 self.separator();
             }
             Closer::EndProc => {
-                proc::proc_end(self, if open.function { "FUNCTION" } else { "SUB" });
+                proc::proc_end(self);
                 self.header_end();
             }
             Closer::EndIf | Closer::Wend | Closer::EndSelect | Closer::EndDef => self.block_end(),

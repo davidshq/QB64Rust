@@ -14,10 +14,16 @@ parameter:  name [AS type]  |  name AS ANY
 
 ## Behavior
 
-A well-formed `DECLARE` line is accepted and otherwise ignored. Calls are checked against the procedure's
+A `DECLARE` line is accepted and otherwise ignored. Calls are checked against the procedure's
 definition, not against the `DECLARE`: a `DECLARE` that disagrees with the definition, or names a procedure that
 does not exist, is not an error.
 <!-- src: language/procedures "DECLARE lines"; tests\reference\examples\declare_1 -->
+
+Nothing after the procedure's name is checked, as QB64pe skips the line whole. QuickBASIC's `SEG`, a type that no
+`TYPE` names, a different count of parameters and unbalanced parentheses all compile:
+`DECLARE SUB Count (SEG e AS NoSuchType, BYVAL n)` for `SUB Count (n)`. On the `SUB` or `FUNCTION` line itself
+they are errors.
+<!-- src: language/procedures "DECLARE lines"; verification\v100_a2_declare_unchecked; verification\v100_x1_seg_in_sub_params -->
 
 In the edition `next` a `DECLARE SUB` or `DECLARE FUNCTION` line is a compile error: a procedure is known in the whole
 program without it ([Editions](../chapters/editions.md#forms-that-next-leaves-out)).
@@ -45,8 +51,10 @@ An `AS type` after a stray comma, `idx, AS LONG`, is taken as the clause of the 
 ## Differences
 
 From QuickBASIC 4.5: a `DECLARE` whose parameters disagree with the SUB or FUNCTION is "Parameter type mismatch"
-there. QB64Rust accepts it, as QB64pe (`DIVERGENCES-QB45.md` Q-059).
-<!-- src: Q-059; verification\qb45\q45_compile_rules -->
+there. QB64Rust accepts it, as QB64pe (`DIVERGENCES-QB45.md` Q-059). So is a `DECLARE` that QuickBASIC cannot
+read, with a type no `TYPE` names ("TYPE not defined") or unbalanced parentheses ("Formal parameter specification
+illegal") (Q-069).
+<!-- src: Q-059; Q-069; verification\qb45\q45_compile_rules; verification\qb45\q45_end_and_declare_unchecked -->
 
 ## Availability
 

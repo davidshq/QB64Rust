@@ -139,6 +139,12 @@ Studies whose questions are all answered and whose outcomes are built or are `SO
 |---|---|---|
 | `65-references-between-records.md` | References between records, the data model of `next` (2026-12-16): Civil War Strategy's parallel arrays measured, what other languages do, the design of `REF TYPE`, three programs on paper, the designs not proposed, the panel's view and the user's three answers | Built as the OpenSpec change `ref-type`: the spec `language/shared-records`, the reference's pages `REF TYPE`, `NEW` and `NOTHING`, and `DECISIONS.md` 2026-12-16 and 2026-12-17. What was left out is in `someday\language.md` |
 
+## Archived 2026-12-21
+
+| File | Content | Where its outcome lives |
+|---|---|---|
+| `72-own-ide.md` | An IDE of our own (2026-12-20): what FBIde and VisualFBEditor teach, what we have that an IDE would use, what any IDE needs, seven ways to build one, what beginner friendly means, the panel's view, the gpui prototype's four answers and the user's six answers | `DECISIONS.md` 2026-12-21: an IDE of our own on gpui, in the repo `..\qb64rust-ide`, Windows first. What the IDE is and the order it is built in: `..\qb64rust-ide\docs\studies\01-the-ide.md`. What this repo supplies for it: `studies\73` |
+
 ## Closed records
 
 | File | Content (`study\00`'s document map until 2026-10-18) |
