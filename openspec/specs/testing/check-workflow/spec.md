@@ -356,6 +356,41 @@ change what is planned.
 - **WHEN** `check merge --force` runs every program of `corpus-whole` and one fails
 - **THEN** the step fails, its date is the start of that run, and the next merge runs the failed program again
 
+### Requirement: A word when the runner changed and its pass version did not
+`check` SHALL record, with the date of a whole suite's last uncached run, the hash of `run_legacy_tests.py` and
+the value of its `RUNNER_PASS_VERSION`. When the file differs from the one recorded and the version is the same,
+the line of the last uncached run SHALL say so, and say to raise the version if the change alters how a program is
+built, run or judged. It SHALL say nothing when the version was raised. It SHALL NOT refuse a run or change what
+is planned.
+
+#### Scenario: The runner was edited after the uncached run
+- **WHEN** `check merge` starts, and `run_legacy_tests.py` changed since `corpus-whole` last ran every program,
+  with `RUNNER_PASS_VERSION` as it was
+- **THEN** the line names the runner and the version, and the merge goes on with the pass cache
+
+#### Scenario: The version was raised
+- **WHEN** `check merge` starts after `RUNNER_PASS_VERSION` was raised
+- **THEN** the line says nothing of the runner, since no pass the old runner gave is served
+
+### Requirement: The sanitizer step
+The full layer SHALL have a step `sanitize` that runs, in the suites VM, every verification program whose
+`.divergences` sidecar names D-085, the programs that run with a language extension on, each built with
+`qb64rust --sanitize address`. The runner SHALL select them with `--divergence D-085`, so a new such program
+joins the step with no list to edit. A program SHALL give its expected output, and the step SHALL fail when
+AddressSanitizer reports anything, also for a program whose output was as expected. Each report SHALL be kept
+as a file `sanitizer.<process>` in the step's results folder, and the step's log SHALL name each with its
+error and hold its whole text, since the VM's copy of the file stays there. The step SHALL not use the pass
+cache, and its results SHALL not stand for a run of a pass list.
+
+#### Scenario: A list item is used after it was freed
+- **WHEN** the code generator writes C++ that reads a list item's memory after the list freed it, and a
+  program of the step runs that statement
+- **THEN** the step fails, and its log names the report file and `heap-use-after-free`
+
+#### Scenario: A new extension program
+- **WHEN** a verification program with a `$EXTENSIONS` line and its D-085 sidecar is added
+- **THEN** the next run of `sanitize` builds and runs it with no other edit
+
 ### Requirement: A need that only orders steps
 A step MAY name a need that only orders it: it SHALL run after that need, and SHALL not run when the need failed,
 but the need's fingerprint SHALL NOT be part of its own. The Linux sync SHALL be such a need of every Linux step.

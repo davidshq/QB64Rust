@@ -12,6 +12,9 @@ pub enum SyntaxKind {
     /// The bytes 0xEF 0xBB 0xBF at the start of a file (OpenSpec change `utf8-source`, design D6). Only a UTF-8
     /// file may hold them; the parser reports them in any other (`crate::encoding`).
     ByteOrderMark,
+    /// The whole of a file saved in an old BASIC editor's binary form (`crate::binary`): its only token. The parser
+    /// reports the file and reads no statement from it.
+    BinaryFile,
 
     // ---- tokens ----
     /// A comment whose text after `'` or `REM` starts with `$` (`'$INCLUDE:'x.bi'`), without the line end. Not
@@ -368,7 +371,11 @@ impl SyntaxKind {
     pub fn is_trivia(self) -> bool {
         matches!(
             self,
-            SyntaxKind::Whitespace | SyntaxKind::LineContinuation | SyntaxKind::Comment | SyntaxKind::ByteOrderMark
+            SyntaxKind::Whitespace
+                | SyntaxKind::LineContinuation
+                | SyntaxKind::Comment
+                | SyntaxKind::ByteOrderMark
+                | SyntaxKind::BinaryFile
         )
     }
 

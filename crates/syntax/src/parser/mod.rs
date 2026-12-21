@@ -105,6 +105,9 @@ pub(crate) fn parse_tree_with(
     for d in encoding_diags {
         p.diags.push(d);
     }
+    if let Some(form) = crate::binary::BinaryForm::of(bytes) {
+        p.diags.push(Diagnostic::error(Span::new(file, 0, 0), form.message()));
+    }
     p.source_file();
     // The blocks still open at the end: those the including file handed in and this file did not close, then
     // those opened here or in a file included here, which the including file may close (design D8 of

@@ -70,6 +70,8 @@ UNCACHED_STEPS = tuple(f"{name}-whole" for name, _, _ in WHOLE) + tuple(
     f"linux-{name}" for name, _, _ in WHOLE
 )
 UNCACHED_DAYS = 30
+# The line of the runner that gives the runner's part of every pass key (`runner_note`).
+RUNNER_VERSION_LINE = re.compile(rb"^RUNNER_PASS_VERSION = (.+?)[ \t]*\r?$", re.MULTILINE)
 
 ROOT = Path(__file__).resolve().parents[2]
 # A plan expected to take longer than this many seconds goes to the background.
@@ -1244,6 +1246,8 @@ def run_step(
     logs.mkdir(parents=True, exist_ok=True)
     log = logs / f"{p.step.name}.log"
     started = time.time()
+    # The runner as the run starts: a run in the VM reads its own copy, and the file may be edited meanwhile.
+    runner_at_start = runner_state(root)
     again: list[str] = []
     if p.only == []:
         log.write_text("nothing of the list reached by the change\n", encoding="utf-8")
@@ -1324,6 +1328,10 @@ def run_step(
     uncached = started if every_program else (previous or {}).get("uncached")
     if uncached:
         record["uncached"] = uncached
+    # The runner as that run had it, which `runner_note` compares with today's.
+    runner = runner_at_start if every_program else (previous or {}).get("uncached_runner")
+    if runner:
+        record["uncached_runner"] = runner
     write_record(root, p.step.name, record)
     return record
 
@@ -1342,8 +1350,39 @@ def uncached_line(root: Path, now: float | None = None) -> str:
     days = (now - dates[oldest]) / 86400
     return (
         f"last uncached run: {when(dates[oldest])}, {days:.0f} days ago ({oldest})"
-        f"{due if days > UNCACHED_DAYS else ''}"
+        f"{due if days > UNCACHED_DAYS else ''}{runner_note(root)}"
     )
+
+
+def runner_state(root: Path) -> dict[str, str] | None:
+    """The runner's file as it is in the tree: its hash, and the value its RUNNER_PASS_VERSION line gives (empty
+    when the line is not found). None when the file cannot be read."""
+    try:
+        data = (root / RUNNER).read_bytes()
+    except OSError:
+        return None
+    m = RUNNER_VERSION_LINE.search(data)
+    return {
+        "sha256": hashlib.sha256(data).hexdigest(),
+        "version": m.group(1).decode(errors="replace") if m else "",
+    }
+
+
+def runner_note(root: Path) -> str:
+    """What `uncached_line` adds when the runner's file changed since a whole suite's last uncached run and its
+    RUNNER_PASS_VERSION did not: the pass cache may then serve a pass that the old runner gave. A raised version
+    runs every program again, so it needs no word. Empty when no record holds the runner, or nothing changed."""
+    today = runner_state(root)
+    if today is None:
+        return ""
+    for name in UNCACHED_STEPS:
+        then = (read_record(root, name) or {}).get("uncached_runner")
+        if then and then["sha256"] != today["sha256"] and then["version"] == today["version"]:
+            return (
+                f"; {Path(RUNNER).name} changed since, with RUNNER_PASS_VERSION still {today['version']}: "
+                "raise it if the change alters how a program is built, run or judged"
+            )
+    return ""
 
 
 def run_on_host(cmd: list[str] | str, shell: str, root: Path, out, env: dict[str, str]) -> int:

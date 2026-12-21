@@ -1545,6 +1545,7 @@ class VmSteps(unittest.TestCase):
                 "guide-recipes",
                 "guide-topics",
                 "nofold",
+                "sanitize",
                 "coverage",
                 "community",
                 "community-partial",
@@ -1571,7 +1572,7 @@ class VmSteps(unittest.TestCase):
             named = [o for o in s.outputs if o.endswith(".json")]
             self.assertEqual(len(named), 1, s.name)
             self.assertTrue(named[0].startswith(folder + "/results-"), (s.name, named))
-            partial = "--list" in s.command or "--glob" in s.command
+            partial = any(o in s.command for o in ("--list", "--glob", "--divergence"))
             self.assertEqual(named[0].endswith("/results-partial.json"), partial, s.name)
         self.assertEqual(
             steps.BY_NAME["coverage"].outputs, ("target/coverage/runs/results-partial.json",)
@@ -2553,6 +2554,60 @@ class MergeWithThePassCache(unittest.TestCase):
         failed = run(True, f"{ended}; raise SystemExit(1)")
         self.assertEqual((failed["result"], failed["uncached"]), ("fail", failed["started"]))
         self.assertGreater(failed["uncached"], first["uncached"])
+
+    def test_the_line_says_when_the_runner_changed_and_its_version_did_not(self):
+        """An uncached run records the runner's hash and RUNNER_PASS_VERSION. The line names the runner when its
+        file changed since and the version stayed; it says nothing when the version was raised, when the file is
+        as it was, or when no record holds the runner."""
+        now = time.time()
+        runner = steps.RUNNER
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 2"\n')
+        then = check.runner_state(self.repo.root)
+        self.assertEqual(then["version"], 'b"runner 2"')
+        self.record_uncached({}, now)
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 2"\n# judged another way\n')
+        self.assertNotIn("changed since", check.uncached_line(self.repo.root, now))
+        record = check.read_record(self.repo.root, "corpus-whole")
+        check.write_record(self.repo.root, "corpus-whole", record | {"uncached_runner": then})
+        line = check.uncached_line(self.repo.root, now)
+        self.assertIn(
+            'run_legacy_tests.py changed since, with RUNNER_PASS_VERSION still b"runner 2"', line
+        )
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 3"\n# judged another way\n')
+        self.assertNotIn("changed since", check.uncached_line(self.repo.root, now))
+        self.repo.write(runner, 'RUNNER_PASS_VERSION = b"runner 2"\n')
+        self.assertNotIn("changed since", check.uncached_line(self.repo.root, now))
+
+    def test_an_uncached_run_records_the_runner_and_a_cached_one_keeps_it(self):
+        """run_step records `uncached_runner` with `uncached`, and a later cached run keeps the earlier one."""
+        self.repo.write(steps.RUNNER, 'RUNNER_PASS_VERSION = b"runner 2"\n')
+        p = next(
+            p
+            for p in check.make_plan(self.repo.root, FULL, True, ["corpus-whole"]).run
+            if p.step.name == "corpus-whole"
+        )
+
+        def run(force: bool, code: str = "pass") -> dict:
+            """Runs the step with `code` as its command."""
+            q = dataclasses.replace(
+                p,
+                step=dataclasses.replace(p.step, command=(sys.executable, "-c", code)),
+                where=check.HOST,
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                return check.run_step(q, self.repo.root, force, True)
+
+        self.assertNotIn("uncached_runner", run(False))
+        first = run(True, f"print({steps.REFRESHED + '9 run'!r})")
+        self.assertEqual(first["uncached_runner"], check.runner_state(self.repo.root))
+        self.repo.write(steps.RUNNER, 'RUNNER_PASS_VERSION = b"runner 2"\n# edited\n')
+        self.assertEqual(run(False)["uncached_runner"], first["uncached_runner"])
+        # The runner as the run started is recorded, not as an edit during the run left it.
+        before = check.runner_state(self.repo.root)
+        edit = f"open({str(self.repo.root / steps.RUNNER)!r}, 'a').write('# during')"
+        during = run(True, f"{edit}; print({steps.REFRESHED + '9 run'!r})")
+        self.assertEqual(during["uncached_runner"], before)
+        self.assertNotEqual(check.runner_state(self.repo.root), before)
 
 
 class FailedTestsRunAgain(unittest.TestCase):

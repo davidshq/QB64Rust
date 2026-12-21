@@ -21,6 +21,32 @@ byte offset; columns in diagnostics SHALL be 1-based byte columns.
   0xE2 0x94 0x80 and `"`
 - **THEN** it compiles, and the executable writes exactly those three bytes followed by the line end
 
+### Requirement: A file saved in a binary form
+A source file that starts with the byte 0xFC and holds a zero byte SHALL be taken as a file an old BASIC editor
+saved in its binary form, not as text. The compiler SHALL report it with one error at the file's first byte and
+SHALL report no other error from the file's bytes. The error SHALL name the form by the file's second byte and say
+how to save the file as text: 0x00 is QuickBASIC 4.5's, 0x02 is that of BASIC PDS 7.1's QBX, 0x08 is Visual Basic
+for DOS's, and any other byte is "an old BASIC editor's binary format". This holds for the main file and for an
+included file, in the compiler and the formatter, and in the language server for a document the editor opens as
+`cp437` (an editor that opens it as UTF-8 has already replaced the byte 0xFC). The file's tree SHALL hold the whole file
+as one token.
+
+The three numbers are those QB64pe's IDE tells the forms by (`BinaryFormatCheck`, `source\ide\ide_converters.bas`).
+
+#### Scenario: A QuickBASIC 4.5 binary file
+- **WHEN** a file whose first bytes are 0xFC 0x00 0x01 0x00 is compiled
+- **THEN** the only error is at line 1, column 1: "this file is in QuickBASIC 4.5's binary format, not text: open it
+  in QuickBASIC 4.5 and save it with File, Save As, "Text - Readable by Other Programs", or convert it with QB64pe's
+  `QB45BIN`", and no executable is produced
+
+#### Scenario: An included binary file
+- **WHEN** a program includes such a file with `'$INCLUDE`
+- **THEN** the one error names the included file, and the including file's own lines get no error
+
+#### Scenario: Text that starts with 0xFC
+- **WHEN** a file starts with 0xFC and holds no zero byte
+- **THEN** it is read as text
+
 ### Requirement: Lossless syntax tree
 The parser SHALL produce one tree per file of a program (the main file and each inclusion of a file), and the
 tokens of each tree, printed in order, SHALL reproduce that file byte for byte, including whitespace, comments,

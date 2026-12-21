@@ -1288,6 +1288,11 @@ impl Checker<'_> {
                 continue;
             }
             let bytes = &self.map.file(file).bytes;
+            // A binary file has its one error from the parser (spec `compiler/pipeline`, "A file saved in a binary
+            // form").
+            if qb64rust_syntax::binary::BinaryForm::of(bytes).is_some() {
+                continue;
+            }
             let skip = if bytes.starts_with(BOM) { BOM.len() } else { 0 };
             let Some(bad) = cp437::first_bad_utf8(&bytes[skip..]) else {
                 continue;

@@ -81,6 +81,12 @@ The corpus suite (tests/corpus of this repo, recorded with the old compiler; no 
     give the output recorded for the build without the option (OpenSpec change call-trace).
     Corpus, verification and compile; not with --record or --pass-cache. Such a run does not
     stand for a run of a pass list
+  * --sanitize address (qb64rust): every program is built with --sanitize address, so its own
+    C++ runs under AddressSanitizer, and must give its recorded output. Each report goes to a
+    file `sanitizer.<process>` in the results folder; the run prints each and fails when there
+    is one. libqb's log is left off, so a program with a recorded <name>.log.txt fails at the
+    stage "log" (sanitizing). Corpus, verification and compile; not with --record or
+    --pass-cache. Such a run does not stand for a run of a pass list
   * <name>.files: a folder of data files the program reads (the pictures a game loads with
     BLOAD). Everything in it is copied into the program's folder before it is compiled, with
     either compiler, when checking and when recording; beside an .err or a .norun it is an
@@ -327,15 +333,25 @@ def run_env(noprompt: str, log: Path) -> dict[str, str]:
     """The environment a program of the compile suite or the corpus runs in: program_env, with
     QB64PE_NOPROMPT set to noprompt and the runtime's log of the program's and libqb's scopes sent to log."""
     env = program_env()
-    env.update(
-        {
-            "QB64PE_NOPROMPT": noprompt,
-            "QB64PE_LOG_HANDLERS": "file",
-            "QB64PE_LOG_SCOPES": "qb64,libqb,libqb-image,libqb-audio",
-            "QB64PE_LOG_FILE_PATH": str(log),
-        }
-    )
+    env["QB64PE_NOPROMPT"] = noprompt
+    if not sanitizing(env):
+        env.update(
+            {
+                "QB64PE_LOG_HANDLERS": "file",
+                "QB64PE_LOG_SCOPES": "qb64,libqb,libqb-image,libqb-audio",
+                "QB64PE_LOG_FILE_PATH": str(log),
+            }
+        )
     return env
+
+
+def sanitizing(env) -> bool:
+    """Whether `env` is a --sanitize run's (sanitizer_setup). Such a run leaves libqb's log off. With the log on,
+    libqb writes a stack trace for each runtime error, and reading the debug information of a sanitizer build for
+    each trace takes so long that a program raising a few hundred errors passes its time limit
+    (verification/v98_d1_ways_out: 0.3 s without the log, over 60 s with it). So a program with a recorded
+    <name>.log.txt fails such a run at the stage "log"."""
+    return SANITIZER_LOG in env.get("ASAN_OPTIONS", "")
 
 
 def read_if_file(path: Path) -> bytes | None:
@@ -1715,6 +1731,11 @@ def allowed_rows(path: Path) -> set[str]:
     return rows
 
 
+def divergence_rows(name: str) -> set[str]:
+    """The rows that the sidecar of verification program `name` lists (--divergence selects by them)."""
+    return allowed_rows(VERIFICATION_LISTS / "divergences" / f"{name}.divergences")
+
+
 def traced_rows(trace: Path) -> list[str]:
     """The rows a run's trace names, in the order taken."""
     if not trace.is_file():
@@ -2070,7 +2091,7 @@ COVERAGE_LOCK = threading.Lock()
 
 
 def instrument_flags(args) -> list[str]:
-    """The compiler's options of --coverage, --trace-values and --call-trace, for a compile line."""
+    """The compiler's options of --coverage, --trace-values, --call-trace and --sanitize, for a compile line."""
     flags = []
     if getattr(args, "coverage", None):
         flags.append("--coverage")
@@ -2080,7 +2101,53 @@ def instrument_flags(args) -> list[str]:
         flags.append("--trace-values")
     if getattr(args, "call_trace", False):
         flags.append("--call-trace")
+    if getattr(args, "sanitize", None):
+        flags += ["--sanitize", args.sanitize]
     return flags
+
+
+# The name, before `.<process>`, of the files in the results folder that hold a --sanitize run's reports.
+SANITIZER_LOG = "sanitizer"
+
+
+def toolchain_bin(qb64: Path) -> Path | None:
+    """The `bin` folder of the C++ toolchain the compiler builds with (`qb64rust toolchain path`); None when it
+    has none (the system's toolchain) or the compiler does not say."""
+    try:
+        out = subprocess.run(
+            [str(qb64), "toolchain", "path"], capture_output=True, text=True, timeout=60
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    lines = out.stdout.splitlines()
+    folder = Path(lines[0].strip()) / "bin" if out.returncode == 0 and lines else None
+    return folder if folder and folder.is_dir() else None
+
+
+def sanitizer_setup(results: Path, tools: Path | None, environ) -> None:
+    """Prepares `environ`, which every program of the run inherits, for a --sanitize run. Each report goes to a
+    file SANITIZER_LOG.<process> in `results`, whose earlier ones are removed. Leaks are not looked for: libqb
+    frees little at exit. `tools`, the toolchain's `bin`, goes first on PATH: on Windows a program built with
+    the sanitizer loads its runtime from there."""
+    results.mkdir(parents=True, exist_ok=True)
+    for old in results.glob(f"{SANITIZER_LOG}.*"):
+        old.unlink()
+    # In quotes: a Windows path holds a colon, which separates the options.
+    environ["ASAN_OPTIONS"] = f"detect_leaks=0:log_path='{results / SANITIZER_LOG}'"
+    if tools is not None:
+        environ["PATH"] = f"{tools}{os.pathsep}{environ.get('PATH', '')}"
+
+
+def sanitizer_reports(results: Path) -> list[tuple[str, str]]:
+    """Each report of a --sanitize run: a line with its file's name and the error it names, and its whole text."""
+    found = []
+    for path in sorted(results.glob(f"{SANITIZER_LOG}.*")):
+        # ASCII, so that any console or log can print it.
+        text = path.read_text(encoding="ascii", errors="backslashreplace")
+        first = next((line for line in text.splitlines() if "ERROR: " in line), "")
+        error = first.split("ERROR: ", 1)[-1].strip() or "a report with no ERROR line"
+        found.append((f"{path.name}: {error}", text))
+    return found
 
 
 CALL_STACK_LINE = b"Call stack:"
@@ -2921,8 +2988,11 @@ LOG_KEPT_FRAME = re.compile(rb"^#\d+\s+in ")
 
 
 def log_env(env: dict, log: Path) -> None:
-    """Sends the runtime's log of the run to log, cleared first: libqb appends to it."""
+    """Sends the runtime's log of the run to log, cleared first: libqb appends to it. Not in a --sanitize run
+    (sanitizing)."""
     log.unlink(missing_ok=True)
+    if sanitizing(env):
+        return
     env["QB64PE_LOG_HANDLERS"] = "file"
     env["QB64PE_LOG_FILE_PATH"] = str(log)
 
@@ -3611,6 +3681,9 @@ def check_list(
     # block cut out.
     if run.get("call_trace"):
         problems.append("a run with --call-trace cannot stand for a run of the list")
+    # A sanitizer build is another build of the program.
+    if run.get("sanitize"):
+        problems.append("a run with --sanitize cannot stand for a run of the list")
     if problems:
         return problems, [], 0
     results = {(r["suite"], r["test"]): r for r in data.get("results", [])}
@@ -4307,6 +4380,18 @@ def main() -> int:
         "runtime error's call stack cut out",
     )
     ap.add_argument(
+        "--divergence",
+        metavar="ROW",
+        help="a verification compare: only the programs whose .divergences sidecar lists this row of "
+        "DIVERGENCES-QB64PE.md; D-085 selects every program that runs with a language extension on",
+    )
+    ap.add_argument(
+        "--sanitize",
+        choices=["address"],
+        help="corpus, verification or compile with qb64rust, not with --record or --pass-cache: build each "
+        "program with --sanitize address; the run fails when AddressSanitizer reports anything",
+    )
+    ap.add_argument(
         "--pass-cache",
         type=Path,
         help="corpus, compile and a verification compare: a folder that remembers which programs passed, by "
@@ -4365,6 +4450,15 @@ def main() -> int:
             file=sys.stderr,
         )
         return 2
+    if args.sanitize and (
+        args.suite not in ("corpus", "verification", "compile") or args.record or args.pass_cache
+    ):
+        print(
+            "--sanitize applies to --suite corpus, verification or compile without --record or "
+            "--pass-cache",
+            file=sys.stderr,
+        )
+        return 2
     if args.call_trace and (
         args.suite not in ("corpus", "verification", "compile") or args.record or args.pass_cache
     ):
@@ -4385,6 +4479,9 @@ def main() -> int:
         return 2
     if args.names and args.glob != "*.bas":
         print("give program names or --glob, not both", file=sys.stderr)
+        return 2
+    if args.divergence and (args.suite != "verification" or args.record):
+        print("--divergence applies to --suite verification without --record", file=sys.stderr)
         return 2
     if (args.record or args.cpp_opt) and args.suite != "corpus":
         print("--record and --cpp-opt apply to --suite corpus only", file=sys.stderr)
@@ -4542,6 +4639,12 @@ def main() -> int:
     if args.call_trace and is_old_compiler(args.qb64):
         print("--call-trace applies to qb64rust only", file=sys.stderr)
         return 2
+    if args.sanitize:
+        if is_old_compiler(args.qb64):
+            print("--sanitize applies to qb64rust only", file=sys.stderr)
+            return 2
+        # Inherited by every program this run starts (program_env).
+        sanitizer_setup(args.results.resolve(), toolchain_bin(args.qb64), os.environ)
     if args.edition and is_old_compiler(args.qb64):
         print("--edition applies to qb64rust only", file=sys.stderr)
         return 2
@@ -4643,6 +4746,8 @@ def main() -> int:
                     print(e, file=sys.stderr)
                     return 2
                 tests = [p for p in tests if p.resolve() in wanted]
+            if args.divergence:
+                tests = [p for p in tests if args.divergence in divergence_rows(p.stem)]
             if not recording_verification:
                 # A failure of a program that tests/verification/known.list names is a known one. The lists are
                 # read again as --rejudge reads them: known.list before the platform's, so the platform's wins.
@@ -4818,7 +4923,7 @@ def main() -> int:
         kept = sum(1 for r in all_results if r.detail == PASSED_BEFORE)
         print(f"--pass-cache: {kept} of {len(all_results)} programs not run (passed before)")
     # A partial run must not overwrite the results of a fuller one.
-    if args.category or args.glob != "*.bas" or args.list or args.names:
+    if args.category or args.glob != "*.bas" or args.list or args.names or args.divergence:
         name = "results-partial.json"
     else:
         mode = "-record" if args.record else ("-cpp-opt" if args.cpp_opt else "")
@@ -4835,6 +4940,7 @@ def main() -> int:
             "category": args.category,
             "glob": None if args.glob == "*.bas" else args.glob,
             "names": args.names or None,
+            "divergence": args.divergence,
         }.items()
         if v
     }
@@ -4862,6 +4968,7 @@ def main() -> int:
         **({"trace_values": True} if args.trace_values else {}),
         **({"libqb_coverage": True} if args.libqb_coverage else {}),
         **({"call_trace": True} if args.call_trace else {}),
+        **({"sanitize": args.sanitize} if args.sanitize else {}),
         "full_states": args.full_states,
         "compiler_sha256": file_sha256(args.qb64),
         "runner_sha256": file_sha256(Path(__file__).resolve()),
@@ -4911,6 +5018,15 @@ def main() -> int:
     for key in timing_passed:
         print(f"note: {key} failed with --jobs and passed alone (timing-sensitive, run not failed)")
     print(f"results: {out}")
+    # A report fails the run also when the program's output was as recorded.
+    reports = sanitizer_reports(args.results.resolve()) if args.sanitize else []
+    for line, text in reports:
+        # The whole report, with its stack trace: a run in the suites VM does not copy the file out.
+        print(f"[sanitizer] {line}\n{text.rstrip()}")
+    if args.sanitize:
+        print(
+            f"--sanitize {args.sanitize}: {len(reports)} report(s) for {len(all_results)} programs"
+        )
     # A program that passed only alone counts as passed in the results, and still fails the run: the
     # copies gave another answer than the clone, or a program whose result should not depend on load
     # did, which nobody reading only the exit code may miss. A timing-sensitive one does not
@@ -4920,6 +5036,7 @@ def main() -> int:
         if all(s["FAIL"] == 0 for s in summary.values())
         and not retried_passed
         and not known_on_list
+        and not reports
         else 1
     )
 

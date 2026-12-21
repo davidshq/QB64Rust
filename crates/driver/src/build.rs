@@ -484,6 +484,9 @@ pub struct Settings {
     /// `--debug`: the program's own objects with `-g` and never `-O2`, the executable unstripped (design D1 of
     /// `m5-debug-build-symbols`).
     pub debug: bool,
+    /// `--sanitize address`: the program's own objects and the link with AddressSanitizer, with `-g` and unstripped
+    /// so that a report names lines ([`sanitize_makefile`]). libqb's objects are not built again.
+    pub sanitize: bool,
     /// `StripDebugSymbols=false`: the executable unstripped (`STRIP_SYMBOLS=n`), as `qb64pe` passes it, nothing more.
     pub keep_symbols: bool,
     /// `ExtraLinkerFlags`: added to the end of the link command (`CXXLIBS_EXTRA`), as `qb64pe` does. The test
@@ -1032,6 +1035,10 @@ fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
     h.write(&[u8::from(settings.optimize)]);
     h.write(&[u8::from(settings.debug)]);
     h.write(&[u8::from(settings.keep_symbols)]);
+    // Only when on, so that every other build's key is as it was.
+    if settings.sanitize {
+        h.write(b"sanitize address\0");
+    }
     h.write(&[u8::from(settings.license)]);
     h.write(settings.extra_link.as_bytes());
     h.write(b"\0");
@@ -1948,6 +1955,18 @@ fn program_makefile(platform: Platform, host: Platform, libqb: &Path, optimize: 
     }
 }
 
+/// What `--sanitize address` adds to the program's makefile ([`program_makefile`]): AddressSanitizer for the
+/// program's own objects, with `-g` and frame pointers so that a report names lines, and for the link, which brings
+/// the sanitizer's runtime. libqb's objects are the ones every build shares; the runtime still sees each `malloc`
+/// and `free` of theirs.
+fn sanitize_makefile(host: Platform) -> String {
+    format!(
+        "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: {}CXXFLAGS += -fsanitize=address \
+         -fno-omit-frame-pointer -g\nCXXLIBS += -fsanitize=address\n",
+        private_word(host)
+    )
+}
+
 /// `private ` before a target-specific variable, or nothing where `make` runs on macOS: Apple's `make` is GNU make
 /// 3.81, which has no `private` and reads it as a prerequisite ("No rule to make target `private'", the wasm target
 /// on the `macos-15` runner, task 8.4 of `m8-macos`). Without it the flags also reach the two targets'
@@ -2177,7 +2196,8 @@ fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings,
 /// As `qb64pe` passes it for `StripDebugSymbols=false` (`qb64pe.bas` 13767), and for `--debug`: the `Makefile`
 /// neither strips nor writes the `.sym` file. A wasm build is never stripped ([`make_command`] passes it there).
 fn strip_arg(platform: Platform, settings: &Settings) -> Option<&'static str> {
-    ((settings.debug || settings.keep_symbols) && platform != Platform::Wasm).then_some("STRIP_SYMBOLS=n")
+    ((settings.debug || settings.keep_symbols || settings.sanitize) && platform != Platform::Wasm)
+        .then_some("STRIP_SYMBOLS=n")
 }
 
 fn build_with_make(
@@ -2218,6 +2238,11 @@ fn build_with_make(
         settings.optimize,
         settings.debug,
     );
+    // Before the precompiled header is named: its key takes the makefile, so a sanitizer build gets a header of its
+    // own, which clang needs (it refuses a header made without the sanitizer).
+    if settings.sanitize {
+        mk.push_str(&sanitize_makefile(Platform::host()));
+    }
     // The precompiled header of `qbx.cpp`'s headers, in the folder of objects (OpenSpec change
     // `qbx-precompiled-header`). Relative to the copy, as `OBJ_C` is. Not on the wasm target, whose `qbx.cpp` is
     // compiled as before.
@@ -2764,6 +2789,36 @@ mod tests {
             assert_eq!(strip_arg(platform, &Settings::default()), None);
         }
         assert_eq!(strip_arg(Platform::Wasm, &debug), None);
+    }
+
+    /// `--sanitize address` (spec `compiler/cli`, "Sanitizer build"): the program's own objects and the link get
+    /// AddressSanitizer, the executable keeps its symbols, and the build has a key and a precompiled header of its
+    /// own. libqb's objects get nothing: the flags are on the program's targets alone.
+    #[test]
+    fn a_sanitizer_build_instruments_the_program_alone() {
+        let mk = sanitize_makefile(Platform::Windows);
+        assert_eq!(
+            mk,
+            "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fsanitize=address \
+             -fno-omit-frame-pointer -g\nCXXLIBS += -fsanitize=address\n"
+        );
+        // Apple's make has no `private` (`private_word`).
+        assert!(sanitize_makefile(Platform::MacOs).contains("embedded.o: CXXFLAGS += -fsanitize=address"));
+        let sanitize = Settings {
+            sanitize: true,
+            ..Settings::default()
+        };
+        for platform in [Platform::Windows, Platform::Linux, Platform::MacOs] {
+            assert_eq!(strip_arg(platform, &sanitize), Some("STRIP_SYMBOLS=n"));
+        }
+        let plain = program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), false, false);
+        assert_ne!(qbx_pch_key(&plain, &[]), qbx_pch_key(&format!("{plain}{mk}"), &[]));
+        let d = tempfile::tempdir().unwrap();
+        let roots = two_roots(d.path());
+        assert_ne!(
+            build_key(&roots, d.path(), &Settings::default()),
+            build_key(&roots, d.path(), &sanitize)
+        );
     }
 
     /// The generated files' includes of files outside `temp` are in the libqb memo's key, and so is an absolute

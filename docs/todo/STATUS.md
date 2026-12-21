@@ -53,6 +53,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
   `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge. `hardware_drawing` and
   `libqb_end_window` open a window too and have not run there yet.
+- **The step `sanitize` has not passed whole yet** (`DECISIONS.md` 2026-12-20). Its first run in the VM passed 95
+  of 96 programs with no report. `v98_d1_ways_out` timed out, and passed on the host once the runner left libqb's
+  log off. The next `check full` or merge runs the step again.
 - **Timeouts in the VM during a merge.** `libqb-unit` (120 s for a build) times out on programs that take seconds
   alone. A different set each run. The merge runs its steps one at a time, so no other step of it causes this. The
   likely cause was Microsoft Defender's scanning in the VM, which skips our folders since 2026-12-16 (`studies\66`

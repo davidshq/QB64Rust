@@ -5,7 +5,7 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `a191afa0 + changes`; 47 test programs, 0 of them without counts.
+Commit `e2cdebff + changes`; 47 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
@@ -15,7 +15,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/colors.cpp` | `colors` | 299 / 299 (100.0%) | 166 / 174 (95.4%) | 9 / 9 (100.0%) |
 | `internal/c/libqb/src/command.cpp` | `command` | 44 / 44 (100.0%) | 17 / 18 (94.4%) | 3 / 3 (100.0%) |
 | `internal/c/libqb/src/datetime.cpp` | `datetime` | 125 / 192 (65.1%) | 24 / 54 (44.4%) | 7 / 10 (70.0%) |
-| `internal/c/libqb/src/display.cpp` | `display` | 532 / 579 (91.9%) | 245 / 276 (88.8%) | 1 / 1 (100.0%) |
+| `internal/c/libqb/src/display.cpp` | `display` | 531 / 579 (91.7%) | 244 / 276 (88.4%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/draw.cpp` | `draw` | 554 / 554 (100.0%) | 229 / 242 (94.6%) | 2 / 2 (100.0%) |
 | `internal/c/libqb/src/drawing.cpp` | `drawing` | 1481 / 1552 (95.4%) | 631 / 698 (90.4%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/error_handle.cpp` | `error_handle` | 139 / 345 (40.3%) | 153 / 286 (53.5%) | 9 / 22 (40.9%) |
@@ -26,13 +26,13 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/gfs.cpp` | `gfs_calls` | 590 / 795 (74.2%) | 343 / 526 (65.2%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/graphics-get-put.cpp` | `graphics_get_put` | 534 / 534 (100.0%) | 324 / 334 (97.0%) | 2 / 2 (100.0%) |
 | `internal/c/libqb/src/graphics.cpp` | `maptriangle` | 2062 / 2275 (90.6%) | 842 / 986 (85.4%) | 2 / 9 (22.2%) |
-| `internal/c/libqb/src/hardware-rendering.cpp` | `hardware_rendering`, `hardware_rendering_window`, `hardware_drawing` | 1262 / 1391 (90.7%) | 459 / 564 (81.4%) | 29 / 29 (100.0%) |
+| `internal/c/libqb/src/hardware-rendering.cpp` | `hardware_rendering`, `hardware_rendering_window`, `hardware_drawing` | 1261 / 1391 (90.7%) | 458 / 564 (81.2%) | 29 / 29 (100.0%) |
 | `internal/c/libqb/src/hexoctbin.cpp` | `hexoctbin` | 208 / 208 (100.0%) | 96 / 96 (100.0%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/icon.cpp` | `icon`, `icon_window` | 14 / 14 (100.0%) | 10 / 10 (100.0%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/image-api.cpp` | `image_api` | 743 / 767 (96.9%) | 364 / 376 (96.8%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/images.cpp` | `images` | 450 / 485 (92.8%) | 157 / 170 (92.4%) | 9 / 9 (100.0%) |
-| `internal/c/libqb/src/input.cpp` | `input` | 916 / 992 (92.3%) | 527 / 608 (86.7%) | 3 / 3 (100.0%) |
-| `internal/c/libqb/src/keyboard.cpp` | `keyboard` | 664 / 1482 (44.8%) | 394 / 1168 (33.7%) | 34 / 63 (54.0%) |
+| `internal/c/libqb/src/input.cpp` | `input` | 555 / 581 (95.5%) | 405 / 456 (88.8%) | 22 / 22 (100.0%) |
+| `internal/c/libqb/src/keyboard.cpp` | `keyboard` | 662 / 1482 (44.7%) | 392 / 1168 (33.6%) | 34 / 63 (54.0%) |
 | `internal/c/libqb/src/memblock.cpp` | `memblock` | 179 / 269 (66.5%) | 68 / 106 (64.2%) | 14 / 27 (51.9%) |
 | `internal/c/libqb/src/network.cpp` | `network`, `network_stub` | 206 / 554 (37.2%) | 88 / 208 (42.3%) | 9 / 17 (52.9%) |
 | `internal/c/libqb/src/print-using.cpp` | `print_using` | 665 / 749 (88.8%) | 324 / 386 (83.9%) | 6 / 6 (100.0%) |

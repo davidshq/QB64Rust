@@ -22,7 +22,7 @@ Paths are relative to `libqb\internal\c\` unless stated.
 | `libqb.cpp` | 4,494 lines (QB64pe: 27,119) | `main`, the main loop, conventional memory, and the smaller statements (§7.2) |
 | `qbx.cpp` | 1,591 lines | The unit the user's program is compiled into: `QBMAIN`, `TIMERTHREAD`, `evnt()`, `events()`, `CHAIN`, devices |
 | `libqb\include\qb64rust-qbx.h` | | The headers `qbx.cpp` includes first. A build precompiles them |
-| `libqb\src` | 60 `.cpp` files, 41,282 lines, and `logging\` (QB64pe: 37 files) | Everything else, one file per subject |
+| `libqb\src` | 60 `.cpp` files, 40,848 lines, and `logging\` (QB64pe: 37 files) | Everything else, one file per subject |
 | `libqb\include` | 58 headers | Their interfaces |
 | `libqb-cpp\screen-capture.cpp` | | `_SCREENCLICK` and `_SCREENPRINT`: the one part still included into `libqb.cpp` |
 | `parts\` | 8 folders | The vendored libraries and the code around them (§8.4) |
@@ -255,9 +255,9 @@ The size of `libqb.cpp` and its recompiling for each program (§7.2 and §8.3 th
    mouse's scaling values and the timer list. ThreadSanitizer found 65 races on macOS, and no suite fails from them
    (`someday\runtime-and-platforms.md`, "libqb's data races"). Cleaning up the globals is planned; the races are
    a someday item.
-3. **`goto`.** 846 lines use it. The most are in `screen.cpp` (99), `input.cpp` (89), `files.cpp` (80), `shell.cpp` (60)
-   and `libqb.cpp` (59). Several very large functions use it: `sub__putimage`, `sub__maptriangle`, `qbs_input`,
-   `display`, `qbsub_width`, `qbg_screen`.
+3. **`goto`.** 757 lines use it. The most are in `screen.cpp` (99), `files.cpp` (80), `shell.cpp` (60) and `libqb.cpp` (59).
+   Several very large functions use it: `sub__putimage`, `sub__maptriangle`, `display`, `qbsub_width`,
+   `qbg_screen`.
 
 **Not planned.** These are QB64pe's designs that this runtime still has. Items 4 and 5 would change with a new runtime
 ABI, and item 7 with other libraries (`someday\runtime-and-platforms.md`, "Option E" and "Option F").

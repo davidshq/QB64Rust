@@ -1,6 +1,7 @@
 //! Byte lexer, lossless syntax tree and parser (design D2–D4).
 
 pub mod ast;
+pub mod binary;
 mod data;
 pub mod encoding;
 pub mod extensions;

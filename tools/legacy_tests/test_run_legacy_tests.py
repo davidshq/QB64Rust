@@ -4729,3 +4729,144 @@ class WasmOptions(unittest.TestCase):
         rc, err = self.main_with("--suite", "compile", "--platform", "wasm")
         self.assertEqual(rc, 2)
         self.assertIn("--platform wasm takes --suite corpus or verification", err)
+
+
+class Sanitizer(unittest.TestCase):
+    """--sanitize address and --divergence (spec testing/check-workflow, "The sanitizer step")."""
+
+    def main_with(self, *argv):
+        """Runs the runner's `main` with the arguments; returns its exit code and stderr."""
+        err = io.StringIO()
+        with (
+            mock.patch.object(sys, "argv", ["run_legacy_tests.py", *argv]),
+            mock.patch.object(sys, "stderr", err),
+        ):
+            return rlt.main(), err.getvalue()
+
+    def test_the_compile_line_takes_the_option(self):
+        """A --sanitize run builds each program with `--sanitize address`; any other run without it."""
+        self.assertEqual(
+            rlt.instrument_flags(SimpleNamespace(sanitize="address")), ["--sanitize", "address"]
+        )
+        self.assertEqual(rlt.instrument_flags(SimpleNamespace(sanitize=None)), [])
+
+    def test_the_environment_sends_reports_to_the_results_folder(self):
+        """The reports go to files in the results folder, earlier ones are removed, leaks are not looked for, and
+        the toolchain's tools come first on PATH."""
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d) / "results"
+            results.mkdir()
+            (results / f"{rlt.SANITIZER_LOG}.123").write_text("old", encoding="utf-8")
+            (results / "other.txt").write_text("kept", encoding="utf-8")
+            env = {"PATH": "before"}
+            rlt.sanitizer_setup(results, Path(d) / "bin", env)
+            self.assertEqual(sorted(p.name for p in results.iterdir()), ["other.txt"])
+            self.assertEqual(
+                env["ASAN_OPTIONS"], f"detect_leaks=0:log_path='{results / rlt.SANITIZER_LOG}'"
+            )
+            self.assertEqual(env["PATH"], f"{Path(d) / 'bin'}{os.pathsep}before")
+            env = {"PATH": "before"}
+            rlt.sanitizer_setup(results, None, env)
+            self.assertEqual(env["PATH"], "before")
+
+    def test_a_sanitizer_run_leaves_the_log_off(self):
+        """The environment of a --sanitize run does not turn libqb's log on; any other run's does."""
+        with tempfile.TemporaryDirectory() as d:
+            log = Path(d) / "log.txt"
+            ours = {"ASAN_OPTIONS": f"detect_leaks=0:log_path='{Path(d) / rlt.SANITIZER_LOG}'"}
+            with mock.patch.dict(os.environ, ours):
+                self.assertNotIn("QB64PE_LOG_HANDLERS", rlt.run_env("y", log))
+                env = rlt.program_env()
+                rlt.log_env(env, log)
+                self.assertNotIn("QB64PE_LOG_HANDLERS", env)
+            with mock.patch.dict(os.environ):
+                os.environ.pop("ASAN_OPTIONS", None)
+                self.assertEqual(rlt.run_env("y", log)["QB64PE_LOG_HANDLERS"], "file")
+                env = rlt.program_env()
+                rlt.log_env(env, log)
+                self.assertEqual(env["QB64PE_LOG_FILE_PATH"], str(log))
+
+    def test_each_report_is_a_line_and_its_text(self):
+        """A report file gives its name with the error it names, and its whole text; no file gives nothing."""
+        with tempfile.TemporaryDirectory() as d:
+            results = Path(d)
+            self.assertEqual(rlt.sanitizer_reports(results), [])
+            report = [
+                "=====",
+                "==7==ERROR: AddressSanitizer: heap-use-after-free on address 0x1",
+                "READ",
+            ]
+            (results / f"{rlt.SANITIZER_LOG}.7").write_text("\n".join(report), encoding="utf-8")
+            (results / f"{rlt.SANITIZER_LOG}.9").write_text("cut short", encoding="utf-8")
+            self.assertEqual(
+                rlt.sanitizer_reports(results),
+                [
+                    (
+                        f"{rlt.SANITIZER_LOG}.7: AddressSanitizer: heap-use-after-free on address 0x1",
+                        "\n".join(report),
+                    ),
+                    (f"{rlt.SANITIZER_LOG}.9: a report with no ERROR line", "cut short"),
+                ],
+            )
+
+    def test_the_options_that_do_not_combine_are_refused(self):
+        """--sanitize takes no --pass-cache; --divergence is the verification suite's."""
+        compiler = str(Path(sys.executable).with_name("qb64rust.exe"))
+        rc, err = self.main_with(
+            "--suite",
+            "verification",
+            "--qb64",
+            compiler,
+            "--sanitize",
+            "address",
+            "--pass-cache",
+            "x",
+        )
+        self.assertEqual(rc, 2)
+        self.assertIn("--sanitize applies to --suite corpus, verification or compile", err)
+        rc, err = self.main_with("--suite", "corpus", "--qb64", compiler, "--divergence", "D-085")
+        self.assertEqual(rc, 2)
+        self.assertIn("--divergence applies to --suite verification without --record", err)
+
+    def test_a_row_selects_the_programs_whose_sidecar_lists_it(self):
+        """divergence_rows reads the sidecar in tests/verification/divergences; a program without one has none."""
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d) / "divergences"
+            folder.mkdir()
+            (folder / "p.divergences").write_text("D-085  # an extension", encoding="utf-8")
+            with mock.patch.object(rlt, "VERIFICATION_LISTS", Path(d)):
+                self.assertEqual(rlt.divergence_rows("p"), {"D-085"})
+                self.assertEqual(rlt.divergence_rows("q"), set())
+
+    @unittest.skipUnless(os.name == "nt", "the step runs on Windows")
+    def test_a_real_report_reaches_the_results_folder(self):
+        """A program built with the sanitizer that reads freed memory, run in the environment sanitizer_setup
+        gives, writes its report where sanitizer_reports finds it: ASAN_OPTIONS' quoted log_path holds, with a
+        drive's colon and a blank, and the runtime loads from the toolchain's bin. Without this the step could
+        pass a use of freed memory. A C program, so no BASIC build is needed."""
+        tools = rlt.toolchain_bin(rlt.REPO / "target" / "release" / "qb64rust.exe")
+        if tools is None:
+            self.skipTest("no release compiler or no installed toolchain")
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d) / "freed.c"
+            source.write_text(
+                "#include <stdlib.h>\nint main(void) {\n    int *volatile p = malloc(16);\n    p[1] = 7;\n"
+                "    free(p);\n    return p[1];\n}\n",
+                encoding="ascii",
+            )
+            exe = Path(d) / "freed.exe"
+            subprocess.run(
+                [str(tools / "clang.exe"), "-fsanitize=address", "-g", str(source), "-o", str(exe)],
+                check=True,
+                capture_output=True,
+                timeout=120,
+            )
+            results = Path(d) / "results folder"
+            env = {k: v for k, v in os.environ.items() if k != "ASAN_OPTIONS"}
+            rlt.sanitizer_setup(results, tools, env)
+            run = subprocess.run([str(exe)], env=env, capture_output=True, text=True, timeout=60)
+            self.assertNotEqual(run.returncode, 0)
+            reports = rlt.sanitizer_reports(results)
+            self.assertEqual(len(reports), 1, run.stderr)
+            self.assertIn("AddressSanitizer: heap-use-after-free", reports[0][0])
+            self.assertIn("freed.c:6", reports[0][1])

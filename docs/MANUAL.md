@@ -159,6 +159,7 @@ A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe t
 | `--call-trace`, `--no-call-trace` | A runtime error's message also lists the procedures that were running, with the line of each call; see [The call stack of a runtime error](#the-call-stack-of-a-runtime-error) |
 | `--coverage` | A build that counts how often each statement runs; see [Measuring which lines run](#measuring-which-lines-run) |
 | `--trace-values` | A build that records the values each variable takes; see [Recording the values of variables](#recording-the-values-of-variables) |
+| `--sanitize address` | A build whose own C++ runs under AddressSanitizer, which stops the program at a use of freed memory or a write past a block, in the compiler's generated code or in a `DECLARE LIBRARY` header. libqb itself is not instrumented. On Windows the toolchain's `bin` folder must be on `PATH` when the program runs. Tested on Windows only. Not with `--target wasm` |
 | `--include-root <dir>` | Where `$INCLUDE` files and `DECLARE LIBRARY` headers are looked for after the program's own folder (by default the folder of `qb64rust.exe`, as QB64pe looks in its own folder) |
 | `--toolchain-root <dir>` | The C++ toolchain to use instead of the installed one |
 | `--libqb-root <dir>` | Another copy of libqb, for example one in a folder you can write to |

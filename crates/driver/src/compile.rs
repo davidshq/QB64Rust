@@ -43,6 +43,8 @@ pub struct CompileOptions {
     pub libqb_coverage: bool,
     /// `--trace-values`: a record call at each store into a variable (OpenSpec change `value-trace`).
     pub trace: bool,
+    /// `--sanitize address`: the program's own C++ with AddressSanitizer (spec `compiler/cli`, "Sanitizer build").
+    pub sanitize: bool,
     /// A call stack in a runtime error's message (OpenSpec change `call-trace`): `--call-trace`, `[build]`
     /// `call_trace`, or `--debug`, as `settings::Build::call_trace` decides.
     pub call_trace: bool,
@@ -237,6 +239,7 @@ pub fn compile_exe(
 
     let mut settings = build_settings(&o.settings).inspect_err(|_| remove_old())?;
     settings.debug = o.debug;
+    settings.sanitize = o.sanitize;
     settings.fixes = o.fixes;
     settings.extensions = o.extensions;
     settings.strings = fe.map.strings();

@@ -563,7 +563,7 @@ files SHALL hold no path or name of the machine that recorded them.
 `--coverage` SHALL combine with `--pass-cache` in the corpus, compile and verification suites. A pass SHALL then
 be remembered with the coverage record of its run. A program served from the cache SHALL add that record to the
 `--coverage` file. A coverage build and an ordinary build of one program SHALL never share a pass.
-`--libqb-coverage`, `--trace-values` and `--call-trace` SHALL still not combine with `--pass-cache`.
+`--libqb-coverage`, `--trace-values`, `--call-trace` and `--sanitize` SHALL still not combine with `--pass-cache`.
 
 #### Scenario: A served program's record
 - **WHEN** the corpus suite passes with `--coverage` and `--pass-cache`, and runs again with nothing changed and a

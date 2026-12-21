@@ -1919,7 +1919,79 @@ fn help() {
             "{word}: {out}"
         );
         assert!(out.contains("[--trace-values]"), "{word}: {out}");
+        assert!(out.contains("[--sanitize address]"), "{word}: {out}");
     }
+}
+
+/// `--sanitize` takes `address` alone (spec `compiler/cli`, "Sanitizer build", scenario "Another sanitizer").
+#[test]
+fn sanitize_takes_address_alone() {
+    let d = scratch("sanitize-word");
+    std::fs::write(d.join("p.bas"), "PRINT 1\n").unwrap();
+    let o = qb64rust(&d, &["-x", "--sanitize", "thread", "p.bas"]);
+    assert!(!o.status.success());
+    let said = format!("{}{}", stdout(&o), stderr(&o));
+    assert!(said.contains("--sanitize takes address, not `thread`"), "{said}");
+}
+
+/// A sanitizer build (spec `compiler/cli`, "Sanitizer build"): the program's own C++, here a library header's,
+/// reads memory it freed. The build with `--sanitize address` stops there with AddressSanitizer's report, which
+/// names the header's line; the build without it runs on. On Windows, where the toolchain brings the sanitizer's
+/// runtime, which the program loads from the toolchain's `bin`.
+#[test]
+#[cfg(windows)]
+#[ignore = "needs the QB64pe reference clone"]
+fn sanitizer_build_reports_freed_memory() {
+    let d = scratch("sanitize");
+    std::fs::write(
+        d.join("freed.h"),
+        "#include <stdlib.h>\nstatic int32 read_freed() {\n    int32 *volatile p = (int32 *)malloc(16);\n    \
+         p[1] = 7;\n    free(p);\n    return p[1];\n}\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.join("p.bas"),
+        "$CONSOLE:ONLY\nDECLARE LIBRARY \"freed\"\n    FUNCTION read_freed& ()\nEND DECLARE\n\
+         PRINT \"before\"\nPRINT read_freed&\nPRINT \"after\"\nSYSTEM\n",
+    )
+    .unwrap();
+    let build = |exe: &Path, extra: &[&str]| {
+        let mut line = vec!["-q", "-x"];
+        line.extend(extra);
+        line.extend(["p.bas", "-o", exe.to_str().unwrap()]);
+        let o = qb64rust_build(&d, &line);
+        assert!(o.status.success(), "{}", stdout(&o));
+    };
+    let plain = d.join("plain.exe");
+    build(&plain, &[]);
+    let r = run(unattended(&plain).current_dir(&d), None, PROGRAM_LIMIT, "program");
+    assert_eq!(r.status.code(), Some(0), "{}", stderr(&r));
+    assert!(stdout(&r).contains("after"), "{}", stdout(&r));
+
+    let exe = d.join("p.exe");
+    build(&exe, &["--sanitize", "address"]);
+    let mut path = vec![support::toolchain("")];
+    path.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    let r = run(
+        unattended(&exe)
+            .current_dir(&d)
+            .env("PATH", std::env::join_paths(path).unwrap())
+            .env_remove("ASAN_OPTIONS"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert_ne!(r.status.code(), Some(0));
+    assert!(
+        stdout(&r).contains("before") && !stdout(&r).contains("after"),
+        "{}",
+        stdout(&r)
+    );
+    let report = stderr(&r);
+    assert!(
+        report.contains("AddressSanitizer: heap-use-after-free") && report.contains("freed.h:6"),
+        "{report}"
+    );
 }
 
 /// `--version` with another argument is a usage error (spec `compiler/cli`, scenario "With other arguments").
@@ -7436,6 +7508,26 @@ fn format_of_a_program_with_an_error() {
     assert!(!d.join("out.bas").exists(), "no output file");
 }
 
+/// The formatter writes nothing for a file saved in an old editor's binary form, also over the file itself (spec
+/// `compiler/pipeline`, "A file saved in a binary form").
+#[test]
+fn format_of_a_binary_file() {
+    let d = scratch("format-binary");
+    let binary: &[u8] = &[0xFC, 0, 1, 0, 12, 0, 0x81, 0, b'A', b'"', 10, 7];
+    std::fs::write(d.join("prog.bas"), binary).unwrap();
+    for out in ["out.bas", "prog.bas"] {
+        let o = qb64rust(&d, &["-y", "-q", "prog.bas", "-o", out]);
+        assert_eq!(o.status.code(), Some(1), "{out}");
+        let said = stdout(&o);
+        assert!(
+            said.contains("QuickBASIC 4.5's binary format") && said.contains("1 error"),
+            "{said}"
+        );
+    }
+    assert!(!d.join("out.bas").exists(), "no output file");
+    assert_eq!(std::fs::read(d.join("prog.bas")).unwrap(), binary);
+}
+
 /// An error of a later stage does not stop `-y` (spec `compiler/format`, "A SUB that is not defined"; design D1 of
 /// `include-file-program`): the error is printed, the file is written, and the exit status is 0.
 #[test]
@@ -8320,6 +8412,13 @@ fn target_wasm_refused_options() {
             "{option}"
         );
     }
+    let o = qb64rust(&d, &["-x", "--target", "wasm", "--sanitize", "address", "p.bas"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(
+        stdout(&o).contains("--sanitize: sanitizer builds are not available on the wasm target"),
+        "{}",
+        stdout(&o)
+    );
     let o = qb64rust(&d, &["test", "--target", "wasm", "."]);
     assert_eq!(o.status.code(), Some(1));
     assert!(

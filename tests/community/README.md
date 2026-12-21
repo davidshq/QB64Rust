@@ -1,8 +1,9 @@
 # Community programs
 
-Programs that people wrote and published for QB64pe, checked with QB64Rust's front end. The set is 68 GitHub
+Programs that people wrote and published for QB64pe, checked with QB64Rust's front end. The set is 69 GitHub
 repositories: 66 chosen in `studies\44` (the QB64-PE Museum, the Libraries Pack, DRAW, InForm-PE, the Lance Haffner
 games, HamCalc64 and others), and QB64_GJ_LIB and Steve McNeill's Toolbox, added from `studies\50` on 2026-11-16.
+qTrek's own repository was added on 2026-12-20 for its 2026 version; the Museum holds the 2014 one.
 The spec is `openspec\specs\testing\community-programs`.
 
 **No file of any of these repositories is kept here.** This folder holds only names and commits:
@@ -147,4 +148,5 @@ that look like compiler gaps are rows of `SOMEDAY.md` with the source `community
 | `qbx` | 327 | 259 |
 | `qb64_gj_lib` | 129 | 40 |
 | `qb64-phoenix-edition-toolbox` | 37 | 9 |
-| **all 68** | **4143** | **3077** |
+| `qtrek.bas` | 1 | 1 |
+| **all 69** | **4144** | **3078** |

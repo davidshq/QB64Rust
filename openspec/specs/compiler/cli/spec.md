@@ -336,6 +336,30 @@ written SHALL be the same as before this change. The option SHALL combine with `
 - **THEN** each file holds its own record, and the counts record is the one the build with `--coverage` alone
   writes
 
+### Requirement: Sanitizer build
+`qb64rust --sanitize address` with a compile line SHALL build a program whose own C++ runs under AddressSanitizer:
+the code the compiler writes, the run-time headers it writes into the program, and the headers of
+`DECLARE LIBRARY`. Those objects SHALL be compiled with `-fsanitize=address`, `-g` and frame pointers, the link
+SHALL bring the sanitizer's runtime, and the executable SHALL be left unstripped. libqb's objects SHALL be the
+ones every build shares, built without the sanitizer. Such a build SHALL have a key in the build cache and a
+precompiled header of its own. Without the option the C++ written, the make command and the build's key SHALL be
+as before. `address` SHALL be the only sanitizer taken. On Windows the program loads the sanitizer's runtime from
+the toolchain's `bin` folder, which must then be on `PATH` when it runs. The option is taken on Linux and macOS
+too, where no test has built a program with it.
+
+#### Scenario: Freed memory is read
+- **WHEN** a program whose library header reads memory after freeing it is built with `--sanitize address` and run
+- **THEN** it stops at that read with AddressSanitizer's report, which names the header's line, and its exit
+  status is not 0
+
+#### Scenario: The build without the option
+- **WHEN** the same program is built without `--sanitize`
+- **THEN** it runs to its end, and its build has the key it had before this option
+
+#### Scenario: Another sanitizer
+- **WHEN** `--sanitize thread` is given
+- **THEN** the compiler refuses it and says that `--sanitize` takes `address`
+
 ### Requirement: Debug build
 `qb64rust --debug` with a compile line SHALL build a program for a debugger: its own objects compiled with debug
 information (`-g`) and without optimisation, the executable left unstripped, and the debug symbol file written
@@ -532,7 +556,8 @@ name the `.js` file and SHALL end in `.js`; another ending is an error with stat
 - **THEN** both are gone after the command, as an executable is after a failed build
 
 ### Requirement: Options that a wasm build does not take
-With `--target wasm`, the debug build, the coverage build, the value-trace build, the unit-test run and
+With `--target wasm`, the debug build, the coverage build, the value-trace build, the sanitizer build, the
+unit-test run and
 `qb64rust dap` SHALL be refused with status 1 and a message that names the option and the target. `$EXEICON`
 and `$VERSIONINFO` SHALL be treated as on Linux.
 

@@ -59,10 +59,22 @@ A program with an `.external` sidecar runs every time. `--force` runs every prog
 pass is remembered again and the pass of a program that fails is removed, so that no later run serves it. Each
 whole suite's record keeps `uncached`, the start of its last such run. A run with failures counts, one cut short
 does not. `just merge`, and `just status` in a tree where a merge ran, print the oldest of those dates, and say
-that an uncached run is due when a suite has none or it is more than 30 days old (`UNCACHED_DAYS`). The line
+that an uncached run is due when a suite has none or it is more than 30 days old (`UNCACHED_DAYS`). The record
+keeps the runner's hash and its `RUNNER_PASS_VERSION` with the date (`uncached_runner`). When
+`run_legacy_tests.py` changed since and the version is the same, the line says so: raise the version if the
+change alters how a program is built, run or judged. The line
 refuses nothing. Claude proposes the run, `just merge --force` (about 3 h 10 min on 2026-12-16), for after the
 release, at a time the user does not need the machine. When no whole suite has a date, no uncached run is on
 record, and the merge itself is run with `--force`.
+
+**The step `sanitize`** (spec `testing/check-workflow`, "The sanitizer step"). In the full layer, in the suites
+VM: the verification programs that run with a language extension on, each built with `qb64rust --sanitize
+address`, so the C++ the compiler writes for lists, maps, shared records and copied arguments runs under
+AddressSanitizer. The runner picks them with `--divergence D-085`, the row every such program's sidecar names: 96
+programs on 2026-12-20, 7 min 45 s in the VM with its start. A program must give its expected output, and any report fails
+the step. The step's log holds each report whole; its file, `sanitizer.<process>` in
+`target\legacy-tests-sanitize`, stays in the VM. libqb itself is not
+instrumented, and its log is off in such a run (`sanitizing` in `run_legacy_tests.py` says why).
 
 **A failed test of `cli` runs once more.** When `cli` fails and its log names at most three failed tests under
 libtest's last `failures:` heading, `check` runs them again in the same place, with `--ignored --exact` and their
@@ -83,7 +95,7 @@ again, as before; `--force` runs.
 A step that builds and runs programs can run on the host or in the suites VM, the Hyper-V VM `qb64rust-suites`
 (`tools\winvm\README.md`, "The suites VM"; OpenSpec change `vm-suites`). These steps are marked `vm` in
 `steps.py`: `slice`, `upstream`, `verification`, `callsite`, `cli`, `qbasic`, `addprefix`, `format`,
-`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `guide-topics`, `nofold`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-unit`, `libqb-coverage`, `libqb-coverage-rerun`, `libqb-unit-coverage`, and the merge's `corpus-whole`, `upstream-whole` and
+`format-corpus`, `differential`, `reference-examples`, `guide-recipes`, `guide-topics`, `nofold`, `sanitize`, `coverage`, `community`, `community-partial`, `wasm-verification`, `wasm-rerun`, `libqb-unit`, `libqb-coverage`, `libqb-coverage-rerun`, `libqb-unit-coverage`, and the merge's `corpus-whole`, `upstream-whole` and
 `verification-whole`. Every other step runs on the host: `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`,
 `tools`, `tools-check`, `libqb-flags-out`, `libqb-uninitialized`, `format-rewrites` (alone: a thread on every core), the Linux steps, the merge's own readers.
 

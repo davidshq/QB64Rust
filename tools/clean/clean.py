@@ -77,6 +77,7 @@ PROTECTED = frozenset(
         "legacy-tests-guide-topics",
         "legacy-tests-reference",
         "legacy-tests-nofold",
+        "legacy-tests-sanitize",
         # QB64pe: the copies a run uses, the clone, its build and the roots of the v58 and v70 programs
         "qb64pe-copies",
         "qb64pe-clone",

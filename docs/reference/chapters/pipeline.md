@@ -49,6 +49,12 @@ saved as code page 437. A file saved as UTF-8 says so with the line `'$ENCODING:
 character ([$ENCODING](../entries/meta-encoding.md)).
 <!-- src: compiler/pipeline "Source is bytes"; verification\v74_e_undeclared_text; D-077 -->
 
+A file that QuickBASIC 4.5 saved in its binary format is not text, and QuickBASIC 4.5 saves so unless told
+otherwise. Such a file, as the main file or an included one, is one compile error at its first line: "this file is
+in QuickBASIC 4.5's binary format, not text", with how to save it as text. The binary formats of BASIC PDS 7.1's QBX
+and of Visual Basic for DOS are named the same way.
+<!-- src: compiler/pipeline "A file saved in a binary form" -->
+
 ## The preprocessor
 
 `$IF`, `$ELSEIF`, `$ELSE` and `$END IF` keep or drop lines, in file order across included files; `$LET` sets a name

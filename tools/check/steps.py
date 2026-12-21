@@ -762,6 +762,33 @@ STEPS: tuple[Step, ...] = (
         vm=True,
         outputs=results("results-partial", "target/legacy-tests-nofold"),
     ),
+    # The programs that run with a language extension on (those whose sidecar names D-085), each built with
+    # AddressSanitizer: the code generator's own memory rules, for lists, maps, shared records and copied
+    # arguments, are where a use of freed memory would come from (spec testing/check-workflow, "The sanitizer
+    # step"). No pass cache: the runner refuses it with --sanitize, and a pass of this build is no other step's.
+    Step(
+        "sanitize",
+        FULL,
+        runner(
+            "verification",
+            *CACHES[:4],
+            "--results",
+            "target/legacy-tests-sanitize",
+            "--wait",
+            "--sanitize",
+            "address",
+            "--divergence",
+            "D-085",
+        ),
+        BUILT
+        + LIBQB
+        + RUNNER_FILES
+        + ("verification/**", "!verification/*.exe", "tests/verification/**"),
+        needs=("build",),
+        external=("toolchain",),
+        vm=True,
+        outputs=results("results-partial", "target/legacy-tests-sanitize"),
+    ),
     Step(
         "coverage",
         FULL,

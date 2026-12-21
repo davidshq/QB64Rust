@@ -49,12 +49,22 @@ are released together under one version number.
 - **`--trace-values` no longer stops the compiler** on a store into a member of a record item, such as
   `p[0].age = 4` or `p[0].kids = ["a"]`. It gave "internal compiler error: a member of a place of type List". The
   store is counted as an `untraced` line `item` under the list's name.
+- **`qb64rust --sanitize address` builds a program whose own C++ runs under AddressSanitizer.** The program stops
+  with a report at a use of freed memory or a write past a block, in the code the compiler writes or in a
+  `DECLARE LIBRARY` header, and the report names the BASIC line. libqb itself is built as before. On Windows the
+  toolchain's `bin` folder must be on `PATH` when the program runs. Tested on Windows only. Not for the wasm
+  target.
+- **A file saved in QuickBASIC 4.5's binary format is one error** that says so and how to save it as text, where
+  it gave a page of parse errors. The same holds for BASIC PDS 7.1's QBX, Visual Basic for DOS, and any other file
+  that starts with the byte 0xFC and holds a zero byte, as the main file or an included one.
 - **`_UPRINTWIDTH` and `_UPRINTSTRING` with encoding 8 treat text that ends inside a UTF-8 character the same on
   every platform**: the text is invalid, so the width is 0 and nothing is drawn. On Linux
   `_UPRINTWIDTH("a" + CHR$(195), 8)` gave 8.
 - **`_LOADIMAGE` of an ICO or CUR file with 16 bits per pixel shows the file's colors.** The image was
   read with the wrong bits for each color and decoded a second time as a 24-bit one, with red and blue
   swapped. A 16-bit image with color masks of its own (`BI_BITFIELDS`) does not load.
+- **`INPUT` of a `_FLOAT` takes a number of more than 1,024 digits.** The program crashed with an access
+  violation, for example at 1,100 digits.
 - **`_ARRAYCOPY` of an array of lists or maps is a compile error.** It was accepted, and the program crashed.
 - **Renaming a `TYPE` in the editor** also works when the type is used in a list or a map, as `LIST OF City`. It
   was refused.
