@@ -81,6 +81,8 @@ WHOLE_PROGRAMS = {
     "hexoctbin": "internal/c/libqb/src/hexoctbin.cpp",
     "qbs": "internal/c/libqb/src/qbs.cpp",
     "qbs_str": "internal/c/libqb/src/qbs_str.cpp",
+    "qbs_tostr": "internal/c/libqb/src/qbs__tostr.cpp",
+    "qbs_cmem": "internal/c/libqb/src/qbs_cmem.cpp",
     "string_functions": "internal/c/libqb/src/string_functions.cpp",
     "command": "internal/c/libqb/src/command.cpp",
     "datetime": "internal/c/libqb/src/datetime.cpp",

@@ -25,11 +25,6 @@ A question left open is put again at the next merge into `main`.
   default parameters are not.
 - `studies\71` §9: four questions on databases (2026-12-20): the order (SQLite first, the others on request),
   PDS's ISAM left out, SQLite's own module before a shared interface, and C code in `[dependencies]`.
-- The IDE's study, `..\qb64rust-ide\docs\studies\01-the-ide.md` §11: twelve questions (2026-12-21): whether
-  its feature list is whole, its nine rules, the layout (mockups in `01-mockups\index.html`), a terminal,
-  the installer before the debugger, tidying each line, Git, which keys are the default, Run and debug as
-  one thing, an Immediate tab, who tries it, and its name. `studies\73`
-  points there.
 - `studies\74` §9: four questions on an MCP server, `qb64rust mcp` (2026-12-21): whether and when to build it,
   whether it may send the reference's pages from inside the binary (the ruling of 2026-12-01 says "there is no
   offline help"), `run` in the first step and `screen` in the second, and whether to tell grymmjack.

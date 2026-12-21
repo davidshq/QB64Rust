@@ -13,13 +13,11 @@ How an item is built and removed:
   (user, 2026-12-21). The sorting is Claude's, on the panel's pragmatic engineer's advice: every one of the 743
   `goto` lines of libqb's own code sorted by function and by the direction of its jump (2026-12-21). The pieces,
   in order:
-  1. **Unit tests where nothing runs the code**: check the suites' numbers of `qbs__tostr.cpp` (52%) and
-     `qbs_cmem.cpp` (45%) against the code, and add tests there if they hold. A test changes no libqb code.
-  2. **`draw.cpp` and `print-using.cpp`: the loops written with `goto`** (76 lines: `sub_draw`, `draw_num`,
+  1. **`draw.cpp` and `print-using.cpp`: the loops written with `goto`** (76 lines: `sub_draw`, `draw_num`,
      `print_using` and its three digit counters). Each has a flag of its own (`DEP_DRAW`, `DEP_PRINT_USING`), so
      a change leaves the other programs' pass keys alone. Unit tests first, then old and new code compared on
      random input, as for `INPUT`.
-  3. **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
+  2. **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
      program anyway (the next merge does, with `--force`):
      - reading numbers and strings from a file and from `DATA` (72 lines in `files.cpp`:
        `n_inputnumberfromfile`, `n_inputnumberfromdata`, `sub_file_input_string`, `sub_read_string`,
@@ -32,7 +30,7 @@ How an item is built and removed:
      - the globals that only one object uses becoming `static` there, or removed if nothing reads them: 255 of
        libqb's own, counted with `nm` on 2026-12-21. 193 are in `libqb.cpp`, 13 in `files.cpp`, and the rest in
        12 more files. A name that a header, `qbx.cpp`, the code generator or a unit test names was not counted.
-       The 11 of `draw.cpp` and `print-using.cpp` go with step 2, and the 9 of `x86-emulator.cpp`, which has a
+       The 11 of `draw.cpp` and `print-using.cpp` go with step 1, and the 9 of `x86-emulator.cpp`, which has a
        flag of its own (`DEP_CALL_ABSOLUTE`), on their own.
 
   When these are done, this item leaves `TODO.md`.

@@ -52,6 +52,8 @@ statement in BASIC; each header says so. What they run of the file each is writt
 | `hexoctbin.bas`, `.h` | `HEX$`, `OCT$` and `_BIN$` (`libqb\src\hexoctbin.cpp`): 58 checks |
 | `qbs.bas`, `.h` | The strings' memory (`libqb\src\qbs.cpp`): 10 checks of strings made and freed while libqb packs them and moves them |
 | `qbs_str.bas`, `.h` | `STR$` for each type (`libqb\src\qbs_str.cpp`): 40 checks |
+| `qbs_tostr.bas`, `.h` | `_TOSTR$` for each type (`libqb\src\qbs__tostr.cpp`): 52 checks of the lowest and highest integers, and of each floating type with the digits left out, passed, out of range and below 0 |
+| `qbs_cmem.bas`, `.h` | The strings in conventional memory (`libqb\src\qbs_cmem.cpp`): 56 checks of their descriptors in DBLOCK, a temporary taken over, each way a longer text finds room, the strings packed when the space runs out, and the list of strings closed up and doubled past 65,536. The out-of-memory errors end the program and are not tested |
 | `string_functions.bas`, `.h` | `SPACE$`, `STRING$`, `INSTR`, `_INSTRREV`, `MID$`, `LSET`, `RSET`, the trims, `_STRCMP` and `_STRICMP` (`libqb\src\string_functions.cpp`): 55 checks |
 | `command.bas`, `.h` | `COMMAND$` and `_COMMANDCOUNT` (`libqb\src\command.cpp`): 11 checks |
 | `datetime.bas`, `.h` | `DATE$` and `TIME$` against C's clock (`libqb\src\datetime.cpp`): 3 checks |
