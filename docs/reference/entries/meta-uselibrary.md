@@ -14,6 +14,12 @@ It reads the descriptor `libraries\descriptors\author\library.ini` under the com
 its `[LIBRARY INCLUDES]` section names from `libraries\includes\author\library\`.
 <!-- src: language/external-libraries "$USELIBRARY"; verification\v58_u00_one -->
 
+In a project whose `qb64rust.toml` has a `[dependencies]` table, the descriptor is looked for in each dependency's
+folder first, in the table's order, then under the compiler's folder. A clone of the QB64-PE Libraries Pack is such
+a folder as it is. The library's files are read from the folder where its descriptor was found. When no descriptor
+is found, the error also names each git dependency that is not fetched.
+<!-- src: language/external-libraries "$USELIBRARY"; crates\driver\tests\it\dependencies.rs -->
+
 `IncAtTop` files go before the program's first line, `IncAfterMain` after the main module's end, and `IncAtBottom`
 after its last line.
 <!-- src: language/external-libraries "$USELIBRARY" -->

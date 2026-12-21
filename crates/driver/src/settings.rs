@@ -2,7 +2,8 @@
 //! above the main file, read once for its `[fixes]` (spec `compiler/fixes`), `[format]` (spec `compiler/format`)
 //! and `[lints]` (spec `compiler/lints`) tables, for `[project]` `main` and `exclude` (the language server's) and
 //! `encoding` (spec `compiler/source-encoding`), and
-//! for `[build]` `output` and `copy` (spec `compiler/cli`, "The output folder"). Any other table is ignored. The command line's options go over the file: `fixes.rs`, `lints.rs`, and `main.rs` for the
+//! for `[build]` `output` and `copy` (spec `compiler/cli`, "The output folder"), and for `[dependencies]` (spec
+//! `compiler/dependencies`, read by `dependencies.rs`). Any other table is ignored. The command line's options go over the file: `fixes.rs`, `lints.rs`, and `main.rs` for the
 //! layout settings.
 
 use crate::lints::Lints;
@@ -75,6 +76,9 @@ pub struct Build {
     /// The whole program is checked as if it began with `OPTION _EXPLICIT`. And whether an unused label is an error,
     /// which the edition alone says.
     pub strict: Strict,
+    /// The `[dependencies]` table as a build finds it: each folder, or why it cannot be used (OpenSpec change
+    /// `project-dependencies`, design D5).
+    pub dependencies: Vec<qb64rust_syntax::Dependency>,
 }
 
 /// One entry of `[build]` `copy`: a file or a folder that a build copies into the output folder.
@@ -114,6 +118,7 @@ impl Build {
             strings: None,
             extensions: Extensions::OFF,
             strict: Strict::default(),
+            dependencies: Vec::new(),
         }
     }
 
@@ -177,6 +182,8 @@ struct Parsed {
     /// labels.
     strict: Strict,
     build: BuildTable,
+    /// `[dependencies]` (OpenSpec change `project-dependencies`, design D1).
+    dependencies: Vec<crate::dependencies::Declared>,
 }
 
 /// The first `qb64rust.toml` in the folder of the main file `main` or a folder above it.
@@ -230,6 +237,7 @@ pub fn load_with(
             build.strings = parsed.strings;
             build.extensions = parsed.extensions;
             build.strict = parsed.strict;
+            build.dependencies = crate::dependencies::resolve(&root, &parsed.dependencies);
             Ok((parsed.project, build, Some(file)))
         }
         None => Ok(none()),
@@ -254,8 +262,10 @@ pub fn main_of(doc: &Path) -> Option<PathBuf> {
 pub fn project_defaults(main: &Path) -> Option<qb64rust_lsp::Defaults> {
     let settings = find_settings(main)?;
     let parsed = parse_all(&std::fs::read(&settings).ok()?).ok()?;
+    let folder = settings.parent()?.to_path_buf();
     Some(qb64rust_lsp::Defaults {
-        folder: settings.parent()?.to_path_buf(),
+        dependencies: crate::dependencies::resolve(&folder, &parsed.dependencies),
+        folder,
         encoding: parsed.encoding,
         extensions: parsed.extensions,
         strict: parsed.strict,
@@ -378,6 +388,17 @@ fn read_all_with(path: &Path, edition: Option<Edition>) -> Result<Parsed, Settin
         line: Some(line),
         message,
     })
+}
+
+/// The `[project]` `encoding` and the `[extensions]` of the settings file `path`, its edition's defaults included:
+/// what a dependency's own settings file gives the dependency's files (design D8 of `project-dependencies`).
+pub(crate) fn encoding_and_extensions(path: &Path) -> Result<(Option<SourceEncoding>, Extensions), SettingsError> {
+    read_all(path).map(|p| (p.encoding, p.extensions))
+}
+
+/// The `[dependencies]` table of the settings file `path`, for `qb64rust fetch`. Any error of the file stops it.
+pub(crate) fn declared_dependencies(path: &Path) -> Result<Vec<crate::dependencies::Declared>, SettingsError> {
+    read_all(path).map(|p| p.dependencies)
 }
 
 /// Whether the bytes of a settings file in the folder `root` can be used, with every check a build makes; an error
@@ -520,6 +541,10 @@ fn parse_all_with(bytes: &[u8], edition: Option<Edition>) -> Result<Parsed, (u32
         Some(t) => build_table(t, &line)?,
         None => BuildTable::default(),
     };
+    let dependencies = match table("dependencies")? {
+        Some(t) => crate::dependencies::table(t, &line)?,
+        None => Vec::new(),
+    };
     Ok(Parsed {
         project,
         exclude,
@@ -531,6 +556,7 @@ fn parse_all_with(bytes: &[u8], edition: Option<Edition>) -> Result<Parsed, (u32
             ..defaults.strict()
         },
         build,
+        dependencies,
     })
 }
 
@@ -957,6 +983,23 @@ mod tests {
         );
     }
 
+    /// `[dependencies]` is read beside the other tables, and a bad entry stops the file at its line (OpenSpec change
+    /// `project-dependencies`, design D1).
+    #[test]
+    fn dependencies_table() {
+        let deps = |text: &str| parse_all(text.as_bytes()).map(|p| p.dependencies);
+        assert_eq!(deps("[fixes]\nall = true\n"), Ok(vec![]));
+        let read = deps("[fixes]\nall = true\n\n[dependencies]\nmylib = { path = \"../shared\" }\n").unwrap();
+        assert_eq!(read.len(), 1);
+        assert_eq!(
+            (read[0].name.as_str(), &read[0].source, read[0].line),
+            ("mylib", &crate::dependencies::Source::Path("../shared".into()), 5)
+        );
+        let (line, msg) = deps("[dependencies]\n\nmylib = { path = \"a\", git = \"https://x\" }\n").unwrap_err();
+        assert_eq!(line, 3);
+        assert!(msg.contains("not both"), "{msg}");
+    }
+
     /// `[project]` `encoding`: `"utf-8"` or `"cp437"`; anything else is an error at its line that names both
     /// (spec `compiler/source-encoding`, "The project's encoding key").
     #[test]
@@ -1198,6 +1241,7 @@ mod tests {
                 strings: None,
                 extensions: Extensions::OFF,
                 strict: Strict::default(),
+                dependencies: Vec::new(),
             },
             "no settings file"
         );

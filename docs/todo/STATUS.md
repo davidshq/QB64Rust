@@ -85,8 +85,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   (`DECISIONS.md` 2026-12-08), is pushed but not merged into the website's `main`.
 - **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
   (user, 2026-12-08).
-- **Dependencies per project** (`studies\50` §6.4 step 1): a `[dependencies]` table in `qb64rust.toml`, a lock
-  file and `qb64rust fetch`, as an OpenSpec change after modules (`DECISIONS.md` 2026-12-06).
+- **Dependencies per project are built** (`studies\50` §6.4 step 1): the `[dependencies]` table, `qb64rust.lock`
+  and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). Its large run is the next
+  merge's. The steps after it: the editor's part (`studies\50` §6.4 step 2: completion, hover
+  and an "add library" command), and a dependency's C or C++ part (the change's design, "Non-Goals").
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Numbers at the last full runs

@@ -95,6 +95,28 @@ fn stand_in_project_encoding(main: &Path) -> Option<qb64rust_lsp::Defaults> {
             ..Default::default()
         },
         strings: has("strings = \"utf-8\"").then_some(qb64rust_base::StringEncoding::Utf8),
+        dependencies: text
+            .lines()
+            .filter_map(|l| stand_in_dependency(l, settings.parent().unwrap()))
+            .collect(),
+    })
+}
+
+/// A dependency of a line `<name> = { path = "<folder>" }` (its folder, relative to `folder`) or
+/// `<name> = { git = "<url>" }` (never fetched here), as the driver's `dependencies::resolve` gives it.
+fn stand_in_dependency(line: &str, folder: &Path) -> Option<qb64rust_syntax::Dependency> {
+    let (name, value) = line.split_once(" = { ")?;
+    let quoted = |key: &str| value.strip_prefix(key)?.split('"').nth(1).map(str::to_string);
+    let folder = match (quoted("path = "), quoted("git = ")) {
+        (Some(path), _) => qb64rust_syntax::program::canonical(&folder.join(path)).ok_or("missing".to_string()),
+        (None, Some(_)) => Err(format!("the dependency `{name}` is not fetched: run `qb64rust fetch`")),
+        (None, None) => return None,
+    };
+    Some(qb64rust_syntax::Dependency {
+        name: name.trim().to_string(),
+        folder,
+        encoding: None,
+        extensions: qb64rust_base::extensions::Extensions::OFF,
     })
 }
 
@@ -751,6 +773,38 @@ fn include_root_from_the_options() {
     c.open(&main, "'$INCLUDE: 'lib.bi'\n");
     assert_eq!(c.diagnostics(&main).unwrap(), Vec::<Value>::new());
     assert_eq!(c.diagnostics(&from_path(&root.join("lib.bi"))).unwrap().len(), 1);
+    c.shutdown().unwrap();
+}
+
+/// Spec `editor/language-server`, "Include from a dependency" and "A dependency not fetched" (OpenSpec change
+/// `project-dependencies`, task 5.1): the dependency's file is parsed with no error at the include, and one not
+/// fetched is the compiler's error, which says to run `qb64rust fetch`.
+#[test]
+fn include_from_a_dependency() {
+    let dir = temp();
+    std::fs::create_dir_all(dir.path().join("cache/tb/DS")).unwrap();
+    std::fs::write(dir.path().join("cache/tb/DS/HashTable.bi"), "x = (\n").unwrap();
+    std::fs::create_dir(dir.path().join("game")).unwrap();
+    std::fs::write(
+        dir.path().join("game/qb64rust.toml"),
+        "[dependencies]\ntoolbox64 = { path = \"../cache/tb\" }\nother = { git = \"https://example.invalid/o\" }\n",
+    )
+    .unwrap();
+    let (mut c, _) = Client::start(Path::new("not-used"), Value::Null);
+    let main = uri(&dir.path().join("game"), "main.bas");
+    c.open(&main, "'$INCLUDE:'toolbox64/DS/HashTable.bi'\n");
+    assert_eq!(c.diagnostics(&main).unwrap(), Vec::<Value>::new());
+    let lib = qb64rust_syntax::program::canonical(&dir.path().join("cache/tb/DS/HashTable.bi")).unwrap();
+    assert_eq!(
+        c.diagnostics(&from_path(&lib)).unwrap().len(),
+        1,
+        "the dependency's file is parsed"
+    );
+    c.change(&main, 2, "'$INCLUDE:'other/a.bi'\n");
+    let d = c.diagnostics(&main).unwrap();
+    assert_eq!(d.len(), 1, "{d:?}");
+    let message = d[0]["message"].as_str().unwrap();
+    assert!(message.contains("run `qb64rust fetch`"), "{message}");
     c.shutdown().unwrap();
 }
 

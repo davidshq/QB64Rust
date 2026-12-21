@@ -17,6 +17,12 @@ are released together under one version number.
 - **Two forms QB64pe accepts now compile**: `END SUB` closing a FUNCTION or `END FUNCTION` closing a SUB, and a
   `DECLARE SUB` or `DECLARE FUNCTION` line whose parameters QB64pe never reads, such as QuickBASIC's `SEG`. The
   edition `next` refuses the mismatched `END`.
+- **Dependencies per project**: a `[dependencies]` table in `qb64rust.toml` names the libraries a project uses,
+  each from a git repository pinned by `rev`, `tag` or `branch`, or from a folder (`path`). `qb64rust fetch`
+  checks them out into a cache in your profile and writes `qb64rust.lock`, the exact commit of each; `--update`
+  resolves the pins again. `'$INCLUDE:'toolbox64/DS/HashTable.bi'`, `$USELIBRARY` and `IMPORT` find files in the
+  dependencies, in the editor too. A build never fetches: a dependency that is not fetched is an error where the
+  program uses it.
 
 ## 0.9.0
 

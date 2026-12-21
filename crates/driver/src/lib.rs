@@ -4,6 +4,7 @@ pub mod build;
 pub mod compile;
 pub mod convert;
 pub mod cpp_errors;
+pub mod dependencies;
 pub mod fixes;
 pub mod hover;
 pub mod init;
@@ -22,9 +23,7 @@ use qb64rust_base::fixes::Fixes;
 use qb64rust_base::{Diagnostics, FileId, SourceEncoding, SourceMap};
 use qb64rust_sema::Program;
 use qb64rust_syntax::modules::ModuleLoadError;
-use qb64rust_syntax::{
-    LoadError, Loader, NoLoader, ParsedProgram, include_candidates, include_name, parse_settled_strict,
-};
+use qb64rust_syntax::{Dependency, LoadError, Loader, NoLoader, ParsedProgram, include_places, parse_settled_strict};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -108,6 +107,11 @@ pub struct FileLoader {
     texts: HashMap<PathBuf, Vec<u8>>,
     /// The settings file's `strings` key ([`FileLoader::with_strings`]).
     strings: Option<qb64rust_base::StringEncoding>,
+    /// The project's dependencies ([`FileLoader::with_dependencies`]).
+    dependencies: Vec<Dependency>,
+    /// For each library whose descriptor was found, the folder of its files (`libraries/includes/<name>`) and the
+    /// root it was found under: a dependency's folder or the compiler root (design D6 of `project-dependencies`).
+    library_roots: Vec<(PathBuf, PathBuf)>,
 }
 
 impl FileLoader {
@@ -122,7 +126,18 @@ impl FileLoader {
             project_folder: None,
             texts: HashMap::new(),
             strings: None,
+            dependencies: Vec::new(),
+            library_roots: Vec::new(),
         }
+    }
+
+    /// The loader for a project with the dependencies `dependencies` (OpenSpec change `project-dependencies`): an
+    /// include, a `$USELIBRARY` and an `IMPORT` also look there (design D6), and a file in a dependency's folder gets
+    /// that dependency's encoding and extensions, not the project's (design D8).
+    #[must_use]
+    pub fn with_dependencies(mut self, dependencies: Vec<Dependency>) -> FileLoader {
+        self.dependencies = dependencies;
+        self
     }
 
     /// The loader for a program whose settings file's `[project]` `strings` key is `strings` (OpenSpec change
@@ -165,15 +180,23 @@ impl FileLoader {
                     extensions,
                     strict: Strict::default(),
                     strings: None,
+                    dependencies: Vec::new(),
                 })
             })
             .flatten();
         self
     }
 
-    /// The project's encoding and extensions for a file in the folder `dir`.
+    /// The project's encoding and extensions for a file in the folder `dir`; a dependency's own for a file in its
+    /// folder (design D8 of `project-dependencies`).
     fn defaults_in(&self, dir: &Path) -> (Option<SourceEncoding>, Extensions) {
         let none = (None, Extensions::OFF);
+        if !self.dependencies.is_empty()
+            && let Some(dep) = qb64rust_syntax::program::canonical(dir)
+                .and_then(|d| qb64rust_syntax::program::dependency_holding(&self.dependencies, &d).cloned())
+        {
+            return (dep.encoding, dep.extensions);
+        }
         let Some(qb64rust_lsp::Defaults {
             folder,
             encoding,
@@ -202,28 +225,49 @@ impl Loader for FileLoader {
         let shown_dir = Path::new(&map.file(from).name)
             .parent()
             .map_or_else(PathBuf::new, Path::to_path_buf);
-        let candidates = include_candidates(path, Some((&from_dir, &shown_dir)), &self.root);
-        let Some((real, shown)) = candidates.into_iter().find(|(p, _)| p.is_file()) else {
-            return Err(LoadError::NotFound);
-        };
-        self.add_file(map, &real, &shown)
+        for place in include_places(path, Some((&from_dir, &shown_dir)), &self.dependencies, &self.root) {
+            match place {
+                Ok((real, shown)) if real.is_file() => return self.add_file(map, &real, &shown),
+                Ok(_) => {}
+                Err(why) => return Err(LoadError::Unreadable(why)),
+            }
+        }
+        Err(LoadError::NotFound)
     }
 
     fn load_root(&mut self, map: &mut SourceMap, path: &Path) -> Result<FileId, LoadError> {
-        let real = self.root.join(path);
+        let found = self.library_roots.iter().find(|(files, _)| path.starts_with(files));
+        let root = found.map_or(&self.root, |(_, root)| root).clone();
+        let real = root.join(path);
         if !real.is_file() {
             return Err(LoadError::NotFound);
         }
         // Named as the old compiler names a library file: by its path under its folder, as the descriptor spells it.
-        self.add_file(map, &real, path)
+        // A dependency's file keeps its real path (design, "Risks / Trade-offs", of `project-dependencies`).
+        if root == self.root {
+            self.add_file(map, &real, path)
+        } else {
+            self.add_file(map, &real, &real)
+        }
     }
 
     fn library(&mut self, name: &[u8]) -> Result<Vec<u8>, LoadError> {
-        let path = self.root.join(qb64rust_syntax::library::descriptor_path(name));
-        if !path.is_file() {
-            return Err(LoadError::NotFound);
+        let descriptor = qb64rust_syntax::library::descriptor_path(name);
+        // Each dependency in the table's order, then the compiler root (design D6 of `project-dependencies`).
+        let roots: Vec<PathBuf> = (self.dependencies.iter())
+            .filter_map(|d| d.folder.as_ref().ok().cloned())
+            .chain([self.root.clone()])
+            .collect();
+        for root in roots {
+            let path = root.join(&descriptor);
+            if path.is_file() {
+                let files = qb64rust_syntax::library::file_path(name, b"");
+                self.library_roots.retain(|(f, _)| *f != files);
+                self.library_roots.push((files, root));
+                return std::fs::read(&path).map_err(|e| LoadError::Unreadable(e.to_string()));
+            }
         }
-        std::fs::read(&path).map_err(|e| LoadError::Unreadable(e.to_string()))
+        Err(LoadError::NotFound)
     }
 
     fn folders(&self) -> HashMap<FileId, PathBuf> {
@@ -246,11 +290,8 @@ impl Loader for FileLoader {
             LoadError::Unreadable(why) => ModuleLoadError::Unreadable(why),
         };
         if let Some(path) = path {
-            let rel = qb64rust_base::host_path(&include_name(path).to_string_lossy());
-            let (real, shown) = (from_dir.join(&rel), shown_dir.join(&rel));
-            if !real.is_file() {
-                return Err(ModuleLoadError::NoSuchFile(shown.display().to_string()));
-            }
+            let (real, shown) =
+                qb64rust_syntax::modules::module_path_file(path, (&from_dir, &shown_dir), &self.dependencies)?;
             return self.add_file(map, &real, &shown).map_err(unreadable);
         }
         let mut folders = vec![(from_dir.clone(), shown_dir)];
@@ -263,8 +304,23 @@ impl Loader for FileLoader {
                 folders.push((project.clone(), project.clone()));
             }
         }
-        let (real, shown) = qb64rust_syntax::modules::find_module_file(name, &folders)?;
+        let (real, shown, _) = qb64rust_syntax::modules::find_module_file_in(name, &folders, &self.dependencies)?;
         self.add_file(map, &real, &shown).map_err(unreadable)
+    }
+
+    fn unfetched(&self) -> Vec<String> {
+        qb64rust_syntax::program::unusable(&self.dependencies)
+    }
+
+    fn searches_dependencies(&self) -> bool {
+        self.dependencies.iter().any(|d| d.folder.is_ok())
+    }
+
+    fn is_dependency_file(&self, file: FileId) -> bool {
+        !self.dependencies.is_empty()
+            && (self.dirs.get(&file))
+                .and_then(|d| qb64rust_syntax::program::canonical(d))
+                .is_some_and(|d| qb64rust_syntax::program::dependency_holding(&self.dependencies, &d).is_some())
     }
 
     fn main_encoding(&self, main: FileId) -> Option<SourceEncoding> {
@@ -306,6 +362,7 @@ impl Loader for FileLoader {
                     extensions: Extensions::OFF,
                     strict: Strict::default(),
                     strings: None,
+                    dependencies: Vec::new(),
                 });
             }
         }

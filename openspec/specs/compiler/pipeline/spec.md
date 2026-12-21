@@ -400,9 +400,11 @@ branch SHALL be kept in the tree but not parsed or checked; an active `$ERROR` S
 A comment `'$INCLUDE:'file'` (or `REM $INCLUDE:'file'`) SHALL include the file after the line it is on;
 `$INCLUDE:'file'` without a comment SHALL be an error, as in the old compiler. A name SHALL first be looked up in
 the including file's folder, added to that folder as text, so that a name that starts with a slash or backslash
-stays inside it; a name with a drive SHALL skip this place. Then an absolute path SHALL be used as written, and a
-relative one SHALL be looked up relative to the compiler root (see the CLI spec), never relative to the working
-directory. `$INCLUDEONCE` in a file SHALL make later inclusions of that file empty. Names that open one file on disk SHALL be
+stays inside it; a name with a drive SHALL skip this place. Then, for a relative name whose first part (up to the
+first `/` or `\`) is the name of one of the project's dependencies, letter case ignored, the rest of the name SHALL
+be looked up in that dependency's folder (spec `compiler/dependencies`). Then an absolute path SHALL be used as
+written, and a relative one SHALL be looked up relative to the compiler root (see the CLI spec), never relative to
+the working directory. `$INCLUDEONCE` in a file SHALL make later inclusions of that file empty. Names that open one file on disk SHALL be
 that one file, also on Windows a name that differs only in case (D-065). A missing file, an empty name,
 or an inclusion deeper than 100 levels SHALL be an error at the include; a file that includes itself SHALL NOT be
 an error by itself. Diagnostics in an included file SHALL name that file and its line and column.
@@ -424,6 +426,21 @@ as in the old compiler.
 - **WHEN** a program includes `'$INCLUDE:'extra/x.bi'`, which exists only under the directory given with
   `--include-root`
 - **THEN** that file is included
+
+#### Scenario: Include from a dependency
+- **WHEN** the project's `qb64rust.toml` names the dependency `toolbox64`, and a program includes
+  `'$INCLUDE:'toolbox64/DS/HashTable.bi'`, and no `toolbox64` folder stands beside the including file
+- **THEN** `DS/HashTable.bi` in the dependency's folder is included, and a file it includes by a relative name
+  is looked up in its own folder first
+
+#### Scenario: The including file's folder comes first
+- **WHEN** the project names the dependency `lib`, and `lib/a.bi` exists both beside the including file and in
+  the dependency's folder
+- **THEN** the file beside the including file is included
+
+#### Scenario: A dependency's name with a backslash and in other letter case
+- **WHEN** the project names the dependency `toolbox64`, and a program includes `'$INCLUDE:'Toolbox64\DS\HashTable.bi'`
+- **THEN** `DS/HashTable.bi` in the dependency's folder is included
 
 #### Scenario: Include without a comment
 - **WHEN** a program contains `$INCLUDE:'lib.bi'` (no `'` or `REM`)

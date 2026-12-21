@@ -165,6 +165,7 @@ A program behaves as QB64pe's build of it on an Apple silicon Mac does. QB64pe t
 | `--libqb-root <dir>` | Another copy of libqb, for example one in a folder you can write to |
 | `--version` | Print the compiler's version |
 | `convert --to utf8\|cp437 <file>...` | Rewrite source files from code page 437 to UTF-8, or back; builds nothing. See [UTF-8 source files](#utf-8-source-files) |
+| `fetch [<folder>] [--update [<name>...]]` | Fetch the git dependencies of the project's `qb64rust.toml` and write `qb64rust.lock`; builds nothing. See [Dependencies](#dependencies) |
 
 A program that uses `$INCLUDE` libraries meant to sit beside `qb64pe.exe` finds them beside `qb64rust.exe`.
 
@@ -228,7 +229,8 @@ edition = "next"
 explicit = false   # every variable need not be declared
 ```
 
-Six tables are read; any other is ignored:
+Seven tables are read; any other is ignored. `[dependencies]` has a section of its own below,
+[Dependencies](#dependencies).
 
 - `[extensions]` turns on language extensions that QB64pe does not have, such as `ENUM` and `MODULES`, for every source file
   in the settings file's folder and below it. A file's own `$EXTENSIONS` line goes over the table for each
@@ -371,6 +373,59 @@ A mistake in the file, such as an unknown key or a value of the wrong kind, stop
 that names the file, the line and the keys it knows, for instance
 ``qb64rust.toml:2: unknown format setting `indent`; the settings are auto-indent, indent-size, indent-subs,
 auto-layout, keyword-case, one-statement-per-line, block-if, call-parens``. `--no-settings` builds or lays out the program without reading the file.
+
+### Dependencies
+
+`[dependencies]` names the libraries a project uses, each by a name you choose. A library comes from a git
+repository, pinned to a commit (`rev`), a tag or a branch, or from a folder on disk (`path`):
+
+```toml
+[dependencies]
+pack = { git = "https://github.com/QB64-Phoenix-Edition/QB64-PE-LibrariesPack", tag = "v1.5.0" }
+toolbox64 = { git = "https://github.com/a740g/Toolbox64", rev = "32f2b70" }
+gjlib = { git = "https://github.com/grymmjack/QB64_GJ_LIB", branch = "main" }
+mylib = { path = "../shared/mylib" }
+```
+
+An entry has `git` with at most one of `rev`, `tag` and `branch`, or `path` alone. With no pin, a git dependency
+follows the repository's default branch. A `path` is relative to the folder of `qb64rust.toml` and uses `/`
+between folders. A git URL may not name a folder on disk: use `path` for that. A name holds letters, digits, `-`
+and `_`.
+
+**Fetching.** `qb64rust fetch` reads the `qb64rust.toml` of the current folder, or of the folder it is given, or of
+the nearest folder above it. It resolves each git dependency to a commit and checks that commit out into a cache
+in your profile: `%LOCALAPPDATA%\qb64rust\dependencies` on Windows, `~/.cache/qb64rust/dependencies` on Linux,
+`~/Library/Caches/qb64rust/dependencies` on macOS. `QB64RUST_DEPENDENCIES_HOME` names another folder. Every
+project shares the cache, so a commit is fetched once. The command prints one line per git dependency, with the
+first digits of its commit and `fetched`, `cached` or `updated`. It needs git 2.45.1 or newer, and runs it with
+hooks, symlinks, submodules and LFS files off.
+
+**The lock file.** `qb64rust fetch` writes `qb64rust.lock` beside `qb64rust.toml`, with the exact commit of each git
+dependency. Commit it with the project, so that every checkout builds the same code. While an entry's URL and pin
+stay as they are, `fetch` keeps the lock file's commit, even when the branch has moved on.
+`qb64rust fetch --update` resolves every pin again, and `qb64rust fetch --update toolbox64` only the one named. A
+`path` dependency has no entry.
+
+**A build never fetches.** A build, `-y` and the editor use the cache only. A git dependency that is not fetched, or
+whose entry in `qb64rust.toml` changed since the last fetch, is an error only where the program uses it, and the
+error says to run `qb64rust fetch`.
+
+**Where a program finds a dependency's files:**
+
+- `'$INCLUDE:'toolbox64/DS/HashTable.bi'` finds the file in the dependency `toolbox64`, after the folder of the
+  file that holds the `$INCLUDE` and before the compiler's folder. A file beside the program with that name comes
+  first. A file inside a dependency includes its neighbors as before.
+- `$USELIBRARY:'a740g/Catch'` looks for the descriptor in each dependency in the table's order, then in the
+  compiler's folder. A clone of the Libraries Pack has the layout it needs.
+- `IMPORT Words` looks for `words.bas` beside the importing file, in the folder of `qb64rust.toml`, then at the top
+  of each dependency's folder, then among the standard modules. A module in a subfolder is named with
+  `IMPORT Words FROM "wordlib/src/words.bas"`. A dependency's `text.bas` takes the place of the standard module
+  `Text`, with no warning.
+
+A dependency's files get the `encoding` and `[extensions]` of a `qb64rust.toml` at the top of its own folder, or
+none when it has no such file; the project's own settings do not reach them. A dependency's own `[dependencies]`
+are not read: list every library the project needs. Messages about a dependency's files name their path in the
+cache. Old checkouts stay in the cache until you delete it.
 
 ## A game in a browser
 

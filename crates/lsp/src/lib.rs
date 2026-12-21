@@ -96,6 +96,9 @@ pub struct Defaults {
     pub strict: qb64rust_base::edition::Strict,
     /// `[project]` `strings`, what the program's strings hold (OpenSpec change `utf8-strings`, design D2).
     pub strings: Option<qb64rust_base::StringEncoding>,
+    /// The `[dependencies]` table as a build finds them, never fetched (OpenSpec change `project-dependencies`,
+    /// design D5 and D6).
+    pub dependencies: Vec<qb64rust_syntax::Dependency>,
 }
 
 /// The [`Defaults`] of the settings file nearest a main file on disk (`qb64rust_driver::settings::

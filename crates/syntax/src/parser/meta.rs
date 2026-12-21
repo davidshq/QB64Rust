@@ -353,10 +353,19 @@ impl Parser<'_, '_> {
         let desc = match self.inc.loader.library(&name) {
             Ok(text) => Descriptor::parse(&text),
             Err(LoadError::NotFound) => {
-                let msg = format!(
-                    "no descriptor of the library `{shown}` under the compiler root \
-                     (`libraries/descriptors/{shown}.ini`)"
-                );
+                let place = if self.inc.loader.searches_dependencies() {
+                    "in the project's dependencies or under the compiler root"
+                } else {
+                    "under the compiler root"
+                };
+                let mut msg =
+                    format!("no descriptor of the library `{shown}` {place} (`libraries/descriptors/{shown}.ini`)");
+                // A dependency that cannot be searched may be the one that holds it (design D5 of
+                // `project-dependencies`).
+                for why in self.inc.loader.unfetched() {
+                    msg.push_str("; ");
+                    msg.push_str(&why);
+                }
                 self.error_at(span, msg);
                 return;
             }

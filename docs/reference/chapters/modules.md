@@ -72,7 +72,8 @@ any depth, as `Rec` in `LIST OF Rec`, is exported too.
 
 `IMPORT Words` gives the names as `Words.Tidy$`; `IMPORT Words AS W` as `W.Tidy$` only; `IMPORT Tidy FROM Words`
 also as plain `Tidy$`. Without `FROM "path"`, the file `words.bas` is looked for beside the importing file, then
-beside the project's settings file, then among the standard modules. Imports stand at the top of the main file or
+beside the project's settings file, then at the top of each of the project's dependencies, then among the standard
+modules. Imports stand at the top of the main file or
 of a module file, and the main file's imports cover the files it includes.
 <!-- src: language/modules "The IMPORT statement"; language/modules "Names imported bare"; language/modules "Finding the module's file"; language/modules "Where IMPORT stands" -->
 
@@ -82,7 +83,8 @@ A standard module ships inside the compiler, so it needs no file on the machine:
 folder that holds only the program. It is a module file like any other, and turns on the extensions it uses in
 its own lines. A message shows its file under `internal\support\modules\`. A `text.bas` of the project that
 starts with `MODULE Text`, beside the importing file or the settings file, is imported in its place, with the
-lint warning `hides-standard-module` ([Lints](lints.md)). The standard module of this release is `Text`, a
+lint warning `hides-standard-module` ([Lints](lints.md)). A `text.bas` found in one of the project's dependencies
+is imported in its place too, with no warning: the project chose that version. The standard module of this release is `Text`, a
 string's characters ([The Text module](text-module.md)).
 <!-- src: language/modules "A standard module"; language/modules "Finding the module's file"; compiler/lints "A file that hides a standard module"; crates\driver\tests\it\modules.rs -->
 

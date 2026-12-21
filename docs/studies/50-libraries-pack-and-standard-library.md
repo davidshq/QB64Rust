@@ -10,7 +10,8 @@ Written 2026-11-15, in answer to the user's questions:
 
 It is a review. The user answered §7 on 2026-12-06 (`DECISIONS.md`): §6.4 step 1 is built after modules, and
 `IMPORT` is added as the module's form beside `$USELIBRARY` and `$INCLUDE`. Modules and `IMPORT` are built (the
-extension `MODULES`); step 1 is the next change in this area (`STATUS.md`). It stays active until that is built. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
+extension `MODULES`), and so is step 1 (OpenSpec change `project-dependencies`). It stays active for step 2, the
+editor's part. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
 found, both fixed, and the answered question 5 moved to `archive\50-libraries-pack-and-standard-library-completed.md`
 on 2026-11-29.
 
