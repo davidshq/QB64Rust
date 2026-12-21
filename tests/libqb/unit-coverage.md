@@ -5,12 +5,12 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `e2cdebff + changes`; 47 test programs, 0 of them without counts.
+Commit `816a74cf + changes`; 48 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
 |---|---|---|---|---|
-| `internal/c/libqb.cpp` | `libqb_core`, `libqb_end_window` | 2298 / 3100 (74.1%) | 862 / 1354 (63.7%) | 64 / 97 (66.0%) |
+| `internal/c/libqb.cpp` | `libqb_core`, `libqb_end_window` | 2300 / 3100 (74.2%) | 863 / 1354 (63.7%) | 64 / 97 (66.0%) |
 | `internal/c/libqb/src/buffer.cpp` | `buffer` | 51 / 55 (92.7%) | 11 / 12 (91.7%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/colors.cpp` | `colors` | 299 / 299 (100.0%) | 166 / 174 (95.4%) | 9 / 9 (100.0%) |
 | `internal/c/libqb/src/command.cpp` | `command` | 44 / 44 (100.0%) | 17 / 18 (94.4%) | 3 / 3 (100.0%) |
@@ -31,8 +31,8 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/icon.cpp` | `icon`, `icon_window` | 14 / 14 (100.0%) | 10 / 10 (100.0%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/image-api.cpp` | `image_api` | 743 / 767 (96.9%) | 364 / 376 (96.8%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/images.cpp` | `images` | 450 / 485 (92.8%) | 157 / 170 (92.4%) | 9 / 9 (100.0%) |
-| `internal/c/libqb/src/input.cpp` | `input` | 555 / 581 (95.5%) | 405 / 456 (88.8%) | 22 / 22 (100.0%) |
-| `internal/c/libqb/src/keyboard.cpp` | `keyboard` | 662 / 1482 (44.7%) | 392 / 1168 (33.6%) | 34 / 63 (54.0%) |
+| `internal/c/libqb/src/input.cpp` | `input` | 559 / 585 (95.6%) | 407 / 458 (88.9%) | 23 / 23 (100.0%) |
+| `internal/c/libqb/src/keyboard.cpp` | `keyboard`, `keyboard_window` | 1113 / 1482 (75.1%) | 777 / 1168 (66.5%) | 63 / 63 (100.0%) |
 | `internal/c/libqb/src/memblock.cpp` | `memblock` | 179 / 269 (66.5%) | 68 / 106 (64.2%) | 14 / 27 (51.9%) |
 | `internal/c/libqb/src/network.cpp` | `network`, `network_stub` | 206 / 554 (37.2%) | 88 / 208 (42.3%) | 9 / 17 (52.9%) |
 | `internal/c/libqb/src/print-using.cpp` | `print_using` | 665 / 749 (88.8%) | 324 / 386 (83.9%) | 6 / 6 (100.0%) |
@@ -41,7 +41,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/putimage.cpp` | `putimage` | 1329 / 1408 (94.4%) | 592 / 660 (89.7%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/qb64rust-glut-console.cpp` | `glut_console` | 50 / 58 (86.2%) | 2 / 8 (25.0%) | 15 / 15 (100.0%) |
 | `internal/c/libqb/src/qb64rust-utf8.cpp` | `utf8` | 112 / 142 (78.9%) | 70 / 100 (70.0%) | 8 / 9 (88.9%) |
-| `internal/c/libqb/src/qbs.cpp` | `qbs` | 308 / 525 (58.7%) | 117 / 268 (43.7%) | 17 / 27 (63.0%) |
+| `internal/c/libqb/src/qbs.cpp` | `qbs` | 327 / 525 (62.3%) | 126 / 268 (47.0%) | 18 / 27 (66.7%) |
 | `internal/c/libqb/src/qbs_str.cpp` | `qbs_str` | 195 / 201 (97.0%) | 60 / 64 (93.8%) | 11 / 11 (100.0%) |
 | `internal/c/libqb/src/screen.cpp` | `screen` | 1139 / 1447 (78.7%) | 703 / 946 (74.3%) | 7 / 7 (100.0%) |
 | `internal/c/libqb/src/screenimage.cpp` | `screenimage` | 78 / 78 (100.0%) | 18 / 18 (100.0%) | 1 / 1 (100.0%) |

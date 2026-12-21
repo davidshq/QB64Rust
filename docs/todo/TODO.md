@@ -9,8 +9,45 @@ How an item is built and removed:
   worth keeping goes into the permanent document it belongs to (user, 2026-12-18).
 
 - **Clean up libqb, now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** The
-  rules for changing libqb and checking a move are in `docs\LIBQB.md`. What is left: the `goto`s and the
-  shared globals (`studies\03-runtime-library-qb64rust.md` §9.2 items 2 and 3).
+  rules for changing libqb and checking a move are in `docs\LIBQB.md`. The sweep takes what is worthwhile
+  (user, 2026-12-21). The sorting is Claude's, on the panel's pragmatic engineer's advice: every one of the 743
+  `goto` lines of libqb's own code sorted by function and by the direction of its jump (2026-12-21). The pieces,
+  in order:
+  1. **Unit tests where nothing runs the code**: check the suites' numbers of `qbs__tostr.cpp` (52%) and
+     `qbs_cmem.cpp` (45%) against the code, and add tests there if they hold. A test changes no libqb code.
+  2. **`draw.cpp` and `print-using.cpp`: the loops written with `goto`** (76 lines: `sub_draw`, `draw_num`,
+     `print_using` and its three digit counters). Each has a flag of its own (`DEP_DRAW`, `DEP_PRINT_USING`), so
+     a change leaves the other programs' pass keys alone. Unit tests first, then old and new code compared on
+     random input, as for `INPUT`.
+  3. **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
+     program anyway (the next merge does, with `--force`):
+     - reading numbers and strings from a file and from `DATA` (72 lines in `files.cpp`:
+       `n_inputnumberfromfile`, `n_inputnumberfromdata`, `sub_file_input_string`, `sub_read_string`,
+       `file_input_nextitem`), and `LINE INPUT #` (7 lines, `file_line_input_string_character` in `libqb.cpp`);
+     - the loops of `INSTR`, `LTRIM$` and `RTRIM$` (5 lines, `string_functions.cpp`), and of `CIRCLE`, `PAINT` and
+       the box fills (9 lines, `drawing.cpp`);
+     - 19 single loops that retry or wait: `cmem_dynamic_malloc` and `cmem_dynamic_free`, `sub_sleep`, `sub_wait`,
+       `func_input`, `chain_savescreenstate`, `gfs_open`, `qbs_free`, `stream_update`, `sub__setalpha`,
+       `flush_old_hardware_commands` and `tab`;
+     - the globals that only one object uses becoming `static` there, or removed if nothing reads them: 255 of
+       libqb's own, counted with `nm` on 2026-12-21. 193 are in `libqb.cpp`, 13 in `files.cpp`, and the rest in
+       12 more files. A name that a header, `qbx.cpp`, the code generator or a unit test names was not counted.
+       The 11 of `draw.cpp` and `print-using.cpp` go with step 2, and the 9 of `x86-emulator.cpp`, which has a
+       flag of its own (`DEP_CALL_ABSOLUTE`), on their own.
+
+  When these are done, this item leaves `TODO.md`.
+
+  **Left as they are** until a bug or a feature changes them, since a rewrite would gain nothing a reader needs:
+  - 393 `goto` lines that only jump forward to leave their function or skip a step: `error`, `done`, `fail` and
+    the like. They are all of `screen.cpp` (99), `shell.cpp` (60) and `keyboard.cpp` (32), most of
+    `text-output.cpp` (52), and the rest spread over 15 files.
+  - 128 lines in three large functions that only jump forward: `sub__maptriangle` (48), `display` (44) and
+    `sub__putimage` (36).
+  - 34 lines in the string heap's core and the threads: `qbs_set` (10), `qbs_copy_cmem` (7), `MAIN_LOOP` (7),
+    `sub_chain` (7, which no unit test can run), `events` (2) and `TIMERTHREAD` (1). A slip there breaks every
+    program.
+  - The globals that generated programs share with libqb, and the four buffers shared between threads without a
+    lock (`someday\runtime-and-platforms.md`, "libqb's data races").
 
 - **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 1.5 MB on Windows: the C++
   library is 0.67 MB of it, the C library 0.43 MB, and libqb with the program 0.43 MB. In order:

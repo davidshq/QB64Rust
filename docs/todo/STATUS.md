@@ -64,16 +64,16 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   macOS's clang has not built it yet.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a33d8e464`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **libqb's tests**: unit tests where `tests\libqb\coverage.md` shows gaps, then sanitizers and fuzzing, as
-  changes of their own. The libqb cleanup is in `TODO.md`, and its rules in `docs\LIBQB.md`.
+- **The cleanup of libqb is a sweep of what is worthwhile** (user, 2026-12-21). `TODO.md`, "Clean up libqb",
+  lists the pieces in order; its rules are in `docs\LIBQB.md`.
 - **libqb's `static` working variables are plain locals** (archived OpenSpec change `libqb-static-locals`,
   and `DECISIONS.md` 2026-12-19 for the files that had no unit tests). The `check` step `libqb-uninitialized`
   keeps libqb free of reads before a set. The whole-suite run of both, with the loopback network tests, is the
-  next merge into `main`. Next: the `goto`s and the shared globals (`TODO.md`).
-- **The window tests of libqb in the VM.** `tests\libqb\whole\icon_window` and `hardware_rendering_window`
-  pass on the host but stop with "Failed to initialize window" in the suites VM, on the hidden desktop of
-  `press_any_key.py`, where the runner's screen programs open their windows. Found by the 0.7.0 merge. `hardware_drawing` and
-  `libqb_end_window` open a window too and have not run there yet.
+  next merge into `main`.
+- **Three window tests of libqb have not run in the suites VM or on GitHub's runners yet**:
+  `tests\libqb\whole\hardware_drawing`, `libqb_end_window` and `keyboard_window`. The next merge runs them.
+  `keyboard_window` needs its window to have the focus on the hidden desktop, as it has on the host.
+  `icon_window` and `hardware_rendering_window` pass in the VM.
 - **The step `sanitize` has not passed whole yet** (`DECISIONS.md` 2026-12-20). Its first run in the VM passed 95
   of 96 programs with no report. `v98_d1_ways_out` timed out, and passed on the host once the runner left libqb's
   log off. The next `check full` or merge runs the step again.

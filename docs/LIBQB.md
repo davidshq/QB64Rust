@@ -10,6 +10,9 @@ follow from that.
 
 ## Order of work
 
+- **The cleanup is a sweep of what is worthwhile, not of everything** (user, 2026-12-21). A piece is taken up
+  only if it is worth its cost: a risk to what old programs do, the user's reading, and a merge that runs every
+  program. `TODO.md` lists the pieces that are.
 - **Mechanical changes come first** (user, 2026-12-10): remove what cannot affect a program, and move code without
   changing it.
 - **Unit tests come before a move** (user, 2026-12-10). A file becomes a unit of its own, or its code otherwise
