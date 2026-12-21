@@ -13,6 +13,10 @@ on:
         description: "Also run tier 2 (about 20 minutes)"
         type: boolean
         default: false
+      trial:
+        description: "Also run the trial of the merge on GitHub: corpus-whole (OpenSpec change merge-on-github)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -235,3 +239,127 @@ jobs:
         run: >
           python tools/legacy_tests/run_legacy_tests.py --suite corpus --qb-root $env:QB64RUST_QB64PE_ROOT
           --corpus-root tests/differential --qb64 target/release/qb64rust.exe --list tests/differential/pass.list
+
+  # The trial of the merge on GitHub's runners (OpenSpec change merge-on-github, task 1.1): one whole suite,
+  # `check corpus-whole`, on a standard Windows runner with no VM, to answer the design's open questions: its time
+  # and timeouts, whether window programs draw with Mesa's software OpenGL here, whether network programs run, whether
+  # the job has an interactive desktop and a printer, and the size of the caches. Removed again by task 3.2, when
+  # merge.yml takes its place. The QB64pe clone, with the release's toolchain in its internal\c\c_compiler, goes
+  # beside the checkout, where check.py and the driver look for both.
+  merge-trial:
+    if: inputs.trial
+    runs-on: windows-latest
+    timeout-minutes: 300
+    env:
+      QB64PE_COMMIT: 16f629784ebddd31ca45bd9b8a1b75a8d98ea338
+      QB64PE_TAG: v4.7.0-GLFW
+      QB64PE_ASSET: qb64pe_win-x64-4.7.0-GLFW.7z
+      # The pin of tools\winvm\create.ps1, which the test VMs use (task 3.1 moves it to tools\winvm\pins.psd1).
+      MESA_VERSION: 26.2.5
+      MESA_SHA256: 997123ef4ce8896204ab912d5b54f19372c487ff9835bcefafa2fca23b8953c2
+    steps:
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+
+      # The runner's display is reported as Hyper-V's at 1024 x 768. The suites VM's is 1920 x 1080, which the screen
+      # programs were judged at. Set-DisplayResolution is in Windows Server's ServerCore module; a failure is printed,
+      # and the next step shows the size the job ran at.
+      - name: Set the display to 1920 x 1080
+        continue-on-error: true
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: The runner
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $video = Get-CimInstance Win32_VideoController | Select-Object -First 1
+          $cs = Get-CimInstance Win32_ComputerSystem
+          $os = Get-CimInstance Win32_OperatingSystem
+          New-Item -ItemType Directory -Force target/trial | Out-Null
+          @(
+            "os: $($os.Caption) $($os.Version)"
+            "cores: $env:NUMBER_OF_PROCESSORS"
+            "memory: $([math]::Round($cs.TotalPhysicalMemory / 1GB, 1)) GB"
+            "user interactive: $([Environment]::UserInteractive)"
+            "session id: $((Get-Process -Id $PID).SessionId) (0 is the services' session, with no desktop)"
+            "explorer running: $([bool](Get-Process explorer -ErrorAction SilentlyContinue))"
+            "printers: $((Get-Printer -ErrorAction SilentlyContinue | ForEach-Object Name) -join ', ')"
+            "display: $($video.Name), $($screen.Width) x $($screen.Height)"
+          ) | Tee-Object -FilePath target/trial/runner.txt
+
+      - run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      # Its own key and path: beside the checkout, not in runner.temp as in the tier2 job.
+      - name: Cache QB64pe
+        id: qb64pe-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}\qb64pe-trial
+          key: qb64pe-trial-${{ env.QB64PE_COMMIT }}-${{ env.QB64PE_ASSET }}-1
+
+      # As the tier2 job, without building qb64pe.exe: the corpus suite judges by the recordings in the repository.
+      - name: Get QB64pe (sources at the reference commit, toolchain of the release)
+        if: steps.qb64pe-cache.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:QB64PE_TAG -R QB64-Phoenix-Edition/QB64pe -p $env:QB64PE_ASSET
+          7z x -y $env:QB64PE_ASSET
+          Remove-Item $env:QB64PE_ASSET
+          Rename-Item qb64pe qb64pe-release
+          git init qb64pe-trial
+          git -C qb64pe-trial fetch --depth 1 https://github.com/QB64-Phoenix-Edition/QB64pe $env:QB64PE_COMMIT
+          git -C qb64pe-trial checkout FETCH_HEAD
+          Move-Item qb64pe-release\internal\c\c_compiler qb64pe-trial\internal\c\c_compiler
+          Remove-Item -Recurse -Force qb64pe-release
+
+      - name: Put the clone beside the checkout
+        run: New-Item -ItemType Junction -Path ..\QB64pe -Target "$env:RUNNER_TEMP\qb64pe-trial"
+
+      # Mesa's two DLLs, which the runner links beside each program (tools\legacy_tests\mesa_dlls.py), as in the
+      # suites VM.
+      - name: Get Mesa's software OpenGL
+        working-directory: ${{ runner.temp }}
+        run: |
+          $archive = "mesa3d-$env:MESA_VERSION-release-msvc.7z"
+          Invoke-WebRequest "https://github.com/pal1000/mesa-dist-win/releases/download/$env:MESA_VERSION/$archive" -OutFile $archive
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:MESA_SHA256) { throw "Mesa's archive has SHA-256 $hash, not $env:MESA_SHA256" }
+          7z e -y $archive x64/opengl32.dll x64/libgallium_wgl.dll -omesa
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem mesa
+
+      # check.py sees GITHUB_ACTIONS and runs the step here, not in a VM. The network programs run, as in the VM.
+      - name: check corpus-whole
+        env:
+          QB64RUST_OPENGL_DIR: ${{ runner.temp }}\mesa
+          GALLIUM_DRIVER: llvmpipe
+          QB64RUST_ALLOW_NETWORK: "1"
+        run: python tools/check/check.py corpus-whole
+
+      - name: The caches' sizes
+        if: always()
+        run: |
+          foreach ($d in 'target/build-cache', 'target/pass-cache-2', 'target/release') {
+            $bytes = (Get-ChildItem $d -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum
+            "${d}: $([math]::Round($bytes / 1MB)) MB" | Tee-Object -FilePath target/trial/runner.txt -Append
+          }
+          Get-Content target/trial/runner.txt | Out-File -Append $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: merge-trial
+          path: |
+            target/trial/
+            target/check/logs/
+            target/check/corpus-whole.json
+            target/check/history.jsonl
+            target/legacy-tests/results-corpus.json
+            target/coverage/merge/corpus.txt
+          if-no-files-found: warn
