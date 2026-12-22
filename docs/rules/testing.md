@@ -66,7 +66,14 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
    - **Only one session runs heavy work on the host at a time** (user, 2026-12-22). Heavy work means a whole
      `cargo test`, `just quick`, a release build, an installer's compression, or a Windows Sandbox or other VM.
      This holds across sessions and repos: before starting heavy work, check that no other session's is
-     running (`tasklist`, `check status`), and wait for it to end.
+     running (`tasklist`, `check status`).
+     - **If another session's is running, ask the user whether to stop it; never wait silently** (user,
+       2026-12-22). Say what it is (its command, repo and start time), how long it has left if that is known,
+       and what it holds up. Stop it only on a yes, which covers that one run. On a no, wait for it to end.
+     - Work that does not need the host goes on while the question is open.
+     - A script that starts heavy work later checks again when it gets there. If another session's is running
+       by then, it ends and says so, and Claude asks.
+
      *Why:* on 2026-12-21, from about 21:38 to 21:46, two sessions ran `just quick`, a `cargo test` and
      `nextest` beside it, `ISCC.exe` at `lzma2/max` and a Windows Sandbox at once. The host stopped
      responding and had to be powered off.
@@ -74,9 +81,10 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      next task's code and its `cargo test -p`. Wait only for two things:
      - **What reads the result**: the numbers the run reports, a task's "Verify", and the host runs that the
        rule above on `just full` and `just merge` holds back.
-     - **The files a run still reads or writes.** A run on the host (`just quick`, `cargo test`) reads the
-       working tree as it goes, so do not edit the files it builds or reads until it ends, and start no
-       cargo build beside it. Other files are free. A run in the suites VM reads its own copy of the tree
+     - **The files a run still reads or writes.** A run on the host (`cargo test`) reads the
+       working tree as it goes, so do not edit the files it builds or reads while it runs, and start no
+       cargo build beside it. The next bullet says when to stop the run and when to ask.
+       Other files are free. A run in the suites VM reads its own copy of the tree
        once "the tree copied in" is logged, but copies its outputs back when it ends (`outputs` in
        `tools\check\steps.py`): only those files wait. A run in a worktree never touches this checkout.
 
@@ -84,6 +92,23 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      result: say so when handing it over.
      *Why:* on 2026-12-10 Claude left `STATUS.md`'s edit until the `libqb-coverage` run ended, though only
      its numbers needed the run (user: "can't we do the docs while the tests run?").
+   - **Never wait for `just quick` before the next edit: stop it** (user, 2026-12-22).
+     - When more work comes that edits files the run reads, stop the run, make the edits, and start
+       `just quick` once at the end, before handing over. When the edits touch none of those files, let it run.
+     - Stop a `just quick` this conversation started without asking. Check its process id and start time first
+       (`check status` names the process), then end it with its children: `taskkill /PID <id> /T /F`.
+       When the run is another session's, ask first, as the rule above on heavy work says.
+     - **For any other run this conversation started, ask the user whether to stop it** (user, 2026-12-22):
+       another `check` step, a `cargo test`, `just full` or `just merge`. Ask when the run holds up the next
+       edit or run. Say how long it has left if that is known, and what stopping it loses. Do not wait
+       silently.
+     - Little is lost: steps that passed keep their result while their inputs are unchanged. The steps whose
+       inputs were edited would have to run again anyway.
+     - Do not start `just quick` after each small piece when the next piece is already known.
+
+     *Why:* on 2026-12-22 Claude held back a two-line edit of `files.cpp`, and later four small fixes, until
+     runs of `just quick` of 10 to 15 minutes ended (user: "don't wait"; "why do we wait? maybe we should just
+     end the just quick if it is us").
    - **Measure the unit tests' coverage of libqb now and then, with the short step only** (user, 2026-12-11).
      - When a batch of new libqb unit tests is written, run `check libqb-unit-coverage` on the host. That is
        about a minute once libqb's coverage objects are built. A batch is a new test program in

@@ -2586,13 +2586,14 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
 
 void file_line_input_string_character(int32 filehandle, qbs *deststr) {
     qbs *str, *character;
-    int32 c, nextc;
-    int32 inspeechmarks;
+    int32 c;
 
     str = qbs_new(0, 0);
     c = file_input_chr(filehandle);
-    if (c == -2)
+    if (c == -2) {
+        qbs_free(str);
         return;
+    }
     if (c == -1) {
         qbs_set(deststr, str);
         qbs_free(str);
@@ -2600,38 +2601,21 @@ void file_line_input_string_character(int32 filehandle, qbs *deststr) {
         return;
     }
     character = qbs_new(1, 0);
-nextchr:
-    if (c == -1)
-        goto gotstr;
-    if (c == 10)
-        goto gotstr;
-    if (c == 13)
-        goto gotstr;
-    character->chr[0] = c;
-    qbs_set(str, qbs_add(str, character));
-    c = file_input_chr(filehandle);
-    if (c == -2)
-        return;
-    goto nextchr;
-gotstr:
-nextstr:
-    // scan until next item (or eof) reached
-    if (c == -1)
-        goto returnstr;
-    if ((c == 10) || (c == 13)) { // lf cr
-        file_input_skip1310(filehandle, c);
-        goto returnstr;
+    while ((c != -1) && (c != 10) && (c != 13)) { // until the end of the line or of the file
+        character->chr[0] = c;
+        qbs_set(str, qbs_add(str, character));
+        c = file_input_chr(filehandle);
+        if (c == -2) {
+            qbs_free(str);
+            qbs_free(character);
+            return;
+        }
     }
-    c = file_input_chr(filehandle);
-    if (c == -2)
-        return;
-    goto nextstr;
-// return string
-returnstr:
+    if (c != -1) // lf cr
+        file_input_skip1310(filehandle, c);
     qbs_set(deststr, str);
     qbs_free(str);
     qbs_free(character);
-    return;
 }
 
 void file_line_input_string_binary(int32 fileno, qbs *deststr) {

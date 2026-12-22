@@ -449,35 +449,29 @@ void file_input_nextitem(int32 i, int32 lastc) {
     if (i < 0)
         return;
     // this may require reversing a bit too!
-    int32 c, nextc;
-    c = lastc;
-nextchr:
-    if (c == -1)
-        return;
-    if (c == 32) {
-        nextc = file_input_chr(i);
-        if (nextc == -2)
-            return;
-        if (nextc == -1)
-            return;
-        if ((nextc != 32) && (nextc != 44) && (nextc != 10) && (nextc != 13)) {
-            gfs_setpos(i, gfs_getpos(i) - 1);
-            return;
-        } else {
+    int32 c = lastc;
+    while (c != -1) {
+        if (c == 32) {
+            int32 nextc = file_input_chr(i);
+            if (nextc < 0)
+                return; // an error (-2) or the end of the file (-1)
+            if ((nextc != 32) && (nextc != 44) && (nextc != 10) && (nextc != 13)) {
+                gfs_setpos(i, gfs_getpos(i) - 1);
+                return;
+            }
             c = nextc;
-            goto nextchr;
+            continue;
         }
+        if (c == 44)
+            return;                   //,
+        if ((c == 10) || (c == 13)) { // lf cr
+            file_input_skip1310(i, c);
+            return;
+        }
+        c = file_input_chr(i);
+        if (c == -2)
+            return;
     }
-    if (c == 44)
-        return;                   //,
-    if ((c == 10) || (c == 13)) { // lf cr
-        file_input_skip1310(i, c);
-        return;
-    }
-    c = file_input_chr(i);
-    if (c == -2)
-        return;
-    goto nextchr;
 }
 
 uint8 sub_file_print_spaces[32];
@@ -987,6 +981,154 @@ int32 n_uint64() {
     return 1;
 }
 
+namespace {
+// The state of a decimal number while n_inputnumberfromdata or n_inputnumberfromfile reads it, beside the universal
+// number representation above.
+struct n_reader {
+    int32 step = 0; // 0 nothing yet, 1 integer part, 2 fraction, 3 exponent letter, 4 exponent, 5 type suffix
+    uint8 negate_exponent = 0;
+    int64 exponent_value = 0;
+    int32 exponent_digits = 0;
+};
+
+// What n_take_char did with a character.
+enum n_taken { N_TAKEN, N_END, N_OVERFLOW };
+} // namespace
+
+// Empties the universal number representation before a number is read.
+static void n_start() {
+    n_digits = 0;
+    n_exp = 0;
+    n_neg = 0;
+    n_hex = 0;
+}
+
+// Completes the universal number representation once a number is read.
+static void n_finish(const n_reader &r) {
+    if (r.negate_exponent)
+        n_exp -= r.exponent_value;
+    else
+        n_exp += r.exponent_value; // complete exponent
+    if (n_digits == 0) {
+        n_exp = 0;
+        n_neg = 0;
+    } // clarify number
+}
+
+// Whether c is one of the type suffixes ! # $ % & ` ~.
+static bool n_is_type_suffix(int32 c) {
+    return (c == 33) || (c == 35) || (c == 36) || (c == 37) || (c == 38) || (c == 96) || (c == 126);
+}
+
+// The base that the letter after & names, as n_hex holds it: 1 for H, 2 for O, 3 for B, 0 for any other character.
+static int32 n_radix_kind(int32 c) {
+    if ((c == 72) || (c == 104))
+        return 1; // "H" or "h"
+    if ((c == 79) || (c == 111))
+        return 2; // "O" or "o"
+    if ((c == 66) || (c == 98))
+        return 3; // "B" or "b"
+    return 0;
+}
+
+// Whether c is a digit of the base n_radix_kind gave.
+static bool n_is_radix_digit(int32 c, int32 kind) {
+    if (kind == 1)
+        return ((c >= 48) && (c <= 57)) || ((c >= 65) && (c <= 70)) || ((c >= 97) && (c <= 102)); // 0-9 or A-F or a-f
+    if (kind == 2)
+        return (c >= 48) && (c <= 55); // 0-7
+    return (c >= 48) && (c <= 49);     // 0-1
+}
+
+// Takes the next character c of a decimal number into the universal number representation. N_END means c is not
+// part of the number; type suffixes are taken only when suffixes is set (in DATA).
+static n_taken n_take_char(n_reader &r, int32 c, bool suffixes) {
+    if (c == 45) { //-
+        if (r.step == 0) {
+            n_neg = 1;
+            r.step = 1;
+            return N_TAKEN;
+        } // sign before integer part
+        if (r.step == 3) {
+            r.negate_exponent = 1;
+            r.step = 4;
+            return N_TAKEN;
+        } // exponent sign
+        return N_END; // no - in the fraction part of the number or after a type suffix
+    }
+
+    if (c == 43) { //+
+        if ((r.step == 0) || (r.step == 3)) {
+            r.step++;
+            return N_TAKEN;
+        } // sign before integer part, or exponent sign
+        return N_END; // no + in the fraction part of the number or after a type suffix
+    }
+
+    if ((c >= 48) && (c <= 57)) { // 0-9
+        if (r.step == 5)
+            return N_END; // digit after type suffix
+
+        if (r.step <= 1) { // before decimal point
+            r.step = 1;
+            if (n_digits || (c > 48)) {
+                if (n_digits)
+                    n_exp++;
+                if (n_digits == 256)
+                    return N_OVERFLOW;
+                n_digit[n_digits] = c;
+                n_digits++;
+            }
+        }
+
+        if (r.step == 2) { // after decimal point
+            if ((n_digits == 0) && (c == 48))
+                n_exp--;
+            if ((n_digits) || (c > 48)) {
+                if (n_digits == 256)
+                    return N_OVERFLOW;
+                n_digit[n_digits] = c;
+                n_digits++;
+            }
+        }
+
+        if (r.step >= 3) { // exponent
+            r.step = 4;
+            if ((r.exponent_digits) || (c > 48)) {
+                if (r.exponent_digits == 18)
+                    return N_OVERFLOW;
+                r.exponent_value *= 10;
+                r.exponent_value = r.exponent_value + (c - 48);
+                r.exponent_digits++;
+            }
+        }
+
+        return N_TAKEN;
+    }
+
+    if (c == 46) { //.
+        if (r.step > 1)
+            return N_END; // multiple . or after type suffix
+        if (n_digits == 0)
+            n_exp = -1;
+        r.step = 2;
+        return N_TAKEN;
+    }
+
+    if ((c == 68) || (c == 69) || (c == 70) || (c == 100) || (c == 101) || (c == 102)) { // D,E,F,d,e,f
+        if (r.step > 2)
+            return N_END; // multiple exponents or after type suffix
+        r.step = 3;
+        return N_TAKEN;
+    }
+
+    if (suffixes && n_is_type_suffix(c)) {
+        r.step = 5;
+        return N_TAKEN;
+    }
+    return N_END; // invalid number char
+}
+
 int32 n_inputnumberfromdata(uint8 *data, ptrszint *data_offset, ptrszint data_size) {
     // return values:
     // 0=success!
@@ -995,31 +1137,15 @@ int32 n_inputnumberfromdata(uint8 *data, ptrszint *data_offset, ptrszint data_si
     // 3=Syntax error
     // note: when read fails the data_offset MUST be restored to its old position
 
-    // data
-    int32 step, c;
-    int32 exponent_digits;
-    uint8 negate_exponent;
-    int64 exponent_value;
-    int32 return_value;
-
-    return_value = 1; // overflow (default)
-    step = 0;
-    negate_exponent = 0;
-    exponent_value = 0;
-    exponent_digits = 0;
-
-    // prepare universal number representation
-    n_digits = 0;
-    n_exp = 0;
-    n_neg = 0;
-    n_hex = 0;
+    n_reader r;
+    n_start();
 
     // Out of DATA?
     if (*data_offset >= data_size)
         return 2;
 
     // read character
-    c = data[*data_offset];
+    int32 c = data[*data_offset];
 
     // hex/oct/bin
     if (c == 38) { // "&"
@@ -1031,205 +1157,54 @@ int32 n_inputnumberfromdata(uint8 *data, ptrszint *data_offset, ptrszint data_si
             (*data_offset)++;
             return 3; // Syntax error (missing H/O/B after &)
         }
-        if ((c == 72) || (c == 104)) { // "H" or "h"
-        nexthexchr:
+        int32 kind = n_radix_kind(c);
+        if (!kind)
+            return 3; // Syntax error (missing H/O/B after &)
+        for (;;) {
             (*data_offset)++;
             if (*data_offset >= data_size)
-                goto gotnumber;
+                break;
             c = data[*data_offset];
             if (c == 44) {
                 (*data_offset)++;
-                goto gotnumber;
+                break;
             }
-            if (((c >= 48) && (c <= 57)) || ((c >= 65) && (c <= 70)) || ((c >= 97) && (c <= 102))) { // 0-9 or A-F or a-f
-                if (step == 5)
+            if (n_is_radix_digit(c, kind)) {
+                if (r.step == 5)
                     return 3; // Syntax error (digits after type suffix)
                 if (n_digits == 256)
                     return 1; // Overflow
                 n_digit[n_digits] = c;
                 n_digits++;
-                n_hex = 1;
-                goto nexthexchr;
+                n_hex = kind;
+                continue;
             }
-            if ((c == 33) || (c == 35) || (c == 36) || (c == 37) || (c == 38) || (c == 96) || (c == 126)) { // type suffix
-                if (step <= 5) {
-                    step = 5;
-                    goto nexthexchr;
-                }
+            if (n_is_type_suffix(c)) {
+                r.step = 5;
+                continue;
             }
-            return 3; // Syntax error (invalid HEX char)
+            return 3; // Syntax error (invalid HEX, OCT or BIN char)
         }
-        if ((c == 79) || (c == 111)) { // "O" or "o"
-        nexthexchr2:
-            (*data_offset)++;
-            if (*data_offset >= data_size)
-                goto gotnumber;
-            c = data[*data_offset];
-            if (c == 44) {
-                (*data_offset)++;
-                goto gotnumber;
-            }
-            if ((c >= 48) && (c <= 55)) { // 0-7
-                if (step == 5)
-                    return 3; // Syntax error (digits after type suffix)
-                if (n_digits == 256)
-                    return 1; // Overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-                n_hex = 2;
-                goto nexthexchr2;
-            }
-            if ((c == 33) || (c == 35) || (c == 36) || (c == 37) || (c == 38) || (c == 96) || (c == 126)) { // type suffix
-                if (step <= 5) {
-                    step = 5;
-                    goto nexthexchr2;
-                }
-            }
-            return 3; // Syntax error (invalid OCT char)
-        }
-        if ((c == 66) || (c == 98)) { // "B" or "b"
-        nexthexchr3:
-            (*data_offset)++;
-            if (*data_offset >= data_size)
-                goto gotnumber;
-            c = data[*data_offset];
-            if (c == 44) {
-                (*data_offset)++;
-                goto gotnumber;
-            }
-            if ((c >= 48) && (c <= 49)) { // 0-1
-                if (step == 5)
-                    return 3; // Syntax error (digits after type suffix)
-                if (n_digits == 256)
-                    return 1; // Overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-                n_hex = 3;
-                goto nexthexchr3;
-            }
-            if ((c == 33) || (c == 35) || (c == 36) || (c == 37) || (c == 38) || (c == 96) || (c == 126)) { // type suffix
-                if (step <= 5) {
-                    step = 5;
-                    goto nexthexchr3;
-                }
-            }
-            return 3; // Syntax error (invalid BIN char)
-        }
-        return 3; // Syntax error (missing H/O/B after &)
+        n_finish(r);
+        return 0; // success
     } // "&"
 
-readnextchr:
-    if (c == 44) {
+    for (;;) {
+        if (c == 44) {
+            (*data_offset)++;
+            break;
+        }
+        n_taken taken = n_take_char(r, c, true);
+        if (taken == N_OVERFLOW)
+            return 1; // Overflow
+        if (taken == N_END)
+            return 3; // Syntax error
         (*data_offset)++;
-        goto gotnumber;
+        if (*data_offset >= data_size)
+            break;
+        c = data[*data_offset];
     }
-
-    if (c == 45) { //-
-        if (step == 0) {
-            n_neg = 1;
-            step = 1;
-            goto nextchr;
-        } // sign before integer part
-        if (step == 3) {
-            negate_exponent = 1;
-            step = 4;
-            goto nextchr;
-        } // exponent sign
-        return 3; // Syntax error (no - allowed in fraction part of number or after type suffix)
-    }
-
-    if (c == 43) { //+
-        if (step == 0) {
-            step = 1;
-            goto nextchr;
-        } // sign before integer part
-        if (step == 3) {
-            step = 4;
-            goto nextchr;
-        } // exponent sign
-        return 3; // Syntax error (no + allowed in fraction part of number or after type suffix)
-    }
-
-    if ((c >= 48) && (c <= 57)) { // 0-9
-        if (step == 5)
-            return 3; // Syntax error (digit after type suffix)
-
-        if (step <= 1) { // before decimal point
-            step = 1;
-            if (n_digits || (c > 48)) {
-                if (n_digits)
-                    n_exp++;
-                if (n_digits == 256)
-                    return 1; // Overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-            }
-        }
-
-        if (step == 2) { // after decimal point
-            if ((n_digits == 0) && (c == 48))
-                n_exp--;
-            if ((n_digits) || (c > 48)) {
-                if (n_digits == 256)
-                    return 1; // Overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-            }
-        }
-
-        if (step >= 3) { // exponent
-            step = 4;
-            if ((exponent_digits) || (c > 48)) {
-                if (exponent_digits == 18)
-                    return 1; // Overflow
-                exponent_value *= 10;
-                exponent_value = exponent_value + (c - 48);
-                exponent_digits++;
-            }
-        }
-
-        goto nextchr;
-    }
-
-    if (c == 46) { //.
-        if (step > 1)
-            return 3; // Syntax error (multiple . or after type suffix)
-        if (n_digits == 0)
-            n_exp = -1;
-        step = 2;
-        goto nextchr;
-    }
-
-    if ((c == 68) || (c == 69) || (c == 70) || (c == 100) || (c == 101) || (c == 102)) { // D,E,F,d,e,f
-        if (step > 2)
-            return 3; // Syntax error (multiple exponents or after type suffix)
-        step = 3;
-        goto nextchr;
-    }
-
-    if ((c == 33) || (c == 35) || (c == 36) || (c == 37) || (c == 38) || (c == 96) || (c == 126)) { // type suffix
-        if (step <= 5) {
-            step = 5;
-            goto nextchr;
-        }
-    }
-    return 3; // Syntax error (invalid number char)
-nextchr:
-    (*data_offset)++;
-    if (*data_offset >= data_size)
-        goto gotnumber;
-    c = data[*data_offset];
-    goto readnextchr;
-
-gotnumber:;
-    if (negate_exponent)
-        n_exp -= exponent_value;
-    else
-        n_exp += exponent_value; // complete exponent
-    if (n_digits == 0) {
-        n_exp = 0;
-        n_neg = 0;
-    } // clarify number
+    n_finish(r);
     return 0; // success
 }
 
@@ -1239,13 +1214,6 @@ int32 n_inputnumberfromfile(int32 fileno) {
     // 1=overflow
     // 2=eof
     // 3=failed (no further errors)
-
-    // data
-    int32 step, c;
-    int32 exponent_digits;
-    uint8 negate_exponent;
-    int64 exponent_value;
-    int32 return_value;
 
     if (fileno >= 0) {
         if (gfs_fileno_valid(fileno) != 1) {
@@ -1265,27 +1233,17 @@ int32 n_inputnumberfromfile(int32 fileno) {
         } // Path/file access error
     }
 
-    return_value = 1; // overflow (default)
-    step = 0;
-    negate_exponent = 0;
-    exponent_value = 0;
-    exponent_digits = 0;
-
-    // prepare universal number representation
-    n_digits = 0;
-    n_exp = 0;
-    n_neg = 0;
-    n_hex = 0;
+    n_reader r;
+    n_start();
 
     // skip any leading spaces
+    int32 c;
     do {
         c = file_input_chr(fileno);
         if (c == -2)
             return 3;
-        if (c == -1) {
-            return_value = 2;
-            goto error;
-        } // input past end of file
+        if (c == -1)
+            return 2; // input past end of file
     } while (c == 32);
 
     // hex/oct/bin
@@ -1293,165 +1251,41 @@ int32 n_inputnumberfromfile(int32 fileno) {
         c = file_input_chr(fileno);
         if (c == -2)
             return 3;
-        if (c == -1)
-            goto gotnumber;
-        if ((c == 72) || (c == 104)) { // "H" or "h"
-        nexthexchr:
+        int32 kind = (c == -1) ? 0 : n_radix_kind(c);
+        if (kind) {
+            for (;;) {
+                c = file_input_chr(fileno);
+                if (c == -2)
+                    return 3;
+                if (!n_is_radix_digit(c, kind))
+                    break;
+                if (n_digits == 256) {
+                    file_input_nextitem(fileno, c);
+                    return 1; // overflow
+                }
+                n_digit[n_digits] = c;
+                n_digits++;
+                n_hex = kind;
+            }
+        }
+    } else {
+        while (c != -1) {
+            n_taken taken = n_take_char(r, c, false);
+            if (taken == N_OVERFLOW) {
+                file_input_nextitem(fileno, c);
+                return 1; // overflow
+            }
+            if (taken == N_END)
+                break; // the character after the number
             c = file_input_chr(fileno);
             if (c == -2)
                 return 3;
-            if (((c >= 48) && (c <= 57)) || ((c >= 65) && (c <= 70)) || ((c >= 97) && (c <= 102))) { // 0-9 or A-F or a-f
-                if (n_digits == 256)
-                    goto error; // overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-                n_hex = 1;
-                goto nexthexchr;
-            }
-            goto gotnumber;
         }
-        if ((c == 79) || (c == 111)) { // "O" or "o"
-        nexthexchr2:
-            c = file_input_chr(fileno);
-            if (c == -2)
-                return 3;
-            if ((c >= 48) && (c <= 55)) { // 0-7
-                if (n_digits == 256)
-                    goto error; // overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-                n_hex = 2;
-                goto nexthexchr2;
-            }
-            goto gotnumber;
-        }
-        if ((c == 66) || (c == 98)) { // "B" or "b"
-        nexthexchr3:
-            c = file_input_chr(fileno);
-            if (c == -2)
-                return 3;
-            if ((c >= 48) && (c <= 49)) { // 0-1
-                if (n_digits == 256)
-                    goto error; // overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-                n_hex = 3;
-                goto nexthexchr3;
-            }
-            goto gotnumber;
-        }
-        goto gotnumber;
-    } // "&"
-
-readnextchr:
-    if (c == -1)
-        goto gotnumber;
-
-    if (c == 45) { //-
-        if (step == 0) {
-            n_neg = 1;
-            step = 1;
-            goto nextchr;
-        }
-        if (step == 3) {
-            negate_exponent = 1;
-            step = 4;
-            goto nextchr;
-        }
-        goto gotnumber;
     }
 
-    if (c == 43) { //+
-        if (step == 0) {
-            step = 1;
-            goto nextchr;
-        }
-        if (step == 3) {
-            step = 4;
-            goto nextchr;
-        }
-        goto gotnumber;
-    }
-
-    if ((c >= 48) && (c <= 57)) { // 0-9
-
-        if (step <= 1) { // before decimal point
-            step = 1;
-            if (n_digits || (c > 48)) {
-                if (n_digits)
-                    n_exp++;
-                if (n_digits == 256)
-                    goto error; // overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-            }
-        }
-
-        if (step == 2) { // after decimal point
-            if ((n_digits == 0) && (c == 48))
-                n_exp--;
-            if ((n_digits) || (c > 48)) {
-                if (n_digits == 256)
-                    goto error; // overflow
-                n_digit[n_digits] = c;
-                n_digits++;
-            }
-        }
-
-        if (step >= 3) { // exponent
-            step = 4;
-            if ((exponent_digits) || (c > 48)) {
-                if (exponent_digits == 18)
-                    goto error; // overflow
-                exponent_value *= 10;
-                exponent_value = exponent_value + (c - 48);
-                exponent_digits++;
-            }
-        }
-
-        goto nextchr;
-    }
-
-    if (c == 46) { //.
-        if (step > 1)
-            goto gotnumber;
-        if (n_digits == 0)
-            n_exp = -1;
-        step = 2;
-        goto nextchr;
-    }
-
-    if ((c == 68) || (c == 69) || (c == 70) || (c == 100) || (c == 101) || (c == 102)) { // D,E,F,d,e,f
-        if (step > 2)
-            goto gotnumber;
-        step = 3;
-        goto nextchr;
-    }
-
-    goto gotnumber; // invalid character
-nextchr:
-    c = file_input_chr(fileno);
-    if (c == -2)
-        return 3;
-    goto readnextchr;
-
-gotnumber:;
-    if (negate_exponent)
-        n_exp -= exponent_value;
-    else
-        n_exp += exponent_value; // complete exponent
-    if (n_digits == 0) {
-        n_exp = 0;
-        n_neg = 0;
-    } // clarify number
+    n_finish(r);
     file_input_nextitem(fileno, c);
     return 0; // success
-
-error:
-    file_input_nextitem(fileno, c);
-    if (fileno < 0) {
-    }
-    return return_value;
 }
 
 void revert_input_check() {}
@@ -1490,8 +1324,10 @@ void sub_file_input_string(int32 fileno, qbs *deststr) {
     // skip whitespace (spaces & tabs)
     do {
         c = file_input_chr(fileno);
-        if (c == -2)
+        if (c == -2) {
+            qbs_free(str);
             return;
+        }
         if (c == -1) {
             qbs_set(deststr, str);
             qbs_free(str);
@@ -1507,53 +1343,39 @@ void sub_file_input_string(int32 fileno, qbs *deststr) {
     }
     // read string
     character = qbs_new(1, 0);
-nextchr:
-    if (c == -2)
-        return;
-    if (c == -1)
-        goto gotstr;
-    if (inspeechmarks) {
-        if (c == 34)
-            goto gotstr; //"
-    } else {
-        if (c == 44)
-            goto gotstr; //,
-        if (c == 10)
-            goto gotstr;
-        if (c == 13)
-            goto gotstr;
+    while (c >= 0) { // until an error (-2) or the end of the file (-1)
+        if (inspeechmarks) {
+            if (c == 34)
+                break; //"
+        } else {
+            if ((c == 44) || (c == 10) || (c == 13))
+                break; //, lf cr
+        }
+        character->chr[0] = c;
+        qbs_set(str, qbs_add(str, character));
+        c = file_input_chr(fileno);
     }
-    character->chr[0] = c;
-    qbs_set(str, qbs_add(str, character));
-    c = file_input_chr(fileno);
-    goto nextchr;
-gotstr:
     // cull trailing whitespace
     if (!inspeechmarks) {
-    cullstr:
-        if (str->len) {
-            if ((str->chr[str->len - 1] == 32) || (str->chr[str->len - 1] == 9)) {
-                str->len--;
-                goto cullstr;
-            }
-        }
+        while (str->len && ((str->chr[str->len - 1] == 32) || (str->chr[str->len - 1] == 9)))
+            str->len--;
     }
-nextstr:
     // scan until next item (or eof) reached
-    if (c == -2)
-        return;
-    if (c == -1)
-        goto returnstr;
-    if (c == 44)
-        goto returnstr;
-    if ((c == 10) || (c == 13)) { // lf cr
-        file_input_skip1310(fileno, c);
-        goto returnstr;
+    for (;;) {
+        if (c == -2) {
+            qbs_free(str);
+            qbs_free(character);
+            return;
+        }
+        if ((c == -1) || (c == 44))
+            break;
+        if ((c == 10) || (c == 13)) { // lf cr
+            file_input_skip1310(fileno, c);
+            break;
+        }
+        c = file_input_chr(fileno);
     }
-    c = file_input_chr(fileno);
-    goto nextstr;
-// return string
-returnstr:
+    // return string
     qbs_set(deststr, str);
     qbs_free(str);
     qbs_free(character);
@@ -1612,47 +1434,42 @@ void sub_read_string(uint8 *data, ptrszint *data_offset, ptrszint data_size, qbs
     inspeechmarks = 0;
 
     if (*data_offset >= data_size) {
-        error(4);
-        goto gotstr;
-    } // Out of DATA
+        error(4); // Out of DATA
+    } else {
+        c = data[*data_offset];
+        for (;;) {
+            if ((c == 44) && (inspeechmarks != 1)) { //,
+                (*data_offset)++;
+                break;
+            }
+            if (inspeechmarks == 2) {
+                error(4);
+                str->len = 0;
+                break;
+            } // syntax error (expected , after closing " unless at end of data in which " is assumed by QB)
 
-    c = data[*data_offset];
-nextchr:
+            bool quote = false;
+            if (c == 34) { //"
+                if (inspeechmarks) {
+                    inspeechmarks = 2;
+                    quote = true;
+                } else if (!str->len) {
+                    inspeechmarks = 1;
+                    quote = true;
+                }
+            }
+            if (!quote) {
+                character->chr[0] = c;
+                qbs_set(str, qbs_add(str, character));
+            }
 
-    if (c == 44) { //,
-        if (inspeechmarks != 1) {
             (*data_offset)++;
-            goto gotstr;
-        }
-    }
-    if (inspeechmarks == 2) {
-        error(4);
-        str->len = 0;
-        goto gotstr;
-    } // syntax error (expected , after closing " unless at end of data in which " is assumed by QB)
-
-    if (c == 34) { //"
-        if (inspeechmarks) {
-            inspeechmarks = 2;
-            goto skipchr;
-        }
-        if (!str->len) {
-            inspeechmarks = 1;
-            goto skipchr;
+            if (*data_offset >= data_size)
+                break;
+            c = data[*data_offset];
         }
     }
 
-    character->chr[0] = c;
-    qbs_set(str, qbs_add(str, character));
-skipchr:
-
-    (*data_offset)++;
-    if (*data_offset >= data_size)
-        goto gotstr;
-    c = data[*data_offset];
-    goto nextchr;
-
-gotstr:
     qbs_set(deststr, str);
     qbs_free(str);
     qbs_free(character);

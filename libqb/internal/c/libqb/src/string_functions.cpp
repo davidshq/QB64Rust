@@ -85,18 +85,15 @@ int32_t func_instr(int32_t start, qbs *str, qbs *substr, int32_t passed) {
     limit = str->chr + str->len;
     firstc = substr->chr[0];
     base = str->chr + start - 1;
-nextchar:
-    base = (uint8_t *)memchr(base, firstc, limit - base);
-    if (!base)
-        return 0;
-    if ((base + substr->len) > limit)
-        return 0;
-    if (!memcmp(base, substr->chr, substr->len))
-        return base - str->chr + 1;
-    base++;
-    if ((base + substr->len) > limit)
-        return 0;
-    goto nextchar;
+    while ((base + substr->len) <= limit) {
+        base = (uint8_t *)memchr(base, firstc, limit - base);
+        if (!base || ((base + substr->len) > limit))
+            return 0;
+        if (!memcmp(base, substr->chr, substr->len))
+            return base - str->chr + 1;
+        base++;
+    }
+    return 0;
 }
 
 int32_t func__instrrev(int32_t start, qbs *str, qbs *substr, int32_t passed) {
@@ -223,11 +220,9 @@ qbs *qbs_ltrim(qbs *str) {
         if (!str->fixed) {
             if (!str->readonly) {
                 if (!str->in_cmem) { // acquire?
-                qbs_ltrim_nextchar:
-                    if (*str->chr == 32) {
+                    while (str->len && (*str->chr == 32)) {
                         str->chr++;
-                        if (--str->len)
-                            goto qbs_ltrim_nextchar;
+                        str->len--;
                     }
                     return str;
                 }
@@ -236,12 +231,8 @@ qbs *qbs_ltrim(qbs *str) {
     }
     int32_t i;
     i = 0;
-qbs_ltrim_nextchar2:
-    if (str->chr[i] == 32) {
+    while ((i < str->len) && (str->chr[i] == 32))
         i++;
-        if (i < str->len)
-            goto qbs_ltrim_nextchar2;
-    }
     qbs *tqbs;
     tqbs = qbs_new(str->len - i, 1);
     if (tqbs->len)
@@ -260,11 +251,8 @@ qbs *qbs_rtrim(qbs *str) {
         if (!str->fixed) {
             if (!str->readonly) {
                 if (!str->in_cmem) { // acquire?
-                qbs_rtrim_nextchar:
-                    if (str->chr[str->len - 1] == 32) {
-                        if (--str->len)
-                            goto qbs_rtrim_nextchar;
-                    }
+                    while (str->len && (str->chr[str->len - 1] == 32))
+                        str->len--;
                     return str;
                 }
             }
@@ -272,12 +260,8 @@ qbs *qbs_rtrim(qbs *str) {
     }
     int32_t i;
     i = str->len;
-qbs_rtrim_nextchar2:
-    if (str->chr[i - 1] == 32) {
+    while (i && (str->chr[i - 1] == 32))
         i--;
-        if (i)
-            goto qbs_rtrim_nextchar2;
-    }
     // i is the number of characters to keep
     qbs *tqbs;
     tqbs = qbs_new(i, 1);

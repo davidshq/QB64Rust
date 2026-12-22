@@ -15,11 +15,7 @@ How an item is built and removed:
   left:
   - **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
     program anyway (the next merge does, with `--force`):
-     - reading numbers and strings from a file and from `DATA` (72 lines in `files.cpp`:
-       `n_inputnumberfromfile`, `n_inputnumberfromdata`, `sub_file_input_string`, `sub_read_string`,
-       `file_input_nextitem`), and `LINE INPUT #` (7 lines, `file_line_input_string_character` in `libqb.cpp`);
-     - the loops of `INSTR`, `LTRIM$` and `RTRIM$` (5 lines, `string_functions.cpp`), and of `CIRCLE`, `PAINT` and
-       the box fills (9 lines, `drawing.cpp`);
+     - the loops of `CIRCLE`, `PAINT` and the box fills (9 lines, `drawing.cpp`);
      - 19 single loops that retry or wait: `cmem_dynamic_malloc` and `cmem_dynamic_free`, `sub_sleep`, `sub_wait`,
        `func_input`, `chain_savescreenstate`, `gfs_open`, `qbs_free`, `stream_update`, `sub__setalpha`,
        `flush_old_hardware_commands` and `tab`;

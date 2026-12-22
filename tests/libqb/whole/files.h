@@ -1,7 +1,8 @@
 // Tests of files (libqb/internal/c/libqb/src/files.cpp): OPEN (and its GW-BASIC form), CLOSE, PRINT # and WRITE #,
 // INPUT # and LINE INPUT #, and READ from DATA, called as generated code calls them, on a file in the working folder.
 // Every value was recorded from qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a
-// header built with it.
+// header built with it. The five LINE INPUT # checks of blank lines, LF CR and CHR$(26) were recorded from a BASIC
+// program built with it on 2026-12-22.
 
 #include "check.h"
 
@@ -1019,6 +1020,11 @@ void check_input() {
     CHECK_TEXT("INPUT # K_LINE, K_LINE from 'a\\rb'", input_file("a\015b", {K_LINE, K_LINE}), "\"a\" \"b\" eof-1");
     CHECK_TEXT("INPUT # K_LINE from '\"q,r\"'", input_file("\"q,r\"", {K_LINE}), "\"\"q,r\"\" eof-1");
     CHECK_TEXT("INPUT # K_LINE, K_LINE from 'last'", input_file("last", {K_LINE, K_LINE}), "\"last\" \"\"!62 eof-1");
+    CHECK_TEXT("INPUT # K_LINE, K_LINE from '\\r\\nb'", input_file("\015\012b", {K_LINE, K_LINE}), "\"\" \"b\" eof-1");
+    CHECK_TEXT("INPUT # K_LINE, K_LINE, K_LINE, K_LINE from 'a\\n\\n\\nb'", input_file("a\012\012\012b", {K_LINE, K_LINE, K_LINE, K_LINE}), "\"a\" \"\" \"\" \"b\" eof-1");
+    CHECK_TEXT("INPUT # K_LINE, K_LINE from 'a\\n\\rb'", input_file("a\012\015b", {K_LINE, K_LINE}), "\"a\" \"b\" eof-1");
+    CHECK_TEXT("INPUT # K_LINE, K_LINE from 'a\\x1ab'", input_file("a\032b", {K_LINE, K_LINE}), "\"a\" \"\"!62 eof-1");
+    CHECK_TEXT("INPUT # K_LINE from '\\x1ab'", input_file("\032b", {K_LINE}), "\"\"!62 eof-1");
     CHECK_TEXT("INPUT # K_STRING, K_STRING from 'x\\x1ay'", input_file("x\032y", {K_STRING, K_STRING}), "\"x\" \"\"!62 eof-1");
     CHECK_TEXT("INPUT # K_INTEGER, K_INTEGER from '1\\x1a2'", input_file("1\0322", {K_INTEGER, K_INTEGER}), "1 0!62 eof-1");
     CHECK_TEXT("INPUT # K_SINGLE, K_DOUBLE, K_FLOAT from '1.5,2.5,-3'", input_file("1.5,2.5,-3", {K_SINGLE, K_DOUBLE, K_FLOAT}), "1.5 2.5 -3/C000C000000000000000 eof-1");

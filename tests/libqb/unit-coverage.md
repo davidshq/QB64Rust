@@ -5,23 +5,23 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `5dc68262 + changes`; 50 test programs, 0 of them without counts.
+Commit `a487a62d + changes`; 50 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
 |---|---|---|---|---|
-| `internal/c/libqb.cpp` | `libqb_core`, `libqb_end_window` | 2300 / 3100 (74.2%) | 863 / 1354 (63.7%) | 64 / 97 (66.0%) |
+| `internal/c/libqb.cpp` | `libqb_core`, `libqb_end_window` | 2286 / 3086 (74.1%) | 860 / 1348 (63.8%) | 64 / 97 (66.0%) |
 | `internal/c/libqb/src/buffer.cpp` | `buffer` | 51 / 55 (92.7%) | 11 / 12 (91.7%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/colors.cpp` | `colors` | 299 / 299 (100.0%) | 166 / 174 (95.4%) | 9 / 9 (100.0%) |
 | `internal/c/libqb/src/command.cpp` | `command` | 44 / 44 (100.0%) | 17 / 18 (94.4%) | 3 / 3 (100.0%) |
 | `internal/c/libqb/src/datetime.cpp` | `datetime` | 124 / 192 (64.6%) | 23 / 54 (42.6%) | 7 / 10 (70.0%) |
-| `internal/c/libqb/src/display.cpp` | `display` | 531 / 579 (91.7%) | 244 / 276 (88.4%) | 1 / 1 (100.0%) |
+| `internal/c/libqb/src/display.cpp` | `display` | 530 / 579 (91.5%) | 243 / 276 (88.0%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/draw.cpp` | `draw` | 499 / 499 (100.0%) | 247 / 260 (95.0%) | 5 / 5 (100.0%) |
 | `internal/c/libqb/src/drawing.cpp` | `drawing` | 1481 / 1552 (95.4%) | 631 / 698 (90.4%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/error_handle.cpp` | `error_handle` | 139 / 345 (40.3%) | 153 / 286 (53.5%) | 9 / 22 (40.9%) |
 | `internal/c/libqb/src/file-fields.cpp` | `file_fields` | 214 / 274 (78.1%) | 76 / 108 (70.4%) | 7 / 7 (100.0%) |
 | `internal/c/libqb/src/file-get-put.cpp` | `file_get_put` | 335 / 433 (77.4%) | 137 / 180 (76.1%) | 4 / 4 (100.0%) |
-| `internal/c/libqb/src/files.cpp` | `files` | 1193 / 1546 (77.2%) | 670 / 990 (67.7%) | 23 / 24 (95.8%) |
+| `internal/c/libqb/src/files.cpp` | `files` | 1063 / 1361 (78.1%) | 611 / 836 (73.1%) | 29 / 30 (96.7%) |
 | `internal/c/libqb/src/fonts.cpp` | `fonts` | 589 / 604 (97.5%) | 328 / 348 (94.3%) | 11 / 11 (100.0%) |
 | `internal/c/libqb/src/gfs.cpp` | `gfs_calls` | 590 / 795 (74.2%) | 343 / 526 (65.2%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/graphics-get-put.cpp` | `graphics_get_put` | 534 / 534 (100.0%) | 324 / 334 (97.0%) | 2 / 2 (100.0%) |
@@ -32,7 +32,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/image-api.cpp` | `image_api` | 743 / 767 (96.9%) | 364 / 376 (96.8%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/images.cpp` | `images` | 450 / 485 (92.8%) | 157 / 170 (92.4%) | 9 / 9 (100.0%) |
 | `internal/c/libqb/src/input.cpp` | `input` | 559 / 585 (95.6%) | 407 / 458 (88.9%) | 23 / 23 (100.0%) |
-| `internal/c/libqb/src/keyboard.cpp` | `keyboard`, `keyboard_window` | 1115 / 1486 (75.0%) | 777 / 1170 (66.4%) | 63 / 63 (100.0%) |
+| `internal/c/libqb/src/keyboard.cpp` | `keyboard`, `keyboard_window` | 1117 / 1486 (75.2%) | 779 / 1170 (66.6%) | 63 / 63 (100.0%) |
 | `internal/c/libqb/src/memblock.cpp` | `memblock` | 179 / 269 (66.5%) | 68 / 106 (64.2%) | 14 / 27 (51.9%) |
 | `internal/c/libqb/src/network.cpp` | `network`, `network_stub` | 206 / 554 (37.2%) | 88 / 208 (42.3%) | 9 / 17 (52.9%) |
 | `internal/c/libqb/src/print-using.cpp` | `print_using` | 580 / 594 (97.6%) | 318 / 340 (93.5%) | 8 / 8 (100.0%) |
@@ -48,7 +48,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/screen.cpp` | `screen` | 1139 / 1447 (78.7%) | 703 / 946 (74.3%) | 7 / 7 (100.0%) |
 | `internal/c/libqb/src/screenimage.cpp` | `screenimage` | 78 / 78 (100.0%) | 18 / 18 (100.0%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/shell.cpp` | `shell_calls` | 544 / 1038 (52.4%) | 208 / 414 (50.2%) | 8 / 8 (100.0%) |
-| `internal/c/libqb/src/string_functions.cpp` | `string_functions` | 294 / 329 (89.4%) | 164 / 218 (75.2%) | 13 / 13 (100.0%) |
+| `internal/c/libqb/src/string_functions.cpp` | `string_functions` | 281 / 313 (89.8%) | 175 / 218 (80.3%) | 13 / 13 (100.0%) |
 | `internal/c/libqb/src/text-output.cpp` | `text_output` | 1077 / 1195 (90.1%) | 550 / 662 (83.1%) | 18 / 19 (94.7%) |
 | `internal/c/libqb/src/x86-emulator.cpp` | `x86_emulator`, `x86_emulator_exit` | 726 / 915 (79.3%) | 518 / 552 (93.8%) | 7 / 7 (100.0%) |
 | `internal/c/qbx.cpp` | `qbx_calls` | - | - | - |
