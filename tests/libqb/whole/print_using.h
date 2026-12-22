@@ -1,9 +1,12 @@
 // Tests of PRINT USING (libqb/internal/c/libqb/src/print-using.cpp): print_using and print_using_single, _double,
 // _float, _integer64 and _uinteger64, called as generated code calls them. Each case's text was recorded from
-// qb64pe.exe (the parity target, 16f629784e) on 2026-12-10, from the same PRINT USING statement in BASIC.
+// qb64pe.exe (the parity target, 16f629784e) on 2026-12-10 or 2026-12-21, from the same PRINT USING statement in
+// BASIC.
 
 #include "check.h"
 
+#include <cfloat>
+#include <limits>
 #include <vector>
 
 namespace print_using_test {
@@ -178,6 +181,20 @@ const pu_case output_cases[] = {
     {"#.", {pu_double(2.5)}, "3."},
     {"$$,###.##", {pu_double(-1234.5)}, "%-$1,234.50"},
     {"**,###.##", {pu_double(1234.5)}, "*1,234.50"},
+    // Recorded on 2026-12-21, for the paths the cases above did not reach.
+    {". #", {pu_integer64(5)}, ". 5"},
+    {".#^^^^", {pu_double(5)}, " 5D+00"},
+    {".##", {pu_integer64(0)}, ".00"},
+    {"$$##^^^^", {pu_double(12.5)}, "$ 13D+00"},
+    {"###.##^^^^", {pu_integer64(5)}, " 50.00E-01"},
+    {"+###^^^^", {pu_integer64(12)}, "+120E-01"},
+    {"##.##^^^^", {pu_double(12355)}, " 1.24D+04"},
+    {"##.##^^^^", {pu_double(-12355)}, "-1.24D+04"},
+    {"**$##^^^^", {pu_double(3)}, "$ 300D-02"},
+    {"#.##^^^^", {pu_uinteger64(18446744073709551615ULL)}, "0.18E+20"},
+    {"##,##^^^^", {pu_integer64(1234)}, " 1234E+00"},
+    {"##.##^^^^-", {pu_single(-0.000125f)}, "12.50E-05-"},
+    {"###.#^^^^^", {pu_float(99.96L)}, " 10.0F+001"},
 };
 
 // Formats that raise an error, and the text printed before it. In order: the empty format prints the "!" of the
@@ -195,6 +212,12 @@ const pu_case error_cases[] = {
     {"\\", {pu_string("x")}, "\\", 5},
     {"^^^^", {pu_integer64(5)}, "^^^^", 5},
     {"+", {pu_integer64(5)}, "+", 5},
+    // Recorded on 2026-12-21: a format of only a point, and numbers that are not finite.
+    {".", {pu_integer64(5)}, ".", 5},
+    {"##.##", {pu_single(std::numeric_limits<float>::infinity())}, "", 5},
+    {"##.##", {pu_single(std::numeric_limits<float>::quiet_NaN())}, "", 5},
+    {"##.##", {pu_double(std::numeric_limits<double>::infinity())}, "", 5},
+    {"##.##", {pu_float(std::numeric_limits<long double>::infinity())}, "", 5},
 };
 
 void check_cases(const char *group, const pu_case *cases, size_t count) {
@@ -208,6 +231,29 @@ void check_cases(const char *group, const pu_case *cases, size_t count) {
     }
 }
 
+// A _FLOAT whose digits passed QB64pe's buffer of 1,024 bytes, which crashed qb64pe.exe: QB64Rust's own values
+// (DIVERGENCES-QB64PE.md D-111). Skipped where a long double is no wider than a double, as on macOS on Arm.
+void check_huge_float() {
+#if LDBL_MAX_10_EXP >= 4932
+    const pu_case cases[] = {
+        {"#.#^^^^", {pu_float(1e1000L)}, "%0.1F+1001"},
+        {"##.##^^^^", {pu_float(-1e4000L)}, "%-1.00F+4000"},
+        {"#.#^^^^", {pu_float(LDBL_MAX)}, "%0.1F+4933"},
+    };
+    check_cases("huge _FLOAT", cases, sizeof(cases) / sizeof(*cases));
+    // "#" prints every digit: a % for the field too small, then the 4,933 digits of the largest _FLOAT.
+    for (long double v : {LDBL_MAX, -LDBL_MAX}) {
+        int32_t error = 0;
+        std::string got = run({"#", {pu_float(v)}, "", 0}, error);
+        std::string sign = v < 0 ? "-" : "";
+        CHECK_INT("huge _FLOAT: \"#\" error", error, 0);
+        CHECK_INT("huge _FLOAT: \"#\" length", (int64_t)got.size(), (int64_t)(1 + sign.size() + 4933));
+        CHECK_TEXT("huge _FLOAT: \"#\" first digits", got.substr(0, 21 + sign.size()),
+                   "%" + sign + "11897314953572317650");
+    }
+#endif
+}
+
 // A call made while an error is pending prints nothing and returns 0, as generated code relies on.
 void check_pending_error() {
     qbs *format = string_of("###");
@@ -215,6 +261,9 @@ void check_pending_error() {
     error(5);
     CHECK_INT("pending error: position", print_using_double(format, 1.0, 0, out), 0);
     CHECK_INT("pending error: position", print_using_integer64(format, 1, 0, out), 0);
+    CHECK_INT("pending error: position", print_using_uinteger64(format, 1, 0, out), 0);
+    CHECK_INT("pending error: position", print_using_single(format, 1.0f, 0, out), 0);
+    CHECK_INT("pending error: position", print_using_float(format, 1.0L, 0, out), 0);
     qbs *s = string_of("x");
     CHECK_INT("pending error: position", print_using(format, 0, out, s), 0);
     CHECK_TEXT("pending error: text", text(out), "");
@@ -230,6 +279,7 @@ int32_t print_using_tests() {
     using namespace print_using_test;
     check_cases("output", output_cases, sizeof(output_cases) / sizeof(*output_cases));
     check_cases("error", error_cases, sizeof(error_cases) / sizeof(*error_cases));
+    check_huge_float();
     check_pending_error();
     return libqb_test::finish("print_using");
 }

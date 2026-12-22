@@ -11,14 +11,10 @@ How an item is built and removed:
 - **Clean up libqb, now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** The
   rules for changing libqb and checking a move are in `docs\LIBQB.md`. The sweep takes what is worthwhile
   (user, 2026-12-21). The sorting is Claude's, on the panel's pragmatic engineer's advice: every one of the 743
-  `goto` lines of libqb's own code sorted by function and by the direction of its jump (2026-12-21). The pieces,
-  in order:
-  1. **`draw.cpp` and `print-using.cpp`: the loops written with `goto`** (76 lines: `sub_draw`, `draw_num`,
-     `print_using` and its three digit counters). Each has a flag of its own (`DEP_DRAW`, `DEP_PRINT_USING`), so
-     a change leaves the other programs' pass keys alone. Unit tests first, then old and new code compared on
-     random input, as for `INPUT`.
-  2. **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
-     program anyway (the next merge does, with `--force`):
+  `goto` lines of libqb's own code sorted by function and by the direction of its jump (2026-12-21). The piece
+  left:
+  - **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
+    program anyway (the next merge does, with `--force`):
      - reading numbers and strings from a file and from `DATA` (72 lines in `files.cpp`:
        `n_inputnumberfromfile`, `n_inputnumberfromdata`, `sub_file_input_string`, `sub_read_string`,
        `file_input_nextitem`), and `LINE INPUT #` (7 lines, `file_line_input_string_character` in `libqb.cpp`);
@@ -27,11 +23,10 @@ How an item is built and removed:
      - 19 single loops that retry or wait: `cmem_dynamic_malloc` and `cmem_dynamic_free`, `sub_sleep`, `sub_wait`,
        `func_input`, `chain_savescreenstate`, `gfs_open`, `qbs_free`, `stream_update`, `sub__setalpha`,
        `flush_old_hardware_commands` and `tab`;
-     - the globals that only one object uses becoming `static` there, or removed if nothing reads them: 255 of
+     - the globals that only one object uses becoming `static` there, or removed if nothing reads them: 244 of
        libqb's own, counted with `nm` on 2026-12-21. 193 are in `libqb.cpp`, 13 in `files.cpp`, and the rest in
-       12 more files. A name that a header, `qbx.cpp`, the code generator or a unit test names was not counted.
-       The 11 of `draw.cpp` and `print-using.cpp` go with step 1, and the 9 of `x86-emulator.cpp`, which has a
-       flag of its own (`DEP_CALL_ABSOLUTE`), on their own.
+       10 more files. A name that a header, `qbx.cpp`, the code generator or a unit test names was not counted.
+       The 9 of `x86-emulator.cpp`, which has a flag of its own (`DEP_CALL_ABSOLUTE`), go on their own.
 
   When these are done, this item leaves `TODO.md`.
 
@@ -62,6 +57,12 @@ How an item is built and removed:
   `CONST k = "a" + 1` ("cannot mix strings and numbers"), `PRINT k` also gives "variable `k` (SINGLE) is not
   declared", since `next` declares every variable. The default edition has no second error, as `k` is then a
   `SINGLE`. Declare the name as a refused constant, so that its uses give no error of their own.
+
+- **`PRINT` of a `DOUBLE` infinity prints garbage** (found 2026-12-21). After `d# = 1D+300: d# = d# * d#`,
+  `PRINT d#` prints ` INF IND)         D` where a `SINGLE` infinity prints ` INF`. `qb64pe.exe` prints the same
+  garbage. Find where the `DOUBLE`'s text is made (`qbs_str` or `qbs_print`), decide what it should print, and
+  record it as a `DIVERGENCES-QB64PE.md` row. Every program links that code, so it goes in the batch before a
+  merge that runs every program.
 
 - **Convert a `$NOPREFIX` program** (user, 2026-12-21; moved up from `someday\tools.md`). QB64pe rejects
   `$NOPREFIX` ("To convert this program, open it in the IDE"), and so do we. 148 programs of the community
