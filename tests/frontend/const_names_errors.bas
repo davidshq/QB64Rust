@@ -5,7 +5,7 @@ $CONSOLE:ONLY
 ' undefined_argument, undefined_argument_first; verification v51_x40 to x53): "Unexpected element 'OR'",
 ' "Expected variable/value after 'NOT'", and "Unexpected element 'UNDEFINED'" for an undefined name, a constant
 ' defined below, the name of a SUB, a label, a FUNCTION or an array, with a suffix too, also in a SUB. The name
-' of a CONST above that was not taken keeps the mark ("not supported yet").
+' of a CONST above that was refused gives no error of its own (c2).
 DIM arr(3) AS LONG
 CONST a1 = OR
 CONST a2 = NOT OR

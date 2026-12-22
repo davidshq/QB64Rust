@@ -279,6 +279,67 @@ fn an_unused_label_is_an_error_in_next() {
     assert_eq!(code, Some(0), "{out}");
 }
 
+/// A refused `CONST` gives no second error where its name is used (spec `compiler/editions`, "A refused CONST in the
+/// next edition"): not "not declared" in `next`, nor at a later `CONST` that names it, also for an item the refused
+/// statement skipped and in a SUB. A name no `CONST` gave is still not declared. In the edition `qb64pe`, where
+/// `PRINT k` makes `k` an implicit variable, the later `CONST` gives no error either; a variable `DIM`med after the
+/// refused `CONST` keeps its error there.
+#[test]
+fn a_refused_const_gives_no_second_error() {
+    let d = tempfile::tempdir().unwrap();
+    write(
+        &d.path().join("p.bas"),
+        "CONST k = \"a\" + 1, m = 3\nPRINT k; m\nk = 5\nCONST j = k * 2\nDIM x AS LONG\nx = nothere + 1\nShow\n\
+         SUB Show\n    PRINT k\n    CONST s = 1 + \"b\"\n    PRINT s\nEND SUB\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "next"]);
+    assert_eq!(code, Some(1), "{out}");
+    let errors: Vec<&str> = out.lines().filter(|l| l.contains(": error: ")).collect();
+    assert_eq!(
+        errors,
+        [
+            "p.bas:1:15: error: cannot mix strings and numbers",
+            "p.bas:6:5: error: variable `nothere` (SINGLE) is not declared (`OPTION _EXPLICIT`)",
+            "p.bas:10:17: error: cannot mix strings and numbers",
+        ],
+        "{out}"
+    );
+    assert!(!out.contains("not supported yet"), "{out}");
+
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+    let errors: Vec<&str> = out.lines().filter(|l| l.contains(": error: ")).collect();
+    assert_eq!(
+        errors,
+        [
+            "p.bas:1:15: error: cannot mix strings and numbers",
+            "p.bas:10:17: error: cannot mix strings and numbers",
+        ],
+        "{out}"
+    );
+
+    write(
+        &d.path().join("p.bas"),
+        "CONST z = \"c\" + 1\nDIM z AS LONG\nCONST w = z\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+    assert!(
+        out.contains("p.bas:3:11: error: `z` is a variable, not a constant"),
+        "{out}"
+    );
+
+    // A main refused `CONST` used in a SUB, where `PRINT k` makes an implicit local `k`.
+    write(
+        &d.path().join("p.bas"),
+        "CONST k = \"a\" + 1\nShow\nSUB Show\n    PRINT k\n    CONST j = k * 2\nEND SUB\n",
+    );
+    let (code, out) = check(d.path(), &["--edition", "qb64pe"]);
+    assert_eq!(code, Some(1), "{out}");
+    let errors: Vec<&str> = out.lines().filter(|l| l.contains(": error: ")).collect();
+    assert_eq!(errors, ["p.bas:1:15: error: cannot mix strings and numbers"], "{out}");
+}
+
 /// The older forms that `next` leaves out (spec `compiler/editions`, "Forms the next edition leaves out"; user,
 /// 2026-12-18): each program with the errors it gets in `next`, all of them and no others. In the edition `qb64pe` none
 /// of them is given.

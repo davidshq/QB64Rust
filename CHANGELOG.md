@@ -23,6 +23,10 @@ are released together under one version number.
   resolves the pins again. `'$INCLUDE:'toolbox64/DS/HashTable.bi'`, `$USELIBRARY` and `IMPORT` find files in the
   dependencies, in the editor too. A build never fetches: a dependency that is not fetched is an error where the
   program uses it.
+- **The compiler builds from a folder whose path has a space**, such as `C:\Users\John Smith\qb64rust` or
+  `C:\Tools\QB64Rust IDE\qb64rust`. In 0.9.0 every build failed there with a clang error naming the path's
+  second half (`no such file or directory: 'IDE/qb64rust/libqb/internal/c'`). A program in a folder with a space
+  still does not build: that is a known bug.
 
 ## 0.9.0
 

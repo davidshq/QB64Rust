@@ -63,6 +63,13 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      it has not run, and run it when the merge has ended.
      *Why:* on 2026-12-09 two runs of `just quick` beside a merge doubled `verification-whole` (1,421 s to
      2,870 s) and failed it and `community` on timeouts.
+   - **Only one session runs heavy work on the host at a time** (user, 2026-12-22). Heavy work means a whole
+     `cargo test`, `just quick`, a release build, an installer's compression, or a Windows Sandbox or other VM.
+     This holds across sessions and repos: before starting heavy work, check that no other session's is
+     running (`tasklist`, `check status`), and wait for it to end.
+     *Why:* on 2026-12-21, from about 21:38 to 21:46, two sessions ran `just quick`, a `cargo test` and
+     `nextest` beside it, `ISCC.exe` at `lzma2/max` and a Windows Sandbox at once. The host stopped
+     responding and had to be powered off.
    - **A run does not stop the work beside it**. While a run goes on, keep working: documents, records, the
      next task's code and its `cargo test -p`. Wait only for two things:
      - **What reads the result**: the numbers the run reports, a task's "Verify", and the host runs that the

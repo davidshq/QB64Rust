@@ -25,7 +25,8 @@ impl Checker<'_> {
         self.stmt.const_at = Some(self.main_offset(stmt.node().key()));
         self.stmt.consts_before = self.consts_before.get(&stmt.node().key()).copied();
         let in_colors = self.color_file == Some(stmt.node().span().file);
-        for item in stmt.items() {
+        let items: Vec<ast::ConstItem> = stmt.items().collect();
+        for (i, &item) in items.iter().enumerate() {
             let name_tok = self.need(item.name(), item.node().span())?;
             let value_node = self.need(item.value(), item.node().span())?;
             if super::proc::fixed_name(&self.name_text(name_tok)).is_some() {
@@ -34,114 +35,170 @@ impl Checker<'_> {
                 return Err(self.error(name_tok.span, "a `CONST` name cannot have a `STRING * n` suffix"));
             }
             let (name, suffix) = self.split_name(name_tok)?;
-            let mut declared = None;
-            if let Some(a) = item.as_clause() {
-                // `CONST n AS LONG = 3` where `DIMINIT` is on (Q20 of the specification): the type is read as a
-                // suffix would be.
-                if suffix.is_some() {
-                    let shown = show_bytes(&self.name_text(name_tok));
-                    let msg = format!("`{shown}` has a type suffix, so it takes no `AS`");
-                    return Err(self.error(a.node().span(), msg));
-                }
-                let ty = self.type_of(a)?;
-                if let Ty::Enum(_) = ty {
-                    let msg = "a constant of an enum takes its type from the member: leave out `AS`";
-                    return Err(self.error(a.node().span(), msg));
-                }
-                if !(ty == Ty::Str || ty.is_numeric()) {
-                    let msg = "a `CONST` is a number or a `STRING`: declare it `AS LONG`, `AS DOUBLE`, `AS STRING` …";
-                    return Err(self.error(a.node().span(), msg));
-                }
-                declared = Some((ty, a.node().span()));
-            }
-            if self.procs_by_name.contains_key(&name) {
-                return Err(self.in_use(name_tok));
-            }
-            if !matches!(suffix, None | Some(Ty::I32))
-                && !name.starts_with('_')
-                && (self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
-            {
-                // Unlike a variable's, a constant's name is looked up without its suffix: a keyword, or a built-in
-                // without a required suffix, is taken whatever the suffix (`qb64pe.bas` 2651–2692; measured,
-                // `verification\v52_x32`, `x67`, `x68`: `CONST key$`, `exp$`, `key!`).
-                return Err(self.in_use(name_tok));
-            }
-            self.reserved(name_tok, &name, suffix)?;
-            consteval::take_fallback();
-            let (ty, value) = match self.enum_const(value_node, suffix.map(|_| name_tok))? {
-                Some(_) if let Some((_, at)) = declared => {
-                    return Err(self.error(at, "a constant of an enum takes no `AS`: `CONST name = Hue.Red`"));
-                }
-                Some(member) => member,
-                None => {
-                    let value = self.const_value(value_node)?;
-                    let value = self.problem(consteval::reread(value, true), value_node.node().span())?;
-                    if let Some((ty, _)) = declared
-                        && ty.is_int()
-                        && !matches!(value, Value::Str(_))
-                        && !int_fits(ty, &value)
+            if let Err(failed) = self.const_item(item, name_tok, value_node, name.clone(), suffix, in_colors) {
+                // This item and the ones after it, which the statement skips, are refused constants: their uses
+                // give no error of their own.
+                self.refuse_const(name);
+                for later in &items[i + 1..] {
+                    if let Some(t) = later.name()
+                        && let Ok((n, _)) = self.split_name(t)
                     {
-                        // Unlike a suffix's, as a `STATIC` value (`static_value`).
-                        let msg = format!("the value does not fit the `{}` constant", self.prog.type_name(ty));
-                        return Err(self.error(value_node.node().span(), msg));
+                        self.refuse_const(n);
                     }
-                    let as_suffix = suffix.or(declared.map(|(ty, _)| ty));
-                    self.problem(consteval::settle(value, as_suffix), name_tok.span)?
                 }
-            };
-            let fell_back = consteval::take_fallback();
-            if fell_back {
-                // `DIVERGENCES-QB64PE.md` D-026: the old compiler's value depends on the CPU and the system's library.
-                self.diags.warning(
-                    value_node.node().span(),
-                    "this `CONST` is computed with correctly rounded math functions; QB64pe's value depends on the \
-                     CPU and the system's library and may differ",
-                );
+                return Err(failed);
             }
-            let existing = match self.cur {
-                Some(_) => self.consts_local.get(&name),
-                None => self.consts_main.get(&name),
-            };
-            if let Some(&id) = existing {
-                // Measured: the same constant again is accepted, with another value "name already in use".
-                let c = self.prog.constant(id);
-                if c.ty != ty || c.value != value {
-                    return Err(self.in_use(name_tok));
-                }
-                // The old compiler's warning, with the name as written without its suffix and the value as it
-                // shows it (`qb64pe.bas` 2662–2679; measured, `verification\v68_f1_const_same`).
-                let text = self.name_text(name_tok);
-                let written = show_bytes(&text[..decl::name_end(&text)]);
-                let msg = format!(
-                    "Duplicate constant definition\n    {written} = {}",
-                    crate::lints::const_value_text(c.ty, &c.value)
-                );
-                let code = crate::lints::DUPLICATE_CONST;
-                self.prog.qb64pe_warnings.push((name_tok.span, code, msg));
-                self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
-                continue;
-            }
-            self.before_const(name_tok, &name)?;
-            let id = ConstId(to_u32(self.prog.consts.len()));
-            self.prog.consts.push(Const {
-                name: name.clone(),
-                ty,
-                value,
-                proc: self.cur,
-            });
-            match self.cur {
-                Some(_) => self.consts_local.insert(name, id),
-                None => self.consts_main.insert(name, id),
-            };
-            if in_colors {
-                self.color_consts.insert(id);
-            }
-            if fell_back {
-                self.fell_back.insert(id);
-            }
-            self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
-            self.prog.symbols.mark_declared(SymbolKind::Const(id));
         }
+        Ok(())
+    }
+
+    /// Notes `name` as a refused `CONST` in the scope a constant of the name would have.
+    fn refuse_const(&mut self, name: String) {
+        match self.cur {
+            Some(_) => self.refused_local.insert(name),
+            None => self.refused_main.insert(name),
+        };
+    }
+
+    /// Whether `name` means a refused `CONST` here (an error or a "not supported yet" mark), as
+    /// [`Self::visible_const`] would find it had it been taken: a use of it fails with no diagnostic, since the
+    /// refusal already rejects the program.
+    pub(super) fn refused_const(&self, name: &str) -> bool {
+        if self.cur.is_some() {
+            if self.refused_local.contains(name) {
+                return true;
+            }
+            // A local variable of the name hides the main module's constant, but not one that only a use made:
+            // that use would have read the constant, had it been taken.
+            if self
+                .local
+                .vars
+                .iter()
+                .any(|((n, _), &v)| n == name && !self.prog.var(v).implicit)
+            {
+                return false;
+            }
+        }
+        self.refused_main.contains(name)
+    }
+
+    /// One item of a `CONST` statement, `name = value`, whose name is `name` with `suffix`.
+    fn const_item(
+        &mut self,
+        item: ast::ConstItem,
+        name_tok: Tok,
+        value_node: ast::Expr,
+        name: String,
+        suffix: Option<Ty>,
+        in_colors: bool,
+    ) -> R<()> {
+        let mut declared = None;
+        if let Some(a) = item.as_clause() {
+            // `CONST n AS LONG = 3` where `DIMINIT` is on (Q20 of the specification): the type is read as a
+            // suffix would be.
+            if suffix.is_some() {
+                let shown = show_bytes(&self.name_text(name_tok));
+                let msg = format!("`{shown}` has a type suffix, so it takes no `AS`");
+                return Err(self.error(a.node().span(), msg));
+            }
+            let ty = self.type_of(a)?;
+            if let Ty::Enum(_) = ty {
+                let msg = "a constant of an enum takes its type from the member: leave out `AS`";
+                return Err(self.error(a.node().span(), msg));
+            }
+            if !(ty == Ty::Str || ty.is_numeric()) {
+                let msg = "a `CONST` is a number or a `STRING`: declare it `AS LONG`, `AS DOUBLE`, `AS STRING` …";
+                return Err(self.error(a.node().span(), msg));
+            }
+            declared = Some((ty, a.node().span()));
+        }
+        if self.procs_by_name.contains_key(&name) {
+            return Err(self.in_use(name_tok));
+        }
+        if !matches!(suffix, None | Some(Ty::I32))
+            && !name.starts_with('_')
+            && (self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
+        {
+            // Unlike a variable's, a constant's name is looked up without its suffix: a keyword, or a built-in
+            // without a required suffix, is taken whatever the suffix (`qb64pe.bas` 2651–2692; measured,
+            // `verification\v52_x32`, `x67`, `x68`: `CONST key$`, `exp$`, `key!`).
+            return Err(self.in_use(name_tok));
+        }
+        self.reserved(name_tok, &name, suffix)?;
+        consteval::take_fallback();
+        let (ty, value) = match self.enum_const(value_node, suffix.map(|_| name_tok))? {
+            Some(_) if let Some((_, at)) = declared => {
+                return Err(self.error(at, "a constant of an enum takes no `AS`: `CONST name = Hue.Red`"));
+            }
+            Some(member) => member,
+            None => {
+                let value = self.const_value(value_node)?;
+                let value = self.problem(consteval::reread(value, true), value_node.node().span())?;
+                if let Some((ty, _)) = declared
+                    && ty.is_int()
+                    && !matches!(value, Value::Str(_))
+                    && !int_fits(ty, &value)
+                {
+                    // Unlike a suffix's, as a `STATIC` value (`static_value`).
+                    let msg = format!("the value does not fit the `{}` constant", self.prog.type_name(ty));
+                    return Err(self.error(value_node.node().span(), msg));
+                }
+                let as_suffix = suffix.or(declared.map(|(ty, _)| ty));
+                self.problem(consteval::settle(value, as_suffix), name_tok.span)?
+            }
+        };
+        let fell_back = consteval::take_fallback();
+        if fell_back {
+            // `DIVERGENCES-QB64PE.md` D-026: the old compiler's value depends on the CPU and the system's library.
+            self.diags.warning(
+                value_node.node().span(),
+                "this `CONST` is computed with correctly rounded math functions; QB64pe's value depends on the \
+                     CPU and the system's library and may differ",
+            );
+        }
+        let existing = match self.cur {
+            Some(_) => self.consts_local.get(&name),
+            None => self.consts_main.get(&name),
+        };
+        if let Some(&id) = existing {
+            // Measured: the same constant again is accepted, with another value "name already in use".
+            let c = self.prog.constant(id);
+            if c.ty != ty || c.value != value {
+                return Err(self.in_use(name_tok));
+            }
+            // The old compiler's warning, with the name as written without its suffix and the value as it
+            // shows it (`qb64pe.bas` 2662–2679; measured, `verification\v68_f1_const_same`).
+            let text = self.name_text(name_tok);
+            let written = show_bytes(&text[..decl::name_end(&text)]);
+            let msg = format!(
+                "Duplicate constant definition\n    {written} = {}",
+                crate::lints::const_value_text(c.ty, &c.value)
+            );
+            let code = crate::lints::DUPLICATE_CONST;
+            self.prog.qb64pe_warnings.push((name_tok.span, code, msg));
+            self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
+            return Ok(());
+        }
+        self.before_const(name_tok, &name)?;
+        let id = ConstId(to_u32(self.prog.consts.len()));
+        self.prog.consts.push(Const {
+            name: name.clone(),
+            ty,
+            value,
+            proc: self.cur,
+        });
+        match self.cur {
+            Some(_) => self.consts_local.insert(name, id),
+            None => self.consts_main.insert(name, id),
+        };
+        if in_colors {
+            self.color_consts.insert(id);
+        }
+        if fell_back {
+            self.fell_back.insert(id);
+        }
+        self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
+        self.prog.symbols.mark_declared(SymbolKind::Const(id));
         Ok(())
     }
 
@@ -245,6 +302,17 @@ impl Checker<'_> {
             }
         }
         self.consts_main.get(name).copied()
+    }
+
+    /// Whether a variable of this name (any type) that a declaration made, not a use, is visible here.
+    fn is_declared_variable(&self, name: &str) -> bool {
+        let declared = |vars: &std::collections::HashMap<(String, Ty), crate::VarId>| {
+            vars.iter().any(|((n, _), &v)| n == name && !self.prog.var(v).implicit)
+        };
+        match self.cur {
+            Some(_) => declared(&self.local.vars) || self.dim_shared_plain.contains_key(name),
+            None => declared(&self.main.vars),
+        }
     }
 
     /// Whether a variable of this name (any type) is visible here.
@@ -478,6 +546,11 @@ impl Checker<'_> {
                     (None, None) if self.word(t) == "_PI" => Ok(Value::float(consteval::pi(), FloatTy::Float)),
                     (None, _) if consteval::function_arity(&self.word(t)).is_some() => {
                         Err(self.error(t.span, format!("`{shown}` needs its arguments in parentheses")))
+                    }
+                    // A `CONST` of this name above was refused, which explains this use, also where a use of the
+                    // name since made it an implicit variable. A variable declared since keeps its error below.
+                    (None, _) if self.refused_const(&name) && !self.is_declared_variable(&name) => {
+                        Err(self.quiet_failure())
                     }
                     // Measured: a variable is an error (`v17_e_err_const_var`). Another name may be a constant
                     // of an auto-included file (`$COLOR`), or one whose `CONST` was not supported.

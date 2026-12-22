@@ -162,6 +162,8 @@ fn check_once(
         dims: DimSolver::default(),
         consts_main: HashMap::new(),
         consts_local: HashMap::new(),
+        refused_main: HashSet::new(),
+        refused_local: HashSet::new(),
         auto_consts: HashMap::new(),
         fell_back: HashSet::new(),
         gl_library: None,
@@ -868,6 +870,10 @@ struct Checker<'a> {
     /// Constants by name (without suffix): the main module's so far, and those of the procedure being checked.
     consts_main: HashMap<String, ConstId>,
     consts_local: HashMap<String, ConstId>,
+    /// The names of the refused `CONST` items, in the same two scopes: a use of one gives no error of
+    /// its own ([`Checker::refused_const`]).
+    refused_main: HashSet<String>,
+    refused_local: HashSet<String>,
     /// The auto-included constants named so far, by their place in the file: the constant each became, or why
     /// its value is not computed yet (`auto.rs`).
     auto_consts: HashMap<usize, Result<ConstId, String>>,
@@ -1240,6 +1246,13 @@ impl Checker<'_> {
         Failed
     }
 
+    /// The statement fails with no diagnostic: an error reported earlier explains it, and already rejects the
+    /// program.
+    fn quiet_failure(&mut self) -> Failed {
+        self.stmt.stmt_error = true;
+        Failed
+    }
+
     fn in_use(&mut self, t: Tok) -> Failed {
         let msg = format!("name already in use: `{}`", show_bytes(self.text(t.span)));
         self.error(t.span, msg)
@@ -1603,6 +1616,7 @@ impl<'a> Checker<'a> {
         }
         self.at.static_scope = self.static_procs.contains(&id);
         self.consts_local.clear();
+        self.refused_local.clear();
         self.used_local.clear();
         if let Some(h) = def.header() {
             self.copy_params(id, h.node());

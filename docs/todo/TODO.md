@@ -53,11 +53,6 @@ How an item is built and removed:
      `logging.cpp`, `pe_symtab.cpp`). The C++ library's locale code, 312 KB, is the largest single piece, and
      streams use it. `unicode.h` and `font.cpp` include `<locale>` too.
 
-- **A refused `CONST` brings a second error at each use in the edition `next`** (found 2026-12-21). After
-  `CONST k = "a" + 1` ("cannot mix strings and numbers"), `PRINT k` also gives "variable `k` (SINGLE) is not
-  declared", since `next` declares every variable. The default edition has no second error, as `k` is then a
-  `SINGLE`. Declare the name as a refused constant, so that its uses give no error of their own.
-
 - **Convert a `$NOPREFIX` program** (user, 2026-12-21; moved up from `someday\tools.md`). QB64pe rejects
   `$NOPREFIX` ("To convert this program, open it in the IDE"), and so do we. 148 programs of the community
   corpus stop there: 88 in `qb64-samples`, 59 in `resources` and 1 in `img2ans`. Add a converter that puts the

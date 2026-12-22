@@ -833,6 +833,10 @@ impl Checker<'_> {
                 self.reserved(t, &key.0, suffix)?;
                 self.result_head(t, &key.0)?;
                 if self.settings.explicit {
+                    // A `CONST` of the name was refused: its error explains this use.
+                    if self.refused_const(&key.0) {
+                        return Err(self.quiet_failure());
+                    }
                     return Err(self.undeclared(t, ty));
                 }
                 let id = self.new_var(key.0.clone(), ty, storage);

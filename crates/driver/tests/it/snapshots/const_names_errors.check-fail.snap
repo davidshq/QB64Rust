@@ -32,4 +32,3 @@ const_names_errors.bas:26:22: error: `UNDEFINED` is no constant defined above
 const_names_errors.bas:26:22: note: QB64pe: Unexpected element 'UNDEFINED'
 const_names_errors.bas:27:23: error: `zz` is no constant defined above
 const_names_errors.bas:27:23: note: QB64pe: Unexpected element 'ZZ'
-const_names_errors.bas:28:16: error: not supported yet: `taken`, not a constant defined so far

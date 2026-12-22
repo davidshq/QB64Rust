@@ -28,6 +28,12 @@ error that names the file, the line and the known editions, and the program SHAL
 on. With declared variables on, the whole program SHALL be checked as if its main file began with
 `OPTION _EXPLICIT`, as `qb64pe -e` checks it.
 
+A refused `CONST` item SHALL give no error of its own where its name is used: not "not declared" where variables
+must be declared, and no error or mark at a later `CONST` that names it, also where a use made the name an
+implicit variable. This SHALL hold for the items after it that the refused statement skips, in the scope the
+constant would have had. A variable of the name declared after it keeps its errors. The refusal already rejects
+the program.
+
 In the edition `next`, each label that the lint `unused-label` reports (spec `compiler/lints`, "Unused
 label") SHALL be an error, in every file of the program, and the program SHALL NOT be built. The error SHALL
 be the lint's text followed by ``; the edition `next` takes no unused label``. No key of the settings file
@@ -41,6 +47,15 @@ and no option SHALL turn it off.
 #### Scenario: An undeclared variable
 - **WHEN** the project's edition is `"next"` and `p.bas` holds `x = 1` with no `DIM x`
 - **THEN** the compile fails with the error `OPTION _EXPLICIT` gives for `x`, at that line
+
+#### Scenario: A refused CONST in the next edition
+- **WHEN** the project's edition is `"next"` and `p.bas` holds `CONST k = "a" + 1, m = 3`, then `PRINT k; m`,
+  `k = 5` and `CONST j = k * 2`
+- **THEN** the compile fails with one error, "cannot mix strings and numbers" at the first line
+
+#### Scenario: A refused CONST in the edition qb64pe
+- **WHEN** the same `p.bas` is checked in the edition `qb64pe`, where `PRINT k` makes `k` an implicit variable
+- **THEN** the compile fails with that one error too, and not "`k` is a variable, not a constant"
 
 #### Scenario: An undeclared variable in an included file
 - **WHEN** the project's edition is `"next"` and `p.bas` includes `lib.bm`, which holds `y = 2` with no `DIM y`

@@ -729,7 +729,7 @@ fn libqb_inputs_makefile(libqb: &Path, deps: &Path) -> String {
          qb64rust-libqb-inputs: $(QBLIB) $(EXE_LIBS)\n\
          \t$(info qb64rust-libqb-objects: $(QBLIB) $(EXE_LIBS))\n\
          \t$(info qb64rust-libqb-makefiles: $(MAKEFILE_LIST))\n\
-         \t$(CXX) $(CXXFLAGS) -I{}/internal/c -MM $(QB_QBX_SRC) -MF {}\n",
+         \t$(CXX) $(CXXFLAGS) \"-I{}/internal/c\" -MM $(QB_QBX_SRC) -MF \"{}\"\n",
         slash(libqb),
         slash(deps)
     )
@@ -1008,8 +1008,8 @@ fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
     let mut h = Fnv128::new();
     // The version stands for `build_with_make`'s fixed arguments: change it when they change.
     // 8: the deterministic build (`program_makefile`). 9: libqb's objects in a folder of their own (OpenSpec change
-    // `libqb-build-folder`).
-    h.write(b"qb64rust build cache 9\0");
+    // `libqb-build-folder`). 10: the copy's `internal/c` quoted, for a path with a space (`program_makefile`).
+    h.write(b"qb64rust build cache 10\0");
     // A Linux build's key has its platform as a line, so a cache shared by both never gives one the other's
     // executable (design D2 of `m7-linux`); a Windows key is as before.
     if roots.platform() != Platform::Windows {
@@ -1943,13 +1943,13 @@ fn program_makefile(platform: Platform, host: Platform, libqb: &Path, optimize: 
         Platform::Windows => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
              $(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += {level}-fwrapv \
-             -mno-incremental-linker-compatible -I{}/internal/c\n\
+             -mno-incremental-linker-compatible \"-I{}/internal/c\"\n\
              CXXLIBS += -Wl,--no-insert-timestamp\n",
             slash(libqb)
         ),
         Platform::Linux | Platform::Wasm | Platform::MacOs => format!(
             "# Written by qb64rust: the program's own flags, for the program's own objects only.\n\
-             $(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: {private}CXXFLAGS += {level}-fwrapv -I{}/internal/c\n",
+             $(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: {private}CXXFLAGS += {level}-fwrapv \"-I{}/internal/c\"\n",
             slash(libqb)
         ),
     }
@@ -3056,7 +3056,7 @@ mod tests {
         assert!(
             mk.ends_with(
                 "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv \
-                 -mno-incremental-linker-compatible -Ix/libqb/internal/c\nCXXLIBS += -Wl,--no-insert-timestamp\n"
+                 -mno-incremental-linker-compatible \"-Ix/libqb/internal/c\"\nCXXLIBS += -Wl,--no-insert-timestamp\n"
             ),
             "{mk}"
         );
@@ -3064,15 +3064,35 @@ mod tests {
             program_makefile(Platform::Windows, Platform::Windows, Path::new("x/libqb"), true, false)
                 .contains("private CXXFLAGS += -O2 -fwrapv ")
         );
-        let unix = "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
-        let apple =
-            "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv -Ix/libqb/internal/c\n";
+        let unix = "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: private CXXFLAGS += -fwrapv \"-Ix/libqb/internal/c\"\n";
+        let apple = "$(QB_QBX_OBJ) $(QBX_PCH_GCH) $(PATH_INTERNAL_TEMP)/embedded.o: CXXFLAGS += -fwrapv \"-Ix/libqb/internal/c\"\n";
         let mk = |platform, host| program_makefile(platform, host, Path::new("x/libqb"), false, false);
         assert!(mk(Platform::Linux, Platform::Linux).ends_with(unix));
         assert!(mk(Platform::Wasm, Platform::Linux).ends_with(unix));
         // Apple's GNU make 3.81 has no `private`, for the wasm target too (task 8.4 of `m8-macos`).
         assert!(mk(Platform::MacOs, Platform::MacOs).ends_with(apple));
         assert!(mk(Platform::Wasm, Platform::MacOs).ends_with(apple));
+    }
+
+    /// A copy of libqb whose path has a space, as under `%LOCALAPPDATA%\Programs\QB64Rust IDE` or a user folder
+    /// named `John Smith`, reaches the compiler as one argument: unquoted, clang took `IDE/…/internal/c` as a source
+    /// file and every build failed (found by the IDE's installer trial, 2026-12-21).
+    #[test]
+    fn a_libqb_path_with_a_space_is_quoted() {
+        let libqb = Path::new("C:/Users/John Smith/qb64rust/libqb");
+        for platform in [Platform::Windows, Platform::Linux, Platform::MacOs] {
+            let mk = program_makefile(platform, platform, libqb, false, false);
+            assert!(
+                mk.contains("\"-IC:/Users/John Smith/qb64rust/libqb/internal/c\""),
+                "{mk}"
+            );
+        }
+        let inputs = libqb_inputs_makefile(libqb, Path::new("C:/Users/John Smith/out/qbx.d"));
+        assert!(
+            inputs.contains("\"-IC:/Users/John Smith/qb64rust/libqb/internal/c\""),
+            "{inputs}"
+        );
+        assert!(inputs.contains("-MF \"C:/Users/John Smith/out/qbx.d\""), "{inputs}");
     }
 
     /// The precompiled header's key: the same for the same makefile and macro flags in any order, whatever the

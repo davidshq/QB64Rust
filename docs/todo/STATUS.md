@@ -110,7 +110,12 @@ The fix to the community check after `b095cdd2` was not run in a merge (user, 20
 
 ## Known bugs
 
-None.
+- **A program in a folder whose path has a space does not build on Windows** (found 2026-12-21 by the IDE's
+  installer trial). `make` reads the build folder beside the program, `hello.exe.qb64rust`, as two targets at
+  the space and stops: "No rule to make target 'prog/hello.exe.qb64rust/temp/embedded.cpp'". A user whose
+  profile folder has a space, such as `C:\Users\John Smith`, meets it in Documents. A space in the compiler's own
+  folder builds since the quoting fix in `program_makefile` (`crates\driver\src\build.rs`). The fix needs a
+  design: the build folder somewhere without a space, or paths given to `make` relative to libqb.
 
 ### Not being fixed
 
