@@ -1,1 +1,2 @@
 D-027  # known-output: judged by diverged/v26_x114_auto_const_accepted.out.txt
+D-010  # an infinity prints as INF alone, without QB64pe's leftover bytes

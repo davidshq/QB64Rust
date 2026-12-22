@@ -80,10 +80,14 @@ agree. A program whose text changed must be recorded again before it is committe
 reference clone (`qb64pe.exe` 4.7.0): all 59 compile and run to their last line; 211 s for the whole set; a second
 `--record` changed no file. `--category <group>` and `--glob <name>.bas` record or run a part.
 
-The recordings hold the old compiler's text for an infinite result (`DIVERGENCES-QB64PE.md` D-010): after `INF` come NUL
-bytes and the remains of a number printed earlier (`+ SINGLE SINGLE 1:-INF<NUL>2979E+11`), the same on every run.
-They are kept byte for byte (`.gitattributes` marks the outputs `-text`). When D-010 is implemented (M3) those lines
-change, and the programs that print them (`ops` and `fold`: `+ - * / ^`) get a `.normalize` rule or a new recording.
+The outputs are kept byte for byte (`.gitattributes` marks them `-text`). One change was made by hand: an infinite
+or NaN result reads ` INF`, `-INF`, ` NAN` or `-NAN`, as QB64Rust prints it (`DIVERGENCES-QB64PE.md` D-010). The old
+compiler wrote NUL bytes and the remains of an earlier number after `INF` (`+ SINGLE SINGLE 1:-INF<NUL>2979E+11`), or
+the C library's ` inf` and `-nan(ind)`; on 2026-12-21 the `ops`, `fold`, `print` and `store` outputs were rewritten.
+A new `--record` writes QB64pe's text again, and those lines must be rewritten the same way:
+- after `INF`, `NAN` or `NAN(IND)`, cut the NUL and everything up to the next blank or line end, and `NAN(IND)`
+  becomes `NAN`;
+- `inf`, `nan` and `nan(ind)` become `INF`, `NAN` and `NAN`, keeping the blank or minus before them.
 
 `gen --out <dir> --types <KEY,...>` writes the same programs for some of the types only (keys as in the labels,
 e.g. `BYTE,UBYTE,LONG`), to record and run elsewhere. Such a subset is never written into this folder (`gen`

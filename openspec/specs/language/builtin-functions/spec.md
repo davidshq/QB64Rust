@@ -587,8 +587,8 @@ the evaluator SHALL keep its own values of the angle conversions (measured, `ver
 
 #### Scenario: Out of the domain
 - **WHEN** a program prints `_ACOSH(0)`, `_ACOSH(.5)`, `_ATANH(1)`, `_ATANH(-1)` and `_ATANH(2)`
-- **THEN** it prints `nan`, `nan`, `inf`, `-inf` and `nan`, as the old compiler's program does, and no error is
-  raised (`verification\v58_f01`)
+- **THEN** it prints NaN, NaN, `INF`, `-INF` and NaN, as `DIVERGENCES-QB64PE.md` D-010 writes them, and no error
+  is raised (`verification\v58_f01`)
 
 #### Scenario: In a CONST
 - **WHEN** a program has `CONST c = _ASINH(1.5)`, or names `_SETBIT`, `MKSMBF$`, `_COMPILERVERSION$` or

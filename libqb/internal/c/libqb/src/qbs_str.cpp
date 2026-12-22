@@ -1,6 +1,7 @@
 
 #include "libqb-common.h"
 
+#include <cmath>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -71,7 +72,19 @@ uint8_t func_str_fmt[7];
 uint8_t qbs_str_buffer[32];
 uint8_t qbs_str_buffer2[32];
 
+// An infinity or a NaN: " INF", "-INF", " NAN" or "-NAN". sprintf's text for these is shorter than a
+// number's, and the code below would read past it into what an earlier number left in the buffer, so
+// QB64pe prints that leftover after the word (DIVERGENCES-QB64PE.md D-010).
+static qbs *qbs_str_nonfinite(double value) {
+    qbs *tqbs = qbs_new(4, 1);
+    memcpy(tqbs->chr, std::signbit(value) ? "-" : " ", 1);
+    memcpy(tqbs->chr + 1, std::isnan(value) ? "NAN" : "INF", 3);
+    return tqbs;
+}
+
 qbs *qbs_str(float value) {
+    if (!std::isfinite(value))
+        return qbs_str_nonfinite(value);
     qbs *tqbs;
     tqbs = qbs_new(16, 1);
     int32_t l, i, i2, i3, digits, exponent;
@@ -154,6 +167,8 @@ asdecimal:
 }
 
 qbs *qbs_str(double value) {
+    if (!std::isfinite(value))
+        return qbs_str_nonfinite(value);
     qbs *tqbs;
     tqbs = qbs_new(32, 1);
     int32_t l, i, i2, i3, digits, exponent;

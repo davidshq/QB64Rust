@@ -5,7 +5,7 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `750e0515 + changes`; 50 test programs, 0 of them without counts.
+Commit `5dc68262 + changes`; 50 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
@@ -14,8 +14,8 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/buffer.cpp` | `buffer` | 51 / 55 (92.7%) | 11 / 12 (91.7%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/colors.cpp` | `colors` | 299 / 299 (100.0%) | 166 / 174 (95.4%) | 9 / 9 (100.0%) |
 | `internal/c/libqb/src/command.cpp` | `command` | 44 / 44 (100.0%) | 17 / 18 (94.4%) | 3 / 3 (100.0%) |
-| `internal/c/libqb/src/datetime.cpp` | `datetime` | 125 / 192 (65.1%) | 24 / 54 (44.4%) | 7 / 10 (70.0%) |
-| `internal/c/libqb/src/display.cpp` | `display` | 532 / 579 (91.9%) | 245 / 276 (88.8%) | 1 / 1 (100.0%) |
+| `internal/c/libqb/src/datetime.cpp` | `datetime` | 124 / 192 (64.6%) | 23 / 54 (42.6%) | 7 / 10 (70.0%) |
+| `internal/c/libqb/src/display.cpp` | `display` | 531 / 579 (91.7%) | 244 / 276 (88.4%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/draw.cpp` | `draw` | 499 / 499 (100.0%) | 247 / 260 (95.0%) | 5 / 5 (100.0%) |
 | `internal/c/libqb/src/drawing.cpp` | `drawing` | 1481 / 1552 (95.4%) | 631 / 698 (90.4%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/error_handle.cpp` | `error_handle` | 139 / 345 (40.3%) | 153 / 286 (53.5%) | 9 / 22 (40.9%) |
@@ -44,7 +44,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/qbs.cpp` | `qbs` | 352 / 525 (67.0%) | 140 / 268 (52.2%) | 19 / 27 (70.4%) |
 | `internal/c/libqb/src/qbs__tostr.cpp` | `qbs_tostr` | 129 / 160 (80.6%) | 50 / 72 (69.4%) | 11 / 11 (100.0%) |
 | `internal/c/libqb/src/qbs_cmem.cpp` | `qbs_cmem` | 160 / 168 (95.2%) | 51 / 66 (77.3%) | 7 / 7 (100.0%) |
-| `internal/c/libqb/src/qbs_str.cpp` | `qbs_str` | 195 / 201 (97.0%) | 60 / 64 (93.8%) | 11 / 11 (100.0%) |
+| `internal/c/libqb/src/qbs_str.cpp` | `qbs_str` | 205 / 211 (97.2%) | 68 / 72 (94.4%) | 12 / 12 (100.0%) |
 | `internal/c/libqb/src/screen.cpp` | `screen` | 1139 / 1447 (78.7%) | 703 / 946 (74.3%) | 7 / 7 (100.0%) |
 | `internal/c/libqb/src/screenimage.cpp` | `screenimage` | 78 / 78 (100.0%) | 18 / 18 (100.0%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/shell.cpp` | `shell_calls` | 544 / 1038 (52.4%) | 208 / 414 (50.2%) | 8 / 8 (100.0%) |

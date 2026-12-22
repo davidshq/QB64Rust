@@ -30,7 +30,8 @@ An angle in radians: from -pi/2 to pi/2 for `_ASIN`, from 0 to pi for `_ACOS`.
 A SINGLE argument is computed as a SINGLE and gives 7 digits; a DOUBLE or an integer gives a DOUBLE's 16.
 <!-- src: language/builtin-functions "Supported built-in functions"; verification\v22_f_functions -->
 
-An argument outside -1 to 1 gives NaN, printed `-nan(ind)`, with no error: `_ACOS(2)`, `_ASIN(-2)`.
+An argument outside -1 to 1 gives NaN, with no error: `_ACOS(2)`, `_ASIN(-2)`. It prints as `-NAN` on Windows and
+` NAN` on Linux, whose C library gives the NaN no sign.
 <!-- src: verification\v22_f_functions -->
 
 ## Errors

@@ -58,12 +58,6 @@ How an item is built and removed:
   declared", since `next` declares every variable. The default edition has no second error, as `k` is then a
   `SINGLE`. Declare the name as a refused constant, so that its uses give no error of their own.
 
-- **`PRINT` of a `DOUBLE` infinity prints garbage** (found 2026-12-21). After `d# = 1D+300: d# = d# * d#`,
-  `PRINT d#` prints ` INF IND)         D` where a `SINGLE` infinity prints ` INF`. `qb64pe.exe` prints the same
-  garbage. Find where the `DOUBLE`'s text is made (`qbs_str` or `qbs_print`), decide what it should print, and
-  record it as a `DIVERGENCES-QB64PE.md` row. Every program links that code, so it goes in the batch before a
-  merge that runs every program.
-
 - **Convert a `$NOPREFIX` program** (user, 2026-12-21; moved up from `someday\tools.md`). QB64pe rejects
   `$NOPREFIX` ("To convert this program, open it in the IDE"), and so do we. 148 programs of the community
   corpus stop there: 88 in `qb64-samples`, 59 in `resources` and 1 in `img2ans`. Add a converter that puts the

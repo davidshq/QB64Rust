@@ -35,6 +35,10 @@ The digits are those of the value's type: 7 significant digits for a SINGLE, 16 
 a DOUBLE.
 <!-- src: verification\v20_c_string_edges -->
 
+An infinity is `" INF"` or `"-INF"`, and a NaN `" NAN"` or `"-NAN"`, by the sign of the value. `PRINT` shows the
+same text.
+<!-- src: D-010; tests\libqb\whole\qbs_str.h; verification\v20_d_val -->
+
 ## Errors
 
 - A string as the argument is a compile error: "`STR$` needs a number".

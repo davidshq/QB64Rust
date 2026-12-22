@@ -102,8 +102,8 @@ Row 12 (`COMMAND$`) is not measured: `qb45.py` runs a program with no arguments.
 
 - **Infinity is printed with junk.** `PRINT #1, 1 / z` writes `INF` followed by 10 NUL bytes, and `STR$` of
   infinity is 14 characters long. In row 5's probe the junk showed as ` INF 421356237`, bytes left in the buffer.
-  `DIVERGENCES-QB64PE.md` D-010 records the padding and the stray `D` (fix decided 2026-10-08, not built). It does
-  not mention the NUL bytes in a file. QB 4.5 prints `1.#INF` (Q-003).
+  `DIVERGENCES-QB64PE.md` D-010 records it. QB64Rust prints ` INF` alone, to the screen and to a file (built
+  2026-12-21). QB 4.5 prints `1.#INF` (Q-003).
 
 ## 3. Already known, and what the manual adds
 
