@@ -252,9 +252,11 @@ void sub_draw(qbs *s) {
     int64 c64, c64c;
     uint32 col;
     int32 x, c, prefix_b, prefix_n, offset;
+    // The strings that X left, to go on with when its substring ends. The length and position are 32-bit, as the
+    // first string may be longer than 65,535 characters; QB64pe's 16 bits lost its end (D-112).
     static uint8 *stack_s[8192];
-    static uint16 stack_len[8192];
-    static uint16 stack_i[8192];
+    static int32 stack_len[8192];
+    static int32 stack_i[8192];
     int32 stacksize;
     double draw_ta;
     double draw_scale;
