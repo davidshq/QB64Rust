@@ -110,12 +110,14 @@ The fix to the community check after `b095cdd2` was not run in a merge (user, 20
 
 ## Known bugs
 
-- **A program in a folder whose path has a space does not build on Windows** (found 2026-12-21 by the IDE's
-  installer trial). `make` reads the build folder beside the program, `hello.exe.qb64rust`, as two targets at
-  the space and stops: "No rule to make target 'prog/hello.exe.qb64rust/temp/embedded.cpp'". A user whose
-  profile folder has a space, such as `C:\Users\John Smith`, meets it in Documents. A space in the compiler's own
-  folder builds since the quoting fix in `program_makefile` (`crates\driver\src\build.rs`). The fix needs a
-  design: the build folder somewhere without a space, or paths given to `make` relative to libqb.
+- **No program builds on Windows when the path of the C++ toolchain holds a `$`, a `&` or a letter outside the
+  Windows code page**, such as `C:\Users\Tom & Ann` (measured 2026-12-22 with the toolchain there: "is not
+  recognized as an internal or external command"). libqb's copy in such a path was not tried. A space in either
+  path works, and so does any character in the program's own folder (OpenSpec change `build-path-spaces`).
+- **A program with a `DECLARE LIBRARY` library file does not link when the file's path holds a `&` or a letter
+  outside the Windows code page** (measured 2026-12-22 with a `.a` file in folders named `a&b` and `日`). A `$` is
+  refused with a message. Not tested: a shared library on Linux in a folder with a space, whose
+  `-Wl,-rpath <folder>` has no quotes (`crates\driver\src\library.rs`).
 
 ### Not being fixed
 

@@ -1,8 +1,8 @@
 //! Building an executable against this repo's copy of libqb with the C++ toolchain `toolchain.rs` finds (design
 //! D8; design D2 of `libqb-copy`; design D4 of `m6-toolchain`).
 //!
-//! The fragments go into `<exe folder>\<exe name>.qb64rust\temp\`, a copy of the copy's `qbx.cpp` into
-//! `...\c\` (it includes the fragments as `../temp/*.txt`), and the copy's `Makefile` is run with command-line
+//! The fragments go into `<exe folder>\<exe name>.qb64rust\temp\` (or a folder inside the copy, for a path `make`
+//! does not take: [`take_build_dir`]), a copy of the copy's `qbx.cpp` into `...\c\` (it includes the fragments as `../temp/*.txt`), and the copy's `Makefile` is run with command-line
 //! overrides so that `qbx.o`, the `.sym` file and the executable stay outside it and the toolchain is the one
 //! found. libqb objects are built into the copy's git-ignored places if missing and reused otherwise; nothing is
 //! written into a QB64pe folder or the toolchain.
@@ -162,6 +162,74 @@ pub fn build_dir(exe: &Path) -> PathBuf {
         })
         .collect();
     exe.with_file_name(format!("{name}.qb64rust"))
+}
+
+/// Whether `make`, `cmd`, `sh` and the compilers take every character of `path` as it is (design D2 of
+/// `build-path-spaces`): a list of safe characters, since a list of the bad ones would miss what was not tried. `:`
+/// and the backslash are safe only on Windows, in a drive and between folders: elsewhere `make` ends a target at a
+/// `:`, and [`slash`] would change a backslash in a name.
+pub fn make_takes(path: &Path) -> bool {
+    path.to_string_lossy().chars().all(|c| {
+        c.is_ascii_alphanumeric()
+            || matches!(c, '.' | '_' | '-' | '~' | '+' | '@' | '/')
+            || (cfg!(windows) && matches!(c, ':' | '\\'))
+    })
+}
+
+/// The build folder inside the copy of libqb, for a program whose own folder `make` does not take
+/// ([`make_takes`]): `<libqb>/build/programs/<key>`, the key 16 hex digits of a hash of the executable's absolute
+/// path (design D1 of `build-path-spaces`).
+pub fn program_dir(libqb: &Path, exe: &Path) -> PathBuf {
+    let exe = std::path::absolute(exe).unwrap_or_else(|_| exe.to_path_buf());
+    let mut h = Fnv128::new();
+    h.write(exe.as_os_str().as_encoded_bytes());
+    libqb
+        .join(BUILD_FOLDER)
+        .join(PROGRAMS_FOLDER)
+        .join(format!("{:016x}", (h.0 >> 64) as u64))
+}
+
+/// The build folder a build of `exe` uses: [`build_dir`] where `make` takes its path, else [`program_dir`], which is
+/// made and marked as used here, and the ones no build has used for [`UNUSED_FOLDER_DAYS`] days are removed.
+pub fn take_build_dir(libqb: &Path, exe: &Path) -> Result<PathBuf, String> {
+    let beside = build_dir(exe);
+    if make_takes(&std::path::absolute(&beside).unwrap_or_else(|_| beside.clone())) {
+        return Ok(beside);
+    }
+    let dir = program_dir(libqb, exe);
+    std::fs::create_dir_all(&dir).map_err(|e| cannot_write_program(&dir, exe, &e))?;
+    touch_folder(&dir);
+    remove_unused_programs(&libqb.join(BUILD_FOLDER), std::time::SystemTime::now());
+    Ok(dir)
+}
+
+/// The message when a program's build folder inside the copy of libqb cannot be written to.
+pub fn cannot_write_program(dir: &Path, exe: &Path, e: &std::io::Error) -> String {
+    format!(
+        "cannot write into {}: {e}; {} is built there because the path of its own folder has a space or another \
+         character that the build tools misread; unpack qb64rust where you can write, give a copy of libqb in such a \
+         folder with --libqb-root <dir>, or move the program",
+        dir.display(),
+        exe.display()
+    )
+}
+
+/// A path as `make` is given it (design D4 of `build-path-spaces`): relative to the copy of libqb, which `make -C`
+/// makes the current folder, when it is inside the copy, else whole; with `/`.
+fn make_path(libqb: &Path, path: &Path) -> String {
+    slash(path.strip_prefix(libqb).unwrap_or(path))
+}
+
+/// Moves the finished file `from` to `to` by a copy (design D5 of `build-path-spaces`). A rename fails between two
+/// drives, and on Windows it keeps the permissions of the folder the file comes from: a program built inside the
+/// copy of libqb would have the copy's, not those of its own folder. A copy that fails removes what it wrote, so
+/// that no half executable stays. A source that cannot be removed goes with the build folder.
+fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::copy(from, to).inspect_err(|_| {
+        let _ = std::fs::remove_file(to);
+    })?;
+    let _ = std::fs::remove_file(from);
+    Ok(())
 }
 
 /// Writes the fragments into `<build>/temp/`. Returns that folder.
@@ -576,8 +644,8 @@ pub fn debug_path(exe: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Builds the executable. The executable is linked inside the build folder (whose name has no spaces, see
-/// [`build_dir`]) and then moved to `exe`. On failure the build folder is kept and the make output is returned.
+/// Builds the executable. The executable is linked inside the build folder ([`take_build_dir`]) and then moved to
+/// `exe`. On failure the build folder is kept and the make output is returned.
 pub fn build(roots: &Roots, build: &Path, exe: &Path, quiet: bool, settings: &Settings) -> Result<(), BuildError> {
     // A wasm build writes two files, and an entry of the cache is one: it neither reuses nor fills the cache. Nor
     // does a debug build on macOS, whose debug information is a `.dSYM` folder beside the executable.
@@ -731,7 +799,7 @@ fn libqb_inputs_makefile(libqb: &Path, deps: &Path) -> String {
          \t$(info qb64rust-libqb-makefiles: $(MAKEFILE_LIST))\n\
          \t$(CXX) $(CXXFLAGS) \"-I{}/internal/c\" -MM $(QB_QBX_SRC) -MF \"{}\"\n",
         slash(libqb),
-        slash(deps)
+        make_path(libqb, deps)
     )
 }
 
@@ -915,7 +983,7 @@ fn libqb_inputs_key_made(
     std::fs::write(&mk, libqb_inputs_makefile(&roots.libqb, &deps))
         .map_err(|e| format!("writing {}: {e}", mk.display()))?;
     cmd.args(["-f", "Makefile", "-f"])
-        .arg(slash(&mk))
+        .arg(make_path(&roots.libqb, &mk))
         .arg("qb64rust-libqb-inputs");
     let out = cmd
         .output()
@@ -982,7 +1050,8 @@ fn dependency_list(text: &str) -> Vec<String> {
 }
 
 /// A name `make` or the compiler gave, as the libqb file it names: its path relative to `libqb` with `/`, and its
-/// full path; `None` for a file outside `libqb` (the program's own, in its build folder) or one that is not there.
+/// full path; `None` for a file outside `libqb`, one that is not there, or one of the program's own, in its build
+/// folder ([`build_dir`], or [`program_dir`] inside `libqb`).
 /// An object or archive of the folder of objects `objects` is named `objects/<its path in the folder>`, so that the
 /// name does not depend on the folder's key (design D5 of `libqb-build-folder`).
 fn libqb_file(libqb: &Path, objects: &Path, name: &str) -> Option<(String, PathBuf)> {
@@ -1001,6 +1070,9 @@ fn libqb_file(libqb: &Path, objects: &Path, name: &str) -> Option<(String, PathB
     }
     let root = libqb.canonicalize().ok()?;
     let rel = full.strip_prefix(&root).ok()?;
+    if rel.starts_with(Path::new(BUILD_FOLDER).join(PROGRAMS_FOLDER)) {
+        return None;
+    }
     Some((slash(rel), full))
 }
 
@@ -1009,7 +1081,8 @@ fn program_inputs(roots: &Roots, build: &Path, settings: &Settings) -> Fnv128 {
     // The version stands for `build_with_make`'s fixed arguments: change it when they change.
     // 8: the deterministic build (`program_makefile`). 9: libqb's objects in a folder of their own (OpenSpec change
     // `libqb-build-folder`). 10: the copy's `internal/c` quoted, for a path with a space (`program_makefile`).
-    h.write(b"qb64rust build cache 10\0");
+    // 11: the build folder's paths relative to the copy when it is inside it (OpenSpec change `build-path-spaces`).
+    h.write(b"qb64rust build cache 11\0");
     // A Linux build's key has its platform as a line, so a cache shared by both never gives one the other's
     // executable (design D2 of `m7-linux`); a Windows key is as before.
     if roots.platform() != Platform::Windows {
@@ -1286,11 +1359,16 @@ fn write_qbx_pch_header(libqb: &Path, header: &Path) -> Result<(), String> {
 pub const OBJECTS_STAMP: &str = "objects.stamp";
 
 /// The git-ignored folder of a copy of libqb that holds everything its builds write: a folder of objects for each way
-/// of building them ([`ObjectsFolder`]) and the memo of pass keys ([`LIBQB_MEMO`]). Nothing a build writes goes under
+/// of building them ([`ObjectsFolder`]), the memo of pass keys ([`LIBQB_MEMO`]) and [`PROGRAMS_FOLDER`]. Nothing a build writes goes under
 /// the copy's `internal` folder (design D1 of `libqb-build-folder`).
 pub const BUILD_FOLDER: &str = "build";
 
-/// How long a folder of objects no build has used is kept (design D3 of `libqb-build-folder`).
+/// The folder of [`BUILD_FOLDER`] that holds the build folders of programs whose own folder `make` does not take
+/// ([`program_dir`]). It has no lock and no stamp.
+const PROGRAMS_FOLDER: &str = "programs";
+
+/// How long a folder of objects no build has used is kept (design D3 of `libqb-build-folder`), and a program's
+/// build folder in [`PROGRAMS_FOLDER`].
 const UNUSED_FOLDER_DAYS: u64 = 30;
 
 /// A folder of libqb objects and archives, `<copy>/build/<key>/` (design D1 of `libqb-build-folder`): its layout
@@ -1784,21 +1862,19 @@ fn remove_if_there(p: &Path) -> Result<(), String> {
 
 /// Removes each folder of `build` but `keep` whose stamp no build has touched for [`UNUSED_FOLDER_DAYS`] days at
 /// `now` and whose lock no build holds (design D3 of `libqb-build-folder`). Best effort: a folder that cannot be
-/// removed stays for the next time.
+/// removed stays for the next time. The programs' folders go by their own rule ([`remove_unused_programs`]).
 fn remove_unused_folders(build: &Path, keep: &Path, now: std::time::SystemTime) {
     let Ok(d) = std::fs::read_dir(build) else {
         return;
     };
-    let limit = std::time::Duration::from_secs(UNUSED_FOLDER_DAYS * 24 * 3600);
+    remove_unused_programs(build, now);
     for e in d.flatten() {
         let p = e.path();
-        if p == keep || !p.is_dir() {
+        if p == keep || !p.is_dir() || e.file_name() == PROGRAMS_FOLDER {
             continue;
         }
-        let used = std::fs::metadata(p.join(OBJECTS_STAMP))
-            .or_else(|_| std::fs::metadata(&p))
-            .and_then(|m| m.modified());
-        if !used.is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > limit)) {
+        let used = std::fs::metadata(p.join(OBJECTS_STAMP)).or_else(|_| std::fs::metadata(&p));
+        if !long_unused(used, now) {
             continue;
         }
         let Ok(lock) = open_lock_file(&p.join(OBJECTS_LOCK)) else {
@@ -1813,6 +1889,53 @@ fn remove_unused_folders(build: &Path, keep: &Path, now: std::time::SystemTime) 
         if emptied.is_ok() {
             let _ = std::fs::remove_dir_all(&p);
         }
+    }
+}
+
+/// Removes each program's build folder in `<build>/programs` ([`program_dir`]) that no build has used for
+/// [`UNUSED_FOLDER_DAYS`] days at `now`, by the folder's own time ([`touch_folder`]; design D7 of
+/// `build-path-spaces`). Best effort.
+fn remove_unused_programs(build: &Path, now: std::time::SystemTime) {
+    let Ok(d) = std::fs::read_dir(build.join(PROGRAMS_FOLDER)) else {
+        return;
+    };
+    for e in d.flatten() {
+        let p = e.path();
+        if p.is_dir() && long_unused(std::fs::metadata(&p), now) {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+}
+
+/// Whether the file or folder of `metadata` was last changed more than [`UNUSED_FOLDER_DAYS`] days before `now`.
+fn long_unused(metadata: std::io::Result<std::fs::Metadata>, now: std::time::SystemTime) -> bool {
+    let limit = std::time::Duration::from_secs(UNUSED_FOLDER_DAYS * 24 * 3600);
+    metadata
+        .and_then(|m| m.modified())
+        .is_ok_and(|t| now.duration_since(t).is_ok_and(|age| age > limit))
+}
+
+/// Opens a folder so that its time can be set, which Windows allows only with these two values.
+fn open_folder(dir: &Path) -> std::io::Result<std::fs::File> {
+    let mut options = std::fs::File::options();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt as _;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        options
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    #[cfg(not(windows))]
+    options.read(true);
+    options.open(dir)
+}
+
+/// Sets the folder's time to now, so that it counts as used ([`remove_unused_programs`]). Best effort.
+fn touch_folder(dir: &Path) {
+    if let Ok(f) = open_folder(dir) {
+        let _ = f.set_modified(std::time::SystemTime::now());
     }
 }
 
@@ -1872,6 +1995,10 @@ pub fn purge_objects(libqb: &Path) -> Result<(), String> {
             let p = e.path();
             if !p.is_dir() {
                 std::fs::remove_file(&p).map_err(|e| format!("removing {}: {e}", p.display()))?;
+                continue;
+            }
+            if e.file_name() == PROGRAMS_FOLDER {
+                std::fs::remove_dir_all(&p).map_err(|e| format!("removing {}: {e}", p.display()))?;
                 continue;
             }
             let path = p.join(OBJECTS_LOCK);
@@ -2033,7 +2160,7 @@ fn lock_objects_at(
     check
         .args(make.get_args())
         .args(["-q", "-f", "Makefile", "-f"])
-        .arg(slash(&makefile))
+        .arg(make_path(libqb, &makefile))
         .arg("qb64rust-objects");
     // 0: up to date. 1 (to be built) or 2 (make could not tell): built alone, by the build itself.
     let fresh = check.output().is_ok_and(|o| o.status.success());
@@ -2177,15 +2304,15 @@ fn make_command(roots: &Roots, build: &Path, linked: &Path, settings: &Settings,
         .iter()
         .filter(|f| platform != Platform::Wasm || **f != ICON_RC_FLAG);
     cmd.args(flags)
-        .arg(format!("EXE={}", slash(linked)))
-        .arg(format!("QB_QBX_SRC={}/qbx.cpp", slash(&c)))
-        .arg(format!("PATH_INTERNAL_TEMP={}", slash(&build.join("temp"))))
+        .arg(format!("EXE={}", make_path(&roots.libqb, linked)))
+        .arg(format!("QB_QBX_SRC={}/qbx.cpp", make_path(&roots.libqb, &c)))
+        .arg(format!(
+            "PATH_INTERNAL_TEMP={}",
+            make_path(&roots.libqb, &build.join("temp"))
+        ))
         // Relative to the copy, which `make -C` makes the current folder: `make` splits a path at its spaces, and the
         // copy's own path may have one (the extension's storage under a user's folder); the folder's own name has none.
-        .arg(format!(
-            "OBJ_C={}",
-            slash(folder.obj_c().strip_prefix(&roots.libqb).unwrap_or(&folder.obj_c()))
-        ));
+        .arg(format!("OBJ_C={}", make_path(&roots.libqb, &folder.obj_c())));
     let libs = libs_extra(roots.old_compiler(), settings);
     if !libs.is_empty() {
         cmd.arg(format!("CXXLIBS_EXTRA={libs}"));
@@ -2248,10 +2375,7 @@ fn build_with_make(
     // compiled as before.
     let pch = (platform != Platform::Wasm).then(|| qbx_pch_header(&folder, &mk, &settings.flags));
     if let Some(pch) = &pch {
-        cmd.arg(format!(
-            "QBX_PCH={}",
-            slash(pch.strip_prefix(&roots.libqb).unwrap_or(pch))
-        ));
+        cmd.arg(format!("QBX_PCH={}", make_path(&roots.libqb, pch)));
     }
     // Held until `make` has ended: shared while the folder's objects are only read, alone while they are built.
     let _objects = lock_objects(&cmd, build, &roots.libqb, &folder)?;
@@ -2262,7 +2386,7 @@ fn build_with_make(
     if platform == Platform::Wasm {
         let pre_js = build.join("wasm-pre.js");
         std::fs::write(&pre_js, WASM_PRE_JS).map_err(|e| format!("writing {}: {e}", pre_js.display()))?;
-        mk.push_str(&format!("CXXLIBS += --pre-js {}\n", slash(&pre_js)));
+        mk.push_str(&format!("CXXLIBS += --pre-js {}\n", make_path(&roots.libqb, &pre_js)));
         // `_FLOAT` is a `long double`, IEEE quad in wasm32. Emscripten's printf prints one as a 64-bit double
         // unless the program is linked with this (the SDK's `src/settings.js`), so `_TOSTR$(1 / 3)` lost its
         // last digits (task 5.2 of `wasm-console`, `verification\v20_c_string_edges`).
@@ -2275,17 +2399,18 @@ fn build_with_make(
         mk.push_str(&format!(
             "$(QB_QBX_OBJ) $(PATH_INTERNAL_TEMP)/embedded.o: {}CXXFLAGS += -ffile-prefix-map={}=.\n",
             private_word(Platform::host()),
-            slash(build)
+            make_path(&roots.libqb, build)
         ));
     }
     std::fs::write(&program_mk, mk).map_err(|e| format!("writing {}: {e}", program_mk.display()))?;
-    cmd.args(["-f", "Makefile", "-f"]).arg(slash(&program_mk)).arg("exe");
+    cmd.args(["-f", "Makefile", "-f"])
+        .arg(make_path(&roots.libqb, &program_mk))
+        .arg("exe");
     let out = cmd.output().map_err(|e| format!("running {}: {e}", make.display()))?;
     if out.status.success() && linked.is_file() && (!settings.license || linked_license.is_file()) {
         if settings.license {
             let to = license_path(exe);
-            std::fs::rename(&linked_license, &to)
-                .map_err(|e| format!("moving the licence file to {}: {e}", to.display()))?;
+            move_file(&linked_license, &to).map_err(|e| format!("moving the licence file to {}: {e}", to.display()))?;
         }
         // The wasm target's `.wasm` file goes beside the `.js` with its name ([`WASM_PRE_JS`] finds it so).
         if platform == Platform::Wasm {
@@ -2294,7 +2419,7 @@ fn build_with_make(
                 std::fs::write(&linked, out).map_err(|e| format!("writing {}: {e}", linked.display()))?;
             }
             let to = exe.with_extension("wasm");
-            std::fs::rename(linked.with_extension("wasm"), &to)
+            move_file(&linked.with_extension("wasm"), &to)
                 .map_err(|e| format!("moving the .wasm file to {}: {e}", to.display()))?;
             // A window program runs in a page, a `$CONSOLE:ONLY` one under Node (OpenSpec change `wasm-window`);
             // a page left from an earlier build as a window program goes.
@@ -2329,7 +2454,7 @@ fn build_with_make(
                 }
             }
         }
-        std::fs::rename(&linked, exe).map_err(|e| {
+        move_file(&linked, exe).map_err(|e| {
             let _ = std::fs::remove_file(license_path(exe));
             BuildError::Other(format!("moving the executable to {}: {e}", exe.display()))
         })
@@ -2474,6 +2599,157 @@ mod tests {
             dir,
             Path::new("out/single_quote_test-dollar_sign_-_output.exe.qb64rust")
         );
+    }
+
+    /// An executable's absolute path in the folder `folder`, which need not exist.
+    fn exe_in(folder: &str) -> PathBuf {
+        let root = if cfg!(windows) { "C:/games" } else { "/games" };
+        Path::new(root).join(folder).join("p.exe")
+    }
+
+    /// Spec `compiler/pipeline`, "Where the build folder is" (OpenSpec change `build-path-spaces`, design D1 and D2):
+    /// beside the executable for a path of safe characters, else in `build/programs` of the copy, one folder for each
+    /// executable.
+    #[test]
+    fn a_folder_make_does_not_take_is_replaced() {
+        let d = tempfile::tempdir().unwrap();
+        let libqb = d.path();
+        for safe in ["plain", "a.b_c-d~e+f@g", "JANEDO~1"] {
+            let exe = exe_in(safe);
+            assert_eq!(take_build_dir(libqb, &exe).unwrap(), build_dir(&exe), "{safe}");
+        }
+        assert!(
+            !libqb.join(BUILD_FOLDER).exists(),
+            "an ordinary program writes nothing there"
+        );
+        let programs = libqb.join(BUILD_FOLDER).join(PROGRAMS_FOLDER);
+        let mut seen = std::collections::HashSet::new();
+        for c in " $'&;%#(),=!^[]{}`*?\"<>|\u{e9}\u{65e5}".chars() {
+            let exe = exe_in(&format!("a{c}b"));
+            let dir = take_build_dir(libqb, &exe).unwrap();
+            assert_eq!(dir.parent(), Some(programs.as_path()), "{c}");
+            assert!(dir.is_dir(), "{c}");
+            assert_eq!(dir, program_dir(libqb, &exe), "the same program finds its folder again");
+            assert!(seen.insert(dir), "{c} shares a folder");
+        }
+        // Two programs of one folder.
+        let other = exe_in("a b").with_file_name("q.exe");
+        assert_ne!(program_dir(libqb, &exe_in("a b")), program_dir(libqb, &other));
+        // `:` ends a target of `make`, and a backslash is part of a name, where neither is Windows' own.
+        assert_eq!(make_takes(Path::new("/games/a:b")), cfg!(windows));
+        assert_eq!(make_takes(Path::new("/games/a\\b")), cfg!(windows));
+    }
+
+    /// Scenario "A libqb that cannot be written to": a file where the `build` folder goes stands for it. The message
+    /// names the folder, the program and the reason.
+    #[test]
+    fn a_program_folder_that_cannot_be_made_says_why() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join(BUILD_FOLDER), "a file").unwrap();
+        let exe = exe_in("my game");
+        let e = take_build_dir(d.path(), &exe).unwrap_err();
+        for part in [
+            program_dir(d.path(), &exe).display().to_string(),
+            exe.display().to_string(),
+            "has a space or another character".to_string(),
+            "--libqb-root".to_string(),
+        ] {
+            assert!(e.contains(&part), "no `{part}` in {e}");
+        }
+        assert!(take_build_dir(d.path(), &exe_in("plain")).is_ok());
+    }
+
+    /// Design D4 of `build-path-spaces`: no argument of `make` holds the folder of a program built inside the copy,
+    /// and those of a program in an ordinary folder are its full paths, as before.
+    #[test]
+    fn make_is_given_no_part_of_an_odd_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let roots = two_roots(d.path());
+        let folder = objects_folder(&roots);
+        let args = |exe: &Path| -> Vec<String> {
+            let build = take_build_dir(&roots.libqb, exe).unwrap();
+            make_command(
+                &roots,
+                &build,
+                &build.join("program.exe"),
+                &Settings::default(),
+                &folder,
+            )
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect()
+        };
+        let odd = exe_in("my game");
+        let key = program_dir(&roots.libqb, &odd);
+        let key = key.file_name().unwrap().to_string_lossy().into_owned();
+        let given = args(&odd);
+        assert!(!given.iter().any(|a| a.contains("my game")), "{given:?}");
+        let ordinary = args(&exe_in("plain"));
+        let beside = slash(&build_dir(&exe_in("plain")));
+        for (given, base) in [(given, format!("build/programs/{key}")), (ordinary, beside)] {
+            for want in [
+                format!("EXE={base}/program.exe"),
+                format!("QB_QBX_SRC={base}/c/qbx.cpp"),
+                format!("PATH_INTERNAL_TEMP={base}/temp"),
+            ] {
+                assert!(given.contains(&want), "no {want} in {given:?}");
+            }
+        }
+        let inputs = libqb_inputs_makefile(&roots.libqb, &program_dir(&roots.libqb, &odd).join("qbx.d"));
+        assert!(
+            inputs.contains(&format!("-MF \"build/programs/{key}/qbx.d\"")),
+            "{inputs}"
+        );
+    }
+
+    /// Design D5 of `build-path-spaces`: the finished file replaces the one at the target and leaves the build folder,
+    /// and a move that fails leaves nothing at the target.
+    #[test]
+    fn a_finished_file_is_moved() {
+        let d = tempfile::tempdir().unwrap();
+        let (from, to) = (d.path().join("program.exe"), d.path().join("p.exe"));
+        std::fs::write(&from, "program").unwrap();
+        std::fs::write(&to, "an older one").unwrap();
+        move_file(&from, &to).unwrap();
+        assert_eq!(std::fs::read(&to).unwrap(), b"program");
+        assert!(!from.exists());
+        assert!(move_file(&from, &to).is_err());
+        assert!(!to.exists());
+    }
+
+    /// Requirement "A build folder that is kept" (design D7 of `build-path-spaces`): the build folders of programs
+    /// inside the copy go after 30 days without use, when another such program is built and when a folder of
+    /// objects is made; one used again stays; no lock or stamp is written among them; `-p` removes them all.
+    #[test]
+    fn unused_program_folders_are_removed() {
+        let d = tempfile::tempdir().unwrap();
+        let libqb = d.path();
+        let build = libqb.join(BUILD_FOLDER);
+        let programs = build.join(PROGRAMS_FOLDER);
+        let now = std::time::SystemTime::now();
+        let days = |n: u64| std::time::Duration::from_secs(n * 24 * 3600);
+        let made = |name: &str, age: u64| {
+            let p = take_build_dir(libqb, &exe_in(name)).unwrap();
+            std::fs::create_dir_all(p.join("temp")).unwrap();
+            std::fs::write(p.join("temp/main.txt"), "1").unwrap();
+            open_folder(&p).unwrap().set_modified(now - days(age)).unwrap();
+            p
+        };
+        let (recent, old, again) = (made("re cent", 29), made("o ld", 31), made("ag ain", 31));
+        // Built in again: its time is now, and the build that takes a folder removes the old one.
+        assert_eq!(take_build_dir(libqb, &exe_in("ag ain")).unwrap(), again);
+        assert!(!old.exists());
+        assert!(recent.join("temp/main.txt").is_file() && again.join("temp/main.txt").is_file());
+        // A new folder of objects does the same, and does not take `programs` for one of its kind.
+        let old = made("o ld", 31);
+        remove_unused_folders(&build, &build.join("windows-0123"), now);
+        assert!(!old.exists() && recent.exists() && again.exists());
+        remove_unused_folders(&build, &build.join("windows-0123"), now + days(40));
+        assert!(!recent.exists() && !again.exists());
+        assert_eq!(std::fs::read_dir(&programs).unwrap().count(), 0, "a lock or a stamp");
+        made("re cent", 0);
+        purge_objects(libqb).unwrap();
+        assert!(!build.exists());
     }
 
     /// The key follows the extra link flags and the contents of a file they name (spec `compiler/cli`, scenario
@@ -3048,6 +3324,11 @@ mod tests {
             Some("internal/c/libqb/include/qbs.h")
         );
         assert_eq!(name(&slash(&d.path().join("elsewhere.o"))), None);
+        // A program's own file, in its build folder inside the copy (OpenSpec change `build-path-spaces`).
+        let own = libqb.join("build/programs/0123/c/qbx.cpp");
+        std::fs::create_dir_all(own.parent().unwrap()).unwrap();
+        std::fs::write(&own, "1").unwrap();
+        assert_eq!(name("build/programs/0123/c/qbx.cpp"), None);
     }
 
     #[test]

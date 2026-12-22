@@ -9222,3 +9222,269 @@ fn serve_outlives_a_closed_output() {
     );
     assert!(served.0.try_wait().unwrap().is_none(), "the server ended");
 }
+
+/// A folder named `name` in `d`, made.
+fn folder_in(d: &Path, name: &str) -> PathBuf {
+    let folder = d.join(name);
+    std::fs::create_dir_all(&folder).unwrap();
+    folder
+}
+
+/// The build folder in libqb's copy of a program at `exe` whose own folder `make` does not take.
+fn program_dir(exe: &Path) -> PathBuf {
+    qb64rust_driver::build::program_dir(&support::repo().join("libqb"), exe)
+}
+
+/// A build with `make`, never from the build cache.
+fn uncached_build(dir: &Path, args: &[&str]) -> Output {
+    run(
+        compiler()
+            .current_dir(dir)
+            .env_remove("QB64RUST_BUILD_CACHE")
+            .args(args),
+        None,
+        COMPILER_LIMIT,
+        "compiler",
+    )
+}
+
+/// Builds `program` as `<stem>.bas` in `folder`, whose path has a space, with `options`; gives the output of its
+/// run, with `\n` line ends. No build folder is left.
+fn run_in_odd_folder(folder: &Path, stem: &str, program: &str, options: &[&str]) -> String {
+    let bas = folder.join(format!("{stem}.bas"));
+    std::fs::write(&bas, program).unwrap();
+    let exe = folder.join(default_exe(stem));
+    let mut args = options.to_vec();
+    args.extend(["-q", "-x", bas.to_str().unwrap()]);
+    let o = uncached_build(folder, &args);
+    assert!(o.status.success(), "{}: {}", folder.display(), stdout(&o));
+    assert!(
+        !program_dir(&exe).exists(),
+        "{}: a build folder is left",
+        folder.display()
+    );
+    let ran = run(unattended(&exe).current_dir(folder), None, PROGRAM_LIMIT, "program");
+    stdout(&ran).replace("\r\n", "\n")
+}
+
+/// Spec `compiler/pipeline`, "A program in any folder", scenarios "A space in the folder" and "Characters make and
+/// the shell read" (OpenSpec change `build-path-spaces`): the program builds and runs, and only its executable is
+/// new in its folder.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_program_in_any_folder_builds() {
+    let d = scratch("any-folder");
+    let mut names = vec!["my game", "a$b", "it's", "a&b", "a;b", "50%", "\u{65e5}"];
+    if cfg!(unix) {
+        names.push("a:b");
+    }
+    for name in names {
+        let folder = folder_in(&d, name);
+        let out = run_in_odd_folder(&folder, "p", "$CONSOLE:ONLY\nPRINT \"built\"\nSYSTEM\n", &[]);
+        assert_eq!(out, "built\n", "{name}");
+        let mut expected = vec!["p.bas".to_string(), default_exe("p")];
+        expected.sort();
+        assert_eq!(files_under(&folder), expected, "{name}");
+    }
+}
+
+/// The parts of a build that name a file of the build folder or of the program's, in a folder with a space:
+/// `$EMBED`, a header of `DECLARE LIBRARY`, the license file; on Windows the icon and the version resource, and a
+/// library file (OpenSpec change `build-path-spaces`, task 2.2).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_parts_of_a_build_in_a_folder_with_a_space() {
+    let d = scratch("space-parts");
+    let folder = folder_in(&d, "my game");
+    std::fs::write(folder.join("data.txt"), "embedded!").unwrap();
+    std::fs::write(folder.join("twice.h"), "int32_t twice(int32_t x) { return 2 * x; }\n").unwrap();
+    let embed = "$CONSOLE:ONLY\n$EMBED:'./data.txt','d'\nPRINT _EMBEDDED$(\"d\")\nSYSTEM\n";
+    assert_eq!(run_in_odd_folder(&folder, "embed", embed, &[]), "embedded!\n");
+    let header = "$CONSOLE:ONLY\nDECLARE LIBRARY \"./twice\"\n    FUNCTION twice& (BYVAL x AS LONG)\nEND DECLARE\n\
+                  PRINT twice&(21)\nSYSTEM\n";
+    assert_eq!(run_in_odd_folder(&folder, "header", header, &[]), " 42 \n");
+    let plain = "$CONSOLE:ONLY\nPRINT \"licensed\"\nSYSTEM\n";
+    assert_eq!(
+        run_in_odd_folder(&folder, "license", plain, &["-f:GenerateLicenseFile=true"]),
+        "licensed\n"
+    );
+    let license = std::fs::read(folder.join(format!("{}.license.txt", default_exe("license")))).unwrap();
+    assert!(holds(&license, b"License of QB64-PE runtime"));
+    #[cfg(windows)]
+    {
+        let icon = icon_16([0x11, 0x22, 0x33, 0xff]);
+        std::fs::write(folder.join("game.ico"), &icon).unwrap();
+        let resources =
+            "$CONSOLE:ONLY\n$EXEICON:'./game.ico'\n$VERSIONINFO:ProductName=Spaced\nPRINT \"icon\"\nSYSTEM\n";
+        assert_eq!(run_in_odd_folder(&folder, "icon", resources, &[]), "icon\n");
+        let exe = std::fs::read(folder.join("icon.exe")).unwrap();
+        let product: Vec<u8> = "Spaced".encode_utf16().flat_map(u16::to_le_bytes).collect();
+        assert!(holds(&exe, &icon[22..]) && holds(&exe, &product));
+        build_v37_libraries(&folder);
+        let library = "$CONSOLE:ONLY\nDECLARE LIBRARY \"./v37c\"\n\
+                       FUNCTION c_add& (BYVAL a AS LONG, BYVAL b AS LONG)\nEND DECLARE\nPRINT c_add&(20, 22)\nSYSTEM\n";
+        assert_eq!(run_in_odd_folder(&folder, "library", library, &[]), " 42 \n");
+    }
+}
+
+/// Requirement "A build folder that is kept": `--keep-build` in a folder with a space prints where the folder is, not
+/// with `-q`; a C++ error names the kept folder and leaves no executable. `--print-build-inputs` gives the libqb half
+/// that a program in an ordinary folder has.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_kept_build_folder_in_libqb_is_named() {
+    let d = scratch("space-kept");
+    let folder = folder_in(&d, "my game");
+    let bas = folder.join("p.bas");
+    std::fs::write(&bas, SLICE_PROGRAM).unwrap();
+    let kept = program_dir(&folder.join(default_exe("p")));
+    let line = format!("build folder kept: {}", kept.display());
+    // On Unix the copy's path as the compiler finds it is not normalized, so the folder's own part is compared.
+    let named = |text: &str| {
+        text.contains("build folder kept: ") && text.contains(&*kept.file_name().unwrap().to_string_lossy())
+    };
+    let o = uncached_build(&folder, &["--keep-build", "-x", bas.to_str().unwrap()]);
+    assert!(o.status.success() && named(&stdout(&o)), "no `{line}`: {}", stdout(&o));
+    assert!(kept.join("temp/main.txt").is_file());
+    let o = uncached_build(&folder, &["--keep-build", "-q", "-x", bas.to_str().unwrap()]);
+    assert!(o.status.success() && !named(&stdout(&o)), "{}", stdout(&o));
+    std::fs::remove_dir_all(&kept).unwrap();
+    // The C++ error, in a header.
+    std::fs::write(folder.join("bad.h"), "this is no C++;\n").unwrap();
+    std::fs::write(
+        &bas,
+        "$CONSOLE:ONLY\nDECLARE LIBRARY \"./bad\"\n    FUNCTION f& ()\nEND DECLARE\nPRINT f&\n",
+    )
+    .unwrap();
+    let o = uncached_build(&folder, &["-q", "-x", bas.to_str().unwrap()]);
+    let said = format!("{}{}", stdout(&o), stderr(&o));
+    assert_eq!(o.status.code(), Some(1), "{said}");
+    assert!(named(&said), "no `{line}`: {said}");
+    assert!(kept.is_dir() && !folder.join(default_exe("p")).exists());
+    std::fs::remove_dir_all(&kept).unwrap();
+    // The pass key's libqb half.
+    let half = |dir: &Path| {
+        std::fs::write(dir.join("p.bas"), SLICE_PROGRAM).unwrap();
+        let o = uncached_build(dir, &["--print-build-inputs", dir.join("p.bas").to_str().unwrap()]);
+        assert!(o.status.success(), "{}", stdout(&o));
+        stdout(&o).lines().last().unwrap_or_default().to_string()
+    };
+    let odd = half(&folder);
+    assert_eq!(odd.len(), 32, "{odd}");
+    assert_eq!(odd, half(&folder_in(&d, "plain")));
+    assert!(!kept.exists(), "--print-build-inputs left its folder inside libqb");
+}
+
+/// A program built inside libqb's copy has the permissions of its own folder, as any new file there, not those of the
+/// copy (OpenSpec change `build-path-spaces`, design D5). The folder grants the group Guests, by its number, the
+/// right to read, which no other folder does.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn an_executable_has_the_permissions_of_its_folder() {
+    let d = scratch("space-permissions");
+    let folder = folder_in(&d, "my game");
+    let icacls = |args: &[&str]| {
+        let o = run(
+            Command::new("icacls").current_dir(&folder).args(args),
+            None,
+            PROGRAM_LIMIT,
+            "icacls",
+        );
+        assert!(o.status.success(), "{args:?}: {}", stdout(&o));
+        stdout(&o)
+    };
+    icacls(&[".", "/grant", "*S-1-5-32-546:(OI)(CI)RX"]);
+    run_in_odd_folder(&folder, "p", "$CONSOLE:ONLY\nPRINT 1\nSYSTEM\n", &[]);
+    std::fs::write(folder.join("n.exe"), "a new file").unwrap();
+    assert_eq!(icacls(&["p.exe"]), icacls(&["n.exe"]).replace("n.exe", "p.exe"));
+}
+
+/// Scenario "-z in a folder with a space": the C++ is beside the program, and its path is printed.
+#[test]
+fn generate_cpp_only_in_a_folder_with_a_space() {
+    let d = scratch("z-space");
+    let folder = folder_in(&d, "my game");
+    std::fs::write(folder.join("p.bas"), SLICE_PROGRAM).unwrap();
+    let o = qb64rust(&folder, &["-z", "p.bas"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let temp = temp_of(&folder, &default_exe("p"));
+    assert!(temp.join("main0.txt").is_file());
+    let printed = PathBuf::from(stdout(&o).trim());
+    assert!(
+        printed.ends_with(
+            Path::new("my game")
+                .join(format!("{}.qb64rust", default_exe("p")))
+                .join("temp")
+        )
+    );
+}
+
+/// A debug build made inside libqb's copy, whose C++ files its debug information names relative to the copy, stops at
+/// a line of the program (OpenSpec change `build-path-spaces`, task 2.3).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_stops_in_a_program_in_a_folder_with_a_space() {
+    use serde_json::json;
+    let d = scratch("dap-space");
+    let folder = folder_in(&d, "my game");
+    let exe = debug_build(&folder, "spaced", "$CONSOLE:ONLY\nx = 1\nx = x + 1\nPRINT x\nSYSTEM\n");
+    assert!(!program_dir(&exe).exists());
+    let mut dap = dap_launch(&exe, &[], &[3], json!({}));
+    let (s, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("breakpoint", "Main module", 3));
+    dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// The wasm target in a folder with a space: a console program runs under Node, a window program's web folder is
+/// beside it, and neither names the program's folder or libqb's (OpenSpec change `build-path-spaces`, task 2.4).
+#[test]
+#[ignore = "builds with the Emscripten SDK (QB64RUST_EMSDK_ROOT) and the C++ toolchain"]
+fn wasm_builds_in_a_folder_with_a_space() {
+    let sdk = match qb64rust_driver::toolchain::find_emsdk(None) {
+        Ok(sdk) => sdk,
+        Err(why) => {
+            eprintln!("skipped: no Emscripten SDK ({why})");
+            return;
+        }
+    };
+    let d = scratch("wasm-space");
+    let folder = folder_in(&d, "my game");
+    std::fs::write(folder.join("con.bas"), "$CONSOLE:ONLY\nPRINT \"spaced\"\nSYSTEM\n").unwrap();
+    std::fs::write(folder.join("win.bas"), "SCREEN 13\nPRINT \"hi\"\n").unwrap();
+    for name in ["con", "win"] {
+        let bas = folder.join(format!("{name}.bas"));
+        let o = uncached_build(&folder, &["-q", "-x", "--target", "wasm", bas.to_str().unwrap()]);
+        assert!(o.status.success(), "{name}: {}", stdout(&o));
+    }
+    let build = folder.join("build");
+    assert_eq!(
+        files_under(&build),
+        [
+            "con.js",
+            "con.wasm",
+            "web/_headers",
+            "web/index.html",
+            "web/qb64rust-sw.js",
+            "web/win.js",
+            "web/win.wasm",
+        ]
+    );
+    let mut node = Command::new(&sdk.node);
+    node.current_dir(&folder).arg(build.join("con.js"));
+    let o = run(&mut node, None, PROGRAM_LIMIT, "node");
+    assert_eq!(stdout(&o).replace("\r\n", "\n"), "spaced\n");
+    let repo = std::path::absolute(support::repo()).unwrap();
+    for name in ["con.js", "con.wasm", "web/win.js", "web/win.wasm"] {
+        let bytes = std::fs::read(build.join(name)).unwrap();
+        for path in [&*d, repo.as_path()] {
+            let path = path.to_string_lossy();
+            for form in [path.replace('\\', "/"), path.replace('/', "\\")] {
+                assert!(!holds(&bytes, form.as_bytes()), "{name} names {form}");
+            }
+        }
+    }
+}

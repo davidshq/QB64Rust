@@ -26,7 +26,7 @@ takes the numbers of its number key as text.
 
 `CompanyName`, `ProductName` and `FileDescription` also go into the executable's manifest, which asks Windows for
 version 6 of its common controls.
-<!-- src: read: crates\driver\src\build.rs:269-301 -->
+<!-- src: read: crates\driver\src\build.rs:337-369 -->
 
 ## Errors
 

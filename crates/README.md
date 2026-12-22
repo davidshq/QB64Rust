@@ -117,7 +117,8 @@ release (the clone's toolchain byte for byte) and is the only thing that downloa
 `QB64RUST_QB64PE_ROOT` (empty: none), else the clone; without one, the include root. The fragments, the copy of `qbx.cpp`, `qbx.o` and the `.sym` file go into `<exe>.qb64rust\` next to the
 executable (characters other than `A-Z a-z 0-9 . _ -` in that folder name become `_`, because `make` cannot take
 them; the executable is linked there and moved into place; the folder is deleted after a successful build unless
-`--keep-build`); libqb objects are built into the copy's git-ignored places if missing (the first build after a
+`--keep-build`), or, when the path of the executable's folder has a space or another character `make` misreads, into
+`build\programs\<key>\` of the copy of libqb; libqb objects are built into the copy's git-ignored places if missing (the first build after a
 checkout builds those its flags need, about 40 s for a console program). Nothing is written into the clone, and no
 tracked file of the copy changes. `-z` keeps that folder: run over many files (to collect diagnostics), it leaves a
 `<name>.exe.qb64rust\temp\` next to every program without errors, so give `-o` a scratch folder outside the repo and
