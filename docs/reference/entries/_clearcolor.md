@@ -22,7 +22,7 @@ On a 32-bit image, `_CLEARCOLOR` changes the pixels once: each pixel of that col
 alpha of 0. A pixel of the color drawn afterwards stays opaque. `_PUTIMAGE` then leaves those pixels out only
 where it blends (`_BLEND`); with blending off it copies them, transparent, over the destination. The function
 gives 0 on a 32-bit image, and `_NONE` does nothing there.
-<!-- src: tests\reference\examples\_clearcolor_2; tests\reference\examples\_blend_2; read: libqb\internal\c\libqb\src\image-api.cpp:427-445; read: libqb\internal\c\libqb\src\image-api.cpp:686-689 -->
+<!-- src: tests\reference\examples\_clearcolor_2; tests\reference\examples\_blend_2; read: libqb\internal\c\libqb\src\image-api.cpp:427-445; read: libqb\internal\c\libqb\src\image-api.cpp:681-684 -->
 
 A text image takes a clear color too, of any value; `_NONE` sets it back to -1. On a palette image a color above
 255 raises error 5.

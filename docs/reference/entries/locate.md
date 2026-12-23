@@ -26,7 +26,7 @@ and 12; 40 columns in modes 1, 7 and 13, 80 in the others. `WIDTH` changes them,
 of the mode before it. A row or column outside raises error 5. Under `VIEW PRINT` the rows outside the text area
 raise error 5 too, except the screen's last row. On the program's first screen, before any `SCREEN` or `WIDTH`,
 a row from 26 to 50 makes the screen 80 by 50 characters.
-<!-- src: verification\v82_q2_locate_modes; read: libqb\internal\c\libqb\src\text-output.cpp:1352-1412 -->
+<!-- src: verification\v82_q2_locate_modes; read: libqb\internal\c\libqb\src\text-output.cpp:1341-1401 -->
 
 The last three arguments set the blinking cursor of a text screen; they move nothing. `cursor` is 1 to show it
 and 0 to hide it. It is hidden until a program shows it, and `INPUT` and `LINE INPUT` show it while they wait.
@@ -34,7 +34,7 @@ and 0 to hide it. It is hidden until a program shows it, and `INPUT` and `LINE I
 cell; it starts as one line at the bottom. Either may be given alone. The shape follows QuickBASIC's rules: for
 example, a start greater than the stop draws from the stop's line to the bottom. In a graphics mode the arguments are
 checked and kept, and no cursor is drawn.
-<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\text-output.cpp:1456-1519; read: libqb\internal\c\libqb\src\display.cpp:404-547 -->
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\text-output.cpp:1445-1508; read: libqb\internal\c\libqb\src\display.cpp:404-547 -->
 
 ## Errors
 

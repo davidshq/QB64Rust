@@ -13,15 +13,12 @@ How an item is built and removed:
   (user, 2026-12-21). The sorting is Claude's, on the panel's pragmatic engineer's advice: every one of the 743
   `goto` lines of libqb's own code sorted by function and by the direction of its jump (2026-12-21). The piece
   left:
-  - **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
-    program anyway (the next merge does, with `--force`):
-     - 19 single loops that retry or wait: `cmem_dynamic_malloc` and `cmem_dynamic_free`, `sub_sleep`, `sub_wait`,
-       `func_input`, `chain_savescreenstate`, `gfs_open`, `qbs_free`, `stream_update`, `sub__setalpha`,
-       `flush_old_hardware_commands` and `tab`;
-     - the globals that only one object uses becoming `static` there, or removed if nothing reads them: 244 of
-       libqb's own, counted with `nm` on 2026-12-21. 193 are in `libqb.cpp`, 13 in `files.cpp`, and the rest in
-       10 more files. A name that a header, `qbx.cpp`, the code generator or a unit test names was not counted.
-       The 9 of `x86-emulator.cpp`, which has a flag of its own (`DEP_CALL_ABSOLUTE`), go on their own.
+  - **The globals that only one object uses** become `static` there, or are removed if nothing reads them: 244 of
+    libqb's own, counted with `nm` on 2026-12-21. 193 are in `libqb.cpp`, 13 in `files.cpp`, and the rest in
+    10 more files. A name that a header, `qbx.cpp`, the code generator or a unit test names was not counted.
+    Every program links this code, so do it just before a merge that runs every program anyway (the next merge
+    does, with `--force`). The 9 of `x86-emulator.cpp`, which has a flag of its own (`DEP_CALL_ABSOLUTE`), go on
+    their own.
 
   When these are done, this item leaves `TODO.md`.
 

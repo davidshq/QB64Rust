@@ -430,8 +430,17 @@ static int32 qb64rust_console_pos() {
 }
 #endif
 
+// TAB with characters of one width: spaces up to the next zone of 14 columns, or to the line's end.
+static void tab_to_zone(int32 columns) {
+    qbs_print(singlespace, 0);
+    while (write_page->cursor_x != 1 && write_page->cursor_x < columns &&
+           ((write_page->cursor_x - 1) % 14 || write_page->cursor_x > columns - 13)) {
+        qbs_print(singlespace, 0);
+    }
+}
+
 void tab() {
-    int32 x, x2, w;
+    int32 x, x2;
 
     // tab() on a held-cursor only sets the cursor to the left hand position of the next line
     if (write_page->holding_cursor) {
@@ -458,16 +467,7 @@ void tab() {
 
     // text
     if (write_page->text) {
-        qbs_print(singlespace, 0);
-    text:
-        if (write_page->cursor_x != 1) {
-            if (((write_page->cursor_x - 1) % 14) || (write_page->cursor_x > (write_page->width - 13))) {
-                if (write_page->cursor_x < write_page->width) {
-                    qbs_print(singlespace, 0);
-                    goto text;
-                }
-            }
-        } //!=1
+        tab_to_zone(write_page->width);
         return;
     }
 
@@ -498,18 +498,7 @@ void tab() {
     } else {
 
         // fixed width
-        w = write_page->width / x;
-
-        qbs_print(singlespace, 0);
-    fixwid:
-        if (write_page->cursor_x != 1) {
-            if (((write_page->cursor_x - 1) % 14) || (write_page->cursor_x > (w - 13))) {
-                if (write_page->cursor_x < w) {
-                    qbs_print(singlespace, 0);
-                    goto fixwid;
-                }
-            }
-        } //!=1
+        tab_to_zone(write_page->width / x);
     }
     return;
 }

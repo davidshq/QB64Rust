@@ -14,7 +14,7 @@ After `_COPYPALETTE a&, b&`, an entry set in `a&` has the same color in `b&`.
 <!-- src: language/images "Transparency, blending and palettes"; tests\reference\examples\_copypalette_1 -->
 
 Left out, the source is `_SOURCE` and the destination `_DEST` ([Handles](../chapters/images.md#handles)).
-<!-- src: read: libqb\internal\c\libqb\src\image-api.cpp:835-868 -->
+<!-- src: read: libqb\internal\c\libqb\src\image-api.cpp:830-863 -->
 
 ## Errors
 

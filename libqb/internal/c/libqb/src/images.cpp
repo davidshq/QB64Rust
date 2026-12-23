@@ -588,48 +588,42 @@ void flush_old_hardware_commands() {
         old_command = next_hardware_command_to_remove;
         old_hgc = (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, old_command);
 
-    remove_next_hgc:
+        while (old_hgc->next_command != 0) {
+            next_hgc = (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, old_hgc->next_command);
+            if (next_hgc->order >= last_rendered_hgc->order)
+                break;
 
-        if (old_hgc->next_command == 0)
-            goto cant_remove;
-        next_hgc = (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, old_hgc->next_command);
-        if (next_hgc->order >= last_rendered_hgc->order)
-            goto cant_remove;
+            command_to_remove = old_command;
 
-        command_to_remove = old_command;
-
-        if (old_hgc->command == HARDWARE_GRAPHICS_COMMAND__FREEIMAGE_REQUEST) {
-            hardware_img_struct *himg;
-            himg = (hardware_img_struct *)list_get(hardware_img_handles, old_hgc->src_img);
-            // add command to free image
-            // create new command handle & structure
-            int32 hgch = list_add(hardware_graphics_command_handles);
-            hardware_graphics_command_struct *hgc = (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, hgch);
-            hgc->remove = 0;
-            // set command values
-            hgc->command = HARDWARE_GRAPHICS_COMMAND__FREEIMAGE;
-            hgc->src_img = old_hgc->src_img;
-            // queue the command
-            hgc->next_command = 0;
-            hgc->order = display_frame_order_next;
-            if (last_hardware_command_added) {
-                hardware_graphics_command_struct *hgc2 =
-                    (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, last_hardware_command_added);
-                hgc2->next_command = hgch;
+            if (old_hgc->command == HARDWARE_GRAPHICS_COMMAND__FREEIMAGE_REQUEST) {
+                hardware_img_struct *himg;
+                himg = (hardware_img_struct *)list_get(hardware_img_handles, old_hgc->src_img);
+                // add command to free image
+                // create new command handle & structure
+                int32 hgch = list_add(hardware_graphics_command_handles);
+                hardware_graphics_command_struct *hgc = (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, hgch);
+                hgc->remove = 0;
+                // set command values
+                hgc->command = HARDWARE_GRAPHICS_COMMAND__FREEIMAGE;
+                hgc->src_img = old_hgc->src_img;
+                // queue the command
+                hgc->next_command = 0;
+                hgc->order = display_frame_order_next;
+                if (last_hardware_command_added) {
+                    hardware_graphics_command_struct *hgc2 =
+                        (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, last_hardware_command_added);
+                    hgc2->next_command = hgch;
+                }
+                last_hardware_command_added = hgch;
+                if (first_hardware_command == 0)
+                    first_hardware_command = hgch;
             }
-            last_hardware_command_added = hgch;
-            if (first_hardware_command == 0)
-                first_hardware_command = hgch;
+
+            old_command = old_hgc->next_command;
+            next_hardware_command_to_remove = old_command;
+            old_hgc = (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, old_command);
+            list_remove(hardware_graphics_command_handles, command_to_remove);
         }
-
-        old_command = old_hgc->next_command;
-        next_hardware_command_to_remove = old_command;
-        old_hgc = (hardware_graphics_command_struct *)list_get(hardware_graphics_command_handles, old_command);
-        list_remove(hardware_graphics_command_handles, command_to_remove);
-
-        goto remove_next_hgc;
-
-    cant_remove:;
 
     } // next_hardware_command_to_remove&&last_hardware_command_rendered
 } // flush_old_hardware_commands

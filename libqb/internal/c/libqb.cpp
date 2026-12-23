@@ -742,23 +742,19 @@ uint8 *cmem_dynamic_malloc(uint32 size) {
     //(if not, memory will be allocated at bottom of heap)
     top = &cmem[0] + 655360; // top is the base of the higher block
     prev_link = NULL;
-    if ((link = cmem_dynamic_link_first)) {
-    cmem_dynamic_findspace:
-        if ((top - link->top) >= size) { // gpf
-            // found free space
-            goto cmem_dynamic_make_new_link;
-        }
+    for (link = cmem_dynamic_link_first; link; link = link->next) {
+        if ((top - link->top) >= size)
+            break; // found free space
         prev_link = link;
         top = link->offset; // set top to the base of current block for future comparisons
-        if ((link = link->next))
-            goto cmem_dynamic_findspace;
     }
-    // no space between existing blocks is large enough, alloc below 'top'
-    if ((top - cmem_static_pointer) < size)
-        error(506); // a large enough block cannot be created!
-    cmem_dynamic_base = top - size;
-// get a new link index
-cmem_dynamic_make_new_link:
+    if (!link) {
+        // no space between existing blocks is large enough, alloc below 'top'
+        if ((top - cmem_static_pointer) < size)
+            error(506); // a large enough block cannot be created!
+        cmem_dynamic_base = top - size;
+    }
+    // get a new link index
     if (cmem_dynamic_free_link) {
         i = cmem_dynamic_free_list[cmem_dynamic_free_link--];
     } else {
@@ -793,25 +789,22 @@ void cmem_dynamic_free(uint8 *block) {
     if (block == (&cmem[0] + 655360))
         return; // to avoid mismatches between offsets, all 0-byte blocks are given the special offset A000h (the top of the heap)
     prev_link = NULL;
-    link = cmem_dynamic_link_first;
-check_next:
-    if (link->offset == block) {
-        // unlink
-        if (prev_link) {
-            prev_link->next = link->next;
-        } else {
-            cmem_dynamic_link_first = link->next;
+    for (link = cmem_dynamic_link_first; link; link = link->next) {
+        if (link->offset == block) {
+            // unlink
+            if (prev_link) {
+                prev_link->next = link->next;
+            } else {
+                cmem_dynamic_link_first = link->next;
+            }
+            // free link
+            cmem_dynamic_free_link++;
+            cmem_dynamic_free_list[cmem_dynamic_free_link] = link->i;
+            // memory freed successfully!
+            return;
         }
-        // free link
-        cmem_dynamic_free_link++;
-        cmem_dynamic_free_list[cmem_dynamic_free_link] = link->i;
-        // memory freed successfully!
-        return;
+        prev_link = link;
     }
-    prev_link = link;
-    if ((link = link->next))
-        goto check_next;
-    return;
 }
 
 uint8 *defseg = &cmem[1280]; // set to base of DBLOCK
@@ -1575,37 +1568,27 @@ void sub_sleep(int32 seconds, int32 passed) {
     }
 #endif
 
-recalculate:
-wait:
-    evnt(0); // handle general events
-    // exit condition checks/events
-    if (sleep_break)
-        return;
-    if (stop_program)
-        return;
-    if (ms <= 0) { // untimed SLEEP
-        Sleep(9);
-        goto wait;
-    }
-    now = GetTicks();
-    if (now < prev) { // value looped?
-        return;
-    }
-    elapsed = now - prev; // elapsed time since prev
-    if (elapsed < ms) {
-        int64 wait; // cannot be static
-        wait = ms - elapsed;
-        if (!wait)
-            wait = 1;
-        if (wait >= 10) {
-            Sleep(9);
-            // recalculate time
-            goto recalculate;
-        } else {
-            Sleep(wait);
+    while (true) {
+        evnt(0); // handle general events
+        // exit condition checks/events
+        if (sleep_break)
+            return;
+        if (stop_program)
+            return;
+        if (ms > 0) { // timed SLEEP
+            now = GetTicks();
+            if (now < prev) // value looped?
+                return;
+            elapsed = now - prev; // elapsed time since prev
+            if (elapsed >= ms)
+                return;
+            if (ms - elapsed < 10) {
+                Sleep(ms - elapsed);
+                return;
+            }
         }
+        Sleep(9);
     }
-    return;
 }
 
 ptrszint func_lbound(ptrszint *array, int32 index, int32 num_indexes) {
@@ -1723,15 +1706,15 @@ void sub_wait(int32 port, int32 andexpression, int32 xorexpression, int32 passed
     }
     xorexpression &= 0xFF;
 
-wait:
-    value = func_inp(port);
-    if (passed)
-        value ^= xorexpression;
-    value &= andexpression;
-    if (value || unsupported_port_accessed || stop_program)
-        return;
-    Sleep(1);
-    goto wait;
+    while (true) {
+        value = func_inp(port);
+        if (passed)
+            value ^= xorexpression;
+        value &= andexpression;
+        if (value || unsupported_port_accessed || stop_program)
+            return;
+        Sleep(1);
+    }
 }
 
 extern int32 tab_LPRINT;      // 1=dest is LPRINT image
@@ -2566,21 +2549,18 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
             memcpy(str->chr, keys.data(), keys.size());
             return str;
         }
-    waitforinput:
-        str2 = qbs_inkey();
-        if (str2->len) {
-            str->chr[x] = str2->chr[0];
-            x++;
-        }
-        qbs_free(str2);
-        if (stop_program)
-            return str;
-        if (x < n) {
+        while (true) {
+            str2 = qbs_inkey();
+            if (str2->len) {
+                str->chr[x] = str2->chr[0];
+                x++;
+            }
+            qbs_free(str2);
+            if (stop_program || x >= n)
+                return str;
             evnt(0); // check for new events
             Sleep(10);
-            goto waitforinput;
         }
-        return str;
     }
 }
 
@@ -3090,29 +3070,27 @@ void chain_savescreenstate(int32 i) { // adds the screen state to file #i
 
     //[260][page][rawdata]
     // note: write page is done last to avoid having its values undone by the later page switch
+    auto save_page = [&](int32 p) {
+        ix = &img[page[p]];
+        i32 = 260;
+        generic_put(i, -1, (uint8 *)&i32, 4);
+        i32 = p;
+        generic_put(i, -1, (uint8 *)&i32, 4);
+        generic_put(i, -1, ix->offset, ix->width * ix->height * ix->bytes_per_pixel);
+        // save structure (specific parts will be reincorporated)
+        generic_put(i, -1, (uint8 *)ix, sizeof(img_struct));
+    };
     x2 = -1;
     for (x = 0; x < pages; x++) {
         if (page[x]) {
-            if (page[x] != write_page_index) {
-            save_write_page:
-                ix = &img[page[x]];
-                i32 = 260;
-                generic_put(i, -1, (uint8 *)&i32, 4);
-                i32 = x;
-                generic_put(i, -1, (uint8 *)&i32, 4);
-                generic_put(i, -1, ix->offset, ix->width * ix->height * ix->bytes_per_pixel);
-                // save structure (specific parts will be reincorporated)
-                generic_put(i, -1, (uint8 *)ix, sizeof(img_struct));
-                if (x == x2)
-                    break;
-            } else
+            if (page[x] != write_page_index)
+                save_page(x);
+            else
                 x2 = x;
         }
     }
-    if ((x2 != -1) && (x != x2)) {
-        x = x2;
-        goto save_write_page;
-    }
+    if (x2 != -1)
+        save_page(x2);
 
     //[261][activepage][visualpage]
     i32 = 261;

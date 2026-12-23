@@ -98,11 +98,8 @@ void qbs_free(qbs *str) {
         qbs_remove_cmem(str);
     } else {
         qbs_list[str->listi] = -1;
-    retry:
-        if (qbs_list[qbs_list_nexti - 1] == -1) {
+        while (qbs_list_nexti && qbs_list[qbs_list_nexti - 1] == -1) {
             qbs_list_nexti--;
-            if (qbs_list_nexti)
-                goto retry;
         }
         if (qbs_list_nexti) {
             qbs_sp = ((qbs *)qbs_list[qbs_list_nexti - 1])->chr - qbs_data + ((qbs *)qbs_list[qbs_list_nexti - 1])->len + 32;

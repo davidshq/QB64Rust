@@ -487,10 +487,8 @@ void sub__setalpha(int32 a, uint32 c, uint32 c2, int32 i, int32 passed) {
         error(5);
         return;
     } // invalid range
-    if (passed & 4) {
+    if ((passed & 4) && c != c2) {
         // ranged
-        if (c == c2)
-            goto uniquerange;
         b_min = c & 0xFF;
         g_min = c >> 8 & 0xFF;
         r_min = c >> 16 & 0xFF;
@@ -510,8 +508,7 @@ void sub__setalpha(int32 a, uint32 c, uint32 c2, int32 i, int32 passed) {
             std::swap(a_min, a_max);
         cp = im->offset;
         z = im->width * im->height;
-    setalpha:
-        if (z--) {
+        while (z--) {
             v = *cp;
             if (v <= b_max && v >= b_min) {
                 v = *(cp + 1);
@@ -526,12 +523,10 @@ void sub__setalpha(int32 a, uint32 c, uint32 c2, int32 i, int32 passed) {
                 }
             }
             cp += 4;
-            goto setalpha;
         }
         return;
     }
-    if (passed & 1) {
-    uniquerange:
+    if (passed & (1 | 4)) {
         // alpha of c=a
         c2 = a << 24;
         lp = im->offset32 - 1;

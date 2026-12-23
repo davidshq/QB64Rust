@@ -28,12 +28,12 @@ What each method clears:
 | `CLS 0` | The whole screen | The whole image |
 | `CLS 1` | Nothing | The `VIEW` area, or the whole image without a `VIEW` |
 | `CLS 2` | The `VIEW PRINT` rows | The pixel rows of the `VIEW PRINT` rows, across the whole width |
-<!-- src: verification\v82_c1_cls_methods; read: libqb\internal\c\libqb\src\text-output.cpp:1224-1369 -->
+<!-- src: verification\v82_c1_cls_methods; read: libqb\internal\c\libqb\src\text-output.cpp:1213-1358 -->
 
 Every method puts the text cursor at the top row of the `VIEW PRINT` area, column 1. `CLS`, `CLS 0` and `CLS 1`
 on a graphics screen put the graphics cursor in the middle of the `VIEW` area; `CLS 2` leaves it. Every method
 sets `DRAW`'s angle and scale back.
-<!-- src: verification\v82_c1_cls_methods; read: libqb\internal\c\libqb\src\text-output.cpp:1209-1215 -->
+<!-- src: verification\v82_c1_cls_methods; read: libqb\internal\c\libqb\src\text-output.cpp:1198-1204 -->
 
 The second argument is the color to clear with; without it, the background color. On a text screen it is the
 background of the cleared cells: after `CLS , 1` their attribute is 23, light grey (7) on blue (1). On a 32-bit image the color
@@ -41,10 +41,10 @@ is written as it is, alpha included: `CLS , _RGBA32(10, 20, 30, 0)` leaves the p
 <!-- src: verification\v82_c1_cls_methods -->
 
 The third argument is the image to clear. `CLS 0, 7, img&` clears `img&` and leaves `_DEST` as it was.
-<!-- src: verification\v82_c1_cls_methods; read: libqb\internal\c\libqb\src\text-output.cpp:1160-1172 -->
+<!-- src: verification\v82_c1_cls_methods; read: libqb\internal\c\libqb\src\text-output.cpp:1149-1161 -->
 
 On the console, every form clears the whole console.
-<!-- src: read: libqb\internal\c\libqb\src\text-output.cpp:1181-1192 -->
+<!-- src: read: libqb\internal\c\libqb\src\text-output.cpp:1170-1181 -->
 
 ## Errors
 

@@ -1,11 +1,12 @@
 // Tests of the functions still in libqb.cpp (libqb/internal/c/libqb.cpp), called as generated code calls them: memory,
 // RND, line clipping, CALL INTERRUPT, INP and WAIT, TAB and SPC, PMAP, SCREEN(), BSAVE and BLOAD, the functions on
-// files (LOF, EOF, SEEK, LOC, INPUT$, LINE INPUT, LOCK), CHAIN's screen state, the KEY line, PALETTE USING, STICK and
-// STRIG, and _MEMIMAGE. Every value was recorded from libqb itself on 2026-12-19, before its static variables became
-// locals, and read against the code.
+// files (LOF, EOF, SEEK, LOC, INPUT$, LINE INPUT, LOCK), SLEEP, CHAIN's screen state, the KEY line, PALETTE USING,
+// STICK and STRIG, and _MEMIMAGE. Every value was recorded from libqb itself on 2026-12-19, before its static variables
+// became locals, and read against the code.
 
 #include "check.h"
 
+#include "datetime.h"
 #include "font.h"
 #include "game_controller.h"
 #include "gfs.h"
@@ -13,9 +14,11 @@
 #include "key-events.h"
 #include "keyboard.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 
 int32 convert_unicode(int32 src_fmt, void *src_buf, int32 src_size, int32 dest_fmt, void *dest_buf);
 void chain_savescreenstate(int32 i);
@@ -29,6 +32,7 @@ extern uint32 paldata[256];
 extern int32 lineclip_draw, lineclip_x1, lineclip_y1, lineclip_x2, lineclip_y2, lineclip_skippixels;
 extern uint32 rnd_seed;
 extern uint8 *defseg;
+extern std::atomic<int32> sleep_break;
 extern int32 lprint_image, lprint_buffered;
 extern int32 tab_spc_cr_size, tab_fileno, tab_LPRINT;
 extern uint32 display_page_index, write_page_index;
@@ -515,6 +519,40 @@ void input_keyboard() {
     remove(stdin_name());
 }
 
+// SLEEP on the page that is read; what ends an untimed one, a key or an event, sets sleep_break in another thread.
+// The thread sets it until SLEEP has returned, since SLEEP clears it when it starts. Returns how long it took, in ms.
+int64_t slept(int32 seconds, int32 passed, int32 break_after) {
+    std::atomic<bool> returned = false;
+    int64_t start = GetTicks();
+    std::thread breaker;
+    if (break_after)
+        breaker = std::thread([&] {
+            do {
+                Sleep(break_after);
+                sleep_break = 1;
+            } while (!returned);
+        });
+    sub_sleep(seconds, passed);
+    int64_t took = GetTicks() - start;
+    returned = true;
+    if (breaker.joinable())
+        breaker.join();
+    return took;
+}
+
+void sleeping() {
+    int32_t old = func__source();
+    sub__source(func__newimage(32, 32, 32, 1));
+    CHECK_INT("SLEEP 1 waits a second", slept(1, 1, 0) >= 990, 1);
+    CHECK_INT("SLEEP waits until it is broken off", slept(0, 0, 200) >= 150, 1);
+    int64_t took = slept(20, 1, 200);
+    CHECK_INT("SLEEP 20, broken off", took >= 150 && took < 15000, 1);
+    new_error = 5;
+    CHECK_INT("SLEEP 20 with an error pending", slept(20, 1, 0) < 15000, 1);
+    CHECK_INT("which stays", take_error(), 5);
+    sub__source(old);
+}
+
 void locks() {
     write_file(std::string(40, 'x'));
     open_file(1, 1, 10);
@@ -784,6 +822,7 @@ int32_t libqb_core_tests() {
     bsave();
     files();
     input_keyboard();
+    sleeping();
     locks();
     chain();
     key_line();

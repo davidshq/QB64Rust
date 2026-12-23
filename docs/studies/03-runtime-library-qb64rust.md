@@ -255,7 +255,7 @@ The size of `libqb.cpp` and its recompiling for each program (§7.2 and §8.3 th
    mouse's scaling values and the timer list. ThreadSanitizer found 65 races on macOS, and no suite fails from them
    (`someday\runtime-and-platforms.md`, "libqb's data races"). Cleaning up the globals is planned; the races are
    a someday item.
-3. **`goto`.** 574 lines use it (2026-12-23). The most are in `screen.cpp` (99), `shell.cpp` (60) and `libqb.cpp` (52).
+3. **`goto`.** 555 lines use it (2026-12-23). The most are in `screen.cpp` (99), `shell.cpp` (60) and `text-output.cpp` (52).
    Several very large functions use it: `sub__putimage`, `sub__maptriangle`, `display`, `qbsub_width`,
    `qbg_screen`.
 
