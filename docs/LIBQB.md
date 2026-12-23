@@ -32,8 +32,12 @@ other programs' pass keys as they were. The flags are in `OWN_PARTS` in `crates\
 - A file gets a flag only where nothing that every program links calls it. Search libqb for callers of each of its
   functions.
 - The move and the flag are made in one change, so that the pass keys change once (user, 2026-12-12).
-- A header that a unit shares with `libqb.cpp` is a prerequisite of both in `libqb\Makefile`, as `connections.h`
-  and `display-frame.h` are.
+- A changed header makes again every object that reads it. The compiler writes the list of files each object was
+  made from beside it (`.d`), and `libqb\Makefile` reads the lists, so no header is named there by hand.
+- When a source is renamed and its object keeps its name (`x.c` to `x.cpp`), raise the number in the first line of
+  `objects_stamp` and `wasm_objects_stamp` (`crates\driver\src\build.rs`). The old list names the old source, and
+  `make` stops with "No rule to make target" until the folder under `libqb\build` is deleted. A new number gives
+  everyone a new folder.
 
 ## `static` variables
 

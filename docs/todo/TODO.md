@@ -40,7 +40,9 @@ How an item is built and removed:
      program does not reach. The first flag alone took that program from 1.51 MB to 1.06 MB, and it still ran. The
      second is not measured. macOS's linker needs its own flag (`-dead_strip`). Check that nothing reached only
      indirectly is dropped, and that stack traces and `--debug` builds still work. Every program's link changes,
-     so the next merge into `main` runs them all again.
+     so the next merge into `main` runs them all again. The merge has no macOS part: run `macos-suites.yml` once
+     when this is built, before the next release. It also checks the header lists of `libqb\Makefile` (`-MMD`,
+     2026-12-23), which macOS's GNU make 3.81 has not read yet.
   2. Measure what is left, then decide whether to replace the C++ streams in libqb (`gfs.cpp`, `text-output.cpp`,
      `logging.cpp`, `pe_symtab.cpp`). The C++ library's locale code, 312 KB, is the largest single piece, and
      streams use it. `unicode.h` and `font.cpp` include `<locale>` too.

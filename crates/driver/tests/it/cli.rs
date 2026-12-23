@@ -326,6 +326,8 @@ fn fresh_libqb_copy(dir: &Path) -> PathBuf {
 /// decoders, FreeType, the game controller, the clipboard, zlib) leave the copy's `internal` folder as it was, and
 /// their objects are in a folder of the copy's `build` folder (spec `compiler/pipeline`, "Nothing written among the
 /// sources"; OpenSpec change `libqb-build-folder`). The programs are built, never run: nothing opens a connection.
+/// A changed header, or a changed file `libqb.cpp` includes, then makes again the objects that read it and no
+/// others: each object's `.d` file, which the `Makefile` reads, names them.
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn a_build_writes_nothing_among_the_sources() {
@@ -367,6 +369,44 @@ fn a_build_writes_nothing_among_the_sources() {
         "/internal/c/parts/video/font/freetype/freetype.a",
     ] {
         assert!(objects.iter().any(|f| f.ends_with(part)), "no {part} in {objects:?}");
+    }
+
+    let folder = libqb.join("build");
+    let objects: Vec<&String> = objects.iter().filter(|f| f.ends_with(".o")).collect();
+    let times = || -> Vec<std::time::SystemTime> {
+        objects
+            .iter()
+            .map(|f| std::fs::metadata(folder.join(f)).unwrap().modified().unwrap())
+            .collect()
+    };
+    for (changed, object) in [
+        ("internal/c/libqb/include/unicode.h", "/parts/video/font/font.o"),
+        ("internal/c/libqb/include/mutex.h", "/libqb/src/threading.o"),
+        ("internal/c/libqb-cpp/screen-capture.cpp", "/internal/c/libqb_make.o"),
+    ] {
+        let before = times();
+        // mingw32-make compares times in whole seconds.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let source = libqb.join(changed);
+        let mut all = std::fs::read(&source).unwrap();
+        all.extend_from_slice(b"\n// a comment\n");
+        std::fs::write(&source, all).unwrap();
+        for (name, _) in programs {
+            let o = qb64rust_build(&d, &["-q", "--libqb-root", root, "-x", name]);
+            assert!(o.status.success(), "{name} after {changed}: {}", stdout(&o));
+        }
+        let after = times();
+        let file = changed.rsplit('/').next().unwrap();
+        let mut made = 0;
+        for (i, name) in objects.iter().enumerate() {
+            let list = std::fs::read(folder.join(name).with_extension("d"));
+            let list = list.unwrap_or_else(|e| panic!("{name} has no .d file: {e}"));
+            let reads = text(&list).contains(&format!("/{file}"));
+            assert!(reads || !name.ends_with(object), "{name} does not name {file}");
+            assert_eq!(after[i] != before[i], reads, "{name}, after a change of {changed}");
+            made += usize::from(reads);
+        }
+        assert!(made < objects.len() / 2, "{changed}: {made} of {} made again", objects.len());
     }
 }
 

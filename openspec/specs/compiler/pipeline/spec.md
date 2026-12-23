@@ -241,6 +241,11 @@ of the reference clone or of the copy.
 - **THEN** the second build builds libqb's objects in a folder of their own, and the third build compiles none of
   libqb's sources
 
+#### Scenario: A changed header of libqb
+- **WHEN** a header of the copy changes after its objects were built, and a program is built
+- **THEN** each object the program links that reads the header, directly or through another file, is built again,
+  and no other object is
+
 #### Scenario: Objects of an earlier build
 - **WHEN** the copy holds libqb objects built by another toolchain, and a program is built
 - **THEN** libqb's objects are built in another folder, and the other toolchain's folder is left as it was

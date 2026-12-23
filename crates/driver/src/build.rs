@@ -790,13 +790,15 @@ pub fn program_inputs_key(roots: &Roots, build: &Path, settings: &Settings) -> S
 
 /// The goal `make` runs for [`libqb_inputs_key`]: it builds the libqb objects and archives a build with these
 /// flags links, as the build would, then prints their names and the makefiles read, and writes the libqb headers
-/// that the program's `qbx.cpp` includes to `<build>/qbx.d` (the compiler's `-MM`).
+/// that the program's `qbx.cpp` includes to `<build>/qbx.d` (the compiler's `-MM`). The objects' own `.d` files are
+/// left out of the makefiles: `make` reads them only once the objects are built, so the key would differ between the
+/// first build and the next.
 fn libqb_inputs_makefile(libqb: &Path, deps: &Path) -> String {
     format!(
         "# Written by qb64rust: what a build with these flags takes from libqb (design D6 of own-libqb).\n\
          qb64rust-libqb-inputs: $(QBLIB) $(EXE_LIBS)\n\
          \t$(info qb64rust-libqb-objects: $(QBLIB) $(EXE_LIBS))\n\
-         \t$(info qb64rust-libqb-makefiles: $(MAKEFILE_LIST))\n\
+         \t$(info qb64rust-libqb-makefiles: $(filter-out %.d,$(MAKEFILE_LIST)))\n\
          \t$(CXX) $(CXXFLAGS) \"-I{}/internal/c\" -MM $(QB_QBX_SRC) -MF \"{}\"\n",
         slash(libqb),
         make_path(libqb, deps)
@@ -1438,11 +1440,13 @@ pub const WINDOWS_REPRO_FLAGS: &str = "-mno-incremental-linker-compatible";
 /// `qb64pe.exe` builds them without `-f:` settings), but [`MACOS_FP_FLAGS`] on macOS and [`WINDOWS_REPRO_FLAGS`] on
 /// Windows, with [`LIBQB_COVERAGE_FLAGS`] after them for a coverage build (`coverage`), and the toolchain, by the
 /// size and time of each of its executables. Change the first line when what libqb's objects are built with changes.
+/// Its number is 2 since each object has a `.d` file beside it (the `Makefile`): one built before has none, and a
+/// changed header would not make it again.
 fn objects_stamp(toolchain: &Found, coverage: bool) -> String {
     let mut text = match toolchain.platform {
-        Platform::MacOs => format!("qb64rust libqb objects 1: {MACOS_FP_FLAGS}"),
-        Platform::Windows => format!("qb64rust libqb objects 1: {WINDOWS_REPRO_FLAGS}"),
-        _ => String::from("qb64rust libqb objects 1: no extra flags"),
+        Platform::MacOs => format!("qb64rust libqb objects 2: {MACOS_FP_FLAGS}"),
+        Platform::Windows => format!("qb64rust libqb objects 2: {WINDOWS_REPRO_FLAGS}"),
+        _ => String::from("qb64rust libqb objects 2: no extra flags"),
     };
     if coverage {
         text.push_str(&format!(" {LIBQB_COVERAGE_FLAGS}"));
@@ -1774,7 +1778,7 @@ pub fn wasm_page(script: &str, web: bool) -> String {
 /// holds to one (design D3 of `wasm-console`), and WebAssembly's exceptions and `setjmp` (`libqb\Makefile`).
 fn wasm_objects_stamp() -> String {
     format!(
-        "qb64rust libqb objects 3 for wasm: Emscripten {}, C++ exceptions, wasm setjmp\n",
+        "qb64rust libqb objects 4 for wasm: Emscripten {}, C++ exceptions, wasm setjmp\n",
         crate::toolchain::EMSDK_RELEASE
     )
 }
@@ -2837,9 +2841,9 @@ mod tests {
         let windows = Found::in_folder(PathBuf::from("C:/tc"), Source::Option, Platform::Windows);
         let ordinary = objects_stamp(&windows, false);
         let coverage = objects_stamp(&windows, true);
-        assert!(ordinary.starts_with("qb64rust libqb objects 1: -mno-incremental-linker-compatible\n"));
+        assert!(ordinary.starts_with("qb64rust libqb objects 2: -mno-incremental-linker-compatible\n"));
         assert!(coverage.starts_with(&format!(
-            "qb64rust libqb objects 1: -mno-incremental-linker-compatible {LIBQB_COVERAGE_FLAGS}\n"
+            "qb64rust libqb objects 2: -mno-incremental-linker-compatible {LIBQB_COVERAGE_FLAGS}\n"
         )));
         assert_ne!(ordinary, coverage);
     }
