@@ -410,6 +410,29 @@ word: the page is the word's own, or a code span of the sentence starts with the
 - **WHEN** the cursor is on `OFF` in `KEY OFF`
 - **THEN** there is no hover
 
+### Requirement: Declared encoding of a file
+The server SHALL answer `qb64rust/declaredEncoding`, whose params are `{ "uri" }`, with `{ "encoding", "by" }` for a
+file, open or not. `encoding` SHALL be `utf8` or `cp437`, as the file's program reads the file (spec
+`compiler/source-encoding`, "A file's encoding"). `by` SHALL be `line` for the file's own `'$ENCODING` line,
+`settings` for the settings file or the program's UTF-8 strings, and null when nothing declares it. A file that
+is not there yet SHALL be answered as an empty file at its place, and an address that names no file with null.
+
+#### Scenario: A file of a UTF-8 project
+- **WHEN** `qb64rust.toml` holds `encoding = "utf-8"` under `[project]` and `main.bas` beside it is not open
+- **THEN** the answer for `main.bas` is `utf8` and `settings`
+
+#### Scenario: An include file of a program with UTF-8 strings
+- **WHEN** `main.bas` starts with `$STRINGS:UTF8` and includes `greet.bm`, with no settings file
+- **THEN** the answer for `greet.bm` is `utf8` and `settings`
+
+#### Scenario: A file not saved yet
+- **WHEN** a folder's `qb64rust.toml` holds `encoding = "utf-8"` and `new.bas` is not in it yet
+- **THEN** the answer for `new.bas` is `utf8` and `settings`
+
+#### Scenario: Nothing declared
+- **WHEN** `plain.bas` has no `'$ENCODING` line and no settings file
+- **THEN** the answer is `cp437` and null
+
 ### Requirement: Reference page of a word
 The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the program's
 index of its current text, as a hover is: `{ url }` with the address on the project's website of the language reference's page

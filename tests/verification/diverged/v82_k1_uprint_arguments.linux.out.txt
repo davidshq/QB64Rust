@@ -1,10 +1,10 @@
 _UPRINTWIDTH by encoding
 UTF-8 A, e acute, B: 24  as code page 437: 32 
-invalid UTF-8: 8  0 
+invalid UTF-8: 0  0 
 UTF-16 little-endian Hi: 16 
 with the bytes FF FE first: 16 
 with FE FF and big-endian Hi: 16 
-an odd number of bytes: 16 
+an odd number of bytes: 0 
 UTF-32 Hi!: 24  3 bytes: 0 
 encoding 7: error 5 
 empty text: 0 

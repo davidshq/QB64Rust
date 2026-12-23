@@ -34,16 +34,6 @@ How an item is built and removed:
   - The globals that generated programs share with libqb, and the four buffers shared between threads without a
     lock (`someday\runtime-and-platforms.md`, "libqb's data races").
 
-- **`PAINT` writes past its lists in a maze with very many ends** (user, 2026-12-23). `paint_fill` and the `PAINT`
-  with a tile (`sub_paint`) in `drawing.cpp` keep the pixels reached in each pass in lists of 65,536 entries, and
-  nothing checks that they fit. QB64pe's code has the same lists. AddressSanitizer reported the write in both on
-  2026-12-23, on an image of 2048 by 2048 pixels. Its corridors branch in two again and again (an H-tree), so that
-  one pass reaches 262,144 ends. An ordinary picture does not come near the limit.
-  - Make the lists grow in both, and raise error 7 (out of memory) when they cannot. The buffer of visited pixels
-    (`done`) is not checked either.
-  - Add the maze to `tests\libqb\whole\drawing.h`, with a color and with a tile.
-  - Time a full fill before and after, at libqb's `-O3`: the check runs for every pixel.
-
 - **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 1.5 MB on Windows: the C++
   library is 0.67 MB of it, the C library 0.43 MB, and libqb with the program 0.43 MB. In order:
   1. Link with `--gc-sections` and compile libqb with `-ffunction-sections`, so that the linker drops what a
@@ -73,3 +63,13 @@ How an item is built and removed:
   has an address, as a value passed there already gets. It differs from QB64pe: a `DIVERGENCES-QB64PE.md` row,
   `v61_px*` judged by `diverged\` outputs, and the language reference page of `VARPTR`. Offer QB64pe a bug
   report.
+
+- **A line `$EDITION:NEXT`, so that a single file can be a program of the edition `next`** (user, 2026-12-23).
+  Today only `edition` in `qb64rust.toml` and `--edition next` choose it. A settings file covers every program in
+  its folder, so the IDE cannot write one beside a new program that is saved among old ones. With the line, a new
+  program in the IDE starts in `next`, and so in UTF-8 (`..\qb64rust-ide\openspec\changes\files-and-session`,
+  design D8a). It needs a design first, as an OpenSpec change:
+  - where the line may stand, and whether `$EDITION:QB64PE` exists too;
+  - which wins when the line and `qb64rust.toml` or `--edition` name different editions;
+  - how the file's encoding, which the edition sets, is found before the file is read, as for `'$ENCODING`;
+  - that it covers the program's included files.

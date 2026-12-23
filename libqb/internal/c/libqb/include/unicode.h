@@ -75,6 +75,9 @@ class Unicode {
             } else {
                 string = convUTF16LENoBOM.from_bytes(reinterpret_cast<const char *>(str), reinterpret_cast<const char *>(str + len));
             }
+            // Text cut off inside a character, as in ConvertUTF8.
+            if ((hasLEBOM ? convUTF16LEBOM.converted() : hasBEBOM ? convUTF16BEBOM.converted() : convUTF16LENoBOM.converted()) != len)
+                string.clear();
         } catch (...) {
             string.clear();
         }

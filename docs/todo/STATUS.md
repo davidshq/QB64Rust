@@ -28,9 +28,6 @@ A question left open is put again at the next merge into `main`.
 - `studies\74` §9: four questions on an MCP server, `qb64rust mcp` (2026-12-21): whether and when to build it,
   whether it may send the reference's pages from inside the binary (the ruling of 2026-12-01 says "there is no
   offline help"), `run` in the first step and `screen` in the second, and whether to tell grymmjack.
-- The programs that failed only on GitHub's runners in the first merge there (`merge-on-github` task 6.1):
-  `v40_g7_utf8_in_name`, four of `linux-verification`, the two printer programs of `sandbox`, and
-  `v31_b_images` of `wasm-slice`.
 - The precompiled headers pile up: 26 under `libqb\build\windows-…\internal\c\qbx-pch` (871 MB) since
   2026-12-17. The design of `qbx-precompiled-header` (D5) adds a limit only then.
 
@@ -53,7 +50,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 - **That merge runs on GitHub's runners** (OpenSpec change `merge-on-github`, task 6.1; user, 2026-12-20).
   The first full run there (2026-12-21) took 1 h 43 min against the local 3 h 10 min, and failed 7 steps on
   Windows and 1 on Linux that passed in the last local merge. Task 6.1 lists them. `tools`, `ruff` and `cli`
-  are fixed on `merge-github-fixes`; the programs that fail only there wait on the user (above).
+  are fixed on `merge-github-fixes`, as a second run there showed the same day. The fixes for the others came after
+  that run, so the next one tests them; `wasm-slice`'s cause is not known yet (task 6.1).
 - **The precompiled header on macOS** (archived OpenSpec change `qbx-precompiled-header`, task 4.1). The merge
   on GitHub built every program with Linux's g++ and the `--debug` builds of `cli`, but has no macOS part, so
   macOS's clang has not built it yet.

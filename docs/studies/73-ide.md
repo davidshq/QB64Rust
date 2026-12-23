@@ -40,7 +40,7 @@ The IDE is a full-featured one, for anyone who writes BASIC, and does not send p
 | The results of `qb64rust test` as each test ends, for a list in the window | `--format json` exists; whether it reports each test as it ends was not checked | Not tracked yet |
 | The SUBs and FUNCTIONs of a whole program | Built: the request `qb64rust/program` | |
 | The reference page of the word under the cursor | Built: `qb64rust/helpPage`, answered from the current text since 2026-12-21 | |
-| A file's encoding, code page 437 or UTF-8 | Built: `qb64rust/documentEncoding` | |
+| A file's encoding, code page 437 or UTF-8 | Built: `qb64rust/documentEncoding` says what the editor uses, and `qb64rust/declaredEncoding` answers what the file declares | |
 | Stepping, breakpoints and variables | Built: `qb64rust dap`. Not yet tried from the IDE | |
 
 A row leaves this table when it is built. A new one is added when the IDE asks for something.

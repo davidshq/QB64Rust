@@ -44,7 +44,7 @@ rounded. Blanks, tabs and `;` between commands are skipped.
 The color, the angle and the scale stay set for the next `DRAW` on that image. `CLS`, `VIEW` and a change of
 `SCREEN` set the angle and the scale back. A graphics statement with a color, such as `PSET (x, y), 9`, sets the
 color that `DRAW` uses next.
-<!-- src: verification\v82_b1_draw_commands; read: libqb\internal\c\libqb\src\text-output.cpp:1060-1061; read: libqb\internal\c\libqb\src\text-output.cpp:1203-1204; read: libqb\internal\c\libqb\src\drawing.cpp:1385 -->
+<!-- src: verification\v82_b1_draw_commands; read: libqb\internal\c\libqb\src\text-output.cpp:1060-1061; read: libqb\internal\c\libqb\src\text-output.cpp:1203-1204; read: libqb\internal\c\libqb\src\drawing.cpp:1410 -->
 
 In `SCREEN` 1 to 13 a turned move follows the mode's aspect ratio, as on a 4:3 monitor: `A1 R10` from (50, 50)
 ends at (50, 42) in `SCREEN 13`, at (50, 46) in `SCREEN 2`, and at (50, 40) in `SCREEN 12`. A move that is not

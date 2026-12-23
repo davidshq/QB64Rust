@@ -21,7 +21,7 @@ The optional arguments:
 - `utfencoding`: how `text$` is read. 0, the default, is code page 437, one byte a character. 8 is UTF-8, 16 is
   UTF-16 and 32 is UTF-32; the last two are little-endian. A UTF-16 text that starts with the bytes `FF FE` or `FE FF` is read
   in that byte order, and those two bytes are not drawn. Any other number raises error 5.
-  <!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1061-1069; read: libqb\internal\c\libqb\include\unicode.h:59-82 -->
+  <!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1061-1069; read: libqb\internal\c\libqb\include\unicode.h:59-85 -->
 - `font`: a font handle, as `_LOADFONT` gives, or a built-in font 8, 9, 14, 15, 16 or 17. Left out, it is the
   image's font. A handle of no font raises error 258.
   <!-- src: verification\v82_k1_uprint_arguments; read: libqb\internal\c\parts\video\font\font.cpp:1088-1098 -->

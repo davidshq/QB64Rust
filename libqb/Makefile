@@ -510,6 +510,7 @@ $(OBJ_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
 $(OBJ_LIBQB)/src/network.o $(OBJ_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h
 $(OBJ_LIBQB)/src/hardware-rendering.o $(OBJ_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h $(PATH_LIBQB)/include/display-frame.h
 $(OBJ_LIBQB)/src/display.o: $(PATH_LIBQB)/include/display-frame.h
+$(OBJ_C)/parts/video/font/font.o: $(PATH_LIBQB)/include/unicode.h
 
 ifeq ($(OS),win)
 CLEAN_LIST += $(ICON_OBJ)

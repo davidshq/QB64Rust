@@ -9,6 +9,7 @@
 #include "qbs.h"
 #include "rounding.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -562,23 +563,100 @@ void sub_line(float x1, float y1, float x2, float y2, uint32 col, int32 bf, uint
 // even if blending is disabled (a fixed color is likely to have a fixed alpha value anyway),
 // and this allows for filling alpha regions
 
+// The pixels PAINT reaches in one pass, and the directions to check from each: &1=left, &2=right, &4=above, &8=below.
+struct paint_list {
+    uint16 *x = NULL, *y = NULL;
+    uint8 *directions = NULL;
+    uint32 size = 0;
+
+    // Makes room for n pixels, more than 0; what the list held is lost. False if there is no memory for them.
+    bool reserve(uint32 n) {
+        if (n <= size)
+            return true;
+        n = std::max({n, size * 2, 65536u}); // so that a list that grows with each pass is not made again in each
+        free(x);
+        free(y);
+        free(directions);
+        x = (uint16 *)malloc((size_t)n * 2);
+        y = (uint16 *)malloc((size_t)n * 2);
+        directions = (uint8 *)malloc(n);
+        size = x && y && directions ? n : 0;
+        return size != 0;
+    }
+};
+// PAINT reads the pixels of one list and puts those it reaches from them in the other, then swaps the two.
+static paint_list paint_from, paint_next;
+
+// Makes room in paint_next for a pass over n pixels of an image of size pixels: each leads to 4 at most.
+static bool paint_reserve_pass(uint32 n, int32 size) {
+    return paint_next.reserve((uint32)std::min((int64)n * 4, (int64)size));
+}
+
+// A byte for each of an image's size pixels, set by PAINT for those it has visited, and all 0 between calls. NULL if
+// there is no memory for them.
+static uint8 *paint_visited(int32 size) {
+    static uint8 *visited = NULL;
+    static int32 visited_size = 0;
+    if (size > visited_size) {
+        free(visited);
+        visited = (uint8 *)calloc(size, 1);
+        visited_size = visited ? size : 0;
+    }
+    return visited;
+}
+
+// One pass of paint_fill: from the from_n pixels of paint_from to those beside them, which it fills and puts in
+// paint_next. Returns their number. seen marks the pixels visited.
+// The two attributes are for speed (measured on 2026-12-23, 1920 by 1080 pixels): without them clang took up to 2.5
+// times as long, since it no longer inlined visit, or optimized it together with the code around the pass.
+template <typename Pixel, typename Plot>
+__attribute__((noinline)) static uint32 paint_pass(Pixel *pixels, uint8 *seen, uint32 from_n, uint32 bordercol, Plot plot) {
+    // Kept in locals: otherwise the compiler reads them again after each pixel written.
+    const int32 width = write_page->width;
+    const int32 view_x1 = write_page->view_x1, view_y1 = write_page->view_y1;
+    const int32 view_x2 = write_page->view_x2, view_y2 = write_page->view_y2;
+    const uint16 *from_x = paint_from.x, *from_y = paint_from.y;
+    const uint8 *from_directions = paint_from.directions;
+    uint16 *next_x = paint_next.x, *next_y = paint_next.y;
+    uint8 *next_directions = paint_next.directions;
+    uint32 next_n = 0;
+    auto visit = [&](int32 x2, int32 y2, uint8 directions) __attribute__((always_inline)) {
+        uint32 at = y2 * width + x2;
+        if (seen[at])
+            return;
+        seen[at] = 1;
+        if (pixels[at] == bordercol)
+            return;
+        plot(pixels + at);
+        next_directions[next_n] = directions;
+        next_x[next_n] = x2;
+        next_y[next_n] = y2;
+        next_n++; // add new node
+    };
+    // Each pixel is given the directions to check from it: all but the way back.
+    for (uint32 i = 0; i < from_n; i++) {
+        int32 t = from_directions[i], x = from_x[i], y = from_y[i];
+        if ((t & 1) && x > view_x1)
+            visit(x - 1, y, 1 | 4 | 8);
+        if ((t & 2) && x < view_x2)
+            visit(x + 1, y, 2 | 4 | 8);
+        if ((t & 4) && y > view_y1)
+            visit(x, y - 1, 1 | 2 | 4);
+        if ((t & 8) && y < view_y2)
+            visit(x, y + 1, 1 | 2 | 8);
+    }
+    return next_n;
+}
+
 // Fills from ix, iy up to the border color, one step further from there in each pass. Each pixel is visited once.
 // plot is given a pointer to each pixel to fill.
 template <typename Pixel, typename Plot> static void paint_fill(Pixel *pixels, int32 ix, int32 iy, uint32 bordercol, Plot plot) {
-    // uses 2 buffers, a and b, and swaps between them for reading and creating
-    static uint16 *a_x = (uint16 *)malloc(2 * 65536), *a_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *a_t = (uint8 *)malloc(65536);
-    static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *b_t = (uint8 *)malloc(65536);
-    static int32 done_size = 640 * 480;
-    static uint8 *done = (uint8 *)calloc(done_size, 1);
-
     int32 width = write_page->width;
     int32 size = width * write_page->height;
-    if (size > done_size) {
-        free(done);
-        done = (uint8 *)calloc(size, 1);
-        done_size = size;
+    uint8 *seen = paint_visited(size);
+    if (!seen || !paint_from.reserve(1)) {
+        error(7);
+        return;
     }
 
     // return if first point is the bordercolor
@@ -587,51 +665,22 @@ template <typename Pixel, typename Plot> static void paint_fill(Pixel *pixels, i
         return;
 
     // create first node
-    a_x[0] = ix;
-    a_y[0] = iy;
-    a_t[0] = 15; // &1=check left, &2=check right, &4=check above, &8=check below
-    uint32 a_n = 1;
+    paint_from.x[0] = ix;
+    paint_from.y[0] = iy;
+    paint_from.directions[0] = 15;
+    uint32 from_n = 1;
     plot(pixels + offset);
-    done[offset] = 1;
+    seen[offset] = 1;
 
-    // Locals, since the compiler reads the buffers' addresses and the view again after each pixel written otherwise.
-    const int32 view_x1 = write_page->view_x1, view_y1 = write_page->view_y1;
-    const int32 view_x2 = write_page->view_x2, view_y2 = write_page->view_y2;
-    while (a_n) {
-        uint32 b_n = 0;
-        uint16 *next_x = b_x, *next_y = b_y;
-        uint8 *next_t = b_t, *seen = done;
-        auto visit = [&](int32 x2, int32 y2, uint8 directions) {
-            uint32 at = y2 * width + x2;
-            if (seen[at])
-                return;
-            seen[at] = 1;
-            if (pixels[at] == bordercol)
-                return;
-            plot(pixels + at);
-            next_t[b_n] = directions;
-            next_x[b_n] = x2;
-            next_y[b_n] = y2;
-            b_n++; // add new node
-        };
-        // Each pixel is given the directions to check from it: all but the way back.
-        for (uint32 i = 0; i < a_n; i++) {
-            int32 t = a_t[i], x = a_x[i], y = a_y[i];
-            if ((t & 1) && x > view_x1)
-                visit(x - 1, y, 1 | 4 | 8);
-            if ((t & 2) && x < view_x2)
-                visit(x + 1, y, 2 | 4 | 8);
-            if ((t & 4) && y > view_y1)
-                visit(x, y - 1, 1 | 2 | 4);
-            if ((t & 8) && y < view_y2)
-                visit(x, y + 1, 1 | 2 | 8);
+    while (from_n) {
+        if (!paint_reserve_pass(from_n, size)) {
+            error(7);
+            break;
         }
-        std::swap(a_x, b_x);
-        std::swap(a_y, b_y);
-        std::swap(a_t, b_t);
-        a_n = b_n;
+        from_n = paint_pass(pixels, seen, from_n, bordercol, plot);
+        std::swap(paint_from, paint_next);
     }
-    memset(done, 0, size); // cleanup
+    memset(seen, 0, size); // cleanup
 }
 
 // 32-bit WITH BENDING
@@ -854,19 +903,8 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     if (is_error_pending())
         return;
 
-    // uses 2 buffers, a and b, and swaps between them for reading and creating
-    static uint32 a_n = 0;
-    static uint16 *a_x = (uint16 *)malloc(2 * 65536), *a_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *a_t = (uint8 *)malloc(65536);
-    static uint32 b_n = 0;
-    static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *b_t = (uint8 *)malloc(65536);
-    static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    int32 ix, iy, i, t, x2, y2;
+    int32 ix, iy, t, x2, y2;
     uint32 offset;
-    uint8 *cp;
-    uint16 *sp;
-    static int32 done_size = 640 * 480;
 
     if (qbg_text_only) {
         error(5);
@@ -962,10 +1000,11 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     qbg_view_y1 = write_page->view_y1;
     qbg_view_x2 = write_page->view_x2;
     qbg_view_y2 = write_page->view_y2;
-    i = write_page->width * write_page->height;
-    if (i > done_size) {
-        free(done);
-        done = (uint8 *)calloc(i, 1);
+    int32 size = write_page->width * write_page->height;
+    uint8 *seen = paint_visited(size);
+    if (!seen || !paint_from.reserve(1)) {
+        error(7);
+        return;
     }
 
     // The original color of the starting location
@@ -978,13 +1017,12 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
         return;
 
     // create first node
-    a_x[0] = ix;
-    a_y[0] = iy;
-    a_t[0] = 15;
-
-    a_n = 1;
+    paint_from.x[0] = ix;
+    paint_from.y[0] = iy;
+    paint_from.directions[0] = 15;
+    uint32 from_n = 1;
     qbg_active_page_offset[iy * qbg_width + ix] = tile[(int64_t)(ix % sx) * sy + iy % sy];
-    done[iy * qbg_width + ix] = 1;
+    seen[iy * qbg_width + ix] = 1;
 
     // Each index maps to a direction, in the order:
     // Left, Right, Up, Down
@@ -1000,12 +1038,16 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
         1 | 2 | 8, // Left, Right, Down
     };
 
-    while (true) {
-        b_n = 0;
-        for (i = 0; i < a_n; i++) {
-            t = a_t[i];
-            ix = a_x[i];
-            iy = a_y[i];
+    while (from_n) {
+        if (!paint_reserve_pass(from_n, size)) {
+            error(7);
+            break;
+        }
+        uint32 next_n = 0;
+        for (uint32 i = 0; i < from_n; i++) {
+            t = paint_from.directions[i];
+            ix = paint_from.x[i];
+            iy = paint_from.y[i];
 
             for (int k = 0; k < 4; k++) {
                 if ((t & (1 << k)) == 0)
@@ -1019,8 +1061,8 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
                     offset = y2 * qbg_width + x2;
 
                     // Check that we haven't done this pixel yet
-                    if (!done[offset]) {
-                        done[offset] = 1;
+                    if (!seen[offset]) {
+                        seen[offset] = 1;
 
                         // We either check that we didn't hit the border color
                         // (if provided), or that we're still the starting
@@ -1029,37 +1071,20 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
                             (!borderColorProvided && qbg_active_page_offset[offset] == startingColor)) {
 
                             qbg_active_page_offset[offset] = tile[(int64_t)(x2 % sx) * sy + y2 % sy];
-                            b_t[b_n] = dirCheckMap[k];
-                            b_x[b_n] = x2;
-                            b_y[b_n] = y2;
-                            b_n++; // add new node
+                            paint_next.directions[next_n] = dirCheckMap[k];
+                            paint_next.x[next_n] = x2;
+                            paint_next.y[next_n] = y2;
+                            next_n++; // add new node
                         }
                     }
                 }
             }
         }
 
-        // no new nodes?
-        if (b_n == 0) {
-            memset(done, 0, write_page->width * write_page->height); // cleanup
-            return;                                                  // finished!
-        }
-
-        // swap a & b arrays
-        sp = a_x;
-        a_x = b_x;
-        b_x = sp;
-
-        sp = a_y;
-        a_y = b_y;
-        b_y = sp;
-
-        cp = a_t;
-        a_t = b_t;
-        b_t = cp;
-
-        a_n = b_n;
+        std::swap(paint_from, paint_next);
+        from_n = next_n;
     }
+    memset(seen, 0, size); // cleanup
 }
 
 void sub_circle(double x, double y, double r, uint32 col, double start, double end, double aspect, int32 passed) {

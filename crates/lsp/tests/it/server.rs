@@ -881,6 +881,59 @@ fn a_utf8_file_open_as_cp437() {
     c.shutdown().unwrap();
 }
 
+/// Spec `editor/language-server`, "Declared encoding of a file": each way a file is declared, for files that are not
+/// open, one of them an include file of a program with UTF-8 strings; and for files that are not there yet.
+#[test]
+fn the_declared_encoding_of_a_closed_file() {
+    let dir = temp();
+    let write = |name: &str, text: &str| {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write("plain.bas", "PRINT 1\n");
+    write("line.bas", "'$ENCODING:UTF8\nPRINT 1\n");
+    write("project/qb64rust.toml", "[project]\nencoding = \"utf-8\"\n");
+    write("project/main.bas", "PRINT 1\n");
+    write("project/old.bas", "'$ENCODING:CP437\nPRINT 1\n");
+    write("strings/main.bas", "$STRINGS:UTF8\nGreet\n'$INCLUDE:'greet.bm'\n");
+    write("strings/greet.bm", "SUB Greet\nEND SUB\n");
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let mut ask = |name: &str| {
+        let uri = uri(dir.path(), name);
+        c.request("qb64rust/declaredEncoding", json!({ "uri": uri }))
+            .response_result
+            .unwrap()
+    };
+    assert_eq!(ask("plain.bas"), json!({ "encoding": "cp437", "by": null }));
+    assert_eq!(ask("line.bas"), json!({ "encoding": "utf8", "by": "line" }));
+    assert_eq!(ask("project/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(ask("project/old.bas"), json!({ "encoding": "cp437", "by": "line" }));
+    assert_eq!(ask("strings/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(ask("strings/greet.bm"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(ask("new.bas"), json!({ "encoding": "cp437", "by": null }));
+    assert_eq!(ask("project/new.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    let answer = c.request("qb64rust/declaredEncoding", json!({ "uri": "untitled:1" }));
+    assert_eq!(answer.response_result.unwrap(), Value::Null);
+    c.shutdown().unwrap();
+}
+
+/// An open file is answered from its text, not from the disk.
+#[test]
+fn the_declared_encoding_of_an_open_file() {
+    let dir = temp();
+    std::fs::write(dir.path().join("p.bas"), "PRINT 1\n").unwrap();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "'$ENCODING:UTF8\nPRINT 1\n");
+    let answer = c
+        .request("qb64rust/declaredEncoding", json!({ "uri": u }))
+        .response_result
+        .unwrap();
+    assert_eq!(answer, json!({ "encoding": "utf8", "by": "line" }));
+    c.shutdown().unwrap();
+}
+
 /// The same warning for a file declared by its own line, and none for a file that declares nothing.
 #[test]
 fn the_line_declares_and_nothing_declared() {

@@ -91,3 +91,14 @@ branch pushed and are started with `gh workflow run`. Each push is asked of the 
     `C:\print` that `inside.ps1 -Grant` makes is missing on the runner.
   - `wasm-slice` (Windows): `v31_b_images` failed with `--jobs` ("EBUSY: resource busy or locked" in
     `browser.mjs`) and passed alone. That fails the step by design.
+  Second full run, 2026-12-21 (run 50804362705, commit `74fb11a4`): `tools`, `ruff` and `cli` passed; the others
+  failed again, in `wasm-slice` another program (`v31_d_fonts`, the same EBUSY). What was done about them is in
+  `8e71c6fd`, after that run, so no run on GitHub has tested it:
+  - `v40_g7_utf8_in_name`: `merge.yml` sets the console's code page to 437.
+  - `v49_b_files`, `v58_s02_files` and `v53_c_system`: rows of `known.linux.list`, since the runner's folder order
+    and folders differ.
+  - `v82_k1_uprint_arguments`: the runner was right. The recorded Linux output was older than D-107, which gives an
+    invalid UTF-8 sequence the width 0 on every platform; WSL gives 0 too (2026-12-23). The output is corrected.
+  - `lprint_page` and `printimage_page`: `tools/sandbox/run.py` grants the printer first.
+  - `wasm-slice`: the cause is not known. `browser.mjs` now prints the call and the file of the error, which the
+    next run will show.
