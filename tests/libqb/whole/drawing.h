@@ -3,7 +3,7 @@
 // them, on images of 64 by 48 pixels in each graphics mode, plain, in a view, in a view with a window and in a
 // window. Each compares the error, a sum of the image's pixels and the last point. Every value was recorded from
 // qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a header built with it, except
-// check_long_tiles, QB64Rust's own.
+// check_long_tiles and check_large_image, QB64Rust's own.
 
 #include "check.h"
 
@@ -6413,10 +6413,29 @@ void check_long_tiles() {
     }
 }
 
+// QB64Rust's own: PAINT on an image of more than 640 by 480 pixels, for which it makes its buffer of visited pixels
+// larger. The second PAINT uses that buffer again.
+void check_large_image() {
+    int32_t old = func__dest(), old_source = func__source();
+    int32_t h = func__newimage(700, 500, 13, 1);
+    sub__dest(h);
+    sub__source(h);
+    for (uint32 color : {4u, 9u}) {
+        sub_paint(1, 1, color, 14u, NULL, 6);
+        std::string what = "PAINT " + std::to_string(color) + " on 700 by 500";
+        CHECK_INT((what + ": error").c_str(), libqb_test::take_error(), 0LL);
+        CHECK_INT((what + ": the far corner").c_str(), func_point(699, 499, 1), (int64_t)color);
+    }
+    sub__dest(old);
+    sub__source(old_source);
+    sub__freeimage(h, 1);
+}
+
 } // namespace drawing_test
 
 int32_t drawing_tests() {
     drawing_test::check_cases();
     drawing_test::check_long_tiles();
+    drawing_test::check_large_image();
     return libqb_test::finish("drawing");
 }

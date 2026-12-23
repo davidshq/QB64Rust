@@ -15,7 +15,6 @@ How an item is built and removed:
   left:
   - **The parsers and loops in code that every program links**, as one batch just before a merge that runs every
     program anyway (the next merge does, with `--force`):
-     - the loops of `CIRCLE`, `PAINT` and the box fills (9 lines, `drawing.cpp`);
      - 19 single loops that retry or wait: `cmem_dynamic_malloc` and `cmem_dynamic_free`, `sub_sleep`, `sub_wait`,
        `func_input`, `chain_savescreenstate`, `gfs_open`, `qbs_free`, `stream_update`, `sub__setalpha`,
        `flush_old_hardware_commands` and `tab`;
@@ -37,6 +36,16 @@ How an item is built and removed:
     program.
   - The globals that generated programs share with libqb, and the four buffers shared between threads without a
     lock (`someday\runtime-and-platforms.md`, "libqb's data races").
+
+- **`PAINT` writes past its lists in a maze with very many ends** (user, 2026-12-23). `paint_fill` and the `PAINT`
+  with a tile (`sub_paint`) in `drawing.cpp` keep the pixels reached in each pass in lists of 65,536 entries, and
+  nothing checks that they fit. QB64pe's code has the same lists. AddressSanitizer reported the write in both on
+  2026-12-23, on an image of 2048 by 2048 pixels. Its corridors branch in two again and again (an H-tree), so that
+  one pass reaches 262,144 ends. An ordinary picture does not come near the limit.
+  - Make the lists grow in both, and raise error 7 (out of memory) when they cannot. The buffer of visited pixels
+    (`done`) is not checked either.
+  - Add the maze to `tests\libqb\whole\drawing.h`, with a color and with a tile.
+  - Time a full fill before and after, at libqb's `-O3`: the check runs for every pixel.
 
 - **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 1.5 MB on Windows: the C++
   library is 0.67 MB of it, the C library 0.43 MB, and libqb with the program 0.43 MB. In order:
