@@ -217,60 +217,86 @@ pub struct Locked {
     pub commit: String,
 }
 
+/// Why a lock file cannot be used.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LockError {
+    /// It is not the lock file's form, as after a bad merge: `qb64rust fetch --update` writes it again.
+    Damaged(String),
+    /// It cannot be read, or a newer qb64rust wrote it: no command replaces it.
+    Unusable(String),
+}
+
+impl std::fmt::Display for LockError {
+    /// The reason; for a damaged file also what to do about it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LockError::Damaged(why) => write!(
+                f,
+                "{why}; repair the file, or run `qb64rust fetch --update` to resolve every pin again and write it anew"
+            ),
+            LockError::Unusable(why) => f.write_str(why),
+        }
+    }
+}
+
 /// The lock file's entries; none when there is no file. A file of a newer `version`, or one that is not the lock
 /// file's form, is an error.
-pub fn read_lock(path: &Path) -> Result<Vec<Locked>, String> {
+pub fn read_lock(path: &Path) -> Result<Vec<Locked>, LockError> {
     let bytes = match std::fs::read(path) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(format!("{} cannot be read: {e}", path.display())),
+        Err(e) => return Err(LockError::Unusable(format!("{} cannot be read: {e}", path.display()))),
     };
-    parse_lock(&bytes).map_err(|e| format!("{}: {e}", path.display()))
+    parse_lock(&bytes).map_err(|e| match e {
+        LockError::Damaged(why) => LockError::Damaged(format!("{}: {why}", path.display())),
+        LockError::Unusable(why) => LockError::Unusable(format!("{}: {why}", path.display())),
+    })
 }
 
 /// The entries of a lock file's bytes.
-fn parse_lock(bytes: &[u8]) -> Result<Vec<Locked>, String> {
+fn parse_lock(bytes: &[u8]) -> Result<Vec<Locked>, LockError> {
+    let damaged = |why: &str| LockError::Damaged(why.to_string());
     #[expect(
         clippy::disallowed_methods,
         reason = "a lock file is TOML, which is UTF-8 by its specification"
     )]
-    let text = std::str::from_utf8(bytes).map_err(|_| "the file is not UTF-8 text".to_string())?;
-    let doc = DeTable::parse(text).map_err(|e| format!("not valid TOML: {}", e.message().trim_end()))?;
+    let text = std::str::from_utf8(bytes).map_err(|_| damaged("the file is not UTF-8 text"))?;
+    let doc = DeTable::parse(text).map_err(|e| damaged(&format!("not valid TOML: {}", e.message().trim_end())))?;
     let doc = doc.get_ref();
     let version = doc
         .get("version")
         .and_then(|v| v.get_ref().as_integer().map(|i| i.as_str().to_string()))
         .and_then(|v| v.parse::<u64>().ok())
-        .ok_or("the file has no `version`; run `qb64rust fetch` to write it again")?;
+        .ok_or_else(|| damaged("the file has no `version`"))?;
     if version != 1 {
-        return Err(format!(
+        return Err(LockError::Unusable(format!(
             "the file is of version {version}, and this qb64rust reads version 1; use a newer qb64rust"
-        ));
+        )));
     }
     let Some(list) = doc.get("dependency") else {
         return Ok(Vec::new());
     };
     let bad = "each `[[dependency]]` holds the strings `name`, `git` and `commit`, and at most one of `rev`, `tag` \
                and `branch`";
-    let items = list.get_ref().as_array().ok_or(bad)?;
+    let items = list.get_ref().as_array().ok_or_else(|| damaged(bad))?;
     let mut out = Vec::new();
     for item in items {
-        let entry = item.get_ref().as_table().ok_or(bad)?;
+        let entry = item.get_ref().as_table().ok_or_else(|| damaged(bad))?;
         let get = |k: &str| entry.get(k).and_then(|v| v.get_ref().as_str()).map(str::to_string);
         let pin = match (get("rev"), get("tag"), get("branch")) {
             (None, None, None) => Pin::Head,
             (Some(v), None, None) => Pin::Rev(v),
             (None, Some(v), None) => Pin::Tag(v),
             (None, None, Some(v)) => Pin::Branch(v),
-            _ => return Err(bad.to_string()),
+            _ => return Err(damaged(bad)),
         };
-        // A full commit, since it becomes a folder name in the cache.
+        // A full commit, since it becomes a folder name in the cache: SHA-1's 40 digits, or SHA-256's 64.
         let commit = get("commit")
-            .filter(|c| c.len() == 40 && c.bytes().all(|b| b.is_ascii_hexdigit()))
-            .ok_or_else(|| format!("{bad}; `commit` is 40 hex digits"))?;
+            .filter(|c| matches!(c.len(), 40 | 64) && c.bytes().all(|b| b.is_ascii_hexdigit()))
+            .ok_or_else(|| damaged(&format!("{bad}; `commit` is 40 or 64 hex digits")))?;
         out.push(Locked {
-            name: get("name").ok_or(bad)?,
-            url: get("git").ok_or(bad)?,
+            name: get("name").ok_or_else(|| damaged(bad))?,
+            url: get("git").ok_or_else(|| damaged(bad))?,
             pin,
             commit,
         });
@@ -295,10 +321,11 @@ fn lock_text(entries: &[Locked]) -> String {
     out
 }
 
-/// Writes the lock file of `entries`; a file that already holds that text is left alone.
-pub fn write_lock(path: &Path, entries: &[Locked]) -> Result<(), String> {
+/// Writes the lock file of `entries`. A file that already holds that text is left alone, unless `touch`: an editor
+/// watches the file, and a checkout made now changes what a build finds although the text is the same.
+pub fn write_lock(path: &Path, entries: &[Locked], touch: bool) -> Result<(), String> {
     let text = lock_text(entries);
-    if std::fs::read(path).is_ok_and(|old| old == text.as_bytes()) {
+    if !touch && std::fs::read(path).is_ok_and(|old| old == text.as_bytes()) {
         return Ok(());
     }
     std::fs::write(path, text).map_err(|e| format!("cannot write {}: {e}", path.display()))
@@ -379,7 +406,7 @@ pub fn resolve(settings_dir: &Path, declared: &[Declared]) -> Vec<Dependency> {
     }
     let has_git = declared.iter().any(|d| matches!(d.source, Source::Git { .. }));
     let lock = if has_git {
-        read_lock(&settings_dir.join(LOCK_FILE))
+        read_lock(&settings_dir.join(LOCK_FILE)).map_err(|e| e.to_string())
     } else {
         Ok(Vec::new())
     };
@@ -506,10 +533,14 @@ pub fn fetch(settings_file: &Path, update: &Update, out: &mut dyn std::io::Write
     git_deps.sort_by(|a, b| a.0.cmp(b.0));
     let folder = settings_file.parent().unwrap_or(Path::new("."));
     let lock_path = folder.join(LOCK_FILE);
-    let lock = read_lock(&lock_path)?;
+    let lock = match read_lock(&lock_path) {
+        // Every pin is resolved again, so nothing of a damaged file is needed.
+        Err(LockError::Damaged(_)) if *update == Update::All => Vec::new(),
+        lock => lock.map_err(|e| e.to_string())?,
+    };
     if git_deps.is_empty() {
         if lock_path.is_file() {
-            write_lock(&lock_path, &[])?;
+            write_lock(&lock_path, &[], false)?;
         }
         return Ok(());
     }
@@ -530,6 +561,7 @@ pub fn fetch(settings_file: &Path, update: &Update, out: &mut dyn std::io::Write
     let git = Git::find(Path::new("git"), home.join("hooks"), allow_file)?;
     let mut entries = Vec::new();
     let mut lines = Vec::new();
+    let mut any_made = false;
     for (name, url, pin) in git_deps {
         let updating = match update {
             Update::Kept => false,
@@ -550,6 +582,7 @@ pub fn fetch(settings_file: &Path, update: &Update, out: &mut dyn std::io::Write
             make_checkout(&git, &db, &dir, name, url, pin, &commit)?;
             true
         };
+        any_made |= made;
         let status = if before.is_some_and(|l| l.commit != commit) {
             "updated"
         } else if made {
@@ -565,7 +598,7 @@ pub fn fetch(settings_file: &Path, update: &Update, out: &mut dyn std::io::Write
             commit,
         });
     }
-    write_lock(&lock_path, &entries)?;
+    write_lock(&lock_path, &entries, any_made)?;
     for line in lines {
         writeln!(out, "{line}").map_err(|e| e.to_string())?;
     }
@@ -588,14 +621,21 @@ fn is_local_url(url: &str) -> bool {
     }
 }
 
+/// Where a fetch puts the commit of the remote's `HEAD`: the bare clone's own `HEAD` keeps naming the branch that was
+/// the default when it was cloned.
+const REMOTE_HEAD: &str = "refs/qb64rust/head";
+
 /// The commit a pin names (design D3): the bare clone made when it is missing, else fetched again, so that a moved
-/// branch or a new tag is seen; a `rev` the clone already holds needs no fetch.
+/// branch, a new tag or another default branch is seen; a `rev` the clone already holds needs no fetch.
 fn resolve_pin(git: &Git, db: &Path, name: &str, url: &str, pin: &Pin) -> Result<String, String> {
-    let revision = format!("{}^{{commit}}", pin.revision());
+    let mut revision = format!("{}^{{commit}}", pin.revision());
     if !db.join("HEAD").is_file() {
         clone_bare(git, db, url)?;
     } else if !(matches!(pin, Pin::Rev(_)) && git.rev_parse(db, &revision).is_some()) {
-        fetch_db(git, db)?;
+        fetch_db(git, db, pin)?;
+        if *pin == Pin::Head {
+            revision = format!("{REMOTE_HEAD}^{{commit}}");
+        }
     }
     git.rev_parse(db, &revision)
         .ok_or_else(|| format!("the dependency `{name}`: {} names nothing in {url}", pin.shown()))
@@ -624,23 +664,24 @@ fn clone_bare(git: &Git, db: &Path, url: &str) -> Result<(), String> {
     .map(drop)
 }
 
-/// Fetches every branch and tag of the bare clone's remote into it, as its own branches and tags.
-fn fetch_db(git: &Git, db: &Path) -> Result<(), String> {
-    git.run(
-        true,
-        Some(db),
-        [
-            "fetch",
-            "--quiet",
-            "--force",
-            "--prune",
-            "--update-head-ok",
-            "origin",
-            "+refs/heads/*:refs/heads/*",
-            "+refs/tags/*:refs/tags/*",
-        ],
-    )
-    .map(drop)
+/// Fetches every branch and tag of the bare clone's remote into it, as its own branches and tags; with no pin also
+/// the remote's `HEAD`, as [`REMOTE_HEAD`]. Only then, since a remote whose `HEAD` names no commit fails it.
+fn fetch_db(git: &Git, db: &Path, pin: &Pin) -> Result<(), String> {
+    let head = format!("+HEAD:{REMOTE_HEAD}");
+    let mut args = vec![
+        "fetch",
+        "--quiet",
+        "--force",
+        "--prune",
+        "--update-head-ok",
+        "origin",
+        "+refs/heads/*:refs/heads/*",
+        "+refs/tags/*:refs/tags/*",
+    ];
+    if *pin == Pin::Head {
+        args.push(&head);
+    }
+    git.run(true, Some(db), args).map(drop)
 }
 
 /// Checks `commit` out into `dir` (design D3): a plain local clone of the bare clone `db` (no `--shared`, so that
@@ -661,7 +702,7 @@ fn make_checkout(
         clone_bare(git, db, url)?;
     }
     if git.rev_parse(db, &revision).is_none() {
-        fetch_db(git, db)?;
+        fetch_db(git, db, pin)?;
         if git.rev_parse(db, &revision).is_none() {
             return Err(format!(
                 "the dependency `{name}`: the commit {commit} of the lock file ({}) is not in {url}; run \
@@ -689,9 +730,41 @@ fn make_checkout(
             dir.as_os_str(),
         ],
     )?;
+    // This file goes over the repository's own `.gitattributes`: with these off, no line ending, keyword, encoding or
+    // filter changes the commit's bytes.
+    let info = dir.join(".git").join("info");
+    std::fs::create_dir_all(&info)
+        .and_then(|()| {
+            std::fs::write(
+                info.join("attributes"),
+                "* -text -eol -ident -filter -working-tree-encoding\n",
+            )
+        })
+        .map_err(|e| format!("cannot write in {}: {e}", info.display()))?;
     git.run(false, Some(dir), ["checkout", "--quiet", "--detach", commit])?;
     std::fs::write(dir.join(MARKER), "").map_err(|e| format!("cannot write in {}: {e}", dir.display()))
 }
+
+/// The variables that tie git to one repository, which git sets while it runs a hook: with them, a command for the
+/// cache would change that repository instead. They are those `git rev-parse --local-env-vars` lists, and
+/// `GIT_NAMESPACE`; but not the `GIT_CONFIG_COUNT` and `GIT_CONFIG_PARAMETERS` it also lists, by which a CI job may
+/// give git its credentials. `community.py`'s `REPOSITORY_VARIABLES` is the same list.
+const REPOSITORY_VARIABLES: &[&str] = &[
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_CONFIG",
+    "GIT_DIR",
+    "GIT_GRAFT_FILE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_NAMESPACE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_PREFIX",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+    "GIT_WORK_TREE",
+];
 
 /// Every git command of the fetch, with the options of `community.py`'s `Git` (design D3): no symlinks, no `file`
 /// remotes, objects checked, an empty hooks folder, no submodules, long paths on Windows, and no prompts or LFS.
@@ -747,7 +820,8 @@ impl Git {
             format!("core.hooksPath={hooks}"),
             "submodule.recurse=false".to_string(),
             "core.longpaths=true".to_string(),
-            // A checkout holds the commit's bytes on every machine, whatever the user's own settings say.
+            // A checkout holds the commit's bytes on every machine, whatever the user's own settings say
+            // (`make_checkout` turns the repository's own attributes off).
             "core.autocrlf=false".to_string(),
             "advice.detachedHead=false".to_string(),
         ] {
@@ -756,13 +830,16 @@ impl Git {
         if let Some(dir) = dir {
             c.arg("-C").arg(dir);
         }
+        for name in REPOSITORY_VARIABLES {
+            c.env_remove(name);
+        }
         c.env("GIT_TERMINAL_PROMPT", "0")
             .env("GIT_LFS_SKIP_SMUDGE", "1")
             .stdin(Stdio::null());
         c
     }
 
-    /// The output of a git command; its last line of errors when it fails.
+    /// The output of a git command; its error ([`error_line`]) when it fails.
     fn run<I, S>(&self, remote: bool, dir: Option<&Path>, args: I) -> Result<String, String>
     where
         I: IntoIterator<Item = S>,
@@ -778,9 +855,7 @@ impl Git {
             .output()
             .map_err(|e| format!("git {what} could not run: {e}"))?;
         if !output.status.success() {
-            let err = text_of(&output.stderr);
-            let last = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no message");
-            return Err(format!("git {what} failed: {}", last.trim()));
+            return Err(format!("git {what} failed: {}", error_line(&text_of(&output.stderr))));
         }
         Ok(text_of(&output.stdout))
     }
@@ -793,6 +868,17 @@ impl Git {
         let commit = out.trim();
         (commit.len() >= 40 && commit.bytes().all(|b| b.is_ascii_hexdigit())).then(|| commit.to_string())
     }
+}
+
+/// The line of git's errors that says what went wrong: the first `fatal:` line, since advice may follow it ("and the
+/// repository exists."); else the last line.
+fn error_line(err: &str) -> &str {
+    let mut lines = err.lines().map(str::trim).filter(|l| !l.is_empty());
+    lines
+        .clone()
+        .find(|l| l.starts_with("fatal:"))
+        .or_else(|| lines.next_back())
+        .unwrap_or("no message")
 }
 
 /// Git's output as text, lines kept.
@@ -929,11 +1015,15 @@ mod tests {
     #[test]
     fn a_newer_lock_file_is_refused() {
         let msg = parse_lock(b"version = 2\n").unwrap_err();
+        assert!(matches!(msg, LockError::Unusable(_)), "{msg}");
+        let msg = msg.to_string();
         assert!(msg.contains("version 2") && msg.contains("newer qb64rust"), "{msg}");
-        assert!(parse_lock(b"[[dependency]]\nname = \"a\"\n").is_err());
+        assert!(!msg.contains("--update"), "{msg}");
+        let msg = parse_lock(b"[[dependency]]\nname = \"a\"\n").unwrap_err().to_string();
+        assert!(msg.contains("no `version`") && msg.contains("fetch --update"), "{msg}");
     }
 
-    /// A lock file's `commit` is 40 hex digits: anything else, which would become a folder name in the cache, is
+    /// A lock file's `commit` is 40 or 64 hex digits: anything else, which would become a folder name in the cache, is
     /// refused.
     #[test]
     fn a_lock_commit_is_a_full_commit() {
@@ -941,6 +1031,7 @@ mod tests {
             format!("version = 1\n[[dependency]]\nname = \"a\"\ngit = \"https://h/a\"\ncommit = \"{commit}\"\n")
         };
         assert!(parse_lock(entry(&"0a".repeat(20)).as_bytes()).is_ok());
+        assert!(parse_lock(entry(&"0a".repeat(32)).as_bytes()).is_ok());
         for bad in [
             "../../../x",
             "32f2b70",
@@ -948,8 +1039,8 @@ mod tests {
             "é".repeat(20).as_str(),
             "g".repeat(40).as_str(),
         ] {
-            let msg = parse_lock(entry(bad).as_bytes()).unwrap_err();
-            assert!(msg.contains("`commit` is 40 hex digits"), "{bad}: {msg}");
+            let msg = parse_lock(entry(bad).as_bytes()).unwrap_err().to_string();
+            assert!(msg.contains("`commit` is 40 or 64 hex digits"), "{bad}: {msg}");
         }
     }
 
@@ -1087,6 +1178,17 @@ mod tests {
         assert_eq!(git_version("nothing"), None);
         assert!(git_version("git version 2.39.5").unwrap() < MIN_GIT);
         assert!(git_version("git version 2.45.1").unwrap() >= MIN_GIT);
+    }
+
+    /// The line of git's errors that a message shows.
+    #[test]
+    fn the_line_that_says_what_went_wrong() {
+        let err = "Cloning into bare repository 'x'...\nfatal: '/no' does not appear to be a git repository\n\
+                   fatal: Could not read from remote repository.\n\nPlease make sure you have the correct access rights\n\
+                   and the repository exists.\n";
+        assert_eq!(error_line(err), "fatal: '/no' does not appear to be a git repository");
+        assert_eq!(error_line("error: one\nerror: two\n\n"), "error: two");
+        assert_eq!(error_line("\n"), "no message");
     }
 
     /// No git: the spec's message (spec `compiler/dependencies`, "No git").

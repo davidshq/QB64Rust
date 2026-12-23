@@ -261,10 +261,11 @@ impl DocLoader<'_> {
         self.project.as_ref().map_or(&[], |d| &d.dependencies)
     }
 
-    /// The dependency whose folder holds the folder `dir`, if any.
+    /// The dependency the folder `dir` belongs to, if any.
     fn dependency_of(&self, dir: Option<&Path>) -> Option<&qb64rust_syntax::Dependency> {
         let dir = qb64rust_syntax::program::canonical(dir?)?;
-        qb64rust_syntax::program::dependency_holding(self.dependencies(), &dir)
+        let project = self.project.as_ref().map(|p| p.folder.as_path());
+        qb64rust_syntax::program::dependency_holding(self.dependencies(), project, &dir)
     }
 
     /// Gives the file `id` at `path` the settings file's encoding and extensions when it is in that file's folder or

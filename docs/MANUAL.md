@@ -404,7 +404,8 @@ hooks, symlinks, submodules and LFS files off.
 dependency. Commit it with the project, so that every checkout builds the same code. While an entry's URL and pin
 stay as they are, `fetch` keeps the lock file's commit, even when the branch has moved on.
 `qb64rust fetch --update` resolves every pin again, and `qb64rust fetch --update toolbox64` only the one named. A
-`path` dependency has no entry.
+`path` dependency has no entry. When the file is damaged, as by a merge's conflict markers, `fetch` stops: repair it,
+or run `qb64rust fetch --update` to write it anew with the newest commits.
 
 **A build never fetches.** A build, `-y` and the editor use the cache only. A git dependency that is not fetched, or
 whose entry in `qb64rust.toml` changed since the last fetch, is an error only where the program uses it, and the
@@ -423,7 +424,8 @@ error says to run `qb64rust fetch`.
   `Text`, with no warning.
 
 A dependency's files get the `encoding` and `[extensions]` of a `qb64rust.toml` at the top of its own folder, or
-none when it has no such file; the project's own settings do not reach them. A dependency's own `[dependencies]`
+none when it has no such file; the project's own settings do not reach them. A library's own example, a project in
+a folder of the library with `path = "../.."`, keeps its own settings. A dependency's own `[dependencies]`
 are not read: list every library the project needs. Messages about a dependency's files name their path in the
 cache. Old checkouts stay in the cache until you delete it.
 

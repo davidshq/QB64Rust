@@ -51,10 +51,16 @@ impl Project {
 
     /// `qb64rust` with `args` in the project's folder, with the test's cache and local git remotes allowed.
     fn qb64rust(&self, args: &[&str]) -> (Output, String) {
+        self.qb64rust_with(args, &[])
+    }
+
+    /// [`Project::qb64rust`] with the variables `env` set.
+    fn qb64rust_with(&self, args: &[&str], env: &[(&str, &Path)]) -> (Output, String) {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
         cmd.current_dir(self.project())
             .env("QB64RUST_DEPENDENCIES_HOME", self.cache())
             .env("QB64RUST_FETCH_ALLOW_FILE", "1")
+            .envs(env.iter().copied())
             .args(args);
         let o = run(&mut cmd, None, COMPILER_LIMIT, "compiler");
         #[expect(clippy::disallowed_methods, reason = "the compiler's own messages")]
@@ -330,6 +336,31 @@ fn a_dependencys_own_settings() {
     assert!(ok, "{out}");
 }
 
+/// Spec `compiler/dependencies`, "A library's own example": the project's settings reach its own files, though its
+/// folder lies in the dependency's, and the library's files keep the library's.
+#[test]
+fn a_project_inside_its_dependency() {
+    let p = Project::new("");
+    p.file("project/words.bas", &module("Words"));
+    p.file("project/old.bi", "SUB Import\nEND SUB\n");
+    p.file(
+        "project/examples/demo/qb64rust.toml",
+        "[project]\nedition = \"next\"\n\n[dependencies]\nlib = { path = \"../..\" }\n",
+    );
+    p.file(
+        "project/examples/demo/main.bas",
+        "IMPORT Words\n'$INCLUDE:'lib/old.bi'\nDIM n AS LONG = 5\nPRINT n\nWords.Hello()\n",
+    );
+    let root = p.root();
+    let (o, out) = p.qb64rust(&[
+        "-z",
+        "examples/demo/main.bas",
+        "--include-root",
+        &root.to_string_lossy(),
+    ]);
+    assert!(o.status.success(), "{out}");
+}
+
 /// Runs `git` with `args` in `dir`, with an author and no system or user settings in the way; its output.
 fn git(dir: &Path, args: &[&str]) -> String {
     let o = Command::new("git")
@@ -471,6 +502,173 @@ fn fetch_errors_and_removed_entries() {
     let (o, out) = p.qb64rust(&["fetch"]);
     assert!(o.status.success(), "{out}");
     assert!(!lock(&p).contains("tb"), "{}", lock(&p));
+}
+
+/// Spec `compiler/dependencies`, "Run from a git hook": git sets `GIT_DIR` there, and the fetch leaves that
+/// repository alone. Its branch `mine`, which the remote has not, was deleted before.
+#[test]
+fn fetch_from_a_git_hook() {
+    let p = Project::new("");
+    let remote = p.dir.path().join("remote");
+    repository(&remote);
+    let own = p.dir.path().join("own");
+    repository(&own);
+    git(&own, &["branch", "mine"]);
+    git(&own, &["remote", "add", "origin", &url(&remote)]);
+    let refs = git(&own, &["for-each-ref"]);
+    p.file(
+        "project/qb64rust.toml",
+        &format!("[dependencies]\ntb = {{ git = \"{}\" }}\n", url(&remote)),
+    );
+    for args in [&["fetch"][..], &["fetch", "--update"]] {
+        let env = [("GIT_DIR", &*own.join(".git")), ("GIT_WORK_TREE", &*own)];
+        let (o, out) = p.qb64rust_with(args, &env);
+        assert!(o.status.success(), "{out}");
+        assert_eq!(git(&own, &["for-each-ref"]), refs, "{args:?}");
+    }
+}
+
+/// Spec `compiler/dependencies`, "Another default branch": renamed, and then another one chosen while the old one
+/// stays.
+#[test]
+fn fetch_follows_the_default_branch() {
+    let p = Project::new("");
+    let remote = p.dir.path().join("remote");
+    repository(&remote);
+    p.file(
+        "project/qb64rust.toml",
+        &format!("[dependencies]\ntb = {{ git = \"{}\" }}\n", url(&remote)),
+    );
+    let (o, out) = p.qb64rust(&["fetch"]);
+    assert!(o.status.success(), "{out}");
+    for change in [&["branch", "-m", "trunk"][..], &["switch", "--quiet", "-c", "v2"]] {
+        git(&remote, change);
+        let now = commit(&remote, &format!("CONST A = {}\n", change.len()));
+        let (o, out) = p.qb64rust(&["fetch", "--update"]);
+        assert!(o.status.success(), "{change:?}: {out}");
+        assert_eq!(out.trim(), format!("tb {} updated", &now[..8]), "{change:?}");
+    }
+}
+
+/// Spec `compiler/dependencies`, "A damaged lock file" and "A lock file of a newer version": `fetch` leaves both as
+/// they are, and `fetch --update` writes only the damaged one anew.
+#[test]
+fn a_lock_file_that_cannot_be_used() {
+    let p = Project::new("");
+    let remote = p.dir.path().join("remote");
+    let (first, _) = repository(&remote);
+    p.file(
+        "project/qb64rust.toml",
+        &format!("[dependencies]\ntb = {{ git = \"{}\", tag = \"v1\" }}\n", url(&remote)),
+    );
+    let damaged = "<<<<<<< HEAD\nversion = 1\n";
+    p.file("project/qb64rust.lock", damaged);
+    for args in [&["fetch"][..], &["fetch", "--update", "tb"]] {
+        let (o, out) = p.qb64rust(args);
+        assert!(!o.status.success(), "{out}");
+        assert!(out.contains("run `qb64rust fetch --update`"), "{out}");
+        assert_eq!(lock(&p), damaged);
+    }
+    let (o, out) = p.qb64rust(&["fetch", "--update"]);
+    assert!(o.status.success(), "{out}");
+    assert!(lock(&p).contains(&format!("commit = \"{first}\"")), "{}", lock(&p));
+    p.file("project/qb64rust.lock", "version = 2\n");
+    let (o, out) = p.qb64rust(&["fetch", "--update"]);
+    assert!(!o.status.success(), "{out}");
+    assert!(out.contains("use a newer qb64rust"), "{out}");
+    assert_eq!(lock(&p), "version = 2\n");
+}
+
+/// A repository whose commits are SHA-256's 64 digits is fetched, kept and included.
+#[test]
+fn a_sha256_repository() {
+    let p = Project::new("");
+    let remote = p.dir.path().join("remote");
+    std::fs::create_dir_all(&remote).unwrap();
+    git(&remote, &["init", "--quiet", "--object-format=sha256"]);
+    write(&remote.join("a.bi"), "CONST A = 1\n");
+    git(&remote, &["add", "a.bi"]);
+    git(&remote, &["commit", "--quiet", "-m", "first"]);
+    p.file(
+        "project/qb64rust.toml",
+        &format!("[dependencies]\ntb = {{ git = \"{}\" }}\n", url(&remote)),
+    );
+    for status in ["fetched", "cached"] {
+        let (o, out) = p.qb64rust(&["fetch"]);
+        assert!(o.status.success() && out.contains(status), "{out}");
+    }
+    p.file("project/main.bas", "'$INCLUDE:'tb/a.bi'\nPRINT A\n");
+    let (ok, out) = p.check();
+    assert!(ok, "{out}");
+}
+
+/// Spec `compiler/dependencies`, "A repository with line ending attributes": each file holds the commit's bytes.
+#[test]
+fn a_checkout_holds_the_commits_bytes() {
+    let p = Project::new("");
+    let remote = p.dir.path().join("remote");
+    repository(&remote);
+    write(
+        &remote.join(".gitattributes"),
+        "* text=auto\nb.bi text eol=crlf\nc.bi ident\n",
+    );
+    write(&remote.join("b.bi"), "CONST B = 1\n");
+    write(&remote.join("c.bi"), "' $Id$\n");
+    git(&remote, &["add", "."]);
+    git(&remote, &["commit", "--quiet", "-m", "attributes"]);
+    p.file(
+        "project/qb64rust.toml",
+        &format!("[dependencies]\ntb = {{ git = \"{}\" }}\n", url(&remote)),
+    );
+    let (o, out) = p.qb64rust(&["fetch"]);
+    assert!(o.status.success(), "{out}");
+    let dir = checkout(&p);
+    for (file, bytes) in [
+        ("a.bi", "CONST A = 2\n"),
+        ("b.bi", "CONST B = 1\n"),
+        ("c.bi", "' $Id$\n"),
+    ] {
+        assert_eq!(std::fs::read(dir.join(file)).unwrap(), bytes.as_bytes(), "{file}");
+    }
+}
+
+/// A checkout made for a lock file that is right already writes that file again, unchanged, so that an editor that
+/// watches it sees the fetch. A fetch that makes nothing leaves it alone.
+#[test]
+fn a_checkout_touches_the_lock_file() {
+    let p = Project::new("");
+    let remote = p.dir.path().join("remote");
+    repository(&remote);
+    p.file(
+        "project/qb64rust.toml",
+        &format!("[dependencies]\ntb = {{ git = \"{}\", tag = \"v1\" }}\n", url(&remote)),
+    );
+    let (o, out) = p.qb64rust(&["fetch"]);
+    assert!(o.status.success(), "{out}");
+    let (file, text) = (p.project().join("qb64rust.lock"), lock(&p));
+    let old = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000_000);
+    let set_old = || {
+        let f = std::fs::File::options().write(true).open(&file).unwrap();
+        f.set_modified(old).unwrap();
+    };
+    let modified = || std::fs::metadata(&file).unwrap().modified().unwrap();
+    set_old();
+    p.qb64rust(&["fetch"]);
+    assert_eq!(modified(), old);
+    std::fs::remove_file(checkout(&p).join(".qb64rust-ok")).unwrap();
+    p.qb64rust(&["fetch"]);
+    assert_ne!(modified(), old);
+    assert_eq!(lock(&p), text);
+}
+
+/// The one checkout in a project's cache.
+fn checkout(p: &Project) -> PathBuf {
+    std::fs::read_dir(p.cache().join("checkouts"))
+        .unwrap()
+        .flat_map(|repo| std::fs::read_dir(repo.unwrap().path()).unwrap())
+        .map(|c| c.unwrap().path())
+        .next()
+        .unwrap()
 }
 
 /// Spec `compiler/dependencies`, "No git": a path with no `git` on it.

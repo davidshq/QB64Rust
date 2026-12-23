@@ -1679,6 +1679,25 @@ fn settings_file_changes_the_program() {
     c.shutdown().unwrap();
 }
 
+/// "Dependencies fetched": `qb64rust.lock` changed on disk makes the server read the settings again, with no edit. The
+/// settings file is changed without a notice of its own, so only the lock file's notice can show it.
+#[test]
+fn the_lock_file_makes_the_settings_read_again() {
+    let dir = temp();
+    write(dir.path(), "qb64rust.toml", "[project]\nmain = \"game.bas\"\n");
+    write(dir.path(), "game.bas", "'$INCLUDE: 'lib.bm'\n");
+    write(dir.path(), "editor.bas", "'$INCLUDE: 'lib.bm'\n");
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let lib = uri(dir.path(), "lib.bm");
+    c.open(&lib, "SUB s\nEND SUB\n");
+    assert_eq!(c.program(&lib), owned_by(&uri(dir.path(), "game.bas"), "settings"));
+    write(dir.path(), "qb64rust.toml", "[project]\nmain = \"editor.bas\"\n");
+    let change = json!({ "changes": [{ "uri": uri(dir.path(), "qb64rust.lock"), "type": 1 }] });
+    c.notify("workspace/didChangeWatchedFiles", change);
+    assert_eq!(c.program(&lib), owned_by(&uri(dir.path(), "editor.bas"), "settings"));
+    c.shutdown().unwrap();
+}
+
 /// "Main is included by another program": the file `main` names is its own program.
 #[test]
 fn settings_main_is_its_own_program() {

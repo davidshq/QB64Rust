@@ -553,10 +553,14 @@ checked with every fix off. An error in `qb64rust.toml` SHALL be published on th
 - **THEN** a check publishes an error on line 1 of `p.bas` naming `qb64rust.toml`
 
 ### Requirement: Settings file changed
-When a `qb64rust.toml` is created, changed or deleted on disk, the server SHALL drop its check results and semantic
-index for the open documents and check them again as after an edit. The client SHALL report the changes of the
-files named `qb64rust.toml` in the workspace's folders only: a change to one above them, which the compiler also
-finds, is seen at the next edit of the program or when it is opened again.
+When a `qb64rust.toml` or a `qb64rust.lock` is created, changed or deleted on disk, the server SHALL drop its check
+results and semantic index for the open documents and check them again as after an edit. The client SHALL report the
+changes of the files with these names in the workspace's folders only: a change to one above them, which the
+compiler also finds, is seen at the next edit of the program or when it is opened again.
+
+#### Scenario: Dependencies fetched
+- **WHEN** a check shows that a dependency is not fetched, and `qb64rust fetch` then runs in a terminal
+- **THEN** the error is no longer published, with no edit of the program
 
 #### Scenario: The fixes turned off
 - **WHEN** the check above shows the error of `whole-array-value`, and `all = true` becomes `all = false` on disk

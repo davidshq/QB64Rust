@@ -285,10 +285,17 @@ pub fn find_dependency<'a>(deps: &'a [Dependency], name: &str) -> Option<&'a Dep
     deps.iter().find(|d| d.name.eq_ignore_ascii_case(name))
 }
 
-/// The dependency whose folder holds the folder `dir` (canonical), if any.
-pub fn dependency_holding<'a>(deps: &'a [Dependency], dir: &Path) -> Option<&'a Dependency> {
-    deps.iter()
-        .find(|d| d.folder.as_ref().is_ok_and(|f| dir.starts_with(f)))
+/// The dependency the folder `dir` (canonical) belongs to, if any. The innermost folder that holds it decides, of the
+/// dependencies' and the project's (`project`, its settings file's): a library's own example, a project in
+/// `examples/demo` with the dependency `path = "../.."`, keeps its files, and so does a dependency inside another.
+pub fn dependency_holding<'a>(deps: &'a [Dependency], project: Option<&Path>, dir: &Path) -> Option<&'a Dependency> {
+    let depth = |folder: &Path| dir.starts_with(folder).then(|| folder.components().count());
+    let (at, dep) = deps
+        .iter()
+        .filter_map(|d| Some((depth(d.folder.as_ref().ok()?)?, d)))
+        .max_by_key(|(at, _)| *at)?;
+    let project = project.and_then(canonical).and_then(|p| depth(&p));
+    project.is_none_or(|p| p < at).then_some(dep)
 }
 
 /// Why each dependency of `deps` that cannot be used cannot ([`Loader::unfetched`]).
@@ -819,6 +826,36 @@ mod tests {
         assert_eq!(places[0], Err("not fetched".into()));
         // A name whose first part is no dependency's has the old places only.
         assert_eq!(include_places(b"other/x.bi", None, &deps, root).len(), 1);
+    }
+
+    /// The innermost folder decides whose a file is: a project inside its own dependency, a dependency inside another
+    /// and inside the project, and a dependency that is the project's own folder.
+    #[test]
+    fn the_innermost_folder_holds_a_file() {
+        let top = std::env::temp_dir().join(format!("qb64rust-holding-{}", std::process::id()));
+        for sub in ["lib/examples/demo/src", "lib/vendor/inner", "lib/src"] {
+            std::fs::create_dir_all(top.join(sub)).unwrap();
+        }
+        let at = |sub: &str| canonical(&top.join(sub)).unwrap();
+        let dep = |name: &str, sub: &str| Dependency {
+            name: name.into(),
+            folder: Ok(at(sub)),
+            encoding: None,
+            extensions: qb64rust_base::extensions::Extensions::OFF,
+        };
+        let deps = [dep("lib", "lib"), dep("inner", "lib/vendor/inner")];
+        let holds = |project: &str, dir: &str| {
+            dependency_holding(&deps, Some(&top.join(project)), &at(dir)).map(|d| d.name.clone())
+        };
+        let demo = "lib/examples/demo";
+        assert_eq!(holds(demo, demo), None);
+        assert_eq!(holds(demo, "lib/examples/demo/src"), None);
+        assert_eq!(holds(demo, "lib/src").as_deref(), Some("lib"));
+        assert_eq!(holds(demo, "lib/vendor/inner").as_deref(), Some("inner"));
+        assert_eq!(holds("lib", "lib/src"), None);
+        assert_eq!(holds("lib", "lib/vendor/inner").as_deref(), Some("inner"));
+        assert_eq!(dependency_holding(&deps, None, &top), None);
+        std::fs::remove_dir_all(&top).unwrap();
     }
 
     /// A name with a drive is never added to the including file's folder.

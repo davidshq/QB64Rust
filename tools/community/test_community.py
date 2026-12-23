@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -226,6 +227,13 @@ class FetchTests(Base):
         hard = c.Git(self.root / ".no-hooks", allow_file=False)
         with self.assertRaises(c.ToolError):
             c.fetch_repo(hard, c.Repo("f", str(r), pin), self.root)
+
+    def test_an_inherited_repository_is_not_used(self):
+        """GIT_DIR, which git sets in a hook, does not reach a command."""
+        with mock.patch.dict(os.environ, {"GIT_DIR": "x", "GIT_CONFIG_COUNT": "0"}):
+            env = c.Git(self.root / ".no-hooks").env
+        self.assertNotIn("GIT_DIR", env)
+        self.assertIn("GIT_CONFIG_COUNT", env)
 
     def test_an_old_git_is_refused(self):
         """An old git is refused."""

@@ -214,6 +214,27 @@ def require_git(text: str | None = None) -> None:
         )
 
 
+# The variables that tie git to one repository, which git sets while it runs a hook: with them, a command for a
+# clone would change that repository instead. The same list as REPOSITORY_VARIABLES of
+# crates/driver/src/dependencies.rs, which says what it leaves out.
+REPOSITORY_VARIABLES = (
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_CONFIG",
+    "GIT_DIR",
+    "GIT_GRAFT_FILE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_NAMESPACE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_PREFIX",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+    "GIT_WORK_TREE",
+)
+
+
 class Git:
     """Every git command of the fetch: symlinks, `file` remotes, malformed objects, hooks, LFS and prompts all
     closed (design D8). `allow_file` is for the tests, whose remotes are local folders."""
@@ -231,6 +252,8 @@ class Git:
             "-c", "advice.detachedHead=false",
         ]  # fmt: skip
         self.env = dict(os.environ, GIT_LFS_SKIP_SMUDGE="1", GIT_TERMINAL_PROMPT="0")
+        for name in REPOSITORY_VARIABLES:
+            self.env.pop(name, None)
 
     def command(self, *args: str, cwd: Path | None = None) -> list[str]:
         """The full git command line, run in `cwd` when given."""

@@ -53,12 +53,23 @@ tables is, and the program SHALL NOT be built. The message SHALL say what the en
 ### Requirement: The lock file
 `qb64rust fetch` SHALL write `qb64rust.lock` beside `qb64rust.toml`. For each git dependency it SHALL record the
 name, the URL, the pin as written and the full commit. No other command SHALL write the file. A path dependency
-SHALL have no entry. A lock file whose `commit` is not 40 hex digits SHALL be refused.
+SHALL have no entry. A lock file whose `commit` is not a full commit, 40 hex digits (64 in a SHA-256
+repository), SHALL be refused.
 
 #### Scenario: A commit that is not a full commit
 - **WHEN** a hand-edited lock file holds `commit = "32f2b70"` or `commit = "../x"`
 - **THEN** a build that uses the dependency, and `qb64rust fetch`, fail with an error that names the lock file and
-  says `commit` is 40 hex digits
+  says `commit` is 40 or 64 hex digits
+
+#### Scenario: A damaged lock file
+- **WHEN** the lock file is not in its form, as when it holds a merge's conflict markers
+- **THEN** `qb64rust fetch` and `qb64rust fetch --update <name>` leave it as it is and fail with an error that says
+  to repair it or to run `qb64rust fetch --update`, which resolves every pin again and writes it anew
+
+#### Scenario: A lock file of a newer version
+- **WHEN** the lock file holds `version = 2`
+- **THEN** every command that reads it, `qb64rust fetch --update` too, fails with an error that says to use a newer
+  qb64rust, and leaves it as it is
 
 #### Scenario: Written by fetch
 - **WHEN** `qb64rust fetch` runs in a project with a git dependency pinned by `tag = "v1.5.0"`
@@ -100,6 +111,11 @@ commit for each entry whose URL and pin are unchanged.
   and `qb64rust fetch --update` runs
 - **THEN** the lock file records `D`, and `D` is checked out
 
+#### Scenario: Another default branch
+- **WHEN** a dependency has no pin, its repository's default branch was renamed or another one was chosen, and
+  `qb64rust fetch --update` runs
+- **THEN** the lock file records the commit of the branch that is the default now
+
 #### Scenario: An unknown name
 - **WHEN** `qb64rust fetch --update nosuch` runs and no dependency has that name
 - **THEN** the command fails with an error that names `nosuch` and lists the project's dependencies
@@ -108,7 +124,17 @@ commit for each entry whose URL and pin are unchanged.
 The fetch SHALL run the system's `git`, version 2.45.1 or newer, and stop with an error that names the version
 needed when it is older or missing. It SHALL NOT run a repository's hooks, check out symlinks, follow submodules,
 fetch LFS files or prompt for a password. A checkout SHALL hold the commit's bytes whatever the user's git settings
-say about line endings (`core.autocrlf`).
+(`core.autocrlf`) and the repository's `.gitattributes` say about line endings. It SHALL change no repository but
+those in the cache.
+
+#### Scenario: Run from a git hook
+- **WHEN** a git hook of the user's repository, where git sets `GIT_DIR`, runs `qb64rust fetch`
+- **THEN** the dependencies are fetched into the cache, and the user's repository is unchanged
+
+#### Scenario: A repository with line ending attributes
+- **WHEN** a dependency's `.gitattributes` holds `* text=auto` or `*.bi text eol=crlf`, and its files are committed
+  with LF
+- **THEN** the checkout's files have LF on Windows too
 
 #### Scenario: No git
 - **WHEN** `qb64rust fetch` runs and no `git` is on the path
@@ -151,7 +177,13 @@ its folder.
 ### Requirement: A dependency's own settings
 A file in a dependency's folder SHALL get the `[project]` `encoding` and the `[extensions]` of a `qb64rust.toml`
 at the top of that folder, or the defaults of the edition `qb64pe` when there is none. It SHALL NOT get the
-depending project's. What a program's strings hold SHALL stay the main file's choice.
+depending project's. What a program's strings hold SHALL stay the main file's choice. Where the folders of the
+project and of dependencies lie in one another, a file SHALL belong to the innermost that holds it.
+
+#### Scenario: A library's own example
+- **WHEN** a project in a library's folder `examples/demo` has the edition `next` and the dependency
+  `path = "../.."`
+- **THEN** the project's files are read with the edition `next`, and the library's with the library's own settings
 
 #### Scenario: A module library with its own settings
 - **WHEN** a dependency's folder holds `qb64rust.toml` with `[project] edition = "next"` and `words.bas`, which

@@ -62,6 +62,9 @@ pub const DECLARED_ENCODING: &str = "qb64rust/declaredEncoding";
 /// The name of the file the fixes are set in (spec `compiler/fixes`), watched by the client.
 pub const SETTINGS_FILE: &str = "qb64rust.toml";
 
+/// The name of the file `qb64rust fetch` writes (spec `compiler/dependencies`), watched by the client too.
+pub const LOCK_FILE: &str = "qb64rust.lock";
+
 /// How long after a change a parse starts; a newer change in that time starts the wait again.
 pub const DEBOUNCE: Duration = Duration::from_millis(100);
 
@@ -771,7 +774,7 @@ impl Server {
                     }
                 }
             }
-            // A `qb64rust.toml` created, changed or deleted (spec "Settings file changed"; design D3 of `fixes-switch`):
+            // A `qb64rust.toml` or `qb64rust.lock` created, changed or deleted (spec "Settings file changed"; design D3 of `fixes-switch`):
             // every open program is parsed again as after an edit, which drops its check's diagnostics and marks its
             // index stale; the next check and index read the file again. The server keeps no copy of the settings.
             DidChangeWatchedFiles::METHOD => {
@@ -780,9 +783,10 @@ impl Server {
                     .get("changes")
                     .and_then(Value::as_array)
                     .is_some_and(|changes| {
-                        changes
-                            .iter()
-                            .any(|c| field(c, "uri").is_some_and(|u| u.rsplit('/').next() == Some(SETTINGS_FILE)))
+                        changes.iter().any(|c| {
+                            let name = field(c, "uri").and_then(|u| u.rsplit('/').next());
+                            matches!(name, Some(SETTINGS_FILE | LOCK_FILE))
+                        })
                     });
                 if settings {
                     self.warned = false;

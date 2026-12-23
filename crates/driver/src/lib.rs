@@ -187,14 +187,20 @@ impl FileLoader {
         self
     }
 
+    /// The dependency the folder `dir` belongs to, if any.
+    fn dependency_of(&self, dir: &Path) -> Option<&Dependency> {
+        if self.dependencies.is_empty() {
+            return None;
+        }
+        let dir = qb64rust_syntax::program::canonical(dir)?;
+        qb64rust_syntax::program::dependency_holding(&self.dependencies, self.project_folder.as_deref(), &dir)
+    }
+
     /// The project's encoding and extensions for a file in the folder `dir`; a dependency's own for a file in its
     /// folder (design D8 of `project-dependencies`).
     fn defaults_in(&self, dir: &Path) -> (Option<SourceEncoding>, Extensions) {
         let none = (None, Extensions::OFF);
-        if !self.dependencies.is_empty()
-            && let Some(dep) = qb64rust_syntax::program::canonical(dir)
-                .and_then(|d| qb64rust_syntax::program::dependency_holding(&self.dependencies, &d).cloned())
-        {
+        if let Some(dep) = self.dependency_of(dir) {
             return (dep.encoding, dep.extensions);
         }
         let Some(qb64rust_lsp::Defaults {
@@ -317,10 +323,7 @@ impl Loader for FileLoader {
     }
 
     fn is_dependency_file(&self, file: FileId) -> bool {
-        !self.dependencies.is_empty()
-            && (self.dirs.get(&file))
-                .and_then(|d| qb64rust_syntax::program::canonical(d))
-                .is_some_and(|d| qb64rust_syntax::program::dependency_holding(&self.dependencies, &d).is_some())
+        self.dirs.get(&file).is_some_and(|d| self.dependency_of(d).is_some())
     }
 
     fn main_encoding(&self, main: FileId) -> Option<SourceEncoding> {
