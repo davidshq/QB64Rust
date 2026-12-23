@@ -10,24 +10,17 @@ How an item is built and removed:
 
 - **Run libqb's unit tests on Linux as a `check` step** (user, 2026-12-23: "do prag recs"). They run only on
   Windows (`libqb-unit`). Run by hand in WSL, they showed at once a read before an array (D-114) that Windows had
-  passed. 29 of the tests built and ran there in about three minutes, with those of two copies of libqb. To do first:
+  passed. 33 of the tests built and ran there. To do first:
   - 33 checks fail there, with the libqb of before the cleanup of the globals too: `gfs_calls` 11, `input` 10,
     `files` 9 and `keyboard` 3. Whether the tests assume Windows or libqb is wrong on Linux is not known.
   - `libqb_core` does not compile there (its `random` clashes with the C library's), nor does `text_output` (it
     includes `io.h`). The window tests have not been tried.
 
-- **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 1.5 MB on Windows: the C++
-  library is 0.67 MB of it, the C library 0.43 MB, and libqb with the program 0.43 MB. In order:
-  1. Link with `--gc-sections` and compile libqb with `-ffunction-sections`, so that the linker drops what a
-     program does not reach. The first flag alone took that program from 1.51 MB to 1.06 MB, and it still ran. The
-     second is not measured. macOS's linker needs its own flag (`-dead_strip`). Check that nothing reached only
-     indirectly is dropped, and that stack traces and `--debug` builds still work. Every program's link changes,
-     so the next merge into `main` runs them all again. The merge has no macOS part: run `macos-suites.yml` once
-     when this is built, before the next release. It also checks the header lists of `libqb\Makefile` (`-MMD`,
-     2026-12-23), which macOS's GNU make 3.81 has not read yet.
-  2. Measure what is left, then decide whether to replace the C++ streams in libqb (`gfs.cpp`, `text-output.cpp`,
-     `logging.cpp`, `pe_symtab.cpp`). The C++ library's locale code, 312 KB, is the largest single piece, and
-     streams use it. `unicode.h` and `font.cpp` include `<locale>` too.
+- **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 0.82 MB on Windows: the
+  C++ library is 0.36 MB of it, libqb with the program 0.22 MB, and the C library 0.08 MB (link map, 2026-12-23).
+  Decide whether to replace the C++ streams in libqb (`gfs.cpp`, `text-output.cpp`, `logging.cpp`,
+  `pe_symtab.cpp`). The C++ library's locale code, 0.18 MB, is the largest single piece, and streams use it.
+  `unicode.h` and `font.cpp` include `<locale>` too.
 
 - **Convert a `$NOPREFIX` program** (user, 2026-12-21; moved up from `someday\tools.md`). QB64pe rejects
   `$NOPREFIX` ("To convert this program, open it in the IDE"), and so do we. 148 programs of the community

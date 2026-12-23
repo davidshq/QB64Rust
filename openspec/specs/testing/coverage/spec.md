@@ -208,7 +208,9 @@ names.
 run, runs them, and writes `tests\libqb\unit-coverage.md`. The summary SHALL have one row for each libqb file
 that a test program is written for, with the programs and the lines, branches and functions they run of it,
 and no row for another file. It SHALL hold no counts of the suites. The step SHALL not be part of `quick`,
-`full` or `merge`. It SHALL fail when a test fails, and never because of how much ran.
+`full` or `merge`. It SHALL fail when a test fails, and never because of how much ran. It SHALL also fail, naming
+the file, when a file with a row has no line counts at all, since the build then lost them. `qbx.cpp`, which is
+compiled from a copy outside libqb and never counted, is left out of that check.
 
 #### Scenario: A file with a test program
 - **WHEN** the step passes
@@ -218,6 +220,10 @@ and no row for another file. It SHALL hold no counts of the suites. The step SHA
 #### Scenario: Code the tests only pass through
 - **WHEN** every test program runs lines of `libqb.cpp` as it starts
 - **THEN** the summary has no row for `libqb.cpp`
+
+#### Scenario: The build loses a file's counts
+- **WHEN** every test passes, but no record has a line count for `libqb/src/files.cpp`
+- **THEN** the step fails and names that file
 
 #### Scenario: The loopback checks
 - **WHEN** the step runs on the host, where the network tests' loopback checks do not run

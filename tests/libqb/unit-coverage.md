@@ -5,23 +5,23 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `83fa0b3a + changes`; 50 test programs, 0 of them without counts.
+Commit `81eecd12 + changes`; 50 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
 |---|---|---|---|---|
-| `internal/c/libqb.cpp` | `libqb_core`, `libqb_end_window` | 2305 / 3066 (75.2%) | 871 / 1348 (64.6%) | 66 / 98 (67.3%) |
+| `internal/c/libqb.cpp` | `libqb_core`, `libqb_end_window` | 2304 / 3061 (75.3%) | 871 / 1346 (64.7%) | 66 / 98 (67.3%) |
 | `internal/c/libqb/src/buffer.cpp` | `buffer` | 51 / 55 (92.7%) | 11 / 12 (91.7%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/colors.cpp` | `colors` | 299 / 299 (100.0%) | 166 / 174 (95.4%) | 9 / 9 (100.0%) |
 | `internal/c/libqb/src/command.cpp` | `command` | 44 / 44 (100.0%) | 17 / 18 (94.4%) | 3 / 3 (100.0%) |
-| `internal/c/libqb/src/datetime.cpp` | `datetime` | 124 / 192 (64.6%) | 23 / 54 (42.6%) | 7 / 10 (70.0%) |
-| `internal/c/libqb/src/display.cpp` | `display` | 532 / 579 (91.9%) | 245 / 276 (88.8%) | 1 / 1 (100.0%) |
+| `internal/c/libqb/src/datetime.cpp` | `datetime` | 123 / 192 (64.1%) | 23 / 54 (42.6%) | 7 / 10 (70.0%) |
+| `internal/c/libqb/src/display.cpp` | `display` | 530 / 578 (91.7%) | 245 / 276 (88.8%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/draw.cpp` | `draw` | 499 / 499 (100.0%) | 247 / 260 (95.0%) | 5 / 5 (100.0%) |
-| `internal/c/libqb/src/drawing.cpp` | `drawing` | 1091 / 1160 (94.1%) | 503 / 564 (89.2%) | 40 / 40 (100.0%) |
+| `internal/c/libqb/src/drawing.cpp` | `drawing` | 1090 / 1156 (94.3%) | 502 / 562 (89.3%) | 40 / 40 (100.0%) |
 | `internal/c/libqb/src/error_handle.cpp` | `error_handle` | 139 / 345 (40.3%) | 153 / 286 (53.5%) | 9 / 22 (40.9%) |
 | `internal/c/libqb/src/file-fields.cpp` | `file_fields` | 214 / 274 (78.1%) | 76 / 108 (70.4%) | 7 / 7 (100.0%) |
 | `internal/c/libqb/src/file-get-put.cpp` | `file_get_put` | 335 / 433 (77.4%) | 137 / 180 (76.1%) | 4 / 4 (100.0%) |
-| `internal/c/libqb/src/files.cpp` | `files` | 1063 / 1361 (78.1%) | 611 / 836 (73.1%) | 29 / 30 (96.7%) |
+| `internal/c/libqb/src/files.cpp` | `files` | 1065 / 1363 (78.1%) | 612 / 838 (73.0%) | 29 / 30 (96.7%) |
 | `internal/c/libqb/src/fonts.cpp` | `fonts` | 589 / 604 (97.5%) | 328 / 348 (94.3%) | 11 / 11 (100.0%) |
 | `internal/c/libqb/src/gfs.cpp` | `gfs_calls` | 590 / 795 (74.2%) | 346 / 530 (65.3%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/graphics-get-put.cpp` | `graphics_get_put` | 534 / 534 (100.0%) | 324 / 334 (97.0%) | 2 / 2 (100.0%) |

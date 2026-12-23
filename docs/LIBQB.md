@@ -34,6 +34,10 @@ other programs' pass keys as they were. The flags are in `OWN_PARTS` in `crates\
 - The move and the flag are made in one change, so that the pass keys change once (user, 2026-12-12).
 - A changed header makes again every object that reads it. The compiler writes the list of files each object was
   made from beside it (`.d`), and `libqb\Makefile` reads the lists, so no header is named there by hand.
+- The linker leaves out each function and variable a program does not reach (`--gc-sections`, on macOS
+  `-dead_strip`). Code that is found only by its name or its section, and never called or pointed to, would be
+  left out without a message; libqb has none now. A coverage build (`--libqb-coverage`) keeps everything, since
+  the linker would leave out clang's coverage records too.
 - When a source is renamed and its object keeps its name (`x.c` to `x.cpp`), raise the number in the first line of
   `objects_stamp` and `wasm_objects_stamp` (`crates\driver\src\build.rs`). The old list names the old source, and
   `make` stops with "No rule to make target" until the folder under `libqb\build` is deleted. A new number gives

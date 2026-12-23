@@ -505,6 +505,21 @@ QBLIB := $(OBJ_C)/$(QBLIB_NAME).o
 $(OBJ_C)/%.o: CXXFLAGS += -MMD -MP
 $(OBJ_C)/%.o: CFLAGS += -MMD -MP
 
+# QB64Rust: the linker leaves out what the program does not reach. For that, each function and variable of
+# libqb's objects is in a section of its own; Apple's linker divides an object by its symbols without it.
+# Emscripten's linker leaves unreached code out by itself. A coverage build (--libqb-coverage) keeps everything:
+# the linker would leave out clang's records of what to count too. The linker's flag goes first, so that a
+# program's own -Wl,--no-gc-sections (ExtraLinkerFlags) wins over it.
+ifeq ($(filter y,$(WASM))$(filter -fcoverage-mapping,$(CXXFLAGS)),)
+ifeq ($(OS),osx)
+CXXLIBS += -Wl,-dead_strip
+else
+$(OBJ_C)/%.o: CXXFLAGS += -ffunction-sections -fdata-sections
+$(OBJ_C)/%.o: CFLAGS += -ffunction-sections -fdata-sections
+CXXLIBS := -Wl,--gc-sections $(CXXLIBS)
+endif
+endif
+
 # Only the lists of what this program links are read: its objects, and those in the folder of each archive.
 LINKED_OBJS := $(filter %.o,$(QBLIB) $(EXE_LIBS))
 LINKED_OBJS += $(filter $(addsuffix %.o,$(dir $(filter %.a,$(EXE_LIBS)))),$(CLEAN_LIST))

@@ -1440,13 +1440,13 @@ pub const WINDOWS_REPRO_FLAGS: &str = "-mno-incremental-linker-compatible";
 /// `qb64pe.exe` builds them without `-f:` settings), but [`MACOS_FP_FLAGS`] on macOS and [`WINDOWS_REPRO_FLAGS`] on
 /// Windows, with [`LIBQB_COVERAGE_FLAGS`] after them for a coverage build (`coverage`), and the toolchain, by the
 /// size and time of each of its executables. Change the first line when what libqb's objects are built with changes.
-/// Its number is 2 since each object has a `.d` file beside it (the `Makefile`): one built before has none, and a
-/// changed header would not make it again.
+/// Its number is 3 since each function and variable is in a section of its own (`-ffunction-sections` and
+/// `-fdata-sections` in the `Makefile`), which lets the linker leave out what a program does not reach.
 fn objects_stamp(toolchain: &Found, coverage: bool) -> String {
     let mut text = match toolchain.platform {
-        Platform::MacOs => format!("qb64rust libqb objects 2: {MACOS_FP_FLAGS}"),
-        Platform::Windows => format!("qb64rust libqb objects 2: {WINDOWS_REPRO_FLAGS}"),
-        _ => String::from("qb64rust libqb objects 2: no extra flags"),
+        Platform::MacOs => format!("qb64rust libqb objects 3: {MACOS_FP_FLAGS}"),
+        Platform::Windows => format!("qb64rust libqb objects 3: {WINDOWS_REPRO_FLAGS}"),
+        _ => String::from("qb64rust libqb objects 3: no extra flags"),
     };
     if coverage {
         text.push_str(&format!(" {LIBQB_COVERAGE_FLAGS}"));
@@ -2841,9 +2841,9 @@ mod tests {
         let windows = Found::in_folder(PathBuf::from("C:/tc"), Source::Option, Platform::Windows);
         let ordinary = objects_stamp(&windows, false);
         let coverage = objects_stamp(&windows, true);
-        assert!(ordinary.starts_with("qb64rust libqb objects 2: -mno-incremental-linker-compatible\n"));
+        assert!(ordinary.starts_with("qb64rust libqb objects 3: -mno-incremental-linker-compatible\n"));
         assert!(coverage.starts_with(&format!(
-            "qb64rust libqb objects 2: -mno-incremental-linker-compatible {LIBQB_COVERAGE_FLAGS}\n"
+            "qb64rust libqb objects 3: -mno-incremental-linker-compatible {LIBQB_COVERAGE_FLAGS}\n"
         )));
         assert_ne!(ordinary, coverage);
     }

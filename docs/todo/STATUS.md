@@ -54,7 +54,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   that run, so the next one tests them; `wasm-slice`'s cause is not known yet (task 6.1).
 - **The precompiled header on macOS** (archived OpenSpec change `qbx-precompiled-header`, task 4.1). The merge
   on GitHub built every program with Linux's g++ and the `--debug` builds of `cli`, but has no macOS part, so
-  macOS's clang has not built it yet.
+  macOS's clang has not built it yet. One run of `macos-suites.yml`, before the next release, tests it with two
+  more changes of `libqb\Makefile` (2026-12-23): the header lists (`-MMD`), which macOS's GNU make 3.81 has not
+  read yet, and the linker flag `-dead_strip`.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a33d8e464`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's `static` working variables are plain locals** (archived OpenSpec change `libqb-static-locals`,

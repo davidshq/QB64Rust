@@ -28,6 +28,10 @@ are released together under one version number.
   nothing in Documents. Such a program is now built in a folder inside libqb's `build` folder, and the finished
   files are moved beside it. `--keep-build` prints where that folder is. A library file of `DECLARE LIBRARY` still
   has to be in a folder without `$`, `&` or a letter outside the Windows code page.
+- **Programs are smaller**, since the linker leaves out the code a program does not reach. A console program with
+  one `PRINT` went from 1.50 MB to 0.82 MB on Windows, and from 0.51 MB to 0.25 MB on Linux. A small window
+  program went from 2.32 MB to 1.53 MB, and from 1.18 MB to 0.85 MB. On Windows and Linux,
+  `-f:ExtraLinkerFlags=-Wl,--no-gc-sections` keeps everything, should a library need it.
 - **The compiler builds from a folder whose path has a space**, such as `C:\Users\John Smith\qb64rust` or
   `C:\Tools\QB64Rust IDE\qb64rust`. In 0.9.0 every build failed there with a clang error naming the path's
   second half (`no such file or directory: 'IDE/qb64rust/libqb/internal/c'`).

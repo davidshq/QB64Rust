@@ -124,6 +124,23 @@ class SummaryTest(unittest.TestCase):
         self.assertIn("loopback checks ran.", failed)
         self.assertIn("A test failed, so the counts may be partial.", failed)
 
+    def test_a_tested_file_without_line_counts(self):
+        """A tested file that no record counts is named, and so is one whose record has no lines; qbx.cpp, which
+        is never counted, is not."""
+        m = merged_of(
+            file_record("unit/print_using", PRINT_USING, [1, 2], [1]),
+            file_record("unit/files", "internal/c/libqb/src/files.cpp", [], []),
+        )
+        tested = {
+            PRINT_USING: ["print_using"],
+            "internal/c/libqb/src/files.cpp": ["files"],
+            "internal/c/libqb.cpp": ["libqb_core"],
+            "internal/c/qbx.cpp": ["qbx_calls"],
+        }
+        self.assertEqual(
+            rep.uncounted(m, tested), ["internal/c/libqb.cpp", "internal/c/libqb/src/files.cpp"]
+        )
+
     def test_ranges(self):
         """Line numbers become ranges."""
         self.assertEqual(rep.ranges([9, 3, 4, 5, 11, 12]), "3-5, 9, 11-12")
