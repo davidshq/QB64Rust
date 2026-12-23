@@ -8,31 +8,13 @@ How an item is built and removed:
 - A row holds only what is still to do. When part of it is built, that part leaves the row, and what is
   worth keeping goes into the permanent document it belongs to (user, 2026-12-18).
 
-- **Clean up libqb, now that it is this project's code (option C; user, 2026-12-09; `DECISIONS.md`).** The
-  rules for changing libqb and checking a move are in `docs\LIBQB.md`. The sweep takes what is worthwhile
-  (user, 2026-12-21). The sorting is Claude's, on the panel's pragmatic engineer's advice: every one of the 743
-  `goto` lines of libqb's own code sorted by function and by the direction of its jump (2026-12-21). The piece
-  left:
-  - **The globals that only one object uses** become `static` there, or are removed if nothing reads them: 244 of
-    libqb's own, counted with `nm` on 2026-12-21. 193 are in `libqb.cpp`, 13 in `files.cpp`, and the rest in
-    10 more files. A name that a header, `qbx.cpp`, the code generator or a unit test names was not counted.
-    Every program links this code, so do it just before a merge that runs every program anyway (the next merge
-    does, with `--force`). The 9 of `x86-emulator.cpp`, which has a flag of its own (`DEP_CALL_ABSOLUTE`), go on
-    their own.
-
-  When these are done, this item leaves `TODO.md`.
-
-  **Left as they are** until a bug or a feature changes them, since a rewrite would gain nothing a reader needs:
-  - 393 `goto` lines that only jump forward to leave their function or skip a step: `error`, `done`, `fail` and
-    the like. They are all of `screen.cpp` (99), `shell.cpp` (60) and `keyboard.cpp` (32), most of
-    `text-output.cpp` (52), and the rest spread over 15 files.
-  - 128 lines in three large functions that only jump forward: `sub__maptriangle` (48), `display` (44) and
-    `sub__putimage` (36).
-  - 34 lines in the string heap's core and the threads: `qbs_set` (10), `qbs_copy_cmem` (7), `MAIN_LOOP` (7),
-    `sub_chain` (7, which no unit test can run), `events` (2) and `TIMERTHREAD` (1). A slip there breaks every
-    program.
-  - The globals that generated programs share with libqb, and the four buffers shared between threads without a
-    lock (`someday\runtime-and-platforms.md`, "libqb's data races").
+- **Run libqb's unit tests on Linux as a `check` step** (user, 2026-12-23: "do prag recs"). They run only on
+  Windows (`libqb-unit`). Run by hand in WSL, they showed at once a read before an array (D-114) that Windows had
+  passed. 29 of the tests built and ran there in about three minutes, with those of two copies of libqb. To do first:
+  - 33 checks fail there, with the libqb of before the cleanup of the globals too: `gfs_calls` 11, `input` 10,
+    `files` 9 and `keyboard` 3. Whether the tests assume Windows or libqb is wrong on Linux is not known.
+  - `libqb_core` does not compile there (its `random` clashes with the C library's), nor does `text_output` (it
+    includes `io.h`). The window tests have not been tried.
 
 - **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 1.5 MB on Windows: the C++
   library is 0.67 MB of it, the C library 0.43 MB, and libqb with the program 0.43 MB. In order:

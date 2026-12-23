@@ -68,9 +68,9 @@ qbs *qbs_str(uint8_t value) {
     return tqbs;
 }
 
-uint8_t func_str_fmt[7];
-uint8_t qbs_str_buffer[32];
-uint8_t qbs_str_buffer2[32];
+static uint8_t func_str_fmt[7];
+static uint8_t qbs_str_buffer[32];
+static uint8_t qbs_str_buffer2[32];
 
 // An infinity or a NaN: " INF", "-INF", " NAN" or "-NAN". sprintf's text for these is shorter than a
 // number's, and the code below would read past it into what an earlier number left in the buffer, so

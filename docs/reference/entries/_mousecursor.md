@@ -16,7 +16,7 @@ From the built-in table (`tools\builtins\builtins.json`).
 ## Behavior
 
 Without the hot spot, the image's top left corner is the hot spot.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:131-143 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:129-141 -->
 
 A handle that is no image, 0 included, puts back the system's arrow cursor. A text image, or a hot spot outside
 the image, is refused, and the cursor stays as it was.
@@ -26,7 +26,7 @@ The cursor is outside the screen's state, so the tests run it but do not compare
 <!-- src: language/mouse "Mouse built-ins that no test runs"; tests\corpus\screen\w01_window_builtins -->
 
 In a `$CONSOLE:ONLY` program it does nothing.
-<!-- src: verification\v92_a3_mouse_words; read: libqb\internal\c\libqb\src\mouse.cpp:131-143 -->
+<!-- src: verification\v92_a3_mouse_words; read: libqb\internal\c\libqb\src\mouse.cpp:129-141 -->
 
 ## Errors
 

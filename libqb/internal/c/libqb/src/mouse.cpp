@@ -27,10 +27,8 @@ extern float environment_2d__screen_y_scale;
 extern int32_t x_monitor;
 extern int32_t y_monitor;
 
-int32_t x_offset = 0;
-int32_t y_offset = 0;
-int32_t x_limit = 0;
-int32_t y_limit = 0;
+static int32_t x_offset = 0;
+static int32_t y_offset = 0;
 
 // Mouse event produced by the GUI/GLFW callbacks and consumed by _MOUSEINPUT.
 // x/y are raw window pixel coordinates.

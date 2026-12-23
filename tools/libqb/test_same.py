@@ -151,6 +151,12 @@ class Same(unittest.TestCase):
         )
         self.assertEqual(self.run_same(CLONE_TOOLCHAIN, "--flags-out"), (0, "same"))
 
+    def test_a_units_command_writes_no_file(self):
+        """The object and the list of its headers (`-MMD`) are left out of the command the tools run again."""
+        line = "g++ -O3 -MMD -MP internal/c/a.cpp -c -o build/a.o"
+        units = same.units_of(line, Path("tree"), Path("build"))
+        self.assertEqual(units, {"internal/c/a.cpp": ["g++", "-O3", "internal/c/a.cpp"]})
+
     def test_nothing_changed_is_same(self):
         """The tree as committed is the same."""
         self.assertEqual(self.run_same(), (0, "same"))

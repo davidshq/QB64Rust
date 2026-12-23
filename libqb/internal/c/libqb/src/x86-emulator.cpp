@@ -25,12 +25,12 @@ using uint32 = uint32_t;
 extern uint8 *defseg;
 extern uint16 call_absolute_offsets[256];
 
-uint8 *ip;
-uint8 *seg;    // default segment (DS unless overridden)
-uint8 *seg_bp; // the segment bp will be accessed from (SS unless overridden)
+static uint8 *ip;
+static uint8 *seg;    // default segment (DS unless overridden)
+static uint8 *seg_bp; // the segment bp will be accessed from (SS unless overridden)
 
-int32_t emu_a32;
-int32_t emu_b32; // size of data to read/write in bits is 32
+static int32_t emu_a32;
+static int32_t emu_b32; // size of data to read/write in bits is 32
 
 uint32 sib() {
     uint32 i; // sib byte
@@ -655,12 +655,12 @@ uint32 *rm32() {
     return nullptr;
 }
 
-uint8 *seg_es_ptr;
-uint8 *seg_cs_ptr;
-uint8 *seg_ss_ptr;
-uint8 *seg_ds_ptr;
-uint8 *seg_fs_ptr;
-uint8 *seg_gs_ptr;
+static uint8 *seg_es_ptr;
+static uint8 *seg_cs_ptr;
+static uint8 *seg_ss_ptr;
+static uint8 *seg_ds_ptr;
+static uint8 *seg_fs_ptr;
+static uint8 *seg_gs_ptr;
 
 #define seg_es 0
 #define seg_cs 1

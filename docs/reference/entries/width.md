@@ -26,7 +26,7 @@ What `WIDTH columns, rows` changes depends on the screen:
 
 - In `SCREEN 0` the screen takes that many columns and rows, and the font follows the rows: 8 by 16 pixels up to 42
   rows, 8 by 14 for 43 to 49, and 8 by 8 from 50. Up to 40 columns the font is twice as wide.
-  <!-- src: verification\v82_s8_width_modes; verification\v82_q2_locate_modes; read: libqb\internal\c\libqb\src\screen.cpp:1138-1172 -->
+  <!-- src: verification\v82_s8_width_modes; verification\v82_q2_locate_modes; read: libqb\internal\c\libqb\src\screen.cpp:1137-1171 -->
 - In modes 1 to 13 the size in pixels stays, and the font changes to one that gives those columns and rows:
   `WIDTH 80, 60` in `SCREEN 12` takes the 8 by 8 font. When no font fits, `WIDTH 40, 30` in `SCREEN 12` raises error
   5, and some others go back to `SCREEN 0` with that many columns and rows: `WIDTH 80, 43` or
@@ -38,7 +38,7 @@ What `WIDTH columns, rows` changes depends on the screen:
 
 An argument left out keeps the screen's columns or rows: `WIDTH , 50` keeps the columns. `WIDTH` on a console, the
 destination `_CONSOLE` on Windows, resizes its window, and its third and fourth arguments set the size of its buffer.
-<!-- src: verification\v82_s8_width_modes; read: libqb\internal\c\libqb\src\screen.cpp:1138-1202 -->
+<!-- src: verification\v82_s8_width_modes; read: libqb\internal\c\libqb\src\screen.cpp:1137-1201 -->
 
 ## Errors
 
@@ -47,7 +47,7 @@ destination `_CONSOLE` on Windows, resizes its window, and its third and fourth 
   <!-- src: verification\v82_s8_width_modes -->
 - `WIDTH #n, columns` raises error 5 for every file number and width, also for a file number that is not open.
   The file's lines are not wrapped. QB64pe's `qbsub_width` has no code for this form.
-  <!-- src: verification\v91_a1_width_file; read: libqb\internal\c\libqb\src\screen.cpp:1868-1882 -->
+  <!-- src: verification\v91_a1_width_file; read: libqb\internal\c\libqb\src\screen.cpp:1867-1881 -->
 - A form QB64pe rejects is a compile error, for example:
   - `WIDTH 80, 50, 1, 2, 3`: "this `WIDTH` statement matches none of its forms".
   - `WIDTH t`: "argument 1 of `WIDTH` needs a number".
@@ -70,7 +70,7 @@ an item that would pass it. QB64Rust raises error 5, as QB64pe (`DIVERGENCES-QB4
 On Linux, `WIDTH` does not resize the terminal. In a `$CONSOLE:ONLY` program, `WIDTH 100, 40` makes a new text
 screen of 100 by 40 the destination instead, and that screen is never shown. So what the program prints next is
 not seen until `_DEST _CONSOLE`. On Windows it resizes the console window. QB64pe's Linux build does the same.
-<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb\src\screen.cpp:1175-1205 -->
+<!-- src: verification\v82_a1_windows_words_console; read: libqb\internal\c\libqb\src\screen.cpp:1174-1204 -->
 
 ## Availability
 

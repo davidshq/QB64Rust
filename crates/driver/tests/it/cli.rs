@@ -406,7 +406,11 @@ fn a_build_writes_nothing_among_the_sources() {
             assert_eq!(after[i] != before[i], reads, "{name}, after a change of {changed}");
             made += usize::from(reads);
         }
-        assert!(made < objects.len() / 2, "{changed}: {made} of {} made again", objects.len());
+        assert!(
+            made < objects.len() / 2,
+            "{changed}: {made} of {} made again",
+            objects.len()
+        );
     }
 }
 

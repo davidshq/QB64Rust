@@ -57,8 +57,6 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   macOS's clang has not built it yet.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a33d8e464`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **The cleanup of libqb is a sweep of what is worthwhile** (user, 2026-12-21). `TODO.md`, "Clean up libqb",
-  lists the pieces in order; its rules are in `docs\LIBQB.md`.
 - **libqb's `static` working variables are plain locals** (archived OpenSpec change `libqb-static-locals`,
   and `DECISIONS.md` 2026-12-19 for the files that had no unit tests). The `check` step `libqb-uninitialized`
   keeps libqb free of reads before a set. The whole-suite run of both, with the loopback network tests, is the

@@ -86,7 +86,7 @@ int32 generic_put(int32 i, int32 offset, uint8 *cp, int32 bytes) {
     return 0;
 }
 
-int32 generic_get_bytes_read;
+static int32 generic_get_bytes_read;
 
 int32 generic_get(int32 i, int32 offset, uint8 *cp, int32 bytes) {
     // note: generic_put & generic_get have been made largely redundant by gfs_read & gfs_write
@@ -618,17 +618,17 @@ void sub_file_print(int32 i, qbs *str, int32 extraspace, int32 tab, int32 newlin
 }
 
 // number limits
-const char *range_int64_max[] = {"9223372036854775807"};     // 19 digits
-const char *range_int64_neg_max[] = {"9223372036854775808"}; // 19 digits
-const char *range_uint64_max[] = {"18446744073709551615"};   // 20 digits
-const char *range_float_max[] = {"17976931348623157"};       // 17 digits
+static const char *range_int64_max[] = {"9223372036854775807"};     // 19 digits
+static const char *range_int64_neg_max[] = {"9223372036854775808"}; // 19 digits
+static const char *range_uint64_max[] = {"18446744073709551615"};   // 20 digits
+static const char *range_float_max[] = {"17976931348623157"};       // 17 digits
 
 // universal number representation
-uint16 n_digits;
-uint8 n_digit[256];
-int64 n_exp; // if 0, there is one digit in front of the decimal place
-uint8 n_neg; // if 1, the number is negative
-uint8 n_hex; // if 1, the digits are in hexadecimal and n_exp should be ignored
+static uint16 n_digits;
+static uint8 n_digit[256];
+static int64 n_exp; // if 0, there is one digit in front of the decimal place
+static uint8 n_neg; // if 1, the number is negative
+static uint8 n_hex; // if 1, the digits are in hexadecimal and n_exp should be ignored
              // if 2, the digits are in octal and n_exp should be ignored
              // if 3, the digits are in binary and n_exp should be ignored
              //(consider revising variable name n_hex)
@@ -637,6 +637,8 @@ int32 n_roundincrement() {
     int32 i;
     if (n_digits == 0)
         return 0;
+    if (n_exp < -1)
+        return 0; // 0.0...: the first digit after the decimal point is a zero that n_digit does not hold
     if (n_digits > (n_exp + 1)) { // numbers exist after the decimal point
         i = n_digit[n_exp + 1] - 48;
         if (i >= 5)
@@ -645,7 +647,7 @@ int32 n_roundincrement() {
     return 0;
 }
 
-long double n_float_value;
+static long double n_float_value;
 
 int32 n_float() {
     // return value: Bit 0=successful
@@ -759,7 +761,7 @@ int32 n_float() {
     return 1;
 }
 
-int64 n_int64_value;
+static int64 n_int64_value;
 
 int32 n_int64() {
     // return value: Bit 0=successful
@@ -876,7 +878,7 @@ int32 n_int64() {
     return 1;
 }
 
-uint64 n_uint64_value;
+static uint64 n_uint64_value;
 
 int32 n_uint64() {
     // return value: Bit 0=successful

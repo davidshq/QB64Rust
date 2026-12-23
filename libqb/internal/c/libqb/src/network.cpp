@@ -54,8 +54,8 @@ extern qbs *FUNC__DECODEURL(qbs *_FUNC__DECODEURL_STRING__URL);
 extern qbs *FUNC__WHATISMYIP();
 
 #ifdef QB64_WINDOWS
-WSADATA wsaData;
-WORD sockVersion;
+static WSADATA wsaData;
+static WORD sockVersion;
 #endif
 
 void tcp_init() {

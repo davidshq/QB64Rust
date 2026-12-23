@@ -36,7 +36,6 @@ extern std::atomic<int32> screen_last_valid;
 extern uint8 *screen_last;
 extern uint32 screen_last_size;
 extern uint16_t codepage437_to_unicode16[];
-extern int32 conversion_required;
 extern uint32 *display_surface_offset;
 extern int32 displayorder_screen;
 extern int32 force_display_update;
@@ -136,7 +135,6 @@ void display() {
 
         z = 0; //?
 
-        conversion_required = 0;
         pixel = display_surface_offset; //<-will be made obsolete
 
         if (!display_page->compatible_mode) { // text

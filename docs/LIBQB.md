@@ -46,6 +46,21 @@ one call to the next that a program can reach. The `check` step `libqb-uninitial
 before setting it. `_SCREENCLICK` and `_SCREENPRINT` (`screen-capture.cpp`) and `CHAIN` (`qbx.cpp`) keep their
 old `static` working variables, since no unit test can run them.
 
+## Left as they are
+
+The cleanup of libqb took what was worthwhile (user, 2026-12-21) and ended on 2026-12-23. These stay as they are
+until a bug or a feature changes them, since a rewrite would gain nothing a reader needs:
+- 393 `goto` lines that only jump forward to leave their function or skip a step: `error`, `done`, `fail` and
+  the like. They are all of `screen.cpp` (99), `shell.cpp` (60) and `keyboard.cpp` (32), most of
+  `text-output.cpp` (52), and the rest spread over 15 files.
+- 128 lines in three large functions that only jump forward: `sub__maptriangle` (48), `display` (44) and
+  `sub__putimage` (36).
+- 34 lines in the string heap's core and the threads: `qbs_set` (10), `qbs_copy_cmem` (7), `MAIN_LOOP` (7),
+  `sub_chain` (7, which no unit test can run), `events` (2) and `TIMERTHREAD` (1). A slip there breaks every
+  program.
+- The globals that generated programs share with libqb, and the four buffers shared between threads without a
+  lock (`docs\todo\someday\runtime-and-platforms.md`, "libqb's data races").
+
 ## Checking a move
 
 - `tools\libqb\same.py` says whether a change is a pure move. Use `--linux` too for code under a platform's

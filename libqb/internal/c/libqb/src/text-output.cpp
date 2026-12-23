@@ -45,7 +45,6 @@ extern int32 lprint_buffered;
 extern int32 lprint_locked;
 
 extern qbs *singlespace;
-extern float qbg_x, qbg_y;
 extern int32 pages;
 extern int32 key_display_redraw; // the KEY line
 void key_update();
@@ -419,7 +418,7 @@ void lprint_makefit(qbs *text) {
 
 #ifdef QB64_WINDOWS
 // D-011: the columns the program has written to the console's output since its last line end.
-int32 qb64rust_console_column = 0;
+static int32 qb64rust_console_column = 0;
 
 // D-011: the console's column, from 1: the cursor's when the program's output is a console, else the count.
 static int32 qb64rust_console_pos() {
@@ -536,7 +535,7 @@ void qbs_lprint(qbs *str, int32 finish_on_new_line) {
 }
 
 int32 no_control_characters = 0;
-int32 no_control_characters2 = 0;
+static int32 no_control_characters2 = 0;
 
 void sub__controlchr(int32 onoff) {
     if (onoff == 2)

@@ -1003,7 +1003,7 @@ int32_t gfs_write(int32_t i, int64_t position, uint8_t *data, int64_t size) {
     return -1;
 }
 
-int64_t gfs_read_bytes_value;
+static int64_t gfs_read_bytes_value;
 
 int64_t gfs_read_bytes() {
     return gfs_read_bytes_value;

@@ -28,10 +28,6 @@ extern uint8 *cblend;
 extern uint8 *ablend;
 extern uint8 *ablend127;
 extern uint8 *ablend128;
-extern int32 qbg_text_only;
-extern int32 qbg_width;
-extern int32 qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2;
-extern uint8 *qbg_active_page_offset;
 extern int32 lineclip_draw;
 extern int32 lineclip_x1, lineclip_y1, lineclip_x2, lineclip_y2;
 extern int32 lineclip_skippixels;
@@ -899,6 +895,11 @@ uint32 getptcol_8bpp(const qbs *pt, int x, int y) {
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// The page PAINT with a tile paints.
+static int32 qbg_width;
+static int32 qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2;
+static uint8 *qbg_active_page_offset;
+
 void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *backgroundstr, int32 passed) {
     if (is_error_pending())
         return;
@@ -906,10 +907,6 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     int32 ix, iy, t, x2, y2;
     uint32 offset;
 
-    if (qbg_text_only) {
-        error(5);
-        return;
-    }
     if ((passed & 2) == 0) {
         error(5);
         return;
@@ -1452,9 +1449,3 @@ void sub_preset(float x, float y, uint32 col, int32 passed) {
     sub_pset(x, y, col, passed);
     return;
 }
-
-int32 img_printchr = 0;
-int32 img_printchr_i;
-int32 img_printchr_x;
-int32 img_printchr_y;
-char *img_printchr_offset;
