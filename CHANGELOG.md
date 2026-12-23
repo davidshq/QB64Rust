@@ -4,7 +4,7 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
-## Unreleased
+## 0.10.0
 
 - **`STATIC` takes a first value**, behind `DIMINIT`: `STATIC calls AS LONG = 0`. The value is a constant, stored
   once when the program starts and again by `CLEAR`. A whole number that does not fit the type is an error.
@@ -35,6 +35,14 @@ are released together under one version number.
 - **The compiler builds from a folder whose path has a space**, such as `C:\Users\John Smith\qb64rust` or
   `C:\Tools\QB64Rust IDE\qb64rust`. In 0.9.0 every build failed there with a clang error naming the path's
   second half (`no such file or directory: 'IDE/qb64rust/libqb/internal/c'`).
+- **Infinity and NaN print as `INF`, `-INF`, `NAN` and `-NAN`** on every system, also in `STR$`. Leftover bytes of
+  an earlier number could follow them, as in QB64pe.
+- **Faults that QB64pe has too are fixed**: `PAINT` could write past its memory in a maze with very many branches,
+  `PRINT USING` crashed on a `_FLOAT` of about 1E+770 or more, `DRAW` dropped commands after an `X` substring in a
+  string longer than 65,535 characters, and `_KEYDOWN` could report a key as held after a character such as `€`.
+- **On Linux, UTF-16 text cut off inside a character is invalid**, as on Windows, for `_UPRINTSTRING`,
+  `_UPRINTWIDTH` and `_UCHARPOS`.
+- **A refused `CONST` gives one error**, not a second one at each place its name is used.
 
 ## 0.9.0
 

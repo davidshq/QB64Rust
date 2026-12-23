@@ -100,5 +100,6 @@ branch pushed and are started with `gh workflow run`. Each push is asked of the 
   - `v82_k1_uprint_arguments`: the runner was right. The recorded Linux output was older than D-107, which gives an
     invalid UTF-8 sequence the width 0 on every platform; WSL gives 0 too (2026-12-23). The output is corrected.
   - `lprint_page` and `printimage_page`: `tools/sandbox/run.py` grants the printer first.
-  - `wasm-slice`: the cause is not known. `browser.mjs` now prints the call and the file of the error, which the
-    next run will show.
+  - `wasm-slice`: which file was locked is not known. The test runner cuts the message at 60 bytes, before the
+    call and the file, so `browser.mjs` now names them first. It also tries every file call again for 20 s,
+    where only reads were tried again, for 6 s (2026-12-23).

@@ -182,7 +182,7 @@ The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors af
 has one no longer compiles until it is written the other way.
 <!-- src: compiler/editions "Forms the next edition leaves out" -->
 
-The forms [only `next` allows](#forms-only-next-allows) joined it after release 0.9.0. Each was an error before, so
+The forms [only `next` allows](#forms-only-next-allows) joined it in release 0.10.0. Each was an error before, so
 no project changes.
 <!-- src: compiler/editions "Forms only the next edition allows" -->
 

@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-12-21, after the merge of release 0.9.0.
+Updated 2026-12-23, for the merge of release 0.10.0.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -13,7 +13,9 @@ refusing older forms and unused labels, `qb64rust --sanitize address`, fixes for
 while in use, the pass cache in `just merge`, and the merge on GitHub's runners. The GitHub release has its six
 files. No milestone is open.
 
-The branch `merge-github-fixes` fixes three steps that failed only in the first merge on GitHub's runners
+The branch `merge-github-fixes` brings release 0.10.0 (`CHANGELOG.md`): dependencies per project, first values
+for `STATIC`, types for `CONST`, smaller programs, builds in folders with spaces or symbols, fixes in libqb, and
+the end of the libqb cleanup. It also fixes the steps that failed only on GitHub's runners
 (`openspec\changes\merge-on-github\tasks.md` task 6.1).
 
 ## Waiting on the user
@@ -51,13 +53,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   The first full run there (2026-12-21) took 1 h 43 min against the local 3 h 10 min, and failed 7 steps on
   Windows and 1 on Linux that passed in the last local merge. Task 6.1 lists them. `tools`, `ruff` and `cli`
   are fixed on `merge-github-fixes`, as a second run there showed the same day. The fixes for the others came after
-  that run, so the next one tests them; `wasm-slice`'s cause is not known yet (task 6.1).
-- **The precompiled header on macOS** (archived OpenSpec change `qbx-precompiled-header`, task 4.1). The merge
-  on GitHub built every program with Linux's g++ and the `--debug` builds of `cli`, but has no macOS part, so
-  macOS's clang has not built it yet. One run of `macos-suites.yml`, before the next release, tests it with two
-  more changes of `libqb\Makefile` (2026-12-23): the header lists (`-MMD`), which macOS's GNU make 3.81 has not
-  read yet, and the linker flag `-dead_strip`.
-- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a33d8e464`
+  that run, so the next one tests them (task 6.1).
+- **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a5007adca`
   (`docs\todo\UPSTREAM-REVIEW.md`).
 - **libqb's `static` working variables are plain locals** (archived OpenSpec change `libqb-static-locals`,
   and `DECISIONS.md` 2026-12-19 for the files that had no unit tests). The `check` step `libqb-uninitialized`

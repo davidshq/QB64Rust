@@ -3,7 +3,7 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.10.0
 
 - **"Open the Reference Page of the Word at the Cursor"** names the word under the cursor right after an edit.
   It could give the page of the word that stood there before the edit.
