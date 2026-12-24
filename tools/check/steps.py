@@ -550,6 +550,23 @@ STEPS: tuple[Step, ...] = (
         external=("clone",),
         vm=True,
     ),
+    # qb64rust builds QB64pe itself, and the result translates QB64pe's source as the original does
+    # (tools/self_build/README.md).
+    Step(
+        "self-build",
+        FULL,
+        ("python", "tools/self_build/self_build.py"),
+        BUILT
+        + LIBQB
+        + (
+            "tools/self_build/self_build.py",
+            "tools/legacy_tests/compiler_copy.py",
+            "tools/legacy_tests/digest.py",
+        ),
+        needs=("build",),
+        external=("toolchain", "clone"),
+        vm=True,
+    ),
     # In the VM, the test binary built on the host runs there (check.py, `cli_binary`; design D9): it is not
     # `cargo test`, and outside it every path the binary holds is the host tree's, which is the copy's too (D5).
     # Without the format oracle's C++ comparison, which has a step of its own (`format-rewrites`).

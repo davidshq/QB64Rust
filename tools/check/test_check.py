@@ -1730,6 +1730,7 @@ class VmSteps(unittest.TestCase):
                 "upstream",
                 "verification",
                 "callsite",
+                "self-build",
                 "cli",
                 "qbasic",
                 "addprefix",

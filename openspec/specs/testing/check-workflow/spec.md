@@ -236,7 +236,7 @@ the stored results under the lists as they are now. A change of any other input 
 
 ### Requirement: A step has a place
 Each step SHALL run on the host or in the suites VM. A step that builds and runs programs (a list or whole suite of
-the runner, the call-site check, the coverage check, the CLI tests) SHALL be able to run in either. Every other
+the runner, the call-site check, the self-build check, the coverage check, the CLI tests) SHALL be able to run in either. Every other
 step SHALL run on the host. `--where host` or `--where vm` SHALL choose the place of every step that has a choice.
 
 #### Scenario: One step in the VM
