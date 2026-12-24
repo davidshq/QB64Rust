@@ -4,6 +4,12 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## Unreleased
+
+- **A number or string variable may be passed to a parameter that `VARPTR`, `VARSEG` or `SADD` names**, as old
+  QuickBASIC mouse routines need. What the SUB writes through the address reaches the variable. It was a compile
+  error, as in QB64pe. A fixed-length string variable still is one.
+
 ## 0.10.0
 
 - **`STATIC` takes a first value**, behind `DIMINIT`: `STATIC calls AS LONG = 0`. The value is a constant, stored

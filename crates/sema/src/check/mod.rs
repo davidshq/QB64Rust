@@ -782,8 +782,6 @@ struct CallArg {
     param: VarId,
     /// The variable or array the place is part of.
     root: VarId,
-    /// A plain variable that is not of a user type (not an element, not a member).
-    plain: bool,
     span: Span,
 }
 

@@ -22,16 +22,18 @@ How an item is built and removed:
   `run_legacy_tests.py` already runs its test case. Then check the converted programs and add the passes to
   `pass.list`.
 
-- **Build the programs that pass a variable to a `VARPTR` parameter** (user, 2026-12-21). An old QuickBASIC
-  mouse routine, `SUB MouseDRIVER (ax%, bx%, cx%, dx%)`, takes `VARPTR` of its parameters, and its callers pass
-  plain variables. QB64pe 4.7.0 fails there with "UNEXPECTED INTERNAL COMPILER ERROR" (measured on
-  `qb64-samples/consolidated/Kong/kong.bas`, line 734), and we copied that as a compile error (`DECISIONS.md`
-  2026-10-26; `verification\v61_px1`–`px8`; `conventional_args` in `crates\sema\src\check\proc.rs`). 19
-  programs of `qb64-samples` fail on it (Kong, Chopper, Pongg, LeapFrog, Sol, Mini-Golf, Animax, Abacus, Chess),
-  and the routine is defined in 15 files of `resources` and 6 of the Museum. Give such a variable a slot that
-  has an address, as a value passed there already gets. It differs from QB64pe: a `DIVERGENCES-QB64PE.md` row,
-  `v61_px*` judged by `diverged\` outputs, and the language reference page of `VARPTR`. Offer QB64pe a bug
-  report.
+- **Stop "Out of memory" in programs with strings and numbers in conventional memory** (user, 2026-12-23). A loop
+  of 40,000 rounds that calls a SUB with `SADD` of a local string, then a SUB with `VARPTR` of three local `DOUBLE`s,
+  ends in "Out of memory" with strings of 5, 9 or 40 characters, not of 1 or 300. QB64pe 4.7.0 does the same. So
+  does a loop that passes a `STRING * 9` variable whose `VARPTR` is taken to any SUB, 60,000 times. Cause: a freed
+  string's bytes come back only when `qbs_concat_cmem` packs the strings, and only another string's allocation
+  calls it. A number, a fixed-length string or a string's descriptor only compares `cmem_sp` with `qbs_cmem_sp` and
+  raises the error (`alloc_dblock` and `cmem_slot` in `crates\codegen-cpp\src\cmem.rs`; `qbs_create_cmem` and
+  `qbs_new_fixed_cmem` in `libqb\internal\c\libqb\src\qbs_cmem.cpp`). Pack the strings there first, and raise the
+  error only if that is not enough. Pack nowhere else, so that the addresses `SADD` gives in programs that work stay
+  as they are. Then accept a fixed-length string variable passed to a parameter whose address is taken: take its
+  error out of `conventional_args` (`crates\sema\src\check\proc.rs`), and `verification\v61_px8` gets a `diverged\`
+  output (D-124). It needs a D row of its own and an entry in `UPSTREAM.md`.
 
 - **A line `$EDITION:NEXT`, so that a single file can be a program of the edition `next`** (user, 2026-12-23).
   Today only `edition` in `qb64rust.toml` and `--edition next` choose it. A settings file covers every program in

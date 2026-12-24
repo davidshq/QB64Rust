@@ -1,0 +1,16 @@
+main 7: 7 
+shared 7: 7 
+implicit 7: 7 
+passed on 8: 8 
+local 7: 7 
+level 1 holds 1 then 7: 7 
+level 2 holds 2 then 7: 7 
+level 3 holds 3 then 7: 7 
+static 0, then 8: 0 
+static 0, then 8: 8 
+in a FUNCTION 7: 7 
+string Xbc: Xbc
+length 3 in the descriptor: 3 
+ABSOLUTE 1234: 1234 
+untouched 5: 5 
+exit=0

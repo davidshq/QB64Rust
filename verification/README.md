@@ -430,7 +430,8 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   `dblock` as for a variable, which for the element equals `VARPTR`'s only because the array's segment is 4096
   above `dblock`'s); `px1`–`px8` a plain variable passed there (main, shared, a SUB's, a string, through a
   parameter, implicit, a scalar parameter passed on, a fixed-length string): "UNEXPECTED INTERNAL COMPILER
-  ERROR", as is `px9`, `VARPTR` of a whole `TYPE` parameter; `c1`–`c9` `CALL ABSOLUTE` (a far return, a store through an
+  ERROR", as is `px9`, `VARPTR` of a whole `TYPE` parameter; `px10` what a SUB writes through the address
+  reaches the caller's variable, in QB64Rust only (D-124); `c1`–`c9` `CALL ABSOLUTE` (a far return, a store through an
   argument, a string's descriptor offset and a `SINGLE` slot, in a SUB with a literal, a `DOUBLE` and shared
   variables and `SADD` of a `STATIC` string as offset, `INT 33h` answered by libqb, the program's own `SUB
   ABSOLUTE` called only without `CALL`; `ABSOLUTE` without `CALL` "Syntax error", `CALL ABSOLUTE` without

@@ -20,6 +20,23 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-037, built by `m4-left-marked` (`crates\codegen-cpp\src\cmem.rs`, `alloc_dblock`).
 - **Sent:** not yet.
 
+## A variable passed to a parameter whose address is taken stops the compiler
+
+- **Wrong:** a plain variable passed to a parameter that `VARPTR`, `VARSEG`, `SADD` or `VARPTR$` names gives
+  "UNEXPECTED INTERNAL COMPILER ERROR!". The smallest program: `x% = 5: t x%`, with
+  `SUB t (p AS INTEGER)`, `PRINT VARPTR(p)`, `END SUB`. An element, `t a%(1)`, compiles. Old QuickBASIC mouse
+  routines are called this way. Measured in this repo: `verification\v61_px1`–`px8`, `px10`.
+- **Where:** `source/qb64pe.bas`, where the caller's variable is marked for conventional memory: lines 12127 and
+  12201 (a SUB's argument), 21731 and 21819 (a FUNCTION's). Each reads the variable's id with
+  `VAL(LEFT$(e$, INSTR(e$, sp3) - 1))`. A plain variable's `e$` is the id alone, with no `sp3`, so the length is
+  -1, `LEFT$` gives `""` and the id is 0. `cmemlist(0)` is then below the array's lower bound of 1. Read in the
+  code; QB64pe was not run with a changed line. The same lines are in QB64pe's `a5007adca` (2026-12-23), at
+  12457, 12531, 22745 and 22833.
+- **Fix:** `idnum = VAL(e$)` in the four places: `VAL` stops at the `sp3`, as `udtrefid = VAL(e$)` beside them
+  relies on. Not tried in QB64pe.
+- **Here:** `DIVERGENCES-QB64PE.md` D-124 (`crates\sema\src\check\proc.rs`, `conventional_args`).
+- **Sent:** not yet.
+
 ## `-y` writes a number in `_ARRAYCOPY` subscripts as its internal element
 
 - **Wrong:** formatting `_ARRAYCOPY g(1.5 TO 3.5) TO gd(0.5)` with `-y` (or the IDE's auto-format) writes
