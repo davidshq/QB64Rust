@@ -95,6 +95,28 @@ fn stand_in_project_encoding(main: &Path) -> Option<qb64rust_lsp::Defaults> {
             ..Default::default()
         },
         strings: has("strings = \"utf-8\"").then_some(qb64rust_base::StringEncoding::Utf8),
+        dependencies: text
+            .lines()
+            .filter_map(|l| stand_in_dependency(l, settings.parent().unwrap()))
+            .collect(),
+    })
+}
+
+/// A dependency of a line `<name> = { path = "<folder>" }` (its folder, relative to `folder`) or
+/// `<name> = { git = "<url>" }` (never fetched here), as the driver's `dependencies::resolve` gives it.
+fn stand_in_dependency(line: &str, folder: &Path) -> Option<qb64rust_syntax::Dependency> {
+    let (name, value) = line.split_once(" = { ")?;
+    let quoted = |key: &str| value.strip_prefix(key)?.split('"').nth(1).map(str::to_string);
+    let folder = match (quoted("path = "), quoted("git = ")) {
+        (Some(path), _) => qb64rust_syntax::program::canonical(&folder.join(path)).ok_or("missing".to_string()),
+        (None, Some(_)) => Err(format!("the dependency `{name}` is not fetched: run `qb64rust fetch`")),
+        (None, None) => return None,
+    };
+    Some(qb64rust_syntax::Dependency {
+        name: name.trim().to_string(),
+        folder,
+        encoding: None,
+        extensions: qb64rust_base::extensions::Extensions::OFF,
     })
 }
 
@@ -754,6 +776,38 @@ fn include_root_from_the_options() {
     c.shutdown().unwrap();
 }
 
+/// Spec `editor/language-server`, "Include from a dependency" and "A dependency not fetched" (OpenSpec change
+/// `project-dependencies`, task 5.1): the dependency's file is parsed with no error at the include, and one not
+/// fetched is the compiler's error, which says to run `qb64rust fetch`.
+#[test]
+fn include_from_a_dependency() {
+    let dir = temp();
+    std::fs::create_dir_all(dir.path().join("cache/tb/DS")).unwrap();
+    std::fs::write(dir.path().join("cache/tb/DS/HashTable.bi"), "x = (\n").unwrap();
+    std::fs::create_dir(dir.path().join("game")).unwrap();
+    std::fs::write(
+        dir.path().join("game/qb64rust.toml"),
+        "[dependencies]\ntoolbox64 = { path = \"../cache/tb\" }\nother = { git = \"https://example.invalid/o\" }\n",
+    )
+    .unwrap();
+    let (mut c, _) = Client::start(Path::new("not-used"), Value::Null);
+    let main = uri(&dir.path().join("game"), "main.bas");
+    c.open(&main, "'$INCLUDE:'toolbox64/DS/HashTable.bi'\n");
+    assert_eq!(c.diagnostics(&main).unwrap(), Vec::<Value>::new());
+    let lib = qb64rust_syntax::program::canonical(&dir.path().join("cache/tb/DS/HashTable.bi")).unwrap();
+    assert_eq!(
+        c.diagnostics(&from_path(&lib)).unwrap().len(),
+        1,
+        "the dependency's file is parsed"
+    );
+    c.change(&main, 2, "'$INCLUDE:'other/a.bi'\n");
+    let d = c.diagnostics(&main).unwrap();
+    assert_eq!(d.len(), 1, "{d:?}");
+    let message = d[0]["message"].as_str().unwrap();
+    assert!(message.contains("run `qb64rust fetch`"), "{message}");
+    c.shutdown().unwrap();
+}
+
 #[test]
 fn cp437_bytes_and_columns() {
     let dir = temp();
@@ -824,6 +878,59 @@ fn a_utf8_file_open_as_cp437() {
     let utf8 = c.diagnostics(&u).unwrap();
     assert_eq!(utf8.len(), 1, "{utf8:?}");
     assert_eq!(utf8[0], cp437[1], "the other diagnostics are the same");
+    c.shutdown().unwrap();
+}
+
+/// Spec `editor/language-server`, "Declared encoding of a file": each way a file is declared, for files that are not
+/// open, one of them an include file of a program with UTF-8 strings; and for files that are not there yet.
+#[test]
+fn the_declared_encoding_of_a_closed_file() {
+    let dir = temp();
+    let write = |name: &str, text: &str| {
+        let path = dir.path().join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write("plain.bas", "PRINT 1\n");
+    write("line.bas", "'$ENCODING:UTF8\nPRINT 1\n");
+    write("project/qb64rust.toml", "[project]\nencoding = \"utf-8\"\n");
+    write("project/main.bas", "PRINT 1\n");
+    write("project/old.bas", "'$ENCODING:CP437\nPRINT 1\n");
+    write("strings/main.bas", "$STRINGS:UTF8\nGreet\n'$INCLUDE:'greet.bm'\n");
+    write("strings/greet.bm", "SUB Greet\nEND SUB\n");
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let mut ask = |name: &str| {
+        let uri = uri(dir.path(), name);
+        c.request("qb64rust/declaredEncoding", json!({ "uri": uri }))
+            .response_result
+            .unwrap()
+    };
+    assert_eq!(ask("plain.bas"), json!({ "encoding": "cp437", "by": null }));
+    assert_eq!(ask("line.bas"), json!({ "encoding": "utf8", "by": "line" }));
+    assert_eq!(ask("project/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(ask("project/old.bas"), json!({ "encoding": "cp437", "by": "line" }));
+    assert_eq!(ask("strings/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(ask("strings/greet.bm"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(ask("new.bas"), json!({ "encoding": "cp437", "by": null }));
+    assert_eq!(ask("project/new.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    let answer = c.request("qb64rust/declaredEncoding", json!({ "uri": "untitled:1" }));
+    assert_eq!(answer.response_result.unwrap(), Value::Null);
+    c.shutdown().unwrap();
+}
+
+/// An open file is answered from its text, not from the disk.
+#[test]
+fn the_declared_encoding_of_an_open_file() {
+    let dir = temp();
+    std::fs::write(dir.path().join("p.bas"), "PRINT 1\n").unwrap();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "'$ENCODING:UTF8\nPRINT 1\n");
+    let answer = c
+        .request("qb64rust/declaredEncoding", json!({ "uri": u }))
+        .response_result
+        .unwrap();
+    assert_eq!(answer, json!({ "encoding": "utf8", "by": "line" }));
     c.shutdown().unwrap();
 }
 
@@ -1020,6 +1127,13 @@ fn help_page_of_the_word_at_the_cursor() {
     );
     assert_eq!(page(&mut c, 0, 0), Value::Null, "a variable");
     assert_eq!(page(&mut c, 2, 3), Value::Null, "in a comment");
+    // Asked at once after an edit, before the parse that follows it: the word there now.
+    c.change(&u, 2, "x$ = LEFT$(\"ab\", 1)\r\nCLS\r\n");
+    assert_eq!(
+        page(&mut c, 1, 1),
+        json!({ "url": format!("{site}cls/") }),
+        "right after an edit"
+    );
     c.shutdown().unwrap();
 }
 
@@ -1560,6 +1674,25 @@ fn settings_file_changes_the_program() {
     assert_eq!(c.program(&lib), owned_by(&uri(dir.path(), "game.bas"), "settings"));
     write(dir.path(), "qb64rust.toml", "[project]\nmain = \"editor.bas\"\n");
     let change = json!({ "changes": [{ "uri": uri(dir.path(), "qb64rust.toml"), "type": 2 }] });
+    c.notify("workspace/didChangeWatchedFiles", change);
+    assert_eq!(c.program(&lib), owned_by(&uri(dir.path(), "editor.bas"), "settings"));
+    c.shutdown().unwrap();
+}
+
+/// "Dependencies fetched": `qb64rust.lock` changed on disk makes the server read the settings again, with no edit. The
+/// settings file is changed without a notice of its own, so only the lock file's notice can show it.
+#[test]
+fn the_lock_file_makes_the_settings_read_again() {
+    let dir = temp();
+    write(dir.path(), "qb64rust.toml", "[project]\nmain = \"game.bas\"\n");
+    write(dir.path(), "game.bas", "'$INCLUDE: 'lib.bm'\n");
+    write(dir.path(), "editor.bas", "'$INCLUDE: 'lib.bm'\n");
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let lib = uri(dir.path(), "lib.bm");
+    c.open(&lib, "SUB s\nEND SUB\n");
+    assert_eq!(c.program(&lib), owned_by(&uri(dir.path(), "game.bas"), "settings"));
+    write(dir.path(), "qb64rust.toml", "[project]\nmain = \"editor.bas\"\n");
+    let change = json!({ "changes": [{ "uri": uri(dir.path(), "qb64rust.lock"), "type": 1 }] });
     c.notify("workspace/didChangeWatchedFiles", change);
     assert_eq!(c.program(&lib), owned_by(&uri(dir.path(), "editor.bas"), "settings"));
     c.shutdown().unwrap();

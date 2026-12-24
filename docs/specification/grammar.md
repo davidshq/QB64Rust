@@ -174,7 +174,8 @@ DefTypeStatement = ( "DEFINT" | "DEFLNG" | "DEFSNG" | "DEFDBL" | "DEFSTR" ) Lett
                  | ( "_DEFINE" | "DEFINE" ) LetterRange { "," LetterRange } "AS" Type .
 LetterRange      = letter_word [ "-" letter_word ] .
 letter_word      = <a word that is one letter or _> .
-ConstStatement   = "CONST" name "=" ConstExpression { "," name "=" ConstExpression } .
+ConstStatement   = "CONST" ConstItem { "," ConstItem } .
+ConstItem        = name [ "AS" Type ] "=" ConstExpression .
 OptionStatement  = "OPTION" ( "BASE" number { option_token } | "_EXPLICIT" | "_EXPLICITARRAY"
                  | "EXPLICIT" | "EXPLICITARRAY" ) .
 option_token     = <any token but a line end, : or ELSE> .
@@ -328,8 +329,7 @@ case_name = <a value_name other than IS> .
 ## 11. Procedures
 
 ```ebnf
-Procedure          = "SUB" ProcedureHeader Separator Body "END" "SUB"
-                   | "FUNCTION" ProcedureHeader Separator Body "END" "FUNCTION" .
+Procedure          = ( "SUB" | "FUNCTION" ) ProcedureHeader Separator Body "END" ( "SUB" | "FUNCTION" ) .
 ProcedureHeader    = DeclaredName [ "(" [ Parameter { "," Parameter } ] ")" ] [ "STATIC" | Results ] .
 Parameter          = [ "BYREF" ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
 ParameterName      = parameter_name ParameterRest .
@@ -351,10 +351,7 @@ FirstArgument      = "BYREF" Expression
                    | ( PrefixOperator Operand | ( string | OtherStart | value_name [ Arguments ] ) Postfix ) Tail .
 Items              = { "[" Expression "]" } .
 ReturnStatement    = "RETURN" [ Expression { "," Expression } ] .
-DeclareStatement   = "DECLARE" ( "SUB" | "FUNCTION" ) name [ "CDECL" ] [ "ALIAS" [ string | name ] ]
-                     [ "(" [ DeclaredParameter { "," [ "AS" Type ] DeclaredParameter } [ "," [ "AS" Type ] ] ] ")" ]
-                     [ "STATIC" | Results ] .
-DeclaredParameter  = [ "BYVAL" | "BYREF" ] ParameterName | ( "BYVAL" | "BYREF" ) ModeAsName .
+DeclareStatement   = "DECLARE" ( "SUB" | "FUNCTION" ) { option_token } .
 DeclareLibrary     = "DECLARE" [ "CUSTOMTYPE" | "DYNAMIC" | "STATIC" ] "LIBRARY" [ string { "," string } ]
                      BlockSeparator { [ LibraryProcedure ] BlockSeparator } "END" "DECLARE" .
 LibraryProcedure   = ( "SUB" | "FUNCTION" ) name [ "ALIAS" ( string | name ) ]
@@ -365,9 +362,13 @@ DefFn              = "DEF" fn_name [ "(" [ ParameterName { "," ParameterName } ]
 fn_name            = <a name that starts with FN and is longer than FN> .
 ```
 
-A passing word before a parameter (`BYREF` in a SUB or FUNCTION, `BYVAL` in a library, either in a `DECLARE`) is
+A passing word before a parameter (`BYREF` in a SUB or FUNCTION, `BYVAL` in a library) is
 its mode when a word follows it, and otherwise the parameter's name: `SUB s (BYVAL AS LONG)` has a parameter
 `BYVAL`.
+
+`END SUB` may close a FUNCTION and `END FUNCTION` a SUB, and a `DECLARE SUB` or `DECLARE FUNCTION` outside a
+library is not read past its keyword, as by QB64pe (`verification\v100`). The edition `next` refuses the first
+(chapter 11 of the specification), and every such `DECLARE`.
 
 A statement that is a name, `(` or `[`, and goes on to `.` and a name with no `=` after it is an
 `OperationStatement` (chapter 12), and one that is a name, `[`, … `]` and `=`, with no comma outside brackets, is an

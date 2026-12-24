@@ -60,6 +60,8 @@ An exponent field `^^^^` writes `E` for a SINGLE, `D` for a DOUBLE and `F` for a
 - A format with no field raises run-time error 5, and a string given to a number field or the reverse error 13. What
   was printed before the error stays, with no line end.
   <!-- src: language/print-using "Errors when it runs" -->
+- A number that is infinity or NaN raises run-time error 5.
+  <!-- src: tests\libqb\whole\print_using.h -->
 - No value after the format, a number as the format, or two values with nothing between them, is a compile error.
   <!-- src: language/print-using "The form of PRINT USING" -->
 
@@ -68,6 +70,11 @@ An exponent field `^^^^` writes `E` for a SINGLE, `D` for a DOUBLE and `F` for a
 From QuickBASIC 4.5: a number field of more than 24 digit positions raises error 5 there. QB64Rust prints the
 number, as QB64pe (`DIVERGENCES-QB45.md` Q-049).
 <!-- src: Q-049; verification\qb45\q45_illegal_calls -->
+
+From QB64pe: a `_FLOAT` of about 1E+770 or more wrote its digits past a buffer there, and the program crashed.
+QB64Rust prints it as any other number: `PRINT USING "#.#^^^^"; x` with `x` = 1E+1000 prints `%0.1F+1001`
+(`DIVERGENCES-QB64PE.md` D-111).
+<!-- src: D-111; tests\libqb\whole\print_using.h -->
 
 ## Availability
 

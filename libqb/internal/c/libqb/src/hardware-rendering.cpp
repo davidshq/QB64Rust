@@ -571,7 +571,7 @@ struct environment_2d__window_rect_struct {
 };
 
 // this functions returns a constant rect dimensions to stop warping of image
-environment_2d__window_rect_struct tmp_rect;
+static environment_2d__window_rect_struct tmp_rect;
 
 environment_2d__window_rect_struct *environment_2d__screen_to_window_rect(int32 x1, int32 y1, int32 x2, int32 y2) {
     tmp_rect.x1 = qbr_float_to_long(((float)x1) * environment_2d__screen_x_scale) + environment_2d__screen_x1;
@@ -588,13 +588,13 @@ environment_2d__window_rect_struct *environment_2d__screen_to_window_rect(int32 
     return &tmp_rect;
 }
 
-float *hardware_buffer_vertices = (float *)malloc(sizeof(float) * 1);
-int32 hardware_buffer_vertices_max = 1;
-int32 hardware_buffer_vertices_count = 0;
+static float *hardware_buffer_vertices = (float *)malloc(sizeof(float) * 1);
+static int32 hardware_buffer_vertices_max = 1;
+static int32 hardware_buffer_vertices_count = 0;
 
-float *hardware_buffer_texcoords = (float *)malloc(sizeof(float) * 1);
-int32 hardware_buffer_texcoords_max = 1;
-int32 hardware_buffer_texcoords_count = 0;
+static float *hardware_buffer_texcoords = (float *)malloc(sizeof(float) * 1);
+static int32 hardware_buffer_texcoords_max = 1;
+static int32 hardware_buffer_texcoords_count = 0;
 
 void hardware_buffer_flush() {
     if (hardware_buffer_vertices_count) {

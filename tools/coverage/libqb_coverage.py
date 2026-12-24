@@ -16,7 +16,7 @@ their counts may be partial. --failed names them when the summary is written aga
 With --unit (the `check` step libqb-unit-coverage), it runs libqb's unit tests instead (tools/libqb/unit_tests.py
 --libqb-coverage) into target/coverage/libqb-unit/, and writes the summary tests/libqb/unit-coverage.md: one row
 for each libqb file that a test program is written for, with what those programs run of it. The suites' counts
-are not in it. The exit status is 1 when a test failed.
+are not in it. The exit status is 1 when a test failed, or when a file of the table has no line counts.
 
 Merges the records the test runner wrote with --libqb-coverage (tools/coverage/libqb_lcov.py; OpenSpec change
 libqb-coverage, design D4). A line, branch or function counts as run when any record has it run; what a file
@@ -186,6 +186,18 @@ def unit_summary(
     return "\n".join(out) + "\n"
 
 
+# Compiled from a copy in the program's own build folder, which is not counted as libqb's.
+NEVER_COUNTED = "internal/c/qbx.cpp"
+
+
+def uncounted(merged: lc.Merged, tested: dict[str, list[str]]) -> list[str]:
+    """The files of `tested`, but NEVER_COUNTED, that no record has a line count for. A test program links the
+    file it is written for, so the build lost its counts, as when the linker leaves out clang's coverage
+    records."""
+    counted = {rel for rel, f in merged.files.items() if f.lines}
+    return sorted(set(tested) - counted - {NEVER_COUNTED})
+
+
 def summary(merged: lc.Merged, commit: str, failed: tuple[str, ...] = ()) -> str:
     """The summary to commit: the commit, the runs, the suites whose run failed, one row per file and the totals."""
     files = own_files(merged)
@@ -302,7 +314,7 @@ def run_suites(
 
 def run_unit(qb64: Path) -> int:
     """Runs libqb's unit tests with --libqb-coverage, and writes their report and their summary. The exit status
-    is 1 when a test failed or a record cannot be read."""
+    is 1 when a test failed, a record cannot be read or a tested file has no line counts."""
     records = UNIT_OUT / "records" / "unit.txt"
     cmd = [sys.executable, str(UNIT_TESTS), "--qb64", str(qb64), "--libqb-coverage", str(records)]
     status = subprocess.run(cmd, cwd=REPO).returncode
@@ -316,14 +328,18 @@ def run_unit(qb64: Path) -> int:
     text = report(merged, demangler(qb64))
     (UNIT_OUT / "report.txt").write_text(text, encoding="utf-8", newline="\n")
     network = os.environ.get("QB64RUST_ALLOW_NETWORK") == "1"
+    tested = unit_tests.tested_files()
     UNIT_SUMMARY.write_text(
-        unit_summary(merged, commit_of(), unit_tests.tested_files(), network, status != 0),
+        unit_summary(merged, commit_of(), tested, network, status != 0),
         encoding="utf-8",
         newline="\n",
     )
     print(text.split("\n", 1)[0])
     print(f"report: {UNIT_OUT / 'report.txt'}")
-    return 1 if status else 0
+    missing = uncounted(merged, tested)
+    if missing:
+        print(f"libqb_coverage: no line counts for {', '.join(missing)}", file=sys.stderr)
+    return 1 if status or missing else 0
 
 
 def main() -> int:

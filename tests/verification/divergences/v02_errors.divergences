@@ -1,1 +1,2 @@
 D-052  # known-output: judged by diverged/v02_errors.out.txt
+D-010  # an infinity prints as INF alone, without QB64pe's leftover bytes

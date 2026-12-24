@@ -3,11 +3,12 @@
 // them, on images of 64 by 48 pixels in each graphics mode, plain, in a view, in a view with a window and in a
 // window. Each compares the error, a sum of the image's pixels and the last point. Every value was recorded from
 // qb64pe.exe (the parity target, 16f629784e) on 2026-12-12, by the same calls in a header built with it, except
-// check_long_tiles, QB64Rust's own.
+// check_long_tiles, check_large_image and check_maze, QB64Rust's own.
 
 #include "check.h"
 
 struct case_key { int32_t mode; int32_t setup; int32_t scene; };
+#include <algorithm>
 #include <cstring>
 #include <string>
 
@@ -6413,10 +6414,68 @@ void check_long_tiles() {
     }
 }
 
+// QB64Rust's own: PAINT on an image of more than 640 by 480 pixels, for which it makes its buffer of visited pixels
+// larger. The second PAINT uses that buffer again.
+void check_large_image() {
+    int32_t old = func__dest(), old_source = func__source();
+    int32_t h = func__newimage(700, 500, 13, 1);
+    sub__dest(h);
+    sub__source(h);
+    for (uint32 color : {4u, 9u}) {
+        sub_paint(1, 1, color, 14u, NULL, 6);
+        std::string what = "PAINT " + std::to_string(color) + " on 700 by 500";
+        CHECK_INT((what + ": error").c_str(), libqb_test::take_error(), 0LL);
+        CHECK_INT((what + ": the far corner").c_str(), func_point(699, 499, 1), (int64_t)color);
+    }
+    sub__dest(old);
+    sub__source(old_source);
+    sub__freeimage(h, 1);
+}
+
+// Draws a corridor of color 0, len pixels to each side of x, y, and a smaller tree of them at each end.
+void corridors(img_struct *im, int x, int y, int len, bool across) {
+    for (int k = -len; k <= len; k++)
+        im->offset[across ? y * im->width + x + k : (y + k) * im->width + x] = 0;
+    int next = across ? len : len / 2;
+    if (next < 2)
+        return;
+    for (int side : {-len, len})
+        across ? corridors(im, x + side, y, next, false) : corridors(im, x, y + side, next, true);
+}
+
+// PAINT, with a color and with a tile, in a maze whose corridors branch in two again and again. The ends are all as
+// far from the start, so one pass reaches 262,144 pixels, more than the 65,536 its lists begin with.
+void check_maze() {
+    int32_t old = func__dest(), old_source = func__source();
+    const int side = 2048;
+    int32_t h = func__newimage(side, side, 13, 1);
+    sub__dest(h);
+    sub__source(h);
+    img_struct *im = &img[-h];
+    for (bool tiled : {false, true}) {
+        memset(im->offset, 14, side * side);
+        corridors(im, side / 2, side / 2, side / 4, true);
+        int64_t corridor = std::count(im->offset, im->offset + side * side, 0);
+        if (tiled)
+            sub_paint(side / 2, side / 2, drawing_help::bytes("\4", 1), 14u, NULL, 6);
+        else
+            sub_paint(side / 2, side / 2, 4u, 14u, NULL, 6);
+        std::string what = tiled ? "PAINT of a maze with a tile" : "PAINT of a maze";
+        CHECK_INT((what + ": error").c_str(), libqb_test::take_error(), 0LL);
+        CHECK_INT((what + ": pixels filled").c_str(), std::count(im->offset, im->offset + side * side, 4), corridor);
+        CHECK_INT((what + ": pixels left").c_str(), std::count(im->offset, im->offset + side * side, 0), 0LL);
+    }
+    sub__dest(old);
+    sub__source(old_source);
+    sub__freeimage(h, 1);
+}
+
 } // namespace drawing_test
 
 int32_t drawing_tests() {
     drawing_test::check_cases();
     drawing_test::check_long_tiles();
+    drawing_test::check_large_image();
+    drawing_test::check_maze();
     return libqb_test::finish("drawing");
 }

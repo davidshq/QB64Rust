@@ -76,8 +76,8 @@ END FUNCTION
 ```
 
 The program prints ` 3  2`. Such a FUNCTION is called only by a statement that takes every result, as
-`q, r = DivMod(17, 5)`. The targets are stored from left to right. The first is a variable or a member; a further
-one may also be an element or an item.
+`q, r = DivMod(17, 5)`. The targets are stored from left to right. Each is a variable, a member, an element or an
+item. Where `CALLPARENS` is off, the first is a variable or a member, since `Show (1), x = 5` is then a call.
 <!-- src: tests\frontend\returnvalue_check.bas; crates\driver\tests\it\modules.rs; crates\driver\tests\it\editions.rs -->
 
 Where the extension is on, `GOSUB` and its forms are compile errors: a subroutine is a SUB

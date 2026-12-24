@@ -117,6 +117,7 @@ mod tests {
             strings: None,
             extensions: qb64rust_base::extensions::Extensions::OFF,
             strict: qb64rust_base::edition::Strict::default(),
+            dependencies: Vec::new(),
         }
     }
 

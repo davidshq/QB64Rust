@@ -24,7 +24,7 @@ latest.
 <!-- src: language/mouse "The mouse queue"; tests\corpus\screen\u01_mouse_queue -->
 
 A `$CONSOLE:ONLY` program has no window, so its queue stays empty.
-<!-- src: verification\v92_a3_mouse_words; read: libqb\internal\c\libqb\src\mouse.cpp:329-337; tests\reference\examples\_mouseinput_1 -->
+<!-- src: verification\v92_a3_mouse_words; read: libqb\internal\c\libqb\src\mouse.cpp:327-335; tests\reference\examples\_mouseinput_1 -->
 
 ## Errors
 

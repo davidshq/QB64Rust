@@ -100,8 +100,9 @@ These are compile errors:
   <!-- src: language/constants "CONST visibility" -->
 - With `DIMINIT`, a value on an array, as in `DIM a(3) AS LONG = 0`: "the array `a` cannot be given a value in
   its `DIM`: assign its elements below". A value on a name with no type written, as in `DIM n = 5`: "`n` has no
-  type written: declare it `DIM n AS type = value`, or with a type suffix". A value in `STATIC`, `REDIM`,
-  `COMMON` or `SHARED`: "`STATIC` takes no value: only `DIM` declares a variable with its value".
+  type written: declare it `DIM n AS type = value`, or with a type suffix". A value in `REDIM`, `COMMON` or
+  `SHARED`: "`REDIM` takes no value: only `DIM` declares a variable with its value". A `STATIC` scalar takes a
+  value ([STATIC](static.md)).
   <!-- src: language/arrays-and-types "Where a DIM value is refused" -->
 
 ## Differences

@@ -153,8 +153,8 @@ static int32 num_significant_digits;
 
 extern void *qbs_input_variableoffsets[257];
 extern int32 qbs_input_variabletypes[257];
-qbs *qbs_input_arguements[257];
-int32 cursor_show_last;
+static qbs *qbs_input_arguements[257];
+static int32 cursor_show_last;
 
 // The size in bits of INPUT's variable argn.
 static int32 variable_bits(int32 argn) { return qbs_input_variabletypes[argn] & 511; }

@@ -28,9 +28,12 @@ name is not exported, when the file defines the same name, or when another impor
 <!-- src: language/modules "Names imported bare"; verification\v84_c2_bare_name -->
 
 `IMPORT Words` with no file looks for `words.bas`, letter case ignored: first in the importing file's folder,
-then in the folder of the project's settings file. `IMPORT Words FROM "lib/words.bas"` names the file, read from
-the importing file's folder. The file found starts with `MODULE Words`. A line has at most one `FROM`.
-<!-- src: language/modules "Finding the module's file"; language/modules "The IMPORT statement" -->
+then in the folder of the project's settings file, then at the top of each folder of the project's
+`[dependencies]`, then among the standard modules. Two dependencies that both hold it are an error.
+`IMPORT Words FROM "lib/words.bas"` names the file, read from the importing file's folder; when no file is there and
+`lib` is a dependency's name, from that dependency's folder. The file found starts with `MODULE Words`. A line has
+at most one `FROM`.
+<!-- src: language/modules "Finding the module's file"; language/modules "The IMPORT statement"; crates\driver\tests\it\dependencies.rs -->
 
 `IMPORT` lines stand in the main file or in a module file, before every statement other than `MODULE`, `EXPORT`,
 `IMPORT`, a comment or a metacommand. An import covers the file that writes it, and for the main file the files

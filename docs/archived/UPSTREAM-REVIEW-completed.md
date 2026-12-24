@@ -4,6 +4,17 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## 2026-12-23: `a33d8e464` to `a5007adca` (3 commits)
+
+Read for the merge of branch `merge-github-fixes`, from `..\QB64pe-latest` pulled that day.
+
+| Commit | What it does | Result |
+|---|---|---|
+| `036058ee2` | `NOT` right after a value is an error, "Expected operator before 'NOT'" (`x = 15 NOT 7`), in every expression. In `PRINT` and `LPRINT` to the screen or printer, outside parentheses and not in `PRINT USING`, a semicolon is put before it instead, as QuickBASIC does: `PRINT 15 NOT 7` prints ` 15 -8 `. `PRINT #` and `WRITE` give the error. Tests under `tests/compile_tests/not_operator` (pull request 854) | The error: same here. Our compiler rejects all of the commit's programs that must be rejected, with a message of its own, and `valid_expressions` prints the same (run 2026-12-23). The `PRINT` form: wanted, `SOMEDAY.md`, "Deferred QB64pe features", the row of `NOT` after a `PRINT` item. We reject `print_not` with "not supported yet" |
+| `a5007adca` | Automatic update of `internal/source`, QB64pe's compiler translated to C++ | Not relevant: QB64pe's own build |
+
+One merge commit changes nothing of its own: `557a757ed` (pull request 854).
+
 ## 2026-12-20: `9667a743b` to `a33d8e464` (17 commits)
 
 Read for the merge of branch `merge-pass-cache`, from `..\QB64pe-latest` pulled that day.

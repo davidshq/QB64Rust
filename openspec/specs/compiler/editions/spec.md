@@ -28,6 +28,12 @@ error that names the file, the line and the known editions, and the program SHAL
 on. With declared variables on, the whole program SHALL be checked as if its main file began with
 `OPTION _EXPLICIT`, as `qb64pe -e` checks it.
 
+A refused `CONST` item SHALL give no error of its own where its name is used: not "not declared" where variables
+must be declared, and no error or mark at a later `CONST` that names it, also where a use made the name an
+implicit variable. This SHALL hold for the items after it that the refused statement skips, in the scope the
+constant would have had. A variable of the name declared after it keeps its errors. The refusal already rejects
+the program.
+
 In the edition `next`, each label that the lint `unused-label` reports (spec `compiler/lints`, "Unused
 label") SHALL be an error, in every file of the program, and the program SHALL NOT be built. The error SHALL
 be the lint's text followed by ``; the edition `next` takes no unused label``. No key of the settings file
@@ -41,6 +47,15 @@ and no option SHALL turn it off.
 #### Scenario: An undeclared variable
 - **WHEN** the project's edition is `"next"` and `p.bas` holds `x = 1` with no `DIM x`
 - **THEN** the compile fails with the error `OPTION _EXPLICIT` gives for `x`, at that line
+
+#### Scenario: A refused CONST in the next edition
+- **WHEN** the project's edition is `"next"` and `p.bas` holds `CONST k = "a" + 1, m = 3`, then `PRINT k; m`,
+  `k = 5` and `CONST j = k * 2`
+- **THEN** the compile fails with one error, "cannot mix strings and numbers" at the first line
+
+#### Scenario: A refused CONST in the edition qb64pe
+- **WHEN** the same `p.bas` is checked in the edition `qb64pe`, where `PRINT k` makes `k` an implicit variable
+- **THEN** the compile fails with that one error too, and not "`k` is a variable, not a constant"
 
 #### Scenario: An undeclared variable in an included file
 - **WHEN** the project's edition is `"next"` and `p.bas` includes `lib.bm`, which holds `y = 2` with no `DIM y`
@@ -77,6 +92,8 @@ files that the compiler adds to a program SHALL NOT be held to them.
   held to the same rule. `ON ERROR GOTO label` and `RUN label` whose label stands in any block SHALL be errors: an
   error may come from any place, and `RUN` starts the program again.
 - `DECLARE SUB` and `DECLARE FUNCTION`. `DECLARE LIBRARY` SHALL be accepted.
+- `END SUB` closing a FUNCTION and `END FUNCTION` closing a SUB, at the `END` line, which QB64pe accepts
+  (`verification\v100_a1`).
 - A SUB and a FUNCTION of one name, a library's procedures among them.
 - The argument of an event's SUB without parentheses, `ON TIMER(1) Tick 3`.
 
@@ -90,6 +107,10 @@ down.
 #### Scenario: A guarded name
 - **WHEN** a `$IF LEVEL = DEFINED THEN` with no `$LET LEVEL` above it holds a `$IF LEVEL > 3 THEN`
 - **THEN** the program compiles
+
+#### Scenario: The END of the other kind
+- **WHEN** a `FUNCTION F&` ends with `END SUB`
+- **THEN** the compile fails at that line, and the error says to write `END FUNCTION`
 
 #### Scenario: One type for two names
 - **WHEN** a line is `DIM a, b AS LONG`
@@ -123,6 +144,30 @@ down.
 #### Scenario: The edition qb64pe
 - **WHEN** a program with each of these forms is built in the edition `qb64pe`
 - **THEN** none of these errors is given
+
+### Requirement: Forms only the next edition allows
+In the edition `next`, two forms that QB64pe refuses and no language extension covers SHALL be accepted (Q20 and
+Q31 of the language specification; user, 2026-12-18). No key of the settings file and no option SHALL turn them on in
+the edition `qb64pe`, where each SHALL keep its error.
+
+- A parameter whose `TYPE` block stands below its SUB or FUNCTION, in the file or in another procedure. The
+  parameter of a `DECLARE LIBRARY` block SHALL keep its rule.
+- `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST`. Each SHALL give -1 or 0, as in a statement: an operand counts as a
+  whole number, a fraction rounded half to even. Both operands SHALL be evaluated.
+
+The other forms of these rulings come with the extensions that `next` turns on: a value in a `STATIC` and a type
+after a `CONST`'s name with `DIMINIT` (spec `language/arrays-and-types`, `language/constants`), an enum's value in
+braces with `INTERPOLATION` (spec `language/string-interpolation`), and an element or an item as the first of several
+targets with `RETURNVALUE` and `CALLPARENS` (spec `language/procedures`).
+
+#### Scenario: A parameter's TYPE below its procedure
+- **WHEN** a program of the edition `next` holds `SUB Place (q AS Pt)` and, below it, `TYPE Pt`
+- **THEN** it compiles; in the edition `qb64pe` it fails at `q AS Pt` with the error that the `TYPE` must be defined
+  above
+
+#### Scenario: The logical words in a CONST
+- **WHEN** a program of the edition `next` holds `CONST a = 1 _ANDALSO 2, b = 0 _ORELSE 0, c = _NEGATE 0.4`
+- **THEN** `a` is -1, `b` 0 and `c` -1; in the edition `qb64pe` the line is an error marked "not supported yet"
 
 ### Requirement: The qb64pe edition
 `edition = "qb64pe"` SHALL set every fix off, every extension off, the encoding code page 437 and declared

@@ -136,12 +136,18 @@ function note(text) {
   process.stderr.write(`browser.mjs: ${text}\n`);
   if (logFile) appendFileSync(logFile, `${new Date().toISOString()} ${pageName}: ${text}\n`);
 }
+// An error on one line, its code, call and file name first: a test runner shows only the first 60 bytes of a
+// differing output, and on 2026-12-20 and 2026-12-21 those said only "EBUSY: resource busy or locked".
+function oneLine(e) {
+  const where = e && e.code ? `${[e.code, e.syscall, e.path && basename(e.path)].filter(Boolean).join(" ")}: ` : "";
+  return `${where}${String((e && e.stack) || e).split("\n").map((s) => s.trim()).join(" | ")}`;
+}
 process.on("unhandledRejection", (e) => {
-  note(`unhandled: ${(e && e.stack) || e}`);
+  note(`unhandled: ${oneLine(e)}`);
   process.exit(1);
 });
 process.on("uncaughtException", (e) => {
-  note(`uncaught: ${(e && e.stack) || e}`);
+  note(`uncaught: ${oneLine(e)}`);
   process.exit(1);
 });
 
@@ -155,27 +161,31 @@ if (!chrome) {
   process.exit(2);
 }
 
-// A file read that Windows refuses for a moment is tried again for about 6 s. Another process (a virus scanner, on a
-// busy host) may hold a file just written open without sharing it: Node reports EBUSY, EPERM or EACCES. On
-// 2026-12-14 four pages of wasm-slice ended with EBUSY that way, and passed when run again.
-function readRetrying(path) {
-  for (let wait = 50; ; wait *= 2) {
+// A file call that Windows refuses for a moment is tried again for about 20 s. Another process (a virus scanner, on
+// a busy host) may hold a file just written open without sharing it: Node reports EBUSY, EPERM or EACCES. On
+// 2026-12-14 four pages of wasm-slice ended with EBUSY that way, and passed when run again; on GitHub's runner one
+// page did in each run of 2026-12-21, when only reads were tried again, for 6 s.
+function retrying(call) {
+  const end = Date.now() + 20000;
+  for (let wait = 50; ; wait = Math.min(wait * 2, 1000)) {
     try {
-      return readFileSync(path);
+      return call();
     } catch (e) {
-      if (wait > 3200 || !["EBUSY", "EPERM", "EACCES"].includes(e.code)) throw e;
+      if (Date.now() > end || !["EBUSY", "EPERM", "EACCES"].includes(e.code)) throw e;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
     }
   }
 }
+const readRetrying = (path) => retrying(() => readFileSync(path));
+const writeRetrying = (path, data) => retrying(() => writeFileSync(path, data));
 
 // What the page's file system gets: every file of the folder but the page's own, and the files the variables name.
 const files = [];
 function collect(dir, prefix) {
-  for (const name of readdirSync(dir)) {
+  for (const name of retrying(() => readdirSync(dir))) {
     const path = join(dir, name);
     const rel = prefix + name;
-    if (statSync(path).isDirectory()) collect(path, rel + "/");
+    if (retrying(() => statSync(path)).isDirectory()) collect(path, rel + "/");
     else if (!served.has(rel)) files.push([rel, readRetrying(path).toString("base64")]);
   }
 }
@@ -198,7 +208,7 @@ for (const [name, value] of [...programEnv, ...extraEnv]) {
   if (isAbsolute(value)) {
     const inPage = `qb64rust-env/${name}`;
     let held = null;
-    if (existsSync(value) && statSync(value).isFile()) {
+    if (existsSync(value) && retrying(() => statSync(value)).isFile()) {
       held = readRetrying(value).toString("base64");
       files.push([inPage, held]);
     }
@@ -336,13 +346,13 @@ async function finish(code) {
     }
     if (screenshot) {
       const shot = await send("Page.captureScreenshot", { format: "png" }, session);
-      writeFileSync(screenshot, Buffer.from(shot.data, "base64"));
+      writeRetrying(screenshot, Buffer.from(shot.data, "base64"));
     }
     for (const [inPage, host, held] of mapped) {
       const expression = `self.qb64rustFile(${JSON.stringify(inPage)})`;
       const got = await send("Runtime.evaluate", { expression, returnByValue: true }, session);
       if (got.result.value !== null && got.result.value !== undefined && got.result.value !== held) {
-        writeFileSync(host, Buffer.from(got.result.value, "base64"));
+        writeRetrying(host, Buffer.from(got.result.value, "base64"));
       }
     }
     // --save: a file the program wrote, such as a game's result, written into the page's folder on the host.
@@ -350,7 +360,7 @@ async function finish(code) {
       const expression = `self.qb64rustFile(${JSON.stringify(name)})`;
       const got = await send("Runtime.evaluate", { expression, returnByValue: true }, session);
       if (got.result.value === null || got.result.value === undefined) note(`--save ${name}: the program wrote no such file`);
-      else writeFileSync(join(folder, name), Buffer.from(got.result.value, "base64"));
+      else writeRetrying(join(folder, name), Buffer.from(got.result.value, "base64"));
     }
   } catch (e) {
     note(e.message);

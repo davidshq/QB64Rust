@@ -217,7 +217,9 @@ def units_of(text: str, tree: Path, build: Path) -> dict[str, list[str]]:
         if len(sources) != 1:
             continue
         unit = unit_name(sources[0], tree, build)
-        cmd = [w for i, w in enumerate(words) if w != "-c" and i not in (output, output + 1)]
+        # Without -MMD and -MP too: with no -o the compiler would write each unit's .d file into the tree.
+        dropped = ("-c", "-MMD", "-MP")
+        cmd = [w for i, w in enumerate(words) if w not in dropped and i not in (output, output + 1)]
         if unit == "qbx.cpp":
             # As the driver's program.mk adds it: qbx.cpp includes libqb's headers from the build folder.
             cmd.append(f"-I{(tree / 'internal' / 'c').as_posix()}")

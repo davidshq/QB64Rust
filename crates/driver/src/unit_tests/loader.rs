@@ -40,6 +40,12 @@ impl TestLoader {
         self
     }
 
+    /// As [`FileLoader::with_dependencies`]: the project's dependencies.
+    pub fn with_dependencies(mut self, dependencies: Vec<qb64rust_syntax::Dependency>) -> TestLoader {
+        self.files = self.files.with_dependencies(dependencies);
+        self
+    }
+
     /// As [`FileLoader::with_text`]: the test file without the `IMPORT` lines its entry point holds.
     pub fn with_text(mut self, path: &Path, bytes: Vec<u8>) -> TestLoader {
         self.files = self.files.with_text(path, bytes);
@@ -102,6 +108,18 @@ impl Loader for TestLoader {
 
     fn use_strings(&mut self, map: &mut SourceMap, main: FileId, strings: qb64rust_base::StringEncoding) {
         self.files.use_strings(map, main, strings);
+    }
+
+    fn unfetched(&self) -> Vec<String> {
+        self.files.unfetched()
+    }
+
+    fn searches_dependencies(&self) -> bool {
+        self.files.searches_dependencies()
+    }
+
+    fn is_dependency_file(&self, file: FileId) -> bool {
+        self.files.is_dependency_file(file)
     }
 }
 

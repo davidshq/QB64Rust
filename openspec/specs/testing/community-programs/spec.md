@@ -9,7 +9,9 @@ repositories pinned by commit, without copying any of their files into this repo
 ### Requirement: A manifest of pinned repositories
 The repository SHALL hold a manifest naming each community repository: a short name, its URL, the full commit it
 is pinned to, its license as GitHub reports it, the URL and commit of each of its submodules, and the compiler
-options its programs need (an include root). The manifest SHALL hold no local path.
+options its programs need (an include root). It MAY name files of a repository that the check leaves out, each
+pattern with its reason; those SHALL only be files written for another compiler or dialect. The manifest SHALL
+hold no local path.
 
 #### Scenario: A repository with a submodule
 - **WHEN** DRAW is in the manifest
@@ -61,12 +63,17 @@ only what changed since the old pin. It SHALL change nothing and fail nothing.
 - **THEN** the audit of DRAW lists that `.dll`, and nothing that was already there at the old pin
 
 ### Requirement: The front-end check
-The check SHALL run `qb64rust -z` on every `.bas` file of every clone, with that repository's options, and SHALL
+The check SHALL run `qb64rust -z` on every `.bas` file of every clone that the manifest does not leave out, with
+that repository's options, and SHALL print how many files each pattern left out, with its reason. It SHALL
 record for each program whether it passed (no error) and its first error. It SHALL not use the network, build
 C++ or run a program. The first error SHALL be cut to 200 characters, with any path outside the clone replaced by
 `<path>`, and the check SHALL print no source line of a program. A program whose check takes more than 120 s SHALL
 be stopped and recorded as failing. A program on the pass list that was stopped so SHALL be checked once more,
 alone, after the others, and that result SHALL count. With more than 10 such programs none SHALL be checked again.
+
+#### Scenario: A folder written for another compiler
+- **WHEN** the manifest leaves out QuickPakPro's `FB/*`, the FreeBASIC version of the library
+- **THEN** no file below `FB` is checked or counted as failing, and the check prints how many it left out and why
 
 #### Scenario: An include outside the clone
 - **WHEN** a program's `$INCLUDE` names a file outside its clone and that file has an error

@@ -2500,6 +2500,12 @@ void GLUT_KEYBOARD_BUTTON_FUNC(GLUTEmu_KeyboardKey key, int scancode, GLUTEmu_Bu
             if (s_pressedKeyCodepoint[keyInt]) {
                 keyup_unicode(s_pressedKeyCodepoint[keyInt]);
                 s_pressedKeyCodepoint[keyInt] = 0;
+                // QB64Rust: a character code page 437 lacks made FlushPendingCharKey press the key's own character at
+                // this release. Let that go too, or it stays held (DIVERGENCES-QB64PE.md D-110).
+                if (s_pressedKeyKeyCode[keyInt]) {
+                    keyboard_keyup(s_pressedKeyKeyCode[keyInt]);
+                    s_pressedKeyKeyCode[keyInt] = 0;
+                }
                 return;
             }
 

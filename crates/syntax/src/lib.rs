@@ -19,8 +19,8 @@ pub mod tree;
 pub use kind::SyntaxKind;
 pub use parser::keywords::{is_keyword, is_keyword_in, keywords};
 pub use program::{
-    LoadError, Loader, NoLoader, ParsedProgram, Tree, UsedLibrary, include_candidates, include_name, parse_settled,
-    parse_settled_on, parse_settled_strict,
+    Dependency, IncludePlace, LoadError, Loader, NoLoader, ParsedProgram, Tree, UsedLibrary, dependency_part,
+    include_candidates, include_name, include_places, parse_settled, parse_settled_on, parse_settled_strict,
 };
 
 use qb64rust_base::{SourceMap, show_bytes};

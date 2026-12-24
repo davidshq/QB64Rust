@@ -1,6 +1,5 @@
 ---
 source: crates/syntax/tests/it/parser.rs
-assertion_line: 81
 expression: "tree(\"DECLARE SUB s (a AS LONG)\\nDECLARE FUNCTION f$ ()\\nDIM SHARED g AS LONG, h$\\nSUB s (a AS LONG)\\n  SHARED k AS LONG, m\\n  STATIC c AS LONG\\n  EXIT SUB\\nEND SUB\\n\")"
 ---
 SourceFile 0..152
@@ -12,16 +11,13 @@ SourceFile 0..152
       Whitespace  
       Ident s
       Whitespace  
-      ParamList 14..25
-        LParen (
-        Param 15..24
-          Ident a
-          Whitespace  
-          AsClause 17..24
-            Ident AS
-            Whitespace  
-            Ident LONG
-        RParen )
+      LParen (
+      Ident a
+      Whitespace  
+      Ident AS
+      Whitespace  
+      Ident LONG
+      RParen )
   Newline \x0A
   DeclareStmt 26..48
     Ident DECLARE
@@ -31,9 +27,8 @@ SourceFile 0..152
       Whitespace  
       Ident f$
       Whitespace  
-      ParamList 46..48
-        LParen (
-        RParen )
+      LParen (
+      RParen )
   Newline \x0A
   DimStmt 49..73
     Ident DIM

@@ -35,7 +35,6 @@ extern uint32 write_page_index;
 extern uint32 read_page_index;
 extern uint32 frame;
 extern int32 pages;
-extern uint32 pal[256];
 extern uint32 palette_64[64];
 extern int32 sub_screen_width_in_characters;
 extern int32 sub_screen_height_in_characters;

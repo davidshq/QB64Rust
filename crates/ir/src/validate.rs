@@ -33,6 +33,24 @@ pub fn validate(p: &Program) -> Result<(), Vec<String>> {
             }
         }
     }
+    // A start value names a `STATIC` scalar, and is a literal: a string for a string, a number for a number.
+    for (id, value) in &p.start_values {
+        if v.var_exists(*id, "a start value") {
+            let var = p.var(*id);
+            let string = matches!(var.ty, Ty::Str | Ty::FixedStr(_));
+            let fits = if matches!(value.kind, ExprKind::Str(_)) {
+                string
+            } else {
+                matches!(value.kind, ExprKind::Int(_) | ExprKind::Float(_)) && !string && var.ty.is_numeric()
+            };
+            if !matches!(var.storage, Storage::Static(_)) || var.is_array() || !fits {
+                v.problem(format!(
+                    "a start value of {}, no STATIC scalar given a literal of its kind",
+                    var.name
+                ));
+            }
+        }
+    }
     // An enum is a `LONG` after the lowering (design D7 of `extensions-switch-enum`).
     for var in &p.vars {
         if let Ty::Enum(_) = var.ty {
@@ -1840,6 +1858,7 @@ mod tests {
             refs: Vec::new(),
             data: Vec::new(),
             start_allocations: Vec::new(),
+            start_values: Vec::new(),
             libraries: Vec::new(),
             settings: Settings {
                 console: true,

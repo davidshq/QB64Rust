@@ -325,7 +325,9 @@ block without a header, the old compiler's C++ fails: that SHALL be a compile er
 compiler root and include the files its `[LIBRARY INCLUDES]` section names (under
 `libraries\includes\author\library\`) where the old compiler does: `IncAtTop` before the first line,
 `IncAfterMain` after the main module's implicit `END`, `IncAtBottom` after the last line (measured,
-`verification\v58_u00`–`u26`).
+`verification\v58_u00`–`u26`). In a project with dependencies (spec `compiler/dependencies`), the descriptor SHALL
+first be looked for in each dependency's folder, in the order of the `[dependencies]` table, then under the
+compiler root. The library's files SHALL be read from the folder where its descriptor was found.
 
 #### Scenario: A library with three files
 - **WHEN** a program has `$USELIBRARY:'test/three'`, whose descriptor names a file of each kind, and calls a SUB
@@ -354,6 +356,21 @@ compiler root and include the files its `[LIBRARY INCLUDES]` section names (unde
 - **WHEN** the line stands in a file the program includes, or inside `$IF 0 THEN … $END IF`
 - **THEN** the library is included from the included file, and not from the branch (`verification\v58_u08`,
   `u22`)
+
+#### Scenario: A library from a dependency
+- **WHEN** the project's dependency `pack` is a clone of the QB64-PE Libraries Pack, and a program has
+  `$USELIBRARY:'a740g/Catch'`, and the compiler root holds no `libraries\` folder
+- **THEN** the library's descriptor and files are read from the dependency's `libraries\` folder
+
+#### Scenario: A dependency's library comes before the compiler root's
+- **WHEN** both the dependency `pack` and the compiler root hold `libraries\descriptors\test\a.ini`
+- **THEN** the dependency's descriptor is read, and the files it names are read from the dependency
+
+#### Scenario: A library not fetched
+- **WHEN** a program has `$USELIBRARY:'test/none'`, no folder searched holds its descriptor, and a git
+  dependency of the project is not fetched
+- **THEN** the compile fails with the error "Library descriptor for 'test/none' not found", and the message
+  also names the dependency that is not fetched and says to run `qb64rust fetch`
 
 ### Requirement: The order of several libraries
 Libraries SHALL be included in the old compiler's order: the `IncAtTop` files from the last registered library to

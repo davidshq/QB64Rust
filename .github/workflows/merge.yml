@@ -105,6 +105,9 @@ jobs:
         with:
           python-version: "3.15"
 
+      # The step ruff runs `uvx ruff@<version>`; the runner has no uv. setup-uv has no major-version tag (v10).
+      - uses: astral-sh/setup-uv@v10.4.2
+
       # The writers' files, committed in this checkout only, so that check sees a clean tree (it refuses uncommitted
       # changes under crates/, libqb/ and tests/).
       - uses: actions/download-artifact@v7
@@ -178,6 +181,15 @@ jobs:
 
       - name: check merge --part windows
         run: |
+          # The console code page the programs' outputs were recorded with, 437, an English Windows' OEM code page:
+          # v40_g7_utf8_in_name's PowerShell prints in it. The runner appears to give UTF-8. Each program gets a
+          # console of its own (CREATE_NO_WINDOW), which takes HKCU\Console's CodePage, so chcp here would not reach
+          # it. What the runner had is printed first.
+          $oem = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Nls\CodePage').OEMCP
+          $was = (Get-ItemProperty 'HKCU:\Console' -ErrorAction SilentlyContinue).CodePage
+          "OEM code page $oem; HKCU\Console CodePage $(if ($null -eq $was) { 'unset' } else { $was })"
+          if (-not (Test-Path 'HKCU:\Console')) { New-Item 'HKCU:\Console' | Out-Null }
+          New-ItemProperty 'HKCU:\Console' -Name CodePage -PropertyType DWord -Value 437 -Force | Out-Null
           $checkArgs = @('tools/check/check.py', 'merge', '--part', 'windows', '--wait')
           if ($env:FORCE) { $checkArgs += $env:FORCE }
           python @checkArgs

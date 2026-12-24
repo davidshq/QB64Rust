@@ -418,8 +418,9 @@ def vm_run(run: Path, limit: int, runner=subprocess.run) -> int:
 def here_run(run: Path, limit: int, inside_run: Path = HERE_RUN, runner=subprocess.run) -> int:
     """One run on this machine's own desktop, as run.ps1 does one in the VM: the run's files copied to `inside_run`,
     inside.ps1 run there in this session (with Mesa's software OpenGL from QB64RUST_OPENGL_DIR, as in the VM), and
-    its results copied back to run/results. VM_DONE when inside.ps1 wrote results/done, else VM_LIMIT. No grant of
-    the printer: the job's account is an administrator."""
+    its results copied back to run/results. VM_DONE when inside.ps1 wrote results/done, else VM_LIMIT. The printer
+    is granted to the job's own account first, as run.ps1 does in the VM: that also makes the spooler's folder
+    C:\\print, without which inside.ps1 gives no program the printer."""
     if inside_run.exists():
         shutil.rmtree(inside_run)
     inside_run.mkdir(parents=True)
@@ -429,16 +430,25 @@ def here_run(run: Path, limit: int, inside_run: Path = HERE_RUN, runner=subproce
             shutil.copytree(src, inside_run / item)
         else:
             shutil.copy2(src, inside_run / item)
-    opengl = os.environ.get("QB64RUST_OPENGL_DIR")
-    cmd = [
+    script = [
         "powershell.exe",
         "-NoProfile",
         "-ExecutionPolicy",
         "Bypass",
         "-File",
         str(inside_run / "inside.ps1"),
-        *(("-OpenGL", opengl) if opengl else ()),
     ]
+    try:
+        runner(
+            [*script, "-Grant", os.environ.get("USERNAME", "")],
+            cwd=inside_run,
+            check=False,
+            timeout=VM_CHECK_LIMIT,
+        )
+    except subprocess.TimeoutExpired:
+        print(f"here: inside.ps1 -Grant did not end within {VM_CHECK_LIMIT} s", flush=True)
+    opengl = os.environ.get("QB64RUST_OPENGL_DIR")
+    cmd = [*script, *(("-OpenGL", opengl) if opengl else ())]
     try:
         runner(cmd, cwd=inside_run, check=False, timeout=limit)
     except subprocess.TimeoutExpired:

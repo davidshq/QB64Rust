@@ -273,6 +273,23 @@ void check_substrings() {
     check_from_30_40("X of itself", "X" + first, 6, 32000, 24000, 631844359);
 }
 
+// A string longer than 65,535 characters goes on after an X substring, before the 65,536th character and after
+// it. QB64Rust's own values (DIVERGENCES-QB64PE.md D-112): qb64pe.exe dropped the "R5" at the end in both: the same
+// strings from (10, 10) and (10, 20) on a mode 13 image ended at x = 11 in place of 16 (recorded 2026-12-21).
+void check_long_strings() {
+    std::string first = varptr(3, first_descriptor);
+    set_string(first_descriptor, first_text, "R1");
+    std::string fill(70000, ';');
+    const std::string strings[] = {"X" + first + fill + "R5", fill + "X" + first + "R5"};
+    const char *names[] = {"long string, X first", "long string, X last"};
+    for (int i = 0; i < 2; i++) {
+        image img = new_image(12);
+        CHECK_INT((std::string(names[i]) + ": error").c_str(), draw("BM30,40" + strings[i]), 0);
+        check_point(names[i], 36000, 40000);
+        free_image(img);
+    }
+}
+
 // A call made while an error is pending draws nothing and leaves the point.
 void check_pending_error() {
     image img = new_image(12);
@@ -291,6 +308,7 @@ int32_t draw_tests() {
     check_cases();
     check_variables();
     check_substrings();
+    check_long_strings();
     check_pending_error();
     return libqb_test::finish("draw");
 }

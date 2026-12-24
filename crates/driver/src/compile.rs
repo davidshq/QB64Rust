@@ -284,9 +284,9 @@ pub fn compile_exe(
             None,
         )
     };
-    let build_dir = build::build_dir(exe);
+    // `-z` runs no `make`, so its folder is beside the program whatever the path holds.
     if o.cpp_only && !o.print_build_inputs {
-        let temp = build::write_fragments(&build_dir, &fragments).map_err(|e| e.to_string())?;
+        let temp = build::write_fragments(&build::build_dir(exe), &fragments).map_err(|e| e.to_string())?;
         out(&format!("{}\n", temp.display()));
         return Ok(true);
     }
@@ -329,7 +329,24 @@ pub fn compile_exe(
         libqb_coverage: o.libqb_coverage,
         emsdk,
     };
-    build::write_fragments(&build_dir, &fragments).map_err(|e| e.to_string())?;
+    let build_dir = build::take_build_dir(&roots.libqb, exe)?;
+    let in_libqb = build_dir != build::build_dir(exe);
+    build::write_fragments(&build_dir, &fragments).map_err(|e| {
+        if in_libqb {
+            build::cannot_write_program(&build_dir, exe, &e)
+        } else {
+            e.to_string()
+        }
+    })?;
+    // After the build: the folder goes, or `--keep-build` keeps it. Inside libqb's copy no one would look for it, so
+    // its path is printed (design D6 of `build-path-spaces`).
+    let finish = |out: &mut dyn FnMut(&str)| {
+        if !o.keep_build {
+            let _ = std::fs::remove_dir_all(&build_dir);
+        } else if in_libqb && !o.quiet {
+            out(&format!("build folder kept: {}\n", build_dir.display()));
+        }
+    };
     let icon = exe_icon_path(&fe, input, include_root);
     let exe_name = exe
         .file_name()
@@ -346,14 +363,22 @@ pub fn compile_exe(
     }
     build::write_embedded(&build_dir, &used_embedded_files(&fe, input, include_root)?)?;
     if o.print_build_inputs {
+        // Inside libqb's copy no one would find the folder: it goes, but for a failure's, which the message names.
+        let remove = || {
+            if in_libqb && !o.keep_build {
+                let _ = std::fs::remove_dir_all(&build_dir);
+            }
+        };
         // A program whose executable holds its build time is built each time: it has no key to print.
         if settings.uncached {
+            remove();
             out("uncached\n");
             return Ok(true);
         }
         let key = build::program_inputs_key(&roots, &build_dir, &settings);
         // The libqb half on a line of its own (design D6 of `own-libqb`): the objects the link takes, built first.
         let libqb_key = build::libqb_inputs_key(&roots, &build_dir, &settings).map_err(|e| e.to_string())?;
+        remove();
         out(&format!("{key}\n{libqb_key}\n"));
         return Ok(true);
     }
@@ -368,9 +393,7 @@ pub fn compile_exe(
             }
             out(&fe.render_diagnostics());
             out(&format!("{}\n", fe.diagnostics.summary()));
-            if !o.keep_build {
-                let _ = std::fs::remove_dir_all(&build_dir);
-            }
+            finish(out);
             return Ok(false);
         }
         // A header or library of the system packages missing on Linux: the packages named after the toolchain's
@@ -391,9 +414,7 @@ pub fn compile_exe(
         let path = build::debug_path(exe);
         std::fs::write(&path, info.to_json()).map_err(|e| format!("writing {}: {e}", path.display()))?;
     }
-    if !o.keep_build {
-        let _ = std::fs::remove_dir_all(&build_dir);
-    }
+    finish(out);
     if !o.quiet {
         // A web folder is named by its page (spec `compiler/cli`, "The output of a wasm build").
         let written = if settings.web { &page } else { exe };

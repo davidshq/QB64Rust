@@ -7,6 +7,7 @@
 
 ```text
 CONST name = expression [, name = expression]...
+CONST name AS type = expression [, ...]
 ```
 
 ## Arguments
@@ -41,6 +42,15 @@ A string constant is a string literal or `+` of string constants. `CHR$(code)` g
 A floating-point suffix on the name converts the value as an assignment does: `CONST c% = 3.7` is 4. An integer
 suffix makes the constant behave as a literal with that suffix: `CONST u~% = -1` prints 65535.
 <!-- src: language/constants "CONST values" -->
+
+With the language extension `DIMINIT`, which the edition `next` turns on, the type may stand after the name:
+`CONST total AS LONG = 3` is the constant `total&` without its suffix. The type is a number type or `STRING`. Unlike
+a suffix, a whole number that does not fit the type is an error.
+<!-- src: language/constants "A CONST with a type"; verification\v93_d1_const_types -->
+
+In the edition `next`, `_ANDALSO`, `_ORELSE` and `_NEGATE` may stand in a `CONST`, and give -1 or 0 as in a
+statement: `CONST ready = 1 _ANDALSO 2` is -1.
+<!-- src: compiler/editions "Forms only the next edition allows" -->
 
 A constant used with a numeric suffix is still the constant. A default type set by `DEFINT` or `_DEFINE` does not
 type a constant: it takes the type of its value.

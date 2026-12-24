@@ -291,6 +291,22 @@ switch.
 - **WHEN** `check merge --uncommitted` runs
 - **THEN** it refuses, saying the switch is for `check full` only
 
+### Requirement: A run on the last passing build
+`check --keep-build` SHALL keep the build's last pass in place of a new build when the compiler's sources changed
+since, and SHALL run the steps that need the build without recording their results. A passing build SHALL record
+the SHA-256 of the binary it made, and a failed build SHALL keep the last pass in its record. The switch SHALL
+refuse when no pass is recorded with its binary, when the binary is not the one that pass made, and with
+`check full`, `check merge`, `--force` and `check build`, which asks for a build.
+
+#### Scenario: Another session's code does not compile
+- **WHEN** `check community/<name> --keep-build` runs after the build failed, and the binary is the one the last
+  passing build made
+- **THEN** the build does not run, the community step runs on that binary, and its record is left as it was
+
+#### Scenario: A binary built since by something else
+- **WHEN** the binary's SHA-256 differs from the one the last passing build recorded
+- **THEN** the run refuses, saying the binary is not the one that build made
+
 ### Requirement: The toolchain fallback is reported
 When a `check` run has a step on the host that builds programs, and `qb64rust` there would build with the QB64pe
 clone's toolchain rather than an installed one, the run's report SHALL say so in one line naming

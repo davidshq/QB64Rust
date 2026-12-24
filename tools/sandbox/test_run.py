@@ -594,8 +594,13 @@ class TestHereRunner(Folder):
     def runner(self, done: bool = True, hang: bool = False):
         """A stand-in for subprocess.run that records its command and writes inside.ps1's results."""
         self.calls: list[tuple[list[str], Path, int]] = []
+        self.grants: list[tuple[list[str], Path, int]] = []
 
         def fake(cmd, cwd, check, timeout):
+            if "-Grant" in cmd:
+                self.grants.append((cmd, cwd, timeout))
+                self.assertEqual(self.calls, [], "the grant comes before the run")
+                return
             self.calls.append((cmd, cwd, timeout))
             self.assertTrue((cwd / "bin" / "a.exe").is_file())
             self.assertFalse((cwd / "left-over").exists())
@@ -618,6 +623,16 @@ class TestHereRunner(Folder):
         self.assertEqual(cmd[-3:], [str(self.inside / "inside.ps1"), "-OpenGL", "D:/mesa"])
         self.assertTrue((self.run_dir / "results" / "a" / "exit").is_file())
         self.assertTrue((self.run_dir / "results" / "done").is_file())
+
+    def test_the_printer_is_granted_to_the_jobs_account_first(self):
+        """inside.ps1 -Grant runs first, for the job's own account, in the inside folder: it makes C:\\print."""
+        with mock.patch.dict(run.os.environ, {"USERNAME": "runneradmin"}):
+            run.here_run(self.run_dir, 70, self.inside, self.runner())
+        self.assertEqual(len(self.grants), 1)
+        cmd, cwd, timeout = self.grants[0]
+        self.assertEqual(cmd[-3:], [str(self.inside / "inside.ps1"), "-Grant", "runneradmin"])
+        self.assertEqual((cwd, timeout), (self.inside, run.VM_CHECK_LIMIT))
+        self.assertEqual(len(self.calls), 1)
 
     def test_without_mesa_no_opengl_argument(self):
         """Without QB64RUST_OPENGL_DIR, inside.ps1 gets no -OpenGL."""

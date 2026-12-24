@@ -4,7 +4,7 @@
 
 The forms QB64pe accepts that QB64Rust still rejects with "not supported yet", and the forms it builds
 that no test runs, from `docs/todo/someday/qb64pe-features.md` ("Deferred QB64pe features", where each
-row says why it waits). 51 rows.
+row says why it waits). 52 rows.
 
 | Group | Form |
 |---|---|
@@ -58,6 +58,7 @@ row says why it waits). 51 rows.
 | upstream, sound | `_SNDNEW` with a frame count of 0 or less: the reference takes the count as an `_UNSIGNED LONG`, so -1 asks for a sound of 4,294,967,295 frames. QB64pe now takes a `LONG` and returns 0 for a count of 0 or less |
 | upstream, sound | Sound files of 2 GB or more, and long sounds' times. The audio code opens a file with `fopen`, `fseek` and `ftell`, whose `long` is 32 bits on Windows, and `_SNDLEN` and `_SNDGETPOS` go through miniaudio's `float` seconds. QB64pe now uses 64-bit file positions (`_fseeki64`, `fseeko`) and divides the 64-bit frame count by the sample rate as a `DOUBLE`; the MOD, MIDI, HVL and RAD decoders now check a file's header before reading the whole file into memory |
 | upstream, mouse | `_MOUSESHOW` styles. In the reference `"TOPLEFT_BOTTOMRIGHT"` and `"TOPRIGHT_BOTTOMLEFT"` show each other's cursor, `_MOUSESHOW` with no style resets the cursor to the arrow, and an unknown style shows the cursor before it raises error 5. QB64pe now maps the two diagonals right, keeps the current cursor when no style is given, and raises the error without showing the cursor |
+| upstream, print | `NOT` after a `PRINT` or `LPRINT` item without a separator: `PRINT 15 NOT 7`. QB64pe now puts a semicolon before the `NOT`, as QuickBASIC does, so it prints ` 15 -8 `. Not inside parentheses, not in `PRINT USING`, and not in `PRINT #` or `WRITE` |
 | upstream, runtime | New versions of the libraries under libqb, from QB64pe after the reference: miniaudio 0.11.26 (ours 0.11.25), curl 8.24.0 (ours 8.17.0), stb_vorbis, stb_image and stb_image_write, nanosvg, miniz, clip, the Opal emulator of the RAD player, and WebP by `sg_webp` in place of `tiny_webp` |
 
 ## Other limits, the same as QB64pe's

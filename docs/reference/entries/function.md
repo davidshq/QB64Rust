@@ -41,6 +41,10 @@ a call. A FUNCTION left before its result is set, by `EXIT FUNCTION` or its end,
 A FUNCTION without parameters is called by its name alone. It may be called above its definition in the file.
 <!-- src: language/procedures "Calls"; language/procedures "Procedure definitions" -->
 
+`END SUB` may close a FUNCTION, as in QB64pe, and the FUNCTION still returns its result. In the edition `next` it
+is an error: "`END SUB` closes a FUNCTION: write `END FUNCTION`".
+<!-- src: language/procedures "Procedure definitions"; compiler/editions "Forms the next edition leaves out"; verification\v100_a1_end_of_other_kind -->
+
 The parameters work as a SUB's do: a variable passed plainly with the parameter's type is passed by reference.
 <!-- src: language/procedures "Argument passing" -->
 
@@ -141,6 +145,10 @@ gives `cd   cd   `. QB64Rust gives `ab   cd   ` (`DIVERGENCES-QB64PE.md` D-014).
 From QuickBASIC 4.5: any name starting with `FN` is a call of a `DEF FN` there, so a variable `fnx` is an error. In
 QB64Rust, as in QB64pe, it is an ordinary variable (`DIVERGENCES-QB45.md` Q-057).
 <!-- src: Q-057; verification\qb45\q45_compile_rules -->
+
+From QuickBASIC 4.5: `END SUB` closing a FUNCTION is "END SUB/FUNCTION without SUB/FUNCTION" there. QB64Rust
+accepts it outside the edition `next`, as QB64pe (`DIVERGENCES-QB45.md` Q-070).
+<!-- src: Q-070; verification\qb45\q45_end_and_declare_unchecked -->
 
 ## Availability
 

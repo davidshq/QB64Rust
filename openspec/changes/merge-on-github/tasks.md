@@ -76,3 +76,30 @@ branch pushed and are started with `gh workflow run`. Each push is asked of the 
   (`gh workflow run rust.yml --ref <branch> -f merge=true -f merge_force=true`, design D8), fetch the run, and
   compare its failures with the last local merge. A program that fails only on
   GitHub is put to the user, not added to a list.
+  First full run, 2026-12-21 (run 50718623216, commit `d6d57704`, `merge_force`): it failed, so it is not yet a
+  merge's record. It took 1 h 43 min against the local 3 h 10 min: the writers 6 min, then Windows 1 h 37 min
+  and Linux 20 min side by side. The last local merge (2026-12-16) passed every step. What failed only here:
+  - `tools`, `ruff` and `cli` (Windows): fixed on the branch `merge-github-fixes`. The Mesa variable that the job
+    sets leaked into a unit test of `run_legacy_tests.py`, the runner has no `uvx`, and a test program of
+    `guide_transcripts.rs` lacked `RETURNS`, which the edition `next` now asks for.
+  - `verification-whole` (Windows): `v40_g7_utf8_in_name`, also alone. Its file description is `café` encoded
+    twice, here as in QB64pe's recording. Its script `show_version.ps1` prints the `Ã©` in UTF-8 on the runner
+    (`caf\xc3\x83\xc2\xa9`), and as `cafAc` at home, most likely the console's code page (not checked).
+  - `linux-verification`: `v49_b_files` and `v58_s02_files` (the files listed in another order),
+    `v53_c_system` (`localappdata`) and `v82_k1_uprint_arguments` (`invalid UTF-8: 0` for 8), all also alone.
+  - `sandbox` (Windows): `lprint_page` and `printimage_page` time out with no printer, because the folder
+    `C:\print` that `inside.ps1 -Grant` makes is missing on the runner.
+  - `wasm-slice` (Windows): `v31_b_images` failed with `--jobs` ("EBUSY: resource busy or locked" in
+    `browser.mjs`) and passed alone. That fails the step by design.
+  Second full run, 2026-12-21 (run 50804362705, commit `74fb11a4`): `tools`, `ruff` and `cli` passed; the others
+  failed again, in `wasm-slice` another program (`v31_d_fonts`, the same EBUSY). What was done about them is in
+  `8e71c6fd`, after that run, so no run on GitHub has tested it:
+  - `v40_g7_utf8_in_name`: `merge.yml` sets the console's code page to 437.
+  - `v49_b_files`, `v58_s02_files` and `v53_c_system`: rows of `known.linux.list`, since the runner's folder order
+    and folders differ.
+  - `v82_k1_uprint_arguments`: the runner was right. The recorded Linux output was older than D-107, which gives an
+    invalid UTF-8 sequence the width 0 on every platform; WSL gives 0 too (2026-12-23). The output is corrected.
+  - `lprint_page` and `printimage_page`: `tools/sandbox/run.py` grants the printer first.
+  - `wasm-slice`: which file was locked is not known. The test runner cuts the message at 60 bytes, before the
+    call and the file, so `browser.mjs` now names them first. It also tries every file call again for 20 s,
+    where only reads were tried again, for 6 s (2026-12-23).

@@ -355,6 +355,106 @@ class Standing(unittest.TestCase):
         self.assertNotIn("fmt", self.repo.planned())
 
 
+class KeepBuild(unittest.TestCase):
+    """Tests of --keep-build: the last passing build is kept only when it is on record with its binary."""
+
+    def setUp(self):
+        """A repo whose every step passed, with a built binary recorded by the build's pass."""
+        self.repo = FakeRepo()
+        self.repo.pass_all()
+        self.repo.write(check.BUILT_BINARY, "binary one")
+        r = check.read_record(self.repo.root, check.BUILD)
+        r["binary_sha256"] = check.binary_sha256(self.repo.root)
+        check.write_record(self.repo.root, check.BUILD, r)
+
+    def tearDown(self):
+        """Remove what setUp made."""
+        self.repo.close()
+
+    def test_nothing_changed_the_build_stands_as_usual(self):
+        """With the compiler's sources unchanged the build stands, and nothing is kept or unrecorded."""
+        plan = check.make_plan(self.repo.root, QUICK, keep_build=True)
+        self.assertIsNone(plan.kept)
+        self.assertIsNone(plan.keep_refusal)
+
+    def test_a_changed_source_keeps_the_build_and_runs_its_users_unrecorded(self):
+        """The build does not run; each step that needs it runs, marked unrecorded; the plan names the change."""
+        self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
+        plan = check.make_plan(self.repo.root, QUICK, keep_build=True)
+        self.assertIsNone(plan.keep_refusal)
+        self.assertNotIn(check.BUILD, [p.step.name for p in plan.run])
+        self.assertIn("crates/sema/src/lib.rs", plan.kept[1])
+        users = [p for p in plan.run if check.BUILD in check.with_needs([p.step.name])]
+        self.assertTrue(users)
+        self.assertTrue(all(p.unrecorded for p in users))
+        self.assertFalse(any(p.unrecorded for p in plan.run if p not in users))
+
+    def test_a_binary_built_since_by_something_else_is_refused(self):
+        """A binary that is not the one the recorded build made refuses the run."""
+        self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
+        self.repo.write(check.BUILT_BINARY, "binary two")
+        plan = check.make_plan(self.repo.root, QUICK, keep_build=True)
+        self.assertIn("is not the binary", plan.keep_refusal)
+
+    def test_a_pass_recorded_without_its_binary_is_refused(self):
+        """A pass from before --keep-build, which holds no binary hash, cannot be kept."""
+        r = check.read_record(self.repo.root, check.BUILD)
+        del r["binary_sha256"]
+        check.write_record(self.repo.root, check.BUILD, r)
+        self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
+        plan = check.make_plan(self.repo.root, QUICK, keep_build=True)
+        self.assertIn("no passing build recorded", plan.keep_refusal)
+
+    def build_step(self, code: str) -> check.Planned:
+        """The planned build, its command replaced by a Python one-liner."""
+        self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
+        p = next(
+            p for p in check.make_plan(self.repo.root, QUICK).run if p.step.name == check.BUILD
+        )
+        p.step = steps.Step(check.BUILD, QUICK, (sys.executable, "-c", code), p.step.inputs)
+        return p
+
+    def test_a_failed_build_keeps_the_last_pass_and_it_can_still_be_kept(self):
+        """A failed build's record carries the last pass, and --keep-build keeps that one."""
+        before = check.read_record(self.repo.root, check.BUILD)
+        r = check.run_step(self.build_step("raise SystemExit(1)"), self.repo.root, False, True)
+        self.assertEqual(r["result"], "fail")
+        self.assertEqual(r["last_pass"]["binary_sha256"], before["binary_sha256"])
+        plan = check.make_plan(self.repo.root, QUICK, keep_build=True)
+        self.assertIsNone(plan.keep_refusal)
+        self.assertIsNotNone(plan.kept)
+
+    def test_a_passing_build_records_its_binary(self):
+        """A build that passes records the hash of the binary it leaves."""
+        self.repo.write(check.BUILT_BINARY, "binary three")
+        r = check.run_step(self.build_step("pass"), self.repo.root, False, True)
+        self.assertEqual(r["binary_sha256"], check.binary_sha256(self.repo.root))
+
+    def test_an_unrecorded_step_leaves_its_record_as_it_was(self):
+        """A step run on a kept build writes no record."""
+        self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
+        before = check.read_record(self.repo.root, "fmt")
+        p = next(p for p in check.make_plan(self.repo.root, QUICK).run if p.step.name == "fmt")
+        p.step = steps.Step("fmt", QUICK, (sys.executable, "-c", "pass"), p.step.inputs)
+        p.unrecorded = True
+        with contextlib.redirect_stdout(io.StringIO()):
+            check.run_step(p, self.repo.root, False, True)
+        self.assertEqual(check.read_record(self.repo.root, "fmt"), before)
+
+    def test_full_merge_force_and_build_refuse_it(self):
+        """--keep-build is refused with `check full`, `check merge`, --force and `check build`."""
+        for argv in (
+            ["full", "--keep-build"],
+            ["merge", "--keep-build"],
+            ["quick", "--force", "--keep-build"],
+            ["build", "--keep-build"],
+        ):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(check.main(argv, self.repo.root), 2, argv)
+            self.assertIn("--keep-build refused", out.getvalue())
+
+
 class Cost(unittest.TestCase):
     """What a standard change plans (spec testing/check-workflow); a change that plans more fails here."""
 

@@ -195,8 +195,9 @@ SHALL raise error 9, and a read with it SHALL give the value at position 0 of th
   `a(1).v(0)`: `DIVERGENCES-QB64PE.md` D-004)
 
 ### Requirement: C++ output and build
-The C++ emitter SHALL write every fragment that `qbx.cpp` includes into a build folder that is inside neither the
-QB64pe reference clone nor this repo's copy of libqb, and the driver SHALL build the executable with the copy's
+The C++ emitter SHALL write every fragment that `qbx.cpp` includes into a build folder of the program's own: beside
+the executable, or in the git-ignored `build` folder of this repo's copy of libqb (requirement "Where the
+build folder is"), and never in the QB64pe reference clone. The driver SHALL build the executable with the copy's
 `Makefile`, `qbx.cpp` and libqb sources and the clone's toolchain, compiling generated code with `-fwrapv`. The
 driver's flags (`-fwrapv`, `-O2` for `OptimizeCppProgram`, `-g` for a debug build) SHALL reach the program's own
 objects only; libqb's objects SHALL be built with none of them, whatever build makes them. The executable SHALL be
@@ -240,6 +241,11 @@ of the reference clone or of the copy.
 - **THEN** the second build builds libqb's objects in a folder of their own, and the third build compiles none of
   libqb's sources
 
+#### Scenario: A changed header of libqb
+- **WHEN** a header of the copy changes after its objects were built, and a program is built
+- **THEN** each object the program links that reads the header, directly or through another file, is built again,
+  and no other object is
+
 #### Scenario: Objects of an earlier build
 - **WHEN** the copy holds libqb objects built by another toolchain, and a program is built
 - **THEN** libqb's objects are built in another folder, and the other toolchain's folder is left as it was
@@ -253,6 +259,62 @@ of the reference clone or of the copy.
 - **WHEN** a build makes a new folder of objects, and another folder was last used by a build more than 30 days
   before and no build is using it
 - **THEN** the other folder is removed
+
+### Requirement: A program in any folder
+A program SHALL build whatever characters the path of its folder or of its output folder holds. The finished files
+SHALL be the same and in the same place whatever those characters are, also when libqb's copy is on another drive.
+This holds while the paths of libqb's copy, of the C++ toolchain and of the library files of `DECLARE LIBRARY` hold
+no `$`, no `&` and no letter outside the Windows code page. On Windows a finished file SHALL have the permissions a
+new file in its folder has.
+
+#### Scenario: A space in the folder
+- **WHEN** `qb64rust -x p.bas` runs on a console program in a folder named `my game`
+- **THEN** `my game` holds `p.exe`, which prints the program's output, and no build folder is left
+
+#### Scenario: Characters make and the shell read
+- **WHEN** a program is built in a folder whose name holds `$`, `'`, `&`, `;`, `%` or a letter outside the Windows
+  code page
+- **THEN** the program builds and runs
+
+#### Scenario: Another drive
+- **WHEN** a program in a folder named `my game` is on another drive than libqb's copy
+- **THEN** the finished executable is in `my game`, and no build folder is left
+
+#### Scenario: The permissions of the folder
+- **WHEN** a program is built on Windows in a folder named `my game` whose permissions differ from those of libqb's
+  copy
+- **THEN** `p.exe` has the permissions of a new file in `my game`
+
+### Requirement: Where the build folder is
+The build folder SHALL be beside the executable when its path there holds only ASCII letters and digits, `.`, `_`,
+`-`, `~`, `+`, `@`, path separators and, on Windows, `:`, and otherwise inside the `build` folder of libqb's copy.
+`-z` SHALL write its files beside the executable in every case.
+
+#### Scenario: An ordinary folder
+- **WHEN** a program in a folder of letters and digits is built with `--keep-build`
+- **THEN** its build folder is beside the executable, as before
+
+#### Scenario: -z in a folder with a space
+- **WHEN** `qb64rust -z p.bas` runs in a folder named `my game`
+- **THEN** the C++ files are in a build folder in `my game`, and its path is printed
+
+#### Scenario: A libqb that cannot be written to
+- **WHEN** libqb's copy cannot be written to and a program in a folder named `my game` is built
+- **THEN** the build fails with a message that names the folder it could not write and says why it needs it
+
+### Requirement: A build folder that is kept
+A build folder inside libqb's copy SHALL be removed after a build that worked, unless `--keep-build` was given. When
+it is kept, for that option or because the C++ build failed, the driver SHALL print its path (for the option, not
+with `-q`). A kept one SHALL be removed once no build has used it for more than 30 days, and by `-p`.
+
+#### Scenario: A failed C++ build
+- **WHEN** a program in a folder named `my game` includes a header with a C++ error
+- **THEN** the message names the build folder that was kept, that folder exists, and no executable is left
+
+#### Scenario: An old one
+- **WHEN** a build folder inside libqb's copy was last used 31 days ago, and another program in a folder named
+  `my game` is built
+- **THEN** the old folder is removed
 
 ### Requirement: libqb is this project's code, derived from QB64pe
 This repo SHALL hold the runtime libqb under `libqb\`: a `Makefile`, `internal\c` (without the toolchain),
@@ -400,9 +462,11 @@ branch SHALL be kept in the tree but not parsed or checked; an active `$ERROR` S
 A comment `'$INCLUDE:'file'` (or `REM $INCLUDE:'file'`) SHALL include the file after the line it is on;
 `$INCLUDE:'file'` without a comment SHALL be an error, as in the old compiler. A name SHALL first be looked up in
 the including file's folder, added to that folder as text, so that a name that starts with a slash or backslash
-stays inside it; a name with a drive SHALL skip this place. Then an absolute path SHALL be used as written, and a
-relative one SHALL be looked up relative to the compiler root (see the CLI spec), never relative to the working
-directory. `$INCLUDEONCE` in a file SHALL make later inclusions of that file empty. Names that open one file on disk SHALL be
+stays inside it; a name with a drive SHALL skip this place. Then, for a relative name whose first part (up to the
+first `/` or `\`) is the name of one of the project's dependencies, letter case ignored, the rest of the name SHALL
+be looked up in that dependency's folder (spec `compiler/dependencies`). Then an absolute path SHALL be used as
+written, and a relative one SHALL be looked up relative to the compiler root (see the CLI spec), never relative to
+the working directory. `$INCLUDEONCE` in a file SHALL make later inclusions of that file empty. Names that open one file on disk SHALL be
 that one file, also on Windows a name that differs only in case (D-065). A missing file, an empty name,
 or an inclusion deeper than 100 levels SHALL be an error at the include; a file that includes itself SHALL NOT be
 an error by itself. Diagnostics in an included file SHALL name that file and its line and column.
@@ -424,6 +488,21 @@ as in the old compiler.
 - **WHEN** a program includes `'$INCLUDE:'extra/x.bi'`, which exists only under the directory given with
   `--include-root`
 - **THEN** that file is included
+
+#### Scenario: Include from a dependency
+- **WHEN** the project's `qb64rust.toml` names the dependency `toolbox64`, and a program includes
+  `'$INCLUDE:'toolbox64/DS/HashTable.bi'`, and no `toolbox64` folder stands beside the including file
+- **THEN** `DS/HashTable.bi` in the dependency's folder is included, and a file it includes by a relative name
+  is looked up in its own folder first
+
+#### Scenario: The including file's folder comes first
+- **WHEN** the project names the dependency `lib`, and `lib/a.bi` exists both beside the including file and in
+  the dependency's folder
+- **THEN** the file beside the including file is included
+
+#### Scenario: A dependency's name with a backslash and in other letter case
+- **WHEN** the project names the dependency `toolbox64`, and a program includes `'$INCLUDE:'Toolbox64\DS\HashTable.bi'`
+- **THEN** `DS/HashTable.bi` in the dependency's folder is included
 
 #### Scenario: Include without a comment
 - **WHEN** a program contains `$INCLUDE:'lib.bi'` (no `'` or `REM`)

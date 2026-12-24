@@ -60,6 +60,10 @@ A `_FLOAT` shows all its digits, as with `_TOSTR$`. A `_FLOAT` set from a `DOUBL
 digits: `f = 0.1##` gives `0.1`, but `f = 0.1#` gives `0.1000000000000000056`.
 <!-- src: language/string-interpolation "The text of a value in an interpolated string" -->
 
+An [enum](enums.md)'s value stands as `PRINT` writes it, its member's name: with `h` set to `Hue.Blue`,
+`$"{h} after {Hue.Red}"` is `Blue after Red`. `CLNG(h)` in the braces gives its number.
+<!-- src: language/string-interpolation "The text of a value in an interpolated string"; verification\v95_d1_interp_enum -->
+
 There is no format in the braces yet. To set the digits, write `{_TOSTR$(price, 4)}`; to lay out a line, use
 [`PRINT USING`](print-using.md).
 <!-- src: tests\frontend\interpolation_syntax_errors.bas -->
@@ -98,8 +102,8 @@ These are compile errors at their place in the line:
 - An error in the expression, at the expression's own column: `$"{1 + "x"}"` is "cannot mix strings and
   numbers".
   <!-- src: language/string-interpolation "Braces and quotes in an interpolated string" -->
-- A value that is no number and no string, with the error of a value of its kind: a record, a list, a map, an
-  enum's value.
+- A value that is no number, no string and no enum's value, with the error of a value of its kind: a record, a
+  list, a map.
   <!-- src: language/string-interpolation "The text of a value in an interpolated string"; tests\frontend\interpolation_errors.bas -->
 - An interpolated string as a `CONST`'s value.
   <!-- src: tests\frontend\interpolation_errors.bas -->

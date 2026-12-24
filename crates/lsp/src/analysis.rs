@@ -6,7 +6,7 @@ use crate::uri::{from_path, path_key, to_path};
 use lsp_types::{DiagnosticSeverity, Range, Uri};
 use qb64rust_base::{Diagnostic, FileId, MAX_SOURCE_LEN, Severity, SourceMap, Span};
 use qb64rust_syntax::program::Tree;
-use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_candidates, parse_settled_strict};
+use qb64rust_syntax::{LoadError, Loader, ParsedProgram, include_places, parse_settled_strict};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -186,6 +186,7 @@ pub fn analyze(
         dirs: Vec::new(),
         seen: HashMap::new(),
         project,
+        library_roots: Vec::new(),
     };
     loader.set_encoding(&mut map, id, path.as_deref());
     loader.record(
@@ -216,8 +217,12 @@ struct DocLoader<'a> {
     dirs: Vec<Option<PathBuf>>,
     /// Key -> file, for files loaded already (the main file is not among them, as in the driver's loader).
     seen: HashMap<String, FileId>,
-    /// The settings file's canonical folder and the encoding and extensions it gives ([`DocLoader::set_encoding`]).
+    /// The settings file's canonical folder and the encoding and extensions it gives ([`DocLoader::set_encoding`]),
+    /// and the project's dependencies.
     project: Option<crate::Defaults>,
+    /// For each library whose descriptor was found, the folder of its files and the root it was found under, as the
+    /// command line's loader keeps them (design D6 of `project-dependencies`).
+    library_roots: Vec<(PathBuf, PathBuf)>,
 }
 
 impl DocLoader<'_> {
@@ -251,12 +256,29 @@ impl DocLoader<'_> {
 }
 
 impl DocLoader<'_> {
+    /// The project's dependencies, as the command line finds them (never fetched).
+    fn dependencies(&self) -> &[qb64rust_syntax::Dependency] {
+        self.project.as_ref().map_or(&[], |d| &d.dependencies)
+    }
+
+    /// The dependency the folder `dir` belongs to, if any.
+    fn dependency_of(&self, dir: Option<&Path>) -> Option<&qb64rust_syntax::Dependency> {
+        let dir = qb64rust_syntax::program::canonical(dir?)?;
+        let project = self.project.as_ref().map(|p| p.folder.as_path());
+        qb64rust_syntax::program::dependency_holding(self.dependencies(), project, &dir)
+    }
+
     /// Gives the file `id` at `path` the settings file's encoding and extensions when it is in that file's folder or
-    /// below it.
+    /// below it; a dependency's own when it is in a dependency's folder (design D8 of `project-dependencies`).
     fn set_encoding(&self, map: &mut SourceMap, id: FileId, path: Option<&Path>) {
         let Some(project) = &self.project else {
             return;
         };
+        if let Some(dep) = self.dependency_of(path.and_then(Path::parent)) {
+            map.set_project_encoding(id, dep.encoding);
+            map.set_project_extensions(id, dep.extensions);
+            return;
+        }
         let dir = path.and_then(Path::parent).and_then(|d| std::fs::canonicalize(d).ok());
         if dir.is_some_and(|d| d.starts_with(&project.folder)) {
             map.set_project_encoding(id, project.encoding);
@@ -296,6 +318,7 @@ impl Loader for DocLoader<'_> {
                     strict: qb64rust_base::edition::Strict::default(),
                     // No settings file, so no `strings` key: the main file's line chose.
                     strings: None,
+                    dependencies: Vec::new(),
                 });
             }
         }
@@ -307,20 +330,46 @@ impl Loader for DocLoader<'_> {
     }
 
     fn load(&mut self, map: &mut SourceMap, from: FileId, path: &[u8]) -> Result<FileId, LoadError> {
-        let dir = self.dirs[from.0 as usize].as_deref();
-        for (candidate, _) in include_candidates(path, dir.map(|d| (d, d)), self.root) {
-            if let Some(id) = self.take(map, &candidate, None)? {
-                return Ok(id);
+        let dir = self.dirs[from.0 as usize].clone();
+        let places = include_places(path, dir.as_deref().map(|d| (d, d)), self.dependencies(), self.root);
+        for place in places {
+            match place {
+                Ok((candidate, _)) => {
+                    if let Some(id) = self.take(map, &candidate, None)? {
+                        return Ok(id);
+                    }
+                }
+                Err(why) => return Err(LoadError::Unreadable(why)),
             }
         }
         Err(LoadError::NotFound)
     }
 
     fn load_root(&mut self, map: &mut SourceMap, path: &Path) -> Result<FileId, LoadError> {
-        // Named as the old compiler names a library file: by its path under the compiler root.
-        let shown = path.to_string_lossy().into_owned();
-        self.take(map, &self.root.join(path), Some(shown))?
-            .ok_or(LoadError::NotFound)
+        let found = self.library_roots.iter().find(|(files, _)| path.starts_with(files));
+        match found.map(|(_, root)| root.join(path)) {
+            // A dependency's file, by its real path (design, "Risks / Trade-offs", of `project-dependencies`).
+            Some(real) => self.take(map, &real, None)?.ok_or(LoadError::NotFound),
+            None => {
+                // Named as the old compiler names a library file: by its path under the compiler root.
+                let shown = path.to_string_lossy().into_owned();
+                self.take(map, &self.root.join(path), Some(shown))?
+                    .ok_or(LoadError::NotFound)
+            }
+        }
+    }
+
+    fn unfetched(&self) -> Vec<String> {
+        qb64rust_syntax::program::unusable(self.dependencies())
+    }
+
+    fn searches_dependencies(&self) -> bool {
+        self.dependencies().iter().any(|d| d.folder.is_ok())
+    }
+
+    fn is_dependency_file(&self, file: FileId) -> bool {
+        let dir = self.dirs.get(file.0 as usize).and_then(Option::as_deref);
+        self.dependency_of(dir).is_some()
     }
 
     /// As the command line finds a module's file (spec `language/modules`, "Finding the module's file"): beside the
@@ -332,21 +381,14 @@ impl Loader for DocLoader<'_> {
         name: &str,
         path: Option<&[u8]>,
     ) -> Result<FileId, qb64rust_syntax::modules::ModuleLoadError> {
-        use qb64rust_syntax::modules::{ModuleLoadError, find_module_file};
+        use qb64rust_syntax::modules::{ModuleLoadError, find_module_file_in, module_path_file};
         let dir = self.dirs[from.0 as usize].clone().unwrap_or_default();
         let unreadable = |e: LoadError| match e {
             LoadError::NotFound => ModuleLoadError::Unreadable("not found".into()),
             LoadError::Unreadable(why) => ModuleLoadError::Unreadable(why),
         };
         let real = match path {
-            Some(path) => {
-                let rel = qb64rust_base::host_path(&qb64rust_syntax::include_name(path).to_string_lossy());
-                let real = dir.join(rel);
-                if !real.is_file() {
-                    return Err(ModuleLoadError::NoSuchFile(real.display().to_string()));
-                }
-                real
-            }
+            Some(path) => module_path_file(path, (&dir, &dir), self.dependencies())?.0,
             None => {
                 let mut folders = vec![(dir.clone(), dir.clone())];
                 if let Some(project) = &self.project
@@ -354,7 +396,7 @@ impl Loader for DocLoader<'_> {
                 {
                     folders.push((project.folder.clone(), project.folder.clone()));
                 }
-                find_module_file(name, &folders)?.0
+                find_module_file_in(name, &folders, self.dependencies())?.0
             }
         };
         self.take(map, &real, None)
@@ -362,15 +404,32 @@ impl Loader for DocLoader<'_> {
             .ok_or_else(|| unreadable(LoadError::NotFound))
     }
 
+    /// As the command line finds a descriptor: in each dependency in the table's order, then under the compiler
+    /// root (design D6 of `project-dependencies`).
     fn library(&mut self, name: &[u8]) -> Result<Vec<u8>, LoadError> {
-        let path = self.root.join(qb64rust_syntax::library::descriptor_path(name));
-        if let Some(f) = self.open.get(&path_key(&path)) {
-            return Ok(f.bytes.to_vec());
+        let descriptor = qb64rust_syntax::library::descriptor_path(name);
+        let deps: Vec<PathBuf> = (self.dependencies().iter())
+            .filter_map(|d| d.folder.as_ref().ok().cloned())
+            .collect();
+        for (root, is_dep) in deps
+            .into_iter()
+            .map(|d| (d, true))
+            .chain([(self.root.to_path_buf(), false)])
+        {
+            let path = root.join(&descriptor);
+            let text = match self.open.get(&path_key(&path)) {
+                Some(f) => f.bytes.to_vec(),
+                None if path.is_file() => std::fs::read(&path).map_err(|e| LoadError::Unreadable(e.to_string()))?,
+                None => continue,
+            };
+            let files = qb64rust_syntax::library::file_path(name, b"");
+            self.library_roots.retain(|(f, _)| *f != files);
+            if is_dep {
+                self.library_roots.push((files, root));
+            }
+            return Ok(text);
         }
-        if !path.is_file() {
-            return Err(LoadError::NotFound);
-        }
-        std::fs::read(&path).map_err(|e| LoadError::Unreadable(e.to_string()))
+        Err(LoadError::NotFound)
     }
 }
 

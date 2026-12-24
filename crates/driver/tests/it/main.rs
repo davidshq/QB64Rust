@@ -5,6 +5,7 @@ mod call_trace;
 mod check;
 mod cli;
 mod consts_v45;
+mod dependencies;
 mod editions;
 mod encoding;
 mod extensions;

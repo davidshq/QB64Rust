@@ -40,6 +40,8 @@ void instr() {
     CHECK_INT("INSTR: from -3", func_instr(-3, lit("abc"), lit("a"), 1), 1);
     CHECK_INT("INSTR: from past the end", func_instr(9, lit("abc"), lit("a"), 1), 0);
     CHECK_INT("INSTR: longer than what is left", func_instr(3, lit("abc"), lit("cd"), 1), 0);
+    CHECK_INT("INSTR: past two partial matches", func_instr(0, lit("abxabyabc"), lit("abc"), 0), 7);
+    CHECK_INT("INSTR: the last place it fits", func_instr(0, lit("aaab"), lit("ab"), 0), 3);
     CHECK_INT("_INSTRREV: the last", func__instrrev(0, lit("hello hello"), lit("lo"), 0), 10);
     CHECK_INT("_INSTRREV: from 9", func__instrrev(9, lit("hello hello"), lit("lo"), 1), 4);
     CHECK_INT("_INSTRREV: not found", func__instrrev(0, lit("hello"), lit("z"), 0), 0);
@@ -91,6 +93,30 @@ void mid_statement() {
     qbs_free(s);
 }
 
+// Each trim of a literal (copied), a temporary string (trimmed in place) and a variable (copied, itself unchanged).
+void trims() {
+    struct Case {
+        const char *s, *ltrim, *rtrim;
+    };
+    const Case cases[] = {
+        {"", "", ""},          {" ", "", ""},           {"   ", "", ""},      {"a", "a", "a"},
+        {" a", "a", " a"},     {"a ", "a ", "a"},       {"  a b  ", "a b  ", "  a b"},
+        {"\t a \t", "\t a \t", "\t a \t"},
+    };
+    for (const Case &c : cases) {
+        std::string name = quoted(c.s);
+        qbs *variable = string_of(c.s);
+        CHECK_TEXT(("LTRIM$ of the literal " + name).c_str(), text(qbs_ltrim(lit(c.s))), c.ltrim);
+        CHECK_TEXT(("RTRIM$ of the literal " + name).c_str(), text(qbs_rtrim(lit(c.s))), c.rtrim);
+        CHECK_TEXT(("LTRIM$ of a temporary " + name).c_str(), text(qbs_ltrim(qbs_add(variable, lit("")))), c.ltrim);
+        CHECK_TEXT(("RTRIM$ of a temporary " + name).c_str(), text(qbs_rtrim(qbs_add(variable, lit("")))), c.rtrim);
+        CHECK_TEXT(("LTRIM$ of a variable " + name).c_str(), text(qbs_ltrim(variable)), c.ltrim);
+        CHECK_TEXT(("RTRIM$ of a variable " + name).c_str(), text(qbs_rtrim(variable)), c.rtrim);
+        CHECK_TEXT(("the variable after the trims " + name).c_str(), text(variable), c.s);
+        qbs_free(variable);
+    }
+}
+
 void others() {
     qbs *s = string_of("abcdef");
     sub_lset(s, lit("xy"));
@@ -120,6 +146,7 @@ int32_t string_functions_tests() {
     string_functions_test::instr();
     string_functions_test::mid_function();
     string_functions_test::mid_statement();
+    string_functions_test::trims();
     string_functions_test::others();
     return libqb_test::finish("string_functions");
 }

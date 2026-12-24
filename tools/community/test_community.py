@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -227,6 +228,13 @@ class FetchTests(Base):
         with self.assertRaises(c.ToolError):
             c.fetch_repo(hard, c.Repo("f", str(r), pin), self.root)
 
+    def test_an_inherited_repository_is_not_used(self):
+        """GIT_DIR, which git sets in a hook, does not reach a command."""
+        with mock.patch.dict(os.environ, {"GIT_DIR": "x", "GIT_CONFIG_COUNT": "0"}):
+            env = c.Git(self.root / ".no-hooks").env
+        self.assertNotIn("GIT_DIR", env)
+        self.assertIn("GIT_CONFIG_COUNT", env)
+
     def test_an_old_git_is_refused(self):
         """An old git is refused."""
         with self.assertRaises(c.ToolError) as cm:
@@ -299,6 +307,37 @@ class ManifestTests(unittest.TestCase):
         """An include root must name a repository."""
         with self.assertRaises(c.ToolError):
             self.load(self.GOOD + 'include_root = "nope"\n')
+
+    def test_an_include_root_may_name_its_own_repository(self):
+        """A repository may be its own include root, so its programs find `$EMBED` names under the clone."""
+        (repo,) = self.load(self.GOOD)
+        (again,) = self.load(self.GOOD + f'include_root = "{repo.name}"\n')
+        self.assertEqual(again.include_root, repo.name)
+
+    def test_an_exclude_pattern_needs_a_safe_path_and_a_reason(self):
+        """An exclude entry is a table of pattern = reason; an unsafe pattern or an empty reason is refused."""
+        r = self.load(self.GOOD + 'exclude = { "FB/*" = "FreeBASIC versions" }\n')
+        self.assertEqual(r[0].exclude, {"FB/*": "FreeBASIC versions"})
+        for bad in (
+            'exclude = ["FB/*"]',
+            'exclude = { "../x/*" = "why" }',
+            'exclude = { "/abs/*" = "why" }',
+            'exclude = { "FB/*" = "" }',
+            'exclude = { "FB/*" = 3 }',
+        ):
+            with self.assertRaises(c.ToolError, msg=bad):
+                self.load(self.GOOD + bad + "\n")
+
+    def test_excluded_by_matches_without_case_and_across_folders(self):
+        """`*` crosses folders and case does not count; a path outside the patterns is not excluded."""
+        r = c.Repo(
+            "a", "u", "a" * 40, exclude={"FB/*": "FreeBASIC versions", "*.fb.bas": "FreeBASIC"}
+        )
+        self.assertEqual(r.excluded_by("FB/AMENU.BAS"), "FB/*")
+        self.assertEqual(r.excluded_by("fb/deep/x.bas"), "FB/*")
+        self.assertEqual(r.excluded_by("src/x.FB.bas"), "*.fb.bas")
+        self.assertIsNone(r.excluded_by("QB64/AMENU.BAS"))
+        self.assertIsNone(c.Repo("a", "u", "a" * 40).excluded_by("FB/x.bas"))
 
     def test_the_real_manifest_loads(self):
         """The real manifest loads."""
@@ -549,6 +588,23 @@ class CheckTests(Base):
         text = seen.read_text()
         self.assertIn("--include-root", text)
         self.assertIn(str(self.root / "b"), text)
+
+    def test_excluded_programs_are_not_checked_and_are_counted(self):
+        """A program the manifest excludes is not checked; the count and reason of each pattern are printed."""
+        self.write("a", "FB/fb.bas", "FAIL")
+        repos = [
+            c.Repo(
+                "a", "u", self.pin, exclude={"fb/*": "FreeBASIC versions", "none/*": "nothing here"}
+            )
+        ]
+        res, out = None, ""
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as so:
+            res = c.run_checks([sys.executable, str(self.qb)], repos, self.root, 1, 30)
+            out = so.getvalue()
+        self.assertNotIn("a/FB/fb.bas", [r["program"] for r in res])
+        self.assertIn("a/ok.bas", [r["program"] for r in res])
+        self.assertIn("left out 1 programs of a matching 'fb/*': FreeBASIC versions", out)
+        self.assertIn("left out 0 programs of a matching 'none/*': nothing here", out)
 
     def test_names_with_control_characters_are_left_out(self):
         """Names with control characters are left out."""

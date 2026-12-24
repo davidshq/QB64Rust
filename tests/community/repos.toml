@@ -7,7 +7,12 @@
 #   commit        full SHA-1
 #   license       as the GitHub API reports it ("none" when it reports no license)
 #   submodules    path -> url and commit; cloned from this URL, never from the repository's .gitmodules
-#   include_root  a repository's name: that clone's folder is the compiler's --include-root for these programs
+#   include_root  a repository's name: that clone's folder is the compiler's --include-root for these programs. It
+#                 may name the repository itself, whose programs then find a relative `$INCLUDE` or `$EMBED` name
+#                 under the clone's root, as when QB64pe's folder holds the project
+#   exclude       pattern -> reason: files `check` leaves out, only those written for another compiler or dialect,
+#                 never a QB64 program that fails. Matched against the path in the clone; case does not count and
+#                 `*` also matches `/`
 #
 # Left out (study 44): qb40/abc-archive (packed programs), gmunaro/openstrut-v1 (provenance),
 # hsehestedt/WIM-Tools (edits Windows images), the hoard of GW-BASIC programs and Microsoft's samples
@@ -449,3 +454,105 @@ name = "qb64-demos-by-waltersmind"
 url = "https://github.com/TheJoyfulProgrammer/QB64-Demos-by-Waltersmind"
 commit = "db097abf0fe04a5b1850aad540b752e00fd99f8b"
 license = "MIT"
+
+# Added 2026-12-21 (user), each pinned to its default branch of that day: a GitHub search for .bas files that
+# use QB64-only words, less the repositories whose programs other clones here already hold.
+# A QB64-PE game of many modules: 3D, audio and a scene sequencer. Its build links assets/ into QB64pe's folder,
+# so `$EMBED:'assets/...'` is found under the compiler root: the clone itself here.
+[[repo]]
+name = "super-spaceguy-shooter"
+url = "https://github.com/theraccoonbear/Super-Spaceguy-Shooter"
+commit = "a2c98a7ece2a915e5b71f0ac97e182c029b85830"
+license = "GPL-3.0"
+include_root = "super-spaceguy-shooter"
+
+# QuickPak Professional carried over to QB64; FB holds the same library for FreeBASIC.
+[[repo]]
+name = "quickpakpro"
+url = "https://github.com/DualBrain/QuickPakPro"
+commit = "723dbb61d67fd72099c743f50d013d93cfcbfa68"
+license = "MIT"
+exclude = { "FB/*" = "the FreeBASIC version of the library" }
+
+[[repo]]
+name = "img2ans"
+url = "https://github.com/grymmjack/img2ans"
+commit = "2177f2d78ee4185e418fafe6c3bd9b71e57e84cb"
+license = "none"
+submodules = { "include/InForm-PE" = { url = "https://github.com/a740g/InForm-PE", commit = "3820134c76970c004376cc8f92433065643966a3" }, "include/QB64_GJ_LIB" = { url = "https://github.com/grymmjack/QB64_GJ_LIB", commit = "4400d3ab126bf0d4458246d84216e3d3776b76b2" }, "include/RhoSigma-QB64Library" = { url = "https://github.com/grymmjack/RhoSigma-QB64Library", commit = "57dd281e0cf05ee11183b48464c8311e3e96d9ff" } }
+
+[[repo]]
+name = "snippets"
+url = "https://github.com/FellippeHeitor/Snippets"
+commit = "dcb0c280c6a6d41c79c4df581ae916fbfc364f10"
+license = "MIT"
+
+[[repo]]
+name = "bin2data"
+url = "https://github.com/a740g/Bin2Data"
+commit = "d0def99f3753c03a5ec10b1e98cf5ab1f8baa25f"
+license = "MIT"
+
+[[repo]]
+name = "ansi-print-64"
+url = "https://github.com/a740g/ANSI-Print-64"
+commit = "b3043ff343cc7026a6e275eee18c322be92eb906"
+license = "MIT"
+submodules = { "include" = { url = "https://github.com/a740g/Toolbox64", commit = "528e433c385b6bbde185bbe616a89bb061daa779" } }
+
+[[repo]]
+name = "libxmp-64"
+url = "https://github.com/a740g/Libxmp-64"
+commit = "59715084b4c887abc7add787477c207e7ab14fac"
+license = "MIT"
+
+# Added 2026-12-21 (user), each pinned to its default branch of that day: programs written for QBasic 1.1 and
+# QuickBASIC, not for QB64. A failure here may be a form QB64pe lacks too, such as DEF FN. Grumbel/qbasic was
+# left out: it tracks a folder named `c:`, which Windows cannot check out.
+
+# Games and utilities for QBasic 1.1 (the repository is archived).
+[[repo]]
+name = "tatwi-qbasic"
+url = "https://github.com/Tatwi/QBasic"
+commit = "bd4b57317b0fb9e26701683afa8a11fc9d50aea1"
+license = "AGPL-3.0"
+
+# The samples that came with Microsoft's BASICs. The repository keeps each set on a branch of its own, so each
+# entry pins one branch's commit: QBasic, QuickBASIC (versions 1.0 to 4.5), Game Shop, the copies adapted for
+# QB64, and the beta of MS-DOS 5 (branch 16-bit). Its FreeBASIC branch is left out.
+[[repo]]
+name = "classic-qbasic"
+url = "https://github.com/InsaneJetman/classic-qbasic"
+commit = "b8cac071c491b3b2d8aa58810120752f1400330f"
+license = "none"
+
+[[repo]]
+name = "classic-quickbasic"
+url = "https://github.com/InsaneJetman/classic-qbasic"
+commit = "a92f7b887864978e6546cf5489664d8cf709676d"
+license = "none"
+
+[[repo]]
+name = "classic-gameshop"
+url = "https://github.com/InsaneJetman/classic-qbasic"
+commit = "e85c2d8d04dcf9e68b85615d7b3bc53dd7513842"
+license = "none"
+
+[[repo]]
+name = "classic-qb64"
+url = "https://github.com/InsaneJetman/classic-qbasic"
+commit = "f759aad88474bceeab7968a5824784c5c6adcaf1"
+license = "none"
+
+[[repo]]
+name = "classic-16-bit"
+url = "https://github.com/InsaneJetman/classic-qbasic"
+commit = "9124e7d9653286b6463eb0b1df9780febc11d2f0"
+license = "none"
+
+# The Oregon Trail as a BASIC listing.
+[[repo]]
+name = "oregon-trail"
+url = "https://github.com/clintmoyer/oregon-trail"
+commit = "49b3620e0aad22f12c13730174fed61e66556c52"
+license = "Unlicense"

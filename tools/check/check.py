@@ -550,6 +550,9 @@ class Planned:
     where: str = HOST
     # Arguments added to the step's command: the `--only` of each repository of `check community/<names>`.
     extra: tuple[str, ...] = ()
+    # Run on a build kept by `--keep-build`, not on the tree's sources: its record is not written, so its result
+    # never stands for the tree.
+    unrecorded: bool = False
 
 
 @dataclass
@@ -563,6 +566,10 @@ class Plan:
     # Why the suites VM cannot be used, when the run asked for it with `--where vm`: its VM steps then fail with
     # this, and the host's run (design D9).
     vm_refusal: str | None = None
+    # `--keep-build`: the build's last pass that the run keeps in place of a new build, with the files changed since
+    # it; or why it cannot keep one, which refuses the run.
+    kept: tuple[dict, str] | None = None
+    keep_refusal: str | None = None
 
 
 # The parts of a merge on GitHub's runners, one job each (OpenSpec change merge-on-github, design D2): the writers
@@ -645,6 +652,7 @@ def make_plan(
     merge: bool = False,
     where: str = HOST,
     builtins: tuple[str, ...] = (),
+    keep_build: bool = False,
 ) -> Plan:
     """Which steps of the layer (or the named ones) run, which stand, and which the quick layer leaves to the full
     one, with why. `names` must hold the steps the named ones need (with_needs): a step's fingerprint takes theirs,
@@ -652,7 +660,8 @@ def make_plan(
     stands; the others by the usual rule. `merge` (and the merge layer): a step stands only on a pass of an earlier
     merge with the same fingerprint (design D3 of check-rejudge). `where`: VM puts the steps that may run in the
     suites VM there (`place_of`), which their fingerprints hold. `builtins` (`--builtins`): the built-ins a
-    libqb change reaches, which narrow the quick layer's program steps (`narrowed`)."""
+    libqb change reaches, which narrow the quick layer's program steps (`narrowed`). `keep_build` (`--keep-build`):
+    the build's last pass is kept when the build would run, and the steps that need it run unrecorded."""
     external.cache_clear()
     files = repo_files(root)
     hashes = Hashes(root)
@@ -679,6 +688,22 @@ def make_plan(
         inputs = inputs_of(step, root, files, hashes, done, place_of(step, where))
         done[step.name] = inputs
         record = read_record(root, step.name)
+        if (
+            keep_build
+            and step.name == BUILD
+            and not (
+                record
+                and record.get("result") == "pass"
+                and record.get("fingerprint") == inputs.fingerprint
+            )
+        ):
+            last, why = kept_build(root, record)
+            if last is None:
+                plan.keep_refusal = f"--keep-build refused: {why}"
+                return plan
+            changed = changed_files(last.get("files") or {}, inputs.files)
+            plan.kept = (last, describe(changed) or "its command or a step it needs")
+            continue
         if force:
             plan.run.append(Planned(step, inputs, "--force", merge=merge))
             continue
@@ -757,6 +782,9 @@ def make_plan(
             plan.run.append(Planned(step, inputs, reason, only, mark))
     for p in plan.run:
         p.where = place_of(p.step, where)
+        # On a kept build, a step that needs it tests that build, not the tree: its result is not recorded.
+        if plan.kept and BUILD in with_needs([p.step.name]):
+            p.unrecorded = True
     hashes.save()
     return plan
 
@@ -1387,8 +1415,62 @@ def run_step(
     runner = runner_at_start if every_program else (previous or {}).get("uncached_runner")
     if runner:
         record["uncached_runner"] = runner
-    write_record(root, p.step.name, record)
+    if p.step.name == BUILD:
+        if rc == 0:
+            # What `--keep-build` checks the binary against, so that it keeps only a build this step made.
+            record["binary_sha256"] = binary_sha256(root)
+        else:
+            # A failed build leaves the last binary that built: its pass is kept for `--keep-build`.
+            last = last_build_pass(previous)
+            if last:
+                record["last_pass"] = last
+    if p.unrecorded:
+        print("          not recorded: run on the build kept by --keep-build", flush=True)
+    else:
+        write_record(root, p.step.name, record)
     return record
+
+
+# The step that builds the compiler, and the binary it makes, which `--keep-build` keeps.
+BUILD = "build"
+BUILT_BINARY = "target/release/qb64rust" + (".exe" if os.name == "nt" else "")
+
+
+def binary_sha256(root: Path) -> str | None:
+    """SHA-256 of the built compiler, or None when there is none."""
+    try:
+        return hashlib.sha256((root / BUILT_BINARY).read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def last_build_pass(record: dict | None) -> dict | None:
+    """The build's last pass as `--keep-build` needs it: when it started, its fingerprint, files and binary. From
+    the record itself when it passed, else from the pass it kept."""
+    if not record:
+        return None
+    if record.get("result") == "pass":
+        if not record.get("binary_sha256"):
+            return None
+        return {k: record.get(k) for k in ("started", "fingerprint", "files", "binary_sha256")}
+    return record.get("last_pass")
+
+
+def kept_build(root: Path, record: dict | None) -> tuple[dict | None, str]:
+    """The build's last pass that `--keep-build` may keep, or None and why not: there must be one, recorded with
+    its binary, and the binary must be the one it made."""
+    last = last_build_pass(record)
+    if not last:
+        return None, (
+            "no passing build recorded with its binary (a build that passed after --keep-build was added records "
+            "one)"
+        )
+    if binary_sha256(root) != last["binary_sha256"]:
+        return None, (
+            f"{BUILT_BINARY} is not the binary the build of {when(last['started'])} made (built since by something "
+            "else, or removed)"
+        )
+    return last, ""
 
 
 def uncached_line(root: Path, now: float | None = None) -> str:
@@ -1508,6 +1590,12 @@ def print_plan(plan: Plan) -> None:
         print(
             f"  standing  {step.name:<18} passed{in_vm_word(record.get('where'))} {when(record['started'])}, "
             f"{record['seconds']:g}s"
+        )
+    if plan.kept:
+        last, changed = plan.kept
+        print(
+            f"  kept      {BUILD:<18} the build of {when(last['started'])} (--keep-build); its sources differ from "
+            f"the tree's: {changed}. The steps that need it run unrecorded."
         )
     for step, why in plan.left:
         print(f"  left      {step.name:<18} for `check full` ({why})")
@@ -2198,7 +2286,24 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
         help="merge: only the writers, the Windows steps or the Linux steps, one job each of a merge on GitHub's "
         "runners (.github/workflows/merge.yml)",
     )
+    ap.add_argument(
+        "--keep-build",
+        action="store_true",
+        help="keep the last build that passed when the compiler's sources changed (another session's unfinished "
+        "work); the steps that need it run, and their results are not recorded",
+    )
     a = ap.parse_args(argv)
+    if a.keep_build and (a.what in (FULL, MERGE) or a.force):
+        print(
+            "--keep-build refused: with --force, `check full` or `check merge`, whose results are to describe the "
+            "tree or a commit"
+        )
+        return 2
+    if a.keep_build and a.what == BUILD:
+        print(
+            "--keep-build refused: `check build` asks for a build, and --keep-build would run none"
+        )
+        return 2
     if a.uncommitted and a.what != FULL:
         why = ": a merge's results are to describe the merge commit" if a.what == MERGE else ""
         print(f"--uncommitted applies to `check {FULL}` only{why}")
@@ -2226,6 +2331,7 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
 
 def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
     """What `main` was asked for, other than `status` and `history`: a layer, a step or a target."""
+    keep_build = getattr(a, "keep_build", False)
     if a.what in (QUICK, FULL, MERGE):
         if a.what != QUICK and not a.plan:
             changes = dirty(root)
@@ -2262,7 +2368,10 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
                 f"--builtins ignored: no coverage records in {COUNTS} (written by `check merge`)",
                 flush=True,
             )
-        plan = keep_part(make_plan(root, a.what, a.force, where=where, builtins=builtins), a.part)
+        plan = keep_part(
+            make_plan(root, a.what, a.force, where=where, builtins=builtins, keep_build=keep_build),
+            a.part,
+        )
     else:
         repos = community_repos(root, a.what)
         if isinstance(repos, str):
@@ -2281,7 +2390,12 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
                 )
             if RUNNER in cmd:
                 # A program runs on what its suite's step needs, unless they stand.
-                first = make_plan(root, FULL, a.force, with_needs(program_needs(cmd)))
+                first = make_plan(
+                    root, FULL, a.force, with_needs(program_needs(cmd)), keep_build=keep_build
+                )
+                if first.keep_refusal:
+                    print(first.keep_refusal)
+                    return 2
                 print_plan(first)
                 if first.run and execute(root, first, a.force, f"build for {a.what}") != 0:
                     return 1
@@ -2297,12 +2411,23 @@ def run_asked(a: argparse.Namespace, argv: list[str], root: Path) -> int:
         # Asked for by name, a step runs even when it stands (its pass cache serves what is unchanged); the steps
         # it needs run first unless they stand.
         where, refusal = choose_place(root, a.what, a.where, BY_NAME[name].vm)
-        plan = make_plan(root, FULL, a.force, with_needs([name]), asked=(name,), where=where)
+        plan = make_plan(
+            root,
+            FULL,
+            a.force,
+            with_needs([name]),
+            asked=(name,),
+            where=where,
+            keep_build=keep_build,
+        )
         for p in plan.run:
             if repos and p.step.name == COMMUNITY_PARTIAL:
                 p.extra = tuple(x for n in repos for x in ("--only", n))
                 p.reason += f": {', '.join(repos)}"
     plan.vm_refusal = refusal
+    if plan.keep_refusal:
+        print(plan.keep_refusal)
+        return 2
     print_plan(plan)
     if a.what == MERGE:
         print(uncached_line(root), flush=True)

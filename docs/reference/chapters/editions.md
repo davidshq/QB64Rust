@@ -37,7 +37,8 @@ edition = "next"
 | Declared variables | no | yes |
 | A label that nothing uses | a [warning](lints.md) | an error |
 | The older forms [below](#forms-that-next-leaves-out) | yes | errors |
-<!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out" -->
+| The forms [only `next` allows](#forms-only-next-allows) | errors | yes |
+<!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out"; compiler/editions "Forms only the next edition allows" -->
 
 With declared variables, the whole program is checked as if its main file began with `OPTION _EXPLICIT`, as
 `qb64rust -e` checks it. A variable used without a declaration is a compile error, also in an included file, and
@@ -63,6 +64,7 @@ Each of these is a compile error in `next`, in every file of the program, and no
 | `FUNCTION Half (x AS LONG)`, a result without a type | `FUNCTION Half (x AS LONG) RETURNS LONG` |
 | [`DEFINT`](../entries/defint.md) and the like, [`_DEFINE`](../entries/_define.md) | A type in each declaration |
 | [`DECLARE SUB`](../entries/declare.md), `DECLARE FUNCTION` | Nothing: leave the line out. `DECLARE LIBRARY` stays |
+| `END SUB` closing a FUNCTION, `END FUNCTION` closing a SUB | The `END` of the procedure's own kind |
 | A [`GOTO`](../entries/goto.md) into a loop or another block, also from one part of an `IF` into another | A jump may leave a block |
 | A SUB and a FUNCTION of one name | Two names |
 | `ON TIMER(1) Tick 3` | `ON TIMER(1) Tick(3)` |
@@ -72,6 +74,24 @@ Each of these is a compile error in `next`, in every file of the program, and no
 A `REDIM` of an array whose type was given with `AS` above needs no type. QB64pe's color file, which `$COLOR` adds, is
 not held to these rules.
 <!-- src: compiler/editions "Forms the next edition leaves out" -->
+
+## Forms only next allows
+
+QB64pe refuses each of these, and `next` accepts it:
+
+| Form | Comes with |
+|---|---|
+| A parameter whose `TYPE` stands below its SUB or FUNCTION | `next` itself |
+| `_ANDALSO`, `_ORELSE` and `_NEGATE` in a [`CONST`](../entries/const.md) | `next` itself |
+| `CONST total AS LONG = 3`, a constant with a type | `DIMINIT` |
+| [`STATIC`](../entries/static.md) `calls AS LONG = 10`, a first value stored when the program starts | `DIMINIT` |
+| An enum's value in an [interpolated string](string-interpolation.md), written as its member's name | `INTERPOLATION` and `ENUM` |
+| `a(1), r = DivMod(17, 5)`, an element or an item as the first of several [targets](../entries/let.md) | `RETURNVALUE` and `CALLPARENS` |
+<!-- src: compiler/editions "Forms only the next edition allows"; crates\driver\tests\it\editions.rs -->
+
+The first two belong to `next` and no setting turns them on in the edition `qb64pe`. The others come with
+[language extensions](extensions.md) that `next` turns on, and a file of the edition `qb64pe` may turn those on.
+<!-- src: compiler/editions "Forms only the next edition allows" -->
 
 ## Settings that go over the edition
 
@@ -161,6 +181,10 @@ words. A `REF TYPE` block defines a record that is shared and not copied ([REF T
 The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors after release 0.8.0, and a program that
 has one no longer compiles until it is written the other way.
 <!-- src: compiler/editions "Forms the next edition leaves out" -->
+
+The forms [only `next` allows](#forms-only-next-allows) joined it in release 0.10.0. Each was an error before, so
+no project changes.
+<!-- src: compiler/editions "Forms only the next edition allows" -->
 
 An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the
 label out. `qb64rust -w` names them all in a program of the edition `qb64pe` (the lint `unused-label`).

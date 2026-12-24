@@ -275,6 +275,8 @@ fn recovery_stray_end_sub() {
     insta::assert_snapshot!(tree("PRINT 0\nEND SUB\nPRINT 1\n"));
 }
 
+/// `END FUNCTION` closes a SUB with no error, as in QB64pe (`verification\v100_a1`); the edition `next` refuses it in
+/// the checker.
 #[test]
 fn recovery_wrong_end_kind() {
     insta::assert_snapshot!(tree("SUB a\n  PRINT 1\nEND FUNCTION\nPRINT 2\n"));

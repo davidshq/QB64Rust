@@ -28,6 +28,12 @@ root folder. It is never looked for relative to the folder the compiler runs in,
 when the `$INCLUDE` stands in another included file.
 <!-- src: compiler/pipeline "Included files"; verification\v16_m7_order; verification\v16_m7_main_folder -->
 
+In a project whose `qb64rust.toml` has a `[dependencies]` table, a name whose first part is a dependency's name,
+such as `'$INCLUDE:'toolbox64/DS/HashTable.bi'`, is looked for in that dependency's folder after the including
+file's folder and before the compiler's root. Letter case is ignored, and `\` may stand for `/`. A git dependency
+that `qb64rust fetch` has not fetched is an error at the include, which says to run it.
+<!-- src: compiler/pipeline "Included files"; crates\driver\tests\it\dependencies.rs -->
+
 The name is added to the folder of the file that holds the `$INCLUDE` as text. So a name that starts with a slash
 or a backslash, such as `'$INCLUDE: '/../lib/types.bi'`, is still looked for in that folder, not at the root of
 the drive.

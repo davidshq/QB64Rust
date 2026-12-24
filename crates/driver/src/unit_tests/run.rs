@@ -222,7 +222,8 @@ fn build(file: &TestFile, o: &RunOptions) -> Result<PathBuf, String> {
                 &main,
                 (&settings.root, settings.encoding, settings.extensions),
             )
-            .with_strings(settings.strings);
+            .with_strings(settings.strings)
+            .with_dependencies(settings.dependencies.clone());
             Box::new(if imports.lines.is_empty() {
                 loader
             } else {

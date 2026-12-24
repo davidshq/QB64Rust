@@ -115,10 +115,10 @@ already run at each merge, so what ships is checked.
 **The test engineer.** Each view gets a model free of VS Code, as `buildPlan.ts` and `formatPlan.ts` are today,
 with unit tests. The integration suite checks that each command exists, that each walkthrough step names a real
 command, and what the trees hold. A webview's HTML is a string that a unit test can compare. What no test can
-judge is whether it feels easy. That needs a person who has never used it, watched for ten minutes.
+judge is whether it feels easy.
 
 **The pragmatic engineer.** One extension (§6). Build mockups 1 to 3 as one change, because they share the
-examples and the help pages. Do not build the home page until someone has tried the walkthrough and missed it.
+examples and the help pages. Do not build the home page yet.
 Do not build mockup 5 until its question is measured. Four small rows of `SOMEDAY.md` make the editor easier
 with no panel at all and belong in the same change: snippets for the blocks, signature help, a click on an
 `$INCLUDE` path, and F1.
@@ -183,18 +183,15 @@ Questions 1 to 4 were answered on 2026-11-25 (`DECISIONS.md`); they are in the a
 to, the OpenSpec change `editor-side-panel`, was set aside on 2026-11-26 as the commit `409312f7` on the branch
 `editor-side-panel` (`DECISIONS.md` 2026-11-26).
 
-5. **The home page (mockup 4): later, or never?** The panel: not now. Ask again after a beginner has tried the
-   walkthrough.
+5. **The home page (mockup 4): later, or never?** The panel: not now.
 6. **Running beside the code (mockup 5): measure it now?** `wasm-publish` is built, so nothing blocks the
    measurement. The panel: yes, an hour's measurement, then decide with question 5 of `studies\51`.
 7. **A simpler VS Code?** Should the project offer a profile that hides what a BASIC beginner does not need? The
    panel: later, after checking what a profile can carry.
-8. **Who tries it?** The panel's test engineer asks for one person new to it, watched for ten minutes, before
-   the look is called done. Is there such a person?
 
 ## 8. Not checked
 
-- No beginner was watched. §1 is a reading of the code and the manual.
+- §1 is a reading of the code and the manual.
 - The current state of cross-origin isolation in VS Code's webviews. The sources are from 2022.
 - Whether an extension can ship or apply a VS Code profile.
 - The exact manifest form of a webview view. The search's extract of the contribution-points page did not

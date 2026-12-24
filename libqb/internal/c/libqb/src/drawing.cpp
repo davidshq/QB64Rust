@@ -9,10 +9,12 @@
 #include "qbs.h"
 #include "rounding.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 // libqb.cpp's short names of the types (os.h), which this code is written with.
 using int32 = int32_t;
@@ -26,10 +28,6 @@ extern uint8 *cblend;
 extern uint8 *ablend;
 extern uint8 *ablend127;
 extern uint8 *ablend128;
-extern int32 qbg_text_only;
-extern int32 qbg_width;
-extern int32 qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2;
-extern uint8 *qbg_active_page_offset;
 extern int32 lineclip_draw;
 extern int32 lineclip_x1, lineclip_y1, lineclip_x2, lineclip_y2;
 extern int32 lineclip_skippixels;
@@ -156,11 +154,10 @@ void qb32_boxfill(float x1f, float y1f, float x2f, float y2f, uint32 col) {
         img_width = write_page->width;
         p = write_page->offset + y1 * write_page->width + x1;
         i = y2 - y1 + 1;
-    loop:
-        memset(p, col, width);
-        p += img_width;
-        if (--i)
-            goto loop;
+        while (i--) {
+            memset(p, col, width);
+            p += img_width;
+        }
         return;
     } // 1
 
@@ -253,11 +250,10 @@ void fast_boxfill(int32 x1, int32 y1, int32 x2, int32 y2, uint32 col) {
         img_width = write_page->width;
         p = write_page->offset + y1 * write_page->width + x1;
         i = y2 - y1 + 1;
-    loop:
-        memset(p, col, width);
-        p += img_width;
-        if (--i)
-            goto loop;
+        while (i--) {
+            memset(p, col, width);
+            p += img_width;
+        }
         return;
     } // 1
 
@@ -563,26 +559,129 @@ void sub_line(float x1, float y1, float x2, float y2, uint32 col, int32 bf, uint
 // even if blending is disabled (a fixed color is likely to have a fixed alpha value anyway),
 // and this allows for filling alpha regions
 
+// The pixels PAINT reaches in one pass, and the directions to check from each: &1=left, &2=right, &4=above, &8=below.
+struct paint_list {
+    uint16 *x = NULL, *y = NULL;
+    uint8 *directions = NULL;
+    uint32 size = 0;
+
+    // Makes room for n pixels, more than 0; what the list held is lost. False if there is no memory for them.
+    bool reserve(uint32 n) {
+        if (n <= size)
+            return true;
+        n = std::max({n, size * 2, 65536u}); // so that a list that grows with each pass is not made again in each
+        free(x);
+        free(y);
+        free(directions);
+        x = (uint16 *)malloc((size_t)n * 2);
+        y = (uint16 *)malloc((size_t)n * 2);
+        directions = (uint8 *)malloc(n);
+        size = x && y && directions ? n : 0;
+        return size != 0;
+    }
+};
+// PAINT reads the pixels of one list and puts those it reaches from them in the other, then swaps the two.
+static paint_list paint_from, paint_next;
+
+// Makes room in paint_next for a pass over n pixels of an image of size pixels: each leads to 4 at most.
+static bool paint_reserve_pass(uint32 n, int32 size) {
+    return paint_next.reserve((uint32)std::min((int64)n * 4, (int64)size));
+}
+
+// A byte for each of an image's size pixels, set by PAINT for those it has visited, and all 0 between calls. NULL if
+// there is no memory for them.
+static uint8 *paint_visited(int32 size) {
+    static uint8 *visited = NULL;
+    static int32 visited_size = 0;
+    if (size > visited_size) {
+        free(visited);
+        visited = (uint8 *)calloc(size, 1);
+        visited_size = visited ? size : 0;
+    }
+    return visited;
+}
+
+// One pass of paint_fill: from the from_n pixels of paint_from to those beside them, which it fills and puts in
+// paint_next. Returns their number. seen marks the pixels visited.
+// The two attributes are for speed (measured on 2026-12-23, 1920 by 1080 pixels): without them clang took up to 2.5
+// times as long, since it no longer inlined visit, or optimized it together with the code around the pass.
+template <typename Pixel, typename Plot>
+__attribute__((noinline)) static uint32 paint_pass(Pixel *pixels, uint8 *seen, uint32 from_n, uint32 bordercol, Plot plot) {
+    // Kept in locals: otherwise the compiler reads them again after each pixel written.
+    const int32 width = write_page->width;
+    const int32 view_x1 = write_page->view_x1, view_y1 = write_page->view_y1;
+    const int32 view_x2 = write_page->view_x2, view_y2 = write_page->view_y2;
+    const uint16 *from_x = paint_from.x, *from_y = paint_from.y;
+    const uint8 *from_directions = paint_from.directions;
+    uint16 *next_x = paint_next.x, *next_y = paint_next.y;
+    uint8 *next_directions = paint_next.directions;
+    uint32 next_n = 0;
+    auto visit = [&](int32 x2, int32 y2, uint8 directions) __attribute__((always_inline)) {
+        uint32 at = y2 * width + x2;
+        if (seen[at])
+            return;
+        seen[at] = 1;
+        if (pixels[at] == bordercol)
+            return;
+        plot(pixels + at);
+        next_directions[next_n] = directions;
+        next_x[next_n] = x2;
+        next_y[next_n] = y2;
+        next_n++; // add new node
+    };
+    // Each pixel is given the directions to check from it: all but the way back.
+    for (uint32 i = 0; i < from_n; i++) {
+        int32 t = from_directions[i], x = from_x[i], y = from_y[i];
+        if ((t & 1) && x > view_x1)
+            visit(x - 1, y, 1 | 4 | 8);
+        if ((t & 2) && x < view_x2)
+            visit(x + 1, y, 2 | 4 | 8);
+        if ((t & 4) && y > view_y1)
+            visit(x, y - 1, 1 | 2 | 4);
+        if ((t & 8) && y < view_y2)
+            visit(x, y + 1, 1 | 2 | 8);
+    }
+    return next_n;
+}
+
+// Fills from ix, iy up to the border color, one step further from there in each pass. Each pixel is visited once.
+// plot is given a pointer to each pixel to fill.
+template <typename Pixel, typename Plot> static void paint_fill(Pixel *pixels, int32 ix, int32 iy, uint32 bordercol, Plot plot) {
+    int32 width = write_page->width;
+    int32 size = width * write_page->height;
+    uint8 *seen = paint_visited(size);
+    if (!seen || !paint_from.reserve(1)) {
+        error(7);
+        return;
+    }
+
+    // return if first point is the bordercolor
+    uint32 offset = iy * width + ix;
+    if (pixels[offset] == bordercol)
+        return;
+
+    // create first node
+    paint_from.x[0] = ix;
+    paint_from.y[0] = iy;
+    paint_from.directions[0] = 15;
+    uint32 from_n = 1;
+    plot(pixels + offset);
+    seen[offset] = 1;
+
+    while (from_n) {
+        if (!paint_reserve_pass(from_n, size)) {
+            error(7);
+            break;
+        }
+        from_n = paint_pass(pixels, seen, from_n, bordercol, plot);
+        std::swap(paint_from, paint_next);
+    }
+    memset(seen, 0, size); // cleanup
+}
+
 // 32-bit WITH BENDING
 void sub_paint32(float x, float y, uint32 fillcol, uint32 bordercol, int32 passed) {
-
-    // uses 2 buffers, a and b, and swaps between them for reading and creating
-    static uint32 a_n = 0;
-    static uint16 *a_x = (uint16 *)malloc(2 * 65536), *a_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *a_t = (uint8 *)malloc(65536);
-    static uint32 b_n = 0;
-    static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *b_t = (uint8 *)malloc(65536);
-    static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    int32 ix, iy, i, t, x2, y2;
-    uint32 offset;
-    uint8 *cp;
-    uint16 *sp;
-    // overrides
-    static int32 done_size = 640 * 480;
-    uint32 *qbg_active_page_offset;                                      // override
-    int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
-    uint32 *doff32, destcol;
+    int32 ix, iy;
 
     if ((passed & 2) == 0)
         fillcol = write_page->color;
@@ -616,263 +715,33 @@ void sub_paint32(float x, float y, uint32 fillcol, uint32 bordercol, int32 passe
         return;
     }
 
-    // overrides
-    qbg_active_page_offset = write_page->offset32;
-    qbg_width = write_page->width;
-    qbg_view_x1 = write_page->view_x1;
-    qbg_view_y1 = write_page->view_y1;
-    qbg_view_x2 = write_page->view_x2;
-    qbg_view_y2 = write_page->view_y2;
-    i = write_page->width * write_page->height;
-    if (i > done_size) {
-        free(done);
-        done = (uint8 *)calloc(i, 1);
-    }
-
-    // return if first point is the bordercolor
-    if (qbg_active_page_offset[iy * qbg_width + ix] == bordercol)
-        return;
-
-    // create first node
-    a_x[0] = ix;
-    a_y[0] = iy;
-    a_t[0] = 15;
-    // types:
-    //&1=check left
-    //&2=check right
-    //&4=check above
-    //&8=check below
-
-    a_n = 1;
-    offset = iy * qbg_width + ix;
-    //--------plot pixel--------
-    doff32 = qbg_active_page_offset + offset;
-    switch (fillcol & 0xFF000000) {
-    case 0xFF000000:
-        *doff32 = fillcol;
-        break;
-    case 0x0:
-        break;
-    case 0x80000000:
-        *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend128[*doff32 >> 24] << 24);
-        break;
-    case 0x7F000000:
-        *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend127[*doff32 >> 24] << 24);
-        break;
-    default:
-        destcol = *doff32;
-        cp = cblend + (fillcol >> 24 << 16);
-        *doff32 = cp[(fillcol << 8 & 0xFF00) + (destcol & 255)] + (cp[(fillcol & 0xFF00) + (destcol >> 8 & 255)] << 8) +
-                  (cp[(fillcol >> 8 & 0xFF00) + (destcol >> 16 & 255)] << 16) + (ablend[(fillcol >> 24) + (destcol >> 16 & 0xFF00)] << 24);
-    }; // switch
-    //--------done plot pixel--------
-    done[iy * qbg_width + ix] = 1;
-
-nextpass:
-    b_n = 0;
-    for (i = 0; i < a_n; i++) {
-        t = a_t[i];
-        ix = a_x[i];
-        iy = a_y[i];
-
-        // left
-        if (t & 1) {
-            x2 = ix - 1;
-            y2 = iy;
-            if (x2 >= qbg_view_x1) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        //--------plot pixel--------
-                        doff32 = qbg_active_page_offset + offset;
-                        switch (fillcol & 0xFF000000) {
-                        case 0xFF000000:
-                            *doff32 = fillcol;
-                            break;
-                        case 0x0:
-                            break;
-                        case 0x80000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend128[*doff32 >> 24] << 24);
-                            break;
-                        case 0x7F000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend127[*doff32 >> 24] << 24);
-                            break;
-                        default:
-                            destcol = *doff32;
-                            cp = cblend + (fillcol >> 24 << 16);
-                            *doff32 = cp[(fillcol << 8 & 0xFF00) + (destcol & 255)] + (cp[(fillcol & 0xFF00) + (destcol >> 8 & 255)] << 8) +
-                                      (cp[(fillcol >> 8 & 0xFF00) + (destcol >> 16 & 255)] << 16) + (ablend[(fillcol >> 24) + (destcol >> 16 & 0xFF00)] << 24);
-                        }; // switch
-                        //--------done plot pixel--------
-                        b_t[b_n] = 13;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
+    paint_fill(write_page->offset32, ix, iy, bordercol, [fillcol](uint32 *doff32) {
+        uint32 destcol;
+        uint8 *cp;
+        switch (fillcol & 0xFF000000) {
+        case 0xFF000000:
+            *doff32 = fillcol;
+            break;
+        case 0x0:
+            break;
+        case 0x80000000:
+            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend128[*doff32 >> 24] << 24);
+            break;
+        case 0x7F000000:
+            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend127[*doff32 >> 24] << 24);
+            break;
+        default:
+            destcol = *doff32;
+            cp = cblend + (fillcol >> 24 << 16);
+            *doff32 = cp[(fillcol << 8 & 0xFF00) + (destcol & 255)] + (cp[(fillcol & 0xFF00) + (destcol >> 8 & 255)] << 8) +
+                      (cp[(fillcol >> 8 & 0xFF00) + (destcol >> 16 & 255)] << 16) + (ablend[(fillcol >> 24) + (destcol >> 16 & 0xFF00)] << 24);
         }
-
-        // right
-        if (t & 2) {
-            x2 = ix + 1;
-            y2 = iy;
-            if (x2 <= qbg_view_x2) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        //--------plot pixel--------
-                        doff32 = qbg_active_page_offset + offset;
-                        switch (fillcol & 0xFF000000) {
-                        case 0xFF000000:
-                            *doff32 = fillcol;
-                            break;
-                        case 0x0:
-                            break;
-                        case 0x80000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend128[*doff32 >> 24] << 24);
-                            break;
-                        case 0x7F000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend127[*doff32 >> 24] << 24);
-                            break;
-                        default:
-                            destcol = *doff32;
-                            cp = cblend + (fillcol >> 24 << 16);
-                            *doff32 = cp[(fillcol << 8 & 0xFF00) + (destcol & 255)] + (cp[(fillcol & 0xFF00) + (destcol >> 8 & 255)] << 8) +
-                                      (cp[(fillcol >> 8 & 0xFF00) + (destcol >> 16 & 255)] << 16) + (ablend[(fillcol >> 24) + (destcol >> 16 & 0xFF00)] << 24);
-                        }; // switch
-                        //--------done plot pixel--------
-                        b_t[b_n] = 14;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // above
-        if (t & 4) {
-            x2 = ix;
-            y2 = iy - 1;
-            if (y2 >= qbg_view_y1) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        //--------plot pixel--------
-                        doff32 = qbg_active_page_offset + offset;
-                        switch (fillcol & 0xFF000000) {
-                        case 0xFF000000:
-                            *doff32 = fillcol;
-                            break;
-                        case 0x0:
-                            break;
-                        case 0x80000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend128[*doff32 >> 24] << 24);
-                            break;
-                        case 0x7F000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend127[*doff32 >> 24] << 24);
-                            break;
-                        default:
-                            destcol = *doff32;
-                            cp = cblend + (fillcol >> 24 << 16);
-                            *doff32 = cp[(fillcol << 8 & 0xFF00) + (destcol & 255)] + (cp[(fillcol & 0xFF00) + (destcol >> 8 & 255)] << 8) +
-                                      (cp[(fillcol >> 8 & 0xFF00) + (destcol >> 16 & 255)] << 16) + (ablend[(fillcol >> 24) + (destcol >> 16 & 0xFF00)] << 24);
-                        }; // switch
-                        //--------done plot pixel--------
-                        b_t[b_n] = 7;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // below
-        if (t & 8) {
-            x2 = ix;
-            y2 = iy + 1;
-            if (y2 <= qbg_view_y2) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        //--------plot pixel--------
-                        doff32 = qbg_active_page_offset + offset;
-                        switch (fillcol & 0xFF000000) {
-                        case 0xFF000000:
-                            *doff32 = fillcol;
-                            break;
-                        case 0x0:
-                            break;
-                        case 0x80000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend128[*doff32 >> 24] << 24);
-                            break;
-                        case 0x7F000000:
-                            *doff32 = (((*doff32 & 0xFEFEFE) + (fillcol & 0xFEFEFE)) >> 1) + (ablend127[*doff32 >> 24] << 24);
-                            break;
-                        default:
-                            destcol = *doff32;
-                            cp = cblend + (fillcol >> 24 << 16);
-                            *doff32 = cp[(fillcol << 8 & 0xFF00) + (destcol & 255)] + (cp[(fillcol & 0xFF00) + (destcol >> 8 & 255)] << 8) +
-                                      (cp[(fillcol >> 8 & 0xFF00) + (destcol >> 16 & 255)] << 16) + (ablend[(fillcol >> 24) + (destcol >> 16 & 0xFF00)] << 24);
-                        }; // switch
-                        //--------done plot pixel--------
-                        b_t[b_n] = 11;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-    } // i
-
-    // no new nodes?
-    if (b_n == 0) {
-        memset(done, 0, write_page->width * write_page->height); // cleanup
-        return;                                                  // finished!
-    }
-
-    // swap a & b arrays
-    sp = a_x;
-    a_x = b_x;
-    b_x = sp;
-    sp = a_y;
-    a_y = b_y;
-    b_y = sp;
-    cp = a_t;
-    a_t = b_t;
-    b_t = cp;
-    a_n = b_n;
-
-    goto nextpass;
+    });
 }
 
 // 32-bit NO ALPHA BENDING
 void sub_paint32x(float x, float y, uint32 fillcol, uint32 bordercol, int32 passed) {
-
-    // uses 2 buffers, a and b, and swaps between them for reading and creating
-    static uint32 a_n = 0;
-    static uint16 *a_x = (uint16 *)malloc(2 * 65536), *a_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *a_t = (uint8 *)malloc(65536);
-    static uint32 b_n = 0;
-    static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *b_t = (uint8 *)malloc(65536);
-    static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    int32 ix, iy, i, t, x2, y2;
-    uint32 offset;
-    uint8 *cp;
-    uint16 *sp;
-    // overrides
-    static int32 done_size = 640 * 480;
-    uint32 *qbg_active_page_offset;                                      // override
-    int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
+    int32 ix, iy;
 
     if ((passed & 2) == 0)
         fillcol = write_page->color;
@@ -906,141 +775,7 @@ void sub_paint32x(float x, float y, uint32 fillcol, uint32 bordercol, int32 pass
         return;
     }
 
-    // overrides
-    qbg_active_page_offset = write_page->offset32;
-    qbg_width = write_page->width;
-    qbg_view_x1 = write_page->view_x1;
-    qbg_view_y1 = write_page->view_y1;
-    qbg_view_x2 = write_page->view_x2;
-    qbg_view_y2 = write_page->view_y2;
-    i = write_page->width * write_page->height;
-    if (i > done_size) {
-        free(done);
-        done = (uint8 *)calloc(i, 1);
-    }
-
-    // return if first point is the bordercolor
-    if (qbg_active_page_offset[iy * qbg_width + ix] == bordercol)
-        return;
-
-    // create first node
-    a_x[0] = ix;
-    a_y[0] = iy;
-    a_t[0] = 15;
-    // types:
-    //&1=check left
-    //&2=check right
-    //&4=check above
-    //&8=check below
-
-    a_n = 1;
-    qbg_active_page_offset[iy * qbg_width + ix] = fillcol;
-    done[iy * qbg_width + ix] = 1;
-
-nextpass:
-    b_n = 0;
-    for (i = 0; i < a_n; i++) {
-        t = a_t[i];
-        ix = a_x[i];
-        iy = a_y[i];
-
-        // left
-        if (t & 1) {
-            x2 = ix - 1;
-            y2 = iy;
-            if (x2 >= qbg_view_x1) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 13;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // right
-        if (t & 2) {
-            x2 = ix + 1;
-            y2 = iy;
-            if (x2 <= qbg_view_x2) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 14;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // above
-        if (t & 4) {
-            x2 = ix;
-            y2 = iy - 1;
-            if (y2 >= qbg_view_y1) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 7;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // below
-        if (t & 8) {
-            x2 = ix;
-            y2 = iy + 1;
-            if (y2 <= qbg_view_y2) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 11;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-    } // i
-
-    // no new nodes?
-    if (b_n == 0) {
-        memset(done, 0, write_page->width * write_page->height); // cleanup
-        return;                                                  // finished!
-    }
-
-    // swap a & b arrays
-    sp = a_x;
-    a_x = b_x;
-    b_x = sp;
-    sp = a_y;
-    a_y = b_y;
-    b_y = sp;
-    cp = a_t;
-    a_t = b_t;
-    b_t = cp;
-    a_n = b_n;
-
-    goto nextpass;
+    paint_fill(write_page->offset32, ix, iy, bordercol, [fillcol](uint32 *pixel) { *pixel = fillcol; });
 }
 
 // 8-bit (default entry point)
@@ -1066,22 +801,7 @@ void sub_paint(float x, float y, uint32 fillcol, uint32 bordercol, qbs *backgrou
         }
     }
 
-    // uses 2 buffers, a and b, and swaps between them for reading and creating
-    static uint32 a_n = 0;
-    static uint16 *a_x = (uint16 *)malloc(2 * 65536), *a_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *a_t = (uint8 *)malloc(65536);
-    static uint32 b_n = 0;
-    static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *b_t = (uint8 *)malloc(65536);
-    static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    int32 ix, iy, i, t, x2, y2;
-    uint32 offset;
-    uint8 *cp;
-    uint16 *sp;
-    // overrides
-    static int32 done_size = 640 * 480;
-    uint8 *qbg_active_page_offset;                                       // override
-    int32 qbg_width, qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2; // override
+    int32 ix, iy;
 
     if ((passed & 2) == 0)
         fillcol = write_page->color;
@@ -1117,141 +837,7 @@ void sub_paint(float x, float y, uint32 fillcol, uint32 bordercol, qbs *backgrou
         return;
     }
 
-    // overrides
-    qbg_active_page_offset = write_page->offset;
-    qbg_width = write_page->width;
-    qbg_view_x1 = write_page->view_x1;
-    qbg_view_y1 = write_page->view_y1;
-    qbg_view_x2 = write_page->view_x2;
-    qbg_view_y2 = write_page->view_y2;
-    i = write_page->width * write_page->height;
-    if (i > done_size) {
-        free(done);
-        done = (uint8 *)calloc(i, 1);
-    }
-
-    // return if first point is the bordercolor
-    if (qbg_active_page_offset[iy * qbg_width + ix] == bordercol)
-        return;
-
-    // create first node
-    a_x[0] = ix;
-    a_y[0] = iy;
-    a_t[0] = 15;
-    // types:
-    //&1=check left
-    //&2=check right
-    //&4=check above
-    //&8=check below
-
-    a_n = 1;
-    qbg_active_page_offset[iy * qbg_width + ix] = fillcol;
-    done[iy * qbg_width + ix] = 1;
-
-nextpass:
-    b_n = 0;
-    for (i = 0; i < a_n; i++) {
-        t = a_t[i];
-        ix = a_x[i];
-        iy = a_y[i];
-
-        // left
-        if (t & 1) {
-            x2 = ix - 1;
-            y2 = iy;
-            if (x2 >= qbg_view_x1) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 13;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // right
-        if (t & 2) {
-            x2 = ix + 1;
-            y2 = iy;
-            if (x2 <= qbg_view_x2) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 14;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // above
-        if (t & 4) {
-            x2 = ix;
-            y2 = iy - 1;
-            if (y2 >= qbg_view_y1) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 7;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-        // below
-        if (t & 8) {
-            x2 = ix;
-            y2 = iy + 1;
-            if (y2 <= qbg_view_y2) {
-                offset = y2 * qbg_width + x2;
-                if (!done[offset]) {
-                    done[offset] = 1;
-                    if (qbg_active_page_offset[offset] != bordercol) {
-                        qbg_active_page_offset[offset] = fillcol;
-                        b_t[b_n] = 11;
-                        b_x[b_n] = x2;
-                        b_y[b_n] = y2;
-                        b_n++; // add new node
-                    }
-                }
-            }
-        }
-
-    } // i
-
-    // no new nodes?
-    if (b_n == 0) {
-        memset(done, 0, write_page->width * write_page->height); // cleanup
-        return;                                                  // finished!
-    }
-
-    // swap a & b arrays
-    sp = a_x;
-    a_x = b_x;
-    b_x = sp;
-    sp = a_y;
-    a_y = b_y;
-    b_y = sp;
-    cp = a_t;
-    a_t = b_t;
-    b_t = cp;
-    a_n = b_n;
-
-    goto nextpass;
+    paint_fill(write_page->offset, ix, iy, bordercol, [fillcol](uint8 *pixel) { *pixel = fillcol; });
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1309,28 +895,18 @@ uint32 getptcol_8bpp(const qbs *pt, int x, int y) {
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// The page PAINT with a tile paints.
+static int32 qbg_width;
+static int32 qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2;
+static uint8 *qbg_active_page_offset;
+
 void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *backgroundstr, int32 passed) {
     if (is_error_pending())
         return;
 
-    // uses 2 buffers, a and b, and swaps between them for reading and creating
-    static uint32 a_n = 0;
-    static uint16 *a_x = (uint16 *)malloc(2 * 65536), *a_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *a_t = (uint8 *)malloc(65536);
-    static uint32 b_n = 0;
-    static uint16 *b_x = (uint16 *)malloc(2 * 65536), *b_y = (uint16 *)malloc(2 * 65536);
-    static uint8 *b_t = (uint8 *)malloc(65536);
-    static uint8 *done = (uint8 *)calloc(640 * 480, 1);
-    int32 ix, iy, i, t, x2, y2;
+    int32 ix, iy, t, x2, y2;
     uint32 offset;
-    uint8 *cp;
-    uint16 *sp;
-    static int32 done_size = 640 * 480;
 
-    if (qbg_text_only) {
-        error(5);
-        return;
-    }
     if ((passed & 2) == 0) {
         error(5);
         return;
@@ -1421,10 +997,11 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
     qbg_view_y1 = write_page->view_y1;
     qbg_view_x2 = write_page->view_x2;
     qbg_view_y2 = write_page->view_y2;
-    i = write_page->width * write_page->height;
-    if (i > done_size) {
-        free(done);
-        done = (uint8 *)calloc(i, 1);
+    int32 size = write_page->width * write_page->height;
+    uint8 *seen = paint_visited(size);
+    if (!seen || !paint_from.reserve(1)) {
+        error(7);
+        return;
     }
 
     // The original color of the starting location
@@ -1437,13 +1014,12 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
         return;
 
     // create first node
-    a_x[0] = ix;
-    a_y[0] = iy;
-    a_t[0] = 15;
-
-    a_n = 1;
+    paint_from.x[0] = ix;
+    paint_from.y[0] = iy;
+    paint_from.directions[0] = 15;
+    uint32 from_n = 1;
     qbg_active_page_offset[iy * qbg_width + ix] = tile[(int64_t)(ix % sx) * sy + iy % sy];
-    done[iy * qbg_width + ix] = 1;
+    seen[iy * qbg_width + ix] = 1;
 
     // Each index maps to a direction, in the order:
     // Left, Right, Up, Down
@@ -1459,12 +1035,16 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
         1 | 2 | 8, // Left, Right, Down
     };
 
-    while (true) {
-        b_n = 0;
-        for (i = 0; i < a_n; i++) {
-            t = a_t[i];
-            ix = a_x[i];
-            iy = a_y[i];
+    while (from_n) {
+        if (!paint_reserve_pass(from_n, size)) {
+            error(7);
+            break;
+        }
+        uint32 next_n = 0;
+        for (uint32 i = 0; i < from_n; i++) {
+            t = paint_from.directions[i];
+            ix = paint_from.x[i];
+            iy = paint_from.y[i];
 
             for (int k = 0; k < 4; k++) {
                 if ((t & (1 << k)) == 0)
@@ -1478,8 +1058,8 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
                     offset = y2 * qbg_width + x2;
 
                     // Check that we haven't done this pixel yet
-                    if (!done[offset]) {
-                        done[offset] = 1;
+                    if (!seen[offset]) {
+                        seen[offset] = 1;
 
                         // We either check that we didn't hit the border color
                         // (if provided), or that we're still the starting
@@ -1488,37 +1068,20 @@ void sub_paint(float x, float y, qbs *fillstr, uint32 bordercol, qbs *background
                             (!borderColorProvided && qbg_active_page_offset[offset] == startingColor)) {
 
                             qbg_active_page_offset[offset] = tile[(int64_t)(x2 % sx) * sy + y2 % sy];
-                            b_t[b_n] = dirCheckMap[k];
-                            b_x[b_n] = x2;
-                            b_y[b_n] = y2;
-                            b_n++; // add new node
+                            paint_next.directions[next_n] = dirCheckMap[k];
+                            paint_next.x[next_n] = x2;
+                            paint_next.y[next_n] = y2;
+                            next_n++; // add new node
                         }
                     }
                 }
             }
         }
 
-        // no new nodes?
-        if (b_n == 0) {
-            memset(done, 0, write_page->width * write_page->height); // cleanup
-            return;                                                  // finished!
-        }
-
-        // swap a & b arrays
-        sp = a_x;
-        a_x = b_x;
-        b_x = sp;
-
-        sp = a_y;
-        a_y = b_y;
-        b_y = sp;
-
-        cp = a_t;
-        a_t = b_t;
-        b_t = cp;
-
-        a_n = b_n;
+        std::swap(paint_from, paint_next);
+        from_n = next_n;
     }
+    memset(seen, 0, size); // cleanup
 }
 
 void sub_circle(double x, double y, double r, uint32 col, double start, double end, double aspect, int32 passed) {
@@ -1543,9 +1106,9 @@ void sub_circle(double x, double y, double r, uint32 col, double start, double e
     double arc1, arc2, arc3, arc4, arcinc;
     double px2;
     int32 x2, y2;
-    // The first point (i == 0) is plotted, which sets the four before any is compared.
+    // The first point (i == 0) is plotted, which sets lastplotted before it is compared.
     int32 lastplotted_x2, lastplotted_y2 = 0;
-    int32 lastchecked_x2, lastchecked_y2 = 0;
+    int32 lastchecked_x2, lastchecked_y2;
 
     if (write_page->text) {
         error(5);
@@ -1689,8 +1252,6 @@ void sub_circle(double x, double y, double r, uint32 col, double start, double e
     sinb = std::sin(arcinc);
     cosb = std::cos(arcinc);
     lastplotted_x2 = -1;
-    lastchecked_x2 = -1;
-    i = 0;
 
     if (line_to_start) {
         px = std::cos(start);
@@ -1703,69 +1264,42 @@ void sub_circle(double x, double y, double r, uint32 col, double start, double e
     px = 1;
     py = 0;
 
-drawcircle:
-    x2 = px * xspan + 0.5;
-    y2 = py * yspan - 0.5;
+    // Plots the last point checked in each quarter of the circle, where the arc covers it.
+    auto plot = [&]() {
+        auto drawn = [&](double arc) { return exclusive ? (arc <= start) || (arc >= end) : (arc >= start) && (arc <= end); };
+        if (drawn(arc1))
+            pset_and_clip(ix + lastchecked_x2, iy + lastchecked_y2, col);
+        if (drawn(arc2))
+            pset_and_clip(ix - lastchecked_x2, iy + lastchecked_y2, col);
+        if (drawn(arc3))
+            pset_and_clip(ix - lastchecked_x2, iy - lastchecked_y2, col);
+        if (drawn(arc4))
+            pset_and_clip(ix + lastchecked_x2, iy - lastchecked_y2, col);
+    };
 
-    if (i == 0) {
-        lastchecked_x2 = x2;
-        lastchecked_y2 = y2;
-        goto plot;
-    }
-
-    if ((abs(x2 - lastplotted_x2) >= 2) || (abs(y2 - lastplotted_y2) >= 2)) {
-    plot:
-        if (exclusive) {
-            if ((arc1 <= start) || (arc1 >= end)) {
-                pset_and_clip(ix + lastchecked_x2, iy + lastchecked_y2, col);
-            }
-            if ((arc2 <= start) || (arc2 >= end)) {
-                pset_and_clip(ix - lastchecked_x2, iy + lastchecked_y2, col);
-            }
-            if ((arc3 <= start) || (arc3 >= end)) {
-                pset_and_clip(ix - lastchecked_x2, iy - lastchecked_y2, col);
-            }
-            if ((arc4 <= start) || (arc4 >= end)) {
-                pset_and_clip(ix + lastchecked_x2, iy - lastchecked_y2, col);
-            }
-        } else { // inclusive
-            if ((arc1 >= start) && (arc1 <= end)) {
-                pset_and_clip(ix + lastchecked_x2, iy + lastchecked_y2, col);
-            }
-            if ((arc2 >= start) && (arc2 <= end)) {
-                pset_and_clip(ix - lastchecked_x2, iy + lastchecked_y2, col);
-            }
-            if ((arc3 >= start) && (arc3 <= end)) {
-                pset_and_clip(ix - lastchecked_x2, iy - lastchecked_y2, col);
-            }
-            if ((arc4 >= start) && (arc4 <= end)) {
-                pset_and_clip(ix + lastchecked_x2, iy - lastchecked_y2, col);
-            }
-        }
-        if (i > pixels)
-            goto allplotted;
-        lastplotted_x2 = lastchecked_x2;
-        lastplotted_y2 = lastchecked_y2;
-    }
-    lastchecked_x2 = x2;
-    lastchecked_y2 = y2;
-
-    if (i <= pixels) {
-        i++;
-        if (i > pixels)
-            goto plot;
-        px2 = px * cosb + py * sinb;
-        py = py * cosb - px * sinb;
-        px = px2;
+    lastchecked_x2 = px * xspan + 0.5;
+    lastchecked_y2 = py * yspan - 0.5;
+    for (i = 0; i <= pixels; i++) {
         if (i) {
+            px2 = px * cosb + py * sinb;
+            py = py * cosb - px * sinb;
+            px = px2;
             arc1 += arcinc;
             arc2 -= arcinc;
             arc3 += arcinc;
             arc4 -= arcinc;
         }
-        goto drawcircle;
+        x2 = px * xspan + 0.5;
+        y2 = py * yspan - 0.5;
+        if ((i == 0) || (abs(x2 - lastplotted_x2) >= 2) || (abs(y2 - lastplotted_y2) >= 2)) {
+            plot();
+            lastplotted_x2 = lastchecked_x2;
+            lastplotted_y2 = lastchecked_y2;
+        }
+        lastchecked_x2 = x2;
+        lastchecked_y2 = y2;
     }
-allplotted:
+    plot(); // the last point
 
     if (line_from_end) {
         px = std::cos(end);
@@ -1915,9 +1449,3 @@ void sub_preset(float x, float y, uint32 col, int32 passed) {
     sub_pset(x, y, col, passed);
     return;
 }
-
-int32 img_printchr = 0;
-int32 img_printchr_i;
-int32 img_printchr_x;
-int32 img_printchr_y;
-char *img_printchr_offset;

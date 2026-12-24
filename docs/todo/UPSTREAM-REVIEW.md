@@ -38,3 +38,4 @@ the `DIVERGENCES-QB64PE.md` row and the commit.
 | `553653ad3`, `8938fc860`, `8c14a4972`, `11c113c61` | A window larger than the desktop and DPI changes on Windows; `_SCREENMOVE _MIDDLE` right after `SCREEN` centers the new size (pull requests 842, 845) | The display-scale row, taken with pull request 786 | 2026-12-20 |
 | `3949bdf5b` | `_MOUSESHOW`: the two diagonal cursors no longer swapped, no style keeps the current cursor (pull request 844) | "Deferred QB64pe features", the row of `_MOUSESHOW` styles | 2026-12-20 |
 | `4fdccfd22`, `4f5f0d5ee` | Sound files of 2 GB or more, and `_SNDLEN` and `_SNDGETPOS` as `DOUBLE` from the frame count (pull request 847) | "Deferred QB64pe features", the row of large sound files | 2026-12-20 |
+| `036058ee2` | `PRINT 15 NOT 7` prints two items, as QuickBASIC does (pull request 854) | "Deferred QB64pe features", the row of `NOT` after a `PRINT` item | 2026-12-23 |

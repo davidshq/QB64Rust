@@ -112,6 +112,7 @@ pub fn lower(p: &sema::Program) -> Program {
             .collect(),
         data: p.data.clone(),
         start_allocations: p.start_allocations.clone(),
+        start_values: p.start_values.clone(),
         libraries: p.libraries.clone(),
         settings: crate::Settings {
             console: p.settings.console,

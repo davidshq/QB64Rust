@@ -116,6 +116,13 @@ void access_kinds() {
     CHECK_TEXT("any access there is: read", read(other, 0, 3), "0:new");
     gfs_close(other);
     gfs_close(i);
+    i = open(file_name(), 2, 1, 0);
+    other = open(file_name(), 3, 0, 3);
+    CHECK_INT("any access there is: writing", gfs_get_file_struct(other)->write, 1);
+    CHECK_INT("any access there is: no reading", gfs_get_file_struct(other)->read, 0);
+    CHECK_INT("any access there is: written", write(other, 0, "N"), 0);
+    gfs_close(other);
+    gfs_close(i);
     i = open(file_name(), 2, 0, 2);
     CHECK_INT("cut again", gfs_lof(i), 0);
     gfs_close(i);

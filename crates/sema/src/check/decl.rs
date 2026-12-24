@@ -833,6 +833,10 @@ impl Checker<'_> {
                 self.reserved(t, &key.0, suffix)?;
                 self.result_head(t, &key.0)?;
                 if self.settings.explicit {
+                    // A `CONST` of the name was refused: its error explains this use.
+                    if self.refused_const(&key.0) {
+                        return Err(self.quiet_failure());
+                    }
                     return Err(self.undeclared(t, ty));
                 }
                 let id = self.new_var(key.0.clone(), ty, storage);
@@ -966,8 +970,8 @@ impl Checker<'_> {
             // A value only in `DIM` (spec `language/arrays-and-types`, "Where a DIM value is refused").
             if let Some(v) = item.value() {
                 match by {
-                    Declarer::Dim => {}
-                    Declarer::Static => return Err(self.value_refused(v, "STATIC")),
+                    // `STATIC n AS LONG = 5`: a constant, stored when the program starts (Q16 of the specification).
+                    Declarer::Dim | Declarer::Static => {}
                     Declarer::Common => return Err(self.value_refused(v, "COMMON")),
                     Declarer::Redim { .. } => return Err(self.value_refused(v, "REDIM")),
                 }
@@ -1021,7 +1025,8 @@ impl Checker<'_> {
             let as_clause = item.as_clause();
             if let Some(v) = item.value() {
                 let typed = suffix.is_some() || as_clause.is_some() || list_ty.is_some();
-                self.dim_value_allowed(item, v, name_tok, typed)?;
+                let word = if by == Declarer::Static { "STATIC" } else { "DIM" };
+                self.dim_value_allowed(item, v, name_tok, typed, word)?;
             }
             let ty = match list_ty {
                 Some(t) => self.list_item_type(name_tok, suffix, as_clause, t)?,
@@ -1120,6 +1125,11 @@ impl Checker<'_> {
                 let id = self.scope().vars[&(name.clone(), plain_ty)];
                 self.note_var_name(&name, storage, name_tok);
                 self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
+                if let (Declarer::Static, Some(v)) = (by, item.value()) {
+                    // A second declaration of the variable: its first value is the first `STATIC`'s.
+                    let msg = "the variable is declared above, so this `STATIC` takes no value";
+                    return Err(self.error(v.node().span(), msg));
+                }
                 self.dim_assign(stmt, id, item.value(), name_tok)?;
                 continue;
             }
@@ -1172,7 +1182,10 @@ impl Checker<'_> {
             if shared {
                 self.dim_shared.insert(id);
             }
-            self.dim_assign(stmt, id, item.value(), name_tok)?;
+            match (by, item.value()) {
+                (Declarer::Static, Some(v)) => self.static_value(id, v)?,
+                _ => self.dim_assign(stmt, id, item.value(), name_tok)?,
+            }
         }
         Ok(())
     }
@@ -1186,17 +1199,17 @@ impl Checker<'_> {
 
     /// The errors of a `DIM` item's value (spec `language/arrays-and-types`, "Where a DIM value is refused"): on
     /// an array, and on a name with no type written (`typed` is false). The second keeps `DIM n = 5` free for a
-    /// type taken from the value (design 3 of `declare-with-value`).
-    fn dim_value_allowed(&mut self, item: ast::DimItem, v: ast::DimValue, name: Tok, typed: bool) -> R<()> {
+    /// type taken from the value (design 3 of `declare-with-value`). `word` is `DIM` or `STATIC`.
+    fn dim_value_allowed(&mut self, item: ast::DimItem, v: ast::DimValue, name: Tok, typed: bool, word: &str) -> R<()> {
         let span = v.node().span();
         let shown = show_bytes(self.text(name.span));
         if item.bounds().is_some() {
-            let msg = format!("the array `{shown}` cannot be given a value in its `DIM`: assign its elements below");
+            let msg = format!("the array `{shown}` cannot be given a value in its `{word}`: assign its elements below");
             return Err(self.error(span, msg));
         }
         if !typed {
             let msg = format!(
-                "`{shown}` has no type written: declare it `DIM {shown} AS type = value`, or with a type suffix"
+                "`{shown}` has no type written: declare it `{word} {shown} AS type = value`, or with a type suffix"
             );
             return Err(self.error(span, msg));
         }

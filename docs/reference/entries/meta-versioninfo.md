@@ -22,11 +22,11 @@ The text keys are `CompanyName`, `FileDescription`, `FileVersion`, `InternalName
 `FILEVERSION#` and `PRODUCTVERSION#`, each four numbers from 0 to 65535 separated by commas, as
 `FILEVERSION#=1,2,0,7`: major, minor, revision and build. While `FileVersion` or `ProductVersion` is not set, it
 takes the numbers of its number key as text.
-<!-- src: read: crates\sema\src\lib.rs:2200-2224; crates\sema\src\check\mod.rs:2104-2119; verification\v40_b_numeric_only; verification\v40_c_order -->
+<!-- src: read: crates\sema\src\lib.rs:2200-2224; crates\sema\src\check\mod.rs:2123-2138; verification\v40_b_numeric_only; verification\v40_c_order -->
 
 `CompanyName`, `ProductName` and `FileDescription` also go into the executable's manifest, which asks Windows for
 version 6 of its common controls.
-<!-- src: read: crates\driver\src\build.rs:269-301 -->
+<!-- src: read: crates\driver\src\build.rs:337-369 -->
 
 ## Errors
 

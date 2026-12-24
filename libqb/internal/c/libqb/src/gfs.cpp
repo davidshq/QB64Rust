@@ -827,28 +827,25 @@ int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t ho
     int32_t x3 = OPEN_EXISTING;
     if (how)
         x3 = OPEN_ALWAYS;
-undefined_retry:
-    f->win_handle = CreateFileA(filepath_fix_directory(filenamez), x, x2, NULL, x3, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f->win_handle == INVALID_HANDLE_VALUE) {
-
+    while (true) {
+        f->win_handle = CreateFileA(filepath_fix_directory(filenamez), x, x2, NULL, x3, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (f->win_handle != INVALID_HANDLE_VALUE)
+            break;
         if (how == 3) {
             // attempt read access only
             x = GENERIC_READ;
             f->read = 1;
             f->write = 0;
-            how++;
-            goto undefined_retry;
-        }
-
-        if (how == 4) {
+        } else if (how == 4) {
             // attempt write access only
             x = GENERIC_WRITE;
             f->read = 0;
             f->write = 1;
-            how++;
-            goto undefined_retry;
-        }
-
+        } else
+            break;
+        how++;
+    }
+    if (f->win_handle == INVALID_HANDLE_VALUE) {
         gfs_free(i);
         auto e = GetLastError();
         if (e == 3)
@@ -1006,7 +1003,7 @@ int32_t gfs_write(int32_t i, int64_t position, uint8_t *data, int64_t size) {
     return -1;
 }
 
-int64_t gfs_read_bytes_value;
+static int64_t gfs_read_bytes_value;
 
 int64_t gfs_read_bytes() {
     return gfs_read_bytes_value;

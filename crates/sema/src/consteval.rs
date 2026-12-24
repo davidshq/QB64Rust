@@ -550,7 +550,10 @@ pub fn binary(op: BinOp, a: &Value, b: &Value) -> R<Value> {
             Ok(Value::Int(if op == BinOp::IDiv { x / y } else { x % y }))
         }
         BinOp::Pow => power(a, b),
-        BinOp::AndAlso | BinOp::OrElse => unsupported("`_ANDALSO` and `_ORELSE` in a `CONST`"),
+        // Only the edition `next` lets a `CONST` hold them (Q20 of the specification), and the checker refuses them
+        // elsewhere. Each operand counts as a whole number, a fraction rounded half to even, as in a statement.
+        BinOp::AndAlso => Ok(Value::Int(truth(as_i64(a)? != 0 && as_i64(b)? != 0))),
+        BinOp::OrElse => Ok(Value::Int(truth(as_i64(a)? != 0 || as_i64(b)? != 0))),
     }
 }
 
@@ -626,7 +629,8 @@ pub fn root(a: &Value, b: &Value) -> R<Value> {
     Ok(float_result(corners(s, p, mul)?))
 }
 
-/// A prefix operator: `-` and `NOT` (`Unary`, `LogicalNot`). (`_NEGATE` is not an operator of the old evaluator.)
+/// A prefix operator: `-` and `NOT` (`Unary`, `LogicalNot`). `_NEGATE` is not an operator of the old evaluator;
+/// the edition `next` allows it (Q20 of the specification), and the checker refuses it elsewhere.
 pub fn unary(op: UnOp, a: &Value) -> R<Value> {
     match (op, a) {
         (_, Value::Str(_)) => error("this operator cannot be used on strings"),
@@ -639,7 +643,7 @@ pub fn unary(op: UnOp, a: &Value) -> R<Value> {
         (UnOp::Neg, _) => Ok(Value::Int(as_i64(a)?.wrapping_neg())),
         (UnOp::Not, Value::UInt(u)) => Ok(Value::UInt(!u)),
         (UnOp::Not, _) => Ok(Value::Int(!as_i64(a)?)),
-        (UnOp::Negate, _) => unsupported("`_NEGATE` in a `CONST`"),
+        (UnOp::Negate, _) => Ok(Value::Int(truth(as_i64(a)? == 0))),
     }
 }
 
@@ -948,6 +952,23 @@ mod tests {
         assert_eq!(bin(BinOp::Add, &int(i64::MAX), &int(1)), int(i64::MIN));
         assert_eq!(bin(BinOp::Mul, &int(3000000000), &int(4)), int(12000000000));
         assert_eq!(unary(UnOp::Neg, &int(i64::MIN)).unwrap(), int(i64::MIN));
+    }
+
+    /// `_ANDALSO`, `_ORELSE` and `_NEGATE`, which the edition `next` allows in a `CONST` (Q20 of the specification):
+    /// -1 or 0, each operand a whole number with a fraction rounded half to even, as in a statement.
+    #[test]
+    fn the_logical_words_give_minus_one_or_zero() {
+        assert_eq!(bin(BinOp::AndAlso, &int(2), &int(4)), int(-1));
+        assert_eq!(bin(BinOp::AndAlso, &int(2), &int(0)), int(0));
+        assert_eq!(bin(BinOp::AndAlso, &flt("0.4"), &int(1)), int(0));
+        assert_eq!(bin(BinOp::AndAlso, &flt("0.6"), &Value::UInt(u64::MAX)), int(-1));
+        assert_eq!(bin(BinOp::OrElse, &int(0), &int(0)), int(0));
+        assert_eq!(bin(BinOp::OrElse, &int(0), &flt("1.5")), int(-1));
+        assert_eq!(bin(BinOp::OrElse, &flt("0.5"), &int(0)), int(0));
+        assert_eq!(unary(UnOp::Negate, &int(0)).unwrap(), int(-1));
+        assert_eq!(unary(UnOp::Negate, &int(5)).unwrap(), int(0));
+        assert_eq!(unary(UnOp::Negate, &flt("0.4")).unwrap(), int(-1));
+        assert!(is_error(binary(BinOp::AndAlso, &Value::Str(b"a".to_vec()), &int(1))));
     }
 
     /// `verification\v45_a_lanes`, `v45_b_conv`.

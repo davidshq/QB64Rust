@@ -30,7 +30,7 @@ A floating-point number.
 A SINGLE argument is computed as a SINGLE and gives 7 digits; a DOUBLE or an integer gives a DOUBLE's 16.
 <!-- src: language/builtin-functions "Supported built-in functions"; verification\v22_f_functions -->
 
-A very large argument gives infinity, printed `inf`, with no error: `_SINH(1000)` and `_COSH(1000)`. `_TANH(1000)` is
+A very large argument gives infinity, printed `INF`, with no error: `_SINH(1000)` and `_COSH(1000)`. `_TANH(1000)` is
 1.
 <!-- src: verification\v22_f_functions -->
 

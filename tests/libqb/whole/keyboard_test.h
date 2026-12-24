@@ -6,6 +6,7 @@
 
 #include "key-events.h"
 #include "keyboard.h"
+#include "main-thread.h"
 
 #include <string>
 #include <vector>
@@ -217,6 +218,29 @@ void special() {
     fullscreen_smooth = old;
 }
 
+// Without a window: _CAPSLOCK, _NUMLOCK and _SCROLLLOCK are 0 and their statements do nothing, and the functions a
+// window's keys call drop every key, since no window has the focus. keyboard_window.h tests them with a window.
+void no_window() {
+    // With a window the statements would press the machine's real lock keys: keyboard.bas has none ($CONSOLE:ONLY).
+    if (libqb_is_glut_up()) {
+        CHECK_INT("keyboard.bas has no window", libqb_is_glut_up(), 0);
+        return;
+    }
+    for (int32_t option : {1, 2, 3}) {
+        sub__capslock(option);
+        sub__numlock(option);
+        sub__scrolllock(option);
+    }
+    CHECK_TEXT("_CAPSLOCK, _NUMLOCK, _SCROLLLOCK",
+               std::to_string(func__capslock()) + " " + std::to_string(func__numlock()) + " " + std::to_string(func__scrolllock()),
+               "0 0 0");
+    clear();
+    GLUT_KEYBOARD_BUTTON_FUNC(GLUTEmu_KeyboardKey::F1, 59, GLUTEmu_ButtonAction::Pressed, 0);
+    GLUT_KEYBOARD_CHARACTER_FUNC(U'a', 0);
+    GLUT_KEYBOARD_BUTTON_FUNC(GLUTEmu_KeyboardKey::F1, 59, GLUTEmu_ButtonAction::Released, 0);
+    CHECK_TEXT("a window's keys, without a window", inkeys() + " | " + keyhits(), " | ");
+}
+
 } // namespace keyboard_test
 
 int32_t keyboard_tests() {
@@ -226,6 +250,7 @@ int32_t keyboard_tests() {
     keyboard_test::on_key();
     keyboard_test::key_text();
     keyboard_test::special();
+    keyboard_test::no_window();
     keyboard_test::clear();
     return libqb_test::finish("keyboard");
 }

@@ -320,7 +320,7 @@ fn transcripts_that_build_are_written_then_compared() {
     write(&f.join("qb64rust.toml"), "[project]\nedition = \"next\"\n");
     write(
         &f.join("game.files/walls.bas"),
-        "MODULE Walls\nEXPORT CanWalk\n\nFUNCTION CanWalk (x AS LONG)\n    CanWalk = x >= 0\nEND FUNCTION\n",
+        "MODULE Walls\nEXPORT CanWalk\n\nFUNCTION CanWalk (x AS LONG) RETURNS LONG\n    CanWalk = x >= 0\nEND FUNCTION\n",
     );
     write(
         &f.join("game.files/walls_test.bas"),

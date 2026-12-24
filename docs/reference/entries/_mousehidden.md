@@ -22,7 +22,7 @@ In a window whose cursor nothing hid, it is 0.
 <!-- src: language/mouse "Forms of the mouse built-ins"; tests\corpus\screen\u02_mouse_text -->
 
 A `$CONSOLE:ONLY` program has no window, so it is always 0.
-<!-- src: verification\v92_a3_mouse_words; read: libqb\internal\c\libqb\src\mouse.cpp:145-148; tests\reference\examples\_mousehidden_1 -->
+<!-- src: verification\v92_a3_mouse_words; read: libqb\internal\c\libqb\src\mouse.cpp:143-146; tests\reference\examples\_mousehidden_1 -->
 
 ## Errors
 

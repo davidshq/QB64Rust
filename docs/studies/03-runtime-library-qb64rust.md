@@ -246,16 +246,16 @@ The size of `libqb.cpp` and its recompiling for each program (§7.2 and §8.3 th
 
 ### 9.2 What is left to do
 
-**Planned** (`TODO.md`, "Clean up libqb"):
+**The cleanup of libqb has ended** (2026-12-23). What it left as it is, and why, is in `docs\LIBQB.md`:
 
 1. **`static` working variables**, only in `_SCREENCLICK`, `_SCREENPRINT` and `CHAIN`, which no unit test can run.
    Everywhere else they are plain locals (`DECISIONS.md` 2026-12-17 and 2026-12-19), so this item is not planned.
 2. **Shared state.** Hundreds of globals are shared between `libqb.cpp`, `qbx.cpp` and the units. Some buffers are
    shared between threads without a lock: the text screen's memory, the frames `display()` hands to the window, the
    mouse's scaling values and the timer list. ThreadSanitizer found 65 races on macOS, and no suite fails from them
-   (`someday\runtime-and-platforms.md`, "libqb's data races"). Cleaning up the globals is planned; the races are
-   a someday item.
-3. **`goto`.** 757 lines use it. The most are in `screen.cpp` (99), `files.cpp` (80), `shell.cpp` (60) and `libqb.cpp` (59).
+   (`someday\runtime-and-platforms.md`, "libqb's data races"). The globals that only one file used
+   are `static` or gone (2026-12-23); the races are a someday item.
+3. **`goto`.** 555 lines use it (2026-12-23). The most are in `screen.cpp` (99), `shell.cpp` (60) and `text-output.cpp` (52).
    Several very large functions use it: `sub__putimage`, `sub__maptriangle`, `display`, `qbsub_width`,
    `qbg_screen`.
 

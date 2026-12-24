@@ -3,6 +3,13 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
+## 0.10.0
+
+- **"Open the Reference Page of the Word at the Cursor"** names the word under the cursor right after an edit.
+  It could give the page of the word that stood there before the edit.
+- **The editor finds a project's dependencies** (`[dependencies]` in `qb64rust.toml`; see the compiler's changelog),
+  and checks the open programs again when `qb64rust fetch` has run.
+
 ## 0.9.0
 
 - **The editor knows shared records** (`REF TYPE`, `NEW` and `NOTHING`, behind the new extension `REFTYPES`;

@@ -1,0 +1,15 @@
+compile:
+ 0030   0006    DECLARE SUB Count (SEG e AS NoSuchType, BYVAL n)
+                                            ^ TYPE not defined
+                                            ^ Formal parameter specification illegal
+ 0030   0006    DECLARE SUB Broken (((a b c
+                                    ^ Formal parameter specification illegal
+ 0127   001A    SUB Show (e AS FLen, n)
+                               ^ Parameter type mismatch
+ 018A   001A    END SUB
+                    ^ END SUB/FUNCTION without SUB/FUNCTION
+ 018F   001A    SUB Hello (who$)
+                ^ Subprogram error
+    0 Warning Error(s)
+    6 Severe  Error(s)
+ 0 

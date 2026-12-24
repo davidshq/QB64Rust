@@ -54,8 +54,8 @@ extern qbs *FUNC__DECODEURL(qbs *_FUNC__DECODEURL_STRING__URL);
 extern qbs *FUNC__WHATISMYIP();
 
 #ifdef QB64_WINDOWS
-WSADATA wsaData;
-WORD sockVersion;
+static WSADATA wsaData;
+static WORD sockVersion;
 #endif
 
 void tcp_init() {
@@ -391,31 +391,30 @@ void stream_update(stream_struct *stream) {
         stream->in_limit = 1024;
     }
 
-expand_and_retry:
+    // read again as long as what arrives fills the buffer
+    do {
+        // expand buffer if 'in' stream is full
+        // also guarantees that bytes requested from recv() is not 0
+        if (stream->in_size == stream->in_limit) {
+            stream->in_limit *= 2;
+            stream->in = (uint8 *)realloc(stream->in, stream->in_limit);
+        }
 
-    // expand buffer if 'in' stream is full
-    // also guarantees that bytes requested from recv() is not 0
-    if (stream->in_size == stream->in_limit) {
-        stream->in_limit *= 2;
-        stream->in = (uint8 *)realloc(stream->in, stream->in_limit);
-    }
-
-    bytes = recv(tcp->socket, (char *)(stream->in + stream->in_size), stream->in_limit - stream->in_size, 0);
-    if (bytes < 0) { // some kind of error
+        bytes = recv(tcp->socket, (char *)(stream->in + stream->in_size), stream->in_limit - stream->in_size, 0);
+        if (bytes < 0) { // some kind of error
 #    ifdef QB64_WINDOWS
-        if (WSAGetLastError() != WSAEWOULDBLOCK)
-            tcp->connected = 0; // fatal error
+            if (WSAGetLastError() != WSAEWOULDBLOCK)
+                tcp->connected = 0; // fatal error
 #    else
-        if (errno != EAGAIN && errno != EWOULDBLOCK)
-            tcp->connected = 0;
+            if (errno != EAGAIN && errno != EWOULDBLOCK)
+                tcp->connected = 0;
 #    endif
-    } else if (bytes == 0) { // graceful shutdown occurred
-        tcp->connected = 0;
-    } else {
-        stream->in_size += bytes;
-        if (stream->in_size == stream->in_limit)
-            goto expand_and_retry;
-    }
+        } else if (bytes == 0) { // graceful shutdown occurred
+            tcp->connected = 0;
+        } else {
+            stream->in_size += bytes;
+        }
+    } while (stream->in_size == stream->in_limit);
 #endif
 }
 

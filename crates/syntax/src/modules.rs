@@ -14,10 +14,12 @@ use std::collections::HashMap;
 /// Why a module's file could not be found or read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ModuleLoadError {
-    /// No file of the name in any folder searched: the file name looked for, and each folder as shown.
+    /// No file of the name in any folder searched: the file name looked for, each folder as shown, and why each
+    /// dependency that could not be searched could not (OpenSpec change `project-dependencies`, design D5).
     NotFound {
         file: String,
         searched: Vec<String>,
+        unfetched: Vec<String>,
     },
     /// Two or more files of one folder match the name, letter case ignored: each as shown.
     Ambiguous(Vec<String>),
@@ -68,7 +70,76 @@ pub fn find_module_file(
             }
         }
     }
-    Err(ModuleLoadError::NotFound { file, searched })
+    Err(ModuleLoadError::NotFound {
+        file,
+        searched,
+        unfetched: Vec::new(),
+    })
+}
+
+/// [`find_module_file`] over `folders`, then at the top of each dependency's folder (spec `language/modules`,
+/// "Finding the module's file"; design D6 of `project-dependencies`). The first of `folders` that holds the file
+/// wins, but two dependencies that both hold it are an error, since the table's order is no ranking. A dependency
+/// that cannot be used is named in the error of a file not found. Gives the file's path read, its path shown, and
+/// whether it came from a dependency.
+pub fn find_module_file_in(
+    name: &str,
+    folders: &[(std::path::PathBuf, std::path::PathBuf)],
+    deps: &[crate::Dependency],
+) -> Result<(std::path::PathBuf, std::path::PathBuf, bool), ModuleLoadError> {
+    let (file, mut searched) = match find_module_file(name, folders) {
+        Ok((real, shown)) => return Ok((real, shown, false)),
+        Err(ModuleLoadError::NotFound { file, searched, .. }) => (file, searched),
+        Err(e) => return Err(e),
+    };
+    let mut found = Vec::new();
+    for dep in deps {
+        let Ok(folder) = &dep.folder else { continue };
+        match find_module_file(name, &[(folder.clone(), folder.clone())]) {
+            Ok((real, shown)) => found.push((real, shown)),
+            Err(ModuleLoadError::NotFound { searched: s, .. }) => searched.extend(s),
+            Err(e) => return Err(e),
+        }
+    }
+    match found.len() {
+        0 => Err(ModuleLoadError::NotFound {
+            file,
+            searched,
+            unfetched: crate::program::unusable(deps),
+        }),
+        1 => {
+            let (real, shown) = found.remove(0);
+            Ok((real, shown, true))
+        }
+        _ => Err(ModuleLoadError::Ambiguous(
+            found.iter().map(|(_, shown)| shown.display().to_string()).collect(),
+        )),
+    }
+}
+
+/// The file of `IMPORT name FROM "path"` (spec `language/modules`, "Finding the module's file"): the path read from
+/// the importing file's folder (`from`: the folder read, the folder shown); when no file is there and its first
+/// part names a dependency, the rest read from that dependency's folder. Gives the file's path read and shown.
+pub fn module_path_file(
+    path: &[u8],
+    from: (&std::path::Path, &std::path::Path),
+    deps: &[crate::Dependency],
+) -> Result<(std::path::PathBuf, std::path::PathBuf), ModuleLoadError> {
+    let rel = qb64rust_base::host_path(&crate::include_name(path).to_string_lossy());
+    let (real, shown) = (from.0.join(&rel), from.1.join(&rel));
+    if real.is_file() {
+        return Ok((real, shown));
+    }
+    let dependency = crate::dependency_part(path)
+        .and_then(|(name, rest)| Some((crate::program::find_dependency(deps, &name)?, rest)));
+    match dependency {
+        Some((dep, rest)) => match &dep.folder {
+            Ok(folder) if folder.join(&rest).is_file() => Ok((folder.join(&rest), folder.join(&rest))),
+            Ok(folder) => Err(ModuleLoadError::NoSuchFile(folder.join(&rest).display().to_string())),
+            Err(why) => Err(ModuleLoadError::Unreadable(why.clone())),
+        },
+        None => Err(ModuleLoadError::NoSuchFile(shown.display().to_string())),
+    }
 }
 
 /// The standard module of a name, letter case ignored (spec `language/modules`, "A standard module"; design D6 of
@@ -91,6 +162,9 @@ pub struct ModuleTree {
     pub tree: TreeId,
     pub file: FileId,
     pub imports: Vec<usize>,
+    /// Its file lies in one of the project's dependencies ([`crate::Loader::is_dependency_file`]; design D7 of
+    /// `project-dependencies`).
+    pub from_dependency: bool,
 }
 
 /// What [`load_modules`] gives back.
@@ -227,13 +301,22 @@ pub(crate) fn load_modules(inc: &mut Includer<'_>, flags: PpFlags) -> Modules {
             Ok(f) => f,
             Err(e) => {
                 let msg = match e {
-                    ModuleLoadError::NotFound { file, searched } => {
+                    ModuleLoadError::NotFound {
+                        file,
+                        searched,
+                        unfetched,
+                    } => {
                         let folders = searched.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(", ");
-                        format!(
+                        let mut msg = format!(
                             "no file `{file}` for the module `{}`: looked in {folders}, and `{}` is no standard \
                              module",
                             p.name, p.name
-                        )
+                        );
+                        for why in unfetched {
+                            msg.push_str("; ");
+                            msg.push_str(&why);
+                        }
+                        msg
                     }
                     ModuleLoadError::Ambiguous(files) => {
                         let files = files.iter().map(|s| format!("`{s}`")).collect::<Vec<_>>().join(" and ");
@@ -269,6 +352,7 @@ pub(crate) fn load_modules(inc: &mut Includer<'_>, flags: PpFlags) -> Modules {
                     tree: id,
                     file,
                     imports: Vec::new(),
+                    from_dependency: inc.loader.is_dependency_file(file),
                 });
                 by_file.insert(file, i);
                 tree_module.insert(id, i);
@@ -393,6 +477,7 @@ mod tests {
                 return Err(ModuleLoadError::NotFound {
                     file,
                     searched: vec![".".into()],
+                    unfetched: Vec::new(),
                 });
             };
             Ok(*self

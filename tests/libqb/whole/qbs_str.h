@@ -4,6 +4,7 @@
 
 #include "check.h"
 
+#include <cmath>
 #include <string>
 
 namespace qbs_str_test {
@@ -52,11 +53,33 @@ void doubles() {
     CHECK_TEXT("_FLOAT", text(qbs_str((long double)0.75L)), " .75");
 }
 
+// An infinity or a NaN is the word and its sign alone (DIVERGENCES-QB64PE.md D-010). A long number goes first each
+// time: QB64pe's text then went on with the remains of that number, as the measured " INF<NUL>...D<NUL>..." did.
+void nonfinite() {
+    const double inf = INFINITY;
+    const double nan = std::nan("");
+    struct Case {
+        double value;
+        const char *want;
+    };
+    const Case cases[] = {{inf, " INF"}, {-inf, "-INF"}, {nan, " NAN"}, {-nan, "-NAN"}};
+    for (const Case &c : cases) {
+        text(qbs_str(-1.797693134862315e308));
+        CHECK_TEXT("DOUBLE", text(qbs_str(c.value)), c.want);
+        text(qbs_str(-3.402823e38f));
+        CHECK_TEXT("SINGLE", text(qbs_str((float)c.value)), c.want);
+        text(qbs_str(-1.797693134862315e308));
+        CHECK_TEXT("_FLOAT", text(qbs_str((long double)c.value)), c.want);
+    }
+    CHECK_TEXT("a _FLOAT beyond DOUBLE's range", text(qbs_str(1e400L)), " INF");
+}
+
 } // namespace qbs_str_test
 
 int32_t qbs_str_tests() {
     qbs_str_test::integers();
     qbs_str_test::singles();
     qbs_str_test::doubles();
+    qbs_str_test::nonfinite();
     return libqb_test::finish("qbs_str");
 }

@@ -9,14 +9,14 @@
 
 // QB64 memory blocks
 uint64_t mem_lock_id = 1073741823; // this value should never be 0 or 1
-int32_t mem_lock_max = 10000;
-int32_t mem_lock_next = 0;
+static int32_t mem_lock_max = 10000;
+static int32_t mem_lock_next = 0;
 mem_lock *mem_lock_base = (mem_lock *)malloc(sizeof(mem_lock) * mem_lock_max);
 mem_lock *mem_lock_tmp;
 
-int32_t mem_lock_freed_max = 1000; // number of allocated entries
-int32_t mem_lock_freed_n = 0;      // number of entries
-intptr_t *mem_lock_freed = (intptr_t *)malloc(sizeof(intptr_t) * mem_lock_freed_max);
+static int32_t mem_lock_freed_max = 1000; // number of allocated entries
+static int32_t mem_lock_freed_n = 0;      // number of entries
+static intptr_t *mem_lock_freed = (intptr_t *)malloc(sizeof(intptr_t) * mem_lock_freed_max);
 
 void new_mem_lock() {
     if (mem_lock_freed_n) {

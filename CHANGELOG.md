@@ -4,6 +4,46 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## 0.10.0
+
+- **`STATIC` takes a first value**, behind `DIMINIT`: `STATIC calls AS LONG = 0`. The value is a constant, stored
+  once when the program starts and again by `CLEAR`. A whole number that does not fit the type is an error.
+- **`CONST` takes a type**, behind `DIMINIT`: `CONST n AS LONG = 3`, read as `CONST n& = 3`.
+- **An enum's value in an interpolated string writes its member's name**, as `PRINT` does: `$"{h}"` gives `Blue`.
+- **An element or an item may be the first of several targets**: `a(1), r = DivMod(17, 5)`. This needs
+  `RETURNVALUE` and `CALLPARENS`, since without `CALLPARENS` the line is a call of `a`.
+- **In the edition `next`, a parameter's `TYPE` may be defined below its procedure**, and a `CONST` may use
+  `_ANDALSO`, `_ORELSE` and `_NEGATE`.
+- **Two forms QB64pe accepts now compile**: `END SUB` closing a FUNCTION or `END FUNCTION` closing a SUB, and a
+  `DECLARE SUB` or `DECLARE FUNCTION` line whose parameters QB64pe never reads, such as QuickBASIC's `SEG`. The
+  edition `next` refuses the mismatched `END`.
+- **Dependencies per project**: a `[dependencies]` table in `qb64rust.toml` names the libraries a project uses,
+  each from a git repository pinned by `rev`, `tag` or `branch`, or from a folder (`path`). `qb64rust fetch`
+  checks them out into a cache in your profile and writes `qb64rust.lock`, the exact commit of each; `--update`
+  resolves the pins again. `'$INCLUDE:'toolbox64/DS/HashTable.bi'`, `$USELIBRARY` and `IMPORT` find files in the
+  dependencies, in the editor too. A build never fetches: a dependency that is not fetched is an error where the
+  program uses it.
+- **A program builds whatever its folder is called.** A space, `$`, `'`, `&`, `;`, `%` or a letter such as `日` in
+  the path of a program's folder made its build fail, so a user whose profile is `C:\Users\John Smith` could build
+  nothing in Documents. Such a program is now built in a folder inside libqb's `build` folder, and the finished
+  files are moved beside it. `--keep-build` prints where that folder is. A library file of `DECLARE LIBRARY` still
+  has to be in a folder without `$`, `&` or a letter outside the Windows code page.
+- **Programs are smaller**, since the linker leaves out the code a program does not reach. A console program with
+  one `PRINT` went from 1.50 MB to 0.82 MB on Windows, and from 0.51 MB to 0.25 MB on Linux. A small window
+  program went from 2.32 MB to 1.53 MB, and from 1.18 MB to 0.85 MB. On Windows and Linux,
+  `-f:ExtraLinkerFlags=-Wl,--no-gc-sections` keeps everything, should a library need it.
+- **The compiler builds from a folder whose path has a space**, such as `C:\Users\John Smith\qb64rust` or
+  `C:\Tools\QB64Rust IDE\qb64rust`. In 0.9.0 every build failed there with a clang error naming the path's
+  second half (`no such file or directory: 'IDE/qb64rust/libqb/internal/c'`).
+- **Infinity and NaN print as `INF`, `-INF`, `NAN` and `-NAN`** on every system, also in `STR$`. Leftover bytes of
+  an earlier number could follow them, as in QB64pe.
+- **Faults that QB64pe has too are fixed**: `PAINT` could write past its memory in a maze with very many branches,
+  `PRINT USING` crashed on a `_FLOAT` of about 1E+770 or more, `DRAW` dropped commands after an `X` substring in a
+  string longer than 65,535 characters, and `_KEYDOWN` could report a key as held after a character such as `€`.
+- **On Linux, UTF-16 text cut off inside a character is invalid**, as on Windows, for `_UPRINTSTRING`,
+  `_UPRINTWIDTH` and `_UCHARPOS`.
+- **A refused `CONST` gives one error**, not a second one at each place its name is used.
+
 ## 0.9.0
 
 - **Shared records**, behind the new extension `REFTYPES`. `REF TYPE City … END TYPE` defines a record that is

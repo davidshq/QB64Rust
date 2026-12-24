@@ -85,7 +85,8 @@ fn front(path: &Path, include_root: &Path) -> Result<Frontend, String> {
             Box::new(
                 loader
                     .with_project(&build.root, build.encoding, build.extensions)
-                    .with_strings(build.strings),
+                    .with_strings(build.strings)
+                    .with_dependencies(build.dependencies.clone()),
             )
         },
         Some((path, include_root)),

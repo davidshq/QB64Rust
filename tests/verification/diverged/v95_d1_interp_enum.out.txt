@@ -1,0 +1,9 @@
+Blue|Blue|
+[Red] then Blue and Green
+Blue is 6, named Blue
+Red=0
+Green=5
+Blue=6
+last Green
+last Red
+exit=0

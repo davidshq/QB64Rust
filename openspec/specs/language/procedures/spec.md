@@ -9,7 +9,9 @@ inside a procedure can see. Every rule is measured with `qb64pe.exe`; the scenar
 
 ### Requirement: Procedure definitions
 A program SHALL be able to define procedures with `SUB name [(params)]` … `END SUB` and
-`FUNCTION name[suffix] [(params)]` … `END FUNCTION`, before or after main-module code. A parameter SHALL be
+`FUNCTION name[suffix] [(params)]` … `END FUNCTION`, before or after main-module code. `END SUB` SHALL also close a
+FUNCTION, and `END FUNCTION` a SUB, with no change to the procedure, as in QB64pe (measured,
+`verification\v100_a1`); the edition `next` refuses it (`compiler/editions`). A parameter SHALL be
 `name[suffix] [AS type]` with a scalar type, of any numeric type (`_BIT` and `_BIT * n` included) or `STRING`, an
 array (`name[suffix]() [AS type]`, requirement "Array parameters") or a user type (requirement "User-type
 parameters"); without a suffix or `AS` clause its type SHALL be the default type of its name
@@ -182,16 +184,23 @@ variables SHALL NOT be visible in a procedure otherwise.
 - **THEN** the SUB prints 0 (its `g` is a local)
 
 ### Requirement: DECLARE lines
-`DECLARE SUB` and `DECLARE FUNCTION` lines SHALL be accepted when well formed and SHALL otherwise be ignored, as
-by the old compiler: a `DECLARE` that disagrees with the definition, or names a procedure that does not exist, is
-not an error; calls are checked against the definition. In a `DECLARE SUB` or `FUNCTION` line outside a library, an
-`AS type` after a stray comma (`idx, AS LONG`) SHALL be taken as the clause of the parameter before it (measured,
-`verification\v70_e1`; the Libraries Pack's `QB64pe-Json`). Such a line SHALL also take an `AS type` after the
-parameters, the FUNCTION's type, and SHALL not check it against the definition (measured, `verification\v79_a1`;
-QB64_GJ_LIB's `IMGADJ.BI`). On a `SUB` or `FUNCTION` line, and inside `DECLARE LIBRARY`, it SHALL stay an error
-(`v79_a2`). Such a line SHALL also take QuickBASIC's `CDECL` after the name, before an `ALIAS` if there is one, and
-`BYVAL` before a parameter, and SHALL ignore both (measured, `verification\v82_s4c`, `v82_s4d`). On a `SUB` or
-`FUNCTION` line they SHALL stay errors.
+`DECLARE SUB` and `DECLARE FUNCTION` lines outside a library SHALL be accepted and ignored, as by the old
+compiler: a `DECLARE` that disagrees with the definition, or names a procedure that does not exist, is not an
+error; calls are checked against the definition. Nothing after the procedure's name SHALL be checked, as QB64pe
+skips such a line whole (measured, `verification\v100_a2`): an `AS type` after a stray comma (`idx, AS LONG`,
+`v70_e1`), the FUNCTION's type after the parameters (`v79_a1`), QuickBASIC's `CDECL`, `ALIAS`, `SEG`, `BYVAL` and
+`BYREF`, a type no `TYPE` names, the wrong number of parameters, and unbalanced parentheses. On a `SUB` or
+`FUNCTION` line, and inside `DECLARE LIBRARY`, these SHALL stay errors (`v79_a2`, `v100_x1`). The edition `next`
+refuses every such `DECLARE` line (`compiler/editions`).
+
+#### Scenario: A DECLARE line QB64pe does not read
+- **WHEN** a program has `DECLARE SUB Count (SEG e AS NoSuchType, BYVAL n, BYREF q%, extra AS LONG)` and
+  `DECLARE SUB Broken (((a b c`, defines `SUB Count (n)` that prints 1 to n, and calls `Count 3`
+- **THEN** it compiles and prints ` 1  2  3 `
+
+#### Scenario: SEG on a SUB line
+- **WHEN** a program defines `SUB Show (SEG n)`
+- **THEN** it is a compile error
 
 #### Scenario: CDECL in a DECLARE
 - **WHEN** a program has `DECLARE SUB s CDECL (x AS INTEGER)`, calls `s 3`, and defines `SUB s (x AS INTEGER)` that
@@ -355,7 +364,8 @@ A parameter declared `name AS type` with a user type SHALL take a place of that 
 element, a member, the procedure's own parameter) by reference: the procedure's stores to its members change the
 caller's, in a SUB and in a FUNCTION. An element with an index outside its bounds SHALL raise error 9 and the
 procedure SHALL NOT be entered. An argument of another type, a number, and a place in parentheses (an internal
-error of the old compiler) SHALL be compile errors. A FUNCTION SHALL NOT have a user type as its result. The parameter's `TYPE` SHALL be defined by a block above the procedure's header in the file (at the top level or in a procedure above); one defined only below it SHALL be the old compiler's error "Illegal SUB/FUNCTION parameter".
+error of the old compiler) SHALL be compile errors. A FUNCTION SHALL NOT have a user type as its result. The parameter's `TYPE` SHALL be defined by a block above the procedure's header in the file (at the top level or in a procedure above); one defined only below it SHALL be the old compiler's error "Illegal SUB/FUNCTION parameter". The edition `next`
+lifts that rule (spec `compiler/editions`, "Forms only the next edition allows").
 
 #### Scenario: Member changed in the procedure
 - **WHEN** `SUB move (p AS pt)` does `p.x = p.x + 1` and is called as `move q` and as `move a(2)`
@@ -643,9 +653,11 @@ any result is set. Another count of values SHALL be a compile error that names b
 
 ### Requirement: Taking several results
 Where `RETURNVALUE` is on, a statement `target, target, … = call` SHALL call a FUNCTION with several results
-and store each result into the target at its place. The first target SHALL be a variable or a member of a
-record; a further target MAY also be an array element. The call SHALL be made first; then each target SHALL
-be stored, left to right, with the conversion of an assignment.
+and store each result into the target at its place. A target SHALL be a variable, an array element, an item of a
+list or a map, or a member of a record. Where `CALLPARENS` is off, the first target SHALL be a variable or a member
+of a record in one, since `Show (1), x = 5` is then a call of the old form; where it is on too, as in the edition
+`next`, the first target MAY be any of them (Q22 of the language specification; user, 2026-12-18). The call SHALL be
+made first; then each target SHALL be stored, left to right, with the conversion of an assignment.
 
 #### Scenario: A value that goes round
 - **WHEN** a file with `$EXTENSIONS:RETURNVALUE` holds
@@ -656,6 +668,10 @@ be stored, left to right, with the conversion of an assignment.
 #### Scenario: A member and an element as targets
 - **WHEN** such a file holds `p.x, v&(1) = DivMod(17, 5)`, where `p.x` is a `LONG`
 - **THEN** `p.x` holds 3 and `v&(1)` holds 2
+
+#### Scenario: An element as the first target
+- **WHEN** a file with `$EXTENSIONS:RETURNVALUE, CALLPARENS` holds `a(1), r = DivMod(17, 5)`
+- **THEN** `a(1)` holds 3 and `r` holds 2 (`verification\v96_f1_first_target`)
 
 ### Requirement: Where a call with several results may stand
 A FUNCTION with several results SHALL be called only as the right side of a statement that takes its

@@ -1009,6 +1009,11 @@ block, which ends the program.
   `DIM`'s line number as `ERL`, and the variable stays 0. `a3`: the value of an enum and of a list. `b1`:
   counters of `INTEGER`, `DOUBLE`, `_BYTE` and `_UNSIGNED LONG`, with `STEP`, three loops of `i`, nested loops,
   and a SUB whose loop of `i` leaves the module's loop of `i` as it was, all under `OPTION _EXPLICIT`.
+  `c1` (2026-12-21): `STATIC` with a first value, stored once when the program starts and again by `CLEAR`.
+  Each numeric type, `INTEGER` 2.5 is 2, a `CONST` in the value, one variable for recursive calls, a string
+  joined from constants and a `STRING * 4` padded to `xy  `. Its twin `c2` sets each value at the first call.
+  `d1` (2026-12-21): `CONST name AS type = value` for each type, in expressions and in a SUB. Its twin `d2`
+  writes each type as a suffix.
 - `v94*`: compound assignment, the language extension `OPASSIGN` (OpenSpec change `compound-assign`,
   2026-12-14). `a1`, `b1` and `c1` turn the extension on, so QB64pe rejects them, and each is judged by its
   `diverged\` output. Each has a twin in the long form, `t = t + (v)`, that QB64pe records (`a2`, `b2`, `c2`),
@@ -1037,6 +1042,9 @@ block, which ends the program.
   member and `LTRIM$` that gives its argument back. An interpolated string passed to a SUB by reference does
   not change the variable. A plain `s + Bang$` still reads `s` after the call changes it, as QB64pe does:
   `c2`, which QB64pe records, prints `B!` for it, `A-!` for `s + "-" + Bang$` and `y|` for an element.
+  `d1` (2026-12-21, with `ENUM`, no twin): an enum's value in braces writes its member's name, as `PRINT` does,
+  for a variable, a member such as `Hue.Red`, a `FOR EACH` counter and a `STATIC` enum variable with a first
+  value.
 - `v96*`: `RETURN` with a value and several results, the language extension `RETURNVALUE` (OpenSpec change
   `return-value`, 2026-12-14). `a1`, `b1`, `c1` and `d1` turn the extension on, so QB64pe rejects them, and each
   is judged by its `diverged\` output. `a1`, `b1` and `d1` have twins that QB64pe records (`a2`, `b2`, `d2`),
@@ -1055,6 +1063,9 @@ block, which ends the program.
   the timer's SUB leaves by a bare `RETURN`. `e1` (2026-12-16, with `MODULES`, no twin): the module
   `v96_mod\shapes.bas` exports procedures whose parameter or result has the type of the module it imports,
   `v96_mod\geom.bas`, named `Geom.Pt` and through a bare import, without exporting the type.
+  `f1` (2026-12-21, with `CALLPARENS` and `COLLECTIONS`, no twin): an element, an element's member and an item
+  of a list and of a map as the first of several targets. The indexes run after the call, left to right.
+  Error 9 in the first target's index skips it, and `RESUME NEXT` goes on with the next.
 - `v97*`: copied arguments and `BYREF`, the language extension `PARAMS` (OpenSpec change `parameter-passing`,
   2026-12-15). `a1`, `b1`, `c1`, `d1` and `e1` turn the extension on, so QB64pe rejects them, and each is judged
   by its `diverged\` output. `a1`, `b1`, `d1` and `e1` have twins that QB64pe records (`a2`, `b2`, `d2`,
@@ -1091,6 +1102,11 @@ block, which ends the program.
 - `v99*`: facts measured for the language reference (2026-12-18). `a1`: the first 16 palette entries of each
   screen mode, and `CIRCLE`: the default aspect of each mode, what an aspect does to the width and height, the
   direction of an arc, a negative angle's line to the center, and error 5 for an angle past 2 * pi.
+- `v100*`: forms of QuickPakPro that QB64pe accepts, found by the community check (2026-12-21). `a1`: `END SUB`
+  closing a FUNCTION and `END FUNCTION` closing a SUB; each procedure works as its header says. `a2`: a `DECLARE
+  SUB` or `DECLARE FUNCTION` outside a library is not read past the name, so `SEG`, a type no `TYPE` names, a
+  wrong count and unbalanced parentheses compile. `x1`: `SEG` on a `SUB` line is an error. QuickBASIC 4.5
+  rejects the forms of `a1` and `a2` (`qb45\q45_end_and_declare_unchecked`, `DIVERGENCES-QB45.md` Q-069, Q-070).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

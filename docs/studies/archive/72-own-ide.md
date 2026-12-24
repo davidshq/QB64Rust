@@ -1,6 +1,6 @@
 # 72. An IDE of our own: what FBIde teaches, and what it would take
 
-**Status:** open until the user answers §10. Written by Claude on 2026-12-20, at the user's request: "What
+**Status:** all questions of §10 answered (2026-12-21). Written by Claude on 2026-12-20, at the user's request: "What
 should/can we learn from this? https://github.com/albeva/fbide Do a study (not necessarily centered on this)
 regarding what it would take to build our own IDE for QB64Rust. VSC is good, but it's also not super beginner
 friendly."
@@ -260,6 +260,30 @@ reversed. It is the user's row, so §10 question 1 asks.
    - Does it build and behave on Windows and on Linux? How large is it, and how fast does it open?
    - Can a help page, which is Markdown or HTML, be shown beside the code?
 
+   **What the prototype answered** (`..\qb64rust-ide`, OpenSpec change `prototype-window`, 2026-12-21). F
+   passes all four on Windows, and opens on Linux:
+   - **The server's features.** Diagnostics, completion, hover and go to definition come from `qb64rust lsp`
+     through code of ours: the editor has no client, only one trait per feature. A client of 580 lines over
+     pipes fills them (`lsp_client.rs` and `providers.rs`, tests included; the whole prototype is 1,800).
+     Rename and signature help have no trait in the editor, so they are not shown yet. Three things the
+     editor leaves to the client had to be written: filtering the server's completions by what was typed,
+     no completion in strings and comments, and the pairs it closes (its default closes `'`, which starts a
+     comment).
+   - **Colors.** Semantic tokens, from a stand-in tokenizer of ours until the server answers
+     `textDocument/semanticTokens`. The editor paints tokens and error underlines only for a language with a
+     Tree-sitter grammar, so `qb64` borrows the JSON grammar gpui-kit includes, with no highlights of its
+     own. A real BASIC grammar is not needed.
+   - **Windows and Linux, size and speed.** On Windows the exe is 28.4 MiB. Its window appears in about
+     350 ms (1.1 s the first time), and a clean release build takes 6 min 14 s. Typing at the end of a
+     5,085-line program was no slower than in a one-line program. On Linux (WSL, Ubuntu 24.04) it builds in
+     12 min 15 s, and the window opens and draws under WSLg. The server and a build were not tried on Linux.
+   - **Help beside the code.** Yes: the reference's Markdown page, shown by the editor library's own
+     Markdown view, in a pane that can be resized.
+
+   Found in our own server along the way: `qb64rust/helpPage` answered from the last parse, so F1 pressed in
+   the same moment as an edit could give the page of the word that stood there before. It now waits for the
+   index of the current text, as hover does (2026-12-21).
+
    **If F fails one of these, build the prototype of D**: Tauri with CodeMirror 6 and with Monaco. It must
    answer whether each editor's language server client is good enough, whether a threaded web build runs in
    each system's web view, and how much of the extension's TypeScript is reused unchanged.
@@ -269,18 +293,18 @@ reversed. It is the user's row, so §10 question 1 asks.
 
 ## 10. Questions for the user
 
-1. **May the project have an IDE of its own beside the VS Code extension?** This adds to the decision of
-   2026-10-02. The panel: yes, 9 to 0, as a prototype first.
-2. **Which way?** The panel: prototype F, native Rust on gpui with `gpui-component`, and fall back to D, a
-   Tauri shell with a web user interface. The panel first chose D, 7 to 2, before `gpui-component` was
-   found; the user then asked for a native way. E, a C++ toolkit with Scintilla, is the third choice.
-3. **Should the prototype be built now, or after the open work of `STATUS.md`?** The panel: it is small and
-   touches no compiler code, so it can be built beside other work, on a worktree.
-4. **Where does it live?** In this repo, as `vscode\` does, or in a repo of its own. The panel: in this repo
-   as a folder `ide\`, because it is released with the compiler and shares its version.
-5. **Which system first?** The panel: Windows.
-6. **What happens to the side panel on the branch `editor-side-panel`?** Its help tab, examples and "New
-   Program" are the same ideas. The panel: leave the branch; reuse its text and models in the IDE.
+Answered (`DECISIONS.md` 2026-12-21):
+
+- **Q1. The project may have an IDE of its own beside the VS Code extension** (user, 2026-12-21: "Yes").
+  This adds to the decision of 2026-10-02.
+- **Q2. It is built on gpui**, option F, native Rust with `gpui-component` (user, 2026-12-21: "gpui"). The
+  prototype passed the four questions of §9, so D, the Tauri shell, is not needed.
+- **Q3. The prototype was built at once**, beside other work (user, 2026-12-20: "build the gpui prototype").
+- **Q4. The IDE lives in a repo of its own, `..\qb64rust-ide`, not in this repo** (user, 2026-12-21: "we will
+  not move the ide into the main repo"). The panel had recommended a folder `ide\` here, to share the
+  compiler's version and releases.
+- **Q5. Windows comes first** (user, 2026-12-21: "Windows is first").
+- **Q6. The branch `editor-side-panel` is left as it is** (user, 2026-12-21: "Leave it").
 
 ## 11. Not checked
 

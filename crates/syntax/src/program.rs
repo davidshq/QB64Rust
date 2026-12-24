@@ -40,6 +40,8 @@ pub struct ParsedProgram {
     pub used_labels: bool,
     /// The older forms that the edition `next` leaves out are errors ([`Strict`]).
     pub no_old_forms: bool,
+    /// The forms only the edition `next` allows ([`Strict`]).
+    pub next_forms: bool,
     /// (tree, offset of the metacommand token) of each `$IF` and `$ELSEIF` that names a flag where the old
     /// compiler's two passes see different values of it; `sema` marks them "not supported yet".
     pub passes_disagree: HashSet<(TreeId, u32)>,
@@ -199,6 +201,7 @@ pub trait Loader {
         Err(crate::modules::ModuleLoadError::NotFound {
             file: format!("{}.bas", name.to_ascii_lowercase()),
             searched: Vec::new(),
+            unfetched: Vec::new(),
         })
     }
 
@@ -226,6 +229,123 @@ pub trait Loader {
     /// encoding (spec `compiler/source-encoding`, "A file's encoding", step 4). The project's folder is the settings
     /// file's, or the main file's when there is none. Nothing by default.
     fn use_strings(&mut self, _map: &mut SourceMap, _main: FileId, _strings: qb64rust_base::StringEncoding) {}
+
+    /// Why each of the project's dependencies that cannot be used cannot (OpenSpec change `project-dependencies`,
+    /// design D5): "the dependency `x` is not fetched: run `qb64rust fetch`". A `$USELIBRARY` whose descriptor is
+    /// found nowhere adds them to its error. None by default.
+    fn unfetched(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Whether a `$USELIBRARY` descriptor is also looked for in the project's dependencies: at least one of them can
+    /// be used. The error of a descriptor found nowhere then names them. False by default.
+    fn searches_dependencies(&self) -> bool {
+        false
+    }
+
+    /// Whether the file `file` lies in one of the project's dependencies (design D7 of `project-dependencies`): a
+    /// module found there is a version the project chose, and the lint `hides-standard-module` is silent for it.
+    /// False by default.
+    fn is_dependency_file(&self, _file: FileId) -> bool {
+        false
+    }
+}
+
+/// One of the project's dependencies as a loader uses it (spec `compiler/dependencies`): its name as the
+/// `[dependencies]` table spells it, its folder on disk (canonical) or why it cannot be used, and the encoding and
+/// extensions of the `qb64rust.toml` at the top of its folder, which its files get (design D8 of
+/// `project-dependencies`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Dependency {
+    pub name: String,
+    pub folder: Result<PathBuf, String>,
+    pub encoding: Option<qb64rust_base::SourceEncoding>,
+    pub extensions: qb64rust_base::extensions::Extensions,
+}
+
+/// The canonical form of `path` as [`Dependency::folder`] holds it: on Windows without the `\\?\` that
+/// `canonicalize` puts before a drive, so that it reads as a plain path in messages. An empty path is the working
+/// directory. `None` when the path does not exist.
+pub fn canonical(path: &Path) -> Option<PathBuf> {
+    let path = if path.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        path
+    };
+    let full = std::fs::canonicalize(path).ok()?;
+    let text = full.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) if rest.as_bytes().get(1) == Some(&b':') => Some(PathBuf::from(rest)),
+        _ => Some(full),
+    }
+}
+
+/// The dependency of `deps` named `name`, letter case ignored.
+pub fn find_dependency<'a>(deps: &'a [Dependency], name: &str) -> Option<&'a Dependency> {
+    deps.iter().find(|d| d.name.eq_ignore_ascii_case(name))
+}
+
+/// The dependency the folder `dir` (canonical) belongs to, if any. The innermost folder that holds it decides, of the
+/// dependencies' and the project's (`project`, its settings file's): a library's own example, a project in
+/// `examples/demo` with the dependency `path = "../.."`, keeps its files, and so does a dependency inside another.
+pub fn dependency_holding<'a>(deps: &'a [Dependency], project: Option<&Path>, dir: &Path) -> Option<&'a Dependency> {
+    let depth = |folder: &Path| dir.starts_with(folder).then(|| folder.components().count());
+    let (at, dep) = deps
+        .iter()
+        .filter_map(|d| Some((depth(d.folder.as_ref().ok()?)?, d)))
+        .max_by_key(|(at, _)| *at)?;
+    let project = project.and_then(canonical).and_then(|p| depth(&p));
+    project.is_none_or(|p| p < at).then_some(dep)
+}
+
+/// Why each dependency of `deps` that cannot be used cannot ([`Loader::unfetched`]).
+pub fn unusable(deps: &[Dependency]) -> Vec<String> {
+    deps.iter().filter_map(|d| d.folder.as_ref().err().cloned()).collect()
+}
+
+/// A relative name's first part and the rest (design D6 of `project-dependencies`): `toolbox64/DS/HashTable.bi`
+/// gives `toolbox64` and `DS/HashTable.bi` (the rest with the host's separators). A leading `./` or `.\` is dropped
+/// first, as [`include_name`] drops it. `None` for an absolute name, a name with a drive or a leading slash, and a
+/// name with no separator or nothing after it.
+pub fn dependency_part(written: &[u8]) -> Option<(String, PathBuf)> {
+    let name = include_name(written).to_string_lossy().into_owned();
+    if name.starts_with(['/', '\\']) || name.contains(':') {
+        return None;
+    }
+    let cut = name.find(['/', '\\'])?;
+    let (first, rest) = (&name[..cut], &name[cut + 1..]);
+    if first.is_empty() || first == "." || first == ".." || rest.is_empty() {
+        return None;
+    }
+    Some((first.to_string(), qb64rust_base::host_path(rest)))
+}
+
+/// One place to look for an included file ([`include_places`]): a path on disk with the name it is shown by, or
+/// the reason the place cannot be used (a dependency that is not fetched).
+pub type IncludePlace = Result<(PathBuf, PathBuf), String>;
+
+/// [`include_candidates`] with the project's dependencies (spec `compiler/pipeline`, "Included files"): the including
+/// file's folder, then, for a relative name whose first part names a dependency, the rest in that dependency's
+/// folder (shown by its real path), then the compiler root. A dependency that cannot be used is a place of its own
+/// that gives its reason, so that the include is an error rather than a file of the compiler root.
+pub fn include_places(
+    written: &[u8],
+    from: Option<(&Path, &Path)>,
+    deps: &[Dependency],
+    root: &Path,
+) -> Vec<IncludePlace> {
+    let mut found: Vec<IncludePlace> = include_candidates(written, from, root).into_iter().map(Ok).collect();
+    let dependency = dependency_part(written).and_then(|(name, rest)| Some((find_dependency(deps, &name)?, rest)));
+    if let Some((dep, rest)) = dependency {
+        let place = dep
+            .folder
+            .as_ref()
+            .map(|f| (f.join(&rest), f.join(&rest)))
+            .map_err(Clone::clone);
+        // Before the compiler root's place, the last.
+        found.insert(found.len() - 1, place);
+    }
+    found
 }
 
 /// The file name an include statement gives, as the old compiler reads it: the name as written (taken as UTF-8; the
@@ -470,6 +590,7 @@ fn parse_round(
             flags,
             used_labels: false,
             no_old_forms: false,
+            next_forms: false,
             passes_disagree: inc.passes_disagree,
             cross_open: inc.cross_open,
             after_last_line,
@@ -556,6 +677,7 @@ pub fn parse_settled_strict(
             program.flags = flags.on(platform);
             program.used_labels = strict.used_labels;
             program.no_old_forms = strict.no_old_forms;
+            program.next_forms = strict.next_forms;
             program
         }
         Err(mut program) => {
@@ -645,6 +767,95 @@ mod tests {
         assert_eq!(found[0], (PathBuf::from("./b.bi"), PathBuf::from("./b.bi")));
         let found = include_candidates(b"b.bi", Some((Path::new(""), Path::new(""))), root);
         assert_eq!(found[0], (PathBuf::from("b.bi"), PathBuf::from("b.bi")));
+    }
+
+    /// A relative name's first part and the rest (design D6 of `project-dependencies`).
+    #[test]
+    fn dependency_part_of_a_name() {
+        let part = |s: &str| dependency_part(s.as_bytes());
+        let rest = |s: &str| qb64rust_base::host_path(s);
+        assert_eq!(
+            part("toolbox64/DS/HashTable.bi"),
+            Some(("toolbox64".into(), rest("DS/HashTable.bi")))
+        );
+        assert_eq!(
+            part("Toolbox64\\DS\\HashTable.bi"),
+            Some(("Toolbox64".into(), rest("DS\\HashTable.bi")))
+        );
+        assert_eq!(part("./lib/a.bi"), Some(("lib".into(), rest("a.bi"))));
+        assert_eq!(part(".\\lib\\a.bi"), Some(("lib".into(), rest("a.bi"))));
+        for none in [
+            "a.bi",
+            "/lib/a.bi",
+            "\\lib\\a.bi",
+            "C:/lib/a.bi",
+            "C:lib\\a.bi",
+            "lib/",
+            "../lib/a.bi",
+        ] {
+            assert_eq!(part(none), None, "{none}");
+        }
+    }
+
+    /// The dependency's place stands between the including file's folder and the compiler root; one that cannot be
+    /// used gives its reason.
+    #[test]
+    fn include_places_with_a_dependency() {
+        let dep = |name: &str, folder: Result<PathBuf, String>| Dependency {
+            name: name.into(),
+            folder,
+            encoding: None,
+            extensions: qb64rust_base::extensions::Extensions::OFF,
+        };
+        let (dir, root) = (Path::new("src"), Path::new("root"));
+        let deps = [
+            dep("tb", Ok(PathBuf::from("cache/tb"))),
+            dep("gone", Err("not fetched".into())),
+        ];
+        let places = include_places(b"TB/x.bi", Some((dir, dir)), &deps, root);
+        let rel = qb64rust_base::host_path("TB/x.bi");
+        assert_eq!(
+            places,
+            [
+                Ok((dir.join(&rel), dir.join(&rel))),
+                Ok((Path::new("cache/tb").join("x.bi"), Path::new("cache/tb").join("x.bi"))),
+                Ok((root.join(&rel), root.join(&rel))),
+            ]
+        );
+        let places = include_places(b"gone/x.bi", None, &deps, root);
+        assert_eq!(places[0], Err("not fetched".into()));
+        // A name whose first part is no dependency's has the old places only.
+        assert_eq!(include_places(b"other/x.bi", None, &deps, root).len(), 1);
+    }
+
+    /// The innermost folder decides whose a file is: a project inside its own dependency, a dependency inside another
+    /// and inside the project, and a dependency that is the project's own folder.
+    #[test]
+    fn the_innermost_folder_holds_a_file() {
+        let top = std::env::temp_dir().join(format!("qb64rust-holding-{}", std::process::id()));
+        for sub in ["lib/examples/demo/src", "lib/vendor/inner", "lib/src"] {
+            std::fs::create_dir_all(top.join(sub)).unwrap();
+        }
+        let at = |sub: &str| canonical(&top.join(sub)).unwrap();
+        let dep = |name: &str, sub: &str| Dependency {
+            name: name.into(),
+            folder: Ok(at(sub)),
+            encoding: None,
+            extensions: qb64rust_base::extensions::Extensions::OFF,
+        };
+        let deps = [dep("lib", "lib"), dep("inner", "lib/vendor/inner")];
+        let holds = |project: &str, dir: &str| {
+            dependency_holding(&deps, Some(&top.join(project)), &at(dir)).map(|d| d.name.clone())
+        };
+        let demo = "lib/examples/demo";
+        assert_eq!(holds(demo, demo), None);
+        assert_eq!(holds(demo, "lib/examples/demo/src"), None);
+        assert_eq!(holds(demo, "lib/src").as_deref(), Some("lib"));
+        assert_eq!(holds(demo, "lib/vendor/inner").as_deref(), Some("inner"));
+        assert_eq!(holds("lib", "lib/src"), None);
+        assert_eq!(holds("lib", "lib/vendor/inner").as_deref(), Some("inner"));
+        assert_eq!(dependency_holding(&deps, None, &top), None);
+        std::fs::remove_dir_all(&top).unwrap();
     }
 
     /// A name with a drive is never added to the including file's folder.

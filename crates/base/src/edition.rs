@@ -26,6 +26,10 @@ pub struct Strict {
     /// The older forms of QB64pe that the edition `next` leaves out are errors (spec `compiler/editions`, "Forms the
     /// next edition leaves out").
     pub no_old_forms: bool,
+    /// The forms that QB64pe refuses, no extension covers, and the edition `next` allows: a parameter's `TYPE` below
+    /// its procedure, and `_ANDALSO`, `_ORELSE` and `_NEGATE` in a `CONST` (spec `compiler/editions`, "Forms only the
+    /// next edition allows").
+    pub next_forms: bool,
 }
 
 /// What an edition sets before the project's own keys are read.
@@ -44,6 +48,8 @@ pub struct EditionDefaults {
     pub used_labels: bool,
     /// The older forms that `next` leaves out are errors ([`Strict`]). No key changes it.
     pub no_old_forms: bool,
+    /// The forms only `next` allows ([`Strict`]). No key changes it.
+    pub next_forms: bool,
 }
 
 /// Every edition, in the order `qb64rust --list-editions` prints them, with its name and a line on what it turns
@@ -69,6 +75,7 @@ impl EditionDefaults {
             explicit: self.explicit,
             used_labels: self.used_labels,
             no_old_forms: self.no_old_forms,
+            next_forms: self.next_forms,
         }
     }
 }
@@ -103,6 +110,7 @@ impl Edition {
                 explicit: false,
                 used_labels: false,
                 no_old_forms: false,
+                next_forms: false,
             },
             Edition::Next => EditionDefaults {
                 fixes: Fixes::ALL,
@@ -112,6 +120,7 @@ impl Edition {
                 explicit: true,
                 used_labels: true,
                 no_old_forms: true,
+                next_forms: true,
             },
         }
     }
@@ -144,12 +153,12 @@ mod tests {
         }
         assert_eq!(next.encoding, Some(SourceEncoding::Utf8));
         assert_eq!(next.strings, Some(StringEncoding::Utf8));
-        assert!(next.explicit && next.used_labels && next.no_old_forms);
+        assert!(next.explicit && next.used_labels && next.no_old_forms && next.next_forms);
         let old = Edition::Qb64pe.defaults();
         assert_eq!(old.fixes, Fixes::OFF);
         assert_eq!(old.extensions, Extensions::OFF);
         assert_eq!(old.encoding, None);
         assert_eq!(old.strings, None);
-        assert!(!old.explicit && !old.used_labels && !old.no_old_forms);
+        assert!(!old.explicit && !old.used_labels && !old.no_old_forms && !old.next_forms);
     }
 }

@@ -178,7 +178,7 @@ fn undeclared_utf8(parsed: &ParsedProgram, map: &SourceMap) -> Vec<Lint> {
 /// `hides-standard-module` (spec `compiler/lints`, "A file that hides a standard module"; design D6 of
 /// `utf8-strings`): each `IMPORT` with no file named whose module has a standard module's name and was found in a
 /// file of the user's, at the module's name. A bare line (`IMPORT Count FROM Text`) of a file whose whole line
-/// names the file (`IMPORT Text FROM "lib/text.bas"`) names a file too.
+/// names the file (`IMPORT Text FROM "lib/text.bas"`) names a file too. A module from a dependency gets none.
 fn hides_standard_module(parsed: &ParsedProgram, map: &SourceMap, out: &mut Vec<Lint>) {
     use qb64rust_syntax::ast::ImportStmt;
     for tree in &parsed.trees {
@@ -203,6 +203,11 @@ fn hides_standard_module(parsed: &ParsedProgram, map: &SourceMap, out: &mut Vec<
             let Some(&index) = parsed.imports.get(&node.key()) else {
                 continue;
             };
+            // A module found in one of the project's dependencies is a version the project chose (design D7 of
+            // `project-dependencies`).
+            if parsed.modules[index].from_dependency {
+                continue;
+            }
             let found = &map.file(parsed.modules[index].file).name;
             if found == standard.file || !seen.insert(name.to_ascii_uppercase()) {
                 continue;

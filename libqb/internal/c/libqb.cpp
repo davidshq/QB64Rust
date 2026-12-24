@@ -94,7 +94,6 @@ int32 environment_2d__screen_smooth = 0; // 1(LINEAR) or 0(NEAREST)
 int32 environment_2d__letterbox = 0;     // 1=vertical black stripes required, 2=horizontal black stripes required
 
 double max_fps = 60; // 60 is the default
-int32 auto_fps = 0;  // set to 1 to make QB64 auto-adjust fps based on load
 
 int32 sub_gl_called = 0;
 int32 dont_call_sub_gl = 0;
@@ -131,7 +130,7 @@ int32 next_hardware_command_to_remove = 0; // 0 if all have been processed
 
 list *hardware_graphics_command_handles = NULL;
 
-int32 SOFTWARE_IMG_HANDLE_MIN = -8388608;
+static int32 SOFTWARE_IMG_HANDLE_MIN = -8388608;
 int32 HARDWARE_IMG_HANDLE_OFFSET = -16777216; // added to all hardware image handles to avoid collision
 // the lowest integer value a single precision number can exactly represent,
 // because users put handles in SINGLEs
@@ -265,8 +264,8 @@ int32 width_lprint = 80;
 // forward refs
 std::atomic<int32> autodisplay = 1;
 void key_update();
-int32 key_display_state = 0;
-int32 key_display = 0;
+static int32 key_display_state = 0;
+static int32 key_display = 0;
 int32 key_display_redraw = 0;
 
 extern ontimer_struct *ontimer;
@@ -447,8 +446,8 @@ static const uint8 file_qb64ega_pal[] = {
     0,  85, 85, 0, 170, 85, 85, 0, 0,  255, 85, 0, 170, 255, 85, 0, 0,  85, 255, 0, 170, 85, 255, 0, 0,  255, 255, 0, 170, 255, 255, 0,
     85, 85, 85, 0, 255, 85, 85, 0, 85, 255, 85, 0, 255, 255, 85, 0, 85, 85, 255, 0, 255, 85, 255, 0, 85, 255, 255, 0, 255, 255, 255, 0};
 
-uint16 *unicode16_buf = (uint16 *)malloc(sizeof(uint16));
-int32 unicode16_buf_size = 1;
+static uint16 *unicode16_buf = (uint16 *)malloc(sizeof(uint16));
+static int32 unicode16_buf_size = 1;
 
 void convert_text_to_utf16(int32 fonthandle, void *buf, int32 size) {
     // expand buffer if necessary
@@ -477,7 +476,7 @@ int32 exit_value = 0;
 
 int32 width8050switch = 1; // if set, can automatically switch to WIDTH 80,50 if LOCATE'ing beyond row 26
 
-uint32 pal[256];
+static uint32 pal[256];
 
 int32 sub_screen_height_in_characters = -1; //-1=undefined
 int32 sub_screen_width_in_characters = -1;  //-1=undefined
@@ -535,22 +534,9 @@ int32 selectfont(int32 f, img_struct *im) {
     return 1; // success
 }
 
-int32 nmodes = 0;
-int32 anymode = 0;
-
 int32 x_monitor = 0, y_monitor = 0;
 
-int32 conversion_required = 0;
-uint32 *conversion_layer = (uint32 *)malloc(8);
-
 #define AUDIO_CHANNELS 256
-
-#define sndqueue_lastindex 9999
-uint32 sndqueue[sndqueue_lastindex + 1];
-int32 sndqueue_next = 0;
-int32 sndqueue_first = 0;
-int32 sndqueue_wait = -1;
-int32 sndqueue_played = 0;
 
 #include "x86-emulator.h"
 
@@ -565,11 +551,6 @@ uint32 screen_last_size = 1;
 
 std::atomic<int32> lock_display = 0;
 std::atomic<int32> lock_display_required = 0;
-
-// cost delay, made obsolete by managing thread priorities (consider removal)
-#define cost_limit 10000
-#define cost_delay 0
-uint32 cost = 0;
 
 int64 build_int64(uint32 val2, uint32 val1) {
     int64 val;
@@ -593,7 +574,6 @@ uint64 build_uint64(uint32 val2, uint32 val1) {
 // sp=stack pointer
 // dblock=a 64K memory block in conventional memory holding single variables and strings
 extern uint8 *cmem_static_pointer;
-uint8 *cmem_static_base = &cmem[0] + 1280 + 65536;
 extern uint8 *cmem_dynamic_base;
 //[1280][DBLOCK][STATIC-><-DYNAMIC][A000-]
 
@@ -601,20 +581,13 @@ extern uint32 qbs_cmem_sp; //=256;
 extern uint32 cmem_sp;     //=65536;
 extern uint64 *nothingvalue;
 
-uint8 wait_needed = 1;
-
-int32 vertical_retrace_in_progress = 0;
-int32 vertical_retrace_happened = 0;
-
-uint8 lock_subsystem = 0;
+static int32 vertical_retrace_in_progress = 0;
+static int32 vertical_retrace_happened = 0;
 
 extern std::atomic<uint8> close_program; //=0;
-uint8 program_wait = 0;
-
 extern std::atomic<uint8> suspend_program;
 extern std::atomic<uint8> stop_program;
 
-int32 global_counter = 0;
 extern double last_line;
 void end(void);
 
@@ -672,7 +645,7 @@ int32 stop_program_state() {
     XXXXXXXXXXXXXXXX
     etc.
 */
-uint32 mem_static_size;
+static uint32 mem_static_size;
 extern uint8 *mem_static;
 extern uint8 *mem_static_pointer;
 extern uint8 *mem_static_limit;
@@ -717,12 +690,12 @@ struct cmem_dynamic_link_type {
     cmem_dynamic_link_type *next;
 };
 
-cmem_dynamic_link_type cmem_dynamic_link[147136 + 1]; //+1 is added because array is used from index 1
+static cmem_dynamic_link_type cmem_dynamic_link[147136 + 1]; //+1 is added because array is used from index 1
 
-cmem_dynamic_link_type *cmem_dynamic_link_first = NULL;
-int32 cmem_dynamic_next_link = 0;
-int32 cmem_dynamic_free_link = 0;
-uint32 cmem_dynamic_free_list[147136];
+static cmem_dynamic_link_type *cmem_dynamic_link_first = NULL;
+static int32 cmem_dynamic_next_link = 0;
+static int32 cmem_dynamic_free_link = 0;
+static uint32 cmem_dynamic_free_list[147136];
 
 uint8 *cmem_dynamic_malloc(uint32 size) {
     int32 i;
@@ -742,23 +715,19 @@ uint8 *cmem_dynamic_malloc(uint32 size) {
     //(if not, memory will be allocated at bottom of heap)
     top = &cmem[0] + 655360; // top is the base of the higher block
     prev_link = NULL;
-    if ((link = cmem_dynamic_link_first)) {
-    cmem_dynamic_findspace:
-        if ((top - link->top) >= size) { // gpf
-            // found free space
-            goto cmem_dynamic_make_new_link;
-        }
+    for (link = cmem_dynamic_link_first; link; link = link->next) {
+        if ((top - link->top) >= size)
+            break; // found free space
         prev_link = link;
         top = link->offset; // set top to the base of current block for future comparisons
-        if ((link = link->next))
-            goto cmem_dynamic_findspace;
     }
-    // no space between existing blocks is large enough, alloc below 'top'
-    if ((top - cmem_static_pointer) < size)
-        error(506); // a large enough block cannot be created!
-    cmem_dynamic_base = top - size;
-// get a new link index
-cmem_dynamic_make_new_link:
+    if (!link) {
+        // no space between existing blocks is large enough, alloc below 'top'
+        if ((top - cmem_static_pointer) < size)
+            error(506); // a large enough block cannot be created!
+        cmem_dynamic_base = top - size;
+    }
+    // get a new link index
     if (cmem_dynamic_free_link) {
         i = cmem_dynamic_free_list[cmem_dynamic_free_link--];
     } else {
@@ -793,25 +762,22 @@ void cmem_dynamic_free(uint8 *block) {
     if (block == (&cmem[0] + 655360))
         return; // to avoid mismatches between offsets, all 0-byte blocks are given the special offset A000h (the top of the heap)
     prev_link = NULL;
-    link = cmem_dynamic_link_first;
-check_next:
-    if (link->offset == block) {
-        // unlink
-        if (prev_link) {
-            prev_link->next = link->next;
-        } else {
-            cmem_dynamic_link_first = link->next;
+    for (link = cmem_dynamic_link_first; link; link = link->next) {
+        if (link->offset == block) {
+            // unlink
+            if (prev_link) {
+                prev_link->next = link->next;
+            } else {
+                cmem_dynamic_link_first = link->next;
+            }
+            // free link
+            cmem_dynamic_free_link++;
+            cmem_dynamic_free_list[cmem_dynamic_free_link] = link->i;
+            // memory freed successfully!
+            return;
         }
-        // free link
-        cmem_dynamic_free_link++;
-        cmem_dynamic_free_list[cmem_dynamic_free_link] = link->i;
-        // memory freed successfully!
-        return;
+        prev_link = link;
     }
-    prev_link = link;
-    if ((link = link->next))
-        goto check_next;
-    return;
 }
 
 uint8 *defseg = &cmem[1280]; // set to base of DBLOCK
@@ -863,8 +829,6 @@ void more_return_points() {
         error(256);
 }
 
-uint8 keyon[65536];
-
 qbs *singlespace;
 
 qbs *func_varptr_helper(uint8 type, uint16 offset) {
@@ -877,38 +841,6 @@ qbs *func_varptr_helper(uint8 type, uint16 offset) {
     return tqbs;
 }
 
-// QBG BLOCK
-int32 qbg_mode = -1; //-1 means not initialized!
-int32 qbg_text_only;
-// text & graphics modes
-int32 qbg_height_in_characters, qbg_width_in_characters;
-int32 qbg_top_row, qbg_bottom_row;
-int32 qbg_cursor_x, qbg_cursor_y;
-int32 qbg_character_height, qbg_character_width;
-uint32 qbg_color, qbg_background_color;
-// text mode ONLY
-int32 qbg_cursor_show;
-int32 qbg_cursor_firstvalue, qbg_cursor_lastvalue; // these values need revision
-// graphics modes ONLY
-int32 qbg_width, qbg_height;
-float qbg_x, qbg_y;
-int32 qbg_bits_per_pixel, qbg_pixel_mask; // for monochrome modes 1b, for 16 color 1111b, for 256 color 11111111b
-int32 qbg_bytes_per_pixel;
-int32 qbg_clipping_or_scaling; // 1=clipping, 2=clipping and scaling
-int32 qbg_view_x1, qbg_view_y1, qbg_view_x2, qbg_view_y2;
-int32 qbg_view_offset_x, qbg_view_offset_y;
-float qbg_scaling_x, qbg_scaling_y;
-float qbg_scaling_offset_x, qbg_scaling_offset_y;
-float qbg_window_x1, qbg_window_y1, qbg_window_x2, qbg_window_y2;
-int32 qbg_pages;
-uint32 *qbg_pageoffsets;
-int32 *qbg_cursor_x_previous; // used to recover old cursor position
-int32 *qbg_cursor_y_previous;
-int32 qbg_active_page;
-uint8 *qbg_active_page_offset;
-int32 qbg_visual_page;
-uint8 *qbg_visual_page_offset;
-int32 qbg_color_assign[256]; // for modes with quasi palettes!
 uint32 pal_mode10[2][9];
 
 int32 lineclip_draw; // 1=draw, 0=don't draw
@@ -1168,12 +1100,12 @@ void sub_cls(int32_t method, uint32_t use_color, int32_t passed);
 void qbg_sub_locate(int32 row, int32 column, int32 cursor, int32 start, int32 stop, int32 passed);
 extern uint64 hexoct2uint64_value;
 
-int32 unsupported_port_accessed = 0;
+static int32 unsupported_port_accessed = 0;
 
-int32 H3C7_palette_register_read_index = 0;
-int32 H3C8_palette_register_index = 0;
-int32 H3C9_next = 0;
-int32 H3C9_read_next = 0;
+static int32 H3C7_palette_register_read_index = 0;
+static int32 H3C8_palette_register_index = 0;
+static int32 H3C9_next = 0;
+static int32 H3C9_read_next = 0;
 
 int32 H3C0_blink_enable = 1;
 
@@ -1249,7 +1181,7 @@ error:
 }
 
 uint32 rnd_seed = 327680;
-uint32 rnd_seed_first = 327680; // Note: must contain the same value as rnd_seed
+static uint32 rnd_seed_first = 327680; // Note: must contain the same value as rnd_seed
 
 void sub_randomize(double seed, int32 passed) {
     if (is_error_pending())
@@ -1307,10 +1239,7 @@ void sub__fps(double fps, int32 passed) {
         error(5);
         return;
     }
-    if (passed == 1) {
-        auto_fps = 1; //_AUTO
-    }
-    if (passed == 2) {
+    if (passed == 2) { // _AUTO (1) changes nothing
         if (fps < 1) {
             error(5);
             return;
@@ -1318,7 +1247,6 @@ void sub__fps(double fps, int32 passed) {
         if (fps > 200)
             fps = 200;
         max_fps = fps;
-        auto_fps = 0;
     }
 }
 
@@ -1575,37 +1503,27 @@ void sub_sleep(int32 seconds, int32 passed) {
     }
 #endif
 
-recalculate:
-wait:
-    evnt(0); // handle general events
-    // exit condition checks/events
-    if (sleep_break)
-        return;
-    if (stop_program)
-        return;
-    if (ms <= 0) { // untimed SLEEP
-        Sleep(9);
-        goto wait;
-    }
-    now = GetTicks();
-    if (now < prev) { // value looped?
-        return;
-    }
-    elapsed = now - prev; // elapsed time since prev
-    if (elapsed < ms) {
-        int64 wait; // cannot be static
-        wait = ms - elapsed;
-        if (!wait)
-            wait = 1;
-        if (wait >= 10) {
-            Sleep(9);
-            // recalculate time
-            goto recalculate;
-        } else {
-            Sleep(wait);
+    while (true) {
+        evnt(0); // handle general events
+        // exit condition checks/events
+        if (sleep_break)
+            return;
+        if (stop_program)
+            return;
+        if (ms > 0) { // timed SLEEP
+            now = GetTicks();
+            if (now < prev) // value looped?
+                return;
+            elapsed = now - prev; // elapsed time since prev
+            if (elapsed >= ms)
+                return;
+            if (ms - elapsed < 10) {
+                Sleep(ms - elapsed);
+                return;
+            }
         }
+        Sleep(9);
     }
-    return;
 }
 
 ptrszint func_lbound(ptrszint *array, int32 index, int32 num_indexes) {
@@ -1723,15 +1641,15 @@ void sub_wait(int32 port, int32 andexpression, int32 xorexpression, int32 passed
     }
     xorexpression &= 0xFF;
 
-wait:
-    value = func_inp(port);
-    if (passed)
-        value ^= xorexpression;
-    value &= andexpression;
-    if (value || unsupported_port_accessed || stop_program)
-        return;
-    Sleep(1);
-    goto wait;
+    while (true) {
+        value = func_inp(port);
+        if (passed)
+            value ^= xorexpression;
+        value &= andexpression;
+        if (value || unsupported_port_accessed || stop_program)
+            return;
+        Sleep(1);
+    }
 }
 
 extern int32 tab_LPRINT;      // 1=dest is LPRINT image
@@ -2566,33 +2484,31 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
             memcpy(str->chr, keys.data(), keys.size());
             return str;
         }
-    waitforinput:
-        str2 = qbs_inkey();
-        if (str2->len) {
-            str->chr[x] = str2->chr[0];
-            x++;
-        }
-        qbs_free(str2);
-        if (stop_program)
-            return str;
-        if (x < n) {
+        while (true) {
+            str2 = qbs_inkey();
+            if (str2->len) {
+                str->chr[x] = str2->chr[0];
+                x++;
+            }
+            qbs_free(str2);
+            if (stop_program || x >= n)
+                return str;
             evnt(0); // check for new events
             Sleep(10);
-            goto waitforinput;
         }
-        return str;
     }
 }
 
 void file_line_input_string_character(int32 filehandle, qbs *deststr) {
     qbs *str, *character;
-    int32 c, nextc;
-    int32 inspeechmarks;
+    int32 c;
 
     str = qbs_new(0, 0);
     c = file_input_chr(filehandle);
-    if (c == -2)
+    if (c == -2) {
+        qbs_free(str);
         return;
+    }
     if (c == -1) {
         qbs_set(deststr, str);
         qbs_free(str);
@@ -2600,38 +2516,21 @@ void file_line_input_string_character(int32 filehandle, qbs *deststr) {
         return;
     }
     character = qbs_new(1, 0);
-nextchr:
-    if (c == -1)
-        goto gotstr;
-    if (c == 10)
-        goto gotstr;
-    if (c == 13)
-        goto gotstr;
-    character->chr[0] = c;
-    qbs_set(str, qbs_add(str, character));
-    c = file_input_chr(filehandle);
-    if (c == -2)
-        return;
-    goto nextchr;
-gotstr:
-nextstr:
-    // scan until next item (or eof) reached
-    if (c == -1)
-        goto returnstr;
-    if ((c == 10) || (c == 13)) { // lf cr
-        file_input_skip1310(filehandle, c);
-        goto returnstr;
+    while ((c != -1) && (c != 10) && (c != 13)) { // until the end of the line or of the file
+        character->chr[0] = c;
+        qbs_set(str, qbs_add(str, character));
+        c = file_input_chr(filehandle);
+        if (c == -2) {
+            qbs_free(str);
+            qbs_free(character);
+            return;
+        }
     }
-    c = file_input_chr(filehandle);
-    if (c == -2)
-        return;
-    goto nextstr;
-// return string
-returnstr:
+    if (c != -1) // lf cr
+        file_input_skip1310(filehandle, c);
     qbs_set(deststr, str);
     qbs_free(str);
     qbs_free(character);
-    return;
 }
 
 void file_line_input_string_binary(int32 fileno, qbs *deststr) {
@@ -3106,29 +3005,27 @@ void chain_savescreenstate(int32 i) { // adds the screen state to file #i
 
     //[260][page][rawdata]
     // note: write page is done last to avoid having its values undone by the later page switch
+    auto save_page = [&](int32 p) {
+        ix = &img[page[p]];
+        i32 = 260;
+        generic_put(i, -1, (uint8 *)&i32, 4);
+        i32 = p;
+        generic_put(i, -1, (uint8 *)&i32, 4);
+        generic_put(i, -1, ix->offset, ix->width * ix->height * ix->bytes_per_pixel);
+        // save structure (specific parts will be reincorporated)
+        generic_put(i, -1, (uint8 *)ix, sizeof(img_struct));
+    };
     x2 = -1;
     for (x = 0; x < pages; x++) {
         if (page[x]) {
-            if (page[x] != write_page_index) {
-            save_write_page:
-                ix = &img[page[x]];
-                i32 = 260;
-                generic_put(i, -1, (uint8 *)&i32, 4);
-                i32 = x;
-                generic_put(i, -1, (uint8 *)&i32, 4);
-                generic_put(i, -1, ix->offset, ix->width * ix->height * ix->bytes_per_pixel);
-                // save structure (specific parts will be reincorporated)
-                generic_put(i, -1, (uint8 *)ix, sizeof(img_struct));
-                if (x == x2)
-                    break;
-            } else
+            if (page[x] != write_page_index)
+                save_page(x);
+            else
                 x2 = x;
         }
     }
-    if ((x2 != -1) && (x != x2)) {
-        x = x2;
-        goto save_write_page;
-    }
+    if (x2 != -1)
+        save_page(x2);
 
     //[261][activepage][visualpage]
     i32 = 261;
@@ -4159,8 +4056,6 @@ int main(int argc, char *argv[]) {
     mem_static_limit = mem_static + mem_static_size;
 
     memset(&cmem[0], 0, sizeof(cmem));
-
-    memset(&keyon[0], 0, sizeof(keyon));
 
     dblock = (ptrszint)&cmem + 1280; // 0:500h
 

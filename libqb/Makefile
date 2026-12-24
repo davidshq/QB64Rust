@@ -499,17 +499,34 @@ endif
 
 QBLIB := $(OBJ_C)/$(QBLIB_NAME).o
 
-# libqb.cpp includes the files of libqb-cpp/ (QB64Rust: libqb.cpp split by subject), so a change to one rebuilds it.
-# It and the x86 emulator share the CPU of x86-emulator.h, so a change to that header rebuilds both.
-# It and the network code share the records of connections.h in the same way, and it and the hardware renderer
-# the state of qb64rust-hardware-rendering.h. It, the display and the hardware renderer share display-frame.h.
-$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp $(wildcard $(PATH_INTERNAL_C)/libqb-cpp/*.cpp) $(PATH_LIBQB)/include/x86-emulator.h $(PATH_LIBQB)/include/connections.h $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h $(PATH_LIBQB)/include/display-frame.h
-	$(CXX) $(filter-out -DDEPENDENCY_%,$(CXXFLAGS)) $< -c -o $@
+# QB64Rust: beside each object of libqb the compiler writes a .d file with the files of libqb it was made from
+# (-MMD leaves out the system's headers), so a changed header, or a changed file of libqb-cpp/, makes again every
+# object that reads it. -MP keeps a header that was removed or renamed from stopping make.
+$(OBJ_C)/%.o: CXXFLAGS += -MMD -MP
+$(OBJ_C)/%.o: CFLAGS += -MMD -MP
 
-$(OBJ_LIBQB)/src/x86-emulator.o: $(PATH_LIBQB)/include/x86-emulator.h
-$(OBJ_LIBQB)/src/network.o $(OBJ_LIBQB)/src/network-stub.o: $(PATH_LIBQB)/include/connections.h
-$(OBJ_LIBQB)/src/hardware-rendering.o $(OBJ_LIBQB)/src/hardware-rendering-console.o: $(PATH_LIBQB)/include/qb64rust-hardware-rendering.h $(PATH_LIBQB)/include/display-frame.h
-$(OBJ_LIBQB)/src/display.o: $(PATH_LIBQB)/include/display-frame.h
+# QB64Rust: the linker leaves out what the program does not reach. For that, each function and variable of
+# libqb's objects is in a section of its own; Apple's linker divides an object by its symbols without it.
+# Emscripten's linker leaves unreached code out by itself. A coverage build (--libqb-coverage) keeps everything:
+# the linker would leave out clang's records of what to count too. The linker's flag goes first, so that a
+# program's own -Wl,--no-gc-sections (ExtraLinkerFlags) wins over it.
+ifeq ($(filter y,$(WASM))$(filter -fcoverage-mapping,$(CXXFLAGS)),)
+ifeq ($(OS),osx)
+CXXLIBS += -Wl,-dead_strip
+else
+$(OBJ_C)/%.o: CXXFLAGS += -ffunction-sections -fdata-sections
+$(OBJ_C)/%.o: CFLAGS += -ffunction-sections -fdata-sections
+CXXLIBS := -Wl,--gc-sections $(CXXLIBS)
+endif
+endif
+
+# Only the lists of what this program links are read: its objects, and those in the folder of each archive.
+LINKED_OBJS := $(filter %.o,$(QBLIB) $(EXE_LIBS))
+LINKED_OBJS += $(filter $(addsuffix %.o,$(dir $(filter %.a,$(EXE_LIBS)))),$(CLEAN_LIST))
+-include $(sort $(LINKED_OBJS:.o=.d))
+
+$(QBLIB): $(PATH_INTERNAL_C)/libqb.cpp
+	$(CXX) $(filter-out -DDEPENDENCY_%,$(CXXFLAGS)) $< -c -o $@
 
 ifeq ($(OS),win)
 CLEAN_LIST += $(ICON_OBJ)

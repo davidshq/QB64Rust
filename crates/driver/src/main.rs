@@ -17,6 +17,9 @@
 //! `qb64rust init [<folder>] [--yes] [--plan] ...`: writes a folder's `qb64rust.toml` from a few questions
 //! (`init.rs`, spec `compiler/project-init`).
 //!
+//! `qb64rust fetch [<folder>] [--update [<name>...]]`: fetches the git dependencies of the project's
+//! `qb64rust.toml` into the cache and writes `qb64rust.lock` (`dependencies.rs`, spec `compiler/dependencies`).
+//!
 //! `qb64rust --list-editions`: the editions, one per line (spec `compiler/editions`).
 //!
 //! `qb64rust --list-fixes`: the fixes, one per line (spec `compiler/fixes`, `fixes.rs`).
@@ -81,6 +84,8 @@ the emsdk commands)\n\
 test SUBs of *_test.bas files)\n\
        qb64rust init [<folder>] [--yes] [--output <folder>] [--copy <path>]... [--plan] ...    (writes the folder's \
 qb64rust.toml from a few questions; qb64rust init --help lists the options)\n\
+       qb64rust fetch [<folder>] [--update [<name>...]]    (fetches the git dependencies of the folder's \
+qb64rust.toml into the cache and writes qb64rust.lock)\n\
        qb64rust convert --to utf8|cp437 <file>...    (rewrites source files from code page 437 to UTF-8, or back)\n\
        qb64rust serve [<folder>|<file.bas>] [--port <n>] [--open] [--no-headers]    (serves a web folder of a \
 --target wasm build on 127.0.0.1, as a web host must serve it)\n\
@@ -480,6 +485,10 @@ fn main() -> ExitCode {
     if args.first().is_some_and(|a| a == "serve") {
         return serve_command(&args[1..]);
     }
+    // `qb64rust fetch`: the same rule; `fetch.bas` is a file to compile.
+    if args.first().is_some_and(|a| a == "fetch") {
+        return fetch_command(&args[1..]);
+    }
     // `qb64rust init`: the same rule; `init.bas` is a file to compile.
     if args.first().is_some_and(|a| a == "init") {
         let rest: Vec<String> = args[1..].iter().map(|a| a.to_string_lossy().into_owned()).collect();
@@ -668,6 +677,62 @@ fn toolchain_options(args: &[std::ffi::OsString]) -> Option<(Option<PathBuf>, Op
         *slot = Some(PathBuf::from(args.next()?));
     }
     Some((toolchain, qb64pe))
+}
+
+/// The usage of `qb64rust fetch` (OpenSpec change `project-dependencies`, design D3).
+const FETCH_USAGE: &str = "usage: qb64rust fetch [<folder>] [--update [<name>...]]    (resolves each git \
+dependency of the qb64rust.toml nearest the folder to a commit, checks it out into the dependency cache and writes \
+qb64rust.lock; an unchanged entry keeps the lock file's commit unless --update names it, or names none)";
+
+/// `qb64rust fetch [<folder>] [--update [<name>...]]` (spec `compiler/dependencies`, "The fetch command"; OpenSpec
+/// change `project-dependencies`, design D3): the only command that goes to the network for a dependency.
+fn fetch_command(args: &[std::ffi::OsString]) -> ExitCode {
+    use qb64rust_driver::dependencies::{Update, fetch, settings_near};
+    let fail = |msg: &str| {
+        println!("qb64rust: {msg}\n{FETCH_USAGE}");
+        ExitCode::FAILURE
+    };
+    let mut folder: Option<PathBuf> = None;
+    let mut update = Update::Kept;
+    for arg in args {
+        let text = arg.to_string_lossy();
+        if text == "--help" || text == "-h" {
+            println!("{FETCH_USAGE}");
+            return ExitCode::SUCCESS;
+        } else if text == "--update" {
+            update = Update::All;
+        } else if text.starts_with('-') {
+            return fail(&format!("fetch does not know the option `{text}`"));
+        } else if update != Update::Kept {
+            // A name after `--update`.
+            let mut names = match update {
+                Update::Named(names) => names,
+                _ => Vec::new(),
+            };
+            names.push(text.into_owned());
+            update = Update::Named(names);
+        } else if folder.is_none() {
+            folder = Some(PathBuf::from(arg));
+        } else {
+            return fail("fetch takes one folder");
+        }
+    }
+    let folder = folder.unwrap_or_else(|| PathBuf::from("."));
+    let Some(settings) = settings_near(&folder) else {
+        println!(
+            "qb64rust: no {} in {} or a folder above it",
+            qb64rust_driver::settings::SETTINGS_FILE,
+            folder.display()
+        );
+        return ExitCode::FAILURE;
+    };
+    match fetch(&settings, &update, &mut std::io::stdout()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(msg) => {
+            println!("qb64rust: {msg}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// The usage of `qb64rust convert` (OpenSpec change `utf8-source`, design D9).
@@ -1224,7 +1289,8 @@ fn format(o: &Options, input: &Path, name: &str, bytes: Vec<u8>) -> Result<ExitC
             Box::new(
                 FileLoader::new(&include_root, file, main)
                     .with_project(&build.root, build.encoding, build.extensions)
-                    .with_strings(build.strings),
+                    .with_strings(build.strings)
+                    .with_dependencies(build.dependencies.clone()),
             )
         },
         Some((main, &include_root)),
@@ -1429,7 +1495,8 @@ fn run() -> Result<ExitCode, String> {
             Box::new(
                 FileLoader::new(&include_root, file, &input)
                     .with_project(&build.root, build.encoding, build.extensions)
-                    .with_strings(build.strings),
+                    .with_strings(build.strings)
+                    .with_dependencies(build.dependencies.clone()),
             )
         },
         &options,

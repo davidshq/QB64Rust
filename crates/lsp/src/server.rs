@@ -55,8 +55,15 @@ pub const PROGRAM: &str = "qb64rust/program";
 /// a word"). The extension's Shift+F1 opens it.
 pub const HELP_PAGE: &str = "qb64rust/helpPage";
 
+/// The request for the encoding a file is declared to have: `{ uri }`, answered with `{ encoding, by }` (spec
+/// `editor/language-server`, "Declared encoding of a file"). An editor asks before it opens the file.
+pub const DECLARED_ENCODING: &str = "qb64rust/declaredEncoding";
+
 /// The name of the file the fixes are set in (spec `compiler/fixes`), watched by the client.
 pub const SETTINGS_FILE: &str = "qb64rust.toml";
+
+/// The name of the file `qb64rust fetch` writes (spec `compiler/dependencies`), watched by the client too.
+pub const LOCK_FILE: &str = "qb64rust.lock";
 
 /// How long after a change a parse starts; a newer change in that time starts the wait again.
 pub const DEBOUNCE: Duration = Duration::from_millis(100);
@@ -246,6 +253,11 @@ enum Event {
         seq: u64,
         result: Result<(Option<Owner>, bool), String>,
     },
+    /// The answer to a request for a file's declared encoding.
+    Declared {
+        id: RequestId,
+        result: Result<Value, String>,
+    },
     Disconnected,
 }
 
@@ -316,6 +328,8 @@ struct LookupJob {
     /// The open `.bas` documents that are their own program, the one opened first first.
     programs: Vec<String>,
     folders: Vec<PathBuf>,
+    /// The request for the document's declared encoding this job answers; `None` for a lookup alone.
+    declared: Option<RequestId>,
 }
 
 struct Job {
@@ -396,7 +410,7 @@ fn start_worker(events: mpsc::Sender<Event>, hooks: Hooks) -> mpsc::Sender<Job> 
                         let named = settings_main
                             .as_deref()
                             .is_some_and(|m| crate::uri::path_key(m) == job.doc);
-                        let owner = owner::find_owner(&owner::Lookup {
+                        let lookup = owner::Lookup {
                             doc: &job.doc,
                             uri: &job.main.uri,
                             open: &job.open,
@@ -406,14 +420,25 @@ fn start_worker(events: mpsc::Sender<Event>, hooks: Hooks) -> mpsc::Sender<Job> 
                             root: &job.root,
                             default: job.default,
                             project: hooks.project_defaults,
-                        });
-                        (owner, named)
+                        };
+                        let owner = owner::find_owner(&lookup);
+                        let declared = l
+                            .declared
+                            .is_some()
+                            .then(|| owner::declared_encoding(&lookup, &job.main, owner.as_ref()));
+                        ((owner, named), declared)
                     }))
                     .map_err(|e| panic_message(&*e, "looking up a document's program"));
-                    let event = Event::Owner {
-                        doc: job.doc.clone(),
-                        seq: job.seq,
-                        result,
+                    let event = match &l.declared {
+                        Some(id) => Event::Declared {
+                            id: id.clone(),
+                            result: result.map(|(_, declared)| declared.unwrap_or(Value::Null)),
+                        },
+                        None => Event::Owner {
+                            doc: job.doc.clone(),
+                            seq: job.seq,
+                            result: result.map(|(owner, _)| owner),
+                        },
                     };
                     if events.send(event).is_err() {
                         return;
@@ -678,6 +703,7 @@ impl Server {
                 Some(Event::Indexed { key, seq, result }) => self.indexed(key, seq, result),
                 Some(Event::RenameChecked { id, result }) => self.rename_checked(id, result),
                 Some(Event::Owner { doc, seq, result }) => self.owner_found(doc, seq, result),
+                Some(Event::Declared { id, result }) => self.declared_found(id, result),
                 Some(Event::Disconnected) => return Err("connection closed without exit".into()),
             }
         }
@@ -748,7 +774,7 @@ impl Server {
                     }
                 }
             }
-            // A `qb64rust.toml` created, changed or deleted (spec "Settings file changed"; design D3 of `fixes-switch`):
+            // A `qb64rust.toml` or `qb64rust.lock` created, changed or deleted (spec "Settings file changed"; design D3 of `fixes-switch`):
             // every open program is parsed again as after an edit, which drops its check's diagnostics and marks its
             // index stale; the next check and index read the file again. The server keeps no copy of the settings.
             DidChangeWatchedFiles::METHOD => {
@@ -757,9 +783,10 @@ impl Server {
                     .get("changes")
                     .and_then(Value::as_array)
                     .is_some_and(|changes| {
-                        changes
-                            .iter()
-                            .any(|c| field(c, "uri").is_some_and(|u| u.rsplit('/').next() == Some(SETTINGS_FILE)))
+                        changes.iter().any(|c| {
+                            let name = field(c, "uri").and_then(|u| u.rsplit('/').next());
+                            matches!(name, Some(SETTINGS_FILE | LOCK_FILE))
+                        })
                     });
                 if settings {
                     self.warned = false;
@@ -1012,6 +1039,50 @@ impl Server {
             self.set_owner(key, None);
             return;
         }
+        let main = open_file(doc);
+        self.seq += 1;
+        self.lookups.insert(key.to_string(), self.seq);
+        self.send_lookup(key, main, None);
+    }
+
+    /// `qb64rust/declaredEncoding { uri }`: a job that finds the file's program, since the program's strings may
+    /// decide the file's encoding, and answers from its parse. The file may be open, on disk only, or not there yet: an editor asks before it
+    /// saves a new file, and an empty file at that place gives the answer.
+    fn declared_encoding(&mut self, req: Request) {
+        let Some(uri) = field(&req.params, "uri").and_then(|u| Uri::from_str(u).ok()) else {
+            let msg = "the request names no uri".to_string();
+            self.send(Response::new_err(req.id, ErrorCode::InvalidParams as i32, msg));
+            return;
+        };
+        let key = uri_key(&uri);
+        let main = match self.docs.get(&key) {
+            Some(doc) => Some(open_file(doc)),
+            None => to_path(&uri).map(|path| OpenFile {
+                uri,
+                bytes: std::fs::read(path).unwrap_or_default().into(),
+                encoding: self.default,
+            }),
+        };
+        match main {
+            Some(main) => {
+                self.seq += 1;
+                self.send_lookup(&key, main, Some(req.id));
+            }
+            None => self.send(Response::new_ok(req.id, Value::Null)),
+        }
+    }
+
+    /// Answers a request for a file's declared encoding.
+    fn declared_found(&mut self, id: RequestId, result: Result<Value, String>) {
+        self.send(match result {
+            Ok(v) => Response::new_ok(id, v),
+            Err(msg) => Response::new_err(id, ErrorCode::InternalError as i32, msg),
+        });
+    }
+
+    /// Sends the job, numbered `self.seq`, that looks up the program of the file `main` (key `key`), and that
+    /// answers the request `declared` when there is one.
+    fn send_lookup(&mut self, key: &str, main: OpenFile, declared: Option<RequestId>) {
         let mut programs: Vec<(u64, String)> = self
             .docs
             .iter()
@@ -1019,9 +1090,6 @@ impl Server {
             .map(|(k, d)| (d.opened, k.clone()))
             .collect();
         programs.sort();
-        let main = open_file(doc);
-        self.seq += 1;
-        self.lookups.insert(key.to_string(), self.seq);
         let job = Job {
             key: key.to_string(),
             doc: key.to_string(),
@@ -1039,6 +1107,7 @@ impl Server {
             lookup: Some(LookupJob {
                 programs: programs.into_iter().map(|(_, k)| k).collect(),
                 folders: self.folders.clone(),
+                declared,
             }),
         };
         let _ = self.jobs.send(job);
@@ -1404,14 +1473,15 @@ impl Server {
                 self.signature_help(req);
                 return;
             }
+            DECLARED_ENCODING => {
+                self.declared_encoding(req);
+                return;
+            }
             WorkspaceSymbolRequest::METHOD => {
                 self.workspace_symbols(req);
                 return;
             }
-            HELP_PAGE => {
-                serde_json::from_value::<TextDocumentPositionParams>(req.params.clone()).map(|p| p.text_document.uri)
-            }
-            HoverRequest::METHOD | References::METHOD | PrepareRenameRequest::METHOD | Rename::METHOD => {
+            HELP_PAGE | HoverRequest::METHOD | References::METHOD | PrepareRenameRequest::METHOD | Rename::METHOD => {
                 // Each names the document as a `TextDocumentPositionParams` does.
                 match serde_json::from_value::<lsp_types::TextDocumentPositionParams>(req.params.clone()) {
                     Ok(p) => {
@@ -2086,6 +2156,15 @@ impl Server {
                     })
                 })
                 .and_then(serde_json::to_value),
+            // From the index of the current text, as a hover is, so that F1 right after an edit names the word
+            // under the cursor now, not the word there at the last parse.
+            HELP_PAGE => serde_json::from_value::<TextDocumentPositionParams>(req.params.clone()).map(|p| {
+                let page = position(p.position).and_then(|(ix, (file, at))| {
+                    let (_, word) = hover::word_at(&ix.analysis, file, at)?;
+                    hover::help_page(&word)
+                });
+                page.map_or(Value::Null, |p| serde_json::json!({ "url": hover::page_url(p.name) }))
+            }),
             _ => unreachable!("only requests answered from an index come here"),
         };
         match result {
@@ -2246,17 +2325,6 @@ impl Server {
                 let mut actions = quick_fixes(&req.params, text);
                 actions.extend(file.map(|(a, f)| self.code_actions_in(a, f, &req)).unwrap_or_default());
                 Ok(Value::Array(actions))
-            }
-            HELP_PAGE => {
-                let page = serde_json::from_value::<TextDocumentPositionParams>(req.params.clone())
-                    .ok()
-                    .and_then(|p| {
-                        let (a, f) = file?;
-                        let at = a.info(f).columns.offset(a.map.file(f), p.position);
-                        let (_, word) = hover::word_at(a, f, at)?;
-                        hover::help_page(&word)
-                    });
-                Ok(page.map_or(Value::Null, |p| serde_json::json!({ "url": hover::page_url(p.name) })))
             }
             _ => unreachable!("only requests about a document are answered here"),
         };

@@ -9,6 +9,7 @@
 
 use super::{Checker, R, decl};
 use crate::consteval::{self, FloatTy, Problem, Value};
+use crate::f80::Integral;
 use crate::literal::{self, NumLit};
 use crate::{BinOp, Const, ConstId, EnumId, Expr, ExprKind, Storage, SymbolKind, Ty, UnOp};
 use qb64rust_base::{Span, show_bytes, to_u32};
@@ -24,7 +25,8 @@ impl Checker<'_> {
         self.stmt.const_at = Some(self.main_offset(stmt.node().key()));
         self.stmt.consts_before = self.consts_before.get(&stmt.node().key()).copied();
         let in_colors = self.color_file == Some(stmt.node().span().file);
-        for item in stmt.items() {
+        let items: Vec<ast::ConstItem> = stmt.items().collect();
+        for (i, &item) in items.iter().enumerate() {
             let name_tok = self.need(item.name(), item.node().span())?;
             let value_node = self.need(item.value(), item.node().span())?;
             if super::proc::fixed_name(&self.name_text(name_tok)).is_some() {
@@ -33,81 +35,223 @@ impl Checker<'_> {
                 return Err(self.error(name_tok.span, "a `CONST` name cannot have a `STRING * n` suffix"));
             }
             let (name, suffix) = self.split_name(name_tok)?;
-            if self.procs_by_name.contains_key(&name) {
-                return Err(self.in_use(name_tok));
-            }
-            if !matches!(suffix, None | Some(Ty::I32))
-                && !name.starts_with('_')
-                && (self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
-            {
-                // Unlike a variable's, a constant's name is looked up without its suffix: a keyword, or a built-in
-                // without a required suffix, is taken whatever the suffix (`qb64pe.bas` 2651–2692; measured,
-                // `verification\v52_x32`, `x67`, `x68`: `CONST key$`, `exp$`, `key!`).
-                return Err(self.in_use(name_tok));
-            }
-            self.reserved(name_tok, &name, suffix)?;
-            consteval::take_fallback();
-            let (ty, value) = match self.enum_const(value_node, suffix.map(|_| name_tok))? {
-                Some(member) => member,
-                None => {
-                    let value = self.const_value(value_node)?;
-                    let value = self.problem(consteval::reread(value, true), value_node.node().span())?;
-                    self.problem(consteval::settle(value, suffix), name_tok.span)?
+            if let Err(failed) = self.const_item(item, name_tok, value_node, name.clone(), suffix, in_colors) {
+                // This item and the ones after it, which the statement skips, are refused constants: their uses
+                // give no error of their own.
+                self.refuse_const(name);
+                for later in &items[i + 1..] {
+                    if let Some(t) = later.name()
+                        && let Ok((n, _)) = self.split_name(t)
+                    {
+                        self.refuse_const(n);
+                    }
                 }
-            };
-            let fell_back = consteval::take_fallback();
-            if fell_back {
-                // `DIVERGENCES-QB64PE.md` D-026: the old compiler's value depends on the CPU and the system's library.
-                self.diags.warning(
-                    value_node.node().span(),
-                    "this `CONST` is computed with correctly rounded math functions; QB64pe's value depends on the \
-                     CPU and the system's library and may differ",
-                );
+                return Err(failed);
             }
-            let existing = match self.cur {
-                Some(_) => self.consts_local.get(&name),
-                None => self.consts_main.get(&name),
-            };
-            if let Some(&id) = existing {
-                // Measured: the same constant again is accepted, with another value "name already in use".
-                let c = self.prog.constant(id);
-                if c.ty != ty || c.value != value {
-                    return Err(self.in_use(name_tok));
-                }
-                // The old compiler's warning, with the name as written without its suffix and the value as it
-                // shows it (`qb64pe.bas` 2662–2679; measured, `verification\v68_f1_const_same`).
-                let text = self.name_text(name_tok);
-                let written = show_bytes(&text[..decl::name_end(&text)]);
-                let msg = format!(
-                    "Duplicate constant definition\n    {written} = {}",
-                    crate::lints::const_value_text(c.ty, &c.value)
-                );
-                let code = crate::lints::DUPLICATE_CONST;
-                self.prog.qb64pe_warnings.push((name_tok.span, code, msg));
-                self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
-                continue;
-            }
-            self.before_const(name_tok, &name)?;
-            let id = ConstId(to_u32(self.prog.consts.len()));
-            self.prog.consts.push(Const {
-                name: name.clone(),
-                ty,
-                value,
-                proc: self.cur,
-            });
-            match self.cur {
-                Some(_) => self.consts_local.insert(name, id),
-                None => self.consts_main.insert(name, id),
-            };
-            if in_colors {
-                self.color_consts.insert(id);
-            }
-            if fell_back {
-                self.fell_back.insert(id);
-            }
-            self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
-            self.prog.symbols.mark_declared(SymbolKind::Const(id));
         }
+        Ok(())
+    }
+
+    /// Notes `name` as a refused `CONST` in the scope a constant of the name would have.
+    fn refuse_const(&mut self, name: String) {
+        match self.cur {
+            Some(_) => self.refused_local.insert(name),
+            None => self.refused_main.insert(name),
+        };
+    }
+
+    /// Whether `name` means a refused `CONST` here (an error or a "not supported yet" mark), as
+    /// [`Self::visible_const`] would find it had it been taken: a use of it fails with no diagnostic, since the
+    /// refusal already rejects the program.
+    pub(super) fn refused_const(&self, name: &str) -> bool {
+        if self.cur.is_some() {
+            if self.refused_local.contains(name) {
+                return true;
+            }
+            // A local variable of the name hides the main module's constant, but not one that only a use made:
+            // that use would have read the constant, had it been taken.
+            if self
+                .local
+                .vars
+                .iter()
+                .any(|((n, _), &v)| n == name && !self.prog.var(v).implicit)
+            {
+                return false;
+            }
+        }
+        self.refused_main.contains(name)
+    }
+
+    /// One item of a `CONST` statement, `name = value`, whose name is `name` with `suffix`.
+    fn const_item(
+        &mut self,
+        item: ast::ConstItem,
+        name_tok: Tok,
+        value_node: ast::Expr,
+        name: String,
+        suffix: Option<Ty>,
+        in_colors: bool,
+    ) -> R<()> {
+        let mut declared = None;
+        if let Some(a) = item.as_clause() {
+            // `CONST n AS LONG = 3` where `DIMINIT` is on (Q20 of the specification): the type is read as a
+            // suffix would be.
+            if suffix.is_some() {
+                let shown = show_bytes(&self.name_text(name_tok));
+                let msg = format!("`{shown}` has a type suffix, so it takes no `AS`");
+                return Err(self.error(a.node().span(), msg));
+            }
+            let ty = self.type_of(a)?;
+            if let Ty::Enum(_) = ty {
+                let msg = "a constant of an enum takes its type from the member: leave out `AS`";
+                return Err(self.error(a.node().span(), msg));
+            }
+            if !(ty == Ty::Str || ty.is_numeric()) {
+                let msg = "a `CONST` is a number or a `STRING`: declare it `AS LONG`, `AS DOUBLE`, `AS STRING` …";
+                return Err(self.error(a.node().span(), msg));
+            }
+            declared = Some((ty, a.node().span()));
+        }
+        if self.procs_by_name.contains_key(&name) {
+            return Err(self.in_use(name_tok));
+        }
+        if !matches!(suffix, None | Some(Ty::I32))
+            && !name.starts_with('_')
+            && (self.keyword_at(&name, name_tok.span) || find_any(name.as_bytes()).any(|b| b.musthave.is_none()))
+        {
+            // Unlike a variable's, a constant's name is looked up without its suffix: a keyword, or a built-in
+            // without a required suffix, is taken whatever the suffix (`qb64pe.bas` 2651–2692; measured,
+            // `verification\v52_x32`, `x67`, `x68`: `CONST key$`, `exp$`, `key!`).
+            return Err(self.in_use(name_tok));
+        }
+        self.reserved(name_tok, &name, suffix)?;
+        consteval::take_fallback();
+        let (ty, value) = match self.enum_const(value_node, suffix.map(|_| name_tok))? {
+            Some(_) if let Some((_, at)) = declared => {
+                return Err(self.error(at, "a constant of an enum takes no `AS`: `CONST name = Hue.Red`"));
+            }
+            Some(member) => member,
+            None => {
+                let value = self.const_value(value_node)?;
+                let value = self.problem(consteval::reread(value, true), value_node.node().span())?;
+                if let Some((ty, _)) = declared
+                    && ty.is_int()
+                    && !matches!(value, Value::Str(_))
+                    && !int_fits(ty, &value)
+                {
+                    // Unlike a suffix's, as a `STATIC` value (`static_value`).
+                    let msg = format!("the value does not fit the `{}` constant", self.prog.type_name(ty));
+                    return Err(self.error(value_node.node().span(), msg));
+                }
+                let as_suffix = suffix.or(declared.map(|(ty, _)| ty));
+                self.problem(consteval::settle(value, as_suffix), name_tok.span)?
+            }
+        };
+        let fell_back = consteval::take_fallback();
+        if fell_back {
+            // `DIVERGENCES-QB64PE.md` D-026: the old compiler's value depends on the CPU and the system's library.
+            self.diags.warning(
+                value_node.node().span(),
+                "this `CONST` is computed with correctly rounded math functions; QB64pe's value depends on the \
+                     CPU and the system's library and may differ",
+            );
+        }
+        let existing = match self.cur {
+            Some(_) => self.consts_local.get(&name),
+            None => self.consts_main.get(&name),
+        };
+        if let Some(&id) = existing {
+            // Measured: the same constant again is accepted, with another value "name already in use".
+            let c = self.prog.constant(id);
+            if c.ty != ty || c.value != value {
+                return Err(self.in_use(name_tok));
+            }
+            // The old compiler's warning, with the name as written without its suffix and the value as it
+            // shows it (`qb64pe.bas` 2662–2679; measured, `verification\v68_f1_const_same`).
+            let text = self.name_text(name_tok);
+            let written = show_bytes(&text[..decl::name_end(&text)]);
+            let msg = format!(
+                "Duplicate constant definition\n    {written} = {}",
+                crate::lints::const_value_text(c.ty, &c.value)
+            );
+            let code = crate::lints::DUPLICATE_CONST;
+            self.prog.qb64pe_warnings.push((name_tok.span, code, msg));
+            self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
+            return Ok(());
+        }
+        self.before_const(name_tok, &name)?;
+        let id = ConstId(to_u32(self.prog.consts.len()));
+        self.prog.consts.push(Const {
+            name: name.clone(),
+            ty,
+            value,
+            proc: self.cur,
+        });
+        match self.cur {
+            Some(_) => self.consts_local.insert(name, id),
+            None => self.consts_main.insert(name, id),
+        };
+        if in_colors {
+            self.color_consts.insert(id);
+        }
+        if fell_back {
+            self.fell_back.insert(id);
+        }
+        self.stmt.names.push((SymbolKind::Const(id), name_tok.span));
+        self.prog.symbols.mark_declared(SymbolKind::Const(id));
+        Ok(())
+    }
+
+    /// The first value of a `STATIC` variable, `STATIC n AS LONG = 5` (Q16 of the specification; spec
+    /// `language/arrays-and-types`, "A STATIC item with a value"): a constant expression, read as a `CONST`'s value
+    /// is, of the variable's kind, stored when the program starts ([`crate::Program::start_values`]). A whole number
+    /// that does not fit the variable's type is an error, as the edition `next` makes a written number that does not
+    /// fit where it is stored.
+    pub(super) fn static_value(&mut self, id: crate::VarId, v: ast::DimValue) -> R<()> {
+        let e = self.need(v.expr(), v.node().span())?;
+        let span = e.node().span();
+        let ty = self.prog.var(id).ty;
+        if let Ty::Enum(want) = ty {
+            // The IR holds an enum as a `LONG`.
+            let Some((Ty::Enum(got), Value::Int(n))) = self.enum_const(e, None)? else {
+                return Err(self.error(
+                    span,
+                    "the first value of a `STATIC` enum variable is one of its members",
+                ));
+            };
+            if got != want {
+                return Err(self.error(span, "the member is of another enum than the variable"));
+            }
+            let value = Expr {
+                span,
+                ty: Ty::I32,
+                qb: Ty::I32,
+                kind: ExprKind::Int(n),
+            };
+            self.prog.start_values.push((id, value));
+            return Ok(());
+        }
+        let to = if let Ty::FixedStr(_) = ty { Ty::Str } else { ty };
+        if !(to == Ty::Str || to.is_numeric()) || matches!(to, Ty::Bit { .. }) {
+            let shown = self.prog.type_name(ty);
+            let msg = format!("a `STATIC` variable of the type `{shown}` takes no value: assign it in the procedure");
+            return Err(self.error(span, msg));
+        }
+        consteval::take_fallback();
+        let value = self.const_value(e)?;
+        let value = self.problem(consteval::reread(value, true), span)?;
+        consteval::take_fallback();
+        match (to == Ty::Str, matches!(value, Value::Str(_))) {
+            (false, true) => return Err(self.error(span, "cannot store a string in a number variable")),
+            (true, false) => return Err(self.error(span, "cannot store a number in a string variable")),
+            _ => {}
+        }
+        if to.is_int() && !int_fits(to, &value) {
+            let msg = format!("the value does not fit the `{}` variable", self.prog.type_name(ty));
+            return Err(self.error(span, msg));
+        }
+        let (held, value) = self.problem(consteval::settle(value, Some(to)), span)?;
+        self.prog.start_values.push((id, literal_expr(span, held, value)));
         Ok(())
     }
 
@@ -158,6 +302,17 @@ impl Checker<'_> {
             }
         }
         self.consts_main.get(name).copied()
+    }
+
+    /// Whether a variable of this name (any type) that a declaration made, not a use, is visible here.
+    fn is_declared_variable(&self, name: &str) -> bool {
+        let declared = |vars: &std::collections::HashMap<(String, Ty), crate::VarId>| {
+            vars.iter().any(|((n, _), &v)| n == name && !self.prog.var(v).implicit)
+        };
+        match self.cur {
+            Some(_) => declared(&self.local.vars) || self.dim_shared_plain.contains_key(name),
+            None => declared(&self.main.vars),
+        }
     }
 
     /// Whether a variable of this name (any type) is visible here.
@@ -392,6 +547,11 @@ impl Checker<'_> {
                     (None, _) if consteval::function_arity(&self.word(t)).is_some() => {
                         Err(self.error(t.span, format!("`{shown}` needs its arguments in parentheses")))
                     }
+                    // A `CONST` of this name above was refused, which explains this use, also where a use of the
+                    // name since made it an implicit variable. A variable declared since keeps its error below.
+                    (None, _) if self.refused_const(&name) && !self.is_declared_variable(&name) => {
+                        Err(self.quiet_failure())
+                    }
                     // Measured: a variable is an error (`v17_e_err_const_var`). Another name may be a constant
                     // of an auto-included file (`$COLOR`), or one whose `CONST` was not supported.
                     (None, _) if self.is_variable_name(&name) => {
@@ -494,6 +654,8 @@ impl Checker<'_> {
     fn const_unary_op(&mut self, t: Tok) -> R<UnOp> {
         match self.word(t).as_str() {
             "NOT" => Ok(UnOp::Not),
+            // Only the edition `next` allows it (Q20 of the specification).
+            "_NEGATE" if self.settings.next_forms => Ok(UnOp::Negate),
             other => Err(self.unsupported(t.span, format!("operator `{other}` in a `CONST`"))),
         }
     }
@@ -511,8 +673,13 @@ impl Checker<'_> {
             let shown = self.word(op_tok);
             return Err(self.unsupported(op_tok.span, format!("operator `{shown}`")));
         };
+        let short = matches!(op, BinOp::AndAlso | BinOp::OrElse);
+        if short && !self.settings.next_forms {
+            // Measured: "Unexpected element '_ANDALSO'". Only the edition `next` allows them (Q20).
+            return Err(self.unsupported(op_tok.span, "`_ANDALSO` and `_ORELSE` in a `CONST`"));
+        }
         let (l, r) = (self.need(bin.lhs(), span)?, self.need(bin.rhs(), span)?);
-        let logical = matches!(op, BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Eqv | BinOp::Imp);
+        let logical = short || matches!(op, BinOp::And | BinOp::Or | BinOp::Xor | BinOp::Eqv | BinOp::Imp);
         if !logical && (prefix_op(self, l) == Some(UnOp::Not) || prefix_op(self, r) == Some(UnOp::Not)) {
             return Err(self.unsupported(span, "`NOT` as an operand in a `CONST`"));
         }
@@ -586,6 +753,35 @@ fn prefix_op(c: &Checker, e: ast::Expr) -> Option<UnOp> {
     }
 }
 
+/// Whether the number `v` fits the integer type `ty` once a fraction is rounded half to even. A float is rounded
+/// exactly, not through an `i64`, so `1E19` fits an `_UNSIGNED _INTEGER64`. A `_BIT * n` holds `n` bits.
+fn int_fits(ty: Ty, v: &Value) -> bool {
+    let n: i128 = match v {
+        Value::Int(i) => (*i).into(),
+        Value::UInt(u) => (*u).into(),
+        // Beyond `i128` (or infinite) fits no type.
+        Value::Float(r, _) => match r.mid.round_integral(Integral::NearestEven).to_i128() {
+            Some(n) => n,
+            None => return false,
+        },
+        Value::Str(_) => return false,
+    };
+    let (bits, unsigned) = if let Ty::Bit { width, signed } = ty {
+        (u32::from(width), !signed)
+    } else {
+        (
+            ty.int_bits().unwrap_or(64),
+            matches!(ty, Ty::U8 | Ty::U16 | Ty::U32 | Ty::U64 | Ty::UOff),
+        )
+    };
+    let (lo, hi) = if unsigned {
+        (0, (1i128 << bits) - 1)
+    } else {
+        (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1)
+    };
+    lo <= n && n <= hi
+}
+
 /// A constant's value as a literal node of type `ty`, as the old compiler substitutes it: an integer typed `ty`,
 /// a float as the text the old compiler writes (its 19 digits, design D2; C++ reads it as a `long double` for a
 /// `_FLOAT`, else as a `double`, a SINGLE one held as a DOUBLE), a string.
@@ -607,5 +803,61 @@ fn literal_expr(span: Span, ty: Ty, value: Value) -> Expr {
         ty: held,
         qb: ty,
         kind,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! The fit of a `STATIC` first value and of `CONST name AS type` (Q16 and Q20 of the specification).
+
+    use super::int_fits;
+    use crate::Ty;
+    use crate::consteval::{Value, literal};
+
+    /// A number as the evaluator reads it from its text.
+    fn num(text: &str) -> Value {
+        literal(text.as_bytes()).unwrap()
+    }
+
+    /// Each kind of integer type at its edges, a fraction rounded half to even, and floats beyond `i64`.
+    #[test]
+    fn values_fit_their_types() {
+        assert!(int_fits(Ty::I16, &num("32767")));
+        assert!(!int_fits(Ty::I16, &num("32768")));
+        assert!(!int_fits(Ty::I8, &num("127.5")));
+        assert!(int_fits(Ty::I8, &num("126.5")));
+        assert!(int_fits(Ty::U8, &num("255")));
+        assert!(!int_fits(Ty::U8, &Value::Int(-1)));
+        assert!(int_fits(Ty::U64, &num("18446744073709551615")));
+        assert!(int_fits(Ty::U64, &num("1E19")));
+        assert!(int_fits(Ty::UOff, &num("1E19")));
+        assert!(!int_fits(Ty::U64, &num("2E19")));
+        assert!(!int_fits(Ty::I64, &num("1E19")));
+        assert!(!int_fits(Ty::I32, &num("1E30")));
+        assert!(!int_fits(Ty::I64, &num("1E300")));
+        assert!(!int_fits(Ty::I32, &Value::Str(b"1".to_vec())));
+    }
+
+    /// A `_BIT * n` holds `n` bits, signed or not.
+    #[test]
+    fn a_bit_type_holds_its_width() {
+        let unsigned3 = Ty::Bit {
+            width: 3,
+            signed: false,
+        };
+        let signed3 = Ty::Bit { width: 3, signed: true };
+        assert!(int_fits(unsigned3, &num("7")));
+        assert!(!int_fits(unsigned3, &num("8")));
+        assert!(!int_fits(unsigned3, &Value::Int(-1)));
+        assert!(int_fits(signed3, &Value::Int(-4)));
+        assert!(int_fits(signed3, &num("3")));
+        assert!(!int_fits(signed3, &num("4")));
+        assert!(int_fits(
+            Ty::Bit {
+                width: 64,
+                signed: false
+            },
+            &num("18446744073709551615")
+        ));
     }
 }

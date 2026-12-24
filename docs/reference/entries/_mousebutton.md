@@ -24,12 +24,12 @@ It gives the state at the event taken, so a click is two events: down, then up.
 
 In a `$CONSOLE:ONLY` program, or while `_SOURCE` is the console, it reads the console's mouse instead, which a program
 with no console input leaves at 0.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:339-354; tests\reference\examples\_mousebutton_1 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:337-352; tests\reference\examples\_mousebutton_1 -->
 
 ## Errors
 
 - A button outside 1 to 8 raises error 5: `_MOUSEBUTTON(0)` and `_MOUSEBUTTON(9)` do.
-  <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:339-343; tests\reference\examples\_mousebutton_1 -->
+  <!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:337-341; tests\reference\examples\_mousebutton_1 -->
 - `_MOUSEBUTTON` with no number, or with two, is a compile error, "Incorrect number of arguments".
   <!-- src: language/mouse "Forms of the mouse built-ins"; verification\v31_x13_mousebutton_bare; verification\v31_x14_mousebutton_two -->
 

@@ -45,7 +45,6 @@ extern int32 lprint_buffered;
 extern int32 lprint_locked;
 
 extern qbs *singlespace;
-extern float qbg_x, qbg_y;
 extern int32 pages;
 extern int32 key_display_redraw; // the KEY line
 void key_update();
@@ -419,7 +418,7 @@ void lprint_makefit(qbs *text) {
 
 #ifdef QB64_WINDOWS
 // D-011: the columns the program has written to the console's output since its last line end.
-int32 qb64rust_console_column = 0;
+static int32 qb64rust_console_column = 0;
 
 // D-011: the console's column, from 1: the cursor's when the program's output is a console, else the count.
 static int32 qb64rust_console_pos() {
@@ -430,8 +429,17 @@ static int32 qb64rust_console_pos() {
 }
 #endif
 
+// TAB with characters of one width: spaces up to the next zone of 14 columns, or to the line's end.
+static void tab_to_zone(int32 columns) {
+    qbs_print(singlespace, 0);
+    while (write_page->cursor_x != 1 && write_page->cursor_x < columns &&
+           ((write_page->cursor_x - 1) % 14 || write_page->cursor_x > columns - 13)) {
+        qbs_print(singlespace, 0);
+    }
+}
+
 void tab() {
-    int32 x, x2, w;
+    int32 x, x2;
 
     // tab() on a held-cursor only sets the cursor to the left hand position of the next line
     if (write_page->holding_cursor) {
@@ -458,16 +466,7 @@ void tab() {
 
     // text
     if (write_page->text) {
-        qbs_print(singlespace, 0);
-    text:
-        if (write_page->cursor_x != 1) {
-            if (((write_page->cursor_x - 1) % 14) || (write_page->cursor_x > (write_page->width - 13))) {
-                if (write_page->cursor_x < write_page->width) {
-                    qbs_print(singlespace, 0);
-                    goto text;
-                }
-            }
-        } //!=1
+        tab_to_zone(write_page->width);
         return;
     }
 
@@ -498,18 +497,7 @@ void tab() {
     } else {
 
         // fixed width
-        w = write_page->width / x;
-
-        qbs_print(singlespace, 0);
-    fixwid:
-        if (write_page->cursor_x != 1) {
-            if (((write_page->cursor_x - 1) % 14) || (write_page->cursor_x > (w - 13))) {
-                if (write_page->cursor_x < w) {
-                    qbs_print(singlespace, 0);
-                    goto fixwid;
-                }
-            }
-        } //!=1
+        tab_to_zone(write_page->width / x);
     }
     return;
 }
@@ -547,7 +535,7 @@ void qbs_lprint(qbs *str, int32 finish_on_new_line) {
 }
 
 int32 no_control_characters = 0;
-int32 no_control_characters2 = 0;
+static int32 no_control_characters2 = 0;
 
 void sub__controlchr(int32 onoff) {
     if (onoff == 2)

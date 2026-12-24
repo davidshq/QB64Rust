@@ -65,10 +65,13 @@ column.
 
 ### Requirement: Included files
 When the parser meets `$INCLUDE`, the server SHALL look the file up as the compiler does (the including file's
-folder, then the include root from the initialization options, never the workspace folder) and SHALL use the open
+folder, then the project's dependency the name starts with, then the include root from the initialization
+options, never the workspace folder) and SHALL use the open
 document's current text when the file is open in the editor, the file on disk otherwise. The client SHALL give as
 the include root `qb64rust.includeRoot` when it is set, else the folder of QB64pe when it is found, else the
-folder of the `qb64rust` binary, the same root a build with `qb64rust` is given.
+folder of the `qb64rust` binary, the same root a build with `qb64rust` is given. `$USELIBRARY` and `IMPORT` SHALL
+look in the project's dependencies as the compiler does (spec `compiler/dependencies`), and the server SHALL NOT
+fetch a dependency.
 
 #### Scenario: Unsaved include
 - **WHEN** `lib.bi` is open with an unsaved syntax error and the main file that includes it is edited
@@ -82,6 +85,16 @@ folder of the `qb64rust` binary, the same root a build with `qb64rust` is given.
 - **WHEN** `qb64rust.includeRoot` is empty, QB64pe is found in folder `Q`, and a program includes a file that
   is not next to it but exists under `Q`
 - **THEN** the server reads the file under `Q`, as a build with `qb64rust` would
+
+#### Scenario: Include from a dependency
+- **WHEN** the project's dependency `toolbox64` is fetched, and `main.bas` includes
+  `'$INCLUDE:'toolbox64/DS/HashTable.bi'`
+- **THEN** the server parses the dependency's file and reports no error at the include
+
+#### Scenario: A dependency not fetched
+- **WHEN** the project's git dependency `toolbox64` is not fetched, and `main.bas` includes
+  `'$INCLUDE:'toolbox64/DS/HashTable.bi'`
+- **THEN** the server reports the compiler's error at the include, which says to run `qb64rust fetch`
 
 ### Requirement: Document symbols
 The server SHALL answer `textDocument/documentSymbol` with every `SUB` and `FUNCTION` (name, the whole block as
@@ -342,7 +355,8 @@ program. Lines outside the range SHALL NOT change. A line that a rewrite setting
 - **THEN** the answer replaces line 2 with `x = 0` and `y = 0`, and line 5 is unchanged
 
 ### Requirement: Semantic index until the next change
-Hover, references, rename, completion and definition beyond procedures and labels SHALL be answered from the
+Hover, the reference page of a word, references, rename, completion and definition beyond procedures and labels
+SHALL be answered from the
 program's whole front end, read as a check reads it (open documents first, then the disk). The server SHALL run the
 front end at most once per text of the program, at the first such request after a change, and SHALL answer a
 request for a text that changed before its answer with the `ContentModified` error.
@@ -396,9 +410,32 @@ word: the page is the word's own, or a code span of the sentence starts with the
 - **WHEN** the cursor is on `OFF` in `KEY OFF`
 - **THEN** there is no hover
 
+### Requirement: Declared encoding of a file
+The server SHALL answer `qb64rust/declaredEncoding`, whose params are `{ "uri" }`, with `{ "encoding", "by" }` for a
+file, open or not. `encoding` SHALL be `utf8` or `cp437`, as the file's program reads the file (spec
+`compiler/source-encoding`, "A file's encoding"). `by` SHALL be `line` for the file's own `'$ENCODING` line,
+`settings` for the settings file or the program's UTF-8 strings, and null when nothing declares it. A file that
+is not there yet SHALL be answered as an empty file at its place, and an address that names no file with null.
+
+#### Scenario: A file of a UTF-8 project
+- **WHEN** `qb64rust.toml` holds `encoding = "utf-8"` under `[project]` and `main.bas` beside it is not open
+- **THEN** the answer for `main.bas` is `utf8` and `settings`
+
+#### Scenario: An include file of a program with UTF-8 strings
+- **WHEN** `main.bas` starts with `$STRINGS:UTF8` and includes `greet.bm`, with no settings file
+- **THEN** the answer for `greet.bm` is `utf8` and `settings`
+
+#### Scenario: A file not saved yet
+- **WHEN** a folder's `qb64rust.toml` holds `encoding = "utf-8"` and `new.bas` is not in it yet
+- **THEN** the answer for `new.bas` is `utf8` and `settings`
+
+#### Scenario: Nothing declared
+- **WHEN** `plain.bas` has no `'$ENCODING` line and no settings file
+- **THEN** the answer is `cp437` and null
+
 ### Requirement: Reference page of a word
-The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the last parse
-of the document's program: `{ url }` with the address on the project's website of the language reference's page
+The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the program's
+index of its current text, as a hover is: `{ url }` with the address on the project's website of the language reference's page
 of the word at the position (or just before it), whether the page is the word's own or one that covers it beside
 another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a comment or a string.
 
@@ -409,6 +446,10 @@ another (`TO` on the page of `FOR`); null for a word with no page, and for a pos
 #### Scenario: A word in a comment
 - **WHEN** the position is on `CLS` in the line `' CLS`
 - **THEN** the answer is null
+
+#### Scenario: Right after an edit
+- **WHEN** a line is changed to `CLS` and the request comes before the parse that follows the edit
+- **THEN** the answer is the page of `CLS`, not of the word there before
 
 ### Requirement: Diagnostics while typing
 The initialization option `checkWhileTyping` SHALL be true when it is missing. When it is false, a parse after a
@@ -512,10 +553,14 @@ checked with every fix off. An error in `qb64rust.toml` SHALL be published on th
 - **THEN** a check publishes an error on line 1 of `p.bas` naming `qb64rust.toml`
 
 ### Requirement: Settings file changed
-When a `qb64rust.toml` is created, changed or deleted on disk, the server SHALL drop its check results and semantic
-index for the open documents and check them again as after an edit. The client SHALL report the changes of the
-files named `qb64rust.toml` in the workspace's folders only: a change to one above them, which the compiler also
-finds, is seen at the next edit of the program or when it is opened again.
+When a `qb64rust.toml` or a `qb64rust.lock` is created, changed or deleted on disk, the server SHALL drop its check
+results and semantic index for the open documents and check them again as after an edit. The client SHALL report the
+changes of the files with these names in the workspace's folders only: a change to one above them, which the
+compiler also finds, is seen at the next edit of the program or when it is opened again.
+
+#### Scenario: Dependencies fetched
+- **WHEN** a check shows that a dependency is not fetched, and `qb64rust fetch` then runs in a terminal
+- **THEN** the error is no longer published, with no edit of the program
 
 #### Scenario: The fixes turned off
 - **WHEN** the check above shows the error of `whole-array-value`, and `all = true` becomes `all = false` on disk

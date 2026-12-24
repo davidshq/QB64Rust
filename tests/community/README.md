@@ -1,18 +1,24 @@
 # Community programs
 
-Programs that people wrote and published for QB64pe, checked with QB64Rust's front end. The set is 70 GitHub
-repositories: 66 chosen in `studies\44` (the QB64-PE Museum, the Libraries Pack, DRAW, InForm-PE, the Lance Haffner
+Programs that people wrote and published for QB64pe, checked with QB64Rust's front end. The set is 80 GitHub
+repositories in 84 entries: 66 chosen in `studies\44` (the QB64-PE Museum, the Libraries Pack, DRAW, InForm-PE, the Lance Haffner
 games, HamCalc64 and others), and QB64_GJ_LIB and Steve McNeill's Toolbox, added from `studies\50` on 2026-11-16.
 qTrek's own repository was added on 2026-12-20 for its 2026 version; the Museum holds the 2014 one.
 Waltersmind's demos (QB64-Demos-by-Waltersmind) were added on 2026-12-20 for their `_GL`, hardware-image and
 `_MAPTRIANGLE` programs.
+Seven more were added on 2026-12-21 from a GitHub search for `.bas` files that use QB64-only words: Super Spaceguy
+Shooter, QuickPakPro, img2ans, Fellippe Heitor's Snippets, and a740g's Bin2Data, ANSI-Print-64 and Libxmp-64.
+Three repositories of programs written for QBasic and QuickBASIC, not QB64, followed the same day: Tatwi's QBasic
+games, an Oregon Trail listing, and Microsoft's samples from InsaneJetman/classic-qbasic. That repository keeps
+each set on a branch, so it is five entries, one per branch (`classic-*`). Grumbel/qbasic was left out: it
+tracks a folder named `c:`, which Windows cannot check out.
 The spec is `openspec\specs\testing\community-programs`.
 
 **No file of any of these repositories is kept here.** This folder holds only names and commits:
 
 | File | What it holds |
 |---|---|
-| `repos.toml` | The manifest: for each repository its name, URL, pinned commit, license, submodules (URL and commit) and `include_root` |
+| `repos.toml` | The manifest: for each repository its name, URL, pinned commit, license, submodules (URL and commit), `include_root` and `exclude` |
 | `pass.list` | The programs that must pass, one `<name>/<path in the clone>` per line, sorted, `/` as separator |
 | `README.md` | This file |
 
@@ -40,6 +46,9 @@ python tools\community\community.py check [--only <name>] [--update-list] [--job
   build, nothing run). It writes `target\community\results.json` and prints each listed program that failed or is
   missing, and each program that passed and is not listed. `--update-list` adds the new passes to `pass.list`.
   A listed program that runs past its 120 s is checked once more, alone, and that result counts.
+  A repository's `exclude` in `repos.toml` names files `check` leaves out, each pattern with its reason, and
+  `check` prints how many each one left out. It is only for files written for another compiler or dialect, such
+  as QuickPakPro's FreeBASIC folder `FB`. A QB64 program that fails is never excluded: it stays a failure.
 
 The step is `check community`. It runs in the suites VM by default (`check community --where vm`), since it is far
 more than 20 programs (`AGENTS.md` working rule 6). `check community/<name>[,<name>...] --where vm` checks only
@@ -152,4 +161,18 @@ that look like compiler gaps are rows of `SOMEDAY.md` with the source `community
 | `qb64-phoenix-edition-toolbox` | 37 | 9 |
 | `qtrek.bas` | 1 | 1 |
 | `qb64-demos-by-waltersmind` | 48 | 34 |
-| **all 70** | **4192** | **3112** |
+| `super-spaceguy-shooter` | 202 | 119 |
+| `quickpakpro` | 207 | 2 |
+| `img2ans` | 222 | 135 |
+| `snippets` | 33 | 28 |
+| `bin2data` | 1 | 1 |
+| `ansi-print-64` | 10 | 9 |
+| `libxmp-64` | 2 | 2 |
+| `tatwi-qbasic` | 105 | 89 |
+| `classic-qbasic` | 5 | 4 |
+| `classic-quickbasic` | 53 | 20 |
+| `classic-gameshop` | 6 | 6 |
+| `classic-qb64` | 3 | 3 |
+| `classic-16-bit` | 6 | 5 |
+| `oregon-trail` | 2 | 1 |
+| **all 84** | **5049** | **3536** |

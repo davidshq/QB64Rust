@@ -10,7 +10,8 @@ Written 2026-11-15, in answer to the user's questions:
 
 It is a review. The user answered §7 on 2026-12-06 (`DECISIONS.md`): §6.4 step 1 is built after modules, and
 `IMPORT` is added as the module's form beside `$USELIBRARY` and `$INCLUDE`. Modules and `IMPORT` are built (the
-extension `MODULES`); step 1 is the next change in this area (`STATUS.md`). It stays active until that is built. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
+extension `MODULES`), and so is step 1 (OpenSpec change `project-dependencies`). It stays active for step 2, the
+editor's part. The standard library (§4, §5 and questions 1–2) moved to `studies\52` on 2026-11-16. The two bugs it
 found, both fixed, and the answered question 5 moved to `archive\50-libraries-pack-and-standard-library-completed.md`
 on 2026-11-29.
 
@@ -25,7 +26,11 @@ on 2026-11-29.
 - **The old compiler**: its library lookup in `..\QB64pe\source\qb64pe.bas` (lines 4488–5204), and `qb64pe.exe`
   at `16f629784e` run with `-z` on the programs §3 names, one at a time on the host.
 - **Other languages**: what Python, Go, Rust and JavaScript do comes from Claude's general knowledge, as in
-  `studies\48`.
+  `studies\48`. The native parts of dependencies in §6.3 were checked on 2026-12-21: Go's in
+  <https://pkg.go.dev/cmd/cgo>, Cargo's in <https://doc.rust-lang.org/cargo/reference/build-scripts.html>, and
+  Python's in <https://packaging.python.org/en/latest/discussions/package-formats/>.
+- **QB64_GJ_LIB's UX** (§6.3): its `README.md`, `UX/README.md` and `UX/native/build.sh`, read through the GitHub
+  API on 2026-12-21 at commit `bdfb6c2`.
 
 ## 1. The Libraries Pack
 
@@ -227,6 +232,26 @@ And three conventions stand in for what the language lacks:
   - **A library root in the pack's layout** (`libraries\descriptors\…`, `libraries\includes\…`).
     `$USELIBRARY` looks in the project's dependencies first, then beside the compiler. Every library of the pack is
     then a dependency as it is, with no change by its authors.
+- **A dependency with a C or C++ part.** The case is QB64_GJ_LIB's forms library UX, added on 2026-12-14
+  (read on 2026-12-21 at commit `bdfb6c2`, not built). Its C++ part is RmlUi 6.3 and UX's own nine files,
+  about 200 files that each user builds once per checkout with `UX/native/build.sh`, 20 to 40 seconds on a
+  fast PC. The script also writes `native/ux_link.bi`, a `DECLARE LIBRARY` with the archive's absolute path.
+  Its comment gives the reason: QB64pe looks for the archive by a path from its own folder only. QB64Rust does
+  the same: "by the path written from the compiler's folder, `./` meaning the source's folder" (the reference
+  page `declare-library`). So UX breaks when its folder moves, and QB64_GJ_LIB leaves it out of the unified
+  include unless a program sets `$LET GJ_LIB_UX = TRUE`. The design needs two things for it:
+  - **A `DECLARE LIBRARY` path inside a dependency is looked for in the dependency's folder**, as a header
+    already is in the folder of the file that holds the block (`verification\v58_u27_header_beside`).
+  - **`qb64rust` builds the native part itself**, with the C++ toolchain it already has, and keeps the
+    objects for each platform and toolchain. Three models: Go compiles the `.c` and `.cpp` files in a
+    package's folder when the package imports `"C"`, with flags from `#cgo` lines and no script (the `cgo`
+    documentation). Cargo runs the package's `build.rs` before building it, usually with the `cc` crate to
+    compile the C (the Cargo Book). Python ships a prebuilt wheel for each platform, and pip compiles the
+    source distribution when no wheel fits. I recommend Go's model, with the sources and flags listed in the
+    dependency's manifest: a build script is code that runs at fetch time and must be written for three
+    systems.
+
+  The OpenSpec change of §6.4 step 1 must say whether it covers this or leaves it to a later step.
 - **A newer version of a standard module** (user, `DECISIONS.md` 2026-12-17). A project can pin one, and `IMPORT`
   then takes it instead of the one embedded in the compiler (`studies\52` §3). The change's design must settle
   three points: `IMPORT` searches the dependencies before the standard modules, the lint `hides-standard-module`

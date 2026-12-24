@@ -35,14 +35,14 @@ The modes, as each leaves the screen:
 
 A change of mode clears the screen and discards every page but the new page 0. `SCREEN` with the mode already
 in use changes nothing, so what is drawn stays.
-<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:507-575 -->
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:506-574 -->
 
 `activepage` is the page that drawing and `PRINT` go to, and the one read from, and `visualpage` the page shown.
 `SCREEN 13, , 1, 0` draws on page 1 while page 0 stays on view. A visual page left out is the active page. Every
 mode has as many pages as a program names: page 200 is made when first named, of page 0's size and mode, and
 sharing page 0's palette. Each page keeps what is drawn on it until the mode changes. A page below 0 raises
 error 5.
-<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:455-485; read: libqb\internal\c\libqb\src\screen.cpp:545-571 -->
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb\src\screen.cpp:454-484; read: libqb\internal\c\libqb\src\screen.cpp:544-570 -->
 
 `colorswitch` is taken and ignored: `SCREEN 1, 0` and `SCREEN 1, 1` give the same colors.
 <!-- src: verification\v82_j1_screen_pages -->
@@ -62,7 +62,7 @@ With a color flag other than 0, on a text screen, the result is the cell's attri
 background, and `a \ 128` the blinking. On a graphics screen the function finds the character by its pixels in
 the 8-by-8, 8-by-14 or 8-by-16 font, and the color flag gives the color of its first lit pixel. A blank cell
 gives 32, and color 1.
-<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:1966-2052 -->
+<!-- src: verification\v82_j1_screen_pages; read: libqb\internal\c\libqb.cpp:1884-1970 -->
 
 ## Errors
 

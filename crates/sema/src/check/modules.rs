@@ -37,6 +37,7 @@ pub(super) struct Names {
     types_failed: HashSet<String>,
     enums_by_name: HashMap<String, EnumId>,
     consts_main: HashMap<String, ConstId>,
+    refused_main: HashSet<String>,
     const_names: Vec<(String, bool)>,
     main: Scope,
     dim_shared_plain: HashMap<String, Ty>,
@@ -122,6 +123,7 @@ impl Checker<'_> {
         std::mem::swap(&mut self.types_failed, &mut n.types_failed);
         std::mem::swap(&mut self.enums_by_name, &mut n.enums_by_name);
         std::mem::swap(&mut self.consts_main, &mut n.consts_main);
+        std::mem::swap(&mut self.refused_main, &mut n.refused_main);
         std::mem::swap(&mut self.const_names, &mut n.const_names);
         std::mem::swap(&mut self.main, &mut n.main);
         std::mem::swap(&mut self.dim_shared_plain, &mut n.dim_shared_plain);

@@ -486,7 +486,7 @@ PRINT literal FLOAT r1:-.9
 STR$ literal FLOAT r1:-.9
 PRINT literal FLOAT r2: 478.10157 
 STR$ literal FLOAT r2: 478.10157
-PRINT literal FLOAT below:-inf 
-STR$ literal FLOAT below:-inf
-PRINT literal FLOAT above: inf 
-STR$ literal FLOAT above: inf
+PRINT literal FLOAT below:-INF 
+STR$ literal FLOAT below:-INF
+PRINT literal FLOAT above: INF 
+STR$ literal FLOAT above: INF

@@ -1,0 +1,5 @@
+
+Expected =
+Caused by (or after):
+LINE 7:CONST TOTAL AS LONG = 3 , SMALL AS INTEGER = 2.5E+0,2.5 , WIDE AS _INTEGER64 = 2 ^ 40
+exit=1
