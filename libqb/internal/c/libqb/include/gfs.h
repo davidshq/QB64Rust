@@ -56,7 +56,6 @@ struct gfs_file_struct { // info applicable to all files
 #ifdef GFS_C
     // GFS_C data follows: (unused by custom GFS interfaces)
     std::fstream *file_handle;
-    std::ofstream *file_handle_o;
 #endif
 #ifdef GFS_WINDOWS
     HANDLE win_handle;
@@ -93,7 +92,7 @@ int64_t gfs_getpos(int32_t i);
 int32_t gfs_fileno_valid(int32_t f);
 int32_t gfs_fileno_freefile(); // like FREEFILE
 void gfs_fileno_use(int32_t f, int32_t i);
-int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t how);
+int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t how, bool append = false);
 int32_t gfs_close(int32_t i);
 int64_t gfs_lof(int32_t i);
 int32_t gfs_setpos(int32_t i, int64_t position);

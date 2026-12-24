@@ -46,6 +46,7 @@ RUST = (
     ".cargo/config.toml",
     "clippy.toml",
     "rustfmt.toml",
+    "vscode/snippets/**",  # the language server holds them (crates/lsp/src/closing.rs)
     "!crates/**/*.md",
 )
 # What the release build is made from: not the crates' integration tests, which only cargo's tests build.
@@ -285,6 +286,17 @@ def linux_runner(suite: str) -> str:
     return f"python3 tools/legacy_tests/run_legacy_tests.py --suite {suite} --qb64 target/release/qb64rust{root}"
 
 
+# What libqb's C++ unit tests read (tools/libqb/unit_tests.py, which imports libqb_lcov.py and mesa_dlls.py). The
+# documents of tests/libqb/ are no input: the coverage steps write two of them.
+LIBQB_UNIT_READS = (
+    "tests/libqb/**",
+    "!tests/libqb/**/*.md",
+    "tools/libqb/unit_tests.py",
+    "tools/coverage/libqb_lcov.py",
+    "tools/legacy_tests/press_any_key.py",
+    "tools/legacy_tests/mesa_dlls.py",
+)
+
 # The lists that only judge a run, never change what a program does: a step whose inputs differ from its last run
 # only in these has its stored results judged again (`Step.rejudge`; OpenSpec change check-rejudge, design D2).
 # They must name every file the runner's `known_lists` reads (test_check.py holds them to it).
@@ -377,22 +389,12 @@ STEPS: tuple[Step, ...] = (
     # libqb's C++ unit tests (tests/libqb/): QB64pe's tests/c, each built with the libqb sources it tests, and the
     # tests of tests/libqb/whole/, built by the compiler against the whole libqb. About 20 s on the host; it runs
     # when libqb, the compiler or the tests change. The loopback checks of whole/network listen, so they run only
-    # in the VM: in `just full` and `just merge`, or with --where vm. The documents of tests/libqb/ are no input:
-    # the coverage steps write two of them. unit_tests.py imports libqb_lcov.py and mesa_dlls.py.
+    # in the VM: in `just full` and `just merge`, or with --where vm.
     Step(
         "libqb-unit",
         QUICK,
         ("python", "tools/libqb/unit_tests.py", "--qb64", EXE),
-        BUILT
-        + LIBQB
-        + (
-            "tests/libqb/**",
-            "!tests/libqb/**/*.md",
-            "tools/libqb/unit_tests.py",
-            "tools/coverage/libqb_lcov.py",
-            "tools/legacy_tests/press_any_key.py",
-            "tools/legacy_tests/mesa_dlls.py",
-        ),
+        BUILT + LIBQB + LIBQB_UNIT_READS,
         needs=("build",),
         external=("toolchain",),
         vm=True,
@@ -848,6 +850,8 @@ STEPS: tuple[Step, ...] = (
         + RUNNER_FILES
         + (
             "tools/linux/**",
+            "tools/libqb/unit_tests.py",
+            "tools/coverage/libqb_lcov.py",
             "tests/**",
             "verification/**",
             "!verification/*.exe",
@@ -875,6 +879,17 @@ STEPS: tuple[Step, ...] = (
         + ("tools/linux/**", "tests/corpus/**", "tests/upstream/root/**"),
         after=("linux-sync",),
         forced=linux_slice(refresh=True),
+    ),
+    # libqb's C++ unit tests again, on Linux: where libqb's code or the C library differs, a check names both values
+    # (WINDOWS_OR, tests/libqb/whole/check.h). The loopback checks of whole/network listen: nothing asks there.
+    Step(
+        "linux-libqb-unit",
+        FULL,
+        IN_COPY
+        + "'cargo build --release --locked && QB64RUST_ALLOW_NETWORK=1 python3 tools/libqb/unit_tests.py "
+        + "--qb64 target/release/qb64rust --jobs 8'",
+        BUILT + LIBQB + LIBQB_UNIT_READS + LINUX_SCRIPTS,
+        after=("linux-sync",),
     ),
     Step(
         "sandbox",

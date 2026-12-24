@@ -41,7 +41,7 @@ A floating-point operand is first rounded half to even, so a value below 0.5 cou
   <!-- src: language/numeric-semantics "Logical operators" -->
 - `AndAlso` without the underscore is an ordinary name, not this operator. Between two operands it is a syntax
   error, and the message ends with "did you mean `_ANDALSO`?".
-  <!-- src: read: crates\syntax\tests\it\parser.rs:415-439 -->
+  <!-- src: read: crates\syntax\tests\it\parser.rs:473-497 -->
 
 ## Availability
 

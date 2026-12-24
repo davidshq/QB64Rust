@@ -1,10 +1,11 @@
 """Builds and runs libqb's C++ unit tests (tests/libqb/): each test program with the libqb sources it tests.
 
-    python tools/libqb/unit_tests.py [--qb64 <exe>] [--toolchain <folder>] [--libqb-coverage <file>]
+    python tools/libqb/unit_tests.py [--qb64 <exe>] [--toolchain <folder>] [--jobs <n>] [--libqb-coverage <file>]
 
 On Windows the toolchain is the compiler's own (`qb64rust toolchain path`, or --toolchain); elsewhere g++ on PATH.
 Each test program is built into target/libqb-tests/ and run there; its output is printed. Exit status 0 when every
-test passes, 1 when one fails or does not build, 2 for an error (no toolchain).
+test passes, 1 when one fails or does not build, 2 for an error (no toolchain). With --jobs that many programs are
+built at a time; they always run one after another, since a window test needs the keyboard focus.
 
 The tests of single files are QB64pe's (its tests/c), taken when libqb became this project's code. QB64pe's http.cpp
 is not taken: it downloads www.example.com and compares the page byte for byte, so it fails when the network or the
@@ -26,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -276,33 +278,39 @@ def passed(returncode: int, output: str, whole: bool, ends: int | None = None) -
     return returncode == 0 and (not whole or ALL_PASSED.search(output) is not None)
 
 
-def build_and_run(
+def build_program(build: list[str], timeout: int) -> str | None:
+    """Builds one test program; what went wrong, or None when it built."""
+    try:
+        built = subprocess.run(
+            build, capture_output=True, encoding="utf-8", errors="replace", timeout=timeout
+        )
+    except subprocess.TimeoutExpired:
+        return f"the build took more than {timeout} s"
+    if built.returncode != 0:
+        return f"does not build\n{built.stdout}{built.stderr}"
+    return None
+
+
+def run_built(
     name: str,
-    build: list[str],
-    build_timeout: int,
+    built: "Future[str | None]",
     exe: Path,
     out: Path,
     whole: bool = False,
     coverage: Coverage | None = None,
 ) -> bool:
-    """Builds one test program and runs it in `out`, printing its output; whether it built and passed. A
+    """Waits for one test program's build and runs it in `out`, printing its output; whether it built and passed. A
     whole-libqb program (`whole`) runs on a hidden desktop on Windows and must print its summary line. With
     `coverage`, the run's counts of libqb become one record."""
+    problem = built.result()
+    if problem:
+        print(f"{name}: {problem}")
+        return False
     env = None
     stem = name.rsplit("/", 1)[-1]
     if coverage:
         # %p: each process of the run writes a file of its own.
         env = {**os.environ, "LLVM_PROFILE_FILE": str(out.resolve() / f"{stem}-%p.profraw")}
-    try:
-        built = subprocess.run(
-            build, capture_output=True, encoding="utf-8", errors="replace", timeout=build_timeout
-        )
-    except subprocess.TimeoutExpired:
-        print(f"{name}: the build took more than {build_timeout} s")
-        return False
-    if built.returncode != 0:
-        print(f"{name}: does not build\n{built.stdout}{built.stderr}")
-        return False
     # In the suites VM, Mesa's software OpenGL beside the program, as the test runner puts it beside each of its
     # programs: Hyper-V's own OpenGL 1.1 cannot make a window ("Failed to initialize window").
     link_opengl(exe)
@@ -352,6 +360,7 @@ def main() -> int:
         help="the compiler that names the toolchain and builds the whole-libqb tests",
     )
     parser.add_argument("--toolchain", type=Path, help="the C++ toolchain's folder (Windows)")
+    parser.add_argument("--jobs", type=int, default=1, help="how many programs to build at a time")
     parser.add_argument(
         "--libqb-coverage",
         type=Path,
@@ -377,20 +386,22 @@ def main() -> int:
     out = OUT / "coverage" if coverage else OUT
     out.mkdir(parents=True, exist_ok=True)
     failed = []
-    for name, sources in PROGRAMS.items():
-        exe = out / (name + suffix)
-        build = build_command(cxx, name, sources, exe)
-        if not build_and_run(name, build, BUILD_TIMEOUT, exe, out, coverage=coverage):
-            failed.append(name)
     whole_out = out / "whole"
     whole_out.mkdir(parents=True, exist_ok=True)
-    for name in WHOLE_PROGRAMS:
-        exe = whole_out / (name + suffix)
-        build = whole_build_command(Path(args.qb64), name, exe, coverage is not None)
-        if not build_and_run(
-            f"whole/{name}", build, WHOLE_BUILD_TIMEOUT, exe, whole_out, True, coverage
-        ):
-            failed.append(f"whole/{name}")
+    with ThreadPoolExecutor(max(1, args.jobs)) as pool:
+        tests = []
+        for name, sources in PROGRAMS.items():
+            exe = out / (name + suffix)
+            build = build_command(cxx, name, sources, exe)
+            tests.append((name, pool.submit(build_program, build, BUILD_TIMEOUT), exe, out, False))
+        for name in WHOLE_PROGRAMS:
+            exe = whole_out / (name + suffix)
+            build = whole_build_command(Path(args.qb64), name, exe, coverage is not None)
+            built = pool.submit(build_program, build, WHOLE_BUILD_TIMEOUT)
+            tests.append((f"whole/{name}", built, exe, whole_out, True))
+        for name, built, exe, folder, whole in tests:
+            if not run_built(name, built, exe, folder, whole, coverage):
+                failed.append(name)
     total = len(PROGRAMS) + len(WHOLE_PROGRAMS)
     summary = f"libqb unit tests: {total - len(failed)} of {total} pass"
     print(summary + (f"; failed: {', '.join(failed)}" if failed else ""))

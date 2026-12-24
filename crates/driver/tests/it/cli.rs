@@ -9328,7 +9328,10 @@ fn a_program_in_any_folder_builds() {
         assert_eq!(out, "built\n", "{name}");
         let mut expected = vec!["p.bas".to_string(), default_exe("p")];
         expected.sort();
-        assert_eq!(files_under(&folder), expected, "{name}");
+        // Mesa's DLLs are the test's own, put there to run the program (`support::link_opengl`).
+        let mut files = files_under(&folder);
+        files.retain(|f| !support::OPENGL_DLLS.contains(&f.as_str()));
+        assert_eq!(files, expected, "{name}");
     }
 }
 

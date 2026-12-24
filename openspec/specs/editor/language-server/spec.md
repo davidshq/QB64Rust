@@ -11,7 +11,7 @@ driver gives the server (change `extension-diagnostics`).
 ### Requirement: Server start
 `qb64rust lsp` SHALL run a Language Server Protocol server over stdin and stdout until `shutdown` and `exit`, and
 SHALL advertise exactly these capabilities: full text synchronisation, document symbols, folding ranges, go to
-definition, document formatting and range formatting, hover, references, rename with prepare, completion, and code
+definition, document formatting, range formatting and formatting on Enter, hover, references, rename with prepare, completion, and code
 actions of kind `refactor.rewrite` with resolve.
 
 #### Scenario: Initialize and exit
@@ -353,6 +353,32 @@ program. Lines outside the range SHALL NOT change. A line that a rewrite setting
 - **WHEN** `format.oneStatementPerLine` is true, lines 2 and 5 are both `x = 0: y = 0`, and the range covers
   only line 2
 - **THEN** the answer replaces line 2 with `x = 0` and `y = 0`, and line 5 is unchanged
+
+### Requirement: The closing line of a block
+The server SHALL answer `textDocument/onTypeFormatting` for the character `\n`. When the line above the position is
+the first line of a block (`FOR`, `DO`, `WHILE`, a block `IF`, `SELECT CASE`, `SUB`, `FUNCTION`, `TYPE`, `ENUM`,
+`DECLARE LIBRARY`, `DEF FN` or `$IF`), the position's line is blank, and the parser reports fewer errors with the
+closing line than without, the answer SHALL add the closing line below the position's line, with the indent and the
+letter case of the block's first line, and SHALL indent the position's line one level deeper. Otherwise the answer
+SHALL be empty. The document is parsed by itself, without its include files. Other requests SHALL be answered while the
+closing line is worked out. When several are asked for meanwhile, all but the newest MAY get an empty answer.
+
+#### Scenario: A loop
+- **WHEN** the text is `for i = 1 to 3` and a blank line, and the position is in the blank line
+- **THEN** the answer indents that line and adds `next` below it
+
+#### Scenario: A closed block
+- **WHEN** the same loop has its `NEXT`
+- **THEN** the answer is empty
+
+### Requirement: Snippets
+The server SHALL answer the request `qb64rust/snippets`, which has no parameters, with the snippets of the VS Code
+extension (spec `editor/language-support`, "Block snippets"): `[{ name, prefix, description, body }]` in the order of
+their prefixes, the body as one text in the protocol's snippet syntax.
+
+#### Scenario: The SUB snippet
+- **WHEN** an editor asks for the snippets
+- **THEN** the one with the prefix `sub` has a body that ends with `END SUB`
 
 ### Requirement: Semantic index until the next change
 Hover, the reference page of a word, references, rename, completion and definition beyond procedures and labels

@@ -2835,8 +2835,13 @@ void sub_run(qbs *f) {
 
 #else
     qbs_set(strz, qbs_add(str, qbs_new_txt_len("\0", 1)));
-    system((char *)strz->chr);
-    // success?
+    {
+        int status = system((char *)strz->chr);
+        // The shell gives 127 for a program it does not find, and 126 for one it may not run.
+        if (WIFEXITED(status) && (WEXITSTATUS(status) == 127 || WEXITSTATUS(status) == 126)) {
+            return error(53); // file not found
+        }
+    }
     goto run_exit;
 
 #endif

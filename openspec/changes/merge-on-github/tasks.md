@@ -93,8 +93,8 @@ branch pushed and are started with `gh workflow run`. Each push is asked of the 
     `browser.mjs`) and passed alone. That fails the step by design.
   Second full run, 2026-12-21 (run 50804362705, commit `74fb11a4`): `tools`, `ruff` and `cli` passed; the others
   failed again, in `wasm-slice` another program (`v31_d_fonts`, the same EBUSY). What was done about them is in
-  `8e71c6fd`, after that run, so no run on GitHub has tested it:
-  - `v40_g7_utf8_in_name`: `merge.yml` sets the console's code page to 437.
+  `8e71c6fd`, which the third run tested:
+  - `v40_g7_utf8_in_name`: `merge.yml` set the console's code page to 437, which did not help (third run).
   - `v49_b_files`, `v58_s02_files` and `v53_c_system`: rows of `known.linux.list`, since the runner's folder order
     and folders differ.
   - `v82_k1_uprint_arguments`: the runner was right. The recorded Linux output was older than D-107, which gives an
@@ -103,3 +103,12 @@ branch pushed and are started with `gh workflow run`. Each push is asked of the 
   - `wasm-slice`: which file was locked is not known. The test runner cuts the message at 60 bytes, before the
     call and the file, so `browser.mjs` now names them first. It also tries every file call again for 20 s,
     where only reads were tried again, for 6 s (2026-12-23).
+  Third full run, 2026-12-23 (run 51460223994, commit `aec940fd`, uncached, through `merge.yml`), the one for this
+  change's own merge into `main`: 1 h 11 min, the writers 5 min, then Windows 1 h 6 min and Linux 16 min side by side.
+  Every Linux step passed, and so did `sandbox` and `wasm-slice`. Three Windows steps failed, and the user merged and
+  released with them (`DECISIONS-SMALL.md` 2026-12-23), so this task stays open until a run passes:
+  - `verification-whole` and `verification-list`: `v40_g7_utf8_in_name` again. The code page set in `merge.yml` had no
+    effect, and is gone. The same output came at home from a console of code page 65001, so `show_version.ps1` now
+    sets 437 itself.
+  - `cli`: `a_program_in_any_folder_builds`, new since the second run, counted Mesa's two DLLs, which the tests put
+    beside each program they run on GitHub. It now leaves them out.

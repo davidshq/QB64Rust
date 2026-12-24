@@ -4,6 +4,7 @@
 #include <fstream>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "filepath.h"
 #include "gfs.h"
@@ -598,12 +599,39 @@ comstatment:
     return 1; // valid
 }
 
-int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t how) {
+#ifdef GFS_C
+// Opens the stream once, without creating a file: access and how are gfs_open's.
+static void gfs_open_stream(std::fstream *stream, const char *name, int32_t access, int32_t how, bool append) {
+    std::ios::openmode mode = std::ios::binary;
+    if (access & 1)
+        mode |= std::ios::in;
+    if (access & 2)
+        mode |= std::ios::out;
+    if (how == 2)
+        mode |= std::ios::trunc;
+    stream->clear();
+    if (access == 2 && how != 2) {
+        // A stream that only writes either empties the file or writes at its end alone. So a file to write at any place
+        // is opened to read too; f->read still refuses a read. One that cannot be read is written at its end.
+        if (!append)
+            stream->open(name, mode | std::ios::in);
+        if (!stream->is_open()) {
+            stream->clear();
+            stream->open(name, mode | std::ios::app);
+        }
+        return;
+    }
+    stream->open(name, mode);
+}
+#endif
+
+int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t how, bool append) {
     // filename - an OS compatible filename (doesn't need to be NULL terminated)
     // access - 1=read, 2=write, 3=read and write
     // restrictions - 1=others cannot read, 2=others cannot write, 3=others cannot read or write(exclusive access)
     // how - 1=create(if it doesn't exist), 2=create(if it doesn't exist) & truncate
     //      3=create(if it doesn't exist)+undefined access[get whatever access is available]
+    // append - every write goes to the file's end, also after another program made it longer (not on Windows)
     int32_t i, x;
     static qbs *filenamez = NULL;
     gfs_file_struct *f;
@@ -661,53 +689,30 @@ int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t ho
 #ifdef GFS_C
     // note: GFS_C ignores restrictions/locking
     f->file_handle = new std::fstream();
-    // attempt as if it exists:
-    if (how == 2) {
-        // with truncate
-        if (access == 1)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary | std::ios::trunc);
-        if (access == 2)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::trunc);
-        if (access == 3)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary | std::ios::trunc);
-    } else {
-        // without truncate
-        if (access == 1)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary);
-        if (access == 2)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::app);
-        if (access == 3)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary);
-    }
-    if (how) {
-        if (!f->file_handle->is_open()) { // couldn't open file, so attempt creation
-            f->file_handle_o = new std::ofstream();
-            f->file_handle_o->open(filepath_fix_directory(filenamez), std::ios::out);
-            if (f->file_handle_o->is_open()) { // created new file
-                f->file_handle_o->close();
-                // retry open
-                f->file_handle->clear();
-                if (how == 2) {
-                    // with truncate
-                    if (access == 1)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary | std::ios::trunc);
-                    if (access == 2)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::trunc);
-                    if (access == 3)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary | std::ios::trunc);
-                } else {
-                    // without truncate
-                    if (access == 1)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary);
-                    if (access == 2)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::app);
-                    if (access == 3)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary);
-                }
+    {
+        const char *name = filepath_fix_directory(filenamez);
+        gfs_open_stream(f->file_handle, name, access, how, append);
+        if (how && !f->file_handle->is_open()) { // couldn't open file, so attempt creation
+            // app: a file that is there but could not be opened keeps its contents
+            std::ofstream created(name, std::ios::out | std::ios::app);
+            if (created.is_open()) {
+                created.close();
+                gfs_open_stream(f->file_handle, name, access, how, append);
             }
-            delete f->file_handle_o;
         }
-    } // how
+        // Whatever access there is, as on Windows: read only, then write only. A folder opens for reading here, so it
+        // is left out.
+        struct stat info;
+        if (how == 3 && !f->file_handle->is_open() && !(stat(name, &info) == 0 && S_ISDIR(info.st_mode))) {
+            gfs_open_stream(f->file_handle, name, 1, 0, false);
+            f->write = 0;
+            if (!f->file_handle->is_open()) {
+                gfs_open_stream(f->file_handle, name, 2, 0, false);
+                f->read = 0;
+                f->write = 1;
+            }
+        }
+    }
     if (!f->file_handle->is_open()) { // couldn't open file
         delete f->file_handle;
         gfs_free(i);

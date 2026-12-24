@@ -1,7 +1,10 @@
 // Tests of libqb's file layer (libqb/internal/c/libqb/src/gfs.cpp): gfs_open, gfs_read, gfs_write, gfs_setpos,
 // gfs_lof, gfs_lock and the others, called directly, on a file in the working folder. What it returns is listed in
 // gfs.h (-2 an invalid handle, -3 a bad file mode, and so on). The values follow from the code's own rules and were
-// confirmed by a run before its static variables became locals.
+// confirmed by a run before its static variables became locals. Outside Windows gfs.cpp opens files through C++'s
+// streams (its GFS_C): it ignores locks, has no COM ports, and names a missing folder a bad file name (-11). WINDOWS_OR's
+// second values, from a run on Linux, say so. What write_only_access() and permissions() write to a file open for writing alone,
+// and the access a read-only or write-only file gives, are QB64Rust's own there (DIVERGENCES-QB64PE.md D-121, D-122).
 
 #include "check.h"
 
@@ -9,6 +12,10 @@
 
 #include <cstdio>
 #include <string>
+#ifndef QB64_WINDOWS
+#    include <sys/stat.h>
+#    include <unistd.h>
+#endif
 
 namespace gfs_test {
 using namespace libqb_test;
@@ -52,7 +59,7 @@ void bad_handles() {
 void opened() {
     remove(file_name());
     CHECK_INT("a file that is not there", open(file_name(), 1, 0, 0), -5);
-    CHECK_INT("a folder that is not there", open("no_such_folder/x.dat", 3, 0, 1), -6);
+    CHECK_INT("a folder that is not there", open("no_such_folder/x.dat", 3, 0, 1), WINDOWS_OR(-6, -11));
     CHECK_INT("a file name with a question mark", open("a?b", 3, 0, 0) < 0, 1);
 
     int32_t i = open(file_name(), 3, 0, 1);
@@ -87,11 +94,11 @@ void opened() {
     CHECK_INT("a part locked", gfs_lock(i, 2, 3), 0);
     int32_t other = open(file_name(), 3, 0, 0);
     CHECK_INT("opened twice", other >= 0 && other != i, 1);
-    CHECK_INT("the locked part read by the other", gfs_read(other, 2, (uint8_t *)std::string(4, 0).data(), 1), -7);
-    CHECK_INT("the locked part written by the other", write(other, 2, "x"), -7);
+    CHECK_INT("the locked part read by the other", gfs_read(other, 2, (uint8_t *)std::string(4, 0).data(), 1), WINDOWS_OR(-7, 0));
+    CHECK_INT("the locked part written by the other", write(other, 2, "x"), WINDOWS_OR(-7, 0));
     CHECK_TEXT("read beside it", read(other, 4, 2), "0:ab");
     CHECK_INT("unlocked", gfs_unlock(i, 2, 3), 0);
-    CHECK_TEXT("read by the other", read(other, 2, 1), "0:2");
+    CHECK_TEXT("read by the other", read(other, 2, 1), WINDOWS_OR("0:2", "0:x"));
     CHECK_INT("closed", gfs_close(other), 0);
     CHECK_INT("closed twice", gfs_close(other), -2);
     CHECK_INT("closed", gfs_close(i), 0);
@@ -100,26 +107,30 @@ void opened() {
 void access_kinds() {
     int32_t i = open(file_name(), 1, 0, 0);
     CHECK_INT("for reading: written", write(i, 0, "x"), -3);
-    CHECK_TEXT("for reading: read", read(i, 0, 3), "0:012");
+    CHECK_TEXT("for reading: read", read(i, 0, 3), WINDOWS_OR("0:012", "0:01x"));
     gfs_close(i);
     i = open(file_name(), 2, 3, 2);
     CHECK_INT("cut to nothing", gfs_lof(i), 0);
     CHECK_TEXT("for writing: read", read(i, 0, 1), "-3:?");
     CHECK_INT("for writing: written", write(i, 0, "new"), 0);
-    CHECK_INT("locked out", open(file_name(), 1, 0, 0), -7);
-    CHECK_INT("locked out with any access", open(file_name(), 3, 0, 3), -7);
+    int32_t second = open(file_name(), 1, 0, 0);
+    CHECK_INT("locked out", second < 0 ? second : 0, WINDOWS_OR(-7, 0));
+    gfs_close(second);
+    second = open(file_name(), 3, 0, 3);
+    CHECK_INT("locked out with any access", second < 0 ? second : 0, WINDOWS_OR(-7, 0));
+    gfs_close(second);
     gfs_close(i);
     i = open(file_name(), 1, 2, 0);
     int32_t other = open(file_name(), 3, 0, 3);
     CHECK_INT("any access there is: reading", gfs_get_file_struct(other)->read, 1);
-    CHECK_INT("any access there is: no writing", gfs_get_file_struct(other)->write, 0);
+    CHECK_INT("any access there is: no writing", gfs_get_file_struct(other)->write, WINDOWS_OR(0, 1));
     CHECK_TEXT("any access there is: read", read(other, 0, 3), "0:new");
     gfs_close(other);
     gfs_close(i);
     i = open(file_name(), 2, 1, 0);
     other = open(file_name(), 3, 0, 3);
     CHECK_INT("any access there is: writing", gfs_get_file_struct(other)->write, 1);
-    CHECK_INT("any access there is: no reading", gfs_get_file_struct(other)->read, 0);
+    CHECK_INT("any access there is: no reading", gfs_get_file_struct(other)->read, WINDOWS_OR(0, 1));
     CHECK_INT("any access there is: written", write(other, 0, "N"), 0);
     gfs_close(other);
     gfs_close(i);
@@ -129,6 +140,55 @@ void access_kinds() {
     remove(file_name());
 }
 
+// A file open for writing alone is written at the place named, and keeps the rest.
+void write_only_access() {
+    int32_t i = open(file_name(), 2, 0, 2);
+    write(i, 0, "0123456789");
+    gfs_close(i);
+    i = open(file_name(), 2, 0, 1);
+    CHECK_INT("for writing, not cut: its length", gfs_lof(i), 10);
+    CHECK_INT("for writing, not cut: written at 2", write(i, 2, "ab"), 0);
+    CHECK_TEXT("for writing, not cut: read", read(i, 0, 1), "-3:?");
+    gfs_close(i);
+    i = open(file_name(), 1, 0, 0);
+    CHECK_TEXT("what it then holds", read(i, 0, 11), "-10:01ab456789.");
+    gfs_close(i);
+    remove(file_name());
+}
+
+#ifndef QB64_WINDOWS
+// The access a file's permissions leave: how 3 takes what there is, and a file that cannot be opened keeps its bytes.
+void permissions() {
+    int32_t i = open(file_name(), 2, 0, 2);
+    write(i, 0, "0123456789");
+    gfs_close(i);
+    chmod(file_name(), 0444);
+    if (access(file_name(), W_OK) == 0) {
+        printf("gfs_calls: file permissions skipped, since this user may write a read-only file\n");
+        remove(file_name());
+        return;
+    }
+    i = open(file_name(), 3, 0, 3);
+    CHECK_INT("a read-only file, any access", i >= 0, 1);
+    CHECK_TEXT("a read-only file: read", read(i, 2, 2), "0:23");
+    CHECK_INT("a read-only file: written", write(i, 0, "x"), -3);
+    gfs_close(i);
+    CHECK_INT("a read-only file, to read and write", open(file_name(), 3, 0, 1), -11);
+    chmod(file_name(), 0222);
+    CHECK_INT("a write-only file, to read and write", open(file_name(), 3, 0, 1), -11);
+    i = open(file_name(), 3, 0, 3);
+    CHECK_INT("a write-only file, any access", i >= 0, 1);
+    CHECK_TEXT("a write-only file: read", read(i, 0, 1), "-3:?");
+    gfs_close(i);
+    chmod(file_name(), 0644);
+    i = open(file_name(), 1, 0, 0);
+    CHECK_INT("neither lost a byte", gfs_lof(i), 10);
+    gfs_close(i);
+    CHECK_INT("a folder, any access", open(".", 3, 0, 3), -11);
+    remove(file_name());
+}
+#endif
+
 void special_names() {
     int32_t i = open("SCRN:", 2, 0, 2);
     CHECK_INT("SCRN:", i >= 0, 1);
@@ -136,8 +196,8 @@ void special_names() {
     CHECK_INT("SCRN: has no length", gfs_lof(i), -4);
     gfs_close(i);
     // A port that no PC has; the syntax of each kind of option is checked before the port is opened.
-    CHECK_INT("COM255:", open("COM255:9600,N,8,1,RS,CD0,CS500,DS0,OP100,ASC,LF", 3, 0, 0), -8);
-    CHECK_INT("COM255: with no options", open("com255:", 3, 0, 0), -8);
+    CHECK_INT("COM255:", open("COM255:9600,N,8,1,RS,CD0,CS500,DS0,OP100,ASC,LF", 3, 0, 0), WINDOWS_OR(-8, -5));
+    CHECK_INT("COM255: with no options", open("com255:", 3, 0, 0), WINDOWS_OR(-8, -5));
     CHECK_INT("COM255: with a bad parity", open("COM255:9600,X", 3, 0, 0), -11);
     CHECK_INT("COM999:", open("COM999:9600", 3, 0, 0), -11);
 }
@@ -162,6 +222,10 @@ int32_t gfs_calls_tests() {
     gfs_test::bad_handles();
     gfs_test::opened();
     gfs_test::access_kinds();
+    gfs_test::write_only_access();
+#ifndef QB64_WINDOWS
+    gfs_test::permissions();
+#endif
     gfs_test::special_names();
     gfs_test::numbers();
     return libqb_test::finish("gfs_calls");

@@ -8,14 +8,6 @@ How an item is built and removed:
 - A row holds only what is still to do. When part of it is built, that part leaves the row, and what is
   worth keeping goes into the permanent document it belongs to (user, 2026-12-18).
 
-- **Run libqb's unit tests on Linux as a `check` step** (user, 2026-12-23: "do prag recs"). They run only on
-  Windows (`libqb-unit`). Run by hand in WSL, they showed at once a read before an array (D-114) that Windows had
-  passed. 33 of the tests built and ran there. To do first:
-  - 33 checks fail there, with the libqb of before the cleanup of the globals too: `gfs_calls` 11, `input` 10,
-    `files` 9 and `keyboard` 3. Whether the tests assume Windows or libqb is wrong on Linux is not known.
-  - `libqb_core` does not compile there (its `random` clashes with the C library's), nor does `text_output` (it
-    includes `io.h`). The window tests have not been tried.
-
 - **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 0.82 MB on Windows: the
   C++ library is 0.36 MB of it, libqb with the program 0.22 MB, and the C library 0.08 MB (link map, 2026-12-23).
   Decide whether to replace the C++ streams in libqb (`gfs.cpp`, `text-output.cpp`, `logging.cpp`,

@@ -50,6 +50,10 @@ are released together under one version number.
 - **On Windows, a program that uses HTTP is built with curl 8.24.0**, where it was 8.17.0.
 - **On Linux, UTF-16 text cut off inside a character is invalid**, as on Windows, for `_UPRINTSTRING`,
   `_UPRINTWIDTH` and `_UCHARPOS`.
+- **On Linux and macOS, `OPEN` and `RUN` do as on Windows** where QB64pe's do not: a `PUT` to a file open with
+  `ACCESS WRITE` goes to the place it names, not to the file's end; a file you may only read opens `FOR BINARY` and
+  `FOR RANDOM`; a file you may only write is no longer emptied by a failed `OPEN`; and `RUN` of a program that is not
+  there, or that you may not run, raises error 53.
 - **A refused `CONST` gives one error**, not a second one at each place its name is used.
 
 ## 0.9.0

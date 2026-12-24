@@ -1108,18 +1108,21 @@ void check_open() {
     CHECK_TEXT("OPEN ACCESS WRITE", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 3, 0, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e0 ");
     CHECK_TEXT("OPEN ACCESS READ WRITE", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 1, 0, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e0 ");
     CHECK_TEXT("OPEN SHARED", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 0, 1, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e0 ");
-    CHECK_TEXT("OPEN LOCK READ WRITE, then again", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 0, 2, 1, 0, 0); sub_open(name_qbs(file_name()), 2, 0, 0, 2, 0, 0); sub_close(1, 1); sub_close(2, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e70 ");
-    CHECK_TEXT("OPEN LOCK READ", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 0, 3, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e55 ");
-    CHECK_TEXT("OPEN LOCK WRITE", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 0, 4, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e55 ");
-    CHECK_TEXT("OPEN mode 0", [&] { said.clear(); sub_open(name_qbs(file_name()), 0, 0, 0, 1, 0, 0); P(std::to_string((long long)func_lof(1))); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e55 0");
-    CHECK_TEXT("OPEN a folder not there", [&] { said.clear(); sub_open(name_qbs("no_such_folder/x.txt"), 4, 0, 0, 1, 0, 0); return "e" + std::to_string(take_error()) + " " + said; }(), "e55 ");
-    CHECK_TEXT("OPEN an empty name", [&] { said.clear(); sub_open(name_qbs(""), 4, 0, 0, 1, 0, 0); return "e" + std::to_string(take_error()) + " " + said; }(), "e55 ");
-    CHECK_TEXT("OPEN a bad name", [&] { said.clear(); sub_open(name_qbs("a?b.txt"), 4, 0, 0, 1, 0, 0); return "e" + std::to_string(take_error()) + " " + said; }(), "e55 ");
+    // Outside Windows libqb locks no file, so the second OPEN here succeeds. On Windows it fails, and the CLOSE after it
+    // does nothing while its error is pending: #1 stays open, which is the error 55 of the checks up to CLOSE all.
+    CHECK_TEXT("OPEN LOCK READ WRITE, then again", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 0, 2, 1, 0, 0); sub_open(name_qbs(file_name()), 2, 0, 0, 2, 0, 0); sub_close(1, 1); sub_close(2, 1); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e70 ", "e0 "));
+    CHECK_TEXT("OPEN LOCK READ", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 0, 3, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e55 ", "e0 "));
+    CHECK_TEXT("OPEN LOCK WRITE", [&] { said.clear(); sub_open(name_qbs(file_name()), 2, 0, 4, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e55 ", "e0 "));
+    CHECK_TEXT("OPEN mode 0", [&] { said.clear(); sub_open(name_qbs(file_name()), 0, 0, 0, 1, 0, 0); P(std::to_string((long long)func_lof(1))); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e55 0", "e0 0"));
+    CHECK_TEXT("OPEN a folder not there", [&] { said.clear(); sub_open(name_qbs("no_such_folder/x.txt"), 4, 0, 0, 1, 0, 0); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e55 ", "e64 "));
+    CHECK_TEXT("OPEN an empty name", [&] { said.clear(); sub_open(name_qbs(""), 4, 0, 0, 1, 0, 0); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e55 ", "e64 "));
+    CHECK_TEXT("OPEN a bad name", [&] { said.clear(); sub_open(name_qbs("a?b.txt"), 4, 0, 0, 1, 0, 0); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e55 ", "e0 "));
+    remove("a?b.txt"); // a good name outside Windows
     CHECK_TEXT("OPEN a folder", [&] { said.clear(); sub_open(name_qbs("."), 3, 0, 0, 1, 0, 0); return "e" + std::to_string(take_error()) + " " + said; }(), "e55 ");
-    CHECK_TEXT("OPEN CLOSE all", [&] { said.clear(); sub_open(name_qbs(file_name()), 3, 0, 0, 3, 0, 0); sub_open(name_qbs(file_name()), 3, 0, 0, 4, 0, 0); sub_close(0, 0); P(std::to_string(func_freefile())); return "e" + std::to_string(take_error()) + " " + said; }(), "e70 2");
+    CHECK_TEXT("OPEN CLOSE all", [&] { said.clear(); sub_open(name_qbs(file_name()), 3, 0, 0, 3, 0, 0); sub_open(name_qbs(file_name()), 3, 0, 0, 4, 0, 0); sub_close(0, 0); P(std::to_string(func_freefile())); return "e" + std::to_string(take_error()) + " " + said; }(), WINDOWS_OR("e70 2", "e0 1"));
     CHECK_TEXT("OPEN while an error is pending", [&] { said.clear(); error(5); sub_open(name_qbs(file_name()), 4, 0, 0, 1, 0, 0); sub_close(1, 1); return "e" + std::to_string(take_error()) + " " + said; }(), "e5 ");
     // OPEN's GW-BASIC form: OPEN mode$, #n, name$ [, length].
-    CHECK_TEXT("OPEN \"O\"", [&] { said.clear(); sub_open_gwbasic(qbs_new_txt("O"), 1, name_qbs(file_name()), 0, 0); int32_t e = take_error(); sub_close(1, 1); take_error(); return "e" + std::to_string(e); }(), "e55");
+    CHECK_TEXT("OPEN \"O\"", [&] { said.clear(); sub_open_gwbasic(qbs_new_txt("O"), 1, name_qbs(file_name()), 0, 0); int32_t e = take_error(); sub_close(1, 1); take_error(); return "e" + std::to_string(e); }(), WINDOWS_OR("e55", "e0"));
     CHECK_TEXT("OPEN \"I\"", [&] { said.clear(); sub_open_gwbasic(qbs_new_txt("I"), 1, name_qbs(file_name()), 0, 0); int32_t e = take_error(); sub_close(1, 1); take_error(); return "e" + std::to_string(e); }(), "e0");
     CHECK_TEXT("OPEN \"A\"", [&] { said.clear(); sub_open_gwbasic(qbs_new_txt("A"), 1, name_qbs(file_name()), 0, 0); int32_t e = take_error(); sub_close(1, 1); take_error(); return "e" + std::to_string(e); }(), "e0");
     CHECK_TEXT("OPEN \"R\"", [&] { said.clear(); sub_open_gwbasic(qbs_new_txt("R"), 1, name_qbs(file_name()), 0, 0); int32_t e = take_error(); sub_close(1, 1); take_error(); return "e" + std::to_string(e); }(), "e0");

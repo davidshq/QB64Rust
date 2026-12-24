@@ -9,6 +9,8 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
   It could give the page of the word that stood there before the edit.
 - **The editor finds a project's dependencies** (`[dependencies]` in `qb64rust.toml`; see the compiler's changelog),
   and checks the open programs again when `qb64rust fetch` has run.
+- **Enter after a block's first line adds its closing line** (`NEXT`, `END SUB` and so on) when it is missing. VS Code
+  asks for it only with its setting `editor.formatOnType` on, which is off by default.
 
 ## 0.9.0
 

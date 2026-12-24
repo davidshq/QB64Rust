@@ -191,8 +191,9 @@ void special() {
     exit_value = 0;
     CHECK_TEXT("Ctrl+Break with _EXIT", pressed(VK + QBVK_BREAK), " | -100318");
     CHECK_INT("_EXIT after it", func__exit(), 2);
-    CHECK_TEXT("Alt+F4 with _EXIT", pressed(QBKC_F4, {ALT}), " | 100308 -15872 -100308");
-    CHECK_INT("_EXIT after it", func__exit(), 1);
+    // libqb ends the program at Alt+F4 on Windows only; elsewhere it is a key like any other.
+    CHECK_TEXT("Alt+F4 with _EXIT", pressed(QBKC_F4, {ALT}), WINDOWS_OR(" | 100308 -15872 -100308", "0,107 | 100308 15872 -15872 -100308"));
+    CHECK_INT("_EXIT after it", func__exit(), WINDOWS_OR(1, 0));
     CHECK_INT("the program goes on", close_program, 0);
     exit_blocked = 0;
     CHECK_TEXT("Pause", pressed(VK + QBVK_PAUSE), " | -100019");
@@ -207,7 +208,8 @@ void special() {
         fullscreen_allowedsmooth = 1;
         fullscreen_smooth = 0;
         for (int k = 0; k < 2; k++) {
-            seen += pressed(13, {ALT}) + " smooth " + std::to_string(fullscreen_smooth) + "; ";
+            seen += pressed(13, {ALT}); // a statement of its own: C++ may read fullscreen_smooth before the call
+            seen += " smooth " + std::to_string(fullscreen_smooth) + "; ";
         }
     }
     CHECK_TEXT("Alt+Enter", seen, " | 100308 -13 -100308 smooth 1;  | 100308 -13 -100308 smooth 0;  | 100308 -13 -100308 smooth 0;  | 100308 -13 -100308 smooth 0;  | 100308 -13 -100308 smooth 0;  | 100308 -13 -100308 smooth 0; ");

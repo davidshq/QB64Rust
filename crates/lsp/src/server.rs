@@ -8,7 +8,7 @@ use crate::encoding::Encoding;
 use crate::index::{Indexed, SymbolIndex};
 use crate::owner::{self, Owner};
 use crate::uri::{to_path, uri_key};
-use crate::{Hooks, completion, definition, folding, hover, links, rename, signature, symbols};
+use crate::{Hooks, closing, completion, definition, folding, hover, links, rename, signature, symbols};
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
     Cancel, DidChangeConfiguration, DidChangeTextDocument, DidChangeWatchedFiles, DidCloseTextDocument,
@@ -16,8 +16,8 @@ use lsp_types::notification::{
 };
 use lsp_types::request::{
     CodeActionRequest, CodeActionResolveRequest, Completion, DocumentLinkRequest, DocumentSymbolRequest,
-    FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, PrepareRenameRequest, RangeFormatting, References,
-    Rename, Request as _, Shutdown, SignatureHelpRequest, WorkspaceSymbolRequest,
+    FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, OnTypeFormatting, PrepareRenameRequest,
+    RangeFormatting, References, Rename, Request as _, Shutdown, SignatureHelpRequest, WorkspaceSymbolRequest,
 };
 use lsp_types::{
     CancelParams, CompletionList, CompletionOptions, CompletionParams, DidChangeTextDocumentParams,
@@ -58,6 +58,10 @@ pub const HELP_PAGE: &str = "qb64rust/helpPage";
 /// The request for the encoding a file is declared to have: `{ uri }`, answered with `{ encoding, by }` (spec
 /// `editor/language-server`, "Declared encoding of a file"). An editor asks before it opens the file.
 pub const DECLARED_ENCODING: &str = "qb64rust/declaredEncoding";
+
+/// The request for the snippets of the VS Code extension, for an editor without a list of its own: no parameters,
+/// answered with `[{ name, prefix, description, body }]` (spec `editor/language-server`, "Snippets").
+pub const SNIPPETS: &str = "qb64rust/snippets";
 
 /// The name of the file the fixes are set in (spec `compiler/fixes`), watched by the client.
 pub const SETTINGS_FILE: &str = "qb64rust.toml";
@@ -105,6 +109,11 @@ pub fn capabilities() -> ServerCapabilities {
         })),
         document_formatting_provider: Some(lsp_types::OneOf::Left(true)),
         document_range_formatting_provider: Some(lsp_types::OneOf::Left(true)),
+        // Enter after a block's first line adds its closing line (`closing.rs`).
+        document_on_type_formatting_provider: Some(lsp_types::DocumentOnTypeFormattingOptions {
+            first_trigger_character: "\n".into(),
+            more_trigger_character: None,
+        }),
         // The two rewrites of the formatter (OpenSpec change `format-statement-lines`, design D8): listed from the
         // last parse, their edit made on resolve. The quick fix that adds an `$EXTENSIONS` line comes with its edit.
         code_action_provider: Some(lsp_types::CodeActionProviderCapability::Options(
@@ -205,6 +214,7 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
         .collect();
     let rewritable = hooks.rewritable;
     let excluded = hooks.excluded;
+    let closing = start_closing(events.clone());
     let jobs = start_worker(events, hooks);
     let mut server = Server::new(conn, jobs, root, default);
     server.format = format;
@@ -212,11 +222,17 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
     server.folders = folders;
     server.rewritable = rewritable;
     server.excluded = excluded;
+    server.closing = closing;
     server.run(&inbox)
 }
 
 enum Event {
     Message(Message),
+    /// The answer to Enter: the edits that add a closing line, if any.
+    Closing {
+        id: RequestId,
+        edits: Vec<TextEdit>,
+    },
     Parsed {
         key: String,
         seq: u64,
@@ -377,6 +393,46 @@ struct RenameCheck {
     edit: WorkspaceEdit,
     /// Its job's [`Job::live`].
     live: Arc<AtomicBool>,
+}
+
+/// A request for the closing line of the block that the line above `line` opened.
+struct ClosingJob {
+    id: RequestId,
+    text: String,
+    encoding: Encoding,
+    line: u32,
+    options: lsp_types::FormattingOptions,
+    extensions: qb64rust_base::extensions::Extensions,
+}
+
+/// The thread that works out closing lines, apart from the parse worker so that they do not wait for a whole program's
+/// parse. It has the stack size the parser's depth limits are tuned for. One job runs at a time, and of those that came
+/// meanwhile only the newest: the text of the others is out of date, and they are answered with no edits.
+fn start_closing(events: mpsc::Sender<Event>) -> mpsc::Sender<ClosingJob> {
+    let (jobs, queue) = mpsc::channel::<ClosingJob>();
+    std::thread::Builder::new()
+        .name("qb64rust-closing".into())
+        .stack_size(qb64rust_base::STACK_SIZE)
+        .spawn(move || {
+            while let Ok(mut job) = queue.recv() {
+                while let Ok(newer) = queue.try_recv() {
+                    let id = std::mem::replace(&mut job, newer).id;
+                    let _ = events.send(Event::Closing { id, edits: vec![] });
+                }
+                // A panic of the parser costs the answer and not the server.
+                let edits = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    closing::after_enter(&job.text, job.line, &job.options, job.extensions, |text| {
+                        job.encoding.encode(text)
+                    })
+                }));
+                let edits = edits.unwrap_or_default();
+                if events.send(Event::Closing { id: job.id, edits }).is_err() {
+                    return;
+                }
+            }
+        })
+        .expect("the closing line's thread starts");
+    jobs
 }
 
 /// The message of a panic caught on the worker.
@@ -574,6 +630,8 @@ struct Waiting {
 struct Server {
     conn: Connection,
     jobs: mpsc::Sender<Job>,
+    /// The thread that works out closing lines (`start_closing`).
+    closing: mpsc::Sender<ClosingJob>,
     root: PathBuf,
     default: Encoding,
     /// Open documents by key (`uri::uri_key`).
@@ -641,6 +699,7 @@ impl Server {
         Server {
             conn,
             jobs,
+            closing: mpsc::channel().0,
             root,
             default,
             docs: HashMap::new(),
@@ -697,6 +756,7 @@ impl Server {
                     self.notification(n);
                 }
                 Some(Event::Message(Message::Response(_))) => {}
+                Some(Event::Closing { id, edits }) => self.send(Response::new_ok(id, edits)),
                 Some(Event::Parsed { key, seq, result }) => self.parsed(key, seq, result),
                 Some(Event::Checked { key, seq, id, result }) => self.checked(key, seq, id, result),
                 Some(Event::Formatted { key, request, result }) => self.formatted(&key, request, result),
@@ -1469,6 +1529,14 @@ impl Server {
                 self.completion(req);
                 return;
             }
+            OnTypeFormatting::METHOD => {
+                self.on_type_formatting(req);
+                return;
+            }
+            SNIPPETS => {
+                self.send(Response::new_ok(req.id, closing::snippets()));
+                return;
+            }
             SignatureHelpRequest::METHOD => {
                 self.signature_help(req);
                 return;
@@ -2000,6 +2068,47 @@ impl Server {
             signature::signature_help(self.analyses.get(&self.program_of(&doc_key)), &before)
         });
         self.send(Response::new_ok(req.id, help));
+    }
+
+    /// `textDocument/onTypeFormatting` after Enter: the closing line of the block that the line above opened
+    /// (`closing.rs`), worked out on a thread of its own from the document's text by itself. An excluded document gets
+    /// no edits.
+    fn on_type_formatting(&mut self, req: Request) {
+        let p = match serde_json::from_value::<lsp_types::DocumentOnTypeFormattingParams>(req.params) {
+            Ok(p) => p,
+            Err(e) => {
+                self.send(Response::new_err(
+                    req.id,
+                    ErrorCode::InvalidParams as i32,
+                    e.to_string(),
+                ));
+                return;
+            }
+        };
+        let uri = &p.text_document_position.text_document.uri;
+        let doc_key = uri_key(uri);
+        let doc = self
+            .docs
+            .get(&doc_key)
+            .filter(|_| p.ch == "\n" && !self.is_excluded(uri));
+        let Some(doc) = doc else {
+            self.send(Response::new_ok(req.id, Vec::<TextEdit>::new()));
+            return;
+        };
+        // The extensions the document had at its last parse, the settings file's among them.
+        let last = self.analyses.get(&self.program_of(&doc_key));
+        let tree = last.and_then(|a| a.tree(a.file_of(&doc_key)?));
+        let job = ClosingJob {
+            id: req.id,
+            text: doc.text.clone(),
+            encoding: doc.encoding,
+            line: p.text_document_position.position.line,
+            options: p.options,
+            extensions: tree.map_or(qb64rust_base::extensions::Extensions::OFF, |t| t.extensions),
+        };
+        if let Err(mpsc::SendError(job)) = self.closing.send(job) {
+            self.send(Response::new_ok(job.id, Vec::<TextEdit>::new()));
+        }
     }
 
     /// `workspace/symbol`: the SUBs, FUNCTIONs, `TYPE`s and enums of the last parse of every program, from the files

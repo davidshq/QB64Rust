@@ -1111,6 +1111,8 @@ block, which ends the program.
   `PRINT` item with no separator, which the reference does not build; ours is judged by its `diverged\` output
   (`DIVERGENCES-QB64PE.md` D-119). `x1` to `x3`: the same in `PRINT #`, after `USING` and in a function's argument,
   which the reference does not build either. `b1`: a recursion of 4,000 levels (D-118).
+- `v102*`: files on Linux as on Windows (2026-12-23). `a1`: `PUT` to a file open with `ACCESS WRITE`, `FOR BINARY` and
+  `FOR RANDOM`, goes to the place it names (`DIVERGENCES-QB64PE.md` D-121), and `FOR APPEND` writes at the end.
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

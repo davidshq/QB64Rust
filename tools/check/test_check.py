@@ -806,7 +806,13 @@ class Merge(unittest.TestCase):
         self.assertEqual(parts[check.WRITERS], {"update-lists", "wording"})
         self.assertEqual(
             parts[check.LINUX],
-            {"linux-tier1", "linux-corpus", "linux-upstream", "linux-verification"},
+            {
+                "linux-tier1",
+                "linux-libqb-unit",
+                "linux-corpus",
+                "linux-upstream",
+                "linux-verification",
+            },
         )
         self.assertIn("clippy-linux", parts[check.WINDOWS])
 
@@ -2577,6 +2583,7 @@ class StepsAChangeCannotReach(unittest.TestCase):
             sorted(
                 [
                     "linux-tier1",
+                    "linux-libqb-unit",
                     "linux-slice",
                     "linux-corpus",
                     "linux-upstream",

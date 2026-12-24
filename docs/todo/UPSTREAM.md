@@ -137,6 +137,20 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-056; libqb's `sub__screenclick` (`libqb/internal/c/libqb.cpp`).
 - **Sent:** not yet.
 
+## `OPEN` and `RUN` on Linux and macOS lose data or an error
+
+- **Wrong:** three faults, each right on Windows. `PUT` to a file open with `ACCESS WRITE` always writes at its end.
+  `OPEN` `FOR BINARY` or `FOR RANDOM` of a file its user may only read fails with error 64 (QB64pe issue 231), and of
+  one its user may only write fails and empties it. `RUN` of a program that is not there, or may not be run, ends the program with status 0.
+  Measured with this repo's copy of the same code.
+- **Where:** `internal/c/libqb/src/gfs.cpp`, `gfs_open`, the `GFS_C` part: `std::ios::app` for access 2, and
+  `file_handle_o->open(..., std::ios::out)`, which truncates. `internal/c/libqb.cpp`, `sub_run`: the result of `system`
+  is not looked at.
+- **Fix:** open to write as `in | out`, and as `app` only for `FOR APPEND`. Create the file with `app`. For `how` 3, try
+  to read alone, then to write alone, as the Windows part does. Error 53 when `system` gives 127 or 126.
+- **Here:** `DIVERGENCES-QB64PE.md` D-121 to D-123; `gfs_open` and `gfs_open_stream` (`gfs.cpp`), `sub_run` (`libqb.cpp`).
+- **Sent:** not yet.
+
 ## Strings of more than 4 GB together crash
 
 - **Wrong:** a program crashes (exit 139) once its variable-length strings make libqb's string pool grow past

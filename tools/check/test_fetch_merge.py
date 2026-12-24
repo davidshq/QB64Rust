@@ -81,7 +81,7 @@ class Fetch(unittest.TestCase):
                 cov = win / "QB64Rust" / "target" / "coverage" / "merge"
                 cov.mkdir(parents=True)
                 (cov / "corpus.txt").write_text("coverage 2\n", encoding="utf-8")
-                lin = folder / "merge-linux" / "check"
+                lin = folder / "merge-linux"
                 lin.mkdir(parents=True)
                 (lin / "linux-corpus.json").write_text('{"result": "pass"}', encoding="utf-8")
                 return subprocess.CompletedProcess(cmd, 0, "", "")
@@ -140,6 +140,42 @@ class Fetch(unittest.TestCase):
             fetch_merge.fetch("42", self.root, self.gh(bad))
         self.assertIn("human rule 2", str(e.exception))
         self.assertEqual((self.root / "tests" / "README.md").read_bytes(), README.encode())
+
+
+class Records(unittest.TestCase):
+    """Which files of the artifacts are taken as check's step records."""
+
+    def found(self, *files: str) -> list[str]:
+        """The names records() finds when the artifacts hold `files`."""
+        with tempfile.TemporaryDirectory() as tmp:
+            for f in files:
+                path = Path(tmp) / f
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("{}", encoding="utf-8")
+            return [p.name for p in fetch_merge.records(Path(tmp))]
+
+    def test_the_file_hashes_are_no_record(self):
+        """check's cache of file hashes is left out, in both layouts."""
+        self.assertEqual(
+            self.found(
+                "merge-windows/r/target/check/cli.json",
+                "merge-windows/r/target/check/hashes.json",
+                "merge-linux/hashes.json",
+            ),
+            ["cli.json"],
+        )
+
+    def test_records_at_the_top_of_an_artifact(self):
+        """The Linux job's records, at its artifact's top, are found; logs and test results are not."""
+        self.assertEqual(
+            self.found(
+                "merge-linux/linux-corpus.json",
+                "merge-linux/logs/x.json",
+                "merge-windows/r/target/check/cli.json",
+                "merge-windows/r/target/legacy-tests/results-corpus.json",
+            ),
+            ["linux-corpus.json", "cli.json"],
+        )
 
 
 class PrivateLines(unittest.TestCase):

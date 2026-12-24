@@ -3,6 +3,7 @@
 import os
 import tempfile
 import unittest
+from concurrent.futures import Future
 from pathlib import Path
 from unittest import mock
 
@@ -127,15 +128,31 @@ class WholeTest(unittest.TestCase):
                 seen.extend(sorted(p.name for p in out.glob("*.dll")))
                 return Proc()
 
-            built = mock.Mock(returncode=0, stdout="", stderr="")
+            built = Future()
+            built.set_result(None)
             with (
                 mock.patch.dict(os.environ, {"QB64RUST_OPENGL_DIR": str(mesa)}),
-                mock.patch.object(unit_tests.subprocess, "run", return_value=built),
                 mock.patch.object(unit_tests.subprocess, "Popen", side_effect=start),
                 mock.patch("builtins.print"),
             ):
-                self.assertTrue(unit_tests.build_and_run("t", ["build"], 60, exe, out, whole=True))
+                self.assertTrue(unit_tests.run_built("t", built, exe, out, whole=True))
             self.assertEqual(seen, ["libgallium_wgl.dll", "opengl32.dll"])
+
+    def test_a_program_that_does_not_build_fails_and_is_not_run(self):
+        """A build that fails gives its output, and the program is not started."""
+        failed = mock.Mock(returncode=1, stdout="out", stderr="err")
+        with mock.patch.object(unit_tests.subprocess, "run", return_value=failed):
+            problem = unit_tests.build_program(["build"], 60)
+        self.assertEqual(problem, "does not build\nouterr")
+        built = Future()
+        built.set_result(problem)
+        with (
+            mock.patch.object(unit_tests.subprocess, "Popen") as start,
+            mock.patch("builtins.print") as said,
+        ):
+            self.assertFalse(unit_tests.run_built("t", built, Path("t"), Path("."), whole=True))
+        start.assert_not_called()
+        said.assert_called_once_with("t: does not build\nouterr")
 
     def test_the_list_and_the_folder_agree(self):
         """Every .bas in tests/libqb/whole/ is run, and every program run has its .bas."""
