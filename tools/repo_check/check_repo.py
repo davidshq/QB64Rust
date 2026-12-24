@@ -78,6 +78,34 @@ ALLOWED = [
     ("libqb/internal/c/libqb/src/graphics.cpp", rb'"c:\\qb64\\20c.txt"'),
     ("libqb/internal/c/parts/network/http/curl/lib/curlx/win32-fopen.c", rb"C:\foo\bar"),
     ("libqb/internal/c/parts/network/http/curl/lib/curlx/win32-fopen.c", rb"\\server\c$\longpath"),
+    # Windows' own fonts, at the same path on every machine.
+    ("tests/libqb/whole/*.h", rb"C:/Windows/Fonts"),
+    # Made-up profiles and folders: paths with a space or a symbol (OpenSpec change build-path-spaces).
+    ("CHANGELOG.md", rb"C:\Users\John Smith"),
+    ("CHANGELOG.md", rb"C:\Tools\QB64Rust IDE"),
+    ("crates/driver/src/build.rs", rb"C:/Users/John Smith/"),
+    ("docs/todo/STATUS.md", rb"C:\Users\Tom & Ann"),
+    ("openspec/*build-path-spaces/*", rb"C:\Users\Tom & Ann"),
+    ("openspec/*build-path-spaces/*", rb"C:\Users\Jane Doe"),
+    # The dependency cache's place, the profile left out.
+    ("openspec/*project-dependencies/*", rb"\AppData\Local\qb64rust\dependencies\checkouts"),
+    # A backslash in a string is plain text: the programs that measure it, and the documents that say so.
+    ("verification/v95_a*", rb"C:\temp\n"),
+    ("tests/verification/diverged/v95_a1_*", rb"C:\temp\n"),
+    ("docs/todo/someday/language.md", rb'"C:\temp\new"'),
+    ("openspec/*string-interpolation/*", rb"C:\games\{f$}"),
+    # Unit tests' made-up paths, and a BASIC label before an escaped line end, which reads as a drive.
+    ("crates/driver/tests/it/guide_transcripts.rs", rb"C:\scratch\qb64rust-tx-a"),
+    ("crates/driver/tests/it/guide_transcripts.rs", rb"C:\\scratch\\qb64rust-tx-a"),
+    ("crates/driver/tests/it/guide_transcripts.rs", rb"C:\\Users\\x\\Temp\\"),
+    ("crates/driver/tests/it/guide_transcripts.rs", rb"C:\\x\\p.exe"),
+    ("crates/driver/tests/it/guide_transcripts.rs", rb"see ..\\lib.bm"),
+    ("crates/driver/tests/it/editions.rs", rb"other:\nEND IF\n"),
+    ("crates/syntax/src/program.rs", rb'"C:/lib/a.bi"'),
+    # The workspace of GitHub's Windows runner (public), and a made-up profile.
+    ("tools/check/fetch_merge.py", rb"(D:\a\..."),
+    ("tools/check/test_fetch_merge.py", rb"D:\\a\\"),
+    ("tools/check/test_fetch_merge.py", rb"C:/Users/someone/x"),
 ]
 
 BINARY_SUFFIXES = (".bin", ".exe", ".png", ".ico", ".7z", ".zip", ".vsix")

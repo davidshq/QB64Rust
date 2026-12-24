@@ -429,6 +429,15 @@ STEPS: tuple[Step, ...] = (
         f"uvx ruff@{RUFF} check . && uvx ruff@{RUFF} format --check .",
         ("**/*.py", "ruff.toml", "!docs/studies/archive/**"),
     ),
+    # No local path and no stray control byte in any file git tracks or would track, before it is staged
+    # (tools/repo_check/check_repo.py). Every file is an input, so nearly every change runs it: 15 to 30 s
+    # (user, DECISIONS.md 2026-12-24).
+    Step(
+        "repo-check",
+        QUICK,
+        ("python", "tools/repo_check/check_repo.py", "--untracked"),
+        ("**",),
+    ),
     # The language reference's pages against their sources, and which forms of each page's words compile
     # (tools/reference/README.md; OpenSpec change language-reference). Not every file a page's `src:` names is an
     # input: a recording that is removed or renamed is found at the step's next run, so that a new recording does
@@ -1157,10 +1166,11 @@ STEPS += (
     ),
 )
 
-# The suites' READMEs hold count blocks that `counts` writes at each merge, and no other step reads them. As inputs
-# they changed the whole suites' fingerprints at every merge, so that none could stand at the next (2026-11-13).
-# verification/README.md describes the families, and only `reference` reads it; a new family's line there re-ran
-# every step that reads verification/ (2026-11-14).
+# The suites' READMEs hold count blocks that `counts` writes at each merge, and no other step but `repo-check`
+# reads them. As inputs they changed the whole suites' fingerprints at every merge, so that none could
+# stand at the next (2026-11-13).
+# verification/README.md describes the families, and only `reference` and `repo-check` read it; a new family's line
+# there re-ran every step that reads verification/ (2026-11-14).
 # Last in each step's globs: a `!glob` takes back only what the globs before it took.
 COUNT_BLOCKS = "!tests/*/README.md"
 FAMILY_NOTES = "!verification/README.md"
@@ -1171,7 +1181,7 @@ STEPS = tuple(
         + tuple(
             g
             for g, reader in ((COUNT_BLOCKS, "counts"), (FAMILY_NOTES, "reference"))
-            if s.name != reader
+            if s.name not in (reader, "repo-check")
         ),
     )
     for s in STEPS

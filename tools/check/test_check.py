@@ -467,11 +467,11 @@ class Cost(unittest.TestCase):
         """Remove what setUp made."""
         self.repo.close()
 
-    def test_documents_only_plan_nothing(self):
-        """Documents only plan nothing."""
+    def test_documents_only_plan_the_repo_check(self):
+        """Documents only plan the check for local paths, which reads every file, and nothing else."""
         self.repo.write("docs/STATUS.md", "changed\n")
         self.repo.write("docs/NEW.md", "new\n")
-        self.assertEqual(self.repo.planned(), {})
+        self.assertEqual(self.repo.planned(), {"repo-check": None})
 
     def test_recordings_plan_their_programs_and_the_list_check(self):
         """Recordings plan their programs and the list check."""
@@ -479,7 +479,10 @@ class Cost(unittest.TestCase):
         self.repo.write("verification/v2.out.txt", " 2\n")
         self.repo.write("tests/verification/pass.list", "v1\nv2\nv3\n")
         self.repo.write("tests/verification/known.list", "v9\tD-001\nv3\tD-002\n")
-        self.assertEqual(self.repo.planned(), {"lists": None, "verification": ["v2", "v3"]})
+        self.assertEqual(
+            self.repo.planned(),
+            {"repo-check": None, "lists": None, "verification": ["v2", "v3"]},
+        )
 
     def test_a_crate_change_plans_the_quick_layer(self):
         """A crate change plans the quick layer."""
@@ -495,6 +498,7 @@ class Cost(unittest.TestCase):
                 "lists",
                 "doc",
                 "slice",
+                "repo-check",
                 "reference",
                 # The reference cites lines of crates/.
                 "citations",
@@ -509,7 +513,10 @@ class Cost(unittest.TestCase):
     def test_a_reference_page_plans_only_the_reference_checks(self):
         """A reference page plans only the reference check and the check of its citations."""
         self.repo.write("docs/reference/entries/left-str.md", "# LEFT$\n")
-        self.assertEqual(self.repo.planned(), {"reference": None, "citations": None})
+        self.assertEqual(
+            self.repo.planned(),
+            {"repo-check": None, "reference": None, "citations": None},
+        )
 
     def test_a_change_of_a_crates_tests_plans_no_build_no_lists_and_no_programs(self):
         """A change of a crates tests plans no build no lists and no programs."""
@@ -518,7 +525,7 @@ class Cost(unittest.TestCase):
         # `citations` too, since the reference cites lines of crates' tests; it takes a few seconds.
         self.assertEqual(
             set(self.repo.planned()),
-            {"fmt", "clippy", "clippy-linux", "nextest", "doc", "citations"},
+            {"fmt", "clippy", "clippy-linux", "nextest", "doc", "repo-check", "citations"},
         )
 
     def test_a_change_to_the_grammar_plans_nextest(self):
@@ -538,7 +545,16 @@ class Cost(unittest.TestCase):
         self.repo.write("crates/driver/tests/it/inputs.rs", "#[test]\nfn t() {}\n")
         self.assertEqual(
             set(self.repo.planned()),
-            {"fmt", "clippy", "clippy-linux", "nextest", "lists", "doc", "citations"},
+            {
+                "fmt",
+                "clippy",
+                "clippy-linux",
+                "nextest",
+                "lists",
+                "doc",
+                "repo-check",
+                "citations",
+            },
         )
 
     def test_a_libqb_change_with_builtins_plans_their_programs(self):
@@ -552,6 +568,7 @@ class Cost(unittest.TestCase):
                 "libqb-unit": None,
                 "libqb-flags-out": None,
                 "libqb-uninitialized": None,
+                "repo-check": None,
                 "citations": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],
@@ -626,12 +643,14 @@ class Cost(unittest.TestCase):
     def test_the_tools_plan_their_tests_alone(self):
         """The tools plan their tests alone."""
         self.repo.write("tools/check/check.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools-check": None, "ruff": None})
+        self.assertEqual(
+            self.repo.planned(), {"tools-check": None, "ruff": None, "repo-check": None}
+        )
 
     def test_another_tool_does_not_plan_checks_own_tests(self):
         """Another tool does not plan checks own tests."""
         self.repo.write("tools/diagnostics/old_wording.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools": None, "ruff": None})
+        self.assertEqual(self.repo.planned(), {"tools": None, "ruff": None, "repo-check": None})
 
     def test_a_python_file_outside_tools_plans_ruff(self):
         """A python file outside tools plans ruff."""
@@ -648,7 +667,10 @@ class Cost(unittest.TestCase):
     def test_the_runner_of_the_tools_tests_plans_both(self):
         """The runner of the tools tests plans both."""
         self.repo.write("tools/check/tool_tests.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools": None, "tools-check": None, "ruff": None})
+        self.assertEqual(
+            self.repo.planned(),
+            {"tools": None, "tools-check": None, "ruff": None, "repo-check": None},
+        )
 
 
 class Full(unittest.TestCase):
@@ -938,13 +960,13 @@ class Merge(unittest.TestCase):
             "tests/corpus/README.md",
             "<!-- counts:corpus-results -->\nnew\n<!-- /counts:corpus-results -->\n",
         )
-        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"counts"})
+        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"counts", "repo-check"})
 
     def test_the_families_notes_are_an_input_of_reference_alone(self):
         """The families notes are an input of reference alone."""
         self.repo.pass_merge()
         self.repo.write("verification/README.md", "- `v99*`: a new family.\n")
-        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"reference"})
+        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"reference", "repo-check"})
 
     def test_a_merge_again_after_a_known_list_fix_re_judges(self):
         """A merge again after a known list fix re judges."""
@@ -1235,10 +1257,11 @@ class Execute(unittest.TestCase):
             repo.write("tools/check/notes.txt", "changed\n")
             plan = check.make_plan(repo.root, QUICK)
             name = plan.run[0].step.name
-            self.assertEqual(name, "tools-check")
-            plan.run[0].step = steps.Step(
-                name, QUICK, (sys.executable, "-c", "pass"), plan.run[0].step.inputs
-            )
+            self.assertEqual([p.step.name for p in plan.run], ["tools-check", "repo-check"])
+            for p in plan.run:
+                p.step = steps.Step(
+                    p.step.name, QUICK, (sys.executable, "-c", "pass"), p.step.inputs
+                )
             self.assertEqual(check.execute(repo.root, plan, False, "quick"), 0)
             self.assertEqual(
                 check.main(["quick"], root=repo.root), 0
@@ -1246,7 +1269,7 @@ class Execute(unittest.TestCase):
             first, second = check.read_history(repo.root)
             self.assertEqual(
                 (first["what"], list(first["ran"]), first["ran"][name][0]),
-                ("quick", [name], "pass"),
+                ("quick", [name, "repo-check"], "pass"),
             )
             self.assertIn("fmt", first["standing"])
             self.assertEqual(second["ran"], {})

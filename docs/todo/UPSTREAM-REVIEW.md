@@ -15,12 +15,13 @@ added to the list below.
 
 ## Wanted, not yet taken
 
-Each row's details are in its `SOMEDAY.md` row. When a commit is taken, its row here is removed; its record is
-the `DIVERGENCES-QB64PE.md` row and the commit.
+Each row's details are in its `SOMEDAY.md` row. When a commit is taken or turned down, its row moves
+to "Wanted commits taken or turned down" in `docs\archived\UPSTREAM-REVIEW-completed.md`, with its
+`DIVERGENCES-QB64PE.md` row or the reason.
 
 | Commit | What it does | `SOMEDAY.md` row | Reviewed |
 |---|---|---|---|
-| `50c371e13` | Thread safety in the audio engine, libxmp-lite and QOA updated (pull request 800; its `_FULLSCREEN` fix is taken, D-120) | D-062's row (one line of the audio part taken) | 2026-11-13 |
+| `50c371e13`, the rest of its audio part | Thread safety in the audio engine, libxmp-lite and QOA updated (pull request 800) | D-062's row | 2026-11-13 |
 | `acf8ade9c`, `1ad362bd0`, `c57ea8e0b`, `75915083e`, `7e4f0439a`, `021c0fdb8`, `65aaf24fb` | Window sizing and scaling by the display scale, `_SCALEDWIDTH` and `_SCALEDHEIGHT` as the framebuffer's size, fractional `_MOUSEMOVE` (pull request 786) | The display-scale row | 2026-11-13 |
 | `8288757ca`, `56171415c` | `_SEAMLESS` in `CIRCLE` and `LINE` | "Deferred QB64pe features" | 2026-11-13 |
 | `04993e54e` | `_FILELEN`, `_GETATTR`, `_FILEDATETIME$` | "Deferred QB64pe features" | 2026-11-13 |
@@ -29,7 +30,7 @@ the `DIVERGENCES-QB64PE.md` row and the commit.
 | `429cc0577`, `b3088a135`, `c6d9c5f8a` | `DECLARE SUB` and `DECLARE FUNCTION` lines checked against the procedure, and `AS ANY` only for a BASIC procedure (pull request 825) | "Deferred QB64pe features", the row of checked `DECLARE` lines | 2026-12-06 |
 | `bad634063` | FreeType 2.15.0, PSF fonts, `_UPRINTSTRING` with a built-in font maps Unicode to code page 437, the console's last mouse move (pull request 826) | "Deferred QB64pe features", the row of FreeType 2.15.0 and PSF fonts | 2026-12-06 |
 | `c20d3fdb9` | Restores DPI scaling and resizing on Windows and X11 after pull request 786 (pull request 785) | The display-scale row, taken with pull request 786 | 2026-12-09 |
-| `a7efd97cb`, `700e7bdcd`, `862e04139`, `40b19023e`, `9ab57744e`, `b1c2e5b1f`, `327808ff4`, `2891bd363`, `0bc756e68`, `cd558e732`, `c136af21e` | New versions of miniaudio, stb_vorbis, stb_image, nanosvg, miniz, clip, Opal and WebP (pull request 833; its curl is taken) | "Deferred QB64pe features", the row of the library updates | 2026-12-13 |
+| `a7efd97cb`, `700e7bdcd`, `862e04139`, `40b19023e`, `9ab57744e`, `b1c2e5b1f`, `327808ff4`, `2891bd363`, `0bc756e68`, `cd558e732`, `c136af21e` | New versions of miniaudio, stb_vorbis, stb_image, nanosvg, miniz, clip, Opal and WebP (pull request 833) | "Deferred QB64pe features", the row of the library updates | 2026-12-13 |
 | `92c4b2271`, `84b0d2a1e`, `e3c782503`, `051b7be8d`, `59b991589` | More display-scale fixes: mixed-DPI window sizes, sharp bilinear scaling, `_DESKTOPWIDTH` and `_DESKTOPHEIGHT` (pull requests 834, 837, 839) | The display-scale row, taken with pull request 786 | 2026-12-13 |
 | `e4a1f9f0c`, `4c40156b8` | Resizing a `$RESIZE:ON` window by hand on Linux/X11: the frame is resized when the mouse button is released, not during the drag (pull request 841) | The display-scale row, taken with pull request 786 | 2026-12-16 |
 | `553653ad3`, `8938fc860`, `8c14a4972`, `11c113c61` | A window larger than the desktop and DPI changes on Windows; `_SCREENMOVE _MIDDLE` right after `SCREEN` centers the new size (pull requests 842, 845) | The display-scale row, taken with pull request 786 | 2026-12-20 |

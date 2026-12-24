@@ -48,11 +48,12 @@ At each merge into `main` (user, 2026-11-12):
    diff or the tests of each commit that touches the language or libqb, not only its title.
 3. Give each commit one result, as `docs\todo\UPSTREAM-REVIEW.md` defines them: same here, wanted (a
    `SOMEDAY.md` row that names the commit), or not relevant.
-4. Write the review as a new section at the top of `docs\archived\UPSTREAM-REVIEW-completed.md`, in the
-   form of the sections below it. Add the wanted commits to the table of `UPSTREAM-REVIEW.md`.
+4. Write the review as a new section above the older reviews in
+   `docs\archived\UPSTREAM-REVIEW-completed.md`, in the form of the sections below it. Add the wanted commits to the table of `UPSTREAM-REVIEW.md`.
 5. Update the commit named in `STATUS.md`.
 
-When a wanted commit is taken later, its row leaves that table (user, 2026-11-29).
+When a wanted commit is taken or turned down later, its row leaves that table (user, 2026-11-29) for the
+archive's table "Wanted commits taken or turned down".
 
 ## 3. The paperwork of the merge
 

@@ -95,6 +95,8 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
    - **Never wait for `just quick` before the next edit: stop it** (user, 2026-12-22).
      - When more work comes that edits files the run reads, stop the run, make the edits, and start
        `just quick` once at the end, before handing over. When the edits touch none of those files, let it run.
+       The step `repo-check` reads every file and does not count here: the next `just quick` runs it again
+       after any edit.
      - Stop a `just quick` this conversation started without asking. Check its process id and start time first
        (`check status` names the process), then end it with its children: `taskkill /PID <id> /T /F`.
        When the run is another session's, ask first, as the rule above on heavy work says.
