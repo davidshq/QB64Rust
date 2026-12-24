@@ -1114,6 +1114,9 @@ block, which ends the program.
   which the reference does not build either. `b1`: a recursion of 4,000 levels (D-118).
 - `v102*`: files on Linux as on Windows (2026-12-23). `a1`: `PUT` to a file open with `ACCESS WRITE`, `FOR BINARY` and
   `FOR RANDOM`, goes to the place it names (`DIVERGENCES-QB64PE.md` D-121), and `FOR APPEND` writes at the end.
+- `v103*`: conventional memory with strings and numbers in it (2026-12-23). `a1`: loops that free strings there and
+  then need room for numbers, values passed, a fixed-length string and the copy a SUB makes of one. QB64pe's program
+  ends in "Out of memory" in the first loop, though nearly all of the 64 KB is free (D-125)
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

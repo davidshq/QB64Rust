@@ -274,9 +274,8 @@ argument of every call SHALL be in conventional memory: a variable or array of t
 array parameter passed on carries the need to its own callers, and a numeric expression gets a slot of its call
 site, placed among the variables of its body in source order. This includes a plain variable and a scalar
 parameter passed on, which the old compiler fails on (`DIVERGENCES-QB64PE.md` D-124;
-`verification\v61_px1`-`px7`). A fixed-length string variable passed there SHALL be a compile error. `VARPTR` and
-`VARSEG` of a scalar parameter, and
-`VARSEG` of a place in a `TYPE` parameter, SHALL be those of where its argument lies; `VARPTR` of a place in a
+`verification\v61_px1`-`px8`). `VARPTR` and `VARSEG` of a scalar parameter, and `VARSEG` of a place in a `TYPE`
+parameter, SHALL be those of where its argument lies; `VARPTR` of a place in a
 `TYPE` parameter, and `VARPTR$` of a parameter, SHALL be its offset from libqb's `dblock` cut to 16 bits, as the
 old compiler's, wherever the argument lies (`verification\v61_p9`, `v61_p10`).
 
@@ -320,13 +319,21 @@ old compiler's, wherever the argument lies (`verification\v61_p9`, `v61_p10`).
 - **THEN** the caller's variable holds 7 after the call
 
 #### Scenario: A string variable argument
-- **WHEN** a SUB `u (s$)` pokes 88 at `SADD(s$)` under `DEF SEG = VARSEG(s$)`, and is called with a string
-  variable that holds `abc`
+- **WHEN** a SUB `u (s$)` pokes 88 at `SADD(s$)` under `DEF SEG = VARSEG(s$)`, and is called with a string or a
+  `STRING * 3` variable that holds `abc`
 - **THEN** the variable holds `Xbc` after the call
 
-#### Scenario: A fixed-length string variable argument
-- **WHEN** a program passes a `STRING * 3` variable to `u` above
-- **THEN** it is a compile error that is not "not supported yet", as with the old compiler (`verification\v61_px8`)
+### Requirement: Room in conventional memory
+Where a variable, a value's slot or a string's descriptor finds no room below the strings in conventional memory, the
+strings SHALL be packed over the bytes of freed ones first, and "Out of memory" SHALL end the program only when there
+is still no room. The strings SHALL NOT be packed earlier than the old compiler's program packs them
+(`DIVERGENCES-QB64PE.md` D-125).
+
+#### Scenario: Numbers after freed strings
+- **WHEN** a loop of 20,000 rounds calls a SUB that takes `SADD` of a local string of 5 characters, then a SUB that
+  takes `VARPTR` of three local `DOUBLE`s
+- **THEN** the loop ends, and a string of the main module in conventional memory keeps its text
+  (`verification\v103_a1_cmem_packing`)
 
 ### Requirement: CALL ABSOLUTE
 `CALL ABSOLUTE([argument, …] offset)` SHALL run the machine code at the offset in the current `DEF SEG` segment

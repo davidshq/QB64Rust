@@ -1130,10 +1130,8 @@ impl Checker<'_> {
     /// moves its variable, an array passed moves the array, and a parameter so moved carries the need to its own
     /// callers (design D2 of `qbasic-testcases`; measured, `verification\v61_p1`–`p6`). A plain scalar variable
     /// passed there, a parameter among them, is the old compiler's internal error (`v61_px1`–`px8`); here it moves
-    /// too (`DIVERGENCES-QB64PE.md` D-124). A fixed-length string variable is an error here as well: the procedure's
-    /// copy of it takes conventional memory on every call, and some thousand calls end in "Out of memory". A
-    /// `STRING` variable can end so too, beside numbers there (`TODO.md`, "Out of memory"). A value gets a slot of
-    /// its call site when the emitter writes it ([`Arg::Temp`]).
+    /// too (`DIVERGENCES-QB64PE.md` D-124). A value gets a slot of its call site when the emitter writes it
+    /// ([`Arg::Temp`]).
     pub(super) fn conventional_args(&mut self) {
         let calls = std::mem::take(&mut self.call_args);
         let mut reported = vec![false; calls.len()];
@@ -1143,19 +1141,13 @@ impl Checker<'_> {
                 if !self.prog.var(c.param).conventional || reported[i] {
                     continue;
                 }
-                let root = self.prog.var(c.root);
-                let (ty, fixed) = (root.ty, !root.is_array() && matches!(root.ty, Ty::FixedStr(_)));
-                if !fixed && root.conventional {
+                let ty = self.prog.var(c.root).ty;
+                if self.prog.var(c.root).conventional {
                     continue;
                 }
                 // Each call is a statement of its own here: one error each.
                 self.stmt.stmt_error = false;
-                if fixed {
-                    reported[i] = true;
-                    let msg = "a fixed-length string variable cannot be passed to a parameter whose address is taken \
-                               (`VARPTR`, `VARSEG`, `SADD`): pass a `STRING` variable";
-                    let _ = self.error(c.span, msg);
-                } else if crate::owns_desc(&self.prog.types, ty) || self.prog.is_mem(ty) {
+                if crate::owns_desc(&self.prog.types, ty) || self.prog.is_mem(ty) {
                     reported[i] = true;
                     let msg = "a `TYPE` with a dynamic member array or a `_MEM`, passed to a parameter in conventional \
                                memory";

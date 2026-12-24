@@ -10,6 +10,8 @@ static 0, then 8: 0
 static 0, then 8: 8 
 in a FUNCTION 7: 7 
 string Xbc: Xbc
+fixed Xbc: Xbc
+length 3 in the descriptor: 3 
 length 3 in the descriptor: 3 
 ABSOLUTE 1234: 1234 
 untouched 5: 5 

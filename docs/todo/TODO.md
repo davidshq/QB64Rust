@@ -22,18 +22,14 @@ How an item is built and removed:
   `run_legacy_tests.py` already runs its test case. Then check the converted programs and add the passes to
   `pass.list`.
 
-- **Stop "Out of memory" in programs with strings and numbers in conventional memory** (user, 2026-12-23). A loop
-  of 40,000 rounds that calls a SUB with `SADD` of a local string, then a SUB with `VARPTR` of three local `DOUBLE`s,
-  ends in "Out of memory" with strings of 5, 9 or 40 characters, not of 1 or 300. QB64pe 4.7.0 does the same. So
-  does a loop that passes a `STRING * 9` variable whose `VARPTR` is taken to any SUB, 60,000 times. Cause: a freed
-  string's bytes come back only when `qbs_concat_cmem` packs the strings, and only another string's allocation
-  calls it. A number, a fixed-length string or a string's descriptor only compares `cmem_sp` with `qbs_cmem_sp` and
-  raises the error (`alloc_dblock` and `cmem_slot` in `crates\codegen-cpp\src\cmem.rs`; `qbs_create_cmem` and
-  `qbs_new_fixed_cmem` in `libqb\internal\c\libqb\src\qbs_cmem.cpp`). Pack the strings there first, and raise the
-  error only if that is not enough. Pack nowhere else, so that the addresses `SADD` gives in programs that work stay
-  as they are. Then accept a fixed-length string variable passed to a parameter whose address is taken: take its
-  error out of `conventional_args` (`crates\sema\src\check\proc.rs`), and `verification\v61_px8` gets a `diverged\`
-  output (D-124). It needs a D row of its own and an entry in `UPSTREAM.md`.
+- **End in "Out of memory", not a crash, when a variable is larger than the room left in conventional memory**
+  (user, 2026-12-23). A SUB with a local `STRING * 3500` whose `VARPTR` is taken, and that calls itself 20 levels
+  deep, crashes (exit 139). QB64pe 4.7.0 crashes too. Cause, read in the code: the room is taken first,
+  `cmem_sp-=3500`, and compared after. `cmem_sp` is unsigned, so below 0 it becomes a very large number, the check
+  passes, and the variable is written outside the 64 KB. Check that there is room before taking it, in `alloc_dblock`
+  and `cmem_slot` (`crates\codegen-cpp\src\cmem.rs`) and for the descriptors in
+  `libqb\internal\c\libqb\src\qbs_cmem.cpp`. No address may change in a program that runs. More variables lie there
+  since D-124. It needs a D row and an entry in `UPSTREAM.md`.
 
 - **A line `$EDITION:NEXT`, so that a single file can be a program of the edition `next`** (user, 2026-12-23).
   Today only `edition` in `qb64rust.toml` and `--edition next` choose it. A settings file covers every program in

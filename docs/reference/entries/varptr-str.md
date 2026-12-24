@@ -42,7 +42,7 @@ program. QB64Rust makes its strings, empty, and keeps QB64pe's place and member 
 (`DIVERGENCES-QB64PE.md` D-037).
 <!-- src: D-037 -->
 
-A number or string variable passed to a parameter whose address is taken stops QB64pe with "UNEXPECTED INTERNAL
+A plain variable passed to a parameter whose address is taken stops QB64pe with "UNEXPECTED INTERNAL
 COMPILER ERROR!". QB64Rust compiles it, and what the procedure writes through the address reaches the caller's
 variable (`DIVERGENCES-QB64PE.md` D-124).
 <!-- src: D-124 -->

@@ -33,6 +33,7 @@ struct qbs {
 qbs *qbs_new(int32_t, uint8_t);
 qbs *qbs_new_txt(const char *);
 qbs *qbs_new_cmem(int32_t size, uint8_t tmp);
+void qbs_pack_cmem();
 qbs *qbs_new_txt_len(const char *txt, int32_t len);
 qbs *qbs_new_fixed(uint8_t *offset, uint32_t size, uint8_t tmp);
 qbs *qbs_add(qbs *, qbs *);

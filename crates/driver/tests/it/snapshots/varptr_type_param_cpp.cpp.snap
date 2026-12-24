@@ -36,7 +36,7 @@ memset((void*)__UDT_R,0,14);
 ==> maindata.txt <==
 if(__UDT_R==NULL){
 cmem_sp-=14;
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 __UDT_R=(void*)(dblock+cmem_sp);
 memset(__UDT_R,0,14);
 }

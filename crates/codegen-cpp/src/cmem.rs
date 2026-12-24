@@ -10,6 +10,10 @@ use crate::Emitter;
 use crate::names::c_type;
 use qb64rust_ir::{AddressWord, ArrayRef, Place, Storage, Ty, Var, numeric_types};
 
+/// After space is taken from the top of `dblock`: where it meets the strings, they are packed over the bytes of freed
+/// ones, and only then is there no memory. The old compiler raises the error at once (`DIVERGENCES-QB64PE.md` D-125).
+const CHECK_ROOM: &str = "if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}";
+
 /// What a place whose address the program takes by name is: never a place in a shared record.
 pub(crate) const IN_VARIABLE: &str = "a place of a variable, not of a shared record (`check::mem`)";
 
@@ -36,7 +40,7 @@ impl Emitter<'_> {
     /// The allocation of a scalar from `dblock`, the old compiler's text for each kind (`qb64pe.bas` 17790, 18008,
     /// 18109, 18215–18733; read from its C++ of `verification\v56_a1`, `a3`, `a4`).
     pub(crate) fn alloc_dblock(&self, v: &Var, n: &str) -> String {
-        let check = "if (cmem_sp<qbs_cmem_sp) error(257);";
+        let check = CHECK_ROOM;
         match v.ty {
             Ty::Str => format!("if (!{n}){n}=qbs_new_cmem(0,0);\n"),
             Ty::FixedStr(k) => format!(
@@ -84,7 +88,7 @@ impl Emitter<'_> {
             made,
             format!(
                 "{static_}{c} *{n}=NULL;\nif({n}==NULL){{\ncmem_sp-={size};\n{n}=({c}*)(dblock+cmem_sp);\n\
-                 if (cmem_sp<qbs_cmem_sp) error(257);\n}}\n"
+                 {CHECK_ROOM}\n}}\n"
             ),
         ));
         n

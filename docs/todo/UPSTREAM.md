@@ -37,6 +37,20 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-124 (`crates\sema\src\check\proc.rs`, `conventional_args`).
 - **Sent:** not yet.
 
+## Freed strings in conventional memory end a program in "Out of memory"
+
+- **Wrong:** a loop that calls a SUB with `SADD` of a local string of 5 characters, then a SUB with `VARPTR` of three
+  local `DOUBLE`s, ends in "Out of memory" within 40,000 rounds, with nearly all of the 64 KB free. Other lengths
+  run (1 and 300). Passing a `STRING * 9` variable whose `VARPTR` is taken to any SUB does the same. Measured in
+  this repo: `verification\v103_a1_cmem_packing`.
+- **Where:** `qbs_cmem_sp` counts the bytes of freed strings until `qbs_concat_cmem` packs the strings, and only a
+  string's text calls it. The variables' code only compares `cmem_sp` with `qbs_cmem_sp` and raises error 257
+  (`source/qb64pe.bas`, `dim2`), and the descriptors' raises 514 and 515 (`qbs_create_cmem`, `qbs_new_fixed_cmem` in
+  `internal/c/libqb/src/qbs_cmem.cpp`).
+- **Fix:** pack the strings in those places first, and raise the error only when there is still no room.
+- **Here:** `DIVERGENCES-QB64PE.md` D-125.
+- **Sent:** not yet.
+
 ## `-y` writes a number in `_ARRAYCOPY` subscripts as its internal element
 
 - **Wrong:** formatting `_ARRAYCOPY g(1.5 TO 3.5) TO gd(0.5)` with `-y` (or the IDE's auto-format) writes

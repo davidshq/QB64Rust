@@ -6,9 +6,10 @@ are released together under one version number.
 
 ## Unreleased
 
-- **A number or string variable may be passed to a parameter that `VARPTR`, `VARSEG` or `SADD` names**, as old
-  QuickBASIC mouse routines need. What the SUB writes through the address reaches the variable. It was a compile
-  error, as in QB64pe. A fixed-length string variable still is one.
+- **A variable may be passed to a parameter that `VARPTR`, `VARSEG` or `SADD` names**, as old QuickBASIC mouse
+  routines need. What the SUB writes through the address reaches the variable. It was a compile error, as in QB64pe.
+- **A program that uses `VARPTR` or `SADD` no longer runs out of memory that is free.** Strings freed in
+  conventional memory were not always given back, so a long loop could end in "Out of memory", as in QB64pe.
 
 ## 0.10.0
 

@@ -68,7 +68,7 @@ __ARRAY_STRING_DS[0]=(ptrszint)&nothingstring;
 if(__INTEGER_I==NULL){
 cmem_sp-=2;
 __INTEGER_I=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 *__INTEGER_I=0;
 }
 if(__LONG_N==NULL){
@@ -77,20 +77,20 @@ __LONG_N=(int32*)mem_static_malloc(4);
 }
 if(__BIT1_BT==NULL){
 cmem_sp-=4;
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 __BIT1_BT=(int32*)(dblock+cmem_sp);
 *__BIT1_BT=0;
 }
 if (!__STRING_S)__STRING_S=qbs_new_cmem(0,0);
 if(__STRING4_FX==NULL){
 cmem_sp-=4;
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 __STRING4_FX=qbs_new_fixed((uint8*)(dblock+cmem_sp),4,0);
 memset(__STRING4_FX->chr,0,4);
 }
 if(__UDT_R==NULL){
 cmem_sp-=5;
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 __UDT_R=(void*)(dblock+cmem_sp);
 memset(__UDT_R,0,5);
 }
