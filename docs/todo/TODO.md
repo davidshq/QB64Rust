@@ -22,15 +22,6 @@ How an item is built and removed:
   `run_legacy_tests.py` already runs its test case. Then check the converted programs and add the passes to
   `pass.list`.
 
-- **End in "Out of memory", not a crash, when a variable is larger than the room left in conventional memory**
-  (user, 2026-12-23). A SUB with a local `STRING * 3500` whose `VARPTR` is taken, and that calls itself 20 levels
-  deep, crashes (exit 139). QB64pe 4.7.0 crashes too. Cause, read in the code: the room is taken first,
-  `cmem_sp-=3500`, and compared after. `cmem_sp` is unsigned, so below 0 it becomes a very large number, the check
-  passes, and the variable is written outside the 64 KB. Check that there is room before taking it, in `alloc_dblock`
-  and `cmem_slot` (`crates\codegen-cpp\src\cmem.rs`) and for the descriptors in
-  `libqb\internal\c\libqb\src\qbs_cmem.cpp`. No address may change in a program that runs. More variables lie there
-  since D-124. It needs a D row and an entry in `UPSTREAM.md`.
-
 - **A line `$EDITION:NEXT`, so that a single file can be a program of the edition `next`** (user, 2026-12-23).
   Today only `edition` in `qb64rust.toml` and `--edition next` choose it. A settings file covers every program in
   its folder, so the IDE cannot write one beside a new program that is saved among old ones. With the line, a new

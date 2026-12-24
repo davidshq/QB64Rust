@@ -51,6 +51,18 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-125.
 - **Sent:** not yet.
 
+## A variable larger than the room left in conventional memory crashes
+
+- **Wrong:** a SUB with a local `STRING * 3500` whose `VARPTR` is taken, and that calls itself 20 levels deep, crashes
+  (exit 139) in place of "Out of memory". So does a single `STRING * 70000`. Measured in this repo:
+  `verification\v104_a1_cmem_large_string`, `v104_a2_cmem_large_type`, `v104_a3_cmem_over_64k`.
+- **Where:** the code `dim2` writes for a fixed-length string and a `TYPE` value (`source/qb64pe.bas`):
+  `cmem_sp-=3500;` and then `if (cmem_sp<qbs_cmem_sp) error(257);`. `cmem_sp` is a `uint32`, so below 0 it is a
+  large number and the test passes.
+- **Fix:** write `if (cmem_sp<3500) error(257);` before the subtraction.
+- **Here:** `DIVERGENCES-QB64PE.md` D-126.
+- **Sent:** not yet.
+
 ## `-y` writes a number in `_ARRAYCOPY` subscripts as its internal element
 
 - **Wrong:** formatting `_ARRAYCOPY g(1.5 TO 3.5) TO gd(0.5)` with `-y` (or the IDE's auto-format) writes

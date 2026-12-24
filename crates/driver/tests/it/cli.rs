@@ -5399,6 +5399,17 @@ fn type_with_string_in_conventional_memory_has_its_strings() {
     assert_eq!(lines[2..], ["abc 3 "], "{out}");
 }
 
+/// A variable larger than all the room left in conventional memory ends the program with "Out of memory"
+/// (`DIVERGENCES-QB64PE.md` D-126: the old compiler's program crashes, `verification\v104_a3_cmem_over_64k`).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn variable_larger_than_conventional_memory() {
+    let d = scratch("cmem-too-large");
+    let program = "$CONSOLE:ONLY\nDIM f AS STRING * 70000\nPRINT VARPTR(f)\nPRINT \"not reached\"\nSYSTEM\n";
+    // "Out of memory" goes to stderr, and the program stops there.
+    assert_eq!(build_and_run_tracing(&d, program, "D-126\nD-012\n"), "");
+}
+
 /// A label and a `CONST` on one line (`DIVERGENCES-QB64PE.md` D-008: the old compiler fails to compile it).
 #[test]
 #[ignore = "needs the QB64pe reference clone"]

@@ -5,10 +5,10 @@ expression: snap
 ==> global.txt <==
 static void qbr_diverged(int32 qbr_n){
 static int32 qbr_on=-1;
-static uint8 qbr_seen[100];
+static uint8 qbr_seen[1000];
 static const char *qbr_path=NULL;
 if (qbr_on<0){qbr_path=getenv("QB64RUST_DIVERGENCES");qbr_on=qbr_path&&*qbr_path;}
-if (!qbr_on||qbr_n<0||qbr_n>=100||qbr_seen[qbr_n]) return;
+if (!qbr_on||qbr_n<0||qbr_n>=1000||qbr_seen[qbr_n]) return;
 qbr_seen[qbr_n]=1;
 FILE *qbr_f=fopen(qbr_path,"ab");
 if (qbr_f){fprintf(qbr_f,"D-%03d\n",(int)qbr_n);fclose(qbr_f);}
@@ -83,12 +83,14 @@ __BIT1_BT=(int32*)(dblock+cmem_sp);
 }
 if (!__STRING_S)__STRING_S=qbs_new_cmem(0,0);
 if(__STRING4_FX==NULL){
+if (cmem_sp<4u){qbr_diverged(126);error(257);}
 cmem_sp-=4;
 if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 __STRING4_FX=qbs_new_fixed((uint8*)(dblock+cmem_sp),4,0);
 memset(__STRING4_FX->chr,0,4);
 }
 if(__UDT_R==NULL){
+if (cmem_sp<5u){qbr_diverged(126);error(257);}
 cmem_sp-=5;
 if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 __UDT_R=(void*)(dblock+cmem_sp);

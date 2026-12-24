@@ -327,13 +327,18 @@ old compiler's, wherever the argument lies (`verification\v61_p9`, `v61_p10`).
 Where a variable, a value's slot or a string's descriptor finds no room below the strings in conventional memory, the
 strings SHALL be packed over the bytes of freed ones first, and "Out of memory" SHALL end the program only when there
 is still no room. The strings SHALL NOT be packed earlier than the old compiler's program packs them
-(`DIVERGENCES-QB64PE.md` D-125).
+(`DIVERGENCES-QB64PE.md` D-125). A variable larger than all the room left SHALL end the program in "Out of memory" too,
+where the old compiler's program crashes (D-126).
 
 #### Scenario: Numbers after freed strings
 - **WHEN** a loop of 20,000 rounds calls a SUB that takes `SADD` of a local string of 5 characters, then a SUB that
   takes `VARPTR` of three local `DOUBLE`s
 - **THEN** the loop ends, and a string of the main module in conventional memory keeps its text
   (`verification\v103_a1_cmem_packing`)
+
+#### Scenario: A variable larger than the room left
+- **WHEN** a SUB takes `VARPTR` of a local `STRING * 3500` and calls itself 25 levels deep
+- **THEN** the program ends in "Out of memory" (`verification\v104_a1_cmem_large_string`)
 
 ### Requirement: CALL ABSOLUTE
 `CALL ABSOLUTE([argument, …] offset)` SHALL run the machine code at the offset in the current `DEF SEG` segment

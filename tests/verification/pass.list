@@ -4717,3 +4717,6 @@ v101_x2_print_using_not
 v101_x3_not_in_argument
 v102_a1_access_write
 v103_a1_cmem_packing
+v104_a1_cmem_large_string
+v104_a2_cmem_large_type
+v104_a3_cmem_over_64k
