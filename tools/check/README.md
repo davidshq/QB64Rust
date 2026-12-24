@@ -175,6 +175,10 @@ restore per run, however many VM steps.
   `libqb-coverage-rerun` runs only the programs named in `tests\libqb\coverage-rerun.list` (`<suite> <program>`
   per line), with no summary; the list is empty in the repository. The VM's copy of the tree has no `.git`, so
   every VM job names the host's commit in `QB64RUST_TREE_COMMIT`, which the summary shows.
+- `self-build-ide` drives QB64pe's IDE, built by qb64rust, in the desktop VM (`tools\self_build\README.md`, "The IDE
+  check"). It runs only when named, `just check self-build-ide`, and `just status` lists it as "to run" after a change
+  to the part of libqb that a window program uses. A compiler change alone does not. It has no `--where`: the VM is
+  `qb64rust-desktop`, as for `sandbox`.
 - `libqb-unit-coverage` measures what libqb's unit tests run of the files they are written for
   (`tools\coverage\README.md`). It builds the tests of `libqb-unit` to count libqb's code, runs them, and writes
   `tests\libqb\unit-coverage.md` and `target\coverage\libqb-unit\report.txt`. It runs only when named:

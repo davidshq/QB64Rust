@@ -85,6 +85,13 @@ def run(what: str, command: list[str], cwd: Path) -> float:
     return time.monotonic() - started
 
 
+def build_command(qb64rust: Path, exe: Path) -> list[str]:
+    """The command that builds QB64pe to `exe`, run in the clone. As the suites' runner builds a program: the
+    settings of no user or project, and no fix that changes behavior."""
+    options = ["-x", "--edition", "qb64pe", "--fixes", "off", "--no-settings"]
+    return [str(qb64rust), *options, SOURCE, "-o", str(exe)]
+
+
 def translate(what: str, tree: Path) -> float:
     """Has the QB64pe in `tree` translate its own source; returns the seconds."""
     return run(what, [str(tree / "qb64pe.exe"), "-z", "-q", "-m", SOURCE], tree)
@@ -151,9 +158,6 @@ def check(clone: Path, qb64rust: Path, work: Path) -> tuple[bool, str]:
     """The whole check in the scratch folder `work`: its verdict and the report's text."""
     old, new = work / "old", work / "new"
     exe = work / "ours.exe"
-    # As the suites' runner builds a program: the settings of no user or project, and no fix that changes behavior.
-    build = [str(qb64rust), "-x", "--edition", "qb64pe", "--fixes", "off", "--no-settings"]
-    build += [SOURCE, "-o", str(exe)]
 
     def original() -> tuple[float, dict[str, bytes]]:
         """The original's side: its copy, then its translation. The seconds that took, and its files."""
@@ -165,7 +169,7 @@ def check(clone: Path, qb64rust: Path, work: Path) -> tuple[bool, str]:
     with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
         theirs = pool.submit(original)
         copied = pool.submit(make_tree, clone, new)
-        built = run("qb64rust building QB64pe", build, clone)
+        built = run("qb64rust building QB64pe", build_command(qb64rust, exe), clone)
         print(f"qb64rust built QB64pe in {built:.0f} s", flush=True)
         copied.result()
         shutil.copy2(exe, new / "qb64pe.exe")

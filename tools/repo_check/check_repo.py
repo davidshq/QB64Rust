@@ -53,6 +53,7 @@ ALLOWED = [
     ("openspec/*desktop-sandbox/*", rb"C:\run"),
     # The same folder inside the test VM, the guest's, not the host's (tools/winvm/README.md).
     ("tools/winvm/*", rb"C:\run"),
+    ("tools/self_build/ide_inside.ps1", rb"C:\run"),
     ("openspec/*windows-vm/*", rb"C:\run"),
     ("tools/sandbox/test_run.py", rb"X:\some & where"),
     ("tools/sandbox/test_run.py", rb"Q:\only\this"),

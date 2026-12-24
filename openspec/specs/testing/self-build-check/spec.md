@@ -28,10 +28,43 @@ translation of fewer than 1,000 files SHALL fail.
 - **WHEN** neither translation wrote a file
 - **THEN** the check fails
 
+### Requirement: The IDE driven as the original
+The IDE check SHALL build the clone's `source/qb64pe.bas` with the new compiler and drive the result's IDE with keys
+and mouse in the desktop VM: typing, an error, undo, the clipboard, a change of the window's size, a menu, Find,
+saving, F5 and exit. After each step the window's client area SHALL become the picture recorded from the original
+`qb64pe.exe`, pixel for pixel, within a time limit. The copied text, the saved source and the output of the program
+that F5 built and ran SHALL be the expected ones.
+
+#### Scenario: Every step as recorded
+- **WHEN** every picture and text matches and the IDE exits with code 0
+- **THEN** the check passes
+
+#### Scenario: A picture that differs
+- **WHEN** the window has not become a step's picture within the limit
+- **THEN** the check fails, names the step and the area that differs, and keeps the window's picture
+
+#### Scenario: A run that stops early
+- **WHEN** the run ends with no failure logged and a recorded picture was not compared
+- **THEN** the check fails and names the step
+
+### Requirement: The IDE check runs only when asked for
+The IDE check SHALL be in no layer of `check`. Its fingerprint SHALL hold the files of libqb's window, input,
+clipboard, dialog and `SHELL` code, the check's own files and the clone, and no file of the compiler.
+
+#### Scenario: A compiler change
+- **WHEN** only files under `crates/` changed since its last pass
+- **THEN** `check status` shows it as standing
+
+#### Scenario: A merge
+- **WHEN** `check merge` or `check full` is planned
+- **THEN** the IDE check is not in the plan
+
 ### Requirement: The clone is only read
-The check SHALL write only into a scratch folder outside the repository and the clone, SHALL remove it at the end
-unless asked to keep it, and its verdict SHALL hold no path of that folder.
+Both checks SHALL leave the clone as it was. The self-build check SHALL write only into a scratch folder outside the
+repository and the clone, SHALL remove it at the end unless asked to keep it, and its verdict SHALL hold no path of
+that folder. The IDE check SHALL write only under the git-ignored `target/`, where the last run's results
+stay, and, when it records, the recorded pictures.
 
 #### Scenario: Clean trees
-- **WHEN** the check has run
+- **WHEN** either check has run, not recording
 - **THEN** `git status --porcelain` prints the same as before in this repository and in the reference clone

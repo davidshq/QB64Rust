@@ -329,6 +329,30 @@ class Standing(unittest.TestCase):
         fmt = next(p for p in plan.run if p.step.name == "fmt")
         self.assertIn("crates/sema/src/lib.rs", fmt.reason)
 
+    def test_status_shows_a_named_steps_pass_as_standing_until_an_input_changes(self):
+        """A step of no layer stands in `status` too after its pass, and is to run once one of its files changed; a
+        change to the compiler alone leaves the IDE check standing."""
+
+        def word() -> str:
+            """What `status` says of the IDE check."""
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                check.status(self.repo.root)
+            line = next(ln for ln in out.getvalue().splitlines() if " self-build-ide " in ln)
+            return line.split(" self-build-ide ")[0].strip()
+
+        self.repo.write("tools/self_build/ide.py", "a\n")
+        plan = check.make_plan(self.repo.root, FULL, names=check.with_needs(["self-build-ide"]))
+        p = next(p for p in plan.run if p.step.name == "self-build-ide")
+        record = {"fingerprint": p.inputs.fingerprint, "files": p.inputs.files, "result": "pass"}
+        record |= {"started": 0, "seconds": 1, "log": "x"}
+        check.write_record(self.repo.root, "self-build-ide", record)
+        self.assertEqual(word(), "standing")
+        self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
+        self.assertEqual(word(), "standing")
+        self.repo.write("tools/self_build/ide.py", "b\n")
+        self.assertEqual(word(), "to run")
+
     def test_a_failure_never_stands(self):
         """A failure never stands."""
         self.repo.pass_all()
@@ -1597,6 +1621,7 @@ class WasmSteps(unittest.TestCase):
                 "libqb-coverage",
                 "libqb-coverage-rerun",
                 "libqb-unit-coverage",
+                "self-build-ide",
             },
         )
         self.assertEqual(steps.BY_NAME["wasm-slice"].layer, FULL)
@@ -1738,6 +1763,18 @@ class LibqbCoverageSteps(unittest.TestCase):
         self.assertTrue(set(steps.BY_NAME["libqb-unit"].inputs) <= set(s.inputs))
         self.assertIn("tools/coverage/**", s.inputs)
         self.assertIn("tests/libqb/unit-coverage.md", s.outputs)
+
+
+class SelfBuildIdeStep(unittest.TestCase):
+    """The IDE check, which only a change to the window side of libqb or to the check itself asks for."""
+
+    def test_a_compiler_change_does_not_ask_for_it(self):
+        """No file of the compiler is among its inputs, and the build it runs after is no part of its fingerprint."""
+        s = steps.BY_NAME["self-build-ide"]
+        self.assertEqual(s.layer, steps.NAMED)
+        self.assertFalse([g for g in s.inputs if g.startswith("crates/")])
+        self.assertEqual((s.needs, s.after), ((), ("build",)))
+        self.assertFalse(s.vm)
 
 
 class VmSteps(unittest.TestCase):

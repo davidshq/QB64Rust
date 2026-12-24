@@ -60,6 +60,41 @@ LISTS_RUST = BUILT + (
 )
 # libqb, this project's runtime: what every built program links.
 LIBQB = ("libqb/**",)
+# The part of libqb that a window program with a keyboard, a mouse, dialogs and SHELL uses, for `self-build-ide`.
+# Without libqb.cpp, on purpose: it changes so often that the step would nearly always
+# be to run. A change there to what the IDE uses is a reason to name the step by hand.
+IDE_LIBQB = (
+    "libqb/internal/c/libqb/src/window-gui.cpp",
+    "libqb/internal/c/libqb/src/main-thread-gui.cpp",
+    "libqb/internal/c/libqb/src/glut-emu.cpp",
+    "libqb/internal/c/libqb/src/key*.cpp",
+    "libqb/internal/c/libqb/src/input.cpp",
+    "libqb/internal/c/libqb/src/mouse.cpp",
+    "libqb/internal/c/libqb/src/screen.cpp",
+    "libqb/internal/c/libqb/src/display.cpp",
+    "libqb/internal/c/libqb/src/text-output.cpp",
+    "libqb/internal/c/libqb/src/hardware-rendering.cpp",
+    "libqb/internal/c/libqb/src/fonts.cpp",
+    "libqb/internal/c/libqb/src/qb64rust-utf8.cpp",
+    "libqb/internal/c/libqb/src/shell.cpp",
+    "libqb/internal/c/libqb/include/window.h",
+    "libqb/internal/c/libqb/include/main-thread.h",
+    "libqb/internal/c/libqb/include/glut-emu.h",
+    "libqb/internal/c/libqb/include/key*.h",
+    "libqb/internal/c/libqb/include/mouse.h",
+    "libqb/internal/c/libqb/include/font.h",
+    "libqb/internal/c/libqb/include/display-frame.h",
+    "libqb/internal/c/libqb/include/gui.h",
+    "libqb/internal/c/libqb/include/clipboard.h",
+    "libqb/internal/c/libqb/include/shell.h",
+    "libqb/internal/c/libqb/include/qb64rust-fonts.h",
+    "libqb/internal/c/libqb/include/qb64rust-hardware-rendering.h",
+    "libqb/internal/c/libqb/include/qb64rust-screen0.h",
+    "libqb/internal/c/libqb/include/qb64rust-utf8.h",
+    "libqb/internal/c/parts/core/glfw/**",
+    "libqb/internal/c/parts/gui/**",
+    "libqb/internal/c/parts/os/clipboard/**",
+)
 # The runner and what it runs programs with.
 RUNNER_FILES = ("tools/legacy_tests/*.py", "tools/legacy_tests/*.txt", "tools/screen/**")
 # The files the Rust tests read outside crates/ (the integration tests' reads, crates/*/tests), but not the
@@ -929,6 +964,25 @@ STEPS: tuple[Step, ...] = (
         + ("tools/sandbox/**", "tools/winvm/**", "tests/sandbox/**", "tests/never_run.list"),
         needs=("build",),
         external=("toolchain",),
+    ),
+    # QB64pe's IDE built by qb64rust, driven in the desktop VM (tools/self_build/README.md, "The IDE check"). It runs
+    # only when named, and `status` says "to run" only after a change to the check, the clone or IDE_LIBQB (user,
+    # DECISIONS.md 2026-12-24). So the build is in `after`, not `needs`: a compiler change alone does not ask for it.
+    # `self-build` covers that.
+    Step(
+        "self-build-ide",
+        NAMED,
+        ("python", "tools/self_build/ide.py"),
+        IDE_LIBQB
+        + (
+            "tools/self_build/*.py",
+            "!tools/self_build/test_*.py",
+            "tools/self_build/ide_inside.ps1",
+            "tools/self_build/ide_shots/**",
+            "tools/winvm/run.ps1",
+        ),
+        external=("clone",),
+        after=("build",),
     ),
     # The wasm target (OpenSpec change wasm-console, design D8; spec testing/check-workflow, "The wasm steps"): the
     # slice list on the host, 225 s on 2026-12-11 with its 9 window programs; and the whole family, every program

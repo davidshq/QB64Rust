@@ -96,6 +96,10 @@ and released with it (`DECISIONS-SMALL.md` 2026-12-23). Programs that failed und
   outside the Windows code page** (measured 2026-12-22 with a `.a` file in folders named `a&b` and `日`). A `$` is
   refused with a message. Not tested: a shared library on Linux in a folder with a space, whose
   `-Wl,-rpath <folder>` has no quotes (`crates\driver\src\library.rs`).
+- **The latest QB64pe compiles only with `--qb64pe-root <its folder>`** (measured 2026-12-24 with `a5007adca`).
+  Without it, lines 35 and 52 of its `source\utilities\file.bas` give "LIBRARY not found", also when the build is
+  started in its folder. They name headers from QB64pe's own folder (`source/utilities/filetime/filetime`), and we
+  look in the QB64pe folder we find by default, not in the one being compiled. QB64pe 4.7.0 has no such lines.
 
 ### Not being fixed
 
