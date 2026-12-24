@@ -3,16 +3,16 @@
 libqb, in `libqb\`, is the runtime every built program links. It began as QB64pe's code and is this project's own
 since 2026-12-09: it is edited directly (OpenSpec change `own-libqb`; `libqb\SOURCE.md`). This page holds the rules
 for changing it. What it does is in `studies\03-runtime-library-qb64rust.md`, its files are in `LAYOUT.md` (the row
-`libqb\`), and what is left to clean up is in `TODO.md`.
+`libqb\`), and what its cleanup left alone is under "Left as they are" below.
 
 Because libqb is no longer QB64pe's code byte for byte, only our test suites hold what it does. The rules below
 follow from that.
 
 ## Order of work
 
-- **The cleanup is a sweep of what is worthwhile, not of everything** (user, 2026-12-21). A piece is taken up
+- **A cleanup takes what is worthwhile, not everything** (user, 2026-12-21). A piece is taken up
   only if it is worth its cost: a risk to what old programs do, the user's reading, and a merge that runs every
-  program. `TODO.md` lists the pieces that are.
+  program.
 - **Mechanical changes come first** (user, 2026-12-10): remove what cannot affect a program, and move code without
   changing it.
 - **Unit tests come before a move** (user, 2026-12-10). A file becomes a unit of its own, or its code otherwise

@@ -332,7 +332,8 @@ SHALL play such a copy and close it when it ends, as the old compiler's program 
 - **THEN** it prints ` 2  .5 `, as with the old compiler
 
 ### Requirement: New sounds and their memory
-`_SNDNEW(frames[, channels][, bits][, rate])` SHALL give a handle to a silent sound, or 0 for no frames, a channel
+`_SNDNEW(frames[, channels][, bits][, rate])` SHALL give a handle to a silent sound, or 0 for no frames or a
+negative count (`DIVERGENCES-QB64PE.md` D-117), a channel
 count other than 1 or 2, or a bit depth other than 8, 16 or 32; `_MEMSOUND` of it SHALL give a block of its
 samples, as the old compiler's program does.
 

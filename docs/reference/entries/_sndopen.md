@@ -47,7 +47,7 @@ extension when they read a file by its name, as `stream` does. The formats libqb
 its relatives (`.mid`, `.rmi`, `.kar`, `.mus`, `.xmi`, `.hmi` and others), played with the sound bank
 `_MIDISOUNDBANK` sets; the tracker formats MOD, S3M, XM and IT; HivelyTracker's AHX and HVL; and Reality AdLib
 Tracker's RAD. Only WAV is measured here.
-<!-- src: verification\v82_e1_sndopen_words; read: libqb\internal\c\parts\audio\audio.cpp:3794-3802; read: libqb\internal\c\parts\audio\miniaudio\miniaudio.c:1-15; read: libqb\internal\c\parts\audio\extras\midi_ma_vtable.cpp:476-482; read: libqb\internal\c\parts\audio\extras\mod_ma_vtable.cpp:387-391; read: libqb\internal\c\parts\audio\extras\qoa_ma_vtable.cpp:374; read: libqb\internal\c\parts\audio\extras\radv2_ma_vtable.cpp:394 -->
+<!-- src: verification\v82_e1_sndopen_words; read: libqb\internal\c\parts\audio\audio.cpp:3796-3804; read: libqb\internal\c\parts\audio\miniaudio\miniaudio.c:1-15; read: libqb\internal\c\parts\audio\extras\midi_ma_vtable.cpp:476-482; read: libqb\internal\c\parts\audio\extras\mod_ma_vtable.cpp:387-391; read: libqb\internal\c\parts\audio\extras\qoa_ma_vtable.cpp:374; read: libqb\internal\c\parts\audio\extras\radv2_ma_vtable.cpp:394 -->
 
 A file being played stays open until libqb's sound loop frees it.
 <!-- src: tests\corpus\slice\s129_sound_files_raw_midi -->

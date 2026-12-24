@@ -945,9 +945,11 @@ fn rewrites_write_the_measured_forms() {
 }
 
 /// The tokens of a parse's main file other than blanks and line ends, each without its blanks and in lower case.
+/// A `;` before `NOT` is left out: the formatter adds it to `PRINT 15 NOT 7` (D-119).
+/// `?` counts as `PRINT`, which the formatter writes for it.
 fn plain_tokens(fe: &Frontend) -> Vec<Vec<u8>> {
     let bytes = &fe.map.file(fe.file).bytes;
-    fe.parsed.trees[0]
+    let mut tokens: Vec<Vec<u8>> = fe.parsed.trees[0]
         .root()
         .tokens()
         .into_iter()
@@ -964,7 +966,16 @@ fn plain_tokens(fe: &Frontend) -> Vec<Vec<u8>> {
                 .map(u8::to_ascii_lowercase)
                 .collect()
         })
-        .collect()
+        .collect();
+    for token in tokens.iter_mut().filter(|t| *t == b"?") {
+        *token = b"print".to_vec();
+    }
+    for at in (1..tokens.len()).rev() {
+        if tokens[at] == b"not" && tokens[at - 1] == b";" {
+            tokens.remove(at - 1);
+        }
+    }
+    tokens
 }
 
 /// Formatting a program with an error of a later stage (task 2.6 of `include-file-program`; design "Risks"): every

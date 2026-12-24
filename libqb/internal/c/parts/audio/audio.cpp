@@ -2995,7 +2995,7 @@ class AudioEngine {
             auto format = soundHandles[src_handle]->maAudioBuffer->ref.format;
 
             // First create a new _SNDNEW sound with the same properties at the source
-            dst_handle = CreateSound(frames, channels, std::numeric_limits<uint8_t>::digits * ma_get_bytes_per_sample(format),
+            dst_handle = CreateSound(static_cast<int32_t>(frames), channels, std::numeric_limits<uint8_t>::digits * ma_get_bytes_per_sample(format),
                                      soundHandles[src_handle]->maAudioBuffer->ref.sampleRate, 0b111);
             if (dst_handle < 1)
                 return AudioEngine::INVALID_SOUND_HANDLE;
@@ -3467,9 +3467,11 @@ class AudioEngine {
     /// @param sampleRate The sample rate of the sound.
     /// @param passed Optional parameter flags.
     /// @return A new sound handle if successful or 0 on failure.
-    int32_t CreateSound(uint32_t frames, int32_t channels, int32_t bits, uint32_t sampleRate, int32_t passed) {
+    int32_t CreateSound(int32_t frames, int32_t channels, int32_t bits, uint32_t sampleRate, int32_t passed) {
         // Validate all parameters
-        if (!isInitialized || frames == 0) {
+        // QB64Rust: a negative count is refused, not read as 2 billion frames or more (DIVERGENCES-QB64PE.md D-117;
+        // QB64pe's fix 17354cdab).
+        if (!isInitialized || frames <= 0) {
             audio_log_warn("Invalid frame count: %i", frames);
             return AudioEngine::INVALID_SOUND_HANDLE;
         }
@@ -3907,7 +3909,7 @@ double func__sndrawlen(int32_t handle, int32_t passed) {
     return AudioEngine::Instance().GetRawSoundTimeRemaining(handle, passed);
 }
 
-int32_t func__sndnew(uint32_t frames, int32_t channels, int32_t bits, uint32_t sampleRate, int32_t passed) {
+int32_t func__sndnew(int32_t frames, int32_t channels, int32_t bits, uint32_t sampleRate, int32_t passed) {
     return AudioEngine::Instance().CreateSound(frames, channels, bits, sampleRate, passed);
 }
 

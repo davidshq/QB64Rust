@@ -68,6 +68,12 @@ in `tests\verification\diverged\`.
 |  | window, upstream | `_ICON` from the program's thread queued the change and returned at once, so an image freed right after it was read once gone. Measured when built: "Invalid handle" at the next line, and no icon right after `_ICON` | `_ICON` waits until the window's thread has set the icon, while the main loop runs: D-082, edits `d082-*.edit`, `v76_b1_icon_freed`, `v76_b2_icon_screenhide` | QB64pe `9fdb51be7` |
 |  | upstream | `TIMER(accuracy)` was never finer than 1 ms | An accuracy finer than .001 reads microseconds; `TIMER` and `TIMER(.001)` are unchanged: D-083, edit `d083-timer-microseconds.edit`, `v76_c1_timer_microseconds` | QB64pe `c0dfe26ef` (pull request 798) |
 |  | sound, upstream | `_SNDCLOSE` left the `_MEM` of `_MEMSOUND` valid and freed its lock later on the main loop's thread, which can make unrelated `_MEM` blocks invalid (QB64pe issue 811) | `_SNDCLOSE` frees the lock itself, on the program's thread: D-084, edit `d084-sndclose-mem-lock.edit`, `v76_d1_sndclose_memsound` | QB64pe `996668229` (pull request 812) |
+| P4 (Claude) | keyboard, upstream | Ctrl+Pause in a window paused the program and did not give Ctrl+Break | It is Ctrl+Break: D-115 | QB64pe `31e2965c4` (pull request 836) |
+| P4 (Claude) | mouse, upstream | `_MOUSESHOW`: the two diagonal cursors swapped, no style reset the shape, an unknown style showed the cursor | D-116 | QB64pe `3949bdf5b` (pull request 844) |
+| P4 (Claude) | sound, upstream | `_SNDNEW` read a negative frame count as billions of frames | It gives 0: D-117 | QB64pe `17354cdab` (pull request 833) |
+| P3 (Claude) | macos, upstream | The program's thread had 512 KB of stack on macOS | At least 8 MB on Linux and macOS: D-118 | QB64pe `0d1573c81` (pull request 828) |
+| P4 (Claude) | print, upstream | `PRINT 15 NOT 7` was refused | It prints two items: D-119 | QB64pe `036058ee2` (pull request 854) |
+| P4 (Claude) | window, upstream | `_FULLSCREEN` did nothing with a screen larger than the display | It goes full screen: D-120 | QB64pe `50c371e13` (pull request 800) |
 
 Built 2026-12-08 (user: "implement those items we should do from a pragmatic engineering perspective"), in the
 same way.

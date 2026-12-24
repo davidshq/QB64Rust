@@ -25,7 +25,7 @@ In a graphics mode they give the pixel, and in a text mode the column and row, b
 
 In a `$CONSOLE:ONLY` program, or while `_SOURCE` is the console, it reads the console's mouse instead, which a program
 with no console input leaves at 0.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:245-325; tests\reference\examples\_mousex_1 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:247-327; tests\reference\examples\_mousex_1 -->
 
 ## Errors
 

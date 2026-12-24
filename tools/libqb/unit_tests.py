@@ -92,6 +92,7 @@ WHOLE_PROGRAMS = {
     "error_handle": "internal/c/libqb/src/error_handle.cpp",
     "keyboard": "internal/c/libqb/src/keyboard.cpp",
     "keyboard_window": "internal/c/libqb/src/keyboard.cpp",
+    "mouse_window": "internal/c/libqb/src/mouse.cpp",
     "shell_calls": "internal/c/libqb/src/shell.cpp",
     "maptriangle": "internal/c/libqb/src/graphics.cpp",
     "hardware_drawing": "internal/c/libqb/src/hardware-rendering.cpp",

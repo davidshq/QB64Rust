@@ -4,7 +4,7 @@
 
 The forms QB64pe accepts that QB64Rust still rejects with "not supported yet", and the forms it builds
 that no test runs, from `docs/todo/someday/qb64pe-features.md` ("Deferred QB64pe features", where each
-row says why it waits). 52 rows.
+row says why it waits). 47 rows.
 
 | Group | Form |
 |---|---|
@@ -53,13 +53,8 @@ row says why it waits). 52 rows.
 | upstream | A whole member array as a buffer or a list of values, added by QB64pe after the reference (its issue 818, with `$UNSTABLE:TYPEFIELDS`): `GET #` and `PUT #` of `owner.members()`, graphics `GET` and `PUT`, `PALETTE USING`, `CALL INTERRUPT`, and `INPUT #`, `PRINT #` and `WRITE #` of a whole array (`INPUT #fh, box.liveNums()`). A member array of variable-length strings, or of a type with `_DYNAMIC` member arrays, is an error as a raw buffer |
 | upstream, declare-library | Checked `DECLARE SUB` and `DECLARE FUNCTION` lines, added by QB64pe after the reference: a line whose parameter or result types differ from the procedure's own line is an error, and so is `AS ANY` without a BASIC `SUB` or `FUNCTION` of that name, even when the line is never called ("AS ANY requires a matching BASIC SUB or FUNCTION (legacy external libraries are not supported)"). Where the procedure takes `AS LONG`, an `INTEGER` array passed through `AS ANY` is "Incorrect array type passed to sub" |
 | upstream, fonts | FreeType 2.15.0 and PSF fonts, from QB64pe after the reference: `_LOADFONT` reads PSF bitmap fonts, and `_UPRINTSTRING` with a built-in font draws a character above 127 as its code page 437 glyph, or `?` when code page 437 lacks it. The reference draws the glyph at the code point's number up to 255 and a blank above (QB64pe issue 679, in the row of open issues below). The same commit keeps the last mouse move in the console's input queue on Windows |
-| upstream, macos | A deep recursion on macOS ends with "Out of stack space" after 2,000 to 3,000 levels of a small SUB. libqb starts the program's thread with the default attributes of a POSIX thread: 512 KB on macOS, of which `libqb_check_stack` keeps 256 KB in reserve. Windows gives about 768 KB and Linux about 7.75 MB. QB64pe now asks for at least 8 MB on every POSIX platform, and keeps the default when it is larger |
-| upstream, keyboard | Ctrl+Pause in a window may not give Ctrl+Break. GLFW reports it as Pause with the Control modifier, and QB64pe now maps that to `QBVK_BREAK` in `GLUT_KEYBOARD_BUTTON_FUNC` before `TranslateKey` |
-| upstream, sound | `_SNDNEW` with a frame count of 0 or less: the reference takes the count as an `_UNSIGNED LONG`, so -1 asks for a sound of 4,294,967,295 frames. QB64pe now takes a `LONG` and returns 0 for a count of 0 or less |
 | upstream, sound | Sound files of 2 GB or more, and long sounds' times. The audio code opens a file with `fopen`, `fseek` and `ftell`, whose `long` is 32 bits on Windows, and `_SNDLEN` and `_SNDGETPOS` go through miniaudio's `float` seconds. QB64pe now uses 64-bit file positions (`_fseeki64`, `fseeko`) and divides the 64-bit frame count by the sample rate as a `DOUBLE`; the MOD, MIDI, HVL and RAD decoders now check a file's header before reading the whole file into memory |
-| upstream, mouse | `_MOUSESHOW` styles. In the reference `"TOPLEFT_BOTTOMRIGHT"` and `"TOPRIGHT_BOTTOMLEFT"` show each other's cursor, `_MOUSESHOW` with no style resets the cursor to the arrow, and an unknown style shows the cursor before it raises error 5. QB64pe now maps the two diagonals right, keeps the current cursor when no style is given, and raises the error without showing the cursor |
-| upstream, print | `NOT` after a `PRINT` or `LPRINT` item without a separator: `PRINT 15 NOT 7`. QB64pe now puts a semicolon before the `NOT`, as QuickBASIC does, so it prints ` 15 -8 `. Not inside parentheses, not in `PRINT USING`, and not in `PRINT #` or `WRITE` |
-| upstream, runtime | New versions of the libraries under libqb, from QB64pe after the reference: miniaudio 0.11.26 (ours 0.11.25), curl 8.24.0 (ours 8.17.0), stb_vorbis, stb_image and stb_image_write, nanosvg, miniz, clip, the Opal emulator of the RAD player, and WebP by `sg_webp` in place of `tiny_webp` |
+| upstream, runtime | New versions of the libraries under libqb, from QB64pe after the reference: miniaudio 0.11.26 (ours 0.11.25), stb_vorbis, stb_image and stb_image_write, nanosvg, miniz, clip, the Opal emulator of the RAD player, and WebP by `sg_webp` in place of `tiny_webp` |
 
 ## Other limits, the same as QB64pe's
 

@@ -76,9 +76,8 @@ ALLOWED = [
     ("libqb/internal/c/libqb/src/filesystem.cpp", rb"%USERPROFILE%\AppData\Local\Temp"),
     ("libqb/internal/c/libqb/src/filesystem.cpp", rb"(i.e. C:/Windows/*.* or /usr/lib/* etc.)"),
     ("libqb/internal/c/libqb/src/graphics.cpp", rb'"c:\\qb64\\20c.txt"'),
-    ("libqb/internal/c/parts/network/http/curl/lib/curlx/fopen.c", rb"C:\foo\bar"),
-    ("libqb/internal/c/parts/network/http/curl/lib/curlx/fopen.c", rb"\\server\c$\longpath"),
-    ("libqb/internal/c/parts/network/http/curl/lib/http.c", rb'"%.*s:\r\n"'),
+    ("libqb/internal/c/parts/network/http/curl/lib/curlx/win32-fopen.c", rb"C:\foo\bar"),
+    ("libqb/internal/c/parts/network/http/curl/lib/curlx/win32-fopen.c", rb"\\server\c$\longpath"),
 ]
 
 BINARY_SUFFIXES = (".bin", ".exe", ".png", ".ico", ".7z", ".zip", ".vsix")

@@ -1107,6 +1107,10 @@ block, which ends the program.
   SUB` or `DECLARE FUNCTION` outside a library is not read past the name, so `SEG`, a type no `TYPE` names, a
   wrong count and unbalanced parentheses compile. `x1`: `SEG` on a `SUB` line is an error. QuickBASIC 4.5
   rejects the forms of `a1` and `a2` (`qb45\q45_end_and_declare_unchecked`, `DIVERGENCES-QB45.md` Q-069, Q-070).
+- `v101*`: behaviors of QB64pe's commits after the reference (2026-12-23), after its own tests. `a1`: `NOT` after a
+  `PRINT` item with no separator, which the reference does not build; ours is judged by its `diverged\` output
+  (`DIVERGENCES-QB64PE.md` D-119). `x1` to `x3`: the same in `PRINT #`, after `USING` and in a function's argument,
+  which the reference does not build either. `b1`: a recursion of 4,000 levels (D-118).
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

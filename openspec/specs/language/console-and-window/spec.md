@@ -402,7 +402,7 @@ pipe, `verification\v53_a_window`). In a program without a console, both SHALL d
 
 ### Requirement: _EXIT
 `_EXIT` SHALL compile to the old compiler's runtime call. From its first call, the program SHALL no longer end when
-its window is closed or Ctrl+Break is pressed; `_EXIT` SHALL give the old compiler's value for such a request, and
+its window is closed or Ctrl+Break (Ctrl+Pause, `DIVERGENCES-QB64PE.md` D-115) is pressed; `_EXIT` SHALL give the old compiler's value for such a request, and
 0 when none came.
 
 #### Scenario: No request to end

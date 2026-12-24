@@ -40,6 +40,14 @@ are released together under one version number.
 - **Faults that QB64pe has too are fixed**: `PAINT` could write past its memory in a maze with very many branches,
   `PRINT USING` crashed on a `_FLOAT` of about 1E+770 or more, `DRAW` dropped commands after an `X` substring in a
   string longer than 65,535 characters, and `_KEYDOWN` could report a key as held after a character such as `€`.
+- **Fixes QB64pe made after 4.7.0 are taken over**: Ctrl+Pause in a window ends the program, or gives 2 through
+  `_EXIT`, where it paused the program. `_FULLSCREEN` works with a screen larger than the display. The two diagonal
+  cursors of `_MOUSESHOW` are no longer swapped, `_MOUSESHOW` with no style keeps the cursor's shape, and an unknown
+  style no longer shows a hidden cursor. `_SNDNEW` with a negative count gives 0 at once. On macOS a program may
+  recurse as deep as on Linux.
+- **`PRINT 15 NOT 7` prints two items**, as in QuickBASIC: a `NOT` after an item of `PRINT` or `LPRINT` needs no `;`
+  before it.
+- **On Windows, a program that uses HTTP is built with curl 8.24.0**, where it was 8.17.0.
 - **On Linux, UTF-16 text cut off inside a character is invalid**, as on Windows, for `_UPRINTSTRING`,
   `_UPRINTWIDTH` and `_UCHARPOS`.
 - **A refused `CONST` gives one error**, not a second one at each place its name is used.

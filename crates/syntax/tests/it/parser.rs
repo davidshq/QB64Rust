@@ -39,6 +39,33 @@ fn print_forms() {
     insta::assert_snapshot!(tree("PRINT \"a\"; x; -3, 1.5;\n? \"[\" \"a\"1; x \"b\" \"]\"\nPRINT\n"));
 }
 
+/// `PRINT` and `LPRINT` take a `NOT` after an item with no separator (`DIVERGENCES-QB64PE.md` D-119). `PRINT #`, the
+/// values after `USING`, other operators' places and other statements do not.
+#[test]
+fn print_not_without_separator() {
+    let errors = |src: &str| parse_one(src.as_bytes()).main().diagnostics.list().len();
+    for src in [
+        "PRINT 15 NOT 7\n",
+        "? x NOT 7 NOT 3;\n",
+        "LPRINT (15) not 7\n",
+        "PRINT 1 NOT 2 USING \"#\"; 3\n",
+        "IF 1 THEN PRINT 15 NOT 7 ELSE PRINT 1\n",
+    ] {
+        assert_eq!(errors(src), 0, "{src}");
+    }
+    for src in [
+        "PRINT #1, 15 NOT 7\n",
+        "PRINT USING \"#\"; 15 NOT 7\n",
+        "PRINT ABS(15 NOT 7)\n",
+        "PRINT (15 NOT 7)\n",
+        "WRITE 15 NOT 7\n",
+        "x = 15 NOT 7\n",
+        "PRINT 15 7\n",
+    ] {
+        assert_ne!(errors(src), 0, "{src}");
+    }
+}
+
 #[test]
 fn dim_forms() {
     insta::assert_snapshot!(tree("DIM a AS LONG, b$, c AS _INTEGER64\n"));

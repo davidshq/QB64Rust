@@ -4709,3 +4709,8 @@ v99_a1_default_colors_and_circle
 v100_a1_end_of_other_kind
 v100_a2_declare_unchecked
 v100_x1_seg_in_sub_params
+v101_a1_print_not
+v101_b1_deep_recursion
+v101_x1_print_file_not
+v101_x2_print_using_not
+v101_x3_not_in_argument

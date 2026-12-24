@@ -90,16 +90,15 @@ void sub__mouseshow(qbs *qbsStyle, int32_t passed) {
 
     OPTIONAL_GLUT();
 
-    // GLFW_TODO: We should extend sub__mouseshow to accept a parameter to show/hide the cursor instead of always showing it
-    GLUTEmu_MouseSetCursorMode(GLUTEnum_MouseCursorMode::Normal);
-
-    std::string style;
-    if (passed && qbsStyle) {
-        style.assign(reinterpret_cast<char *>(qbsStyle->chr), qbsStyle->len);
-        std::transform(style.begin(), style.end(), style.begin(), ::toupper);
-    } else {
-        style = "DEFAULT";
+    // QB64Rust: no style keeps the cursor's shape, the two diagonals are the ones named, and an unknown style shows
+    // nothing (DIVERGENCES-QB64PE.md D-116; QB64pe's fix 3949bdf5b).
+    if (!passed || !qbsStyle) {
+        GLUTEmu_MouseSetCursorMode(GLUTEnum_MouseCursorMode::Normal);
+        return;
     }
+
+    std::string style(reinterpret_cast<char *>(qbsStyle->chr), qbsStyle->len);
+    std::transform(style.begin(), style.end(), style.begin(), ::toupper);
 
     if (style == "DEFAULT" || style == "ARROW") {
         GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::Arrow);
@@ -113,17 +112,20 @@ void sub__mouseshow(qbs *qbsStyle, int32_t passed) {
         GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::ResizeNS);
     } else if (style == "HORIZONTAL" || style == "RESIZEEW") {
         GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::ResizeEW);
-    } else if (style == "TOPLEFT_BOTTOMRIGHT" || style == "RESIZENESW") {
-        GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::ResizeNESW);
-    } else if (style == "TOPRIGHT_BOTTOMLEFT" || style == "RESIZENWSE") {
+    } else if (style == "TOPLEFT_BOTTOMRIGHT" || style == "RESIZENWSE") {
         GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::ResizeNWSE);
+    } else if (style == "TOPRIGHT_BOTTOMLEFT" || style == "RESIZENESW") {
+        GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::ResizeNESW);
     } else if (style == "WAIT" || style == "NOTALLOWED") {
         GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::NotAllowed);
     } else if (style == "CYCLE" || style == "MOVE" || style == "RESIZEALL") {
         GLUTEmu_MouseSetStandardCursor(GLUTEmu_MouseStandardCursor::ResizeAll);
     } else {
         error(QB_ERROR_ILLEGAL_FUNCTION_CALL);
+        return;
     }
+
+    GLUTEmu_MouseSetCursorMode(GLUTEnum_MouseCursorMode::Normal);
 }
 
 void sub__mousecursor(int32_t imageHandle, int32_t hotspotX, int32_t hotspotY, int32_t passed) {

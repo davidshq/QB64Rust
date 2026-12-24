@@ -36,6 +36,12 @@ gives 0 until another request comes.
 - `_EXIT` as a statement, and with an argument, are compile errors.
   <!-- src: language/console-and-window "_EXIT"; verification\v53_x62_exit_stmt; verification\v53_x63_exit_arg -->
 
+## Differences
+
+From QB64pe 4.7.0: Ctrl+Break, which is Ctrl+Pause on most keyboards, pauses a program with a window there, and
+`_EXIT` stays 0 (`DIVERGENCES-QB64PE.md` D-115).
+<!-- src: D-115 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

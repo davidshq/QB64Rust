@@ -459,6 +459,11 @@ impl<'a> Parser<'a, '_> {
     fn syntax_error(&mut self, message: impl Into<String>) {
         let span = self.current_span();
         let message = message.into();
+        // `NOT` starts an operand, so one the parser stops at is misplaced (`15 NOT 7`), not a missing feature. QB64pe
+        // gives such a line to the C++ compiler, which rejects it (`verification\v101_x1`-`x3`).
+        if self.at_word("NOT") {
+            return self.error_at(span, format!("`NOT` cannot stand here ({message})"));
+        }
         match self.unhandled_token() {
             Some(what) => self.unsupported_at(span, format!("{what} ({message})")),
             None => match self.missing_underscore() {
@@ -498,7 +503,7 @@ impl<'a> Parser<'a, '_> {
             Ident => {
                 let text = self.nth_text(0);
                 let word = qb64rust_base::show_bytes(text).to_ascii_uppercase();
-                if ["MOD", "AND", "OR", "NOT", "XOR", "EQV", "IMP"].contains(&word.as_str())
+                if ["MOD", "AND", "OR", "XOR", "EQV", "IMP"].contains(&word.as_str())
                     || (self.in_const && word == "ROOT")
                 {
                     op(&word)
