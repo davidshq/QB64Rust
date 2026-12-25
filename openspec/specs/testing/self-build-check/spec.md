@@ -60,10 +60,11 @@ clipboard, dialog and `SHELL` code, the check's own files and the clone, and no 
 - **THEN** the IDE check is not in the plan
 
 ### Requirement: The clone is only read
-Both checks SHALL leave the clone as it was. The self-build check SHALL write only into a scratch folder outside the
-repository and the clone, SHALL remove it at the end unless asked to keep it, and its verdict SHALL hold no path of
-that folder. The IDE check SHALL write only under the git-ignored `target/`, where the last run's results
-stay, and, when it records, the recorded pictures.
+Both checks SHALL leave the clone as it was. In this repository they SHALL write only under the git-ignored `target/`
+and `libqb/build/`, where the compiler keeps libqb's objects, and, when the IDE check records, the recorded pictures.
+The self-build check SHALL work in a scratch folder outside the repository and the clone, SHALL remove it at the end
+unless asked to keep it, and its verdict SHALL hold no path of that folder. The IDE check SHALL leave the last run's
+results under `target/`.
 
 #### Scenario: Clean trees
 - **WHEN** either check has run, not recording
