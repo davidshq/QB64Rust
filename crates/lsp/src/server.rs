@@ -8,7 +8,9 @@ use crate::encoding::Encoding;
 use crate::index::{Indexed, SymbolIndex};
 use crate::owner::{self, Owner};
 use crate::uri::{to_path, uri_key};
-use crate::{Hooks, closing, completion, definition, folding, hover, links, rename, signature, symbols};
+use crate::{
+    Hooks, closing, completion, definition, folding, hover, links, rename, selection, signature, symbols, tokens,
+};
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
     Cancel, DidChangeConfiguration, DidChangeTextDocument, DidChangeWatchedFiles, DidCloseTextDocument,
@@ -17,7 +19,8 @@ use lsp_types::notification::{
 use lsp_types::request::{
     CodeActionRequest, CodeActionResolveRequest, Completion, DocumentLinkRequest, DocumentSymbolRequest,
     FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, OnTypeFormatting, PrepareRenameRequest,
-    RangeFormatting, References, Rename, Request as _, Shutdown, SignatureHelpRequest, WorkspaceSymbolRequest,
+    RangeFormatting, References, Rename, Request as _, SelectionRangeRequest, SemanticTokensFullRequest, Shutdown,
+    SignatureHelpRequest, WorkspaceSymbolRequest,
 };
 use lsp_types::{
     CancelParams, CompletionList, CompletionOptions, CompletionParams, DidChangeTextDocumentParams,
@@ -25,8 +28,8 @@ use lsp_types::{
     DocumentSymbolParams, DocumentSymbolResponse, FoldingRangeParams, GotoDefinitionParams, GotoDefinitionResponse,
     HoverParams, HoverProviderCapability, InitializeParams, Location, MessageType, NumberOrString, Position,
     PrepareRenameResponse, PublishDiagnosticsParams, Range, ReferenceParams, RenameOptions, RenameParams,
-    ServerCapabilities, ShowMessageParams, TextDocumentPositionParams, TextDocumentSyncKind, TextEdit, Uri,
-    WorkspaceEdit,
+    SelectionRangeParams, SemanticTokensFullOptions, SemanticTokensOptions, SemanticTokensParams, ServerCapabilities,
+    ShowMessageParams, TextDocumentPositionParams, TextDocumentSyncKind, TextEdit, Uri, WorkspaceEdit,
 };
 use qb64rust_base::layout::{KeywordStyle, Rewritable, Settings};
 use qb64rust_base::{Diagnostics, FileId, Severity};
@@ -55,7 +58,7 @@ pub const PROGRAM: &str = "qb64rust/program";
 /// a word"). The extension's Shift+F1 opens it.
 pub const HELP_PAGE: &str = "qb64rust/helpPage";
 
-/// The request for the encoding a file is declared to have: `{ uri }`, answered with `{ encoding, by }` (spec
+/// The request for the encoding a file is declared to have: `{ uri }`, answered with `{ encoding, by, strings }` (spec
 /// `editor/language-server`, "Declared encoding of a file"). An editor asks before it opens the file.
 pub const DECLARED_ENCODING: &str = "qb64rust/declaredEncoding";
 
@@ -85,6 +88,15 @@ pub fn capabilities() -> ServerCapabilities {
         document_symbol_provider: Some(lsp_types::OneOf::Left(true)),
         workspace_symbol_provider: Some(lsp_types::OneOf::Left(true)),
         folding_range_provider: Some(true.into()),
+        selection_range_provider: Some(true.into()),
+        semantic_tokens_provider: Some(
+            SemanticTokensOptions {
+                legend: tokens::legend(),
+                full: Some(SemanticTokensFullOptions::Bool(true)),
+                ..SemanticTokensOptions::default()
+            }
+            .into(),
+        ),
         definition_provider: Some(lsp_types::OneOf::Left(true)),
         hover_provider: Some(HoverProviderCapability::Simple(true)),
         references_provider: Some(lsp_types::OneOf::Left(true)),
@@ -1574,6 +1586,12 @@ impl Server {
             FoldingRangeRequest::METHOD => {
                 serde_json::from_value::<FoldingRangeParams>(req.params.clone()).map(|p| p.text_document.uri)
             }
+            SelectionRangeRequest::METHOD => {
+                serde_json::from_value::<SelectionRangeParams>(req.params.clone()).map(|p| p.text_document.uri)
+            }
+            SemanticTokensFullRequest::METHOD => {
+                serde_json::from_value::<SemanticTokensParams>(req.params.clone()).map(|p| p.text_document.uri)
+            }
             DocumentLinkRequest::METHOD => {
                 serde_json::from_value::<lsp_types::DocumentLinkParams>(req.params.clone()).map(|p| p.text_document.uri)
             }
@@ -1944,6 +1962,21 @@ impl Server {
     /// not find (a name other than a procedure or a label) is taken from the index (design D4 of
     /// `m5b-language-features`).
     fn answer_parsed(&mut self, req: Request, key: &str, doc: &str) {
+        // Colors and selections of an older text are at the wrong places, and an editor asks for the colors only once
+        // after a change. So these two wait for the parse of the newest text, which starts at once.
+        if matches!(
+            req.method.as_str(),
+            SemanticTokensFullRequest::METHOD | SelectionRangeRequest::METHOD
+        ) && self.docs.contains_key(doc)
+        {
+            let under_way = self.latest_job.contains_key(key) || self.checks.contains_key(key);
+            let due = self.pending.get_mut(key).map(|at| *at = Instant::now()).is_some();
+            if due || under_way {
+                let (key, doc) = (key.to_string(), doc.to_string());
+                self.waiting.push(Waiting { key, doc, req });
+                return;
+            }
+        }
         if req.method == GotoDefinition::METHOD
             && self.docs.contains_key(doc)
             && self
@@ -2273,7 +2306,8 @@ impl Server {
             // under the cursor now, not the word there at the last parse.
             HELP_PAGE => serde_json::from_value::<TextDocumentPositionParams>(req.params.clone()).map(|p| {
                 let page = position(p.position).and_then(|(ix, (file, at))| {
-                    let (_, word) = hover::word_at(&ix.analysis, file, at)?;
+                    let (_, word) = hover::word_at(&ix.analysis, file, at)
+                        .or_else(|| hover::metacommand_at(&ix.analysis, file, at))?;
                     hover::help_page(&word)
                 });
                 page.map_or(Value::Null, |p| serde_json::json!({ "url": hover::page_url(p.name) }))
@@ -2425,6 +2459,14 @@ impl Server {
             }
             FoldingRangeRequest::METHOD => {
                 serde_json::to_value(file.map(|(a, f)| folding::folding_ranges_in(a, f)).unwrap_or_default())
+            }
+            SelectionRangeRequest::METHOD => {
+                let positions = serde_json::from_value::<SelectionRangeParams>(req.params.clone());
+                let positions = positions.map(|p| p.positions).unwrap_or_default();
+                serde_json::to_value(file.map(|(a, f)| selection::selection_ranges_in(a, f, &positions)))
+            }
+            SemanticTokensFullRequest::METHOD => {
+                serde_json::to_value(file.map(|(a, f)| tokens::semantic_tokens_in(a, f)))
             }
             DocumentLinkRequest::METHOD => {
                 serde_json::to_value(file.map(|(a, f)| links::document_links_in(a, f)).unwrap_or_default())

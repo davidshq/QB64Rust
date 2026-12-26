@@ -129,6 +129,40 @@ run of three or more comment lines.
 - **WHEN** a document has `DO` on line 2 and `LOOP` on line 5
 - **THEN** a folding range from line 2 to line 4 is offered
 
+### Requirement: Selection ranges
+The server SHALL answer `textDocument/selectionRange` with one list of ranges for each position, each range inside the
+next: the word, the expressions around it, the statement, the statements inside the block around it, the whole block with
+its first and last line, and so on to the whole file. The ranges SHALL be of the newest text. No range SHALL come twice.
+
+#### Scenario: Selection grows from a word to the file
+- **WHEN** the position is on `n` in `PRINT LEFT$(s$, n + 1); i`, the last statement of a `FOR` block
+- **THEN** the ranges are `n`, `n + 1`, `(s$, n + 1)`, `LEFT$(s$, n + 1)`, the statement, the statements between `FOR`
+  and `NEXT`, the block with both lines, and the file
+
+#### Scenario: Selection from an empty line
+- **WHEN** the position is on an empty line between two statements of a `DO` block
+- **THEN** the ranges hold the statements of the block, then the block, then the file
+
+### Requirement: Colors of a program
+The server SHALL answer `textDocument/semanticTokens/full` with a token for each word that has a color: a word of the
+language (`keyword`), a function of the language and a SUB or FUNCTION of the program (`function`), the name of a `TYPE`
+or an enum (`type`), a string and the text of `DATA` (`string`), a number (`number`), a comment (`comment`) and a
+metacommand (`macro`). A variable, a constant, a label and a member SHALL get none. A FUNCTION imported from a
+module has no color yet. The answer SHALL come from the parse
+alone, so a program with errors has colors. Asked after an edit, it SHALL be of the text after the edit. Lines of an `$IF` branch that is not compiled SHALL get none.
+
+#### Scenario: Colors of a program
+- **WHEN** a program has `IF LEN(a) > 0 THEN Show 2`, and `Show` is a SUB of it
+- **THEN** `IF` and `THEN` are keywords, `LEN` and `Show` functions, `0` and `2` numbers, and `a` has no token
+
+#### Scenario: Colors right after an edit
+- **WHEN** a program is changed and its colors are asked for before the parse that follows the edit
+- **THEN** the tokens are those of the changed text
+
+#### Scenario: Colors of a branch that is not compiled
+- **WHEN** a program has `$IF 1 = 2 THEN`, `PRINT 1`, `$ELSE`, `PRINT 2` and `$END IF` on lines of their own
+- **THEN** `PRINT 2` has tokens and `PRINT 1` has none
+
 ### Requirement: Go to definition
 The server SHALL answer `textDocument/definition` for a procedure name (in a call with or without `CALL`, in an
 expression, in a `DECLARE`) with the location of the first `SUB`/`FUNCTION` header of that name in file order,
@@ -415,9 +449,11 @@ line: the run of lines that are only a comment (`'` or `REM`), up to a blank lin
 each line's text with Markdown's characters escaped, leaving out a line with no letter or digit. On a built-in it
 SHALL give the built-in table's arguments and result, then the first sentence of the word's page of the language
 reference (`docs\reference\entries`), when it has one, and a link to that page on the project's website. On a
-keyword with a page it SHALL give that sentence and the link. A sentence SHALL be given only when it is about the
+keyword or a metacommand (`$CONSOLE`, also `'$INCLUDE` in a comment) with a page it SHALL give that sentence and
+the link. A sentence SHALL be given only when it is about the
 word: the page is the word's own, or a code span of the sentence starts with the word (`_MAX` on the page of
-`_MIN`, but not `TO` on the page of `FOR`). On anything else it SHALL give no hover.
+`_MIN`, but not `TO` on the page of `FOR`). Beside the link it SHALL say where the word comes from: `QuickBASIC 4.5`,
+`QB64pe` (which stands for QB64 too) or `QB64Rust`. On anything else it SHALL give no hover.
 
 #### Scenario: Variable
 - **WHEN** `SUB a` has `DIM n AS _UNSIGNED LONG` and the cursor is on a later `n` inside `a`
@@ -438,7 +474,7 @@ word: the page is the word's own, or a code span of the sentence starts with the
 
 #### Scenario: A keyword
 - **WHEN** the cursor is on `FOR`
-- **THEN** the hover gives the first sentence of the page of `FOR`
+- **THEN** the hover gives the first sentence of the page of `FOR`, and `From QuickBASIC 4.5.` with the link
 
 #### Scenario: A word covered beside another
 - **WHEN** the cursor is on `TO` in `FOR i = 1 TO 10`
@@ -449,8 +485,9 @@ word: the page is the word's own, or a code span of the sentence starts with the
 - **THEN** there is no hover
 
 ### Requirement: Declared encoding of a file
-The server SHALL answer `qb64rust/declaredEncoding`, whose params are `{ "uri" }`, with `{ "encoding", "by" }` for a
-file, open or not. `encoding` SHALL be `utf8` or `cp437`, as the file's program reads the file (spec
+The server SHALL answer `qb64rust/declaredEncoding`, whose params are `{ "uri" }`, with `{ "encoding", "by",
+"strings" }` for a file, open or not. `strings` SHALL be `utf8` or `cp437`: what the strings of the file's program hold,
+and so what it writes to its console. `encoding` SHALL be `utf8` or `cp437`, as the file's program reads the file (spec
 `compiler/source-encoding`, "A file's encoding"). `by` SHALL be `line` for the file's own `'$ENCODING` line,
 `settings` for the settings file or the program's UTF-8 strings, and null when nothing declares it. A file that
 is not there yet SHALL be answered as an empty file at its place, and an address that names no file with null.
@@ -461,7 +498,7 @@ is not there yet SHALL be answered as an empty file at its place, and an address
 
 #### Scenario: An include file of a program with UTF-8 strings
 - **WHEN** `main.bas` starts with `$STRINGS:UTF8` and includes `greet.bm`, with no settings file
-- **THEN** the answer for `greet.bm` is `utf8` and `settings`
+- **THEN** the answer for `greet.bm` is `utf8` and `settings`, and its `strings` are `utf8`
 
 #### Scenario: A file not saved yet
 - **WHEN** a folder's `qb64rust.toml` holds `encoding = "utf-8"` and `new.bas` is not in it yet
@@ -475,11 +512,16 @@ is not there yet SHALL be answered as an empty file at its place, and an address
 The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the program's
 index of its current text, as a hover is: `{ url }` with the address on the project's website of the language reference's page
 of the word at the position (or just before it), whether the page is the word's own or one that covers it beside
-another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a comment or a string.
+another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a string or
+in a comment that is no metacommand.
 
 #### Scenario: A built-in
 - **WHEN** the position is on `LEFT$`
 - **THEN** the answer is `{ url }` with the address ending in `docs/reference/left-str/`
+
+#### Scenario: A metacommand
+- **WHEN** the position is on `CONSOLE` or on `ONLY` in `$CONSOLE:ONLY`
+- **THEN** the answer is the page of `$CONSOLE`
 
 #### Scenario: A word in a comment
 - **WHEN** the position is on `CLS` in the line `' CLS`
@@ -566,8 +608,9 @@ on a line number or on no symbol.
 ### Requirement: Completion
 The server SHALL answer `textDocument/completion` with the names visible at the cursor: the variables of the
 procedure there, or of the main module, together with the shared ones; the procedures, constants, user types and
-labels; the built-ins, with the old table's spelling; and the keywords. Each item SHALL say its kind. When no index
-is ready, the last index of the program SHALL be used.
+labels; the built-ins, with the old table's spelling; and the keywords. Each item SHALL say its kind. A built-in and a
+keyword with a page of the language reference SHALL carry the text of its hover, which says where the word comes from.
+When no index is ready, the last index of the program SHALL be used.
 
 #### Scenario: Local names in a SUB
 - **WHEN** the cursor is inside `SUB a`, which has a local `inner`, and the main module has a non-shared `outer`

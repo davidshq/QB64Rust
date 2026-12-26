@@ -2,7 +2,7 @@
 //! from the semantic index (the last one when none is ready for the current text), the built-ins as the table
 //! spells them, and the reserved words; after `x.` for a variable of a user type, that type's members alone.
 
-use crate::hover::{builtin_text, form, name_end};
+use crate::hover::{builtin_text, form, keyword_text, name_end};
 use crate::index::{EntryKind, Indexed};
 use lsp_types::{CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind};
 use qb64rust_base::FileId;
@@ -94,6 +94,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             out.push(CompletionItem {
                 label: (*k).to_string(),
                 kind: Some(CompletionItemKind::KEYWORD),
+                documentation: keyword_text(k.as_bytes()).map(markdown),
                 ..CompletionItem::default()
             });
         }

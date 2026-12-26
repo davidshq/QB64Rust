@@ -1,0 +1,27 @@
+---
+source: crates/lsp/tests/it/features.rs
+expression: got
+---
+$CONSOLE:ONLY Macro
+OPTION Keyword | _EXPLICIT Keyword
+TYPE Keyword | Point Type
+AS Keyword | LONG Keyword
+END Keyword | TYPE Keyword
+DIM Keyword | SHARED Keyword | AS Keyword | Point Type | AS Keyword | _UNSIGNED Keyword | LONG Keyword | ' two Comment
+CONST Keyword | 10 Number
+REDIM Keyword | _PRESERVE Keyword | 1 Number | TO Keyword | 3 Number | AS Keyword | STRING Keyword | 8 Number
+FOR Keyword | 1 Number | TO Keyword | STEP Keyword | 2 Number
+AND Keyword | 3 Number
+IF Keyword | LEN Function | 1 Number | 0 Number | THEN Keyword | PRINT Keyword | "yes" String | Half! Function
+NEXT Keyword
+Show Function
+CALL Keyword | Show Function | 2 Number
+_DELAY Keyword | 0.5 Number
+END Keyword
+DATA Keyword | one,2 String
+SUB Keyword | Show Function | AS Keyword | LONG Keyword
+? Keyword
+END Keyword | SUB Keyword
+FUNCTION Keyword | Half! Function | AS Keyword | LONG Keyword
+Half! Function | 2 Number
+END Keyword | FUNCTION Keyword

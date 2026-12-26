@@ -29,14 +29,10 @@ The IDE is a full-featured one, for anyone who writes BASIC, and does not send p
 
 | Need | State here | Where it is tracked |
 |---|---|---|
-| Colors from the server: `textDocument/semanticTokens` | Not built. The IDE colors with a keyword list of its own until then | `someday\tools.md`, group `semantic-tokens` |
-| The examples, the tutorial and the cookbook as lists with titles and topics, to ship in the IDE's installer | Not built. The reference's examples are files in `tests\reference\examples`; the guide is in `docs\guide` | Not tracked yet |
 | Messages in plain words for the commonest beginner's mistakes | Five of twenty read poorly (`studies\55` §9) | `someday\tools.md`, group `beginner-messages` |
 | A release the installer can take the compiler and the C++ toolchain from | Yes, as they are. The IDE's installer trial (2026-12-21, its `installer\README.md`) took `qb64rust-win-x64-0.9.0.zip` unchanged, and the llvm-mingw zip checked and unpacked by `qb64rust toolchain install --from-zip`. It found one bug here: a space in the compiler's own path failed every build, fixed after 0.9.0. A program in a folder with a space still does not build (`STATUS.md`, known bugs) | `STATUS.md`, known bugs |
 | A report of a program's time per SUB | Not built. `--coverage` counts how often each line ran | Not tracked yet |
 | An evaluator of BASIC expressions and statements in the debug adapter, for an Immediate tab | Not built. A watch takes names only | `someday\tools.md`, group `debugger` |
-| Expanding the selection to the enclosing block: `textDocument/selectionRange` | Not built. The server has document symbols, whose `selection_range` is a different thing | Not tracked yet |
-| Where each word comes from (QuickBASIC 4.5, QB64pe or QB64Rust), for hover and completion | Not recorded per word. QB64's words start with `_`; QB64Rust's own are behind `$EXTENSIONS` | Not tracked yet |
 | The results of `qb64rust test` as each test ends, for a list in the window | `--format json` exists; whether it reports each test as it ends was not checked | Not tracked yet |
 | The SUBs and FUNCTIONs of a whole program | Built: the request `qb64rust/program` | |
 | The reference page of the word under the cursor | Built: `qb64rust/helpPage`, answered from the current text since 2026-12-21 | |

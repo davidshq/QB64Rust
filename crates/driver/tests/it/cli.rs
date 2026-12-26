@@ -6921,6 +6921,56 @@ fn dap_pause_and_disconnect() {
     assert!(!alive, "the program ended with the session");
 }
 
+/// A prompt without a line end reaches a pipe before the program waits for its answer (D-132; spec
+/// `language/console-and-window`, "A prompt arrives before its answer"), as an editor that shows a program's output needs.
+#[test]
+fn a_prompt_reaches_a_pipe_before_its_answer() {
+    use std::io::{Read as _, Write as _};
+    let d = scratch("prompt-pipe");
+    let program = "$CONSOLE:ONLY\nPRINT \"One\"; \"? \";\nLINE INPUT a$\nLINE INPUT \"Two? \"; b$\n\
+         PRINT \"Three? \";\nc$ = INPUT$(1)\nPRINT a$; b$; c$\nSYSTEM\n";
+    std::fs::write(d.join("ask.bas"), program).unwrap();
+    let exe = d.join("ask.exe");
+    let o = qb64rust_build(&d, &["-q", "-x", "ask.bas", "-o", exe.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let mut child = unattended(&exe)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = child.stdout.take().unwrap();
+    // Read on a thread of its own: without the flush the prompt never comes, and the test must end.
+    let (send, seen) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut byte = [0];
+        while out.read(&mut byte).is_ok_and(|n| n == 1) && send.send(byte[0]).is_ok() {}
+    });
+    let until = |end: &str| {
+        let mut got = String::new();
+        while !got.ends_with(end) {
+            match seen.recv_timeout(PROGRAM_LIMIT) {
+                Ok(byte) => got.push(char::from(byte)),
+                Err(e) => return Err(format!("{e} after {got:?}")),
+            }
+        }
+        Ok(got)
+    };
+    let mut answer = |text: &[u8]| child.stdin.as_mut().unwrap().write_all(text).unwrap();
+    let first = until("One? ");
+    answer(b"a\n");
+    let second = until("Two? ");
+    answer(b"b\n");
+    let third = until("Three? ");
+    answer(b"c");
+    let last = until("abc");
+    let _ = child.kill();
+    let _ = child.wait();
+    reader.join().unwrap();
+    for part in [first, second, third, last] {
+        part.unwrap();
+    }
+}
+
 /// Measured for change `m5-debug-launch` (its design D6, "Measured"): `console` `integratedTerminal` through the
 /// proxy. `lldb-dap` asks the client to start a command (`runInTerminal`); the test starts it as a terminal would,
 /// with its stdin a pipe, types a number there for the program's `INPUT`, and the program stops at a breakpoint

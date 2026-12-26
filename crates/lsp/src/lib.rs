@@ -22,9 +22,11 @@ pub mod index;
 pub mod links;
 pub mod owner;
 pub mod rename;
+pub mod selection;
 mod server;
 pub mod signature;
 pub mod symbols;
+pub mod tokens;
 pub mod uri;
 mod walk;
 

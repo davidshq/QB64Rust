@@ -33,6 +33,16 @@ built with a window and no console, as the old compiler builds it (`language/scr
 - **WHEN** a program is `PRINT 1`
 - **THEN** it compiles with no diagnostic, and its settings say a window and no console
 
+### Requirement: A prompt arrives before its answer
+Before an `INPUT` or a `LINE INPUT` waits for the console's input, the text printed so far, the prompt
+included, SHALL be written out, also without a line end and also into a pipe or a file. The same SHALL hold for an
+`INPUT$` whose input is redirected; on Windows it does not hold for one that reads the keyboard. QB64pe does so on
+Linux and macOS only (`DIVERGENCES-QB64PE.md` D-132).
+
+#### Scenario: A prompt into a pipe
+- **WHEN** a `$CONSOLE:ONLY` program runs `LINE INPUT "Two? "; b$` with its input and output in pipes
+- **THEN** the reader of its output gets `Two? ` before it has sent the answer
+
 ### Requirement: $CONSOLE:ONLY
 `$CONSOLE:ONLY` SHALL make the console the destination and the source at its line, each time it stands, and SHALL
 make the program one without a window. A program with both `$CONSOLE:ONLY` and `$CONSOLE`, in either order, SHALL

@@ -436,6 +436,8 @@ fn initialize_and_exit() {
             "hoverProvider",
             "referencesProvider",
             "renameProvider",
+            "selectionRangeProvider",
+            "semanticTokensProvider",
             "signatureHelpProvider",
             "textDocumentSync",
             "workspaceSymbolProvider"
@@ -918,14 +920,38 @@ fn the_declared_encoding_of_a_closed_file() {
             .response_result
             .unwrap()
     };
-    assert_eq!(ask("plain.bas"), json!({ "encoding": "cp437", "by": null }));
-    assert_eq!(ask("line.bas"), json!({ "encoding": "utf8", "by": "line" }));
-    assert_eq!(ask("project/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
-    assert_eq!(ask("project/old.bas"), json!({ "encoding": "cp437", "by": "line" }));
-    assert_eq!(ask("strings/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
-    assert_eq!(ask("strings/greet.bm"), json!({ "encoding": "utf8", "by": "settings" }));
-    assert_eq!(ask("new.bas"), json!({ "encoding": "cp437", "by": null }));
-    assert_eq!(ask("project/new.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(
+        ask("plain.bas"),
+        json!({ "encoding": "cp437", "by": null, "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("line.bas"),
+        json!({ "encoding": "utf8", "by": "line", "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("project/main.bas"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("project/old.bas"),
+        json!({ "encoding": "cp437", "by": "line", "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("strings/main.bas"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "utf8" })
+    );
+    assert_eq!(
+        ask("strings/greet.bm"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "utf8" })
+    );
+    assert_eq!(
+        ask("new.bas"),
+        json!({ "encoding": "cp437", "by": null, "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("project/new.bas"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "cp437" })
+    );
     let answer = c.request("qb64rust/declaredEncoding", json!({ "uri": "untitled:1" }));
     assert_eq!(answer.response_result.unwrap(), Value::Null);
     c.shutdown().unwrap();
@@ -943,7 +969,7 @@ fn the_declared_encoding_of_an_open_file() {
         .request("qb64rust/declaredEncoding", json!({ "uri": u }))
         .response_result
         .unwrap();
-    assert_eq!(answer, json!({ "encoding": "utf8", "by": "line" }));
+    assert_eq!(answer, json!({ "encoding": "utf8", "by": "line", "strings": "cp437" }));
     c.shutdown().unwrap();
 }
 
@@ -1113,6 +1139,33 @@ fn workspace_symbols() {
     c.shutdown().unwrap();
 }
 
+/// "Colors of a program" and "Growing a selection": asked at once after an edit, before the parse that follows it, both
+/// are of the text as it is now.
+#[test]
+fn colors_and_selections_are_of_the_newest_text() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "CLS\n");
+    let colors = |c: &mut Client| {
+        let params = json!({ "textDocument": { "uri": u } });
+        let found = c.request("textDocument/semanticTokens/full", params);
+        found.response_result.unwrap()["data"].clone()
+    };
+    assert_eq!(colors(&mut c), json!([0, 0, 3, 0, 0]));
+    c.change(&u, 2, "BEEP\nPRINT 12\n");
+    assert_eq!(
+        colors(&mut c),
+        json!([0, 0, 4, 0, 0, 1, 0, 5, 0, 0, 0, 6, 2, 4, 0]),
+        "right after an edit"
+    );
+    c.change(&u, 3, "\n\nPRINT 12\n");
+    let at = json!({ "textDocument": { "uri": u }, "positions": [{ "line": 2, "character": 7 }] });
+    let found = c.request("textDocument/selectionRange", at).response_result.unwrap();
+    assert_eq!(found[0]["range"]["start"], json!({ "line": 2, "character": 6 }));
+    c.shutdown().unwrap();
+}
+
 /// "Reference page of a word": the page of a built-in and of a keyword at the cursor; none for a variable, nor for
 /// the word in a comment.
 #[test]
@@ -1120,7 +1173,10 @@ fn help_page_of_the_word_at_the_cursor() {
     let dir = temp();
     let (mut c, _) = Client::start(dir.path(), Value::Null);
     let u = uri(dir.path(), "p.bas");
-    c.open(&u, "x$ = LEFT$(\"ab\", 1)\r\nFOR i = 1 TO 2: NEXT\r\n' CLS\r\n");
+    c.open(
+        &u,
+        "x$ = LEFT$(\"ab\", 1)\r\nFOR i = 1 TO 2: NEXT\r\n' CLS\r\n$CONSOLE:ONLY\r\n",
+    );
     let page = |c: &mut Client, line: u32, character: u32| {
         let params = json!({ "textDocument": { "uri": u }, "position": { "line": line, "character": character } });
         c.request(qb64rust_lsp::HELP_PAGE, params).response_result.unwrap()
@@ -1140,6 +1196,8 @@ fn help_page_of_the_word_at_the_cursor() {
     );
     assert_eq!(page(&mut c, 0, 0), Value::Null, "a variable");
     assert_eq!(page(&mut c, 2, 3), Value::Null, "in a comment");
+    assert_eq!(page(&mut c, 3, 0), json!({ "url": format!("{site}meta-console/") }));
+    assert_eq!(page(&mut c, 3, 11), json!({ "url": format!("{site}meta-console/") }));
     // Asked at once after an edit, before the parse that follows it: the word there now.
     c.change(&u, 2, "x$ = LEFT$(\"ab\", 1)\r\nCLS\r\n");
     assert_eq!(

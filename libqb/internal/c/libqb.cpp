@@ -2449,7 +2449,7 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
             if (redirected) {
                 // redirected input: read it, Input past end of file at its end
                 for (x = 0; x < n; x++) {
-                    c = fgetc(stdin);
+                    c = qb64rust_stdin_getc(); // QB64Rust: it writes a prompt out first (D-132)
                     if (c == EOF) {
                         str->len = x;
                         error(62);

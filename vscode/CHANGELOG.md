@@ -14,6 +14,11 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
   the program stopped at the first pass with an error. A log message shows variables too: `total is {total}`. A
   condition that cannot be read is refused, with the reason.
 - **"Break on Value Change" takes a condition**, such as `> 100`, and then stops only at such a value.
+- **Your own SUBs, FUNCTIONs and `TYPE`s have a color**, in a theme that uses semantic colors: the language server now
+  says what each word is.
+- **"Expand Selection" (Shift+Alt+Right) goes by the program**: the word, the expression, the statement, the lines of
+  the block, the whole block.
+- **Hover and completion say where a word comes from**: QuickBASIC 4.5, QB64pe or QB64Rust.
 - **A hint at `$DEBUG`** says that debugging needs no such line: F5 debugs any program. It was a warning that the
   line works only in QB64pe's IDE.
 
