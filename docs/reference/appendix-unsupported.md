@@ -4,7 +4,7 @@
 
 The forms QB64pe accepts that QB64Rust still rejects with "not supported yet", and the forms it builds
 that no test runs, from `docs/todo/someday/qb64pe-features.md` ("Deferred QB64pe features", where each
-row says why it waits). 47 rows.
+row says why it waits). 46 rows.
 
 | Group | Form |
 |---|---|
@@ -53,8 +53,7 @@ row says why it waits). 47 rows.
 | upstream | A whole member array as a buffer or a list of values, added by QB64pe after the reference (its issue 818, with `$UNSTABLE:TYPEFIELDS`): `GET #` and `PUT #` of `owner.members()`, graphics `GET` and `PUT`, `PALETTE USING`, `CALL INTERRUPT`, and `INPUT #`, `PRINT #` and `WRITE #` of a whole array (`INPUT #fh, box.liveNums()`). A member array of variable-length strings, or of a type with `_DYNAMIC` member arrays, is an error as a raw buffer |
 | upstream, declare-library | Checked `DECLARE SUB` and `DECLARE FUNCTION` lines, added by QB64pe after the reference: a line whose parameter or result types differ from the procedure's own line is an error, and so is `AS ANY` without a BASIC `SUB` or `FUNCTION` of that name, even when the line is never called ("AS ANY requires a matching BASIC SUB or FUNCTION (legacy external libraries are not supported)"). Where the procedure takes `AS LONG`, an `INTEGER` array passed through `AS ANY` is "Incorrect array type passed to sub" |
 | upstream, fonts | FreeType 2.15.0 and PSF fonts, from QB64pe after the reference: `_LOADFONT` reads PSF bitmap fonts, and `_UPRINTSTRING` with a built-in font draws a character above 127 as its code page 437 glyph, or `?` when code page 437 lacks it. The reference draws the glyph at the code point's number up to 255 and a blank above (QB64pe issue 679, in the row of open issues below). The same commit keeps the last mouse move in the console's input queue on Windows |
-| upstream, sound | Sound files of 2 GB or more, and long sounds' times. The audio code opens a file with `fopen`, `fseek` and `ftell`, whose `long` is 32 bits on Windows, and `_SNDLEN` and `_SNDGETPOS` go through miniaudio's `float` seconds. QB64pe now uses 64-bit file positions (`_fseeki64`, `fseeko`) and divides the 64-bit frame count by the sample rate as a `DOUBLE`; the MOD, MIDI, HVL and RAD decoders now check a file's header before reading the whole file into memory |
-| upstream, runtime | New versions of the libraries under libqb, from QB64pe after the reference: miniaudio 0.11.26 (ours 0.11.25), stb_vorbis, stb_image and stb_image_write, nanosvg, miniz, clip, the Opal emulator of the RAD player, and WebP by `sg_webp` in place of `tiny_webp` |
+| upstream, runtime | New versions of the libraries under libqb, from QB64pe after the reference: stb_vorbis, stb_image and stb_image_write, nanosvg, miniz, clip, the Opal emulator of the RAD player, and WebP by `sg_webp` in place of `tiny_webp` |
 
 ## Other limits, the same as QB64pe's
 

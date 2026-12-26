@@ -12,6 +12,10 @@ are released together under one version number.
   conventional memory were not always given back, so a long loop could end in "Out of memory", as in QB64pe.
 - **A program whose large variables do not fit in conventional memory ends in "Out of memory"**, not in a crash, as
   QB64pe's does. An example is a `STRING * 70000` whose `VARPTR` is taken.
+- **Sound files of 2 GB or more open on Windows**, and `_SNDLEN` and `_SNDGETPOS` give exact `DOUBLE` values: 800
+  frames at 8000 Hz are `.1`, where QB64pe gives `.1000000014901161`.
+- **Sound programs on Linux no longer hang now and then without a sound card**, nor crash when they end while a MIDI
+  file is being decoded.
 
 ## 0.10.0
 

@@ -161,11 +161,13 @@ class WholeTest(unittest.TestCase):
         self.assertEqual(sorted(unit_tests.WHOLE_PROGRAMS), on_disk)
 
     def test_each_program_declares_a_header_that_exists(self):
-        """Each program's DECLARE LIBRARY names a header beside it."""
+        """Each program's DECLARE LIBRARY names a header beside it; one that passes by its exit status may have none."""
         folder = unit_tests.REPO / unit_tests.WHOLE
         for name in unit_tests.WHOLE_PROGRAMS:
             with self.subTest(name=name):
                 text = (folder / f"{name}.bas").read_text()
+                if name in unit_tests.EXIT_STATUS and "DECLARE LIBRARY" not in text:
+                    continue
                 header = text.split('DECLARE LIBRARY "', 1)[1].split('"', 1)[0]
                 self.assertTrue((folder / f"{header}.h").is_file(), header)
 

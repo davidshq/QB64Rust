@@ -5,7 +5,7 @@ lines, branches and functions of each libqb file its unit tests run on Windows (
 Only the files a test program is written for have a row. What the suites run is in `coverage.md`. Do not
 edit by hand.
 
-Commit `c7923e4c + changes`; 51 test programs, 0 of them without counts.
+Commit `cee1f2ed + changes`; 53 test programs, 0 of them without counts.
 The network tests' loopback checks did not run: they run only in the suites VM.
 
 | File | Test programs | Lines | Branches | Functions |
@@ -14,7 +14,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/buffer.cpp` | `buffer` | 51 / 55 (92.7%) | 11 / 12 (91.7%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/colors.cpp` | `colors` | 299 / 299 (100.0%) | 166 / 174 (95.4%) | 9 / 9 (100.0%) |
 | `internal/c/libqb/src/command.cpp` | `command` | 44 / 44 (100.0%) | 17 / 18 (94.4%) | 3 / 3 (100.0%) |
-| `internal/c/libqb/src/datetime.cpp` | `datetime` | 124 / 192 (64.6%) | 23 / 54 (42.6%) | 7 / 10 (70.0%) |
+| `internal/c/libqb/src/datetime.cpp` | `datetime` | 144 / 192 (75.0%) | 31 / 54 (57.4%) | 8 / 10 (80.0%) |
 | `internal/c/libqb/src/display.cpp` | `display` | 526 / 578 (91.0%) | 242 / 276 (87.7%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/draw.cpp` | `draw` | 499 / 499 (100.0%) | 247 / 260 (95.0%) | 5 / 5 (100.0%) |
 | `internal/c/libqb/src/drawing.cpp` | `drawing` | 1090 / 1156 (94.3%) | 502 / 562 (89.3%) | 40 / 40 (100.0%) |
@@ -26,7 +26,7 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/gfs.cpp` | `gfs_calls` | 590 / 795 (74.2%) | 346 / 530 (65.3%) | 23 / 23 (100.0%) |
 | `internal/c/libqb/src/graphics-get-put.cpp` | `graphics_get_put` | 534 / 534 (100.0%) | 324 / 334 (97.0%) | 2 / 2 (100.0%) |
 | `internal/c/libqb/src/graphics.cpp` | `maptriangle` | 2062 / 2275 (90.6%) | 842 / 986 (85.4%) | 2 / 9 (22.2%) |
-| `internal/c/libqb/src/hardware-rendering.cpp` | `hardware_rendering`, `hardware_rendering_window`, `hardware_drawing` | 1262 / 1391 (90.7%) | 459 / 564 (81.4%) | 29 / 29 (100.0%) |
+| `internal/c/libqb/src/hardware-rendering.cpp` | `hardware_rendering`, `hardware_rendering_window`, `hardware_drawing` | 1261 / 1391 (90.7%) | 460 / 564 (81.6%) | 29 / 29 (100.0%) |
 | `internal/c/libqb/src/hexoctbin.cpp` | `hexoctbin` | 208 / 208 (100.0%) | 96 / 96 (100.0%) | 6 / 6 (100.0%) |
 | `internal/c/libqb/src/icon.cpp` | `icon`, `icon_window` | 14 / 14 (100.0%) | 10 / 10 (100.0%) | 1 / 1 (100.0%) |
 | `internal/c/libqb/src/image-api.cpp` | `image_api` | 738 / 762 (96.9%) | 364 / 376 (96.8%) | 23 / 23 (100.0%) |
@@ -52,4 +52,5 @@ The network tests' loopback checks did not run: they run only in the suites VM.
 | `internal/c/libqb/src/string_functions.cpp` | `string_functions` | 281 / 313 (89.8%) | 175 / 218 (80.3%) | 13 / 13 (100.0%) |
 | `internal/c/libqb/src/text-output.cpp` | `text_output` | 1065 / 1183 (90.0%) | 542 / 654 (82.9%) | 19 / 20 (95.0%) |
 | `internal/c/libqb/src/x86-emulator.cpp` | `x86_emulator`, `x86_emulator_exit` | 726 / 915 (79.3%) | 518 / 552 (93.8%) | 7 / 7 (100.0%) |
+| `internal/c/parts/audio/audio.cpp` | `sound_files`, `sound_exit` | 548 / 2493 (22.0%) | 184 / 1240 (14.8%) | 52 / 154 (33.8%) |
 | `internal/c/qbx.cpp` | `qbx_calls` | - | - | - |

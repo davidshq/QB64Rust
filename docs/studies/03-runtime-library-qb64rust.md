@@ -143,6 +143,8 @@ software one (D-086).
 ## 5. Audio
 
 The audio callback takes `RawStream`'s lock before it swaps the buffers, which ends a heap corruption (D-062).
+The lists of sound handles and of files in memory have locks of their own, as in QB64pe's `50c371e13`. The table of MIDI
+instruments is made before the audio engine, so that it outlives the engine's threads at exit (D-128).
 
 ## 6. Files and system services
 
@@ -223,7 +225,7 @@ A change to a part then leaves the other programs' pass keys as they were. How t
 
 The libraries and their versions are QB64pe's (§8.4 of its study). Our changes to the code:
 
-- `audio.cpp`: D-062 and D-084.
+- `audio.cpp`: D-062, D-084, D-127 and D-128. miniaudio is 0.11.26 (D-129), and libxmp-lite and QOA are newer too.
 - `font.cpp`: text in UTF-8.
 - `gui.cpp`: the dialogs and `BEEP` of a page on the wasm target.
 - GLFW's `nsgl_context.m`: the software renderer on macOS (D-086).

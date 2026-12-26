@@ -269,6 +269,31 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-086; libqb's `_glfwCreateContextNSGL` (`libqb/internal/c/parts/core/glfw/src/nsgl_context.m`).
 - **Sent:** not yet. Better sent to GLFW, from which QB64pe would take it.
 
+## A program that ends while a MIDI sound is decoded crashes on Linux
+
+- **Wrong:** a console program that opens four MIDI sounds with `_SNDOPEN(..., "memory")` and ends at once with
+  `SYSTEM` crashes (exit 139). Measured on Linux with QB64Rust's build of the same libqb code, 4 of 4 runs; not run with
+  QB64pe itself. No crash was seen on Windows. The program: `tests\libqb\whole\sound_exit.bas`.
+- **Where:** `internal/c/parts/audio/audio.cpp`, the constructor of `AudioEngine` (line 2219; 2320 in QB64pe's
+  `a5007adca`, which has the same fault). `InstrumentBankManager::Instance()` is a function's static, first made by the
+  MIDI decoder, so after `AudioEngine`. C++ destroys it first, while miniaudio's thread still decodes with it.
+- **Fix:** call `InstrumentBankManager::Instance();` at the start of that constructor, so that it is destroyed after
+  the audio engine. 0 of 100 runs crash then.
+- **Here:** `DIVERGENCES-QB64PE.md` D-128.
+- **Sent:** not yet.
+
+## `_SNDLIMIT` with `_SNDLEN`'s value stops a looping sound
+
+- **Wrong:** a limit of the sound's length or more is ignored. Since pull request 847 `_SNDLEN` gives an exact
+  `DOUBLE`, but `_SNDLIMIT` still compares with a `float` length. For a sound of .1 s that is above .1, so
+  `_SNDLIMIT h, _SNDLEN(h)` sets a limit, and a sound started by `_SNDLOOP` stops. QB64pe 4.7.0 plays on. Measured with
+  that code in QB64Rust at .1, .2 and .3 s; read in QB64pe's `a5007adca`, not run.
+- **Where:** `internal/c/parts/audio/audio.cpp`, `SetSoundStopTime` (line 3459 in `a5007adca`).
+- **Fix:** compare `static_cast<float>(limit)` with `static_cast<float>(GetSoundDuration(handle))`. That also covers a
+  length kept in a `SINGLE`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-127.
+- **Sent:** not yet.
+
 ## Other candidates
 
 Bugs this project fixes in the `CONST` evaluator (built by `const-rulings`), which QB64pe might also want (not

@@ -27,7 +27,7 @@ Left out, the channels are 1 and the bits 32.
 <!-- src: tests\corpus\slice\s128_sound_new_memory -->
 
 Left out, the rate is the sound device's, the one `_SNDRATE` gives. A rate of 0 gives 0.
-<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3470-3504 -->
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3633-3667 -->
 
 A copy of it holds the samples written into its block.
 <!-- src: tests\corpus\slice\s128_sound_new_memory -->

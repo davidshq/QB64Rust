@@ -75,6 +75,13 @@ in `tests\verification\diverged\`.
 | P4 (Claude) | print, upstream | `PRINT 15 NOT 7` was refused | It prints two items: D-119 | QB64pe `036058ee2` (pull request 854) |
 | P4 (Claude) | window, upstream | `_FULLSCREEN` did nothing with a screen larger than the display | It goes full screen: D-120 | QB64pe `50c371e13` (pull request 800) |
 
+Built 2026-12-24 (user: "do audio engine and sound files of 2 GB or more"):
+
+| Priority | Group | Form | What was built | Source |
+|---|---|---|---|---|
+| P2 | sound, platforms | Whether D-062 ended the audio crashes on Linux, and more of QB64pe's fix if not | Measured on Linux: `sound_test` 0 of 120 runs and `v29_a_sound_queue` 0 of 500 failed with D-062 alone, but `v39_c_files_raw_midi` hung in 9 of 800. The rest of `50c371e13` is taken; the hang needed miniaudio 0.11.26 (D-129), and a crash at exit a fix of our own (D-128) | The `just merge` of `we-like-changes`, 2026-11-06 |
+| P4 (Claude) | upstream, sound | Sound files of 2 GB or more, and long sounds' times | D-127 | QB64pe `4fdccfd22`, `4f5f0d5ee` (pull request 847) |
+
 Built 2026-12-08 (user: "implement those items we should do from a pragmatic engineering perspective"), in the
 same way.
 

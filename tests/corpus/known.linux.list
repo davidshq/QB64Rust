@@ -24,7 +24,7 @@ slice/s125_library_runtime_dll	windows: DECLARE DYNAMIC LIBRARY "kernel32"
 slice/s156_system_builtins	windows: SHELLs cmd
 slice/s23_preprocessor	windows: its $IF LINUX branch holds invalid BASIC on purpose, and QB64pe's Linux build rejects it too
 slice/s43_shell_environ	windows: SHELLs cmd
-slice/s129_sound_files_raw_midi	varies: crashes now and then with ALSA's null device, in QB64pe's build too (2 runs in 5)
+slice/s129_sound_files_raw_midi	windows: opens its WAV file in another case than its name, which only Windows' file names ignore
 slice/s150_builtins_more	varies: _FILES$ lists a folder in the file system's order, which differs between Linux file systems
 slice/s74_sound_queue	varies: ALSA's null device plays nothing, so the queue's length is not a sound card's; QB64pe's build crashes (double free)
 slice/s75_sound_wait	varies: ALSA's null device plays nothing, so SOUND and PLAY do not hold the program; QB64pe's build crashes (invalid free)

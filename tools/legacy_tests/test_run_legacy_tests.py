@@ -3685,7 +3685,7 @@ class PlatformRecordings(CorpusFixture):
         ):
             path = rlt.REPO / "tests" / folder / "known.linux.list"
             self.assertTrue(path.is_file(), path)
-            self.assertTrue(rlt.load_linux_list(path, suite))
+            rlt.load_linux_list(path, suite)  # raises for a bad row; a list may be empty
 
     def test_a_windows_only_program_is_skipped_on_linux(self):
         # "A Windows-only program": listed in the suite's known.linux.list as `windows`.

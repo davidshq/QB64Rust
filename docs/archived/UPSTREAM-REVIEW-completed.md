@@ -11,6 +11,9 @@ newest first:
 
 | Commit | What it does | What came of it |
 |---|---|---|
+| `4fdccfd22`, `4f5f0d5ee` | Sound files of 2 GB or more, and `_SNDLEN` and `_SNDGETPOS` as `DOUBLE` (pull request 847) | Taken 2026-12-24: D-127 |
+| `40b19023e` | miniaudio 0.11.26 (pull request 833) | Taken 2026-12-24: D-129 |
+| `50c371e13`, the rest of its audio part | Locks in the audio engine, libxmp-lite and QOA updated (pull request 800) | Taken 2026-12-24: D-062, D-084 |
 | `50c371e13`, its `_FULLSCREEN` part | `_FULLSCREEN` with a screen larger than the display (pull request 800) | Taken 2026-12-23: D-120 |
 | `036058ee2` | `PRINT 15 NOT 7` prints two items (pull request 854) | Taken 2026-12-23: D-119 |
 | `0d1573c81` | At least 8 MB of stack for a thread on Linux and macOS (pull request 828) | Taken 2026-12-23: D-118 |

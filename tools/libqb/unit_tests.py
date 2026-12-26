@@ -95,6 +95,8 @@ WHOLE_PROGRAMS = {
     "keyboard": "internal/c/libqb/src/keyboard.cpp",
     "keyboard_window": "internal/c/libqb/src/keyboard.cpp",
     "mouse_window": "internal/c/libqb/src/mouse.cpp",
+    "sound_files": "internal/c/parts/audio/audio.cpp",
+    "sound_exit": "internal/c/parts/audio/audio.cpp",
     "shell_calls": "internal/c/libqb/src/shell.cpp",
     "maptriangle": "internal/c/libqb/src/graphics.cpp",
     "hardware_drawing": "internal/c/libqb/src/hardware-rendering.cpp",
@@ -118,7 +120,7 @@ WHOLE_BUILD_TIMEOUT = 900
 ALL_PASSED = re.compile(r"^\S+: \d+ checks, 0 failed$", re.MULTILINE)
 # The whole-libqb programs that test libqb ending the program itself: each passes with this exit status, which only
 # that end gives, and prints no summary line.
-EXIT_STATUS = {"x86_emulator_exit": 37, "libqb_end_window": 37}
+EXIT_STATUS = {"x86_emulator_exit": 37, "libqb_end_window": 37, "sound_exit": 37}
 # On Windows a whole-libqb program runs through this helper on a desktop that is never shown, as the runner runs
 # programs, so that a message box libqb opens on an error does not appear on the user's desktop.
 PRESS_ANY_KEY = Path("tools/legacy_tests/press_any_key.py")
