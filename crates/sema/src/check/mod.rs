@@ -43,6 +43,7 @@ use crate::{
     ConstId, LabelId, Place, ProcId, Program, Shape, Stmt, StmtKind, Storage, SymbolKind, Ty, TypeId, Var, VarId,
 };
 use qb64rust_base::cp437::{self, BadChar};
+use qb64rust_base::extensions::Feature;
 use qb64rust_base::fixes::Fixes;
 use qb64rust_base::{Diagnostics, FileId, SourceMap, Span, show_bytes, to_u32};
 use qb64rust_syntax::ParsedProgram;
@@ -152,6 +153,8 @@ fn check_once(
         labels_by_name: HashMap::new(),
         label_of_def: HashMap::new(),
         jumps_into: HashMap::new(),
+        jumps_into_try: HashMap::new(),
+        try_depth: 0,
         jump_words: HashSet::new(),
         doubt_words: HashSet::new(),
         sub_call_lines: HashMap::new(),
@@ -782,8 +785,6 @@ struct CallArg {
     param: VarId,
     /// The variable or array the place is part of.
     root: VarId,
-    /// A plain variable that is not of a user type (not an element, not a member).
-    plain: bool,
     span: Span,
 }
 
@@ -852,6 +853,11 @@ struct Checker<'a> {
     /// The targets of `GOTO` and `ON … GOTO` that stand in a block the jump is not in, each with the first word of
     /// that block and its line ([`Checker::find_jumps_into`]). Filled only where the edition `next` is on.
     jumps_into: HashMap<Span, (String, u32)>,
+    /// The target of each jump that goes into a part of a `TRY` block, with the line of the `TRY`: an error in every
+    /// edition (spec `language/try-blocks`, "Leaving a TRY block").
+    jumps_into_try: HashMap<Span, u32>,
+    /// How many `TRY` blocks stand around the statement being checked.
+    try_depth: usize,
     /// The words the jumps of the whole program name as their targets, in upper case ([`Self::collect_jump_words`]).
     jump_words: HashSet<String>,
     /// The words on lines the parser could not read: one of them may be a jump's target.
@@ -1887,6 +1893,8 @@ impl Checker<'_> {
             line,
             include_line,
             checked: self.at.checking,
+            keeps: self.file_extensions(span.file).is_on(Feature::TryCatch),
+            skip: 0,
             kind,
         };
         self.sink().push(stmt);
@@ -2141,7 +2149,7 @@ impl Checker<'_> {
                 // old compiler's warning from the command line (`qb64pe.bas` 3556).
                 Ok(ConsoleMeta::Debug) => {
                     self.settings.debug.get_or_insert(tok.span);
-                    self.diags.warning(tok.span, "$DEBUG features only work from the IDE")
+                    self.diags.warning(tok.span, qb64rust_base::DEBUG_ONLY_IN_IDE)
                 }
                 Err(msg) => return Err(self.error(tok.span, msg)),
             }

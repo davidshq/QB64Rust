@@ -46,6 +46,7 @@
 #include "qb_http.h"
 #include "qblist.h"
 #include "qbs.h"
+#include "qb64rust-file.h" // BSAVE and BLOAD (QB64Rust)
 #include "qb64rust-hardware-rendering.h" // what libqb/src/hardware-rendering.cpp shares with this file (QB64Rust)
 #include "rounding.h"
 #include "shell.h"
@@ -1972,7 +1973,7 @@ uint32 func_screen(int32 y, int32 x, int32 returncol, int32 passed) {
 void sub_bsave(qbs *filename, int32 offset, int32 size) {
     if (is_error_pending())
         return;
-    static std::ofstream fh;
+    static qb64rust_file fh; // QB64Rust: QB64pe uses std::ofstream
 
     static qbs *tqbs = NULL;
     if (!tqbs)
@@ -2000,22 +2001,22 @@ void sub_bsave(qbs *filename, int32 offset, int32 size) {
         return;
     }
     qbs_set(tqbs, qbs_add(filename, nullt)); // prepare null-terminated filename
-    fh.open(filepath_fix_directory(tqbs), std::ios::binary | std::ios::out);
+    fh.open(filepath_fix_directory(tqbs), "wb");
     if (!fh.is_open()) {
         error(64);
         return;
     } // Bad file name
     x = 253;
-    fh.write((char *)&x, 1); // signature byte
+    fh.write(&x, 1); // signature byte
     x = (defseg - &cmem[0]) / 16;
-    fh.write((char *)&x, 2); // segment
+    fh.write(&x, 2); // segment
     x = offset;
-    fh.write((char *)&x, 2); // offset
+    fh.write(&x, 2); // offset
     x = size;
     if (x > 65535)
         x = 0;                                 // if filesize>65542 then size=filesize-7
-    fh.write((char *)&x, 2);                   // size
-    fh.write((char *)(defseg + offset), size); // data
+    fh.write(&x, 2);                   // size
+    fh.write(defseg + offset, size); // data
     fh.close();
 }
 
@@ -2023,7 +2024,7 @@ void sub_bload(qbs *filename, int32 offset, int32 passed) {
     if (is_error_pending())
         return;
     static uint8 header[7];
-    static std::ifstream fh;
+    static qb64rust_file fh; // QB64Rust: QB64pe uses std::ifstream
     static qbs *tqbs = NULL;
     if (!tqbs)
         tqbs = qbs_new(0, 0);
@@ -2041,13 +2042,12 @@ void sub_bload(qbs *filename, int32 offset, int32 passed) {
         offset &= 0xFFFF;
     }
     qbs_set(tqbs, qbs_add(filename, nullt)); // prepare null-terminated filename
-    fh.open(filepath_fix_directory(tqbs), std::ios::binary | std::ios::in);
+    fh.open(filepath_fix_directory(tqbs), "rb");
     if (!fh.is_open()) {
         error(53);
         return;
     } // File not found
-    fh.read((char *)header, 7);
-    if (fh.gcount() != 7)
+    if (fh.read(header, 7) != 7)
         goto error;
     if (header[0] != 253)
         goto error;
@@ -2055,9 +2055,8 @@ void sub_bload(qbs *filename, int32 offset, int32 passed) {
     file_off = header[3] + header[4] * 256;
     file_size = header[5] + header[6] * 256;
     if (file_size == 0) {
-        fh.seekg(0, std::ios::end);
-        file_size = fh.tellg();
-        fh.seekg(7, std::ios::beg);
+        file_size = fh.seek_end();
+        fh.seek(7);
         file_size -= 7;
         if (file_size < 65536)
             file_size = 0;
@@ -2069,10 +2068,9 @@ void sub_bload(qbs *filename, int32 offset, int32 passed) {
             error(5);
             return;
         }
-        fh.read((char *)dest, file_size);
+        if (fh.read(dest, file_size) != (size_t)file_size)
+            goto error;
     }
-    if (fh.gcount() != file_size)
-        goto error;
     fh.close();
     return;
 error:
@@ -2451,7 +2449,7 @@ qbs *func_input(int32 n, int32 i, int32 passed) {
             if (redirected) {
                 // redirected input: read it, Input past end of file at its end
                 for (x = 0; x < n; x++) {
-                    c = fgetc(stdin);
+                    c = qb64rust_stdin_getc(); // QB64Rust: it writes a prompt out first (D-132)
                     if (c == EOF) {
                         str->len = x;
                         error(62);
@@ -2758,7 +2756,7 @@ void sub_end() {
         if (console) {
 // screen is hidden, console is visible
 #ifdef QB64_WINDOWS
-            std::cout << "\nPress any key to continue";
+            fputs("\nPress any key to continue", stdout); // QB64Rust: QB64pe uses std::cout
             int32 junk;
             DWORD input_mode;
             if (GetConsoleMode(GetStdHandle(STD_INPUT_HANDLE), &input_mode)) { // a redirected input never sends a key
@@ -2768,7 +2766,7 @@ void sub_end() {
                 } while (junk != 1); // until we have a key down event
             }
 #else
-            std::cout << "\nPress enter to continue";
+            fputs("\nPress enter to continue", stdout); // QB64Rust: QB64pe uses std::cout
             int32 ignore;
             ignore = fgetc(stdin);
 #endif
@@ -2835,8 +2833,13 @@ void sub_run(qbs *f) {
 
 #else
     qbs_set(strz, qbs_add(str, qbs_new_txt_len("\0", 1)));
-    system((char *)strz->chr);
-    // success?
+    {
+        int status = system((char *)strz->chr);
+        // The shell gives 127 for a program it does not find, and 126 for one it may not run.
+        if (WIFEXITED(status) && (WEXITSTATUS(status) == 127 || WEXITSTATUS(status) == 126)) {
+            return error(53); // file not found
+        }
+    }
     goto run_exit;
 
 #endif
@@ -4117,8 +4120,6 @@ int main(int argc, char *argv[]) {
     cmem[0x41b] = 0; // head
     cmem[0x41c] = 30;
     cmem[0x41d] = 0; // tail
-
-    std::ifstream fh;
 
     // default 256 color palette
     memcpy(&palette_256, &file_qb64_pal[0], file_qb64_pal_len);

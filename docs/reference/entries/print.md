@@ -24,6 +24,10 @@ A `;` between items prints nothing between them, and two items written side by s
 printed as it is.
 <!-- src: tests\corpus\slice\s06_print_items; tests\reference\examples\print_1 -->
 
+A `NOT` after an item starts the next one, also with no `;` between them: `PRINT 15 NOT 7` prints ` 15 -8 `. In
+`PRINT #n` and after `USING` the `;` is needed.
+<!-- src: language/numeric-semantics "NOT after a PRINT item"; verification\v101_a1_print_not; D-119 -->
+
 A `,` moves to the next print zone. In a file and in a window a zone is 14 columns: `PRINT #1, "a", "b", 5` writes
 `a`, `b` and ` 5 ` at columns 1, 15 and 29.
 <!-- src: verification\v22_b_print; tests\reference\examples\print_1; Q-006 -->
@@ -54,6 +58,9 @@ From QB64pe: on Windows, with the console's output sent to a file or a pipe, its
 for ever. QB64Rust then counts the columns the program has written, so the program prints the same 10-column zones
 and ends (`DIVERGENCES-QB64PE.md` D-011).
 <!-- src: D-011 -->
+
+QB64pe 4.7.0 does not build `PRINT 15 NOT 7`; QuickBASIC does (`DIVERGENCES-QB64PE.md` D-119).
+<!-- src: D-119 -->
 
 ## Availability
 

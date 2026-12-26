@@ -6,7 +6,6 @@
 #include <stdint.h>
 #include <unistd.h>
 #include <stdarg.h>
-#include <sstream>
 #include <algorithm>
 #include <list>
 #include <queue>
@@ -128,6 +127,23 @@ void libqb_log_qbs(loglevel lvl, logscope scope, const char *file, const char *f
     libqb_log_qb64(lvl, scope, file, func, line, "%.*s", (int)str->len, (const char *)str->chr);
 }
 
+// QB64Rust: QB64pe splits these lists with std::getline on a std::stringstream.
+// Puts the next item of a comma-separated list into item and moves list past it. False at the end of the list.
+static bool next_list_item(const char *&list, std::string &item) {
+    if (!*list)
+        return false;
+
+    const char *end = strchr(list, ',');
+    if (end) {
+        item.assign(list, end);
+        list = end + 1;
+    } else {
+        item = list;
+        list += item.size();
+    }
+    return true;
+}
+
 void libqb_log_init() {
     logging_lock = libqb_mutex_new();
 
@@ -135,10 +151,9 @@ void libqb_log_init() {
     if (!handler_cstr)
         return;
 
-    std::stringstream stream(handler_cstr);
     std::string handler;
 
-    while (std::getline(stream, handler, ',')) {
+    while (next_list_item(handler_cstr, handler)) {
         std::transform(handler.begin(), handler.end(), handler.begin(), ::tolower);
         if (handler == "console") {
             handlers.push_back(new console_log_handler());
@@ -152,7 +167,6 @@ void libqb_log_init() {
 
     const char *scope_cstr = getenv("QB64PE_LOG_SCOPES");
     if (scope_cstr) {
-        std::stringstream stream(scope_cstr);
         std::string scopeStr;
 
         // Clear out the default scopes
@@ -161,7 +175,7 @@ void libqb_log_init() {
         // 'runtime' scope is used to report configuration errors, always enabled
         enabled_scopes[static_cast<std::size_t>(logscope::Runtime)] = 1;
 
-        while (std::getline(stream, scopeStr, ',')) {
+        while (next_list_item(scope_cstr, scopeStr)) {
             std::optional<size_t> scope;
             std::transform(scopeStr.begin(), scopeStr.end(), scopeStr.begin(), ::tolower);
 

@@ -73,8 +73,14 @@ def find_one(folder: Path, name: str) -> Path | None:
 
 
 def records(folder: Path) -> list[Path]:
-    """check's step records under `folder`: the .json files of a folder named `check`."""
-    return sorted(p for p in folder.rglob("*.json") if p.parent.name == "check")
+    """check's step records under `folder`: the .json files of a folder named `check`, or at the top of an artifact,
+    where the Linux job's are, since it uploads nothing outside target/check. Not hashes.json, check's cache of file
+    hashes."""
+    return sorted(
+        p
+        for p in folder.rglob("*.json")
+        if (p.parent.name == "check" or p.parent.parent == folder) and p.name != "hashes.json"
+    )
 
 
 def coverage_records(folder: Path) -> list[Path]:

@@ -24,8 +24,9 @@ the target.
 <!-- src: language/control-flow "GOSUB and RETURN"; language/control-flow "Line numbers as jump targets" -->
 
 The program has one stack of pending `GOSUB`s. A procedure left with its own `GOSUB` still pending leaves it on the
-stack.
-<!-- src: language/control-flow "GOSUB and RETURN" -->
+stack. The lint `gosub-no-return` warns about a routine that can leave its procedure that way
+([Lints](../chapters/lints.md)).
+<!-- src: language/control-flow "GOSUB and RETURN"; compiler/lints "A GOSUB routine that can leave without RETURN" -->
 
 A bare `RETURN` may stand just before `ELSE` in a single-line `IF`: `IF a = 0 THEN RETURN ELSE PRINT "a"`.
 <!-- src: language/control-flow "GOSUB and RETURN"; verification\v17_d_return_before_else -->
@@ -56,6 +57,9 @@ END SUB
   procedure ([`SUB`](sub.md), [`FUNCTION`](function.md)). A project that keeps `GOSUB` turns the extension off
   (`returnvalue = false` under `[extensions]` of `qb64rust.toml`).
   <!-- src: tests\frontend\returnvalue_gosub_errors.bas; crates\driver\tests\it\editions.rs -->
+- In a [`TRY`](try.md) block (language extension `TRYCATCH`) `GOSUB`, `ON … GOSUB` and the `RETURN` of a `GOSUB` are
+  compile errors. Write a SUB and call it, or write the `RETURN` after `END TRY`.
+  <!-- src: tests\frontend\try_catch_places_errors.bas -->
 
 ## Differences
 

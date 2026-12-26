@@ -501,7 +501,7 @@ the suite's `known.linux.list`. Every line's reason SHALL start with one of: `ta
 - **THEN** the run reports it as a new pass, as for the other known lists
 
 ### Requirement: The wasm slice list
-`tests\wasm\slice.list` SHALL name at most 35 programs of the corpus and verification suites that together
+`tests\wasm\slice.list` SHALL name a few programs for each kind, of the corpus and verification suites, that together
 cover: printing numbers of each type, strings, a file read and written, standard input, `ON ERROR`, a run-time
 error's exit status, `TIMER` or `_LIMIT`, `ON TIMER`, and window programs run in a page: graphics, images,
 fonts and keys. Every program on it SHALL pass with `--platform wasm`.

@@ -95,6 +95,8 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
    - **Never wait for `just quick` before the next edit: stop it** (user, 2026-12-22).
      - When more work comes that edits files the run reads, stop the run, make the edits, and start
        `just quick` once at the end, before handing over. When the edits touch none of those files, let it run.
+       The step `repo-check` reads every file and does not count here: the next `just quick` runs it again
+       after any edit.
      - Stop a `just quick` this conversation started without asking. Check its process id and start time first
        (`check status` names the process), then end it with its children: `taskkill /PID <id> /T /F`.
        When the run is another session's, ask first, as the rule above on heavy work says.
@@ -117,6 +119,18 @@ Part of the project rules. `AGENTS.md` imports this file; the number is its work
      - Never start `libqb-coverage` (the three whole suites, 94 minutes in the VM) for this. Run it only
        when the user asks.
      - Not while `just full` or `just merge` runs (the rule above).
+   - **Claude asks to run the IDE check when a change may have broken the IDE** (user, 2026-12-24). No layer
+     runs `self-build-ide`, so nobody sees that it is due unless Claude says so.
+     - Ask when a change alters what one of these does: a file in `IDE_LIBQB` (`tools\check\steps.py`); the code
+       in `libqb.cpp` for the window, keyboard, mouse, text screen, clipboard, dialogs or `SHELL`; or how the
+       compiler calls such a built-in. `just status` does not show the last two.
+     - Do not ask for a change of comments or a move of unchanged code, nor for other compiler changes, which
+       `self-build` covers.
+     - Ask once, when the change is finished and before handing it over, not at each step. Say what changed that
+       the IDE uses, and that the run takes about 5 minutes in the VM `qb64rust-desktop`. Run
+       `just check self-build-ide` only on a yes.
+     - On a no, say in the handover that it has not run. Ask again only after a further such change, or at the
+       next merge into `main`.
    - **Large runs go in the suites VM, not on the host** (user, 2026-11-05). A large run is a whole suite, a
      whole verification family, or more than about 20 programs, by `check` or by calling
      `tools\legacy_tests\run_legacy_tests.py` directly. Run it with `check full` or `check <step> --where vm`, so

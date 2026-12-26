@@ -10,9 +10,10 @@ QB64pe accepts.
 ### Requirement: Named features and groups
 Each language extension SHALL be a feature with a fixed name. A group SHALL be a fixed name for several
 features. The features in this release SHALL be `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`, `DIMINIT`,
-`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS` and `REFTYPES`; the one group SHALL be `QB64RUST`, which
-holds all ten. `REFTYPES` SHALL add the words `REF`, `NEW` and `NOTHING`, so it has an underscore spelling
-(`_REFTYPES`: `_REF TYPE`, `_NEW` and `_NOTHING`). A feature that is off SHALL change nothing: the file SHALL
+`OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS`, `REFTYPES` and `TRYCATCH`; the one group SHALL be
+`QB64RUST`, which holds all eleven. `REFTYPES` SHALL add the words `REF`, `NEW` and `NOTHING`, so it has an underscore spelling
+(`_REFTYPES`: `_REF TYPE`, `_NEW` and `_NOTHING`). `TRYCATCH` SHALL add the words `TRY` and `CATCH`, so it has one
+too (`_TRYCATCH`: `_TRY`, `_CATCH` and `END _TRY`). A feature that is off SHALL change nothing: the file SHALL
 compile as with no switch at all.
 
 #### Scenario: Off is QB64pe's
@@ -68,6 +69,15 @@ compile as with no switch at all.
 - **WHEN** a file holds `$EXTENSIONS:_REFTYPES`, then `nothing = 3`, then a block `_REF TYPE Side` closed by
   `END TYPE`, and `DIM s AS Side = _NEW Side`
 - **THEN** the file compiles: `nothing` is a variable
+
+#### Scenario: The group turns TRY blocks on
+- **WHEN** a file holds `$EXTENSIONS:QB64RUST` and then a block `TRY`, `ERROR 100`, `CATCH`, `PRINT ERR`, `END TRY`
+- **THEN** the file compiles
+
+#### Scenario: The underscore spelling of TRYCATCH
+- **WHEN** a file holds `$EXTENSIONS:_TRYCATCH`, then `try = 3`, then a block `_TRY`, `ERROR 100`, `_CATCH`,
+  `PRINT ERR`, `END _TRY`
+- **THEN** the file compiles: `try` is a variable
 
 #### Scenario: The group without one feature
 - **WHEN** a file holds `$EXTENSIONS:QB64RUST, !CALLPARENS` and the line `Show 3, 4`

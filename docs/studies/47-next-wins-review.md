@@ -16,7 +16,8 @@ search or from reading their sources (FreeBASIC's clone is reference only, `AGEN
 
 - **Platforms.** No Intel Mac, no 32-bit Windows or Linux, no ARM Linux or ARM Windows. ARM Windows
   would test libqb's reliance on x86 memory order (`SOMEDAY.md`, "Option E of the runtime's six").
-- **Language leftovers.** `$DEBUG` is a no-op (D-017), `CHAIN` to a program that exists is untested, and the
+- **Debugger.** No watchpoint on a `STRING` or a `_FLOAT`, which QB64pe has (`SOMEDAY.md`, group `debugger`).
+- **Language leftovers.** `CHAIN` to a program that exists is untested, and the
   member-array, `VARPTR` and `_MEM` edge forms of `SOMEDAY.md` are still "not supported yet".
 - **IDE odds and ends.** The ASCII chart, the RGB mixer, export as HTML or forum markup, converting a QB 4.5
   binary file, purge of build files, run without keeping the executable.
@@ -26,7 +27,7 @@ search or from reading their sources (FreeBASIC's clone is reference only, `AGEN
 From general knowledge of FreeBASIC, not from its sources.
 
 - **Native code generation.** FreeBASIC emits assembly or C and needs no 460 MB toolchain install; a hello world
-  is tens of kilobytes. Ours is 2.5 MB and builds through clang or g++.
+  is tens of kilobytes. Ours is 0.82 MB on Windows and 0.25 MB on Linux, and builds through clang or g++.
 - **Libraries.** Static and shared library output, and bindings to many C libraries.
 - **Language.** Types with methods, constructors and destructors, operator overloading, pointers, function
   pointers, default parameters for BASIC procedures, threads, a C-style preprocessor with macros,
@@ -39,7 +40,7 @@ VB.NET, Xojo, Gambas, PureBasic, twinBASIC, B4X, BlitzMax, SmallBASIC and QBJS, 
 
 - **GUI forms and a designer.** VB.NET, Xojo, Gambas and twinBASIC build windowed applications from forms. QB64
   programs draw their own screens. A form builder is studied in `..\basic-renaissance\09-form-builder.md`.
-- **Classes and exceptions.** Methods on types and `TRY`/`CATCH`.
+- **Classes.** Methods on types.
 - **Unicode on a text screen.** In a UTF-8 program, a text screen and a built-in font show only code page
   437's characters, and `?` for any other (`SOMEDAY.md`, group `encoding`).
 - **Mobile.** B4X and Xojo build for phones. Native mobile builds are studied in `studies\51`, not built.
@@ -50,10 +51,11 @@ The tools of study `43` that are not built:
 
 - **Editor:** quick fixes on most diagnostics, inlay hints for implicit types and
   parameter names, doc comments in signature help, semantic highlighting.
-- **Workflow:** run a selection or a scratch file, a timing profiler on the coverage instrumentation,
-  `--watch`, a web playground (proposed in `studies\61`, not built). A dependency manifest is decided, not
-  built (`studies\50` §6.4, `DECISIONS.md` 2026-12-06).
-- **Language:** `TRY`/`CATCH`, default and optional parameters, procedures as values, methods on a `TYPE`.
+- **Workflow:** run a selection or a scratch file, a timing profiler on the procedure stack of `--call-trace`,
+  `--watch`, a web playground (proposed in `studies\61`, not built). The editor's part of
+  `[dependencies]`: completion, hover and an "add library" command (`studies\50` §6.4 step 2).
+- **Language:** default and optional parameters, procedures as values, methods on a `TYPE`. `FINALLY` in the `TRY`
+  block is decided and comes after 0.11.0 (user, `DECISIONS.md` 2026-12-26).
 - **Portability:** ARM Linux and ARM Windows.
 
 The language items here, and in sections 4 and 5, are built as extensions behind the switch (user,
@@ -62,5 +64,5 @@ The language items here, and in sections 4 and 5, are built as extensions behind
 ## 8. What the user decides
 
 2. In which order are the remaining language extensions of `studies\48` §5 built: default parameters, methods
-   on a `TYPE`, references to procedures, `TRY`/`CATCH`? Extensions are allowed behind a switch, one per
+   on a `TYPE`, references to procedures? Extensions are allowed behind a switch, one per
    feature with groups, declared per file (user, `DECISIONS.md` 2026-11-11 and 2026-11-18).

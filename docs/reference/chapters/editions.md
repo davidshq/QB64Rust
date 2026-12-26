@@ -36,6 +36,7 @@ edition = "next"
 | [Strings](unicode-strings.md) | code page 437 | UTF-8 |
 | Declared variables | no | yes |
 | A label that nothing uses | a [warning](lints.md) | an error |
+| An assignment that fails | stores 0 or `""` for the part that failed | stores nothing |
 | The older forms [below](#forms-that-next-leaves-out) | yes | errors |
 | The forms [only `next` allows](#forms-only-next-allows) | errors | yes |
 <!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out"; compiler/editions "Forms only the next edition allows" -->
@@ -66,6 +67,7 @@ Each of these is a compile error in `next`, in every file of the program, and no
 | [`DECLARE SUB`](../entries/declare.md), `DECLARE FUNCTION` | Nothing: leave the line out. `DECLARE LIBRARY` stays |
 | `END SUB` closing a FUNCTION, `END FUNCTION` closing a SUB | The `END` of the procedure's own kind |
 | A [`GOTO`](../entries/goto.md) into a loop or another block, also from one part of an `IF` into another | A jump may leave a block |
+| [`ON ERROR`](../entries/on-error.md) and [`RESUME`](../entries/resume.md) | A [`TRY`](../entries/try.md) block |
 | A SUB and a FUNCTION of one name | Two names |
 | `ON TIMER(1) Tick 3` | `ON TIMER(1) Tick(3)` |
 | [`$IF`](../entries/meta-if.md) with parentheses, or with a name that no `$LET` sets above it | `$IF DEBUG = DEFINED THEN`, or `$LET DEBUG = 0` above it |
@@ -178,8 +180,14 @@ words. A `REF TYPE` block defines a record that is shared and not copied ([REF T
 (`reftypes = false`).
 <!-- src: compiler/extensions "Named features and groups"; compiler/extensions "The plain spelling and the underscore spelling"; tests\frontend\reftypes_underscore_check.bas -->
 
-The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors after release 0.8.0, and a program that
-has one no longer compiles until it is written the other way.
+The extension `TRYCATCH` joined `next` in release 0.11.0, through the group `QB64RUST`. `TRY` and `CATCH` can then no
+longer name a variable or a procedure, and a statement that fails stores nothing
+([Handling errors](error-handling.md#what-a-failing-statement-leaves-behind)). A project that uses one of the words as a
+name sets `trycatch = "underscore"` in its `[extensions]` table.
+<!-- src: compiler/extensions "The plain spelling and the underscore spelling"; crates\driver\tests\it\tries.rs; verification\v105_a1_failing_stores; verification\v105_a2_failing_stores_off -->
+
+The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors after release 0.8.0, and `ON ERROR` and
+`RESUME` in release 0.11.0. A program that has one no longer compiles until it is written the other way.
 <!-- src: compiler/editions "Forms the next edition leaves out" -->
 
 The forms [only `next` allows](#forms-only-next-allows) joined it in release 0.10.0. Each was an error before, so

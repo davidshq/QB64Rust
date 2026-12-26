@@ -23,10 +23,10 @@ A handle that is not open, 0 and negative numbers included, does nothing, with n
 With `x` alone the sound is panned: -1 is the left speaker only, 0 the middle, 1 the right speaker only. With `y`
 or `z` too, the sound is placed at `(x, y, z)` in space around the listener, and its volume falls with the
 distance as the miniaudio library computes it. A coordinate left out then keeps its last value.
-<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3197-3222 -->
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3341-3366 -->
 
 `channel` is accepted and has no effect.
-<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3197-3222 -->
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3341-3366 -->
 
 ## Errors
 

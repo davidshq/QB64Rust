@@ -11,7 +11,7 @@ driver gives the server (change `extension-diagnostics`).
 ### Requirement: Server start
 `qb64rust lsp` SHALL run a Language Server Protocol server over stdin and stdout until `shutdown` and `exit`, and
 SHALL advertise exactly these capabilities: full text synchronisation, document symbols, folding ranges, go to
-definition, document formatting and range formatting, hover, references, rename with prepare, completion, and code
+definition, document formatting, range formatting and formatting on Enter, hover, references, rename with prepare, completion, and code
 actions of kind `refactor.rewrite` with resolve.
 
 #### Scenario: Initialize and exit
@@ -129,6 +129,40 @@ run of three or more comment lines.
 - **WHEN** a document has `DO` on line 2 and `LOOP` on line 5
 - **THEN** a folding range from line 2 to line 4 is offered
 
+### Requirement: Selection ranges
+The server SHALL answer `textDocument/selectionRange` with one list of ranges for each position, each range inside the
+next: the word, the expressions around it, the statement, the statements inside the block around it, the whole block with
+its first and last line, and so on to the whole file. The ranges SHALL be of the newest text. No range SHALL come twice.
+
+#### Scenario: Selection grows from a word to the file
+- **WHEN** the position is on `n` in `PRINT LEFT$(s$, n + 1); i`, the last statement of a `FOR` block
+- **THEN** the ranges are `n`, `n + 1`, `(s$, n + 1)`, `LEFT$(s$, n + 1)`, the statement, the statements between `FOR`
+  and `NEXT`, the block with both lines, and the file
+
+#### Scenario: Selection from an empty line
+- **WHEN** the position is on an empty line between two statements of a `DO` block
+- **THEN** the ranges hold the statements of the block, then the block, then the file
+
+### Requirement: Colors of a program
+The server SHALL answer `textDocument/semanticTokens/full` with a token for each word that has a color: a word of the
+language (`keyword`), a function of the language and a SUB or FUNCTION of the program (`function`), the name of a `TYPE`
+or an enum (`type`), a string and the text of `DATA` (`string`), a number (`number`), a comment (`comment`) and a
+metacommand (`macro`). A variable, a constant, a label and a member SHALL get none. A FUNCTION imported from a
+module has no color yet. The answer SHALL come from the parse
+alone, so a program with errors has colors. Asked after an edit, it SHALL be of the text after the edit. Lines of an `$IF` branch that is not compiled SHALL get none.
+
+#### Scenario: Colors of a program
+- **WHEN** a program has `IF LEN(a) > 0 THEN Show 2`, and `Show` is a SUB of it
+- **THEN** `IF` and `THEN` are keywords, `LEN` and `Show` functions, `0` and `2` numbers, and `a` has no token
+
+#### Scenario: Colors right after an edit
+- **WHEN** a program is changed and its colors are asked for before the parse that follows the edit
+- **THEN** the tokens are those of the changed text
+
+#### Scenario: Colors of a branch that is not compiled
+- **WHEN** a program has `$IF 1 = 2 THEN`, `PRINT 1`, `$ELSE`, `PRINT 2` and `$END IF` on lines of their own
+- **THEN** `PRINT 2` has tokens and `PRINT 1` has none
+
 ### Requirement: Go to definition
 The server SHALL answer `textDocument/definition` for a procedure name (in a call with or without `CALL`, in an
 expression, in a `DECLARE`) with the location of the first `SUB`/`FUNCTION` header of that name in file order,
@@ -223,7 +257,9 @@ A check SHALL publish, under the uri of the file each is in, every error and war
 files with `-w`: the parser's, `sema`'s (with "not supported yet" in the message where the CLI marks it) and the
 missing files of `$EXEICON` and `$EMBED`. Each SHALL have the CLI's message, line and column, the old compiler's
 wording as the second line where the CLI gives it a note, source `qb64rust`, and severity error or warning. A lint
-warning SHALL also have its code (spec `compiler/lints`, "Codes").
+warning SHALL also have its code (spec `compiler/lints`, "Codes"). In place of the CLI's warning at `$DEBUG`, a check
+SHALL publish a hint of severity information, which says that the editor's debugger needs no `$DEBUG`, and SHALL not
+count it as a warning.
 
 #### Scenario: Several errors in one run
 - **WHEN** a program has an undefined `GOTO` label on line 3 and `x$ = 1` on line 7 and is checked
@@ -234,8 +270,13 @@ warning SHALL also have its code (spec `compiler/lints`, "Codes").
 - **THEN** the published diagnostics are those `qb64rust -w` prints for it, file, line, column and message alike
 
 #### Scenario: Warning
+- **WHEN** a checked program gives the constant `a` the same value on lines 1 and 2
+- **THEN** a diagnostic with severity warning is published on line 2
+
+#### Scenario: The hint at $DEBUG
 - **WHEN** a checked program has `$DEBUG` on line 1
-- **THEN** a diagnostic with severity warning is published on line 1
+- **THEN** a diagnostic with severity information that names F5 is published on line 1, and the answer is
+  `{ "errors": 0, "warnings": 0 }`
 
 #### Scenario: Lint code
 - **WHEN** a checked program has a label on line 4 that nothing names
@@ -354,6 +395,37 @@ program. Lines outside the range SHALL NOT change. A line that a rewrite setting
   only line 2
 - **THEN** the answer replaces line 2 with `x = 0` and `y = 0`, and line 5 is unchanged
 
+### Requirement: The closing line of a block
+The server SHALL answer `textDocument/onTypeFormatting` for the character `\n`. When the line above the position is
+the first line of a block (`FOR`, `DO`, `WHILE`, a block `IF`, `SELECT CASE`, `SUB`, `FUNCTION`, `TYPE`, `ENUM`,
+`DECLARE LIBRARY`, `DEF FN`, `TRY` or `$IF`), the position's line is blank, and the parser reports fewer errors with the
+closing line than without, the answer SHALL add the closing line below the position's line, with the indent and the
+letter case of the block's first line, and SHALL indent the position's line one level deeper. For `TRY` it SHALL add two
+lines, `CATCH` and `END TRY`, in the spelling of the block's first line. Otherwise the answer
+SHALL be empty. The document is parsed by itself, without its include files. Other requests SHALL be answered while the
+closing line is worked out. When several are asked for meanwhile, all but the newest MAY get an empty answer.
+
+#### Scenario: A loop
+- **WHEN** the text is `for i = 1 to 3` and a blank line, and the position is in the blank line
+- **THEN** the answer indents that line and adds `next` below it
+
+#### Scenario: A closed block
+- **WHEN** the same loop has its `NEXT`
+- **THEN** the answer is empty
+
+#### Scenario: A TRY block
+- **WHEN** the text is `$EXTENSIONS:TRYCATCH`, `Try` and a blank line, and the position is in the blank line
+- **THEN** the answer indents that line and adds `Catch` and `End Try` below it
+
+### Requirement: Snippets
+The server SHALL answer the request `qb64rust/snippets`, which has no parameters, with the snippets of the VS Code
+extension (spec `editor/language-support`, "Block snippets"): `[{ name, prefix, description, body }]` in the order of
+their prefixes, the body as one text in the protocol's snippet syntax.
+
+#### Scenario: The SUB snippet
+- **WHEN** an editor asks for the snippets
+- **THEN** the one with the prefix `sub` has a body that ends with `END SUB`
+
 ### Requirement: Semantic index until the next change
 Hover, the reference page of a word, references, rename, completion and definition beyond procedures and labels
 SHALL be answered from the
@@ -377,9 +449,11 @@ line: the run of lines that are only a comment (`'` or `REM`), up to a blank lin
 each line's text with Markdown's characters escaped, leaving out a line with no letter or digit. On a built-in it
 SHALL give the built-in table's arguments and result, then the first sentence of the word's page of the language
 reference (`docs\reference\entries`), when it has one, and a link to that page on the project's website. On a
-keyword with a page it SHALL give that sentence and the link. A sentence SHALL be given only when it is about the
+keyword or a metacommand (`$CONSOLE`, also `'$INCLUDE` in a comment) with a page it SHALL give that sentence and
+the link. A sentence SHALL be given only when it is about the
 word: the page is the word's own, or a code span of the sentence starts with the word (`_MAX` on the page of
-`_MIN`, but not `TO` on the page of `FOR`). On anything else it SHALL give no hover.
+`_MIN`, but not `TO` on the page of `FOR`). Beside the link it SHALL say where the word comes from: `QuickBASIC 4.5`,
+`QB64pe` (which stands for QB64 too) or `QB64Rust`. On anything else it SHALL give no hover.
 
 #### Scenario: Variable
 - **WHEN** `SUB a` has `DIM n AS _UNSIGNED LONG` and the cursor is on a later `n` inside `a`
@@ -400,7 +474,7 @@ word: the page is the word's own, or a code span of the sentence starts with the
 
 #### Scenario: A keyword
 - **WHEN** the cursor is on `FOR`
-- **THEN** the hover gives the first sentence of the page of `FOR`
+- **THEN** the hover gives the first sentence of the page of `FOR`, and `From QuickBASIC 4.5.` with the link
 
 #### Scenario: A word covered beside another
 - **WHEN** the cursor is on `TO` in `FOR i = 1 TO 10`
@@ -411,8 +485,9 @@ word: the page is the word's own, or a code span of the sentence starts with the
 - **THEN** there is no hover
 
 ### Requirement: Declared encoding of a file
-The server SHALL answer `qb64rust/declaredEncoding`, whose params are `{ "uri" }`, with `{ "encoding", "by" }` for a
-file, open or not. `encoding` SHALL be `utf8` or `cp437`, as the file's program reads the file (spec
+The server SHALL answer `qb64rust/declaredEncoding`, whose params are `{ "uri" }`, with `{ "encoding", "by",
+"strings" }` for a file, open or not. `strings` SHALL be `utf8` or `cp437`: what the strings of the file's program hold,
+and so what it writes to its console. `encoding` SHALL be `utf8` or `cp437`, as the file's program reads the file (spec
 `compiler/source-encoding`, "A file's encoding"). `by` SHALL be `line` for the file's own `'$ENCODING` line,
 `settings` for the settings file or the program's UTF-8 strings, and null when nothing declares it. A file that
 is not there yet SHALL be answered as an empty file at its place, and an address that names no file with null.
@@ -423,7 +498,7 @@ is not there yet SHALL be answered as an empty file at its place, and an address
 
 #### Scenario: An include file of a program with UTF-8 strings
 - **WHEN** `main.bas` starts with `$STRINGS:UTF8` and includes `greet.bm`, with no settings file
-- **THEN** the answer for `greet.bm` is `utf8` and `settings`
+- **THEN** the answer for `greet.bm` is `utf8` and `settings`, and its `strings` are `utf8`
 
 #### Scenario: A file not saved yet
 - **WHEN** a folder's `qb64rust.toml` holds `encoding = "utf-8"` and `new.bas` is not in it yet
@@ -437,11 +512,16 @@ is not there yet SHALL be answered as an empty file at its place, and an address
 The server SHALL answer `qb64rust/helpPage`, whose params are a `TextDocumentPositionParams`, from the program's
 index of its current text, as a hover is: `{ url }` with the address on the project's website of the language reference's page
 of the word at the position (or just before it), whether the page is the word's own or one that covers it beside
-another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a comment or a string.
+another (`TO` on the page of `FOR`); null for a word with no page, and for a position in a string or
+in a comment that is no metacommand.
 
 #### Scenario: A built-in
 - **WHEN** the position is on `LEFT$`
 - **THEN** the answer is `{ url }` with the address ending in `docs/reference/left-str/`
+
+#### Scenario: A metacommand
+- **WHEN** the position is on `CONSOLE` or on `ONLY` in `$CONSOLE:ONLY`
+- **THEN** the answer is the page of `$CONSOLE`
 
 #### Scenario: A word in a comment
 - **WHEN** the position is on `CLS` in the line `' CLS`
@@ -528,8 +608,9 @@ on a line number or on no symbol.
 ### Requirement: Completion
 The server SHALL answer `textDocument/completion` with the names visible at the cursor: the variables of the
 procedure there, or of the main module, together with the shared ones; the procedures, constants, user types and
-labels; the built-ins, with the old table's spelling; and the keywords. Each item SHALL say its kind. When no index
-is ready, the last index of the program SHALL be used.
+labels; the built-ins, with the old table's spelling; and the keywords. Each item SHALL say its kind. A built-in and a
+keyword with a page of the language reference SHALL carry the text of its hover, which says where the word comes from.
+When no index is ready, the last index of the program SHALL be used.
 
 #### Scenario: Local names in a SUB
 - **WHEN** the cursor is inside `SUB a`, which has a local `inner`, and the main module has a non-shared `outer`
@@ -1083,3 +1164,16 @@ its places, and a rename of one of its names SHALL be refused, with a message th
 #### Scenario: A rename
 - **WHEN** a rename of `Count` of `Text.Count` is asked
 - **THEN** it is refused: "`Count` is a name of the standard module `Text`, which is part of the compiler"
+
+### Requirement: TRY blocks in the editor
+In a file with `TRYCATCH` or `_TRYCATCH` on, each part of a `TRY` block SHALL be a folding range, a hover on `TRY` or
+`CATCH` SHALL show the word's reference text, and completion SHALL offer the block's words in the file's spelling. With the
+extension off, completion SHALL NOT offer them.
+
+#### Scenario: Folding
+- **WHEN** a file with `$EXTENSIONS:TRYCATCH` holds a `TRY` block with two statements in each part
+- **THEN** each part can be folded
+
+#### Scenario: A hover
+- **WHEN** the pointer is on the `CATCH` of that block
+- **THEN** the hover shows the reference's text on `CATCH`

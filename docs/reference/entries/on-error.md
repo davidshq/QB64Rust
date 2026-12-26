@@ -1,7 +1,8 @@
 # ON ERROR
 
 `ON ERROR GOTO label` names an error handler: when a statement raises a run-time error, the program goes on at the
-label instead of stopping. `ON ERROR GOTO 0` turns the handler off.
+label instead of stopping. `ON ERROR GOTO 0` turns the handler off. The edition `next` does not have `ON ERROR`: a
+[`TRY`](try.md) block takes its place.
 
 ## Syntax
 
@@ -23,10 +24,6 @@ which stays active after the SUB returns. An error raised inside a SUB is handle
 inside the SUB.
 <!-- src: language/error-handling "Error handler"; language/error-handling "Errors raised inside procedures" -->
 
-In the edition `next` the label stands outside every block, since an error may come from any place: "`ON ERROR GOTO
-handler` jumps into the `FOR` on line 3: the label of an error handler stands outside every block".
-<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
-
 Without a handler, an error stops the program with QB64pe's message. Critical errors, such as running out of stack
 space, are never trapped.
 <!-- src: language/error-handling "Error handler" -->
@@ -38,12 +35,23 @@ _LASTHANDLER` goes back to the handler kept last. `ON ERROR GOTO 0` forgets them
 A line number may stand where a label does: `ON ERROR GOTO 100`.
 <!-- src: language/error-handling "Line numbers in error handling" -->
 
-A module (language extension `MODULES`) does not hold `ON ERROR` or `RESUME` yet: each is a compile error
-there ([`MODULE`](module.md)).
-<!-- src: language/modules "What a module file does not hold yet" -->
+An assignment that fails stores the value computed with 0 or the empty string for the part that failed, so `x` is 0
+after `x = ASC("")`. In a file with the language extension `TRYCATCH` on, it stores nothing, and `x` keeps its value.
+<!-- src: verification\v105_a1_failing_stores; verification\v105_a2_failing_stores_off -->
+
+A [`TRY`](try.md) block takes an error before the handler gets it. The handler gets the errors raised outside every `TRY`
+part.
+<!-- src: crates\driver\tests\it\tries.rs -->
+
+A module (language extension `MODULES`) does not hold `ON ERROR` or `RESUME`: each is a compile error
+there ([`MODULE`](module.md)). It may hold a `TRY` block.
+<!-- src: language/modules "What a module file does not hold yet"; crates\driver\tests\it\tries.rs -->
 
 ## Errors
 
+- In the edition `next`, every form: "`ON ERROR` sends the errors of the whole program to one handler: put the statements
+  that may fail in a `TRY` block (the edition `next`)".
+  <!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 - A label that does not exist, or one that stands only in a procedure: "label `nowhere` is not defined in the main
   module".
   <!-- src: language/error-handling "Errors raised inside procedures" -->
@@ -102,4 +110,5 @@ Press any key to continue
 
 ## See also
 
-[`RESUME`](resume.md), [`ERR`](err.md), [`ERL`](erl.md), [`ERROR`](error.md), [`_ERRORLINE`](_errorline.md).
+[`TRY`](try.md), [`RESUME`](resume.md), [`ERR`](err.md), [`ERL`](erl.md), [`ERROR`](error.md),
+[`_ERRORLINE`](_errorline.md).

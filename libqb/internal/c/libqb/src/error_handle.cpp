@@ -19,6 +19,7 @@
 #include "gui.h"
 #include "logging.h"
 #include "main-thread.h"
+#include "qb64rust-error-message.h"
 
 std::atomic<uint32_t> new_error;
 uint32_t error_occurred;
@@ -286,13 +287,24 @@ void error_track_line(uint32_t errorline, uint32_t incerrorline, const char *inc
 }
 
 qbs *func__errormessage(int32_t errorcode, int32_t passed) {
-    if (!passed)
+    if (!passed) {
         errorcode = get_error_err();
+        // QB64Rust: the message of ERROR n, message$
+        int32_t length;
+        if (const char *message = qb64rust_error_message(errorcode, &length))
+            return qbs_new_txt_len(message, length);
+    }
     return qbs_new_txt(error_code_to_text(errorcode));
 }
 
 extern std::atomic<uint8_t> close_program;
 extern double last_line;
+
+// QB64Rust: ERL for an error that a TRY block takes, as fix_error() sets it for a handler
+void error_set_erl() {
+    error_erl = last_line;
+}
+
 void end();
 
 // Fatal errors may be raised from the BASIC thread or from SUB _GL. Route the
@@ -405,7 +417,9 @@ void fix_error() {
             }
         }
 
-        cp = error_code_to_text(new_error);
+        cp = qb64rust_error_message(new_error, &len); // QB64Rust: the message of ERROR n, message$
+        if (!cp)
+            cp = error_code_to_text(new_error);
 #define FIXERRMSG_TITLE "%s%u - %s"
 #define FIXERRMSG_BODY "Line: %u (in %s)\n%s%s"
 #define FIXERRMSG_MAINFILE "main module"
@@ -532,6 +546,7 @@ void error(int32_t error_number) {
             fix_error(); // critical error!
         if (error_number <= 0)
             error_number = 5; // Illegal function call
+        qb64rust_error_message_clear(); // QB64Rust: the last error's message is not this one's
         new_error = error_number;
         qbevent = 1;
     }

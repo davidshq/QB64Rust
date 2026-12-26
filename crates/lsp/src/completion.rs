@@ -2,7 +2,7 @@
 //! from the semantic index (the last one when none is ready for the current text), the built-ins as the table
 //! spells them, and the reserved words; after `x.` for a variable of a user type, that type's members alone.
 
-use crate::hover::{builtin_text, form, name_end};
+use crate::hover::{builtin_text, form, keyword_text, name_end};
 use crate::index::{EntryKind, Indexed};
 use lsp_types::{CompletionItem, CompletionItemKind, Documentation, MarkupContent, MarkupKind};
 use qb64rust_base::FileId;
@@ -94,6 +94,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             out.push(CompletionItem {
                 label: (*k).to_string(),
                 kind: Some(CompletionItemKind::KEYWORD),
+                documentation: keyword_text(k.as_bytes()).map(markdown),
                 ..CompletionItem::default()
             });
         }
@@ -101,7 +102,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
     // The extensions' words, in the document's spelling, where it has the feature on (spec `editor/language-server`,
     // "Enums in completion" and "Modules in completion").
     use qb64rust_base::extensions::{Feature, Spelling};
-    let words: [(Feature, &[(&str, CompletionItemKind)]); 4] = [
+    let words: [(Feature, &[(&str, CompletionItemKind)]); 5] = [
         (
             Feature::Enum,
             &[
@@ -133,6 +134,13 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
                 ("REF TYPE", CompletionItemKind::KEYWORD),
                 ("NEW", CompletionItemKind::KEYWORD),
                 ("NOTHING", CompletionItemKind::KEYWORD),
+            ],
+        ),
+        (
+            Feature::TryCatch,
+            &[
+                ("TRY", CompletionItemKind::KEYWORD),
+                ("CATCH", CompletionItemKind::KEYWORD),
             ],
         ),
     ];

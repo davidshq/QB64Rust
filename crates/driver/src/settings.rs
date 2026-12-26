@@ -937,7 +937,8 @@ mod tests {
             .with(Feature::Interpolation, coll)
             .with(Feature::ReturnValue, coll)
             .with(Feature::Params, coll)
-            .with(Feature::RefTypes, Some(Spelling::Plain));
+            .with(Feature::RefTypes, Some(Spelling::Plain))
+            .with(Feature::TryCatch, Some(Spelling::Plain));
         assert_eq!(set(""), Ok(Extensions::OFF));
         assert_eq!(set("[extensions]\nenum = true\n"), Ok(plain));
         assert_eq!(set("[extensions]\nenum = false\n"), Ok(Extensions::OFF));
@@ -956,7 +957,8 @@ mod tests {
             .with(Feature::Interpolation, coll)
             .with(Feature::ReturnValue, coll)
             .with(Feature::Params, coll)
-            .with(Feature::RefTypes, Some(Spelling::Plain));
+            .with(Feature::RefTypes, Some(Spelling::Plain))
+            .with(Feature::TryCatch, Some(Spelling::Plain));
         assert_eq!(set("[extensions]\nenum = false\nqb64rust = true\n"), Ok(rest));
         assert_eq!(set("[extensions]\nqb64rust = true\nenum = false\n"), Ok(rest));
         assert_eq!(set("[extensions]\nenum = \"underscore\"\n"), Ok(under));
@@ -964,7 +966,7 @@ mod tests {
             set("[extensions]\nenums = true\n"),
             Err((
                 2,
-                "unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `callparens`, `diminit`, `opassign`, `interpolation`, `returnvalue`, `params`, `reftypes`, `qb64rust`".into()
+                "unknown extension `enums`; the extensions are `enum`, `modules`, `collections`, `callparens`, `diminit`, `opassign`, `interpolation`, `returnvalue`, `params`, `reftypes`, `trycatch`, `qb64rust`".into()
             ))
         );
         // The names are written in lower case.

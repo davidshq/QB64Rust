@@ -212,7 +212,7 @@ void sub_open(qbs *name, int32 type, int32 access, int32 sharing, int32 i, int64
     //      So it is not a true OS restriction/lock, just a block applied internally by QB.
     //      This is currently unsupported by QB64.
 
-    x = gfs_open(name, g_access, g_restrictions, g_how);
+    x = gfs_open(name, g_access, g_restrictions, g_how, type == 5);
     if (x < 0) {
         if (x == -5) {
             error(53);

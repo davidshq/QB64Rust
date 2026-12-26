@@ -29,6 +29,7 @@ static inline bool is_error_pending() {
 void clear_error();
 
 double get_error_erl();
+void error_set_erl(); // QB64Rust: to the last line number that ran
 uint32_t get_error_err();
 
 int32_t func__errorline();

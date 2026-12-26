@@ -111,7 +111,7 @@ EraseStatement     = "ERASE" name [ Arguments ] Postfix { "," name [ Arguments ]
 ### Not fixed
 
 - `array.make.11` How many elements fit in memory is implementation-defined. A `DIM` or `REDIM` of more ends the program
-  with the message "Out of memory", which `ON ERROR` does not trap.
+  with the message "Out of memory", which no `TRY` block takes.
   <!-- src: language/arrays-and-types "Dynamic arrays" -->
   <!-- test: none -->
 
@@ -157,11 +157,9 @@ ships(2).title = "Argo"
   elements. A store then stores nothing.
   <!-- src: language/arrays-and-types "Array elements" -->
   <!-- test: tests\corpus\slice\s20_arrays; verification\v54_x44_erased_string_read -->
-- `array.part.8` (open: Q33) Exception: a whole record stored in an element that does not exist raises error 9, and is stored in the
-  array's first element.
-  <!-- open: Q33 -->
-  <!-- src: language/arrays-and-types "Whole user-type values" -->
-  <!-- test: tests\corpus\slice\s60_type_whole -->
+- `array.part.8` A whole record stored in an element that does not exist raises error 9, and nothing is stored.
+  <!-- src: crates\codegen-cpp\src\stmt.rs -->
+  <!-- test: verification\v105_a1_failing_stores -->
 
 ## 12.4 Whole arrays and records
 
@@ -437,9 +435,7 @@ IF cairo.army <> NOTHING THEN PRINT cairo.army.location.title
 
 ### Not fixed
 
-- `array.ref.14` When a record that cannot be reached is freed is implementation-defined. After an error whose handler ends
-  with `RESUME label`, the records that the variables of a procedure left so refer to are kept until the program
-  ends.
+- `array.ref.14` When a record that cannot be reached is freed is implementation-defined.
   <!-- src: language/shared-records "The life of a record"; language/shared-records "Circles of records are freed" -->
   <!-- test: verification\v98_d1_ways_out -->
 

@@ -1,0 +1,22 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "all.join(\"\\n\")"
+---
+-- TRY | CLOSE #1 | END TRY
+t.bas:2:1: error: this `TRY` block needs a `CATCH` before its `END TRY`
+-- x = 1 | TRY | x = 2 | CATCH | x = 3
+t.bas:3:1: error: `TRY` without `END TRY`
+-- TRY | CATCH | x = 1 | CATCH | END TRY
+t.bas:5:1: error: the `TRY` on line 2 already has a `CATCH`
+-- CATCH
+t.bas:2:1: error: `CATCH` without `TRY`
+-- END TRY
+t.bas:2:1: error: `END TRY` without `TRY`
+-- TRY | x = 1 | CATCH | x = 2 | FINALLY | x = 3 | END TRY
+t.bas:6:1: error: a `TRY` block has no `FINALLY`: write the statements after `END TRY`, where both parts go on
+-- TRY | x = 1 | CATCH e | END TRY
+t.bas:4:1: error: `CATCH` stands alone: `ERR` holds the error's number and `_ERRORMESSAGE$` its text
+-- IF x THEN | TRY | END IF | CATCH | END TRY
+t.bas:4:1: error: `END IF` while the `TRY` on line 3 is still open; expected `END TRY` first
+t.bas:5:1: error: `CATCH` without `TRY`
+t.bas:6:1: error: `END TRY` without `TRY`

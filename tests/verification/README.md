@@ -76,9 +76,9 @@ change adds or changes alone; at a merge into `main` `just merge` runs the whole
 The current numbers, written by `python tools\legacy_tests\counts.py` (not by hand):
 
 <!-- counts:verification-membership -->
-Of the 4739 programs of `verification\`, `pass.list` names **4683** and `known.list` 56.
+Of the 4776 programs of `verification\`, `pass.list` names **4720** and `known.list` 56.
 
-Of `pass.list`, 248 differ from QB64pe on purpose and are judged by their `diverged\` output.
+Of `pass.list`, 289 differ from QB64pe on purpose and are judged by their `diverged\` output.
 
 | Reason in `known.list` | Programs |
 |---|---|
@@ -98,6 +98,7 @@ Of `pass.list`, 248 differ from QB64pe on purpose and are judged by their `diver
 <!-- /counts:verification-membership -->
 
 <!-- counts:verification-results -->
-Last full run: 2026-12-16, compiler build `fb773af8f952`, folding on, `--jobs 8`, 41 min. Of 4748 programs: **4694 pass**, 0 do not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 54 known failures (`target\legacy-tests\results-verification.json`).
-`pass.list` judged in it (`--check-list`): **4683 of 4683** pass.
+Last full run: 2026-12-23, compiler build `9630fbfff8a3`, folding on, `--jobs 8`, build cache, 10 min. Of 4774 programs: **4719 pass**, 1 does not (a wrong result, or rejected or with only marked errors where the old compiler accepts the program), 54 known failures (`target\legacy-tests\results-verification.json`).
+`pass.list` judged in it (`--check-list`): **4708 of 4709** pass.
+- verification:v40_g7_utf8_in_name: result: differs from v40_g7_utf8_in_name.out.txt, line 5: recorded b'FileDescription=[cafAc]', got b'FileDescription=[caf\xc3\x83\xc2\xa9]' (alone; with --jobs: result: differs from v40_g7_utf8_in_name.out.txt, line 5: recorded b'FileDescription=[cafAc]', got b'FileDescription=[caf\xc3\x83\xc2\xa9]')
 <!-- /counts:verification-results -->

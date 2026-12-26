@@ -123,7 +123,7 @@ A key in `[format]` overrides the matching `qb64rust.format.*` setting, so every
 same layout; a key that is not there leaves the setting as it is. This holds for the language server and for
 `qb64rust -y`, not for `qb64pe -y`, which does not read the file. An include file takes the file of its program.
 The lint codes are `used-once`, `unused-procedure`, `unused-label`, `hides-shared`, `unreachable`,
-`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`, `hides-standard-module`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
+`undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`, `hides-standard-module`, `gosub-no-return`, `unused-variable`, `empty-select`, `duplicate-const` and `debug-incompatible`; a lint that is off gives no warning
 in Problems. A mistake in the file (a misspelled key, a value of the wrong kind) stops Format Document with a message
 that names the file and the line, and shows in Problems on line 1 of the program at the next check.
 
@@ -142,12 +142,17 @@ What the debugger shows (the adapter is `qb64rust dap`, in front of the `lldb-da
 - **Breakpoints** by line, also in `$INCLUDE` files, with conditions, hit counts and log points; **step over, into
   and out** by BASIC line; **pause** a running program, also a one-line loop; **set next statement** within the
   current `SUB`, `FUNCTION` or the main module.
+- **A condition** is one comparison in BASIC terms: `i = 500`, `s$ = "done"`, `n > limit`, or a variable alone,
+  which holds when it is not 0. `AND`, `OR` and arithmetic are not read. The debugger checks 100 to 300 times a
+  second, so on a line that runs 100,000 times it takes minutes: put an `IF` in the program there. **A log
+  message** shows variables in braces: `total is {total}`.
 - **Call stack** by BASIC name (`SUB show`, `FUNCTION twice&`, "Main module").
 - **Variables**: "Locals" (the procedure's parameters, locals, statics and result) and "Main module", by BASIC name
   and type; strings, arrays (by index within their current bounds) and `TYPE` variables expand. Hover a name, add
   it to Watch, or change its value. In Watch and hover, `,h`, `,b` and `,o` after a name show it in hex, binary or
   octal (`total,h`).
-- **Data breakpoints** (Break on Value Change) on a variable, element or member of up to 8 bytes.
+- **Data breakpoints** (Break on Value Change) on a variable, element or member of up to 8 bytes. With the
+  condition `> 100` (Edit Condition in the Breakpoints view) the program stops only when the value becomes that.
 - **"BASIC runtime errors"** in the Breakpoints view stops at the line that raises an error, before an `ON ERROR`
   handler runs, with the error's number and text.
 
@@ -282,6 +287,8 @@ such request after an edit (about a twentieth of a second on a program of 5,000 
   Hover, go to definition, find references and rename work across a program and its modules. Completion offers
   what a module exports after its name and a dot, the modules beside the file after `IMPORT`, and a list's or a
   map's operations after its name and a dot. A module file opened alone is checked on its own.
+- **`TRY` blocks**, in a file that turns on `TRYCATCH`: colors, hover, completion and folding. Enter after `TRY` adds
+  `CATCH` and `END TRY`.
 - **Find All References** of a variable, constant, procedure, type, member or label, in every file of the program;
   a FUNCTION's include the assignments to its result.
   Two variables that differ by suffix (`a$`, `a%`), or that are local to different procedures, are kept apart.

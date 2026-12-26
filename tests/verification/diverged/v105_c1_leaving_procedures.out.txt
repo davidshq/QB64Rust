@@ -1,0 +1,6 @@
+-1 -1 -1 
+-1 -1 -1 from Fails
+kept-1 -1 -1  2 
+temporaries 72  5 
+deep 151 
+exit=0

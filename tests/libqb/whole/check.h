@@ -78,6 +78,13 @@ inline int32_t finish(const char *program) {
 
 } // namespace libqb_test
 
+// The value a check wants where libqb does something else on Windows than on Linux and macOS: Windows' first.
+#ifdef QB64_WINDOWS
+#    define WINDOWS_OR(windows, other) (windows)
+#else
+#    define WINDOWS_OR(windows, other) (other)
+#endif
+
 // A check; a failure prints the name, the line, and the value got and wanted.
 #define CHECK_TEXT(name, got, want) libqb_test::check_text((name), __LINE__, (got), (want))
 #define CHECK_INT(name, got, want)  libqb_test::check_int((name), __LINE__, (int64_t)(got), (int64_t)(want))

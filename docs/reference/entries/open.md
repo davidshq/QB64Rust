@@ -39,7 +39,7 @@ A string that does not fit its record raises error 59, "Bad record length".
 
 `OPEN "SCRN:"`, in any letter case, `FOR OUTPUT` or `FOR APPEND`, sends `PRINT #` and `WRITE #` to the
 screen, as `PRINT`. `SEEK` of it gives 0, and `LOC`, `LOF` and `EOF` raise error 5.
-<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb\src\gfs.cpp:618-639 -->
+<!-- src: verification\v82_h1_open_records; read: libqb\internal\c\libqb\src\gfs.cpp:627-648 -->
 
 `OPEN "COMn:options" FOR RANDOM AS #f` opens serial port `n`, 1 to 255, on Windows. The options, separated by
 commas, in any letter case:
@@ -55,15 +55,15 @@ commas, in any letter case:
 | | `DSn` | Milliseconds a read waits, 0 to 65535. `DS0` returns at once with what has arrived | `DS1000` |
 | | `CSn` | Milliseconds a write waits, 0 to 65535 | `CS1000` |
 | | `CDn`, `OPn`, `LF`, `TBn`, `RBn` | Checked as the others, then not used. `CD` and `OP` take 0 to 65535 | |
-<!-- src: verification\v82_g1_open_com_options; read: libqb\internal\c\libqb\src\gfs.cpp:186-599; read: libqb\internal\c\libqb\src\gfs.cpp:768-785; read: libqb\internal\c\libqb\src\gfs.cpp:786-810 -->
+<!-- src: verification\v82_g1_open_com_options; read: libqb\internal\c\libqb\src\gfs.cpp:174-587; read: libqb\internal\c\libqb\src\gfs.cpp:754-771; read: libqb\internal\c\libqb\src\gfs.cpp:772-796 -->
 
 A string it cannot read raises error 64, "Bad file name", before any port is opened. That covers an unknown or
 repeated option, a value out of range, a blank, a speed of 0 or with a leading 0, and a port above 255. A string
 it reads goes on to the port: a port the machine does not have raises error 68, "Device unavailable".
-<!-- src: verification\v82_g1_open_com_options; read: libqb\internal\c\libqb\src\gfs.cpp:735-797 -->
+<!-- src: verification\v82_g1_open_com_options; read: libqb\internal\c\libqb\src\gfs.cpp:721-783 -->
 
 On Linux no port is opened: a string libqb reads opens an ordinary file of that name, colon included.
-<!-- src: read: libqb\internal\c\libqb\src\gfs.cpp:653-721 -->
+<!-- src: read: libqb\internal\c\libqb\src\gfs.cpp:662-707 -->
 
 ## Errors
 

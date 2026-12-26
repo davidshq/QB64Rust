@@ -1,0 +1,2 @@
+D-085  # trycatch: judged by diverged/v105_a1_failing_stores.out.txt
+D-004  # an index out of range: the store is skipped

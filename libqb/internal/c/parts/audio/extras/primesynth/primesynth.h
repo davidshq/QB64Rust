@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "qb64rust-file.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -348,9 +349,9 @@ class SoundFont {
     std::vector<Instrument> instruments_;
     std::vector<std::shared_ptr<const Preset>> presets_;
 
-    void readInfoChunk(std::ifstream &ifs, std::size_t size);
-    void readSdtaChunk(std::ifstream &ifs, std::size_t size);
-    void readPdtaChunk(std::ifstream &ifs, std::size_t size);
+    void readInfoChunk(qb64rust_file &ifs, std::size_t size);
+    void readSdtaChunk(qb64rust_file &ifs, std::size_t size);
+    void readPdtaChunk(qb64rust_file &ifs, std::size_t size);
 };
 
 namespace midi {

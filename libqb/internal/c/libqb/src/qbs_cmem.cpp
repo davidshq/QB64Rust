@@ -54,10 +54,8 @@ void qbs_cmem_concat_list() {
     return;
 }
 
-// as the cmem stack has a limit if bytesrequired cannot be met this exits and returns an error
-// the cmem stack cannot after all be extended!
-// so bytesrequired is only passed to possibly generate an error, or not generate one
-void qbs_concat_cmem(uint32_t bytesrequired) {
+// Moves the strings down over the bytes that freed strings left
+void qbs_pack_cmem() {
     // this does not change indexing, only ->chr pointers and the location of their data
     uint32_t i;
     uint8_t *dest;
@@ -84,6 +82,13 @@ void qbs_concat_cmem(uint32_t bytesrequired) {
             }
         }
     }
+}
+
+// as the cmem stack has a limit if bytesrequired cannot be met this exits and returns an error
+// the cmem stack cannot after all be extended!
+// so bytesrequired is only passed to possibly generate an error, or not generate one
+void qbs_concat_cmem(uint32_t bytesrequired) {
+    qbs_pack_cmem();
     if ((qbs_cmem_sp + bytesrequired) > cmem_sp)
         error(513);
     return;
@@ -112,6 +117,8 @@ void qbs_create_cmem(int32_t size, uint8_t tmp, qbs *newstr) {
     } else {
         // alloc string descriptor in DBLOCK (4 bytes)
         cmem_sp -= 4;
+        if (cmem_sp < qbs_cmem_sp)
+            qbs_pack_cmem();
         newstr->cmem_descriptor = (uint16_t *)(dblock + cmem_sp);
         if (cmem_sp < qbs_cmem_sp)
             error(514);
@@ -133,6 +140,8 @@ bool qbs_new_fixed_cmem(uint8_t *offset, uint32_t size, uint8_t tmp, qbs *newstr
     if ((offset > (cmem + 1280)) && (offset < (cmem + 66816))) {
         // alloc string descriptor in DBLOCK (4 bytes)
         cmem_sp -= 4;
+        if (cmem_sp < qbs_cmem_sp)
+            qbs_pack_cmem();
         newstr->cmem_descriptor = (uint16_t *)(dblock + cmem_sp);
         if (cmem_sp < qbs_cmem_sp)
             error(515);

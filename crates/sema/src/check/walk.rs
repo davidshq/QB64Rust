@@ -16,11 +16,11 @@ use qb64rust_syntax::{ParsedProgram, SyntaxKind};
 pub(super) enum Event<'t> {
     /// A statement that is no block with a body; an include statement among them, whose tree's events follow.
     Stmt(Node<'t>),
-    /// The start of a block: its node (`IfBlock`, `ForBlock`, `DoBlock`, `WhileBlock`, `SelectBlock`, `ProcDef`,
-    /// `DefFnBlock`).
+    /// The start of a block: its node (`IfBlock`, `ForBlock`, `DoBlock`, `WhileBlock`, `SelectBlock`, `TryBlock`,
+    /// `ProcDef`, `DefFnBlock`).
     Open(Node<'t>),
-    /// A branch of the innermost open block: an `ElseIfBranch`, `ElseBranch` or `CaseClause` node, whose header is
-    /// its first child.
+    /// A branch of the innermost open block: an `ElseIfBranch`, `ElseBranch`, `CaseClause` or `CatchPart` node, whose
+    /// header is its first child.
     Branch(Node<'t>),
     /// The end of the innermost open block: its closer (`NextStmt`, `LoopStmt`, `BlockEnd`, `ProcEnd`) with the
     /// place of this block among the variables a `NEXT` names, or `None` when the block ends with its node.
@@ -93,7 +93,7 @@ impl<'t, 's> Cursor<'t, 's> {
                 let closes = self.program.cross_open.values().filter(|&&k| k == n.key()).count();
                 let branch = matches!(
                     inner.kind(),
-                    SyntaxKind::ElseIfBranch | SyntaxKind::ElseBranch | SyntaxKind::CaseClause
+                    SyntaxKind::ElseIfBranch | SyntaxKind::ElseBranch | SyntaxKind::CaseClause | SyntaxKind::CatchPart
                 );
                 let items = if branch {
                     vec![Item::Branch(inner)]
@@ -181,6 +181,14 @@ fn block_items<'t>(program: &ParsedProgram, node: Node<'t>) -> Option<Vec<Item<'
     } else if let Some(b) = ast::SelectBlock::cast(node) {
         body(b.before_cases(), &mut items);
         for c in b.cases() {
+            items.push(Item::Branch(c.node()));
+            body(c.body(), &mut items);
+        }
+        end(b.end().map(|e| e.node()), &mut items);
+    } else if let Some(b) = ast::TryBlock::cast(node) {
+        // A second `CATCH` (a parse error) is not checked.
+        body(b.try_part().into_iter().flat_map(|t| t.body()), &mut items);
+        if let Some(c) = b.catch_part() {
             items.push(Item::Branch(c.node()));
             body(c.body(), &mut items);
         }

@@ -1,0 +1,5 @@
+
+UNEXPECTED INTERNAL COMPILER ERROR!
+Caused by (or after):SETIT X
+LINE 10:setit x: PRINT "main 7:"; x
+exit=1

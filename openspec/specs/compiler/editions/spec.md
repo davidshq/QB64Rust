@@ -88,9 +88,10 @@ files that the compiler adds to a program SHALL NOT be held to them.
   SHALL be accepted.
 - `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR` and `_DEFINE`.
 - A `GOTO`, an `ON … GOTO` or a line number after `THEN` or `ELSE` whose target stands in a block that the jump is not
-  in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted. `RESUME label` is
-  held to the same rule. `ON ERROR GOTO label` and `RUN label` whose label stands in any block SHALL be errors: an
-  error may come from any place, and `RUN` starts the program again.
+  in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted. `RUN label` whose
+  label stands in any block SHALL be an error: `RUN` starts the program again.
+- `ON ERROR` and `RESUME`, in every form and place (user, 2026-12-26). The `TRY` block (spec `language/try-blocks`)
+  takes their place. Each such statement SHALL give this one error, also where another rule would refuse it.
 - `DECLARE SUB` and `DECLARE FUNCTION`. `DECLARE LIBRARY` SHALL be accepted.
 - `END SUB` closing a FUNCTION and `END FUNCTION` closing a SUB, at the `END` line, which QB64pe accepts
   (`verification\v100_a1`).
@@ -124,18 +125,17 @@ down.
 - **WHEN** a `GOTO done` stands in a `FOR` and the label `done` below its `NEXT`
 - **THEN** the program compiles
 
-#### Scenario: An error handler in a loop
-- **WHEN** `ON ERROR GOTO handler` stands above a `FOR` whose body holds the label `handler`
-- **THEN** the compile fails at `handler` in the `ON ERROR GOTO` line, with an error that names the `FOR` and its
-  line
+#### Scenario: An error handler
+- **WHEN** `ON ERROR GOTO handler` stands at the top of `p.bas` and `RESUME NEXT` below the label `handler`
+- **THEN** the compile fails at both lines, and each error says to use a `TRY` block
+
+#### Scenario: RESUME in a procedure
+- **WHEN** a FUNCTION holds `RESUME NEXT`
+- **THEN** the line gives this error only, not the one of the fix `resume-in-procedure`
 
 #### Scenario: RUN to a label of its own loop
 - **WHEN** a `DO` holds the label `again` and `RUN again`
 - **THEN** the compile fails at `again` in the `RUN` line
-
-#### Scenario: RESUME inside its block
-- **WHEN** a `DO` holds the label `again` and `RESUME again`
-- **THEN** the program compiles
 
 #### Scenario: A file of QB64pe's
 - **WHEN** a program of the edition `next` holds `$COLOR:32`, whose file QB64pe wrote

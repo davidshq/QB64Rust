@@ -62,3 +62,7 @@ screen's state) not compared.
 #### Scenario: The cursor's shape changed in a window
 - **WHEN** a screen program runs `_MOUSEHIDE`, `_MOUSESHOW` and `_MOUSECURSOR 2`
 - **THEN** it goes on after them, and its screen is the old compiler's
+
+#### Scenario: A style _MOUSESHOW does not know
+- **WHEN** a program with a window runs `_MOUSEHIDE` and `_MOUSESHOW "NO SUCH STYLE"`
+- **THEN** error 5 is raised and the cursor stays hidden (`DIVERGENCES-QB64PE.md` D-116)

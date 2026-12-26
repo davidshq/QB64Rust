@@ -262,7 +262,16 @@ pub struct Diagnostic {
     pub code: Option<&'static str>,
 }
 
+/// QB64pe's warning at `$DEBUG`, given with `-w`. The language server publishes a hint of its own in its place, since
+/// the editor's debugger needs no `$DEBUG`.
+pub const DEBUG_ONLY_IN_IDE: &str = "$DEBUG features only work from the IDE";
+
 impl Diagnostic {
+    /// Whether this is the warning at `$DEBUG` ([`DEBUG_ONLY_IN_IDE`]).
+    pub fn is_debug_warning(&self) -> bool {
+        self.severity == Severity::Warning && self.message == DEBUG_ONLY_IN_IDE
+    }
+
     pub fn error(span: Span, message: impl Into<String>) -> Diagnostic {
         Diagnostic {
             severity: Severity::Error,

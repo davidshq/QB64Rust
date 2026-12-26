@@ -132,8 +132,15 @@ void loopback() {
     }
     CHECK_INT("loopback: host connected", func__connected(host), -1);
     // The address of a host ends in _WHATISMYIP$, which asks a web service and gives "" without $UNSTABLE:HTTP.
+#ifdef QB64_WINDOWS
     CHECK_TEXT("loopback: host address", text(func__connectionaddress(host)),
                std::string("TCP/IP:") + port + ":127.0.0.1");
+#else
+    // On Linux the service is asked, so the address is the machine's public one, or 127.0.0.1 when there is no answer.
+    // A failure does not print it.
+    const std::string host_address = text(func__connectionaddress(host)), start = std::string("TCP/IP:") + port + ":";
+    CHECK_INT("loopback: host address", host_address.size() > start.size() && host_address.compare(0, start.size(), start) == 0, 1);
+#endif
     info = string_of(std::string("TCP/IP:") + port);
     CHECK_INT("loopback: a second host on the port", func__openhost(info), 0);
     qbs_free(info);

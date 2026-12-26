@@ -4,6 +4,55 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## 0.11.0
+
+- **`TRY … CATCH … END TRY` takes run-time errors**, behind the new extension `TRYCATCH`, which the edition `next` turns
+  on. The lines after `CATCH` run when anything goes wrong in the block or in a SUB that it called: a file is missing, the
+  program raised an error of its own, or it has a mistake such as a bad subscript. The program then goes on after `END TRY`.
+  The block works in a SUB, a FUNCTION and a module, where `ON ERROR` could not take their errors.
+- **`ERROR 100, "No level file"`** gives an error a message of its own, with `TRYCATCH` on. `_ERRORMESSAGE$` gives it, and
+  so does the program's report when nothing takes the error.
+- **Breaking in the edition `next`: `TRY` and `CATCH` are reserved words.** A program that uses one as a name sets
+  `trycatch = "underscore"` under `[extensions]` in `qb64rust.toml`; the words are then `_TRY` and `_CATCH`.
+- **Breaking in the edition `next`: `ON ERROR` and `RESUME` are compile errors.** A `TRY` block takes their place. The
+  edition `qb64pe` keeps both.
+- **A statement that fails stores nothing where `TRYCATCH` is on**, as in the edition `next`. After `title = FirstLine$(f$)`
+  fails, `title` keeps its value.
+- **A new warning, `gosub-no-return`**, names a `GOSUB` routine that can leave its SUB or FUNCTION without
+  `RETURN`, by `EXIT SUB`, by `END SUB` or by a `GOTO` that leads to one. The caller's next `RETURN` can then stop
+  the program with "RETURN without GOSUB". Programs from QuickBASIC 4.5 and PDS 7.1, where this worked, have it.
+- **A variable may be passed to a parameter that `VARPTR`, `VARSEG` or `SADD` names**, as old QuickBASIC mouse
+  routines need. What the SUB writes through the address reaches the variable. It was a compile error, as in QB64pe.
+- **A program that uses `VARPTR` or `SADD` no longer runs out of memory that is free.** Strings freed in
+  conventional memory were not always given back, so a long loop could end in "Out of memory", as in QB64pe.
+- **A program whose large variables do not fit in conventional memory ends in "Out of memory"**, not in a crash, as
+  QB64pe's does. An example is a `STRING * 70000` whose `VARPTR` is taken.
+- **Sound files of 2 GB or more open on Windows**, and `_SNDLEN` and `_SNDGETPOS` give exact `DOUBLE` values: 800
+  frames at 8000 Hz are `.1`, where QB64pe gives `.1000000014901161`.
+- **Sound programs on Linux no longer hang now and then without a sound card**, nor crash when they end while a MIDI
+  file is being decoded.
+- **Fixes QB64pe made after 4.7.0 are taken over**: Ctrl+Pause in a window ends the program, or gives 2 through
+  `_EXIT`, where it paused the program. `_FULLSCREEN` works with a screen larger than the display. The two diagonal
+  cursors of `_MOUSESHOW` are no longer swapped, `_MOUSESHOW` with no style keeps the cursor's shape, and an unknown
+  style no longer shows a hidden cursor. `_SNDNEW` with a negative count gives 0 at once. On macOS a program may
+  recurse as deep as on Linux.
+- **A prompt such as `INPUT "Name? ", n$` reaches a pipe before its answer on Windows**, as it did on Linux. An editor
+  that shows a console program's output saw the question only after the answer.
+- **`PRINT 15 NOT 7` prints two items**, as in QuickBASIC: a `NOT` after an item of `PRINT` or `LPRINT` needs no `;`
+  before it.
+- **Programs are smaller.** On Windows a console program with one `PRINT` is 368 KB, where it was 819 KB. One with a
+  window is 1,076 KB, where it was 1,526 KB, and Civil War Strategy is 5.0 MB, where it was 5.5 MB. A console
+  program's files for the web are 470 KB, where they were 711 KB.
+- **On the web, `GET` and `PUT` in turn on one file work.** A `GET` right after a `PUT`, without a position, read from
+  the wrong place, and a `PUT` after a `GET` wrote to the wrong place.
+- **The stack trace of a log entry names a procedure without its C++ types**: `INNER (QB64)`, where it was
+  `INNER(short*, qbs*) (QB64)`.
+- **On Windows, a program that uses HTTP is built with curl 8.24.0**, where it was 8.17.0.
+- **On Linux and macOS, `OPEN` and `RUN` do as on Windows** where QB64pe's do not: a `PUT` to a file open with
+  `ACCESS WRITE` goes to the place it names, not to the file's end; a file you may only read opens `FOR BINARY` and
+  `FOR RANDOM`; a file you may only write is no longer emptied by a failed `OPEN`; and `RUN` of a program that is not
+  there, or that you may not run, raises error 53.
+
 ## 0.10.0
 
 - **`STATIC` takes a first value**, behind `DIMINIT`: `STATIC calls AS LONG = 0`. The value is a constant, stored

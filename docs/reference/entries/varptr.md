@@ -48,8 +48,6 @@ A parameter's `VARPTR` is that of where its argument lies, so every call's argum
   <!-- src: language/conventional-memory "What VARPTR and VARSEG accept" -->
 - `VARPTR` of a whole array `x()` that is not of numbers is reported "not supported yet".
   <!-- src: language/conventional-memory "What VARPTR and VARSEG accept" -->
-- A plain variable passed to a parameter whose address is taken is a compile error.
-  <!-- src: language/conventional-memory "Variables that cannot be passed to such a parameter" -->
 
 ## Differences
 
@@ -58,6 +56,11 @@ or `VARPTR$` names, lives in conventional memory there with its strings never ma
 program. QB64Rust makes its strings, empty, and keeps QB64pe's place and member offsets
 (`DIVERGENCES-QB64PE.md` D-037).
 <!-- src: D-037 -->
+
+A plain variable passed to a parameter whose address is taken stops QB64pe with "UNEXPECTED INTERNAL
+COMPILER ERROR!". QB64Rust compiles it, and what the procedure writes through the address reaches the caller's
+variable (`DIVERGENCES-QB64PE.md` D-124).
+<!-- src: D-124 -->
 
 ## Availability
 

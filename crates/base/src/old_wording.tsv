@@ -727,6 +727,7 @@ name already in use: `PLAY`	Expected variable =, look for conflict with a CONST 
 name already in use: `PSET`	Name already in use (PSET)
 name already in use: `SCREEN`	Incorrect number of arguments - Reference: SCREEN(x, y[, colorflag%])
 name already in use: `SEEK`	Expected variable =, look for conflict with a CONST name
+name already in use: `SEG`	Syntax error - check your brackets
 name already in use: `SOUND`	Name already in use (SOUND)
 name already in use: `STOP`	Name already in use (STOP)
 name already in use: `USING`	Name already in use (USING)

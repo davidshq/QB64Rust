@@ -3500,6 +3500,60 @@ mod tests {
         assert_eq!(seen, listed);
     }
 
+    /// libqb includes no C++ stream or locale header (spec `compiler/pipeline`, "A program links no C++ stream or
+    /// locale code"; OpenSpec change `libqb-without-streams`, design D6): each would bring the C++ library's locale
+    /// code into programs again. Two files may: `qb64rust-qbx.h`, for the C++ of a program's `DECLARE LIBRARY`, and
+    /// `qb64rust-file.h`, on Linux alone.
+    #[test]
+    fn libqb_includes_no_stream_header() {
+        const BANNED: [&str; 9] = [
+            "iostream", "fstream", "sstream", "iomanip", "locale", "codecvt", "istream", "ostream", "ios",
+        ];
+        fn walk(dir: &Path, files: &mut Vec<PathBuf>) {
+            for e in std::fs::read_dir(dir).expect("libqb's folder").flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, files);
+                } else if matches!(p.extension().and_then(|x| x.to_str()), Some("cpp" | "h" | "hpp" | "mm")) {
+                    files.push(p);
+                }
+            }
+        }
+        // The header of a line such as `#    include <locale>`.
+        fn included(line: &str) -> Option<&str> {
+            let rest = line
+                .trim_start()
+                .strip_prefix('#')?
+                .trim_start()
+                .strip_prefix("include")?;
+            rest.trim_start().strip_prefix('<')?.split('>').next()
+        }
+        assert_eq!(included("  #    include  <locale> // x"), Some("locale"));
+        assert_eq!(included("#include \"qbs.h\""), None);
+        let mut files = Vec::new();
+        walk(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libqb/internal/c"),
+            &mut files,
+        );
+        assert!(files.len() > 100, "{} files", files.len());
+        let mut wrong = Vec::new();
+        let may = ["libqb/include/qb64rust-qbx.h", "libqb/include/qb64rust-file.h"];
+        for file in files.iter().filter(|f| !may.iter().any(|m| f.ends_with(m))) {
+            let bytes = std::fs::read(file).expect("a file of libqb");
+            #[expect(clippy::disallowed_methods, reason = "libqb's C++, not BASIC source")]
+            let text = String::from_utf8_lossy(&bytes);
+            for (i, line) in text.lines().enumerate() {
+                if let Some(header) = included(line).filter(|h| BANNED.contains(h)) {
+                    wrong.push(format!("{}:{}: <{header}>", file.display(), i + 1));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "use the C library or qb64rust-file.h in place of these: {wrong:#?}"
+        );
+    }
+
     /// A debug build: `-g`, and never `-O2`, even with `OptimizeCppProgram` (design D1 of `m5-debug-build-symbols`).
     #[test]
     fn a_debug_build_has_g_and_no_optimisation() {

@@ -156,10 +156,10 @@ impl Emitter<'_> {
         // the smallest value divided by -1 crashed the old program): `\` raises error 6 and gives the dividend, `MOD`
         // gives its exact result, 0.
         let mut out = String::from(
-            "static void qbr_diverged(int32 qbr_n){\nstatic int32 qbr_on=-1;\nstatic uint8 qbr_seen[100];\n\
+            "static void qbr_diverged(int32 qbr_n){\nstatic int32 qbr_on=-1;\nstatic uint8 qbr_seen[1000];\n\
              static const char *qbr_path=NULL;\n\
              if (qbr_on<0){qbr_path=getenv(\"QB64RUST_DIVERGENCES\");qbr_on=qbr_path&&*qbr_path;}\n\
-             if (!qbr_on||qbr_n<0||qbr_n>=100||qbr_seen[qbr_n]) return;\nqbr_seen[qbr_n]=1;\n\
+             if (!qbr_on||qbr_n<0||qbr_n>=1000||qbr_seen[qbr_n]) return;\nqbr_seen[qbr_n]=1;\n\
              FILE *qbr_f=fopen(qbr_path,\"ab\");\nif (qbr_f){fprintf(qbr_f,\"D-%03d\\n\",(int)qbr_n);fclose(qbr_f);}\n}\n\
              static void qbr_diverged_on(int32 qbr_n){\nif (new_error>=300&&new_error<=315) return;\n\
              const char *qbr_np=getenv(\"QB64PE_NOPROMPT\");\n\

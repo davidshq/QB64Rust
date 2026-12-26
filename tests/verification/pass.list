@@ -4100,6 +4100,7 @@ v61_p6_type_param_passed_on
 v61_p7_string_param
 v61_p8_slot_order
 v61_p9_type_param_member_array
+v61_px10_written_back
 v61_px1_scalar_variable
 v61_px2_shared_variable
 v61_px3_local_variable
@@ -4709,3 +4710,18 @@ v99_a1_default_colors_and_circle
 v100_a1_end_of_other_kind
 v100_a2_declare_unchecked
 v100_x1_seg_in_sub_params
+v101_a1_print_not
+v101_b1_deep_recursion
+v101_x1_print_file_not
+v101_x2_print_using_not
+v101_x3_not_in_argument
+v102_a1_access_write
+v103_a1_cmem_packing
+v104_a1_cmem_large_string
+v104_a2_cmem_large_type
+v104_a3_cmem_over_64k
+v105_a1_failing_stores
+v105_a2_failing_stores_off
+v105_b1_acting_statements
+v105_c1_leaving_procedures
+v105_d1_error_message

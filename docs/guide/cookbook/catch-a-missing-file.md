@@ -5,34 +5,27 @@ settings.
 
 <!-- begin generated: recipe:catch-a-missing-file -->
 ```qb64
-DIM problem AS INTEGER, volume AS INTEGER
+$EXTENSIONS:TRYCATCH
+DIM volume AS INTEGER
 
 volume = 50 ' the setting used when there is no settings file
 
-' From here on, a run-time error jumps to the label Trouble instead of ending the program.
-ON ERROR GOTO Trouble
-
-problem = 0
-OPEN "settings.txt" FOR INPUT AS #1
-IF problem = 0 THEN
+TRY
+    OPEN "settings.txt" FOR INPUT AS #1
     INPUT #1, volume
-    CLOSE #1
-ELSE
-    PRINT "Could not read settings.txt: error"; problem; "("; _ERRORMESSAGE$(problem); ")"
+CATCH
+    PRINT "Could not read settings.txt: "; _ERRORMESSAGE$
     PRINT "Using the defaults."
-END IF
+END TRY
+CLOSE
 PRINT "Volume:"; volume
 SYSTEM
-
-Trouble:
-problem = ERR ' remember which error it was
-RESUME NEXT ' and go on with the line after the one that failed
 ```
 
 Output:
 
 ```text
-Could not read settings.txt: error 53 (File not found)
+Could not read settings.txt: File not found
 Using the defaults.
 Volume: 50 
 ```
@@ -40,20 +33,55 @@ Volume: 50
 
 ## How it works
 
-Without help, opening a file that does not exist stops the program with error 53, "File not found".
-[`ON ERROR GOTO`](../../reference/entries/on-error.md) `Trouble` sends any run-time error to the label `Trouble`
-instead.
+Without help, opening a file that does not exist stops the program with error 53, "File not found". Between
+[`TRY`](../../reference/entries/try.md) and [`CATCH`](../../reference/entries/catch.md) stand the lines that may fail.
+When one does, the rest of them is skipped, and the lines between `CATCH` and `END TRY` run. When none fails, those
+lines are skipped. Either way the program goes on after `END TRY`.
 
-There, [`ERR`](../../reference/entries/err.md) gives the number of the error, and the program keeps it in
-`problem`. [`RESUME NEXT`](../../reference/entries/resume.md) then goes back to the line after the one that
-failed, the `IF`, which sees that `problem` is no longer 0.
-[`_ERRORMESSAGE$`](../../reference/entries/_errormessage-str.md) gives the error's message.
+The `OPEN` failed, so `INPUT` never ran, and `volume` still holds 50.
+[`_ERRORMESSAGE$`](../../reference/entries/_errormessage-str.md) gives the error's message, and
+[`ERR`](../../reference/entries/err.md) its number.
 
-The label and its lines go after `SYSTEM`, so that the program never runs into them by itself.
+[`CLOSE`](../../reference/entries/close.md) stands after `END TRY`. The file is then closed also when the `OPEN` works and
+the `INPUT` fails.
+
+`TRY` is an extension of QB64Rust. A project in the edition `next`, as a new one is, does not need the first line.
 
 ## Tips
 
 For a missing file alone, checking first with [`_FILEEXISTS`](../../reference/entries/_fileexists.md), as in
-[Save a high score](save-high-score.md), is simpler. `ON ERROR` also catches errors no check foresees, such as a
+[Save a high score](save-high-score.md), is simpler. `TRY` also takes errors no check foresees, such as a
 file that exists but cannot be read.
-<!-- src: language/file-io "File functions"; language/error-handling "Error handler" -->
+<!-- src: language/file-io "File functions"; crates\driver\tests\it\tries.rs -->
+
+`CATCH` also takes a mistake in the lines of the block, such as an index outside an array. Print `_ERRORMESSAGE$`, as here,
+so that you see it.
+<!-- src: crates\driver\tests\it\tries.rs -->
+
+## An error, or a returned value?
+
+A FUNCTION of your own can tell its caller about trouble in two ways: with [`ERROR`](../../reference/entries/error.md),
+or with a value it returns.
+
+- **Return a value** when the caller expects both answers and has something to do for each. Give the FUNCTION two
+  results, the first of which says whether it worked:
+
+  ```text
+  ok, text = ReadAll("notes.txt")
+  IF ok THEN PRINT text ELSE PRINT "No notes yet."
+
+  FUNCTION ReadAll (f AS STRING) RETURNS (ok AS LONG, text AS STRING)
+      TRY
+          text = _READFILE$(f)
+          ok = -1
+      CATCH
+      END TRY
+  END FUNCTION
+  ```
+
+- **Raise an error** when most callers could only stop or pass it on: `ERROR 100, "The level has no door"`. A caller that
+  can go on puts the call in a `TRY` block. The others need no line for it, and the program stops with your message.
+
+A returned value is easy to forget: nothing makes the caller look at `ok`. An error is not, since it stops the program
+until something takes it.
+<!-- src: crates\driver\tests\it\tries.rs; verification\v105_d1_error_message -->

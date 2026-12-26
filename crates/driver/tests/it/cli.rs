@@ -2206,7 +2206,7 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 11, "{out}");
+    assert_eq!(lines.len(), 12, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
     assert!(
         lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
@@ -2246,10 +2246,14 @@ fn extensions_list() {
         "{out}"
     );
     assert!(
-        lines[10].starts_with("QB64RUST ")
-            && lines[10].ends_with(
+        lines[10].starts_with("TRYCATCH ") && lines[10].contains("_TRYCATCH"),
+        "{out}"
+    );
+    assert!(
+        lines[11].starts_with("QB64RUST ")
+            && lines[11].ends_with(
                 "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, \
-                 REFTYPES"
+                 REFTYPES, TRYCATCH"
             ),
         "{out}"
     );
@@ -5399,6 +5403,17 @@ fn type_with_string_in_conventional_memory_has_its_strings() {
     assert_eq!(lines[2..], ["abc 3 "], "{out}");
 }
 
+/// A variable larger than all the room left in conventional memory ends the program with "Out of memory"
+/// (`DIVERGENCES-QB64PE.md` D-126: the old compiler's program crashes, `verification\v104_a3_cmem_over_64k`).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn variable_larger_than_conventional_memory() {
+    let d = scratch("cmem-too-large");
+    let program = "$CONSOLE:ONLY\nDIM f AS STRING * 70000\nPRINT VARPTR(f)\nPRINT \"not reached\"\nSYSTEM\n";
+    // "Out of memory" goes to stderr, and the program stops there.
+    assert_eq!(build_and_run_tracing(&d, program, "D-126\nD-012\n"), "");
+}
+
 /// A label and a `CONST` on one line (`DIVERGENCES-QB64PE.md` D-008: the old compiler fails to compile it).
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
@@ -6002,6 +6017,152 @@ fn dap_breakpoint_in_a_file_included_from_a_subfolder() {
         "{st}"
     );
     dap.ok("continue", json!({"threadId": s["body"]["threadId"]}));
+    dap.event("exited");
+    dap.ok("disconnect", json!({}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// Breakpoint conditions, a log message and a watch for a value, in BASIC terms, on a real build (OpenSpec change
+/// `debugger-conditions`); a step over a SUB passes a breakpoint in it whose condition does not hold; and a pause stops
+/// the program while such a condition is checked again and again.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_conditions_in_basic_terms() {
+    use serde_json::json;
+    let d = scratch("dap-conditions");
+    let exe = debug_build(
+        &d,
+        "cond",
+        "$CONSOLE:ONLY\nDIM SHARED total AS LONG\nDIM i AS LONG, s AS STRING\nFOR i = 1 TO 30\n    total = total + i\n\
+         NEXT\ns = \"done\"\nCALL work(3)\ntotal = 0\nFOR i = 1 TO 20\n    total = total + 10\nNEXT\nDO\n\
+         \x20   total = total + 1\nLOOP UNTIL total < 0\nSUB work (n AS INTEGER)\n    n = n + 1\n    total = n\nEND SUB\n",
+    );
+    let bas = exe.with_extension("bas");
+    let mut dap = dap_launch(&exe, &[], &[4], json!({}));
+    let (s, _, _, line) = dap_stop(&mut dap);
+    assert_eq!(line, 4);
+    let thread = s["body"]["threadId"].clone();
+    let set = dap.ok(
+        "setBreakpoints",
+        json!({"source": {"path": bas}, "breakpoints": [
+            {"line": 5, "condition": "i = 25"},
+            {"line": 7, "logMessage": "total is {total}"},
+            {"line": 8, "condition": "s = \"done\""},
+            {"line": 17, "condition": "n = 99"},
+            {"line": 9, "condition": "total = 99"},
+            {"line": 13, "condition": "wrong ="},
+        ]}),
+    );
+    let verified: Vec<bool> = (0..6).map(|i| set["breakpoints"][i]["verified"] == true).collect();
+    assert_eq!(verified, [true, true, true, true, true, false], "{set}");
+    let value = |dap: &mut support::dap::Dap, name: &str| {
+        let st = dap.ok("stackTrace", json!({"threadId": thread, "levels": 1}));
+        let frame = &st["stackFrames"][0]["id"];
+        let v = dap.ok(
+            "evaluate",
+            json!({"expression": name, "frameId": frame, "context": "watch"}),
+        );
+        v["result"].as_str().unwrap().to_string()
+    };
+    dap.ok("continue", json!({"threadId": thread}));
+    let (_, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("breakpoint", 5));
+    assert_eq!(value(&mut dap, "i"), "25");
+    dap.ok("continue", json!({"threadId": thread}));
+    let (_, _, _, line) = dap_stop(&mut dap);
+    assert_eq!(line, 8, "the log message of line 7 does not stop, `s` is \"done\"");
+    let logged = dap.drain_events("output");
+    assert!(
+        logged.iter().any(|o| o["body"]["output"] == "total is 465\n"),
+        "{logged:?}"
+    );
+    // Over the SUB, whose breakpoint does not hold, to line 9, whose breakpoint does not hold either.
+    dap.ok("next", json!({"threadId": thread}));
+    let (_, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("step", 9));
+    let st = dap.ok("stackTrace", json!({"threadId": thread, "levels": 1}));
+    let info = dap.ok(
+        "dataBreakpointInfo",
+        json!({"name": "total", "frameId": st["stackFrames"][0]["id"]}),
+    );
+    dap.ok(
+        "setDataBreakpoints",
+        json!({"breakpoints": [{"dataId": info["dataId"], "accessType": "write", "condition": "> 100"}]}),
+    );
+    // A step on a line that changes the watched value ends on the next line.
+    dap.ok("next", json!({"threadId": thread}));
+    let (_, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("step", 10));
+    dap.ok("continue", json!({"threadId": thread}));
+    let (_, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("data breakpoint", 11));
+    assert_eq!(value(&mut dap, "total"), "110");
+    dap.ok("setDataBreakpoints", json!({"breakpoints": []}));
+    // The program stands on such a line most of the time, where `lldb-dap` does nothing with a pause, or refuses it.
+    dap.ok(
+        "setBreakpoints",
+        json!({"source": {"path": bas}, "breakpoints": [{"line": 14, "condition": "total = -1"}]}),
+    );
+    for n in 0..5 {
+        dap.ok("continue", json!({"threadId": thread}));
+        std::thread::sleep(Duration::from_millis(300 + 13 * n));
+        dap.ok("pause", json!({"threadId": thread}));
+        let (_, reason, name, line) = dap_stop(&mut dap);
+        assert_eq!((reason.as_str(), name.as_str()), ("pause", "Main module"), "pause {n}");
+        assert!((13..=15).contains(&line), "pause {n}: line {line}");
+    }
+    dap.ok("disconnect", json!({"terminateDebuggee": true}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// The elements of a `_BIT` array, packed by the program, as the adapter reads and sets them; the program then reads
+/// what was set, and the elements beside it are unchanged.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_reads_and_sets_packed_bits() {
+    use serde_json::json;
+    let d = scratch("dap-bits");
+    let exe = debug_build(
+        &d,
+        "bits",
+        "$CONSOLE:ONLY\nDIM flags(1 TO 10) AS _BIT * 3\nDIM b AS _UNSIGNED _BIT * 5\n\
+         flags(2) = 2: flags(3) = 3: flags(4) = -1: b = 31\nx& = 0\nx& = flags(3)\nPRINT x&\nSYSTEM\n",
+    );
+    let mut dap = dap_launch(&exe, &[], &[5, 7], json!({}));
+    let (s, reason, _, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), line), ("breakpoint", 5));
+    let value = |dap: &mut support::dap::Dap, thread: &serde_json::Value, name: &str| {
+        let st = dap.ok("stackTrace", json!({"threadId": thread, "levels": 1}));
+        let frame = st["stackFrames"][0]["id"].clone();
+        let v = dap.ok(
+            "evaluate",
+            json!({"expression": name, "frameId": frame, "context": "watch"}),
+        );
+        (v["result"].as_str().unwrap().to_string(), frame)
+    };
+    let thread = s["body"]["threadId"].clone();
+    for (name, shown) in [
+        ("flags(1)", "0"),
+        ("flags(2)", "2"),
+        ("flags(3)", "3"),
+        ("flags(4)", "-1"),
+        ("b", "31"),
+    ] {
+        assert_eq!(value(&mut dap, &thread, name).0, shown, "{name}");
+    }
+    let (_, frame) = value(&mut dap, &thread, "b");
+    dap.ok(
+        "setExpression",
+        json!({"expression": "flags(3)", "value": "-4", "frameId": frame}),
+    );
+    for (name, shown) in [("flags(2)", "2"), ("flags(3)", "-4"), ("flags(4)", "-1")] {
+        assert_eq!(value(&mut dap, &thread, name).0, shown, "{name} after the set");
+    }
+    dap.ok("continue", json!({"threadId": thread}));
+    let (_, _, _, line) = dap_stop(&mut dap);
+    assert_eq!(line, 7);
+    assert_eq!(value(&mut dap, &thread, "x&").0, "-4", "as the program read it");
+    dap.ok("continue", json!({"threadId": thread}));
     dap.event("exited");
     dap.ok("disconnect", json!({}));
     assert_eq!(dap.finish().code(), Some(0));
@@ -6760,6 +6921,56 @@ fn dap_pause_and_disconnect() {
     assert!(!alive, "the program ended with the session");
 }
 
+/// A prompt without a line end reaches a pipe before the program waits for its answer (D-132; spec
+/// `language/console-and-window`, "A prompt arrives before its answer"), as an editor that shows a program's output needs.
+#[test]
+fn a_prompt_reaches_a_pipe_before_its_answer() {
+    use std::io::{Read as _, Write as _};
+    let d = scratch("prompt-pipe");
+    let program = "$CONSOLE:ONLY\nPRINT \"One\"; \"? \";\nLINE INPUT a$\nLINE INPUT \"Two? \"; b$\n\
+         PRINT \"Three? \";\nc$ = INPUT$(1)\nPRINT a$; b$; c$\nSYSTEM\n";
+    std::fs::write(d.join("ask.bas"), program).unwrap();
+    let exe = d.join("ask.exe");
+    let o = qb64rust_build(&d, &["-q", "-x", "ask.bas", "-o", exe.to_str().unwrap()]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let mut child = unattended(&exe)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut out = child.stdout.take().unwrap();
+    // Read on a thread of its own: without the flush the prompt never comes, and the test must end.
+    let (send, seen) = std::sync::mpsc::channel();
+    let reader = std::thread::spawn(move || {
+        let mut byte = [0];
+        while out.read(&mut byte).is_ok_and(|n| n == 1) && send.send(byte[0]).is_ok() {}
+    });
+    let until = |end: &str| {
+        let mut got = String::new();
+        while !got.ends_with(end) {
+            match seen.recv_timeout(PROGRAM_LIMIT) {
+                Ok(byte) => got.push(char::from(byte)),
+                Err(e) => return Err(format!("{e} after {got:?}")),
+            }
+        }
+        Ok(got)
+    };
+    let mut answer = |text: &[u8]| child.stdin.as_mut().unwrap().write_all(text).unwrap();
+    let first = until("One? ");
+    answer(b"a\n");
+    let second = until("Two? ");
+    answer(b"b\n");
+    let third = until("Three? ");
+    answer(b"c");
+    let last = until("abc");
+    let _ = child.kill();
+    let _ = child.wait();
+    reader.join().unwrap();
+    for part in [first, second, third, last] {
+        part.unwrap();
+    }
+}
+
 /// Measured for change `m5-debug-launch` (its design D6, "Measured"): `console` `integratedTerminal` through the
 /// proxy. `lldb-dap` asks the client to start a command (`runInTerminal`); the test starts it as a terminal would,
 /// with its stdin a pipe, types a number there for the program's `INPUT`, and the program stops at a breakpoint
@@ -6994,6 +7205,7 @@ fn report_warnings_counts_by_code() {
          0      0  sets-clock\n       \
          0      0  chr-above-127\n       \
          0      0  hides-standard-module\n       \
+         0      0  gosub-no-return\n       \
          0      0  unused-variable\n       \
          0      0  empty-select\n       \
          0      0  duplicate-const\n       \
@@ -9328,7 +9540,10 @@ fn a_program_in_any_folder_builds() {
         assert_eq!(out, "built\n", "{name}");
         let mut expected = vec!["p.bas".to_string(), default_exe("p")];
         expected.sort();
-        assert_eq!(files_under(&folder), expected, "{name}");
+        // Mesa's DLLs are the test's own, put there to run the program (`support::link_opengl`).
+        let mut files = files_under(&folder);
+        files.retain(|f| !support::OPENGL_DLLS.contains(&f.as_str()));
+        assert_eq!(files, expected, "{name}");
     }
 }
 
@@ -9531,4 +9746,107 @@ fn wasm_builds_in_a_folder_with_a_space() {
             }
         }
     }
+}
+
+/// A header that writes with `std::cout` and does not include `<iostream>`, and a program that calls it.
+const SAY_H: &str = "void say(int n) { std::cout << \"library \" << n << std::endl; }\n";
+const SAY_PROGRAM: &str = "$CONSOLE:ONLY\nDECLARE LIBRARY \"./say\"\n    SUB say (BYVAL n AS LONG)\n\
+                           END DECLARE\nPRINT \"one\"\nsay 2\nPRINT \"three\"\nSYSTEM\n";
+
+/// Builds `source`, beside `say.h`, with a linker map and gives the objects of the C++ library's streams, locales
+/// and demangler that the map names, and the map.
+#[cfg(windows)]
+fn stream_objects(name: &str, source: &str) -> (Vec<&'static str>, String) {
+    const OBJECTS: [&str; 5] = [
+        "locale.cpp.obj",
+        "iostream.cpp.obj",
+        "ios.cpp.obj",
+        "ios.instantiations.cpp.obj",
+        "cxa_demangle.cpp.obj",
+    ];
+    let d = scratch(name);
+    std::fs::write(d.join("say.h"), SAY_H).unwrap();
+    std::fs::write(d.join("p.bas"), source).unwrap();
+    let map = d.join("p.map");
+    let flag = format!(
+        "-f:ExtraLinkerFlags=-Wl,-Map={}",
+        map.to_str().unwrap().replace('\\', "/")
+    );
+    let o = qb64rust_build(&d, &[&flag, "-q", "-x", "p.bas", "-o", "p.exe"]);
+    assert!(o.status.success(), "{}", stdout(&o));
+    let map = text(&std::fs::read(map).unwrap());
+    let named = |object: &&str| map.split_whitespace().any(|w| w.starts_with(&format!("{object}:")));
+    (OBJECTS.into_iter().filter(named).collect(), map)
+}
+
+/// A console program, and a program with sound and fonts, link none of the C++ library's streams, locales and
+/// demangler (spec `compiler/pipeline`, "A program links no C++ stream or locale code"; OpenSpec change
+/// `libqb-without-streams`, design D6). The last program uses `std::cout` itself, which shows that the names looked
+/// for are the right ones.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn a_program_links_no_stream_or_locale_code() {
+    let (streams, _) = stream_objects("map-console", "$CONSOLE:ONLY\nPRINT \"hi\"\nSYSTEM\n");
+    assert!(streams.is_empty(), "a console program links {streams:?}");
+    let game = "$UNSTABLE:MIDI\nf& = _LOADFONT(\"x.ttf\", 16)\n_UPRINTSTRING (0, 0), \"text\"\n\
+                s& = _SNDOPEN(\"x.mid\")\nSYSTEM\n";
+    let (streams, map) = stream_objects("map-game", game);
+    for object in ["primesynth.o:", "VSTiPlayer.o:", "font.o:"] {
+        assert!(map.contains(object), "{object} is not linked");
+    }
+    assert!(streams.is_empty(), "a program with sound and fonts links {streams:?}");
+    let (streams, _) = stream_objects("map-cout", SAY_PROGRAM);
+    for object in ["locale.cpp.obj", "iostream.cpp.obj", "ios.cpp.obj"] {
+        assert!(streams.contains(&object), "std::cout links no {object}: {streams:?}");
+    }
+}
+
+/// A `DECLARE LIBRARY` header that writes with `std::cout`, without including `<iostream>`, builds and runs, and its
+/// text comes in order with `PRINT`'s (spec `compiler/pipeline`, scenario "A library of the program's own").
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_library_may_use_streams() {
+    let d = scratch("cout-library");
+    std::fs::write(d.join("say.h"), SAY_H).unwrap();
+    assert_eq!(build_and_run(&d, SAY_PROGRAM), "one\nlibrary 2\nthree\n");
+}
+
+/// The stack trace of a log entry names the program's procedures without their C++ types (spec `language/logging`,
+/// "The stack trace of a log entry"; OpenSpec change `libqb-without-streams`, design D5).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_log_entry_names_procedures_without_types() {
+    let d = scratch("trace");
+    let source = "$CONSOLE:ONLY\nOuter 3\nSYSTEM\nSUB Outer (n AS INTEGER)\n    x = Inner%(n, \"a\")\nEND SUB\n\
+                  FUNCTION Inner% (k AS INTEGER, s AS STRING)\n    _LOGERROR \"here\"\n    Inner% = k\nEND FUNCTION\n";
+    std::fs::write(d.join("p.bas"), source).unwrap();
+    let exe = d.join("p.exe");
+    let o = qb64rust_build(
+        &d,
+        &[
+            "-f:StripDebugSymbols=false",
+            "-q",
+            "-x",
+            "p.bas",
+            "-o",
+            exe.to_str().unwrap(),
+        ],
+    );
+    assert!(o.status.success(), "{}", stdout(&o));
+    let mut cmd = unattended(&exe);
+    cmd.current_dir(&d)
+        .env("QB64PE_LOG_HANDLERS", "file")
+        .env("QB64PE_LOG_SCOPES", "qb64")
+        .env("QB64PE_LOG_FILE_PATH", d.join("p.log"));
+    let r = run(&mut cmd, None, PROGRAM_LIMIT, "program");
+    assert_eq!(r.status.code(), Some(0), "{}", stdout(&r));
+    let log = text(&std::fs::read(d.join("p.log")).unwrap());
+    let names: Vec<&str> = log
+        .lines()
+        .filter(|l| l.starts_with('#'))
+        .filter_map(|l| l.split_once("] in ").map(|(_, name)| name.trim_end()))
+        .take(3)
+        .collect();
+    assert_eq!(names, ["INNER (QB64)", "OUTER (QB64)", "Main QB64 code"], "{log}");
 }

@@ -37,11 +37,14 @@ pub enum Feature {
     /// `REF TYPE`, `NEW` and `NOTHING`: a record that is shared, not copied (spec `language/shared-records`). It
     /// reserves its three words, so it has an underscore spelling.
     RefTypes,
+    /// `TRY … CATCH … END TRY` for BASIC's own run-time errors, `ERROR n, message$`, and a failing statement that
+    /// stores nothing (spec `language/try-blocks`). It reserves its two words, so it has an underscore spelling.
+    TryCatch,
 }
 
 /// Every feature, in the order `qb64rust --list-extensions` prints them: the feature, its name, whether it adds
 /// words (and so has an underscore spelling), and a line on what it adds.
-pub const FEATURES: [(Feature, &str, bool, &str); 10] = [
+pub const FEATURES: [(Feature, &str, bool, &str); 11] = [
     (
         Feature::Enum,
         "ENUM",
@@ -108,6 +111,13 @@ pub const FEATURES: [(Feature, &str, bool, &str); 10] = [
         "REF TYPE, NEW and NOTHING: a record that is shared, not copied, as c.owner.cash; AS City OR NOTHING may \
          refer to none",
     ),
+    (
+        Feature::TryCatch,
+        "TRYCATCH",
+        true,
+        "TRY, CATCH and END TRY: a block that takes the errors of files and devices and the program's own; \
+         ERROR n, message$; a statement that fails stores nothing",
+    ),
 ];
 
 /// A name for several features.
@@ -132,6 +142,7 @@ pub const GROUPS: [(Group, &str, &[Feature]); 1] = [(
         Feature::ReturnValue,
         Feature::Params,
         Feature::RefTypes,
+        Feature::TryCatch,
     ],
 )];
 
@@ -186,6 +197,7 @@ impl Feature {
             Feature::ReturnValue => 7,
             Feature::Params => 8,
             Feature::RefTypes => 9,
+            Feature::TryCatch => 10,
         }
     }
 
@@ -327,7 +339,7 @@ mod tests {
         assert_eq!(
             known_names(),
             "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, REFTYPES, \
-             QB64RUST"
+             TRYCATCH, QB64RUST"
         );
         assert!(Feature::Enum.adds_words());
         assert!(Feature::Modules.adds_words());
@@ -339,6 +351,7 @@ mod tests {
         assert!(!Feature::ReturnValue.adds_words());
         assert!(!Feature::Params.adds_words());
         assert!(Feature::RefTypes.adds_words());
+        assert!(Feature::TryCatch.adds_words());
         assert_eq!(Feature::from_name("params"), Some(Feature::Params));
         assert_eq!(Feature::from_name("reftypes"), Some(Feature::RefTypes));
         assert_eq!(Feature::from_name("returnvalue"), Some(Feature::ReturnValue));
@@ -361,7 +374,8 @@ mod tests {
                 Feature::Interpolation,
                 Feature::ReturnValue,
                 Feature::Params,
-                Feature::RefTypes
+                Feature::RefTypes,
+                Feature::TryCatch
             ]
         );
     }
@@ -387,7 +401,8 @@ mod tests {
             .with(Feature::Interpolation, Some(Spelling::Plain))
             .with(Feature::ReturnValue, Some(Spelling::Plain))
             .with(Feature::Params, Some(Spelling::Plain))
-            .with(Feature::RefTypes, Some(Spelling::Plain));
+            .with(Feature::RefTypes, Some(Spelling::Plain))
+            .with(Feature::TryCatch, Some(Spelling::Plain));
         assert_eq!(off.with_group(Group::Qb64Rust, true), all);
         assert_eq!(under.with_group(Group::Qb64Rust, false), off);
         // A feature that adds no words is on with its plain spelling only.
@@ -418,7 +433,8 @@ mod tests {
             .with(Feature::Interpolation, Some(Spelling::Plain))
             .with(Feature::ReturnValue, Some(Spelling::Plain))
             .with(Feature::Params, Some(Spelling::Plain))
-            .with(Feature::RefTypes, Some(Spelling::Plain));
+            .with(Feature::RefTypes, Some(Spelling::Plain))
+            .with(Feature::TryCatch, Some(Spelling::Plain));
         assert_eq!(off.apply("ENUM"), Ok(plain));
         assert_eq!(off.apply("  enum "), Ok(plain));
         assert_eq!(off.apply("_Enum"), Ok(under));
@@ -436,7 +452,8 @@ mod tests {
             .with(Feature::Interpolation, Some(Spelling::Plain))
             .with(Feature::ReturnValue, Some(Spelling::Plain))
             .with(Feature::Params, Some(Spelling::Plain))
-            .with(Feature::RefTypes, Some(Spelling::Plain));
+            .with(Feature::RefTypes, Some(Spelling::Plain))
+            .with(Feature::TryCatch, Some(Spelling::Plain));
         assert_eq!(off.apply("qb64rust").and_then(|s| s.apply("!enum")), Ok(rest));
         assert_eq!(
             off.apply("_RefTypes").map(|s| s.spelling(Feature::RefTypes)),

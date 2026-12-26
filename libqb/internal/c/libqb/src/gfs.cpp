@@ -1,9 +1,9 @@
 
 #include "libqb-common.h"
 
-#include <fstream>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "filepath.h"
 #include "gfs.h"
@@ -153,21 +153,9 @@ int64_t gfs_lof(int32_t i) {
         return -4;
 #ifdef GFS_C
     f->file_handle->clear();
-    if (f->read) {
-        int64_t bytes;
-        f->file_handle->seekg(0, std::ios::end);
-        bytes = f->file_handle->tellg();
-        f->file_handle->seekg(f->pos);
-        return bytes;
-    }
-    if (f->write) {
-        int64_t bytes;
-        f->file_handle->seekp(0, std::ios::end);
-        bytes = f->file_handle->tellp();
-        f->file_handle->seekp(f->pos);
-        return bytes;
-    }
-    return -1;
+    int64_t bytes = f->file_handle->seek_end();
+    f->file_handle->seek(f->pos);
+    return bytes;
 #endif
 
 #ifdef GFS_WINDOWS
@@ -598,12 +586,33 @@ comstatment:
     return 1; // valid
 }
 
-int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t how) {
+#ifdef GFS_C
+// Opens the file once, without creating it unless how is 2: access and how are gfs_open's.
+static void gfs_open_file(qb64rust_file *file, const char *name, int32_t access, int32_t how, bool append) {
+    if (how == 2) {
+        // A file open for reading alone cannot be emptied.
+        if (access & 2)
+            file->open(name, access == 2 ? "wb" : "w+b");
+        return;
+    }
+    if (access == 2) {
+        // A file that is only written is either emptied or written at its end alone. So a file to write at any place
+        // is opened to read too; f->read still refuses a read. One that cannot be read is written at its end.
+        if (append || !file->open(name, "r+b"))
+            file->open(name, "ab");
+        return;
+    }
+    file->open(name, access == 1 ? "rb" : "r+b");
+}
+#endif
+
+int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t how, bool append) {
     // filename - an OS compatible filename (doesn't need to be NULL terminated)
     // access - 1=read, 2=write, 3=read and write
     // restrictions - 1=others cannot read, 2=others cannot write, 3=others cannot read or write(exclusive access)
     // how - 1=create(if it doesn't exist), 2=create(if it doesn't exist) & truncate
     //      3=create(if it doesn't exist)+undefined access[get whatever access is available]
+    // append - every write goes to the file's end, also after another program made it longer (not on Windows)
     int32_t i, x;
     static qbs *filenamez = NULL;
     gfs_file_struct *f;
@@ -660,54 +669,31 @@ int32_t gfs_open(qbs *filename, int32_t access, int32_t restrictions, int32_t ho
 
 #ifdef GFS_C
     // note: GFS_C ignores restrictions/locking
-    f->file_handle = new std::fstream();
-    // attempt as if it exists:
-    if (how == 2) {
-        // with truncate
-        if (access == 1)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary | std::ios::trunc);
-        if (access == 2)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::trunc);
-        if (access == 3)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary | std::ios::trunc);
-    } else {
-        // without truncate
-        if (access == 1)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary);
-        if (access == 2)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::app);
-        if (access == 3)
-            f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary);
-    }
-    if (how) {
-        if (!f->file_handle->is_open()) { // couldn't open file, so attempt creation
-            f->file_handle_o = new std::ofstream();
-            f->file_handle_o->open(filepath_fix_directory(filenamez), std::ios::out);
-            if (f->file_handle_o->is_open()) { // created new file
-                f->file_handle_o->close();
-                // retry open
-                f->file_handle->clear();
-                if (how == 2) {
-                    // with truncate
-                    if (access == 1)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary | std::ios::trunc);
-                    if (access == 2)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::trunc);
-                    if (access == 3)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary | std::ios::trunc);
-                } else {
-                    // without truncate
-                    if (access == 1)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::binary);
-                    if (access == 2)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::out | std::ios::binary | std::ios::app);
-                    if (access == 3)
-                        f->file_handle->open(filepath_fix_directory(filenamez), std::ios::in | std::ios::out | std::ios::binary);
-                }
+    f->file_handle = new qb64rust_file();
+    {
+        const char *name = filepath_fix_directory(filenamez);
+        gfs_open_file(f->file_handle, name, access, how, append);
+        if (how && !f->file_handle->is_open()) { // couldn't open file, so attempt creation
+            // ab: a file that is there but could not be opened keeps its contents
+            qb64rust_file created;
+            if (created.open(name, "ab")) {
+                created.close();
+                gfs_open_file(f->file_handle, name, access, how, append);
             }
-            delete f->file_handle_o;
         }
-    } // how
+        // Whatever access there is, as on Windows: read only, then write only. A folder opens for reading here, so it
+        // is left out.
+        struct stat info;
+        if (how == 3 && !f->file_handle->is_open() && !(stat(name, &info) == 0 && S_ISDIR(info.st_mode))) {
+            gfs_open_file(f->file_handle, name, 1, 0, false);
+            f->write = 0;
+            if (!f->file_handle->is_open()) {
+                gfs_open_file(f->file_handle, name, 2, 0, false);
+                f->read = 0;
+                f->write = 1;
+            }
+        }
+    }
     if (!f->file_handle->is_open()) { // couldn't open file
         delete f->file_handle;
         gfs_free(i);
@@ -906,14 +892,8 @@ int32_t gfs_setpos(int32_t i, int64_t position) {
     f = &gfs_file[i];
 
 #ifdef GFS_C
-    if (f->read) {
-        f->file_handle->clear();
-        f->file_handle->seekg(position);
-    }
-    if (f->write) {
-        f->file_handle->clear();
-        f->file_handle->seekp(position);
-    }
+    f->file_handle->clear();
+    f->file_handle->seek(position);
     f->pos = position;
     if ((f->eof_passed || f->eof_reached) && f->pos <= gfs_lof(i)) {
         f->eof_passed = 0;
@@ -967,8 +947,8 @@ int32_t gfs_write(int32_t i, int64_t position, uint8_t *data, int64_t size) {
 
 #ifdef GFS_C
     f->file_handle->clear();
-    f->file_handle->write((char *)data, size);
-    if (f->file_handle->bad()) {
+    f->file_handle->write(data, size);
+    if (f->file_handle->failed()) {
         return -7; // assume: permission denied
     }
     f->pos += size;
@@ -1028,12 +1008,11 @@ int32_t gfs_read(int32_t i, int64_t position, uint8_t *data, int64_t size) {
 
 #ifdef GFS_C
     f->file_handle->clear();
-    f->file_handle->read((char *)data, size);
-    if (f->file_handle->bad()) { // note: 'eof' also sets the 'fail' flag, so only the 'bad' flag is checked
-        return -7;               // assume: permission denied
-    }
     int64_t bytesread;
-    bytesread = f->file_handle->gcount();
+    bytesread = f->file_handle->read(data, size);
+    if (f->file_handle->failed()) {
+        return -7; // assume: permission denied
+    }
     gfs_read_bytes_value = bytesread;
     f->pos += bytesread;
     if (bytesread < size) {

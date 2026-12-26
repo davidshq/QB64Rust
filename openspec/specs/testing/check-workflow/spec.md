@@ -8,7 +8,8 @@ runs go in, and the tests that keep the entry point's own cost from growing.
 
 ### Requirement: Three layers behind one command
 The project SHALL have one command, `check`, with three forms. `check quick` SHALL run the formatting check,
-the lints, the workspace's Rust tests, the tests of the Python tools, libqb's C++ unit tests and the slice list. `check full` SHALL run
+the lints, the workspace's Rust tests, the tests of the Python tools, the check of every file for local paths and
+stray control bytes, libqb's C++ unit tests and the slice list. `check full` SHALL run
 every suite the project has, the Linux and sandbox families included. `check <path-or-name>` SHALL run only the
 tests of the named crate, folder, suite, list or program, with one syntax for every suite.
 
@@ -158,8 +159,9 @@ leaves the path as it was. It SHALL delete the files renamed before whose progra
 - **THEN** `target/debug/qb64rust.exe` is still there afterwards, the same bytes and time as before
 
 ### Requirement: The cost of a check is held by tests
-The tests of `check` SHALL assert the set of steps it plans for standard changes: a change of documents alone plans
-no step; a change of a suite's list or recordings plans that suite's new or changed programs only; a change under
+The tests of `check` SHALL assert the set of steps it plans for standard changes: a change of any file plans
+the check for local paths; a change of documents alone plans no other step; a change of a suite's list or
+recordings plans that suite's new or changed programs only; a change under
 one crate plans the quick layer and nothing else; a change of libqb run with `--builtins` plans the programs that
 run those built-ins, the lints and Rust tests, and libqb's unit tests; a change to a Python tool outside `tools/check` and the folders
 `check`'s tests read plans the Python tools' tests without `check`'s own. A change that makes any of these plan more
@@ -171,11 +173,12 @@ SHALL fail a test.
 
 #### Scenario: Documents only
 - **WHEN** the working tree differs from the last passing check only under `docs/`
-- **THEN** `check quick` plans nothing and says so
+- **THEN** `check quick` plans the check for local paths and nothing else
 
 #### Scenario: Recordings only
 - **WHEN** the working tree adds verification programs and their recordings and changes the two lists
-- **THEN** `check quick` plans the compare of the new programs and the list check, and nothing else
+- **THEN** `check quick` plans the compare of the new programs, the list check and the check for local paths, and
+  nothing else
 
 ### Requirement: A libqb change narrowed to its built-ins
 `check quick --builtins "<names>"` SHALL run, of the program suites, only the programs whose coverage records
@@ -236,7 +239,7 @@ the stored results under the lists as they are now. A change of any other input 
 
 ### Requirement: A step has a place
 Each step SHALL run on the host or in the suites VM. A step that builds and runs programs (a list or whole suite of
-the runner, the call-site check, the coverage check, the CLI tests) SHALL be able to run in either. Every other
+the runner, the call-site check, the self-build check, the coverage check, the CLI tests) SHALL be able to run in either. Every other
 step SHALL run on the host. `--where host` or `--where vm` SHALL choose the place of every step that has a choice.
 
 #### Scenario: One step in the VM
@@ -245,8 +248,8 @@ step SHALL run on the host. `--where host` or `--where vm` SHALL choose the plac
 
 #### Scenario: A host-only step
 - **WHEN** `check quick --where vm` runs
-- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check`, `ruff` and
-  `citations` run on the host, and `slice` and `libqb-unit` run in the VM
+- **THEN** `fmt`, `build`, `clippy`, `clippy-linux`, `nextest`, `lists`, `doc`, `tools`, `tools-check`, `ruff`,
+  `repo-check` and `citations` run on the host, and `slice` and `libqb-unit` run in the VM
 
 ### Requirement: The place by default
 Without `--where`, `check quick` and a step or program named alone SHALL run on the host, and `check full` and

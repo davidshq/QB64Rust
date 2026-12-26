@@ -28,6 +28,14 @@ class FileFindings(unittest.TestCase):
         got = check_repo.file_findings("libqb/internal/c/libqb/src/other.cpp", line, True)
         self.assertEqual(got, ["libqb/internal/c/libqb/src/other.cpp:1: local path"])
 
+    def test_a_made_up_profile_does_not_allow_another(self):
+        """The changelog's made-up profile is allowed there, and no other profile is."""
+        known, other = b"such as `C:\\Users\\John Smith`\\x\n", b"such as `C:\\Users\\me\\x`\n"
+        self.assertEqual(check_repo.file_findings("CHANGELOG.md", known, False), [])
+        self.assertEqual(
+            check_repo.file_findings("CHANGELOG.md", other, False), ["CHANGELOG.md:1: local path"]
+        )
+
     def test_control_bytes_are_skipped_in_a_file_marked_not_text(self):
         """A -text file (all of libqb) is not checked for control bytes."""
         self.assertEqual(check_repo.file_findings("libqb/x.c", b"a\x01b\n", True), [])

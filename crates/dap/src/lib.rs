@@ -4,6 +4,7 @@
 //! everything else passes through with only its `seq` changed.
 
 mod breakpoints;
+mod conditions;
 pub mod errors;
 pub mod eval;
 pub mod format;
@@ -90,11 +91,14 @@ pub(crate) struct Session {
     /// module (design D11).
     pub program_thread: Option<i64>,
     pub stop_on_entry: bool,
-    /// The proxy's own `continue` after its breakpoint on the main module was sent, and its `continued` not seen.
+    /// The proxy's own `continue` (after its breakpoint on the main module, or a stop whose condition does not hold)
+    /// was sent, and its `continued` not seen.
     pub starting: bool,
     /// The client asked for a pause that has not stopped yet.
     pub pausing: bool,
     pub breakpoints: breakpoints::Breakpoints,
+    /// The conditions and log messages of the client's breakpoints.
+    pub conditions: conditions::Conditions,
     pub step: Option<step::Step>,
     pub refs: vars::Refs,
     /// The procedure of each BASIC frame shown since the last stop (`None` for the main module), by frame id.
@@ -125,6 +129,7 @@ fn request(p: &mut Proxy, m: Value) -> Result<(), String> {
         "setExceptionBreakpoints" => breakpoints::set_exception(p, m),
         "exceptionInfo" => breakpoints::exception_info(p, m),
         _ if p.state.session.is_none() => p.forward(m),
+        "setBreakpoints" | "setDataBreakpoints" => conditions::set(p, m),
         "threads" => stack::threads(p, m),
         "stackTrace" => stack::stack_trace(p, m),
         "next" | "stepIn" | "stepOut" => step::start(p, m),
@@ -169,6 +174,11 @@ fn response(p: &mut Proxy, command: &str, m: &mut Value) -> Result<(), String> {
         body["exceptionBreakpointFilters"] = json!([
             {"filter": ERROR_FILTER, "label": "BASIC runtime errors", "default": false}
         ]);
+    }
+    // `lldb-dap` refuses a pause while the program is stopped for a condition; that stop or the next one is then
+    // reported as the pause (`step::stopped`), so the client is not told of an error.
+    if command == "pause" && m["success"] == false && p.state.session.as_ref().is_some_and(|s| s.conditions.any()) {
+        *m = json!({"type": "response", "request_seq": m["request_seq"], "command": command, "success": true});
     }
     Ok(())
 }

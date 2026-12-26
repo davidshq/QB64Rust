@@ -103,6 +103,19 @@ fn do_loop_folds_to_the_line_before_loop() {
     assert_eq!((ranges[0].start_line, ranges[0].end_line), (1, 3));
 }
 
+/// A `TRY` block folds to the line before `END TRY`, and its `CATCH` part from its own line (OpenSpec change
+/// `try-catch`).
+#[test]
+fn a_try_block_folds_with_its_catch_part() {
+    let a = parse_text("$EXTENSIONS:TRYCATCH\nTRY\n  ERROR 100\nCATCH\n  PRINT ERR\n  PRINT 1\nEND TRY\n");
+    let mut ranges: Vec<_> = folding::folding_ranges(&a)
+        .iter()
+        .map(|r| (r.start_line, r.end_line))
+        .collect();
+    ranges.sort_unstable();
+    assert_eq!(ranges, [(1, 5), (3, 5)]);
+}
+
 #[test]
 fn outline_of_spec_scenario() {
     // `SUB a`, a label `top:` in the main module and `again:` inside `a`: `a` (with child `again`) and `top`.
@@ -357,4 +370,106 @@ fn a_module_from_an_open_document() {
     assert_eq!(a.info(m.file).key, path_key(&words));
     let alone = parse_with(&words, open_text, &[], dir.path());
     assert!(alone.parsed.modules.is_empty());
+}
+
+/// Each word that has a color, with its kind, one line of the program on one line.
+fn colors(text: &str) -> String {
+    let a = parse_text(text);
+    let mut out = String::new();
+    let mut last = 0;
+    for (tok, kind) in qb64rust_lsp::tokens::kinds_in(&a, a.parsed.main().file) {
+        let line = a.range(tok.span).start.line;
+        if !out.is_empty() {
+            out.push_str(if line == last { " | " } else { "\n" });
+        }
+        last = line;
+        let word = &text[tok.span.start as usize..tok.span.end as usize];
+        write!(out, "{word} {kind:?}").unwrap();
+    }
+    out
+}
+
+/// Scenario "Colors of a program" (spec `editor/language-server`).
+#[test]
+fn semantic_tokens_of_each_kind() {
+    let got = colors(
+        "$CONSOLE:ONLY\nOPTION _EXPLICIT\nTYPE Point\n    x AS LONG\nEND TYPE\nDIM SHARED p AS Point, n AS _UNSIGNED LONG ' two\n\
+         CONST Most = 10\nREDIM _PRESERVE a(1 TO 3) AS STRING * 8\nFOR n = 1 TO Most STEP 2\n    p.x = n AND 3\n    \
+         IF LEN(a(1)) > 0 THEN PRINT \"yes\"; Half!(n)\nNEXT n\nShow n\nCALL Show(2)\n_DELAY 0.5\nEND\nDATA one,2\n\n\
+         SUB Show (n AS LONG)\n    ? n\nEND SUB\n\nFUNCTION Half! (n AS LONG)\n    Half! = n / 2\nEND FUNCTION\n",
+    );
+    insta::assert_snapshot!(got);
+}
+
+/// Scenario "Colors of a branch that is not compiled".
+#[test]
+fn semantic_tokens_leave_out_a_branch_not_compiled() {
+    assert_eq!(
+        colors("$IF 1 = 2 THEN\nPRINT 1\n$ELSE\nPRINT 2\n$END IF\n"),
+        colors("$IF 1 = 2 THEN\nx\n$ELSE\nPRINT 2\n$END IF\n")
+    );
+}
+
+/// The protocol's form: each token's place counted from the one before it.
+#[test]
+fn semantic_tokens_count_from_the_one_before() {
+    let a = parse_text("PRINT 1\n\n  PRINT \"é\"; 2\n");
+    let tokens = qb64rust_lsp::tokens::semantic_tokens_in(&a, a.parsed.main().file).data;
+    let got: Vec<_> = tokens
+        .iter()
+        .map(|t| (t.delta_line, t.delta_start, t.length, t.token_type))
+        .collect();
+    assert_eq!(got[..3], [(0, 0, 5, 0), (0, 6, 1, 4), (2, 2, 5, 0)]);
+    assert_eq!(got.len(), 5);
+}
+
+/// The texts selected one after the other from the place of `needle`'s first `|`, which is taken out of the program.
+fn grown(marked: &str) -> Vec<String> {
+    let at = marked.find('|').unwrap();
+    let text = marked.replacen('|', "", 1);
+    let a = parse_text(&text);
+    let before = &text[..at];
+    let line = before.matches('\n').count();
+    let character = before.len() - before.rfind('\n').map_or(0, |i| i + 1);
+    let position = Position::new(line.try_into().unwrap(), character.try_into().unwrap());
+    let found = qb64rust_lsp::selection::selection_ranges_in(&a, a.parsed.main().file, &[position]);
+    let mut out = Vec::new();
+    let mut next = found.into_iter().next();
+    let offset = |p: Position| {
+        let start: usize = text.split_inclusive('\n').take(p.line as usize).map(str::len).sum();
+        start + p.character as usize
+    };
+    while let Some(range) = next {
+        out.push(text[offset(range.range.start)..offset(range.range.end)].to_string());
+        next = range.parent.map(|p| *p);
+    }
+    out
+}
+
+/// Scenario "Selection grows from a word to the file".
+#[test]
+fn selection_ranges_grow() {
+    let text = "x = 1\nFOR i = 1 TO 3\n    a = 1\n    PRINT LEFT$(s$, |n + 1); i\nNEXT i\nEND\n";
+    assert_eq!(
+        grown(text),
+        [
+            "n",
+            "n + 1",
+            "(s$, n + 1)",
+            "LEFT$(s$, n + 1)",
+            "PRINT LEFT$(s$, n + 1); i",
+            "a = 1\n    PRINT LEFT$(s$, n + 1); i",
+            "FOR i = 1 TO 3\n    a = 1\n    PRINT LEFT$(s$, n + 1); i\nNEXT i",
+            &text.replace('|', ""),
+        ]
+    );
+}
+
+/// Scenario "Selection from an empty line": the block around it, then the file.
+#[test]
+fn selection_ranges_from_an_empty_line() {
+    let text = "DO\n    a = 1\n|\n    b = 2\nLOOP\n";
+    let got = grown(text);
+    assert_eq!(got.last().unwrap(), &text.replace('|', ""));
+    assert!(got.contains(&"a = 1\n\n    b = 2".to_string()), "{got:?}");
 }

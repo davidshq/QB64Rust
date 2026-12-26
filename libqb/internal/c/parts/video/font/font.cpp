@@ -15,9 +15,7 @@
 #include "mutex.h"
 #include "rounding.h"
 #include "unicode.h"
-#include <codecvt>
 #include <cstdio>
-#include <locale>
 #include <string>
 #include <unordered_map>
 #include <vector>

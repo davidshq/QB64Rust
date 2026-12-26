@@ -202,7 +202,14 @@ impl Emitter<'_> {
                     let StmtArg::Value(n) = arg else {
                         unreachable!("`CLOSE` takes values (`validate`)");
                     };
-                    out.push(format!("sub_close({},1);", self.value(n)));
+                    let number = self.value(n);
+                    if self.abandons() && n.may_raise() {
+                        out.push(format!(
+                            "{{auto number={number};if (!is_error_pending()) sub_close(number,1);}}"
+                        ));
+                    } else {
+                        out.push(format!("sub_close({number},1);"));
+                    }
                 }
                 if args.is_empty() {
                     out.push("sub_close(NULL,0);".into());

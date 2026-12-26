@@ -8,20 +8,6 @@ How an item is built and removed:
 - A row holds only what is still to do. When part of it is built, that part leaves the row, and what is
   worth keeping goes into the permanent document it belongs to (user, 2026-12-18).
 
-- **Run libqb's unit tests on Linux as a `check` step** (user, 2026-12-23: "do prag recs"). They run only on
-  Windows (`libqb-unit`). Run by hand in WSL, they showed at once a read before an array (D-114) that Windows had
-  passed. 33 of the tests built and ran there. To do first:
-  - 33 checks fail there, with the libqb of before the cleanup of the globals too: `gfs_calls` 11, `input` 10,
-    `files` 9 and `keyboard` 3. Whether the tests assume Windows or libqb is wrong on Linux is not known.
-  - `libqb_core` does not compile there (its `random` clashes with the C library's), nor does `text_output` (it
-    includes `io.h`). The window tests have not been tried.
-
-- **Make executables smaller** (user, 2026-12-18). A console program with one `PRINT` is 0.82 MB on Windows: the
-  C++ library is 0.36 MB of it, libqb with the program 0.22 MB, and the C library 0.08 MB (link map, 2026-12-23).
-  Decide whether to replace the C++ streams in libqb (`gfs.cpp`, `text-output.cpp`, `logging.cpp`,
-  `pe_symtab.cpp`). The C++ library's locale code, 0.18 MB, is the largest single piece, and streams use it.
-  `unicode.h` and `font.cpp` include `<locale>` too.
-
 - **Convert a `$NOPREFIX` program** (user, 2026-12-21; moved up from `someday\tools.md`). QB64pe rejects
   `$NOPREFIX` ("To convert this program, open it in the IDE"), and so do we. 148 programs of the community
   corpus stop there: 88 in `qb64-samples`, 59 in `resources` and 1 in `img2ans`. Add a converter that puts the
@@ -29,17 +15,6 @@ How an item is built and removed:
   in the language server over the same code. QB64pe's IDE converter is the reference; the `addprefix` suite of
   `run_legacy_tests.py` already runs its test case. Then check the converted programs and add the passes to
   `pass.list`.
-
-- **Build the programs that pass a variable to a `VARPTR` parameter** (user, 2026-12-21). An old QuickBASIC
-  mouse routine, `SUB MouseDRIVER (ax%, bx%, cx%, dx%)`, takes `VARPTR` of its parameters, and its callers pass
-  plain variables. QB64pe 4.7.0 fails there with "UNEXPECTED INTERNAL COMPILER ERROR" (measured on
-  `qb64-samples/consolidated/Kong/kong.bas`, line 734), and we copied that as a compile error (`DECISIONS.md`
-  2026-10-26; `verification\v61_px1`–`px8`; `conventional_args` in `crates\sema\src\check\proc.rs`). 19
-  programs of `qb64-samples` fail on it (Kong, Chopper, Pongg, LeapFrog, Sol, Mini-Golf, Animax, Abacus, Chess),
-  and the routine is defined in 15 files of `resources` and 6 of the Museum. Give such a variable a slot that
-  has an address, as a value passed there already gets. It differs from QB64pe: a `DIVERGENCES-QB64PE.md` row,
-  `v61_px*` judged by `diverged\` outputs, and the language reference page of `VARPTR`. Offer QB64pe a bug
-  report.
 
 - **A line `$EDITION:NEXT`, so that a single file can be a program of the edition `next`** (user, 2026-12-23).
   Today only `edition` in `qb64rust.toml` and `--edition next` choose it. A settings file covers every program in
@@ -50,3 +25,13 @@ How an item is built and removed:
   - which wins when the line and `qb64rust.toml` or `--edition` name different editions;
   - how the file's encoding, which the edition sets, is found before the file is read, as for `'$ENCODING`;
   - that it covers the program's included files.
+
+- **On Linux, `LINE INPUT #` loses characters from a named pipe, and a terminal gives error 70.** Both are QB64pe's own
+  faults, found on 2026-12-26 while testing `libqb-without-streams`. macOS was not tested.
+  - The first letter of each line read from a named pipe is lost: `one`, `two`, `three` come out as `ne`, `wo`,
+    `hree`.
+  - On a terminal, and so most likely a serial port, open `FOR BINARY`, the second `PUT` after a `GET` gives error 70
+    ("Permission denied").
+
+  Both come from moving in a file that has no positions (`gfs_setpos` and `gfs_lof` in `gfs.cpp`). A fix must not
+  make ordinary files slower: `qb64rust-file.h` says what was measured.

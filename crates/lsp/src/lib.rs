@@ -8,6 +8,7 @@
 //! D2 of `extension-diagnostics`, D5 of `m5b-formatter`, D1 of `m5b-language-features`).
 
 pub mod analysis;
+mod closing;
 mod completion;
 pub mod definition;
 pub mod encoding;
@@ -21,9 +22,11 @@ pub mod index;
 pub mod links;
 pub mod owner;
 pub mod rename;
+pub mod selection;
 mod server;
 pub mod signature;
 pub mod symbols;
+pub mod tokens;
 pub mod uri;
 mod walk;
 

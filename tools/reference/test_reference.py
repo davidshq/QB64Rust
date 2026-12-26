@@ -1051,8 +1051,17 @@ class HelpTable(unittest.TestCase):
         self.assertIn(
             '("_clamp", "`_CLAMP(value, low, high)` holds a value between two bounds', text
         )
-        self.assertRegex(text, r'\("CASE", \d+, true\)')
-        self.assertRegex(text, r'\("TO", \d+, false\)')
+        self.assertRegex(text, r'\("CASE", \d+, true, QuickBasic\)')
+        self.assertRegex(text, r'\("TO", \d+, false, QuickBasic\)')
+        self.assertRegex(text, r'\("_CLAMP", \d+, true, Qb64pe\)')
+        self.assertRegex(text, r'\("TRY", \d+, true, Qb64rust\)')
+
+    def test_an_origin_of_no_word_is_refused(self):
+        """An origin of no word is refused."""
+        words = dict(r.inventory())
+        del words["TRY"]
+        with self.assertRaisesRegex(SystemExit, "TRY"):
+            r.origins_of(words)
 
 
 if __name__ == "__main__":

@@ -130,7 +130,8 @@ locals, statics and result, by BASIC name; for the main module: empty) and "Main
 storage), and nothing of `lldb-dap`'s own scopes. Each variable SHALL show its BASIC name with the type as BASIC
 spells it, and a value read from the program's memory through the symbol file: a number in decimal, a `STRING`
 or `STRING * n` quoted, an array as its bounds with its elements as children (by index, within the bounds its
-descriptor holds when read, at most 1000 per level, then a note), a user type as its members. A variable whose
+descriptor holds when read, at most 1000 per level, then a note), a user type as its members. A `_BIT * n` SHALL show
+the value of its n bits, also as an element of an array, where the elements are packed. A variable whose
 storage is not allocated yet (a local before its procedure's first statement, a dynamic array not yet
 dimensioned) SHALL show that rather than an error.
 
@@ -139,6 +140,11 @@ dimensioned) SHALL show that rather than an error.
   the main module has `DIM SHARED total AS LONG`, a `STRING`, `DIM a(1 TO 3) AS SINGLE` and a `TYPE` variable
 - **THEN** "Locals" lists the parameter, the local and the static with their values, and "Main module" lists
   `TOTAL`, the string quoted, `A` expanding to `A(1)` to `A(3)`, and the `TYPE` variable expanding to its members
+
+#### Scenario: A _BIT array
+- **WHEN** `DIM flags(1 TO 10) AS _BIT * 3` holds 1, 2, 3 and -1 in its first four elements
+- **THEN** `FLAGS` expands to `FLAGS(1)` to `FLAGS(10)` with those values and zeros, and setting `flags(3)` to -4
+  changes no other element
 
 #### Scenario: A frame further down
 - **WHEN** the program is stopped in a SUB called from another SUB, and the client asks for the caller's "Locals"

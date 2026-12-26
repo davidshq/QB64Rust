@@ -43,5 +43,5 @@ void qb64rust_utf16_to_utf8(const uint16_t *s, int32_t len, std::string &out);
 
 // The next byte of standard input, or EOF. In a UTF-8 program on Windows whose standard input is a console, the
 // typed text is read as UTF-16 with ReadConsoleW and given as UTF-8; otherwise it is fgetc(stdin)
-// (utf8-input, design D4).
+// (utf8-input, design D4). What the program printed so far is written out first.
 int qb64rust_stdin_getc();
