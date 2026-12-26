@@ -7005,6 +7005,7 @@ fn report_warnings_counts_by_code() {
          0      0  sets-clock\n       \
          0      0  chr-above-127\n       \
          0      0  hides-standard-module\n       \
+         0      0  gosub-no-return\n       \
          0      0  unused-variable\n       \
          0      0  empty-select\n       \
          0      0  duplicate-const\n       \

@@ -24,8 +24,9 @@ the target.
 <!-- src: language/control-flow "GOSUB and RETURN"; language/control-flow "Line numbers as jump targets" -->
 
 The program has one stack of pending `GOSUB`s. A procedure left with its own `GOSUB` still pending leaves it on the
-stack.
-<!-- src: language/control-flow "GOSUB and RETURN" -->
+stack. The lint `gosub-no-return` warns about a routine that can leave its procedure that way
+([Lints](../chapters/lints.md)).
+<!-- src: language/control-flow "GOSUB and RETURN"; compiler/lints "A GOSUB routine that can leave without RETURN" -->
 
 A bare `RETURN` may stand just before `ELSE` in a single-line `IF`: `IF a = 0 THEN RETURN ELSE PRINT "a"`.
 <!-- src: language/control-flow "GOSUB and RETURN"; verification\v17_d_return_before_else -->

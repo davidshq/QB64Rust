@@ -25,6 +25,8 @@ A question left open is put again at the next merge into `main`.
 - `studies\74` §9: four questions on an MCP server, `qb64rust mcp` (2026-12-21): whether and when to build it,
   whether it may send the reference's pages from inside the binary (the ruling of 2026-12-01 says "there is no
   offline help"), `run` in the first step and `screen` in the second, and whether to tell grymmjack.
+- `studies\76` §9: four questions on run-time errors in `next` (2026-12-25): a `TRY` block, error values or
+  both, whether `CATCH` leaves bugs alone, `FINALLY`, and whether `ON ERROR` leaves `next`.
 - The precompiled headers pile up: 26 under `libqb\build\windows-…\internal\c\qbx-pch` (871 MB) since
   2026-12-17. The design of `qbx-precompiled-header` (D5) adds a limit only then.
 

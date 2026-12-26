@@ -24,8 +24,8 @@ the error summary, and never changing the exit status or the executable. A lint 
 A warning of `used-once`, `unused-procedure`, `unused-label`, `hides-shared` or `unreachable` SHALL be given
 only when the place it points to is in the file being compiled, not in a file that file includes with
 `$INCLUDE` or in a module it imports. The place of each lint is named in its own requirement. QB64pe's warnings SHALL be given wherever
-QB64pe gives them, included files too. `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`
-and `hides-standard-module` SHALL be given for any file of the program.
+QB64pe gives them, included files too. `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`,
+`hides-standard-module` and `gosub-no-return` SHALL be given for any file of the program.
 
 #### Scenario: A toolbox include
 - **WHEN** `main.bas` includes `mouse.bi`, which defines five SUBs, and calls one of them
@@ -37,7 +37,7 @@ and `hides-standard-module` SHALL be given for any file of the program.
 
 ### Requirement: Codes
 Each lint warning SHALL carry a code: `used-once`, `unused-procedure`, `unused-label`, `hides-shared`,
-`unreachable`, `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127` or `hides-standard-module` for ours, and `unused-variable`, `empty-select`, `duplicate-const` or
+`unreachable`, `undeclared-utf8`, `pds-function`, `never-set`, `single-fraction`, `sets-clock`, `chr-above-127`, `hides-standard-module` or `gosub-no-return` for ours, and `unused-variable`, `empty-select`, `duplicate-const` or
 `debug-incompatible` for QB64pe's. No other warning SHALL carry a code.
 
 #### Scenario: The code of a lint
@@ -495,3 +495,38 @@ warning: a dependency that holds a standard module's name is a version of it tha
 - **WHEN** `main.bas` holds `IMPORT Text`, and the file found is `text.bas` at the top of the project's
   dependency `text`
 - **THEN** no `hides-standard-module` warning is given
+
+### Requirement: A GOSUB routine that can leave without RETURN
+The program has one stack of pending `GOSUB`s, so a SUB or FUNCTION left with its own `GOSUB` pending leaves it
+there for the caller's next `RETURN` to take. A label of a SUB or FUNCTION that a `GOSUB` or `ON … GOSUB` names
+SHALL get the warning ``the GOSUB routine `<label>` can reach the <end> on line <n> without a RETURN: its GOSUB then
+stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"`` when a path leads from it to
+an `EXIT SUB`, an `EXIT FUNCTION` or the end of the procedure with no `RETURN` on it. When the path takes a `GOTO`,
+the warning SHALL name the last one: `, by the GOTO on line <n>,` before `without`. Each routine SHALL get at most
+one warning, at its label or line number.
+
+A `GOTO` SHALL be followed, never reported by itself: BASIC does not mark where a routine ends. A `GOSUB` on the path
+SHALL be taken to come back. A path that ends the program SHALL NOT count, and a loop whose test is a number written
+out, such as `WHILE 1`, SHALL be taken to go one way only. Any other condition SHALL be taken to go either way. The
+main module's routines SHALL NOT get the warning.
+
+#### Scenario: A menu left by GOTO
+- **WHEN** a SUB has `GOSUB crsr`, the routine `crsr` has `IF k = 13 THEN GOTO called` before its `RETURN`, and
+  `called:` runs on to `END SUB`
+- **THEN** one warning is given at `crsr:`, naming the `END SUB` and the `GOTO`
+
+#### Scenario: EXIT SUB in the routine
+- **WHEN** a routine of a SUB has `IF k = 27 THEN EXIT SUB` before its `RETURN`
+- **THEN** one warning is given at its label, naming the `EXIT SUB`
+
+#### Scenario: A GOTO to a RETURN
+- **WHEN** a routine of a SUB does `GOTO back`, and `back:` is followed by `RETURN`
+- **THEN** no `gosub-no-return` warning is given
+
+#### Scenario: A routine that ends the program
+- **WHEN** every path of a routine of a SUB ends in `RETURN`, `END` or `SYSTEM`
+- **THEN** no `gosub-no-return` warning is given
+
+#### Scenario: A flag that chooses RETURN
+- **WHEN** lines of a SUB run both in line and by `GOSUB`, and end in `IF called THEN RETURN` with `END SUB` after it
+- **THEN** one warning is given at their label, although `called` may always be set for the `GOSUB`

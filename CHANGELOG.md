@@ -6,6 +6,9 @@ are released together under one version number.
 
 ## Unreleased
 
+- **A new warning, `gosub-no-return`**, names a `GOSUB` routine that can leave its SUB or FUNCTION without
+  `RETURN`, by `EXIT SUB`, by `END SUB` or by a `GOTO` that leads to one. The caller's next `RETURN` can then stop
+  the program with "RETURN without GOSUB". Programs from QuickBASIC 4.5 and PDS 7.1, where this worked, have it.
 - **A variable may be passed to a parameter that `VARPTR`, `VARSEG` or `SADD` names**, as old QuickBASIC mouse
   routines need. What the SUB writes through the address reaches the variable. It was a compile error, as in QB64pe.
 - **A program that uses `VARPTR` or `SADD` no longer runs out of memory that is free.** Strings freed in

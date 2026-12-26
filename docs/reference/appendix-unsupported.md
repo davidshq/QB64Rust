@@ -46,7 +46,7 @@ row says why it waits). 46 rows.
 | community | A `TYPE` named like a keyword or built-in (`TYPE swap`, `TYPE time`) |
 | community | `IF a THEN` followed by many spaces and a second `IF b THEN …` on one line: "`IF` without `END IF` before the end of the single-line `IF`" |
 | community | `SHARED mascot$, stadium$` inside a SUB, when the main module declares the names: "name already in use" |
-| community | "name already in use" for a variable of an InForm-PE module (`keyList` at `InForm\InFormPropertyGrid.bm` line 1073, in the `Duck Shoot` example and in MPlayer64's copy) and for `clicks` in p5js.bas's `mousebuttons.bas` |
+| community | "name already in use" for a variable of an InForm-PE module (`keyList` at `InForm\InFormPropertyGrid.bm` line 1073, in inform-pe's `Duck Shoot` example) and for `clicks` in p5js.bas's `mousebuttons.bas` |
 | upstream | `_SEAMLESS` in `CIRCLE` and `LINE`, added by QB64pe after the reference: `CIRCLE …, _SEAMLESS` plots every pixel whose distance from the center rounds to the radius, so circles one radius apart leave no gaps. `LINE (x1, y1)-(x2, y2), c, _SEAMLESS` (in the place of `B` or `BF`) also plots the corner pixel at each diagonal step |
 | upstream | `_FILELEN(file$)`, `_GETATTR(path$)` and `_FILEDATETIME$(file$)`, added by QB64pe after the reference: a file's size, its attributes, and its time of last change |
 | upstream | A FUNCTION that returns a user type, added by QB64pe after the reference: `FUNCTION MakePair (n AS LONG) AS PairData`, its result assigned to a variable of the type, and a member read straight from a call (`MakeOwner(740).items(2).textValue`). A FUNCTION that returns a `_MEM` is covered too. Recursion takes less stack, and `LBOUND` or `UBOUND` of a member of a call is an error |
