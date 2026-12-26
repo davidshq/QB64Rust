@@ -52,6 +52,7 @@ mod refs;
 mod stmt;
 mod text;
 mod trace;
+mod tries;
 mod value;
 
 pub use call_trace::CallTrace;
@@ -216,6 +217,8 @@ fn emit_all(
                 .flat_map(|s| &s.ops)
                 .any(|op| matches!(op, Op::Run(t) if !matches!(t, RunTarget::File(_))))
         }),
+        tries: tries::in_program(p),
+        try_test: String::new(),
         handlers: Vec::new(),
         body: &p.main,
         k: 0,
@@ -230,6 +233,9 @@ fn emit_all(
         file_buffers: 0,
         stmt_at: (None, 0, None),
         checking: true,
+        keeps: false,
+        guard: false,
+        last: false,
         log_files,
         log_main,
         subfunc: None,
@@ -301,7 +307,10 @@ fn emit_all(
     let main0 = e.main0();
     set("main0.txt", main0);
     // The libraries' start first, as the old compiler's: a `DYNAMIC` library's errors come before anything else.
-    let mut maindata = e.library_start();
+    // The first line of `QBMAIN` that the emitter writes, before any jump in it. A handler and an event's label enter
+    // `QBMAIN` again, where no `TRY` part is open.
+    let mut maindata = e.try_frame(&p.main);
+    maindata.push_str(&e.library_start());
     // Each variable's allocation, and that of an array `STATIC a(bounds)` declared with bounds known when
     // compiling after it; the allocations with bounds read when they run follow the declarations they may use.
     let mut read = String::new();
@@ -396,6 +405,10 @@ fn emit_all(
     global.push_str(&enums::tables(p, &e.enums_used));
     // Also last: the characters of strings are read while the bodies are emitted (OpenSpec change `utf8-strings`).
     global.push_str(&text::runtime(p, e.text_used || p.helpers.contains(&"text")));
+    if e.tries {
+        global.push_str(tries::RUNTIME);
+    }
+    global.push_str(tries::message_header(p));
     // A UTF-8 program's screen reads characters (OpenSpec change `utf8-screen`, design D1).
     global.push_str(text::screen_flag(p));
     // Also last: the statements are numbered while the bodies are emitted.
@@ -490,6 +503,11 @@ struct Emitter<'a> {
     /// are left first, and the main module runs it (`studies\39` row 14, `DIVERGENCES-QB64PE.md` D-046; `stmt.rs`
     /// `Op::Run`). Only then is the code of that unwind written.
     unwind: bool,
+    /// The program has a `TRY` block: `try_rt.h` goes into `global.txt`, and the statements get their tests
+    /// ([`Emitter::try_test_at`]).
+    tries: bool,
+    /// The test of the statement being emitted.
+    try_test: String,
     /// Handler labels; handler number N is entry N - 1.
     handlers: Vec<LabelId>,
     /// The body being emitted, whose labels the jumps name, and its number K (0 for the main module).
@@ -519,6 +537,14 @@ struct Emitter<'a> {
     /// index has no `array_check` and the memory statements are written unchecked (design D4 of
     /// `m4-handlers-logging-checking`). True outside a body.
     checking: bool,
+    /// The statement being emitted is an assignment that stores nothing once an error is pending
+    /// (`qb64rust_ir::Stmt::keeps`).
+    keeps: bool,
+    /// The store being written tests for a pending error first: [`Self::keeps`], and an error is possible.
+    guard: bool,
+    /// Nothing is written after the operation being emitted but the end of its statement's `do{…}while(r);`, so a
+    /// `break` in it ends the statement.
+    last: bool,
     /// The file each included file is to a log statement, as a C string ([`emit_with`]), and the main file.
     log_files: HashMap<FileId, String>,
     log_main: String,

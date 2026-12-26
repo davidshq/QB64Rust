@@ -9,6 +9,7 @@ use super::walk::{Cursor, Event};
 use super::{Checker, Failed, R, Skips, line_if_statements};
 use crate::builtins::stmt_lookup;
 use crate::{ConvKind, ErrorHandler, Label, LabelId, ProcId, ProcKind, Resume, RunTarget, StmtKind, SymbolKind, Ty};
+use qb64rust_base::extensions::{Feature, Spelling};
 use qb64rust_base::fixes::Fix;
 use qb64rust_base::{Span, show_bytes, to_u32};
 use qb64rust_builtins::{Kind, find_any};
@@ -39,7 +40,13 @@ impl<'a> Checker<'a> {
                 self.declare_label_stmt(stmt, Some(id));
             }
         }
-        if self.settings.no_old_forms {
+        let try_blocks = |c: &Self| {
+            let trees = &c.program.trees;
+            trees
+                .iter()
+                .any(|t| c.file_extensions(t.root().file).is_on(Feature::TryCatch))
+        };
+        if self.settings.no_old_forms || try_blocks(self) {
             self.find_jumps_into(top, skips);
         }
     }
@@ -48,6 +55,8 @@ impl<'a> Checker<'a> {
     /// (spec `compiler/editions`, "Forms the next edition leaves out"), for [`Self::jump_into_block`] to report. Each
     /// part of an `IF` and each `CASE` is a block of its own. The label of an `ON ERROR GOTO` and of a `RUN` is found
     /// when it stands in any block: an error may come from anywhere, and `RUN` starts the program again.
+    ///
+    /// A jump of any kind into a part of a `TRY` block is kept apart ([`Self::jumps_into_try`]).
     fn find_jumps_into(&mut self, top: &[Node<'a>], skips: &Skips) {
         let mut cur = Cursor::new(self.program, skips, top.iter().copied());
         let mut places = Places::default();
@@ -64,8 +73,15 @@ impl<'a> Checker<'a> {
             let Some(target) = places.labels.get(label) else {
                 continue;
             };
-            let entered = target.iter().enumerate().find(|&(i, b)| path.get(i) != Some(b));
-            if let Some(first) = entered.and_then(|(_, &block)| places.blocks[block]) {
+            let first_other = target.iter().enumerate().find(|&(i, b)| path.get(i) != Some(b));
+            let entered = first_other.map_or(&[][..], |(i, _)| &target[i..]);
+            if let Some(line) = entered.iter().find_map(|b| places.tries.get(b)) {
+                self.jumps_into_try.insert(t.span, *line);
+            }
+            if !self.settings.no_old_forms {
+                continue;
+            }
+            if let Some(first) = entered.first().and_then(|&block| places.blocks[block]) {
                 self.jumps_into
                     .insert(t.span, (self.word(first), self.line(first.span)));
             }
@@ -87,11 +103,18 @@ impl<'a> Checker<'a> {
                         at.open.push(None);
                     } else {
                         at.enter(n);
+                        if ast::TryBlock::cast(n).is_some() {
+                            at.enter_try(self.line(super::first_token_span(n)));
+                        }
                     }
                 }
                 Event::Branch(n) => {
-                    at.open.pop();
+                    // The `CATCH` part is a part of the same `TRY`.
+                    let line = at.open.pop().flatten().and_then(|b| at.tries.get(&b).copied());
                     at.enter(n);
+                    if let Some(line) = line {
+                        at.enter_try(line);
+                    }
                 }
                 Event::Close(..) => {
                     if at.open.pop() == Some(None) {
@@ -116,6 +139,12 @@ impl<'a> Checker<'a> {
                         }
                     } else if let Some(s) = ast::ResumeStmt::cast(n) {
                         at.jump(s.target());
+                    } else if let Some(s) = ast::GosubStmt::cast(n) {
+                        at.jump(s.target());
+                    } else if let Some(s) = ast::ReturnStmt::cast(n) {
+                        at.jump(s.target());
+                    } else if let Some(s) = ast::OnEventStmt::cast(n) {
+                        at.jump_from_anywhere(s.handler_words().get(1).copied());
                     } else if let Some(s) = ast::OnErrorStmt::cast(n) {
                         at.jump_from_anywhere(s.target());
                     } else if let Some(s) = ast::RunStmt::cast(n) {
@@ -493,6 +522,13 @@ impl<'a> Checker<'a> {
             };
             return Err(self.error(t.span, msg));
         };
+        if let Some(line) = self.jumps_into_try.get(&t.span) {
+            let msg = format!(
+                "the label `{shown}` stands in the `TRY` block on line {line}, which no jump may enter: start before its \
+                 `TRY`"
+            );
+            return Err(self.error(t.span, msg));
+        }
         self.stmt.names.push((SymbolKind::Label(id), t.span));
         Ok(id)
     }
@@ -576,6 +612,7 @@ impl<'a> Checker<'a> {
     pub(super) fn gosub(&mut self, s: ast::GosubStmt) -> R<()> {
         let node = s.node();
         self.gosub_off(node.span(), "`GOSUB`")?;
+        self.gosub_in_try(node.span(), "`GOSUB`")?;
         let t = self.need(s.target(), node.span())?;
         let l = self.jump_target(t, false)?;
         self.push(node, StmtKind::Gosub(l));
@@ -596,6 +633,19 @@ impl<'a> Checker<'a> {
         Ok(())
     }
 
+    /// `GOSUB` or `ON … GOSUB` (`what`) in a part of a `TRY` block is a compile error (spec `language/try-blocks`, "No
+    /// GOSUB in a part"). `ON TIMER(…) GOSUB label` only sets a handler, so it may stand there.
+    fn gosub_in_try(&mut self, span: Span, what: &str) -> R<()> {
+        if self.try_depth > 0 {
+            let msg = format!(
+                "{what} cannot stand in a `TRY` block, which would not take the errors of its lines: write a SUB and \
+                 call it"
+            );
+            return Err(self.error(span, msg));
+        }
+        Ok(())
+    }
+
     /// `ON n GOTO l1, l2, …` / `ON n GOSUB …` (design D8 of `m2-core-builtins`, `qb64pe.bas` 27620): `n` converted
     /// to LONG as the old compiler does, a float through `qbr_float_to_long` (narrowed to SINGLE, then rounded half
     /// to even), an integer keeping its low 32 bits; each target a label or line number of this body.
@@ -607,6 +657,7 @@ impl<'a> Checker<'a> {
         let gosub = self.word(kw) == "GOSUB";
         if gosub {
             self.gosub_off(span, "`ON … GOSUB`")?;
+            self.gosub_in_try(span, "`ON … GOSUB`")?;
         }
         let e = self.expr(n)?;
         if e.ty == Ty::Str {
@@ -643,6 +694,10 @@ impl<'a> Checker<'a> {
             node.span(),
             "`RETURN` in the main module, which returns from a `GOSUB`,",
         )?;
+        if self.try_depth > 0 {
+            let msg = "`RETURN` from a `GOSUB` cannot stand in a `TRY` block: write it after `END TRY`";
+            return Err(self.error(node.span(), msg));
+        }
         let target = match s.target() {
             None => None,
             Some(t) if self.cur.is_some() => {
@@ -823,6 +878,32 @@ impl<'a> Checker<'a> {
         Ok(())
     }
 
+    /// The error of a line that is `TRY` or `CATCH` (`word`, in capitals, with or without `_`) in a file where that
+    /// word is none, and that calls no SUB of the name: it names the `$EXTENSIONS` line that turns the word on, or
+    /// the file's own spelling of it.
+    pub(super) fn try_word_off(&mut self, t: Tok, word: &str) -> Failed {
+        let shown = show_bytes(self.text(t.span));
+        let plain = word.strip_prefix('_').unwrap_or(word);
+        let msg = match self.file_extensions(t.span.file).spelling(Feature::TryCatch) {
+            None => {
+                let under = if word.starts_with('_') { "_" } else { "" };
+                format!(
+                    "`{shown}` is a language extension of QB64Rust, which this file does not turn on: add the line \
+                     `$EXTENSIONS:{under}TRYCATCH` before its first statement"
+                )
+            }
+            Some(Spelling::Underscore) => format!(
+                "`{shown}` is spelled `_{plain}` in this file, whose `$EXTENSIONS` line gives `TRYCATCH` its \
+                 underscore spelling"
+            ),
+            Some(Spelling::Plain) => format!(
+                "`{shown}` is spelled `{plain}` in this file, whose `$EXTENSIONS` line gives `TRYCATCH` its plain \
+                 spelling"
+            ),
+        };
+        self.error(t.span, msg)
+    }
+
     /// `ERROR n`: `n` is stored as a LONG (the old compiler emits `error(qbr(x))`: half to even).
     pub(super) fn error_stmt(&mut self, s: ast::ErrorStmt) -> R<()> {
         let node = s.node();
@@ -832,7 +913,17 @@ impl<'a> Checker<'a> {
             return Err(self.error(e.span, "`ERROR` needs a number"));
         }
         let code = self.store(e, Ty::I32)?;
-        self.push(node, StmtKind::Error(code));
+        let message = match s.message() {
+            Some(m) => {
+                let e = self.expr(m)?;
+                if !matches!(e.ty, Ty::Str | Ty::FixedStr(_)) {
+                    return Err(self.error(e.span, "the message of `ERROR` needs a string"));
+                }
+                Some(self.store(e, Ty::Str)?)
+            }
+            None => None,
+        };
+        self.push(node, StmtKind::Error(code, message));
         Ok(())
     }
 }
@@ -847,6 +938,8 @@ struct Places {
     body: Option<ProcId>,
     labels: HashMap<LabelId, Vec<usize>>,
     jumps: Vec<(Tok, Option<ProcId>, Vec<usize>)>,
+    /// Of the blocks, the parts of `TRY` blocks, each with the line of its `TRY`.
+    tries: HashMap<usize, u32>,
 }
 
 impl Places {
@@ -854,6 +947,11 @@ impl Places {
     fn enter(&mut self, n: Node) {
         self.open.push(Some(self.blocks.len()));
         self.blocks.push(n.first_token());
+    }
+
+    /// The block just entered is a part of the `TRY` block on `line`.
+    fn enter_try(&mut self, line: u32) {
+        self.tries.insert(self.blocks.len() - 1, line);
     }
 
     fn path(&self) -> Vec<usize> {

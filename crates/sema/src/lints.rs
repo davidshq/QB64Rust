@@ -798,7 +798,11 @@ pub(crate) fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
             out.extend([offset, bytes]);
             mem_value(value, &mut out);
         }
-        StmtKind::Run(RunTarget::File(e)) | StmtKind::Log { msg: e, .. } | StmtKind::Error(e) => out.push(e),
+        StmtKind::Run(RunTarget::File(e)) | StmtKind::Log { msg: e, .. } => out.push(e),
+        StmtKind::Error(e, message) => {
+            out.push(e);
+            out.extend(message);
+        }
         StmtKind::Assign { place, value }
         | StmtKind::Lset {
             target: place, value, ..
@@ -924,7 +928,8 @@ pub(crate) fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
             }
         }
         // No expression of its own.
-        StmtKind::Run(RunTarget::Restart | RunTarget::Label(_))
+        StmtKind::Try { .. }
+        | StmtKind::Run(RunTarget::Restart | RunTarget::Label(_))
         | StmtKind::Key(KeyForm::On | KeyForm::Off | KeyForm::List)
         | StmtKind::ConsoleOnly
         | StmtKind::EraseParam { .. }
@@ -1101,6 +1106,10 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                         walk(e, f);
                     }
                 }
+                StmtKind::Try { body, catch, .. } => {
+                    walk(body, f);
+                    walk(catch, f);
+                }
                 // No statement list inside: a new kind that holds one must be walked above.
                 StmtKind::Builtin { .. }
                 | StmtKind::ConsoleOnly
@@ -1135,7 +1144,7 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::OnError(_)
                 | StmtKind::Log { .. }
                 | StmtKind::Resume(_)
-                | StmtKind::Error(_)
+                | StmtKind::Error(..)
                 | StmtKind::Run(_)
                 | StmtKind::PaletteUsing { .. }
                 | StmtKind::Label(_)
@@ -1279,7 +1288,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::CallAbsolute { .. }
         | StmtKind::OnError(_)
         | StmtKind::Log { .. }
-        | StmtKind::Error(_)
+        | StmtKind::Error(..)
         | StmtKind::PaletteUsing { .. }
         | StmtKind::Label(_)
         | StmtKind::Gosub(_)
@@ -1292,6 +1301,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::For { .. }
         | StmtKind::Do { .. }
         | StmtKind::While { .. }
+        | StmtKind::Try { .. }
         | StmtKind::Select { .. } => false,
     }
 }
@@ -1513,6 +1523,12 @@ impl<'p> Flow<'p> {
                 }
                 rest
             }
+            // An error may leave the `TRY` part anywhere, so its `CATCH` part can follow from the start.
+            StmtKind::Try { body, catch, .. } => {
+                let caught = self.list(catch, after);
+                let start = self.list(body, after);
+                self.node(None, vec![start, caught])
+            }
             // A new kind that holds a statement list or jumps must be followed above.
             StmtKind::Builtin { .. }
             | StmtKind::ConsoleOnly
@@ -1546,7 +1562,7 @@ impl<'p> Flow<'p> {
             | StmtKind::OnError(_)
             | StmtKind::Log { .. }
             | StmtKind::Resume(_)
-            | StmtKind::Error(_)
+            | StmtKind::Error(..)
             | StmtKind::Run(_)
             | StmtKind::PaletteUsing { .. }
             | StmtKind::Return(_)

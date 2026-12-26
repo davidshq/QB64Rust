@@ -103,7 +103,10 @@ evaluated and the store is skipped), errors are serviced at the boundary of the 
 a conditional jump using the placeholder value leaves that statement, at the boundary of the next statement that
 runs; a retry re-runs the statement where the error is serviced, and resuming next continues after it, in the
 procedure where it raised. The first error raised in a statement SHALL be the one serviced. A store into a variable
-or into a member of a variable SHALL NOT check for a pending error. A store into a place reached through a member
+or into a member of a variable SHALL NOT check for a pending error, but in a file where the extension `TRYCATCH` is
+on no store of an assignment SHALL be made while an error is pending (spec `language/try-blocks`, "A failing
+statement stores nothing"). A statement SHALL name the `CATCH` part that takes its errors, when it stands in a `TRY`
+part. A store into a place reached through a member
 with an index on the way (a member of an array element, an element of a member array) SHALL evaluate a numeric
 value before the indexes and a string value after them (measured, `verification\v24_x313`, `x316`: the old
 compiler's string store evaluates its place first), and SHALL be skipped when an index is out of range or when

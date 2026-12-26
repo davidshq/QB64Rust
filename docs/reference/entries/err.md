@@ -21,6 +21,12 @@ A LONG.
 In a handler `ERR` is the number of the error. Outside a handler, and after `RESUME`, it is 0.
 <!-- src: language/error-handling "ERROR, ERR and ERL"; tests\reference\examples\err_1 -->
 
+In the [`CATCH`](catch.md) part of a `TRY` block `ERR` is the number of the error the part took, also after a call of a
+procedure that took an error of its own. After `END TRY`, and when `EXIT`, `RETURN` or `GOTO` leaves the part, it is what
+it was before the block. When a handler of `ON ERROR` takes a second error inside the part, `ERR` is 0 after its `RESUME`:
+store `ERR` in a variable first where that may happen.
+<!-- src: crates\driver\tests\it\tries.rs -->
+
 ## Errors
 
 - `ERR` with an argument is a compile error: "`ERR` takes no arguments".
@@ -60,4 +66,4 @@ Press any key to continue
 
 ## See also
 
-[`ERL`](erl.md), [`_ERRORMESSAGE$`](_errormessage-str.md), [`ON ERROR`](on-error.md), [`ERROR`](error.md).
+[`ERL`](erl.md), [`_ERRORMESSAGE$`](_errormessage-str.md), [`ON ERROR`](on-error.md), [`TRY`](try.md), [`ERROR`](error.md).

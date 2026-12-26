@@ -282,6 +282,8 @@ such request after an edit (about a twentieth of a second on a program of 5,000 
   Hover, go to definition, find references and rename work across a program and its modules. Completion offers
   what a module exports after its name and a dot, the modules beside the file after `IMPORT`, and a list's or a
   map's operations after its name and a dot. A module file opened alone is checked on its own.
+- **`TRY` blocks**, in a file that turns on `TRYCATCH`: colors, hover, completion and folding. Enter after `TRY` adds
+  `CATCH` and `END TRY`.
 - **Find All References** of a variable, constant, procedure, type, member or label, in every file of the program;
   a FUNCTION's include the assignments to its result.
   Two variables that differ by suffix (`a$`, `a%`), or that are local to different procedures, are kept apart.

@@ -103,6 +103,19 @@ fn do_loop_folds_to_the_line_before_loop() {
     assert_eq!((ranges[0].start_line, ranges[0].end_line), (1, 3));
 }
 
+/// A `TRY` block folds to the line before `END TRY`, and its `CATCH` part from its own line (OpenSpec change
+/// `try-catch`).
+#[test]
+fn a_try_block_folds_with_its_catch_part() {
+    let a = parse_text("$EXTENSIONS:TRYCATCH\nTRY\n  ERROR 100\nCATCH\n  PRINT ERR\n  PRINT 1\nEND TRY\n");
+    let mut ranges: Vec<_> = folding::folding_ranges(&a)
+        .iter()
+        .map(|r| (r.start_line, r.end_line))
+        .collect();
+    ranges.sort_unstable();
+    assert_eq!(ranges, [(1, 5), (3, 5)]);
+}
+
 #[test]
 fn outline_of_spec_scenario() {
     // `SUB a`, a label `top:` in the main module and `again:` inside `a`: `a` (with child `again`) and `top`.

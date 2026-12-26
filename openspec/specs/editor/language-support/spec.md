@@ -98,7 +98,8 @@ project's own (`AGENTS.md` working rule 3).
 ### Requirement: Highlighting of extension words
 The grammar SHALL scope `$EXTENSIONS` as a metacommand, and `ENUM`, `_ENUM`, `END ENUM`, `END _ENUM`,
 `MODULE`, `_MODULE`, `EXPORT`, `_EXPORT`, `IMPORT` and `_IMPORT` at the start of a statement as keywords, in
-any letter case. In an `IMPORT` line, `AS` and `FROM` SHALL be scoped as keywords. After `AS`, `LIST OF` and
+any letter case. `TRY`, `_TRY`, `CATCH`, `_CATCH`, `END TRY` and `END _TRY` SHALL be scoped as keywords where they
+are a whole statement. In an `IMPORT` line, `AS` and `FROM` SHALL be scoped as keywords. After `AS`, `LIST OF` and
 `MAP OF` SHALL be scoped as keywords, and so SHALL each `LIST OF` and `MAP OF` that follows an `OF` or a
 `TO` of such a type. An interpolated string `$"…"` SHALL be scoped as a string, with `""`, `{{` and `}}` as
 escapes and the code in each pair of braces scoped as code. The grammar SHALL NOT read the extensions switch:
@@ -132,6 +133,14 @@ the words SHALL be scoped the same in every file.
 - **WHEN** a line is `PRINT $"say ""hi"" {LEN(a$)} {{n}}"`
 - **THEN** the text is scoped as a string, `""`, `{{` and `}}` as escapes, and `LEN` as a function, not as a
   string
+
+#### Scenario: A TRY block
+- **WHEN** a file holds the lines `Try`, `Catch` and `End Try`
+- **THEN** each is scoped as a keyword
+
+#### Scenario: A variable named try
+- **WHEN** a line is `try = 1`
+- **THEN** `try` is not scoped as a keyword
 
 ### Requirement: Help on the word at the cursor
 The command "QB64: Open the Reference Page of the Word at the Cursor", bound to Shift+F1 in a QB64 editor and

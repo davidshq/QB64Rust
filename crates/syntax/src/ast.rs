@@ -98,7 +98,7 @@ node_wrapper!(
     EraseStmt,
     DefTypeStmt,
     LetterRange,
-    /// `END IF`/`ENDIF`, `END SELECT`, `WEND`, `END TYPE`, `END DECLARE`, `END DEF`.
+    /// `END IF`/`ENDIF`, `END SELECT`, `WEND`, `END TYPE`, `END DECLARE`, `END DEF`, `END TRY`.
     BlockEnd,
     /// A closer or branch of a block opened in another file.
     CrossCloser,
@@ -125,6 +125,9 @@ node_wrapper!(
     CaseClause,
     CaseHeader,
     CaseItem,
+    TryBlock,
+    TryPart,
+    CatchPart,
     TypeBlock,
     TypeHeader,
     TypeField,
@@ -911,6 +914,11 @@ impl<'a> ErrorStmt<'a> {
     pub fn value(self) -> Option<Expr<'a>> {
         child(self.0, Expr::cast)
     }
+
+    /// The message after the comma.
+    pub fn message(self) -> Option<Expr<'a>> {
+        self.0.child_nodes().filter_map(Expr::cast).nth(1)
+    }
 }
 
 impl LineNumber<'_> {
@@ -1441,6 +1449,34 @@ impl<'a> CaseClause<'a> {
 
     pub fn body(self) -> impl Iterator<Item = Node<'a>> + 'a {
         body_of(self.0, &[SyntaxKind::CaseHeader])
+    }
+}
+
+impl<'a> TryBlock<'a> {
+    pub fn try_part(self) -> Option<TryPart<'a>> {
+        child(self.0, TryPart::cast)
+    }
+
+    /// The `CATCH` part; the first one of a block with two (a parse error).
+    pub fn catch_part(self) -> Option<CatchPart<'a>> {
+        child(self.0, CatchPart::cast)
+    }
+
+    /// The `END TRY`; `None` when it is missing.
+    pub fn end(self) -> Option<BlockEnd<'a>> {
+        child(self.0, BlockEnd::cast)
+    }
+}
+
+impl<'a> TryPart<'a> {
+    pub fn body(self) -> impl Iterator<Item = Node<'a>> + 'a {
+        body_of(self.0, &[])
+    }
+}
+
+impl<'a> CatchPart<'a> {
+    pub fn body(self) -> impl Iterator<Item = Node<'a>> + 'a {
+        body_of(self.0, &[])
     }
 }
 

@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+try_catch_off_errors.bas:3:1: error: `TRY` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:TRYCATCH` before its first statement
+try_catch_off_errors.bas:5:1: error: `CATCH` is a language extension of QB64Rust, which this file does not turn on: add the line `$EXTENSIONS:TRYCATCH` before its first statement

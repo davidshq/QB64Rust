@@ -6,7 +6,7 @@
 use crate::Emitter;
 use crate::names::{c_ident, c_string};
 use crate::trace::{Held, guarded};
-use qb64rust_ir::{Conv, DataItem, Expr, ExprKind, Op, Place, PrintItem, PrintTo, Source, Ty, UsingValue};
+use qb64rust_ir::{Conv, DataItem, Expr, ExprKind, Facts, Op, Place, PrintItem, PrintTo, Source, Ty, UsingValue};
 use std::fmt::Write as _;
 
 /// libqb's entries for a print to the screen or to the printer: the one that prints a string and the one that
@@ -288,14 +288,24 @@ impl Emitter<'_> {
     /// one call for the file, then one per part with the string itself and its width, nothing between them.
     /// libqb keeps the record buffer, the file's field strings and each string's link to its field.
     pub(crate) fn field(&mut self, file: &Expr, parts: &[(Place, Expr)], out: &mut Vec<String>) {
-        out.push(format!("field_new({});", self.value(file)));
+        let guard = if self.abandons() {
+            "if (!is_error_pending()) "
+        } else {
+            ""
+        };
+        if self.abandons() && file.may_raise() {
+            let number = self.value(file);
+            out.push(format!("{{auto number={number};{guard}field_new(number);}}"));
+        } else {
+            out.push(format!("field_new({});", self.value(file)));
+        }
         for (place, width) in parts {
             // Each `field_add` is one call: the place and the width are its group (`order.rs`).
             let group = crate::order::field_group(self.order_ctx(), place, width);
-            let holds = self.hold(&group);
+            let holds = self.hold_parts(&group, self.abandons());
             out.extend(holds.into_iter().map(|h| format!("{h};")));
             let string = self.place_ref(place);
-            out.push(format!("field_add({string},{});", self.value(width)));
+            out.push(format!("{guard}field_add({string},{});", self.value(width)));
             self.release_holds(&group);
         }
         // Each string is now a part of the record buffer: a value-trace build reads them again.

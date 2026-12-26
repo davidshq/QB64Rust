@@ -1,6 +1,7 @@
 # 76. Exceptions and error values: how `next` should handle run-time errors
 
-**Status:** open until the user answers §9. Written by Claude on 2026-12-25.
+**Status:** answered by the user on 2026-12-25 (§9). The OpenSpec change `try-catch` builds option E; that the editor shows
+which calls can fail (§5) is a row in `docs\todo\someday\language.md`. Written by Claude on 2026-12-25.
 
 **Question:** what is the difference between exceptions and error values, how do other languages handle errors, and
 which should the edition `next` use?
@@ -326,13 +327,13 @@ Order of work:
 3. `ERROR n, "message"`.
 4. The editor's display of calls that can fail, and the lint.
 
-## 9. Questions for the user
+## 9. Questions for the user, all answered on 2026-12-25
 
-1. **Which option?** Recommended: E, a `TRY` block for BASIC's own errors, and values from your own FUNCTIONs.
-2. **Does `CATCH` leave bugs alone**, so that a bad subscript always stops the program? Recommended: yes, by the numbers
-   of §7.
-3. **`FINALLY` in the first version?** Recommended: no.
-4. **Does `ON ERROR` leave `next`** once `TRY` works? Recommended: yes, as `GOSUB` did.
+1. **Which option?** E, a `TRY` block for BASIC's own errors, and values from your own FUNCTIONs. The OpenSpec change is
+   `try-catch`.
+2. **Does `CATCH` leave bugs alone**, so that a bad subscript always stops the program? Yes, by the numbers of §7.
+3. **`FINALLY` in the first version?** No.
+4. **Does `ON ERROR` leave `next`** once `TRY` works? Yes, as `GOSUB` did, in a change of its own.
 
 ## 10. Sources
 

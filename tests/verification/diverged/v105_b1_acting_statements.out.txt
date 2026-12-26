@@ -1,0 +1,20 @@
+way 1 
+ 100 SWAP 11  20 
+ 101  101  101  100 LSET, RSET, MID$, ASC abcdef
+ 100  100 PUT 0 
+ 100  100  100  100  101  101  101 GET, SEEK, CLOSE 5  10  5  4 
+files 0  0  0 
+ 100  100  100  101  100  100  100  100  101  100 _MEM 10  20  5 
+ 100  100  100  101 lists 3  1  1 
+ 101  100  100  100 "written", 100  100  54  100 others 5  10  4 
+way 2 
+ 5 SWAP 11  20 
+ 5  5  5  5 LSET, RSET, MID$, ASC abcdef
+ 5  5 PUT 4 
+ 5  5  5  5  5  5  5 GET, SEEK, CLOSE 5  10  5  4 
+files 0  0  0 
+ 5  5  5  5  5  5  5  5  5  5 _MEM 10  20  5 
+ 5  5  5  5 lists 3  1  1 
+ 5  5  5  5 "written", 5  5  54  5 others 5  10  4 
+the DATA is 1 
+exit=0

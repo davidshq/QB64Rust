@@ -4720,3 +4720,8 @@ v103_a1_cmem_packing
 v104_a1_cmem_large_string
 v104_a2_cmem_large_type
 v104_a3_cmem_over_64k
+v105_a1_failing_stores
+v105_a2_failing_stores_off
+v105_b1_acting_statements
+v105_c1_leaving_procedures
+v105_d1_error_message

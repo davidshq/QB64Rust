@@ -1,0 +1,798 @@
+//! `TRY` blocks and `ERROR` with a message (OpenSpec change `try-catch`; specs `language/try-blocks` and
+//! `language/error-handling`): what the built programs print. One program holds several scenarios, so that few
+//! builds are made. The compile errors are in `tests\frontend\try_catch_*.bas`.
+
+use crate::support::{self, COMPILER_LIMIT, PROGRAM_LIMIT, run, unattended};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn scratch(name: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(&format!("qb64rust-try-{name}-"))
+        .tempdir()
+        .unwrap()
+}
+
+#[expect(clippy::disallowed_methods, reason = "the compiler's and the program's own messages")]
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).replace("\r\n", "\n")
+}
+
+fn compiler(dir: &Path, args: &[&str]) -> Output {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
+    cmd.env(support::OBJECTS_LOCK_ENV, support::objects_lock());
+    run(cmd.current_dir(dir).args(args), None, COMPILER_LIMIT, "compiler")
+}
+
+/// Builds `program` as `p.bas` in `d` with `args`; its executable.
+fn build(d: &Path, program: &str, args: &[&str]) -> PathBuf {
+    std::fs::write(d.join("p.bas"), program).unwrap();
+    let exe = d.join(format!("p{}", std::env::consts::EXE_SUFFIX));
+    let mut all = vec!["-q", "-x", "p.bas", "-o", exe.to_str().unwrap()];
+    all.extend_from_slice(args);
+    let o = compiler(d, &all);
+    assert!(o.status.success(), "{}", text(&o.stdout));
+    exe
+}
+
+/// Runs `exe` in `d`: its output, its report on stderr and its exit code.
+fn ran(d: &Path, exe: &Path) -> (String, String, Option<i32>) {
+    let o = run(
+        unattended(exe).current_dir(d).env("QB64PE_NOPROMPT", "y"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    (text(&o.stdout), text(&o.stderr), o.status.code())
+}
+
+/// Builds and runs a program of `next`, which prints `expected` and ends well.
+fn prints(name: &str, program: &str, expected: &str) {
+    let d = scratch(name);
+    let exe = build(
+        d.path(),
+        &format!("$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\n{program}"),
+        &[],
+    );
+    let (out, err, code) = ran(d.path(), &exe);
+    assert_eq!((out.as_str(), err.as_str(), code), (expected, "", Some(0)));
+}
+
+/// Builds and runs a program of `next`, which prints `expected` and ends with the error `message` at `line`.
+fn ends(name: &str, program: &str, expected: &str, line: u32, message: &str) {
+    let d = scratch(name);
+    let exe = build(
+        d.path(),
+        &format!("$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\n{program}"),
+        &[],
+    );
+    let (out, err, code) = ran(d.path(), &exe);
+    let report = format!("\nRuntime error: Line: {line} (in main module)\n{message}\n");
+    assert_eq!((out.as_str(), err.as_str(), code), (expected, report.as_str(), Some(1)));
+}
+
+/// "The TRY block", "Which part of a TRY block runs" and "Which errors CATCH takes".
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_part_that_runs_and_the_errors_taken() {
+    prints(
+        "parts",
+        r#"DIM i AS LONG
+TRY
+    PRINT "a"
+CATCH
+    PRINT "b"
+END TRY
+PRINT "c"
+TRY
+    OPEN "nofile.txt" FOR INPUT AS #1
+    PRINT "opened"
+CATCH
+    PRINT ERR; _ERRORLINE; _ERRORMESSAGE$
+END TRY
+TRY
+    ERROR 100
+CATCH
+    PRINT ERR
+END TRY
+OPEN "one.txt" FOR OUTPUT AS #1: CLOSE
+OPEN "three.txt" FOR OUTPUT AS #1: CLOSE
+DIM names(1 TO 3) AS STRING
+names(1) = "one.txt": names(2) = "two.txt": names(3) = "three.txt"
+FOR i = 1 TO 3
+    TRY
+        OPEN names(i) FOR INPUT AS #1
+        PRINT "opened "; names(i)
+        CLOSE
+    CATCH
+        PRINT "missing "; names(i)
+    END TRY
+NEXT
+ON ERROR GOTO handler
+FOR i = 1 TO 6
+    TRY
+        ERROR VAL(MID$("049050090091092255", i * 3 - 2, 3))
+        PRINT "resumed"
+    CATCH
+        PRINT "caught"; ERR
+    END TRY
+NEXT
+SYSTEM
+handler:
+PRINT "handler"; ERR
+RESUME NEXT
+"#,
+        "a\nc\n 53  11 File not found\n 100 \nopened one.txt\nmissing two.txt\nopened three.txt\n\
+         handler 49 \nresumed\ncaught 50 \ncaught 90 \nhandler 91 \nresumed\ncaught 92 \ncaught 255 \n",
+    );
+}
+
+/// "Which errors CATCH takes", "A bad subscript is a bug"; "An error rises to the nearest TRY", "No TRY anywhere".
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn errors_that_no_block_takes() {
+    ends(
+        "subscript",
+        "DIM a(3) AS LONG\nTRY\n    a(9) = 1\n    PRINT \"stored\"\nCATCH\n    PRINT \"caught\"\nEND TRY\n",
+        "",
+        5,
+        "Subscript out of range",
+    );
+    ends(
+        "no-try",
+        "TRY\n    PRINT \"a\"\nCATCH\nEND TRY\nReads\nPRINT \"after\"\nSUB Reads\n    \
+         OPEN \"nofile.txt\" FOR INPUT AS #1\nEND SUB\n",
+        "a\n",
+        10,
+        "File not found",
+    );
+}
+
+/// "An error rises to the nearest TRY": two calls deep, out of an expression, and beside `ON ERROR`.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_rises_through_calls() {
+    prints(
+        "rises",
+        r#"ON ERROR GOTO handler
+TRY
+    Outer
+    PRINT "after Outer"
+CATCH
+    PRINT "caught"; ERR; _ERRORLINE
+END TRY
+TRY
+    PRINT "a"; Size("nofile.txt"); "b"
+CATCH
+    PRINT
+    PRINT "caught"; ERR
+END TRY
+SYSTEM
+handler:
+PRINT "handler"; ERR
+RESUME NEXT
+SUB Outer
+    Inner
+    PRINT "after Inner"
+END SUB
+SUB Inner
+    OPEN "nofile.txt" FOR INPUT AS #1
+    PRINT "after OPEN"
+END SUB
+FUNCTION Size (f AS STRING) RETURNS LONG
+    OPEN f FOR INPUT AS #1
+    RETURN LOF(1)
+END FUNCTION
+"#,
+        "caught 53  25 \na\ncaught 53 \n",
+    );
+}
+
+/// "An error in the CATCH part", and "ERR in a CATCH part" of `language/error-handling`.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_in_the_catch_part() {
+    prints(
+        "catch-part",
+        r#"TRY
+    TRY
+        ERROR 100, "from inside"
+    CATCH
+        PRINT "inner"; ERR
+        ERROR ERR, _ERRORMESSAGE$
+        PRINT "not here"
+    END TRY
+    PRINT "nor here"
+CATCH
+    PRINT "outer"; ERR; _ERRORMESSAGE$
+END TRY
+TRY
+    ERROR 53
+CATCH
+    Handles
+    PRINT ERR
+END TRY
+PRINT ERR
+ON ERROR GOTO handler
+TRY
+    ERROR 53
+CATCH
+    ERROR 5
+    PRINT "after a handler"; ERR
+END TRY
+SYSTEM
+handler:
+RESUME NEXT
+SUB Handles
+    TRY
+        ERROR 100
+    CATCH
+        PRINT "its own"; ERR
+    END TRY
+END SUB
+"#,
+        "inner 100 \nouter 100 from inside\nits own 100 \n 53 \n 0 \nafter a handler 0 \n",
+    );
+    ends(
+        "not-protected",
+        "TRY\n    ERROR 60\nCATCH\n    PRINT ERR\n    ERROR 100\nEND TRY\n",
+        " 60 \n",
+        7,
+        "Unprintable error",
+    );
+}
+
+/// "Leaving a TRY block": by `RETURN`, `EXIT FOR`, `_CONTINUE`, `EXIT SUB` and `GOTO`, from either part. After each
+/// the block takes no error: `ERROR 100` reaches the handler, and `ERR` is 0 again.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn leaving_a_block() {
+    prints(
+        "leaving",
+        r#"DIM i AS LONG
+ON ERROR GOTO handler
+PRINT Five
+ERROR 100
+FOR i = 1 TO 3
+    TRY
+        IF i = 2 THEN EXIT FOR
+        ERROR 60
+    CATCH
+        PRINT "caught"; ERR; i
+    END TRY
+NEXT
+ERROR 101
+FOR i = 1 TO 2
+    TRY
+        ERROR 60 + i
+    CATCH
+        IF i = 1 THEN _CONTINUE
+        PRINT "caught"; ERR; i
+    END TRY
+    PRINT "after"; ERR
+NEXT
+Fails
+PRINT "ERR"; ERR
+ERROR 102
+TRY
+    GOTO outside
+CATCH
+    PRINT "not here"
+END TRY
+outside:
+ERROR 103
+FOR i = 1 TO 3
+    TRY
+        TRY
+            ERROR 60
+        CATCH
+            ON i GOTO first, second
+            PRINT "neither"; ERR
+        END TRY
+        PRINT "past"; ERR
+    CATCH
+        PRINT "not here"
+    END TRY
+    GOTO again
+    first:
+    PRINT "first"; ERR
+    ERROR 104
+    GOTO again
+    second:
+    PRINT "second"; ERR
+    ERROR 105
+    again:
+NEXT
+SYSTEM
+handler:
+PRINT "handler"; ERR
+RESUME NEXT
+FUNCTION Five () RETURNS LONG
+    TRY
+        RETURN 5
+    CATCH
+    END TRY
+    RETURN 6
+END FUNCTION
+SUB Fails
+    TRY
+        ERROR 77
+    CATCH
+        PRINT "in Fails"; ERR
+        EXIT SUB
+    END TRY
+    PRINT "not here"
+END SUB
+"#,
+        " 5 \nhandler 100 \ncaught 60  1 \nhandler 101 \ncaught 62  2 \nafter 0 \nin Fails 77 \nERR 0 \n\
+         handler 102 \nhandler 103 \nfirst 0 \nhandler 104 \nsecond 0 \nhandler 105 \nneither 60 \npast 0 \n",
+    );
+}
+
+/// "Leaving a TRY block", "EXIT CASE": from either part, beside an `EXIT CASE` before the block, over a `SELECT`
+/// further down in the block or after it, and `EXIT SELECT`. After each the block takes no error.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn leaving_a_block_by_exit_case() {
+    prints(
+        "exit-case",
+        r#"DIM x AS LONG
+ON ERROR GOTO handler
+FOR x = 1 TO 4
+    SELECT CASE x
+        CASE 1
+            TRY
+                IF x = 1 THEN EXIT CASE
+                PRINT "not here"
+            CATCH
+            END TRY
+            PRINT "not here"
+        CASE 2
+            TRY
+                ERROR 60
+            CATCH
+                IF ERR = 60 THEN EXIT CASE
+            END TRY
+            PRINT "not here"
+        CASE 3
+            IF x = 9 THEN EXIT CASE
+            TRY
+                IF x = 3 THEN EXIT CASE
+                SELECT CASE x
+                    CASE 3: PRINT "not here"
+                END SELECT
+                PRINT "not here"
+            CATCH
+            END TRY
+            PRINT "not here"
+        CASE 4
+            TRY
+                IF x = 4 THEN EXIT SELECT
+            CATCH
+            END TRY
+            PRINT "not here"
+    END SELECT
+    PRINT "after"; x; ERR
+    ERROR 100
+NEXT
+SELECT EVERYCASE 1
+    CASE 1
+        TRY
+            IF x > 0 THEN EXIT CASE
+        CATCH
+        END TRY
+        PRINT "not here"
+    CASE 1
+        PRINT "the next CASE"
+END SELECT
+FOR x = 1 TO 2
+    SELECT CASE x
+        CASE 1
+            TRY
+                IF x = 1 THEN EXIT CASE
+            CATCH
+            END TRY
+            IF x = 9 THEN EXIT CASE
+            SELECT CASE x
+                CASE 1: PRINT "not here"
+            END SELECT
+            PRINT "not here"
+        CASE 2
+            TRY
+                ERROR 60
+            CATCH
+                EXIT CASE
+            END TRY
+            SELECT CASE x
+                CASE 2: PRINT "not here"
+            END SELECT
+            PRINT "not here"
+    END SELECT
+    PRINT "past"; x; ERR
+NEXT
+SYSTEM
+handler:
+PRINT "handler"; ERR
+RESUME NEXT
+"#,
+        "after 1  0 \nhandler 100 \nafter 2  0 \nhandler 100 \nafter 3  0 \nhandler 100 \nafter 4  0 \n\
+         handler 100 \nthe next CASE\npast 1  0 \npast 2  0 \n",
+    );
+}
+
+/// "An error in a block's header": the FUNCTION fails in every kind of header, and no statement of the block runs.
+/// The body of `DO … LOOP UNTIL` has run once before its header does.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_in_a_header() {
+    let headers = [
+        "IF Size > 0 THEN PRINT \"big\" ELSE PRINT \"small\"",
+        "IF i = 99 THEN\nPRINT \"no\"\nELSEIF Size > 0 THEN\nPRINT \"big\"\nELSE\nPRINT \"small\"\nEND IF",
+        "SELECT CASE Size\nCASE 0: PRINT \"zero\"\nCASE ELSE: PRINT \"else\"\nEND SELECT",
+        "SELECT CASE 0\nCASE Size: PRINT \"zero\"\nCASE ELSE: PRINT \"else\"\nEND SELECT",
+        "SELECT CASE 0\nCASE 1 TO Size: PRINT \"zero\"\nCASE IS > Size: PRINT \"over\"\nCASE ELSE: PRINT \"else\"\nEND SELECT",
+        "FOR i = Size TO 1: PRINT \"body\": NEXT",
+        "FOR i = 0 TO Size: PRINT \"body\": NEXT",
+        "FOR i = 0 TO 1 STEP Size + 1: PRINT \"body\": NEXT",
+        "WHILE Size = 0: PRINT \"body\": WEND",
+        "DO WHILE Size = 0: PRINT \"body\": LOOP",
+        "DO UNTIL Size = 1: PRINT \"body\": LOOP",
+        "DO: PRINT \"once\": LOOP UNTIL Size = 0",
+        "DO: PRINT \"once\": LOOP WHILE Size = 0",
+    ];
+    let mut program = "DIM i AS LONG\n".to_owned();
+    let mut expected = String::new();
+    for (n, h) in headers.iter().enumerate() {
+        program.push_str(&format!("TRY\n{h}\nCATCH\nPRINT {n}; ERR\nEND TRY\n"));
+        let once = if h.contains("once") { "once\n" } else { "" };
+        expected.push_str(&format!("{once} {n}  53 \n"));
+    }
+    program.push_str(
+        "SYSTEM\nFUNCTION Size () RETURNS LONG\nOPEN \"nofile.txt\" FOR INPUT AS #1\nRETURN 1\nEND FUNCTION\n",
+    );
+    prints("headers", &program, &expected);
+}
+
+/// "A failing statement stores nothing": a number, a string from a FUNCTION, several targets, and what a procedure
+/// changed before it failed.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_failing_statement_stores_nothing() {
+    prints(
+        "stores",
+        r#"DIM x AS LONG, ok AS LONG, text AS STRING
+ON ERROR GOTO handler
+x = 7
+x = ASC("")
+PRINT x
+ok = 3: text = "old"
+TRY
+    text = ReadAll("nofile.txt")
+CATCH
+    PRINT text
+END TRY
+TRY
+    ok, text = Load("nofile.txt")
+CATCH
+    PRINT ok; text
+END TRY
+TRY
+    x = Changes(BYREF ok)
+CATCH
+    PRINT x; ok
+END TRY
+SYSTEM
+handler:
+RESUME NEXT
+FUNCTION ReadAll (f AS STRING) RETURNS STRING
+    OPEN f FOR INPUT AS #1
+    RETURN "read"
+END FUNCTION
+FUNCTION Load (f AS STRING) RETURNS (ok AS LONG, text AS STRING)
+    ok = 1: text = "half"
+    OPEN f FOR INPUT AS #1
+    RETURN 1, "read"
+END FUNCTION
+FUNCTION Changes (BYREF n AS LONG) RETURNS LONG
+    n = 40
+    ERROR 100
+    RETURN 1
+END FUNCTION
+"#,
+        " 7 \nold\n 3 old\n 7  40 \n",
+    );
+}
+
+/// The same requirement, "The extension off", and "The words where TRYCATCH is off", "Names".
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn without_the_extension() {
+    let d = scratch("off");
+    let program = "$CONSOLE:ONLY\nON ERROR GOTO handler\nx = 7\nx = ASC(\"\")\nPRINT x\n\
+                   try = 1: catch = 2: PRINT try + catch\nSYSTEM\nhandler:\nRESUME NEXT\n";
+    let exe = build(d.path(), program, &[]);
+    assert_eq!(ran(d.path(), &exe), (" 0 \n 3 \n".into(), String::new(), Some(0)));
+}
+
+/// Spec `compiler/extensions`, "The underscore spelling of TRYCATCH".
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_underscore_spelling() {
+    let d = scratch("underscore");
+    let program = "$EXTENSIONS:_TRYCATCH\n$CONSOLE:ONLY\ntry = 3\n_TRY\nERROR 100\n_CATCH\nPRINT ERR; try\n\
+                   END _TRY\nSYSTEM\n";
+    let exe = build(d.path(), program, &[]);
+    assert_eq!(ran(d.path(), &exe), (" 100  3 \n".into(), String::new(), Some(0)));
+}
+
+/// "An event's SUB is on its own": a timer's SUB that uses a block of its own, then one whose error nobody takes.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_in_an_events_sub() {
+    ends(
+        "timer",
+        r#"DIM SHARED ticks AS LONG
+DIM start AS DOUBLE
+ON TIMER(0.1) Tick
+TIMER ON
+start = TIMER(0.001)
+TRY
+    DO
+        _LIMIT 100
+    LOOP UNTIL TIMER(0.001) - start > 20
+    PRINT "no tick"
+CATCH
+    PRINT "caught"; ERR
+END TRY
+SYSTEM
+SUB Tick
+    ticks = ticks + 1
+    IF ticks = 1 THEN
+        TRY
+            ERROR 99
+        CATCH
+            PRINT "in the SUB"; ERR
+        END TRY
+        EXIT SUB
+    END IF
+    ERROR 100
+END SUB
+"#,
+        "in the SUB 99 \n",
+        27,
+        "Unprintable error",
+    );
+}
+
+/// "Where checking is off": every statement of the part unchecked, and an unchecked SUB below a checked call; then
+/// unchecked ways out of a part after an error, and an error from before a block.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn below_checking_off() {
+    prints(
+        "checking",
+        r#"$CHECKING:OFF
+TRY
+    OPEN "nofile.txt" FOR INPUT AS #1
+CATCH
+    PRINT "caught"; ERR
+END TRY
+$CHECKING:ON
+TRY
+    Unchecked
+    PRINT "not here"
+CATCH
+    PRINT "caught"; ERR
+END TRY
+SYSTEM
+$CHECKING:OFF
+SUB Unchecked
+    ERROR 100
+END SUB
+"#,
+        "caught 53 \ncaught 100 \n",
+    );
+    prints(
+        "checking-edges",
+        r#"DIM i AS LONG
+ON ERROR GOTO handler
+$CHECKING:OFF
+FOR i = 1 TO 2
+    TRY
+        ERROR 100
+        EXIT FOR
+    CATCH
+        PRINT "caught"; ERR
+    END TRY
+NEXT
+Quits
+ERROR 102
+$CHECKING:ON
+TRY
+    PRINT "in the block"
+CATCH
+    PRINT "not here"
+END TRY
+SYSTEM
+handler:
+PRINT "handler"; ERR
+RESUME NEXT
+$CHECKING:OFF
+SUB Quits
+    TRY
+        ERROR 101
+        EXIT SUB
+    CATCH
+        PRINT "caught"; ERR
+    END TRY
+END SUB
+"#,
+        "caught 100 \ncaught 100 \ncaught 101 \nhandler 102 \nin the block\n",
+    );
+}
+
+/// `language/error-handling`: "ERROR with a message", and "Long and failing messages".
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_with_a_message() {
+    prints(
+        "message",
+        r#"TRY
+    ERROR 100, "The save file is from a newer version"
+CATCH
+    PRINT ERR; _ERRORMESSAGE$
+    PRINT _ERRORMESSAGE$(53)
+END TRY
+TRY
+    OPEN "nofile.txt" FOR INPUT AS #1
+CATCH
+    PRINT _ERRORMESSAGE$
+END TRY
+TRY
+    ERROR 100, STRING$(2000, "x")
+CATCH
+    PRINT LEN(_ERRORMESSAGE$)
+END TRY
+TRY
+    ERROR 100, ReadAll("nofile.txt")
+CATCH
+    PRINT ERR; _ERRORMESSAGE$
+END TRY
+ON ERROR GOTO handler
+ERROR 7, "in a handler"
+SYSTEM
+handler:
+PRINT ERR; _ERRORMESSAGE$
+RESUME NEXT
+FUNCTION ReadAll (f AS STRING) RETURNS STRING
+    OPEN f FOR INPUT AS #1
+    RETURN "read"
+END FUNCTION
+"#,
+        " 100 The save file is from a newer version\nFile not found\nFile not found\n 1024 \n 53 File not found\n \
+         7 in a handler\n",
+    );
+    ends("report", "ERROR 100, \"No level file\"\n", "", 3, "No level file");
+}
+
+/// "ERROR with a message": in the edition `next` a number above 255 is error 5, as for `ERROR n` alone. `CATCH`
+/// does not take a 5.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_number_out_of_range() {
+    let d = scratch("range");
+    let program = r#"$CONSOLE:ONLY
+ON ERROR GOTO handler
+ERROR 255, "the last"
+ERROR 300
+ERROR 300, "three hundred"
+ERROR 1000, "a thousand"
+TRY
+    ERROR 300, "in a block"
+    PRINT "resumed"
+CATCH
+    PRINT "not here"
+END TRY
+SYSTEM
+handler:
+PRINT ERR; _ERRORMESSAGE$
+RESUME NEXT
+"#;
+    let exe = build(d.path(), program, &["--edition", "next"]);
+    let (out, err, code) = ran(d.path(), &exe);
+    let expected = " 255 the last\n 5 Illegal function call\n 5 three hundred\n 5 a thousand\n 5 in a block\nresumed\n";
+    assert_eq!((out.as_str(), err.as_str(), code), (expected, "", Some(0)));
+}
+
+/// A program that catches an error two calls deep, then reports one that a procedure of its own raises.
+const DEEP: &str = "$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\nTRY\nOuter\nPRINT \"not here\"\nCATCH\n\
+                    PRINT \"caught\"; ERR\nEND TRY\nLater\nSYSTEM\n\
+                    SUB Outer\nInner\nPRINT \"not here\"\nEND SUB\n\
+                    SUB Inner\nERROR 100\nPRINT \"not here\"\nEND SUB\n\
+                    SUB Later\nERROR 5\nEND SUB\n";
+
+/// The report of [`DEEP`]'s second error in a build with the call trace: it does not name `Outer` and `Inner`.
+const DEEP_TRACE: &str = "\nRuntime error: Line: 20 (in main module)\nIllegal function call\nCall stack:\n  \
+                          SUB Later (p.bas:20)\n  Main module (p.bas:9)\n";
+
+/// The other builds: a call trace, coverage, a value trace and debug information (which has the call trace too).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_other_builds() {
+    let plain = "\nRuntime error: Line: 20 (in main module)\nIllegal function call\n";
+    for (option, report) in [
+        ("--call-trace", DEEP_TRACE),
+        ("--coverage", plain),
+        ("--trace-values", plain),
+        ("--debug", DEEP_TRACE),
+    ] {
+        let d = scratch("builds");
+        let exe = build(d.path(), DEEP, &[option]);
+        let o = run(
+            unattended(&exe)
+                .current_dir(d.path())
+                .env("QB64PE_NOPROMPT", "y")
+                .env("QB64RUST_COVERAGE", d.path().join("c.txt"))
+                .env("QB64RUST_TRACE", d.path().join("t.txt")),
+            None,
+            PROGRAM_LIMIT,
+            "program",
+        );
+        assert_eq!(
+            (text(&o.stdout).as_str(), text(&o.stderr).as_str(), o.status.code()),
+            ("caught 100 \n", report, Some(1)),
+            "{option}"
+        );
+    }
+}
+
+/// The same program built for the wasm target, with the call trace, and run by Node. Without the Emscripten SDK the
+/// test says so and passes.
+#[test]
+#[ignore = "builds with the Emscripten SDK (QB64RUST_EMSDK_ROOT) and the C++ toolchain"]
+fn the_wasm_target() {
+    let sdk = match qb64rust_driver::toolchain::find_emsdk(None) {
+        Ok(sdk) => sdk,
+        Err(why) => {
+            eprintln!("skipped: no Emscripten SDK ({why})");
+            return;
+        }
+    };
+    let d = scratch("wasm");
+    std::fs::write(d.path().join("p.bas"), DEEP).unwrap();
+    let o = compiler(
+        d.path(),
+        &["-q", "-x", "--target", "wasm", "--call-trace", "p.bas", "-o", "p.js"],
+    );
+    assert!(o.status.success(), "{}", text(&o.stdout));
+    let mut node = Command::new(&sdk.node);
+    node.current_dir(d.path())
+        .arg(d.path().join("p.js"))
+        .env("QB64PE_NOPROMPT", "continue");
+    let o = run(&mut node, None, PROGRAM_LIMIT, "node");
+    assert_eq!(
+        (text(&o.stdout).as_str(), text(&o.stderr).as_str()),
+        ("caught 100 \n", DEEP_TRACE)
+    );
+}
+
+/// "The TRY block", "In a module": in a module's SUB, and in the module's own top level.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn in_a_module() {
+    let d = scratch("module");
+    std::fs::write(
+        d.path().join("files.bas"),
+        "$EXTENSIONS:QB64RUST\nMODULE Files\nEXPORT Check, Need\nDIM SHARED started AS LONG\nTRY\nERROR 60\nCATCH\n\
+         started = ERR\nEND TRY\nSUB Check (f AS STRING)\nTRY\nNeed(f)\nPRINT \"there\"\nCATCH\n\
+         PRINT \"missing\"; ERR; started\nEND TRY\nEND SUB\nSUB Need (f AS STRING)\nOPEN f FOR INPUT AS #1\nEND SUB\n",
+    )
+    .unwrap();
+    let program = "$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\nIMPORT Files\nFiles.Check(\"nofile.txt\")\nTRY\n\
+                   Files.Need(\"nofile.txt\")\nCATCH\nPRINT \"in the main file\"; ERR\nEND TRY\nSYSTEM\n";
+    let exe = build(d.path(), program, &[]);
+    assert_eq!(
+        ran(d.path(), &exe),
+        ("missing 53  60 \nin the main file 53 \n".into(), String::new(), Some(0))
+    );
+}

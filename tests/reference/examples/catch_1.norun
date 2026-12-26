@@ -1,0 +1,1 @@
+QB64pe rejects a file with a `$EXTENSIONS` line (DIVERGENCES-QB64PE.md D-085), so this example has no recording; it is built, not run. What it shows is run in crates\driver\tests\it\tries.rs, `an_error_with_a_message` and `an_error_in_the_catch_part`.

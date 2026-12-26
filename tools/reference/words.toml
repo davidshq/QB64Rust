@@ -271,6 +271,9 @@ MAP = 6
 "REF TYPE" = 6
 NEW = 6
 NOTHING = 6
+# 11: run-time errors (OpenSpec change try-catch)
+TRY = 11
+CATCH = 11
 # 18: memory
 _MEMCOPY = 18
 # 19: libraries
@@ -521,6 +524,9 @@ BYREF = "keyword"
 "REF TYPE" = "keyword"
 NEW = "keyword"
 NOTHING = "keyword"
+# The extension TRYCATCH (OpenSpec change try-catch).
+TRY = "keyword"
+CATCH = "keyword"
 # Option words of one statement (PUT's _CLIP, SHELL's _DONTWAIT and _HIDE), listed so the index and the hover find them.
 _CLIP = "keyword"
 _DONTWAIT = "keyword"

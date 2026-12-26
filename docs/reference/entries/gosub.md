@@ -57,6 +57,9 @@ END SUB
   procedure ([`SUB`](sub.md), [`FUNCTION`](function.md)). A project that keeps `GOSUB` turns the extension off
   (`returnvalue = false` under `[extensions]` of `qb64rust.toml`).
   <!-- src: tests\frontend\returnvalue_gosub_errors.bas; crates\driver\tests\it\editions.rs -->
+- In a [`TRY`](try.md) block (language extension `TRYCATCH`) `GOSUB`, `ON … GOSUB` and the `RETURN` of a `GOSUB` are
+  compile errors. Write a SUB and call it, or write the `RETURN` after `END TRY`.
+  <!-- src: tests\frontend\try_catch_places_errors.bas -->
 
 ## Differences
 

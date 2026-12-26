@@ -38,9 +38,18 @@ _LASTHANDLER` goes back to the handler kept last. `ON ERROR GOTO 0` forgets them
 A line number may stand where a label does: `ON ERROR GOTO 100`.
 <!-- src: language/error-handling "Line numbers in error handling" -->
 
-A module (language extension `MODULES`) does not hold `ON ERROR` or `RESUME` yet: each is a compile error
-there ([`MODULE`](module.md)).
-<!-- src: language/modules "What a module file does not hold yet" -->
+An assignment that fails stores the value computed with 0 or the empty string for the part that failed, so `x` is 0
+after `x = ASC("")`. In a file with the language extension `TRYCATCH` on, as in the edition `next`, it stores nothing,
+and `x` keeps its value.
+<!-- src: verification\v105_a1_failing_stores; verification\v105_a2_failing_stores_off -->
+
+A [`TRY`](try.md) block takes an error of a file or a device before the handler gets it. The handler gets the errors that
+no block takes.
+<!-- src: crates\driver\tests\it\tries.rs -->
+
+A module (language extension `MODULES`) does not hold `ON ERROR` or `RESUME`: each is a compile error
+there ([`MODULE`](module.md)). It may hold a `TRY` block.
+<!-- src: language/modules "What a module file does not hold yet"; crates\driver\tests\it\tries.rs -->
 
 ## Errors
 
@@ -102,4 +111,5 @@ Press any key to continue
 
 ## See also
 
-[`RESUME`](resume.md), [`ERR`](err.md), [`ERL`](erl.md), [`ERROR`](error.md), [`_ERRORLINE`](_errorline.md).
+[`TRY`](try.md), [`RESUME`](resume.md), [`ERR`](err.md), [`ERL`](erl.md), [`ERROR`](error.md),
+[`_ERRORLINE`](_errorline.md).

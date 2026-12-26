@@ -646,6 +646,8 @@ impl Checker<'_> {
                     line: track.line,
                     include_line: track.include_line,
                     checked,
+                    keeps: false,
+                    skip: 0,
                     kind,
                 };
                 let bound = |upper: bool, k: usize| Expr {
@@ -971,6 +973,14 @@ impl Checker<'_> {
             // block").
             _ if (name == "REF" || name == "_REF") && suffix.is_none() && stmt.call_keyword().is_none() => {
                 Err(self.ref_word_off(name_tok, &name))
+            }
+            // `TRY` alone on a line in a file where it is no word (spec `language/try-blocks`, "The words where
+            // TRYCATCH is off").
+            _ if suffix.is_none()
+                && stmt.call_keyword().is_none()
+                && ["TRY", "CATCH"].contains(&name.strip_prefix('_').unwrap_or(&name)) =>
+            {
+                Err(self.try_word_off(name_tok, &name))
             }
             // An OpenGL routine in a program without `SUB _GL`, or a `_GL…` name that is none (design D3 of
             // `m4-sub-gl`): the old compiler's "Syntax error".

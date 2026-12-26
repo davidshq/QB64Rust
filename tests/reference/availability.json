@@ -1297,6 +1297,12 @@
   "unsupported": [],
   "rejected": []
  },
+ "catch": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
+ },
  "cdbl": {
   "programs": 1,
   "ok": 1,
@@ -2425,6 +2431,12 @@
   "rejected": [
    "`TRON` is not implemented in QB64pe"
   ]
+ },
+ "try": {
+  "programs": 1,
+  "ok": 1,
+  "unsupported": [],
+  "rejected": []
  },
  "type": {
   "programs": 1,

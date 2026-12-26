@@ -304,7 +304,12 @@ impl Emitter<'_> {
             // A list in a shared record: a FUNCTION in the value may let the record go.
             let to = self.keeping(place.in_record(), |e| e.coll_ptr(place));
             let from = self.coll_value(value);
-            out.push(format!("qbr_{}_copy({to},{from});", word(value.ty)));
+            let copy = word(value.ty);
+            out.push(if self.guard {
+                format!("{{auto asg_to={to};auto asg_from={from};if (!is_error_pending()) qbr_{copy}_copy(asg_to,asg_from);}}")
+            } else {
+                format!("qbr_{copy}_copy({to},{from});")
+            });
             // A value-trace build records the count the copy gave (design D14).
             out.extend(self.trace_count(place, &to));
         }

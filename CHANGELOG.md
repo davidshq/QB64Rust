@@ -6,6 +6,16 @@ are released together under one version number.
 
 ## Unreleased
 
+- **`TRY … CATCH … END TRY` takes run-time errors**, behind the new extension `TRYCATCH`, which the edition `next` turns
+  on. The lines after `CATCH` run when a file is missing, a disk is full or the program raised an error of its own, also
+  in a SUB that the block called. A bad subscript or a division by zero is a mistake in the program and still stops it.
+  The block works in a SUB, a FUNCTION and a module, where `ON ERROR` could not take their errors.
+- **`ERROR 100, "No level file"`** gives an error a message of its own, with `TRYCATCH` on. `_ERRORMESSAGE$` gives it, and
+  so does the program's report when nothing takes the error.
+- **Breaking in the edition `next`: `TRY` and `CATCH` are reserved words.** A program that uses one as a name sets
+  `trycatch = "underscore"` under `[extensions]` in `qb64rust.toml`; the words are then `_TRY` and `_CATCH`.
+- **Breaking in the edition `next`: a statement that fails stores nothing.** After `x = ASC("")` under a handler with
+  `RESUME NEXT`, `x` keeps its value, where it became 0. `trycatch = false` under `[extensions]` keeps the old way.
 - **A new warning, `gosub-no-return`**, names a `GOSUB` routine that can leave its SUB or FUNCTION without
   `RETURN`, by `EXIT SUB`, by `END SUB` or by a `GOTO` that leads to one. The caller's next `RETURN` can then stop
   the program with "RETURN without GOSUB". Programs from QuickBASIC 4.5 and PDS 7.1, where this worked, have it.

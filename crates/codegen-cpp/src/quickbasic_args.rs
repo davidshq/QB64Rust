@@ -11,6 +11,7 @@
 
 use crate::Emitter;
 use qb64rust_base::fixes::Fix;
+use qb64rust_ir::Expr;
 
 /// The libqb calls the fix replaces: libqb's name, the checker's name and the checker.
 const CHECKERS: &[(&str, &str, &str)] = &[
@@ -71,5 +72,14 @@ impl Emitter<'_> {
             self.func_decls.push(decl.to_string());
         }
         checker
+    }
+
+    /// The number that `ERROR v` raises, with a message or without: through the fix's checker when it is on.
+    pub(crate) fn error_number(&mut self, v: &Expr) -> String {
+        let n = self.value(v);
+        match self.quickbasic_call("error") {
+            "error" => n,
+            checker => format!("{checker}({n})"),
+        }
     }
 }

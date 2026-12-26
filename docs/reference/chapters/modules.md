@@ -129,8 +129,9 @@ These are errors that say "modules do not support … yet":
 - at the top level: a label, a line number, `GOTO`, `GOSUB`, `RETURN`, `ON … GOTO`, `ON … GOSUB`, `END`, `SYSTEM`
   and `STOP`. Inside a module's procedures, labels and jumps work as anywhere;
   <!-- src: language/modules "What a module file does not hold yet"; verification\v84_d5_label_in_procedure -->
-- anywhere: `ON ERROR`, `RESUME`, `DATA`, `READ`, `RESTORE`, `COMMON` and `CHAIN`;
-  <!-- src: language/modules "What a module file does not hold yet" -->
+- anywhere: `ON ERROR`, `RESUME`, `DATA`, `READ`, `RESTORE`, `COMMON` and `CHAIN`. A module takes errors with a
+  [`TRY`](../entries/try.md) block, which it may hold;
+  <!-- src: language/modules "What a module file does not hold yet"; crates\driver\tests\it\tries.rs -->
 - the metacommands that set something for the whole program: `$CONSOLE`, `$SCREENHIDE`, `$SCREENSHOW`, `$RESIZE`,
   `$EXEICON`, `$VERSIONINFO`, `$COLOR`, `$CHECKING`, `$EMBED`, `$ASSERTS`, `$DEBUG`, `$UNSTABLE`,
   `$ERRORLOCATION` and `$USELIBRARY`. The main file sets these.

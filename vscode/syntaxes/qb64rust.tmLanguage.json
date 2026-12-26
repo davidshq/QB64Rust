@@ -215,6 +215,18 @@
           }
         },
         {
+          "comment": "TRY, CATCH and END TRY of the language extension TRYCATCH, with or without the underscore. Each is a whole statement, so a variable named try is not a keyword (OpenSpec change try-catch).",
+          "match": "(?i)(?:^|(?<=:))\\s*(?:(END)\\s+)?(_?(?:TRY|CATCH))(?=\\s*(?:$|[:'\\r\\n]))",
+          "captures": {
+            "1": {
+              "name": "keyword.control.qb64rust"
+            },
+            "2": {
+              "name": "keyword.control.qb64rust"
+            }
+          }
+        },
+        {
           "comment": "MODULE and EXPORT of the language extension MODULES, with or without the underscore, at the start of a statement only (OpenSpec change modules).",
           "match": "(?i)(?:^|(?<=:))\\s*(_?(?:MODULE|EXPORT))(?![\\w.$%&!#~`])",
           "captures": {

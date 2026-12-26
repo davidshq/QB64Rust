@@ -36,6 +36,7 @@ edition = "next"
 | [Strings](unicode-strings.md) | code page 437 | UTF-8 |
 | Declared variables | no | yes |
 | A label that nothing uses | a [warning](lints.md) | an error |
+| An assignment that fails | stores 0 or `""` for the part that failed | stores nothing |
 | The older forms [below](#forms-that-next-leaves-out) | yes | errors |
 | The forms [only `next` allows](#forms-only-next-allows) | errors | yes |
 <!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out"; compiler/editions "Forms only the next edition allows" -->
@@ -177,6 +178,14 @@ words. A `REF TYPE` block defines a record that is shared and not copied ([REF T
 `reftypes = "underscore"` in its `[extensions]` table, which spells the words with an underscore, or turns the extension off
 (`reftypes = false`).
 <!-- src: compiler/extensions "Named features and groups"; compiler/extensions "The plain spelling and the underscore spelling"; tests\frontend\reftypes_underscore_check.bas -->
+
+The extension `TRYCATCH` joined `next` after release 0.10.0, through the group `QB64RUST`, and it breaks programs in two
+ways. `TRY` and `CATCH` can no longer name a variable or a procedure. And a statement that fails stores nothing: after
+`x = ASC("")` under `ON ERROR` with `RESUME NEXT`, `x` keeps its value, where it was 0 before
+([Handling errors](error-handling.md#what-a-failing-statement-leaves-behind)). A project that uses one of the words as a
+name sets `trycatch = "underscore"` in its `[extensions]` table, and one that needs the old stores turns the extension
+off (`trycatch = false`).
+<!-- src: compiler/extensions "The plain spelling and the underscore spelling"; crates\driver\tests\it\tries.rs; verification\v105_a1_failing_stores; verification\v105_a2_failing_stores_off -->
 
 The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors after release 0.8.0, and a program that
 has one no longer compiles until it is written the other way.

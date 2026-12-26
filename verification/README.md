@@ -1120,6 +1120,12 @@ block, which ends the program.
 - `v104*`: a variable larger than all the room left in conventional memory (2026-12-23). `a1`, `a2`: a SUB that calls
   itself with a local `STRING * 3500` and with a `TYPE` of 3,500 bytes. `a3`: one `STRING * 70000`. QB64pe's programs
   crash in all three (D-126)
+- `v105*`: `TRY` blocks and what a failing statement leaves behind (2026-12-25; `$EXTENSIONS:TRYCATCH`, which QB64pe
+  rejects, so each is judged by its `diverged\` output). `a1`: assignments of every kind of value to every kind of
+  target, which keep the old value, under a handler and in a `TRY` part. `a2`: the same under the handler with `TRYCATCH`
+  off, which stores the empty value. `b1`: built-in statements and library calls with a part that fails, which do nothing.
+  `c1`: procedures left in the middle by an error two calls deep, while they hold values of every kind, round after round;
+  the number of rounds may be given on the command line. `d1`: `ERROR n, message$`
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

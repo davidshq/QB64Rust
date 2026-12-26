@@ -607,6 +607,18 @@
    "area": "Control flow"
   },
   {
+   "word": "CATCH",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "catch",
+   "batch": 11,
+   "area": "Errors"
+  },
+  {
    "word": "CDBL",
    "kinds": [
     "function"
@@ -3165,6 +3177,18 @@
     "builtins"
    ],
    "page": "tron",
+   "batch": 11,
+   "area": "Errors"
+  },
+  {
+   "word": "TRY",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "try",
    "batch": 11,
    "area": "Errors"
   },
@@ -7030,6 +7054,7 @@
  "one_source": [
   "ABSOLUTE",
   "BYREF",
+  "CATCH",
   "COM",
   "DECLARE LIBRARY",
   "DEF SEG",
@@ -7046,6 +7071,7 @@
   "PEN",
   "PRINT USING",
   "REF TYPE",
+  "TRY",
   "UEVENT",
   "VIEW PRINT",
   "_ARRAYCOPY",

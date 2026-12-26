@@ -101,7 +101,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
     // The extensions' words, in the document's spelling, where it has the feature on (spec `editor/language-server`,
     // "Enums in completion" and "Modules in completion").
     use qb64rust_base::extensions::{Feature, Spelling};
-    let words: [(Feature, &[(&str, CompletionItemKind)]); 4] = [
+    let words: [(Feature, &[(&str, CompletionItemKind)]); 5] = [
         (
             Feature::Enum,
             &[
@@ -133,6 +133,13 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
                 ("REF TYPE", CompletionItemKind::KEYWORD),
                 ("NEW", CompletionItemKind::KEYWORD),
                 ("NOTHING", CompletionItemKind::KEYWORD),
+            ],
+        ),
+        (
+            Feature::TryCatch,
+            &[
+                ("TRY", CompletionItemKind::KEYWORD),
+                ("CATCH", CompletionItemKind::KEYWORD),
             ],
         ),
     ];

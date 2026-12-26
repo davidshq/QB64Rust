@@ -238,8 +238,8 @@ the chapters until the compiler does what was ruled.
 | | Behavior today | Advice |
 |---|---|---|
 | Q23 | `SELECT CASE` rounds a fraction to the selector's type. With an `INTEGER` of 2, `CASE 1.6` matches and `CASE IS > 1.6` does not | Ruled (user, 2026-12-18): compare as `=` and `>` do elsewhere |
-| Q33 | `a(9) = p`, a whole record, where `a` ends at 3: error 9 is raised, and `a(0)` is overwritten | Ruled (user, 2026-12-18): store nothing, as for every other type |
-| Q36 | A statement that raises an error still stores. After `x = ASC("")`, `x` is 0, and its old value is gone | Ruled (user, 2026-12-18): abandon the statement where the error is raised, so `x` keeps its value. Design it and measure its cost first |
+| Q33 | `a(9) = p`, a whole record, where `a` ends at 3: error 9 is raised, and `a(0)` is overwritten | Built for an assignment, in a file with `TRYCATCH` on (OpenSpec change `try-catch`). Ruled (user, 2026-12-18): store nothing, as for every other type |
+| Q36 | A statement that raises an error still stores. After `x = ASC("")`, `x` is 0, and its old value is gone | Built, in a file with `TRYCATCH` on (OpenSpec change `try-catch`, design D6 with the cost). Ruled (user, 2026-12-18): abandon the statement where the error is raised, so `x` keeps its value. Design it and measure its cost first |
 | Q25 | A `FOR` rounds its step to an integer counter's type. `STEP 1.6` counts by 2, and `STEP .5` never ends. The limit is rounded too: `FOR i = 1 TO 7 / 2` runs to 4 | Ruled (user, 2026-12-18): with an integer counter, a step that is or could be a fraction is a compile error, whose message names `\`. The limit is not rounded, so that loop stops at 3. A step of 0 raises error 5 |
 | Q32 | An `_UNSIGNED LONG` array may be passed for a `LONG` array, and 4000000000 is then read as -294967296 | Ruled (user, 2026-12-18): a compile error, since the types differ |
 | Q17 | A fraction stored in an `INTEGER` is made a `SINGLE` first. 2.5000001 gives 2 there and 3 in a `LONG` | Round the value itself, once |
@@ -276,7 +276,7 @@ the chapters until the compiler does what was ruled.
 | Q31 | The `TYPE` of a parameter stands above the procedure. Everywhere else it may stand below | Built. Ruled (user, 2026-12-18): allow it below |
 | Q38 | `ON TIMER(1) Tick 3` passes an argument without parentheses, the one call that does | Built. Ruled (user, 2026-12-18): `ON TIMER(1) Tick(3)` only, as every call. It compiles today too |
 
-**What a few of these cost.** Q36 and Q37 change how every statement that may raise an error is compiled, so their
+**What a few of these cost.** Q37 changes how the header of every block is compiled, so its
 effect on speed and on the size of the C++ is to be measured first. Q35 needs a check only for resizable arrays.
 The others are small changes in `crates\sema` and the code generator.
 

@@ -10,8 +10,8 @@ use lsp_types::{FormattingOptions, Position, Range, TextEdit};
 use qb64rust_base::extensions::Extensions;
 use qb64rust_base::{Platform, SourceMap};
 use qb64rust_syntax::ast::{
-    DeclareLibraryBlock, DefFnBlock, DoBlock, EnumBlock, ForBlock, IfBlock, MetaStmt, ProcDef, SelectBlock, TypeBlock,
-    WhileBlock,
+    DeclareLibraryBlock, DefFnBlock, DoBlock, EnumBlock, ForBlock, IfBlock, MetaStmt, ProcDef, SelectBlock, TryBlock,
+    TypeBlock, WhileBlock,
 };
 use qb64rust_syntax::pp::{Directive, directive};
 use qb64rust_syntax::tree::Node;
@@ -47,7 +47,8 @@ pub(crate) fn snippets() -> Value {
     list.into()
 }
 
-/// How the block `node` is closed, in capitals; `None` for a node that is not a block.
+/// How the block `node` is closed, in capitals; `None` for a node that is not a block. A `TRY` block without a
+/// `CATCH` gets that line too, since it needs one.
 fn closing_words(map: &SourceMap, node: Node) -> Option<&'static str> {
     if let Some(p) = ProcDef::cast(node) {
         let first = first_token(p.node())?;
@@ -57,6 +58,15 @@ fn closing_words(map: &SourceMap, node: Node) -> Option<&'static str> {
     if let Some(m) = MetaStmt::cast(node) {
         let text = map.text(m.token()?.span);
         return matches!(directive(text), Directive::If(_)).then_some("$END IF");
+    }
+    if let Some(b) = TryBlock::cast(node) {
+        let under = map.text(first_token(node)?.span).starts_with(b"_");
+        return Some(match (b.catch_part().is_some(), under) {
+            (true, false) => "END TRY",
+            (true, true) => "END _TRY",
+            (false, false) => "CATCH\nEND TRY",
+            (false, true) => "_CATCH\nEND _TRY",
+        });
     }
     let is = |cast: bool, words| cast.then_some(words);
     is(IfBlock::cast(node).is_some(), "END IF")
@@ -182,7 +192,11 @@ fn closing_line(
         &opener[..opener.len() - opener.trim_start_matches([' ', '\t']).len()]
     };
     let newline = if opener.ends_with("\r\n") { "\r\n" } else { "\n" };
-    let closing = format!("{indent}{}", in_case_of(&opened, words));
+    let closing = in_case_of(&opened, words)
+        .split('\n')
+        .map(|l| format!("{indent}{l}"))
+        .collect::<Vec<_>>()
+        .join(newline);
     let (position, new_text) = if cursor_line.ends_with('\n') {
         (Position::new(line + 1, 0), format!("{closing}{newline}"))
     } else {
@@ -269,6 +283,28 @@ mod tests {
                 "{opener}"
             );
         }
+    }
+
+    /// A `TRY` block needs a `CATCH`, so it gets both lines; the file's own spelling and letter case are kept.
+    #[test]
+    fn a_try_block_gets_its_catch_and_its_end() {
+        for (line, opener, closing) in [
+            ("TRYCATCH", "TRY", "CATCH\nEND TRY"),
+            ("TRYCATCH", "Try", "Catch\nEnd Try"),
+            ("_TRYCATCH", "_try", "_catch\nend _try"),
+        ] {
+            let after = entered(&format!("$EXTENSIONS:{line}\n{opener}\n|\nPRINT 1\n"));
+            assert_eq!(
+                after.as_deref(),
+                Some(&*format!("$EXTENSIONS:{line}\n{opener}\n    \n{closing}\nPRINT 1\n"))
+            );
+        }
+        let after = entered("$EXTENSIONS:TRYCATCH\n  TRY\n|\n");
+        assert_eq!(
+            after.as_deref(),
+            Some("$EXTENSIONS:TRYCATCH\n  TRY\n      \n  CATCH\n  END TRY\n")
+        );
+        assert_eq!(entered("$EXTENSIONS:TRYCATCH\nTRY\n|\nCATCH\nPRINT 1\nEND TRY\n"), None);
     }
 
     #[test]

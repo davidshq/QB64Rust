@@ -14,7 +14,8 @@ use crate::decl::{dim_count, lock_slot};
 use crate::names::c_type;
 use crate::place::fixed_at;
 use qb64rust_ir::{
-    ArrayRef, Conv, Expr, ExprKind, MemValue, Place, Program, Reference, Ty, VarId, numeric_types, numeric_value_types,
+    ArrayRef, Conv, Expr, ExprKind, Facts, MemValue, Place, Program, Reference, Ty, VarId, numeric_types,
+    numeric_value_types,
 };
 
 /// The reason in an `unreachable!` arm for a list or a map: `sema` refuses `_MEM`, `_OFFSET`, `_MEMGET` and
@@ -248,8 +249,12 @@ impl Emitter<'_> {
             Reference::Array(array) => (address, self.trace_whole_array(array, "_MEMGET")),
         };
         let records = Some(records).filter(|g| !g.is_empty());
+        let raises = offset.may_raise() || !target.indexes().is_empty();
         if !self.checking {
             out.push(match copy_width(&size) {
+                _ if self.abandons() && raises => format!(
+                    "{{auto from={off};auto to={address};if (!is_error_pending()) memmove(to,(uint8_t*)from,{size});}}"
+                ),
                 Some(t) => format!("*({t}*){address}=*({t}*)({off});"),
                 None => format!("memmove({address},(uint8_t*){off},{size});"),
             });
@@ -257,6 +262,9 @@ impl Emitter<'_> {
             return;
         }
         let copy = match copy_width(&size) {
+            _ if self.abandons() && raises => {
+                format!("{{auto to={address};if (!is_error_pending()) memmove(to,(void*)tmp_long,{size});}}")
+            }
             Some(t) => format!("*({t}*){address}=*({t}*)tmp_long;"),
             None => format!("memmove({address},(void*)tmp_long,{size});"),
         };
@@ -303,7 +311,20 @@ impl Emitter<'_> {
             }
         };
         // The copy to the address `to`, a C++ pointer expression.
+        let raises = self.abandons()
+            && (offset.may_raise()
+                || match value {
+                    MemValue::Typed { value, .. } | MemValue::Str(value) => value.may_raise(),
+                    MemValue::Bytes(of) => !of.indexes().is_empty(),
+                });
         let copy = |to: &str| match &source {
+            // The address and the value first, then the copy if neither raised an error (design D6 of `try-catch`).
+            Source::Typed { t, v } if raises => {
+                format!("{{auto to=({t}*)({to});{t} from={v};if (!is_error_pending()) *to=from;}}")
+            }
+            Source::Width { address, .. } | Source::Moved { address, .. } if raises => format!(
+                "{{auto to=(char*)({to});auto from={address};if (!is_error_pending()) memmove(to,from,{size});}}"
+            ),
             Source::Typed { t, v } => format!("*({t}*){to}={v};"),
             Source::Width { t, address } => format!("*({t}*){to}=*({t}*){address};"),
             Source::Moved { address, size } => format!("memmove({to},{address},{size});"),
@@ -338,7 +359,20 @@ impl Emitter<'_> {
         out: &mut Vec<String>,
     ) {
         let blk = self.checked_block(block);
-        let (off, count) = (self.value(offset), self.value(bytes));
+        // Each part of its own statement, then the call if none raised an error (design D6 of `try-catch`).
+        let raises = self.abandons()
+            && (offset.may_raise()
+                || bytes.may_raise()
+                || match value {
+                    MemValue::Typed { value, .. } | MemValue::Str(value) => value.may_raise(),
+                    MemValue::Bytes(of) => !of.indexes().is_empty(),
+                });
+        let (mut off, mut count) = (self.value(offset), self.value(bytes));
+        if raises {
+            out.push(format!("{{auto fill_at={off};auto fill_count={count};"));
+            (off, count) = ("fill_at".into(), "fill_count".into());
+        }
+        let guard = if raises { "if (!is_error_pending()) " } else { "" };
         // What follows `sub__memfill` in the entry's name, and the block argument before the offset.
         let (nochecks, blk) = if self.checking {
             ("", format!("(mem_block*){blk},"))
@@ -365,21 +399,36 @@ impl Emitter<'_> {
                         unreachable!("`_MEMFILL … AS` a {ty:?} (`validate`)")
                     }
                 };
-                out.push(format!("sub__memfill{nochecks}_{entry}({blk}{off},{count},{v});"));
+                let v = if raises {
+                    out.push(format!("auto fill_value={v};"));
+                    "fill_value".to_string()
+                } else {
+                    v
+                };
+                out.push(format!(
+                    "{guard}sub__memfill{nochecks}_{entry}({blk}{off},{count},{v});"
+                ));
             }
             MemValue::Bytes(of) => {
-                let (address, size) = (self.address(of), self.bytes_count(of));
+                let (mut address, size) = (self.address(of), self.bytes_count(of));
+                if raises {
+                    out.push(format!("auto fill_from={address};"));
+                    address = "fill_from".into();
+                }
                 out.push(format!(
-                    "sub__memfill{nochecks}({blk}{off},{count},(ptrszint){address},{size});"
+                    "{guard}sub__memfill{nochecks}({blk}{off},{count},(ptrszint){address},{size});"
                 ));
             }
             MemValue::Str(s) => {
                 let s = self.value(s);
                 out.push(format!("tmp_long=(ptrszint){s};"));
                 out.push(format!(
-                    "sub__memfill{nochecks}({blk}{off},{count},(ptrszint)((qbs*)tmp_long)->chr,((qbs*)tmp_long)->len);"
+                    "{guard}sub__memfill{nochecks}({blk}{off},{count},(ptrszint)((qbs*)tmp_long)->chr,((qbs*)tmp_long)->len);"
                 ));
             }
+        }
+        if raises {
+            out.push("}".into());
         }
     }
 

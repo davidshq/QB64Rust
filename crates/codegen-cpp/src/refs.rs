@@ -254,14 +254,21 @@ impl Emitter<'_> {
         let at = self.keeping(!quiet, |e| e.bytes_of(place));
         out.push(format!("{{char *fld_at={at};"));
         out.push("if (!is_error_pending()){".into());
+        let guard = self.guard;
         let v = value(self);
+        let v = if guard {
+            out.push(format!("auto kept={v};if (!is_error_pending()){{"));
+            "kept".to_string()
+        } else {
+            v
+        };
         let target = if let Ty::FixedStr(k) = ty {
             fixed_at("(uint8*)fld_at", k)
         } else {
             format!("*({}*)fld_at", c_type(ty))
         };
         out.push(put(ty, &target, &v));
-        out.push("}}".into());
+        out.push(if guard { "}}}" } else { "}}" }.into());
     }
 
     /// The helper, for a program that declares a shared record type.
@@ -484,6 +491,8 @@ mod tests {
                     own: false,
                     checked: true,
                     next: None,
+                    keeps: false,
+                    catch: None,
                 }],
             },
             ..Program::default()

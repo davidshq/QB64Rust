@@ -100,7 +100,7 @@ names its edition in `qb64rust.toml`; the reference's chapter [Editions](../refe
   <!-- src: compiler/editions "What the next edition turns on" -->
   <!-- test: crates\driver\tests\it\editions.rs -->
 - `notation.edition.2` The group `QB64RUST` holds the features `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`,
-  `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS` and `REFTYPES`.
+  `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS`, `REFTYPES` and `TRYCATCH`.
   <!-- src: compiler/extensions "Named features and groups" -->
   <!-- test: crates\driver\tests\it\extensions.rs -->
 - `notation.edition.3` With declared variables on, the program is checked as if its main file began with

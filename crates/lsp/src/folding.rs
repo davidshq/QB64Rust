@@ -6,7 +6,8 @@ use crate::walk::{first_token, is_expr, last_token, line};
 use lsp_types::{FoldingRange, FoldingRangeKind};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast::{
-    DeclareLibraryBlock, DefFnBlock, DoBlock, ForBlock, IfBlock, MetaStmt, ProcDef, SelectBlock, TypeBlock, WhileBlock,
+    DeclareLibraryBlock, DefFnBlock, DoBlock, ForBlock, IfBlock, MetaStmt, ProcDef, SelectBlock, TryBlock, TypeBlock,
+    WhileBlock,
 };
 use qb64rust_syntax::pp::{Directive, directive};
 use qb64rust_syntax::tree::Node;
@@ -48,11 +49,13 @@ fn closer(node: Node) -> Option<Option<Node>> {
         b.end().map(|e| e.node())
     } else if let Some(b) = SelectBlock::cast(node) {
         b.end().map(|e| e.node())
+    } else if let Some(b) = TryBlock::cast(node) {
+        b.end().map(|e| e.node())
     } else if let Some(b) = DeclareLibraryBlock::cast(node) {
         b.end().map(|e| e.node())
     } else if let Some(b) = DefFnBlock::cast(node) {
         b.end().map(|e| e.node())
-    } else if node.kind() == SyntaxKind::CaseClause {
+    } else if matches!(node.kind(), SyntaxKind::CaseClause | SyntaxKind::CatchPart) {
         None
     } else {
         return None;

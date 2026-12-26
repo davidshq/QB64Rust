@@ -186,6 +186,43 @@ const CHANGES_STATE: &[&str] = &[
     "_COLORCHOOSERDIALOG",
 ];
 
+/// Whether an expression is a call that does something beyond giving a value: a library's FUNCTION, or a built-in of
+/// [`CHANGES_STATE`]. In a file with `TRYCATCH` on it is not made while an error is pending (design D6 of
+/// `try-catch`). `RND` is left out: programs call it in their innermost loops, and a skipped number harms nothing.
+pub(crate) fn acts(p: &Program, e: &Expr) -> bool {
+    match &e.kind {
+        ExprKind::Call { builtin, .. } => named(*builtin, CHANGES_STATE) && !named(*builtin, &["RND"]),
+        ExprKind::CallProc { proc, .. } => p.proc(*proc).external.is_some(),
+        ExprKind::Int(_)
+        | ExprKind::Float(_)
+        | ExprKind::Str(_)
+        | ExprKind::Load(_)
+        | ExprKind::Bound { .. }
+        | ExprKind::Address { .. }
+        | ExprKind::Block { .. }
+        | ExprKind::Convert { .. }
+        | ExprKind::Binary { .. }
+        | ExprKind::Unary { .. }
+        | ExprKind::Concat(..)
+        | ExprKind::EnumLookup { .. }
+        | ExprKind::Text { .. }
+        | ExprKind::StrCompare { .. }
+        | ExprKind::Choice { .. }
+        | ExprKind::MemOf { .. }
+        | ExprKind::MemAt { .. }
+        | ExprKind::AddressOf(_)
+        | ExprKind::MemRead { .. }
+        | ExprKind::ArrayBytes(_)
+        | ExprKind::Allocated(_)
+        | ExprKind::CollOp { .. }
+        | ExprKind::ListLit { .. }
+        | ExprKind::Nothing
+        | ExprKind::New { .. }
+        | ExprKind::RefCompare { .. }
+        | ExprKind::Record(_) => false,
+    }
+}
+
 /// The built-in functions that never raise an error: their libqb entry calls no `error()` (read with a scan of
 /// each entry's body), or the emitter writes them inline with nothing that raises. Every other built-in counts as
 /// raising (design D2). The bit functions are not here: the fix `bit-number-check` makes their bit number raise.
@@ -557,6 +594,12 @@ fn arg_parts<'a>(cx: Ctx<'_>, args: &'a [Arg], parts: &mut Vec<Part<'a>>) {
 /// The group of an expression node: its parts in the order of the C++ text, empty when the node writes them in an
 /// order C++ fixes or has fewer than two (design D1).
 pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
+    let parts = expr_parts(cx, e);
+    if parts.len() < 2 { Vec::new() } else { parts }
+}
+
+/// [`expr_group`], a single part included.
+pub(crate) fn expr_parts<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
     let mut parts = Vec::new();
     match &e.kind {
         // One part or none.
@@ -632,7 +675,7 @@ pub(crate) fn expr_group<'a>(cx: Ctx<'_>, e: &'a Expr) -> Vec<Part<'a>> {
             parts.extend(args.iter().map(|a| expr_part(cx, a)));
         }
     }
-    if parts.len() < 2 { Vec::new() } else { parts }
+    parts
 }
 
 /// The parts of a built-in function's call, as `Emitter::call` writes its rule.
@@ -700,6 +743,76 @@ pub(crate) enum OpGroup<'a> {
 
 /// The group of a statement (design D1): its parts in the order of the C++ text of its one call.
 pub(crate) fn op_group<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
+    match op_parts(cx, op) {
+        OpGroup::Call(parts) if parts.len() < 2 => OpGroup::None,
+        group @ (OpGroup::None | OpGroup::Call(_) | OpGroup::PerCall) => group,
+    }
+}
+
+/// The parts of a statement that is one call which is not made while an error is pending, in a file with `TRYCATCH`
+/// on; `None` for a statement whose own writer looks (design D6 of `try-catch`). A procedure of the program returns at
+/// once by itself.
+pub(crate) fn acting_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> Option<Vec<Part<'a>>> {
+    let one_call = match op {
+        Op::Builtin { id, .. } => {
+            stmt_find(*id).is_some_and(|f| !matches!(f.rule, StmtRule::Close | StmtRule::AscAssign | StmtRule::Log(_)))
+        }
+        Op::Call { proc, .. } => cx.p.proc(*proc).external.is_some(),
+        Op::Lset { .. } | Op::OnEvent { .. } | Op::Key(KeyForm::Assign { .. }) => true,
+        Op::SelectConsole
+        | Op::Assign { .. }
+        | Op::CopyWhole { .. }
+        | Op::Allocate { .. }
+        | Op::Clear { .. }
+        | Op::Release { .. }
+        | Op::EraseParam { .. }
+        | Op::CopyArray { .. }
+        | Op::ArrayCopy { .. }
+        | Op::Print { .. }
+        | Op::PrintUsing { .. }
+        | Op::Field { .. }
+        | Op::MemGet { .. }
+        | Op::MemPut { .. }
+        | Op::CollOp { .. }
+        | Op::ListArray { .. }
+        | Op::MemFill { .. }
+        | Op::Write { .. }
+        | Op::Input { .. }
+        | Op::Read { .. }
+        | Op::Restore { .. }
+        | Op::End(_)
+        | Op::System(_)
+        | Op::Stop
+        | Op::CallAbsolute { .. }
+        | Op::Exit
+        | Op::SetHandler(_)
+        | Op::NewHandler(_)
+        | Op::LastHandler
+        | Op::Run(_)
+        | Op::PaletteUsing { .. }
+        | Op::Raise(_)
+        | Op::RaiseText(..)
+        | Op::Log { .. }
+        | Op::Resume(_)
+        | Op::Jump(_)
+        | Op::Branch { .. }
+        | Op::TryStart
+        | Op::TryState { .. }
+        | Op::TryEnd
+        | Op::Catch { .. }
+        | Op::AssignAll(_)
+        | Op::Gosub(_)
+        | Op::Return(_)
+        | Op::Key(_) => false,
+    };
+    match op_parts(cx, op) {
+        OpGroup::Call(parts) if one_call => Some(parts),
+        OpGroup::None | OpGroup::Call(_) | OpGroup::PerCall => None,
+    }
+}
+
+/// [`op_group`], a single part included.
+fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
     let mut parts = Vec::new();
     match op {
         Op::SelectConsole
@@ -713,7 +826,13 @@ pub(crate) fn op_group<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         | Op::Run(_)
         | Op::PaletteUsing { .. }
         | Op::Raise(_)
+        // The number, then the message, each a C++ statement.
+        | Op::RaiseText(..)
         | Op::Resume(_)
+        | Op::TryStart
+        | Op::TryState { .. }
+        | Op::TryEnd
+        | Op::Catch { .. }
         | Op::Jump(_)
         | Op::Branch { .. }
         | Op::Gosub(_)
@@ -808,11 +927,7 @@ pub(crate) fn op_group<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
             }
         }
     }
-    if parts.len() < 2 {
-        OpGroup::None
-    } else {
-        OpGroup::Call(parts)
-    }
+    OpGroup::Call(parts)
 }
 
 /// The parts of a built-in statement's call, by its rule.
@@ -896,14 +1011,20 @@ impl<'a> Emitter<'a> {
     /// Plans the holds of a group and writes each held part into its temporary, in the group's order. Gives the
     /// assignments (`seqN=…`); the writer then finds the temporaries through the maps. [`Self::release_holds`] after it.
     pub(crate) fn hold(&mut self, parts: &[Part<'_>]) -> Vec<String> {
-        if parts.len() < 2 {
+        self.hold_parts(parts, false)
+    }
+
+    /// [`Self::hold`]. `raising`: each part that may raise is held too, so that the writer can test for an error
+    /// between the parts and the call.
+    pub(crate) fn hold_parts(&mut self, parts: &[Part<'_>], raising: bool) -> Vec<String> {
+        if parts.len() < 2 && !raising {
             return Vec::new();
         }
         let cx = self.order_ctx();
         let classes: Vec<Class> = parts.iter().map(|part| part.class(cx)).collect();
         let mut out = Vec::new();
         for (k, (part, held)) in parts.iter().zip(held(&classes)).enumerate() {
-            if !held {
+            if !held && !(raising && classes[k].raises != Raises::No) {
                 continue;
             }
             match *part {

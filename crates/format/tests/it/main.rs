@@ -3,3 +3,4 @@
 
 mod collections;
 mod rules;
+mod tries;

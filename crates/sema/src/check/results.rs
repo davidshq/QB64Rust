@@ -88,9 +88,11 @@ impl Checker<'_> {
                 value,
             };
             self.push(node, kind);
+            let failing = self.sink().len();
             for (temp, r) in temps.into_iter().zip(results) {
                 self.store_from(node, Place::Var(r), temp, node.span())?;
             }
+            self.skip_from(failing);
         } else {
             // Each value into a hidden variable of its result's type, then the results from those, so that a
             // value that reads a result (`RETURN remainder, quotient`) reads it before any is set.
@@ -175,13 +177,25 @@ impl Checker<'_> {
                 value: call,
             },
         );
+        let failing = self.sink().len();
         for ((place, &h), target) in places.into_iter().zip(&held).zip(&targets) {
             self.store_from(node, place, h, target.node().span())?;
         }
+        self.skip_from(failing);
         for h in held {
             self.let_go(node, h)?;
         }
         Ok(())
+    }
+
+    /// Lets an error in the last of the first `failing` statements of the list leave out those after it, where
+    /// `TRYCATCH` is on: the stores of its results.
+    fn skip_from(&mut self, failing: usize) {
+        let list = self.sink();
+        let skip = list.len() - failing;
+        if let Some(s) = list[..failing].last_mut().filter(|s| s.keeps) {
+            s.skip = skip;
+        }
     }
 
     /// The statement that ends what the hidden variable `h` holds, once it is used, when it holds a reference to a

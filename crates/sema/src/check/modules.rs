@@ -980,7 +980,10 @@ impl Checker<'_> {
                 Some(format!("`{}` at the top level", show_bytes(&word)))
             }
             SyntaxKind::OnJumpStmt if top => Some("`ON … GOTO` and `ON … GOSUB` at the top level".into()),
-            SyntaxKind::OnErrorStmt => Some("`ON ERROR`".into()),
+            SyntaxKind::OnErrorStmt => {
+                let msg = "modules do not support `ON ERROR`: a `TRY` block takes the errors of the statements in it";
+                return first.map_or(Ok(()), |t| Err(self.error(t.span, msg)));
+            }
             SyntaxKind::ResumeStmt => Some("`RESUME`".into()),
             SyntaxKind::DataStmt | SyntaxKind::ReadStmt | SyntaxKind::RestoreStmt | SyntaxKind::CommonStmt => {
                 Some(format!("`{}`", show_bytes(&word)))

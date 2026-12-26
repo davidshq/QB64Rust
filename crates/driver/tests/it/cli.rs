@@ -2206,7 +2206,7 @@ fn extensions_list() {
     assert_eq!(o.status.code(), Some(0));
     let out = stdout(&o);
     let lines: Vec<&str> = out.lines().collect();
-    assert_eq!(lines.len(), 11, "{out}");
+    assert_eq!(lines.len(), 12, "{out}");
     assert!(lines[0].starts_with("ENUM ") && lines[0].contains("_ENUM"), "{out}");
     assert!(
         lines[1].starts_with("MODULES ") && lines[1].contains("_MODULES"),
@@ -2246,10 +2246,14 @@ fn extensions_list() {
         "{out}"
     );
     assert!(
-        lines[10].starts_with("QB64RUST ")
-            && lines[10].ends_with(
+        lines[10].starts_with("TRYCATCH ") && lines[10].contains("_TRYCATCH"),
+        "{out}"
+    );
+    assert!(
+        lines[11].starts_with("QB64RUST ")
+            && lines[11].ends_with(
                 "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, \
-                 REFTYPES"
+                 REFTYPES, TRYCATCH"
             ),
         "{out}"
     );

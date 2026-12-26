@@ -389,7 +389,12 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 self.expr(offset);
             }
             StmtKind::Log { msg, .. } => self.expr(msg),
-            StmtKind::Error(e) => self.expr(e),
+            StmtKind::Error(e, message) => {
+                self.expr(e);
+                if let Some(m) = message {
+                    self.expr(m);
+                }
+            }
             StmtKind::PaletteUsing { index, .. } => self.exprs(index),
             StmtKind::If { branches, else_, .. } => {
                 for b in branches {
@@ -478,6 +483,10 @@ impl<'p, 'd> Wasm<'p, 'd> {
                 if let Some(e) = else_ {
                     self.stmts(e);
                 }
+            }
+            StmtKind::Try { body, catch, .. } => {
+                self.stmts(body);
+                self.stmts(catch);
             }
             // No expression inside.
             StmtKind::ConsoleOnly

@@ -301,6 +301,20 @@ impl<'a> Parser<'a, '_> {
         self.extensions.is_on(qb64rust_base::extensions::Feature::RefTypes) && self.nth_is_word(n, &self.ref_word(word))
     }
 
+    /// The n-th token ahead is `word` (`TRY`, `CATCH` or `FINALLY`) in this file's spelling, with `TRYCATCH` on.
+    fn nth_is_try_word(&self, n: usize, word: &str) -> bool {
+        use qb64rust_base::extensions::{Feature, Spelling};
+        match self.extensions.spelling(Feature::TryCatch) {
+            Some(Spelling::Plain) => self.nth_is_word(n, word),
+            Some(Spelling::Underscore) => self.nth_is_word(n, &format!("_{word}")),
+            None => false,
+        }
+    }
+
+    fn at_try_word(&self, word: &str) -> bool {
+        self.nth_is_try_word(0, word)
+    }
+
     /// The current token is one of the three words of `MODULES` in this file's spelling.
     fn at_any_module_word(&self) -> bool {
         ["MODULE", "EXPORT", "IMPORT"].iter().any(|w| self.at_module_word(w))
@@ -414,6 +428,27 @@ impl<'a> Parser<'a, '_> {
                     format!(
                         "`{shown}` is a reserved word in this file, since the extension `REFTYPES` is on; to keep \
                          the name, write `$EXTENSIONS:_REFTYPES`"
+                    )
+                };
+                self.error(message);
+                return;
+            }
+        }
+        if let Some(spelling) = self.extensions.spelling(Feature::TryCatch) {
+            let under = spelling == Spelling::Underscore;
+            if reserved_part(text, &["TRY", "CATCH"], under).is_some() {
+                if whole && std::mem::take(&mut self.allow_feature_word) {
+                    return;
+                }
+                let message = if under {
+                    format!(
+                        "`{shown}` is a reserved word in this file, since `$EXTENSIONS:_TRYCATCH` turns `TRY` \
+                         blocks on"
+                    )
+                } else {
+                    format!(
+                        "`{shown}` is a reserved word in this file, since the extension `TRYCATCH` is on; to keep \
+                         the name, write `$EXTENSIONS:_TRYCATCH`"
                     )
                 };
                 self.error(message);
@@ -725,11 +760,13 @@ impl<'a> Parser<'a, '_> {
             return false;
         }
         let ref_type = self.nth_is_ref_word(0, "REF") && self.nth_is_word(1, "TYPE");
+        let try_block = self.at_try_word("TRY") && !self.at_assign_op(1);
         let opens_block = ["IF", "FOR", "DO", "WHILE", "SELECT", "TYPE", "DEF", "DECLARE"]
             .iter()
             .any(|w| self.at_word(w))
             || self.at_enum_word()
-            || ref_type;
+            || ref_type
+            || try_block;
         if opens_block && self.blocks.len() >= blocks::MAX_DEPTH {
             // Each open block is a few frames of recursion; this keeps a pathological file from overflowing the
             // stack.
@@ -767,6 +804,13 @@ impl<'a> Parser<'a, '_> {
         } else if self.at_word("TYPE") || ref_type {
             blocks::type_block(self);
             return true;
+        } else if try_block {
+            blocks::try_block(self);
+            return true;
+        } else if self.at_try_word("FINALLY") && self.ends_at(1) && self.inside(blocks::Block::Try) {
+            self.error("a `TRY` block has no `FINALLY`: write the statements after `END TRY`, where both parts go on");
+            self.rest_into_error_node();
+            return false;
         } else if self.at_word("DEF") {
             return blocks::def_stmt(self);
         } else if self.at_word("DECLARE") {

@@ -27,13 +27,14 @@ chapter says what an error does, how a program traps one, and how it runs a SUB 
   | 91 | Object variable not set | a field used through `NOTHING`, a FUNCTION that gives no record |
 
 - `error.num.2` `ERROR n` raises error `n`, rounded to a whole number. With `n` at 0 or less, or above 255, it raises
-  error 5.
-  <!-- src: language/error-handling "ERROR, ERR and ERL"; compiler/fixes "Named fixes" -->
-  <!-- test: verification\v82_s3_error_numbers; tests\corpus\slice\s11_on_error -->
-- `error.num.3` `ERR` is the number of the error that a handler is handling, and 0 when none is. `_ERRORMESSAGE$` is its
-  message.
+  error 5. `ERROR n, message$` also gives the error a message of its own, of which 1,024 bytes are kept, cut after a whole
+  character. An error in `message$` is raised in place of error `n`.
+  <!-- src: language/error-handling "ERROR, ERR and ERL"; compiler/fixes "Named fixes"; libqb\internal\c\libqb\src\qb64rust-error-message.cpp -->
+  <!-- test: verification\v82_s3_error_numbers; tests\corpus\slice\s11_on_error; verification\v105_d1_error_message; tests\libqb\whole\error_handle.h -->
+- `error.num.3` `ERR` is the number of the error that a handler or a `CATCH` part is handling, and 0 when none is.
+  `_ERRORMESSAGE$` is the message of the last error.
   <!-- src: language/error-handling "ERROR, ERR and ERL"; language/error-handling "An error's message" -->
-  <!-- test: tests\corpus\slice\s11_on_error; tests\corpus\slice\s136_errorline -->
+  <!-- test: tests\corpus\slice\s11_on_error; tests\corpus\slice\s136_errorline; crates\driver\tests\it\tries.rs -->
 - `error.num.4` `_ERRORLINE` is the line of the last error, `_INCLERRORLINE` and `_INCLERRORFILE$` are the line and the file
   when it was in an included file, and `ERL` is the last line number that the program passed before it. All keep their
   value after `RESUME`.
@@ -47,7 +48,7 @@ chapter says what an error does, how a program traps one, and how it runs a SUB 
 ```qb64
 ON ERROR GOTO trap
 x = 7
-x = ASC("")         ' error 5; x is now 0
+x = ASC("")         ' error 5; x is still 7
 PRINT "a"; ASC("")  ' prints a, and no line end
 END
 trap: RESUME NEXT
@@ -55,17 +56,16 @@ trap: RESUME NEXT
 
 ### Semantics
 
-- `error.stmt.1` (open: Q36) An error is handled when its statement ends, not at the place it was raised. The part that raised it
-  gives 0, or the empty string, and the rest of the expression is computed with that.
-  <!-- open: Q36 -->
-  <!-- src: compiler/pipeline "ABI-neutral IR" -->
-  <!-- test: tests\frontend\error_lowering; verification\v17_a_pending; verification\v69_l_two_errors -->
-- `error.stmt.2` (open: Q36) A store into a variable is made, with the value so computed. After `x = ASC("")`, `x` is 0. A `READ`
-  behaves as `assign.data.7` says.
-  <!-- open: Q36 -->
-  <!-- src: compiler/pipeline "ABI-neutral IR" -->
-  <!-- test: tests\frontend\error_lowering; verification\v81_b1_asc_resume_next -->
-- `error.stmt.3` A store into an element or an item that does not exist is not made (but see `array.part.8`). A procedure is
+- `error.stmt.1` An error abandons its statement: no part of the statement after the one that raised it stores, prints,
+  opens or calls anything. Only `RND` may still take its next number. The error is handled when the statement ends.
+  <!-- src: compiler/pipeline "ABI-neutral IR"; crates\codegen-cpp\src\order.rs -->
+  <!-- test: verification\v105_b1_acting_statements; verification\v69_l_two_errors -->
+- `error.stmt.2` An assignment whose value or place raises an error stores nothing. After `x = ASC("")`, `x` keeps its
+  value. All targets of an assignment with several keep theirs. What a called procedure changed through a `BYREF`
+  parameter or a shared variable before the error stays changed. A `READ` behaves as `assign.data.7` says.
+  <!-- src: compiler/pipeline "ABI-neutral IR"; crates\codegen-cpp\src\stmt.rs -->
+  <!-- test: verification\v105_a1_failing_stores; crates\driver\tests\it\tries.rs -->
+- `error.stmt.3` A store into an element or an item that does not exist is not made. A procedure is
   not run when an argument raised an error. `PRINT` writes the items before the one that raised the error, and nothing
   after it. An error inside a FUNCTION that the statement calls belongs to the FUNCTION's own statement.
   <!-- src: compiler/pipeline "ABI-neutral IR" -->
@@ -74,17 +74,87 @@ trap: RESUME NEXT
   <!-- src: compiler/pipeline "ABI-neutral IR" -->
   <!-- test: verification\v69_l_two_errors -->
 
-## 14.3 Handlers
+## 14.3 The TRY block
+
+### Syntax
+
+<!-- grammar: TryBlock -->
+```ebnf
+TryBlock       = "TRY" Separator Body "CATCH" Separator Body "END" "TRY" .
+```
+<!-- end grammar -->
+
+### Examples
+
+```qb64
+DIM title AS STRING
+TRY
+    OPEN "level.txt" FOR INPUT AS #1
+    LINE INPUT #1, title
+CATCH
+    PRINT "error"; ERR; _ERRORMESSAGE$
+END TRY
+CLOSE #1
+```
+
+### Semantics
+
+- `error.try.1` The statements after `TRY` run. When none raises an error that the block takes, the `CATCH` part does not
+  run. When one does, the rest of the `TRY` part does not run, and the `CATCH` part does. The program then goes on after
+  `END TRY`.
+  <!-- src: crates\codegen-cpp\src\tries.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs; tests\frontend\try_catch_cpp -->
+- `error.try.2` A block takes the errors numbered 50 to 90 and 92 to 255. Every other error behaves as if the block were not
+  there.
+  <!-- src: crates\codegen-cpp\src\try_rt.h -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.3` An error goes to the innermost `TRY` part being run, in the procedure that raised it or in one that called
+  it. Each procedure between them is left at once, as `EXIT SUB` leaves it, and the statement that made the call is
+  abandoned. When no `TRY` part is being run, the error goes to the handler (14.4).
+  <!-- src: crates\codegen-cpp\src\tries.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs; verification\v105_c1_leaving_procedures -->
+- `error.try.4` In a `CATCH` part `ERR` is the number of the error it took, also after a call of a procedure that took one of
+  its own. After a handler (14.4) took another error in the part and resumed, it is 0. When the part ends or is left, `ERR`
+  is what it was before the block.
+  <!-- src: crates\codegen-cpp\src\tries.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.5` A block takes no error of its own `CATCH` part. It goes to the next `TRY` part around the block, or to the
+  handler.
+  <!-- src: crates\codegen-cpp\src\tries.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.6` `RETURN`, `EXIT` and `GOTO` may leave either part, and the block then takes no error. A jump into a part from
+  outside it, also from the other part, is an error when compiling. So are `ON ERROR GOTO` and `RESUME` with a label in a
+  part. The `RETURN` here is the one that leaves a procedure.
+  <!-- src: crates\sema\src\check\flow.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs; tests\frontend\try_catch_jumps_errors -->
+- `error.try.7` When the header of a block inside a `TRY` part raises an error that a block takes, no statement of the
+  header's block runs.
+  <!-- src: crates\ir\src\lower.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.8` An error in the SUB of an event is not taken by the `TRY` part that the event interrupted.
+  <!-- src: crates\codegen-cpp\src\events.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.9` Below `$CHECKING:OFF` an error is taken at the next statement with checking on, or where the `TRY` part
+  ends or is left. An error still pending from before the block is handled where the block starts, and the block does not
+  take it.
+  <!-- src: crates\codegen-cpp\src\tries.rs -->
+  <!-- test: crates\driver\tests\it\tries.rs -->
+- `error.try.10` `SUB _GL` holds no `TRY` block.
+  <!-- src: crates\sema\src\check\blocks.rs -->
+  <!-- test: tests\frontend\try_catch_places_errors -->
+
+## 14.4 Handlers
 
 ### Syntax
 
 <!-- grammar: ErrorStatement -->
 ```ebnf
-ErrorStatement = "ON" "ERROR" "GOTO" [ "_NEWHANDLER" | "_LASTHANDLER" ] JumpTarget
+ErrorStatement = TryBlock
+               | "ON" "ERROR" "GOTO" [ "_NEWHANDLER" | "_LASTHANDLER" ] JumpTarget
                | "ON" EventWord [ Arguments ] EventAction
                | "ON" "KEY" Arguments EventAction
                | "RESUME" [ JumpTarget ]
-               | "ERROR" Expression .
+               | "ERROR" Expression [ "," Expression ] .
 ```
 <!-- end grammar -->
 
@@ -128,7 +198,7 @@ RESUME NEXT
   <!-- src: language/error-handling "Error handler" -->
   <!-- test: none -->
 
-## 14.4 RESUME
+## 14.5 RESUME
 
 ### Semantics
 
@@ -164,7 +234,7 @@ RESUME NEXT
   <!-- src: language/error-handling "Resume" -->
   <!-- test: tests\corpus\slice\s11_on_error -->
 
-## 14.5 Events
+## 14.6 Events
 
 ### Syntax
 
@@ -221,5 +291,6 @@ END SUB
 
 ### Remarks
 
-Against the edition `qb64pe`, `next` goes on after a block whose condition raised an error, refuses `RESUME` in a
-procedure, and has no events that run a label.
+Against the edition `qb64pe`, `next` has the `TRY` block and `ERROR` with a message, stores nothing when a statement fails,
+goes on after a block whose condition raised an error, refuses `RESUME` in a procedure, and has no events that run a
+label.

@@ -115,13 +115,10 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `flow.each.4` (open: Q26), in [10-control-flow.md](10-control-flow.md)
 - `type.lit.3` (open: Q28), in [04-types.md](04-types.md)
 - `proc.copy.5` (open: Q32), in [11-procedures.md](11-procedures.md)
-- `array.part.8` (open: Q33), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
 - `array.whole.5` (open: Q34), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
 - `array.make.1` (open: Q35), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
 - `array.make.2` (open: Q35), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
 - `array.make.8` (open: Q35), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
 - `array.make.9` (open: Q35), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
-- `error.stmt.1` (open: Q36), in [14-run-time-errors.md](14-run-time-errors.md)
-- `error.stmt.2` (open: Q36), in [14-run-time-errors.md](14-run-time-errors.md)
 - `error.resume.6` (open: Q37), in [14-run-time-errors.md](14-run-time-errors.md)
 <!-- end generated -->

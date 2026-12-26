@@ -287,11 +287,13 @@ fn body(p: &Program, b: &Body, out: &mut String) {
         labels(i, out);
         writeln!(
             out,
-            "Stmt line {}{}{}{}",
+            "Stmt line {}{}{}{}{}{}",
             s.line,
             in_main(s.include_line),
             if s.may_raise { " may_raise" } else { "" },
-            if s.checked { "" } else { " unchecked" }
+            if s.checked { "" } else { " unchecked" },
+            if s.keeps { " keeps" } else { "" },
+            s.catch.map_or_else(String::new, |l| format!(" catch {}", label(b, l)))
         )
         .unwrap();
         for op in &s.ops {
@@ -338,6 +340,9 @@ fn body(p: &Program, b: &Body, out: &mut String) {
                 Op::NewHandler(l) => writeln!(out, "  NewHandler {}", label(&p.main, *l)).unwrap(),
                 Op::LastHandler => writeln!(out, "  LastHandler").unwrap(),
                 Op::Raise(v) => writeln!(out, "  Raise {}", val(p, v)).unwrap(),
+                Op::RaiseText(v, message) => {
+                    writeln!(out, "  Raise {} message {}", val(p, v), val(p, message)).unwrap();
+                }
                 Op::Log { level, msg } => writeln!(out, "  Log {level:?} {}", val(p, msg)).unwrap(),
                 Op::Resume(Resume::Retry) => writeln!(out, "  Resume Retry").unwrap(),
                 Op::Resume(Resume::Next) => writeln!(out, "  Resume Next").unwrap(),
@@ -348,6 +353,14 @@ fn body(p: &Program, b: &Body, out: &mut String) {
                 Op::PaletteUsing { array, index, bits } => {
                     let index: Vec<String> = index.iter().map(|i| val(p, i)).collect();
                     writeln!(out, "  PaletteUsing {}({}) {bits}", var(p, *array), index.join(", ")).unwrap();
+                }
+                Op::TryStart => writeln!(out, "  TryStart").unwrap(),
+                Op::TryState { level, protected } => {
+                    writeln!(out, "  TryState {level}{}", if *protected { " protected" } else { "" }).unwrap()
+                }
+                Op::TryEnd => writeln!(out, "  TryEnd").unwrap(),
+                Op::Catch { level, protected } => {
+                    writeln!(out, "  Catch {level}{}", if *protected { " protected" } else { "" }).unwrap()
                 }
                 Op::Jump(l) => writeln!(out, "  Jump {}", label(b, *l)).unwrap(),
                 Op::Gosub(l) => writeln!(out, "  Gosub {}", label(b, *l)).unwrap(),

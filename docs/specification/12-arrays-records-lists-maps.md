@@ -157,11 +157,9 @@ ships(2).title = "Argo"
   elements. A store then stores nothing.
   <!-- src: language/arrays-and-types "Array elements" -->
   <!-- test: tests\corpus\slice\s20_arrays; verification\v54_x44_erased_string_read -->
-- `array.part.8` (open: Q33) Exception: a whole record stored in an element that does not exist raises error 9, and is stored in the
-  array's first element.
-  <!-- open: Q33 -->
-  <!-- src: language/arrays-and-types "Whole user-type values" -->
-  <!-- test: tests\corpus\slice\s60_type_whole -->
+- `array.part.8` A whole record stored in an element that does not exist raises error 9, and nothing is stored.
+  <!-- src: crates\codegen-cpp\src\stmt.rs -->
+  <!-- test: verification\v105_a1_failing_stores -->
 
 ## 12.4 Whole arrays and records
 
