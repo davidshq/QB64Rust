@@ -20,10 +20,8 @@ The statements after `TRY` run. When none of them fails, the ones after `CATCH` 
 the `TRY` part does not run, and the `CATCH` part does. Either way the program goes on after `END TRY`.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
-The block takes the errors numbered 50 to 90 and 92 to 255: files, devices, and the numbers a program raises itself. An
-error such as a bad subscript, a division by zero or "Illegal function call" is a fault in the program, and the block
-does not take it. It goes to the handler of [`ON ERROR`](on-error.md), or ends the program
-([`CATCH`](catch.md) lists the errors).
+The block takes a missing file as well as a mistake in the program, such as a bad subscript, a division by zero or
+"Illegal function call". A few errors end the program all the same ([`CATCH`](catch.md) names them).
 <!-- src: crates\driver\tests\it\tries.rs -->
 
 An error rises through calls. When the failing statement is in a SUB or FUNCTION that the `TRY` part called, directly or

@@ -142,12 +142,17 @@ What the debugger shows (the adapter is `qb64rust dap`, in front of the `lldb-da
 - **Breakpoints** by line, also in `$INCLUDE` files, with conditions, hit counts and log points; **step over, into
   and out** by BASIC line; **pause** a running program, also a one-line loop; **set next statement** within the
   current `SUB`, `FUNCTION` or the main module.
+- **A condition** is one comparison in BASIC terms: `i = 500`, `s$ = "done"`, `n > limit`, or a variable alone,
+  which holds when it is not 0. `AND`, `OR` and arithmetic are not read. The debugger checks 100 to 300 times a
+  second, so on a line that runs 100,000 times it takes minutes: put an `IF` in the program there. **A log
+  message** shows variables in braces: `total is {total}`.
 - **Call stack** by BASIC name (`SUB show`, `FUNCTION twice&`, "Main module").
 - **Variables**: "Locals" (the procedure's parameters, locals, statics and result) and "Main module", by BASIC name
   and type; strings, arrays (by index within their current bounds) and `TYPE` variables expand. Hover a name, add
   it to Watch, or change its value. In Watch and hover, `,h`, `,b` and `,o` after a name show it in hex, binary or
   octal (`total,h`).
-- **Data breakpoints** (Break on Value Change) on a variable, element or member of up to 8 bytes.
+- **Data breakpoints** (Break on Value Change) on a variable, element or member of up to 8 bytes. With the
+  condition `> 100` (Edit Condition in the Breakpoints view) the program stops only when the value becomes that.
 - **"BASIC runtime errors"** in the Breakpoints view stops at the line that raises an error, before an `ON ERROR`
   handler runs, with the error's number and text.
 

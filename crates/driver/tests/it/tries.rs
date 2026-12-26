@@ -109,9 +109,9 @@ FOR i = 1 TO 3
     END TRY
 NEXT
 ON ERROR GOTO handler
-FOR i = 1 TO 6
+FOR i = 1 TO 4
     TRY
-        ERROR VAL(MID$("049050090091092255", i * 3 - 2, 3))
+        ERROR VAL(MID$("001049091255", i * 3 - 2, 3))
         PRINT "resumed"
     CATCH
         PRINT "caught"; ERR
@@ -123,20 +123,86 @@ PRINT "handler"; ERR
 RESUME NEXT
 "#,
         "a\nc\n 53  11 File not found\n 100 \nopened one.txt\nmissing two.txt\nopened three.txt\n\
-         handler 49 \nresumed\ncaught 50 \ncaught 90 \nhandler 91 \nresumed\ncaught 92 \ncaught 255 \n",
+         caught 1 \ncaught 49 \ncaught 91 \ncaught 255 \n",
     );
 }
 
-/// "Which errors CATCH takes", "A bad subscript is a bug"; "An error rises to the nearest TRY", "No TRY anywhere".
+/// "Which errors CATCH takes", "A bad subscript" and "After a bug the program goes on": each kind of bug in a block of
+/// its own, one that rises through calls, and a loop that logs a bug and takes the next request. What the failing
+/// statement would have stored is unchanged, and the array, the list and the file work afterward.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_block_takes_bugs() {
+    prints(
+        "bugs",
+        r#"TYPE Node
+    v AS LONG
+END TYPE
+ENUM Side
+    None
+    Union
+END ENUM
+DIM a(1 TO 3) AS LONG, i AS LONG, zero AS LONG, x AS LONG, s AS STRING, d AS DOUBLE, who AS Side
+DIM l AS LIST OF LONG, m AS MAP OF STRING TO LONG, small AS INTEGER, big AS LONG, bad AS STRING
+i = 9: x = 7: s = "old": big = 100000: bad = "Unoin"
+TRY: a(i) = 1: CATCH: PRINT "store"; ERR: END TRY
+TRY: x = a(i): CATCH: PRINT "read"; ERR; x: END TRY
+TRY: x = 5 \ zero: CATCH: PRINT "divide"; ERR; x: END TRY
+TRY: x = 5 MOD zero: CATCH: PRINT "mod"; ERR; x: END TRY
+TRY: s = CHR$(300): CATCH: PRINT "chr"; ERR; s: END TRY
+TRY: x = ASC(""): CATCH: PRINT "asc"; ERR; x: END TRY
+TRY: d = SQR(-1): CATCH: PRINT "sqr"; ERR; d: END TRY
+TRY: small = CINT(big): CATCH: PRINT "cint"; ERR; small: END TRY
+TRY: x = l[4]: CATCH: PRINT "list"; ERR; x: END TRY
+TRY: x = m["none"]: CATCH: PRINT "map"; ERR; x: END TRY
+TRY: who = Side(bad): CATCH: PRINT "enum"; ERR; who: END TRY
+TRY: PRINT USING "no field"; 5: CATCH: PRINT: PRINT "using"; ERR: END TRY
+TRY: READ x: READ x: CATCH: PRINT "data"; ERR; x: END TRY
+TRY: Outer: CATCH: PRINT "rises"; ERR; _ERRORLINE; _ERRORMESSAGE$: END TRY
+FOR i = 1 TO 5
+    TRY
+        Answer(i)
+    CATCH
+        PRINT "log"; i; ERR
+    END TRY
+NEXT
+a(3) = 30: l.Add(5): m["one"] = 1
+PRINT a(3); l[0]; m["one"]; ERR
+SYSTEM
+DATA 12
+SUB Outer
+    Inner(9)
+    PRINT "not here"
+END SUB
+SUB Inner (n AS LONG)
+    DIM b(3) AS LONG
+    b(n) = 1
+    PRINT "nor here"
+END SUB
+SUB Answer (n AS LONG)
+    DIM parts(1 TO 3) AS LONG
+    OPEN "answers.txt" FOR APPEND AS #1
+    CLOSE #1
+    parts(n) = n
+    PRINT "answered"; n
+END SUB
+"#,
+        "store 9 \nread 9  7 \ndivide 11  7 \nmod 11  7 \nchr 5 old\nasc 5  7 \nsqr 5  0 \ncint 6  0 \nlist 9  7 \n\
+         map 9  7 \nenum 5 None\nno field\nusing 5 \ndata 4  0 \nrises 9  44 Subscript out of range\n\
+         answered 1 \nanswered 2 \nanswered 3 \nlog 4  9 \nlog 5  9 \n 30  5  1  0 \n",
+    );
+}
+
+/// "Which errors CATCH takes", "A failed _ASSERT"; "An error rises to the nearest TRY", "No TRY anywhere".
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn errors_that_no_block_takes() {
     ends(
-        "subscript",
-        "DIM a(3) AS LONG\nTRY\n    a(9) = 1\n    PRINT \"stored\"\nCATCH\n    PRINT \"caught\"\nEND TRY\n",
+        "assert",
+        "$ASSERTS\nTRY\n    _ASSERT 1 = 2\nCATCH\n    PRINT \"caught\"\nEND TRY\n",
         "",
         5,
-        "Subscript out of range",
+        "_ASSERT failed",
     );
     ends(
         "no-try",
@@ -675,13 +741,14 @@ END FUNCTION
     ends("report", "ERROR 100, \"No level file\"\n", "", 3, "No level file");
 }
 
-/// "ERROR with a message": in the edition `next` a number above 255 is error 5, as for `ERROR n` alone. `CATCH`
-/// does not take a 5.
+/// "ERROR with a message": with the fixes on, a number above 255 is error 5, as for `ERROR n` alone. The program is of the
+/// edition `qb64pe`, since `next` has no `ON ERROR`.
 #[test]
 #[ignore = "needs the QB64pe reference clone"]
 fn an_error_number_out_of_range() {
     let d = scratch("range");
-    let program = r#"$CONSOLE:ONLY
+    let program = r#"$EXTENSIONS:QB64RUST
+$CONSOLE:ONLY
 ON ERROR GOTO handler
 ERROR 255, "the last"
 ERROR 300
@@ -689,18 +756,17 @@ ERROR 300, "three hundred"
 ERROR 1000, "a thousand"
 TRY
     ERROR 300, "in a block"
-    PRINT "resumed"
 CATCH
-    PRINT "not here"
+    PRINT "caught"; ERR; _ERRORMESSAGE$
 END TRY
 SYSTEM
 handler:
 PRINT ERR; _ERRORMESSAGE$
 RESUME NEXT
 "#;
-    let exe = build(d.path(), program, &["--edition", "next"]);
+    let exe = build(d.path(), program, &["--fixes", "on"]);
     let (out, err, code) = ran(d.path(), &exe);
-    let expected = " 255 the last\n 5 Illegal function call\n 5 three hundred\n 5 a thousand\n 5 in a block\nresumed\n";
+    let expected = " 255 the last\n 5 Illegal function call\n 5 three hundred\n 5 a thousand\ncaught 5 in a block\n";
     assert_eq!((out.as_str(), err.as_str(), code), (expected, "", Some(0)));
 }
 

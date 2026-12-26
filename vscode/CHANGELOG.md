@@ -3,10 +3,19 @@
 What changed in the VS Code extension. Each release includes the compiler `qb64rust` of the same version, and
 what changed in the compiler is in [its own changelog](https://github.com/davidshq/QB64Rust/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.11.0
 
 - **The editor knows `TRY` blocks** (behind the new extension `TRYCATCH`; see the compiler's changelog): colors, hover,
   completion, folding, the formatter's layout, and the closing lines `CATCH` and `END TRY` after Enter.
+- **Enter after a block's first line adds its closing line** (`NEXT`, `END SUB` and so on) when it is missing. VS Code
+  asks for it only with its setting `editor.formatOnType` on, which is off by default.
+- **The debugger shows `_BIT` variables and arrays**, and can change them. It said "not shown yet".
+- **Conditions of line breakpoints work with BASIC variables**: `i = 500`, `s$ = "done"`. The debugger read them as C++, so
+  the program stopped at the first pass with an error. A log message shows variables too: `total is {total}`. A
+  condition that cannot be read is refused, with the reason.
+- **"Break on Value Change" takes a condition**, such as `> 100`, and then stops only at such a value.
+- **A hint at `$DEBUG`** says that debugging needs no such line: F5 debugs any program. It was a warning that the
+  line works only in QB64pe's IDE.
 
 ## 0.10.0
 
@@ -14,8 +23,6 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
   It could give the page of the word that stood there before the edit.
 - **The editor finds a project's dependencies** (`[dependencies]` in `qb64rust.toml`; see the compiler's changelog),
   and checks the open programs again when `qb64rust fetch` has run.
-- **Enter after a block's first line adds its closing line** (`NEXT`, `END SUB` and so on) when it is missing. VS Code
-  asks for it only with its setting `editor.formatOnType` on, which is off by default.
 
 ## 0.9.0
 

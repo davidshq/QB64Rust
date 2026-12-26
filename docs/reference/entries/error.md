@@ -30,8 +30,7 @@ A text of more than 1,024 bytes is cut to that length, in a UTF-8 program after 
 fails to compute, that error is raised and not error `n`.
 <!-- src: crates\driver\tests\it\tries.rs; tests\libqb\whole\error_handle.h -->
 
-A `TRY` block takes the numbers 50 to 90 and 92 to 255. Take 100 to 255 for errors of your own, since BASIC uses none of
-these.
+Take 100 to 255 for errors of your own, since BASIC uses none of these.
 <!-- src: crates\driver\tests\it\tries.rs; libqb\internal\c\libqb\src\error_handle.cpp -->
 
 ## Differences

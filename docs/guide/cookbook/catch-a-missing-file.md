@@ -54,8 +54,8 @@ For a missing file alone, checking first with [`_FILEEXISTS`](../../reference/en
 file that exists but cannot be read.
 <!-- src: language/file-io "File functions"; crates\driver\tests\it\tries.rs -->
 
-A mistake in the program, such as an index outside an array, still stops it: `CATCH` takes the errors of files and
-devices, and the ones you raise yourself.
+`CATCH` also takes a mistake in the lines of the block, such as an index outside an array. Print `_ERRORMESSAGE$`, as here,
+so that you see it.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
 ## An error, or a returned value?

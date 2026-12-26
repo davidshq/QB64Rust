@@ -21,6 +21,8 @@ What moved:
   silicon), and the answered part of question 2 of §8.
 - Also on 2026-12-18: the two measurements and §4's "Where we lead". §1, "Where the project stands", was
   deleted, since `README.md`, `MANUAL.md`, `DECISIONS.md` (2026-12-05) and `STATUS.md` say the same.
+- Moved on 2026-12-26: `$DEBUG` of §3, `TRY`/`CATCH` of §5, §6 and question 2 of §8, and the dependency manifest
+  of §6.
 
 **Written the same day, by another session:** `studies\44` (QB64 projects on GitHub, whose findings became the
 OpenSpec change `community-programs` and nine fixes measured by `verification\v70`). Where this review and
@@ -65,6 +67,9 @@ Two measurements made for this review, on the host, release build at `ae2b5a2b`:
   `TIMER` (pull request 798), window content scaling, mouse fixes, the s-buffer handle fix. Only the audio lock
   (D-062) and `_BIT` parameters were taken. There is no routine for reading upstream's new commits.
 
+- **`$DEBUG` is a no-op (D-017).** Not a gap: our debugger needs no such line, and the editor says so at
+  `$DEBUG` (user, `DECISIONS.md` 2026-12-26).
+
 ## 4. Gaps against FreeBASIC
 
 - **`BYVAL` parameters for BASIC procedures.** Built in 0.8.0 in another form: `PARAMS` copies every argument,
@@ -79,13 +84,16 @@ Two measurements made for this review, on the host, release build at `ae2b5a2b`:
 - **Unicode strings.** Ours were CP437 bytes, as QB64's. Built in 0.7.0: `$STRINGS:UTF8`, or the edition
   `next`, makes a program's strings UTF-8 (OpenSpec changes `utf8-strings`, `utf8-screen` and `utf8-input`).
 - **Lists and maps.** Built in 0.6.0 (`COLLECTIONS`).
+- **Exceptions.** The `TRY … CATCH … END TRY` block, built for 0.11.0 (`TRYCATCH`, OpenSpec change `try-catch`).
 
 ## 6. Gaps against modern languages generally
 
 - **Editor:** doc comments in hover. The comment lines above a SUB or FUNCTION show in its hover (built
   2026-12-03).
 - **Language:** modules (`MODULES`) and lists and maps (`COLLECTIONS`), built in 0.6.0, and string interpolation
-  (`INTERPOLATION`), built in 0.8.0.
+  (`INTERPOLATION`), built in 0.8.0. `TRY`/`CATCH`, built for 0.11.0 (section 5).
+- **Workflow:** a dependency manifest. `[dependencies]` in `qb64rust.toml`, `qb64rust.lock` and `qb64rust fetch`,
+  built in 0.10.0 (OpenSpec change `project-dependencies`).
 - **Portability:** WebAssembly (M9, closed 2026-11-28) and Apple silicon (OpenSpec change `m8-macos`).
 
 ## 7. The panel's view

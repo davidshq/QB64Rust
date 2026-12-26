@@ -46,6 +46,7 @@ OUT = Path("target/libqb-tests")
 PROGRAMS = {
     "buffer": [SRC / "buffer.cpp"],
     "utf8": [SRC / "qb64rust-utf8.cpp"],
+    "demangle": [SRC / "qb64rust-demangle.cpp"],
     "ref_rt": [],
 }
 WHOLE = TESTS / "whole"

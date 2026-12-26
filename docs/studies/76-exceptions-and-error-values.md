@@ -10,7 +10,8 @@ which should the edition `next` use?
 
 - A `TRY … CATCH … END TRY` block for errors that BASIC's own statements raise, such as a missing file.
 - Error values for a program's own FUNCTIONs, which `next` can already write: `ok, text = ReadAll(f$)`.
-- `CATCH` does not catch bugs, such as a bad subscript. They stop the program.
+- `CATCH` does not catch bugs, such as a bad subscript. They stop the program. `studies\77` replaced this point: `CATCH`
+  takes them too (user, 2026-12-26).
 
 ## 1. The difference
 

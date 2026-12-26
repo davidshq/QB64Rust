@@ -223,7 +223,9 @@ A check SHALL publish, under the uri of the file each is in, every error and war
 files with `-w`: the parser's, `sema`'s (with "not supported yet" in the message where the CLI marks it) and the
 missing files of `$EXEICON` and `$EMBED`. Each SHALL have the CLI's message, line and column, the old compiler's
 wording as the second line where the CLI gives it a note, source `qb64rust`, and severity error or warning. A lint
-warning SHALL also have its code (spec `compiler/lints`, "Codes").
+warning SHALL also have its code (spec `compiler/lints`, "Codes"). In place of the CLI's warning at `$DEBUG`, a check
+SHALL publish a hint of severity information, which says that the editor's debugger needs no `$DEBUG`, and SHALL not
+count it as a warning.
 
 #### Scenario: Several errors in one run
 - **WHEN** a program has an undefined `GOTO` label on line 3 and `x$ = 1` on line 7 and is checked
@@ -234,8 +236,13 @@ warning SHALL also have its code (spec `compiler/lints`, "Codes").
 - **THEN** the published diagnostics are those `qb64rust -w` prints for it, file, line, column and message alike
 
 #### Scenario: Warning
+- **WHEN** a checked program gives the constant `a` the same value on lines 1 and 2
+- **THEN** a diagnostic with severity warning is published on line 2
+
+#### Scenario: The hint at $DEBUG
 - **WHEN** a checked program has `$DEBUG` on line 1
-- **THEN** a diagnostic with severity warning is published on line 1
+- **THEN** a diagnostic with severity information that names F5 is published on line 1, and the answer is
+  `{ "errors": 0, "warnings": 0 }`
 
 #### Scenario: Lint code
 - **WHEN** a checked program has a label on line 4 that nothing names

@@ -1,7 +1,8 @@
 # Handling errors
 
-A run-time error stops the program unless something takes it: a `TRY` block, which the edition `next` has, or a handler
-set by `ON ERROR GOTO`. Both find the error in `ERR`.
+A run-time error stops the program unless something takes it: a `TRY` block, or a handler set by `ON ERROR GOTO`. The
+edition `next` has the `TRY` block only, and the edition `qb64pe` has both, the block as a language extension. Both
+find the error in `ERR`.
 
 The pages of this area: [TRY](../entries/try.md), [CATCH](../entries/catch.md),
 [ON ERROR](../entries/on-error.md), [RESUME](../entries/resume.md),
@@ -31,14 +32,15 @@ The block also takes an error raised in a SUB or FUNCTION that the `TRY` part ca
 `EXIT SUB` leaves it.
 <!-- src: crates\driver\tests\it\tries.rs; verification\v105_c1_leaving_procedures -->
 
-It takes the errors 50 to 90 and 92 to 255: files, devices and a program's own numbers. A bad subscript or a division by
-zero is a fault to correct, and still stops the program or goes to the handler ([CATCH](../entries/catch.md)).
+It takes mistakes in the program too, such as a bad subscript or a division by zero. So a server can log the error of one
+request and go on with the next. Print or log `_ERRORMESSAGE$` in every `CATCH` part, or a mistake stays hidden. A few
+errors still end the program ([CATCH](../entries/catch.md)).
 <!-- src: crates\driver\tests\it\tries.rs -->
 
 ## A handler
 
 `ON ERROR GOTO label` makes the lines from the label the handler. When a statement raises an error, the rest of it is
-skipped and the handler runs with `ERR` set.
+skipped and the handler runs with `ERR` set. In the edition `next`, `ON ERROR` and `RESUME` are compile errors.
 <!-- src: language/error-handling "Error handler"; tests\reference\examples\on-error_1 -->
 
 `RESUME` runs the failing statement again, `RESUME NEXT` goes on after it, and `RESUME label` at a label. Each ends

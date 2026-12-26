@@ -11,6 +11,10 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+/// What the editor shows at `$DEBUG`, as information, in place of the command line's warning.
+pub const DEBUG_HINT: &str = "$DEBUG is not needed here: press F5 in VS Code to debug any program. It only sets \
+                              `_DEBUG_` and `_SOCKETS_` for `$IF`.";
+
 /// An open document as the parser reads it: the bytes of its text in its encoding.
 #[derive(Clone, Debug)]
 pub struct OpenFile {
@@ -82,7 +86,7 @@ impl Analysis {
 
     /// The diagnostics `list` (the parser's, or a check's) for every file this parse covered, each file once (an
     /// empty list for a file without any), in [`FileId`] order; within a file in the order of `list`. A diagnostic
-    /// given twice (a file included twice) is published once.
+    /// given twice (a file included twice) is published once. The warning at `$DEBUG` is published as [`DEBUG_HINT`].
     pub fn lsp_diagnostics(&self, list: &[Diagnostic]) -> Vec<(FileId, Vec<lsp_types::Diagnostic>)> {
         let mut per_file: Vec<Vec<lsp_types::Diagnostic>> = self.files.iter().map(|_| Vec::new()).collect();
         let mut seen = std::collections::HashSet::new();
@@ -94,6 +98,7 @@ impl Analysis {
             per_file[d.span.file.0 as usize].push(lsp_types::Diagnostic {
                 range: self.range(d.span),
                 severity: Some(match d.severity {
+                    _ if d.is_debug_warning() => DiagnosticSeverity::INFORMATION,
                     Severity::Error => DiagnosticSeverity::ERROR,
                     Severity::Warning => DiagnosticSeverity::WARNING,
                 }),
@@ -102,6 +107,7 @@ impl Analysis {
                 code: d.code.map(|c| lsp_types::NumberOrString::String(c.to_string())),
                 // The old compiler's wording on a line of its own, as the CLI's note (`m3-old-wording-notes`).
                 message: match d.old_wording() {
+                    _ if d.is_debug_warning() => DEBUG_HINT.to_string(),
                     Some(old) => format!("{mark}{}\nQB64pe: {old}", d.message),
                     None => format!("{mark}{}", d.message),
                 },

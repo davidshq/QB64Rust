@@ -18,6 +18,10 @@ No code for QB64pe's IDE debugger is written: the program behaves as QB64pe's do
 `-w`, the compiler warns "$DEBUG features only work from the IDE".
 <!-- src: language/asserts-and-debug "$DEBUG" -->
 
+To debug a program built by QB64Rust, press F5 in VS Code. The debugger works on any program and needs no `$DEBUG`.
+The editor says so with a hint at the line.
+<!-- src: editor/debug-adapter "Variables"; editor/language-server "Check diagnostics" -->
+
 ## Differences
 
 From QB64pe: its program includes the IDE's debugger, vWatch, so it can be debugged from QB64pe's IDE, and vWatch's

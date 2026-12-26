@@ -1,8 +1,8 @@
 #pragma once
 
-#include <iostream>
 #include <stdint.h>
 
+#include "qb64rust-file.h"
 #include "qbs.h"
 
 #ifdef QB64_WINDOWS
@@ -55,7 +55,7 @@ struct gfs_file_struct { // info applicable to all files
     int64_t column;          // used by OUTPUT/APPEND to tab correctly (base 0)
 #ifdef GFS_C
     // GFS_C data follows: (unused by custom GFS interfaces)
-    std::fstream *file_handle;
+    qb64rust_file *file_handle; // QB64Rust: QB64pe uses std::fstream
 #endif
 #ifdef GFS_WINDOWS
     HANDLE win_handle;

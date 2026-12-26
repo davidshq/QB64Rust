@@ -1,6 +1,6 @@
 # The wasm slice list
 
-`slice.list` names 35 programs that run for the wasm target, 26 console programs and 9 window programs (OpenSpec
+`slice.list` names the console and window programs that run for the wasm target on the host (OpenSpec
 change `wasm-console`; spec `testing/golden-corpus`, "The wasm slice list"). They are the short run on the host
 after a change that can touch the wasm build: the compiler's crates, libqb's copy and its edits, the runner. The whole family runs in the suites VM
 (`check wasm-verification --where vm`). There a window program runs in the VM's Microsoft Edge
@@ -17,7 +17,7 @@ spec names, and the programs that cover each:
 |---|---|
 | Numbers of each type | `v20_h_select`, `v20_b_result_types`, `v30_g_iif_min_max`, `v33_c12_system_float` (a `_FLOAT` to `SYSTEM`), corpus `slice/s01_literals` |
 | Strings | `v20_c_string_edges`, `v30_b_using_strings`, `v22_b_funcs` |
-| A file read and written | `v22_b_open`, `v38_b_file_dims`, `v30_j_field` |
+| A file read and written | `v22_b_open`, `v38_b_file_dims`, `v30_j_field`; `GET` and `PUT` in turn: corpus `slice/s163_get_put_in_turn` |
 | Standard input | `v22_e_input`, `v22_e_redo`, `v63_a6_line_input_crlf` |
 | `ON ERROR` | `v63_e1_error_11_handler`, `v14_error_256` |
 | A run-time error's exit status | `v02c_no_handler`, `v17_b_untrapped`; `SYSTEM 3`: `v33_c01_system_3` |

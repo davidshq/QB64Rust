@@ -111,7 +111,7 @@ EraseStatement     = "ERASE" name [ Arguments ] Postfix { "," name [ Arguments ]
 ### Not fixed
 
 - `array.make.11` How many elements fit in memory is implementation-defined. A `DIM` or `REDIM` of more ends the program
-  with the message "Out of memory", which `ON ERROR` does not trap.
+  with the message "Out of memory", which no `TRY` block takes.
   <!-- src: language/arrays-and-types "Dynamic arrays" -->
   <!-- test: none -->
 
@@ -435,9 +435,7 @@ IF cairo.army <> NOTHING THEN PRINT cairo.army.location.title
 
 ### Not fixed
 
-- `array.ref.14` When a record that cannot be reached is freed is implementation-defined. After an error whose handler ends
-  with `RESUME label`, the records that the variables of a procedure left so refer to are kept until the program
-  ends.
+- `array.ref.14` When a record that cannot be reached is freed is implementation-defined.
   <!-- src: language/shared-records "The life of a record"; language/shared-records "Circles of records are freed" -->
   <!-- test: verification\v98_d1_ways_out -->
 

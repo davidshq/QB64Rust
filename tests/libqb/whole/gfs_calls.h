@@ -1,8 +1,8 @@
 // Tests of libqb's file layer (libqb/internal/c/libqb/src/gfs.cpp): gfs_open, gfs_read, gfs_write, gfs_setpos,
 // gfs_lof, gfs_lock and the others, called directly, on a file in the working folder. What it returns is listed in
 // gfs.h (-2 an invalid handle, -3 a bad file mode, and so on). The values follow from the code's own rules and were
-// confirmed by a run before its static variables became locals. Outside Windows gfs.cpp opens files through C++'s
-// streams (its GFS_C): it ignores locks, has no COM ports, and names a missing folder a bad file name (-11). WINDOWS_OR's
+// confirmed by a run before its static variables became locals. Outside Windows gfs.cpp opens files through
+// qb64rust-file.h (its GFS_C): it ignores locks, has no COM ports, and names a missing folder a bad file name (-11). WINDOWS_OR's
 // second values, from a run on Linux, say so. What write_only_access() and permissions() write to a file open for writing alone,
 // and the access a read-only or write-only file gives, are QB64Rust's own there (DIVERGENCES-QB64PE.md D-121, D-122).
 
@@ -156,6 +156,65 @@ void write_only_access() {
     remove(file_name());
 }
 
+// Reads and writes in turn on one file, positions past its end, and a second handle that changes it. The values are
+// from a run on Windows and on Linux while gfs.cpp still used C++'s streams (OpenSpec change libqb-without-streams).
+void in_turn() {
+    int32_t i = open(file_name(), 3, 0, 2);
+    write(i, 0, "0123456789");
+    CHECK_INT("written over", write(i, 0, "AB"), 0);
+    CHECK_TEXT("read after a write", read(i, -1, 3), "0:234");
+    CHECK_INT("written after a read", write(i, -1, "xy"), 0);
+    CHECK_INT("the position after", gfs_getpos(i), 7);
+    CHECK_TEXT("all of it", read(i, 0, 10), "0:AB234xy789");
+
+    int32_t j = open(file_name(), 3, 0, 1);
+    write(j, 0, "Z");
+    gfs_close(j);
+    CHECK_TEXT("changed by another handle", read(i, 0, 3), "0:ZB2");
+    CHECK_TEXT("read past the end", read(i, 10, 1), "-10:.");
+    j = open(file_name(), 3, 0, 1);
+    write(j, 10, "+");
+    gfs_close(j);
+    CHECK_TEXT("read on after another handle made it longer", read(i, -1, 1), "0:+");
+    CHECK_INT("its length", gfs_lof(i), 11);
+
+    CHECK_INT("written past the end", write(i, 20, "e"), 0);
+    CHECK_INT("its length", gfs_lof(i), 21);
+    CHECK_TEXT("the gap", read(i, 9, 12), "0:9+.........e");
+    CHECK_INT("a position over 2 GB", gfs_setpos(i, 3000000000), 0);
+    CHECK_INT("the position after", gfs_getpos(i), 3000000000);
+    CHECK_TEXT("read there", read(i, -1, 1), "-10:.");
+    CHECK_INT("its length", gfs_lof(i), 21);
+#ifndef QB64_WINDOWS
+    // Windows would write the zeros of the gap to the disk.
+    CHECK_INT("written over 2 GB", write(i, 3000000000, "far"), 0);
+    CHECK_INT("its length", gfs_lof(i), 3000000003);
+    CHECK_TEXT("read back", read(i, 2999999999, 4), "0:.far");
+#endif
+    gfs_close(i);
+    remove(file_name());
+}
+
+#ifndef QB64_WINDOWS
+// An appending handle writes at the end the file has then, not the end it had when it was opened.
+void append_to_longer() {
+    int32_t i = open(file_name(), 2, 0, 2);
+    write(i, 0, "01");
+    gfs_close(i);
+    i = gfs_open(qbs_new_txt(file_name()), 2, 0, 1, true);
+    int32_t j = open(file_name(), 3, 0, 1);
+    write(j, 2, "23");
+    gfs_close(j);
+    CHECK_INT("appended", write(i, -1, "45"), 0);
+    CHECK_INT("appended at a position", write(i, 0, "67"), 0);
+    gfs_close(i);
+    i = open(file_name(), 1, 0, 0);
+    CHECK_TEXT("what it then holds", read(i, 0, 8), "0:01234567");
+    gfs_close(i);
+    remove(file_name());
+}
+#endif
+
 #ifndef QB64_WINDOWS
 // The access a file's permissions leave: how 3 takes what there is, and a file that cannot be opened keeps its bytes.
 void permissions() {
@@ -223,7 +282,9 @@ int32_t gfs_calls_tests() {
     gfs_test::opened();
     gfs_test::access_kinds();
     gfs_test::write_only_access();
+    gfs_test::in_turn();
 #ifndef QB64_WINDOWS
+    gfs_test::append_to_longer();
     gfs_test::permissions();
 #endif
     gfs_test::special_names();

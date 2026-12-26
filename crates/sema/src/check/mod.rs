@@ -2149,7 +2149,7 @@ impl Checker<'_> {
                 // old compiler's warning from the command line (`qb64pe.bas` 3556).
                 Ok(ConsoleMeta::Debug) => {
                     self.settings.debug.get_or_insert(tok.span);
-                    self.diags.warning(tok.span, "$DEBUG features only work from the IDE")
+                    self.diags.warning(tok.span, qb64rust_base::DEBUG_ONLY_IN_IDE)
                 }
                 Err(msg) => return Err(self.error(tok.span, msg)),
             }

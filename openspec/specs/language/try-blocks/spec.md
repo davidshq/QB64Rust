@@ -35,22 +35,30 @@ the rest of the `TRY` part SHALL NOT run, and the `CATCH` part SHALL run. In bot
 - **THEN** ` 53 ` is printed and `opened` is not
 
 ### Requirement: Which errors CATCH takes
-A `TRY` block SHALL take the errors numbered 50 to 90 and 92 to 255, whether a statement raises them or `ERROR` does. Every
-other error SHALL behave as if the block were not there: the handler of `ON ERROR GOTO` gets it, or the program reports
-it.
+A `TRY` block SHALL take every error that a handler of `ON ERROR GOTO` may take, whether a statement raises it or `ERROR`
+does: a missing file, bad data, and a mistake in the program such as a bad subscript (user, 2026-12-26). The errors that
+end a program past every handler SHALL end it inside a block too: 300 to 315, which are the memory errors and a failed
+`_ASSERT`, and 256, 257, 259 to 261, 270, 271 and 502 to 518.
 
-#### Scenario: A bad subscript is a bug
-- **WHEN** a `TRY` part stores into an element outside its array's bounds, and there is no `ON ERROR` handler
-- **THEN** the program ends with "Subscript out of range" and the exit code 1, and the `CATCH` part does not run
+#### Scenario: A bad subscript
+- **WHEN** a `TRY` part stores into an element outside its array's bounds
+- **THEN** the `CATCH` part runs with `ERR` 9, and the program goes on after `END TRY`
+
+#### Scenario: After a bug the program goes on
+- **WHEN** a loop calls a SUB in a `TRY` part for the numbers 1 to 5, and the SUB stores into `parts(n)` of an array of 3
+- **THEN** the first three calls finish, the `CATCH` part runs for 4 and for 5, and the statements after the loop run
+
+#### Scenario: A failed _ASSERT
+- **WHEN** a file with `$ASSERTS` runs `_ASSERT 1 = 2` in a `TRY` part
+- **THEN** the program ends with "_ASSERT failed" and the exit code 1, and the `CATCH` part does not run
 
 #### Scenario: The program's own number
 - **WHEN** a `TRY` part runs `ERROR 100`
 - **THEN** the `CATCH` part runs with `ERR` 100
 
 #### Scenario: The limits
-- **WHEN** `ERROR 49`, `ERROR 50`, `ERROR 90`, `ERROR 91`, `ERROR 92` and `ERROR 255` each run in a `TRY` part under an
-  `ON ERROR` handler that resumes next
-- **THEN** the handler gets 49 and 91, and the `CATCH` parts get the other four
+- **WHEN** `ERROR 1`, `ERROR 49`, `ERROR 91` and `ERROR 255` each run in a `TRY` part under an `ON ERROR` handler
+- **THEN** the `CATCH` parts get all four, and the handler none
 
 ### Requirement: An error rises to the nearest TRY
 An error that a block may take SHALL go to the innermost `TRY` part being run, in the procedure that raised it or in

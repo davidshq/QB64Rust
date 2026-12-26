@@ -51,10 +51,10 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Finds each `GOTO`, `ON … GOTO` and `RESUME label` whose target stands in a block that the jump is not in
-    /// (spec `compiler/editions`, "Forms the next edition leaves out"), for [`Self::jump_into_block`] to report. Each
-    /// part of an `IF` and each `CASE` is a block of its own. The label of an `ON ERROR GOTO` and of a `RUN` is found
-    /// when it stands in any block: an error may come from anywhere, and `RUN` starts the program again.
+    /// Finds each `GOTO` and `ON … GOTO` whose target stands in a block that the jump is not in (spec
+    /// `compiler/editions`, "Forms the next edition leaves out"), for [`Self::jump_into_block`] to report. Each part of
+    /// an `IF` and each `CASE` is a block of its own. The label of a `RUN` is found when it stands in any block, since
+    /// `RUN` starts the program again.
     ///
     /// A jump of any kind into a part of a `TRY` block is kept apart ([`Self::jumps_into_try`]).
     fn find_jumps_into(&mut self, top: &[Node<'a>], skips: &Skips) {
@@ -715,8 +715,15 @@ impl<'a> Checker<'a> {
     /// label is one of the main module's (measured, `v14_on_error_sub_to_main`): the handler is the program's. A
     /// label of the procedure itself is an error, also when the main module has one of that name (measured,
     /// `v14_on_error_in_sub`, `v17_d_on_error_sub_label_both`).
+    ///
+    /// Every form is an error in the edition `next`, which has the `TRY` block (user, 2026-12-26).
     pub(super) fn on_error(&mut self, s: ast::OnErrorStmt) -> R<()> {
         let node = s.node();
+        self.old_form(
+            super::first_token_span(node),
+            "`ON ERROR` sends the errors of the whole program to one handler: put the statements that may fail in a \
+             `TRY` block",
+        );
         let t = self.need(s.target(), node.span())?;
         let new = match s.handler_word() {
             Some(w) if self.word(w) == "_LASTHANDLER" => {
@@ -761,11 +768,6 @@ impl<'a> Checker<'a> {
                     return Err(self.error(t.span, msg));
                 }
             }
-            self.jump_into_block(
-                t,
-                "ON ERROR GOTO",
-                "the label of an error handler stands outside every block",
-            );
             Some(self.label_ref(t, None)?)
         };
         let handler = match handler {
@@ -784,16 +786,25 @@ impl<'a> Checker<'a> {
     /// (`v57_x09`, `verification\v62_f1`–`f3`), but `RESUME label` there goes to the FUNCTION's label (`v62_f4`).
     /// With the fix `resume-in-procedure`, every form inside a SUB or FUNCTION is an error, as in QuickBASIC 4.5
     /// (`verification\qb45\q45_resume_in_sub`).
+    ///
+    /// Every form is an error in the edition `next`, as [`Self::on_error`] is, and the only one the statement gets.
     pub(super) fn resume(&mut self, s: ast::ResumeStmt) -> R<()> {
         let node = s.node();
         let target = s.target();
         let is_next = target.is_some_and(|t| t.kind != Number && self.word(t) == "NEXT");
-        if self.cur.is_some() && self.settings.fixes.is_on(Fix::ResumeInProcedure) {
+        let at = super::first_token_span(node);
+        let left_out = self.no_old_forms(at);
+        self.old_form(
+            at,
+            "`RESUME` ends a handler of `ON ERROR`: use a `TRY` block, whose `CATCH` part goes on after `END TRY`",
+        );
+        if !left_out && self.cur.is_some() && self.settings.fixes.is_on(Fix::ResumeInProcedure) {
             let msg = "`RESUME` belongs in an error handler of the main module, not in a SUB or FUNCTION (the fix \
                        `resume-in-procedure`)";
             return Err(self.error(super::first_token_span(node), msg));
         }
-        if let Some(p) = self.cur
+        if !left_out
+            && let Some(p) = self.cur
             && matches!(self.prog.proc(p).kind, ProcKind::Function(_))
             && target.is_none_or(|t| is_next || self.is_zero(t))
         {
@@ -804,10 +815,7 @@ impl<'a> Checker<'a> {
             None => Resume::Retry,
             Some(t) if self.is_zero(t) => Resume::Retry,
             Some(_) if is_next => Resume::Next,
-            Some(t) => {
-                self.jump_into_block(t, "RESUME", "a jump may only leave a block");
-                Resume::To(self.label_ref(t, self.cur)?)
-            }
+            Some(t) => Resume::To(self.label_ref(t, self.cur)?),
         };
         self.push(node, StmtKind::Resume(resume));
         Ok(())

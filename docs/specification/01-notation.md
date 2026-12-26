@@ -66,7 +66,7 @@ Three words say what a program may not rely on:
 | implementation-defined | The result may differ by platform. The rule says what each platform gives |
 | undefined | Anything may happen. Only for words that reach memory directly, such as `_MEMPUT` outside its block |
 
-A run-time error may be trapped by `ON ERROR` (chapter 14). An error the compiler reports stops the build: the
+A run-time error may be taken by a `TRY` block (chapter 14). An error the compiler reports stops the build: the
 program does not run.
 
 ## 1.4 Conformance

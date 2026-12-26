@@ -43,6 +43,20 @@ other programs' pass keys as they were. The flags are in `OWN_PARTS` in `crates\
   `make` stops with "No rule to make target" until the folder under `libqb\build` is deleted. A new number gives
   everyone a new folder.
 
+## No C++ streams
+
+libqb uses no C++ streams (but for files on Linux), locales or `std::wstring_convert`, since they bring the C++ library's locale code, 181 KB,
+into every program (OpenSpec change `libqb-without-streams`).
+- Files go through `qb64rust_file` (`qb64rust-file.h`), or Windows' own functions in `gfs.cpp`. That class holds a
+  `std::fstream` on Linux alone, where the system has the C++ library and C's files were slower. macOS and the web
+  use LLVM's C++ library, whose `std::fstream` reads and writes at wrong places in turn. Console text goes
+  through `fwrite` to `stdout`, and a number becomes text with `snprintf`.
+- `libqb\src\qb64rust-demangle.cpp` defines the C++ library's `__cxa_demangle` on Windows and the web, so that its
+  128 KB stay out.
+- Two tests guard this: `libqb_includes_no_stream_header` reads the sources, and the CLI test
+  `a_program_links_no_stream_or_locale_code` reads linker maps on Windows.
+- `qb64rust-qbx.h` includes `<iostream>` and `<fstream>`, for a program's own `DECLARE LIBRARY`.
+
 ## `static` variables
 
 A working variable inside a function is a plain local, not `static`. A `static` stays where it carries a value from

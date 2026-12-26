@@ -9,3 +9,5 @@ fails when a chapter uses a name of this list.
 - `flow.jump.8`, on a `GOTO` into a `FOR`: it is an error (`DECISIONS.md` 2026-12-18, Q27).
 - `flow.jump.10`, on `ON ERROR GOTO`, `RESUME label` and `RUN label` to a label in a block: they are errors, by
   `flow.jump.4` (user, 2026-12-19).
+- `error.trap.1` to `error.trap.4`, on the handler of `ON ERROR`, and `error.resume.1` to `error.resume.7`, on `RESUME`:
+  both are errors, by `error.trap.7` (user, 2026-12-26). The open question Q37 of `error.resume.6` went with them.

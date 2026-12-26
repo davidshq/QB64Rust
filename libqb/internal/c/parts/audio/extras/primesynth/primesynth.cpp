@@ -7,7 +7,6 @@
 
 #include "primesynth.h"
 #include <cmath>
-#include <fstream>
 #include <limits>
 #include <stdexcept>
 
@@ -520,13 +519,13 @@ namespace primesynth {
         std::uint32_t size;
     };
 
-    RIFFHeader readHeader(std::ifstream &ifs) {
+    RIFFHeader readHeader(qb64rust_file &ifs) {
         RIFFHeader header;
         ifs.read(reinterpret_cast<char *>(&header), sizeof(header));
         return header;
     }
 
-    std::uint32_t readFourCC(std::ifstream &ifs) {
+    std::uint32_t readFourCC(qb64rust_file &ifs) {
         std::uint32_t id;
         ifs.read(reinterpret_cast<char *>(&id), sizeof(id));
         return id;
@@ -541,8 +540,8 @@ namespace primesynth {
     }
 
     SoundFont::SoundFont(const std::string &filename) {
-        std::ifstream ifs(filename, std::ios::binary);
-        if (!ifs) {
+        qb64rust_file ifs; // QB64Rust: QB64pe uses std::ifstream
+        if (!ifs.open(filename.c_str(), "rb")) {
             throw std::runtime_error("failed to open file");
         }
 
@@ -570,13 +569,13 @@ namespace primesynth {
                     readPdtaChunk(ifs, chunkSize);
                     break;
                 default:
-                    ifs.ignore(chunkSize);
+                    ifs.skip(chunkSize);
                     break;
                 }
                 break;
             }
             default:
-                ifs.ignore(chunkHeader.size);
+                ifs.skip(chunkHeader.size);
                 break;
             }
         }
@@ -598,7 +597,7 @@ namespace primesynth {
         return presets_;
     }
 
-    void SoundFont::readInfoChunk(std::ifstream &ifs, std::size_t size) {
+    void SoundFont::readInfoChunk(qb64rust_file &ifs, std::size_t size) {
         for (std::size_t s = 0; s < size;) {
             const RIFFHeader subchunkHeader = readHeader(ifs);
             s += sizeof(subchunkHeader) + subchunkHeader.size;
@@ -618,13 +617,13 @@ namespace primesynth {
                 break;
             }
             default:
-                ifs.ignore(subchunkHeader.size);
+                ifs.skip(subchunkHeader.size);
                 break;
             }
         }
     }
 
-    void SoundFont::readSdtaChunk(std::ifstream &ifs, std::size_t size) {
+    void SoundFont::readSdtaChunk(qb64rust_file &ifs, std::size_t size) {
         for (std::size_t s = 0; s < size;) {
             const RIFFHeader subchunkHeader = readHeader(ifs);
             s += sizeof(subchunkHeader) + subchunkHeader.size;
@@ -637,13 +636,13 @@ namespace primesynth {
                 ifs.read(reinterpret_cast<char *>(sampleBuffer_.data()), subchunkHeader.size);
                 break;
             default:
-                ifs.ignore(subchunkHeader.size);
+                ifs.skip(subchunkHeader.size);
                 break;
             }
         }
     }
 
-    template <typename T> void readPdtaList(std::ifstream &ifs, std::vector<T> &list, std::uint32_t totalSize, std::size_t structSize) {
+    template <typename T> void readPdtaList(qb64rust_file &ifs, std::vector<T> &list, std::uint32_t totalSize, std::size_t structSize) {
         if (totalSize % structSize != 0) {
             throw std::runtime_error("invalid chunk size");
         }
@@ -653,7 +652,7 @@ namespace primesynth {
         }
     }
 
-    void readModulator(std::ifstream &ifs, sf::Modulator &mod) {
+    void readModulator(qb64rust_file &ifs, sf::Modulator &mod) {
         std::uint16_t data;
         ifs.read(reinterpret_cast<char *>(&data), 2);
 
@@ -664,7 +663,7 @@ namespace primesynth {
         mod.type = static_cast<sf::SourceType>((data >> 10) & 63);
     }
 
-    void readModList(std::ifstream &ifs, std::vector<sf::ModList> &list, std::uint32_t totalSize) {
+    void readModList(qb64rust_file &ifs, std::vector<sf::ModList> &list, std::uint32_t totalSize) {
         static const size_t STRUCT_SIZE = 10;
         if (totalSize % STRUCT_SIZE != 0) {
             throw std::runtime_error("invalid chunk size");
@@ -681,7 +680,7 @@ namespace primesynth {
         }
     }
 
-    void SoundFont::readPdtaChunk(std::ifstream &ifs, std::size_t size) {
+    void SoundFont::readPdtaChunk(qb64rust_file &ifs, std::size_t size) {
         std::vector<sf::PresetHeader> phdr;
         std::vector<sf::Inst> inst;
         std::vector<sf::Bag> pbag, ibag;
@@ -721,7 +720,7 @@ namespace primesynth {
                 readPdtaList(ifs, shdr, subchunkHeader.size, 46);
                 break;
             default:
-                ifs.ignore(subchunkHeader.size);
+                ifs.skip(subchunkHeader.size);
                 break;
             }
         }

@@ -1,6 +1,6 @@
 # Status and next steps
 
-Updated 2026-12-23, after release 0.10.0.
+Updated 2026-12-26, for the merge that brings release 0.11.0.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
@@ -10,8 +10,11 @@ commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 Pull request 47 (`45a59f1a`, branch `merge-github-fixes`) is the last release merged into `main`, as 0.10.0
 (tag `v0.10.0`, 2026-12-23; `CHANGELOG.md`): dependencies per project, first values for `STATIC`, types for
 `CONST`, smaller programs, builds in folders with spaces or symbols, fixes in libqb, and the end of the libqb
-cleanup. The GitHub release has its six files, and the website shows it. No milestone is open. The branch in
-progress is `fixing-things`.
+cleanup. The GitHub release has its six files, and the website shows it. No milestone is open.
+
+The branch in progress is `fixing-things`, which brings 0.11.0: the `TRY` block, `next` without `ON ERROR` and `RESUME`,
+the lint `gosub-no-return`, QB64pe's later fixes, and fixes for conventional memory and for files on Linux
+(`CHANGELOG.md`). The large run of the `TRY` block (OpenSpec change `try-catch`) is this merge's.
 
 ## Waiting on the user
 
@@ -32,8 +35,10 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
-- **`ON ERROR` and `RESUME` leave `next`**, a small change of its own (user, 2026-12-25), now that the `TRY` block is built
-  (OpenSpec change `try-catch`, archived). The large run of `try-catch` is the next merge into `main`.
+- **`FINALLY` in the `TRY` block, and no "Continue?" in `next`**, as one OpenSpec change after 0.11.0 (`studies\77` §3 and §5;
+  user, 2026-12-26).
+- **Smaller programs: C++ streams and the name demangler are out of libqb** (OpenSpec change
+  `libqb-without-streams`, built on 2026-12-26). It goes into 0.11.0. `studies\78` §9 has three open questions.
 - **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
   2026-12-18). All of Q1 to Q38 are ruled. The compile errors of Q12, Q14, Q27, Q29, Q30 and Q38 are built (spec
   `compiler/editions`, "Forms the next edition leaves out"), and so are the forms it allows of Q16, Q19, Q20, Q22

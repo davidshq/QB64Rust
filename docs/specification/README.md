@@ -76,8 +76,8 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `flow.end.5`, in [10-control-flow.md](10-control-flow.md): How much of `n` an exit code keeps is implementation-defined: 32 bits on Windows, 8 on Linux and macOS.
 - `proc.def.8`, in [11-procedures.md](11-procedures.md): How deep calls may nest is implementation-defined. When the stack is full, the program ends with the message "Out of stack space".
 - `proc.decl.5`, in [11-procedures.md](11-procedures.md): What a C function does is undefined here. Where a library's file is looked for is implementation-defined; the reference's page [`DECLARE LIBRARY`](../reference/entries/declare-library.md) says where.
-- `array.make.11`, in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md): How many elements fit in memory is implementation-defined. A `DIM` or `REDIM` of more ends the program with the message "Out of memory", which `ON ERROR` does not trap.
-- `array.ref.14`, in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md): When a record that cannot be reached is freed is implementation-defined. After an error whose handler ends with `RESUME label`, the records that the variables of a procedure left so refer to are kept until the program ends.
+- `array.make.11`, in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md): How many elements fit in memory is implementation-defined. A `DIM` or `REDIM` of more ends the program with the message "Out of memory", which no `TRY` block takes.
+- `array.ref.14`, in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md): When a record that cannot be reached is freed is implementation-defined.
 - `error.event.6`, in [14-run-time-errors.md](14-run-time-errors.md): Between which two statements an event is noticed is implementation-defined, and so is how exact a timer is.
 <!-- end generated -->
 
@@ -120,5 +120,4 @@ Appendix C: each rule that leaves something to the platform or to the implementa
 - `array.make.2` (open: Q35), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
 - `array.make.8` (open: Q35), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
 - `array.make.9` (open: Q35), in [12-arrays-records-lists-maps.md](12-arrays-records-lists-maps.md)
-- `error.resume.6` (open: Q37), in [14-run-time-errors.md](14-run-time-errors.md)
 <!-- end generated -->

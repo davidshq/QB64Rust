@@ -1385,7 +1385,7 @@ def errors_md() -> str:
         f'`{ERROR_TEXTS.as_posix()}`. Any other number prints "Unprintable error". `ERROR 0` and a negative',
         "number raise error 5 (`verification\\v82_s3_error_numbers`).",
         "",
-        "`ON ERROR` traps every error but these, which end the program: "
+        "`ON ERROR` and a `TRY` block take every error but these, which end the program: "
         + FATAL_ERRORS
         + ", such as",
         '"Out of stack space" ([Memory blocks](chapters/mem-blocks.md),',

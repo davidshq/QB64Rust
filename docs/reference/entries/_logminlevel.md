@@ -24,7 +24,7 @@ The level comes from the `QB64PE_LOG_*` environment variables. The test runner s
 The levels are 1 for trace, 2 for information, 3 for warnings and 4 for errors: entries of the level given and above
 are written. 5 means that no log is written anywhere, as when no log handler is set, so a program may skip making
 the text of its entries. With a handler and no level set, the level is 2.
-<!-- src: read: libqb\internal\c\libqb\src\logging\logging.cpp:25-50 -->
+<!-- src: read: libqb\internal\c\libqb\src\logging\logging.cpp:24-49 -->
 
 ## Errors
 

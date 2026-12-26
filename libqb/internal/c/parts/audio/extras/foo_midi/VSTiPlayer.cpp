@@ -246,10 +246,10 @@ bool VSTiPlayer::Startup() {
                 Sum += *ch++ * 820109;
             }
 
-            std::stringstream sumHex;
-            sumHex << std::hex << Sum;
+            char sumHex[9]; // QB64Rust: QB64pe uses std::stringstream
+            snprintf(sumHex, sizeof(sumHex), "%x", Sum);
 
-            CommandLine += sumHex.str();
+            CommandLine += sumHex;
         }
     }
 

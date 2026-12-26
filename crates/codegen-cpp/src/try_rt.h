@@ -9,11 +9,11 @@ static thread_local uint8 qbr_try_open = 0;
 // Whether the line of the pending error is noted: the first test an error meets stands at the line that raised it.
 static uint8 qbr_try_lined = 0;
 
-// Whether the pending error is one that a TRY block takes: files, devices and the program's own numbers. 91, "Object
-// variable not set", is a mistake in the program, as every number below 50 is.
+// Whether an error is pending that a TRY block takes: every one but 300 to 315, the memory errors and a failed _ASSERT,
+// which end the program past a handler of ON ERROR too (fix_error). The other fatal errors never become pending.
 static inline bool qbr_try_takes() {
     uint32 n = new_error;
-    return n >= 50 && n <= 255 && n != 91;
+    return n && (n < 300 || n > 315);
 }
 
 static inline void qbr_try_line(uint32 line, uint32 include_line = 0, const char *file = NULL) {

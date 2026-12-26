@@ -1,7 +1,7 @@
 # 14. Run-time errors
 
 A run-time error has a number. The rules under Exceptions in each chapter say which statement raises which. This
-chapter says what an error does, how a program traps one, and how it runs a SUB when an event happens.
+chapter says what an error does, how a program takes one, and how it runs a SUB when an event happens.
 
 ## 14.1 The errors of the core language
 
@@ -22,7 +22,6 @@ chapter says what an error does, how a program traps one, and how it runs a SUB 
   | 9 | Subscript out of range | an index outside its bounds, an array without elements, a missing item or key |
   | 10 | Duplicate definition | a second `DIM` of an array, a `REDIM` of a static one |
   | 11 | Division by zero | `\` and `MOD` by 0 |
-  | 20 | RESUME without error | `RESUME` when no handler runs |
   | 53 | File not found | `RUN` of a program that is not there |
   | 91 | Object variable not set | a field used through `NOTHING`, a FUNCTION that gives no record |
 
@@ -31,13 +30,13 @@ chapter says what an error does, how a program traps one, and how it runs a SUB 
   character. An error in `message$` is raised in place of error `n`.
   <!-- src: language/error-handling "ERROR, ERR and ERL"; compiler/fixes "Named fixes"; libqb\internal\c\libqb\src\qb64rust-error-message.cpp -->
   <!-- test: verification\v82_s3_error_numbers; tests\corpus\slice\s11_on_error; verification\v105_d1_error_message; tests\libqb\whole\error_handle.h -->
-- `error.num.3` `ERR` is the number of the error that a handler or a `CATCH` part is handling, and 0 when none is.
+- `error.num.3` `ERR` is the number of the error that a `CATCH` part is handling, and 0 when none is.
   `_ERRORMESSAGE$` is the message of the last error.
   <!-- src: language/error-handling "ERROR, ERR and ERL"; language/error-handling "An error's message" -->
   <!-- test: tests\corpus\slice\s11_on_error; tests\corpus\slice\s136_errorline; crates\driver\tests\it\tries.rs -->
 - `error.num.4` `_ERRORLINE` is the line of the last error, `_INCLERRORLINE` and `_INCLERRORFILE$` are the line and the file
   when it was in an included file, and `ERL` is the last line number that the program passed before it. All keep their
-  value after `RESUME`.
+  value after `END TRY`.
   <!-- src: language/error-handling "The line and file of an error"; language/error-handling "ERROR, ERR and ERL" -->
   <!-- test: tests\corpus\slice\s136_errorline; tests\corpus\slice\s137_errorline_include; tests\frontend\line_numbers -->
 
@@ -46,12 +45,17 @@ chapter says what an error does, how a program traps one, and how it runs a SUB 
 ### Examples
 
 ```qb64
-ON ERROR GOTO trap
+DIM x AS LONG
 x = 7
-x = ASC("")         ' error 5; x is still 7
-PRINT "a"; ASC("")  ' prints a, and no line end
-END
-trap: RESUME NEXT
+TRY
+    x = LOF(5)          ' error 52: no file is open as #5
+CATCH
+    PRINT x             ' x is still 7
+END TRY
+TRY
+    PRINT "a"; LOF(5)   ' prints a, and no line end
+CATCH
+END TRY
 ```
 
 ### Semantics
@@ -104,27 +108,24 @@ CLOSE #1
   `END TRY`.
   <!-- src: crates\codegen-cpp\src\tries.rs -->
   <!-- test: crates\driver\tests\it\tries.rs; tests\frontend\try_catch_cpp -->
-- `error.try.2` A block takes the errors numbered 50 to 90 and 92 to 255. Every other error behaves as if the block were not
-  there.
+- `error.try.2` A block takes every error but those of `error.trap.6`: a missing file as well as a bad subscript.
   <!-- src: crates\codegen-cpp\src\try_rt.h -->
   <!-- test: crates\driver\tests\it\tries.rs -->
 - `error.try.3` An error goes to the innermost `TRY` part being run, in the procedure that raised it or in one that called
   it. Each procedure between them is left at once, as `EXIT SUB` leaves it, and the statement that made the call is
-  abandoned. When no `TRY` part is being run, the error goes to the handler (14.4).
+  abandoned. When no `TRY` part is being run, the error ends the program (14.4).
   <!-- src: crates\codegen-cpp\src\tries.rs -->
   <!-- test: crates\driver\tests\it\tries.rs; verification\v105_c1_leaving_procedures -->
 - `error.try.4` In a `CATCH` part `ERR` is the number of the error it took, also after a call of a procedure that took one of
-  its own. After a handler (14.4) took another error in the part and resumed, it is 0. When the part ends or is left, `ERR`
-  is what it was before the block.
+  its own. When the part ends or is left, `ERR` is what it was before the block.
   <!-- src: crates\codegen-cpp\src\tries.rs -->
   <!-- test: crates\driver\tests\it\tries.rs -->
-- `error.try.5` A block takes no error of its own `CATCH` part. It goes to the next `TRY` part around the block, or to the
-  handler.
+- `error.try.5` A block takes no error of its own `CATCH` part. It goes to the next `TRY` part around the block, or ends the
+  program.
   <!-- src: crates\codegen-cpp\src\tries.rs -->
   <!-- test: crates\driver\tests\it\tries.rs -->
 - `error.try.6` `RETURN`, `EXIT` and `GOTO` may leave either part, and the block then takes no error. A jump into a part from
-  outside it, also from the other part, is an error when compiling. So are `ON ERROR GOTO` and `RESUME` with a label in a
-  part. The `RETURN` here is the one that leaves a procedure.
+  outside it, also from the other part, is an error when compiling. The `RETURN` here is the one that leaves a procedure.
   <!-- src: crates\sema\src\check\flow.rs -->
   <!-- test: crates\driver\tests\it\tries.rs; tests\frontend\try_catch_jumps_errors -->
 - `error.try.7` When the header of a block inside a `TRY` part raises an error that a block takes, no statement of the
@@ -143,7 +144,7 @@ CLOSE #1
   <!-- src: crates\sema\src\check\blocks.rs -->
   <!-- test: tests\frontend\try_catch_places_errors -->
 
-## 14.4 Handlers
+## 14.4 Errors that no block takes
 
 ### Syntax
 
@@ -158,83 +159,21 @@ ErrorStatement = TryBlock
 ```
 <!-- end grammar -->
 
-### Examples
-
-```qb64
-ON ERROR GOTO trap
-PRINT 1 \ 0
-PRINT "done"
-END
-
-trap:
-PRINT "error"; ERR; "in line"; _ERRORLINE
-RESUME NEXT
-```
-
 ### Semantics
 
-- `error.trap.1` `ON ERROR GOTO label` makes the statements at the label the program's *handler*. The label, or line
-  number, belongs to the main module. There is one handler for the whole program: one set in a procedure stays after
-  the procedure ends, and an error in any procedure goes to it.
-  <!-- src: language/error-handling "Error handler"; language/error-handling "Errors raised inside procedures"; language/error-handling "Line numbers in error handling" -->
-  <!-- test: tests\corpus\slice\s11_on_error; verification\v17_d_on_error_sub_stays; tests\frontend\error_handling_errors -->
-- `error.trap.2` `ON ERROR GOTO 0` takes the handler away.
-  <!-- src: language/error-handling "Error handler" -->
-  <!-- test: tests\corpus\slice\s11_on_error -->
-- `error.trap.3` `ON ERROR GOTO _NEWHANDLER label` keeps the handler that was set and sets another. `ON ERROR GOTO
-  _LASTHANDLER` sets the one that was kept last again. With none kept, there is no handler. `ON ERROR GOTO 0` forgets
-  them all.
-  <!-- src: language/error-handling "The handler chain" -->
-  <!-- test: verification\v50_a_chain; tests\frontend\handler_chain_typed; tests\frontend\handler_chain_errors -->
-- `error.trap.4` A handler runs until a `RESUME`. Leaving it with `GOTO` does not end it.
-  <!-- src: language/error-handling "Error handler"; language/error-handling "Resume" -->
-  <!-- test: tests\corpus\slice\s11_on_error -->
-- `error.trap.5` An error that no handler takes ends the program with its message and the exit code 1. So does an error
-  that is raised while a handler runs. The program may first ask its user whether to go on.
+- `error.trap.7` `ON ERROR` and `RESUME` are errors when compiling, in every form. A `TRY` block takes their place.
+  <!-- src: compiler/editions "Forms the next edition leaves out" -->
+  <!-- test: crates\driver\tests\it\editions.rs -->
+- `error.trap.5` An error that no `TRY` block takes ends the program with its message and the exit code 1. The program may
+  first ask its user whether to go on.
   <!-- src: language/error-handling "Error handler"; language/error-handling "The exit code of a program ended by an error" -->
-  <!-- test: verification\v17_b_untrapped; tests\corpus\slice\s19_header_errors -->
-- `error.trap.6` Some errors end the program even with a handler, with messages of their own. "Out of stack space" and "Out
-  of memory" for an array are two of them. The reference's appendix lists their numbers.
+  <!-- test: verification\v17_b_untrapped; crates\driver\tests\it\tries.rs -->
+- `error.trap.6` Some errors end the program from inside a `TRY` part too, with messages of their own. "Out of stack
+  space" and "Out of memory" for an array are two of them. The reference's appendix lists their numbers.
   <!-- src: language/error-handling "Error handler" -->
   <!-- test: none -->
 
-## 14.5 RESUME
-
-### Semantics
-
-- `error.resume.1` `RESUME` ends the handler and runs the statement that raised the error again, from its start.
-  `RESUME 0` is the same.
-  <!-- src: language/error-handling "Resume" -->
-  <!-- test: verification\v17_b_resume; tests\corpus\slice\s11_on_error -->
-- `error.resume.2` `RESUME NEXT` ends the handler and goes on with the statement after the one that raised the error, also
-  when that is in a procedure.
-  <!-- src: language/error-handling "Resume"; language/error-handling "Errors raised inside procedures" -->
-  <!-- test: verification\v17_b_resume_next; tests\corpus\slice\s11_on_error -->
-- `error.resume.3` `RESUME label` ends the handler and goes on at the label, which belongs to the main module. The calls
-  of procedures that were running are left.
-  <!-- src: language/error-handling "Resume" -->
-  <!-- test: tests\frontend\error_handling_typed; tests\corpus\slice\s11_on_error -->
-- `error.resume.4` `RESUME` in a procedure is an error when compiling.
-  <!-- src: language/error-handling "Fix resume-in-procedure" -->
-  <!-- test: tests\frontend\decided_fixes_errors -->
-- `error.resume.5` After an error in the condition of an `IF`, an `ELSEIF`, a `WHILE` or a `DO`, `RESUME NEXT` goes on
-  after the whole block.
-  <!-- src: language/error-handling "Fix resume-after-block" -->
-  <!-- test: tests\frontend\decided_fixes_cpp; crates\driver\tests\it\editions.rs -->
-- `error.resume.6` (open: Q37) After an error in the header of a `FOR`, `RESUME NEXT` goes on in the body, and the counter keeps its
-  value. After one in a `SELECT CASE`, it goes on with the tests, where the value that raised the error counts as 0 or
-  the empty string.
-  <!-- open: Q37 -->
-  <!-- src: language/error-handling "Errors in block headers"; language/control-flow "Errors in SELECT CASE" -->
-  <!-- test: tests\corpus\slice\s19_header_errors; tests\frontend\lower_header_errors; tests\corpus\slice\s28_select_case -->
-
-### Exceptions
-
-- `error.resume.7` `RESUME` when no handler runs raises error 20.
-  <!-- src: language/error-handling "Resume" -->
-  <!-- test: tests\corpus\slice\s11_on_error -->
-
-## 14.6 Events
+## 14.5 Events
 
 ### Syntax
 
@@ -271,8 +210,8 @@ END SUB
   event off and forgets one that happened. `STOP` keeps one that happens until the next `ON`.
   <!-- src: language/events "Event switches" -->
   <!-- test: tests\corpus\slice\s134_events_timer; tests\frontend\events_typed -->
-- `error.event.4` The SUB runs between two statements, never inside one. It does not run while an error handler runs, nor
-  while it is itself still running.
+- `error.event.4` The SUB runs between two statements, never inside one. It does not run while it is itself still
+  running.
   <!-- src: language/events "When an event is serviced" -->
   <!-- test: tests\corpus\slice\s134_events_timer -->
 
@@ -292,5 +231,5 @@ END SUB
 ### Remarks
 
 Against the edition `qb64pe`, `next` has the `TRY` block and `ERROR` with a message, stores nothing when a statement fails,
-goes on after a block whose condition raised an error, refuses `RESUME` in a procedure, and has no events that run a
+has no `ON ERROR` and no `RESUME`, and has no events that run a
 label.

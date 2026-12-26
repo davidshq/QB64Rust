@@ -1,7 +1,7 @@
 # RESUME
 
 `RESUME` ends an error handler. `RESUME` runs the failed statement again, `RESUME NEXT` goes on after it, and `RESUME
-label` goes on at a label.
+label` goes on at a label. The edition `next` does not have it: a [`TRY`](try.md) block takes the place of a handler.
 
 ## Syntax
 
@@ -21,10 +21,6 @@ makes the statement succeed.
 `RESUME NEXT` goes on with the statement after the one that raised the error. `RESUME label` goes on at the label.
 <!-- src: language/error-handling "Resume" -->
 
-In the edition `next`, `RESUME label` may leave a block and may not go into one, as a `GOTO`: "`RESUME again`
-jumps into the `DO` on line 8: a jump may only leave a block".
-<!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
-
 Each form ends the handler and sets `ERR` back to 0. `ERL` and `_ERRORLINE` keep their values.
 <!-- src: language/error-handling "Resume"; language/error-handling "ERROR, ERR and ERL" -->
 
@@ -43,6 +39,9 @@ In a SUB, `RESUME label` takes a label of the SUB, and the other forms leave the
 
 ## Errors
 
+- In the edition `next`, every form is a compile error: "`RESUME` ends a handler of `ON ERROR`: use a `TRY` block, whose
+  `CATCH` part goes on after `END TRY` (the edition `next`)".
+  <!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 - `RESUME` while no error is being handled raises run-time error 20.
   <!-- src: language/error-handling "Resume" -->
 - `RESUME` in a FUNCTION is a compile error: "`RESUME` cannot stand in a FUNCTION: QB64pe's C++ for it does not
@@ -94,4 +93,4 @@ Press any key to continue
 
 ## See also
 
-[`ON ERROR`](on-error.md), [`ERR`](err.md), [`ERL`](erl.md).
+[`ON ERROR`](on-error.md), [`TRY`](try.md), [`ERR`](err.md), [`ERL`](erl.md).

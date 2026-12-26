@@ -509,16 +509,6 @@ void sub__maptriangle(int32_t cull_options, float sx1, float sy1, float sx2, flo
         'Fixed point division: a/b -> a*65536/b (using intermediate _INTEGER64)
     */
 
-    /* debugging method
-        std::ofstream f;
-        char fn[] = "c:\\qb64\\20c.txt";
-        f.open(fn, std::ios::app);
-        f<<"\n";
-        f<<variablename;
-        f<<"\n";
-        f.close();
-    */
-
     int32_t limit, limit2, nlimit, nlimit2;
 
     //----------------------------------------------------------------------------------------------------------------------------------------------------

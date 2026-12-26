@@ -1398,7 +1398,11 @@ impl Server {
         } else {
             diagnostics.error_count()
         };
-        let warnings = list.iter().filter(|d| d.severity == Severity::Warning).count();
+        // The one at `$DEBUG` is published as a hint (`analysis::DEBUG_HINT`).
+        let warnings = list
+            .iter()
+            .filter(|d| d.severity == Severity::Warning && !d.is_debug_warning())
+            .count();
         let per_file = analysis.lsp_diagnostics(&list);
         self.publish_program(key, analysis, per_file);
         let answer = serde_json::json!({ "errors": errors, "warnings": warnings });

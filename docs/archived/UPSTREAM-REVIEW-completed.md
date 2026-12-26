@@ -30,6 +30,11 @@ newest first:
 | `996668229` | `_SNDCLOSE` frees the `_MEMSOUND` lock on the program's thread (pull request 812) | Taken 2026-11-29: D-084 |
 | `50c371e13`, one line of its audio part | The audio thread takes the raw stream's lock (pull request 800) | Taken 2026-11-08: D-062 |
 
+## 2026-12-26: no new commits after `a5007adca`
+
+Pulled for the merge of branch `fixing-things`. QB64pe's `main` still ends at `a5007adca`. Its new branch
+`fix/LinuxReadOnlyFile` is not merged there and was not read.
+
 ## 2026-12-23: `a33d8e464` to `a5007adca` (3 commits)
 
 Read for the merge of branch `merge-github-fixes`, from `..\QB64pe-latest` pulled that day.

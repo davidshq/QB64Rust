@@ -20,20 +20,21 @@ text and [`_ERRORLINE`](_errorline.md) the line that raised it, which may be in 
 over, and `ERR` is what it was before the block.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
-A `CATCH` part takes these errors:
+A `CATCH` part takes every error that `ON ERROR` traps:
 
-| Numbers | What they are |
+| What | Numbers, for example |
 |---|---|
-| 50 to 90 | Files and devices: 53 "File not found", 54 "Bad file mode", 55 "File already open", 61 "Disk full", 62 "Input past end of file", 70 "Permission denied", 75 "Path/File access error", 76 "Path not found" and others |
-| 92 to 255 | The numbers a program or a library raises with [`ERROR`](error.md) |
+| Files and devices | 53 "File not found", 55 "File already open", 62 "Input past end of file", 70 "Permission denied", 75 "Path/File access error", 76 "Path not found" |
+| Bad data and mistakes in the program | 5 "Illegal function call", 6 "Overflow", 9 "Subscript out of range", 11 "Division by zero", 91 "Object variable not set" |
+| The program's own | The numbers a program or a library raises with [`ERROR`](error.md) |
 <!-- src: crates\driver\tests\it\tries.rs; libqb\internal\c\libqb\src\error_handle.cpp -->
 
-Every other error passes the block by, as if it were not there: 5 "Illegal function call", 6 "Overflow", 9 "Subscript out
-of range", 11 "Division by zero" and 91 "Object variable not set" among them. They are faults to correct in the program.
+A failed [`_ASSERT`](_assert.md), "Out of stack space", the errors of memory blocks and a few others end the program inside
+a block too. [Run-time errors](../appendix-errors.md) lists them.
 <!-- src: crates\driver\tests\it\tries.rs; libqb\internal\c\libqb\src\error_handle.cpp -->
 
-Print `_ERRORMESSAGE$` in a `CATCH` part, also while you expect one error only. Another may come in its place, such as 55
-where a file was left open.
+Print or log `_ERRORMESSAGE$` in a `CATCH` part, also while you expect one error only. Another may come in its place, such as
+55 where a file was left open, or 9 from a mistake in the lines of the block. A part that says nothing hides it.
 <!-- src: libqb\internal\c\libqb\src\error_handle.cpp -->
 
 A file that the `TRY` part opened stays open when a later statement fails. Close it after `END TRY`, where both parts go
