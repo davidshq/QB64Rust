@@ -112,3 +112,8 @@ branch pushed and are started with `gh workflow run`. Each push is asked of the 
     sets 437 itself.
   - `cli`: `a_program_in_any_folder_builds`, new since the second run, counted Mesa's two DLLs, which the tests put
     beside each program they run on GitHub. It now leaves them out.
+  Fourth full run, 2026-12-26 (run 52038190501, commit `cf7a748f`, the merge of 0.11.0): 1 h 23 min. Both programs
+  above passed. Four steps failed, `verification-whole` and `verification-list` on Windows, `linux-corpus` and
+  `linux-verification` on Linux, on 9 programs. None is a fault of GitHub's: each recorded output was older than a
+  change made on purpose (D-121, D-123, D-130, D-132). The user merged and released with them
+  (`DECISIONS-SMALL.md` 2026-12-26).
