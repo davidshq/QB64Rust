@@ -1,22 +1,20 @@
 # Status and next steps
 
-Updated 2026-12-23, for the merge of release 0.10.0.
+Updated 2026-12-26, for the merge that brings release 0.11.0.
 
 This file holds the current state only. When a step is done, delete its line; its record is the change, the
 commit and `DECISIONS.md`. Only "Waiting on the user" asks the user anything.
 
 ## Where we are
 
-Pull request 46 (`4511b75e`, branch `merge-pass-cache`) is the last release merged into `main`, as 0.9.0
-(tag `v0.9.0`, 2026-12-21; `CHANGELOG.md`): shared records (`REF TYPE`, `NEW`, `NOTHING`), the edition `next`
-refusing older forms and unused labels, `qb64rust --sanitize address`, fixes for list and map items removed
-while in use, the pass cache in `just merge`, and the merge on GitHub's runners. The GitHub release has its six
-files. No milestone is open.
+Pull request 47 (`45a59f1a`, branch `merge-github-fixes`) is the last release merged into `main`, as 0.10.0
+(tag `v0.10.0`, 2026-12-23; `CHANGELOG.md`): dependencies per project, first values for `STATIC`, types for
+`CONST`, smaller programs, builds in folders with spaces or symbols, fixes in libqb, and the end of the libqb
+cleanup. The GitHub release has its six files, and the website shows it. No milestone is open.
 
-The branch `merge-github-fixes` brings release 0.10.0 (`CHANGELOG.md`): dependencies per project, first values
-for `STATIC`, types for `CONST`, smaller programs, builds in folders with spaces or symbols, fixes in libqb, and
-the end of the libqb cleanup. It also fixes the steps that failed only on GitHub's runners
-(`openspec\changes\merge-on-github\tasks.md` task 6.1).
+The branch in progress is `fixing-things`, which brings 0.11.0: the `TRY` block, `next` without `ON ERROR` and `RESUME`,
+the lint `gosub-no-return`, QB64pe's later fixes, and fixes for conventional memory and for files on Linux
+(`CHANGELOG.md`). The large run of the `TRY` block (OpenSpec change `try-catch`) is this merge's.
 
 ## Waiting on the user
 
@@ -37,71 +35,63 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
+- **`FINALLY` in the `TRY` block, and no "Continue?" in `next`**, as one OpenSpec change after 0.11.0 (`studies\77` §3 and §5;
+  user, 2026-12-26).
+- **Smaller programs: C++ streams and the name demangler are out of libqb** (OpenSpec change
+  `libqb-without-streams`, built on 2026-12-26). It goes into 0.11.0. `studies\78` §9 has three open questions.
 - **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
   2026-12-18). All of Q1 to Q38 are ruled. The compile errors of Q12, Q14, Q27, Q29, Q30 and Q38 are built (spec
   `compiler/editions`, "Forms the next edition leaves out"), and so are the forms it allows of Q16, Q19, Q20, Q22
   and Q31 ("Forms only the next edition allows"). The rulings left change what programs do or need a design.
   `docs\specification\` holds all 14 chapters, the grammar and the appendixes. An open rule describes what the
   compiler does today. Conformance programs (`studies\67` §8 step 5) wait for the user's word.
-- **Shared records (`REF TYPE`) are built**: the extension `REFTYPES` of the edition `next`, archived OpenSpec
-  change `ref-type`. Its large run is the next merge's.
-- **The next merge into `main` is run as `just merge --force`** (archived OpenSpec change `merge-pass-cache`,
-  task 5.1). The pass cache is empty, so it takes about as long as a plain merge, fills the cache and sets the first
-  date of an uncached run. The merge after it is the first to use the cache: record its times of
-  `verification-whole` and `linux-verification`, and how many programs were not run (task 5.2).
-- **That merge runs on GitHub's runners** (OpenSpec change `merge-on-github`, task 6.1; user, 2026-12-20).
-  The first full run there (2026-12-21) took 1 h 43 min against the local 3 h 10 min, and failed 7 steps on
-  Windows and 1 on Linux that passed in the last local merge. Task 6.1 lists them. `tools`, `ruff` and `cli`
-  are fixed on `merge-github-fixes`, as a second run there showed the same day. The fixes for the others came after
-  that run, so the next one tests them (task 6.1).
+- **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The uncached run
+  of 2026-12-23 saved its cache on GitHub under the branch `merge-github-fixes`. GitHub lets a run read only the
+  caches of its own branch and of `main`, so the first merge run of `fixing-things` finds none and runs every program.
+  Whether the cache should be saved for `main` is open. At the first merge that uses it, record the times of
+  `verification-whole` and `linux-verification`, and how many programs were not run.
+- **No merge run on GitHub's runners has passed yet** (OpenSpec change `merge-on-github`, task 6.1). The run for
+  0.10.0 failed 3 Windows steps from two faults of the tests' setup. Both are fixed, and the next merge run tries the
+  fixes.
 - **Review QB64pe's new commits at the next merge** (`AGENTS.md` working rule 7). Last reviewed: `a5007adca`
   (`docs\todo\UPSTREAM-REVIEW.md`).
-- **libqb's `static` working variables are plain locals** (archived OpenSpec change `libqb-static-locals`,
-  and `DECISIONS.md` 2026-12-19 for the files that had no unit tests). The `check` step `libqb-uninitialized`
-  keeps libqb free of reads before a set. The whole-suite run of both, with the loopback network tests, is the
-  next merge into `main`.
-- **Three window tests of libqb have not run in the suites VM or on GitHub's runners yet**:
-  `tests\libqb\whole\hardware_drawing`, `libqb_end_window` and `keyboard_window`. The next merge runs them.
-  `keyboard_window` needs its window to have the focus on the hidden desktop, as it has on the host.
-  `icon_window` and `hardware_rendering_window` pass in the VM.
-- **The step `sanitize` has not passed whole yet** (`DECISIONS.md` 2026-12-20). Its first run in the VM passed 95
-  of 96 programs with no report. `v98_d1_ways_out` timed out, and passed on the host once the runner left libqb's
-  log off. The next `check full` or merge runs the step again.
 - **Timeouts in the VM during a merge.** `libqb-unit` (120 s for a build) times out on programs that take seconds
   alone. A different set each run. The merge runs its steps one at a time, so no other step of it causes this. The
   likely cause was Microsoft Defender's scanning in the VM, which skips our folders since 2026-12-16 (`studies\66`
-  §5.2): see at the next merge whether they end. `community` checks such a program again alone.
+  §5.2): see at the next merge run in the VM whether they end. `community` checks such a program again alone.
 - **The website's branch `earlier-docs`**, which keeps a copy of the documentation of release 0.5.0
   (`DECISIONS.md` 2026-12-08), is pushed but not merged into the website's `main`.
 - **The tutorial and the cookbook are rewritten for `next`** where that fits, as a change after `guide-topics`
   (user, 2026-12-08).
 - **Dependencies per project are built** (`studies\50` §6.4 step 1): the `[dependencies]` table, `qb64rust.lock`
-  and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). Its large run is the next
-  merge's. The steps after it: the editor's part (`studies\50` §6.4 step 2: completion, hover
+  and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). The steps after it:
+  the editor's part (`studies\50` §6.4 step 2: completion, hover
   and an "add library" command), and a dependency's C or C++ part (the change's design, "Non-Goals").
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Numbers at the last full runs
 
-Pull request 44 (2026-12-16): `just merge` at `b095cdd2`, with the whole suites in the suites VM, 2 h 56 min.
-45 steps passed and `v37-libs` stood. `sandbox` failed on `mousemove_readback`, which read 0, 0 after
-`_MOUSEMOVE` in a graphics screen; it passed alone, and `just merge` again ran only `sandbox`, which passed: 27 of 27. Programs that
-failed under load and passed alone: `v42_a_timer` (verification) and `k07_inkey_modifiers` (Linux corpus).
-The fix to the community check after `b095cdd2` was not run in a merge (user, 2026-12-16; `DECISIONS-SMALL.md`).
+Pull request 47 (2026-12-23): `check merge --force` at `aec940fd` on GitHub's runners (run 51460223994), 1 h 11 min:
+the writers 5 min, then Windows 1 h 6 min and Linux 16 min side by side. Every Linux step passed. On Windows 42 steps
+passed and 3 failed, from two faults of the tests' setup: `cli` (`a_program_in_any_folder_builds`), and
+`verification-whole` and `verification-list` (`v40_g7_utf8_in_name`). Both are fixed after that run. The user merged
+and released with it (`DECISIONS-SMALL.md` 2026-12-23). Programs that failed under load and passed alone:
+`v42_a_timer` and `v92_a5_short_waits` (verification).
 
 | Run | Result |
 |---|---|
-| Tests (nextest), fmt, clippy, doc | 1174 pass (204 skipped), clean |
-| CLI tests that build | 179 pass (in the VM, 469 s); `format-rewrites` (1 test, on the host) 958 s |
+| Tests (nextest), fmt, clippy, doc | 1296 pass (192 skipped), clean |
+| CLI tests that build | 187 pass, 1 fails (224 s); `format-rewrites` (1 test) 384 s |
 | Full corpus | 520 pass, 7 known failures, none failing |
 | `slice.list` judged from it / without folding | 500 of 500 / 500 of 500 |
 | Full upstream | 401 pass, 3 known failures; `pass.list` 401 of 401 |
-| Full verification | 4694 pass, 54 known failures, none failing; `pass.list` 4683 of 4683 (42 min in the VM) |
+| Full verification | 4719 pass, 54 known failures, 1 failing; `pass.list` 4708 of 4709 (10 min) |
 | qbasic / differential / call-site check | 143 of 143 / 65 of 65 / 2650 of 2650 equal |
 | Format corpus / language reference's examples | 1344 of 1344 / 348 of 348 |
-| Community programs | 4143 checked, 3225 pass (pass list 3225), no regressions (27 min) |
-| Built-ins, sandbox | 376 of 390 built-ins run; sandbox 27 of 27 in the second run |
-| Linux: corpus / upstream / verification | 495 pass, 12 known, 20 skipped / 401 pass, 3 known / 4645 pass, 70 known, 33 skipped |
+| Community programs | 5049 checked, 3702 pass (pass list 3684), no regressions (4 min) |
+| Built-ins, sandbox, libqb's unit tests | 376 of 390 built-ins run; sandbox 27 of 27; libqb 50 of 50 |
+| `sanitize` / `wasm-slice` | 100 programs, no report / 35 of 35 |
+| Linux: tests / corpus / upstream / verification | 1276 pass / 496 pass, 11 known, 20 skipped / 401 pass, 3 known / 4670 pass, 71 known, 33 skipped |
 
 ## Known bugs
 
@@ -113,6 +103,10 @@ The fix to the community check after `b095cdd2` was not run in a merge (user, 20
   outside the Windows code page** (measured 2026-12-22 with a `.a` file in folders named `a&b` and `日`). A `$` is
   refused with a message. Not tested: a shared library on Linux in a folder with a space, whose
   `-Wl,-rpath <folder>` has no quotes (`crates\driver\src\library.rs`).
+- **The latest QB64pe compiles only with `--qb64pe-root <its folder>`** (measured 2026-12-24 with `a5007adca`).
+  Without it, lines 35 and 52 of its `source\utilities\file.bas` give "LIBRARY not found", also when the build is
+  started in its folder. They name headers from QB64pe's own folder (`source/utilities/filetime/filetime`), and we
+  look in the QB64pe folder we find by default, not in the one being compiled. QB64pe 4.7.0 has no such lines.
 
 ### Not being fixed
 

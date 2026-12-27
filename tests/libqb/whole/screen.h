@@ -19,6 +19,9 @@ void qbg_screen(int32 mode, int32 color_switch, int32 active_page, int32 visual_
 void sub_pcopy(int32 src, int32 dst);
 void qbsub_width(int32 option, int32 value1, int32 value2, int32 value3, int32 value4, int32 passed);
 int32 func__console();
+void sub__display();
+void sub__autodisplay();
+int32 func__autodisplay();
 extern uint32 display_page_index;
 extern uint32 write_page_index;
 extern int32 pages;
@@ -755,10 +758,19 @@ void check_screen_4() {
 
 int32_t screen_tests() {
     using namespace screen_test;
+    // With automatic display on, a change of mode waits for the display thread's lock, 30 to 40 ms each time. After
+    // _DISPLAY it needs no lock, so the checks take 1 second, not 50. check_screen comes first: its first check shows
+    // the screen as the program starts.
+    sub__display();
+    CHECK_INT("_AUTODISPLAY after _DISPLAY", func__autodisplay(), 0);
     check_screen();
     check_screen_1();
     check_screen_2();
     check_screen_3();
     check_screen_4();
+    // Again with the lock, once for each place that takes it: SCREEN, and WIDTH on a 32-bit or 256-color screen.
+    sub__autodisplay();
+    CHECK_TEXT("SCREEN 13, automatic display on", [&] { reset(); qbg_screen(13, 0, 0, 0, 0, 1); return state(); }(), "e0 320x200 m13 t0 f8 bpp1 c15,0 palF8691F51 px38C165C5 pages1");
+    CHECK_TEXT("SCREEN 32: WIDTH (40, 25), automatic display on", [&] { reset(); qbg_screen(func__newimage(64, 48, 32, 1), 0, 0, 0, 0, 1);qbsub_width(0, 40, 25, 0, 0, 3); return state(); }(), "e0 320x400 m32 t0 f16 bpp4 c4294967295,4278190080 pal00000000 px6942DDC5 pages1");
     return finish("screen");
 }

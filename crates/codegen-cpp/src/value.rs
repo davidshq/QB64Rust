@@ -191,6 +191,20 @@ impl Emitter<'_> {
         if let Some(held) = self.held_expr(v) {
             return held;
         }
+        // A call that does something is not made while an error is pending, in a file with `TRYCATCH` on (design D6 of
+        // `try-catch`): its result is then the empty value, which the statement drops.
+        if self.abandons() && !matches!(v.ty, Ty::User(_)) && crate::order::acts(self.p, v) {
+            let parts = crate::order::expr_parts(self.order_ctx(), v);
+            let holds = self.hold_parts(&parts, true);
+            let call = self.node(v);
+            self.release_holds(&parts);
+            let none = if crate::decl::is_qbs(v.ty) {
+                "qbs_new(0,1)".to_string()
+            } else {
+                format!("({})0", c_type(v.ty))
+            };
+            return crate::order::sequenced(&holds, format!("(is_error_pending()?{none}:{call})"));
+        }
         let parts = crate::order::expr_group(self.order_ctx(), v);
         self.with_holds(&parts, |e| e.node(v))
     }

@@ -141,7 +141,7 @@ statement the items have rules of their own (chapter 9).
 
 <!-- grammar: name value_name enum_function target_name indexed_name sub_name label plain_name DeclaredName -->
 ```ebnf
-name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW and NOTHING as a part between dots> .
+name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW, NOTHING, TRY and CATCH as a part between dots> .
 value_name = <a name other than AND, ELSE, EQV, IMP, MOD, NOT, OR, THEN, TO, XOR, _ANDALSO, _NEGATE and _ORELSE> .
 enum_function = <ENUMNAME or ENUMVALID, with any type suffix> .
 target_name  = <a name, but not a statement word without a type suffix> .
@@ -170,8 +170,8 @@ DeclaredName = name { "." name } .
 - `source.name.3` A reserved word, without a type suffix, names nothing: no variable, constant, procedure, label,
   type or member. The reserved words are those of the reference's appendix
   [Reserved words](../reference/appendix-reserved.md), but `LIST`, and in `next` also `ENUM`, `ENUMNAME`,
-  `ENUMVALID`, `MODULE`, `EXPORT`, `IMPORT`, `REF`, `NEW` and `NOTHING`. These nine may not be a part of a dotted
-  name either. With a type suffix a reserved word is a name: `print$` is a variable.
+  `ENUMVALID`, `MODULE`, `EXPORT`, `IMPORT`, `REF`, `NEW`, `NOTHING`, `TRY` and `CATCH`. These eleven may not be a part of a
+  dotted name either. With a type suffix a reserved word is a name: `print$` is a variable.
   <!-- src: crates\syntax\src\parser\keywords.rs; language/enums "The words of the feature are reserved where it is on"; language/collections "LIST, MAP and OF are not reserved"; tests\frontend\reftypes_new_errors.bas -->
   <!-- test: crates\syntax\tests\it\grammar.rs; tests\frontend\enum_names_taken_errors.bas -->
 

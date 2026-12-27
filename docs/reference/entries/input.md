@@ -76,6 +76,10 @@ From QB64pe: `INPUT` at the end of redirected input waits there for ever. QB64Ru
 (`DIVERGENCES-QB64PE.md` D-048).
 <!-- src: D-048 -->
 
+From QB64pe: on Windows its console output into a pipe keeps a text without a line end back, so an editor that shows a
+program's output gets the prompt after the answer. QB64Rust writes it out before it waits (`DIVERGENCES-QB64PE.md` D-132).
+<!-- src: D-132 -->
+
 From QuickBASIC 4.5: `INPUT #` of the line `"say "hi" now",7` ends the first field at the second quote and skips
 to the comma there, so it reads two fields, `say ` and 7. QB64Rust, as QB64pe, starts a new field at once and reads
 three: `say `, `hi" now"` and 7 (`DIVERGENCES-QB45.md` Q-027).

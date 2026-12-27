@@ -89,6 +89,7 @@ pub fn launch(p: &mut Proxy, m: Value) -> Result<(), String> {
     }
     p.state.session = Some(Session {
         breakpoints: breakpoints::Breakpoints::new(&symbols),
+        conditions: crate::conditions::Conditions::default(),
         symbols,
         files,
         names,

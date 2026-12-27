@@ -10,6 +10,7 @@ use crate::index::{EntryKind, Indexed};
 use lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind};
 use qb64rust_base::{FileId, Span};
 use qb64rust_builtins::{Builtin, Kind};
+use qb64rust_syntax::SyntaxKind;
 use std::fmt::Write as _;
 
 /// Where the pages of the language reference are on the project's website (`..\qb64rust-website`): a page is this
@@ -35,7 +36,8 @@ pub fn hover(ix: &Indexed, file: FileId, offset: u32) -> Option<Hover> {
             (text, span)
         }
         None => {
-            let (span, word) = word_at(&ix.analysis, file, offset)?;
+            let (span, word) =
+                word_at(&ix.analysis, file, offset).or_else(|| metacommand_at(&ix.analysis, file, offset))?;
             (builtin_text(&word).or_else(|| keyword_text(&word))?, span)
         }
     };
@@ -145,6 +147,20 @@ pub(crate) fn word_at(a: &Analysis, file: FileId, offset: u32) -> Option<(Span, 
     is_word(text).then(|| (tok.span, text.to_vec()))
 }
 
+/// The metacommand at `offset` (or just before it) of the file `file`, such as `$CONSOLE` anywhere in `$CONSOLE:ONLY`,
+/// also one in a comment (`'$INCLUDE:'a.bi'`).
+pub(crate) fn metacommand_at(a: &Analysis, file: FileId, offset: u32) -> Option<(Span, Vec<u8>)> {
+    let tokens = a.tree(file)?.root().tokens();
+    let tok = tokens
+        .iter()
+        .filter(|t| matches!(t.kind, SyntaxKind::Metacommand | SyntaxKind::MetaComment))
+        .find(|t| t.span.start <= offset && offset <= t.span.end)?;
+    let text = a.map.text(tok.span);
+    let name = &text[text.iter().position(|b| *b == b'$')?..];
+    let end = 1 + name_end(&name[1..]);
+    Some((tok.span, name[..end].to_vec()))
+}
+
 /// A name, possibly with a type suffix: a letter or `_` first, then letters, digits, `_` and `.`, then suffix
 /// characters.
 fn is_word(text: &[u8]) -> bool {
@@ -178,7 +194,7 @@ pub fn builtin_text(word: &[u8]) -> Option<String> {
         if page.about {
             write!(out, "\n\n{}", page.sentence).unwrap();
         }
-        write!(out, "\n\n{}", page_link(page)).unwrap();
+        write!(out, "\n\nFrom {}. {}", page.origin.name(), page_link(page)).unwrap();
     }
     Some(out)
 }
@@ -186,15 +202,37 @@ pub fn builtin_text(word: &[u8]) -> Option<String> {
 /// The hover of a keyword that is not a built-in (`FOR`, `CASE`): the first sentence of its page and the link to
 /// it, when the sentence is about the word; `None` for a word covered beside another (`TO` on the page of `FOR`) or
 /// with no page.
-fn keyword_text(word: &[u8]) -> Option<String> {
+pub(crate) fn keyword_text(word: &[u8]) -> Option<String> {
     help_page(word)
         .filter(|p| p.about)
-        .map(|p| format!("{}\n\n{}", p.sentence, page_link(p)))
+        .map(|p| format!("{}\n\nFrom {}. {}", p.sentence, p.origin.name(), page_link(p)))
 }
 
 /// The Markdown link to a page of the language reference on the website.
 fn page_link(page: HelpPage) -> String {
     format!("[Language reference]({})", page_url(page.name))
+}
+
+/// The BASIC a word comes from (`[origin]` in `tools\reference\words.toml`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Origin {
+    /// QuickBASIC 4.5 has it.
+    QuickBasic,
+    /// QB64 or QB64pe added it.
+    Qb64pe,
+    /// This project added it.
+    Qb64rust,
+}
+
+impl Origin {
+    /// Its name, as the hover and the completion list show it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Origin::QuickBasic => "QuickBASIC 4.5",
+            Origin::Qb64pe => "QB64pe",
+            Origin::Qb64rust => "QB64Rust",
+        }
+    }
 }
 
 /// A word's page of the language reference (`help_table.rs`).
@@ -206,15 +244,22 @@ pub(crate) struct HelpPage {
     pub sentence: &'static str,
     /// Whether the sentence is about the word, not only beside it.
     pub about: bool,
+    /// Where the word comes from.
+    pub origin: Origin,
 }
 
 /// The page of `word`, in any case and with its suffix (`left$`, `_Clamp`, `CASE`).
 pub(crate) fn help_page(word: &[u8]) -> Option<HelpPage> {
     let upper = word.to_ascii_uppercase();
-    let i = WORDS.binary_search_by(|(w, _, _)| w.as_bytes().cmp(&upper)).ok()?;
-    let (_, page, about) = WORDS[i];
+    let i = WORDS.binary_search_by(|(w, ..)| w.as_bytes().cmp(&upper)).ok()?;
+    let (_, page, about, origin) = WORDS[i];
     let (name, sentence) = PAGES[usize::from(page)];
-    Some(HelpPage { name, sentence, about })
+    Some(HelpPage {
+        name,
+        sentence,
+        about,
+        origin,
+    })
 }
 
 /// One built-in's form: `Left$(STRING, LONG) AS STRING`, `Cls [LONG][,[_UNSIGNED LONG][,LONG]]`. With a
@@ -327,6 +372,9 @@ mod tests {
         );
         assert!(keyword_text(b"case").unwrap().starts_with("`SELECT CASE`"));
         assert_eq!(keyword_text(b"TO"), None);
+        assert!(for_.contains("\n\nFrom QuickBASIC 4.5. ["), "{for_}");
+        assert!(clamp.contains("\n\nFrom QB64pe. ["), "{clamp}");
+        assert!(keyword_text(b"TRY").unwrap().contains("\n\nFrom QB64Rust. ["));
         assert_eq!(keyword_text(b"notakeyword"), None);
         assert_eq!(help_page(b"TO").map(|p| p.name), Some("for"));
     }
@@ -335,7 +383,7 @@ mod tests {
     #[test]
     fn the_table_is_sorted() {
         assert!(WORDS.windows(2).all(|w| w[0].0 < w[1].0));
-        assert!(WORDS.iter().all(|(_, p, _)| usize::from(*p) < PAGES.len()));
+        assert!(WORDS.iter().all(|(_, p, ..)| usize::from(*p) < PAGES.len()));
         assert!(PAGES.windows(2).all(|w| w[0].0 < w[1].0));
     }
 

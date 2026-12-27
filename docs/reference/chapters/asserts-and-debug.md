@@ -15,5 +15,5 @@ console. `ON ERROR` does not trap either.
 ## $DEBUG
 
 `$DEBUG` sets `_DEBUG_` and `_SOCKETS_` to 1, and the program behaves as QB64pe's does outside the IDE: no debugger
-code is written.
+code is written. The debugger of the VS Code extension (F5) needs no `$DEBUG`.
 <!-- src: language/asserts-and-debug "$DEBUG"; D-017 -->

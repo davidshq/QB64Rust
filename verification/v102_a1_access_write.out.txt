@@ -1,0 +1,10 @@
+binary, byte 3: 5  10 
+and after it: 7  10 
+01abab6789
+random, record 2: 3  10 
+01ab456789
+append: 14  13 
+0123456789end
+a new file: 2 
+ab
+exit=0

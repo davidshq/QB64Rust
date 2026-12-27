@@ -180,13 +180,16 @@ pub fn unattended(exe: &Path) -> Command {
 /// make a program's window (`tools\winvm\step.ps1`; `link_opengl` of `tools\legacy_tests\run_legacy_tests.py`).
 const OPENGL_DIR_ENV: &str = "QB64RUST_OPENGL_DIR";
 
+/// The DLLs [`link_opengl`] puts beside a program.
+pub const OPENGL_DLLS: [&str; 2] = ["opengl32.dll", "libgallium_wgl.dll"];
+
 /// With [`OPENGL_DIR_ENV`] set, puts Mesa's two DLLs beside `exe`, where Windows looks first for a DLL a program loads:
 /// a hard link, or a copy when the folder is on another volume. A DLL already there is kept. Unset, nothing.
 pub fn link_opengl(exe: &Path) {
     let (Some(dir), Some(folder)) = (std::env::var_os(OPENGL_DIR_ENV), exe.parent()) else {
         return;
     };
-    for name in ["opengl32.dll", "libgallium_wgl.dll"] {
+    for name in OPENGL_DLLS {
         let target = folder.join(name);
         if target.exists() {
             continue;

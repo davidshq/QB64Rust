@@ -196,6 +196,39 @@ void packed() {
     CHECK_TEXT("libqb's own SPACE$(1), after all of it", text(singlespace), " ");
 }
 
+// Leaves n bytes between the strings and DBLOCK's top, with 30,000 freed bytes below a string that stays.
+inline qbs *nearly_full(uint32_t n) {
+    qbs *freed = cm(std::string(30000, 'F'), 0);
+    qbs *stays = cm("stays", 0);
+    qbs_free(freed);
+    cmem_sp = qbs_cmem_sp + n;
+    return stays;
+}
+
+// A descriptor needs 4 bytes. Where only 2 are left, the strings are packed first (DIVERGENCES-QB64PE.md D-125);
+// QB64pe raises error 514 or 515.
+void room_for_descriptors() {
+    uint32_t saved = cmem_sp;
+    qbs *stays = nearly_full(2);
+    qbs *made = cm("", 0);
+    CHECK_INT("a string's descriptor has room after packing", described(made), 1);
+    CHECK_INT("the space used is below it", qbs_cmem_sp <= cmem_sp, 1);
+    CHECK_INT("the string that stays", text(stays) == "stays" && described(stays), 1);
+    set(made, "made");
+    CHECK_INT("both hold their text", text(made) == "made" && text(stays) == "stays", 1);
+    free_all({stays, made}, saved);
+
+    stays = nearly_full(2);
+    uint8_t *place = (uint8_t *)dblock + 65000;
+    memcpy(place, "fixed", 5);
+    qbs *f = qbs_new_fixed(place, 5, 0);
+    CHECK_INT("a fixed-length string's descriptor has room after packing", described(f), 1);
+    CHECK_INT("the space used is below it", qbs_cmem_sp <= cmem_sp, 1);
+    CHECK_INT("both strings hold their text", text(f) == "fixed" && text(stays) == "stays" && described(stays), 1);
+    qbs_free(f);
+    free_all({stays}, saved);
+}
+
 // The list of strings has 65,536 places. When it is full, the freed places are closed up and it doubles if still
 // half full.
 void list_compacted() {
@@ -248,6 +281,7 @@ int32_t qbs_cmem_tests() {
     qbs_cmem_test::taken_over();
     qbs_cmem_test::grown();
     qbs_cmem_test::packed();
+    qbs_cmem_test::room_for_descriptors();
     qbs_cmem_test::list_compacted();
     return libqb_test::finish("qbs_cmem");
 }

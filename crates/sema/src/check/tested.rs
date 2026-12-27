@@ -466,6 +466,30 @@ impl Pass<'_> {
                 self.expr(selector, st);
                 self.select(*every, cases, else_.as_deref(), st);
             }
+            StmtKind::Try { body, catch, .. } => {
+                // An error may leave the `TRY` part after any of its statements: what it assigns to is not known in
+                // the `CATCH` part.
+                let mut caught = st.clone();
+                let killed = if self.kills.is_some() {
+                    let from = self.kills.as_ref().map_or(0, Vec::len);
+                    self.list(body, st);
+                    self.kills.as_ref().map_or_else(Vec::new, |k| k[from..].to_vec())
+                } else {
+                    // A walk of its own first, as a loop's.
+                    let outer = std::mem::take(&mut self.open);
+                    self.kills = Some(Vec::new());
+                    self.list(body, &mut State::default());
+                    self.open = outer;
+                    let killed = self.kills.take().unwrap_or_default();
+                    self.list(body, st);
+                    killed
+                };
+                for path in killed {
+                    self.kill(path, &mut caught);
+                }
+                self.list(catch, &mut caught);
+                *st = std::mem::take(st).join(caught);
+            }
             StmtKind::ExitLoop(kind) => self.leave(|b| b == Block::Loop(*kind), false, st),
             StmtKind::Continue => self.leave(|b| b != Block::Select, true, st),
             StmtKind::ExitSelect { .. } => self.leave(|b| b == Block::Select, false, st),
@@ -516,7 +540,7 @@ impl Pass<'_> {
             | StmtKind::CallAbsolute { .. }
             | StmtKind::OnError(_)
             | StmtKind::Log { .. }
-            | StmtKind::Error(_)
+            | StmtKind::Error(..)
             | StmtKind::PaletteUsing { .. }
             | StmtKind::OnEvent { .. }
             | StmtKind::Key(_) => self.own(s, st),

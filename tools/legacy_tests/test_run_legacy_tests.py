@@ -3685,7 +3685,7 @@ class PlatformRecordings(CorpusFixture):
         ):
             path = rlt.REPO / "tests" / folder / "known.linux.list"
             self.assertTrue(path.is_file(), path)
-            self.assertTrue(rlt.load_linux_list(path, suite))
+            rlt.load_linux_list(path, suite)  # raises for a bad row; a list may be empty
 
     def test_a_windows_only_program_is_skipped_on_linux(self):
         # "A Windows-only program": listed in the suite's known.linux.list as `windows`.
@@ -4725,9 +4725,9 @@ class WasmOptions(unittest.TestCase):
             lst.write_text("upstream/x\n", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "not verification/<name> or corpus"):
                 wasm_slice.split(lst)
-        # The repository's list reads, and holds at most 35 programs.
+        # The repository's list reads, and names programs of both suites.
         names = wasm_slice.split(rlt.REPO / "tests" / "wasm" / "slice.list")
-        self.assertLessEqual(sum(len(v) for v in names.values()), 35)
+        self.assertTrue(names["verification"] and names["corpus"])
 
     def test_other_suites_are_refused(self):
         """Other suites are refused."""

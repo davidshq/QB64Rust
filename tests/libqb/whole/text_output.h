@@ -15,8 +15,12 @@
 #include <cstdio>
 #include <cstring>
 #include <fcntl.h>
-#include <io.h>
 #include <string>
+#ifdef QB64_WINDOWS
+#    include <io.h>
+#else
+#    include <unistd.h>
+#endif
 
 // The functions of text-output.cpp the tests call (libqb.cpp holds them; generated code declares them in qbx.cpp).
 void tab();
@@ -118,6 +122,23 @@ inline const char *capture_file() {
 }
 
 int saved_stdout = -1;
+
+#ifndef QB64_WINDOWS
+// Windows' names of the calls; a file has no text mode elsewhere.
+constexpr int _O_WRONLY = O_WRONLY, _O_CREAT = O_CREAT, _O_TRUNC = O_TRUNC, _O_BINARY = 0;
+inline int _dup(int fd) {
+    return dup(fd);
+}
+inline int _dup2(int from, int to) {
+    return dup2(from, to);
+}
+inline int _open(const char *name, int flags, int mode) {
+    return open(name, flags, mode);
+}
+inline int _close(int fd) {
+    return close(fd);
+}
+#endif
 
 // Sends the console's output (standard output) to capture_file().
 inline void capture() {
@@ -936,8 +957,9 @@ void check_console() {
     CHECK_TEXT("console: high characters", [&] { capture(); P("\310\311"); return captured(); }(), "e0 \310\311");
     CHECK_TEXT("console: a pending error", [&] { capture(); error(5);P("not printed"); return captured(); }(), "e5 ");
     // QB64Rust's own: the console's TAB counts the columns written (D-011), as QB64pe's asks the console.
-    CHECK_TEXT("console: tabs", [&] { capture(); PL(""); P("a"); tab(); P("bc"); tab(); PL("d"); tab(); P("e"); return captured(); }(), "e0 \012a        bc        d\012         e");
-    CHECK_TEXT("console: a tab near the line's end", [&] { capture(); PL(""); P(std::string(75, 'x')); tab(); P("f"); return captured(); }(), "e0 \012xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\012f");
+    // The console's zones are 10 columns on Windows and one space elsewhere, as in QB64pe (D-011).
+    CHECK_TEXT("console: tabs", [&] { capture(); PL(""); P("a"); tab(); P("bc"); tab(); PL("d"); tab(); P("e"); return captured(); }(), WINDOWS_OR("e0 \012a        bc        d\012         e", "e0 \012a bc d\012 e"));
+    CHECK_TEXT("console: a tab near the line's end", [&] { capture(); PL(""); P(std::string(75, 'x')); tab(); P("f"); return captured(); }(), WINDOWS_OR("e0 \012xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\012f", "e0 \012xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx f"));
 }
 
 void check_utf8() {

@@ -6,7 +6,7 @@ The run-time errors and their messages, as libqb gives them (`ERR` and `_ERRORME
 `libqb/internal/c/libqb/src/error_handle.cpp`. Any other number prints "Unprintable error". `ERROR 0` and a negative
 number raise error 5 (`verification\v82_s3_error_numbers`).
 
-`ON ERROR` traps every error but these, which end the program: 300 to 315, and 256, 257, 259, 260, 261, 270, 271 and 502 to 518, which have messages of their own, such as
+`ON ERROR` and a `TRY` block take every error but these, which end the program: 300 to 315, and 256, 257, 259, 260, 261, 270, 271 and 502 to 518, which have messages of their own, such as
 "Out of stack space" ([Memory blocks](chapters/mem-blocks.md),
 [Assertions and $DEBUG](chapters/asserts-and-debug.md), `verification\v14_error_256`).
 

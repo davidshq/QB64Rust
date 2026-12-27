@@ -271,9 +271,9 @@ fn an_unused_label_is_an_error_in_next() {
     // Labels in use, a line number, a SUB's call with a colon, and a label only a skipped branch names.
     write(
         &p,
-        "DIM n AS LONG\nON ERROR GOTO trouble\n10 again:\nn = n + 1\nShow: PRINT n\nIF n < 3 THEN GOTO again\n\
+        "DIM n AS LONG\n10 again:\nn = n + 1\nShow: PRINT n\nIF n < 3 THEN GOTO again\n\
          RESTORE numbers\nREAD n\n$IF LINUX AND MAC THEN\n    GOTO spare\n$END IF\nspare:\nEND\nnumbers:\nDATA 5\n\
-         trouble:\nRESUME NEXT\nSUB Show\n    PRINT \"s\"\nEND SUB\n",
+         SUB Show\n    PRINT \"s\"\nEND SUB\n",
     );
     let (code, out) = check(d.path(), &[]);
     assert_eq!(code, Some(0), "{out}");
@@ -402,18 +402,39 @@ fn next_leaves_older_forms_out() {
                 "23:10: error: `GOTO in` jumps into the `WHILE` on line 24: a jump may only leave a block",
             ],
         ),
-        // The other jumps into a block. The label of `ON ERROR GOTO` and of `RUN` stands in no block at all; a
-        // `RESUME` may stay in its block (line 11) or leave it.
+        // The label of a `RUN` stands in no block at all.
         (
-            "DIM i AS LONG\nON ERROR GOTO handler\nFOR i = 1 TO 3\nhandler:\n    RESUME again\nNEXT\n\
-             ON ERROR GOTO fine\nDO\nagain:\n    RUN again\n    RESUME again\nLOOP UNTIL i > 0\nRUN fine\nEND\nfine:\n\
-             RESUME fine\n",
+            "DIM i AS LONG\nDO\nagain:\n    RUN again\nLOOP UNTIL i > 0\nRUN fine\nEND\nfine:\n",
             &[
-                "2:15: error: `ON ERROR GOTO handler` jumps into the `FOR` on line 3: the label of an error handler \
-                 stands outside every block",
-                "5:12: error: `RESUME again` jumps into the `DO` on line 8: a jump may only leave a block",
-                "10:9: error: `RUN again` jumps into the `DO` on line 8: the label of a `RUN` stands outside every \
+                "4:9: error: `RUN again` jumps into the `DO` on line 2: the label of a `RUN` stands outside every \
                  block",
+            ],
+        ),
+        // `ON ERROR` and `RESUME`, each form, also in a block and in a procedure: one error for each line.
+        (
+            "ON ERROR GOTO handler\nON ERROR GOTO _NEWHANDLER handler\nON ERROR GOTO _LASTHANDLER\n\
+             ON ERROR GOTO 0\nDO\n    again:\n    ERROR 53\nLOOP UNTIL Tried = 1\nEND\nhandler:\nRESUME\n\
+             RESUME NEXT\nRESUME again\nFUNCTION Tried&\n    ON ERROR GOTO handler\n    RESUME NEXT\n    Tried = 1\n\
+             END FUNCTION\n",
+            &[
+                "1:1: error: `ON ERROR` sends the errors of the whole program to one handler: put the statements that \
+                 may fail in a `TRY` block",
+                "2:1: error: `ON ERROR` sends the errors of the whole program to one handler: put the statements that \
+                 may fail in a `TRY` block",
+                "3:1: error: `ON ERROR` sends the errors of the whole program to one handler: put the statements that \
+                 may fail in a `TRY` block",
+                "4:1: error: `ON ERROR` sends the errors of the whole program to one handler: put the statements that \
+                 may fail in a `TRY` block",
+                "11:1: error: `RESUME` ends a handler of `ON ERROR`: use a `TRY` block, whose `CATCH` part goes on \
+                 after `END TRY`",
+                "12:1: error: `RESUME` ends a handler of `ON ERROR`: use a `TRY` block, whose `CATCH` part goes on \
+                 after `END TRY`",
+                "13:1: error: `RESUME` ends a handler of `ON ERROR`: use a `TRY` block, whose `CATCH` part goes on \
+                 after `END TRY`",
+                "15:5: error: `ON ERROR` sends the errors of the whole program to one handler: put the statements that \
+                 may fail in a `TRY` block",
+                "16:5: error: `RESUME` ends a handler of `ON ERROR`: use a `TRY` block, whose `CATCH` part goes on \
+                 after `END TRY`",
             ],
         ),
         (

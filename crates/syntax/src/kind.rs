@@ -232,11 +232,11 @@ pub enum SyntaxKind {
     LetterRange,
 
     // ---- blocks (design D4): a header node, the body statements and, unless missing, the closer ----
-    /// `END IF`/`ENDIF`, `END SELECT`, `WEND`, `END TYPE`, `END DECLARE` or `END DEF` closing a block.
+    /// `END IF`/`ENDIF`, `END SELECT`, `WEND`, `END TYPE`, `END DECLARE`, `END DEF` or `END TRY` closing a block.
     BlockEnd,
     /// A closer or a branch of a block opened in another file (design D8 of `m4-statements-metacommands`), as a
-    /// statement: one `NextStmt`, `LoopStmt`, `BlockEnd` or `ProcEnd`, or an `ElseIfBranch`, `ElseBranch` or
-    /// `CaseClause` that holds only its header (its statements follow as statements).
+    /// statement: one `NextStmt`, `LoopStmt`, `BlockEnd` or `ProcEnd`, or an `ElseIfBranch`, `ElseBranch`,
+    /// `CaseClause` or `CatchPart` that holds only its header (its statements follow as statements).
     CrossCloser,
     /// Multi-line `IF`: an `IfBranch`, any `ElseIfBranch`es, an optional `ElseBranch`, and a `BlockEnd`.
     IfBlock,
@@ -282,6 +282,12 @@ pub enum SyntaxKind {
     CaseHeader,
     /// `IS <op> expr`, `expr TO expr` or `expr`
     CaseItem,
+    /// `TRY` block of the extension `TRYCATCH`: a `TryPart`, a `CatchPart` and a `BlockEnd` (`END TRY`).
+    TryBlock,
+    /// `TRY` and its statements.
+    TryPart,
+    /// `CATCH` and its statements.
+    CatchPart,
     /// `TYPE` block: a `TypeHeader`, `TypeField`s and a `BlockEnd`.
     TypeBlock,
     /// `TYPE name`

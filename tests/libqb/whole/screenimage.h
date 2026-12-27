@@ -49,6 +49,7 @@ namespace screenimage_test {
 
 using namespace libqb_test;
 
+#ifdef QB64_WINDOWS
 void check_whole_desktop() {
     int32_t dest = func__dest();
     int32_t i = func__screenimage(0, 0, 0, 0, 0);
@@ -73,7 +74,6 @@ void check_whole_desktop() {
     take_error();
 }
 
-#ifdef QB64_WINDOWS
 // The coordinates are clipped to the desktop, then the image is (x2 - x1 + 1) by (y2 - y1 + 1). Only Windows reads
 // them: elsewhere the image is always the desktop's size.
 void check_regions() {
@@ -92,9 +92,13 @@ void check_regions() {
 
 int32_t screenimage_tests() {
     using namespace screenimage_test;
-    check_whole_desktop();
 #ifdef QB64_WINDOWS
+    check_whole_desktop();
     check_regions();
+#else
+    // Elsewhere the image is a blank one of the desktop's size, which is 0 by 0 in a program without a window.
+    CHECK_INT("without a window: no image", func__screenimage(0, 0, 0, 0, 0), 0);
+    CHECK_INT("without a window: error", take_error(), 5);
 #endif
     return finish("screenimage");
 }

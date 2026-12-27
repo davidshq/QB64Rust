@@ -11,7 +11,6 @@
 #include "MIDIPlayer.h"
 #include "filepath.h"
 #include <combaseapi.h>
-#include <sstream>
 #include <windows.h>
 
 class VSTiPlayer : public MIDIPlayer {

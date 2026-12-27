@@ -21,6 +21,9 @@ A DOUBLE.
 A WAV of 4000 frames at 8000 Hz is .5 seconds long.
 <!-- src: language/sound "Opening a sound"; tests\reference\examples\_sndlen_1 -->
 
+The length has a DOUBLE's precision: 800 frames at 8000 Hz are .1 seconds. QB64pe 4.7.0 gives .1000000014901161.
+<!-- src: language/sound "New sounds and their memory"; D-127 -->
+
 A handle that is not open, 0 and negative numbers included, gives 0, with no error.
 <!-- src: language/sound "A handle that is not open"; tests\corpus\slice\s127_sound_handles -->
 

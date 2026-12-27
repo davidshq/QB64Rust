@@ -2,29 +2,30 @@ $Console:Only
 ' Slice (m3-sound-handles, task 3.1; from verification\v39_b_new_mem): _SNDNEW and _MEMSOUND, the block of a new
 ' sound and of one decoded from memory. Every sound is silence, played only at volume 0. A decoded sound's samples
 ' are at the device's rate, so of its block only what does not depend on the rate is printed.
+' Lengths of .1 and .2 are printed as SINGLE: QB64pe's DOUBLE holds a SINGLE's digits (D-127).
 DECLARE FUNCTION wav$ (frames AS LONG, rate AS LONG, bits AS LONG, channels AS LONG)
 On Error GoTo handler
 Dim n As Long, c As Long, h As Long, k As Long, m As _MEM, mc As _MEM
 
 n = _SndNew(800, 1, 16, 8000)
 m = _MemSound(n)
-Print "a new sound:"; n; m.SIZE; m.TYPE; m.ELEMENTSIZE; m.SOUND = n; m.IMAGE; _MemExists(m); _SndLen(n)
+Print "a new sound:"; n; m.SIZE; m.TYPE; m.ELEMENTSIZE; m.SOUND = n; m.IMAGE; _MemExists(m); CSng(_SndLen(n))
 Print "not playing, paused, at 0:"; _SndPlaying(n); _SndPaused(n); _SndGetPos(n)
 
 Print "its samples are 0:"; _MemGet(m, m.OFFSET, Integer); _MemGet(m, m.OFFSET + 1598, Integer)
 _MemPut m, m.OFFSET + 2, 1234 As Integer
 c = _SndCopy(n)
 mc = _MemSound(c)
-Print "a copy has the sample written:"; c; mc.SIZE; mc.TYPE; mc.ELEMENTSIZE; _MemGet(mc, mc.OFFSET + 2, Integer); _SndLen(c)
+Print "a copy has the sample written:"; c; mc.SIZE; mc.TYPE; mc.ELEMENTSIZE; _MemGet(mc, mc.OFFSET + 2, Integer); CSng(_SndLen(c))
 _MemPut m, m.OFFSET + 2, 0 As Integer
 
 Print "channels, bits and rates:"
-k = _SndNew(800, 2, 16, 8000): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE; _SndLen(k)
+k = _SndNew(800, 2, 16, 8000): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE; CSng(_SndLen(k))
 k = _SndNew(800, 1, 8, 8000): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE; _MemGet(m, m.OFFSET, _Unsigned _Byte)
-k = _SndNew(800, 2, 32, 8000): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE; _SndLen(k)
+k = _SndNew(800, 2, 32, 8000): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE; CSng(_SndLen(k))
 k = _SndNew(800, 1, 32): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE
 k = _SndNew(800): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE
-k = _SndNew(800, , 16, 4000): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE; _SndLen(k)
+k = _SndNew(800, , 16, 4000): m = _MemSound(k): Print m.SIZE; m.TYPE; m.ELEMENTSIZE; CSng(_SndLen(k))
 k = _SndNew(4000, 1, 16, 8000): Print _SndLen(k); _SndNew(1, 1, 16, 8000) > 0
 
 Print "arguments refused:";

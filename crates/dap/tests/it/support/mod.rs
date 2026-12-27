@@ -159,7 +159,7 @@ impl Fake {
         let a = &req["arguments"];
         let body: Result<Value, String> = match req["command"].as_str().unwrap_or("") {
             "stackTrace" => Ok(json!({"stackFrames": self.frames, "totalFrames": self.frames.len()})),
-            "setFunctionBreakpoints" => {
+            "setFunctionBreakpoints" | "setBreakpoints" | "setDataBreakpoints" => {
                 let n = a["breakpoints"].as_array().map_or(0, Vec::len);
                 let bps: Vec<Value> = (0..n)
                     .map(|_| {

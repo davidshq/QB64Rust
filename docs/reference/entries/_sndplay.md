@@ -19,7 +19,7 @@ After `_SNDPLAY`, `_SNDPLAYING` is -1 and `_SNDPAUSED` 0. A paused sound goes on
 
 `_SNDPLAY` of a sound that is playing, and not looping, starts it again from its beginning. A looping sound goes on
 from where it is, and stops looping at its end. To let a sound overlap itself, `_SNDPLAYCOPY` plays a copy.
-<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3036-3056 -->
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3180-3200 -->
 
 The sound plays through the machine's audio device; at volume 0 nothing is heard.
 <!-- src: tests\corpus\slice\s127_sound_handles -->

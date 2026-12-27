@@ -39,6 +39,33 @@ fn print_forms() {
     insta::assert_snapshot!(tree("PRINT \"a\"; x; -3, 1.5;\n? \"[\" \"a\"1; x \"b\" \"]\"\nPRINT\n"));
 }
 
+/// `PRINT` and `LPRINT` take a `NOT` after an item with no separator (`DIVERGENCES-QB64PE.md` D-119). `PRINT #`, the
+/// values after `USING`, other operators' places and other statements do not.
+#[test]
+fn print_not_without_separator() {
+    let errors = |src: &str| parse_one(src.as_bytes()).main().diagnostics.list().len();
+    for src in [
+        "PRINT 15 NOT 7\n",
+        "? x NOT 7 NOT 3;\n",
+        "LPRINT (15) not 7\n",
+        "PRINT 1 NOT 2 USING \"#\"; 3\n",
+        "IF 1 THEN PRINT 15 NOT 7 ELSE PRINT 1\n",
+    ] {
+        assert_eq!(errors(src), 0, "{src}");
+    }
+    for src in [
+        "PRINT #1, 15 NOT 7\n",
+        "PRINT USING \"#\"; 15 NOT 7\n",
+        "PRINT ABS(15 NOT 7)\n",
+        "PRINT (15 NOT 7)\n",
+        "WRITE 15 NOT 7\n",
+        "x = 15 NOT 7\n",
+        "PRINT 15 7\n",
+    ] {
+        assert_ne!(errors(src), 0, "{src}");
+    }
+}
+
 #[test]
 fn dim_forms() {
     insta::assert_snapshot!(tree("DIM a AS LONG, b$, c AS _INTEGER64\n"));
@@ -1736,4 +1763,91 @@ fn an_included_binary_file_gets_one_error() {
     assert_eq!(all.list().len(), 1, "{:?}", all.list());
     assert_eq!(map.file(all.list()[0].span.file).name, "old.bas");
     assert!(all.list()[0].message.contains("QuickBASIC 4.5's binary format"));
+}
+
+/// `TRY … CATCH … END TRY` where `TRYCATCH` is on (OpenSpec change `try-catch`; spec `language/try-blocks`, "The TRY
+/// block"): one inside another's `CATCH` part, a whole block on one line, and empty parts.
+#[test]
+fn try_blocks() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:TRYCATCH\nTRY\n    OPEN f$ FOR INPUT AS #1\nCATCH\n    TRY\n        x = 1\n    CATCH\n        x = 2\n    \
+         END TRY\nEND TRY\nTRY: CLOSE: CATCH: x = 3: END TRY\nTRY\nCATCH\nEND TRY\n"
+    ));
+}
+
+/// The accessors of the new nodes: the statements of each part, and the closing line.
+#[test]
+fn try_block_accessors() {
+    use qb64rust_syntax::ast::{SourceFile, TryBlock};
+    let program = parse_one(b"$EXTENSIONS:TRYCATCH\nTRY\nx = 1\ny = 2\nCATCH\nz = 3\nEND TRY\n");
+    assert!(!program.main().diagnostics.has_errors());
+    let root = SourceFile::cast(program.main().root()).unwrap();
+    let block = root.statements().find_map(TryBlock::cast).unwrap();
+    assert_eq!(block.try_part().unwrap().body().count(), 2);
+    assert_eq!(block.catch_part().unwrap().body().count(), 1);
+    assert!(block.end().is_some());
+}
+
+/// `_TRY`, `_CATCH` and `END _TRY` under `_TRYCATCH`, where the plain words stay names (spec `compiler/extensions`,
+/// "The underscore spelling of TRYCATCH").
+#[test]
+fn try_block_underscore_words() {
+    let out = tree("$EXTENSIONS:_TRYCATCH\n_TRY\ntry = 1\n_CATCH\ncatch = 2\nEND _TRY\n");
+    assert!(!out.contains("error"), "{out}");
+    assert_eq!(out.matches("TryBlock").count(), 1, "{out}");
+    assert_eq!(out.matches("AssignStmt").count(), 2, "{out}");
+}
+
+/// With `TRYCATCH` off, `try` and `catch` are names, and the tree is that of the same text with other names (spec
+/// `language/try-blocks`, "The words where TRYCATCH is off"). With it on they are reserved, and the error names the
+/// underscore spelling.
+#[test]
+fn try_words_off_and_reserved() {
+    let body = "try = 1: catch = 2: PRINT try + catch\ntry\nCATCH 5\nDIM try AS LONG\n";
+    let (off, errors) = dump_and_errors(body);
+    let named = body
+        .replace("try", "zry")
+        .replace("catch", "zatch")
+        .replace("CATCH", "ZATCH");
+    let (other, other_errors) = dump_and_errors(&named);
+    assert_eq!(
+        off,
+        other
+            .replace("zry", "try")
+            .replace("zatch", "catch")
+            .replace("ZATCH", "CATCH")
+    );
+    assert_eq!((errors.len(), other_errors.len()), (0, 0), "{errors:?}");
+    let on = parse_one(b"$EXTENSIONS:TRYCATCH\nDIM try AS LONG\n");
+    let errors = on.main().diagnostics.list();
+    assert!(
+        errors.iter().any(|e| e.message.contains("$EXTENSIONS:_TRYCATCH")),
+        "{errors:?}"
+    );
+}
+
+/// The errors of a block that is not whole, each at its line (spec `language/try-blocks`, "Compile errors of the
+/// block"): no `CATCH`, no `END TRY`, a second `CATCH`, `CATCH` and `END TRY` outside a block, `FINALLY`, and `CATCH`
+/// with a name after it.
+#[test]
+fn try_block_errors() {
+    let lines = |body: &str| dump_and_errors(&format!("$EXTENSIONS:TRYCATCH\n{body}")).1;
+    let all: Vec<String> = [
+        "TRY\nCLOSE #1\nEND TRY\n",
+        "x = 1\nTRY\nx = 2\nCATCH\nx = 3\n",
+        "TRY\nCATCH\nx = 1\nCATCH\nEND TRY\n",
+        "CATCH\n",
+        "END TRY\n",
+        "TRY\nx = 1\nCATCH\nx = 2\nFINALLY\nx = 3\nEND TRY\n",
+        "TRY\nx = 1\nCATCH e\nEND TRY\n",
+        "IF x THEN\nTRY\nEND IF\nCATCH\nEND TRY\n",
+    ]
+    .iter()
+    .flat_map(|body| {
+        let errors = lines(body);
+        assert!(!errors.is_empty(), "{body}");
+        std::iter::once(format!("-- {}", body.trim_end().replace('\n', " | "))).chain(errors)
+    })
+    .collect();
+    insta::assert_snapshot!(all.join("\n"));
 }

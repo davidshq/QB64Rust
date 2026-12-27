@@ -100,6 +100,9 @@ impl<'a> Emitter<'a> {
             if self.call_trace.is_some() {
                 out.push_str("qbr_ct_reset();\n");
             }
+            if self.tries {
+                out.push_str("qbr_try.state(0,0);\n");
+            }
             out.push_str("qbr_diverged(46);\nqbr_unwinding=0;\nsub_run_init();\nsub_clear(NULL,NULL,NULL,NULL);\n");
             out.push_str(&self.console_again());
             out.push_str("run_from_line=qbr_run_target;\n#include \"runline.txt\"\ngoto S_0;\n");
@@ -257,6 +260,10 @@ impl<'a> Emitter<'a> {
             ));
         }
         header.extend(PROLOGUE.iter().map(|s| s.to_string()));
+        let frame = self.try_frame(&proc.body);
+        if !frame.is_empty() {
+            header.push(frame.trim_end().to_string());
+        }
         header.push(format!("#include \"data{k}.txt\""));
         header.extend(PROLOGUE_AFTER_DATA.iter().map(|s| s.to_string()));
         // While a `RUN` unwinds, a procedure called after it in the same expression (`f(1) + g(2)`, `f` running `RUN`)
@@ -350,12 +357,31 @@ impl<'a> Emitter<'a> {
             let mut body = Vec::new();
             self.stmt_at = (Some(s.span.file), s.line, s.include_line);
             self.checking = s.checked;
+            self.keeps = s.keeps;
             // Whether an earlier operation of the statement may have left an error pending.
             let mut raised = false;
             if let Some(c) = &mut self.call_trace {
                 c.called = false;
             }
-            for op in &s.ops {
+            let standard = self.standard_files.contains(&s.span.file);
+            let args = self.evnt_args(Some(s.span.file), s.line, s.include_line);
+            self.try_test = self.try_test_at(s.catch, &args);
+            // What the lowering makes of `TRY`, `CATCH` and `END TRY`: no statement of the source, and an error that
+            // is pending there waits for the next one, but for the tests of `TryStart` and `TryEnd`.
+            if s.own
+                && matches!(
+                    s.ops[0],
+                    Op::TryStart | Op::TryState { .. } | Op::TryEnd | Op::Catch { .. }
+                )
+            {
+                for op in &s.ops {
+                    self.op(op, false, &mut body);
+                }
+                self.lines_in(Some(s.span.file), s.line, &body, out);
+                continue;
+            }
+            for (k, op) in s.ops.iter().enumerate() {
+                self.last = s.checked && !standard && self.trace.is_none() && k + 1 == s.ops.len();
                 // A value-trace build counts the operation's bulk stores and stores at an address before it, and
                 // writes after it the reads and counters of the calls in its values (`trace.rs`). A line left over
                 // here came from C++ written outside this loop, and would land after the wrong operation.
@@ -389,7 +415,6 @@ impl<'a> Emitter<'a> {
             // label or the `$CONSOLE:ONLY` switch (design D6 of `m4-builtins-remaining`; its C++ of
             // `verification\v58_e26`): `error_track_line(line,0,NULL);` in the main file, and in an included file
             // the main file's line, the file's line and its name, as `evnt` gets them.
-            let standard = self.standard_files.contains(&s.span.file);
             if self.p.settings.error_location && !standard && !matches!(s.ops[..], [Op::SelectConsole]) {
                 count.push(format!(
                     "error_track_line({});",
@@ -405,10 +430,13 @@ impl<'a> Emitter<'a> {
                 if !test.is_empty() {
                     body.push(test.to_string());
                 }
+                // An error waits for a checked statement, so the stores it leaves out are left out here.
+                if let Some(end) = s.next.filter(|_| s.keeps) {
+                    body.push(format!("if(is_error_pending())goto {};", self.local_label(end)));
+                }
                 self.lines_in(file, s.line, &body, out);
                 continue;
             }
-            let args = self.evnt_args(file, s.line, s.include_line);
             let mut lines: Vec<String> = count;
             // With the fix `checking-on-service` (`studies\39` row 19), the first checked statement after unchecked
             // ones services an error they left pending before its own code, as a checked label does: `RESUME NEXT`
@@ -423,7 +451,10 @@ impl<'a> Emitter<'a> {
                     .fixes
                     .is_on(qb64rust_base::fixes::Fix::CheckingOnService)
             {
-                lines.push(format!("if(qbevent&&is_error_pending()){{evnt({args});r=0;}}"));
+                lines.push(format!(
+                    "if(qbevent&&is_error_pending()){{{}evnt({args});r=0;}}",
+                    self.try_test
+                ));
             }
             lines.push("do{".to_string());
             lines.extend(body);
@@ -436,7 +467,11 @@ impl<'a> Emitter<'a> {
                 ),
                 None => format!("evnt({args});"),
             };
-            lines.push(format!("if(!qbevent)break;{}{event}}}while(r);", self.unwind_test()));
+            lines.push(format!(
+                "if(!qbevent)break;{}{}{event}}}while(r);",
+                self.unwind_test(),
+                self.try_test
+            ));
             self.lines_in(file, s.line, &lines, out);
         }
         self.labels(b.stmts.len(), out);
@@ -446,6 +481,7 @@ impl<'a> Emitter<'a> {
         );
         // What is written outside a body (the epilogue, the data fragment) is checked.
         self.checking = true;
+        self.keeps = false;
     }
 
     /// The labels that stand before statement `at`; a line number with the old compiler's store of `last_line`
@@ -458,9 +494,10 @@ impl<'a> Emitter<'a> {
                 lines.push(format!("last_line={n};"));
             }
             if l.name.is_some() && l.checked {
+                let args = self.evnt_args(l.file, l.line, l.include_line);
                 lines.push(format!(
-                    "if(qbevent){{evnt({});r=0;}}",
-                    self.evnt_args(l.file, l.line, l.include_line)
+                    "if(qbevent){{{}evnt({args});r=0;}}",
+                    self.try_test_at(l.catch, &args)
                 ));
             }
             self.lines_in(l.file, l.line, &lines, out);

@@ -152,6 +152,7 @@ void qb64rust_utf16_to_utf8(const uint16_t *s, int32_t len, std::string &out) {
 
 int qb64rust_stdin_getc() {
 #ifdef QB64_WINDOWS
+    fflush(stdout); // a prompt in a pipe is there before its answer is waited for (D-132)
     static std::string pending; // the bytes of the line read last, not yet given
     static size_t next = 0;
     static bool ended = false; // once the input has ended, it stays ended, as fgetc's end-of-file flag does

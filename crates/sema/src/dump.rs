@@ -373,9 +373,12 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                 };
                 line(out, &format!("Resume {to}"));
             }
-            StmtKind::Error(code) => {
+            StmtKind::Error(code, message) => {
                 line(out, "Error");
                 expr(p, code, d + 1, out);
+                if let Some(m) = message {
+                    expr(p, m, d + 1, out);
+                }
             }
             StmtKind::Run(crate::RunTarget::Restart) => line(out, "Run"),
             StmtKind::Run(crate::RunTarget::Label(l)) => line(out, &format!("Run {}", p.label(*l).name)),
@@ -844,6 +847,18 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                     heading(out, "Else");
                     stmts(p, body, d + 2, out);
                 }
+            }
+            StmtKind::Try {
+                body,
+                catch,
+                catch_line,
+                end_line,
+            } => {
+                line(out, &format!("Try (END TRY line {end_line})"));
+                heading(out, "Body");
+                stmts(p, body, d + 2, out);
+                heading(out, &format!("Catch line {catch_line}"));
+                stmts(p, catch, d + 2, out);
             }
         }
     }

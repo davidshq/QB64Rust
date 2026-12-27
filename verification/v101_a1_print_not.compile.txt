@@ -1,0 +1,5 @@
+
+Expected variable/value after 'NOT'
+Caused by (or after):PRINT "double NOT|",11 ; 15 NOT NOT 7 ; "|",1
+LINE 13:PRINT "double NOT|"; 15 NOT NOT 7; "|"
+exit=1

@@ -74,6 +74,8 @@ impl<'a> Checker<'a> {
                 c.while_block(b, cur, skips);
             } else if let Some(b) = ast::SelectBlock::cast(node) {
                 c.select_block(b, cur, skips);
+            } else if ast::TryBlock::cast(node).is_some() {
+                c.try_block(node, cur, skips);
             } else {
                 c.marked_block(node, Some(cur), skips);
             }
@@ -392,6 +394,8 @@ impl<'a> Checker<'a> {
                     line: self.line(span),
                     include_line: self.include_line(h.node()),
                     checked: self.at.checking,
+                    keeps: false,
+                    skip: 0,
                     kind: *first,
                 };
                 body.insert(0, stmt);
@@ -447,6 +451,8 @@ impl<'a> Checker<'a> {
                         line: self.line(span),
                         include_line: self.include_line(h.node()),
                         checked: self.at.checking,
+                        keeps: false,
+                        skip: 0,
                         kind,
                     };
                     body.insert(i, stmt);
@@ -532,6 +538,8 @@ impl<'a> Checker<'a> {
             line: self.line(span),
             include_line: self.include_line(h.node()),
             checked: self.at.checking,
+            keeps: false,
+            skip: 0,
             kind: StmtKind::Assign {
                 place: var.clone(),
                 value: member,
@@ -1248,6 +1256,45 @@ impl<'a> Checker<'a> {
                 end_at,
             };
             self.push(b.node(), kind);
+        }
+    }
+
+    /// `TRY` … `CATCH` … `END TRY` (spec `language/try-blocks`). `SUB _GL` runs on a thread of its own while the main
+    /// program runs, and both have the one pending error, so a block there could take the main program's (design D4
+    /// of `try-catch`).
+    fn try_block(&mut self, node: Node<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
+        self.stmt.stmt_error = false;
+        if self
+            .cur
+            .is_some_and(|p| self.prog.proc(p).name.eq_ignore_ascii_case("_GL"))
+        {
+            let msg = "`SUB _GL` cannot hold a `TRY` block: it runs beside the main program, and an error of one could \
+                       reach the other's `CATCH`";
+            let _ = self.error(first_token_span(node), msg);
+        }
+        self.try_depth += 1;
+        let (body, event) = self.block_body(cur, skips);
+        // Without a `CATCH` (a parse error) the block ends here.
+        let (catch, catch_line, end) = if let Some(Event::Branch(c)) = event {
+            let line = self.line(first_token_span(c));
+            let (catch, end) = self.block_body(cur, skips);
+            (Some(catch), line, end)
+        } else {
+            (None, 0, event)
+        };
+        self.try_depth -= 1;
+        let end_line = match end {
+            Some(Event::Close(Some(e), _)) => self.line(first_token_span(e)),
+            _ => 0,
+        };
+        if let Some(catch) = catch {
+            let kind = StmtKind::Try {
+                body,
+                catch,
+                catch_line,
+                end_line,
+            };
+            self.push(node, kind);
         }
     }
 

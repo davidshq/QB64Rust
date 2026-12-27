@@ -389,7 +389,7 @@ enum ByteDesc {
 /// Each description the grammar may use, by its words.
 fn description(text: &str) -> Option<Result<TokenDesc, ByteDesc>> {
     Some(match text {
-        "a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW and NOTHING as a part between dots" => {
+        "a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW, NOTHING, TRY and CATCH as a part between dots" => {
             Ok(TokenDesc::Name)
         }
         "a name other than AND, ELSE, EQV, IMP, MOD, NOT, OR, THEN, TO, XOR, _ANDALSO, _NEGATE and _ORELSE" => {
@@ -841,7 +841,7 @@ fn sign_text(k: SyntaxKind) -> Option<&'static str> {
 
 /// The words of `next`'s extensions that no name may hold as a part between dots (the parser's
 /// `check_feature_word`).
-const FEATURE_WORDS: [&str; 9] = [
+const FEATURE_WORDS: [&str; 11] = [
     "ENUM",
     "ENUMNAME",
     "ENUMVALID",
@@ -851,6 +851,8 @@ const FEATURE_WORDS: [&str; 9] = [
     "REF",
     "NEW",
     "NOTHING",
+    "TRY",
+    "CATCH",
 ];
 
 /// A word's parts between dots, each without its type suffix, as the parser's `reserved_part` takes them.
@@ -1362,14 +1364,16 @@ fn programs() -> Vec<PathBuf> {
         }
     }
     out.sort();
-    // A program that includes a file, or that spells `ENUM`, `MODULES` or `REFTYPES` with an underscore and so reserves other
-    // words than `next`, is left out.
+    // A program that includes a file, or that spells `ENUM`, `MODULES`, `REFTYPES` or `TRYCATCH` with an
+    // underscore and so reserves other words than `next`, is left out.
     out.retain(|p| {
         let upper = String::from_utf8_lossy(&std::fs::read(p).unwrap()).to_ascii_uppercase();
         !upper.contains("$INCLUDE")
             && !upper.lines().any(|l| {
                 l.trim_start().starts_with("$EXTENSIONS")
-                    && (l.contains("_ENUM") || l.contains("_MODULES") || l.contains("_REFTYPES"))
+                    && ["_ENUM", "_MODULES", "_REFTYPES", "_TRYCATCH"]
+                        .iter()
+                        .any(|w| l.contains(w))
             })
     });
     out

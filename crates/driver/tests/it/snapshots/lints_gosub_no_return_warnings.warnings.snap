@@ -1,0 +1,12 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+lints_gosub_no_return_warnings.bas:22:5: warning: the GOSUB routine `crsr` can reach the END SUB on line 27, by the GOTO on line 23, without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"
+lints_gosub_no_return_warnings.bas:32:5: warning: the GOSUB routine `ask` can reach the EXIT SUB on line 33 without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"
+lints_gosub_no_return_warnings.bas:40:5: warning: the GOSUB routine `last` can reach the END SUB on line 42 without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"
+lints_gosub_no_return_warnings.bas:49:5: warning: the GOSUB routine `two` can reach the END SUB on line 55 without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"
+lints_gosub_no_return_warnings.bas:60:5: warning: the GOSUB routine `waits` can reach the END SUB on line 66 without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"
+lints_gosub_no_return_warnings.bas:71:5: warning: the GOSUB routine `picks` can reach the END SUB on line 77 without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"
+lints_gosub_no_return_warnings.bas:82:5: warning: the GOSUB routine `100` can reach the END SUB on line 83 without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"
+lints_gosub_no_return_warnings.bas:88:5: warning: the GOSUB routine `sets` can reach the END FUNCTION on line 90 without a RETURN: its GOSUB then stays pending, and a later RETURN in the caller can stop with "RETURN without GOSUB"

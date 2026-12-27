@@ -20,14 +20,14 @@ A DOUBLE.
 ## Behavior
 
 With no argument, or 0, it gives the vertical wheel; with any other number, the horizontal one.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:354-369; tests\corpus\screen\u01_mouse_queue -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:356-371; tests\corpus\screen\u01_mouse_queue -->
 
 Turning the vertical wheel up gives a negative value and down a positive one. One notch of a common wheel is 1; a
 touchpad may give fractions. The next event `_MOUSEINPUT` takes gives 0 again.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:537-560; libqb\internal\c\parts\core\glfw\src\win32_window.c:975-980 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:539-562; libqb\internal\c\parts\core\glfw\src\win32_window.c:975-980 -->
 
 In a `$CONSOLE:ONLY` program it reads the console's wheel, which a program with no console input leaves at 0.
-<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:355-361; tests\reference\examples\_mousewheel_1 -->
+<!-- src: read: libqb\internal\c\libqb\src\mouse.cpp:357-363; tests\reference\examples\_mousewheel_1 -->
 
 ## Errors
 

@@ -430,7 +430,8 @@ Small programs behind `studies\09`, `studies\10` and later measurements:
   `dblock` as for a variable, which for the element equals `VARPTR`'s only because the array's segment is 4096
   above `dblock`'s); `px1`–`px8` a plain variable passed there (main, shared, a SUB's, a string, through a
   parameter, implicit, a scalar parameter passed on, a fixed-length string): "UNEXPECTED INTERNAL COMPILER
-  ERROR", as is `px9`, `VARPTR` of a whole `TYPE` parameter; `c1`–`c9` `CALL ABSOLUTE` (a far return, a store through an
+  ERROR", as is `px9`, `VARPTR` of a whole `TYPE` parameter; `px10` what a SUB writes through the address
+  reaches the caller's variable, in QB64Rust only (D-124); `c1`–`c9` `CALL ABSOLUTE` (a far return, a store through an
   argument, a string's descriptor offset and a `SINGLE` slot, in a SUB with a literal, a `DOUBLE` and shared
   variables and `SADD` of a `STATIC` string as offset, `INT 33h` answered by libqb, the program's own `SUB
   ABSOLUTE` called only without `CALL`; `ABSOLUTE` without `CALL` "Syntax error", `CALL ABSOLUTE` without
@@ -1107,6 +1108,24 @@ block, which ends the program.
   SUB` or `DECLARE FUNCTION` outside a library is not read past the name, so `SEG`, a type no `TYPE` names, a
   wrong count and unbalanced parentheses compile. `x1`: `SEG` on a `SUB` line is an error. QuickBASIC 4.5
   rejects the forms of `a1` and `a2` (`qb45\q45_end_and_declare_unchecked`, `DIVERGENCES-QB45.md` Q-069, Q-070).
+- `v101*`: behaviors of QB64pe's commits after the reference (2026-12-23), after its own tests. `a1`: `NOT` after a
+  `PRINT` item with no separator, which the reference does not build; ours is judged by its `diverged\` output
+  (`DIVERGENCES-QB64PE.md` D-119). `x1` to `x3`: the same in `PRINT #`, after `USING` and in a function's argument,
+  which the reference does not build either. `b1`: a recursion of 4,000 levels (D-118).
+- `v102*`: files on Linux as on Windows (2026-12-23). `a1`: `PUT` to a file open with `ACCESS WRITE`, `FOR BINARY` and
+  `FOR RANDOM`, goes to the place it names (`DIVERGENCES-QB64PE.md` D-121), and `FOR APPEND` writes at the end.
+- `v103*`: conventional memory with strings and numbers in it (2026-12-23). `a1`: loops that free strings there and
+  then need room for numbers, values passed, a fixed-length string and the copy a SUB makes of one. QB64pe's program
+  ends in "Out of memory" in the first loop, though nearly all of the 64 KB is free (D-125)
+- `v104*`: a variable larger than all the room left in conventional memory (2026-12-23). `a1`, `a2`: a SUB that calls
+  itself with a local `STRING * 3500` and with a `TYPE` of 3,500 bytes. `a3`: one `STRING * 70000`. QB64pe's programs
+  crash in all three (D-126)
+- `v105*`: `TRY` blocks and what a failing statement leaves behind (2026-12-25; `$EXTENSIONS:TRYCATCH`, which QB64pe
+  rejects, so each is judged by its `diverged\` output). `a1`: assignments of every kind of value to every kind of
+  target, which keep the old value, under a handler and in a `TRY` part. `a2`: the same under the handler with `TRYCATCH`
+  off, which stores the empty value. `b1`: built-in statements and library calls with a part that fails, which do nothing.
+  `c1`: procedures left in the middle by an error two calls deep, while they hold values of every kind, round after round;
+  the number of rounds may be given on the command line. `d1`: `ERROR n, message$`
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

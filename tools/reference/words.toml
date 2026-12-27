@@ -189,6 +189,7 @@ WIDTH = 9
 _CONTROLCHR = 9
 # 10: input
 "INKEY$" = 10
+INPUT = 10
 "INPUT$" = 10
 _CINP = 10
 "LINE INPUT" = 10
@@ -271,6 +272,9 @@ MAP = 6
 "REF TYPE" = 6
 NEW = 6
 NOTHING = 6
+# 11: run-time errors (OpenSpec change try-catch)
+TRY = 11
+CATCH = 11
 # 18: memory
 _MEMCOPY = 18
 # 19: libraries
@@ -521,6 +525,9 @@ BYREF = "keyword"
 "REF TYPE" = "keyword"
 NEW = "keyword"
 NOTHING = "keyword"
+# The extension TRYCATCH (OpenSpec change try-catch).
+TRY = "keyword"
+CATCH = "keyword"
 # Option words of one statement (PUT's _CLIP, SHELL's _DONTWAIT and _HIDE), listed so the index and the hover find them.
 _CLIP = "keyword"
 _DONTWAIT = "keyword"
@@ -529,3 +536,33 @@ _HIDE = "keyword"
 # Words that get no page: word = why.
 [skip]
 OFF = "a word of other statements (KEY OFF, TIMER OFF, PEN OFF, STRIG OFF, COM OFF, $CHECKING:OFF): each says it"
+
+# Where a word comes from, for the hover and the completion list of the editors. `quickbasic` holds the words that
+# QuickBASIC 4.5's own help has a page for or names in a statement's form (its files QB45QCK.HLP and QB45ADVR.HLP,
+# read on 2026-12-26). `qb64rust` holds this project's own: LIST is the type there, where 4.5 has only
+# KEY LIST. Every other word is QB64's or QB64pe's.
+[origin]
+quickbasic = [
+    "$DYNAMIC", "$INCLUDE", "$STATIC", "ABS", "ABSOLUTE", "ACCESS", "ALIAS", "AND", "ANY", "APPEND", "AS", "ASC",
+    "ATN", "BASE", "BEEP", "BINARY", "BLOAD", "BSAVE", "BYVAL", "CALL", "CASE", "CDBL", "CHAIN", "CHDIR", "CHR$",
+    "CINT", "CIRCLE", "CLEAR", "CLNG", "CLOSE", "CLS", "COLOR", "COM", "COMMAND$", "COMMON", "CONST", "COS", "CSNG",
+    "CSRLIN", "CVD", "CVDMBF", "CVI", "CVL", "CVS", "CVSMBF", "DATA", "DATE$", "DECLARE", "DEF", "DEF SEG", "DEFDBL",
+    "DEFINT", "DEFLNG", "DEFSNG", "DEFSTR", "DIM", "DO", "DOUBLE", "DRAW", "ELSE", "ELSEIF", "END", "ENDIF",
+    "ENVIRON", "ENVIRON$", "EOF", "EQV", "ERASE", "ERL", "ERR", "ERROR", "EXIT", "EXP", "FIELD", "FILEATTR", "FILES",
+    "FIX", "FOR", "FRE", "FREEFILE", "FUNCTION", "GET", "GOSUB", "GOTO", "HEX$", "IF", "IMP", "INKEY$", "INP",
+    "INPUT", "INPUT$", "INSTR", "INT", "INTEGER", "IOCTL", "IOCTL$", "IS", "KEY", "KILL", "LBOUND", "LCASE$",
+    "LEFT$", "LEN", "LET", "LINE", "LINE INPUT", "LOC", "LOCATE", "LOCK", "LOF", "LOG", "LONG", "LOOP",
+    "LPOS", "LPRINT", "LSET", "LTRIM$", "MID$", "MKD$", "MKDIR", "MKDMBF$", "MKI$", "MKL$", "MKS$", "MKSMBF$", "MOD",
+    "NAME", "NEXT", "NOT", "OCT$", "ON", "ON ERROR", "OPEN", "OPTION", "OR", "OUT", "OUTPUT", "PAINT", "PALETTE",
+    "PCOPY", "PEEK", "PEN", "PLAY", "PMAP", "POINT", "POKE", "POS", "PRESET", "PRINT", "PRINT USING", "PSET", "PUT",
+    "RANDOM", "RANDOMIZE", "READ", "REDIM", "REM", "RESET", "RESTORE", "RESUME", "RETURN", "RIGHT$", "RMDIR", "RND",
+    "RSET", "RTRIM$", "RUN", "SADD", "SCREEN", "SEEK", "SEG", "SELECT", "SETMEM", "SGN", "SHARED", "SHELL", "SIN",
+    "SINGLE", "SLEEP", "SOUND", "SPACE$", "SPC", "SQR", "STATIC", "STEP", "STICK", "STOP", "STR$", "STRIG", "STRING",
+    "STRING$", "SUB", "SWAP", "SYSTEM", "TAB", "TAN", "THEN", "TIME$", "TIMER", "TO", "TROFF", "TRON", "TYPE",
+    "UBOUND", "UCASE$", "UEVENT", "UNLOCK", "UNTIL", "USING", "VAL", "VARPTR", "VARPTR$", "VARSEG", "VIEW",
+    "VIEW PRINT", "WAIT", "WEND", "WHILE", "WIDTH", "WINDOW", "WRITE", "XOR",
+]
+qb64rust = [
+    "$ENCODING", "$EXTENSIONS", "$STRINGS", "BYREF", "CATCH", "ENUM", "ENUMNAME$", "ENUMVALID", "EXPORT", "FROM",
+    "IMPORT", "LIST", "MAP", "MODULE", "NEW", "NOTHING", "REF TYPE", "TRY", "_FROM",
+]

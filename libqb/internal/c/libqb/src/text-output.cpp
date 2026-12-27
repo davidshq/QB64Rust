@@ -20,7 +20,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <iostream>
 
 #ifdef QB64_WINDOWS
 #    include <io.h>      // _get_osfhandle
@@ -567,13 +566,15 @@ void qbs_print(qbs *str, int32_t finish_on_new_line) {
             qb64rust_console_column = 0;
 #endif
         if (str->len)
-            std::cout.write((char *)str->chr, str->len);
+            fwrite(str->chr, 1, str->len, stdout); // QB64Rust: QB64pe uses std::cout, here and below
 
-        if (finish_on_new_line)
-            std::cout << std::endl;
+        if (finish_on_new_line) {
+            fputc('\n', stdout);
+            fflush(stdout);
+        }
 
 #ifndef QB64_WINDOWS
-        std::cout.flush();
+        fflush(stdout);
 #endif
 
         return;
@@ -1173,7 +1174,7 @@ void sub_cls(int32_t method, uint32_t use_color, int32_t passed) {
 #else
         if (passed & 2)
             qbg_sub_color(0, use_color, 0, 0, 2);
-        std::cout << "\033[2J";
+        fputs("\033[2J", stdout);
         qbg_sub_locate(1, 1, 0, 0, 0, 3);
 #endif
         return;

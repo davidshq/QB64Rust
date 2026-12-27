@@ -1,0 +1,117 @@
+---
+source: crates/syntax/tests/it/parser.rs
+expression: "tree(\"$EXTENSIONS:TRYCATCH\\nTRY\\n    OPEN f$ FOR INPUT AS #1\\nCATCH\\n    TRY\\n        x = 1\\n    CATCH\\n        x = 2\\n    \\\n         END TRY\\nEND TRY\\nTRY: CLOSE: CATCH: x = 3: END TRY\\nTRY\\nCATCH\\nEND TRY\\n\")"
+---
+SourceFile 0..177
+  MetaStmt 0..20
+    Metacommand $EXTENSIONS:TRYCATCH
+  Newline \x0A
+  TryBlock 21..125
+    TryPart 21..53
+      Ident TRY
+      Newline \x0A
+      Whitespace     
+      BuiltinStmt 29..52
+        Ident OPEN
+        Whitespace  
+        FormArg 34..36
+          NameRef 34..36
+            Ident f$
+        Whitespace  
+        FormWord 37..40
+          Ident FOR
+        Whitespace  
+        FormWord 41..46
+          Ident INPUT
+        Whitespace  
+        FormWord 47..49
+          Ident AS
+        Whitespace  
+        Hash #
+        FormArg 51..52
+          Literal 51..52
+            Number 1
+      Newline \x0A
+    CatchPart 53..117
+      Ident CATCH
+      Newline \x0A
+      Whitespace     
+      TryBlock 63..117
+        TryPart 63..81
+          Ident TRY
+          Newline \x0A
+          Whitespace         
+          AssignStmt 75..80
+            NameRef 75..76
+              Ident x
+            Whitespace  
+            Eq =
+            Whitespace  
+            Literal 79..80
+              Number 1
+          Newline \x0A
+        Whitespace     
+        CatchPart 85..105
+          Ident CATCH
+          Newline \x0A
+          Whitespace         
+          AssignStmt 99..104
+            NameRef 99..100
+              Ident x
+            Whitespace  
+            Eq =
+            Whitespace  
+            Literal 103..104
+              Number 2
+          Newline \x0A
+        Whitespace     
+        BlockEnd 109..116
+          Ident END
+          Whitespace  
+          Ident TRY
+        Newline \x0A
+    BlockEnd 117..124
+      Ident END
+      Whitespace  
+      Ident TRY
+    Newline \x0A
+  TryBlock 125..159
+    TryPart 125..136
+      Ident TRY
+      Colon :
+      Whitespace  
+      CloseStmt 130..135
+        Ident CLOSE
+      Colon :
+    Whitespace  
+    CatchPart 137..150
+      Ident CATCH
+      Colon :
+      Whitespace  
+      AssignStmt 144..149
+        NameRef 144..145
+          Ident x
+        Whitespace  
+        Eq =
+        Whitespace  
+        Literal 148..149
+          Number 3
+      Colon :
+    Whitespace  
+    BlockEnd 151..158
+      Ident END
+      Whitespace  
+      Ident TRY
+    Newline \x0A
+  TryBlock 159..177
+    TryPart 159..163
+      Ident TRY
+      Newline \x0A
+    CatchPart 163..169
+      Ident CATCH
+      Newline \x0A
+    BlockEnd 169..176
+      Ident END
+      Whitespace  
+      Ident TRY
+    Newline \x0A

@@ -66,7 +66,7 @@ Three words say what a program may not rely on:
 | implementation-defined | The result may differ by platform. The rule says what each platform gives |
 | undefined | Anything may happen. Only for words that reach memory directly, such as `_MEMPUT` outside its block |
 
-A run-time error may be trapped by `ON ERROR` (chapter 14). An error the compiler reports stops the build: the
+A run-time error may be taken by a `TRY` block (chapter 14). An error the compiler reports stops the build: the
 program does not run.
 
 ## 1.4 Conformance
@@ -100,7 +100,7 @@ names its edition in `qb64rust.toml`; the reference's chapter [Editions](../refe
   <!-- src: compiler/editions "What the next edition turns on" -->
   <!-- test: crates\driver\tests\it\editions.rs -->
 - `notation.edition.2` The group `QB64RUST` holds the features `ENUM`, `MODULES`, `COLLECTIONS`, `CALLPARENS`,
-  `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS` and `REFTYPES`.
+  `DIMINIT`, `OPASSIGN`, `INTERPOLATION`, `RETURNVALUE`, `PARAMS`, `REFTYPES` and `TRYCATCH`.
   <!-- src: compiler/extensions "Named features and groups" -->
   <!-- test: crates\driver\tests\it\extensions.rs -->
 - `notation.edition.3` With declared variables on, the program is checked as if its main file began with

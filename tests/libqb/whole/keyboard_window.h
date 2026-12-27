@@ -4,11 +4,12 @@
 // _DEVICES events then give. keyboard_test.h tests keyboard_keydown, which these functions end in, without a window.
 //
 // The window is on the runner's hidden desktop, which no one types on, and reports focus there; a program without a
-// window drops every key. The checks leave out what acts on the window or the machine: Alt+Enter, Alt+F4, Pause, and
+// window drops every key. The checks leave out what acts on the window or the machine: Alt+Enter, Alt+F4, and
 // _CAPSLOCK, _NUMLOCK and _SCROLLLOCK as statements, which press the real lock keys.
 //
 // Every value was recorded from libqb itself on 2026-12-21 and read against the code, as keyboard_test.h's were. 2 are
-// QB64Rust's own: the key a character outside code page 437 presses is let go (DIVERGENCES-QB64PE.md D-110).
+// QB64Rust's own: the key a character outside code page 437 presses is let go (DIVERGENCES-QB64PE.md D-110). So are
+// the 6 of Pause with Ctrl, which is Ctrl+Break (D-115).
 
 #include "check.h"
 
@@ -23,6 +24,10 @@
 int32 func_inp(int32 port);
 int32 func__deviceinput(int32 i, int32 passed);
 int32 func__button(int32 i, int32 passed);
+int32 func__exit();
+extern int32 exit_blocked;
+extern int32 exit_value;
+extern std::atomic<uint8> suspend_program;
 extern int32_t qb64rust_strings_utf8;
 
 namespace keyboard_window_test {
@@ -38,7 +43,7 @@ constexpr int SHIFT = GLUTEmu_KeyboardKeyModifier::Shift, CTRL = GLUTEmu_Keyboar
 
 // The scan codes Windows gives these keys (set 1); an extended key has the same number as its plain neighbor.
 constexpr int SC_A = 30, SC_Q = 16, SC_1 = 2, SC_MINUS = 12, SC_SPACE = 57, SC_ENTER = 28, SC_F1 = 59,
-              SC_UP = 72, SC_KP7 = 71, SC_KP_DECIMAL = 83, SC_LSHIFT = 42, SC_LCTRL = 29, SC_ALT = 56;
+              SC_UP = 72, SC_KP7 = 71, SC_KP_DECIMAL = 83, SC_LSHIFT = 42, SC_LCTRL = 29, SC_ALT = 56, SC_PAUSE = 69;
 
 // Lets go of every key still held, as the focus leaving does, and empties every queue a key fills: INKEY$, _KEYHIT,
 // port &H60 and the keyboard's _DEVICES events.
@@ -186,6 +191,21 @@ void control_keys() {
     CHECK_TEXT("- with Ctrl", typed({Key::Minus, SC_MINUS, 0, CTRL}), "31 | 100306 45 -45 -100306");
 }
 
+// Pause with Ctrl is Ctrl+Break, which GLFW has no key of its own for; Pause alone still pauses the program. _EXIT
+// blocks the end of the program that Ctrl+Break is.
+void ctrl_break() {
+    exit_blocked = 1;
+    exit_value = 0;
+    CHECK_TEXT("Pause with Ctrl", typed({Key::Pause, SC_PAUSE, 0, CTRL}), " | 100306 -100318 -100306");
+    CHECK_INT("_EXIT after Pause with Ctrl", func__exit(), 2);
+    CHECK_INT("Pause with Ctrl does not pause", suspend_program, 0);
+    CHECK_TEXT("Pause alone", typed({Key::Pause, SC_PAUSE}), " | -100019");
+    CHECK_INT("Pause alone pauses", suspend_program, 1);
+    suspend_program = 0;
+    CHECK_INT("_EXIT after Pause alone", func__exit(), 0);
+    exit_blocked = 0;
+}
+
 // Characters the layout makes: AltGr, a dead key, a key GLFW has no name for, and characters outside code page 437.
 void characters() {
     // A dead key types nothing by itself: the next key gets the accent, as one character.
@@ -288,6 +308,7 @@ int32_t keyboard_window_tests() {
     direct_keys();
     number_pad();
     control_keys();
+    ctrl_break();
     characters();
     port_60h();
     device_buttons();

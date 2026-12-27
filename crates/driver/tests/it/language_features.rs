@@ -1038,6 +1038,36 @@ fn enum_completion() {
     c.shutdown();
 }
 
+/// A `TRY` block in the editor (OpenSpec change `try-catch`, design D9): the hover of its words, and the words among
+/// the completions in the document's spelling only.
+#[test]
+fn a_try_block_in_the_editor() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut c = Client::start(dir.path());
+    let f = dir.path().join("p.bas");
+    let text = "$EXTENSIONS:TRYCATCH\nTRY\n    x = 1\nCATCH\n    PRINT ERR\nEND TRY\n";
+    c.open(&f, text);
+    let hover = c.hover(&f, text, "TRY\n    x", 0).expect("a hover of TRY");
+    assert!(hover.contains("runs statements that may fail"), "{hover}");
+    let hover = c.hover(&f, text, "CATCH\n    P", 0).expect("a hover of CATCH");
+    assert!(hover.contains("starts the second part"), "{hover}");
+    let items = c.complete(&f, text, "x = 1", 0, 0);
+    for word in ["TRY", "CATCH"] {
+        assert!(
+            items.iter().any(|(l, k)| l == word && *k == KEYWORD),
+            "{word}: {items:?}"
+        );
+    }
+    let g = dir.path().join("q.bas");
+    let text = "$EXTENSIONS:_TRYCATCH\ny = 1\n";
+    c.open(&g, text);
+    assert!(c.hover(&g, text, "y", 0).is_some());
+    let items = c.complete(&g, text, "y", 0, 0);
+    assert!(items.iter().any(|(l, _)| l == "_TRY") && items.iter().any(|(l, _)| l == "_CATCH"));
+    assert!(!items.iter().any(|(l, _)| l == "TRY" || l == "CATCH"), "{items:?}");
+    c.shutdown();
+}
+
 /// Shared records in the editor (OpenSpec change `ref-type`, design D11): the hover of a `REF TYPE`, of a `TYPE`
 /// beside it, of a field and of a variable; definition, references and rename of a field and of a type, `NEW`'s
 /// names among them; the fields offered inside `NEW Side(` and after a variable's dot, and the words.

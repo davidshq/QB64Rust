@@ -22,6 +22,7 @@ mod names;
 mod snippets;
 mod strings;
 mod support;
+mod tries;
 mod unit_tests;
 mod versioninfo;
 mod wasm_target;

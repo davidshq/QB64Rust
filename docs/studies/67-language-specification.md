@@ -238,8 +238,8 @@ the chapters until the compiler does what was ruled.
 | | Behavior today | Advice |
 |---|---|---|
 | Q23 | `SELECT CASE` rounds a fraction to the selector's type. With an `INTEGER` of 2, `CASE 1.6` matches and `CASE IS > 1.6` does not | Ruled (user, 2026-12-18): compare as `=` and `>` do elsewhere |
-| Q33 | `a(9) = p`, a whole record, where `a` ends at 3: error 9 is raised, and `a(0)` is overwritten | Ruled (user, 2026-12-18): store nothing, as for every other type |
-| Q36 | A statement that raises an error still stores. After `x = ASC("")`, `x` is 0, and its old value is gone | Ruled (user, 2026-12-18): abandon the statement where the error is raised, so `x` keeps its value. Design it and measure its cost first |
+| Q33 | `a(9) = p`, a whole record, where `a` ends at 3: error 9 is raised, and `a(0)` is overwritten | Built for an assignment, in a file with `TRYCATCH` on (OpenSpec change `try-catch`). Ruled (user, 2026-12-18): store nothing, as for every other type |
+| Q36 | A statement that raises an error still stores. After `x = ASC("")`, `x` is 0, and its old value is gone | Built, in a file with `TRYCATCH` on (OpenSpec change `try-catch`, design D6 with the cost). Ruled (user, 2026-12-18): abandon the statement where the error is raised, so `x` keeps its value. Design it and measure its cost first |
 | Q25 | A `FOR` rounds its step to an integer counter's type. `STEP 1.6` counts by 2, and `STEP .5` never ends. The limit is rounded too: `FOR i = 1 TO 7 / 2` runs to 4 | Ruled (user, 2026-12-18): with an integer counter, a step that is or could be a fraction is a compile error, whose message names `\`. The limit is not rounded, so that loop stops at 3. A step of 0 raises error 5 |
 | Q32 | An `_UNSIGNED LONG` array may be passed for a `LONG` array, and 4000000000 is then read as -294967296 | Ruled (user, 2026-12-18): a compile error, since the types differ |
 | Q17 | A fraction stored in an `INTEGER` is made a `SINGLE` first. 2.5000001 gives 2 there and 3 in a `LONG` | Round the value itself, once |
@@ -255,7 +255,7 @@ the chapters until the compiler does what was ruled.
 | Q21 | `a(F) = G` evaluates `F` first; `a(F).n = G`, with `n` a number, evaluates `G` first; a string member, `F` first | Ruled (user, 2026-12-18), the rule of Q34: the indexes first, then the value, always |
 | Q24 | `SELECT CASE v` reads the variable `v` again at each `CASE`. Any other selector is evaluated once | Ruled (user, 2026-12-18), the rule of Q34: evaluate it once |
 | Q26 | After the last pass of a `FOR EACH`, the variable of an enum holds the last member. That of a list holds what the body left in it, though the spec `language/collections` says that the two are alike | Ruled (user, 2026-12-18): `FOR EACH n AS LONG IN items` may declare its variable, known only in the loop, as a `FOR` can. A variable declared before the loop holds what the body left in it, for an enum too |
-| Q37 | After an error in a block's header, `RESUME NEXT` goes on after an `IF`, `WHILE` or `DO`, but into the body of a `FOR` and the tests of a `SELECT` | Ruled (user, 2026-12-18): after the whole block, always, also after an error in a `CASE` test, which today runs that `CASE`. Designed with Q36 |
+| Q37 | After an error in a block's header, `RESUME NEXT` goes on after an `IF`, `WHILE` or `DO`, but into the body of a `FOR` and the tests of a `SELECT` | No longer arises: `RESUME` left `next` (user, 2026-12-26) |
 | Q35 | `DIM a(5)` makes a static array, `DIM a(2 + 3)` a dynamic one. `REDIM` of a static one compiles and then raises error 10, and so does a second run of a dynamic `DIM` | Ruled (user, 2026-12-18): two types, told apart by the declaration. `DIM a(5)` and `DIM a(n)` are fixed, `DIM a()` is resizable and has no elements yet. `REDIM` only resizes an array declared with `DIM a()`; any other is a compile error. A procedure that resizes the caller's array says so in its header (the spelling is open). Resizing while an element is passed `BYREF` raises an error. Needs a design |
 | Q13 | In a loop, `DIM n AS LONG` keeps the value of the last pass, and `DIM n AS LONG = 0` does not | Ruled (user, 2026-12-18): a `DIM` that runs gives a new variable, at its first value |
 
@@ -276,8 +276,7 @@ the chapters until the compiler does what was ruled.
 | Q31 | The `TYPE` of a parameter stands above the procedure. Everywhere else it may stand below | Built. Ruled (user, 2026-12-18): allow it below |
 | Q38 | `ON TIMER(1) Tick 3` passes an argument without parentheses, the one call that does | Built. Ruled (user, 2026-12-18): `ON TIMER(1) Tick(3)` only, as every call. It compiles today too |
 
-**What a few of these cost.** Q36 and Q37 change how every statement that may raise an error is compiled, so their
-effect on speed and on the size of the C++ is to be measured first. Q35 needs a check only for resizable arrays.
+**What a few of these cost.** Q35 needs a check only for resizable arrays.
 The others are small changes in `crates\sema` and the code generator.
 
 ## 8. The order of work, and what it costs

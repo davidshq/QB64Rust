@@ -8,6 +8,11 @@
 
 #include "common.h"
 
+// For the C++ of a program's DECLARE LIBRARY, which may use streams without including them, as common.h does in
+// QB64pe. libqb itself uses none (OpenSpec change libqb-without-streams).
+#include <fstream>
+#include <iostream>
+
 #include "array-copy.h"
 #include "audio.h"
 #include "bitops.h"

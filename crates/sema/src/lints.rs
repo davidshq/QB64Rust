@@ -6,15 +6,16 @@
 
 use crate::consteval::Value;
 use crate::{
-    AbsArg, Arg, BinOp, CaseItem, ConvKind, Event, Expr, ExprKind, Handler, InputSource, KeyForm, LabelId, MemValue,
-    Place, PrintItem, PrintTo, ProcId, ProcKind, Program, RunTarget, Stmt, StmtArg, StmtKind, Storage, SymbolKind, Ty,
-    UnOp, UsingValue, VarId,
+    AbsArg, Arg, BinOp, CaseItem, ConvKind, Event, Expr, ExprKind, Handler, InputSource, KeyForm, LabelId, LoopKind,
+    MemValue, Place, PrintItem, PrintTo, ProcId, ProcKind, Program, RunTarget, Stmt, StmtArg, StmtKind, Storage,
+    SymbolKind, TestAt, Ty, UnOp, UsingValue, VarId,
 };
 use qb64rust_base::{Diagnostic, Diagnostics, FileId, SourceMap, Span, show_bytes, to_u32};
 use qb64rust_builtins::collections::{Owner, find_op};
 use qb64rust_syntax::tree::Node;
 use qb64rust_syntax::{ParsedProgram, SyntaxKind};
-use std::collections::{HashMap, HashSet};
+use std::collections::hash_map::Entry;
+use std::collections::{HashMap, HashSet, VecDeque};
 
 /// A variable that no declaration made, named once in the whole program.
 pub const USED_ONCE: &str = "used-once";
@@ -43,6 +44,8 @@ pub const CHR_ABOVE_127: &str = "chr-above-127";
 /// An `IMPORT` that names no file and finds a file of the user's with the name of a standard module (OpenSpec
 /// change `utf8-strings`, design D6).
 pub const HIDES_STANDARD_MODULE: &str = "hides-standard-module";
+/// A `GOSUB` routine that can leave its SUB or FUNCTION without a `RETURN`.
+pub const GOSUB_NO_RETURN: &str = "gosub-no-return";
 
 /// QB64pe's "Unused variable" (design D11).
 pub const UNUSED_VARIABLE: &str = "unused-variable";
@@ -67,6 +70,7 @@ pub const CODES: &[&str] = &[
     SETS_CLOCK,
     CHR_ABOVE_127,
     HIDES_STANDARD_MODULE,
+    GOSUB_NO_RETURN,
     UNUSED_VARIABLE,
     EMPTY_SELECT,
     DUPLICATE_CONST,
@@ -122,6 +126,7 @@ pub(crate) fn run(prog: &Program, parsed: &ParsedProgram, map: &SourceMap, main:
     likely_bugs.extend(single_fractions(prog, map));
     likely_bugs.extend(sets_clock(prog));
     likely_bugs.extend(chr_above_127(prog));
+    likely_bugs.extend(gosub_no_return(prog, map));
     for (span, code, msg) in likely_bugs {
         diags.push(Diagnostic::lint(span, code, msg));
     }
@@ -793,7 +798,11 @@ pub(crate) fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
             out.extend([offset, bytes]);
             mem_value(value, &mut out);
         }
-        StmtKind::Run(RunTarget::File(e)) | StmtKind::Log { msg: e, .. } | StmtKind::Error(e) => out.push(e),
+        StmtKind::Run(RunTarget::File(e)) | StmtKind::Log { msg: e, .. } => out.push(e),
+        StmtKind::Error(e, message) => {
+            out.push(e);
+            out.extend(message);
+        }
         StmtKind::Assign { place, value }
         | StmtKind::Lset {
             target: place, value, ..
@@ -919,7 +928,8 @@ pub(crate) fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
             }
         }
         // No expression of its own.
-        StmtKind::Run(RunTarget::Restart | RunTarget::Label(_))
+        StmtKind::Try { .. }
+        | StmtKind::Run(RunTarget::Restart | RunTarget::Label(_))
         | StmtKind::Key(KeyForm::On | KeyForm::Off | KeyForm::List)
         | StmtKind::ConsoleOnly
         | StmtKind::EraseParam { .. }
@@ -1096,6 +1106,10 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                         walk(e, f);
                     }
                 }
+                StmtKind::Try { body, catch, .. } => {
+                    walk(body, f);
+                    walk(catch, f);
+                }
                 // No statement list inside: a new kind that holds one must be walked above.
                 StmtKind::Builtin { .. }
                 | StmtKind::ConsoleOnly
@@ -1130,7 +1144,7 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::OnError(_)
                 | StmtKind::Log { .. }
                 | StmtKind::Resume(_)
-                | StmtKind::Error(_)
+                | StmtKind::Error(..)
                 | StmtKind::Run(_)
                 | StmtKind::PaletteUsing { .. }
                 | StmtKind::Label(_)
@@ -1274,7 +1288,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::CallAbsolute { .. }
         | StmtKind::OnError(_)
         | StmtKind::Log { .. }
-        | StmtKind::Error(_)
+        | StmtKind::Error(..)
         | StmtKind::PaletteUsing { .. }
         | StmtKind::Label(_)
         | StmtKind::Gosub(_)
@@ -1287,6 +1301,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::For { .. }
         | StmtKind::Do { .. }
         | StmtKind::While { .. }
+        | StmtKind::Try { .. }
         | StmtKind::Select { .. } => false,
     }
 }
@@ -1361,6 +1376,305 @@ fn unreachable(prog: &Program, map: &SourceMap, main: FileId, out: &mut Vec<Lint
             }
         }
     });
+}
+
+/// One point of a procedure's flow of control ([`Flow`]).
+struct FlowNode<'p> {
+    /// The jump, or the `EXIT SUB`, that stands here; `None` where paths only meet or part.
+    stmt: Option<&'p Stmt>,
+    /// The points that can follow. A label that a jump names is not among them ([`Flow::follow`] adds it), since
+    /// its point may not have been made yet.
+    next: Vec<usize>,
+}
+
+/// Where control can go in one procedure, for `gosub-no-return`. Each list is built from its last statement to its
+/// first, so that the point after a statement is there before the statement. A statement that only goes on with the
+/// next one has no point of its own.
+struct Flow<'p> {
+    nodes: Vec<FlowNode<'p>>,
+    labels: HashMap<LabelId, usize>,
+    /// The labels that a `GOSUB` or an `ON … GOSUB` names.
+    routines: HashSet<LabelId>,
+    /// The loops around the statement being built: the kind, the point after it, and the point of its next pass.
+    loops: Vec<(LoopKind, usize, usize)>,
+    /// The `SELECT`s around it: the point after it, and the point where the `CASE` being built goes on.
+    selects: Vec<(usize, usize)>,
+}
+
+impl<'p> Flow<'p> {
+    /// The end of the procedure.
+    const END: usize = 0;
+
+    fn new(body: &'p [Stmt]) -> Self {
+        let mut flow = Flow {
+            nodes: vec![FlowNode {
+                stmt: None,
+                next: Vec::new(),
+            }],
+            labels: HashMap::new(),
+            routines: HashSet::new(),
+            loops: Vec::new(),
+            selects: Vec::new(),
+        };
+        flow.list(body, Self::END);
+        flow
+    }
+
+    fn node(&mut self, stmt: Option<&'p Stmt>, next: Vec<usize>) -> usize {
+        self.nodes.push(FlowNode { stmt, next });
+        self.nodes.len() - 1
+    }
+
+    /// The point where `list` starts, when `after` follows it.
+    fn list(&mut self, list: &'p [Stmt], after: usize) -> usize {
+        list.iter().rev().fold(after, |after, s| self.stmt(s, after))
+    }
+
+    /// The body of a loop that `after` follows and whose next pass starts at `again`.
+    fn loop_body(&mut self, kind: LoopKind, body: &'p [Stmt], after: usize, again: usize) -> usize {
+        self.loops.push((kind, after, again));
+        let start = self.list(body, again);
+        self.loops.pop();
+        start
+    }
+
+    /// The body of a `CASE` that goes on at `end`, in a `SELECT` that `after` follows.
+    fn case_body(&mut self, body: &'p [Stmt], after: usize, end: usize) -> usize {
+        self.selects.push((after, end));
+        let start = self.list(body, end);
+        self.selects.pop();
+        start
+    }
+
+    /// The point where `s` starts, when `after` follows it.
+    fn stmt(&mut self, s: &'p Stmt, after: usize) -> usize {
+        match &s.kind {
+            StmtKind::Label(l) => {
+                let here = self.node(None, vec![after]);
+                self.labels.insert(*l, here);
+                here
+            }
+            // The routine is taken to come back here; whether it can leave is asked at its own label.
+            StmtKind::Gosub(l) => {
+                self.routines.insert(*l);
+                after
+            }
+            StmtKind::OnJump {
+                gosub: true, targets, ..
+            } => {
+                self.routines.extend(targets);
+                after
+            }
+            StmtKind::OnJump { gosub: false, .. } => self.node(Some(s), vec![after]),
+            StmtKind::Goto(_) | StmtKind::Exit => self.node(Some(s), Vec::new()),
+            StmtKind::ExitLoop(kind) => {
+                let found = self.loops.iter().rev().find(|(k, ..)| k == kind);
+                found.map_or(after, |&(_, out, _)| out)
+            }
+            StmtKind::Continue => self.loops.last().map_or(after, |&(_, _, again)| again),
+            StmtKind::ExitSelect { case } => {
+                let found = self.selects.last();
+                found.map_or(after, |&(out, end)| if *case { end } else { out })
+            }
+            StmtKind::If { branches, else_, .. } => {
+                let mut next: Vec<usize> = branches.iter().map(|b| self.list(&b.body, after)).collect();
+                next.push(else_.as_ref().map_or(after, |e| self.list(e, after)));
+                self.node(None, next)
+            }
+            StmtKind::For { body, .. } => {
+                let head = self.node(None, Vec::new());
+                let start = self.loop_body(LoopKind::For, body, after, head);
+                self.nodes[head].next = vec![start, after];
+                head
+            }
+            StmtKind::While { cond, body, .. } => {
+                let head = self.node(None, Vec::new());
+                let start = self.loop_body(LoopKind::While, body, after, head);
+                self.nodes[head].next = test_next(cond, false, start, after);
+                head
+            }
+            StmtKind::Do { test, body, .. } => {
+                // The point of the test, or of a `LOOP` that has none.
+                let again = self.node(None, Vec::new());
+                let start = self.loop_body(LoopKind::Do, body, after, again);
+                self.nodes[again].next = match test {
+                    Some(t) => test_next(&t.cond, t.until, start, after),
+                    None => vec![start],
+                };
+                match test {
+                    Some(t) if t.at == TestAt::Top => again,
+                    _ => start,
+                }
+            }
+            StmtKind::Select {
+                every, cases, else_, ..
+            } => {
+                // Where the test of the next `CASE` stands, from the last `CASE` back.
+                let mut rest = else_.as_ref().map_or(after, |e| self.case_body(e, after, after));
+                // Where a `CASE` goes on: an `EVERYCASE` tests the next one, and after its last one no `CASE ELSE`
+                // runs.
+                let mut end = after;
+                for c in cases.iter().rev() {
+                    let start = self.case_body(&c.body, after, end);
+                    rest = self.node(None, vec![start, rest]);
+                    if *every {
+                        end = rest;
+                    }
+                }
+                rest
+            }
+            // An error may leave the `TRY` part anywhere, so its `CATCH` part can follow from the start.
+            StmtKind::Try { body, catch, .. } => {
+                let caught = self.list(catch, after);
+                let start = self.list(body, after);
+                self.node(None, vec![start, caught])
+            }
+            // A new kind that holds a statement list or jumps must be followed above.
+            StmtKind::Builtin { .. }
+            | StmtKind::ConsoleOnly
+            | StmtKind::MemGet { .. }
+            | StmtKind::MemPut { .. }
+            | StmtKind::MemFill { .. }
+            | StmtKind::CollOp { .. }
+            | StmtKind::ListArray { .. }
+            | StmtKind::Assign { .. }
+            | StmtKind::AssignPinned { .. }
+            | StmtKind::CopyWhole { .. }
+            | StmtKind::Allocate { .. }
+            | StmtKind::Clear { .. }
+            | StmtKind::Release { .. }
+            | StmtKind::EraseParam { .. }
+            | StmtKind::CopyArray { .. }
+            | StmtKind::ArrayCopy { .. }
+            | StmtKind::Print { .. }
+            | StmtKind::PrintUsing { .. }
+            | StmtKind::Field { .. }
+            | StmtKind::Lset { .. }
+            | StmtKind::Write { .. }
+            | StmtKind::Input { .. }
+            | StmtKind::Read(_)
+            | StmtKind::Restore(_)
+            | StmtKind::End(_)
+            | StmtKind::System(_)
+            | StmtKind::Stop
+            | StmtKind::Call { .. }
+            | StmtKind::CallAbsolute { .. }
+            | StmtKind::OnError(_)
+            | StmtKind::Log { .. }
+            | StmtKind::Resume(_)
+            | StmtKind::Error(..)
+            | StmtKind::Run(_)
+            | StmtKind::PaletteUsing { .. }
+            | StmtKind::Return(_)
+            | StmtKind::OnEvent { .. }
+            | StmtKind::Key(_) => {
+                if leaves(&s.kind) {
+                    // `RETURN`, and what ends or restarts the program: no `GOSUB` is left pending for the caller.
+                    self.node(None, Vec::new())
+                } else {
+                    after
+                }
+            }
+        }
+    }
+
+    /// The points that can follow `at`, with the labels its jump names.
+    fn follow(&self, at: usize) -> Vec<usize> {
+        let node = &self.nodes[at];
+        let labels = match node.stmt.map(|s| &s.kind) {
+            Some(StmtKind::Goto(l)) => std::slice::from_ref(l),
+            Some(StmtKind::OnJump { targets, .. }) => targets,
+            _ => &[],
+        };
+        let named = labels.iter().filter_map(|l| self.labels.get(l));
+        node.next.iter().chain(named).copied().collect()
+    }
+
+    /// A shortest way from the label `from` out of the procedure with no `RETURN` on it: the `EXIT SUB` it ends at,
+    /// `None` for the end of the procedure, and the last `GOTO` on it.
+    fn way_out(&self, from: LabelId) -> Option<(Option<&'p Stmt>, Option<&'p Stmt>)> {
+        let start = *self.labels.get(&from)?;
+        let mut came_from = HashMap::from([(start, start)]);
+        let mut queue = VecDeque::from([start]);
+        while let Some(at) = queue.pop_front() {
+            let exit = self.nodes[at].stmt.filter(|s| matches!(s.kind, StmtKind::Exit));
+            if at == Self::END || exit.is_some() {
+                let mut back = at;
+                while back != start {
+                    back = came_from[&back];
+                    let goto = self.nodes[back].stmt.filter(|s| matches!(s.kind, StmtKind::Goto(_)));
+                    if goto.is_some() {
+                        return Some((exit, goto));
+                    }
+                }
+                return Some((exit, None));
+            }
+            for next in self.follow(at) {
+                if let Entry::Vacant(e) = came_from.entry(next) {
+                    e.insert(at);
+                    queue.push_back(next);
+                }
+            }
+        }
+        None
+    }
+}
+
+/// The points after a loop's test: `start` for another pass, `after` for none. A test that is a number written out,
+/// as in `WHILE 1`, always goes the same way.
+fn test_next(cond: &Expr, until: bool, start: usize, after: usize) -> Vec<usize> {
+    fn number(e: &Expr) -> Option<i64> {
+        if let ExprKind::Int(n) = &e.kind {
+            Some(*n)
+        } else if let ExprKind::Convert { from, .. }
+        | ExprKind::Unary {
+            op: UnOp::Neg,
+            operand: from,
+        } = &e.kind
+        {
+            // The sign does not change whether it is zero.
+            number(from)
+        } else {
+            None
+        }
+    }
+    match number(cond) {
+        Some(n) if (n != 0) != until => vec![start],
+        Some(_) => vec![after],
+        None => vec![start, after],
+    }
+}
+
+/// `gosub-no-return`: a `GOSUB` routine of a SUB or FUNCTION from which a path leads out of the procedure without a
+/// `RETURN`. The program has one `GOSUB` stack, so the entry stays on it, and the caller's next `RETURN` takes it
+/// (`DIVERGENCES-QB45.md` Q-018). BASIC does not mark where a routine ends, so a `GOTO` is followed and only leaving
+/// the procedure counts. One warning per routine, at its label.
+fn gosub_no_return(prog: &Program, map: &SourceMap) -> Vec<Lint> {
+    let mut out = Vec::new();
+    let flows: Vec<Flow> = prog.procs.iter().map(|p| Flow::new(&p.stmts)).collect();
+    for (_, s) in prog.symbols.iter() {
+        let SymbolKind::Label(l) = s.kind else { continue };
+        let Some(p) = prog.label(l).proc else { continue };
+        let flow = &flows[p.0 as usize];
+        if !flow.routines.contains(&l) {
+            continue;
+        }
+        let Some((exit, goto)) = flow.way_out(l) else { continue };
+        let proc = prog.proc(p);
+        let end = match (exit, &proc.kind) {
+            (Some(s), _) => format!("{} on line {}", keyword(map, s), s.line),
+            (None, ProcKind::Sub) => format!("END SUB on line {}", proc.end_line),
+            (None, ProcKind::Function(_)) => format!("END FUNCTION on line {}", proc.end_line),
+        };
+        let through = goto.map_or(String::new(), |g| format!(", by the GOTO on line {},", g.line));
+        let msg = format!(
+            "the GOSUB routine `{}` can reach the {end}{through} without a RETURN: its GOSUB then stays pending, and a \
+             later RETURN in the caller can stop with \"RETURN without GOSUB\"",
+            written(map, s.def)
+        );
+        out.push((s.def, GOSUB_NO_RETURN, msg));
+    }
+    out
 }
 
 /// Whether a label has the form of an operation on a list or a map: `cities.Clear: armies.Clear` is the label

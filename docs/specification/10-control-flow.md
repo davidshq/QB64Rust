@@ -313,8 +313,8 @@ IF tries < 3 THEN GOTO retry
   <!-- test: tests\corpus\slice\s16_goto_gosub; verification\v17_d_err_goto_main_from_sub -->
 - `flow.jump.4` A `GOTO`, an `ON n GOTO` and a line number after `THEN` or `ELSE` may leave a block, and a loop too. They may
   not go into one that they do not stand in. The parts of an `IF` and the `CASE` parts of a `SELECT` are blocks of
-  their own here, so a jump from one part into another is an error. `RESUME label` follows the same rule. The label
-  of an `ON ERROR GOTO` and of a `RUN` stands in no block at all.
+  their own here, so a jump from one part into another is an error. The label of a `RUN` stands in no block at
+  all.
   <!-- src: compiler/editions "Forms the next edition leaves out" -->
   <!-- test: crates\driver\tests\it\editions.rs; verification\v17_c_jumps -->
 - `flow.jump.5` `ON n GOTO a, b, …` goes on at the first label when `n` is 1, at the second when it is 2, and so on. `n`

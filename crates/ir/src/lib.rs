@@ -182,6 +182,8 @@ pub struct Label {
     pub at: usize,
     /// A BASIC label above which no `$CHECKING:OFF` is in force has the event check ([`Stmt::checked`]).
     pub checked: bool,
+    /// As [`Stmt::catch`], for the label's event check.
+    pub catch: Option<LabelId>,
 }
 
 /// Where `RUN` starts the program again.
@@ -777,6 +779,9 @@ pub enum Op {
     PaletteUsing { array: VarId, index: Vec<Expr>, bits: u8 },
     /// Raise the runtime error with this number (an `I32`).
     Raise(Expr),
+    /// `ERROR n, message$`: [`Op::Raise`] with a message of its own, a `Str` (spec `language/error-handling`, "ERROR with
+    /// a message"). Nothing is raised once a part of it has raised an error.
+    RaiseText(Expr, Expr),
     /// An entry of the runtime's log at `level` with the message `msg` (a `Str`), naming the statement's file,
     /// procedure and line (`_LOGINFO msg$` and the others; design D2 of `m4-handlers-logging-checking`).
     Log { level: LogLevel, msg: Expr },
@@ -792,6 +797,19 @@ pub enum Op {
         to: LabelId,
         on_error: OnError,
     },
+    /// The start of a `TRY` block: an error still pending, from statements with checking off before it, is handled
+    /// here, since the block takes none of it.
+    TryStart,
+    /// From here the body runs `level` `CATCH` parts deep, inside a `TRY` part of it (`protected`) or not: at the start
+    /// of a `TRY` part, at the end of a `CATCH` part, and before a jump that leaves either. Where a `CATCH` part ends,
+    /// `ERR` is again what it was before it (design D4 and D5 of `try-catch`).
+    TryState { level: u32, protected: bool },
+    /// The end of a `TRY` part, or a jump out of it: an error still pending, from statements with checking off, goes
+    /// to [`Stmt::catch`].
+    TryEnd,
+    /// The start of the `CATCH` part that makes the body `level` parts deep: the pending error becomes `ERR` and is
+    /// pending no more. `protected` as for [`Op::TryState`].
+    Catch { level: u32, protected: bool },
     /// Evaluate and store each value in order, every store made also after a raising value; then the statement
     /// rule as for [`Op::Assign`]. (A `FOR` header: all its limits are stored before an error is serviced.)
     AssignAll(Vec<(VarId, Expr)>),
@@ -836,6 +854,10 @@ impl Op {
             | Op::Jump(_)
             | Op::Gosub(_)
             | Op::Restore { .. }
+            | Op::TryStart
+            | Op::TryState { .. }
+            | Op::TryEnd
+            | Op::Catch { .. }
             | Op::EraseParam { .. } => false,
             // The place a member array is part of may be an element.
             Op::Clear { array } | Op::Release { array } => array.may_raise(),
@@ -846,6 +868,7 @@ impl Op {
             | Op::OnEvent { .. }
             | Op::Key(_)
             | Op::Raise(_)
+            | Op::RaiseText(..)
             | Op::Resume(_)
             | Op::Run(_)
             | Op::PaletteUsing { .. }
@@ -920,6 +943,7 @@ impl Op {
             | Op::NewHandler(_)
             | Op::LastHandler
             | Op::Raise(_)
+            | Op::RaiseText(..)
             | Op::Log { .. }
             | Op::Resume(_)
             | Op::Jump(_)
@@ -929,6 +953,10 @@ impl Op {
             | Op::OnEvent { .. }
             | Op::Key(_)
             | Op::Restore { .. }
+            | Op::TryStart
+            | Op::TryState { .. }
+            | Op::TryEnd
+            | Op::Catch { .. }
             // It reads the array.
             | Op::PaletteUsing { .. }
             // It frees the elements and stores none.
@@ -1084,6 +1112,14 @@ pub struct Stmt {
     /// condition this statement tests (`IF`, `ELSEIF`, `WHILE`, `DO WHILE`, `DO UNTIL`). `None` otherwise, the rule
     /// of the module comment.
     pub next: Option<LabelId>,
+    /// A statement of a file where the extension `TRYCATCH` is on: once an error is pending, an assignment stores
+    /// nothing (spec `language/try-blocks`, "A failing statement stores nothing") and a built-in statement is not
+    /// carried out. False for what the lowering makes for a block.
+    pub keeps: bool,
+    /// The start of the `CATCH` part of the innermost `TRY` part of the body that the statement stands in (design D3
+    /// of `try-catch`): an error that a block takes goes on there instead of being serviced. In a procedure, one
+    /// that stands in none leaves the procedure when a caller's `TRY` part is being run.
+    pub catch: Option<LabelId>,
 }
 
 /// A sequence of statements: the main module's, or a procedure's.

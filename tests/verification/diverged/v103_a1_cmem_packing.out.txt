@@ -1,0 +1,6 @@
+numbers after strings: kept
+values passed after strings: kept
+fixed-length strings after strings: kept
+copies of a fixed-length string: kept fixed    
+the kept string's address: kept
+exit=0

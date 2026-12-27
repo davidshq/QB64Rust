@@ -23,6 +23,11 @@ A STRING.
 even.
 <!-- src: language/error-handling "An error's message"; tests\reference\examples\_errormessage-str_1 -->
 
+After `ERROR n, message$` (language extension `TRYCATCH`, [`ERROR`](error.md)) `_ERRORMESSAGE$` gives that message, until
+the next error, also one that a called procedure takes itself. Read it before you call anything that may fail.
+`_ERRORMESSAGE$(n)` is always the message of the number.
+<!-- src: crates\driver\tests\it\tries.rs; verification\v105_d1_error_message -->
+
 ## Availability
 
 <!-- begin generated: availability -->
@@ -57,4 +62,4 @@ Press any key to continue
 
 ## See also
 
-[`ERR`](err.md), [`ON ERROR`](on-error.md).
+[`ERR`](err.md), [`ERROR`](error.md), [`TRY`](try.md), [`ON ERROR`](on-error.md).

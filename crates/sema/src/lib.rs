@@ -2092,8 +2092,9 @@ pub enum StmtKind {
     Log { level: LogLevel, msg: Expr },
     /// `RESUME ...`: ends the running error handler.
     Resume(Resume),
-    /// `ERROR n`: raises error `n`, already converted to LONG (rounded half to even).
-    Error(Expr),
+    /// `ERROR n`: raises error `n`, already converted to LONG (rounded half to even). The second part is the message of
+    /// `ERROR n, message$`, a string (extension `TRYCATCH`).
+    Error(Expr, Option<Expr>),
     /// `RUN …` (design D5 of `m4-statements-metacommands`): the screen, colours, palette, `RND` seed, key traps and
     /// keyboard buffer reset and every variable cleared as by `CLEAR`, then the program starts again
     /// ([`RunTarget`]), as the old compiler's C++ does it (`sub_run_init`, `sub_clear`, the jump or `sub_run`).
@@ -2197,6 +2198,16 @@ pub enum StmtKind {
         /// 1-based source line of the `END SELECT`.
         end_line: u32,
     },
+    /// `TRY` … `CATCH` … `END TRY` of the extension `TRYCATCH` (spec `language/try-blocks`): `body` runs, and when one
+    /// of its statements, or a procedure it calls, raises an error the block takes, `catch` runs instead of the
+    /// rest. No jump enters either part.
+    Try {
+        body: Vec<Stmt>,
+        catch: Vec<Stmt>,
+        /// 1-based source lines of the `CATCH` and the `END TRY`.
+        catch_line: u32,
+        end_line: u32,
+    },
 }
 
 /// A `CASE` with its items (any of them matching runs the body) and its statements.
@@ -2271,6 +2282,12 @@ pub struct Stmt {
     /// files (a block's statement: at its header). Below OFF the statement has no check for events and errors after
     /// it and no index checks (design D3 of `m4-handlers-logging-checking`).
     pub checked: bool,
+    /// The extension `TRYCATCH` is on in the statement's file: once an error is raised in it, an assignment stores
+    /// nothing (spec `language/try-blocks`, "A failing statement stores nothing").
+    pub keeps: bool,
+    /// How many statements after this one in its list are left out when it raised an error: the stores of `a, b = f()`
+    /// after the call. 0 where `keeps` is false.
+    pub skip: usize,
     pub kind: StmtKind,
 }
 

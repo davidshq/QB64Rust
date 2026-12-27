@@ -775,6 +775,32 @@ void check_loadfont() {
     CHECK_INT("freed", take_error(), 0LL);
 }
 
+// The characters of _UPRINTWIDTH's text, by its width in the built-in font of 8 pixels. Text with an invalid part, or
+// cut off inside a character, has none (DIVERGENCES-QB64PE.md D-107).
+inline int64_t characters(const std::string &bytes, int32_t encoding) {
+    return func__UPrintWidth(qbs_new_txt_len(bytes.data(), (int32_t)bytes.size()), encoding, 16, 3) / 8;
+}
+
+void check_utf_text() {
+    CHECK_INT("UTF-8 text: 1 to 4 bytes", characters("a\xC3\xA9\xE2\x82\xAC\xF0\x9F\x98\x80", 8), 4);
+    CHECK_INT("UTF-8 text: U+FFFD itself", characters("a\xEF\xBF\xBD", 8), 2);
+    CHECK_INT("UTF-8 text: a byte order mark", characters("\xEF\xBB\xBF" "a", 8), 2);
+    CHECK_INT("UTF-8 text: cut off", characters("a\xE2\x82", 8), 0);
+    CHECK_INT("UTF-8 text: an invalid byte", characters("a\xFF" "b", 8), 0);
+    CHECK_INT("UTF-8 text: too long an encoding", characters("\xC0\x80", 8), 0);
+    CHECK_INT("UTF-8 text: a surrogate", characters("\xED\xA0\x80", 8), 0);
+    CHECK_INT("UTF-8 text: over U+10FFFF", characters("\xF4\x90\x80\x80", 8), 0);
+    CHECK_INT("UTF-8 text: empty", characters("", 8), 0);
+    CHECK_INT("UTF-16 text", characters(std::string("a\0\xAC\x20", 4), 16), 2);
+    CHECK_INT("UTF-16 text: a pair", characters(std::string("\x3D\xD8\x00\xDE", 4), 16), 1);
+    CHECK_INT("UTF-16 text: a low byte first mark", characters(std::string("\xFF\xFE" "a\0", 4), 16), 1);
+    CHECK_INT("UTF-16 text: a high byte first mark", characters(std::string("\xFE\xFF\0a\xD8\x3D\xDE\0", 8), 16), 2);
+    CHECK_INT("UTF-16 text: a mark alone", characters("\xFF\xFE", 16), 0);
+    CHECK_INT("UTF-16 text: half a unit", characters(std::string("a\0b", 3), 16), 0);
+    CHECK_INT("UTF-16 text: a high surrogate at the end", characters(std::string("a\0\x3D\xD8", 4), 16), 0);
+    CHECK_INT("UTF-16 text: a low surrogate first", characters(std::string("\x00\xDE" "a\0", 4), 16), 0);
+}
+
 void check_qb64rust() {
     // QB64Rust's own behavior, which qb64pe.exe cannot record; the values are QB64Rust's.
     // _PRINTSTRING STEP draws from the stepped point (DIVERGENCES-QB64PE.md D-096).
@@ -825,6 +851,7 @@ int32_t fonts_tests() {
     check_font();
     check_printmode();
     check_loadfont();
+    check_utf_text();
     check_qb64rust();
     return finish("fonts");
 }

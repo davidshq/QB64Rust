@@ -46,6 +46,7 @@ RUST = (
     ".cargo/config.toml",
     "clippy.toml",
     "rustfmt.toml",
+    "vscode/snippets/**",  # the language server holds them (crates/lsp/src/closing.rs)
     "!crates/**/*.md",
 )
 # What the release build is made from: not the crates' integration tests, which only cargo's tests build.
@@ -59,6 +60,41 @@ LISTS_RUST = BUILT + (
 )
 # libqb, this project's runtime: what every built program links.
 LIBQB = ("libqb/**",)
+# The part of libqb that a window program with a keyboard, a mouse, dialogs and SHELL uses, for `self-build-ide`.
+# Without libqb.cpp, on purpose: it changes so often that the step would nearly always
+# be to run. A change there to what the IDE uses is a reason to name the step by hand.
+IDE_LIBQB = (
+    "libqb/internal/c/libqb/src/window-gui.cpp",
+    "libqb/internal/c/libqb/src/main-thread-gui.cpp",
+    "libqb/internal/c/libqb/src/glut-emu.cpp",
+    "libqb/internal/c/libqb/src/key*.cpp",
+    "libqb/internal/c/libqb/src/input.cpp",
+    "libqb/internal/c/libqb/src/mouse.cpp",
+    "libqb/internal/c/libqb/src/screen.cpp",
+    "libqb/internal/c/libqb/src/display.cpp",
+    "libqb/internal/c/libqb/src/text-output.cpp",
+    "libqb/internal/c/libqb/src/hardware-rendering.cpp",
+    "libqb/internal/c/libqb/src/fonts.cpp",
+    "libqb/internal/c/libqb/src/qb64rust-utf8.cpp",
+    "libqb/internal/c/libqb/src/shell.cpp",
+    "libqb/internal/c/libqb/include/window.h",
+    "libqb/internal/c/libqb/include/main-thread.h",
+    "libqb/internal/c/libqb/include/glut-emu.h",
+    "libqb/internal/c/libqb/include/key*.h",
+    "libqb/internal/c/libqb/include/mouse.h",
+    "libqb/internal/c/libqb/include/font.h",
+    "libqb/internal/c/libqb/include/display-frame.h",
+    "libqb/internal/c/libqb/include/gui.h",
+    "libqb/internal/c/libqb/include/clipboard.h",
+    "libqb/internal/c/libqb/include/shell.h",
+    "libqb/internal/c/libqb/include/qb64rust-fonts.h",
+    "libqb/internal/c/libqb/include/qb64rust-hardware-rendering.h",
+    "libqb/internal/c/libqb/include/qb64rust-screen0.h",
+    "libqb/internal/c/libqb/include/qb64rust-utf8.h",
+    "libqb/internal/c/parts/core/glfw/**",
+    "libqb/internal/c/parts/gui/**",
+    "libqb/internal/c/parts/os/clipboard/**",
+)
 # The runner and what it runs programs with.
 RUNNER_FILES = ("tools/legacy_tests/*.py", "tools/legacy_tests/*.txt", "tools/screen/**")
 # The files the Rust tests read outside crates/ (the integration tests' reads, crates/*/tests), but not the
@@ -285,6 +321,17 @@ def linux_runner(suite: str) -> str:
     return f"python3 tools/legacy_tests/run_legacy_tests.py --suite {suite} --qb64 target/release/qb64rust{root}"
 
 
+# What libqb's C++ unit tests read (tools/libqb/unit_tests.py, which imports libqb_lcov.py and mesa_dlls.py). The
+# documents of tests/libqb/ are no input: the coverage steps write two of them.
+LIBQB_UNIT_READS = (
+    "tests/libqb/**",
+    "!tests/libqb/**/*.md",
+    "tools/libqb/unit_tests.py",
+    "tools/coverage/libqb_lcov.py",
+    "tools/legacy_tests/press_any_key.py",
+    "tools/legacy_tests/mesa_dlls.py",
+)
+
 # The lists that only judge a run, never change what a program does: a step whose inputs differ from its last run
 # only in these has its stored results judged again (`Step.rejudge`; OpenSpec change check-rejudge, design D2).
 # They must name every file the runner's `known_lists` reads (test_check.py holds them to it).
@@ -377,22 +424,12 @@ STEPS: tuple[Step, ...] = (
     # libqb's C++ unit tests (tests/libqb/): QB64pe's tests/c, each built with the libqb sources it tests, and the
     # tests of tests/libqb/whole/, built by the compiler against the whole libqb. About 20 s on the host; it runs
     # when libqb, the compiler or the tests change. The loopback checks of whole/network listen, so they run only
-    # in the VM: in `just full` and `just merge`, or with --where vm. The documents of tests/libqb/ are no input:
-    # the coverage steps write two of them. unit_tests.py imports libqb_lcov.py and mesa_dlls.py.
+    # in the VM: in `just full` and `just merge`, or with --where vm.
     Step(
         "libqb-unit",
         QUICK,
         ("python", "tools/libqb/unit_tests.py", "--qb64", EXE),
-        BUILT
-        + LIBQB
-        + (
-            "tests/libqb/**",
-            "!tests/libqb/**/*.md",
-            "tools/libqb/unit_tests.py",
-            "tools/coverage/libqb_lcov.py",
-            "tools/legacy_tests/press_any_key.py",
-            "tools/legacy_tests/mesa_dlls.py",
-        ),
+        BUILT + LIBQB + LIBQB_UNIT_READS,
         needs=("build",),
         external=("toolchain",),
         vm=True,
@@ -426,6 +463,15 @@ STEPS: tuple[Step, ...] = (
         QUICK,
         f"uvx ruff@{RUFF} check . && uvx ruff@{RUFF} format --check .",
         ("**/*.py", "ruff.toml", "!docs/studies/archive/**"),
+    ),
+    # No local path and no stray control byte in any file git tracks or would track, before it is staged
+    # (tools/repo_check/check_repo.py). Every file is an input, so nearly every change runs it: 15 to 30 s
+    # (user, DECISIONS.md 2026-12-24).
+    Step(
+        "repo-check",
+        QUICK,
+        ("python", "tools/repo_check/check_repo.py", "--untracked"),
+        ("**",),
     ),
     # The language reference's pages against their sources, and which forms of each page's words compile
     # (tools/reference/README.md; OpenSpec change language-reference). Not every file a page's `src:` names is an
@@ -546,6 +592,23 @@ STEPS: tuple[Step, ...] = (
         ),
         needs=("build",),
         external=("clone",),
+        vm=True,
+    ),
+    # qb64rust builds QB64pe itself, and the result translates QB64pe's source as the original does
+    # (tools/self_build/README.md).
+    Step(
+        "self-build",
+        FULL,
+        ("python", "tools/self_build/self_build.py"),
+        BUILT
+        + LIBQB
+        + (
+            "tools/self_build/self_build.py",
+            "tools/legacy_tests/compiler_copy.py",
+            "tools/legacy_tests/digest.py",
+        ),
+        needs=("build",),
+        external=("toolchain", "clone"),
         vm=True,
     ),
     # In the VM, the test binary built on the host runs there (check.py, `cli_binary`; design D9): it is not
@@ -848,6 +911,8 @@ STEPS: tuple[Step, ...] = (
         + RUNNER_FILES
         + (
             "tools/linux/**",
+            "tools/libqb/unit_tests.py",
+            "tools/coverage/libqb_lcov.py",
             "tests/**",
             "verification/**",
             "!verification/*.exe",
@@ -876,6 +941,17 @@ STEPS: tuple[Step, ...] = (
         after=("linux-sync",),
         forced=linux_slice(refresh=True),
     ),
+    # libqb's C++ unit tests again, on Linux: where libqb's code or the C library differs, a check names both values
+    # (WINDOWS_OR, tests/libqb/whole/check.h). The loopback checks of whole/network listen: nothing asks there.
+    Step(
+        "linux-libqb-unit",
+        FULL,
+        IN_COPY
+        + "'cargo build --release --locked && QB64RUST_ALLOW_NETWORK=1 python3 tools/libqb/unit_tests.py "
+        + "--qb64 target/release/qb64rust --jobs 8'",
+        BUILT + LIBQB + LIBQB_UNIT_READS + LINUX_SCRIPTS,
+        after=("linux-sync",),
+    ),
     Step(
         "sandbox",
         FULL,
@@ -888,6 +964,28 @@ STEPS: tuple[Step, ...] = (
         + ("tools/sandbox/**", "tools/winvm/**", "tests/sandbox/**", "tests/never_run.list"),
         needs=("build",),
         external=("toolchain",),
+    ),
+    # QB64pe's IDE built by qb64rust, driven in the desktop VM (tools/self_build/README.md, "The IDE check"). It runs
+    # only when named, and `status` says "to run" only after a change to the check, the clone or IDE_LIBQB (user,
+    # DECISIONS.md 2026-12-24). So the build is in `after`, not `needs`: a compiler change alone does not ask for it.
+    # `self-build` covers that.
+    Step(
+        "self-build-ide",
+        NAMED,
+        ("python", "tools/self_build/ide.py"),
+        IDE_LIBQB
+        + (
+            "tools/self_build/*.py",
+            "!tools/self_build/test_*.py",
+            "tools/self_build/ide_inside.ps1",
+            "tools/self_build/ide_shots/**",
+            "tools/sandbox/run.py",
+            "tools/legacy_tests/compiler_copy.py",
+            "tools/legacy_tests/digest.py",
+            "tools/winvm/run.ps1",
+        ),
+        external=("clone",),
+        after=("build",),
     ),
     # The wasm target (OpenSpec change wasm-console, design D8; spec testing/check-workflow, "The wasm steps"): the
     # slice list on the host, 225 s on 2026-12-11 with its 9 window programs; and the whole family, every program
@@ -1125,10 +1223,11 @@ STEPS += (
     ),
 )
 
-# The suites' READMEs hold count blocks that `counts` writes at each merge, and no other step reads them. As inputs
-# they changed the whole suites' fingerprints at every merge, so that none could stand at the next (2026-11-13).
-# verification/README.md describes the families, and only `reference` reads it; a new family's line there re-ran
-# every step that reads verification/ (2026-11-14).
+# The suites' READMEs hold count blocks that `counts` writes at each merge, and no other step but `repo-check`
+# reads them. As inputs they changed the whole suites' fingerprints at every merge, so that none could
+# stand at the next (2026-11-13).
+# verification/README.md describes the families, and only `reference` and `repo-check` read it; a new family's line
+# there re-ran every step that reads verification/ (2026-11-14).
 # Last in each step's globs: a `!glob` takes back only what the globs before it took.
 COUNT_BLOCKS = "!tests/*/README.md"
 FAMILY_NOTES = "!verification/README.md"
@@ -1139,7 +1238,7 @@ STEPS = tuple(
         + tuple(
             g
             for g, reader in ((COUNT_BLOCKS, "counts"), (FAMILY_NOTES, "reference"))
-            if s.name != reader
+            if s.name not in (reader, "repo-check")
         ),
     )
     for s in STEPS

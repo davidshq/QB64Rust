@@ -21,6 +21,8 @@ impl Parser<'_, '_> {
             && !keywords::is_keyword_in(text, self.extensions)
             && !self.at_word("END")
             && !self.at_word("SYSTEM")
+            && !self.at_try_word("TRY")
+            && !self.at_try_word("CATCH")
     }
 }
 
@@ -206,11 +208,15 @@ pub(crate) fn resume_stmt(p: &mut Parser) {
     p.finish_node();
 }
 
-/// `ERROR n`.
+/// `ERROR n`, and `ERROR n, message$` where `TRYCATCH` is on (OpenSpec change `try-catch`, design D8).
 pub(crate) fn error_stmt(p: &mut Parser) {
     p.start_node(ErrorStmt);
     p.bump(); // ERROR
     expr(p);
+    if p.at(Comma) && p.extensions.is_on(qb64rust_base::extensions::Feature::TryCatch) {
+        p.bump();
+        expr(p);
+    }
     p.recover();
     p.finish_node();
 }

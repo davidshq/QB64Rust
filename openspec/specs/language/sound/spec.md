@@ -275,7 +275,9 @@ evaluates it twice (`DIVERGENCES-QB64PE.md` D-061).
 ### Requirement: Opening a sound
 `_SNDOPEN(name$)` SHALL give a handle above 0 for a file libqb can decode and 0 for any other name, the empty one
 included; `_SNDOPEN(data$, "memory")` SHALL decode the string itself, as the old compiler's program does.
-`_SNDLEN` SHALL give the sound's length in seconds.
+`_SNDLEN` SHALL give the sound's length in seconds, and `_SNDGETPOS` its position, each as the `DOUBLE` nearest to the frames
+divided by the rate. A file of 2 GB or more SHALL open too. The old compiler's program gives a `SINGLE`'s digits, and on
+Windows cannot open such a file (`DIVERGENCES-QB64PE.md` D-127).
 
 #### Scenario: No file
 - **WHEN** a program runs `PRINT _SNDOPEN("no such file.wav"); _SNDOPEN("")`
@@ -294,6 +296,15 @@ included; `_SNDOPEN(data$, "memory")` SHALL decode the string itself, as the old
 - **WHEN** a program builds in a string a MIDI file of one note of one second and runs
   `h = _SNDOPEN(m$, "memory"): PRINT _SNDLEN(h)` with the default sound bank
 - **THEN** it prints ` 1 `, as with the old compiler
+
+#### Scenario: A file past 2 GB
+- **WHEN** a program opens a WAV file of 2,400,000,000 samples, one byte each, at 44100 Hz with `"stream"`, and runs
+  `_SNDSETPOS h, 50000.5`
+- **THEN** the handle is above 0 and `_SNDGETPOS(h)` is 50000.5 (`tests\libqb\whole\sound_files`)
+
+#### Scenario: A program that ends while a MIDI is decoded
+- **WHEN** a program opens four MIDI sounds from memory and ends at once with `SYSTEM 37`
+- **THEN** it ends with exit code 37 (`tests\libqb\whole\sound_exit`; `DIVERGENCES-QB64PE.md` D-128)
 
 ### Requirement: A handle that is not open
 A statement given a handle that is not open, 0 and negative numbers included, SHALL do nothing, and a function
@@ -332,14 +343,15 @@ SHALL play such a copy and close it when it ends, as the old compiler's program 
 - **THEN** it prints ` 2  .5 `, as with the old compiler
 
 ### Requirement: New sounds and their memory
-`_SNDNEW(frames[, channels][, bits][, rate])` SHALL give a handle to a silent sound, or 0 for no frames, a channel
+`_SNDNEW(frames[, channels][, bits][, rate])` SHALL give a handle to a silent sound, or 0 for no frames or a
+negative count (`DIVERGENCES-QB64PE.md` D-117), a channel
 count other than 1 or 2, or a bit depth other than 8, 16 or 32; `_MEMSOUND` of it SHALL give a block of its
 samples, as the old compiler's program does.
 
 #### Scenario: A new sound
 - **WHEN** a program runs `n = _SNDNEW(800, 1, 16, 8000): m = _MEMSOUND(n): PRINT m.SIZE; m.TYPE; m.ELEMENTSIZE;
   _SNDLEN(n)`
-- **THEN** it prints ` 1600  130  2  .1000000014901161 `, as with the old compiler
+- **THEN** it prints ` 1600  130  2  .1 `, where the old compiler's program prints `.1000000014901161` for the length (D-127)
 
 #### Scenario: Arguments refused
 - **WHEN** a program prints `_SNDNEW(0, 2, 32)`, `_SNDNEW(1024, 0, 32)`, `_SNDNEW(1024, 1, 0)` and

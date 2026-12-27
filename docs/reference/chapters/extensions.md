@@ -23,8 +23,9 @@ Each extension is a feature with a name. A group names several features. `qb64ru
 | `RETURNVALUE` | `RETURN value` gives a FUNCTION's result and leaves it, and a bare `RETURN` leaves a SUB. A FUNCTION may have several named results, `RETURNS (quotient AS LONG, remainder AS LONG)`, given by `RETURN a, b` and taken by `q, r = DivMod(17, 5)`. `GOSUB`, `ON … GOSUB`, the main module's `RETURN` and a `GOSUB` handler of `ON TIMER`, `ON KEY` or `ON STRIG` are errors (chapter [Procedures](procedures.md#return-and-several-results)) |
 | `PARAMS` | Every argument of a SUB or FUNCTION defined in the file is a copy: numbers, strings, records, lists, maps and whole arrays. `BYREF` before a parameter, and before the argument at each call, shares the caller's variable: `SUB Fill (BYREF cities() AS STRING)`, `Fill BYREF cities()` (chapter [Procedures](procedures.md#copied-arguments-and-byref)) |
 | `REFTYPES` | Shared records: `REF TYPE City … END TYPE`, made by `NEW City(cname = "Cairo")`. `b = a` makes both names refer to the same record, and `City OR NOTHING` is a type whose value may be `NOTHING` (entries [REF TYPE](../entries/ref-type.md), [NEW](../entries/new.md) and [NOTHING](../entries/nothing.md)) |
+| `TRYCATCH` | `TRY … CATCH … END TRY` takes the errors of files and devices and the program's own numbers; `ERROR n, message$` gives an error a text; and a statement that fails stores nothing (entries [TRY](../entries/try.md), [CATCH](../entries/catch.md) and [ERROR](../entries/error.md), chapter [Handling errors](error-handling.md)) |
 | `QB64RUST` | The group of every extension of QB64Rust's own, which QB64pe does not have |
-<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement"; language/procedures "A SUB call with parentheses"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter"; language/compound-assignment "Compound assignment"; language/string-interpolation "An interpolated string"; tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_gosub_errors.bas; tests\frontend\params_ir.bas; tests\frontend\params_errors.bas; tests\frontend\reftypes_types_check.bas -->
+<!-- src: compiler/extensions "Named features and groups"; language/enums "The ENUM block"; language/modules "The MODULE statement"; language/procedures "A SUB call with parentheses"; language/arrays-and-types "A DIM item with a value"; language/control-flow "A FOR line that declares its counter"; language/compound-assignment "Compound assignment"; language/string-interpolation "An interpolated string"; tests\frontend\returnvalue_check.bas; tests\frontend\returnvalue_gosub_errors.bas; tests\frontend\params_ir.bas; tests\frontend\params_errors.bas; tests\frontend\reftypes_types_check.bas; crates\driver\tests\it\tries.rs -->
 
 A feature that is off changes nothing: a program with no `$EXTENSIONS` line and no `[extensions]` table compiles as
 before, and its words are ordinary names.
@@ -60,6 +61,10 @@ words stay free.
 `REFTYPES` reserves `REF`, `NEW` and `NOTHING`. `$EXTENSIONS:_REFTYPES` turns it on with `_REF TYPE`, `_NEW` and
 `_NOTHING` instead.
 <!-- src: tests\frontend\reftypes_underscore_check.bas; tests\frontend\reftypes_new_errors.bas -->
+
+`TRYCATCH` reserves `TRY` and `CATCH`. `$EXTENSIONS:_TRYCATCH` turns it on with `_TRY`, `_CATCH` and `END _TRY`
+instead.
+<!-- src: crates\driver\tests\it\tries.rs; crates\syntax\tests\it\parser.rs -->
 
 `COLLECTIONS` reserves no word, and it frees one: in a file with it on, `list` is an ordinary name. QB64pe
 reserves `LIST`, which it uses only in `KEY LIST`, and `KEY LIST` still works there.

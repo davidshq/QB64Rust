@@ -2,7 +2,8 @@
 // kind of variable, from the console's standard input (a file) and from typed keys on text and graphics images; and
 // hexoct2uint64, which reads INPUT's &H, &O and &B numbers. Every value was recorded from qb64pe.exe (the parity
 // target, 16f629784e) on 2026-12-12, by the same calls in a header built with it, except the lines marked as
-// QB64Rust's own.
+// QB64Rust's own, and WINDOWS_OR's second values: a number that ends in its E, such as 1e, which Windows' sscanf does
+// not read and Linux's reads as 1.
 
 #include "check.h"
 
@@ -729,9 +730,9 @@ void check_single() {
     CHECK_TEXT("SINGLE '1e+3'", input_console("1e+3\n", K_SINGLE), "e0 1000/447A0000 left3");
     CHECK_TEXT("SINGLE '1d5'", input_console("1d5\n", K_SINGLE), "e0 15/41700000 left3");
     CHECK_TEXT("SINGLE '1D-5'", input_console("1D-5\n", K_SINGLE), "e0 15/41700000 left3");
-    CHECK_TEXT("SINGLE '1.5e'", input_console("1.5e\n", K_SINGLE), "e0 0/00000000 left3");
-    CHECK_TEXT("SINGLE '1e'", input_console("1e\n", K_SINGLE), "e0 0/00000000 left3");
-    CHECK_TEXT("SINGLE '-1e-'", input_console("-1e-\n", K_SINGLE), "e0 0/00000000 left3");
+    CHECK_TEXT("SINGLE '1.5e'", input_console("1.5e\n", K_SINGLE), WINDOWS_OR("e0 0/00000000 left3", "e0 1.5/3FC00000 left3"));
+    CHECK_TEXT("SINGLE '1e'", input_console("1e\n", K_SINGLE), WINDOWS_OR("e0 0/00000000 left3", "e0 1/3F800000 left3"));
+    CHECK_TEXT("SINGLE '-1e-'", input_console("-1e-\n", K_SINGLE), WINDOWS_OR("e0 0/00000000 left3", "e0 -1/BF800000 left3"));
     CHECK_TEXT("SINGLE '3.402823E+38'", input_console("3.402823E+38\n", K_SINGLE), "e0 3.4028230607370965e+38/7F7FFFFD left3");
     CHECK_TEXT("SINGLE '3.402824E+38'", input_console("3.402824E+38\n", K_SINGLE), "e0 3402.823974609375/4554AD2F left3");
     CHECK_TEXT("SINGLE '-3.402823E+38'", input_console("-3.402823E+38\n", K_SINGLE), "e0 -3.4028230607370965e+38/FF7FFFFD left3");
@@ -774,9 +775,9 @@ void check_double() {
     CHECK_TEXT("DOUBLE '1e+3'", input_console("1e+3\n", K_DOUBLE), "e0 1000/408F400000000000 left3");
     CHECK_TEXT("DOUBLE '1d5'", input_console("1d5\n", K_DOUBLE), "e0 100000/40F86A0000000000 left3");
     CHECK_TEXT("DOUBLE '1D-5'", input_console("1D-5\n", K_DOUBLE), "e0 1.0000000000000001e-05/3EE4F8B588E368F1 left3");
-    CHECK_TEXT("DOUBLE '1.5e'", input_console("1.5e\n", K_DOUBLE), "e0 0/0000000000000000 left3");
-    CHECK_TEXT("DOUBLE '1e'", input_console("1e\n", K_DOUBLE), "e0 0/0000000000000000 left3");
-    CHECK_TEXT("DOUBLE '-1e-'", input_console("-1e-\n", K_DOUBLE), "e0 0/0000000000000000 left3");
+    CHECK_TEXT("DOUBLE '1.5e'", input_console("1.5e\n", K_DOUBLE), WINDOWS_OR("e0 0/0000000000000000 left3", "e0 1.5/3FF8000000000000 left3"));
+    CHECK_TEXT("DOUBLE '1e'", input_console("1e\n", K_DOUBLE), WINDOWS_OR("e0 0/0000000000000000 left3", "e0 1/3FF0000000000000 left3"));
+    CHECK_TEXT("DOUBLE '-1e-'", input_console("-1e-\n", K_DOUBLE), WINDOWS_OR("e0 0/0000000000000000 left3", "e0 -1/BFF0000000000000 left3"));
     CHECK_TEXT("DOUBLE '3.402823E+38'", input_console("3.402823E+38\n", K_DOUBLE), "e0 3.4028229999999999e+38/47EFFFFF966AD924 left3");
     CHECK_TEXT("DOUBLE '3.402824E+38'", input_console("3.402824E+38\n", K_DOUBLE), "e0 3.4028239999999999e+38/47F000001A184366 left3");
     CHECK_TEXT("DOUBLE '-3.402823E+38'", input_console("-3.402823E+38\n", K_DOUBLE), "e0 -3.4028229999999999e+38/C7EFFFFF966AD924 left3");
@@ -952,7 +953,7 @@ void check_keys() {
     CHECK_TEXT("mode 0 INTEGER '-\\r'", input_keys(0, "-\r", K_INTEGER), "e0 0 x1 y2 [-|]");
     CHECK_TEXT("mode 0 INTEGER '&H\\r'", input_keys(0, "&H\r", K_INTEGER), "e0 0 x1 y2 [&H|]");
     CHECK_TEXT("mode 0 SINGLE '1.5\\r'", input_keys(0, "1.5\r", K_SINGLE), "e0 1.5/3FC00000 x1 y2 [1.5|]");
-    CHECK_TEXT("mode 0 DOUBLE '1e\\r'", input_keys(0, "1e\r", K_DOUBLE), "e0 0/0000000000000000 x1 y2 [1e|]");
+    CHECK_TEXT("mode 0 DOUBLE '1e\\r'", input_keys(0, "1e\r", K_DOUBLE), WINDOWS_OR("e0 0/0000000000000000 x1 y2 [1e|]", "e0 1/3FF0000000000000 x1 y2 [1e|]"));
     CHECK_TEXT("mode 0 STRING 'abc\\r'", input_keys(0, "abc\r", K_STRING), "e0 \"abc\" x1 y2 [abc|]");
     CHECK_TEXT("mode 0 STRING 'a,b\\r'", input_keys(0, "a,b\r", K_STRING), "e0 \"ab\" x1 y2 [ab|]");
     CHECK_TEXT("mode 0 LINE 'a,b\\r'", input_keys(0, "a,b\r", K_LINE), "e0 \"a,b\" x1 y2 [a,b|]");
@@ -975,7 +976,7 @@ void check_keys() {
     CHECK_TEXT("mode 13 INTEGER '-\\r'", input_keys(13, "-\r", K_INTEGER), "e0 0 x1 y2");
     CHECK_TEXT("mode 13 INTEGER '&H\\r'", input_keys(13, "&H\r", K_INTEGER), "e0 0 x1 y2");
     CHECK_TEXT("mode 13 SINGLE '1.5\\r'", input_keys(13, "1.5\r", K_SINGLE), "e0 1.5/3FC00000 x1 y2");
-    CHECK_TEXT("mode 13 DOUBLE '1e\\r'", input_keys(13, "1e\r", K_DOUBLE), "e0 0/0000000000000000 x1 y2");
+    CHECK_TEXT("mode 13 DOUBLE '1e\\r'", input_keys(13, "1e\r", K_DOUBLE), WINDOWS_OR("e0 0/0000000000000000 x1 y2", "e0 1/3FF0000000000000 x1 y2"));
     CHECK_TEXT("mode 13 STRING 'abc\\r'", input_keys(13, "abc\r", K_STRING), "e0 \"abc\" x1 y2");
     CHECK_TEXT("mode 13 STRING 'a,b\\r'", input_keys(13, "a,b\r", K_STRING), "e0 \"ab\" x1 y2");
     CHECK_TEXT("mode 13 LINE 'a,b\\r'", input_keys(13, "a,b\r", K_LINE), "e0 \"a,b\" x1 y2");
@@ -998,7 +999,7 @@ void check_keys() {
     CHECK_TEXT("mode 256 INTEGER '-\\r'", input_keys(256, "-\r", K_INTEGER), "e0 0 x1 y2");
     CHECK_TEXT("mode 256 INTEGER '&H\\r'", input_keys(256, "&H\r", K_INTEGER), "e0 0 x1 y2");
     CHECK_TEXT("mode 256 SINGLE '1.5\\r'", input_keys(256, "1.5\r", K_SINGLE), "e0 1.5/3FC00000 x1 y2");
-    CHECK_TEXT("mode 256 DOUBLE '1e\\r'", input_keys(256, "1e\r", K_DOUBLE), "e0 0/0000000000000000 x1 y2");
+    CHECK_TEXT("mode 256 DOUBLE '1e\\r'", input_keys(256, "1e\r", K_DOUBLE), WINDOWS_OR("e0 0/0000000000000000 x1 y2", "e0 1/3FF0000000000000 x1 y2"));
     CHECK_TEXT("mode 256 STRING 'abc\\r'", input_keys(256, "abc\r", K_STRING), "e0 \"abc\" x1 y2");
     CHECK_TEXT("mode 256 STRING 'a,b\\r'", input_keys(256, "a,b\r", K_STRING), "e0 \"ab\" x1 y2");
     CHECK_TEXT("mode 256 LINE 'a,b\\r'", input_keys(256, "a,b\r", K_LINE), "e0 \"a,b\" x1 y2");
@@ -1021,7 +1022,7 @@ void check_keys() {
     CHECK_TEXT("mode 32 INTEGER '-\\r'", input_keys(32, "-\r", K_INTEGER), "e0 0 x1 y2");
     CHECK_TEXT("mode 32 INTEGER '&H\\r'", input_keys(32, "&H\r", K_INTEGER), "e0 0 x1 y2");
     CHECK_TEXT("mode 32 SINGLE '1.5\\r'", input_keys(32, "1.5\r", K_SINGLE), "e0 1.5/3FC00000 x1 y2");
-    CHECK_TEXT("mode 32 DOUBLE '1e\\r'", input_keys(32, "1e\r", K_DOUBLE), "e0 0/0000000000000000 x1 y2");
+    CHECK_TEXT("mode 32 DOUBLE '1e\\r'", input_keys(32, "1e\r", K_DOUBLE), WINDOWS_OR("e0 0/0000000000000000 x1 y2", "e0 1/3FF0000000000000 x1 y2"));
     CHECK_TEXT("mode 32 STRING 'abc\\r'", input_keys(32, "abc\r", K_STRING), "e0 \"abc\" x1 y2");
     CHECK_TEXT("mode 32 STRING 'a,b\\r'", input_keys(32, "a,b\r", K_STRING), "e0 \"ab\" x1 y2");
     CHECK_TEXT("mode 32 LINE 'a,b\\r'", input_keys(32, "a,b\r", K_LINE), "e0 \"a,b\" x1 y2");

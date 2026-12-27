@@ -5,10 +5,10 @@ expression: snap
 ==> global.txt <==
 static void qbr_diverged(int32 qbr_n){
 static int32 qbr_on=-1;
-static uint8 qbr_seen[100];
+static uint8 qbr_seen[1000];
 static const char *qbr_path=NULL;
 if (qbr_on<0){qbr_path=getenv("QB64RUST_DIVERGENCES");qbr_on=qbr_path&&*qbr_path;}
-if (!qbr_on||qbr_n<0||qbr_n>=100||qbr_seen[qbr_n]) return;
+if (!qbr_on||qbr_n<0||qbr_n>=1000||qbr_seen[qbr_n]) return;
 qbr_seen[qbr_n]=1;
 FILE *qbr_f=fopen(qbr_path,"ab");
 if (qbr_f){fprintf(qbr_f,"D-%03d\n",(int)qbr_n);fclose(qbr_f);}
@@ -42,25 +42,25 @@ void SUB_T(int16*_SUB_T_INTEGER_P);
 if(__INTEGER_A==NULL){
 cmem_sp-=2;
 __INTEGER_A=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 *__INTEGER_A=0;
 }
 static int16 *pass1=NULL;
 if(pass1==NULL){
 cmem_sp-=2;
 pass1=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 }
 if(__INTEGER_B==NULL){
 cmem_sp-=2;
 __INTEGER_B=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 *__INTEGER_B=0;
 }
 if(_SUB_S_INTEGER_ST==NULL){
 cmem_sp-=2;
 _SUB_S_INTEGER_ST=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 *_SUB_S_INTEGER_ST=0;
 }
 ==> mainerr.txt <==
@@ -271,40 +271,40 @@ int16 *_SUB_S_INTEGER_K=NULL;
 if(_SUB_S_INTEGER_K==NULL){
 cmem_sp-=2;
 _SUB_S_INTEGER_K=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 *_SUB_S_INTEGER_K=0;
 }
 int32 *_SUB_S_LONG_L=NULL;
 if(_SUB_S_LONG_L==NULL){
 cmem_sp-=4;
 _SUB_S_LONG_L=(int32*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 *_SUB_S_LONG_L=0;
 }
 int16 *pass2=NULL;
 if(pass2==NULL){
 cmem_sp-=2;
 pass2=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 }
 int16 *_SUB_S_INTEGER_V=NULL;
 if(_SUB_S_INTEGER_V==NULL){
 cmem_sp-=2;
 _SUB_S_INTEGER_V=(int16*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 *_SUB_S_INTEGER_V=0;
 }
 float *pass3=NULL;
 if(pass3==NULL){
 cmem_sp-=4;
 pass3=(float*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 }
 int64 *pass4=NULL;
 if(pass4==NULL){
 cmem_sp-=8;
 pass4=(int64*)(dblock+cmem_sp);
-if (cmem_sp<qbs_cmem_sp) error(257);
+if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}
 }
 ==> main2.txt <==
 #line 26 "varptr_procedure_cpp.bas"

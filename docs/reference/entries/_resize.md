@@ -22,7 +22,7 @@ In a program whose window the user has not resized, the functions give what QB64
 
 The function `_RESIZE` gives -1 once for each resize the user makes, and 0 after it until the next one, so a
 program reads `_RESIZEWIDTH` and `_RESIZEHEIGHT` when it gives -1. While resizing is off it gives 0.
-<!-- src: read: libqb\internal\c\libqb\src\window-gui.cpp:189-224 -->
+<!-- src: read: libqb\internal\c\libqb\src\window-gui.cpp:180-215 -->
 
 ## Errors
 

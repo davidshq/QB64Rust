@@ -8,7 +8,9 @@ use crate::encoding::Encoding;
 use crate::index::{Indexed, SymbolIndex};
 use crate::owner::{self, Owner};
 use crate::uri::{to_path, uri_key};
-use crate::{Hooks, completion, definition, folding, hover, links, rename, signature, symbols};
+use crate::{
+    Hooks, closing, completion, definition, folding, hover, links, rename, selection, signature, symbols, tokens,
+};
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
     Cancel, DidChangeConfiguration, DidChangeTextDocument, DidChangeWatchedFiles, DidCloseTextDocument,
@@ -16,8 +18,9 @@ use lsp_types::notification::{
 };
 use lsp_types::request::{
     CodeActionRequest, CodeActionResolveRequest, Completion, DocumentLinkRequest, DocumentSymbolRequest,
-    FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, PrepareRenameRequest, RangeFormatting, References,
-    Rename, Request as _, Shutdown, SignatureHelpRequest, WorkspaceSymbolRequest,
+    FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, OnTypeFormatting, PrepareRenameRequest,
+    RangeFormatting, References, Rename, Request as _, SelectionRangeRequest, SemanticTokensFullRequest, Shutdown,
+    SignatureHelpRequest, WorkspaceSymbolRequest,
 };
 use lsp_types::{
     CancelParams, CompletionList, CompletionOptions, CompletionParams, DidChangeTextDocumentParams,
@@ -25,8 +28,8 @@ use lsp_types::{
     DocumentSymbolParams, DocumentSymbolResponse, FoldingRangeParams, GotoDefinitionParams, GotoDefinitionResponse,
     HoverParams, HoverProviderCapability, InitializeParams, Location, MessageType, NumberOrString, Position,
     PrepareRenameResponse, PublishDiagnosticsParams, Range, ReferenceParams, RenameOptions, RenameParams,
-    ServerCapabilities, ShowMessageParams, TextDocumentPositionParams, TextDocumentSyncKind, TextEdit, Uri,
-    WorkspaceEdit,
+    SelectionRangeParams, SemanticTokensFullOptions, SemanticTokensOptions, SemanticTokensParams, ServerCapabilities,
+    ShowMessageParams, TextDocumentPositionParams, TextDocumentSyncKind, TextEdit, Uri, WorkspaceEdit,
 };
 use qb64rust_base::layout::{KeywordStyle, Rewritable, Settings};
 use qb64rust_base::{Diagnostics, FileId, Severity};
@@ -55,9 +58,13 @@ pub const PROGRAM: &str = "qb64rust/program";
 /// a word"). The extension's Shift+F1 opens it.
 pub const HELP_PAGE: &str = "qb64rust/helpPage";
 
-/// The request for the encoding a file is declared to have: `{ uri }`, answered with `{ encoding, by }` (spec
+/// The request for the encoding a file is declared to have: `{ uri }`, answered with `{ encoding, by, strings }` (spec
 /// `editor/language-server`, "Declared encoding of a file"). An editor asks before it opens the file.
 pub const DECLARED_ENCODING: &str = "qb64rust/declaredEncoding";
+
+/// The request for the snippets of the VS Code extension, for an editor without a list of its own: no parameters,
+/// answered with `[{ name, prefix, description, body }]` (spec `editor/language-server`, "Snippets").
+pub const SNIPPETS: &str = "qb64rust/snippets";
 
 /// The name of the file the fixes are set in (spec `compiler/fixes`), watched by the client.
 pub const SETTINGS_FILE: &str = "qb64rust.toml";
@@ -81,6 +88,15 @@ pub fn capabilities() -> ServerCapabilities {
         document_symbol_provider: Some(lsp_types::OneOf::Left(true)),
         workspace_symbol_provider: Some(lsp_types::OneOf::Left(true)),
         folding_range_provider: Some(true.into()),
+        selection_range_provider: Some(true.into()),
+        semantic_tokens_provider: Some(
+            SemanticTokensOptions {
+                legend: tokens::legend(),
+                full: Some(SemanticTokensFullOptions::Bool(true)),
+                ..SemanticTokensOptions::default()
+            }
+            .into(),
+        ),
         definition_provider: Some(lsp_types::OneOf::Left(true)),
         hover_provider: Some(HoverProviderCapability::Simple(true)),
         references_provider: Some(lsp_types::OneOf::Left(true)),
@@ -105,6 +121,11 @@ pub fn capabilities() -> ServerCapabilities {
         })),
         document_formatting_provider: Some(lsp_types::OneOf::Left(true)),
         document_range_formatting_provider: Some(lsp_types::OneOf::Left(true)),
+        // Enter after a block's first line adds its closing line (`closing.rs`).
+        document_on_type_formatting_provider: Some(lsp_types::DocumentOnTypeFormattingOptions {
+            first_trigger_character: "\n".into(),
+            more_trigger_character: None,
+        }),
         // The two rewrites of the formatter (OpenSpec change `format-statement-lines`, design D8): listed from the
         // last parse, their edit made on resolve. The quick fix that adds an `$EXTENSIONS` line comes with its edit.
         code_action_provider: Some(lsp_types::CodeActionProviderCapability::Options(
@@ -205,6 +226,7 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
         .collect();
     let rewritable = hooks.rewritable;
     let excluded = hooks.excluded;
+    let closing = start_closing(events.clone());
     let jobs = start_worker(events, hooks);
     let mut server = Server::new(conn, jobs, root, default);
     server.format = format;
@@ -212,11 +234,17 @@ pub fn serve(conn: Connection, default_root: PathBuf, hooks: Hooks) -> Result<()
     server.folders = folders;
     server.rewritable = rewritable;
     server.excluded = excluded;
+    server.closing = closing;
     server.run(&inbox)
 }
 
 enum Event {
     Message(Message),
+    /// The answer to Enter: the edits that add a closing line, if any.
+    Closing {
+        id: RequestId,
+        edits: Vec<TextEdit>,
+    },
     Parsed {
         key: String,
         seq: u64,
@@ -377,6 +405,46 @@ struct RenameCheck {
     edit: WorkspaceEdit,
     /// Its job's [`Job::live`].
     live: Arc<AtomicBool>,
+}
+
+/// A request for the closing line of the block that the line above `line` opened.
+struct ClosingJob {
+    id: RequestId,
+    text: String,
+    encoding: Encoding,
+    line: u32,
+    options: lsp_types::FormattingOptions,
+    extensions: qb64rust_base::extensions::Extensions,
+}
+
+/// The thread that works out closing lines, apart from the parse worker so that they do not wait for a whole program's
+/// parse. It has the stack size the parser's depth limits are tuned for. One job runs at a time, and of those that came
+/// meanwhile only the newest: the text of the others is out of date, and they are answered with no edits.
+fn start_closing(events: mpsc::Sender<Event>) -> mpsc::Sender<ClosingJob> {
+    let (jobs, queue) = mpsc::channel::<ClosingJob>();
+    std::thread::Builder::new()
+        .name("qb64rust-closing".into())
+        .stack_size(qb64rust_base::STACK_SIZE)
+        .spawn(move || {
+            while let Ok(mut job) = queue.recv() {
+                while let Ok(newer) = queue.try_recv() {
+                    let id = std::mem::replace(&mut job, newer).id;
+                    let _ = events.send(Event::Closing { id, edits: vec![] });
+                }
+                // A panic of the parser costs the answer and not the server.
+                let edits = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    closing::after_enter(&job.text, job.line, &job.options, job.extensions, |text| {
+                        job.encoding.encode(text)
+                    })
+                }));
+                let edits = edits.unwrap_or_default();
+                if events.send(Event::Closing { id: job.id, edits }).is_err() {
+                    return;
+                }
+            }
+        })
+        .expect("the closing line's thread starts");
+    jobs
 }
 
 /// The message of a panic caught on the worker.
@@ -574,6 +642,8 @@ struct Waiting {
 struct Server {
     conn: Connection,
     jobs: mpsc::Sender<Job>,
+    /// The thread that works out closing lines (`start_closing`).
+    closing: mpsc::Sender<ClosingJob>,
     root: PathBuf,
     default: Encoding,
     /// Open documents by key (`uri::uri_key`).
@@ -641,6 +711,7 @@ impl Server {
         Server {
             conn,
             jobs,
+            closing: mpsc::channel().0,
             root,
             default,
             docs: HashMap::new(),
@@ -697,6 +768,7 @@ impl Server {
                     self.notification(n);
                 }
                 Some(Event::Message(Message::Response(_))) => {}
+                Some(Event::Closing { id, edits }) => self.send(Response::new_ok(id, edits)),
                 Some(Event::Parsed { key, seq, result }) => self.parsed(key, seq, result),
                 Some(Event::Checked { key, seq, id, result }) => self.checked(key, seq, id, result),
                 Some(Event::Formatted { key, request, result }) => self.formatted(&key, request, result),
@@ -1338,7 +1410,11 @@ impl Server {
         } else {
             diagnostics.error_count()
         };
-        let warnings = list.iter().filter(|d| d.severity == Severity::Warning).count();
+        // The one at `$DEBUG` is published as a hint (`analysis::DEBUG_HINT`).
+        let warnings = list
+            .iter()
+            .filter(|d| d.severity == Severity::Warning && !d.is_debug_warning())
+            .count();
         let per_file = analysis.lsp_diagnostics(&list);
         self.publish_program(key, analysis, per_file);
         let answer = serde_json::json!({ "errors": errors, "warnings": warnings });
@@ -1469,6 +1545,14 @@ impl Server {
                 self.completion(req);
                 return;
             }
+            OnTypeFormatting::METHOD => {
+                self.on_type_formatting(req);
+                return;
+            }
+            SNIPPETS => {
+                self.send(Response::new_ok(req.id, closing::snippets()));
+                return;
+            }
             SignatureHelpRequest::METHOD => {
                 self.signature_help(req);
                 return;
@@ -1501,6 +1585,12 @@ impl Server {
             }
             FoldingRangeRequest::METHOD => {
                 serde_json::from_value::<FoldingRangeParams>(req.params.clone()).map(|p| p.text_document.uri)
+            }
+            SelectionRangeRequest::METHOD => {
+                serde_json::from_value::<SelectionRangeParams>(req.params.clone()).map(|p| p.text_document.uri)
+            }
+            SemanticTokensFullRequest::METHOD => {
+                serde_json::from_value::<SemanticTokensParams>(req.params.clone()).map(|p| p.text_document.uri)
             }
             DocumentLinkRequest::METHOD => {
                 serde_json::from_value::<lsp_types::DocumentLinkParams>(req.params.clone()).map(|p| p.text_document.uri)
@@ -1872,6 +1962,21 @@ impl Server {
     /// not find (a name other than a procedure or a label) is taken from the index (design D4 of
     /// `m5b-language-features`).
     fn answer_parsed(&mut self, req: Request, key: &str, doc: &str) {
+        // Colors and selections of an older text are at the wrong places, and an editor asks for the colors only once
+        // after a change. So these two wait for the parse of the newest text, which starts at once.
+        if matches!(
+            req.method.as_str(),
+            SemanticTokensFullRequest::METHOD | SelectionRangeRequest::METHOD
+        ) && self.docs.contains_key(doc)
+        {
+            let under_way = self.latest_job.contains_key(key) || self.checks.contains_key(key);
+            let due = self.pending.get_mut(key).map(|at| *at = Instant::now()).is_some();
+            if due || under_way {
+                let (key, doc) = (key.to_string(), doc.to_string());
+                self.waiting.push(Waiting { key, doc, req });
+                return;
+            }
+        }
         if req.method == GotoDefinition::METHOD
             && self.docs.contains_key(doc)
             && self
@@ -2000,6 +2105,47 @@ impl Server {
             signature::signature_help(self.analyses.get(&self.program_of(&doc_key)), &before)
         });
         self.send(Response::new_ok(req.id, help));
+    }
+
+    /// `textDocument/onTypeFormatting` after Enter: the closing line of the block that the line above opened
+    /// (`closing.rs`), worked out on a thread of its own from the document's text by itself. An excluded document gets
+    /// no edits.
+    fn on_type_formatting(&mut self, req: Request) {
+        let p = match serde_json::from_value::<lsp_types::DocumentOnTypeFormattingParams>(req.params) {
+            Ok(p) => p,
+            Err(e) => {
+                self.send(Response::new_err(
+                    req.id,
+                    ErrorCode::InvalidParams as i32,
+                    e.to_string(),
+                ));
+                return;
+            }
+        };
+        let uri = &p.text_document_position.text_document.uri;
+        let doc_key = uri_key(uri);
+        let doc = self
+            .docs
+            .get(&doc_key)
+            .filter(|_| p.ch == "\n" && !self.is_excluded(uri));
+        let Some(doc) = doc else {
+            self.send(Response::new_ok(req.id, Vec::<TextEdit>::new()));
+            return;
+        };
+        // The extensions the document had at its last parse, the settings file's among them.
+        let last = self.analyses.get(&self.program_of(&doc_key));
+        let tree = last.and_then(|a| a.tree(a.file_of(&doc_key)?));
+        let job = ClosingJob {
+            id: req.id,
+            text: doc.text.clone(),
+            encoding: doc.encoding,
+            line: p.text_document_position.position.line,
+            options: p.options,
+            extensions: tree.map_or(qb64rust_base::extensions::Extensions::OFF, |t| t.extensions),
+        };
+        if let Err(mpsc::SendError(job)) = self.closing.send(job) {
+            self.send(Response::new_ok(job.id, Vec::<TextEdit>::new()));
+        }
     }
 
     /// `workspace/symbol`: the SUBs, FUNCTIONs, `TYPE`s and enums of the last parse of every program, from the files
@@ -2160,7 +2306,8 @@ impl Server {
             // under the cursor now, not the word there at the last parse.
             HELP_PAGE => serde_json::from_value::<TextDocumentPositionParams>(req.params.clone()).map(|p| {
                 let page = position(p.position).and_then(|(ix, (file, at))| {
-                    let (_, word) = hover::word_at(&ix.analysis, file, at)?;
+                    let (_, word) = hover::word_at(&ix.analysis, file, at)
+                        .or_else(|| hover::metacommand_at(&ix.analysis, file, at))?;
                     hover::help_page(&word)
                 });
                 page.map_or(Value::Null, |p| serde_json::json!({ "url": hover::page_url(p.name) }))
@@ -2312,6 +2459,14 @@ impl Server {
             }
             FoldingRangeRequest::METHOD => {
                 serde_json::to_value(file.map(|(a, f)| folding::folding_ranges_in(a, f)).unwrap_or_default())
+            }
+            SelectionRangeRequest::METHOD => {
+                let positions = serde_json::from_value::<SelectionRangeParams>(req.params.clone());
+                let positions = positions.map(|p| p.positions).unwrap_or_default();
+                serde_json::to_value(file.map(|(a, f)| selection::selection_ranges_in(a, f, &positions)))
+            }
+            SemanticTokensFullRequest::METHOD => {
+                serde_json::to_value(file.map(|(a, f)| tokens::semantic_tokens_in(a, f)))
             }
             DocumentLinkRequest::METHOD => {
                 serde_json::to_value(file.map(|(a, f)| links::document_links_in(a, f)).unwrap_or_default())

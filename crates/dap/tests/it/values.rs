@@ -429,6 +429,157 @@ fn data_breakpoints_up_to_8_bytes() {
     assert_eq!(r["body"]["dataId"], "5100/2");
 }
 
+/// Sends a `stopped` event of the backend at its breakpoint `id`.
+fn hit(l: &mut Launched, reason: &str, id: i64) {
+    l.backend.send(json!({"seq": 51, "type": "event", "event": "stopped",
+                          "body": {"reason": reason, "threadId": THREAD, "hitBreakpointIds": [id]}}));
+}
+
+/// Conditions of line breakpoints in BASIC terms: the backend gets the breakpoint without it, a stop where it does
+/// not hold goes on unseen, and one that cannot be read or names no variable is refused with the reason.
+#[test]
+fn a_condition_in_basic_terms() {
+    let mut l = stopped_in_show();
+    let source = json!({"path": bas(&l)});
+    let r = request(
+        &mut l,
+        "setBreakpoints",
+        json!({"source": source, "breakpoints": [
+            {"line": 24, "condition": "total = 8"},
+            {"line": 25, "condition": "total ="},
+            {"line": 26, "condition": "nosuch = 1"},
+            {"line": 27},
+        ]}),
+    );
+    let set = l
+        .fake
+        .seen
+        .iter()
+        .rev()
+        .find(|m| m["command"] == "setBreakpoints")
+        .unwrap();
+    assert_eq!(set["arguments"]["breakpoints"], json!([{"line": 24}, {"line": 27}]));
+    let answers = r["body"]["breakpoints"].as_array().unwrap().clone();
+    assert_eq!(answers.len(), 4);
+    assert_eq!(
+        (answers[1]["verified"].clone(), answers[1]["line"].clone()),
+        (json!(false), json!(25))
+    );
+    assert!(answers[1]["message"].as_str().unwrap().contains("such as `i = 500`"));
+    assert!(answers[2]["message"].as_str().unwrap().contains("no variable NOSUCH"));
+    let id = answers[0]["id"].as_i64().unwrap();
+    // `total` is 7: not reported, and the program goes on.
+    hit(&mut l, "breakpoint", id);
+    l.fake.through(&mut l.backend, "continue");
+    l.fake.put(0x1000, &8i32.to_le_bytes());
+    hit(&mut l, "breakpoint", id);
+    let s = l.stop();
+    assert_eq!(
+        (s["body"]["reason"].clone(), s["body"]["hitBreakpointIds"].clone()),
+        (json!("breakpoint"), json!([id]))
+    );
+}
+
+/// A hit count counts the stops where the condition holds; a log message shows BASIC values and never stops.
+#[test]
+fn a_hit_count_and_a_log_message() {
+    let mut l = stopped_in_show();
+    let source = json!({"path": bas(&l)});
+    let r = request(
+        &mut l,
+        "setBreakpoints",
+        json!({"source": source, "breakpoints": [
+            {"line": 24, "condition": "s$ = \"hi\"", "hitCondition": "2"},
+            {"line": 25, "logMessage": "total {total}, {nosuch}"},
+        ]}),
+    );
+    let id = |i: usize| r["body"]["breakpoints"][i]["id"].as_i64().unwrap();
+    hit(&mut l, "breakpoint", id(0));
+    l.fake.through(&mut l.backend, "continue");
+    hit(&mut l, "breakpoint", id(1));
+    let out = l.wait(|m| m["event"] == "output");
+    assert_eq!(out["body"]["output"], "total 7, {nosuch: not a variable here}\n");
+    l.fake.through(&mut l.backend, "continue");
+    hit(&mut l, "breakpoint", id(0));
+    assert_eq!(l.stop()["body"]["hitBreakpointIds"], json!([id(0)]));
+}
+
+/// A condition on a data breakpoint is on the watched value.
+#[test]
+fn a_watch_for_a_value() {
+    let mut l = stopped_in_show();
+    let data = request(&mut l, "dataBreakpointInfo", json!({"name": "total", "frameId": 1}))["body"]["dataId"].clone();
+    for (condition, good) in [("k > 100", false), ("total > 100", true), ("> 100", true)] {
+        let r = request(
+            &mut l,
+            "setDataBreakpoints",
+            json!({"breakpoints": [{"dataId": data, "accessType": "write", "condition": condition}]}),
+        );
+        assert_eq!(r["body"]["breakpoints"][0]["id"].is_i64(), good, "{condition}: {r}");
+    }
+    let id = l.fake.next_id;
+    hit(&mut l, "data breakpoint", id);
+    l.fake.through(&mut l.backend, "continue");
+    l.fake.put(0x1000, &101i32.to_le_bytes());
+    hit(&mut l, "data breakpoint", id);
+    assert_eq!(l.stop()["body"]["reason"], "data breakpoint");
+}
+
+/// A pause while a condition is checked: the program is stopped then, so the pause brings no stop of its own. The next
+/// stop is reported as the pause, though the condition does not hold.
+#[test]
+fn a_pause_during_a_condition() {
+    let mut l = stopped_in_show();
+    let source = json!({"path": bas(&l)});
+    let r = request(
+        &mut l,
+        "setBreakpoints",
+        json!({"source": source, "breakpoints": [{"line": 24, "condition": "total = 8"}]}),
+    );
+    let id = r["body"]["breakpoints"][0]["id"].as_i64().unwrap();
+    // The backend refuses it, as `lldb-dap` does at times; the client sees no error, since the stop follows.
+    l.client
+        .send(json!({"seq": 90, "type": "request", "command": "pause", "arguments": {"threadId": THREAD}}));
+    let sent = l.fake.until(&mut l.backend, "pause");
+    l.backend
+        .send(json!({"seq": 51, "type": "response", "request_seq": sent["seq"], "command": "pause", "success": false}));
+    assert_eq!(
+        l.wait(|m| m["type"] == "response" && m["request_seq"] == 90)["success"],
+        true
+    );
+    hit(&mut l, "breakpoint", id);
+    let s = l.stop();
+    assert_eq!(s["body"]["reason"], "pause");
+    assert!(s["body"]["hitBreakpointIds"].is_null(), "{s}");
+    // The pause is over: the next stop there goes on.
+    hit(&mut l, "breakpoint", id);
+    l.fake.through(&mut l.backend, "continue");
+    // `lldb-dap` names the stop of a pause `step` at times (measured on Windows, 2026-12-26).
+    request(&mut l, "pause", json!({"threadId": THREAD}));
+    l.backend.send(json!({"seq": 52, "type": "event", "event": "stopped",
+                          "body": {"reason": "step", "threadId": THREAD}}));
+    assert_eq!(l.stop()["body"]["reason"], "pause");
+}
+
+/// A watched value that libqb changes, compared with a parameter: that of the nearest BASIC frame.
+#[test]
+fn a_watch_compared_with_a_parameter_inside_libqb() {
+    let mut l = stopped_in_show();
+    let data = request(&mut l, "dataBreakpointInfo", json!({"name": "total", "frameId": 1}))["body"]["dataId"].clone();
+    let r = request(
+        &mut l,
+        "setDataBreakpoints",
+        json!({"breakpoints": [{"dataId": data, "accessType": "write", "condition": "= n"}]}),
+    );
+    let id = r["body"]["breakpoints"][0]["id"].as_i64().unwrap();
+    l.fake.frames.insert(0, frame(9, "qbs_input", "libqb.cpp", 100, 1));
+    hit(&mut l, "data breakpoint", id);
+    l.fake.through(&mut l.backend, "continue");
+    l.fake.put(0x1000, &10i32.to_le_bytes());
+    hit(&mut l, "data breakpoint", id);
+    assert_eq!(l.stop()["body"]["reason"], "data breakpoint");
+}
+
 #[test]
 fn set_next_line_within_the_procedure() {
     let mut l = stopped_in_show();
@@ -462,7 +613,7 @@ fn set_next_line_within_the_procedure() {
     );
 }
 
-/// The fixture `bits`: a `_BIT * 3`, a `_MEM` and `big(1 TO 1500) AS SINGLE`, stopped in the main module.
+/// The fixture `bits`: a `_BIT * 3`, a `_MEM`, a `_BIT` array and `big(1 TO 1500) AS SINGLE`, stopped in the main module.
 #[test]
 fn bits_mems_and_an_array_past_1000_elements() {
     let mut l = support::launched_on("bits", false);
@@ -483,13 +634,66 @@ fn bits_mems_and_an_array_past_1000_elements() {
     request(&mut l, "stackTrace", json!({"threadId": THREAD}));
     let scopes = request(&mut l, "scopes", json!({"frameId": 1}));
     let main = variables(&mut l, &scopes["body"]["scopes"][1]["variablesReference"]);
-    assert_eq!(main[0].1, "not shown yet (_BIT)");
+    assert_eq!(main[0].1, "1");
     assert_eq!(main[1].1, "not shown yet (_MEM)");
     assert_eq!(main[2].1, "(1 TO 1500) AS SINGLE");
     let elements = variables(&mut l, &json!(main[2].3));
     assert_eq!(elements.len(), 1001, "1000 elements, then a note");
     assert_eq!(elements[999].0, "BIG(1000)");
     assert!(elements[1000].0.contains("500 more"), "{:?}", elements[1000]);
+}
+
+/// The fixture `bits`' array `flags(1 TO 10) AS _BIT * 3`, packed as libqb's `setbits` does: element 3 crosses from
+/// the first byte into the second, and setting it leaves its neighbors as they are.
+#[test]
+fn elements_of_a_bit_array() {
+    let mut l = support::launched_on("bits", false);
+    let path = l.dir.path().join("bits.bas").to_string_lossy().to_string();
+    l.fake.pointers.insert("__ARRAY_BIT3_FLAGS".into(), 0x3000);
+    let slots: [u64; 8] = [0x4000, 0, 2, 0, 1, 10, 1, 0];
+    l.fake
+        .put(0x3000, &slots.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>());
+    // 1, 2, 3, -1, then zeros: bits 0 to 11, three each, the lowest first.
+    let packed: u32 = 1 | 2 << 3 | 3 << 6 | 7 << 9;
+    l.fake.put(0x4000, &packed.to_le_bytes());
+    l.fake.frames = vec![frame(1, "QBMAIN(void*)", &path, 6, 1)];
+    l.backend.send(json!({"seq": 50, "type": "event", "event": "stopped",
+                          "body": {"reason": "breakpoint", "threadId": THREAD, "hitBreakpointIds": [99]}}));
+    l.stop();
+    request(&mut l, "stackTrace", json!({"threadId": THREAD}));
+    let whole = evaluate(&mut l, "flags", "watch");
+    assert_eq!(whole["body"]["result"], "(1 TO 10) AS _BIT * 3");
+    let elements = variables(&mut l, &whole["body"]["variablesReference"]);
+    let shown: Vec<&str> = elements.iter().map(|e| e.1.as_str()).collect();
+    assert_eq!(shown, ["1", "2", "3", "-1", "0", "0", "0", "0", "0", "0"]);
+    assert_eq!(evaluate(&mut l, "flags(4),b", "watch")["body"]["result"], "&B111");
+    let r = request(
+        &mut l,
+        "setExpression",
+        json!({"expression": "flags(3)", "value": "-4", "frameId": 1}),
+    );
+    assert_eq!(r["success"], true, "{r}");
+    let sent = l
+        .fake
+        .seen
+        .iter()
+        .rev()
+        .find(|m| m["command"] == "writeMemory")
+        .unwrap();
+    assert_eq!(sent["arguments"]["memoryReference"], "0x4000");
+    let written: u32 = 1 | 2 << 3 | 4 << 6 | 7 << 9;
+    assert_eq!(
+        sent["arguments"]["data"],
+        qb64rust_dap::wire::base64_encode(&written.to_le_bytes()[..2])
+    );
+    let r = request(
+        &mut l,
+        "setExpression",
+        json!({"expression": "flags(3)", "value": "4", "frameId": 1}),
+    );
+    assert_eq!(r["success"], false, "4 is no _BIT * 3");
+    let r = request(&mut l, "dataBreakpointInfo", json!({"name": "flags(3)", "frameId": 1}));
+    assert!(r["body"]["dataId"].is_null(), "{r}");
 }
 
 #[test]

@@ -3,7 +3,7 @@
 //! proxy hands out are its own, above [`REF_BASE`]; `lldb-dap`'s, below it, pass through.
 
 use crate::Session;
-use crate::format::{Kind, Radix, show, show_string};
+use crate::format::{Kind, Radix, bits_value, float80, integer, show, show_bits, show_string};
 use crate::proxy::Proxy;
 use crate::symbols::{Reach, Shape, Variable};
 use crate::wire::base64_decode;
@@ -37,6 +37,8 @@ pub enum Loc {
     QbsPtr(u64),
     /// An array descriptor is at the address.
     Desc(u64),
+    /// An element of a `_BIT` array: its lowest bit is the given bit (0 to 7) of the byte at the address.
+    Bits(u64, u32),
     /// Not allocated yet: a null pointer, or memory that cannot be read.
     Unallocated,
 }
@@ -219,7 +221,8 @@ fn element(s: &Session, ty: &str) -> Option<(u64, MakeLoc)> {
         Kind::Collection | Kind::Ref => (s.symbols.layouts.pointer_size, Loc::Bytes),
         Kind::Float => (s.symbols.layouts.float_element_size, Loc::Bytes),
         Kind::User(name) => (s.symbols.type_named(&name)?.size, Loc::Bytes),
-        Kind::Bit | Kind::Mem => return None,
+        // A `_BIT` element is not a whole number of bytes (`element_of`).
+        Kind::Bit { .. } | Kind::Mem => return None,
         k => (k.size()?, Loc::Bytes),
     })
 }
@@ -240,7 +243,6 @@ pub fn shown(p: &mut Proxy, v: &Val, radix: Radix) -> Result<(String, bool), Str
     let kind = Kind::of(&v.ty);
     match (&v.loc, &kind) {
         (Loc::Unallocated, _) => Ok(("not allocated yet".into(), false)),
-        (_, Kind::Bit) => Ok(("not shown yet (_BIT)".into(), false)),
         (_, Kind::Mem) => Ok(("not shown yet (_MEM)".into(), false)),
         (Loc::Desc(a), _) => match descriptor(p, *a, v.dims) {
             Ok(Some((_, dims))) => {
@@ -257,6 +259,11 @@ pub fn shown(p: &mut Proxy, v: &Val, radix: Radix) -> Result<(String, bool), Str
             string_text(p, q).map(|t| (t, false))
         }
         (Loc::Qbs(q), _) => string_text(p, *q).map(|t| (t, false)),
+        (Loc::Bits(a, shift), Kind::Bit { width, signed }) => {
+            let raw = packed(p, *a, *shift, *width)? >> shift;
+            Ok((show_bits(raw, *width, *signed, radix), false))
+        }
+        (Loc::Bits(..), _) => Err("cannot be shown".into()),
         (Loc::Bytes(_), Kind::User(name)) => Ok((name.clone(), true)),
         (Loc::Bytes(a), Kind::Collection) => collection_text(p, *a).map(|t| (t, false)),
         // The slot holds the record's address, null for `NOTHING`.
@@ -278,6 +285,19 @@ pub fn shown(p: &mut Proxy, v: &Val, radix: Radix) -> Result<(String, bool), Str
                 .ok_or_else(|| "cannot be shown".into())
         }
     }
+}
+
+/// How many bytes hold the `width` bits from bit `shift` of a byte on: at most 8, since libqb's `getbits` and
+/// `setbits` take 8 (`bitops.h`), so that a wide element loses the bits past them here as in the program.
+pub fn packed_bytes(shift: u32, width: u32) -> u64 {
+    u64::from((shift + width).div_ceil(8).min(8))
+}
+
+/// The bytes that hold a packed `_BIT` element, as one number.
+pub fn packed(p: &mut Proxy, at: u64, shift: u32, width: u32) -> Result<u64, String> {
+    let mut bytes = read(p, at, packed_bytes(shift, width))?;
+    bytes.resize(8, 0);
+    Ok(u64_at(&bytes, 0))
 }
 
 /// The count of the list or map whose pointer is in the slot at `slot`: `2 items`, `1 item`; `0 items` while the
@@ -316,6 +336,53 @@ fn string_text(p: &mut Proxy, q: u64) -> Result<String, String> {
     Ok(text)
 }
 
+/// A value as a condition compares it.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Datum {
+    Whole(i128),
+    Single(f32),
+    Double(f64),
+    Text(Vec<u8>),
+}
+
+/// The value of a number or a string, all of its text.
+pub fn datum(p: &mut Proxy, v: &Val) -> Result<Datum, String> {
+    let kind = Kind::of(&v.ty);
+    let one = !v.dynamic && v.in_place.is_empty();
+    match (&v.loc, &kind) {
+        (Loc::Unallocated, _) => Err(format!("{} is not allocated yet", v.path)),
+        (Loc::Qbs(q), Kind::String | Kind::Fixed(_)) => text_at(p, *q),
+        (Loc::QbsPtr(a), _) => match read_u64(p, *a)? {
+            0 => Ok(Datum::Text(Vec::new())),
+            q => text_at(p, q),
+        },
+        (Loc::Bits(a, shift), Kind::Bit { width, signed }) => {
+            let raw = packed(p, *a, *shift, *width)? >> shift;
+            Ok(Datum::Whole(bits_value(raw, *width, *signed)))
+        }
+        (Loc::Bytes(a), k) if one && k.size().is_some() => {
+            let mut bytes = read(p, *a, k.size().unwrap_or(0))?;
+            Ok(match k {
+                Kind::Integer { signed, .. } | Kind::Offset { signed } => Datum::Whole(integer(&bytes, *signed)),
+                Kind::Bit { width, signed } => {
+                    bytes.resize(8, 0);
+                    Datum::Whole(bits_value(u64_at(&bytes, 0), *width, *signed))
+                }
+                Kind::Single => Datum::Single(f32::from_le_bytes(bytes[..4].try_into().unwrap_or([0; 4]))),
+                Kind::Double => Datum::Double(f64::from_le_bytes(bytes[..8].try_into().unwrap_or([0; 8]))),
+                Kind::Float => Datum::Double(float80(&bytes)),
+                _ => Datum::Text(bytes),
+            })
+        }
+        _ => Err(format!("{} is not a number or a string", v.path)),
+    }
+}
+
+fn text_at(p: &mut Proxy, q: u64) -> Result<Datum, String> {
+    let (at, len) = string_at(p, q)?;
+    read(p, at, len).map(Datum::Text)
+}
+
 /// The address of the text of the `qbs` at `q`, and its length.
 pub fn string_at(p: &mut Proxy, q: u64) -> Result<(u64, u64), String> {
     let (chr_at, len_at) = {
@@ -346,7 +413,15 @@ fn element_name(path: &str, subs: &[i64]) -> String {
 
 /// The element of an array at the given subscripts.
 pub fn element_of(p: &mut Proxy, v: &Val, subs: &[i64]) -> Result<Val, String> {
-    let (size, make) = element(session(p)?, &v.ty).ok_or_else(|| format!("elements of {} are not shown yet", v.ty))?;
+    // The elements of a `_BIT` array are counted in bits.
+    let bits = match Kind::of(&v.ty) {
+        Kind::Bit { width, .. } => Some(u64::from(width)),
+        _ => None,
+    };
+    let (size, make) = match bits {
+        Some(width) => (width, Loc::Bytes as MakeLoc),
+        None => element(session(p)?, &v.ty).ok_or_else(|| format!("elements of {} are not shown yet", v.ty))?,
+    };
     let (data, dims, size) = if v.in_place.is_empty() {
         let Loc::Desc(a) = v.loc else {
             return Err(format!("{} is not an array", v.path));
@@ -378,14 +453,20 @@ pub fn element_of(p: &mut Proxy, v: &Val, subs: &[i64]) -> Result<Val, String> {
             .and_then(|o| flat.checked_add(o))
             .ok_or_else(unreadable)?;
     }
-    let at = u64::try_from(flat)
+    let offset = u64::try_from(flat)
         .ok()
         .and_then(|f| f.checked_mul(size))
-        .and_then(|o| data.checked_add(o))
+        .ok_or_else(unreadable)?;
+    let at = data
+        .checked_add(if bits.is_some() { offset / 8 } else { offset })
         .ok_or_else(unreadable)?;
     Ok(Val {
         frame: v.frame.clone(),
-        loc: make(at),
+        loc: if bits.is_some() {
+            Loc::Bits(at, u32::try_from(offset % 8).unwrap_or(0))
+        } else {
+            make(at)
+        },
         ty: v.ty.clone(),
         dims: 0,
         in_place: Vec::new(),
@@ -472,8 +553,14 @@ fn children(p: &mut Proxy, v: &Val) -> Result<(Vec<Val>, usize), String> {
         } else {
             v.elem_size
         };
-        if let Loc::Bytes(a) | Loc::QbsPtr(a) = first.loc {
-            let _ = read(p, a, size * shown.cast_unsigned());
+        match (&first.loc, Kind::of(&v.ty)) {
+            (Loc::Bytes(a) | Loc::QbsPtr(a), _) => {
+                let _ = read(p, *a, size * shown.cast_unsigned());
+            }
+            (Loc::Bits(a, _), Kind::Bit { width, .. }) => {
+                let _ = read(p, *a, (u64::from(width) * shown.cast_unsigned()).div_ceil(8));
+            }
+            _ => {}
         }
         let mut out = Vec::new();
         for flat in 0..shown {

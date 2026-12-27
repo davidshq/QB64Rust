@@ -22,6 +22,11 @@ An entry names the file, the procedure and the line of the statement, as QB64pe 
 `Main QB64 Code`.
 <!-- src: language/logging "The place of a log entry" -->
 
+An entry of `_LOGERROR` is followed by a stack trace: the procedures that were running, the innermost first. A row
+reads `INNER (QB64)` for a procedure of the program and `Main QB64 code` for the main module. The names need a build
+that keeps its symbols (`-f:StripDebugSymbols=false`).
+<!-- src: D-130; libqb\internal\c\libqb\src\logging\qb64pe_symbol.cpp -->
+
 ## Errors
 
 - An argument that is not a string, no argument or two, and use as a function are compile errors. A string in
@@ -34,6 +39,10 @@ From QB64pe: when the folder the compiler runs from has a name that is not ASCII
 system's code page there, so the bytes differ from machine to machine. QB64Rust writes it in UTF-8
 (`DIVERGENCES-QB64PE.md` D-033).
 <!-- src: D-033 -->
+
+From QB64pe: a stack trace names a procedure without its C++ types, where QB64pe writes `INNER(short*, qbs*) (QB64)`
+(`DIVERGENCES-QB64PE.md` D-130).
+<!-- src: D-130 -->
 
 ## Availability
 

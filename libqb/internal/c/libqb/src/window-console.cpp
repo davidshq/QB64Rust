@@ -27,7 +27,6 @@ int32_t full_screen_set = -1; // 0(windowed),1(stretched/closest),2(1:1)
 
 static int32_t display_x = 640;
 static int32_t display_y = 400;
-static bool resize_pending = true;
 static int32_t resize_snapback_x = 640;
 static int32_t resize_snapback_y = 400;
 static bool resize_event = false;
@@ -45,7 +44,6 @@ void GLUT_RESIZE_FUNC(int width, int height) {
         resize_event = true;
         display_x = width;
         display_y = height;
-        resize_pending = false;
         os_resize_event = 1;
     }
 }

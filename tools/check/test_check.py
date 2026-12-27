@@ -329,6 +329,30 @@ class Standing(unittest.TestCase):
         fmt = next(p for p in plan.run if p.step.name == "fmt")
         self.assertIn("crates/sema/src/lib.rs", fmt.reason)
 
+    def test_status_shows_a_named_steps_pass_as_standing_until_an_input_changes(self):
+        """A step of no layer stands in `status` too after its pass, and is to run once one of its files changed; a
+        change to the compiler alone leaves the IDE check standing."""
+
+        def word() -> str:
+            """What `status` says of the IDE check."""
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                check.status(self.repo.root)
+            line = next(ln for ln in out.getvalue().splitlines() if " self-build-ide " in ln)
+            return line.split(" self-build-ide ")[0].strip()
+
+        self.repo.write("tools/self_build/ide.py", "a\n")
+        plan = check.make_plan(self.repo.root, FULL, names=check.with_needs(["self-build-ide"]))
+        p = next(p for p in plan.run if p.step.name == "self-build-ide")
+        record = {"fingerprint": p.inputs.fingerprint, "files": p.inputs.files, "result": "pass"}
+        record |= {"started": 0, "seconds": 1, "log": "x"}
+        check.write_record(self.repo.root, "self-build-ide", record)
+        self.assertEqual(word(), "standing")
+        self.repo.write("crates/sema/src/lib.rs", "fn b() {}\n")
+        self.assertEqual(word(), "standing")
+        self.repo.write("tools/self_build/ide.py", "b\n")
+        self.assertEqual(word(), "to run")
+
     def test_a_failure_never_stands(self):
         """A failure never stands."""
         self.repo.pass_all()
@@ -467,11 +491,11 @@ class Cost(unittest.TestCase):
         """Remove what setUp made."""
         self.repo.close()
 
-    def test_documents_only_plan_nothing(self):
-        """Documents only plan nothing."""
+    def test_documents_only_plan_the_repo_check(self):
+        """Documents only plan the check for local paths, which reads every file, and nothing else."""
         self.repo.write("docs/STATUS.md", "changed\n")
         self.repo.write("docs/NEW.md", "new\n")
-        self.assertEqual(self.repo.planned(), {})
+        self.assertEqual(self.repo.planned(), {"repo-check": None})
 
     def test_recordings_plan_their_programs_and_the_list_check(self):
         """Recordings plan their programs and the list check."""
@@ -479,7 +503,10 @@ class Cost(unittest.TestCase):
         self.repo.write("verification/v2.out.txt", " 2\n")
         self.repo.write("tests/verification/pass.list", "v1\nv2\nv3\n")
         self.repo.write("tests/verification/known.list", "v9\tD-001\nv3\tD-002\n")
-        self.assertEqual(self.repo.planned(), {"lists": None, "verification": ["v2", "v3"]})
+        self.assertEqual(
+            self.repo.planned(),
+            {"repo-check": None, "lists": None, "verification": ["v2", "v3"]},
+        )
 
     def test_a_crate_change_plans_the_quick_layer(self):
         """A crate change plans the quick layer."""
@@ -495,6 +522,7 @@ class Cost(unittest.TestCase):
                 "lists",
                 "doc",
                 "slice",
+                "repo-check",
                 "reference",
                 # The reference cites lines of crates/.
                 "citations",
@@ -509,7 +537,10 @@ class Cost(unittest.TestCase):
     def test_a_reference_page_plans_only_the_reference_checks(self):
         """A reference page plans only the reference check and the check of its citations."""
         self.repo.write("docs/reference/entries/left-str.md", "# LEFT$\n")
-        self.assertEqual(self.repo.planned(), {"reference": None, "citations": None})
+        self.assertEqual(
+            self.repo.planned(),
+            {"repo-check": None, "reference": None, "citations": None},
+        )
 
     def test_a_change_of_a_crates_tests_plans_no_build_no_lists_and_no_programs(self):
         """A change of a crates tests plans no build no lists and no programs."""
@@ -518,7 +549,7 @@ class Cost(unittest.TestCase):
         # `citations` too, since the reference cites lines of crates' tests; it takes a few seconds.
         self.assertEqual(
             set(self.repo.planned()),
-            {"fmt", "clippy", "clippy-linux", "nextest", "doc", "citations"},
+            {"fmt", "clippy", "clippy-linux", "nextest", "doc", "repo-check", "citations"},
         )
 
     def test_a_change_to_the_grammar_plans_nextest(self):
@@ -538,7 +569,16 @@ class Cost(unittest.TestCase):
         self.repo.write("crates/driver/tests/it/inputs.rs", "#[test]\nfn t() {}\n")
         self.assertEqual(
             set(self.repo.planned()),
-            {"fmt", "clippy", "clippy-linux", "nextest", "lists", "doc", "citations"},
+            {
+                "fmt",
+                "clippy",
+                "clippy-linux",
+                "nextest",
+                "lists",
+                "doc",
+                "repo-check",
+                "citations",
+            },
         )
 
     def test_a_libqb_change_with_builtins_plans_their_programs(self):
@@ -552,6 +592,7 @@ class Cost(unittest.TestCase):
                 "libqb-unit": None,
                 "libqb-flags-out": None,
                 "libqb-uninitialized": None,
+                "repo-check": None,
                 "citations": None,
                 "slice": ["g/p2"],
                 "upstream": ["c/u1"],
@@ -626,12 +667,14 @@ class Cost(unittest.TestCase):
     def test_the_tools_plan_their_tests_alone(self):
         """The tools plan their tests alone."""
         self.repo.write("tools/check/check.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools-check": None, "ruff": None})
+        self.assertEqual(
+            self.repo.planned(), {"tools-check": None, "ruff": None, "repo-check": None}
+        )
 
     def test_another_tool_does_not_plan_checks_own_tests(self):
         """Another tool does not plan checks own tests."""
         self.repo.write("tools/diagnostics/old_wording.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools": None, "ruff": None})
+        self.assertEqual(self.repo.planned(), {"tools": None, "ruff": None, "repo-check": None})
 
     def test_a_python_file_outside_tools_plans_ruff(self):
         """A python file outside tools plans ruff."""
@@ -648,7 +691,10 @@ class Cost(unittest.TestCase):
     def test_the_runner_of_the_tools_tests_plans_both(self):
         """The runner of the tools tests plans both."""
         self.repo.write("tools/check/tool_tests.py", "# changed\n")
-        self.assertEqual(self.repo.planned(), {"tools": None, "tools-check": None, "ruff": None})
+        self.assertEqual(
+            self.repo.planned(),
+            {"tools": None, "tools-check": None, "ruff": None, "repo-check": None},
+        )
 
 
 class Full(unittest.TestCase):
@@ -806,7 +852,13 @@ class Merge(unittest.TestCase):
         self.assertEqual(parts[check.WRITERS], {"update-lists", "wording"})
         self.assertEqual(
             parts[check.LINUX],
-            {"linux-tier1", "linux-corpus", "linux-upstream", "linux-verification"},
+            {
+                "linux-tier1",
+                "linux-libqb-unit",
+                "linux-corpus",
+                "linux-upstream",
+                "linux-verification",
+            },
         )
         self.assertIn("clippy-linux", parts[check.WINDOWS])
 
@@ -932,13 +984,13 @@ class Merge(unittest.TestCase):
             "tests/corpus/README.md",
             "<!-- counts:corpus-results -->\nnew\n<!-- /counts:corpus-results -->\n",
         )
-        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"counts"})
+        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"counts", "repo-check"})
 
     def test_the_families_notes_are_an_input_of_reference_alone(self):
         """The families notes are an input of reference alone."""
         self.repo.pass_merge()
         self.repo.write("verification/README.md", "- `v99*`: a new family.\n")
-        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"reference"})
+        self.assertEqual(set(self.repo.plan_reasons(MERGE)), {"reference", "repo-check"})
 
     def test_a_merge_again_after_a_known_list_fix_re_judges(self):
         """A merge again after a known list fix re judges."""
@@ -1229,10 +1281,11 @@ class Execute(unittest.TestCase):
             repo.write("tools/check/notes.txt", "changed\n")
             plan = check.make_plan(repo.root, QUICK)
             name = plan.run[0].step.name
-            self.assertEqual(name, "tools-check")
-            plan.run[0].step = steps.Step(
-                name, QUICK, (sys.executable, "-c", "pass"), plan.run[0].step.inputs
-            )
+            self.assertEqual([p.step.name for p in plan.run], ["tools-check", "repo-check"])
+            for p in plan.run:
+                p.step = steps.Step(
+                    p.step.name, QUICK, (sys.executable, "-c", "pass"), p.step.inputs
+                )
             self.assertEqual(check.execute(repo.root, plan, False, "quick"), 0)
             self.assertEqual(
                 check.main(["quick"], root=repo.root), 0
@@ -1240,7 +1293,7 @@ class Execute(unittest.TestCase):
             first, second = check.read_history(repo.root)
             self.assertEqual(
                 (first["what"], list(first["ran"]), first["ran"][name][0]),
-                ("quick", [name], "pass"),
+                ("quick", [name, "repo-check"], "pass"),
             )
             self.assertIn("fmt", first["standing"])
             self.assertEqual(second["ran"], {})
@@ -1568,6 +1621,7 @@ class WasmSteps(unittest.TestCase):
                 "libqb-coverage",
                 "libqb-coverage-rerun",
                 "libqb-unit-coverage",
+                "self-build-ide",
             },
         )
         self.assertEqual(steps.BY_NAME["wasm-slice"].layer, FULL)
@@ -1711,6 +1765,18 @@ class LibqbCoverageSteps(unittest.TestCase):
         self.assertIn("tests/libqb/unit-coverage.md", s.outputs)
 
 
+class SelfBuildIdeStep(unittest.TestCase):
+    """The IDE check, which only a change to the window side of libqb or to the check itself asks for."""
+
+    def test_a_compiler_change_does_not_ask_for_it(self):
+        """No file of the compiler is among its inputs, and the build it runs after is no part of its fingerprint."""
+        s = steps.BY_NAME["self-build-ide"]
+        self.assertEqual(s.layer, steps.NAMED)
+        self.assertFalse([g for g in s.inputs if g.startswith("crates/")])
+        self.assertEqual((s.needs, s.after), ((), ("build",)))
+        self.assertFalse(s.vm)
+
+
 class VmSteps(unittest.TestCase):
     """steps.py's marks for the suites VM (OpenSpec change vm-suites, design D8, D9)."""
 
@@ -1724,6 +1790,7 @@ class VmSteps(unittest.TestCase):
                 "upstream",
                 "verification",
                 "callsite",
+                "self-build",
                 "cli",
                 "qbasic",
                 "addprefix",
@@ -2577,6 +2644,7 @@ class StepsAChangeCannotReach(unittest.TestCase):
             sorted(
                 [
                     "linux-tier1",
+                    "linux-libqb-unit",
                     "linux-slice",
                     "linux-corpus",
                     "linux-upstream",

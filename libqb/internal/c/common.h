@@ -92,9 +92,7 @@ static inline GLint qb64rust_gluBuild2DMipmaps(GLenum target, GLint internalform
 #    include <cmath>
 #    include <errno.h>
 #    include <fcntl.h>
-#    include <fstream>
 #    include <inttypes.h>
-#    include <iostream>
 #    include <limits.h>
 #    include <stdint.h>
 #    include <stdio.h>

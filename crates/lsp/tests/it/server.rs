@@ -292,6 +292,18 @@ impl Client {
         }
     }
 
+    /// The next response, whatever request it answers.
+    fn next_response(&mut self) -> Response {
+        let deadline = Instant::now() + WAIT;
+        loop {
+            match self.recv(deadline).expect("no response in time") {
+                Message::Response(r) => return r,
+                Message::Notification(n) => self.inbox.push_back(n),
+                m => panic!("unexpected message {m:?}"),
+            }
+        }
+    }
+
     fn request(&mut self, method: &str, params: Value) -> Response {
         let id = self.send_request(method, params);
         self.response(&id)
@@ -417,12 +429,15 @@ fn initialize_and_exit() {
             "definitionProvider",
             "documentFormattingProvider",
             "documentLinkProvider",
+            "documentOnTypeFormattingProvider",
             "documentRangeFormattingProvider",
             "documentSymbolProvider",
             "foldingRangeProvider",
             "hoverProvider",
             "referencesProvider",
             "renameProvider",
+            "selectionRangeProvider",
+            "semanticTokensProvider",
             "signatureHelpProvider",
             "textDocumentSync",
             "workspaceSymbolProvider"
@@ -905,14 +920,38 @@ fn the_declared_encoding_of_a_closed_file() {
             .response_result
             .unwrap()
     };
-    assert_eq!(ask("plain.bas"), json!({ "encoding": "cp437", "by": null }));
-    assert_eq!(ask("line.bas"), json!({ "encoding": "utf8", "by": "line" }));
-    assert_eq!(ask("project/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
-    assert_eq!(ask("project/old.bas"), json!({ "encoding": "cp437", "by": "line" }));
-    assert_eq!(ask("strings/main.bas"), json!({ "encoding": "utf8", "by": "settings" }));
-    assert_eq!(ask("strings/greet.bm"), json!({ "encoding": "utf8", "by": "settings" }));
-    assert_eq!(ask("new.bas"), json!({ "encoding": "cp437", "by": null }));
-    assert_eq!(ask("project/new.bas"), json!({ "encoding": "utf8", "by": "settings" }));
+    assert_eq!(
+        ask("plain.bas"),
+        json!({ "encoding": "cp437", "by": null, "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("line.bas"),
+        json!({ "encoding": "utf8", "by": "line", "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("project/main.bas"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("project/old.bas"),
+        json!({ "encoding": "cp437", "by": "line", "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("strings/main.bas"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "utf8" })
+    );
+    assert_eq!(
+        ask("strings/greet.bm"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "utf8" })
+    );
+    assert_eq!(
+        ask("new.bas"),
+        json!({ "encoding": "cp437", "by": null, "strings": "cp437" })
+    );
+    assert_eq!(
+        ask("project/new.bas"),
+        json!({ "encoding": "utf8", "by": "settings", "strings": "cp437" })
+    );
     let answer = c.request("qb64rust/declaredEncoding", json!({ "uri": "untitled:1" }));
     assert_eq!(answer.response_result.unwrap(), Value::Null);
     c.shutdown().unwrap();
@@ -930,7 +969,7 @@ fn the_declared_encoding_of_an_open_file() {
         .request("qb64rust/declaredEncoding", json!({ "uri": u }))
         .response_result
         .unwrap();
-    assert_eq!(answer, json!({ "encoding": "utf8", "by": "line" }));
+    assert_eq!(answer, json!({ "encoding": "utf8", "by": "line", "strings": "cp437" }));
     c.shutdown().unwrap();
 }
 
@@ -1100,6 +1139,33 @@ fn workspace_symbols() {
     c.shutdown().unwrap();
 }
 
+/// "Colors of a program" and "Growing a selection": asked at once after an edit, before the parse that follows it, both
+/// are of the text as it is now.
+#[test]
+fn colors_and_selections_are_of_the_newest_text() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    c.open(&u, "CLS\n");
+    let colors = |c: &mut Client| {
+        let params = json!({ "textDocument": { "uri": u } });
+        let found = c.request("textDocument/semanticTokens/full", params);
+        found.response_result.unwrap()["data"].clone()
+    };
+    assert_eq!(colors(&mut c), json!([0, 0, 3, 0, 0]));
+    c.change(&u, 2, "BEEP\nPRINT 12\n");
+    assert_eq!(
+        colors(&mut c),
+        json!([0, 0, 4, 0, 0, 1, 0, 5, 0, 0, 0, 6, 2, 4, 0]),
+        "right after an edit"
+    );
+    c.change(&u, 3, "\n\nPRINT 12\n");
+    let at = json!({ "textDocument": { "uri": u }, "positions": [{ "line": 2, "character": 7 }] });
+    let found = c.request("textDocument/selectionRange", at).response_result.unwrap();
+    assert_eq!(found[0]["range"]["start"], json!({ "line": 2, "character": 6 }));
+    c.shutdown().unwrap();
+}
+
 /// "Reference page of a word": the page of a built-in and of a keyword at the cursor; none for a variable, nor for
 /// the word in a comment.
 #[test]
@@ -1107,7 +1173,10 @@ fn help_page_of_the_word_at_the_cursor() {
     let dir = temp();
     let (mut c, _) = Client::start(dir.path(), Value::Null);
     let u = uri(dir.path(), "p.bas");
-    c.open(&u, "x$ = LEFT$(\"ab\", 1)\r\nFOR i = 1 TO 2: NEXT\r\n' CLS\r\n");
+    c.open(
+        &u,
+        "x$ = LEFT$(\"ab\", 1)\r\nFOR i = 1 TO 2: NEXT\r\n' CLS\r\n$CONSOLE:ONLY\r\n",
+    );
     let page = |c: &mut Client, line: u32, character: u32| {
         let params = json!({ "textDocument": { "uri": u }, "position": { "line": line, "character": character } });
         c.request(qb64rust_lsp::HELP_PAGE, params).response_result.unwrap()
@@ -1127,6 +1196,8 @@ fn help_page_of_the_word_at_the_cursor() {
     );
     assert_eq!(page(&mut c, 0, 0), Value::Null, "a variable");
     assert_eq!(page(&mut c, 2, 3), Value::Null, "in a comment");
+    assert_eq!(page(&mut c, 3, 0), json!({ "url": format!("{site}meta-console/") }));
+    assert_eq!(page(&mut c, 3, 11), json!({ "url": format!("{site}meta-console/") }));
     // Asked at once after an edit, before the parse that follows it: the word there now.
     c.change(&u, 2, "x$ = LEFT$(\"ab\", 1)\r\nCLS\r\n");
     assert_eq!(
@@ -1214,6 +1285,95 @@ fn request_for_a_document_not_open() {
     assert_eq!(
         c.request("textDocument/documentSymbol", doc).response_result.ok(),
         Some(json!([]))
+    );
+    c.shutdown().unwrap();
+}
+
+/// Enter after a block's first line, as an editor sends it: the text first, then the question.
+#[test]
+fn enter_adds_the_closing_line() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    let enter = |c: &mut Client, ch: &str| {
+        let params = json!({
+            "textDocument": { "uri": u },
+            "position": { "line": 1, "character": 0 },
+            "ch": ch,
+            "options": { "tabSize": 2, "insertSpaces": true },
+        });
+        c.request("textDocument/onTypeFormatting", params)
+            .response_result
+            .unwrap()
+    };
+    c.open(&u, "FOR i = 1 TO 3\r\n\r\nPRINT 1\r\n");
+    let at = |line: u32| json!({ "line": line, "character": 0 });
+    assert_eq!(
+        enter(&mut c, "\n"),
+        json!([
+            { "range": { "start": at(1), "end": at(1) }, "newText": "  " },
+            { "range": { "start": at(2), "end": at(2) }, "newText": "NEXT\r\n" },
+        ])
+    );
+    assert_eq!(enter(&mut c, "x"), json!([]), "only Enter");
+    c.change(&u, 2, "FOR i = 1 TO 3\r\n\r\nNEXT\r\n");
+    assert_eq!(enter(&mut c, "\n"), json!([]), "closed already");
+    c.shutdown().unwrap();
+}
+
+/// The closing line needs a parse of the whole document, which takes long in a large one. Other requests are answered
+/// meanwhile, and of several closing lines asked for at once only the last is worked out.
+#[test]
+fn a_closing_line_does_not_hold_up_other_requests() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let u = uri(dir.path(), "p.bas");
+    let mut text = String::from("FOR i = 1 TO 3\n\n");
+    for i in 0..3000 {
+        text.push_str(&format!("IF x{} = {i} THEN PRINT \"a\"\n", i % 50));
+    }
+    c.open(&u, &text);
+    let params = json!({
+        "textDocument": { "uri": u },
+        "position": { "line": 1, "character": 0 },
+        "ch": "\n",
+        "options": { "tabSize": 4, "insertSpaces": true },
+    });
+    let enters: Vec<_> = (0..3)
+        .map(|_| c.send_request("textDocument/onTypeFormatting", params.clone()))
+        .collect();
+    let snippets = c.send_request("qb64rust/snippets", Value::Null);
+    let mut order = Vec::new();
+    let mut last = Value::Null;
+    while order.len() < 4 {
+        let r = c.next_response();
+        if r.id == enters[2] {
+            last = r.response_result.unwrap();
+        }
+        order.push(r.id);
+    }
+    assert_eq!(order.last(), Some(&enters[2]), "the snippets do not wait for it");
+    assert!(order.contains(&snippets));
+    assert_eq!(last.as_array().unwrap().len(), 2, "the newest is answered in full");
+    c.shutdown().unwrap();
+}
+
+#[test]
+fn the_snippets_are_the_extensions() {
+    let dir = temp();
+    let (mut c, _) = Client::start(dir.path(), Value::Null);
+    let all = c.request("qb64rust/snippets", Value::Null).response_result.unwrap();
+    let prefixes: Vec<_> = all
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| s["prefix"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        prefixes,
+        [
+            "do", "dowhile", "for", "function", "if", "ifelse", "select", "sub", "type"
+        ]
     );
     c.shutdown().unwrap();
 }

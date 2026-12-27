@@ -27,7 +27,6 @@ int32_t full_screen_set = -1; // 0(windowed),1(stretched/closest),2(1:1)
 
 static int32_t display_x = 640;
 static int32_t display_y = 400;
-static bool resize_pending = true;
 static int32_t resize_snapback_x = 640;
 static int32_t resize_snapback_y = 400;
 static bool resize_event = false;
@@ -73,7 +72,6 @@ void GLUT_RESIZE_FUNC(int width, int height) {
         resize_event = true;
         display_x = width;
         display_y = height;
-        resize_pending = false;
         os_resize_event = 1;
         sync_resize_auto_aspect_constraint();
         set_view(VIEW_MODE__UNKNOWN);
@@ -100,7 +98,6 @@ void window_update_for_frame(int32_t frame_width, int32_t frame_height) {
             if (resize_snapback || framesize_changed) {
                 GLUTEmu_WindowResize(display_required_x, display_required_y);
                 GLUTEmu_WindowRefresh();
-                resize_pending = true;
             }
         }
     }
@@ -114,19 +111,13 @@ void window_update_for_frame(int32_t frame_width, int32_t frame_height) {
             full_screen = 0;
             full_screen_set = -1;
         } else {
-            if (resize_pending && full_screen == 0) {
-                if (display_x == frame_width && display_y == frame_height) {
-                    resize_pending = false;
-                }
+            // QB64Rust: not held back until a resize of the window is done, which one larger than the display never is
+            // (DIVERGENCES-QB64PE.md D-120; QB64pe's fix 50c371e13).
+            if (full_screen == 0) {
+                GLUTEmu_WindowFullScreen(true);
             }
-
-            if (!resize_pending) {
-                if (full_screen == 0) {
-                    GLUTEmu_WindowFullScreen(true);
-                }
-                full_screen = full_screen_set;
-                full_screen_set = -1;
-            }
+            full_screen = full_screen_set;
+            full_screen_set = -1;
         }
     }
 }

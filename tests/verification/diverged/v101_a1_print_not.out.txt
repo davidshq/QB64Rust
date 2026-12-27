@@ -1,0 +1,17 @@
+original| 15 -8 |
+variable| 15 -8 |
+parentheses| 15 -8 |
+function| 15 -8 |
+array| 15 -8 |
+twice| 15 -8 -4 |
+double NOT| 15  7 |
+IF| 15 -8 |
+string|abc-8 |
+AND NOT| 8 |
+in parentheses| 8 -4 |
+comparison| 0 |
+NOT first|-8 -4 |
+negative|-15 -8 |
+shorthand| 15 -8 |
+ 15 -8   5
+exit=0

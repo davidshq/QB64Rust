@@ -41,6 +41,8 @@ pub(super) enum Block {
     Do,
     While,
     Select,
+    /// A `TRY` block; its `Open::has_else` says whether it had its `CATCH`.
+    Try,
     DefFn,
     /// A single-line `IF`: blocks opened inside it must close before the line ends.
     LineIf,
@@ -60,6 +62,7 @@ impl Block {
             Block::Do => ("DO", "LOOP"),
             Block::While => ("WHILE", "WEND"),
             Block::Select => ("SELECT CASE", "END SELECT"),
+            Block::Try => ("TRY", "END TRY"),
             Block::DefFn => ("DEF FN", "END DEF"),
         }
     }
@@ -80,7 +83,7 @@ pub(crate) struct Open {
     outside: bool,
     /// A `SELECT CASE` before its first `CASE`.
     before_case: bool,
-    /// An `IF` that had its `ELSE`.
+    /// An `IF` that had its `ELSE`, or a `TRY` that had its `CATCH`.
     has_else: bool,
     /// A `DO` with its condition after `DO`.
     test_at_top: bool,
@@ -139,6 +142,8 @@ pub(super) enum Closer {
     Wend,
     Case,
     EndSelect,
+    Catch,
+    EndTry,
     EndProc,
     EndDef,
     EndType,
@@ -155,6 +160,7 @@ impl Closer {
             Closer::Loop => Some(Block::Do),
             Closer::Wend => Some(Block::While),
             Closer::Case | Closer::EndSelect => Some(Block::Select),
+            Closer::Catch | Closer::EndTry => Some(Block::Try),
             Closer::EndProc => Some(Block::Proc),
             Closer::EndDef => Some(Block::DefFn),
             Closer::EndType | Closer::EndDeclare => None,
@@ -169,6 +175,7 @@ impl Closer {
             Closer::Loop => "DO",
             Closer::Wend => "WHILE",
             Closer::Case | Closer::EndSelect => "SELECT CASE",
+            Closer::Catch | Closer::EndTry => "TRY",
             Closer::EndProc => "SUB",
             Closer::EndDef => "DEF FN",
             Closer::EndType => "TYPE",
@@ -493,6 +500,13 @@ impl Parser<'_, '_> {
                 self.header_end();
             }
             Closer::EndIf | Closer::Wend | Closer::EndSelect | Closer::EndDef => self.block_end(),
+            Closer::EndTry => self.try_end(open),
+            Closer::Catch => {
+                close = 0;
+                self.start_node(CatchPart);
+                self.catch_word(open);
+                self.finish_node();
+            }
             Closer::ElseIf => {
                 close = 0;
                 self.start_node(ElseIfBranch);
@@ -541,6 +555,12 @@ impl Parser<'_, '_> {
         if !self.at(Ident) {
             return None;
         }
+        if self.at_word("END") && self.nth_is_try_word(1, "TRY") {
+            return Some(Closer::EndTry);
+        }
+        if self.at_try_word("CATCH") && !self.at_assign_op(1) {
+            return Some(Closer::Catch);
+        }
         if self.at_word("END") {
             let second = [
                 ("IF", Closer::EndIf),
@@ -582,7 +602,14 @@ impl Parser<'_, '_> {
             match open.kind {
                 Block::LineIf => crossed = true,
                 Block::Proc => break,
-                Block::If | Block::For | Block::Do | Block::While | Block::Select | Block::DefFn | Block::PpIf => {}
+                Block::If
+                | Block::For
+                | Block::Do
+                | Block::While
+                | Block::Select
+                | Block::Try
+                | Block::DefFn
+                | Block::PpIf => {}
             }
         }
         Target::Stray { past_line_if: false }
@@ -1173,6 +1200,65 @@ fn case_item(p: &mut Parser) -> bool {
     };
     p.finish_node();
     ok
+}
+
+// ---- TRY ----
+
+/// `TRY`, statements, `CATCH`, statements, `END TRY`, in a file with the extension `TRYCATCH` on (design D9 of
+/// `try-catch`; spec `language/try-blocks`). Spelled `_TRY`, `_CATCH` and `END _TRY` with the underscore spelling.
+pub(crate) fn try_block(p: &mut Parser) {
+    p.start_node(TryBlock);
+    let span = p.current_span();
+    p.start_node(TryPart);
+    p.allow_feature_word = true;
+    p.bump(); // TRY
+    p.header_end();
+    p.push_block(Block::Try, span);
+    loop {
+        let stop = p.body();
+        p.finish_node();
+        let open = p.own_block().map(|i| p.blocks[i]);
+        match (stop, open) {
+            (Stop::Closer(Closer::Catch), Some(open)) => {
+                p.start_node(CatchPart);
+                p.catch_word(open);
+            }
+            (Stop::Closer(Closer::EndTry), Some(open)) => {
+                p.try_end(open);
+                break;
+            }
+            (stop, _) => {
+                p.unclosed(stop);
+                break;
+            }
+        }
+    }
+    p.pop_block();
+    p.finish_node();
+}
+
+impl Parser<'_, '_> {
+    /// `CATCH` of the block `open`, and the end of its line.
+    fn catch_word(&mut self, open: Open) {
+        if open.has_else {
+            self.error(format!("the `TRY` on line {} already has a `CATCH`", open.line));
+        } else if !self.ends_at(1) {
+            self.error("`CATCH` stands alone: `ERR` holds the error's number and `_ERRORMESSAGE$` its text");
+        }
+        self.set_top(|o| o.has_else = true);
+        self.allow_feature_word = true;
+        self.bump(); // CATCH
+        self.header_end();
+    }
+
+    /// `END TRY` of the block `open`, and the end of its line; an error at the `TRY` when it had no `CATCH`.
+    fn try_end(&mut self, open: Open) {
+        if !open.has_else {
+            self.block_error(open.header, "this `TRY` block needs a `CATCH` before its `END TRY`");
+        }
+        self.allow_feature_word = true;
+        self.block_end();
+    }
 }
 
 // ---- TYPE ----

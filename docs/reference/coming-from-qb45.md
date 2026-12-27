@@ -12,7 +12,7 @@ See also [Coming from QB64pe](coming-from-qb64pe.md) for QB64Rust's own changes.
 | Array declarations | Declare arrays explicitly. Undeclared arrays in procedures or below `$DYNAMIC` may raise errors instead of working as in QuickBASIC. There is no "Array not dimensioned" warning. |
 | `STATIC` arrays | `STATIC a(5)` gives an upper bound of 5, rather than declaring five dimensions. Mixing a `STATIC` procedure header with `STATIC` statements can change which locals retain values. |
 | Other array syntax | A literal upper bound of 0 has special behavior under `OPTION BASE 1`. Empty parentheses and repeated declarations can be accepted with a different meaning. |
-| `GOSUB` in procedures | Return from every pending `GOSUB` before leaving a procedure; otherwise a later `RETURN` can raise error 3. |
+| `GOSUB` in procedures | Return from every pending `GOSUB` before leaving a procedure; otherwise a later `RETURN` can raise error 3. The lint `gosub-no-return` points at each routine that can leave its procedure without `RETURN`. |
 | Recursive `SELECT CASE` | A recursive call can overwrite the value an outer `SELECT CASE` is testing. |
 | Evaluation order | Numeric assignments to array-element members can read the value before evaluating the index. `LEN` can skip evaluating an array index. |
 | Graphics | `DRAW`, `LINE`, `CIRCLE` and the fonts in `SCREEN 9` and `10` can produce different pixels. Check `PAINT` boundaries in particular. |

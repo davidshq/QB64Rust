@@ -58,7 +58,7 @@ mod tests {
         assert_eq!(read_line(b"$EXTENSIONS:ENUM", off), Ok(plain));
         assert_eq!(
             read_line(
-                b"$extensions: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign, !interpolation, !returnvalue, !params, !reftypes",
+                b"$extensions: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign, !interpolation, !returnvalue, !params, !reftypes, !trycatch",
                 off
             ),
             Ok(off)
@@ -68,7 +68,7 @@ mod tests {
         assert!(
             err.contains("`ENUMS`")
                 && err.contains(
-                    "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, REFTYPES, QB64RUST"
+                    "ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, REFTYPES, TRYCATCH, QB64RUST"
                 ),
             "{err}"
         );
@@ -97,7 +97,7 @@ mod tests {
         assert_eq!(parsed("$EXTENSIONS:ENUM\nPRINT 1\n"), (plain, none.clone()));
         assert_eq!(
             parsed(
-                "$EXTENSIONS: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign, !interpolation, !returnvalue, !params, !reftypes\n"
+                "$EXTENSIONS: qb64rust, !enum, !modules, !collections, !callparens, !diminit, !opassign, !interpolation, !returnvalue, !params, !reftypes, !trycatch\n"
             ),
             (off, none.clone())
         );
@@ -126,7 +126,7 @@ mod tests {
         assert_eq!(
             errors,
             [
-                "unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, REFTYPES, QB64RUST"
+                "unknown extension `ENUMS`; the extensions are ENUM, MODULES, COLLECTIONS, CALLPARENS, DIMINIT, OPASSIGN, INTERPOLATION, RETURNVALUE, PARAMS, REFTYPES, TRYCATCH, QB64RUST"
             ]
         );
         assert_eq!(parsed("$EXTENSIONS:\n").1.len(), 1);

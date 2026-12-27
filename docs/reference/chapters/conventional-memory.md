@@ -21,6 +21,11 @@ A procedure's variables are placed there too when their address is taken, and so
 parameter whose address is taken.
 <!-- src: language/conventional-memory "A procedure's variables in conventional memory"; language/conventional-memory "Parameters whose address is taken" -->
 
+The strings there share 64 KB with the other variables. When a variable needs the room of freed strings, QB64Rust gives
+it back; QB64pe ends the program with "Out of memory" (`DIVERGENCES-QB64PE.md` D-125). A variable larger than all the
+room left, such as a `STRING * 70000`, ends the program with "Out of memory"; QB64pe's program crashes (D-126).
+<!-- src: language/conventional-memory "Room in conventional memory"; D-125; D-126 -->
+
 ## The screen
 
 In `SCREEN 0` the text is at segment `&HB800`, as on a PC's color text screen. Each cell is two bytes, the character

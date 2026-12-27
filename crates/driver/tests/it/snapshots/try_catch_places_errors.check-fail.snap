@@ -1,0 +1,9 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+try_catch_places_errors.bas:6:5: error: `GOSUB` cannot stand in a `TRY` block, which would not take the errors of its lines: write a SUB and call it
+try_catch_places_errors.bas:7:5: error: `ON … GOSUB` cannot stand in a `TRY` block, which would not take the errors of its lines: write a SUB and call it
+try_catch_places_errors.bas:9:5: error: `GOSUB` cannot stand in a `TRY` block, which would not take the errors of its lines: write a SUB and call it
+try_catch_places_errors.bas:15:5: error: `RETURN` from a `GOSUB` cannot stand in a `TRY` block: write it after `END TRY`
+try_catch_places_errors.bas:20:5: error: `SUB _GL` cannot hold a `TRY` block: it runs beside the main program, and an error of one could reach the other's `CATCH`

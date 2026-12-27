@@ -28,7 +28,8 @@ area of making a game, in several steps, and ends by adding it to Gem Hunt. Read
 program, a topic guide to learn an area, and a recipe for one task.
 
 The topic guides' programs are written for the edition `next`, as a new project is; the tutorial and the
-cookbook are written in the language QB64pe takes ([Editions](../reference/chapters/editions.md)).
+cookbook are written in the language QB64pe takes ([Editions](../reference/chapters/editions.md)), but for the recipe
+[Carry on when a file is missing](cookbook/catch-a-missing-file.md), which uses `TRY`.
 
 - [Pictures and sprites](topics/pictures-and-sprites.md): tiles from one picture file, transparent pixels, a
   background on an image of its own, and Gem Hunt drawn with pictures.

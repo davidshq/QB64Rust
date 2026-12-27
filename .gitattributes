@@ -20,6 +20,10 @@ tests/corpus/**/*.screen -text
 tests/corpus/**/*.keys -text
 # The data files a corpus program reads, copied beside it when it runs: byte for byte (tools/legacy_tests/README.md)
 tests/corpus/**/*.files/** -text
+# The guide's sounds, pictures and saved game, which are no text; the .files folders hold sources too
+tests/guide/**/*.wav -text
+tests/guide/**/*.bmp -text
+tests/guide/**/*.sav -text
 # Recorded verification output: text is stored with LF on every machine, whatever its git settings; a file git
 # takes for binary (a NUL, a CR without LF) keeps its bytes (tools/legacy_tests/README.md, "Verification programs")
 verification/*.compile.txt text=auto

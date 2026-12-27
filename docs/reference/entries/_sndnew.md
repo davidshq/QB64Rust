@@ -27,19 +27,25 @@ Left out, the channels are 1 and the bits 32.
 <!-- src: tests\corpus\slice\s128_sound_new_memory -->
 
 Left out, the rate is the sound device's, the one `_SNDRATE` gives. A rate of 0 gives 0.
-<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3470-3502 -->
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:3633-3667 -->
 
 A copy of it holds the samples written into its block.
 <!-- src: tests\corpus\slice\s128_sound_new_memory -->
 
 ## Errors
 
-- No frames, a channel count other than 1 or 2, or a bit depth other than 8, 16 or 32 gives 0 and no error.
+- No frames, a negative count, a channel count other than 1 or 2, or a bit depth other than 8, 16 or 32 gives 0 and no error.
   <!-- src: language/sound "New sounds and their memory"; tests\corpus\slice\s128_sound_new_memory; tests\reference\examples\_sndnew_1 -->
 - A form QB64pe rejects is a compile error, for example:
   - `h = _SNDNEW()`: "`_SNDNEW` with empty parentheses".
   - `h = _SNDNEW(1, 2, 3, 4, 5)`: "`_SNDNEW` takes 1 to 4 arguments".
   <!-- src: language/sound "Forms of the sound handle functions"; verification\v39_x17_sndnew_empty; verification\v39_x18_sndnew_five -->
+
+## Differences
+
+From QB64pe 4.7.0: it reads a negative count as billions of frames, and gives 0 only when the memory is not there
+(`DIVERGENCES-QB64PE.md` D-117).
+<!-- src: D-117 -->
 
 ## Availability
 

@@ -2,5 +2,6 @@ $CONSOLE:ONLY
 DIM b AS _BIT * 3
 DIM m AS _MEM
 DIM big(1 TO 1500) AS SINGLE
+DIM flags(1 TO 10) AS _BIT * 3
 b = 1
-PRINT b
+PRINT b; flags(1)

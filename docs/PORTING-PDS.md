@@ -133,7 +133,8 @@ PDS 7.1 features": `REDIM PRESERVE` (becomes `REDIM _PRESERVE`), `CHDRIVE`, the 
   next `RETURN` takes that entry and stops with "RETURN without GOSUB". QB 4.5 and PDS 7.1 drop the entry
   when the SUB ends, so the old program worked. The game's editor (`EDIT.BAS`) had this in its `menu` SUB: picking an item
   by its letter left `GOSUB selex` by `GOTO called`, and "Leave Edit" then stopped the program. The fix: let
-  the routine set a flag and `RETURN`, and make the jump on the line after the `GOSUB`.
+  the routine set a flag and `RETURN`, and make the jump on the line after the `GOSUB`. `qb64rust -w` names each
+  such routine (`gosub-no-return`).
 - **Build with QB64pe as well.** If both compilers build it and show the same screens, a difference is a bug in
   one of them, not in the port. In the World War 2 port the two builds matched pixel for pixel.
 - **A shape that `PAINT` fills can leak, with no message.** QB64 draws some shapes with other pixels than

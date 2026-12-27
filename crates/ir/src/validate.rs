@@ -252,6 +252,14 @@ impl Validator<'_> {
                 let shown = l.name.as_deref().unwrap_or("(made)");
                 self.problem(format!("{name}: label {i} {shown} (line {}) is never placed", l.line));
             }
+            if let Some(c) = l.catch
+                && c.0 as usize >= b.labels.len()
+            {
+                self.problem(format!(
+                    "{name}: label {i} (line {}) catches at label {}, which this body does not have",
+                    l.line, c.0
+                ));
+            }
         }
         for (k, s) in b.stmts.iter().enumerate() {
             let at = At {
@@ -259,8 +267,14 @@ impl Validator<'_> {
                 stmt: k,
                 line: s.line,
             };
+            if let Some(l) = s.catch {
+                self.own_label(l, b, &at, "catch");
+            }
             for op in &s.ops {
                 self.op(op, b, owner, &at);
+                if matches!(op, Op::TryEnd) && s.catch.is_none() {
+                    self.problem(format!("{at}: the end of a `TRY` part outside one"));
+                }
             }
         }
     }
@@ -317,7 +331,15 @@ impl Validator<'_> {
             | Op::Exit
             | Op::SetHandler(None)
             | Op::LastHandler
+            | Op::TryStart
+            | Op::TryState { .. }
+            | Op::TryEnd
             | Op::Return(None) => {}
+            Op::Catch { level, .. } => {
+                if *level == 0 {
+                    self.problem(format!("{at}: a `CATCH` part no part deep"));
+                }
+            }
             Op::End(Some(code)) | Op::System(Some(code)) => {
                 if code.ty == Ty::Str {
                     self.problem(format!("{at}: an exit code of type {:?}", code.ty));
@@ -418,6 +440,13 @@ impl Validator<'_> {
                 }
             }
             Op::Raise(v) => self.value(v, owner, at),
+            Op::RaiseText(v, message) => {
+                self.value(v, owner, at);
+                self.value(message, owner, at);
+                if message.ty != Ty::Str {
+                    self.problem(format!("{at}: the message of `ERROR` is a {:?}", message.ty));
+                }
+            }
             Op::Log { msg, .. } => {
                 if msg.ty != Ty::Str {
                     self.problem(format!("{at}: a log message of type {:?}", msg.ty));
@@ -1776,6 +1805,8 @@ mod tests {
             own: false,
             checked: true,
             next: None,
+            keeps: false,
+            catch: None,
         }
     }
 
@@ -1788,6 +1819,7 @@ mod tests {
             line_number: None,
             at,
             checked: true,
+            catch: None,
         }
     }
 
@@ -2898,6 +2930,28 @@ mod tests {
         let got = problems(&p);
         assert_eq!(got.len(), 1, "{got:?}");
         assert!(got[0].ends_with("with 1 argument slots for 3"), "{got:?}");
+    }
+
+    /// A statement's and a label's `catch` name a label of their own body, and a `TRY` part ends inside itself
+    /// (OpenSpec change `try-catch`, design D3).
+    #[test]
+    fn catch_labels() {
+        let mut p = program();
+        p.main.labels = vec![label(0)];
+        p.main.stmts[0].catch = Some(LabelId(0));
+        p.main.stmts[0].ops.push(Op::TryEnd);
+        assert_eq!(problems(&p), Vec::<String>::new());
+        p.main.stmts[0].catch = Some(LabelId(7));
+        p.main.labels[0].catch = Some(LabelId(9));
+        let got = problems(&p);
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert!(got[0].contains("catches at label 9"), "{got:?}");
+        assert!(got[1].contains("catch to label 7"), "{got:?}");
+        p.main.labels[0].catch = None;
+        p.main.stmts[0].catch = None;
+        let got = problems(&p);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].ends_with("the end of a `TRY` part outside one"), "{got:?}");
     }
 
     /// The array of `_UCHARPOS`: of 32-bit integers, typed as its elements, one index per dimension.

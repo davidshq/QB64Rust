@@ -18,6 +18,9 @@ embeds each program in its page (`tools\reference\README.md`, "The guide"; OpenS
 | `topics\pass.list` | The topic programs the new compiler passes, as `topics/<name>`. Only grows |
 | `topics\qb64rust.toml` | `edition = "next"`, for the transcripts' commands and the editor. The test runner reads no settings file |
 
+One recipe, `catch-a-missing-file`, uses the language extension `TRYCATCH`, which `qb64pe.exe` rejects. Its `.output` is
+what `qb64rust` printed, read before it was accepted.
+
 ## The topic guides' programs
 
 The topic guides' programs are written for the edition `next`, as a reader's new project is: no `$EXTENSIONS`

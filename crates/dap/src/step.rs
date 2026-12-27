@@ -12,6 +12,7 @@
 //! | anything else | the stop is reported |
 
 use crate::breakpoints::{self, Own, error_text};
+use crate::conditions;
 use crate::proxy::Proxy;
 use crate::stack;
 use serde_json::{Value, json};
@@ -33,6 +34,8 @@ pub struct Step {
     kind: Kind,
     /// The number of frames of the program's thread when the step began.
     depth: i64,
+    /// The BASIC line (file, line) it began on.
+    from: Option<(usize, u64)>,
     count: u32,
     /// The last step on was a `stepOut` of code that is no BASIC code, so the stop after it may be in the middle of
     /// the line it was called from.
@@ -41,6 +44,21 @@ pub struct Step {
     /// line is at its start, whatever its column. `clang` on Windows gives each BASIC line one entry, at column 1;
     /// `g++` on Linux one per C++ statement, at its own column (`steps.bas:4:29`; measured, task 4.2 of `m7-linux`).
     mid_line: Option<(usize, u64)>,
+}
+
+impl Step {
+    /// Whether a stop at a breakpoint whose condition does not hold is where the step ends: `total` frames are on the
+    /// stack, `frame` on top.
+    pub fn reached(&self, s: &crate::Session, frame: &Value, total: i64) -> bool {
+        let at = mid_line_of(s, frame);
+        let moved = at.is_some() && at != self.from;
+        match self.kind {
+            Kind::Entry => true,
+            Kind::In => moved,
+            Kind::Next => total <= self.depth && moved,
+            Kind::Out => total < self.depth && at.is_some(),
+        }
+    }
 }
 
 /// A client's `next`, `stepIn` or `stepOut`.
@@ -53,17 +71,19 @@ pub fn start(p: &mut Proxy, m: Value) -> Result<(), String> {
         Some("stepOut") => Kind::Out,
         _ => Kind::Next,
     };
-    let depth = match stack::backend_frames(p, &json!(thread)) {
-        Ok((_, total)) => total,
+    let (top, depth) = match stack::backend_frames(p, &json!(thread)) {
+        Ok((frames, total)) => (frames.into_iter().next(), total),
         Err(e) => return p.respond(&m, Err(e)),
     };
     p.respond(&m, Ok(Value::Null))?;
     if let Some(s) = p.state.session.as_mut() {
         s.resumed();
         s.pausing = false;
+        let from = top.and_then(|f| mid_line_of(s, &f));
         s.step = Some(Step {
             kind,
             depth,
+            from,
             count: 0,
             returning: false,
             mid_line: None,
@@ -79,6 +99,7 @@ fn start_entry(p: &mut Proxy, thread: i64) -> Result<(), String> {
         s.step = Some(Step {
             kind: Kind::Entry,
             depth: 0,
+            from: None,
             count: 0,
             returning: false,
             mid_line: None,
@@ -170,21 +191,34 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
         Some(Own::Error) => return error_stop(p, thread),
         None => {}
     }
-    if reason == "step" && s.step.is_some() {
+    if reason == "step" && s.step.is_some() && !s.pausing {
         return step_on(p, thread);
     }
-    s.step = None;
-    let is_program = s.program_thread.is_none_or(|t| t == thread);
-    let pausing = std::mem::take(&mut s.pausing);
-    // A pause stops the process on a thread of its own (`DbgUiRemoteBreakin`), reported as an exception. Any other
-    // exception on another thread (a fault in a thread of libqb's) is reported as it came.
     // `lldb-dap` 19 reports a stop at a data breakpoint as `breakpoint`, described `watchpoint <n>`; later ones as
     // `data breakpoint` (measured, task 4.2 of `m7-linux`).
     let watchpoint = reason == "breakpoint"
         && body["description"]
             .as_str()
             .is_some_and(|d| d.starts_with("watchpoint "));
-    let reason = if reason == "exception" && !is_program && pausing {
+    let data = watchpoint || reason == "data breakpoint";
+    let skipped = (data || reason == "breakpoint")
+        && !hits.iter().any(|&h| s.breakpoints.is_own(Some(h)))
+        && !conditions::stops(p, thread, &hits, data)?;
+    // A pause that came while the program was stopped here brings no stop of its own: this one is it.
+    if skipped && p.state.session.as_ref().is_none_or(|s| !s.pausing) {
+        return conditions::go_on(p, thread);
+    }
+    let Some(s) = p.state.session.as_mut() else {
+        return Ok(());
+    };
+    s.step = None;
+    let is_program = s.program_thread.is_none_or(|t| t == thread);
+    let pausing = std::mem::take(&mut s.pausing);
+    // A pause stops the process on a thread of its own (`DbgUiRemoteBreakin`), reported as an exception. Any other
+    // exception on another thread (a fault in a thread of libqb's) is reported as it came. `lldb-dap` names the stop
+    // of a pause `step` at times (measured on Windows, 2026-12-26).
+    let paused = skipped || pausing && (reason == "step" || reason == "exception" && !is_program);
+    let reason = if paused {
         "pause".to_string()
     } else if watchpoint {
         "data breakpoint".to_string()
@@ -198,7 +232,7 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
             out[key] = body[key].clone();
         }
     }
-    if !client_hits.is_empty() {
+    if !client_hits.is_empty() && !paused {
         out["hitBreakpointIds"] = json!(client_hits);
     }
     report(p, out, thread)
@@ -220,7 +254,7 @@ pub(crate) fn report(p: &mut Proxy, mut body: Value, thread: i64) -> Result<(), 
     p.event("stopped", body)
 }
 
-fn step_on(p: &mut Proxy, thread: i64) -> Result<(), String> {
+pub(crate) fn step_on(p: &mut Proxy, thread: i64) -> Result<(), String> {
     let (frames, total) = stack::backend_frames(p, &json!(thread))?;
     let Some(s) = p.state.session.as_mut() else {
         return Ok(());

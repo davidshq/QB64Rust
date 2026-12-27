@@ -2,7 +2,7 @@
 //! integer-constant subscripts, member paths, and a display suffix `,h`, `,b` or `,o`. Anything else is not a
 //! place: in the Debug Console it goes to `lldb` as typed.
 
-use crate::format::{Kind, Radix, parse_number, parse_string};
+use crate::format::{Kind, Radix, low_bits, parse_number, parse_string};
 use crate::proxy::Proxy;
 use crate::stack;
 use crate::symbols::Shape;
@@ -180,7 +180,7 @@ pub fn parse(text: &str) -> Option<Place> {
 /// The value a place names, seen from `frame`: the frame's procedure's own variables first, then the main module's.
 /// A scalar and an array may share a name: a place with subscripts takes the array, one without the scalar, and
 /// either takes the other only when there is no variable of its own shape. `Ok(None)` when no variable has the name.
-fn resolve(p: &mut Proxy, frame: &Value, place: &Place) -> Result<Option<Val>, String> {
+pub(crate) fn resolve(p: &mut Proxy, frame: &Value, place: &Place) -> Result<Option<Val>, String> {
     let Some(s) = p.state.session.as_ref() else {
         return Ok(None);
     };
@@ -273,9 +273,22 @@ fn write(p: &mut Proxy, v: &Val, text: &str) -> Result<Value, String> {
     };
     match (&v.loc, &kind) {
         (Loc::Unallocated, _) => return Err(format!("{} is not allocated yet", v.path)),
-        (Loc::Bytes(a), Kind::Integer { .. } | Kind::Offset { .. } | Kind::Single | Kind::Double | Kind::Float) => {
+        (
+            Loc::Bytes(a),
+            Kind::Integer { .. } | Kind::Bit { .. } | Kind::Offset { .. } | Kind::Single | Kind::Double | Kind::Float,
+        ) => {
             let bytes = parse_number(&kind, text)?;
             write_bytes(p, *a, &bytes)?;
+        }
+        // A packed element: the other bits of its bytes stay as they are.
+        (Loc::Bits(a, shift), Kind::Bit { width, .. }) => {
+            let mut value = parse_number(&kind, text)?;
+            value.resize(8, 0);
+            let value = low_bits(u64::from_le_bytes(value.try_into().unwrap_or([0; 8])), *width);
+            let mask = low_bits(u64::MAX, *width) << shift;
+            let raw = (vars::packed(p, *a, *shift, *width)? & !mask) | (value << shift);
+            let count = usize::try_from(vars::packed_bytes(*shift, *width)).unwrap_or(8);
+            write_bytes(p, *a, &raw.to_le_bytes()[..count])?;
         }
         (Loc::Bytes(a), Kind::Fixed(n)) => write_bytes(p, *a, &fixed(*n))?,
         (Loc::Qbs(q), Kind::Fixed(n)) => {
@@ -357,9 +370,10 @@ pub fn set_expression(p: &mut Proxy, m: Value) -> Result<(), String> {
 fn data_info(p: &mut Proxy, v: &Val) -> Result<Value, String> {
     let kind = Kind::of(&v.ty);
     let at = match (&v.loc, &kind) {
-        (Loc::Bytes(a), Kind::Integer { .. } | Kind::Offset { .. } | Kind::Single | Kind::Double) => {
-            Some((*a, kind.size().unwrap_or(8)))
-        }
+        (
+            Loc::Bytes(a),
+            Kind::Integer { .. } | Kind::Bit { .. } | Kind::Offset { .. } | Kind::Single | Kind::Double,
+        ) => Some((*a, kind.size().unwrap_or(8))),
         (Loc::Bytes(a), Kind::Fixed(n)) if *n <= 8 => Some((*a, *n)),
         (Loc::Qbs(q), Kind::Fixed(n)) if *n <= 8 => Some((vars::string_at(p, *q)?.0, *n)),
         _ => None,
@@ -370,8 +384,12 @@ fn data_info(p: &mut Proxy, v: &Val) -> Result<Value, String> {
         (_, Kind::Float) => "a _FLOAT takes 10 bytes, more than the 8 a data breakpoint watches".into(),
         (_, Kind::Fixed(n)) => format!("a STRING * {n} takes more than the 8 bytes a data breakpoint watches"),
         (_, Kind::User(_)) => "a user type: watch one of its members".into(),
+        (Loc::Bits(..), _) => "an element of a _BIT array shares its bytes with others".into(),
         _ => "it is not a value of up to 8 bytes".into(),
     };
+    if let (Some((a, size)), Some(s)) = (at, p.state.session.as_mut()) {
+        s.conditions.watch(format!("{a:X}/{size}"), v.clone());
+    }
     Ok(match at {
         Some((a, size)) => json!({
             "dataId": format!("{a:X}/{size}"),

@@ -10,6 +10,18 @@ use crate::Emitter;
 use crate::names::c_type;
 use qb64rust_ir::{AddressWord, ArrayRef, Place, Storage, Ty, Var, numeric_types};
 
+/// After space is taken from the top of `dblock`: where it meets the strings, they are packed over the bytes of freed
+/// ones, and only then is there no memory. The old compiler raises the error at once (`DIVERGENCES-QB64PE.md` D-125).
+const CHECK_ROOM: &str = "if (cmem_sp<qbs_cmem_sp){qbs_pack_cmem(); if (cmem_sp<qbs_cmem_sp) error(257);}";
+
+/// `size` bytes taken from the top of `dblock`, for a variable that may be larger than all that is left. `cmem_sp` is
+/// unsigned: taken below 0 it would be a large number that passes [`CHECK_ROOM`], and the old compiler's program
+/// crashes there (`DIVERGENCES-QB64PE.md` D-126). A number, a slot or a descriptor cannot get there: `cmem_sp` stays at
+/// `qbs_cmem_sp` or above, which is never below 256.
+fn take_room(size: u32) -> String {
+    format!("if (cmem_sp<{size}u){{qbr_diverged(126);error(257);}}\ncmem_sp-={size};\n{CHECK_ROOM}")
+}
+
 /// What a place whose address the program takes by name is: never a place in a shared record.
 pub(crate) const IN_VARIABLE: &str = "a place of a variable, not of a shared record (`check::mem`)";
 
@@ -36,12 +48,13 @@ impl Emitter<'_> {
     /// The allocation of a scalar from `dblock`, the old compiler's text for each kind (`qb64pe.bas` 17790, 18008,
     /// 18109, 18215–18733; read from its C++ of `verification\v56_a1`, `a3`, `a4`).
     pub(crate) fn alloc_dblock(&self, v: &Var, n: &str) -> String {
-        let check = "if (cmem_sp<qbs_cmem_sp) error(257);";
+        let check = CHECK_ROOM;
         match v.ty {
             Ty::Str => format!("if (!{n}){n}=qbs_new_cmem(0,0);\n"),
             Ty::FixedStr(k) => format!(
-                "if({n}==NULL){{\ncmem_sp-={k};\n{check}\n{n}=qbs_new_fixed((uint8*)(dblock+cmem_sp),{k},0);\n\
-                 memset({n}->chr,0,{k});\n}}\n"
+                "if({n}==NULL){{\n{}\n{n}=qbs_new_fixed((uint8*)(dblock+cmem_sp),{k},0);\n\
+                 memset({n}->chr,0,{k});\n}}\n",
+                take_room(k)
             ),
             // Its strings are made as in ordinary memory, where the old compiler leaves them out and its program
             // crashes at the first use of one (`qb64pe.bas` 17790–17852; `DIVERGENCES-QB64PE.md` D-037).
@@ -52,8 +65,9 @@ impl Emitter<'_> {
                     strings.insert_str(0, "qbr_diverged(37);\n");
                 }
                 format!(
-                    "if({n}==NULL){{\ncmem_sp-={size};\n{check}\n{n}=(void*)(dblock+cmem_sp);\nmemset({n},0,{size});\n\
-                     {strings}}}\n"
+                    "if({n}==NULL){{\n{}\n{n}=(void*)(dblock+cmem_sp);\nmemset({n},0,{size});\n\
+                     {strings}}}\n",
+                    take_room(size)
                 )
             }
             Ty::Bit { .. } => format!(
@@ -84,7 +98,7 @@ impl Emitter<'_> {
             made,
             format!(
                 "{static_}{c} *{n}=NULL;\nif({n}==NULL){{\ncmem_sp-={size};\n{n}=({c}*)(dblock+cmem_sp);\n\
-                 if (cmem_sp<qbs_cmem_sp) error(257);\n}}\n"
+                 {CHECK_ROOM}\n}}\n"
             ),
         ));
         n

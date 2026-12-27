@@ -35,6 +35,8 @@ enum Event<'a> {
     Colon,
     /// `ELSE` of a block (`block`), or of a single-line `IF`.
     Else { block: bool },
+    /// `TRY` or `CATCH` of a block, whose parts hold the word themselves.
+    TryWord { word: Tok, catch: bool },
     /// The end of a single-line `IF`, after the events of its branches.
     LineIfEnd,
 }
@@ -190,7 +192,7 @@ fn segments(map: &SourceMap, events: &[Event<'_>], split: bool, block_if: bool) 
                     _ => {}
                 }
             }
-            Event::Else { block: true } => {
+            Event::Else { block: true } | Event::TryWord { .. } => {
                 segs.last_mut().expect("one segment").push(Item::Ev(k));
                 if split && free {
                     cut(&mut segs);
@@ -244,6 +246,9 @@ fn is_container(k: SyntaxKind) -> bool {
             | WhileBlock
             | SelectBlock
             | CaseClause
+            | TryBlock
+            | TryPart
+            | CatchPart
             | ProcDef
             | TypeBlock
             | EnumBlock
@@ -450,6 +455,14 @@ impl Fmt<'_> {
                     }
                     lay.then(&Lay(self.kw("ELSE")));
                 }
+                Event::TryWord { word, catch } => {
+                    if catch {
+                        *lhs -= 1;
+                    } else {
+                        pass.level += 1;
+                    }
+                    lay.then(&Lay(self.kw_tok(word)));
+                }
                 Event::LineIfEnd => {}
                 Event::Stmt(s, block) => {
                     if mode.block_if && s.kind() == ImplicitGoto {
@@ -572,6 +585,10 @@ fn collect<'n>(
                     Ident if map.text(t.span).eq_ignore_ascii_case(b"ELSE") => {
                         let block = n.kind() == ElseBranch && first;
                         events[line_of(t.span.start)].push(Event::Else { block });
+                    }
+                    Ident if first && matches!(n.kind(), TryPart | CatchPart) => {
+                        let catch = n.kind() == CatchPart;
+                        events[line_of(t.span.start)].push(Event::TryWord { word: t, catch });
                     }
                     _ => {}
                 }

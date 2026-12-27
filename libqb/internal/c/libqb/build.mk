@@ -19,6 +19,8 @@ libqb-objs-y += $(OBJ_LIBQB)/src/qbs_cmem.o
 libqb-objs-y += $(OBJ_LIBQB)/src/qbs_val.o
 libqb-objs-y += $(OBJ_LIBQB)/src/string_functions.o
 libqb-objs-y += $(OBJ_LIBQB)/src/qb64rust-utf8.o
+libqb-objs-y += $(OBJ_LIBQB)/src/qb64rust-error-message.o
+libqb-objs-y += $(OBJ_LIBQB)/src/qb64rust-demangle.o
 # Linked only into a program that uses them (QB64Rust), so that a change to one keeps the pass key of every other
 # program: the x86 emulator for CALL ABSOLUTE, PRINT USING, DRAW, graphics GET and PUT, the color functions
 # (_RGB, _RED, ...), _MAPTRIANGLE with the HSB functions, array copy, MKI$ and CVI and their family, HEX$ and its

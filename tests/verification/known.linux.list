@@ -6,11 +6,11 @@ v16_m6_split_block	line: $IF WIN is false on Linux, so the block crosses the $EN
 v22_d_shell	windows: SHELLs cmd; on Linux the shell's "not found" comes between the program's lines in another order each run
 v24_x93_large_bytes	varies: an array of 8 TB is allocated or "Out of memory" as the kernel's overcommit allows (allocated when recorded on 2026-10-28; "Out of memory" in WSL on 2026-11-02, QB64pe's Linux build too)
 v24_x96_large_redim	varies: an array of 8 TB is allocated or "Out of memory" as the kernel's overcommit allows (allocated when recorded on 2026-10-28; "Out of memory" in WSL on 2026-11-02, QB64pe's Linux build too)
-v29_a_sound_queue	varies: ALSA's null device plays nothing, so the queue's length changes from run to run; crashes now and then (munmap_chunk)
+v29_a_sound_queue	varies: ALSA's null device plays nothing, so the queue's length changes from run to run
 v29_d_volume_zero	varies: ALSA's null device plays nothing, so the queue's length changes from run to run
 v29_f_queue_slice	varies: ALSA's null device plays nothing, so the queue's length changes from run to run; QB64pe's build crashed recording it
 v29_g_voice	varies: ALSA's null device plays nothing, so the voices' lengths change from run to run
-v39_c_files_raw_midi	varies: a raw sound on ALSA's null device crashes now and then, in QB64pe's build too (as corpus slice/s129)
+v39_c_files_raw_midi	windows: opens its WAV file in another case than its name, which only Windows' file names ignore
 v40_a_all_keys	windows: reads the executable's version information with PowerShell
 v40_b_numeric_only	windows: reads the executable's version information with PowerShell
 v40_c_order	windows: reads the executable's version information with PowerShell

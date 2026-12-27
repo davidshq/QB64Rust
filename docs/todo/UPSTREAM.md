@@ -20,6 +20,49 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-037, built by `m4-left-marked` (`crates\codegen-cpp\src\cmem.rs`, `alloc_dblock`).
 - **Sent:** not yet.
 
+## A variable passed to a parameter whose address is taken stops the compiler
+
+- **Wrong:** a plain variable passed to a parameter that `VARPTR`, `VARSEG`, `SADD` or `VARPTR$` names gives
+  "UNEXPECTED INTERNAL COMPILER ERROR!". The smallest program: `x% = 5: t x%`, with
+  `SUB t (p AS INTEGER)`, `PRINT VARPTR(p)`, `END SUB`. An element, `t a%(1)`, compiles. Old QuickBASIC mouse
+  routines are called this way. Measured in this repo: `verification\v61_px1`–`px8`, `px10`.
+- **Where:** `source/qb64pe.bas`, where the caller's variable is marked for conventional memory: lines 12127 and
+  12201 (a SUB's argument), 21731 and 21819 (a FUNCTION's). Each reads the variable's id with
+  `VAL(LEFT$(e$, INSTR(e$, sp3) - 1))`. A plain variable's `e$` is the id alone, with no `sp3`, so the length is
+  -1, `LEFT$` gives `""` and the id is 0. `cmemlist(0)` is then below the array's lower bound of 1. Read in the
+  code; QB64pe was not run with a changed line. The same lines are in QB64pe's `a5007adca` (2026-12-23), at
+  12457, 12531, 22745 and 22833.
+- **Fix:** `idnum = VAL(e$)` in the four places: `VAL` stops at the `sp3`, as `udtrefid = VAL(e$)` beside them
+  relies on. Not tried in QB64pe.
+- **Here:** `DIVERGENCES-QB64PE.md` D-124 (`crates\sema\src\check\proc.rs`, `conventional_args`).
+- **Sent:** not yet.
+
+## Freed strings in conventional memory end a program in "Out of memory"
+
+- **Wrong:** a loop that calls a SUB with `SADD` of a local string of 5 characters, then a SUB with `VARPTR` of three
+  local `DOUBLE`s, ends in "Out of memory" within 40,000 rounds, with nearly all of the 64 KB free. Other lengths
+  run (1 and 300). Passing a `STRING * 9` variable whose `VARPTR` is taken to any SUB does the same. Measured in
+  this repo: `verification\v103_a1_cmem_packing`.
+- **Where:** `qbs_cmem_sp` counts the bytes of freed strings until `qbs_concat_cmem` packs the strings, and only a
+  string's text calls it. The variables' code only compares `cmem_sp` with `qbs_cmem_sp` and raises error 257
+  (`source/qb64pe.bas`, `dim2`), and the descriptors' raises 514 and 515 (`qbs_create_cmem`, `qbs_new_fixed_cmem` in
+  `internal/c/libqb/src/qbs_cmem.cpp`).
+- **Fix:** pack the strings in those places first, and raise the error only when there is still no room.
+- **Here:** `DIVERGENCES-QB64PE.md` D-125.
+- **Sent:** not yet.
+
+## A variable larger than the room left in conventional memory crashes
+
+- **Wrong:** a SUB with a local `STRING * 3500` whose `VARPTR` is taken, and that calls itself 20 levels deep, crashes
+  (exit 139) in place of "Out of memory". So does a single `STRING * 70000`. Measured in this repo:
+  `verification\v104_a1_cmem_large_string`, `v104_a2_cmem_large_type`, `v104_a3_cmem_over_64k`.
+- **Where:** the code `dim2` writes for a fixed-length string and a `TYPE` value (`source/qb64pe.bas`):
+  `cmem_sp-=3500;` and then `if (cmem_sp<qbs_cmem_sp) error(257);`. `cmem_sp` is a `uint32`, so below 0 it is a
+  large number and the test passes.
+- **Fix:** write `if (cmem_sp<3500) error(257);` before the subtraction.
+- **Here:** `DIVERGENCES-QB64PE.md` D-126.
+- **Sent:** not yet.
+
 ## `-y` writes a number in `_ARRAYCOPY` subscripts as its internal element
 
 - **Wrong:** formatting `_ARRAYCOPY g(1.5 TO 3.5) TO gd(0.5)` with `-y` (or the IDE's auto-format) writes
@@ -137,6 +180,20 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Here:** `DIVERGENCES-QB64PE.md` D-056; libqb's `sub__screenclick` (`libqb/internal/c/libqb.cpp`).
 - **Sent:** not yet.
 
+## `OPEN` and `RUN` on Linux and macOS lose data or an error
+
+- **Wrong:** three faults, each right on Windows. `PUT` to a file open with `ACCESS WRITE` always writes at its end.
+  `OPEN` `FOR BINARY` or `FOR RANDOM` of a file its user may only read fails with error 64 (QB64pe issue 231), and of
+  one its user may only write fails and empties it. `RUN` of a program that is not there, or may not be run, ends the program with status 0.
+  Measured with this repo's copy of the same code.
+- **Where:** `internal/c/libqb/src/gfs.cpp`, `gfs_open`, the `GFS_C` part: `std::ios::app` for access 2, and
+  `file_handle_o->open(..., std::ios::out)`, which truncates. `internal/c/libqb.cpp`, `sub_run`: the result of `system`
+  is not looked at.
+- **Fix:** open to write as `in | out`, and as `app` only for `FOR APPEND`. Create the file with `app`. For `how` 3, try
+  to read alone, then to write alone, as the Windows part does. Error 53 when `system` gives 127 or 126.
+- **Here:** `DIVERGENCES-QB64PE.md` D-121 to D-123; `gfs_open` and `gfs_open_stream` (`gfs.cpp`), `sub_run` (`libqb.cpp`).
+- **Sent:** not yet.
+
 ## Strings of more than 4 GB together crash
 
 - **Wrong:** a program crashes (exit 139) once its variable-length strings make libqb's string pool grow past
@@ -211,6 +268,31 @@ where (issue or pull request) and what came of it. Fixes QB64pe has merged are i
 - **Fix:** when no pixel format is found, ask again with the attributes after the first.
 - **Here:** `DIVERGENCES-QB64PE.md` D-086; libqb's `_glfwCreateContextNSGL` (`libqb/internal/c/parts/core/glfw/src/nsgl_context.m`).
 - **Sent:** not yet. Better sent to GLFW, from which QB64pe would take it.
+
+## A program that ends while a MIDI sound is decoded crashes on Linux
+
+- **Wrong:** a console program that opens four MIDI sounds with `_SNDOPEN(..., "memory")` and ends at once with
+  `SYSTEM` crashes (exit 139). Measured on Linux with QB64Rust's build of the same libqb code, 4 of 4 runs; not run with
+  QB64pe itself. No crash was seen on Windows. The program: `tests\libqb\whole\sound_exit.bas`.
+- **Where:** `internal/c/parts/audio/audio.cpp`, the constructor of `AudioEngine` (line 2219; 2320 in QB64pe's
+  `a5007adca`, which has the same fault). `InstrumentBankManager::Instance()` is a function's static, first made by the
+  MIDI decoder, so after `AudioEngine`. C++ destroys it first, while miniaudio's thread still decodes with it.
+- **Fix:** call `InstrumentBankManager::Instance();` at the start of that constructor, so that it is destroyed after
+  the audio engine. 0 of 100 runs crash then.
+- **Here:** `DIVERGENCES-QB64PE.md` D-128.
+- **Sent:** not yet.
+
+## `_SNDLIMIT` with `_SNDLEN`'s value stops a looping sound
+
+- **Wrong:** a limit of the sound's length or more is ignored. Since pull request 847 `_SNDLEN` gives an exact
+  `DOUBLE`, but `_SNDLIMIT` still compares with a `float` length. For a sound of .1 s that is above .1, so
+  `_SNDLIMIT h, _SNDLEN(h)` sets a limit, and a sound started by `_SNDLOOP` stops. QB64pe 4.7.0 plays on. Measured with
+  that code in QB64Rust at .1, .2 and .3 s; read in QB64pe's `a5007adca`, not run.
+- **Where:** `internal/c/parts/audio/audio.cpp`, `SetSoundStopTime` (line 3459 in `a5007adca`).
+- **Fix:** compare `static_cast<float>(limit)` with `static_cast<float>(GetSoundDuration(handle))`. That also covers a
+  length kept in a `SINGLE`.
+- **Here:** `DIVERGENCES-QB64PE.md` D-127.
+- **Sent:** not yet.
 
 ## Other candidates
 

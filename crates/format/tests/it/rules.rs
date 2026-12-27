@@ -558,6 +558,8 @@ fn signs() {
 #[test]
 fn print_semicolons_added() {
     assert_eq!(format("print \"a\" \"b\" x \"c\"\n"), "Print \"a\"; \"b\"; x; \"c\"\n");
+    // Before a NOT too (DIVERGENCES-QB64PE.md D-119).
+    assert_eq!(format("print 15 not 7 not x\n"), "Print 15; Not 7; Not x\n");
 }
 
 /// Built-in statements by their templates (`seperateargs`, the SUB-call layout of `qb64pe.bas` 11640-12415).

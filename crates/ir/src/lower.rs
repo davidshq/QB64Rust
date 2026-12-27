@@ -13,6 +13,7 @@
 //! | `EXIT SELECT` | `Jump(Lend)` of the `SELECT` whose `CASE` it stands in ([`Lowerer::select`]) |
 //! | `EXIT CASE` | `Jump` to the end of its `CASE` body ([`Lowerer::case_end`]); in a `CASE ELSE` as `EXIT SELECT` |
 //! | `GOTO x` / `GOSUB x` / `RETURN` | `Jump(x)` / `Gosub(x)` / `Return` |
+//! | `TRY a CATCH b END TRY` | see [`Lowerer::try_block`] |
 //!
 //! `IF c GOTO x` is an `IF` whose branch is `GOTO x`. Conditions of `IF`, `WHILE`, `DO` and `LOOP` are
 //! [`OnError::Skip`] branches.
@@ -158,6 +159,12 @@ struct Lowerer<'a> {
     /// Blocks lowered so far in the program, for the names of their hidden variables.
     counts: &'a mut Counts,
     labels: Vec<Label>,
+    /// The parts of `TRY` blocks around the statement being lowered, innermost last: the `CATCH` label of a `TRY`
+    /// part, `None` for a `CATCH` part.
+    parts: Vec<Option<LabelId>>,
+    /// How many of them stand around each label of `labels`. No jump enters a part, so the parts around a jump's
+    /// target are the first ones of those around the jump.
+    label_parts: Vec<usize>,
     stmts: Vec<Stmt>,
     /// The exit labels of the loops around the statement being lowered, innermost last, each with its continue
     /// label, made by the first `_CONTINUE` that targets the loop (design D1 of `m4-devices-continue-paths`).
@@ -166,9 +173,10 @@ struct Lowerer<'a> {
     /// `SELECT`, and whether it is a `CASE ELSE`. A loop inside a `CASE` does not hide it, and a `SELECT` inside
     /// a loop does not hide the loop from `EXIT FOR`.
     selects: Vec<(LabelId, bool)>,
-    /// The label an `EXIT CASE` jumps to, waiting to be placed at the end of the next `CASE` body that closes
-    /// ([`Lowerer::case_end`]).
-    case_end: Option<LabelId>,
+    /// The labels `EXIT CASE`s jump to, waiting to be placed at the end of the next `CASE` body that closes
+    /// ([`Lowerer::case_end`]), each with whether it was made in a part of a `TRY` block. Such a one waits for the
+    /// `CASE` its block stands in, also past a `SELECT` after the block.
+    case_ends: Vec<(LabelId, bool)>,
     /// Operations that belong to the next statement and run first in it ([`sema::Join::First`] of
     /// [`sema::StmtKind::Allocate`]), each with the span and line it was written at.
     joined: Vec<(Span, u32, Op)>,
@@ -191,7 +199,7 @@ impl<'a> Lowerer<'a> {
     ) -> Self {
         // The body's own labels keep their order, so a label's IR id is its index among its own body's labels
         // ([`LabelIds`]); their positions are set where their statements stand.
-        let labels = p
+        let labels: Vec<Label> = p
             .labels
             .iter()
             .filter(|l| l.proc == owner)
@@ -203,6 +211,7 @@ impl<'a> Lowerer<'a> {
                 line_number: l.line_number.clone(),
                 at: 0,
                 checked: true,
+                catch: None,
             })
             .collect();
         Lowerer {
@@ -211,11 +220,13 @@ impl<'a> Lowerer<'a> {
             owner,
             vars,
             counts,
+            label_parts: vec![0; labels.len()],
+            parts: Vec::new(),
             labels,
             stmts: Vec::new(),
             exits: Vec::new(),
             selects: Vec::new(),
-            case_end: None,
+            case_ends: Vec::new(),
             joined: Vec::new(),
             inside: Vec::new(),
             include_line: None,
@@ -228,19 +239,20 @@ impl<'a> Lowerer<'a> {
     /// EVERYCASE`). That is the `CASE` the statement stands in, unless a `SELECT` with a `CASE` follows it inside
     /// that `CASE`: then it is the first `CASE` of that inner `SELECT`, and the program goes on after the inner
     /// `END SELECT`. The old compiler names the label by a count of the `CASE`s closed so far (`qb64pe.bas`
-    /// 7511, `sc_ec_<n + 1>_end`); kept as it is and listed for review (`SOMEDAY.md`).
+    /// 7511, `sc_ec_<n + 1>_end`); kept as it is and listed for review (`SOMEDAY.md`). In a part of a `TRY` block,
+    /// which the old compiler does not have, it is always the `CASE` the statement stands in.
     fn case_end(&mut self, line: u32) -> LabelId {
-        match self.case_end {
-            Some(l) => l,
-            None => {
-                let l = self.label(line);
-                self.case_end = Some(l);
-                l
-            }
+        let in_try = !self.parts.is_empty();
+        if let Some(&(l, _)) = self.case_ends.iter().rev().find(|e| e.1 == in_try) {
+            return l;
         }
+        let l = self.label_beside(line, self.selects.last().map(|s| s.0));
+        self.case_ends.push((l, in_try));
+        l
     }
 
     fn body(mut self, stmts: &[sema::Stmt]) -> Body {
+        self.count_label_parts(stmts, 0);
         self.stmts_of(stmts);
         self.flush_joined();
         Body {
@@ -250,13 +262,29 @@ impl<'a> Lowerer<'a> {
     }
 
     fn stmts_of(&mut self, stmts: &[sema::Stmt]) {
-        for s in stmts {
+        // Where an error goes on that leaves out the statements after its own ([`sema::Stmt::skip`]).
+        let mut ends: Vec<(usize, LabelId)> = Vec::new();
+        for (i, s) in stmts.iter().enumerate() {
+            self.place_ends(&ends, i);
             // Every statement lowered from `s` stands where `s` stands: a block does not cross a file.
             let outer = std::mem::replace(&mut self.include_line, s.include_line);
             let outer_checked = std::mem::replace(&mut self.checked, s.checked);
             self.stmt(s);
+            if s.skip > 0 {
+                let end = self.label(s.line);
+                self.stmts.last_mut().expect("the statement just lowered").next = Some(end);
+                ends.push((i + 1 + s.skip, end));
+            }
             self.include_line = outer;
             self.checked = outer_checked;
+        }
+        self.place_ends(&ends, stmts.len());
+    }
+
+    /// Places the labels of `ends` that stand before statement `at` of the list being lowered.
+    fn place_ends(&mut self, ends: &[(usize, LabelId)], at: usize) {
+        for &(_, l) in ends.iter().filter(|&&(k, _)| k == at) {
+            self.place(l);
         }
     }
 
@@ -270,8 +298,19 @@ impl<'a> Lowerer<'a> {
             line_number: None,
             at: usize::MAX,
             checked: self.checked,
+            catch: None,
         });
+        self.label_parts.push(self.parts.len());
         LabelId(to_u32(self.labels.len() - 1))
+    }
+
+    /// [`Self::label`] for one that is placed in the block that made `other`, not where it is first needed.
+    fn label_beside(&mut self, line: u32, other: Option<LabelId>) -> LabelId {
+        let l = self.label(line);
+        if let Some(other) = other {
+            self.label_parts[l.0 as usize] = self.label_parts[other.0 as usize];
+        }
+        l
     }
 
     /// Closes the innermost loop's entry in `exits`, placing its continue label (if a `_CONTINUE` made one) before
@@ -288,6 +327,106 @@ impl<'a> Lowerer<'a> {
     fn place(&mut self, l: LabelId) {
         self.flush_joined();
         self.labels[l.0 as usize].at = self.stmts.len();
+        self.labels[l.0 as usize].catch = self.catch();
+    }
+
+    /// The `CATCH` label of the innermost `TRY` part around the statement being lowered.
+    fn catch(&self) -> Option<LabelId> {
+        self.parts.iter().rev().copied().flatten().next()
+    }
+
+    /// The operation that says that the body runs inside the first `n` of the parts around the statement
+    /// ([`Op::TryState`]).
+    fn try_state(&self, n: usize) -> Op {
+        let parts = &self.parts[..n];
+        Op::TryState {
+            level: to_u32(parts.iter().filter(|p| p.is_none()).count()),
+            protected: parts.iter().any(Option::is_some),
+        }
+    }
+
+    /// The operations of a jump: `jump`, and before it, where it leaves a part of a `TRY` block, the test for an
+    /// error that a `TRY` part around it takes ([`Op::TryEnd`]) and the state of the place it goes to, which `n` parts
+    /// stand around.
+    fn jump_out(&self, n: usize, jump: Op) -> Vec<Op> {
+        let mut ops = Vec::new();
+        if n < self.parts.len() {
+            ops.extend(self.catch().map(|_| Op::TryEnd));
+            ops.push(self.try_state(n));
+        }
+        ops.push(jump);
+        ops
+    }
+
+    /// `TRY` … `CATCH` … `END TRY` (design D3 to D5 of `try-catch`), in a place that `n` `CATCH` parts stand around:
+    ///
+    /// ```text
+    ///         TryStart                             `catch` as around the block
+    ///         TryState(n, protected)               every statement of the part has `catch` Lcatch
+    ///         the TRY part
+    ///         TryEnd; TryState(n, as around); Jump(Lend)
+    /// Lcatch: Catch(n + 1, as around)
+    ///         the CATCH part                       `catch` as around the block
+    ///         TryState(n, as around)
+    /// Lend:
+    /// ```
+    fn try_block(&mut self, s: &sema::Stmt, body: &[sema::Stmt], catch: &[sema::Stmt], lines: (u32, u32)) {
+        let (catch_line, end_line) = lines;
+        let around = self.parts.len();
+        let lend = self.label(end_line);
+        let lcatch = self.label(catch_line);
+        // An `EXIT CASE` met before the block goes on after it, not at a `CASE` inside it ([`Self::case_end`]).
+        let case_ends = std::mem::take(&mut self.case_ends);
+        self.emit_own(s.span, s.line, vec![Op::TryStart]);
+        self.parts.push(Some(lcatch));
+        let start = self.try_state(around + 1);
+        self.emit_own(s.span, s.line, vec![start]);
+        self.stmts_of(body);
+        let end = self.jump_out(around, Op::Jump(lend));
+        self.emit_own(s.span, catch_line, end);
+        self.parts.pop();
+        let protected = self.catch().is_some();
+        self.parts.push(None);
+        self.place(lcatch);
+        let Op::TryState { level, .. } = self.try_state(around + 1) else {
+            unreachable!("`try_state` makes a `TryState`")
+        };
+        self.emit_own(s.span, catch_line, vec![Op::Catch { level, protected }]);
+        self.stmts_of(catch);
+        self.emit_own(s.span, end_line, vec![self.try_state(around)]);
+        self.parts.pop();
+        self.place(lend);
+        // Those met in the block wait for the same `CASE`.
+        self.case_ends.extend(case_ends);
+    }
+
+    /// Enters in `label_parts` how many parts of `TRY` blocks stand around each label of `stmts`, which `n` stand
+    /// around: a jump may name a label further down.
+    fn count_label_parts(&mut self, stmts: &[sema::Stmt], n: usize) {
+        for s in stmts {
+            if let sema::StmtKind::Label(l) = &s.kind {
+                let l = self.ids.get(*l);
+                self.label_parts[l.0 as usize] = n;
+            } else if let sema::StmtKind::If { branches, else_, .. } = &s.kind {
+                for b in branches {
+                    self.count_label_parts(&b.body, n);
+                }
+                self.count_label_parts(else_.as_deref().unwrap_or_default(), n);
+            } else if let sema::StmtKind::For { body, .. }
+            | sema::StmtKind::Do { body, .. }
+            | sema::StmtKind::While { body, .. } = &s.kind
+            {
+                self.count_label_parts(body, n);
+            } else if let sema::StmtKind::Select { cases, else_, .. } = &s.kind {
+                for c in cases {
+                    self.count_label_parts(&c.body, n);
+                }
+                self.count_label_parts(else_.as_deref().unwrap_or_default(), n);
+            } else if let sema::StmtKind::Try { body, catch, .. } = &s.kind {
+                self.count_label_parts(body, n + 1);
+                self.count_label_parts(catch, n + 1);
+            }
+        }
     }
 
     /// The joined operations that no statement followed, as statements of their own (`sema` makes none: the
@@ -324,6 +463,8 @@ impl<'a> Lowerer<'a> {
             own,
             checked: self.checked,
             next: None,
+            keeps: false,
+            catch: self.catch(),
         });
     }
 
@@ -421,6 +562,7 @@ impl<'a> Lowerer<'a> {
                     },
                 ];
                 self.emit(s.span, s.line, ops);
+                self.keep(s);
                 return;
             }
             sema::StmtKind::Select {
@@ -450,12 +592,19 @@ impl<'a> Lowerer<'a> {
                     .expect("the parser checked that a loop of this kind is open");
                 Op::Jump(exit)
             }
+            sema::StmtKind::Try {
+                body,
+                catch,
+                catch_line,
+                end_line,
+            } => return self.try_block(s, body, catch, (*catch_line, *end_line)),
             sema::StmtKind::Continue => {
-                let open = self.exits.last().map(|e| e.2);
-                let cont = match open.expect("the parser checked that a loop is open") {
+                let open = self.exits.last().map(|e| (e.1, e.2));
+                let (exit, cont) = open.expect("the parser checked that a loop is open");
+                let cont = match cont {
                     Some(l) => l,
                     None => {
-                        let l = self.label(s.line);
+                        let l = self.label_beside(s.line, Some(exit));
                         self.exits.last_mut().unwrap().2 = Some(l);
                         l
                     }
@@ -502,7 +651,8 @@ impl<'a> Lowerer<'a> {
                 sema::Resume::Next => Resume::Next,
                 sema::Resume::To(l) => Resume::To(self.ids.get(*l)),
             }),
-            sema::StmtKind::Error(code) => Op::Raise(code.clone()),
+            sema::StmtKind::Error(code, None) => Op::Raise(code.clone()),
+            sema::StmtKind::Error(code, Some(message)) => Op::RaiseText(code.clone(), message.clone()),
             sema::StmtKind::Run(t) => Op::Run(match t {
                 sema::RunTarget::Restart => RunTarget::Restart,
                 sema::RunTarget::Label(l) => RunTarget::Label(self.ids.get(*l)),
@@ -677,7 +827,30 @@ impl<'a> Lowerer<'a> {
                 args: args.clone(),
             },
         };
-        self.emit(s.span, s.line, vec![op]);
+        // A jump out of a `TRY` block says so. The `RETURN` of a `GOSUB` stands in none (`sema` refuses it there).
+        let to = if let Op::Jump(l) | Op::Resume(Resume::To(l)) = &op {
+            self.label_parts[l.0 as usize]
+        } else if let Op::Run(RunTarget::Restart | RunTarget::Label(_)) = &op {
+            0
+        } else {
+            self.parts.len()
+        };
+        let ops = if matches!(op, Op::Exit) && self.catch().is_some() {
+            // The end of the procedure puts the state back by itself.
+            vec![Op::TryEnd, Op::Exit]
+        } else {
+            self.jump_out(to, op)
+        };
+        self.emit(s.span, s.line, ops);
+        self.keep(s);
+    }
+
+    /// Marks the statement just made as one that is abandoned after an error where `s` says so
+    /// ([`Stmt::keeps`]).
+    fn keep(&mut self, s: &sema::Stmt) {
+        if let Some(made) = self.stmts.last_mut() {
+            made.keeps = s.keeps;
+        }
     }
 
     /// `IF`, `ELSEIF`, `ELSE`: each branch tests its condition and jumps to the next branch when it is false; a
@@ -962,13 +1135,18 @@ impl<'a> Lowerer<'a> {
                 on_error: OnError::Skip,
             });
             self.emit(s.span, c.line, ops);
+            // An `EXIT CASE` in a part of a `TRY` block waits for its own `CASE`, not for this one of a `SELECT` further
+            // down ([`Self::case_end`]).
+            let (outer, open) = std::mem::take(&mut self.case_ends).into_iter().partition(|e| e.1);
+            self.case_ends = open;
             self.selects.push((end, false));
             self.stmts_of(&c.body);
             self.selects.pop();
             // Where an `EXIT CASE` met since the last `CASE` closed continues.
-            if let Some(l) = self.case_end.take() {
+            for (l, _) in std::mem::take(&mut self.case_ends) {
                 self.place(l);
             }
+            self.case_ends = outer;
             let leave = match matched {
                 Some(f) => Op::Assign {
                     place: Place::Var(f),
@@ -1018,7 +1196,20 @@ impl<'a> Lowerer<'a> {
         let m = Make(s.span);
         let v = self.temp(format!("on{n}.value"), Ty::I32);
         let end = self.label(s.line);
-        let targets: Vec<LabelId> = targets.iter().map(|l| self.ids.get(*l)).collect();
+        // A target outside a `TRY` block the statement stands in is reached through a jump of its own, which says so.
+        let mut ways: Vec<(LabelId, LabelId)> = Vec::new();
+        let targets: Vec<LabelId> = targets
+            .iter()
+            .map(|l| {
+                let l = self.ids.get(*l);
+                if gosub || self.label_parts[l.0 as usize] == self.parts.len() {
+                    return l;
+                }
+                let way = self.label(s.line);
+                ways.push((way, l));
+                way
+            })
+            .collect();
         let test = |op: BinOp, k: i64| m.binary(op, Ty::I32, m.var(v, Ty::I32), m.number(k, Ty::I32));
         let store = Op::Assign {
             place: Place::Var(v),
@@ -1057,6 +1248,14 @@ impl<'a> Lowerer<'a> {
         };
         self.emit(s.span, s.line, vec![not_negative]);
         self.emit(s.span, s.line, vec![Op::Raise(m.number(5, Ty::I32))]);
+        if !ways.is_empty() {
+            self.emit_own(s.span, s.line, vec![Op::Jump(end)]);
+        }
+        for (way, l) in ways {
+            self.place(way);
+            let ops = self.jump_out(self.label_parts[l.0 as usize], Op::Jump(l));
+            self.emit_own(s.span, s.line, ops);
+        }
         self.place(end);
     }
 

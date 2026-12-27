@@ -51,6 +51,10 @@ From QB64pe: `INPUT$(n)` reads only the keyboard there, so with redirected input
 redirected input (`DIVERGENCES-QB64PE.md` D-048).
 <!-- src: D-048 -->
 
+From QB64pe: on Windows a prompt printed into a pipe with no line end arrives there after the answer. QB64Rust writes it
+out before it waits for redirected input (`DIVERGENCES-QB64PE.md` D-132).
+<!-- src: D-132 -->
+
 ## Availability
 
 <!-- begin generated: availability -->

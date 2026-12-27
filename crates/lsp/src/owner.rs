@@ -302,7 +302,8 @@ fn program_files(l: &Lookup, key: &str, main: &OpenFile) -> Vec<String> {
 
 /// The encoding the document `doc` is declared to have, as its program (`owner`, else itself) reads it: `{ encoding,
 /// by }`, `by` being `line` for its own `'$ENCODING` line, `settings` for the settings file or the program's UTF-8
-/// strings, and null when nothing declares it (spec `editor/language-server`, "Declared encoding of a file").
+/// strings, and null when nothing declares it; with `strings`, what the program's strings hold (spec
+/// `editor/language-server`, "Declared encoding of a file").
 pub fn declared_encoding(l: &Lookup, doc: &OpenFile, owner: Option<&Owner>) -> serde_json::Value {
     use qb64rust_syntax::encoding::{DeclaredBy, file_encoding};
     let program = owner.and_then(|o| Some((o.main.as_str(), program_file(l, &to_path(&o.uri)?, &o.main)?)));
@@ -317,8 +318,9 @@ pub fn declared_encoding(l: &Lookup, doc: &OpenFile, owner: Option<&Owner>) -> s
         DeclaredBy::Settings => Some("settings"),
         DeclaredBy::Nothing => None,
     };
-    let encoding = if found.is_utf8() { "utf8" } else { "cp437" };
-    serde_json::json!({ "encoding": encoding, "by": by })
+    let name = |utf8: bool| if utf8 { "utf8" } else { "cp437" };
+    let strings = name(a.map.strings() == qb64rust_base::StringEncoding::Utf8);
+    serde_json::json!({ "encoding": name(found.is_utf8()), "by": by, "strings": strings })
 }
 
 /// Whether the program of `main` includes the document.

@@ -31,7 +31,7 @@ type_suffix = "~%%" | "~&&" | "~%&" | "~`" { digit } | "%%" | "%&" | "~%" | "~&"
 A name is a word that the extensions of `next` do not reserve. `value_name` is a name that can stand as a value.
 
 ```ebnf
-name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW and NOTHING as a part between dots> .
+name       = <a word with none of ENUM, ENUMNAME, ENUMVALID, MODULE, EXPORT, IMPORT, REF, NEW, NOTHING, TRY and CATCH as a part between dots> .
 value_name = <a name other than AND, ELSE, EQV, IMP, MOD, NOT, OR, THEN, TO, XOR, _ANDALSO, _NEGATE and _ORELSE> .
 ```
 
@@ -399,11 +399,13 @@ ModuleStatement = "MODULE" plain_name
 ## 14. Run-time errors
 
 ```ebnf
-ErrorStatement = "ON" "ERROR" "GOTO" [ "_NEWHANDLER" | "_LASTHANDLER" ] JumpTarget
+ErrorStatement = TryBlock
+               | "ON" "ERROR" "GOTO" [ "_NEWHANDLER" | "_LASTHANDLER" ] JumpTarget
                | "ON" EventWord [ Arguments ] EventAction
                | "ON" "KEY" Arguments EventAction
                | "RESUME" [ JumpTarget ]
-               | "ERROR" Expression .
+               | "ERROR" Expression [ "," Expression ] .
+TryBlock       = "TRY" Separator Body "CATCH" Separator Body "END" "TRY" .
 EventWord      = "TIMER" | "STRIG" | "PEN" | "COM" | "UEVENT" .
 EventAction    = "GOSUB" JumpTarget | ( event_name | number ) [ Expression ] .
 event_name     = <a name other than GOSUB> .

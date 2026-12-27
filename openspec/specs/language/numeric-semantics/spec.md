@@ -184,6 +184,19 @@ an error.
 - **WHEN** a program executes `PRINT "["; 5; -3; 1.5; "]"`
 - **THEN** it prints `[ 5 -3  1.5 ]`
 
+### Requirement: NOT after a PRINT item
+In `PRINT` and `LPRINT`, a `NOT` that follows an item with no separator SHALL start the next item, as if a `;` stood
+before it (`DIVERGENCES-QB64PE.md` D-119). In `PRINT #`, after `USING`, inside parentheses and in every other
+statement, a `NOT` after an operand SHALL be a compile error that is not "not supported yet".
+
+#### Scenario: Two items
+- **WHEN** `PRINT 15 NOT 7` runs (`verification\v101_a1_print_not`)
+- **THEN** it prints ` 15 -8 `, and the formatter writes the line as `Print 15; Not 7`
+
+#### Scenario: Where a separator is needed
+- **WHEN** a program has `PRINT #1, 15 NOT 7`, `PRINT USING "###"; 15 NOT 7` or `PRINT ABS(15 NOT 7)`
+- **THEN** each is a compile error, as in the old compiler (`verification\v101_x1` to `x3`)
+
 ### Requirement: Comparisons
 `=`, `<>`, `<`, `>`, `<=`, `>=` SHALL give -1 when true and 0 when false, typed LONG. Two strings SHALL compare
 byte by byte; a string with a number SHALL be a compile error. When both operands are floating point, both SHALL

@@ -19,16 +19,16 @@ After `_WAVE 0, w()`, `SOUND 440, 1, 0, , 10` plays the wave in voice 0.
 
 The third argument takes only that many frames of the array. A count above the array's length takes the whole
 array.
-<!-- src: tests\corpus\slice\s129_sound_files_raw_midi; read: libqb\internal\c\parts\audio\audio.cpp:2777-2816 -->
+<!-- src: tests\corpus\slice\s129_sound_files_raw_midi; read: libqb\internal\c\parts\audio\audio.cpp:2919-2958 -->
 
 Each byte from -128 to 127 is one frame of the wave, from -1 to just under 1. Until `_WAVE` sets it, waveform 10 of
 a voice is one period of a sine wave of 256 frames.
-<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:893-945 -->
+<!-- src: read: libqb\internal\c\parts\audio\audio.cpp:990-1042 -->
 
 ## Errors
 
 - A voice outside 0 to 3, or fewer than two frames, raises error 5.
-  <!-- src: read: libqb\internal\c\parts\audio\audio.cpp:2777-2808; tests\corpus\slice\s129_sound_files_raw_midi; tests\reference\examples\_wave_1 -->
+  <!-- src: read: libqb\internal\c\parts\audio\audio.cpp:2919-2950; tests\corpus\slice\s129_sound_files_raw_midi; tests\reference\examples\_wave_1 -->
 - An array of another type, `_UNSIGNED _BYTE` included, a variable or a member array is a compile error.
   <!-- src: language/sound "The arrays of _WAVE and _SNDRAWBATCH" -->
 

@@ -1,30 +1,18 @@
 #pragma once
 
-#include <codecvt>
 #include <cstdint>
-#include <locale>
 #include <string>
 #include <vector>
+
+#include "qb64rust-utf8.h"
 
 // Forward declaration from libqb.cpp
 extern uint16_t codepage437_to_unicode16[];
 
 /// @brief A class that manages conversions between various encodings (UTF-8, UTF-16, UTF-32, CP437).
-/// Note: This class uses the deprecated codecvt library from C++17.
-/// We will need to replace this with a better implementation in the future when we adopt C++26 or later.
 class Unicode {
-    static constexpr uint32_t MAX_UNICODE_CODEPOINT = 0x10FFFFu;
-
     // Internal reusable UTF-32 buffer
     std::u32string string;
-    // Reused converters
-    std::wstring_convert<std::codecvt_utf8<char32_t>, char32_t> convUTF8;
-    std::wstring_convert<std::codecvt_utf16<char32_t, MAX_UNICODE_CODEPOINT,
-                                            static_cast<std::codecvt_mode>(std::codecvt_mode::consume_header | std::codecvt_mode::little_endian)>,
-                         char32_t>
-        convUTF16LEBOM;
-    std::wstring_convert<std::codecvt_utf16<char32_t, MAX_UNICODE_CODEPOINT, std::codecvt_mode::consume_header>, char32_t> convUTF16BEBOM;
-    std::wstring_convert<std::codecvt_utf16<char32_t, MAX_UNICODE_CODEPOINT, std::codecvt_mode::little_endian>, char32_t> convUTF16LENoBOM;
 
   public:
     Unicode() = default;
@@ -42,44 +30,50 @@ class Unicode {
         return string.size();
     }
 
+    // QB64Rust: QB64pe uses std::wstring_convert, which brings the C++ library's locale code into the program. The
+    // rule is libc++'s on every platform: text with any invalid part, or cut off inside a character, gives no
+    // characters (DIVERGENCES-QB64PE.md D-107).
+
     /// @brief Converts UTF-8 byte string to UTF-32.
     [[nodiscard]] size_t ConvertUTF8(const uint8_t *str, size_t len) {
-        try {
-            string = convUTF8.from_bytes(reinterpret_cast<const char *>(str), reinterpret_cast<const char *>(str + len));
-            // A character cut off at the end: libc++ throws, libstdc++ returns the characters before it. One result
-            // on every platform, libc++'s (DIVERGENCES-QB64PE.md D-107).
-            if (convUTF8.converted() != len)
+        string.clear();
+        for (size_t i = 0; i < len;) {
+            int32_t step;
+            uint32_t cp = qb64rust_utf8_next(str, (int32_t)len, (int32_t)i, &step);
+            // An invalid byte gives 65533 and a step of 1. A 65533 in the text itself takes 3 bytes.
+            if (cp == 65533 && step == 1) {
                 string.clear();
-        } catch (...) {
-            string.clear();
+                break;
+            }
+            string.push_back(cp);
+            i += step;
         }
         return string.size();
     }
 
     /// @brief Converts UTF-16 (LE/BE) byte string to UTF-32.
     [[nodiscard]] size_t ConvertUTF16(const uint8_t *str, size_t len) {
-        try {
-            bool hasLEBOM, hasBEBOM;
-            if (len >= 2) {
-                hasLEBOM = (str[0] == 0xFF && str[1] == 0xFE);
-                hasBEBOM = (str[0] == 0xFE && str[1] == 0xFF);
-            } else {
-                hasLEBOM = false;
-                hasBEBOM = false;
-            }
+        string.clear();
+        if (len % 2)
+            return 0;
 
-            if (hasLEBOM) {
-                string = convUTF16LEBOM.from_bytes(reinterpret_cast<const char *>(str), reinterpret_cast<const char *>(str + len));
-            } else if (hasBEBOM) {
-                string = convUTF16BEBOM.from_bytes(reinterpret_cast<const char *>(str), reinterpret_cast<const char *>(str + len));
-            } else {
-                string = convUTF16LENoBOM.from_bytes(reinterpret_cast<const char *>(str), reinterpret_cast<const char *>(str + len));
+        bool hasLEBOM = len >= 2 && str[0] == 0xFF && str[1] == 0xFE;
+        bool hasBEBOM = len >= 2 && str[0] == 0xFE && str[1] == 0xFF;
+        auto unit = [&](size_t i) -> char32_t { return hasBEBOM ? str[i] << 8 | str[i + 1] : str[i + 1] << 8 | str[i]; };
+
+        for (size_t i = hasLEBOM || hasBEBOM ? 2 : 0; i < len; i += 2) {
+            char32_t cp = unit(i);
+            if (cp >= 0xD800 && cp <= 0xDFFF) {
+                // A high surrogate must come first, and a low one after it.
+                char32_t low = i + 2 < len ? unit(i + 2) : 0;
+                if (cp >= 0xDC00 || low < 0xDC00 || low > 0xDFFF) {
+                    string.clear();
+                    break;
+                }
+                cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
+                i += 2;
             }
-            // Text cut off inside a character, as in ConvertUTF8.
-            if ((hasLEBOM ? convUTF16LEBOM.converted() : hasBEBOM ? convUTF16BEBOM.converted() : convUTF16LENoBOM.converted()) != len)
-                string.clear();
-        } catch (...) {
-            string.clear();
+            string.push_back(cp);
         }
         return string.size();
     }
@@ -97,24 +91,6 @@ class Unicode {
     /// @brief Sets the internal UTF-32 string to a single codepoint.
     void SetCodepoint(char32_t cp) {
         string.assign(1, cp);
-    }
-
-    /// @brief Converts the current UTF-32 string to UTF-8
-    [[nodiscard]] std::string ToUTF8() {
-        try {
-            return convUTF8.to_bytes(string);
-        } catch (...) {
-            return "";
-        }
-    }
-
-    /// @brief Converts the current UTF-32 string to UTF-16 (Little Endian, no BOM)
-    [[nodiscard]] std::string ToUTF16() {
-        try {
-            return convUTF16LENoBOM.to_bytes(string);
-        } catch (...) {
-            return "";
-        }
     }
 
     /// @brief Converts the current UTF-32 string to CP437

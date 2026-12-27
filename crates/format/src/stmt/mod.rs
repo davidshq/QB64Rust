@@ -76,7 +76,7 @@ impl Fmt<'_> {
         match (n.kind(), block) {
             (IfHeader, IfBranch) => pass.level += 1,
             (IfHeader, ElseIfBranch) => level.lhs -= 1,
-            (BlockEnd, IfBlock | WhileBlock) => pass.level -= 1,
+            (BlockEnd, IfBlock | WhileBlock | TryBlock) => pass.level -= 1,
             (BlockEnd, SelectBlock) => {
                 if pass.selects.pop() == Some(true) {
                     pass.level -= 1;

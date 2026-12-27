@@ -28,6 +28,4 @@
      in the unpacked folder, run `./qb64rust --version`. Report what macOS said. Then run the `xattr` line of
      `MANUAL.md` ("On macOS") on the folder, and `./qb64rust -x hello.bas` and `./hello` on a one-line program.
      Report whether both ran.
-- Compile QB64pe.
-- Compile QB64pe IDE.
 - Add fast compile and REPL, do 5, Route A in interpreter-and-fast-runs.md

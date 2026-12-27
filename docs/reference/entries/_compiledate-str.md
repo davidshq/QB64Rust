@@ -20,7 +20,7 @@ They are fixed when the program is built, so a program checks their form.
 
 They are the C++ compiler's `__DATE__` and `__TIME__` of the program's build: the date in the form `Mmm dd yyyy`,
 with the month's English abbreviation, and the time on a 24-hour clock.
-<!-- src: read: crates\codegen-cpp\src\lib.rs:272-279 -->
+<!-- src: read: crates\codegen-cpp\src\lib.rs:278-285 -->
 
 ## Errors
 

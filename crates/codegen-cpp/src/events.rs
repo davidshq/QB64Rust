@@ -74,6 +74,16 @@ impl Emitter<'_> {
                 )
                 .unwrap();
             }
+            // The SUB runs in the middle of a statement, whose `TRY` block is not for its errors (design D4 of
+            // `try-catch`).
+            Case::Call(call) if self.tries => {
+                let call = if traced {
+                    format!("uint32 qbr_ct_was=qbr_ct.site;qbr_ct.site=1;\n{call}\nqbr_ct.site=qbr_ct_was;")
+                } else {
+                    call
+                };
+                write!(code.cases, "case {id}:\n{{qbr_try_frame<0> qbr_try(0);\n{call}\n}}\nbreak;\n").unwrap();
+            }
             Case::Call(call) if traced => write!(
                 code.cases,
                 "case {id}:\n{{uint32 qbr_ct_was=qbr_ct.site;qbr_ct.site=1;\n{call}\nqbr_ct.site=qbr_ct_was;}}\nbreak;\n"

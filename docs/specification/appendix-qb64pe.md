@@ -29,7 +29,6 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 5 | A name that is not declared is an error | It is a new variable, or a new array of 0 to 10 | `decl.var.1` |
 | 11 | An argument is a copy | A variable of the parameter's type is passed itself, so the procedure changes it | `proc.copy.1` |
 | 12 | `DIM` with an upper bound one below the lower raises error 5, and the array has no elements | It raises error 5, and the array has those bounds | `array.make.10` |
-| 14 | After an error in the condition of an `IF`, `WHILE` or `DO`, `RESUME NEXT` goes on after the block | It goes on inside the block | `error.resume.5` |
 | 14 | `ERROR` above 255 raises error 5 | It raises that number, and 256 ends the program | `error.num.2` |
 
 ## Forms that `next` does not have
@@ -40,7 +39,7 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 3 | A `$IF` condition with parentheses or a name without a value: false | An error | `meta.cond.6`, `meta.cond.8` |
 | 5 | A declaration without a type, and `DEFINT` and the like, which set its type by the first letter | Errors | `decl.var.4`, `decl.def.1`, `proc.def.4` |
 | 10 | A label that nothing names | An error | `flow.jump.9` |
-| 10 | A `GOTO` or a `RESUME label` into a block, and an `ON ERROR GOTO` or a `RUN` to a label in one | An error | `flow.jump.4` |
+| 10 | A `GOTO` into a block, and a `RUN` to a label in one | An error | `flow.jump.4` |
 | 11 | `DECLARE SUB` and `DECLARE FUNCTION` | Errors. Nothing needs them | `proc.decl.1` |
 | 11 | A SUB and a FUNCTION of one name | An error | `proc.def.3` |
 | 11 | `END SUB` closing a FUNCTION, `END FUNCTION` closing a SUB | An error | `proc.def.9` |
@@ -49,7 +48,7 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 10 | `RUN` in a procedure | An error | `flow.end.3` |
 | 11 | `Greet "Ann"`, a call without parentheses | An error | `proc.call.1` |
 | 12 | A whole array as a value in an expression: its first element | An error | `array.whole.3` |
-| 14 | `RESUME` in a procedure | An error | `error.resume.4` |
+| 14 | `ON ERROR` and `RESUME` | Errors. A `TRY` block takes their place | `error.trap.7` |
 | 14 | `ON TIMER(1) GOSUB label` | An error. A SUB takes the label's place | `error.event.2` |
 
 The reference's chapter [Editions](../reference/chapters/editions.md) says how a project chooses its edition, and how it

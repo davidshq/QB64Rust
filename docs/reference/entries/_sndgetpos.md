@@ -18,6 +18,9 @@ A DOUBLE.
 A sound just opened is at 0. After `_SNDSETPOS h, .25` it is at .25, and after `_SNDSTOP` at 0 again.
 <!-- src: language/sound "Playing and its state"; tests\corpus\slice\s127_sound_handles; tests\reference\examples\_sndgetpos_1 -->
 
+The position has a DOUBLE's precision, also far into a long sound. QB64pe 4.7.0 gives a SINGLE's.
+<!-- src: language/sound "Opening a sound"; D-127 -->
+
 A negative position is ignored. A position past the end stops the sound and leaves its position as it was.
 <!-- src: tests\corpus\slice\s127_sound_handles -->
 

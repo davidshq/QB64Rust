@@ -19,7 +19,7 @@ last `_FULLSCREEN` is in effect, and 0 otherwise.
 <!-- src: language/builtin-statements "Supported built-in statements"; language/console-and-window "The window's display settings"; tests\sandbox\window_fullscreen -->
 
 `_FULLSCREEN` with no mode is `_FULLSCREEN _STRETCH`, and `OFF` is the same as `_OFF`.
-<!-- src: read: libqb\internal\c\libqb\src\window-gui.cpp:142-161 -->
+<!-- src: read: libqb\internal\c\libqb\src\window-gui.cpp:133-152 -->
 
 It changes the real display, so it runs with its effect read back only in the sandbox family, in the test VM.
 <!-- src: tests\sandbox\window_fullscreen; tests\corpus\screen\w01_window_builtins -->
@@ -35,6 +35,12 @@ canvas. Asked outside a key press or a click, the browser grants it at the next 
   - `_FULLSCREEN _SMOOTH`: "this `_FULLSCREEN` statement matches none of its forms".
   - `_FULLSCREEN _OFF _STRETCH`: "this `_FULLSCREEN` statement matches none of its forms".
   <!-- src: language/builtin-statements "Supported built-in statements"; verification\v28_x50_fullscreen_number; verification\v28_x52_fullscreen_two_modes; verification\v28_x51_fullscreen_smooth_first -->
+
+## Differences
+
+From QB64pe 4.7.0: with a screen larger than the display allows a window, its program stays in the window, though
+the function `_FULLSCREEN` gives the mode asked for (`DIVERGENCES-QB64PE.md` D-120).
+<!-- src: D-120; tests\sandbox\window_fullscreen_large -->
 
 ## Availability
 

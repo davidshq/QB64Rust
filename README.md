@@ -25,7 +25,7 @@ debugger.
 - **Language extensions** that QB64pe does not have, each turned on by name or by the edition `next`: `ENUM`,
   modules (`MODULES`), lists and maps (`COLLECTIONS`), SUB calls with parentheses (`CALLPARENS`), a variable
   declared with its value (`DIMINIT`), `+=` (`OPASSIGN`), interpolated strings (`INTERPOLATION`), `RETURN` with
-  values (`RETURNVALUE`), and copied arguments with `BYREF` (`PARAMS`)
+  values (`RETURNVALUE`), copied arguments with `BYREF` (`PARAMS`), and `TRY … CATCH` for run-time errors (`TRYCATCH`)
   ([extensions](docs/reference/chapters/extensions.md), [editions](docs/reference/chapters/editions.md)).
 - **Unicode strings**: UTF-8 source files and strings, turned on by a program or by the edition `next`
   ([MANUAL.md](docs/MANUAL.md#unicode-strings)).

@@ -1,0 +1,63 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+Settings: window
+Stmt line 5
+  AssignAll
+    for1.value(temp):I32 = Const 1:I32
+    for1.limit(temp):I32 = Const 3:I32
+    for1.step(temp):I32 = Const 1:I32
+    for1.negative(temp):I32 = Lt:I32(Var for1.step(temp):I32, Const 0:I32)
+  Jump @1
+Label @0 line 5
+Stmt line 6
+  TryStart
+Stmt line 6 catch @4
+  TryState 0 protected
+Stmt line 7 may_raise catch @4
+  Branch Zero -> @5 Skip: Eq:I32(CallBuiltin ASC:I32 [Some(Var A:Str), None], (Var I:I16 -> Convert I32 Widen))
+Stmt line 7 keeps catch @4
+  TryEnd
+  TryState 0
+  Jump @2
+Label @5 line 7
+Stmt line 8 may_raise keeps catch @4
+  Builtin OPEN form 1 [Value(Var A:Str), Word 2, Absent, Absent, Word 0, Value(Const 1:I32), Absent, Absent]
+Stmt line 9 catch @4
+  TryEnd
+  TryState 0
+  Jump @3
+Label @4 line 9
+Stmt line 9
+  Catch 1
+Stmt line 10
+  TryStart
+Stmt line 10 catch @7
+  TryState 1 protected
+Stmt line 11 may_raise keeps catch @7
+  Builtin KILL [Value(Var A:Str)]
+Stmt line 12 catch @7
+  TryEnd
+  TryState 1
+  Jump @6
+Label @7 line 12
+Stmt line 12
+  Catch 2
+Stmt line 13 may_raise keeps
+  Print console newline
+    Num CallBuiltin ERR:I32 []
+Stmt line 14
+  TryState 1
+Label @6 line 14
+Stmt line 15
+  TryState 0
+Label @3 line 15
+Stmt line 16
+  Assign for1.value(temp):I32 = Add:I32(Var for1.step(temp):I32, (Var I:I16 -> Convert I32 Widen)) wrap
+Label @1 line 16
+Stmt line 16
+  Assign I:I16 = (Var for1.value(temp):I32 -> Convert I16 Truncate)
+  Branch NonZero -> @2 Skip: Or:I32(And:I32(Var for1.negative(temp):I32, Lt:I32(Var for1.value(temp):I32, Var for1.limit(temp):I32)), And:I32(Not:I32(Var for1.negative(temp):I32), Gt:I32(Var for1.value(temp):I32, Var for1.limit(temp):I32)))
+  Jump @0
+Label @2 line 16

@@ -1,0 +1,16 @@
+ 100 The save file is from a newer version / Unprintable error
+ 60 Unprintable error
+ 100 Unprintable error
+ 0 No error
+ 53 File not found
+ 100  1024 
+ 53 File not found
+ 101 Level seven is missing (passed on)
+ 102 []
+handler 103 To the handler
+handler 5 Error 5 with a message of its own
+handler 9 Subscript out of range
+
+Runtime error: Line: 50 (in main module)
+No level file
+exit=1

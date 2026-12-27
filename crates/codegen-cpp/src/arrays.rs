@@ -538,7 +538,8 @@ impl Emitter<'_> {
         let t = self.p.array_ty(to);
         let dims = self.copy_dims(to).or_else(|| self.copy_dims(from)).unwrap_or(1);
         let (dst, src) = (self.whole_desc(to), self.whole_desc(from));
-        if self.owns_desc(t) && matches!((to, from), (ArrayRef::Var(_), ArrayRef::Var(_))) {
+        // A statement that stores nothing after an error takes the way below, which copies nothing after error 9.
+        if !self.keeps && self.owns_desc(t) && matches!((to, from), (ArrayRef::Var(_), ArrayRef::Var(_))) {
             // This copy is made also after the error 9 of other bounds, so its records take no test for one.
             let records = self.trace_copied(to, from, false);
             self.copy_owner_array(t, dims, (&dst, &src), records, out);

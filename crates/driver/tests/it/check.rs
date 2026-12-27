@@ -88,10 +88,13 @@ fn cli(path: &Path, root: &Path) -> (Vec<Shown>, usize, usize) {
             let mark = if d.unsupported { "not supported yet: " } else { "" };
             assert!(rendered.contains(&format!("{mark}{}", d.message)), "{rendered}");
             let message = match d.old_wording() {
+                // The editor's hint in place of the warning at `$DEBUG` (spec, "The hint at $DEBUG").
+                _ if d.is_debug_warning() => qb64rust_lsp::analysis::DEBUG_HINT.to_string(),
                 Some(old) => format!("{mark}{}\nQB64pe: {old}", d.message),
                 None => format!("{mark}{}", d.message),
             };
             let severity = match d.severity {
+                _ if d.is_debug_warning() => 3,
                 Severity::Error => 1,
                 Severity::Warning => 2,
             };
@@ -105,7 +108,7 @@ fn cli(path: &Path, root: &Path) -> (Vec<Shown>, usize, usize) {
         .diagnostics
         .list()
         .iter()
-        .filter(|d| d.severity == Severity::Warning)
+        .filter(|d| d.severity == Severity::Warning && !d.is_debug_warning())
         .count();
     (shown, fe.diagnostics.error_count(), warnings)
 }
@@ -183,14 +186,26 @@ fn several_errors_in_one_run() {
 #[test]
 fn warning() {
     let dir = tempfile::tempdir().unwrap();
-    let path = program(dir.path(), "p.bas", "$DEBUG\r\nPRINT 1\r\n");
+    let path = program(dir.path(), "p.bas", "CONST a = 1\r\nCONST a = 1\r\nPRINT a\r\n");
     let checked = same_as_cli(&path, dir.path());
     assert_eq!(checked.answer["warnings"], 1);
     assert!(
-        checked.published.iter().any(|d| d.1 == 0 && d.4 == 2),
+        checked.published.iter().any(|d| d.1 == 1 && d.4 == 2),
         "{:?}",
         checked.published
     );
+}
+
+/// Spec scenario "The hint at $DEBUG": information that names F5, not counted as a warning.
+#[test]
+fn debug_hint() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = program(dir.path(), "p.bas", "$DEBUG\r\nPRINT 1\r\n");
+    let checked = same_as_cli(&path, dir.path());
+    assert_eq!(checked.answer, json!({ "errors": 0, "warnings": 0 }));
+    let d = &checked.published[0];
+    assert_eq!((d.1, d.4), (0, 3), "{d:?}");
+    assert!(d.3.contains("press F5"), "{}", d.3);
 }
 
 /// Spec scenario "Lint code": a label nothing names gives a warning with the code `unused-label` on its line.

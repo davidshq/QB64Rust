@@ -1199,8 +1199,13 @@ fn untraced_what(p: &Program, op: &Op) -> String {
         | Op::LastHandler
         | Op::PaletteUsing { .. }
         | Op::Raise(_)
+        | Op::RaiseText(..)
         | Op::Log { .. }
         | Op::Resume(_)
+        | Op::TryStart
+        | Op::TryState { .. }
+        | Op::TryEnd
+        | Op::Catch { .. }
         | Op::Jump(_)
         | Op::Branch { .. }
         | Op::AssignAll(_)

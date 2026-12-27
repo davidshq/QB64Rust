@@ -2206,14 +2206,19 @@ def github_line(root: Path, head: str | None = None) -> str | None:
 def status(root: Path) -> int:
     """Prints each step's last run, whether it still stands, and the run going on now."""
     # Each step judged in the place its last run was in.
-    plans = {HOST: make_plan(root, FULL), VM: make_plan(root, FULL, where=VM)}
+    # Planned by name: the full layer's steps, and those of no layer, which no layer's plan holds.
+    names = [s.name for s in STEPS if s.layer != MERGE]
+    stands = {
+        place: {s.name for s, _ in make_plan(root, FULL, names=names, where=place).standing}
+        for place in (HOST, VM)
+    }
     for step in STEPS:
         r = read_record(root, step.name)
         if r is None:
             print(f"  never run {step.name}")
             continue
         where = r.get("where", HOST)
-        standing = any(s.name == step.name for s, _ in plans.get(where, plans[HOST]).standing)
+        standing = step.name in stands.get(where, stands[HOST])
         state_word = (
             "standing" if standing else ("FAILED" if r.get("result") != "pass" else "to run")
         )

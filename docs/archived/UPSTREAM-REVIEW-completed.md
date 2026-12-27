@@ -4,6 +4,37 @@ The finished reviews of `docs\UPSTREAM-REVIEW.md`, newest first, moved here unch
 it is read and each commit has its result. The wanted commits not yet taken are listed in
 `docs\UPSTREAM-REVIEW.md`.
 
+## Wanted commits taken or turned down
+
+The reviews below call these commits "Wanted", their result on the day of the review. What came of them,
+newest first:
+
+| Commit | What it does | What came of it |
+|---|---|---|
+| `4fdccfd22`, `4f5f0d5ee` | Sound files of 2 GB or more, and `_SNDLEN` and `_SNDGETPOS` as `DOUBLE` (pull request 847) | Taken 2026-12-24: D-127 |
+| `40b19023e` | miniaudio 0.11.26 (pull request 833) | Taken 2026-12-24: D-129 |
+| `50c371e13`, the rest of its audio part | Locks in the audio engine, libxmp-lite and QOA updated (pull request 800) | Taken 2026-12-24: D-062, D-084 |
+| `50c371e13`, its `_FULLSCREEN` part | `_FULLSCREEN` with a screen larger than the display (pull request 800) | Taken 2026-12-23: D-120 |
+| `036058ee2` | `PRINT 15 NOT 7` prints two items (pull request 854) | Taken 2026-12-23: D-119 |
+| `0d1573c81` | At least 8 MB of stack for a thread on Linux and macOS (pull request 828) | Taken 2026-12-23: D-118 |
+| `17354cdab` | `_SNDNEW` gives 0 for a negative frame count (pull request 833) | Taken 2026-12-23: D-117 |
+| `3949bdf5b` | `_MOUSESHOW`: the diagonal cursors, no style and an unknown style (pull request 844) | Taken 2026-12-23: D-116 |
+| `31e2965c4` | Ctrl+Pause in a window is Ctrl+Break (pull request 836) | Taken 2026-12-23: D-115 |
+| `5fb61c387` | curl 8.24.0 (pull request 833) | Taken 2026-12-23, from curl's own release (`DECISIONS.md`) |
+| `ea8152d3a` | Masked 16-bit images in ICO and CUR files (pull request 835) | Taken 2026-12-19: D-108 |
+| `6e5b92657` | Backgrounds 8 to 15 in `SCREEN 0` with `_BLINK OFF` (pull request 806) | Taken 2026-12-08: D-093 |
+| `55a71ac61` | `_TITLE$` copies the title | Taken 2026-11-29: D-080 |
+| `108086a78` | `_DROPPEDFILE$` copies the name (pull request 786) | Taken 2026-11-29: D-081 |
+| `9fdb51be7` | `_ICON` waits until the window's thread has set the icon | Taken 2026-11-29: D-082 |
+| `c0dfe26ef` | `TIMER(accuracy)` finer than 1 ms (pull request 798) | Taken 2026-11-29: D-083 |
+| `996668229` | `_SNDCLOSE` frees the `_MEMSOUND` lock on the program's thread (pull request 812) | Taken 2026-11-29: D-084 |
+| `50c371e13`, one line of its audio part | The audio thread takes the raw stream's lock (pull request 800) | Taken 2026-11-08: D-062 |
+
+## 2026-12-26: no new commits after `a5007adca`
+
+Pulled for the merge of branch `fixing-things`. QB64pe's `main` still ends at `a5007adca`. Its new branch
+`fix/LinuxReadOnlyFile` is not merged there and was not read.
+
 ## 2026-12-23: `a33d8e464` to `a5007adca` (3 commits)
 
 Read for the merge of branch `merge-github-fixes`, from `..\QB64pe-latest` pulled that day.

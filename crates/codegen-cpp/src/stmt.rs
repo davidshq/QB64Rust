@@ -35,6 +35,9 @@ impl Emitter<'_> {
                 self.evnt_args(file, line, include_line)
             ));
             out.push(format!("exit_code={};", self.value(code)));
+            if code.may_raise() && !self.try_test.is_empty() {
+                out.push(self.try_test.clone());
+            }
         }
     }
 
@@ -53,6 +56,25 @@ impl Emitter<'_> {
 
     /// [`Self::op`] with the holds of its group.
     fn op_held(&mut self, op: &Op, raised: bool, out: &mut Vec<String>) {
+        if self.abandons()
+            && (raised || op.may_raise())
+            && let Some(parts) = crate::order::acting_parts(self.order_ctx(), op)
+        {
+            let holds = self.hold_parts(&parts, true);
+            // A part without an error to raise leaves nothing to test for.
+            if raised || !holds.is_empty() {
+                out.extend(holds.into_iter().map(|h| format!("{h};")));
+                out.push("if (!is_error_pending()){".into());
+                self.op_of(op, raised, out);
+                self.release_holds(&parts);
+                // The temporary strings of the parts go whether the call was made or not.
+                let cleanup = out.pop_if(|l| l == "qbs_cleanup(qbs_tmp_base,0);");
+                out.push("}".into());
+                out.extend(cleanup);
+                return;
+            }
+            self.release_holds(&parts);
+        }
         match crate::order::op_group(self.order_ctx(), op) {
             crate::order::OpGroup::Call(parts) => {
                 let holds = self.hold(&parts);
@@ -123,14 +145,17 @@ impl Emitter<'_> {
                 out.push("qbs_cleanup(qbs_tmp_base, 0);".into());
             }
             Op::Raise(v) => {
-                let n = self.value(v);
-                match self.quickbasic_call("error") {
-                    "error" => out.push(format!("error({n});")),
-                    checker => out.push(format!("error({checker}({n}));")),
-                }
+                let n = self.error_number(v);
+                out.push(format!("error({n});"));
                 if v.uses_strings(self.p) {
                     out.push("qbs_cleanup(qbs_tmp_base,0);".into());
                 }
+            }
+            // libqb keeps the message (`qb64rust-error-message.cpp`), unless a part raised an error.
+            Op::RaiseText(v, message) => {
+                let (n, text) = (self.error_number(v), self.value(message));
+                out.push(format!("{{int32 raised={n};qb64rust_error(raised,{text});}}"));
+                out.push("qbs_cleanup(qbs_tmp_base,0);".into());
             }
             // As the old compiler writes it (`emit\logging.bas`): libqb's macro with the file, the procedure's C name
             // (or "Main QB64 Code") and the line in that file, the two names escaped as its `escapeString$` does.
@@ -229,8 +254,16 @@ impl Emitter<'_> {
                 };
                 out.push(format!("if (!error_handling){{error(20);}}else{{{then}}}"));
             }
-            Op::Assign { place, value } => self.assign(place, value, out),
-            Op::CopyWhole { from, to } => self.copy_whole(from, to, out),
+            Op::Assign { place, value } => {
+                self.guard = self.keeps && (raised || op.may_raise());
+                self.assign(place, value, out);
+                self.guard = false;
+            }
+            Op::CopyWhole { from, to } => {
+                self.guard = self.keeps && (raised || op.may_raise());
+                self.copy_whole(from, to, out);
+                self.guard = false;
+            }
             Op::Allocate { array, bounds, mode } => self.allocate(array, bounds, *mode, out),
             Op::Clear {
                 array: ArrayRef::Var(array),
@@ -252,6 +285,18 @@ impl Emitter<'_> {
                     self.assign(&Place::Var(*place), value, out);
                 }
             }
+            // As at a checked label: `RESUME` goes on with the block too.
+            Op::TryStart => {
+                let (file, line, include_line) = self.stmt_at;
+                out.push(format!(
+                    "if(qbevent&&is_error_pending()){{{}evnt({});r=0;}}",
+                    self.try_test,
+                    self.evnt_args(file, line, include_line)
+                ));
+            }
+            Op::TryState { level, protected } => out.push(format!("qbr_try.state({level},{});", u8::from(*protected))),
+            Op::TryEnd => out.push(self.try_test.clone()),
+            Op::Catch { level, protected } => out.push(format!("qbr_try.take({level},{});", u8::from(*protected))),
             Op::Jump(l) => out.push(format!("{unless_error}goto {};", self.local_label(*l))),
             Op::Branch {
                 cond,
@@ -275,10 +320,18 @@ impl Emitter<'_> {
                     When::NonZero => format!("({c})"),
                 };
                 // The condition is evaluated first, so a raising condition never jumps.
+                // One that goes by the placeholder value would leave the statement before its test for a `TRY` block
+                // (design D7 of `try-catch`), so it stands here too.
+                let tried = !self.try_test.is_empty() && (raised || cond.may_raise());
                 let test = match on_error {
                     OnError::Skip => format!("({test})&&(!is_error_pending())"),
+                    OnError::UseValue if tried => {
+                        out.push(format!("{{bool qbr_go={test};{}", self.try_test));
+                        "qbr_go".to_string()
+                    }
                     OnError::UseValue => test,
                 };
+                let end = if test == "qbr_go" { "}" } else { "" };
                 // A value-trace build reads the variables the condition's calls were given by reference before the
                 // jump, which would skip the lines after the operation (design D1 of `value-trace`).
                 let after = self
@@ -287,11 +340,11 @@ impl Emitter<'_> {
                     .map(|t| std::mem::take(&mut t.after))
                     .unwrap_or_default();
                 if after.is_empty() {
-                    out.push(format!("if ({test}) goto {};", self.local_label(*to)));
+                    out.push(format!("if ({test}) goto {};{end}", self.local_label(*to)));
                 } else {
                     out.push(format!("{{bool qbr_trc_taken={test};"));
                     out.extend(after);
-                    out.push(format!("if (qbr_trc_taken) goto {};}}", self.local_label(*to)));
+                    out.push(format!("if (qbr_trc_taken) goto {};}}{end}", self.local_label(*to)));
                 }
             }
             Op::Gosub(l) => {
@@ -475,6 +528,7 @@ impl Emitter<'_> {
             return self.coll_assign(place, value, out);
         }
         let cleanup = value.uses_strings(self.p) || place.uses_strings(self.p);
+        self.last &= !cleanup;
         if place.in_record() && !place.has_item() && !place.has_element() {
             let quiet = !self.order_ctx().expr(value).state;
             self.store_field(place, quiet, &mut |e| e.value(value), out);
@@ -494,6 +548,18 @@ impl Emitter<'_> {
         let to = self.bytes_of(place);
         let size = self.ty_size(value.ty);
         let free = self.free_value(value.ty, "qbr_to");
+        if self.guard {
+            // The place is not looked for after an error of the call; what is not stored is freed.
+            let unused = self.free_value(value.ty, "(char*)qbr_from");
+            out.push(format!(
+                "{{void *qbr_from=(void*)({v});char *qbr_to=is_error_pending()?NULL:(char*)({to});\n\
+                 if (!is_error_pending()){{\n{free}memcpy(qbr_to,qbr_from,{size});\n}}else{{\n{unused}}}\nfree(qbr_from);}}"
+            ));
+            if value.uses_strings(self.p) || place.uses_strings(self.p) {
+                out.push("qbs_cleanup(qbs_tmp_base,0);".into());
+            }
+            return;
+        }
         out.push(format!(
             "{{void *qbr_from=(void*)({v});char *qbr_to=(char*)({to});\n{free}memcpy(qbr_to,qbr_from,{size});free(qbr_from);}}"
         ));
@@ -524,10 +590,15 @@ impl Emitter<'_> {
             self.func_decls.push(format!("mem_block {t};\n"));
             format!("&({t}={v})")
         };
-        out.push(format!(
-            "memcpy({to},(((char*){from})+(0)),{});",
-            self.ty_size(value.ty)
-        ));
+        let size = self.ty_size(value.ty);
+        out.push(if self.guard {
+            format!(
+                "{{char *kept_from=((char*){from})+(0);char *kept_to=(char*){to};\
+                 if (!is_error_pending()) memcpy(kept_to,kept_from,{size});}}"
+            )
+        } else {
+            format!("memcpy({to},(((char*){from})+(0)),{size});")
+        });
         if value.uses_strings(self.p) || place.uses_strings(self.p) {
             out.push("qbs_cleanup(qbs_tmp_base,0);".into());
         }
@@ -543,7 +614,10 @@ impl Emitter<'_> {
         // first, from keys held once, and nothing is stored when either raised an error (spec `language/collections`,
         // "A map's values by key"). The copy then finds the target before the value, as below, so the value is not
         // read through an address that adding the key moved.
-        if let Some((base, _)) = crate::place::map_item(self.p, to) {
+        //
+        // The same for any target in a statement that stores nothing after an error ([`Emitter::guard`]).
+        let item = crate::place::map_item(self.p, to);
+        if item.is_some() || self.guard {
             out.push("{".into());
             let mut own = Vec::new();
             for e in to.indexes().into_iter().chain(from.indexes()) {
@@ -556,7 +630,11 @@ impl Emitter<'_> {
                 self.hold_expr_as(e, t);
                 own.push(e);
             }
-            let (way, value) = (self.coll_ptr(base), self.bytes_of(from));
+            let way = match item {
+                Some((base, _)) => self.coll_ptr(base),
+                None => self.bytes_of(to),
+            };
+            let value = self.bytes_of(from);
             out.push(format!("(void)({way});"));
             out.push(format!("if (!is_error_pending()) (void)({value});"));
             out.push("if (!is_error_pending()){".into());
@@ -700,7 +778,25 @@ impl Emitter<'_> {
         }
         match place {
             Place::Var(id) => {
+                let guard = self.guard;
                 let v = value(self);
+                // The value first, then the store unless an error is pending, its trace record included.
+                let v = if guard {
+                    // A number that ends its statement: with no event the store and the way out take one test.
+                    let ty = self.p.var(*id).ty;
+                    let plain = !string && !crate::refs::is_ref(ty) && !matches!(ty, Ty::Bit { .. });
+                    if plain && self.last && !self.ref_temps && self.ref_colls.is_empty() {
+                        let store = put(ty, &self.scalar(*id), "kept");
+                        out.push(format!(
+                            "{{auto kept={v};if (!qbevent){{{store}break;}}if (!is_error_pending()){{{store}}}}}"
+                        ));
+                        return;
+                    }
+                    out.push(format!("{{auto kept={v};if ({NO_ERROR}){{"));
+                    "kept".to_string()
+                } else {
+                    v
+                };
                 if string {
                     out.push(format!("qbs_set({},{v});", self.name(*id)));
                 } else if let Ty::Bit { width, signed } = self.p.var(*id).ty {
@@ -711,6 +807,9 @@ impl Emitter<'_> {
                 // A value-trace build records the value the variable holds now (design D1 of `value-trace`).
                 let stored = self.scalar(*id);
                 out.extend(self.trace_store(place, Read::Value(&stored)));
+                if guard {
+                    out.push("}}".into());
+                }
             }
             // The index first; with an error pending after it, neither the value nor the store.
             Place::Element {
@@ -720,7 +819,14 @@ impl Emitter<'_> {
                 let flat = self.flat_index(*array, index);
                 out.push(format!("tmp_long={flat};"));
                 let element = self.element_at(*array, "tmp_long");
+                let guard = self.guard;
                 let v = value(self);
+                let v = if guard {
+                    out.push(format!("if (!is_error_pending()){{auto kept={v};"));
+                    "kept".to_string()
+                } else {
+                    v
+                };
                 let store = if let Ty::Bit { width, .. } = self.p.var(*array).ty {
                     // A packed element: `setbits` keeps the low bits of the value, as a `_BIT` variable does.
                     let name = self.name(*array);
@@ -738,6 +844,9 @@ impl Emitter<'_> {
                     Some(record) => out.push(format!("if (!is_error_pending()) {{{store}{record}}}")),
                     None => out.push(format!("if (!is_error_pending()) {store}")),
                 }
+                if guard {
+                    out.push("}".into());
+                }
             }
             Place::Element {
                 array: ArrayRef::Member { .. },
@@ -745,13 +854,23 @@ impl Emitter<'_> {
             } => self.store_through_member(place, value, out),
             Place::Member { .. } if place.has_element() => self.store_through_member(place, value, out),
             Place::Member { .. } => {
+                let guard = self.guard;
                 let v = value(self);
+                let v = if guard {
+                    out.push(format!("{{auto kept={v};if ({NO_ERROR}){{"));
+                    "kept".to_string()
+                } else {
+                    v
+                };
                 let member = self.load_place(place);
                 out.push(put(self.p.place_ty(place), &member, &v));
                 // No index is on the way: the address evaluates nothing.
                 if self.trace.is_some() {
                     let at = self.bytes_of(place);
                     out.extend(self.trace_store(place, Read::Addr(&at)));
+                }
+                if guard {
+                    out.push("}}".into());
                 }
             }
             Place::Item { .. } => unreachable!("routed to `store_item` above"),
@@ -845,7 +964,11 @@ impl Emitter<'_> {
         out.push("int64 mbr_k;".into());
         out.push("ptrszint mbr_off=0;".into());
         let root = self.member_path(place, out);
-        out.push("int32 mbr_ok=!mbr_bad&&(mbr_pending||!is_error_pending());".into());
+        out.push(if self.guard {
+            "int32 mbr_ok=!mbr_bad&&!is_error_pending();".into()
+        } else {
+            "int32 mbr_ok=!mbr_bad&&(mbr_pending||!is_error_pending());".to_string()
+        });
         // An index that raised with nothing pending: the old compiler stores into element 0 (D-004); one outside its
         // bounds is traced where it is checked.
         out.push("if (!mbr_bad&&!mbr_ok) qbr_diverged_on(4);".into());
@@ -861,6 +984,9 @@ impl Emitter<'_> {
             // what is stored (measured, `v24_x316`).
             let v = value(self);
             out.push(format!("qbs *mbr_value={v};"));
+            if self.guard {
+                out.push("mbr_ok=mbr_ok&&!is_error_pending();".into());
+            }
         }
         // A value-trace build records the place under `mbr_ok`, through the address computed here.
         match self.trace_store(place, Read::Addr(&format!("({at})"))) {
@@ -970,6 +1096,11 @@ impl Emitter<'_> {
         }
     }
 }
+
+/// The test that no error is pending, for a store that nearly always happens: `error()` sets `qbevent` too, a plain
+/// variable that the statement's end tests anyway, while `new_error` is atomic and read anew each time (design D6 of
+/// `try-catch`, measured).
+pub(crate) const NO_ERROR: &str = "!qbevent||!is_error_pending()";
 
 /// Whether the variable of a statement of memory blocks makes string temporaries: an index that involves strings,
 /// or a fixed-length string element (a temporary fixed `qbs` over its bytes).

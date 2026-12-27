@@ -1385,7 +1385,7 @@ def errors_md() -> str:
         f'`{ERROR_TEXTS.as_posix()}`. Any other number prints "Unprintable error". `ERROR 0` and a negative',
         "number raise error 5 (`verification\\v82_s3_error_numbers`).",
         "",
-        "`ON ERROR` traps every error but these, which end the program: "
+        "`ON ERROR` and a `TRY` block take every error but these, which end the program: "
         + FATAL_ERRORS
         + ", such as",
         '"Out of stack space" ([Memory blocks](chapters/mem-blocks.md),',
@@ -1957,6 +1957,21 @@ def rust_str(text: str) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def origins_of(words: dict[str, Word]) -> dict[str, str]:
+    """Where each word comes from, as the names of `Origin` in `hover.rs`: `[origin]` of words.toml lists the words
+    of QuickBASIC 4.5 and this project's own; every other word is QB64's."""
+    listed = load_words_toml()["origin"]
+    quickbasic, own = (set(listed[key]) for key in ("quickbasic", "qb64rust"))
+    unknown = sorted((quickbasic | own) - set(words)) + sorted(quickbasic & own)
+    if unknown:
+        raise SystemExit(
+            f"[origin] in {rel(WORDS_TOML)}: no word, or listed twice: {', '.join(unknown)}"
+        )
+    return {
+        w: "QuickBasic" if w in quickbasic else "Qb64rust" if w in own else "Qb64pe" for w in words
+    }
+
+
 def help_table_rs(words: dict[str, Word]) -> str:
     """`crates\\lsp\\src\\help_table.rs`: each entry page with its first sentence, and each word that has a page,
     for the hover."""
@@ -1968,6 +1983,8 @@ def help_table_rs(words: dict[str, Word]) -> str:
         "//! Written by `tools\\reference\\reference.py render` from the pages of `docs\\reference\\entries`; do not",
         "//! edit. `reference.py --check` fails when it is stale.",
         "",
+        "use crate::hover::Origin::{self, *};",
+        "",
         "/// Each page of the language reference: its name (the file name without `.md`) and the first sentence of its",
         "/// summary, as Markdown. In order of name.",
         f"pub(crate) static PAGES: [(&str, &str); {len(pages)}] = [",
@@ -1976,14 +1993,17 @@ def help_table_rs(words: dict[str, Word]) -> str:
     out += [
         "];",
         "",
-        "/// Each word that has a page: the word in capitals, the index of its page in [`PAGES`], and whether the",
-        "/// page's first sentence is about the word (`_MAX` on the page of `_MIN`) and not only beside it (`TO` on the",
-        "/// page of `FOR`). In order of word, for [`slice::binary_search_by`].",
-        f"pub(crate) static WORDS: [(&str, u16, bool); {len(rows)}] = [",
+        "/// Each word that has a page: the word in capitals, the index of its page in [`PAGES`], whether the page's",
+        "/// first sentence is about the word (`_MAX` on the page of `_MIN`) and not only beside it (`TO` on the page of",
+        "/// `FOR`), and where the word comes from. In order of word, for [`slice::binary_search_by`].",
+        f"pub(crate) static WORDS: [(&str, u16, bool, Origin); {len(rows)}] = [",
     ]
+    origins = origins_of(words)
     for word, page in rows:
         about = page == page_name(word) or names_word(sentences[page], word)
-        out.append(f"    ({rust_str(word)}, {number[page]}, {'true' if about else 'false'}),")
+        out.append(
+            f"    ({rust_str(word)}, {number[page]}, {'true' if about else 'false'}, {origins[word]}),"
+        )
     out += ["];", ""]
     return "\n".join(out)
 

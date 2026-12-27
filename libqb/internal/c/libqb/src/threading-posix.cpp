@@ -91,7 +91,26 @@ void libqb_thread_start(struct libqb_thread *t, void (*start_func)(void *), void
     arg->wrapper = start_func;
     arg->arg = start_func_arg;
 
-    pthread_create(&t->thread, NULL, thread_wrapper, (void *)arg);
+    // QB64Rust: at least 8 MB of stack (DIVERGENCES-QB64PE.md D-118; QB64pe's fix 0d1573c81). The BASIC program runs on
+    // a thread started here, and macOS gives such a thread 512 KB, of which libqb_check_stack() keeps 256 KB in reserve.
+    // A larger default is kept. The wasm target keeps its own: there a stack is memory taken at once.
+    static constexpr size_t min_stack_size = 8u * 1024u * 1024u;
+    pthread_attr_t attributes;
+    pthread_attr_t *used = NULL;
+
+#ifndef QB64_EMSCRIPTEN
+    if (pthread_attr_init(&attributes) == 0) {
+        size_t stack_size = 0;
+        if (pthread_attr_getstacksize(&attributes, &stack_size) == 0 && stack_size < min_stack_size)
+            pthread_attr_setstacksize(&attributes, min_stack_size);
+        used = &attributes;
+    }
+#endif
+
+    pthread_create(&t->thread, used, thread_wrapper, (void *)arg);
+
+    if (used)
+        pthread_attr_destroy(used);
 }
 
 void libqb_thread_join(struct libqb_thread *t) {

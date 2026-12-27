@@ -646,6 +646,8 @@ impl Checker<'_> {
                     line: track.line,
                     include_line: track.include_line,
                     checked,
+                    keeps: false,
+                    skip: 0,
                     kind,
                 };
                 let bound = |upper: bool, k: usize| Expr {
@@ -972,6 +974,14 @@ impl Checker<'_> {
             _ if (name == "REF" || name == "_REF") && suffix.is_none() && stmt.call_keyword().is_none() => {
                 Err(self.ref_word_off(name_tok, &name))
             }
+            // `TRY` alone on a line in a file where it is no word (spec `language/try-blocks`, "The words where
+            // TRYCATCH is off").
+            _ if suffix.is_none()
+                && stmt.call_keyword().is_none()
+                && ["TRY", "CATCH"].contains(&name.strip_prefix('_').unwrap_or(&name)) =>
+            {
+                Err(self.try_word_off(name_tok, &name))
+            }
             // An OpenGL routine in a program without `SUB _GL`, or a `_GL…` name that is none (design D3 of
             // `m4-sub-gl`): the old compiler's "Syntax error".
             _ if self.is_gl_like(&name) => {
@@ -1122,21 +1132,16 @@ impl Checker<'_> {
         let Some(root) = arg.root() else {
             return;
         };
-        let plain = matches!(arg, Arg::Ref(place @ Place::Var(_)) if !matches!(self.prog.place_ty(place), Ty::User(_)));
-        self.call_args.push(CallArg {
-            param,
-            root,
-            plain,
-            span,
-        });
+        self.call_args.push(CallArg { param, root, span });
     }
 
     /// After every body is checked, the arguments of the parameters in conventional memory (those a `VARPTR`,
     /// `VARSEG`, `SADD` or `VARPTR$` names) are put there, to a fixed point: a variable, element or member passed
-    /// moves its variable, an array passed moves the array, and a `TYPE` or array parameter so moved carries the
-    /// need to its own callers (design D2 of `qbasic-testcases`; measured, `verification\v61_p1`–`p6`). A plain
-    /// scalar variable passed there, a parameter among them, is the old compiler's internal error (`v61_px1`–`px8`):
-    /// an error here. A value gets a slot of its call site when the emitter writes it ([`Arg::Temp`]).
+    /// moves its variable, an array passed moves the array, and a parameter so moved carries the need to its own
+    /// callers (design D2 of `qbasic-testcases`; measured, `verification\v61_p1`–`p6`). A plain scalar variable
+    /// passed there, a parameter among them, is the old compiler's internal error (`v61_px1`–`px8`); here it moves
+    /// too (`DIVERGENCES-QB64PE.md` D-124). A value gets a slot of its call site when the emitter writes it
+    /// ([`Arg::Temp`]).
     pub(super) fn conventional_args(&mut self) {
         let calls = std::mem::take(&mut self.call_args);
         let mut reported = vec![false; calls.len()];
@@ -1147,17 +1152,12 @@ impl Checker<'_> {
                     continue;
                 }
                 let ty = self.prog.var(c.root).ty;
-                if !c.plain && self.prog.var(c.root).conventional {
+                if self.prog.var(c.root).conventional {
                     continue;
                 }
                 // Each call is a statement of its own here: one error each.
                 self.stmt.stmt_error = false;
-                if c.plain {
-                    reported[i] = true;
-                    let msg = "a variable cannot be passed to a parameter whose address is taken (`VARPTR`, `VARSEG`, \
-                               `SADD`): pass a value, such as `(x)`";
-                    let _ = self.error(c.span, msg);
-                } else if crate::owns_desc(&self.prog.types, ty) || self.prog.is_mem(ty) {
+                if crate::owns_desc(&self.prog.types, ty) || self.prog.is_mem(ty) {
                     reported[i] = true;
                     let msg = "a `TYPE` with a dynamic member array or a `_MEM`, passed to a parameter in conventional \
                                memory";

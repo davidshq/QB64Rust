@@ -17,7 +17,11 @@ pub enum Kind {
     },
     String,
     Fixed(u64),
-    Bit,
+    /// `_BIT * width`: a scalar in a whole integer, an array's elements packed.
+    Bit {
+        width: u32,
+        signed: bool,
+    },
     Mem,
     /// A `LIST OF …` or `MAP OF … TO …`: shown by its count, with no children.
     Collection,
@@ -48,7 +52,15 @@ impl Kind {
             "_FLOAT" => Kind::Float,
             "STRING" => Kind::String,
             "_MEM" => Kind::Mem,
-            r if r == "_BIT" || r.starts_with("_BIT ") || r.starts_with("_BIT*") => Kind::Bit,
+            r if r == "_BIT" || r.starts_with("_BIT ") || r.starts_with("_BIT*") => Kind::Bit {
+                width: r[4..]
+                    .trim_start()
+                    .strip_prefix('*')
+                    .and_then(|n| n.trim().parse().ok())
+                    .unwrap_or(1)
+                    .clamp(1, 64),
+                signed: !unsigned,
+            },
             r if r.starts_with("LIST OF ") || r.starts_with("MAP OF ") => Kind::Collection,
             r if r.starts_with("REF ") => Kind::Ref,
             r => match r.strip_prefix("STRING").map(str::trim_start) {
@@ -59,7 +71,8 @@ impl Kind {
     }
 
     /// The bytes of a scalar of this kind outside an array (a `_FLOAT` takes 16, its 10 bytes then padding); `None`
-    /// for a `STRING` (a `qbs`), a `_BIT` and a user type, whose size is elsewhere.
+    /// for a `STRING` (a `qbs`) and a user type, whose size is elsewhere. A `_BIT` is held in a `LONG`, or past 32
+    /// bits in an `_INTEGER64` (`Ty::storage`).
     pub fn size(&self) -> Option<u64> {
         match self {
             Kind::Integer { size, .. } => Some(*size),
@@ -67,7 +80,8 @@ impl Kind {
             Kind::Double | Kind::Offset { .. } => Some(8),
             Kind::Float => Some(16),
             Kind::Fixed(n) => Some(*n),
-            Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::Ref | Kind::User(_) => None,
+            Kind::Bit { width, .. } => Some(if *width <= 32 { 4 } else { 8 }),
+            Kind::String | Kind::Mem | Kind::Collection | Kind::Ref | Kind::User(_) => None,
         }
     }
 
@@ -98,6 +112,29 @@ pub fn integer(bytes: &[u8], signed: bool) -> i128 {
         i128::from(raw) - (1i128 << bits)
     } else if signed && bits == 64 {
         i128::from(raw.cast_signed())
+    } else {
+        i128::from(raw)
+    }
+}
+
+/// The low `width` bits of a value.
+pub fn low_bits(raw: u64, width: u32) -> u64 {
+    if width >= 64 { raw } else { raw & ((1 << width) - 1) }
+}
+
+/// A `_BIT * width` shown from its low bits: decimal by its sign, the others by those bits alone.
+pub fn show_bits(raw: u64, width: u32, signed: bool, radix: Radix) -> String {
+    if radix == Radix::Decimal {
+        return bits_value(raw, width, signed).to_string();
+    }
+    show_integer(&low_bits(raw, width).to_le_bytes(), false, radix)
+}
+
+/// The value of a `_BIT * width` from its low bits.
+pub fn bits_value(raw: u64, width: u32, signed: bool) -> i128 {
+    let raw = low_bits(raw, width);
+    if signed && (raw >> (width - 1)) & 1 != 0 {
+        i128::from(raw) - (1i128 << width)
     } else {
         i128::from(raw)
     }
@@ -225,44 +262,46 @@ pub fn show_string(bytes: &[u8]) -> String {
 /// The bytes of a string as a user types it: BASIC's own form (`"a" + CHR$(0) + "b"`, a `""` inside quotes being
 /// one `"`), or else the text as it is.
 pub fn parse_string(text: &str) -> Vec<u8> {
-    fn terms(t: &str) -> Option<Vec<u8>> {
-        let mut out = Vec::new();
-        let mut rest = t.trim();
-        loop {
-            if let Some(r) = rest.strip_prefix('"') {
-                let mut i = 0;
-                let b = r.as_bytes();
-                loop {
-                    match b.get(i) {
-                        Some(b'"') if b.get(i + 1) == Some(&b'"') => {
-                            out.push(b'"');
-                            i += 2;
-                        }
-                        Some(b'"') => break,
-                        Some(&c) => {
-                            out.push(c);
-                            i += 1;
-                        }
-                        None => return None,
+    string_literal(text).unwrap_or_else(|| text.as_bytes().to_vec())
+}
+
+/// The bytes of a string in BASIC's own form; `None` for any other text.
+pub fn string_literal(t: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut rest = t.trim();
+    loop {
+        if let Some(r) = rest.strip_prefix('"') {
+            let mut i = 0;
+            let b = r.as_bytes();
+            loop {
+                match b.get(i) {
+                    Some(b'"') if b.get(i + 1) == Some(&b'"') => {
+                        out.push(b'"');
+                        i += 2;
                     }
+                    Some(b'"') => break,
+                    Some(&c) => {
+                        out.push(c);
+                        i += 1;
+                    }
+                    None => return None,
                 }
-                rest = r[i + 1..].trim_start();
-            } else {
-                let upper = rest.get(..5)?.to_ascii_uppercase();
-                if upper != "CHR$(" {
-                    return None;
-                }
-                let close = rest.find(')')?;
-                out.push(rest[5..close].trim().parse::<u8>().ok()?);
-                rest = rest[close + 1..].trim_start();
             }
-            if rest.is_empty() {
-                return Some(out);
+            rest = r[i + 1..].trim_start();
+        } else {
+            let upper = rest.get(..5)?.to_ascii_uppercase();
+            if upper != "CHR$(" {
+                return None;
             }
-            rest = rest.strip_prefix('+')?.trim_start();
+            let close = rest.find(')')?;
+            out.push(rest[5..close].trim().parse::<u8>().ok()?);
+            rest = rest[close + 1..].trim_start();
         }
+        if rest.is_empty() {
+            return Some(out);
+        }
+        rest = rest.strip_prefix('+')?.trim_start();
     }
-    terms(text).unwrap_or_else(|| text.as_bytes().to_vec())
 }
 
 /// A scalar of `kind` from its bytes; `None` for a kind that is not shown from bytes alone.
@@ -277,8 +316,29 @@ pub fn show(kind: &Kind, bytes: &[u8], radix: Radix) -> Option<String> {
         Kind::Double => show_double(bytes),
         Kind::Float => show_float80(bytes),
         Kind::Fixed(n) => show_string(&bytes[..usize::try_from(*n).ok()?]),
-        Kind::String | Kind::Bit | Kind::Mem | Kind::Collection | Kind::Ref | Kind::User(_) => return None,
+        Kind::Bit { width, signed } => show_bits(le(bytes), *width, *signed, radix),
+        Kind::String | Kind::Mem | Kind::Collection | Kind::Ref | Kind::User(_) => return None,
     })
+}
+
+/// The whole number a user typed for an integer of `bits` bits, in its range.
+fn parse_in_range(t: &str, bits: u32, signed: bool) -> Result<i128, String> {
+    let n = parse_integer(t).ok_or_else(|| format!("`{t}` is not a whole number"))?;
+    let (lo, hi) = if signed {
+        (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1)
+    } else {
+        (0, (1i128 << bits) - 1)
+    };
+    // `&HFFFF` for an INTEGER is -1, as BASIC reads it.
+    let n = if signed && t.starts_with('&') && n > hi && n < (1i128 << bits) {
+        n - (1i128 << bits)
+    } else {
+        n
+    };
+    if n < lo || n > hi {
+        return Err(format!("{t} is out of the range of the type ({lo} to {hi})"));
+    }
+    Ok(n)
 }
 
 /// The text a user typed for a number of `kind`, as its bytes: an integer in range (decimal, or `&H`, `&O`, `&B`)
@@ -286,23 +346,13 @@ pub fn show(kind: &Kind, bytes: &[u8], radix: Radix) -> Option<String> {
 pub fn parse_number(kind: &Kind, text: &str) -> Result<Vec<u8>, String> {
     let t = text.trim();
     match kind {
+        Kind::Bit { width, signed } => {
+            let n = parse_in_range(t, *width, *signed)?;
+            let size = if *width <= 32 { 4 } else { 8 };
+            Ok(n.cast_unsigned().to_le_bytes()[..size].to_vec())
+        }
         Kind::Integer { size, signed } => {
-            let n = parse_integer(t).ok_or_else(|| format!("`{t}` is not a whole number"))?;
-            let bits = 8 * u32::try_from(*size).unwrap_or(8);
-            let (lo, hi) = if *signed {
-                (-(1i128 << (bits - 1)), (1i128 << (bits - 1)) - 1)
-            } else {
-                (0, (1i128 << bits) - 1)
-            };
-            // `&HFFFF` for an INTEGER is -1, as BASIC reads it.
-            let n = if *signed && t.starts_with('&') && n > hi && n < (1i128 << bits) {
-                n - (1i128 << bits)
-            } else {
-                n
-            };
-            if n < lo || n > hi {
-                return Err(format!("{t} is out of the range of the type ({lo} to {hi})"));
-            }
+            let n = parse_in_range(t, 8 * u32::try_from(*size).unwrap_or(8), *signed)?;
             let size = usize::try_from(*size).unwrap_or(8);
             Ok(n.cast_unsigned().to_le_bytes()[..size].to_vec())
         }
@@ -329,7 +379,7 @@ pub fn parse_number(kind: &Kind, text: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-fn parse_integer(t: &str) -> Option<i128> {
+pub fn parse_integer(t: &str) -> Option<i128> {
     let (negative, t) = match t.strip_prefix('-') {
         Some(r) => (true, r),
         None => (false, t.strip_prefix('+').unwrap_or(t)),
@@ -351,7 +401,7 @@ fn parse_integer(t: &str) -> Option<i128> {
     Some(if negative { -n } else { n })
 }
 
-fn parse_float(t: &str) -> Result<f64, String> {
+pub fn parse_float(t: &str) -> Result<f64, String> {
     let lower = t.to_ascii_lowercase();
     // BASIC writes a DOUBLE's exponent with D; a type suffix may end it.
     let lower = lower.trim_end_matches(['!', '#']).replace('d', "e");
@@ -372,8 +422,14 @@ mod tests {
         assert_eq!(Kind::of("LONG"), Kind::Integer { size: 4, signed: true });
         assert_eq!(Kind::of("STRING * 4"), Kind::Fixed(4));
         assert_eq!(Kind::of("STRING"), Kind::String);
-        assert_eq!(Kind::of("_BIT * 3"), Kind::Bit);
-        assert_eq!(Kind::of("_UNSIGNED _BIT"), Kind::Bit);
+        assert_eq!(Kind::of("_BIT * 3"), Kind::Bit { width: 3, signed: true });
+        assert_eq!(
+            Kind::of("_UNSIGNED _BIT"),
+            Kind::Bit {
+                width: 1,
+                signed: false
+            }
+        );
         assert_eq!(Kind::of("_MEM"), Kind::Mem);
         assert_eq!(Kind::of("PT"), Kind::User("PT".into()));
         assert_eq!(Kind::of("LIST OF STRING"), Kind::Collection);
@@ -406,6 +462,21 @@ mod tests {
         );
         let b = Kind::of("_BYTE");
         assert_eq!(show(&b, &[0x80], Radix::Decimal).unwrap(), "-128");
+    }
+
+    #[test]
+    fn bits() {
+        let b = Kind::of("_BIT * 3");
+        assert_eq!(show(&b, &(-1i32).to_le_bytes(), Radix::Decimal).unwrap(), "-1");
+        assert_eq!(show(&b, &3i32.to_le_bytes(), Radix::Decimal).unwrap(), "3");
+        assert_eq!(show(&b, &(-1i32).to_le_bytes(), Radix::Binary).unwrap(), "&B111");
+        assert_eq!(show_bits(1, 1, true, Radix::Decimal), "-1");
+        assert_eq!(show_bits(u64::MAX, 64, true, Radix::Decimal), "-1");
+        assert_eq!(show_bits(u64::MAX, 64, false, Radix::Decimal), u64::MAX.to_string());
+        assert_eq!(parse_number(&b, "-4").unwrap(), (-4i32).to_le_bytes());
+        assert!(parse_number(&b, "4").unwrap_err().contains("-4 to 3"));
+        let u = Kind::of("_UNSIGNED _BIT * 40");
+        assert_eq!(parse_number(&u, "7").unwrap(), 7u64.to_le_bytes());
     }
 
     #[test]

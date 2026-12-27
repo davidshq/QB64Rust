@@ -124,7 +124,7 @@ void numbers() {
     CHECK_INT("the last color swapped", paldata[255], 0xFF030201);
 }
 
-void random() {
+void random_numbers() {
     rnd_seed = 327680;
     CHECK_TEXT("RND", shown(func_rnd(0, 0)), "0.705547512");
     CHECK_TEXT("RND again", shown(func_rnd(1, 1)), "0.53342402");
@@ -553,6 +553,7 @@ void sleeping() {
     sub__source(old);
 }
 
+// Outside Windows libqb locks no record, so a second LOCK of one succeeds.
 void locks() {
     write_file(std::string(40, 'x'));
     open_file(1, 1, 10);
@@ -562,7 +563,7 @@ void locks() {
     sub_lock(1, 2, 3, 3);
     CHECK_INT("LOCK #1, 2 TO 3", take_error(), 0);
     sub_lock(2, 3, 0, 1);
-    CHECK_INT("LOCK #2, 3 while locked", take_error(), 70);
+    CHECK_INT("LOCK #2, 3 while locked", take_error(), WINDOWS_OR(70, 0));
     sub_lock(2, 1, 0, 1);
     CHECK_INT("LOCK #2, 1", take_error(), 0);
     sub_unlock(2, 1, 0, 1);
@@ -575,7 +576,7 @@ void locks() {
     sub_lock(1, 0, 0, 0);
     CHECK_INT("LOCK #1", take_error(), 0);
     sub_lock(2, 1, 0, 1);
-    CHECK_INT("LOCK #2, 1 while all is locked", take_error(), 70);
+    CHECK_INT("LOCK #2, 1 while all is locked", take_error(), WINDOWS_OR(70, 0));
     sub_unlock(1, 0, 0, 0);
     CHECK_INT("UNLOCK #1", take_error(), 0);
     sub_lock(1, 0, 0, 1);
@@ -801,8 +802,15 @@ void image_memory() {
 }
 
 void programs() {
+    // Outside Windows this is QB64Rust's own: QB64pe ends the program there (DIVERGENCES-QB64PE.md D-123).
     sub_run(qbs_new_txt("no_such_program_of_the_libqb_tests"));
     CHECK_INT("RUN of no program", take_error(), 53);
+#ifndef QB64_WINDOWS
+    write_file("no program"); // without the permission to run it
+    sub_run(qbs_new_txt((std::string("./") + file_name()).c_str()));
+    CHECK_INT("RUN of a file that may not be run", take_error(), 53);
+    remove(file_name());
+#endif
     CHECK_INT("_EXIT", func__exit(), 0);
 }
 
@@ -811,7 +819,7 @@ void programs() {
 int32_t libqb_core_tests() {
     using namespace libqb_core_test;
     numbers();
-    random();
+    random_numbers();
     conventional_memory();
     clipping();
     interrupts();

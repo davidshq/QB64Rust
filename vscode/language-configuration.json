@@ -21,7 +21,7 @@
     }
   },
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(?i:(SUB|FUNCTION|TYPE|FOR|DO|WHILE|SELECT\\s+CASE|CASE)\\b|IF\\b.*\\bTHEN\\s*('.*)?$|ELSE(IF\\b.*)?\\s*$)",
-    "decreaseIndentPattern": "^\\s*(?i:END\\s+(SUB|FUNCTION|TYPE|IF|SELECT)\\b|NEXT\\b|LOOP\\b|WEND\\b|ELSE\\b|ELSEIF\\b|CASE\\b)"
+    "increaseIndentPattern": "^\\s*(?i:(SUB|FUNCTION|TYPE|FOR|DO|WHILE|SELECT\\s+CASE|CASE)\\b|IF\\b.*\\bTHEN\\s*('.*)?$|ELSE(IF\\b.*)?\\s*$|_?(TRY|CATCH)\\s*('.*)?$)",
+    "decreaseIndentPattern": "^\\s*(?i:END\\s+(SUB|FUNCTION|TYPE|IF|SELECT|_?TRY)\\b|NEXT\\b|LOOP\\b|WEND\\b|ELSE\\b|ELSEIF\\b|CASE\\b|_?CATCH\\s*('.*)?$)"
   }
 }
