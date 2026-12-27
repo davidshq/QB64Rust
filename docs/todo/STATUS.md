@@ -35,9 +35,6 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   user, 2026-12-26).
 - **Smaller programs: C++ streams and the name demangler are out of libqb** (OpenSpec change
   `libqb-without-streams`, released in 0.11.0). `studies\78` §9 has three open questions.
-- **The text of `--list-extensions` for `TRYCATCH` is too narrow**, and so is its row in
-  `docs\reference\chapters\extensions.md`: both name only the errors of files and devices and the program's own.
-  `CATCH` takes every error that `ON ERROR` traps.
 - **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
   2026-12-18). All of Q1 to Q38 are ruled. The compile errors of Q12, Q14, Q27, Q29, Q30 and Q38 are built (spec
   `compiler/editions`, "Forms the next edition leaves out"), and so are the forms it allows of Q16, Q19, Q20, Q22

@@ -16,11 +16,6 @@ search or from reading their sources (FreeBASIC's clone is reference only, `AGEN
 
 - **Platforms.** No Intel Mac, no 32-bit Windows or Linux, no ARM Linux or ARM Windows. ARM Windows
   would test libqb's reliance on x86 memory order (`SOMEDAY.md`, "Option E of the runtime's six").
-- **Debugger.** No watchpoint on a `STRING` or a `_FLOAT`, which QB64pe has (`SOMEDAY.md`, group `debugger`).
-- **Language leftovers.** The member-array, `VARPTR` and `_MEM` edge forms of `SOMEDAY.md` are still "not supported
-  yet".
-- **IDE odds and ends.** The ASCII chart, the RGB mixer, export as HTML or forum markup, converting a QB 4.5
-  binary file, purge of build files, run without keeping the executable.
 
 ## 4. Gaps against FreeBASIC
 
@@ -60,9 +55,3 @@ The tools of study `43` that are not built:
 
 The language items here, and in sections 4 and 5, are built as extensions behind the switch (user,
 `DECISIONS.md` 2026-11-11 and 2026-11-18), and join the `next` edition.
-
-## 8. What the user decides
-
-2. In which order are the remaining language extensions of `studies\48` §5 built: default parameters, methods
-   on a `TYPE`, references to procedures? Extensions are allowed behind a switch, one per
-   feature with groups, declared per file (user, `DECISIONS.md` 2026-11-11 and 2026-11-18).

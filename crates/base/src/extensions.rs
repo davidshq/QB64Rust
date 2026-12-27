@@ -115,7 +115,7 @@ pub const FEATURES: [(Feature, &str, bool, &str); 11] = [
         Feature::TryCatch,
         "TRYCATCH",
         true,
-        "TRY, CATCH and END TRY: a block that takes the errors of files and devices and the program's own; \
+        "TRY, CATCH and END TRY: a block that takes every error ON ERROR traps, mistakes in the program too; \
          ERROR n, message$; a statement that fails stores nothing",
     ),
 ];
