@@ -248,7 +248,7 @@ This works with what `next` has. Three things would make it better:
 |---|---|---|
 | Values passed apart from the SQL, in one call: `db.Run sql, "Ann", 1200` | A `Bind` line per value, as above. The safe form must be the short form, or people will paste values into the SQL text | Needs a variable number of arguments of mixed types; no row yet |
 | A row read into a `TYPE` by field name | `Sqlite.Text$(q, 1)` per column | The row "A record's fields by name" of `docs\todo\someday\language.md`, step 4 of the order decided on 2026-12-27 (`studies\48` §5). JSON needs it too |
-| A handle that closes when it goes out of scope | A forgotten `Close` leaves the file locked | `studies\53` §2, "a value with a lifetime". `FINALLY`, planned in the OpenSpec change `try-finally`, gives the `Close` a place that also runs after an error |
+| A handle that closes when it goes out of scope | A forgotten `Close` leaves the file locked | `studies\53` §2, "a value with a lifetime". `FINALLY` (OpenSpec change `try-finally`) gives the `Close` a place that also runs after an error |
 
 Three more points are settled by what exists:
 

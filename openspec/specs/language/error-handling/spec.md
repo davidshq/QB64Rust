@@ -389,7 +389,8 @@ error at it, saying that `RESUME` belongs in a handler of the main module, as in
 A program that ends because of a runtime error SHALL exit with code 1: an error no handler takes, with
 `QB64PE_NOPROMPT=y` or answered "no" at libqb's "Continue?", and a critical error (300 to 315, out of memory, the
 other fatal ends of libqb). The old compiler's program exits 0 (`DIVERGENCES-QB64PE.md` D-012). A program that goes on
-after the error SHALL keep the exit code its end gives.
+after the error SHALL keep the exit code its end gives. A program of the edition `next` never goes on after an error that
+nothing takes (spec `compiler/editions`).
 
 #### Scenario: No handler
 - **WHEN** a `$CONSOLE:ONLY` program runs `PRINT "before"` and `ERROR 5` on line 3, with `QB64PE_NOPROMPT=y`
@@ -401,7 +402,7 @@ after the error SHALL keep the exit code its end gives.
 - **THEN** it ends with "_ASSERT failed" and exit code 1
 
 #### Scenario: Going on after the error
-- **WHEN** the same program as "No handler" runs with `QB64PE_NOPROMPT=continue` and then `SYSTEM`
+- **WHEN** the same program as "No handler", of the edition `qb64pe`, runs with `QB64PE_NOPROMPT=continue` and then `SYSTEM`
 - **THEN** it prints the message, goes on to `SYSTEM`, and exits with code 0
 
 #### Scenario: A trapped error
