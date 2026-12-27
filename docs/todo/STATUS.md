@@ -18,9 +18,7 @@ The branch in progress is `fix-more-things`.
 
 A question left open is put again at the next merge into `main`.
 
-- `studies\63` §6: which of the other features that would simplify Civil War Strategy to build, and in which
-  order (2026-12-12). Rows 1, 2, 3 and 5 are built, and of row 4 the several results and `BYREF`; its
-  default parameters are not.
+- `studies\63` §3 row 7: whether to design modules that fit a program made of included files (2026-12-12).
 - `studies\71` §9: four questions on databases (2026-12-20): the order (SQLite first, the others on request),
   PDS's ISAM left out, SQLite's own module before a shared interface, and C code in `[dependencies]`.
 - `studies\74` §9: four questions on an MCP server, `qb64rust mcp` (2026-12-21): whether and when to build it,
@@ -31,8 +29,6 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
 
 ## Next
 
-- **`FINALLY` in the `TRY` block, and no "Continue?" in `next`**, as one OpenSpec change after 0.11.0 (`studies\77` §3 and §5;
-  user, 2026-12-26).
 - **Smaller programs: C++ streams and the name demangler are out of libqb** (OpenSpec change
   `libqb-without-streams`, released in 0.11.0). `studies\78` §9 has three open questions.
 - **The rulings on the specification of `next` are to be built** (`studies\67` §7, `studies\69` §4; `DECISIONS.md`
@@ -65,6 +61,8 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   and `qb64rust fetch`, OpenSpec change `project-dependencies` (archived 2026-12-21). The steps after it:
   the editor's part (`studies\50` §6.4 step 2: completion, hover
   and an "add library" command), and a dependency's C or C++ part (the change's design, "Non-Goals").
+- **Then the language features, in the order of `studies\48` §5** (user, 2026-12-27): default parameters,
+  procedure references, defaults on `TYPE` fields, fields by name, sets, methods. One OpenSpec change each.
 - Candidates for later are in `SOMEDAY.md`.
 
 ## Numbers at the last full runs

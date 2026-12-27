@@ -2,7 +2,8 @@
 
 Parts of `studies\50-libraries-pack-and-standard-library.md` moved here on 2026-11-29, under the same
 headings. They are the two compiler bugs the study found, both fixed, and question 5 of §7, answered on
-2026-11-16. Questions 3 and 4, answered on 2026-12-06, followed on 2026-12-09. The active study keeps the
+2026-11-16. Questions 3 and 4, answered on 2026-12-06, followed on 2026-12-09. The `AS LONG` divergence of §3.2,
+step 1 of §6.4 and the panel's advice that is carried out followed on 2026-12-27. The active study keeps the
 collections and the design of §6. Read only when
 needed (`CLAUDE.md` working rule 7).
 
@@ -40,6 +41,22 @@ when the compiler was started from the library root.
     `mplayer64` among them). Fixed on 2026-11-22 (`DECISIONS.md`): all 12 compile, and so do 8 of
     Toolbox64's 9 programs.
 
+### 3.2 grymmjack's QB64_GJ_LIB
+
+- **A divergence, fixed on 2026-11-29** (`DECISIONS.md`). 27 programs stopped at `IMGADJ.BI` line 83,
+  `DECLARE FUNCTION GJ_IMGADJ_CloneImage (sourceImg AS LONG) AS LONG`, with "a FUNCTION's type is given by a suffix
+  on its name, not by `AS`". QB64pe skips such a `DECLARE` line, and so does QB64Rust now
+  (`verification\v79_a1`, `v79_a2`).
+
+## 6. A better way to use libraries than `$USELIBRARY`
+
+### 6.4 The order to build it in
+
+1. **`[dependencies]`, a lock file and `qb64rust fetch`.** No new syntax and no extensions switch. Built on
+   2026-12-21 as the OpenSpec change `project-dependencies` (commit `816a74cf`), released in 0.10.0. Two things
+   differ from the study's sketch. A folder of modules is a third kind of dependency. And a pinned standard module's
+   errors are raised at its own lines, not the caller's, since the user can open its file (the design's D7).
+
 ## 7. Questions for the user
 
 3. **Libraries:** build §6.4 step 1 (dependencies per project, pinned, of both kinds) as the next OpenSpec change in
@@ -51,3 +68,20 @@ when the compiler was started from the library root.
 5. **The corpus:** add QB64_GJ_LIB at its latest commit and Steve McNeill's Toolbox as community repositories of
    their own? **Answered** (user, 2026-11-16: "Yes"; `DECISIONS-SMALL.md` 2026-11-16). Both are in, with 40 and 9
    programs on the pass list (§3.2, §3.3).
+
+## 8. The panel's view
+
+Advice of 2026-11-15, carried out or overtaken:
+
+- **Pragmatic engineer:** start with dependencies per project (built) and process capture (`studies\52`), and fix the
+  SUB-and-FUNCTION bug of §3.1 first (fixed 2026-11-22).
+- **QB64 engineer:** support both kinds of dependency, so that every library people already wrote works unchanged
+  (built). Our own BASIC library should compile with QB64pe too (the user decided otherwise on 2026-12-06).
+- **Compiler/languages engineer:** lists and maps belong in the language (built, the extension `COLLECTIONS`). The
+  `AS LONG` divergence of §3.2 needs a verification program before it is changed (`v79_a1`).
+- **Rust engineer:** the fetch, the cache and the lock file reuse what `toolchain install` and
+  `tools\community\community.py` do.
+- **A package-manager engineer:** pin by commit from the start, and commit the lock file, which stands next to
+  `qb64rust.toml` (built).
+- **A newcomer from Python or JavaScript:** copying folders into the compiler's folder, or learning git submodules,
+  is a surprise after `npm install` and `pip install`.

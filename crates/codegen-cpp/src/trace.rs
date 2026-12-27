@@ -1206,6 +1206,9 @@ fn untraced_what(p: &Program, op: &Op) -> String {
         | Op::TryState { .. }
         | Op::TryEnd
         | Op::Catch { .. }
+        | Op::Leave { .. }
+        | Op::Finally { .. }
+        | Op::FinallyEnd { .. }
         | Op::Jump(_)
         | Op::Branch { .. }
         | Op::AssignAll(_)

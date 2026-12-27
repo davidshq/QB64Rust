@@ -47,8 +47,8 @@ pub(crate) fn snippets() -> Value {
     list.into()
 }
 
-/// How the block `node` is closed, in capitals; `None` for a node that is not a block. A `TRY` block without a
-/// `CATCH` gets that line too, since it needs one.
+/// How the block `node` is closed, in capitals; `None` for a node that is not a block. A `TRY` block with
+/// neither `CATCH` nor `FINALLY` gets a `CATCH` line too, since it needs one of them.
 fn closing_words(map: &SourceMap, node: Node) -> Option<&'static str> {
     if let Some(p) = ProcDef::cast(node) {
         let first = first_token(p.node())?;
@@ -61,7 +61,7 @@ fn closing_words(map: &SourceMap, node: Node) -> Option<&'static str> {
     }
     if let Some(b) = TryBlock::cast(node) {
         let under = map.text(first_token(node)?.span).starts_with(b"_");
-        return Some(match (b.catch_part().is_some(), under) {
+        return Some(match (b.catch_part().is_some() || b.finally_part().is_some(), under) {
             (true, false) => "END TRY",
             (true, true) => "END _TRY",
             (false, false) => "CATCH\nEND TRY",
@@ -285,7 +285,8 @@ mod tests {
         }
     }
 
-    /// A `TRY` block needs a `CATCH`, so it gets both lines; the file's own spelling and letter case are kept.
+    /// A `TRY` block needs a `CATCH` or a `FINALLY`, so an empty one gets `CATCH` too; the file's own spelling and
+    /// letter case are kept.
     #[test]
     fn a_try_block_gets_its_catch_and_its_end() {
         for (line, opener, closing) in [
@@ -305,6 +306,10 @@ mod tests {
             Some("$EXTENSIONS:TRYCATCH\n  TRY\n      \n  CATCH\n  END TRY\n")
         );
         assert_eq!(entered("$EXTENSIONS:TRYCATCH\nTRY\n|\nCATCH\nPRINT 1\nEND TRY\n"), None);
+        assert_eq!(
+            entered("$EXTENSIONS:TRYCATCH\nTRY\n|\nFINALLY\nPRINT 1\nEND TRY\n"),
+            None
+        );
     }
 
     #[test]

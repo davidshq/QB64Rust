@@ -1106,9 +1106,13 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                         walk(e, f);
                     }
                 }
-                StmtKind::Try { body, catch, .. } => {
+                StmtKind::Try {
+                    body, catch, finally, ..
+                } => {
                     walk(body, f);
-                    walk(catch, f);
+                    for part in [catch, finally].into_iter().flatten() {
+                        walk(&part.stmts, f);
+                    }
                 }
                 // No statement list inside: a new kind that holds one must be walked above.
                 StmtKind::Builtin { .. }
@@ -1523,9 +1527,14 @@ impl<'p> Flow<'p> {
                 }
                 rest
             }
-            // An error may leave the `TRY` part anywhere, so its `CATCH` part can follow from the start.
-            StmtKind::Try { body, catch, .. } => {
-                let caught = self.list(catch, after);
+            // An error may leave the `TRY` part anywhere, so its `CATCH` part can follow from the start. A jump out of
+            // either part is followed to its target: the `FINALLY` part it goes through holds no `RETURN` and no jump
+            // out.
+            StmtKind::Try {
+                body, catch, finally, ..
+            } => {
+                let after = finally.as_ref().map_or(after, |f| self.list(&f.stmts, after));
+                let caught = catch.as_ref().map_or(after, |c| self.list(&c.stmts, after));
                 let start = self.list(body, after);
                 self.node(None, vec![start, caught])
             }

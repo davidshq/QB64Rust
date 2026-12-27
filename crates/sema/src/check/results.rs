@@ -24,6 +24,7 @@ impl Checker<'_> {
             return Err(self.error(at, "internal error: `RETURN` with values outside a procedure"));
         };
         let values: Vec<ast::Expr> = s.values().collect();
+        self.leaves_finally(at, "RETURN", |_| false)?;
         let proc = self.prog.proc(p);
         let ProcKind::Function(_) = proc.kind else {
             if let Some(v) = values.first() {

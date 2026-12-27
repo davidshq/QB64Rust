@@ -400,6 +400,7 @@ it, the clone sets would run in release only.
 | `check-ok` | no errors after `sema` |
 | `check-fail` | at least one error; the diagnostics are a snapshot |
 | `typed`, `ir`, `cpp` | no errors; the typed tree, the IR or the C++ fragments are a snapshot |
+| `ir-next`, `cpp-next` | as `ir` and `cpp`, for a program held to the rules of the edition `next` |
 | `coverage` | no errors; the C++ fragments of a `--coverage` build are a snapshot |
 | `trace` | no errors; the C++ fragments of a `--trace-values` build are a snapshot |
 | `debug-info` | no errors; the debug symbol file of a `--debug` build is a snapshot, the files' paths relative to the test folder |

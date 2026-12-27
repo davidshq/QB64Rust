@@ -110,6 +110,42 @@ fn the_call_stack_of_each_error() {
     assert_eq!(code, Some(0));
 }
 
+/// "After a FINALLY part": the call stack is the one of the moment the error was raised, though the procedures are left
+/// when the program reports it, and neither what a part calls nor an error it takes itself changes it. An error that
+/// passes no part is reported where it was raised, as before (OpenSpec change `try-finally`, design D4).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn after_a_finally_part() {
+    let program = "$CONSOLE:ONLY\nIF COMMAND$ = \"plain\" THEN inner2\nouter\nSYSTEM\n\
+                   SUB outer\ninner\nEND SUB\n\
+                   SUB inner\nTRY\nERROR 5\nFINALLY\ntidy\nEND TRY\nEND SUB\n\
+                   SUB tidy\nTRY\nERROR 7\nCATCH\nPRINT \"tidy\"; ERR\nEND TRY\nEND SUB\n\
+                   SUB inner2\nERROR 6\nEND SUB\n";
+    let d = scratch("finally");
+    let exe = build(d.path(), &[("p.bas", program)], &["--call-trace", "--edition", "next"]);
+    let expected = report(
+        "Line: 10 (in main module)",
+        "Illegal function call (error 5)",
+        &["SUB inner (p.bas:10)", "SUB outer (p.bas:6)", "Main module (p.bas:3)"],
+    );
+    assert_eq!(errors(d.path(), &exe, "y"), (expected, Some(1)));
+    let o = run(
+        unattended(&exe)
+            .current_dir(d.path())
+            .arg("plain")
+            .env("QB64PE_NOPROMPT", "continue"),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    let expected = report(
+        "Line: 23 (in main module)",
+        "Overflow (error 6)",
+        &["SUB inner2 (p.bas:23)", "Main module (p.bas:2)"],
+    );
+    assert_eq!((text(&o.stderr), o.status.code()), (expected, Some(1)));
+}
+
 /// Spec `compiler/cli`, "Call-trace build", "A wasm build": the same program built for the wasm target and run by
 /// Node gives the same reports as the desktop build. Needs the Emscripten SDK, as `cli::wasm_builds_and_runs`;
 /// without it the test says so and passes.

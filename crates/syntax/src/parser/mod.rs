@@ -436,7 +436,7 @@ impl<'a> Parser<'a, '_> {
         }
         if let Some(spelling) = self.extensions.spelling(Feature::TryCatch) {
             let under = spelling == Spelling::Underscore;
-            if reserved_part(text, &["TRY", "CATCH"], under).is_some() {
+            if reserved_part(text, &["TRY", "CATCH", "FINALLY"], under).is_some() {
                 if whole && std::mem::take(&mut self.allow_feature_word) {
                     return;
                 }
@@ -807,10 +807,6 @@ impl<'a> Parser<'a, '_> {
         } else if try_block {
             blocks::try_block(self);
             return true;
-        } else if self.at_try_word("FINALLY") && self.ends_at(1) && self.inside(blocks::Block::Try) {
-            self.error("a `TRY` block has no `FINALLY`: write the statements after `END TRY`, where both parts go on");
-            self.rest_into_error_node();
-            return false;
         } else if self.at_word("DEF") {
             return blocks::def_stmt(self);
         } else if self.at_word("DECLARE") {

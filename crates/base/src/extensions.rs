@@ -37,8 +37,8 @@ pub enum Feature {
     /// `REF TYPE`, `NEW` and `NOTHING`: a record that is shared, not copied (spec `language/shared-records`). It
     /// reserves its three words, so it has an underscore spelling.
     RefTypes,
-    /// `TRY … CATCH … END TRY` for BASIC's own run-time errors, `ERROR n, message$`, and a failing statement that
-    /// stores nothing (spec `language/try-blocks`). It reserves its two words, so it has an underscore spelling.
+    /// `TRY … CATCH … FINALLY … END TRY` for BASIC's own run-time errors, `ERROR n, message$`, and a failing statement that
+    /// stores nothing (spec `language/try-blocks`). It reserves its three words, so it has an underscore spelling.
     TryCatch,
 }
 
@@ -115,8 +115,8 @@ pub const FEATURES: [(Feature, &str, bool, &str); 11] = [
         Feature::TryCatch,
         "TRYCATCH",
         true,
-        "TRY, CATCH and END TRY: a block that takes every error ON ERROR traps, mistakes in the program too; \
-         ERROR n, message$; a statement that fails stores nothing",
+        "TRY, CATCH, FINALLY and END TRY: a block that takes every error ON ERROR traps, mistakes in the program \
+         too, with a part that runs either way; ERROR n, message$; a statement that fails stores nothing",
     ),
 ];
 

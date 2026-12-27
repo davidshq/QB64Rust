@@ -1,0 +1,16 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+try_finally_leave_errors.bas:11:31: error: `EXIT FOR` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:12:31: error: `_CONTINUE` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:13:31: error: `EXIT SELECT` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:14:31: error: `EXIT CASE` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:15:36: error: `GOTO outside` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:16:35: error: `GOTO outside` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:18:21: error: `EXIT FOR` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:20:26: error: `GOTO outside` would leave the `FINALLY` part on line 10, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:46:23: error: `RETURN` would leave the `FINALLY` part on line 45, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:47:9: error: `EXIT FUNCTION` would leave the `FINALLY` part on line 45, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:57:21: error: `EXIT WHILE` would leave the `FINALLY` part on line 55, which runs to its end: write it after `END TRY`
+try_finally_leave_errors.bas:60:17: error: `RETURN` would leave the `FINALLY` part on line 55, which runs to its end: write it after `END TRY`

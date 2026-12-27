@@ -154,7 +154,10 @@ fn check_once(
         label_of_def: HashMap::new(),
         jumps_into: HashMap::new(),
         jumps_into_try: HashMap::new(),
+        jumps_out_of_finally: HashMap::new(),
         try_depth: 0,
+        around: Vec::new(),
+        resumes: Vec::new(),
         jump_words: HashSet::new(),
         doubt_words: HashSet::new(),
         sub_call_lines: HashMap::new(),
@@ -382,6 +385,7 @@ fn check_once(
         version_info: c.settings.version_info.take(),
         embedded: c.embedded_files(),
         error_location: c.settle_error_location(),
+        errors_end: c.settings.no_old_forms,
         fixes: c.settings.fixes,
     };
     c.prog.shared = std::mem::take(&mut c.dim_shared);
@@ -860,8 +864,16 @@ struct Checker<'a> {
     /// The target of each jump that goes into a part of a `TRY` block, with the line of the `TRY`: an error in every
     /// edition (spec `language/try-blocks`, "Leaving a TRY block").
     jumps_into_try: HashMap<Span, u32>,
+    /// The target of each `GOTO` and `ON … GOTO` that leaves a `FINALLY` part, with the line of the `FINALLY`: an error
+    /// (spec `language/try-blocks`, "Leaving the FINALLY part").
+    jumps_out_of_finally: HashMap<Span, u32>,
     /// How many `TRY` blocks stand around the statement being checked.
     try_depth: usize,
+    /// The blocks around the statement being checked that `EXIT` and `_CONTINUE` leave, and the `FINALLY` parts, which
+    /// they may not leave; the outermost first.
+    around: Vec<blocks::Around>,
+    /// The `RESUME`s in the `TRY` blocks open here, for the error of a block with a `FINALLY` part.
+    resumes: Vec<Span>,
     /// The words the jumps of the whole program name as their targets, in upper case ([`Self::collect_jump_words`]).
     jump_words: HashSet<String>,
     /// The words on lines the parser could not read: one of them may be a jump's target.
@@ -1980,8 +1992,7 @@ impl Checker<'_> {
         } else if ast::ExitStmt::cast(node).is_some() {
             self.exit(node)
         } else if ast::ContinueStmt::cast(node).is_some() {
-            self.push(node, StmtKind::Continue);
-            Ok(())
+            self.continue_loop(node)
         } else if let Some(d) = ast::DeclareStmt::cast(node)
             && self.no_old_forms(node.span())
         {

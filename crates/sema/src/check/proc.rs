@@ -978,7 +978,7 @@ impl Checker<'_> {
             // TRYCATCH is off").
             _ if suffix.is_none()
                 && stmt.call_keyword().is_none()
-                && ["TRY", "CATCH"].contains(&name.strip_prefix('_').unwrap_or(&name)) =>
+                && ["TRY", "CATCH", "FINALLY"].contains(&name.strip_prefix('_').unwrap_or(&name)) =>
             {
                 Err(self.try_word_off(name_tok, &name))
             }
@@ -1080,6 +1080,8 @@ impl Checker<'_> {
             let msg = format!("`{words}` must be inside a SUB or FUNCTION");
             return Err(self.error(node.span(), msg));
         }
+        let shown = format!("EXIT {}", word.as_deref().unwrap_or(""));
+        self.leaves_finally(node.span(), &shown, |_| false)?;
         self.push(node, StmtKind::Exit);
         Ok(())
     }

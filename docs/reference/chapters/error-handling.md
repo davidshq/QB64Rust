@@ -5,6 +5,7 @@ edition `next` has the `TRY` block only, and the edition `qb64pe` has both, the 
 find the error in `ERR`.
 
 The pages of this area: [TRY](../entries/try.md), [CATCH](../entries/catch.md),
+[FINALLY](../entries/finally.md),
 [ON ERROR](../entries/on-error.md), [RESUME](../entries/resume.md),
 [ERROR](../entries/error.md), [ERR](../entries/err.md), [ERL](../entries/erl.md),
 [_ERRORLINE](../entries/_errorline.md), [_INCLERRORLINE](../entries/_inclerrorline.md),
@@ -24,9 +25,15 @@ TRY
     LINE INPUT #1, title$
 CATCH
     PRINT "Not read: "; _ERRORMESSAGE$
+FINALLY
+    CLOSE #1
 END TRY
-CLOSE #1
 ```
+
+The lines after `FINALLY` run last, whether or not something went wrong, also when `RETURN` or `EXIT` leaves the block. A
+block with a `FINALLY` part needs no `CATCH`: a SUB then cleans up, and its caller takes the error
+([FINALLY](../entries/finally.md)).
+<!-- src: crates\driver\tests\it\tries.rs -->
 
 The block also takes an error raised in a SUB or FUNCTION that the `TRY` part calls. Each procedure on the way is left as
 `EXIT SUB` leaves it.
@@ -73,11 +80,18 @@ and file inside an included file.
 
 ## A program ended by an error
 
+In the edition `next`, an error that no `TRY` block takes ends the program: it runs the open `FINALLY` parts, shows the
+error, and exits. The message gives the error's number after its text, as `Subscript out of range (error 9)`, and a message
+box has an "OK" only. In the edition `qb64pe` the program asks "Continue?", as QB64pe's does, and a "yes" goes on after
+the failing statement. `QB64PE_NOPROMPT=continue` answers "yes" there, and ends a program of `next`.
+<!-- src: crates\driver\tests\it\tries.rs; libqb\internal\c\libqb\src\error_handle.cpp -->
+
 A program that an error ends exits with code 1; QB64pe's exits with 0.
 <!-- src: language/error-handling "The exit code of a program ended by an error"; D-012 -->
 
 The message of an error that no handler takes names its line and the error. A program built with `--call-trace`,
 or a debug build, adds a `Call stack:` block after them: the procedures that were running, the innermost first, each
-with the line of its call, and each `GOSUB` that has not returned. `call_trace = true` in `[build]` of
-`qb64rust.toml` turns it on for a project.
+with the line of its call, and each `GOSUB` that has not returned. They are the ones of the moment the error was
+raised, also when `FINALLY` parts ran after it. `call_trace = true` in `[build]` of `qb64rust.toml` turns it on for a
+project.
 <!-- src: compiler/call-trace "The call stack of a runtime error"; compiler/cli "When a build has the call trace"; D-076 -->

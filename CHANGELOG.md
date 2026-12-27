@@ -4,6 +4,18 @@ What changed in the compiler `qb64rust`: the language it accepts, the programs i
 `qb64rust.toml`. What changed in the VS Code extension is in [vscode/CHANGELOG.md](vscode/CHANGELOG.md). The two
 are released together under one version number.
 
+## Unreleased
+
+- **A `TRY` block can have a `FINALLY` part**, which runs last, whether or not something went wrong: close a file or free an
+  image there. It also runs when `RETURN`, `EXIT` or `GOTO` leaves the block. A block with a `FINALLY` part needs no `CATCH`; the
+  error then goes on to the caller, after the part has run.
+- **Breaking in the edition `next`: an error that nothing takes ends the program.** It no longer asks "Continue?": the message
+  box has only an "OK", and the exit code is 1. `QB64PE_NOPROMPT=continue` ends such a program too. The edition `qb64pe` keeps
+  the question.
+- **Breaking in the edition `next`: `FINALLY` is a reserved word.** A program that uses it as a name sets
+  `trycatch = "underscore"` under `[extensions]` in `qb64rust.toml`; the word is then `_FINALLY`.
+- **In the edition `next`, the message of such an error shows its number**, as `Subscript out of range (error 9)`.
+
 ## 0.11.0
 
 - **`TRY … CATCH … END TRY` takes run-time errors**, behind the new extension `TRYCATCH`, which the edition `next` turns

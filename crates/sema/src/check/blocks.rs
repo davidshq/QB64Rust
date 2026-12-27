@@ -6,13 +6,22 @@ use super::walk::{Cursor, Event};
 use super::{Checker, NoJoin, R, Skips, first_token_span};
 use crate::{
     BinOp, Branch, Case, CaseItem, Expr, ExprKind, LoopKind, LoopTest, PLACE_ONLY_UNREACHABLE, Place, Stmt, StmtKind,
-    SymbolKind, TestAt, Ty,
+    SymbolKind, TestAt, TryPart, Ty,
 };
 use qb64rust_base::extensions::Feature;
-use qb64rust_base::show_bytes;
+use qb64rust_base::{Span, show_bytes};
 use qb64rust_syntax::SyntaxKind;
 use qb64rust_syntax::ast;
 use qb64rust_syntax::tree::{Node, Tok};
+
+/// A block that an `EXIT` or a `_CONTINUE` may leave, or a part that nothing may ([`Checker::leaves_finally`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Around {
+    Loop(LoopKind),
+    Select,
+    /// A `FINALLY` part, with its line.
+    Finally(u32),
+}
 
 /// What a `FOR EACH` loops over.
 enum EachOver {
@@ -63,6 +72,17 @@ impl<'a> Checker<'a> {
 
     /// A block the walk opened at `node`, other than a procedure: its events are taken up to its end.
     pub(super) fn open_block(&mut self, node: Node<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
+        let around = if ast::ForBlock::cast(node).is_some() {
+            Some(Around::Loop(LoopKind::For))
+        } else if ast::DoBlock::cast(node).is_some() {
+            Some(Around::Loop(LoopKind::Do))
+        } else if ast::WhileBlock::cast(node).is_some() {
+            Some(Around::Loop(LoopKind::While))
+        } else {
+            ast::SelectBlock::cast(node).map(|_| Around::Select)
+        };
+        let open = self.around.len();
+        self.around.extend(around);
         self.stamped(|c| {
             if let Some(b) = ast::IfBlock::cast(node) {
                 c.if_block(b, cur, skips);
@@ -80,6 +100,26 @@ impl<'a> Checker<'a> {
                 c.marked_block(node, Some(cur), skips);
             }
         });
+        self.around.truncate(open);
+    }
+
+    /// The error of a statement (`what`, at `span`) that would leave a `FINALLY` part, which runs to its end (spec
+    /// `language/try-blocks`, "Leaving the FINALLY part"): one stands inside the block that `leaves` takes, or, when it
+    /// takes none, anywhere around the statement.
+    pub(super) fn leaves_finally(&mut self, span: Span, what: &str, leaves: impl Fn(Around) -> bool) -> R<()> {
+        for &a in self.around.iter().rev() {
+            if leaves(a) {
+                break;
+            }
+            if let Around::Finally(line) = a {
+                let msg = format!(
+                    "`{what}` would leave the `FINALLY` part on line {line}, which runs to its end: write it after \
+                     `END TRY`"
+                );
+                return Err(self.error(span, msg));
+            }
+        }
+        Ok(())
     }
 
     /// Runs `check` on a block. A block's own statements check as `$CHECKING` stood at its header, whatever a line
@@ -1259,9 +1299,9 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// `TRY` … `CATCH` … `END TRY` (spec `language/try-blocks`). `SUB _GL` runs on a thread of its own while the main
-    /// program runs, and both have the one pending error, so a block there could take the main program's (design D4
-    /// of `try-catch`).
+    /// `TRY` … `CATCH` … `FINALLY` … `END TRY` (spec `language/try-blocks`). `SUB _GL` runs on a thread of its
+    /// own while the main program runs, and both have the one pending error, so a block there could take the main
+    /// program's (design D4 of `try-catch`).
     fn try_block(&mut self, node: Node<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
         self.stmt.stmt_error = false;
         if self
@@ -1273,25 +1313,45 @@ impl<'a> Checker<'a> {
             let _ = self.error(first_token_span(node), msg);
         }
         self.try_depth += 1;
-        let (body, event) = self.block_body(cur, skips);
-        // Without a `CATCH` (a parse error) the block ends here.
-        let (catch, catch_line, end) = if let Some(Event::Branch(c)) = event {
-            let line = self.line(first_token_span(c));
-            let (catch, end) = self.block_body(cur, skips);
-            (Some(catch), line, end)
-        } else {
-            (None, 0, event)
-        };
+        let resumes = self.resumes.len();
+        let (body, mut event) = self.block_body(cur, skips);
+        let (mut catch, mut finally) = (None, None);
+        while let Some(Event::Branch(part)) = event {
+            let line = self.line(first_token_span(part));
+            let is_finally = ast::FinallyPart::cast(part).is_some();
+            if is_finally {
+                self.around.push(Around::Finally(line));
+            }
+            let stmts;
+            (stmts, event) = self.block_body(cur, skips);
+            if is_finally {
+                self.around.pop();
+            }
+            let slot = if is_finally { &mut finally } else { &mut catch };
+            *slot = Some(TryPart { stmts, line });
+        }
         self.try_depth -= 1;
-        let end_line = match end {
+        if finally.is_some() {
+            for span in self.resumes.split_off(resumes) {
+                self.stmt.stmt_error = false;
+                let msg = "`RESUME` cannot stand in a `TRY` block with a `FINALLY` part, which it would skip: write it \
+                           after `END TRY`";
+                let _ = self.error(span, msg);
+            }
+        }
+        if self.try_depth == 0 {
+            self.resumes.clear();
+        }
+        let end_line = match event {
             Some(Event::Close(Some(e), _)) => self.line(first_token_span(e)),
             _ => 0,
         };
-        if let Some(catch) = catch {
+        // One with neither part is a parse error.
+        if catch.is_some() || finally.is_some() {
             let kind = StmtKind::Try {
                 body,
                 catch,
-                catch_line,
+                finally,
                 end_line,
             };
             self.push(node, kind);
@@ -1557,6 +1617,7 @@ impl<'a> Checker<'a> {
             "DO" => LoopKind::Do,
             "WHILE" => LoopKind::While,
             "SELECT" | "CASE" => {
+                self.leaves_finally(node.span(), &format!("EXIT {word}"), |a| a == Around::Select)?;
                 self.push(node, StmtKind::ExitSelect { case: word == "CASE" });
                 return Ok(());
             }
@@ -1565,7 +1626,15 @@ impl<'a> Checker<'a> {
                 return Err(self.unsupported(first_token_span(node), format!("`{words}`")));
             }
         };
+        self.leaves_finally(node.span(), &format!("EXIT {word}"), |a| a == Around::Loop(kind))?;
         self.push(node, StmtKind::ExitLoop(kind));
+        Ok(())
+    }
+
+    /// `_CONTINUE`; the parser checked that a loop is open in this body.
+    pub(super) fn continue_loop(&mut self, node: Node) -> R<()> {
+        self.leaves_finally(node.span(), "_CONTINUE", |a| matches!(a, Around::Loop(_)))?;
+        self.push(node, StmtKind::Continue);
         Ok(())
     }
 

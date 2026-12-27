@@ -1,14 +1,23 @@
 //! `--dump ir`: the lowering-pair text of design D6.
 
-use crate::RunTarget;
 use crate::{
     Arg, ArrayRef, BinOp, Body, Event, EventHandler, Expr, ExprKind, KeyForm, LabelId, MemValue, OnError, Op, Place,
     PrintItem, PrintTo, ProcKind, Program, Reference, Resize, Resume, RuntimePart, Settings, Shape, Source,
     StartBounds, StmtArg, Storage, Ty, UsingValue, VarId, When,
 };
+use crate::{ErrorTo, RunTarget, Takes};
 
 use qb64rust_base::{show_bytes, to_u32};
 use std::fmt::Write as _;
+
+/// What follows the level of a state: who waits for an error, when the body has one.
+fn takes_text(t: Takes) -> &'static str {
+    match t {
+        Takes::Around => "",
+        Takes::Finally => " finally",
+        Takes::Catch => " protected",
+    }
+}
 
 /// The program's settings on one line: `console, window hidden at the start, runtime parts: icon`.
 fn settings(s: &Settings) -> String {
@@ -31,6 +40,9 @@ fn settings(s: &Settings) -> String {
     }
     if s.compile_stamp {
         parts.push("compile time".to_string());
+    }
+    if s.errors_end {
+        parts.push("errors end the program".to_string());
     }
     if s.error_location {
         parts.push("error location".to_string());
@@ -293,7 +305,11 @@ fn body(p: &Program, b: &Body, out: &mut String) {
             if s.may_raise { " may_raise" } else { "" },
             if s.checked { "" } else { " unchecked" },
             if s.keeps { " keeps" } else { "" },
-            s.catch.map_or_else(String::new, |l| format!(" catch {}", label(b, l)))
+            match s.catch {
+                Some(ErrorTo::Catch(l)) => format!(" catch {}", label(b, l)),
+                Some(ErrorTo::Finally(l)) => format!(" finally {}", label(b, l)),
+                None => String::new(),
+            }
         )
         .unwrap();
         for op in &s.ops {
@@ -355,12 +371,22 @@ fn body(p: &Program, b: &Body, out: &mut String) {
                     writeln!(out, "  PaletteUsing {}({}) {bits}", var(p, *array), index.join(", ")).unwrap();
                 }
                 Op::TryStart => writeln!(out, "  TryStart").unwrap(),
-                Op::TryState { level, protected } => {
-                    writeln!(out, "  TryState {level}{}", if *protected { " protected" } else { "" }).unwrap()
-                }
+                Op::TryState { level, takes } => writeln!(out, "  TryState {level}{}", takes_text(*takes)).unwrap(),
                 Op::TryEnd => writeln!(out, "  TryEnd").unwrap(),
-                Op::Catch { level, protected } => {
-                    writeln!(out, "  Catch {level}{}", if *protected { " protected" } else { "" }).unwrap()
+                Op::Catch { level, takes } => writeln!(out, "  Catch {level}{}", takes_text(*takes)).unwrap(),
+                Op::Leave { slot, way, to } => writeln!(out, "  Leave {slot} way {way} -> {}", label(b, *to)).unwrap(),
+                Op::Finally { slot, level, takes } => {
+                    writeln!(out, "  Finally {slot} state {level}{}", takes_text(*takes)).unwrap();
+                }
+                Op::FinallyEnd { slot, at, ways } => {
+                    let ways: Vec<String> = ways.iter().map(|&l| label(b, l)).collect();
+                    writeln!(
+                        out,
+                        "  FinallyEnd {slot} of {} ways [{}]",
+                        label(b, *at),
+                        ways.join(", ")
+                    )
+                    .unwrap();
                 }
                 Op::Jump(l) => writeln!(out, "  Jump {}", label(b, *l)).unwrap(),
                 Op::Gosub(l) => writeln!(out, "  Gosub {}", label(b, *l)).unwrap(),

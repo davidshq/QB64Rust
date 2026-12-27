@@ -35,8 +35,8 @@ enum Event<'a> {
     Colon,
     /// `ELSE` of a block (`block`), or of a single-line `IF`.
     Else { block: bool },
-    /// `TRY` or `CATCH` of a block, whose parts hold the word themselves.
-    TryWord { word: Tok, catch: bool },
+    /// `TRY`, or `CATCH` or `FINALLY` (`later`), of a block, whose parts hold the word themselves.
+    TryWord { word: Tok, later: bool },
     /// The end of a single-line `IF`, after the events of its branches.
     LineIfEnd,
 }
@@ -249,6 +249,7 @@ fn is_container(k: SyntaxKind) -> bool {
             | TryBlock
             | TryPart
             | CatchPart
+            | FinallyPart
             | ProcDef
             | TypeBlock
             | EnumBlock
@@ -455,8 +456,8 @@ impl Fmt<'_> {
                     }
                     lay.then(&Lay(self.kw("ELSE")));
                 }
-                Event::TryWord { word, catch } => {
-                    if catch {
+                Event::TryWord { word, later } => {
+                    if later {
                         *lhs -= 1;
                     } else {
                         pass.level += 1;
@@ -586,9 +587,9 @@ fn collect<'n>(
                         let block = n.kind() == ElseBranch && first;
                         events[line_of(t.span.start)].push(Event::Else { block });
                     }
-                    Ident if first && matches!(n.kind(), TryPart | CatchPart) => {
-                        let catch = n.kind() == CatchPart;
-                        events[line_of(t.span.start)].push(Event::TryWord { word: t, catch });
+                    Ident if first && matches!(n.kind(), TryPart | CatchPart | FinallyPart) => {
+                        let later = n.kind() != TryPart;
+                        events[line_of(t.span.start)].push(Event::TryWord { word: t, later });
                     }
                     _ => {}
                 }

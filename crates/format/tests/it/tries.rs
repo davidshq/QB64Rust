@@ -87,3 +87,20 @@ fn a_block_on_one_line() {
         "Try\n    Error 100\nCatch\n    Print Err\nEnd Try\nPrint 1\n"
     );
 }
+
+/// Scenario "A FINALLY part" of OpenSpec change `try-finally`, and a block with all three parts in each spelling.
+#[test]
+fn a_finally_part() {
+    assert_eq!(
+        format("try\nx = 1\nfinally\nclose\nend try\n"),
+        "Try\n    x = 1\nFinally\n    Close\nEnd Try\n"
+    );
+    assert_eq!(
+        format_with(
+            "_TRYCATCH",
+            "_try\nx = 1\n_catch\nx = 2\n_finally ' last\nclose\nend _try\nx = 3\n",
+            &Settings::default()
+        ),
+        "_Try\n    x = 1\n_Catch\n    x = 2\n_Finally ' last\n    Close\nEnd _Try\nx = 3\n"
+    );
+}

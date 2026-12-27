@@ -1,0 +1,502 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+==> global.txt <==
+static void qbr_diverged(int32 qbr_n){
+static int32 qbr_on=-1;
+static uint8 qbr_seen[1000];
+static const char *qbr_path=NULL;
+if (qbr_on<0){qbr_path=getenv("QB64RUST_DIVERGENCES");qbr_on=qbr_path&&*qbr_path;}
+if (!qbr_on||qbr_n<0||qbr_n>=1000||qbr_seen[qbr_n]) return;
+qbr_seen[qbr_n]=1;
+FILE *qbr_f=fopen(qbr_path,"ab");
+if (qbr_f){fprintf(qbr_f,"D-%03d\n",(int)qbr_n);fclose(qbr_f);}
+}
+static void qbr_diverged_on(int32 qbr_n){
+if (new_error>=300&&new_error<=315) return;
+const char *qbr_np=getenv("QB64PE_NOPROMPT");
+if ((error_goto_line&&!error_handling)||!qbr_np||(*qbr_np!='y'&&*qbr_np!='Y')) qbr_diverged(qbr_n);
+}
+template <typename QBL, typename QBR> static inline auto qb_safe_idiv(QBL qb_l,QBR qb_r)->decltype(qb_l/qb_r){if (!qb_r){error(11);return (decltype(qb_l/qb_r))0;}if constexpr (std::is_signed_v<decltype(qb_l/qb_r)>&&std::is_integral_v<decltype(qb_l/qb_r)>){if (qb_r==-1&&qb_l==std::numeric_limits<decltype(qb_l/qb_r)>::min()){qbr_diverged(6);error(6);return qb_l;}}return qb_l/qb_r;}
+template <typename QBL, typename QBR> static inline auto qb_safe_mod(QBL qb_l,QBR qb_r)->decltype(qb_l%qb_r){if (!qb_r){error(11);return (decltype(qb_l%qb_r))0;}if constexpr (std::is_signed_v<decltype(qb_l%qb_r)>){if (qb_r==-1){if (qb_l==std::numeric_limits<decltype(qb_l%qb_r)>::min()) qbr_diverged(6);return (decltype(qb_l%qb_r))0;}}return qb_l%qb_r;}
+static_assert(sizeof(ptrszint)==8,"qb64rust: _OFFSET is 8 bytes on this target");
+static_assert(sizeof(mem_block)==56,"qb64rust: _MEM is 56 bytes on this target");
+int32 *__LONG_N=NULL;
+int32 console=1;
+int32 screen_hide_startup=0;
+int32 asserts=0;
+int32 vwatch=0;
+ptrszint data_size=0;
+uint8 *data=(uint8*)calloc(1,1);
+// TRY blocks (OpenSpec change try-catch, design D2 to D5), written into a program that has one. An error rises by
+// staying pending: the test at the end of each statement of a TRY part jumps to its CATCH part, and the test at the end
+// of a procedure's other statements leaves the procedure while a caller runs a TRY part.
+
+// Whether a TRY part is being run, in this procedure or in a caller. SUB _GL runs on a thread of its own and may call
+// the program's procedures, so each thread has one.
+static thread_local uint8 qbr_try_open = 0;
+
+// Whether the line of the pending error is noted: the first test an error meets stands at the line that raised it.
+static uint8 qbr_try_lined = 0;
+
+// Whether an error is pending that a TRY block takes: every one but 300 to 315, the memory errors and a failed _ASSERT,
+// which end the program past a handler of ON ERROR too (fix_error). The other fatal errors never become pending.
+static inline bool qbr_try_takes() {
+    uint32 n = new_error;
+    return n && (n < 300 || n > 315);
+}
+
+static inline void qbr_try_line(uint32 line, uint32 include_line = 0, const char *file = NULL) {
+    if (!qbr_try_lined) {
+        qbr_try_lined = 1;
+        error_set_line(line, include_line, file);
+        error_set_erl();
+    }
+}
+
+// The TRY blocks of one run of a body, whose CATCH parts stand at most N deep in each other. However the run ends, the
+// caller finds its own state again.
+template <int N> struct qbr_try_frame {
+    uint8 before = qbr_try_open; // the caller's
+    uint8 outer;                 // whether a TRY part is open around the whole body
+    uint32 at = 0;               // how many CATCH parts the body is in
+    uint32 kept[N + 1];          // ERR before each of them
+
+    explicit qbr_try_frame(uint8 around) : outer(around) {
+        qbr_try_open = around;
+    }
+    ~qbr_try_frame() {
+        state(0, 0);
+        qbr_try_open = before;
+    }
+    qbr_try_frame(const qbr_try_frame &) = delete;
+    qbr_try_frame &operator=(const qbr_try_frame &) = delete;
+
+    // The body goes on inside `level` CATCH parts, and in a TRY part of its own or not.
+    void state(uint32 level, uint8 open) {
+        if (at > level) {
+            error_err = kept[level];
+            at = level;
+        }
+        qbr_try_open = open ? 1 : outer;
+    }
+
+    // The CATCH part `level` starts: the pending error becomes ERR.
+    void take(uint32 level, uint8 open) {
+        state(level - 1, open);
+        kept[level - 1] = error_err;
+        at = level;
+        error_err = new_error;
+        new_error = 0;
+        qbr_try_lined = 0;
+    }
+};
+#include "qb64rust-error-message.h"
+static const int32 qbr_errors_end=(qb64rust_errors_end=1,0);
+// FINALLY parts (OpenSpec change try-finally, design D2 to D4), written after try_rt.h into a program that has one. A way
+// out of a block with such a part notes its number in the frame and jumps to the part, and a switch at the part's end
+// goes on from there. An error on its way out waits in the frame while the part runs.
+//
+// qbr_try_open has a third value in such a program: 2, only FINALLY parts wait for an error, which is reported after the
+// last of them. It is set in the edition next only, and 1, a TRY part whose block has a CATCH, is kept over it.
+
+// What a FINALLY part goes on with: an error, or the way out of the block by its number.
+struct qbr_try_wait {
+    uint32 way = 0;
+    uint32 number = 0; // the error, 0 for none; then its line as error_set_line has it, its ERL and its message
+    uint32 line = 0;
+    uint32 include_line = 0;
+    const char *file = NULL;
+    double erl = 0;
+    void *message = NULL;
+
+    void drop() {
+        free(message);
+        message = NULL;
+        number = 0;
+    }
+};
+
+// The state of a body whose blocks with a FINALLY part stand at most F deep in each other.
+template <int N, int F> struct qbr_finally_frame : qbr_try_frame<N> {
+    qbr_try_wait waits[F];
+
+    explicit qbr_finally_frame(uint8 around) : qbr_try_frame<N>(around) {
+    }
+    // An error that waited is dropped when the part does not end.
+    ~qbr_finally_frame() {
+        for (int i = 0; i < F; i++)
+            waits[i].drop();
+    }
+
+    // The body goes on in a part whose block has a FINALLY part, or in one that stands in such a part.
+    void watch() {
+        if (!qbr_try_open)
+            qbr_try_open = 2;
+    }
+
+    // A way out of the block, before the jump to its FINALLY part.
+    void leave(uint32 slot, uint32 way) {
+        waits[slot].drop();
+        waits[slot].way = way;
+    }
+
+    // The start of the part. An error that is pending here came from one of the block's tests, which noted its line.
+    void start(uint32 slot) {
+        if (!is_error_pending())
+            return;
+        qbr_try_wait &w = waits[slot];
+        w.drop();
+        w.number = new_error;
+        w.line = func__errorline();
+        w.include_line = func__inclerrorline();
+        w.file = error_included_file();
+        w.erl = get_error_erl();
+        w.message = qb64rust_error_message_keep(w.number);
+        new_error = 0;
+        qbr_try_lined = 0;
+    }
+
+    // The end of the part: the error that waited is pending again, as it was. Whether there is one.
+    bool raise(uint32 slot) {
+        qbr_try_wait &w = waits[slot];
+        if (!w.number)
+            return false;
+        double last = last_line;
+        last_line = w.erl;
+        error_set_erl();
+        last_line = last;
+        error_set_line(w.line, w.include_line, w.file);
+        qb64rust_error_message_restore(w.number, w.message);
+        w.message = NULL;
+        new_error = w.number;
+        w.number = 0;
+        qbevent = 1;
+        qbr_try_lined = 1;
+        return true;
+    }
+};
+
+// In a call-trace build, the call stack where the error was raised: the procedures are left when it is reported.
+static const char *qbr_finally_stack = NULL;
+
+static const char *qbr_finally_hook(uint32_t line, uint32_t include_line, const char *file) {
+    return qbr_finally_stack;
+}
+
+// The report of an error that has passed the last FINALLY part. It ends the program.
+static inline void qbr_finally_report() {
+    if (qbr_finally_stack)
+        libqb_error_call_stack = qbr_finally_hook;
+    fix_error();
+}
+==> regsf.txt <==
+int32 FUNC_SIZE(qbs*_FUNC_SIZE_STRING_F_in);
+==> clear.txt <==
+*__LONG_N=0;
+==> maindata.txt <==
+qbr_finally_frame<1,1> qbr_try(0);
+if(__LONG_N==NULL){
+__LONG_N=(int32*)mem_static_malloc(4);
+*__LONG_N=0;
+}
+==> mainerr.txt <==
+if (!error_handler_history) error_handler_history = qbs_new(0, 0);
+if (error_occurred){ error_occurred=0;
+exit(99);
+}
+==> main.txt <==
+#include "main0.txt"
+#include "main1.txt"
+qbs *func__compdate() {
+return qbs_new_txt("");
+}
+qbs *func__comptime() {
+return qbs_new_txt("");
+}
+qbs *func__compvers() {
+return qbs_new_txt("QB64-PE v4.7.0-GLFW-UNKNOWN");
+}
+==> main0.txt <==
+error_track_line(0,0,NULL);
+S_0:;
+#line 4 "try_finally_next_cpp.bas"
+do{
+#line 4 "try_finally_next_cpp.bas"
+sub__dest(func__console());
+#line 4 "try_finally_next_cpp.bas"
+sub__source(func__console());
+#line 4 "try_finally_next_cpp.bas"
+if(!qbevent)break;evnt(4);}while(r);
+#line 6 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){evnt(6);r=0;}
+#line 6 "try_finally_next_cpp.bas"
+qbr_try.state(0,1);
+#line 7 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_takes()){qbr_try_line(7);goto L_1;}evnt(7);r=0;}
+#line 7 "try_finally_next_cpp.bas"
+qbr_try.state(0,1);
+#line 8 "try_finally_next_cpp.bas"
+do{
+#line 8 "try_finally_next_cpp.bas"
+{auto kept=FUNC_SIZE(qbs_new_txt_len("a.txt",5));if (!qbevent||!is_error_pending()){
+#line 8 "try_finally_next_cpp.bas"
+*__LONG_N=kept;
+#line 8 "try_finally_next_cpp.bas"
+}}
+#line 8 "try_finally_next_cpp.bas"
+qbs_cleanup(qbs_tmp_base,0);
+#line 8 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(8);goto L_3;}evnt(8);}while(r);
+#line 9 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_open&&qbr_try_takes()){qbr_try_line(9);goto L_3;}evnt(9);r=0;}
+#line 9 "try_finally_next_cpp.bas"
+{qbr_try.leave(0,0);goto L_3;}
+#line 9 "try_finally_next_cpp.bas"
+L_3:;
+#line 9 "try_finally_next_cpp.bas"
+qbr_try.start(0);qbr_try.state(0,1);
+#line 10 "try_finally_next_cpp.bas"
+do{
+#line 10 "try_finally_next_cpp.bas"
+tqbs=qbs_new(0,0);
+#line 10 "try_finally_next_cpp.bas"
+qbs_set(tqbs,qbs_new_txt_len("tidy",4));
+#line 10 "try_finally_next_cpp.bas"
+if (is_error_pending()) goto skip1;
+#line 10 "try_finally_next_cpp.bas"
+makefit(tqbs);
+#line 10 "try_finally_next_cpp.bas"
+qbs_print(tqbs,0);
+#line 10 "try_finally_next_cpp.bas"
+qbs_print(nothingstring,1);
+#line 10 "try_finally_next_cpp.bas"
+skip1:
+#line 10 "try_finally_next_cpp.bas"
+qbs_free(tqbs);
+#line 10 "try_finally_next_cpp.bas"
+qbs_cleanup(qbs_tmp_base,0);
+#line 10 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_takes()){qbr_try_line(10);goto L_1;}evnt(10);}while(r);
+#line 11 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_takes()){qbr_try_line(11);goto L_1;}evnt(11);r=0;}if(qbr_try.raise(0)){goto L_1;}
+#line 11 "try_finally_next_cpp.bas"
+L_2:;
+#line 12 "try_finally_next_cpp.bas"
+if(qbr_try_takes()){qbr_try_line(12);goto L_1;}
+#line 12 "try_finally_next_cpp.bas"
+qbr_try.state(0,0);
+#line 12 "try_finally_next_cpp.bas"
+goto L_0;
+#line 12 "try_finally_next_cpp.bas"
+L_1:;
+#line 12 "try_finally_next_cpp.bas"
+qbr_try.take(1,0);
+#line 13 "try_finally_next_cpp.bas"
+do{
+#line 13 "try_finally_next_cpp.bas"
+tqbs=qbs_new(0,0);
+#line 13 "try_finally_next_cpp.bas"
+qbs_set(tqbs,qbs_add(qbs_str((int32)(get_error_err())),qbs_new_txt(" ")));
+#line 13 "try_finally_next_cpp.bas"
+if (is_error_pending()) goto skip2;
+#line 13 "try_finally_next_cpp.bas"
+makefit(tqbs);
+#line 13 "try_finally_next_cpp.bas"
+qbs_print(tqbs,0);
+#line 13 "try_finally_next_cpp.bas"
+qbs_print(nothingstring,1);
+#line 13 "try_finally_next_cpp.bas"
+skip2:
+#line 13 "try_finally_next_cpp.bas"
+qbs_free(tqbs);
+#line 13 "try_finally_next_cpp.bas"
+qbs_cleanup(qbs_tmp_base,0);
+#line 13 "try_finally_next_cpp.bas"
+if(!qbevent)break;evnt(13);}while(r);
+#line 14 "try_finally_next_cpp.bas"
+qbr_try.state(0,0);
+#line 14 "try_finally_next_cpp.bas"
+L_0:;
+#line 15 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){evnt(15);r=0;}
+#line 15 "try_finally_next_cpp.bas"
+qbr_try.state(0,0);qbr_try.watch();
+#line 16 "try_finally_next_cpp.bas"
+do{
+#line 16 "try_finally_next_cpp.bas"
+sub_kill(qbs_new_txt_len("b.txt",5));
+#line 16 "try_finally_next_cpp.bas"
+qbs_cleanup(qbs_tmp_base,0);
+#line 16 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(16);goto L_5;}evnt(16);}while(r);
+#line 17 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_open&&qbr_try_takes()){qbr_try_line(17);goto L_5;}evnt(17);r=0;}
+#line 17 "try_finally_next_cpp.bas"
+{qbr_try.leave(0,0);goto L_5;}
+#line 17 "try_finally_next_cpp.bas"
+L_5:;
+#line 17 "try_finally_next_cpp.bas"
+qbr_try.start(0);qbr_try.state(0,0);
+#line 18 "try_finally_next_cpp.bas"
+do{
+#line 18 "try_finally_next_cpp.bas"
+tqbs=qbs_new(0,0);
+#line 18 "try_finally_next_cpp.bas"
+qbs_set(tqbs,qbs_add(qbs_str((int32)(*__LONG_N)),qbs_new_txt(" ")));
+#line 18 "try_finally_next_cpp.bas"
+if (is_error_pending()) goto skip3;
+#line 18 "try_finally_next_cpp.bas"
+makefit(tqbs);
+#line 18 "try_finally_next_cpp.bas"
+qbs_print(tqbs,0);
+#line 18 "try_finally_next_cpp.bas"
+qbs_print(nothingstring,1);
+#line 18 "try_finally_next_cpp.bas"
+skip3:
+#line 18 "try_finally_next_cpp.bas"
+qbs_free(tqbs);
+#line 18 "try_finally_next_cpp.bas"
+qbs_cleanup(qbs_tmp_base,0);
+#line 18 "try_finally_next_cpp.bas"
+if(!qbevent)break;evnt(18);}while(r);
+#line 19 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){evnt(19);r=0;}if(qbr_try.raise(0)){qbr_finally_report();}
+#line 19 "try_finally_next_cpp.bas"
+L_4:;
+sub_end();
+return;
+}
+==> main1.txt <==
+#line 20 "try_finally_next_cpp.bas"
+int32 FUNC_SIZE(qbs*_FUNC_SIZE_STRING_F_in){
+#line 20 "try_finally_next_cpp.bas"
+qbs *tqbs;
+#line 20 "try_finally_next_cpp.bas"
+ptrszint tmp_long;
+#line 20 "try_finally_next_cpp.bas"
+int32 tmp_fileno;
+#line 20 "try_finally_next_cpp.bas"
+uint32 qbs_tmp_base=qbs_tmp_list_nexti;
+#line 20 "try_finally_next_cpp.bas"
+uint8 *tmp_mem_static_pointer=mem_static_pointer;
+#line 20 "try_finally_next_cpp.bas"
+uint32 tmp_cmem_sp=cmem_sp;
+#line 20 "try_finally_next_cpp.bas"
+qbr_finally_frame<0,1> qbr_try(qbr_try_open);
+#line 20 "try_finally_next_cpp.bas"
+#include "data1.txt"
+#line 20 "try_finally_next_cpp.bas"
+mem_lock *sf_mem_lock;
+#line 20 "try_finally_next_cpp.bas"
+new_mem_lock();
+#line 20 "try_finally_next_cpp.bas"
+sf_mem_lock=mem_lock_tmp;
+#line 20 "try_finally_next_cpp.bas"
+sf_mem_lock->type=3;
+#line 20 "try_finally_next_cpp.bas"
+libqb_check_stack();
+#line 20 "try_finally_next_cpp.bas"
+if (is_error_pending()) goto exit_subfunc;
+#line 20 "try_finally_next_cpp.bas"
+do{
+#line 20 "try_finally_next_cpp.bas"
+qbs_set(_FUNC_SIZE_STRING_F,_FUNC_SIZE_STRING_F_in);
+#line 20 "try_finally_next_cpp.bas"
+qbs_cleanup(qbs_tmp_base,0);
+#line 20 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(20);goto exit_subfunc;}evnt(20);}while(r);
+#line 21 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_open&&qbr_try_takes()){qbr_try_line(21);goto exit_subfunc;}evnt(21);r=0;}
+#line 21 "try_finally_next_cpp.bas"
+qbr_try.state(0,0);qbr_try.watch();
+#line 22 "try_finally_next_cpp.bas"
+do{
+#line 22 "try_finally_next_cpp.bas"
+sub_open(_FUNC_SIZE_STRING_F,3,NULL,NULL,1,NULL,0);
+#line 22 "try_finally_next_cpp.bas"
+qbs_cleanup(qbs_tmp_base,0);
+#line 22 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(22);goto L_1;}evnt(22);}while(r);
+#line 23 "try_finally_next_cpp.bas"
+do{
+#line 23 "try_finally_next_cpp.bas"
+{auto kept=((int32)(func_lof(1)));if (!qbevent){*_FUNC_SIZE_LONG_SIZE=kept;break;}if (!is_error_pending()){*_FUNC_SIZE_LONG_SIZE=kept;}}
+#line 23 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(23);goto L_1;}evnt(23);}while(r);
+#line 23 "try_finally_next_cpp.bas"
+do{
+#line 23 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_open&&qbr_try_takes()){qbr_try_line(23);goto L_1;}evnt(23);r=0;}
+#line 23 "try_finally_next_cpp.bas"
+{qbr_try.leave(0,1);goto L_1;}
+#line 23 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(23);goto L_1;}evnt(23);}while(r);
+#line 24 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_open&&qbr_try_takes()){qbr_try_line(24);goto L_1;}evnt(24);r=0;}
+#line 24 "try_finally_next_cpp.bas"
+{qbr_try.leave(0,0);goto L_1;}
+#line 24 "try_finally_next_cpp.bas"
+L_1:;
+#line 24 "try_finally_next_cpp.bas"
+qbr_try.start(0);qbr_try.state(0,0);
+#line 25 "try_finally_next_cpp.bas"
+do{
+#line 25 "try_finally_next_cpp.bas"
+sub_close(1,1);
+#line 25 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(25);goto exit_subfunc;}evnt(25);}while(r);
+#line 26 "try_finally_next_cpp.bas"
+if(qbevent&&is_error_pending()){if(qbr_try_open&&qbr_try_takes()){qbr_try_line(26);goto exit_subfunc;}evnt(26);r=0;}if(qbr_try.raise(0)){if(qbr_try_open)goto exit_subfunc;qbr_finally_report();}switch(qbr_try.waits[0].way){case 1:goto L_2;}
+#line 26 "try_finally_next_cpp.bas"
+goto L_0;
+#line 26 "try_finally_next_cpp.bas"
+L_2:;
+#line 26 "try_finally_next_cpp.bas"
+do{
+#line 26 "try_finally_next_cpp.bas"
+goto exit_subfunc;
+#line 26 "try_finally_next_cpp.bas"
+if(!qbevent)break;if(qbr_try_open&&qbr_try_takes()){qbr_try_line(26);goto exit_subfunc;}evnt(26);}while(r);
+#line 26 "try_finally_next_cpp.bas"
+L_0:;
+#line 27 "try_finally_next_cpp.bas"
+exit_subfunc:;
+#line 27 "try_finally_next_cpp.bas"
+free_mem_lock(sf_mem_lock);
+#line 27 "try_finally_next_cpp.bas"
+#include "free1.txt"
+#line 27 "try_finally_next_cpp.bas"
+if ((tmp_mem_static_pointer>=mem_static)&&(tmp_mem_static_pointer<=mem_static_limit)) mem_static_pointer=tmp_mem_static_pointer; else mem_static_pointer=mem_static;
+#line 27 "try_finally_next_cpp.bas"
+cmem_sp=tmp_cmem_sp;
+#line 27 "try_finally_next_cpp.bas"
+return *_FUNC_SIZE_LONG_SIZE;
+#line 27 "try_finally_next_cpp.bas"
+}
+==> data1.txt <==
+int32 *_FUNC_SIZE_LONG_SIZE=NULL;
+if(_FUNC_SIZE_LONG_SIZE==NULL){
+_FUNC_SIZE_LONG_SIZE=(int32*)mem_static_malloc(4);
+*_FUNC_SIZE_LONG_SIZE=0;
+}
+qbs *_FUNC_SIZE_STRING_F=NULL;
+if (!_FUNC_SIZE_STRING_F)_FUNC_SIZE_STRING_F=qbs_new(0,0);
+qbs*oldstr0=NULL;
+if(_FUNC_SIZE_STRING_F_in->tmp||_FUNC_SIZE_STRING_F_in->fixed||_FUNC_SIZE_STRING_F_in->readonly){
+oldstr0=_FUNC_SIZE_STRING_F_in;
+if (oldstr0->cmem_descriptor){
+_FUNC_SIZE_STRING_F_in=qbs_new_cmem(oldstr0->len,0);
+}else{
+_FUNC_SIZE_STRING_F_in=qbs_new(oldstr0->len,0);
+}
+memcpy(_FUNC_SIZE_STRING_F_in->chr,oldstr0->chr,oldstr0->len);
+}
+==> free1.txt <==
+qbs_free(_FUNC_SIZE_STRING_F);
+if(oldstr0){
+if(oldstr0->fixed)qbs_set(oldstr0,_FUNC_SIZE_STRING_F_in);
+qbs_free(_FUNC_SIZE_STRING_F_in);
+}
+==> empty: dyninfo.txt inpchain.txt chain.txt onstrig.txt onkey.txt ontimer.txt runline.txt ontimerj.txt onkeyj.txt onstrigj.txt mainfree.txt

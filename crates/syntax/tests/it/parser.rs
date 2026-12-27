@@ -1807,40 +1807,52 @@ fn try_blocks() {
     ));
 }
 
+/// The `FINALLY` part (OpenSpec change `try-finally`): alone, after a `CATCH`, in a block on one line, and empty.
+#[test]
+fn try_finally_blocks() {
+    insta::assert_snapshot!(tree(
+        "$EXTENSIONS:TRYCATCH\nTRY\n    x = 1\nFINALLY\n    CLOSE #1\nEND TRY\nTRY\n    x = 1\nCATCH\n    x = 2\nFINALLY\n    \
+         x = 3\nEND TRY\nTRY: CLOSE: CATCH: x = 3: FINALLY: x = 4: END TRY\nTRY\nCATCH\nFINALLY\nEND TRY\n"
+    ));
+}
+
 /// The accessors of the new nodes: the statements of each part, and the closing line.
 #[test]
 fn try_block_accessors() {
     use qb64rust_syntax::ast::{SourceFile, TryBlock};
-    let program = parse_one(b"$EXTENSIONS:TRYCATCH\nTRY\nx = 1\ny = 2\nCATCH\nz = 3\nEND TRY\n");
+    let program =
+        parse_one(b"$EXTENSIONS:TRYCATCH\nTRY\nx = 1\ny = 2\nCATCH\nz = 3\nFINALLY\nCLOSE\nx = 4\ny = 5\nEND TRY\n");
     assert!(!program.main().diagnostics.has_errors());
     let root = SourceFile::cast(program.main().root()).unwrap();
     let block = root.statements().find_map(TryBlock::cast).unwrap();
     assert_eq!(block.try_part().unwrap().body().count(), 2);
     assert_eq!(block.catch_part().unwrap().body().count(), 1);
+    assert_eq!(block.finally_part().unwrap().body().count(), 3);
     assert!(block.end().is_some());
 }
 
-/// `_TRY`, `_CATCH` and `END _TRY` under `_TRYCATCH`, where the plain words stay names (spec `compiler/extensions`,
+/// `_TRY`, `_CATCH`, `_FINALLY` and `END _TRY` under `_TRYCATCH`, where the plain words stay names (spec `compiler/extensions`,
 /// "The underscore spelling of TRYCATCH").
 #[test]
 fn try_block_underscore_words() {
-    let out = tree("$EXTENSIONS:_TRYCATCH\n_TRY\ntry = 1\n_CATCH\ncatch = 2\nEND _TRY\n");
+    let out = tree("$EXTENSIONS:_TRYCATCH\n_TRY\ntry = 1\n_CATCH\ncatch = 2\n_FINALLY\nfinally = 4\nEND _TRY\n");
     assert!(!out.contains("error"), "{out}");
     assert_eq!(out.matches("TryBlock").count(), 1, "{out}");
-    assert_eq!(out.matches("AssignStmt").count(), 2, "{out}");
+    assert_eq!(out.matches("AssignStmt").count(), 3, "{out}");
 }
 
-/// With `TRYCATCH` off, `try` and `catch` are names, and the tree is that of the same text with other names (spec
+/// With `TRYCATCH` off, `try`, `catch` and `finally` are names, and the tree is that of the same text with other names (spec
 /// `language/try-blocks`, "The words where TRYCATCH is off"). With it on they are reserved, and the error names the
 /// underscore spelling.
 #[test]
 fn try_words_off_and_reserved() {
-    let body = "try = 1: catch = 2: PRINT try + catch\ntry\nCATCH 5\nDIM try AS LONG\n";
+    let body = "try = 1: catch = 2: PRINT try + catch\ntry\nCATCH 5\nDIM try AS LONG\nfinally = 4: PRINT finally\n";
     let (off, errors) = dump_and_errors(body);
     let named = body
         .replace("try", "zry")
         .replace("catch", "zatch")
-        .replace("CATCH", "ZATCH");
+        .replace("CATCH", "ZATCH")
+        .replace("finally", "zinally");
     let (other, other_errors) = dump_and_errors(&named);
     assert_eq!(
         off,
@@ -1848,19 +1860,22 @@ fn try_words_off_and_reserved() {
             .replace("zry", "try")
             .replace("zatch", "catch")
             .replace("ZATCH", "CATCH")
+            .replace("zinally", "finally")
     );
     assert_eq!((errors.len(), other_errors.len()), (0, 0), "{errors:?}");
-    let on = parse_one(b"$EXTENSIONS:TRYCATCH\nDIM try AS LONG\n");
-    let errors = on.main().diagnostics.list();
-    assert!(
-        errors.iter().any(|e| e.message.contains("$EXTENSIONS:_TRYCATCH")),
-        "{errors:?}"
-    );
+    for line in ["DIM try AS LONG", "finally = 4"] {
+        let on = parse_one(format!("$EXTENSIONS:TRYCATCH\n{line}\n").as_bytes());
+        let errors = on.main().diagnostics.list();
+        assert!(
+            errors.iter().any(|e| e.message.contains("$EXTENSIONS:_TRYCATCH")),
+            "{line}: {errors:?}"
+        );
+    }
 }
 
 /// The errors of a block that is not whole, each at its line (spec `language/try-blocks`, "Compile errors of the
-/// block"): no `CATCH`, no `END TRY`, a second `CATCH`, `CATCH` and `END TRY` outside a block, `FINALLY`, and `CATCH`
-/// with a name after it.
+/// block"): neither `CATCH` nor `FINALLY`, no `END TRY`, a second `CATCH` or `FINALLY`, a `CATCH` after the `FINALLY`,
+/// `CATCH`, `FINALLY` and `END TRY` outside a block, and either word with a name after it.
 #[test]
 fn try_block_errors() {
     let lines = |body: &str| dump_and_errors(&format!("$EXTENSIONS:TRYCATCH\n{body}")).1;
@@ -1870,7 +1885,11 @@ fn try_block_errors() {
         "TRY\nCATCH\nx = 1\nCATCH\nEND TRY\n",
         "CATCH\n",
         "END TRY\n",
-        "TRY\nx = 1\nCATCH\nx = 2\nFINALLY\nx = 3\nEND TRY\n",
+        "FINALLY\n",
+        "TRY\nFINALLY\nx = 1\nFINALLY\nEND TRY\n",
+        "TRY\nFINALLY\nx = 1\nCATCH\nEND TRY\n",
+        "TRY\nx = 1\nFINALLY f\nEND TRY\n",
+        "TRY\nx = 1\nFINALLY\nx = 2\n",
         "TRY\nx = 1\nCATCH e\nEND TRY\n",
         "IF x THEN\nTRY\nEND IF\nCATCH\nEND TRY\n",
     ]

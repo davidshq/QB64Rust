@@ -56,7 +56,8 @@ impl<'a> Checker<'a> {
     /// an `IF` and each `CASE` is a block of its own. The label of a `RUN` is found when it stands in any block, since
     /// `RUN` starts the program again.
     ///
-    /// A jump of any kind into a part of a `TRY` block is kept apart ([`Self::jumps_into_try`]).
+    /// A jump of any kind into a part of a `TRY` block is kept apart ([`Self::jumps_into_try`]), and so is one out of a
+    /// `FINALLY` part ([`Self::jumps_out_of_finally`]).
     fn find_jumps_into(&mut self, top: &[Node<'a>], skips: &Skips) {
         let mut cur = Cursor::new(self.program, skips, top.iter().copied());
         let mut places = Places::default();
@@ -73,6 +74,12 @@ impl<'a> Checker<'a> {
             let Some(target) = places.labels.get(label) else {
                 continue;
             };
+            if let Some(line) = path
+                .iter()
+                .find_map(|b| places.finallys.get(b).filter(|_| !target.contains(b)))
+            {
+                self.jumps_out_of_finally.insert(t.span, *line);
+            }
             let first_other = target.iter().enumerate().find(|&(i, b)| path.get(i) != Some(b));
             let entered = first_other.map_or(&[][..], |(i, _)| &target[i..]);
             if let Some(line) = entered.iter().find_map(|b| places.tries.get(b)) {
@@ -109,11 +116,15 @@ impl<'a> Checker<'a> {
                     }
                 }
                 Event::Branch(n) => {
-                    // The `CATCH` part is a part of the same `TRY`.
+                    // The `CATCH` and `FINALLY` parts are parts of the same `TRY`.
                     let line = at.open.pop().flatten().and_then(|b| at.tries.get(&b).copied());
                     at.enter(n);
                     if let Some(line) = line {
                         at.enter_try(line);
+                    }
+                    if ast::FinallyPart::cast(n).is_some() {
+                        at.finallys
+                            .insert(at.blocks.len() - 1, self.line(super::first_token_span(n)));
                     }
                 }
                 Event::Close(..) => {
@@ -529,6 +540,13 @@ impl<'a> Checker<'a> {
             );
             return Err(self.error(t.span, msg));
         }
+        if goto && let Some(line) = self.jumps_out_of_finally.get(&t.span) {
+            let msg = format!(
+                "`GOTO {shown}` would leave the `FINALLY` part on line {line}, which runs to its end: write it after \
+                 `END TRY`"
+            );
+            return Err(self.error(t.span, msg));
+        }
         self.stmt.names.push((SymbolKind::Label(id), t.span));
         Ok(id)
     }
@@ -811,6 +829,9 @@ impl<'a> Checker<'a> {
             let msg = "`RESUME` cannot stand in a FUNCTION: QB64pe's C++ for it does not build";
             return Err(self.error(super::first_token_span(node), msg));
         }
+        if !left_out && self.try_depth > 0 {
+            self.resumes.push(at);
+        }
         let resume = match target {
             None => Resume::Retry,
             Some(t) if self.is_zero(t) => Resume::Retry,
@@ -886,9 +907,9 @@ impl<'a> Checker<'a> {
         Ok(())
     }
 
-    /// The error of a line that is `TRY` or `CATCH` (`word`, in capitals, with or without `_`) in a file where that
-    /// word is none, and that calls no SUB of the name: it names the `$EXTENSIONS` line that turns the word on, or
-    /// the file's own spelling of it.
+    /// The error of a line that is `TRY`, `CATCH` or `FINALLY` (`word`, in capitals, with or without `_`) in a file
+    /// where that word is none, and that calls no SUB of the name: it names the `$EXTENSIONS` line that turns the
+    /// word on, or the file's own spelling of it.
     pub(super) fn try_word_off(&mut self, t: Tok, word: &str) -> Failed {
         let shown = show_bytes(self.text(t.span));
         let plain = word.strip_prefix('_').unwrap_or(word);
@@ -948,6 +969,8 @@ struct Places {
     jumps: Vec<(Tok, Option<ProcId>, Vec<usize>)>,
     /// Of the blocks, the parts of `TRY` blocks, each with the line of its `TRY`.
     tries: HashMap<usize, u32>,
+    /// Of those, the `FINALLY` parts, each with the line of its `FINALLY`.
+    finallys: HashMap<usize, u32>,
 }
 
 impl Places {

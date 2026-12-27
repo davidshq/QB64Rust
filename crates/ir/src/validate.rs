@@ -266,27 +266,49 @@ impl Validator<'_> {
                 self.problem(format!("{name}: label {i} {shown} (line {}) is never placed", l.line));
             }
             if let Some(c) = l.catch
-                && c.0 as usize >= b.labels.len()
+                && c.label().0 as usize >= b.labels.len()
             {
                 self.problem(format!(
                     "{name}: label {i} (line {}) catches at label {}, which this body does not have",
-                    l.line, c.0
+                    l.line,
+                    c.label().0
                 ));
             }
         }
+        // The `FINALLY` parts by the label they start at, each with its slot and how many ways it has.
+        let ops = b.stmts.iter().flat_map(|s| &s.ops);
+        let finallys: Vec<(LabelId, u32, usize)> = ops
+            .filter_map(|op| {
+                if let Op::FinallyEnd { slot, at, ways } = op {
+                    Some((*at, *slot, ways.len()))
+                } else {
+                    None
+                }
+            })
+            .collect();
         for (k, s) in b.stmts.iter().enumerate() {
             let at = At {
                 body: &name,
                 stmt: k,
                 line: s.line,
             };
-            if let Some(l) = s.catch {
-                self.own_label(l, b, &at, "catch");
+            if let Some(c) = s.catch {
+                self.own_label(c.label(), b, &at, "catch");
             }
             for op in &s.ops {
                 self.op(op, b, owner, &at);
                 if matches!(op, Op::TryEnd) && s.catch.is_none() {
                     self.problem(format!("{at}: the end of a `TRY` part outside one"));
+                }
+                if let Op::Leave { slot, way, to } = op
+                    && !finallys
+                        .iter()
+                        .any(|&(l, n, ways)| (l, n) == (*to, *slot) && *way as usize <= ways)
+                {
+                    self.problem(format!(
+                        "{at}: way {way} out of a block whose `FINALLY` part (label {}, slot {slot}) does not have it",
+                        to.0
+                    ));
                 }
             }
         }
@@ -347,7 +369,15 @@ impl Validator<'_> {
             | Op::TryStart
             | Op::TryState { .. }
             | Op::TryEnd
+            | Op::Finally { .. }
             | Op::Return(None) => {}
+            Op::Leave { to, .. } => self.own_label(*to, b, at, "leave"),
+            Op::FinallyEnd { at: part, ways, .. } => {
+                self.own_label(*part, b, at, "the end of a `FINALLY` part");
+                for l in ways {
+                    self.own_label(*l, b, at, "a way out");
+                }
+            }
             Op::Catch { level, .. } => {
                 if *level == 0 {
                     self.problem(format!("{at}: a `CATCH` part no part deep"));
@@ -1799,8 +1829,8 @@ impl Validator<'_> {
 mod tests {
     use super::validate;
     use crate::{
-        AllocMode, Arg, ArrayRef, Body, Event, EventHandler, Expr, ExprKind, Label, LabelId, MemberId, Op, Place, Proc,
-        ProcId, ProcKind, Program, Resume, Settings, Shape, StartBounds, Stmt, Storage, Ty, Var, VarId,
+        AllocMode, Arg, ArrayRef, Body, ErrorTo, Event, EventHandler, Expr, ExprKind, Label, LabelId, MemberId, Op,
+        Place, Proc, ProcId, ProcKind, Program, Resume, Settings, Shape, StartBounds, Stmt, Storage, Ty, Var, VarId,
     };
     use qb64rust_base::{FileId, Span};
 
@@ -2975,11 +3005,11 @@ mod tests {
     fn catch_labels() {
         let mut p = program();
         p.main.labels = vec![label(0)];
-        p.main.stmts[0].catch = Some(LabelId(0));
+        p.main.stmts[0].catch = Some(ErrorTo::Catch(LabelId(0)));
         p.main.stmts[0].ops.push(Op::TryEnd);
         assert_eq!(problems(&p), Vec::<String>::new());
-        p.main.stmts[0].catch = Some(LabelId(7));
-        p.main.labels[0].catch = Some(LabelId(9));
+        p.main.stmts[0].catch = Some(ErrorTo::Finally(LabelId(7)));
+        p.main.labels[0].catch = Some(ErrorTo::Catch(LabelId(9)));
         let got = problems(&p);
         assert_eq!(got.len(), 2, "{got:?}");
         assert!(got[0].contains("catches at label 9"), "{got:?}");
@@ -2989,6 +3019,44 @@ mod tests {
         let got = problems(&p);
         assert_eq!(got.len(), 1, "{got:?}");
         assert!(got[0].ends_with("the end of a `TRY` part outside one"), "{got:?}");
+    }
+
+    /// A way out of a block needs a `FINALLY` part that knows it (OpenSpec change `try-finally`, design D2).
+    #[test]
+    fn finally_ways() {
+        let mut p = program();
+        p.main.labels = vec![label(0), label(0)];
+        let leave = |way| Op::Leave {
+            slot: 0,
+            way,
+            to: LabelId(0),
+        };
+        let end = |ways| Op::FinallyEnd {
+            slot: 0,
+            at: LabelId(0),
+            ways,
+        };
+        p.main.stmts[0].ops.extend([leave(0), leave(1), end(vec![LabelId(1)])]);
+        assert_eq!(problems(&p), Vec::<String>::new());
+        p.main.stmts[0].ops.push(leave(2));
+        let got = problems(&p);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].contains("way 2 out of a block"), "{got:?}");
+        p.main.stmts[0].ops = vec![leave(0)];
+        let got = problems(&p);
+        assert_eq!(got.len(), 1, "{got:?}");
+        p.main.stmts[0].ops = vec![end(vec![LabelId(8)])];
+        let got = problems(&p);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].contains("a way out to label 8"), "{got:?}");
+        p.main.stmts[0].ops = vec![Op::FinallyEnd {
+            slot: 0,
+            at: LabelId(9),
+            ways: Vec::new(),
+        }];
+        let got = problems(&p);
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert!(got[0].contains("the end of a `FINALLY` part to label 9"), "{got:?}");
     }
 
     /// The array of `_UCHARPOS`: of 32-bit integers, typed as its elements, one index per dimension.

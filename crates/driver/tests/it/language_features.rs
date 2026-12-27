@@ -1045,14 +1045,16 @@ fn a_try_block_in_the_editor() {
     let dir = tempfile::tempdir().unwrap();
     let mut c = Client::start(dir.path());
     let f = dir.path().join("p.bas");
-    let text = "$EXTENSIONS:TRYCATCH\nTRY\n    x = 1\nCATCH\n    PRINT ERR\nEND TRY\n";
+    let text = "$EXTENSIONS:TRYCATCH\nTRY\n    x = 1\nCATCH\n    PRINT ERR\nFINALLY\n    CLOSE\nEND TRY\n";
     c.open(&f, text);
     let hover = c.hover(&f, text, "TRY\n    x", 0).expect("a hover of TRY");
     assert!(hover.contains("runs statements that may fail"), "{hover}");
     let hover = c.hover(&f, text, "CATCH\n    P", 0).expect("a hover of CATCH");
     assert!(hover.contains("starts the second part"), "{hover}");
+    let hover = c.hover(&f, text, "FINALLY\n    C", 0).expect("a hover of FINALLY");
+    assert!(hover.contains("starts the last part"), "{hover}");
     let items = c.complete(&f, text, "x = 1", 0, 0);
-    for word in ["TRY", "CATCH"] {
+    for word in ["TRY", "CATCH", "FINALLY"] {
         assert!(
             items.iter().any(|(l, k)| l == word && *k == KEYWORD),
             "{word}: {items:?}"
@@ -1063,8 +1065,10 @@ fn a_try_block_in_the_editor() {
     c.open(&g, text);
     assert!(c.hover(&g, text, "y", 0).is_some());
     let items = c.complete(&g, text, "y", 0, 0);
-    assert!(items.iter().any(|(l, _)| l == "_TRY") && items.iter().any(|(l, _)| l == "_CATCH"));
-    assert!(!items.iter().any(|(l, _)| l == "TRY" || l == "CATCH"), "{items:?}");
+    for word in ["_TRY", "_CATCH", "_FINALLY"] {
+        assert!(items.iter().any(|(l, _)| l == word), "{word}: {items:?}");
+        assert!(!items.iter().any(|(l, _)| l == &word[1..]), "{word}: {items:?}");
+    }
     c.shutdown();
 }
 

@@ -2198,16 +2198,25 @@ pub enum StmtKind {
         /// 1-based source line of the `END SELECT`.
         end_line: u32,
     },
-    /// `TRY` … `CATCH` … `END TRY` of the extension `TRYCATCH` (spec `language/try-blocks`): `body` runs, and when one
-    /// of its statements, or a procedure it calls, raises an error the block takes, `catch` runs instead of the
-    /// rest. No jump enters either part.
+    /// `TRY` … `CATCH` … `FINALLY` … `END TRY` of the extension `TRYCATCH` (spec `language/try-blocks`): `body` runs,
+    /// and when one of its statements, or a procedure it calls, raises an error the block takes, `catch` runs instead
+    /// of the rest. `finally` runs on every way out of the two, and nothing leaves it but its end. At least one of
+    /// `catch` and `finally` is there. No jump enters a part.
     Try {
         body: Vec<Stmt>,
-        catch: Vec<Stmt>,
-        /// 1-based source lines of the `CATCH` and the `END TRY`.
-        catch_line: u32,
+        catch: Option<TryPart>,
+        finally: Option<TryPart>,
+        /// 1-based source line of the `END TRY`.
         end_line: u32,
     },
+}
+
+/// The `CATCH` or the `FINALLY` part of a `TRY` block.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TryPart {
+    pub stmts: Vec<Stmt>,
+    /// 1-based source line of the `CATCH` or the `FINALLY`.
+    pub line: u32,
 }
 
 /// A `CASE` with its items (any of them matching runs the body) and its statements.
@@ -2414,6 +2423,9 @@ pub struct Settings {
     /// `$ERRORLOCATION:ON` stands in the program (design D6 of `m4-builtins-remaining`): the program records the
     /// line of each statement before it runs, for a critical error's message.
     pub error_location: bool,
+    /// The edition `next`: an error that nothing takes ends the program, after its open `FINALLY` parts, and no
+    /// question is asked (spec `compiler/editions`).
+    pub errors_end: bool,
     /// The fixes the program is built with (spec `compiler/fixes`): every later stage reads them here.
     pub fixes: qb64rust_base::fixes::Fixes,
 }

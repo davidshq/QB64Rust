@@ -800,6 +800,9 @@ pub(crate) fn acting_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> Option<Vec<Part<'a>>>
         | Op::TryState { .. }
         | Op::TryEnd
         | Op::Catch { .. }
+        | Op::Leave { .. }
+        | Op::Finally { .. }
+        | Op::FinallyEnd { .. }
         | Op::AssignAll(_)
         | Op::Gosub(_)
         | Op::Return(_)
@@ -833,6 +836,9 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         | Op::TryState { .. }
         | Op::TryEnd
         | Op::Catch { .. }
+        | Op::Leave { .. }
+        | Op::Finally { .. }
+        | Op::FinallyEnd { .. }
         | Op::Jump(_)
         | Op::Branch { .. }
         | Op::Gosub(_)

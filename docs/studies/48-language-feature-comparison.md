@@ -1,10 +1,9 @@
 # 48. Language features: Python, C/C++, Rust, Go, JavaScript and QB64Rust
 
 Written 2026-11-11, at the user's request for a table of the features of leading languages beside QB64Rust's.
-Sections 1 to 3 are a reference table. Sections 4 and 5 weigh adding each missing feature. Nothing here is
-decided. The gaps it shows are discussed in `studies\47` section 6.
-Language extensions are allowed behind a switch (user, `DECISIONS.md` 2026-11-11); the order of the rest is
-not decided (section 5).
+Sections 1 to 3 are a reference table. Section 4 weighs adding each missing feature, and
+section 5 gives the order decided. The gaps it shows are discussed in `studies\47` section 6.
+Language extensions are allowed behind a switch (user, `DECISIONS.md` 2026-11-11).
 The parts about what is built (the web target, enums, lists and maps, modules, macOS, string interpolation,
 `TRY`/`CATCH`, Unicode strings, the package manager) are in
 `archive\48-language-feature-comparison-completed.md`.
@@ -19,47 +18,54 @@ QB64Rust implements the QB64pe 4.7.0 dialect, and adds extensions that a file tu
 or that `edition = "next"` turns on together. Its column names the extension where a feature needs one. Without
 them, its column is also QB64pe's for the language table; it differs from QB64pe's in the tooling table.
 
+The first column of both tables marks where `next`, with every extension on, differs from the other five:
+
+- 🟦 **Missing**: at least three of the five have it, and `next` does not.
+- 🟨 **Partial**: `next` has a smaller form than at least three of the five.
+- 🟪 **Ahead**: `next` has it, and most of the five do not.
+- 🟩 **Parity**: `next` has about what most of the five have, or the five differ too much for a gap either way.
+
 ## 1. Language
 
-| Feature | Python | C / C++ | Rust | Go | JavaScript | QB64Rust |
-|---|---|---|---|---|---|---|
-| Typing | Dynamic, optional hints | Static | Static, inferred | Static, inferred | Dynamic | Static; type suffixes (`%`, `&`, `$`); variables implicit unless `OPTION _EXPLICIT`, a module file or `edition = "next"`, where each declaration also names its type |
-| Execution | Bytecode interpreter | Compiled to native | Compiled to native | Compiled to native | JIT | Compiled to native, through C++ and libqb |
-| Memory | Reference counts and GC | Manual; RAII in C++ | Ownership and borrowing | GC | GC | Runtime-managed strings and arrays; manual `_MEM` blocks; shared records (extension `REFTYPES`) are freed when nothing reaches them, circles too |
-| Null / memory safety | Safe; `None` errors at run time | Unsafe | Safe by default, `Option` | Safe; nil panics | Safe; `undefined` errors | A shared record may be `NOTHING` only where declared `OR NOTHING`, and must be tested before use; arrays and `_MEM` blocks are checked at run time ("Memory region out of range") unless `$CHECKING:OFF` |
-| Error handling | `try`/`except` | Return codes; exceptions in C++ | `Result`, `?`, panics | Error values, `panic`/`recover` | `try`/`catch` | `TRY … CATCH … END TRY` (extension `TRYCATCH`); `ON ERROR GOTO` and `RESUME`, which `next` leaves out; `ERR`, `ERL` |
-| Records | Classes, dataclasses | `struct`; classes in C++ | `struct` | `struct` | Objects, classes | `TYPE`, copied by `=`; `REF TYPE`, shared (extension `REFTYPES`); no methods |
-| Methods / OOP | Classes, inheritance | C++ only | Traits and `impl`, no inheritance | Methods, interfaces, embedding | Prototypes, classes | None |
-| Enums / sum types | `Enum`; unions by hints | `enum`; `std::variant` | `enum` with data | `iota` constants | None | `ENUM … END ENUM` (extension `ENUM`): a checked type of its own, whose members `PRINT` shows by name and `FOR EACH` walks; no data |
-| Generics | Duck typing, generic hints | Templates (C++) | Generics with trait bounds | Generics since 1.18 | Not needed (dynamic) | None; `LIST OF` and `MAP OF` take an element type |
-| Functions as values, closures | Yes | Function pointers; lambdas in C++ | Yes | Yes | Yes | No |
-| Default / optional parameters | Yes, and keyword arguments | C++ only | No | No | Yes | No. Arguments pass by reference by default; with the extension `PARAMS` each is a copy, and `BYREF` shares one |
-| Several results | A tuple: `q, r = f()` | A struct; `auto [q, r] = …` in C++ | A tuple: `let (q, r) = …` | Yes: `q, r := f()` | An array: `const [q, r] = f()` | `RETURNS (q AS LONG, r AS LONG)`, taken by `q, r = f(17, 5)` (extension `RETURNVALUE`) |
-| Operator overloading | Yes | C++ only | Through traits | No | No | No |
-| Pattern matching | `match` since 3.10 | `switch` | `match`, exhaustive | `switch`, type switch | `switch` | `SELECT CASE` with ranges and `IS` |
-| Built-in collections | List, dict, set, tuple | Arrays; STL in C++ | `Vec`, `HashMap` in std | Slices, maps | Array, Map, Set | Arrays: multi-dimensional, any lower bound, `REDIM _PRESERVE`. `LIST OF` and `MAP OF` (extension `COLLECTIONS`): values copied on assignment, maps in insertion order, `FOR EACH` |
-| Strings | Unicode | Bytes; `std::string` | UTF-8 | UTF-8 bytes | UTF-16 | Bytes in CP437, or UTF-8 with `$STRINGS:UTF8` or `edition = "next"`; `STRING * n` fixed length |
-| String interpolation | f-strings | `std::format` (C++20) | `format!` | `Sprintf` | Template literals | `$"{n} items"` (extension `INTERPOLATION`); `PRINT USING` |
-| Modules / namespaces | Modules, packages | Headers; namespaces and modules in C++ | Crates, modules | Packages | ES modules | Module files with `MODULE` and `EXPORT`, brought in by `IMPORT` (extension `MODULES`); otherwise `$INCLUDE` and one global namespace. One compilation unit either way |
-| Concurrency | Threads, `asyncio` | Threads; coroutines in C++20 | Threads, `async`, checked by `Send`/`Sync` | Goroutines, channels | Event loop, `async`, workers | None; `ON TIMER` and `ON KEY` events |
-| Metaprogramming | Decorators, metaclasses | Preprocessor; templates, `constexpr`; static reflection in the approved C++26 draft, which is not yet a published standard (section 7.4) | Macros, `const fn` | `go generate`, reflection | `Proxy`, `Reflect` | `$IF` / `$LET` precompiler |
-| C interop | `ctypes`, C API | Native | `extern "C"` | cgo | Native addons, WebAssembly | `DECLARE LIBRARY` |
-| `GOTO` | No | Yes | No | Yes | No | Yes, with `GOSUB` and line numbers; `next` has no `GOSUB`, and no `GOTO` into a block |
-| Graphics, sound, input in the language | No (libraries) | No | No | No | Browser APIs | Yes: `SCREEN`, `LINE`, `_LOADIMAGE`, `PLAY`, `_SNDOPEN`, mouse, fonts, OpenGL |
+| | Feature | Python | C / C++ | Rust | Go | JavaScript | QB64Rust |
+|---|---|---|---|---|---|---|---|
+| 🟩 | Typing | Dynamic, optional hints | Static | Static, inferred | Static, inferred | Dynamic | Static; type suffixes (`%`, `&`, `$`); variables implicit unless `OPTION _EXPLICIT`, a module file or `edition = "next"`, where each declaration also names its type |
+| 🟩 | Execution | Bytecode interpreter | Compiled to native | Compiled to native | Compiled to native | JIT | Compiled to native, through C++ and libqb |
+| 🟩 | Memory | Reference counts and GC | Manual; RAII in C++ | Ownership and borrowing | GC | GC | Runtime-managed strings and arrays; manual `_MEM` blocks; shared records (extension `REFTYPES`) are freed when nothing reaches them, circles too |
+| 🟩 | Null / memory safety | Safe; `None` errors at run time | Unsafe | Safe by default, `Option` | Safe; nil panics | Safe; `undefined` errors | A shared record may be `NOTHING` only where declared `OR NOTHING`, and must be tested before use; arrays and `_MEM` blocks are checked at run time ("Memory region out of range") unless `$CHECKING:OFF` |
+| 🟩 | Error handling | `try`/`except` | Return codes; exceptions in C++ | `Result`, `?`, panics | Error values, `panic`/`recover` | `try`/`catch` | `TRY … CATCH … FINALLY … END TRY` (extension `TRYCATCH`); `ON ERROR GOTO` and `RESUME`, which `next` leaves out; `ERR`, `ERL` |
+| 🟩 | Records | Classes, dataclasses | `struct`; classes in C++ | `struct` | `struct` | Objects, classes | `TYPE`, copied by `=`; `REF TYPE`, shared (extension `REFTYPES`); no methods |
+| 🟦 | Methods / OOP | Classes, inheritance | C++ only | Traits and `impl`, no inheritance | Methods, interfaces, embedding | Prototypes, classes | None |
+| 🟨 | Enums / sum types | `Enum`; unions by hints | `enum`; `std::variant` | `enum` with data | `iota` constants | None | `ENUM … END ENUM` (extension `ENUM`): a checked type of its own, whose members `PRINT` shows by name and `FOR EACH` walks; no data |
+| 🟦 | Generics | Duck typing, generic hints | Templates (C++) | Generics with trait bounds | Generics since 1.18 | Not needed (dynamic) | None; `LIST OF` and `MAP OF` take an element type |
+| 🟦 | Functions as values, closures | Yes | Function pointers; lambdas in C++ | Yes | Yes | Yes | No |
+| 🟦 | Default / optional parameters | Yes, and keyword arguments | C++ only | No | No | Yes | No. Arguments pass by reference by default; with the extension `PARAMS` each is a copy, and `BYREF` shares one |
+| 🟩 | Several results | A tuple: `q, r = f()` | A struct; `auto [q, r] = …` in C++ | A tuple: `let (q, r) = …` | Yes: `q, r := f()` | An array: `const [q, r] = f()` | `RETURNS (q AS LONG, r AS LONG)`, taken by `q, r = f(17, 5)` (extension `RETURNVALUE`) |
+| 🟦 | Operator overloading | Yes | C++ only | Through traits | No | No | No |
+| 🟩 | Pattern matching | `match` since 3.10 | `switch` | `match`, exhaustive | `switch`, type switch | `switch` | `SELECT CASE` with ranges and `IS` |
+| 🟨 | Built-in collections | List, dict, set, tuple | Arrays; STL in C++ | `Vec`, `HashMap` in std | Slices, maps | Array, Map, Set | Arrays: multi-dimensional, any lower bound, `REDIM _PRESERVE`. `LIST OF` and `MAP OF` (extension `COLLECTIONS`): values copied on assignment, maps in insertion order, `FOR EACH` |
+| 🟩 | Strings | Unicode | Bytes; `std::string` | UTF-8 | UTF-8 bytes | UTF-16 | Bytes in CP437, or UTF-8 with `$STRINGS:UTF8` or `edition = "next"`; `STRING * n` fixed length |
+| 🟩 | String interpolation | f-strings | `std::format` (C++20) | `format!` | `Sprintf` | Template literals | `$"{n} items"` (extension `INTERPOLATION`); `PRINT USING` |
+| 🟩 | Modules / namespaces | Modules, packages | Headers; namespaces and modules in C++ | Crates, modules | Packages | ES modules | Module files with `MODULE` and `EXPORT`, brought in by `IMPORT` (extension `MODULES`); otherwise `$INCLUDE` and one global namespace. One compilation unit either way |
+| 🟦 | Concurrency | Threads, `asyncio` | Threads; coroutines in C++20 | Threads, `async`, checked by `Send`/`Sync` | Goroutines, channels | Event loop, `async`, workers | None; `ON TIMER` and `ON KEY` events |
+| 🟨 | Metaprogramming | Decorators, metaclasses | Preprocessor; templates, `constexpr`; static reflection in the approved C++26 draft, which is not yet a published standard (section 7.4) | Macros, `const fn` | `go generate`, reflection | `Proxy`, `Reflect` | `$IF` / `$LET` precompiler |
+| 🟩 | C interop | `ctypes`, C API | Native | `extern "C"` | cgo | Native addons, WebAssembly | `DECLARE LIBRARY` |
+| 🟩 | `GOTO` | No | Yes | No | Yes | No | Yes, with `GOSUB` and line numbers; `next` has no `GOSUB`, and no `GOTO` into a block |
+| 🟪 | Graphics, sound, input in the language | No (libraries) | No | No | No | Browser APIs | Yes: `SCREEN`, `LINE`, `_LOADIMAGE`, `PLAY`, `_SNDOPEN`, mouse, fonts, OpenGL |
 
 ## 2. Tooling
 
-| Feature | Python | C / C++ | Rust | Go | JavaScript | QB64Rust |
-|---|---|---|---|---|---|---|
-| Package manager | pip | None standard (vcpkg, Conan) | Cargo | Go modules | npm | Built in: `[dependencies]` in `qb64rust.toml`, `qb64rust.lock` and `qb64rust fetch`; no central registry |
-| Formatter | Black, Ruff | clang-format | rustfmt | gofmt | Prettier | Built in (`-y`, and in the editor) |
-| Language server | Pyright | clangd | rust-analyzer | gopls | tsserver | Built in |
-| Debugger | pdb, debugpy | gdb, lldb | gdb, lldb | Delve | Browser and Node tools | By BASIC line, in VS Code |
-| Unit tests | `unittest`, pytest | Libraries | Built in | Built in | Libraries; `node:test` | Built in (`qb64rust test`) |
-| Coverage | coverage.py | gcov, llvm-cov | llvm-cov | Built in | c8, Istanbul | Built in (`--coverage`) |
-| Lints | Ruff, Pylint | clang-tidy | Clippy | `go vet` | ESLint | 17 lints: 13 of our own and QB64pe's 4 warnings |
-| Platforms | Nearly all | Nearly all | Many | Many | Browser and server | Windows x64, Linux x64, macOS on Apple silicon |
-| Web target | Pyodide | Emscripten | WebAssembly | WebAssembly | Native | WebAssembly, through Emscripten (`--target wasm`) |
+| | Feature | Python | C / C++ | Rust | Go | JavaScript | QB64Rust |
+|---|---|---|---|---|---|---|---|
+| 🟨 | Package manager | pip | None standard (vcpkg, Conan) | Cargo | Go modules | npm | Built in: `[dependencies]` in `qb64rust.toml`, `qb64rust.lock` and `qb64rust fetch`; no central registry |
+| 🟩 | Formatter | Black, Ruff | clang-format | rustfmt | gofmt | Prettier | Built in (`-y`, and in the editor) |
+| 🟩 | Language server | Pyright | clangd | rust-analyzer | gopls | tsserver | Built in |
+| 🟩 | Debugger | pdb, debugpy | gdb, lldb | gdb, lldb | Delve | Browser and Node tools | By BASIC line, in VS Code |
+| 🟩 | Unit tests | `unittest`, pytest | Libraries | Built in | Built in | Libraries; `node:test` | Built in (`qb64rust test`) |
+| 🟩 | Coverage | coverage.py | gcov, llvm-cov | llvm-cov | Built in | c8, Istanbul | Built in (`--coverage`) |
+| 🟩 | Lints | Ruff, Pylint | clang-tidy | Clippy | `go vet` | ESLint | 17 lints: 13 of our own and QB64pe's 4 warnings |
+| 🟨 | Platforms | Nearly all | Nearly all | Many | Many | Browser and server | Windows x64, Linux x64, macOS on Apple silicon |
+| 🟩 | Web target | Pyodide | Emscripten | WebAssembly | WebAssembly | Native | WebAssembly, through Emscripten (`--target wasm`) |
 
 ## 3. What stands out
 
@@ -131,21 +137,43 @@ and the user's time to decide and review.
 - **Package manager.** Built in 0.10.0: a `[dependencies]` table in `qb64rust.toml` that pins each library's git
   commit, with a lock file and `qb64rust fetch`. The editor's part is left (`studies\50` §6.4 step 2).
 
-## 5. The panel's view
+## 5. The order, and the panel's view
 
-- **Pragmatic engineer:** default parameters first. They are front-end only and carry little risk.
-- **QB64 engineer:** everything goes behind one switch that a port leaves off. Use plain keywords under the
-  switch, not underscore names.
-- **Compiler engineer:** one OpenSpec change per feature. The ones left are small.
-- **Test engineer:** there is no QB64pe oracle for an extension, so each feature needs its expected outputs
-  written by hand, as the fixes switch does today.
-- **A newcomer from Python or JavaScript**, added because these features are aimed at them: the ones left are
-  missed much later than the first hour.
+Decided (user, 2026-12-27, accepting the panel's order; `DECISIONS.md`). `FINALLY` in the `TRY` block
+(`studies\77` §3) and the rulings on `next` that are not built come first, at least evaluation from left to
+right (Q6 and Q34 of `studies\67` §7) and a fresh variable at each `DIM` (Q13). They settle the order in which
+named arguments run and when a field's default applies. Then, one OpenSpec change each:
 
-**Recommendation:** build in this order: default parameters, methods, procedure references. The order is the
-user's to choose. `FINALLY` in the `TRY` block is already decided (`studies\77` §3; user,
-`DECISIONS.md` 2026-12-26). One place is already fixed: the foreign-object type of
-`studies\53` stage 3 comes last, after these (user, `DECISIONS.md` 2026-12-06).
+| # | Feature | Why here |
+|---|---|---|
+| 1 | Default parameters, with arguments by name | Small, and nothing blocks it: `PARAMS` copies every argument |
+| 2 | References to named SUBs and FUNCTIONs, with no captured variables | A sort by a rule the program gives and C callbacks wait for it |
+| 3 | Defaults on `TYPE` fields | About 150 generated lines in Civil War Strategy (section 7). Designed together with 4 |
+| 4 | Fields by name | About 900 generated lines there. Needing Python to write BASIC is a gap to close (user, 2026-11-16). Filling a record from JSON needs it too |
+| 5 | Sets | Open question: `SET OF`, or a `MAP` used as a set |
+| 6 | Methods on types, no inheritance | They change only how a call is written, and need rules for dotted SUB names and for changing a copied record |
+
+The foreign-object type of `studies\53` stage 3 comes last, after these (user, `DECISIONS.md` 2026-12-06). The
+editor's part of the dependencies (section 4.5) does not depend on this order.
+
+Not built: what section 4.4 lists, and two more:
+
+- **Enums with data.** They need destructuring to be useful, and `OR NOTHING` covers a missing record.
+- **A central package registry.** It is a service to run forever, and pinned git commits work without one.
+
+The panel:
+
+- **Pragmatic engineer:** 1 first, then 2, because 2 unblocks the most.
+- **QB64 engineer:** Visual Basic has precedents for 1 (`Optional`) and 2 (`AddressOf`).
+- **Compiler engineer:** 6 has the hardest name lookup.
+- **Rust engineer:** keep 2 to named procedures. Captured variables would outlive the memory their procedure
+  uses.
+- **Test engineer:** QB64pe cannot judge any of these, so each needs expected outputs reviewed by hand. The
+  game's tuning tests would check 3 and 4.
+- **A newcomer from Python**, added because these features are aimed at them: would put 6 earlier, since
+  `player.Move(3)` is the first thing they would try.
+- **A game author**, added because games are the main use: write part of a new game after 4, and let that show
+  whether methods are missed.
 
 ## 6. A worked example: one status message
 
@@ -209,7 +237,7 @@ Methods on records could shorten the lookups further, to something like `armies(
 
 ### 6.4 What the example changes
 
-- It supports the order of section 5. Interpolation removes most of this line's length, and it is front-end
+- Interpolation removes most of this line's length, and it is front-end
   work only.
 - It shows one feature section 4 did not weigh: references to records. They
   are built for `next` as `REF TYPE` (`studies\65`).

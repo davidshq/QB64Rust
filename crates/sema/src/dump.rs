@@ -851,14 +851,18 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
             StmtKind::Try {
                 body,
                 catch,
-                catch_line,
+                finally,
                 end_line,
             } => {
                 line(out, &format!("Try (END TRY line {end_line})"));
                 heading(out, "Body");
                 stmts(p, body, d + 2, out);
-                heading(out, &format!("Catch line {catch_line}"));
-                stmts(p, catch, d + 2, out);
+                for (name, part) in [("Catch", catch), ("Finally", finally)] {
+                    if let Some(part) = part {
+                        heading(out, &format!("{name} line {}", part.line));
+                        stmts(p, &part.stmts, d + 2, out);
+                    }
+                }
             }
         }
     }

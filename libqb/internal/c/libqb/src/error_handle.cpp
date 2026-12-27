@@ -300,6 +300,11 @@ qbs *func__errormessage(int32_t errorcode, int32_t passed) {
 extern std::atomic<uint8_t> close_program;
 extern double last_line;
 
+// QB64Rust: for an error that waits while a FINALLY part runs, whose line is then set again
+const char *error_included_file() {
+    return includedfilename;
+}
+
 // QB64Rust: ERL for an error that a TRY block takes, as fix_error() sets it for a handler
 void error_set_erl() {
     error_erl = last_line;
@@ -427,17 +432,22 @@ void fix_error() {
 #define FIXERRMSG_UNHAND "Unhandled Error #"
 #define FIXERRMSG_CRIT "Critical Error #"
 
-#define FIXERRMSG_BODY_STACK "Line: %u (in %s)\n%s%s%s"
+#define FIXERRMSG_BODY_STACK "Line: %u (in %s)\n%s%s%s%s"
+        // QB64Rust: a program of the edition next shows the number and does not ask
+        char number[32] = "";
+        if (qb64rust_errors_end)
+            snprintf(number, sizeof(number), " (error %u)", new_error.load());
+        const bool asks = !prevent_handling && !noprompt_on_fatal_error() && !qb64rust_errors_end;
         const char *call_stack = libqb_error_call_stack ? libqb_error_call_stack(ercl, inclercl, inclercl ? includedfilename : NULL) : "";
         len = snprintf(errmess, 0, FIXERRMSG_BODY_STACK, (inclercl ? inclercl : ercl), (inclercl ? includedfilename : FIXERRMSG_MAINFILE), cp,
-                       call_stack, ((!prevent_handling && !noprompt_on_fatal_error()) ? FIXERRMSG_CONT : ""));
+                       number, call_stack, (asks ? FIXERRMSG_CONT : ""));
         errmess = (char *)malloc(len + 1);
         if (!errmess) {
             exit_after_fatal_error(); // At this point we just give up
             return;
         }
         snprintf(errmess, len + 1, FIXERRMSG_BODY_STACK, (inclercl ? inclercl : ercl), (inclercl ? includedfilename : FIXERRMSG_MAINFILE), cp,
-                 call_stack, ((!prevent_handling && !noprompt_on_fatal_error()) ? FIXERRMSG_CONT : ""));
+                 number, call_stack, (asks ? FIXERRMSG_CONT : ""));
 
         len = snprintf(errtitle, 0, FIXERRMSG_TITLE, (!prevent_handling ? FIXERRMSG_UNHAND : FIXERRMSG_CRIT), new_error.load(), binary_name->chr);
         errtitle = (char *)malloc(len + 1);
@@ -451,6 +461,9 @@ void fix_error() {
             fatal_error_alert(errmess, errtitle);
             exit_after_fatal_error();
             return;
+        } else if (qb64rust_errors_end) {
+            fatal_error_alert(errmess, errtitle);
+            v = 2; // "no"
         } else {
             v = unhandled_error_alert(errmess, errtitle);
         }

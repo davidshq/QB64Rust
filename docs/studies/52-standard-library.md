@@ -41,7 +41,7 @@ the same gaps.
 | Lists, maps, sets, queues, stacks | Pack: a740g/QBDS. Toolbox64: `DS/HashTable` (over C++ `unordered_map`). GJ_LIB: `ARR`, `DICT` | Lists and maps, yes: `LIST OF` and `MAP OF`, behind the extension `COLLECTIONS`. No sets, queues or stacks | **Standard**, as a language feature; lists and maps built |
 | JSON parse and write | Pack: MattKilgore/QB64pe-Json | No | **Standard** |
 | Dates and times: parts, formatting, timestamps | Pack: RhoSigma/QB-Time (`strftime`). Steve's Toolbox: Date Library | `DATE$`, `TIME$` and `TIMER` only | **Standard** |
-| Formatting numbers and text | Pack: RhoSigma/QB-StdIo (`printf`). Toolbox64: `Core/String` | Partly: `PRINT USING`, and string interpolation (`$"{n} items"`, the extension `INTERPOLATION`) | **Standard**, as formatting |
+| Formatting numbers and text | Pack: RhoSigma/QB-StdIo (`printf`). Toolbox64: `Core/String` | Partly: `PRINT USING`, `_TOSTR$(x, digits)`, and string interpolation (`$"{n} items"`, the extension `INTERPOLATION`) | **Standard**, as formatting |
 | String helpers: split, join, find, replace, trim | GJ_LIB: `STRINGS`. Toolbox64: `Core/String` | Partly: `INSTR`, `MID$`, `_TRIM$` | **Standard** |
 | Command-line arguments by name | Toolbox64: `CLI/Args` | `COMMAND$` and `_COMMANDCOUNT`, with no option parsing | **Standard** |
 | File paths: name, folder, extension | Toolbox64: `FS/Pathname` | No | **Standard** |
@@ -74,11 +74,7 @@ the same gaps.
    sorting. Written to compile with QB64pe 4.7.0 too, a program that uses it stays portable. It is shipped with
    each release, so its version always matches the compiler's.
 3. **Ship or fetch others' libraries.** All four collections are MIT, MIT-0 or public domain (Toolbox64's `external\` folder holds third-party
-   code under its own licenses). `AGENTS.md` working rule 3 names none of them, so taking other authors' code in
-   is the user's call.
-
-These can be combined: option 1 for lists, maps and process capture; option 2 for the rest; option 3 for what
-others have and we do not write. Option 3 would use the dependencies per project of `studies\50` §6.
+   code under its own licenses).
 
 **The form chosen** (user, `DECISIONS.md` 2026-12-06):
 - The standard library is a set of modules (`IMPORT`, the extension `MODULES`), shipped with the compiler. It is
@@ -86,7 +82,7 @@ others have and we do not write. Option 3 would use the dependencies per project
 - Process capture is a function of one of these modules, not a built-in word.
 - Lists and maps are the one part built into the language, as the extension `COLLECTIONS`.
 - Everything in it is written fresh here. Others' libraries are not shipped in a release or adapted into it.
-  They are fetched only when a project's `[dependencies]` names them (`studies\50` §6.4 step 1).
+  They are fetched only when a project's `[dependencies]` names them (built, `studies\50` §6.3).
 - It holds small things that many programs need. What is large, hard to keep secure, or built on other people's
   code is a package that a project adds through `[dependencies]`: an HTTP server and SQLite, someday (user,
   `DECISIONS.md` 2026-12-17).
@@ -95,14 +91,17 @@ others have and we do not write. Option 3 would use the dependencies per project
 their own:
 - There is one module per subject. Each has its own folder, version, tests and changelog, all in this repo.
 - Every compiler release embeds a tested set of them, so `IMPORT` works offline with nothing to install.
-- Once `[dependencies]` is built, a project can pin a newer version of one module without a new compiler. Each
-  module states the oldest compiler it works with.
+- A project can pin a newer version of one module without a new compiler: a dependency that holds `text.bas` at its
+  top replaces the embedded `Text` (spec `compiler/dependencies`). Each module states the oldest compiler it works
+  with.
 - A module is plain BASIC where possible. Its C++ helper, such as `text_rt.h`, is part of the compiler, so a change
   that needs a new helper waits for a compiler release.
 - A change to one module is tested with its own tests and the programs that import it. What is supported is the
   shipped set, and a newer module on the current compiler, not every combination.
 
-Today `Text` is one file, `crates\builtins\src\text.bas`, with no version of its own.
+Today `Text` is one file, `crates\builtins\src\text.bas`, with no folder, version or changelog of its own, and it
+does not state its oldest compiler. That comes with the next module built (`docs\todo\someday\language.md`, group
+`library`).
 
 Other languages do it in three ways. Go's main library is tied to its release, with
 [`golang.org/x`](https://go.dev/wiki/X-Repositories) kept outside it under looser promises. Deno's
@@ -118,14 +117,11 @@ chosen.
 ## 5. The panel's view
 
 - **Pragmatic engineer:** start with process capture. It is the gap people hit first, and it changes no syntax.
-- **QB64 engineer:** our own BASIC library should compile with QB64pe too.
-- **Compiler/languages engineer:** lists and maps belong in the language, where the checker knows their element
-  types (`studies\48`).
-- **Rust engineer:** Toolbox64's `HashTable` shows the shape of built-in maps: a thin layer over C++'s
-  `unordered_map`.
 - **Test engineer:** QB64pe is no oracle for the new parts, so each needs expected outputs written by hand.
-- **A newcomer from Python or JavaScript**, added because a standard library is mostly for them: JSON, maps,
+- **A newcomer from Python or JavaScript**, added because a standard library is mostly for them: JSON,
   string helpers and process capture are what they look for in the first week.
+
+The advice that is built or decided is in the archive file.
 
 **Recommendation:** process capture first. The order and the rows are in `docs\todo\someday\language.md`, group
 `library`.

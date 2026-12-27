@@ -141,6 +141,7 @@ pub fn items(ix: Option<&Indexed>, offset: Option<(FileId, u32)>, before: &str) 
             &[
                 ("TRY", CompletionItemKind::KEYWORD),
                 ("CATCH", CompletionItemKind::KEYWORD),
+                ("FINALLY", CompletionItemKind::KEYWORD),
             ],
         ),
     ];

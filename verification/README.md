@@ -1130,6 +1130,10 @@ block, which ends the program.
   of each kind there. `x01` to `x04`: a `_BIT` and a `TYPE` with a `STRING` member in `COMMON`, which QB64pe rejects,
   also as arrays with bounds; `x05`: the arrays never given bounds, which it accepts. `x06`: a `_MEM` and an `_OFFSET`.
   `x07`: an array of fixed-length strings, which QB64pe rejects and this compiler takes (D-133)
+- `v107*`: the `FINALLY` part of a `TRY` block (2026-12-27; `$EXTENSIONS:TRYCATCH`, so each is judged by its `diverged\`
+  output). `a1`: every way out of a block (its end, `RETURN`, each `EXIT`, `_CONTINUE`, `GOTO`, an error) from every place
+  in it and in a block inside it, a line of output each. `b1`: procedures left through their parts while they hold values,
+  by an error three calls deep and in a SUB that calls itself; the number of rounds may be given on the command line
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

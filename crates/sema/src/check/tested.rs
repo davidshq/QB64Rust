@@ -92,6 +92,33 @@ impl State {
         }
     }
 
+    /// Nothing is known of `path` any more, nor of what is named through it; of no name for `None`.
+    fn forget(&mut self, path: Option<&Path>) {
+        match path {
+            Some(p) => {
+                self.known.retain(|q| !q.starts_with(p));
+                self.beside.retain(|q| !q.starts_with(p));
+            }
+            None => {
+                self.known.clear();
+                self.beside.clear();
+            }
+        }
+    }
+
+    /// The way here goes through a `FINALLY` part too, which assigns to `killed` and ends as `end`: what is known at
+    /// its end is known here.
+    fn went_through(&mut self, killed: &[Option<Path>], end: &State) {
+        if self.dead || end.dead {
+            *self = State::dead();
+            return;
+        }
+        for path in killed {
+            self.forget(path.as_ref());
+        }
+        self.known.extend(end.known.iter().cloned());
+    }
+
     fn dead() -> State {
         State {
             dead: true,
@@ -147,16 +174,7 @@ pub(super) fn run(prog: &Program, map: &SourceMap, diags: &mut Diagnostics) {
 impl Pass<'_> {
     /// Nothing is known of `path` any more, nor of what is named through it; of no name for `None`.
     fn kill(&mut self, path: Option<Path>, st: &mut State) {
-        match &path {
-            Some(p) => {
-                st.known.retain(|q| !q.starts_with(p));
-                st.beside.retain(|q| !q.starts_with(p));
-            }
-            None => {
-                st.known.clear();
-                st.beside.clear();
-            }
-        }
+        st.forget(path.as_ref());
         if let Some(kills) = &mut self.kills {
             kills.push(path);
         }
@@ -390,6 +408,22 @@ impl Pass<'_> {
         }
     }
 
+    /// The statements of a part of a `TRY` block, and each name they assign to.
+    fn part(&mut self, list: &[Stmt], st: &mut State) -> Vec<Option<Path>> {
+        if let Some(from) = self.kills.as_ref().map(Vec::len) {
+            self.list(list, st);
+            return self.kills.as_ref().map_or_else(Vec::new, |k| k[from..].to_vec());
+        }
+        // A walk of its own first, as a loop's.
+        let outer = std::mem::take(&mut self.open);
+        self.kills = Some(Vec::new());
+        self.list(list, &mut State::default());
+        self.open = outer;
+        let killed = self.kills.take().unwrap_or_default();
+        self.list(list, st);
+        killed
+    }
+
     fn list(&mut self, list: &[Stmt], st: &mut State) {
         for s in list {
             self.stmt(s, st);
@@ -466,29 +500,43 @@ impl Pass<'_> {
                 self.expr(selector, st);
                 self.select(*every, cases, else_.as_deref(), st);
             }
-            StmtKind::Try { body, catch, .. } => {
-                // An error may leave the `TRY` part after any of its statements: what it assigns to is not known in
-                // the `CATCH` part.
-                let mut caught = st.clone();
-                let killed = if self.kills.is_some() {
-                    let from = self.kills.as_ref().map_or(0, Vec::len);
-                    self.list(body, st);
-                    self.kills.as_ref().map_or_else(Vec::new, |k| k[from..].to_vec())
+            StmtKind::Try {
+                body, catch, finally, ..
+            } => {
+                let finally = finally.as_ref().map(|f| &f.stmts[..]);
+                // What the `EXIT`s and `_CONTINUE`s of the block bring goes through the `FINALLY` part, so it is kept
+                // apart from what the open blocks have already.
+                let had: Vec<Open> = if finally.is_some() {
+                    let fresh = self.open.iter().map(|o| Open::new(o.block)).collect();
+                    std::mem::replace(&mut self.open, fresh)
                 } else {
-                    // A walk of its own first, as a loop's.
-                    let outer = std::mem::take(&mut self.open);
-                    self.kills = Some(Vec::new());
-                    self.list(body, &mut State::default());
-                    self.open = outer;
-                    let killed = self.kills.take().unwrap_or_default();
-                    self.list(body, st);
-                    killed
+                    Vec::new()
                 };
-                for path in killed {
+                // An error may leave a part after any of its statements: what it assigns to is not known in the part
+                // that follows.
+                let mut caught = st.clone();
+                for path in self.part(body, st) {
                     self.kill(path, &mut caught);
                 }
-                self.list(catch, &mut caught);
-                *st = std::mem::take(st).join(caught);
+                let mut last = caught.clone();
+                if let Some(catch) = catch {
+                    for path in self.part(&catch.stmts, &mut caught) {
+                        self.kill(path, &mut last);
+                    }
+                    *st = std::mem::take(st).join(caught);
+                }
+                let Some(finally) = finally else {
+                    return;
+                };
+                let killed = self.part(finally, &mut last);
+                let mut left = std::mem::replace(&mut self.open, had);
+                for (open, left) in self.open.iter_mut().zip(&mut left) {
+                    for (to, from) in [(&mut open.after, &mut left.after), (&mut open.next, &mut left.next)] {
+                        from.went_through(&killed, &last);
+                        *to = std::mem::take(to).join(std::mem::take(from));
+                    }
+                }
+                st.went_through(&killed, &last);
             }
             StmtKind::ExitLoop(kind) => self.leave(|b| b == Block::Loop(*kind), false, st),
             StmtKind::Continue => self.leave(|b| b != Block::Select, true, st),

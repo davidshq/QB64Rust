@@ -1,0 +1,5 @@
+
+Expected )
+Caused by (or after):
+LINE 28:FUNCTION GO ( WAY AS LONG , PLACE AS LONG ) RETURNS LONG
+exit=1

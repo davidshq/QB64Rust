@@ -23,8 +23,8 @@ In a handler `ERR` is the number of the error. Outside a handler, and after `RES
 
 In the [`CATCH`](catch.md) part of a `TRY` block `ERR` is the number of the error the part took, also after a call of a
 procedure that took an error of its own. After `END TRY`, and when `EXIT`, `RETURN` or `GOTO` leaves the part, it is what
-it was before the block. When a handler of `ON ERROR` takes a second error inside the part, `ERR` is 0 after its `RESUME`:
-store `ERR` in a variable first where that may happen.
+it was before the block. In a [`FINALLY`](finally.md) part it is that too. When a handler of `ON ERROR` takes a second
+error inside the `CATCH` part, `ERR` is 0 after its `RESUME`: store `ERR` in a variable first where that may happen.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
 ## Errors

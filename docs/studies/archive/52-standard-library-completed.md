@@ -2,7 +2,13 @@
 
 Parts of `studies\52-standard-library.md` moved here on 2026-12-09, under the same headings. They are the two
 questions of §4, answered by the user on 2026-12-06 (`DECISIONS.md`), and the recommendation that asked for
-them. Read only when needed (`CLAUDE.md` working rule 7).
+them. How §3's three ways were to be combined, and the panel's advice that is built or decided, followed on
+2026-12-27. Read only when needed (`CLAUDE.md` working rule 7).
+
+## 3. Three ways to provide a standard library
+
+The proposal of 2026-11-16 combined them: built-in words for lists, maps and process capture, our own BASIC library
+for the rest, and others' libraries for what we do not write. The user chose the form on 2026-12-06 (§4 below).
 
 ## 4. Questions for the user
 
@@ -17,6 +23,12 @@ them. Read only when needed (`CLAUDE.md` working rule 7).
    §6.4).
 
 ## 5. The panel's view
+
+- **QB64 engineer:** our own BASIC library should compile with QB64pe too. The user decided otherwise on 2026-12-06.
+- **Compiler/languages engineer:** lists and maps belong in the language, where the checker knows their element
+  types (`studies\48`). Built as the extension `COLLECTIONS`.
+- **Rust engineer:** Toolbox64's `HashTable` shows the shape of built-in maps: a thin layer over C++'s
+  `unordered_map`.
 
 **Recommendation** as written on 2026-11-16: answer §4. Then add one `SOMEDAY.md` row for each standard item of
 §2 (process capture first, among the extension words).

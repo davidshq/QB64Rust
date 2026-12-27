@@ -10,8 +10,13 @@ TRY
     statements
 CATCH
     statements
+FINALLY
+    statements
 END TRY
 ```
+
+The `FINALLY` part may be left out.
+<!-- src: crates\syntax\tests\it\parser.rs -->
 
 ## Behavior
 
@@ -37,8 +42,7 @@ Print or log `_ERRORMESSAGE$` in a `CATCH` part, also while you expect one error
 55 where a file was left open, or 9 from a mistake in the lines of the block. A part that says nothing hides it.
 <!-- src: libqb\internal\c\libqb\src\error_handle.cpp -->
 
-A file that the `TRY` part opened stays open when a later statement fails. Close it after `END TRY`, where both parts go
-on:
+A file that the `TRY` part opened stays open when a later statement fails. Close it in a [`FINALLY`](finally.md) part:
 
 ```text
 TRY
@@ -46,16 +50,17 @@ TRY
     LINE INPUT #1, title$
 CATCH
     PRINT _ERRORMESSAGE$
+FINALLY
+    CLOSE #1
 END TRY
-CLOSE #1
 ```
 
 `CLOSE` of a file that is not open does nothing.
 <!-- src: language/file-io "OPEN and CLOSE" -->
 
 A block does not take the errors of its own `CATCH` part. They go to the next `TRY` part around it, in the same procedure
-or a calling one. `ERROR ERR, _ERRORMESSAGE$` passes the error on that way, with its number and text; its line is then the
-line of that `ERROR`.
+or a calling one, after the block's `FINALLY` part. `ERROR ERR, _ERRORMESSAGE$` passes the error on that way, with its
+number and text; its line is then the line of that `ERROR`.
 <!-- src: crates\driver\tests\it\tries.rs -->
 
 ## Errors
@@ -105,5 +110,5 @@ Not run: QB64pe rejects a file with a `$EXTENSIONS` line (DIVERGENCES-QB64PE.md 
 
 ## See also
 
-[`TRY`](try.md), [`ERR`](err.md), [`_ERRORMESSAGE$`](_errormessage-str.md), [`_ERRORLINE`](_errorline.md),
+[`TRY`](try.md), [`FINALLY`](finally.md), [`ERR`](err.md), [`_ERRORMESSAGE$`](_errormessage-str.md), [`_ERRORLINE`](_errorline.md),
 [`ERROR`](error.md)

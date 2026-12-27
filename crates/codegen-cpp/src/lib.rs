@@ -66,7 +66,7 @@ pub use trace::Trace;
 use decl::is_qbs;
 use names::{c_string, line_name};
 use qb64rust_base::FileId;
-use qb64rust_ir::{Body, LabelId, Op, Program, RunTarget, Shape, StartBounds, Var};
+use qb64rust_ir::{Body, ErrorTo, LabelId, Op, Program, RunTarget, Shape, StartBounds, Var};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
@@ -219,7 +219,9 @@ fn emit_all(
                 .any(|op| matches!(op, Op::Run(t) if !matches!(t, RunTarget::File(_))))
         }),
         tries: tries::in_program(p),
+        finallys: tries::finally_in_program(p),
         try_test: String::new(),
+        try_to: None,
         handlers: Vec::new(),
         body: &p.main,
         k: 0,
@@ -412,6 +414,10 @@ fn emit_all(
         global.push_str(tries::RUNTIME);
     }
     global.push_str(tries::message_header(p));
+    global.push_str(tries::errors_end(p));
+    if e.finallys {
+        global.push_str(tries::FINALLY_RUNTIME);
+    }
     // A UTF-8 program's screen reads characters (OpenSpec change `utf8-screen`, design D1).
     global.push_str(text::screen_flag(p));
     global.push_str(&e.chain_globals());
@@ -431,6 +437,9 @@ fn emit_all(
     // Also last: the sites of a call-trace build are numbered while the bodies are emitted.
     if let Some(c) = &e.call_trace {
         global.push_str(&c.table(p));
+        if e.keeps_stack() {
+            global.push_str(tries::FINALLY_STACK);
+        }
     }
     let info = debug_files.map(|f| e.debug_info(f));
     (Fragments { files }, info)
@@ -510,8 +519,11 @@ struct Emitter<'a> {
     /// The program has a `TRY` block: `try_rt.h` goes into `global.txt`, and the statements get their tests
     /// ([`Emitter::try_test_at`]).
     tries: bool,
-    /// The test of the statement being emitted.
+    /// The program has a `FINALLY` part: `finally_rt.h` goes into `global.txt` too.
+    finallys: bool,
+    /// The test of the statement being emitted, and where it goes.
     try_test: String,
+    try_to: Option<ErrorTo>,
     /// Handler labels; handler number N is entry N - 1.
     handlers: Vec<LabelId>,
     /// The body being emitted, whose labels the jumps name, and its number K (0 for the main module).

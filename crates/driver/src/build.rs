@@ -3781,6 +3781,7 @@ mod tests {
             exe_icon: false,
             version_info: None,
             error_location: false,
+            errors_end: false,
             fixes: qb64rust_base::fixes::Fixes::OFF,
         }
     }

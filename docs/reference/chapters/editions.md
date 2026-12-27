@@ -37,6 +37,7 @@ edition = "next"
 | Declared variables | no | yes |
 | A label that nothing uses | a [warning](lints.md) | an error |
 | An assignment that fails | stores 0 or `""` for the part that failed | stores nothing |
+| An error that nothing takes | the program asks "Continue?" | [the program ends](error-handling.md#a-program-ended-by-an-error), after its open `FINALLY` parts |
 | The older forms [below](#forms-that-next-leaves-out) | yes | errors |
 | The forms [only `next` allows](#forms-only-next-allows) | errors | yes |
 <!-- src: compiler/editions "What the next edition turns on"; compiler/editions "The qb64pe edition"; compiler/editions "Forms the next edition leaves out"; compiler/editions "Forms only the next edition allows" -->
@@ -185,6 +186,11 @@ longer name a variable or a procedure, and a statement that fails stores nothing
 ([Handling errors](error-handling.md#what-a-failing-statement-leaves-behind)). A project that uses one of the words as a
 name sets `trycatch = "underscore"` in its `[extensions]` table.
 <!-- src: compiler/extensions "The plain spelling and the underscore spelling"; crates\driver\tests\it\tries.rs; verification\v105_a1_failing_stores; verification\v105_a2_failing_stores_off -->
+
+`FINALLY` joined `TRYCATCH` after release 0.11.0, and it is a reserved word too, with the same setting for a project that uses
+it as a name. Since then a program of `next` no longer asks "Continue?" at an error that nothing takes: it ends, with the exit
+code 1.
+<!-- src: crates\driver\tests\it\tries.rs -->
 
 The forms that `next` [leaves out](#forms-that-next-leaves-out) became errors after release 0.8.0, and `ON ERROR` and
 `RESUME` in release 0.11.0. A program that has one no longer compiles until it is written the other way.

@@ -236,7 +236,7 @@ pub enum SyntaxKind {
     BlockEnd,
     /// A closer or a branch of a block opened in another file (design D8 of `m4-statements-metacommands`), as a
     /// statement: one `NextStmt`, `LoopStmt`, `BlockEnd` or `ProcEnd`, or an `ElseIfBranch`, `ElseBranch`,
-    /// `CaseClause` or `CatchPart` that holds only its header (its statements follow as statements).
+    /// `CaseClause`, `CatchPart` or `FinallyPart` that holds only its header (its statements follow as statements).
     CrossCloser,
     /// Multi-line `IF`: an `IfBranch`, any `ElseIfBranch`es, an optional `ElseBranch`, and a `BlockEnd`.
     IfBlock,
@@ -282,12 +282,15 @@ pub enum SyntaxKind {
     CaseHeader,
     /// `IS <op> expr`, `expr TO expr` or `expr`
     CaseItem,
-    /// `TRY` block of the extension `TRYCATCH`: a `TryPart`, a `CatchPart` and a `BlockEnd` (`END TRY`).
+    /// `TRY` block of the extension `TRYCATCH`: a `TryPart`, a `CatchPart`, a `FinallyPart` or both, and a
+    /// `BlockEnd` (`END TRY`).
     TryBlock,
     /// `TRY` and its statements.
     TryPart,
     /// `CATCH` and its statements.
     CatchPart,
+    /// `FINALLY` and its statements.
+    FinallyPart,
     /// `TYPE` block: a `TypeHeader`, `TypeField`s and a `BlockEnd`.
     TypeBlock,
     /// `TYPE name`

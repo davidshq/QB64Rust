@@ -128,6 +128,7 @@ node_wrapper!(
     TryBlock,
     TryPart,
     CatchPart,
+    FinallyPart,
     TypeBlock,
     TypeHeader,
     TypeField,
@@ -1462,6 +1463,11 @@ impl<'a> TryBlock<'a> {
         child(self.0, CatchPart::cast)
     }
 
+    /// The `FINALLY` part; the first one of a block with two (a parse error).
+    pub fn finally_part(self) -> Option<FinallyPart<'a>> {
+        child(self.0, FinallyPart::cast)
+    }
+
     /// The `END TRY`; `None` when it is missing.
     pub fn end(self) -> Option<BlockEnd<'a>> {
         child(self.0, BlockEnd::cast)
@@ -1475,6 +1481,12 @@ impl<'a> TryPart<'a> {
 }
 
 impl<'a> CatchPart<'a> {
+    pub fn body(self) -> impl Iterator<Item = Node<'a>> + 'a {
+        body_of(self.0, &[])
+    }
+}
+
+impl<'a> FinallyPart<'a> {
     pub fn body(self) -> impl Iterator<Item = Node<'a>> + 'a {
         body_of(self.0, &[])
     }

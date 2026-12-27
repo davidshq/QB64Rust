@@ -275,6 +275,7 @@ NOTHING = 6
 # 11: run-time errors (OpenSpec change try-catch)
 TRY = 11
 CATCH = 11
+FINALLY = 11
 # 18: memory
 _MEMCOPY = 18
 # 19: libraries
@@ -528,6 +529,7 @@ NOTHING = "keyword"
 # The extension TRYCATCH (OpenSpec change try-catch).
 TRY = "keyword"
 CATCH = "keyword"
+FINALLY = "keyword"
 # Option words of one statement (PUT's _CLIP, SHELL's _DONTWAIT and _HIDE), listed so the index and the hover find them.
 _CLIP = "keyword"
 _DONTWAIT = "keyword"
@@ -563,6 +565,6 @@ quickbasic = [
     "VIEW PRINT", "WAIT", "WEND", "WHILE", "WIDTH", "WINDOW", "WRITE", "XOR",
 ]
 qb64rust = [
-    "$ENCODING", "$EXTENSIONS", "$STRINGS", "BYREF", "CATCH", "ENUM", "ENUMNAME$", "ENUMVALID", "EXPORT", "FROM",
-    "IMPORT", "LIST", "MAP", "MODULE", "NEW", "NOTHING", "REF TYPE", "TRY", "_FROM",
+    "$ENCODING", "$EXTENSIONS", "$STRINGS", "BYREF", "CATCH", "ENUM", "ENUMNAME$", "ENUMVALID", "EXPORT", "FINALLY",
+    "FROM", "IMPORT", "LIST", "MAP", "MODULE", "NEW", "NOTHING", "REF TYPE", "TRY", "_FROM",
 ]

@@ -116,7 +116,7 @@ variables named `perfSetIndex`.
 
 **What is already decided** (user, `DECISIONS.md` 2026-12-17): SQLite is a package of this project that a
 program's project adds through `[dependencies]`. Its row is in `docs\todo\someday\language.md`, group `library`,
-at P5, waiting for `[dependencies]`.
+at P5, waiting until `[dependencies]` can bring C code along.
 
 ## 4. What a database is for, in a BASIC program
 
@@ -200,20 +200,23 @@ Only rank 1 has work to plan now. Ranks 2 to 5 are an order to take requests in,
 - **Most programs do not need one.** A game that draws and plays sound should not carry a database.
 - **Others do the same** (§5, point 3).
 
-What this asks of `[dependencies]`, which is not built yet (`studies\50` §6.4 step 1):
+`[dependencies]` is built (release 0.10.0): a project pins a package's git commit, `qb64rust fetch` gets it, and
+`IMPORT` finds a module at the top of its folder (`studies\50` §6.3). A raised pin brings a security fix. What a
+database package still asks for:
 
-1. **A dependency can bring C code**, compiled once and kept, as libqb's objects are. Today's design names two
-   kinds of dependency, a folder of include files and a library root in the pack's layout
-   (`studies\50` §6.3). A module with C sources beside it is a third.
+1. **A dependency can bring C code**, compiled once and kept, as libqb's objects are. Today a module's
+   `DECLARE LIBRARY` finds a header beside it, but nothing compiles a `.c` file. The change `project-dependencies`
+   left this to a later change (its design, "Non-Goals").
 2. **It builds on every target**, wasm included. `DECLARE DYNAMIC LIBRARY` cannot be the way, since wasm has no
    DLLs.
 3. **A driver for a server needs a secure connection.** PostgreSQL's protocol lists SCRAM-SHA-256 for
-   passwords, and a server on the internet wants TLS. libqb's network sources name no TLS library (a search for
-   `schannel`, `openssl` and `mbedtls` found none), so `_OPENCLIENT("TCP/IP:…")` gives a plain socket. A
+   passwords, and a server on the internet wants TLS. libqb uses TLS only inside curl, for
+   `_OPENCLIENT("HTTP:…")` (`libqb\internal\c\parts\network\http\build.mk`), so `_OPENCLIENT("TCP/IP:…")` gives a
+   plain socket. A
    driver in BASIC therefore needs TLS in libqb first, or the package binds the server's C client. This is why
    ranks 2 and 3 are larger than they look, and why they wait.
 
-So SQLite is the right test case for the design of `[dependencies]`: it has C code, no network and no license
+So SQLite is the right test case for the design of a dependency's C part: it has C code, no network and no license
 question.
 
 ## 8. What the package needs from the language
@@ -239,17 +242,18 @@ LOOP
 Sqlite.Close db
 ```
 
-This works with what `next` has. Four things would make it better, and each is a row or a study already:
+This works with what `next` has. Three things would make it better:
 
 | Gap | What it costs the module | Where it is |
 |---|---|---|
 | Values passed apart from the SQL, in one call: `db.Run sql, "Ann", 1200` | A `Bind` line per value, as above. The safe form must be the short form, or people will paste values into the SQL text | Needs a variable number of arguments of mixed types; no row yet |
-| A row read into a `TYPE` by field name | `Sqlite.Text$(q, 1)` per column | The same need as JSON's "records filled by the compiler" (`studies\68` §6, the panel) |
-| A handle that closes when it goes out of scope | A forgotten `Close` leaves the file locked | `studies\53` §2, "a value with a lifetime" |
-| An error the caller can catch | Each call returns a code to test | `TRY` and `CATCH`, `docs\todo\someday\language.md`, group `extensions` |
+| A row read into a `TYPE` by field name | `Sqlite.Text$(q, 1)` per column | The row "A record's fields by name" of `docs\todo\someday\language.md`, step 4 of the order decided on 2026-12-27 (`studies\48` §5). JSON needs it too |
+| A handle that closes when it goes out of scope | A forgotten `Close` leaves the file locked | `studies\53` §2, "a value with a lifetime". `FINALLY`, planned in the OpenSpec change `try-finally`, gives the `Close` a place that also runs after an error |
 
-Two more points are settled by what exists:
+Three more points are settled by what exists:
 
+- **Errors.** The module raises an error with SQLite's own message, `ERROR 100, "no such table: score"`, and the
+  caller takes it with `TRY … CATCH` (the extension `TRYCATCH`, release 0.11.0). No call returns a code to test.
 - **Text.** SQLite stores UTF-8. A program's strings are code page 437 unless it turns UTF-8 on
   (`DECISIONS.md` 2026-12-06). The module converts with the functions `Text.Cp437ToUtf8$` and
   `Text.Utf8ToCp437$` already use, so a name with `é` comes back as it went in.
@@ -266,9 +270,9 @@ Two more points are settled by what exists:
    have the one interface. *Recommended: SQLite's own module first, with function names that would fit a second
    database (`Open`, `Prepare`, `NextRow`, `Close`). The shared interface is designed when the second driver is
    asked for, from two real cases, not one.*
-4. **Should "a dependency can bring C code" be a requirement of the `[dependencies]` change**, with SQLite as
-   its test case? *Recommended: yes.* Otherwise the change is built for include files only, and SQLite waits
-   for a second change.
+4. **Should "a dependency can bring C code" be planned as a change of its own**, with SQLite as its test case?
+   `[dependencies]` was built without it. *Recommended: yes.* SQLite waits for it, and so do QB64_GJ_LIB's UX
+   (`studies\50` §6.3) and raylib.
 
 ## 10. The panel's view
 
@@ -278,7 +282,7 @@ Two more points are settled by what exists:
   program is ten lines and needs no DLL. The `.dbf` package is the one old format people will really ask for,
   and it is small.
 - **Compiler/languages engineer:** the module shows the same gaps as JSON and the C bindings: mixed arguments,
-  records filled by name, handles with a lifetime, catchable errors. Build the plain form of §8 now and let
+  records filled by name, handles with a lifetime. Build the plain form of §8 now and let
   those features improve it later. No new statements: PDS's ISAM put the database into the language's
   keywords, and that is what made it die with its product.
 - **Rust engineer:** compile the amalgamation with the program's own toolchain and cache the object, as libqb's
@@ -293,8 +297,7 @@ Two more points are settled by what exists:
   nothing installed. That is the bar. A server driver I would expect to install.
 
 **Recommendation:** answer yes to the four questions of §9. Then the next step is not database work: it is the
-design of `[dependencies]`, with "brings C code" among its requirements and SQLite as the package that proves
-it.
+design of a dependency's C part, with SQLite as the package that proves it.
 
 ## 11. Not checked
 

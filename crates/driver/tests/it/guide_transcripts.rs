@@ -359,7 +359,7 @@ fn transcripts_that_build_are_written_then_compared() {
     );
     let stack = read("stack");
     assert!(
-        stack.contains("Subscript out of range\nCall stack:\n  SUB Fill (stack.bas:6)"),
+        stack.contains("Subscript out of range (error 9)\nCall stack:\n  SUB Fill (stack.bas:6)"),
         "{stack}"
     );
     // A second run takes other times and another kept folder: still equal.

@@ -1420,6 +1420,18 @@
    "area": "Files"
   },
   {
+   "word": "FINALLY",
+   "kinds": [
+    "keyword"
+   ],
+   "sources": [
+    "words.toml"
+   ],
+   "page": "finally",
+   "batch": 11,
+   "area": "Errors"
+  },
+  {
    "word": "FIX",
    "kinds": [
     "function"
@@ -7062,6 +7074,7 @@
   "ENUMNAME$",
   "ENUMVALID",
   "EXPORT",
+  "FINALLY",
   "IMPORT",
   "LINE INPUT",
   "MODULE",

@@ -770,6 +770,546 @@ RESUME NEXT
     assert_eq!((out.as_str(), err.as_str(), code), (expected, "", Some(0)));
 }
 
+/// Runs `exe` in `d` with the argument `arg`, which picks one of the program's scenarios, and `QB64PE_NOPROMPT` as given.
+fn ran_as(d: &Path, exe: &Path, arg: &str, noprompt: &str) -> (String, String, Option<i32>) {
+    let o = run(
+        unattended(exe).current_dir(d).arg(arg).env("QB64PE_NOPROMPT", noprompt),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    (text(&o.stdout), text(&o.stderr), o.status.code())
+}
+
+/// The line of `program` that ends with the comment `' <mark>`.
+fn line_of(program: &str, mark: &str) -> usize {
+    let mark = format!("' {mark}");
+    let at = program.lines().position(|l| l.ends_with(&mark));
+    at.unwrap_or_else(|| panic!("no line is marked {mark}")) + 1
+}
+
+/// The report of an error in the edition `next`, with its number, and in `qb64pe` without.
+fn report(program: &str, mark: &str, message: &str) -> String {
+    let line = line_of(program, mark);
+    format!("\nRuntime error: Line: {line} (in main module)\n{message}\n")
+}
+
+/// Ways out of blocks with a `FINALLY` part and errors that a `CATCH` takes; the same in both editions.
+const FINALLY: &str = r#"$EXTENSIONS:QB64RUST
+$CONSOLE:ONLY
+DIM i AS LONG, again AS LONG
+FOR again = 1 TO 2
+    TRY
+        IF again = 2 THEN ERROR 100
+        PRINT "a"
+    CATCH
+        PRINT "b"; ERR
+    FINALLY
+        PRINT "c"; ERR
+    END TRY
+    PRINT "d"
+NEXT
+PRINT "-- files"
+FOR i = 1 TO 2
+    TRY
+        Uses
+    CATCH
+        PRINT "caught"; ERR; FREEFILE
+    END TRY
+NEXT
+PRINT "-- error in CATCH"
+TRY
+    TRY
+        ERROR 100
+    CATCH
+        ERROR 101
+    FINALLY
+        PRINT "inner"; ERR
+    END TRY
+CATCH
+    PRINT "outer"; ERR
+END TRY
+PRINT "-- several blocks"
+PRINT Several
+PRINT Kept
+Deep(3)
+PRINT "-- loops"
+FOR i = 1 TO 3
+    TRY
+        _CONTINUE
+    FINALLY
+        PRINT i;
+    END TRY
+NEXT
+PRINT
+FOR i = 1 TO 3
+    SELECT CASE i
+        CASE 1
+            TRY
+                EXIT CASE
+            FINALLY
+                PRINT "case";
+                SELECT CASE i
+                    CASE 1
+                        PRINT " one";
+                        EXIT CASE
+                        PRINT "not here"
+                END SELECT
+            END TRY
+            PRINT "not here"
+        CASE 2
+            TRY
+                ERROR 100
+            CATCH
+                EXIT SELECT
+            FINALLY
+                PRINT " select";
+            END TRY
+            PRINT "not here"
+        CASE 3
+            TRY
+                TRY
+                    EXIT FOR
+                FINALLY
+                    PRINT " for 1";
+                END TRY
+            FINALLY
+                PRINT " for 2";
+            END TRY
+            PRINT "not here"
+    END SELECT
+    PRINT " end"; i;
+NEXT
+PRINT
+PRINT "-- the error that waits"
+TRY
+    TRY
+        ERROR 100, "No level file" ' first
+    FINALLY
+        Takes
+        PRINT "ERR is"; ERR
+    END TRY
+CATCH
+    PRINT ERR; _ERRORMESSAGE$; _ERRORLINE
+END TRY
+TRY
+    TRY
+        ERROR 100
+    FINALLY
+        ERROR 101
+        PRINT "not here"
+    END TRY
+CATCH
+    PRINT ERR
+END TRY
+TRY
+    TRY
+        OPEN "nofile.txt" FOR INPUT AS #1
+    FINALLY
+        CLOSE #1
+    END TRY
+CATCH
+    PRINT ERR; _ERRORMESSAGE$
+END TRY
+PRINT "-- two calls"
+TRY
+    Outer
+    PRINT "not here"
+CATCH
+    PRINT "caught"; ERR
+END TRY
+PRINT "-- empty parts"
+TRY
+FINALLY
+END TRY
+TRY
+    ERROR 100
+CATCH
+FINALLY
+END TRY
+PRINT "-- unchecked"
+TRY
+    Unchecked
+CATCH
+    PRINT "caught"; ERR
+END TRY
+PRINT "end"; ERR
+SYSTEM
+SUB Uses
+    TRY
+        OPEN "one.txt" FOR OUTPUT AS #1
+        ERROR 100
+    FINALLY
+        CLOSE #1
+    END TRY
+END SUB
+FUNCTION Several RETURNS LONG
+    TRY
+        TRY
+            RETURN 5
+        FINALLY
+            PRINT "first ";
+        END TRY
+        PRINT "not here"
+    FINALLY
+        PRINT "second";
+    END TRY
+    PRINT "not here"
+END FUNCTION
+FUNCTION Kept RETURNS LONG
+    DIM n AS LONG
+    n = 5
+    TRY
+        RETURN n
+    FINALLY
+        n = 6
+    END TRY
+END FUNCTION
+SUB Deep (n AS LONG)
+    TRY
+        IF n = 1 THEN EXIT SUB
+        Deep(n - 1)
+        PRINT "after"; n
+    FINALLY
+        PRINT "level"; n
+    END TRY
+END SUB
+SUB Takes
+    TRY
+        OPEN "nofile.txt" FOR INPUT AS #1
+    CATCH
+        PRINT "Takes"; ERR
+    FINALLY
+        PRINT "Takes ends"
+    END TRY
+END SUB
+SUB Outer
+    TRY
+        Inner
+        PRINT "not here"
+    FINALLY
+        PRINT "Outer"
+    END TRY
+END SUB
+SUB Inner
+    TRY
+        OPEN "nofile.txt" FOR INPUT AS #1
+        PRINT "not here"
+    FINALLY
+        PRINT "Inner"
+    END TRY
+END SUB
+$CHECKING:OFF
+SUB Unchecked
+    TRY
+        ERROR 100
+        EXIT SUB
+    FINALLY
+        PRINT "one"
+        PRINT "two"
+    END TRY
+END SUB
+"#;
+
+/// "When the FINALLY part runs", "Where the program goes after the FINALLY part", "The error that waits", "Leaving a TRY
+/// block", "A FINALLY part in each procedure" and "An unchecked part before FINALLY", in both editions.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn a_finally_part_runs_on_every_way_out() {
+    let first = line_of(FINALLY, "first");
+    let expected = format!(
+        "a\nc 0 \nd\nb 100 \nc 0 \nd\n\
+         -- files\ncaught 100  1 \ncaught 100  1 \n\
+         -- error in CATCH\ninner 0 \nouter 101 \n\
+         -- several blocks\nfirst second 5 \n 5 \nlevel 1 \nafter 2 \nlevel 2 \nafter 3 \nlevel 3 \n\
+         -- loops\n 1  2  3 \ncase one end 1  select end 2  for 1 for 2\n\
+         -- the error that waits\nTakes 53 \nTakes ends\nERR is 0 \n 100 No level file {first} \n 101 \n 53 File not found\n\
+         -- two calls\nInner\nOuter\ncaught 53 \n\
+         -- empty parts\n\
+         -- unchecked\none\ntwo\ncaught 100 \nend 0 \n"
+    );
+    std::thread::scope(|s| {
+        for edition in ["next", "qb64pe"] {
+            let expected = &expected;
+            s.spawn(move || {
+                let d = scratch("finally");
+                let exe = build(d.path(), FINALLY, &["--edition", edition]);
+                let (out, err, code) = ran(d.path(), &exe);
+                assert_eq!(
+                    (out.as_str(), err.as_str(), code),
+                    (expected.as_str(), "", Some(0)),
+                    "{edition}"
+                );
+            });
+        }
+    });
+}
+
+/// Errors that nothing takes, and other ends of a program; `COMMAND$` picks one.
+const NOTHING_TAKES: &str = r#"$CONSOLE:ONLY
+$ASSERTS
+DIM start AS DOUBLE
+SELECT CASE COMMAND$
+    CASE "calls"
+        TRY
+            Fails
+            PRINT "not here"
+        FINALLY
+            PRINT "outer"
+        END TRY
+        PRINT "not here"
+    CASE "in the part"
+        TRY
+            ERROR 100
+        FINALLY
+            PRINT "part"
+            ERROR 101 ' part
+            PRINT "not here"
+        END TRY
+    CASE "message"
+        TRY
+            TRY
+                ERROR 100, "No level file" ' message
+            FINALLY
+                PRINT "one"
+            END TRY
+        FINALLY
+            Takes
+            PRINT "two"
+        END TRY
+    CASE "timer"
+        ON TIMER(0.1) Tick
+        TIMER ON
+        start = TIMER(0.001)
+        TRY
+            DO
+                _LIMIT 100
+            LOOP UNTIL TIMER(0.001) - start > 20
+        FINALLY
+            PRINT "the interrupted block's"
+        END TRY
+    CASE "end"
+        TRY
+            PRINT "one"
+            END
+        FINALLY
+            PRINT "not here"
+        END TRY
+    CASE "end in the part"
+        TRY
+            ERROR 100
+        FINALLY
+            PRINT "part"
+            SYSTEM 3
+        END TRY
+    CASE "assert"
+        TRY
+            _ASSERT 1 = 2 ' assert
+        FINALLY
+            PRINT "not here"
+        END TRY
+    CASE "unchecked"
+        Unchecked
+        PRINT "not here"
+    CASE "no block"
+        PRINT "before"
+        ERROR 5 ' no block
+        PRINT "not here"
+    CASE "catch"
+        TRY
+            ERROR 100
+        CATCH
+            ERROR 101 ' catch
+        FINALLY
+            PRINT "part"
+        END TRY
+END SELECT
+SUB Fails
+    TRY
+        ERROR 100 ' calls
+    FINALLY
+        PRINT "inner"
+    END TRY
+END SUB
+SUB Takes
+    TRY
+        ERROR 7
+    CATCH
+        PRINT "Takes"; ERR
+    END TRY
+END SUB
+SUB Tick
+    TRY
+        ERROR 100 ' timer
+    FINALLY
+        PRINT "the SUB's"
+    END TRY
+END SUB
+$CHECKING:OFF
+SUB Unchecked
+    TRY
+        ERROR 100
+        PRINT "left out"
+    FINALLY ' unchecked
+        PRINT "one"
+        PRINT "two"
+    END TRY
+END SUB
+"#;
+
+/// "FINALLY and an error that nothing takes" and "When the FINALLY part does not run" in the edition `next`, and the
+/// scenarios of its report in `compiler/editions`: the number after the text, no question, exit code 1, and
+/// `QB64PE_NOPROMPT=continue`, which ends the program too.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_nothing_takes_in_next() {
+    let d = scratch("nothing-takes");
+    let exe = build(d.path(), NOTHING_TAKES, &["--edition", "next"]);
+    let report = |mark: &str, message: &str| report(NOTHING_TAKES, mark, message);
+    let other = "Unprintable error";
+    for (arg, out, err, code) in [
+        (
+            "calls",
+            "inner\nouter\n",
+            report("calls", &format!("{other} (error 100)")),
+            1,
+        ),
+        (
+            "in the part",
+            "part\n",
+            report("part", &format!("{other} (error 101)")),
+            1,
+        ),
+        (
+            "message",
+            "one\nTakes 7 \ntwo\n",
+            report("message", "No level file (error 100)"),
+            1,
+        ),
+        (
+            "timer",
+            "the SUB's\n",
+            report("timer", &format!("{other} (error 100)")),
+            1,
+        ),
+        ("end", "one\n\nPress any key to continue", String::new(), 0),
+        ("end in the part", "part\n", String::new(), 3),
+        ("assert", "", report("assert", "_ASSERT failed (error 314)"), 1),
+        (
+            "unchecked",
+            "one\ntwo\n",
+            report("unchecked", &format!("{other} (error 100)")),
+            1,
+        ),
+        (
+            "no block",
+            "before\n",
+            report("no block", "Illegal function call (error 5)"),
+            1,
+        ),
+        ("catch", "part\n", report("catch", &format!("{other} (error 101)")), 1),
+    ] {
+        for noprompt in ["y", "continue"] {
+            let got = ran_as(d.path(), &exe, arg, noprompt);
+            assert_eq!(got, (out.to_string(), err.clone(), Some(code)), "{arg}, {noprompt}");
+        }
+    }
+}
+
+/// `compiler/editions`, "The setting that goes on", "The text on stderr", "A message of the program's own" and the two on the
+/// edition `qb64pe`: a program without a `TRY` block, in both editions.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_report_of_each_edition() {
+    let program = "$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\nDIM a(1 TO 3) AS LONG, i AS LONG: i = 9\n\
+                   IF COMMAND$ = \"message\" THEN ERROR 100, \"No level file\"\na(i) = 1\nPRINT \"goes on\"\nSYSTEM\n";
+    let d = scratch("report");
+    let report = |line: u32, message: &str| format!("\nRuntime error: Line: {line} (in main module)\n{message}\n");
+    let exe = build(d.path(), program, &["--edition", "next"]);
+    let nine = report(5, "Subscript out of range (error 9)");
+    for noprompt in ["y", "continue"] {
+        let got = ran_as(d.path(), &exe, "", noprompt);
+        assert_eq!(got, (String::new(), nine.clone(), Some(1)), "{noprompt}");
+    }
+    let got = ran_as(d.path(), &exe, "message", "y");
+    assert_eq!(got, (String::new(), report(4, "No level file (error 100)"), Some(1)));
+
+    let exe = build(d.path(), program, &["--edition", "qb64pe"]);
+    let nine = report(5, "Subscript out of range");
+    let got = ran_as(d.path(), &exe, "", "y");
+    assert_eq!(got, (String::new(), nine.clone(), Some(1)));
+    let got = ran_as(d.path(), &exe, "", "continue");
+    assert_eq!(got, ("goes on\n".into(), nine, Some(0)));
+}
+
+/// The same requirements in the edition `qb64pe`: the error is handled where it was raised, by the handler, by "yes" and by
+/// "no", and the part runs only when the program goes on to it: `RESUME label` to a line after the block skips it.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn an_error_nothing_takes_in_qb64pe() {
+    let program = r#"$EXTENSIONS:QB64RUST
+$CONSOLE:ONLY
+IF COMMAND$ <> "" THEN ON ERROR GOTO handler
+TRY
+    PRINT "one"
+    ERROR 100 ' raised
+    PRINT "two"
+FINALLY
+    PRINT "part"; ERR
+END TRY
+$CHECKING:OFF
+TRY
+    ERROR 101
+FINALLY ' unchecked
+    PRINT "second part"
+END TRY
+$CHECKING:ON
+Leaves
+TRY
+    ERROR 102 ' skips
+FINALLY
+    PRINT "fourth part"
+END TRY
+past:
+PRINT "past"
+SYSTEM
+handler:
+PRINT "handler"; ERR; _ERRORLINE
+IF ERR = 102 THEN RESUME past
+RESUME NEXT
+SUB Leaves
+    TRY
+        IF ASC("") = 0 THEN EXIT SUB ' leaves
+    FINALLY
+        PRINT "third part"
+    END TRY
+END SUB
+"#;
+    let d = scratch("nothing-takes-old");
+    let exe = build(d.path(), program, &[]);
+    let raised = report(program, "raised", "Unprintable error");
+    let [r, u, l, s] = ["raised", "unchecked", "leaves", "skips"].map(|m| line_of(program, m));
+    assert_eq!(
+        ran_as(d.path(), &exe, "", "y"),
+        ("one\n".into(), raised.clone(), Some(1)),
+        "no"
+    );
+    let (out, err, code) = ran_as(d.path(), &exe, "", "continue");
+    assert_eq!(
+        (out.as_str(), code),
+        (
+            "one\ntwo\npart 0 \nsecond part\nthird part\nfourth part\npast\n",
+            Some(0)
+        )
+    );
+    assert!(err.starts_with(&raised) && !err.contains("(error"), "{err}");
+    let out = format!(
+        "one\nhandler 100  {r} \ntwo\npart 0 \nhandler 101  {u} \nsecond part\nhandler 5  {l} \nthird part\n\
+         handler 102  {s} \npast\n"
+    );
+    assert_eq!(ran_as(d.path(), &exe, "handler", "y"), (out, String::new(), Some(0)));
+}
+
 /// A program that catches an error two calls deep, then reports one that a procedure of its own raises.
 const DEEP: &str = "$EXTENSIONS:QB64RUST\n$CONSOLE:ONLY\nTRY\nOuter\nPRINT \"not here\"\nCATCH\n\
                     PRINT \"caught\"; ERR\nEND TRY\nLater\nSYSTEM\n\
@@ -812,6 +1352,60 @@ fn the_other_builds() {
     }
 }
 
+/// A program whose error goes through two `FINALLY` parts, and is taken, and then one that nothing takes.
+const PARTS: &str = "$CONSOLE:ONLY\nTRY\nOuter\nCATCH\nPRINT \"caught\"; ERR\nEND TRY\nTRY\nInner\nFINALLY\n\
+                     PRINT \"last\"\nEND TRY\nSYSTEM\n\
+                     SUB Outer\nTRY\nInner\nFINALLY\nPRINT \"outer\"\nEND TRY\nEND SUB\n\
+                     SUB Inner\nTRY\nERROR 100\nFINALLY\nPRINT \"inner\"\nEND TRY\nEND SUB\n";
+
+const PARTS_OUT: &str = "inner\nouter\ncaught 100 \ninner\nlast\n";
+
+/// The report of [`PARTS`]'s second error, with the call trace and without.
+const PARTS_TRACE: &str = "\nRuntime error: Line: 22 (in main module)\nUnprintable error (error 100)\nCall stack:\n  \
+                           SUB Inner (p.bas:22)\n  Main module (p.bas:8)\n";
+const PARTS_PLAIN: &str = "\nRuntime error: Line: 22 (in main module)\nUnprintable error (error 100)\n";
+
+/// [`PARTS`] in the other builds. The coverage record counts each line of a part once per run of it.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn the_other_builds_with_finally() {
+    for (option, report) in [
+        ("--call-trace", PARTS_TRACE),
+        ("--coverage", PARTS_PLAIN),
+        ("--trace-values", PARTS_PLAIN),
+        ("--debug", PARTS_TRACE),
+    ] {
+        let d = scratch("parts");
+        let exe = build(d.path(), PARTS, &["--edition", "next", option]);
+        let counts = d.path().join("c.txt");
+        let o = run(
+            unattended(&exe)
+                .current_dir(d.path())
+                .env("QB64PE_NOPROMPT", "y")
+                .env("QB64RUST_COVERAGE", &counts)
+                .env("QB64RUST_TRACE", d.path().join("t.txt")),
+            None,
+            PROGRAM_LIMIT,
+            "program",
+        );
+        assert_eq!(
+            (text(&o.stdout).as_str(), text(&o.stderr).as_str(), o.status.code()),
+            (PARTS_OUT, report, Some(1)),
+            "{option}"
+        );
+        if option == "--coverage" {
+            let record = text(&std::fs::read(&counts).unwrap());
+            for (line, times) in [(10, 1), (17, 1), (22, 2), (24, 2)] {
+                let entry = format!("\n0\t{line}\t");
+                let at: Vec<&str> = record.match_indices(&entry).map(|(i, _)| &record[i + 1..]).collect();
+                assert_eq!(at.len(), 1, "line {line} has one entry: {record}");
+                let count = at[0].split('\t').nth(3);
+                assert_eq!(count, Some(times.to_string().as_str()), "line {line}: {record}");
+            }
+        }
+    }
+}
+
 /// The same program built for the wasm target, with the call trace, and run by Node. Without the Emscripten SDK the
 /// test says so and passes.
 #[test]
@@ -824,22 +1418,26 @@ fn the_wasm_target() {
             return;
         }
     };
-    let d = scratch("wasm");
-    std::fs::write(d.path().join("p.bas"), DEEP).unwrap();
-    let o = compiler(
-        d.path(),
-        &["-q", "-x", "--target", "wasm", "--call-trace", "p.bas", "-o", "p.js"],
-    );
-    assert!(o.status.success(), "{}", text(&o.stdout));
-    let mut node = Command::new(&sdk.node);
-    node.current_dir(d.path())
-        .arg(d.path().join("p.js"))
-        .env("QB64PE_NOPROMPT", "continue");
-    let o = run(&mut node, None, PROGRAM_LIMIT, "node");
-    assert_eq!(
-        (text(&o.stdout).as_str(), text(&o.stderr).as_str()),
-        ("caught 100 \n", DEEP_TRACE)
-    );
+    for (edition, program, out, report) in [
+        ("qb64pe", DEEP, "caught 100 \n", DEEP_TRACE),
+        ("next", PARTS, PARTS_OUT, PARTS_TRACE),
+    ] {
+        let d = scratch("wasm");
+        std::fs::write(d.path().join("p.bas"), program).unwrap();
+        let args = ["-q", "-x", "--target", "wasm", "--call-trace", "--edition", edition];
+        let o = compiler(d.path(), &[&args[..], &["p.bas", "-o", "p.js"]].concat());
+        assert!(o.status.success(), "{}", text(&o.stdout));
+        let mut node = Command::new(&sdk.node);
+        node.current_dir(d.path())
+            .arg(d.path().join("p.js"))
+            .env("QB64PE_NOPROMPT", "continue");
+        let o = run(&mut node, None, PROGRAM_LIMIT, "node");
+        assert_eq!(
+            (text(&o.stdout).as_str(), text(&o.stderr).as_str()),
+            (out, report),
+            "{edition}"
+        );
+    }
 }
 
 /// "The TRY block", "In a module": in a module's SUB, and in the module's own top level.

@@ -138,7 +138,8 @@ IF a.order.owner = side THEN …
 
 ## 6. Questions for the user
 
-1. Is row 3 wanted, and in which order beside the features of `studies\48` §5? Rows 1, 2 and 5 are built.
+1. Answered (user, 2026-12-27): default parameters (row 4) and row 6 are to be built, in the order of `studies\48` §5.
+   Row 7 is still open.
 2. Answered (user, 2026-12-16): not the typed index but references between records, `REF TYPE`
    (`studies\65` §8), which is built. Rows 6 and 7 of §3 can now be decided: a knobs' record can be one `REF TYPE`
    that modules share. Whether the game moves to `REF TYPE` is the game's decision.

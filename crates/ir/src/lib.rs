@@ -183,7 +183,7 @@ pub struct Label {
     /// A BASIC label above which no `$CHECKING:OFF` is in force has the event check ([`Stmt::checked`]).
     pub checked: bool,
     /// As [`Stmt::catch`], for the label's event check.
-    pub catch: Option<LabelId>,
+    pub catch: Option<ErrorTo>,
 }
 
 /// Where `RUN` starts the program again.
@@ -800,16 +800,27 @@ pub enum Op {
     /// The start of a `TRY` block: an error still pending, from statements with checking off before it, is handled
     /// here, since the block takes none of it.
     TryStart,
-    /// From here the body runs `level` `CATCH` parts deep, inside a `TRY` part of it (`protected`) or not: at the start
+    /// From here the body runs `level` `CATCH` parts deep, and an error is waited for as `takes` says: at the start
     /// of a `TRY` part, at the end of a `CATCH` part, and before a jump that leaves either. Where a `CATCH` part ends,
     /// `ERR` is again what it was before it (design D4 and D5 of `try-catch`).
-    TryState { level: u32, protected: bool },
+    TryState { level: u32, takes: Takes },
     /// The end of a `TRY` part, or a jump out of it: an error still pending, from statements with checking off, goes
-    /// to [`Stmt::catch`].
+    /// to [`Stmt::catch`]. One that goes to no `FINALLY` part ([`ErrorTo::Finally`]) is handled here.
     TryEnd,
     /// The start of the `CATCH` part that makes the body `level` parts deep: the pending error becomes `ERR` and is
-    /// pending no more. `protected` as for [`Op::TryState`].
-    Catch { level: u32, protected: bool },
+    /// pending no more. `takes` as for [`Op::TryState`].
+    Catch { level: u32, takes: Takes },
+    /// A way out of a block with a `FINALLY` part: continue at the part, which starts at `to`, and after it at the way
+    /// `way` of its [`Op::FinallyEnd`]; 0 is the statement after that. `slot` is how many `FINALLY` parts of the body
+    /// stand around the block (design D2 of `try-finally`).
+    Leave { slot: u32, way: u32, to: LabelId },
+    /// The start of a `FINALLY` part: a pending error waits until the part ends, and the state is that of
+    /// [`Op::TryState`].
+    Finally { slot: u32, level: u32, takes: Takes },
+    /// The end of the `FINALLY` part that starts at `at`: the error that waits goes on to [`Stmt::catch`], out of the
+    /// procedure, or, when nothing takes it, to the report that ends the program. Without one the program continues at
+    /// the label of the way it came, or after this statement.
+    FinallyEnd { slot: u32, at: LabelId, ways: Vec<LabelId> },
     /// Evaluate and store each value in order, every store made also after a raising value; then the statement
     /// rule as for [`Op::Assign`]. (A `FOR` header: all its limits are stored before an error is serviced.)
     AssignAll(Vec<(VarId, Expr)>),
@@ -858,6 +869,9 @@ impl Op {
             | Op::TryState { .. }
             | Op::TryEnd
             | Op::Catch { .. }
+            | Op::Leave { .. }
+            | Op::Finally { .. }
+            | Op::FinallyEnd { .. }
             | Op::EraseParam { .. } => false,
             // The place a member array is part of may be an element.
             Op::Clear { array } | Op::Release { array } => array.may_raise(),
@@ -957,6 +971,9 @@ impl Op {
             | Op::TryState { .. }
             | Op::TryEnd
             | Op::Catch { .. }
+            | Op::Leave { .. }
+            | Op::Finally { .. }
+            | Op::FinallyEnd { .. }
             // It reads the array.
             | Op::PaletteUsing { .. }
             // It frees the elements and stores none.
@@ -1116,10 +1133,40 @@ pub struct Stmt {
     /// nothing (spec `language/try-blocks`, "A failing statement stores nothing") and a built-in statement is not
     /// carried out. False for what the lowering makes for a block.
     pub keeps: bool,
-    /// The start of the `CATCH` part of the innermost `TRY` part of the body that the statement stands in (design D3
-    /// of `try-catch`): an error that a block takes goes on there instead of being serviced. In a procedure, one
-    /// that stands in none leaves the procedure when a caller's `TRY` part is being run.
-    pub catch: Option<LabelId>,
+    /// The part of the innermost `TRY` block of the body that takes the statement's error (design D3 of `try-catch` and of
+    /// `try-finally`): an error that a block takes goes on there instead of being serviced. In a procedure, one of a
+    /// statement that has none leaves the procedure when a caller waits for it ([`Takes`]).
+    pub catch: Option<ErrorTo>,
+}
+
+/// Where the error of a statement in a part of a `TRY` block goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorTo {
+    /// To the `CATCH` part that starts at the label, always.
+    Catch(LabelId),
+    /// To the `FINALLY` part that starts at the label, from which it goes on ([`Op::FinallyEnd`]): when someone waits for
+    /// it. Otherwise it is handled where it was raised.
+    Finally(LabelId),
+}
+
+impl ErrorTo {
+    pub fn label(self) -> LabelId {
+        match self {
+            ErrorTo::Catch(l) | ErrorTo::Finally(l) => l,
+        }
+    }
+}
+
+/// Who waits for an error, of the parts of the body that are open (design D3 of `try-finally`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Takes {
+    /// None of this body: whoever waits around it, if anyone.
+    Around,
+    /// Only `FINALLY` parts, which wait for every error where [`Settings::errors_end`] is set, and otherwise for one that
+    /// goes to a `CATCH` around the body.
+    Finally,
+    /// The `CATCH` of a `TRY` part.
+    Catch,
 }
 
 /// A sequence of statements: the main module's, or a procedure's.
@@ -1205,6 +1252,10 @@ pub struct Settings {
     /// `$ERRORLOCATION:ON`: the program records each statement's line before it runs, so that a critical error's
     /// message names it (design D6 of `m4-builtins-remaining`). How is the backend's (`error_track_line` in C++).
     pub error_location: bool,
+    /// The edition `next`: an error that no `TRY` block takes runs the open `FINALLY` parts, and then the program reports
+    /// it and ends (design D3 and D7 of `try-finally`). In the edition `qb64pe` it is handled where it was raised, and
+    /// the program may go on.
+    pub errors_end: bool,
     /// The fixes the program is built with (spec `compiler/fixes`), as `sema` was given them.
     pub fixes: qb64rust_base::fixes::Fixes,
 }

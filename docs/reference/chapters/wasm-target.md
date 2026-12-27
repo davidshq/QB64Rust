@@ -55,8 +55,8 @@ screen size does not change, and the mouse still points at the same pixels.
 <!-- src: compiler/wasm-target "The canvas fits the browser window"; read: crates\driver\src\build.rs -->
 
 A `$CONSOLE` program's console output goes to the browser's console. libqb's own messages, such as an unhandled
-error's "Continue?", are the page's dialogs. `_FULLSCREEN` asks for the browser's full screen; asked outside a key
-press or a click, the browser grants it at the next one.
+error's (with "Continue?" in the edition `qb64pe`), are the page's dialogs. `_FULLSCREEN` asks for the browser's full
+screen; asked outside a key press or a click, the browser grants it at the next one.
 <!-- src: compiler/wasm-target "The page's script"; compiler/wasm-target "libqb's messages in a page"; compiler/wasm-target "Full screen in a page" -->
 
 A browser starts sound only after the player acts on the page: a click, a touch, or a key other than Escape. A

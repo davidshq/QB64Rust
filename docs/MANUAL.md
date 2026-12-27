@@ -778,6 +778,8 @@ Call stack:
 Continue?
 ```
 
+A program of the edition `next` shows `Illegal function call (error 5)`, and ends without the question `Continue?`.
+
 - The first row is where the error happened. Each row below it is the procedure that made the call above it, at
   the line of that call. Files are named by their path from the main file's folder.
 - A `GOSUB` that has not returned yet has a row of its own, under the row of its procedure or the main module.
@@ -787,6 +789,7 @@ Continue?
 - An error inside an `ON ERROR` handler shows `Error handler` first. The procedure whose error it was handling has
   no line on its row.
 - A long call stack shows its 16 innermost rows, a row of how many were left out, and its 7 outermost rows.
+- Where `FINALLY` parts ran before the message, the rows are those of the moment the error was raised.
 - The same block is in the dialog, in the text on stderr under `QB64PE_NOPROMPT`, and in the message of a
   critical error such as out of stack space.
 
@@ -811,9 +814,10 @@ They are listed in
 are not supported yet. A program that uses one gets the error "not supported yet", which names the feature.
 
 The one a script is most likely to notice: **a program that ends because of a runtime error exits with code 1**,
-where QB64pe's exits with 0. That is an error no `ON ERROR` handler takes, when the program ends at it (with
-`QB64PE_NOPROMPT=y`, or "no" at the "Continue?" dialog), or a critical error such as a failed `_ASSERT`. A program
-that goes on after the error, and a program's own `END n` or `SYSTEM n`, keep their code.
+where QB64pe's exits with 0. That is an error that no `TRY` block or `ON ERROR` handler takes, when the program ends at
+it (always in the edition `next`; in `qb64pe` with `QB64PE_NOPROMPT=y`, or "no" at the "Continue?" dialog), or a
+critical error such as a failed `_ASSERT`. A program that goes on after the error, and a program's own `END n` or
+`SYSTEM n`, keep their code.
 
 ## Reporting a problem
 

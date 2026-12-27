@@ -145,7 +145,8 @@ The rules proposed:
 
 - It stands last. A block has a `CATCH`, a `FINALLY` or both.
 - It runs when the block ends, when `RETURN`, `EXIT` or `GOTO` leaves it, and when an error goes on to a block around.
-- It does not run when the program itself ends there. Visual Basic .NET also skips it at an `End`.
+- In `next` it also runs before the program reports an error that nothing takes (user, 2026-12-27).
+- It does not run at an `END`. Visual Basic .NET also skips it at an `End`.
 - No `RETURN`, `EXIT` or `GOTO` leaves the `FINALLY` part. Visual Basic .NET forbids it, and Python warns of it since 3.14.
 
 Python, C#, JavaScript, Visual Basic .NET, Xojo and BlitzMax NG have `finally`. Go, Swift and Zig have `defer`, which is

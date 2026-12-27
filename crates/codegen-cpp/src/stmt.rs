@@ -7,8 +7,8 @@ use crate::place::fixed_at;
 use crate::refs::put;
 use crate::trace::Read;
 use qb64rust_ir::{
-    ArrayRef, Event, EventHandler, Expr, ExprKind, Facts, LabelId, LogLevel, MemberId, OnError, Op, Place, PrintTo,
-    Resume, RunTarget, Ty, When,
+    ArrayRef, ErrorTo, Event, EventHandler, Expr, ExprKind, Facts, LabelId, LogLevel, MemberId, OnError, Op, Place,
+    PrintTo, Resume, RunTarget, Ty, When,
 };
 use std::fmt::Write as _;
 
@@ -286,17 +286,26 @@ impl Emitter<'_> {
                 }
             }
             // As at a checked label: `RESUME` goes on with the block too.
-            Op::TryStart => {
-                let (file, line, include_line) = self.stmt_at;
+            Op::TryStart => out.push(self.try_service()),
+            Op::TryState { level, takes } => out.push(self.try_state("state", *level, *takes)),
+            // An error of this statement itself, which nobody waits for, is handled at its end, where `RESUME` may run it
+            // again.
+            Op::TryEnd if matches!(self.try_to, Some(ErrorTo::Finally(_))) && !(raised && self.checking) => {
+                out.push(self.try_service());
+            }
+            Op::TryEnd => out.push(self.try_test.clone()),
+            Op::Catch { level, takes } => out.push(self.try_state("take", *level, *takes)),
+            Op::Leave { slot, way, to } => out.push(format!(
+                "{unless_error}{{qbr_try.leave({slot},{way});goto {};}}",
+                self.local_label(*to)
+            )),
+            Op::Finally { slot, level, takes } => {
                 out.push(format!(
-                    "if(qbevent&&is_error_pending()){{{}evnt({});r=0;}}",
-                    self.try_test,
-                    self.evnt_args(file, line, include_line)
+                    "qbr_try.start({slot});{}",
+                    self.try_state("state", *level, *takes)
                 ));
             }
-            Op::TryState { level, protected } => out.push(format!("qbr_try.state({level},{});", u8::from(*protected))),
-            Op::TryEnd => out.push(self.try_test.clone()),
-            Op::Catch { level, protected } => out.push(format!("qbr_try.take({level},{});", u8::from(*protected))),
+            Op::FinallyEnd { slot, ways, .. } => out.push(self.finally_end(*slot, ways, self.try_to)),
             Op::Jump(l) => out.push(format!("{unless_error}goto {};", self.local_label(*l))),
             Op::Branch {
                 cond,
