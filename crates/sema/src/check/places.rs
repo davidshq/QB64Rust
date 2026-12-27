@@ -1094,6 +1094,8 @@ impl Checker<'_> {
         });
         if by == Declarer::Common {
             self.prog.not_reported_unused.insert(id);
+            self.prog.commons.push(id);
+            self.common_arrays.push((id, name_tok.span));
         }
         self.scope().arrays.insert(key, id);
         if suffix.is_none() && typed {

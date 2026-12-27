@@ -32,6 +32,7 @@
 mod arrays;
 mod builtins;
 mod call_trace;
+mod chain;
 mod cmem;
 mod collections;
 mod coverage;
@@ -259,6 +260,8 @@ fn emit_all(
         writeln!(dyninfo, "ScreenResizeScale={scale};").unwrap();
     }
     set("dyninfo.txt", dyninfo);
+    set("chain.txt", e.chain_save());
+    set("inpchain.txt", e.chain_load());
     // The libraries' headers and prototypes first: a program procedure's prototype names no type of theirs.
     set("regsf.txt", e.library_prototypes() + &e.prototypes());
     set("clear.txt", e.per_program_var(|v, n| e.clear(v, n)) + &e.start_values());
@@ -411,6 +414,7 @@ fn emit_all(
     global.push_str(tries::message_header(p));
     // A UTF-8 program's screen reads characters (OpenSpec change `utf8-screen`, design D1).
     global.push_str(text::screen_flag(p));
+    global.push_str(&e.chain_globals());
     // Also last: the statements are numbered while the bodies are emitted.
     if let Some(c) = &e.coverage {
         global.push_str(&c.table());

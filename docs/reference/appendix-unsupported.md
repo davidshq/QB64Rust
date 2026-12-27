@@ -4,7 +4,7 @@
 
 The forms QB64pe accepts that QB64Rust still rejects with "not supported yet", and the forms it builds
 that no test runs, from `docs/todo/someday/qb64pe-features.md` ("Deferred QB64pe features", where each
-row says why it waits). 46 rows.
+row says why it waits). 45 rows.
 
 | Group | Form |
 |---|---|
@@ -19,7 +19,6 @@ row says why it waits). 46 rows.
 | sub-colon | A line that is the name of a SUB and a colon, where a line the parser could not read has the word in it |
 | embed-paths | An `$EXEICON` or `$EMBED` name with a drive and no slash after it (`C:game.ico`, `$EMBED:'C:f.txt','h'`) |
 | sound | The sound programs need a machine with a sound device: `s75_sound_wait`, the second part of `s76_sound_errors`, and the sound handle programs `s127`–`s129` |
-|  | `CHAIN` runs only to a program that is not there |
 | member-arrays | A reference through an element of a member array that is not its last step (`x(0).n(1).q`), or to a member array of user-type elements |
 | varptr | `_OFFSET` of an element of variable-length strings; `_MEMGET`, `_MEMPUT` and `_MEMFILL` with an element or member of them |
 | member-arrays | `_OFFSET(x.v())` of a whole `_DYNAMIC` member array |

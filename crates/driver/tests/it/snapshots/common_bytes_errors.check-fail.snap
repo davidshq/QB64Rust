@@ -1,0 +1,10 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+common_bytes_errors.bas:13:8: error: a `_BIT` in `COMMON`: `CHAIN` hands on whole bytes
+common_bytes_errors.bas:14:8: error: a `TYPE T` value in `COMMON`: a UDT with a `STRING` member has no fixed size
+common_bytes_errors.bas:16:8: error: a `TYPE T` value in `COMMON`: a UDT with a `STRING` member has no fixed size
+common_bytes_errors.bas:18:8: error: a `TYPE OWNER` value in `COMMON`: a `TYPE` with a dynamic member array cannot be passed on
+common_bytes_errors.bas:18:8: note: QB64pe: _MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays
+common_bytes_errors.bas:19:8: error: a `_BIT` in `COMMON`: `CHAIN` hands on whole bytes

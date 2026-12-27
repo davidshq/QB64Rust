@@ -2315,6 +2315,9 @@ pub struct Program {
     /// specification; spec `language/arrays-and-types`, "A STATIC item with a value"): a literal of the variable's
     /// type, stored when the program starts, after the variable's allocation, and again by `CLEAR`.
     pub start_values: Vec<(VarId, Expr)>,
+    /// The variables and arrays the `COMMON` statements name, in their order: `CHAIN` hands their values to the
+    /// program it starts (measured, `verification\v106_a1_chain_common`).
+    pub commons: Vec<VarId>,
     /// Every `CONST`, in source order.
     pub consts: Vec<Const>,
     /// The user types, in source order.

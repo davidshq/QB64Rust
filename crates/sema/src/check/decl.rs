@@ -1046,14 +1046,8 @@ impl Checker<'_> {
                 let msg = self.heap_error("COMMON", ty, "has no bytes to pass");
                 return Err(self.error(name_tok.span, msg));
             }
-            if by == Declarer::Common && crate::owns_desc(&self.prog.types, ty) {
-                // Measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays", for
-                // a variable at the statement and for an array at no line (`verification\v35_x39`, `x63`).
-                let msg = format!(
-                    "a `TYPE {}` value in `COMMON`: a `TYPE` with a dynamic member array cannot be passed on",
-                    self.prog.type_name(ty)
-                );
-                return Err(self.error(name_tok.span, msg));
+            if by == Declarer::Common {
+                self.common_owner(ty, name_tok.span)?;
             }
             // Spec `language/shared-records`, "Where a shared record type may stand".
             let array = item
@@ -1106,6 +1100,11 @@ impl Checker<'_> {
                 }
                 // The name still refers to the typed variable.
                 let id = self.scope().vars[&(name.clone(), plain_ty)];
+                if by == Declarer::Common {
+                    self.common_owner(plain_ty, name_tok.span)?;
+                    self.common_bytes(plain_ty, name_tok.span)?;
+                    self.prog.commons.push(id);
+                }
                 self.note_var_name(&name, storage, name_tok);
                 self.stmt.names.push((SymbolKind::Var(id), name_tok.span));
                 continue;
@@ -1163,7 +1162,9 @@ impl Checker<'_> {
                 self.prog.hidden_shared.push((name_tok.span, id));
             }
             if by == Declarer::Common {
+                self.common_bytes(ty, name_tok.span)?;
                 self.prog.not_reported_unused.insert(id);
+                self.prog.commons.push(id);
             }
             self.scope().vars.insert(key, id);
             self.note_var_name(&name, storage, name_tok);
@@ -1188,6 +1189,45 @@ impl Checker<'_> {
             }
         }
         Ok(())
+    }
+
+    /// The error for a `COMMON` variable or array, also one never given bounds, of a `TYPE` with a dynamic member
+    /// array. Measured: "_MEM cannot reference a TYPE value that contains explicit _Dynamic member arrays", for a
+    /// variable at the statement and for an array at no line (`verification\v35_x39`, `x63`).
+    fn common_owner(&mut self, ty: Ty, at: Span) -> R<()> {
+        if !crate::owns_desc(&self.prog.types, ty) {
+            return Ok(());
+        }
+        let name = self.prog.type_name(ty);
+        let msg =
+            format!("a `TYPE {name}` value in `COMMON`: a `TYPE` with a dynamic member array cannot be passed on");
+        Err(self.error(at, msg))
+    }
+
+    /// The error for a `COMMON` variable or array of a type whose values `CHAIN` cannot hand on. Measured: "Variable/
+    /// element cannot be _BIT aligned" and "UDT must have fixed size" (`verification\v106_x01` to `x04`).
+    fn common_bytes(&mut self, ty: Ty, at: Span) -> R<()> {
+        if let Ty::Bit { .. } = ty {
+            return Err(self.error(at, "a `_BIT` in `COMMON`: `CHAIN` hands on whole bytes"));
+        }
+        if ty != Ty::Str && crate::holds_strings(&self.prog.types, ty) {
+            let name = self.prog.type_name(ty);
+            let msg = format!("a `TYPE {name}` value in `COMMON`: a UDT with a `STRING` member has no fixed size");
+            return Err(self.error(at, msg));
+        }
+        Ok(())
+    }
+
+    /// [`Self::common_bytes`] of the arrays, once the whole program is read: one that nothing gives a number of
+    /// dimensions is accepted (measured, `verification\v106_x05_common_bare_arrays`), and only handed on.
+    pub(super) fn check_common_arrays(&mut self) {
+        for (id, at) in std::mem::take(&mut self.common_arrays) {
+            let var = self.prog.var(id);
+            if var.dim_count().is_some() {
+                // The error is noted; nothing is left to skip.
+                let _ = self.common_bytes(var.ty, at);
+            }
+        }
     }
 
     /// The error for a value in a statement that takes none (`STATIC`, `REDIM`, `COMMON`, `SHARED`): spec
@@ -1281,8 +1321,8 @@ impl Checker<'_> {
     /// `verification\v24_g_common`, `v24_a_common`, `v24_x161`-`x175`, `x181`): each name is declared as `DIM`
     /// declares it, shared after `SHARED` as by `DIM SHARED`, wherever the statement stands in the main module.
     /// `name()` lists a dynamic array that is not allocated; a `DIM` or `REDIM` of that name and type below gives
-    /// it its bounds when it runs. Nothing is written for `CHAIN`, which is not supported: without it a `COMMON`
-    /// variable is a variable like any other.
+    /// it its bounds when it runs. `CHAIN` hands the values on in the order of the names
+    /// ([`crate::Program::commons`]).
     pub(super) fn common(&mut self, stmt: ast::CommonStmt) -> R<()> {
         let node = stmt.node();
         if self.cur.is_some() {

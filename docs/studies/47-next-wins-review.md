@@ -17,8 +17,8 @@ search or from reading their sources (FreeBASIC's clone is reference only, `AGEN
 - **Platforms.** No Intel Mac, no 32-bit Windows or Linux, no ARM Linux or ARM Windows. ARM Windows
   would test libqb's reliance on x86 memory order (`SOMEDAY.md`, "Option E of the runtime's six").
 - **Debugger.** No watchpoint on a `STRING` or a `_FLOAT`, which QB64pe has (`SOMEDAY.md`, group `debugger`).
-- **Language leftovers.** `CHAIN` to a program that exists is untested, and the
-  member-array, `VARPTR` and `_MEM` edge forms of `SOMEDAY.md` are still "not supported yet".
+- **Language leftovers.** The member-array, `VARPTR` and `_MEM` edge forms of `SOMEDAY.md` are still "not supported
+  yet".
 - **IDE odds and ends.** The ASCII chart, the RGB mixer, export as HTML or forum markup, converting a QB 4.5
   binary file, purge of build files, run without keeping the executable.
 

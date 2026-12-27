@@ -66,6 +66,17 @@ pub(crate) fn common_stmt(p: &mut Parser) {
 
 /// `[AS type] item, ...`: with the type first, items take no `AS` of their own.
 fn leading_as_and_items(p: &mut Parser) {
+    // `DIM SHARED SHARED`: the first item is not named by a word that may stand before it. `REDIM` takes its words
+    // itself.
+    if !p.redim_items && ["SHARED", "_PRESERVE", "_RETAIN"].iter().any(|w| p.at_word(w)) {
+        let word = qb64rust_base::show_bytes(p.nth_text(0));
+        p.error(if word.starts_with('_') {
+            format!("names starting with `_` are reserved: `{word}`")
+        } else {
+            format!("name already in use: `{word}`")
+        });
+        return;
+    }
     if p.at_word("AS") && !as_clause_with(p, true) {
         return;
     }

@@ -1018,7 +1018,7 @@ fn grammar_tokens(root: Node, bytes: &[u8]) -> Vec<In> {
 struct Reading<'a> {
     bytes: &'a [u8],
     /// Where the statements start: the first significant token of the file, and each one after a line end, a `:`,
-    /// `THEN` or `ELSE`.
+    /// a line number, `THEN` or `ELSE`.
     starts: HashSet<u32>,
 }
 
@@ -1030,7 +1030,14 @@ impl<'a> Reading<'a> {
             for e in node.children() {
                 match e {
                     Element::Node(n) if n.kind() == InactiveCode => {}
-                    Element::Node(n) => walk(n, bytes, out),
+                    Element::Node(n) => {
+                        walk(n, bytes, out);
+                        if n.kind() == LineNumber
+                            && let Some(number) = out.last_mut()
+                        {
+                            number.1 = true;
+                        }
+                    }
                     Element::Token(t) if t.kind.is_trivia() || matches!(t.kind, Metacommand | MetaComment) => {}
                     Element::Token(t) => {
                         let text = &bytes[t.span.start as usize..t.span.end as usize];
@@ -1600,6 +1607,15 @@ impl Rng {
         Rng(seed ^ 0x9E37_79B9_7F4A_7C15)
     }
 
+    /// The generator of one program or expression, from the run's seed and its name (FNV-1a). Not from its place in
+    /// the list: a new program would then change the copies of every program after it.
+    fn of(seed: u64, name: &str) -> Rng {
+        let hash = name.bytes().fold(0xCBF2_9CE4_8422_2325, |h: u64, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01B3)
+        });
+        Rng::new(seed ^ hash)
+    }
+
     /// The next number.
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
@@ -1784,8 +1800,8 @@ fn expressions_agree_with_the_parser() {
         v.sort();
         v
     };
-    let indexed: Vec<(usize, &String)> = exprs.iter().enumerate().collect();
-    let diffs = in_parallel(&indexed, |&(i, e)| {
+    let exprs: Vec<&String> = exprs.iter().collect();
+    let diffs = in_parallel(&exprs, |&e| {
         let mut out = Vec::new();
         let mut texts = vec![e.clone()];
         let toks: Vec<(usize, usize)> = {
@@ -1800,7 +1816,7 @@ fn expressions_agree_with_the_parser() {
             v
         };
         if !toks.is_empty() {
-            let mut rng = Rng::new(seed ^ (i as u64).wrapping_mul(0x1000_0000_01B3));
+            let mut rng = Rng::of(seed, e);
             texts.push(broken_copy(e, &toks, &donors, &mut rng));
         }
         for text in texts {
@@ -1889,8 +1905,7 @@ fn programs_agree_with_the_parser() {
     let spec = Spec::load();
     let files = programs();
     let seed = seed();
-    let indexed: Vec<(usize, &PathBuf)> = files.iter().enumerate().collect();
-    let compared = in_parallel(&indexed, |&(i, p)| {
+    let compared = in_parallel(&files, |p| {
         let bytes = std::fs::read(p).unwrap();
         let name = shown(p);
         let started = std::time::Instant::now();
@@ -1908,7 +1923,7 @@ fn programs_agree_with_the_parser() {
         if toks.is_empty() {
             return out;
         }
-        let mut rng = Rng::new(seed ^ (i as u64).wrapping_mul(0x1000_0000_01B3));
+        let mut rng = Rng::of(seed, &name);
         for k in 0..COPIES {
             let (copy, what) = broken_program(&bytes, &toks, &mut rng);
             let started = std::time::Instant::now();

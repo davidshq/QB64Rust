@@ -38,6 +38,9 @@ are released together under one version number.
   recurse as deep as on Linux.
 - **A prompt such as `INPUT "Name? ", n$` reaches a pipe before its answer on Windows**, as it did on Linux. An editor
   that shows a console program's output saw the question only after the answer.
+- **`CHAIN` passes the variables and arrays in `COMMON` to the program it starts**, as in QB64pe, on Windows. They
+  arrived as zeros and empty strings. A `_BIT`, or a `TYPE` with a `STRING` member, in `COMMON` is now a compile error,
+  as in QB64pe.
 - **`PRINT 15 NOT 7` prints two items**, as in QuickBASIC: a `NOT` after an item of `PRINT` or `LPRINT` needs no `;`
   before it.
 - **Programs are smaller.** On Windows a console program with one `PRINT` is 368 KB, where it was 819 KB. One with a

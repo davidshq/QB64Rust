@@ -1,0 +1,5 @@
+
+Variable/element cannot be _BIT aligned
+Caused by (or after):COMMON B AS _BIT
+LINE 3:COMMON b AS _BIT
+exit=1

@@ -1,0 +1,15 @@
+command: [second]
+-5  123456789  1234567890123  200 
+ 1.5  2.25  3.125 
+ 20  0 [with a zero][][abc] 5 
+ 7  8.5 xyz
+-2  3 -20  30 
+ 1  2  0  3  1.125  2.375 
+ 1  3 [one][][three]
+ 1  2  0  9  .5 PS2
+last: 99 not in COMMON: 0 
+bounds of an erased array:
+error 9 
+bounds of one never given any:
+error 9 
+exit=0

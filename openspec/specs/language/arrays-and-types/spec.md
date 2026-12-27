@@ -888,7 +888,12 @@ first index, `DIM` or `REDIM` that names it; `LBOUND` and `UBOUND` of it SHALL N
 or `DIM SHARED` without `AS` of an array that `COMMON name() AS type` lists SHALL be a compile error ("AS clause required" in
 QuickBASIC 4.5 and PDS 7.1; `DIVERGENCES-QB64PE.md` D-063). A block name
 (`COMMON /name/ …`) SHALL be a compile error, as in the old compiler. `COMMON` inside a SUB or FUNCTION, and a second declaration of a `COMMON`
-scalar, SHALL be compile errors. `CHAIN` SHALL be reported "not supported yet".
+scalar, SHALL be compile errors; `COMMON x` below `COMMON x AS LONG` SHALL be accepted, as in QB64pe. In `COMMON`, a
+`_BIT` and a value of a `TYPE` with a `STRING` member SHALL be compile errors, as a variable or as an array that
+something gives a number of dimensions (`verification\v106_x01` to `x05`). A value or an array of a `TYPE` with a
+dynamic member array SHALL be one too, also when it is declared above the `COMMON` (`verification\v35_x39`, `x63`). An
+array of fixed-length strings SHALL be accepted (`DIVERGENCES-QB64PE.md` D-133). What `CHAIN` does with the values is in
+`language/builtin-statements`, "CHAIN".
 
 #### Scenario: COMMON SHARED scalar
 - **WHEN** `COMMON SHARED total AS LONG` stands in the main module, `total = 5` runs, and a SUB prints `total`

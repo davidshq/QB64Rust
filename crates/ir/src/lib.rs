@@ -1159,6 +1159,10 @@ pub struct Program {
     /// The first values of `STATIC` scalars (`sema`'s [`qb64rust_sema::Program`]'s `start_values`): each a literal,
     /// stored when the program starts after the variable's allocation, and again where `CLEAR` resets it.
     pub start_values: Vec<(VarId, Expr)>,
+    /// The variables and arrays of [`Storage::Global`] whose values `CHAIN` hands to the program it starts, in the
+    /// order they are written (`COMMON`). The program started reads them by its own list, before its first
+    /// statement. None is a `_BIT` or holds strings in a `TYPE`, but for an array without a number of dimensions.
+    pub commons: Vec<VarId>,
     /// The `DECLARE LIBRARY` blocks in file order; [`External::library`] indexes it. A `DYNAMIC` library is loaded,
     /// and each of its functions found, when the program starts: a library that cannot be loaded raises error
     /// 259, a function it does not hold error 260, before the first statement (measured, `verification\v37_j`).

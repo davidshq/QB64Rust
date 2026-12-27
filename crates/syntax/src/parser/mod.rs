@@ -930,6 +930,13 @@ impl<'a> Parser<'a, '_> {
                 && self.parens_then_eq()
                 && !self.comma_outside_parens())
         {
+            if self.at_proc_start() {
+                // Only in a single-line `IF` or after a label: elsewhere the word starts a procedure.
+                let word = qb64rust_base::show_bytes(self.nth_text(0));
+                self.error(format!("name already in use: `{word}`"));
+                self.recover();
+                return;
+            }
             assign::assign_stmt(self)
         } else if keywords::is_keyword_in(name_part(self.nth_text(0)), self.extensions)
             && name_part(self.nth_text(0)) == self.nth_text(0)

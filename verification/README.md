@@ -1126,6 +1126,10 @@ block, which ends the program.
   off, which stores the empty value. `b1`: built-in statements and library calls with a part that fails, which do nothing.
   `c1`: procedures left in the middle by an error two calls deep, while they hold values of every kind, round after round;
   the number of rounds may be given on the command line. `d1`: `ERROR n, message$`
+- `v106*`: `CHAIN` with `COMMON` (2026-12-26). `a1`: a program that chains to itself and reads its variables and arrays
+  of each kind there. `x01` to `x04`: a `_BIT` and a `TYPE` with a `STRING` member in `COMMON`, which QB64pe rejects,
+  also as arrays with bounds; `x05`: the arrays never given bounds, which it accepts. `x06`: a `_MEM` and an `_OFFSET`.
+  `x07`: an array of fixed-length strings, which QB64pe rejects and this compiler takes (D-133)
 
 `qb45\` holds programs measured with QuickBASIC 4.5, not QB64pe (`q45_*.bas`, each with `<name>.qb45.txt`,
 recorded by `tools\qb45\qb45.py`; `--suite verification` reads only this folder's top level, so it does not see

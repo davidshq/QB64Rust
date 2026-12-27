@@ -14,11 +14,17 @@ From the built-in table (`tools\builtins\builtins.json`).
 
 ## Behavior
 
-It compiles for any string expression, to QB64pe's call. A test does not run it, since it starts another program.
-<!-- src: language/builtin-statements "CHAIN"; tests\corpus\runtime_comparison\238_chain -->
+The name is that of the other program's executable, with or without `.exe`. Text after a space is its command line.
+The executable is looked for in the folder the name gives, or in the current folder without one, and then in the
+folder of the running program. The program chained to starts in the current folder, or in the one the name gives.
+<!-- src: language/builtin-statements "CHAIN"; verification\v106_a1_chain_common; read: libqb\internal\c\qbx.cpp:571-876 -->
 
-Variables listed in `COMMON` pass to the program chained to, as QB64pe passes them.
-<!-- src: language/arrays-and-types "COMMON" -->
+The variables and arrays listed in [`COMMON`](common.md) pass to the program chained to.
+<!-- src: language/builtin-statements "CHAIN"; verification\v106_a1_chain_common -->
+
+The program must be compiled already. When there is no executable, only QB64pe itself, as `qb64pe.exe` in the folder of
+the running program, would compile the `.bas`. Without it, `CHAIN` raises error 53, "File not found".
+<!-- src: tests\corpus\runtime_comparison\238_chain; read: libqb\internal\c\qbx.cpp:571-876 -->
 
 ## Errors
 

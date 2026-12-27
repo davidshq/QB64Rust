@@ -1,0 +1,6 @@
+$CONSOLE:ONLY
+' A _BIT variable in COMMON.
+COMMON b AS _BIT
+b = -1
+PRINT b
+SYSTEM

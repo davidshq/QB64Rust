@@ -221,6 +221,7 @@ fn check_once(
         first_color: None,
         redim_locals,
         redim_found: Vec::new(),
+        common_arrays: Vec::new(),
         call_args: Vec::new(),
         coll_hint: None,
         whole_result: None,
@@ -343,6 +344,7 @@ fn check_once(
         .count();
     c.prog.stmts[..module_stmts + lead].rotate_left(module_stmts);
     c.solve_dims();
+    c.check_common_arrays();
     c.clone_array_params();
     c.check_enum_array_resizes();
     c.prog.array_enums = c.array_enums.clone();
@@ -793,6 +795,8 @@ struct Checker<'a> {
     /// starts, and those this check finds.
     redim_locals: Vec<RedimLocal>,
     redim_found: Vec<RedimLocal>,
+    /// The arrays `COMMON` lists, each with its name's place ([`Checker::check_common_arrays`]).
+    common_arrays: Vec<(VarId, Span)>,
     /// The arguments of every call that are places ([`Checker::conventional_args`]).
     call_args: Vec<CallArg>,
     /// The operand whose whole list or map gets a hint of its own in the error ([`Checker::load`]): an item of

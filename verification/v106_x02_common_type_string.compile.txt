@@ -1,0 +1,5 @@
+
+UDT must have fixed size
+Caused by (or after):COMMON V AS T
+LINE 6:COMMON v AS t
+exit=1

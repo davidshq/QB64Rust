@@ -4050,6 +4050,53 @@ fn build_and_run_tracing(d: &Path, program: &str, rows: &str) -> String {
     stdout(&run).replace("\r\n", "\n")
 }
 
+/// Spec `language/builtin-statements`, "CHAIN", scenario "Three programs": the `COMMON` values pass from `a` through
+/// `b`, which lists arrays it never gives bounds, to `c`. The fixed-length strings are D-133. On Linux and macOS
+/// `CHAIN` does nothing.
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+#[cfg(windows)]
+fn chain_passes_common_through_a_program_without_bounds() {
+    let d = scratch("chain3");
+    let common = "$CONSOLE:ONLY\nCOMMON n AS LONG, s() AS STRING, m() AS INTEGER, f() AS STRING * 3, last AS STRING\n";
+    let bodies = [
+        (
+            "a",
+            "DIM s(1 TO 2) AS STRING, m(1, 2) AS INTEGER, f(1) AS STRING * 3\nn = 1: s(1) = \"one\": m(0, 0) = 5\n\
+             m(1, 2) = -7: f(1) = \"xyz\": last = \"end\"\nCHAIN \"b\"\n",
+        ),
+        ("b", "n = n + 1\nCHAIN \"c\"\n"),
+        (
+            "c",
+            "OPEN \"out.tmp\" FOR OUTPUT AS #1\nPRINT #1, n; \"[\"; s(1); \"][\"; s(2); \"]\"; UBOUND(s); m(0, 0); m(1, 2);\n\
+             PRINT #1, UBOUND(m, 2); f(1); last\nCLOSE\nNAME \"out.tmp\" AS \"out.txt\"\n",
+        ),
+    ];
+    for (name, body) in bodies {
+        let (bas, exe) = (format!("{name}.bas"), d.join(format!("{name}.exe")));
+        std::fs::write(d.join(&bas), format!("{common}{body}SYSTEM\n")).unwrap();
+        let o = qb64rust_build(&d, &["-q", "-x", &bas, "-o", exe.to_str().unwrap()]);
+        assert!(o.status.success(), "{}", stdout(&o));
+    }
+    let o = run(
+        unattended(&d.join("a.exe")).current_dir(&d),
+        None,
+        PROGRAM_LIMIT,
+        "program",
+    );
+    assert!(o.status.success(), "{}", stdout(&o));
+    // `CHAIN` ends its program at once, so the last one is still running.
+    let out = d.join("out.txt");
+    for _ in 0..200 {
+        if out.exists() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let text = std::fs::read(&out).expect("the last program wrote its file");
+    assert_eq!(text.trim_ascii_end(), b" 2 [one][] 2  5 -7  2 xyzend");
+}
+
 /// A `--coverage` build (spec `compiler/cli`, "Coverage build"): three statements, the second inside a false `IF`,
 /// counted 1, 0 and 1; a second run appends a second record; a statement of an included file is named by that file
 /// and its own line; without `QB64RUST_COVERAGE` nothing is written. The `IF` block's own jump to `END IF` gets no

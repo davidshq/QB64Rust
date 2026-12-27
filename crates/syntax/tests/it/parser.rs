@@ -756,6 +756,38 @@ fn on_local_error_is_a_plain_error() {
     );
 }
 
+/// `SUB` and `FUNCTION` are no names to assign to where they cannot start a procedure, in a single-line `IF`, as
+/// `grammar.md` says.
+#[test]
+fn a_procedure_word_is_not_assigned_to() {
+    for (text, col, word) in [
+        ("IF 1 THEN SUB = 1\n", 11, "SUB"),
+        ("IF 1 THEN x = 1 ELSE FUNCTION = 1\n", 22, "FUNCTION"),
+        ("IF 1 THEN FUNCTION(1) = 1\n", 11, "FUNCTION"),
+    ] {
+        let (line, at, message) = one_error(text);
+        assert_eq!((line, at, message), (1, col, format!("name already in use: `{word}`")));
+    }
+    assert!(parse_one(b"IF 1 THEN sub& = 1\n").diagnostics().list().is_empty());
+}
+
+/// `SHARED` is no name of a declaration's first item, as `grammar.md` says.
+#[test]
+fn shared_is_not_declared() {
+    for (text, col) in [
+        ("DIM SHARED SHARED\n", 12),
+        ("COMMON SHARED SHARED\n", 15),
+        ("STATIC shared\n", 8),
+    ] {
+        let (line, at, message) = one_error(text);
+        assert_eq!((line, at), (1, col));
+        assert!(message.starts_with("name already in use: `"), "{message}");
+    }
+    let (_, _, message) = one_error("DIM _RETAIN AS LONG\n");
+    assert_eq!(message, "names starting with `_` are reserved: `_RETAIN`");
+    assert!(parse_one(b"DIM SHARED shared&\n").diagnostics().list().is_empty());
+}
+
 /// The neighbours no recording covers stay marked: another operator word where a value is expected, `NOT` after
 /// `^` is a value.
 #[test]

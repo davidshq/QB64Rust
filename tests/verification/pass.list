@@ -4725,3 +4725,11 @@ v105_a2_failing_stores_off
 v105_b1_acting_statements
 v105_c1_leaving_procedures
 v105_d1_error_message
+v106_a1_chain_common
+v106_x01_common_bit
+v106_x02_common_type_string
+v106_x03_common_bit_array
+v106_x04_common_type_string_array
+v106_x05_common_bare_arrays
+v106_x06_common_mem
+v106_x07_common_fixed_string_array

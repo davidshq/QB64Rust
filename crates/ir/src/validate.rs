@@ -51,6 +51,19 @@ pub fn validate(p: &Program) -> Result<(), Vec<String>> {
             }
         }
     }
+    // `CHAIN` hands on bytes, or strings by themselves.
+    for id in &p.commons {
+        if v.var_exists(*id, "a COMMON variable") {
+            let var = p.var(*id);
+            let bare = var.is_array() && var.dim_count().is_none();
+            let bytes = !matches!(var.ty, Ty::Bit { .. })
+                && (var.ty == Ty::Str || !qb64rust_sema::holds_strings(&p.types, var.ty));
+            let owner = crate::owns_desc(&p.types, var.ty) || crate::owns_heap(&p.types, var.ty);
+            if var.storage != Storage::Global || !(bare || bytes) || owner {
+                v.problem(format!("{} in COMMON: no global that has bytes to hand on", var.name));
+            }
+        }
+    }
     // An enum is a `LONG` after the lowering (design D7 of `extensions-switch-enum`).
     for var in &p.vars {
         if let Ty::Enum(_) = var.ty {
@@ -1891,6 +1904,7 @@ mod tests {
             data: Vec::new(),
             start_allocations: Vec::new(),
             start_values: Vec::new(),
+            commons: Vec::new(),
             libraries: Vec::new(),
             settings: Settings {
                 console: true,
@@ -2639,6 +2653,29 @@ mod tests {
         p.vars[3].ty = Ty::User(crate::TypeId(1));
         p.procs[0].body.stmts.clear();
         p
+    }
+
+    /// What `COMMON` names is a global whose bytes `CHAIN` can hand on: no local, no `_BIT`, no value with a dynamic
+    /// member array.
+    #[test]
+    fn commons_have_bytes() {
+        let mut p = user_types();
+        p.commons = vec![VarId(0)];
+        assert_eq!(problems(&p), Vec::<String>::new());
+        p.types[1].members[0].bounds = vec![(0, 1)];
+        p.types[1].members[0].dynamic = true;
+        p.vars.push(var("B", Storage::Global));
+        p.vars[4].ty = Ty::Bit { signed: true, width: 1 };
+        p.commons = vec![VarId(2), VarId(3), VarId(4), VarId(9)];
+        assert_eq!(
+            problems(&p),
+            [
+                "L in COMMON: no global that has bytes to hand on",
+                "H in COMMON: no global that has bytes to hand on",
+                "B in COMMON: no global that has bytes to hand on",
+                "a COMMON variable: variable 9 does not exist",
+            ]
+        );
     }
 
     /// [`program`] with `REF TYPE City` of `OWNER AS Side` and `ARMY AS Army OR NOTHING` and one of `N AS LONG`, and
