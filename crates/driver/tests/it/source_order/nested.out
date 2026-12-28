@@ -1,0 +1,28 @@
+literal old
+literal oldold
+new old
+new record old
+add old
+add 1 
+text old 70
+using old 
+iif new
+nested oldnew
+nested two <old,><new,<new,>>
+chars oldold
+compare-1  0 
+right 5  303 
+right 5  303 
+right 5  303 
+right side-1 
+right side-1 
+loops 4 
+bits 3 -2 
+elements 1 old
+function k3k3k2k2k1k1.k1k2k3
+field targets 8  6  1 
+keys pair-1  0 
+bit
+bit
+offset
+u-1-1 

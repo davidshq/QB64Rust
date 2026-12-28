@@ -1,0 +1,69 @@
+assign 1  2  2 
+string 1  2 B+
+fixed 1  2 B+  
+bit 1  2  2 
+two dimensions 1  2  3  3 
+member 1  2  2 
+member string 1  2 B+
+member fixed 1  2 B+
+member byte 1  2  2 
+member array 1  2  3  3 
+dynamic member 1  2  3  3 
+deep 1  2  3 C+
+deep number 1  2  3  3 
+record 1  2 
+plain record 1  2 
+owner 1  2 
+result 1  2  2 made
+deep result 1  2  3  3 
+list item 1  2  2 
+list record 1  2  2 
+list whole record 1  2  0 
+list result 1  2  2 
+map item 1  2  3  3 
+map of lists 1  2  1 
+map of lists, literal 1  2  3  3 
+list 1  2  3  3 
+member list 1  2  2 
+shared 1  2  2 
+compound 1  2  4 
+compound member 1  2 
+several 1  2  3  7 eight 9 
+several plain 1  7 eight 9 
+ 1 index a target 7  9 
+swap 1  2 
+swap records 1  2 
+swap owners 1  2 
+add 1  2  3 
+insert 1  2  3 
+has 1  2 -1  1  2 -1 
+mid 3  4  5  6 abcF+f
+lset 1  2 B+  
+asc 1  2  3 aCc
+field 1  4  5  2  6  4  2 
+put 1  2  3 
+get 1  2  3 
+memput 1  4  5  5 
+memput variable 1  4  5 
+memput string 1  4  5 
+memget 1  4  5 
+memfill 1  4  5  6 
+memfill as 1  4  8  9  9 
+unchecked 1  2  2 
+unchecked element 1  2  2 
+unchecked result 1  2  2 
+unchecked memget 4  5 
+unchecked memput 4  5 
+redim member 1  2  3  2  3 
+whole member arrays 1  2 
+copy range 1  2  3  4  5 
+copy two 1  2  3  4  5  6  0 
+call 1  2  3  4 | 1  9  0 D+
+call BYREF 1  2 | 2  4 
+minus 1  2  3  4 -13 
+join 1  2  3 A+B+C+
+compare 1  2  0  3  4 -1 
+element 1  2  3  4  3 
+field of new 1  2  4 
+literal 1  2  3  3 
+new 1  2 

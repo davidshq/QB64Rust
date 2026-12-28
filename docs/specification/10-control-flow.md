@@ -224,16 +224,14 @@ END SELECT
   `b`, and the test `IS op v` when that comparison is true.
   <!-- src: language/control-flow "SELECT CASE" -->
   <!-- test: tests\corpus\slice\s28_select_case -->
-- `flow.select.3` (open: Q23) A number in a test is first converted to the kind of `e`. With an integer `e`, a fraction is rounded: an
-  `INTEGER` of 2 passes `CASE 1.6`, and does not pass `CASE IS > 1.6`.
-  <!-- open: Q23 -->
-  <!-- src: language/control-flow "SELECT CASE" -->
-  <!-- test: tests\corpus\slice\s28_select_case; tests\frontend\select_typed -->
-- `flow.select.4` (open: Q24) `e` is evaluated once. Exception: when `e` is a variable alone, it is read again at each test, so a
-  FUNCTION called in a test that changes the variable changes what the later tests see.
-  <!-- open: Q24 -->
-  <!-- src: language/control-flow "SELECT CASE" -->
-  <!-- test: tests\corpus\slice\s28_select_case; tests\frontend\select_ir -->
+- `flow.select.3` Each comparison is the one that the same operator makes in an expression (chapter 7). An `INTEGER` of 2 does
+  not pass `CASE 1.6`, and passes `CASE IS > 1.6`.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\select.bas; crates\driver\tests\it\source_order.rs -->
+- `flow.select.4` `e` is evaluated once, before the first test, also when it is a variable alone. What a test or the
+  statements of a `CASE` store in the variable changes no later test. Each call of a procedure has its own value of `e`.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\select.bas; tests\frontend\select_next_ir -->
 - `flow.select.5` `SELECT EVERYCASE e` runs the statements of every `CASE` with a test that `e` passes, in order, and those
   of `CASE ELSE` only when there was none.
   <!-- src: language/control-flow "SELECT EVERYCASE" -->

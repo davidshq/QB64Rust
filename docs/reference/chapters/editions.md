@@ -200,6 +200,16 @@ The forms [only `next` allows](#forms-only-next-allows) joined it in release 0.1
 no project changes.
 <!-- src: compiler/editions "Forms only the next edition allows" -->
 
+The [order of evaluation](evaluation-order.md) of `next` came after release 0.11.0: from left to right, each part once,
+the store last. It changes only a program in which a FUNCTION called in a statement changes a variable of that statement, or
+in which two FUNCTIONs called in one statement depend on each other. No setting turns it off.
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
+[`SELECT CASE`](../entries/select-case.md) changed with it, in two ways. It reads its selector once, also when that is a
+variable, so in `SELECT EVERYCASE` a body that changes the variable no longer leads to a later `CASE`. And a `CASE` compares
+as an `IF` does: with an `INTEGER` of 2, `CASE 1.6` no longer matches, and `CASE IS > 1.6` does.
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
 An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the
 label out. `qb64rust -w` names them all in a program of the edition `qb64pe` (the lint `unused-label`).
 <!-- src: compiler/editions "What the next edition turns on"; compiler/lints "Unused label" -->

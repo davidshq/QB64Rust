@@ -1519,13 +1519,18 @@ impl<'a> Checker<'a> {
     /// `SELECT CASE e` / `SELECT EVERYCASE e`: the selector, whether it is copied, and `EVERYCASE`. A plain scalar
     /// variable is read at each test; anything else is copied once into a variable of the old compiler's type for
     /// it (`qb64pe.bas` 6831–6884: a string, `int64`, `int32` for narrower integers, the float type it believes).
+    ///
+    /// In the edition `next` a variable is copied too, and the copy has the type the selector is computed in, so that a
+    /// `CASE` compares as `=` does (OpenSpec change `next-evaluation-order`, design D6). The lowering leaves out the copy of
+    /// a variable that nothing can change between two tests.
     fn select_header(&mut self, h: ast::SelectHeader) -> R<(Expr, bool, bool)> {
         let span = h.node().span();
         let every = h.kind_word().is_some_and(|w| self.word(w) == "EVERYCASE");
         let node = self.need(h.selector(), span)?;
         // A selector of an enum keeps its enum for its `CASE`s (`case_value`, `enum_cases_cover`).
         let e = self.expr_or_enum(node)?;
-        if matches!(e.kind, ExprKind::Load(Place::Var(_))) {
+        let next = self.settings.next_forms;
+        if !next && matches!(e.kind, ExprKind::Load(Place::Var(_))) {
             return Ok((e, false, every));
         }
         // Measured (`v21_d_select`, C++): signed up to 32 bits `int32`, unsigned up to 32 `uint32`, the 64-bit types
@@ -1533,6 +1538,7 @@ impl<'a> Checker<'a> {
         let copy = match e.qb.storage() {
             // An enum's value is copied as it is; it is a `LONG` after the lowering.
             Ty::Str | Ty::Enum(_) => return Ok((e, true, every)),
+            crate::numeric_types!() if next => return Ok((e, true, every)),
             Ty::I8 | Ty::I16 | Ty::I32 => Ty::I32,
             Ty::U8 | Ty::U16 | Ty::U32 => Ty::U32,
             Ty::Off => Ty::I64,
@@ -1578,6 +1584,8 @@ impl<'a> Checker<'a> {
     /// selector; for an integer selector a float rounded half to even (to `_INTEGER64` for an `_INTEGER64` selector,
     /// else to LONG: measured, `CASE 2.4` matches 2), then both sides in C's common type; for a float selector the
     /// value converted to the selector's type.
+    ///
+    /// In the edition `next` it is converted as the operand of `selector = item` is.
     fn case_value(&mut self, node: ast::Expr, selector: &Expr) -> R<Expr> {
         if let Ty::Enum(id) = selector.qb {
             // A `CASE` of a `SELECT CASE` over an enum is a value of that enum (spec `language/enums`, "What may be
@@ -1592,6 +1600,16 @@ impl<'a> Checker<'a> {
             (true, false) => return Err(self.error(e.span, "a `CASE` of a string `SELECT CASE` needs a string")),
             (false, true) => return Err(self.error(e.span, "a `CASE` of a numeric `SELECT CASE` needs a number")),
             (false, false) => {}
+        }
+        if self.settings.next_forms {
+            // As `selector = item` compares them (spec `language/control-flow`, "The comparisons of a CASE in the edition
+            // next"). All six comparisons compute in one type.
+            let op = super::ops::Op::Bin(BinOp::Eq);
+            let typing = super::ops::op_typing(op, (selector.ty, selector.qb), Some((e.ty, e.qb)));
+            let Ok(super::ops::Typed::Num(typing)) = typing else {
+                unreachable!("two numbers can be compared");
+            };
+            return Ok(self.operand(e, &typing, typing.operands));
         }
         let s = selector.ty;
         if s.is_float() {

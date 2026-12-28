@@ -20,6 +20,7 @@ mod modules;
 mod mutate;
 mod names;
 mod snippets;
+mod source_order;
 mod strings;
 mod support;
 mod tries;

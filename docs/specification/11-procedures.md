@@ -143,12 +143,11 @@ Greet "Cy"          ' an error: the parentheses are missing
   parameter's (section 6.1).
   <!-- src: language/procedures "Calls" -->
   <!-- test: tests\frontend\proc_args; tests\frontend\proc_errors -->
-- `proc.call.5` (open: Q6) The arguments are evaluated from left to right, and then the procedure starts. A number in a variable is
-  read in that order. A string, a record, a list, a map or an array in a variable is copied when the procedure starts,
-  so a FUNCTION called in a later argument may change it first.
-  <!-- open: Q6 -->
-  <!-- src: language/procedures "The copy is made at every call"; language/evaluation-order "Parts are evaluated in the Windows build's order on every platform" -->
-  <!-- test: verification\v69_c_procedure_args; verification\v97_a1_copies -->
+- `proc.call.5` The arguments are evaluated from left to right, and then the procedure starts. A parameter holds the value its
+  argument had when its turn came, so a FUNCTION called in a later argument does not change it. This holds for a number, a
+  string, a record, a list, a map and an array. A `BYREF` argument passes the variable, and the procedure sees such a change.
+  <!-- src: language/procedures "The copy is made at every call"; crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\values.bas; verification\v97_a1_copies -->
 
 ### Exceptions
 

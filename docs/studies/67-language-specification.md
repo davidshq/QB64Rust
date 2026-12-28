@@ -237,7 +237,7 @@ the chapters until the compiler does what was ruled.
 
 | | Behavior today | Advice |
 |---|---|---|
-| Q23 | `SELECT CASE` rounds a fraction to the selector's type. With an `INTEGER` of 2, `CASE 1.6` matches and `CASE IS > 1.6` does not | Ruled (user, 2026-12-18): compare as `=` and `>` do elsewhere |
+| Q23 | `SELECT CASE` rounds a fraction to the selector's type. With an `INTEGER` of 2, `CASE 1.6` matches and `CASE IS > 1.6` does not | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18): compare as `=` and `>` do elsewhere |
 | Q33 | `a(9) = p`, a whole record, where `a` ends at 3: error 9 is raised, and `a(0)` is overwritten | Built for an assignment, in a file with `TRYCATCH` on (OpenSpec change `try-catch`). Ruled (user, 2026-12-18): store nothing, as for every other type |
 | Q36 | A statement that raises an error still stores. After `x = ASC("")`, `x` is 0, and its old value is gone | Built, in a file with `TRYCATCH` on (OpenSpec change `try-catch`, design D6 with the cost). Ruled (user, 2026-12-18): abandon the statement where the error is raised, so `x` keeps its value. Design it and measure its cost first |
 | Q25 | A `FOR` rounds its step to an integer counter's type. `STEP 1.6` counts by 2, and `STEP .5` never ends. The limit is rounded too: `FOR i = 1 TO 7 / 2` runs to 4 | Ruled (user, 2026-12-18): with an integer counter, a step that is or could be a fraction is a compile error, whose message names `\`. The limit is not rounded, so that loop stops at 3. A step of 0 raises error 5 |
@@ -245,18 +245,18 @@ the chapters until the compiler does what was ruled.
 | Q17 | A fraction stored in an `INTEGER` is made a `SINGLE` first. 2.5000001 gives 2 there and 3 in a `LONG` | Round the value itself, once |
 | Q28 | `&HFFFF` is -1, and `&HFFFF&` is 65535 | A number written in hexadecimal is the number written: 65535. The suffix still chooses a type |
 | Q18 | `IF .4` is true, and `IF .4 OR 0` is not, since `OR` rounds its operands | Part of the study of numbers. Until then, a lint for a fraction in `AND`, `OR` and `NOT` |
-| Q34 | In `a(F) = b(G)`, with records that hold a string, `F` and `G` are called once per part of the record. An index that differs at each call splits the record over two elements | Ruled (user, 2026-12-18), with Q6, Q21 and Q24: each part of a statement is evaluated once, from left to right, and the store comes last. So each index is evaluated once |
+| Q34 | In `a(F) = b(G)`, with records that hold a string, `F` and `G` are called once per part of the record. An index that differs at each call splits the record over two elements | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), with Q6, Q21 and Q24: each part of a statement is evaluated once, from left to right, and the store comes last. So each index is evaluated once |
 
 **Two rules where one would do.**
 
 | | Behavior today | Advice |
 |---|---|---|
-| Q6 | It also holds for arguments: in `s(t$, F)`, `t$` is read after `F` runs, and a number before | Ruled (user, 2026-12-18), the rule of Q34: each operand and argument is read where it stands, from left to right. A `BYREF` argument still passes the variable |
-| Q21 | `a(F) = G` evaluates `F` first; `a(F).n = G`, with `n` a number, evaluates `G` first; a string member, `F` first | Ruled (user, 2026-12-18), the rule of Q34: the indexes first, then the value, always |
-| Q24 | `SELECT CASE v` reads the variable `v` again at each `CASE`. Any other selector is evaluated once | Ruled (user, 2026-12-18), the rule of Q34: evaluate it once |
+| Q6 | It also holds for arguments: in `s(t$, F)`, `t$` is read after `F` runs, and a number before | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), the rule of Q34: each operand and argument is read where it stands, from left to right. A `BYREF` argument still passes the variable |
+| Q21 | `a(F) = G` evaluates `F` first; `a(F).n = G`, with `n` a number, evaluates `G` first; a string member, `F` first | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), the rule of Q34: the indexes first, then the value, always |
+| Q24 | `SELECT CASE v` reads the variable `v` again at each `CASE`. Any other selector is evaluated once | Built (OpenSpec change `next-evaluation-order`). Ruled (user, 2026-12-18), the rule of Q34: evaluate it once |
 | Q26 | After the last pass of a `FOR EACH`, the variable of an enum holds the last member. That of a list holds what the body left in it, though the spec `language/collections` says that the two are alike | Ruled (user, 2026-12-18): `FOR EACH n AS LONG IN items` may declare its variable, known only in the loop, as a `FOR` can. A variable declared before the loop holds what the body left in it, for an enum too |
 | Q37 | After an error in a block's header, `RESUME NEXT` goes on after an `IF`, `WHILE` or `DO`, but into the body of a `FOR` and the tests of a `SELECT` | No longer arises: `RESUME` left `next` (user, 2026-12-26) |
-| Q35 | `DIM a(5)` makes a static array, `DIM a(2 + 3)` a dynamic one. `REDIM` of a static one compiles and then raises error 10, and so does a second run of a dynamic `DIM` | Ruled (user, 2026-12-18): two types, told apart by the declaration. `DIM a(5)` and `DIM a(n)` are fixed, `DIM a()` is resizable and has no elements yet. `REDIM` only resizes an array declared with `DIM a()`; any other is a compile error. A procedure that resizes the caller's array says so in its header (the spelling is open). Resizing while an element is passed `BYREF` raises an error. Needs a design |
+| Q35 | `DIM a(5)` makes a static array, `DIM a(2 + 3)` a dynamic one. `REDIM` of a static one compiles and then raises error 10, and so does a second run of a dynamic `DIM` | Ruled (user, 2026-12-18): two types, told apart by the declaration. `DIM a(5)` and `DIM a(n)` are fixed, `DIM a()` is resizable and has no elements yet. `REDIM` only resizes an array declared with `DIM a()`; any other is a compile error. A procedure that resizes the caller's array says so in its header, `BYREF REDIM x() AS LONG`; the call stays `BYREF c()` (user, 2026-12-27). Resizing while an element is passed `BYREF` raises an error. Needs a design |
 | Q13 | In a loop, `DIM n AS LONG` keeps the value of the last pass, and `DIM n AS LONG = 0` does not | Ruled (user, 2026-12-18): a `DIM` that runs gives a new variable, at its first value |
 
 **What a program cannot say, or may say by mistake.**

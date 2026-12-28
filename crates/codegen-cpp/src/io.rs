@@ -439,7 +439,7 @@ impl Emitter<'_> {
                 out.push(format!("{f}(tmp_fileno,{target});{}", guarded(&records)));
             } else {
                 let read = self.file_read(ty, place);
-                self.store(place, false, &mut |_| read.clone(), out);
+                self.store(place, (false, false), &mut |_| read.clone(), out);
             }
             out.push(test.clone());
         }
@@ -531,7 +531,7 @@ impl Emitter<'_> {
                     unreachable!("a `READ` target of a list or a map (`check::io`)")
                 }
             };
-            self.store(place, false, &mut |_| read.clone(), out);
+            self.store(place, (false, false), &mut |_| read.clone(), out);
         }
         out.push("qbs_cleanup(qbs_tmp_base,0);".into());
     }

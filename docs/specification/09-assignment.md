@@ -58,16 +58,14 @@ Arrays are assigned whole with `b() = a()` (chapter 12). Inside a FUNCTION, an a
 
 ### Semantics
 
-- `assign.order.1` (open: Q21) The indexes and keys of an array's element or a list's or map's item are evaluated first, from left to
-  right, and then the value.
-  <!-- open: Q21 -->
-  <!-- src: language/evaluation-order "Orders the C++ already fixes stay as they are" -->
-  <!-- test: verification\v69_j_assign; verification\v85_e3_item_places -->
-- `assign.order.2` (open: Q21) Exception: for a number stored in a member of an array's element, such as `a(F).n = G`, the value is
-  evaluated first, and then the index. A string stored there follows `assign.order.1`.
-  <!-- open: Q21 -->
-  <!-- src: language/evaluation-order "Orders the C++ already fixes stay as they are"; language/evaluation-order "Parts are evaluated in the Windows build's order on every platform" -->
-  <!-- test: verification\v69_j_assign -->
+- `assign.order.1` The indexes and keys of the target are evaluated first, from left to right, and then the value. Then it is
+  stored. This holds for every target: `a(F) = G` and `a(F).n = G` both evaluate `F` before `G`.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\calls.bas; verification\v85_e3_item_places -->
+- `assign.order.3` When the target names no element or item that is there, error 9 is raised and the value is not evaluated.
+  When the value makes the target's array or list smaller, so that the place is gone, error 9 is raised and nothing is stored.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\errors.bas -->
 
 ## 9.3 Adding to what is there
 
@@ -126,9 +124,10 @@ q, r = DivMod(17, 5)        ' 3 and 2
   `a, b = b, a` is an error. There are as many targets as results.
   <!-- src: language/procedures "Taking several results"; language/procedures "Where a call with several results may stand" -->
   <!-- test: tests\frontend\returnvalue_errors; verification\v96_b1_several_results -->
-- `assign.many.2` The call is made first. Then each target is evaluated and stored, from left to right.
-  <!-- src: language/procedures "Taking several results" -->
-  <!-- test: verification\v96_c1_results_items_errors; verification\v96_b1_several_results -->
+- `assign.many.2` The indexes and keys of all targets are evaluated first, from left to right, and then the call. Then each
+  result is stored, from left to right. With `i` at 1, `i, a(i) = DivMod(17, 5)` stores into `a(1)`.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\calls.bas; verification\v96_b1_several_results -->
 - `assign.many.3` Each target, the first one too, is a variable, an element of an array, an item of a list or a map,
   or a member of a record in any of them.
   <!-- src: language/procedures "Taking several results" -->

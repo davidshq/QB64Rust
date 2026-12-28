@@ -35,6 +35,7 @@ mod call_trace;
 mod chain;
 mod cmem;
 mod collections;
+mod copies;
 mod coverage;
 mod debug;
 mod decl;
@@ -207,6 +208,7 @@ fn emit_all(
         held_exprs: HashMap::new(),
         held_places: HashMap::new(),
         held_bytes: HashMap::new(),
+        held_args: HashMap::new(),
         slots: Vec::new(),
         byte_element: 0,
         runs: 0,
@@ -504,6 +506,8 @@ struct Emitter<'a> {
     /// The bytes of an array or a place held as a whole `byte_element` call, by [`order::Bytes::key`], which `block`
     /// and `rest_bytes` give.
     held_bytes: HashMap<*const (), order::Hold<String>>,
+    /// The arguments copied before a later one is evaluated ([`Emitter::early_copy`]), which `arg` passes.
+    held_args: HashMap<*const qb64rust_ir::Arg, order::Hold<String>>,
     /// The slots in conventional memory of the body being emitted, each with the number of variables made before
     /// it ([`Emitter::cmem_slot`]).
     slots: Vec<(u32, String)>,

@@ -1266,6 +1266,7 @@ mod tests {
             name: name.into(),
             kind: ProcKind::Sub,
             params: Vec::new(),
+            copied: Vec::new(),
             result: None,
             body: Body::default(),
             file: FileId(0),

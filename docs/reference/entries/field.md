@@ -19,6 +19,10 @@ An assignment with `=` changes the string and not the buffer. The string stays a
 the file, or `GET` with no variable, puts it back to its part of the buffer. Use `LSET` and `RSET` to set a field.
 <!-- src: language/record-files "FIELD when it runs"; Q-014 -->
 
+In the edition `next` the parts are computed from left to right: in `FIELD #1, W(1) AS s(I(2))`, `W` is called before `I`.
+In the edition `qb64pe`, `I` is called first.
+<!-- src: crates\driver\tests\it\source_order.rs; language/evaluation-order "Parts are evaluated in the Windows build's order on every platform" -->
+
 ## Errors
 
 - Widths beyond the record raise error 50, a file that is not open error 52, and one not open `FOR RANDOM` error 54.

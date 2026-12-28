@@ -386,6 +386,7 @@ fn check_once(
         embedded: c.embedded_files(),
         error_location: c.settle_error_location(),
         errors_end: c.settings.no_old_forms,
+        source_order: c.settings.next_forms,
         fixes: c.settings.fixes,
     };
     c.prog.shared = std::mem::take(&mut c.dim_shared);

@@ -1939,7 +1939,7 @@ pub enum StmtKind {
     /// `x316`), and nothing is stored when an index is outside its bounds (`DIVERGENCES-QB64PE.md` D-004).
     Assign { place: Place, value: Expr },
     /// A compound assignment whose target has an index or a key that is not a constant (`a(i) += 1`, extension
-    /// `OPASSIGN`; design 4 of `compound-assign`): each `pins` value, in order, is stored in its hidden variable,
+    /// `OPASSIGN`; design 4 of `compound-assign`), or in the edition `next` the call of `a(i), b = F()`: each `pins` value, in order, is stored in its hidden variable,
     /// every store made also after a raising value; then the [`StmtKind::Assign`] of `place`, whose indexes read
     /// those variables, as does the read of the place in `value`. One statement, so an error is serviced and
     /// resumed after all of it.
@@ -2233,7 +2233,8 @@ pub struct Case {
 
 /// An item of a `CASE`, compared with the selector. Every value is already converted to the type the comparison is
 /// computed in (the old compiler's: the item converted to the selector's type, a float item for an integer selector
-/// rounded half to even; then C's usual conversions); the selector is converted to it where it is narrower.
+/// rounded half to even; then C's usual conversions; in the edition `next` the type `=` compares the two in); the
+/// selector is converted to it.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CaseItem {
     /// `value` (as `IS = value`) or `IS op value`; `op` is one of the six comparisons.
@@ -2357,6 +2358,9 @@ pub struct Program {
     pub shared: std::collections::HashSet<VarId>,
     /// The program's console and window.
     pub settings: Settings,
+    /// A statement of the program sets the handler of an event ([`StmtKind::OnEvent`]), which can run between any two
+    /// statements.
+    pub events: bool,
     /// Each `DIM` or `REDIM` in a procedure that made a local with the name and type of a main-module `DIM SHARED`
     /// variable: the name's span and the local (`hides-shared`, design D7 of `lints`).
     pub(crate) hidden_shared: Vec<(Span, VarId)>,
@@ -2426,6 +2430,9 @@ pub struct Settings {
     /// The edition `next`: an error that nothing takes ends the program, after its open `FINALLY` parts, and no
     /// question is asked (spec `compiler/editions`).
     pub errors_end: bool,
+    /// The edition `next`: each part of a statement is evaluated once, from left to right, and the store comes last (spec
+    /// `language/evaluation-order`).
+    pub source_order: bool,
     /// The fixes the program is built with (spec `compiler/fixes`): every later stage reads them here.
     pub fixes: qb64rust_base::fixes::Fixes,
 }

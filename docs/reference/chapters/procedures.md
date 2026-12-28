@@ -123,6 +123,11 @@ A whole array arrives with the caller's bounds, and a `REDIM` of it inside chang
 is not allocated arrives not allocated.
 <!-- src: tests\frontend\params_ir.bas; verification\v97_e1_arrays.bas -->
 
+In the edition `next` the copy holds what the argument was when its turn came: in `Show(t, Change())` the procedure gets `t`
+as it was before `Change` ran. In the edition `qb64pe` a string, record, list, map or array is copied after all arguments
+are computed, so `Change` can change it first ([The order of evaluation](evaluation-order.md)).
+<!-- src: crates\driver\tests\it\source_order.rs -->
+
 A `BYREF` argument is a variable, an array element, a record's member or a whole array, of the parameter's exact
 type. A number, an expression, a value in parentheses and a variable of another type are compile errors, and so
 are a missing mark and a mark where the parameter has none. `BYVAL` is no word of a SUB's or FUNCTION's header.

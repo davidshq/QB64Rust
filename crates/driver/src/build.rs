@@ -3782,6 +3782,7 @@ mod tests {
             version_info: None,
             error_location: false,
             errors_end: false,
+            source_order: false,
             fixes: qb64rust_base::fixes::Fixes::OFF,
         }
     }

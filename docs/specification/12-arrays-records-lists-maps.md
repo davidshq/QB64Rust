@@ -197,11 +197,10 @@ _ARRAYCOPY a(1 TO 2) TO b(3)    ' two elements
   and added to a list or a map. Records are not compared or printed.
   <!-- src: language/arrays-and-types "Whole user-type values" -->
   <!-- test: tests\corpus\slice\s60_type_whole; tests\frontend\type_whole_errors; verification\v85_f1_function_results -->
-- `array.whole.5` (open: Q34) In an assignment of a record that has a `STRING` in it, the indexes on both sides are evaluated again for
-  each part of the record. With `F` and `G` FUNCTIONs, `a(F) = b(G)` may call each several times.
-  <!-- open: Q34 -->
-  <!-- src: language/arrays-and-types "Whole user-type values" -->
-  <!-- test: tests\frontend\type_whole_ir -->
+- `array.whole.5` In an assignment of a record, and in a `SWAP` of two, the indexes of both places are evaluated once, from left
+  to right. With `F` and `G` FUNCTIONs, `a(F) = b(G)` calls each once.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\calls.bas -->
 
 ### Exceptions
 

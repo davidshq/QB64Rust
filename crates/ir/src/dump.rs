@@ -44,6 +44,9 @@ fn settings(s: &Settings) -> String {
     if s.errors_end {
         parts.push("errors end the program".to_string());
     }
+    if s.source_order {
+        parts.push("source order".to_string());
+    }
     if s.error_location {
         parts.push("error location".to_string());
     }

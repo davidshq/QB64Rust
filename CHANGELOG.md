@@ -15,6 +15,16 @@ are released together under one version number.
 - **Breaking in the edition `next`: `FINALLY` is a reserved word.** A program that uses it as a name sets
   `trycatch = "underscore"` under `[extensions]` in `qb64rust.toml`; the word is then `_FINALLY`.
 - **In the edition `next`, the message of such an error shows its number**, as `Subscript out of range (error 9)`.
+- **Breaking in the edition `next`: each part of a statement is computed once, from left to right, and the store comes
+  last.** `a(F(1)).n = F(2)` calls `F(1)` first. In `t + Change()` and `Show(t, Change())`, `t` is what it was before `Change`
+  ran, also when it is a string, a record or an array. A `BYREF` argument still passes the variable itself.
+- **Breaking in the edition `next`: `SELECT CASE` and `SELECT EVERYCASE` read their selector once**, also when it is a
+  variable. A body of `SELECT EVERYCASE` that changes the variable no longer leads to a later `CASE`. In a recursive
+  procedure each call has its own value.
+- **Breaking in the edition `next`: a `CASE` compares as an `IF` does.** With an `INTEGER` of 2, `CASE 1.6` no longer matches,
+  and `CASE IS > 1.6` does.
+- **In the edition `next`, a value that makes its target's array smaller no longer writes outside it.** `a(5) = Shrink()` raises
+  error 9 when `Shrink` leaves `a` without an element 5. Such a program could crash.
 
 ## 0.11.0
 

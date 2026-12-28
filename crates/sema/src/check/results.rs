@@ -147,10 +147,18 @@ impl Checker<'_> {
             let msg = format!("`{shown}` returns {} values, not {}", tys.len(), targets.len());
             return Err(self.error(node.span(), msg));
         }
-        // The targets' places, each checked where it stands; evaluated after the call, as the statements below run.
+        // The targets' places, each checked where it stands; evaluated after the call, as the statements below run. In the
+        // edition `next` their indexes and keys are evaluated before it, into hidden variables (OpenSpec change
+        // `next-evaluation-order`, design D5).
         let mut places = Vec::with_capacity(targets.len());
+        let mut pins = Vec::new();
         for &target in &targets {
-            places.push(self.multi_target(target)?);
+            let place = self.multi_target(target)?;
+            places.push(if self.settings.next_forms {
+                self.pin(place, &mut pins)
+            } else {
+                place
+            });
         }
         let held: Vec<VarId> = tys.iter().map(|&ty| self.hidden_var("RESULT", ty)).collect();
         // The further results start at zero or empty on each call: each is set from a hidden variable that
@@ -171,19 +179,20 @@ impl Checker<'_> {
             ));
         };
         args.extend(held[1..].iter().map(|&h| Arg::Ref(Place::Var(h))));
-        self.push(
-            node,
-            StmtKind::Assign {
-                place: Place::Var(held[0]),
-                value: call,
-            },
-        );
+        let pinned: Vec<VarId> = pins.iter().map(|&(v, _)| v).collect();
+        let (place, value) = (Place::Var(held[0]), call);
+        let kind = if pins.is_empty() {
+            StmtKind::Assign { place, value }
+        } else {
+            StmtKind::AssignPinned { pins, place, value }
+        };
+        self.push(node, kind);
         let failing = self.sink().len();
         for ((place, &h), target) in places.into_iter().zip(&held).zip(&targets) {
             self.store_from(node, place, h, target.node().span())?;
         }
         self.skip_from(failing);
-        for h in held {
+        for h in held.into_iter().chain(pinned) {
             self.let_go(node, h)?;
         }
         Ok(())

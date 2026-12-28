@@ -1902,6 +1902,7 @@ mod tests {
                 name: "S".into(),
                 kind: ProcKind::Sub,
                 params: vec![VarId(1)],
+                copied: Vec::new(),
                 result: None,
                 body: Body {
                     labels: vec![label(0)],
@@ -2147,6 +2148,7 @@ mod tests {
             name: "F".into(),
             kind: ProcKind::Sub,
             params: vec![VarId(3)],
+            copied: Vec::new(),
             result: None,
             body: Body::default(),
             file: qb64rust_base::FileId(0),

@@ -281,6 +281,9 @@ pub struct Proc {
     pub kind: ProcKind,
     /// One variable per parameter, in order.
     pub params: Vec<VarId>,
+    /// The parameters whose value the procedure copies first, so that nothing it does reaches the caller's (OpenSpec
+    /// change `parameter-passing`, design 5): the strings, records, lists, maps and arrays without `BYREF`.
+    pub copied: Vec<VarId>,
     /// The FUNCTION's result variable.
     pub result: Option<VarId>,
     pub body: Body,
@@ -1256,6 +1259,10 @@ pub struct Settings {
     /// it and ends (design D3 and D7 of `try-finally`). In the edition `qb64pe` it is handled where it was raised, and
     /// the program may go on.
     pub errors_end: bool,
+    /// The edition `next`: each part of a statement is evaluated once, from left to right, and the store comes last
+    /// (OpenSpec change `next-evaluation-order`). In the edition `qb64pe` the parts keep the order of QB64pe's Windows
+    /// build.
+    pub source_order: bool,
     /// The fixes the program is built with (spec `compiler/fixes`), as `sema` was given them.
     pub fixes: qb64rust_base::fixes::Fixes,
 }
@@ -1377,6 +1384,7 @@ mod tests {
                 name: "S".into(),
                 kind: ProcKind::Sub,
                 params: vec![VarId(2)],
+                copied: Vec::new(),
                 result: None,
                 body: Body::default(),
                 file: FileId(0),

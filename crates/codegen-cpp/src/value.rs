@@ -34,6 +34,9 @@ impl Emitter<'_> {
 
     /// One argument of a call, to parameter `param`.
     pub(crate) fn arg(&mut self, a: &Arg, param: VarId) -> String {
+        if let Some(held) = self.held_arg(a) {
+            return self.copied_arg(param, held);
+        }
         match a {
             // A list or map: its own pointer, or a copy made for the call (design D8 of `lists-and-maps`).
             Arg::Ref(place) if matches!(self.p.place_ty(place), qb64rust_ir::collection_types!()) => {

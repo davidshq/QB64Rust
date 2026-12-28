@@ -417,7 +417,7 @@ impl Checker<'_> {
 
     /// Prepares an operand as `typing` says: a float rounded half to even to `_INTEGER64` first where the operator
     /// takes integers, then converted exactly to the computation type.
-    fn operand(&self, e: Expr, typing: &Typing, to: Ty) -> Expr {
+    pub(super) fn operand(&self, e: Expr, typing: &Typing, to: Ty) -> Expr {
         let e = if typing.round && e.ty.is_float() {
             conv(e, Ty::I64, ConvKind::RoundEven)
         } else {

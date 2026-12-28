@@ -69,6 +69,7 @@ pub fn lower(p: &sema::Program) -> Program {
                 sema::ProcKind::Sub => sema::ProcKind::Sub,
             },
             params: q.params.iter().map(|v| VarId(v.0)).collect(),
+            copied: q.copied.iter().map(|(hidden, _)| VarId(hidden.0)).collect(),
             result: q.result.map(|v| VarId(v.0)),
             body,
             file: q.file,
@@ -128,6 +129,7 @@ pub fn lower(p: &sema::Program) -> Program {
             version_info: p.settings.version_info.clone(),
             error_location: p.settings.error_location,
             errors_end: p.settings.errors_end,
+            source_order: p.settings.source_order,
             fixes: p.settings.fixes,
         },
         platform: p.platform,
@@ -1244,7 +1246,8 @@ impl<'a> Lowerer<'a> {
     /// `||` and `&&` (a later item is not evaluated once one matched). A test that raises takes its `CASE`, as `IF`
     /// does (measured). The copy of a selector that is not a plain variable is one per `SELECT` statement: a global
     /// variable in the main module, a `STATIC` one in a procedure, so a recursive call overwrites it
-    /// (`DIVERGENCES-QB45.md` Q-002); its name starts with a digit, so no BASIC name meets it. The `EVERYCASE` flag
+    /// (`DIVERGENCES-QB45.md` Q-002); its name starts with a digit, so no BASIC name meets it. In the edition `next` it is
+    /// a local variable, one per call (design D6 of `next-evaluation-order`). The `EVERYCASE` flag
     /// is a temporary of the body (per call in a procedure, measured from the C++).
     fn select(&mut self, s: &sema::Stmt, sel: SelectParts) {
         self.counts.selects += 1;
@@ -1252,9 +1255,10 @@ impl<'a> Lowerer<'a> {
         let m = Make(s.span);
         let end = self.label(sel.end_line);
         let mut head = Vec::new();
-        let value = if sel.copied {
+        let value = if sel.copied && !self.unchanged(&sel) {
             let storage = match self.owner {
                 None => Storage::Global,
+                Some(q) if self.p.settings.source_order => Storage::Local(ProcId(q.0)),
                 Some(q) => Storage::Static(ProcId(q.0)),
             };
             let copy = self.hidden(format!("{n}SELECT"), sel.selector.ty, storage);
@@ -1335,6 +1339,21 @@ impl<'a> Lowerer<'a> {
             self.selects.pop();
         }
         self.place(end);
+    }
+
+    /// Whether the selector is a variable that nothing can change between two tests, so that it needs no copy: a long
+    /// string costs more to copy than to compare (measured; design D6 of `next-evaluation-order`).
+    fn unchanged(&self, sel: &SelectParts) -> bool {
+        let calls = |c: &sema::Case| {
+            c.items.iter().any(|item| match item {
+                sema::CaseItem::Is(_, v) => v.calls_procedure(),
+                sema::CaseItem::Range(low, high) => low.calls_procedure() || high.calls_procedure(),
+            })
+        };
+        matches!(sel.selector.kind, sema::ExprKind::Load(Place::Var(_)))
+            && !sel.every
+            && !self.p.events
+            && !sel.cases.iter().any(calls)
     }
 
     /// `ON n GOTO …` / `ON n GOSUB …` (design D8 of `m2-core-builtins`, as the old compiler emits it, `qb64pe.bas`
@@ -1500,7 +1519,7 @@ impl Make {
     }
 
     /// A comparison of a `SELECT`'s value with a `CASE` value, which is already of the comparison's type (the value
-    /// is converted to it, never narrower): -1 or 0, LONG.
+    /// is converted to it; narrower only in the edition `next`, as `=` does): -1 or 0, LONG.
     fn compare(&self, op: BinOp, value: &Expr, item: &Expr) -> Expr {
         if item.ty == Ty::Str {
             let kind = ExprKind::StrCompare {

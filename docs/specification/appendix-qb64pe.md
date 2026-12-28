@@ -27,6 +27,13 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 2 | A source file is UTF-8 | It is code page 437, and read as bytes | `source.file.1` |
 | 4 | A string holds UTF-8 | It holds code page 437: one byte is one character | `type.str.2` |
 | 5 | A name that is not declared is an error | It is a new variable, or a new array of 0 to 10 | `decl.var.1` |
+| 7 | A string in a variable is read where it stands: `s + G` has `s` as it was before `G` ran | It is read when the strings are joined, after `G` ran | `expr.order.3` |
+| 9 | The indexes of the target are evaluated, and then the value | For a number stored in a member of an array's element, and for a record that a FUNCTION gives, the value is evaluated first | `assign.order.1` |
+| 9 | The targets of a call with several results are evaluated before the call | After it, each before its store | `assign.many.2` |
+| 10 | A `CASE` compares as the operators do | A fraction is first rounded to an integer selector's type: an `INTEGER` of 2 passes `CASE 1.6` | `flow.select.3` |
+| 10 | The selector of a `SELECT` is evaluated once | A variable alone is read again at each test, and any other selector has one place for all calls of the procedure | `flow.select.4` |
+| 11 | A parameter holds the value its argument had when its turn came | A FUNCTION called in a later argument may change a string, a record or an array first | `proc.call.5` |
+| 12 | The indexes in `a(F) = b(G)` are evaluated once | For a record with a `STRING` in it, once for each part of the record | `array.whole.5` |
 | 11 | An argument is a copy | A variable of the parameter's type is passed itself, so the procedure changes it | `proc.copy.1` |
 | 12 | `DIM` with an upper bound one below the lower raises error 5, and the array has no elements | It raises error 5, and the array has those bounds | `array.make.10` |
 | 14 | `ERROR` above 255 raises error 5 | It raises that number, and 256 ends the program | `error.num.2` |

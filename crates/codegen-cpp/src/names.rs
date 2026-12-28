@@ -326,6 +326,7 @@ mod tests {
                 name: name.into(),
                 kind,
                 params: Vec::new(),
+                copied: Vec::new(),
                 result: None,
                 body: Body::default(),
                 file: FileId(0),

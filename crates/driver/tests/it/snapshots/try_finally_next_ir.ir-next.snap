@@ -2,7 +2,7 @@
 source: crates/driver/tests/it/frontend.rs
 expression: snap
 ---
-Settings: window, errors end the program
+Settings: window, errors end the program, source order
 Stmt line 5
   AssignAll
     for1.value(temp):I64 = Const 1:I64

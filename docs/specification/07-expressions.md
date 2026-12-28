@@ -194,15 +194,14 @@ PRINT NOT 1 = 2     ' -1: the same as NOT (1 = 2)
 - `expr.order.1` The left operand is evaluated before the right one.
   <!-- src: language/evaluation-order "Which parts the order applies to" -->
   <!-- test: verification\v69_a_operands.bas -->
-- `expr.order.2` A number in a variable is read in that order: if `n` is 1 and `F` sets `n` to 10 and gives 0, then
+- `expr.order.2` A variable is read in that order: if `n` is 1 and `F` sets `n` to 10 and gives 0, then
   `n + F` is 1.
   <!-- src: language/evaluation-order "Which parts the order applies to" -->
   <!-- test: verification\v69_a_operands.bas -->
-- `expr.order.3` (open: Q6) A string in a variable is read when the strings are joined, after both operands are evaluated: if
-  `s` is `"old"` and `G` sets `s` to `"new"` and gives `""`, then `s + G` is `"new"`.
-  <!-- open: Q6 -->
-  <!-- src: language/evaluation-order "Parts are evaluated in the Windows build's order on every platform" -->
-  <!-- test: none -->
+- `expr.order.3` This holds for a string, an element, a member and an item too: if `s` is `"old"` and `G` sets `s` to
+  `"new"` and gives `""`, then `s + G` is `"old"`. The arguments of a built-in function are evaluated in the same way.
+  <!-- src: crates\driver\tests\it\source_order.rs -->
+  <!-- test: crates\driver\tests\it\source_order\values.bas -->
 - `expr.order.4` The right operand of `_ANDALSO` is not evaluated when the left one is 0, nor that of `_ORELSE` when
   the left one is not 0. The left one is rounded first, so `0.4 _ANDALSO F` does not call `F`.
   <!-- src: language/numeric-semantics "Logical operators"; language/evaluation-order "Orders the C++ already fixes stay as they are" -->
