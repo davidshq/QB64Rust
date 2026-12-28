@@ -1187,7 +1187,7 @@ included. An index outside its bounds on either side SHALL raise error 9, and el
 stand in for the element named, as in the old compiler (`a(9) = p` overwrites `a(0)`; decided 2026-10-11, listed
 for review in `SOMEDAY.md`). The indexes of the target SHALL be evaluated before those of the source. For a type
 with a `STRING` member, in itself or in a member of a user type, both SHALL be evaluated again for every part of
-the value, as in the old compiler: a `STRING` member is a part, a member of a user type that holds a `STRING`
+the value, as in the old compiler (but once in the edition `next`, and where `TRYCATCH` is on): a `STRING` member is a part, a member of a user type that holds a `STRING`
 gives its own parts, any other member is one part (measured, `verification\v24_x306`, `x307`; listed for review
 in `SOMEDAY.md`). Each element of a `STRING` member array SHALL be a part, each element of a member array of a
 user type that holds a `STRING` SHALL give its own parts, and any other member array SHALL be one part, all its
@@ -1236,6 +1236,11 @@ compiler's copy evaluates them (measured, `verification\v35_x56`; listed for rev
 #### Scenario: SWAP of owner values
 - **WHEN** `REDIM x.v(3 TO 4) AS LONG: x.v(4) = 4: SWAP x, y` runs for two owner values
 - **THEN** `x.v` has bounds 0 to 1, `y.v` has bounds 3 to 4 and `y.v(4)` is 4
+
+#### Scenario: Indexes evaluated once in next
+- **WHEN** `a(one(1)) = b(one(2))` runs in `next`, also in a file with `TRYCATCH` off, for a type of a LONG, a `STRING` and
+  a `STRING * 2`
+- **THEN** ` 1  2 ` is printed
 
 ### Requirement: Dynamic member arrays
 A member array marked `_DYNAMIC` SHALL be an array of its own in each value of its type: each variable, each

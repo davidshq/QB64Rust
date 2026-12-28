@@ -54,4 +54,4 @@ Standing rules: AGENTS.md. What this change does differently:
       `check repo-check`.
 - [x] 4.2 The guide's programs: compare the C++ of each program built in `next` before and after, and read each
       statement that changed other than a `SELECT CASE`. Done when each is shown to give the same result, or is listed.
-- [ ] 4.3 `just quick`. Done when it passes. The large run is the one of the next merge into `main`.
+- [x] 4.3 `just quick`. Done when it passes. The large run is the one of the next merge into `main`.
