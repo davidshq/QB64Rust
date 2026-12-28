@@ -462,14 +462,16 @@ impl Emitter<'_> {
         out.push("if (!is_error_pending()){".into());
         if to_array {
             out.push("int64 la_n=qbr_list_count(la_l);".into());
-            out.push("if (!la_n){".into());
-            out.push(format!("if ({n}[2]&2){{error(10);}}else{{"));
-            out.extend(self.release(v, &n, true).lines().map(str::to_string));
-            out.push("}".into());
-            out.push("}else{".into());
-            self.allocate_with(v.ty, &n, &[("0".into(), "la_n-1".into())], AllocMode::Redim, out);
-            out.push(format!("if (!is_error_pending()) qbr_list_to(la_l,(char*){n}[0]);"));
-            out.push("}".into());
+            self.unless_lent(array, out, |e, out| {
+                out.push("if (!la_n){".into());
+                out.push(format!("if ({n}[2]&2){{error(10);}}else{{"));
+                out.extend(e.release(v, &n, true).lines().map(str::to_string));
+                out.push("}".into());
+                out.push("}else{".into());
+                e.allocate_with(v.ty, &n, &[("0".into(), "la_n-1".into())], AllocMode::Redim, out);
+                out.push(format!("if (!is_error_pending()) qbr_list_to(la_l,(char*){n}[0]);"));
+                out.push("}".into());
+            });
         } else {
             out.push(format!("if (!({n}[2]&1)){{error(9);}}else{{"));
             out.push(format!(

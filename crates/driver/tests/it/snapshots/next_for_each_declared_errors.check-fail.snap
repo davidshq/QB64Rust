@@ -1,0 +1,18 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+next_for_each_declared_errors.bas:13:7: error: `n` is the variable of the `FOR EACH` loop of line 10 and is known only inside it
+next_for_each_declared_errors.bas:14:5: error: `n` is the variable of the `FOR EACH` loop of line 10 and is known only inside it
+next_for_each_declared_errors.bas:15:10: error: `n` is a `LONG`, and the items of `names` are `STRING`: the variable of `FOR EACH` takes each one
+next_for_each_declared_errors.bas:17:10: error: `h` is a `LONG`: the variable of `FOR EACH … IN Hue` is declared `AS Hue`
+next_for_each_declared_errors.bas:19:10: error: `taken` is already a variable here: a `FOR EACH` line declares a new name, so drop `AS` to use it
+next_for_each_declared_errors.bas:21:10: error: a variable declared with `AS` takes no type suffix: `s$`
+next_for_each_declared_errors.bas:23:10: error: a variable declared in its `FOR EACH` line has a name without a dot, not `r.v`
+next_for_each_declared_errors.bas:25:10: error: `c` is an `INTEGER`: the variable of a `FOR EACH` over a string holds each character's code point, which needs a `LONG` or a larger type
+next_for_each_declared_errors.bas:28:6: error: `NEXT names` does not close `FOR m`
+next_for_each_declared_errors.bas:28:6: note: QB64pe: Incorrect variable after NEXT
+next_for_each_declared_errors.bas:29:14: error: no type is named `MISSING`
+next_for_each_declared_errors.bas:29:14: note: QB64pe: Unknown type
+next_for_each_declared_errors.bas:31:19: error: expected `IN`
+next_for_each_declared_errors.bas:34:23: error: `taken` is a `LONG`: `FOR EACH` loops over an enum's members, a list's items, a map's keys or a string's characters

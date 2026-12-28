@@ -71,6 +71,11 @@ FUNCTION's list result, which is called once. The loop goes over the items the l
 variable holds a copy of each ([`LIST`](list.md), [`MAP`](map.md)).
 <!-- src: language/collections "FOR EACH over a list or a map"; verification\v85_e8_for_each; verification\v85_f1_function_results -->
 
+With `DIMINIT` on as well, a `FOR EACH` line may declare its variable: `FOR EACH n AS LONG IN [3, 1, 2]`. The variable is
+then known only in the loop, as a declared counter is, and the type is one that the loop takes for a variable declared
+above it.
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_for_each_declared_errors.bas -->
+
 With `COLLECTIONS` on, `FOR EACH c IN s$ … NEXT` also runs its body once for each character of a string, with
 `c` holding the character's code point: in a UTF-8 program `FOR EACH c IN "Zü"` gives 90 and 252. After `IN`
 may stand any string expression, evaluated once. In a code page 437 program each byte is one character, the
@@ -95,6 +100,10 @@ These are compile errors:
   a new name, so drop `AS` to count in it". A `STRING` type, a type suffix, a dot or indexes on the name are
   errors too.
   <!-- src: language/control-flow "The scope of a declared FOR counter"; language/control-flow "Names a declared FOR counter cannot take"; tests\frontend\diminit_for_errors.bas -->
+- A variable that a `FOR EACH` line declares, used after its loop: "`n` is the variable of the `FOR EACH` loop of line 2
+  and is known only inside it". With `DIMINIT` off, the type itself: "a `FOR EACH` line that declares its variable needs
+  `$EXTENSIONS:DIMINIT`".
+  <!-- src: tests\frontend\next_for_each_declared_errors.bas; tests\frontend\for_each_declared_off_errors.bas -->
 - A `FOR` with no `NEXT`: "`FOR` without `NEXT`". A `NEXT` with no `FOR`: "`NEXT` without `FOR`".
   <!-- src: compiler/pipeline "Block structure" -->
 - A `NEXT` naming another loop's variable, as `NEXT i, j` for loops of `i` and `j` in that order: "`NEXT i` does not

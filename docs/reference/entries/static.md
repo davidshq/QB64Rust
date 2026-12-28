@@ -25,6 +25,10 @@ is stored once, when the program starts, and again by `CLEAR`; the `STATIC` line
 string, a `STRING * n` and an enum may take a value; an enum takes one of its members.
 <!-- src: language/arrays-and-types "A STATIC item with a value"; verification\v93_c1_static_values -->
 
+In the edition `next`, a `STATIC` variable declared in a block, such as a loop's body, is known only in that block, as
+one of [`DIM`](dim.md) is. It keeps its value from one run of the block to the next, and from call to call.
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_blocks_ok.bas -->
+
 Inside the procedure, a `STATIC` variable comes before a `SHARED` variable of the name and a main-module
 `DIM SHARED` one.
 <!-- src: language/procedures "Procedure scopes" -->

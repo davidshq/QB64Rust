@@ -141,7 +141,7 @@ pub use qb64rust_sema::{
 };
 /// What a variable is, a scalar, a static array or a dynamic one, is `sema`'s decision and type (design D3 of
 /// `m2-defxxx-common-arrays`), as is what an allocation does with an array that is allocated already.
-pub use qb64rust_sema::{AllocMode, Shape, StartBounds};
+pub use qb64rust_sema::{AllocMode, Shape, Sizing, StartBounds};
 /// The event of an [`Op::OnEvent`] and the forms of [`Op::Key`] are `sema`'s (design D3 of `m3-events`).
 pub use qb64rust_sema::{Event, KeyForm};
 /// The `DECLARE LIBRARY` blocks and the C function behind a library procedure are `sema`'s (design D1 of
@@ -254,6 +254,8 @@ pub struct Var {
     /// whose `FOR` lines declare the same name and type ([`sema::Var::instance`]). A backend keeps their names
     /// apart.
     pub instance: u32,
+    /// Whether the array may be given other bounds.
+    pub sizing: Sizing,
 }
 
 /// The variable's [`Shape`], asked through the variable.
@@ -557,7 +559,8 @@ pub enum Op {
         bounds: Vec<(Expr, Expr)>,
         mode: AllocMode,
     },
-    /// Set every element of a static array to zero, an empty string or NUL bytes; its bounds stay.
+    /// Set every element of an array that is static, or whose bounds stay ([`Sizing::Fixed`]), to zero, an empty
+    /// string or NUL bytes; its bounds stay.
     ///
     /// Of a member array ([`ArrayRef::Member`]): the place it is part of is found once, then its elements are
     /// cleared. **Not guarded** (measured, `verification\v24_x312`): an index outside its bounds on the way
@@ -568,6 +571,9 @@ pub enum Op {
     /// [`Op::Allocate`] runs. Of an array that is not allocated it does nothing. Of a dynamic member array the
     /// place is found as for [`Op::Allocate`].
     Release { array: ArrayRef },
+    /// A variable that is no array gets its type's first value: zero, an empty string, list or map, NUL bytes, no
+    /// record, a value of such members (`DIM` in the edition `next` where it may run again).
+    Reset { var: VarId },
     /// `ERASE` of an array parameter: [`Op::Clear`] when the array passed in this call is a static one,
     /// [`Op::Release`] when it is dynamic.
     EraseParam { array: VarId },
@@ -875,6 +881,7 @@ impl Op {
             | Op::Leave { .. }
             | Op::Finally { .. }
             | Op::FinallyEnd { .. }
+            | Op::Reset { .. }
             | Op::EraseParam { .. } => false,
             // The place a member array is part of may be an element.
             Op::Clear { array } | Op::Release { array } => array.may_raise(),
@@ -1022,6 +1029,10 @@ impl Op {
             }
             Op::Clear { array } | Op::Allocate { array, .. } => vec![Store::Bulk(Target::Array(array))],
             Op::EraseParam { array } => vec![Store::Bulk(Target::Var(*array))],
+            Op::Reset { var } => match p.var(*var).ty {
+                numeric_types!() | Ty::Str | Ty::FixedStr(_) | Ty::Enum(_) => vec![Store::ByName(Target::Var(*var))],
+                Ty::User(_) | collection_types!() | ref_types!() => vec![Store::Bulk(Target::Var(*var))],
+            },
             Op::CopyArray { to, .. } | Op::ArrayCopy { to, .. } => vec![Store::Bulk(Target::Array(to))],
             Op::Print { allocs, .. } | Op::PrintUsing { allocs, .. } | Op::Write { allocs, .. } => bulk(allocs),
             // `RUN` clears every variable. `FIELD` makes each string a part of the file's record buffer.
@@ -1213,6 +1224,9 @@ pub struct Program {
     /// order they are written (`COMMON`). The program started reads them by its own list, before its first
     /// statement. None is a `_BIT` or holds strings in a `TYPE`, but for an array without a number of dimensions.
     pub commons: Vec<VarId>,
+    /// A call passes an element of a resizable array, or a member of one, by reference: a resize of the array is then
+    /// error 10 until the call has ended.
+    pub lends: bool,
     /// The `DECLARE LIBRARY` blocks in file order; [`External::library`] indexes it. A `DYNAMIC` library is loaded,
     /// and each of its functions found, when the program starts: a library that cannot be loaded raises error
     /// 259, a function it does not hold error 260, before the first statement (measured, `verification\v37_j`).
@@ -1369,6 +1383,7 @@ mod tests {
             shape,
             conventional: false,
             instance: 0,
+            sizing: Sizing::Old,
         }
     }
 
@@ -1431,6 +1446,8 @@ mod tests {
                 args: &args
             }]
         );
+        let reset = Op::Reset { var: VarId(0) };
+        assert_eq!(reset.stores(&p), [Store::ByName(Target::Var(VarId(0)))]);
         // Bulk stores.
         let clear = Op::Clear { array: a.clone() };
         assert_eq!(clear.stores(&p), [Store::Bulk(Target::Array(&a))]);

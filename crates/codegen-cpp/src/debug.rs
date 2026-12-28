@@ -436,6 +436,7 @@ mod tests {
             shape,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         }
     }
 

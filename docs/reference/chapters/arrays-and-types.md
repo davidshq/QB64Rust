@@ -26,6 +26,42 @@ A name used with an index and declared nowhere makes an implicit array, with bou
 dimension.
 <!-- src: language/arrays-and-types "Implicit arrays"; language/arrays-and-types "OPTION BASE" -->
 
+## Arrays in the edition next
+
+In the edition `next` the declaration of an array says whether its bounds can change:
+
+| Declaration | The array |
+|---|---|
+| `DIM a(9) AS LONG`, `DIM a(n) AS LONG` | Fixed: its bounds stay, also when they are computed |
+| `DIM a() AS LONG`, `STATIC a() AS LONG`, `COMMON a() AS LONG` | Resizable: it has no elements until `REDIM a(9)` |
+| A parameter `BYREF REDIM a() AS LONG` | The caller's resizable array |
+| Any other parameter `a() AS LONG` | Fixed, whatever array is passed |
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors.bas -->
+
+[REDIM](../entries/redim.md) only resizes. It is an error for a fixed array and for a name that no `DIM` declares, so a
+misspelled name makes no second array. It needs no type. [ERASE](../entries/erase.md) clears a fixed array and takes the
+elements of a resizable one away. An array is declared once, and a `DIM` in a procedure hides a shared array of the name.
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors.bas -->
+
+```text
+DIM names() AS STRING
+REDIM names(2)
+names(2) = "Ann"
+Grow(BYREF names(), 5)
+PRINT UBOUND(names); names(2)
+
+SUB Grow (BYREF REDIM list() AS STRING, last AS LONG)
+    REDIM _PRESERVE list(last)
+END SUB
+```
+
+The program prints ` 5 Ann`.
+<!-- src: crates\driver\tests\it\declarations.rs -->
+
+While an element of a resizable array is passed `BYREF`, the array cannot be resized: `REDIM` and `ERASE` of it raise
+error 10 until the call has ended, since the procedure still holds the element.
+<!-- src: crates\driver\tests\it\declarations.rs -->
+
 ## User types
 
 A `TYPE` block's members are numbers, fixed-length strings, `STRING`s and earlier user types, each a single value or

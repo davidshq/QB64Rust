@@ -1053,6 +1053,29 @@ fn list_literal_items_and_map_literal() {
     );
 }
 
+/// With `DIMINIT` on, a `FOR EACH` line may give its variable a type (design D3 of `next-declarations`), which does not
+/// hide what stands after `IN`; with it off, that is one error.
+#[test]
+fn for_each_with_a_type() {
+    use qb64rust_syntax::ast::{ForBlock, SourceFile};
+    for (on, clause) in [("COLLECTIONS,DIMINIT", "AS LIST OF LONG"), ("ENUM,DIMINIT", "AS Hue")] {
+        let src = format!("$EXTENSIONS:{on}\nFOR EACH n {clause} IN names: NEXT n\n");
+        let program = parse_one(src.as_bytes());
+        assert!(program.main().diagnostics.list().is_empty(), "{src}");
+        let root = SourceFile::cast(program.main().root()).unwrap();
+        let block = root.statements().find_map(ForBlock::cast).unwrap();
+        let h = block.each_header().unwrap();
+        let text = |s: qb64rust_base::Span| &src[s.start as usize..s.end as usize];
+        assert_eq!(text(h.var().unwrap().node().span()), "n");
+        assert_eq!(text(h.as_clause().unwrap().node().span()), clause);
+        assert_eq!(text(h.source().unwrap().node().span()), "names");
+    }
+    let program = parse_one(b"$EXTENSIONS:COLLECTIONS\nFOR EACH n AS LONG IN names: NEXT\n");
+    let errors = program.main().diagnostics.list();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].message.contains("DIMINIT"), "{errors:?}");
+}
+
 /// With `COLLECTIONS` on, `FOR EACH` takes an expression after `IN`, by its accessor `source` (design D9); with only
 /// `ENUM` on, a name, and a name is still the enum's name.
 #[test]
@@ -1641,9 +1664,10 @@ fn byref_markers() {
         assert_eq!(dump, other.replace("ZZREF", "BYREF"), "{src}");
         assert_eq!(errors.len(), other_errors.len(), "{src}");
     };
-    let headers: [(&str, &[bool]); 3] = [
+    let headers: [(&str, &[bool]); 4] = [
         ("SUB s (BYREF x AS LONG, y)", &[true, false]),
         ("SUB s (BYREF a() AS LONG)", &[true]),
+        ("SUB s (BYREF REDIM a() AS LONG, BYREF b AS LONG)", &[true, true]),
         ("FUNCTION f& (n AS LONG, BYREF left AS LONG)", &[false, true]),
     ];
     for (header, want) in headers {
@@ -1655,6 +1679,12 @@ fn byref_markers() {
         assert_eq!(errors.len(), 1, "{header}: {errors:?}");
         same_as_a_name(&body);
     }
+    // `REDIM` stands after `BYREF` only.
+    let (_, _, errors) = read("$EXTENSIONS:PARAMS\nSUB s (REDIM a() AS LONG)\nEND SUB\n");
+    assert_eq!(
+        errors,
+        ["`REDIM` in a header stands after `BYREF`: `BYREF REDIM name()`"]
+    );
     // `BYVAL` stays an error in a SUB's header where `PARAMS` is on.
     let (_, _, errors) = read("$EXTENSIONS:PARAMS\nSUB s (BYVAL x AS LONG)\nEND SUB\n");
     assert_eq!(errors.len(), 1, "{errors:?}");

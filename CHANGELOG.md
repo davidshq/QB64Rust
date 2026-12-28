@@ -25,6 +25,24 @@ are released together under one version number.
   and `CASE IS > 1.6` does.
 - **In the edition `next`, a value that makes its target's array smaller no longer writes outside it.** `a(5) = Shrink()` raises
   error 9 when `Shrink` leaves `a` without an element 5. Such a program could crash.
+- **Breaking in the edition `next`: a variable belongs to the block that declares it.** A `DIM` in a loop, in a part of an `IF`,
+  in a `CASE` or in a part of a `TRY` is known only there, and two blocks may use one name. The error for a use below the block
+  names the block: move the `DIM` above it. `DIM SHARED` and `COMMON` in a block are errors.
+- **Breaking in the edition `next`: a `DIM` that runs again starts fresh.** `DIM n AS LONG` in a loop is 0 at each pass, and an
+  array has new elements, with the bounds that hold then. It kept its value before, and `DIM a(n)` raised error 10. Declare a
+  variable that adds up over the passes above the loop.
+- **Breaking in the edition `next`: the `DIM` says whether an array can be resized.** `DIM a(9)` and `DIM a(n)` are fixed.
+  `DIM names() AS STRING` declares an array without elements that `REDIM names(9)` resizes; it declared a string before. A
+  `REDIM` of any other array, or of a misspelled name, is a compile error that shows the `DIM` to write. `ERASE` of a fixed
+  array clears it and keeps its bounds. `REDIM SHARED`, `'$DYNAMIC` and `'$STATIC` are errors.
+- **Breaking in the edition `next`: a procedure that resizes its caller's array says so**:
+  `SUB Grow (BYREF REDIM a() AS LONG)`. The elements of an array argument have exactly the parameter's type, so an
+  `_UNSIGNED LONG` array no longer goes to a `LONG` parameter.
+- **In the edition `next`, an array cannot be resized while one of its elements is passed `BYREF`.** The `REDIM` raises error 10.
+  The procedure's parameter named memory that was already freed. A member array marked `_DYNAMIC` is not covered yet.
+- **`FOR EACH n AS LONG IN items` declares its variable**, which is then known only in the loop, with `DIMINIT` on.
+- **Breaking in the edition `next`: after a `FOR EACH` over an enum, the variable holds what the body left in it**, as after one
+  over a list. It held the last member again.
 
 ## 0.11.0
 

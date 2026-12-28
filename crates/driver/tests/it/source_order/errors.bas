@@ -15,7 +15,7 @@ END TYPE
 TYPE Owner
     _DYNAMIC v(0 TO 3) AS LONG
 END TYPE
-REDIM SHARED r(0 TO 5) AS Named, p(0 TO 5) AS Plain, a(0 TO 5) AS LONG, st(0 TO 5) AS STRING, bi(0 TO 5) AS _BIT * 4, o(0 TO 5) AS Owner
+DIM SHARED r() AS Named, p() AS Plain, a() AS LONG, st() AS STRING, bi() AS _BIT * 4, o() AS Owner: REDIM r(0 TO 5), p(0 TO 5), a(0 TO 5), st(0 TO 5), bi(0 TO 5), o(0 TO 5)
 DIM SHARED l AS LIST OF LONG, lr AS LIST OF Named, m AS MAP OF STRING TO LONG, g AS Named
 DIM x AS LONG, k AS LONG
 DIM li(0 TO 2) AS LIST OF LONG

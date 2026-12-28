@@ -35,8 +35,9 @@ The questions of `studies\50`, `52`, `53` and `62` were answered on 2026-12-06 (
   2026-12-18). All of Q1 to Q38 are ruled. The compile errors of Q12, Q14, Q27, Q29, Q30 and Q38 are built (spec
   `compiler/editions`, "Forms the next edition leaves out"), and so are the forms it allows of Q16, Q19, Q20, Q22
   and Q31 ("Forms only the next edition allows"). Evaluation from left to right and `SELECT CASE` are built (Q6, Q21,
-  Q23, Q24, Q34; OpenSpec change `next-evaluation-order`). The 19 left change what programs do or need a design;
-  the user approved building each (2026-12-27).
+  Q23, Q24, Q34; OpenSpec change `next-evaluation-order`), and so are the rulings on declarations (Q13, Q15, Q26,
+  Q32, Q35; `next-declarations`). The 14 left are on numbers. They come as one change, `next-numbers`, which starts
+  with measuring their cost; the user approved building each (2026-12-27).
   `docs\specification\` holds all 14 chapters, the grammar and the appendixes. An open rule describes what the
   compiler does today. Conformance programs (`studies\67` §8 step 5) wait for the user's word.
 - **No merge has used the pass cache yet** (archived OpenSpec change `merge-pass-cache`, task 5.2). The runs of

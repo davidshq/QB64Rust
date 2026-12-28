@@ -492,6 +492,7 @@ mod tests {
                 shape: Shape::Scalar,
                 conventional: false,
                 instance: 0,
+                sizing: qb64rust_ir::Sizing::Old,
             }],
             refs: vec![
                 ref_type("Side", &[("sname", Ty::Str), ("cash", Ty::I32)]),

@@ -195,7 +195,7 @@ fn param_list_of(p: &mut Parser, library: bool, byref: bool) {
     p.finish_node();
 }
 
-/// `[BYVAL|BYREF] name[suffix][()] [AS type]` (`BYVAL` only with `byval`, `BYREF` only with `byref`). An array
+/// `[BYVAL|BYREF [REDIM]] name[suffix][()] [AS type]` (`BYVAL` only with `byval`, `BYREF` only with `byref`). An array
 /// parameter's parentheses hold anything (`a(,)`, `a(1)`, `a(n + 1)`, `a(1 TO 5)`), none of which says anything: the
 /// old compiler skips every word up to the `)` (`qb64pe.bas` 2882–2904; measured, `verification/v24_x156`, `x157`,
 /// `x303`). Only a second `(` and the word `AS` are errors there (`x304`, `x305`). Returns false after an error.
@@ -206,6 +206,12 @@ fn param(p: &mut Parser, byval: bool, byref: bool) -> bool {
     }
     p.start_node(Param);
     if p.nth(1) == Some(Ident) && ((byval && p.at_word("BYVAL")) || (byref && p.at_word("BYREF"))) {
+        p.bump();
+        if byref && p.nth(1) == Some(Ident) && p.at_word("REDIM") {
+            p.bump();
+        }
+    } else if byref && p.nth(1) == Some(Ident) && p.at_word("REDIM") {
+        p.error("`REDIM` in a header stands after `BYREF`: `BYREF REDIM name()`");
         p.bump();
     }
     p.bump();

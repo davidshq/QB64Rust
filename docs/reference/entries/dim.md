@@ -49,6 +49,24 @@ An array is a name plus a type, in a name space of its own: `DIM a(3)` and a var
 `STATIC`.
 <!-- src: language/procedures "Procedure scopes"; language/arrays-and-types "Static arrays" -->
 
+In the edition `next`, a variable or array that a `DIM` declares in a block is known only from there to the end of that
+block. A block is a part of an `IF`, also of one on a single line, the body of a loop, a `CASE`, or a part of a `TRY`. Two
+blocks beside each other may declare one name, with any types. The test after `LOOP` stands outside the loop's body, so
+a variable it reads is declared above the `DO`. In the edition `qb64pe` such a variable is known to the end of the main
+module or the procedure.
+<!-- src: tests\frontend\next_blocks_ok.bas; tests\frontend\next_blocks_errors.bas; crates\driver\tests\it\declarations.rs -->
+
+In the edition `next`, a `DIM` that runs again gives its variables their first values again: a number is 0, a string,
+a list and a map are empty, and an array has new elements, with the bounds that hold then. So each pass of a loop starts
+with a fresh variable. In a procedure with `STATIC` after its header the variables keep their values, and the
+`DIM` of an array with a bound such as `n` or `2 + 3` raises error 10 when it runs again. A `DIM` of a large
+array in a loop clears it at each pass, which takes time: declare the array above the loop if it need not be cleared.
+<!-- src: crates\driver\tests\it\declarations.rs -->
+
+In the edition `next`, `DIM a(9)` declares a fixed array and `DIM a()` one that [`REDIM`](redim.md) may resize, which has
+no elements yet ([Arrays in the edition next](../chapters/arrays-and-types.md#arrays-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors.bas -->
+
 `DIM SHARED` in the main module makes the variable visible in every procedure that comes later in the file. A
 procedure above the `DIM SHARED` line does not see it: its name there is a local.
 <!-- src: language/procedures "Procedure scopes" -->
@@ -94,6 +112,12 @@ These are compile errors:
 - A second `DIM` of a variable: "name already in use: `x`". A second `DIM` of a static array: "the static array `a`
   is already declared".
   <!-- src: language/arrays-and-types "Static arrays" -->
+- In the edition `next`, a name used below the block that declares it, or declared again there: "`total` is known only
+  inside the `FOR` of line 2, where it is declared". A `DIM SHARED` in a block: "`DIM SHARED` cannot stand inside a
+  block, where the code below the block would not know the name: write it above the block".
+  <!-- src: tests\frontend\next_blocks_errors.bas -->
+- In the edition `next`, a second declaration of an array: "the array `a` is already declared here".
+  <!-- src: tests\frontend\next_arrays_errors.bas -->
 - An upper bound below the lower bound, as in `DIM a(3 TO 1)`: "invalid bounds for `a`: 3 TO 1".
   <!-- src: language/arrays-and-types "Static arrays" -->
 - A `DIM` of a constant's name: "name already in use".

@@ -40,15 +40,22 @@ With the language extension `COLLECTIONS`, `REDIM rows(4) AS LIST OF LONG` makes
 `REDIM _PRESERVE` keeps the lists it keeps with their items ([`LIST`](list.md)).
 <!-- src: language/collections "An array of collections"; verification\v85_e6_coll_arrays -->
 
+In the edition `next`, `REDIM` declares nothing. It resizes an array that is declared with `DIM a() AS type`, or a
+parameter written `BYREF REDIM a()` ([Arrays in the edition next](../chapters/arrays-and-types.md#arrays-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors.bas -->
+
 A dimension with no element raises error 5, as `DIM` does, also with the fix `dim-empty-error`
 ([Fixes](../chapters/fixes.md)). `REDIM a()` with empty parentheses declares the variable `a`, not an array.
 <!-- src: language/arrays-and-types "REDIM"; language/arrays-and-types "Dynamic arrays" -->
 
 ## Errors
 
-- `REDIM` of a static array raises run-time error 10 and leaves it unchanged. Under `'$DYNAMIC`, or with a bound
+- `REDIM` of a static array, in the edition `qb64pe`, raises run-time error 10 and leaves it unchanged. Under `'$DYNAMIC`, or with a bound
   that is not a constant, `DIM` makes a dynamic array, which `REDIM` can change.
   <!-- src: language/arrays-and-types "REDIM"; language/arrays-and-types "Dynamic arrays"; tests\reference\examples\meta-static_1 -->
+- In the edition `next`, a `REDIM` of a resizable array raises error 10 and leaves it unchanged while one of its elements,
+  or a member of one, is passed `BYREF` to a call that has not ended.
+  <!-- src: crates\driver\tests\it\declarations.rs -->
 
 These are compile errors:
 
@@ -56,6 +63,11 @@ These are compile errors:
   <!-- src: language/arrays-and-types "REDIM" -->
 - Another type after `AS` than the array was declared with: "name already in use: `x`".
   <!-- src: language/arrays-and-types "REDIM" -->
+- In the edition `next`, a `REDIM` of a fixed array: "`a` is a fixed array: declare it with `DIM a() AS LONG` to resize
+  it"; of a name that is no array: "`itmes` is no array known here, and `REDIM` only resizes one: declare it with
+  `DIM itmes() AS LONG`"; and of a parameter: "the parameter `x` cannot be resized: write `BYREF REDIM x()` in the header".
+  `REDIM SHARED` is an error too.
+  <!-- src: tests\frontend\next_arrays_errors.bas -->
 - `_PRESERVE` and `_RETAIN` together, either twice, `SHARED` before them, or `REDIM _RETAIN` with no array.
   <!-- src: language/arrays-and-types "REDIM" -->
 

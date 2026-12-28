@@ -26,6 +26,10 @@ that statement runs again it raises error 10.
 A comment that holds `$DYNAMIC` after other words, such as `' note $DYNAMIC`, is an ordinary comment.
 <!-- src: compiler/pipeline "$STATIC and $DYNAMIC take effect" -->
 
+In the edition `next` both metacommands are errors: the `DIM` says whether an array can be resized
+([Arrays in the edition next](../chapters/arrays-and-types.md#arrays-in-the-edition-next)).
+<!-- src: tests\frontend\next_arrays_errors.bas -->
+
 ## Errors
 
 - `$DYNAMIC` outside a comment is a compile error: "unknown metacommand `$DYNAMIC`".

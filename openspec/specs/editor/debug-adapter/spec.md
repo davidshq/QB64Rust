@@ -79,11 +79,15 @@ libqb's start.
 ### Requirement: One thread, the program's
 `threads` SHALL list one thread, the one that runs the BASIC program (the main module's C function and the
 procedures it calls), named "Program". A stop on any other thread (a pause) SHALL be reported on the program's
-thread.
+thread. A pause while the program waits (`_LIMIT`, `_DELAY`, `SLEEP`, `INPUT`) SHALL give the BASIC line that waits.
 
 #### Scenario: Pause
 - **WHEN** a program loops forever with `DO: x = x + 1: LOOP` and the client sends `pause`
 - **THEN** a `stopped` event names the program's thread, and its stack's top frame is the loop's line
+
+#### Scenario: Pause while the program waits
+- **WHEN** `SUB turn`, called from line 2, loops with `_LIMIT 2` on line 6 and the client sends `pause`
+- **THEN** the stack is `SUB turn` at line 6, then "Main module" at line 2, and the SUB's variables have their values
 
 ### Requirement: The stack in BASIC terms
 `stackTrace` SHALL list only the frames of BASIC code: the main module as "Main module", a SUB as `SUB <name>`,
@@ -105,7 +109,16 @@ lines. A stop elsewhere (a C++ fragment such as `data1.txt`, an inline function 
 the file's end, `evnt`) SHALL be stepped past (out of a frame that is not BASIC code, on by line otherwise). A
 `stepIn` into a procedure SHALL end at its first statement, not at its header line. After a return to the caller,
 or out of an inline function of libqb's, a stop on the line at a column other than 1 (the rest of a `CALL`, of the
-line) SHALL be stepped past. Breakpoints and pauses SHALL stop where they stop.
+line) SHALL be stepped past. Breakpoints and pauses SHALL stop where they stop. A step from
+a pause inside libqb SHALL be taken from the BASIC line that called it, once the call returns.
+
+#### Scenario: Next from a wait
+- **WHEN** the program is paused in the wait of `_LIMIT 2` on line 6 and the client sends `next`
+- **THEN** one `stopped` event follows, at line 7
+
+#### Scenario: Step out from a wait
+- **WHEN** `SUB turn`, called from line 2, is paused in the wait of its `_DELAY 3` and the client sends `stepOut`
+- **THEN** one `stopped` event follows, at line 3 of the main module
 
 #### Scenario: Step into a SUB
 - **WHEN** the program is stopped on `CALL show(x)` and the client sends `stepIn`

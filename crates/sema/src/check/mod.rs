@@ -31,6 +31,7 @@ mod places;
 mod proc;
 mod refs;
 mod results;
+mod scopes;
 mod tested;
 mod walk;
 mod whole;
@@ -40,7 +41,8 @@ use expr::Use;
 use whole::{without_parens, written_whole};
 
 use crate::{
-    ConstId, LabelId, Place, ProcId, Program, Shape, Stmt, StmtKind, Storage, SymbolKind, Ty, TypeId, Var, VarId,
+    ConstId, LabelId, Place, ProcId, Program, Shape, Sizing, Stmt, StmtKind, Storage, SymbolKind, Ty, TypeId, Var,
+    VarId,
 };
 use qb64rust_base::cp437::{self, BadChar};
 use qb64rust_base::extensions::Feature;
@@ -157,6 +159,7 @@ fn check_once(
         jumps_out_of_finally: HashMap::new(),
         try_depth: 0,
         around: Vec::new(),
+        loop_test_of: None,
         resumes: Vec::new(),
         jump_words: HashSet::new(),
         doubt_words: HashSet::new(),
@@ -767,23 +770,17 @@ struct Scope {
     arrays: HashMap<(String, Ty), VarId>,
     /// Element type of an array's plain name after `DIM name(…) AS type`.
     array_plain: HashMap<String, Ty>,
-    /// The counters declared by the `FOR` lines of the loops open here, outermost first (design 8 of
+    /// The variables declared by the lines of the loops open here, outermost first (design 8 of
     /// `declare-with-value`).
-    loops: Vec<LoopCounter>,
-    /// Each name a `FOR` line declared in a loop that has ended, with that `FOR`'s line: the name means nothing
-    /// outside such a loop (spec `language/control-flow`, "The scope of a declared FOR counter").
-    loop_names: HashMap<String, u32>,
-    /// How many loops here have declared each name and type in their `FOR` lines: the next such counter's
-    /// [`crate::Var::instance`].
-    loop_vars: HashMap<(String, Ty), u32>,
-}
-
-/// A counter declared in an open loop's `FOR` line.
-#[derive(Clone)]
-struct LoopCounter {
-    name: String,
-    ty: Ty,
-    line: u32,
+    loops: Vec<scopes::LoopCounter>,
+    /// The blocks open here, outermost first: only in the edition `next` ([`Checker::walk_block`]).
+    blocks: Vec<scopes::OpenBlock>,
+    /// Each name that a loop's line, or a block of the edition `next`, declared here and that has ended with it.
+    /// Those that ended inside an open block are the block's.
+    ended: HashMap<String, scopes::Ended>,
+    /// How many variables here were declared under each name: the next one's [`crate::Var::instance`]
+    /// ([`Checker::number_instance`]).
+    made: HashMap<(String, bool, Option<Ty>), u32>,
 }
 
 /// An argument that is a place, kept for [`Checker::conventional_args`].
@@ -873,6 +870,8 @@ struct Checker<'a> {
     /// The blocks around the statement being checked that `EXIT` and `_CONTINUE` leave, and the `FINALLY` parts, which
     /// they may not leave; the outermost first.
     around: Vec<blocks::Around>,
+    /// The line of the `DO` whose test after `LOOP` is being checked, which stands outside the loop's body.
+    loop_test_of: Option<u32>,
     /// The `RESUME`s in the `TRY` blocks open here, for the error of a block with a `FINALLY` part.
     resumes: Vec<Span>,
     /// The words the jumps of the whole program name as their targets, in upper case ([`Self::collect_jump_words`]).
@@ -1394,7 +1393,12 @@ impl Checker<'_> {
     /// "Forms the next edition leaves out"): in every file of the program, but not in QB64pe's own files, which the
     /// compiler adds.
     fn no_old_forms(&self, span: Span) -> bool {
-        self.settings.no_old_forms && self.auto_file != Some(span.file) && self.color_file != Some(span.file)
+        self.settings.no_old_forms && !self.own_file(span)
+    }
+
+    /// Whether `span` lies in one of QB64pe's own files, which the compiler adds.
+    fn own_file(&self, span: Span) -> bool {
+        self.auto_file == Some(span.file) || self.color_file == Some(span.file)
     }
 
     /// Reports `msg` for an older form at `span`, where the edition `next` leaves it out. The check goes on as if the
@@ -1623,6 +1627,7 @@ impl<'a> Checker<'a> {
             self.prog.vars.push(Var {
                 conventional: false,
                 instance: 0,
+                sizing: Sizing::Old,
                 implicit: false,
                 name: r.name.clone(),
                 ty: r.ty,
@@ -1862,6 +1867,13 @@ impl Checker<'_> {
                         }
                     }
                 }
+            }
+        }
+        // A resizable array of `next` that nothing gives a number has one, and so has every array it is passed to.
+        for (i, var) in self.prog.vars.iter().enumerate() {
+            let open = matches!(var.shape, Shape::Dynamic { dims: None, .. });
+            if open && var.sizing == Sizing::Resizable && !matches!(var.storage, Storage::Param(_)) {
+                number.entry(root(&parent, VarId(to_u32(i)))).or_insert(1);
             }
         }
         let members: Vec<VarId> = parent.keys().chain(number.keys()).copied().collect();
@@ -2484,6 +2496,11 @@ impl Checker<'_> {
         match comment_directives(self.text(tok.span)) {
             Err(msg) => Err(self.error(tok.span, msg)),
             Ok(d) => {
+                if d.memory.is_some() {
+                    let msg = "`$DYNAMIC` and `$STATIC` are left out: `DIM a(9)` declares a fixed array, and `DIM a()` one \
+                               that `REDIM` may resize";
+                    self.old_form(tok.span, msg);
+                }
                 match d.memory {
                     Some(MemoryMode::Static) => self.at.dynamic_mode = false,
                     Some(MemoryMode::Dynamic) => self.at.dynamic_mode = true,

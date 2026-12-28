@@ -7,6 +7,8 @@ what changed in the compiler is in [its own changelog](https://github.com/davids
 
 - **The editor knows the `FINALLY` part of a `TRY` block** (see the compiler's changelog): colors, hover, completion, folding
   and the formatter's layout.
+- **Pause shows the line and the variables while the program waits** in `_LIMIT`, `_DELAY`, `SLEEP` or `INPUT`, on Windows.
+  It stopped the program and showed nothing. A step from there goes on to the next line when the wait ends.
 
 ## 0.11.0
 

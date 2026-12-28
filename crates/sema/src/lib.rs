@@ -967,6 +967,30 @@ impl Shape {
     }
 }
 
+/// Whether an array may be given other bounds (OpenSpec change `next-declarations`, design D4). The edition `next`
+/// takes it from the declaration; [`Shape`] still says where the elements are made.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sizing {
+    /// The edition `qb64pe`, QB64pe's own files, and a scalar: the [`Shape`] decides.
+    Old,
+    /// `DIM a(9)`: the bounds stay.
+    Fixed,
+    /// `DIM a()` or a parameter `BYREF REDIM a()`: `REDIM` gives it bounds, and `ERASE` takes its elements away.
+    Resizable,
+}
+
+impl Sizing {
+    /// Whether the array may get other bounds while a call runs, so that an element passed `BYREF` is lent (design D6):
+    /// a resizable one, and an array parameter (`param`), which may stand for a resizable array of the caller.
+    pub fn lends(self, param: bool) -> bool {
+        match self {
+            Sizing::Old => false,
+            Sizing::Fixed => param,
+            Sizing::Resizable => true,
+        }
+    }
+}
+
 /// Where an [`StmtKind::Allocate`] runs (design D1 of `m4-names-implicit-arrays`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Join {
@@ -1024,10 +1048,12 @@ pub struct Var {
     /// Made by its first use, not by a declaration (`DIM`, `REDIM`, `STATIC`, `SHARED`, `COMMON`, a parameter or a
     /// FUNCTION's result): a scalar or an array used without `DIM` (`used-once`, design D4 of `lints`).
     pub implicit: bool,
-    /// 0, but for the counter of the second and later loop of one procedure, or of the module level, whose `FOR` lines declare the same
-    /// name and type: 1, 2, … (design 8 of `declare-with-value`). Each loop has a variable of its own, and this
-    /// keeps their C++ names apart.
+    /// 0, but for the second and later variable that one procedure, or the module level, declares under a name: 1,
+    /// 2, … It keeps their C++ names apart. In the edition `next` each block may declare one; in `qb64pe` only the
+    /// `FOR` lines do, counted by name and type (design 8 of `declare-with-value`).
     pub instance: u32,
+    /// Whether the array may be given other bounds.
+    pub sizing: Sizing,
 }
 
 /// The variable's [`Shape`], asked through the variable.
@@ -1132,6 +1158,23 @@ pub enum Place {
 }
 
 impl Place {
+    /// The array variable whose element the place is, or lies in.
+    pub fn element_of(&self) -> Option<VarId> {
+        match self {
+            Place::Element {
+                array: ArrayRef::Var(v),
+                ..
+            } => Some(*v),
+            Place::Element {
+                array: ArrayRef::Member { base, .. },
+                ..
+            }
+            | Place::Member { base, .. }
+            | Place::Item { base, .. } => base.element_of(),
+            Place::Var(_) | Place::Field { .. } => None,
+        }
+    }
+
     /// Whether the place lies in a value of a user type: a member, or an element of a member array.
     pub fn in_member(&self) -> bool {
         matches!(
@@ -1360,6 +1403,15 @@ pub enum Arg {
 }
 
 impl Arg {
+    /// The array variable whose element the argument is, or lies in; none for a value, an item of a list and a record.
+    pub fn element_of(&self) -> Option<VarId> {
+        match self {
+            Arg::Ref(place) if !place.has_item() => place.element_of(),
+            Arg::Array(ArrayRef::Member { base, .. }) if !base.has_item() => base.element_of(),
+            Arg::Ref(_) | Arg::Item(_) | Arg::Temp(..) | Arg::Value(_) | Arg::Array(_) | Arg::Null => None,
+        }
+    }
+
     /// The variable a place or array argument is, or is part of; none for a value.
     pub fn root(&self) -> Option<VarId> {
         match self {
@@ -1990,6 +2042,9 @@ pub enum StmtKind {
     /// not allocated it does nothing. The array may be a dynamic member array, whose place is found as for
     /// [`StmtKind::Allocate`]. `join` as for [`StmtKind::Clear`].
     Release { array: ArrayRef, join: Join },
+    /// A `DIM` of the edition `next` that may run again (OpenSpec change `next-declarations`, design D2): the
+    /// variable gets its type's first value, zero, empty or `NOTHING`. Never an array.
+    Reset(VarId),
     /// `ERASE` of an array parameter: a [`StmtKind::Clear`] when the array passed is a static one, a
     /// [`StmtKind::Release`] when it is dynamic, which is known when the statement runs.
     EraseParam { array: VarId },
@@ -2328,6 +2383,9 @@ pub struct Program {
     /// The variables and arrays the `COMMON` statements name, in their order: `CHAIN` hands their values to the
     /// program it starts (measured, `verification\v106_a1_chain_common`).
     pub commons: Vec<VarId>,
+    /// A call passes an element of an array that [`Sizing::lends`], or a member of one, by reference (OpenSpec change
+    /// `next-declarations`, design D6).
+    pub lends: bool,
     /// Every `CONST`, in source order.
     pub consts: Vec<Const>,
     /// The user types, in source order.

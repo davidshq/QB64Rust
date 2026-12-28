@@ -20,6 +20,10 @@ line stands in the main module. Without `SHARED`, a procedure does not see it.
 error 9.
 <!-- src: language/arrays-and-types "COMMON"; tests\reference\examples\common_1 -->
 
+In the edition `next`, only `REDIM` gives the array of `COMMON name()` its bounds. A `DIM` of the name is a second
+declaration, which is an error.
+<!-- src: tests\frontend\next_arrays_errors.bas -->
+
 Both programs list the same types in the same order; the names may differ. The program chained to has the values
 before its first statement. An array comes with its bounds, so a `DIM` of it there raises error 10. An array without
 elements stays without. One that a program lists and never gives bounds is passed on to the next program as it came.

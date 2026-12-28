@@ -932,6 +932,7 @@ pub(crate) fn stmt_exprs<'p>(s: &'p Stmt, f: &mut impl FnMut(&'p Expr)) {
         | StmtKind::Run(RunTarget::Restart | RunTarget::Label(_))
         | StmtKind::Key(KeyForm::On | KeyForm::Off | KeyForm::List)
         | StmtKind::ConsoleOnly
+        | StmtKind::Reset(_)
         | StmtKind::EraseParam { .. }
         | StmtKind::Restore(_)
         | StmtKind::Stop
@@ -1128,6 +1129,7 @@ fn each_list<'p>(prog: &'p Program, f: &mut impl FnMut(&'p [Stmt])) {
                 | StmtKind::Allocate { .. }
                 | StmtKind::Clear { .. }
                 | StmtKind::Release { .. }
+                | StmtKind::Reset(_)
                 | StmtKind::EraseParam { .. }
                 | StmtKind::CopyArray { .. }
                 | StmtKind::ArrayCopy { .. }
@@ -1277,6 +1279,7 @@ fn leaves(kind: &StmtKind) -> bool {
         | StmtKind::Allocate { .. }
         | StmtKind::Clear { .. }
         | StmtKind::Release { .. }
+        | StmtKind::Reset(_)
         | StmtKind::EraseParam { .. }
         | StmtKind::CopyArray { .. }
         | StmtKind::ArrayCopy { .. }
@@ -1552,6 +1555,7 @@ impl<'p> Flow<'p> {
             | StmtKind::Allocate { .. }
             | StmtKind::Clear { .. }
             | StmtKind::Release { .. }
+            | StmtKind::Reset(_)
             | StmtKind::EraseParam { .. }
             | StmtKind::CopyArray { .. }
             | StmtKind::ArrayCopy { .. }

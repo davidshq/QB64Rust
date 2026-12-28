@@ -19,8 +19,8 @@ $CHECKING:OFF
   there is an error, and so is a metacommand after a statement and a `:`.
   <!-- src: crates\syntax\src\pp.rs -->
   <!-- test: verification\v16_m6_after_colon; tests\frontend\metacommands_errors -->
-- `meta.form.2` Four metacommands stand in a comment instead, whose text starts with the `$`: `$INCLUDE`, `$DYNAMIC`,
-  `$STATIC` and `$ENCODING`. Outside a comment they are errors.
+- `meta.form.2` Two metacommands stand in a comment instead, whose text starts with the `$`: `$INCLUDE` and `$ENCODING`.
+  Outside a comment they are errors.
   <!-- src: compiler/pipeline "Comment metacommands are never ignored"; compiler/source-encoding "The $ENCODING line" -->
   <!-- test: tests\frontend\comment_metacommands; verification\v16_m7_bare; crates\driver\tests\it\encoding.rs -->
 - `meta.form.3` The word may be written in any case of letters.
@@ -177,10 +177,10 @@ all names with the program. A module file may not hold an `$INCLUDE`.
 
 ### Semantics
 
-- `meta.set.1` `'$DYNAMIC` makes the arrays that a `DIM` with constant bounds declares below it dynamic. `'$STATIC`
-  makes those below it static again, as they are at the start (chapter 12).
-  <!-- src: compiler/pipeline "$STATIC and $DYNAMIC take effect" -->
-  <!-- test: tests\corpus\slice\s52_dynamic -->
+- `meta.set.1` `'$DYNAMIC` and `'$STATIC` are errors. The declaration of an array says whether it can be resized
+  (chapter 12).
+  <!-- src: crates\sema\src\check\mod.rs -->
+  <!-- test: tests\frontend\next_arrays_errors -->
 - `meta.set.2` `$CHECKING:OFF` takes the checks at run time from the lines below it, up to the next `$CHECKING:ON`, in the
   order of the source text. An index is then not checked, and an error or an event waits until a line with checks
   runs.

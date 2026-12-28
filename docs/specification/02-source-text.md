@@ -74,7 +74,7 @@ A line number and a label before a line's statements are named in chapter 10, wh
 
 ### Remarks
 
-A comment whose text starts with `$`, such as `'$DYNAMIC`, is a metacommand (chapter 3). A comment that starts with
+A comment whose text starts with `$`, such as `'$INCLUDE`, is a metacommand (chapter 3). A comment that starts with
 `REM` right after `THEN` makes its `IF` a single-line `IF` (chapter 10).
 
 ## 2.4 Tokens

@@ -209,6 +209,7 @@ fn emit_all(
         held_places: HashMap::new(),
         held_bytes: HashMap::new(),
         held_args: HashMap::new(),
+        lent_places: HashMap::new(),
         slots: Vec::new(),
         byte_element: 0,
         runs: 0,
@@ -420,6 +421,9 @@ fn emit_all(
     if e.finallys {
         global.push_str(tries::FINALLY_RUNTIME);
     }
+    if p.lends {
+        global.push_str(value::LENT_RUNTIME);
+    }
     // A UTF-8 program's screen reads characters (OpenSpec change `utf8-screen`, design D1).
     global.push_str(text::screen_flag(p));
     global.push_str(&e.chain_globals());
@@ -508,6 +512,9 @@ struct Emitter<'a> {
     held_bytes: HashMap<*const (), order::Hold<String>>,
     /// The arguments copied before a later one is evaluated ([`Emitter::early_copy`]), which `arg` passes.
     held_args: HashMap<*const qb64rust_ir::Arg, order::Hold<String>>,
+    /// The places that the call being written lends and that are not written yet, each with the array it lies in
+    /// ([`Emitter::note_lent`]).
+    lent_places: HashMap<*const qb64rust_ir::Place, qb64rust_ir::VarId>,
     /// The slots in conventional memory of the body being emitted, each with the number of variables made before
     /// it ([`Emitter::cmem_slot`]).
     slots: Vec<(u32, String)>,

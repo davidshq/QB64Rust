@@ -54,6 +54,7 @@ pub fn lower(p: &sema::Program) -> Program {
             shape: v.shape.clone(),
             conventional: v.conventional,
             instance: v.instance,
+            sizing: v.sizing,
         })
         .collect();
     // The main module first, so the temporaries are numbered in source order as far as possible.
@@ -116,6 +117,7 @@ pub fn lower(p: &sema::Program) -> Program {
         start_allocations: p.start_allocations.clone(),
         start_values: p.start_values.clone(),
         commons: p.commons.clone(),
+        lends: p.lends,
         libraries: p.libraries.clone(),
         settings: crate::Settings {
             console: p.settings.console,
@@ -884,6 +886,7 @@ impl<'a> Lowerer<'a> {
                 }
                 op
             }
+            sema::StmtKind::Reset(var) => Op::Reset { var: *var },
             sema::StmtKind::EraseParam { array } => Op::EraseParam { array: *array },
             sema::StmtKind::CopyArray { from, to } => Op::CopyArray {
                 from: from.clone(),
@@ -1456,6 +1459,7 @@ impl<'a> Lowerer<'a> {
             shape: crate::Shape::Scalar,
             conventional: false,
             instance: 0,
+            sizing: crate::Sizing::Old,
         });
         VarId(to_u32(self.vars.len() - 1))
     }

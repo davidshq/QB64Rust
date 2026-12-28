@@ -369,11 +369,11 @@ fn next_leaves_older_forms_out() {
         ),
         // Declarations without a type. One such name gives no error where it is used.
         (
-            "DIM a, b AS LONG\nPRINT a; b\nREDIM c(5)\nDIM d%, e AS LONG\nREDIM f(2) AS LONG\nREDIM f(5)\nSub1(1)\n\
+            "DIM a, b AS LONG\nPRINT a; b\nDIM c()\nDIM d%, e AS LONG\nDIM f() AS LONG\nREDIM f(5)\nSub1(1)\n\
              SUB Sub1 (n)\n    STATIC k\n    PRINT n; k\nEND SUB\n",
             &[
                 "1:5: error: `a` has no type: write one after it with `AS`, such as `AS LONG`",
-                "3:7: error: `c` has no type: write one after it with `AS`, such as `AS LONG`",
+                "3:5: error: `c` has no type: write one after it with `AS`, such as `AS LONG`",
                 "8:11: error: `n` has no type: write one after it with `AS`, such as `AS LONG`",
                 "9:12: error: `k` has no type: write one after it with `AS`, such as `AS LONG`",
             ],

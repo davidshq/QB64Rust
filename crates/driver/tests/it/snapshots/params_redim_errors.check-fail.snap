@@ -1,0 +1,6 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+params_redim_errors.bas:4:17: error: `BYREF REDIM` in a header needs the edition `next`
+params_redim_errors.bas:6:10: error: `REDIM` in a header stands after `BYREF`: `BYREF REDIM name()`

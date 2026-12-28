@@ -45,6 +45,8 @@ pub struct Entry {
     pub scope: Option<usize>,
     /// A main-module variable declared `DIM SHARED` or `COMMON SHARED`: every body sees it.
     pub shared: bool,
+    /// The block or loop that a variable declared in one is known in; `None` for one known in its whole body.
+    pub block: Option<Span>,
     /// For a variable or member of a user type: that type's entry (an index into [`SymbolIndex::entries`]). For a
     /// member: the entry of the type it belongs to.
     pub user_type: Option<usize>,
@@ -210,9 +212,15 @@ impl SymbolIndex {
 
     /// The entry `entries[id]` is seen from body `body` (`None`: the main module): one of that body, a shared one,
     /// one every body sees (a procedure, a type, a member, a constant of the main module), or a variable of the main
-    /// module that a use inside the body names (a `SHARED` statement).
-    pub fn visible_in(&self, id: usize, body: Option<usize>) -> bool {
+    /// module that a use inside the body names (a `SHARED` statement). A variable of a block is seen only from a
+    /// place `at` in that block; without a place, from anywhere in the body.
+    pub fn visible_in(&self, id: usize, body: Option<usize>, at: Option<(FileId, u32)>) -> bool {
         let e = &self.entries[id];
+        if let (Some(b), Some((file, offset))) = (e.block, at)
+            && !(b.file == file && b.start <= offset && offset <= b.end)
+        {
+            return false;
+        }
         let global = match e.kind {
             EntryKind::Procedure
             | EntryKind::Type
@@ -257,6 +265,7 @@ mod tests {
             detail: String::new(),
             scope,
             shared: false,
+            block: None,
             user_type: None,
             library: false,
             twin: None,
@@ -304,9 +313,21 @@ mod tests {
         );
         assert_eq!(ix.body_at(FileId(0), 150), Some(0));
         assert_eq!(ix.body_at(FileId(0), 50), None);
-        let seen: Vec<bool> = (0..4).map(|i| ix.visible_in(i, Some(0))).collect();
+        let seen: Vec<bool> = (0..4).map(|i| ix.visible_in(i, Some(0), None)).collect();
         assert_eq!(seen, [false, true, true, true]);
-        let seen: Vec<bool> = (0..4).map(|i| ix.visible_in(i, None)).collect();
+        let seen: Vec<bool> = (0..4).map(|i| ix.visible_in(i, None, None)).collect();
         assert_eq!(seen, [true, true, true, false]);
+    }
+
+    /// "A block's variables in completion": from its block only, both ends included.
+    #[test]
+    fn what_a_block_sees() {
+        let mut inner = var("x", None, span(0, 12, 13), vec![]);
+        inner.block = Some(span(0, 10, 20));
+        let ix = SymbolIndex::new(vec![inner], Vec::new(), None);
+        let seen = |file, at| ix.visible_in(0, None, Some((FileId(file), at)));
+        assert_eq!([9, 10, 20, 21].map(|at| seen(0, at)), [false, true, true, false]);
+        assert!(!seen(1, 15));
+        assert!(ix.visible_in(0, None, None));
     }
 }

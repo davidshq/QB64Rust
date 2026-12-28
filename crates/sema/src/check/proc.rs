@@ -4,7 +4,9 @@ use super::decl::{AsPlace, name_end};
 use super::{CallArg, Checker, DimFact, Failed, R, Scope};
 use crate::builtins::{StmtRule, stmt_lookup};
 use crate::literal;
-use crate::{AbsArg, AddressWord, Arg, ArrayRef, Expr, ExprKind, Place, Proc, ProcId, ProcKind, Shape, StmtKind};
+use crate::{
+    AbsArg, AddressWord, Arg, ArrayRef, Expr, ExprKind, Place, Proc, ProcId, ProcKind, Shape, Sizing, StmtKind,
+};
 use crate::{Stmt, Var, VarId};
 use crate::{Storage, SymbolKind, Ty};
 use qb64rust_base::{FileId, Span, show_bytes, to_u32};
@@ -309,6 +311,11 @@ impl Checker<'_> {
                 self.declare_array_param(param, (name_tok, marked), id, above, &mut scope)?;
                 continue;
             }
+            if let Some(word) = param.redim() {
+                let shown = show_bytes(self.text(name_tok.span));
+                let msg = format!("`REDIM` in a header is for an array: `BYREF REDIM {shown}()`");
+                return Err(self.error(word.span, msg));
+            }
             if let Some((name, n)) = self.fixed_suffix(name_tok)? {
                 // `t$n`: a `STRING` parameter of a name of its own (`t$` is another variable), `LEN` n.
                 if let Some(a) = param.as_clause() {
@@ -519,6 +526,11 @@ impl Checker<'_> {
             return Err(self.unsupported(name_tok.span, msg));
         }
         let enums = self.param_enums(param)?;
+        let next = self.no_old_forms(name_tok.span);
+        if let Some(word) = param.redim().filter(|_| !next) {
+            let msg = "`BYREF REDIM` in a header needs the edition `next`";
+            return Err(self.error(word.span, msg));
+        }
         let v = VarId(to_u32(self.prog.vars.len()));
         self.prog.vars.push(Var {
             conventional: false,
@@ -530,6 +542,11 @@ impl Checker<'_> {
             shape: Shape::Dynamic {
                 dims: None,
                 at_start: None,
+            },
+            sizing: match (next, param.redim()) {
+                (false, _) => Sizing::Old,
+                (true, Some(_)) => Sizing::Resizable,
+                (true, None) => Sizing::Fixed,
             },
         });
         if !enums.is_empty() {
@@ -1120,6 +1137,13 @@ impl Checker<'_> {
         for (k, (&node, param)) in nodes.iter().zip(params).enumerate() {
             let at = args.len();
             self.one_arg(&mut args, (p, k), node, param, gl, &byval)?;
+            let proc = self.prog.proc(p);
+            let shared = proc.external.is_none() && !proc.copied.iter().any(|&(h, _)| h == param);
+            let lent = args[at].element_of().filter(|_| shared);
+            self.prog.lends |= lent.is_some_and(|v| {
+                let var = self.prog.var(v);
+                var.sizing.lends(matches!(var.storage, Storage::Param(_)))
+            });
             self.keep_call_arg(&args[at], param, node.node().span());
         }
         Ok(args)
@@ -1453,6 +1477,16 @@ impl Checker<'_> {
         self.find_array(&name, suffix).map(|a| (a, t))
     }
 
+    /// Whether an array of elements `of` may be passed to the array parameter `param`: in the edition `next` one of the
+    /// parameter's own type, else one of its kind and width ([`array_kind`]).
+    fn array_type_fits(&self, of: Ty, param: VarId) -> bool {
+        let (p, bytes) = (self.prog.var(param), self.prog.pointer_bytes());
+        match p.sizing {
+            Sizing::Old => array_kind(of, bytes) == array_kind(p.ty, bytes),
+            Sizing::Fixed | Sizing::Resizable => of == p.ty,
+        }
+    }
+
     /// The argument for the array parameter `param` (design D6 of `m2-defxxx-common-arrays`; measured,
     /// `verification\v24_g_params`, `v24_x135`–`x160`, `x178`–`x180`, `x286`–`x296`): a whole array written
     /// `name()`, static or dynamic, allocated or not, the procedure's own array parameter included.
@@ -1479,11 +1513,17 @@ impl Checker<'_> {
                 return Err(self.error(span, msg));
             }
             let (aty, pty) = (self.prog.array_ty(&array), self.prog.var(param).ty);
-            if array_kind(aty, self.prog.pointer_bytes()) != array_kind(pty, self.prog.pointer_bytes()) {
+            if !self.array_type_fits(aty, param) {
                 let msg = format!(
                     "the array `{shown}` ({}) cannot be passed to an array parameter of type {}",
                     self.prog.type_name(aty),
                     self.prog.type_name(pty)
+                );
+                return Err(self.error(span, msg));
+            }
+            if self.prog.var(param).sizing == Sizing::Resizable && !self.is_dynamic_member(&array) {
+                let msg = format!(
+                    "the bounds of the member array `{shown}` are fixed, and this parameter may resize the array it gets"
                 );
                 return Err(self.error(span, msg));
             }
@@ -1530,12 +1570,18 @@ impl Checker<'_> {
             None => self.implicit_array(t, &name, suffix, 1, call.node())?,
         };
         let (aty, pty) = (self.prog.var(array).ty, self.prog.var(param).ty);
-        if array_kind(aty, self.prog.pointer_bytes()) != array_kind(pty, self.prog.pointer_bytes()) {
+        if !self.array_type_fits(aty, param) {
             let msg = format!(
                 "the array `{shown}` ({}) cannot be passed to an array parameter of type {}",
                 self.prog.type_name(aty),
                 self.prog.type_name(pty)
             );
+            return Err(self.error(span, msg));
+        }
+        if self.prog.var(param).sizing == Sizing::Resizable
+            && let Some(why) = self.fixed_array(array, &shown)
+        {
+            let msg = format!("this argument may be resized, and {why}");
             return Err(self.error(span, msg));
         }
         self.enum_array_arg(array, param, span)?;

@@ -56,6 +56,9 @@ impl Emitter<'_> {
 
     /// [`Self::op`] with the holds of its group.
     fn op_held(&mut self, op: &Op, raised: bool, out: &mut Vec<String>) {
+        if let Op::Call { proc, args } = op {
+            self.note_lent(*proc, args);
+        }
         if self.abandons()
             && (raised || op.may_raise())
             && let Some(parts) = crate::order::acting_parts(self.order_ctx(), op)
@@ -272,6 +275,7 @@ impl Emitter<'_> {
                 array: ArrayRef::Member { base, member },
             } => self.clear_member_array(base, *member, out),
             Op::Release { array } => self.release_array(array, out),
+            Op::Reset { var } => self.reset(*var, out),
             Op::EraseParam { array } => self.erase_param(*array, out),
             Op::CopyArray { from, to } => self.copy_array(from, to, out),
             Op::ArrayCopy {

@@ -1159,6 +1159,7 @@ fn untraced_what(p: &Program, op: &Op) -> String {
             mode: AllocMode::Dim, ..
         }
         | Op::Print { .. }
+        | Op::Reset { .. }
         | Op::PrintUsing { .. }
         | Op::Write { .. }
         | Op::Input { .. }
@@ -1258,6 +1259,7 @@ mod tests {
             shape,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         }
     }
 

@@ -19,6 +19,10 @@ keeps the bounds.
 `LBOUND` or `UBOUND` of it raises error 9. `ERASE` of a dynamic array that has no elements does nothing.
 <!-- src: language/arrays-and-types "ERASE"; language/arrays-and-types "Dynamic arrays"; tests\reference\examples\erase_1 -->
 
+In the edition `next`, every fixed array keeps its bounds, also one whose bounds were computed, as `DIM a(n)`. Only an
+array declared with `DIM a()`, or a parameter written `BYREF REDIM a()`, loses its elements ([Arrays in the edition next](../chapters/arrays-and-types.md#arrays-in-the-edition-next)).
+<!-- src: crates\driver\tests\it\declarations.rs -->
+
 A static array of a user type has every numeric member set to 0 and every string member emptied.
 <!-- src: language/arrays-and-types "ERASE" -->
 
@@ -34,6 +38,9 @@ a dynamic one releases them ([`LIST`](list.md)).
 - A name that is no declared array, such as a variable, an element or `name()`: "`x` is no declared array
   (`ERASE`)".
   <!-- src: language/arrays-and-types "ERASE" -->
+- In the edition `next`, `ERASE` of a resizable array raises error 10 and leaves it unchanged while one of its elements is
+  passed `BYREF` to a call that has not ended.
+  <!-- src: crates\driver\tests\it\declarations.rs -->
 
 ## Differences
 

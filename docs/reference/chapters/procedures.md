@@ -120,7 +120,8 @@ The program prints `count 6`: `total` is shared and changes, and `label` is copi
 The copy covers numbers, strings, records, lists, maps and whole arrays, and it is made at every call, a call
 of the procedure by itself included. Parentheses around an argument change nothing, since it is a copy anyway.
 A whole array arrives with the caller's bounds, and a `REDIM` of it inside changes only the copy; an array that
-is not allocated arrives not allocated.
+is not allocated arrives not allocated. In the edition `next` a copy cannot be resized, and a procedure that resizes the
+caller's array has [`BYREF REDIM a()`](../entries/byref.md) in its header.
 <!-- src: tests\frontend\params_ir.bas; verification\v97_e1_arrays.bas -->
 
 In the edition `next` the copy holds what the argument was when its turn came: in `Show(t, Change())` the procedure gets `t`

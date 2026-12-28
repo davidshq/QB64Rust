@@ -268,6 +268,21 @@ fn byref_parameters_and_arguments() {
     assert_eq!(format(&once), once);
 }
 
+/// `BYREF REDIM` before an array parameter (OpenSpec change `next-declarations`). Only the edition `next` has it, so the
+/// check reports it here.
+#[test]
+fn byref_redim_parameters() {
+    let once = format_incomplete(
+        "p.bas",
+        "$EXTENSIONS:PARAMS\nsub grow(byref   redim v( ) as long)\nredim v(9)\nend sub\n",
+    );
+    assert_eq!(
+        once,
+        "$EXTENSIONS:PARAMS\nSub grow (ByRef ReDim v() As Long)\n    ReDim v(9)\nEnd Sub\n"
+    );
+    assert_eq!(format_incomplete("p.bas", &once), once);
+}
+
 /// Shared records (OpenSpec change `ref-type`, design D11): `REF`, `NEW`, `NOTHING` and `OR NOTHING` in the keyword
 /// style, in the file's spelling of them, `NEW`'s fields laid out as a call's arguments, and each type's and field's
 /// name as its block spells it. Formatting again changes nothing.

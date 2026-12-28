@@ -800,6 +800,7 @@ pub(crate) fn acting_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> Option<Vec<Part<'a>>>
         | Op::Allocate { .. }
         | Op::Clear { .. }
         | Op::Release { .. }
+        | Op::Reset { .. }
         | Op::EraseParam { .. }
         | Op::CopyArray { .. }
         | Op::ArrayCopy { .. }
@@ -888,6 +889,7 @@ fn op_parts<'a>(cx: Ctx<'_>, op: &'a Op) -> OpGroup<'a> {
         | Op::Allocate { .. }
         | Op::Clear { .. }
         | Op::Release { .. }
+        | Op::Reset { .. }
         | Op::EraseParam { .. }
         | Op::CopyArray { .. }
         | Op::ArrayCopy { .. }
@@ -1135,6 +1137,7 @@ impl<'a> Emitter<'a> {
                             index,
                         } => {
                             let flat = self.flat_index(*array, index);
+                            let flat = self.lending(place, flat);
                             let name = self.seq_temp("int64");
                             out.push(format!("{name}={flat}"));
                             HeldPlace::Flat(name)
@@ -1142,6 +1145,7 @@ impl<'a> Emitter<'a> {
                         Place::Var(_) => unreachable!("a variable is found without evaluating anything"),
                         Place::Element { .. } | Place::Member { .. } | Place::Item { .. } | Place::Field { .. } => {
                             let bytes = self.keeping(place.in_record(), |e| e.bytes_of(place));
+                            let bytes = self.lending(place, bytes);
                             let name = self.seq_temp("char*");
                             out.push(format!("{name}={bytes}"));
                             HeldPlace::Bytes(name)
@@ -1382,6 +1386,7 @@ mod tests {
             shape,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         };
         let array = || Shape::Static { bounds: vec![(0, 9)] };
         Program {

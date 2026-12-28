@@ -268,11 +268,10 @@ fn clash(ix: &SymbolIndex, target: usize, new_name: &str) -> Option<usize> {
         let text = e.name.as_bytes();
         text[name_end(text)..].to_vec()
     };
-    let bodies_of = |e: &crate::index::Entry| -> Vec<Option<usize>> {
-        let mut v: Vec<Option<usize>> = e.uses().map(|s| ix.body_at(s.file, s.start)).collect();
-        v.sort_unstable();
-        v.dedup();
-        v
+    // Whether the entry `id` is seen where `e` is used.
+    let seen_at_uses = |id: usize, e: &crate::index::Entry| {
+        e.uses()
+            .any(|s| ix.visible_in(id, ix.body_at(s.file, s.start), Some((s.file, s.start))))
     };
     let wide = |k: EntryKind| matches!(k, EntryKind::Procedure | EntryKind::Type | EntryKind::Enum);
     (0..ix.entries.len()).find(|&i| {
@@ -296,9 +295,7 @@ fn clash(ix: &SymbolIndex, target: usize, new_name: &str) -> Option<usize> {
             _ => {}
         }
         let (ts, os) = (suffix(t), suffix(o));
-        (ts.is_empty() || os.is_empty() || ts == os)
-            && (bodies_of(t).into_iter().any(|b| ix.visible_in(i, b))
-                || bodies_of(o).into_iter().any(|b| ix.visible_in(target, b)))
+        (ts.is_empty() || os.is_empty() || ts == os) && (seen_at_uses(i, t) || seen_at_uses(target, o))
     })
 }
 

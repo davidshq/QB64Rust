@@ -28,8 +28,8 @@ DIM SHARED nums(1 TO 2) AS LONG, words(1 TO 2) AS STRING, fixes(1 TO 2) AS STRIN
 DIM SHARED two(1 TO 2, 1 TO 3) AS INTEGER, owners(1 TO 2) AS Owner
 DIM SHARED l AS LIST OF LONG, m AS MAP OF STRING TO LONG, ln AS LIST OF Named, ls AS LIST OF STRING
 DIM SHARED c AS City = NEW City(n = 1, s = "old")
-REDIM SHARED dyn(1 TO 3) AS LONG
-REDIM SHARED gone(1 TO 3) AS LONG
+DIM SHARED dyn() AS LONG: REDIM dyn(1 TO 3)
+DIM SHARED gone() AS LONG: REDIM gone(1 TO 3)
 ERASE gone
 
 ' Strings: operators, comparisons, built-in functions, _IIF, a string passed on as it is.

@@ -6968,6 +6968,75 @@ fn dap_pause_and_disconnect() {
     assert!(!alive, "the program ended with the session");
 }
 
+/// "One thread, the program's", scenario "Pause while the program waits": the line, a variable's value and a step, in a
+/// loop with `_LIMIT` in a SUB. On Windows `lldb` must be given the DLLs of the wait first (`waits.rs`).
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_pause_while_the_program_waits() {
+    use serde_json::json;
+    let d = scratch("dap-wait");
+    let exe = debug_build(
+        &d,
+        "waits",
+        "$CONSOLE:ONLY\nCALL turn\nSUB turn\nk = 41\nDO\n_LIMIT 2\nk = k + 1\nk = k - 1\nLOOP\nEND SUB\n",
+    );
+    // At the loop once, so that the program is known to run; then only pauses stop it.
+    let mut dap = dap_launch(&exe, &[], &[6], json!({}));
+    let (s, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("breakpoint", "SUB turn", 6));
+    let thread = s["body"]["threadId"].clone();
+    let bas = exe.with_file_name("waits.bas");
+    dap.ok("setBreakpoints", json!({"source": {"path": bas}, "breakpoints": []}));
+    for pause in 0..2 {
+        dap.ok("continue", json!({"threadId": thread}));
+        std::thread::sleep(Duration::from_millis(250));
+        dap.ok("pause", json!({"threadId": thread}));
+        let (_, reason, name, line) = dap_stop(&mut dap);
+        assert_eq!(
+            (reason.as_str(), name.as_str(), line),
+            ("pause", "SUB turn", 6),
+            "pause {pause}"
+        );
+        let st = dap.ok("stackTrace", json!({"threadId": thread}));
+        let frame = st["stackFrames"][0]["id"].clone();
+        assert_eq!(st["stackFrames"][1]["line"], 2, "{st}");
+        let k = dap.ok(
+            "evaluate",
+            json!({"expression": "k", "frameId": frame, "context": "watch"}),
+        );
+        assert_eq!(k["result"], "41");
+        dap.ok("next", json!({"threadId": thread}));
+        let (_, reason, name, line) = dap_stop(&mut dap);
+        assert_eq!((reason.as_str(), name.as_str(), line), ("step", "SUB turn", 7));
+    }
+    dap.ok("disconnect", json!({"terminateDebuggee": true}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
+/// `stepOut` from a pause in a SUB's wait ends at the line after the `CALL`, as from a breakpoint (spec "Stepping by
+/// BASIC line").
+#[test]
+#[ignore = "needs the QB64pe reference clone"]
+fn dap_step_out_of_a_wait() {
+    use serde_json::json;
+    let d = scratch("dap-wait-out");
+    let program = "$CONSOLE:ONLY\nCALL turn\nk = 2\nDO\n_LIMIT 5\nLOOP\nSUB turn\nn = 5\n_DELAY 3\nEND SUB\n";
+    let exe = debug_build(&d, "waitout", program);
+    let mut dap = dap_launch(&exe, &[], &[8], json!({}));
+    let (s, ..) = dap_stop(&mut dap);
+    let thread = s["body"]["threadId"].clone();
+    dap.ok("continue", json!({"threadId": thread}));
+    std::thread::sleep(Duration::from_millis(400));
+    dap.ok("pause", json!({"threadId": thread}));
+    let (_, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("pause", "SUB turn", 9));
+    dap.ok("stepOut", json!({"threadId": thread}));
+    let (_, reason, name, line) = dap_stop(&mut dap);
+    assert_eq!((reason.as_str(), name.as_str(), line), ("step", "Main module", 3));
+    dap.ok("disconnect", json!({"terminateDebuggee": true}));
+    assert_eq!(dap.finish().code(), Some(0));
+}
+
 /// A prompt without a line end reaches a pipe before the program waits for its answer (D-132; spec
 /// `language/console-and-window`, "A prompt arrives before its answer"), as an editor that shows a program's output needs.
 #[test]

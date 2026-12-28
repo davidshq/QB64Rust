@@ -13,9 +13,17 @@ fn text(bytes: &[u8]) -> String {
 }
 
 /// Builds `program` with the settings file `settings` and runs it: it prints `expected` and ends well.
-fn prints_with(settings: &str, program: &str, expected: &str) {
+pub(crate) fn prints_with(settings: &str, program: &str, expected: &str) {
+    prints_beside(settings, &[], program, expected);
+}
+
+/// [`prints_with`] of a program that has the files `others`, each a name and its text, beside it.
+pub(crate) fn prints_beside(settings: &str, others: &[(&str, &str)], program: &str, expected: &str) {
     let d = tempfile::Builder::new().prefix("qb64rust-order-").tempdir().unwrap();
     std::fs::write(d.path().join("qb64rust.toml"), settings).unwrap();
+    for (name, text) in others {
+        std::fs::write(d.path().join(name), text).unwrap();
+    }
     std::fs::write(d.path().join("p.bas"), program).unwrap();
     let exe = d.path().join(format!("p{}", std::env::consts::EXE_SUFFIX));
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_qb64rust"));
@@ -34,7 +42,7 @@ fn prints_with(settings: &str, program: &str, expected: &str) {
     assert_eq!((text(&o.stderr).as_str(), o.status.code()), ("", Some(0)));
 }
 
-const NEXT: &str = "[project]\nedition = \"next\"\n";
+pub(crate) const NEXT: &str = "[project]\nedition = \"next\"\n";
 
 /// "A variable is read where it stands", and "A later argument changes the variable, in next": each kind of value (number,
 /// string, record, array, list, map, shared record) in each place, before a FUNCTION that changes it.

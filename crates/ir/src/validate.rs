@@ -532,6 +532,7 @@ impl Validator<'_> {
                 ArrayRef::Var(array) => {
                     if self.array_use(*array, owner, at, "Clear")
                         && !matches!(self.p.var(*array).shape, Shape::Static { .. })
+                        && self.p.var(*array).sizing != crate::Sizing::Fixed
                     {
                         let name = &self.p.var(*array).name;
                         self.problem(format!("{at}: Clear of {name}, which is no static array"));
@@ -559,6 +560,7 @@ impl Validator<'_> {
                     }
                 }
             }
+            Op::Reset { var } => self.place(&Place::Var(*var), owner, at),
             Op::EraseParam { array } => {
                 if self.array_use(*array, owner, at, "EraseParam")
                     && !matches!(self.p.var(*array).storage, Storage::Param(_))
@@ -1874,6 +1876,7 @@ mod tests {
             shape: crate::Shape::Scalar,
             conventional: false,
             instance: 0,
+            sizing: crate::Sizing::Old,
         }
     }
 
@@ -1936,6 +1939,7 @@ mod tests {
             start_allocations: Vec::new(),
             start_values: Vec::new(),
             commons: Vec::new(),
+            lends: false,
             libraries: Vec::new(),
             settings: Settings {
                 console: true,

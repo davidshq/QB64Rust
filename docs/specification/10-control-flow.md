@@ -69,7 +69,7 @@ ForBlock  = ForHeader Separator Body "NEXT" [ name ]
 ForChain  = ForHeader Separator Body "NEXT" name
           | ForHeader Separator Body ForChain "," name .
 ForHeader = "FOR" name [ Arguments ] [ "AS" Type ] "=" Expression "TO" Expression [ "STEP" Expression ]
-          | "FOR" "EACH" name "IN" Expression .
+          | "FOR" "EACH" name [ "AS" Type ] "IN" Expression .
 ```
 <!-- end grammar -->
 
@@ -126,9 +126,9 @@ NEXT i
 ### Examples
 
 ```qb64
-DIM names AS LIST OF STRING, n AS STRING
+DIM names AS LIST OF STRING
 names = ["Ann", "Bo"]
-FOR EACH n IN names
+FOR EACH n AS STRING IN names
     PRINT n
 NEXT
 ```
@@ -155,12 +155,11 @@ NEXT
   source.
   <!-- src: language/collections "FOR EACH over a list or a map"; language/unicode-strings "FOR EACH over a string's characters" -->
   <!-- test: verification\v85_e8_for_each; verification\v88_c1_for_each_chars -->
-- `flow.each.4` (open: Q26) The variable is declared before the loop, unlike `flow.for.8`. With an empty source it keeps its value.
-  After the last pass it holds the last member of an enum, and for a list, a map and a string what the body left in
-  it.
-  <!-- open: Q26 -->
-  <!-- src: language/enums "How a FOR EACH loop is closed and left"; crates\sema\src\check\collections.rs -->
-  <!-- test: verification\v81_e2_for_each; verification\v85_e8_for_each -->
+- `flow.each.4` `FOR EACH name AS type IN source` declares the variable, by the rules of `flow.for.8`. The source is read
+  before the variable is declared. A variable declared before the loop keeps its value with an empty source, and holds
+  what the body left in it after the last pass.
+  <!-- src: crates\sema\src\check\blocks.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; tests\frontend\next_for_each_declared_errors; verification\v85_e8_for_each -->
 - `flow.each.5` `NEXT`, `EXIT FOR` and `_CONTINUE` work as in a `FOR`.
   <!-- src: language/enums "How a FOR EACH loop is closed and left" -->
   <!-- test: verification\v85_e8_for_each; verification\v81_e2_for_each -->

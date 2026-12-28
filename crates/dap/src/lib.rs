@@ -14,6 +14,7 @@ mod stack;
 mod step;
 pub mod symbols;
 mod vars;
+mod waits;
 pub mod wire;
 
 pub use proxy::{Proxy, serve, serve_without_backend};
@@ -96,6 +97,10 @@ pub(crate) struct Session {
     pub starting: bool,
     /// The client asked for a pause that has not stopped yet.
     pub pausing: bool,
+    /// The last stop was a pause: a step from there first goes back to the BASIC line (`step::start`).
+    pub paused: bool,
+    /// `lldb` was given Windows' DLLs that a wait goes through (`waits`).
+    pub dlls_given: bool,
     pub breakpoints: breakpoints::Breakpoints,
     /// The conditions and log messages of the client's breakpoints.
     pub conditions: conditions::Conditions,

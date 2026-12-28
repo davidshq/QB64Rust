@@ -950,7 +950,8 @@ pub(crate) fn for_block(p: &mut Parser) {
 
 /// `FOR EACH var IN name`, the body and its `NEXT`, as a `ForBlock` whose header is a `ForEachHeader` (design D5 of
 /// `extensions-switch-enum`). Its `NEXT` closes it as it closes a `FOR`; `sema` checks the names. At `FOR`, with
-/// `EACH`, a name and `IN` after it. With `COLLECTIONS` on, an expression stands after `IN`: a list or a map, or
+/// `EACH`, a name and `IN` or `AS` after it: with `DIMINIT` on the line may declare its variable (`FOR EACH n AS LONG IN
+/// names`; design D3 of `next-declarations`). With `COLLECTIONS` on, an expression stands after `IN`: a list or a map, or
 /// an enum's name (design D9 of `lists-and-maps`).
 pub(crate) fn for_each_block(p: &mut Parser) {
     p.start_node(ForBlock);
@@ -959,8 +960,9 @@ pub(crate) fn for_each_block(p: &mut Parser) {
     p.bump(); // FOR
     p.bump(); // EACH
     name_ref(p);
-    p.bump(); // IN
-    if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
+    if !each_type(p) {
+        p.rest_into_error_node();
+    } else if p.extensions.is_on(qb64rust_base::extensions::Feature::Collections) {
         if !expr(p) {
             p.rest_into_error_node();
         }
@@ -987,6 +989,28 @@ pub(crate) fn for_each_block(p: &mut Parser) {
     }
     p.pop_block();
     p.finish_node();
+}
+
+/// `[AS type] IN`, after the variable of a `FOR EACH`; false where the error is reported.
+fn each_type(p: &mut Parser) -> bool {
+    if p.at_word("AS") {
+        if !p.extensions.is_on(qb64rust_base::extensions::Feature::DimInit) {
+            p.error("a `FOR EACH` line that declares its variable needs `$EXTENSIONS:DIMINIT`");
+            return false;
+        }
+        p.type_ends_at_in = true;
+        let ok = super::decl::as_clause(p);
+        p.type_ends_at_in = false;
+        if !ok {
+            return false;
+        }
+    }
+    if !p.at_word("IN") {
+        p.syntax_error("expected `IN`");
+        return false;
+    }
+    p.bump();
+    true
 }
 
 /// `var = start TO end [STEP step]`, after `FOR`. The variable may have indexes (`FOR r.m(i) = …`), which `sema`

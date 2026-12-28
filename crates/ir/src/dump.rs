@@ -458,6 +458,9 @@ fn body(p: &Program, b: &Body, out: &mut String) {
                 Op::Release { array } => {
                     writeln!(out, "  Release {}:{}", array_text(p, array), ty(p, p.array_ty(array))).unwrap();
                 }
+                Op::Reset { var: v } => {
+                    writeln!(out, "  Reset {}:{}", var(p, *v), ty(p, p.var(*v).ty)).unwrap();
+                }
                 Op::EraseParam { array } => {
                     writeln!(out, "  EraseParam {}:{}", var(p, *array), ty(p, p.var(*array).ty)).unwrap();
                 }

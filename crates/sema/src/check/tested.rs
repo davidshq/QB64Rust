@@ -538,6 +538,7 @@ impl Pass<'_> {
                 }
                 st.went_through(&killed, &last);
             }
+            StmtKind::Reset(v) => self.stored(&Place::Var(*v), st),
             StmtKind::ExitLoop(kind) => self.leave(|b| b == Block::Loop(*kind), false, st),
             StmtKind::Continue => self.leave(|b| b != Block::Select, true, st),
             StmtKind::ExitSelect { .. } => self.leave(|b| b == Block::Select, false, st),

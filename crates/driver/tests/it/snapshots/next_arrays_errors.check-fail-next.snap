@@ -1,0 +1,43 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+next_arrays_errors.bas:5:1: error: `$DYNAMIC` and `$STATIC` are left out: `DIM a(9)` declares a fixed array, and `DIM a()` one that `REDIM` may resize (the edition `next`)
+next_arrays_errors.bas:14:5: error: the array `fixed` is already declared here
+next_arrays_errors.bas:15:5: error: the array `fixed` is already declared here
+next_arrays_errors.bas:17:5: error: the array `listed` is already declared here
+next_arrays_errors.bas:20:1: error: variable `c` (SINGLE) is not declared (`OPTION _EXPLICIT`)
+next_arrays_errors.bas:20:1: note: QB64pe: Variable 'c' (SINGLE) not defined
+next_arrays_errors.bas:21:7: error: variable `c` (SINGLE) is not declared (`OPTION _EXPLICIT`)
+next_arrays_errors.bas:21:7: note: QB64pe: Variable 'c' (SINGLE) not defined
+next_arrays_errors.bas:24:7: error: `bounds` is a fixed array: declare it with `DIM bounds() AS LONG` to resize it
+next_arrays_errors.bas:25:17: error: `fixed` is a fixed array: declare it with `DIM fixed() AS LONG` to resize it
+next_arrays_errors.bas:26:7: error: `itmes` is no array known here, and `REDIM` only resizes one: declare it with `DIM itmes() AS` and a type (the edition `next`)
+next_arrays_errors.bas:27:7: error: `other` is no array known here, and `REDIM` only resizes one: declare it with `DIM other() AS STRING` (the edition `next`)
+next_arrays_errors.bas:28:7: error: `typed%` is no array known here, and `REDIM` only resizes one: declare it with `DIM typed%()` (the edition `next`)
+next_arrays_errors.bas:29:7: error: `n` is no array known here, and `REDIM` only resizes one: declare it with `DIM n() AS` and a type (the edition `next`)
+next_arrays_errors.bas:30:7: error: each element of `c` is a `LONG`, and `REDIM` cannot change the type
+next_arrays_errors.bas:31:7: error: `REDIM` needs the new bounds, as `REDIM c(9)`; `ERASE` takes the elements away
+next_arrays_errors.bas:32:7: error: `REDIM SHARED` declares no array: write `DIM SHARED name() AS type`, and `REDIM name(…)` for its bounds (the edition `next`)
+next_arrays_errors.bas:33:7: error: `REDIM SHARED` declares no array: write `DIM SHARED name() AS type`, and `REDIM name(…)` for its bounds (the edition `next`)
+next_arrays_errors.bas:35:15: error: a `REDIM` of the member array `p.marks` names its bounds as `lower TO upper`, or its type with `AS`
+next_arrays_errors.bas:36:11: error: `bounds` is a fixed array: declare it with `DIM bounds() AS LONG` to resize it
+next_arrays_errors.bas:41:8: error: `g` has 2 dimensions, not 1
+next_arrays_errors.bas:41:8: note: QB64pe: Cannot change the number of elements an array has!
+next_arrays_errors.bas:42:1: error: `g` has 2 dimensions, not 1
+next_arrays_errors.bas:42:1: note: QB64pe: Cannot change the number of elements an array has!
+next_arrays_errors.bas:45:12: error: this argument may be resized, and `fixed` is a fixed array: declare it with `DIM fixed() AS LONG` to resize it
+next_arrays_errors.bas:47:12: error: the array `u` (_UNSIGNED LONG) cannot be passed to an array parameter of type LONG
+next_arrays_errors.bas:48:12: error: the bounds of the member array `p.marks` are fixed, and this parameter may resize the array it gets
+next_arrays_errors.bas:49:6: error: the parameter `x` is `BYREF`: write `BYREF c()` to let the procedure change it
+next_arrays_errors.bas:50:6: error: the array `o` (_UNSIGNED LONG) cannot be passed to an array parameter of type LONG
+next_arrays_errors.bas:51:12: error: the array `o` (_UNSIGNED LONG) cannot be passed to an array parameter of type LONG
+next_arrays_errors.bas:58:7: error: `within` is known only inside the `IF` of line 54, where it is declared
+next_arrays_errors.bas:63:11: error: `c` is no array known here, and `REDIM` only resizes one: declare it with `DIM c() AS` and a type (the edition `next`)
+next_arrays_errors.bas:67:11: error: the parameter `x` cannot be resized: write `BYREF REDIM x()` in the header
+next_arrays_errors.bas:68:16: error: this argument may be resized, and the parameter `x` cannot be resized: write `BYREF REDIM x()` in the header
+next_arrays_errors.bas:73:11: error: the parameter `x` is a copy that cannot be resized: write `BYREF REDIM x()` in the header to resize the caller's array
+next_arrays_errors.bas:75:11: error: `kept` is a fixed array: declare it with `STATIC kept() AS LONG` to resize it
+next_arrays_errors.bas:78:11: error: `REDIM` in a header stands after `BYREF`: `BYREF REDIM name()`
+next_arrays_errors.bas:81:17: error: `REDIM` in a header is for an array: `BYREF REDIM x()`
+next_arrays_errors.bas:83:1: error: `$DYNAMIC` and `$STATIC` are left out: `DIM a(9)` declares a fixed array, and `DIM a()` one that `REDIM` may resize (the edition `next`)

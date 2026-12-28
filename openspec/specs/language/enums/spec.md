@@ -550,6 +550,8 @@ variables, by the rules for `FOR`. `_CONTINUE` SHALL go on with the next member,
 SHALL leave it as they leave a `FOR`. When the loop ends after its last pass, the variable SHALL hold the
 last member, also if the body changed it. After `EXIT FOR` or a `GOTO` out, it SHALL keep the value it has
 there.
+In the edition `next` the variable SHALL instead hold after the last pass what the body left in it, as after a loop
+over a list.
 
 #### Scenario: NEXT with the variable
 - **WHEN** `c` is declared `AS Hue` and a program holds `FOR EACH c IN Hue: PRINT c: NEXT c`
@@ -575,6 +577,10 @@ there.
 #### Scenario: After EXIT FOR
 - **WHEN** a program holds `FOR EACH c IN Hue: IF c = Hue.Green THEN EXIT FOR` and then `NEXT: PRINT c`
 - **THEN** it prints `Green`
+
+#### Scenario: Changed by the body, in next
+- **WHEN** a program of `next` holds `FOR EACH c IN Hue: c = Hue.Red: NEXT` and then `PRINT c`
+- **THEN** it prints `Red`; in the edition `qb64pe` it prints `Blue`
 
 ### Requirement: A SELECT CASE over an enum names every member
 A `SELECT CASE` or `SELECT EVERYCASE` whose selector is an enum value and that has no `CASE ELSE` SHALL

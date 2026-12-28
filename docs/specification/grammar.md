@@ -314,7 +314,7 @@ ForBlock  = ForHeader Separator Body "NEXT" [ name ]
 ForChain  = ForHeader Separator Body "NEXT" name
           | ForHeader Separator Body ForChain "," name .
 ForHeader = "FOR" name [ Arguments ] [ "AS" Type ] "=" Expression "TO" Expression [ "STEP" Expression ]
-          | "FOR" "EACH" name "IN" Expression .
+          | "FOR" "EACH" name [ "AS" Type ] "IN" Expression .
 DoBlock   = "DO" LoopTest Separator Body "LOOP"
           | "DO" Separator Body "LOOP" [ LoopTest ] .
 LoopTest  = ( "WHILE" | "UNTIL" ) Expression .
@@ -331,7 +331,7 @@ case_name = <a value_name other than IS> .
 ```ebnf
 Procedure          = ( "SUB" | "FUNCTION" ) ProcedureHeader Separator Body "END" ( "SUB" | "FUNCTION" ) .
 ProcedureHeader    = DeclaredName [ "(" [ Parameter { "," Parameter } ] ")" ] [ "STATIC" | Results ] .
-Parameter          = [ "BYREF" ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
+Parameter          = [ "BYREF" [ "REDIM" ] ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
 ParameterName      = parameter_name ParameterRest .
 ParameterRest      = [ "(" { array_mark } ")" ] [ "AS" Type ] .
 ModeAsName         = [ "(" { array_mark } ")" [ "AS" Type ] ] .

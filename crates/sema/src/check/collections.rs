@@ -578,6 +578,9 @@ impl Checker<'_> {
             let msg = format!("`{}` takes an array of one dimension; `{shown}` has {dims}", row.name);
             return Err(self.error(span, msg));
         }
+        if to_array && let Some(msg) = self.fixed_array(array, &show_bytes(self.text(t.span))) {
+            return Err(self.error(span, msg));
+        }
         if to_array && let crate::Shape::Static { .. } = self.prog.var(array).shape {
             let msg =
                 format!("`ToArray` gives the array new bounds, so `{shown}` must be dynamic: declare it with `REDIM`");

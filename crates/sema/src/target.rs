@@ -494,6 +494,7 @@ impl<'p, 'd> Wasm<'p, 'd> {
             }
             // No expression inside.
             StmtKind::ConsoleOnly
+            | StmtKind::Reset(_)
             | StmtKind::EraseParam { .. }
             | StmtKind::Restore(_)
             | StmtKind::Stop

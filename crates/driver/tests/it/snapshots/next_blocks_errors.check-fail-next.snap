@@ -1,0 +1,23 @@
+---
+source: crates/driver/tests/it/frontend.rs
+expression: snap
+---
+next_blocks_errors.bas:15:7: error: `total` is known only inside the `FOR` of line 9, where it is declared
+next_blocks_errors.bas:16:7: error: `items` is known only inside the `FOR` of line 9, where it is declared
+next_blocks_errors.bas:17:14: error: `items` is known only inside the `FOR` of line 9, where it is declared
+next_blocks_errors.bas:18:7: error: `items` is known only inside the `FOR` of line 9, where it is declared
+next_blocks_errors.bas:19:7: error: `p` is known only inside the `FOR` of line 9, where it is declared
+next_blocks_errors.bas:20:5: error: `total` is known only inside the `FOR` of line 9, where it is declared
+next_blocks_errors.bas:21:5: error: `items` is known only inside the `FOR` of line 9, where it is declared
+next_blocks_errors.bas:23:9: error: name already in use: `outer`
+next_blocks_errors.bas:29:11: error: `deep` is known only inside the `WHILE` of line 26, where it is declared
+next_blocks_errors.bas:31:5: error: `deep` is known only inside the `WHILE` of line 26, where it is declared
+next_blocks_errors.bas:35:12: error: `done` is known only inside the `DO` of line 32, where it is declared: the test after `LOOP` stands outside it, so declare the variable above the `DO`
+next_blocks_errors.bas:40:11: error: `f` is known only inside the `TRY` of line 36, where it is declared
+next_blocks_errors.bas:46:15: error: `c` is known only inside the `CASE` of line 43, where it is declared
+next_blocks_errors.bas:48:42: error: `one` is known only inside the `IF` of line 48, where it is declared
+next_blocks_errors.bas:50:5: error: `DIM SHARED` cannot stand inside a block, where the code below the block would not know the name: write it above the block (the edition `next`)
+next_blocks_errors.bas:51:5: error: `COMMON` cannot stand inside a block, where the code below the block would not know its names: write it above the block (the edition `next`)
+next_blocks_errors.bas:55:12: error: `total` is known only inside the main module's `FOR` of line 9, where it is declared
+next_blocks_errors.bas:59:15: error: `inner` is known only inside the `IF` of line 56, where it is declared
+next_blocks_errors.bas:61:11: error: `inner` is known only inside the `IF` of line 56, where it is declared

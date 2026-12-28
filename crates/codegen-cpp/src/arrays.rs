@@ -11,9 +11,11 @@ use crate::Emitter;
 use crate::decl::{Part, count_of, dim_slot, lock_slot, renew_lock};
 use crate::names::{bare, int_const};
 use crate::owner::dyn_fn;
+use crate::trace::Read;
 use qb64rust_base::fixes::Fix;
 use qb64rust_ir::{
-    AllocMode, ArrayRef, Conv, Expr, ExprKind, Facts, Place, StartBounds, Ty, Var, VarId, numeric_value_types,
+    AllocMode, ArrayRef, Conv, Expr, ExprKind, Facts, Place, Shape, Sizing, StartBounds, Ty, Var, VarId,
+    numeric_value_types,
 };
 
 /// The name of the descriptor of a dynamic member array that [`Emitter::allocate`] allocates.
@@ -78,7 +80,7 @@ impl Emitter<'_> {
                 let v = self.p.var(*array);
                 let n = self.name(*array);
                 let texts = self.bound_texts(bounds);
-                self.allocate_with(v.ty, &n, &texts, mode, out);
+                self.unless_lent(*array, out, |e, out| e.allocate_with(v.ty, &n, &texts, mode, out));
             }
             ArrayRef::Member { base, member } => {
                 // The bounds first, each dimension without an element raising error 5 there; then the place,
@@ -529,21 +531,60 @@ impl Emitter<'_> {
         out.push("}".into());
     }
 
+    /// `Reset`: the first value of a variable's type, as `CLEAR` gives it; a number may be a plain C++ variable.
+    pub(crate) fn reset(&mut self, var: VarId, out: &mut Vec<String>) {
+        let v = self.p.var(var);
+        let value = self.scalar(var);
+        if let qb64rust_ir::numeric_types!() = v.ty {
+            out.push(format!("{value}=0;"));
+        } else {
+            out.extend(self.clear(v, &self.name(var)).lines().map(str::to_string));
+        }
+        let place = Place::Var(var);
+        if crate::trace::traced_by_name(self.p, &place) {
+            out.extend(self.trace_store(&place, Read::Value(&value)));
+        }
+    }
+
     /// `Clear`: the elements of a static array zero, empty or NUL bytes.
     pub(crate) fn clear_array(&self, array: VarId, out: &mut Vec<String>) {
-        let text = self.clear(self.p.var(array), &self.name(array));
+        let (v, n) = (self.p.var(array), self.name(array));
+        if let Shape::Dynamic { .. } = v.shape {
+            // An array of the edition `next` whose bounds stay: nothing before its `DIM` has run.
+            out.push(format!("if ({n}[2]&3){{"));
+            push_lines(out, &self.clear_elements(v, &n));
+            out.push("}".into());
+            return;
+        }
+        let text = self.clear(v, &n);
         out.extend(text.lines().map(str::to_string));
+    }
+
+    /// What `write` writes, a new size for `array` or none: not run while an element of the array is passed `BYREF`,
+    /// which raises error 10 (`lent_rt.h`). The test stands only in a program that may pass one, and only for an array
+    /// that the edition `next` lets grow.
+    pub(crate) fn unless_lent(&self, array: VarId, out: &mut Vec<String>, write: impl FnOnce(&Self, &mut Vec<String>)) {
+        let tested = self.p.lends && self.p.var(array).sizing == Sizing::Resizable;
+        if tested {
+            out.push(format!("if (!qbr_lent({})){{", self.name(array)));
+        }
+        write(self, out);
+        if tested {
+            out.push("}".into());
+        }
     }
 
     /// `EraseParam`: the array passed is cleared when it is a static one and released when it is dynamic, by the
     /// flag of its descriptor, as the old compiler writes every `ERASE` (`qb64pe.bas` 8600-8704).
     pub(crate) fn erase_param(&self, array: VarId, out: &mut Vec<String>) {
         let (v, n) = (self.p.var(array), self.name(array));
-        out.push(format!("if ({n}[2]&2){{"));
-        out.extend(self.clear_elements(v, &n).lines().map(str::to_string));
-        out.push("}else{".into());
-        out.extend(self.release(v, &n, true).lines().map(str::to_string));
-        out.push("}".into());
+        self.unless_lent(array, out, |e, out| {
+            out.push(format!("if ({n}[2]&2){{"));
+            push_lines(out, &e.clear_elements(v, &n));
+            out.push("}else{".into());
+            push_lines(out, &e.release(v, &n, true));
+            out.push("}".into());
+        });
     }
 
     /// `CopyArray` (design D4 of `m3-whole-array-assign`): the old compiler's `AppendWholeArrayAssign`
@@ -964,7 +1005,7 @@ impl Emitter<'_> {
         match array {
             ArrayRef::Var(array) => {
                 let text = self.release(self.p.var(*array), &self.name(*array), true);
-                out.extend(text.lines().map(str::to_string));
+                self.unless_lent(*array, out, |_, out| push_lines(out, &text));
             }
             ArrayRef::Member { base, member } => {
                 let (id, m) = self

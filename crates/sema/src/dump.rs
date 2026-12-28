@@ -576,6 +576,10 @@ fn stmts(p: &Program, list: &[Stmt], d: usize, out: &mut String) {
                     expr(p, start, d + 2, out);
                 }
             }
+            StmtKind::Reset(v) => {
+                let t = ty(p, p.var(*v).ty);
+                line(out, &format!("Reset {}:{t}", var_name(p, *v)));
+            }
             StmtKind::EraseParam { array } => {
                 let t = ty(p, p.var(*array).ty);
                 line(out, &format!("EraseParam {}:{t}", var_name(p, *array)));

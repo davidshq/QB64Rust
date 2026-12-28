@@ -98,6 +98,7 @@ pub(crate) fn parse_tree_with(
         past_head: false,
         module_line: None,
         allow_feature_word: false,
+        type_ends_at_in: false,
         inc,
         tree: id,
         included,
@@ -198,6 +199,8 @@ pub(crate) struct Parser<'a, 'h> {
     /// The next feature word bumped is the form's own (an `ENUM` block's opener or closer, the word of a
     /// `MODULE`, `EXPORT` or `IMPORT` statement), not a reserved name ([`Self::check_feature_word`]).
     allow_feature_word: bool,
+    /// The type being read is that of a `FOR EACH` line's variable, whose words stop at `IN`.
+    type_ends_at_in: bool,
     /// Loads and parses included files (`meta.rs`).
     inc: &'a mut Includer<'h>,
     /// This file's tree.
@@ -783,7 +786,7 @@ impl<'a> Parser<'a, '_> {
             && (self.enum_word().is_some() || self.extensions.is_on(qb64rust_base::extensions::Feature::Collections))
             && self.nth_is_word(1, "EACH")
             && self.nth(2) == Some(Ident)
-            && self.nth_is_word(3, "IN")
+            && (self.nth_is_word(3, "IN") || self.nth_is_word(3, "AS"))
         {
             // `FOR EACH c IN Hue` (design D5 of `extensions-switch-enum`), and with `COLLECTIONS` on `FOR EACH n IN
             // names` (design D9 of `lists-and-maps`). `FOR each = 1 TO 3` is still a `FOR`.

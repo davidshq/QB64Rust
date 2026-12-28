@@ -319,6 +319,7 @@ mod tests {
             shape: qb64rust_ir::Shape::Scalar,
             conventional: false,
             instance: 0,
+            sizing: qb64rust_ir::Sizing::Old,
         };
         let mut p = Program::default();
         for (name, kind) in [("BUMP", ProcKind::Sub), ("TWICE", ProcKind::Function(Ty::I32))] {

@@ -6,8 +6,8 @@
 //! - `check-fail`: at least one error; the diagnostics are a snapshot;
 //! - `typed`, `ir`, `cpp`: no errors; the typed tree, the IR or the emitted fragments are a snapshot;
 //! - `cpp-linux`: as `cpp`, for a build on Linux (design D3 of `m7-linux`);
-//! - `ir-next`, `cpp-next`: as `ir` and `cpp`, for a program held to the rules of the edition `next`; the file turns on
-//!   its extensions itself (OpenSpec change `try-finally`);
+//! - `check-ok-next`, `check-fail-next`, `ir-next`, `cpp-next`: as the mode without `-next`, for a program held to the
+//!   rules of the edition `next`; the file turns on its extensions itself (OpenSpec change `try-finally`);
 //! - `coverage`: no errors; the fragments of a `--coverage` build are a snapshot (design D1 of `cws-whole-game`);
 //! - `trace`: no errors; the fragments of a `--trace-values` build are a snapshot (OpenSpec change `value-trace`);
 //! - `call-trace`: no errors; the fragments of a `--call-trace` build are a snapshot (OpenSpec change `call-trace`);
@@ -36,6 +36,8 @@ const MODES: &[&str] = &[
     "ir",
     "cpp",
     "cpp-linux",
+    "check-ok-next",
+    "check-fail-next",
     "ir-next",
     "cpp-next",
     "coverage",
@@ -93,7 +95,7 @@ fn run(name: &str, path: &Path, bytes: Vec<u8>, mode: &str) -> Result<Option<Str
             }
             Ok(None)
         }
-        "check-fail" => {
+        "check-fail" | "check-fail-next" => {
             if !fe.has_errors() {
                 return Err("expected at least one error, got none".into());
             }
@@ -104,7 +106,7 @@ fn run(name: &str, path: &Path, bytes: Vec<u8>, mode: &str) -> Result<Option<Str
                 return Err(format!("unexpected errors:\n{}", fe.render_diagnostics()));
             }
             Ok(match mode {
-                "check-ok" => None,
+                "check-ok" | "check-ok-next" => None,
                 "typed" => Some(qb64rust_sema::dump_typed(&fe.program)),
                 "ir" | "ir-next" => Some(dump_ir(&fe)),
                 "cpp" | "cpp-next" => Some(dump_cpp(&fe, &fixed_libraries(&fe.program), Instrument::NONE)),

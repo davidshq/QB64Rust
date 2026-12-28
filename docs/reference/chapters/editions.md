@@ -71,10 +71,16 @@ Each of these is a compile error in `next`, in every file of the program, and no
 | [`ON ERROR`](../entries/on-error.md) and [`RESUME`](../entries/resume.md) | A [`TRY`](../entries/try.md) block |
 | A SUB and a FUNCTION of one name | Two names |
 | `ON TIMER(1) Tick 3` | `ON TIMER(1) Tick(3)` |
+| A variable used below the [block that declares it](../entries/dim.md); `DIM SHARED` and `COMMON` in a block | The `DIM` above the block |
+| [`REDIM`](../entries/redim.md) that declares an array, or resizes one of `DIM a(9)`; `REDIM SHARED` | `DIM a() AS LONG`, and `REDIM a(9)` for its bounds |
+| `REDIM` of a parameter `BYREF a()`, or of one that is a copy | [`BYREF REDIM a()`](../entries/byref.md) in the header |
+| [`'$DYNAMIC`](../entries/meta-dynamic.md) and `'$STATIC` | `DIM a()` for an array that is resized |
+| A second `DIM` of an array | One `DIM a()`, and a `REDIM` for each size |
+| An `_UNSIGNED LONG` array for a `LONG` parameter | An array of the parameter's type |
 | [`$IF`](../entries/meta-if.md) with parentheses, or with a name that no `$LET` sets above it | `$IF DEBUG = DEFINED THEN`, or `$LET DEBUG = 0` above it |
 <!-- src: compiler/editions "Forms the next edition leaves out"; crates\driver\tests\it\editions.rs -->
 
-A `REDIM` of an array whose type was given with `AS` above needs no type. QB64pe's color file, which `$COLOR` adds, is
+A `REDIM` needs no type, since the `DIM` gives it. QB64pe's color file, which `$COLOR` adds, is
 not held to these rules.
 <!-- src: compiler/editions "Forms the next edition leaves out" -->
 
@@ -86,13 +92,14 @@ QB64pe refuses each of these, and `next` accepts it:
 |---|---|
 | A parameter whose `TYPE` stands below its SUB or FUNCTION | `next` itself |
 | `_ANDALSO`, `_ORELSE` and `_NEGATE` in a [`CONST`](../entries/const.md) | `next` itself |
+| [`BYREF REDIM a() AS LONG`](../entries/byref.md), a parameter that may resize the caller's array | `next` itself |
 | `CONST total AS LONG = 3`, a constant with a type | `DIMINIT` |
 | [`STATIC`](../entries/static.md) `calls AS LONG = 10`, a first value stored when the program starts | `DIMINIT` |
 | An enum's value in an [interpolated string](string-interpolation.md), written as its member's name | `INTERPOLATION` and `ENUM` |
 | `a(1), r = DivMod(17, 5)`, an element or an item as the first of several [targets](../entries/let.md) | `RETURNVALUE` and `CALLPARENS` |
 <!-- src: compiler/editions "Forms only the next edition allows"; crates\driver\tests\it\editions.rs -->
 
-The first two belong to `next` and no setting turns them on in the edition `qb64pe`. The others come with
+The first three belong to `next` and no setting turns them on in the edition `qb64pe`. The others come with
 [language extensions](extensions.md) that `next` turns on, and a file of the edition `qb64pe` may turn those on.
 <!-- src: compiler/editions "Forms only the next edition allows" -->
 
@@ -209,6 +216,21 @@ in which two FUNCTIONs called in one statement depend on each other. No setting 
 variable, so in `SELECT EVERYCASE` a body that changes the variable no longer leads to a later `CASE`. And a `CASE` compares
 as an `IF` does: with an `INTEGER` of 2, `CASE 1.6` no longer matches, and `CASE IS > 1.6` does.
 <!-- src: crates\driver\tests\it\source_order.rs -->
+
+A variable that a [`DIM`](../entries/dim.md) declares in a block became known only in that block after release 0.11.0,
+and this breaks programs that use one below it. The message names the block and its line. Move the `DIM` above the block.
+<!-- src: tests\frontend\next_blocks_errors.bas -->
+
+Two more changes after release 0.11.0 break programs. A `DIM` that runs again, as in a loop, now gives its variables their
+first values again: declare a variable that keeps its value above the loop. And the `DIM` now says whether an array can be
+resized: declare one that a `REDIM` resizes with `DIM a() AS LONG`
+([Arrays in the edition next](arrays-and-types.md#arrays-in-the-edition-next)). `DIM a() AS LONG` declared a number `a`
+before.
+<!-- src: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors.bas -->
+
+After the last pass of a [`FOR EACH`](../entries/enum.md) over an enum, the variable holds what the body left in it. Before,
+it held the last member again.
+<!-- src: crates\driver\tests\it\declarations.rs -->
 
 An unused label became an error in `next` after release 0.8.0, and it breaks programs that have one. Take the
 label out. `qb64rust -w` names them all in a program of the edition `qb64pe` (the lint `unused-label`).

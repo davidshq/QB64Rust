@@ -2,6 +2,7 @@
 //! statements that keep the source structure; `EXIT FOR/DO/WHILE` leaves one. The other blocks are still marked as
 //! a whole, with the statements inside checked one by one.
 
+use super::scopes::LoopCounter;
 use super::walk::{Cursor, Event};
 use super::{Checker, NoJoin, R, Skips, first_token_span};
 use crate::{
@@ -137,18 +138,29 @@ impl<'a> Checker<'a> {
 
     /// Checks the events up to the end or the next branch of the innermost open block as the statements of a
     /// block, and returns them typed, with the event that ended them (`None` at the end of the walk). Statements
-    /// with errors are left out.
-    fn block_body(&mut self, cur: &mut Cursor<'a, '_>, skips: &Skips) -> (Vec<Stmt>, Option<Event<'a>>) {
+    /// with errors are left out. The block, or its part, starts at `node` with `word`: in the edition `next` what it
+    /// declares is known only in it ([`Self::walk_block`]).
+    fn block_body(
+        &mut self,
+        (node, word): (Node, &'static str),
+        cur: &mut Cursor<'a, '_>,
+        skips: &Skips,
+    ) -> (Vec<Stmt>, Option<Event<'a>>) {
         self.sinks.push(Vec::new());
-        let end = self.walk_to_end(cur, skips);
+        let end = self.walk_block(node, word, cur, skips);
         (self.sinks.pop().expect("pushed above"), end)
     }
 
     /// [`Self::block_body`] over a list of statements of their own (a branch of a single-line `IF`).
-    fn list_body(&mut self, nodes: impl Iterator<Item = Node<'a>>, skips: &Skips) -> Vec<Stmt> {
+    fn list_body(
+        &mut self,
+        part: (Node, &'static str),
+        nodes: impl Iterator<Item = Node<'a>>,
+        skips: &Skips,
+    ) -> Vec<Stmt> {
         let program = self.program;
         let mut cur = Cursor::new(program, skips, nodes);
-        self.block_body(&mut cur, skips).0
+        self.block_body(part, &mut cur, skips).0
     }
 
     /// Checks the events up to the end or the next branch of the innermost open block into the current body, and
@@ -218,12 +230,13 @@ impl<'a> Checker<'a> {
         let mut header = b.if_branch().map(|f| f.header());
         let mut else_ = None;
         let mut k = 0;
+        let mut part = (node, "IF");
         let end = loop {
             let Some(head) = header else {
                 // A branch after `ELSE` (a parse error): its header is not checked, its statements are, for their
                 // own errors, as any statement after a parse error is; they are then thrown away, since the program
                 // is rejected anyway.
-                let (_, ev) = self.block_body(cur, skips);
+                let (_, ev) = self.block_body(part, cur, skips);
                 match ev {
                     Some(Event::Branch(_)) => continue,
                     ev => break ev,
@@ -241,7 +254,7 @@ impl<'a> Checker<'a> {
             } else {
                 self.part_header(head.map(|h| h.node()), skips, check)
             };
-            let (body, ev) = self.block_body(cur, skips);
+            let (body, ev) = self.block_body(part, cur, skips);
             match (cond, &mut branches) {
                 (Some(cond), Some(list)) => list.push(Branch {
                     cond,
@@ -254,9 +267,13 @@ impl<'a> Checker<'a> {
             k += 1;
             match ev {
                 Some(Event::Branch(n)) => match ast::ElseIfBranch::cast(n) {
-                    Some(e) => header = Some(e.header()),
+                    Some(e) => {
+                        header = Some(e.header());
+                        part = (n, "ELSEIF");
+                    }
                     None => {
-                        let (body, ev) = self.block_body(cur, skips);
+                        part = (n, "ELSE");
+                        let (body, ev) = self.block_body(part, cur, skips);
                         else_ = Some(body);
                         match ev {
                             Some(Event::Branch(_)) => header = None,
@@ -288,8 +305,11 @@ impl<'a> Checker<'a> {
             let h = header.expect("checked by `header`");
             c.condition(h.condition(), h.node().span(), "IF")
         });
-        let body = self.list_body(s.then_branch().into_iter().flat_map(|b| b.statements()), skips);
-        let else_ = s.else_branch().map(|b| self.list_body(b.statements(), skips));
+        let then = s.then_branch().into_iter().flat_map(|b| b.statements());
+        let body = self.list_body((s.node(), "IF"), then, skips);
+        let else_ = s
+            .else_branch()
+            .map(|b| self.list_body((b.node(), "ELSE"), b.statements(), skips));
         if let Some(cond) = cond {
             let line = self.line(first_token_span(s.node()));
             let branches = vec![Branch {
@@ -308,26 +328,14 @@ impl<'a> Checker<'a> {
     }
 
     fn for_block(&mut self, b: ast::ForBlock<'a>, cur: &mut Cursor<'a, '_>, skips: &Skips) {
-        if let Some(h) = b.each_header() {
-            return self.for_each_block(b, h, cur, skips);
-        }
-        // A counter its `FOR` line declares is known from there to the `NEXT`, which names it (design 8 of
-        // `declare-with-value`).
+        // A variable the loop's line declares is known from there to the `NEXT`, which names it (design 8 of
+        // `declare-with-value`, D3 of `next-declarations`).
         let open = self.scope().loops.len();
-        self.for_loop(b, cur, skips);
-        self.close_loop_counters(open);
-    }
-
-    /// The counters declared by the `FOR` lines of the loops that end here, above the first `open` ones: their
-    /// names leave the scope, and a use of one below is an error that names its `FOR` line.
-    fn close_loop_counters(&mut self, open: usize) {
-        while self.scope().loops.len() > open {
-            let c = self.scope().loops.pop().expect("checked");
-            let scope = self.scope();
-            scope.vars.remove(&(c.name.clone(), c.ty));
-            scope.plain.remove(&c.name);
-            scope.loop_names.insert(c.name, c.line);
+        match b.each_header() {
+            Some(h) => self.for_each_block(b, h, cur, skips),
+            None => self.for_loop(b, cur, skips),
         }
+        self.close_loop_counters(open, b.node().span());
     }
 
     /// A `FOR` loop with its counter declared or not ([`Self::for_block`]).
@@ -336,7 +344,7 @@ impl<'a> Checker<'a> {
         let parts = self.header(header.map(|h| h.node()), skips, |c| {
             c.for_header(header.expect("checked"))
         });
-        let (body, end) = self.block_body(cur, skips);
+        let (body, end) = self.block_body((b.node(), "FOR"), cur, skips);
         // The `NEXT` that ends this loop, and this loop's place among the variables it names.
         let (next, depth) = match end {
             Some(Event::Close(Some(n), depth)) => (ast::NextStmt::cast(n), depth),
@@ -381,7 +389,8 @@ impl<'a> Checker<'a> {
     /// members" and "How a FOR EACH loop is closed and left"): a `FOR` over a hidden `LONG` from 1 to the number of
     /// members, whose first statement stores the member of that place into `c`, then one statement that stores the
     /// last member when the loop ended by itself (the counter is past the last place) and `c` again when it was left
-    /// by `EXIT FOR` or `GOTO`. `NEXT c` closes it as `NEXT` closes a `FOR c`.
+    /// by `EXIT FOR` or `GOTO`. `NEXT c` closes it as `NEXT` closes a `FOR c`. The edition `next` leaves the last
+    /// statement out, so `c` holds what the body left in it.
     fn for_each_block(
         &mut self,
         b: ast::ForBlock<'a>,
@@ -390,7 +399,7 @@ impl<'a> Checker<'a> {
         skips: &Skips,
     ) {
         let parts = self.header(Some(h.node()), skips, |c| c.for_each_header(h));
-        let (mut body, end) = self.block_body(cur, skips);
+        let (mut body, end) = self.block_body((b.node(), "FOR EACH"), cur, skips);
         let (next, depth) = match end {
             Some(Event::Close(Some(n), depth)) => (ast::NextStmt::cast(n), depth),
             _ => (None, 0),
@@ -598,6 +607,9 @@ impl<'a> Checker<'a> {
             end_at,
         };
         self.push(b.node(), kind);
+        if self.settings.next_forms {
+            return;
+        }
         let ended = Expr {
             span,
             ty: Ty::I32,
@@ -671,31 +683,28 @@ impl<'a> Checker<'a> {
         };
         let enum_tok = enum_tok.expect("an enum's name");
         self.stmt.names.push((SymbolKind::Enum(id), enum_tok.span));
-        let t = self.need(h.var().and_then(|v| v.name()), span)?;
-        let (name, suffix) = self.split_var_name(t)?;
-        let place = match self.dotted(t, &name, suffix)? {
-            Some(place) => place,
-            None => Place::Var(self.variable(t, name, suffix)?),
-        };
-        if self.prog.place_ty(&place) != Ty::Enum(id) {
+        let (var, t, ty) = self.each_var(h)?;
+        let place = self.each_place(var, t, ty)?;
+        if ty != Ty::Enum(id) {
             let shown = show_bytes(self.text(t.span));
-            let (enum_name, ty) = (self.prog.enum_of(id).name.clone(), self.prog.place_ty(&place));
+            let enum_name = self.prog.enum_of(id).name.clone();
             let ty = self.prog.a_type_name(ty);
             return Err(self.error(
                 t.span,
                 format!("`{shown}` is {ty}: the variable of `FOR EACH … IN {enum_name}` is declared `AS {enum_name}`"),
             ));
         }
-        if let Place::Var(v) = place {
-            self.stmt.names.push((SymbolKind::Var(v), t.span));
-        }
         Ok(((place, t), EachOver::Enum(id)))
     }
 
-    /// The loop variable of a `FOR EACH`: a variable or a member, with its name token.
-    fn each_var(&mut self, h: ast::ForEachHeader) -> R<(Place, Tok)> {
+    /// The loop variable of a `FOR EACH`: a variable or a member, with its name token and its type. `None` where the
+    /// line declares it: [`Self::each_place`] makes it when what stands after `IN` is read.
+    fn each_var(&mut self, h: ast::ForEachHeader) -> R<(Option<Place>, Tok, Ty)> {
         let span = h.node().span();
         let t = self.need(h.var().and_then(|v| v.name()), span)?;
+        if let Some(a) = h.as_clause() {
+            return Ok((None, t, self.loop_var_type(t, "FOR EACH", a)?));
+        }
         let (name, suffix) = self.split_var_name(t)?;
         let place = match self.dotted(t, &name, suffix)? {
             Some(place) => place,
@@ -704,7 +713,16 @@ impl<'a> Checker<'a> {
         if let Place::Var(v) = place {
             self.stmt.names.push((SymbolKind::Var(v), t.span));
         }
-        Ok((place, t))
+        let ty = self.prog.place_ty(&place);
+        Ok((Some(place), t, ty))
+    }
+
+    /// The variable of [`Self::each_var`], declared here where the line declares it.
+    fn each_place(&mut self, var: Option<Place>, t: Tok, ty: Ty) -> R<Place> {
+        match var {
+            Some(place) => Ok(place),
+            None => self.declare_counter(t, ty, true),
+        }
     }
 
     /// `FOR EACH n IN names` over a list's items, or over a map's keys (spec `language/collections`, "FOR EACH over
@@ -712,9 +730,11 @@ impl<'a> Checker<'a> {
     /// loop reads by a hidden counter: so a FUNCTION after `IN` is called once, and what the body does to the list
     /// does not change the loop. A map gives the hidden list its `Keys`.
     fn for_each_items(&mut self, h: ast::ForEachHeader, source: ast::Expr) -> R<((Place, Tok), EachOver)> {
-        let (var, t) = self.each_var(h)?;
-        let var_ty = self.prog.place_ty(&var);
-        let value = self.each_source(source, var_ty)?;
+        let (var, t, var_ty) = self.each_var(h)?;
+        let value = self.each_source(source, var_ty);
+        // Declared also when the source failed, as a `FOR` counter is.
+        let var = self.each_place(var, t, var_ty)?;
+        let value = value?;
         if value.ty == Ty::Str {
             return self.for_each_chars(var, t, value);
         }
@@ -1023,7 +1043,7 @@ impl<'a> Checker<'a> {
         // (the statement's first error is the one shown).
         let var = match var {
             Some(var) => var,
-            None => self.declare_counter(name, ty)?,
+            None => self.declare_counter(name, ty, false)?,
         };
         let (start, end, step) = values?;
         Ok(((var, name), temp, start, end, step))
@@ -1038,16 +1058,7 @@ impl<'a> Checker<'a> {
             let msg = format!("a counter declared in its `FOR` line is a plain variable, not `{shown}(…)`");
             return Err(self.error(args.node().span(), msg));
         }
-        let (name, suffix) = self.split_name(t)?;
-        if suffix.is_some() {
-            let msg = format!("a counter declared with `AS` takes no type suffix: `{shown}`");
-            return Err(self.error(t.span, msg));
-        }
-        if name.contains('.') {
-            let msg = format!("a counter declared in its `FOR` line has a name without a dot, not `{shown}`");
-            return Err(self.error(t.span, msg));
-        }
-        let ty = self.type_of(a)?;
+        let ty = self.loop_var_type(t, "FOR", a)?;
         // The types a plain `FOR` variable may have, below.
         let refused = !matches!(ty, crate::numeric_value_types!());
         if refused {
@@ -1060,18 +1071,41 @@ impl<'a> Checker<'a> {
         Ok(ty)
     }
 
-    /// The variable of a counter its `FOR` line declares, put in the scope until the loop's `NEXT` ([`Self::for_block`]
-    /// takes it out). Refused where the name is already a variable, a parameter, a constant or a procedure's
+    /// The type of the variable that the line of a loop (`word`: `FOR` or `FOR EACH`) declares, whose name is a plain
+    /// one.
+    fn loop_var_type(&mut self, t: Tok, word: &str, a: ast::AsClause) -> R<Ty> {
+        let what = if word == "FOR" { "counter" } else { "variable" };
+        let shown = show_bytes(self.text(t.span));
+        let (name, suffix) = self.split_name(t)?;
+        if suffix.is_some() {
+            let msg = format!("a {what} declared with `AS` takes no type suffix: `{shown}`");
+            return Err(self.error(t.span, msg));
+        }
+        if name.contains('.') {
+            let msg = format!("a {what} declared in its `{word}` line has a name without a dot, not `{shown}`");
+            return Err(self.error(t.span, msg));
+        }
+        self.type_of(a)
+    }
+
+    /// The variable of a counter its `FOR` line declares, or of a `FOR EACH` line (`each`), put in the scope until the
+    /// loop's `NEXT` ([`Self::for_block`] takes it out). Refused where the name is already a variable, a parameter, a constant or a procedure's
     /// (spec `language/control-flow`, "Names a declared FOR counter cannot take"). Each loop has a variable of its
     /// own; a later one of a name and type an earlier loop here declared is numbered after it
     /// ([`crate::Var::instance`]), which keeps their C++ names apart.
-    fn declare_counter(&mut self, t: Tok, ty: Ty) -> R<Place> {
+    fn declare_counter(&mut self, t: Tok, ty: Ty, each: bool) -> R<Place> {
         let shown = show_bytes(self.text(t.span));
         let (name, _) = self.split_name(t)?;
         if self.name_is_a_variable(&name) {
-            let msg = format!(
-                "`{shown}` is already a variable here: a `FOR` line declares a new name, so drop `AS` to count in it"
-            );
+            let msg = if each {
+                format!(
+                    "`{shown}` is already a variable here: a `FOR EACH` line declares a new name, so drop `AS` to use it"
+                )
+            } else {
+                format!(
+                    "`{shown}` is already a variable here: a `FOR` line declares a new name, so drop `AS` to count in it"
+                )
+            };
             return Err(self.error(t.span, msg));
         }
         if self.procs_by_name.contains_key(&name)
@@ -1080,21 +1114,19 @@ impl<'a> Checker<'a> {
         {
             return Err(self.in_use(t));
         }
+        self.record_name_taken(t, &name, ty)?;
         let key = (name.clone(), ty);
         let storage = match self.cur {
             Some(p) => self.local_storage(p),
             None => crate::Storage::Main,
         };
         let var = self.new_var(name.clone(), ty, storage);
-        let count = self.scope().loop_vars.entry(key.clone()).or_insert(0);
-        let instance = *count;
-        *count += 1;
-        self.prog.vars[var.0 as usize].instance = instance;
+        self.number_instance(var, true);
         let line = self.line(t.span);
         let scope = self.scope();
         scope.vars.insert(key, var);
         scope.plain.insert(name.clone(), ty);
-        scope.loops.push(super::LoopCounter { name, ty, line });
+        scope.loops.push(LoopCounter { name, ty, line, each });
         self.stmt.names.push((SymbolKind::Var(var), t.span));
         Ok(Place::Var(var))
     }
@@ -1229,15 +1261,17 @@ impl<'a> Checker<'a> {
             let h = header.expect("checked");
             c.loop_test(h.cond_word(), h.condition(), h.node().span(), TestAt::Top)
         });
-        let (body, end) = self.block_body(cur, skips);
+        let (body, end) = self.block_body((b.node(), "DO"), cur, skips);
         let end = match end {
             Some(Event::Close(Some(n), _)) => ast::LoopStmt::cast(n),
             _ => None,
         };
+        self.loop_test_of = Some(self.line(first_token_span(b.node())));
         let (bottom, allocs) = self.part_header(end.map(|e| e.node()), skips, |c| {
             let e = end.expect("checked");
             c.loop_test(e.cond_word(), e.condition(), e.node().span(), TestAt::Bottom)
         });
+        self.loop_test_of = None;
         let bottom = bottom.map(|t| t.map(|t| LoopTest { allocs, ..t }));
         let end_at = end.map(|e| first_token_span(e.node()));
         let end_line = end_at.map_or(0, |s| self.line(s));
@@ -1282,7 +1316,7 @@ impl<'a> Checker<'a> {
             let h = header.expect("checked");
             c.condition(h.condition(), h.node().span(), "WHILE")
         });
-        let (body, end) = self.block_body(cur, skips);
+        let (body, end) = self.block_body((b.node(), "WHILE"), cur, skips);
         let end_at = match end {
             Some(Event::Close(Some(n), _)) => Some(first_token_span(n)),
             _ => None,
@@ -1314,7 +1348,7 @@ impl<'a> Checker<'a> {
         }
         self.try_depth += 1;
         let resumes = self.resumes.len();
-        let (body, mut event) = self.block_body(cur, skips);
+        let (body, mut event) = self.block_body((node, "TRY"), cur, skips);
         let (mut catch, mut finally) = (None, None);
         while let Some(Event::Branch(part)) = event {
             let line = self.line(first_token_span(part));
@@ -1323,7 +1357,8 @@ impl<'a> Checker<'a> {
                 self.around.push(Around::Finally(line));
             }
             let stmts;
-            (stmts, event) = self.block_body(cur, skips);
+            let word = if is_finally { "FINALLY" } else { "CATCH" };
+            (stmts, event) = self.block_body((part, word), cur, skips);
             if is_finally {
                 self.around.pop();
             }
@@ -1366,7 +1401,7 @@ impl<'a> Checker<'a> {
             c.select_header(header.expect("checked by `header`"))
         });
         // Statements before the first `CASE` are parse errors; checked for recovery only.
-        let (_, mut end) = self.block_body(cur, skips);
+        let (_, mut end) = self.block_body((b.node(), "SELECT"), cur, skips);
         let mut cases = Some(Vec::new());
         let mut else_ = None;
         while let Some(Event::Branch(n)) = end {
@@ -1377,7 +1412,7 @@ impl<'a> Checker<'a> {
                     let at = first_token_span(h.expect("checked by `header`").node());
                     Err(c.error(at, "a `CASE` after `CASE ELSE` (`CASE ELSE` comes last)"))
                 });
-                end = self.block_body(cur, skips).1;
+                end = self.block_body((n, "CASE"), cur, skips).1;
                 cases = None;
                 continue;
             }
@@ -1390,7 +1425,7 @@ impl<'a> Checker<'a> {
                 }),
                 (None, false) => (None, Vec::new()),
             };
-            let (body, next) = self.block_body(cur, skips);
+            let (body, next) = self.block_body((n, "CASE"), cur, skips);
             end = next;
             match (is_else, items, &mut cases) {
                 (true, _, _) => else_ = Some(body),

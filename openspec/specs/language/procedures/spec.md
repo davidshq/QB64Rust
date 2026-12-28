@@ -298,6 +298,8 @@ The number of dimensions of an array parameter SHALL be one number for the whole
 parameter, SHALL agree, wherever the call stands in the file; a disagreement SHALL be a compile error. `LBOUND`
 and `UBOUND` of the parameter SHALL NOT count among them. An array listed by `COMMON a()` or `STATIC a()` that is
 passed before anything gave it a number of dimensions SHALL have the parameter's from then on.
+In the edition `next` the requirements "A parameter that may resize the caller's array" and
+"The element type of an array argument in the edition next" SHALL hold where they say otherwise.
 
 #### Scenario: Elements changed in the procedure
 - **WHEN** `SUB fill (a() AS LONG)` sets `a(i) = i * 2` from `LBOUND(a)` to `UBOUND(a)` and is called as `fill x()`
@@ -930,3 +932,42 @@ procedure's other parameters SHALL be copies.
 - **WHEN** a module file with `PARAMS` on exports `SUB Fill (BYREF a() AS LONG)` that stores 7 into `a(1)`,
   and a file with `PARAMS` off imports it and holds `Fill v&()` and `PRINT v&(1)`
 - **THEN** it prints ` 7`
+
+### Requirement: A parameter that may resize the caller's array
+In the edition `next`, a header MAY write `BYREF REDIM name() [AS type]`. The procedure MAY then `REDIM` the caller's
+array, and an `ERASE` there takes its elements away. The call SHALL write `BYREF name()`. Its argument SHALL be a
+resizable array, a `BYREF REDIM` parameter, or a member array marked `_DYNAMIC`; any other SHALL be a compile error at
+the argument. `BYREF name()` without `REDIM` SHALL take a fixed or a resizable array.
+
+#### Scenario: The caller's array grows
+- **WHEN** `SUB Grow (BYREF REDIM x() AS LONG)` runs `REDIM _PRESERVE x(9)`, and a program calls `Grow(BYREF b())` for
+  `DIM b() AS LONG` with bounds 0 to 3 and `b(1)` 5, and prints `UBOUND(b); b(1)`
+- **THEN** it prints ` 9  5 `
+
+#### Scenario: A fixed array
+- **WHEN** `Grow(BYREF a())` is called for `DIM a(3) AS LONG`
+- **THEN** the compile fails at the argument, and the error says to declare `a` with `DIM a() AS LONG`
+
+#### Scenario: A parameter without REDIM
+- **WHEN** `SUB Fill (BYREF x() AS LONG)` holds `REDIM x(9)`
+- **THEN** the compile fails at the `REDIM`, and the error says to write `BYREF REDIM x()` in the header
+
+#### Scenario: Passed on without REDIM
+- **WHEN** `SUB Fill (BYREF x() AS LONG)` holds `Grow(BYREF x())`
+- **THEN** the compile fails at the argument
+
+#### Scenario: REDIM without BYREF, or on a number
+- **WHEN** a header is `SUB S (REDIM x() AS LONG)` or `SUB S (BYREF REDIM x AS LONG)`
+- **THEN** the compile fails at `REDIM`
+
+#### Scenario: The edition qb64pe
+- **WHEN** a file of the edition `qb64pe` with `PARAMS` on holds the header of `Grow`
+- **THEN** the compile fails at `REDIM`, and the error says that the edition `next` has this form
+
+### Requirement: The element type of an array argument in the edition next
+In the edition `next`, the elements of an array argument SHALL have exactly the parameter's type, `_UNSIGNED` and
+`_OFFSET` included. This SHALL hold for a parameter with `BYREF` and for one that is a copy.
+
+#### Scenario: Signed and unsigned
+- **WHEN** an `_UNSIGNED LONG` array is passed to `SUB Show (a() AS LONG)` in `next`
+- **THEN** the compile fails at the argument, and the error names both types; in the edition `qb64pe` it compiles

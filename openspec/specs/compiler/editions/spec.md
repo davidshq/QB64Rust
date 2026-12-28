@@ -84,8 +84,8 @@ files that the compiler adds to a program SHALL NOT be held to them.
   `name = DEFINED`, `name = UNDEFINED` and `name <> UNDEFINED`, the word after a comparison, and `WASM` SHALL need
   no value.
 - A variable, array, parameter or FUNCTION declared without a type: with neither an `AS` clause (`RETURNS` for a
-  FUNCTION) nor a suffix on its name. `REDIM` and `COMMON` of a name that a declaration above typed with `AS`
-  SHALL be accepted.
+  FUNCTION) nor a suffix on its name. `REDIM` of an array that a declaration above typed SHALL be
+  accepted, and so SHALL `COMMON` of a name typed with `AS`.
 - `DEFINT`, `DEFLNG`, `DEFSNG`, `DEFDBL`, `DEFSTR` and `_DEFINE`.
 - A `GOTO`, an `ON … GOTO` or a line number after `THEN` or `ELSE` whose target stands in a block that the jump is not
   in. Each part of an `IF` and each `CASE` is a block. A jump out of a block SHALL be accepted. `RUN label` whose
@@ -97,6 +97,10 @@ files that the compiler adds to a program SHALL NOT be held to them.
   (`verification\v100_a1`).
 - A SUB and a FUNCTION of one name, a library's procedures among them.
 - The argument of an event's SUB without parentheses, `ON TIMER(1) Tick 3`.
+- `'$DYNAMIC` and `'$STATIC`, `REDIM SHARED`, and a `REDIM` that declares an array or a scalar (spec
+  `language/arrays-and-types`, "REDIM in the edition next"): the `DIM` says what an array is.
+- `DIM SHARED` and `COMMON` in a block (spec `language/control-flow`, "What a block is for a declaration"): the
+  procedures below would see a variable that the main module does not.
 
 After such an error the check SHALL go on as if the form were accepted, so that one line gives no errors further
 down.
@@ -144,6 +148,15 @@ down.
 #### Scenario: The edition qb64pe
 - **WHEN** a program with each of these forms is built in the edition `qb64pe`
 - **THEN** none of these errors is given
+
+#### Scenario: A metacommand for arrays
+- **WHEN** a program of `next` holds the comment `'$DYNAMIC`
+- **THEN** the compile fails at that line, and the error says to declare a resizable array with `DIM name() AS` and a
+  type
+
+#### Scenario: DIM SHARED in a block
+- **WHEN** an `IF` of the main module holds `DIM SHARED total AS LONG`
+- **THEN** the compile fails at that `DIM`
 
 ### Requirement: Forms only the next edition allows
 In the edition `next`, two forms that QB64pe refuses and no language extension covers SHALL be accepted (Q20 and

@@ -16,7 +16,8 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 8 | `_ANDALSO`, `_ORELSE` and `_NEGATE` in a constant expression | `const.form.3` |
 | 9 | Several targets of one call, the first of them an element or an item too | `assign.many.1`, `assign.many.3` |
 | 11 | A parameter whose `TYPE` stands below the procedure | `proc.param.3` |
-| 10 | `FOR EACH`, and a counter that its `FOR` declares | `flow.each.1`, `flow.for.8` |
+| 10 | `FOR EACH`, and a variable that a `FOR` or `FOR EACH` line declares | `flow.each.1`, `flow.each.4`, `flow.for.8` |
+| 11 | `BYREF REDIM` before an array parameter | `proc.copy.7` |
 | 11 | `BYREF`, `RETURNS`, `RETURN` with a value, several results | `proc.copy.2`, `proc.def.4`, `proc.result.1` |
 | 13 | Modules | `module.file.1` |
 
@@ -27,15 +28,21 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 2 | A source file is UTF-8 | It is code page 437, and read as bytes | `source.file.1` |
 | 4 | A string holds UTF-8 | It holds code page 437: one byte is one character | `type.str.2` |
 | 5 | A name that is not declared is an error | It is a new variable, or a new array of 0 to 10 | `decl.var.1` |
+| 5 | A variable that a `DIM` or `STATIC` declares in a block is known in that block | It is known to the end of the main module or the procedure | `decl.scope.1`, `decl.scope.9` |
+| 5 | A `DIM` that runs again gives its variables their first values | It does nothing, or raises error 10 for a dynamic array | `decl.var.7` |
 | 7 | A string in a variable is read where it stands: `s + G` has `s` as it was before `G` ran | It is read when the strings are joined, after `G` ran | `expr.order.3` |
 | 9 | The indexes of the target are evaluated, and then the value | For a number stored in a member of an array's element, and for a record that a FUNCTION gives, the value is evaluated first | `assign.order.1` |
 | 9 | The targets of a call with several results are evaluated before the call | After it, each before its store | `assign.many.2` |
 | 10 | A `CASE` compares as the operators do | A fraction is first rounded to an integer selector's type: an `INTEGER` of 2 passes `CASE 1.6` | `flow.select.3` |
+| 10 | After the last pass of a `FOR EACH` over an enum, the variable holds what the body left in it | It holds the last member | `flow.each.4` |
 | 10 | The selector of a `SELECT` is evaluated once | A variable alone is read again at each test, and any other selector has one place for all calls of the procedure | `flow.select.4` |
 | 11 | A parameter holds the value its argument had when its turn came | A FUNCTION called in a later argument may change a string, a record or an array first | `proc.call.5` |
 | 12 | The indexes in `a(F) = b(G)` are evaluated once | For a record with a `STRING` in it, once for each part of the record | `array.whole.5` |
 | 11 | An argument is a copy | A variable of the parameter's type is passed itself, so the procedure changes it | `proc.copy.1` |
 | 12 | `DIM` with an upper bound one below the lower raises error 5, and the array has no elements | It raises error 5, and the array has those bounds | `array.make.10` |
+| 12 | `DIM a()` declares an array that `REDIM` resizes | It declares a variable `a` | `array.make.2`, `decl.var.9` |
+| 12 | `DIM a(n)` declares a fixed array, and `ERASE` keeps its bounds | The array is dynamic, and `ERASE` takes its elements away | `array.make.1`, `array.make.6` |
+| 12 | A resize of an array whose element is passed `BYREF` raises error 10 | It is made, and the procedure's parameter names storage that is freed | `array.make.8` |
 | 14 | `ERROR` above 255 raises error 5 | It raises that number, and 256 ends the program | `error.num.2` |
 
 ## Forms that `next` does not have
@@ -45,6 +52,8 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 2 | `ENUM`, `ENUMNAME`, `ENUMVALID`, `MODULE`, `EXPORT`, `IMPORT`, `REF`, `NEW` and `NOTHING` are names | They are reserved. `LIST` is a name, and is reserved in `qb64pe` | `source.name.3` |
 | 3 | A `$IF` condition with parentheses or a name without a value: false | An error | `meta.cond.6`, `meta.cond.8` |
 | 5 | A declaration without a type, and `DEFINT` and the like, which set its type by the first letter | Errors | `decl.var.4`, `decl.def.1`, `proc.def.4` |
+| 3 | `'$DYNAMIC` and `'$STATIC` | Errors | `meta.set.1` |
+| 5 | `DIM SHARED` and `COMMON` in a block | Errors | `decl.scope.10` |
 | 10 | A label that nothing names | An error | `flow.jump.9` |
 | 10 | A `GOTO` into a block, and a `RUN` to a label in one | An error | `flow.jump.4` |
 | 11 | `DECLARE SUB` and `DECLARE FUNCTION` | Errors. Nothing needs them | `proc.decl.1` |
@@ -54,6 +63,8 @@ Where QB64Rust itself differs from QB64pe is another list: [Coming from QB64pe](
 | 10 | `GOSUB`, `ON n GOSUB`, and `RETURN` to go back from one | Errors. A SUB takes their place | `flow.jump.6` |
 | 10 | `RUN` in a procedure | An error | `flow.end.3` |
 | 11 | `Greet "Ann"`, a call without parentheses | An error | `proc.call.1` |
+| 11 | An `_UNSIGNED LONG` array for a `LONG` array parameter, and the other way round | An error | `proc.copy.5` |
+| 12 | `REDIM` of a static array: error 10 when it runs. `REDIM` of a new name: declares an array | Errors | `array.make.9` |
 | 12 | A whole array as a value in an expression: its first element | An error | `array.whole.3` |
 | 14 | `ON ERROR` and `RESUME` | Errors. A `TRY` block takes their place | `error.trap.7` |
 | 14 | `ON TIMER(1) GOSUB label` | An error. A SUB takes the label's place | `error.event.2` |

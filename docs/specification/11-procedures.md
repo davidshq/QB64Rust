@@ -11,7 +11,7 @@ A procedure is a piece of a program with a name, variables of its own and parame
 ```ebnf
 Procedure          = ( "SUB" | "FUNCTION" ) ProcedureHeader Separator Body "END" ( "SUB" | "FUNCTION" ) .
 ProcedureHeader    = DeclaredName [ "(" [ Parameter { "," Parameter } ] ")" ] [ "STATIC" | Results ] .
-Parameter          = [ "BYREF" ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
+Parameter          = [ "BYREF" [ "REDIM" ] ] ParameterName | "BYVAL" ParameterRest | "BYREF" ModeAsName .
 ParameterName      = parameter_name ParameterRest .
 ParameterRest      = [ "(" { array_mark } ")" ] [ "AS" Type ] .
 ModeAsName         = [ "(" { array_mark } ")" [ "AS" Type ] ] .
@@ -177,7 +177,7 @@ END SUB
   <!-- src: language/procedures "Arguments are copies where PARAMS is on"; language/shared-records "Passing a shared record" -->
   <!-- test: verification\v97_a1_copies; verification\v97_c1_collections; verification\v97_e1_arrays; verification\v98_a1_share -->
 - `proc.copy.2` A parameter with `BYREF` is the caller's variable under another name: a store into one shows in the other
-  at once. `REDIM` and `ERASE` of an array parameter with `BYREF` change the caller's array. An item of a list or a
+  at once. `ERASE` of an array parameter with `BYREF` changes the caller's array. An item of a list or a
   map is the exception (`array.item.5`).
   <!-- src: language/procedures "BYREF parameters and arguments" -->
   <!-- test: verification\v97_b1_byref; verification\v97_e1_arrays -->
@@ -189,12 +189,15 @@ END SUB
   `STRING`, and what the procedure stores is then cut or filled up to n bytes.
   <!-- src: language/procedures "What a BYREF argument may be"; language/procedures "A fixed-length string as a BYREF argument"; language/collections "An item as an argument" -->
   <!-- test: verification\v97_b1_byref; verification\v85_e5_item_args; tests\frontend\params_errors -->
-- `proc.copy.5` (open: Q32) An argument for an array parameter is a whole array, `name()`, whose elements have the parameter's type.
-  `_UNSIGNED` is not compared: an `_UNSIGNED LONG` array goes to a `LONG` parameter, which reads 4000000000 as
-  -294967296.
-  <!-- open: Q32 -->
-  <!-- src: language/procedures "Array parameters" -->
-  <!-- test: tests\frontend\array_params_typed; tests\frontend\array_params_errors -->
+- `proc.copy.5` An argument for an array parameter is a whole array, `name()`, whose elements have exactly the parameter's
+  type: an `_UNSIGNED LONG` array does not go to a `LONG` parameter.
+  <!-- src: language/procedures "Array parameters"; crates\sema\src\check\proc.rs -->
+  <!-- test: tests\frontend\next_arrays_errors; tests\frontend\array_params_errors -->
+- `proc.copy.7` A parameter written `BYREF REDIM name()` is the caller's array, and the procedure may give it other bounds.
+  The argument is a resizable array (chapter 12), a parameter of this kind, or a member array marked `_DYNAMIC`. `REDIM`
+  before a parameter that is no array is an error.
+  <!-- src: crates\sema\src\check\proc.rs -->
+  <!-- test: crates\driver\tests\it\declarations.rs; tests\frontend\next_arrays_errors -->
 
 ### Exceptions
 

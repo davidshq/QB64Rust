@@ -805,6 +805,13 @@ impl<'a> Param<'a> {
         self.byval()
     }
 
+    /// The `REDIM` word of `BYREF REDIM name()` (OpenSpec change `next-declarations`).
+    pub fn redim(self) -> Option<Tok> {
+        let mut words = self.words().skip(1);
+        let word = words.next();
+        words.next().and(word)
+    }
+
     /// The words before an array parameter's `(`: what stands between its parentheses is skipped, words included
     /// (`a(n)`).
     fn words(self) -> impl Iterator<Item = Tok> + 'a {
@@ -1654,6 +1661,12 @@ impl<'a> ForEachHeader<'a> {
     /// The loop variable, after `EACH`.
     pub fn var(self) -> Option<NameRef<'a>> {
         self.0.child_nodes().filter_map(NameRef::cast).next()
+    }
+
+    /// The variable's type, where the line declares it (`FOR EACH n AS LONG IN names`, extension `DIMINIT`); `None`
+    /// without it.
+    pub fn as_clause(self) -> Option<AsClause<'a>> {
+        child(self.0, AsClause::cast)
     }
 
     /// The enum's name, after `IN`.

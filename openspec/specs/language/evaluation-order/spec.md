@@ -3,9 +3,9 @@
 ## Purpose
 The order in which the parts of one expression, call or statement are evaluated. QB64pe leaves this order to the
 C++ compiler. Its Windows build (Clang) evaluates the parts of its C++ left to right, and its Linux build (`g++`)
-often right to left, so one program can print different results on the two platforms. QB64Rust uses the Windows
-build's order on every platform, wherever another order could change what the program does (`DECISIONS.md`
-2026-10-28; programs `verification\v69_*`).
+often right to left, so one program can print different results on the two platforms. In the edition `qb64pe`,
+QB64Rust uses the Windows build's order on every platform, wherever another order could change what the program does
+(`DECISIONS.md` 2026-10-28; programs `verification\v69_*`). The edition `next` evaluates from left to right.
 
 ## Requirements
 
