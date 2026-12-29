@@ -98,6 +98,7 @@ pub fn launch(p: &mut Proxy, m: Value) -> Result<(), String> {
         starting: false,
         pausing: false,
         paused: false,
+        told: false,
         dlls_given: false,
         step: None,
         refs: crate::vars::Refs::default(),

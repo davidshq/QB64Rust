@@ -548,7 +548,7 @@ In a file where `CALLPARENS` is off, a SUB call SHALL be read as before this cha
 
 #### Scenario: Two arguments in parentheses, extension off
 - **WHEN** a file with `CALLPARENS` off holds `Show(3, 4)`
-- **THEN** the compile fails at that line, as before this change
+- **THEN** the compile fails at that line, and the error names `CALLPARENS` and `CALL Show(…)`
 
 ### Requirement: RETURN with a value in a FUNCTION
 In a file where the language extension `RETURNVALUE` is on, `RETURN expression` in a FUNCTION SHALL give the

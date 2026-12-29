@@ -35,6 +35,8 @@ pub struct Settings {
     /// `CallParens`, not QB64pe's: each SUB call written with its arguments in parentheses and no `CALL`, as the
     /// extension `CALLPARENS` reads it (OpenSpec change `call-parens`, design 7).
     pub call_parens: bool,
+    /// `CallKeyword`, not QB64pe's: the calls that `CallParens` writes have `CALL`.
+    pub call_keyword: bool,
     // `KeywordCapitals` and `KeywordLowercase` as given (`tmpKwCap`, `tmpKwLow`): the style follows from both.
     capitals: Option<bool>,
     lowercase: Option<bool>,
@@ -55,6 +57,7 @@ pub struct Overrides {
     pub one_statement_per_line: Option<bool>,
     pub block_if: Option<bool>,
     pub call_parens: Option<bool>,
+    pub call_keyword: Option<bool>,
 }
 
 /// What the rewrites `OneStatementPerLine` and `BlockIf` can do to one source line, from its tree alone (OpenSpec
@@ -80,6 +83,7 @@ impl Default for Settings {
             one_statement_per_line: false,
             block_if: false,
             call_parens: false,
+            call_keyword: false,
             capitals: None,
             lowercase: None,
             keywords_before: None,
@@ -108,6 +112,7 @@ impl Settings {
             "onestatementperline" => self.one_statement_per_line = boolean(name, value)?,
             "blockif" => self.block_if = boolean(name, value)?,
             "callparens" => self.call_parens = boolean(name, value)?,
+            "callkeyword" => self.call_keyword = boolean(name, value)?,
             "keywordcapitals" => {
                 self.capitals = Some(boolean(name, value)?);
                 self.keyword_style();
@@ -133,6 +138,7 @@ impl Settings {
         self.one_statement_per_line = o.one_statement_per_line.unwrap_or(self.one_statement_per_line);
         self.block_if = o.block_if.unwrap_or(self.block_if);
         self.call_parens = o.call_parens.unwrap_or(self.call_parens);
+        self.call_keyword = o.call_keyword.unwrap_or(self.call_keyword);
         self.capitals = None;
         self.lowercase = None;
         self.keywords_before = None;
@@ -140,8 +146,11 @@ impl Settings {
 
     /// The warning for a rewrite setting that is on while `AutoIndent` or `AutoLayout` is off, which then rewrites
     /// nothing (spec `compiler/format`, "A rewrite setting without effect"): it names the rewrites and the settings
-    /// that are off. `None` when there is nothing to warn about.
+    /// that are off. `CallKeyword` without `CallParens` does nothing either. `None` when there is nothing to warn
+    /// about.
     pub fn rewrite_warning(&self) -> Option<String> {
+        let keyword = (self.call_keyword && !self.call_parens)
+            .then(|| "`CallKeyword` has no effect while `CallParens` is off".to_string());
         let on: Vec<&str> = [
             (self.one_statement_per_line, "`OneStatementPerLine`"),
             (self.block_if, "`BlockIf`"),
@@ -155,15 +164,19 @@ impl Settings {
             .filter_map(|(b, n)| (!b).then_some(n))
             .collect();
         if on.is_empty() || off.is_empty() {
-            return None;
+            return keyword;
         }
         let has = if on.len() == 1 { "has" } else { "have" };
         let are = if off.len() == 1 { "is" } else { "are" };
-        Some(format!(
+        let rewrites = format!(
             "{} {has} no effect while {} {are} off",
             on.join(" and "),
             off.join(" and ")
-        ))
+        );
+        Some(match keyword {
+            Some(k) => format!("{k}; {rewrites}"),
+            None => rewrites,
+        })
     }
 
     /// The style from the two keyword settings, as `qb64pe` decides it after reading all its options (worked out
@@ -298,6 +311,18 @@ mod tests {
             with(&both_off).unwrap().rewrite_warning().unwrap(),
             "`BlockIf` has no effect while `AutoIndent` and `AutoLayout` are off"
         );
+        assert_eq!(
+            with(&[("CallKeyword", "1")]).unwrap().rewrite_warning().unwrap(),
+            "`CallKeyword` has no effect while `CallParens` is off"
+        );
+        let two = [("CallKeyword", "1"), ("BlockIf", "1"), ("AutoLayout", "0")];
+        assert_eq!(
+            with(&two).unwrap().rewrite_warning().unwrap(),
+            "`CallKeyword` has no effect while `CallParens` is off; \
+             `BlockIf` has no effect while `AutoLayout` is off"
+        );
+        let both = [("CallKeyword", "1"), ("CallParens", "1")];
+        assert_eq!(with(&both).unwrap().rewrite_warning(), None);
     }
 
     #[test]

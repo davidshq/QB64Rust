@@ -257,9 +257,10 @@ auto-layout = true       # space each statement and spell its keywords; false ch
 one-statement-per-line = false   # true: x = 0: y = 0 becomes two lines
 block-if = false                 # true: IF a THEN x = 1 becomes a block IF with END IF
 call-parens = false              # true: Show 3, 4 becomes Show(3, 4)
+call-keyword = false             # true, with call-parens: Show 3, 4 becomes CALL Show(3, 4)
 ```
 
-  The last three are not QB64pe's, and all are off by default. With `one-statement-per-line`, each statement of a
+  The last four are not QB64pe's, and all are off by default. With `one-statement-per-line`, each statement of a
   line packed with colons goes on a line of its own. A statement after `CASE 1:`, after a block's `ELSE` or after
   `ELSEIF … THEN` moves to its own line too. A single-line `IF` stays whole. With `block-if`, a single-line `IF`
   becomes a block: `IF a THEN`, its statements one level in, `ELSE` if it has one, and `END IF`. `IF a THEN 100`
@@ -274,12 +275,18 @@ call-parens = false              # true: Show 3, 4 becomes Show(3, 4)
 
   With `call-parens` (`-f:CallParens=true`), each call of a SUB, and each operation of a list or a map written as
   a statement, is written with its arguments in parentheses and no `CALL`: `Show 3, 4` and `CALL Show(3, 4)`
-  become `Show(3, 4)`, and `Bump n` becomes `Bump(n)`. This is the form the language extension `CALLPARENS` asks
-  for, and the program does the same once it is on. `Bump (n)` passes a copy of `n`, so it becomes `Bump((n))`,
-  and `-y` writes a note that names each such line. Built-in statements and calls with no arguments stay as they
-  are. The rewrite does not turn the extension on: add `$EXTENSIONS:CALLPARENS`, `callparens = true` under
-  `[extensions]`, or the edition `next`. A project already in `next` turns the extension off with
-  `callparens = false` under `[extensions]` while it runs the rewrite, since its old calls do not compile.
+  become `Show(3, 4)`, and `Bump n` becomes `Bump(n)`. A call with no arguments gets empty parentheses, `Refresh()`,
+  so that it reads as a call. This is the form the language extension `CALLPARENS` asks for, and the program does the
+  same once it is on. `Bump (n)` passes a copy of `n`, so it becomes `Bump((n))`, and `-y` writes a note that names
+  each such line. Built-in statements stay as they are, and so does a call on lines joined with `_`. The rewrite does
+  not turn the extension on, and without it `Show(3, 4)` and `Refresh()` do not compile: add
+  `$EXTENSIONS:CALLPARENS`, `callparens = true` under `[extensions]`, or the edition `next`. A project already in
+  `next` turns the extension off with `callparens = false` under `[extensions]` while it runs the rewrite, since its
+  old calls do not compile.
+
+  With `call-keyword` as well (`-f:CallKeyword=true`), the calls are written with `CALL`: `CALL Show(3, 4)` and
+  `CALL Refresh()`. They mean the same with and without `CALLPARENS`. An operation of a list or a map takes no
+  `CALL`, so it stays `names.Add("Ann")`. `call-keyword` alone does nothing, and `-y` warns of it.
 
   A key that is not there keeps its default, or the VS Code setting. A `-f:` layout setting on the command line wins
   over the file, and the file wins over `--format-default` and over the VS Code settings. So

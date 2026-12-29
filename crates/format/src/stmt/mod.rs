@@ -109,12 +109,19 @@ impl Fmt<'_> {
 
     /// `name:` of a label (`qb64pe.bas` 4040): the label as its symbol spells it, then the colon. A built-in statement
     /// read as a label by the parser and as the statement by `sema` (`CLS : PRINT`) is the statement and its colon.
+    /// So is a SUB's name that `sema` reads as a call, which the rewrite `CallParens` writes as one (`Refresh():`).
     fn label_def(&self, n: Node<'_>) -> Lay {
         let mut l = Lay::new();
         for t in n.child_tokens() {
             match t.kind {
                 Colon => l.text(b":"),
                 _ if self.label_symbol(t) => l.text(&self.label_ref(t)),
+                _ if self.called_label(t) => {
+                    if self.settings.call_keyword {
+                        l.text(&self.kw("CALL")).sp();
+                    }
+                    l.text(&self.name(t)).sp2().text(b"(").sp2().text(b")")
+                }
                 _ => l.text(&self.name(t)),
             };
         }
@@ -127,6 +134,17 @@ impl Fmt<'_> {
             .symbols
             .at(t.span.file, t.span.start)
             .is_some_and(|id| matches!(self.program.symbols.get(id).kind, qb64rust_sema::SymbolKind::Label(_)))
+    }
+
+    /// Whether a label's token is a SUB's name that the rewrite `CallParens` writes as a call.
+    pub(crate) fn called_label(&self, t: Tok) -> bool {
+        self.settings.call_parens
+            && self.complete
+            && self
+                .program
+                .symbols
+                .at(t.span.file, t.span.start)
+                .is_some_and(|id| matches!(self.program.symbols.get(id).kind, qb64rust_sema::SymbolKind::Proc(_)))
     }
 
     /// The tokens of a node that are not trivia.

@@ -52,7 +52,8 @@ and a procedure changes `n` only through `BYREF` on both the parameter and the a
 Where the extension is on, a call whose arguments are not all inside one pair of parentheses is a compile error
 that shows the line to write: "a call takes its arguments in parentheses: `Show(3, 4)`". The formatter's rewrite
 `CallParens` changes a file's calls to the new form and keeps what each passes: `Bump (n)`, a copy, becomes
-`Bump((n))`.
+`Bump((n))`. A call with no arguments becomes `Refresh()`. With `CallKeyword` as well, each call has `CALL`:
+`CALL Show(3, 4)`.
 <!-- src: language/procedures "A call without parentheses where they are required"; compiler/format "Calls rewritten with parentheses"; tests\frontend\callparens_old_form_errors -->
 
 ## RETURN and several results

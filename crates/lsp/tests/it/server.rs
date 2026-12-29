@@ -17,6 +17,8 @@ use std::time::{Duration, Instant};
 /// Long enough for a parse after the debounce on a loaded test machine; a wait for something that must not come
 /// lasts this long too.
 const WAIT: Duration = Duration::from_secs(2);
+/// How long an answer may take. Only a fault waits for it, so it is long enough for a busy machine.
+const ANSWER_WAIT: Duration = Duration::from_secs(20);
 
 struct Client {
     conn: Connection,
@@ -282,7 +284,7 @@ impl Client {
     }
 
     fn response(&mut self, id: &RequestId) -> Response {
-        let deadline = Instant::now() + WAIT;
+        let deadline = Instant::now() + ANSWER_WAIT;
         loop {
             match self.recv(deadline).expect("no response in time") {
                 Message::Response(r) if &r.id == id => return r,
@@ -294,7 +296,7 @@ impl Client {
 
     /// The next response, whatever request it answers.
     fn next_response(&mut self) -> Response {
-        let deadline = Instant::now() + WAIT;
+        let deadline = Instant::now() + ANSWER_WAIT;
         loop {
             match self.recv(deadline).expect("no response in time") {
                 Message::Response(r) => return r,

@@ -299,7 +299,7 @@ pub fn set(p: &mut Proxy, m: Value) -> Result<(), String> {
     }
     let mut answers = body["breakpoints"].as_array().cloned().unwrap_or_default().into_iter();
     let mut out = Vec::new();
-    for (b, j) in list.iter().zip(judged) {
+    for (n, (b, j)) in (1..).zip(list.iter().zip(judged)) {
         match j {
             Err(why) => {
                 let mut refused = json!({"verified": false, "message": why, "reason": "failed"});
@@ -310,9 +310,17 @@ pub fn set(p: &mut Proxy, m: Value) -> Result<(), String> {
             }
             Ok(kept) => {
                 let answer = answers.next().unwrap_or_else(|| json!({"verified": false}));
-                if let (Some(mut kept), Some(id)) = (kept, answer["id"].as_i64()) {
-                    // The client sends all of a file's breakpoints when one changes: the others go on counting.
-                    if let Some(o) = old.get(&id) {
+                // `lldb-dap` 20 gives a data breakpoint no id, neither here nor at its stop (measured on Linux,
+                // 2026-12-29). It is kept under a negative one, which no stop names.
+                let own = (source.is_none() && answer["verified"] == true).then_some(-n);
+                if let (Some(mut kept), Some(id)) = (kept, answer["id"].as_i64().or(own)) {
+                    // The client sends all of a file's breakpoints when one changes: the others go on counting. A data
+                    // breakpoint is known by its value, since its own number is only its place in the list.
+                    let before = match &source {
+                        Some(_) => old.get(&id),
+                        None => old.values().find(|o| o.data_id == kept.data_id),
+                    };
+                    if let Some(o) = before {
                         kept.hits = o.hits;
                         if kept != *o {
                             kept.hits = 0;

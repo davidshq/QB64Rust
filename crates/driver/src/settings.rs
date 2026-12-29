@@ -805,6 +805,7 @@ pub const FORMAT_KEYS: &[&str] = &[
     "one-statement-per-line",
     "block-if",
     "call-parens",
+    "call-keyword",
 ];
 
 /// The keys of `[build]`, in the order an error lists them.
@@ -831,6 +832,7 @@ fn format_table(table: &DeTable<'_>, line: &dyn Fn(usize) -> u32) -> Result<Over
             "one-statement-per-line" => o.one_statement_per_line = Some(boolean()?),
             "block-if" => o.block_if = Some(boolean()?),
             "call-parens" => o.call_parens = Some(boolean()?),
+            "call-keyword" => o.call_keyword = Some(boolean()?),
             "indent-size" => {
                 let size = v
                     .as_integer()
@@ -1519,7 +1521,8 @@ mod tests {
         assert_eq!(
             format(
                 "[format]\nauto-indent = false\nindent-size = 2\nindent-subs = false\nauto-layout = false\n\
-                 keyword-case = \"upper\"\none-statement-per-line = true\nblock-if = false\ncall-parens = true\n"
+                 keyword-case = \"upper\"\none-statement-per-line = true\nblock-if = false\ncall-parens = true\n\
+                 call-keyword = true\n"
             ),
             Ok(Overrides {
                 auto_indent: Some(false),
@@ -1530,6 +1533,7 @@ mod tests {
                 one_statement_per_line: Some(true),
                 block_if: Some(false),
                 call_parens: Some(true),
+                call_keyword: Some(true),
             }),
             "each key"
         );
@@ -1567,7 +1571,7 @@ mod tests {
         assert_eq!(
             msg,
             "unknown format setting `indent`; the settings are auto-indent, indent-size, indent-subs, \
-             auto-layout, keyword-case, one-statement-per-line, block-if, call-parens"
+             auto-layout, keyword-case, one-statement-per-line, block-if, call-parens, call-keyword"
         );
         let (line, msg) = format("[format]\n\nindent-size = 65\n").unwrap_err();
         assert_eq!(

@@ -99,6 +99,8 @@ pub(crate) struct Session {
     pub pausing: bool,
     /// The last stop was a pause: a step from there first goes back to the BASIC line (`step::start`).
     pub paused: bool,
+    /// The client was told of a stop, and the program has not gone on since.
+    pub told: bool,
     /// `lldb` was given Windows' DLLs that a wait goes through (`waits`).
     pub dlls_given: bool,
     pub breakpoints: breakpoints::Breakpoints,
@@ -144,6 +146,7 @@ fn request(p: &mut Proxy, m: Value) -> Result<(), String> {
                 // A pause that brought no stop is not left to name a later one.
                 s.pausing = command_of(&m) == "pause";
                 if !s.pausing {
+                    s.told = false;
                     s.resumed();
                     s.step = None;
                 }
@@ -193,6 +196,9 @@ fn event(p: &mut Proxy, mut m: Value) -> Result<(), String> {
     let Some(s) = p.state.session.as_mut() else {
         return p.send_client(m).map(|_| ());
     };
+    if m["event"] == "continued" {
+        s.told = false;
+    }
     match m["event"].as_str().unwrap_or("") {
         "stopped" => return stopped(p, m),
         // The steps the proxy takes on its own, and the start after its breakpoint on the main module, are not

@@ -369,9 +369,9 @@ fn calls_with_parentheses_keep_them() {
 
 /// The rewrite `CallParens` (spec `compiler/format`, "Calls rewritten with parentheses" and "What the CallParens
 /// rewrite leaves as it is"; design 7 of `call-parens`), one line for each row of the design's table: in a file
-/// with the extension off, every SUB call and list operation takes parentheses, `CALL` goes, and a copy keeps a
-/// second pair. A built-in statement and a call with no argument are left. In a file with the extension on, a
-/// call already in the new form is left, and `CALL` goes.
+/// with the extension off, every SUB call and list operation takes parentheses, `CALL` goes, a copy keeps a
+/// second pair, and a call with no argument gets `()`. A built-in statement is left. In a file with the extension
+/// on, a call already in the new form is left, and `CALL` goes.
 #[test]
 fn call_parens_rewrite() {
     let mut s = Settings::default();
@@ -392,8 +392,8 @@ fn call_parens_rewrite() {
             "Bump((n))",
             "Bump((n) + 1)",
             "Show(3, 4)",
-            "Refresh",
-            "Refresh",
+            "Refresh()",
+            "Refresh()",
             "names.Add(\"Ann\")",
             "grid[0].Add(5)",
             "If n Then Show(1, 2) Else Bump(n)",
@@ -411,6 +411,89 @@ fn call_parens_rewrite() {
     let out = format_with(named, &s, Vec::new());
     let body: Vec<&str> = out.lines().skip(1).take(2).collect();
     assert_eq!(body, ["abs(-2.5)", "Call Absolute(a)"]);
+}
+
+/// `CallKeyword` with `CallParens` (spec `compiler/format`, "Calls rewritten with CALL"): every call of a SUB has
+/// `CALL` and parentheses, whichever form it was typed in and whether `CALLPARENS` is on. An operation of a list, which
+/// takes no `CALL`, and a built-in statement have none. Formatting the result again changes nothing.
+#[test]
+fn call_keyword_rewrite() {
+    let mut s = Settings::default();
+    assert!(s.set("CallParens", "true").unwrap() && s.set("CallKeyword", "true").unwrap());
+    let subs = "Sub Show (a As Long, b As Long)\nEnd Sub\nSub Bump (x As Long)\nEnd Sub\nSub Refresh\nEnd Sub\n";
+    let head = "Dim n As Long\nDim names As List Of String\nDim grid As List Of List Of Long\n";
+    let off = format!(
+        "$EXTENSIONS:COLLECTIONS\n{head}Show 3, 4\nBump (n)\nCall Show(3, 4)\nRefresh\nCall Refresh\n\
+         Refresh: n = 1\nIf n Then Show 1, 2 Else Refresh\nnames.Add \"Ann\"\nnames.Clear\ngrid[0].Clear\nCls\n{subs}"
+    );
+    let want = [
+        "Call Show(3, 4)",
+        "Call Bump((n))",
+        "Call Show(3, 4)",
+        "Call Refresh()",
+        "Call Refresh()",
+        "Call Refresh(): n = 1",
+        "If n Then Call Show(1, 2) Else Call Refresh()",
+        "names.Add(\"Ann\")",
+        "names.Clear()",
+        "grid[0].Clear()",
+        "Cls",
+    ];
+    let out = format_with(&off, &s, Vec::new());
+    assert_eq!(out.lines().skip(4).take(want.len()).collect::<Vec<_>>(), want);
+    let on = format!(
+        "$EXTENSIONS:COLLECTIONS, CALLPARENS\n{head}Show(3, 4)\nBump((n))\nCall Show(3, 4)\nRefresh()\nRefresh\n\
+         Refresh(): n = 1\nIf n Then Show(1, 2) Else Refresh()\nnames.Add(\"Ann\")\nnames.Clear\ngrid[0].Clear()\nCls\n{subs}"
+    );
+    let out = format_with(&on, &s, Vec::new());
+    assert_eq!(out.lines().skip(4).take(want.len()).collect::<Vec<_>>(), want);
+    assert_eq!(format_with(&out, &s, Vec::new()), out, "formatted again");
+}
+
+/// A call on lines joined with `_` is left as typed (spec `compiler/format`, "A call on two lines").
+#[test]
+fn call_parens_leave_joined_lines() {
+    let mut s = Settings::default();
+    assert!(s.set("CallParens", "true").unwrap() && s.set("CallKeyword", "true").unwrap());
+    let src = "Show 3, _\n4\nShow 3, 4\nSub Show (a As Long, b As Long)\nEnd Sub\n";
+    let out = format_with(src, &s, Vec::new());
+    assert_eq!(
+        out.lines().take(3).collect::<Vec<_>>(),
+        ["Show 3, _", "4", "Call Show(3, 4)"]
+    );
+}
+
+/// `CallParens` with `OneStatementPerLine`: a SUB's name and a colon is written as a call, so the line is cut after
+/// it, as after `CLS:`, and formatting the result again changes nothing.
+#[test]
+fn call_parens_and_one_statement_per_line() {
+    let sub = "Sub Refresh\nEnd Sub\n";
+    for (keyword, call) in [("false", "Refresh()"), ("true", "Call Refresh()")] {
+        let mut s = rewrites(true, true);
+        assert!(s.set("CallParens", "true").unwrap() && s.set("CallKeyword", keyword).unwrap());
+        let src = format!(
+            "$EXTENSIONS:CALLPARENS\nRefresh: n = 1\nn = 2: Refresh:\nRefresh:\nIf n Then Refresh: n = 3\n{sub}"
+        );
+        let out = format_with(&src, &s, Vec::new());
+        let want = format!("{call}\nn = 1\nn = 2\n{call}\n{call}:\nIf n Then\n    {call}\n    n = 3\nEnd If\n{sub}");
+        assert_eq!(out.split_once('\n').unwrap().1, want);
+        assert_eq!(format_with(&out, &s, Vec::new()), out, "formatted again");
+    }
+}
+
+/// In a program with an error nothing is rewritten (spec `compiler/format`, "What the CallParens rewrite leaves as it
+/// is"): the call keeps its form and its letters. It became `CaLL battle_fight(1)`: the case of the rewritten line put
+/// on the typed one.
+#[test]
+fn call_parens_in_an_incomplete_program() {
+    let mut s = Settings::default();
+    assert!(s.set("CallParens", "true").unwrap() && s.set("KeywordCapitals", "true").unwrap());
+    let src = "missing 1\nCALL battle_fight(1)\nCALL save_game\nbattle_fight 2\nSUB battle_fight (a)\nEND SUB\nSUB save_game\nEND SUB\n";
+    let out = format_incomplete_with("p.bas", src, &s);
+    assert_eq!(
+        out.lines().take(4).collect::<Vec<_>>(),
+        ["missing 1", "CALL battle_fight(1)", "CALL save_game", "battle_fight 2"]
+    );
 }
 
 /// `SELECT CASE` and `CASE` (`qb64pe.bas` 6790-7210): `Select Case` one level, each `Case` closes the one before it

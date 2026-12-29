@@ -113,6 +113,9 @@ Skipped when the answer was "no new version". Otherwise (user, 2026-12-01):
    (user, 2026-12-06). On macOS, which the project has no machine for, a person with a Mac on Apple
    silicon does the same (OpenSpec change `m8-macos`, design D9). When a check is skipped, the release
    notes say so.
+4. **The tests on Linux and macOS**, started with the candidate and green before the tag (user, 2026-12-29):
+   `gh workflow run rust.yml --ref <branch>`. `just merge` never runs on macOS, and skips the tests of the
+   real debugger on Linux.
 
 ## 6. `just merge`, then the merge
 

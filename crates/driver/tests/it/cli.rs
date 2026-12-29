@@ -212,21 +212,19 @@ fn a_program_with_the_words_links_the_printer_screen_image_and_icon() {
 }
 
 /// The `internal/c` of the copy's folder of objects for an ordinary desktop build (OpenSpec change
-/// `libqb-build-folder`): not a wasm or coverage build's, and the newest that holds `libqb_make.o`, if an earlier
-/// toolchain left another.
+/// `libqb-build-folder`), as the driver names it for the toolchain it finds. Tests that give `--toolchain-root` build into
+/// other folders at the same time, so the newest is not always this one.
 fn desktop_objects(libqb: &Path) -> PathBuf {
-    let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-    std::fs::read_dir(libqb.join(qb64rust_driver::build::BUILD_FOLDER))
-        .expect("the copy's build folder")
-        .flatten()
-        .filter(|e| {
-            let name = e.file_name().to_string_lossy().into_owned();
-            !name.starts_with("wasm-") && !name.contains("-coverage-")
-        })
-        .map(|e| e.path().join("internal").join("c"))
-        .filter(|c| c.join("libqb_make.o").is_file())
-        .max_by_key(|c| modified(&c.join("libqb_make.o")))
-        .expect("a folder of objects with libqb.cpp's object")
+    use qb64rust_driver::{build, toolchain};
+    let roots = build::Roots {
+        toolchain: toolchain::find(qb64rust_base::Platform::host(), None, None).expect("a C++ toolchain"),
+        qb64pe: None,
+        include: libqb.to_path_buf(),
+        libqb: libqb.to_path_buf(),
+        libqb_coverage: false,
+        emsdk: None,
+    };
+    build::objects_folder(&roots).path.join("internal").join("c")
 }
 
 /// A console program and then a window program with every feature that once named a variant of `libqb.cpp`'s object
@@ -1046,11 +1044,15 @@ fn collection_program_other_builds() {
     );
     let exe = debug_build(&d, "colls", program);
     // The first `next` after the breakpoint stops again on its line, at `colls.bas:7:13`, a row of the line with a
-    // column (`SOMEDAY.md`). Each line reached by a step is one stop.
+    // column (`SOMEDAY.md`); on Linux and macOS at `7:1`. Each line reached by a step is one stop.
+    let again = if cfg!(windows) { 13 } else { 1 };
     let mut commands = vec!["breakpoint set -f colls.bas -l 7", "run"];
     commands.extend(["next"; 7]);
     let out = support::lldb(&exe, &commands);
-    let mut lines = vec!["QBMAIN colls.bas:7:1".to_string(), "QBMAIN colls.bas:7:13".to_string()];
+    let mut lines = vec![
+        "QBMAIN colls.bas:7:1".to_string(),
+        format!("QBMAIN colls.bas:7:{again}"),
+    ];
     lines.extend((8..=13).map(|l| format!("QBMAIN colls.bas:{l}:1")));
     assert_eq!(stops(&out), lines, "{out}");
 }
@@ -3757,6 +3759,7 @@ fn only_used_embedded_files_are_built_in() {
 /// program using only that built-in would not link. One program asks for every part, so that `make` builds each
 /// part's object; it is built, not run. The object of each flag is read from `build.mk`.
 #[test]
+#[ignore = "builds a program"]
 fn own_parts_hold_the_builtins_that_ask_for_them() {
     use qb64rust_driver::build::OWN_PARTS;
     let d = scratch("own-parts");
@@ -3849,6 +3852,7 @@ fn own_parts_hold_the_builtins_that_ask_for_them() {
 /// call `sub_shell`.
 #[test]
 #[cfg(windows)]
+#[ignore = "builds a program"]
 fn chain_compiles_its_shell_call() {
     let d = scratch("chain-shell");
     std::fs::write(d.join("p.bas"), "$CONSOLE:ONLY\nIF 0 THEN CHAIN \"x\"\nSYSTEM\n").unwrap();
@@ -7173,6 +7177,7 @@ fn dap_step_out_of_a_wait() {
 /// A prompt without a line end reaches a pipe before the program waits for its answer (D-132; spec
 /// `language/console-and-window`, "A prompt arrives before its answer"), as an editor that shows a program's output needs.
 #[test]
+#[ignore = "builds a program"]
 fn a_prompt_reaches_a_pipe_before_its_answer() {
     use std::io::{Read as _, Write as _};
     let d = scratch("prompt-pipe");
@@ -8430,6 +8435,13 @@ fn format_call_parens() {
     );
     std::fs::write(d.join("qb64rust.toml"), "[format]\ncall-parens = true\n").unwrap();
     assert!(formatted(&d, &[]).unwrap().starts_with(want), "the file");
+    let want = "Dim n As Long\r\nCall Show(3, 4)\r\nCall Bump(n)\r\nCall Show(1, 2)\r\nCall Bump((n))\r\n";
+    std::fs::write(
+        d.join("qb64rust.toml"),
+        "[format]\ncall-parens = true\ncall-keyword = true\n",
+    )
+    .unwrap();
+    assert!(formatted(&d, &[]).unwrap().starts_with(want), "with CALL");
 }
 
 /// A rewrite setting while `AutoIndent` or `AutoLayout` is off (spec `compiler/format`, "A rewrite setting without

@@ -67,6 +67,13 @@ are released together under one version number.
   `game.exe.qb64rust` beside it.
 - **`-z` no longer deletes the built program when the source has an error.** Only a build removes an earlier one.
 - **An `IF` without its `THEN` says so.** `IF x PRINT 3` was reported as "not supported yet: word `PRINT`".
+- **`Show(3, 4)` or `Refresh()` without the extension `CALLPARENS` says what is missing**: the extension, or `CALL`.
+  It was reported as "cannot read the arguments".
+- **The formatter can write every SUB call with `CALL`**: `call-keyword = true` beside `call-parens = true` under
+  `[format]` in `qb64rust.toml` (or `-f:CallKeyword=true`) gives `CALL Show(3, 4)`.
+- **The formatter's `call-parens` writes a call with no arguments as `Refresh()`**, where it left `Refresh`.
+- **The formatter no longer changes the case of single letters in a program with an error** where `call-parens` is on:
+  `CALL save_game` became `CaLL save_game`.
 - **A skill for AI coding agents**, `skills/qb64rust`, teaches them this compiler's language. The manual's "Using an AI
   assistant" says where to put it.
 

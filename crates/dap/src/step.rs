@@ -96,6 +96,7 @@ pub fn start(p: &mut Proxy, m: Value) -> Result<(), String> {
     let mut waiting = None;
     if let Some(s) = p.state.session.as_mut() {
         s.resumed();
+        s.told = false;
         s.pausing = false;
         // The frame the step is from: the BASIC one that called what the program was paused in.
         let at = if s.paused && frames.first().is_some_and(|f| s.basic_function(f).is_none()) {
@@ -287,7 +288,7 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     let Some(s) = p.state.session.as_mut() else {
         return p.send_client(m).map(|_| ());
     };
-    s.paused = false;
+    let was_paused = std::mem::take(&mut s.paused);
     match s.breakpoints.own_stop(&hits) {
         Some(Own::Main) => {
             s.program_thread = Some(thread);
@@ -313,6 +314,14 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     if reason == "step" && s.step.is_some() && !s.pausing {
         return step_on(p, thread);
     }
+    // `lldb-dap` sends an event for each thread with a reason to stop. On Linux a pause is a signal to one thread,
+    // and the program's thread may be at a breakpoint in the same halt (measured, 2026-12-29). When the client has
+    // been told of the halt, another event of it neither resumes the program nor takes the pause back.
+    let told = s.told;
+    if told && was_paused && reason == "exception" && s.program_thread.is_some_and(|t| t != thread) {
+        s.paused = true;
+        return Ok(());
+    }
     // `lldb-dap` 19 reports a stop at a data breakpoint as `breakpoint`, described `watchpoint <n>`; later ones as
     // `data breakpoint` (measured, task 4.2 of `m7-linux`).
     let watchpoint = reason == "breakpoint"
@@ -323,6 +332,12 @@ pub fn stopped(p: &mut Proxy, m: Value) -> Result<(), String> {
     let skipped = (data || reason == "breakpoint")
         && !hits.iter().any(|&h| s.breakpoints.is_own(Some(h)))
         && !conditions::stops(p, thread, &hits, data)?;
+    if skipped && told {
+        if let Some(s) = p.state.session.as_mut() {
+            s.paused = was_paused;
+        }
+        return Ok(());
+    }
     // A pause that came while the program was stopped here brings no stop of its own: this one is it.
     if skipped && p.state.session.as_ref().is_none_or(|s| !s.pausing) {
         return conditions::go_on(p, thread);
@@ -368,6 +383,7 @@ pub(crate) fn report(p: &mut Proxy, mut body: Value, thread: i64) -> Result<(), 
         Some(s) => {
             s.step = None;
             s.starting = false;
+            s.told = true;
             s.resumed();
             s.program_thread.unwrap_or(thread)
         }

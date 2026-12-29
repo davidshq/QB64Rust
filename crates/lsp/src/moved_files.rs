@@ -280,15 +280,19 @@ impl Ask {
         let dir = from.path.parent()?;
         let places = include_candidates(written, Some((dir, dir)), &self.root);
         let name = include_name(written).to_string_lossy().into_owned();
-        let absolute = qb64rust_base::host_path(&name).is_absolute();
+        let rooted = qb64rust_base::host_path(&name).is_absolute();
         // The last place is the compiler's folder, unless the name is absolute. A file found there, or in a
         // dependency, is left alone.
-        let own = if absolute { places.len() } else { places.len() - 1 };
-        let target = places
+        let last = places.len() - 1;
+        let own = if rooted { last + 1 } else { last };
+        let (at, target) = places
             .into_iter()
             .take(own)
             .map(|(real, _)| real)
-            .find(|p| self.moved(p).is_some() || self.open.contains_key(&path_key(p)) || p.is_file())?;
+            .enumerate()
+            .find(|(_, p)| self.moved(p).is_some() || self.open.contains_key(&path_key(p)) || p.is_file())?;
+        // Off Windows `/a/lib.bi` is absolute, and yet the including file's folder is looked in first.
+        let absolute = rooted && at == last;
         let new_target = self.moved(&target).unwrap_or_else(|| normal(&target));
         let finds = |dir: &Path| {
             let places = include_candidates(written, Some((dir, dir)), &self.root);
@@ -469,6 +473,22 @@ mod tests {
             texts(files, "a/lib.bi", "b/lib.bi"),
             [pair("dot.bas", "./b/lib.bi"), pair("slash.bas", "\\b\\lib.bi")]
         );
+    }
+
+    #[test]
+    fn an_absolute_name_stays_absolute() {
+        let dir = folder(&[("a/lib.bi", b"")]);
+        let name = |folder: &str| {
+            dir.path()
+                .join(folder)
+                .join("lib.bi")
+                .to_string_lossy()
+                .replace('\\', "/")
+        };
+        std::fs::write(dir.path().join("m.bas"), format!("'$INCLUDE: '{}'\n", name("a"))).unwrap();
+        let found = edits(dir.path(), &find(&ask(dir.path(), "a/lib.bi", "b/lib.bi")));
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].0.as_str(), &found[0].4), ("m.bas", &name("b")));
     }
 
     #[cfg(windows)]

@@ -915,7 +915,23 @@ impl Checker<'_> {
                 self.call_needs_parens(stmt, &shown)?;
                 if let Some(bad) = stmt.unparsed_args() {
                     let span = bad.span();
-                    let msg = format!("cannot read the arguments of `{shown}`; expected expressions separated by `,`");
+                    let msg = match stmt
+                        .arg_list()
+                        .filter(|l| stmt.call_keyword().is_none() && in_one_pair(*l))
+                    {
+                        Some(l) => {
+                            // The arguments may have a mistake of their own, such as a missing comma.
+                            let (args, commas) = match l.node().tokens().len() {
+                                2 => ("", ""),
+                                _ => ("…", ", with its arguments separated by `,`"),
+                            };
+                            let call = format!("{shown}({args})");
+                            format!("`{call}` needs the extension `CALLPARENS`, or `CALL`: `CALL {call}`{commas}")
+                        }
+                        None => {
+                            format!("cannot read the arguments of `{shown}`; expected expressions separated by `,`")
+                        }
+                    };
                     return Err(self.error(span, msg));
                 }
                 let nodes = self.present_args(stmt.arg_list())?;
@@ -1709,6 +1725,21 @@ fn takes_suffix(name: &str, suffix: Option<Ty>) -> bool {
         return true;
     }
     suffix == Some(Ty::Str) && stmts.any(|b| b.musthave == Some("$"))
+}
+
+/// Whether the arguments stand in one pair of parentheses, as `CALLPARENS` reads them: `(3, 4)`, not `(3), (4)`.
+fn in_one_pair(list: ast::ArgList) -> bool {
+    let tokens = list.node().tokens();
+    let mut depth = 0;
+    let closes = tokens.iter().position(|t| {
+        if t.kind == SyntaxKind::LParen {
+            depth += 1;
+        } else if t.kind == SyntaxKind::RParen {
+            depth -= 1;
+        }
+        depth == 0
+    });
+    tokens.len() > 1 && closes == Some(tokens.len() - 1)
 }
 
 /// `n` as an English ordinal, as the old compiler writes an argument's place: `2nd`, `3rd`, `11th`, `21st`.

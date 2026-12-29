@@ -1377,7 +1377,7 @@ const UNUSED_FOLDER_DAYS: u64 = 30;
 /// mirrors the copy's `internal/c`, and `<key>` is the platform's name, `-coverage` for a coverage build, and 16 hex
 /// digits of a hash of [`objects_stamp`], so that another toolchain or other flags of the driver build into another
 /// folder and leave this one as it is.
-pub(crate) struct ObjectsFolder {
+pub struct ObjectsFolder {
     /// The folder.
     pub path: PathBuf,
     /// How its objects are built ([`objects_stamp`]), written into it as [`OBJECTS_STAMP`].
@@ -1392,7 +1392,7 @@ impl ObjectsFolder {
 }
 
 /// The folder of objects of a build ([`ObjectsFolder`]).
-pub(crate) fn objects_folder(roots: &Roots) -> ObjectsFolder {
+pub fn objects_folder(roots: &Roots) -> ObjectsFolder {
     let stamp = objects_stamp_of(roots);
     let mut h = Fnv128::new();
     h.write(stamp.as_bytes());
